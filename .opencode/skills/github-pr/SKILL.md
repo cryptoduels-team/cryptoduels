@@ -5,9 +5,9 @@ description: >
   Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests.
 metadata:
   author: gentleman-programming
-  version: "1.5"
-verified: 2026-08-18
-  gh_cli: ">=2.97.0"
+  version: "1.6"
+verified: 2026-08-25
+  gh_cli: ">=2.98.0"
 scope: root
 auto_invoke:
   - "Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests"
@@ -362,7 +362,7 @@ This complements the existing `/enterprise-review` workflow — use `gh skills` 
 
 ---
 
-## Security — gh CLI ≥ 2.97.0 (CRITICAL — update immediately)
+## Security — gh CLI ≥ 2.98.0 (CRITICAL — update immediately)
 
 gh v2.97.0 fixes **4 security vulnerabilities**. All contributors MUST update to v2.97.0+:
 
@@ -373,7 +373,56 @@ gh v2.97.0 fixes **4 security vulnerabilities**. All contributors MUST update to
 | GHSA-cg6r-mpgc-h9mm | HIGH | Auth token leak — `gh auth status` (without `--show-token`) prints a portion of the token for `github_pat_*`, `ghs_*`, `ghu_*` formats |
 | GHSA-mm27-mwq9-fr5g | HIGH | Attestation bypass — `gh attestation verify` builds matcher from `--signer-repo`/`--signer-workflow` without escaping regex metacharacters |
 
-**Action**: `gh version` → must report ≥ 2.97.0. If not, update before any PR workflow.
+**Action**: `gh version` → must report ≥ 2.98.0. If not, update before any PR workflow.
+
+### v2.98.0 — CRITICAL: codespace port forward (CRITICO — actualizar inmediatamente)
+
+gh v2.98.0 introduce una vulnerabilidad de seguridad nueva que afecta usuarios de `gh codespace ports forward`:
+
+| CVE | Severity | Impact |
+|-----|----------|--------|
+| GHSA-vfhh-p7hm-pxfh | CRITICAL | El puerto reenviado se enlaza a todas las interfaces de red por defecto, no solo localhost. Usuarios de `gh codespace ports forward` deben actualizar a v2.98.0 lo antes posible. |
+
+Fuente: [GitHub Security Advisory](https://github.com/cli/cli/security/advisories/GHSA-vfhh-p7hm-pxfh)
+
+---
+
+## Features — gh CLI ≥ 2.98.0
+
+### `gh pr checkout --worktree PATH` (v2.98.0)
+
+Checkout a PR into a git worktree:
+
+```bash
+gh pr checkout 12 --worktree ../wt-feature
+```
+
+Useful for parallel review of stacked PRs in separate worktrees.
+
+### `gh search issues --search-type semantic|hybrid` (v2.98.0)
+
+Semantic and hybrid search for issues:
+
+```bash
+gh search issues --search-type semantic "memory leak in worker"
+gh search issues --search-type hybrid "VRF callback timeout"
+```
+
+Useful for finding related issues or tracking PRs by semantic similarity.
+
+---
+
+## Push Rules — Path Exceptions in Rulesets (Aug 25, 2026)
+
+GitHub Rulesets now support **path exceptions** for push rules (public preview). Two rules support exceptions:
+
+- **Restrict file paths**: block a file type globally while allowing it at specific paths
+- **Restrict file size**: enforce a size limit while exempting paths that already exceed it
+
+Useful for CryptoDuels: exempt generated files (e.g., `packages/shared/generated/*`) from size/extension rules, or block `.jar` files everywhere except `gradle/wrapper/`.
+
+> Pattern syntax and full list: [Available rules for rulesets](https://docs.github.com/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets)
+> Fuente: [GitHub Blog — Push rules in rulesets now support path exceptions](https://github.blog/changelog/2026-08-25-push-rules-in-rulesets-now-support-path-exceptions/)
 
 ---
 
@@ -578,6 +627,8 @@ A PR without a test plan forces reviewers to guess what was verified. Always fil
 | Discussion list | `gh discussion list` (≥2.94.0, preview) |
 | Agent skills | `gh skills preview` (≥2.97.0) |
 | Stacked PRs | `gh extension install github/gh-stack` (≥2.97.0) |
+| PR worktree checkout | `gh pr checkout <n> --worktree <path>` (≥2.98.0) |
+| Semantic issue search | `gh search issues --search-type semantic` (≥2.98.0) |
 
 ---
 
@@ -599,3 +650,8 @@ A PR without a test plan forces reviewers to guess what was verified. Always fil
 - [GitHub Code Quality no longer auto-adds Copilot reviewer — Aug 7](https://github.blog/changelog/2026-08-07-github-code-quality-no-longer-adds-copilot-as-a-reviewer/)
 - [Set PR limits at org level — Aug 6](https://github.blog/changelog/2026-08-06-set-pull-request-limits-at-the-organization-level/)
 - [MCP allowlists in enterprise managed settings — Aug 6](https://github.blog/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings/)
+- [gh CLI v2.98.0 — CRITICAL codespace CVE + worktree + semantic search](https://github.com/cli/cli/releases/tag/v2.98.0)
+- [GHSA-vfhh-p7hm-pxfh — codespace port forward](https://github.com/cli/cli/security/advisories/GHSA-vfhh-p7hm-pxfh)
+- [Push rules path exceptions — Aug 25](https://github.blog/changelog/2026-08-25-push-rules-in-rulesets-now-support-path-exceptions/)
+- [gh pr checkout --worktree (PR #13946)](https://github.com/cli/cli/pull/13946)
+- [gh search issues --search-type (PR #14006)](https://github.com/cli/cli/pull/14006)

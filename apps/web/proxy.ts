@@ -20,7 +20,7 @@
  */
 import { type NextRequest, NextResponse } from 'next/server';
 import { buildCsp } from '@/security/csp/csp-config';
-import { STATIC_HEADERS } from '@/lib/security-headers';
+import { STATIC_HEADERS } from '@/shared/lib/security-headers';
 
 function applyStaticHeaders(res: Response, headers: Record<string, string>): void {
   for (const [key, value] of Object.entries(headers)) {

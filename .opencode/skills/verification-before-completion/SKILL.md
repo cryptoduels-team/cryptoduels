@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Verification Before Completion
 
-> Verificado: 2026-08-04 (Vitest 4.1.10 `--reporter=agent`, Biome 2.5.6, Hardhat 3.9.1, viem 2.55.x, Stryker 8.x, TypeScript 6.0.3 — principios EVERGREEN)
+> Verificado: 2026-08-26 (Vitest 4.1.11/5.0.0-rc.2, Biome 2.5.10, Pino 10.3.1, TypeScript 7.0.2, Hardhat 3.9.1, viem 2.55.x, Stryker 8.x — principios EVERGREEN)
 
 ## Overview
 
@@ -179,12 +179,12 @@ pnpm dlx react-doctor@latest apps/web --score
 #    Cada paso: verificar evento on-chain + balance UI coincide con contrato
 ```
 
-**Anti-pattern**: `react-doctor` con score 85 "es suficiente" — el floor es 100, sin excepciones. Ver Vitest 4.1.10 con `--reporter=agent` para output agente optimizado.
+**Anti-pattern**: `react-doctor` con score 85 "es suficiente" — el floor es 100, sin excepciones. Ver Vitest 4.1.11 con `--reporter=agent` para output agente optimizado. Vitest 5.0.0-rc.2 introduce `inlineProjects` que extiende root config por defecto, `vi.when()` API, y async assertion fail.
 
 #### Lint y Build (todos los paquetes)
 
 ```bash
-# Lint (Biome 2.5.6) -- exit code != 0 si hay errores
+# Lint (Biome 2.5.10) -- exit code != 0 si hay errores
 pnpm exec biome check .
 pnpm exec biome ci .   # CI mode: falla en warnings (más estricto)
 pnpm exec biome check . --reporter=concise  # modo agente: output reducido (ahorra tokens)

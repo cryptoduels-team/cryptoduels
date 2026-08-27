@@ -16,19 +16,6 @@ export function isFileType(path: string | undefined, ext: string): boolean {
 }
 
 /**
- * Extract staged file paths from a git commit command.
- * Handles: `git commit -m "msg"`, `git commit`, `git commit --amend`
- */
-export function extractStagedFiles(command: string | undefined): string[] {
-  if (!command) return [];
-  // Not a git commit → no staged files to extract
-  if (!command.startsWith('git commit')) return [];
-  // We can't easily extract staged files without running `git diff --cached`,
-  // but we can detect the intent from the command
-  return command.includes('--amend') ? ['--amend'] : [];
-}
-
-/**
  * Test content or command against a list of rules.
  * Returns first matching rule's result, or undefined if no match.
  */

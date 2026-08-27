@@ -13,38 +13,6 @@ import {
 } from '../../../apps/worker/src/infra/retry.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
-// ── Helpers ─────────────────────────────────────────────────────────
-
-/**
- * Creates a test function that fails on each call until attemptCount.
- */
-function _makeFailingFn(
-  maxAttempts: number,
-  failEverywhere = false,
-): { fn: () => Promise<string>; attemptCount: number } {
-  let attemptCount = 0;
-  const fn = async (): Promise<string> => {
-    attemptCount++;
-    if (attemptCount > maxAttempts && !failEverywhere) {
-      return 'success';
-    }
-    throw new Error('transient error');
-  };
-  return {
-    fn,
-    get attemptCount() {
-      return attemptCount;
-    },
-  };
-}
-
-function _makeFailAlwaysFn(): { fn: () => Promise<string> } {
-  const fn = async (): Promise<string> => {
-    throw new Error('permanent error');
-  };
-  return { fn };
-}
-
 // ── Given steps ─────────────────────────────────────────────────────
 
 /**
@@ -119,10 +87,12 @@ When(
 
     try {
       if (behavior === 'fail-all') {
-        // Always fails — exhausts retries
+        // Always fails — exhausts retries. The error message must match the
+        // transient allowlist in error-classification (isRetryableError) or
+        // withRetry won't retry it.
         const fn = async (): Promise<string> => {
           attempts++;
-          throw new Error('permanent error');
+          throw new Error('etimedout');
         };
         try {
           await withRetry(fn, config);
@@ -149,7 +119,9 @@ When(
         const fn = async (): Promise<string> => {
           attempts++;
           if (attempts <= maxR) {
-            throw new Error(attempts === maxR ? 'transient error' : 'retryable error');
+            // Error message must match the transient allowlist in
+            // error-classification (isRetryableError) so withRetry retries it.
+            throw new Error('request timeout');
           }
           return 'success';
         };

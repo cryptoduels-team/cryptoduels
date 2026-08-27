@@ -1,7 +1,7 @@
 ---
 name: enforce-skills
-version: "3.2.0"
-verified: 2026-08-08
+version: "3.3.1"
+verified: 2026-08-27
 description: >-
   Pipeline unificado: carga skills + grill gate + TDD + SDD.
   Orchestrator delega todo via task(). Usar como /enforce-skills <tarea>.
@@ -202,10 +202,23 @@ Cuando `gentle-ai` esté disponible, el presupuesto de intentos/correcciones lo 
 ```
 gentle-ai sdd-attempt acquire --cwd <repo> --change <name> --request-id <id> --work-unit <label> --evidence-goal <goal> --max-attempts <n> --max-changed-lines <n>
 # lanzar SOLO si acquire → state: proceed; conservar el token opaco
-gentle-ai sdd-attempt settle --cwd <repo> --change <name> --token <token> --request-id <settle-id> --outcome <outcome> ...
+gentle-ai sdd-attempt settle --cwd <repo> --change <name> --token <token> --request-id <settle-id> \
+  --outcome <failed|interrupted|passed> \
+  --evidence-revision <sha256:...> \
+  --diagnosis "<1 línea, ≤500 bytes>" \
+  --harness-disposition <reused|invalidated> \
+  --cleanup-evidence "<1 línea, ≤500 bytes>" \
+  --process-evidence "<1 línea, ≤500 bytes>"
+# settle: --evidence-revision es requerido salvo outcome=interrupted (entonces se omite);
+# --request-id del settle DEBE ser distinto del request-id del acquire;
+# diagnóstico y evidencias son texto plano de 1 línea, sin saltos de línea.
 ```
 
-Rutear solo desde `proceed|blocked|complete` de settle. En P11, verificar contra el facade nativo (`review status --next-transition`) cuando exista candidate congelado; sin receipt → reportar `disabled/unmanaged`, nunca inventar PASS.
+`gentle-ai sdd-attempt status --cwd <repo> --change <name>` es read-only (diagnóstico, nunca consume intento). Si apply/verify bloquea con `edit_authority_missing`, el desbloqueo es decisión del USUARIO via el envelope `gentle-ai.sdd-integration.consent/v1` (editar tasks.md para respetar las raíces autorizadas, o el usuario concede con `gentle-ai sdd-attempt grant --root <root> --change-instance <id> --request-id <id> --actor <actor> --reason "<motivo>"` — jamás conceder sin consentimiento explícito).
+
+Rutear solo desde `proceed|blocked|complete` de settle. En P11, verificar contra el facade nativo (`review status --next-transition`) cuando exista candidate congelado; si la facade no está disponible o no reporta review → reportar `disabled/unmanaged` (la delivery la gobierna la política ordinaria del repo, nunca inventar PASS).
+
+**SDD Research (opcional):** después de `sdd-explore`, gentle-ai rc.1 ofrece una lane de investigación antes de `sdd-propose`. Se accede via `sdd-continue` o el slash command `/sdd-research` (instalado por `gentle-ai sync`). Seleccionar la lane hace obligatorio que la investigación esté `done` antes del proposal. Artefactos: `sdd/{change}/research` (Engram) y/o `openspec/changes/{change}/research.md` (OpenSpec); ambos deben tener la misma revision y mismos bytes (híbrido). Sin investigación validada → proposal bloqueado.
 
 ## Paso 9: Aplicar GREEN / Fix directo
 

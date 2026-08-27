@@ -2,7 +2,7 @@
 // Uses tool.execute.before/after to run security, quality, and convention hooks.
 // @opencode-ai/plugin types provided by OpenCode runtime (not a project dependency).
 
-import { runHooks } from './lib/hook-runner';
+import { runHooks, runHooksAll } from './lib/hook-runner';
 import {
   preEditHooks,
   postEditHooks,
@@ -11,7 +11,7 @@ import {
   preGitCommitHooks,
   preNpmHooks,
 } from './lib/registry';
-import type { HookConfig, HookInput, ToolType } from './types';
+import type { HookConfig, HookInput, HookResult, PluginClient, ToolType } from './types';
 
 // Load all hooks so their registerHook() calls fire at module load time
 import './hooks/secrets-guard';
@@ -30,7 +30,7 @@ import './hooks/evidence-guard';
 import './hooks/file-guard';
 import './hooks/shared-types-change';
 
-// Re-export registerHook for Phase 2+ hook modules
+// Re-export registerHook for hook modules
 export { registerHook } from './lib/registry';
 
 // Exported for routing tests
@@ -40,14 +40,43 @@ export function _detectBashCategory(
   return detectBashCategory(command);
 }
 
-function buildInput(
+// First path marker inside an apply_patch payload ("*** Update File: src/a.ts").
+const PATCH_PATH_RE = /^\*{3}\s+(?:Add File|Update File|Delete File|Move to):\s*(.+)$/m;
+
+function extractPatchPath(patchText: string): string | undefined {
+  const raw = PATCH_PATH_RE.exec(patchText)?.[1].trim();
+  if (!raw) return undefined;
+  // Defense in depth: only repository-relative paths without traversal are
+  // usable as hook targets. Anything else (absolute, UNC, parent escape) is
+  // ignored so hooks fall back to content-only scanning.
+  if (/^(?:[a-zA-Z]:[\\/]|\\\\|\/)/.test(raw) || raw.split(/[\\/]/).includes('..')) {
+    return undefined;
+  }
+  return raw;
+}
+
+/**
+ * Map raw OpenCode tool args to HookInput.
+ * Tool arg shapes (docs.opencode.ai/docs/tools):
+ * - edit:        { filePath, oldString, newString }
+ * - write:       { filePath, content }
+ * - apply_patch: { patchText } — paths live in marker lines
+ * - bash:        { command }
+ */
+export function _buildInput(
   tool: ToolType,
   args: Record<string, unknown>,
 ): HookInput {
+  const patchText = (args.patchText as string) ?? undefined;
   return {
     tool,
-    filePath: (args.filePath as string) ?? undefined,
-    content: (args.content as string) ?? (args.patchText as string) ?? undefined,
+    filePath:
+      (args.filePath as string) ??
+      (patchText ? extractPatchPath(patchText) : undefined),
+    content:
+      (args.newString as string) ??
+      (args.content as string) ??
+      patchText,
     command: (args.command as string) ?? undefined,
     oldContent: (args.oldString as string) ?? undefined,
   };
@@ -59,11 +88,13 @@ function detectBashCategory(command: string): 'pre-bash' | 'pre-commit' | 'pre-n
   return 'pre-bash';
 }
 
-async function handleBefore(tool: ToolType, args: Record<string, unknown>): Promise<void> {
-  if (tool === 'edit' || tool === 'write') {
+const FILE_TOOLS: readonly ToolType[] = ['edit', 'write', 'apply_patch'];
+
+export async function _handleBefore(tool: ToolType, args: Record<string, unknown>): Promise<void> {
+  if (FILE_TOOLS.includes(tool)) {
     const hooks = preEditHooks;
     if (hooks.length === 0) return;
-    const denyResult = await runHooks(hooks, buildInput(tool, args));
+    const denyResult = await runHooks(hooks, _buildInput(tool, args));
     if (denyResult) {
       throw new Error(`Hook denied: ${denyResult.message ?? 'blocked'}`);
     }
@@ -79,44 +110,91 @@ async function handleBefore(tool: ToolType, args: Record<string, unknown>): Prom
       default: hooks = preBashHooks; break;
     }
     if (hooks.length === 0) return;
-    const denyResult = await runHooks(hooks, buildInput(tool, args));
+    const denyResult = await runHooks(hooks, _buildInput(tool, args));
     if (denyResult) {
       throw new Error(`Hook denied: ${denyResult.message ?? 'blocked'}`);
     }
   }
 }
 
-async function handleAfter(
+/** Best-effort delivery of post-event signals through the OpenCode SDK. */
+const SIGNAL_DELIVERY_TIMEOUT_MS = 2000;
+
+async function deliverSignals(
+  client: PluginClient | undefined,
+  denied: HookResult | undefined,
+  warns: HookResult[],
+): Promise<void> {
+  if (!client || (!denied && warns.length === 0)) return;
+  const signals: { level: string; message: string }[] = warns.map((w) => ({
+    level: 'warn',
+    message: w.message ?? '',
+  }));
+  if (denied) {
+    signals.push({ level: 'error', message: denied.message ?? 'hook denied' });
+  }
+  for (const signal of signals) {
+    if (!signal.message) continue;
+    try {
+      await Promise.race([
+        client.app.log({
+          body: { service: 'hooks-bridge', level: signal.level, message: signal.message },
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(
+            () => reject(new Error('signal delivery timeout')),
+            SIGNAL_DELIVERY_TIMEOUT_MS,
+          ),
+        ),
+      ]);
+    } catch {
+      // Delivery is best-effort; runHooksAll already logged to stderr.
+    }
+  }
+}
+
+export async function _handleAfter(
   tool: ToolType,
   args: Record<string, unknown> = {},
+  client?: PluginClient,
 ): Promise<void> {
-  if (tool === 'edit' || tool === 'write') {
+  if (FILE_TOOLS.includes(tool)) {
     if (postEditHooks.length === 0) return;
-    await runHooks(postEditHooks, buildInput(tool, args));
+    const warns: HookResult[] = [];
+    const denied = await runHooksAll(postEditHooks, _buildInput(tool, args), warns);
+    await deliverSignals(client, denied, warns);
   }
 
   if (tool === 'bash') {
     if (postBashHooks.length === 0) return;
     const commandOutput = (args.stdout as string) ?? (args.output as string) ?? undefined;
-    await runHooks(postBashHooks, { ...buildInput(tool, args), commandOutput });
+    const warns: HookResult[] = [];
+    const denied = await runHooksAll(
+      postBashHooks,
+      { ..._buildInput(tool, args), commandOutput },
+      warns,
+    );
+    await deliverSignals(client, denied, warns);
   }
 }
 
 // Plugin entry — OpenCode calls this on load.
 // The function is async and receives context from the host.
-export const plugin = async () => ({
+export const plugin = async ({
+  client,
+}: { client?: PluginClient } = {}) => ({
   'tool.execute.before': async (
     input: { tool: string },
     output: { args: Record<string, unknown> },
   ) => {
-    await handleBefore(input.tool as ToolType, output.args);
+    await _handleBefore(input.tool as ToolType, output.args);
   },
 
   'tool.execute.after': async (
     input: { tool: string },
     output: { args: Record<string, unknown> },
   ) => {
-    await handleAfter(input.tool as ToolType, output.args);
+    await _handleAfter(input.tool as ToolType, output.args, client);
   },
 });
 

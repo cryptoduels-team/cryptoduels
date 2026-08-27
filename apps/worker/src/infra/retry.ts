@@ -9,6 +9,7 @@
  */
 import { randomInt } from 'node:crypto';
 import { logger } from '../logger.js';
+import { isRetryableError } from './error-classification.js';
 
 export interface RetryOptions {
   /** Maximum number of retry attempts (not counting the first call). Default: 3 */
@@ -17,7 +18,7 @@ export interface RetryOptions {
   readonly baseDelayMs?: number;
   /** Maximum delay in ms. Default: 10_000 */
   readonly maxDelayMs?: number;
-  /** Predicate: should this error be retried? Default: always true */
+  /** Predicate: should this error be retried? Default: isRetryableError */
   readonly shouldRetry?: (error: unknown, attempt: number) => boolean;
   /** Action label for logging. Default: 'retry' */
   readonly action?: string;
@@ -35,15 +36,16 @@ const DEFAULT_MAX_DELAY_MS = 10_000;
  * @example
  * const block = await withRetry(
  *   () => publicClient.getBlockNumber(),
- *   { maxRetries: 3, action: 'getBlockNumber', shouldRetry: isTransientError }
+ *   { maxRetries: 3, action: 'getBlockNumber' }
  * );
+ * // Uses isRetryableError() as default shouldRetry (allowlist-based).
  */
 export async function withRetry<T>(fn: () => Promise<T>, options: RetryOptions = {}): Promise<T> {
   const {
     maxRetries = DEFAULT_MAX_RETRIES,
     baseDelayMs = DEFAULT_BASE_DELAY_MS,
     maxDelayMs = DEFAULT_MAX_DELAY_MS,
-    shouldRetry = () => true,
+    shouldRetry = isRetryableError,
     action = 'retry',
     signal,
   } = options;
@@ -82,7 +84,12 @@ export async function withRetry<T>(fn: () => Promise<T>, options: RetryOptions =
   throw new Error(`${action}: exhausted retries`);
 }
 
-/** Returns true if an error is a transient network/RPC error (safe to retry). */
+/**
+ * Returns true if an error is a transient network/RPC error (safe to retry).
+ *
+ * @deprecated Use `isRetryableError()` from `error-classification.js` instead.
+ * Kept for backward compatibility with callers that import it directly.
+ */
 export function isTransientError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
   const msg = error.message.toLowerCase();

@@ -373,7 +373,7 @@ Pre-responde las preguntas de alcance del skill update-skills:
 
 > Este paso se ejecuta SIEMPRE, despues de la Fase 5 — tanto si se creo PR como si el grupo estaba al dia.
 
-Objetivo: verificar que el contenido real de las skills actualizadas cumple lo documentado contra el codigo real del proyecto, y volcar el resultado en un reporte estatico local.
+Objetivo: verificar que el contenido real de las skills actualizadas cumple lo documentado contra el codigo real del proyecto, y volcar el resultado en un reporte VERSIONADO incluido en el PR de la automatizacion.
 
 #### 6.1 Despacha hasta 5 sub-agentes "Verify Skills" (obligatorio)
 
@@ -392,15 +392,15 @@ Devuelve SOLO el reporte estructurado con:
 - Lista completa de VIOLATION (si las hay) con evidencia exacta (archivo:linea) y severidad
 - No edites codigo ni skills — verify-skills es read-only"
 
-#### 6.2 Volcado del reporte (local, NUNCA se commitea)
+#### 6.2 Volcado del reporte (VERSIONADO, se incluye en el PR)
 
 1. Escribe el reporte final en `.opencode/automations/verify-reports/verify-security.md` (ruta RELATIVA desde la raiz del repo — nunca rutas absolutas).
 2. Si la carpeta `verify-reports/` no existe, creala.
 3. Si el archivo ya existe → SOBRESCRIBELO COMPLETO (contenido nuevo, sin acumular, sin fichero monolítico).
 4. Si el sub-agente devolvio ERROR o reporte vacio (0 skills, 0 reglas): NO sobrescribas el archivo existente — conserva el reporte anterior y anade al final de ese archivo la linea '- [ ] Verify-skills: fallo/resultado vacio el <fecha-actual> (revisar manualmente)'.
 5. Formato del reporte: checkboxes por item — `- [ ]` pendiente, `- [x]` verificado/resuelto.
-6. NO anadas el archivo al staging. NO lo commitees. NO lo incluyas en el PR. Es solo local.
-7. Al terminar, anade al reporte final de la automatizacion: "Verify-skills: reporte volcado en verify-reports/verify-security.md (local, no commitado)".
+6. Anade el archivo al staging y commitealo junto con la actualizacion de skills: el reporte se INCLUYE en el PR de este run. Si el reporte ya existia versionado, sobrescribelo con el contenido nuevo en el mismo commit.
+7. Al terminar, anade al reporte final de la automatizacion: "Verify-skills: reporte versionado en verify-reports/verify-security.md (incluido en el PR)".
 
 ---
 

@@ -8,7 +8,7 @@ auto_invoke:
 
 # SKILL: Industrial Brutalism & Tactical Telemetry UI
 
-> Verificado: 2026-08-11 ⚠️ Version mismatch: project pins Tailwind v4.2.2 (`apps/web/AGENTS.md`), pero el skill documenta features de v4.3.x que no están disponibles en producción. Features v4.3.x marcadas con `(v4.3+)` — aplicar tras upgrade. Delta reciente: v4.2.0 mauve/olive/mist/taupe palettes, `font-feature-*`, `@tailwindcss/webpack`, `block-*`/`inline-*` sizing. Fuentes: [Tailwind v4.3.3 (latest)](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3), [v4.3.1](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.1), [v4.2.0](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.2.0).
+> Verificado: 2026-08-25 ✅ Al dia. Project pins Tailwind v4.2.4; v4.3+ features marcadas con `(v4.3+)` — aplicar tras upgrade. Delta reciente: v4.3.3 `@container-size`, `scrollbar-*`, `zoom-*`, `tab-*`, `stacked @variant`, `font-feature-*`, `block/inline-*`, `@apply` mixins, achromatic oklch. Fuentes: [Tailwind v4.3.3 (latest)](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.3), [v4.3.1](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.1), [v4.3.0](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.3.0), [v4.2.0](https://github.com/tailwindlabs/tailwindcss/releases/tag/v4.2.0).
 
 ## 1. Skill Meta
 **Name:** Industrial Brutalism & Tactical Telemetry Interface Engineering

@@ -47,7 +47,9 @@ import { MatchmakingQueue } from './matchmaking/queue.js';
 import { expireStaleQueueEntries } from './matchmaking/queue-timeout.js';
 import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
 import { createMatchmakingTick, type TickQueue, type TickRedis } from './matchmaking/tick.js';
+import { reconcileQueues } from './matchmaking/queue-reconcile.js';
 import { CompensationMonitor } from './monitoring/compensation-monitor.js';
+import { startDlqMonitor } from './ws/saga/dlq.js';
 import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
 import { createClients } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
@@ -112,6 +114,12 @@ async function main(): Promise<void> {
   const bus = new TypedEventBus();
   const compensationMonitor = new CompensationMonitor(bus);
   compensationMonitor.start();
+
+  // R4: Start DLQ monitor for saga dead-letter queue depth alerts
+  let dlqMonitorCleanup: (() => void) | undefined;
+  if (redis) {
+    dlqMonitorCleanup = startDlqMonitor(redis);
+  }
 
   const checkpointStore: ICheckpointStore = redis
     ? new RedisCheckpointStore(redis)
@@ -338,6 +346,12 @@ async function main(): Promise<void> {
 
   await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
 
+  // Reconcile Redis matchmaking queue with on-chain inDuel state (PR7).
+  // Only for Redis backend — in-memory queues are ephemeral.
+  if (redis) {
+    await reconcileQueues(matchmaking, redis, clients.publicClient, config.vaultAddress as `0x${string}`);
+  }
+
   const duelReaper = new DuelReaper(
     duelState,
     duelCreator,
@@ -448,6 +462,9 @@ async function main(): Promise<void> {
     // 9b. Stop compensation monitor
     compensationMonitor.stop();
 
+    // 9c. Stop DLQ monitor
+    dlqMonitorCleanup?.();
+
     // 10. Disconnect event bus
     bus.removeAllListeners();
 
@@ -457,8 +474,9 @@ async function main(): Promise<void> {
     // 12. Close WS server
     wsServer.close();
 
-    // 13. Close HTTP server
+    // 13. Close HTTP server + kill idle keep-alive sockets (Node 18.2+)
     await healthServer.close();
+    healthServer.httpServer.closeIdleConnections();
 
     logger.info('worker:shutdown_complete', { signal });
     process.exit(0);
