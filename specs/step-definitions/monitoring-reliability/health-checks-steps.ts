@@ -156,9 +156,6 @@ Given(/^Redis NO responde PING$/, function (this: BDDWorld) {
 
 /**
  * When se hace una peticion GET /healthz / /readyz / /metricsz / /unknown
- */
-/**
- * When se hace una peticion GET /healthz / /readyz / /metricsz / /unknown
  * Path only, no trailing words — authenticated variants live in dedicated
  * steps below (avoids ambiguous expression matches).
  */

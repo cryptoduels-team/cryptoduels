@@ -7,8 +7,7 @@ Feature: Health checks del sistema
 
   @bdd
   @critical
-  @bdd
-Scenario: Health check liveness /healthz retorna 200 OK
+  Scenario: Health check liveness /healthz retorna 200 OK
     Given un health server en estado "ready"
     When se hace una peticion GET /healthz
     Then el servidor responde 200 OK
