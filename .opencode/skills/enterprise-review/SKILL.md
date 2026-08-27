@@ -512,10 +512,11 @@ Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0
 
 2. Si `execute` con `operation = "review.start"`: iniciar review ejecutando el START invocation **verbatim** que el STATUS devolvió. **Para revisar un PR** (evita el error de "live edits"), el flujo nativo debe congelar un candidato estable: usa el selector que `next_transition` devuelva. Si el workspace tiene cambios sin commit que el CLI rechaza, commitearlos o usar `--base-ref origin/main --committed-only`.
    ```bash
-   # Ejemplo ilustrativo (el comando real SIEMPRE es el que devuelve next_transition):
-   gentle-ai review start --contract="gentle-ai.review-integration/v2" --agent opencode --base-ref origin/main --committed-only --consent=relay
+   # Paso 1 (obligatorio): el base-ref se pasa al STATUS — es quien deriva el snapshot committed-only
+   gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent opencode --projection workspace --base-ref origin/main --committed-only --next-transition
+   # Paso 2: ejecutar VERBATIM el review.start que ese STATUS devuelva (incluye --target, --projection y --consent=relay cuando aplique)
    ```
-   El argumento `--consent=relay` aparece solo cuando el STATUS lo emite (consentimiento requerido en medium/high risk) — ejecutarlo tal cual llega, ni añadirlo ni quitarlo. Si el CLI devuelve un envelope de consentimiento (medium/high risk): presentarlo al director como Lossless Blocking Prompt (traducido al español, sin resumir). `granted` = proceed; `declined` = ejecutar la invocation de decline del envelope, scoped a este candidato.
+   Armar el START a mano (sin pasar antes por el STATUS con el base-ref) produce `invalid_request` (falta `--target`/`--projection`) o `stale_target_identity` (target derivado sin el scope del base-ref) — verificado empíricamente en rc.1. El argumento `--consent=relay` aparece solo cuando el STATUS lo emite (consentimiento requerido en medium/high risk) — ejecutarlo tal cual llega, ni añadirlo ni quitarlo. Si el CLI devuelve un envelope de consentimiento (medium/high risk): presentarlo al director como Lossless Blocking Prompt (traducido al español, sin resumir). `granted` = proceed; `declined` = ejecutar la invocation de decline del envelope, scoped a este candidato.
 
 3. **`review status`** → si `kind: collect`: ejecutar `capture-result` con los lens agents del collect input (`repository_context`, `expected-revision`, `lineage`, `target`, `lens`, `order`).
 
