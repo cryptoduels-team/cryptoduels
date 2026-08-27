@@ -24,18 +24,19 @@ allowed_tools:
 
 # Solidity Testing — CryptoDuels
 
-<<<<<<< HEAD
-> Verificado: 2026-08-04 — Hardhat **3.12.0** (latest, `--grep-exclude`, stack trace fixes), `hardhat-node-test-runner` **3.1.0**, rocketh **0.19.9**, fast-check **4.9.0** (latest, latest blog 4.7 still valid). OZ Hardhat Upgrades **4.0.2**. forge-std **1.16.1** (SOLC_LATEST 0.8.35, "error"→"err"). **Foundry v1.0.0+**: testFail* pattern REMOVED, solc optimizer disabled by default; v1.7.1 latest stable. Assertions actualizadas a node:assert + viem. Fixtures corregidos a patrón HH3 real del proyecto.
-=======
-> Verificado: 2026-08-11 — Hardhat **3.12.0** (latest, `--grep-exclude`, stack trace fixes), `hardhat-node-test-runner` **3.1.0**, rocketh **0.19.9**, fast-check **4.9.0** (latest, latest blog 4.7 still valid). OZ Hardhat Upgrades **4.0.2** (peer dep HH ≥3.6.0, ethers 6.14+). OZ Contracts **5.7.0** (proxy init breaking, EIP712 fallback removal, new utilities). forge-std **1.16.1** (SOLC_LATEST 0.8.35, "error"→"err"). **Foundry v1.7.x**: Osaka hardfork default, fuzz seed random, `workers=auto`, `check_interval`, parallel fuzz. Echidna **v2.3.3** (Foundry reproducers, RPC retries, dynamic args). Assertions actualizadas a node:assert + viem. Fixtures corregidos a patrón HH3 real del proyecto.
->>>>>>> origin/auto-a-skills-testing-run-4-20260811T0300
->> **HH 3.12.0 New** (`--grep-exclude`): flag para excluir tests por nombre en Solidity y Mocha tests (negación del filtro `--grep`). Útil para skip tests específicos sin comentarlos: `hardhat test --grep-exclude "integration"` ([PR #8442](https://github.com/NomicFoundation/hardhat/pull/8442)).
->> **HH 3.12.0 Bugfix**: stack traces vacíos en Solidity test failures con `-vvv` o superior ([PR #8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
->> **HH 3.12.0 Bugfix**: stack traces faltantes cuando invariant ya falla en check inicial con `-vvv` o superior ([PR #8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
->> **HH 3.12.0 New** (experimental): EIP-7843 SLOTNUM en hardfork Amsterdam — `SLOTNUM` opcode (`0x4b`) retorna `slotNumber` del bloque; EDR simula incrementando por block minado, starting from 0 o fork block slot number ([PR #8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
->> **HH 3.9.1 Breaking** (`--snapshot-check` → READ-ONLY): `hardhat test --snapshot-check` ya NO actualiza snapshots; falla al detectar drift. CI debe usar `--snapshot --write` primero, luego `--snapshot-check`. [Source](https://github.com/NomicFoundation/hardhat/pull/8391)
->> **HH 3.10.0 Breaking** EIP-712 stricter name resolution: collectors now enforce stricter domain name resolution. [Source](https://github.com/NomicFoundation/hardhat/pull/8417)
->> **HH 3.10.0 New**: `memoryLimit` config para Solidity test compilation (gas limit per file); `fuzz.timeout` for fuzz/invariant tests. [Source](https://github.com/NomicFoundation/hardhat/pull/8411)
+> Verificado: 2026-08-18 — Hardhat **3.13.0** (latest, `--tolerance` para snapshot-check, `configVariable` fallback, stack trace `-vvvvv`+), `hardhat-node-test-runner` **3.1.0**, rocketh **0.19.9**, fast-check **4.9.0** (latest, latest blog 4.7 still valid). OZ Hardhat Upgrades **4.0.2** (peer dep HH ≥3.6.0, ethers 6.14+). OZ Contracts **5.7.0** (proxy init breaking, EIP712 fallback removal, new utilities). forge-std **1.16.2** (SOLC_LATEST 0.8.35, "error"→"err; Vm interface cheatcodes updated). **Foundry v1.7.x**: Osaka hardfork default, fuzz seed random, `workers=auto`, `check_interval`, parallel fuzz. Echidna **v2.3.3** (Foundry reproducers, RPC retries, dynamic args). Assertions actualizadas a node:assert + viem. Fixtures corregidos a patrón HH3 real del proyecto.
+>> **HH 3.13.0 New** (`--tolerance`): flag para `--snapshot-check` que permite drift porcentual entre gas snapshots — útil sin break CI: `hardhat test --snapshot-check --tolerance 5` ([PR #8487](https://github.com/NomicFoundation/hardhat/pull/8487)).
+>> **HH 3.13.0 New** (`configVariable` fallback): valores por defecto para `configVariable` en `hardhat.config.ts` ([PR #8453](https://github.com/NomicFoundation/hardhat/pull/8453)).
+>> **HH 3.13.0 Bugfix**: `mining.interval: 0` ya no rejected por validation EDR ([PR #8486](https://github.com/NomicFoundation/hardhat/pull/8486)).
+>> **HH 3.13.0 Breaking**: stack traces en Solidity tests ahora solo se recogen a `-vvvvv`+ (no `-vvv`) — cambia umbral de verbosity para evitar memory leak en suites grandes ([PR #8454](https://github.com/NomicFoundation/hardhat/pull/8454)).
+>> **HH 3.13.0 New**: HHE27 custom error para fallos en carga de bindings nativos `edr`/`solidity-analyzer` ([PR #8490](https://github.com/NomicFoundation/hardhat/pull/8490)).
+>> **HH 3.12.0 New** (`--grep-exclude`): excluye tests por nombre en Solidity y Mocha tests. (`hardhat test --grep-exclude "integration"`) ([PR #8442](https://github.com/NomicFoundation/hardhat/pull/8442)).
+>> **HH 3.12.0 Bugfix**: stack traces vacíos en Solidity failures — threshold `-vvvvv`+ en HH 3.13.0 ([PR #8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
+>> **HH 3.12.0 Bugfix**: stack traces faltantes cuando invariant ya falla en check inicial (`-vvvvv`+) ([PR #8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
+>> **HH 3.12.0 New** (experimental): EIP-7843 SLOTNUM en hardfork Amsterdam — `SLOTNUM` opcode retorna `slotNumber` del bloque ([PR #8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
+>> **HH 3.9.1 Breaking** (`--snapshot-check` → READ-ONLY): `--snapshot-check` ya NO actualiza snapshots; falla con drift. Pipeline: `--snapshot --write` en push main, `--snapshot-check` en PR. [Source](https://github.com/NomicFoundation/hardhat/pull/8391)
+>> **HH 3.10.0 Breaking** EIP-712 stricter name resolution. [Source](https://github.com/NomicFoundation/hardhat/pull/8417)
+>> **HH 3.10.0 New**: `memoryLimit` (gas limit per file), `fuzz.timeout` (fuzz/invariant timeout). [Source](https://github.com/NomicFoundation/hardhat/pull/8411)
 >> **HH 3.11.0 New**: Extended Amsterdam hardfork support (EIP-7778, EIP-7928). [Source](https://github.com/NomicFoundation/hardhat/pull/8447)
 >> **HH 3.11.1 New**: `paths.sources` + `paths.tests.solidity` overlap fix — directorios en ambos ahora tratados como source, no test. [Source](https://github.com/NomicFoundation/hardhat/pull/8452)
 >> **HH 3.11.1 Breaking**: Remove Hardhat 2 option from `--init` process — HH3-only init going forward. [Source](https://github.com/NomicFoundation/hardhat/pull/8451)
@@ -139,13 +140,13 @@ Echidna v2.3.x remueve `etheno`, `gas estimation`, y `concolic execution (symExe
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | **3.12.0** (latest, `--grep-exclude`, stack trace fixes) |
+| Framework | Hardhat | **3.13.0** (latest, `--tolerance`, configVariable fallbacks, stack traces -vvvvv+) |
 | Toolbox (recomendado HH3) | `@nomicfoundation/hardhat-toolbox-viem` | Latest — viem + node:test, oficial Nomic |
 | Toolbox (legacy HH2) | `@nomicfoundation/hardhat-toolbox` | Solo si sigues con ethers + Mocha |
 | Test runner | `@nomicfoundation/hardhat-node-test-runner` **3.1.0** | node:test recomendado (nativo Node, sin deps externas); peer dep HH ≥3.8.0; `--grep-exclude` support |
 | Deploy (HH3) | `hardhat-deploy` ^2.0.8 + `rocketh` **0.19.9** | ESM nativo, fixtures via `loadAndExecuteDeploymentsFromFiles` |
 | Assertions chai-style | `@nomicfoundation/hardhat-viem-assertions` | Incluye `anyValue` predicate |
-| Forge Std | **1.16.1+** | SOLC_LATEST → 0.8.35; `error` → `err`; immutable releases pin `foundryup --version v1.7.1` |
+| Forge Std | **1.16.2** | Vm cheatcode updates (#872,#883); stdJson key syntax fix; NatSpec for StdUtils/StdAssertions — source: https://github.com/foundry-rs/forge-std/releases/tag/v1.16.2 |
 | Network Helpers | `@nomicfoundation/hardhat-network-helpers` | Via toolbox |
 | Upgrade Testing | `@openzeppelin/hardhat-upgrades` **4.0.2** | Solo tests locales — NO usar para deploy en Ronin; peer dep HH ≥3.6.0 |
 | Coverage | Built-in (HH3 `--coverage`) | Output `coverage/html/index.html` + `coverage/lcov.info` |
@@ -558,13 +559,6 @@ HH 3.10+ incluye soporte experimental para el hardfork Amsterdam de Ethereum L1.
 
 Config: `networks.hardhatAmsterdam: { type: "edr-simulated", chainType: "l1", hardfork: "amsterdam" }`
 
-<<<<<<< HEAD
-## Foundry — Major Release Notes (v1.0.0→v1.7.1)
-
-> **CRITICO**: Foundry v1.0.0 (2025-09) fue release mayor con breaking changes. v1.7.1 es latest estable (agosto 2026). Pin en CI con `foundryup --version v1.7.1`.
-=======
-## Foundry Testing — v1.7.x Features (2026-05+)
-
 > Verificado: 2026-08-11 — Foundry v1.7.x (Osaka default, fuzz seed random, parallel fuzzer). Latest: v1.7.1 (2026-05-08).
 
 ### Foundry v1.7.x — Nuevas Features para Testing CryptoDuels
@@ -673,12 +667,10 @@ rpc:
 
 ## Foundry Nightly — Features 2026-07+
 
-> Verificado: 2026-08-11 — Foundry nightly builds activos.
->>>>>>> origin/auto-a-skills-testing-run-4-20260811T0300
+> Verificado: 2026-08-18 — Foundry nightly builds activos.
 
 ### Breaking Changes Foundry v1.0.0
 
-<<<<<<< HEAD
 - **`testFail*` pattern REMOVED**: Ya no se pueden usar funciones `test*Fail*` para testear reverts. Migrar a `vm.expectRevert`. [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0)
 - **Solc optimizer disabled by default**: Cambia comportamiento de gas reports entre compilaciones. Si tenias `optimizer.runs` alto y de repente gas reports suben, esto es la causa. [Source](https://github.com/foundry-rs/foundry/releases/tag/v1.0.0)
 
@@ -715,12 +707,10 @@ function test_revert_on_zero_withdraw() public {
     vault.withdraw(0);
 }
 ```
-=======
 | Feature | PR | Relevancia |
 |---------|----|------------|
 | `preserve revert data when tracing` | [#15838](https://github.com/foundry-rs/foundry/pull/15838) | Debugging de reverts con revert data preservada en trace output |
 | `minimize broken invariant corpus` | [#15854](https://github.com/foundry-rs/foundry/pull/15854) | Reduce corpus de invariant tests rotos — más rápido en CI |
->>>>>>> origin/auto-a-skills-testing-run-4-20260811T0300
 
 ## fast-check 4.x: Highlights para CryptoDuels
 
@@ -819,15 +809,7 @@ describe('GameResolver properties', () => {
 | 9 | HH 3.10.0+ EIP-712 stricter name resolution | Collectors con nombres de dominio ambiguos fallan — `TypedDataEncoder` throws | Verificar que `EIP712Domain` name match exacto entre contrato y test |
 | 10 | `--grep-exclude` disponible desde HH 3.12.0 | Tests que dependen de `--grep` no filtran exclusiones si se actualiza a HH 3.12+ sin awareness | `--grep-exclude` aplica negación DESPUÉS de `--grep`; HH < 3.12 no reconoce el flag (falla con unknown option) |
 | 11 | Stack traces vacíos en Solidity tests con `-vvv` (HH < 3.12.0) | Debug de revert en Solidity tests sin información útil — solo se veía "Error" sin línea del contrato | Actualizar a HH 3.12.0+ que fija stack traces para Solidity failures y invariant initial check ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)) |
-<<<<<<< HEAD
-| 12 | Foundry ≥ 1.0: usar `Test*` o `test*Fail*` pattern | Foundry v1.0.0 REMOVED `testFail*` pattern — los tests existentes que usan `testFail*` fallan sin compilar | Migrar todos los tests a `vm.expectRevert()`. Ver `## Foundry — Major Release Notes` en esta skill |
-| 13 | Forge Std `error()` cheatcode en Solidity 0.8.35 | `error` es keyword reservada en Solc 0.8.35 — compilación falla | Usar `err()` en lugar de `error()`. forge-std 1.16.1+ usa `err` por defecto |
-| 14 | No pin Foundry version en CI | Foundry mutable tags → builds no determinísticos entre runs | `foundryup --version v1.7.1` en CI workflow |
-| 15 | `--fuzz-seed` no pindeado en `forge coverage` | Coverage results varían entre runs por fuzz no-determinístico | Añadir `--fuzz-seed <value>` fija en CI para coverage reproducible |
-| 16 | Slither 0.11.x sin soporte Solc 0.8.35 | ERC7201 comptime builtin no detectado — false negatives en storage layout | Actualizar a Slither 0.11.6+ ([PR #3015](https://github.com/crytic/slither/pull/3015)) |
-=======
-| 12 | Foundry v1.7.x: fuzz seed aleatorio por defecto (`forge test` no deterministico) | CI no reproducible — corpus diferente cada run → false positives/negatives en invariant tests | Agregar `seed = "0xdeadbeef"` a `[fuzz]` en `foundry.toml` + `--fuzz-seed` flag si se usa CLI ([PR #13309](https://github.com/foundry-rs/foundry/pull/13309)) |
-| 13 | Foundry v1.7.x: `evm_version = "cancun"` en foundry.toml | Tests que usan features de Osaka precompile fallan silenciosamente o con error confuso | Usar `evm_version = "osaka"` (default en Foundry v1.7.x+, [PR #13112](https://github.com/foundry-rs/foundry/pull/13112)) |
-| 14 | Foundry v1.7.x: `copyStorage` / `setArbitraryStorage` generan warnings | Tests que hacen fork-merge de storage completo producen warnings en compile ([PR #13882](https://github.com/foundry-rs/foundry/pull/13882)) | Evaluar si se puede reemplazar con `store`/`sstore` por slot específico |
-| 15 | OZ 5.7.0: proxy deploy sin `initialize()` falla silenciosamente | Contrato deployable pero _disableInitializers corre sin init → state no inicializado en runtime | Agregar `initialize()` call en deploy script o fixture; test que verifique EIP712 name ≤31 chars ([PR #5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906), [PR #6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631)) |
->>>>>>> origin/auto-a-skills-testing-run-4-20260811T0300
+| 17 | Foundry v1.7.x: fuzz seed aleatorio por defecto (`forge test` no deterministico) | CI no reproducible — corpus diferente cada run → false positives/negatives en invariants | Agregar `seed = "0xdeadbeef"` a `[fuzz]` en `foundry.toml` + `--fuzz-seed` flag si se usa CLI ([PR #13309](https://github.com/foundry-rs/foundry/pull/13309)) |
+| 18 | Foundry v1.7.x: `evm_version = "cancun"` en foundry.toml | Tests que usan features de Osaka precompile fallan silenciosamente o con error confuso | Usar `evm_version = "osaka"` (default en Foundry v1.7.x+, [PR #13112](https://github.com/foundry-rs/foundry/pull/13112)) |
+| 19 | Foundry v1.7.x: `copyStorage` / `setArbitraryStorage` generan warnings | Tests que hacen fork-merge de storage completo producen warnings en compile ([PR #13882](https://github.com/foundry-rs/foundry/pull/13882)) | Evaluar si se puede reemplazar con `store`/`sstore` por slot específico |
+| 20 | OZ 5.7.0: proxy deploy sin `initialize()` falla silenciosamente | Contrato deployable pero _disableInitializers corre sin init → state no inicializado en runtime | Agregar `initialize()` call en deploy script o fixture; test que verifique EIP712 name ≤31 chars ([PR #5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906), [PR #6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631)) |

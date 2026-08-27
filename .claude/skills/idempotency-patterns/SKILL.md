@@ -19,9 +19,9 @@ allowed_tools:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-04. Stack: Solidity 0.8.28 (Hardhat 3), Node.js worker (viem 2.55.x + ioredis 5.11.x / Redis 7.x), frontend (viem 2.55.x), Ronin VRF nativo. Adaptado a CryptoDuels.
+> Verificado: 2026-08-26. Stack: Solidity 0.8.28 (Hardhat 3), Node.js worker (viem 2.55.x + ioredis 6.0.0 / Redis 8.x), frontend (viem 2.55.x), Ronin VRF nativo. Adaptado a CryptoDuels.
 >
-> **Refresh 2026-08-04**: Verificación de integridad (score 100/100 — patrones agnósticos de versión sin breaking changes). No se requieren cambios.
+> **Refresh 2026-08-26**: ioredis actualizado a 6.0.0 (RESP3 default, ver nota abajo). Se agrega Redis 8.x stream idempotency. (Fuente: https://github.com/redis/ioredis/releases/tag/v6.0.0, https://redis.io/docs/latest/develop/whats-new/8-6)
 
 # Idempotency Patterns
 
@@ -141,6 +141,22 @@ export async function markEventProcessed(
 > Patrón completo con pipeline transaccional → `saga-orchestration §6`. El patrón SISMEMBER aquí es el guard del worker antes de iniciar cualquier saga.
 
 ## Redis-Backed Idempotency (Worker)
+
+Para operaciones del worker que no son atomicas on-chain:
+
+> **ioredis 6.0.0 — RESP3 default** (BREAKING para connexiones existentes):
+> ioredis 6.x cambia el wire protocol a RESP3 por defecto. Para mantener RESP2
+> (el protocolo que usan todos los ejemplos de esta skill), configurar explícitamente:
+>
+> ```typescript
+> const redis = new Redis({
+>   protocol: 2,  // Mantener RESP2 (default en ioredis 5.x)
+> })
+> ```
+>
+> Sin esta configuracion, las llamadas a comandos pueden recibir respuestas con
+> formato serializado diferente (arrays map vs array plain). Ver:
+> https://github.com/redis/ioredis/releases/tag/v6.0.0
 
 Para operaciones del worker que no son atomicas on-chain:
 
@@ -353,6 +369,16 @@ async function handleWsMessage(ws: WebSocket, raw: string) {
 **Por que esto importa en CryptoDuels**: si `joinQueue` se duplica por reconnect, el jugador podria entrar a 2 colas y crear 2 duelos con el mismo opponent. Con dedup + response replay, el segundo `joinQueue` retorna la misma `queuePosition` que el primero — semantica idempotente exacta.
 
 Ver tambien: `message-protocol-design`, `ws-protocol`, `websocket-client-react`.
+
+## Redis 8.x Stream Idempotency (nuevo)
+
+Redis 8.6 (Q1 2026) introdujo idempotencia nativa via streams — `XADD` con el flag `NOMKSTREAM` y `XADD ... MAXLEN ~ N` combinado con consumer groups permiten deduplicacion de eventos con semantica de exactly-once integrada en el motor de Redis.
+
+Para CryptoDuels, esto podria reemplazar el patron manual de `SISMEMBER` en `events:processed` por un Redis Stream con consumer group dedicado para el event listener del worker. La ventaja: Redis gestiona el ack de idempotencia internamente en lugar de un Set manual.
+
+> **Estado actual (MVP)**: El patron `SISMEMBER` de la seccion "On-Chain Event Dedup" sigue siendo valido y suficiente. Migrar a streams de Redis 8.x cuando se actualice el Redis server a 8.6+.
+>
+> Fuente: https://redis.io/docs/latest/develop/whats-new/8-6
 
 ## Key Decisions
 

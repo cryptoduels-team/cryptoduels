@@ -11,7 +11,7 @@ allowed_tools:
   - Bash
 ---
 
-> Verificado: 2026-08-11 (viem 2.55.13; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-1898 blockHash pinning; EIP-7702 no en Ronin; wagmi v3 connector management breaking pero no urgente; ws 8.21.3 security fix)
+> Verificado: 2026-08-18 (viem 2.55.16, SIWE RFC 3339; tanto-widget 0.0.6 chainId fix; EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-1898 blockHash pinning; EIP-7702 no en Ronin; SIWE v3.0.0 latest; Waypoint→Stash CRITICO; @safe-global/siwe eliminado; Privy global wallets)
 
 ## Context Economy
 
@@ -40,9 +40,12 @@ allowed_tools:
 | `siwe` npm | Requires `ethers.js`. Heavier. Uses `SiweMessage` class. |
 | `viem/siwe` | Pure viem. Zero extra dependencies. **Use this.** |
 
-CryptoDuels uses viem throughout → always use `viem/siwe`. Pinned: viem 2.55.13.
+CryptoDuels uses viem throughout → always use `viem/siwe`. Pinned: viem 2.55.16 (RFC 3339 date enforcement; nonce expiring fix from 2.55.13; withRetry hanging fix from 2.55.11).
 
-> **siwe-parser 3.0.0 (npm):** Lanzada 2026-07 — `validate()` eliminado en favor de `verify()`. CryptoDuels ya usa `viem/siwe`'s `verifySiweMessage()`, no el npm `siwe` package — sin breakage. Reference: <https://github.com/spruceid/siwe/releases/tag/siwe-parser-v3.0.0> — no aplica a CryptoDuels pero util para ecosistema.
+> **siwe v3.0.0 (npm, SpruceID):** Versión estable actual. Pasa a depender de `@spruceid/siwe-parser` como pkg separado — tiene ethers como peer dep, NO soporta viem directamente. CryptoDuels ya usa `viem/siwe`'s `verifySiweMessage()`, no el npm `siwe` — sin breakage.
+> Reference: <https://www.npmjs.com/package/siwe/v/3.0.0>
+> **@safe-global/siwe (deprecated/404):** Eliminada del registry npm. No afecta a CryptoDuels (nunca fuimos dependientes).
+> Reference: npm registry (404)
 > **SIWX notice (Reown, 2026):** Reown recomienda migrar de SIWE a SIWX (multichain: EVM + Solana + Bitcoin). CryptoDuels es Ronin-only y no usa Reown AppKit — SIWE es correcto aquí. Re-evaluar si adoptamos auth cross-chain.
 > **wagmi v3 (3.7.x):** Connector management breaking — batteries-included removed, connectors as peer deps. Import path changes pero runtime API compatible. No urgente para CryptoDuels (no usamos connectors custom que requieran v3). Re-evaluar post-MVP o cuando necesitemos nuevos connectors (Safe, WalletConnect). Reference: <https://wagmi.sh/react/guides/migrate-from-v2-to-v3>
 
@@ -127,10 +130,44 @@ const valid = await verifySiweMessage(publicClient, {
 
 > **viem 2.55.13 — nonce expiring fix (#4967):** Previene nonce consumption cuando chain prep selecciona un nonce expirando. Mejora la confiabilidad del endpoint `/auth/nonce`. Reference: <https://github.com/wevm/viem/releases/tag/viem%402.55.13>
 > **viem 2.55.11 — withRetry hanging fix (#4949):** Previene hanging cuando retry callback throws. Relevante para EIP-1271 verify en SIWE bajo red defectuosa. Reference: <https://github.com/wevm/viem/releases/tag/viem%402.55.11>
+> **viem 2.55.16 — SIWE RFC 3339 enforcement (#4990):** `parsedSiweMessage` exige strings date-time RFC 3339 estrictos. Campas `issuedAt` y `expirationTime` deben seguir RFC 3339 (ISO 8601 completo con `Z` timezone). CryptoDuels usa ISO 8601 → compatible, pero verificar que no se usen formatos alternativos como `+00:00` en vez de `Z`. Reference: <https://github.com/wevm/viem/pull/4990>
 
 > **viem 2.55.1 note:** EIP-1898 blockHash pinning añadido a `verifySiweMessage`. <https://github.com/wevm/viem/pull/4823>
 
 Para EOAs el parámetro es ignorado.
+
+---
+
+## ⚠️ CRITICAL — Ronin Waypoint → Ronin Stash (Privy) Deadline: 2026-09-16
+
+**Ronin Waypoint es ahora Ronin Stash, powered by [Privy](https://www.privy.io/).** El skill `ronin-waypoint-integration` actual sigue valido para deployments existentes, pero se requiere migracion.
+
+| Fuente | Ronin Waypoint (legacy, Sky Mavis) | Ronin Stash (nuevo, Privy) |
+|--------|-----------------------------------|--------------------------|
+| Backend auth | `viem/siwe` + JWKS validation | Mismo flujo SIWE backend, pero cambia auth provider |
+| Frontend | tanto-widget → Waypoint popup + OIDC | tanto-widget → Privy/Stash SDK + OIDC |
+| JWKS endpoint | `https://waypoint.roninchain.com/.well-known/jwks.json` | Nuevo JWKS de Privy (pendiente confirmar) |
+| OIDC issuer | `https://id.skymavis.com` | Nuevo issuer de Privy (pendiente confirmar) |
+| Scopes | `openid`, `profile`, `email` + `wallet` | `openid`, `profile`, `email`, `wallet` (OIDC + custom) |
+| SDK | tanto-widget Waypoint config | Privy SDK + `@privy-io/react-auth` o `@privy-io/server-auth` |
+| Deadline | **16 Sep 2026** — wallets Waypoint congeladas | Aceptando nuevas cuentas ahora |
+
+**Acciones requeridas para CryptoDuels:**
+
+1. **Antes de 2026-09-16**: Soportar SIWE (EOA via tanto-widget) Y Waypoint JWT auth. Usuarios existentes migran assets manualmente via <https://wallet.roninchain.com/app/migrating>.
+2. **Despues de 2026-09-16**: Waypoint congelada para todas las operaciones. Nuevo onboarding requiere Ronin Stash (Privy).
+3. **Plan de integracion**:
+   - Integrar Privy SDK como nuevo provider de auth keyless alongside tanto-widget EOA SIWE
+   - Flujo de validacion JWKS se mantiene: `createRemoteJWKSet(PrivyJwksUrl)` → `jwtVerify`
+   - Ronin Stash usa modelo **Global Wallets** (Privy cross-app wallet interoperability)
+   - Frontend: `@privy-io/react-auth` provider + `TantoProvider` para wallets EOA
+   - Backend: JWKS validation viable — Privy tambien emite JWTs
+
+**Prioridad: ALTA**. Este es el unico riesgo critico de auth infraestructura antes de mainnet. Budgetar sprint dedicado para integracion Privy (est. 3-5 dias).
+
+> Detalles de migracion: <https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash>
+> Docs Ronin Stash: <https://docs.privy.io/wallets/global-wallets/overview>
+> Privy Dashboard: <https://dashboard.privy.io>
 
 ### `generateSiweNonce`
 
@@ -355,6 +392,16 @@ const { signMessage } = useTantoWidget();
 const signature = await signMessage({ message: siweMessageString });
 ```
 
+> **tanto-widget 0.0.6 (latest):** Fix de saigon chainId (#72). La version del proj (v0.0.5) tiene el bug. Actualizar package.json: `@sky-mavis/tanto-widget` → `0.0.6`. Changelog: <https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget%2F0.0.6>
+
+> **nuevos features en tanto-widget 0.0.6+ (ambos ya disponibles):**
+> - `TantoEmbeddedWidget` — Embedder widget de wallet directamente en la pagina (no modal). Útil para landing pages / auth screens custom. <https://github.com/skymavis/tanto-kit/blob/main/packages/widget/README.md>
+> - `useTantoModal` hook — Control programatico del modal. Abre/cierra programaticamente.
+> - RNS hooks integrados: `useRnsName(address)` y `useRnsAddress(name)` bundled en tanto-widget.
+> - **multiInjectedProviderDiscovery:** tanto-widget lo soporta pero se recomienda deshabilitarlo en la config de Wagmi: `multiInjectedProviderDiscovery: false`. Evita conflictos con otros providers inyectados.
+
+> **Nota sobre RNS:** tanto-widget integra RNS hooks directamente (useRnsName / useRnsAddress) sin depender del skill separado. Consulta [`rns-integration`](../rns-integration/SKILL.md) para uso standalone o integracion avanzada.
+
 ### Chain IDs
 
 | Network | Chain ID | Use |
@@ -508,6 +555,8 @@ Monitor `JOSEError: "no applicable key found"` (missed rotation o endpoint unrea
 | Stateless nonce (iron-session / cookie without server tracking) | Stateless sessions don't invalidate nonces — replay attacks remain possible; use Redis GETDEL |
 | `useSignMessage({ message })` (wagmi v1 style) | wagmi v2/v3: message is passed at call time — `signMessageAsync({ message })`, not to the hook |
 | CSRF token as SIWE nonce (NextAuth pattern) | Acceptable in NextAuth setups; CryptoDuels uses dedicated `/auth/nonce` endpoint for cleaner audit trail |
+| Use deprecated `@safe-global/siwe` npm package | 404 on registry; always use `viem/siwe` |
+| Skip the migration: Waypoint → Ronin Stash (Privy) by 2026-09-16 | See CRITICAL section before §3; budget Privy integration sprint |
 
 > Session-specific anti-patterns (token storage, refresh rotation, wallet change) are in Section 6.
 
@@ -521,6 +570,8 @@ Monitor `JOSEError: "no applicable key found"` (missed rotation o endpoint unrea
 | Wallet connection, tanto-widget, Wagmi setup | `frontend-web3` |
 | EIP-1271 Safe/contract wallet on Ronin | `gnosis-safe-multisig` |
 | Waypoint setup, Gas Sponsoring, fiat on-ramp | [`ronin-waypoint-integration`](../ronin-waypoint-integration/SKILL.md) |
+| Ronin Stash/Privy migration (Waypoint → Stash) | CRITICAL section in this skill (after blockHash) — no separate skill yet |
+| Privy SDK / Global Wallets (future integration) | External: <https://docs.privy.io/wallets/global-wallets/overview> |
 | Full code examples | `references/implementation-examples.md` |
 | EIP-7702 / ERC-6492 / ERC-7715 / PASETO vs JWT | `references/advanced-standards.md` |
 

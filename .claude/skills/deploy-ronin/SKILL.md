@@ -17,7 +17,7 @@ allowed_tools:
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-08-11** (refresh mensual). Sourcify v3.17.1 + monitor v1.6.0 API v2. VRF fee 21 gwei mínimo. Hardhat 3.12.0 (`--grep-exclude`, chokidar v5). hardhat-verify 3.0.22 (`verifyContract()` API programática).
+> **Verificado: 2026-08-18** (refresh mensual). Sourcify v3.17.1 + monitor v1.6.0 API v2. VRF fee 21 gwei mínimo. Hardhat 3.13.0 (`--tolerance` para snapshot-check, configVariable fallbacks, mining.interval fix). hardhat-verify 3.0.22 (`verifyContract()` API programática).
 > **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
 > **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.10 + rocketh 0.19.x. Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
@@ -94,7 +94,7 @@ Run through this checklist before every deploy. Skip nothing.
 | 1 | Tests pass 100% | `cd contracts && npx hardhat test` |
 | 2 | Coverage > 95% (Vault) | `npx hardhat coverage` |
 | 3 | Gas within budget | `REPORT_GAS=true npx hardhat test` |
-| 3a | Snapshot check (CI gate) | `npx hardhat test --snapshot-check` — read-only, falla si gas aumenta vs baseline ([Hardhat 3.9.1+](https://github.com/NomicFoundation/hardhat/pull/8391)) |
+| 3a | Snapshot check (CI gate) | `npx hardhat test --snapshot-check` — read-only, falla si gas aumenta vs baseline ([Hardhat 3.9.1+](https://github.com/NomicFoundation/hardhat/pull/8391)). Con `--tolerance 1` permite 1% drift para fluctuaciones menores — [Hardhat 3.13.0](https://github.com/NomicFoundation/hardhat/pull/8487) |
 | 3b | grep-exclude CI filter | `npx hardhat test --grep-exclude "@slow"` — excluir tests lentos/problema en CI ([Hardhat 3.12.0](https://github.com/NomicFoundation/hardhat/pull/8442)) |
 | 4 | Slither no high/medium | `slither .` (see `defi-security` skill) |
 | 5 | `.env` complete | All vars present, no placeholders |
@@ -450,6 +450,51 @@ await verifyContract({
 ```
 
 Ver [hardhat-verify docs](https://www.npmjs.com/package/@nomicfoundation/hardhat-verify).
+
+---
+
+## Hardhat 3.13.0 (Aug 12, 2026) — No-Breaking
+
+### `--tolerance` for `--snapshot-check`
+
+Permite drift porcentual entre gas snapshots. Útil cuando gas budgets fluctúan levemente por optimizaciones incrementales o cambios de compiler — el snapshot no falla si el drift está dentro del % configurado.
+
+```bash
+# Permitir hasta 2% de drift sobre el baseline
+npx hardhat test --snapshot-check --tolerance 2
+
+# CI: solo warning visual, no break
+npx hardhat test --snapshot-check --tolerance 1
+```
+
+Ver [PR #8487](https://github.com/NomicFoundation/hardhat/pull/8487).
+
+### `configVariable` fallback values
+
+Ahora se puede definir valor por defecto para variables de configuracion que no esten en `.env`:
+
+```typescript
+// hardhat.config.ts — si HARDHAT_NETWORK no está definida, usa "saigon"
+export default defineConfig({
+  networks: {
+    [process.env.HARDHAT_NETWORK || "saigon"]: { ... },
+  },
+});
+```
+
+Ver [PR #8453](https://github.com/NomicFoundation/hardhat/pull/8453) y [config docs](https://hardhat.org/docs/guides/configuration-variables#providing-a-default-value).
+
+### EDR mining.interval:0 fix
+
+`mining.interval: 0` ya no es rejected por validation EDR — value válido que deshabilita interval mining ([PR #8486](https://github.com/NomicFoundation/hardhat/pull/8486)).
+
+### Stack traces reducidos
+
+Stack traces de Solidity tests ahora se recogen solo a `-vvvvv`+ (antes `-vvv`+ consumía memoria excesiva en suites grandes) — [PR #8454](https://github.com/NomicFoundation/hardhat/pull/8454).
+
+### HHE27 — Native binding load failure
+
+Nuevo error code `HHE27` para detección de failed native binding loads en `@nomicfoundation/edr` o `@nomicfoundation/solidity-analyzer` — útil para debug de instalaciones corruptas — [PR #8490](https://github.com/NomicFoundation/hardhat/pull/8490).
 
 ---
 

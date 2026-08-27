@@ -184,7 +184,7 @@ Create `contracts/slither.config.json`:
 > **Advanced config (0.11.6):** `--fail-high <severity>` para CI gates (PR #3011); `slither.conf.json` como config alternativa por defecto (PR #3011).
 > **Note (0.11.5):** `codex` detector REMOVED (PR #2853) — ya no aparece en `--list-detectors`. No lo busques.
 > **SARIF:** `slither . --sarif results.sarif` para GitHub Code Scanning.
-> **Hardhat 3 gotcha:** crytic-compile aún no soporta oficialmente Hardhat 3. Fuerza con `crytic-compile . --compile-force-framework hardhat`.
+> **Hardhat 3 support (crytic-compile 0.4.0+):** crytic-compile soporta Hardhat 3 oficialmente desde 0.4.0 (PR #631). Fuerza con `crytic-compile . --compile-force-framework hardhat` si no se auto-detecta.
 > **Build migration (0.11.5):** Slither migró de setuptools→hatchling+uv (PR #2849). `pip install -e .` en dev mode rota. Usa `pip install slither-analyzer` o `uv tool install slither-analyzer` para producción.
 
 ---
@@ -418,7 +418,7 @@ cd contracts && slither-check-upgradeability . CryptoDuelsVault
 # SARIF export for CI
 cd contracts && slither . --sarif slither.sarif
 
-# List all detectors (codex removed in 0.11.5, msg-value-in-nonpayable added in 0.11.6 — net count unchanged)
+# List all detectors (codex removed in 0.11.5, multiple new detectors added since 0.11.0)
 slither --list-detectors
 
 # Install/update
@@ -461,6 +461,8 @@ uv pip install --upgrade slither-analyzer
 - [Slither PR #2949](https://github.com/crytic/slither/pull/2949) — Serena MCP optimization
 - [Slither PR #2910](https://github.com/crytic/slither/pull/2910) — Reference URL in JSON output
 - [Slither PR #2920](https://github.com/crytic/slither/pull/2920) — slither-read-storage constant + immutable support
+- [crytic-compile 0.4.0](https://github.com/crytic/crytic-compile/releases/tag/0.4.0) — Hardhat 3 support (PR #631), Sourcify, API changes
+- [crytic-compile 0.4.2](https://github.com/crytic/crytic-compile/releases/tag/0.4.2) — Foundry dynamic test linking fix, DevDoc export fix
 - [Slither PR #2934](https://github.com/crytic/slither/pull/2934) — Cache Literal.__str__ conversion
 - [Slither PR #2935](https://github.com/crytic/slither/pull/2935) — Cache Type.__eq__ methods
 - [Slither PR #2936](https://github.com/crytic/slither/pull/2936) — Cache filename lookups in _convert_source_mapping

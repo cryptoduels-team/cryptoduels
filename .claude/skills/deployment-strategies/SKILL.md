@@ -13,7 +13,7 @@ allowed_tools:
 
 # Deployment Strategies
 
-> Verificado: 2026-08-04. Actualizado: Vercel CLI rolling-release commands (configure, start, approve syntax — `fetch` no existe, auto-advancement types). Agregar: Deployment Protection como gate de Ring 2, Turborepo --filter por servicio, auto-assign domains behavior. Frontend (Vercel Rolling Releases + Skew Protection + Instant Rollback) actualizado con CLI docs 2026-06-30.
+> Verificado: 2026-08-11. Actualizado: Hardhat 3.13.0 `--tolerance` para snapshot-check, hardhat-deploy ^2.0.23 (rocketh peer-only), rocketh-export `NoDeploymentsError`/`NoOutputPathError` → exit 1, Vercel Free Domain (ya en agosto). Frontend (Vercel Rolling Releases + Skew Protection + Instant Rollback) actualizado con CLI docs 2026-06-30.
 > Aug 2026: **Vercel Free Domain** — nuevos planes Pro incluyen free domain por primer anio en 6 TLDs (changelog 2026-08-07). Relevante para estrategia de deploy si se despliega dominio propio en Pro sin costo adicional.
 
 > Reducir el riesgo de cada deploy. El deploy perfecto no existe — pero el rollback rapido si.
@@ -110,8 +110,7 @@ vercel rolling-release abort --dpl=<deployment-id>       # corta y vuelve a la b
 # 1. Deploy a produccion (activa rolling release si esta configurado)
 vercel deploy --prod
 
-# 2. Verificar metrics en el dashboard o via CLI
-vercel rolling-release fetch
+# 2. Verificar metrics en el dashboard (no existe `vercel rolling-release fetch`)
 
 # 3. Avanzar stage por stage (manual)
 vercel rolling-release approve --dpl=dpl_abc123 --currentStageIndex=0
@@ -283,6 +282,45 @@ Ring 2: GA
 **Nunca** hacer upgrade en mainnet sin haber ejecutado el flujo completo en Saigon primero.
 
 > Cross-ref: `uups-proxy-patterns`, `deploy-ronin`, `gnosis-safe-multisig`
+
+---
+
+### Herramientas de Deploy de Contratos — Breaking Changes Recientes
+
+#### hardhat-deploy ^2.0.23 (peer resolution)
+
+**Breaking:** hardhat-deploy now treats `rocketh` as a peer dependency only — it is no longer a direct dependency. [fuente: hardhat-deploy v2.0.23]
+
+Esto significa:
+- Si usas `rocketh` en el proyecto, debe estar explícitamente declarado en `package.json`
+- Si NO usas rocketh, el deploy funciona igual (las pairs se resuelven como optional peer)
+- `npx hardhat-deploy init` ahora genera `^2.0.x` en package.json
+
+**Importante para CI/CD:** si el pipeline de deploy de contratos depende de `rocketh-export`, verificar que rocketh esté disponible como peer. [fuente: https://github.com/wighawag/rocketh/commit/1fe61e3ddbbd0471edefc3cf6ea1837bdcaae197]
+
+#### hardhat 3.13.0 — `--tolerance` para `--snapshot-check`
+
+**New:** hardhat 3.13.0 añade flag `--tolerance` para `--snapshot-check`, permitiendo establecer thresholds de tolancia en los tests de snapshot. [fuente: https://github.com/NomicFoundation/hardhat/pull/8487]
+
+**Relevante para CI/CD:** los deployment gates en CI pueden usar snapshot-checks más flexibles con un threshold configurable, evitando flaky failures en snapshots que varien ligeramente entre ejecuciones.
+
+```bash
+# Ejemplo: permitir hasta 5% de diferencia en snapshot de gas
+npx hardhat test --snapshot-check --tolerance=5
+```
+
+#### rocketh-export — exit 1 en errores críticos
+
+**Breaking:** rocketh-export ahora retorna `exit 1` cuando no hay deployments o no se puede escribir el output path: [fuente: https://github.com/wighawag/rocketh/commit/e985174d4e748c65c52dce2dd9e08d6d24493311]
+
+- `NoDeploymentsError` → sin deployments detectados → `exit 1`
+- `NoOutputPathError` → path de output no válido → `exit 1`
+
+**Impacto:** si se tiene un workflow CI que espera `rocketh-export` a pesar de no tener deployments en Saigon (ej. primer deploy), el step ahora fallará con exit code 1. Añadir `|| true` o condicional en el workflow antes de usar export.
+
+---
+
+### TVL Cap — Soft Launch Progresivo
 
 ---
 
@@ -514,4 +552,4 @@ railway deploy --service worker --path apps/worker
 | Multi-sig Gnosis Safe para upgrades | `gnosis-safe-multisig` |
 | Rollback plan UI/UX | `redesign-skill` |
 
-> Verificado: 2026-08-04 — Fuentes: vercel.com/docs/rolling-releases (2026-06-30), vercel.com/docs/cli/rolling-release (2026-06-30), vercel.com/docs/instant-rollback (2026-07-07), vercel.com/docs/security/deployment-protection, docs.railway.com/deployments, docs.railway.com/develop/healthchecks, docs.openzeppelin.com/contracts/5.x/api/proxy (v5.6.1), docs.skymavis.com/ronin/smart-contracts/reference/guidelines, getunleash.io/blog/canary-release-vs-progressive-delivery
+> Verificado: 2026-08-11 — Fuentes: vercel.com/docs/rolling-releases (2026-06-30), vercel.com/docs/cli/rolling-release (2026-06-30), vercel.com/docs/instant-rollback (2026-07-07), vercel.com/docs/security/deployment-protection, vercel.com/changelog (2026-08-07), docs.railway.com/deployments, docs.railway.com/develop/healthchecks, docs.openzeppelin.com/contracts/5.x/api/proxy (v5.6.1), docs.skymavis.com/ronin/smart-contracts/reference/guidelines, github.com/NomicFoundation/hardhat/pull/8487 (hardhat 3.13.0), github.com/wighawag/rocketh (hardhat-deploy 2.0.23, rocketh-export)

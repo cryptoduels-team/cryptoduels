@@ -15,8 +15,8 @@ allowed_tools:
 
 shadcn/ui is **not a component library** — it's a collection of reusable components you copy into your project. Full ownership, zero runtime overhead, no version lock-in.
 
-> Verificado: 2026-08-10 (ventana 2026-07-20 → 2026-08-10).
-> CLI: **shadcn@4.16.2** (searchRegistries con titles + fuzzy matching).
+> Verificado: 2026-08-17 (ventana 2026-08-10 → 2026-08-17).
+> CLI: **shadcn@4.18.0** (registries from package.json, SOCKS proxy).
 > React: **@shadcn/react@0.3.0** (Questionnaire primitive).
 
 ## Component Installation
@@ -306,6 +306,54 @@ Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404
 Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.14.0)
 
 > **CryptoDuels nota:** CryptoDuels usa `@phosphor-icons/react` (Light). Icon migration util si se integra otra libreria (ej. lucide-react) y hay iconos duplicados.
+
+### shadcn@4.18.0 (2026-08-13) — Minor + Breaking
+
+- **#11502**: Breaking — **registries now read from `package.json` in-memory** instead of relying on persisted `components.json`. Schema de `components.json` cambia: `registries` ya no se persisten alli. Los registries se resuelven de `package.json` antes de leer `components.json`.
+- **#11501**: Merge registries from `package.json` and `components.json` — permite configurar registries en `package.json` junto al registry de cn.composite (defecto). Se fusionan ambos.
+- **#11500**: `search`, `view`, `init` leen registries de `package.json` en memoria — no dependen de `components.json` persisted.
+- **#11504, #9248**: Skip unreadable dirs (EACCES fix) — previene crash cuando hay directorios sin permisos.
+
+Breaking change migration — move registries from `components.json` to `package.json`:
+
+```json
+// ANTES (components.json) — registries aqui ya no se leen
+{
+  "registries": {
+    "cryptoduels": {
+      "path": "https://shadcn.cryptoduels.com",
+      "name": "CryptoDuels UI",
+      "type": "registry"
+    }
+  }
+}
+
+// DESPUES (package.json) — registries aqui SI se leen (4.18.0+)
+{
+  "registry": {
+    "url": "https://registry.npmjs.org",
+    "ssl": true
+  },
+  "cnpmRegistry": null,
+  "cnpmSyncUrl": null,
+  "registries": {
+    "cryptoduels": {
+      "url": "https://shadcn.cryptoduels.com",
+      "name": "CryptoDuels UI"
+    }
+  }
+}
+```
+
+> **CryptoDuels nota:** Si CryptoDuels usa registries personalizados (ej. `@cryptoduels/ui`), migrar la seccion `registries` de `components.json` a `package.json` al hacer upgrade a 4.18.0+. Si NO usa registries custom, no hay impacto. Verificar con `npx shadcn info`.
+
+Fuentes: [🔗4.18.0 release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.18.0), [🔗PR #11502](https://github.com/shadcn-ui/ui/pull/11502), [🔗PR #11501](https://github.com/shadcn-ui/ui/pull/11501), [🔗PR #11500](https://github.com/shadcn-ui/ui/pull/11500), [🔗PR #11504](https://github.com/shadcn-ui/ui/pull/11504), [🔗#9248](https://github.com/shadcn-ui/ui/issues/9248)
+
+### shadcn@4.17.0 (2026-08-11) — Minor
+
+- **#10453**: SOCKS4/SOCKS5 proxy support via `ALL_PROXY` env var. Util para entornos corporativos con proxy.
+
+Fuente: [🔗GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.17.0), [🔗PR #10453](https://github.com/shadcn-ui/ui/pull/10453)
 
 ## Novedades 2026
 
