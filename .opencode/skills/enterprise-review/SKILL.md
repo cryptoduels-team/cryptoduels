@@ -1,6 +1,6 @@
 ---
 name: enterprise-review
-version: "2.5.0"
+version: "2.5.1"
 verified: 2026-08-27
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
@@ -128,13 +128,15 @@ El CLI asigna lenses según risk tier: **0** (low/docs), **1** (medium, focus le
 
 | Paso | Comando | Condición |
 |------|---------|-----------|
-| **P1** `status` | `gentle-ai review status --cwd . --contract gentle-ai.review-integration/v2 --agent claude-code --next-transition` | Siempre primero |
-| **P2** `start` | `gentle-ai review start --contract=... --target=<sha256> --projection=workspace` | Si `execute.operation = "review.start"` |
+| **P1** `status` | `gentle-ai review status --cwd . --contract gentle-ai.review-integration/v2 --agent opencode --next-transition` | Siempre primero |
+| **P2** `start` | El START invocation **exacto** que devuelva el `next_transition` del STATUS (verbatim) | Si `execute.operation = "review.start"` |
 | **P2.1** | *Consent relay* (Lossless Blocking Prompt) | Solo si medium/high risk envelope devuelto |
-| **P3** `capture-result` | `gentle-ai review capture-result --preflight` | Si `kind: collect` |
+| **P3** `capture-result` | `gentle-ai review capture-result --preflight` → `--input <fichero>` (schema `gentle-ai.review-result-artifact/v2`) | Si `kind: collect` |
 | **P4** `burn` | *Cierre automático al completar todas las captures* | Después de la última `capture-result` admitida |
 
-**P2.1 — Consent relay**: Si el CLI devuelve un envelope de consentimiento `gentle-ai.review-integration.consent/v3`, presentarlo al director como **Lossless Blocking Prompt** sin resumir: target exacto, diff hash, evidencia de riesgo, cada choice label con consecuencias. Solo tras `granted` explícito se ejecuta `review.start` (sin `--consent=relay`, interno, sin `--bare`). `declined` = scoped al candidato.
+**Identidad de runtime (`--agent`)**: declarar SIEMPRE el runtime en el que se ejecuta el review — `--agent opencode` en OpenCode, `--agent claude-code` solo en Claude Code. La identidad declarada NO es una constante (fuente: `review_facade.go` — "the identity the caller itself declared, never a constant"): gobierna el binding del envelope consent/v3 y las invocaciones `declined` del propio envelope (regresión `TestNegotiatedConsentEnvelopeBindsTheDeclaredRuntimeIdentity`). Hardcodear un runtime ajeno produce envelopes con transport equivocado.
+
+**P2.1 — Consent relay**: Si el CLI devuelve un envelope de consentimiento `gentle-ai.review-integration.consent/v3`, presentarlo al director como **Lossless Blocking Prompt** sin resumir: target exacto, diff hash, evidencia de riesgo, cada choice label con consecuencias. Tras `granted` se ejecuta el START invocation **exacto** que el STATUS devolvió (incluye `--consent=relay` cuando el consentimiento es requerido — verificado en `TestNegotiatedV2FreshStatusIncludesExactConsentRelay`). `declined` = ejecutar la invocation de decline del propio envelope, scoped al candidato.
 > **Non-blocking findings (v2.4.0)**: si ya existe un receipt aprobado, los nuevos findings son informativos y NO bloquean el deploy.
 > **Closure (rc.1)**: después de la última `capture-result` admitida (lens, refuter, validator o correction-plan), el CLI CIERRA el review y QUEMA la lineage en ese evento causal final. Verificar estado terminal con `review status` (lineage closed/burned).
 
@@ -142,7 +144,7 @@ El CLI asigna lenses según risk tier: **0** (low/docs), **1** (medium, focus le
 - `review-risk` → R1: seguridad, auth, fund-loss
 - `review-readability` → R2: naming, complejidad, mantenibilidad
 - `review-reliability` → R3: tests, coverage, determinism
-- `review-resilience` → R4: fallbacks, retry/debackoff, observability
+- `review-resilience` → R4: fallbacks, retry/backoff, observability
 
 Input transport: binding literal `GENTLE_AI_REVIEW_BINDING ` + JSON de `artifact_subject` / `base_tree` / `candidate_tree` / manifiesto. Lenses operan sobre árboles Git inmutables (solo lectura).
 
@@ -502,22 +504,23 @@ Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0
 
 **Flujo nativo para R1 (ambos tiers):**
 
-1. **`review status`**: determinar next_transition. Usa `--agent claude-code` (runtime requerido por el contrato v2.1).
+1. **`review status`**: determinar next_transition. Declara el runtime EN EL QUE corres — en OpenCode: `--agent opencode` (la identidad declarada gobierna el binding consent/v3; jamás hardcodear un runtime ajeno).
    ```bash
-   gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent claude-code --next-transition
+   gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent opencode --next-transition
    ```
    Rutea SOLO desde el `next_transition` devuelto. No hardcodees pasos.
 
-2. Si `execute` con `operation = "review.start"`: iniciar review. **Para revisar un PR** (evita el error de "live edits"), el flujo nativo debe congelar un candidato estable: usa el selector que `next_transition` devuelva. Si el workspace tiene cambios sin commit que el CLI rechaza, commitearlos o usar `--base-ref origin/main --committed-only`.
+2. Si `execute` con `operation = "review.start"`: iniciar review ejecutando el START invocation **verbatim** que el STATUS devolvió. **Para revisar un PR** (evita el error de "live edits"), el flujo nativo debe congelar un candidato estable: usa el selector que `next_transition` devuelva. Si el workspace tiene cambios sin commit que el CLI rechaza, commitearlos o usar `--base-ref origin/main --committed-only`.
    ```bash
-   # Ejemplo: revisar solo los commits de la rama (sin workspace dirty)
-   gentle-ai review start --contract="gentle-ai.review-integration/v2" --agent claude-code --base-ref origin/main --committed-only --consent=relay
+   # Paso 1 (obligatorio): el base-ref se pasa al STATUS — es quien deriva el snapshot committed-only
+   gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent opencode --projection workspace --base-ref origin/main --committed-only --next-transition
+   # Paso 2: ejecutar VERBATIM el review.start que ese STATUS devuelva (incluye --target, --projection y --consent=relay cuando aplique)
    ```
-   Si el CLI devuelve un envelope de consentimiento (medium/high risk): presentarlo al director como Lossless Blocking Prompt (traducido al español, sin resumir). `granted` = proceed; `declined` = scoped a este candidato.
+   Armar el START a mano (sin pasar antes por el STATUS con el base-ref) produce `invalid_request` (falta `--target`/`--projection`) o `stale_target_identity` (target derivado sin el scope del base-ref) — verificado empíricamente en rc.1. El argumento `--consent=relay` aparece solo cuando el STATUS lo emite (consentimiento requerido en medium/high risk) — ejecutarlo tal cual llega, ni añadirlo ni quitarlo. Si el CLI devuelve un envelope de consentimiento (medium/high risk): presentarlo al director como Lossless Blocking Prompt (traducido al español, sin resumir). `granted` = proceed; `declined` = ejecutar la invocation de decline del envelope, scoped a este candidato.
 
 3. **`review status`** → si `kind: collect`: ejecutar `capture-result` con los lens agents del collect input (`repository_context`, `expected-revision`, `lineage`, `target`, `lens`, `order`).
 
-   Para CADA lens: lanzar reviewer via task() con prefix `GENTLE_AI_REVIEW_BINDING ` + JSON de una línea con `{lineage, target, lens, order, revision, repository_context, subject_hash}`. El plugin de OpenCode intercepta este task, extrae `repository_context` y reemplaza el prompt con los árboles Git inmutables (base_tree, candidate_tree). Sin este prefix exacto, NO se obtiene binding. El resultado JSON se pasa a `gentle-ai review capture-result`.
+   Para CADA lens: lanzar reviewer via task() con prefix `GENTLE_AI_REVIEW_BINDING ` + JSON de una línea con `{lineage, target, lens, order, revision, repository_context, subject_hash}`. El plugin de OpenCode intercepta este task, extrae `repository_context` y reemplaza el prompt con los árboles Git inmutables (base_tree, candidate_tree). Sin este prefix exacto, NO se obtiene binding. El resultado JSON se persiste a fichero y se admite con `gentle-ai review capture-result --input <fichero>` (schema `gentle-ai.review-result-artifact/v2`; el subject_hash es PER-SLOT — cada lens lleva el suyo).
 
 4. Repetir `status` hasta que el CLI indique captura completa. Si asignó 1 lens → solo 1 collect.
 5. **Suplemento 4R**: si el CLI asignó < 4 lenses, suplementar con `skill("code-review")` inline sobre el mismo candidato (D1-D4). findings del suplemento se fusionan con los del native facade.
