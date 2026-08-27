@@ -47,6 +47,23 @@ PREFER:
 
 ---
 
+## Subtractive security
+
+Eliminar > Restringir > Monitorizar (OWASP Subtractive Security Top 10). Antes de
+anadir cualquier control/servicio/dependencia/endpoint cerca de una superficie,
+preguntar si la via de ataque se puede eliminar de raiz.
+
+REJECT if:
+- se eliminan candidatos con grep limitado a `src/**` (layouts root como `apps/web/app/`,
+  configs, tests cuentan como consumidores)
+- se mantiene codigo muerto sin propietario, roadmap, o justificante en knip.json
+- se elimina una superficie en caminhos fondos-adjacentes sin tests que cubran la eliminacion
+PREFER:
+- borrar rutas/deps/configs sin uso antes que endurecerlos; variables env de gateway de
+  exposicion fail-closed por defecto y documentadas
+
+---
+
 ## Response Format
 
 FIRST LINE must be exactly:

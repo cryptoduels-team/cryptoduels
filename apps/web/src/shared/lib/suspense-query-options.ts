@@ -1,5 +1,5 @@
 import { type QueryFunctionContext, queryOptions } from '@tanstack/react-query';
-import { type StaleDomain, staleTimes } from './query-options.js';
+import { type StaleDomain, staleTimes } from './query-options';
 
 /**
  * Creates query options compatible with both `useQuery` and `useSuspenseQuery`.

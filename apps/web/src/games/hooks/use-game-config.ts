@@ -12,7 +12,7 @@
  */
 
 import { useQuery } from '@tanstack/react-query';
-import { queryKeys } from '../../shared/lib/query-keys.js';
+import { queryKeys } from '../../shared/lib/query-keys';
 
 export interface TierConfig {
   tierId: number;
