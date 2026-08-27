@@ -72,11 +72,7 @@ Two-track visual QA system for CryptoDuels:
 6. Detect framework (Next.js 16.2, React 19)
 7. Note: record baseline state for comparison
 
-<<<<<<< HEAD
 ### Key commands (agent-browser >= 0.33.2)
-=======
-### Key commands (agent-browser >= 0.34.0)
->>>>>>> origin/auto-a-skills-testing-run-4-20260811T0300
 
 | Command | Use |
 |---------|-----|

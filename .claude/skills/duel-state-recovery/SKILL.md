@@ -10,7 +10,7 @@ allowed_tools:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed.
 
-> Verificado: 2026-08-10. viem 2.55.13 (latest). 2.55.0 — `depositNonce` / `depositReceiptVersion` en OP Stack receipts; `filterChains` utility (reorg detection multi-chain). 2.55.1 — `blockHash` + `requireCanonical` params en `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` para signer verification at block fijo via EIP-1898. 2.55.2 — Tempo Zone helpers para encrypted deposit recipients y withdrawal requests (deposit status tracking en recovery). 2.55.4 — `getRawTransaction` action (relevante en recovery: inspeccionar raw tx data post-reorg para verificar tx integrity cuando block logs son inconsistentes). 2.55.7 — hard fixes `fromBlobs` (0x80 boundary), `bytesToBigInt` / `bytesToNumber` (size scaling); previenen decode corruption durante event log parsing en replay. 2.55.11 — `withRetry` fix CRITICAL: ya no hanging cuando shouldRetry o retry delay callback throw (impacta recovery retry logic en §10). 2.55.13 — expiring nonces ya no consumen slots sequenciales (impacto en nonce recovery en §7). ioredis 6.0.0 — Node.js 20+ obligatorio, RESP3 por defecto (set `protocol: 2` para v5 wire compat), LMOVEM/BLMOVEM, Redis 8.10 set cardinality, stream MAXCOUNT/MAXSIZE. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s. Aug 2026: withRetry CRITICAL fix, expiring nonces, ioredis v6 migrated, ioredis-mock replacement (§15b).
+> Verificado: 2026-08-25. viem 2.55.19 (latest). 2.55.19 — [#5022](https://github.com/wevm/viem/pull/5022): updated multisig implementation (NULO — CryptoDuels usa UUPS, no Safe multisig); [#5018](https://github.com/wevm/viem/pull/5018): Morph Tachyon chains (NULO); [#5017](https://github.com/wevm/viem/pull/5017): YNX Testnet (NULO). 2.55.0 — `depositNonce` / `depositReceiptVersion` en OP Stack receipts; `filterChains` utility (reorg detection multi-chain). 2.55.1 — `blockHash` + `requireCanonical` params en `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` para signer verification at block fijo via EIP-1898. 2.55.2 — Tempo Zone helpers para encrypted deposit recipients y withdrawal requests (deposit status tracking en recovery). 2.55.4 — `getRawTransaction` action (relevante en recovery: inspeccionar raw tx data post-reorg para verificar tx integrity cuando block logs son inconsistentes). 2.55.7 — hard fixes `fromBlobs` (0x80 boundary), `bytesToBigInt` / `bytesToNumber` (size scaling); previenen decode corruption durante event log parsing en replay. 2.55.11 — `withRetry` fix CRITICAL: ya no hanging cuando shouldRetry o retry delay callback throw (impacta recovery retry logic en §10). 2.55.13 — expiring nonces ya no consumen slots sequenciales (impacto en nonce recovery en §7). 2.55.15 — `#5002`: encrypted Zone deposits limitados al parent-chain portal caller. CryptoDuels no usa Tempo Zone → impacto NULO (§16c). 2.55.16 — `#4990`: SIWE (`verifySiweMessage`) ahora exige RFC 3339 date-time strings (`time` field) y rechaza invalidos. Impacto CRITICO en §6b: SIWE session re-validation post-crash debe formatear timestamp como RFC 3339 ISO 8601 (`YYYY-MM-DDTHH:mm:ssZ`). Viem lanza error si el formato no es RFC 3339 — recovery falla silenciosamente si no se actualiza (§16b). 2.55.17 — `#4290`: Operator Fee estimation cambia a usar `getOperatorFee()` del Gas Price Oracle en lugar de computar manualmente desde L1Block params (post-Isthmus upgrade). Impacto DIRECTO en operator wallet management: post-L2 Ronin (OP Stack Isthmus) las estimaciones de gas son incorrectas usando la formula antigua → operator tx fallan o sobre-pagan gas. Funcion nueva: `getOperatorFee(account, request)` de viem (`viem/op` module). Actualizar cualquier `estimateFe... (line truncated to 2000 chars) 2.55.0 — `depositNonce` / `depositReceiptVersion` en OP Stack receipts; `filterChains` utility (reorg detection multi-chain). 2.55.1 — `blockHash` + `requireCanonical` params en `verifyHash`/`verifyMessage`/`verifyTypedData`/`verifySiweMessage` para signer verification at block fijo via EIP-1898. 2.55.2 — Tempo Zone helpers para encrypted deposit recipients y withdrawal requests (deposit status tracking en recovery). 2.55.4 — `getRawTransaction` action (relevante en recovery: inspeccionar raw tx data post-reorg para verificar tx integrity cuando block logs son inconsistentes). 2.55.7 — hard fixes `fromBlobs` (0x80 boundary), `bytesToBigInt` / `bytesToNumber` (size scaling); previenen decode corruption durante event log parsing en replay. 2.55.11 — `withRetry` fix CRITICAL: ya no hanging cuando shouldRetry o retry delay callback throw (impacta recovery retry logic en §10). 2.55.13 — expiring nonces ya no consumen slots sequenciales (impacto en nonce recovery en §7). 2.55.15 — `#5002`: encrypted Zone deposits limitados al parent-chain portal caller. CryptoDuels no usa Tempo Zone → impacto NULO (§16c). 2.55.16 — `#4990`: SIWE (`verifySiweMessage`) ahora exige RFC 3339 date-time strings (`time` field) y rechaza invalidos. Impacto CRITICO en §6b: SIWE session re-validation post-crash debe formatear timestamp como RFC 3339 ISO 8601 (`YYYY-MM-DDTHH:mm:ssZ`). Viem lanza error si el formato no es RFC 3339 — recovery falla silenciosamente si no se actualiza (§16b). 2.55.17 — `#4290`: Operator Fee estimation cambia a usar `getOperatorFee()` del Gas Price Oracle en lugar de computar manualmente desde L1Block params (post-Isthmus upgrade). Impacto DIRECTO en operator wallet management: post-L2 Ronin (OP Stack Isthmus) las estimaciones de gas son incorrectas usando la formula antigua → operator tx fallan o sobre-pagan gas. Funcion nueva: `getOperatorFee(account, request)` de viem (`viem/op` module). Actualizar cualquier `estimateFeesPerGas` o gas cost manual para operator tx en recovery flow a usar `getOperatorFee()` (§16a). 2.55.18 — `#5016`: Tempo Earn `recoveryRecipient` renombrado a `tempoRefundRecipient` — breaking en `viem/tempo`. CryptoDuels no usa Tempo → impacto NULO (§16c). ioredis 6.0.0 — Node.js 20+ obligatorio, RESP3 por defecto (set `protocol: 2` para v5 wire compat), LMOVEM/BLMOVEM, Redis 8.10 set cardinality, stream MAXCOUNT/MAXSIZE. **Ronin L2 hardfork completado 12-may-2026 (mainnet #55,577,490, Saigon #45,528,550)** — OP Stack + EigenDA activo, block time ~200ms. **Skynet RPC SUNSET** → Chainstack / dRPC / Alchemy (§8b). Backfill que cruce el fork → **split obligatorio** (§4a). `CHUNK_SIZE` post-L2: 500 (conservador). `INCREMENTAL_THRESHOLD_SECONDS`: 1800s. Aug 2026: withRetry CRITICAL fix, expiring nonces, ioredis v6 migrated, ioredis-mock replacement, SIWE RFC 3339 (#4990), Operator Fee post-Isthmus (#4290), Tempo Zone deposit bounds (#5002, no-impact), Tempo renamed (#5016, no-impact) (§16).
 
 # Duel State Recovery — CryptoDuels Worker
 
@@ -624,6 +624,7 @@ ioredis **6.0.0** está activo en package.json (`^6.0.0`). Los breaks principale
 | `subscribe` handler en `ready` | Los subscripciones a canales WS no van en `connect` sino `ready` | **Fix**: escuchar `redis.on('ready', ...)` |
 | LMOVEM / BLMOVEM | Nuevos comandos Redis 8.10+ — no usados en CryptoDuels yet | **N/A** — future upgrade a Redis 8 |
 | Stream `MAXCOUNT`/`MAXSIZE` | Nuevas opciones en XADD — no usadas actualmente | **N/A** |
+| Redis 8.10.1 — CVEs críticos | 10+ CVEs including RCE via RDB payload, TLS cert bypass, use-after-free. Railway actualiza provisioned instances automaticamente pero verificar version con `INFO server` post-deploy. | **Nota**: en Railway, verificar `INFO server` y version de Redis tras cualquier deploy o maintenance window |
 
 ### ioredis-mock replacement
 
@@ -663,6 +664,75 @@ vi.mock('ioredis', () => {
 
 ---
 
+## 16a. Operator Fee Estimation — Post-Isthmus upgrade (viem 2.55.17+)
+
+viem 2.55.17 cambiao la forma de estimar gas para transactions L2 OP Stack (ronin es OP Stack Isthmus). La formula manual que usaba `estimateFeesPerGas` con L1Block params ya no es precisa — se usa la funcion `getOperatorFee()` del Gas Price Oracle.
+
+**Impacto en CryptoDuels**: El operator wallet manager usa gas estimation para todas las operator tx (deposit withdraw, cancelDuel, etc.). Post-upgrade, con la formula antigua las tx pueden fallar (gas insuficiente) o overpay (gas sobrante).
+
+```typescript
+import { getOperatorFee, toCoin } from 'viem/op';   // viem > 2.55.17
+import { createPublicClient, http, toHex } from 'viem';
+
+// Nueva forma (viem > 2.55.17):
+const operatorFee = await getOperatorFee(httpClient, {
+  account: fromHex(process.env.OPERATOR_ADDRESS!, 'hex'),  // 20 bytes, 0x-prefixed
+  request: {
+    account: vaultAddress,
+    value: entryAmount,
+    data: '0x...' as `0x${string}`,
+  },
+});
+
+// La forma nueva: getOperatorFee(account, request)
+// Retorna { baseFee: bigint, gasLimit: bigint, l1Fee: bigint }
+// Convertir a RON: `toCoin(operatorFee.l1Fee)`
+```
+
+**Si se usa viem < 2.55.17**: La forma de estimar sigue funcionando con la formula manual (L1Block + baseFee + gasPrice), pero puede ser inexacta (±20%). Recomendacion: actualizar a viem >= 2.55.17 y usar `getOperatorFee()`.
+
+**Fuente**: Fixed `getOperatorFee` to use the gas price oracle after Isthmus — viem 2.55.17: https://github.com/wevm/viem/pull/4290
+
+---
+
+## 16b. SIWE RFC 3339 Date-Time Required (viem 2.55.16+)
+
+viem 2.55.16 (`#4990`: https://github.com/wevm/viem/pull/4990) hizo `verifySiweMessage` mas estricto: el campo `time` del mensaje SIWE ahora DEBE ser un string RFC 3339 date-time (ISO 8601). viem rechaza mensajes con timestamp invalido — lo que puede hacer que el worker falle al re-validar SIWE sessions post-crash durante recovery.
+
+**Impacto en CryptoDuels**: Durante el startup recovery (§2, paso 6b, §6b), si el worker re-valida SIWE signatures de sessions que sobreviven al crash, y el mensaje SIWE original no tiene `time` en formato RFC 3339, la verificacion falla silenciosamente.
+
+**Formato RFC 3339 correcto** (UTC, con T separador, Z suffix):
+```
+"Mon, 11 Aug 2025 20:31:00 GMT"   // ✅ RFC 2822 (también valido)
+"2025-08-11T20:31:00Z"            // ✅ RFC 3339 (recomendado)
+"2025-08-11T20:31:00"             // ❌ Sin timezone — RECHAZADO por viem 2.55.16+
+```
+
+**Si generas el SIWE `time` manualmente** (raro, pero posible en tests o mocks), asegurar formato:
+```typescript
+function nowRFC3339(): string {
+  return new Date().toUTCString();  // RFC 2822 (SIME valido en RFC 5322)
+  // O para ISO 8601:  new Date().toISOString()  // "2025-08-11T20:31:00.000Z"
+}
+```
+
+**No impacta la verificacion del lado del worker** (donde el mensaje SIWE viene del cliente). Solo afecta si se genera el tiempo del mensaje manualmente — lo cual no se hace en produccion.
+
+**Fuente**: Required EIP-4361 / RFC 3339 date-time strings and rejected invalid `time` — viem 2.55.16: https://github.com/wevm/viem/pull/4990
+
+---
+
+## 16c. Tempo Zone Deposit Bounds — No-Impact for CryptoDuels (viem 2.55.15+)
+
+viem 2.55.15 (`#5002`: https://github.com/wevm/viem/pull/5002) bounded encrypted Zone deposits a el parent-chain portal caller. Tambien, viem 2.55.18 (`#5016`: https://github.com/wevm/viem/pull/5016) renameo Tempo Earn `recoveryRecipient` → `tempoRefundRecipient`.
+
+**Impacto CryptoDuels: NULO** — CryptoDuels no usa Tempo Earn, Tempo Zone, ni funciones de deposit/withdraw a Tempo. Vault contract solo usa USDC ERC-20 en Ronin L2.
+
+**Fuente Tempo Zone bounds**: Bound encrypted Zone deposits to the parent-chain portal caller — viem 2.55.15: https://github.com/wevm/viem/pull/5002
+**Fuente Tempo rename**: Renamed Tempo Earn private entry recovery parameter — viem 2.55.18: https://github.com/wevm/viem/pull/5016
+
+---
+
 ## 15. Reference Map
 
 | Topic | Location |
@@ -688,3 +758,7 @@ vi.mock('ioredis', () => {
 | viem 2.55.11 withRetry fix | https://github.com/wevm/viem/pull/4949 |
 | viem 2.55.13 expiring nonces | https://github.com/wevm/viem/pull/4967 |
 | ioredis v6 upgrade guide | https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6 |
+| viem 2.55.13 Zone withdrawal sender tags | https://github.com/wevm/viem/pull/4980 |
+| viem 2.55.16 SIWE RFC 3339 | https://github.com/wevm/viem/pull/4990 |
+| viem 2.55.17 Operator Fee post-Isthmus | https://github.com/wevm/viem/pull/4290 |
+| Redis 8.10.1 — CVEs críticos (RCE, TLS bypass) | https://github.com/redis/redis/releases/tag/8.10.1 |

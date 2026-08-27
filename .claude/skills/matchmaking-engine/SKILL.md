@@ -566,16 +566,14 @@ import { pLimit } from 'p-limit';
 
 // v7.3.0+: options object (reemplaza primer arg como concurrency)
 const limit = pLimit({ concurrency: 2 });
-
-// rejectOnClear: rechaza pending con AbortError cuando clearQueue() se llama
 const limit = pLimit({ concurrency: 2, rejectOnClear: true });
 
 // Uso en tick: limitar pairing concurrent por gameType+tier
-const pairLimit = pLimit({ concurrency: 1 }); // 1 pair por tick — evita double-match
-```
+// Detached .map() fix (v7.3.1): usar .map() directamente awaiteado, nunca en variable:
+// CORRECTO: const r = await limit.map(items, fn); INCORRECTO: const f = limit.map(...); await f;
 
-**Claim**: `[verified]` v7.3.0 añade `rejectOnClear` + options object. Fuente: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.0>
-**Claim**: `[verified]` v7.3.1 fix detached `limit.map` calls. Fuente: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.1>
+### Claim: [verified] v7.3.0 `rejectOnClear` + options object. Source: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.0>
+### Claim: [verified] v7.3.1 fix detached `limit.map` calls. Source: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.1>
 
 ## 20. Cross-References
 
@@ -674,7 +672,23 @@ const redis = new Redis({
 - RESP3 PR: <https://github.com/redis/ioredis/issues/2127>
 - LMOVEM PR: <https://github.com/redis/ioredis/pull/2144>
 
-## 22. Cross-Worker Pub/Sub, SLO Congestion y Fail-Closed (2026-08-06)
+## 22. Observability — TracingChannel (ioredis v5.11.0+)
+
+ioredis v5.11.0+ expone **TracingChannel** via Node.js `diagnostics_channel` (ver `redis-patterns` §14). Observabilidad zero-cost: sin subscribers, los channels no emiten eventos (CPU overhead = 0).
+
+| Canal | Payload |
+|-------|---------|
+| `ioredis:command` | `{ commandName, args, reply, latency }` antes/después de cada comando |
+| `ioredis:batch` | `{ commands: [...] }` para pipeline/MULTI |
+| `ioredis:connect` | `{ connectionStatus, id }` lifecycle |
+
+**SLO correlation**: los spans de Redis (ZPOPMIN, ZCARD, Lua scripts) se correlacionan con la latencia del matchmaking tick de §17 — permite debug de timeouts y detección de Redis lento en produccion.
+| ioredis v6 upgrade guide | <https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6> |
+| p-limit v7.3.1 release | <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.1> |
+| p-limit v7.3.0 release | <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.0> |
+| diagnostics_channel PR #2089 | <https://github.com/redis/ioredis/pull/2089> |
+
+## 24. Cross-Worker Pub/Sub, SLO Congestion y Fail-Closed (2026-08-06)
 
 ### RedisPubSub — Manager de pub/sub cross-worker
 

@@ -6,12 +6,12 @@ allowed_tools:
   - Read Edit Write Glob Grep Bash
 ---
 
-> Verificado: 2026-08-11. CLI v4.33.0 (local), latest stable v5.27.1.
+> Verificado: 2026-08-18. CLI v4.33.0 (local), latest stable v5.27.1.
 >
-> **Railpack 0.36.0** (latest, 2026-08-10) — Node.js default cambia de `22.x` fijo a `lts` (breaking si hardcoda Node 22 en skill, pero CryptoDuels pina via engines.node/\.nvmrc). Lockfile auto-detection: pnpm-lock.yaml detectado sin config extra.
-> **Vercel v58.0.0** (latest, 2026-07-27) — breaking: `VERCEL_TOML_CONFIG_ENABLED` feature flag removido, `vercel.toml` siempre habilitado. Ver sección Vercel Delta.
+> **Railpack 0.36.4** (latest, 2026-08-12) — Includes all 0.36.x fixes. Node.js default `lts`. Lockfile auto-detection: pnpm-lock.yaml auto-detected. [PR #650](https://github.com/railwayapp/railpack/pull/650) [PR #653](https://github.com/railwayapp/railpack/pull/653)
+> **Vercel v58.0.0** (latest, 2026-07-27) — breaking: `VERCEL_TOML_CONFIG_ENABLED` feature flag removido, `vercel.toml` always enabled. See Vercel Delta section.
 >
-> **Delta agosto 2026 (Railpack 0.36.0)** — see Railpack section below.
+> **Delta agosto 2026 (Railpack 0.36.x)** — see Railpack section below.
 > **Delta julho 2026 (Vercel v58.0.0)** — see Vercel section below.
 >
 > Delta mayo 2026 (refresh trimestral deep):
@@ -112,7 +112,7 @@ Railpack replaced Nixpacks as Railway's default builder. Go-based, uses BuildKit
 | Config file | `railpack.json` | `nixpacks.toml` |
 | Node default | lts (was Node 22) | Varies |
 
-**Latest: Railpack 0.35.0** (2026-07-28). Full changelog: https://github.com/railwayapp/railpack/releases
+**Latest: Railpack 0.36.4** (2026-08-12). Full changelog: https://github.com/railwayapp/railpack/releases
 
 ### Migrate existing service to Railpack
 
@@ -143,7 +143,24 @@ Or create `.nvmrc`:
 22
 ```
 
-### Railpack Changelog (v0.28.0 → v0.36.0)
+### Railpack Changelog (v0.28.0 → v0.36.4)
+
+**v0.36.4 (2026-08-12)** — patch releases (0.36.1→0.36.3):
+- **RAILPACK_BUILT_AT runtime env var** — exposes the timestamp the image was built. [PR #680](https://github.com/railwayapp/railpack/pull/680)
+- **Multi-line env values in railpack.json** — added initial support for multiline env values. [PR #676](https://github.com/railwayapp/railpack/pull/676)
+- **Safe mode mise** — safer Mise version resolution when config may be malformed. [PR #682](https://github.com/railwayapp/railpack/pull/682)
+- mise updated to v2026.8.9.
+
+**v0.36.3 (2026-08-12)** — same revert patch re-release:
+- Re-release of v0.36.2 multiline env revert as a patch for 0.36.3. [PR #688](https://github.com/railwayapp/railpack/pull/688)
+
+**v0.36.2 (2026-08-12)** — Breaking revert:
+- **Revert of multiline env values** (#685 → #687) — multiline env support reverted due to issues. [PR #687](https://github.com/railwayapp/railpack/pull/687)
+- **Exit code 75 for transient failures** — builds that fail due to transient issues (network, rate limits) exit with code 75. [PR #690](https://github.com/railwayapp/railpack/pull/690)
+
+**v0.36.1 (2026-08-10)** — Breaking change for multiline env users:
+- **Multi-line env values support** in `railpack.json` — env values can span multiple lines (breaking if you relied on literal newlines being preserved). [PR #676](https://github.com/railwayapp/railpack/pull/676)
+- mise updated to v2026.8.9.
 
 **v0.36.0 (2026-08-10)** — Breaking change for fixed-version users:
 - **Node.js default version changed** — Railpack now defaults to `lts` instead of fixed `22.x`. If your skill/infra hardcodes `Node 22`, this doesn't affect you (you pin via `engines.node` or `.nvmrc`). [PR #650](https://github.com/railwayapp/railpack/pull/650)
@@ -244,6 +261,9 @@ Or as `railway.json`:
 | Railpack pnpm lockfile detection (v0.36.0) | `pnpm-lock.yaml` auto-detected without extra config. Automatic for CryptoDuels monorepo. |
 | Railpack npm default (v0.34.0) | npm projects now use `npm install` by default. Set `RAILPACK_NODE_NPM_INSTALL="npm ci"` for deterministic builds. Commit lockfiles. |
 | Railpack Playwright opt-in (v0.35.0) | Playwright browser install es opt-in para evitar bloat. Set `RAILPACK_NODE_PLAYWRIGHT_INSTALL=1` si Playwright es dependency de produccion para E2E/Visual QA. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.35.0] |
+| RAILPACK_VERSION env var (v0.32.0+) | Runtime images expose the Railpack version that produced the image. Useful for debugging build differences. |
+| RAILPACK_BUILT_AT env var (v0.36.1+) | Exposes the build timestamp. Useful for cache busting or audit trails. |
+| RAILPACK_NODE_NPM_INSTALL (v0.34.0+) | Set to `"npm ci"` for deterministic npm installs. Default is `npm install`. |
 
 ### Skip Rebuilds + Focused PR Environments (abr 2026)
 
@@ -379,8 +399,10 @@ railway domain add example.com    # Add custom domain (then set CNAME)
 | Project | `railway link` | Link directory to project |
 | Project | `railway status` | Show current context |
 | Deploy | `railway up` | Deploy from local files |
-| Deploy | `railway deploy` | Trigger deploy from linked GitHub |
+| Deploy | `railway deploy` | Trigger deploy from linked GitHub; deploy templates with `--template postgres` |
 | Deploy | `railway rollback` | Rollback to previous deployment |
+| Deploy listing | `railway deploy list` | List deployments; add `--json` for machine-readable output, `--limit N` to restrict count |
+| Deploy statuses | — | `BUILDING`, `DEPLOYING`, `READY`, `ERROR`, `QUEUED`, `REMOVING`, `CRASHED` (not just READY/ERROR) |
 | Variables | `railway variables` | List variables |
 | Variables | `railway variables set K=V` | Set variable |
 | Variables | `railway run <cmd>` | Run command with Railway env |
@@ -392,13 +414,44 @@ railway domain add example.com    # Add custom domain (then set CNAME)
 | Logs | `railway logs -n 100` | Last 100 log lines |
 | Debugging | `railway ssh` | SSH into running service |
 | Volumes | `railway volume add` | Add persistent volume |
+| Volumes | `railway volume delete -v <ID>` | Delete a volume |
+| Volumes | `railway volume list` | List all volumes |
+| Volumes | `railway volume browse /` | Interactive TUI file browser |
+| Volumes | `railway volume files list /` | Non-interactive file listing |
+| Volumes (files) | `railway volume files download` | Download file from volume |
+| Volumes (files) | `railway volume files upload` | Upload file to volume |
 | Networking | `railway domain` | Manage domains |
-| AI Agent (abr 2026) | `railway agent` | Interactive Railway Agent session |
-| AI Agent (abr 2026) | `railway agent -p "prompt"` | Single-shot natural-language query (debug logs, redeploy, ask config) |
+| AI Agent | `railway agent` | Interactive Railway Agent session |
+| AI Agent (apr 2026+) | `railway agent -p "prompt"` | Single-shot natural-language query |
+| AI Agent flags | `--thread-id <ID>` | Continue existing chat thread |
+| AI Agent flags | `--list` | List existing agent threads |
+| AI Agent flags | `--service <NAME>` | Scope conversation to a service |
+| AI Agent flags | `--environment <ENV>` | Use specific environment |
+| AI Agent flags | `--json` | Output response as JSON (for scripting) |
+| Setup | `railway setup agent` | Install Railway agent skills for AI tools (Claude Code, Cursor, OpenCode, etc.) and configure MCP |
 
 ### Remote MCP server (abr 2026)
 
 `mcp.railway.com` permite conectar clientes (Claude Desktop, Cursor, etc.) a Railway via OAuth — sin tokens en disco, sin `railway login`. El cliente puede listar proyectos, leer/actualizar variables, redeployar, y delegar tareas multi-step al `railway-agent` interno (un solo prompt natural, Railway hace investigacion completa internamente y devuelve respuesta consolidada). Permisos por workspace/proyecto, revocable desde Settings.
+
+### `railway setup agent` (2026-08+)
+
+Auto-configures Railway tooling for AI coding agents and editors:
+
+```bash
+railway setup agent                  # Interactive: choose tools + MCP transport
+railway setup agent -y               # Non-interactive: accept detected defaults
+railway setup agent --remote         # Use CLI proxy with railway login creds
+railway setup agent --remote --oauth # Direct HTTP endpoint, client handles OAuth
+```
+
+Automatically installs the `use-railway` skill for supported tools (Claude Code, Cursor, OpenCode, OpenAI Codex, Factory Droid, GitHub Copilot) and configures the Railway MCP server. Idempotent — safe to re-run.
+
+| Transport | Flag | How it auths |
+|-----------|------|---------------|
+| Local MCP | (default) | Writes MCP config directly to editor config files |
+| Remote MCP (CLI proxy) | `--remote` | Reuses `railway login` session via `railway mcp proxy` |
+| Remote MCP (OAuth) | `--remote --oauth` | Writes `https://mcp.railway.com` directly; client handles OAuth flow |
 
 ---
 
@@ -426,15 +479,60 @@ startCommand = "node apps/worker/dist/index.js --debug"
 ```bash
 railway volume add                    # Interactive volume creation
 railway volume add --mount /data      # Specify mount path
+railway volume list                   # List all volumes
+railway volume delete -v <VOLUME_ID>  # Delete a volume
+railway volume update -v <ID> -n <new-name>  # Rename volume (auto-keeps old name in ref vars)
+railway volume files list /           # Non-interactive file listing
+railway volume files download /file .  # Download a file from volume
+railway volume files upload ./local /file  # Upload a file to volume
+railway volume browse /               # Interactive TUI file browser
 ```
 
 | Item | Detail |
 |------|--------|
 | Default storage | Ephemeral — wiped on each deploy |
 | Volumes | Persistent across deploys; survives restarts |
-| Zero-downtime caveat | Volumes **prevent** zero-downtime deploys (only one replica can mount) |
 | Volume env vars | `RAILWAY_VOLUME_NAME`, `RAILWAY_VOLUME_MOUNT_PATH` auto-injected |
+| Permissions | Volumes mounted as `root` user. Set `RAILWAY_RUN_UID=0` for non-root images. |
+| Mount timing | Volumes mounted at **start** only, not at build time — pre-deploy commands CANNOT access volumes |
 | Alternative | Use external DB/Redis instead of volumes for stateful data |
+| Zero-downtime caveat | Volumes **prevent** zero-downtime deploys (only one replica can mount at a time per volume) |
+
+### Volume Live Resizing
+
+- Increase volume capacity **without downtime** from Volume Settings → **Live Resize**.
+- Available on all paid plans (Hobby + Pro).
+- Railway expands storage while service continues running; filesystem auto-extends.
+- If volume is at 100% capacity, Railway may perform an **offline resize** (restarting the service briefly) for data integrity checks.
+
+### Volume Backups
+
+Services with volumes support both manual and scheduled backups. [fuente: https://docs.railway.com/volumes/backups]
+
+**Schedule options** (configured in Service → Settings → Backups):
+
+| Schedule | Frequency | Retention |
+|----------|-----------|-----------|
+| Daily | Every 24 hours | 6 days |
+| Weekly | Every 7 days | 1 month |
+| Monthly | Every 30 days | 3 months |
+
+**Manual backups:**
+- Limited to **50% of the volume's total capacity** (to prevent excessive storage consumption).
+- Can be triggered at any time from the Service → Backups tab.
+
+**Restore process:**
+1. Navigate to Service → Backups tab → select backup by date stamp → click **Restore**.
+2. Railway stages a change: creates a **new volume** (named with the backup's date timestamp) at the same mount path. The original volume is unmounted.
+3. Review in project canvas via `Details` button → click **Deploy** to apply.
+4. Service redeploys with the restored volume mounted.
+5. **Caveat**: Restoring removes newer backups created after the saved backup. Older backups remain accessible.
+
+**Backup properties:**
+- Incremental (Copy-on-Write) — only charge for differences beyond the base volume.
+- Backups limited to the same project + environment.
+- Wiping a volume deletes all its backups.
+- Stale cache possible: backup sizes may show slightly inaccurate data.
 
 ---
 

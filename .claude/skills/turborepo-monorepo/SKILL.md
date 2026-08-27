@@ -14,7 +14,7 @@ allowed_tools:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-11. Proyecto en **Turborepo `^2.10.9`** (root `package.json`). Latest stable: **2.10.9** (Aug 7, 2026). Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable (GraphQL + `turbo query affected`), repos con dependencias circulares ya no bloquean adopcion, OpenTelemetry experimental (`futureFlags.experimentalObservability`), structured logging JSON (`--json`, `--log-file`), future flags para preparar 3.0, **Graceful Shutdown** (2.9.7+ — relevante para `apps/worker` en Railway). **2.9.12** trajo tres CVEs (VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE) — ya protegido en `^2.10.6`.
+> Verificado: 2026-08-18. Proyecto en **Turborepo `^2.10.10`** (root `package.json`). Latest stable: **2.10.10** (Aug 14, 2026). Turborepo **2.9** (Mar 2026): hasta **96% mejora en time-to-first-task**, `turbo query` estable (GraphQL + `turbo query affected`), repos con dependencias circulares ya no bloquean adopcion, OpenTelemetry experimental (`futureFlags.experimentalObservability`), structured logging JSON (`--json`, `--log-file`), future flags para preparar 3.0, **Graceful Shutdown** (2.9.7+ — relevante para `apps/worker` en Railway). **2.9.12** trajo tres CVEs (VSCode ext command injection GHSA-5xc8-49mv-x4mm, login CSRF, Yarn Berry RCE) — ya protegido en `^2.10.6`.
 >
 > **Microsyntax** ya disponible (estables): `$TURBO_ROOT$` en `inputs` (rutas relativas al repo root, ideal para `tsconfig.json` compartido) y `$TURBO_EXTENDS$` en package configs para heredar+append en lugar de reemplazar arrays. **`description` field** en tasks: util para onboarding y AI agents (relevante en proyecto vibe-coded). **`turbo prune` deprecó `--scope`** → usar argumento posicional. **Command Overrides** (2.10.x): nuevo campo `command` en tasks permite override por workspace sin duplicar `dependsOn`. Nueva `pruneIncludesGlobalFiles` future flag copia `globalDependencies` al output pruned.
 >
@@ -74,7 +74,7 @@ packages:
     "compile": "turbo run compile"
   },
   "devDependencies": {
-    "turbo": "^2.10.9"
+    "turbo": "^2.10.10"
   }
 }
 ```
@@ -461,7 +461,7 @@ jobs:
 
 ## 14. Novedades 2.10.x aplicables a CryptoDuels
 
-> Actualizado: 2026-08-11. Turborepo `^2.10.9` ya en produccion. Latest stable: **2.10.9** (Aug 7, 2026). Breaking changes: ninguno.
+> Actualizado: 2026-08-18. Turborepo `^2.10.10` ya en produccion. Latest stable: **2.10.10** (Aug 14, 2026). Breaking changes: ninguno. Security fixes: js-yaml RCE (GHSA-5p4m-2wfm-xmqj), Windows PID reuse.
 
 ### 14.0 Deprecations y Breaking (preparar 3.0)
 
@@ -515,7 +515,23 @@ jobs:
 | 14.3.7 | `fix: Invalidate only when Git ignore sources change` | [PR #13632](https://github.com/vercel/turborepo/pull/13632) | Fix: .gitignore ya no invalida cache innecesariamente en cambios de source. Beneficio automatico — menor cache churn en CryptoDuels. |
 | 14.3.8 | `fix: Prevent Windows process cleanup PID reuse` | [PR #13695](https://github.com/vercel/turborepo/pull/13695) | Security fix para Windows — previene reutilizacion de PIDs tras cleanup de procesos Turbo. CryptoDuels se ejecuta en Windows (workstation) — ya protegido con `^2.10.9`. |
 
-**Highlight 2.10.x**: v2.10.9 es principalmente un release de performance — la reescritura del parser de lockfiles pnpm (#14.3.1) es la feature mas significativa y beneficia directamente a CryptoDuels con `pnpm@11.11.0`. Semver ranges en devEngines (#14.3.3) facilita migraciones futuras. El fix composable de `--affected` + `--filter` (#14.3.4) confirma que la feature documentada en §14.2.10 funciona correctamente. Las deprecations de §14.0 siguen vigentes para preparar 3.0.
+### 14.4 v2.10.10 — Aug 14, 2026
+
+| # | Feature | Fuente | Impacto CryptoDuels |
+|---|---------|--------|---------------------|
+| 14.4.1 | **Security: upgrade js-yaml 4.3.1** (RCE fix GHSA-5p4m-2wfm-xmqj) | [PR #13704](https://github.com/vercel/turborepo/pull/13704) | **CRITICO** — js-yaml era vulnerable a RCE via malicious YAML. Turborepo pasa el upgrade internamente a todas las dependencias. CryptoDuels ya protegido con `^2.10.10`. |
+| 14.4.2 | `fix: Prevent Windows process cleanup PID reuse` (backport) | [PR #13695](https://github.com/vercel/turborepo/pull/13695) | Backport del fix de Windows PID reuse a 2.10.x series. CryptoDuels en Windows — ya protegido. |
+| 14.4.3 | Upgrade brace-expansion a 5.0.9 | [Release v2.10.10](https://github.com/vercel/turborepo/releases/tag/v2.10.10) | Internal dependency update — mejora cobertura de patrones de glob. CryptoDuels no toca estos paths — beneficio automatico. |
+
+> Features de v2.10.10 que **NO aplican a CryptoDuels**: nub.lock file support ([PR #13699](https://github.com/vercel/turborepo/pull/13699) — formato de lockfile experimental, no usamos), Cache native uv tool tasks ([PR #13743](https://github.com/vercel/turborepo/pull/13743) — Python-only), Pytest task discovery ([PR #13720](https://github.com/vercel/turborepo/pull/13720) — Python-only). Estas features no afectan el stack pnpm/TypeScript de CryptoDuels.
+
+### 14.5 v2.10.11-canary.4 — Aug 16, 2026
+
+| # | Feature | Fuente | Impacto CryptoDuels |
+|---|---------|--------|---------------------|
+| 14.5.1 | Canary release — internal refactors | [Release v2.10.11-canary.4](https://github.com/vercel/turborepo/releases/tag/v2.10.11-canary.4) | Release de canaries para testear cambios de 2.10.11. No es stable — CryptoDuels no debe migrar hasta release final. |
+
+**Highlight 2.10.x**: v2.10.9 es principalmente un release de performance — la reescritura del parser de lockfiles pnpm (#14.3.1) es la feature mas significativa y beneficia directamente a CryptoDuels con `pnpm@11.11.0`. Semver ranges en devEngines (#14.3.3) facilita migraciones futuras. El fix composable de `--affected` + `--filter` (#14.3.4) confirma que la feature documentada en §14.2.10 funciona correctamente. **v2.10.10 es un security release** — js-yaml RCE (#14.4.1) motiva la actualizacion. Las deprecations de §14.0 siguen vigentes para preparar 3.0.
 
 ## 15. Anti-Patterns
 

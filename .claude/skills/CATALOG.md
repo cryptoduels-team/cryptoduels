@@ -55,6 +55,7 @@
 | learn | Trigger: investigar tema nuevo, crear skill de produccion. G |
 | logging-best-practices | Logging best practices focused on wide events (canonical log |
 | matchmaking-engine | Matchmaking engine for CryptoDuels P2P duels. Per-gameType+t |
+| mcp-security | Seguridad del Protocolo Model Context Protocol (MCP) para Cr |
 | message-protocol-design | WebSocket message protocol design for CryptoDuels. Message e |
 | money-decimal-handling | Manejo preciso de USDC (6 decimales) con BigInt/viem, almace |
 | monitoring-observability | Monitoring y observabilidad para Next.js en produccion con S |
@@ -76,6 +77,7 @@
 | ponytail-review | Code review focused exclusively on over-engineering. Finds w |
 | pwa-mobile-optimization | PWA setup for CryptoDuels on Next.js 16.3+ App Router with S |
 | qa-visual | Visual QA testing — agent-browser smoke checks + Playwright  |
+| rag-security | Security audit and hardening guide for RAG pipelines, vector |
 | railway-general-knowledge | Railway platform general knowledge — project setup, service  |
 | react-component-testing | React component testing with Vitest + React Testing Library  |
 | react-doctor | Use when finishing a feature, fixing a bug, or before commit |
@@ -105,8 +107,6 @@
 | tailwind-v4-shadcn | | Set up Tailwind v4 with shadcn/ui using @theme inline patt |
 | tanstack-query | TanStack Query v5 patterns for CryptoDuels — setup, queries, |
 | tanstack-table | TanStack Table v9 headless data table for CryptoDuels — colu |
-| taste-skill | Senior UI/UX Engineer. Architect digital interfaces overridi |
-| test-driven-development | Use when implementing any feature or bugfix, before writing  |
 | testing-patterns | Testing patterns and principles. Unit, integration, mocking  |
 | turborepo-monorepo | Turborepo monorepo configuration for CryptoDuels. turbo.json |
 | typescript-advanced-types | Advanced TypeScript type system - branded/nominal types, con |
@@ -118,10 +118,10 @@
 | vercel-react-best-practices | Guia de optimizacion de rendimiento para React 19.2.8 y Next |
 | verification-before-completion | Use when about to claim work is complete, fixed, or passing, |
 | verify-skills | Verify skill content against actual project code. Detects vi |
-| vitest-worker-testing | Vitest 4.1+ testing patterns for CryptoDuels Node.js backend |
-| vulnerability-scanner | Advanced vulnerability analysis principles. OWASP 2025/2026, |
+| vitest-worker-testing | Vitest 4.1+ (pinned 4.1.11) testing patterns for CryptoDuels |
 | web-design-guidelines | Review UI code for Web Interface Guidelines compliance. Use  |
 | websocket-client-react | React WebSocket client hook for CryptoDuels — useWebSocket w |
 | ws-protocol | WebSocket protocol for CryptoDuels backend worker — server s |
+| ws-security-testing | Comprehensive security testing for WebSocket infrastructure  |
 | zod-4 | Zod 4 schema validation patterns. Trigger: When using Zod fo |
 <!-- claude-skill-sync:end -->

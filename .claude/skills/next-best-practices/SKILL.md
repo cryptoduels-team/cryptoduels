@@ -11,7 +11,7 @@ allowed_tools:
   - Bash
 ---
 
-> Verificado: 2026-08-10. Proyecto CryptoDuels usa `next@^16.2.10` → stable **16.3.0** (2026-08-03). Canary: **16.3.1-canary.10** (Aug 10 2026). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack memory eviction, root params, import.meta.glob stable. Ver `nextjs16-skills` §Version History para detail completo. Turbopack default en dev+build.
+> Verificado: 2026-08-17. Proyecto CryptoDuels usa `next@^16.2.10` → stable **16.3.1** (2026-08-13). Canary: **16.3.1-canary.21** (Aug 16 2026). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack memory eviction, root params, import.meta.glob stable. 16.3.1 trae: optimistic routing fix (#97325), headers() live view restore (#97311), back-before-hydration (#97321), literal exports in 'use cache' (#97312), HMR dynamic imports from layouts (#97317), Turbopack shared runtime fix (#96653). Ver `nextjs16-skills` §Version History para detalle completo.
 
 ## Context Economy
 
@@ -392,6 +392,8 @@ async headers() {
 **v16.2.4**: CVE-2026-23869 backport.
 
 **16.3.0** (2026-08-03 — CRITICO): CVE-2025-13465 (lodash, #91558). CryptoDuels: backport desde 16.2.12 ya parcheado.
+
+**16.3.1** (2026-08-13 — BUG FIX): Sin CVEs nuevos. Fixes: optimistic routing (#97325), headers() live view (#97311), back-before-hydration (#97321), literal exports 'use cache' (#97312), HMR dynamic imports (#97317), Turbopack shared runtime (#96653).
 
 > **Full CVE catalog**: ver skill `nextjs16-skills` §Version History.
 

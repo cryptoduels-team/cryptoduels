@@ -11,7 +11,7 @@ Guia completa de optimizacion de rendimiento para React y Next.js, mantenida por
 ## Stack de CryptoDuels
 
 - **React 19.2.8** con React Compiler 1.0 (`babel-plugin-react-compiler`) — NO usar `useMemo`/`useCallback` manuales
-- **Next.js 16.3.0** App Router — Server Components por defecto, `'use client'` solo cuando necesario
+- **Next.js 16.3.1** App Router — Server Components por defecto, `'use client'` solo cuando necesario
 - **Tailwind CSS v4.2.4** (pinned, sin `^`) + **shadcn/ui** customizado
 - **Framer Motion 12** para game UI (coin flip, dice, reveals)
 - **GSAP 3.15** para landing page y scroll animations (useGSAP hook)
@@ -231,13 +231,7 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 
 ### React 19.2.8 (Jul 2026) — Ultima version estable
 
-- **RSC decoding performance improvement** — [PR #37087](https://github.com/facebook/react/pull/37087): mejora de rendimiento en la descripcion de payloads RSC. Minor perf win para apps con payloads grandes de Server Components (CryptoDuels: duel results, player stats). No breaking.
-- Bug fix 19.2.8 (Jul 21): RSC decoding performance improvements — [PR #37087](https://github.com/facebook/react/pull/37087)
-
-- **3.5x speedup en deserializacion de RSC payload** — flushes de Suspense mas rapidos
-- **Batched Suspense boundaries for SSR** — React agrupa reveals de Suspense boundaries en server para revelar mas contenido junto. Mejora animaciones de reveal
-- **Performance tracking integrado** en Chrome DevTools (panel "React")
-  - **Performance Tracks** (19.2): tracks custom en Chrome DevTools timeline para scheduler, components, y render phases
+- **RSC decoding performance improvement** — [PR #37087](https://github.com/facebook/react/pull/37087): 3.5x speedup en deserializacion de RSC payload. Flushes de Suspense mas rapidos. Batched Suspense boundaries for SSR — React agrupa reveals para revelar mas contenido junto. Performance tracking integrado en Chrome DevTools (panel "React") con Performance Tracks para scheduler, components, y render phases. **CryptoDuels**: beneficia los Server Components en App Router — RSC stream parsing mas rapido, mejor TTFB en SSR. No breaking.
 - `useId` prefix cambiado de `:r:` → `_r_` (19.2+) — breaking si tienes tests que dependen del prefix
 - **Web Streams SSR para Node.js**: `renderToReadableStream` y `prerender` disponibles para Node (no solo browser)
 - **Bug fix 19.2.7** (Jun 1): missing `FormData` entries en Server Actions (regresion en 19.2.6) — [PR #36566](https://github.com/facebook/react/pull/36566)
@@ -256,12 +250,13 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 - "use no memo" como escape hatch para excluir un componente del compiler temporalmente
 - 7.1.x: validacion mejorada en `refs` y `set-state-in-effect` (detecta mas patrones problematicos), `component-hook-factories` re-agregada tras remocion accidental en 7.1.0
 
-### Next.js 16.3+
+### Next.js 16.3.1+
 
 - **Cached Navigations** (16.2): cachea estatico+dinamico por separado en navegaciones — require `cacheComponents`
 - **`experimental.prefetchInlining`** (16.2): bundlea segment data en una sola response (menos requests, costa duplicar layouts compartidos — evaluar trade-off)
 - Turbopack es bundler por defecto — `next dev` ~400% mas rapido vs 16.1, ~50% mejor renderizado
 - PPR con `use cache`, `cacheLife`, `cacheTag` — Suspense obligatorio alrededor de contenido dinamico
+- **16.3.1**: literal exports in 'use cache' (#97312), HMR dynamic imports from layouts (#97317), optimistic routing fix (#97325), headers() live view restore (#97311), back-before-hydration (#97321), Turbopack shared runtime fix (#96653)
 
 ### Partial Pre-rendering (PPR) APIs (React 19.2)
 

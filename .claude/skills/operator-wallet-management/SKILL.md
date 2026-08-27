@@ -21,7 +21,13 @@ allowed_tools:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-11. viem 2.55.13 (latest). `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts de transacciones L2. ioredis v5.11.1 ESM named import.
+> Verificado: 2026-08-11 (updated 2026-08-19). viem 2.55.19 (latest). `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts de transacciones L2. ioredis v5.11.1 ESM named import.
+
+> **viem 2.55.14 — 2.55.19 changelog (2026-08-19):**
+> - **SIWE RFC 3339 (BREAKING)** — `verifySiweMessage` ahora exige strings RFC 3339 para `expirationTime`/`notBefore` (#4990). CryptoDuels construye SIWE messages manualmente en el worker — si usa formato no RFC-3339 (ej: "MM/DD/YYYY HH:mm:ss"), la verificacion fallará con error `SIWE_EXPIRED_INVALID`. **Fix**: usar `new Date().toISOString()` para generar nonces y timestamps SIWE. **Fuente: github.com/wevm/viem/pull/4990**
+> - **Operator Fee estimation post-Isthmus (BREAKING)** — Gas Price Oracle cambió tras Isthmus upgrade de Ronin L2. viem 2.55.17 añadió `op: { getOperatorFee() }` para estimar fees del operator wallet en L2 OP Stack (#4290). **IMPACTO DIRECTO: la estimación de gas del operator puede necesitar params adicionales `op.feesPerGas`.** Revisar § 4 y comparar contra la API actual de Ronin L2 gas oracle. **Fuente: github.com/wevm/viem/pull/4290**
+> - **simulateCalls asset discovery (mejora de robustez)** — detecta tokens que revert en `staticcall` post-simulación (#4997). **IMPACTO: si CryptoDuels usa simulateCalls para pre-validar USDC approval antes de deposit, la robustez mejora automaticamente.**
+> - **Tempo Earn renaming (NULO)** — `recoveryRecipient` → `tempoRefundRecipient`; impacto NULO — CryptoDuels no usa Tempo (#5016).
 >
 > **Nuevas en 2.55.1** (2026-07-12): `blockHash` + `requireCanonical` params en `verifySiweMessage`, `verifyMessage`, `verifyHash`, `verifyTypedData` — permiten pinning de verificacion de firma on-chain a un bloque especifico via EIP-1898 (§ 3.1). Tempo zone encryption-key actions y deposit-status waiting actions (#4828).
 >
@@ -33,7 +39,7 @@ allowed_tools:
 >
 > **Nuevas en 2.55.11** (2026-07-29): `withRetry` fix: ya no se cuelga cuando `shouldRetry` o el callback de delay de retry lanzan una excepción (#4949). **IMPACTO DIRECTO: la retry logic del operator wallet (backoff, speed-up, cancel) ahora es robusta contra errores en callbacks.** Antes, un throw en `shouldRetry` podia colgar la promesa indefinidamente — el nonce se consumia sin ejecutarse, rompiendo la cola. Ver § 5 y § 7. `validateTypedData` ahora rechaza `int`/`uint` aliases — usar tipos canonicos EIP-712 como `uint256` (#4961). **BAJO: solo si se usan EIP-712 signatures en el operator flow.**
 >
-> **Nuevas en 2.55.13** (2026-08-10, latest):
+> **Nuevas en 2.55.13** (2026-08-10):
 > - **ALTO** Expiring nonces ya no consumen slots secuenciales (#4967). **IMPACTO: si CryptoDuels pasa a usar Tempo expiring-nonces, el nonce queue design cambia — los nonces expirados ya no generan gaps.** Ver § 3.
 > - Zone withdrawal sender tags now include fallback nonce (#4980). **BAJO: solo si se usa Tempo encrypted deposits/withdrawals.**
 >
@@ -43,6 +49,8 @@ allowed_tools:
 > - Fixed `formatUserOperationRequest` EIP-7702 `yParity` encoding (#4900) — no aplica (UserOperations).
 > - Fixed `{"type":"module"}` marker in `_types/` for TypeScript `nodenext` (#4903) — build artifact fix.
 >
+> **Nuevas en 2.55.19** (2026-08-19): Patch-only. Morph Tachyon mainnet/testnet chains (#5018, **NULO** — CryptoDuels no usa Morph), multisig implementation update (#5022, **NULO** — CryptoDuels no usa multisig, operador es EOA), YNX Testnet chain (#5017, **NULO**). Sin breaking changes ni features relevantes para operator-wallet-management. **Fuente: github.com/wevm/viem/releases/tag/viem%402.55.19**
+
 > **Ronin L2 hardfork completado — 12 mayo 2026** (block 55,577,490, ~10h downtime). Post-L2 OP-Stack confirmado: bloques 100-200ms (vs 3s pre-L2), inflación RON <1% anual, base fee treasury-bound (NO burn). `pollingInterval` reducido a 250ms. `maxPriorityFeePerGas` floor 20 gwei se **mantiene** post-L2. Skynet RPC **sunset** — usar Alchemy/Chainstack/Dwellir/QuickNode. Ver Sección 17.
 
 # Operator Wallet Management

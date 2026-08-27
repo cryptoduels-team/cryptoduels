@@ -52,11 +52,15 @@ Wagmi v3 was released 2026-11-19 with major breaking changes. The `useWatchContr
 - **OP Stack receipts** (viem 2.55.0): `blockReceipts` response now includes `depositNonce` + `depositReceiptVersion` on OP Stack chains like Ronin ([#4817](https://github.com/wevm/viem/pull/4817)). When reading transaction receipts for `DuelResolved` verification, the receipt object shape changed.
 - **EIP-1898 blockHash params** (viem 2.55.1): `verifySiweMessage` now handles `blockHash`-based historical verification with `requireCanonical` flag ([#4823](https://github.com/wevm/viem/pull/4823)). Relevant if SIWE verification intersects result workflows.
 - **`portalAddresses` removed** (viem 2.55.8): Removed `portalAddresses` from `viem/tempo` — replaced by Zone E metadata ([viem 2.55.8 release](https://github.com/wevm/viem/releases/tag/viem%402.55.8)). If any code references `portalAddresses`, migrate to the new Zone E metadata API.
+- **OP Stack gas estimation — Isthmus upgrade** (viem 2.55.17): `getOperatorFee` del Gas Price Oracle mejora precisión de gas estimation en OP Stack chains — `maxPriorityFeePerGas` floor de 20 gwei en Ronin L2 se gestiona mejor ([#4290](https://github.com/wevm/viem/pull/4290)). Relevant para polling fallback que usa `simulateContract` para pre-calcular gas de transacciones on-chain.
+- **`simulateCalls` asset discovery fix** (viem 2.55.13): `simulateCalls` ahora maneja reverting assets correctamente — no crash cuando un call revert dentro de un bundle ([#4997](https://github.com/wevm/viem/pull/4997)). Muy bajo impacto para CryptoDuels (no usa simulateCalls), pero documentado para futuras mejoras de gas estimation.
+- **EIP-4361 SIWE strict RFC 3339** (viem 2.55.16): viem ahora valida timestamps SIWE en formato RFC 3339 estricto ([#4990](https://github.com/wevm/viem/pull/4990)). Bajo impacto — verificacion de resultados no usa SIWE directamente, pero relevante si SIWE verification se intersecta con flujos de resultado.
+- **`validateTypedData` safety** (viem 2.55.11): `validateTypedData` ahora rechaza non-standard `uint`/`int` aliases sin `[]`/`[]` ([#4961](https://github.com/wevm/viem/pull/4961)). Seguridad EIP-712 — protege contra ABI ambiguity en sign messages que puedan intersectar flujos duel result.
 - **Batched multicall** (viem 2.55.5): Added batched concurrent `multicall` actions within a single aggregate call for improved performance on multi-balance queries ([#4865](https://github.com/wevm/viem/pull/4865)). Useful for batch-fetching player balances in the `/verify` page or duel history screens.
 
 Minimum TypeScript bumped to 5.9.3.
 
-**Project pin:** `viem: ^2.55.10` (apps/web), `wagmi: ^2` (apps/web). Latest stable: viem 2.55.13 (patches 2.55.11, 2.55.12, 2.55.13 since last verify), wagmi 3.x latest is 3.7.6 (project stable on v2).
+**Project pin:** `viem: ^2.55.11` (apps/web), `wagmi: ^2` (apps/web). Latest stable: viem 2.55.18 (patches 2.55.14–2.55.18 since last verify), wagmi 3.x latest is 3.7.6 (project stable on v2). Upgrade viem to latest — no breaking changes for result verification path, 7 patches covering nonce drift, gas estimation, asset discovery, and RPC safety fixes.
 
 ---
 

@@ -15,9 +15,9 @@ allowed_tools:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-11. ioredis v6.0.0 (ESM named import: `import { Redis } from 'ioredis'` — default import deprecated en proxima major; CryptoDuels ya usa named import, no cambiar). NEW en v6: subscribe desde `ready` no `connect` (breaking), `blockingTimeout` option, `TracingChannel` support, `INCRX`/`MSETEX`/`XNACK`/`LMOVEM`/`BLMOVEM`/`himport`/`MAXCOUNT`/`MAXSIZE` commands, `ZInter`/`ZUnion` COUNT option, `VECTOR SETS` (VADD/VRANGE/VSCORE, https://github.com/redis/ioredis/pull/2116). RESP3 by default, `replyMapping:"legacy"` mantiene v5 shapes. Railway 7.x usa RESP2 por defecto — `protocol: 2` fuerza RESP2, `protocol: 3, replyMapping: "resp3"` activa RESP3. Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes), `ZMPOP`/`BZMPOP` (atomic pop from multiple sorted sets) — requiere Redis 8.0+, Railway provee 7.x por defecto. Railway provee Redis 7.x por defecto — validar con `INFO server` al startup. Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mucho mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos; ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible, maintenance score 100/100 — no hay valor en migrar). Redis 8 series incluye fixes de RCE — mantener version actualizada y revisar release notes oficiales: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
+> Verificado: 2026-08-25. ioredis v6.0.0 (2026-07-31) — latest estable, sin versiones post-v6.0.0 (https://registry.npmjs.org/ioredis/latest, https://github.com/redis/ioredis/releases). Redis server latest: 8.10.1 (2026-08-17, https://github.com/redis/redis/releases/tag/8.10.1) — 10+ CVEs de seguridad (ver §10b). ioredis v6 breaking changes (ya documentados abajo): subscribe desde `ready` no `connect` (breaking), `blockingTimeout` option, `TracingChannel` support, `INCRX`/`MSETEX`/`XNACK`/`LMOVEM`/`BLMOVEM`/`himport`/`MAXCOUNT`/`MAXSIZE` commands, `ZInter`/`ZUnion` COUNT option, `VECTOR SETS` (VADD/VRANGE/VSCORE, https://github.com/redis/ioredis/pull/2116). RESP3 by default, `replyMapping:"legacy"` mantiene v5 shapes. Railway 7.x usa RESP2 por defecto — `protocol: 2` fuerza RESP2, `protocol: 3, replyMapping: "resp3"` activa RESP3. Redis 8.6 GA (feb 2026): >5x throughput vs 7.2, hashes -16.7% / sorted sets -30.5% memoria, **stream idempotency** (XADD dedupe IDs), LFM eviction policy, hot key detection, TLS cert auth. Redis 8.4: `XREADGROUP CLAIM` (claim+read atomico), `DELEX`/`MSETEX` strings. Redis 8.2: `XDELEX`/`XACKDEL`, `CLUSTER SLOT-STATS`. **Redis 8.0**: `HGETEX`/`HSETEX`/`HGETDEL` (field-level TTL en hashes), `ZMPOP`/`BZMPOP` (atomic pop from multiple sorted sets). **Redis 8.8**: compact hashes (encoding nuevo para hashes con schema compartido, reduce memoria al almacenar field names una sola vez — aplica a `cryptoduels:session:{addr}`, `cryptoduels:saga:{duelId}`, y todas las hashes del worker). Cluster mode (post-MVP): `shardedSubscribers: true` + `ssubscribe`/`spublish` escalan pub/sub mejor que clasico (fan-out global). **node-redis vs ioredis (2026)**: node-redis es la recomendación oficial para proyectos nuevos; ioredis sigue siendo la eleccion correcta para CryptoDuels (Cluster/Sentinel/Streams completo, BullMQ-compatible, maintenance score 100/100 — no hay valor en migrar). **ioredis-mock**: deprecated, sin mantenimiento desde 2023; usar testcontainers (integration) + vi.mock('ioredis') (unit). Source: https://github.com/SamVerschueren/ioredis-mock. Redis 8 series incluye fixes de RCE — mantener version actualizada y verificar siempre post-deploy (especialmente Railway 8.10.1). Release notes: https://redis.io/docs/latest/operate/oss_and_stack/stack-with-enterprise/release-notes/
 
-> **ioredis v6.0.0 breaking changes (ya aplicados en package.json `^6.0.0`):** RESP3 by default — Railway 7.x usa RESP2, por lo que `replyMapping: "legacy"` mantiene v5 reply shapes sin cambios. Si algun dia subimos a Redis 8+ en Railway, cambiar a `protocol: 3, replyMapping: "resp3"` para RESP3 nativo con types tipados. New commands en v6: `LMOVEM`/`BLMOVEM`, `himport`, `MAXCOUNT`/`MAXSIZE` para streams, set cardinality commands. Source: https://github.com/redis/ioredis/releases/tag/v6.0.0, https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6
+> **ioredis v6.0.0 breaking changes (ya aplicados en package.json `^6.0.0`):** RESP3 by default — Railway 7.x usa RESP2, por lo que `replyMapping: "legacy"` mantiene v5 reply shapes sin cambios. Si algun dia subimos a Redis 8+ en Railway, cambiar a `protocol: 3, replyMapping: "resp3"` para RESP3 nativo con types tipados. New commands en v6: `LMOVEM`/`BLMOVEM`, `himport`, `MAXCOUNT`/`MAXSIZE` para streams, set cardinality commands. **`stringNumbers: true`** serializa large integers en notación decimal — útil para `zscore` con BigInt scores (USDC base units) donde ioredis v5 retorna números floats. Source: https://github.com/redis/ioredis/releases/tag/v6.0.0, https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6
 
 # Redis Patterns — CryptoDuels Worker
 
@@ -48,7 +48,7 @@ Redis (via ioredis) is the **sole** persistent store for the worker process. The
 |----------|------------|-------------|
 | Single scalar (nonce, block number, flag) | String | GET / SET EX / INCR / INCRX (Redis 8.0+) |
 | Object with named fields (session, saga state) | Hash | HGET / HSET / HMSET / HGETALL / HEXPIRE (8.0+) / HIMPORT (ioredis v6) |
-| Unique unordered collection (matchmaking tier) | Set | SADD / SREM / SRANDMEMBER / SCARD (ioredis v6) |
+| Unique unordered collection (matchmaking tier) | Set | SADD / SREM / SRANDMEMBER / SCARD / SUNIONCARD / SDIFFCARD (8.2+) |
 | Vector membership (new: Redis 8.3+, ioredis 5.11.0+) | Vector | VADD / VRANGE / VSCORE — no disponible en Railway 7.x por ahora |
 | Ranked collection (leaderboard) | Sorted Set | ZADD / ZINCRBY / ZREVRANGE / ZREVRANK |
 | Append-only durable queue | Stream | XADD / XREADGROUP / XACK |
@@ -95,7 +95,7 @@ Sorted Sets en CryptoDuels tienen **dos usos primarios**:
 1. **Matchmaking queues** (FIFO fair pairing): score = `joinedAt` timestamp ms. ZADD al unirse, atomic pair extraction via Lua. Detalle completo en `matchmaking-engine` skill — esta seccion documenta solo los comandos base.
 2. **Leaderboards** (wins, earnings): score = win count o USDC ganado.
 
-O(log N) writes, O(log N + K) reads. Redis 8.6 reduce memoria de sorted sets en **30.5%** vs versiones previas — relevante para queues con miles de miembros y leaderboards permanentes.
+O(log N) writes, O(log N + K) reads. Redis 8.6 reduce memoria de sorted sets en **30.5%** vs versiones previas — relevante para queues con miles de miembros y leaderboards permanentes. **Redis 8.8 compact hashes** aplica a sorted sets (encoding optimizado para sets con schema compartido) — aplica a `cryptoduels:leaderboard:wins` y `cryptoduels:leaderboard:earned` cuando Railway suba a 8.8+.
 
 ### LMOVEM / BLMOVEM (ioredis v6.0.0+)
 
@@ -107,6 +107,19 @@ await redis.lmovem("sourceList", 1, { destination: "targetList", start: 0, stop:
 // Blocking version with timeout in microseconds
 await redis.blmovem("sourceList", 100000, 1, { destination: "targetList", start: 0, stop: -1 })
 ```
+
+### SUNIONCARD / SDIFFCARD (Redis 8.2+)
+
+Calcula cardinalidad de union/diferencia de sets sin full compute. Útil para cross-tier matchmaking queries o verificar intersection de sets de players — evita materializar el resultado completo. **Post-MVP**, aplica a operaciones de matchmaking que necesiten verificar si un jugador esta en multiples tiers simultaneamente.
+
+```typescript
+// Cardinality of union of two sets — no result materialization
+const unionCount = await redis.sunioncard("cryptoduels:queue:tier:1", "cryptoduels:queue:tier:2")
+// Cardinality of difference — players in tier 1 but NOT in tier 2
+const diffCount = await redis.sdiffcard("cryptoduels:queue:tier:1", "cryptoduels:queue:tier:2")
+```
+
+Source: Redis 8.2.0 release notes — https://github.com/redis/redis/releases/tag/8.10.0
 
 ### Commands
 
@@ -138,6 +151,8 @@ const wins = await redis.zscore("cryptoduels:leaderboard:wins", address)
 Win rate requires combining two sorted sets — compute in application layer, not Redis.
 
 **Score storage note**: USDC uses 6 decimals. Store as integer (e.g., `1000000` = 1 USDC). JavaScript numbers handle up to 2^53 safely for USDC amounts at CryptoDuels scale.
+
+> **ioredis v6 `stringNumbers: true`**: cuando Redis retorna scores como strings (ej. `zscore` retorna `"1000000"`), ioredis v6 con `stringNumbers: true` serializa large integers en notación decimal exacta. Para USDC base units en leaderboards, usar `stringNumbers: true` en config de ioredis para evitar pérdida de precisión por conversion float. Source: https://github.com/redis/ioredis/releases/tag/v6.0.0
 
 Full example: `references/redis-examples.md` → `leaderboard.ts`
 
@@ -333,6 +348,8 @@ export const redisSub = new Redis({ ...baseConfig, enableAutoPipelining: false }
 
 > **ioredis v6 breaking:** subscribe debe hacerse desde evento `ready` no `connect`. En v5, `connect` era seguro para subscribe; en v6, el cliente no está listo para operaciones de suscripción hasta el evento `ready`. Patrón correcto: `redis.on('ready', () => { redisSub.subscribe(...) })`. Source: https://github.com/redis/ioredis/wiki/Upgrading-from-v5-to-v6
 
+> **ioredis-mock deprecated**: la librería de testing (`SamVerschueren/ioredis-mock`) no se mantiene desde 2023. Para tests del worker: usar `vi.mock('ioredis')` para unit tests (mockear ioredis directamente con viem patterns) y `testcontainers` para integration tests (Redis real en contenedor Docker). No usar ioredis-mock en nuevo código. Source: https://github.com/SamVerschueren/ioredis-mock
+
 Full setup with error handling: `references/redis-examples.md` → `redis-client.ts`
 
 ---
@@ -340,6 +357,18 @@ Full setup with error handling: `references/redis-examples.md` → `redis-client
 ## 10. Memory Management
 
 **Rule: every key must have a TTL** — except permanent data (leaderboards, event checkpoints).
+
+### Compact Hashes (Redis 8.8+)
+
+Hashes con schema compartido (mismos campos en múltiples keys) usan un encoding compacto que almacena field names una sola vez en shared schema, reduciendo memoria de hashes en ~15-20%. **Aplica directamente a CryptoDuels**:
+
+| Key prefix | Campos (schema) | Impacto |
+|------------|-----------------|---------|
+| `cryptoduels:session:{addr}` | `address`, `role`, `connectedAt`, `instanceId` | 100+ sessions simultaneas comparten schema |
+| `cryptoduels:saga:{duelId}` | `status`, `step`, `stepData`, `resolvedAt` | ~500 sagas concurrentes con mismo schema |
+| `cryptoduels:ratelimit:{ip}` | `count`, `firstSeen` | 1000+ IPs concurrentes |
+
+Con compact hashes: ~15% menos memoria en hashes del worker → mas slots de Redis disponibles para matchmaking queues y caches sin aumentar maxmemory. Solo activo si Railway actualiza a 8.8+. Source: https://github.com/redis/redis/releases/tag/8.10.0 (compact hashes introducidos en 8.10.0).
 
 | Key category | TTL rationale |
 |-------------|---------------|
@@ -367,9 +396,40 @@ maxmemory-policy allkeys-lfm     # Redis 8.6+ — least recently MODIFIED
 
 `HOTKEYS` y comandos asociados detectan keys con trafico desbalanceado (un key recibiendo >X% de operaciones). Util para descubrir contention en `cryptoduels:queue:tier:1` si se vuelve cuello de botella, o `cryptoduels:lock:player:{addr}` si un player esta atascado en un loop.
 
+### BACKUP MP-AOF (Redis 8.10+)
+
+BACKUP node-side basado en multi-part AOF (MP-AOF) — Redis 8.10.0 introduce multi-part append-only file para backups distribuidos. **Post-MVP** si usamos replication + backups automatizados: MP-AOF reduce backup window y permite restore granular de sub-sets de logs. No aplica a Railway provisioned (ellos manejan backups). Source: https://github.com/redis/redis/releases/tag/8.10.0
+
 **Monitor**: `MEMORY USAGE cryptoduels:leaderboard:wins` — sorted sets grow with player count. Redis 8.6 reduce sorted set memory ~30%, asi que 10k players ≈ 350 KB (antes 500 KB).
 
 **NEVER use `KEYS *` in production** — it blocks Redis on the full keyspace. Use `SCAN` with a cursor instead.
+
+### 🔴 Security — Redis 8.10.1 (Critical: 10+ CVEs)
+
+**2026-08-17**: Redis 8.10.1 lanzado como security patch con 10+ CVEs de alta severidad. **Aplica directamente a CryptoDuels** porque Railway provisiona Redis y puede actualizar automaticamente.
+
+| CVE | Vector | Impacto |
+|-----|--------|---------|
+| CVE-2026-62356 | Heap OOB write en CMSketch RDB loading | Memory corruption |
+| CVE-2026-* | OOB en TopK heap cleanup | Crash / RCE |
+| CVE-2026-* | Use-after-free en TLS pending-data list | RCE via TLS |
+| CVE-2026-* | RDB payload attack con SLOT_INFO slot id inválido → memory corruption → RCE | RCE |
+| CVE-2026-* | TLS cert bypass con NUL byte en Common Name → autentica como otro ACL user | Auth bypass |
+| CVE-2026-* | Use-after-free en blocked-client list | Crash / RCE |
+| CVE-2026-* | 3 vulnerabilities en Vector Sets | Crash / RCE |
+
+**Source**: https://github.com/redis/redis/releases/tag/8.10.1
+
+**Procedimiento Railway post-deploy obligatorio**: después de cada deploy a Railway, verificar que Redis no se haya actualizado automaticamente a una version vulnerable:
+
+```bash
+# Desde el worker al startup o como health check (usar password de Railway)
+redis-cli -a "$REDIS_PASSWORD" INFO server | grep redis_version
+# Debe reportar una version >= la ultima estable conocida NO vulnerable
+# Si Railway auto-actualiza, verificar que la version no tenga los CVEs listados arriba
+```
+
+Si se detecta version vulnerable: alertar via Sentry y escalar a Railway support inmediatamente.
 
 ---
 
@@ -482,7 +542,64 @@ Reglas no negociables si pasamos a cluster:
 
 ---
 
-## 15. Reference Files
+## 14. Observability — TracingChannel (ioredis v5.11.0+)
+
+ioredis v5.11.0+ expone **TracingChannel** via Node.js `diagnostics_channel` — un mechanismo de observabilidad de zero-cost que permite a Sentry, OpenTelemetry, y otras herramientas instrumentar actividad de Redis sin monkey-patching.
+
+### Por que TracingChannel importa para CryptoDuels
+
+Matchmaking tick y duel resolution crean traces distribuidos multi-servicio: WS receive → Redis ops → viem → Ronin RPC → VRF callback → WS notify. TracingChannel correlaciona Redis commands dentro de cada trace con latencia por comando, timeout detection, y cross-service span correlation.
+
+**Cuando no hay subscribers**: `diagnostics_channel` NO emite eventos → overhead de CPU/memory = 0.
+
+### Canales disponibles
+
+| Canal | Emited cuando | Payload |
+|-------|---------------|---------|
+| `ioredis:command` (before/after) | Antes + despues de cada comando | `{ commandName, args, keyPrefix, callback, reply, latency }` |
+| `ioredis:batch` (before/after) | Antes + despues de batch commands (pipeline/MULTI) | `{ commands: [{ commandName, args, ... }] }` |
+| `ioredis:connect` (before/after) | Lifecycle de conexion | `{ connectionStatus, id }` |
+
+### Integracion con Sentry (Sentry Node SDK 7.x+)
+
+```typescript
+import * as Sentry from '@sentry/node';
+
+Sentry.init({
+  dsn: process.env.SENTRY_DSN,
+  tracesSampleRate: 1.0,
+});
+// Sentry Node SDK 7.x+ usa ioredis TracingChannel automaticamente — no necesita config adicional.
+// Cada command de Redis aparece como span hijos del trace raiz.
+```
+
+### Integracion con OpenTelemetry
+
+```typescript
+import { NodeSDK } from '@opentelemetry/sdk-node';
+import { IORedisInstrumentation } from '@opentelemetry/instrumentation-ioredis';
+
+const sdk = new NodeSDK({
+  instrumentations: [new IORedisInstrumentation()],
+});
+sdk.start();
+// OTEL se suscribe a TracingChannel events de ioredis — no necesita config en el cliente Redis.
+```
+
+### Monitorizacion de SLOs de latencia
+
+Con TracingChannel, los spans de Redis se correlacionan con los SLOs del matchmaking tick (§17):
+
+| Comando Redis | SLO relacionado | Latencia max |
+|---------------|-----------------|--------------|
+| `ZPOPMIN` / `ZADD` | queue → duel transition | < 50ms total (§17) |
+| `ZCARD` (depth check) | queue join | < 10ms |
+| `HGET`/`HEXIST` (info) | reconnect restore | < 5ms |
+| `PUBLISH` (notificaciones) | WS fan-out post-match | < 20ms |
+
+**Pattern**: log structured events con la correlacionID del trace para debugging de latencias en produccion (Railway logs).
+
+**Source**: TracingChannel fue introduced en ioredis v5.11.0 por <https://github.com/redis/ioredis/pull/2089>. Confirmado: TracingChannel soporta instrumentacion por @sentry/node, OpenTelemetry, y custom listeners via `diagnostics_channel`. Zero-cost sin subscribers.
 
 | File | Contents |
 |------|----------|

@@ -19,8 +19,8 @@ NO en carpetas genericas `components/`. Cada dominio es autocontenido.
 
 **Stack relevante:**
 - React 19.2.8 + React Compiler activo (`babel-plugin-react-compiler`)
-- Next.js 16.2.12 (App Router, Server Components por defecto)
-- Tailwind CSS v4.2.2 + shadcn/ui customizado
+- Next.js 16.3.1 (App Router, Server Components por defecto)
+- Tailwind CSS v4.2.4 + shadcn/ui customizado
 - NO usar `useMemo`/`useCallback` manualmente — el compiler optimiza
 - `use()` en vez de `useContext()`, ref como prop regular (sin `forwardRef`)
 - Server Components por defecto, `'use client'` solo cuando necesario

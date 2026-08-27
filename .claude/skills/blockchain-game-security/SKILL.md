@@ -1,6 +1,6 @@
 ---
 name: blockchain-game-security
-description: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity). Load when: reviewing PRs with security implications, implementing auth/session logic, adding WS message handlers, changing CSP/headers config, touching approval flows, implementing commit-reveal schemes, or hardening any fund-adjacent path. Complements defi-security (contract-level) with web + gaming + protocol layers. Last updated: 2026-08-18. Full CVE catalog: references/cves-2026.md.
+description: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity). Load when: reviewing PRs with security implications, implementing auth/session logic, adding WS message handlers, changing CSP/headers config, touching approval flows, implementing commit-reveal schemes, or hardening any fund-adjacent path. Complements defi-security (contract-level) with web + gaming + protocol layers. Last updated: 2026-08-26. Full CVE catalog: references/cves-2026.md.
 disable_model_invocation: false
 ---
 
@@ -173,8 +173,17 @@ New options: `maxBufferedChunks`, `maxFragments` introduced in 8.21.0. Default v
 8.21.1 introduced a regression where empty fragments counted toward the limit but the fragment counter
 sometimes failed to reset (fixed in 8.21.2 test fix; backported to 7.x/6.x/5.x as 7.5.13/6.2.6/5.2.7).
 CryptoDuels: already sets `maxPayload: 4*1024`. If not setting `maxBufferedChunks`/`maxFragments` explicitly,
-ensure they are set to prevent fragment-flood DoS. Latest safe version: **ws 8.21.2**.
+ensure they are set to prevent fragment-flood DoS. Latest safe version: **ws 8.21.3**.
 Source: https://github.com/websockets/ws/releases
+
+**RULE WS-14 — Validate permessage-deflate client_max_window_bits (ws 8.21.3+)** (BLOCKER)
+| CVE-2026-memory-exhaustion variant | ws 8.21.3+ correctly rejects permessage-deflate offers where
+`client_max_window_bits` < configured `clientMaxWindowBits`. Prior to 8.21.3, invalid offers were silently
+accepted, allowing attacker-controlled decompression state. When `perMessageDeflate` is needed, always set
+both `clientMaxWindowBits` and verify the WebSocket library version >= 8.21.3.
+CryptoDuels: WS-8 disables perMessageDeflate entirely — this rule is defense-in-depth for any future
+configuration change. Latest safe version: **ws 8.21.3**.
+Source: https://github.com/websockets/ws/commit/e97a20e
 
 > Full checklist: [references/ws-security-checklist.md](references/ws-security-checklist.md)
 
@@ -219,11 +228,45 @@ Real-world: Gala Games $216M, Klever $486M, Flooring Protocol — all insufficie
 2. `inDuel[player] == true` iff player has ACTIVE duel
 3. `fee = (2 * entryAmount * feeBps) / 10000`
 4. No player with two simultaneous active duels
-Test with Foundry v1.8+ stateful fuzz tests (transient storage inspection cheatcode available).
-Use multi-toolchain: Slither 0.11.6 + Aderyn (minimum 2 scanners per OWASP SC08:2026).
-Slither 0.11.6 adds `--fail-high` flag, `--exclude-location`, `msg-value-in-nonpayable` detector.
-Performance: 17-27% faster than 0.11.5. Use `--fail-high` in CI to block deploys on findings.
-Source: https://github.com/crytic/slither/releases/tag/0.11.6
+   Test with Foundry v1.8+ stateful fuzz tests (transient storage inspection cheatcode available).
+   Use multi-toolchain: Slither 0.11.6 + Aderyn 0.6.8+ (minimum 2 scanners per OWASP SC08:2026).
+   Slither 0.11.6 adds `--fail-high` flag, `--exclude-location`, `msg-value-in-nonpayable` detector.
+   Performance: 17-27% faster than 0.11.5. Use `--fail-high` in CI to block deploys on findings.
+   Source: https://github.com/crytic/slither/releases/tag/0.11.6
+
+   Aderyn 0.6.8+ (Jan 2026): License changed to GPL v3 — verify compliance with project licensing.
+   Added MCP support: grep API via MCP (stateless), stdio transport, semantic ordering detector,
+   structured JSON responses. Now uses Rust 2024 edition and justfile (replaced Makefile).
+   No new security detectors added since 0.6.7 — current focus on refactor/internal cleanup.
+   Source: https://github.com/Cyfrin/aderyn/pull/998, https://github.com/Cyfrin/aderyn/pull/1012,
+   https://github.com/Cyfrin/aderyn/pull/1000, https://github.com/Cyfrin/aderyn/pull/1029,
+   https://github.com/Cyfrin/aderyn/pull/1008, https://github.com/Cyfrin/aderyn/pull/1004,
+https://github.com/Cyfrin/aderyn/pull/1055
+
+**RULE SC-10 — OpenZeppelin v5.7.0 (Jul 2026) breaking changes** (BLOCKER)
+| OZ v5.7.0 | Breaking changes affect UUPS proxy, EIP712, and chainlink integrations.
+1. **EIP712 ShortString constraint**: `name`/`version` MUST be ShortString (≤31 bytes). No storage fallback.
+   If vault uses EIP712 for domain separation, verify name fits ≤31 bytes.
+2. **ERC1967Proxy init mandatory**: `initialize()` MUST be called in constructor for ERC1967Proxy.
+   CryptoDuels uses UUPS (TransparentProxy + OZ v5 ROTO) — NOT affected directly, but verify proxy pattern.
+3. **`at()` → `pos()` deprecation**: Checkpoints, DoubleEndedQueue, EnumerableMap, EnumerableSet — `.at()` deprecated, use `.pos()`.
+   Impact: if CryptoDuels contracts use any of these data structures, update calls.
+4. **Security fixes**: InteroperableAddress overflow fix (#6372), SignatureChecker zero-padding (#6646),
+   Governor strict state enforcement (#6386). AccessManager: `setAuthority` treated differently in `canCall` (#6388).
+5. **New features** (not breaking, but relevant): RateLimiter (token bucket + sliding window counter),
+   SimulateCall (non-mutating call simulation utilities), Create3/ERC1967Clones, Paymaster, GovernorPreventLateQuorum.
+   Source: https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631,
+   https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906,
+   https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6494,
+   https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6372,
+   https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6646,
+   https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6386,
+   https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6490,
+   https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6290,
+   https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6402,
+   https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6405,
+   https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6576,
+   https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6644
 
 ---
 
@@ -261,7 +304,7 @@ Critical bug: FormData entries dropped during server action processing. Fix: Nex
 
 **RULE RUN-5 — Next.js Security Release Program (July 2026+)** (BLOCKER)
 | nextjs.org/blog | Next.js announced formal monthly security releases (first: July 21, 2026).
-Next.js 16.3.0 is the current target — track monthly security releases at nextjs.org/blog.
+Next.js 16.3.x is the current target — track monthly security releases at nextjs.org/blog.
 The security release cadence replaces ad-hoc patches. CryptoDuels target: latest minor+patch in
 security-patched range. Verify lockfile on each monthly release date.
 July 2026 batch: Server Actions DoS (CVE-2026-64641), middleware/i18n bypass (CVE-2026-64642),
@@ -282,14 +325,42 @@ npm v12: `postinstall`/`preinstall` hooks blocked by default unless explicitly a
 CryptoDuels uses pnpm exclusively (workspaces, exact pinning), so npm behavior is indirect:
 when generating lockfiles for multi-package tooling that calls npm, ensure `--allow-scripts` is set.
 Supply chain hygiene: prefer `--production` install for deployment (no devDeps).
+npm v12 also deprecates 2FA-bypass GATs (step 1: Aug 2026, step 2: Jan 2027) — migrate automated
+publishing to OIDC trusted publishing instead of 2FA-bypass tokens.
+Socket research (Aug 2026): behavioral analysis > provenance attestation (provenance now stolen, Wave 4).
 Source: https://socket.dev/blog/npm-12
 
-**RULE RUN-9 — Foundry v1.8.0 cheatcodes** (WARNING)
-Foundry v1.8.0 adds: `transient_storage` inspection cheatcode, `test_json` file output,
+**RULE RUN-9 — Foundry v1.8.0+ / nightly (Aug 2026) cheatcodes** (WARNING)
+Foundry v1.8.0+ adds: `transient_storage` inspection cheatcode, `test_json` file output,
 `CREATE2(init_code).hash`, storage hook cheatcodes (`storage_write`), locked build mode,
 JSON comment support, artifact remappings.
 Use `transient_storage` to test VRF callback transient state. `--lock-build` prevents concurrent forge processes.
-Source: https://github.com/foundry-rs/foundry/releases
+Nightly (Aug 2026) adds: `secp256k1 EC arithmetic` cheatcode — useful for signature verification tests;
+`expectDelegateCall` cheatcode — essential for testing UUPS proxy delegation; `show fork block on failures`
+— debug info from forge. Use `--lock-build` mode to prevent concurrent forge processes in CI.
+Source: https://github.com/foundry-rs/foundry/releases, https://github.com/foundry-rs/foundry/pull/16160,
+https://github.com/foundry-rs/foundry/pull/16192, https://github.com/foundry-rs/foundry/pull/16179,
+https://github.com/foundry-rs/foundry/pull/16048
+
+**RULE RUN-10 — Medusa 1.5.1 (Mar 2026) fuzzing enhancements** (WARNING)
+| Medusa 1.5.1 | Complements Foundry fuzzing for stateful invariant testing.
+1. **assert* cheatcodes supported**: `assertEq`, `assertLt`, `assertGt`, etc. — use in fuzz tests.
+2. **Branch coverage-guided fuzzing** (v1.2.0+): significantly improves coverage over random fuzzing.
+3. **Parallel corpus replay**: speed up test execution by replaying discovered corpus in parallel.
+4. **External library support**: fuzz tests can call external deployed libraries.
+   CryptoDuels: use Medusa for stateful invariant tests on Vault accounting (SC-9 invariants).
+   Foundry for unit tests + property tests; Medusa for coverage-guided invariant fuzzing.
+   Source: https://github.com/crytic/medusa/pull/806, https://github.com/crytic/medusa/pull/585,
+   https://github.com/crytic/medusa/pull/696, https://github.com/crytic/medusa/pull/630
+
+**RULE RUN-11 — Foundry nightly: `cast events` command** (WARNING)
+`cast events` allows listening to on-chain events directly from CLI — useful for debugging event
+emission and verifying VRF callbacks, deposit/withdraw events during test development.
+Source: https://github.com/foundry-rs/foundry/pull/16238
+
+**RULE RUN-12 — Foundry nightly: `forge generate` removed** (WARNING)
+`forge generate` was deprecated and removed. Use `forge script` or manual contract generation instead.
+Source: https://github.com/foundry-rs/foundry/pull/16242
 
 ---
 
@@ -386,15 +457,58 @@ WS handlers: try/catch, structured error. Never expose stack traces.
 
 ---
 
+## 8. MCP Protocol Security
+
+MCP (Model Context Protocol) is used in CryptoDuels via Aderyn MCP and Serena MCP for static analysis tooling.
+
+**RULE MCP-1 — Stateless MCP: no `initialize` handshake (schema 2026-07-28)** (BLOCKER)
+| SEP-2575 | MCP protocol migrated to stateless. `initialize` RPC, `ping`, `logging/setLevel`, `resources/subscribe`
+all removed. Use `server/discover` RPC instead. Any MCP client must implement the stateless protocol.
+Source: https://github.com/modelcontextprotocol/specification/blob/main/seps/2575-stateless-mcp.md
+
+**RULE MCP-2 — Client Security Requirements** (BLOCKER)
+| SEP-1024 | MCP clients MUST implement: State Handle Hijacking prevention (validate handle ownership),
+OAuth URL Validation (reject crafted redirect URIs), SSRF Prevention (validate server URLs, block internal IPs).
+Any custom MCP integration in CryptoDuels tooling must enforce these.
+Source: https://modelcontextprotocol.io/docs/concepts/security#client-security-requirements
+
+**RULE MCP-3 — Spec Feature Lifecycle & Deprecation Policy** (WARNING)
+| SEP-2596 | MCP spec features have a defined lifecycle and deprecation policy.
+Before adopting new MCP features, verify they are not in a deprecated or sunset state.
+Source: https://modelcontextprotocol.io/docs/concepts/spec-feature-lifecycle
+
+---
+
+## 8a. OWASP GenAI LLM Top 10:2026
+
+The OWASP Top 10 for LLMs was migrated to the OWASP GenAI Security Project (2026):
+https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/
+
+Relevant vectors for CryptoDuels (AI/agent tooling):
+1. **Prompt Injection** — Aderyn/Serena MCP input vectors. Validate agent prompts.
+2. **Training Data Poisoning** — N/A for runtime, but relevant for ML-based anti-cheat (GAME-6).
+3. **Model DoS** — Resource exhaustion via long prompts to analysis tools.
+4. **Supply Chain** — MCP server dependencies, Aderyn/Serena Rust deps (GAME-6).
+5. **Sensitive Info Disclosure** — MCP log output containing contract secrets, RPC keys.
+6. **Insecure Plugin Design** — MCP server plugin validation boundaries.
+7. **Excessive Agency** — AI agents with excessive permissions (operator wallet). GAME-6.
+8. **Overreliance** — Trusting static analysis results without manual review. SC-9.
+9. **Model Theft** — N/A currently.
+10. **Insecure Output Handling** — MCP response parsing validation.
+
+Sources: https://genai.owasp.org/, https://owasp.ai/
+
+---
+
 ## OWASP SC Top 10:2026 Alignment
 
 CryptoDuels rules map to OWASP SC Top 10:2026 (Feb 2026):
 
 | OWASP SC01 (AI Security) | OWASP SC04 (Off-chain) | OWASP SC06 (Smart Contract) | OWASP SC08 (Supply Chain) |
-| SC-6 access control | GAME-6 supply chain | SC-1..9 | GAME-6 (full stack) |
-| GAME-6 LLM supply chain | WS-1 origin, SC-3 replay | SC-5 forceApprove | N/A (covered by GAME-6) |
-| | | SC-9 invariants | RUN-8 npm v12 |
-| | | SC-8 UUPS | OWASP Top 10:2025 A03 Supply Chain |
+| MCP-1..3, GAME-6 LLM supply chain | GAME-6 supply chain | SC-1..10 | GAME-6 (full stack) |
+| OWASP GenAI LLM vectors | WS-1 origin, SC-3 replay | SC-5 forceApprove | N/A (covered by GAME-6) |
+| | | SC-6, SC-8 UUPS access control | RUN-8 npm v12 |
+| | | SC-9 invariants | OWASP Top 10:2025 A03 Supply Chain |
 
 Alternate Top 15 additional vectors: Multi-sig hijacking, phishing, exchange breaches.
 Mitigation: multi-sig on admin functions (SC-8), operator monitoring (GAME-6), deposit age limits (6f).
@@ -417,14 +531,15 @@ Sources: https://scs.owasp.org/sctop10/, https://owasp.org/www-project-top-10/
 ## Decision Tree
 
 ```
-WS message handler          → WS-1..4, WS-7..13
+WS message handler          → WS-1..4, WS-7..14
 SIWE auth                   → WS-5, WS-6, WS-11, FE-3, FE-4
 CSP / security headers      → CSP-1..19, HDR-1..6
 Next.js / React upgrade     → CSP-8..19, FE-7, RUN-5, RUN-8
 USDC approve / allowance    → ERC-1..4, SC-5
 On-chain game resolution    → SC-1..4, SC-6, SC-9, §6
-UUPS proxy / contract admin → SC-6..9
+UUPS proxy / contract admin → SC-6..10
 Slither static analysis     → SC-9, RUN-9 (multi-scanner required)
+Medusa fuzz testing         → RUN-10, SC-9
 Worker game state           → GAME-1..4, §6a
 New npm dep (game/fund)     → GAME-6
 Frontend wallet / funds     → FE-1..4
@@ -432,9 +547,13 @@ Error handling boundaries   → FE-6
 proxy.ts (Next.js)          → CSP-1, CSP-7..19, FE-7
 Zod schema composition      → RUN-6, RUN-7
 Next.js security release    → RUN-5
-ws security update          → WS-13
+ws security update          → WS-13, WS-14
 Foundry transient state     → RUN-9, SC-9
+Foundry nightly features    → RUN-9..12, SC-9
+MCP security integration    → MCP-1..3, GAME-6
+OWASP GenAI vectors         → MCP-1..3, GAME-6, SC-9
 Cross-chain MEV vector      → GAME-6 (supply chain lateral movement)
+OZ v5.7.0 upgrade           → SC-10
 ```
 
 ---

@@ -19,7 +19,13 @@ allowed_tools:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-04. Node.js 22 active LTS. Cockatiel: npm latest **v4.0.0** (May 2026). GitHub releases solo muestra v2.0.0 — v3/v4 son npm-only sin release tags. Breaking v4: Node `>=22`, ESM-only (`"type": "module"`). Features nuevos: `halfOpenSampling` en circuit breaker, bulkhead queue starvation fix, `structuredClone` para breaker state, AbortSignal propagation en half-open. Cockatiel `CountBreaker`/`breaker.toJSON()` vigentes. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. Undici CVE-2026-22036: upgrade ≥ 6.23.0 / 7.18.2 (decompression unbounded). Verificar: `npm ls undici`.
+> Verificado: 2026-08-25. Node.js 24 LTS / 26 latest. Cockatiel npm latest **v4.0.0** (May 2026) — no cambios desde verificación anterior. ws: npm latest **v8.21.3** (Aug 2026). CVE-2026-22036 (undici) y ws DoS (tiny-fragment OOM) ya cubiertos en skill. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. ioredis v6 stable: RESP3 por defecto, `replyMapping: "resp3"`, blockingTimeout opt-in, Diagnostics Channel telemetry.
+
+> **viem 2.55.18 — cambios relevantes para CryptoDuels (2026-08-11):**
+> - **SIWE RFC 3339 (BREAKING)** — `verifySiweMessage` ahora exige que el campo `expirationTime` y `notBefore` del SIWE message sean strings RFC 3339 válidos (ej: `2026-08-19T10:30:00Z`). Si CryptoDuels construye manualmente el SIWE message con formato no RFC-3339 (ej: `2026-08-19 10:30:00`), `verifySiweMessage` lanzará `SIWE_EXPIRED_INVALID` → auth fallará para todos los jugadores nuevos. **Fix**: usar `new Date().toISOString()` para timestamps SIWE. Source: github.com/wevm/viem/pull/4990.
+> - **Operator Fee estimation (BREAKING post-Isthmus)** — `getOperatorFee()` del Gas Price Oracle cambió signature tras upgrade Isthmus de Ronin L2. `viem` 2.55.17 añadió `op: { getOperatorFee() }` como util para estimar fees del operator wallet en L2 OP Stack. **IMPACTO DIRECTO**: la estimación de gas del operator wallet en el worker puede necesitar `op.feesPerGas` adicional. Ver `operator-wallet-management` § 4. Source: github.com/wevm/viem/pull/4290.
+> - **simulateCalls asset discovery (mejora de robustez)** — simulateCalls ahora maneja tokens que pueden revertir en modo `staticcall` (detectado via asset discovery post-simulación). **IMPACTO**: si CryptoDuels usa `simulateCalls` para pre-validar USDC approve/deposit, la robustez post-upgrade de USDC mejora automaticamente. Source: github.com/wevm/viem/pull/4997.
+> - **Tempo Earn renaming (NULO)** — `recoveryRecipient` → `tempoRefundRecipient`; impacto **NULO** — CryptoDuels no usa Tempo. Source: github.com/wevm/viem/pull/5016.
 
 <!-- TODO-COCKATIEL: Cockatiel v4.0.0 (May 2026) — npm latest; GitHub shows only v2.0.0. Breakings: Node >=22, ESM-only. New: halfOpenSampling (CB), bulkhead fix. APIs ya verificadas como compatibles en skill: circuitBreaker, retry, wrap, ConsecutiveBreaker, SamplingBreaker, timeout(), handleAll siguen vigentes. Migrar dependencia del package.json a ^4.0.0.
   Source: registry.npmjs.org/cockatiel (latest 4.0.0), github.com/connor4312/cockatiel/releases (only v2.0.0), github.com/connor4312/cockatiel/changelog.md (404 — docs in repo root)
@@ -453,11 +459,11 @@ CryptoDuels handles **real money** — downtime means stuck duels and locked fun
 | `redis.disconnect()` on shutdown | Buffered writes lost | Always `redis.quit()` |
 | Submitting new txs during drain | Nonce gaps, partial state | Check `!accepting` guard in NonceQueue |
 | No `closeIdleConnections()` after `httpServer.close()` | Keep-alive idle sockets bloquean shutdown forever | Llamar `closeIdleConnections()` justo despu\u00e9s de `close()` |
-| WS sin `maxFragments`/`maxBufferedChunks` (ws < 8.21.1) | Tiny-fragment DoS OOM (CVE: remote memory exhaustion) | ws \u2265 8.21.1 reduce defaults y cuenta empty fragments |
+| WS sin `maxFragments`/`maxBufferedChunks` (ws < 8.21.3) | Tiny-fragment DoS OOM (CVE: remote memory exhaustion) | ws ≥ 8.21.3 reduce defaults y cuenta empty fragments |
 | Circuit breaker sin `minimumRps` en SamplingBreaker | Trips falsos en bajo tr\u00e1fico (1 fallo = 100%) | Set `minimumRps: 2-5` en producci\u00f3n de bajo volumen |
 | Breaker resetea a CLOSED en cada restart | Thundering herd contra backend roto al boot | Persistir estado con `toJSON()` + restaurar con `initialState` |
 | Redis `commandTimeout` default (ioredis < 5.9.1) | Comandos lentos fallan sin aviso | ioredis ≥ 5.9.1: opt-in, confirmar no se setee |
-| WS server sin `maxFragments`/`maxBufferedChunks` explicitos (ws 8.21.0) | Tiny-fragment DoS OOM exploitable remotamente | ws ≥ 8.21.1: defaults reducidos, empty fragments cuentan |
+| WS server sin `maxFragments`/`maxBufferedChunks` explicitos (ws 8.21.3) | Tiny-fragment DoS OOM exploitable remotamente | ws ≥ 8.21.3: defaults reducidos, empty fragments cuentan |
 
 ---
 
@@ -481,4 +487,4 @@ Comparativa completa, snippets opossum equivalentes y guía de migración: `refe
 | CountBreaker, breaker state persistence, jitter formulas extendidas | `references/breaker-and-backoff-detail.md` |
 | Hedged requests, retry budget, DLQ para WS, VRF callback retry detallado | `references/advanced-patterns.md` |
 | Sibling skills | `operator-wallet-management`, `on-chain-event-listener`, `railway-general-knowledge`, `ws-protocol` |
-| External docs | cockatiel (github.com/connor4312/cockatiel), opossum (github), undici CVE-2026-22036, AWS backoff+jitter, Node `closeIdleConnections`, Ronin RPC providers, ws DoS fix (websockets/ws 8.21.0-8.21.1), p-limit v7.3.0-7.3.1, ioredis GCRA/iTimeout (redis/ioredis 5.9.1/5.11.0) |
+| External docs | cockatiel (github.com/connor4312/cockatiel), opossum (github), undici CVE-2026-22036, AWS backoff+jitter, Node `closeIdleConnections`, Ronin RPC providers, ws DoS fix (websockets/ws 8.21.0-8.21.3), p-limit v7.3.0-7.3.1, ioredis GCRA/iTimeout (redis/ioredis 5.9.1/5.11.0) |

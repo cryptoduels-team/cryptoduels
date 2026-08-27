@@ -310,7 +310,7 @@ Then open `chrome://inspect` in Chrome (auto-discovers port 9229) or attach VSCo
 
 ## Tooling: Pino Structured Logs (v10)
 
-Pino v10 GA (Node 22+ native TS, dropped Node 18). Child loggers use proxy pattern with `AsyncLocalStorage` — no más `child()` call overhead.
+Pino v10.3.1 latest (dropped Node 18, Node 22+ native TS stripping). `reportCaller` para browser, `@pinojs/redact` como package independiente, threat model added. Child loggers usan proxy pattern con `AsyncLocalStorage` — no más `child()` call overhead.
 
 ```bash
 # Debug Pino log parsing (production logs son JSON)
@@ -318,11 +318,11 @@ pnpm logs | jq '.msg'  # extraer solo mensajes
 pnpm logs | jq 'select(.level == 50)'  # solo errores
 ```
 
-**Gotcha Pino v10**: `child()` con `AsyncLocalStorage` significa que los child loggers heredan contexto de forma asíncrona. Si debuggeas un bug de correlación entre WS messages, verificar que `correlationId` se propaga correctamente via `AsyncLocalStorage` — no via closure variable.
+**Gotcha Pino v10**: `child()` con `AsyncLocalStorage` significa que los child loggers heredan contexto de forma asíncrona. Si debuggeas un bug de correlación entre WS messages, verificar que `correlationId` se propaga correctamente via `AsyncLocalStorage` — no via closure variable. Pino 10 con Node 22+ hace TS stripping nativo — si usas `ts-node` o `tsx` para debugging, el source map puede perderse si Pino intercepta el compilador.
 
-## Tooling: Biome v2.5.5
+## Tooling: Biome v2.5.10
 
-Biome v2.5.5: `recommended` linter preset DEPRECATED → usar `preset` option. 73 reglas nursery promoted (noFloatingClasses→noUnusedInstantiation, useFind→useArrayFind, etc.). `concise` reporter, `--watch` mode. latest patch over 2.5.4.
+Biome v2.5.10 latest. `recommended` linter preset DEPRECATED → usar `preset` option. 73+ reglas nursery promoted. `concise` reporter, `--watch` mode.
 
 ```bash
 # Debug: verificar que biome no oculta errores de lint
@@ -330,6 +330,13 @@ pnpm biome check --verbose src/  # verbose revela reglas nursery activas
 ```
 
 **Gotcha Biome v2.5**: `noUndeclaredClasses`/`noUnusedClasses` son nuevas reglas cross-language (CSS/JSX). Si debuggeas un error de build que no aparece en CI pero sí local, verificar que la versión de Biome es la misma (CI usa `biome.json` pinning).
+
+**Nuevas reglas nursery (v2.5.x):**
+- `useReactCompiler` — lint diagnostics from React Compiler (útil para debuggear React 19 re-renders inesperados)
+- `useTailwindShorthandClasses` — detectar clases Tailwind no abreviadas
+- `noUnsafeTypeAssertion` — flag de type assertions potencialmente inseguras
+- `noSvelteLegacyConst` — detecta `const` legacy pattern de Svelte
+- `--no-exit-on-watch`: en `--watch` mode, si hay errores Biome no sale del proceso — útil para CI pipeline que corre en watch mode durante debug
 
 ## AI-Assisted Debugging (2026)
 
@@ -339,6 +346,8 @@ This codebase is vibe-coded. AI proposes most fixes. Debugging research from 202
 - **Semantic-preserving fragility**: LLMs lose 78% of their fault-localization accuracy under non-functional refactors (renames, formatting, equivalent restructuring). If a fix lands and tests pass after a refactor, the real cause may be a structural coincidence — re-run Phase 1 with the fresh code.
 - **Vague pseudo-hypotheses**: 2026 UCSD observational study found developers (and LLMs) often produce explanations too vague to be testable ("maybe it's a race condition", "could be the cache"). Phase 3 requires a hypothesis specific enough to predict an OBSERVABLE outcome before running the experiment. If you can't predict what you'll see, you don't have a hypothesis yet.
 - **AI-generated code is HARDER to debug**: 45.2% of developers report AI-written code takes longer to debug than human-written code, because the AI lacks full project context. Treat AI-proposed fixes as Phase 3 hypotheses, not Phase 4 implementations — verify before applying.
+- **Agent plugin context bleed** (2026-08): GitHub Copilot Agent Plugins 1.0 GA introduced cross-agent context sharing. When debugging in a repo with multiple agent plugins active, verify the agent is seeing the correct context — an agent may be operating on stale or cross-contaminated state from a sibling plugin. [Source: GitHub changelog 2026-08-12](https://github.blog/changelog/2026-08-12-agent-plugins-1-0-in-vs-code-copilot-cli-and-the-copilot-app)
+- **MCP allowlists** (2026-08): Enterprise-managed MCP allowlists now GA. When debugging tooling behavior in an enterprise environment, MCP tools may be silently blocked by allowlist policy — verify tool availability before attributing failures to code. [Source: GitHub changelog 2026-08-06](https://github.blog/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings)
 
 ### Genie Behavior (Schneier & Raghaven, 2026)
 

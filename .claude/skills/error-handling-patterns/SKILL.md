@@ -11,7 +11,7 @@ allowed_tools:
   - Bash
 ---
 
-> Verificado: 2026-08-04 — Delta: Zod 4.4.3 catch() behavior restored (#5939), Zod 4.4.0 breaking changes (required z.undefined, .merge() throws, prototype pollution fix, tree-shaking), TC39 Error Stack Accessor Stage 3, throw expressions Stage 2, Async Context Stage 2. Base previa: viem 2.55.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry. URL: https://github.com/colinhacks/zod/releases/tag/v4.4.3, https://github.com/colinhacks/zod/releases/tag/v4.4.0, https://github.com/tc39/proposals
+> Verificado: 2026-08-26 — Sin cambios: Zod 4.4.3 sigue siendo latest, sin breaking changes nuevos, sin features nuevas relevantes. Base: viem 2.55.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry. URL: https://github.com/colinhacks/zod/releases/tag/v4.4.3, https://github.com/colinhacks/zod/releases/tag/v4.4.0, https://github.com/tc39/proposals
 
 # Error Handling Patterns
 
@@ -530,7 +530,7 @@ Propuestas ECMAScript que impactan error handling. Todas NO USAR en produccion �
 - **`z.merge()` throwing en Zod 4.4.0** — `.merge()` ahora lanza si el receiver tiene `.refine()`. Si dependias de merge con refinements, cambiar a `.extend()` o `.safeExtend()`. (Detectado: Zod v4.4.0 changelog, [#5856](https://github.com/colinhacks/zod/pull/5856))
 - **`catch()` silent en Zod v4.4.0-4.4.2** — `.catch()` y `.prefault()` saltaban validacion cuando keys ausentes. Corregido en v4.4.3 (#5939). Si habias workarounds para este bug, removerlos. (Zod v4.4.3, [#5939](https://github.com/colinhacks/zod/pull/5939))
 
-> Verificado: 2026-08-04 — Delta: Zod 4.4.3 catch() restored (#5939), Zod 4.4.0 (required z.undefined, .merge() throws, prototype pollution, tree-shaking), TC39 Error Stack Accessor → Stage 3, throw expressions → Stage 2, Node 22 LTS baseline. Base previa: viem 2.55.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry.
+> Verificado: 2026-08-26 — Sin cambios. Todo vigente.
 
 ## CryptoDuels Cross-References
 
