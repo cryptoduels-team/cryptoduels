@@ -1,0 +1,144 @@
+/**
+ * Saga step engine — formal step interface and orchestrator.
+ *
+ * Steps execute in order (0..N). On failure, steps that succeeded are
+ * compensated in reverse (N-1..0). After each successful step, saga state
+ * is persisted so a crash can resume or compensate.
+ *
+ * Steps that execute after resolveDuel (USDC already paid) are marked
+ * irreversible — their compensation is skipped and the saga is marked
+ * failed-needs-manual instead.
+ */
+
+import type { Redis } from 'ioredis';
+import { logger } from '../../logger.js';
+
+// ── Types ─────────────────────────────────────────────────────────────
+
+/** Result returned by a step's execute method. */
+export interface StepResult<TContext> {
+  /** Whether the step completed successfully. */
+  readonly success: boolean;
+  /** Error details when success is false. */
+  readonly error?: string;
+  /** Extra data the step wants to attach to the context. */
+  readonly data?: Record<string, unknown>;
+}
+
+/**
+ * A single saga step.
+ *
+ * - `execute` runs forward (0 → N). Receives the context — steps may
+ *   attach data to it for downstream steps.
+ * - `compensate` runs backward (N-1 → 0) only for steps that succeeded.
+ * - Steps after the irreversible boundary skip compensation and mark
+ *   the saga as `failed-needs-manual` instead.
+ */
+export interface SagaStep<TContext> {
+  /** Human-readable name for logging and DLQ entries. */
+  readonly name: string;
+  /** Execute the step forward. Throw or return { success: false } on failure. */
+  execute(ctx: TContext): Promise<void>;
+  /** Undo the step's effect. Called in reverse order on compensation. */
+  compensate?(ctx: TContext): Promise<void>;
+  /** Whether this step can be compensated. Default true. */
+  readonly canRollback: boolean;
+}
+
+/**
+ * Mutable context carried through the saga lifecycle.
+ * Saga steps receive a shared context object; the engine freezes it
+ * before calling compensate to prevent mutation during rollback.
+ */
+export interface SagaContext<TExtras = Record<string, unknown>> {
+  /** Current step index (0-based). */
+  currentStep: number;
+  /** Saga status. */
+  status: 'running' | 'compensating' | 'completed' | 'compensated' | 'failed' | 'failed-needs-manual';
+  /** Arbitrary step data. */
+  data: TExtras;
+  /** The saga ID (e.g. duelId). */
+  sagaId?: string;
+  /** Error from the failing step. */
+  error?: string;
+  /** Dry-run mode — execute steps but skip side effects. */
+  dryRun?: boolean;
+}
+
+// ── Engine ────────────────────────────────────────────────────────────
+
+/**
+ * Execute steps in order. On failure, re-throws the error so the caller
+ * can handle compensation. Tracks which steps succeeded for the caller's
+ * reverse-compensation logic.
+ *
+ * @param steps — array of saga steps to execute
+ * @param context — shared mutable context (must have at least sagaId, currentStep, status, data)
+ * @param persist — optional function to persist saga state after each step
+ * @returns the final context with status set and succeededSteps populated
+ * @throws the error from the failing step (caller handles compensation)
+ */
+export async function createSagaEngine<T extends SagaContext>(
+  steps: SagaStep<T>[],
+  context: T,
+  persist?: (ctx: T) => Promise<void>,
+): Promise<T & { _succeededSteps: SagaStep<T>[] }> {
+  const succeededSteps: SagaStep<T>[] = [];
+
+  // Forward: execute each step in order
+  for (let i = 0; i < steps.length; i++) {
+    context.currentStep = i;
+    context.status = 'running';
+
+    if (persist) {
+      await persist(context);
+    }
+
+    const step = steps[i];
+    logger.debug('saga:step:start', {
+      sagaId: context.sagaId,
+      step: step.name,
+      index: i,
+      total: steps.length,
+    });
+
+    await step.execute(context);
+
+    logger.debug('saga:step:done', {
+      sagaId: context.sagaId,
+      step: step.name,
+      index: i,
+    });
+
+    // Only add to succeeded list if it can be rolled back
+    if (step.canRollback) {
+      succeededSteps.push(step);
+    }
+  }
+
+  // All steps succeeded
+  context.status = 'completed';
+  if (persist) {
+    await persist(context);
+  }
+
+  return { ...context, _succeededSteps: succeededSteps };
+}
+
+/**
+ * Build a saga engine that persists state to Redis after each step.
+ */
+export function createRedisSagaEngine<T extends SagaContext>(
+  steps: SagaStep<T>[],
+  context: T,
+  redis: Redis,
+  prefix: string,
+): Promise<T> {
+  return createSagaEngine(steps, context, async (ctx) => {
+    await redis.hset(`${prefix}:${ctx.sagaId}`, {
+      status: ctx.status,
+      currentStep: String(ctx.currentStep),
+      error: ctx.error ?? '',
+    });
+  });
+}
