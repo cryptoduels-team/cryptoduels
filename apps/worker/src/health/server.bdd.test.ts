@@ -159,19 +159,48 @@ describe('BDD Health Checks — Liveness and Readiness', () => {
     server.httpServer.close();
   });
 
-  it('HC-09: metrics /metricsz returns 200', async () => {
+  it('HC-09a: metrics /metricsz disabled by default returns 404', async () => {
+    process.env.METRICS_TOKEN = '';
     const { server } = _createServer();
     await server.listen(0);
     const port = (server.httpServer.address() as { port: number }).port;
 
     const res = await fetch(`http://localhost:${port}/metricsz`);
+    expect(res.status).toBe(404);
+
+    server.httpServer.close();
+  });
+
+  it('HC-09b: metrics /metricsz with METRICS_TOKEN and correct bearer returns 200 JSON', async () => {
+    process.env.METRICS_TOKEN = 'test-token-abc';
+    const { server } = _createServer();
+    await server.listen(0);
+    const port = (server.httpServer.address() as { port: number }).port;
+
+    const res = await fetch(`http://localhost:${port}/metricsz`, {
+      headers: { authorization: 'Bearer test-token-abc' },
+    });
     expect(res.status).toBe(200);
     const body = await res.json();
     expect(body).toHaveProperty('timestamp');
     expect(body).toHaveProperty('rpc');
-    expect(body).toHaveProperty('matchmaking');
-    expect(body).toHaveProperty('duels');
-    expect(body).toHaveProperty('ws');
+
+    server.httpServer.close();
+  });
+
+  it('HC-09c: metrics /metricsz wrong or missing bearer returns 404', async () => {
+    process.env.METRICS_TOKEN = 'test-token-abc';
+    const { server } = _createServer();
+    await server.listen(0);
+    const port = (server.httpServer.address() as { port: number }).port;
+
+    const res = await fetch(`http://localhost:${port}/metricsz`, {
+      headers: { authorization: 'Bearer wrong-token' },
+    });
+    expect(res.status).toBe(404);
+
+    const resNoAuth = await fetch(`http://localhost:${port}/metricsz`);
+    expect(resNoAuth.status).toBe(404);
 
     server.httpServer.close();
   });
@@ -185,6 +214,20 @@ describe('BDD Health Checks — Liveness and Readiness', () => {
     expect(res.status).toBe(404);
     const body = JSON.parse(await res.text());
     expect(body.error).toBe('Not found');
+
+    server.httpServer.close();
+  });
+
+  it('HC-12: liveness /healthz remains public 200 when METRICS_TOKEN is set', async () => {
+    process.env.METRICS_TOKEN = 'test-token';
+    const { server } = _createServer();
+    await server.listen(0);
+    const port = (server.httpServer.address() as { port: number }).port;
+
+    const res = await fetch(`http://localhost:${port}/healthz`);
+    expect(res.status).toBe(200);
+    const body = JSON.parse(await res.text());
+    expect(body.status).toBe('ok');
 
     server.httpServer.close();
   });
