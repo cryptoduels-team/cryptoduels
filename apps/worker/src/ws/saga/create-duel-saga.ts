@@ -110,11 +110,11 @@ export { clearDuelWithRetry, compensate } from './create-duel-compensate.js';
 // @security Orchestrates duel creation with escrow. Compensation on failure: clears inDuel
 // for both players, re-queues human, notifies via WS. Operator signs on-chain tx.
 export async function createDuelSaga(
-  match: MatchResult,
+  match: Readonly<MatchResult>,
   gameType: GameType,
   tierId: number,
-  deps: SagaDeps,
-  options?: SagaOptions,
+  deps: Readonly<SagaDeps>,
+  options?: Readonly<SagaOptions>,
 ): Promise<void> {
   const { player1, player2 } = match;
 
@@ -163,7 +163,7 @@ export async function createDuelSaga(
   }
 
   // Step 2: Submit createDuel on-chain (with timeout protection)
-  const SAGA_TIMEOUT_MS = deps.config?.sagaTimeoutMs ?? 45_000;
+  const SAGA_TIMEOUT_MS = deps.config?.sagaTimeoutMs ?? 120_000;
   let fenceTokenValue: bigint | undefined;
 
   try {

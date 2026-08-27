@@ -79,10 +79,10 @@ export async function clearDuelWithRetry(
  * Restores both players to their pre-match state.
  */
 export async function compensate(
-  match: MatchResult,
+  match: Readonly<MatchResult>,
   gameType: GameType,
   tierId: number,
-  deps: SagaDeps,
+  deps: Readonly<SagaDeps>,
   error: unknown,
 ): Promise<void> {
   const { player1, player2 } = match;
