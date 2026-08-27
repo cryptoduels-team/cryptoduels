@@ -6,14 +6,18 @@ auto_invoke:
   - "Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination"
 ---
 
-> Verificado: 2026-08-10. Proyecto usa `@tanstack/react-query@^5.101.4` (latest: **v5.101.4**). Peer deps: `react ^18 || ^19`.
+> Verificado: 2026-08-26. Proyecto usa `@tanstack/react-query@^5.101.4` (latest: **v5.102.4**). Peer deps: `react ^18 || ^19`.
 >
 > **No hay v6 para React**. `@tanstack/solid-query` v6.0.0-beta.6 existe (Solid) pero corre sobre core v5. Línea v5 estable.
 >
 > **v5.100**: `retryOnMount` acepta callback `(query) => boolean`. Mutation callbacks firma cambiada: `onMutate` recibe `(variables, context)`, `onError`/`onSuccess`/`onSettled` reciben `(data/error, variables, onMutateResult, context)` — 4 args.
 > **v5.100.14**: Fix `do not go into optimistic fetching state when not subscribed` (#10759).
 > **v5.101**: `environmentManager` como API pública — reemplaza deprecated `isServer` export.
-> **v5.101.3**: Performance special case for arrays in `partialMatchKey` (release 2026-07-20).
+> **v5.101.3**: Performance special case for arrays in `partialMatchKey`.
+> **v5.102.0** [BREAKING-DEPRECATION]: `queryClient.prefetchQuery()` / `fetchQuery()` / `prefetchInfiniteQuery()` / `fetchInfiniteQuery()` **DEPRECATED** → usar `queryClient.query()` / `queryClient.infiniteQuery()`. `usePrefetchQuery` y `usePrefetchInfiniteQuery` actualizados internamente. Removed `promise` property de query results. Removed `experimental_beforeQuery` / `experimental_afterQuery`.
+> **v5.102.1**: Type hydration input como `Partial<DehydratedState>`.
+> **v5.102.2**: Export `MutationCacheConfig` y `QueryCacheConfig`.
+> **v5.102.4**: Avoid scheduling stale timeouts for disabled query observers (#11293).
 
 ## Context Economy
 
@@ -174,7 +178,26 @@ return useMutation({
 
 ## Server-Side Prefetching
 
-Server Component calls `void queryClient.prefetchQuery(queryOptions)` (no await = streaming). Wrap in `<HydrationBoundary state={dehydrate(queryClient)}>`. Client uses same `queryOptions()` factory.
+v5.102+: usar `queryClient.query()` (no `prefetchQuery`, deprecated). No await = streaming. Wrap in `<HydrationBoundary state={dehydrate(queryClient)}>`. Client uses same `queryOptions()` factory.
+
+```ts
+// Server Component (Next.js 16 RSC)
+import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { getQueryClient } from "@/lib/query-client";
+import { usdcBalanceOptions } from "@/lib/query-options";
+
+async function WalletPage({ address }: { address: string }) {
+  const queryClient = getQueryClient();
+  void queryClient.query(usdcBalanceOptions(address)); // no await
+  return (
+    <HydrationBoundary state={dehydrate(queryClient)}>
+      <WalletContent address={address} />
+    </HydrationBoundary>
+  );
+}
+```
+
+> **Nota**: `queryClient.query()` es el reemplazo directo de `prefetchQuery()`. Devuelve la misma `Promise<TData>` pero sin la palabra `prefetch` — el semántica es idéntica (cachea sin suspender). Para infinite queries: `queryClient.infiniteQuery()`.
 
 ## Suspense + React 19
 
@@ -311,16 +334,17 @@ Retry config: `retry: (failureCount, error) => error.status < 500 ? false : fail
 | Wagmi + TanStack para mismo on-chain | Usar Wagmi; TanStack para off-chain |
 | `BigInt` raw en `queryFn` con Wagmi | Retornar `string` siempre |
 | `gcTime` en QueryClient config | `cacheTime` (v5 rename) |
+| `prefetchQuery` / `fetchQuery` | `queryClient.query()` (v5.102+) |
 
 ## Decision Tree
 
 ```
 ¿Dato on-chain? → useReadContract / useBalance (Wagmi)
 ¿Dato de API/worker? → useQuery con queryOptions()
-¿Necesito en servidor (SEO)? → prefetchQuery + HydrationBoundary
+¿Necesito en servidor (SEO)? → queryClient.query() + HydrationBoundary
 ¿Escritura? → useMutation → ¿Afecta UI? → optimistic + rollback
 ¿Lista larga? → useInfiniteQuery
 ¿Wagmi hook ya existe? → Usarlo. No reimplementar.
 ```
 
-> Verificado: 2026-08-10 — @tanstack/react-query v5.101.4 latest, v5.101.3 performance (partialMatchKey arrays), v5.101 environmentManager public API, maxPages for infinite queries, combine for useQueries, gcTime→cacheTime v5 rename, retryOnMount callback pattern, no v6 for React, BigInt structuralSharing workaround confirmed.
+> Verificado: 2026-08-26 — @tanstack/react-query v5.102.4 latest, deprecated `prefetchQuery`/`fetchQuery` → `query()`/`infiniteQuery()` (v5.102.0), removed `promise` property and experimental hooks, v5.102.4 stale timeouts fix, v5.101.3 performance (partialMatchKey arrays), v5.101 environmentManager public API, maxPages for infinite queries, combine for useQueries, gcTime→cacheTime v5 rename, retryOnMount callback pattern, no v6 for React, BigInt structuralSharing workaround confirmed.

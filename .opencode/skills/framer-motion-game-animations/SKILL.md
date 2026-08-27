@@ -1,4 +1,4 @@
----
+﻿---
 name: framer-motion-game-animations
 description: >-
   Framer Motion game animation patterns for CryptoDuels instant games.
@@ -149,7 +149,7 @@ Use `layout="position"` for elements that change size during animation but don't
 />
 ```
 
-> Game animation tip: prefer `oklch()` over hex for animated colors — Motion 12.36+ animates `oklch`/`oklab`/`lch`/`color-mix` directly. Hardware acceleration means `backgroundColor` is now compositor-only in supported browsers. SVG elements also hardware-accelerated since 12.43.0 (`useEffect` correctly applies final style in 13.0.0). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
+> Game animation tip: prefer `oklch()` over hex for animated colors — Motion 12.36+ animates `oklch`/`oklab`/`lch`/`color-mix`/`light-dark()` directly. Hardware acceleration means `backgroundColor` is now compositor-only in supported browsers. SVG elements also hardware-accelerated since 12.43.0 (`useEffect` correctly applies final style in 13.0.0). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
 
 ## 3.6 Propagate Gestures — tap prevention on children
 
@@ -534,7 +534,7 @@ Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [React Upgrade 
 - **`useAnimate` respects `skipAnimations`** (12.39.0)
 
 ### Motion 12.36–12.38
-- **Modern color animations**: `oklch`, `oklab`, `lch` animate directly
+- **Modern color animations**: `oklch`, `oklab`, `lch`, `color-mix`, `light-dark()` animate directly
 - **`skipInitialAnimation`** on `useSpring` — prevents spring firing on mount (12.36.0)
 - **`layout="x"` / `layout="y"`** — single-axis transitions (12.36.0)
 - **`ViewTimeline` support** in `scroll` / `useScroll` (12.35.0)

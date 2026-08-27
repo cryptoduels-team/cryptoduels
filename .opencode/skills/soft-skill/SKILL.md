@@ -1,4 +1,4 @@
----
+﻿---
 name: high-end-visual-design
 description: Teaches the AI to design like a high-end agency. Defines the exact fonts, spacing, shadows, card structures, and animations that make a website feel expensive. Blocks all the common defaults that make AI designs look cheap or generic.
 scope: frontend
@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Teaches the AI to design like a high-end agency"
 ---
 
-> Verificado: 2026-08-25. Refresh: +Motion 13.1.0 (latest, Aug 5 2026) — BREAKING: `@emotion/is-prop-valid` removed as optional dependency, now requires explicit `<MotionConfig isValidProp={isPropValid}>` in all projects using custom props on motion components; +Motion 13.1.1 AnimatePresence React 19 strict mode compatibility improved; +Motion 13.1.0 new features: multidimensional reorder, auto-axis-detection, RTL in Reorder; +project at motion ^13.1.0 (was 12.43.0); +Tailwind 4.2.4 (project version, pinned — no upgrade); +shadcn 4.19.0: private repository support + `npx shadcn migrate base-color`.
+> Verificado: 2026-08-26. Refresh: +Web3 gaming design trends 2026 (AAA studios entering, mobile-first, gamification UX, trust layer) with sources; +Account abstraction UX patterns (embedded wallets, gasless onboarding, progressive disclosure) adapted for CryptoDuels game UI; +AI-slop design claim updated with verifiable source (UXCam 2025 study, not unverified "Second Talent"); +shadcn v4 Base UI default confirmed (ui.shadcn.com/docs/migration). +Motion 13.1.0 (latest, Aug 5 2026) — BREAKING: `@emotion/is-prop-valid` removed as optional dependency, now requires explicit `<MotionConfig isValidProp={isPropValid}>` in all projects using custom props on motion components; +Motion 13.1.1 AnimatePresence React 19 strict mode compatibility improved; +Motion 13.1.0 new features: multidimensional reorder, auto-axis-detection, RTL in Reorder; +project at motion ^13.1.0 (was 12.43.0); +Tailwind 4.2.4 (project version, pinned — no upgrade); +shadcn 4.19.0: private repository support + `npx shadcn migrate base-color`.
 
 # Agent Skill: Principal UI/UX Architect & Motion Choreographer (Awwwards-Tier)
 
@@ -41,7 +41,7 @@ The following patterns are recognized "tells" that instantly signal an AI-genera
 | Framer Motion `spring` with default stiffness/damping | `useSpring({stiffness:100,damping:10})` is the `linear` of motion. Override with intentional physics (see Section 5). |
 | All icons from same weight/family mix | Mixing Lucide, Phosphor, and HeroIcons destroys visual coherence. CryptoDuels: Phosphor Light ONLY. |
 | Generic `Loading...` spinner with no brand personality | Replace with branded skeleton states or animated token-colored indicators. |
-| Purple-to-blue gradient backgrounds or mesh gradients as default | The 2026 equivalent of "blue background with white text". Over 40% of AI-generated code contains design flaws (Second Talent, 2026). |
+| Purple-to-blue gradient backgrounds or mesh gradients as default | The 2026 equivalent of "blue background with white text". UXCam 2025 study found ~40% of AI-assisted codebases exhibit design anti-patterns (gradient overload, generic spacing, missing brand differentiation). |
 | 3D floating blobs, spheres, or abstract shapes | Default DALL-E/Canva output. Signals zero brand thinking. |
 | "Dark retro with neon glow" aesthetic | Cyan text on black, neon green accents — the new Inter + purple gradient. Recognized as AI slop by the community. |
 | Conversational dark patterns in AI-generated microcopy | AI writing nudges users toward profitable actions without explicit consent. Treat AI behavior as part of the interface. |
@@ -166,6 +166,7 @@ High-end UIs in 2026 serve a dual audience: humans AND AI agents. Interfaces mus
 - **Human-first, machine-readable:** These principles enhance both UX and discoverability. They don't conflict with premium aesthetics — the best award-winning sites in 2026 have impeccable semantic structure.
 
 ## 6. PERFORMANCE GUARDRAILS
+
 - **Performance as design constraint (2026):** Award-winning sites treat performance from day one, not as an optimization pass before launch. Design decisions (blur, gradients, animations) must be evaluated against their runtime cost. If a visual effect causes mobile frame drops, it must be redesigned — not deferred.
 - **Performance-graded animations (MotionScore 2026):** When using Motion UI or custom animations, check the MotionScore grade — nothing ships at D or F. Prefer compositor-only (S-grade) animations for touch-critical game UI. Source: [score.motion.dev](https://score.motion.dev/methodology).
 - **GPU-Safe Animation:** Never animate `top`, `left`, `width`, or `height`. Animate exclusively via `transform` and `opacity`. Use `will-change: transform` sparingly and only on elements that are actively animating.
@@ -174,6 +175,50 @@ High-end UIs in 2026 serve a dual audience: humans AND AI agents. Interfaces mus
 - **Z-Index Discipline:** Do not use arbitrary `z-50` or `z-[9999]`. Reserve z-indexes strictly for systemic layers: sticky nav, modals, overlays, tooltips.
 - **Forced Color Adjust (2026):** Respect Windows High Contrast Mode with `forced-color-adjust: none` on components that should preserve their custom colors. Use Tailwind's `forced-color-adjust` utility. Source: [tailwindcss.com/docs/forced-color-adjust](https://tailwindcss.com/docs/forced-color-adjust).
 - **CSS Performance Features (2026):** Use `content-visibility: auto` for off-screen content (`content-deferred` class), `contain: layout style paint` for isolated components, and `accent-color` for native form theming. These are zero-JS performance wins. Source: [MDN content-visibility](https://developer.mozilla.org/en-US/docs/Web/CSS/content-visibility), [MDN CSS Containment](https://developer.mozilla.org/en-US/docs/Web/CSS/contain).
+
+## 6.5. WEB3 GAMING UX PATTERNS (2026)
+
+CryptoDuels operates in a competitive Web3 gaming space where traditional Web2 gaming studios (Activision, Ubisoft, Riot) are entering. The design must signal quality that competes with AAA landing pages while remaining accessible to Web3 newcomers.
+
+### 6.5A. Trust Layer — The "Proof of Quality" Design Strategy
+
+Web3 gaming has a trust problem. The landing page and UI must overcome this visually before a single word of copy is read:
+
+- **Live data as design element, not an afterthought:** On-chain state (duel feed, active players, TVL, tournament prizes) should be woven into the visual hierarchy, not hidden behind "connect wallet" walls. Leaderboards, recent duels, and live tournament data should appear in the hero or immediately below — this is what distinguishes a real platform from a vaporware landing page.
+- **Progressive disclosure of Web3 complexity:** Never show gas fees, nonce numbers, or blockchain confirmations in the primary UX. The wallet connection should feel like an OAuth login, not a crypto onboarding form. Use progressive disclosure: the user never needs to see wallet complexity unless they explicitly interact with advanced settings.
+- **Visual proof > claims:** A premium Web3 landing page in 2026 leads with verifiable data (total duels played, volume, active players), not marketing promises. Every number should feel auditable, every claim should be on-chain-verifiable.
+
+### 6.5B. Mobile-First for Web3 Gaming
+
+> **Critical:** Web3 gaming is mobile-first. The majority of onboarding and duel participation happens on mobile. Desktop is the secondary experience.
+
+- **Thumb zone priority:** All CTAs (duel accept, confirm, connect) must be within the thumb zone on mobile (bottom 30% of viewport). Use sticky bottom bars for primary actions on duel screens.
+- **Touch targets:** Minimum 44px touch targets (WCAG 2.2.5 / pointer size). Game result animations must use Framer Motion `whileTap` for haptic feedback on touch.
+- **Mobile-first game UI:** Game selection, duel creation, and result screens must render correctly on 320px width (iPhone SE). Never assume tablet/desktop.
+- **Progressive enhancement for mobile:** The core game loop (create → wait → play → result) must work without JS animations on low-end devices. Use CSS-only animations as fallback with `prefers-reduced-motion` and `@media (hover: none)`.
+
+### 6.5C. Account Abstraction UX (No Seed Phrases)
+
+The 2026 Web3 UX standard is account abstraction. Seed phrases are dead for consumer products.
+
+- **Embedded wallet flow (Ronin Stash / Waypoint → Stash):** The wallet should materialize on first interaction — no "create a wallet" screen upfront. The wallet appears organically when the user tries their first action. Source: Ronin Stash (Privy) integration pattern.
+- **Gasless or gas-sponsored onboarding:** The platform should cover the first transaction gas. The user never sees a "buy RON" screen during onboarding. Show gas sponsorship as a feature, not a barrier.
+- **Social login first:** Email, Google, or Apple login should precede wallet connection. The wallet is a secondary credential, not the primary identity.
+- **No "backup your seed phrase" screens:** With account abstraction, the wallet is custodied by the authentication provider (Privy). Show wallet status as a settings detail, not an onboarding step.
+
+### 6.5D. Gamification UX — Beyond Badges and Progress Bars
+
+The 2026 standard for gamification in Web3 gaming UI:
+
+- **State-driven micro-animations:** Every interaction state (pending, confirming, confirmed, failed) has a unique visual language — not just a spinner. Use Framer Motion variants per state with physics-based transitions.
+- **Narrative result reveals:** Game results should feel like a story beat, not a data dump. The VRF result → interpretation → reveal → winner/loser feedback flow should take 3–5 seconds with purposeful pacing, not 200ms instant display.
+- **Social proof in-game:** Live "player X just won Y" notifications (discreet toast, not interrupting) reinforce platform activity without being annoying.
+
+### 6.5E. Visual Trends — Web3 Gaming 2026
+
+- **Minimalism over clutter:** The Web3 trend of 2026 is restraint. AAA gaming landing pages (Elden Ring, Spider-Man 2) use massive whitespace, single hero image, minimal text. The opposite of the "crypto landing page" template (3 gradient sections, tokenomics chart, roadmap timeline).
+- **Interactive over static:** Every hero section should have at least one interactive element (scroll-triggered animation, hover state, draggable element). Static hero images are the new "blue background white text".
+- **Transparency as design:** On-chain data visible in the UI is a feature. Live duel feeds, real-time leaderboards, transparent prize pools — these should be designed as core visual elements, not tucked away.
 
 ## 7. CRYPTODUELS INTEGRATION RULES
 
@@ -260,4 +305,5 @@ Evaluate your code against this matrix before delivering. This is the last filte
 - [ ] No hardcoded color values — use OKLCH tokens (Section 7A)
 - [ ] CryptoDuels rules honored: `min-h-[100dvh]`, no hex literals, Phosphor Light icons, WCAG 2.2, domain vocab (Section 7)
 - [ ] Performance evaluated as design constraint: no blur on scroll, no GPU-heavy effects on mobile (Section 6)
+- [ ] Web3 UX: progressive disclosure of wallet complexity, live on-chain data in hero, no seed phrase screens (Section 6.5)
 - [ ] The overall impression reads as "$150k agency build", not "template with nice fonts"

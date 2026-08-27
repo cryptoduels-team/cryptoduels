@@ -17,7 +17,9 @@ npx shadcn@latest add table  # HTML shell only — no logic
 
 v9.1.2 stable. `useReactTable` (v8) is gone — `useTable` is the v9 API.
 
-> **Verificado 2026-08-08:** @tanstack/react-table 9.1.2 (latest stable, published ~7 days ago). Proyecto recién migrado desde v8.0.0. No hay legado v8 que mantener.
+> **TanStack Intent (v9+):** `npx @tanstack/intent@latest install` — provee skills versionadas para AI coding agents (Claude Code, Cursor, Copilot). Misma versión que `@tanstack/react-table` instalado.
+
+> **Verificado 2026-08-26:** @tanstack/react-table 9.1.2 (latest stable, npm `modified: 2026-08-09`). `@tanstack/react-table@9.1.2` pinned en `apps/web/package.json`. Sin cambios desde última verificación.
 
 ## Features Pattern (BREAKING — v9 core)
 
@@ -356,4 +358,4 @@ Compose: page component owns all state, resets `pageIndex: 0` on sort/filter cha
 | Virtualización sin `contain: 'strict'` | Añadir `style={{ contain: 'strict', overflowAnchor: 'none' }}` |
 | `ref` callback sin `data-index` | Siempre `data-index={vRow.index}` |
 
-> Verificado: 2026-08-08 — @tanstack/react-table 9.1.2 (latest stable, published ~2 days ago on npm), @tanstack/react-virtual ^3.14.6 (virtual-core 3.17.4: multi-lane perf, iOS gesture fix), v9 React Compiler compatible natively (built on TanStack Store), useReactTable → useTable (hook rename), features pattern mandatory (tableFeatures), sortingFn → sortFn (column def), left/right → start/end (pinning), columnSizing/columnResizing split.
+> Verificado 2026-08-26 — @tanstack/react-table 9.1.2 (latest stable on npm), @tanstack/react-virtual ^3.14.6 (virtual-core 3.17.4: multi-lane perf, iOS gesture fix), v9 React Compiler compatible natively (built on TanStack Store), useReactTable → useTable (hook rename), features pattern mandatory (tableFeatures), sortingFn → sortFn (column def), left/right → start/end (pinning), columnSizing/columnResizing split, TanStack Intent `npx @tanstack/intent@latest install` for AI coding agents (v9+).

@@ -8,8 +8,8 @@ auto_invoke:
 
 # Cache Components (Next.js 16.3+)
 
-> Verificado: 2026-08-10 contra Next.js 16.3.1 (stable, Aug 13 2026). 16.3.1 stable — optimistic routing fix (#97325), headers() live view restore (#97311), back-before-hydration wait (#97321), literal exports in 'use cache' (#97312), HMR for dynamic imports from layouts (#97317), Turbopack shared runtime fix (#96653). PPR no cambia constraint CSP-7 (#89754 sigue open).
-> Actualizaciones recientes: release estable 16.3 (Jun 25, 2026), `partialPrefetching` stable (no experimental), `instant` route config, `validationLevel` config, `exposeTestingApiInProductionBuild` e2e testing, `Link prefetch={true}` per-link, `PageProps` type, Navigation Inspector estable, `@next/playwright` instant() estable, `blocking-*` insights, `cacheComponents` stable.
+> Verificado: 2026-08-26 contra Next.js 16.3.3 (Active LTS, Aug 25 2026). Security release — 2 Critical CVEs: RCE on Windows, RCE via AVIF image opt. PPR no cambia constraint CSP-7 (#89754 sigue open).
+> Actualizaciones recientes: release estable 16.3 (Jun 25, 2026), `partialPrefetching` stable (no experimental), `instant` route config, `validationLevel` config, `exposeTestingApiInProductionBuild` e2e testing, `Link prefetch={true}` per-link, `PageProps` type, Navigation Inspector estable, `@next/playwright` instant() estable, `blocking-*` insights, `cacheComponents` stable, `catchError()` custom error boundaries, `next/root-params`, Better ISR, `experimental.useOffline`, Rust-based React Compiler (34% cold / 46% warm faster), immutable static assets, TS 7 type checking, Turbopack build cache.
 
 PPR (Partial Prerendering) con Cache Components habilita static shell + dynamic holes. `use cache`, `cacheLife`, `cacheTag`, `revalidateTag`, `updateTag` son APIs estables. `cacheComponents` reemplaza `experimental.ppr` + `experimental.dynamicIO`. `partialPrefetching` prefetch reutilizable shell por ruta (no por link).
 
@@ -34,7 +34,15 @@ Fuente: https://github.com/vercel/next.js/pull/97312
 
 ---
 
-## Security Advisories — Next.js 16.x
+## Security Advisories — Next.js 16.3.x
+
+### GHSA-p293-qw3h-jr36 / CVE-2026-75604 — RCE on Windows (Critical)
+Unauthenticated RCE en apps con Pages Router + App Router (sin Cache Components) en filesystem Windows. Linux/macOS no afectados. No workaround.
+**Mitigación**: Deploy en Linux/macOS. UPGRADE a 16.3.3 obligatorio.
+
+### GHSA-2xp9-vwfh-vxw4 — RCE via AVIF Image Optimization (Critical)
+Vulnerabilidad en libheif (via sharp) permite RCE al optimizar imágenes AVIF controladas por atacante. Patch: AVIF optimization deshabilitado hasta fix upstream.
+**Mitigación**: NO usar formato AVIF. UPGRADE a 16.3.3 obligatorio.
 
 ### GHSA-68g3-v927-f742 — Cache Confusion of Response Bodies (Moderate)
 Response bodies pueden ser malinterpretados entre cache y no-cache.
@@ -578,3 +586,7 @@ Staged migration workflow. **Nunca convertir todo de golpe.**
 - [CVE GHSA-68g3-v927-f742 — Cache Confusion of Response Bodies](https://github.com/vercel/next.js/security/advisories)
 - [CVE GHSA-4633-3j49-mh5q — Cache Confusion](https://github.com/vercel/next.js/security/advisories)
 - [CVE GHSA-4c39-4ccg-62r3 — Unbounded Server Action Payload in Edge](https://github.com/vercel/next.js/security/advisories)
+- [CVE GHSA-p293-qw3h-jr36 — RCE on Windows (Critical, 16.3.3)](https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36)
+- [CVE GHSA-2xp9-vwfh-vxw4 — RCE via AVIF Image Optimization (Critical, 16.3.3)](https://github.com/vercel/next.js/security/advisories/GHSA-2xp9-vwfh-vxw4)
+- [August 2026 Security Release (16.3.3)](https://nextjs.org/blog/august-2026-security-release)
+- [Next.js 16.3 Release Notes](https://nextjs.org/blog/next-16-3)

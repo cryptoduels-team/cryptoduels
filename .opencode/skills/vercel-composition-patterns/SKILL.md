@@ -9,14 +9,14 @@ description:
 license: MIT
 metadata:
   author: vercel (adaptado para CryptoDuels)
-  version: '2.6.0'
+  version: '2.7.0'
   react: '19.2.8'
-  nextjs: '16.3.1'
+  nextjs: '16.3.3'
   react-compiler: 'babel-plugin-react-compiler 1.0'
   eslint-plugin-react-hooks: '7.1.1'
-  tailwind: '4.2.2'
+  tailwind: '4.2.4'
   ui: 'shadcn/ui'
-  last-verified: '2026-08-17'
+  last-verified: '2026-08-26'
 scope: frontend
 auto_invoke:
   - "Use when relevant: Patrones de composicion React que escalan"
@@ -37,7 +37,7 @@ NO en carpetas genericas `components/`. Cada dominio es autocontenido.
 
 **Stack relevante:**
 - React 19.2.8 + React Compiler activo (`babel-plugin-react-compiler`)
-- Next.js 16.3.1 (App Router, Server Components por defecto)
+- Next.js 16.3.3 (App Router, Server Components por defecto)
 - Tailwind CSS v4.2.4 + shadcn/ui customizado
 - NO usar `useMemo`/`useCallback` manualmente — el compiler optimiza
 - `use()` en vez de `useContext()`, ref como prop regular (sin `forwardRef`)
@@ -138,6 +138,13 @@ Referir estas guias cuando:
   Caveats: solo se llama desde dentro de `useEffect` u otros Effect Events.
   Identity no estable (intencional) — incluir en deps del efecto causa re-run
   infinito. source: https://react.dev/reference/react/useEffectEvent
+- `react19-useformstatus` — `useFormStatus()` lee el estado del form proximo a submit
+  (`pending`, `data`, `method`, `action`). Alternativa a envolver cada submit
+  en `useState(true)` manual. Composible con `useActionState` para mostrar
+  estado de submit + loading en UI. **CryptoDuels**: SIWE login form muestra
+  "Conectando..." via `pending` sin estado manual. **Gotcha**: `pending` es
+  `true` DESPUES de `startTransition`, no antes — timing critico para UI.
+  source: https://react.dev/reference/react/useFormStatus
 - `react19-cachesignal` — `cacheSignal()` devuelve un `AbortSignal` que se aborta
   automaticamente cuando un Server Component se desmonta o el request lifecycle
   expira. Usar con `cache()` para fetch cancellation en Server Components.
@@ -182,6 +189,10 @@ Referir estas guias cuando:
 - `nextjs-server-client-boundary` — Server Components por defecto, `'use client'`
   solo para interactividad. Pasar Server Components como children de Client
   Components para composicion optima.
+- `nextjs-partial-prerendering` — Next.js 16 PPR: prerender static, resume
+  dynamic. Pages mixtas (SSR + SSG) en la misma ruta. El router ajusta dinamicamente
+  cada segment. **CryptoDuels**: landing page (SSG) + dashboard (SSR) en la misma
+  rama sin boundary manual — PPR decide por segmento.
 
 ## Aplicacion en dominios CryptoDuels
 

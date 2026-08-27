@@ -4,7 +4,7 @@ description: >-
   GSAP utility functions — clamp, mapRange, normalize, interpolate, random, snap, distribute,
   shuffle, wrap, wrapYoyo, pipe, toArray, selector. Mathematical helpers for animation values.
   CryptoDuels: mapRange for VRF seed → rotation/position, snap for tier amounts, distribute for stagger.
-  Triggers: gsap.utils, clamp, mapRange, random, snap, distribute, toArray, wrap, pipe.
+  Triggers: gsap.utils, clamp, mapRange, random, snap, distribute, toArray, wrap, pipe, easeReverse.
 trigger: "cuando uses utilidades matemáticas de GSAP para calcular valores de animación"
 scope: frontend
 auto_invoke:
@@ -277,6 +277,8 @@ gsap.utils.wrapYoyo(states, 4); // array cycling with yoyo direction
 ```
 
 **Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/wrapYoyo()
+
+> **3.15+ note:** `yoyoEase` (tween property) was deprecated in GSAP 3.15 — internally replaced by `easeReverse`. The `wrapYoyo()` utility is unaffected. When writing tween code that previously used `yoyoEase: true`, switch to `easeReverse: true`. [Source](https://gsap.com/blog/3-15#what-about-yoyoease)
 
 ## CryptoDuels Patterns
 
