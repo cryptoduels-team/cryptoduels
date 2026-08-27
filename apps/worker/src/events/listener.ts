@@ -11,6 +11,7 @@ import type { Config } from '../config.js';
 import type { ICheckpointStore } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
+import { DryRunReplay } from './dry-run-replay.js';
 import { handleReorg } from './reorg-handler.js';
 import { EventDedup } from './event-dedup.js';
 import { sweepBlocks } from './block-sweeper.js';
@@ -53,6 +54,8 @@ export class EventListener {
   private isPolling = false;
   /** Deduplicates events when WS and HTTP overlap or on replay. */
   private readonly dedup = new EventDedup(1000);
+  /** Dry-run replay controller — logs events without writing Redis when enabled. */
+  private readonly _dryRun = new DryRunReplay(this.dedup);
 
   constructor(
     private readonly httpClient: PublicClient,
@@ -280,11 +283,17 @@ export class EventListener {
     await this.processLogs(logs as unknown as Log[], toBlock);
   }
 
-  /**
- * Process logs, update lastProcessedBlock, and persist checkpoint.
- * Handles reorg safety: removed logs trigger revert and checkpoint regression.
- */
+/**
+  * Process logs, update lastProcessedBlock, and persist checkpoint.
+  * Handles reorg safety: removed logs trigger revert and checkpoint regression.
+  * Dry-run mode: log events without writing Redis or calling onLogs.
+  */
   private async processLogs(logs: Log[], queriedToBlock?: bigint): Promise<void> {
+    // Dry-run replay: log events but never write Redis or invoke onLogs.
+    if (this._dryRun.process(logs)) {
+      this._dryRun.summary();
+      return;
+    }
     const removedLogs: Log[] = [];
     const liveLogs: Log[] = [];
     for (const log of logs) {
@@ -337,6 +346,11 @@ export class EventListener {
         });
       });
     }
+  }
+
+  /** Start dry-run replay mode (test-only). */
+  setDryRun(enabled: boolean): void {
+    this._dryRun.enabled = enabled;
   }
 
   /** Get the last processed block number */

@@ -43,8 +43,8 @@ describe('createDuelSaga — timeout', () => {
       const match = makeMatch();
       const sagaPromise = createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
-      // Advance past the default timeout (45s)
-      await vi.advanceTimersByTimeAsync(46_000);
+      // Advance past the default timeout (120s)
+      await vi.advanceTimersByTimeAsync(121_000);
 
       // Saga should have resolved (not hung forever)
       await sagaPromise;
@@ -71,7 +71,7 @@ describe('createDuelSaga — timeout', () => {
       const match1 = makeMatch();
       const saga1 = createDuelSaga(match1, COIN_FLIP, TIER_1, deps);
 
-      await vi.advanceTimersByTimeAsync(46_000);
+      await vi.advanceTimersByTimeAsync(121_000);
       await saga1;
 
       // Second saga: createDuel succeeds normally — sentinel tx hash.
@@ -94,6 +94,35 @@ describe('createDuelSaga — timeout', () => {
       expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
     });
 
+    it('S1.2b — saga timeout default is 120s not 45s', async () => {
+      const queue = new MatchmakingQueue();
+      const deps = makeDeps({ matchmaking: queue });
+
+      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(new Promise(() => {}));
+
+      await queue.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
+      await queue.addPlayer(PLAYER_2, TIER_1, COIN_FLIP);
+      await queue.tryMatch(TIER_1, COIN_FLIP);
+
+      const match = makeMatch();
+      const sagaPromise = createDuelSaga(match, COIN_FLIP, TIER_1, deps);
+
+      // Advance to 90s — should NOT have timed out yet (default is 120s)
+      await vi.advanceTimersByTimeAsync(90_000);
+
+      // Players should STILL be inDuel
+      expect(await queue.isInDuel(PLAYER_1)).toBe(true);
+      expect(await queue.isInDuel(PLAYER_2)).toBe(true);
+
+      // Now advance past the 120s default
+      await vi.advanceTimersByTimeAsync(31_000);
+      await sagaPromise;
+
+      // NOW compensation should have triggered
+      expect(await queue.isInDuel(PLAYER_1)).toBe(false);
+      expect(await queue.isInDuel(PLAYER_2)).toBe(false);
+    });
+
     it('S1.3 — timeout compensation clears inDuel for both players', async () => {
       const queue = new MatchmakingQueue();
       const deps = makeDeps({ matchmaking: queue });
@@ -111,7 +140,7 @@ describe('createDuelSaga — timeout', () => {
       const match = makeMatch();
       const sagaPromise = createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
-      await vi.advanceTimersByTimeAsync(46_000);
+      await vi.advanceTimersByTimeAsync(121_000);
       await sagaPromise;
 
       // After timeout compensation, neither should be inDuel
@@ -127,7 +156,7 @@ describe('createDuelSaga — timeout', () => {
       const match = makeMatch();
       const sagaPromise = createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
-      await vi.advanceTimersByTimeAsync(46_000);
+      await vi.advanceTimersByTimeAsync(121_000);
       await sagaPromise;
 
       // Both players should be back in the queue
@@ -146,7 +175,7 @@ describe('createDuelSaga — timeout', () => {
     });
 
     // ── ST.1: Custom sagaTimeoutMs overrides default ──────────────────
-    it('ST.1 — custom sagaTimeoutMs: 2000 → saga times out at 2s instead of 45s', async () => {
+    it('ST.1 — custom sagaTimeoutMs: 2000 → saga times out at 2s', async () => {
       const queue = new MatchmakingQueue();
       const deps = makeDeps({
         matchmaking: queue,
@@ -180,10 +209,10 @@ describe('createDuelSaga — timeout', () => {
       expect(cancelledCall).toBeDefined();
     });
 
-    // ── ST.2: sagaTimeoutMs undefined → falls back to 45s default ─────
-    it('ST.2 — sagaTimeoutMs undefined (no config) → saga does NOT time out before 45s', async () => {
+    // ── ST.2: sagaTimeoutMs undefined → falls back to 120s default ─────
+    it('ST.2 — sagaTimeoutMs undefined (no config) → saga does NOT time out before 120s', async () => {
       const queue = new MatchmakingQueue();
-      // Config without sagaTimeoutMs — the saga reads `deps.config?.sagaTimeoutMs ?? 45_000`
+      // Config without sagaTimeoutMs — the saga reads `deps.config?.sagaTimeoutMs ?? 120_000`
       const deps = makeDeps({
         matchmaking: queue,
         config: {} as unknown as HandlerDeps['config'],
@@ -198,15 +227,15 @@ describe('createDuelSaga — timeout', () => {
       const match = makeMatch();
       const sagaPromise = createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
-      // Advance 10s — should NOT have timed out yet (default is 45s)
-      await vi.advanceTimersByTimeAsync(10_000);
+      // Advance 90s — should NOT have timed out yet (default is 120s)
+      await vi.advanceTimersByTimeAsync(90_000);
 
       // Players should STILL be inDuel (saga has not timed out)
       expect(await queue.isInDuel(PLAYER_1)).toBe(true);
       expect(await queue.isInDuel(PLAYER_2)).toBe(true);
 
-      // Now advance past the 45s default
-      await vi.advanceTimersByTimeAsync(36_000);
+      // Now advance past the 120s default
+      await vi.advanceTimersByTimeAsync(31_000);
       await sagaPromise;
 
       // NOW compensation should have triggered
