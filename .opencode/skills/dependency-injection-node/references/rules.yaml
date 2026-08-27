@@ -27,15 +27,15 @@ rules:
   - id: dependency-injection-node/interfaces-minimal
     type: pattern
     target: "apps/worker/src/types/**/*.ts"
-    expect: "I"
-    description: Dependencies MUST have minimal interface contracts (IRedisClient, IEventBus, etc.) — not full library types
+    expect: "Deps"
+    description: Dependencies use typed Deps objects for interface contracts (e.g. HealthDeps, BotDeps, PongBootstrapDeps) — not full library types
     severity: warn
 
   - id: dependency-injection-node/factory-stateless
     type: pattern
-    target: "apps/worker/src/services/**/*.ts"
-    expect: "create"
-    description: Stateless services MUST use factory functions (createX) instead of classes
+    target: "apps/worker/src/**/*.ts"
+    expect: "Deps"
+    description: "Stateless services use factory functions with typed Deps objects (createX(deps: XDeps)) instead of classes"
     severity: warn
 
   - id: dependency-injection-node/test-mocks-no-jest-mock

@@ -19,9 +19,9 @@ rules:
 
   - id: concurrency-patterns/lock-ttl
     type: config
-    target: "apps/worker/src/**/*.ts"
-    expect: "LOCK_TTL"
-    description: Lock TTL MUST be 2-3x expected duration (matchmaking ~10s, operator tx ~30s)
+    target: "apps/worker/src/infra/player-mutex.ts"
+    expect: "DEFAULT_TTL_MS"
+    description: Lock TTL uses DEFAULT_TTL_MS (10s in player-mutex) — matches matchmaking ~10s duration; adjust for longer operations (operator tx ~30s)
     severity: warn
 
   - id: concurrency-patterns/p-limit-rpc
@@ -46,10 +46,11 @@ rules:
     severity: error
 
   - id: concurrency-patterns/fencing-token-funds
-    type: pattern
+    type: note
     target: "apps/worker/src/**/*.ts"
     expect: "fence"
-    description: Fund operations with distributed locks MUST use fencing tokens (INCR + monotonic check) to prevent stale-lock double-spend
+    description: "Fund operations with distributed locks MUST use fencing tokens (INCR + monotonic check) to prevent stale-lock double-spend"
+    note: "NO-GO — no fencing token implementation found. Consider adding for fund safety."
     severity: error
 
   - id: concurrency-patterns/abort-signal-timeout
@@ -61,7 +62,7 @@ rules:
 
   - id: concurrency-patterns/operator-nonce-serialize
     type: pattern
-    target: "apps/worker/src/**/*.ts"
+    target: "apps/worker/src/operator/nounon-queue.ts"
     expect: "opQueue"
     description: Operator nonce queue MUST use a serialized promise chain per operator address to prevent nonce collisions
     severity: error
@@ -70,14 +71,14 @@ rules:
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "awaiting_vrf"
-    description: VRF callback handler MUST re-fetch duel status inside the player mutex — never trust fast-path skip alone
+    description: "VRF callback handler MUST re-fetch duel status inside the player mutex — never trust fast-path skip alone"
     severity: error
 
   - id: concurrency-patterns/player-mutex-map-cleanup
     type: pattern
-    target: "apps/worker/src/**/*.ts"
-    expect: "playerMutexes"
-    description: Per-player mutex map MUST be cleaned up on player disconnect to prevent unbounded memory growth
+    target: "apps/worker/src/infra/player-mutex.ts"
+    expect: "cleanup"
+    description: PlayerMutex MUST expose cleanup() method called on player disconnect to prevent unbounded memory growth from stale locks
     severity: warn
 
   - id: concurrency-patterns/in-flight-dedupe

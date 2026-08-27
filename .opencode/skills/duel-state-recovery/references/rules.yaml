@@ -47,9 +47,9 @@ rules:
 
   - id: duel_state_recovery/incremental-vs-full
     type: config
-    target: "apps/worker/src/**/*.ts"
-    expect: "INCREMENTAL_THRESHOLD"
-    description: Recovery strategy MUST use time-based threshold (1800s post-L2) for incremental vs full — not block-count based
+    target: "apps/worker/src/events/listener.ts"
+    expect: "INCREMENTAL_THRESHOLD_SECONDS"
+    description: Recovery strategy MUST use time-based threshold (INCREMENTAL_THRESHOLD_SECONDS = 1800s post-L2) for incremental vs full — not block-count based
     severity: warn
 
   - id: duel_state_recovery/health-gates
