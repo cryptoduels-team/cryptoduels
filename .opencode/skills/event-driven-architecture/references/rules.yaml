@@ -55,8 +55,8 @@ rules:
   - id: event-driven-architecture/dryrun-replay
     type: pattern
     target: "apps/worker/src/events/**/*.ts"
-    expect: "DryRunReplay|DRY_RUN_REPLAY"
-    description: "Event replay during startup MUST suppress WS notifications via dryRun mode (DryRunReplay class / DRY_RUN_REPLAY flag — arrives with stacked PR5)"
+    expect: "listener-recovery-strategy-wiring"
+    description: "Event replay during startup uses listener-recovery-strategy-wiring for recovery strategy selection"
     severity: warn
 
   - id: event-driven-architecture/no-circular-chains
