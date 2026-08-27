@@ -52,9 +52,26 @@ Scenario: Health check readiness /readyz retorna 503 cuando starting
     And el response body es { status: "starting" }
 
   @bdd
-Scenario: Health check metrics /metricsz retorna 200
+  Scenario: Health check metrics /metricsz retorna 404 sin METRICS_TOKEN configurado
     Given un health server en cualquier estado
+    And la variable METRICS_TOKEN no esta configurada
     When se hace una peticion GET /metricsz
+    Then el servidor responde 404
+    And el response body es { error: "Not found" }
+
+  @bdd
+  Scenario: Health check metrics /metricsz rechaza bearer invalido con 404
+    Given un health server en cualquier estado
+    And la variable METRICS_TOKEN esta configurada como "secreto-metrics-test"
+    When se hace una peticion GET /metricsz con bearer invalido
+    Then el servidor responde 404
+    And el response body es { error: "Not found" }
+
+  @bdd
+  Scenario: Health check metrics /metricsz retorna 200 con bearer valido
+    Given un health server en cualquier estado
+    And la variable METRICS_TOKEN esta configurada como "secreto-metrics-test"
+    When se hace una peticion GET /metricsz autenticada
     Then el servidor responde 200 OK
     And el response body incluye { timestamp, rpc, matchmaking, duels, ws, delivery, redis }
 

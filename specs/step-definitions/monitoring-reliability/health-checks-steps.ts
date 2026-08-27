@@ -5,7 +5,7 @@
  *
  * The HealthServer creates an actual HTTP server. Steps use fetch() against it.
  */
-import { Given, Then, When } from '@cucumber/cucumber';
+import { After, Given, Then, When } from '@cucumber/cucumber';
 import { HealthServer, type HealthState } from '../../../apps/worker/src/health/server.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
@@ -115,6 +115,27 @@ Given(/un health server en cualquier estado$/, async function (this: BDDWorld) {
   this.state.healthServerPort = port;
 });
 
+/**
+ * Given la variable METRICS_TOKEN no esta configurada
+ */
+Given(/la variable METRICS_TOKEN no esta configurada$/, function () {
+  delete process.env.METRICS_TOKEN;
+});
+
+/**
+ * Given la variable METRICS_TOKEN esta configurada como "<valor>"
+ *
+ * Sets the env var the HealthServer gate reads at request time. The value
+ * comes from the scenario so the feature document stays the source of truth.
+ */
+Given(/la variable METRICS_TOKEN esta configurada como "([^"]*)"$/, function (_token: string) {
+  process.env.METRICS_TOKEN = _token;
+});
+
+After(function () {
+  delete process.env.METRICS_TOKEN;
+});
+
 // ── Given: Redis ping ──────────────────────────────────────────────
 
 /**
@@ -136,7 +157,12 @@ Given(/^Redis NO responde PING$/, function (this: BDDWorld) {
 /**
  * When se hace una peticion GET /healthz / /readyz / /metricsz / /unknown
  */
-When(/se hace una peticion GET (\/[^$"]+)$/, async function (this: BDDWorld, path: string) {
+/**
+ * When se hace una peticion GET /healthz / /readyz / /metricsz / /unknown
+ * Path only, no trailing words — authenticated variants live in dedicated
+ * steps below (avoids ambiguous expression matches).
+ */
+When(/se hace una peticion GET (\/[^\s"$]+)$/, async function (this: BDDWorld, path: string) {
   const port = this.state.healthServerPort;
   if (!port) throw new Error('No health server port set — use a Given step first');
   const res = await fetch(`http://localhost:${port}${path}`);
@@ -152,6 +178,43 @@ When(/se hace una peticion GET (\/[^$"]+)$/, async function (this: BDDWorld, pat
     payload: { status: res.status, body, json },
   } as any;
   this.state.wsCloseCode = res.status;
+});
+
+// ── When: authenticated metrics request ────────────────────────────
+
+async function _requestMetrics(this: BDDWorld, authorization?: string): Promise<void> {
+  const port = this.state.healthServerPort;
+  if (!port) throw new Error('No health server port set — use a Given step first');
+  const headers: Record<string, string> = {};
+  if (authorization !== undefined) headers.authorization = authorization;
+  const res = await fetch(`http://localhost:${port}/metricsz`, { headers });
+  const body = await res.text();
+  let json: Record<string, unknown> | null = null;
+  try {
+    json = JSON.parse(body);
+  } catch {
+    /* not JSON */
+  }
+  this.state.wsLastServerMessage = {
+    type: 'http-response',
+    payload: { status: res.status, body, json },
+  } as any;
+  this.state.wsCloseCode = res.status;
+}
+
+/**
+ * When se hace una peticion GET /metricsz con bearer invalido
+ */
+When(/se hace una peticion GET \/metricsz con bearer invalido$/, function (this: BDDWorld) {
+  return _requestMetrics.call(this, 'Bearer token-equivocado');
+});
+
+/**
+ * When se hace una peticion GET /metricsz autenticada
+ */
+When(/se hace una peticion GET \/metricsz autenticada$/, function (this: BDDWorld) {
+  const token = process.env.METRICS_TOKEN ?? '';
+  return _requestMetrics.call(this, `Bearer ${token}`);
 });
 
 // ── Then: HTTP response codes ─────────────────────────────────────
