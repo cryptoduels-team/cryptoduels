@@ -43,6 +43,10 @@ export interface SagaStep<TContext> {
   compensate?(ctx: TContext): Promise<void>;
   /** Whether this step can be compensated. Default true. */
   readonly canRollback: boolean;
+  /** Index of the irreversible boundary step (e.g. resolveDuel at index 3).
+   *  When set, any failure at index > boundary means funds are already
+   *  on-chain and compensation must NOT run. Default undefined. */
+  readonly irreversibleBoundaryIndex?: number;
 }
 
 /**
@@ -63,6 +67,8 @@ export interface SagaContext<TExtras = Record<string, unknown>> {
   error?: string;
   /** Dry-run mode — execute steps but skip side effects. */
   dryRun?: boolean;
+  /** True when execution has crossed the irreversible boundary (resolveDuel). */
+  _pastIrreversibleBoundary?: boolean;
 }
 
 // ── Engine ────────────────────────────────────────────────────────────
@@ -82,8 +88,17 @@ export async function createSagaEngine<T extends SagaContext>(
   steps: SagaStep<T>[],
   context: T,
   persist?: (ctx: T) => Promise<void>,
-): Promise<T & { _succeededSteps: SagaStep<T>[] }> {
+): Promise<T & { _succeededSteps: SagaStep<T>[]; _lastSucceededIndex: number }> {
   const succeededSteps: SagaStep<T>[] = [];
+  let lastSucceededIndex = -1;
+
+  // Find the irreversible boundary index from any step that declares it
+  const boundaryIndex = steps.reduce<number | undefined>((max, s) => {
+    if (s.irreversibleBoundaryIndex !== undefined) {
+      return max === undefined ? s.irreversibleBoundaryIndex : Math.max(max, s.irreversibleBoundaryIndex);
+    }
+    return max;
+  }, undefined);
 
   // Forward: execute each step in order
   for (let i = 0; i < steps.length; i++) {
@@ -110,9 +125,13 @@ export async function createSagaEngine<T extends SagaContext>(
       index: i,
     });
 
-    // Only add to succeeded list if it can be rolled back
-    if (step.canRollback) {
-      succeededSteps.push(step);
+    // Track this step as succeeded (for reverse compensation)
+    succeededSteps.push(step);
+    lastSucceededIndex = i;
+
+    // If we've crossed the irreversible boundary, mark it
+    if (boundaryIndex !== undefined && i >= boundaryIndex) {
+      context._pastIrreversibleBoundary = true;
     }
   }
 
@@ -122,7 +141,8 @@ export async function createSagaEngine<T extends SagaContext>(
     await persist(context);
   }
 
-  return { ...context, _succeededSteps: succeededSteps };
+  const result = { ...context, _succeededSteps: succeededSteps, _lastSucceededIndex: lastSucceededIndex };
+  return result;
 }
 
 /**

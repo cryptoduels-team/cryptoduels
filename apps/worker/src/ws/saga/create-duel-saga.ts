@@ -8,6 +8,8 @@
  *   4. fastPathOnReceiptSuccess (optional, trust-chain)
  *
  * On failure: receipt-check guard → compensate (clearDuel, requeue, notify, log).
+ * After the irreversible boundary (resolveDuel), compensation is skipped and
+ * the saga is marked failed-needs-manual with a DLQ entry.
  *
  * The top-level API is unchanged — all existing tests pass without modification.
  */
@@ -26,6 +28,8 @@ import {
   markProcessed,
   removeProcessed,
 } from './create-duel-saga-idempotency.js';
+import type { DLQStore } from './dlq.js';
+import { DLQ_KEY, enqueueDLQ } from './dlq.js';
 import { createSagaEngine, type SagaContext, type SagaStep } from './saga-step.js';
 import { compensate as sagaCompensate } from './create-duel-compensate.js';
 
@@ -301,7 +305,49 @@ export async function createDuelSaga(
     return
   }
 
-  // Compensate as usual
+  // ── Irreversible boundary check (R3) ──
+  // If execution crossed the irreversible boundary (resolveDuel succeeded),
+  // do NOT compensate — funds are already on-chain.
+  if (ctx._pastIrreversibleBoundary) {
+    const sagaId = ctx.sagaId ?? `${player1}:${player2}`;
+    logger.error('saga:irreversible_boundary_failure', {
+      player1, player2, error: ctx.error,
+      note: 'Post-resolve failure — skipping compensation, enqueuing DLQ',
+    });
+
+    // Mark saga state as failed-needs-manual
+    ctx.status = 'failed-needs-manual';
+    if (ctx.redis) {
+      try {
+        await ctx.redis.hset(`${DLQ_KEY}:state:${sagaId}`, {
+          status: 'failed-needs-manual',
+          error: ctx.error ?? '',
+        });
+      } catch { /* best-effort */ }
+    }
+
+    // Enqueue to DLQ for manual resolution
+    try {
+      await enqueueDLQ(
+        deps.redis as DLQStore,
+        sagaId,
+        ctx.error ?? 'Post-resolve step failed',
+        `step-${ctx.currentStep}`,
+        { player1, player2, gameType, tierId },
+        true, // irreversible
+      );
+    } catch (dlqErr) {
+      logger.error('saga:dlq:enqueue_failed', {
+        sagaId, error: errorMsg(dlqErr),
+        note: 'Irreversible failure — DLQ enqueue also failed',
+      });
+    }
+
+    // Sentry fatal would be emitted here in production
+    return; // Do NOT compensate
+  }
+
+  // Compensate as usual (pre-resolve failures)
   logger.error('saga:duel:failed', { player1, player2, error: ctx.error });
   try {
     await sagaCompensate(match, gameType, tierId, deps, ctx.error);

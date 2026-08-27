@@ -17,9 +17,10 @@ interface TestContext {
   sagaId?: string;
   error?: string;
   executedSteps: string[];
+  _pastIrreversibleBoundary?: boolean;
 }
 
-function makeContext(sagaId = 'test-saga'): TestContext {
+function makeContext(sagaId?: string): TestContext {
   return {
     currentStep: -1,
     status: 'running',
@@ -173,6 +174,91 @@ describe('createSagaEngine', () => {
       expect(ctx.executedSteps).toContain('step-a');
       expect(ctx.executedSteps).toContain('step-b');
       expect(ctx.executedSteps).toContain('step-c');
+    });
+  });
+
+  describe('irreversibleBoundaryIndex', () => {
+    function makeStepWithBoundary(
+      name: string,
+      execute: (ctx: TestContext) => Promise<void>,
+      canRollback = true,
+      boundaryIndex?: number,
+    ): SagaStep<TestContext> {
+      return {
+        name,
+        execute: async (ctx) => {
+          ctx.executedSteps.push(name);
+          await execute(ctx);
+        },
+        canRollback,
+        irreversibleBoundaryIndex: boundaryIndex,
+      };
+    }
+
+    it('sets _pastIrreversibleBoundary when execution crosses boundary', async () => {
+      const boundaryIndex = 2; // resolveDuel is at index 2
+      const steps: SagaStep<TestContext>[] = [
+        makeStepWithBoundary('step-0', async () => {}, true, boundaryIndex),
+        makeStepWithBoundary('step-1', async () => {}, true, boundaryIndex),
+        makeStepWithBoundary('resolveDuel', async () => {}, false, boundaryIndex),
+        makeStepWithBoundary('step-3', async () => {}, true, boundaryIndex),
+      ];
+
+      const ctx = makeContext();
+
+      // All steps succeed — boundary should be crossed
+      await createSagaEngine(steps, ctx);
+
+      expect(ctx._pastIrreversibleBoundary).toBe(true);
+      expect(ctx.executedSteps).toEqual(['step-0', 'step-1', 'resolveDuel', 'step-3']);
+    });
+
+    it('step after boundary fails → _pastIrreversibleBoundary is true', async () => {
+      // Spec Scenario: R3 — saga at step 5 (adjustBalances), after resolveDuel succeeded
+      const boundaryIndex = 3; // resolveDuel at index 3
+      const steps: SagaStep<TestContext>[] = [
+        makeStepWithBoundary('lockPlayers', async () => {}, true, boundaryIndex),
+        makeStepWithBoundary('createDuel', async () => {}, true, boundaryIndex),
+        makeStepWithBoundary('waitVrf', async () => {}, true, boundaryIndex),
+        makeStepWithBoundary('resolveDuel', async () => {}, false, boundaryIndex),
+        makeStepWithBoundary('adjustBalances', async () => { throw new Error('Redis error'); }, true, boundaryIndex),
+      ];
+
+      const ctx = makeContext('duel-abc');
+
+      try {
+        await createSagaEngine(steps, ctx);
+        throw new Error('should have thrown');
+      } catch {
+        // Expected — step 4 (adjustBalances) failed
+      }
+
+      // Boundary was crossed (resolveDuel at index 3 succeeded)
+      expect(ctx._pastIrreversibleBoundary).toBe(true);
+
+      // 4 steps executed (lockPlayers through resolveDuel, plus adjustBalances attempt)
+      expect(ctx.executedSteps).toEqual(['lockPlayers', 'createDuel', 'waitVrf', 'resolveDuel', 'adjustBalances']);
+    });
+
+    it('no _pastIrreversibleBoundary when failure is before boundary', async () => {
+      const boundaryIndex = 3;
+      const steps: SagaStep<TestContext>[] = [
+        makeStepWithBoundary('step-0', async () => {}, true, boundaryIndex),
+        makeStepWithBoundary('step-1', async () => { throw new Error('fail early'); }, true, boundaryIndex),
+      ];
+
+      const ctx = makeContext();
+
+      try {
+        await createSagaEngine(steps, ctx);
+        throw new Error('should have thrown');
+      } catch {
+        // Expected — step 1 failed before boundary
+      }
+
+      // Should NOT have crossed boundary
+      expect(ctx._pastIrreversibleBoundary).toBeUndefined();
+      expect(ctx.executedSteps).toEqual(['step-0', 'step-1']);
     });
   });
 });

@@ -14,10 +14,13 @@ import { logger } from '../../logger.js';
 /** store key for the saga DLQ. */
 export const DLQ_KEY = 'dlq:sagas';
 
-/** DLQ depth warning threshold. */
-export const DLQ_WARN_DEPTH = 3;
+/** DLQ depth warning threshold (depth > 0 triggers warning). */
+export const DLQ_WARN_DEPTH = 0;
 
-/** DLQ depth critical threshold. */
+/** DLQ depth error threshold (depth > 3 triggers error). */
+export const DLQ_ERROR_DEPTH = 3;
+
+/** DLQ depth fatal threshold (depth > 10 triggers fatal). */
 export const DLQ_FATAL_DEPTH = 10;
 
 /** Monitor interval in milliseconds (60s). */
@@ -114,14 +117,14 @@ export function startDlqMonitor(store: DLQStore): () => void {
           action: 'dlq_critical_depth',
           note: `${depth} entries in DLQ — immediate manual intervention required`,
         });
-      } else if (depth > DLQ_WARN_DEPTH) {
-        logger.warn('saga:dlq:high_depth', {
+      } else if (depth > DLQ_ERROR_DEPTH) {
+        logger.error('saga:dlq:high_depth', {
           depth,
           action: 'dlq_high_depth',
           note: `${depth} entries in DLQ — review recommended`,
         });
-      } else if (depth > 0) {
-        logger.info('saga:dlq:has_entries', {
+      } else if (depth > DLQ_WARN_DEPTH) {
+        logger.warn('saga:dlq:has_entries', {
           depth,
           note: 'DLQ has entries — monitor for growth',
         });
