@@ -64,8 +64,8 @@ describe('Queue equivalence: in-memory vs Redis', () => {
     await memQueue.addPlayer(ADDR_A, TIER, GAME_TYPE);
     await redisQueue.addPlayer(ADDR_A, TIER, GAME_TYPE);
 
-    const memDup = await memQueue.addPlayer(ADDR_A, 2, GAME_TYPE);
-    const redisDup = await redisQueue.addPlayer(ADDR_A, 2, GAME_TYPE);
+    const memDup = await memQueue.addPlayer(ADDR_A, TIER, GAME_TYPE);
+    const redisDup = await redisQueue.addPlayer(ADDR_A, TIER, GAME_TYPE);
 
     expect(memDup.success).toBe(false);
     expect(redisDup.success).toBe(false);

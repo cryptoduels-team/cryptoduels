@@ -47,6 +47,7 @@ import { MatchmakingQueue } from './matchmaking/queue.js';
 import { expireStaleQueueEntries } from './matchmaking/queue-timeout.js';
 import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
 import { createMatchmakingTick, type TickQueue, type TickRedis } from './matchmaking/tick.js';
+import { reconcileQueues } from './matchmaking/queue-reconcile.js';
 import { CompensationMonitor } from './monitoring/compensation-monitor.js';
 import { startDlqMonitor } from './ws/saga/dlq.js';
 import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
@@ -344,6 +345,12 @@ async function main(): Promise<void> {
   pong.resolver.start(bus);
 
   await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
+
+  // Reconcile Redis matchmaking queue with on-chain inDuel state (PR7).
+  // Only for Redis backend — in-memory queues are ephemeral.
+  if (redis) {
+    await reconcileQueues(matchmaking, redis, clients.publicClient, config.vaultAddress as `0x${string}`);
+  }
 
   const duelReaper = new DuelReaper(
     duelState,
