@@ -44,7 +44,15 @@ export function _detectBashCategory(
 const PATCH_PATH_RE = /^\*{3}\s+(?:Add File|Update File|Delete File|Move to):\s*(.+)$/m;
 
 function extractPatchPath(patchText: string): string | undefined {
-  return PATCH_PATH_RE.exec(patchText)?.[1].trim() ?? undefined;
+  const raw = PATCH_PATH_RE.exec(patchText)?.[1].trim();
+  if (!raw) return undefined;
+  // Defense in depth: only repository-relative paths without traversal are
+  // usable as hook targets. Anything else (absolute, UNC, parent escape) is
+  // ignored so hooks fall back to content-only scanning.
+  if (/^(?:[a-zA-Z]:[\\/]|\\\\|\/)/.test(raw) || raw.split(/[\\/]/).includes('..')) {
+    return undefined;
+  }
+  return raw;
 }
 
 /**
@@ -110,6 +118,8 @@ export async function _handleBefore(tool: ToolType, args: Record<string, unknown
 }
 
 /** Best-effort delivery of post-event signals through the OpenCode SDK. */
+const SIGNAL_DELIVERY_TIMEOUT_MS = 2000;
+
 async function deliverSignals(
   client: PluginClient | undefined,
   denied: HookResult | undefined,
@@ -126,9 +136,17 @@ async function deliverSignals(
   for (const signal of signals) {
     if (!signal.message) continue;
     try {
-      await client.app.log({
-        body: { service: 'hooks-bridge', level: signal.level, message: signal.message },
-      });
+      await Promise.race([
+        client.app.log({
+          body: { service: 'hooks-bridge', level: signal.level, message: signal.message },
+        }),
+        new Promise<never>((_, reject) =>
+          setTimeout(
+            () => reject(new Error('signal delivery timeout')),
+            SIGNAL_DELIVERY_TIMEOUT_MS,
+          ),
+        ),
+      ]);
     } catch {
       // Delivery is best-effort; runHooksAll already logged to stderr.
     }

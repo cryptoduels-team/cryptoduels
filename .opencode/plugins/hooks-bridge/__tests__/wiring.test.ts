@@ -41,6 +41,24 @@ describe('plugin wiring (real OpenCode tool args)', () => {
     expect(input.content).toBe(patchText);
   });
 
+  it('buildInput ignores absolute and traversal paths from patch markers', () => {
+    const absolute = _buildInput('apply_patch', {
+      patchText: '*** Update File: C:\\Users\\x\\repo\\a.ts\n+content',
+    });
+    expect(absolute.filePath).toBeUndefined();
+    expect(absolute.content).toContain('a.ts');
+
+    const traversal = _buildInput('apply_patch', {
+      patchText: '*** Update File: ../../outside/a.ts\n+content',
+    });
+    expect(traversal.filePath).toBeUndefined();
+
+    const unc = _buildInput('apply_patch', {
+      patchText: '*** Add File: \\\\server\\share\\a.ts\n+content',
+    });
+    expect(unc.filePath).toBeUndefined();
+  });
+
   it('pre-edit security hooks see edit-tool content (deny reaches throw)', async () => {
     const spy: HookConfig = {
       name: 'wiring-spy',
