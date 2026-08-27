@@ -59,11 +59,25 @@ rules:
     description: "CI must use pnpm 11.5.0 to match root packageManager"
     severity: warn
 
+  - id: github-actions-templates/config-pnpm-action
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "pnpm/setup@v2"
+    description: "CI must use pnpm/setup@v2 (pnpm/action-setup DEPRECATED since Aug 2026)"
+    severity: warn
+
   - id: github-actions-templates/config-node-version
     type: config
     target: ".github/workflows/*.yml"
     expect: "'22'"
     description: "CI must use Node 22 LTS (not 20 EOL)"
+    severity: error
+
+  - id: github-actions-templates/anti-selfhosted-query
+    type: anti-pattern
+    target: ".github/workflows/*.yml"
+    expect: "codeql"
+    description: "NEVER use codeql.actions.security.SelfHostedQuery — eliminated in CodeQL 2.26.3 (Aug 19)"
     severity: error
 
   - id: github-actions-templates/anti-matrix-node

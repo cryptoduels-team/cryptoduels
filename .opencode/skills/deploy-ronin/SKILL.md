@@ -39,11 +39,11 @@ metadata:
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-08-25** (refresh mensual). Sourcify v3.17.1 + monitor v1.6.0 API v2. VRF fee 21 gwei mínimo. Hardhat 3.14.0 (Holesky removed, EDR optionalDeps platform-specific). hardhat-verify 3.0.22 (`verifyContract()` API programática).
+> **Verificado: 2026-08-25** (refresh mensual). Sourcify v4.0.0 (API v1 eliminada, solo v2) + monitor v1.6.1. VRF fee 21 gwei mínimo. Hardhat 3.13.0 (`--tolerance` para snapshot-check, configVariable fallbacks, mining.interval fix). hardhat-deploy 2.0.24 (20 ago 2026, npm).
 > **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
-> **hardhat-deploy v2 / rocketh monorepo**: el proyecto usa **v2.0.24** + rocketh 0.19.x. Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`.
->
+> **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.24 + rocketh 0.19.x (ver `@rocketh/verifier@0.19.23`). Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
+
 > **Nota rocketh monorepo**: hardhat-deploy v2 migró al monorepo [wighawag/rocketh](https://github.com/wighawag/rocketh) con packages `@rocketh/core`, `@rocketh/viem`, `@rocketh/verifier`, `@rocketh/hardhat`. `pnpm rocketh-verify` sigue siendo el CLI oficial. Named accounts migran de `hardhat.config.ts` a `rocketh/config.ts`. Patch-level desde 2.0.20 → 2.0.24 sin breaking changes — ver [hardhat-deploy npm](https://www.npmjs.com/package/hardhat-deploy).
 
 ## Current Deployments (Saigon — actualizar tras cada deploy)
@@ -146,25 +146,16 @@ npx hardhat deploy --network saigon --gasprice 21000000000
 
 ### Step 3: Verify on Sourcify
 
-Sourcify server v3.17.1 (2026-07-06) + monitor v1.6.0 (API v2 submit). Ver [Sourcify server release](https://github.com/argotorg/sourcify/releases/tag/sourcify-server%403.17.1) y [Sourcify monitor release](https://github.com/argotorg/sourcify/releases/tag/sourcify-monitor%401.6.0).
+Sourcify server v4.0.0 (2026-08-20) — **API v1 eliminada por completo** ([PR #2877](https://github.com/argotorg/sourcify/pull/2877)). Solo API v2 (`/v2/verify/metadata`) subsiste. Sourcify monitor v1.6.1 (2026-08-20) ([release](https://github.com/argotorg/sourcify/releases/tag/sourcify-monitor%401.6.1)).
 
 **hardhat-deploy v2 / rocketh (current):**
 ```bash
 pnpm rocketh-verify -e saigon sourcify --endpoint https://sourcify.roninchain.com/server
 ```
 
-**Trailing slash v1 (hardhat-deploy v1 legacy):** `https://sourcify.roninchain.com/server/` — con `/` al final (404 sin él).
-**Trailing slash v2 (rocketh-verify):** `https://sourcify.roninchain.com/server` — sin `/` al final.
-
 > **Nota**: `@rocketh/verifier` usa metadatos completos de cada deploy — puede re-verificar sin re-deployar.
 
-**Legacy hardhat-deploy v1** (solo si aún usas la v1 en otro proyecto o rama):
-```bash
-npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network saigon
-```
-Trailing slash `v1`: `...server/` (con `/`). Sin él → 404.
-
-**V2 features:** No requiere API key. `@rocketh/verifier` usa los metadatos completos guardados en cada deploy — puede re-verificar sin re-deployar. Deploy scripts en v2 usan `deployScript()` + `artifacts` importados de `../rocketh/deploy.js`; los named accounts se mueven de `hardhat.config.ts` a `rocketh/config.ts`. Ver `solidity-ronin/references/uups-hardhat-deploy.md` para el patrón v2 completo.
+> **BREAKING**: el endpoint v1 (`/v1/verify`) ya no existe en Sourcify 4.0.0 — eliminado en [PR #2877](https://github.com/argotorg/sourcify/pull/2877). Cualquier referencia al trailing-slash v1 (`...server/`) es obsolete y devolverá 404.
 
 ### Step 4: Commit artifacts
 
@@ -299,8 +290,6 @@ npx hardhat deploy --network ronin --gasprice 21000000000
 
 # 2. Verify (hardhat-deploy v2 / rocketh — current)
 pnpm rocketh-verify -e ronin sourcify --endpoint https://sourcify.roninchain.com/server
-# ó, si usas hardhat-deploy v1 legacy:
-# npx hardhat sourcify --endpoint https://sourcify.roninchain.com/server/ --network ronin
 
 # 3. Post-deploy init (same scripts, different network)
 npx hardhat run scripts/post-deploy/001_set_tiers.ts --network ronin
@@ -360,7 +349,7 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 | Gotcha | Solution |
 |--------|----------|
 | `--gasprice 21000000000` recommended | priority_fee mínimo 21 gwei. Post-L2 hay también base_fee dinámico. CLI flag lo fuerza [docs.roninchain.com/developers/tools/vrf](https://docs.roninchain.com/developers/tools/vrf) |
-| Sourcify trailing slash (v1 legacy) | `https://sourcify.roninchain.com/server/` — without `/` → 404 |
+| Sourcify trailing slash (v1 legacy) | ~~`https://sourcify.roninchain.com/server/`~~ — **eliminado en Sourcify 4.0.0**. Ya no existe API v1. |
 | Sourcify v2 (rocketh-verify, current) | Sin trailing slash: `--endpoint https://sourcify.roninchain.com/server` |
 | `TransparentProxy` + OZ v5 broken | ProxyAdmin not whitelisted. Use UUPS only via `hardhat-deploy` |
 | `@openzeppelin/hardhat-upgrades` breaks | Uses ProxyAdmin internally. Use `hardhat-deploy` para todos los deploys |
@@ -368,15 +357,15 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 | No `selfdestruct` | Prohibido por Ronin guidelines |
 | No returnbomb | Do not return arbitrary data amounts to callers |
 | Public RPC rate limited | HTTP: 100/s, 140k/day. Use dedicated provider for production |
-| Skynet RPC **SUNSET** post-L2 | **Migrar a provider externo** — Ankr (público, [ankr.com/rpc/ronin](https://www.ankr.com/rpc/ronin/)), QuickNode (pago, [quicknode.com/chains/ronin](https://www.quicknode.com/chains/ronin)), GetBlock ([getblock.io/chains/ronin](https://getblock.io/chains/ronin/)). Conduit es core provider oficial de Ronin. |
-| Saigon historical queries | `eth_getLogs` no puede abarcar pre/post block 45,528,550 en una sola llamada — split en dos rangos |
-| Mainnet historical queries | `eth_getLogs` no puede abarcar pre/post block 55,577,490 (hardfork L2) en una sola llamada — split en dos rangos |
+| Skynet RPC **SUNSET** post-L2 | **Migrar a Conduit (core provider oficial de Ronin) + dRPC/Moralis/Tatum/Tenderly/Alchemy/Chainstack/Dwellir** — Skynet ya no disponible |
+| Saigon historical queries | `eth_getLogs` no puede abarcar pre/post block 45,528,550 en una sola llamada |
+| Mainnet historical queries | `eth_getLogs` no puede abarcar pre/post block 55,577,490 (hardfork L2) en una sola llamada |
 | Contract-creating contracts | May need manual review by Sky Mavis |
 | `deployments/` must be committed | Required for upgrades and Sourcify re-verification |
 | Mainnet requires allowlist | Deployer address must be whitelisted before first deploy |
 | VRF gas estimation | VRF callback gas varies — leave headroom in `callbackGasLimit` |
 | VRF address post-L2 hardfork | Verificar en docs.roninchain.com/developers/tools/vrf — confirmar addresses post-hardfork |
-| hardhat-deploy v2 / rocketh (current) | `from` → `account`, named accounts en `rocketh/config.ts`, ESM modules, deploy en `rocketh/deploy.ts` |
+| hardhat-deploy v2 / rocketh (current) | `from` → `account`, named accounts en `rocketh/config.ts`, ESM modules, deploy en `rocketh/deploy.ts`. rocketh 0.19.20 + @rocketh/verifier 0.19.23 |
 | Block time post-L2 | **100-200ms** (15× más rápido). Re-medir polling intervals en worker/frontend |
 
 ## L2 Migration — Estado Post-Hardfork
@@ -393,7 +382,7 @@ Ronin → OP Stack L2 completado el **12 mayo 2026** (block 55,577,490). ~10h do
 |---------|------------------------|
 | Gas model | EIP-1559: `priority_fee` (mín 21 gwei) + `base_fee` dinámico (empieza 1 gwei) |
 | Block time | **100-200ms** — re-medir todos los polling intervals en worker y frontend |
-| Skynet RPC | **SUNSET** — usar provider externo: Ankr ([ankr.com/rpc/ronin](https://www.ankr.com/rpc/ronin/)), QuickNode ([quicknode.com/chains/ronin](https://www.quicknode.com/chains/ronin)), GetBlock ([getblock.io/chains/ronin](https://getblock.io/chains/ronin/)). Conduit es core provider oficial de Ronin. |
+| Skynet RPC | **SUNSET** — usar Conduit (core provider de Ronin) + Alchemy/Chainstack/dRPC/Moralis/Tatum/Tenderly/Dwellir |
 | VRF coordinator | Confirmar addresses en docs post-hardfork antes de próximo deploy |
 | Oracle infra | API3 feeds (Chainlink cesó soporte en Ronin) |
 | Tokenomics | RON inflation < 1% (era 20%). "Proof of Distribution" rewards para builders activos |
@@ -519,22 +508,6 @@ Stack traces de Solidity tests ahora se recogen solo a `-vvvvv`+ (antes `-vvv`+ 
 ### HHE27 — Native binding load failure
 
 Nuevo error code `HHE27` para detección de failed native binding loads en `@nomicfoundation/edr` o `@nomicfoundation/solidity-analyzer` — útil para debug de instalaciones corruptas — [PR #8490](https://github.com/NomicFoundation/hardhat/pull/8490).
-
----
-
-## Hardhat 3.14.0 (Aug 20, 2026) — No-Breaking
-
-### Holesky removed
-
-Holesky testnet removed from Hardhat's built-in network list. No impact on Ronin deployments (Holesky nunca fue usado en CryptoDuels) — [release notes](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat@3.14.0).
-
-### EDR optionalDeps platform-specific
-
-`@nomicfoundation/edr` now ships platform-specific optional dependencies. On Windows, the correct EDR binary loads automatically — fixes `HHE27` native binding errors on CI runners — [PR](https://github.com/NomicFoundation/hardhat/compare/hardhat@3.13.0...hardhat@3.14.0).
-
-### rocketh 0.19.20 — UnknownSignerError with CI note
-
-`UnknownSignerError` now includes an explanatory note distinguishing CI environments (requires `--skip-prompts`) from interactive terminal sessions. Useful for debugging failed `rocketh-verify` or `rocketh deploy` in GitHub Actions — [PR dd3550e](https://github.com/wighawag/rocketh/commit/dd3550e).
 
 ---
 

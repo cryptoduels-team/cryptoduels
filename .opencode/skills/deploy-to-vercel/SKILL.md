@@ -17,7 +17,8 @@ Deploy the CryptoDuels frontend (`apps/web/`) to Vercel from a Turborepo monorep
 
 ## CryptoDuels Monorepo Configuration
 
-> Verificado: 2026-08-18. Deltas May 2026: (a) Next.js security release 13 advisories — upgrade a **16.2.6** obligatorio (ver sección CVEs); (b) `priority` prop de `<Image>` deprecated → usar `preload`; (c) `images.qualities` array requerido en `next.config.ts`; (d) Trusted Sources (OIDC) para bypass de protection sin secrets de larga duración; (e) `vercel firewall` CLI; (f) Fluid Compute GA — advertencia de shared module state; (g) Speed Insights integración (nueva sección).
+> Verificado: 2026-08-25. Deltas May 2026: (a) Next.js security release 13 advisories — upgrade a **16.2.6** obligatorio (ver sección CVEs); (b) `priority` prop de `<Image>` deprecated → usar `preload`; (c) `images.qualities` array requerido en `next.config.ts`; (d) Trusted Sources (OIDC) para bypass de protection sin secrets de larga duración; (e) `vercel firewall` CLI; (f) Fluid Compute GA — advertencia de shared module state; (g) Speed Insights integración (nueva sección).
+> Aug 2026: **Next.js August 2026 Security Release** — 2 Critical CVEs (ver sección CVEs). **Speed Insights free tier** (Aug 25). **Vercel aplicaciones protegidas** de los CVEs de Aug 2026 sin acción requerida.
 > Q2 2026: Bytecode caching Node.js 20+ (solo producción). Scale to One en Pro (warm instance hasta 14 días). Active CPU billing — solo pagás CPU activa, no I/O idle.
 > Aug 2026 (v58.4.4, 2026-07-30): **@vercel/passport** stable 1.0.0 (removido beta). **@vercel/client v18.2.3**: `.vercelignored` files no longer reintroduced via `filePathMap` en `vercel deploy --prebuilt` (seguridad — previene reintroducción de ignore-listed files). **@vercel/next@4.20.5** / **@vercel/build-utils@13.36.3**: per-function `maxConcurrency` propagation to Lambda groups — los límites de concurrencia configuranos en `vercel.toml` o `now.json` se propagan automaticamente a cada grupo Lambda generado por rutas de Next.js. **No breaking changes** para standard deploy workflow.
 > Jul 2026 (previo): `vercel.toml` siempre habilitado (flag `VERCEL_TOML_CONFIG_ENABLED` removido). Support for Node.js Routing Middleware entrypoints through `proxy.entrypoint` with `proxy.matcher` path matching. Connect connectors via custom environment slug/ID.
@@ -235,6 +236,9 @@ Cross-ref: skill `seo` (Q2 2026).
 ## Speed Insights (CWV)
 
 Monitorización de Core Web Vitals en campo (usuarios reales, no synthetic):
+
+> **Speed Insights free tier (Aug 25, 2026)** — Ahora disponible en todos los planes de Vercel (previamente solo Plus). Incluye overview gratuito de performance con datos de campo reales. Paid capabilities continúan en Speed Insights Plus.
+> Source: [Vercel Changelog — Aug 25, 2026](https://vercel.com/changelog/speed-insights-free-tier)
 
 ```bash
 pnpm add @vercel/speed-insights
@@ -481,14 +485,26 @@ Fall back to the no-auth deploy script (see above).
 
 ### CVE-2026-23870 (RSC DoS) — bloqueante producción ⚠️
 
-**16.2.4 NO es suficiente.** CVE-2026-23870 confirma que el fix de CVE-2026-23869 (incluido en 16.2.4) fue incompleto. La versión parcheada correcta es **`next@16.2.6`** (la del proyecto actualmente). Verificar `apps/web/package.json` antes de cada deploy a producción.
+**`next@16.3.3`** es la versión base requerida. Cubre los CVEs de May 2026 y Aug 2026. Verificar `apps/web/package.json` antes de cada deploy a producción.
 
-Advisories adicionales del security release de mayo 2026 relevantes para CryptoDuels:
-- **CVE-2026-44576** (XSS en CSP nonces, App Router) — fix en 16.2.6. Crítico dado nuestro `proxy.ts`.
-- **CVE-2026-44578** (WebSocket SSRF via upgrade requests) — afecta self-hosted Node.js. Vercel-hosted NO afectado, pero validar si el worker de Railway expone endpoints de upgrade.
-- **CVE-2026-44579** (PPR/Cache Components DoS) — no aplica si `cacheComponents: false` (que es nuestra config obligatoria por nonces).
+Advisories cubiertos por `next@16.3.3`:
 
-Cloudflare WAF tiene reglas para los CVEs previos. Vercel **no desplegó** nuevas reglas WAF para este batch — el upgrade del paquete es la única mitigación.
+**May 2026:**
+- **CVE-2026-23870** (RSC DoS, incompleto fix de 23869) — fix en 16.2.6. [Source](https://github.com/vercel/next.js/security/advisories)
+- **CVE-2026-44576** (XSS en CSP nonces, App Router) — fix en 16.2.6. Crítico dado nuestro `proxy.ts`. [Source](https://github.com/vercel/next.js/security/advisories)
+- **CVE-2026-44578** (WebSocket SSRF via upgrade requests) — afecta self-hosted Node.js. Vercel-hosted NO afectado.
+- **CVE-2026-44579** (PPR/Cache Components DoS) — no aplica si `cacheComponents: false` (config obligatoria por nonces).
+
+**Aug 2026 (Critical):**
+- **GHSA-2xp9-vwfh-vxw4** — Unauthenticated Remote Code Execution en Image Optimization API con AVIF (libheif upstream). [Advisory](https://github.com/vercel/next.js/security/advisories/GHSA-2xp9-vwfh-vxw4) · [Upstream libheif](https://github.com/strukturag/libheif/security/advisories/GHSA-g89c-p67h-r497)
+- **CVE-2026-75604** / [GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36) — RCE en Windows-hosted Next.js servers (Pages Router + App Router sin Cache Components).
+
+> **Protección Vercel-hosted**: Las aplicaciones en Vercel están protegidas de ambos CVEs de Aug 2026 sin acción requerida — AVIF optimization deshabilitado en managed service (serven como-is), y el runtime de Vercel usa Linux (no Windows). Solo aplica a self-hosted.
+> Source: [Vercel Changelog — Aug 25, 2026](https://vercel.com/changelog/nextjs-august-2026-security-release)
+
+**Nota importante**: En `next@16.3.3`, las imágenes AVIF no se redimensionan ni optimizan — se sirven como-is hasta que libheif tenga una versión fija. Si el proyecto usa `images.qualities` + AVIF formats (sección Next.js 16), esto no afecta el deploy en Vercel pero sí aplica a self-hosted.
+
+Cloudflare WAF tiene reglas para los CVEs previos. Vercel **no desplegó** nuevas reglas WAF para este batch — el upgrade del paquete es la única mitigación para self-hosted.
 
 ### Build/output stale tras cambio de env
 
