@@ -30,6 +30,8 @@ export const redis = new Redis({
   reconnectOnError(err: Error) {
     return err.message.includes("READONLY") ? 2 : false;
   },
+  // RESP3 (default en ioredis v6+) — habilita CSC, MAP, SET, bool, double
+  // protocol: 2 // descomentar para mantener RESP2 legacy
 });
 
 redis.on("error",       (err: Error)    => console.error("[redis] error:", err.message));

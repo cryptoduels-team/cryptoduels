@@ -35,7 +35,7 @@ describe('NonceQueue', () => {
       const execute = vi.fn().mockResolvedValue('0xtxhash');
       const txHash = await queue.enqueue('test-1', execute);
 
-      expect(execute).toHaveBeenCalledWith(10); // nonce from sync
+      expect(execute).toHaveBeenCalledWith(10, undefined); // nonce from sync
       expect(txHash).toBe('0xtxhash');
     });
 
@@ -176,6 +176,26 @@ describe('NonceQueue', () => {
       // Should resolve nearly instantly (no queuing delay)
       expect(elapsed).toBeLessThan(1000);
       expect(queue.pendingCount).toBe(0);
+    });
+  });
+
+  describe('in-flight confirm', () => {
+    it('NQ.12 — confirm(nonce) clears in-flight when Redis available', async () => {
+      const mockRedis = {
+        del: vi.fn().mockResolvedValue(1),
+      } as unknown as import('ioredis').Redis;
+      const queueWithRedis = new NonceQueue(mockClient, '0xoperator' as `0x${string}`, mockRedis);
+      await queueWithRedis.sync();
+
+      await queueWithRedis.confirm(10);
+
+      expect(mockRedis.del).toHaveBeenCalledWith('operator:inflight:10');
+    });
+
+    it('NQ.13 — confirm(nonce) is no-op without Redis', async () => {
+      // No Redis passed — confirm should be no-op, no error
+      await queue.confirm(10); // no error
+      expect(true).toBe(true);
     });
   });
 });

@@ -7,10 +7,11 @@ description: >-
   on-chain flows, event-driven observer flows, idempotency by eventKey (txHash:logIndex),
   JSON structured logs for fund-moving steps, outbox pattern for Redis+WS delivery,
   DLQ/stuck-saga handling, saga state persistence in Redis, and durable execution decision.
-  viem 2.55.13 patches (withRetry fix, expiring nonces fix), gas estimation Math.round.
+  viem 2.55.19 patches (withRetry fix, expiring nonces fix), gas estimation Math.round.
   Zod 4.4.3 catch handling. ioredis v6 pub/sub behavior update.
   Triggers on saga, orchestration, compensation, rollback, multi-step, distributed
   transaction, duel flow, timeout, recovery, step, deposit, withdraw.
+  Redis 8.10 compact hashes, stringNumbers, 8.10.1 security patch, ioredis-mock deprecated.
 trigger: "cuando se implementan flujos multi-paso con compensación"
 scope: backend
 auto_invoke:
@@ -35,7 +36,7 @@ metadata:
 
 > **Lazy-load rule**: Only read `references/saga-examples.md` when implementing the orchestrator, compensation actions, or state persistence.
 
-> Verificado: 2026-08-11. Cuatro sagas documentadas. NEVER-PAUSE rule. eventKey idempotency, JSON logs, outbox y DLQ. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows sin saga state machine. viem 2.55.13 estable (withRetry fix — no hang on throw, expiring nonces fix — no consume sequential slots). Zod 4.4.3 estable (catch handling fix de keys ausentes, `.merge()` → `.extend()`, `z.undefined()` required). ioredis v6 estable (RESP3 default, pub/sub permite commands during subscribe — afecta saga Redis persistence pattern).
+> Verificado: 2026-08-25. Cuatro sagas documentadas. NEVER-PAUSE rule. eventKey idempotency, JSON logs, outbox y DLQ. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows sin saga state machine. viem 2.55.19 estable (withRetry fix en .11, expiring nonces fix en .13). Zod 4.4.3 estable (catch handling fix, `.merge()` → `.extend()`, `z.undefined()` required). ioredis v6.0.0 estable (RESP3 default, pub/sub concurrent, stringNumbers, himport). Redis 8.10+ compact hashes para saga state con schema compartido. Redis 8.10.1 security patch — verificar con `INFO server` post-deploy.
 
 # Saga Orchestration — CryptoDuels
 
@@ -280,6 +281,36 @@ context     JSON (duelId, player1, player2, entryAmount, vrfRequestId)
 4. Completado → `status: 'completed'` (TTL reduce a 1h)
 5. Worker restart → `SCAN saga:*` para `running | compensating` → resume o compensar
 
+### 10a. Redis 8.10+ — Compact Hashes
+
+> Source: [Redis 8.10.0 release](https://github.com/redis/redis/releases/tag/8.10.0)
+
+Redis 8.10 introduce **compact hashes**: una nueva encoding para hashes que almacena los field names una sola vez para keys con schema compartido, reduciendo el memory usage ~30% en keys con schema compartido.
+
+**Aplicación a CryptoDuels:** Las saga keys `saga:duel:{duelId}` comparten un schema fijo (`status`, `currentStep`, `startedAt`, `sagaId`, `context`). Cuando Railway actualice el Redis provisioned a 8.10+, ioredis automáticamente usará la encoding compact para este patrón de hash — no se requiere código ni configuración adicional.
+
+**Impacto en memoria:** Para ~100 sagas concurrentes con schemas idénticos, el ahorro es ~30% vs hash encoding clásica. No afecta latencia ni compatibilidad (ioredis envía HSET como antes; la optimization es server-side).
+
+```
+// ioredis no requiere cambio — usa HSET/HGET como antes.
+// Redis 8.10+ detecta schema compartido y aplica compact encoding automáticamente.
+// Verificar con: HINFO saga:duel:0x123...
+//   → encoding: "compact" si Redis 8.10+ aplica
+//   → encoding: "quicklist" si Redis 7.x o anterior
+```
+
+### 10b. Redis 8.10.1 — Security Patch
+
+> Source: [Redis 8.10.1 release](https://github.com/redis/redis/releases/tag/8.10.1)
+
+Redis 8.10.1 (2026-08-17) incluye 10+ CVEs criticos incluyendo RCE via RDB payload malicioso y TLS auth bypass. Railway actualiza provisioned instances automaticamente pero se debe verificar con `INFO server` post-deploy para confirmar version:
+
+```typescript
+// Post-deploy check en Railway
+await redis.info('server');
+// Verificar que redis_version >= 8.10.1 y no hay CVEs abiertos
+```
+
 ---
 
 ## 11. DLQ y stuck sagas
@@ -397,11 +428,12 @@ await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.nam
 |----------------|------------------|
 | `state-machine-patterns` | Duel status transitions mapean a saga steps |
 | `idempotency-patterns` | Cada step debe ser idempotente; eventKey protocol |
-| `operator-wallet-management` | createDuel y cancelDuel usan operator tx pipeline; gas estimation con `Math.round` (viem 2.55.13) para precision en fee calculation; expiring nonces fix aplica a nonce management de saga compensations |
+| `operator-wallet-management` | createDuel y cancelDuel usan operator tx pipeline; gas estimation con `Math.round` (viem 2.55.19) para precision en fee calculation; expiring nonces fix aplica a nonce management de saga compensations |
 | `concurrency-patterns` | Player mutex (lockPlayers step) |
 | `resilience-patterns` | Retry con backoff para errores transitorios antes de compensar |
 | `event-driven-architecture` | Typed event bus; observer flows usan este bus |
 | `data-validation-patterns` | Zod schemas para sagas — `.extend()` reemplaza `.merge()`; validar payloads de saga steps y contextos |
+| `redis-patterns` | Redis data structures — sorted sets para leaderboards, streams para outbox, SETNX para mutex |
 
 Full code examples: `references/saga-examples.md`
 
@@ -490,3 +522,30 @@ ioredis v6 usa RESP3 como protocolo por defecto. Una consecuencia clave: **pub/s
 - Verificar que los saga event listeners que hacen `XADD`/`SADD`/`LPUSH` no asumen que el Redis connection esta bloqueado por el pub/sub listener
 - Si se usa `redis.subscribe()` con handlers que hacen writes: los writes ahora son concurrentes, no secuenciales — verificar race conditions
 - El `MULTI/EXEC` pipeline pattern del outbox (seccion 8) sigue siendo seguro — Redis ejecuta los comandos atomicamente independientemente del protocolo
+
+### 19b. stringNumbers — BigInt scores (USDC base units)
+
+> Source: [ioredis v6.0.0 release](https://github.com/redis/ioredis/releases/tag/v6.0.0)
+
+ioredis v6.0.0 serializa large integers en notacion decimal en vez de hex. Con `stringNumbers: true` (default en RESP3), los resultados de `ZSCORE` con large integers (USDC base units como `10000000` para $10 USDC) se devuelven como strings `"10000000"` en vez de `10000000` (number) o `"0x989680"` (hex).
+
+**Impacto en saga:** Si se usan sorted sets para leaderboards de duelos por tier (score = entry amount en USDC base units), los scores se reciben como strings. Convertir a BigInt antes de operaciones aritmeticas:
+
+```typescript
+const score = await redis.zscore('leaderboard:tier:1', playerId);
+if (score !== null) {
+  // stringNumbers: true → score es string, NO number
+  const amount = BigInt(score); // ✅ correcto
+  // const amount = Number(score); // ❌ puede perder precision para amounts grandes
+}
+```
+
+No breaking change — el comportamiento previo (numeros plain) seguira funcionando pero las floats de precision pierden large integers. La conversion explicita a BigInt es la practica recomendada para USDC amounts.
+
+### 19c. ioredis-mock deprecated
+
+> Source: [ioredis-mock repo (deleted)](https://github.com/SamVerschueren/ioredis-mock) — 404 since 2023
+
+`ioredis-mock` esta sin mantenimiento activo desde 2023 y el repositorio fue eliminado. No usar en tests de saga.
+
+**Alternativa:** usar `vi.mock('ioredis')` con mocks manuales + testcontainers para integration tests de Redis. Ver skill `vitest-worker-testing` para patrones de mock ioredis.

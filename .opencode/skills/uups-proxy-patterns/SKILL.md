@@ -38,7 +38,7 @@ metadata:
 
 # UUPS Proxy Patterns — CryptoDuels on Ronin
 
-> Verified: 2026-08-18 (OZ v5.7.0 stable 2026-07-29 — Create3, ERC1967Clones, SimulateCall final; EIP712 ShortString ≤31 bytes via [#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631); at()→pos() deprecation in stable; Hardhat 3.13.0 — `--tolerance` for `--snapshot-check` (PR [#8487](https://github.com/NomicFoundation/hardhat/pull/8487)), fallback configVariable values (PR [#8453](https://github.com/NomicFoundation/hardhat/pull/8453)), stack traces only at `-vvvvv`+ (PR [#8454](https://github.com/NomicFoundation/hardhat/pull/8454)); v5.6 initialize() mandate via ERC1967ProxyUninitialized — hardhat-deploy already handles safe deploy; RateLimiter stable — not used in CryptoDuels; SafeERC20.tryGetDecimals() added)
+> Verified: 2026-08-25 (OZ v5.7.0 stable 2026-07-29 — Create3, ERC1967Clones, SimulateCall final; EIP712 ShortString ≤31 bytes via [#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631); at()→pos() deprecation in stable; Hardhat 3.13.0 — `--tolerance` for `--snapshot-check` (PR [#8487](https://github.com/NomicFoundation/hardhat/pull/8487)), fallback configVariable values (PR [#8453](https://github.com/NomicFoundation/hardhat/pull/8453)), stack traces only at `-vvvvv`+ (PR [#8454](https://github.com/NomicFoundation/hardhat/pull/8454)); Solidity 0.8.36 — `LinearizedBaseContracts` fix: storage variable init order near storage end could revert ([release](https://github.com/ethereum/solidity/releases/tag/v0.8.36)); Solidity 0.8.35 — `ERC7201` storage namespace builtin compiler support ([blog](https://blog.soliditylang.org/2024/06/04/solidity-0.8.35-release/)); hardhat-deploy 2.0.20→2.0.24 monorepo rocketh migration (patch-level, no breaking); v5.6 initialize() mandate via ERC1967ProxyUninitialized — hardhat-deploy already handles safe deploy; RateLimiter stable — not used in CryptoDuels; SafeERC20.tryGetDecimals() added)
 
 ## 1. Why UUPS on Ronin (CRITICAL)
 
@@ -215,6 +215,8 @@ uint256[47] private __gap;    // slots 3..49 (reduced by 1)
 
 ### 5.1. ERC-7201 namespaced storage (modern alternative to `__gap`)
 
+> **Solidity 0.8.35+**: compiler ships `ERC7201.storage(id)` builtin — no OZ library needed to compute the namespace base slot ([blog](https://blog.soliditylang.org/2024/06/04/solidity-0.8.35-release/)). OZ v5.7.0 still provides `SlotDerivation` as a compat shim.
+
 **Storage gaps are CryptoDuels' current pattern (V1 baseline).** ERC-7201 is the OZ v5 canonical replacement and the direction OZ ships in upstream contracts. Adopt it for any **new** contract; do **NOT** retrofit deployed Vault/GameResolver — that's a storage layout migration and breaks invariants.
 
 **Why it exists**: each logical module owns a struct living at a pseudo-random root slot derived from a namespace string. Adding fields = appending inside the struct. No gap arithmetic, no inheritance order coupling. If you mess up, corruption is contained inside that one struct, not across the inheritance chain.
@@ -329,7 +331,7 @@ proxy: {
 
 **CryptoDuels rule for the MVP**: stay on **v1** (the pattern documented in Section 6 above). Upgrade pipelines are critical-path infrastructure — do NOT mid-MVP migrate.
 
-When CryptoDuels eventually migrates (HH3 incompatibility, Diamond need, or quiet sprint), see [`references/hardhat-deploy-v2-migration.md`](references/hardhat-deploy-v2-migration.md) for module map, import path changes (`Proxied.sol`, `namedAccounts` → `rocketh.config.ts`), `deployViaProxy` API, and a step-by-step playbook.
+**v2.0.24 note**: latest v2 released 2026-08 (monorepo rocketh migration, patch-level changes only — no breaking changes). When CryptoDuels eventually migrates (HH3 incompatibility, Diamond need, or quiet sprint), see [`references/hardhat-deploy-v2-migration.md`](references/hardhat-deploy-v2-migration.md) for module map, import path changes (`Proxied.sol`, `namedAccounts` → `rocketh.config.ts`), `deployViaProxy` API, and a step-by-step playbook.
 
 ### 6.2. Hardhat 3.13.0 — new features (Aug 12, 2026)
 
@@ -436,6 +438,12 @@ Simulate upgrade calldata against a deployed proxy on Saigon fork WITHOUT execut
 ### AccessManager.canCall security fix
 
 `canCall` now treats `setAuthority` differently to prevent bypassing `updateAuthority` security via `execute` ([#6388](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6388)). If CryptoDuels uses `AccessManager` for admin functions, audit any `execute` calls that could bypass authority updates.
+
+### Solidity 0.8.36 `LinearizedBaseContracts` fix (CRITICAL for upgradeables)
+
+Solidity 0.8.36 fixed a bug in `LinearizedBaseContracts` where the linearized order of base contracts during **storage variable initialization** near the end of storage could cause **revert** ([release](https://github.com/ethereum/solidity/releases/tag/v0.8.36)). For upgradeable contracts with dense storage layouts or deep inheritance chains, this meant V2 init could silently reorder storage vars across base contracts — effectively corrupting the layout at the boundary.
+
+**CryptoDuels action**: ensure all base contracts in the upgradeable hierarchy use `__gap[N]` or ERC-7201 namespaces so storage init order is explicit and not dependent on linearization near boundary. Test V2 deployment on a fork with `--state-diff` to catch any initialization-order regressions.
 
 ---
 

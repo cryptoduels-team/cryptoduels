@@ -94,9 +94,9 @@ rules:
     description: "pnpm lockfile must have sha512 integrity hashes for all dependencies (prevents tag tampering)"
     severity: warn
 
-  - id: secrets-management/verified-2026-08-11
+  - id: secrets-management/verified-2026-08-25
     type: config
     target: ".opencode/skills/secrets-management/SKILL.md"
-    expect: "2026-08-11"
-    description: "secrets-management skill must be verified as of 2026-08-11 (CI artifact scanning, Pin to Digests, push protection expanded)"
+    expect: "2026-08-25"
+    description: "secrets-management skill must be verified as of 2026-08-25 (credential revocation by token type, Aug 18)"
     severity: info

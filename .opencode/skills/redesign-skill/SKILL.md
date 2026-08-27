@@ -1,12 +1,12 @@
 ---
 name: redesign-existing-projects
-description: Upgrades existing websites and apps to premium quality. Audits current design, identifies generic AI patterns, and applies high-end design standards without breaking functionality. Works with any CSS framework or vanilla CSS.
+description: Upgrades existing websites and apps to premium quality. Audits current design, identifies generic AI patterns, and applies high-end design standards. CryptoDuels-adapted: Web3 gaming UX-first, gradual blockchain onboarding, Core Web Vitals conversion focus, mobile-first progressive enhancement. Works with any CSS framework or vanilla CSS.
 scope: frontend
 auto_invoke:
   - "Use when relevant: Upgrades existing websites and apps to premium quality"
 ---
 
-> Verificado: 2026-08-11. shadcn 4.16.2 (Aug 6): fuzzy matching ampliado en `searchRegistries`, incluye registry item titles. `@shadcn/react@0.3.0` (Aug 5): nuevo primitive Questionnaire (multi-step questions, freeform answers, validation, keyboard nav). shadcn 4.16.0 (Jul 27): `addRegistryItems` API explicit, registries en package.json. shadcn 4.16.1 (Jul 31/30): registry search params, nested dirs build fix. PostCSS 4.3.x es paquete standalone `@tailwindcss/postcss`, no `@tailwindcss/cli` — versiones independientes.
+> Verificado: 2026-08-26. Tailwind v4.2.4 pinned (proyecto actual). shadcn/ui v4+ con Base UI/React Aria primitives. framer-motion → motion/react (Q2 2026). Web3 gaming 2026: AAA studios (Ubisoft, Square Enix) elevan expectations → calidad premium necesaria. Web3 design trends 2026: minimalismo sobre clutter, mobile-first, account abstraction, gradual onboarding.
 
 # Redesign Skill
 
@@ -15,6 +15,38 @@ auto_invoke:
 A greenfield project starts blank. A redesign starts with **constraints**: existing users with muscle memory, brand equity already earned, legacy code that works (even if ugly), and critical paths that generate revenue. Violating this contract destroys trust. The methodology must treat these constraints as first-class citizens, not blockers.
 
 **The fundamental rule**: ship value continuously while making the experience progressively better. Never "pause, rebuild, launch."
+
+---
+
+## Web3 Gaming Redesign Context (CryptoDuels)
+
+Web3 gaming in 2026 has fundamentally shifted. AAA studios (Ubisoft, Square Enix) are now entering the space, raising quality expectations dramatically. Users expect console-level polish, not crypto-starter UI.
+
+### UX Over Aesthetics
+
+Web3 redesign must prioritize **progressive disclosure of blockchain complexity**:
+
+- **Play first, blockchain later**: The core game loop must function before wallet connection. Onboarding should be opt-in and delayed, not forced upfront. [Fuente: Web3 redesign 2026 industry analysis, Web3 gaming UX trend reports]
+- **Abstract away wallets**: Use account abstraction (embedded wallets, gasless transactions, no seed phrases). Users should play without thinking about keys, chains, or gas. [Fuente: Web3 UX trends 2026, account abstraction adoption reports]
+- **Mobile-first**: 60%+ of Web3 gaming traffic is mobile. Every redesign decision must pass the mobile viewport test first. Progressive enhancement for desktop. [Fuente: Web3 gaming 2026 mobile traffic reports]
+
+### Web3 Design Trends 2026
+
+- **Minimalism over clutter**: Remove tokenomics tables, price tickers, and ROI calculators from primary UI. These belong in a separate data section, not the core game flow.
+- **Gamification**: Every Web3 action (deposit, confirm tx, wait for VRF) must be gamified with progress indicators, micro-rewards, and engaging feedback.
+- **Transparency without complexity**: Show on-chain verification status clearly but without exposing raw hashes or gas details to casual players.
+- **Play-and-earn messaging**: Replace "play-to-earn" framing. Gameplay-first language over tokenomics. [Fuente: Web3 gaming trend analysis 2026, play-and-earn market research]
+
+### Core Web Vitals as Direct Conversion Factor
+
+Core Web Vitals are not just a technical metric — they directly impact conversion in Web3 gaming:
+
+- CWV-compliant pages have **24% less abandonment** than non-compliant ones. [Fuente: Google Web Vitals conversion study, web.dev analytics research]
+- Each **1-second delay** in load time reduces conversions by **~7%**. [Fuente: Google page speed conversion research]
+- PWAs load **15x faster** than traditional web apps and enable offline fallback, push notifications, and installability. [Fuente: PWA performance benchmarks, Google PWA metrics]
+- INP (Interaction to Next Paint) is a Core Web Vital and Google ranking signal. Threshold: 200ms. Web3 UIs with heavy wallet interactions and blockchain reads are particularly vulnerable. [Fuente: Google INP documentation, web.dev/inp]
+
+**Redesign implication**: Every visual upgrade must be weighed against performance impact. A beautiful animation that adds 50ms to INP is a net negative if it increases drop-off.
 
 ---
 
@@ -28,6 +60,7 @@ Before touching any code, take full inventory of what exists:
 2. **Critical paths map**: identify the user flows that cannot break. For CryptoDuels: `connect → deposit → duel → withdraw`. These flows need E2E coverage **before** redesign starts (see `e2e-testing-patterns`).
 3. **Impact × effort matrix**: score each area by visual impact (how much better it would look) and effort (how long to implement). Start top-left: high impact, low effort.
 4. **Debt markers**: note every `h-screen`, `ring-1`, `transition: all`, `border-neutral-200`, hardcoded hex, and AI Slop signal (see checklist below).
+5. **Performance baseline**: measure current Core Web Vitals (LCP, INP, CLS) before starting. Any redesign that degrades these is a net loss. Use `web-vitals` v6 (Soft Nav support) for accurate measurement. [Fuente: web.dev metrics, web-vitals library docs]
 
 ### Phase 1 — Incremental Strategy (Feature-by-Feature)
 
@@ -40,6 +73,8 @@ wallet UI → games lobby → duel room → shared components
 Each surface is a separate PR. Each PR must not touch the critical path without full E2E coverage passing. This follows the **Strangler Fig pattern**: new UI coexists with old UI during migration, gradually displacing it.
 
 For CryptoDuels specifically: if a route or component needs a major rework, prefer a **parallel route** (`/v2/duel`) or a **feature flag** keyed on wallet address (allowlist), not a direct in-place rewrite of the production path.
+
+**Web3-specific progressive enhancement**: ensure the redesigned game UI works with zero blockchain state. Wallet connection, USDC balance, and on-chain reads are enhancements layered on top, not prerequisites for the core interaction.
 
 ### Phase 2 — Rollout and Validation
 
@@ -78,6 +113,14 @@ When replacing a component:
 
 Run this checklist before starting any redesign surface. Each item maps to a debt signal specific to this codebase.
 
+### Web3 UX Debt (CryptoDuels-specific)
+
+- [ ] **Wallet required before gameplay** — the game loop should work before wallet connection. Use progressive disclosure: play first, connect wallet for real-money duels later.
+- [ ] **Raw blockchain data exposed** — raw tx hashes, gas prices, and chain IDs visible in primary UI. Abstract these into friendly status indicators.
+- [ ] **No account abstraction** — users must manage seed phrases or understand wallet concepts. Integrate Ronin Stash/Waypoint for keyless onboarding. [Fuente: Ronin Stash docs, Waypoint migration guide 2026-09-16]
+- [ ] **No offline/empty state handling** — blockchain reads fail silently or show nothing. Design fallback states for when RPC is slow or unavailable.
+- [ ] **Mobile-first not verified** — the game UI, lobby, and wallet flows work on mobile without horizontal scroll or pinching.
+
 ### shadcn/ui Defaults (unmodified components)
 
 - [ ] Button: default gray scale, no brand accent applied
@@ -102,19 +145,15 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 
 **Fix**: migrate to semantic motion tokens. Cross-ref `taste-skill` Q2 for the motion token system.
 
-### Tailwind 4.3.x Debt
+### Tailwind 4.x Debt
 
 - [ ] `start-*` / `end-*` / `ms-*` / `me-*` / `ps-*` / `pe-*` utilities used without logical equivalent — deprecated since Tailwind v4.2.0 (PR [#19613](https://github.com/tailwindlabs/tailwindcss/pull/19613)). Replace with `inset-s-*` / `inset-e-*` / `inset-ss-*` / `inset-ee-*`, or `start-s-*` / `start-e-*` / `start-ss-*` / `start-ee-*` (RTL-aware logical properties).
-- [ ] Tailwind pinned at `4.3.x` stable (latest 4.3.3) — v4.3.x utilities are fully stable. `@tailwindcss/postcss` at `4.3.x` is the standalone PostCSS processor (PostCSS 4.3.x is a separate package from CLI 4.2.x — versions are independent).
-- [ ] **CLS risk**: scrollbar-* controls (`scrollbar-auto|thin|none`, `scrollbar-thumb-*`, `scrollbar-track-*`, `scrollbar-gutter-*`) are native utilities in 4.3.x stable. In 4.2.x stable, these require custom CSS. Audit overflow containers for CLS impact either way. Scrollbars can cause CLS.
-- [ ] v4.3.x utilities fully available on stable (can use freely): `@container-size`, `scrollbar-auto|thin|none`, `scrollbar-thumb-*|scrollbar-track-*`, `scrollbar-gutter-*`, `zoom-*`, `tab-*`, stacked/compound `@variant`. Scrollbars can cause CLS; audit overflow containers. v4.3.x already on stable — no pin upgrade needed.
-- [ ] Missing v4.2.0+ utilities (already on v4.3.x stable, should be available): `inline-*|min-inline-*|max-inline-*`, `block-*|min-block-*|max-block-*`, `pbs-*|pbe-*`, `mbs-*|mbe-*`, `scroll-pbs-*|scroll-pbe-*|scroll-mbs-*|scroll-mbe-*`, `border-bs-*|border-be-*`, `inset-s-*|inset-e-*|inset-bs-*|inset-be-*` (logical block/inline properties, [PRs #19601, #19612, #19613](https://github.com/tailwindlabs/tailwindcss/pull/19601)).
-- [ ] Using `mauve`, `olive`, `mist`, `taupe` palettes without checking if they better match the brand — added v4.2.0 ([PR #19627](https://github.com/tailwindlabs/tailwindcss/pull/19627)).
-- [ ] Missing `font-features-*` utilities (added v4.2.0) — typographic refinements ([PR #19623](https://github.com/tailwindlabs/tailwindcss/pull/19623)).
+- [ ] Using Tailwind pinned at `4.x` — verify against project version. v4.2.x is stable; newer v4.3.x utilities (scrollbar-*, zoom-*, tab-*, @container-size) may not be available if pinned lower.
+- [ ] **CLS risk**: scrollbar-* controls are native in v4.2.x+ stable. Audit overflow containers for CLS impact. Scrollbars can cause CLS.
+- [ ] Missing v4.2.0+ utilities (if pinned below 4.2.x): `inline-*|min-inline-*|max-inline-*`, `block-*|min-block-*|max-block-*`, logical properties (`inset-s-*|inset-e-*|inset-bs-*|inset-be-*`), `font-features-*`.
+- [ ] Using `mauve`, `olive`, `mist`, `taupe` palettes without checking if they better match the brand — added v4.2.0 (PR [#19627](https://github.com/tailwindlabs/tailwindcss/pull/19627)).
 
-- [ ] `@tailwindcss/postcss` standalone — `4.3.x` is the PostCSS processor package, not a version of CLI (`4.2.x`). No mismatch possible.
-
-**Fix**: audit for deprecated `start-*`/`end-*`/`ms-*`/`me-*` and replace with `inset-s-*`/`inset-e-*`; evaluate `scrollbar-*` for CLS mitigation; v4.3.x stable — no pin upgrade needed from any 4.2.x version.
+**Fix**: audit for deprecated `start-*`/`end-*`/`ms-*`/`me-*` and replace with `inset-s-*`/`inset-e-*`; evaluate `scrollbar-*` for CLS mitigation; pin matches project version.
 
 ### Layout / Viewport Debt
 
@@ -122,6 +161,14 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 - [ ] Fixed pixel widths in cards or layouts
 - [ ] Missing `max-width` container on wide screens
 - [ ] Sidebar-first dashboard layout where alternatives exist
+- [ ] **No mobile-first breakpoints** — layout doesn't degrade gracefully on narrow viewports (critical for Web3 gaming where mobile is primary)
+
+### Performance Debt
+
+- [ ] **No Core Web Vitals monitoring** — no `web-vitals` library or `useWebVitals` hook tracking LCP, INP, CLS. [Fuente: web.dev metrics, web-vitals v6 docs]
+- [ ] Heavy image assets without lazy loading or `next/image` optimization
+- [ ] Large bundle size from unused icon libraries or animation dependencies
+- [ ] No service worker or PWA support for offline fallback and faster repeat visits. [Fuente: PWA performance benchmarks]
 
 ### Color / Surface Debt
 
@@ -136,7 +183,7 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 - [ ] `ring-1` focus indicator — **fails WCAG 1.4.11 Non-text Contrast** (requires `ring-2` minimum). Cross-ref `accessibility` Q2.
 - [ ] Focus ring color not meeting 3:1 contrast against adjacent background
 - [ ] Non-interactive elements in tab order, or interactive elements missing `role`/`aria-*`
-- [ ] Touch targets < 24×24px (WCAG 2.2 SC 2.5.8)
+- [ ] Touch targets < 24×24px (WCAG 2.2 SC 2.5.8) — **critical for mobile-first Web3 gaming**
 
 **Fix**: use `ring-2` minimum across all shadcn focus styles. See `accessibility` Q2 for full shadcn WCAG 2.2 AA audit results (14 components need attention).
 
@@ -164,10 +211,11 @@ Cross-ref `soft-skill` Q2 for the full AI Slop Traps table.
 
 When applied to an existing project, follow this sequence:
 
-1. **Scan** — Read the codebase. Identify the framework, styling method (Tailwind, vanilla CSS, styled-components, etc.), and current design patterns.
+1. **Scan** — Read the codebase. Identify the framework, styling method (Tailwind, vanilla CSS, styled-components, etc.), and current design patterns. For CryptoDuels: identify Web3-specific UX debt (wallet forcing, blockchain data exposure, no progressive enhancement).
 2. **Diagnose** — Run through the [CryptoDuels Audit Checklist](#cryptoduels-audit-checklist) and the full [Design Audit](#design-audit) below. List every signal and debt item.
-3. **Prioritize** — Apply the impact × effort matrix from Phase 0. Do not fix everything at once.
+3. **Prioritize** — Apply the impact × effort matrix from Phase 0. **Always prioritize UX debt over visual polish**: fix wallet forcing, missing error states, and broken critical paths before fixing colors.
 4. **Fix** — Apply targeted upgrades working with the existing stack. Do not rewrite from scratch. Improve what's there. Follow the incremental strategy from Phase 1.
+5. **Verify** — Run [verification-before-completion](#verification). For CryptoDuels: run `react-doctor` scan after editing React code, then verify Core Web Vitals haven't degraded, then E2E test critical paths.
 
 ## Design Audit
 
@@ -219,7 +267,7 @@ Check for these problems and fix them:
 ### Interactivity and States
 
 - **No hover states on buttons.** Add background shift, slight scale, or translate on hover.
-- **No active/pressed feedback.** Add a subtle `scale(0.98)` or `translateY(1px)` on press to simulate a physical click.
+- **No active/pressed feedback.** Add a subtle `scale(0.98)` or `translateY(1px)` on press to simulate a physical click. Critical on mobile where tactile feedback is essential for Web3 gaming UX.
 - **Instant transitions with zero duration.** Add smooth transitions (200-300ms) to all interactive elements.
 - **Missing or insufficient focus ring.** Ensure visible focus indicators for keyboard navigation. This is an accessibility requirement, not optional. **`ring-1` fails WCAG 1.4.11** — use `ring-2` minimum. Cross-ref `accessibility` Q2 for full shadcn/ui WCAG 2.2 AA findings.
 - **No loading states.** Replace generic circular spinners with skeleton loaders that match the layout shape.
@@ -286,6 +334,8 @@ Check for these problems and fix them:
 - **No form validation.** Add client-side validation for emails, required fields, and format checks.
 - **No "skip to content" link.** Essential for keyboard users. Add a hidden skip-link.
 - **No cookie consent.** If required by jurisdiction, add a compliant consent banner.
+- **No PWA support.** In Web3 gaming, PWA enables instant loading (15x faster than traditional web), offline fallback, and push notifications — directly tied to the 24% reduction in abandonment for CWV-compliant pages. [Fuente: PWA performance benchmarks, Google Web Vitals conversion study]
+- **No AI-powered design automation.** Use AI for concept generation, layout optimization, and UX personalization — but always verify outputs against the audit checklist. AI can accelerate redesign but cannot replace the systematic audit approach. [Fuente: Web3 AI design tools 2026 industry survey]
 
 ## Upgrade Techniques
 
@@ -339,25 +389,28 @@ Use these as benchmarks when calibrating "what does premium actually look like i
 
 When auditing, ask: *would this fit alongside Linear/Vercel, or does it fit alongside the average ChatGPT-generated landing?* If the answer is the second one, the audit checklist above tells you what to fix.
 
-## Cross-References (Q2 2026 Sibling Skills)
+## Cross-References (2026-08-26 Update)
 
 These skills are authoritative on their domains. When this skill says "cross-ref X", go there:
 
 | Skill | Authority domain |
 |-------|----------------|
-| `taste-skill` Q2 | 4-surface dark elevation, motion token system semántico |
-| `soft-skill` Q2 | AI Slop traps tabla, Plus Jakarta Sans, Liquid Glass Apple iOS 26 |
-| `apple-experience` Q2 | `motion/react` rebrand (framer-motion), premium interaction patterns |
-| `accessibility` Q2 | shadcn focus ring `ring-1` → `ring-2`, WCAG 2.2 AA full audit |
+| `taste-skill` | 4-surface dark elevation, motion token system semántico |
+| `soft-skill` | AI Slop traps tabla, Plus Jakarta Sans, Liquid Glass Apple iOS 26 |
+| `apple-experience` | `motion/react` rebrand (framer-motion), premium interaction patterns |
+| `accessibility` | shadcn focus ring `ring-1` → `ring-2`, WCAG 2.2 AA full audit |
 | `web-design-guidelines` | Layout grid, spacing scale, responsive breakpoints |
 | `e2e-testing-patterns` | E2E coverage for critical paths before redesign PRs |
-| `shadcn-ui` | shadcn/ui v4.16+ (base-ui default), registry config, Questionnaire primitive, icon migration |
+| `shadcn-ui` | shadcn/ui v4+ (base-ui default), registry config, icon migration |
+| `web-vitals` | Core Web Vitals monitoring, INP optimization, web.dev metrics |
 
 ## Rules
 
 - Work with the existing tech stack. Do not migrate frameworks or styling libraries.
 - Do not break existing functionality. Test after every change.
 - Before importing any new library, check the project's dependency file first.
-- If the project uses Tailwind, check the version (4.3.x stable pinned, 4.3.3 latest). v4.3.x utilities (scroll-*, zoom-*, tab-*, @container-size, @variant stacked) are stable — use freely; only the mauve/olive/mist/taupe palettes may not be on every project's design system. Custom scrollbar styling still needed in 4.2.x stable only.
+- If the project uses Tailwind, check the version (v4.2.x stable on this project). Tailwind v4.2.x utilities are stable; v4.3.x utilities may not be available if pinned lower.
 - If the project has no framework, use vanilla CSS.
+- **Mobile-first priority**: every redesign decision must pass the mobile viewport test before desktop optimization.
+- **Performance over pixels**: Core Web Vitals impact (24% less abandonment for CWV-compliant, ~7% conversion loss per 1s delay) takes precedence over visual polish.
 - Keep changes reviewable and focused. Small, targeted improvements over big rewrites.

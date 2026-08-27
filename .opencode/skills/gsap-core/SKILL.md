@@ -123,6 +123,40 @@ tl.to(".a", { x: 100 }).to(".b", { y: 50 });
 
 > `resume()` continues without changing direction; `play()` always goes forward.
 
+### `easeReverse` — directional easing (3.15+)
+
+Replaces deprecated `yoyoEase`. Two modes:
+
+```javascript
+// Mode 1: true → same ease adapted for reverse direction
+gsap.to(".modal", {
+  y: -20,
+  duration: 0.4,
+  yoyo: true,
+  ease: "power2.out",
+  easeReverse: true,  // uses power2.in for reverse (auto-adapted)
+});
+
+// Mode 2: string → completely different ease for reverse
+gsap.to(".result-reveal", {
+  scale: 1.2,
+  duration: 0.5,
+  yoyo: true,
+  ease: "back.out(1.7)",
+  easeReverse: "sine.in",  // different ease for reverse direction
+});
+```
+
+Cascade from timeline defaults:
+
+```javascript
+const tl = gsap.timeline({
+  defaults: { ease: "power2.out", easeReverse: "power1.in" },
+});
+// All tweens inherit easeReverse unless overridden
+tl.to(".a", { x: 100 }).to(".b", { x: 100, easeReverse: "none" });
+```
+
 ```javascript
 tl.timeScale(0.5); // slow-motion; tl.timeScale(2) double speed
 ```

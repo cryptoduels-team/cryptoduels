@@ -23,7 +23,7 @@ describe('BDD Retry — Exponential Backoff with Decorrelated Jitter', () => {
         if (attempts < 3) throw new Error('transient');
         return 'ok';
       },
-      { maxRetries: 3, baseDelayMs: 1, maxDelayMs: 10 },
+      { maxRetries: 3, baseDelayMs: 1, maxDelayMs: 10, shouldRetry: () => true },
     );
     expect(result).toBe('ok');
     expect(attempts).toBe(3);
@@ -38,7 +38,7 @@ describe('BDD Retry — Exponential Backoff with Decorrelated Jitter', () => {
           attempts++;
           throw new Error('transient');
         },
-        { maxRetries: 3, baseDelayMs: 1, maxDelayMs: 10 },
+        { maxRetries: 3, baseDelayMs: 1, maxDelayMs: 10, shouldRetry: () => true },
       );
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
@@ -78,7 +78,7 @@ describe('BDD Retry — Exponential Backoff with Decorrelated Jitter', () => {
         async () => {
           attempts++;
           await new Promise((resolve) => setTimeout(resolve, 50));
-          throw new Error('transient');
+          throw new Error('timeout');
         },
         { maxRetries: 3, baseDelayMs: 100, signal: controller.signal },
       );
@@ -97,7 +97,7 @@ describe('BDD Retry — Exponential Backoff with Decorrelated Jitter', () => {
       await withRetry(
         async () => {
           attempts++;
-          throw new Error('transient');
+          throw new Error('timeout');
         },
         { maxRetries: 5, baseDelayMs: 100, maxDelayMs: 200 },
       );

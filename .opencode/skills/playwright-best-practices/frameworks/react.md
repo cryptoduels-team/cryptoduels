@@ -376,7 +376,7 @@ test.describe('error boundary', () => {
 
 ```typescript
 // playwright-ct.config.ts
-import { defineConfig, devices } from '@playwright/experimental-ct-react';
+import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/components',
@@ -393,7 +393,7 @@ export default defineConfig({
 
 ```typescript
 // tests/components/Stepper.ct.ts
-import { test, expect } from '@playwright/experimental-ct-react';
+import { test, expect } from '@playwright/test';
 import Stepper from '../../src/components/Stepper';
 
 test('increments on click', async ({ mount }) => {
@@ -514,7 +514,7 @@ test('no unmounted state warnings', async ({ page }) => {
 | Don't | Problem | Do Instead |
 |---|---|---|
 | `page.evaluate(() => store.getState())` | Couples tests to implementation | Assert on UI: `expect(badge).toHaveText('3')` |
-| Import components in E2E tests | E2E runs in Node, not browser | Use `@playwright/experimental-ct-react` for components |
+| Import components in E2E tests | E2E runs in Node, not browser | Use `@playwright/test` stable component testing with `mount()` fixture |
 | `page.waitForTimeout(500)` after state changes | Timing varies across machines | `expect(locator).toHaveText('value')` auto-retries |
 | `page.locator('.MuiButton-root')` | Class names change between versions | `page.getByRole('button', { name: 'Submit' })` |
 | Test every component with CT | Overhead for simple components | CT for complex widgets, unit tests for logic, E2E for flows |

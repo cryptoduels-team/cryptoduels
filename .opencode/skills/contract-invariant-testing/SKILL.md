@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-08-26** — Medusa v1.x confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente). Foundry v1.7.1 (immutable release): `--fuzz-seed` efectivo en `forge coverage` para CI reproducible (#14610), `preserve reverts under expectEmit` (#14619), reverter-address enforcement for CREATE frames (#14615), pipeline de release inmutable (#14496). Foundry v1.7.0 nightly 2026-07-28: `workers = auto` default (#15726), `assert_all = true` default (#12587), cheatcode `vm.getSelectors` (#15767), JSON array length (#15793), `symbolic explore stateful-invariant-paths` (#15591), `minimize broken invariant corpus` (#15867), `warn on bool invariant returns` (#15853). Foundry 2026-08-03: fuzz replay runs preserved (#15996), multi-profile library linking (#16000). Foundry nightly 2026-08 (continuous): `expectDelegateCall` cheatcode (#16192), SECP256k1 EC arithmetic (#16160), symbolic bounded arithmetic identities + saturating mul (#16200, #16171), unified campaign execution for fuzz — 2–3x faster (#15837), `forge cover` covers empty special functions (#16130), invariant revalidation cached (#16077), storage hooks stabilized (#16286). Foundry nightly 2026-08 (late): `expectRevert` match EVM errors (no solo custom errors) (#16294). Hardhat 3.12.0: `--grep-exclude` flag (#8442), empty stack trace fix for Solidity test failures (-vvv) (#8472), invariant assertion stack trace fix (#8472). forge-std v1.16.2: Vm interface cheatcodes actualizados (#872, #883). Pin foundryup releases en CI con `foundryup --version <tag>` para determinismo. Slither 0.11.6: soporte Solc 0.8.35 + ERC7201 comptime builtin (#3015).
+> **Verificado: 2026-08-26** — Medusa v1.x confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente). Foundry v1.7.1 (immutable release): `--fuzz-seed` efectivo en `forge coverage` para CI reproducible (#14610), `preserve reverts under expectEmit` (#14619), reverter-address enforcement for CREATE frames (#14615), pipeline de release inmutable (#14496). Foundry v1.7.0 nightly 2026-07-28: `workers = auto` default (#15726), `assert_all = true` default (#12587), cheatcode `vm.getSelectors` (#15767), JSON array length (#15793), `symbolic explore stateful-invariant-paths` (#15591), `minimize broken invariant corpus` (#15867), `warn on bool invariant returns` (#15853). Foundry 2026-08-03: fuzz replay runs preserved (#15996), multi-profile library linking (#16000). Foundry nightly 2026-08 (continuous): `expectDelegateCall` cheatcode (#16192), SECP256k1 EC arithmetic (#16160), symbolic bounded arithmetic identities + saturating mul (#16200, #16171), unified campaign execution for fuzz — 2–3x faster (#15837), `forge cover` covers empty special functions (#16130), invariant revalidation cached (#16077), storage hooks stabilized (#16286). Foundry nightly 2026-08 (late): `expectRevert` match EVM errors (no solo custom errors) (#16294). Hardhat 3.12.0: `--grep-exclude` flag (#8442), empty stack trace fix for Solidity test failures (-vvv) (#8472), invariant assertion stack trace fix (#8472). forge-std v1.16.2: Vm interface cheatcodes actualizados (#872, #883). Pin foundryup releases en CI con `foundryup --version <tag>` para determinismo. Slither 0.11.6: soporte Solc 0.8.35 + ERC7201 comptime builtin (#3015). Echidna v2.3.3: `excludeViewPure` (#1552), failure reason consistency (#1572), Foundry reproducers con events (#1550), corpus distribuido entre workers (#1565/#1583), ANSI escape disabled (#1567), TLS/Alchemy fix (#1581), hevm update con RPC retries backoff + `expectRevert` family + console.log support + Panic source location + CREATE2 prank fix + enum ABI parsing + lenient string decoding. Breaking v2.3.0: Etheno, gas estimation, concolic execution removidos. Agents-preview: MCP server con status/target/show_coverage/inject_fuzz_transactions.
 
 ## Context Economy
 
@@ -276,17 +276,27 @@ Echidna (Trail of Bits) is a property-based fuzzer written in Haskell with cover
 - Long multi-week campaigns (e.g., Badger DAO eBTC style) where Echidna's mature shrinking is more reliable than Medusa's incipient sequence shrinking — run both in parallel rather than pure-replacing
 - Last meaningful release tracked: `2.3.3` (Aug 2026 — RPC retry improvements, Foundry reproducers)
 
-### Echidna v2.3.3 — Latest Changes
+### Echidna v2.3.3 — Latest Release (2026-07-27)
 
-Echidna v2.3.3 latest release. Key changes:
+Full changelog: [v2.3.2...v2.3.3](https://github.com/crytic/echidna/compare/v2.3.2...v2.3.3)
 
-| Change | Impact CryptoDuels |
-|--------|-------------------|
-| **RPC retries with exponential backoff** (#1575) | Menos false negatives contra Ronin RPC |
-| **Foundry console.log support** (#1575) | `console.log` output capturado en runs |
-| **Foundry reproducers con events** (#1550) | Reproducers validan eventos alongside state |
+| Change | PR | Impact CryptoDuels |
+|--------|-----|-------------------|
+| **`excludeViewPure` option** — skip testing view/pure functions in property mode, except those with the `test` prefix | [#1552](https://github.com/crytic/echidna/pull/1552) | **CRITICAL**: evita falsos positivos en propiedades view/pure que no son relevantes para invariants de estado. Configurar `excludeViewPure: true` en `echidna.yaml` para property mode. |
+| **Consistent failure reason reporting** — failure reason (revert, property false, etc.) reported consistently across text, JSON, and UI outputs, including when no transactions needed to reproduce | [#1572](https://github.com/crytic/echidna/pull/1572) | Mejora la legibilidad de logs de invariant failures en CI. |
+| **Foundry reproducers con events** — generated for assertion failures that emit events | [#1550](https://github.com/crytic/echidna/pull/1550) | Reproducers validan eventos alongside state — útil para Invariant 4 (VRF idempotency). |
+| **Corpus distributed evenly across workers** + divide-by-zero fix for `workers: 0` | [#1565](https://github.com/crytic/echidna/pull/1565), [#1583](https://github.com/crytic/echidna/pull/1583) | Mejor distribución de corpus en multi-worker. |
+| **ANSI escape disabled when output not TTY** — readable logs when redirected to file | [#1567](https://github.com/crytic/echidna/pull/1567) | Logs CI limpios sin escape codes. |
+| **TLS/Alchemy fix** — certificate compression support via `tls` bump to 2.2.2 | [#1581](https://github.com/crytic/echidna/pull/1581) | Fix TLS handshake failures con RPC providers que usan certificate compression. |
+| **hevm update** — RPC retries with exponential backoff, `expectRevert` family support, `assertApproxEqAbs/Rel` cheatcodes, `console.log` support, Panic source location, CREATE2 prank fix, enum ABI parsing, lenient string decoding | [#1575](https://github.com/crytic/echidna/pull/1575), [#1580](https://github.com/crytic/echidna/pull/1580) | Menos false negatives contra Ronin RPC (backoff en HTTP 429). `console.log` interceptado en traces. |
+| **Deploying to precompile addresses rejected** | [#1585](https://github.com/crytic/echidna/pull/1585) | Error explícito en vez de comportamiento silencioso. |
+| **Two memory leaks fixed** (constants dict, campaign event queue) | [#1577](https://github.com/crytic/echidna/pull/1577), [#1587](https://github.com/crytic/echidna/pull/1587) | Estabilidad en campañas largas. |
+| **UI event listener started before workers** — early events no longer missed | [#1563](https://github.com/crytic/echidna/pull/1563) | Mejora UI experience. |
+| **CMake 4.3+ libff header fix** | [#1573](https://github.com/crytic/echidna/pull/1573) | Build fix. |
 
-**v2.3.0 breaking:** Etheno, gas estimation, y concolic execution removidos — no afecta CryptoDuels (nunca los usamos). **v2.3.3:** solo bug fixes.
+**v2.3.0 breaking (2025-12-15):** Etheno integration, gas estimation (`--estimateGas`), and concolic execution (`--symExecConcolic`) removed. None affect CryptoDuels (never used). [Full changelog](https://github.com/crytic/echidna/releases/tag/v2.3.0).
+
+**v2.3.2-agents-preview-1 (2026-01-20):** Experimental agent-based fuzzing with MCP server. Workers are now collaborative agents that can receive commands, reason about campaign state, and guide fuzzing. MCP commands: `status()`, `target()`, `reload_corpus()`, `dump_lcov()`, `inject_fuzz_transactions(string)`, `clear_fuzz_priorities()`, `show_coverage(string)`. Requires `--format text --server 3000`. [Release](https://github.com/crytic/echidna/releases/tag/v2.3.2-agents-preview-1).
 
 **Property naming:** `echidna_` prefix, no arguments, returns `bool`.
 
@@ -300,9 +310,10 @@ testLimit: 100000             # total property evaluations
 seqLen: 100                   # calls per sequence
 corpusDir: "echidna-corpus"   # coverage-guided replay
 coverage: true
+excludeViewPure: true         # v2.3.3+ — skip view/pure in property mode
 ```
 
-Echidna also supports `foundry` test mode — runs `invariant_`-prefixed functions directly from Foundry test files.
+Echidna also supports `foundry` test mode — runs `invariant_`-prefixed functions directly from Foundry test files. Improved Foundry support since v2.3.2 (#1499): `IS_TEST` contracts get `setUp()` called in all modes, `foundry assertX` assertions supported, `forge-std` tests conditionally run based on solc version.
 
 ## 7b. Medusa (Successor — 2026 Standard)
 
@@ -341,7 +352,7 @@ Full `check_*` examples and pre-deploy CI workflow in `references/medusa-halmos.
 | **Foundry `forge symbolic`** | Symbolic stateful invariant paths (experimental) | **Complement** — precision-loss in invariants 1+3 |
 | **Medusa** | Parallel coverage-guided fuzzing, deeper campaigns | **Audit gate** — overnight/CI campaigns, replaces Echidna |
 | **Halmos** | Symbolic execution, proves bug absence | **Pre-audit gate** — invariant 3 (fee math precision), stateless properties |
-| Echidna `2.3.3` | Mature Haskell engine, `dappfoundry` mode, RPC retries, Foundry reproducers | Optional — only if pipeline already integrated; v2.3.3 latest with bug fixes (#1575) |
+| Echidna `2.3.3` | Mature Haskell engine, `dappfoundry` mode, RPC retries, Foundry reproducers, `excludeViewPure` | Optional — only if pipeline already integrated; v2.3.3 latest with full changelog (#1552/#1572/#1550/#1575) |
 | Certora | Industrial formal verification | Out of scope for solo MVP (commercial license, hours of setup per spec) |
 | **Recon / create-chimera-app** | Unified scaffold + VS Code extension running Foundry+Echidna+Medusa+Halmos in parallel | **Recommended starter** for new invariant repos — zero config wiring |
 
@@ -744,7 +755,6 @@ Para CryptoDuels:
 OpenZeppelin v5.6.0+ añadió `SafeERC20.tryGetDecimals()` para obtener decimals de tokens no verificados ([#6482](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6482)). Para invariant tests con USDC verificado en Ronin no aplica (decimals=6 conocido), pero para tests reutilizables con tokens cross-chain, preferir `tryGetDecimals()` sobre `IERC20Metadata(address(token)).decimals()` para evitar revert en tokens sin decimals.
 
 ---
-
 ## 13. Reference Map
 
 | Topic | Resource |
@@ -775,8 +785,9 @@ OpenZeppelin v5.6.0+ añadió `SafeERC20.tryGetDecimals()` para obtener decimals
 | **Breaking: unresolved imports fail compile (#12848)** | https://github.com/foundry-rs/foundry/pull/12848 |
 | **copyStorage/setArbitraryStorage unsafe (v1.7.1)** | https://github.com/foundry-rs/foundry/pull/13882 |
 | **Osaka hardfork default (#13112)** | https://github.com/foundry-rs/foundry/pull/13112 |
-| **Echidna v2.3.3 release (RPC retries, console.log)** | https://github.com/crytic/echidna/releases/tag/v2.3.3 |
-| **Echidna v2.3.3: RPC retries (#1575)** | https://github.com/crytic/echidna/pull/1575 |
+| **Echidna v2.3.3 release (full changelog)** | https://github.com/crytic/echidna/releases/tag/v2.3.3 |
+| **Echidna v2.3.3: excludeViewPure (#1552)** | https://github.com/crytic/echidna/pull/1552 |
+| **Echidna v2.3.3: failure reason consistency (#1572)** | https://github.com/crytic/echidna/pull/1572 |
 | **Echidna v2.3.3: Foundry reproducers (#1550)** | https://github.com/crytic/echidna/pull/1550 |
 | **v1.7.1: expectRevert CREATE frames fixed (#14615)** | https://github.com/foundry-rs/foundry/pull/14615 |
 | Foundry v1.7.1 immutable release pipeline (#14496) | https://github.com/foundry-rs/foundry/pull/14496 |
@@ -795,3 +806,10 @@ OpenZeppelin v5.6.0+ añadió `SafeERC20.tryGetDecimals()` para obtener decimals
 | **Foundry nightly 2026-08: storage hooks stabilized (#16286)** | https://github.com/foundry-rs/foundry/pull/16286 |
 | **Foundry nightly 2026-08: expectRevert match EVM errors (#16294)** | https://github.com/foundry-rs/foundry/pull/16294 |
 | **forge-std v1.16.2: Vm interface cheatcodes (#872, #883)** | https://github.com/foundry-rs/forge-std/pull/872 |
+| **Echidna v2.3.3: corpus workers (#1565, #1583)** | https://github.com/crytic/echidna/pull/1565 |
+| **Echidna v2.3.3: TLS/Alchemy fix (#1581)** | https://github.com/crytic/echidna/pull/1581 |
+| **Echidna v2.3.3: hevm update (#1575, #1580)** | https://github.com/crytic/echidna/pull/1575 |
+| **Echidna v2.3.0 breaking (Etheno/gas/concolic removed)** | https://github.com/crytic/echidna/releases/tag/v2.3.0 |
+| **Echidna v2.3.2-agents-preview-1 (MCP server)** | https://github.com/crytic/echidna/releases/tag/v2.3.2-agents-preview-1 |
+| **Echidna v2.3.2: Foundry support improved (#1499)** | https://github.com/crytic/echidna/pull/1499 |
+| **forge-std v1.16.1: error→err (#854)** | https://github.com/foundry-rs/forge-std/pull/854 |

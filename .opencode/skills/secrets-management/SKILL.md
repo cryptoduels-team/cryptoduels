@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Secrets Management
 
-> Verificado: 2026-08-18. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-08-11 (secret scanning coverage updates, Aug 7). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
+> Verificado: 2026-08-25. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-08-18 (credential revocation by token type, Aug 18). Verificacion previa 2026-08-11 (secret scanning coverage updates, Aug 7). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
 
 Secure secrets management practices for CI/CD pipelines, Vercel deployments, and Next.js applications.
 
@@ -278,6 +278,36 @@ GitHub Actions OIDC permite emitir tokens de corta duracion (~5 min) firmados po
 
 > Ver `github-actions-templates` skill para workflow patterns con OIDC + AWS/GCP/Azure (cuando aplique).
 > En CryptoDuels actualmente CI esta pospuesto (ver `project_ci_postponed.md` en memoria), pero al reactivar: OIDC sobre static secrets cuando integremos cloud providers.
+
+### Revocacion selectiva por tipo de token (Aug 18, 2026 — NUEVO)
+
+GitHub ahora permite revocar credenciales **por tipo de token** en lugar de todas a la vez:
+
+- **Enterprise**: revocar todos los tokens de un tipo especifico (PAT, SSH keys, OAuth app tokens, GitHub App user access tokens)
+- **Organization-level parity**: mismo control ahora disponible a nivel organization (UI + REST API)
+- **Auditoria**: todas las acciones se registran en audit log con notificacion por email
+
+**Para incidentes en CryptoDuels:**
+
+Si se detecta compromiso de un PAT de un usuario (o de una cuenta con acceso al repo):
+
+1. **No revocar TODO** — solo revocar el tipo comprometido (PAT) para esa cuenta
+2. SSH keys, OAuth tokens y GitHub App tokens quedan intactos
+3. Reduces blast radius drasticamente
+
+> Comando manual: GitHub > Settings > Security > Credentials > revoke tokens by type.
+> API: organization REST endpoint `POST /orgs/{org}/credential-revocations` (revocacion de tipo unico por organization).
+
+**Regla de incident response:**
+
+| Tipo de compromiso | Revocar | No revocar |
+|---|---|---|
+| PAT comprometido de un dev | Solo PATs de esa cuenta | SSH keys, OAuth apps, GitHub Apps |
+| GitHub App compromised | Solo el GitHub App token | PATs de usuarios, SSH keys |
+| OAuth app comprometido | Solo OAuth tokens de esa app | PATs, SSH keys, GitHub Apps |
+| Cuenta comprometida (full) | Todo (kill switch) | — |
+
+> Fuente: [Credential revocation and deauthorization by token type](https://github.blog/changelog/2026-08-18-credential-revocation-and-deauthorization-by-token-type/) — Aug 18, 2026.
 
 ## Best Practices
 
@@ -737,4 +767,4 @@ Despues de un `pnpm up` o update de dependencias en `devDependencies`:
 | Variables de entorno en monorepo Turborepo | `turborepo-monorepo` |
 | Deployment en Railway (OPERATOR_PRIVATE_KEY) | `railway-general-knowledge` |
 
-> Verificado: 2026-08-11 — Fuentes: github.blog/changelog/2026/08/11-secret-scanning-coverage-updates (Aug 7), github.blog/changelog/2026/08/04-customize-code-scanning-default-setup (Aug 4), github.blog/changelog/2026/07/28-npm-publish-time-malware-scanning (Jul 28), github.blog/changelog/2026/07/28-github-actions-holds-malicious-workflows (Jul 28), blog.trufflesecurity.com/rubygems-cache-vulnerability (Jul 17), blog.trufflesecurity.com/dockerhub-pat-gitlab-ci-artifact (Jul 17), github.blog/changelog/2026/07/14-dependabot-version-updates-default-cooldown (Jul 14), github.blog/changelog/2026/07/10-agentic-autofix-code-scanning (Jul 10), github.blog/changelog/2026/07/14-code-scanning-ai-security-detections (Jul 14), github.blog/changelog/2026/07/13-create-and-manage-secret-scanning-custom-patterns (Jul 13), github.blog/changelog/2026/07/08-npm-install-security-gat-bypass2fa (Jul 8), github.blog/changelog/2026/07/07-secret-scanning-extended-metadata (Jul 7), github.blog/changelog/2026/07/07-secret-scanning-multipart-validation (Jul 7), github.blog/changelog/2026/07/01-secret-scanning-public-monitoring (Jul 1), github.blog/changelog/2026/07/01-secret-scanning-asana-ibm-messagebird-validators (Jul 1), github.blog/changelog/2026/05/11-mini-shai-hulud (Wave 4), vercel.com/docs/environment-variables/sensitive-environment-variables (Jun 3), docs.github.com/actions/security/using-secrets-in-github-actions. Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
+> Verificado: 2026-08-25 — Fuentes: github.blog/changelog/2026-08-18-credential-revocation-and-deauthorization-by-token-type (Aug 18), github.blog/changelog/2026/08/11-secret-scanning-coverage-updates (Aug 7), github.blog/changelog/2026/08/04-customize-code-scanning-default-setup (Aug 4), github.blog/changelog/2026/07/28-npm-publish-time-malware-scanning (Jul 28), github.blog/changelog/2026/07/28-github-actions-holds-malicious-workflows (Jul 28), blog.trufflesecurity.com/rubygems-cache-vulnerability (Jul 17), blog.trufflesecurity.com/dockerhub-pat-gitlab-ci-artifact (Jul 17), github.blog/changelog/2026/07/14-dependabot-version-updates-default-cooldown (Jul 14), github.blog/changelog/2026/07/10-agentic-autofix-code-scanning (Jul 10), github.blog/changelog/2026/07/14-code-scanning-ai-security-detections (Jul 14), github.blog/changelog/2026/07/13-create-and-manage-secret-scanning-custom-patterns (Jul 13), github.blog/changelog/2026/07/08-npm-install-security-gat-bypass2fa (Jul 8), github.blog/changelog/2026/07/07-secret-scanning-extended-metadata (Jul 7), github.blog/changelog/2026/07/07-secret-scanning-multipart-validation (Jul 7), github.blog/changelog/2026/07/01-secret-scanning-public-monitoring (Jul 1), github.blog/changelog/2026/07/01-secret-scanning-asana-ibm-messagebird-validators (Jul 1), github.blog/changelog/2026/05/11-mini-shai-hulud (Wave 4), vercel.com/docs/environment-variables/sensitive-environment-variables (Jun 3), docs.github.com/actions/security/using-secrets-in-github-actions. Verificacion previa 2026-08-18 (credential revocation by token type, Aug 18). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).

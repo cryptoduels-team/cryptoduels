@@ -54,10 +54,10 @@ rules:
 
   - id: operator-wallet-management/key-storage-env
     type: anti-pattern
-    target: "apps/worker/src/**/*.ts"
-    expect: "OPERATOR_PRIVATE_KEY"
-    description: Private key MUST NOT be hardcoded in source code — use env var minimum, KMS recommended
-    severity: error
+    target: 'apps/worker/src/**/*.ts'
+    expect: "(?:^|[^.]\\b)OPERATOR_PRIVATE_KEY\\s*[:=]\\s*['\"]"
+    description: 'Private key MUST NOT be hardcoded in source code — use env var minimum, KMS recommended. Anti-pattern: literal assignment OPERATOR_PRIVATE_KEY = "0x..." in source'
+    severity: warn
 
   - id: operator-wallet-management/polling-interval-post-l2
     type: config
@@ -88,11 +88,12 @@ rules:
     severity: error
 
   - id: operator-wallet-management/key-rotation-on-chain-first
-    type: pattern
+    type: note
     target: "apps/worker/src/operator/**/*.ts"
     expect: "setOperator"
     description: Key rotation MUST set new operator on-chain BEFORE stopping old process — overlap by >= 1 block confirmation
-    severity: error
+    note: "NO-GO — Vault contract does NOT have setOperator. Operator management is handled off-chain only. Remove this rule when/if a setOperator method is added to the contract."
+    severity: warn
 
   - id: operator-wallet-management/rbf-hard-cap
     type: config

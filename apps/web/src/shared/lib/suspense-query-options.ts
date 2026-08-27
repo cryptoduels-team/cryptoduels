@@ -1,42 +1,37 @@
-import { type QueryFunction, type QueryKey, queryOptions } from '@tanstack/react-query';
-
-interface SuspenseQueryOptions {
-  staleTime?: number;
-  gcTime?: number;
-}
+import { type QueryFunctionContext, queryOptions } from '@tanstack/react-query';
+import { type StaleDomain, staleTimes } from './query-options';
 
 /**
- * Creates query options compatible with `useSuspenseQuery`.
+ * Creates query options compatible with both `useQuery` and `useSuspenseQuery`.
  *
- * Uses TanStack Query's `queryOptions()` factory for typed shared definitions
- * (v5.96 ESLint rule `prefer-query-options`). Does NOT include `enabled`
- * — `useSuspenseQuery` throws if `enabled: false`.
+ * Key difference from regular `queryOptions()`: does NOT include `enabled` field,
+ * which is incompatible with `useSuspenseQuery` (it throws if `enabled: false`).
  *
- * The `queryKey` is spread (copied) to prevent the caller from mutating
- * the original array.
+ * Use this factory when a query should always be available (duel detail, config)
+ * and the parent component provides Suspense + ErrorBoundary.
  *
  * @example
- * const duelOptions = createSuspenseQueryOptions(
- *   ["duels", "detail", duelId],
- *   () => fetchDuelStatus(duelId),
- * );
- * // In Client Component with Suspense boundary:
+ * const duelOptions = createSuspenseQueryOptions({
+ *   queryKey: ['duels', 'detail', duelId],
+ *   queryFn: () => fetchDuel(duelId),
+ *   domain: 'inDuel',
+ * });
+ *
+ * // In Client Component:
  * const { data } = useSuspenseQuery(duelOptions);
  *
- * @param queryKey - Cache key array (copied internally)
- * @param queryFn - Async function returning the query data
- * @param options.staleTime - Override default 5s staleTime
- * @param options.gcTime - Override default gcTime
+ * // In Server Component (prefetch):
+ * void queryClient.prefetchQuery(duelOptions);
  */
-export function createSuspenseQueryOptions<TData>(
-  queryKey: QueryKey,
-  queryFn: QueryFunction<TData, QueryKey>,
-  options?: SuspenseQueryOptions,
-) {
-  return queryOptions({
-    queryKey: [...queryKey],
-    queryFn,
-    staleTime: options?.staleTime ?? 5_000,
-    ...(options?.gcTime !== undefined ? { gcTime: options.gcTime } : {}),
+export function createSuspenseQueryOptions<TQueryFnData, TData = TQueryFnData>(params: {
+  queryKey: readonly unknown[];
+  queryFn: (context: QueryFunctionContext) => Promise<TQueryFnData>;
+  domain: StaleDomain;
+  staleTime?: number;
+}) {
+  return queryOptions<TQueryFnData, unknown, TData>({
+    queryKey: [...params.queryKey],
+    queryFn: params.queryFn,
+    staleTime: params.staleTime ?? staleTimes[params.domain],
   });
 }

@@ -8,6 +8,7 @@
  */
 
 import type { Redis } from 'ioredis';
+import { withJitter } from '../infra/jitter.js';
 
 const EVENT_SET_KEY = 'events:processed';
 const EVENT_TTL_SECONDS = 7 * 24 * 3600; // 7 days
@@ -31,6 +32,6 @@ export class RedisEventDedup {
   async markProcessed(txHash: string, logIndex: number): Promise<void> {
     const eventKey = `${txHash}:${logIndex}`;
     await this.redis.sadd(EVENT_SET_KEY, eventKey);
-    await this.redis.expire(EVENT_SET_KEY, EVENT_TTL_SECONDS);
+    await this.redis.expire(EVENT_SET_KEY, withJitter(EVENT_TTL_SECONDS));
   }
 }

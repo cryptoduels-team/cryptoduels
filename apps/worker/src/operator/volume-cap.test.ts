@@ -34,7 +34,8 @@ describe('VolumeCap', () => {
 
       const ttl = await redis.ttl(COUNTER_KEY);
       expect(ttl).toBeGreaterThan(0);
-      expect(ttl).toBeLessThanOrEqual(3600);
+      // withJitter adds 0-3s to the base 3600s TTL
+      expect(ttl).toBeLessThanOrEqual(3603);
     });
 
     it('allows transactions under the cap', async () => {

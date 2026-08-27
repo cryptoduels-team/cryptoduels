@@ -97,7 +97,7 @@ rules:
   - id: foundry-fuzz-testing/foundryup-pin
     type: pattern
     target: ".github/workflows/**/*.yml"
-    expect: 'foundryup.*--version.*foundry-v1\\.8\\.0|foundryup.*--version.*v1\\.8\\.0'
+expect: 'foundryup.*--version.*foundry-v1\\.8\\.0|foundryup.*--version.*v1\\.8\\.0'
     description: "CI must pin foundryup --version foundry-v1.8.0 for immutable release determinism (v1.8.0+)"
     severity: warn
 
@@ -143,7 +143,7 @@ rules:
     description: "VRF mock tests should use expectEmit with revert assertions — v1.7.1+ preserve reverts under expectEmit, use full event+state verification"
     severity: suggest
 
-  - id: foundry-fuzz-testing/expect-revert-evm-errors
+- id: foundry-fuzz-testing/expect-revert-evm-errors
     type: pattern
     target: "contracts/test/**/*.sol"
     expect: "expectRevert|vm\\.expectRevert"
@@ -169,6 +169,13 @@ rules:
     target: "contracts/test/**/*.sol"
     expect: "ffi.*uint256|ffi.*bytes32|ffi.*address"
     description: "Foundry 1.8.0+: ffi cheatcode now returns typed outputs. Prefer typed assertions over string parsing for external script calls."
+    severity: suggest
+
+  - id: foundry-fuzz-testing/storage-hooks-stable
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "registerSloadHook|registerSstoreHook|registerMappingSstoreHook"
+    description: "Foundry nightly 2026-08-20+: storage hooks stabilized — use for invariant storage testing"
     severity: suggest
 
   - id: foundry-fuzz-testing/foundry-version

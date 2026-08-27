@@ -5,7 +5,7 @@
  * are interchangeable. Brand types simulate nominal typing: DuelId
  * and TxHash are both `0x${string}`, but NOT interchangeable.
  *
- * Zero-cost at runtime: __brand exists only in types.
+ * Zero-cost at runtime: brand is type-level only (Zod 4 `.brand()`).
  *
  * @see .opencode/skills/typescript-advanced-types/SKILL.md §Brand Types
  * @see .opencode/skills/zod-4/SKILL.md §Branded Types
@@ -16,35 +16,41 @@ import { z } from 'zod';
 // ── Schemas (smart constructors) ─────────────────────────────────────
 
 /** bytes32 on-chain: 0x + 64 hex chars */
-export const DuelIdSchema = z.string().regex(/^0x[0-9a-fA-F]{64}$/, 'Invalid DuelId (bytes32)');
+export const DuelIdSchema = z.string()
+  .regex(/^0x[0-9a-fA-F]{64}$/, 'Invalid DuelId (bytes32)')
+  .brand<'DuelId'>();
 
 /** EVM address: 0x + 40 hex chars */
-export const AddressSchema = z.string().regex(/^0x[0-9a-fA-F]{40}$/, 'Invalid Address');
+export const AddressSchema = z.string()
+  .regex(/^0x[0-9a-fA-F]{40}$/, 'Invalid Address')
+  .brand<'Address'>();
 
 /** USDC amount in base units (bigint, positive) */
-export const AmountSchema = z.bigint().positive('Amount must be positive');
+export const AmountSchema = z.bigint()
+  .positive('Amount must be positive')
+  .brand<'Amount'>();
 
 // ── Branded types ────────────────────────────────────────────────────
 
-export type DuelId = z.infer<typeof DuelIdSchema> & { readonly __brand: 'DuelId' };
-export type Address = z.infer<typeof AddressSchema> & { readonly __brand: 'Address' };
-export type Amount = z.infer<typeof AmountSchema> & { readonly __brand: 'Amount' };
+export type DuelId = z.infer<typeof DuelIdSchema>;
+export type Address = z.infer<typeof AddressSchema>;
+export type Amount = z.infer<typeof AmountSchema>;
 
 // ── Smart constructors ───────────────────────────────────────────────
 
 /** Parse raw string into branded DuelId. Throws ZodError on invalid. */
 export function parseDuelId(raw: string): DuelId {
-  return DuelIdSchema.parse(raw) as DuelId;
+  return DuelIdSchema.parse(raw);
 }
 
 /** Parse raw string into branded Address. Throws ZodError on invalid. */
 export function parseAddress(raw: string): Address {
-  return AddressSchema.parse(raw) as Address;
+  return AddressSchema.parse(raw);
 }
 
 /** Parse bigint into branded Amount. Throws ZodError on invalid. */
 export function parseAmount(value: bigint): Amount {
-  return AmountSchema.parse(value) as Amount;
+  return AmountSchema.parse(value);
 }
 
 // ── Type guards ──────────────────────────────────────────────────────
@@ -58,3 +64,4 @@ export function isDuelId(value: unknown): value is DuelId {
 export function isAddress(value: unknown): value is Address {
   return AddressSchema.safeParse(value).success;
 }
+

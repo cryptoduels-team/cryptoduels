@@ -1,4 +1,4 @@
----
+﻿---
 name: playwright-best-practices
 description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Incluye decision agent-browser vs Playwright, POM, CI/CD, flaky tests, accesibilidad, Synpress para MetaMask real, y features v1.59–v1.62 (AbortSignal, WebP screenshots, isolated retries, waitForFunction, scroll:none, credentials storageState, agent-browser MCP, playwright-cli, init-agents, Reporter.preprocess, mergeFiles)."
 license: MIT
@@ -12,13 +12,13 @@ metadata:
     - agent-browser
     - frontend-web3
     - siwe-authentication
-  last_verified: "2026-08-18"
+  last_verified: "2026-08-25"
 scope: frontend
 auto_invoke:
   - "Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI"
 ---
 
-> Verificado: 2026-08-18. Playwright **1.62.1** (ultima estable, 2026-07-24). 1.62.1 (Aug 2026): patch release sin cambio de features. 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions (timeout custom en tests wallet), **WebP screenshots** (reducir tamaño de snapshots visuales), `Reporter.preprocess()` (marcar tests como skipped desde reporter), `testConfig.retryStrategy: 'isolated'` (retries al final en un worker para flaky VRF/duel), `locator.waitForFunction()` (esperar until element function returns truthy — ideal para Framer Motion animations), `apiResponse.timing()` (timing info en responses), Playwright MCP bundleado (`npx playwright mcp`), `playwright-cli` (control CLI desde MCP), `credentials` en storage state (persistir WebAuthn passkeys entre contexts), scroll action option (`'auto'`/`'none'` — evitar scroll interferente en tests wallet), `mergeFiles` reporter option, `init-agents --loop` (generar agent definitions con Claude/VSCode/opencode), component testing con stories (`mount()`). Breaking: Debian 11 no soportado. agent-browser **0.34.0** (2026-08-11): **persistent session-to-tab binding** (`--pin-tab`, `data.targetId` — sessions via `--cdp`/`--auto-connect` recuerdan target entre restarts, `tab_gone` estable si tab cerrado externamente), **`agent-browser doctor` fixed on Windows** (version detection sin spawn de Chrome, sin hangs). 0.33.0: `agent-browser a11y [url]` — axe-core WCAG audits nativos. 0.32.0: domain allowlists bloquean WebRTC bypasses. 0.32.4: `find role` mejora — implicit ARIA roles. 1.61 (Jun 2026): WebAuthn passkeys, WebStorage API, `apiResponse.securityDetails()`/`serverAddr()`, video modes, `fullConfig.argv`, `-G` shorthand, HAR+trace WS, mergeFiles HTML reporter. 1.60 (May 2026): **Breaking** — removed `Locator.ariaRef()`, `handle` option en `exposeBinding`, `logger` option en `connect`/`connectOverCDP`, `videosPath`/`videoSize` context options. 1.59 (Apr 2026): Screencast API, `browser.bind()`, CLI debugger, async disposables, AI-a11y snapshots. 1.58: Timeline/Speedboard, `isLocal` CDP, `failOnFlakyTests`, `toContainClass`. 1.57: Chrome for Testing. **Deprecados**: `page.type()` → `locator.fill()`. **Breaking 1.60**: dropped `ariaRef()`, `handle`, `logger`, `videosPath`/`videoSize`. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
+> Verificado: 2026-08-25. Playwright **1.62.1** (ultima estable, 2026-08-18). 1.62.1 (Aug 2026): patch release sin cambio de features. 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions (timeout custom en tests wallet), **WebP screenshots** (reducir tamaño de snapshots visuales), `Reporter.preprocess()` (marcar tests como skipped desde reporter), `testConfig.retryStrategy: 'isolated'` (retries al final en un worker para flaky VRF/duel), `locator.waitForFunction()` (esperar until element function returns truthy — ideal para Framer Motion animations), `apiResponse.timing()` (timing info en responses), Playwright MCP bundleado (`npx playwright mcp`), `playwright-cli` (control CLI desde MCP), `credentials` en storage state (persistir WebAuthn passkeys entre contexts), scroll action option (`'auto'`/`'none'` — evitar scroll interferente en tests wallet), `mergeFiles` reporter option, `init-agents --loop` (generar agent definitions con Claude/VSCode/opencode), component testing con stories (`mount()`). Breaking: Debian 11 no soportado, @playwright/experimental-ct-react/vue/svelte REMOVED — usar @playwright/test stable (component testing integrado, ver testing-patterns/component-testing.md). agent-browser **0.34.0** (2026-08-11): **persistent session-to-tab binding** (`--pin-tab`, `data.targetId` — sessions via `--cdp`/`--auto-connect` recuerdan target entre restarts, `tab_gone` estable si tab cerrado externamente), **`agent-browser doctor` fixed on Windows** (version detection sin spawn de Chrome, sin hangs). 0.33.0: `agent-browser a11y [url]` — axe-core WCAG audits nativos. 0.32.0: domain allowlists bloquean WebRTC bypasses. 0.32.4: `find role` mejora — implicit ARIA roles. 1.61 (Jun 2026): WebAuthn passkeys, `apiResponse.securityDetails()`/`serverAddr()`, video modes, `fullConfig.argv`, `-G` shorthand, HAR+trace WS, mergeFiles HTML reporter. 1.60 (May 2026): **Breaking** — removed `Locator.ariaRef()`, `handle` option en `exposeBinding`, `logger` option en `connect`/`connectOverCDP`, `videosPath`/`videoSize` context options. 1.59 (Apr 2026): Screencast API, `browser.bind()`, CLI debugger, async disposables, AI-a11y snapshots. 1.58: Timeline/Speedboard, `isLocal` CDP, `failOnFlakyTests`, `toContainClass`. 1.57: Chrome for Testing. **Deprecados**: `page.type()` → `locator.fill()`. **Breaking 1.60**: dropped `ariaRef()`, `handle`, `logger`, `videosPath`/`videoSize`. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
 
 # Playwright Best Practices — CryptoDuels
 
@@ -420,7 +420,6 @@ test('matchmaking conecta y encuentra oponente', async ({ page }) => {
 | Feature | Uso en CryptoDuels |
 |---------|-------------------|
 | WebAuthn passkeys (`browserContext.credentials`) | Testing de login con biométrico / passwordless (futuro Ronin Waypoint) |
-| WebStorage API (`page.localStorage`/`page.sessionStorage`) | Inspeccionar/inyectar datos de auth session en page, sin `addInitScript` |
 | `apiResponse.securityDetails()` / `serverAddr()` | Verificar headers de seguridad (CSP, HSTS) en respuestas HTTP mockeadas |
 | Video modes `on-all-retries`, `retain-on-first-failure` | Captura de video solo cuando importa — sin ruido en tests que pasan |
 | `fullConfig.argv` / `fullConfig.failOnFlakyTests` | Acceder a flags CLI y config fraky desde `fullConfig` dentro de specs |
@@ -449,7 +448,8 @@ Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas P
 | Feature | Uso en CryptoDuels |
 |---------|-------------------|
 | **AbortSignal en operaciones y assertions** | Timeout custom en tests de wallet / RPC calls largos: `page.goto(url, { signal: AbortSignal.timeout(30_000) })`, `expect(locator).toBeVisible({ signal: AbortSignal.timeout(10_000) })` |
-| **WebP screenshots** | Cambiar snapshots visuales de `.png` a `.WebP` para reducir espacio en CI: `screenshot: { format: 'webp' }`, `toHaveScreenshot('homepage.webp')` |
+| **WebP screenshots** | Cambiar snapshots visuales de `.png` a `.webp` para reducir espacio en CI: `screenshot: { format: 'webp' }`, `toHaveScreenshot('homepage.webp')` |
+| **WebStorage API** (`page.localStorage`/`page.sessionStorage`) | Inspeccionar/inyectar datos de auth session en page sin `addInitScript` — útil para debug de SIWE token tras autenticacion |
 | `testConfig.retryStrategy: 'isolated'` | Reintento de tests flaky al final en un solo worker — ideal para flaky tests de VRF/duel lifecycle que no compiten en parallelismo |
 | `locator.waitForFunction()` | Esperar until element function returns truthy — util para Framer Motion animations antes de hacer assertions |
 | `Reporter.preprocess()` | Marcar tests como skipped desde reporter, util para skip condicional basado en entorno (ej. skip accessibility si no se puede cargar axe) |
@@ -458,9 +458,9 @@ Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas P
 | **`credentials` en storageState** | Persistir WebAuthn passkeys entre browser contexts via `browserContext.storageState({ credentials: [...] })` — útil para testear Ronin Waypoint passkey login en el futuro |
 | **Scroll action option (`'auto'`/`'none'`)** | Desactivar auto-scroll de Playwright en acciones — critico para wallet UIs donde el auto-scroll puede interceptar clicks de botones de approve/deposit. Usar: `{ scroll: 'none' }` |
 | `mergeFiles` reporter option | Group test steps by file in HTML report instead of by test — useful for CI reports with hundreds of small component tests |
-| Component testing con stories (`mount()` fixture) | Mount React components con stories para testing de componentes individuales fuera de Vitest |
+| **Component testing estable** (`mount()` fixture) | Component testing integrado en `@playwright/test` (reemplaza `@playwright/experimental-ct-*` removidos). Ver `testing-patterns/component-testing.md` para migrate |
 
-**Breaking 1.62**: Debian 11 no soportado mas. Actualizar imagen de CI si usa Debian 11.
+**Breaking 1.62**: Debian 11 no soportado mas. `@playwright/experimental-ct-react`/`-vue`/`-svelte` **REMOVED** — usar `import { test, expect } from '@playwright/test'` con fixture `mount()` integrado (component testing estable).
 
 ### Playwright Test Agents — generar tests con AI (v1.62)
 

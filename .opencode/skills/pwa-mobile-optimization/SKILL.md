@@ -1,12 +1,11 @@
 ---
 name: pwa-mobile-optimization
 description: >-
-  PWA setup for CryptoDuels on Next.js 16.3+ App Router with Serwist 9.5+ (Configurator Mode). Web app manifest,
-  service worker, installability criteria, viewport and touch
+  PWA setup for CryptoDuels on Next.js 16.3+ App Router with Serwist 9.5+ (Configurator Mode). Web app manifest with Manifest Hints, service worker, installability criteria, Push Notifications (Push API + VAPID subscription), viewport and touch
   optimization for mobile gaming, offline fallback page, and roadmap
   toward React Native + Ronin Wallet mobile.
   Triggers on PWA, manifest, service worker, mobile, installable,
-  offline, viewport, touch, Serwist, SerwistProvider, @serwist/next/react.
+  offline, viewport, touch, Serwist, SerwistProvider, @serwist/next/react, push notification, push api, VAPID, manifest hints.
 trigger: "cuando se optimiza para mobile o se configura PWA"
 scope: frontend
 auto_invoke:
@@ -108,6 +107,23 @@ export default function manifest(): MetadataRoute.Manifest {
 ```
 
 No `<link rel="manifest">` needed — Next.js injects it.
+
+### Manifest Hints (Browser Optimization)
+
+Manifest Hints are browser signals that improve PWA installability and behavior. Modern browsers use them to show richer install dialogs, auto-open the PWA, and optimize caching. Source: [MDN — Manifest hints](https://developer.mozilla.org/en-US/docs/Web/Manifest), [Web.dev — Manifest hints](https://web.dev/articles/manifest-hints)
+
+| Hint | Purpose | Example |
+|------|---------|---------|
+| `screenshots` | App-store-style install dialog | `[{ src: "/screenshots/lobby.png", sizes: "1080x1920", type: "image/png", form_factor: "narrow" }]` |
+| `categories` | App store categorization | `["games", "entertainment"]` |
+| `prefer_related_applications` | Defer to native app if installed | `true` (when RN phase is live) |
+| `icons` with `purpose: "maskable"` | Safe icon rendering on all launchers | `"purpose": "maskable"` |
+| `serviceworker` | Explicit SW declaration (Chrome 123+) | `[{ "src": "/sw.js", "scope": "/" }]` |
+| `orientation` | Preferred screen orientation | `"portrait"` |
+| `background_color` | Splash screen background | `"#0a0a0f"` |
+| `theme_color` | Browser UI chrome color | `"#6d28d9"` |
+
+The `serviceworker` manifest hint is the only one that matters technically — it lets the browser find your service worker without relying on the manifest's URL. Useful when the manifest lives at a different origin or path. For CryptoDuels (manifest route and SW in `public/`, same origin) it's not required but can improve installability in edge cases.
 
 ## 4. Service Worker — Serwist 9.5+
 
@@ -363,6 +379,81 @@ self.addEventListener("notificationclick", (event) => {
 });
 ```
 
+### Push Subscription (Push API + VAPID)
+
+Push notifications require the full Push API lifecycle — not just showing notifications, but subscribing the client to the push service and storing the `PushSubscription` on the server (with VAPID authentication). Source: [Chrome Dev — Push Notifications](https://developer.chrome.com/docs/web-platform/push), [MDN — Push API](https://developer.mozilla.org/en-US/docs/Web/API/Push_API)
+
+```typescript
+// app/_components/push-subscribe.tsx — 'use client'
+import { useEffect, useState } from 'react'
+
+const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? ''
+
+export function PushSubscribeButton() {
+  const [subscribed, setSubscribed] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function subscribe() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      setError('Push notifications not supported')
+      return
+    }
+
+    try {
+      const reg = await navigator.serviceWorker.ready
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: VAPID_PUBLIC_KEY,
+      })
+
+      // Send PushSubscription to server for storage
+      const subJson = sub.toJSON()
+      await fetch('/api/push/subscribe', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(subJson),
+      })
+
+      setSubscribed(true)
+    } catch (err) {
+      setError('Suscripción fallida')
+    }
+  }
+
+  if (error) return <span className="text-red-500 text-sm">{error}</span>
+  if (subscribed) return null // Already subscribed
+
+  return (
+    <button onClick={subscribe} className="text-sm underline">
+      Activar notificaciones de duelos
+    </button>
+  )
+}
+```
+
+Server-side (example handler):
+
+```typescript
+// app/api/push/subscribe/route.ts
+import { NextResponse } from 'next/server'
+
+export async function POST(req: Request) {
+  const sub = await req.json()
+  // Store sub.endpoint, sub.keys.p256dh, sub.keys.auth in DB
+  // Associated with the authenticated player's account
+  return NextResponse.json({ ok: true })
+}
+```
+
+VAPID key generation (one-time setup):
+
+```bash
+# Generate VAPID key pair (save PRIVATE key securely, deploy PUBLIC key as env var)
+npx web-push generate-vapid-keys
+```
+
+> **CryptoDuels context**: Push notifications for duel results are relevant for players who have the PWA installed but have switched tabs. Use the `tag` field to deduplicate (one notification per duel type). Server-side: batch notifications to avoid spamming users with VAPID rate limits (Google FCM: ~500 concurrent connections per API key).
+
 ### Platform Support
 | Platform | Support |
 |----------|---------|
@@ -386,4 +477,4 @@ self.addEventListener("notificationclick", (event) => {
 
 > **Serwist 9.5.12** (2026-07-22): bumped TypeScript to 7.0 (Go compiler). Monthly maintenance patch — no API changes. Source: [serwist/serwist#361](https://github.com/serwist/serwist/pull/361)
 >
-> Verificado: 2026-08-10 — Serwist 9.5.12 (latest stable), Serwist 10 preview releases exist (10.0.0-preview.x), Configurator Mode preferred (bundler-agnostic, accurate SSG precaching), SerwistProvider from @serwist/next/react, `/// <reference lib="webworker">` required in sw.ts, PWA metadata recommended in layout.tsx, Svsh/dvh Baseline 95%, iOS 26 default web app mode, Ronin Waypoint RN SDK v0.2.x, Next.js 16.3+ manifest route unchanged, TypeScript 7.0 Go compiler bump (no API changes).
+> Verificado: 2026-08-26 — Serwist 9.5.12 (latest stable), Serwist 10 preview releases exist (10.0.0-preview.x), Configurator Mode preferred (bundler-agnostic, accurate SSG precaching), SerwistProvider from @serwist/next/react, `/// <reference lib="webworker">` required in sw.ts, PWA metadata recommended in layout.tsx, Svsh/dvh Baseline 95%, iOS 26 default web app mode, Ronin Waypoint RN SDK v0.2.x, Next.js 16.3+ manifest route unchanged, TypeScript 7.0 Go compiler bump (no API changes), Manifest Hints standard (screenshots, categories, serviceworker, maskable icons), Push Notifications full cycle (Push API + VAPID subscription → server storage → server send), Web Push Protocol (VAPID auth, encryption with p256dh/auth keys, FCM endpoint).

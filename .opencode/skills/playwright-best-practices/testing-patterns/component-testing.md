@@ -32,7 +32,7 @@ npm init playwright@latest -- --ct
 
 ```typescript
 // playwright-ct.config.ts
-import { defineConfig, devices } from "@playwright/experimental-ct-react";
+import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   testDir: "./tests/components",
@@ -79,7 +79,7 @@ playwright/
 
 ```tsx
 // Button.spec.tsx
-import { test, expect } from "@playwright/experimental-ct-react";
+import { test, expect } from "@playwright/test";
 import { Button } from "@/components/Button";
 
 test("renders button with text", async ({ mount }) => {
@@ -361,7 +361,7 @@ test("render prop pattern", async ({ mount }) => {
 
 ```tsx
 // playwright/index.tsx - Mock at setup level
-import { beforeMount } from "@playwright/experimental-ct-react/hooks";
+import { beforeMount } from "@playwright/test/hooks";
 
 beforeMount(async ({ hooksConfig }) => {
   // Mock analytics
@@ -449,40 +449,7 @@ test("uses context", async ({ mount }) => {
 });
 ```
 
-### Vue Testing
-
-```tsx
-import { test, expect } from "@playwright/experimental-ct-vue";
-import MyInput from "@/components/MyInput.vue";
-
-// With v-model
-test("v-model binding", async ({ mount }) => {
-  let modelValue = "";
-  const component = await mount(MyInput, {
-    props: {
-      modelValue,
-      "onUpdate:modelValue": (v: string) => (modelValue = v),
-    },
-  });
-
-  await component.locator("input").fill("test");
-  expect(modelValue).toBe("test");
-});
-```
-
-### Svelte Testing
-
-```tsx
-import { test, expect } from "@playwright/experimental-ct-svelte";
-import Counter from "./Counter.svelte";
-
-test("Svelte component", async ({ mount }) => {
-  const component = await mount(Counter, { props: { initialCount: 5 } });
-  await expect(component.getByTestId("count")).toHaveText("5");
-  await component.getByRole("button", { name: "+" }).click();
-  await expect(component.getByTestId("count")).toHaveText("6");
-});
-```
+> **Nota**: CryptoDuels usa React — los ejemplos Vue/Svelte con `@playwright/experimental-ct-*` se removieron porque esos packages fueron eliminados en Playwright 1.62. El component testing estable está integrado en `@playwright/test` para todos los frameworks.
 
 ## Anti-Patterns to Avoid
 

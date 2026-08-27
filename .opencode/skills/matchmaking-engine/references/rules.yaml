@@ -13,8 +13,8 @@ rules:
   - id: matchmaking-engine/player-lock-setnx
     type: pattern
     target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "acquirePlayerLock"
-    description: Every queue join MUST acquire a per-player Redis lock via SETNX before writing to prevent double-join
+    expect: "playerMutex"
+    description: Every queue join MUST use PlayerMutex.acquire() (Redis SET NX PX) before writing to prevent double-join
     severity: error
 
   - id: matchmaking-engine/queue-key-format
@@ -26,16 +26,16 @@ rules:
 
   - id: matchmaking-engine/lock-release-lua
     type: pattern
-    target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "RELEASE_LUA"
-    description: Lock release MUST use Lua compare-and-delete (check token matches before DEL) — never blind DEL
+    target: "apps/worker/src/infra/player-mutex.ts"
+    expect: "redis\\.call\\('DEL'"
+    description: Lock release MUST use Lua compare-and-delete (check token matches before DEL) — never blind DEL. Implemented in PlayerMutex.release() via inline Lua eval
     severity: error
 
   - id: matchmaking-engine/grace-period-on-disconnect
     type: pattern
     target: "apps/worker/src/matchmaking/**/*.ts"
     expect: "GRACE_PERIOD"
-    description: On WS disconnect, players MUST NOT be immediately removed from queue — use grace period timer for reconnect
+    description: On WS disconnect, players MUST NOT be immediately removed from queue — use grace period timer (GRACE_PERIOD_MS) for reconnect
     severity: warn
 
   - id: matchmaking-engine/max-queue-size
@@ -49,7 +49,7 @@ rules:
     type: pattern
     target: "apps/worker/src/matchmaking/**/*.ts"
     expect: "expireStaleQueueEntries"
-    description: Stale queue entries MUST be expired based on tier-specific timeouts (e.g. 30s for 1 USDC, 120s for 50 USDC)
+    description: Stale queue entries MUST be expired based on tier-specific timeouts via expireStaleQueueEntries — implemented in queue-timeout.ts
     severity: warn
 
   - id: matchmaking-engine/on-chain-induel-check
@@ -63,7 +63,7 @@ rules:
     type: config
     target: "apps/worker/src/matchmaking/**/*.ts"
     expect: "TICK_INTERVAL"
-    description: Matchmaking tick MUST run at configurable interval (default 500ms) with error handling per tick
+    description: "Matchmaking tick MUST run at configurable interval (default 500ms) with error handling per tick — NOTE: code currently uses hardcoded setInterval(500) without constant"
     severity: warn
 
   - id: matchmaking-engine/redis-define-command

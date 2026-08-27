@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-10. Proyecto CryptoDuels usa `next@^16.2.10`. Stable: **v16.3.1** (2026-08-13). Canary: v16.3.1-canary.13 (Aug 14 2026).
+> Verificado: 2026-08-25. Proyecto CryptoDuels usa `next@^16.3.3`. Stable: **v16.3.3** (2026-08-25). Canary: v16.4.0-canary.8 (Aug 25 2026).
 
 ## Context Economy
 
@@ -26,7 +26,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Docs: https://nextjs.org/docs
 - Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
 - Release notes/blog: https://nextjs.org/blog/next-16
-- Current stable: **v16.3.1** (CryptoDuels: `next@^16.2.10` — dist-tag fix confirmed, CVE-2026-64645+)
+- Current stable: **v16.3.3** (CryptoDuels: `next@^16.3.3` — CRITICAL security fix, Aug 25 2026)
 - Changelog en vivo: https://next-changelog.vercel.app/
 - GitHub releases: https://github.com/vercel/next.js/releases
 - 16.1 blog: https://nextjs.org/blog/next-16-1
@@ -36,6 +36,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - 16.3 Preview: https://nextjs.org/blog/next-16-3-instant-navigations
 - 16.3 AI: https://nextjs.org/blog/next-16-3-ai-improvements
 - 16.3 Turbopack: https://nextjs.org/blog/next-16-3-turbopack
+- 16.3.2 release: https://github.com/vercel/next.js/releases/tag/v16.3.2
+- 16.3.3 release: https://github.com/vercel/next.js/releases/tag/v16.3.3
 - MCP docs: https://nextjs.org/docs/app/guides/mcp
 - llms.txt: https://nextjs.org/docs/llms.txt
 
@@ -46,7 +48,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 npx @next/codemod@canary upgrade latest
 
 # Manual upgrade (CryptoDuels usa pnpm)
-pnpm add next@^16.3.1 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
+pnpm add next@^16.3.3 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
 
 # New project
 npx create-next-app@latest
@@ -105,9 +107,9 @@ Security patch covering 9+ CVEs (CVSS 4.4–8.3). **BLOCKER upgrade para CryptoD
 - **GHSA-q8wf-6r8g-63ch** (Moderate): DoS en Image Optimization API via SVGs (ya parcheado en 16.2.6).
 - **TypeScript 7 SIGSEGV fix** (backport, #95831): `next build` crash con SIGSEGV/SIGABRT cuando `typescript@7` — opt-in experimental `experimental.useTypeScriptCli`.
 
-> **CryptoDuels**: Upgrade a **16.3.0** como prioridad planificada (16.2.12 es seguro y parcheado). `proxy.ts` afectado por bypass (GHSA-6gpp-xcg3-4w24, GHSA-26hh-7cqf-hhc6). Server Actions expuestos a DoS (GHSA-m99w-x7hq-7vfj, GHSA-4c39-4ccg-62r3). SSRF en rewrites (CVE-2026-64645) — CryptoDuels no usa rewrites con hostnames dinámicas, pero verificar.
+> **CryptoDuels**: Upgrade a **16.3.3** como prioridad planificada (16.3.3 es seguro y estable, cubre todos los CVEs). `proxy.ts` afectado por bypass. Tambien actualizar `react-server-dom-*` a `19.2.x`.
 
-### 16.3.0-canary.87–90 (Julio 2026 — preview)
+### 16.3.0-canary.87–90 (Julio 2026 — preview, OBSOLETO)
 
 #### 16.3.0-canary.87 (Jul 13 2026 — preview.6)
 - Release de preview.6 con Instant Navigations. Ver `references/next-16-3.md` para detalle.
@@ -123,7 +125,7 @@ Security patch covering 9+ CVEs (CVSS 4.4–8.3). **BLOCKER upgrade para CryptoD
 
 `next build` crash con SIGSEGV/SIGABRT cuando `typescript@7`. Fix backported a 16.2.12 con opt-in experimental `experimental.useTypeScriptCli` (#95831).
 
-### 16.3.0 (2026-08-03 — STABLE, CRITICO)
+### 16.3.0 (2026-08-03 — STABLE, CRITICO) → Actual stable: **16.3.3** (Aug 25 2026)
 
 **Security patches + breaking changes + new defaults.** Upgraded from canary.87-90 preview.
 
@@ -160,7 +162,7 @@ CVE-2025-13465 patched via vendored lodash update to 4.17.23 (#91558). CryptoDue
 
 #### CryptoDuels Risk Assessment
 
-**Recomendado upgradear a 16.3.0** pero NO como prioridad critica de seguridad (16.2.12 ya tiene CVEs parcheados). Los breaking changes principales:
+**Recomendado upgradear a 16.3.3** (security + features + stable). 16.3.3 cubre todos los CVEs de la rama 16.3.x. Los breaking changes principales:
 
 - `cacheComponents: true` → ya en config (skill actual). Sin break.
 - `prefetchInlining` → si no configurado explicitamente, 16.3.0 lo activa por defecto.
@@ -168,7 +170,7 @@ CVE-2025-13465 patched via vendored lodash update to 4.17.23 (#91558). CryptoDue
 - `moduleResolution` → revisar tsconfig si usa `"node"` → migrar a `"bundler"`.
 - `proxy.ts` edge runtime → CryptoDuels usa `nodejs` (sin break).
 - `next internal trace` → `next internal post-build` reemplaza pero coexiste.
-- **Prioridad:** upgrade cuando siguiente deploy planned. 16.2.12 es seguro y estable.
+- **Prioridad:** upgrade a **16.3.3** como prioridad planificada (16.3.3 es seguro, estable y cubre todos los CVEs de la rama). 16.2.12 es seguro pero ya hay 2 releases intermedios (16.3.0, 16.3.1, 16.3.2, 16.3.3).
 
 #### Config Updates (16.3.0)
 
@@ -184,7 +186,7 @@ const nextConfig = {
 }
 ```
 
-### 16.3.1 (2026-08-13 — STABLE)
+### 16.3.1 (2026-08-13 — STABLE, OBSOLETO por 16.3.3)
 
 Bug-fix release sobre 16.3.0. **Sin breaking changes.**
 
@@ -206,11 +208,98 @@ Sin impacto critico. Las fixes de optimistic routing y headers() mejoran DX. `us
 
 ---
 
-### Canary Ahead — 16.3.2 (AFTER 16.3.1 stable)
+### 16.3.2 (Aug 21 2026 — bug fix backport)
 
-### 16.3.1-canary.8 (Aug 7 2026 — Turbopack defaults cambian) ⚠️ IMPORTANT
+Release de backport de bugs. **Sin CVEs.** No incluye features de canary.
 
-**Estable 16.3.1 NO incluye estos cambios.** Son canary-only.
+- **app-entry export validation scoped to app dir** (#97357) — previene export inválidos desde archivos fuera del directorio app.
+- **Catch-all index page fix** (#97416) — corrige bug donde catch-all index servía para cualquier slug.
+- **Turbopack WASM loader helpers** (#97353, #97463) — no trace embedded WASM loader helpers, reduce bundle size.
+- **Turbopack resolve request keys** (#97453) — retain conditions when replacing resolve request keys.
+- **Turbopack worker chunk loading with asset prefix** (#97419) — fix chunk loading when using assetPrefix.
+- **Turborepo remote caching OIDC** (#97603) — authenticate with OIDC instead of static PAT.
+
+> **CryptoDuels**: Sin impacto critico. Fixes de Turbopack mejoran estabilidad en dev. **Upgrade recomendado pero no obligatorio.**
+
+---
+
+### 16.3.3 (Aug 25 2026 — CRITICAL SECURITY, UPGRADE MANDATORY)
+
+**Security patches for 2 critical RCE advisories.** Same release as 15.5.24 (cross-major security fix).
+
+#### Critical: CVE-2026-75604 / GHSA-p293-qw3h-jr36
+
+- **Unauthenticated Remote Code Execution on windows-hosted servers** (Critical)
+  - Attackers can execute arbitrary code on Windows-hosted Next.js servers
+  - CryptoDuels: **NOT affected** — hosted on Vercel (Linux). Pero este CVE establece patrón de seguridad mensual.
+
+Fuente: https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36
+
+#### Critical: CVE-2026-66478 / GHSA-2xp9-vwfh-vxw4
+
+- **Unauthenticated Remote Code Execution in Image Optimization API when AVIF files are used** (Critical)
+  - Malformed AVIF files trigger RCE through the Image Optimization API
+  - CryptoDuels: **Superficie de riesgo** — aunque la mayoría de imágenes en CryptoDuels son PNG/WebP, si se suben AVIFs desde el worker o frontend, esto aplica.
+  - Mitigación: canary.7 (Aug 25) disabled AVIF by default (#97875).
+
+Fuente: https://github.com/vercel/next.js/security/advisories/GHSA-2xp9-vwfh-vxw4
+
+#### CryptoDuels Risk Assessment
+
+**Upgrade obligatorio** — aunque Windows RCE no afecta (Linux/Vercel), el AVIF RCE sí es superficie de riesgo potencial. 16.3.3 es la version estable MAS RECIENTE con ambos CVEs parcheados.
+
+---
+
+### Canary Ahead — 16.4.0-canary (AFTER 16.3.3 stable)
+
+### 16.4.0-canary.8 (Aug 25 2026)
+- Turbopack resolution through chained symlinks fix (#97825).
+- feat(turbopack): resolve `/`-rooted imports from project directory (#97799).
+- Turbopack: correctly trace through TypeScript `__importStar` (#97697).
+
+### 16.4.0-canary.7 (Aug 25 2026)
+- Fix ISR misses with backslashes in segments on Windows (#97876).
+- **[next/image]: disable avif image optimization** (#97875) — mitigación del CVE-2026-66478 AVIF RCE.
+- Upgrade React from `eafeac09` to `bd6ea412` (2026-08-24).
+
+### 16.4.0-canary.6 (Aug 24 2026)
+- Record fallback cache lifetime for blocking PPR routes (#97821, reverted in canary.7).
+- Fix metadata prefetch cache key for search params (#97729).
+- Improve file existence error handling in realpath_with_links (#97717).
+
+### 16.4.0-canary.5 (Aug 24 2026)
+- Document catchError for the Pages Router (#97748).
+- Turbopack: emit/collect (#96631).
+
+### 16.4.0-canary.4 (Aug 24 2026)
+- [turbopack] defer NFT module content hashes (#97773).
+- Turn off the adapter route collapses by default (#97774).
+- Serve a run of fallback shells from one route entry (#97738).
+
+### 16.4.0-canary.3 (Aug 23 2026)
+- [devtools] Fix indicator dragging on touch screens (#97723).
+
+### 16.4.0-canary.2 (Aug 22 2026)
+- introduce an options struct for constructing backend storage (#97284).
+
+### 16.4.0-canary.1 (Aug 21 2026)
+- docs: fix parallelRouteKey parameter name in useSelectedLayoutSegment(s) (#97710).
+- Turbopack: Avoid cloning paths in fs watcher (#97655).
+- Remove generated error codes (#97687).
+- [PPF] Instant validation for unstable_navigation() (#97309).
+- Turbopack: trace graceful-fs calls (#97694).
+- Add a Turbopack error for missing root layouts (#97639).
+- Improve Partial Prefetching adoption checks (#97637).
+- [PPF] unstable_prefetch() (#97622).
+- fix(turbopack): give eager `import.meta.glob` values the ESM namespace (#96559).
+
+---
+
+### 16.3.1-canary.8 (Aug 7 2026 — Turbopack defaults cambian) ⚠️ OBSOLETO
+
+> **OBSOLETO**: Superado por 16.3.3+ y 16.4.0-canary. Se mantiene como referencia historica.
+
+**Estable 16.3.3 NO incluye estos cambios.** Eran canary-only (16.3.1-canary.8+).
 
 - **CJS tree shaking habilitado por defecto** en Turbopack (#96779).
   Antes era opt-in vía `turbopackTreeShaking: true`. El flag fue renombrado a `turbopackModuleFragments` y default `false` en stable. Canary.8 → `true` por defecto.
@@ -505,9 +594,11 @@ Key constraints:
 
 **16.2.12** (Julio 2026 — CRITICO): CVE-2026-64645 (SSRF), GHSA-m99w-x7hq-7vfj, GHSA-6gpp-xcg3-4w24, GHSA-89xv-2m56-2m9x, GHSA-4c39-4ccg-62r3, GHSA-955p-x3mx-jcvp, GHSA-68g3-v927-f742, GHSA-26hh-7cqf-hhc6, TS7 SIGSEGV (#95831).
 
-**16.3.0** (2026-08-03 — CRITICO): CVE-2025-13465 (lodash, #91558). CryptoDuels: backport desde 16.2.12 ya parcheado.
+**16.3.3** (2026-08-25 — CRITICO, UPGRADE OBLIGATORIO): CVE-2026-75604 (Windows RCE, GHSA-p293-qw3h-jr36), CVE-2026-66478 (AVIF RCE, GHSA-2xp9-vwfh-vxw4). CryptoDuels: Windows RCE no afecta (Linux/Vercel), pero AVIF RCE SI es superficie de riesgo. 16.4.0-canary.7 deshabilita AVIF por defecto como mitigación.
+
+**16.3.2** (2026-08-21 — BUG FIX): Backport de bugs (Turbopack chunk loading, catch-all index, WASM loader helpers). Sin CVEs nuevos.
 
 **16.3.1** (2026-08-13 — BUG FIX): Sin CVEs nuevos. Fixes: optimistic routing (#97325), headers() live (#97311), back-before-hydration (#97321), literal exports 'use cache' (#97312), HMR dynamic imports (#97317), Turbopack shared runtime (#96653). No es necesario upgrade si 16.3.0 esta funcionando, pero recomendado por las mejoras DX.
 
-> **CryptoDuels**: Upgrade a **16.3.1** como prioridad planificada (16.3.0/16.3.1 son seguros y estables). `proxy.ts` afectado por bypass. Tambien actualizar `react-server-dom-*` a `19.2.x`.
-> 16.3.x cubre todos los CVEs conocidos (23+ total).
+> **CryptoDuels**: Upgrade a **16.3.3** como prioridad planificada (16.3.3/16.3.2/16.3.1 son seguros y estables). `proxy.ts` afectado por bypass. Tambien actualizar `react-server-dom-*` a `19.2.x`.
+> 16.3.x cubre todos los CVEs conocidos (25+ total).

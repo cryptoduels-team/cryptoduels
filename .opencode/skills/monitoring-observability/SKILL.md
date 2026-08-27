@@ -28,7 +28,7 @@ Stack de observabilidad recomendado para SaaS B2B en Vercel:
 
 | Capa | Herramienta | Coste |
 |------|-------------|-------|
-| Error tracking | **Sentry** ^10.67+ (free tier: 5K errors/mes) | Gratis → $26/mes |
+| Error tracking | **Sentry** ^10.71 (free tier: 5K errors/mes) | Gratis → $26/mes |
 | Web Vitals | **Vercel Speed Insights** (incluido en Pro) | Incluido |
 | Analytics | **Vercel Analytics** (incluido en Pro) | Incluido |
 | Logs | **Vercel Logs** + logger estructurado existente | Incluido |
@@ -37,7 +37,7 @@ Stack de observabilidad recomendado para SaaS B2B en Vercel:
 
 No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubren el 95%.
 
-> **Versiones actuales (2026-08-18):** `@sentry/nextjs` ^10.70, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.43 (naming `ATTR_*`, stable + `/incubating`), `@opentelemetry/sdk-node` v0.57+ (defecto OTLP `http/protobuf` + `BatchSpanProcessor`).
+> **Versiones actuales (2026-08-25):** `@sentry/nextjs` ^10.71, `@sentry/node` ^10.71, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.43 (naming `ATTR_*`, stable + `/incubating`), `@opentelemetry/sdk-node` v0.57+ (defecto OTLP `http/protobuf` + `BatchSpanProcessor`).
 >
 > **Jul 2026 updates**:
 > - **Log structure best practices** (Jul 21 blog): stable event names, scalar attrs, dot-notation scoped keys, primitive values. Ver skill `sentry` para ejemplos
@@ -65,6 +65,21 @@ No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubre
 >
 > **v10.70 (2026-08):** sin breaking changes — mejoras de rendimiento en orchestrion spans, ioredis dedup refinado
 >
+> **v10.71 (2026-08-24):**
+> - `enableLogs` por defecto `true` (antes `false`) — ya no requiere opt-in manual para structured logging en Sentry. Ver `sentry` skill para ejemplos. [fuente: PR #23311](https://github.com/getsentry/sentry-javascript/pull/23311)
+> - `scope.clear()` **deprecated** — migrar a `scope.setAttribute()` / `scope.removeAttribute()`. Si el worker usa scopes custom para VRF callbacks o duel resolution context, actualizar. [fuente: PR #23231](https://github.com/getsentry/sentry-javascript/pull/23231)
+> - **Bound child span tracking** en spans long-lived — mejora precision de metricas para VRF callbacks y duel resolution (spans que persisten entre eventos). [fuente: PR #23406](https://github.com/getsentry/sentry-javascript/pull/23406)
+>
+> ### v10.71.0 — Notable changes
+>
+> | Cambio | Detalle | Impacto CryptoDuels |
+> |--------|---------|---------------------|
+> | `enableLogs` default `true` | Antes `false` — requiere opt-in manual. Ahora `true` por defecto. | Sin acción requerida — la config actual ya tiene `enableLogs: true`. Los logs estructurados via `Sentry.logger` se activan automaticamente. |
+> | `scope.clear()` deprecated | Migrar a `scope.setAttribute()` / `scope.removeAttribute()` | Si el worker usa scopes custom para VRF/duel context, actualizar. Ver `sentry` skill para patron de scopes. [fuente: PR #23231](https://github.com/getsentry/sentry-javascript/pull/23231) |
+> | Bound child span tracking | Spans long-lived mantienen tracking de hijos (VRF callbacks, duel resolution) | Mejora precision de metricas de VRF wait y duel resolution. No requiere cambio. [fuente: PR #23406](https://github.com/getsentry/sentry-javascript/pull/23406) |
+>
+> **v10.71 no breaking** — todos los cambios son backwards compatible.
+
 > ### Aug 2026 product updates
 >
 > | Feature | Fecha | Relevancia CryptoDuels |
@@ -87,6 +102,7 @@ No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubre
 > |--------------|----------------|---------------------|
 > | `sendDefaultPii` (deprecated en 10.66) | **removido** | Ya usamos `dataCollection` — sin impacto |
 > | `@sentry/node-core` | **removido** (removed en 10.69) | Ya migrado a `@sentry/node` — sin impacto |
+> | `scope.clear()` | **deprecated** (en 10.71) | Migrar a `scope.setAttribute()` / `scope.removeAttribute()` si se usan scopes custom |
 > | Sentry 11: nueva architecture de integrations | Breaking — nuevas import paths | Migrar cuando stable (estimado Q1 2027) |
 >
 > **Action para v11**: cuando v11 llegue a stable:
@@ -166,7 +182,7 @@ Patrones que aplican a CryptoDuels (complementan el patron wide events):
 
 > **Skill dedicada**: ver skill `sentry` para setup completo, configuracion, error tracking, Sentry.logger, crons, Session Replay GDPR, span metrics, AI agent monitoring, y orchestrion tracing.
 
-Resumen rapido (^10.67, OTel v2):
+Resumen rapido (^10.71, OTel v2):
 - `npx @sentry/wizard@latest -i nextjs` — genera 5 archivos (incluye `instrumentation-client.ts`)
 - `tunnelRoute: '/monitoring'` — evita ad-blockers
 - `tracesSampleRate: 0.1` en produccion
@@ -197,7 +213,7 @@ Sentry.init({
     captureUnhandledRejections: true, // default
     enableTracing: true,          // default
     enableMetrics: true,          // default
-    enableLogs: true,             // default
+    enableLogs: true,             // default desde v10.71 (antes false, requería opt-in)
     enableReplay: true,           // default
     enableSessionReplay: true,    // default
     enableFeedback: true,         // default
@@ -247,6 +263,8 @@ Migraciones en 10.67:
 Beneficio para CryptoDuels: los spans de base de datos y framework son mas precisos y con menos overhead que la instrumentacion manual via OTel. Tambien se eliminan las dependencias de `@opentelemetry/instrumentation-*` directas.
 
 > **ioredis dedup** (10.69 fix): spans de `@sentry/node` deduplican comandos ioredis offline-queued (relevant para worker con Redis). Ver [PR #22279](https://github.com/getsentry/sentry-javascript/pull/22279)
+>
+> **Bound child span tracking** (10.71): spans long-lived (VRF callbacks, duel resolution) mantienen tracking de hijos automaticamente — mejora precision de metricas y tracing para operaciones multi-paso. Ver [PR #23406](https://github.com/getsentry/sentry-javascript/pull/23406). No requiere cambio de codigo.
 
 ```typescript
 // No requiere config adicional — Sentry detecta y auto-instrumenta

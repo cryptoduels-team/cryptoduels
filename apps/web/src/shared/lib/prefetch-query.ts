@@ -10,7 +10,7 @@ import { dehydrate, type FetchQueryOptions, type QueryClient } from '@tanstack/r
  * @example
  * // app/dashboard/page.tsx (Server Component)
  * import { HydrationBoundary } from '@tanstack/react-query'
- * import { getQueryClient } from '@/lib/query-client'
+ * import { getQueryClient } from '@/shared/lib/query-client'
  * import { createHydrationState } from '@/shared/lib/prefetch-query'
  * import { usdcBalanceOptions } from '@/wallet/queries'
  *
