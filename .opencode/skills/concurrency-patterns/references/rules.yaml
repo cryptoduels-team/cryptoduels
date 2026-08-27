@@ -62,7 +62,7 @@ rules:
 
   - id: concurrency-patterns/operator-nonce-serialize
     type: pattern
-    target: "apps/worker/src/operator/nounon-queue.ts"
+    target: "apps/worker/src/operator/nonce-queue.ts"
     expect: "opQueue"
     description: Operator nonce queue MUST use a serialized promise chain per operator address to prevent nonce collisions
     severity: error
