@@ -49,7 +49,7 @@ rules:
     type: config
     target: "apps/worker/src/events/**/*.ts"
     expect: "POLL_INTERVAL"
-    description: HTTP polling interval MUST respect rate limits: >= 4000ms pre-L2, >= 1000ms post-L2 (250ms blocks)
+    description: "HTTP polling interval MUST respect rate limits: 4000ms pre-L2, 1000ms post-L2 (250ms blocks)"
     severity: warn
 
   - id: on-chain-event-listener/removal-flag

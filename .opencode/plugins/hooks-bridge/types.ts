@@ -1,7 +1,7 @@
 // Hook contracts for OpenCode plugin system
 // All hooks are TypeScript-native, no bash spawnSync needed.
 
-export type ToolType = 'edit' | 'write' | 'bash';
+export type ToolType = 'edit' | 'write' | 'bash' | 'apply_patch';
 
 export interface HookInput {
   tool: ToolType;
@@ -42,4 +42,18 @@ export function isDeny(r: HookResult): boolean {
 
 export function isWarn(r: HookResult): boolean {
   return r.action === 'warn';
+}
+
+/** Minimal OpenCode SDK client surface used by the plugin for signal delivery. */
+export interface PluginClient {
+  app: {
+    log(args: {
+      body: {
+        service: string;
+        level: string;
+        message: string;
+        extra?: Record<string, unknown>;
+      };
+    }): Promise<unknown>;
+  };
 }

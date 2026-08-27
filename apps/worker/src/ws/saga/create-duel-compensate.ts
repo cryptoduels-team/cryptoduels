@@ -79,10 +79,10 @@ export async function clearDuelWithRetry(
  * Restores both players to their pre-match state.
  */
 export async function compensate(
-  match: MatchResult,
+  match: Readonly<MatchResult>,
   gameType: GameType,
   tierId: number,
-  deps: SagaDeps,
+  deps: Readonly<SagaDeps>,
   error: unknown,
 ): Promise<void> {
   const { player1, player2 } = match;
@@ -120,10 +120,18 @@ export async function compensate(
   } catch (err) {
     errors.push({ step: 'requeue:p1', error: errorMsg(err) });
   }
+  if (r1.success) {
+    try { await deps.onRequeuedTimeout?.(player1, tierId, gameType); }
+    catch (err) { errors.push({ step: 'requeue:timeout:p1', error: errorMsg(err) }); }
+  }
   try {
     r2 = await deps.matchmaking.addPlayer(player2, tierId, gameType);
   } catch (err) {
     errors.push({ step: 'requeue:p2', error: errorMsg(err) });
+  }
+  if (r2.success) {
+    try { await deps.onRequeuedTimeout?.(player2, tierId, gameType); }
+    catch (err) { errors.push({ step: 'requeue:timeout:p2', error: errorMsg(err) }); }
   }
 
   // Triggers bot reschedule if players were re-queued

@@ -163,38 +163,3 @@ Always run this audit AFTER completing Part 1 (AGENTS.md sync).
 
 7. **NEVER modify groups.yaml automatically**. Only report and suggest.
    The user decides whether to apply suggestions.
-
----
-
-## Dual-Harness Support (Claude Code)
-
-### Purpose
-
-`.opencode/skills/` es fuente de verdad. `.claude/skills/` se genera automáticamente via conversion determinista.
-
-### How It Works
-
-1. Source: .opencode/skills/<name>/SKILL.md (OpenCode layout)
-2. Convert: node .opencode/skills/skill-sync/assets/claude-sync.mjs
-3. Dest: .claude/skills/<name>/SKILL.md (Claude Code layout)
-
-The converter reads SKILL.md frontmatter from `.opencode/`, converts OpenCode fields (name, description, allowed-tools, etc.), and writes to `.claude/skills/<name>/`.
-
-### Usage
-
-```
-node .opencode/skills/skill-sync/assets/claude-sync.mjs           # Full sync
-node .opencode/skills/skill-sync/assets/claude-sync.mjs --dry-run      # Preview
-node .opencode/skills/skill-sync/assets/claude-sync.mjs --check        # CI check
-```
-
-### Exclusion
-
-- MERGED skills (first 5 lines contain "MERGED into")
-- auto_invoke: false
-- vendor/ and _shared/ directories
-- Missing frontmatter
-
-### CLAUDE.md Catalog
-
-The .claude/CLAUDE.md catalog between sentinels is auto-updated by the converter.

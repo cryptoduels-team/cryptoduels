@@ -1,7 +1,9 @@
-# Rock-Paper-Scissors (gameType 3) — Complete Template
+# Rock-Paper-Scissors (gameType placeholder) — Complete Template
 
 > Use this as a copy-paste starting point when adding any new game.
 > RPS is NOT implemented yet — this is a reference example.
+>
+> **NOTE**: gameType 3 is occupied by Chess. Use the next available ID (5+) when implementing.
 
 ---
 
@@ -42,7 +44,7 @@
 ## 2. Solidity (`GameResolver.sol` case)
 
 ```solidity
-else if (gameType == 3) {
+else if (gameType == 5) { // ← replace with actual gameType
     // Rock-Paper-Scissors: 0=Rock, 1=Paper, 2=Scissors
     uint256 p1 = seed % 3;
     uint256 p2 = (seed >> 8) % 3;

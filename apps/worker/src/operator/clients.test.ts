@@ -14,6 +14,7 @@
  */
 
 import { nonceManager } from 'viem/accounts';
+import { parseGwei } from 'viem';
 import { describe, expect, it } from 'vitest';
 import type { Config } from '../config.js';
 import { createClients } from './clients.js';
@@ -24,6 +25,7 @@ function buildConfig(chainId: number): Config {
     operatorPrivateKey: '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80',
     roninRpcUrl: 'http://localhost:8545',
     roninWsUrl: '',
+    roninWsApiKey: '',
   } as unknown as Config;
 }
 
@@ -69,5 +71,30 @@ describe('createClients — nonceManager (ip-12)', () => {
     expect(typeof nonceManager).toBe('object');
     expect(nonceManager.consume).toBeDefined();
     expect(nonceManager.increment).toBeDefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Gas floor — Ronin chain must enforce 20 gwei defaultPriorityFee (spec-03 R1)
+// ---------------------------------------------------------------------------
+
+describe('createClients — gas floor 20 gwei', () => {
+  it('ronin chain def sets fees.defaultPriorityFee to parseGwei("20")', () => {
+    const clients = createClients(buildConfig(2020));
+    // Ronin chain must define fees with defaultPriorityFee = 20 gwei floor
+    expect(clients.chain.fees).toBeDefined();
+    expect(clients.chain.fees!.defaultPriorityFee).toBe(parseGwei('20'));
+  });
+
+  it('saigon chain def sets fees.defaultPriorityFee to parseGwei("20")', () => {
+    const clients = createClients(buildConfig(202601));
+    expect(clients.chain.fees).toBeDefined();
+    expect(clients.chain.fees!.defaultPriorityFee).toBe(parseGwei('20'));
+  });
+
+  it('hardhat chain def does NOT override fees (testnet allowed)', () => {
+    const clients = createClients(buildConfig(31337));
+    // Hardhat can use its own gas model — no floor required for local dev
+    expect(clients.chain.id).toBe(31337);
   });
 });

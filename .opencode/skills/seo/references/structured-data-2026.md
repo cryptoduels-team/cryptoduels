@@ -1,8 +1,20 @@
 # Structured data 2026 — schema priorities for CryptoDuels
 
-> Verified May 2026 (actualizado 2026-05-15). Sources: Google Search Central, schema.org v29.2, Microsoft Bing webmaster guidelines, Stackmatix.
+> Verified May 2026 (actualizado 2026-08-25). Sources: Google Search Central, schema.org v29.2, Microsoft Bing webmaster guidelines, Stackmatix.
 
 JSON-LD remains the gold standard. This document covers what changed in 2026 and the concrete schema patterns for CryptoDuels.
+
+## Critical update: Google's official position on structured data + generative AI (2026-07-10)
+
+Google's [Optimizing for generative AI search guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#overfocusing-on-structured-data) now explicitly states:
+
+> **"Structured data isn't required for generative AI search, and there's no special schema.org markup you need to add. However, it's a good idea to continue using it as part of your overall SEO strategy, as it helps with being eligible for rich results on Google Search."**
+
+**What this means for CryptoDuels**:
+- Schema is NOT a "citation hack" or AI search requirement
+- Implement schema because it enables rich results on Google Search (unchanged benefit)
+- AI models may use schema for entity disambiguation, but that's a secondary benefit
+- Do NOT deprioritize other SEO fundamentals (content quality, technical SEO, Core Web Vitals) in favor of adding more schema types
 
 ## Format: JSON-LD only
 
@@ -68,13 +80,15 @@ Google's March 2026 core update **increased** the influence of schema markup, bu
 
 **Key takeaway**: Sites with shallow schema (just `Organization` with `name` + `url`) get less benefit than sites with deep entity disambiguation.
 
-### Confirmed AI uses (Google + Microsoft, March 2025 still active)
+### Confirmed AI uses (Google + Microsoft, March 2025 — still active as of Aug 2026)
 
 Both Google and Microsoft publicly stated in March 2025 that they use schema markup in their generative AI features. Microsoft's Fabrice Canel: *"Schema markup helps Microsoft's LLMs understand content."*
 
 ChatGPT confirmed using product schema for shopping responses.
 
-This means: **schema is no longer just for rich snippets — it's a citation signal**.
+**Important context (July 2026)**: Google subsequently stated that structured data is NOT required for generative AI search. Schema's value for AI is a secondary benefit, not a primary one. The primary benefit of schema remains **rich results eligibility on Google Search**.
+
+This means: **schema is primarily for rich results eligibility on Google Search**. The secondary benefit is entity disambiguation which AI models may use.
 
 ## Active rich result types (2026)
 
@@ -312,7 +326,7 @@ Without `sameAs`, the model treats "CryptoDuels" as ambiguous and may either ski
 |------|---------|----------|-------------|
 | robots.txt | Crawl permission | All crawlers | Yes (controls access) |
 | sitemap.xml | URL inventory | Search crawlers | Yes (for discovery) |
-| schema.org JSON-LD | Per-page semantic metadata | Search engines + AI models | **Yes (confirmed by Google + Microsoft + ChatGPT)** |
-| llms.txt | Site-wide LLM index | LLM training/retrieval | **Not yet** (dev tools only as of April 2026) |
+| schema.org JSON-LD | Per-page semantic metadata | Search engines (+ secondary: AI entity disambiguation) | Yes (confirmed by Google + Microsoft + ChatGPT) |
+| llms.txt | Site-wide LLM index | LLM training/retrieval | **No** — Google explicitly ignores it ([Google AI Optimization Guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#llms.txt)) |
 
-**For 2026 prioritization**: schema.org > sitemap > robots > llms.txt. Don't waste time on llms.txt before schema is solid.
+**For 2026 prioritization**: schema.org > sitemap > robots. **Skip llms.txt** — Google's official guidance says it's irrelevant for Google Search.

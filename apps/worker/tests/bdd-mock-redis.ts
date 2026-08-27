@@ -14,6 +14,7 @@ import {
   cmdAtomicAddPlayer,
   cmdAtomicClearDuel,
   cmdAtomicPair,
+  cmdIdempotencyCheck,
   cmdDel,
   cmdExists,
   cmdExpire,
@@ -124,6 +125,11 @@ export interface BDDMockRedis {
     duelKeyPrefix: string,
   ) => Promise<string[]>;
   atomicClearDuel: (induelKey: string, address: string, duelKeyPrefix: string) => Promise<number>;
+  idempotencyCheck: (
+    idempotencyKey: string,
+    entryKey: string,
+    ttlSeconds: string,
+  ) => Promise<number>;
   subscribe: (...channels: string[]) => Promise<number>;
   unsubscribe: (channel?: string) => Promise<number>;
   publish: (channel: string, message: string) => Promise<number>;
@@ -289,7 +295,7 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
         get, set, getdel, del, exists, incr, expire, ttl, hget, hset,
         hgetall, hdel, hexists, zadd, zrem, zcard, zscore, zincrby,
         zpopmin, zrevrange, zrevrank, zrangebyscore, sadd, srem,
-        sismember, scard, scan, flushall, flushdb,
+        sismember, scard, scan, flushall, flushdb, idempotencyCheck,
       } as unknown as Record<string, unknown>);
     } finally {
       _pipelineNesting--;
@@ -372,6 +378,10 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
     induelKey: string, address: string, duelKeyPrefix: string,
   ): Promise<number> => cmdAtomicClearDuel(store, induelKey, address, duelKeyPrefix);
 
+  const idempotencyCheck = async (
+    idempotencyKey: string, entryKey: string, ttlSeconds: string,
+  ): Promise<number> => cmdIdempotencyCheck(store, idempotencyKey, entryKey, Number(ttlSeconds));
+
   // ── Assemble mock ────────────────────────────────────────────────
 
   const mock: BDDMockRedis = {
@@ -383,7 +393,7 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
     sadd, srem, sismember, scard, scan,
     pipeline, on, once, off, emit,
     ping, quit, disconnect, flushall, flushdb,
-    defineCommand, atomicAddPlayer, atomicPair, atomicClearDuel,
+    defineCommand, atomicAddPlayer, atomicPair, atomicClearDuel, idempotencyCheck,
     subscribe, unsubscribe, publish,
   };
 

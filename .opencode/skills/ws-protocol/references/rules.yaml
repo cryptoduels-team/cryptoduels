@@ -21,7 +21,7 @@ rules:
     type: config
     target: "apps/worker/src/ws/**/*.ts"
     expect: "noServer: true"
-    description: WebSocket server MUST use noServer: true to handle auth in the upgrade event before accepting connections
+    description: "WebSocket server MUST use noServer: true to handle auth in the upgrade event before accepting connections"
     severity: error
 
   - id: ws-protocol/origin-validation
@@ -63,7 +63,7 @@ rules:
     type: pattern
     target: "apps/worker/src/ws/**/*.ts"
     expect: "readyState"
-    description: ws.send() MUST be guarded by readyState check — reject if not OPEN. Pattern: verify readyState before send.
+    description: "ws.send() MUST be guarded by readyState check — reject if not OPEN. Pattern: verify readyState before send."
     severity: error
 
   - id: ws-protocol/ws-dep-version

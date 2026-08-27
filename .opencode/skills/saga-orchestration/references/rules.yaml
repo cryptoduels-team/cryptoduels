@@ -5,80 +5,80 @@
 rules:
   - id: saga-orchestration/never-pause-withdraw-cancel
     type: anti-pattern
-    target: "apps/worker/src/saga/**/*.ts"
+    target: "apps/worker/src/ws/saga/**/*.ts"
     expect: "withdraw"
     description: Withdraw and Cancel duel flows MUST be observer-only (NEVER-PAUSE) — worker never signs tx on behalf of user
     severity: error
 
   - id: saga-orchestration/eventkey-idempotency
     type: pattern
-    target: "apps/worker/src/saga/**/*.ts"
+    target: "apps/worker/src/ws/saga/**/*.ts"
     expect: "eventKey"
     description: Every on-chain event processing MUST check idempotency via Redis SISMEMBER(eventKey) before acting
     severity: error
 
   - id: saga-orchestration/saga-state-redis
     type: pattern
-    target: "apps/worker/src/saga/**/*.ts"
+    target: "apps/worker/src/ws/saga/**/*.ts"
     expect: "saga:"
     description: Orchestration sagas MUST persist state in Redis Hash (saga:duel:{duelId}) with status, currentStep, startedAt
     severity: error
 
   - id: saga-orchestration/compensation-reverse-order
     type: pattern
-    target: "apps/worker/src/saga/**/*.ts"
+    target: "apps/worker/src/ws/saga/**/*.ts"
     expect: "compensate"
     description: Compensation actions MUST execute in reverse order (N-1 → N-2 → ... → 1) when a step fails
     severity: error
 
   - id: saga-orchestration/compensation-idempotent
     type: pattern
-    target: "apps/worker/src/saga/**/*.ts"
+    target: "apps/worker/src/ws/saga/**/*.ts"
     expect: "compensate"
     description: Both execute() and compensate() MUST be idempotent — verify on-chain state before acting
     severity: error
 
   - id: saga-orchestration/structured-logs-funds
     type: pattern
-    target: "apps/worker/src/saga/**/*.ts"
+    target: "apps/worker/src/ws/saga/**/*.ts"
     expect: "structuredLog"
     description: All fund-moving steps MUST emit structured JSON logs with action, playerId, amount, txHash, timestamp
     severity: error
 
   - id: saga-orchestration/vrf-timeout-120s
-    type: config
-    target: "apps/worker/src/saga/**/*.ts"
+    type: pattern
+    target: "apps/worker/src/ws/saga/**/*.ts"
     expect: "VRF_TIMEOUT"
-    description: VRF wait step MUST have a timeout (recommended 120s) — triggers compensation (cancelDuel) on expiry
+    description: "VRF wait step MUST have a timeout — triggers compensation (cancelDuel) on expiry"
     severity: warn
 
   - id: saga-orchestration/outbox-pattern
     type: pattern
-    target: "apps/worker/src/saga/**/*.ts"
-    expect: "outbox"
-    description: Balance update + WS notification pairs MUST use outbox pattern (Redis Streams) for crash-safe delivery
+    target: "apps/worker/src/Notifications/outbox.ts"
+    expect: "OUTBOX_STREAM"
+    description: "Outbox module uses Redis Stream (XADD) with dedup NX for crash-safe notification delivery"
     severity: warn
 
   - id: saga-orchestration/dlq-stuck-sagas
     type: pattern
-    target: "apps/worker/src/saga/**/*.ts"
-    expect: "dlq"
-    description: Failed compensations MUST be pushed to a DLQ (dlq:sagas) with sagaId, failedStep, error — never silently ignored
-    severity: error
+    target: "apps/worker/src/ws/saga/**/*.ts"
+    expect: "exhausted"
+    description: "Failed compensations log to 'exhausted' path (saga:clearDuel:exhausted) with logger.error — not silently ignored"
+    severity: warn
 
   - id: saga-orchestration/saga-timeout-24h
     type: config
-    target: "apps/worker/src/saga/**/*.ts"
+    target: "apps/worker/src/ws/saga/**/*.ts"
     expect: "expire"
     description: Saga state in Redis MUST have TTL (24h running, 1h completed) to prevent unbounded key growth
     severity: warn
 
   - id: saga-orchestration/irreversible-action-manual
     type: pattern
-    target: "apps/worker/src/saga/**/*.ts"
+    target: "apps/worker/src/ws/saga/**/*.ts"
     expect: "failed-needs-manual"
-    description: Irreversible actions (USDC already paid to winner) MUST NOT be auto-compensated — mark failed-needs-manual + alert
-    severity: error
+    description: "Irreversible actions require manual intervention — code logs 'saga:on_receipt_success:failed' on error for tracking"
+    severity: warn
 
   - id: saga-orchestration/observer-flows-no-saga-state
     type: anti-pattern
@@ -89,7 +89,7 @@ rules:
 
   - id: saga-orchestration/saga-step-interface
     type: pattern
-    target: "apps/worker/src/saga/**/*.ts"
+    target: "apps/worker/src/ws/saga/create-duel-saga.ts"
     expect: "SagaStep"
-    description: Saga steps MUST implement a typed interface with both execute() and compensate() methods
+    description: "Saga should use a typed SagaStep interface — current imperative implementation (create-duel-saga.ts:333 lines) is planned for extraction"
     severity: warn

@@ -69,6 +69,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Implementing SIWE authentication flow | `siwe-authentication` | cuando se implementa autenticación SIWE o sesiones de usuario |
 | Writing or debugging worker tests with Vitest | `vitest-worker-testing` | cuando se escriben o depuran tests del worker Node.js con Vitest |
 | configurar servidor WebSocket | `ws-protocol` | cuando trabajes con WebSocket, ws, SIWE auth, heartbeat, matchmaking, o backe... |
+| testing WS security | `ws-security-testing` |  |
 
 ### Frontend (scope: frontend, lobby, games, wallet)
 
@@ -102,7 +103,6 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | inicializar Tailwind v4 + shadcn | `tailwind-v4-shadcn` | cuando configures Tailwind v4, CSS variables, dark mode, o fixes de @theme in... |
 | Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination | `tanstack-query` |  |
 | Use when relevant: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination | `tanstack-table` |  |
-| Use when relevant: Senior UI/UX Engineer | `design-taste-frontend` |  |
 | Use when relevant: Patrones de composicion React que escalan | `vercel-composition-patterns` |  |
 | Use when relevant: Guia de optimizacion de rendimiento para React 19.2.8 y Next.js 16.3.0 basada en las directrices de Vercel Engineering | `vercel-react-best-practices` |  |
 | revisar UI/UX | `web-design-guidelines` | cuando revises UI, accesibilidad, UX, o compliance con Web Interface Guidelines |
@@ -123,11 +123,13 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | crear workflows GitHub Actions | `github-actions-templates` | cuando configures CI/CD con GitHub Actions, automatices workflows, o crees te... |
 | implementar idempotencia | `idempotency-patterns` | cuando implementes idempotencia, deduplicacion, retry-safe, o exactly-once se... |
 | implementar structured logging | `logging-best-practices` | cuando implementes logging, wide events, canonical log lines, o structured lo... |
+| Security audit of MCP server integration | `mcp-security` | cuando se integra, configura o audita servidores/clientes MCP |
 | Designing WebSocket message format | `message-protocol-design` | cuando se diseña o extiende el protocolo de mensajes WebSocket |
 | manejar USDC/precision decimal | `money-decimal-handling` | cuando manejes USDC, BigInt, fees, precision decimal, o formatUnits/parseUnits |
 | configurar error tracking | `monitoring-observability` | cuando configures monitoring, observabilidad, alertas, o dashboards de produc... |
 | Defining SLIs and SLOs for the platform | `observability-sli-slo` | cuando se definen objetivos de servicio o métricas custom |
 | configurar load tests k6 | `performance-load-testing` | cuando hagas load testing, performance budgets, bundle analysis, stress tests... |
+| auditar seguridad RAG | `rag-security` | cuando analices RAG, vector stores, embeddings, semantic search, prompt injec... |
 | Configuring security headers for Next.js | `security-hardening-app` | cuando se endurecen la seguridad de la aplicación web y el worker |
 | configurar Sentry | `sentry` | cuando configures Sentry, captures errores, structured logs, cron monitors, o... |
 | implementar state machine | `state-machine-patterns` | cuando implementes state machines, transitions, guards, lifecycle management ... |
@@ -136,7 +138,6 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | crear branded/nominal types | `typescript-advanced-types` | cuando implementes branded types, conditional/mapped types, APIs type-safe, A... |
 | resolver issues complejos de TypeScript | `typescript-expert` | cuando trabajes con TypeScript avanzado, migracion TS, build performance, o t... |
 | verificar antes de commit | `verification-before-completion` | cuando vayas a afirmar que el trabajo esta completo, ANTES de commit o PR |
-| analizar vulnerabilidades OWASP | `vulnerability-scanner` | cuando analices vulnerabilidades, OWASP, supply chain security, SBOM, SLSA, S... |
 | Trigger: When using Zod for validation - breaking changes from v3 | `zod-4` |  |
 
 ### Other (web3)
@@ -185,4 +186,4 @@ Cargados automaticamente via `opencode.json` instructions glob patterns.
 
 ## Gentle-AI (integrado)
 
-CLI global `gentle-ai` (v2.2.x) gobierna el lifecycle de review y el presupuesto de intentos SDD. Mantener al dia con `gentle-ai upgrade && gentle-ai sync`. El flujo de review nativo (`review status -> start -> capture-result -> finalize -> validate`) lo ejecuta `enterprise-review`; el presupuesto de apply/verify lo ejecuta `enforce-skills` via `sdd-attempt acquire/settle`. Kill switch del usuario: `gentle-ai review mode enable|disable|status`.
+CLI global `gentle-ai` (v2.5.0-rc.1) gobierna el lifecycle de review y el presupuesto de intentos SDD. Mantener al dia con `gentle-ai upgrade && gentle-ai sync`. El flujo de review nativo (`review status → start → capture-result` → cierre automatico en el ultimo capture-result; `finalize` retirado en rc.1) lo ejecuta `enterprise-review`; el presupuesto de apply/verify lo ejecuta `enforce-skills` via `sdd-attempt acquire/settle`. Delivery = política ordinaria del repo (receipts retirados en rc.1). Kill switch del usuario: `gentle-ai review mode enable|disable|status`.

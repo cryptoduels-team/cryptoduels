@@ -81,6 +81,9 @@ export const solidityGuardHook: HookConfig = {
   name: 'solidity-guard',
   events: ['pre-edit', 'post-edit'],
   hook: check,
+  // The deny rules guard against fund-loss (unlimited approvals, weak
+  // randomness). An exception must fail closed, not silently allow the edit.
+  isSecurityGuard: true,
 };
 
 registerHook(solidityGuardHook);

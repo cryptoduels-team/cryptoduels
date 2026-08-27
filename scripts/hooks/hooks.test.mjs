@@ -1,12 +1,13 @@
 /**
- * TDD RED tests for git hooks implementation (commit-msg, post-merge, TruffleHog).
+ * Wiring tests for git hooks (commit-msg, post-merge, TruffleHog).
  *
- * All tests must FAIL in the RED state — hooks don't exist yet, package.json
- * isn't wired up. This proves the test harness actually validates behavior
- * instead of passing by omission.
+ * All tests must PASS against the installed state — they verify file
+ * presence, bash syntax validity, and package.json wiring. Run via:
  *
- * Run: node --test scripts/hooks/hooks.test.mjs
- * Expected: non-zero exit code (at least some tests fail).
+ *   node --test scripts/hooks/hooks.test.mjs
+ *
+ * Expected: zero failures. A failure here means a hook script was
+ * deleted, corrupted, or unwired from package.json.
  */
 
 import { test } from 'node:test';

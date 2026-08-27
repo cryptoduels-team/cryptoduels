@@ -29,6 +29,23 @@ export const GRACE_KEY = (address: string): string => `${PREFIX}:grace:${address
 export const INDUEL_KEY = `${PREFIX}:induel`;
 
 /**
+ * Idempotency set key — prevents duplicate join for the same (gameType, tierUsdc, address)
+ * within the TTL window. Format: `cryptoduels:mm:idempotency:{gameType}:{tierUsdc}`.
+ */
+export const IDEMPOTENCY_KEY = (gameType: GameType | undefined, tierUsdc: number): string =>
+  `${PREFIX}:idempotency:${queueGameSuffix(gameType)}:${tierUsdc}`;
+
+/**
+ * Idempotency entry key — stable per address so SISMEMBER detects duplicates.
+ * The idempotencyKey already scopes by (gameType, tierId), so the entryKey
+ * only needs the address. The key's TTL (600 s) controls the window.
+ */
+export const IDEMPOTENCY_ENTRY_KEY = (address: string): string => address;
+
+/** TTL for idempotency keys (seconds) — 10 min covers WS retry windows. */
+export const IDEMPOTENCY_TTL_SECONDS = 600;
+
+/**
  * Crash-recovery TTL safety net for orphaned mm:player keys.
  *
  * The in-memory queue-timeout setTimeout is the primary cleanup mechanism

@@ -44,6 +44,8 @@ metadata:
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
 > **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.24 + rocketh 0.19.x (ver `@rocketh/verifier@0.19.23`). Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
 
+> **Nota rocketh monorepo**: hardhat-deploy v2 migró al monorepo [wighawag/rocketh](https://github.com/wighawag/rocketh) con packages `@rocketh/core`, `@rocketh/viem`, `@rocketh/verifier`, `@rocketh/hardhat`. `pnpm rocketh-verify` sigue siendo el CLI oficial. Named accounts migran de `hardhat.config.ts` a `rocketh/config.ts`. Patch-level desde 2.0.20 → 2.0.24 sin breaking changes — ver [hardhat-deploy npm](https://www.npmjs.com/package/hardhat-deploy).
+
 ## Current Deployments (Saigon — actualizar tras cada deploy)
 
 | Contract | Address | Status |

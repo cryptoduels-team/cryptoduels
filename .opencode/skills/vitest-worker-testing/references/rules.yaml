@@ -7,28 +7,28 @@ rules:
     type: config
     target: "apps/worker/vitest.config.ts"
     expect: "forks"
-    description: vitest.config.ts MUST use pool: 'forks' for process isolation — prevents WS/Redis cross-test leaks
+    description: 'vitest.config.ts MUST use pool: "forks" for process isolation — prevents WS/Redis cross-test leaks'
     severity: error
 
   - id: vitest-worker-testing/environment-node
     type: config
     target: "apps/worker/vitest.config.ts"
     expect: "'node'"
-    description: vitest.config.ts MUST use environment: 'node' — NEVER 'jsdom' for server-side worker tests
+    description: "vitest.config.ts MUST use environment: 'node' — NEVER 'jsdom' for server-side worker tests"
     severity: error
 
   - id: vitest-worker-testing/globals-false
     type: config
     target: "apps/worker/vitest.config.ts"
     expect: "globals: false"
-    description: vitest.config.ts MUST set globals: false — explicit imports only, no implicit globals
+    description: 'vitest.config.ts MUST set globals: false — explicit imports only, no implicit globals'
     severity: warn
 
   - id: vitest-worker-testing/detect-async-leaks
     type: config
     target: "apps/worker/vitest.config.ts"
     expect: "detectAsyncLeaks"
-    description: vitest.config.ts SHOULD enable detectAsyncLeaks: true to detect unclosed handles (WS, Redis, intervals)
+    description: 'vitest.config.ts SHOULD enable detectAsyncLeaks: true to detect unclosed handles (WS, Redis, intervals)'
     severity: warn
 
   - id: vitest-worker-testing/fake-timers-cleanup
@@ -97,34 +97,34 @@ rules:
   - id: vitest-worker-testing/vitest-dep-version
     type: version
     target: "apps/worker/package.json"
-    expect: "vitest@^4"
-    description: Vitest dependency MUST be v4.1+ for pool:forks, detectAsyncLeaks, and Chai-style assertions
+    expect: "vitest@^4.1.11"
+    description: Vitest dependency MUST be ^4.1.11 (latest stable, 2026-08-18) for pool:forks, detectAsyncLeaks, concurrency limit backport, and Chai-style assertions
     severity: warn
 
   - id: vitest-worker-testing/biome-dep-version
     type: version
-    target: "apps/worker/package.json"
+    target: "package.json"
     expect: "@biomejs/biome@^2.5"
-    description: Biome MUST be ^2.5.7 for noTailwindArbitraryValue nursery rule and latest bugfixes
+    description: Biome MUST be ^2.5.7 (monorepo root devDependency) for noTailwindArbitraryValue nursery rule and latest bugfixes
     severity: warn
 
   - id: vitest-worker-testing/no-console-test
-    type: lint
-    target: "apps/worker/**/*.test.ts"
-    expect: "noConsole"
-    description: Tests MUST NOT use console.log — use structured JSON logging or remove (GGA rule)
+    type: config
+    target: "package.json"
+    expect: "@biomejs/biome"
+    description: Biome (monorepo root devDependency) enforces noConsole — tests MUST NOT use console.log; use structured JSON logging or remove (GGA rule)
     severity: error
 
   - id: vitest-worker-testing/biome-no-unused
-    type: lint
-    target: "apps/worker/**/*.test.ts"
-    expect: "noUnusedImports"
-    description: No unused imports or variables in tests — Biome noUnusedVariables + noUnusedImports enforced
+    type: config
+    target: "package.json"
+    expect: "@biomejs/biome"
+    description: Biome (monorepo root devDependency) enforces noUnusedImports + noUnusedVariables — no unused imports or variables in tests
     severity: error
 
   - id: vitest-worker-testing/biome-no-forgo
-    type: lint
-    target: "apps/worker/**/*.test.ts"
-    expect: "noForEach"
-    description: No forEach in tests — prefer for...of or map for explicit iteration (Biome complexity rule)
+    type: config
+    target: "package.json"
+    expect: "@biomejs/biome"
+    description: "Biome (monorepo root devDependency) — noForEach is OFF by policy (biome.json complexity.noForEach: off); prefer for...of or map for explicit iteration"
     severity: warn

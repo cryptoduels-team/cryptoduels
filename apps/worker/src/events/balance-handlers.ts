@@ -12,6 +12,7 @@ import type { TypedEventBus } from '../infra/event-bus.js';
 import { wideLogger } from '../infra/wide-logger.js';
 import { logger } from '../logger.js';
 import type { DepositedArgs, WithdrawnArgs } from './types.js';
+import { FundAction } from './fund-action.js';
 
 interface BalanceDeps {
   readonly bus?: TypedEventBus;
@@ -20,7 +21,7 @@ interface BalanceDeps {
 export function handleDepositedEvent(args: DepositedArgs, log: Log, deps: BalanceDeps): void {
   const player = args.player.toLowerCase() as `0x${string}`;
   logger.info('event:deposited', {
-    action: 'deposit',
+    action: FundAction.deposit,
     playerId: player,
     amount: args.amount.toString(),
     txHash: log.transactionHash,
@@ -45,7 +46,7 @@ export function handleDepositedEvent(args: DepositedArgs, log: Log, deps: Balanc
 export function handleWithdrawnEvent(args: WithdrawnArgs, log: Log, deps: BalanceDeps): void {
   const player = args.player.toLowerCase() as `0x${string}`;
   logger.info('event:withdrawn', {
-    action: 'withdrawal',
+    action: FundAction.withdrawal,
     playerId: player,
     amount: args.amount.toString(),
     txHash: log.transactionHash,

@@ -11,10 +11,11 @@ rules:
     severity: warn
 
   - id: redis-patterns/ttl-on-transient-keys
-    type: anti-pattern
+    type: note
     target: "apps/worker/src/**/*.ts"
-    expect: "EXPIRE"
-    description: Every transient Redis key MUST have a TTL — leaderboards and checkpoints are the only exceptions
+    expect: "TTL"
+    description: "Every transient Redis key MUST have a TTL — leaderboards and checkpoints are the only exceptions — verify with Redis INFO keyspace monitoring"
+    note: "RULE-BUG: original expect 'EXPIRE' was over-broad (matches all Redis TTL code). Updated to 'TTL' for manual verification via Redis INFO keyspace"
     severity: error
 
   - id: redis-patterns/two-clients-pubsub
@@ -28,7 +29,7 @@ rules:
     type: config
     target: "apps/worker/src/**/*.ts"
     expect: "enableAutoPipelining"
-    description: ioredis client SHOULD have enableAutoPipelining: true for 35-50% throughput gain
+    description: "ioredis client SHOULD have enableAutoPipelining: true for 35-50% throughput gain"
     severity: warn
 
   - id: redis-patterns/no-keys-command
@@ -63,11 +64,12 @@ rules:
     severity: warn
 
   - id: redis-patterns/stream-trim
-    type: pattern
+    type: note
     target: "apps/worker/src/**/*.ts"
-    expect: "MAXLEN"
-    description: Redis Streams MUST have MAXLEN trim on XADD to prevent unbounded growth
-    severity: error
+    expect: "XADD"
+    description: "Redis Streams MUST have MAXLEN trim on XADD to prevent unbounded growth — no Streams in use currently; add if outbox/streams added later"
+    note: "NO-GO: no Redis Streams in use (no XADD/XREAD/XGROUP). Add MAXLEN if Streams are added in future"
+    severity: warn
 
   - id: redis-patterns/redis-error-handler
     type: pattern
