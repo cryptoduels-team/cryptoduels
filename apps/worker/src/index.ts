@@ -48,6 +48,7 @@ import { expireStaleQueueEntries } from './matchmaking/queue-timeout.js';
 import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
 import { createMatchmakingTick, type TickQueue, type TickRedis } from './matchmaking/tick.js';
 import { CompensationMonitor } from './monitoring/compensation-monitor.js';
+import { startDlqMonitor } from './ws/saga/dlq.js';
 import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
 import { createClients } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
@@ -112,6 +113,12 @@ async function main(): Promise<void> {
   const bus = new TypedEventBus();
   const compensationMonitor = new CompensationMonitor(bus);
   compensationMonitor.start();
+
+  // R4: Start DLQ monitor for saga dead-letter queue depth alerts
+  let dlqMonitorCleanup: (() => void) | undefined;
+  if (redis) {
+    dlqMonitorCleanup = startDlqMonitor(redis);
+  }
 
   const checkpointStore: ICheckpointStore = redis
     ? new RedisCheckpointStore(redis)
@@ -447,6 +454,9 @@ async function main(): Promise<void> {
 
     // 9b. Stop compensation monitor
     compensationMonitor.stop();
+
+    // 9c. Stop DLQ monitor
+    dlqMonitorCleanup?.();
 
     // 10. Disconnect event bus
     bus.removeAllListeners();
