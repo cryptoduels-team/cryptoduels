@@ -8,7 +8,7 @@ description: >
   OWASP SC Top 10 2026, plan de seguridad continua.
   Triggers: audit, security audit, auto-audit, self-audit, penetration test,
   vulnerability assessment, security review, blindar, fortalecer.
-  Verified: 2026-08-18
+  Verified: 2026-08-26
 scope: root
 auto_invoke:
   - "Run comprehensive security audit before mainnet deploy or after significant contract changes"
@@ -47,15 +47,15 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 | Herramienta | Version | Estado |
 |---|---|---|
-| Slither | **0.11.6** | Agosto 2026 — Serena MCP Server integration, Hardhat v3 support, new detectors, FP fixes, 17-27% faster, `--fail-high` flag, `--warn-unused-ignores`, msg-value-in-nonpayable detector — breaking: API Contract class vars y Calls API ([github.com/crytic/slither/releases/tag/0.11.6](https://github.com/crytic/slither/releases/tag/0.11.6)) |
+| Slither | **0.11.6** | Agosto 2026 — Serena MCP Server integration, Hardhat v3 support, new detectors (`msg-value-in-nonpayable`, `reentrancy-balance`), FP fixes, 17-27% faster, `--fail-high` flag, `--warn-unused-ignores`, `--timing` para benchmark CI, soporte Solidity 0.8.35 / ERC7201, `codex` detector eliminado — breaking: API Contract class vars y Calls API ([github.com/crytic/slither/releases/tag/0.11.6](https://github.com/crytic/slither/releases/tag/0.11.6)) |
 | Aderyn | 0.6.8 | Julio 2026 — MCP stdio, structured responses, via_ir semantic ordering, Cyfrin [github.com/Cyfrin/aderyn](https://github.com/Cyfrin/aderyn) |
-| Foundry | **v1.8.0** | Agosto 2026 — transient storage inspection cheatcode, JSON comments in solidity, artifact remappings, storage hook cheatcodes, test JSON file output, locked build mode (`--lock-build` para prevenir concurrent forge processes, reemplaza nightly-only) — **nightly ya no necesario**. Nuevos: `secp256k1 EC arithmetic` cheatcode (signature verification tests), `expectDelegateCall` cheatcode, `show fork block on failures` (debug info) ([github.com/foundry-rs/foundry/releases](https://github.com/foundry-rs/foundry/releases)) |
-| Medusa | **v1.5.1** | Marzo 2026 — `assert*` cheatcodes, corpus clean, parallel replay — **reemplaza Echidna (Maintenance Mode)** |
+| Foundry | **v1.8.0** | Agosto 2026 — transient storage inspection cheatcode, JSON comments in solidity, artifact remappings, storage hook cheatcodes (estabilizados, ya no nightly-only), test JSON file output, locked build mode (`--lock-build` para prevenir concurrent forge processes), **nightly ya no necesario**. Nuevos: `secp256k1 EC arithmetic` cheatcode (signature verification tests), `expectDelegateCall` cheatcode (UUPS proxy upgrade tests con delegatecall), `show fork block on failures` (debug info), `cast events` (escuchar eventos on-chain con filtros), `expectRevert` match EVM errors (match revert reason por nombre + args), `forge validate` (fuzz runs en ficheros), Chisel: `inspect` inline assembly + expose last result como `_` (debug interactivo), anvil built-in Tempo fee payer (miner config integrado) — [github.com/foundry-rs/foundry/releases](https://github.com/foundry-rs/foundry/releases) |
+| Medusa | **v1.5.1** | Marzo 2026 — `assert*` cheatcodes, corpus clean, parallel replay, branch coverage-guided fuzzing (v1.2.0), external library support, integer overflow + memory leak fixes — **reemplaza Echidna (Maintenance Mode)**. Branch coverage-guided fuzzing mejora significativamente coverage ([github.com/crytic/medusa/pull/585](https://github.com/crytic/medusa/pull/585), [696](https://github.com/crytic/medusa/pull/696), [630](https://github.com/crytic/medusa/pull/630)) |
 | Certora Prover | **8.13.0** | Mayo 2026 — CVL 2, `links` block, `safeCasting`, `@withrevert` |
 | Semgrep | latest (Pro v1.171+) | Autofix public beta, Multimodal, Guardian (27 AI Security + 122 Pro rules), .tofu support, `--x-rule-validation=core-only` (v1.165.0+, reemplaza `--x-no-python-schema-validation`) |
 | OWASP ZAP | 2.17.0+ | 2026 — PTK add-on, WebSocket fuzzing |
 | TruffleHog | latest (v4+) | 800+ detectors, TruffleHog Analyze, `.trufflehog.red` config |
-| OpenZeppelin Contracts | **5.7.0** | Agosto 2026 — estable. `BlockHeader` library (validacion/parsing de block headers on-chain), `SimulateCall` (pre-validate on-chain txs sin mutation), RateLimiter, ERC3009, new Create3 (EIP712 no-blocker no impacta). BREAKING: `Memory.asBytes32` y `Memory.asPointer` eliminados (v5.6.0/v5.7.0), EIP712 storage fallback >31 bytes eliminado. ([github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)) |
+| OpenZeppelin Contracts | **5.7.0** | Agosto 2026 — estable. `BlockHeader` library (validacion/parsing de block headers on-chain), `SimulateCall` (pre-validate on-chain txs sin mutation), RateLimiter (token bucket + sliding window counter), ERC3009, new Create3 (EIP712 no-blocker no impacta), ERC1967Clones, Paymaster, GovernorPreventLateQuorum. BREAKING: `Memory.asBytes32` y `Memory.asPointer` eliminados (v5.6.0/v5.7.0), EIP712 storage fallback >31 bytes eliminado (SOLO ShortString ≤31 bytes), `at()` → `pos()` deprecación en Checkpoints/DoubleEndedQueue/EnumerableMap/EnumerableSet, AccessManager `setAuthority` treated differently in `canCall`, InteroperableAddress overflow fix, SignatureChecker zero-padding fix, Governor strict state enforcement, ERC721/ERC1155 no se puede setear operator para address(0), SignerWebAuthn P26 fallback removed ([github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)) |
 
 ### Breaking changes y migracion (agosto 2026)
 
@@ -63,6 +63,9 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 |---|---|---|---|
 | **OZ 5.7.0** | `Memory.asBytes32` y `Memory.asPointer` eliminados | Si usamos inline-assembly que dependa de estas utilidades de OZ | Reemplazar con assembly manual equivalente o usar `bytes32` directo ([github.com/OpenZeppelin/openzeppelin-contracts/pull/6340](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6340)) |
 | **OZ 5.7.0** | EIP712 storage fallback >31 bytes eliminado | Si hay domains con name/version >31 chars, dejaran de funcionar | Usar EIP712ShortString (nuevo en 5.7.0) o acortar domain names ([github.com/OpenZeppelin/openzeppelin-contracts/pull/6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631)) |
+| **OZ 5.7.0** | `at()` → `pos()` deprecación en Checkpoints/DoubleEndedQueue/EnumerableMap/EnumerableSet | Si usamos estas colecciones con `.at()` | Reemplazar `.at()` por `.pos()` ([github.com/OpenZeppelin/openzeppelin-contracts/pull/6494](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6494)) |
+| **OZ 5.7.0** | AccessManager `setAuthority` treated differently in `canCall` | Si usamos AccessManager para admin operations | Actualizar checks de autorización ([github.com/OpenZeppelin/openzeppelin-contracts/pull/6388](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6388)) |
+| **OZ 5.7.0** | ERC721/ERC1155 no se puede setear operator para address(0) | Si hay código que hace `setApprovalForAll(address(0), ...)` | Agregar validación explícita pre-calls a OZ ([github.com/OpenZeppelin/openzeppelin-contracts/pull/6171](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6171)) |
 | **Foundry** | `--lock-build` obligatorio para prevencir concurrent forge processes | CI con forge paralelo puede corromper build cache | Agregar `--lock-build` a todos los jobs forge ([github.com/foundry-rs/foundry/pull/16048](https://github.com/foundry-rs/foundry/pull/16048)) |
 
 ### Features nuevas de Foundry v1.8.0 (antes nightly-only, ahora stable)
@@ -73,6 +76,14 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | `expectDelegateCall` | Tests de UUPS proxy upgrade con delegatecall ([github.com/foundry-rs/foundry/pull/16192](https://github.com/foundry-rs/foundry/pull/16192)) |
 | `show fork block on failures` | Debugging de fork-based tests en CI ([github.com/foundry-rs/foundry/pull/16179](https://github.com/foundry-rs/foundry/pull/16179)) |
 | `--lock-build` | CI determinista — previene concurrent forge processes que corrompen cache ([github.com/foundry-rs/foundry/pull/16048](https://github.com/foundry-rs/foundry/pull/16048)) |
+| `cast events` | Escuchar eventos on-chain con filtros por address, topic0, block range ([github.com/foundry-rs/foundry/pull/16238](https://github.com/foundry-rs/foundry/pull/16238)) |
+| `expectRevert` match EVM errors | Match revert reason por nombre + args (no solo selector) ([github.com/foundry-rs/foundry/pull/16294](https://github.com/foundry-rs/foundry/pull/16294)) |
+| `forge validate` | Fuzz runs en ficheros individuales de test — útil para CI diff-scoped ([github.com/foundry-rs/foundry/pull/16303](https://github.com/foundry-rs/foundry/pull/16303)) |
+| Chisel `inspect` + `_` | Debug interactivo: inspect inline assembly, expose last result como `_` ([github.com/foundry-rs/foundry/pull/16310](https://github.com/foundry-rs/foundry/pull/16310), [16244](https://github.com/foundry-rs/foundry/pull/16244)) |
+| anvil Tempo fee payer | Miner config integrado en anvil parafee estimation realista ([github.com/foundry-rs/foundry/pull/16278](https://github.com/foundry-rs/foundry/pull/16278)) |
+| Storage hooks estabilizados | Ya no requieren nightly — utiles para invariant testing ([github.com/foundry-rs/foundry/pull/16286](https://github.com/foundry-rs/foundry/pull/16286)) |
+| `forge generate` removido | Deprecated eliminado (era nightly-only) ([github.com/foundry-rs/foundry/pull/16242](https://github.com/foundry-rs/foundry/pull/16242)) |
+| Foundryup usa Rust por defecto | `--rustup` explícito ya no necesario ([github.com/foundry-rs/foundry/pull/15498](https://github.com/foundry-rs/foundry/pull/15498)) |
 
 ### Capa de contratos
 
@@ -384,7 +395,7 @@ Lanzar post-MVP, antes de mainnet idealmente.
 | Security docs | docs/SECURITY.md con invariantes y edge cases | Escrito |
 | Guard rules | 47 dangerous command patterns | Configurado |
 | Fuzz testing skill | Foundry fuzz skill documentado | Disponible |
-| Solidity conventions | UUPS, CEI, custom errors, SafeERC20, events, OZ v5.7.0 (`BlockHeader`, `SimulateCall`, EIP712 ShortString) | Documentados |
+| Solidity conventions | UUPS, CEI, custom errors, SafeERC20, events, OZ v5.7.0 (`BlockHeader`, `SimulateCall`, RateLimiter, Create3, ERC1967Clones, Paymaster, EIP712 ShortString) | Documentados |
 | WS security patterns | SIWE, rate limiting, heartbeat, Zod validation | Documentados |
 
 ## Limitación honesta

@@ -12,6 +12,7 @@ import {
   http,
   type PublicClient,
   type WalletClient,
+  parseGwei,
   webSocket,
 } from 'viem';
 import { nonceManager, type PrivateKeyAccount, privateKeyToAccount } from 'viem/accounts';
@@ -27,6 +28,7 @@ const ronin: Chain = {
   rpcUrls: {
     default: { http: ['https://api.roninchain.com/rpc'] },
   },
+  fees: { defaultPriorityFee: parseGwei('20') }, // HARD floor — below = dropped (post-L2 confirmed)
   blockExplorers: {
     default: { name: 'Ronin Explorer', url: 'https://app.roninchain.com' },
   },
@@ -40,6 +42,7 @@ const saigon: Chain = {
   rpcUrls: {
     default: { http: ['https://saigon-testnet.roninchain.com/rpc'] },
   },
+  fees: { defaultPriorityFee: parseGwei('20') }, // HARD floor — below = dropped
   blockExplorers: {
     default: { name: 'Saigon Explorer', url: 'https://saigon-app.roninchain.com' },
   },
@@ -120,14 +123,19 @@ export function createClients(cfg: Config): Clients {
   let wsPublicClient: PublicClient | null = null;
   if (cfg.roninWsUrl?.startsWith('wss://')) {
     // viem webSocket transport doesn't support custom headers directly.
-    // For Ronin mainnet, the API key is passed via the URL or a custom WebSocket implementation.
-    // On Saigon testnet, no auth is required.
+    // For Ronin mainnet, embed the API key as a query param; on Saigon testnet
+    // no auth is required.
+    let wsUrl = cfg.roninWsUrl;
+    if (cfg.roninWsApiKey) {
+      const separator = wsUrl.includes('?') ? '&' : '?';
+      wsUrl = `${wsUrl}${separator}apiKey=${encodeURIComponent(cfg.roninWsApiKey)}`;
+    }
     // viem infers a narrower client type for the webSocket transport; the `as
     // PublicClient` widens it to fit the `PublicClient | null` field. Safe — we
     // only consume the shared PublicClient read/subscription surface.
     wsPublicClient = createPublicClient({
       chain,
-      transport: webSocket(cfg.roninWsUrl),
+      transport: webSocket(wsUrl),
     }) as PublicClient;
   }
 

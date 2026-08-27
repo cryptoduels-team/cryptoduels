@@ -54,7 +54,9 @@ describe('withRetry', () => {
   });
 
   it('max retries exhausted → throws last error', async () => {
-    const fn = vi.fn().mockRejectedValue(new Error('always-fail'));
+    const fn = vi
+      .fn()
+      .mockRejectedValue(new Error('network timeout'));
 
     const promise = withRetry(fn, {
       maxRetries: 2,
@@ -65,7 +67,7 @@ describe('withRetry', () => {
     // Attach the rejection handler BEFORE advancing timers so that
     // when withRetry eventually rejects (during timer advancement),
     // Node doesn't flag it as an unhandled rejection.
-    const assertion = expect(promise).rejects.toThrow('always-fail');
+    const assertion = expect(promise).rejects.toThrow('network timeout');
 
     await vi.advanceTimersByTimeAsync(60_000);
 
@@ -92,8 +94,8 @@ describe('withRetry', () => {
     const controller = new AbortController();
     const fn = vi
       .fn()
-      .mockRejectedValueOnce(new Error('fail-1'))
-      .mockRejectedValueOnce(new Error('fail-2'))
+      .mockRejectedValueOnce(new Error('timeout'))
+      .mockRejectedValueOnce(new Error('timeout'))
       .mockResolvedValue('too-late');
 
     const promise = withRetry(fn, {

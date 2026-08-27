@@ -421,18 +421,6 @@ node .opencode/skills/skill-sync/assets/sync.mjs
 
 **Quality Gate G8**: AGENTS.md debe estar sincronizado tras el update. Verificar con `--check` mode.
 
-#### Step 9: Sync a Claude Code (dual-harness)
-
-Tras actualizar cualquier skill en `.opencode/skills/<nombre>/`, también actualizar la versión de Claude Code:
-
-```bash
-node .opencode/skills/skill-sync/assets/claude-sync.mjs
-```
-
-**Quality Gate G9**: `.claude/skills/<nombre>/SKILL.md` debe existir y estar en sync tras el update. Verificar con `--check` mode.
-
----
-
 ## Flags
 
 | Flag | Efecto |

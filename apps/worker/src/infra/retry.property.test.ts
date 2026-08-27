@@ -53,7 +53,7 @@ describe('withRetry · property-based invariants', () => {
         // maxRetries ∈ [1, 10] — rango realista del proyecto.
         fc.integer({ min: 1, max: 10 }),
         async (maxRetries) => {
-          const fn = vi.fn().mockRejectedValue(new Error('always-fail'));
+          const fn = vi.fn().mockRejectedValue(new Error('timeout'));
 
           const promise = withRetry(fn, {
             maxRetries,
@@ -66,7 +66,7 @@ describe('withRetry · property-based invariants', () => {
 
           // Attach rejection handler BEFORE advancing timers so unhandled rejections
           // don't pollute the test runner (pattern from existing retry.test.ts).
-          const assertion = expect(promise).rejects.toThrow('always-fail');
+          const assertion = expect(promise).rejects.toThrow('timeout');
 
           // Advance enough for all jittered delays (worst case: maxDelayMs * maxRetries).
           // Constants (TIMER_BUDGET_PER_RETRY_MS, ASYNC_TICK_HEADROOM) lift the

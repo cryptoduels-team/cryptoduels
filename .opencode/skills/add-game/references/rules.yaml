@@ -7,8 +7,8 @@ rules:
   - id: add-game/solidity-version
     type: version
     target: "contracts/contracts/*.sol"
-    expect: "0.8.36"
-    description: "New games from now on use 0.8.36+ (pin to latest solid compiler). Existing contracts keep 0.8.28."
+    expect: "0.8.28"
+    description: "New games from now on use the project pin 0.8.28 (solidity-ronin). Existing contracts keep 0.8.28."
     severity: error
 
   - id: add-game/hardhat-version
@@ -42,7 +42,7 @@ rules:
 
   - id: add-game/parity-test-vrf
     type: pattern
-    target: "tests/**/parity-*.{ts,js}"
+    target: "contracts/test/game-parity.test.ts"
     expect: "seed"
     description: VRF games must include parity test (Solidity ↔ TypeScript identical winners over 100+ seeds)
     severity: error
@@ -107,14 +107,14 @@ rules:
   # --- CONFIG rules ---
   - id: add-game/gameid-sequential
     type: config
-    target: "packages/shared/src/types/duel.ts"
+    target: "contracts/contracts/GameResolver.sol"
     expect: "uint8"
     description: gameType is uint8, sequential from 0, max 255 types — NEVER reuse IDs
     severity: error
 
   - id: add-game/instant-vs-skill-queue
     type: config
-    target: "packages/shared/src/constants/games.ts"
+    target: "packages/shared/src/types/duel.ts"
     expect: "INSTANT_GAME_TYPES"
     description: Instant VRF games go to INSTANT_GAME_TYPES (unified queue), skill games to SKILL_GAME_TYPES (dedicated)
     severity: error

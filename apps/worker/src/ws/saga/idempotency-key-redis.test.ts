@@ -160,14 +160,20 @@ describe('Idempotency Key Saga — Redis path (IKS.REDIS)', () => {
     expect(mockRedis.srem).toHaveBeenCalledWith('saga:processed-events', eventKey);
   });
 
-  it('IKS.REDIS.4 — EXPIRE called via pipeline with correct TTL after SADD', async () => {
+  it('IKS.REDIS.4 — EXPIRE called via pipeline with jittered TTL after SADD', async () => {
     const deps = makeDeps({ redis: mockRedis as never });
     const match = makeMatch();
     const eventKey = '0xaaa:0';
 
     await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
 
-    expect(mockRedis.expireCalls).toContainEqual(['saga:processed-events', 7 * 24 * 3600]);
+    // withJitter adds 0..3s to base TTL — accept range >= base
+    const expectedKey = 'saga:processed-events';
+    const expectedTtlBase = 7 * 24 * 3600; // 604800
+    const expireCall = mockRedis.expireCalls.find((call) => call[0] === expectedKey);
+    expect(expireCall).toBeDefined();
+    expect(expireCall![1]).toBeGreaterThanOrEqual(expectedTtlBase);
+    expect(expireCall![1]).toBeLessThanOrEqual(expectedTtlBase + 3);
     expect(mockRedis.expire).not.toHaveBeenCalled(); // EXPIRE goes through pipeline
   });
 

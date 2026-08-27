@@ -21,6 +21,7 @@ import {
   resolveSkillDuelDraw,
 } from './duel-operator.js';
 import { estimateVrfFee } from './vrf-fee-estimator.js';
+import { FundAction } from '../events/fund-action.js';
 
 export type { EmergencyCancelResult };
 
@@ -126,7 +127,7 @@ export class DuelCreator {
     const vrfFee = isSkillGame(gameType) ? 0n : await estimateVrfFee(this.publicClient, this.cfg);
 
     logger.info('duel:creating', {
-      action: 'duel_creation',
+      action: FundAction.duel_creation,
       player1,
       player2,
       gameType,
@@ -150,7 +151,7 @@ export class DuelCreator {
       this.txHash = hash;
 
       logger.info('duel:tx_sent', {
-        action: 'duel_creation',
+        action: FundAction.duel_creation,
         txHash: hash,
         player1,
         player2,

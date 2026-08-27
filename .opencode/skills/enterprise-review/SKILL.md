@@ -1,5 +1,7 @@
 ---
 name: enterprise-review
+version: "2.5.0"
+verified: 2026-08-27
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
   Discovery, Hardening, Polish. MODERATE y SUBSTANTIAL usan native facade
@@ -14,6 +16,8 @@ description: >-
   Usar como /enterprise-review [PR-number o branch].
 
   **Auto-discovery**: al invocarse sin args, busca PRs abiertos en la rama actual creados por enforce-skills (mismo branch, título conventional). Usa el primero encontrado. Si no encuentra → ASK al usuario.
+
+  adaptado a gentle-ai v2.5.0-rc.1 (burn closure, receipts retirados).
 trigger: "cuando hagas review de PR enterprise o necesites validacion production-ready"
 scope: root
 auto_invoke:
@@ -106,9 +110,9 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 
 ## Gentle-AI Native Integration
 
-> gentle-ai v2.4.0 (2026-08-18) **governa el lifecycle de review**: inmutabilidad, bounding de correcciones, receipt. enterprise-review orquesta rondas humanas (R1-R3) + judgment-day sobre el mismo frozen target. `gentle-ai review validate` es **paso final obligatorio**.
->
-> **Cambios v2.4.0:**
+> gentle-ai v2.5.0-rc.1 **governa el lifecycle de review**: inmutabilidad, bounding de correcciones. **Advertencia rc.1:** `review finalize` fue retirado; el review se cierra y quema la lineage en el evento causal final (la última `capture-result` admitida). No hay receipt — la delivery sigue la política ordinaria del repo. `enterprise-review` orquesta rondas humanas (R0-R3) + judgment-day sobre el mismo frozen target. `gentle-ai review validate --gate <g>` sobrevive solo como verificación informativa de sintaxis/política (nunca es aprobación ni lee authority).
+
+> **Cambios v2.4.0 (compatibilidad histórica):**
 > - RDD ahora **opt-in** (antes default): `disabled/unmanaged` no es bloqueo.
 > - `--bare` removido del transport del reviewer (drop en commit f6dc2b2).
 > - Background subagents: `--opencode-background-subagents=on` (subagents en segundo plano).
@@ -128,11 +132,11 @@ El CLI asigna lenses según risk tier: **0** (low/docs), **1** (medium, focus le
 | **P2** `start` | `gentle-ai review start --contract=... --target=<sha256> --projection=workspace` | Si `execute.operation = "review.start"` |
 | **P2.1** | *Consent relay* (Lossless Blocking Prompt) | Solo si medium/high risk envelope devuelto |
 | **P3** `capture-result` | `gentle-ai review capture-result --preflight` | Si `kind: collect` |
-| **P4** `finalize` | `gentle-ai review finalize` | Al completar todos los lenses |
-| **P5** `validate` | `gentle-ai review validate --gate pre-commit` | Gates de delivery (pre-commit/pre-push/pre-pr) |
+| **P4** `burn` | *Cierre automático al completar todas las captures* | Después de la última `capture-result` admitida |
 
-**P2.1 — Consent relay**: Si el CLI devuelve un envelope de consentimiento `gentle-ai.review-integration.consent/v2`, presentarlo al director como **Lossless Blocking Prompt** sin resumir: target exacto, diff hash, evidencia de riesgo, cada choice label con consecuencias. Solo tras `granted` explícito se ejecuta `review.start` (sin `--consent=relay`, interno, sin `--bare`). `declined` = scoped al candidato.
+**P2.1 — Consent relay**: Si el CLI devuelve un envelope de consentimiento `gentle-ai.review-integration.consent/v3`, presentarlo al director como **Lossless Blocking Prompt** sin resumir: target exacto, diff hash, evidencia de riesgo, cada choice label con consecuencias. Solo tras `granted` explícito se ejecuta `review.start` (sin `--consent=relay`, interno, sin `--bare`). `declined` = scoped al candidato.
 > **Non-blocking findings (v2.4.0)**: si ya existe un receipt aprobado, los nuevos findings son informativos y NO bloquean el deploy.
+> **Closure (rc.1)**: después de la última `capture-result` admitida (lens, refuter, validator o correction-plan), el CLI CIERRA el review y QUEMA la lineage en ese evento causal final. Verificar estado terminal con `review status` (lineage closed/burned).
 
 **P3 — Lens agents** (OpenCode mapeados a 4R):
 - `review-risk` → R1: seguridad, auth, fund-loss
@@ -603,9 +607,9 @@ Guardar en Engram con `topic_key: review/{branch}/{HEAD-SHA-7}/R1`.
 
 Motor seleccionado (ver "Review Motor Selection") con scope = `git diff {BASELINE_SHA}...HEAD` (cubre todos los commits hasta ahora). Ahorra tokens vs re-escanear todo desde cero.
 
-Para el diff actualizado tras R1, NO se reinicia el lifecycle de gentle-ai (el lineage de R1 sigue activo a menos que `finalize` se haya ejecutado). En su lugar:
+Para el diff actualizado tras R1, NO se reinicia el lifecycle de gentle-ai (el lineage sigue abierto hasta que el último capture-result cierre y queme el review en rc.1). En su lugar:
 - Si el lineage sigue abierto → usar `review status` → verificar si hay correcciones pendientes o re-ejecutar lenses sobre el candidato actualizado
-- Si el lineage se finalizó → usar el motor fallback correspondiente para R2 (code-review inline o lectura de findings del receipt)
+- Si el lineage se cerró (por la última capture-result) → usar el motor fallback correspondiente para R2 (code-review inline o lectura de findings del receipt)
 
 Para SUBSTANTIAL en fallback, usar `code-review` inline con el diff incremental actualizado.
 
@@ -769,10 +773,9 @@ La narrativa es un relato, no un listado técnico. Si el director puede leerla y
 
 Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope drift, security grade, métricas. Guardar en `sprint/{branch}/{HEAD-SHA-7}`.
 
-### F.1: Receipt validation
+### F.1: Verificación post-review
 
-Antes de ship: `gentle-ai review validate --gate pre-commit --cwd .`. `exit 0` → CLEARED. `exit != 0` → NO SHIP. Sin native facade → `delivery: manual`.
-> **RDD opt-in (v2.4.0)**: `disabled/unmanaged` = no activado, no es fallo — reportar `delivery: disabled (RDD no activado)` en lugar de `disabled/unmanaged`.
+Antes de ship: verificar quality gates y diff final en verde (tests, type-check, lint). `gentle-ai review validate --gate <g>` puede ejecutarse como verificacion informativa opcional (rc.1: solo sintaxis y politica, NUNCA es aprobación ni lee authority). Sin native facade → `delivery: manual` (política ordinaria del repo gobierna delivery).
 
 ### F.2: Decisión interactiva post-review
 
@@ -786,7 +789,7 @@ Antes de ship: `gentle-ai review validate --gate pre-commit --cwd .`. `exit 0` �
 | **Aplicar fixes pendientes** | Resolver items ASK/WARNING restantes |
 | **Detener** | Cerrar review; reanudar con `/enterprise-review` |
 
-**Flujo**: CLEARED → Ship/Re-review/Detener. ESCALATED → Fixes/Re-review/Detener (sin Ship). Si Ship → validar receipt → `/ship`. Si `disabled/unmanaged` (RDD no activado) → `delivery: disabled (opt-in)`. Si Detener → guardar Engram `status: paused`.
+**Flujo**: CLEARED → Ship/Re-review/Detener. ESCALATED → Fixes/Re-review/Detener (sin Ship). Si Ship → validar gates → `/ship`. Si no hay review nativo disponible → `delivery: manual` (política ordinaria del repo). Si Detener → guardar Engram `status: paused`.
 
 **Soft Gate**: confirmación humana obligatoria para ship (salvo `--auto-ship` registrado en Engram con justificación).
 
@@ -802,6 +805,15 @@ Antes de ship: `gentle-ai review validate --gate pre-commit --cwd .`. `exit 0` �
 - **Provider contract bundle v1.0.0**.
 - **SDD verify through native settlement**.
 
+## gentle-ai v2.5.0-rc.1 — Notas de cambio (2026-08-27)
+
+- **`review finalize` retirado**: el review se cierra y quema la lineage en el evento causal final (la última `capture-result` admitida). Ya no existe `review finalize --captured-results/--captured-evidence`.
+- **Receipts retirados**: no hay receipt, no hay "allow" como precondicion de merge. Delivery = política ordinaria del repo.
+- **`review validate --gate` informativo-only**: solo verificacion sintaxis y politica. NUNCA es aprobación ni lee authority.
+- **Envelope consent/v3**: `gentle-ai.review-integration.consent/v3` reemplaza a v2.
+- **Nuevos subcomandos**: `store-reset`, `inspect-authority`, `inspect-candidate`, `dispose-result`, `reopen-results`, `capabilities`, `opencode-transport`, `preserve-result`, `repair --preflight`, `mode <enable|disable|status> [--scope global|clone]`.
+- **SDD Research lane**: opcional tras `sdd-explore` (v2 via `/sdd-research`).
+
 ## Reglas duras
 
 - **Adaptive loop**: salir por `exit_condition`, no por número de rondas. Máx 5 rondas (tope duro, escalación si alcanza).
@@ -812,6 +824,6 @@ Antes de ship: `gentle-ai review validate --gate pre-commit --cwd .`. `exit 0` �
 - **Modo autónomo por defecto**: solo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` → modo legacy (bloqueo en cada categoría).
 - **Topic key con SHA** `review/{branch}/{sha7}/...`. **Stacked PRs** (2026-07-30): revisar cada capa de más antiguo a más nuevo. [fuente: https://github.blog/changelog/2026-07-30-stacked-pull-requests-generally-available/]
 - **Motor**: gentle-ai native (CLI asigna 0/1/4 lenses) + suplemento code-review inline. 4R sub-agents SOLO via binding nativo (`GENTLE_AI_REVIEW_BINDING`). Fallback: code-review inline. Paths críticos → judgment-day. Sin `--bare` (removido en v2.4.0).
-- **gentle-ai receipt**: antes de ship, `gentle-ai review validate --gate pre-commit --cwd .`. RDD opt-in (v2.4.0): `disabled/unmanaged` = no activado, no es fallo — reportar `disabled (opt-in)`.
+- **gentle-ai validate --gate**: `gentle-ai review validate --gate <g> --cwd .` puede ejecutarse como verificacion informativa solo (rc.1: sintaxis y politica, NUNCA lectura de authority). Delivery sigue política ordinaria del repo.
 
 

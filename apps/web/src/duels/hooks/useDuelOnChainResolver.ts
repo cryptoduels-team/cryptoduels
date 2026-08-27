@@ -23,6 +23,15 @@ import type {
 } from './useDuelOnChainResolver.types';
 
 /**
+ * Maximum time for the polling fallback (measured from the first poll tick,
+ * which fires INITIAL_DELAY_MS after the effect mounts) before timing out.
+ * 60s = emergency escape for a VRF callback that never arrives; a healthy
+ * callback resolves in 1-3 blocks (~10-30s) so this never fires on the
+ * happy path.
+ */
+const RESOLVE_POLL_TIMEOUT_MS = 60_000;
+
+/**
  * Handles on-chain duel resolution via two paths:
  *   - WS verification effect (listens for ws.matchPhase === 'resolved')
  *   - Polling fallback (10s timeout, then 3s interval)
@@ -43,6 +52,7 @@ export function useDuelOnChainResolver({
   tierAmount,
   onResolved,
   onCancelled,
+  onTimeout,
   wsForceCancelledDuelId,
 }: UseDuelOnChainResolverParams): void {
   // Track whether we've already resolved (prevent double processing)
@@ -80,6 +90,12 @@ export function useDuelOnChainResolver({
   useEffect(() => {
     onCancelledRef.current = onCancelled;
   }, [onCancelled]);
+
+  // Stable ref for onTimeout — same rationale as onResolvedRef.
+  const onTimeoutRef = useRef(onTimeout);
+  useEffect(() => {
+    onTimeoutRef.current = onTimeout;
+  }, [onTimeout]);
 
   // Store publicClient in a ref so the effects below don't re-run when it
   // transitions from undefined -> defined during hydration. The ref is
@@ -247,6 +263,8 @@ export function useDuelOnChainResolver({
   // undefined -> defined during hydration.
   // Gates: same nullable-address checks as the WS effect; bailing early also
   // skips the 10 s setTimeout, avoiding wasted work.
+  // A poll timeout prevents infinite polling when the on-chain duel never
+  // reaches a terminal state (VRF callback never arrives).
   useEffect(() => {
     if (phase !== 'resolving' || resolvedRef.current || !duelId || !VAULT_ADDRESS) return;
     if (playerAddress === null || opponentAddress === null) return;
@@ -254,13 +272,33 @@ export function useDuelOnChainResolver({
     const INITIAL_DELAY_MS = 10_000;
     const POLL_INTERVAL_MS = 3_000;
     const duelIdBn = BigInt(duelId);
+    let pollStarted = false;
+    let pollStartMs = 0;
 
     let pollId: ReturnType<typeof setInterval> | undefined;
+    let timeoutTriggered = false;
 
     const timerId = setTimeout(() => {
+      pollStarted = true;
+      pollStartMs = 0;
       pollId = setInterval(async () => {
         if (resolvedRef.current) {
           clearInterval(pollId);
+          return;
+        }
+
+        // Initialize poll start on first tick (avoids Date.now() outside fake timer scope)
+        if (pollStartMs === 0) {
+          pollStartMs = Date.now();
+        }
+
+        // Check poll timeout — stop polling after RESOLVE_POLL_TIMEOUT_MS.
+        if (pollStarted && Date.now() - pollStartMs >= RESOLVE_POLL_TIMEOUT_MS) {
+          if (!timeoutTriggered) {
+            timeoutTriggered = true;
+            clearInterval(pollId);
+            onTimeoutRef.current?.();
+          }
           return;
         }
 

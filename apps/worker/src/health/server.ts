@@ -12,6 +12,7 @@
  */
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { PublicClient } from 'viem';
 import { metrics } from '../infra/metrics.js';
 import { logger } from '../logger.js';
@@ -95,7 +96,7 @@ export class HealthServer {
         await this.handleReadiness(res);
         break;
       case '/metricsz':
-        this.handleMetrics(res);
+        this.handleMetrics(req, res);
         break;
       default:
         res.writeHead(404, { 'Content-Type': 'application/json' });
@@ -169,10 +170,38 @@ export class HealthServer {
     );
   }
 
-  /** Metrics endpoint — JSON snapshot of all in-process metrics */
-  private handleMetrics(res: ServerResponse): void {
+  /** Metrics endpoint — gated by optional METRICS_TOKEN env var */
+  private handleMetrics(req: IncomingMessage, res: ServerResponse): void {
+    const token = process.env.METRICS_TOKEN;
+    if (!token) {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Not found' }));
+      return;
+    }
+
+    const auth = req.headers.authorization ?? '';
+    const bearer = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    if (!this._constantTimeMatch(bearer, token)) {
+      res.writeHead(404, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ error: 'Not found' }));
+      return;
+    }
+
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify(metrics.snapshot()));
+  }
+
+  /** SHA-256 hash of a string for constant-time comparison */
+  private _hash(str: string): Buffer {
+    return createHash('sha256').update(str).digest();
+  }
+
+  /** Constant-time equality check between two strings */
+  private _constantTimeMatch(a: string, b: string): boolean {
+    const bufA = this._hash(a);
+    const bufB = this._hash(b);
+    if (bufA.length !== bufB.length) return false;
+    return timingSafeEqual(bufA, bufB);
   }
 
   /** Close the HTTP server */

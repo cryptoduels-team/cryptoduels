@@ -29,7 +29,7 @@ function _makeReaper(opts: { intervalMs?: number; instantTimeoutMs?: number; ski
   const mockMM = { clearDuel: () => {} } as unknown as IMatchmakingQueue;
   const mockSessions = { notifyPlayer: () => {} } as unknown as ISessionManager;
   const mockClient = { readContract: () => Promise.resolve([0, 100n, 100n, 100n] as unknown[]), getBlockNumber: () => Promise.resolve(100n), waitForTransactionReceipt: () => Promise.resolve({} as WaitForTransactionReceiptParameters) } as unknown as PublicClient;
-  const config = { reaperIntervalMs: opts.intervalMs ?? 1000, reaperInstantTimeoutMs: opts.instantTimeoutMs ?? 60_000, reaperSkillTimeoutMs: opts.skillTimeoutMs ?? 120_000, reaperEmergencyTimeoutBlocks: opts.emergencyTimeoutBlocks ?? 10, vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}` };
+  const config = { reaperIntervalMs: opts.intervalMs ?? 1000, reaperInstantTimeoutMs: opts.instantTimeoutMs ?? 60_000, reaperSkillTimeoutMs: opts.skillTimeoutMs ?? 120_000, reaperVrfTimeoutBlocks: 20, reaperEmergencyTimeoutBlocks: opts.emergencyTimeoutBlocks ?? 10, vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}` };
   return { reaper: new DuelReaper(mockDuelState, mockCreator, mockMM, mockSessions, mockClient, config), mockDuelState, mockCreator, mockMM, mockSessions, mockClient } as ReaperFixtures;
 }
 
@@ -58,7 +58,7 @@ Given(/un reaper config con reaperInstantTimeoutMs=(\d+)/, function (this: BDDWo
 Given(/un reaper config con reaperEmergencyTimeoutBlocks=(\d+)/, function (this: BDDWorld, _n: string) { this.state.duelReaperConfig = { reaperEmergencyTimeoutBlocks: +_n }; });
 
 When(/se construye el reaper/, function (this: BDDWorld) {
-  const base = { reaperIntervalMs: 1000, reaperInstantTimeoutMs: 60_000, reaperSkillTimeoutMs: 120_000, reaperEmergencyTimeoutBlocks: 10, vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}` };
+  const base = { reaperIntervalMs: 1000, reaperInstantTimeoutMs: 60_000, reaperSkillTimeoutMs: 120_000, reaperVrfTimeoutBlocks: 20, reaperEmergencyTimeoutBlocks: 10, vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}` };
   const merged = Object.assign({}, base, this.state.duelReaperConfig as Record<string, number> || {});
   try { _makeReaper({ intervalMs: merged.reaperIntervalMs, instantTimeoutMs: merged.reaperInstantTimeoutMs, emergencyTimeoutBlocks: merged.reaperEmergencyTimeoutBlocks }); (this.state as any).reaperConstructionSucceeded = true; }
   catch (err) { (this.state as any).reaperConstructionError = err instanceof Error ? err.message : String(err); }
@@ -90,7 +90,7 @@ Then(/se lanza el error "(?:reaperIntervalMs|reaperInstantTimeoutMs|reaperEmerge
   if (errorMsg && errorMsg.includes(expectedMsg)) return;
   if ((this.state as any).reaperConstructionSucceeded) {
     const cfg = this.state.duelReaperConfig as Record<string, number> || {};
-    const merged = { reaperIntervalMs: 1000, reaperInstantTimeoutMs: 60_000, reaperSkillTimeoutMs: 120_000, reaperEmergencyTimeoutBlocks: 10, vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`, ...cfg };
+    const merged = { reaperIntervalMs: 1000, reaperInstantTimeoutMs: 60_000, reaperSkillTimeoutMs: 120_000, reaperVrfTimeoutBlocks: 20, reaperEmergencyTimeoutBlocks: 10, vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`, ...cfg };
     try {
       new DuelReaper(
         { getActiveDuels: () => [] } as unknown as DuelStateManager,

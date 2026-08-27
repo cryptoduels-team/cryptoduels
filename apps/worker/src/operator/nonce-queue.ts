@@ -6,17 +6,30 @@
  * On shutdown, drains pending queue items.
  */
 
+import type { Redis } from 'ioredis';
 import type { PublicClient } from 'viem';
 import { logger } from '../logger.js';
+import {
+  clearInflight,
+  persistInflight,
+  recoverInflight,
+  type InflightEntry,
+} from './nonce-persist.js';
 
 const MAX_NONCE_RETRIES = 3;
 
 interface QueuedTx {
   readonly id: string;
-  readonly execute: (nonce: number) => Promise<`0x${string}`>;
+  readonly execute: (
+    nonce: number,
+    gasParams?: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint },
+  ) => Promise<`0x${string}`>;
   readonly resolve: (txHash: `0x${string}`) => void;
   readonly reject: (err: Error) => void;
   retries: number;
+  readonly gasParams?: { maxFeePerGas: bigint; maxPriorityFeePerGas: bigint };
+  /** Optional metadata to persist in-flight (to, data). Caller provides it. */
+  readonly inflightMeta?: { to: `0x${string}`; data: `0x${string}` };
 }
 
 export class NonceQueue {
@@ -29,6 +42,7 @@ export class NonceQueue {
   constructor(
     private readonly publicClient: PublicClient,
     private readonly operatorAddress: `0x${string}`,
+    private readonly redis?: Redis,
   ) {}
 
   /** Sync nonce from chain — MUST be called before any sends */
@@ -39,6 +53,15 @@ export class NonceQueue {
     });
     this.currentNonce = count;
     logger.info('nonce:synced', { nonce: count, operator: this.operatorAddress });
+  }
+
+  /**
+   * Recover in-flight transactions from Redis after crash.
+   * Returns a map of nonce → entry. Call on startup.
+   */
+  async recovery(): Promise<Map<number, InflightEntry>> {
+    if (!this.redis) return new Map();
+    return recoverInflight(this.redis);
   }
 
   /**
@@ -73,7 +96,24 @@ export class NonceQueue {
 
     try {
       logger.info('nonce:sending', { id: item.id, nonce });
-      const txHash = await item.execute(nonce);
+      const txHash = await item.execute(nonce, item.gasParams);
+
+      // Persist in-flight for crash recovery — before increment nonce
+      if (this.redis && item.inflightMeta && item.gasParams) {
+        try {
+          await persistInflight(this.redis, nonce, {
+            ...item.inflightMeta,
+            hash: txHash,
+            maxFeePerGas: item.gasParams.maxFeePerGas,
+            maxPriorityFeePerGas: item.gasParams.maxPriorityFeePerGas,
+            submittedAt: Date.now(),
+          });
+        } catch (err) {
+          // Persist failure is non-fatal — log and continue
+          logger.error('nonce:persist_failed', { nonce, id: item.id, error: String(err) });
+        }
+      }
+
       // Only increment nonce AFTER successful broadcast — prevents desync
       // when execute() fails (e.g., duel already resolved during event replay)
       this.currentNonce++;
@@ -137,5 +177,14 @@ export class NonceQueue {
 
   get isAccepting(): boolean {
     return this.accepting;
+  }
+
+  /**
+   * Clear in-flight entry after on-chain confirmation.
+   * Call when receipt confirms the tx for this nonce.
+   */
+  async confirm(nonce: number): Promise<void> {
+    if (!this.redis) return;
+    await clearInflight(this.redis, nonce);
   }
 }

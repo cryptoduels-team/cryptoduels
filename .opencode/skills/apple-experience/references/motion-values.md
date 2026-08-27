@@ -1,17 +1,17 @@
 # Motion Values Reference
 
-> **Motion v12 (2026)**: `framer-motion` fue renombrado a `motion`. Usar `import { motion, useSpring, useScroll } from "motion/react"` en todos los archivos. El paquete npm es `motion@^12` (12.42.2 a julio 2026). No hay breaking changes de API para React — solo el import path.
-> Fixs relevantes en v12:
-> - `useSpring` ya no varía por framerate (60Hz vs 120Hz) — comportamiento consistente en dispositivos de 90/120Hz
-> - `useSpring` añade `skipInitialAnimation` (v12.36.0) para omitir la animación inicial al montar
-> - `animateView()` API disponible desde core (julio 2026) — View Transition API sin dolor
-> - Hover collision detection mejorado (junio 2026) — fast pointer movements no pierden elements
-> - `visualDuration` param para spring tuning fácil (reemplaza duration+stiffness combos)
-> - `restDelta`/`restSpeed` para control preciso de cuándo la spring se detiene
+> **Motion v13.1.1 (2026)**: `framer-motion` renombrado a `motion`. Importar `import { motion, useSpring, useScroll } from "motion/react"`. Paquete npm `motion@^13.1.0`.
+> **Breaking (v13.0.0)**: `@emotion/is-prop-valid` eliminado — ahora requerido explícitamente via `MotionConfig isValidProp={isPropValid}` para props custom.
+> **motion.create()** (v13.x): Nueva API para envolver componentes React con motion capabilities — soporta React 19 `props.ref`.
+> **AnimatePresence** (v13.1.1): Fixed React 19 strict mode compat, exit nodes no longer interleave with enter nodes.
+> **SSR** (v13.1.1): Window access guard for non-browser runtimes.
+> **Reorder** (v13.1.0): Multidimensional, auto-axis-detection, RTL support.
+> **animateView** (v12.41-42): .enter()/.exit()/.new()/.old()/.layout()/.group(false)/.class()/.crop(false)
+> **useSpring** (v12.36+): skipInitialAnimation para valores de scroll/drag que no deben animar en mount.
 
-Complete mapping of Apple spring parameters to Motion (ex Framer Motion), with specific configs for common UI patterns.
+Full mapping of Apple spring parameters to Motion, with specific configs for common UI patterns.
 
-## Apple → Framer Motion Parameter Mapping
+## Apple → Motion Parameter Mapping
 
 ### Conversion Formulas
 
@@ -40,11 +40,12 @@ damping (bounce < 0)  = (4 * PI) / (duration * (1 + bounce))
 | `flattened` | 0.5 | -0.3 | 158 | 35.9 | 1 | Background, non-interactive |
 | `crisp` | 0.3 | 0 | 322 | 35.9 | 0.8 | Sharp, snappy — fast UI (new) |
 
-### Framer Motion Code
+### Motion Code
 
 ```tsx
-// Motion v12+ — import from "motion/react"
-import { useSpring, useReducedMotion } from "motion/react";
+// Motion v13+ — import from "motion/react"
+import { useSpring, useReducedMotion, motion } from "motion/react";
+import { isPropValid } from "@emotion/is-prop-valid";
 
 // useReducedMotion — hook to gate decorative springs
 // Returns true when OS "Reduce Motion" is enabled
@@ -53,20 +54,40 @@ const transition = shouldReduce
   ? { duration: 0.01 }
   : springPresets.smooth;
 
-// skipInitialAnimation (v12.36.0) — useful for values derived from scroll/drag
-// that should NOT animate on first mount
+// skipInitialAnimation (v12.36.0+) — omit animation on first mount
+// Useful for scroll/drag-derived values measured after mount
 const y = useSpring(0, { stiffness: 200, damping: 20, skipInitialAnimation: true });
 
-// visualDuration (Motion v12+) — easier spring tuning
-// The "visual duration" is how long the animation feels — the bulk of the
-// transition completes before this time, the "bouncy tail" happens after.
-// Much easier to reason about than stiffness/damping pairs.
+// visualDuration (v12+) — easier spring tuning
+// "Visual duration" = how long the animation feels — bulk completes before this,
+// the "bouncy tail" happens after.
 const x = useSpring(0, { visualDuration: 0.5, bounce: 0.2 });
 
-// restDelta / restSpeed (Motion v12+) — control when the spring stops
-// restSpeed: stop when absolute velocity drops below this (units/sec)
-// restDelta: stop when distance to target drops below this
+// restDelta / restSpeed (v12+) — control when the spring stops
 const z = useSpring(0, { restSpeed: 0.05, restDelta: 0.005 });
+
+// motion.create() (v13.x) — wrap custom components with motion props
+// React 19: ref passed via props (no forwardRef needed)
+const MotionButton = motion.create(Button, {
+  forwardMotionProps: true  // Forward animate, whileHover, etc.
+});
+
+// Custom DOM elements
+const MotionBadge = motion.create("span");
+
+// MotionConfig with isValidProp REQUIRED for Motion 13+
+// Custom CSS props (rotateY, perspective, etc.) will leak to DOM otherwise
+function AppProvider({ children }: { children: React.ReactNode }) {
+  return (
+    <MotionConfig
+      reducedMotion="user"
+      isValidProp={isPropValid}
+      transition={{ type: "spring", stiffness: 200, damping: 20 }}
+    >
+      {children}
+    </MotionConfig>
+  );
+}
 
 // Presets as Motion transition objects
 export const springPresets = {
@@ -79,12 +100,11 @@ export const springPresets = {
   heavy:       { type: "spring", stiffness: 120, damping: 20, mass: 2 },
   flattened:   { type: "spring", duration: 0.5,  bounce: -0.3 },
   crisp:       { type: "spring", stiffness: 500, damping: 40, mass: 0.8 },
-  // visualDuration preset — bulk of animation complete in 0.4s, bouncy tail after
+  // visualDuration preset
   crispVD:     { type: "spring", visualDuration: 0.4, bounce: 0.2 },
 } as const;
 
-// Physics-level presets (for useSpring and fine control)
-// Note: v12 framerate fix means these values are now consistent across 60/120Hz devices
+// Physics-level presets
 export const springPhysics = {
   snappy:      { stiffness: 322, damping: 30.5, mass: 1 },
   smooth:      { stiffness: 158, damping: 25.1, mass: 1 },
@@ -188,3 +208,29 @@ For the rare cases where duration-based animation is appropriate (repeating loop
 5. **60fps guard**: if an animation drops frames on mobile, simplify or remove it
 6. **Reduced motion**: every spring must have an opacity-only fallback
 7. **No GSAP + Framer Motion mixing**: use one system per component tree
+
+## Motion 13.x Feature Index
+
+| Feature | Version | Source |
+|---------|---------|--------|
+| `isValidProp` required in MotionConfig | 13.0.0 | [Breaking change](https://motion.dev/changelog) |
+| `motion.create()` for React 19 components | 13.x | [motion.create() docs](https://motion.dev/docs/react-motion-component#custom-components) |
+| `animateView` .enter()/.exit()/.new()/.old() | 12.41.0 | [animateView docs](https://motion.dev/docs/react-layout-animations) |
+| `animateView` .group(false) / .crop(false) | 12.42.0-42.2 | [animateView docs](https://motion.dev/docs/react-layout-animations) |
+| `animateView` .layout() / .class() / .add() | 12.41.0 | [animateView docs](https://motion.dev/docs/react-layout-animations) |
+| Hardware-accelerated SVG + backgroundColor | 12.43.0 | [Changelog](https://motion.dev/changelog) |
+| `layout="x"` / `layout="y"` axis-locked | 12.36.0 | [Layout animations docs](https://motion.dev/docs/react-layout-animations) |
+| `layoutAnchor` prop | 12.38.0 | [Layout animations docs](https://motion.dev/docs/react-layout-animations) |
+| `oklch`/`oklab`/`light-dark` in animations | 12.37.0 | [Changelog](https://motion.dev/changelog) |
+| `arc()` for arc-based motion | 12.40.0 | [Changelog](https://motion.dev/changelog) |
+| `repeatType` / `repeatDelay` | 12.39.0 | [Changelog](https://motion.dev/changelog) |
+| `path` option in transition | 12.40.0 | [Changelog](https://motion.dev/changelog) |
+| `useSpring` skipInitialAnimation | 12.36.0 | [useSpring docs](https://motion.dev/docs/react-spring) |
+| Hardware-accelerated SVG fix (final style) | 13.0.0 | [Changelog](https://motion.dev/changelog) |
+| AnimatePresence React 19 strict mode | 13.1.1 | [Changelog](https://motion.dev/changelog) |
+| AnimatePresence propagate + no motion children | 13.0.0 | [Changelog](https://motion.dev/changelog) |
+| AnimatePresence no interleaving exits/enters | 12.43.0 | [Changelog](https://motion.dev/changelog) |
+| Window guard for SSR/non-browser | 13.1.1 | [Changelog](https://motion.dev/changelog) |
+| Reorder: multidimensional + auto-axis + RTL | 13.1.0 | [Changelog](https://motion.dev/changelog) |
+| Motion UI toast stack | 0.0.2 | [Motion UI changelog](https://motion.dev/changelog) |
+| MotionScore for Agents | 6.x | [Motion AI Kit](https://motion.dev/docs/ai-kit) |

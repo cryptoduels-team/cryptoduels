@@ -59,14 +59,14 @@ rules:
     type: pattern
     target: "contracts/contracts/CommitRevealResolver.sol"
     expect: "timeout"
-    description: Timeout claims required in BOTH phases (commit: claimCommitTimeout, reveal: claimTimeout)
+    description: "Timeout claims required in BOTH phases (commit: claimCommitTimeout, reveal: claimTimeout)"
     severity: error
 
   - id: commit-reveal-games/event-emissions
     type: pattern
     target: "contracts/contracts/CommitRevealResolver.sol"
     expect: "emit"
-    description: All four events must be emitted: CommitmentSubmitted, BothCommitted, ChoiceRevealed, DuelResolved, TimeoutClaimed
+    description: "All four events must be emitted: CommitmentSubmitted, BothCommitted, ChoiceRevealed, DuelResolved, TimeoutClaimed"
     severity: error
 
   # --- CONFIG rules ---

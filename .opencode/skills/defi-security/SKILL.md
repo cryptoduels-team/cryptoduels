@@ -50,7 +50,7 @@ metadata:
 
 # Contract Security — CryptoDuels
 
-> **Verificado**: 2026-08-11 — Refresh Q3 2026.5 (OWASP SC Top 10:2026 confirmado via [scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/); OZ v5.7.0 stable released 29-Jul-2026: EIP712 ShortString ≤31 bytes (PR #6631), Create3 library (PR #6402), RateLimiter library (PR #6490), SimulateCall (PR #6290), ERC4337 Paymaster base (PR #6576), `.at()` deprecated → `.pos()` (PR #6494), `StorageLayoutUpgradeable` → `ProxyStorageSlot` (PR #6348), `Memory.asBytes32`/`Memory.asPointer` removed, `Memory.setFreeMemoryPointer` → `unsafeSetFreeMemoryPointer`, Governor events renamed (PR #6582), AccessManager `setAuthority` `canCall` fix (PR #6388), Defender sunset confirmed; Slither 0.11.6 latest; Aderyn v0.6.8 latest).
+> **Verificado**: 2026-08-26 — Refresh Q3 2026.6 (OWASP SC Top 10:2026 confirmado via [scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/); OZ v5.7.0 stable released 29-Jul-2026: EIP712 ShortString ≤31 bytes (PR #6631), Create3 library (PR #6402), RateLimiter library (PR #6490), SimulateCall (PR #6290), ERC4337 Paymaster base (PR #6576), `.at()` deprecated → `.pos()` (PR #6494), `StorageLayoutUpgradeable` → `ProxyStorageSlot` (PR #6348), `Memory.asBytes32`/`Memory.asPointer` removed, `Memory.setFreeMemoryPointer` → `unsafeSetFreeMemoryPointer`, Governor events renamed (PR #6582), AccessManager `setAuthority` `canCall` fix (PR #6388), ERC721/ERC1155 operator(0x0) restriction (PR #6171), Defender sunset confirmed; Slither 0.11.6 latest con `reentrancy-balance` (PR #2919), `msg-value-in-nonpayable` (PR #2923); Medusa 1.5.1 con parallel corpus replay (PR #696); Foundry: `cast events` (PR #16238), storage hooks (PR #16286); Aderyn v0.6.8 latest).
 > **Scope**: DeFi attack vectors, upgrade security, token security, threat model, audit tooling, and audit preparation.
 > **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing >=21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Aderyn/Echidna->Medusa/Halmos toolchain (ver skills hermanas).
 
@@ -221,6 +221,10 @@ uint8 decimals = IERC20(token).tryGetDecimals(); // returns uint8, safe even if 
 - Previene bypass de `updateAuthority` via `execute`
 - **CryptoDuels**: NO usa AccessManager. Si se migra admin a AccessManager post-MVP, aplicar.
 
+**ERC721/ERC1155 — No se puede setear operator para address(0)** (PR [#6171](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6171)):
+- `setApprovalForAll` y `setOperator` de ERC721/ERC1155 ahora reverten con `ERC721InvalidOperator` si se llama con `operator == address(0)`
+- **CryptoDuels**: NO impacta MVP (no usa NFTs), pero si se implementan tokens no fungibles post-MVP para rewards/gamification, adaptar cualquier lógica que intente desaprobar operators. El fix es usar `address(1)` (phantom operator) para "desaprobar" o simplemente no setear operator de nuevo.
+
 **`StorageLayoutUpgradeable` import renamed to `ProxyStorageSlot`** (PR [#6348](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6348)):
 - Import de upgradeability helper cambiado
 - **CryptoDuels**: Si se actualiza OZ, replace import `StorageLayoutUpgradeable` → `ProxyStorageSlot`.
@@ -267,23 +271,24 @@ uint8 decimals = IERC20(token).tryGetDecimals(); // returns uint8, safe even if 
 6. Formal Verif    → Certora Prover (pre-mainnet, critical paths)
 7. Manual Review   → Manual Review Checklist (17 items, abajo)
 8. Pre-audit Pkg   → Documentacion para auditores externos
+9. Post-deploy     → `cast events` para verificar eventos on-chain en Ronin (PR #16238), storage hooks (PR #16286)
 ```
 
-**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.6** (Jul 2026, latest): new `msg-value-in-nonpayable` detector, `--timing` (phase-level perf breakdown), `--exclude-location` (hide file locations), `--warn-unused-ignores` (detect unnecessary slither-disable), C3 linearization printer, ERC7201 comptime support (Sol 0.8.35), Hardhat v3 compat, `uninitialized-state` fix, `divide-before-multiply` false positive fix, dead-code FP fix, `unprotected-upgrade` accepts `onlyDelegateCall` modifier (PR #3014 — reduce FPs en UUPS), perf improvements 17-27% (transitive closure worklist, O(1) membership). **Medusa** supera a Echidna en campaigns paralelas. **Aderyn v0.6.8** (latest): static analysis segunda pasada complementaria.
+**Multi-tool detection**: 3+ tools = 75-90% detection rate. **Slither 0.11.6** (Jul 2026, latest): new `msg-value-in-nonpayable` detector (PR #2923), `reentrancy-balance` detector (PR #2919), `--timing` (phase-level perf breakdown), `--exclude-location` (hide file locations), `--warn-unused-ignores` (detect unnecessary slither-disable), C3 linearization printer, ERC7201 comptime support (Sol 0.8.35), Hardhat v3 compat, `uninitialized-state` fix, `divide-before-multiply` false positive fix, dead-code FP fix, `unprotected-upgrade` accepts `onlyDelegateCall` modifier (PR #3014 — reduce FPs en UUPS), perf improvements 17-27% (transitive closure worklist, O(1) membership). **Medusa** 1.5.1 (2026): parallel corpus replay (PR #696) para reintentar campañas fallidas con coverage guiado; `assert*` cheatcodes soportados (PR #806); supera a Echidna en campaigns paralelas. **Foundry** nightly: `cast events` command para escuchar eventos on-chain (PR #16238), storage hooks estabilizados (PR #16286), `expectDelegateCall` cheatcode (PR #16192), anvil built-in Tempo fee payer (PR #16278). **Aderyn v0.6.8** (latest): static analysis segunda pasada complementaria.
 
 > **Slither 0.11.6 key detectors** (fuente: [0.11.6 release](https://github.com/crytic/slither/releases/tag/0.11.6)):
 
 | Detector | Severidad | Que busca |
 |----------|-----------|-----------|
-| `reentrancy-eth` | High | Reentrancy con ETH (hereda `reentrancy-balance` de 0.11.5) |
+| `reentrancy-eth` | High | Reentrancy con ETH |
+| `reentrancy-balance` | High | Reentrancy detectando balance transferido (0.11.6 nuevo, PR #2919) |
 | `reentrancy-no-eth` | Medium | Reentrancy sin ETH (tokens) |
-| `msg-value-in-nonpayable` | High | `msg.value` en función no payable (0.11.6 nuevo) |
+| `msg-value-in-nonpayable` | High | `msg.value` en función no payable (0.11.6 nuevo, PR #2923) |
 | `uninitialized-state` | High | Storage variables sin inicializar |
 | `arbitrary-send-erc20` | High | Transferencias sin access control |
 | `controlled-delegatecall` | High | delegatecall con input controlado por usuario |
 | `div-without-cast-before-mul` | Medium | Dividir antes de multiplicar (FP fix 0.11.6) |
 | `dead-code` | Info | Codigo inutilizable (FP fix 0.11.6 para library/virtual) |
-| `unprotected-upgrade` | High | `onlyDelegateCall` modifier ahora aceptado (PR #3014) — reduce FPs en UUPS cuando solo operator puede llamar upgrade |
 
 > **Deep dive**: [references/audit-tooling.md](references/audit-tooling.md) — setup commands, CI integration, Foundry handler pattern
 

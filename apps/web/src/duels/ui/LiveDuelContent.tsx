@@ -166,6 +166,13 @@ function LiveDuelContentInner() {
     onCancelled: () => {
       dispatch({ type: 'FORCE_CANCELLED', reason: ws.forceCancelledDuel?.reason ?? 'timeout' });
     },
+    // VRF callback never arrived and the on-chain poll exceeded its budget
+    // (RESOLVE_POLL_TIMEOUT_MS). Same exit as onCancelled — the Duel Reaper
+    // will also emergency-cancel within ~2 min. Leaves "Resolviendo…", never
+    // an infinite loop. "tiempo de espera agotado" is the dominant cause.
+    onTimeout: () => {
+      dispatch({ type: 'FORCE_CANCELLED', reason: 'timeout' });
+    },
     wsForceCancelledDuelId: ws.forceCancelledDuel?.duelId ?? null,
   });
 
