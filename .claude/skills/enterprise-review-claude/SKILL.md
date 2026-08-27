@@ -1,5 +1,7 @@
 ---
 name: enterprise-review-claude
+version: "1.1.0"
+verified: 2026-08-27
 description: Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean) específica del harness de Claude Code. R1/R2/R3 lanzan el comando nativo /pr-review-toolkit:review-pr (plugin oficial de Claude Code, 6 agentes especializados: code-reviewer, code-simplifier, silent-failure-hunter, type-design-analyzer, comment-analyzer, pr-test-analyzer), iterando sobre el diff incremental para maximizar hallazgos. Al cierre del flujo (post-R3 + fixes, solo si procede) ejecuta /security-review (bundled skill de Claude Code) una única vez como capa de seguridad final. Paths críticos → judgment-day (jd-judge-a, jd-judge-b, jd-fix-agent). Con diff incremental, Semgrep Pro como gate de entrada (R0), rollback protocol entre rondas, AUTO-FIX con ASK checkpoint sincrónico, métricas objetivas por capa (coverage, complexity, mutation, bundle), senior gate final. Mandato enterprise: Google/Microsoft/Apple — sin parches, production-ready. Usar como /enterprise-review-claude [PR-number o branch].  **Auto-discovery**: al invocarse sin args, busca PRs abiertos en la rama actual creados por enforce-skills (mismo branch, título conventional). Usa el primero encontrado. Si no encuentra → ASK al usuario. Trigger: cuando hagas review de PR enterprise o necesites validacion production-ready
 disable_model_invocation: false
 allowed_tools:
@@ -735,9 +737,9 @@ La narrativa es un relato, no un listado técnico. Si el director puede leerla y
 
 Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope drift, security grade, métricas. Guardar en `sprint/{branch}/{HEAD-SHA-7}`.
 
-### F.1: Receipt validation
+### F.1: Verificación post-review
 
-Verificar que todos los quality gates pasan y el diff final está en verde (tests, type-check, lint). Si el repositorio usa el receipt-driven review de gentle-ai: `gentle-ai review validate --gate pre-commit --cwd .` → `exit 0` = CLEARED. `exit != 0` → NO SHIP. Sin native facade → `delivery: manual`.
+Verificar que todos los quality gates pasan y el diff final está en verde (tests, type-check, lint). Si el repositorio usa review nativo de gentle-ai: `gentle-ai review validate --gate <g> --cwd .` puede ejecutarse como verificacion informativa opcional (rc.1: solo sintaxis y politica, NUNCA es aprobación). Delivery = política ordinaria del repo.
 
 ### F.2: Decisión interactiva post-review
 

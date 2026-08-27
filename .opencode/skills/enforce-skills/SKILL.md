@@ -1,7 +1,7 @@
 ---
 name: enforce-skills
-version: "3.2.0"
-verified: 2026-08-08
+version: "3.3.0"
+verified: 2026-08-27
 description: >-
   Pipeline unificado: carga skills + grill gate + TDD + SDD.
   Orchestrator delega todo via task(). Usar como /enforce-skills <tarea>.
@@ -205,7 +205,9 @@ gentle-ai sdd-attempt acquire --cwd <repo> --change <name> --request-id <id> --w
 gentle-ai sdd-attempt settle --cwd <repo> --change <name> --token <token> --request-id <settle-id> --outcome <outcome> ...
 ```
 
-Rutear solo desde `proceed|blocked|complete` de settle. En P11, verificar contra el facade nativo (`review status --next-transition`) cuando exista candidate congelado; sin receipt → reportar `disabled/unmanaged`, nunca inventar PASS.
+Rutear solo desde `proceed|blocked|complete` de settle. En P11, verificar contra el facade nativo (`review status --next-transition`) cuando exista candidate congelado; si la facade no está disponible o no reporta review → reportar `disabled/unmanaged` (la delivery la gobierna la política ordinaria del repo, nunca inventar PASS).
+
+**SDD Research (opcional):** después de `sdd-explore`, gentle-ai rc.1 ofrece una lane de investigación antes de `sdd-propose`. Se accede via `sdd-continue` o el slash command `/sdd-research` (instalado por `gentle-ai sync`). Seleccionar la lane hace obligatorio que la investigación esté `done` antes del proposal. Artefactos: `sdd/{change}/research` (Engram) y/o `openspec/changes/{change}/research.md` (OpenSpec); ambos deben tener la misma revision y mismos bytes (híbrido). Sin investigación validada → proposal bloqueado.
 
 ## Paso 9: Aplicar GREEN / Fix directo
 
