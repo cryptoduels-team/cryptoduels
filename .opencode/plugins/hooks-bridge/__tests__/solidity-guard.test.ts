@@ -90,6 +90,12 @@ describe('solidity-guard', () => {
     expect(result?.action).toBe('deny');
   });
 
+  // ── Fail-closed: fund-loss denials must not fail open on exception ──
+
+  it('is a security guard (fail-closed on exception)', () => {
+    expect(solidityGuardHook.isSecurityGuard).toBe(true);
+  });
+
   // ── Warn: BigInt divide-before-multiply ─────────────────
 
   it('warns on BigInt divide before multiply', async () => {

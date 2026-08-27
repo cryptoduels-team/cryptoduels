@@ -104,7 +104,7 @@
       "model": "nan/qwen3.6"
     }
   },
-  "plugin": ["./.opencode/plugins/ponytail.mjs", "./.opencode/plugins/hooks-bridge/index.ts"],
+  "plugin": ["./.opencode/plugins/hooks-bridge/index.ts"],
   "mcp": {
     "better-icons": {
       "type": "local",
