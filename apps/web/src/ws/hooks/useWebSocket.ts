@@ -369,6 +369,7 @@ export function useWebSocket({
       sendRef.current({ type: 'ping' });
     }, WS_KEEPALIVE_INTERVAL_MS);
     return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sendRef is a deliberately stable ref; the interval must not re-arm on identity changes
   }, [state]);
 
   useEffect(() => {
