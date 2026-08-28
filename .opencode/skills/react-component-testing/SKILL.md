@@ -1,6 +1,6 @@
 ---
 name: react-component-testing
-description: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest test tags, mockThrow, aroundEach/test.extend, detect-async-leaks, --repeats, toMatchScreenshot, vi.when(), jest-dom 7.0.1 matchers, jsdom 30 CSS changes, jsdom Node 22 compatibility, Vitest 4→5 migration (RC status). Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats, toMatchScreenshot, visual regression, vi.when, delayed mock, toContainAnyBy, toContainOneBy, jsdom 30, jsdom node 22, Vitest 5 migration, toMatchTextContent.
+description: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest test tags, mockThrow, aroundEach/test.extend, detect-async-leaks, --repeats, toMatchScreenshot, vi.when(), jest-dom 7.0.1 matchers, jsdom 30 CSS changes, jsdom Node 22 compatibility, Vitest 4→5 migration (RC status), Vitest 4.1.11 (concurrency limit, security fix). Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats, toMatchScreenshot, visual regression, vi.when, delayed mock, toContainAnyBy, toContainOneBy, jsdom 30, jsdom node 22, Vitest 5 migration, toMatchTextContent.
 scope: frontend
 auto_invoke:
   - "Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router"
@@ -8,7 +8,7 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-08-18
+> Verificado: 2026-08-26
 
 ## Stack
 
@@ -20,6 +20,10 @@ auto_invoke:
 > **jsdom 30 — Node.js compatibility** (CRITICO para CryptoDuels): jsdom 30.x requiere Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). Si el worker de CryptoDuels corre sobre Node 20, **jsdom 30 es incompatible** — usar jsdom **v29.x** (ultima estable v29.7.x) como ambiente de testing. La alternativa: migrar dev/CI a Node 22.
 
 > **Vitest 5.0 RC** (2026-08-17 — 5.0.0-rc.5): Stable RC lanzado el 17 de agosto. 5 breaking changes verificados que aplican a CryptoDuels. **Recomendación: NO upgrade aún** — esperar a release stable, RC puede cambiar antes del final.
+
+> **Vitest 4.1.11** (2026-08-18 — latest stable patch): Backports de seguridad y funcionalidad:
+> - **Global concurrency limit revived** (PR [#10992](https://github.com/vitest-dev/vitest/pull/10992)): `--max-threads` / `--min-threads` restored for test lifecycle. Affects `pool: 'forks'` concurrency control. CryptoDuels ya usa `pool: 'forks'` — este fix mejora la estabilidad de worker pools bajo carga.
+> - **Security: restrict redirect mocks to fs allowlist** (PR [#10974](https://github.com/vitest-dev/vitest/pull/10974)): `vi.mock` redirect de módulos vía `fs` ahora restringido a allowlist. Previene arbitrary file read via mock redirects. CryptoDuels no usa redirects — sin impacto.
 
 > **Vitest 5 RC — Breaking changes que aplican a CryptoDuels**:
 >
@@ -37,7 +41,7 @@ auto_invoke:
 > - Duration breakdown displayed as percentages (fuente: [PR #10820](https://github.com/vitest-dev/vitest/pull/10820))
 > - `webdriverio` package removed
 >
-> **Recomendación**: Mantener Vitest 4.1.10 hasta release stable. `toHaveTextContent` strict y async assertion failures son los dos breaking más relevantes para CryptoDuels. `vi.when()` moved from beta → stable en RC.
+> **Recomendación**: Mantener Vitest 4.1.11 hasta release stable. `toHaveTextContent` strict y async assertion failures son los dos breaking más relevantes para CryptoDuels. `vi.when()` moved from beta → stable en RC.
 
 > **jest-dom 7.0.1 patch** (2026-08-09): Bug fix — `vitest` como optional peer dependency (resolves install warning). No API changes vs 7.0.0. Los matchers `toContainAnyByRole` y `toContainOneByRole` son iguales. (fuente: [jest-dom v7.0.1 release](https://github.com/testing-library/jest-dom/releases/tag/v7.0.1))
 >
@@ -53,7 +57,7 @@ auto_invoke:
 >
 > | Package | Version actual | Ultima estable | Node ≥ requirement | Match? |
 > |---------|---------------|----------------|--------------------|--------|
-> | Vitest | 4.1.10 | 4.1.10 | 20+ (4.x) | ✅ |
+> | Vitest | 4.1.11 | 4.1.11 | 20+ (4.x) | ✅ |
 > | jsdom | 30.0.1 | 30.0.1 | **22.22.2+** (30.x) | ⚠️ |
 > | @testing-library/react | 16.3.2 | 16.3.2 | 18+ | ✅ |
 > | @testing-library/jest-dom | 7.0.1 | 7.0.1 | 22+ (7.0+) | ✅ |
@@ -389,11 +393,10 @@ vitest run --repeats 5
 render(<BoundaryWrapper />, { onCaughtError: () => {} });
 ```
 
-### Vitest 4.1.9 hotfixes (Jun 2026)
+### Vitest 4.1.x hotfixes
 
-- `importOriginal` with optimizer — fixed import resolution
-- Pool crash prevention — test runs no longer hang on worker crash
-- `vi.mock` hoisting for vite-plus/import — improved mock hoisting
+- **4.1.11** (2026-08-18 — latest stable): Global concurrency limit for test lifecycle restored (PR [#10992](https://github.com/vitest-dev/vitest/pull/10992)), security fix: restrict redirect mocks to fs allowlist (PR [#10974](https://github.com/vitest-dev/vitest/pull/10974))
+- **4.1.9** (Jun 2026): `importOriginal` with optimizer — fixed import resolution; Pool crash prevention — test runs no longer hang on worker crash; `vi.mock` hoisting for vite-plus/import — improved mock hoisting
 
 ### `toMatchScreenshot` (Vitest 4.0)
 
@@ -463,7 +466,7 @@ vi.when(() => writeTx.mock.calls.length > 0, async () => {
 > - Requires Node 22 + Vite 6.4+
 > - `vi.when()` now stable (promoted from beta)
 >
-> **Recomendación**: NO upgrade a Vitest 5.0 STABLE aún. RC puede cambiar. Mantener 4.1.10 y monitorizar rc.5→stable.
+> **Recomendación**: NO upgrade a Vitest 5.0 STABLE aún. RC puede cambiar. Mantener 4.1.11 y monitorizar rc.5→stable.
 
 ### Migration path: Vitest 4 → 5
 

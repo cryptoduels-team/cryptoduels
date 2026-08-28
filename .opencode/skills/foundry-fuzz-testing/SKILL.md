@@ -5,7 +5,7 @@ description: >-
   Covers: fuzz test patterns, invariant definitions, cheatcodes (vm.prank,
   vm.deal, vm.expectRevert, vm.assumeNoRevert, EIP-7702 sign/attachDelegation),
   Hardhat 3 native Solidity tests interop, VRF mock for testing, forge-std v1.16+
-  new utilities.
+  new utilities, cast events subcommand, expectDelegateCall cheatcode, typed FFI outputs.
 triggers:
   - fuzz
   - invariant test
@@ -16,6 +16,8 @@ triggers:
   - forge-std
   - expectAndMockCall
 - fuzz-seed
+  - cast events
+  - expectDelegateCall
 verified: 2026-08-25
 foundry_version: "1.8.0"
 foundryup_version: "v1.8.0"
@@ -68,17 +70,33 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 | **Feature** | **Time-based invariant fuzzing** | `max_time_delay` y `max_block_delay` config para invariants basados en tiempo |
 | **Feature** | **Stateless parallel fuzzing** | Múltiples fuzzer processes corriendo en parallel — speedup de coverage |
 
-## Foundry v1.7.1 Stable — Delta post-nightly (update 2026-08-11)
+## Breaking changes post-1.8.0 (update 2026-08-18)
 
 | Área | Novedad | Impacto en CryptoDuels |
 |------|---------|------------------------|
-| **Stable** | **v1.7.1 releases son inmutables** (PR #14496) | Update `foundryup --version foundry-v1.8.0` en CI. Releases ya no se sobreescriben — pin semver para determinismo total. **Nota v1.8.0**: los releases son inmutables pero `foundryup --version v1.8.0` es la version recomendada para nuevo dev. |
-| **Cheatcode** | **`preserve reverts under expectEmit`** (PR #14619) | Tests de eventos + revert ya no pierden revert data. **Crítico para VRF mock**: si un test usa `expectEmit` + luego revierte, el revert data se preserva. Actualiza VRF mock tests que usen expectEmit para verificar events y luego validar revert. |
-| **Cheatcode** | **`--fuzz-seed` efectivo en `forge coverage`** (PR #14610) | Ahora puedes pin seed en `forge coverage --fuzz-seed` para coverage reproducible. Usa lo mismo que CI fuzz: `--fuzz-seed $SEED`. **Nota v1.8.0**: el behavior es default random — necesitas pin seed explícitamente. |
-| **Solc** | **Keyword warning fix para 0.8.35** (PR #14615) | La warning de `error` como keyword futura ya no aparece falsamente. Confirmado compatible. |
-| **EVM** | **Reverter-address enforcement for CREATE frames** (PR #14619) | CREATE frames ahora respetan `reverterAddress`. Más preciso en pruebas de clone/factory patterns. Si usas factory patterns en tests, comportamiento de revert mas preciso. |
+| **Breaking** | **`forge generate` removed** (PR #16242) | `forge generate` fue deprecated en v1.x y eliminado en nightly 2026-08. Migrar a forge script para generación automática de artefactos. **Nada en CryptoDuels usa esto** — los deploy se hacen via hardhat-deploy. |
+| **Breaking** | **Compilation fails on unresolved imports** (Foundry 1.8.0+) | `foundryup --version foundry-v1.8.0` en CI es obligatorio. Los imports rotos ya no dan warning — son error de compilación. Corre `forge build` frecuentemente para detectar temprano. Ya documentado en anti-patterns row 644. |
+| **Breaking** | **Immutable releases** (PR #14496) | Releases de Foundry ya no se sobreescriben. Pin `foundryup --version foundry-v1.8.0` en CI para determinismo total. Ya documentado en best practice row 100 y anti-pattern row 643. |
+| **Feature** | **Osaka hardfork default** (Foundry 1.8.0) | Gas model actualizado. VRF mocks pueden necesitar ajuste de gas estimation. CryptoDuels usa `evm_version = "prague"` ya documentado row 118. |
 
-## Foundry — Delta post-2026-07-21 (update 2026-08-11)
+## Nightly post-1.8.0 — Delta verificado 2026-08-18
+
+| Área | Novedad (PR) | Impacto en CryptoDuels |
+|------|-------------|------------------------|
+| **Cheatcode** | **`expectDelegateCall`** — permite testear delegatecall patterns (PR #16192) | **Útil para UUPS proxy tests**: verificar que `_authorizeUpgrade` delegatecall es seguro. Usa `vm.expectDelegateCall(target, data)` antes de la call. |
+| **CLI** | **`cast events`** — nuevo subcomando de cast (PR #16238) | Consulta eventos on-chain desde CLI — útil para verificar DuelResolved events en Saigon testnet post-deploy. |
+| **Embedded** | **Solar LSP integrado** (PR #16254) | Language Server Protocol embebido para editores. Mejora DX para contratos Solidity. |
+| **FFI** | **Typed FFI outputs** (PR #16287) | `ffi` cheatcode ahora retorna tipos tipados (uint256, bytes32, etc.) en vez de strings. Más seguro para tests que llaman a scripts externos (ej. obtener address de deploy). |
+| **Storage** | **Storage hooks stabilized** (PR #16286) | Cheatcodes de hooks de storage son ahora stable. No afecta CryptoDuels actualmente (no usa storage hooks), pero stable para futuros tests avanzados. |
+| **Fuzz** | **Fuzz includes splice endpoints** (PR #16320) | El fuzzer ahora incluye splice en los endpoints — mejora corpus coverage para tests de arrays/bytes. Mejora fuzz tests existentes sin cambios de código. |
+| **Fuzz** | **Fuzz includes final repeat** (PR #16336) | `--fuzz-repeats` ahora incluye el endpoint final. Mejora reproducibilidad de fuzz runs. |
+| **Fuzz** | **Preserves string fixtures** (PR #16319) | String fixtures no se pierden en fuzzing. Si tenias `string[]` fixtures en tests, se preservan correctamente. |
+| **Fuzz** | **Seed bytes32 from literals** (PR #16249) | Permite seed bytes32 desde literales hex. Útil para determinismo en tests VRF con bytes32 requestIds. |
+| **Invariant** | **Revalidation cached** (PR #16077) | Fix para cache invalidación en invariant tests. Invariant tests más estables y rápidos post-fix. |
+| **Forge** | **Classify skips minted cheatcode payload** (PR #16204) | forge test/classify ignora payloads de minted cheatcode. Mejora precisión de test classification. |
+| **Forge** | **Show fork block on failures** (PR #16179) | `forge test` muestra block de fork en failures. Mejora debugging de fork-based tests (Ronin Saigon fork). |
+| **ExpectRevert** | **Match EVM errors in expectRevert** (PR #16294) | `expectRevert` ahora match EVM errors (no solo custom errors). Complementa custom error assertions — útil para revert genéricos de EVM. |
+| **Coverage** | **Report file-level free functions** (PR #16098) | Coverage reporta funciones free a nivel de archivo. Mejora coverage accuracy en tests con librerías inline. |
 
 | Área | Novedad | Impacto en CryptoDuels |
 |------|---------|------------------------|
@@ -104,7 +122,20 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 | Foundry nightly | **Preserve fuzz replay runs** (PR #15996, merged 2026-08-03) | Las runs de replay de fallos persistidos NO consumen runs fuzz generados — mayor cobertura en replay de bugs |
 | Foundry nightly | **Multi-profile library linking** (PR #16000, merged 2026-08-03) | Librerías compiladas bajo multiples profiles de compilador ya se enlazan correctamente sin colisionar — util si usa profiles named/optimized en foundry.toml |
 
-## When to Run
+## Foundry v1.7.1 Stable — Delta post-nightly (update 2026-08-11)
+
+| Área | Novedad | Impacto en CryptoDuels |
+|------|---------|------------------------|
+| **Stable** | **v1.7.1 releases son inmutables** (PR #14496) | Releases ya no se sobreescriben — pin semver para determinismo total. `foundryup --version foundry-v1.8.0` en CI. |
+| **Cheatcode** | **`preserve reverts under expectEmit`** (PR #14619) | Tests de eventos + revert ya no pierden revert data. **Crítico para VRF mock**: si un test usa `expectEmit` + luego revierte, el revert data se preserva. |
+| **Cheatcode** | **`--fuzz-seed` efectivo en `forge coverage`** (PR #14610) | Ahora puedes pin seed en `forge coverage --fuzz-seed` para coverage reproducible. |
+| **Solc** | **Keyword warning fix para 0.8.35** (PR #14615) | La warning de `error` como keyword futura ya no aparece falsamente. Confirmado compatible. |
+| **EVM** | **Reverter-address enforcement for CREATE frames** (PR #14619) | CREATE frames respetan `reverterAddress`. Más preciso en pruebas de clone/factory patterns. |
+
+## Foundry — Delta post-2026-07-21 (update 2026-08-18)
+
+| Área | Novedad | Impacto en CryptoDuels |
+|------|---------|------------------------|
 
 | Phase | Command | Fuzz Runs | Purpose |
 |-------|---------|-----------|---------|
@@ -395,7 +426,7 @@ PR [#832](https://github.com/foundry-rs/forge-std/pull/832) clarifica que las ke
 | `vm.startPrank(addr)` / `vm.stopPrank()` | Multi-call impersonation (operator flow) | Approve + deposit sequence |
 | `deal(token, addr, amount)` | Give USDC to test players | `deal(address(usdc), player, 1000e6);` |
 | `hoax(addr, value)` | Prank + deal ETH in one call | `hoax(operator, 0.01 ether);` |
-| `vm.expectRevert(selector)` | Verify reverts on unauthorized ops | `vm.expectRevert(Vault.InsufficientBalance.selector);` |
+| `vm.expectRevert(selector)` | Verify reverts on unauthorized ops | `vm.expectRevert(Vault.InsufficientBalance.selector);` | Foundry 1.8.0+: also matches raw EVM errors, not just custom errors (PR #16294) |
 | `vm.expectEmit(t, t, f, t)` | Assert event emission | Check `DuelResolved` event fields |
 | `vm.warp(timestamp)` | Advance time for timeout testing | `vm.warp(block.timestamp + 1 hours);` |
 | `vm.roll(blockNumber)` | Advance blocks for VRF confirmation | `vm.roll(block.number + 10);` |
@@ -419,6 +450,10 @@ PR [#832](https://github.com/foundry-rs/forge-std/pull/832) clarifica que las ke
 | `currentFilePath()` (forge-std v1.16.0+) | Retorna ruta del archivo de test actual | Logs contextuales y reporting de tests |
 | `expectAndMockCall(...)` (forge-std v1.16.0+) | Expect revert + mock return en una call | Ideal para VRF mock: verificar llamada y mockear retorno simultaneamente |
 | `err(msg)` (forge-std v1.16.2+) | Renamed from `error()` — Solidity 0.8.35 reserva "error" | Si tenias `error(msg)`, cambia a `err(msg)` para compatibilidad futura |
+| `vm.expectDelegateCall(target, data)` (PR #16192) | Expect delegatecall a target con data específica | **Útil para UUPS proxy tests**: verificar que `_authorizeUpgrade` hace delegatecall seguro. |
+| `cast events` (PR #16238) | Consulta eventos on-chain desde CLI | Útil para verificar DuelResolved events en Saigon post-deploy. |
+| `ffi` typed outputs (PR #16287) | Retorna tipos tipados (uint256, bytes32) en vez de strings | Más seguro para tests que llaman scripts externos (ej. obtener address de deploy). |
+| Storage hooks (PR #16286) | Cheatcodes de storage hooks stable | No afecta CryptoDuels actualmente, pero stable para futuros tests avanzados. |
 
 > **EIP-7702 + Ronin**: Ronin mainnet **NO soporta Prague** todavía (mayo 2026).
 > Estos cheatcodes son útiles solo si CryptoDuels migra a una L2 con EIP-7702 o
@@ -698,3 +733,6 @@ contracts/test/
 | Not pinning foundryup version | Releases are immutable now — should pin for CI determinismo | `foundryup --version v1.8.0` en CI config |
 | Compilation con imports no resueltos | Foundry 1.7+ falla al compilar con imports rotos | Corre `forge build` frecuentemente para detectar imports rotos temprano |
 | Coverage runs without fuzz seed | `forge coverage` sin `--fuzz-seed` = coverage no reproducible en CI | `forge coverage --fuzz-seed $SEED` (Foundry v1.8.0+) |
+| Using `forge generate` | Removed in nightly 2026-08 (PR #16242) — use forge scripts instead | Migrate any `forge generate` usage to forge script for deterministic artifact generation |
+| Testing UUPS without `expectDelegateCall` | Foundry 1.8.0+ provides `expectDelegateCall` for delegatecall verification (PR #16192) | Use `vm.expectDelegateCall(target, data)` before `_authorizeUpgrade` calls for robust UUPS tests |
+| Parsing FFI string outputs | Foundry 1.8.0+ returns typed outputs from `ffi` (PR #16287) | Use typed return values directly instead of parsing strings |

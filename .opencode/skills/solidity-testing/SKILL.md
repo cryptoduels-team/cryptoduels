@@ -30,26 +30,39 @@ metadata:
 
 ## Context Economy
 
-> **Lazy-load rule**: solo leer sub-files cuando el tema específico se necesite (ver `references/` en cada sección). No leer todo upfront.
+> **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
+> - `references/hardhat-helpers.md` — load only when using network helpers (time, mine, snapshots)
+> - `references/solidity-fuzz-testing.md` — load only when setting up fuzz/property-based tests
+> - `references/test-organization.md` — load only when structuring the test suite or CI pipeline
+> - `references/upgrade-testing.md` — load only when writing UUPS upgrade tests
+> - `references/runner-stack.md` — load only when bootstrapping HH3 (init, runner choice, viem assertions, ESM config)
+> - `references/hardhat-changelog.md` — load only for HH version history/compatibility questions
+>
+> Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
 # Solidity Testing — CryptoDuels
 
-> Verificado: 2026-08-25 — Hardhat **3.14.0** (latest, EDR platform-specific optionalDeps, fuzz hex counterexamples, Solidity resolver containment, fuel snapshot BigInt), `hardhat-node-test-runner` **3.1.0**, rocketh **0.19.9**, fast-check **4.9.0**. OZ Hardhat Upgrades **4.0.2**. OZ Contracts **5.7.0** (proxy init breaking, EIP712 ShortString). forge-std **1.16.2**. **Foundry v1.7.x**: Osaka default, fuzz seed random. Echidna **v2.3.3**. OZ test-helpers abandonado (v0.5.16, 2024-09). Assertions → node:assert + viem.
->> **HH 3.14.0** (EDR): `optionalDependencies` platform-specific → reduce install size de `node_modules` ([#8540](https://github.com/NomicFoundation/hardhat/pull/8540)).
->> **HH 3.14.0** (fuzz): counterexamples imprime byte arrays como hex (`0x3e2033b3...`) en vez de comma-separated lists — legible en Solidity tests ([#8500](https://github.com/NomicFoundation/hardhat/pull/8500)).
->> **HH 3.14.0** (resolver): Solidity resolver containment checks para paths con prefijo similar a root/package/node_modules ([#8514](https://github.com/NomicFoundation/hardhat/pull/8514)).
->> **HH 3.14.0** (cheatcode): `fuel` snapshot cheatcode almacena valores como raw strings y calcula diffs con BigInt ([#8488](https://github.com/NomicFoundation/hardhat/pull/8488)).
->> **HH 3.14.0** (stack trace): stack trace Solidity tests cuando `setUp()` falla + `CollectStackTraces::Always` — antes faltaba ([#8540](https://github.com/NomicFoundation/hardhat/pull/8540)).
+> Verificado: 2026-08-26 — Hardhat **3.14.0** (latest, BigInt gas snapshots, hex counterexamples, resolver containment, fuel snapshot BigInt, Solidity test stack trace fix), `hardhat-node-test-runner` **3.1.0**, rocketh **0.19.9**, fast-check **4.9.0**. OZ Hardhat Upgrades **4.0.2**. OZ Contracts **5.7.0** (proxy init breaking, EIP712 ShortString). forge-std **1.16.2**. **Foundry v1.7.x**: Osaka default, fuzz seed random. Echidna **v2.3.3**. Changelog completo: [references/hardhat-changelog.md](references/hardhat-changelog.md). OZ test-helpers abandonado (v0.5.16, 2024-09). Assertions → node:assert + viem.
+>> **HH 3.14 Breaking**: gas snapshots ahora usan **BigInt** — `--gas-stats`/`--snapshot` calculan diffs con BigInt, no overflow en values grandes. ([PR #8488](https://github.com/NomicFoundation/hardhat/pull/8488))
+>> **HH 3.14**: fuzz counterexamples calldata/sender/address ahora hex strings (`0x3e2033b3...` en vez de byte lists) ([PR #8500](https://github.com/NomicFoundation/hardhat/pull/8500)).
+>> **HH 3.14**: setUp() stack traces fix — fixed missing Solidity test stack traces when setUp() fails ([PR #8540](https://github.com/NomicFoundation/hardhat/pull/8540)).
+>> **HH 3.14**: EDR platform-specific optionalDependencies — reduce install size ([PR #8540](https://github.com/NomicFoundation/hardhat/pull/8540)).
+>> **HH 3.14**: Holesky removed (chain 17000) — no impacto para CryptoDuels ([PR #8522](https://github.com/NomicFoundation/hardhat/pull/8522)).
+>> **HH 3.14** (EDR): `optionalDependencies` platform-specific → reduce install size de `node_modules` ([#8540](https://github.com/NomicFoundation/hardhat/pull/8540)).
+>> **HH 3.14** (fuzz): counterexamples imprime byte arrays como hex (`0x3e2033b3...`) en vez de comma-separated lists — legible en Solidity tests ([#8500](https://github.com/NomicFoundation/hardhat/pull/8500)).
+>> **HH 3.14** (resolver): Solidity resolver containment checks para paths con prefijo similar a root/package/node_modules ([#8514](https://github.com/NomicFoundation/hardhat/pull/8514)).
+>> **HH 3.14** (cheatcode): `fuel` snapshot cheatcode almacena valores como raw strings y calcula diffs con BigInt ([#8488](https://github.com/NomicFoundation/hardhat/pull/8488)).
+>> **HH 3.14** (stack trace): stack trace Solidity tests cuando `setUp()` falla + `CollectStackTraces::Always` — antes faltaba ([#8540](https://github.com/NomicFoundation/hardhat/pull/8540)).
 >> **HH 3.13.0** (`--tolerance`): drift % para gas snapshots — `hardhat test --snapshot-check --tolerance 5` ([#8487](https://github.com/NomicFoundation/hardhat/pull/8487)).
 >> **HH 3.13.0** (`configVariable`): default values en `hardhat.config.ts` ([#8453](https://github.com/NomicFoundation/hardhat/pull/8453)).
 >> **HH 3.13.0 Bugfix**: `mining.interval: 0` ya no rejected por EDR validation ([#8486](https://github.com/NomicFoundation/hardhat/pull/8486)).
 >> **HH 3.13.0 Breaking**: stack traces Solidity tests → `-vvvvv`+ (antes `-vvv`) para evitar memory leak ([#8454](https://github.com/NomicFoundation/hardhat/pull/8454)).
 >> **HH 3.12.0** (`--grep-exclude`): filter negativo — `hardhat test --grep-exclude "integration"` ([#8442](https://github.com/NomicFoundation/hardhat/pull/8442)).
 >> **HH 3.12.0 Bugfix**: stack traces vacíos en Solidity failures e invariant initial check — `-vvvvv`+ ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
->> **HH 3.9.1 Breaking**: `--snapshot-check` READ-ONLY — pipeline: `--snapshot --write` push main, `--snapshot-check` PR ([#8391](https://github.com/NomicFoundation/hardhat/pull/8391)).
->> **HH 3.10.0**: `memoryLimit`, `fuzz.timeout`, EIP-712 stricter name resolution ([#8411](https://github.com/NomicFoundation/hardhat/pull/8411), [#8417](https://github.com/NomicFoundation/hardhat/pull/8417)).
->> **HH 3.11.0**: Extended Amsterdam (EIP-7778, EIP-7928) ([#8447](https://github.com/NomicFoundation/hardhat/pull/8447)).
->> **HH 3.11.1**: `paths.sources` + `paths.tests.solidity` overlap fix, HH2 `--init` removed ([#8452](https://github.com/NomicFoundation/hardhat/pull/8452), [#8451](https://github.com/NomicFoundation/hardhat/pull/8451)).
+>> **HH 3.9.1** (`--snapshot-check` → READ-ONLY): pipeline CI usa `--snapshot --write` en push main + `--snapshot-check` en PR. Ver `references/hardhat-changelog.md` para detalle.
+>> **HH 3.10.0** EIP-712 stricter name resolution + `memoryLimit`/`fuzz.timeout`. Ver `references/hardhat-changelog.md` para detalle.
+>> **HH 3.11.0** Extended Amsterdam hardfork (Ethereum L1, NO aplica a Ronin). Ver `references/hardhat-changelog.md`.
+>> **HH 3.11.1** `paths.sources` overlap fix + `--init` HH3-only. Ver `references/hardhat-changelog.md` para detalle.
 
 ## ⚠️ Foundry v1.7.x — Breaking Changes Críticos para CryptoDuels
 
@@ -111,6 +124,13 @@ forge lint --fix  # Auto-fix donde aplica
 
 [Source](https://github.com/foundry-rs/foundry/pull/14615)
 
+### Breaking 6 (OZ 5.7.0): Proxy init mandan + EIP712 fallback removal
+
+OZ Contracts 5.7.0 hace **mandatoria** la initialization durante construcción de proxy. Antes permitía construct sin initialize. También se removió fallback name/version para EIP712 — ambos deben caber en ShortString (≤31 bytes).
+
+Nuevas utilities OZ 5.7.0 relevantes para testing: `RateLimiter`, `SimulateCall`, `Create3`, `ERC1967Clones`, `BlockHeader`, `SafeERC20.tryGetDecimals`. Ver [OZ 5.7.0](#openzeppelin-contracts-570-breaking-changes-para-testing) para tests completos.
+
+> [PR #5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906) / [PR #6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631)
 ### Breaking 7 (Echidna v2.3.0): Etheno/gas estimation/symExec removidos
 
 Echidna v2.3.x remueve `etheno`, `gas estimation`, y `concolic execution (symExec)`. Echidna v2.3.3 añade nuevas features:
@@ -128,7 +148,7 @@ Echidna v2.3.x remueve `etheno`, `gas estimation`, y `concolic execution (symExe
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | **3.14.0** (latest, `--tolerance`, hex counterexamples, resolver containment) |
+| Framework | Hardhat | **3.14.0** (BigInt gas snapshots, `--tolerance`, configVariable fallbacks, stack traces -vvvvv+, hex counterexamples, resolver containment) |
 | Toolbox (recomendado HH3) | `@nomicfoundation/hardhat-toolbox-viem` | Latest — viem + node:test, oficial Nomic |
 | Toolbox (legacy HH2) | `@nomicfoundation/hardhat-toolbox` | Solo si sigues con ethers + Mocha |
 | Test runner | `@nomicfoundation/hardhat-node-test-runner` **3.1.0** | node:test recomendado (nativo Node, sin deps externas); peer dep HH ≥3.8.0; `--grep-exclude` support |
@@ -145,9 +165,9 @@ Echidna v2.3.x remueve `etheno`, `gas estimation`, y `concolic execution (symExe
 
 > Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` 3.1.0 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`.
 >> **HH 3.12.0 Bugfix**: stack traces vacíos en Solidity test failures con `-vvv` ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)); stack traces faltantes cuando invariant falla en check inicial ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
-> **forge-std v1.16.1**: SOLC_LATEST bumped to 0.8.35; `error` → `err` (Solidity 0.8.35 reserves "error" as future keyword); new: `expectAndMockCall`, `console.table`, `currentFilePath()` (v1.16.0). [Source](https://github.com/foundry-rs/forge-std/pull/854)
+> **forge-std v1.16.2**: SOLC_LATEST 0.8.35, `error`→`err`, new: `expectAndMockCall`, `console.table`, `currentFilePath()`. [Source](https://github.com/foundry-rs/forge-std/pull/854)
 > **hardhat-viem 2.1.4**: Load `viem` via `require` instead of dynamic import. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/%40nomicfoundation%2Fhardhat-viem%402.1.4)
-> **rocketh v0.19.9**: Latest release. ESM nativo, `rocketh/config.ts`, `deployViaProxy` declarativo. [Source](https://www.npmjs.com/package/rocketh?activeTab=versions)
+> **rocketh v0.19.9**: Latest. ESM nativo, `rocketh/config.ts`, `deployViaProxy` declarativo. [Source](https://www.npmjs.com/package/rocketh?activeTab=versions)
 
 ## Test Runner: node:test vs Mocha (HH3)
 
@@ -279,23 +299,15 @@ it('withdraw transfers USDC to player', async () => {
   assert.equal(await usdc.read.balanceOf([player1.account.address]) - before, parseUnits('50', 6));
 });
 ```
-
 ## Test Filtering (HH 3.12.0+)
 
-HH 3.12.0 introduced `--grep-exclude` — negation filter for Solidity and Mocha tests. Complements the existing `--grep` include filter.
+`--grep` filtra tests por nombre. `--grep-exclude` (HH 3.12.0+) aplica exclusión DESPUÉS del include.
 
 ```bash
-# Incluir solo tests de seguridad
-npx hardhat test --grep "security"
-
-# Excluir tests lentos (integration) mientras se corre suite rápida
-npx hardhat test --grep-exclude "integration"
-
-# Combinar: incluir pero con exclusiones
 npx hardhat test --grep "Vault" --grep-exclude "integration"
 ```
 
-> `--grep` (HH2→HH3) filtra por nombre de test (include/regex). `--grep-exclude` (HH 3.12.0+) aplica exclusión DESPUÉS del include. Útil para CI: correr solo fast tests en PR, integration en push a main. [Source](https://github.com/NomicFoundation/hardhat/pull/8442)
+> `--grep` (HH2→HH3) include/regex. `--grep-exclude` (HH 3.12.0+) negación post-include. Útil para CI: fast tests en PR, integration en push. [Source](https://github.com/NomicFoundation/hardhat/pull/8442)
 
 ## Hardhat Network Helpers
 
@@ -515,22 +527,30 @@ HH3 soporta `.t.sol` tests (Foundry-compatible) y fuzz nativo con `testFuzz_` pr
 
 ### HH 3.10.0+: New Fuzz/Test Config
 
-- **`memoryLimit`**: gas limit per Solidity file during compilation. Útil cuando compilaciones de contrato(s) gigante sobrepasan el default — previene OOM. Se configura por compiler instance en `hardhat.config.ts`. Solo relevante cuando se compilan muchos contratos simultáneos (ej. `mocks/`, `interfaces/` extensas).
-
-- **`fuzz.timeout`**: timeout para fuzz/invariant tests en milisegundos. Por defecto se ajusta automáticamente, pero para invariant tests críticos en CI, overrider para evitar timeouts aleatorios.
+- **`memoryLimit`**: gas limit per Solidity file compilation. Config: por compiler instance. Previne OOM con mocks extensas.
+- **`fuzz.timeout`**: timeout para fuzz/invariant tests (ms). Config: `solidity.fuzz.defaultRunSettings.timeout`. Para invariant tests críticos en CI, overrider para evitar timeouts aleatorios.
 
   ```ts
   // hardhat.config.ts — HH3.10.0+
-  solidity: {
-    compilers: [{ version: '0.8.28', settings: {} }],
-    // HH3.10.0+: timeout explicito para fuzz/invariant tests (ms)
-    fuzz: { defaultRunSettings: { timeout: 3_600_000 } } // 1h para invariant tests críticos
-  }
+  solidity: { compilers: [{ version: '0.8.28' }], fuzz: { defaultRunSettings: { timeout: 3_600_000 } } }
   ```
+
   > [Source](https://github.com/NomicFoundation/hardhat/pull/8411)
 
 > Deep dive: [references/solidity-fuzz-testing.md](references/solidity-fuzz-testing.md) — Solidity test structure, fuzz test examples (CoinFlip, Dice, HigherLower), fuzzer config.
 > **Property-based testing avanzado** (Echidna invariants, Foundry `vm.assume`/`bound`): ver `defi-security/SKILL.md`.
+
+## HH 3.14 Breaking: BigInt Gas Snapshots
+
+HH 3.14.0 introduce un cambio que afecta la precisión de gas snapshots: `--gas-stats` y `--snapshot` ahora calculan diffs con `BigInt`.
+
+**Impacto CryptoDuels**: valores de gas snapshot se almacenan y comparan como **strings** (decimal), no números JS. Diffs calculados con `BigInt` — uint256 values >2^53 se muestran exactamente. Si un baseline tiene un valor no numérico, se throws `SNAPSHOT_READ_ERROR`.
+
+> [Source](https://github.com/NomicFoundation/hardhat/pull/8488)
+
+## Amsterdam Experimental (HH 3.10+ — Ronin no aplica)
+
+HH 3.10+ incluye soporte experimental para Amsterdam (Ethereum L1). **No relevante para Ronin** (OP Stack `isthmus`). Ver `references/hardhat-changelog.md` para detalle de EIPs.
 
 > Verificado: 2026-08-18 — Foundry v1.7.x (Osaka default, fuzz seed random, parallel fuzzer). Latest: v1.7.1 (2026-05-08).
 
@@ -763,6 +783,7 @@ describe('GameResolver properties', () => {
 | [references/test-organization.md](references/test-organization.md) | File structure, naming conventions, CI config, coverage | Estructurar test suite |
 | [references/solidity-fuzz-testing.md](references/solidity-fuzz-testing.md) | HH3 Solidity tests, fuzz tests, fuzzer config | Solidity tests nativos, fuzz |
 | [references/runner-stack.md](references/runner-stack.md) | node:test vs Mocha, init recomendado, viem assertions, ESM config | Setup HH3 nuevo o migración HH2→HH3 |
+| [references/hardhat-changelog.md](references/hardhat-changelog.md) | Changelog completo HH 3.9→3.14 (breaking, new, bugfixes, con fuentes) | Consultar version history o compatibilidad |
 | `solidity-ronin/references/testing-patterns.md` | Fixture completo, MockVRF, tests VRF/fees/games | Setup inicial de tests |
 | `defi-security/SKILL.md` | Echidna config, Foundry fuzz, CI seguridad | Property-based testing, auditoría |
 | `docs/SECURITY.md` | 17-item audit checklist | Mapear items a test cases |
@@ -778,7 +799,6 @@ describe('GameResolver properties', () => {
 | 5 | No testear overflow en fee calculation con tiers altos | `feeBps × amount` puede exceder safe math | Fuzz con tier amounts cercanos a `uint256` max |
 | 6 | `hardhat test --snapshot-check` en HH ≥3.9.1 | **READ-ONLY**: no actualiza snapshots, solo detecta drift → CI siempre pasa si no se actualizan | Pipeline CI: `--snapshot --write` en push main + `--snapshot-check` en PR (READ-ONLY, falla con drift) |
 | 7 | `@openzeppelin/hardhat-upgrades` 4.0.x con HH3 + viem | Major v4: peer deps HH ≥3.6.0, ethers 6.14+; `ethers` plugin aún requerido para upgrade tests (mezcla de ethers+viem) | Mantener `ethers` solo para OZ upgrades; viem para todo lo demás |
-| 8 | `--snapshot-check` como única línea de CI | Sin baseline previa (`--snapshot --write`), no hay qué verificar → CI false-positive | Siempre ejecutar snapshot write primero (main/pipeline base), luego snapshot-check |
 | 9 | HH 3.10.0+ EIP-712 stricter name resolution | Collectors con nombres de dominio ambiguos fallan — `TypedDataEncoder` throws | Verificar que `EIP712Domain` name match exacto entre contrato y test |
 | 10 | `--grep-exclude` disponible desde HH 3.12.0 | Tests que dependen de `--grep` no filtran exclusiones si se actualiza a HH 3.12+ sin awareness | `--grep-exclude` aplica negación DESPUÉS de `--grep`; HH < 3.12 no reconoce el flag (falla con unknown option) |
 | 11 | Stack traces vacíos en Solidity tests con `-vvv` (HH < 3.12.0) | Debug de revert en Solidity tests sin información útil — solo se veía "Error" sin línea del contrato | Actualizar a HH 3.12.0+ que fija stack traces para Solidity failures y invariant initial check ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)) |
