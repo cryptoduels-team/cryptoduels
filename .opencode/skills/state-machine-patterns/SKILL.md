@@ -15,7 +15,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-11 (XState v5.32.5 stable — v6.0.0-alpha.16 existe pero NO migrar. TypeScript stable compatible 5.x/6.x). Patch: unserializable data en stopped actors ya no throws. State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts).
+> Verificado: 2026-08-26 (XState v5.32.6 stable — v6.0.0-alpha.49 existe pero NO migrar. TypeScript 6.0 con `types: []` default — CryptoDuels usa explicito, no afecta). State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts).
 
 # State Machine Patterns
 
@@ -343,9 +343,18 @@ actor.start()
 | `actor.select(selector)` | `.subscribe()` manual |
 | `setup.extend()` | Re-declarar máquina completa |
 
-**TypeScript 5.x / 6.x**: compatible con XState v5.
+**TypeScript 6.0**: compatible con XState v5. CryptoDuels usa `"types": ["node"]` explicito y `"rootDir": "./src"` en tsconfigs, así que los defaults breaking (`types: []`, `rootDir: .`) no afectan. `[fuente](https://devblogs.microsoft.com/typescript/announcing-typescript-6-0/)`
 
-> **XState 6 alpha**: v6.0.0-alpha.16 introduce `state-level onError transitions`, `createStateConfig(path)`, y `onDone infers output`. Es alpha — NO migrar aún. Referenciar cuando stable, pero preservar XState v5 como ruta principal por mientras.
+> **XState 6 alpha** (v6.0.0-alpha.49): Avanzado pero NO migrar aún. Alpha key features:
+> - **`xstate/fsm`** (`createFSM`, `createFSMActor`): FSM plana sin runtime actor completo. Relevant para wallet UI lineal o máquinas simples — alternativa ligera a `useReducer` con boilerplate mínimo. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-alpha.49)`
+> - **`machineVersions()`**: API para migrar snapshots entre versiones de máquina. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-alpha.40)`
+> - **`runLogic`**: Runtime operation para durable execution — cambia como hosts journal async actors. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-alpha.43)`
+> - **Guards context-typed via Zod** (`schemas`): Guards y delays ahora typed desde schemas Zod. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-alpha.47)`
+> - **`createMachineFromSCXML()`**: Importar SCXML → máquina XState. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-alpha.48)`
+> - **Actor refs serializados**: `xstate$type: 'actorRef'` (antes `xstate$$type: 1`). Breakage para persisted context refs de v5. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-alpha.41)`
+> - **`getPersistedSnapshot(snapshot, { embedChildren: false })`**: Cambia comportamiento de persistencia de hijos. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-alpha.41)`
+>
+> **Decision para CryptoDuels**: XState v5 se mantiene como ruta principal (worker, duel lifecycle, VRF, operator tx). Evaluar `xstate/fsm` como alternativa a `useReducer` para wallet UI lineal cuando alpha.49+ sea estable. La migración de actor ref serialization (`xstate$type`) será breaking si se persisten snapshots en Redis — verificar si CryptoDuels hace snapshot de máquinas.
 
 ---
 

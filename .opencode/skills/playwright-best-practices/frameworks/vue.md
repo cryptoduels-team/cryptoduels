@@ -1,4 +1,4 @@
-# Vue and Nuxt Testing
+﻿# Vue and Nuxt Testing
 
 ## Table of Contents
 
@@ -17,7 +17,8 @@
 
 ```bash
 npm init playwright@latest
-npm install -D @playwright/experimental-ct-vue
+# @playwright/experimental-ct-vue REMOVED en v1.62
+# Component testing estable integrado en @playwright/test — ver testing-patterns/component-testing.md
 npx playwright test
 npx playwright test -c playwright-ct.config.ts
 ```
@@ -104,7 +105,7 @@ export default defineConfig({
 
 ```typescript
 // playwright-ct.config.ts
-import { defineConfig, devices } from '@playwright/experimental-ct-vue';
+import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/components',
@@ -131,7 +132,7 @@ export default defineConfig({
 
 ```typescript
 // tests/components/Stepper.ct.ts
-import { test, expect } from '@playwright/experimental-ct-vue';
+import { test, expect } from '@playwright/test';
 import Stepper from '../../src/components/Stepper.vue';
 
 test('increments value on button click', async ({ mount }) => {
@@ -514,7 +515,7 @@ Components depending on Pinia or Vue Router need these provided:
 
 ```typescript
 // playwright/index.ts
-import { beforeMount } from '@playwright/experimental-ct-vue/hooks';
+import { beforeMount } from '@playwright/test/hooks';
 import { createPinia } from 'pinia';
 import { createMemoryHistory, createRouter } from 'vue-router';
 
@@ -566,7 +567,7 @@ test('no Vue warnings during render', async ({ page }) => {
 | --- | --- | --- |
 | `page.evaluate(() => app.__vue_app__.config.globalProperties.$store)` | Accesses Vue internals; breaks on upgrades | Assert on UI that state produces |
 | `page.locator('[data-v-abc123]')` | Scoped style hashes change on every build | Use `getByRole`, `getByText`, `getByTestId` |
-| Import `.vue` files in E2E tests | E2E tests run in Node.js; `.vue` needs compilation | Use `@playwright/experimental-ct-vue` for component tests |
+| Import `.vue` files in E2E tests | E2E tests run in Node.js; `.vue` needs compilation | Usar `@playwright/test` stable con fixture `mount()` (component testing integrado) |
 | `page.waitForTimeout(300)` for transitions | Arbitrary waits are fragile | `await expect(locator).toBeVisible()` auto-waits |
 | Mock Pinia by patching `window.__pinia` | Fragile; may not trigger reactivity | Control state through UI or mock API responses |
 | Test composables via `page.evaluate` | Composables need Vue's setup context | Test through components or unit test with Vitest |

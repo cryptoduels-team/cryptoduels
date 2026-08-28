@@ -1,6 +1,9 @@
 # Reglas verificables — Skill: slither-analysis
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Constraint (2026-08-26): No se crean GitHub Actions workflows.
+# Reglas CI-dependent (target: .github/workflows/*.yml) están documentadas como NImpl
+# en verify-security.md. Ver sdd/skills-security-verify-findings en Engram.
 
 rules:
   - id: slither-analysis/slither-config

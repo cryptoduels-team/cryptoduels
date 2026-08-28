@@ -1,7 +1,7 @@
 ---
 name: qa-visual
 description: Visual QA testing — agent-browser smoke checks + Playwright visual regression (toHaveScreenshot) for critical UI paths, with PPR/Cache Components awareness
-version: 2.1.0
+version: 2.2.0
 trigger: "cuando hagas QA visual, smoke testing, visual regression, o verificacion de UI antes de ship"
 scope: frontend
 auto_invoke:
@@ -29,7 +29,7 @@ cross-references:
   - next-cache-components
 ---
 
-> Verificado: 2026-08-11. agent-browser 0.34.0 (npm). Playwright 1.62.1 (latest stable, released 2026-07-24). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP bundleado (`npx playwright mcp`), clipboard isolation en headless, nuevo modelo de component testing con `fixtures.mount()`. Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
+> Verificado: 2026-08-25. agent-browser 0.34.0 (npm). Playwright 1.62.1 (latest stable, 2026-07-30 — bugfix sobre 1.62.0, #41985 fix accessibility snapshot button name). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.59: screencast API (`page.screencast()`) — video recording para debug de visual test failures en CI. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP + CLI bundleados (`npx playwright mcp` / `npx playwright cli`), clipboard isolation en headless, nuevo modelo de component testing con `fixtures.mount()`, `Reporter.preprocess()` (marcar tests como skipped desde reporter). Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
 > agent-browser 0.33.1+: default idle timeout 1h (`AGENT_BROWSER_IDLE_TIMEOUT_MS=0` para desactivar), tab recovery para Memory Saver-discarded tabs. 0.33.2+: stream quality configurable (`AGENT_BROWSER_STREAM_QUALITY`), latest-wins frame delivery, click latency fix. 0.34.0+: `--pin-tab` session-to-tab binding para sesiones compartidas, parallel sessions tab hijacking fix.
 > Argos CI open-source, LostPixel como alternativa self-hosted. Chromatic requiere Storybook ($149/mo Pro).
 > Percy (BrowserStack): free tier 5k screenshots/month, AI visual diff.
@@ -355,6 +355,30 @@ await expect(page.locator('#lobby')).toHaveScreenshot('lobby.webp', {
 | CI environment | `maxDiffPixelRatio: 0.005` | Stricter — same Docker image, no font drift |
 | Component with gradients | `maxDiffPixelRatio: 0.02` | GPU rendering can vary slightly |
 | Exact token check | `maxDiffPixelRatio: 0` | Zero tolerance — catch any color drift |
+
+### Screencast / Video recording (v1.59+)
+
+Record video during visual test runs for debugging CI failures — Playwright ships with screencast API:
+
+```ts
+// playwright.config.ts
+export default defineConfig({
+  use: {
+    // Record video only on failure (cheapest) — or 'on-all-retries' for all tests
+    video: 'retain-on-failure',
+  },
+});
+
+// Programmatic screencast (full video stream)
+const screencast = await page.screencast({
+  width: 1280,
+  height: 720,
+  fmt: 'webm', // or 'gif' for quick preview
+});
+// Screencast stops automatically when page navigates or closes
+```
+
+For visual QA specifically, `video: 'retain-on-failure'` in config is usually sufficient — Playwright captures the full test run as MP4 and attaches it to the HTML report. Use programmatic `screencast()` only when you need real-time stream access (e.g., live monitoring during manual QA sessions).
 
 ### AbortSignal cancellation (v1.62+)
 

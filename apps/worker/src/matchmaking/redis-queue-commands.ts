@@ -25,6 +25,8 @@ import {
   ATOMIC_CLEAR_DUEL_NUM_KEYS,
   ATOMIC_PAIR_LUA,
   ATOMIC_PAIR_NUM_KEYS,
+  IDEMPOTENCY_CHECK_LUA,
+  IDEMPOTENCY_CHECK_NUM_KEYS,
 } from './redis-queue-lua.js';
 
 /**
@@ -54,6 +56,12 @@ export interface RedisWithMatchmakingCommands extends Redis {
     duelKeyPrefix: string,
   ): Promise<string[]>;
   atomicClearDuel(induelKey: string, addr: string, prefix: string): Promise<number>;
+  /** Idempotency check — returns 1 if absent (proceed), 0 if present (skip). */
+  idempotencyCheck(
+    idempotencyKey: string,
+    entryKey: string,
+    ttlSeconds: string,
+  ): Promise<number>;
 }
 
 let commandsRegistered = new WeakSet<Redis>();
@@ -78,6 +86,10 @@ export function ensureCommandsRegistered(redis: Redis): RedisWithMatchmakingComm
     redis.defineCommand('atomicClearDuel', {
       numberOfKeys: ATOMIC_CLEAR_DUEL_NUM_KEYS,
       lua: ATOMIC_CLEAR_DUEL_LUA,
+    });
+    redis.defineCommand('idempotencyCheck', {
+      numberOfKeys: IDEMPOTENCY_CHECK_NUM_KEYS,
+      lua: IDEMPOTENCY_CHECK_LUA,
     });
     commandsRegistered.add(redis);
   }

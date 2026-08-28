@@ -26,7 +26,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 Versions: tailwindcss@4.x (tested 4.0.6…4.3.3) | tailwindcss@**4.3.3** latest (July 16 2026)
 Adapter: `@tailwindcss/postcss@^4.3.x`. Bundler: `@tailwindcss/vite` (Vite, **`module`** export only since v4.1.14), `@tailwindcss/postcss` (Next.js), `@tailwindcss/webpack` (webpack, 2x+ faster 4.3).
-shadcn/ui: `shadcn@4.16.0` (July 27 2026) · `@shadcn/react@0.2.1` (July 8 2026). **base-ui now default** (was Radix UI). React Aria support added in 4.13.1 ([#11208](https://github.com/shadcn-ui/ui/pull/11208)).
+shadcn/ui: `shadcn@4.19.0` · `@shadcn/react@0.3.0` (Questionnaire). **base-ui now default** (was Radix UI). React Aria support added in 4.13.1 ([#11208](https://github.com/shadcn-ui/ui/pull/11208)).
+
+> **CryptoDuels version mismatch (CRITICAL):** `tailwindcss` pinned a `4.2.4` en `apps/web/package.json` pero `@tailwindcss/postcss` usa `^4.3.3`. Deben alinearse — `tailwindcss` debe bump a `4.3.3` (pinned) para que el engine oxide sea consistente. El postcss adapter 4.3.x puede fallar si el core package es 4.2.x. Fix: `npm install tailwindcss@4.3.3` (pinned, no caret).
 
 ---
 
@@ -105,6 +107,7 @@ shadcn deprecó `tailwindcss-animate`.
 ```
 
 > **tw-animate-css v2.0.0**: `animation-duration-*` en vez de `duration-*`.
+> **tw-animate-css v1.4.0**: más animaciones incluidas, tree-shaking mejorado para CSS build size.
 
 ### 2. `bg-primary` no funciona → falta `@theme inline`
 
@@ -175,6 +178,21 @@ text-shadow, mask, colored drop-shadow. Bug: v4.1.18 `RangeError` con Turbopack 
 
 - **CSS nesting** soportado sin Lightning CSS (v4.3.3, [CSS nesting PR](https://github.com/tailwindlabs/tailwindcss/pull/20124))
 - **Hex canonicalization** case-insensitive `bg-[#fff]` → `bg-white` (v4.3.3, [PR #20298](https://github.com/tailwindlabs/tailwindcss/pull/20298))
+- **`@utility` con parámetros `--value()` / `--modifier()`** (v4.3, **breaking**): toda `@utility` funcional (que acepte valores custom como `tw-rotate-[45deg]`) debe declarar `--value(…)` y/o `--modifier(…)` en el cuerpo. Sin esto, el parser de Oxide rechaza el `@utility` ([PR #20005](https://github.com/tailwindlabs/tailwindcss/pull/20005)). Ejemplo:
+  ```css
+  /* v4.2 — OK, sin aceptar valores custom */
+  @utility tw-rotate {
+    --tw-rotate: 45deg;
+    transform: rotate(var(--tw-rotate));
+  }
+  /* v4.3+ — REQUIRED si acepta valores custom */
+  @utility tw-rotate {
+    --value(--val, <length>);
+    --tw-rotate: var(--val);
+    transform: rotate(var(--tw-rotate));
+  }
+  ```
+  CryptoDuels: rara vez se necesita `@utility` custom con parámetros (los tokens semanticos + `@theme` cubren el 99% de casos).
 
 ### v4.2 → v4.2.4 (Feb–Apr 2026)
 
@@ -273,8 +291,10 @@ npx shadcn add dialog --overwrite
 # Verificar compatibilidad con Tailwind v4 @theme inline
 ```
 
-### Novedades shadcn 4.11–4.16
+### Novedades shadcn 4.11–4.19
 
+- **4.19.0**: Private GitHub registries support, Questionnaire component (multi-step forms, keyboard nav) ([#11307](https://github.com/shadcn-ui/ui/pull/11307))
+- **`@shadcn/react@0.3.0`**: Questionnaire component para forms multi-paso con validación, navegación keyboard y step indicators
 - **4.16.0**: `addRegistryItems` acepta config explicita (sin `components.json`), `getRegistriesConfig` + registries en package.json ([#11307](https://github.com/shadcn-ui/ui/pull/11307), [#11304](https://github.com/shadcn-ui/ui/pull/11304))
 - **4.15.0**: Public API `addRegistryItems` para instalar registry items programaticamente sin CLI ([#11276](https://github.com/shadcn-ui/ui/pull/11276))
 - **4.14.1**: Base UI Toast support ([#11266](https://github.com/shadcn-ui/ui/pull/11266))
@@ -356,5 +376,5 @@ Ver [references/anti-patterns.md](references/anti-patterns.md) para catalog comp
 
 ---
 
-Skill v4.11.0 | 2026-08-03 | tailwindcss@4.3.3 (engine pinned) | @tailwindcss/postcss@^4.3.x (adapter) | shadcn@4.16.0 (base-ui default, React Aria support)
-Changelog: v4.11.0 Aug 3: v4.1.x deprecations documented (break-words→wrap-break-word, sr-only clip→clip-path, @tailwindcss/vite module export); v4.3.1 --silent flag; v4.3.3 CSS nesting; v4.3.1 v4.3.2 v4.3.3 consolidadas | v4.10.0 shadcn 4.16.0 (Jul 27): addRegistryItems explicit config, getRegistriesConfig, package.json registries; 4.15.0 programmatic addRegistryItems API; 4.14.1 Base UI Toast; 4.14.0 icon migration; 4.13.1 security patches + React Aria support. Tailwind 4.3.3 unchanged. | v4.9.0 Tailwind 4.3.3 (Jul 16): --watch --poll, hex canonicalization case-insensitive, Firefox iframe fix, postcss Sass rebuild, --spacing(0)→0px, CJK fonts on Windows, CSS nesting without Lightning CSS, no-vite-full-reload; shadcn 4.13.0 base-ui default — CRITICAL breaking change, @shadcn/react split. | v4.8.0 Tailwind 4.3.2 (Jul 2026) — engine bug fixes, no breaking changes | v4.7.0 Tailwind 4.3.1 (Jun 12): --silent flag, spacing simplification, @apply+mixins, not-* container negation, @source symlink fixes, Rspack compat; shadcn CLI v4 (Mar): --template, --base, --preset, --pointer, --diff; preset system (Apr): apply, decode, resolve, url, Partial Preset Apply; shadcn Component Composition docs; shadcn styles Nova/Sera/Rhea | v4.6.0 Tailwind v4.3 (May 8): scrollbar-auto/thin/none, @container-size, zoom-*, tab-*, stacked @variant, webpack 2x+ faster; adapter 4.3.0 backward-compatible; Windows fatal panic #90860 documented | v4.5.0 Version bump 4.2.2→4.2.4 (CryptoDuels real, commit 4d6fcb9 #204), v4.2.3 canonicalization, v4.2.4 fixes, shadcn/ui Apr 2026 presets, @theme vs @theme inline formal | v4.4.0 Version bump 4.2.1→4.2.2, v4.2.2 fixes, #19726 confirmado, tw-animate-css v2.0.0 breaking, shadcn/ui new-york default, Sileo vs sonner | v4.3.0 v4.1 features, v4.2 recursion bug, deprecation start-*/end-*, shadcn updates | v4.2.0 @tailwindcss/webpack, v4.2 features, v4.1.18 Turbopack bug, tree-shaking matrix → references/ | v4.1.0 Error #10 Turbopack | v4.0.0 errores #6-8, OKLCH, migracion | v3.0.0 release inicial
+Skill v4.12.0 | 2026-08-26 | tailwindcss@4.3.3 (engine pinned) | @tailwindcss/postcss@^4.3.x (adapter) | shadcn@4.19.0 (Questionnaire, private registries) | tw-animate-css@1.4.0
+Changelog: v4.12.0 Aug 26: PROJECT version mismatch warning (4.2.4 pinned vs postcss ^4.3.3 — CRITICAL), @utility with --value()/--modifier() v4.3 breaking documented, shadcn 4.19.0 (Questionnaire + private registries), tw-animate-css 1.4.0; v4.11.0 Aug 3: v4.1.x deprecations documented (break-words→wrap-break-word, sr-only clip→clip-path, @tailwindcss/vite module export); v4.3.1 --silent flag; v4.3.3 CSS nesting; v4.3.1 v4.3.2 v4.3.3 consolidadas | v4.10.0 shadcn 4.16.0 (Jul 27): addRegistryItems explicit config, getRegistriesConfig, package.json registries; 4.15.0 programmatic addRegistryItems API; 4.14.1 Base UI Toast; 4.14.0 icon migration; 4.13.1 security patches + React Aria support. Tailwind 4.3.3 unchanged. | v4.9.0 Tailwind 4.3.3 (Jul 16): --watch --poll, hex canonicalization case-insensitive, Firefox iframe fix, postcss Sass rebuild, --spacing(0)→0px, CJK fonts on Windows, CSS nesting without Lightning CSS, no-vite-full-reload; shadcn 4.13.0 base-ui default — CRITICAL breaking change, @shadcn/react split. | v4.8.0 Tailwind 4.3.2 (Jul 2026) — engine bug fixes, no breaking changes | v4.7.0 Tailwind 4.3.1 (Jun 12): --silent flag, spacing simplification, @apply+mixins, not-* container negation, @source symlink fixes, Rspack compat; shadcn CLI v4 (Mar): --template, --base, --preset, --pointer, --diff; preset system (Apr): apply, decode, resolve, url, Partial Preset Apply; shadcn Component Composition docs; shadcn styles Nova/Sera/Rhea | v4.6.0 Tailwind v4.3 (May 8): scrollbar-auto/thin/none, @container-size, zoom-*, tab-*, stacked @variant, webpack 2x+ faster; adapter 4.3.0 backward-compatible; Windows fatal panic #90860 documented | v4.5.0 Version bump 4.2.2→4.2.4 (CryptoDuels real, commit 4d6fcb9 #204), v4.2.3 canonicalization, v4.2.4 fixes, shadcn/ui Apr 2026 presets, @theme vs @theme inline formal | v4.4.0 Version bump 4.2.1→4.2.2, v4.2.2 fixes, #19726 confirmado, tw-animate-css v2.0.0 breaking, shadcn/ui new-york default, Sileo vs sonner | v4.3.0 v4.1 features, v4.2 recursion bug, deprecation start-*/end-*, shadcn updates | v4.2.0 @tailwindcss/webpack, v4.2 features, v4.1.18 Turbopack bug, tree-shaking matrix → references/ | v4.1.0 Error #10 Turbopack | v4.0.0 errores #6-8, OKLCH, migracion | v3.0.0 release inicial

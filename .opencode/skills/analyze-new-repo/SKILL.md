@@ -12,7 +12,7 @@ triggers:
   - what does this repo do
   - architecture analysis
   - evaluate library
-verified: 2026-08-04
+verified: 2026-08-26
 scope: root
 auto_invoke:
   - "Use when cloning a new repo, onboarding, or evaluating third-party libraries"
@@ -174,6 +174,7 @@ Adjust depth to repository size instead of pretending every repo deserves the sa
 - **Small repos:** read the main files directly and go deeper on the true control path.
 - **Medium repos:** inspect the full surface, then choose the 3-5 modules that define execution and architecture.
 - **Large repos or monorepos:** explicitly say you are sampling. Start from manifests, workspace config, root docs, CI, and top-level app/package directories before diving into internals. If a code knowledge graph or semantic search index exists, query it for community structure, bridge nodes, and hub nodes before doing file-by-file reading — this compresses hours of manual exploration into seconds.
+- **TypeScript 7.0 build speedup** (2026-08): TypeScript 7.0 native Go port gives 8-12x build speedup. When analyzing large repos with heavy TS compilation, note that `--checkers` and `--builders` flags allow parallelization tuning. For CI runners with limited resources, `--singleThreaded` flag may be needed. [Source: TS 7.0 release notes](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
 - If the repo is too large for full coverage, prefer breadth-first orientation plus one or two representative deep reads.
 
 ## Monorepo Strategy
@@ -265,6 +266,13 @@ Use this skill when:
 - Onboarding to unfamiliar codebases during research
 
 Output language: Spanish (matching project convention). Code identifiers in English.
+
+## AI Agent Plugin Awareness (2026-08)
+
+When analyzing repos that use AI agent tooling:
+
+- [verified] **GitHub Copilot Agent Plugins 1.0 GA** (2026-08-12) — agent plugins now GA in VS Code, Copilot CLI, and Copilot app. When analyzing repos with agent integrations, check for cross-agent context sharing configurations. [Source: GitHub changelog](https://github.blog/changelog/2026-08-12-agent-plugins-1-0-in-vs-code-copilot-cli-and-the-copilot-app)
+- [verified] **MCP allowlists** (2026-08-06) — enterprise-managed MCP allowlists now GA. When analyzing enterprise repos, MCP tool availability may be constrained by allowlist policy. [Source: GitHub changelog](https://github.blog/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings)
 
 ## Writing Quality Bar
 

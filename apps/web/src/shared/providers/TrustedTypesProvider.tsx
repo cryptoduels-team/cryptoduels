@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { initTrustedTypes } from '@/lib/trusted-types';
+import { initTrustedTypes } from '@/shared/lib/trusted-types';
 
 /**
  * Initializes the Trusted Types policy on mount.

@@ -30,12 +30,13 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-08-18. CLI v4.33.0 (local), latest stable v5.27.1.
+> Verificado: 2026-08-25. CLI v4.33.0 (local), latest stable v5.44.0.
 >
-> **Railpack 0.36.4** (latest, 2026-08-12) — Includes all 0.36.x fixes. Node.js default `lts`. Lockfile auto-detection: pnpm-lock.yaml auto-detected. [PR #650](https://github.com/railwayapp/railpack/pull/650) [PR #653](https://github.com/railwayapp/railpack/pull/653)
+> **Railpack 0.37.1** (latest, 2026-08-24) — Debian 13 (trixie), GCC 14, `RAILPACK_DISABLE_CACHES` via `--env`. Node.js default `lts`. Lockfile auto-detection: pnpm-lock.yaml auto-detected. [PR #698](https://github.com/railwayapp/railpack/pull/698) [PR #705](https://github.com/railwayapp/railpack/pull/705) [PR #696](https://github.com/railwayapp/railpack/pull/696)
 > **Vercel v58.0.0** (latest, 2026-07-27) — breaking: `VERCEL_TOML_CONFIG_ENABLED` feature flag removido, `vercel.toml` always enabled. See Vercel Delta section.
 >
-> **Delta agosto 2026 (Railpack 0.36.x)** — see Railpack section below.
+> **Delta agosto 2026 (Railpack 0.37.x)** — see Railpack section below.
+> **Delta agosto 2026 (Platform)** — see Platform Updates section below.
 > **Delta julho 2026 (Vercel v58.0.0)** — see Vercel section below.
 >
 > Delta mayo 2026 (refresh trimestral deep):
@@ -228,6 +229,18 @@ Or create `.nvmrc`:
 - **Next.js static export auto-detected as SPA** — served via Caddy. Set `output: 'export'` in `next.config.ts`.
 - **Staticfile `index_fallback`** — SPA routing control.
 - Bun-only apps without deps no longer install Node.js.
+
+**v0.37.1 (2026-08-24)** — patch release:
+- **Cache disabling: `RAILPACK_DISABLE_CACHES` via `--env`** — no longer read from host process environment; must be passed explicitly via `--env`. Ensures cache mounts are deterministically stripped. Not applicable to CryptoDuels (Railway handles build env). [PR #696](https://github.com/railwayapp/railpack/pull/696)
+- **Image environment: deduplicate `PATH` entries** — prevents duplicate paths in final image. [PR #697](https://github.com/railwayapp/railpack/pull/697)
+- mise updated to v2026.8.11 (glibc precompiled Ruby binaries skipped on musl, deprecated npm versions filtered).
+
+**v0.37.0 (2026-08-18)** — **BREAKING** for custom Apt packages and pinned base images:
+- **Debian 13 (Trixie) base images** — builder and runtime base images upgraded to Debian 13. Custom Apt package lists and pinned base images must be compatible with Debian 13 package names. Configure via `RAILPACK_DEPLOY_APT_PACKAGES` or `deploy.aptPackages`. [PR #698](https://github.com/railwayapp/railpack/pull/698)
+- **GCC 14 native builds** — native gem and extension compilation now uses GCC 14, treating incompatible pointer types as errors. [PR #705](https://github.com/railwayapp/railpack/pull/705)
+- Builder images now include `libicu-dev` for .NET restore and native gem compilation on Debian 13.
+- mise updated to v2026.8.6.
+- **Impact on CryptoDuels**: None — Node.js builds don't use custom Apt packages or pinned base images. No migration needed.
 
 **v0.28.0 (2026-06-17)**:
 - **Expo Web SPA detection** — static export as SPA.
@@ -447,6 +460,7 @@ railway domain add example.com    # Add custom domain (then set CNAME)
 | Networking | `railway domain` | Manage domains |
 | AI Agent | `railway agent` | Interactive Railway Agent session |
 | AI Agent (apr 2026+) | `railway agent -p "prompt"` | Single-shot natural-language query |
+| Cloud Agents (ago 2026) | `railway ca` | List and manage cloud agent sessions (VM-based, railway-mcp included) |
 | AI Agent flags | `--thread-id <ID>` | Continue existing chat thread |
 | AI Agent flags | `--list` | List existing agent threads |
 | AI Agent flags | `--service <NAME>` | Scope conversation to a service |
@@ -495,6 +509,54 @@ Automatically installs the `use-railway` skill for supported tools (Claude Code,
 [environments.pr.deploy]
 startCommand = "node apps/worker/dist/index.js --debug"
 ```
+
+---
+
+## 9a. Platform Updates — agosto 2026
+
+### IaC SDK replaces Config as Code (BREAKING — Dec 2026)
+
+- **Config as Code going away** — Starting Aug 28 2026, services in new projects no longer use Config as Code. Old system sunsetting Dec 1 2026.
+- **New: Infrastructure as Code (IaC) SDK** — `railway.com/infrastructure-as-code`
+- **Impact on CryptoDuels**: Both `apps/web` and `apps/worker` already use `railway.toml` / `railway.json`. The existing config-as-code files will continue to work until Dec 2026 migration deadline. Plan IaC SDK migration before Dec 1 2026.
+- **Reference**: https://docs.railway.com/infrastructure-as-code#migrating-from-config-as-code
+
+### Cloud Agents (`railway ca`)
+
+- `railway ca` — list and manage cloud agent sessions from CLI
+- Sessions run on dedicated VMs, accessible from terminal, web, and iOS app
+- Each session includes `railway-mcp` for agent-to-deployment workflows
+- **Reference**: https://railway.com/changelog/2026-08-20-railway-anon
+
+### Edge Rules
+
+- Customize Railway's edge behavior before requests reach your service
+- Conditions: client IP, CIDR ranges, hostnames, paths, request headers
+- Actions: Allow, Block (4xx), Challenge, Redirect (301/302/307/308), Override caching
+- **Reference**: https://docs.railway.com/networking/edge-rules
+
+### Redis High Availability
+
+- Convert existing Redis service to cluster with Redis Sentinel + HAProxy
+- Automatic failover via Sentinel; HAProxy routes to current primary
+- Endpoint variable references auto-updated; hardcoded connection strings need manual update
+- **Reference**: https://docs.railway.com/databases/redis-ha
+
+### Access Groups (Enterprise)
+
+- Workspace-level access control: group users, assign roles, attach to projects
+- **Reference**: https://docs.railway.com/enterprise/access-groups
+
+### Railway Agent Connectors (beta)
+
+- Connect Notion, Linear, Sentry via OAuth, or custom remote MCP server
+- **Reference**: https://docs.railway.com/ai/agent-connectors
+
+### Anonymous Deploys (`dev.new`)
+
+- Deploy without an account at `railway.com/new` or `dev.new`
+- 60-minute window to build and claim the project
+- **Reference**: https://railway.com/changelog/2026-08-20-railway-anon
 
 ---
 
@@ -666,6 +728,8 @@ Tablas situacionales (debugging build/runtime/networking + lista de patrones a e
 | Bind a `::` no `0.0.0.0` | Private networking dual-stack (IPv4+IPv6 nuevo / IPv6-only legacy) — bind a todas las interfaces |
 | Reliability mitigation | Worker reconstruye estado on-chain en startup (Ronin events). NO depender de Railway uptime para correctness — el worker debe ser idempotente y crash-safe |
 | Log shipping | Railway sin log drain nativo. Deployar **Locomotive** (mismo proyecto que worker) o app-side via Sentry SDK |
+| IaC SDK migration | Config as Code sunsetting Dec 1 2026. Planear migration a IaC SDK. Ver Platform Updates §9a. |
+| Redis HA (ago 2026) | Railway ahora ofrece Redis HA (Sentinel + HAProxy) via Service → Database → Config → High Availability. Convertir service existente a cluster con failover automatico. Endpoint vars actualizadas automaticamente. Hardcoded connection strings requieren update manual. Ver §9a. |
 
 ---
 

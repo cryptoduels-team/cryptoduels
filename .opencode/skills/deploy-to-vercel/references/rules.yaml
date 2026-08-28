@@ -69,6 +69,6 @@ rules:
   - id: deploy-to-vercel/next-version
     type: version
     target: "apps/web/package.json"
-    expect: "next@16.2"
-    description: "Next.js must be >= 16.2.6 (CVE-2026-23870 fix)"
+    expect: "next@16.3"
+    description: "Next.js must be >= 16.3.3 (CVE-2026-23870 + Aug 2026 security fixes: GHSA-2xp9-vwfh-vxw4 AVIF RCE, GHSA-p293-qw3h-jr36 Windows RCE)"
     severity: error

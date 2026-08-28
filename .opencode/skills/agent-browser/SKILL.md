@@ -16,7 +16,7 @@ CLI by Vercel Labs for AI-driven browser control. 100% native Rust daemon + dire
 no Node.js, no Playwright overhead. Binary ~7 MB (was 710 MB with Node.js/Playwright).
 ~93% less context than Playwright MCP.
 
-`npm view agent-browser version` → latest is `0.34.0` (2026-08-11).
+`npm view agent-browser version` → latest is `0.35.0` (2026-08-25).
 Changelog: https://github.com/vercel-labs/agent-browser/releases
 
 ## Instalación (Windows 11 + pnpm)

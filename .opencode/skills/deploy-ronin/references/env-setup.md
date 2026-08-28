@@ -121,6 +121,20 @@ Public RPC is sufficient for all testnet operations:
 
 **Dedicated provider request**: Through Ronin's partner program or paid RPC providers that support Ronin.
 
+### Third-party RPC Alternatives (post-Skynet sunset)
+
+Skynet RPC is deprecated post-L2. Recommended alternatives:
+
+| Provider | Type | URL | Notes |
+|----------|------|-----|-------|
+| Ankr | Público gratuito | `https://www.ankr.com/rpc/ronin/` | Sin API key, rate limit razonable |
+| QuickNode | Pago | `https://www.quicknode.com/chains/ronin` | High-throughput, dedicated endpoint |
+| GetBlock | Pago | `https://getblock.io/chains/ronin/` | Free tier disponible, multi-chain |
+| Conduit | Oficial Ronin | Contacto via Ronin partner program | Core provider oficial, mejor performance |
+| Alchemy/Chainstack/dRPC | Pago | Ver sitio web | Soporte Ronin varía — verificar compatibilidad |
+
+Para producción del worker backend, se recomienda un endpoint dedicado (QuickNode o Conduit). El RPC público es suficiente para deploys puntuales (100 req/s, 140k/día).
+
 ## Verification Checklist
 
 Before running deploy, verify your `.env`:

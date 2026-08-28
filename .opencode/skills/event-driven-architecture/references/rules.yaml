@@ -40,9 +40,9 @@ rules:
 
   - id: event-driven-architecture/command-query-separation
     type: pattern
-    target: "apps/worker/src/commands/**/*.ts"
+    target: "apps/worker/src/ws/commands/**/*.ts"
     expect: "command"
-    description: State-mutating functions MUST live in commands/ directory; read-only functions in queries/ — never mix
+    description: State-mutating functions MUST live in a commands/ directory (ws/commands, events/commands); read-only functions in queries/ — never mix
     severity: warn
 
   - id: event-driven-architecture/handler-error-boundary
@@ -55,9 +55,9 @@ rules:
   - id: event-driven-architecture/dryrun-replay
     type: pattern
     target: "apps/worker/src/events/**/*.ts"
-    expect: "dryRun"
-    description: Event replay during startup MUST suppress WS notifications via dryRun mode to avoid stale messages
-    severity: error
+    expect: "DryRunReplay|DRY_RUN_REPLAY"
+    description: "Event replay during startup MUST suppress WS notifications via dryRun mode (DryRunReplay class / DRY_RUN_REPLAY flag — arrives with stacked PR5)"
+    severity: warn
 
   - id: event-driven-architecture/no-circular-chains
     type: anti-pattern

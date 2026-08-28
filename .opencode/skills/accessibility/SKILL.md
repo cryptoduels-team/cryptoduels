@@ -1,15 +1,15 @@
----
+﻿---
 name: accessibility
 description: Audit and improve web accessibility following WCAG 2.2 guidelines for CryptoDuels. Use when asked to "improve accessibility", "a11y audit", "WCAG compliance", "screen reader support", "keyboard navigation", "make accessible", or working on game UI, wallet flows, or duel screens.
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.3"
-stack: Next.js 16.3, React 19.2.8, Tailwind v4.2.2, shadcn/ui, motion 12
-  updated: "2026-08-11"
+  version: "2.4"
+  stack: Next.js 16.3, React 19.2.8, Tailwind v4.2.4, shadcn/ui (Base UI v4+ / Radix fallback), motion 13
+  updated: "2026-08-26"
   wcag_baseline: "WCAG 2.2 — ISO/IEC 40500:2025 (October 2025); ISO/IEC 40500:2026 expected late 2026"
   wcag3_watch: "WCAG 3.0 Working Draft March 2026 (no adoptable yet — final ~2028-2030)"
-  aria_watch: "WAI-ARIA 1.3 Editor's Draft (Aug 10 2026 — progressing to Rec commitment)"
+  aria_watch: "WAI-ARIA 1.3 Editor's Draft (Aug 20 2026 — progressing to Rec commitment)"
 scope: frontend
 auto_invoke:
   - "Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens"
@@ -18,8 +18,9 @@ auto_invoke:
 # Accessibility (a11y) — CryptoDuels
 
 Comprehensive accessibility guidelines based on WCAG 2.2, adapted for CryptoDuels: a real-time P2P
-gaming platform built with Next.js 16.2, React 19, Tailwind CSS v4, shadcn/ui (Radix primitives),
-and motion 12 (formerly Framer Motion). Target: WCAG 2.2 AA compliance.
+gaming platform built with Next.js 16.3, React 19, Tailwind CSS v4, shadcn/ui (Base UI default from
+v4, Radix primitives for complex widgets), motion 13 (formerly Framer Motion), and Playwright 1.62.
+Target: WCAG 2.2 AA compliance.
 
 **Standards baseline (2026)**:
 - WCAG 2.2 (Dec 2024 errata applied) — formally **ISO/IEC 40500:2025** (October 2025)
@@ -125,7 +126,7 @@ Usar siempre `min-h-[100dvh]` para layouts full-height.
 
 **`next lint` eliminado**: Next.js 16 ya no incluye `next lint` — usar Biome (`biome check --only=a11y`) u ESLint flat config directamente como primary lint tool para reglas a11y. Source: [Next.js 16 removals](https://nextjs.org/docs/app/building-your-application/upgrading/version-16#next-lint-command).
 
-**`scrollBehavior` override removed**: Next.js 16 ya no overridea `scroll-behavior` durante SPA navigation — si se tiene `scroll-behavior: smooth` global, la navegación entre páginas usa smooth scroll por defecto. Para usuarios de screen reader que navegan con atajos de teclado, esto puede causar scroll lento entre páginas. Si se prioriza teclado/sr, usar `<html data-scroll-behavior="smooth">` para re-instaurar el comportamiento previo (auto scroll instantáneo en navigation). Source: [Next.js 16 scroll behavior](https://nextjs.org/docs/app/building-your-application/upgrading/version-16#scroll-behavior-override).
+**`scrollBehavior` override removed**: Next.js 16 ya no overridea `scroll-behavior` durante SPA navigation — si se tiene `scroll-behavior: smooth` global, la navegación entre páginas usa smooth scroll por defecto. Para usuarios de screen reader que navegan con atajos de teclado, esto puede causar scroll lento entre páginas. Si se prioriza teclado/sr y se quiere el comportamiento previo (auto scroll instantáneo en navigation), usar `<html data-scroll-behavior="smooth">` para re-activar el override de Next.js que hace scroll instantáneo durante navegación. Source: [Next.js 16 scroll behavior](https://nextjs.org/docs/app/building-your-application/upgrading/version-16#scroll-behavior-override).
 
 ### Tailwind v4 accessibility utilities
 
@@ -137,16 +138,24 @@ Usar siempre `min-h-[100dvh]` para layouts full-height.
 | `outline-hidden` | Oculta outline, preserva forced-colors (v4) | Estilos focus custom |
 | `motion-reduce:*` | Respeta `prefers-reduced-motion` | Animaciones de duelo |
 | `forced-colors:*` | Windows High Contrast | Tokens, bordes |
+| `forced-color-adjust` | Control forced-colors (v4.2+) | Auto-adjust de backgrounds en HC Mode |
 
 **Tailwind v4 breaking change**: `outline-none` ya NO preserva outline en forced-colors.
 Usar `outline-hidden` para ocultar el outline de forma accesible.
 
-### shadcn/ui + Radix: built-in a11y y sus límites
+### shadcn/ui v4: Base UI default + Radix fallback
 
-Radix primitivos (Dialog, AlertDialog, DropdownMenu, Select, Tabs) gestionan automáticamente:
-- Focus trapping en modales, keyboard nav (Arrow/Escape), ARIA roles/states, focus return al cerrar.
+shadcn/ui v4 (Aug 2026+) usa **Base UI** como motor de componentes default (era Radix UI antes de v4).
+Base UI expone la misma semantica WAI-ARIA pero con implementación propia — el nivel de accesibilidad
+es equivalente siempre que se usen los props `aria-*` correctamente.
 
-**Responsabilidad del desarrollador** (Radix NO cubre esto): `aria-label` / `aria-labelledby` en Dialog, HTML semántico, orden de lectura lógico, error messages y validation states. Ver [A11Y-PATTERNS.md#modal-focus-trap](references/A11Y-PATTERNS.md#modal-focus-trap) para el patrón completo.
+**Excepciones donde Radix sigue siendo default en shadcn v4**:
+- **Dialog/AlertDialog/Select**: Radix (mejor focus trapping, mejor AT support)
+- **DropdownMenu/Tabs**: Radix (más probado con AT)
+- **Toast**: Base UI (añadido en v4.14.1)
+- **Questionnaire**: Base UI (añadido en v4.19.0) — multi-step form con keyboard nav nativa
+
+**Responsabilidad del desarrollador** (Base UI / Radix NO cubren): `aria-label` / `aria-labelledby`, HTML semántico, orden de lectura lógico, error messages y validation states. Ver [A11Y-PATTERNS.md#modal-focus-trap](references/A11Y-PATTERNS.md#modal-focus-trap) para el patrón completo.
 
 #### Bug activo: focus-visible ring shadcn por defecto falla contraste
 
@@ -180,6 +189,24 @@ shadcn Combobox = Popover + Command. La composición default del docs carece de:
 
 Añadir estos tres manualmente siempre que se use el patrón Combobox.
 
+### shadcn/ui Questionnaire (v4.19.0) — a11y para formularios multi-paso
+
+El componente `Questionnaire` añadido en shadcn v4.19.0 es un form multi-step con keyboard navigation
+nativa. Para a11y:
+
+- **Step indicator**: debe tener `role="tablist"` con cada step como `role="tab"` y
+  `aria-selected` — los screen readers navegan por steps como landmarks.
+- **Progress**: usar `aria-valuenow` / `aria-valuemin` / `aria-valuemax` o `aria-current="step"`
+  en el step actual.
+- **Validation**: errores en cada step se deben anunciar con `aria-live="assertive"` y foco
+  automático al primer campo inválido (WCAG 3.3.1).
+- **Keyboard**: Tab/Shift+Tab navegan dentro del step activo; Enter/Space avanzan step.
+  Escape cancela sin guardar.
+- **WCAG 3.3.7 (Redundant Entry)**: Questionnaire pre-rellena respuestas de steps anteriores
+  cuando se edita un paso — cumple esta nueva de WCAG 2.2.
+
+Source: [shadcn/ui v4.19.0 release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.19.0)
+
 ### Phosphor Icons — reglas de uso
 
 Ver patrones completos en [A11Y-PATTERNS.md](references/A11Y-PATTERNS.md#phosphor-icons).
@@ -193,17 +220,40 @@ Regla rápida:
 
 Default: ARIA 1.2 en todo código de producción. Adoptar 1.3 solo cuando AT support verificado.
 
-Breaking changes (ARIA 1.3 Editor's Draft, Aug 2026):
-- **`aria-haspopup=false`** → user agents DEBEN ignorarlo (antes: exponía popup status a AT).
-  Source: https://w3c.github.io/aria/#2030
+Breaking changes (ARIA 1.3 Editor's Draft, Aug 20 2026):
+
+**`nameFrom` (reemplaza label / labelledby / labelas)**:
+ARIA 1.3 introduce `nameFrom` como propiedad unificada con valores `author`, `contents`, `children`, `none`.
+Reemplaza los tres atributos independientes `aria-label`, `aria-labelledby` y `aria-labelas` en un solo
+mecanismo de cálculo. Source: [ARIA 1.3 §5.2.8](https://w3c.github.io/aria/#namefrom)
+
+- **`nameFrom="author"`**: nombre definido por el autor (equivalente a `aria-label` actual)
+- **`nameFrom="contents"`**: nombre derivado del contenido visible del elemento
+- **`nameFrom="children"`**: nombre derivado de los hijos semánticos
+- **`nameFrom="none"`**: sin nombre accesible (roles con `Name prohibited`)
+
+**CryptoDuels impact**: en componentes custom donde el nombre se deriva del contenido visible,
+usar `nameFrom="contents"` para simplificar la semantica ARIA sin duplicar `aria-label`.
+
+**`aria-haspopup=false`** → user agents DEBEN ignorarlo (antes: exponía popup status a AT).
+Source: https://w3c.github.io/aria/#2030
 - **`aria-atomic`** → ya NO tiene default. Debe declararse explícitamente.
   Source: https://w3c.github.io/aria/#1894
   **CryptoDuels gotcha**: el ejemplo de live regions linea 269 ya usa `aria-atomic="true"` — asegurarse que TODOS los live regions declaren `aria-atomic` explicito, no dar por hecho el default.
 - **`aria-errormessage`** → pasa a IDREF list (multi-valued, antes single IDREF).
   Source: https://w3c.github.io/aria/#1802
-- **`role=presentation` `vs role="generic"`** → diferenciacion de AT exposure:
+- **`role="presentation"` vs `role="generic"`** → diferenciacion de AT exposure:
   `presentation` = no expuesto a AT, `generic` = expuesto con semantica genérica.
   Source: https://w3c.github.io/aria/#1959
+
+**`ARIANotifyMixin` (nuevo en 1.3)**: IDL mixin que se aplica a `Element`, `Document` y `ShadowRoot`.
+  Proporciona `ariaNotify(announcement, options)` con `AriaNotifyPriority` (`normal` | `high`) y
+  `AriaNotificationOptions`. Integrada con **Permissions Policy** para control del navegador sobre
+  cuándo las notificaciones de accesibilidad se ejecutan sin bloqueo. Source: [ARIA 1.3 §10.2](https://w3c.github.io/aria/#ARIANotifyMixin)
+
+**CryptoDuels impact**: cambios de estado en live regions trigger por el usuario (ej: click en
+  "confirmar apuesta") pueden ser ignorados por el UA. Usar `ARIA 1.3 state change notification`
+  — `ARIANotifyMixin.ariaNotify()` fuerza announcement del screen reader.
 
 Adopción activa:
 
@@ -216,12 +266,15 @@ Adopción activa:
 | `aria-level` (1-6, restringido) | Opcional | Niveles de nested game instructions |
 | `role="mark"` | Opcional | Highlight movimiento ganador |
 | `aria-actions` | No | Solo Safari TP bajo flag |
+| `nameFrom` | No aún | Esperar AT support — reemplaza label/labelledby a futuro |
+| `ARIANotifyMixin` | No aún | Esperar Permissions Policy support en AT |
 
 Reglas:
 - Nunca reemplazar `aria-describedby` con `aria-description` — usar ambos (aditivo).
 - `role="presentation"` ≠ `role="generic"` — `presentation` no expone a AT, `generic` si expone semantica genérica.
 - `aria-errormessage` puede listar multiples IDs separados por espacio (IDREF list).
 - `aria-haspopup=false` es signal NO-op — no confiar en el atributo para "desactivar popup".
+- `nameFrom` reemplaza label/labelledby/labelas cuando AT lo soporten — no mezclar ambos.
 
 ---
 
@@ -276,23 +329,30 @@ Usar `<button>` nativo — NUNCA `<div onClick>` para elementos interactivos.
 
 **Focus visible (2.4.7)** — ver fix de contraste en sección shadcn/ui arriba.
 
-**Focus not obscured (2.4.11)**:
+**Focus not obscured (2.4.11)** — *Minimum, AA* (nuevo WCAG 2.2): el foco del teclado debe ser
+parcialmente visible. El elemento enfocado NO puede quedar completamente cubierto por otros elementos.
 ```css
 :focus { scroll-margin-top: 80px; scroll-margin-bottom: 60px; }
+:focus { position: relative; z-index: 1; } /* asegura que no sea cubierto por sibling */
 :target { scroll-margin-top: 80px; }
 ```
 
+**Focus appearance (2.4.13)** — *Enhanced, AAA*: el indicador de foco debe tener ≥ 2px de grosor
+y contraste ≥ 3:1 contra el fondo. Ya cubierto por el `:focus-visible` ring-2 fix en globals.css.
+
 **Skip link (2.4.1)**: ver [A11Y-PATTERNS.md#skip-link-tailwind-v4](references/A11Y-PATTERNS.md#skip-link-tailwind-v4). Patrón: `sr-only` link que se vuelve visible en focus, apuntando a `#main-content`.
 
-**Target size (2.5.8)**: mínimo 24×24px (AA). CryptoDuels es mobile-first (PWA) → 44px estándar:
+**Target size (2.5.8)** — *Minimum, AA* (nuevo WCAG 2.2): objetivos de entrada deben ser ≥ 24×24 CSS px.
+CryptoDuels es mobile-first (PWA) → 44px estándar:
 ```tsx
 <button className="min-h-11 min-w-11 inline-flex items-center justify-center">
   {/* 44px = min-h-11 en Tailwind (11 × 4px) */}
 </button>
 ```
 
-**Dragging alternatives (2.5.7)**: cualquier drag tiene alternativa tap/click. Aplica a juego de
-cartas, sliders, cualquier mechanic drag-based.
+**Dragging alternatives (2.5.7)** — *Minimum, AA* (nuevo WCAG 2.2): cualquier funcionalidad de drag
+tiene una alternativa de un solo puntero (tap/click/arrow keys). Aplica a juegos de cartas, sliders,
+cualquier mechanic drag-based.
 
 ### Understandable
 
@@ -355,6 +415,7 @@ en lugar de `role="status"` para forzar announcement. Source: https://w3c.github
 4. **Sin time pressure en acciones non-gameplay** — firma wallet, confirmación depósito
 5. **Sound effects → equivalentes visuales** — icono flash, text label, o haptic
 6. **Chess board**: `role="application"` + `aria-label="Tablero de ajedrez"` + `role="status"` para movimientos
+7. **Game animations**: todo animado tiene `prefers-reduced-motion` fallback — nunca animar sin alternativa
 
 ---
 
@@ -393,7 +454,7 @@ npx @axe-core/cli https://localhost:3000
 # NOTA: NO usar happy-dom (bug Node.prototype.isConnected) — usar jsdom o browser mode
 pnpm add -D vitest-axe
 
-# Biome 2.4 a11y lint
+# Biome 2.5 a11y lint
 pnpm exec biome check apps/web --only=a11y
 ```
 
@@ -425,6 +486,7 @@ Para Playwright integration ver `playwright-best-practices` skill.
 - [ ] **Target size**: ≥ 44px en móvil, ≥ 24px en desktop
 - [ ] **Dragging alt (2.5.7)**: drag tiene alternativa tap/click
 - [ ] **Focus not obscured (2.4.11)**: sticky header/nav no oculta el elemento enfocado
+- [ ] **Focus appearance (2.4.13)**: foco ≥ 2px grosor, contraste ≥ 3:1
 - [ ] **Color independence**: win/loss distinguibles sin color (icono + texto)
 - [ ] **Combobox ARIA**: trigger tiene `aria-haspopup`, `aria-expanded`, `aria-controls`
 - [ ] **shadcn focus ring**: ring-2 con contraste ≥ 3:1
@@ -447,6 +509,8 @@ Para Playwright integration ver `playwright-best-practices` skill.
 | Moderate | Combobox sin aria-haspopup/expanded | Añadir manualmente los 3 atributos |
 | Moderate | Select portaled (Radix bug #10074) | Usar DropdownMenu con modal={false} |
 | Moderate | h-screen en layouts iOS | Cambiar a min-h-[100dvh] |
+| Moderate | Focus not obscured (2.4.11) | scroll-margin + z-index en :focus |
+| Moderate | Focus appearance (2.4.13) | ring-2 con ≥ 2px grosor |
 
 ---
 
@@ -466,8 +530,12 @@ Para Playwright integration ver `playwright-best-practices` skill.
 - [React 19.2 Activity](https://react.dev/reference/react/Activity)
 - [React useEffectEvent](https://react.dev/reference/react/useEffectEvent)
 - [React ViewTransition](https://react.dev/reference/react/ViewTransition)
+- [Next.js 16 scroll behavior override](https://nextjs.org/docs/app/building-your-application/upgrading/version-16#scroll-behavior-override)
 - [vitest-axe](https://github.com/chaance/vitest-axe)
 - [Apple iOS 26 / macOS Tahoe Accessibility](https://www.apple.com/macos/feature-availability/)
 - [WCAG criteria reference](references/WCAG.md)
 - [Accessibility code patterns](references/A11Y-PATTERNS.md)
+- [ARIA 1.3 NameFrom (§5.2.8)](https://w3c.github.io/aria/#namefrom)
+- [ARIA 1.3 ARIANotifyMixin (§10.2)](https://w3c.github.io/aria/#ARIANotifyMixin)
+- [shadcn/ui Questionnaire (v4.19.0)](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.19.0)
 - Cross-ref: `taste-skill` (design tokens), `apple-experience` (motion + reduced-motion)

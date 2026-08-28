@@ -100,3 +100,10 @@ rules:
     expect: "perMessageDeflate"
     description: "NEVER use perMessageDeflate: true (CRIME attack + CVE-2026-1526)"
     severity: error
+
+  - id: railway-general-knowledge/iac-migration
+    type: config
+    target: "**/railway.toml"
+    expect: "railway.com/infrastructure-as-code"
+    description: "Config as Code sunsetting Dec 1 2026. Plan IaC SDK migration. Reference: https://docs.railway.com/infrastructure-as-code"
+    severity: warn

@@ -254,6 +254,8 @@ Install from VS Code Marketplace: search "Aderyn" or "Cyfrin".
 Run `aderyn mcp http-stream` or `aderyn mcp stdio` — integrates with Claude Code,
 Claude Desktop, Cursor. MCP graduated to stable in v0.6.7 (PR #1027).
 
+**HTTP stream default port: 6277** (`--port <n>` to override). Stdio: no port needed.
+
 **Use case for CryptoDuels:** Let the AI agent triage findings — filter false
 positives, cross-reference with Slither, prioritize by CryptoDuels context
 (UUPS proxy, VRF, operator permissions).

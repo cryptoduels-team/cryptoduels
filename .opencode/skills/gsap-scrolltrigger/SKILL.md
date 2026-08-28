@@ -32,6 +32,8 @@ Current stable: **GSAP 3.15.0** (April 2026). GSAP is fully free for commercial 
 
 **Breaking change (3.12.7 → 3.13.0):** ScrollTriggers that fire when the bottom of the page reaches the bottom of the viewport may fire earlier than expected — test after upgrading.
 
+**Deprecated (3.15):** `yoyoEase` property removed — use `easeReverse: "power2.in"` on the reversed tween instead. GSAP no longer auto-inverts ease on yoyo.
+
 ## Setup
 
 Register once at module level (never inside a component):
@@ -290,6 +292,75 @@ mm.add('(prefers-reduced-motion: reduce)', () => {
 - Use `start: 'top 85%'` (not `80%`) on mobile
 - Avoid `pin` on mobile unless essential — causes layout shifts on iOS
 - Test on 4x CPU throttle in DevTools
+
+## ScrollTrigger Static Utilities (3.13+)
+
+### `isScrolling()`
+
+Check if any scroller is actively scrolling (returns `"down"`, `"up"`, or `false`). Useful for pausing animations while user scrolls fast:
+
+```javascript
+gsap.ticker.add(() => {
+  const scrolling = ScrollTrigger.isScrolling();
+  if (scrolling) { /* user is scrolling */ }
+});
+```
+
+### `isInViewport()`
+
+Check if an element is within the viewport:
+
+```javascript
+const inView = ScrollTrigger.isInViewport('.my-element');
+// Returns: true/false, or an array if multiple matches
+```
+
+### `labelToScroll()`
+
+Convert a timeline label to a scroll position — useful for creating scroll-driven timelines that sync with labeled animations:
+
+```javascript
+const scrollPos = ScrollTrigger.labelToScroll(myTimeline, 'myLabel');
+// Use with scroll snap or to position a trigger precisely
+```
+
+## ScrollTrigger.observe() (3.14+)
+
+Create a scroll event observer — lighter than a full ScrollTrigger for simple scroll tracking:
+
+```javascript
+ScrollTrigger.observe({
+  container: '.scroll-container',
+  wheel: true,
+  drag: true,
+  onMove: (y, prevY, yDiff) => {
+    // y = current scroll, yDiff = delta since last call
+    console.log('Moved', yDiff, 'px');
+  },
+});
+```
+
+Config: `container`, `wheel`, `drag`, `preventDefault`, `onMove`, `onDown`, `onUp`, `type`, `buffer`, `threshold`.
+
+## Snap Configuration
+
+Full Snap object config (3.8+):
+
+```javascript
+scrollTrigger: {
+  trigger: '.snap-section',
+  snap: {
+    snapTo: 'labels',           // 'labels', 'labels directional', or array of values
+    duration: { min: 0.2, max: 3 },  // animation duration bounds
+    delay: 0,                    // delay before snap starts
+    ease: 'power1',              // easing for snap animation
+    directional: false,          // animate in scroll direction
+    snapInterval: 100,           // divide section into segments
+    snapThreshold: 0.5,          // distance to activate nearest snap point
+    inertia: false,              // disable inertia-based snapping
+  },
+}
+```
 
 ## Refresh After Dynamic Content
 

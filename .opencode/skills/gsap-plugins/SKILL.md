@@ -273,8 +273,6 @@ ScrollSmoother.create({
 
 3.12+ `clamp()` support: `data-speed="clamp(0.3 0.8)"` prevents above-fold elements from starting mid-animation.
 
-3.11+ `Observer.lockAxis: true` locks into first drag direction.
-
 ---
 
 ## CustomEase / CustomWiggle / CustomBounce

@@ -91,11 +91,9 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Use when relevant: Next.js 16 Cache Components - PPR, use cache directive, cacheLife, cacheTag, updateTag | `next-cache-components` |  |
 | implementar rate limiting API | `nextjs-rate-limiting-protection` | cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js |
 | migrar a Next.js 16 | `nextjs16-skills` | cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16 |
-| Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI | `playwright-best-practices` |  |
 | Setting up PWA for mobile users | `pwa-mobile-optimization` | cuando se optimiza para mobile o se configura PWA |
 | verificar UI antes de ship | `qa-visual` | cuando hagas QA visual, smoke testing, visual regression, o verificacion de U... |
 | Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router | `react-component-testing` |  |
-| Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor | `react-doctor` |  |
 | Use when relevant: Upgrades existing websites and apps to premium quality | `redesign-existing-projects` |  |
 | instalar componentes shadcn/ui | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Rad... |
 | Showing toast notifications to users | `sileo-toast-notifications` | cuando se muestran notificaciones toast al usuario |
@@ -103,7 +101,6 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | inicializar Tailwind v4 + shadcn | `tailwind-v4-shadcn` | cuando configures Tailwind v4, CSS variables, dark mode, o fixes de @theme in... |
 | Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination | `tanstack-query` |  |
 | Use when relevant: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination | `tanstack-table` |  |
-| Use when relevant: Senior UI/UX Engineer | `design-taste-frontend` |  |
 | Use when relevant: Patrones de composicion React que escalan | `vercel-composition-patterns` |  |
 | Use when relevant: Guia de optimizacion de rendimiento para React 19.2.8 y Next.js 16.3.0 basada en las directrices de Vercel Engineering | `vercel-react-best-practices` |  |
 | revisar UI/UX | `web-design-guidelines` | cuando revises UI, accesibilidad, UX, o compliance con Web Interface Guidelines |
@@ -132,6 +129,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | configurar load tests k6 | `performance-load-testing` | cuando hagas load testing, performance budgets, bundle analysis, stress tests... |
 | auditar seguridad RAG | `rag-security` | cuando analices RAG, vector stores, embeddings, semantic search, prompt injec... |
 | Configuring security headers for Next.js | `security-hardening-app` | cuando se endurecen la seguridad de la aplicación web y el worker |
+| configurar Sentry | `sentry` | cuando configures Sentry, captures errores, structured logs, cron monitors, o... |
 | implementar state machine | `state-machine-patterns` | cuando implementes state machines, transitions, guards, lifecycle management ... |
 | debuggear bugs | `systematic-debugging` | cuando encuentres bugs, test failures, o comportamiento inesperado, ANTES de ... |
 | escribir tests unitarios/integracion | `testing-patterns` | cuando escribas tests unitarios, de integracion, o estrategias de mocking |
@@ -186,4 +184,4 @@ Cargados automaticamente via `opencode.json` instructions glob patterns.
 
 ## Gentle-AI (integrado)
 
-CLI global `gentle-ai` (v2.2.x) gobierna el lifecycle de review y el presupuesto de intentos SDD. Mantener al dia con `gentle-ai upgrade && gentle-ai sync`. El flujo de review nativo (`review status -> start -> capture-result -> finalize -> validate`) lo ejecuta `enterprise-review`; el presupuesto de apply/verify lo ejecuta `enforce-skills` via `sdd-attempt acquire/settle`. Kill switch del usuario: `gentle-ai review mode enable|disable|status`.
+CLI global `gentle-ai` (v2.5.0-rc.1) gobierna el lifecycle de review y el presupuesto de intentos SDD. Mantener al dia con `gentle-ai upgrade && gentle-ai sync`. El flujo de review nativo (`review status → start → capture-result` → cierre automatico en el ultimo capture-result; `finalize` retirado en rc.1) lo ejecuta `enterprise-review`; el presupuesto de apply/verify lo ejecuta `enforce-skills` via `sdd-attempt acquire/settle`. Delivery = política ordinaria del repo (receipts retirados en rc.1). Kill switch del usuario: `gentle-ai review mode enable|disable|status`.

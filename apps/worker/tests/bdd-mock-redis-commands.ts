@@ -264,6 +264,24 @@ export function cmdScard(store: BDDMockRedisStore, key: string): number {
   return store.sets.get(key)?.size ?? 0;
 }
 
+/**
+ * Idempotency gate (PR7) — Lua equivalent: SISMEMBER + conditional SADD + EX.
+ * Returns 1 when the entry is new (proceed with join), 0 when already seen.
+ */
+export function cmdIdempotencyCheck(
+  store: BDDMockRedisStore,
+  idempotencyKey: string,
+  entryKey: string,
+  ttlSeconds: number,
+): number {
+  if (!store.sets.has(idempotencyKey)) store.sets.set(idempotencyKey, new Set());
+  const set = store.sets.get(idempotencyKey)!;
+  if (set.has(entryKey)) return 0;
+  set.add(entryKey);
+  store.ttls.set(idempotencyKey, ttlSeconds);
+  return 1;
+}
+
 // ── Scan ────────────────────────────────────────────────────────────
 
 export function cmdScan(

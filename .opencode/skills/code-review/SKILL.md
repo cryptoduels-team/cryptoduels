@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Glob, Grep, Bash
 ---
 
-# Code Review — Motor agnóstico multi-dimensión
+# Code Review — Motor agnóstico multi-dimensión (actualizado 2026-08-26)
 
 ## Por qué existe
 
@@ -42,7 +42,7 @@ Scope = `git diff` incremental (los ficheros tocados).
 ### D1 — Corrección y bugs  (agente: code-reviewer)
 Responsabilidad #1: **cumplimiento explícito de `AGENTS.md`** (imports, convenciones, naming, error handling, BigInt→string, exact approval USDC, terminología NO-casino, screaming architecture). Más bugs reales: lógica, off-by-one, condiciones de borde, null/undefined, race conditions, memory leaks, y seguridad (auth, injection, fund-loss en paths de USDC). **Minimiza falsos positivos**: si no estás seguro de que es un bug real o una violación de regla explícita, baja la confianza (no lo infles).
 
-**Secure scan (agent AI paths)**: al revisar cualquier path exponido a agentes AI (SKILL.md, AGENTS.md, prompt templates, prompt handlers, instructables), verificar toxicSkills patterns [SEC-0054](references/SEC-0054-toxicskills.md):
+**Secure scan (agent AI paths)**: al revisar cualquier path expuesto a agentes AI (SKILL.md, AGENTS.md, prompt templates, prompt handlers, instructables), verificar toxicSkills patterns [SEC-0054](references/SEC-0054-toxicskills.md):
 
 - `base64 -d` | `eval` con base64 en comentarios/docstrings → flag CRITICAL
 - `curl | bash`, `source` externos, `chmod +x binary` → flag CRITICAL
@@ -52,6 +52,8 @@ Responsabilidad #1: **cumplimiento explícito de `AGENTS.md`** (imports, convenc
 
 ### D2 — Simplificación  (agentes: code-simplifier + `/simplify`)
 **Preservar funcionalidad EXACTA** — nunca cambies QUÉ hace el código, solo CÓMO (los tests verdes lo garantizan). Duplicación (DRY), código muerto, abstracciones innecesarias, naming genérico (`data`/`result`/`temp`), funciones que hacen demasiado, anidación profunda. **Evita ternarios anidados** (usa `switch`/`if-else`). **Claridad > brevedad**: no priorices "menos líneas" (one-liners densos, código clever). NO over-simplifiques: no combines responsabilidades ni quites abstracciones útiles.
+
+**TypeScript 7.0 gotcha** (2026-08): `rootDir` ahora default `./` (antes se infería), `types` default `[]` (antes `["*"]`) — proyectos con tsconfig fuera de `src/` necesitan `rootDir` explícito. `target: es5`, `downlevelIteration`, `moduleResolution: classic/node/node10`, `module: amd/umd/systemjs/none`, `esModuleInterop/allowSyntheticDefaultImports: false`, `alwaysStrict: false` ya NO soportados. Template literal types ahora tratan Unicode code points correctamente — `"😀"` es 1 unidad, no surrogate pair — breaking para `Length` utilities que modelaban UTF-16. [Source: TS 7.0 release notes](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
 
 **Mapeo code smells → refactoring** (TWW Radar Vol 34 [TWW-0098](references/TWW-0098-code-smells-refactoring.md)):
 
@@ -73,6 +75,8 @@ Cero tolerancia. Localiza TODO `try-catch`, callback de error, fallback, optiona
 
 ### D4 — Diseño de tipos  (agente: type-design-analyzer)
 Evalúa 4 ejes (sin nota numérica — solo ¿pasa o no?): **Encapsulación** (¿se pueden violar las invariantes desde fuera?), **Expresión de invariantes** (¿el tipo las comunica en compile-time, es auto-documentado?), **Utilidad** (¿previenen bugs reales, ni muy restrictivas ni muy permisivas?), **Enforcement** (¿validación en el constructor? ¿imposible crear instancias inválidas?). Anti-patrones: `any`/`unknown` por comodidad, `as`/`as unknown as` que esconden tipos mal diseñados, estados ilegales representables, modelos anémicos, internals mutables expuestos, invariantes solo en comentarios. Principios: **estados ilegales irrepresentables**, validar en construcción, inmutabilidad simplifica.
+
+**TypeScript 7.0 breaking for types** (2026-08): JS support reworked — `@enum` deprecated, standalone `?` as type no longer supported, `@class` no longer makes constructor, postfix `!` no longer supported. No stable programmatic API yet — `@typescript/typescript6` package for side-by-side with tools like typescript-eslint. [Source: TS 7.0 release notes](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
 
 ## Cobertura: las 6 vistas del `pr-review-toolkit` original
 
@@ -118,3 +122,10 @@ Code-review **NO evalúa tests** directamente — lo cubren los quality-gates de
 3. Sin dependencia de plugins de ningún agente. Solo Read/Grep/Glob/Bash + conocimiento. NO edita código.
 4. Severidad y vocabulario alineados con `enterprise-review` (no re-definir la escala aquí).
 5. Cero terminología casino (regla CryptoDuels). Output al director en español.
+
+## GitHub Code Review Updates (2026-08)
+
+- [verified] **Copilot code review effort levels GA** (2026-08-07) — las effort levels (minimal/standard/thorough) ahora GA. Para reviews de código críticas, usar `thorough` para máxima cobertura. [Source: GitHub changelog](https://github.blog/changelog/2026-08-07-copilot-code-review-effort-levels-are-generally-available)
+- [verified] **Copilot ya no se añade como reviewer automáticamente** (2026-08-07) — si usas Copilot code review, el reviewer se añade manualmente. Verificar que los reviews se asignan correctamente. [Source: GitHub changelog](https://github.blog/changelog/2026-08-07-github-code-quality-no-longer-adds-copilot-as-a-reviewer)
+- [verified] **CodeQL 2.26.3** mejoras en queries para GitHub Actions y JavaScript modeling (2026-08-19). [Source: GitHub changelog](https://github.blog/changelog/2026-08-19-codeql-2-26-3-improves-github-actions-queries-and-javascript-modeling)
+- [verified] **GitHub Code Quality**: code coverage now automatic enablement (2026-08-04), separate GitHub Actions path for code quality (2026-08-20), organization-level code quality trends tracking (2026-08-19). [Sources: [1](https://github.blog/changelog/2026-08-04-code-coverage-automatic-enablement-in-code-quality-settings), [2](https://github.blog/changelog/2026-08-20-separate-github-actions-path-for-github-code-quality), [3](https://github.blog/changelog/2026-08-19-track-organization-code-quality-trends)]
