@@ -54,6 +54,10 @@ export interface MockSagaResult {
  */
 export class MockCreateDuelSaga {
   private _duelIdCounter = 0;
+  /** Tracks which duels had their saga started. */
+  readonly startedDuels = new Set<string>();
+  /** Tracks which duels had their saga compensated. */
+  readonly compensatedDuels = new Set<string>();
 
   constructor(
     private readonly vault: TestableVault,
@@ -90,6 +94,8 @@ export class MockCreateDuelSaga {
     };
 
     try {
+      // Mark saga started for BDD inspection.
+      this.startedDuels.add(duelId);
       // Step 1: Notify both players — match:pending
       this.sessionManager.notifyPlayers([player1, player2], {
         type: 'match:pending',

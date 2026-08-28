@@ -25,6 +25,11 @@ import { pushPositionToPlayer, pushPositionUpdatesToQueue } from './position-upd
 /** Valid GameType numeric values, derived from the shared enum. */
 const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
 
+/** Type guard — valid 0x-prefixed hex address string (42+ chars). */
+function isPlayerAddr(v: unknown): v is `0x${string}` {
+  return typeof v === 'string' && v.startsWith('0x') && v.length >= 42;
+}
+
 export async function handleJoinQueue(
   ws: AuthenticatedWebSocket,
   payload: { tier: number; gameType?: number; correlationId?: string },
@@ -121,11 +126,11 @@ async function doJoinQueue(
           address: deps.config.vaultAddress as `0x${string}`,
           abi: vaultAbi,
           functionName: 'balances',
-          args: [ws.address as `0x${string}`],
+          args: [ws.address],
         }),
         3_000,
       );
-      if ((balance as bigint) < tier.entryAmount) {
+      if (balance < tier.entryAmount) {
         sendError(ws, 'INSUFFICIENT_BALANCE');
         return;
       }
@@ -146,7 +151,7 @@ async function doJoinQueue(
         address: deps.config.vaultAddress as `0x${string}`,
         abi: vaultAbi,
         functionName: 'inDuel',
-        args: [ws.address as `0x${string}`],
+        args: [ws.address],
       });
       if (!onChainInDuel) {
         logger.info('duel:stale_state_detected', {
@@ -165,9 +170,9 @@ async function doJoinQueue(
           address: deps.config.vaultAddress as `0x${string}`,
           abi: vaultAbi,
           functionName: 'lastActiveDuelId',
-          args: [ws.address as `0x${string}`],
+          args: [ws.address],
         });
-        const lastDuelId = (lastDuelIdRaw as bigint) || 0n;
+        const lastDuelId = lastDuelIdRaw || 0n;
 
         if (lastDuelId === 0n) {
           // on-chain says inDuel=true but no active duel to reconstruct
@@ -181,48 +186,36 @@ async function doJoinQueue(
           });
 
           if (duelData && Array.isArray(duelData)) {
-            // Validate on-chain data before casting to prevent runtime errors.
-            const dPlayer1 = duelData[0] as `0x${string}`;
-            const dPlayer2 = duelData[1] as `0x${string}`;
-            const dAmount = duelData[2] as bigint;
-            const dGameType = duelData[3] as GameType;
-            const dTierId = duelData[4] as number;
-            const dStatus = duelData[5] as number;
-
-            // Guard: ensure player addresses are valid 0x-prefixed hex strings
-            // and amount/status have expected types before trusting them.
-            const isPlayerAddr = (v: unknown) =>
-              typeof v === 'string' && v.startsWith('0x') && v.length >= 42;
             if (
-              !isPlayerAddr(dPlayer1) ||
-              !isPlayerAddr(dPlayer2) ||
-              typeof dAmount !== 'bigint' ||
-              typeof dStatus !== 'number'
+              !isPlayerAddr(duelData[0]) ||
+              !isPlayerAddr(duelData[1]) ||
+              typeof duelData[2] !== 'bigint' ||
+              typeof duelData[5] !== 'number'
             ) {
               logger.warn('duel:reconstruct_invalid_onchain_data', {
                 address: ws.address,
                 duelId: lastDuelId.toString(),
-                dPlayer1,
-                dPlayer2,
-                dAmount,
-                dStatus,
+                dPlayer1: duelData[0],
+                dPlayer2: duelData[1],
+                dAmount: duelData[2],
+                dStatus: duelData[5],
               });
               // Do NOT reconstruct — fall through to sendError(ALREADY_IN_DUEL).
-            } else if (dStatus !== DuelStatus.ACTIVE) {
+            } else if (duelData[5] !== DuelStatus.ACTIVE) {
               logger.warn('duel:reconstruct_skip_not_active', {
                 address: ws.address,
                 duelId: lastDuelId.toString(),
-                dStatus,
+                dStatus: duelData[5],
               });
               // Do NOT reconstruct — fall through to sendError(ALREADY_IN_DUEL).
             } else {
               const workerDuel = {
                 duelId: lastDuelId,
-                player1: dPlayer1,
-                player2: dPlayer2,
-                gameType: dGameType,
-                tierId: dTierId,
-                entryAmount: dAmount,
+                player1: duelData[0],
+                player2: duelData[1],
+                gameType: duelData[3] as GameType,
+                tierId: duelData[4] as number,
+                entryAmount: duelData[2],
                 status: 'ACTIVE' as const,
                 seed: null,
                 winner: null as `0x${string}` | null,
@@ -237,15 +230,15 @@ async function doJoinQueue(
                 correlationId: correlationId ?? crypto.randomUUID(),
                 payload: {
                   duelId: lastDuelId.toString(),
-                  opponent: dPlayer1 === ws.address ? dPlayer2 : dPlayer1,
-                  gameType: dGameType,
-                  entryAmount: dAmount.toString(),
+                  opponent: duelData[0] === ws.address ? duelData[1] : duelData[0],
+                  gameType: duelData[3] as GameType,
+                  entryAmount: duelData[2].toString(),
                 },
               };
               if (deps.deliveryManager) {
-                deps.deliveryManager.trackCritical(ws.address as `0x${string}`, matchFound);
+                deps.deliveryManager.trackCritical(ws.address, matchFound);
               } else {
-                deps.sessions.notifyPlayer(ws.address as `0x${string}`, matchFound);
+                deps.sessions.notifyPlayer(ws.address, matchFound);
               }
 
               logger.info('duel:reconstructed_from_onchain', {

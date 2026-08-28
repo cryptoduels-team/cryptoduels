@@ -51,7 +51,7 @@ Given(
   /el vault tiene minimum withdraw = (\d+) USDC on-chain$/,
   function (this: BDDWorld, _minUsdcStr: string) {
     if (!this.state.worker) throw new Error('BDD worker not booted');
-    this.state.worker.vault.minWithdrawAmount = BigInt(_minUsdcStr) * 1_000_000n;
+    this.state.worker.vault.setMinWithdrawAmount(BigInt(_minUsdcStr) * 1_000_000n);
   },
 );
 
