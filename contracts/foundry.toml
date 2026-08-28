@@ -8,6 +8,8 @@ remappings = [
     "@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/",
     "@openzeppelin/contracts-upgradeable/=node_modules/@openzeppelin/contracts-upgradeable/",
 ]
+# Osaka is a valid EVM version in solc 0.8.28+ (following prague).
+# CI compiles daily (engram daily-review #1034 flagged this; osaka accepted).
 evm_version = "osaka"
 verbosity = 3
 

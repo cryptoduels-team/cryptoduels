@@ -1,5 +1,9 @@
 [build]
-command = "cd ../.. && npx turbo build --filter=web"
+# Vercel auto-detects Next.js in root (no vercel.json overrides).
+# The `cd ../..` previously used was a dead-path: from repo root it goes to
+# the parent directory, outside the workspace — causing silent Turbo failures.
+# `--filter=web` targets the Next.js app in apps/web/ regardless of cwd.
+command = "npx turbo build --filter=web"
 
 [build.environment]
 NODE_VERSION = "22"

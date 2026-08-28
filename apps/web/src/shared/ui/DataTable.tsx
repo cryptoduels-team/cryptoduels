@@ -2,6 +2,7 @@
 
 import {
   type ColumnDef,
+  coreRowModelsFeature,
   flexRender,
   type OnChangeFn,
   type PaginationState,
@@ -9,6 +10,13 @@ import {
   stockFeatures,
   useTable,
 } from '@tanstack/react-table';
+
+// Merge core row model feature with stockFeatures so getRowModel() works.
+// stockFeatures covers sorting, selection, pagination, filtering, pinning, etc.
+// but does NOT include the core row model feature — without it, getRowModel()
+// would fail at runtime. This pattern (merge stockFeatures + extra) is the
+// TanStack Table v9 way to add features (engram daily-review fix).
+const DATASET_FEATURES = { ...stockFeatures, ...coreRowModelsFeature } as typeof stockFeatures;
 import type { RowData } from '@tanstack/table-core';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
@@ -36,7 +44,7 @@ export function DataTable<TData extends RowData>({
   ariaLabel,
 }: DataTableProps<TData>) {
   const table = useTable<typeof stockFeatures, TData>({
-    features: stockFeatures,
+    features: DATASET_FEATURES,
     data,
     columns,
     rowCount,

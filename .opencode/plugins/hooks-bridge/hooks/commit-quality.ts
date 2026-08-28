@@ -22,16 +22,26 @@ async function auditCheck(): Promise<CheckerResult> {
     });
     return { action: 'allow' };
   } catch (e: unknown) {
-    const err = e as { stdout?: string; stderr?: string; code?: number };
+    const err = e as { stdout?: string; stderr?: string; code?: number | string; message?: string };
     // pnpm audit exits non-zero when vulns found
-    if (err.code && err.code > 0) {
+    if (typeof err.code === 'number' && err.code > 0) {
       const detail = err.stdout ?? err.stderr ?? 'audit failed';
       return {
         action: 'deny',
         message: `Vulnerabilities found. Run 'pnpm audit' for details.\n${detail.slice(0, 200)}`,
       };
     }
-    // Tool not installed (ENOENT) or timeout â†’ allow
+    // Tool not installed (ENOENT) or timeout -> allow.
+    // Log structurally for observability (engram daily-review fix).
+    if (err.code === 'ENOENT' || typeof err.code !== 'number') {
+      console.error(
+        JSON.stringify({
+          hook: 'commit-quality',
+          event: 'audit_tool_missing',
+          detail: err.message ?? 'pnpm not in PATH',
+        }),
+      );
+    }
     return { action: 'allow' };
   }
 }
@@ -44,13 +54,24 @@ async function lintCheck(): Promise<CheckerResult> {
     await execFileAsync('biome', ['lint', '--staged'], { timeout: 5000 });
     return { action: 'allow' };
   } catch (e: unknown) {
-    const err = e as { stdout?: string; stderr?: string; code?: number };
-    if (err.code && err.code > 0) {
+    const err = e as { stdout?: string; stderr?: string; code?: number | string; message?: string };
+    if (typeof err.code === 'number' && err.code > 0) {
       const detail = err.stdout ?? err.stderr ?? 'lint failed';
       return {
         action: 'deny',
         message: `Biome lint errors found. Run 'biome lint --staged' for details.\n${detail.slice(0, 200)}`,
       };
+    }
+    // Tool not installed (ENOENT) or timeout -> allow.
+    // Log structurally for observability (engram daily-review fix).
+    if (err.code === 'ENOENT' || typeof err.code !== 'number') {
+      console.error(
+        JSON.stringify({
+          hook: 'commit-quality',
+          event: 'lint_tool_missing',
+          detail: err.message ?? 'biome not in PATH',
+        }),
+      );
     }
     return { action: 'allow' };
   }
@@ -60,7 +81,7 @@ async function lintCheck(): Promise<CheckerResult> {
 _checkers.audit = auditCheck;
 _checkers.lint = lintCheck;
 
-// File type â†’ checker mapping (extensible for future checks)
+// File type -> checker mapping (extensible for future checks)
 const _FILE_CHECKERS: Record<string, string> = {
   'package.json': 'audit',
   '.ts': 'lint',

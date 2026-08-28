@@ -26,9 +26,11 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Mock tanto-widget getDefaultConfig for configuration tests
+// Mock tanto-widget getDefaultConfig for configuration tests.
+// Typed as Parameters<typeof getDefaultConfig>[0] so the shape is caught by TS
+// if tanto-widget changes its options interface (engram daily-review fix).
 vi.mock('@sky-mavis/tanto-widget', () => ({
-  getDefaultConfig: vi.fn((opts: Record<string, unknown>) => ({
+  getDefaultConfig: vi.fn((opts: Parameters<typeof import('@sky-mavis/tanto-widget').getDefaultConfig>[0]) => ({
     chains: [],
     connectors: [],
     ...opts,
