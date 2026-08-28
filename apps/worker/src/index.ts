@@ -8,6 +8,7 @@
  * Shutdown: draining → notify clients → drain txs → close servers → exit.
  */
 
+import 'dotenv/config';
 import { main } from './bootstrap.js';
 import { logger } from './logger.js';
 

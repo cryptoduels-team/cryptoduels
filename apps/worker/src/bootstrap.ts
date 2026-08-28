@@ -180,6 +180,10 @@ export async function main(): Promise<void> {
   const pong = createPongBootstrap({ bus, duelCreator, duelState });
 
   // ── Health server ─────────────────────────────────────────────────
+  // Declared BEFORE HealthServer: the health endpoints call these getters and
+  // healthServer.listen() awaits, releasing the event loop — a probe arriving
+  // before initialization would hit a TDZ ReferenceError.
+  const pauseController = new MatchmakingPauseController();
   const healthServer = new HealthServer({
     publicClient: clients.publicClient,
     getOnlineCount: () => sessions.onlineCount,
@@ -205,7 +209,6 @@ export async function main(): Promise<void> {
   await eventListener.start();
 
   // ── Reconciliation ────────────────────────────────────────────────
-  const pauseController = new MatchmakingPauseController();
 
   // Resolvers start AFTER event replay to prevent nonce desync.
   const chessResolver = new ChessResolver(duelCreator, duelState);

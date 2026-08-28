@@ -24,11 +24,6 @@ interface WSMessage {
   payload: Record<string, unknown>;
 }
 
-/** Internal cast helper — the WSMessage payload is always a plain object. */
-function castPayload(p: unknown): Record<string, unknown> {
-  return p as Record<string, unknown>;
-}
-
 // ── Interface ────────────────────────────────────────────────────────────────
 
 export interface BDDScenarioInterface {
@@ -168,16 +163,10 @@ export class BDDScenario implements BDDScenarioInterface {
     if (!mgr) return [];
     // TestableSessionManager exposes messagesSent as a public array.
     // Narrowed via type guard since Capa1 sessionManager type may omit it.
-    const sent = mgr.messagesSent as unknown as WSMessage[];
+    const sent = mgr.messagesSent as unknown as Array<{ address: string; message: WSMessage }>;
     if (sent.length === 0) return [];
-    // Filter by player address — only messages sent to this player.
-    // SentMessageRecord has { address, message: ServerMessage }
-    return sent
-      .filter((m) => {
-        const payload = m as { payload?: { address?: string } };
-        return payload.payload?.address === playerAddress;
-      })
-      .map((m) => m as WSMessage);
+    // Filter by player address — SentMessageRecord is { address, message }.
+    return sent.filter((m) => m.address === playerAddress).map((m) => m.message);
   }
 
   registerPlayer(address: `0x${string}`, socket: FakeSocket): void {
