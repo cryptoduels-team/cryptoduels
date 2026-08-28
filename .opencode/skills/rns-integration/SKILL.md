@@ -8,7 +8,7 @@ description: >-
   batch resolution via useReadContracts, caching strategy (staleTime largo),
   input field resolution with debounce, duel screen pattern (alice.ron vs 0xdef...123),
   identity anti-pattern, tanto-widget embedded widget y modal control,
-  Ronin Stash migration de Waypoint, .ron.id ENS cross-chain bridge,
+  Ronin Stash migration de Waypoint (extendido a Sep 30 2026), .ron.id ENS cross-chain bridge,
   OP Stack post-L2 status, project wrapper hooks.
   Triggers on RNS, .ron, name resolution, useRnsName, useRnsAddress,
   display name, address display, Ronin Name Service, batch resolution,
@@ -39,7 +39,7 @@ metadata:
 
 # RNS Integration Skill
 
-> Verified: 2026-08-18 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). tanto-widget latest NPM: 0.0.6 (Feb 6 2026, Saigon chainId fix PR #72 — https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6). RNS hooks (useRnsName, useRnsAddress) bundleadas nativamente en tanto-widget v0.0.5+ (https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget). wagmi 2.x (latest v2: 2.19.5), viem 2.55.x (latest: 2.55.13, nonce fix + withRetry fix, no breaking for RNS). TanStack Query 5.101.4+ (partialMatchKey array perf fix, PR #11084). Project hooks: useRnsNameForAddress for single resolution, useBatchRnsNames + formatRnsDisplay for batch. Added: chainId required pattern, isLoading skeleton animation, batch return type RnsNameResult[]. Ronin Waypoint deprecado → Ronin Stash (Privy) — deadline 16 Sep 2026 (https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash).
+> Verified: 2026-08-26 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). tanto-widget latest NPM: 0.0.6 (Feb 6 2026, Saigon chainId fix PR #72 — https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6). RNS hooks (useRnsName, useRnsAddress) bundleadas nativamente en tanto-widget v0.0.5+ (https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget). wagmi 2.x (project uses v2 via tanto-widget peer dep), viem 2.55.x, TanStack Query 5.101.4+. Project hooks: useRnsNameForAddress for single resolution, useBatchRnsNames + formatRnsDisplay for batch. chainId required pattern, isLoading skeleton animation, batch return type RnsNameResult[]. Ronin Waypoint deprecado → Ronin Stash (Privy) — deadline extended to Sep 30 2026 (https://x.com/TheRoninRadio/status/2091194686388232668). Wagmi v3 connectors separated as peer deps (BREAKING, see #5214 / PR). RNS frontend guidelines updated: tier indicators, hover-to-expand truncation, combined display pattern.
 
 ## 1. What is RNS
 
@@ -62,9 +62,7 @@ Every `.ron` domain owner automatically gets an equivalent `.ron.id` domain comp
 
 Both hooks (useRnsName, useRnsAddress) are bundled natively in `@sky-mavis/tanto-widget` v0.0.5+ and exported as first-class features. No additional RNS package required. Powered by Wagmi v2 + TanStack Query internally. Source: https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget#-rns---ronin-name-service
 
-> tanto-widget 0.0.6 (Feb 6 2026) — Saigon chainId fix (PR #72) — NPM latest: 0.0.6. Source: https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6
->
-> tanto-widget 0.0.5 (Dec 2 2025) — typo fix for `getDefaultConfig` and Waypoint config no longer required init.
+> **Wagmi v3 breaking change (Aug 2026):** wagmi v3 separates connectors into `@wagmi/connectors` as peer dependencies (BREAKING — see PR #5214). tanto-widget still depends on wagmi 2.x as a peer, so CryptoDuels remains on wagmi 2.x for now. If you upgrade to wagmi v3 in the future, you'll need to explicitly install the connectors your project uses (e.g. `pnpm add @wagmi/connectors`). The `porto` connector was removed in v3 (PR #5214). Source: https://github.com/wevm/wagmi/pull/5214 — latest wagmi: 3.7.6.
 
 Both hooks use the named-parameter object pattern. **crucial: `chainId` parameter is REQUIRED in CryptoDuels** — tanto-widget hooks read from the active chain context, and the project uses `CHAIN_ID` from `@/contracts/addresses` to select the correct Ronin/Saigon network.
 
@@ -131,7 +129,7 @@ Source: https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget#usetantomo
 
 ### Multi-injected provider discovery (v0.0.6+)
 
-tanto-widget supports multi-injected provider discovery, but for CryptoDuels it is recommended to set `multiInjectedProviderDiscovery: false` in `getDefaultConfig` to avoid ambiguity between Ronin Wallet and other injected providers. Source: https://github.com/skymavis/tanto-kit
+tanto-widget supports multi-injected provider discovery, but for CryptoDuels it is recommended to set `multiInjectedProviderDiscovery: false` in `getDefaultConfig` to avoid ambiguity between Ronin Wallet and other injected providers. Supported wallets: Ronin Waypoint, Ronin Wallet, WalletConnect, Coinbase Wallet, and Injected Wallets (EIP-6963 compliant). Source: https://github.com/skymavis/tanto-kit
 
 ### Project wrapper: useRnsNameForAddress
 
@@ -597,7 +595,7 @@ Implications for CryptoDuels:
 
 ## 14. Ronin Waypoint → Ronin Stash migration (deprecation)
 
-**Critical: Ronin Waypoint is deprecated and replaced by Ronin Stash (powered by Privy).** Deadline: September 16 2026. Users must migrate their assets or lose them permanently. Source: https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash
+**Critical: Ronin Waypoint is deprecated and replaced by Ronin Stash (powered by Privy).** Deadline: September 30 2026 (extended from Sep 16). Users must migrate their assets or lose them permanently. Source: https://x.com/TheRoninRadio/status/2091194686388232668
 
 ### Impact on CryptoDuels
 
@@ -638,7 +636,7 @@ For new integrations, prefer tanto-widget + Stash over Ronin Account SDK.
 | Provider setup required | Hooks need `WagmiProvider` + `QueryClientProvider` + `TantoProvider`. |
 | Wagmi multicall bug (#4856, Nov 2025) | `useReadContracts` may serialize calls instead of batching. Check DevTools network tab if RPC load seems high. |
 | tanto-widget v0.0.6+ | Still pre-1.0. Major bumps can be breaking. Review changelog on update. |
-| Ronin Waypoint deprecated | Replaced by Ronin Stash (Privy) — deadline Sep 16 2026. Migrate user assets or they are lost. |
+| Ronin Waypoint deprecated | Replaced by Ronin Stash (Privy) — deadline Sep 30 2026 (extended). Migrate user assets or they are lost. |
 | Reverse node casing is exact | Batch hook: `namehash("{address_no_0x_lowercase}.addr.reverse")` — uppercase causes silent null. |
 | Blocking render on RNS | UX freezes. Show address first, swap to name when ready. |
 | Un-checksummed addresses | May fail silently. Use `getAddress()` from viem to normalize before passing to hooks. |
@@ -646,10 +644,11 @@ For new integrations, prefer tanto-widget + Stash over Ronin Account SDK.
 | Mixing per-item + batch hooks in same list | Causes duplicate RPC calls and cache fragmentation. Pick one pattern per list. |
 | `staleTime: Infinity` | Names expire. Use 24h max. |
 | `npm install` instead of `pnpm add` | Project uses pnpm exclusively. |
+| Wagmi v3 connectors separated | wagmi v3+ makes connectors peer deps via `@wagmi/connectors` (BREAKING). tanto-widget still depends on wagmi 2.x — CryptoDuels stays on v2. If upgrading, explicitly install needed connectors. |
 
 ## 16. Multi-Injected Provider Discovery
 
-botho-widget supports multi-injected provider discovery (detecting multiple wallets like MetaMask + Ronin Wallet), but for CryptoDuels it is recommended to disable it:
+tanto-widget supports multi-injected provider discovery (detecting multiple wallets like MetaMask + Ronin Wallet), but for CryptoDuels it is recommended to disable it:
 
 ```typescript
 import { getDefaultConfig } from '@sky-mavis/tanto-widget';
@@ -664,12 +663,17 @@ Disabling prevents Wagmi from choosing between the Ronin Wallet injected provide
 
 ## 17. Sky Mavis Frontend Guidelines (Official)
 
-Per the official RNS frontend design guidelines:
+Per the official RNS frontend design guidelines (https://docs.skymavis.com/ronin/rns/reference/frontend-guidelines):
 
 1. **Replace addresses with RNS names** — wherever a Ronin address appears, show the .ron name if available.
 2. **Input field resolution** — allow users to enter `.ron` names in any address input. Wait until the user types the `.ron` TLD or 0.2-1.0s after typing stops before resolving.
 3. **Always show full address** — via tooltip, expandable section, or copy button. The .ron name supplements but never fully replaces the address.
 4. **Graceful degradation** — if resolution fails or no name exists, display the truncated address without error states.
+5. **Display domain tier** (NEW) — associate the RNS name with its tier (3-char = Tier 1, 4-char = Tier 2, 5+ char = Tier 3) when displaying the name. This gives users context about domain value.
+6. **Hover-to-expand truncated names** (NEW) — RNS names can be long. Truncate with a tooltip or hover overlay to reveal the full name.
+7. **Show RNS name + Ronin address together** (NEW) — in high-risk contexts (confirmations, transfers, known user profiles), display both `.ron` name AND truncated address. In browsing contexts (leaderboards, lobby lists), RNS name alone is acceptable.
+8. **Cache + live resolution balance** (NEW) — for non-risky browsing, use cached resolutions. For risky actions (confirming a recipient, transferring funds), perform a live resolution against the registry to get the latest state.
+9. **Cache strategy** — optimistic UI can safely display cached names for browsing, but perform live resolution before any fund-moving action. Names can change (transfers, expiry) without on-chain tracking.
 
 ## 18. Reference Map
 
@@ -686,9 +690,12 @@ Per the official RNS frontend design guidelines:
 | ENSIP-12 (avatar text records spec) | https://docs.ens.domains/ensip/12/ |
 | Wagmi useReadContracts | https://wagmi.sh/react/api/hooks/useReadContracts |
 | Wagmi multicall bug #4856 | https://github.com/wevm/wagmi/issues/4856 |
+| Wagmi v3 connector separation (#5214) | https://github.com/wevm/wagmi/pull/5214 |
+| Wagmi latest releases | https://github.com/wevm/wagmi/releases |
 | rnsjs npm (v0.2.3, stale) | https://www.npmjs.com/package/@roninnetwork/rnsjs |
 | Ronin L2 hardfork blog | https://blog.roninchain.com/p/powering-ronins-homecoming-to-ethereum |
-| Waypoint → Stash migration | https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash |
+| Ronin Stash migration (extended to Sep 30) | https://x.com/TheRoninRadio/status/2091194686388232668 |
+| Waypoint → Stash original announcement | https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash |
 | Ronin Stash migration portal | https://wallet.roninchain.com/app/migrating |
 | Ronin Account deprecation | https://docs.skymavis.com/mavis/ronin-account/overview |
 | tanto-widget 0.0.6 release | https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6 |

@@ -42,7 +42,7 @@ rules:
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "SIGTERM"
-    description: Graceful shutdown MUST follow ordered sequence: stop accepting → notify clients → drain → flush nonce → unwatch → quit redis → exit
+    description: 'Graceful shutdown MUST follow ordered sequence: stop accepting → notify clients → drain → flush nonce → unwatch → quit redis → exit'
     severity: error
 
   - id: worker-resilience/health-checks-separate
@@ -76,8 +76,8 @@ rules:
   - id: worker-resilience/process-once-not-on
     type: anti-pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "process.once"
-    description: Signal handlers MUST use process.once() not process.on() — .on() fires multiple times during shutdown
+    expect: "process\\.on\\('SIG(?:TERM|INT)'"
+    description: 'Signal handlers MUST use process.once() not process.on() — .on() fires multiple times during shutdown. Anti-pattern: process.on("SIGTERM") / process.on("SIGINT")'
     severity: error
 
   - id: worker-resilience/http-close-idle
@@ -89,14 +89,22 @@ rules:
 
   - id: worker-resilience/error-classification-retry
     type: pattern
+    target: "apps/worker/src/infra/retry.ts"
+    expect: "isTransientError"
+    description: Retry policy MUST classify errors via isTransientError() — never retry contract reverts, nonce errors, or auth failures
+    severity: error
+
+  - id: worker-resilience/ws-dos-mitigation
+    type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "handleAll"
-    description: Retry policy MUST classify errors — never retry contract reverts, nonce errors, or auth failures
+    expect: "maxFragments"
+    description: WebSocket server MUST configure maxFragments and maxBufferedChunks to prevent DoS (ws >= 8.21.3)
     severity: error
 
   - id: worker-resilience/cockatiel-dep
-    type: version
-    target: "apps/worker/package.json"
-    expect: "cockatiel"
-    description: Resilience patterns SHOULD use cockatiel library for circuit breaker, bulkhead, retry, and timeout composition
+    type: note
+    target: "apps/worker/src/infra/backoff.ts"
+    expect: "backoffDelay"
+    description: "Resilience patterns use hand-rolled backoff (backoff.ts) and retry (retry.ts) with decorrelated jitter instead of cockatiel library"
+    note: "NO-GO — project uses custom backoff.ts + retry.ts with decorrelated jitter. Do NOT install cockatiel."
     severity: warn

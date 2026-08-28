@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-08-18** — Medusa v1.x confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente). Foundry v1.7.1 (immutable release): `--fuzz-seed` efectivo en `forge coverage` para CI reproducible (#14610), `preserve reverts under expectEmit` (#14619), reverter-address enforcement for CREATE frames (#14615), pipeline de release inmutable (#14496). Foundry v1.7.0 nightly 2026-07-28: `workers = auto` default (#15726), `assert_all = true` default (#12587), cheatcode `vm.getSelectors` (#15767), JSON array length (#15793), `symbolic explore stateful-invariant-paths` (#15591), `minimize broken invariant corpus` (#15867), `warn on bool invariant returns` (#15853). Foundry 2026-08-03: fuzz replay runs preserved (#15996), multi-profile library linking (#16000). Foundry nightly 2026-08 (continuous): `expectDelegateCall` cheatcode (#16192), SECP256k1 EC arithmetic (#16160), symbolic bounded arithmetic identities + saturating mul (#16200, #16171), unified campaign execution for fuzz — 2–3x faster (#15837), `forge cover` covers empty special functions (#16130). Hardhat 3.12.0: `--grep-exclude` flag (#8442), empty stack trace fix for Solidity test failures (-vvv) (#8472), invariant assertion stack trace fix (#8472). forge-std v1.16.2: Vm interface cheatcodes actualizados (#872, #883). Pin foundryup releases en CI con `foundryup --version <tag>` para determinismo. Slither 0.11.6: soporte Solc 0.8.35 + ERC7201 comptime builtin (#3015).
+> **Verificado: 2026-08-26** — Medusa v1.x confirmado como sucesor de Echidna (Trail of Bits priorización oficial, release 2026-03-10). Medusa scoreó **8/8** en el benchmark Cyfrin/devdacian 2026 contra 8 patrones de vulnerabilidad reales; única herramienta que captura el precision-loss bug de acumulación. Halmos (a16z) consolidado como capa symbolic complementaria. Echidna en mantenimiento activo (bug fixes únicamente). Foundry v1.7.1 (immutable release): `--fuzz-seed` efectivo en `forge coverage` para CI reproducible (#14610), `preserve reverts under expectEmit` (#14619), reverter-address enforcement for CREATE frames (#14615), pipeline de release inmutable (#14496). Foundry v1.7.0 nightly 2026-07-28: `workers = auto` default (#15726), `assert_all = true` default (#12587), cheatcode `vm.getSelectors` (#15767), JSON array length (#15793), `symbolic explore stateful-invariant-paths` (#15591), `minimize broken invariant corpus` (#15867), `warn on bool invariant returns` (#15853). Foundry 2026-08-03: fuzz replay runs preserved (#15996), multi-profile library linking (#16000). Foundry nightly 2026-08 (continuous): `expectDelegateCall` cheatcode (#16192), SECP256k1 EC arithmetic (#16160), symbolic bounded arithmetic identities + saturating mul (#16200, #16171), unified campaign execution for fuzz — 2–3x faster (#15837), `forge cover` covers empty special functions (#16130), invariant revalidation cached (#16077), storage hooks stabilized (#16286). Foundry nightly 2026-08 (late): `expectRevert` match EVM errors (no solo custom errors) (#16294). Hardhat 3.12.0: `--grep-exclude` flag (#8442), empty stack trace fix for Solidity test failures (-vvv) (#8472), invariant assertion stack trace fix (#8472). forge-std v1.16.2: Vm interface cheatcodes actualizados (#872, #883). Pin foundryup releases en CI con `foundryup --version <tag>` para determinismo. Slither 0.11.6: soporte Solc 0.8.35 + ERC7201 comptime builtin (#3015). Echidna v2.3.3: `excludeViewPure` (#1552), failure reason consistency (#1572), Foundry reproducers con events (#1550), corpus distribuido entre workers (#1565/#1583), ANSI escape disabled (#1567), TLS/Alchemy fix (#1581), hevm update con RPC retries backoff + `expectRevert` family + console.log support + Panic source location + CREATE2 prank fix + enum ABI parsing + lenient string decoding. Breaking v2.3.0: Etheno, gas estimation, concolic execution removidos. Agents-preview: MCP server con status/target/show_coverage/inject_fuzz_transactions.
 
 ## Context Economy
 
@@ -80,23 +80,15 @@ All four must be asserted in `invariant_` functions that run after every fuzzer 
 
 ## 3a. Breaking — Unresolved Imports Fail Compilation
 
-Foundry v1.7.1 ahora **falla** cuando hay imports no resueltos, en vez de ignorarlos silenciosamente (#12848). Este breaking change es importante para invariant test suites que usan `forge-std` o mock contracts:
+Foundry v1.7.1 **falla** compilation con imports no resueltos (#12848) — antes ignoraba silenciosamente. Invariant test suites que usan `forge-std` o mocks: verificar remappings en `foundry.toml` y que los mocks existan.
 
-```bash
-# ANTES (pre-v1.7.1): compilaba pero silently ignoraba imports rotos
-# DESPUÉS (v1.7.1+): compilation error explícito
-
-# Fix: verificar todas las remappings en foundry.toml
-# y asegurar que los mocks/imports existen en los paths correctos
-```
-
-Si el invariant test suite tiene imports de contratos que ya no existen (ej. mocks eliminados), el compile fallará. Revisar `remappings` y paths de imports.
+Si el suite tiene imports de contratos eliminados (ej. mocks), el compile fallará.
 
 ---
 
 ## 3b. copyStorage / setArbitraryStorage Marcados Unsafe (v1.7.1)
 
-Foundry v1.7.1 marca `copyStorage` y `setArbitraryStorage` como `unsafe` (#13882). Estos cheatcodes aún funcionan pero emiten warning. Para invariant tests:
+Foundry v1.7.1 marca `copyStorage` y `setArbitraryStorage` como `unsafe` (#13882). Aún funcionan pero emiten warning. Para invariant tests:
 
 ```solidity
 // ANTES: usado para snapshot de estado
@@ -284,17 +276,27 @@ Echidna (Trail of Bits) is a property-based fuzzer written in Haskell with cover
 - Long multi-week campaigns (e.g., Badger DAO eBTC style) where Echidna's mature shrinking is more reliable than Medusa's incipient sequence shrinking — run both in parallel rather than pure-replacing
 - Last meaningful release tracked: `2.3.3` (Aug 2026 — RPC retry improvements, Foundry reproducers)
 
-### Echidna v2.3.3 — Latest Changes
+### Echidna v2.3.3 — Latest Release (2026-07-27)
 
-Echidna v2.3.3 latest release. Key changes:
+Full changelog: [v2.3.2...v2.3.3](https://github.com/crytic/echidna/compare/v2.3.2...v2.3.3)
 
-| Change | Impact CryptoDuels |
-|--------|-------------------|
-| **RPC retries with exponential backoff** (#1575) | Menos false negatives contra Ronin RPC |
-| **Foundry console.log support** (#1575) | `console.log` output capturado en runs |
-| **Foundry reproducers con events** (#1550) | Reproducers validan eventos alongside state |
+| Change | PR | Impact CryptoDuels |
+|--------|-----|-------------------|
+| **`excludeViewPure` option** — skip testing view/pure functions in property mode, except those with the `test` prefix | [#1552](https://github.com/crytic/echidna/pull/1552) | **CRITICAL**: evita falsos positivos en propiedades view/pure que no son relevantes para invariants de estado. Configurar `excludeViewPure: true` en `echidna.yaml` para property mode. |
+| **Consistent failure reason reporting** — failure reason (revert, property false, etc.) reported consistently across text, JSON, and UI outputs, including when no transactions needed to reproduce | [#1572](https://github.com/crytic/echidna/pull/1572) | Mejora la legibilidad de logs de invariant failures en CI. |
+| **Foundry reproducers con events** — generated for assertion failures that emit events | [#1550](https://github.com/crytic/echidna/pull/1550) | Reproducers validan eventos alongside state — útil para Invariant 4 (VRF idempotency). |
+| **Corpus distributed evenly across workers** + divide-by-zero fix for `workers: 0` | [#1565](https://github.com/crytic/echidna/pull/1565), [#1583](https://github.com/crytic/echidna/pull/1583) | Mejor distribución de corpus en multi-worker. |
+| **ANSI escape disabled when output not TTY** — readable logs when redirected to file | [#1567](https://github.com/crytic/echidna/pull/1567) | Logs CI limpios sin escape codes. |
+| **TLS/Alchemy fix** — certificate compression support via `tls` bump to 2.2.2 | [#1581](https://github.com/crytic/echidna/pull/1581) | Fix TLS handshake failures con RPC providers que usan certificate compression. |
+| **hevm update** — RPC retries with exponential backoff, `expectRevert` family support, `assertApproxEqAbs/Rel` cheatcodes, `console.log` support, Panic source location, CREATE2 prank fix, enum ABI parsing, lenient string decoding | [#1575](https://github.com/crytic/echidna/pull/1575), [#1580](https://github.com/crytic/echidna/pull/1580) | Menos false negatives contra Ronin RPC (backoff en HTTP 429). `console.log` interceptado en traces. |
+| **Deploying to precompile addresses rejected** | [#1585](https://github.com/crytic/echidna/pull/1585) | Error explícito en vez de comportamiento silencioso. |
+| **Two memory leaks fixed** (constants dict, campaign event queue) | [#1577](https://github.com/crytic/echidna/pull/1577), [#1587](https://github.com/crytic/echidna/pull/1587) | Estabilidad en campañas largas. |
+| **UI event listener started before workers** — early events no longer missed | [#1563](https://github.com/crytic/echidna/pull/1563) | Mejora UI experience. |
+| **CMake 4.3+ libff header fix** | [#1573](https://github.com/crytic/echidna/pull/1573) | Build fix. |
 
-**v2.3.0 breaking:** Etheno, gas estimation, y concolic execution removidos — no afecta CryptoDuels (nunca los usamos). **v2.3.3:** solo bug fixes.
+**v2.3.0 breaking (2025-12-15):** Etheno integration, gas estimation (`--estimateGas`), and concolic execution (`--symExecConcolic`) removed. None affect CryptoDuels (never used). [Full changelog](https://github.com/crytic/echidna/releases/tag/v2.3.0).
+
+**v2.3.2-agents-preview-1 (2026-01-20):** Experimental agent-based fuzzing with MCP server. Workers are now collaborative agents that can receive commands, reason about campaign state, and guide fuzzing. MCP commands: `status()`, `target()`, `reload_corpus()`, `dump_lcov()`, `inject_fuzz_transactions(string)`, `clear_fuzz_priorities()`, `show_coverage(string)`. Requires `--format text --server 3000`. [Release](https://github.com/crytic/echidna/releases/tag/v2.3.2-agents-preview-1).
 
 **Property naming:** `echidna_` prefix, no arguments, returns `bool`.
 
@@ -308,9 +310,10 @@ testLimit: 100000             # total property evaluations
 seqLen: 100                   # calls per sequence
 corpusDir: "echidna-corpus"   # coverage-guided replay
 coverage: true
+excludeViewPure: true         # v2.3.3+ — skip view/pure in property mode
 ```
 
-Echidna also supports `foundry` test mode — runs `invariant_`-prefixed functions directly from Foundry test files.
+Echidna also supports `foundry` test mode — runs `invariant_`-prefixed functions directly from Foundry test files. Improved Foundry support since v2.3.2 (#1499): `IS_TEST` contracts get `setUp()` called in all modes, `foundry assertX` assertions supported, `forge-std` tests conditionally run based on solc version.
 
 ## 7b. Medusa (Successor — 2026 Standard)
 
@@ -349,7 +352,7 @@ Full `check_*` examples and pre-deploy CI workflow in `references/medusa-halmos.
 | **Foundry `forge symbolic`** | Symbolic stateful invariant paths (experimental) | **Complement** — precision-loss in invariants 1+3 |
 | **Medusa** | Parallel coverage-guided fuzzing, deeper campaigns | **Audit gate** — overnight/CI campaigns, replaces Echidna |
 | **Halmos** | Symbolic execution, proves bug absence | **Pre-audit gate** — invariant 3 (fee math precision), stateless properties |
-| Echidna `2.3.3` | Mature Haskell engine, `dappfoundry` mode, RPC retries, Foundry reproducers | Optional — only if pipeline already integrated; v2.3.3 latest with bug fixes (#1575) |
+| Echidna `2.3.3` | Mature Haskell engine, `dappfoundry` mode, RPC retries, Foundry reproducers, `excludeViewPure` | Optional — only if pipeline already integrated; v2.3.3 latest with full changelog (#1552/#1572/#1550/#1575) |
 | Certora | Industrial formal verification | Out of scope for solo MVP (commercial license, hours of setup per spec) |
 | **Recon / create-chimera-app** | Unified scaffold + VS Code extension running Foundry+Echidna+Medusa+Halmos in parallel | **Recommended starter** for new invariant repos — zero config wiring |
 
@@ -484,11 +487,11 @@ Foundry now automatically minimizes the broken invariant corpus when an assertio
 
 ## 11b. Hardhat 3.x Invariant Config
 
-Hardhat 3.11.1 introduces new config options for Solidity tests that affect invariant/fuzz campaigns:
+Hardhat 3.11.1 introduces new config options for Solidity tests affecting invariant/fuzz campaigns:
 
 | Option | Purpose | Example |
 |--------|---------|---------|
-| `memoryLimit` | Cap memory usage per test (prevents OOM on long campaigns) | `memoryLimit = 104857600` (100MB) |
+| `memoryLimit` | Cap memory per test (prevents OOM on long campaigns) | `memoryLimit = 104857600` (100MB) |
 | `fuzz.timeout` | Max ms per fuzz run before aborting | `timeout = 30000` (30s) |
 | `invariant.timeout` | Max ms per invariant campaign | `timeout = 300000` (5min) |
 
@@ -504,9 +507,9 @@ solidity: {
 },
 ```
 
-> **Hardhat 3.9.1 note:** `--snapshot-check` is now READ-ONLY — it reports differences without rewriting `.gas-snapshot` (#8391). Use `--snapshot` explicitly to update baselines. This prevents accidental snapshot corruption in CI pipelines.
+> **Hardhat 3.9.1 note:** `--snapshot-check` es READ-ONLY — reporta differences sin reescribir `.gas-snapshot` (#8391). Usar `--snapshot` explícitamente para actualizar baselines. Previene accidental snapshot corruption en CI.
 
-> **Hardhat 3.12.0 note — `--grep-exclude`:** Se añadió la bandera `--grep-exclude` para Solidity y Mocha tests (#8442). Permite excluir tests por nombre sin usar lookaheads fallidos con `--grep`. Ideal para CI cuando hay tests lentos que se quiere saltar: `hardhat test --grep-exclude "slow|integration"`. Además, Hardhat 3.12 fijó dos problemas de stack traces: las failure messages de Solidity tests con `-vvv` ahora muestran stack trace completo (#8472, kanej), y las invariant failures que fallan en el primer check también muestran stack trace (mismo PR).
+> **Hardhat 3.12.0 note — `--grep-exclude`:** Se añadió `--grep-exclude` para Solidity y Mocha tests (#8442). Permite excluir tests por nombre sin lookaheads fallidos con `--grep`. Ideal para CI con tests lentos: `hardhat test --grep-exclude "slow|integration"`. Hardhat 3.12 fijó dos stack trace issues: Solidity test failure messages con `-vvv` ahora muestran stack trace completo (#8472, kanej), y invariant failures en primer check también muestran stack trace (mismo PR).
 
 Unguided fuzzing (no handler) wastes most runs on reverts. Guided fuzzing techniques:
 
@@ -521,14 +524,11 @@ Unguided fuzzing (no handler) wastes most runs on reverts. Guided fuzzing techni
 | `show_metrics = true` | Reveal which selectors are never called (detect dead test paths) |
 | `afterInvariant()` | Post-campaign hook — called once after all runs complete; use for final state assertions (e.g., close all positions, assert total withdrawable == total deposited) |
 
-**`afterInvariant()` pattern (Foundry):** Declare it in the invariant test contract alongside `setUp()`. It fires after the entire fuzzing campaign, not after each run — ideal for drain-all style final checks that would be too expensive to assert after every call.
+**`afterInvariant()` pattern (Foundry):** Declare alongside `setUp()`. Fires after entire fuzzing campaign — ideal for drain-all final checks too expensive per-call.
 
 ```solidity
 function afterInvariant() public {
-    // Close all open duels at campaign end
-    for (uint256 i = 0; i < handler.activeDuelCount(); i++) {
-        // ensure all escrow is fully returnable
-    }
+    for (uint256 i = 0; i < handler.activeDuelCount(); i++) { /* close all escrow */ }
     assertEq(usdc.balanceOf(address(vault)), 0, "Funds trapped in vault post-campaign");
 }
 ```
@@ -644,7 +644,24 @@ Forge flattened library artifacts by `(path, name)` when linking, causing collis
 
 ## 11d. Foundry Nightly 2026-08 — Continuous Updates
 
-Continuous nightly updates since Aug 2026 bring several features relevant to CryptoDuels invariant testing.
+### `expectRevert` Match EVM Errors (#16294)
+
+`vm.expectRevert` now matches **EVM error types** (not just custom errors). Previously it only matched custom error selectors. Now it also matches standard EVM revert reasons like `OutOfGas`, `Revert`, `InvalidJump`, `RevertN`.
+
+```solidity
+// ANTES (solo custom errors)
+vm.expectRevert(Vault.NotEnoughBalance.selector);
+
+// AHORA: también match EVM errors
+vm.expectRevert(0x08c379a0);      // Error(string) — revert con mensaje
+vm.expectRevert(bytes4(keccak256("OutOfGas()"))); // custom error
+```
+
+**CryptoDuels relevance:** Invariant tests que antes usaban `expectRevert` solo para custom errors ahora pueden también assert on generic EVM reverts en handler edge cases. Para el Vault, custom errors siguen siendo el pattern principal, pero es util en handler boundary conditions donde EVM-level errors (revert, out-of-gas) puedan surfear via delegatecall paths.
+
+### Storage Hooks Stabilized (#16286)
+
+Storage hooks (`storageSlot`, `sload` with storage proofs, storage layout verification) are now stable. **CryptoDuels relevance:** para UUPS proxy invariant tests, storage hooks allow verifying que storage layout is preserved across proxy upgrades within the fuzz campaign — util para probar que invariant 1 (accounting balance) no se rompe por storage collisions.
 
 ### `expectDelegateCall` Cheatcode (#16192)
 
@@ -659,43 +676,31 @@ expectDelegateCall(address(proxy), address(targetImplementation), selectors);
 
 ### SECP256k1 EC Arithmetic (#16160)
 
-Foundry now includes native SECP256k1 elliptic curve arithmetic cheatcodes. This adds point multiplication, point addition, and signature recovery operations directly in Foundry.
+Foundry now includes native SECP256k1 elliptic curve arithmetic cheatcodes. Point multiplication, addition, and signature recovery directly in Foundry.
 
-```solidity
-// Example: recover public key from signature
-(bytes32 r, bytes32 s) = ...;
-uint256 v = ...;
-(e192 x, e192 y) = vm.ecrecoverSign(pubKeyX, pubKeyY, r, s, v);
-```
-
-**CryptoDuels relevance:** while CryptoDuels doesn't currently use EC crypto in its invariant tests, having SECP256k1 means future invariant tests could verify any cryptographic property (e.g., signature verification edge cases, nonce replay detection) directly in the fuzzer without external mocks.
+**CryptoDuels relevance:** actualmente no usamos EC crypto en invariant tests, pero SECP256k1 abre la puerta a futuro para verificar propiedades criptográficas (signature verification, nonce replay detection) directamente en el fuzzer sin external mocks.
 
 ### Symbolic: Bounded Arithmetic Identities + Saturating Mul (#16200, #16171)
 
-Symbolic execution now supports bounded arithmetic identities (e.g., `a + b == b + a`, `(a * b) * c == a * (b * c)` within bounds) and saturating multiplication — where overflowed results are clamped to `uint256` max instead of wrapping.
-
-```
-// Foundry symbolic now checks: (a * b) saturating multiply
-// If result would overflow, saturates to ~0 instead of wrapping
-```
+Symbolic execution ahora soporta bounded arithmetic identities (e.g., `a + b == b + a`, `(a * b) * c == a * (b * c)` within bounds) y saturating multiplication — donde overflowed results son clamped a `uint256` max en vez de wrapping.
 
 **CryptoDuels relevance — CRITICAL for Invariant 3 (Fee Exactness):**
-- Saturating mul means overflow can't corrupt fee calculations silently
-- Bounded arithmetic identities prove commutativity/associativity of fee math
-- Combined with the existing `invariant_feeExactness` test, this adds a formal proof layer that `(entryA * feeBps) / 10000 + (entryB * feeBps) / 10000 == (entryA + entryB) * feeBps / 10000` holds under all bounded inputs
-- Use `forge symbolic explore stateful-invariant-paths` to run these alongside fuzz campaigns
+- Saturating mul previene que overflow corrupte fee calculations silenciosamente
+- Bounded arithmetic identities prueban commutativity/associativity de fee math
+- Combinado con `invariant_feeExactness`, agrega una capa de formal proof que `(entryA * feeBps) / 10000 + (entryB * feeBps) / 10000 == (entryA + entryB) * feeBps / 10000` vale bajo bounded inputs
+- Use `forge symbolic explore stateful-invariant-paths` alongside fuzz campaigns
 
 ### Unified Campaign Execution for Fuzz — 2–3x Faster (#15837)
 
-A unified campaign execution pipeline for both fuzz and invariant tests, reducing inter-process communication overhead and improving parallel worker scheduling. Measured at 2–3x speedup on equivalent hardware over the previous campaign system.
+Unified campaign execution pipeline for both fuzz and invariant tests — reduces IPC overhead, improves parallel worker scheduling. 2–3x speedup on equivalent hardware.
 
-**CryptoDuels impact:** long-running invariant campaigns (e.g., 1M+ call sequences for accounting balance invariant) now complete 2–3x faster. No config change needed — faster by default. Combined with `workers = auto` (v1.7.1 default), CI pipelines should see significant turnaround time reduction.
+**CryptoDuels impact:** long-running invariant campaigns (1M+ call sequences for accounting balance) completan 2–3x más rápido. No config change — faster by default. Con `workers = auto` (v1.7.1 default), CI pipelines ven reducción significativa de turnaround time.
 
 ### `forge cover` Covers Empty Special Functions (#16130)
 
-Coverage tooling now correctly instruments empty special functions (constructors, fallback, receive) that were previously excluded from coverage reports. For invariant tests, this means coverage reports now include 100% of deployed bytecode if the handler never reaches certain paths in special functions.
+Coverage tooling ahora instrumenta correctamente empty special functions (constructors, fallback, receive) que antes estaban excluidos. Para invariant tests, coverage reports incluyen 100% del deployed bytecode si el handler nunca alcanza certain paths en special functions.
 
-**CryptoDuels impact:** `forge coverage --invariant` now includes a complete picture of invariant test coverage, including any handler special functions (fallbacks, receive) that might be triggered indirectly by the fuzzer via delegatecall or other mechanisms.
+**CryptoDuels impact:** `forge coverage --invariant` ahora incluye un picture completo de invariant test coverage, incluyendo handler special functions (fallbacks, receive) trigger indirectamente por el fuzzer via delegatecall.
 
 ### `forge cover` — `--fuzz-seed` in Coverage (#14610) [Updated Reference]
 
@@ -730,27 +735,26 @@ Para CryptoDuels:
 
 | Anti-Pattern | Problem | Fix |
 |--------------|---------|-----|
-| No handler contract | 99%+ of calls revert — no meaningful state reached | Always write a handler for complex contracts |
-| Unbounded `amount` in handler | Arithmetic overflow or irrelevant reverts | `bound(amount, 1e6, 1e12)` |
+| No handler contract | 99%+ calls revert — no meaningful state | Always write a handler for complex contracts |
+| Unbounded `amount` in handler | Overflow or irrelevant reverts | `bound(amount, 1e6, 1e12)` |
 | `assume` for every precondition | Hits `max_assume_rejects`, run aborts | Use `bound` and `deal` instead |
-| `fail_on_revert = false` without tracking | Reverts silently skipped — false confidence | Enable after handler is bounded; track call counts |
-| Ghost variables replicating contract logic | Masks bugs present in both | Read contract state directly in invariants |
-| `targetContract(address(vault))` directly | Fuzzer calls internal helpers, hits access controls | Target only the handler |
-| Single actor in handler | Misses multi-player interaction bugs | Use actor array with at least 5 addresses |
-| No VRF duplicate-callback test | Idempotency bug undetected | `MockVRF.fulfillTwice()` in handler |
-| Testing only happy path sequences | Cancellation, pausing paths ignored | Add `cancelDuel`, `pause` to handler selectors |
-| Low `depth` (default 15) | Doesn't reach complex multi-step states | Set `depth = 100` for accounting invariants |
-| No `corpus_dir` in CI | Coverage gains not replayed across runs | Configure `corpus_dir` in `foundry.toml` |
-| Invariant function that reads only one player | Misses balance-shift between players | Iterate all actors in every accounting invariant |
+| `fail_on_revert = false` sin tracking | Reverts silently skipped — false confidence | Enable después de handler bounded; track call counts |
+| Ghost variables replican lógica del contrato | Masks bugs en ambos | Read contract state directly en invariants |
+| `targetContract(address(vault))` directo | Fuzzer calls internal helpers, hits access controls | Target solo el handler |
+| Single actor en handler | Misses multi-player bugs | Use actor array con ≥5 addresses |
+| No VRF duplicate-callback test | Idempotency bug undetected | `MockVRF.fulfillTwice()` en handler |
+| Testing solo happy path | Cancelación y pausing ignorados | Add `cancelDuel`, `pause` a handler selectors |
+| `depth` bajo (default 15) | No alcanza complex multi-step states | Set `depth = 100` para accounting invariants |
+| No `corpus_dir` en CI | Coverage gains no replayed | Configure `corpus_dir` en `foundry.toml` |
+| Invariant lee solo un player | Misses balance-shift entre players | Iterate todos los actors en cada accounting invariant |
 
 ---
 
 ### OpenZeppelin v5.6.x — `tryGetDecimals()` (Jul 2026)
 
-OpenZeppelin v5.6.0+ añadió `SafeERC20.tryGetDecimals()` como patrón seguro para obtener decimals de tokens no verificados ([PR #6482](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6482)). Para invariant tests con USDC verificado en Ronin no aplica (USDC decimals = 6 conocido), pero si los tests se reutilizan con tokens cross-chain o no verificados, preferir `tryGetDecimals()` sobre `IERC20Metadata(address(token)).decimals()` para evitar revert en tokens sin decimals.
+OpenZeppelin v5.6.0+ añadió `SafeERC20.tryGetDecimals()` para obtener decimals de tokens no verificados ([#6482](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6482)). Para invariant tests con USDC verificado en Ronin no aplica (decimals=6 conocido), pero para tests reutilizables con tokens cross-chain, preferir `tryGetDecimals()` sobre `IERC20Metadata(address(token)).decimals()` para evitar revert en tokens sin decimals.
 
 ---
-
 ## 13. Reference Map
 
 | Topic | Resource |
@@ -781,8 +785,9 @@ OpenZeppelin v5.6.0+ añadió `SafeERC20.tryGetDecimals()` como patrón seguro p
 | **Breaking: unresolved imports fail compile (#12848)** | https://github.com/foundry-rs/foundry/pull/12848 |
 | **copyStorage/setArbitraryStorage unsafe (v1.7.1)** | https://github.com/foundry-rs/foundry/pull/13882 |
 | **Osaka hardfork default (#13112)** | https://github.com/foundry-rs/foundry/pull/13112 |
-| **Echidna v2.3.3 release (RPC retries, console.log)** | https://github.com/crytic/echidna/releases/tag/v2.3.3 |
-| **Echidna v2.3.3: RPC retries (#1575)** | https://github.com/crytic/echidna/pull/1575 |
+| **Echidna v2.3.3 release (full changelog)** | https://github.com/crytic/echidna/releases/tag/v2.3.3 |
+| **Echidna v2.3.3: excludeViewPure (#1552)** | https://github.com/crytic/echidna/pull/1552 |
+| **Echidna v2.3.3: failure reason consistency (#1572)** | https://github.com/crytic/echidna/pull/1572 |
 | **Echidna v2.3.3: Foundry reproducers (#1550)** | https://github.com/crytic/echidna/pull/1550 |
 | **v1.7.1: expectRevert CREATE frames fixed (#14615)** | https://github.com/foundry-rs/foundry/pull/14615 |
 | Foundry v1.7.1 immutable release pipeline (#14496) | https://github.com/foundry-rs/foundry/pull/14496 |
@@ -797,4 +802,14 @@ OpenZeppelin v5.6.0+ añadió `SafeERC20.tryGetDecimals()` como patrón seguro p
 | **Foundry nightly 2026-08: symbolic bounded arithmetic + saturating mul (#16200, #16171)** | https://github.com/foundry-rs/foundry/pull/16200 |
 | **Foundry nightly 2026-08: unified campaign execution 2–3x faster (#15837)** | https://github.com/foundry-rs/foundry/pull/15837 |
 | **Foundry nightly 2026-08: cover empty special functions (#16130)** | https://github.com/foundry-rs/foundry/pull/16130 |
+| **Foundry nightly 2026-08: invariant revalidation cached (#16077)** | https://github.com/foundry-rs/foundry/pull/16077 |
+| **Foundry nightly 2026-08: storage hooks stabilized (#16286)** | https://github.com/foundry-rs/foundry/pull/16286 |
+| **Foundry nightly 2026-08: expectRevert match EVM errors (#16294)** | https://github.com/foundry-rs/foundry/pull/16294 |
 | **forge-std v1.16.2: Vm interface cheatcodes (#872, #883)** | https://github.com/foundry-rs/forge-std/pull/872 |
+| **Echidna v2.3.3: corpus workers (#1565, #1583)** | https://github.com/crytic/echidna/pull/1565 |
+| **Echidna v2.3.3: TLS/Alchemy fix (#1581)** | https://github.com/crytic/echidna/pull/1581 |
+| **Echidna v2.3.3: hevm update (#1575, #1580)** | https://github.com/crytic/echidna/pull/1575 |
+| **Echidna v2.3.0 breaking (Etheno/gas/concolic removed)** | https://github.com/crytic/echidna/releases/tag/v2.3.0 |
+| **Echidna v2.3.2-agents-preview-1 (MCP server)** | https://github.com/crytic/echidna/releases/tag/v2.3.2-agents-preview-1 |
+| **Echidna v2.3.2: Foundry support improved (#1499)** | https://github.com/crytic/echidna/pull/1499 |
+| **forge-std v1.16.1: error→err (#854)** | https://github.com/foundry-rs/forge-std/pull/854 |

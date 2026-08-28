@@ -49,16 +49,16 @@ rules:
 
   - id: chess-anti-cheat/move-timing-cv
     type: pattern
-    target: "apps/worker/src/anticheat/**/*.{ts,js}"
-    expect: "timingCV"
-    description: Move timing CV check required — CV <0.15 with >15 moves is suspicious
+    target: "apps/worker/src/chess/**/*.{ts,js}"
+    expect: "stdCpl"
+    description: Engine detection uses move consistency metrics (stdCpl, acpl) from engine-metrics module
     severity: warn
 
   - id: chess-anti-cheat/multi-game-score-redis
     type: pattern
     target: "apps/worker/src/**/*.{ts,js}"
-    expect: "anticheat:score"
-    description: Multi-game suspicion score tracked in Redis per wallet address
+    expect: "updateAntiCheatScore"
+    description: Multi-game suspicion score tracked per wallet in anti-cheat-multigame module
     severity: warn
 
   - id: chess-anti-cheat/replay-hash
@@ -78,14 +78,14 @@ rules:
 
   - id: chess-anti-cheat/coefficient-variation-threshold
     type: config
-    target: "apps/worker/src/anticheat/**/*.{ts,js}"
-    expect: "0.15"
-    description: Timing CV threshold <0.15 with >15 moves triggers suspicion
+    target: "apps/worker/src/chess/**/*.{ts,js}"
+    expect: "stdCplThreshold"
+    description: Engine detection uses stdCplThreshold from EngineDetectionConfig to measure move consistency
     severity: warn
 
   - id: chess-anti-cheat/detection-never-client-only
     type: config
-    target: "apps/worker/src/anticheat/**/*.{ts,js}"
-    expect: "server"
+    target: "apps/worker/src/chess/**/*.{ts,js}"
+    expect: "engineSuspected"
     description: Real detection MUST be server-side and post-game — client-side is only friction
     severity: error

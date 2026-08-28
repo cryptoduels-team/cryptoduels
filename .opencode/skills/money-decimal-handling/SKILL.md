@@ -19,7 +19,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-11 (viem 2.55.x — formatUnits/parseUnits sin cambios; Wagmi v3.7.6 stable — `useDepositStatus` eliminado, usar `useWaitForTempoBlock`; ECMAScript Decimal Stage 1 sin cambios; JSON.rawJSON() Stage 4 — Chrome/Firefox en production, Safari pending Q3 2026)
+> Verificado: 2026-08-26 (viem 2.55.19 — formatUnits/parseUnits sin cambios; viem 2.55.16 Isthmus operator fee fix #4290 — cambio gas oracle para OP Stack (Ronin es L2 OP Stack), relevante si se usa gas estimation manual; Wagmi v3.7.6 stable — `useDepositStatus` eliminado, usar `useWaitForTempoBlock`; ECMAScript Decimal Stage 1 sin cambios; JSON.rawJSON() Stage 4 — Chrome/Firefox en production, Safari pending Q3 2026)
 
 # Money & Decimal Handling
 
@@ -124,6 +124,10 @@ formatUnits(1n, 6)           // "0.000001"
 ```
 
 **CRITICO**: Siempre usar `parseUnits(string, 6)`, nunca `BigInt(float * 1e6)`.
+
+### Ronin OP Stack gas model (Isthmus fix #4290)
+
+viem 2.55.16 corrigio el gas oracle para OP Stack chains (`basefee + vrfGasPriceOffset`): [PR #4290](https://github.com/wevm/viem/pull/4290). Como Ronin es L2 OP Stack, este fix afecta gas estimation si se usa `estimateGas` de viem para operator tx (deposit, withdraw, duel resolution). Para money handling puro (formatUnits/parseUnits) no impacta — pero si tu worker hace `estimateGas` manual, actualizar a viem >= 2.55.16 es critico.
 
 ### Gotcha TypeScript: `parseUnits` espera `${number}` (template literal type)
 
@@ -411,7 +415,7 @@ JSON.stringify({ amount: 10n }, replacer)  // '{"amount":"10"}'
 |------|----------------|--------|
 | ECMAScript Decimal proposal (TC39) | **Stage 1** — base IEEE 754 Decimal128. NO esta en ES2026 | Vigilar pero NO migrar — BigInt sigue siendo la opcion correcta para CryptoDuels (representamos enteros, no decimales arbitrarios) |
 | `JSON.rawJSON()` (TC39) | **Stage 4** — parte de ES2026. Chrome/Firefox OK. Safari pendiente (2026-05) | NO usar aun en prod — Safari blocker. Revisar Q4 2026. Patron `.toString()` sigue siendo el correcto |
-| viem 3.0 | No anunciado a 2026-08. v2.55.13 estable | Sin accion |
+| viem 3.0 | No anunciado a 2026-08. v2.55.19 estable | Sin accion |
 | Wagmi v3 | **v3.7.6 stable (ago 2026)** — migración completa lista. `useDepositStatus` eliminado → usar `useWaitForTempoBlock` | Migrar frontend a v3; money patterns (formatUnits/parseUnits) no cambian |
 | USDC nativo en Ronin (no CCIP) | No anunciado | Si llega, reemplazar address — el patron BigInt/6-dec no cambia |
 

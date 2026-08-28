@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-17. Proyecto CryptoDuels usa `next@^16.2.10` → stable **16.3.1** (2026-08-13). Canary: **16.3.1-canary.21** (Aug 16 2026). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack memory eviction, root params, import.meta.glob stable. 16.3.1 trae: optimistic routing fix (#97325), headers() live view restore (#97311), back-before-hydration (#97321), literal exports in 'use cache' (#97312), HMR dynamic imports from layouts (#97317), Turbopack shared runtime fix (#96653). Ver `nextjs16-skills` §Version History para detalle completo.
+> Verificado: 2026-08-26. Proyecto CryptoDuels usa `next@^16.3.1` → stable **16.3.3** (2026-08-25, security release). Canary: **16.3.3-canary.x**. 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack memory eviction, root params, import.meta.glob stable. 16.3.1 trae: optimistic routing fix (#97325), headers() live view restore (#97311), back-before-hydration (#97321), literal exports in 'use cache' (#97312), HMR dynamic imports from layouts (#97317), Turbopack shared runtime fix (#96653). 16.3.3 parcha dos Critical CVEs (RCE Windows, AVIF RCE). Ver `nextjs16-skills` §Version History para detalle completo.
 
 ## Context Economy
 
@@ -226,6 +226,7 @@ export default function Page() {
 - `cacheTag('tag')` + `updateTag('tag')` (Server Actions, read-your-writes)
 - `revalidateTag('tag', profile)` — requiere **2do arg** cacheLife profile (16.3 breaking). `updateTag('tag')` para read-your-writes inmediato. `refresh()` para refrescar client router desde Server Actions.
 - NO usar `cookies()`/`headers()` dentro de `use cache` — pasar como argumentos
+- **Native Node.js streams (16.3):** Edge runtime DEPRECATED (solo nodejs). App Router usa streams nativos de Node.js — 22% más requests throughput. Middleware se ejecuta en `nodejs` runtime exclusivamente. Ver docs de Edge runtime deprecacion.
 - **Partial Prefetching (16.3+):** `partialPrefetching: true` — prefetch shell per route en vez de per link. Mejor UX, menos requests. `prefetchInlining` default enabled en 16.3 (agrupa requests pequenas).
 - `cacheLife` y `cacheTag` estables (sin `unstable_`). Import desde `next/cache`.
 - **Immutable static assets** (16.3): assets nuevos en deploy son inmutables post-build. Se reusan entre deploys.
@@ -383,6 +384,8 @@ async headers() {
 
 > **CriptoDuels**: Deployed a Railway con Railway pinning upstream → no afectado por SSRF custom server (GHSA-89xv). Pero SÍ afectado por DoS Server Actions (GHSA-m99w), SSRF rewrites (GHSA-p9j2), y Proxy bypass Turbopack (GHSA-6gpp). **Upgrade a 16.2.11 obligatorio.**
 
+**16.3.3** (2026-08-25): CryptoDuels en Windows dev → afectado por CVE-2026-75604 (RCE Windows). Upgrade OBLIGATORIO. AVIF RCE (GHSA-2xp9) no requiere fix de app (sharp deshabilita AVIF).
+
 **v16.2.6**: GHSA-26hh-7cqf-hhc6 — Proxy bypass via segment-prefetch (follow-up incomplete fix, CVE-2026-45109, High 7.5).
 
 **v16.1.7**: CVE-2026-27978 (Server Actions privacy), CVE-2026-27977 (WS cross-site), CVE-2026-29057 (request smuggling), CVE-2026-27979 (cache components).
@@ -394,6 +397,15 @@ async headers() {
 **16.3.0** (2026-08-03 — CRITICO): CVE-2025-13465 (lodash, #91558). CryptoDuels: backport desde 16.2.12 ya parcheado.
 
 **16.3.1** (2026-08-13 — BUG FIX): Sin CVEs nuevos. Fixes: optimistic routing (#97325), headers() live view (#97311), back-before-hydration (#97321), literal exports 'use cache' (#97312), HMR dynamic imports (#97317), Turbopack shared runtime (#96653).
+
+**16.3.3** (2026-08-25 — CRITICAL SECURITY): Dos vulnerabilidades criticas parcheadas.
+
+| CVE | Advisory | Severity | Impact |
+|-----|----------|----------|--------|
+| CVE-2026-75604 | GHSA-p293-qw3h-jr36 — RCE no autenticado en Windows | Critical | Afecta Pages Router + App Router sin Cache Components en Windows. Linux/macOS no afectados. |
+| GHSA-2xp9-vwfh-vxw4 | AVIF RCE via libheif/sharp — RCE no autenticado | Critical | Sharp deshabilita AVIF hasta fix upstream. No requiere fix de app. |
+
+> Fuentes: https://nextjs.org/blog/august-2026-security-release, https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36, https://github.com/vercel/next.js/security/advisories/GHSA-2xp9-vwfh-vxw4
 
 > **Full CVE catalog**: ver skill `nextjs16-skills` §Version History.
 

@@ -165,7 +165,6 @@ npx playwright init-agents --loop=claude
 ## Breaking changes 1.59
 
 - macOS 14 WebKit support eliminado. CryptoDuels CI debe usar macOS 15+ o Linux runners para WebKit.
-- `@playwright/experimental-ct-svelte` eliminado (no aplica a CryptoDuels — usamos React).
 - (1.58) Removed `_react`, `_vue`, `:light` selectors.
 - (1.58) Dropped Chromium extension manifest v2.
 

@@ -102,16 +102,16 @@ describe('code-hygiene', () => {
     expect(result?.message).toMatch(/forwardRef/i);
   });
 
-  // ── Deny: file size ──────────────────────────────────────
+  // ── Warn: file size (post-edit never blocks; the hard gate is pre-push F3-G7) ──
 
-  it('denies file over 400 lines', async () => {
+  it('warns on files over 400 lines', async () => {
     const input: HookInput = {
       tool: 'write',
       content: lines(401),
       filePath: 'src/app.ts',
     };
     const result = await codeHygieneHook.hook(input);
-    expect(result?.action).toBe('deny');
+    expect(result?.action).toBe('warn');
     expect(result?.message).toMatch(/400|lines|size/i);
   });
 });

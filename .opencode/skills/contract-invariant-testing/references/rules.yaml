@@ -101,9 +101,30 @@ rules:
     description: "expectEmit + revert patterns are now supported by Foundry v1.7.1+; tests should preserve emit under revert"
     severity: info
 
+  - id: contract-invariant-testing/expectrevert-evm-errors
+    type: pattern
+    target: "contracts/test/**/*.sol"
+    expect: "expectRevert.*selector|expectRevert.*bytes4|expectRevert.*0x"
+    description: "Foundry v1.7.1+ expectRevert now matches EVM errors — tests should use proper selector or raw error bytes"
+    severity: info
+
+  - id: contract-invariant-testing/no-copystorage-unsafe
+    type: anti-pattern
+    target: "contracts/test/invariant/**/*.sol"
+    expect: "copyStorage|setArbitraryStorage"
+    description: "copyStorage and setArbitraryStorage are marked unsafe in Foundry v1.7.1+ — use explicit ghost variables instead"
+    severity: warn
+
   - id: contract-invariant-testing/slither-version
     type: config
     target: ".github/workflows/*.yml"
     expect: "slither.*0\\.11\\.(?:[6-9]|[1-9][0-9])"
     description: "Slither must be >= 0.11.6 for Solc 0.8.35 + ERC7201 support"
+    severity: warn
+
+  - id: contract-invariant-testing/echidna-version
+    type: config
+    target: ".github/workflows/*.yml"
+    expect: "echidna.*2\\.3\\.3"
+    description: "Echidna must be >= 2.3.3 for excludeViewPure, reproducers, and hevm improvements"
     severity: warn

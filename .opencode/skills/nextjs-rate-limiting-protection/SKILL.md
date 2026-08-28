@@ -1,9 +1,9 @@
 ---
 name: nextjs-rate-limiting-protection
 description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, GCRA leaky bucket, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
-version: "2.5"
-verificado: 2026-08-10
-next_version: "16.3.0"
+version: "2.6"
+verificado: 2026-08-26
+next_version: "16.3.3"
 trigger: "cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js"
 scope: frontend
 auto_invoke:
@@ -396,9 +396,9 @@ Siempre incluir headers informativos en respuestas rate-limited:
 
 > **Body-stream DoS (Oct 2025, fixed en 15.5.5 / 16.0.0)**: Ver `references/ddos-advanced.md` para defense-in-depth completo y patrón DAL.
 
-## Next.js 16.3.0 Impacto en Rate Limiting
+## Next.js 16.3.3 Impacto en Rate Limiting
 
-Updated: 2026-08-10 (crypto-duels `next@^16.2.10` dist-tag → stable `16.3.0`)
+Updated: 2026-08-26 (crypto-duels `next@^16.2.10` dist-tag → stable `16.3.3`)
 
 Breaking / deprecations relevantes:
 
@@ -410,7 +410,10 @@ Breaking / deprecations relevantes:
 | `prefetchInlining` enabled by default | Sin break — no configurado explicitamente |
 | `serverFastRefresh` → top-level config | Sin break — no configurado |
 | `moduleResolution: "node"` deprecated → `"bundler"` | Check tsconfig si usa `"node"` |
-| GCRA stable en Redis (`@upstash/ratelimit`) | No cambia API de `@upstash/ratelimit` (sliding window/token bucket default) |
+| GCRA stable en Redis (`@upstash/ratelimit`) | No cambia API de `@upstash/ratelimit` |
+| `next lint` fully removed (16.3) | Sin break — ya se usa ESLint CLI |
+| Native Node.js streams en App Router rendering | +22% throughput requests — mejora implicita en rate limiting throughput |
+| Immutable static assets (16.3 canary.89+) | Sin impacto en rate limiting |
 
 ### DDoS Mitigations (16.3)
 
@@ -442,6 +445,19 @@ export async function POST(request: Request) {
   // ... rest of handler
 }
 ```
+
+### CRITICO: CVEs 16.3.3 (2026-08-25) — RCE
+
+**BLOCKER upgrade obligatorio.** Dos vulnerabilidades Criticas en 16.3.3 que afectan directamente la superficie de ataque de rate limiting y proxy.ts:
+
+| CVE | Advisory | Severidad | Impacto |
+|-----|----------|-----------|---------|
+| **CVE-2026-75604** (path traversal) | [GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36) | **Critical (CVSS 9.0)** | Unauthenticated RCE en servidores Windows. Path traversal (CWE-22) en Pages/App Router sin Cache Components. `proxy.ts` en Node.js — vector de ataque directo si se despliega en Windows. |
+| **Sin CVE asignado** | [GHSA-2xp9-vwfh-vxw4](https://github.com/vercel/next.js/security/advisories/GHSA-2xp9-vwfh-vxw4) | **Critical (CVSS 9.5)** | Unauthenticated RCE en Image Optimization API via `libheif`/`sharp` con AVIF. CryptoDuels no usa AVIF — impacto mitigado. |
+
+> **CryptoDuels**: Upgrade a **16.3.3** como prioridad CRITICA inmediata. CVE-2026-75604 afecta Windows — Railway usa Linux, pero dev environments pueden ser Windows. `proxy.ts` + Windows RCE = superficie de ataque directa. Fuente: [GitHub Advisory GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36) + [release notes](https://github.com/vercel/next.js/releases/tag/v16.3.3)
+
+---
 
 ## Common Mistakes
 

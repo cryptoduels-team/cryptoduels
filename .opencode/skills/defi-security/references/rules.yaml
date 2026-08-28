@@ -116,18 +116,18 @@ rules:
     severity: error
 
   - id: contract-security/oz-v570-eip712-shortstring
-    type: pattern
+    type: n/a
     target: "contracts/**/*.sol"
     expect: "EIP712.*[\"'][^\"']{1,31}[\"']"
-    description: "OZ v5.7.0+: EIP712 name must be ≤31 bytes (ShortString). Storage fallback removed, uses immutables only. Names >31 bytes revert with ShortStrings.StringTooLong (PR #6631)."
-    severity: error
+    description: "N/A: CryptoDuelsVault no usa EIP712. Regla no aplicable a la arquitectura actual."
+    severity: info
 
   - id: contract-security/oz-v570-no-at-method
-    type: anti-pattern
+    type: n/a
     target: "contracts/**/*.sol"
     expect: "\\.at\\("
-    description: "OZ v5.7.0+: Checkpoints/DoubleEndedQueue/EnumerableMap/EnumerableSet .at() deprecated — use .pos() instead (PR #6494)."
-    severity: warn
+    description: "N/A: 0 matches .at() en contracts/ — CryptoDuels no usa Checkpoints, DoubleEndedQueue, EnumerableMap, ni EnumerableSet."
+    severity: info
 
   - id: contract-security/oz-v570-proxy-storage-slot
     type: anti-pattern

@@ -96,7 +96,7 @@ pnpm add @safe-global/protocol-kit@^7.1.0 \
 | Cambio | Impacto en Ronin |
 |---|---|
 | `DEFAULT_SAFE_VERSION` `1.3.0` → `1.4.1` | **CRÍTICO**: sin `safeVersion: '1.3.0'` explícito, el SDK predice una dirección distinta y falla porque v1.4.1 no está en Ronin |
-| Default verifier eliminado | Si subías de v6.x, auditar flujos de firma customizados antes de migrar |
+| Default verifier eliminado ([PR #1313](https://github.com/safe-global/safe-core-sdk/pull/1313)) | r70 (Mar 2026): `DEFAULT_SAFE_VERSION` y default verifier removidos completamente. Si subías de v6.x, auditar flujos de firma customizados y usar `contractNetworks` explícito para Ronin. Ver [r70 release](https://github.com/safe-global/safe-core-sdk/releases/tag/r70) y [PR #1298](https://github.com/safe-global/safe-core-sdk/pull/1298) (breaking). Tests migrados a v1.4.1 contracts ([PR #1295](https://github.com/safe-global/safe-core-sdk/pull/1295)). |
 | `SafeVersion` type incluye `'1.5.0'` | Actualizar exhaustive type checks si usas `switch` sobre `safeVersion` |
 | `safeWebAuthnSignerFactoryAddress` en `ContractNetworksConfig` | Campo nuevo en el schema. Para Ronin v1.3.0: **omitir o dejar vacío** — WebAuthn requiere v1.4.1+; el SDK no lo usa con v1.3.0 Safes |
 

@@ -48,9 +48,9 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Verificado: 2026-08-18** — refresh mensual, grupo `web3`.
+> **Verificado: 2026-08-26** — refresh mensual, grupo `web3`.
 > **Wagmi v3 (latest 3.7.6, Aug 2026)**: Breaking changes from v2 (connectors as peer deps, hook renames, Tempo Amount, TX fixes). tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ~2.x` in `package.json`. 3.7.6 = patch follow-up to 3.7.4 — no new breaking changes. See §14 and §17 for full migration map.
-> **Viem 2.55.18 (latest, Aug 2026)**: workspace pinned at `^2.55.0` (actual 2.55.11 → upgrade recomendado a ^2.55.18). Patches: Isthmus gas estimation (#4290, HIGH para Ronin), withRetry + nonce expiring fix (#4967/#4980), EIP-4361 SIWE RFC3339 stricter (#4990), validateTypedData rejects non-standard uint/int aliases (#4961), tempoRefundRecipient rename, portalAddresses removed. See §14 and §17.
+> **Viem 2.55.18 (latest, Aug 2026)**: workspace pinned at `^2.55.0` (latest 2.55.18). Patches: Isthmus gas estimation (#4290, HIGH para Ronin), withRetry + nonce expiring fix (#4949/#4967/#4980), EIP-4361 SIWE RFC3339 stricter (#4990), validateTypedData rejects non-standard uint/int aliases (#4961), tempoRefundRecipient rename, portalAddresses removed. See §14 and §17.
 > **Tempo Amount objects (wagmi core #5188)**: token balance/allowance reads return `Amount` objects, not bare bigint/decimal. Relevant si se integra Tempo DeFi composability.
 > **@wagmi/connectors 8.1.0** (Aug 2026): peer dependency packages for wagmi v3 connectors. Each connector now a separate package. See §17 for connector table.
 > **tanto-widget 0.0.6** (GitHub releases, not on NPM yet): `waypoint` config opcional, Saigon chainId `202601` corregido. Project tracks `~0.0.5`.
@@ -81,7 +81,7 @@ layout.tsx (Server Component)
 - Chains: `ronin` (2020) + `saigon` (202601) from `viem/chains`
 - `keylessWalletConfig` enables Waypoint (social login)
 - `walletConnectConfig` enables WalletConnect v2
-- `multiInjectedProviderDiscovery` — EIP-6963 support (default `true`). Discovers all injected wallets without `window.ethereum` conflicts
+- `multiInjectedProviderDiscovery` — EIP-6963 support (default `true`). Discovers all injected wallets without `window.ethereum` conflicts. **v3: renombrado a `providerDiscovery`** (#5128).
 - `createAccountOnConnect` — new TantoProvider option. Auto-creates Ronin Account on connect (for Ronin Referral Program). Requires `clientId`
 - SSR hydration: `cookieToInitialState(wagmiConfig, headers().get("cookie"))`
 - Next.js webpack fix required: `fs: false, net: false, tls: false` + externals
@@ -422,7 +422,7 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 
 ## 14. Wagmi v3 & Viem v2 Updates (2026)
 
-> **Verificado 2026-08-18:** `wagmi` pin `~2.x` (v3 no usar — tanto-widget en v2), `viem ^2.55.0` (workspace, latest 2.55.18 — 2.55.11 actual, upgrade recomendado), `tanto-widget ~0.0.5`, `@wagmi/connectors 8.1.0` (peer deps package).
+> **Verificado 2026-08-26:** `wagmi` pin `~2.x` (v3 no usar — tanto-widget en v2), `viem ^2.55.0` (workspace, latest 2.55.18), `tanto-widget ~0.0.5`, `@wagmi/connectors 8.1.0` (peer deps package).
 
 Habilitar multicall en `createPublicClient` para reducir RPC calls (límite Ronin 100 req/s):
 ```typescript
@@ -496,6 +496,12 @@ async function copyToClipboard(text: string) {
 4. **TS ≥5.9.3** requerido (antes 5.0.4).
 5. **`waitForTransactionReceipt` reverted fix** (#5190): ahora bounded — no se queda pending para reverted txs con fallback transports.
 6. **`getTransaction` index:0 fix** (#5197): query disabled para index 0 (first tx in block).
+7. **Transfer action rename** (#5121): `Actions.wallet.send` → `Actions.wallet.transfer`, `useSend` → `useTransfer`. CryptoDuels usa `useWriteContract` + `writeContractAsync` de Wagmi core → sin impacto.
+8. **`signTransaction` action nuevo** (#4995): nuevo action en Wagmi core para firmar transacciones sin enviar. CryptoDuels no requiere — se envian directo via `useWriteContract`.
+9. **`writeContractSync` action nuevo** (#dfe79042): version sync de `writeContract`. CryptoDuels usa async patterns → sin impacto.
+10. **Tempo: `getDepositStatus` removido** (#5204): `useDepositStatus` removido → usar `useWaitForTempoBlock`. `Hooks.zone.useDepositStatus` eliminado. CryptoDuels no usa Tempo DeFi → sin impacto.
+11. **`porto` connector removed** (#5214): connector legacy eliminado de Wagmi. CryptoDuels no lo usa.
+12. **EIP-6963 provider setup** (#5128): v3 cambia de `multiInjectedProviderDiscovery` a `providerDiscovery` en `getDefaultConfig()`. CryptoDuels: `providerDiscovery: true` (default) reemplaza `multiInjectedProviderDiscovery: true`.
 
 ### Cuando migrar
 
@@ -510,6 +516,12 @@ async function copyToClipboard(text: string) {
 - TX reverted fix: `https://github.com/wevm/wagmi/pull/5190`
 - getTransaction index:0 fix: `https://github.com/wevm/wagmi/pull/5197`
 - Tempo Amount: `https://github.com/wevm/wagmi/pull/5188`
+- Transfer action rename: `https://github.com/wevm/wagmi/pull/5121`
+- signTransaction action: `https://github.com/wevm/wagmi/pull/4995`
+- writeContractSync action: `https://github.com/wevm/wagmi/commit/dfe790426d5ac24d55eacdf8d0193292de801911`
+- Tempo `useDepositStatus` → `useWaitForTempoBlock`: `https://github.com/wevm/wagmi/pull/5204`
+- `porto` connector removed: `https://github.com/wevm/wagmi/pull/5214`
+- EIP-6963 provider setup: `https://github.com/wevm/wagmi/pull/5128`
 
 **Deep dive (versiones, eth_getLogs split, plan de migracion):** [references/wagmi-viem-versions-2026.md](references/wagmi-viem-versions-2026.md)
 

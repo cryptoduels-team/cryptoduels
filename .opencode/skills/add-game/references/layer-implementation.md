@@ -97,8 +97,9 @@ Skill games NO usan VRF. Patrón:
 
 1. Backend worker es **autoritativo**: cliente envía inputs (move, paddle pos), worker valida + simula
 2. Worker tiene state machine por duelo (`apps/worker/src/games/<slug>/`)
-3. Resolución llama `vault.setSkillGameWinner(duelId, winner)` (función separada de VRF flow)
-4. Replay log persistido (Redis) — hash on-chain como audit trail
+3. Resolución llama `vault.resolveSkillDuel(duelId, winner, replayHash)` (función operator-only, `replayHash` obligatorio para audit trail, ver `CryptoDuelsVault.sol:318-342`)
+4. Para empates: `vault.resolveSkillDuelDraw(duelId, replayHash)` — refund completo sin fee, ver `CryptoDuelsVault.sol:345-360`
+5. Replay log persistido (Redis) — hash on-chain como audit trail
 
 ### Checklist mínimo para skill games
 

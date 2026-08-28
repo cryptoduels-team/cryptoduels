@@ -6,15 +6,15 @@ rules:
   - id: test-driven-development/version/fast-check
     type: version
     target: package.json
-    expect: "fast-check@^4.7.0"
-    description: "Property-based testing usa fast-check 4.7.0+. Breaking changes: dates incluyen invalid, noBias moved to fc.noBias()."
+    expect: "fast-check@^4.9.0"
+    description: "Property-based testing usa fast-check 4.9.0+. 4.9.0 latest stable. Incluye entityGraph v2 (graph-based property composition)."
     severity: warn
 
   - id: test-driven-development/version/stryker
     type: version
     target: package.json
-    expect: "@stryker-mutator/core@^9.6.1"
-    description: "Mutation testing usa Stryker 9.6.1+. Mutation switching mejora 20-70% performance."
+    expect: "@stryker-mutator/core@^10.0.0"
+    description: "Mutation testing usa Stryker 10.0.0+. Requiere Node.js 22+ (Node 20 removido), Babel v8. Includes empty-expression-mutator, mutant filtering, vitest runner fixes."
     severity: warn
 
   - id: test-driven-development/anti-pattern/code-before-test

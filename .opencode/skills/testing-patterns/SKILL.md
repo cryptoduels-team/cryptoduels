@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-18 (refresh — Vitest 5.0 RC2 BREAKING, Stryker 10.0.0 BREAKING, Biome 2.5.9, Tailwind 4.3.3, fast-check 4.9.0, Playwright 1.62.1, jsdom 30 Node >= 22.22.2)
+> Verificado: 2026-08-26 (refresh — Vitest 4.1.11 patch, Biome 2.5.10 patch, fast-check 4.9.0, Stryker 10.0.0, Playwright 1.62.1, jsdom 30)
 
 # Testing Patterns
 
@@ -588,11 +588,11 @@ La pirámide clásica ahora tiene 2 capas adicionales (2026):
 | Capa | Qué | Cuándo | Herramienta |
 |------|-----|--------|-------------|
 | **Contract testing** | Fronteras entre servicios | Pre-deploy | Zod schemas compartidos |
-| **Mutation testing** | Calidad de tests | Nightly CI | Stryker 9.6+ |
+| **Mutation testing** | Calidad de tests | Nightly CI | Stryker 10.0+ |
 
 Esto eleva la pirámide de 3 a 5 capas. Fuente: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
-## 14b. Biome Testing Lint (pin: `@biomejs/biome@^2.5.9`)
+## 14b. Biome Testing Lint (pin: `@biomejs/biome@^2.5.10`)
 
 Biome es el linter/formatter de uso general para CryptoDuels, pero tiene reglas nursery relevantes para testing.
 
@@ -645,7 +645,7 @@ npx @biomejs/biome check . --diagnostic-level=warn
 
 **Regla GGA para tests**: Biome `check` pasa OBLIGATORIAMENTE antes de cada commit de tests. Un test que no pasa Biome es un test que no se puede mergeear — sin excepciones. Esto es mas estricto que el codigo de produccion porque los tests son la documentacion ejecutable.
 
-> **2026 trend**: Biome 2.5+ tiene velocidad ~10x superior a ESLint+Prettier combinados, y es un solo binario. Para monorepo CryptoDuels, ejecutar Biome en el workspace root con `files.includes` apropiado es sufficiente — no necesita config por sub-package. **Fuentes**: [Biome 2.5.9](https://github.com/biomejs/biome/releases/tag/@biomejs/biome@2.5.9) — `useNamedLayer` #11377, `useTailwindShorthandClasses` #10312, `noUnsafeTypeAssertion` #11221, `useExpect` Browser Mode #11333, CSS parser recovery #11321, Tailwind container variants #11343, `compilerOptions.paths` resolution #11367.
+> **2026 trend**: Biome 2.5+ tiene velocidad ~10x superior a ESLint+Prettier combinados, y es un solo binario. Para monorepo CryptoDuels, ejecutar Biome en el workspace root con `files.includes` apropiado es sufficiente — no necesita config por sub-package. **Fuentes**: [Biome 2.5.10](https://github.com/biomejs/biome/releases/tag/%40biomejs%2Fbiome%402.5.10) — test lint perf improvement #11441, LSP memory leak fix #11409 (patch). [Biome 2.5.9](https://github.com/biomejs/biome/releases/tag/@biomejs/biome@2.5.9) — `useNamedLayer` #11377, `useTailwindShorthandClasses` #10312, `noUnsafeTypeAssertion` #11221, `useExpect` Browser Mode #11333, CSS parser recovery #11321, Tailwind container variants #11343, `compilerOptions.paths` resolution #11367.
 
 ## 14c. Tailwind 4.3.x — Updates & Deprecations
 
@@ -696,7 +696,7 @@ Mutation testing ya no es solo para equipos grandes — 2026 trends relevantes p
 
 ### Diff-scoped mutation testing (Stryker)
 
-En lugar de mutar TODO el codebase, Stryker 9.6+ soporta mutar solo los archivos cambiados en un PR. Esto reduce el tiempo de 10-30 min a 1-3 min.
+En lugar de mutar TODO el codebase, Stryker 10+ soporta mutar solo los archivos cambiados en un PR. Esto reduce el tiempo de 10-30 min a 1-3 min.
 
 ```bash
 # Diff-scoped: solo la diff actual — ideal para CI de cada PR
@@ -730,7 +730,7 @@ jobs:
         run: npx stryker run --git diff "${{ github.base_ref }}"
 ```
 
-**Fuente**: [Stryker 9.6.1 changes](https://github.com/stryker-mutator/stryker-js/pull/5928), [fingerprint detection](https://github.com/stryker-mutator/stryker-js/issues/5947).
+**Fuente**: [Stryker 10.0.0 diff-scoped](https://github.com/stryker-mutator/stryker-js/pull/5713), [fingerprint detection](https://github.com/stryker-mutator/stryker-js/issues/5947).
 
 ### CRITICAL — Vitest 5.0 BREAKING CHANGES (RC2, 2026-08-17)
 
@@ -763,7 +763,7 @@ Para patrones especificos del worker (pool:forks, viem mocking, ioredis-mock), v
 - [Stryker Mutation Testing](https://stryker-mutator.io) — docs para vitest-runner, config, mutation score thresholds, diff-scoped (v10.0.0)
 - [fast-check](https://github.com/dubzzz/fast-check) — property-based testing, stateful testing, generators, vitest adapter (v4.9.0)
 - [Playwright Docs](https://playwright.dev) — ver skill `e2e-testing-patterns` y `playwright-best-practices` (v1.62.1: component testing stories, AbortSignal, WebP screenshots, isolated retries)
-- [Biome Docs](https://biomejs.dev) — linter/formatter, nursery rules, JS/TS speed (~10x ESLint+Prettier) (v2.5.9)
+- [Biome Docs](https://biomejs.dev) — linter/formatter, nursery rules, JS/TS speed (~10x ESLint+Prettier) (v2.5.10)
 - [jsdom](https://github.com/jsdom/jsdom) — DOM environment para Vitest (v30.0.1: Node >= 22.22.2 required)
 - [Imperialis — AI testing failures](https://imperialis.tech/) — 2026 studies on AI-assisted testing 70-95% failure rate at scale
 - [fwctecnologia — TDD guide 2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026) — 5-layer pyramid (contract + mutation)
@@ -779,7 +779,7 @@ Para patrones especificos del worker (pool:forks, viem mocking, ioredis-mock), v
 | `react-component-testing` | Frontend | RTL React 19, userEvent, render Server Components | Tests de componentes (Q2) |
 | `e2e-testing-patterns` | E2E | Flujos completos connect→deposit→duel→withdraw en Saigon | Tests E2E (Q2) |
 | `playwright-best-practices` | E2E | Config, fixtures Playwright, parallelism, traces | Setup E2E (Q2) |
-| `test-driven-development` | Proceso | Ciclo red-green-refactor, Iron Law, property-based fast-check 4.9.0, mutation testing Stryker 9.6.1 | TDD y propiedades (Q3) |
+| `test-driven-development` | Proceso | Ciclo red-green-refactor, Iron Law, property-based fast-check 4.9.0, mutation testing Stryker 10.0+ | TDD y propiedades (Q3) |
 | `verification-before-completion` | Proceso | Tests != runtime. Checklist pre-merge con Saigon | Antes de mergear cualquier cambio |
 | `data-validation-patterns` | Shared | Validacion de inputs USDC, BigInt, direcciones Ronin | Tests de validacion de datos |
 | `concurrency-patterns` | Worker | Tests de race conditions, mutex, nonce queue | Tests del worker concurrente |

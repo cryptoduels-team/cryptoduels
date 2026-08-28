@@ -48,7 +48,9 @@ function check(input: HookInput): HookResult {
 
   const filePath = input.filePath ?? '';
 
-  // Check file size FIRST (deny trumps warn)
+  // Check file size — advisory only. Post-edit results cannot block
+  // (the router discards nothing but cannot revert an applied edit); the
+  // hard 400-line gate is the pre-push F3-G7 hook.
   if (
     !EXEMPTED_EXT.test(filePath) &&
     /\.(ts|tsx|js|jsx|sol)$/i.test(filePath)
@@ -56,7 +58,7 @@ function check(input: HookInput): HookResult {
     const lineCount = target.split('\n').length;
     if (lineCount > 400) {
       return {
-        action: 'deny',
+        action: 'warn',
         message: `File exceeds 400 lines (${lineCount}). Split into smaller modules per AGENTS.md convention.`,
       };
     }

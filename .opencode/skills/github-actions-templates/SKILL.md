@@ -18,7 +18,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (pnpm 9.15/+ / 11.5.0+ + Turborepo ^2.10.5 + Biome ^2.5.4 + Vitest 4.1 + TypeScript ~6.0.3 + Hardhat 3 + Vercel + Railway).
 
-> Verificado: 2026-08-18. Latest: checkout@v7.0.1, setup-node@v7, upload-artifact@v7, cache@v6, pnpm/action-setup@v6.0.10. Runner: ubuntu-latest = Ubuntu 24.04 (>v2.335.0). **Aug 2026**: Copilot Code Review effort levels GA (Lite/Balanced, Aug 7), MCP allowlists enterprise (Aug 6), Dependabot branch name customization (Aug 4), Code scanning default setup at scale (Aug 4), Secret scanning coverage updates (Aug 7), CodeQL Action v4.37.5 / CodeQL 2.26.2 (Aug 3), pnpm/action-setup@v6.0.10 — pnpm 11.19.0 + cache restore keys (Aug 3). **Jul 2026**: self-repository syntax `$/` (Jul 30), npm publish-time malware scanning (Jul 28), GH Actions holds malicious workflows for approval (Jul 28), Dependabot alerts on malicious packages across more ecosystems (Jul 28), Restricting npm bypass-2FA tokens (Jul 31), Xcode 27 runner image preview (Jul 16), Actions steps parallel execution (Jun 25), Dependabot package cooldown (Jul 14), Agentic autofix (GA preview Jul 10), Code scanning AI security detections (Jul 14), GitHub Code Quality GA (Jul 20), npm install-time security deprecation (Jul 8), CodeQL 2.26.0+ AI prompt injection (Jul 10), GitHub MCP Server next spec (Jul 23). **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
+> Verificado: 2026-08-25. Latest: checkout@v7.0.1, setup-node@v7.0.0, upload-artifact@v7, cache@v6, pnpm/setup (successor of legacy pnpm/action-setup). Runner: ubuntu-latest = Ubuntu 24.04 (>v2.335.0). **Aug 2026**: pnpm/setup GA (successor of legacy pnpm/action-setup), CodeQL 2.26.3 improved queries + SelfHostedQuery BREAKING removal (Aug 19), Code Quality billing path separation (Aug 20), Code scanning mitigated alert dismissal (Aug 20), Copilot Code Review effort levels GA (Lite/Balanced, Aug 7), MCP allowlists enterprise (Aug 6), Dependabot branch name customization (Aug 4), Code scanning default setup at scale (Aug 4), Secret scanning coverage updates (Aug 7), CodeQL Action v4.37.5 / CodeQL 2.26.2 (Aug 3), pnpm/action-setup@v6.0.10 — pnpm 11.19.0 + cache restore keys (Aug 3). **Jul 2026**: self-repository syntax `$/` (Jul 30), npm publish-time malware scanning (Jul 28), GH Actions holds malicious workflows for approval (Jul 28), Dependabot alerts on malicious packages across more ecosystems (Jul 28), Restricting npm bypass-2FA tokens (Jul 31), Xcode 27 runner image preview (Jul 16), Actions steps parallel execution (Jun 25), Dependabot package cooldown (Jul 14), Agentic autofix (GA preview Jul 10), Code scanning AI security detections (Jul 14), GitHub Code Quality GA (Jul 20), npm install-time security deprecation (Jul 8), CodeQL 2.26.0+ AI prompt injection (Jul 10), GitHub MCP Server next spec (Jul 23). **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
 
 ## Estado actual del proyecto: CI parcialmente activo
 
@@ -98,7 +98,7 @@ jobs:
         uses: actions/checkout@v7.0.1
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v6.0.10
+        uses: pnpm/setup@v2
         with:
           version: 11.5.0   # Match `packageManager` en root package.json
 
@@ -214,18 +214,13 @@ Dependabot introduce default package cooldown: las actualizaciones de dependenci
 
 ### npm v12 — Security model (Jul 2026)
 
-npm v12 introduce cambios de seguridad que afectan CI workflows que usen npm (aunque CryptoDuels usa pnpm, pasos npm globales existen):
+npm v12 introduces security changes for CI workflows using npm (CryptoDuels uses pnpm, but npm global steps exist): [fuente: https://github.blog/changelog/2026-07-08-npm-install-time-security-deprecates/]
 
-- `allowScripts` defaults to `off` — npm install NO ejecuta postinstall scripts por defecto
-- `--allow-git` defaults to `none` — git dependencies bloqueadas
-- `--allow-remote` defaults to `none` — remote installs bloqueadas
-- `npm approve-scripts --allow-scripts-pending` — workflow para revisar y aprobar scripts pendientes
-- Allowlist de postinstall scripts en `package.json` (`scripts` field con validacion automatica) — lista blanca de scripts permitidos
+- `allowScripts` defaults to `off` — npm install does NOT run postinstall scripts by default
+- `npm approve-scripts --allow-scripts-pending` — workflow to review and approve pending scripts
+- npm v12 deprecates install-time security features (Jul 8 changelog) — migrate to `pnpm audit`
 
-**Impacto en CryptoDuels**:
-- `npm install -g @railway/cli` en Railway deploy step — verificar que no dependa de postinstall scripts
-- Si se usa npm en algún step, añadir `--ignore-scripts` explícito o verificar con `npm ls --json`
-- npm v12 deprecates install-time security features (Jul 8 changelog) — migrar a pnpm audit para detección de vulnerabilidades
+**Impacto en CryptoDuels**: `npm install -g @railway/cli` en Railway deploy step — verificar `allowScripts`. Si se usa npm en algún step, añadir `--ignore-scripts` explícito.
 
 ### GitHub Code Quality GA (Jul 2026)
 
@@ -238,17 +233,9 @@ GitHub Code Quality is now generally available (Jul 20, 2026). Permite definir q
 
 ### GitHub MCP Server (Jul 2026)
 
-GitHub introduce agentic autofix para code scanning alerts (public preview, Jul 10). Copilot agent analiza el alert, genera el fix, y abre un PR automáticamente. [fuente: https://github.blog/changelog/2026-07-10/agentic-autofix-for-code-scanning-alerts-in-public-preview/]
+GitHub introduce agentic autofix para code scanning alerts (public preview, Jul 10). [fuente: https://github.blog/changelog/2026-07-10/agentic-autofix-for-code-scanning-alerts-in-public-preview/]
 
-- **Relevante para CryptoDuels**: si se activa `slither.yml` workflow, los alerts de Slither pueden ser autofixed por Copilot agent — reduce tiempo de fix de security findings de horas a minutos
-- **Configuración**: desde el Security tab → Code scanning alerts → "Apply fix" → Copilot agent genera PR
-- **Workflow recomendado**: Code scanning runs → alerts generados → revisar autofix PR → merge si el fix es correcto
-- **Limitación**: preview — verificar quality del fix antes de merge. No todos los alerts son autofixables (los complejos requieren revisión manual)
-
-**Code scanning AI security detections** (Jul 14): Code scanning ahora muestra detecciones de seguridad AI en PRs — detecta prompt injection, insecure AI calls, y otros vectores de seguridad específicos de AI. [fuente: https://github.blog/changelog/2026-07-14/code-scanning-shows-ai-security-detections-on-pull-requests/]
-
-- **Relevante para CryptoDuels**: si se usan AI SDKs (OpenAI, Anthropic, Vercel AI) en el codebase, estos detectors pueden flaggear insecure patterns
-- CodeQL 2.26.0 añade AI prompt injection detection (Jul 10) — relevante para cualquier endpoint que reciba user input → LLM
+- **Relevante para CryptoDuels**: Si se activa `slither.yml`, alerts de Slither autofixed por Copilot agent — reduce fix time de horas a minutos. Preview — verificar quality del fix antes de merge.
 
 ### gh CLI v2.97.0 — 4 CRITICAL CVEs (Jul 31)
 
@@ -256,10 +243,10 @@ GitHub introduce agentic autofix para code scanning alerts (public preview, Jul 
 
 | CVE | Severidad | Impacto |
 |-----|-----------|---------|
-| GHSA-3m3g-3wcr-px46 | CRITICAL | Escape sequence injection en `gh gist view`, `gh api`, `gh pr diff`, `gh release download`, `gh codespace logs`, `gh skills preview`, `gh agent-task view/create` |
-| GHSA-4fjg-2h4q-fwg3 | HIGH | URL path injection — valores con metacharacteres alteran el path de la request |
-| GHSA-cg6r-mpgc-h9mm | MEDIUM | `gh auth status` (sin `--show-token`) imprime token en plaintext para `github_pat_*`, `ghs_*`, `ghu_*` |
-| GHSA-mm27-mwq9-fr5g | CRITICAL | `gh attestation verify` — regex injection en `--signer-repo`/`--signer-workflow` bypass de verificación |
+| GHSA-3m3g-3wcr-px46 | CRITICAL | Escape sequence injection en `gh gist view`, `gh api`, `gh pr diff` |
+| GHSA-4fjg-2h4q-fwg3 | HIGH | URL path injection — valores con metacharacteres alteran el path |
+| GHSA-cg6r-mpgc-h9mm | MEDIUM | `gh auth status` imprime token en plaintext para `github_pat_*` |
+| GHSA-mm27-mwq9-fr5g | CRITICAL | `gh attestation verify` — regex injection en `--signer-repo` |
 
 **Impacto en CryptoDuels**: `gh` se usa en pre-commit hooks y posiblemente en CI workflows. Asegurar que el runner tenga `gh >= v2.97.0`.
 
@@ -275,8 +262,7 @@ GitHub permite ahora referenciar actions/workflows propios sin `./` ni checkout.
 
 npm escanea paquetes publish-time antes de hacerlos disponibles. Delay típico ~5 min, hasta 15+ min en picos. [fuente: https://github.blog/changelog/2026-07-28-npm-publish-time-malware-scanning-and-dual-use-metadata/]
 
-- **Impacto en CryptoDuels**: Si se usa `npm install -g @railway/cli` en CI, verificar que el delay no cause timeouts. `npm dist-tag` funciona mientras scanning está pendiente.
-- Nuevo campo `contentPolicy` en `package.json` para dual-use content + archivo `DISCLOSURE`.
+- **Impacto en CryptoDuels**: `npm install -g @railway/cli` en CI — verificar delay. `npm dist-tag` funciona mientras scanning está pendiente. `contentPolicy` + `DISCLOSURE` para dual-use content.
 
 ### GitHub Actions holds malicious workflows (Jul 28)
 
@@ -295,19 +281,19 @@ Dependabot now alerts on malicious packages beyond npm — expands to GitHub Act
 
 npm restringe el uso de granular access tokens que bypass-2FA para publishing de dual-use packages. [fuente: https://github.blog/changelog/2026-07-31-restricting-npm-bypass-2fa-granular-access-tokens/]
 
-- **Impacto en CryptoDuels**: No aplica directamente (no publish npm packages), pero relevante si se usa npm registry para cualquier publish interno.
+- **Impacto en CryptoDuels**: No aplica directamente (no publish npm packages).
 
 ### Xcode 27 runner image public preview (Jul 16)
 
 Nuevo runner image Xcode 27 en public preview. [fuente: https://github.blog/changelog/2026-07-16-xcode-27-runner-image-now-in-public-preview/]
 
-- **Impacto en CryptoDuels**: No aplica (no tenemos build iOS/macOS).
+- **Impacto en CryptoDuels**: No aplica (no build iOS/macOS).
 
 ### Actions steps can now run in parallel (Jun 25)
 
 GitHub Actions permite steps en paralelo dentro de un job. [fuente: https://github.blog/changelog/2026-06-25-actions-steps-can-now-be-run-in-parallel/]
 
-- **Impacto futuro**: Podria acelerar CI de CryptoDuels — pasos de setup (pnpm + node) en paralelo.
+- **Impacto futuro**: Podría acelerar CI de CryptoDuels — pasos de setup (pnpm + node) en paralelo.
 
 ## Templates por tipo de workflow
 
@@ -341,7 +327,7 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: pnpm/action-setup@v6.0.10
+      - uses: pnpm/setup@v2
         with: { version: 11.5.0 }
       - uses: actions/setup-node@v7.0.0
         with: { node-version: '22', cache: 'pnpm' }
@@ -459,7 +445,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: pnpm/action-setup@v6.0.10
+      - uses: pnpm/setup@v2
         with: { version: 11.5.0 }
       - uses: actions/setup-node@v7.0.0
         with: { node-version: '22', cache: 'pnpm' }
@@ -560,11 +546,11 @@ Railway no soporta OIDC nativo todavía (May 2026). Para deploy desde CI:
 |--------|--------|---------|-------|
 | `actions/checkout` | **@v7.0.1** | Node 24 | **BREAKING**: `pull_request_target` from forks BLOCKED BY DEFAULT. v7.0.1 bugfixes: unsafe PR check skip, ASCII whitespace trim, `--unset` escaping. [v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1) |
 | `actions/setup-node` | **@v7.0.0** | Node 24 (ESM) | ESM migration, `cache-primary-key`/`cache-matched-key` outputs, `NODE_AUTH_TOKEN` dummy removed. [v7.0.0](https://github.com/actions/setup-node/releases/tag/v7.0.0) |
-| `pnpm/action-setup` | **@v6.0.10** | — | pnpm bumped to v11.19.0. Cache restore keys support. [v6.0.10](https://github.com/pnpm/action-setup/releases/tag/v6.0.10) |
+| `pnpm/action-setup` | **DEPRECATED** | — | Successor: `pnpm/setup` (GA). `pnpm/action-setup@v6.0.10` es el último release del path legacy. [PR #282](https://github.com/pnpm/action-setup/pull/282). pnpm 11.19.0. Cache restore keys support. [v6.0.10](https://github.com/pnpm/action-setup/releases/tag/v6.0.10) |
 | `actions/upload-artifact` | **@v7.0.1** | Node 24 | Documentation updates (archive format consistency). [v7.0.1](https://github.com/actions/upload-artifact/releases/tag/v7.0.1) |
 | `actions/download-artifact` | **@v8** | Node 24 | Companion de upload-artifact@v7, soporta `archive: false` |
 | `actions/cache` | **@v6.1.0** | Node 24 (ESM) | **NEW**: Read-only cache for untrusted triggers (`cache-private: true`). ESM migration en v6.0.0. [v6.1.0](https://github.com/actions/cache/releases/tag/v6.1.0) |
-| `github/codeql-action` | **@v4.37.5** | Node 24 | CodeQL 2.26.2 bundle. `tools` input via repo property `github-codeql-tools`. Network error streaming fix. [v4.37.5](https://github.com/github/codeql-action/releases/tag/v4.37.5) |
+| `github/codeql-action` | **@v4.37.5** | Node 24 | CodeQL 2.26.2 bundle. `tools` input via repo property `github-codeql-tools`. Network error streaming fix. **BREAKING (2.26.3)**: `codeql.actions.security.SelfHostedQuery` module eliminado — runner labels ya no distinguen self-hosted de managed. [v4.37.5](https://github.com/github/codeql-action/releases/tag/v4.37.5) |
 
 v7+ requiere Actions Runner 2.336.0+. GitHub-hosted runners ya lo tienen. Self-hosted requiere v2.336.0+.
 
@@ -598,7 +584,8 @@ Cambios recientes relevantes:
 | Cambio | Fecha | Impacto CryptoDuels |
 |---|---|---|
 | **checkout@v7.0.1** | 2026-08-03 | Bugfixes: unsafe PR check skip, ASCII whitespace trim, `--unset` escaping. Successor de v6.1.0 |
-| **pnpm/action-setup@v6.0.10** | 2026-08-03 | pnpm 11.19.0. Cache restore keys support. |
+| **pnpm/action-setup@v6.0.10** | 2026-08-03 | pnpm 11.19.0. Cache restore keys support. DEPRECATED — successor: `pnpm/setup`. |
+| **CodeQL 2.26.3 — BREAKING + mejoras** | 2026-08-19 | `codeql.actions.security.SelfHostedQuery` eliminado (custom queries se rompen). Queries mejoradas: `actions/cache-poisoning` clasifica schedule, `actions/envvar-injection` sin falsos positivos con PR head labels, `merge_group` detection. [CodeQL 2.26.3](https://codeql.github.com/docs/codeql-overview/codeql-changelog/codeql-cli-2.26.3/) |
 | **CodeQL Action v4.37.5 / CodeQL 2.26.2** | 2026-08-03 | `tools` input via repo property `github-codeql-tools`. Network error streaming fix. |
 | **Self-repository syntax `$/`** | 2026-07-30 | Referenciar actions propios sin `./` ni checkout. Runner >= v2.336.0 |
 | **npm publish-time malware scanning** | 2026-07-28 | Packages scanned before available (~5 min delay). `contentPolicy` + `DISCLOSURE` para dual-use |
@@ -613,6 +600,57 @@ Cambios recientes relevantes:
 | **Dependabot branch name customization** | 2026-08-04 | `pull-request-branch-name` config. `separator` + `truncate`. Impacto directo |
 | **Code scanning default setup at scale** | 2026-08-04 | Default code scanning a nivel org. Future-proof para migración a org |
 | **Secret scanning coverage updates** | 2026-08-07 | Más tipos de secrets detectados. Precaución antes de reactivar CI |
+
+## pnpm/setup — Successor de pnpm/action-setup (Aug 2026)
+
+`pnpm/setup` es el nuevo official action de pnpm para GitHub Actions. Reemplaza al deprecated `pnpm/action-setup`. [PR #282](https://github.com/pnpm/action-setup/pull/282) | [v6.0.10 release](https://github.com/pnpm/action-setup/releases/tag/v6.0.10)
+
+**Migración**:
+```yaml
+# ANTES (legacy — DEPRECATED desde Aug 2026):
+- uses: pnpm/action-setup@v6.0.10
+  with: { version: 11.5.0 }
+
+# AHORA (successor GA):
+- uses: pnpm/setup@v2
+  with: { version: 11.5.0 }
+```
+
+- `pnpm/action-setup@v6.0.10` es el último release del path legacy — no habrá v7.
+- `pnpm/setup@v2` usa el mismo formato de inputs (`version`), migration es directa.
+- **Impacto en CryptoDuels**: Cuando se reactive CI (type-check.yml), usar `pnpm/setup@v2` en lugar de `pnpm/action-setup@v6.0.10`. Los templates existentes en esta skill también deben migrar cuando se reactive.
+- El workflow desactivado (type-check.yml.disabled) y los templates de CI usan `pnpm/action-setup@v6.0.10` — actualizarlos en la reactivación.
+
+## CodeQL 2.26.3 — BREAKING: SelfHostedQuery eliminado (Aug 19)
+
+CodeQL 2.26.3 rompe el módulo `codeql.actions.security.SelfHostedQuery`. [fuente: https://codeql.github.com/docs/codeql-overview/codeql-changelog/codeql-cli-2.26.3/]
+
+**Causa**: GitHub Actions runner labels ya no distinguen self-hosted de managed. El módulo que permitía custom queries condicionadas a `self-hosted` runners ya no tiene sentido.
+
+**Impacto en CryptoDuels**:
+- Si se usa `slither.yml` workflow con custom CodeQL queries que referencian `codeql.actions.security.SelfHostedQuery`, el workflow fallará.
+- **Mitigación**: Eliminar cualquier referencia a `codeql.actions.security.SelfHostedQuery`. Todos los runners GitHub-hosted son managed desde la perspectiva de CodeQL.
+- Si se usan self-hosted runners propios, los runners serán tratados como managed por CodeQL.
+
+**Mejoras de queries (no breaking)**:
+- `actions/cache-poisoning` ahora clasifica correctamente `schedule` triggers — menos falsos positivos.
+- `actions/envvar-injection` ya no genera falsos positivos con PR head labels.
+- `merge_group` event detection mejorada.
+
+## Code Quality billing path separation (Aug 20)
+
+GitHub separa el billing path de Code Quality del de Code Scanning. [fuente: https://github.blog/changelog/2026-08-20-separate-github-actions-path-for-github-code-quality/]
+
+- **Cambio**: Billing path de `dynamic/github-code-scanning/codeql` a `dynamic/github-code-quality/codeql`.
+- **Impacto en CryptoDuels**: Scripts de auditoría de minutes por path antiguo perderán Code Quality runs. Actualizar dashboards que monitoricen usage.
+- Code Quality y Code Scanning pueden tener billing separado — importante para estimar costes de reactivación CI.
+
+## Code scanning — Mitigated alert dismissal (Aug 20)
+
+GitHub añade nuevo motivo para dismissar alerts en code scanning: `mitigated` — alerts que están mitigados por otros controles de seguridad. [fuente: https://github.blog/changelog/2026-08-20-code-scanning-adds-a-mitigated-alert-dismissal-reason/]
+
+- Permite dismiss alerts marcándolos como mitigados por WAF, CSP, rate limiting, etc.
+- **Impacto en CryptoDuels**: Cuando se reactive CI con code scanning, alerts de security que ya tienen mitigación operativa pueden ser dismissados con `mitigated` sin falsos positivos.
 
 ## Copilot Code Review — Effort levels GA (Aug 7)
 
@@ -707,6 +745,7 @@ Cambios recientes relevantes:
 | `timeout-minutes` en cada job | Evita jobs zombies que consumen minutes |
 | `paths:` filter en triggers | Cambios en docs no consumen minutes |
 | `pnpm install --frozen-lockfile` | Determinismo (default en CI pero explícito) |
+| `pnpm/setup@v2` | Successor de `pnpm/action-setup` (DEPRECATED Aug 2026) |
 | `cache: 'pnpm'` en setup-node v7+ | Cache automático de `~/.pnpm-store`. `cache-primary-key`/`cache-matched-key` outputs (preferido sobre `cache-key` legacy, v7+) |
 | `turbo run --filter=...[origin/main]` | Solo paquetes afectados — builds incrementales |
 | `turbo.json` pipeline con `dependencies` (v2.10+) | Turborepo detecta y corre solo jobs con deps afectadas |
@@ -722,6 +761,7 @@ Cambios recientes relevantes:
 |-------|-----|
 | `@latest` o `@master` en actions | SHA pin con comentario `# v7.0.1` |
 | `npm ci` o `npm install` en CI | `pnpm install --frozen-lockfile` (CryptoDuels usa pnpm 9.15+/11.5.0+) |
+| `pnpm/action-setup@v6.0.10` | `pnpm/setup@v2` — `pnpm/action-setup` DEPRECATED (Aug 2026) |
 | npm global install (ej: Railway CLI) | `npm i -g @railway/cli` con `NODE_OPTIONS='--no-warnings'`; npm v12 `allowScripts` off by default — global installs pueden fallar postinstall, verificar flags |
 | Tests sin local chain | Hardhat in-memory network (no fork mainnet en CI por costo RPC) |
 | Workflow monolítico | Jobs separados con `needs:` para paralelización |

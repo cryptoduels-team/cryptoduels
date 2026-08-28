@@ -18,7 +18,7 @@ auto_invoke:
   - "verificar en Sourcify"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
-  lastVerified: "2026-08-18"
+  lastVerified: "2026-08-25"
   filePattern:
     - "contracts/**/*.sol"
     - "**/hardhat.config.*"
@@ -48,14 +48,14 @@ metadata:
 
 ## Ronin Gotchas (CRITICAL — overrides general knowledge)
 
-> **Verificado: 2026-08-18** (refresh post-merge). **Hardfork L2 COMPLETADO: 12 mayo 2026** (block 55,577,490). Ronin es ahora Ethereum L2 (OP Stack).
+> **Verificado: 2026-08-25** (refresh post-merge). **Hardfork L2 COMPLETADO: 12 mayo 2026** (block 55,577,490). Ronin es ahora Ethereum L2 (OP Stack).
 
 These rules override default Solidity/EVM knowledge. Violating any = broken deploy or lost funds.
 
 | # | Rule | Why |
 |---|------|-----|
 | 1 | **UUPS only** — NEVER `TransparentUpgradeableProxy` + OZ v5 | OZ v5 auto-creates ProxyAdmin, which is NOT whitelisted on Ronin. Deploy fails silently. |
-| 2 | **`hardhat-deploy`** — NEVER `@openzeppelin/hardhat-upgrades` | Same ProxyAdmin issue. `hardhat-deploy` (v2 / rocketh, ya portado a Hardhat 3) maneja UUPS correctamente en Ronin. **Hardhat ^3.13.0** — latest stable (2026-08-12). Features: `--snapshot-check` ([#8391](https://github.com/NomicFoundation/hardhat/pull/8391), read-only baseline), `--tolerance` for snapshot drift ([#8487](https://github.com/NomicFoundation/hardhat/pull/8487)), configurable test gas cap ([#8234](https://github.com/NomicFoundation/hardhat/pull/8234)), lazy-loaded dependencies ([#8367](https://github.com/NomicFoundation/hardhat/pull/8367)), `--grep-exclude` ([#8442](https://github.com/NomicFoundation/hardhat/pull/8442)). 3.13.0 adds: **fallback values for `configVariable`** in hardhat.config.ts ([#8453](https://github.com/NomicFoundation/hardhat/pull/8453)), fix: `mining.interval: 0` no longer rejected by EDR validation ([#8486](https://github.com/NomicFoundation/hardhat/pull/8486)), stack traces only collected at `-vvvvv`+ ([#8454](https://github.com/NomicFoundation/hardhat/pull/8454)), new error codes HHE110003/HHE110004 for solc binary checksum failures. **Sin breaking changes** desde 3.9.x. |
+| 2 | **`hardhat-deploy`** — NEVER `@openzeppelin/hardhat-upgrades` | Same ProxyAdmin issue. `hardhat-deploy` (v2 / rocketh, ya portado a Hardhat 3) maneja UUPS correctamente en Ronin. **Hardhat ^3.14.0** — latest stable (2026-08-20). Features: `--snapshot-check` ([#8391](https://github.com/NomicFoundation/hardhat/pull/8391), read-only baseline), `--tolerance` for snapshot drift ([#8487](https://github.com/NomicFoundation/hardhat/pull/8487)), configurable test gas cap ([#8234](https://github.com/NomicFoundation/hardhat/pull/8234)), lazy-loaded dependencies ([#8367](https://github.com/NomicFoundation/hardhat/pull/8367)), `--grep-exclude` ([#8442](https://github.com/NomicFoundation/hardhat/pull/8442)). 3.13.0 additions: **fallback values for `configVariable`** in hardhat.config.ts ([#8453](https://github.com/NomicFoundation/hardhat/pull/8453)), fix: `mining.interval: 0` no longer rejected by EDR validation ([#8486](https://github.com/NomicFoundation/hardhat/pull/8486)), stack traces only collected at `-vvvvv`+ ([#8454](https://github.com/NomicFoundation/hardhat/pull/8454)), new error codes HHE110003/HHE110004 for solc binary checksum failures. 3.14.0: **gas snapshot cheatcode uses BigInt** ([release notes](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat@3.14.0)), **Holesky testnet removed** (irrelevant for Ronin). **Sin breaking changes** desde 3.9.x. |
 | 3 | **VRF has NO subscriptions** — pay with `msg.value` directly | Ronin VRF ≠ Chainlink VRF. No `VRFCoordinatorV2`, no subscription IDs, no LINK. |
 | 4 | **VRF callback is `_fulfillRandomSeed(bytes32, uint256)`** (internal) | The coordinator calls `rawFulfillRandomSeed` externally, which routes to this internal override. |
 | 5 | **EIP-1559 active en L2 — floor de 20 gwei ELIMINADO** | NEVER hardcode gas price. Use `provider.getFeeData()`. En la sidechain el floor era 20 gwei. **Post-hardfork L2 OP Stack: basefee cae a micro-gwei**. Para VRF: hacer `gasPriceToFulfill` configurable. No usar literales de gwei hardcodeados. |

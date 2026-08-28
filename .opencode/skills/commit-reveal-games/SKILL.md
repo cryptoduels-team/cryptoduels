@@ -31,7 +31,11 @@ metadata:
 > and deploy/swap procedure. Read `add-game/references/rps-example.md` only to contrast the
 > VRF-instant RPS implementation against this commit-reveal version.
 
-> Verificado: 2026-08-18. Patron commit-reveal evergreen (Solidity 0.8.28 pin, OZ v5.7.0 estable). Post-MVP feature.
+> Verificado: 2026-08-26. Patron commit-reveal evergreen (Solidity 0.8.28 pin, OZ v5.7.0 estable). Post-MVP feature.
+> **Delta 2026-08-26 (Hardhat 3.13/3.14)**: Hardhat 3.13.0 — `--tolerance` para snapshot-check (±% drift),
+> configVariable default values en hardhat.config.ts. 3.14.0 — EDR platform-specific deps (reduce install size),
+> Solidity resolver containment fix (prefix paths), fuzz test counterexample hex format. Sin breaking changes
+> relevantes para commit-reveal. Proyecto package.json tiene `^3.13.0`.
 > **Delta 2026-08-18 (Motion 13.x refresh)**: Framer Motion 13.0.x/13.1.0 — hardware SVG acceleration,
 > AnimatePresence safe-reduce, skipAnimations WCAG 2.2, motion/react entrypoint, AnimatePresence de-interleave.
 > **Delta 2026-08-04 (Q3 refresh)**: OZ v5.7.0 stable — ERC1967Proxy mandate initialization (BREAKING),
@@ -534,7 +538,9 @@ interface RevealAnimationProps {
 | **OpenZeppelin** | **5.7.0** | 2026-07-29 | **BREAKING**: ERC1967Proxy mandate initialization. Create3, ERC1967Clones, RateLimiter ahora stable. EIP712 ShortString ≤31 bytes. InteroperableAddress overflow fix. [Fuente](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0) |
 | OpenZeppelin | 5.6.1 | 2026-02-27 | Patch seguridad: InteroperableAddress overflow. Reemplazado por v5.7.0. [Fuente](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.1) |
 | OpenZeppelin | 5.7-rc.0 | 2026-07-15 | Pre-release (ya estable en v5.7.0). |
-| **Hardhat** | **3.12.0** | 2026-07-30 | --grep-exclude (negacion de filtros de tests), experimental Amsterdam SLOTNUM opcode. Sin breaking de relevancia para commit-reveal. [Fuente](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.12.0) |
+| **Hardhat** | **3.14.0** | 2026-08-20 | **Patch**: EDR platform-specific optionalDeps (reduce install size), Solidity resolver containment fix (prefix paths), fuzz test counterexample hex format. Sin breaking. [Fuente](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.14.0) |
+| Hardhat | 3.13.0 | 2026-08-12 | **Feature**: `--tolerance` para snapshot-check Solidity tests, configVariable default values. Sin breaking para commit-reveal. [Fuente](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.13.0) |
+| Hardhat | **3.12.0** | 2026-07-30 | --grep-exclude (negacion de filtros de tests), experimental Amsterdam SLOTNUM opcode. Sin breaking de relevancia para commit-reveal. [Fuente](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.12.0) |
 | Hardhat | 3.11.x | 2026-06 | Amsterdam experimental support. [Fuente](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.11.1) |
 
 **Regla de upgrade:**

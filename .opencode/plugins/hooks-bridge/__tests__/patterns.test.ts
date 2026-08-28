@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { isFileType, matchRules, matchString, extractStagedFiles } from '../lib/patterns';
+import { isFileType, matchRules, matchString } from '../lib/patterns';
 import type { Rule } from '../lib/patterns';
 import type { HookInput } from '../types';
 
@@ -19,24 +19,6 @@ describe('patterns', () => {
 
     it('returns false for undefined path', () => {
       expect(isFileType(undefined, '.ts')).toBe(false);
-    });
-  });
-
-  describe('extractStagedFiles', () => {
-    it('returns empty array for non-git command', () => {
-      expect(extractStagedFiles('pnpm install')).toEqual([]);
-    });
-
-    it('returns empty array for git commands other than commit', () => {
-      expect(extractStagedFiles('git push')).toEqual([]);
-    });
-
-    it('detects --amend flag', () => {
-      expect(extractStagedFiles('git commit --amend')).toContain('--amend');
-    });
-
-    it('returns empty array for undefined command', () => {
-      expect(extractStagedFiles(undefined)).toEqual([]);
     });
   });
 

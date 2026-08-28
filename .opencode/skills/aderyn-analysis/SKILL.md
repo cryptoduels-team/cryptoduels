@@ -13,7 +13,7 @@ triggers:
   - aderyn mcp
   - aderyn ci
   - auditor mode
-verified: 2026-07-28
+verified: 2026-08-26
 version_tracked: "0.6.8"
 scope: contracts
 auto_invoke:
@@ -105,6 +105,9 @@ aderyn . -n
 # Output to stdout
 aderyn . --stdout
 
+# Structured JSON output — parseable by CI tools (v0.6.8+)
+aderyn . --output report.json
+
 # Auditor mode — only manual audit helpers, no auto-detected findings
 aderyn . --auditor-mode
 
@@ -123,7 +126,7 @@ aderyn . --skip-update-check
 | `--src <path>` | `-s` | Source directory (auto-detect for Hardhat/Foundry) |
 | `--path-excludes <paths>` | `-x` | Comma-separated path segments to exclude |
 | `--path-includes <paths>` | `-i` | Comma-separated path segments to include |
-| `--output <file>` | `-o` | Output path (`.md`, `.json`); default `report.md` |
+| `--output <file>` | `-o` | Output path (`.md`, `.json`); default `report.md`. JSON (v0.6.8+) is parseable for CI automation |
 | `--no-snippets` | `-n` | Omit code snippets |
 | `--highs-only` | | Run only high severity detectors |
 | `--stdout` | | Print output to stdout instead of file |
@@ -177,16 +180,38 @@ Key detectors relevant to CryptoDuels:
 `require-without-string` (BLOCKER — custom errors), `deprecated-oz-functions`,
 `unsafe-erc20-functions`, `unspecific-solidity-pragma`, `push-zero-opcode`.
 
+### v0.6.8 New Detector: Semantic Ordering (viaIR)
+
+`semantically-sorted-state-variables` detects state variables compiled with viaIR
+that are not in descending order of memory slot usage. **For CryptoDuels UUPS proxy:**
+storage layout changes are the #1 cause of upgrade corruption. This detector catches
+silent collisions that Slither's storage layout check sometimes misses in viaIR builds.
+
 ### Suppressed by Default
 
 In `aderyn.toml`: `push-zero-opcode` (0.8.28 uses PUSH0),
 `unspecific-solidity-pragma` (project pins 0.8.28).
 
-### v0.6.8 Changes
+### v0.6.8 Changes (January 2026)
 
-Internal refactoring only: migrated from `Makefile` to `justfile` (PR #1055),
-removed `issue_detector!` macro (PR #1057), reorganized detector registration
-(PR #1032). No behavioral changes. cyfrinup directory removed from repo (PR #1052).
+Internal refactoring and new detection capabilities:
+- **Structured JSON responses** (PR #1008): `--output report.json` now produces
+  parseable JSON with severity, detector_id, and file:line — enables CI automation
+  and programmatic triage without markdown parsing.
+- **Semantic ordering detector viaIR** (PR #1029): detects unintended state variable
+  ordering shifts when compiled with viaIR. **Critical for CryptoDuels** — storage
+  layout changes in UUPS proxy upgrades can corrupt existing storage slots. Run this
+  before any upgrade to catch silent storage collisions Slither might miss.
+- **Shell completions auto-gen** (PR #999): bash/zsh/fish completions generated at
+  build time (cargo install, npm, etc.). Not a security feature but improves CLI UX.
+- License changed to GPL-3.0 (PR #998), npm package still MIT (dual license).
+- `Makefile` → `justfile` (PR #1055), `issue_detector!` macro removed (PR #1057),
+  workspace context refactored with macros (PRs #1033, #1050).
+- cyfrinup directory removed from repo (PR #1052).
+
+### v0.6.7 (Previous)
+
+- MCP graduated from beta to stable (PR #1027).
 
 ## What Aderyn Finds That Slither Misses
 
@@ -228,6 +253,8 @@ Install from VS Code Marketplace: search "Aderyn" or "Cyfrin".
 
 Run `aderyn mcp http-stream` or `aderyn mcp stdio` — integrates with Claude Code,
 Claude Desktop, Cursor. MCP graduated to stable in v0.6.7 (PR #1027).
+
+**HTTP stream default port: 6277** (`--port <n>` to override). Stdio: no port needed.
 
 **Use case for CryptoDuels:** Let the AI agent triage findings — filter false
 positives, cross-reference with Slither, prioritize by CryptoDuels context

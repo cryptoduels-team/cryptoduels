@@ -1,7 +1,7 @@
 ---
 name: vitest-worker-testing
 description: >-
-  Vitest 4.1+ testing patterns for CryptoDuels Node.js backend worker.
+  Vitest 4.1+ (pinned 4.1.11) testing patterns for CryptoDuels Node.js backend worker.
   Covers vitest.config.ts with pool:forks for isolated processes, viem mocking
   (walletClient, publicClient, watchContractEvent, simulateContract),
   ws library mocking (Server, client, broadcast, close/error events),
@@ -48,7 +48,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-11. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.10 (pinned, latest stable). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0. **Vitest 5.0 RC (2026-08-17)**: stable on v5 features — async assertions must be awaited, `vi.when()`, `clearMocks: true` default, `[reporters]` output to `.vitest/` dir, report duration breakdown as percentages, support nested projects, shared Vite server. NOT upgrading to v5 yet — pin 4.1.10. ([rc.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-rc.1), [rc.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-rc.2)).
+> Verificado: 2026-08-26. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.11 (pinned, latest stable — [v4.1.11](https://github.com/vitest-dev/vitest/releases/tag/v4.1.11): global concurrency limit revive, security fix redirect mocks fs allowlist). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0. **Vitest 5.0 RC (2026-08-17)**: stable on v5 features — async assertions must be awaited, `vi.when()`, `clearMocks: true` default, `[reporters]` output to `.vitest/` dir, report duration breakdown as percentages, support nested projects, shared Vite server. NOT upgrading to v5 yet — pin 4.1.11. ([rc.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-rc.1), [rc.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-rc.2)).
 
 # Vitest Worker Testing — CryptoDuels
 
@@ -372,6 +372,8 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 
 `describe.concurrent` is safe ONLY for stateless unit tests — NEVER for tests sharing a real WS server.
 
+> **Vitest 4.1.11 concurrency fix**: `pool: 'forks'` + `describe.concurrent` ahora tiene global concurrency limit restaurado (backport [#10992](https://github.com/vitest-dev/vitest/pull/10992)). Esto previene race conditions de recursos concurrentes entre test files que corrían paralelos en forks — directo impacto en los tests de matchmaking y VRF del worker.
+
 ## 10. Testing Error Scenarios — Summary
 
 | Scenario | Pattern |
@@ -639,7 +641,48 @@ El goal es **cero `console.log` y cero valores arbitrarios de Tailwind en tests*
 
 **See `references/redis-testing.md` for Redis-specific examples.**
 
-## 16. Reference Map
+## 16. Vitest 5 — Future Migration Readiness
+
+Vitest 5 RC disponible (2026-08-17), stable no lanzado. **NO migrar** — pero estos cambios afectan tests actuales del worker:
+
+### Breaking changes planeados (impacto directo en CryptoDuels)
+
+| Cambio | Impacto en tests actuales | Acción |
+|---|---|---|
+| `clearMocks: true` default (PR [#10613](https://github.com/vitest-dev/vitest/pull/10613)) | `vi.mock()` sin `vi.resetModules()` antes del próximo test | Audit: verificar mocks no se filtran entre tests |
+| Async assertions deben esperarse (PR [#10868](https://github.com/vitest-dev/vitest/pull/10868)) | `expect(promise).resolves.toBe(...)` sin `await` antes del `expect` | Buscar `expect().resolves` / `expect().rejects` sin `await` en el chain |
+| `[reporters]` output → `.vitest/` dir (PR [#10621](https://github.com/vitest-dev/vitest/pull/10621)) | Output de tests no se ve en stdout directo | Configurar `reporter` para stdout en CI si se necesita ver logs |
+| `detectAsyncLeaks` con `setImmediate` (PR [#10608](https://github.com/vitest-dev/vitest/pull/10608)) | Posibles falsos positives/negatives en leak detection | Re-validar tests existentes post-migracion |
+
+### `vi.when()` — ya disponible en Vitest 4.1+
+
+Mock resolution condicional diferida — no es nuevo en v5 pero ya funciona en 4.1+:
+
+```typescript
+import { vi } from 'vitest';
+
+const fn = vi.fn();
+fn.mockImplementation((arg) => `default-${arg}`);
+
+// Resuelve solo cuando arg === 'special'
+fn.mockImplementation(vi.when((arg) => arg === 'special', {
+  implementation: () => 'special-result',
+}));
+
+fn('normal');    // → 'default-normal'
+fn('special');   // → 'special-result'
+fn('normal');    // → 'default-normal'
+```
+
+Uso en worker: mockear `simulateContract` que responda diferente segun el `contractAddress`.
+
+### `webdriverio` removido en v5 (PR [#10675](https://github.com/vitest-dev/vitest/pull/10675))
+
+Sin impacto — el worker no usa browser testing.
+
+---
+
+## 17. Reference Map
 
 | Topic | Reference |
 |---|---|

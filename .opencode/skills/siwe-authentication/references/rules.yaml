@@ -7,8 +7,8 @@ rules:
   - id: siwe-authentication/viem-version
     type: version
     target: "apps/worker/package.json"
-    expect: "viem@^2.49.0"
-    description: "viem debe ser ^2.49.0 — viem/siwe integrado"
+    expect: "viem@^2.55.18"
+    description: "viem debe ser ^2.55.18 — viem/siwe integrado"
     severity: error
 
   - id: siwe-authentication/jose-version

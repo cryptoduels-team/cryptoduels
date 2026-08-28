@@ -32,6 +32,11 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
     "type": "error"
   },
   {
+    "inputs": [],
+    "name": "ActiveDuelsExist",
+    "type": "error"
+  },
+  {
     "inputs": [
       {
         "internalType": "address",
@@ -413,6 +418,43 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       }
     ],
     "name": "UUPSUnsupportedProxiableUUID",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "provided",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "maxAllowed",
+        "type": "uint256"
+      }
+    ],
+    "name": "UpgradeDelayExceedsMax",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "current",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "required",
+        "type": "uint256"
+      }
+    ],
+    "name": "UpgradeDelayNotMet",
+    "type": "error"
+  },
+  {
+    "inputs": [],
+    "name": "UpgradeNotScheduled",
     "type": "error"
   },
   {
@@ -975,6 +1017,44 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       {
         "indexed": true,
         "internalType": "address",
+        "name": "previouslyScheduledImpl",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "cancelledAt",
+        "type": "uint256"
+      }
+    ],
+    "name": "UpgradeCancelled",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "newImpl",
+        "type": "address"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "executeAt",
+        "type": "uint256"
+      }
+    ],
+    "name": "UpgradeScheduled",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "address",
         "name": "implementation",
         "type": "address"
       }
@@ -1086,6 +1166,32 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
   },
   {
     "inputs": [],
+    "name": "MAX_UPGRADE_DELAY",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "MIN_UPGRADE_DELAY",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "OPERATOR_ROLE",
     "outputs": [
       {
@@ -1130,6 +1236,19 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "activeDuelCount",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "address",
@@ -1157,6 +1276,13 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       }
     ],
     "name": "cancelDuel",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "cancelScheduledUpgrade",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -1306,6 +1432,19 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "newImpl",
+        "type": "address"
+      }
+    ],
+    "name": "executeUpgrade",
+    "outputs": [],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -1541,6 +1680,19 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
   },
   {
     "inputs": [],
+    "name": "nextScheduledUpgrade",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
     "name": "pause",
     "outputs": [],
     "stateMutability": "nonpayable",
@@ -1554,6 +1706,19 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
         "internalType": "bool",
         "name": "",
         "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "pendingUpgradeImpl",
+    "outputs": [
+      {
+        "internalType": "address",
+        "name": "",
+        "type": "address"
       }
     ],
     "stateMutability": "view",
@@ -1613,6 +1778,13 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       }
     ],
     "name": "reinitializeV5",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "reinitializeV6",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -1690,6 +1862,19 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       }
     ],
     "name": "revokeRole",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "address",
+        "name": "newImpl",
+        "type": "address"
+      }
+    ],
+    "name": "scheduleUpgrade",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -1775,6 +1960,19 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       }
     ],
     "name": "setTier",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "newDelay",
+        "type": "uint256"
+      }
+    ],
+    "name": "setUpgradeDelay",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -1871,6 +2069,19 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
     "name": "unpause",
     "outputs": [],
     "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [],
+    "name": "upgradeDelay",
+    "outputs": [
+      {
+        "internalType": "uint256",
+        "name": "",
+        "type": "uint256"
+      }
+    ],
+    "stateMutability": "view",
     "type": "function"
   },
   {

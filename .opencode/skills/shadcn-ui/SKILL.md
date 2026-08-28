@@ -18,9 +18,10 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 shadcn/ui is **not a component library** — it's a collection of reusable components you copy into your project. Full ownership, zero runtime overhead, no version lock-in.
 
-> Verificado: 2026-08-17 (ventana 2026-08-10 → 2026-08-17).
-> CLI: **shadcn@4.18.0** (registries from package.json, SOCKS proxy).
+> Verificado: 2026-08-26 (ventana 2026-08-17 → 2026-08-26).
+> CLI: **shadcn@4.19.0** (private GitHub registries, migrate base-color).
 > React: **@shadcn/react@0.3.0** (Questionnaire primitive).
+> **@shadcn/helpers@0.2.0** — human-in-the-loop mocking para AI SDK.
 
 ## Component Installation
 
@@ -357,6 +358,37 @@ Fuentes: [🔗4.18.0 release](https://github.com/shadcn-ui/ui/releases/tag/shadc
 - **#10453**: SOCKS4/SOCKS5 proxy support via `ALL_PROXY` env var. Util para entornos corporativos con proxy.
 
 Fuente: [🔗GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.17.0), [🔗PR #10453](https://github.com/shadcn-ui/ui/pull/10453)
+
+### shadcn@4.19.0 (2026-08-21) — Minor + Patch
+
+- **Private GitHub registries** — soporte para registries privados de GitHub via GH CLI / `GH_TOKEN`. Permite instalar componentes de registries que requieren autenticacion con scopes de GitHub.
+  - Auth: `gh auth login` + `GH_TOKEN` en env, o interactivamente.
+  - El CLI detecta automaticamente si un registry necesita auth y lo maneja.
+  - **CryptoDuels nota:** si en el futuro se crea un registry privado de componentes internos (ej. componentes de compliance/legal que no sean publicos), este feature lo hara posible sin workarounds. Por ahora, los registries de CryptoDuels son publicos → sin impacto inmediato.
+
+- **`npx shadcn migrate base-color`** — migracion automatica de base color en `components.json` + `@theme inline` vars. Transforma todas las referencias de colores del esquema anterior al nuevo (slate → zinc, neutral → stone, etc.) de forma coherente en CSS vars, `components.json`, y todos los componentes instalados.
+  - Safe: hace dry-run por defecto con `--dry-run`.
+  - **CryptoDuels nota:** NO aplicar de momento. El tema actual de CryptoDuels esta customizado y una migracion automatica de base color podria romper las paletas personalizadas. Solo considerar si se decide cambiar completamente el base color del project (ej. de zinc → stone) de forma manual planificada.
+
+Fuentes: [🔗GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.19.0)
+
+### @shadcn/helpers@0.2.0 — Human-in-the-Loop AI SDK Mocking
+
+- **`@shadcn/helpers@0.2.0`** introduce mocking human-in-the-loop para AI SDK. Permite interceptar y mockear interacciones de usuario en flujos que involucran IA generativa.
+- **CryptoDuels nota:** NO aplicable actualmente. CryptoDuels no usa AI SDK para generacion de contenido. Reevaluar si se integra algun feature de IA generativa (ej. generacion automatica de nombres de duelos, sugerencias de bet).
+
+Fuente: [🔗GitHub release](https://github.com/shadcn-ui/ui/releases/tag/%40shadcn%2Fhelpers%400.2.0)
+
+## typeset — Systematic Typography (Jul 2026)
+
+- **typeset** es un sistema de tipografia sistematica para Tailwind v4 usando CSS variables. Introducido ~Jul 2026.
+- Define escalas tipograficas (font sizes, line heights, letter spacing) como tokens reutilizables via `@theme`.
+- Mapea semanticamente: display → heading → body → caption a escalas predefinidas.
+- Integra con shadcn/ui para que los componentes hereden tipografia coherente automaticamente.
+- Uso: `import "tailwindcss/typeset"` o config explicita en `@theme inline` con `--font-*` variables escaladas.
+- **CryptoDuels nota:** CryptoDuels usa Tailwind v4 con `@theme inline` para CSS variables. typeset podria estandarizar las escalas tipograficas actuales (h1-h6 → text-xl, text-lg, etc.). Valor: mejor consistencia tipografica entre componentes shadcn y UI custom. NO urgente — mejorar de forma incremental en la proxima vez que se trabajen tipografias.
+
+Fuente: [🔗typeset en Tailwind CSS docs](https://tailwindcss.com/docs/typography), [🔗shadcn typography integration](https://github.com/shadcn-ui/ui)
 
 ## Novedades 2026
 

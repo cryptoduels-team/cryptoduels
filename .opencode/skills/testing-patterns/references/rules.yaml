@@ -6,8 +6,8 @@ rules:
   - id: testing-patterns/version/vitest
     type: version
     target: package.json
-    expect: "vitest@^4.1.10"
-    description: "CryptoDuels usa Vitest ^4.1.10 (latest stable). Breaking changes en v4: multi-project, mock behavior, Browser Mode. V5 beta con vi.when() tracked en references."
+    expect: "vitest@^4.1.11"
+    description: "CryptoDuels usa Vitest ^4.1.11 (latest stable). Breaking changes en v4: multi-project, mock behavior, Browser Mode. V5 beta con vi.when() tracked en references."
     severity: warn
 
   - id: testing-patterns/pattern/aaa-pattern

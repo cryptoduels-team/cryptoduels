@@ -148,7 +148,7 @@ test.describe("Products API", () => {
 - Anything requiring multiple pages or browser contexts
 
 ```typescript
-import { test, expect } from "@playwright/experimental-ct-react";
+import { test, expect } from "@playwright/test";
 import { ContactForm } from "../src/components/ContactForm";
 
 test.describe("ContactForm component", () => {

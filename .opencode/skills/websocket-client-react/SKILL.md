@@ -36,16 +36,16 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-08-18 — React 19.2.8 (useEffectEvent estable, Activity API, useSyncExternalStore tearing-safe en transitions, Performance Tracks), ws 8.21.3 (permessage-deflate validation, fragment counter fix), viem 2.55.13, wagmi 3.x migration path, TanStack Query 5.101.4. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
+> Verificado: 2026-08-26 — React 19.2.8 (useEffectEvent estable, Activity API, useSyncExternalStore tearing-safe en transitions, Performance Tracks), ws 8.21.3 (permessage-deflate validation, fragment counter fix), viem 2.55.19 (SIWE RFC 3339 fix), wagmi 3.x migration path, TanStack Query 5.102.5. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
 
 ## 0. Versions & Last Update
 
 | Library | Current | Latest | Changed |
 |---------|---------|--------|---------|
 | ws | 8.21.3 ✓ | 8.21.3 | Security fixes: permessage-deflate `client_max_window_bits` validation ([e97a20e](https://github.com/websockets/ws/commit/e97a20eaa6f2ad7969419eed732a506453251eb9)), fragment counter race condition ([18bcb11](https://github.com/websockets/ws/commit/18bcb11afa5ecebb7b1e33fc359acd5b7c7fcc9b)). No impact en hook cliente (browser WebSocket nativo, no pasa por ws). |
-| viem | 2.55.13 ✓ | 2.55.13 | Patches menores: nonce expiring fix (#4967), withRetry hanging fix (#4949). Impacto minimo en cliente WS — ver [2.55.11](https://github.com/wevm/viem/releases/tag/viem%402.55.11), [2.55.13](https://github.com/wevm/viem/releases/tag/viem%402.55.13) |
+| viem | 2.55.19 ✓ | 2.55.19 | CRITICO: SIWE security fix (#4990, v2.55.16) — `parseSiweMessage` retornaba `Invalid Date` para timestamps inválidos (ej. `Expiration Time: never`), y las comparaciones en `validateSiweMessage` contra `Invalid Date` son siempre `false`, saltándose TODA la validacion de expiracion/not-before. Patched con validacion RFC 3339 estricta y fail-closed. Ver [viem 2.55.16](https://github.com/wevm/viem/releases/tag/viem%402.55.16) y [PR #4990](https://github.com/wevm/viem/pull/4990). Impacto en WS: la autenticacion SIWE del hook cliente ahora es robusta contra tokens con timestamps malformados. Otros patches en el rango: nonce expiring fix (#4967, 2.55.13), withRetry hanging fix (#4949, 2.55.11), `simulateCalls` asset discovery (#4997, 2.55.16), Isthmus operator fee fix (#4290, 2.55.17), breaking Tempo Earn param rename (#5016, 2.55.18). |
 | wagmi | 2.x ✓ | 3.x | v3 released — shifts from batteries-included to fine-grained connector deps. Minimum TS 5.9.3. See [migrate-from-v2-to-v3](https://wagmi.sh/react/guides/migrate-from-v2-to-v3). For CryptoDuels: WS hook is wagmi-agnostic; `useAccount`/`useSignMessage`/`useReadContract` APIs remain stable across v2→v3. Plan upgrade when ready for connector management changes. |
-| TanStack Query | 5.101.4 ✓ | 5.101.4 | `partialMatchKey` array perf fix (#11084) |
+| TanStack Query | 5.102.5 ✓ | 5.102.5 | `partialMatchKey` array perf fix (#11084, 5.101.x). Migracion de 5.101→5.102: sin breaking changes que afecten a CryptoDuels. |
 
 ### Linter — eslint-plugin-react-hooks v6
 
@@ -66,14 +66,19 @@ For CryptoDuels:
 - ws 8.21.1: `maxBufferedChunks` y `maxFragments` default values reducidos. Fragmentos vacios ahora cuentan hacia el limite — si el worker envia ws.messages fragmentadas (partidas por el protocolo), el nuevo limite podria rechazar fragmentos vacios (según [a2f4e7c046c](https://github.com/websockets/ws/commit/a2f4e7c046c2112bbce6fef39a083dac77d6f0d2)). Si se produce un problema: asegurar que `perMessageDeflate: false` en client-side (por defecto en ws.js) y revisar que los mensajes no se fragmenten. No afecta al hook cliente en React porque WebSockets nativos del browser no exponen el limite de fragmentos.
 - ws 8.21.0: vulnerability de memory exhaustion DoS fija por Nadav Magier [2b2abd458a1b6](https://github.com/websockets/ws/commit/2b2abd458a1b647d0b6033bd62a619c36189839a). Aplicable a infraestructura del worker (servidor ws), no al hook cliente de React.
 
-### viem patches
+### viem patches (2.55.11 → 2.55.19)
 
+- **CRITICO: SIWE RFC 3339 fix** (#4990, v2.55.16): `parseSiweMessage` retornaba `Invalid Date` para timestamps inválidos (ej. `Expiration Time: never`). Las comparaciones `if (message.expirationTime && time >= message.expirationTime)` contra `Invalid Date` son siempre `false` → la validacion de expiracion/secrecion se saltaba. Patched: validacion RFC 3339 estricta en timestamps crudos, fail-closed para `time` inválida. **Impacto en CryptoDuels**: la autenticacion SIWE del hook WS es ahora robusta contra tokens con timestamps malformados. Ver [PR #4990](https://github.com/wevm/viem/pull/4990).
 - #4967 (2.55.13): nonce expiring fix — manejo correcto de expiracion de nonces. Impacto minimo en WS cliente (el WS maneja su propio ciclo de auth, no depende de viem nonces). Ver [viem 2.55.13](https://github.com/wevm/viem/releases/tag/viem%402.55.13).
 - #4949 (2.55.11): withRetry hanging fix — mejora la fiabilidad de retry operations. Impacto indirecto: si el hook cliente usa viem operations de fondo (p.ej. para on-chain reads post-auth), retry es mas fiable. Ver [viem 2.55.11](https://github.com/wevm/viem/releases/tag/viem%402.55.11).
+- #4997 (2.55.16): `simulateCalls` asset discovery across reverting/malformed tokens. Impacto nulo en WS.
+- #4290 (2.55.17): Isthmus upgrade operator fee fix — usa `getOperatorFee` del Gas Price Oracle. Impacto nulo para CryptoDuels (Ronin, no Isthmus).
+- #5016 (2.55.18): **Breaking(viem/tempo)**: rename `recoveryRecipient` → `tempoRefundRecipient`. Impacto nulo (Tempo no es relevante para CryptoDuels).
 
-### TanStack Query perf fix
+### TanStack Query perf fix (5.101.x → 5.102.5)
 
 - #11084: optimizacion de `partialMatchKey` para arrays — performance improvement en queries con keys array. Impacta directamente a las invalidaciones de este hook cuando se usan arrays como queryKey (p.ej. `['balance', address]`). Para inflexiones post-upgrade: verificar que las invalidaciones en §16 usen `queryKey` exacto (no prefix match innecesario) cuando la performance sea critica.
+- **5.101 → 5.102 migration**: sin breaking changes que afecten a CryptoDuels. El hook usa TanStack Query solo para invalidaciones via `queryClient.invalidateQueries/setQueryData` — ambas APIs estables.
 
 ## Context Economy
 

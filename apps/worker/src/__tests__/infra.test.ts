@@ -82,6 +82,7 @@ describe('withRetry', () => {
       baseDelayMs: 1,
       maxDelayMs: 5,
       action: 'test',
+      shouldRetry: () => true,
     });
     expect(result).toBe('ok');
     expect(fn).toHaveBeenCalledTimes(2);
@@ -96,6 +97,7 @@ describe('withRetry', () => {
         baseDelayMs: 1,
         maxDelayMs: 5,
         action: 'test',
+        shouldRetry: () => true,
       }),
     ).rejects.toThrow('persistent');
 

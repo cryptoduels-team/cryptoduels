@@ -1,5 +1,5 @@
 ---
-# Verified: 2026-08-18 — viem 2.55.18 (latest, project pin 2.55.11), wagmi ^2 (project, latest v3 3.7.6), tanto-widget 0.0.5 (project matches latest). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
+# Verified: 2026-08-26 — viem 2.55.19 (latest, project pin ^2.55.18), wagmi ^2 (project, latest v3 3.7.6), tanto-widget 0.0.5 (project matches latest). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
 name: game-result-verification
 description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v3 + viem), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
@@ -15,6 +15,7 @@ auto_invoke:
   - "página /verify para verificar duelos"
   - "polling fallback para eventos on-chain"
   - "getContractEvents para historial de duelos"
+  - "testing WS security"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:

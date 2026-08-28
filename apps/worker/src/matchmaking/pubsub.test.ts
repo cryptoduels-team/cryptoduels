@@ -10,7 +10,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RedisPubSub } from '../lib/pubsub.js';
+import { RedisPubSub } from '../infra/pubsub.js';
 import { logger } from '../logger.js';
 
 // ── Shared fixtures ──────────────────────────────────────────────────────
@@ -138,7 +138,6 @@ describe('PubSub — degraded mode (fail-closed)', () => {
     on: ReturnType<typeof vi.fn>;
   };
   let loggerWarn: ReturnType<typeof vi.fn>;
-  let loggerError: ReturnType<typeof vi.fn>;
   let pubsub: RedisPubSub;
 
   beforeEach(() => {
@@ -156,7 +155,6 @@ describe('PubSub — degraded mode (fail-closed)', () => {
     };
 
     loggerWarn = vi.spyOn(logger, 'warn').mockReturnValue();
-    loggerError = vi.spyOn(logger, 'error').mockReturnValue();
 
     // DESIRED: accept { instanceId } to enter degraded-only state when subscribe fails
     pubsub = new RedisPubSub({ publish: vi.fn().mockResolvedValue(1) } as any, mockSub as any, {
@@ -168,8 +166,8 @@ describe('PubSub — degraded mode (fail-closed)', () => {
     pubsub.destroy();
   });
 
-  // PS.4: degraded mode — publish does not throw, logs warning
-  it('PS.4: degraded mode — publish does not throw, logs warning', async () => {
+  // PS.4: degraded mode — publish does not throw, enters degraded state
+  it('PS.4: degraded mode — publish does not throw, enters degraded state', async () => {
     // subscribe rejects → enters degraded
     const handler = vi.fn();
     pubsub.subscribe(CHANNEL, handler);
@@ -177,8 +175,8 @@ describe('PubSub — degraded mode (fail-closed)', () => {
     // publish in degraded mode must NOT throw
     await expect(pubsub.publish(CHANNEL, { type: 'test' })).resolves.not.toThrow();
 
-    // Should log a degradation warning
-    expect(loggerError).toHaveBeenCalled();
+    // Should be in degraded state after publish
+    expect(pubsub.isDegraded()).toBe(true);
   });
 
   // PS.5: reconnect restores active mode

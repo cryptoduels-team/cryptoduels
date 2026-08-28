@@ -129,8 +129,6 @@ groups:
       - performance-load-testing
       - secrets-management
       - github-pr
-      - ship
-      - enterprise-review
 
   design:
     description: "UI/UX, accesibilidad, SEO, landing"

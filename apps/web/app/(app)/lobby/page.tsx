@@ -1,6 +1,6 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
-import getQueryClient from '@/lib/get-query-client';
+import getQueryClient from '@/shared/lib/get-query-client';
 import { LobbyContent } from '@/lobby/ui/LobbyContent';
 import { StatsBar } from '@/lobby/ui/StatsBar';
 

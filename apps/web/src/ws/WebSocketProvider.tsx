@@ -9,7 +9,7 @@ import type {
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, use, useEffect, useReducer, useRef } from 'react';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
-import { queryKeys } from '@/lib/query-keys';
+import { queryKeys } from '@/shared/lib/query-keys';
 import { toast } from '@/shared/lib/toast';
 import { useWebSocket, type WsConnectionState } from '@/ws/hooks/useWebSocket';
 import { wsLog } from '@/ws/lib/ws-log';
