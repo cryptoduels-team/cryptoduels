@@ -103,6 +103,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             runtime overhead in dev paint. */}
         {process.env.NODE_ENV === 'development' && (
           // react-doctor-disable-next-line react-doctor/nextjs-no-native-script,react-doctor/rendering-script-defer-async,react-doctor/no-undeferred-third-party
+          // eslint-disable-next-line @next/next/no-sync-scripts -- dev-only react-scan overlay; rationale in the comment block above
           <script
             src="https://unpkg.com/react-scan/dist/auto.global.js"
             crossOrigin="anonymous"
