@@ -7,8 +7,8 @@ rules:
   - id: game-result-verification/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.49.0"
-    description: "viem ^2.49.0 — getContractEvents typing requerido"
+    expect: "viem@^2.55.18"
+    description: "viem ^2.55.18 — getContractEvents typing requerido"
     severity: error
 
   - id: game-result-verification/wagmi-version

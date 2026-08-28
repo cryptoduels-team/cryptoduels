@@ -1,8 +1,8 @@
 ---
 name: ronin-waypoint-integration
 description: >-
-   Ronin Stash (Waypoint → Stash migration) integration via Privy.
-   tanto-widget setup, Stash migration deadline (Sep 16 2026), JWT Validation
+Ronin Stash (Waypoint → Stash migration) integration via Privy.
+    tanto-widget setup, Stash migration deadline (Sep 30 2026), JWT Validation
    (JWKS 6-week rotation + migration to Privy keyset), Gas Sponsoring,
    Fiat On-Ramp, Headless SDK delegation, multi-injected provider config.
    Legacy: Waypoint→Stash, tanto-wagmi/tanto-connect deprecations,
@@ -31,15 +31,15 @@ metadata:
       - "**/*privy*"
       - "**/*tanto*"
     priority: 75
-    verified: "2026-08-18"
-    last_refresh: "2026-08-18"
+    verified: "2026-08-26"
+    last_refresh: "2026-08-26"
 ---
 
-> **Verificado 2026-08-18** (refresh trimestral deep `web3`).
+> **Verificado 2026-08-26** (refresh trimestral deep `web3`).
 > **CRITICAL: Ronin Waypoint → Ronin Stash (Privy) deprecation.**
-> Waypoint fue reemplazado por Ronin Stash, powered by Privy. Deadline: **16 September 2026** — después de esta fecha los tokens NFTs y tokens de Waypoint serán Perdidos para siempre — los usuarios deberán migrar a Stash o seed phrase wallets. ([announcement](https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash))
+> Waypoint fue reemplazado por Ronin Stash, powered by Privy. Deadline: **30 September 2026** — después de esta fecha los tokens NFTs y tokens de Waypoint serán Perdidos para siempre — los usuarios deberán migrar a Stash o seed phrase wallets. ([announcement](https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash), [deadline extension](https://x.com/TheRoninRadio/status/2091194686388232668))
 > Referencia Privy: ([docs](https://docs.privy.io/wallets/global-wallets/overview)).
-> tanto-widget **0.0.6** published on GitHub (fix Saigon chainId) — **not yet on NPM** as of 2026-08-18. Proyecto tiene `^0.0.5`. ([release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6)), ([NPM latest](https://www.npmjs.com/package/@sky-mavis/tanto-widget)).
+> tanto-widget **0.0.6** published on GitHub (fix Saigon chainId) — **not yet on NPM** as of 2026-08-26. Proyecto tiene `^0.0.5`. ([release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6)), ([NPM latest](https://www.npmjs.com/package/@sky-mavis/tanto-widget)).
 > tanto-wagmi **0.0.11** — **DEPRECATED on NPM** ("Package no longer supported by Sky Mavis"), ([NPM](https://www.npmjs.com/package/@sky-mavis/tanto-wagmi)). tanto-connect **0.0.22** — **deprecated**, ([release note](https://github.com/skymavis/tanto-kit/releases/tag/tanto-connect%2F0.0.22)). viem **2.55.13** ([releases](https://github.com/wevm/viem/releases)). wagmi **2.x** (proyecto — v3 breaking: `useAccount`→`useConnection`, migración pendiente). Ronin Account — documentación será deprecada pronto, ([overview](https://docs.skymavis.com/mavis/ronin-account/overview)).
 
 ## Context Economy
@@ -50,11 +50,11 @@ metadata:
 
 ## 0. ⚠️ Migration Alert — Waypoint → Ronin Stash
 
-> **CRITICAL**: Ronin Waypoint fue oficialmente reemplazado por **Ronin Stash** (Powered by Privy). Debe planificar la migración antes del **16 de septiembre 2026**.
+> **CRITICAL**: Ronin Waypoint fue oficialmente reemplazado por **Ronin Stash** (Powered by Privy). Debe planificar la migración antes del **30 de septiembre 2026**.
 >
 > - **Migration portal**: https://wallet.roninchain.com/app/migrating
 > - **Privy docs**: https://docs.privy.io/wallets/global-wallets/overview
-> - **Announcement**: https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash
+> - **Announcement**: https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash ([deadline extension](https://x.com/TheRoninRadio/status/2091194686388232668))
 >
 > **Impacto en CryptoDuels:**
 > - `@sky-mavis/tanto-widget` puede necesitar actualizar su provider interno (Privy)
@@ -354,8 +354,8 @@ Stack: OP Stack (Optimism + Conduit + EigenDA). ~10h de downtime durante la migr
 
 | Gotcha | Impacto | Mitigación |
 |--------|---------|-----------|
-| Waypoint → Stash/Privy deprecation | 16 Sep 2026 deadline — cambios en JWKS, auth flow, tanto-widget provider | Monitorizar docs.skyymavis.com y blog.roninchain.com. Planificar migración. |
-| Migration portal deadline | 16 Sep 2026 — sin migración, usuarios pierden acceso a activos | Notificar usuarios. Mostrar enlace a [wallet.roninchain.com/app/migrating](https://wallet.roninchain.com/app/migrating) |
+| Waypoint → Stash/Privy deprecation | 30 Sep 2026 deadline — cambios en JWKS, auth flow, tanto-widget provider | Monitorizar docs.skyymavis.com y blog.roninchain.com. Planificar migración. |
+| Migration portal deadline | 30 Sep 2026 — sin migración, usuarios pierden acceso a activos | Notificar usuarios. Mostrar enlace a [wallet.roninchain.com/app/migrating](https://wallet.roninchain.com/app/migrating) |
 | Skynet RPC en sunset | `http()` sin URL usa Skynet → puede fallar | Siempre pasar `transports` con URL tercero |
 | Trial Mode limit silencioso | Usuario 201 → error genérico | Monitorear Console; mostrar mensaje "beta capacity" |
 | Stash address ≠ Ronin Wallet address | Misma cuenta, 2 addresses diferentes | Usar address del connector activo |
@@ -388,7 +388,7 @@ Stack: OP Stack (Optimism + Conduit + EigenDA). ~10h de downtime durante la migr
 | `createDuel` via Stash/Waypoint user | Arquitectura incorrecta | Operador backend envía; usuario solo deposita/retira |
 | `@sky-mavis/tanto-connect` para proyectos nuevos | **DEPRECATED** (0.0.22) + `@sky-mavis/tanto-wagmi` **DEPRECATED** (NPM) | `@sky-mavis/tanto-widget` |
 | Fiat on-ramp sin wallet conectada | Sin address destino | Gate tras dirección conectada |
-| Ignorar migración Waypoint→Stash | Deadline 16 Sep 2026 — usuarios pierden acceso | Monitorizar y migrar antes del deadline |
+| Ignorar migración Waypoint→Stash | Deadline 30 Sep 2026 — usuarios pierden acceso | Monitorizar y migrar antes del deadline |
 
 ## 15. tanto-wagmi: DEPRECATED — Legacy Only ⚠️
 
