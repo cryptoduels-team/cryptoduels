@@ -40,7 +40,7 @@ export default function AccessibilityPage() {
               {' '}
               nuestro GitHub{' '}
             </a>
-            abriendo un issue con la etiqueta "accessibility".
+            abriendo un issue con la etiqueta &quot;accessibility&quot;.
           </p>
         </div>
       </div>

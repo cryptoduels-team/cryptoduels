@@ -240,7 +240,7 @@ export function useWebSocket({
         circuitRef.current = 'closed';
         setState('connected');
         flushQueue(ws);
-        // useEffectEvent — stable across renders, not a hook
+        // eslint-disable-next-line react-hooks/rules-of-hooks -- Effect Event invoked from a native WS handler registered inside the connect effect (sanctioned escape hatch per React docs)
         onMessageEvent(serverMsg);
         return;
       }
@@ -251,7 +251,7 @@ export function useWebSocket({
         setState('disconnected');
         return;
       }
-      // useEffectEvent — stable across renders, not a hook
+      // eslint-disable-next-line react-hooks/rules-of-hooks -- Effect Event invoked from a native WS handler registered inside the connect effect (sanctioned escape hatch per React docs)
       onMessageEvent(serverMsg);
     };
 
@@ -369,8 +369,8 @@ export function useWebSocket({
       sendRef.current({ type: 'ping' });
     }, WS_KEEPALIVE_INTERVAL_MS);
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps — sendRef intentionally stable
-  }, [state, sendRef.current]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sendRef is a deliberately stable ref; the interval must not re-arm on identity changes
+  }, [state]);
 
   useEffect(() => {
     const onVisibilityChange = () => {

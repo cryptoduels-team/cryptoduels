@@ -10,7 +10,6 @@
  * mockRefetchAllowance) that are declared at the top of each test file.
  */
 
-// eslint-disable-next-line unused-imports/no-unused-vars
 import { encodeAbiParameters, encodeEventTopics } from 'viem';
 import { vi } from 'vitest';
 
