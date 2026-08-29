@@ -2,42 +2,22 @@ import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 /**
- * Dev tooling (Agentation feedback widget, TanStack Query devtools) is not part
- * of the audited product surface. Agentation mounts lazily and lives in shadow
- * DOM, so we wait for it and remove it (traversing shadow roots) to keep the
- * scan deterministic and scoped to the product.
+ * TanStack Query devtools are dev-only UI, not part of the audited product
+ * surface. react-scan and Agentation are already gated off for E2E runs via
+ * NEXT_PUBLIC_E2E (see apps/web/app/layout.tsx), so only the query devtools
+ * container needs explicit removal here.
  */
 async function stripDevTooling(page: import('@playwright/test').Page): Promise<void> {
-  await page
-    .waitForFunction(() => document.querySelector('a[href*="agentation.com"]') !== null, undefined, { timeout: 5000 })
-    .catch(() => null);
-
   await page.evaluate(() => {
-    const findLinks = (root: Document | ShadowRoot): Element[] => {
-      const found: Element[] = Array.from(root.querySelectorAll('a[href*="agentation.com"]'));
-      for (const el of root.querySelectorAll('*')) {
-        const shadow = (el as HTMLElement).shadowRoot;
-        if (shadow) found.push(...findLinks(shadow));
-      }
-      return found;
-    };
-    const topOf = (el: Element): Element => {
-      let current: Element = el;
-      for (;;) {
-        const parent = current.parentElement ?? (current.getRootNode() as ShadowRoot).host ?? null;
-        if (!parent || parent === document.body || parent === document.documentElement) return current;
-        current = parent;
-      }
-    };
-    const roots = new Set<Element>();
-    for (const link of findLinks(document)) roots.add(topOf(link));
-    roots.forEach((root) => root.remove());
     document.querySelectorAll('.tsqd-parent-container').forEach((el) => el.remove());
   });
 }
 
 test.describe('Accessibility — landing', () => {
   test.beforeEach(async ({ page }) => {
+    // GSAP/Framer entrance tweens freeze mid-flight mid-scan; the reduced-motion
+    // path renders the settled state (HeroReveal already honors it).
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
   });
 
@@ -61,6 +41,7 @@ test.describe('Accessibility — landing', () => {
 
 test.describe('Accessibility — lobby', () => {
   test.beforeEach(async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/lobby');
   });
 

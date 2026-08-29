@@ -234,7 +234,9 @@
   --popover: var(--background-surface);
   --popover-foreground: var(--text-primary);
   --primary: var(--accent);
-  --primary-foreground: #ffffff;
+  /* White over the emerald accent fails WCAG AA for small text (2.54:1);
+     near-black over the same accent is 7.4:1. */
+  --primary-foreground: #0a0a0a;
   --secondary: var(--background-elevated);
   --secondary-foreground: var(--text-primary);
   --muted: var(--background-subtle);
