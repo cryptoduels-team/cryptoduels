@@ -107,7 +107,18 @@ If the command is not found, install it globally with **pnpm** (CryptoDuels rule
 pnpm add -g expect-cli
 ```
 
+If `expect-cli --version` fails with `ERR_MODULE_NOT_FOUND: Cannot find package 'react'` (pnpm global strict layout breaks ink-link→react peer): reinstall with `pnpm add -g expect-cli --config.node-linker=hoisted` and verify again.
+
 Then confirm installation succeeded by re-running `expect-cli --version`. Do not proceed until the command resolves.
+
+## Runtime notes (expect-cli 0.1.3, verified 2026-08-29, Windows)
+
+- Flow flags live under the `tui` subcommand in 0.1.3: `expect-cli tui -m "<instruction>" -a opencode -y -u <url> --browser-mode headless --timeout <ms>` (root-level `-m` is rejected).
+- `-a opencode` requires the NATIVE `opencode.exe` on PATH: npm `.cmd/.ps1` shims hit expect-cli's hardcoded 10s version-check timeout (Node 22 blocks .cmd spawn). Permanent fix applied 2026-08-29: user PATH includes `C:\Users\chris\AppData\Roaming\npm\node_modules\opencode-ai\bin`.
+- Agent list also includes `pi`. No persistent agent pin exists in 0.1.3 — ALWAYS pass `-a opencode` (auto-detect picks claude when claude/codex/gemini are on PATH).
+- OpenCode must be authenticated (`opencode auth list` non-empty) and support `opencode acp`.
+- `expect-cli init` sets up the Expect MCP server — do NOT run it when MCP integration is not wanted.
+- Validated end-to-end 2026-08-29: ACP session with OpenCode, adversarial steps, structured ASSERTION_FAILED evidence, a11y + performance audits.
 
 ## The Command
 

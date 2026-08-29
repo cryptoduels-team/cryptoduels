@@ -767,6 +767,7 @@ Estructura fija de 5 secciones antes de Fase Final (ver `references/narrative-ex
 3. **Qué se arregló**: ejemplos concretos — antes vs ahora, qué findings se encontraron, qué impacto tenía.
 4. **Cómo se verificó**: tests pasando (N/N), Semgrep 0 findings, pnpm audit 0, quality gates, judgment-day APPROVED si aplica.
 5. **Fuentes consultadas**: Context7, web (URL concreto), skills cargadas.
+6. **expect-cli (browser adversarial, opcional)**: si el PR toca `apps/web/**` y hay dev server o preview URL disponible, un actor fresh ejecutó `expect-cli tui -m "<instrucción desde el diff>" -a opencode -y -u <url> --browser-mode headless --timeout 600000`. Sus hallazgos (bloques `ASSERTION_FAILED` con `category/domain/expected/actual/evidence/repro/next-agent-prompt`) entran como evidencia aquí: expect-cli NUNCA autoriza PASS ni sustituye a las lentes nativas. Si no hay servidor/preview o el binario no está → `expect unavailable → no block` y continuar (evidence opcional, no gate).
 
 La narrativa es un relato, no un listado técnico. Si el director puede leerla y explicársela a otro humano, cumple su propósito. Ver tabla diferenciación con dashboard en `references/narrative-example.md`.
 
