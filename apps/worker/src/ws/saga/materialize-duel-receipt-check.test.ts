@@ -129,4 +129,14 @@ describe('D5 — receipt-check module extraction', () => {
       || /import.*\bcheckReceipt\b.*from.*['"]\.\/receipt-check/.test(src);
     expect(hasDirectImport, 'create-duel-saga.ts must NOT import checkReceipt directly').toBe(false);
   });
+
+  it('D5.3 — build-saga-deps receiptCheck RETHROWS RPC errors (trust-chain, never returns null)', () => {
+    // JD finding A6: a `return null` inside the catch made the saga compensate
+    // with unknown on-chain state. The trust-chain contract requires the error
+    // to propagate to checkReceiptBeforeCompensate, which skips compensation.
+    const src = readSource('build-saga-deps.ts');
+    const catchBlock = src.slice(src.indexOf('receiptCheck: async'), src.indexOf('onReceiptSuccess:'));
+    expect(catchBlock).toContain('throw');
+    expect(catchBlock).not.toMatch(/catch\s*(\([^)]*\))?\s*\{\s*[\s\S]*?return\s+null/);
+  });
 });

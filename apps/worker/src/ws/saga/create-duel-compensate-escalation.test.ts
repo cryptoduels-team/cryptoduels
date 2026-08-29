@@ -188,15 +188,10 @@ describe('D4.3 — bus emit throw does NOT break compensate', () => {
 
   it('D4.3 — compensate completes even if compensation-specific bus.emit throws', async () => {
     const queue = new MatchmakingQueue();
-    let emitCallCount = 0;
-    const busEmit = vi.fn().mockImplementation((_event: string, _payload: unknown) => {
-      emitCallCount++;
-      // If the CompensationEscalation emit is added (D4.1 fix), it should
-      // be wrapped in try/catch.  The first call (if any from clearDuelWithRetry)
-      // succeeds; the second (if from compensate) might throw.
-      // Since D4.1 hasn't been fixed yet, emitCallCount === 0 in current code.
-      // This test verifies compensate completes regardless.
-      if (emitCallCount >= 2) {
+    const busEmit = vi.fn().mockImplementation((event: string, _payload: unknown) => {
+      // The compensation-specific emit fails — compensate must swallow it
+      // (D4.3) and leave the saga free to emit the root-error escalation.
+      if (event === 'CompensationEscalation') {
         throw new Error('bus unreachable during CompensationEscalation emit');
       }
     });
@@ -226,6 +221,6 @@ describe('D4.3 — bus emit throw does NOT break compensate', () => {
         deps as never,
         new Error('boom'),
       ),
-    ).resolves.toEqual({ p1Cleared: true, p2Cleared: true });
+    ).resolves.toEqual({ p1Cleared: true, p2Cleared: true, escalated: false });
   });
 });

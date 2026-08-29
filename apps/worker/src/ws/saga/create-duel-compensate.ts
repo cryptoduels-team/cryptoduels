@@ -84,7 +84,7 @@ export async function compensate(
     tierId: number,
     deps: Readonly<SagaDeps>,
     error: unknown,
-  ): Promise<{ p1Cleared: boolean; p2Cleared: boolean }> {
+  ): Promise<{ p1Cleared: boolean; p2Cleared: boolean; escalated: boolean }> {
     const { player1, player2 } = match;
     const errors: Array<{ step: string; error: string }> = [];
 
@@ -96,6 +96,7 @@ export async function compensate(
     // per player—either the detailed error msg or 'exhausted retries'.
     let p1Cleared = false;
     let p2Cleared = false;
+    let escalated = false;
     try {
       p1Cleared = await clearDuelWithRetry(player1, deps.matchmaking, deps.bus);
     } catch (err) {
@@ -193,6 +194,9 @@ export async function compensate(
           step: 'compensate',
           errors: notifyOrRequeueErrors,
         });
+        // Mark only after a successful emit: if the bus is down, the saga
+        // catch-all must still be free to emit the root-error escalation.
+        escalated = true;
       } catch {
         /* best-effort — bus errors must not propagate */
       }
@@ -205,5 +209,5 @@ export async function compensate(
     p1Requeued: r1.success,
     p2Requeued: r2.success,
   });
-  return { p1Cleared, p2Cleared };
+  return { p1Cleared, p2Cleared, escalated };
 }

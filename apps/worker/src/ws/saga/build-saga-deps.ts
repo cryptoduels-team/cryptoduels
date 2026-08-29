@@ -71,10 +71,12 @@ export function buildSagaDeps(opts: BuildSagaDepsOptions): SagaDeps {
         return receipt.status === 'success'
           ? { status: 'success' as const }
           : { status: 'failure' as const };
-      } catch {
-        // RPC unavailable — trust-chain: saga must NOT compensate (Decision #3)
+      } catch (err) {
+        // RPC unavailable — trust-chain: saga must NOT compensate (Decision #3).
+        // Rethrow (never resolve to null): a null result would be read as
+        // "not success" and the saga would compensate with unknown on-chain state.
         logger.error('saga:receipt_check_rpc_error', { txHash });
-        return null;
+        throw err;
       }
     },
     // On receipt success, materialize the duel immediately by parsing the

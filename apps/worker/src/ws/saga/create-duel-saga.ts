@@ -351,10 +351,10 @@ export async function createDuelSaga(
   logger.error('saga:duel:failed', { player1, player2, error: ctx.error });
   const result = await sagaCompensate(match, gameType, tierId, deps, ctx.error);
   // D4.2: saga catch-all emits CompensationEscalation with root error.
-  // Only emit if compensate succeeded for both players (clearDuel ok, notifyPlayers ok) —
-  // in that case clearDuelWithRetry did NOT emit, so we must.
-  // If compensate had clearDuel failures, clearDuelWithRetry already emitted.
-  if (result.p1Cleared && result.p2Cleared && ctx.error) {
+  // Emit ONLY when the compensation produced no prior escalation of its own
+  // (clearDuelWithRetry and the partial-failure path already emitted) —
+  // otherwise the same saga failure would trigger duplicate escalations.
+  if (result.p1Cleared && result.p2Cleared && !result.escalated && ctx.error) {
     try {
       deps.bus?.emit('CompensationEscalation', {
         player: player1,
