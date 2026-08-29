@@ -114,11 +114,13 @@ describe('D5 — receipt-check module extraction', () => {
     expect(typeof receiptRetryShouldRetry).toBe('function');
   });
 
-  it('D5.2a — build-saga-deps.ts imports checkReceipt from receipt-check.ts', () => {
+  it('D5.2a — build-saga-deps.ts receiptCheck is self-contained (bounded waitForTransactionReceipt, no dead imports)', () => {
     const src = readSource('build-saga-deps.ts');
-    const hasImport = /import.*checkReceipt.*from.*['"]\.\.\/receipt-check/.test(src)
-      || /import.*checkReceipt.*from.*['"]\.\/receipt-check/.test(src);
-    expect(hasImport, 'build-saga-deps.ts must import from receipt-check.ts').toBe(true);
+    // The receiptCheck closure uses waitForTransactionReceipt with a 15s bound.
+    // The standalone checkReceipt (no built-in timeout) is NOT imported here —
+    // a dead import would violate clean-code (removed after design evolution).
+    expect(src).toContain('waitForTransactionReceipt');
+    expect(/import.*\bcheckReceipt\b.*from.*['"]\.\/receipt-check/.test(src)).toBe(false);
   });
 
   it('D5.2b — create-duel-saga.ts does NOT import checkReceipt directly (uses deps.receiptCheck)', () => {

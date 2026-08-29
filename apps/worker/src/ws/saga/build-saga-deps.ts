@@ -14,7 +14,6 @@ import { restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
 import type { HandlerDeps } from '../handlers.js';
 import type { SagaDeps } from '../saga/create-duel-saga.js';
 import { buildOnReceiptSuccess } from '../saga/materialize-duel-from-receipt.js';
-import { checkReceipt } from './receipt-check.js';
 import type { AuthenticatedWebSocket } from '../types.js';
 
 export interface BuildSagaDepsOptions {
