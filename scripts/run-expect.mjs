@@ -29,8 +29,10 @@ const status = (msg) => process.stdout.write(`[run-expect] ${msg}\n`);
 function isUp(port) {
   return new Promise((resolve) => {
     const s = createConnection(port, "127.0.0.1");
-    s.once("connect", () => (s.destroy(), resolve(true)));
-    s.once("error", () => resolve(false));
+    const done = (up) => { s.destroy(); resolve(up); };
+    s.setTimeout(2000, () => done(false));
+    s.once("connect", () => done(true));
+    s.once("error", () => done(false));
   });
 }
 
@@ -50,10 +52,15 @@ function run(cmd, args, { inherit = true } = {}) {
   // Local developer tool: argv comes from the operator's own shell (same trust
   // boundary), winQuote() double-quotes every metacharacter, and shell:true is
   // required on win32 because Node 22 refuses to spawn .cmd shims (EINVAL).
-  const line = [cmd, ...args.map(winQuote)].join(" ");
-  // nosemgrep:javascript.lang.security.detect-child-process.detect-child-process — justified above
-  const child = spawn(line, { shell: isWin, stdio: inherit ? "inherit" : "ignore" });
-  return child;
+  const stdio = inherit ? "inherit" : "ignore";
+  if (isWin) {
+    // nosemgrep:javascript.lang.security.detect-child-process.detect-child-process — justified above
+    const line = [cmd, ...args.map(winQuote)].join(" ");
+    return spawn(line, { shell: true, stdio });
+  }
+  // POSIX: pass argv as an array (no shell, no quoting); detached gives the
+  // child its own process group so killTree targets the child, never us.
+  return spawn(cmd, args, { stdio, detached: true });
 }
 
 function killTree(child) {
