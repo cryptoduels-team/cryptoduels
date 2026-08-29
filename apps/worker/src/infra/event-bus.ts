@@ -102,6 +102,7 @@ export interface DomainEvents {
     player: `0x${string}`;
     error: string;
     step: string;
+    errors?: Array<{ step: string; error: string }>;
   };
 
   /** VRF callback timed out for a duel — detected by VrfTimeoutMonitor */

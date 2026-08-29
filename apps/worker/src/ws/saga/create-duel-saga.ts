@@ -32,6 +32,7 @@ import type { DLQStore } from './dlq.js';
 import { DLQ_KEY, enqueueDLQ } from './dlq.js';
 import { createSagaEngine, type SagaContext, type SagaStep } from './saga-step.js';
 import { compensate as sagaCompensate } from './create-duel-compensate.js';
+import { checkReceipt } from './receipt-check.js';
 
 // ── Circuit breaker for createDuel on-chain calls ────────────────────
 
@@ -349,11 +350,23 @@ export async function createDuelSaga(
 
   // Compensate as usual (pre-resolve failures)
   logger.error('saga:duel:failed', { player1, player2, error: ctx.error });
-  try {
-    await sagaCompensate(match, gameType, tierId, deps, ctx.error);
-  } catch (compErr) {
-    logger.error('saga:compensate:failed', {
-      player1, player2, error: errorMsg(compErr),
-    });
+  const result = await sagaCompensate(match, gameType, tierId, deps, ctx.error);
+  // D4.2: saga catch-all emits CompensationEscalation with root error.
+  // Only emit if compensate succeeded for both players (clearDuel ok, notifyPlayers ok) —
+  // in that case clearDuelWithRetry did NOT emit, so we must.
+  // If compensate had clearDuel failures, clearDuelWithRetry already emitted.
+  if (result.p1Cleared && result.p2Cleared && ctx.error) {
+    try {
+      deps.bus?.emit('CompensationEscalation', {
+        player: player1,
+        error: ctx.error ?? 'unknown',
+        step: 'createDuel_failed',
+      });
+      deps.bus?.emit('CompensationEscalation', {
+        player: player2,
+        error: ctx.error ?? 'unknown',
+        step: 'createDuel_failed',
+      });
+    } catch { /* best-effort — bus errors must not propagate */ }
   }
 }

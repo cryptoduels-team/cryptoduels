@@ -84,7 +84,7 @@ export async function compensate(
     tierId: number,
     deps: Readonly<SagaDeps>,
     error: unknown,
-  ): Promise<void> {
+  ): Promise<{ p1Cleared: boolean; p2Cleared: boolean }> {
     const { player1, player2 } = match;
     const errors: Array<{ step: string; error: string }> = [];
 
@@ -95,22 +95,24 @@ export async function compensate(
     // WS-SAGA-CONSTITUTION). Error entries are deduplicated: only one
     // per player—either the detailed error msg or 'exhausted retries'.
     let p1Cleared = false;
+    let p2Cleared = false;
     try {
       p1Cleared = await clearDuelWithRetry(player1, deps.matchmaking, deps.bus);
     } catch (err) {
+      logger.error('saga:compensate:clearDuel_p1_unexpected', {
+        address: player1, error: errorMsg(err),
+      });
       errors.push({ step: 'clearDuel:p1', error: errorMsg(err) });
     }
-    if (!p1Cleared) {
-      // Dedupe: only push if no error was already recorded.
-      if (!errors.some((e) => e.step === 'clearDuel:p1')) {
-        errors.push({ step: 'clearDuel:p1', error: 'exhausted retries' });
-      }
-    }
-    let p2Cleared = false;
     try {
       p2Cleared = await clearDuelWithRetry(player2, deps.matchmaking, deps.bus);
     } catch (err) {
       errors.push({ step: 'clearDuel:p2', error: errorMsg(err) });
+    }
+    if (!p1Cleared) {
+      if (!errors.some((e) => e.step === 'clearDuel:p1')) {
+        errors.push({ step: 'clearDuel:p1', error: 'exhausted retries' });
+      }
     }
     if (!p2Cleared) {
       if (!errors.some((e) => e.step === 'clearDuel:p2')) {
@@ -179,7 +181,24 @@ export async function compensate(
   }
 
   if (errors.length > 0) {
-    logger.error('saga:compensate:partial_failure', { player1, player2, errors });
+    const notifyOrRequeueErrors = errors.filter(e => e.step === 'notify' || e.step.startsWith('requeue'));
+    if (notifyOrRequeueErrors.length > 0) {
+      logger.error('saga:compensate:partial_failure', { player1, player2, errors });
+      // D4: emit CompensationEscalation with accumulated errors (notify/requeue failures)
+      try {
+        deps.bus?.emit('CompensationEscalation', {
+          player: player1,
+          error: 'compensation partial failure',
+          step: 'compensate',
+          errors: notifyOrRequeueErrors,
+        });
+      } catch {
+        /* best-effort — bus errors must not propagate */
+      }
+    } else {
+      // clearDuel failure only — log but do NOT emit (clearDuelWithRetry already emitted)
+      logger.error('saga:compensate:partial_failure', { player1, player2, errors });
+    }
   }
 
   logger.info('saga:compensated', {
@@ -188,4 +207,5 @@ export async function compensate(
     p1Requeued: r1.success,
     p2Requeued: r2.success,
   });
+  return { p1Cleared, p2Cleared };
 }
