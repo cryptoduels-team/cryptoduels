@@ -181,10 +181,11 @@ export async function compensate(
   }
 
   if (errors.length > 0) {
-    const notifyOrRequeueErrors = errors.filter(e => e.step === 'notify' || e.step.startsWith('requeue'));
+    logger.error('saga:compensate:partial_failure', { player1, player2, errors });
+    // D4: escalate notify/requeue failures (clearDuel failures already
+    // emit from clearDuelWithRetry — emitting again would double-count).
+    const notifyOrRequeueErrors = errors.filter((e) => e.step === 'notify' || e.step.startsWith('requeue'));
     if (notifyOrRequeueErrors.length > 0) {
-      logger.error('saga:compensate:partial_failure', { player1, player2, errors });
-      // D4: emit CompensationEscalation with accumulated errors (notify/requeue failures)
       try {
         deps.bus?.emit('CompensationEscalation', {
           player: player1,
@@ -195,9 +196,6 @@ export async function compensate(
       } catch {
         /* best-effort — bus errors must not propagate */
       }
-    } else {
-      // clearDuel failure only — log but do NOT emit (clearDuelWithRetry already emitted)
-      logger.error('saga:compensate:partial_failure', { player1, player2, errors });
     }
   }
 

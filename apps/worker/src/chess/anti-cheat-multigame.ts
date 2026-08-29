@@ -52,13 +52,14 @@ export class AntiCheatStore implements AntiCheatStoreContract {
       }
       await this.redis.expire(this.key(addr), SCORE_TTL_SECONDS);
     } catch {
-      // D1.4: degrade gracefully â€” frozen scores
+      // D1.4: degrade gracefully — frozen scores
     }
   }
 
   async get(wallet: `0x${string}`): Promise<AntiCheatScore> {
+    const addr = wallet.toLowerCase();
     try {
-      const fields = await this.redis.hgetall(this.key(wallet.toLowerCase()));
+      const fields = await this.redis.hgetall(this.key(addr));
       if (!fields || Object.keys(fields).length === 0) {
         return { total: 0, suspectCount: 0, normalCount: 0 };
       }
@@ -68,13 +69,15 @@ export class AntiCheatStore implements AntiCheatStoreContract {
         normalCount: Number(fields.normalCount) || 0,
         lastDecay: Number(fields.lastDecay) || 0,
       };
+      const preTotal = entry.total;
       applyDecay(entry);
-      await this.redis.hset(this.key(wallet.toLowerCase()), {
-        total: String(entry.total),
-        suspectCount: String(entry.suspectCount),
-        normalCount: String(entry.normalCount),
-        lastDecay: String(entry.lastDecay),
-      });
+      if (entry.total !== preTotal) {
+        // Persist decay atomically: hincrby delta cannot lose concurrent
+        // hincrby updates from other workers (an absolute hset would).
+        const delta = Math.round(entry.total) - Math.round(preTotal);
+        await this.redis.hincrby(this.key(addr), 'total', delta);
+        await this.redis.hset(this.key(addr), 'lastDecay', String(entry.lastDecay));
+      }
       return { total: entry.total, suspectCount: entry.suspectCount, normalCount: entry.normalCount };
     } catch {
       return { total: 0, suspectCount: 0, normalCount: 0 };
@@ -95,7 +98,7 @@ export class AntiCheatStore implements AntiCheatStoreContract {
 export class InMemoryAntiCheatStore implements AntiCheatStoreContract {
   private readonly store: Record<string, ScoreEntry> = {};
 
-async update(wallet: `0x${string}`, delta: number): Promise<void> {
+  async update(wallet: `0x${string}`, delta: number): Promise<void> {
     const addr = wallet.toLowerCase();
     const entry = this.store[addr] ?? { total: 0, suspectCount: 0, normalCount: 0, lastDecay: Date.now() };
     entry.total += delta;
@@ -127,7 +130,7 @@ function applyDecay(entry: ScoreEntry): void {
   }
 }
 
-// â”€â”€ Delegate functions (backward compat) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Delegate functions (backward compat) ─────────────────────────────
 
 const _defaultStore = new InMemoryAntiCheatStore();
 let _store: AntiCheatStoreContract | undefined;

@@ -1,8 +1,8 @@
-﻿/**
- * TDD RED tests â€” fast-path retry on TransactionReceiptNotFoundError.
+/**
+ * TDD RED tests — fast-path retry on TransactionReceiptNotFoundError.
  *
  * Bug: when Saigon dRPC hasn't indexed the tx yet, getTransactionReceipt
- * throws "Transaction receipt with hash ... could not be found." â€” the
+ * throws "Transaction receipt with hash ... could not be found." — the
  * current code catches and returns undefined silently. The human never
  * gets match:found.
  *
@@ -11,7 +11,7 @@
  * number of attempts and backoff (~10s total). Only if ALL attempts fail,
  * return undefined (graceful degradation).
  *
- * These tests are intentionally RED against the current codebase â€”
+ * These tests are intentionally RED against the current codebase —
  * materializeDuelFromReceipt currently calls getTransactionReceipt exactly
  * once (or zero times if the promise rejects before we can inspect).
  *
@@ -29,7 +29,7 @@ import {
 } from './materialize-duel-from-receipt.js';
 import { vaultAbi } from '../../operator/abi.js';
 
-// â”€â”€ Mocks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Mocks ──────────────────────────────────────────────────────────────
 
 vi.mock('../../events/commands/created.js', () => ({
   handleDuelCreated: vi.fn(),
@@ -42,10 +42,10 @@ vi.mock('../../logger.js', () => ({
 // Import the mock so we can count calls
 const { handleDuelCreated } = await import('../../events/commands/created.js');
 
-// â”€â”€ Reusable helpers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Reusable helpers ──────────────────────────────────────────────────â”€
 
 /**
- * TransactionReceiptNotFoundError â€” the exact error viem throws when
+ * TransactionReceiptNotFoundError — the exact error viem throws when
  * getTransactionReceipt cannot find the receipt yet. Matches the prod log.
  */
 function buildReceiptNotFoundError(): Error {
@@ -105,9 +105,9 @@ function buildDecodableReceipt(
   } as never;
 }
 
-// â”€â”€ Timers setup â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Timers setup ──────────────────────────────────────────────────────â”€
 
-describe('materializeDuelFromReceipt â€” retry on receipt not found', () => {
+describe('materializeDuelFromReceipt — retry on receipt not found', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
@@ -117,9 +117,9 @@ describe('materializeDuelFromReceipt â€” retry on receipt not found', () =>
     vi.useRealTimers();
   });
 
-  // â”€â”€ RR1: receipt not found first, then success â†’ retries and succeeds â”€â”€
+  // ── RR1: receipt not found first, then success → retries and succeeds ──
 
-  it('RR1 â€” getTransactionReceipt rejects N times then resolves â†’ retries, succeeds, calls handleDuelCreated', async () => {
+  it('RR1 — getTransactionReceipt rejects N times then resolves → retries, succeeds, calls handleDuelCreated', async () => {
     const fn = vi.fn();
     const goodReceipt = buildDecodableReceipt(
       '0x1a14900000000000000000000000000000000000000000000000000000000000',
@@ -158,9 +158,9 @@ describe('materializeDuelFromReceipt â€” retry on receipt not found', () =>
     expect(handleDuelCreated).toHaveBeenCalledTimes(1);
   });
 
-  // â”€â”€ RR2: receipt never found â†’ all retries exhausted, returns undefined silently â”€â”€
+  // ── RR2: receipt never found → all retries exhausted, returns undefined silently ──
 
-  it('RR2 â€” getTransactionReceipt always rejects â†’ retries maxRetries+1 times, returns undefined, does NOT throw', async () => {
+  it('RR2 — getTransactionReceipt always rejects → retries maxRetries+1 times, returns undefined, does NOT throw', async () => {
     const fn = vi.fn();
     fn.mockRejectedValue(buildReceiptNotFoundError());
 
@@ -189,9 +189,9 @@ describe('materializeDuelFromReceipt â€” retry on receipt not found', () =>
     expect(handleDuelCreated).not.toHaveBeenCalled();
   });
 
-  // â”€â”€ RR3: transient network error also retries, business error does NOT â”€â”€
+  // ── RR3: transient network error also retries, business error does NOT ──
 
-  describe('RR3 â€” shouldRetry distinguishes transient from business errors', () => {
+  describe('RR3 — shouldRetry distinguishes transient from business errors', () => {
     function makeDuelState(): DuelStateManager {
       return {
         hasDuel: vi.fn().mockReturnValue(false),
@@ -209,7 +209,7 @@ describe('materializeDuelFromReceipt â€” retry on receipt not found', () =>
       } as MaterializeDeps;
     }
 
-    it('RR3a â€” transient network error (fetch failed) â†’ retries', async () => {
+    it('RR3a — transient network error (fetch failed) → retries', async () => {
       const fn = vi.fn();
       fn.mockRejectedValueOnce(new Error('fetch failed'));
       fn.mockResolvedValueOnce(
@@ -228,7 +228,7 @@ describe('materializeDuelFromReceipt â€” retry on receipt not found', () =>
       expect(handleDuelCreated).toHaveBeenCalledTimes(1);
     });
 
-    it('RR3b â€” HTTP 429 error â†’ retries', async () => {
+    it('RR3b — HTTP 429 error → retries', async () => {
       const fn = vi.fn();
       fn.mockRejectedValueOnce(new Error('HTTP 429 Too Many Requests'));
       fn.mockResolvedValueOnce(
@@ -246,7 +246,7 @@ describe('materializeDuelFromReceipt â€” retry on receipt not found', () =>
       expect(handleDuelCreated).toHaveBeenCalledTimes(1);
     });
 
-    it('RR3c â€” contract revert error (business logic) â†’ does NOT retry, returns undefined', async () => {
+    it('RR3c — contract revert error (business logic) → does NOT retry, returns undefined', async () => {
       const fn = vi.fn();
       fn.mockRejectedValueOnce(new Error('execution reverted: DUEL_ALREADY_CREATED'));
 
@@ -255,15 +255,15 @@ describe('materializeDuelFromReceipt â€” retry on receipt not found', () =>
       await vi.advanceTimersByTimeAsync(10_000);
       await promise;
 
-      // Called exactly once â€” no retry for business errors
+      // Called exactly once — no retry for business errors
       expect(fn).toHaveBeenCalledTimes(1);
       expect(handleDuelCreated).not.toHaveBeenCalled();
     });
   });
 
-  // â”€â”€ RR4: bounded retries, no infinite loop â”€â”€
+  // ── RR4: bounded retries, no infinite loop ──
 
-  it('RR4 â€” total getTransactionReceipt calls never exceed maxRetries+1', async () => {
+  it('RR4 — total getTransactionReceipt calls never exceed maxRetries+1', async () => {
     const fn = vi.fn();
     fn.mockRejectedValue(buildReceiptNotFoundError());
 
@@ -287,14 +287,14 @@ describe('materializeDuelFromReceipt â€” retry on receipt not found', () =>
     await vi.advanceTimersByTimeAsync(60_000);
     await promise;
 
-    // maxRetries defaults to 3 â†’ 1 initial + 3 retries = 4 total
+    // maxRetries defaults to 3 → 1 initial + 3 retries = 4 total
     expect(fn).toHaveBeenCalledTimes(4);
   });
 
-  // â”€â”€ buildOnReceiptSuccess E2E â”€â”€
+  // ── buildOnReceiptSuccess E2E ──
 
-  describe('buildOnReceiptSuccess â€” retry via builder callback', () => {
-    it('RR5 â€” full builder callback retries and calls handleDuelCreated on success', async () => {
+  describe('buildOnReceiptSuccess — retry via builder callback', () => {
+    it('RR5 — full builder callback retries and calls handleDuelCreated on success', async () => {
       const fn = vi.fn();
       fn.mockRejectedValueOnce(buildReceiptNotFoundError());
       fn.mockResolvedValueOnce(
