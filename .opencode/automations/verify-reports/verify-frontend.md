@@ -112,3 +112,27 @@ Las siguientes 21 skills no tienen `references/rules.yaml` → skip automático 
 **PR:** #1080 — [chore(skills): update frontend group (deep refresh 2026-08-26)](https://github.com/cryptoduels-team/cryptoduels/pull/1080)
 
 **Resumen:** 33 skills actualizadas, 37 archivos cambiados, +1076/-217 lineas. PR creado exitosamente.
+
+---
+
+## Resoluciones (2026-08-29)
+
+Change: `verify-frontend-fixes` — rama `fix/verify-frontend-findings`
+
+| # | Hallazgo | Estado | Resolución | PR |
+|---|----------|--------|------------|-----|
+| 1 | `vercel-react-best-practices/config-cache-components` — `cacheComponents: true` ausente en `next.config.mjs` | N/A | No se abordó en este change (out of scope; fix separado) | — |
+| 2 | `tanstack-table/version-table` — `^9.0.0` en package.json vs regla `^8` | RESUELTO (WU3) | Regla actualizada a `^9`, anti-pattern invertido: `useReactTable` → anti-pattern, `useTable` → pattern v9 | — |
+| 3 | `tanstack-table/pattern/manual-sorting` — DataTable sin `manualSorting: true` | RECHAZADO (WU3) | DataTable no se toca (explicitamente prohibido por reglas del change) | — |
+| 4 | `tanstack-table/pattern/manual-filtering` — DataTable sin `manualFiltering: true` | RECHAZADO (WU3) | DataTable no se toca (explicitamente prohibido por reglas del change) | — |
+| 5 | `vercel-react-best-practices/anti-pattern-use-memo` — `useCallback` en use-focus-trap.ts | RESUELTO (WU3) | Excepción añadida para callbacks en addEventListener/removeEventListener (referential equality necesario) | — |
+| 6 | `vercel-composition-patterns/anti-pattern-manual-memo` — `useCallback` en use-focus-trap.ts | RESUELTO (WU3) | Misma excepción: addEventListener/removeEventListener requiere stable refs | — |
+| 7 | `redesign-existing-projects/no-ring-1` — `ring-1` en CommandPalette.tsx falla WCAG 1.4.11 | RESUELTO (WU1) | `ring-1` → `ring-2` en CommandPalette border | #1115 |
+| 8 | `accessibility/no-outline-none-without-replacement` — `outline-none` sin focus ring en CommandPalette | RESUELTO (WU1) | `outline-none` → `focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50` | #1115 |
+| 9 | `accessibility/no-outline-none-without-replacement` — `focus:outline-none` sin focus ring en AmountInput | RESUELTO (WU1) | Mismo patrón de focus-visible reemplazando outline-none | #1115 |
+| 10 | `playwright-best-practices/anti-pattern/wait-for-timeout` — `waitForTimeout` en tests | N/A | No encontrado en tests actuales (false positive) | — |
+| — | gsap-utils — 20% coverage, 10 NOT_IMPL | N/A | Proyecto no usa GSAP utils (mapRange, snap, etc.) — reglas son recommendations, no errores | — |
+| — | industrial-brutalist-ui — 30% coverage | N/A | No aplica (CryptoDuels usa tema premium, no brutalist) | — |
+| — | `@axe-core/playwright` no instalado — axe-core/failOnFlakyTests | RESUELTO (WU1) | `@axe-core/playwright` añadido a devDeps, `failOnFlakyTests: true` en playwright.config.ts, accessibility.spec.ts creado | #1115 |
+| — | `--text-dimmed: #52525b` falla contraste AA (~2.9:1) | RESUELTO (WU2) | `--text-dimmed` → `#71717a` (7:1 ratio sobre `#0a0a0a`). `--text-muted` ya en `#71717a` (7:1) pasa. | — |
+| — | Dialog close sin `aria-label` | RESUELTO (WU1) | `aria-label="Cerrar"` añadido + `XIcon aria-hidden="true"` para AT correcto | #1115 |
