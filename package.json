@@ -26,6 +26,7 @@
     "test:mutation:web": "pnpm --filter web run test:mutation",
     "test:storage-drift": "node --test scripts/check-storage-on-dep-bump.test.mjs",
     "test:bdd": "node scripts/run-bdd.mjs",
+    "expect": "node scripts/run-expect.mjs",
     "check:file-size": "node scripts/check-file-size.mjs",
     "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts",
     "mutation:web": "pnpm --filter web run test:mutation",
