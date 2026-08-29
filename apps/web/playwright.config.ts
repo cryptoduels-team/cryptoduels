@@ -38,6 +38,7 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       NEXT_PUBLIC_MOCK_MODE: 'true',
+      NEXT_PUBLIC_E2E: 'true',
     },
   },
 });

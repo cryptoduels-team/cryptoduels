@@ -52,6 +52,9 @@ export const viewport: Viewport = {
   themeColor: BRAND_DARK,
 };
 
+const devOverlaysEnabled =
+  process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_E2E !== 'true';
+
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get('x-nonce') ?? '';
 
@@ -97,11 +100,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* @security DEV ONLY: react-scan loaded from CDN without SRI.
             Never enable in production/preview. Acceptable risk for local dev.
             FP for next/script: react-scan is a dev-only debugging overlay
-            gated by `NODE_ENV === 'development'` — it never ships to prod
+            gated by devOverlaysEnabled — it never ships to prod
             and never participates in user-facing loading strategy. Native
             `<script>` keeps the dev bundle minimal and avoids next/script's
-            runtime overhead in dev paint. */}
-        {process.env.NODE_ENV === 'development' && (
+            runtime overhead in dev paint. Its floating toolbar is also excluded
+            from E2E runs: its third-party DOM (unnamed icon buttons) is not part
+            of the audited product surface. */}
+        {devOverlaysEnabled && (
           // react-doctor-disable-next-line react-doctor/nextjs-no-native-script,react-doctor/rendering-script-defer-async,react-doctor/no-undeferred-third-party
           // eslint-disable-next-line @next/next/no-sync-scripts -- dev-only react-scan overlay; rationale in the comment block above
           <script
@@ -129,7 +134,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             <CommandPalette />
           </MotionFeaturesProvider>
         </TrustedTypesProvider>
-        {process.env.NODE_ENV === 'development' && (
+        {/* Agentation pollutes E2E accessibility scans with third-party DOM that
+            is not part of the audited product surface (NODE_ENV=development in
+            the Playwright webServer, so it is gated behind NEXT_PUBLIC_E2E too). */}
+        {devOverlaysEnabled && (
           <Agentation endpoint={process.env.NEXT_PUBLIC_AGENTATION_ENDPOINT} />
         )}
         {/* theme="light" produces rgba(255,255,255,0.5) description text — correct for dark fill.

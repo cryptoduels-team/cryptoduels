@@ -13,9 +13,6 @@ type LangCode = (typeof LANGUAGES)[number]['code'];
 export function LanguageSwitcher() {
   const [lang, setLang] = useState<LangCode>('es');
 
-  // Note: actual i18n integration (next-intl, etc.) comes later.
-  // For now this is a visual component that stores the user preference.
-
   return (
     <div
       className="flex h-6 items-center gap-0 rounded-full bg-background-surface border border-border px-1"
@@ -32,7 +29,7 @@ export function LanguageSwitcher() {
             "relative rounded-full px-2 py-0.5 font-display text-[10px] font-semibold transition-colors before:absolute before:inset-[-8px] before:content-['']",
             'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
             lang === language.code
-              ? 'bg-accent text-white'
+              ? 'bg-accent text-background'
               : 'text-text-muted hover:text-foreground',
           )}
           role="radio"

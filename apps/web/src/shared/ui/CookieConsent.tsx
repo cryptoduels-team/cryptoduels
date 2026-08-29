@@ -7,7 +7,7 @@ export function CookieConsent() {
 
   useEffect(() => {
     try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional: localStorage can only be read client-side after mount
       setShow(localStorage.getItem('cookie-consent') !== 'accepted');
     } catch (error) {
       console.error(JSON.stringify({ event: 'cookie-consent-read-error', error: String(error) }));
@@ -41,7 +41,7 @@ export function CookieConsent() {
             }
             setShow(false);
           }}
-          className="shrink-0 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground transition-colors hover:bg-accent-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="shrink-0 rounded-lg bg-accent px-4 py-2 text-sm font-medium text-background transition-colors hover:bg-accent-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           Aceptar
         </button>
