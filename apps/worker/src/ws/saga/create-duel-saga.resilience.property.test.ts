@@ -262,7 +262,7 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
     expect(exhaustedAddresses).toContain(PLAYER2);
   });
 
-  it('clearDuel succeeds on attempt N≤3 → NO escalation emitted', // × 2 players × 10 runs ≈ 6s. Default vitest testTimeout is 5s; bump // Worst case (succeedAtAttempt=3) incurs 100ms+200ms backoff per player
+  it('clearDuel succeeds on attempt N≤3 → D4.2 CompensationEscalation emitted', // × 2 players × 10 runs ≈ 6s. Default vitest testTimeout is 5s; bump // Worst case (succeedAtAttempt=3) incurs 100ms+200ms backoff per player
   // explicitly to avoid CI flake on slow runners.
   { timeout: 15_000 }, async () => {
     await fc.assert(
@@ -288,8 +288,13 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
 
         await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
+        // D4.2: createDuel failed but clearDuel succeeded → D4.2 emits 1 per player
         const escalations = busEmit.mock.calls.filter((c) => c[0] === 'CompensationEscalation');
-        expect(escalations).toHaveLength(0);
+        expect(escalations).toHaveLength(2);
+
+        const players = escalations.map((c) => (c[1] as { player: string }).player);
+        expect(players).toContain(PLAYER1);
+        expect(players).toContain(PLAYER2);
       }),
       { numRuns: 10 },
     );

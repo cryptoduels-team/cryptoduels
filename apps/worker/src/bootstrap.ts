@@ -20,6 +20,7 @@ import { ClockTicker } from './chess/clock-ticker.js';
 import { ChessGameManager } from './chess/game-manager.js';
 import { OrphanHandler } from './chess/orphan-handler.js';
 import { ChessResolver } from './chess/resolver.js';
+import { setAntiCheatStore, AntiCheatStore } from './chess/anti-cheat-multigame.js';
 import { FencingToken } from './concurrency/fencing-token.js';
 import { config } from './config.js';
 import { DuelCreator } from './duels/creator.js';
@@ -133,6 +134,10 @@ export async function main(): Promise<void> {
   });
 
   // ── Core services ─────────────────────────────────────────────────
+  // D2: fail-closed — NonceManager requires Redis
+  if (!redis) {
+    throw new Error('NonceManager requires Redis — service unavailable');
+  }
   const nonceManager = new NonceManager(redis);
   const siweVerifier = new SiweVerifier(nonceManager, config);
   const sessions = new SessionManager();
@@ -145,6 +150,10 @@ export async function main(): Promise<void> {
   );
 
   // ── Chess subsystem ───────────────────────────────────────────────
+  // D1: Anti-cheat store backed by Redis
+  const antiCheatStore = redis ? new AntiCheatStore(redis) : undefined;
+  if (antiCheatStore) setAntiCheatStore(antiCheatStore);
+
   const chessManager = new ChessGameManager(
     { chessTimeLimitMs: config.chessTimeLimitMs, chessMaxConcurrentGames: config.chessMaxConcurrentGames },
     async (result) => {

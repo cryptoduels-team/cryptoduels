@@ -22,6 +22,9 @@ import { vaultAbi } from '../../operator/abi.js';
 import { logger } from '../../logger.js';
 import { withRetry, isTransientError } from '../../infra/retry.js';
 import { handleDuelCreated, type DuelCreatedDeps } from '../../events/commands/created.js';
+import { isValidTxHash, checkReceipt, isReceiptNotYetMined, receiptRetryShouldRetry } from './receipt-check.js';
+// Re-export for test compat (D3.1a–e, D5.1b–d)
+export { isValidTxHash, isReceiptNotYetMined, receiptRetryShouldRetry, checkReceipt };
 
 /** Minimal dependency shape — satisfies both HandlerDeps and BotMatchDeps callers. */
 export interface MaterializeDeps {
@@ -44,24 +47,6 @@ export type OnReceiptSource = Omit<MaterializeDeps, 'duelState' | 'vaultAddress'
   readonly duelState?: DuelStateManager;
   readonly vaultAddress?: `0x${string}`;
 };
-
-/**
- * Check if an error indicates the transaction receipt has not been indexed yet.
- * Matches the viem `TransactionReceiptNotFoundError` prod log message.
- */
-export function isReceiptNotYetMined(err: unknown): boolean {
-  if (!(err instanceof Error)) return false;
-  const msg = err.message.toLowerCase();
-  return msg.includes('could not be found') && msg.includes('may not be processed on a block yet');
-}
-
-/**
- * Decide whether a failure from `getTransactionReceipt` is retryable.
- * Retries on receipt-not-yet-indexed and transient network/RPC errors.
- */
-export function receiptRetryShouldRetry(err: unknown, _attempt: number): boolean {
-  return isReceiptNotYetMined(err) || isTransientError(err);
-}
 
 /**
  * Emits the fast-path callback only when the caller can materialize fully
@@ -93,6 +78,9 @@ export async function materializeDuelFromReceipt(
   deps: MaterializeDeps,
   txHash: string,
 ): Promise<void> {
+  if (!isValidTxHash(txHash)) {
+    throw new Error(`Invalid txHash: must be 0x followed by 64 hex characters`);
+  }
   try {
     const receipt = await withRetry(
       async () => {

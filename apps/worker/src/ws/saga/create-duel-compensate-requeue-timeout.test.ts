@@ -134,7 +134,7 @@ describe('compensate — onRequeuedTimeout after addPlayer (H2)', () => {
     // Must NOT throw — the optional chaining guard must hold.
     await expect(
       compensate(makeMatch(), COIN_FLIP, TIER_1, deps, new Error('boom')),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ p1Cleared: true, p2Cleared: true, escalated: false });
   });
 
   /**
@@ -162,7 +162,7 @@ describe('compensate — onRequeuedTimeout after addPlayer (H2)', () => {
     // compensate must not propagate the callback error.
     await expect(
       compensate(makeMatch(), COIN_FLIP, TIER_1, deps, new Error('boom')),
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual({ p1Cleared: true, p2Cleared: true, escalated: false });
 
     // p1 callback fired before the exception.
     expect(onRequeuedTimeout).toHaveBeenCalledWith(PLAYER_1, TIER_1, COIN_FLIP);

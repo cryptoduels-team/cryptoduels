@@ -42,7 +42,7 @@ vi.mock('../../logger.js', () => ({
 // Import the mock so we can count calls
 const { handleDuelCreated } = await import('../../events/commands/created.js');
 
-// ── Reusable helpers ───────────────────────────────────────────────────
+// ── Reusable helpers ──────────────────────────────────────────────────â”€
 
 /**
  * TransactionReceiptNotFoundError — the exact error viem throws when
@@ -105,7 +105,7 @@ function buildDecodableReceipt(
   } as never;
 }
 
-// ── Timers setup ───────────────────────────────────────────────────────
+// ── Timers setup ──────────────────────────────────────────────────────â”€
 
 describe('materializeDuelFromReceipt — retry on receipt not found', () => {
   beforeEach(() => {
@@ -145,7 +145,7 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
         vaultAddress: '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e',
         sessions: { notifyPlayer: vi.fn() },
       } as MaterializeDeps,
-      '0x1a149...',
+      '0x1a14900000000000000000000000000000000000000000000000000000000000',
     );
 
     // Advance past the backoff delays
@@ -177,7 +177,7 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
         vaultAddress: '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e',
         sessions: { notifyPlayer: vi.fn() },
       } as MaterializeDeps,
-      '0x1a149...',
+      '0x1a14900000000000000000000000000000000000000000000000000000000000',
     );
 
     // Advance past all retry delays
@@ -218,7 +218,7 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
         ),
       );
 
-      const promise = materializeDuelFromReceipt(makeDeps(fn), '0x2222...');
+      const promise = materializeDuelFromReceipt(makeDeps(fn), '0x2222000000000000000000000000000000000000000000000000000000000000');
 
       await vi.advanceTimersByTimeAsync(10_000);
       await promise;
@@ -237,7 +237,7 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
         ),
       );
 
-      const promise = materializeDuelFromReceipt(makeDeps(fn), '0x3333...');
+      const promise = materializeDuelFromReceipt(makeDeps(fn), '0x3333000000000000000000000000000000000000000000000000000000000000');
 
       await vi.advanceTimersByTimeAsync(10_000);
       await promise;
@@ -250,7 +250,7 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
       const fn = vi.fn();
       fn.mockRejectedValueOnce(new Error('execution reverted: DUEL_ALREADY_CREATED'));
 
-      const promise = materializeDuelFromReceipt(makeDeps(fn), '0x4444...');
+      const promise = materializeDuelFromReceipt(makeDeps(fn), '0x4444000000000000000000000000000000000000000000000000000000000000');
 
       await vi.advanceTimersByTimeAsync(10_000);
       await promise;
@@ -280,7 +280,7 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
         vaultAddress: '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e',
         sessions: { notifyPlayer: vi.fn() },
       } as MaterializeDeps,
-      '0x5555...',
+      '0x5555000000000000000000000000000000000000000000000000000000000000',
     );
 
     // Advance way past all expected delays
@@ -319,7 +319,7 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
 
       expect(callback).toBeDefined();
       if (typeof callback === 'function') {
-        const promise = callback('0x6666...');
+        const promise = callback('0x6666000000000000000000000000000000000000000000000000000000000000');
 
         await vi.advanceTimersByTimeAsync(20_000);
         await promise;
@@ -330,3 +330,4 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
     });
   });
 });
+
