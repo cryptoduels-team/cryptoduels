@@ -1,13 +1,6 @@
 'use client';
 
-/**
- * Wallet error boundary — catches errors in wallet fund routes (deposit,
- * withdraw, wallet page). GGA rule: "Missing error boundary on routes
- * handling funds (wallet, duel, deposit, withdraw)".
- *
- * Renders a user-friendly fallback with role="alert" for screen readers
- * and a retry button that navigates back to /wallet.
- */
+// Fund routes (deposit/withdraw/wallet) must always render a fail-safe boundary.
 
 import { ArrowLeft, Warning } from '@phosphor-icons/react';
 import Link from 'next/link';
@@ -74,7 +67,7 @@ export class WalletErrorBoundary extends Component<Props, State> {
               href="/wallet"
               className={cn(
                 'inline-flex items-center gap-2 rounded-full px-6 py-3',
-                'font-display text-[14px] font-bold text-accent-foreground',
+                'font-display text-[14px] font-bold text-background',
                 'bg-accent hover:bg-accent-hover transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
                 'focus-visible:ring-offset-2 focus-visible:ring-offset-background',

@@ -91,14 +91,14 @@ export function CommandPalette() {
             transition={spring.smooth}
           >
             <Command
-              className="overflow-hidden rounded-xl border border-[var(--nav-border)] bg-[var(--nav-glass)] shadow-lg backdrop-blur-xl ring-1 ring-white/5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
+              className="overflow-hidden rounded-xl border border-[var(--nav-border)] bg-[var(--nav-glass)] shadow-lg backdrop-blur-xl ring-2 ring-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]"
               label="Menú de comandos"
             >
               <Command.Input
                 aria-controls="command-palette-list"
                 aria-expanded={true}
                 aria-haspopup="listbox"
-                className="w-full border-b border-[var(--border-subtle)] bg-transparent px-4 py-3 text-[15px] text-foreground placeholder:text-text-dimmed outline-none"
+                className="w-full border-b border-[var(--border-subtle)] bg-transparent px-4 py-3 text-[15px] text-foreground placeholder:text-text-dimmed focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                 placeholder="¿Qué quieres hacer?"
               />
 

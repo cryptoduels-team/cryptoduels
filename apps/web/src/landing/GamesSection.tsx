@@ -31,13 +31,7 @@ function GameCard({
   children,
 }: GameCardProps) {
   return (
-    <div
-      className={cn(
-        'game-card-item max-w-2xl',
-        align === 'right' && 'ml-auto',
-        comingSoon && 'opacity-70',
-      )}
-    >
+    <div className={cn('game-card-item max-w-2xl', align === 'right' && 'ml-auto')}>
       {/* Outer bezel */}
       <div className="rounded-[20px] border border-border bg-background-subtle p-1.5">
         {/* Inner bezel */}
@@ -50,7 +44,13 @@ function GameCard({
 
           <div className="flex items-start gap-5">
             {/* Icon wrap */}
-            <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent/[0.08] text-accent">
+            {/* Attenuate the visual only: whole-card opacity pushes text below WCAG AA. */}
+            <div
+              className={cn(
+                'flex size-12 shrink-0 items-center justify-center rounded-xl bg-accent/[0.08] text-accent',
+                comingSoon && 'opacity-70',
+              )}
+            >
               {icon}
             </div>
 

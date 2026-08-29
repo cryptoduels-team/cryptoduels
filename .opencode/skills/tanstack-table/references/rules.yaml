@@ -6,29 +6,29 @@ rules:
   - id: tanstack-table/version-table
     type: version
     target: "apps/web/package.json"
-    expect: "@tanstack/react-table@^8"
-    description: "CryptoDuels usa TanStack Table v8 stable — NO v9 beta API"
+    expect: "@tanstack/react-table@^9"
+    description: "CryptoDuels usa TanStack Table v9 — usar useTable (tableOptions API)"
     severity: error
 
   - id: tanstack-table/anti-pattern/manual-false
     type: anti-pattern
     target: "apps/web/src/**/*.{tsx,ts}"
-    expect: "useReactTable"
+    expect: "manualPagination: false"
     description: "manualPagination: false con datos de API — siempre manual* = true en CryptoDuels"
     severity: error
 
   - id: tanstack-table/anti-pattern/no-rowcount
     type: anti-pattern
     target: "apps/web/src/**/*.{tsx,ts}"
-    expect: "useReactTable"
+    expect: "manualPagination: true"
     description: "manualPagination requiere rowCount prop para calcular pageCount"
     severity: error
 
-  - id: tanstack-table/anti-pattern/v9-api
+  - id: tanstack-table/anti-pattern/v8-api
     type: anti-pattern
     target: "apps/web/src/**/*.{tsx,ts}"
-    expect: "useTable"
-    description: "useTable es v9 API — usar useReactTable (v8 stable)"
+    expect: "useReactTable"
+    description: "useReactTable es v8 API — usar useTable (v9 stable)"
     severity: error
 
   - id: tanstack-table/anti-table/no-memo-directive

@@ -90,7 +90,7 @@ export function AmountInput({
             'min-w-0 flex-1 bg-transparent',
             'font-mono text-[36px] font-semibold leading-none text-foreground',
             'placeholder:text-text-dimmed',
-            'focus:outline-none',
+            'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
             disabled && 'cursor-not-allowed opacity-60',
           )}
           aria-label="Monto en USDC"
