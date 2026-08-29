@@ -66,7 +66,7 @@ const wcProjectId = process.env.NEXT_PUBLIC_WC_PROJECT_ID ?? '';
  * WalletShell.tsx's dynamic import. This prevents breakage if the module
  * is accidentally imported outside the dynamic boundary.
  */
-let _config: ReturnType<typeof getDefaultConfig> | ReturnType<typeof createConfig> | null = null;
+let _config: ReturnType<typeof getDefaultConfig> | ReturnType<typeof createConfig> | undefined;
 
 function createIntegrationConfig() {
   // Single-source provider mode for E2E integration tests.

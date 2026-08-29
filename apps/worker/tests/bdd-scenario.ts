@@ -15,10 +15,9 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { TypedEventBus } from '../src/infra/event-bus.js';
 import type { FakeSocket } from './bdd-fake-ws.js';
 import type { BDDWorker, TestableDuelState, TestableSessionManager } from './bdd-helpers.js';
+import { type DuelStatus, type DuelRecord } from './bdd-testable-duel-state.js';
 
 // ── Type helpers ────────────────────────────────────────────────────────────
-
-type DuelStatus = 'WAITING' | 'MATCHED' | 'ACTIVE' | 'RESOLVED' | 'CANCELLED';
 
 interface WSMessage {
   type: string;
@@ -114,8 +113,7 @@ export class BDDScenario implements BDDScenarioInterface {
   // ── Duel state ────────────────────────────────────────────────────
 
   getDuelStatus(id: string): DuelStatus | undefined {
-    const record = this.testCapa1?.duelState?.getDuel(id);
-    return record?.status as DuelStatus | undefined;
+    return this.testCapa1?.duelState?.getDuel(id)?.status;
   }
 
   getDuelPlayer(id: string, index: 0 | 1): string | undefined {
@@ -163,10 +161,12 @@ export class BDDScenario implements BDDScenarioInterface {
   getAllMessages(playerAddress: string): WSMessage[] {
     const mgr = this.testCapa1?.sessionManager;
     if (!mgr) return [];
-    const sent = (mgr as unknown as Record<string, unknown>).messagesSent;
-    if (Array.isArray(sent)) return sent as WSMessage[];
-    const map = sent as Map<string, WSMessage[]> | undefined;
-    return map?.get(playerAddress) ?? [];
+    // TestableSessionManager exposes messagesSent as a public array.
+    // Narrowed via type guard since Capa1 sessionManager type may omit it.
+    const sent = mgr.messagesSent as unknown as Array<{ address: string; message: WSMessage }>;
+    if (sent.length === 0) return [];
+    // Filter by player address — SentMessageRecord is { address, message }.
+    return sent.filter((m) => m.address === playerAddress).map((m) => m.message);
   }
 
   registerPlayer(address: `0x${string}`, socket: FakeSocket): void {
@@ -200,23 +200,11 @@ export class BDDScenario implements BDDScenarioInterface {
   // ── Saga state ──────────────────────────────────────────────────
 
   isSagaStarted(duelId: string): boolean {
-    const saga = this.worker?.mockSaga;
-    const started = (saga as unknown as Record<string, unknown>)?.started;
-    if (typeof started === 'boolean') return started;
-    const startedDuels = (saga as unknown as Record<string, unknown>)?.startedDuels as
-      | string[]
-      | undefined;
-    return startedDuels?.includes(duelId) ?? false;
+    return this.worker?.mockSaga.startedDuels.has(duelId) ?? false;
   }
 
   isSagaCompensated(duelId: string): boolean {
-    const saga = this.worker?.mockSaga;
-    const compensated = (saga as unknown as Record<string, unknown>)?.compensated;
-    if (typeof compensated === 'boolean') return compensated;
-    const compensatedDuels = (saga as unknown as Record<string, unknown>)?.compensatedDuels as
-      | string[]
-      | undefined;
-    return compensatedDuels?.includes(duelId) ?? false;
+    return this.worker?.mockSaga.compensatedDuels.has(duelId) ?? false;
   }
 
   // ── Events ────────────────────────────────────────────────────

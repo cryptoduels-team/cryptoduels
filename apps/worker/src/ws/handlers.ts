@@ -45,10 +45,14 @@ import { formatZodErrorTree } from './zod-errors.js';
 /** Timeout in milliseconds for client requests with a correlationId. */
 export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
 
-/** Message types that require SIWE re-validation (fund-critical actions). */
+/** Message types that require SIWE re-validation (fund-critical actions).
+ *
+ * duel:choose excluded — it's purely cosmetic (CARA/CRUZ selection for VRF
+ * instant games). The outcome is determined by VRF seed, not the player's
+ * choice. No escrow, prize, or fund movement involved. See choose.ts.
+ */
 const FUND_CRITICAL_TYPES = new Set<string>([
   'queue:join',
-  'duel:choose',
   'chess:resign',
   'pong:resign',
 ]);

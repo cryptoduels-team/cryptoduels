@@ -79,38 +79,44 @@ export async function clearDuelWithRetry(
  * Restores both players to their pre-match state.
  */
 export async function compensate(
-  match: Readonly<MatchResult>,
-  gameType: GameType,
-  tierId: number,
-  deps: Readonly<SagaDeps>,
-  error: unknown,
-): Promise<void> {
-  const { player1, player2 } = match;
-  const errors: Array<{ step: string; error: string }> = [];
+    match: Readonly<MatchResult>,
+    gameType: GameType,
+    tierId: number,
+    deps: Readonly<SagaDeps>,
+    error: unknown,
+  ): Promise<void> {
+    const { player1, player2 } = match;
+    const errors: Array<{ step: string; error: string }> = [];
 
-  // 1. Clear inDuel flags (with retry + escalation).
-  // Each clearDuelWithRetry is wrapped in its own try/catch — even though the
-  // helper already swallows internal failures and returns boolean, an unexpected
-  // throw (e.g., a bug in retry helper itself) MUST NOT abort the second player's
-  // compensation. Defense in depth per §3 row 2 of WS-SAGA-CONSTITUTION.
-  let p1Cleared = false;
-  try {
-    p1Cleared = await clearDuelWithRetry(player1, deps.matchmaking, deps.bus);
-  } catch (err) {
-    errors.push({ step: 'clearDuel:p1', error: errorMsg(err) });
-  }
-  if (!p1Cleared) {
-    errors.push({ step: 'clearDuel:p1', error: 'exhausted retries' });
-  }
-  let p2Cleared = false;
-  try {
-    p2Cleared = await clearDuelWithRetry(player2, deps.matchmaking, deps.bus);
-  } catch (err) {
-    errors.push({ step: 'clearDuel:p2', error: errorMsg(err) });
-  }
-  if (!p2Cleared) {
-    errors.push({ step: 'clearDuel:p2', error: 'exhausted retries' });
-  }
+    // 1. Clear inDuel flags (with retry + escalation).
+    // clearDuelWithRetry already handles internal errors and returns boolean.
+    // An unexpected throw is caught separately to prevent aborting the
+    // second player's compensation (defense in depth per §3 row 2 of
+    // WS-SAGA-CONSTITUTION). Error entries are deduplicated: only one
+    // per player—either the detailed error msg or 'exhausted retries'.
+    let p1Cleared = false;
+    try {
+      p1Cleared = await clearDuelWithRetry(player1, deps.matchmaking, deps.bus);
+    } catch (err) {
+      errors.push({ step: 'clearDuel:p1', error: errorMsg(err) });
+    }
+    if (!p1Cleared) {
+      // Dedupe: only push if no error was already recorded.
+      if (!errors.some((e) => e.step === 'clearDuel:p1')) {
+        errors.push({ step: 'clearDuel:p1', error: 'exhausted retries' });
+      }
+    }
+    let p2Cleared = false;
+    try {
+      p2Cleared = await clearDuelWithRetry(player2, deps.matchmaking, deps.bus);
+    } catch (err) {
+      errors.push({ step: 'clearDuel:p2', error: errorMsg(err) });
+    }
+    if (!p2Cleared) {
+      if (!errors.some((e) => e.step === 'clearDuel:p2')) {
+        errors.push({ step: 'clearDuel:p2', error: 'exhausted retries' });
+      }
+    }
 
   // 2. Re-add to the queue (they get fresh timestamps — fair, since the match failed)
   let r1 = { success: false };

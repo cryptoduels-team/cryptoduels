@@ -101,11 +101,16 @@ it('never upgrades the proxy to the phantom implementation address', () => {
     // implementation as the `newImplAddress` variable (never a hardcoded literal),
     // and (2) never reference the phantom address within the call arguments.
     // Filter to writeContract sites (not comments) by anchoring on `args:`.
+    //
+    // Using a single anchored regex instead of matchAll+filter avoids the
+    // fragility of scanning an arbitrary span for the args: keyword. The pattern
+    // captures functionName and args in the same match, so the guard is scoped
+    // to the exact invocation (engram daily-review fix).
     const invocations = [
       ...upgradeScript.matchAll(
-        /functionName:\s*['"](upgradeToAndCall|upgradeTo)['"][\s\S]{0,600}/g,
+        /functionName:\s*['"](upgradeToAndCall|upgradeTo)['"][\s\S]{0,600}args:\s*(\[.*?\])/gs,
       ),
-    ].filter((inv) => inv[0].includes('args:') || inv[0].includes('args :'));
+    ];
     assert.ok(
       invocations.length >= 1,
       'upgrade script must contain a writeContract({functionName:"upgradeToAndCall"}) call',
@@ -119,8 +124,12 @@ it('never upgrades the proxy to the phantom implementation address', () => {
         !inv[0].toLowerCase().includes(phantom.toLowerCase()),
         'upgradeToAndCall call must never reference the phantom address',
       );
+      // Guard against hardcoded 40-hex implementation addresses.
+      // The regex strips the variable name before checking so we don't false
+      // positive on `newImplAddress` containing hex-like substrings.
+      const stripped = inv[0].replace(/newImplAddress/g, '');
       assert.ok(
-        !/[0-9a-fA-F]{40}/.test(inv[0].replace(/newImplAddress/g, '')),
+        !/[0-9a-fA-F]{40}/.test(stripped),
         'upgradeToAndCall must not hardcode a raw 40-hex implementation address in its arguments',
       );
     }

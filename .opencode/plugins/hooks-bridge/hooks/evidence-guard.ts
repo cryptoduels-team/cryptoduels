@@ -46,8 +46,16 @@ export async function check(input: HookInput): Promise<HookResult> {
     const entries = await _readEvidence();
     entries.push({ command, timestamp: new Date().toISOString() });
     await _writeEvidence(entries);
-  } catch {
-    // All errors silently caught — fail-safe
+  } catch (err) {
+    // All errors silently caught — fail-safe.
+    // Log structurally for observability (engram daily-review fix).
+    console.error(
+      JSON.stringify({
+        hook: 'evidence-guard',
+        event: 'write_failed',
+        detail: err instanceof Error ? err.message : String(err),
+      }),
+    );
   }
 
   return { action: 'allow' };

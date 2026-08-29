@@ -46,7 +46,7 @@ function yieldSchedule<T extends (...args: Parameters<T>) => void>(
   fn: T,
   ...args: Parameters<T>
 ): void {
-  if (typeof scheduler !== 'undefined' && 'yield' in scheduler) {
+  if (typeof scheduler !== 'undefined' && typeof scheduler.yield === 'function') {
     // scheduler.yield() takes no callback — it returns a Promise and resumes
     // on a later task at "user-visible" priority. Chain the continuation via
     // .then() so the state update still runs. (Passing a callback was ignored
@@ -54,7 +54,7 @@ function yieldSchedule<T extends (...args: Parameters<T>) => void>(
     // keeps the update fail-open if the scheduler ever abandons the yield
     // (e.g. an aborted surrounding task) — a dropped selection must never
     // recur silently.
-    void (scheduler as { yield: () => Promise<void> })
+    void scheduler
       .yield()
       .then(() => fn(...args))
       .catch(() => fn(...args));

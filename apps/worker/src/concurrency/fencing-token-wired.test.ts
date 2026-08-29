@@ -5,18 +5,18 @@ import { describe, expect, it } from 'vitest';
 const root = resolve(import.meta.dirname, '..', '..');
 
 describe('FencingToken wiring in composition root', () => {
-  it('index.ts imports FencingToken', () => {
-    const src = readFileSync(resolve(root, 'src/index.ts'), 'utf8');
+  it('bootstrap.ts imports FencingToken', () => {
+    const src = readFileSync(resolve(root, 'src/bootstrap.ts'), 'utf8');
     expect(src).toContain('FencingToken');
   });
 
-  it('index.ts instantiates FencingToken with redis', () => {
-    const src = readFileSync(resolve(root, 'src/index.ts'), 'utf8');
+  it('bootstrap.ts instantiates FencingToken with redis', () => {
+    const src = readFileSync(resolve(root, 'src/bootstrap.ts'), 'utf8');
     expect(src).toContain('new FencingToken(redis)');
   });
 
-  it('index.ts passes fencingToken to deps', () => {
-    const src = readFileSync(resolve(root, 'src/index.ts'), 'utf8');
+  it('bootstrap.ts passes fencingToken to deps', () => {
+    const src = readFileSync(resolve(root, 'src/bootstrap.ts'), 'utf8');
     expect(src).toContain('fencingToken');
   });
 

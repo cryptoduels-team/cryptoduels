@@ -15,6 +15,16 @@ const FLAG_THRESHOLD = 10;
 const RESTRICT_THRESHOLD = 20;
 const DECAY_RATE = 0.95;
 
+/**
+ * Per-instance in-memory store for anti-cheat scores.
+ *
+ * Design: kept per-instance (not Redis) because:
+ * - This module is a fast-path heuristic evaluated on every game end.
+ * - Multi-worker sync is a separate concern (see TODO: migrate to Redis
+ *   sorted sets for cross-instance consensus).
+ * - LRU eviction via Map insertion-order (delete first key) is O(1).
+ * - Storing in a shared Redis would add RPC latency to every game-end path.
+ */
 const store = new Map<string, ScoreEntry>();
 
 export async function updateAntiCheatScore(wallet: `0x${string}`, delta: number): Promise<void> {
@@ -30,16 +40,11 @@ export async function updateAntiCheatScore(wallet: `0x${string}`, delta: number)
 
   store.set(key, entry);
 
-  if (store.size > 10000) {
-    let oldestKey: string | undefined;
-    let oldestTime = Infinity;
-    for (const [k, v] of store) {
-      if (v.lastDecay < oldestTime) {
-        oldestTime = v.lastDecay;
-        oldestKey = k;
-      }
-    }
-    if (oldestKey) store.delete(oldestKey);
+  // LRU eviction: Map preserves insertion order, so the first entry is the
+  // oldest. Deletion is O(1) via Map.delete(firstKey). No full scan needed.
+  if (store.size > 10_000) {
+    const firstKey = store.keys().next().value;
+    if (firstKey !== undefined) store.delete(firstKey);
   }
 }
 

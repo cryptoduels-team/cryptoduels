@@ -1,8 +1,8 @@
 /**
- * apps/web/src/lib/security-headers.ts — Security headers for all HTML responses.
+ * Security headers for all HTML responses.
  *
  * These are STATIC (identical across every request). CSP and Trusted Types are
- * NOT here — they require a per-request nonce and live in csp-config.ts.
+ * NOT here — they require a per-request nonce and live in security/csp/csp-config.ts.
  *
  * @security COEP=credentialless DOES NOT enable cross-origin isolation.
  * require-corp would be needed for isolation — credentialless is a softer

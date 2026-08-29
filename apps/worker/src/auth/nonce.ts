@@ -8,6 +8,10 @@
  *
  * Key format: `siwe:nonce:{nonce}` — the nonce value IS the key.
  * TTL: 300 seconds (5 minutes).
+ *
+ * When Redis is null, the manager operates in degraded mode:
+ * nonce anti-replay is only per-process (not distributed).
+ * A single warn log fires on construction to signal degradation.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -26,6 +30,11 @@ export class NonceManager {
 
   constructor(redis: Redis | null) {
     this.redis = redis;
+    if (redis === null) {
+      // Fire once: signal that SIWE anti-replay is degraded (process-scoped only).
+      // This log fires at boot and is visible in Railway/CloudWatch logs.
+      console.error(JSON.stringify({ event: 'nonce:degraded_no_redis', timestamp: Date.now() }));
+    }
   }
 
   /** Generate a new random nonce (32 hex characters) and store with TTL */
@@ -34,14 +43,12 @@ export class NonceManager {
     if (this.redis) {
       await this.redis.set(`${NONCE_KEY_PREFIX}${nonce}`, '1', 'EX', NONCE_TTL_SECONDS);
     } else {
-      // Prune expired entries so the fallback Map does not grow unbounded
-      // when connections generate nonces they never consume (Redis TTL is
-      // the live-expiry counterpart; in-memory has none).
-      const now = Date.now();
-      for (const [key, entry] of this.memory) {
-        if (entry.expiresAt <= now) this.memory.delete(key);
-      }
-      this.memory.set(nonce, { expiresAt: now + NONCE_TTL_SECONDS * 1000 });
+      // In-memory mode: skip explicit prune here. Expired entries are
+      // lazily removed in consume() and has() — O(1) per call vs O(n).
+      // The map grows only under active nonce generation without consumption,
+      // which is a degenerate pattern (broken clients). TTL is enforced by
+      // the Redis counterpart; in-memory has no background cleanup.
+      this.memory.set(nonce, { expiresAt: Date.now() + NONCE_TTL_SECONDS * 1000 });
     }
     return nonce;
   }
