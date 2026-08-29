@@ -47,7 +47,11 @@ function winQuote(arg) {
 }
 
 function run(cmd, args, { inherit = true } = {}) {
+  // Local developer tool: argv comes from the operator's own shell (same trust
+  // boundary), winQuote() double-quotes every metacharacter, and shell:true is
+  // required on win32 because Node 22 refuses to spawn .cmd shims (EINVAL).
   const line = [cmd, ...args.map(winQuote)].join(" ");
+  // nosemgrep:javascript.lang.security.detect-child-process.detect-child-process — justified above
   const child = spawn(line, { shell: isWin, stdio: inherit ? "inherit" : "ignore" });
   return child;
 }
