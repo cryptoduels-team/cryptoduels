@@ -136,7 +136,7 @@ export async function main(): Promise<void> {
   // ── Core services ─────────────────────────────────────────────────
   // D2: fail-closed — NonceManager requires Redis
   if (!redis) {
-    throw new Error('NonceManager requires Redis — fail-closed (D2)');
+    throw new Error('NonceManager requires Redis — service unavailable');
   }
   const nonceManager = new NonceManager(redis);
   const siweVerifier = new SiweVerifier(nonceManager, config);

@@ -26,7 +26,7 @@ export class NonceManager {
 
   /** Generate a new random nonce (32 hex characters) and store with TTL */
   async generate(): Promise<string> {
-    if (!this.redis) throw new Error('NonceManager requires Redis — fail-closed (D2)');
+    if (!this.redis) throw new Error('NonceManager requires Redis — service unavailable');
     const nonce = randomBytes(16).toString('hex');
     await this.redis.set(`${NONCE_KEY_PREFIX}${nonce}`, '1', 'EX', NONCE_TTL_SECONDS);
     return nonce;
