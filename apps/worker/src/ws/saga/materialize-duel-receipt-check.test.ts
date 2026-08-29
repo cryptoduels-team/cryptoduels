@@ -171,10 +171,12 @@ describe('D5 — receipt-check module extraction', () => {
     expect(hasImport, 'build-saga-deps.ts must import from receipt-check.ts').toBe(true);
   });
 
-  it('D5.2b — create-duel-saga.ts imports checkReceipt from receipt-check.ts', () => {
+  it('D5.2b — create-duel-saga.ts does NOT import checkReceipt directly (uses deps.receiptCheck)', () => {
     const src = readSource('create-duel-saga.ts');
-    const hasImport = /import.*checkReceipt.*from.*['"]\.\.\/receipt-check/.test(src)
-      || /import.*checkReceipt.*from.*['"]\.\/receipt-check/.test(src);
-    expect(hasImport, 'create-duel-saga.ts must import from receipt-check.ts').toBe(true);
+    // The saga uses deps.receiptCheck (injected) instead of importing checkReceipt directly.
+    // This is correct: the import was dead code removed during refactor.
+    const hasDirectImport = /import.*\bcheckReceipt\b.*from.*['"]\.\.\/receipt-check/.test(src)
+      || /import.*\bcheckReceipt\b.*from.*['"]\.\/receipt-check/.test(src);
+    expect(hasDirectImport, 'create-duel-saga.ts must NOT import checkReceipt directly').toBe(false);
   });
 });

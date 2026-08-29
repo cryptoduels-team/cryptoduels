@@ -32,7 +32,6 @@ import type { DLQStore } from './dlq.js';
 import { DLQ_KEY, enqueueDLQ } from './dlq.js';
 import { createSagaEngine, type SagaContext, type SagaStep } from './saga-step.js';
 import { compensate as sagaCompensate } from './create-duel-compensate.js';
-import { checkReceipt } from './receipt-check.js';
 
 // ── Circuit breaker for createDuel on-chain calls ────────────────────
 
