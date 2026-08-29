@@ -317,6 +317,13 @@ DELEGAR a `sdd-verify`. Verificar contra specs SDD (topic keys en Engram). Ejecu
 
 Si el diff toca UI/browser (`apps/web/**` con `.tsx` visible), ejecutar además `expect-cli` (testing adversarial de browser: intenta romper el feature, no solo verificarlo) sobre las superficies cambiadas antes del cierre. N/A backend/contracts.
 
+**Receta P11 expect-cli** (DELEGAR a worker fresh; expect-cli 0.1.3, flags bajo `tui`):
+1. Arrancar dev server (`pnpm --filter web dev` en background), esperar ready; pararlo al terminar.
+2. Sintetizar la instrucción adversarial desde el diff (rutas/componentes cambiados + ángulos Web3 de la skill `expect-cli`).
+3. Ejecutar: `pnpm expect -m "<instrucción>" --timeout 600000` (gestiona el ciclo del dev server; equivalente manual: `expect-cli tui -m "<instrucción>" -a opencode -y -u http://localhost:3000 --browser-mode headless --timeout 600000`) — `-a opencode` SIEMPRE (el auto-detect elegiría claude; PATH nativo ya permanente).
+4. Evidencia: `RUN_COMPLETED|passed` → continuar a P12. `ASSERTION_FAILED` con `category=app-bug|selector-drift|agent-misread` → BLOQUEA (regla anti-aplazamiento): fix + re-run antes de P12. `category=env-issue|missing-test-data|auth-blocked` → reportar en P12, no bloquea.
+5. Coste: máx 1 re-run; el timeout del comando es el presupuesto total.
+
 ## Paso 12: Narrativa final
 
 **MODERADO+ obligatorio. TRIVIAL opcional.** 5 secciones: Contexto / Cómo se abordó / Qué soluciona / Cómo se verificó / Fuentes. Ver `references/desglose-format.md`.
