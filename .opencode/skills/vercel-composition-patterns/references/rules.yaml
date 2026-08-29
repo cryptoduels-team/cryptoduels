@@ -63,7 +63,7 @@ rules:
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "useCallback"
-    description: "NO usar useMemo/useCallback manualmente — React Compiler lo maneja"
+    description: "NO usar useMemo/useCallback manualmente — React Compiler lo maneja. Excepción: callbacks pasados a addEventListener/removeEventListener donde se requiere referential equality para cleanup."
     severity: error
 
   - id: vercel-composition-patterns/anti-pattern-manual-memo

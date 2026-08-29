@@ -49,7 +49,7 @@ export function HeroSection() {
             <div className="hero-ctas flex flex-wrap items-center gap-4">
               <Link
                 href="/lobby"
-                className="press-feedback group inline-flex h-14 items-center gap-3 rounded-full bg-accent px-7 font-display text-lg font-semibold text-white transition-colors duration-200 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                className="press-feedback group inline-flex h-14 items-center gap-3 rounded-full bg-accent px-7 font-display text-lg font-semibold text-background transition-colors duration-200 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
               >
                 Empezar a jugar
@@ -140,7 +140,7 @@ export function HeroSection() {
 
               {/* VS circle */}
               <div className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-accent/40 bg-accent">
-                <span className="font-display text-[13px] font-bold text-white">VS</span>
+                <span className="font-display text-[13px] font-bold text-background">VS</span>
               </div>
 
               {/* Player B */}

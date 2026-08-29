@@ -15,11 +15,12 @@
   --border-subtle: #1e1e22;
   --border-bright: #3f3f46;
 
-  /* Text */
+  /* Text — muted/dimmed must hold WCAG AA (≥4.5:1) on their lightest composite
+     background (background-subtle #131316), not only on --background. */
   --text-primary: #fafafa;
   --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
-  --text-dimmed: #52525b;
+  --text-muted: #8e8e93;
+  --text-dimmed: #85858d;
   --text-accent: #34d399;
 
   /* Accent (Emerald — wins, success, positive) */
@@ -233,7 +234,9 @@
   --popover: var(--background-surface);
   --popover-foreground: var(--text-primary);
   --primary: var(--accent);
-  --primary-foreground: #ffffff;
+  /* White over the emerald accent fails WCAG AA for small text (2.54:1);
+     near-black over the same accent is 7.4:1. */
+  --primary-foreground: #0a0a0a;
   --secondary: var(--background-elevated);
   --secondary-foreground: var(--text-primary);
   --muted: var(--background-subtle);

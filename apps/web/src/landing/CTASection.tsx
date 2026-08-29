@@ -27,7 +27,7 @@ export function CTASection() {
 
           <Link
             href="/lobby"
-            className="press-feedback inline-flex h-[60px] items-center justify-center rounded-full bg-accent px-10 font-display text-xl font-semibold text-white transition-colors duration-200 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            className="press-feedback inline-flex h-[60px] items-center justify-center rounded-full bg-accent px-10 font-display text-xl font-semibold text-background transition-colors duration-200 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
             style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
           >
             Conectar billetera
