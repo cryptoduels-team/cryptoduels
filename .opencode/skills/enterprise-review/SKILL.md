@@ -784,6 +784,8 @@ Antes de ship: verificar quality gates y diff final en verde (tests, type-check,
 
 **OBLIGATORIO** — usar `question` tool. Mostrar dashboard + `git diff --stat` + narrativa. Opciones:
 
+**Human checkpoint (QA funcional humana)** — para diffs que tocan UI visible, antes de la decisión de cierre presentar al director 3 preguntas: (1) ¿el flujo principal funciona en el browser real, no solo en el headless del agente? (2) ¿los mensajes y estados en pantalla dicen lo que el sistema realmente hace? (3) ¿hay un camino de error que la automatización no recorrió? El usuario no ve la cobertura de tests ni la explicación del modelo: ve una acción y una consecuencia. N/A si el diff es backend/contracts only.
+
 | Opción | Acción |
 |--------|--------|
 | **Ship (crear PR)** | `/ship` — push + PR + post-merge verification |

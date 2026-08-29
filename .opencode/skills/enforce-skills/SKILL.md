@@ -155,6 +155,8 @@ Consultas previas:
 
 Escenarios: happy path, edge cases, error paths, concurrencia, state transitions, regression (Engram). **Property tests** (opcional): `test-driven-development/references/property-based-testing.md`.
 
+**Realismo de fixtures:** cada fixture debe representar una respuesta o estado REAL del contrato, RPC o subgrafo (¿existe ese valor en Ronin/Saigon? ¿esa forma de respuesta es la que llega en producción?). Un valor inventado se marca como `fixture no validado` en el test — un test verde sobre un fixture irreal prueba el fixture, no el mundo.
+
 ### 7.2 Escribir tests (RED)
 
 DELEGAR a `general` o `sdd-apply`.
@@ -312,6 +314,8 @@ DELEGAR a `sdd-verify`. Verificar contra specs SDD (topic keys en Engram). Ejecu
 ```
 [GRAPH] detect_changes_tool(brief=True) → risk score (salteo seguro si MCP no disponible)
 ```
+
+Si el diff toca UI/browser (`apps/web/**` con `.tsx` visible), ejecutar además `expect-cli` (testing adversarial de browser: intenta romper el feature, no solo verificarlo) sobre las superficies cambiadas antes del cierre. N/A backend/contracts.
 
 ## Paso 12: Narrativa final
 
