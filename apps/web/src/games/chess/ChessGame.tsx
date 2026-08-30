@@ -1,7 +1,6 @@
 'use client';
 
 import type { MoveLogEntry } from '@cryptoduels/shared/src/types/anticheat';
-import type { Square } from 'chess.js';
 import { Chess } from 'chess.js';
 import { AnimatePresence } from 'motion/react';
 import { useReducer, useRef } from 'react';
@@ -10,6 +9,7 @@ import { ChessControls } from '@/games/chess/ChessControls';
 import { ChessGameOverBadge } from '@/games/chess/ChessGameOverBadge';
 import { ClockRow } from '@/games/chess/ClockRow';
 import { chessGameReducer, initialChessGameState } from '@/games/chess/chess-game-reducer';
+import { mapMoveTargets } from '@/games/chess/chess-move-mapper';
 import { useChessActions } from '@/games/chess/useChessActions';
 import { useChessBot } from '@/games/chess/useChessBot';
 import { useChessTimer } from '@/games/chess/useChessTimer';
@@ -237,15 +237,7 @@ export function ChessGame({
         boardOrientation={playerColor}
         disabled={state.gameOver || !isPlayerTurn}
         lastMove={state.lastMove}
-        getLegalMoves={(square: string) => {
-          const moves = game.moves({ square: square as Square, verbose: true });
-          return moves.map((m) => ({
-            to: m.to,
-            // Dot for normal moves, ring for captures.
-            // En passant: m.captured is truthy but target square is visually empty → dot.
-            isCapture: !!m.captured && !m.flags.includes('e'),
-          }));
-        }}
+        getLegalMoves={(square) => mapMoveTargets(game, square)}
       />
 
       <div className="w-full max-w-[440px]">
