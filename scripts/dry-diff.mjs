@@ -35,13 +35,13 @@ async function main() {
     .map((f) => f.trim())
     .filter(Boolean);
 
-  // Filter to source files only (exclude tests, docs, configs, etc.)
+  // Source files only per enforce-skills Paso 10.5.1: .ts/.tsx/.sol/.js —
+  // normal tests excluded, property tests count, configs/docs excluded.
   const srcFiles = files.filter(
     (f) =>
-      /\.(ts|tsx|js|jsx|sol|json|yaml|yml|md)$/.test(f) &&
+      /\.(ts|tsx|sol|js)$/.test(f) &&
       !f.includes('node_modules') &&
-      !f.includes('.test.') &&
-      !f.includes('.spec.') &&
+      (!/\.(test|spec)\.[tj]sx?$/.test(f) || /\.property\.(test|spec)\.[tj]sx?$/.test(f)) &&
       !f.includes('__snapshots__')
   );
 
@@ -52,7 +52,7 @@ async function main() {
 
   if (srcFiles.length > 3) {
     console.error(
-      `[P10.5] Diff has ${srcFiles.length} source files (>3). Dry-gate: full scan required.\n`
+      `[P10.5] Diff has ${srcFiles.length} source files (>3) — running diff-scan.\n`
     );
   }
 
@@ -65,6 +65,7 @@ async function main() {
   ];
 
   const jscpd = spawn('pnpm', ['exec', 'jscpd', ...jscpdArgs], {
+    shell: process.platform === 'win32',
     stdio: 'inherit',
   });
 
