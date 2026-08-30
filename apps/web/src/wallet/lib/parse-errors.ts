@@ -129,7 +129,7 @@ export function parseWriteError(err: unknown): string {
 }
 
 /**
- * Parse viem/wagmi write errors into user-friendly Spanish messages.
+ * Parse viem/wagmi withdraw errors into user-friendly Spanish messages.
  * Used by the withdraw flow.
  *
  * @security Cause-chain walk is the money-path discriminator. All branches must be tested.
