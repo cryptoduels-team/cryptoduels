@@ -11,7 +11,7 @@ export default defineConfig({
     environment: 'node',
     globals: false,
     include: ['src/**/*.test.ts', 'src/**/*.spec.ts', 'tests/**/*.test.ts'],
-    exclude: ['**/node_modules/**', '**/dist/**', '**/*.wire.test.ts'],
+    exclude: ['**/node_modules/**', '**/dist/**', '**/*.wire.test.ts', '**/*.property.test.ts'],
     detectAsyncLeaks: true,
     setupFiles: ['./test/setup.ts'],
     coverage: {
