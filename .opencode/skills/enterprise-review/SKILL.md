@@ -716,7 +716,7 @@ Criterios: 2+ archivos, anti-patrón confirmado, no mencionado en skill relevant
 
 ### Paso 3.5: Quality gates R3
 
-R2 gates + mutation score de P11.5 (si aplica: scope = diff-only SUTs, financiero >= 80% → BLOQUEO, resto >= 70% → WARNING, timeout 5min → SKIPPED con tech-debt; NUNCA inventar score) + type coverage 99%+ + bundle size dentro de threshold.
+R2 gates + mutation score de P11 (si aplica: scope = diff-only SUTs, financiero >= 80% → BLOQUEO, resto >= 70% → WARNING, timeout 5min → SKIPPED con tech-debt; NUNCA inventar score) + type coverage 99%+ + bundle size dentro de threshold.
 
 ### Paso 3.6: Commit + Engram
 

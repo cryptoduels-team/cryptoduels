@@ -18,7 +18,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, Task
 
 Orchestrator es COORDINATOR — delega TODO via `task()`. NUNCA lee skills inline, NUNCA escribe código, NUNCA ejecuta tests.
 
-**Pipeline**: P0-P4 inline → P5 delegar → P6 question → P6.5-P11 delegar → P11.5 inline → P12-P13 inline. Termina en P13. No ejecuta enterprise-review/ship automáticamente.
+**Pipeline**: P0-P4 inline → P5 delegar → P6 question → P6.5-P11.5 delegar → P12-P13 inline. Termina en P13. No ejecuta enterprise-review/ship automáticamente.
 
 ## Regla de anti-aplazamiento (ponytail: tueste al tocarlo)
 
@@ -315,7 +315,7 @@ DELEGAR a `sdd-verify`. Verificar contra specs SDD (topic keys en Engram). Ejecu
 [GRAPH] detect_changes_tool(brief=True) → risk score (salteo seguro si MCP no disponible)
 ```
 
-**Mutation gate (MODERADO+)**: `pnpm exec stryker run` con scope del diff (Stryker `--testFiles` / vitest `--related`). Módulos financieros (wallet/duels/pagos) → score >= 80% → BLOQUEO si menor. Resto → >= 70% → WARNING (no bloquea). Timeout 5 min, solo módulos modificados. Stryker no configurado en el workspace → WARN y continuar (fail-open documentado; NUNCA inventar score). El diff no toca módulos con tests existentes → N/A.
+**Mutation gate (MODERADO+)**: `pnpm exec stryker run` con scope del diff (Stryker `--testFiles` / vitest `--related`). Módulos financieros (wallet/duels/pagos) → score >= 80% → BLOQUEO si menor. Resto → >= 70% → WARNING (no bloquea). Timeout 5 min, solo módulos modificados; si excede el timeout → SKIPPED con tech-debt (`tech-debt/{módulo}/{slug}`). Stryker no configurado en el workspace → WARN y continuar (fail-open documentado; NUNCA inventar score). El diff no toca módulos con tests existentes → N/A.
 
 Si el diff toca UI/browser (`apps/web/**` con `.tsx` visible), ejecutar además `expect-cli` (testing adversarial de browser: intenta romper el feature, no solo verificarlo) sobre las superficies cambiadas antes del cierre. N/A backend/contracts.
 
