@@ -2,6 +2,7 @@ import { registerHook } from '../lib/registry';
 import { matchString, type Rule } from '../lib/patterns';
 import type { HookConfig, HookInput, HookResult } from '../types';
 
+// Pattern duplication vs secrets-guard is deliberate: this scanner warns post-bash on command output (no fileFilter, bare 0x64-hex) while the guard denies pre-edit on file content — sharing regexes would couple divergent semantics.
 export const _OUTPUT_SECRETS_RULES: Rule[] = [
   // 1. OpenAI key: sk- followed by 32+ alphanumeric chars
   {
