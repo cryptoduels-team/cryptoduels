@@ -26,7 +26,7 @@ session lifetime. No third-party transfer except RPC provider (tx submission).
 | # | Requirement | Control in CryptoDuels | Evidence | Status |
 |---|---|---|---|---|
 | C1 | Security by design (Annex I-1) | threat model per release, secrets guards, fail-closed policies | `docs/security/threat-model.md`, ADR-0008 | ☐ |
-| C2 | No known exploitable vulnerabilities at release (Annex I-2) | CI audit + daily OSV scan gate | CI workflow, dependency-watch hook | ☐ |
+| C2 | No known exploitable vulnerabilities at release (Annex I-2) | `pnpm audit` gate per ship + dependency-watch hook (PRE-MAINNET-CHECKLIST A18) | CI workflow, hooks-bridge | ☐ |
 | C3 | Vulnerability handling and disclosure (Annex I-3) | security process + disclosure point of contact | `docs/SECURITY.md` | ☐ |
 | C4 | SBOM for the product | generated per workspace, retained with releases | `docs/templates/sbom.md` output | ☐ |
 | C5 | Incident reporting to ENISA (24h/72h/14d) | incident-response playbook classifies reportable events | `docs/runbooks/` | ☐ |

@@ -1,4 +1,4 @@
-# ADR-007: BDD Layer Boundary — Real vs Mock Step Definitions
+# BDD Layer Boundary — Real vs Mock Step Definitions
 
 **Date**: 2026-08-01
 **Status**: Accepted

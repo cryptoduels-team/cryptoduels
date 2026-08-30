@@ -30,7 +30,7 @@ forge) — supply-chain of the build matters as much as runtime deps.
 | Every direct dep has a published source (registry repo field verified) | on admission + quarterly | link in `docs/dependencies.md` |
 | Lockfile integrity (no `file:`/git tarball deps outside policy) | every PR | CI dependency-watch hook |
 | Known-vulnerability scan (npm audit / OSV) | daily CI | scan report attached to PR when red |
-| License policy (no GPL/AGPL in MIT/AGPL-boundary code, per `docs/SECURITY.md`) | on admission | admission ADR |
+| License policy acceptable for this repo's posture | on admission | admission ADR |
 | Maintainer/bus-factor check on fund-adjacent deps | quarterly | notes in `docs/dependencies.md` |
 
 ## Components inventory (summary)

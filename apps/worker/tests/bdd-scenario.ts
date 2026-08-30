@@ -8,7 +8,7 @@
  * Migration strategy: wrapper progresivo.
  * - Existing step defs using `this.state.testCapa1.duelState` continue working.
  * - New step defs use `this.state.scenario.getDuelStatus(id)`.
- * - Migration per domain following ADR-007 (Auth → Deposit → Withdraw → etc.).
+ * - Migration per domain following ADR-0007 (Auth → Deposit → Withdraw → etc.).
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';

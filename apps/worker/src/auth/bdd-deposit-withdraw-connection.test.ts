@@ -238,7 +238,7 @@ describe('TestableVault — withdraw', () => {
 });
 
 // ---------------------------------------------------------------------------
-// TestableVault — combined deposit + withdraw flow (ADR-007 integration)
+// TestableVault — combined deposit + withdraw flow (ADR-0007 integration)
 // ---------------------------------------------------------------------------
 
 describe('TestableVault — deposit + withdraw integration', () => {

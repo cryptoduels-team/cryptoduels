@@ -2,7 +2,7 @@
 
 **Phase**: Spec (spec-phase)
 **Change**: `bdd-connect-auth-siwe`
-**ADR**: ADR-007 — BDD Layer Boundary (real vs mock step definitions)
+**ADR**: ADR-0007 — BDD Layer Boundary (real vs mock step definitions)
 **Target**: Connect 8 Auth SIWE Gherkin scenarios to real `SiweVerifier` + `NonceManager` code
 
 ---
