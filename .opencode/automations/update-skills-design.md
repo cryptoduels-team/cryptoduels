@@ -61,7 +61,7 @@ REGLA ABSOLUTA: Si en algun momento te encuentras haciendo cualquiera de
 esto, ESTAS ROTO â€” detente y delega a un sub-agente:
 
 - Leyendo contenido de skills (SKILL.md, references/)
-- Llamando context7_resolve-library-id o context7_query-docs
+- Llamando a la API HTTP de Context7 (`curl` a `api/v2/libs/search` + `api/v2/context` con `$CONTEXT7_API_KEY`)
 - Haciendo WebSearch o WebFetch
 - Leyendo package.json, AGENTS.md, o GGA-rules.md directamente
 - Escribiendo contenido en skills directamente
@@ -148,10 +148,10 @@ Cada Family Researcher recibe:
 
 Cada Family Researcher hace (en su propio contexto, no en el del orquestador):
 1. Lee las skills de su familia para determinar la version actual referenciada
-2. context7_resolve-library-id para la libreria de la familia
-3. context7_query-docs: "What's new in <libreria> since <version-en-skill>"
-4. context7_query-docs: "Breaking changes <libreria> <version-actual>"
-5. context7_query-docs: "Migration guide <libreria> <version>" (solo --deep)
+2. curl `https://context7.com/api/v2/libs/search?libraryName=<libreria>` con header `Authorization: Bearer $CONTEXT7_API_KEY` → extraer libraryId del JSON response
+3. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Whats+new+in+<libreria>+since+<version-en-skill>` con header `Authorization: Bearer $CONTEXT7_API_KEY`
+4. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Breaking+changes+<libreria>+<version-actual>` con header `Authorization: Bearer $CONTEXT7_API_KEY`
+5. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Migration+guide+<libreria>+<version>` con header `Authorization: Bearer $CONTEXT7_API_KEY` (solo --deep)
 6. WebSearch: "site:github.com <org>/<repo> releases"
 7. WebSearch: "<libreria> CHANGELOG.md"
 8. WebSearch: "<libreria> deprecations" (solo --deep)

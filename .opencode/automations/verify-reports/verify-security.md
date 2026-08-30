@@ -198,7 +198,7 @@
 
 25 reglas documentadas (MCP-S1..6, MCP-T1..8, MCP-A1..8, MCP-H1..2, MCP-I1..3, MCP-L1..5, MCP-F1..2, checklist G1..G25). Ninguna con verificación automática via rules.yaml.
 
-**Verificación manual:** CryptoDuels usa clientes MCP (code-review-graph, context7, engram, railway), no implementa servidores MCP. Reglas N/A para implementación actual.
+**Verificación manual:** CryptoDuels usa clientes MCP (code-review-graph, engram, railway), no implementa servidores MCP. Reglas N/A para implementación actual.
 
 ---
 

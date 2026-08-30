@@ -241,16 +241,26 @@ Para mas detalle, ver `references/drift-detection.md`.
 
 > Solo ejecutar si score < 80 (o `--deep` fuerza investigacion siempre).
 
-#### Step 4: Documentacion oficial (Context7)
+#### Step 4: Documentacion oficial (Context7 HTTP API)
 
-```
-1. context7_resolve-library-id
-2. context7_query-docs (enfocado en DELTAS)
-   → Query A: "What's new in <libreria> since <version-en-skill>"
-   → Query B: "Breaking changes <libreria> <version-actual>"
+```bash
+# 1. Resolver library ID
+curl -s -H "Authorization: Bearer $CONTEXT7_API_KEY" \
+  "https://context7.com/api/v2/libs/search?libraryName=<libreria>"
+
+# 2. Obtener docs (enfocado en DELTAS)
+curl -s -H "Authorization: Bearer $CONTEXT7_API_KEY" \
+  "https://context7.com/api/v2/context?libraryId=/owner/repo&query=Whats+new+in+<libreria>+since+<version-en-skill>"
+
+curl -s -H "Authorization: Bearer $CONTEXT7_API_KEY" \
+  "https://context7.com/api/v2/context?libraryId=/owner/repo&query=Breaking+changes+<libreria>+<version-actual>"
 ```
 
-Con `--deep`: anadir Query C: "Migration guide <libreria> <version>" (total: 3 queries Context7). Ademas, --deep activa verificacion contra source code del repo y/o correr la tool real para validar ejemplos.
+Con `--deep`: anadir query: "Migration guide <libreria> <version>" (total: 3 queries Context7). Ademas, --deep activa verificacion contra source code del repo y/o correr la tool real para validar ejemplos.
+
+**Fail-closed**: Si `CONTEXT7_API_KEY` no esta definido, STOP y pedir al usuario crear una key gratuita en https://context7.com/dashboard. Nunca llamar la API sin key (limites bajos + bloqueo mensual).
+
+**Nota**: `npx ctx7 setup` solo instala el servidor MCP (eliminado de esta guia). No lo references como metodo de consulta.
 
 #### Step 5: Busqueda complementaria
 
@@ -274,7 +284,7 @@ WebSearch: "<libreria> breaking changes migration guide"
 Para cada claim significativo (nueva version, breaking change, nuevo patron, deprecation):
 
 1. **Identificar la fuente primaria**: GitHub release notes, RFC, CHANGELOG.md raw, docs oficiales — NO un blog de terceros
-2. **Cross-check**: comparar el claim contra la fuente primaria via `WebFetch` o `context7_query-docs`
+2. **Cross-check**: comparar el claim contra la fuente primaria via `WebFetch` o la API HTTP de Context7 (`curl` a `api/v2/context`)
 3. **Marcar verificacion**: cada claim que entra al merge debe tener `[verified: <fuente>]` o `[unverified: <razon>]`
 
 ```

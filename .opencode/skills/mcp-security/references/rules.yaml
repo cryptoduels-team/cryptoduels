@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: mcp-security
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Constraint: CryptoDuels usa clientes MCP (code-review-graph, context7, engram, railway),
+# Constraint: CryptoDuels usa clientes MCP (code-review-graph, engram, railway),
 # no implementa servidores MCP. Todas las reglas son N/A para la implementacion actual.
 # Reglas CI-dependent: diferidas por decision de proyecto (no se crean GitHub Actions workflows).
 
