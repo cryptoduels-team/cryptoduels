@@ -365,7 +365,7 @@ CryptoDuels usa 3 MCP servers en su toolchain de desarrollo:
 | 8 | URL validation — solo http/https, bloquear javascript:/data:/file: | railway |
 | 9 | No token passthrough — validar cada token antes de usar | railway |
 | 10 | Consentimiento explícito para instalación local de MCP servers | N/A (CryptoDuels no instala MCP servers localmente) |
-| 11 | CSP headers en web-based MCP clients | railway (si se usa en browser) |
+| 11 | CSP headers en web-based MCP clients | N/A (ningun client web-based) |
 | 12 | Scope minimization en OAuth scopes solicitados | railway |
 | 13 | Mix-Up Attack mitigation con Authorization Response Validation | railway |
 | 14 | Per-client consent storage para proxy scenarios | railway (si actúa como proxy) |

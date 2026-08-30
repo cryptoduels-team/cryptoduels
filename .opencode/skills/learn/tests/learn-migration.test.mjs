@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, describe } from 'node:test';
@@ -107,6 +107,41 @@ describe('B4 — Context7 HTTP API, not MCP tools', () => {
       skillMd.includes('context7.com/dashboard'),
       'Must instruct the user to create a free key at context7.com/dashboard when CONTEXT7_API_KEY is missing'
     );
+  });
+});
+
+describe('B5 — MCP removal across update-skills surfaces', () => {
+  test('update-skills SKILL.md must not reference Context7 MCP tools', () => {
+    const updateSkillsMd = readFileSync(
+      join(__dirname, '..', '..', '..', 'skills', 'update-skills', 'SKILL.md'),
+      'utf-8'
+    );
+    assert.ok(
+      !updateSkillsMd.includes('context7_resolve-library-id'),
+      'MCP tool name present in update-skills'
+    );
+    assert.ok(
+      !updateSkillsMd.includes('context7_query-docs'),
+      'MCP tool name present in update-skills'
+    );
+  });
+
+  test('update-skills automations must not reference Context7 MCP tools', () => {
+    const autoDir = join(__dirname, '..', '..', '..', 'automations');
+    const files = readdirSync(autoDir)
+      .filter((f) => f.startsWith('update-skills-') && f.endsWith('.md'));
+    assert.ok(files.length >= 10, 'expected the 10 update-skills automations');
+    for (const f of files) {
+      const md = readFileSync(join(autoDir, f), 'utf-8');
+      assert.ok(
+        !md.includes('context7_resolve-library-id'),
+        `MCP tool name in ${f}`
+      );
+      assert.ok(
+        !md.includes('context7_query-docs'),
+        `MCP tool name in ${f}`
+      );
+    }
   });
 });
 

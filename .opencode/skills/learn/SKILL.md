@@ -111,25 +111,28 @@ Retener mentalmente:
 
 #### Step 4: Documentacion oficial (Context7 HTTP API)
 
-Usar la API HTTP de Context7 (necesita `CONTEXT7_API_KEY`):
+**Fail-closed**: Si `CONTEXT7_API_KEY` no esta definido, STOP y pedir al usuario crear una key gratuita en https://context7.com/dashboard. Nunca llamar la API sin key (limites bajos + bloqueo mensual).
+
+Usar la API HTTP de Context7:
 
 ```bash
+AUTH="Authorization: Bearer $CONTEXT7_API_KEY"
+
 # 1. Resolver library ID
-curl -s -H "Authorization: Bearer $CONTEXT7_API_KEY" \
+curl -s -H "$AUTH" \
   "https://context7.com/api/v2/libs/search?libraryName=<libreria>"
 
 # 2. Obtener docs (2-3 queries)
-curl -s -H "Authorization: Bearer $CONTEXT7_API_KEY" \
+curl -s -H "$AUTH" \
   "https://context7.com/api/v2/context?libraryId=/owner/repo&query=Getting+started+setup+configuration"
 
-curl -s -H "Authorization: Bearer $CONTEXT7_API_KEY" \
+curl -s -H "$AUTH" \
   "https://context7.com/api/v2/context?libraryId=/owner/repo&query=Best+practices+patterns+advanced+usage"
 
-curl -s -H "Authorization: Bearer $CONTEXT7_API_KEY" \
-  "https://context7.com/api/v2/context?libraryId=/owner/repo&query=Common+errors+troubleshooting" (si aplica)
+# solo si aplica
+curl -s -H "$AUTH" \
+  "https://context7.com/api/v2/context?libraryId=/owner/repo&query=Common+errors+troubleshooting"
 ```
-
-**Fail-closed**: Si `CONTEXT7_API_KEY` no esta definido, STOP y pedir al usuario crear una key gratuita en https://context7.com/dashboard. Nunca llamar la API sin key (limites bajos + bloqueo mensual).
 
 **Nota**: `npx ctx7 setup` solo instala el servidor MCP (eliminado de esta guia). No lo references como metodo de consulta.
 

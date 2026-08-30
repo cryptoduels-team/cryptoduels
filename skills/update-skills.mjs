@@ -658,7 +658,7 @@ function runAuto(skillName, deep) {
   console.log('    FASE A -- DIAGNOSTICO: completado\n');
   console.log('    FASE B -- INVESTIGACION DELTA:\n');
   console.log('      1. API HTTP Context7: GET /api/v2/libs/search (resolver libraryId)');
-  console.log('      2. GET /api/v2/context x' + c7Count + ' (Bearer CONTEXT7_API_KEY)');
+  console.log('      2. API HTTP Context7: GET /api/v2/context x' + c7Count + ' (deltas, Bearer CONTEXT7_API_KEY)');
   const wsQueries = [
     'site:github.com releases',
     'CHANGELOG.md',

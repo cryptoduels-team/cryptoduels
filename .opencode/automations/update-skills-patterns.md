@@ -148,7 +148,7 @@ Cada Family Researcher recibe:
 
 Cada Family Researcher hace (en su propio contexto, no en el del orquestador):
 1. Lee las skills de su familia para determinar la version actual referenciada
-2. curl `https://context7.com/api/v2/libs/search?libraryName=<libreria>` con header `Authorization: Bearer $CONTEXT7_API_KEY` → extraer libraryId del JSON response
+2. curl `https://context7.com/api/v2/libs/search?libraryName=<libreria>` con header `Authorization: Bearer $CONTEXT7_API_KEY` → extraer libraryId con `jq -r '.results[0].id'`
 3. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Whats+new+in+<libreria>+since+<version-en-skill>` con header `Authorization: Bearer $CONTEXT7_API_KEY`
 4. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Breaking+changes+<libreria>+<version-actual>` con header `Authorization: Bearer $CONTEXT7_API_KEY`
 5. curl `https://context7.com/api/v2/context?libraryId=<libraryId>&query=Migration+guide+<libreria>+<version>` con header `Authorization: Bearer $CONTEXT7_API_KEY` (solo --deep)
