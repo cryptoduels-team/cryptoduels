@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test, describe } from 'node:test';
@@ -59,7 +59,7 @@ describe('B3 — Correct project file (AGENTS.md not CLAUDE.md)', () => {
   });
 });
 
-describe('B4 — Correct Context7 MCP tool names', () => {
+describe('B4 — Context7 HTTP API, not MCP tools', () => {
   test('SKILL.md must not use mcp__plugin_context7 prefix', () => {
     assert.ok(
       !skillMd.includes('mcp__plugin_context7'),
@@ -67,18 +67,81 @@ describe('B4 — Correct Context7 MCP tool names', () => {
     );
   });
 
-  test('SKILL.md must reference context7_resolve-library-id', () => {
+  test('SKILL.md must not reference MCP tool context7_resolve-library-id', () => {
     assert.ok(
-      skillMd.includes('context7_resolve-library-id'),
-      'Should use context7_resolve-library-id (OpenCode MCP tool name)'
+      !skillMd.includes('context7_resolve-library-id'),
+      'context7_resolve-library-id is an MCP tool name — SKILL.md must use the HTTP API instead'
     );
   });
 
-  test('SKILL.md must reference context7_query-docs', () => {
+  test('SKILL.md must not reference MCP tool context7_query-docs', () => {
     assert.ok(
-      skillMd.includes('context7_query-docs'),
-      'Should use context7_query-docs (OpenCode MCP tool name)'
+      !skillMd.includes('context7_query-docs'),
+      'context7_query-docs is an MCP tool name — SKILL.md must use the HTTP API instead'
     );
+  });
+
+  test('SKILL.md must reference the library search endpoint', () => {
+    assert.ok(
+      skillMd.includes('api/v2/libs/search'),
+      'Must reference GET /api/v2/libs/search endpoint for library resolution'
+    );
+  });
+
+  test('SKILL.md must reference the context endpoint', () => {
+    assert.ok(
+      skillMd.includes('api/v2/context'),
+      'Must reference GET /api/v2/context endpoint for fetching documentation'
+    );
+  });
+
+  test('SKILL.md must reference CONTEXT7_API_KEY environment variable', () => {
+    assert.ok(
+      skillMd.includes('CONTEXT7_API_KEY'),
+      'Must require CONTEXT7_API_KEY env var for HTTP API auth'
+    );
+  });
+
+  test('SKILL.md must document fail-closed dashboard instruction', () => {
+    assert.ok(
+      skillMd.includes('context7.com/dashboard'),
+      'Must instruct the user to create a free key at context7.com/dashboard when CONTEXT7_API_KEY is missing'
+    );
+  });
+});
+
+describe('B5 — MCP removal across update-skills surfaces', () => {
+  test('update-skills SKILL.md must not reference Context7 MCP tools', () => {
+    const updateSkillsMd = readFileSync(
+      join(__dirname, '..', '..', '..', 'skills', 'update-skills', 'SKILL.md'),
+      'utf-8'
+    );
+    assert.ok(
+      !updateSkillsMd.includes('context7_resolve-library-id'),
+      'MCP tool name present in update-skills'
+    );
+    assert.ok(
+      !updateSkillsMd.includes('context7_query-docs'),
+      'MCP tool name present in update-skills'
+    );
+  });
+
+  test('update-skills automations must not reference Context7 MCP tools', () => {
+    const autoDir = join(__dirname, '..', '..', '..', 'automations');
+    const files = readdirSync(autoDir)
+      .filter((f) => f.startsWith('update-skills-') && f.endsWith('.md'));
+    assert.ok(files.length >= 10, 'expected the 10 update-skills automations');
+    for (const f of files) {
+      const md = readFileSync(join(autoDir, f), 'utf-8');
+      assert.ok(
+        !md.includes('context7_resolve-library-id'),
+        `MCP tool name in ${f}`
+      );
+      assert.ok(
+        !md.includes('context7_query-docs'),
+        `MCP tool name in ${f}`
+      );
+    }
   });
 });
 

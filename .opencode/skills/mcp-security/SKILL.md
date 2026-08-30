@@ -321,12 +321,11 @@ Source: https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/secur
 
 ## 7. CryptoDuels Integration
 
-CryptoDuels usa 4 MCP servers en su toolchain de desarrollo:
+CryptoDuels usa 3 MCP servers en su toolchain de desarrollo:
 
 | Server | Propósito | Riesgo | Reglas aplicables |
 |--------|-----------|--------|-------------------|
 | `code-review-graph` | Graph analysis, impact review | Bajo (local, no network) | MCP-S1..6, MCP-H1..2 |
-| `context7` | Documentation lookup | Medio (HTTP requests) | MCP-S1..6, MCP-I1..3, MCP-A3 |
 | `engram` | Persistent memory | Bajo (local SQLite) | MCP-S1..6, MCP-H1..2 |
 | `railway` | Cloud deployment | Alto (RPC credentials) | MCP-S1..6, MCP-A1..8, MCP-I1..3 |
 
@@ -337,12 +336,6 @@ CryptoDuels usa 4 MCP servers en su toolchain de desarrollo:
 - MCP-S3: `_meta` con protocolVersion y clientCapabilities
 - MCP-H1: No maneja state handles de usuarios → N/A
 - MCP-H2: No auth → N/A
-
-**context7** (HTTP, external docs):
-- MCP-S1: Stateless — cada request autónoma
-- MCP-I1: SSRF prevention — URLs de docs externas validadas
-- MCP-I2: URL validation — solo `https://` para docs externas
-- MCP-A3: URL scheme validation — bloquear `javascript:`, `data:`, `file:`
 
 **engram** (local, SQLite):
 - MCP-S1: Stateless — cada request autónoma
@@ -363,16 +356,16 @@ CryptoDuels usa 4 MCP servers en su toolchain de desarrollo:
 | # | Check | Server |
 |---|-------|--------|
 | 1 | Todos los MCP clients implementan stateless (sin initialize) | Todos |
-| 2 | `server/discover` implementado en todos los servers | code-review-graph, context7, engram, railway |
+| 2 | `server/discover` implementado en todos los servers | code-review-graph, engram, railway |
 | 3 | `_meta` con protocolVersion en cada request | Todos |
-| 4 | `MCP-Protocol-Version` header en requests HTTP | context7, railway |
+| 4 | `MCP-Protocol-Version` header en requests HTTP | railway |
 | 5 | OAuth tokens validados con audience claim | railway |
 | 6 | PKCE implementado en OAuth flows | railway |
-| 7 | SSRF prevention en HTTP requests externas | context7, railway |
-| 8 | URL validation — solo http/https, bloquear javascript:/data:/file: | context7, railway |
+| 7 | SSRF prevention en HTTP requests externas | railway |
+| 8 | URL validation — solo http/https, bloquear javascript:/data:/file: | railway |
 | 9 | No token passthrough — validar cada token antes de usar | railway |
 | 10 | Consentimiento explícito para instalación local de MCP servers | N/A (CryptoDuels no instala MCP servers localmente) |
-| 11 | CSP headers en web-based MCP clients | context7 (si se usa en browser) |
+| 11 | CSP headers en web-based MCP clients | N/A (ningun client web-based) |
 | 12 | Scope minimization en OAuth scopes solicitados | railway |
 | 13 | Mix-Up Attack mitigation con Authorization Response Validation | railway |
 | 14 | Per-client consent storage para proxy scenarios | railway (si actúa como proxy) |

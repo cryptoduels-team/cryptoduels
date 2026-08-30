@@ -109,21 +109,34 @@ Retener mentalmente:
 - References para contenido extenso
 - Progressive disclosure: metadata → body → references
 
-#### Step 4: Documentacion oficial (Context7)
+#### Step 4: Documentacion oficial (Context7 HTTP API)
 
-Usar Context7 MCP para obtener documentacion oficial:
+**Fail-closed**: Si `CONTEXT7_API_KEY` no esta definido, STOP y pedir al usuario crear una key gratuita en https://context7.com/dashboard. Nunca llamar la API sin key (limites bajos + bloqueo mensual).
 
+Usar la API HTTP de Context7:
+
+```bash
+AUTH="Authorization: Bearer $CONTEXT7_API_KEY"
+
+# 1. Resolver library ID
+curl -s -H "$AUTH" \
+  "https://context7.com/api/v2/libs/search?libraryName=<libreria>"
+
+# 2. Obtener docs (2-3 queries)
+curl -s -H "$AUTH" \
+  "https://context7.com/api/v2/context?libraryId=/owner/repo&query=Getting+started+setup+configuration"
+
+curl -s -H "$AUTH" \
+  "https://context7.com/api/v2/context?libraryId=/owner/repo&query=Best+practices+patterns+advanced+usage"
+
+# solo si aplica
+curl -s -H "$AUTH" \
+  "https://context7.com/api/v2/context?libraryId=/owner/repo&query=Common+errors+troubleshooting"
 ```
-1. context7_resolve-library-id
-   → query: "<tema>", libraryName: "<libreria>"
 
-2. context7_query-docs (2-3 queries)
-   → Query A: "Getting started / setup / configuration"
-   → Query B: "Best practices / patterns / advanced usage"
-   → Query C: "Common errors / troubleshooting" (si aplica)
-```
+**Nota**: `npx ctx7 setup` solo instala el servidor MCP (eliminado de esta guia). No lo references como metodo de consulta.
 
-**Si `resolve-library-id` no encuentra la libreria:**
+**Si la resolucion no encuentra la libreria:**
 - Intentar con nombres alternativos
 - Si sigue sin resultados → marcar como "sin docs Context7" y compensar en Step 5
 
