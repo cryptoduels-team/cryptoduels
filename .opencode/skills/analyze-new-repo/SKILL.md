@@ -4,14 +4,7 @@ description: >-
   Analyze an unfamiliar repository — architecture, execution model, design decisions,
   risks, and structural weight. Use when cloning a new repo, onboarding, or evaluating
   third-party libraries.
-triggers:
-  - analyze repo
-  - new repo
-  - repo walkthrough
-  - onboard
-  - what does this repo do
-  - architecture analysis
-  - evaluate library
+trigger: "analyze repo, new repo, repo walkthrough, onboard, what does this repo do, architecture analysis, evaluate library"
 verified: 2026-08-26
 scope: root
 auto_invoke:

@@ -6,18 +6,7 @@ description: >-
   vm.deal, vm.expectRevert, vm.assumeNoRevert, EIP-7702 sign/attachDelegation),
   Hardhat 3 native Solidity tests interop, VRF mock for testing, forge-std v1.16+
   new utilities, cast events subcommand, expectDelegateCall cheatcode, typed FFI outputs.
-triggers:
-  - fuzz
-  - invariant test
-  - forge test
-  - foundry test
-  - property testing
-  - fuzzing solidity
-  - forge-std
-  - expectAndMockCall
-- fuzz-seed
-  - cast events
-  - expectDelegateCall
+trigger: "fuzz, invariant test, forge test, foundry test, property testing, fuzzing solidity, forge-std, expectAndMockCall, fuzz-seed, cast events, expectDelegateCall"
 verified: 2026-08-25
 foundry_version: "1.8.0"
 foundryup_version: "v1.8.0"
