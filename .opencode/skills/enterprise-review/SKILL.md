@@ -1,6 +1,6 @@
 ---
 name: enterprise-review
-version: "2.5.2"
+version: "2.5.3"
 verified: 2026-08-27
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
