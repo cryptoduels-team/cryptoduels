@@ -1,6 +1,6 @@
 ---
 name: enforce-skills
-version: "3.4.0"
+version: "3.5.0"
 verified: 2026-08-27
 description: >-
   Pipeline unificado: carga skills + grill gate + TDD + SDD.
@@ -306,6 +306,69 @@ Ver la regla al inicio del pipeline. Al tocar código en P9/P10: si hay un bug, 
 ### Validación avanzada (opcional)
 
 Mutation gate movido a P11 (obligatorio MODERADO+, diff-scoped con thresholds por módulo). Referencia de configuración: `test-driven-development/references/mutation-testing.md`.
+
+## Paso 10.5: DRY Gate (REFACTOR + Quality)
+
+**MODERADO+.** Escaneo de duplicación de código antes de cerrar el PR. El objetivo es prevenir que se acepte code-cloning sin visibilidad.
+
+### 10.5.1 Diff-scan (solo si >3 archivos fuente cambiados)
+
+| Condición | Acción |
+|-----------|--------|
+| ≤3 archivos fuente en diff | Skip — el diff es pequeño, review manual cubre |
+| >3 archivos fuente en diff | Ejecutar `pnpm test:dry:diff` (jscpd) |
+
+> **Cálculo de archivos fuente:** cuenta los archivos `.ts/.tsx/.sol/.js` que cambian en el diff (excluye tests, docs, configs, node_modules). Los property tests cuentan como source files si se modifican.
+
+### 10.5.2 Gate de exit-code
+
+| Resultado | Acción |
+|-----------|--------|
+| Exit code 0 (≤threshold) | PASS — continuar |
+| Exit code 1 (>threshold) | **FAIL** — documentar deuda en Engram, no bloquear PR |
+
+### 10.5.3 Deuda pre-existente
+
+**CRITICO:** Nunca bloquear un PR por deuda de duplicación que ya existía antes del diff. El DRY Gate es sobre visibilidad, no sobre gatear merges.
+
+Procedimiento:
+1. Capturar el output del scan (clones, líneas duplicadas, % duplicación)
+2. Guardar en Engram con `topic_key: "tech-debt/code-duplication/{change-name}"`
+3. Incluir en el PR body la sección "Deuda DRY identificada" con:
+   - `src/file.ts:12-45` — 33 líneas duplicadas (vs `src/other.ts:10-43`)
+   - `27 clones, 312 líneas duplicadas, 2.8% del código`
+4. WARN en el report pero NO bloquear merge
+
+```
+## DRY Gate Report
+
+- **Archivos fuente en diff:** 7
+- **Clones encontrados:** 27
+- **Líneas duplicadas:** 312
+- **% duplicación:** 2.8%
+- **Threshold:** 3%
+
+### Deuda pre-existente (no bloquea)
+- `src/wallet/deposit.ts:15-48` ↔ `src/wallet/withdraw.ts:12-45` (33 líneas)
+- `src/matchmaking/queue.ts:88-120` ↔ `src/matchmaking/pairing.ts:45-77` (32 líneas)
+```
+
+### 10.5.4 Tooling
+
+| Herramienta | Comando | Output |
+|-------------|---------|--------|
+| Full scan | `pnpm test:dry` | jscpd sobre todo el repo (excluido tests) |
+| Diff scan | `pnpm test:dry:diff` | jscpd sobre archivos del diff |
+| Calibración | `pnpm test:dry` → revisar % | Ajustar threshold en `.jscpd.json` si >3% |
+
+> **Calibración:** si el scan full da X% duplicación con las exclusiones actuales, el threshold se calibra al siguiente entero ≥ X (ej. 2.8% → 3). El threshold NUNCA baja — solo sube si el código base evoluciona.
+
+### 10.5.5 Reglas
+
+- NUNCA bloquear PRs por deuda pre-existente
+- SIEMPRE documentar clones en Engram con path y línea
+- El threshold se sube gradualmente (0.5pp por sprint) cuando el equipo refactoriza
+- El dry-gate es un **reporte**, no un **gate de bloqueo**
 
 ## Paso 11: Verificar (MODERADO+)
 

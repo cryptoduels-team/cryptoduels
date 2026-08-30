@@ -27,6 +27,7 @@ export default defineConfig({
     environment: 'node',
     globals: false,
     include: ['src/**/*.test.ts', 'src/**/*.spec.ts'],
+    exclude: ['**/*.property.test.ts'],
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

@@ -17,6 +17,7 @@
   },
   "scripts": {
     "test": "vitest run",
+    "test:property": "vitest run --config vitest.property.config.ts --testTimeout 60000",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "type-check": "tsc --noEmit",

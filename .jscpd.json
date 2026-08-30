@@ -1,0 +1,31 @@
+{
+  "minTokens": 100,
+  "minLines": 10,
+  "threshold": 5,
+  "reporters": ["console"],
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/.next/**",
+    "**/build/**",
+    "**/artifacts/**",
+    "**/cache/**",
+    "**/typechain-types/**",
+    "**/*.d.ts",
+    "**/__snapshots__/**",
+    "**/fixtures/**",
+    "**/.opencode/**",
+    "**/playwright-report/**",
+    "**/stryker-mutation/**",
+    "**/coverage/**",
+    "**/e2e-integration/**",
+    "**/e2e/**",
+    "**/*.test.ts",
+    "**/*.spec.ts",
+    "**/*.test.tsx",
+    "**/*.spec.tsx",
+    "**/specs/**",
+    "**/.git/**",
+    "**/.env*"
+  ]
+}
