@@ -53,9 +53,9 @@
 | B9 | Auto-refill alerts sobre balance RON del contrato | **PENDING** | — | Y |
 | B10 | Monitoring activo (Datadog / Grafana / equivalente) | **UNKNOWN** | logs estructurados existen (NONCE-QUEUE, PROCESSOR constitutions); pipeline a producción por verificar | Y |
 | B11 | SLOs definidos (latencia matchmaking, success rate de createDuel, etc.) | **PENDING** | — | Y |
-| B12 | Runbook: operator down | **PENDING** | `docs/runbooks/` solo tiene `bot-consent-flip.md` | Y |
-| B13 | Runbook: VRF stuck > N bloques | **PENDING** | `cancelDuel()` documentado en SECURITY.md como mitigación, sin runbook operativo | Y |
-| B14 | Runbook: mass cancel / incidente sistémico | **PENDING** | — | Y |
+| B12 | Runbook: operator down | **DONE** | `docs/runbooks/operator-wallet-down.md` | Y |
+| B13 | Runbook: VRF stuck > N bloques | **DONE** | `docs/runbooks/vrf-callback-stuck.md` (CANCEL_DELAY 300 bloques, paths de cancel y gas offset) | Y |
+| B14 | Runbook: mass cancel / incidente sistémico | **DONE** | `docs/runbooks/mass-cancel.md` (pause → cohort por block window → unwind idempotente → verificación INV-Accounting) | Y |
 | B15 | Runbook: emergency pause | **PENDING** | `pause()` existe, procedimiento sin doc | Y |
 | B16 | Pause procedure probada en testnet con multisig | **PENDING** | depende de B1 | Y |
 | B17 | Worker desplegado en host de producción (Railway / Fly / equivalente) | **PENDING** | `docs/PHASES.md` Fase 5 `[ ]` | Y |
@@ -107,7 +107,7 @@
 | E3 | Bug bounty público anunciado (Immunefi / similar) | **PENDING** | — | N |
 | E4 | Leaderboard básico desde eventos on-chain | **PENDING** | Roadmap | N |
 | E5 | PWA mobile | **PENDING** | Roadmap | N |
-| E6 | Plantilla de incident postmortem en `docs/runbooks/` | **PENDING** | — | N |
+| E6 | Plantilla de incident postmortem en `docs/runbooks/` | **DONE** | `docs/runbooks/postmortem-template.md` (incluye clasificación RGPD 72h / CRA ENISA) | N |
 
 ---
 
@@ -117,8 +117,8 @@
 
 | Status | Conteo | Notas |
 |---|---|---|
-| DONE | 16 | Todos los invariantes property-tested + mutation testing 100 % + storage layout canonical + A12/A13/A16 via hooks |
-| PENDING | 28 | Trabajo identificado, ejecutable |
+| DONE | 20 | Todos los invariantes property-tested + mutation testing 100 % + storage layout canonical + A12/A13/A16 via hooks + runbooks B12-B14/E6 |
+| PENDING | 24 | Trabajo identificado, ejecutable |
 | UNKNOWN | 12 | Requieren auditoría dedicada o decisión del director |
 | BLOCKED | 0 | Nada bloqueado por dependencia técnica externa hoy |
 | N/A | 1 | B20 (CI gestionado) — política firme #2248: sin cuotas |
@@ -128,7 +128,7 @@
 **Prioridad sugerida** (de mayor valor / menor costo a mayor costo):
 
 1. **A14 + A17** — Mainnet fork test + gas profile recalibrado. Confianza pre-deploy.
-2. **B12-B15** — Runbooks operativos. Bajo costo, alto valor en incidente.
+2. **B15** — Runbook emergency pause (B12-B14/E6 cerrados 2026-08-31 vía `docs/runbooks/`). Bajo costo, alto valor en incidente.
 3. **C1 + C2 + C4** — Legal foundation. Costo legal externo.
 4. **B1-B5** — Decisiones del director sobre multisig y operator custody.
 5. **A1** — Auditoría externa. Costo más alto, esencial.
@@ -141,5 +141,6 @@
 
 ## Versionado
 
+- `2026-08-31` — B12/B13/B14/E6 marcados DONE (`docs/runbooks/` playbooks + plantilla postmortem). Publicados `docs/security/threat-model.md` y `docs/compliance.md`.
 - `2026-06-29` — Actualización: A12/A13/A16 marcados DONE (hooks), B20 marcado N/A (política #2248: sin CI con cuotas).
 - `2026-05-28` — Versión inicial. Auditoría empírica post-sesión maratón (#571-#574 mergeados).
