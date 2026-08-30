@@ -44,64 +44,64 @@
   },
   "agent": {
     "general": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "explore": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "sdd-apply": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "sdd-archive": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "sdd-design": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "sdd-explore": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "sdd-init": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "sdd-onboard": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "sdd-propose": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "sdd-spec": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "sdd-tasks": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "sdd-verify": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "review-risk": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "review-readability": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "review-reliability": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "review-resilience": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "review-refuter": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "jd-judge-a": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "jd-judge-b": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     },
     "jd-fix-agent": {
-      "model": "nan/qwen3.6"
+      "model": "nan/qwen3.8-flash"
     }
   },
   "plugin": ["./.opencode/plugins/hooks-bridge/index.ts"],
