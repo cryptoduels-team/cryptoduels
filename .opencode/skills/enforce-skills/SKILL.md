@@ -1,6 +1,6 @@
 ---
 name: enforce-skills
-version: "3.3.2"
+version: "3.5.1"
 verified: 2026-08-27
 description: >-
   Pipeline unificado: carga skills + grill gate + TDD + SDD.
@@ -18,7 +18,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, Task
 
 Orchestrator es COORDINATOR — delega TODO via `task()`. NUNCA lee skills inline, NUNCA escribe código, NUNCA ejecuta tests.
 
-**Pipeline**: P0-P4 inline → P5 delegar → P6 question → P6.5-P11 delegar → P12-P13 inline. Termina en P13. No ejecuta enterprise-review/ship automáticamente.
+**Pipeline**: P0-P4 inline → P5 delegar → P6 question → P6.5-P11.5 delegar → P12-P13 inline. Termina en P13. No ejecuta enterprise-review/ship automáticamente.
 
 ## Regla de anti-aplazamiento (ponytail: tueste al tocarlo)
 
@@ -31,7 +31,7 @@ Excepción única: el problema es demasiado grande para este PR (refactor mayor,
 2. Si acepta diferir → registrar en Engram `tech-debt/{módulo}/{slug}` con fecha
 3. Si rechaza → lo arreglas ahora
 
-Esta regla se aplica en **P5** (Brief: si ves que el scope ignora un pre-existing en un archivo tocado, páralo), **P9** (GREEN: al deep-read antes de editar, arreglas lo que encuentres), y **P10** (REFACTOR: el código que tocas lo dejas mejor de como lo encontraste).
+Esta regla se aplica en **P5** (Brief: si ves que el scope ignora un pre-existing en un archivo tocado, páralo), **P9** (GREEN: al deep-read antes de editar, arreglas lo que encuentres), **P10** (REFACTOR: el código que tocas lo dejas mejor de como lo encontraste), y **P11.5** (checklist: si hay gap → fix ahora, no diferir).
 
 ## Clasificación de complejidad (P1)
 
@@ -305,7 +305,70 @@ Ver la regla al inicio del pipeline. Al tocar código en P9/P10: si hay un bug, 
 
 ### Validación avanzada (opcional)
 
-Mutation testing: `pnpm exec stryker run`. Ver `test-driven-development/references/mutation-testing.md`.
+Mutation gate movido a P11 (obligatorio MODERADO+, diff-scoped con thresholds por módulo). Referencia de configuración: `test-driven-development/references/mutation-testing.md`.
+
+## Paso 10.5: DRY Gate (REFACTOR + Quality)
+
+**MODERADO+.** Escaneo de duplicación de código antes de cerrar el PR. El objetivo es prevenir que se acepte code-cloning sin visibilidad.
+
+### 10.5.1 Diff-scan (solo si >3 archivos fuente cambiados)
+
+| Condición | Acción |
+|-----------|--------|
+| ≤3 archivos fuente en diff | Skip — el diff es pequeño, review manual cubre |
+| >3 archivos fuente en diff | Ejecutar `pnpm test:dry:diff` (jscpd) |
+
+> **Cálculo de archivos fuente:** cuenta los archivos `.ts/.tsx/.sol/.js` que cambian en el diff (excluye tests, docs, configs, node_modules). Los property tests cuentan como source files si se modifican.
+
+### 10.5.2 Gate de exit-code
+
+| Resultado | Acción |
+|-----------|--------|
+| Exit code 0 (≤threshold) | PASS — continuar |
+| Exit code 1 (>threshold) | **FAIL** — documentar deuda en Engram, no bloquear PR |
+
+### 10.5.3 Deuda pre-existente
+
+**CRITICO:** Nunca bloquear un PR por deuda de duplicación que ya existía antes del diff. El DRY Gate es sobre visibilidad, no sobre gatear merges.
+
+Procedimiento:
+1. Capturar el output del scan (clones, líneas duplicadas, % duplicación)
+2. Guardar en Engram con `topic_key: "tech-debt/code-duplication/{change-name}"`
+3. Incluir en el PR body la sección "Deuda DRY identificada" con:
+   - `src/file.ts:12-45` — 33 líneas duplicadas (vs `src/other.ts:10-43`)
+   - `27 clones, 312 líneas duplicadas, 2.8% del código`
+4. WARN en el report pero NO bloquear merge
+
+```
+## DRY Gate Report
+
+- **Archivos fuente en diff:** 7
+- **Clones encontrados:** 27
+- **Líneas duplicadas:** 312
+- **% duplicación:** 2.8%
+- **Threshold:** 3%
+
+### Deuda pre-existente (no bloquea)
+- `src/wallet/deposit.ts:15-48` ↔ `src/wallet/withdraw.ts:12-45` (33 líneas)
+- `src/matchmaking/queue.ts:88-120` ↔ `src/matchmaking/pairing.ts:45-77` (32 líneas)
+```
+
+### 10.5.4 Tooling
+
+| Herramienta | Comando | Output |
+|-------------|---------|--------|
+| Full scan | `pnpm test:dry` | jscpd sobre todo el repo (excluido tests) |
+| Diff scan | `pnpm test:dry:diff` | jscpd sobre archivos del diff |
+| Calibración | `pnpm test:dry` → revisar % | Ajustar threshold en `.jscpd.json` si >3% |
+
+> **Calibración:** si el scan full da X% duplicación con las exclusiones actuales, el threshold se calibra al siguiente entero ≥ X (ej. 2.8% → 3). El threshold NUNCA baja — solo sube si el código base evoluciona.
+
+### 10.5.5 Reglas
+
+- NUNCA bloquear PRs por deuda pre-existente
+- SIEMPRE documentar clones en Engram con path y línea
+- El threshold se sube gradualmente (0.5pp por sprint) cuando el equipo refactoriza
+- El dry-gate es un **reporte**, no un **gate de bloqueo**
 
 ## Paso 11: Verificar (MODERADO+)
 
@@ -315,6 +378,8 @@ DELEGAR a `sdd-verify`. Verificar contra specs SDD (topic keys en Engram). Ejecu
 [GRAPH] detect_changes_tool(brief=True) → risk score (salteo seguro si MCP no disponible)
 ```
 
+**Mutation gate (MODERADO+)**: `pnpm exec stryker run` con scope del diff (Stryker `--testFiles` / vitest `--related`). Módulos financieros (wallet/duels/pagos) → score >= 80% → BLOQUEO si menor. Resto → >= 70% → WARNING (no bloquea). Timeout 5 min, solo módulos modificados; si excede el timeout → SKIPPED con tech-debt (`tech-debt/{módulo}/{slug}`). Stryker no configurado en el workspace → WARN y continuar (fail-open documentado; NUNCA inventar score). El diff no toca módulos con tests existentes → N/A.
+
 Si el diff toca UI/browser (`apps/web/**` con `.tsx` visible), ejecutar además `expect-cli` (testing adversarial de browser: intenta romper el feature, no solo verificarlo) sobre las superficies cambiadas antes del cierre. N/A backend/contracts.
 
 **Receta P11 expect-cli** (DELEGAR a worker fresh; expect-cli 0.1.3, flags bajo `tui`):
@@ -323,6 +388,29 @@ Si el diff toca UI/browser (`apps/web/**` con `.tsx` visible), ejecutar además 
 3. Ejecutar: `pnpm expect -m "<instrucción>" --timeout 600000` (gestiona el ciclo del dev server; equivalente manual: `expect-cli tui -m "<instrucción>" -a opencode -y -u http://localhost:3000 --browser-mode headless --timeout 600000`) — `-a opencode` SIEMPRE (el auto-detect elegiría claude; PATH nativo ya permanente).
 4. Evidencia: `RUN_COMPLETED|passed` → continuar a P12. `ASSERTION_FAILED` con `category=app-bug|selector-drift|agent-misread` → BLOQUEA (regla anti-aplazamiento): fix + re-run antes de P12. `category=env-issue|missing-test-data|auth-blocked` → reportar en P12, no bloquea.
 5. Coste: máx 1 re-run; el timeout del comando es el presupuesto total.
+
+## Paso 11.5: Evidence Checklist (MODERADO+)
+
+DELEGAR a `sdd-verify` o `general`. Adaptación del audit gate de doble envío de swarm-forge (unclebob/swarm-forge `handoff-protocol.md:253-265`): *"Passing checks alone do not establish completeness."*
+
+```
+Re-lee el Brief (P5) + grill outputs (P6.5) + evidence checklist de SDD si existe.
+Para CADA requisito y edge case identificado:
+  1. ¿Existe un test en el diff que lo cubre? → sí/no
+  2. Si no lo requiere test (config/docs) → verificado por inspección directa.
+  3. Si falta → FIX ahora en el diff (regla anti-aplazamiento) — no diferir a otro PR.
+  4. Edge cases del grill → ¿hay verificación explícita? → si falta → FIX ahora.
+Produce checklist markdown:
+
+| Requisito/Edge Case | Test que lo cubre | Verificación | Status |
+|---------------------|-------------------|--------------|--------|
+| {requerimiento} | {path del test o "inspección"} | {cómo} | PASS o FIXED |
+
+Guardar en Engram: topic_key `sdd/{change-name}/evidence` (sin SDD → `manual/evidence/{change-name}`).
+Verify readback: mem_get_observation tras el save — no confiar en el echo del save.
+```
+
+**Gate**: todo requisito debe terminar en PASS o FIXED antes de P12. Un FAIL sin fix = pipeline no avanza. Coste esperado: ~2 min.
 
 ## Paso 12: Narrativa final
 
@@ -411,12 +499,12 @@ Fail-forward (Engram, LSP, SDD), fail-stop (tests, rama git).
 12. Engram: P4 genérico, P7.1 módulo test, P9 módulo edición, P13 guardar
 13. Context7 prioritario (no TRIVIAL, no skills frescas)
 14. Anti-aplazamiento (ponytail): si tocas un archivo, arreglas sus bugs/pre-existing en este PR. No diferir.
-15. Narrativa P12 obligatoria MODERADO+
+15. Narrativa P12 obligatoria MODERADO+ (P11.5 evidence checklist antes de P12)
 16. No sobre-ingeniería — clasificar P1 primero
-17. Pipeline termina P13 — question tool post-mem_save
+17. Pipeline termina P13 — question tool post-mem_save (P11.5 gate antes de P12)
 18. Grill antes de TDD — SUSTANCIAL siempre, MODERADO si `grill: needed`
 19. Domain-modeling transversal — grill-with-docs en P2C
-20. Orchestrator delega P5/P6.5/P7/P8/P9/P10/P11
+20. Orchestrator delega P5/P6.5/P7/P8/P9/P10/P11/P11.5
 21. MODERADO/SUSTANCIAL siempre abre PR (P13.5), nunca mergea directo
 
 ---

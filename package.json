@@ -12,7 +12,8 @@
     "tsx": "^4.23.12",
     "turbo": "^2.10.11",
     "typescript": "~6.0.3",
-    "vite": "^8.2.2"
+    "vite": "^8.2.2",
+    "jscpd": "5.0.9"
   },
   "scripts": {
     "build": "turbo build",
@@ -31,6 +32,8 @@
     "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts",
     "mutation:web": "pnpm --filter web run test:mutation",
     "type-check": "turbo run type-check",
+    "test:dry": "jscpd --config .jscpd.json",
+    "test:dry:diff": "node scripts/dry-diff.mjs",
     "postinstall": "node scripts/hooks/install-hooks.mjs"
   },
   "simple-git-hooks": {

@@ -47,6 +47,10 @@
     },
     "test:bdd": {
       "cache": true
+    },
+    "test:property": {
+      "dependsOn": ["^build"],
+      "outputs": []
     }
   }
 }

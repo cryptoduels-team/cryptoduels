@@ -19,6 +19,7 @@ export default defineConfig({
     pool: 'forks',
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
+    exclude: ['**/*.property.test.{ts,tsx}'],
     css: false,
     env: {
       NEXT_PUBLIC_MOCK_MODE: 'true',

@@ -66,7 +66,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 {Minimal, focused examples with correct/incorrect pairs}
 
 ## Anti-Patterns
-{What NOT to do, with explanations}
+- **Delegar un edit a SKILL.md sin verificar bytes y tablas después** — los workers que editan con PowerShell pueden introducir BOM (EF BB BF, rompe el parseo de frontmatter YAML), duplicar texto existente en vez de fusionarlo, y producir tablas con más celdas que columnas. Tras CUALQUIER edit delegado a una skill: verificar primeros bytes (deben ser `2D 2D 2D` = `---`), validar cada tabla celda a celda, y grep de referencias cruzadas. Origen: ciclos PR #1112 (R2) y #1117 (R1).
 
 ## Commands
 ```bash
