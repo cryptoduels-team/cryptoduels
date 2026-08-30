@@ -1,6 +1,6 @@
 ---
 name: enterprise-review
-version: "2.5.2"
+version: "2.5.3"
 verified: 2026-08-27
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
@@ -17,7 +17,7 @@ description: >-
 
   **Auto-discovery**: al invocarse sin args, busca PRs abiertos en la rama actual creados por enforce-skills (mismo branch, título conventional). Usa el primero encontrado. Si no encuentra → ASK al usuario.
 
-  adaptado a gentle-ai v2.5.0-rc.1 (burn closure, receipts retirados).
+  adaptado a gentle-ai v2.5.0-rc.3 (burn closure, receipts retirados, re-entrada con comando exacto).
 trigger: "cuando hagas review de PR enterprise o necesites validacion production-ready"
 scope: root
 auto_invoke:
@@ -110,7 +110,7 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 
 ## Gentle-AI Native Integration
 
-> gentle-ai v2.5.0-rc.1 **governa el lifecycle de review**: inmutabilidad, bounding de correcciones. **Advertencia rc.1:** `review finalize` fue retirado; el review se cierra y quema la lineage en el evento causal final (la última `capture-result` admitida). No hay receipt — la delivery sigue la política ordinaria del repo. `enterprise-review` orquesta rondas humanas (R0-R3) + judgment-day sobre el mismo frozen target. `gentle-ai review validate --gate <g>` sobrevive solo como verificación informativa de sintaxis/política (nunca es aprobación ni lee authority).
+> gentle-ai v2.5.0-rc.3 **gobierna el lifecycle de review**: inmutabilidad, bounding de correcciones. **Desde rc.1:** `review finalize` fue retirado; el review se cierra y quema la lineage en el evento causal final (la última `capture-result` admitida). No hay receipt — la delivery sigue la política ordinaria del repo. `enterprise-review` orquesta rondas humanas (R0-R3) + judgment-day sobre el mismo frozen target. `gentle-ai review validate --gate <g>` sobrevive solo como verificación informativa de sintaxis/política (nunca es aprobación ni lee authority).
 
 > **Cambios v2.4.0 (compatibilidad histórica):**
 > - RDD ahora **opt-in** (antes default): `disabled/unmanaged` no es bloqueo.
@@ -138,7 +138,7 @@ El CLI asigna lenses según risk tier: **0** (low/docs), **1** (medium, focus le
 
 **P2.1 — Consent relay**: Si el CLI devuelve un envelope de consentimiento `gentle-ai.review-integration.consent/v3`, presentarlo al director como **Lossless Blocking Prompt** sin resumir: target exacto, diff hash, evidencia de riesgo, cada choice label con consecuencias. Tras `granted` se ejecuta el START invocation **exacto** que el STATUS devolvió (incluye `--consent=relay` cuando el consentimiento es requerido — verificado en `TestNegotiatedV2FreshStatusIncludesExactConsentRelay`). `declined` = ejecutar la invocation de decline del propio envelope, scoped al candidato.
 > **Non-blocking findings (v2.4.0)**: si ya existe un receipt aprobado, los nuevos findings son informativos y NO bloquean el deploy.
-> **Closure (rc.1)**: después de la última `capture-result` admitida (lens, refuter, validator o correction-plan), el CLI CIERRA el review y QUEMA la lineage en ese evento causal final. Verificar estado terminal con `review status` (lineage closed/burned).
+> **Closure (desde rc.1):** después de la última `capture-result` admitida (lens, refuter, validator o correction-plan), el CLI CIERRA el review y QUEMA la lineage en ese evento causal final. Verificar estado terminal con `review status` (lineage closed/burned).
 
 **P3 — Lens agents** (OpenCode mapeados a 4R):
 - `review-risk` → R1: seguridad, auth, fund-loss
@@ -516,7 +516,7 @@ Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0
    gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent opencode --projection workspace --base-ref origin/main --committed-only --next-transition
    # Paso 2: ejecutar VERBATIM el review.start que ese STATUS devuelva (incluye --target, --projection y --consent=relay cuando aplique)
    ```
-   Armar el START a mano (sin pasar antes por el STATUS con el base-ref) produce `invalid_request` (falta `--target`/`--projection`) o `stale_target_identity` (target derivado sin el scope del base-ref) — verificado empíricamente en rc.1. El argumento `--consent=relay` aparece solo cuando el STATUS lo emite (consentimiento requerido en medium/high risk) — ejecutarlo tal cual llega, ni añadirlo ni quitarlo. Si el CLI devuelve un envelope de consentimiento (medium/high risk): presentarlo al director como Lossless Blocking Prompt (traducido al español, sin resumir). `granted` = proceed; `declined` = ejecutar la invocation de decline del envelope, scoped a este candidato.
+   Armar el START a mano (sin pasar antes por el STATUS con el base-ref) produce `invalid_request` (falta `--target`/`--projection`) o `stale_target_identity` (target derivado sin el scope del base-ref) — verificado empíricamente en rc.1. El argumento `--consent=relay` aparece solo cuando el STATUS lo emite (consentimiento requerido en medium/high risk) — ejecutarlo tal cual llega, ni añadirlo ni quitarlo. Si el CLI devuelve un envelope de consentimiento (medium/high risk): presentarlo al director como Lossless Blocking Prompt (traducido al español, sin resumir). `granted` = proceed; `declined` = ejecutar la invocation de decline del envelope, scoped a este candidato. En rc.3 el STATUS devuelve la operación de re-entrada exacta (`next_transition` con comando y argumentos tokens) lista para ejecutar verbatim — no reconstruir el comando desde prosa ni memoria transcrita.
 
 3. **`review status`** → si `kind: collect`: ejecutar `capture-result` con los lens agents del collect input (`repository_context`, `expected-revision`, `lineage`, `target`, `lens`, `order`).
 
@@ -611,7 +611,7 @@ Guardar en Engram con `topic_key: review/{branch}/{HEAD-SHA-7}/R1`.
 
 Motor seleccionado (ver "Review Motor Selection") con scope = `git diff {BASELINE_SHA}...HEAD` (cubre todos los commits hasta ahora). Ahorra tokens vs re-escanear todo desde cero.
 
-Para el diff actualizado tras R1, NO se reinicia el lifecycle de gentle-ai (el lineage sigue abierto hasta que el último capture-result cierre y queme el review en rc.1). En su lugar:
+Para el diff actualizado tras R1, NO se reinicia el lifecycle de gentle-ai (el lineage sigue abierto hasta que el último capture-result cierre y queme el review en rc.3). En su lugar:
 - Si el lineage sigue abierto → usar `review status` → verificar si hay correcciones pendientes o re-ejecutar lenses sobre el candidato actualizado
 - Si el lineage se cerró (por la última capture-result) → usar el motor fallback correspondiente para R2 (code-review inline o lectura de findings del receipt)
 
@@ -780,7 +780,7 @@ Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope d
 
 ### F.1: Verificación post-review
 
-Antes de ship: verificar quality gates y diff final en verde (tests, type-check, lint). `gentle-ai review validate --gate <g>` puede ejecutarse como verificacion informativa opcional (rc.1: solo sintaxis y politica, NUNCA es aprobación ni lee authority). Sin native facade → `delivery: manual` (política ordinaria del repo gobierna delivery).
+Antes de ship: verificar quality gates y diff final en verde (tests, type-check, lint). `gentle-ai review validate --gate <g>` puede ejecutarse como verificacion informativa opcional (rc.3: solo sintaxis y politica, NUNCA es aprobación ni lee authority). Sin native facade → `delivery: manual` (política ordinaria del repo gobierna delivery).
 
 ### F.2: Decisión interactiva post-review
 
@@ -831,6 +831,15 @@ Antes de ship: verificar quality gates y diff final en verde (tests, type-check,
 - **Modo autónomo por defecto**: solo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` → modo legacy (bloqueo en cada categoría).
 - **Topic key con SHA** `review/{branch}/{sha7}/...`. **Stacked PRs** (2026-07-30): revisar cada capa de más antiguo a más nuevo. [fuente: https://github.blog/changelog/2026-07-30-stacked-pull-requests-generally-available/]
 - **Motor**: gentle-ai native (CLI asigna 0/1/4 lenses) + suplemento code-review inline. 4R sub-agents SOLO via binding nativo (`GENTLE_AI_REVIEW_BINDING`). Fallback: code-review inline. Paths críticos → judgment-day. Sin `--bare` (removido en v2.4.0).
-- **gentle-ai validate --gate**: `gentle-ai review validate --gate <g> --cwd .` puede ejecutarse como verificacion informativa solo (rc.1: sintaxis y politica, NUNCA lectura de authority). Delivery sigue política ordinaria del repo.
+- **gentle-ai validate --gate**: `gentle-ai review validate --gate <g> --cwd .` puede ejecutarse como verificacion informativa solo (rc.3: sintaxis y politica, NUNCA lectura de authority). Delivery sigue política ordinaria del repo.
+
+## gentle-ai v2.5.0-rc.3 — Notas de cambio (2026-08-30)
+
+- **Re-entrada exacta (fix rc.2):** el STATUS devuelve el comando EXACTO de re-entrada (`next_transition` con tokens) listo para ejecutar verbatim. rc.2 daba prosa que el propio sistema rechazaba — rc.3 lo arregla de raíz. Verificado: `review status` rc.3 emite `next_transition.collect` con `capture_operation` y argumentos exactos.
+- **Rechazos de validator:** si el validador rechaza una corrección, el intento se CIERRA completo y la evidencia del rechazo queda persistida (antes podía quedar a medio abrir y sin registro).
+- **Sin Git:** modo global funciona (y se declara honesto) fuera de repos git; workspace sin versionar recibe Git local preparado antes de la primera revisión.
+- **Windows first-class:** los 19 tests que fallaban en Windows están arreglados; la suite completa corre ahí.
+- **Comandos:** `capabilities` ya NO existe en rc.3 (delta vs rc.1); `upgrade` existe pero no acepta `--help`. `sdd-attempt acquire|settle` siguen en COMMANDS; `status|begin|finish|reset|repair` quedaron como superficies de compatibilidad/diagnóstico.
+- **No verificado en calle:** re-entrada en Pi/Codex (no aplica a OpenCode); builds publicados de gentle-pi aún no entienden el formato nuevo.
 
 
