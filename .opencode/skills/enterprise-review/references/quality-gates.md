@@ -126,7 +126,7 @@ npx type-coverage --strict --at-least 99 --detail
 | **R0 (pre-flight)** | Security: Semgrep ERROR = 0, audit HIGH = 0, Slither HIGH = 0 |
 | **R1** | Tests verdes + coverage delta no negativo + complejidad ≤ 20 en archivos del diff |
 | **R2** | R1 gates + coverage cumple threshold por capa + complejidad ≤ 15 |
-| **R3** | R2 gates + mutation score (si aplica, scope = diff, timeout 5min → SKIPPED) + type coverage 99%+ + bundle size dentro de threshold |
+| **R3** | R2 gates + mutation score de P11.5 (si aplica: scope = diff-only SUTs, financiero >= 80% → BLOQUEO, resto >= 70% → WARNING, timeout 5min → SKIPPED con tech-debt) + type coverage 99%+ + bundle size dentro de threshold |
 
 ## Reportar en dashboard
 
