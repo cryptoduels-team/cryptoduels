@@ -1,6 +1,6 @@
 ---
 name: enterprise-review
-version: "2.5.1"
+version: "2.5.2"
 verified: 2026-08-27
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
@@ -555,7 +555,8 @@ Si un finding cuestiona idiomático de API, validar con grep_app en GitHub. Marc
 3. Leer skills Core. Conflict precedent en `.opencode/conflict-precedents.md` si 2+ skills concurren.
 4. **Transversales obligatorias**: cargar `clean-code` y `ponytail` como skills transversales SIEMPRE (igual que enforce-skills Paso 2C). El senior gate (Paso 3.3) ya captura el espíritu, pero cargar las skills da acceso a las reglas concretas: anti-patrones de clean-code, criterios de sobre-ingenieria de ponytail. No delegar el review sin haberlas leído.
 5. SDD check: `mem_search("sdd/{change-name}/spec")` → si existe, cross-ref implementación vs specs.
-6. **Domain model check**: si existe `CONTEXT.md` (o `CONTEXT-MAP.md`), verificar consistencia: naming drift → MEDIUM, glossary gap → MEDIUM. ¿Decision arquitectural sin ADR (hard-to-reverse + surprising + real trade-off)? → MEDIUM. Si no existe CONTEXT.md → skip.
+6. **Evidence-driven cross-ref (enforce-skills P11.5)**: si existe evidence checklist en Engram (`sdd/{change-name}/evidence` o `manual/evidence/{change-name}`), para cada fila: requisito con test declarado que NO existe en el diff → finding MEDIUM mínimo (HIGH si módulo financiero: wallet/duels/pagos); Status FAIL/FIXED sin fix correspondiente en el diff → finding HIGH; checklist ausente → skip (P11.5 no se ejecutó).
+7. **Domain model check**: si existe `CONTEXT.md` (o `CONTEXT-MAP.md`), verificar consistencia: naming drift → MEDIUM, glossary gap → MEDIUM. ¿Decision arquitectural sin ADR (hard-to-reverse + surprising + real trade-off)? → MEDIUM. Si no existe CONTEXT.md → skip.
 
 ### Paso 1.3: Clasificar hallazgos + filtro senior ligero
 
@@ -715,7 +716,7 @@ Criterios: 2+ archivos, anti-patrón confirmado, no mencionado en skill relevant
 
 ### Paso 3.5: Quality gates R3
 
-R2 gates + mutation score (si aplica, scope = diff-only SUTs, timeout 5min → SKIPPED con tech-debt) + type coverage 99%+ + bundle size dentro de threshold.
+R2 gates + mutation score de P11 (si aplica: scope = diff-only SUTs, financiero >= 80% → BLOQUEO, resto >= 70% → WARNING, timeout 5min → SKIPPED con tech-debt; NUNCA inventar score) + type coverage 99%+ + bundle size dentro de threshold.
 
 ### Paso 3.6: Commit + Engram
 
