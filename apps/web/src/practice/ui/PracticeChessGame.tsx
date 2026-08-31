@@ -1,6 +1,5 @@
 'use client';
 
-import type { Square } from 'chess.js';
 import { Chess } from 'chess.js';
 import { AnimatePresence } from 'motion/react';
 import { useEffect, useReducer, useRef } from 'react';
@@ -10,6 +9,7 @@ import { ChessControls } from '@/games/chess/ChessControls';
 import { ChessGameOverBadge } from '@/games/chess/ChessGameOverBadge';
 import { ClockRow } from '@/games/chess/ClockRow';
 import { chessGameReducer, initialChessGameState } from '@/games/chess/chess-game-reducer';
+import { mapMoveTargets } from '@/games/chess/chess-move-mapper';
 import { mapChessResult } from '@/games/chess/resolver';
 import { useChessTimer } from '@/games/chess/useChessTimer';
 import type { GameResult } from '@/games/types';
@@ -208,13 +208,7 @@ export function PracticeChessGame({ onGameOver }: PracticeChessGameProps) {
         boardOrientation={playerColor}
         disabled={state.gameOver || !isPlayerTurn}
         lastMove={state.lastMove}
-        getLegalMoves={(square: string) => {
-          const moves = game.moves({ square: square as Square, verbose: true }); // chess.js boundary: getLegalMoves receives string from ChessBoard, Square is a branded string alias — cast is safe
-          return moves.map((m) => ({
-            to: m.to,
-            isCapture: !!m.captured && !m.flags.includes('e'),
-          }));
-        }}
+        getLegalMoves={(square) => mapMoveTargets(game, square)}
       />
 
       <div className="w-full max-w-[440px]">

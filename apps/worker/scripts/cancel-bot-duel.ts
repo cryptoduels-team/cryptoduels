@@ -24,51 +24,10 @@
 import 'dotenv/config';
 import { type Chain, createPublicClient, createWalletClient, formatEther, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { DUEL_FIELD, vaultAbi } from '../src/operator/abi.js';
 
-// ── Minimal Vault ABI (only what this script needs) ──────────────────
+// ── Script constants ─────────────────────────────────────────────────
 
-const vaultAbi = [
-  {
-    inputs: [{ name: 'duelId', type: 'uint256' }],
-    name: 'cancelDuel',
-    outputs: [],
-    stateMutability: 'nonpayable',
-    type: 'function',
-  },
-  {
-    inputs: [],
-    name: 'duelCounter',
-    outputs: [{ name: '', type: 'uint256' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-  {
-    inputs: [{ name: '', type: 'uint256' }],
-    name: 'duels',
-    outputs: [
-      { name: 'player1', type: 'address' },
-      { name: 'player2', type: 'address' },
-      { name: 'amount', type: 'uint256' },
-      { name: 'gameType', type: 'uint8' },
-      { name: 'tier', type: 'uint8' },
-      { name: 'status', type: 'uint8' },
-      { name: 'createdBlock', type: 'uint256' },
-      { name: 'vrfRequestHash', type: 'bytes32' },
-    ],
-    stateMutability: 'view',
-    type: 'function',
-  },
-  {
-    inputs: [{ name: '', type: 'address' }],
-    name: 'inDuel',
-    outputs: [{ name: '', type: 'bool' }],
-    stateMutability: 'view',
-    type: 'function',
-  },
-] as const;
-
-/** Duel tuple field indices */
-const F = { PLAYER1: 0, PLAYER2: 1, STATUS: 5, CREATED_BLOCK: 6 } as const;
 const STATUS_ACTIVE = 1;
 const CANCEL_DELAY = 2000n;
 
@@ -219,13 +178,13 @@ async function main(): Promise<void> {
     });
 
     const tuple = duel as readonly unknown[];
-    const p1 = (tuple[F.PLAYER1] as string).toLowerCase();
-    const p2 = (tuple[F.PLAYER2] as string).toLowerCase();
-    const status = Number(tuple[F.STATUS]);
+    const p1 = (tuple[DUEL_FIELD.PLAYER1] as string).toLowerCase();
+    const p2 = (tuple[DUEL_FIELD.PLAYER2] as string).toLowerCase();
+    const status = Number(tuple[DUEL_FIELD.STATUS]);
 
     if ((p1 === expectedBotAddress || p2 === expectedBotAddress) && status === STATUS_ACTIVE) {
       stuckDuelId = duelId;
-      stuckCreatedBlock = tuple[F.CREATED_BLOCK] as bigint;
+      stuckCreatedBlock = tuple[DUEL_FIELD.CREATED_BLOCK] as bigint;
       log('script:found_stuck_duel', {
         duelId: duelId.toString(),
         player1: p1,
