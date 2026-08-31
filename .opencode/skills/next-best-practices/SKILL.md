@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-26. Proyecto CryptoDuels usa `next@^16.3.1` → stable **16.3.3** (2026-08-25, security release). Canary: **16.3.3-canary.x**. 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack memory eviction, root params, import.meta.glob stable. 16.3.1 trae: optimistic routing fix (#97325), headers() live view restore (#97311), back-before-hydration (#97321), literal exports in 'use cache' (#97312), HMR dynamic imports from layouts (#97317), Turbopack shared runtime fix (#96653). 16.3.3 parcha dos Critical CVEs (RCE Windows, AVIF RCE). Ver `nextjs16-skills` §Version History para detalle completo.
+> Verificado: 2026-08-31. Proyecto CryptoDuels usa `next@^16.3.2` → resuelve a stable **16.3.4** (2026-08-31, bugfix-only; re-habilita AVIF Optimization #97949). Precedente: **16.3.3** (2026-08-25, security release). Canary: **16.4.0-canary.x** (previews no estables — no presentar como disponible). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack memory eviction, root params, import.meta.glob stable. 16.3.1 trae: optimistic routing fix (#97325), headers() live view restore (#97311), back-before-hydration (#97321), literal exports in 'use cache' (#97312), HMR dynamic imports from layouts (#97317), Turbopack shared runtime fix (#96653). 16.3.3 parcha dos Critical CVEs (RCE Windows, AVIF RCE). Ver `nextjs16-skills` §Version History para detalle completo.
 
 ## Context Economy
 
@@ -384,7 +384,7 @@ async headers() {
 
 > **CriptoDuels**: Deployed a Railway con Railway pinning upstream → no afectado por SSRF custom server (GHSA-89xv). Pero SÍ afectado por DoS Server Actions (GHSA-m99w), SSRF rewrites (GHSA-p9j2), y Proxy bypass Turbopack (GHSA-6gpp). **Upgrade a 16.2.11 obligatorio.**
 
-**16.3.3** (2026-08-25): CryptoDuels en Windows dev → afectado por CVE-2026-75604 (RCE Windows). Upgrade OBLIGATORIO. AVIF RCE (GHSA-2xp9) no requiere fix de app (sharp deshabilita AVIF).
+**16.3.3** (2026-08-25): CryptoDuels en Windows dev → afectado por CVE-2026-75604 (RCE Windows). Upgrade OBLIGATORIO. AVIF RCE (GHSA-2xp9) no requiere fix de app (sharp deshabilita AVIF). **16.3.4 re-habilita AVIF Image Optimization** (#97949).
 
 **v16.2.6**: GHSA-26hh-7cqf-hhc6 — Proxy bypass via segment-prefetch (follow-up incomplete fix, CVE-2026-45109, High 7.5).
 
@@ -406,6 +406,12 @@ async headers() {
 | GHSA-2xp9-vwfh-vxw4 | AVIF RCE via libheif/sharp — RCE no autenticado | Critical | Sharp deshabilita AVIF hasta fix upstream. No requiere fix de app. |
 
 > Fuentes: https://nextjs.org/blog/august-2026-security-release, https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36, https://github.com/vercel/next.js/security/advisories/GHSA-2xp9-vwfh-vxw4
+
+**16.3.4** (2026-08-31 — BUG FIX, latest stable): Sin CVEs nuevos (ningun security release despues de 2026-08-25). No breaking changes. Re-habilita AVIF Image Optimization (#97949); backports: infinite recursion en testmode passthrough-fetch (#97691), build-error fix alias `@typescript/typescript6` (#97997), `crossOrigin` sin set en Turbopack manifests (#97930).
+> Fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4
+
+> **Canary 16.4.0 (previews, NO estable)**: Pages Router React 18 deprecated en 16.4.0-canary.10 (#97689), opcion Cache Components en create-next-app (#97695), granular use-cache keys (#95233), PPR navigation() fixes (#98000). Cache Components NO promovido a stable entre 2026-08-26 y 2026-08-31.
+> Fuente: https://github.com/vercel/next.js/releases
 
 > **Full CVE catalog**: ver skill `nextjs16-skills` §Version History.
 
