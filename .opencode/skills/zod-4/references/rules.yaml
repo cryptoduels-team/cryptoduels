@@ -90,7 +90,7 @@ rules:
   - id: zod-4/zod-version-minimum
     type: config
     target: "**/package.json"
-    expect: "zod.*\\^4\\.(5|[6-9])"
+    expect: "zod.*\\^4\\.(5|[6-9]|[1-9][0-9]+)"
     description: "Zod >=4.5 required — compiled schemas fast path (zod/compile). Floor also covers the 4.3.6 prototype pollution fix (CWE-1321)"
     severity: error
 
@@ -98,5 +98,5 @@ rules:
     type: config
     target: "apps/worker/src/index.ts"
     expect: "import 'zod/compile'"
-    description: "Worker entry must keep 'zod/compile' as the first import — any reorder silently loses the schema auto-compile fast path"
+    description: "Worker entry must contain 'zod/compile' — this rule checks presence only; import ORDER is defended by the rationale comment in index.ts and the post-build dist grep gate (a reorder silently loses the fast path)"
     severity: error
