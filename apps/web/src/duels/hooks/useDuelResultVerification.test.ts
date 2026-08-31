@@ -277,6 +277,23 @@ describe('useDuelResultVerification', () => {
       expect(typeof logged.timestamp).toBe('number');
       errorSpy.mockRestore();
     });
+
+    it('surfaces the foreign log duelId on unrelated-duel skip (cross-duel leakage signal)', () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        capturedOnLogs?.([makeDuelResolvedLog(99n, PLAYER_B)]);
+      });
+
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      const logged = JSON.parse(errorSpy.mock.calls[0]![0] as string) as Record<string, unknown>;
+      expect(logged.action).toBe('duel_result_skip');
+      expect(logged.reason).toBe('unrelated-duel');
+      expect(logged.duelId).toBe(DUEL_ID.toString());
+      expect(logged.skippedLogDuelId).toBe('99');
+      errorSpy.mockRestore();
+    });
   });
 
   // ── grv-03: sessionStorage persistence ──────────────────────────────────

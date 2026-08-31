@@ -97,6 +97,9 @@ export function useDuelResultVerification(
               action: 'duel_result_skip',
               reason: event.reason,
               duelId: duelId.toString(),
+              // The log's own id — differs from the watched one on 'unrelated-duel',
+              // which is the cross-duel leakage signal SkipEvent exists to carry.
+              skippedLogDuelId: event.duelId.toString(),
               missing: event.missing,
               timestamp: Date.now(),
             }),
