@@ -20,11 +20,10 @@ publicHoistPattern:
 # (ERR_PNPM_TRUST_DOWNGRADE) — false positives, not a real attack.
 blockExoticSubdeps: true
 
-# Overrides migrated from package.json#pnpm. pnpm 11 silently ignores them in the
-# legacy package.json location (pnpm/pnpm#11536) and drops them on install,
-# reverting transitive deps to vulnerable versions. Several pin CVE remediations
-# (undici, elliptic, axios, ws). Acceptance gate: `pnpm why <pkg>` must resolve
-# to these targets after install.
+# Sole overrides source — the legacy package.json location is ignored by pnpm 11+
+# (pnpm/pnpm#11536), so an `overrides` block there is silently dead weight.
+# Several keys pin CVE remediations (undici, elliptic, axios, ws). Acceptance
+# gate: `pnpm why <pkg>` must resolve to these targets after install.
 overrides:
   # CVE OOM patch (GHSA) only applies to brace-expansion 1.x (minimatch 3.x).
   # minimatch 10.x requires brace-expansion ^5 (new `expand` API); forcing 1.1.18
