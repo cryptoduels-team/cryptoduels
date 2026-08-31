@@ -1,6 +1,8 @@
 # CryptoDuels — Arquitectura
 
-> Ronin L2 (OP Stack desde 2026-05-12). Ver [CONTEXT.md](CONTEXT.md) para términos de dominio.
+> Ronin L2 (OP Stack desde 2026-05-12). Ver [../CONTEXT.md](../CONTEXT.md) para términos de dominio.
+
+> Currency: verified against codebase 2026-08-31 (skill resolution path, game registry, contract set).
 
 ## High-Level
 
@@ -34,9 +36,10 @@
 │                                                                  │
 │  Next.js App    Wallet (Tanto)    Games (plugin)    Lobby        │
 │  ├─ RSC         ├─ USDC deposit   ├─ CoinFlip       ├─ queue    │
-│  ├─ metadata    ├─ USDC withdraw  ├─ Dice            ├─ tiers    │
-│  └─ proxy.ts    ├─ approve        ├─ HigherLower     └─ match    │
-│                 └─ RNS display    └─ Chess                 │
+│  ├─ metadata    ├─ USDC withdraw  ├─ Dice           ├─ tiers    │
+│  └─ proxy.ts    ├─ approve        ├─ HigherLower    └─ match    │
+│                 └─ RNS display    ├─ Chess                      │
+│                                   └─ Pong                       │
 └──────────────────────────────────────────────────────────────────┘
 
   Frontend ◄──WS──► Worker ◄──wss/getLogs──► Contracts ──► VRF Oracle
@@ -70,7 +73,7 @@ Player A                  Worker                  Contract           VRF
 |---|---|---|
 | **Vault** | Escrow USDC, VRF, fees, pausable | [VAULT-CONSTITUTION.md](VAULT-CONSTITUTION.md) |
 | **GameResolver** | Seed → winner (stateless) | [RESOLVER-CONSTITUTION.md](RESOLVER-CONSTITUTION.md) |
-| **ChessResolver** | Settles skill duels on-chain (worker-determined) | [CHESS-CONSTITUTION.md](CHESS-CONSTITUTION.md) |
+| **Skill duels (Chess, Pong)** | Worker determina resultado, Vault lo liquid on-chain via `resolveSkillDuel` (replayHash auditável) | [CHESS-CONSTITUTION.md](CHESS-CONSTITUTION.md), `apps/worker/src/games/` |
 | **Matchmaking** | Colas Redis por tier, pairing FIFO | [MATCHMAKING-CONSTITUTION.md](MATCHMAKING-CONSTITUTION.md) |
 | **EventListener** | Subscripción eventos on-chain | [LISTENER-CONSTITUTION.md](LISTENER-CONSTITUTION.md) |
 | **Processor** | Procesa DuelResolved, actualiza estado | [PROCESSOR-CONSTITUTION.md](PROCESSOR-CONSTITUTION.md) |
@@ -92,7 +95,8 @@ Player A                  Worker                  Contract           VRF
 
 ## Seguridad
 
-- Backend **NO** puede mover fondos ni alterar resultados (VRF + on-chain resolution)
+- Backend **NO** puede mover fondos ni alterar resultados de **juegos VRF** (resolution 100% on-chain)
+- En **skill games** (Chess, Pong) el worker sí determina el resultado — pagado on-chain y auditable vía `replayHash`; flujo disputable post-MVP (SECURITY.md)
 - Backend **PUEDE** emparejar y notificar via WS
 - Si el backend cae: duelos activos se resuelven por VRF independientemente
 - Jugadores siempre pueden retirar directamente del contrato

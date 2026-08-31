@@ -1,5 +1,7 @@
 # CryptoDuels — Juegos
 
+> Currency: verified against codebase 2026-08-31 (registry: 3 VRF games + 2 skill games — Chess y Pong).
+
 ## Juegos del MVP (Instantáneos)
 
 Los juegos del MVP son de resultado inmediato. El VRF genera un `uint256` aleatorio (hash keccak256, uniforme en 256 bits) y el contrato resuelve el ganador determinísticamente.
@@ -17,7 +19,7 @@ CryptoDuels distingue dos categorías según cómo se determina el resultado:
 | Categoria | Determinación | Cola | Ejemplos |
 |-----------|---------------|------|----------|
 | **VRF Games** | Azar puro — seed VRF on-chain | Única compartida | CoinFlip, Dice, HigherLower |
-| **Skill Games** | Habilidad del jugador — worker verifica jugada | Cola por juego | Chess |
+| **Skill Games** | Habilidad del jugador — worker verifica jugada | Cola por juego | Chess, Pong |
 
 **VRF Games**: El jugador NO elige el juego. Una cola única maximiza la velocidad de emparejamiento y añade sorpresa.
 
@@ -154,6 +156,25 @@ Los juegos de habilidad tienen colas separadas porque el jugador elige el juego 
 
 ---
 
+### 5. Pong
+
+| Aspecto | Detalle |
+|---------|---------|
+| **Game Type** | `4` |
+| **Resolución** | Worker autoritativo — `PongGameManager` valida entradas y publica resultado via `resolveSkillDuel()` |
+| **Duración** | Primer jugador en `POINTS_TO_WIN`, o reloj (goal/time/forfeit/sudden-death/draw) |
+| **Stack** | Fisura compartida en `@cryptoduels/shared/games/pong/` (physics determinista), `PongGameManager`, `PongBot`, loop 60 Hz en `apps/worker/src/games/pong/` |
+
+**Cómo funciona**:
+
+- **Física compartida**: la lógica de bola/paletas vive en `packages/shared/src/games/pong/physics.ts` y es determinista — el worker la usa como verdad y el frontend la replica para render.
+- **Bucle autoritativo**: un loop de 60 Hz (`loop.ts`) avanza el estado de cada partida; los snapshots se emiten a la mitad de la frecuencia (30 Hz) para no saturar el WS.
+- **Entradas validadas**: cada `pong:paddle_input` pasa por el anti-cheat del worker (`anticheat.ts`) y una cola de entrada; el rate limiter del WS le da un bucket propio (40+30/s, exento del global) por su alta frecuencia natural.
+- **Resolución**: al terminar, el worker llama `resolveSkillDuel(duelId, winner, replayHash)` — el `replayHash` (log de entradas + pasos) queda on-chain para auditoría y disputa.
+- **Fin de partida**: por puntos, por reloj, por forfeit (desconexión sin reconexión), sudden-death, o draw.
+
+---
+
 ## Sistema de Plugins
 
 ### Estructura de archivos
@@ -162,7 +183,7 @@ Los juegos de habilidad tienen colas separadas porque el jugador elige el juego 
 src/games/
   coin-flip/
     config.ts        -- metadata: nombre, descripción, icono, reglas
-    animation.tsx     -- componente React con Framer Motion
+    animation.tsx     -- componente React con Motion
     resolver.ts       -- interpretar resultado del VRF para display
   dice/
     config.ts
@@ -175,6 +196,10 @@ src/games/
   chess/
     config.ts
     animation.tsx
+    resolver.ts
+  pong/
+    config.ts
+    animation.tsx (PongGame — canvas)
     resolver.ts
   types.ts            -- interfaces comunes
   registry.ts         -- registro de juegos disponibles
@@ -197,7 +222,7 @@ Cada juego declara su `resolutionMode` en la configuración del plugin. Este cam
 ### Agregar un Juego Nuevo
 
 1. Desplegar nuevo `GameResolver.sol` con la lógica adicional
-2. Llamar `setGameResolver(address)` en el Vault (onlyOwner) para apuntar al nuevo resolver
+2. Llamar `setGameResolver(address)` en el Vault (`onlyRole(DEFAULT_ADMIN_ROLE)`) para apuntar al nuevo resolver
 3. Crear carpeta en `src/games/nuevo-juego/` con config, animation, resolver
 4. Registrar en `registry.ts`
 5. El backend ya soporta cualquier gameType (es solo un número en la cola)

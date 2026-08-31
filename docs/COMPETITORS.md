@@ -2,6 +2,8 @@
 
 Estudio de mercado inicial realizado 2026-03-27, actualizado 2026-07-15.
 Fuentes: 25+ sitios web, repos, documentacion publica.
+> Currency: claims sobre CryptoDuels verificados contra codebase 2026-08-31; los datos de mercado de terceros siguen siendo snapshot 2026-03-27 y requieren re-verificacion externa antes de decisiones estrategicas.
+
 **Nota**: Datos de mercado al 2026-03-27. Volumenes, fees y modelos pueden haber
 cambiado desde la ultima revision. Verificar fuentes antes de decisiones estrategicas.
 
@@ -84,7 +86,7 @@ EIP-712 en vez de transacciones por accion. CryptoDuels ya planea esto con depos
 - El modelo P2P facilitador es legalmente mejor que casino (analogo a poker con rake)
 - **Nevada ya demando a Polymarket** (Jan 2026) por operar sin licencia gaming
 - Mitigaciones: geo-fencing, KYC opcional, priorizar juegos skill-based
-- Los juegos skill-based (RPS commit-reveal, Pong, Ajedrez) mejoran posicion legal
+- Los juegos skill-based (Ajedrez y Pong implementados; RPS commit-reveal planificado post-MVP) mejoran posicion legal
 
 ## Ingenieria inversa — Patrones de implementacion (2026-03-27)
 

@@ -2,6 +2,14 @@
 
 Version: 1.0  ·  Status: ACTIVE  ·  Owner: web/duel + web/games/* (P4.3 grade-up)
 
+> Currency: verified against codebase 2026-08-31. Drift noted: `@sentry/nextjs`
+> is NOT installed in `apps/web` and `useDuelResultVerification` no longer
+> performs Sentry side effects — `onSkip` is an available-but-unwired API
+> (see comment at `apps/web/src/duels/hooks/useDuelResultVerification.ts`
+> about grv-05 removal). All Sentry mentions in §§4, 7 and the decision log
+> (13, 15, 21, 22, 24) are HISTORICAL records of the review rounds, not
+> current behavior. The 17 invariants and 4 SUTs remain accurate.
+
 > Executable specification for the duel-resolution + game-resolver layer of the
 > frontend. Mirror of `CHESS-CONSTITUTION.md` and `WALLET-CONSTITUTION.md`.
 > 8th REWRITE-mirror grade-up. Second consecutive frontend domain after P4.2.

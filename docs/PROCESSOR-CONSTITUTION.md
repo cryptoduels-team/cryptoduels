@@ -1,6 +1,7 @@
 # Processor — Constitución del dominio
 
 > **Status**: Active · **Versión**: 2.2 · **Última actualización**: 2026-05-05 · **Owner**: cryptoduels-team
+> Currency: verified against codebase 2026-08-31. Desde la v2.2 el processor se modularizó: dispatch → `events/commands/{created,resolved,cancelled}.ts`, `balance-handlers.ts`, `skill-handlers.ts`, `chess-handlers.ts`, `pong-handlers.ts`. Las referencias a números de línea concretos apuntan a `processor.ts` en la revisión 2026-05-05; hoy, guíese por nombres de símbolo/módulo. Se añadió `pongGameManager` como dependencia opcional (Pong, gameType 4).
 > **Naturaleza**: invariantes permanentes del módulo que traduce eventos on-chain a estado del worker y notificaciones al jugador.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro debe respetar y por la cual se le valida.
@@ -28,7 +29,7 @@ La frontera mental es nítida: **el contrato es el oráculo, el processor es el 
 | 5 | **Honestidad observable** | Cada evento procesado deja log estructurado con `action`, `duelId`, `txHash`, `timestamp` | Imposible auditar movimiento de fondos cuando algo va mal |
 | 6 | **Entrega crítica con ACK** | `match:found`, `duel:resolved`, `duel:cancelled` van por `DeliveryManager` (retry hasta confirmación). Pings de progreso (`duel:resolving`) son fire-and-forget | Jugador con micro-desconexión nunca ve el resultado de su duelo |
 | 7 | **Decodificación tolerante** | Un log mal formado o con ABI inconsistente no rompe el batch — se loguea como `decode_failed` y se continúa | Un evento corrupto bloquea todos los siguientes |
-| 8 | **Degradación elegante de dependencias opcionales** | `bus`, `publicClient`, `deliveryManager`, `chessGameManager` son inyectables. Si falta alguno, el processor sigue funcionando con el camino básico | Worker que no arranca por dependencia transitoria caída |
+| 8 | **Degradación elegante de dependencias opcionales** | `bus`, `publicClient`, `deliveryManager`, `chessGameManager`, `pongGameManager` son inyectables. Si falta alguno, el processor sigue funcionando con el camino básico | Worker que no arranca por dependencia transitoria caída |
 
 ## 2. Flujo conceptual en 7 fases
 
@@ -103,7 +104,7 @@ flowchart LR
 | Toda notificación es fire-and-forget | Mensajes que afectan fondos van por `DeliveryManager` con retry hasta ACK |
 | Confía en su estado in-memory para decidir | El contrato es la verdad; in-memory es proyección refrescable |
 | Si el bus de eventos cae, nadie se entera | `bus` es opcional; el log estructurado y la entrega siguen |
-| Crashea si falta una dependencia transitoria | `publicClient`, `deliveryManager`, `chessGameManager` son inyectables y degradan elegantemente |
+| Crashea si falta una dependencia transitoria | `publicClient`, `deliveryManager`, `chessGameManager`, `pongGameManager` son inyectables y degradan elegantemente |
 
 > *Si algún feature roza la columna izquierda, se descarta sin discusión.*
 
@@ -242,7 +243,7 @@ Términos usados en este doc, en orden de aparición conceptual:
 | **`decodeEventLog`** | Función de viem que toma `(abi, data, topics)` y devuelve `{ eventName, args }` decodificados. Puede tirar si la ABI no coincide con el log |
 | **ABI** | Application Binary Interface — descripción del contrato (eventos, funciones, tipos). El processor depende de que la ABI compilada coincida con la del contrato deployado |
 | **Handler** | Función específica por evento (`handleDuelCreated`, `handleDuelResolved`, etc.). Encapsula los efectos coordinados de un tipo de evento |
-| **`gameType`** | Campo del evento decodificado que identifica el juego (`coin-flip`, `dice`, `RPS`, `chess`, etc.). El handler lo usa para distinguir entre instant duels (VRF) y skill duels (motor de habilidad) y rutar al efecto correcto |
+| **`gameType`** | Campo del evento decodificado que identifica el juego (`GameType` en `packages/shared/src/types/duel.ts`: COIN_FLIP 0, DICE 1, HIGHER_LOWER 2, CHESS 3, PONG 4). El handler lo usa para distinguir entre instant duels (VRF) y skill duels (motor de habilidad) y rutar al efecto correcto |
 | **`match:found`** | Mensaje WS crítico que notifica al jugador que su duelo está confirmado on-chain. Se entrega vía `DeliveryManager` con ACK + retry. NUNCA se emite antes de `DuelCreated` (propiedad #4 + cross-doc con `MATCHMAKING-CONSTITUTION.md` §1.7) |
 | **`DuelStateManager`** | Módulo que mantiene el estado in-memory de duelos activos (`addDuel`, `resolveDuel`, `cancelDuel`). Proyección refrescable del estado on-chain |
 | **`MatchmakingQueue`** | La cola de emparejamiento (ver `docs/MATCHMAKING-CONSTITUTION.md`). El processor llama `clearDuel` cuando un duelo termina para liberar a los jugadores |
@@ -250,7 +251,8 @@ Términos usados en este doc, en orden de aparición conceptual:
 | **`correlationId`** | Identificador único por mensaje crítico. Permite que el cliente confirme el ACK exacto y el DeliveryManager pare el retry |
 | **`bus`** | Event bus interno del worker. Subscribers reaccionan a eventos de dominio (`duel:created`, `duel:resolved`). Inyectable y opcional — si falta, el processor sigue funcionando |
 | **`publicClient`** | Cliente viem read-only contra Ronin. Usado por el processor para leer `duels[duelId]` post-evento (tracking VRF). Inyectable y opcional |
-| **`chessGameManager`** | Módulo que crea partidas de ajedrez en `handleDuelCreated` cuando el `gameType` es skill duel. Inyectable y opcional |
+| **`chessGameManager`** | Módulo que crea partidas de ajedrez en `handleDuelCreated` cuando el `gameType` es skill duel (Chess). Inyectable y opcional |
+| **`pongGameManager`** | Módulo equivalente para duelos de Pong (gameType 4): recibe el start del duelo y el loop de inputs. Inyectable y opcional |
 | **`sessions`** | Mapa de sesiones WS activas por `playerId`. Fallback de notificación cuando no hay `DeliveryManager` |
 | **`wideLogger`** | Logger estructurado para audit trail. `balanceChanged({ action, playerId, amount, txHash })` es el evento canónico cuando se mueven fondos |
 | **VRF** | Verifiable Random Function — servicio Ronin que provee aleatoriedad on-chain auditable para juegos instantáneos. El processor solo lee el resultado, no lo origina |
@@ -269,7 +271,7 @@ Las decisiones arquitecturales del processor no son obvias. Documentadas aquí p
 | **`DeliveryManager` para mensajes con implicación de fondos** | Kafka/Redis Streams para todo, `sessions.notifyPlayer` fire-and-forget para todo, message queue dedicada | Kafka añade complejidad operacional desproporcionada para un servidor de 1 instancia. Fire-and-forget pierde mensajes con micro-disconnects (móvil) — inaceptable en `match:found`/`duel:resolved`/`duel:cancelled`/`chess:game_over`. Distinguir critical (ACK + retry vía `DeliveryManager`) vs progress (`duel:resolving` fire-and-forget) usa el mecanismo costoso solo donde compromete fondos del jugador. |
 | **`correlationId` único por mensaje** (no compartido entre P1 y P2) | Mismo `correlationId` para ambos jugadores en el mismo evento, `correlationId` derivado del `txHash:logIndex` | `correlationId` per-message permite que P1 y P2 ACKeen independientemente. Si P1 ACK pero P2 no, el retry va solo a P2. Compartir el ID introduciría ambigüedad ("¿qué jugador acaba de confirmar?") y obligaría al `DeliveryManager` a llevar bookkeeping per-player adicional. `crypto.randomUUID()` es trivial, no hay coste real. |
 | **Decode silencioso con `logger.warn`** | Throw que rompe el batch, throw catch-todo que continúa silenciosamente, error code typed que se propaga | Un solo log corrupto del contrato (ABI desincronizada por upgrade, evento experimental) no debe bloquear los siguientes 6 logs del batch. Silenciar sin log dejaría el corruptus invisible — imposible auditar. `logger.warn('events:decode_failed')` con `txHash` + `logIndex` permite triage post-hoc sin parar el flujo. |
-| **Dependencias opcionales en constructor** (`bus`, `publicClient`, `vaultAddress`, `deliveryManager`, `chessGameManager`) | Inyección requerida con fallbacks `null` lanzando, factory builder pattern, contenedor DI | Permite arrancar el worker aún cuando una dependencia transitoria está caída (Redis cae brevemente, IPC del chess engine no inicializa). Cada handler verifica con guard `if (this.deliveryManager)` o optional chain `bus?.emit`. Es la propiedad #8 (degradación elegante) hecha visible en código. Trade-off: cada handler tiene paths duplicados (con/sin DM) → tests duplicados (los `MK-P-30..32`). Aceptado por compatibilidad operacional. |
+| **Dependencias opcionales en constructor** (`bus`, `publicClient`, `vaultAddress`, `deliveryManager`, `chessGameManager`, `pongGameManager`) | Inyección requerida con fallbacks `null` lanzando, factory builder pattern, contenedor DI | Permite arrancar el worker aún cuando una dependencia transitoria está caída (Redis cae brevemente, IPC del chess engine no inicializa). Cada handler verifica con guard `if (this.deliveryManager)` o optional chain `bus?.emit`. Es la propiedad #8 (degradación elegante) hecha visible en código. Trade-off: cada handler tiene paths duplicados (con/sin DM) → tests duplicados (los `MK-P-30..32`). Aceptado por compatibilidad operacional. |
 | **VRF tracking via `publicClient.readContract` post-evento** | Añadir `vrfRequestHash` al evento `DuelCreated`, llevarlo en el `tx receipt`, calcular determinísticamente client-side | Modificar el contrato es breaking change costoso (requiere upgrade UUPS, redeploy, verify, sync de ABI). El read post-evento es opcional (skipped si no hay `publicClient` — propiedad #8) y non-fatal si falla (`try/catch` con `logger.warn` — gap honesto Q6). El VRF timeout monitor reconcilia escaneando `duelState` aunque el tracking falle. Trade-off: latencia extra de un round-trip RPC por `DuelCreated`. Aceptado. |
 
 **Cuándo revisitar**: si alguna alternativa descartada se vuelve viable (ej. account abstraction maduro en Ronin permite que el cliente firme y el evento incluya `vrfRequestHash` en topics; carga real fuerza superar 10k constante en `processedEvents` y el cleanup amortizado deja de ser eficiente), revisar la fila correspondiente y actualizar el "Por qué".
