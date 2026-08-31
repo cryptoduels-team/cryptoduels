@@ -167,6 +167,7 @@ describe('BDD Health Checks — Liveness and Readiness', () => {
 
     const res = await fetch(`http://localhost:${port}/metricsz`);
     expect(res.status).toBe(404);
+    await res.text(); // consume body so undici's pending read settles
 
     server.httpServer.close();
   });
@@ -198,9 +199,11 @@ describe('BDD Health Checks — Liveness and Readiness', () => {
       headers: { authorization: 'Bearer wrong-token' },
     });
     expect(res.status).toBe(404);
+    await res.text(); // consume body so undici's pending read settles
 
     const resNoAuth = await fetch(`http://localhost:${port}/metricsz`);
     expect(resNoAuth.status).toBe(404);
+    await resNoAuth.text(); // consume body so undici's pending read settles
 
     server.httpServer.close();
   });

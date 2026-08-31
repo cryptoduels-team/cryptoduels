@@ -233,15 +233,18 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
 
     const walletClient = createMockWalletClient();
 
-    // First duel's waitForTransactionReceipt hangs forever
+    // First duel's waitForTransactionReceipt hangs until explicitly
+    // settled after the assertions (leak-free teardown, behavior window unchanged)
     let receiptCallCount = 0;
+    let settleReceipt!: () => void;
     (publicClient.waitForTransactionReceipt as ReturnType<typeof vi.fn>).mockImplementation(
       async () => {
         receiptCallCount++;
         if (receiptCallCount === 1) {
           // First receipt call hangs — simulates VRF stuck
-          return new Promise(() => {
-            /* never resolves */
+          return new Promise((resolve) => {
+            settleReceipt = () =>
+              resolve({ status: 'success', blockNumber: 1000n } as const);
           });
         }
         return { status: 'success', blockNumber: 1000n };
@@ -275,9 +278,15 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
     // For now, we check that at least duel1's writeContract was called
     expect(walletClient.writeContract).toHaveBeenCalled();
 
-    // Clean up hanging promises
-    duel1Promise.catch(() => {});
-    duel2Promise.catch(() => {});
+    // Settle the hanging receipt AFTER the assertion above proved that no
+    // lock-timeout mechanism exists: duel1 then finishes its 3s propagation
+    // delay + fulfillPending, releases the lock, and duel2 runs to completion.
+    settleReceipt();
+    await vi.advanceTimersByTimeAsync(120_000);
+
+    // Await both duel chains so no promise is left pending at teardown
+    await duel1Promise.catch(() => {});
+    await duel2Promise.catch(() => {});
   });
 
   it('G7.4 — VRF lock error in first duel → second duel not blocked', async () => {

@@ -84,14 +84,20 @@ describe('EventListener — dry-run', () => {
     // Enable dry-run for testing
     (listener as any).setDryRun(true);
 
-    // Trigger replay to exercise the dry-run code path
-    await listener.start();
+    try {
+      // Trigger replay to exercise the dry-run code path
+      await listener.start();
 
-    // In dry-run mode, checkpointStore.setLastProcessedBlock must NOT be called
-    expect(setLastBlockSpy).not.toHaveBeenCalled();
+      // In dry-run mode, checkpointStore.setLastProcessedBlock must NOT be called
+      expect(setLastBlockSpy).not.toHaveBeenCalled();
 
-    // onLogs must also not be called (events are only logged, not processed)
-    expect(onLogsSpy).not.toHaveBeenCalled();
+      // onLogs must also not be called (events are only logged, not processed)
+      expect(onLogsSpy).not.toHaveBeenCalled();
+    } finally {
+      // start() arms a real 2s polling timer (wsClient null → startPolling);
+      // stop() clears it so no timer outlives the test.
+      listener.stop();
+    }
   });
 
   it('D1.2 — dry-run processes events but skips onLogs', async () => {

@@ -64,9 +64,15 @@ describe('NonceQueue', () => {
     it('rejects remaining queued items', async () => {
       // Enqueue items but dont await them
       const promises: Promise<unknown>[] = [];
-      const slowExecute = vi
-        .fn()
-        .mockImplementation(() => new Promise((resolve) => setTimeout(resolve, 5000)));
+      // Pending until explicitly settled (stands in for a slow 5s send;
+      // settled before test end so no orphaned timer or promise leaks)
+      let slowResolve!: (hash: `0x${string}`) => void;
+      const slowExecute = vi.fn().mockImplementation(
+        () =>
+          new Promise<`0x${string}`>((resolve) => {
+            slowResolve = resolve;
+          }),
+      );
 
       // Start first (blocking) + queue more
       const p1 = queue.enqueue('tx-1', slowExecute).catch(() => 'rejected');
@@ -76,6 +82,10 @@ describe('NonceQueue', () => {
       await queue.drain(100);
 
       expect(queue.isAccepting).toBe(false);
+
+      // Settle the in-flight execute and await it before the test ends
+      slowResolve('0xtxhash');
+      await Promise.all(promises);
     });
   });
 
@@ -145,8 +155,15 @@ describe('NonceQueue', () => {
 
   describe('drain with items in flight', () => {
     it('NQ.10 — drain rejects remaining queued items after timeout', async () => {
-      // Use a very long-running execute that won't finish before drain timeout
-      const neverResolve = vi.fn().mockReturnValue(new Promise<`0x${string}`>(() => {}));
+      // Long-running execute that won't finish before the drain timeout;
+      // rejected on demand after the assertions (leak-free teardown)
+      let rejectNeverResolve!: (err: unknown) => void;
+      const neverResolve = vi.fn().mockImplementation(
+        () =>
+          new Promise<`0x${string}`>((_, reject) => {
+            rejectNeverResolve = reject;
+          }),
+      );
 
       // Start first tx (will block forever)
       const _p1 = queue.enqueue('blocking-tx', neverResolve).catch((err: unknown) => {
@@ -162,6 +179,10 @@ describe('NonceQueue', () => {
 
       // New enqueue should be rejected
       await expect(queue.enqueue('post-drain', vi.fn())).rejects.toThrow('not accepting');
+
+      // Settle the blocked in-flight execute and await its wrapper
+      rejectNeverResolve(new Error('teardown'));
+      await _p1;
     });
   });
 

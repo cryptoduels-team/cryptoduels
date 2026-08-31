@@ -337,16 +337,23 @@ describe('NonceQueue mutation coverage', () => {
      * Mutation `-`: pendingCount = queue - inflight = 3 - 1 = 2. Wrong.
      */
     it('pendingCount equals queue.length + inflight (kills `+` -> `-` mutation)', async () => {
-      // Execute that never resolves — we deliberately pile items up to
-      // observe pendingCount math, then leak the test (orphaned promises
-      // are intentional; vitest pool: 'forks' isolates them per test file).
-      const execute = vi.fn().mockImplementation(() => new Promise<`0x${string}`>(() => {}));
+      // Execute that stays pending until explicitly settled — we pile items up
+      // to observe pendingCount math, then settle every promise so the file
+      // ends with no leaked pending work (required under detectAsyncLeaks).
+      const settles: Array<(v: `0x${string}`) => void> = [];
+      const execute = vi.fn().mockImplementation(
+        () =>
+          new Promise<`0x${string}`>((resolve) => {
+            settles.push(resolve);
+          }),
+      );
 
       // Fire 4 enqueues (1 inflight + 3 queued)
-      void queue.enqueue('p1', execute).catch(() => {});
-      void queue.enqueue('p2', execute).catch(() => {});
-      void queue.enqueue('p3', execute).catch(() => {});
-      void queue.enqueue('p4', execute).catch(() => {});
+      const items: Promise<unknown>[] = [];
+      items.push(queue.enqueue('p1', execute).catch(() => {}));
+      items.push(queue.enqueue('p2', execute).catch(() => {}));
+      items.push(queue.enqueue('p3', execute).catch(() => {}));
+      items.push(queue.enqueue('p4', execute).catch(() => {}));
 
       await new Promise((r) => setTimeout(r, 20));
 
@@ -354,7 +361,14 @@ describe('NonceQueue mutation coverage', () => {
       // Mutation `queue - inflight` = 3 - 1 = 2 (wrong).
       expect(queue.pendingCount).toBe(4);
 
-      // Do not await drain — orphan the in-flight (test isolated by pool: 'forks').
+      // Settle each execute as processNext serializes it (each resolution
+      // creates the next queued item's promise), then await the wrappers.
+      let settledCount = 0;
+      while (settledCount < settles.length) {
+        settles[settledCount++]('0xsettle');
+        await new Promise((r) => setImmediate(r));
+      }
+      await Promise.all(items);
     }, 5_000);
   });
 

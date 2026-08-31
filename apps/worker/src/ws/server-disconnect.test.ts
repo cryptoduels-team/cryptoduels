@@ -63,6 +63,9 @@ describe('D: WebSocket disconnect cleanup (real WsServer)', () => {
   });
 
   afterEach(async () => {
+    // Clear disconnect grace-period timers (15s, non-unref'd) armed by the
+    // close handler's removePlayer(addr, true) before tearing the server down.
+    await (harness.deps.matchmaking as unknown as MatchmakingQueue).clear();
     await harness.close();
   });
 
@@ -290,6 +293,8 @@ describe('D-pong: pong handleDisconnect respects session-replaced guard', () => 
   });
 
   afterEach(async () => {
+    // Same grace-period cleanup as the D suite above (see note there).
+    await (harness.deps.matchmaking as unknown as MatchmakingQueue).clear();
     await harness.close();
   });
 

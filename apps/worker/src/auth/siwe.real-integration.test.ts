@@ -28,12 +28,38 @@
 import { type Hex, stringToHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { createSiweMessage } from 'viem/siwe';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Config } from '../config.js';
 import { createMockRedis } from '../testing/mock-redis-store.js';
 import { NonceManager } from './nonce.js';
 import { OriginValidator } from './origin-validator.js';
 import { SiweVerifier } from './siwe.js';
+
+// detectAsyncLeaks fix-up (test-side only, assertions untouched):
+// viem's HTTP transport builds `new Request(url, init)` per RPC request for
+// its optional onRequest hook and then DISCARDS it (fetch is invoked with the
+// raw init). An undici Request whose body is never read leaves an internal
+// stream promise that never settles — under vitest's async-hooks tracking
+// every JSON-RPC POST from verify() therefore counts as a leaked PROMISE
+// (verified: a bare unconsumed `new Request(url, { body })` leaks; a
+// body-consumed/cancelled one does not). Settling the discarded body at
+// construction is behavior-preserving: the object is garbage on that path.
+// This shim is scoped to this file (restored in afterAll); undici's fetch
+// uses its internal Request binding and is unaffected.
+const NativeRequest = globalThis.Request;
+class SettledBodyRequest extends NativeRequest {
+  constructor(input: string | URL | Request, init?: RequestInit) {
+    super(input, init);
+    if (init?.body != null) {
+      void this.body?.cancel().catch(() => {});
+    }
+  }
+}
+globalThis.Request = SettledBodyRequest as unknown as typeof Request;
+
+afterAll(() => {
+  globalThis.Request = NativeRequest;
+});
 
 // Hardhat default account #0 — well-known dev key, NOT a real secret.
 const HARDHAT_KEY_0 = '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80' as const;

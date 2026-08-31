@@ -52,8 +52,14 @@ describe('s7-balance-timeout RED', () => {
     // If the signal is already aborted, throw immediately.
     // If the signal aborts later, reject the hanging promise.
     // Otherwise, hang forever.
+    // NOTE: the mock is abort-ready but join-queue.ts does not thread a
+    // signal into readContract yet — every call therefore stays pending
+    // until the rejectors below settle it at the end of this test
+    // (keep this wiring for when the caller starts passing a signal).
+    const hangRejects: Array<(err: unknown) => void> = [];
     const readContract = vi.fn(({ signal }: { signal?: AbortSignal }) => {
       return new Promise<bigint>((_, reject) => {
+        hangRejects.push(reject);
         if (signal?.aborted) {
           reject(new DOMException('The operation was aborted.', 'AbortError'));
           return;
@@ -101,5 +107,10 @@ describe('s7-balance-timeout RED', () => {
     // Must complete within a reasonable window (not hang).
     // AbortSignal.timeout is 3s, so 8s gives margin for processing.
     expect(elapsed).toBeLessThan(8_000);
+
+    // Settle every still-pending hang promise AFTER the race assertion so
+    // the verified behavior window is unchanged (leak-free teardown).
+    for (const reject of hangRejects) reject(new Error('teardown'));
+    await Promise.resolve();
   });
 });

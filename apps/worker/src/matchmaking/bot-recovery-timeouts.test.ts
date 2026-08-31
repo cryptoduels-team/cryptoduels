@@ -97,6 +97,12 @@ describe('GAP-8: scanForStuckDuel has no timeout per RPC call', () => {
     // to 6 duels) before the global timeout aborts the recovery.
     expect(readContractCallCount).toBeLessThanOrEqual(7);
     expect(result).toBe(false); // scan timed out, no recovery
+
+    // The global abort settled the scan, but each 5s readContract mock timer
+    // created before the abort is still scheduled. Run them out (20 potential
+    // calls + margin) so no timer or promise is left pending at teardown.
+    // The assertions above already ran — the verified behavior is unchanged.
+    await vi.advanceTimersByTimeAsync(20 * 5_000 + 1_000);
   });
 
   it('BR.H2: Individual readContract should have per-call timeout (e.g., 5s) — slow call skipped, not blocking', async () => {

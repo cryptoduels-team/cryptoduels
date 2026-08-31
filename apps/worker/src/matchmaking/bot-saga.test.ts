@@ -211,10 +211,13 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     // Pre-populate: human in queue
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
 
-    // createDuel never resolves (simulates hang)
-    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockReturnValue(
-      new Promise(() => {}),
-    );
+    // createDuel never resolves on its own (simulates hang); settled at
+    // teardown after the assertions so the leak detector sees no pending promise
+    let hangReject!: (err: unknown) => void;
+    const hang = new Promise<never>((_, reject) => {
+      hangReject = reject;
+    });
+    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockReturnValue(hang);
 
     scheduleBotMatch(TIER_1, COIN_FLIP, deps);
 
@@ -234,6 +237,9 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
       (c) => (c[1] as Record<string, unknown>)?.type === 'duel:cancelled',
     );
     expect(cancelledCall).toBeDefined();
+
+    hangReject(new Error('teardown'));
+    await Promise.resolve();
   });
 
   it('C1.5 -- Bot compensation re-queues BOTH players (not just human)', async () => {

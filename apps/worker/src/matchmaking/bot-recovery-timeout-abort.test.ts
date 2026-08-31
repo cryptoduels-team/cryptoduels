@@ -43,10 +43,17 @@ it('abort.3 — timer is cleared when promise rejects before timeout', async () 
 // ── abort.4 — timeout rejects with TimeoutError ────────────────────────
 
 it('abort.4 — when timer fires first, rejects with TimeoutError instance', async () => {
-  const neverResolves = new Promise<string>(() => {});
+  let settleAbort4!: (err: unknown) => void;
+  const neverResolves = new Promise<string>((_, reject) => {
+    settleAbort4 = reject;
+  });
   const result = await withTimeout(neverResolves, 100, 'test-label').catch((e) => e);
 
   expect(result).toBeInstanceOf(TimeoutError);
   expect(result.label).toBe('test-label');
   expect(result.timeoutMs).toBe(100);
+
+  // Settle the losing promise after the assertions (leak-free teardown)
+  settleAbort4(new Error('teardown'));
+  await Promise.resolve();
 });
