@@ -1,0 +1,11 @@
+{
+  // DIAGNOSTIC PROBE (temporary, ops/vercel-cache-probe branch):
+  // Vercel's builder installs the packageManager-pinned pnpm into
+  // ~/.local/share/pnpm/.tools with --ignore-scripts; pnpm 12.1.0's
+  // self-build guard turned that cached shim into an error-text stub and
+  // the build cache keeps restoring it. corepack resolves pnpm through
+  // its own cache (~/.cache/node/corepack), bypassing the poisoned path.
+  // pnpm walks up from apps/web to the workspace root, so this installs
+  // the full monorepo exactly like the auto-detected command did.
+  "installCommand": "corepack pnpm install --frozen-lockfile"
+}
