@@ -1,4 +1,3 @@
 {
-  "installCommand": "corepack enable pnpm && pnpm install --frozen-lockfile",
-  "buildCommand": "corepack enable pnpm && turbo run build"
+  "installCommand": "corepack enable pnpm && rm -f /vercel/.local/share/pnpm/.tools/pnpm/12.1.0/bin/pnpm && pnpm install --frozen-lockfile"
 }
