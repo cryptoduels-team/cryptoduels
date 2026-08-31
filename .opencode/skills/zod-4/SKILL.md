@@ -6,14 +6,14 @@ description: >
 license: Apache-2.0
 metadata:
   author: gentleman-programming
-  version: "1.3"
-  lastVerified: "2026-08-26"
+  version: "1.4"
+  lastVerified: "2026-08-31"
 scope: shared
 auto_invoke:
   - "Trigger: When using Zod for validation - breaking changes from v3"
 ---
 
-> Verificado: 2026-08-26. **Zod 4.4.3 stable** (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.3) — sin Zod 5 anunciado, proyecto activo en linea v4. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan. **4.4.x latest**: `catch()` handling para keys ausentes restaurado (#5937), `z.preprocess` defiere optionality a inner (#5929), `z.looseRecord()` como alternativa a `partialRecord`, tuple defaults materialize output (#5661), empty unions seguras (#5869).
+> Verificado: 2026-08-31. **Zod 4.5.4 stable** (release 2026-08-28, fuente: https://zod.dev/blog/zod-4-5) — sin Zod 5 anunciado, proyecto activo en linea v4. Esta skill cubre la API genérica de Zod 4. Para patrones específicos de CryptoDuels (WS messages, blockchain payloads, SIWE) ver `data-validation-patterns`. Para el protocolo WS envelope con discriminatedUnion + `cid`, ver `message-protocol-design`. No se contradicen, se complementan. **4.4.x latest**: `catch()` handling para keys ausentes restaurado (#5937), `z.preprocess` defiere optionality a inner (#5929), `z.looseRecord()` como alternativa a `partialRecord`, tuple defaults materialize output (#5661), empty unions seguras (#5869).
 
 ## Breaking Changes from Zod 3 (resumen)
 
@@ -55,6 +55,25 @@ Codemod oficial: `npx @zod/codemod --transform v3-to-v4 --dry-run ./src` (tambi�
 
 14× faster string parsing · 7× faster array parsing · 2.3× smaller core bundle · ~100× menos TS instantiations · ~10× faster `tsc`.
 
+## Zod 4.5 — Compiled schemas (z.compile)
+
+`z.compile(schema)` pre-compila cualquier schema a un parser JIT (fuente: https://zod.dev/blog/zod-4-5). El resultado se usa **exactamente** como el original — aditivo, sin reglas especiales, misma API:
+
+```typescript
+const CompiledInbound = z.compile(InboundMessageSchema);
+CompiledInbound.safeParse(data); // ~3–9x mas rapido en objetos/arrays/uniones (hasta 7.8x en bench oficial)
+```
+
+- **Fidelidad garantizada**: `data`/`issues` identicos al parser estandar. Si la compilacion no aplica, **fallback al parser estandar con errores identicos** (#6479) — nunca un cambio de semantica. El test suite de zod corre doble (normal + auto-compile global) para asegurarla.
+- **Auto-compile global**: `import 'zod/compile'` como PRIMERA sentencia del entry point — todo schema construido despues se auto-compila lazy en su primer parse. Alternativa equivalente: `node --import zod/compile app.js`.
+  **Riesgo silencioso**: cualquier reordenacion de imports que ponga un modulo constructor de schemas antes del import pierde el fast path sin error, sin fallo y sin sintoma visible. El comentario de racional en el entry es la defensa.
+- **`z.validate(schema, data)` / `z.validateAsync()`** — validacion booleana sin construir `ZodError`: hasta **16x mas rapido en datos invalidos**. **NO reemplaza `safeParse` en fronteras** — no expone issues para logging ni para respuesta de error; es solo para preguntas "es valido?".
+- **~9x menos memoria de esquema**: `z.string()` pasa de 7.53 KB a 784 B de heap retenido (metodos al prototipo con memoization). Ademas `.safeParse()` en el camino de fallo ~7.5x mas rapido (ZodError perezoso, sin stack eager).
+
+Otras novedades 4.5 **documentadas y NO adoptadas** en CryptoDuels: `z.creditCard()` (12–19 digitos + checksum Luhn), `z.properties()` (contraparte multi-propiedad de `z.property()`), `z.deepPartial()` (de vuelta como funcion top-level; el resultado sigue siendo `ZodObject`), `.exactPartial()` (keys omitibles pero rechaza `undefined` explicito — alinea con `exactOptionalPropertyTypes` de TS), helpers runtime `z.input(schema)`/`z.output(schema)` (proyectan un schema a su lado input/output; no-op sin codecs/pipes), `z.toZod<T>()`, `z.getDiscriminatedOption()`, symbol keys declaradas en `z.object()`, datos ciclicos en schemas recursivos, y nuevos locales (`bn`, `ckb`, `hi`, `kn`, `nn`, `pt-BR`, `sk`, `tk`). Soundness fixes a considerar al bumpar: `z.iso.datetime()` exige segundos (RFC 3339), `.min()/.max()/.length()` cuentan code points Unicode, `__proto__` siempre stripped, `z.ipv6()`/`z.ulid()` mas estrictos.
+
+> **CryptoDuels**: el worker activa auto-compile global con `import 'zod/compile'` como primera sentencia de `apps/worker/src/index.ts` (zod queda external en tsup, asi que en `dist` el import se evalua antes de cualquier modulo con schemas). Web y shared permanecen **sin compilar**: el compilador usa `new Function()` y no debe correr en el navegador (CSP); shared no tiene entry propio. La ganancia real cae sobre el `ClientMessageSchema` del worker (12 variantes), no sobre el `InboundMessageSchema` de shared.
+
 ## Top-level string formats (preferir SIEMPRE sobre `z.string().X()`)
 
 ```typescript
@@ -75,22 +94,6 @@ z.iso.date(); z.iso.time(); z.iso.datetime(); z.iso.duration();
 ```
 
 > Las method-forms (`z.string().email()`, etc.) **siguen funcionando** pero están deprecadas y se eliminan en el próximo major. Migrar.
-
-## Basic Schemas
-
-```typescript
-import { z } from "zod";
-
-const stringSchema = z.string();
-const numberSchema = z.number();
-const booleanSchema = z.boolean();
-const dateSchema = z.date();
-
-// Constraints
-const nameSchema = z.string().min(1).max(100);
-const ageSchema = z.number().int().positive().max(150);
-const priceSchema = z.number().min(0).multipleOf(0.01);
-```
 
 ## Object Schemas
 
@@ -291,7 +294,6 @@ z.string().optional();   // T | undefined
 z.string().nullable();   // T | null
 z.string().nullish();    // T | null | undefined
 z.string().default("unknown");
-z.number().default(() => Math.random());
 ```
 
 > v4 gotcha: si una prop tiene `.default()` o `.catch()` y es `.optional()`, ahora **siempre** retorna el caught/default — incluso si la key no estaba presente en el input. En v3 se ignoraba. Nota: esto se aplica a `.default()` y `.catch()` por igual — en v4 ambos short-circuitan si el input es `undefined`. Fix en 4.4.x para casos edge de `catch()` con keys realmente ausentes en objetos.
@@ -414,25 +416,11 @@ const reconstructed = z.fromJSONSchema(jsonSchemaDoc);
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";  // v4+ requiere @hookform/resolvers v4+
 
-const schema = z.object({
-  email: z.email(),
-  password: z.string().min(8),
+const schema = z.object({ email: z.email(), password: z.string().min(8) });
+
+const { register, handleSubmit, formState: { errors } } = useForm<z.infer<typeof schema>>({
+  resolver: zodResolver(schema),
 });
-
-type FormData = z.infer<typeof schema>;
-
-function Form() {
-  const { register, handleSubmit, formState: { errors } } = useForm<FormData>({
-    resolver: zodResolver(schema),
-  });
-
-  return (
-    <form onSubmit={handleSubmit(onSubmit)}>
-      <input {...register("email")} />
-      {errors.email && <span>{errors.email.message}</span>}
-    </form>
-  );
-}
 ```
 
 > Ecosystem v4-ready (Jul 2026): tRPC v11+, @tanstack/react-form, Conform, react-hook-form v8 + @hookform/resolvers v4+.
@@ -510,4 +498,4 @@ export const AmountBigInt = z.coerce.bigint().brand<"AmountBigInt">();
 > Los brands son **type-level only** — no hay runtime overhead. Impiden mezclar `DuelId` con `TxHash` aunque ambos sean `0x + 64 hex chars`. Ver `data-validation-patterns` para el patrón completo de uso en handlers.
 
 ## Keywords
-zod, validation, schema, typescript, forms, parsing, treeifyError, flattenError, stringbool, templateLiteral, xor, branded, toJSONSchema, overwrite, interface, recursive, discriminatedUnion, coerce, bigint, file, mini, boundary, cryptoduels
+zod, validation, schema, typescript, forms, parsing, treeifyError, flattenError, stringbool, templateLiteral, xor, branded, toJSONSchema, overwrite, interface, recursive, discriminatedUnion, coerce, bigint, file, mini, boundary, compile, zod/compile, validate, creditCard, deepPartial, exactPartial, cryptoduels

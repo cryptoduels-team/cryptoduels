@@ -29,7 +29,7 @@
     "ulidx": "^2.4.1",
     "viem": "^2.55.19",
     "xstate": "^5.32.4",
-    "zod": "^4.4"
+    "zod": "^4.5"
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^4.1.11",
