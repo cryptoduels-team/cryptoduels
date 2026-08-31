@@ -90,6 +90,13 @@ rules:
   - id: zod-4/zod-version-minimum
     type: config
     target: "**/package.json"
-    expect: "zod.*\\^4\\.(3\\.(6|7|8|9)|4\\.[1-9])"
-    description: "Zod >=4.3.6 required — prototype pollution fix (CWE-1321). Never use 4.3.0-4.3.5"
+    expect: "zod.*\\^4\\.(5|[6-9])"
+    description: "Zod >=4.5 required — compiled schemas fast path (zod/compile). Floor also covers the 4.3.6 prototype pollution fix (CWE-1321)"
+    severity: error
+
+  - id: zod-4/worker-compile-first-import
+    type: config
+    target: "apps/worker/src/index.ts"
+    expect: "import 'zod/compile'"
+    description: "Worker entry must keep 'zod/compile' as the first import — any reorder silently loses the schema auto-compile fast path"
     severity: error
