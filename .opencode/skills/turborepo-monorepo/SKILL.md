@@ -54,6 +54,7 @@ cryptoduels/                  # root workspace
 ├── turbo.json                # task pipeline
 ├── pnpm-workspace.yaml       # workspace package globs
 ├── package.json              # root scripts + devDependencies
+├── railway.json              # Railway service config (RAILPACK builder) — repo root
 ├── contracts/                # Hardhat/Solidity — compile, test, deploy
 │   ├── hardhat.config.ts
 │   ├── contracts/            # .sol files
@@ -63,7 +64,6 @@ cryptoduels/                  # root workspace
 │   ├── web/                  # Next.js 16.2 App Router — Vercel deploy
 │   │   └── package.json      # name: "web"
 │   └── worker/               # Node.js WS server — Railway deploy
-│       ├── railway.toml
 │       └── package.json      # name: "worker"
 └── packages/
     └── shared/               # Types, constants, validation only
@@ -88,7 +88,7 @@ packages:
 {
   "name": "cryptoduels",
   "private": true,
-  "packageManager": "pnpm@11.11.0",
+  "packageManager": "pnpm@12.1.0",
   "scripts": {
     "build": "turbo run build",
     "test": "turbo run test",
@@ -398,20 +398,28 @@ Vercel auto-detects Next.js when root directory is `apps/web`. The `--filter=web
 
 ### Railway (apps/worker)
 
-`apps/worker/railway.toml`:
-```toml
-[build]
-builder = "nixpacks"
-buildCommand = "cd ../.. && npx turbo run build --filter=worker --env-mode=loose"
-
-[deploy]
-startCommand = "node dist/index.js"
-healthcheckPath = "/health"
-healthcheckTimeout = 30
-restartPolicyType = "on_failure"
+Service config lives in `railway.json` at the **repo root** (Railway does not read per-package configs here):
+```json
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "RAILPACK",
+    "buildCommand": "pnpm install && pnpm --filter worker build",
+    "watchPatterns": ["apps/worker/**", "packages/shared/**"]
+  },
+  "deploy": {
+    "startCommand": "node apps/worker/dist/index.js",
+    "healthcheckPath": "/healthz",
+    "healthcheckTimeout": 60,
+    "restartPolicyType": "ALWAYS",
+    "restartPolicyMaxRetries": 10,
+    "sleepApplication": false,
+    "drainingSeconds": 30
+  }
+}
 ```
 
-`--env-mode=loose` is **required** on Railway — Railway injects env vars at build time that aren't in `turbo.json`, and strict mode would fail.
+Nixpacks is deprecated; RAILPACK detects pnpm from `pnpm-lock.yaml` and resolves its version from `packageManager` in `package.json` via Mise — never hardcode a pnpm version in Railway settings. The live build command runs the worker's own build script directly, so no `--env-mode` flag is involved; add `--env-mode=loose` only if you route the build through `turbo run build --filter=worker` (Railway injects build-time env vars not declared in `turbo.json`).
 
 ## 12. CI Pipeline
 
@@ -439,8 +447,7 @@ jobs:
           fetch-depth: 0  # Required for --affected
 
       - uses: pnpm/action-setup@v4
-        with:
-          version: 11.11.0
+        # No `version:` input — resolves pnpm from `packageManager` in package.json.
 
       - uses: actions/setup-node@v4
         with:
@@ -529,9 +536,9 @@ jobs:
 
 | # | Feature | Fuente | Impacto CryptoDuels |
 |---|---------|--------|---------------------|
-| 14.3.1 | **Performance: massive pnpm lockfile rewrite** | [PRs #13648, #13649, #13647, #13641, #13633, #13634, #13646, #13635, #13640, #13642, #13643, #13645](https://github.com/vercel/turborepo/pulls?utf8=✓&q=is%3Apr+label%3Alockfile+sort%3Acomments-desc) | **CRITICO** — Reescritura completa del parser de lockfiles pnpm: field-name scalars, resolution fingerprinting paralelo, shared closures DP, indexacion por nombre. CryptoDuels con `pnpm@11.11.0` se beneficia directamente — lockfile parsing significativamente mas rapido en CI y local. Beneficio automatico con `^2.10.9`. |
+| 14.3.1 | **Performance: massive pnpm lockfile rewrite** | [PRs #13648, #13649, #13647, #13641, #13633, #13634, #13646, #13635, #13640, #13642, #13643, #13645](https://github.com/vercel/turborepo/pulls?utf8=✓&q=is%3Apr+label%3Alockfile+sort%3Acomments-desc) | **CRITICO** — Reescritura completa del parser de lockfiles pnpm: field-name scalars, resolution fingerprinting paralelo, shared closures DP, indexacion por nombre. CryptoDuels con `pnpm@12.1.0` se beneficia directamente — lockfile parsing significativamente mas rapido en CI y local. Beneficio automatico con `^2.10.9`. |
 | 14.3.2 | `perf: Walk literal-prefix tree globs without wax compilation` | [PR #13522](https://github.com/vercel/turborepo/pull/13522) | Mejora performance en tree globs con prefijo literal (ej. `.next/**`). CryptoDuels usa patrones como `.next/**`, `dist/**`, `artifacts/**`. **Ya documentado en §14.2.1** — este PR se incluyo oficialmente en v2.10.9 pero se menciono antes como v2.10.8. Clarificacion, no cambio de impacto. |
-| 14.3.3 | **`devEngines.packageManager.version` acepta semver ranges** | [PR #13623](https://github.com/vercel/turborepo/pull/13623) | `turbo.json` ahora acepta semver ranges como `"^11.11.0"` en `devEngines.packageManager.version`. CryptoDuels tiene `"packageManager": "pnpm@11.11.0"` exacto en root package.json — este fix permite usar ranges en futuras migraciones de pnpm. |
+| 14.3.3 | **`devEngines.packageManager.version` acepta semver ranges** | [PR #13623](https://github.com/vercel/turborepo/pull/13623) | `turbo.json` ahora acepta semver ranges como `"^12.1.0"` en `devEngines.packageManager.version`. CryptoDuels tiene `"packageManager": "pnpm@12.1.0"` exacto en root package.json — este fix permite usar ranges en futuras migraciones de pnpm. |
 | 14.3.4 | **`--affected` + `--filter` composable (interseccion real)** | [PR #13656](https://github.com/vercel/turborepo/pull/13656) | Fix que asegura que `turbo run build --affected --filter=web` produce la interseccion correcta de paquetes afectados EN git Y coincidentes con el filter. **Ya documentado en §14.2.10** — este commit fix fue el que habilito la feature. Impacto directo en CI de CryptoDuels. |
 | 14.3.5 | **Worktree cache path isolation** | [PR #13657](https://github.com/vercel/turborepo/pull/13657) | Documentacion explicita del aislamiento de cache por worktree. CryptoDuels usa Git worktrees via Orca CLI — los caches de cada worktree se aíslan correctamente, no comparten datos erroneamente. Beneficio automatico. |
 | 14.3.6 | **Affected package invalidation reasons** | [PR #13594](https://github.com/vercel/turborepo/pull/13594) | Documentacion oficial de por que paquetes son invalidados en `--affected`. Util para debugging cuando `--affected` no detecta cambios esperados en CI. Complementa §8 y §13.4 (`turbo query affected`). |
@@ -575,7 +582,7 @@ jobs:
 |---|---------|--------|---------------------|
 | 14.7.1 | Canary release — internal refactors | [Release v2.10.11-canary.4](https://github.com/vercel/turborepo/releases/tag/v2.10.11-canary.4) | Release de canaries para testear cambios de 2.10.11. No es stable — CryptoDuels no debe migrar hasta release final. |
 
-**Highlight 2.10.x**: v2.10.9 es principalmente un release de performance — la reescritura del parser de lockfiles pnpm (v2.10.9 §14.3.1) es la feature mas significativa y beneficia directamente a CryptoDuels con `pnpm@11.11.0`. Semver ranges en devEngines (v2.10.9 §14.3.3) facilita migraciones futuras. El fix composable de `--affected` + `--filter` (v2.10.9 §14.3.4) confirma que la feature funciona correctamente. **v2.10.10 es un security release** — js-yaml RCE (v2.10.10 §14.4.1) motiva la actualizacion. **v2.10.11** trae fixes criticos para worktrees de Git (v2.10.11 §14.5.1) y menor cache churn (v2.10.11 §14.5.2). **v2.10.12** es la latest stable — Windows pnpm execution (v2.10.12 §14.6.1) es el beneficio de performance mas significativo para CryptoDuels en Windows. Las deprecations de §14.0 siguen vigentes para preparar 3.0.
+**Highlight 2.10.x**: v2.10.9 es principalmente un release de performance — la reescritura del parser de lockfiles pnpm (v2.10.9 §14.3.1) es la feature mas significativa y beneficia directamente a CryptoDuels con `pnpm@12.1.0`. Semver ranges en devEngines (v2.10.9 §14.3.3) facilita migraciones futuras. El fix composable de `--affected` + `--filter` (v2.10.9 §14.3.4) confirma que la feature funciona correctamente. **v2.10.10 es un security release** — js-yaml RCE (v2.10.10 §14.4.1) motiva la actualizacion. **v2.10.11** trae fixes criticos para worktrees de Git (v2.10.11 §14.5.1) y menor cache churn (v2.10.11 §14.5.2). **v2.10.12** es la latest stable — Windows pnpm execution (v2.10.12 §14.6.1) es el beneficio de performance mas significativo para CryptoDuels en Windows. Las deprecations de §14.0 siguen vigentes para preparar 3.0.
 
 ## 15. Anti-Patterns
 
