@@ -75,29 +75,38 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 
 | Accion | Skill | Trigger |
 |--------|-------|---------|
+| Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens | `accessibility` |  |
+| diseño premium o tipo Apple | `apple-experience-design` | cuando diseñes UI premium, animaciones con física o spring, micro-interaccion... |
 | Use when relevant: Raw mechanical interfaces fusing Swiss typographic print with military terminal aesthetics | `industrial-brutalist-ui` |  |
 | diagnosticar Core Web Vitals | `core-web-vitals` | cuando diagnostiques LCP, INP, CLS, o optimices Core Web Vitals |
+| Implementing game animations (coin flip, dice, higher/lower) | `framer-motion-game-animations` | cuando se implementan animaciones de juego o transiciones de resultado |
 | animar con GSAP | `gsap-core` | cuando uses GSAP tweens, timelines, o animaciones scroll en la landing page |
 | optimizar animación GSAP | `gsap-performance` | cuando optimices rendimiento de animaciones GSAP o investigues jank/fps |
 | SplitText | `gsap-plugins` | cuando trabajes con plugins GSAP como SplitText, Flip, DrawSVG, MorphSVG, Mot... |
 | integrar GSAP con React | `gsap-react` | cuando integres GSAP con React o Next.js, o configures animaciones GSAP en co... |
 | ScrollTrigger | `gsap-scrolltrigger` | cuando implementes animaciones scroll con GSAP ScrollTrigger en la landing page |
 | gsap.utils | `gsap-utils` | cuando uses utilidades matemáticas de GSAP para calcular valores de animación |
+| construir landing page | `landing-page-patterns` | cuando construyas landing pages, paginas de marketing, o optimices conversion |
 | crear paginas/layouts Next.js | `next-best-practices` | cuando trabajes con Next.js App Router, RSC, data fetching, metadata, o route... |
 | Use when relevant: Next.js 16 Cache Components - PPR, use cache directive, cacheLife, cacheTag, updateTag | `next-cache-components` |  |
 | implementar rate limiting API | `nextjs-rate-limiting-protection` | cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js |
 | migrar a Next.js 16 | `nextjs16-skills` | cuando trabajes con Next.js 16, proxy.ts, Turbopack, o cambios breaking de v16 |
+| Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI | `playwright-best-practices` |  |
 | Setting up PWA for mobile users | `pwa-mobile-optimization` | cuando se optimiza para mobile o se configura PWA |
 | verificar UI antes de ship | `qa-visual` | cuando hagas QA visual, smoke testing, visual regression, o verificacion de U... |
 | Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router | `react-component-testing` |  |
+| Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor | `react-doctor` |  |
 | Use when relevant: Upgrades existing websites and apps to premium quality | `redesign-existing-projects` |  |
 | instalar componentes shadcn/ui | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Rad... |
 | Showing toast notifications to users | `sileo-toast-notifications` | cuando se muestran notificaciones toast al usuario |
+| Use when relevant: Teaches the AI to design like a high-end agency | `high-end-visual-design` |  |
 | inicializar Tailwind v4 + shadcn | `tailwind-v4-shadcn` | cuando configures Tailwind v4, CSS variables, dark mode, o fixes de @theme in... |
 | Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination | `tanstack-query` |  |
 | Use when relevant: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination | `tanstack-table` |  |
+| Use when relevant: Senior UI/UX Engineer | `design-taste-frontend` |  |
 | Use when relevant: Patrones de composicion React que escalan | `vercel-composition-patterns` |  |
 | Use when relevant: Guia de optimizacion de rendimiento para React 19.2.8 y Next.js 16.3.0 basada en las directrices de Vercel Engineering | `vercel-react-best-practices` |  |
+| revisar UI/UX | `web-design-guidelines` | cuando revises UI, accesibilidad, UX, o compliance con Web Interface Guidelines |
 
 ### Shared (scope: shared)
 
@@ -125,16 +134,19 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Defining SLIs and SLOs for the platform | `observability-sli-slo` | cuando se definen objetivos de servicio o métricas custom |
 | configurar load tests k6 | `performance-load-testing` | cuando hagas load testing, performance budgets, bundle analysis, stress tests... |
 | auditar seguridad RAG | `rag-security` | cuando analices RAG, vector stores, embeddings, semantic search, prompt injec... |
+| gestionar secrets CI/CD | `secrets-management` | cuando manejes secrets, variables de entorno seguras, Vault, o secret scanning |
 | Configuring security headers for Next.js | `security-hardening-app` | cuando se endurecen la seguridad de la aplicación web y el worker |
 | configurar Sentry | `sentry` | cuando configures Sentry, captures errores, structured logs, cron monitors, o... |
 | implementar state machine | `state-machine-patterns` | cuando implementes state machines, transitions, guards, lifecycle management ... |
 | regenerate the docs index | `sync-project-docs` | cuando regeneres el índice de docs o marques vigencia documental |
 | debuggear bugs | `systematic-debugging` | cuando encuentres bugs, test failures, o comportamiento inesperado, ANTES de ... |
+| implementar feature nueva | `test-driven-development` | cuando implementes features o bugfixes, ANTES de escribir codigo |
 | escribir tests unitarios/integracion | `testing-patterns` | cuando escribas tests unitarios, de integracion, o estrategias de mocking |
 | update the STRIDE threat model | `threat-model` | cuando modelices amenazas STRIDE o actualices el threat model del sistema |
 | crear branded/nominal types | `typescript-advanced-types` | cuando implementes branded types, conditional/mapped types, APIs type-safe, A... |
 | resolver issues complejos de TypeScript | `typescript-expert` | cuando trabajes con TypeScript avanzado, migracion TS, build performance, o t... |
 | verificar antes de commit | `verification-before-completion` | cuando vayas a afirmar que el trabajo esta completo, ANTES de commit o PR |
+| analizar vulnerabilidades OWASP | `vulnerability-scanner` | cuando analices vulnerabilidades, OWASP, supply chain security, SBOM, SLSA, S... |
 | write a new ADR | `write-adr` | cuando escribas o registres un ADR en docs/adr/ |
 | Trigger: When using Zod for validation - breaking changes from v3 | `zod-4` |  |
 

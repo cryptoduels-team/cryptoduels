@@ -14,7 +14,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Use agent-browser for browser automation, visual QA, screenshot verification, smoke tests, or responsive testing | `agent-browser` |  |
 | Use when relevant: Add Agentation visual feedback toolbar to a Next.js project | `agentation` |  |
 | Use when the user asks to \"critique this page,\" \"add design annotations,\" \"review the UI,\" \"self-driving mode,\" \"auto-annotate,\" or wants an AI agent to autonomously add design feedback annotations to a web page via the browser | `agentation-self-driving` |  |
-| Use when cloning a new repo, onboarding, or evaluating third-party libraries | `analyze-new-repo` |  |
+| Use when cloning a new repo, onboarding, or evaluating third-party libraries | `analyze-new-repo` | analyze repo, new repo, repo walkthrough, onboard, what does this repo do, ar... |
 | security audit | `bountyforge` | audit, bug bounty, check for vulns, find bugs, security review, CVSS, HackerO... |
 | revisar diff multidimension | `code-review` | revisar codigo o PR de forma agnostica al agente |
 | implementar juego con elección del jugador | `commit-reveal-games` | cuando implementes juegos con elección del jugador (commit-reveal), NO para V... |
@@ -39,14 +39,14 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 
 | Accion | Skill | Trigger |
 |--------|-------|---------|
-| Use when relevant: Run Cyfrin Aderyn static analysis as a second opinion to Slither | `aderyn-analysis` |  |
+| Use when relevant: Run Cyfrin Aderyn static analysis as a second opinion to Slither | `aderyn-analysis` | aderyn, cyfrin, second opinion security, centralization risk, aderyn mcp, ade... |
 | Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity) | `blockchain-game-security` |  |
 | Writing invariant or property-based tests | `contract-invariant-testing` | cuando se implementan invariant tests o property-based tests |
 | revisar seguridad de contratos | `contract-security` | cuando revises seguridad, analices vulnerabilidades, prepares auditorias, end... |
 | deploy en Saigon/mainnet | `deploy-ronin` | cuando deploys contratos, configures .env, verifiques en Sourcify, o hagas po... |
-| Use when relevant: Fuzz and invariant testing for CryptoDuels contracts using Foundry forge | `foundry-fuzz-testing` |  |
+| Use when relevant: Fuzz and invariant testing for CryptoDuels contracts using Foundry forge | `foundry-fuzz-testing` | fuzz, invariant test, forge test, foundry test, property testing, fuzzing sol... |
 | Deploying or configuring Gnosis Safe on Ronin | `gnosis-safe-multisig` | cuando se configura ownership multisig o se ejecutan upgrades via Safe |
-| run slither on contracts | `slither-analysis` |  |
+| run slither on contracts | `slither-analysis` | slither, static analysis, security scan solidity, vulnerability scan contract... |
 | escribir contratos Solidity | `solidity-ronin` | cuando trabajes con Solidity, contratos, UUPS, VRF, Ronin, hardhat-deploy |
 | escribir tests de contratos | `solidity-testing` | cuando escribas tests de Hardhat, coverage, gas reports, o tests de upgrades |
 | Writing UUPS upgradeable contracts | `uups-proxy-patterns` | cuando se implementan contratos upgradeables o se ejecutan upgrades |
@@ -55,7 +55,7 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 
 | Accion | Skill | Trigger |
 |--------|-------|---------|
-| Use when relevant: Chess cheating detection and prevention for CryptoDuels — engine detection, timing analysis, Stockfish post-game, multi-game flagging, false positive management | `chess-anti-cheat` |  |
+| Use when relevant: Chess cheating detection and prevention for CryptoDuels — engine detection, timing analysis, Stockfish post-game, multi-game flagging, false positive management | `chess-anti-cheat` | chess, anti-cheat, cheating, engine detection, Stockfish, ACPL, timing analys... |
 | Implementing per-player mutex or locks | `concurrency-patterns` | cuando se manejan operaciones concurrentes o se previenen race conditions |
 | Structuring worker services with dependency injection | `dependency-injection-node` | cuando se estructura el worker con dependencias inyectables |
 | Implementing worker startup and state recovery after crash or deploy | `duel-state-recovery` | cuando el worker reinicia, crashea o se despliega y necesita reconstruir estado |
@@ -75,18 +75,14 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 
 | Accion | Skill | Trigger |
 |--------|-------|---------|
-| Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens | `accessibility` |  |
-| diseño premium o tipo Apple | `apple-experience-design` | cuando diseñes UI premium, animaciones con física o spring, micro-interaccion... |
 | Use when relevant: Raw mechanical interfaces fusing Swiss typographic print with military terminal aesthetics | `industrial-brutalist-ui` |  |
 | diagnosticar Core Web Vitals | `core-web-vitals` | cuando diagnostiques LCP, INP, CLS, o optimices Core Web Vitals |
-| Implementing game animations (coin flip, dice, higher/lower) | `framer-motion-game-animations` | cuando se implementan animaciones de juego o transiciones de resultado |
 | animar con GSAP | `gsap-core` | cuando uses GSAP tweens, timelines, o animaciones scroll en la landing page |
 | optimizar animación GSAP | `gsap-performance` | cuando optimices rendimiento de animaciones GSAP o investigues jank/fps |
 | SplitText | `gsap-plugins` | cuando trabajes con plugins GSAP como SplitText, Flip, DrawSVG, MorphSVG, Mot... |
 | integrar GSAP con React | `gsap-react` | cuando integres GSAP con React o Next.js, o configures animaciones GSAP en co... |
 | ScrollTrigger | `gsap-scrolltrigger` | cuando implementes animaciones scroll con GSAP ScrollTrigger en la landing page |
 | gsap.utils | `gsap-utils` | cuando uses utilidades matemáticas de GSAP para calcular valores de animación |
-| construir landing page | `landing-page-patterns` | cuando construyas landing pages, paginas de marketing, o optimices conversion |
 | crear paginas/layouts Next.js | `next-best-practices` | cuando trabajes con Next.js App Router, RSC, data fetching, metadata, o route... |
 | Use when relevant: Next.js 16 Cache Components - PPR, use cache directive, cacheLife, cacheTag, updateTag | `next-cache-components` |  |
 | implementar rate limiting API | `nextjs-rate-limiting-protection` | cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js |
@@ -97,13 +93,11 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Use when relevant: Upgrades existing websites and apps to premium quality | `redesign-existing-projects` |  |
 | instalar componentes shadcn/ui | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Rad... |
 | Showing toast notifications to users | `sileo-toast-notifications` | cuando se muestran notificaciones toast al usuario |
-| Use when relevant: Teaches the AI to design like a high-end agency | `high-end-visual-design` |  |
 | inicializar Tailwind v4 + shadcn | `tailwind-v4-shadcn` | cuando configures Tailwind v4, CSS variables, dark mode, o fixes de @theme in... |
 | Use when relevant: TanStack Query v5 patterns for CryptoDuels — setup, queries, mutations, optimistic updates, cache invalidation, Next.js App Router integration, Wagmi v2 coordination | `tanstack-query` |  |
 | Use when relevant: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination | `tanstack-table` |  |
 | Use when relevant: Patrones de composicion React que escalan | `vercel-composition-patterns` |  |
 | Use when relevant: Guia de optimizacion de rendimiento para React 19.2.8 y Next.js 16.3.0 basada en las directrices de Vercel Engineering | `vercel-react-best-practices` |  |
-| revisar UI/UX | `web-design-guidelines` | cuando revises UI, accesibilidad, UX, o compliance con Web Interface Guidelines |
 
 ### Shared (scope: shared)
 
@@ -113,13 +107,16 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | escribir feature Gherkin | `bdd-gherkin` | cuando escribas features Gherkin, step definitions Cucumber, o escenarios BDD... |
 | implementar clean architecture | `clean-architecture` | cuando implementes SOLID, arquitectura hexagonal, ports/adapters, o DDD |
 | escribir codigo limpio | `clean-code` | cuando escribas codigo nuevo, revises calidad, o refactorices para claridad |
+| check RGPD and CRA compliance status | `compliance-check` | cuando revises cumplimiento RGPD o CRA o actualices docs/compliance.md |
 | Defining WebSocket message schemas | `data-validation-patterns` | cuando se validan datos en fronteras del sistema (WS, API, blockchain) |
 | planificar estrategia de deploy | `deployment-strategies` | cuando planifiques deploys, canary, blue-green, rollback, progressive rollout... |
 | implementar tests E2E Playwright | `e2e-testing-patterns` | cuando implementes tests E2E con Playwright, debuggees tests flaky, o estable... |
 | implementar error handling | `error-handling-patterns` | cuando implementes error handling, Result types, o degradacion graceful |
+| should we add this package | `evaluate-dependency` | cuando evalúes añadir o rechazar una librería/dependencia nueva |
 | Use when relevant: Run adversarial browser tests against code changes | `expect-cli` |  |
 | crear workflows GitHub Actions | `github-actions-templates` | cuando configures CI/CD con GitHub Actions, automatices workflows, o crees te... |
 | implementar idempotencia | `idempotency-patterns` | cuando implementes idempotencia, deduplicacion, retry-safe, o exactly-once se... |
+| production is degraded, run the playbook | `incident-response` | cuando ocurra un incidente en producción o escribas un postmortem |
 | implementar structured logging | `logging-best-practices` | cuando implementes logging, wide events, canonical log lines, o structured lo... |
 | Security audit of MCP server integration | `mcp-security` | cuando se integra, configura o audita servidores/clientes MCP |
 | Designing WebSocket message format | `message-protocol-design` | cuando se diseña o extiende el protocolo de mensajes WebSocket |
@@ -131,11 +128,14 @@ Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema
 | Configuring security headers for Next.js | `security-hardening-app` | cuando se endurecen la seguridad de la aplicación web y el worker |
 | configurar Sentry | `sentry` | cuando configures Sentry, captures errores, structured logs, cron monitors, o... |
 | implementar state machine | `state-machine-patterns` | cuando implementes state machines, transitions, guards, lifecycle management ... |
+| regenerate the docs index | `sync-project-docs` | cuando regeneres el índice de docs o marques vigencia documental |
 | debuggear bugs | `systematic-debugging` | cuando encuentres bugs, test failures, o comportamiento inesperado, ANTES de ... |
 | escribir tests unitarios/integracion | `testing-patterns` | cuando escribas tests unitarios, de integracion, o estrategias de mocking |
+| update the STRIDE threat model | `threat-model` | cuando modelices amenazas STRIDE o actualices el threat model del sistema |
 | crear branded/nominal types | `typescript-advanced-types` | cuando implementes branded types, conditional/mapped types, APIs type-safe, A... |
 | resolver issues complejos de TypeScript | `typescript-expert` | cuando trabajes con TypeScript avanzado, migracion TS, build performance, o t... |
 | verificar antes de commit | `verification-before-completion` | cuando vayas a afirmar que el trabajo esta completo, ANTES de commit o PR |
+| write a new ADR | `write-adr` | cuando escribas o registres un ADR en docs/adr/ |
 | Trigger: When using Zod for validation - breaking changes from v3 | `zod-4` |  |
 
 ### Other (web3)

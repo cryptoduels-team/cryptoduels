@@ -58,7 +58,7 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
     expect(result).toBe('fast-result');
   });
 
-  // TODO-SPEC: AT.3 tests that the operation's internal timer is cancelled on
+  // Coverage note (AT.3): the operation's internal timer is NOT cancelled on
   // timeout. This is architecturally impossible with plain Promises — the
   // operation must accept an AbortSignal and cancel its own timer. The
   // withAbortTimeout wrapper clears its OWN timeout timer via .finally(),

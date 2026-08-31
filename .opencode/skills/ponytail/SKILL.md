@@ -7,6 +7,8 @@ description: >
   custom code, native platform features before dependencies, one line before
   fifty. Supports intensity levels: lite, full (default), ultra.
 license: MIT
+scope: shared
+auto_invoke: false
 ---
 
 # Ponytail

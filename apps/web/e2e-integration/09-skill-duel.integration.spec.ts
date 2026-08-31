@@ -13,7 +13,8 @@
  *
  * Draw path via UI forfeit is NOT drivable (both players would need to agree to draw
  * simultaneously through the UI in a deterministic way); it is not tested here.
- * // TODO-SPEC: Add draw-path test once the UI exposes a draw-offer flow.
+ * Draw path via an explicit draw-offer flow remains untestable until the UI
+ * exposes it as a deterministic user action.
  *
  * Chess variant: follows the identical forfeit flow but selects "Ajedrez" (gameType=3).
  * Chess is also registered as a skill game by deploy-stack.ts (setSkillGameType(3, true)).

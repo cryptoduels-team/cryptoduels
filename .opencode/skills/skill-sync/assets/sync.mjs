@@ -61,7 +61,8 @@ const SCOPE_ORDER = [
 
 // --- Parse frontmatter from SKILL.md ---
 function parseFrontmatter(content) {
-  const trimmed = content.replace(/\r\n/g, '\n');
+  // Strip UTF-8 BOM before anchoring — 12 skills ship with BOM and failed the /^---/ match
+  const trimmed = content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   const match = trimmed.match(/^---\n([\s\S]*?)\n---/);
   if (!match) return null;
 

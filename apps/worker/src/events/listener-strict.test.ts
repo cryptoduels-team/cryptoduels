@@ -103,7 +103,7 @@ describe('Item 4 — getContractEvents with strict: true', () => {
 // ── Item 5: Recovery hard timeout (120s) ─────────────────────────────
 
 describe('Item 5 — replayMissedEvents hard timeout (120_000ms)', () => {
-  // TODO-SPEC: E.3 requires real timers or a different mock strategy to simulate
+  // Coverage note (E.3): real timers or a different mock strategy would be needed to simulate
   // a hanging getBlockNumber that triggers the 120s hard timeout. The implementation
   // is verified by code inspection: listener.ts lines 228-240 have the setTimeout.
   it.skip('E.3 — replay timeout calls process.exit(1)', async () => {
