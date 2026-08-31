@@ -1,3 +1,4 @@
 {
-  "installCommand": "corepack pnpm install --frozen-lockfile"
+  "installCommand": "corepack enable pnpm && pnpm install --frozen-lockfile",
+  "buildCommand": "corepack enable pnpm && turbo run build"
 }
