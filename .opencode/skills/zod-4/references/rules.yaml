@@ -94,7 +94,7 @@ rules:
     description: "Zod >=4.5 required — compiled schemas fast path (zod/compile). Floor also covers the 4.3.6 prototype pollution fix (CWE-1321)"
     severity: error
 
-  - id: zod-4/worker-compile-first-import
+  - id: zod-4/worker-compile-import-present
     type: config
     target: "apps/worker/src/index.ts"
     expect: "import 'zod/compile'"

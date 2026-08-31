@@ -416,6 +416,8 @@ const reconstructed = z.fromJSONSchema(jsonSchemaDoc);
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";  // v4+ requiere @hookform/resolvers v4+
 
+const schema = z.object({ email: z.email(), password: z.string().min(8) });
+
 const { register, handleSubmit, formState: { errors } } = useForm<z.infer<typeof schema>>({
   resolver: zodResolver(schema),
 });
