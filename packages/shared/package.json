@@ -26,8 +26,8 @@
   "dependencies": {
     "nanoid": "6.0.1",
     "ulidx": "^2.4.1",
-    "viem": "^2.55.19",
-    "xstate": "^5.32.4",
+    "viem": "^2.56.0",
+    "xstate": "^5.32.6",
     "zod": "^4.4"
   },
   "devDependencies": {

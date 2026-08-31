@@ -28,10 +28,10 @@
     "@rocketh/viem": "^0.19.13",
     "dotenv": "^17.4.2",
     "fast-check": "^4.9.0",
-    "hardhat": "^3.14.0",
+    "hardhat": "^3.15.0",
     "hardhat-deploy": "^2.0.24",
     "rocketh": "^0.19.20",
     "typescript": "~6.0.3",
-    "viem": "2.55.19"
+    "viem": "2.56.0"
   }
 }
