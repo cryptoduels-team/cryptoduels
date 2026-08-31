@@ -3,6 +3,14 @@ packages:
   - "packages/*"
   - "contracts"
 
+# pnpm >= 12 writes a leading self-lock YAML document at the top of
+# pnpm-lock.yaml (lockfileVersion, importer .packageManagerDependencies, and the
+# packages/snapshots for the pnpm @pnpm/exe shims) BEFORE the workspace dependency
+# lock document. It is canonical and required: stripping it fails `pnpm install
+# --frozen-lockfile` with ERR_PNPM_FROZEN_LOCKFILE_WITH_OUTDATED_LOCKFILE. Treat
+# document 1 as the package-manager self-lock and document 2 as the effective
+# dependency graph.
+
 # Settings migrated from .npmrc. pnpm 11 reads pnpm-specific settings ONLY from
 # this file — .npmrc is auth/registry only, and these keys are silently ignored
 # if left there. node-linker=hoisted defines the whole node_modules shape.
@@ -20,11 +28,10 @@ publicHoistPattern:
 # (ERR_PNPM_TRUST_DOWNGRADE) — false positives, not a real attack.
 blockExoticSubdeps: true
 
-# Overrides migrated from package.json#pnpm. pnpm 11 silently ignores them in the
-# legacy package.json location (pnpm/pnpm#11536) and drops them on install,
-# reverting transitive deps to vulnerable versions. Several pin CVE remediations
-# (undici, elliptic, axios, ws). Acceptance gate: `pnpm why <pkg>` must resolve
-# to these targets after install.
+# Sole overrides source — the legacy package.json location is ignored by pnpm 11+
+# (pnpm/pnpm#11536), so an `overrides` block there is silently dead weight.
+# Several keys pin CVE remediations (undici, elliptic, axios, ws). Acceptance
+# gate: `pnpm why <pkg>` must resolve to these targets after install.
 overrides:
   # CVE OOM patch (GHSA) only applies to brace-expansion 1.x (minimatch 3.x).
   # minimatch 10.x requires brace-expansion ^5 (new `expand` API); forcing 1.1.18

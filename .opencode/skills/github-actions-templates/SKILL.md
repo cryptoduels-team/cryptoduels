@@ -128,7 +128,7 @@ jobs:
 2. `concurrency` + `cancel-in-progress` (ahorra minutes en pushes seguidos)
 3. `permissions: contents: read` explícito (least privilege)
 4. `timeout-minutes` por job (nunca jobs infinitos)
-5. pnpm 9.15.0-11.5.0+ con cache nativo de `actions/setup-node@v7+`
+5. pnpm 9.15.0-12.1.0+ con cache nativo de `actions/setup-node@v7+`
 6. Node 22 LTS (o 24 tras cuajar post-cuaternario)
 7. `--frozen-lockfile` explícito (default en CI pero claridad ante todo)
 8. `working-directory` por job en lugar de prefix `cd ...` en `run`

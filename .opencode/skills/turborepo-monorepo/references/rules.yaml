@@ -54,7 +54,7 @@ rules:
 
   - id: turborepo-monorepo/shared-transpile
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "transpilePackages"
     description: "Next.js must declare @cryptoduels/shared in transpilePackages"
     severity: error
@@ -82,7 +82,7 @@ rules:
 
   - id: turborepo-monorepo/anti-root-directory
     type: anti-pattern
-    target: "apps/worker/railway.toml"
+    target: "railway.json"
     expect: "rootDirectory"
     description: "NEVER set rootDirectory in shared monorepo — Railway falls back to npm"
     severity: error
@@ -94,12 +94,12 @@ rules:
     description: ".turbo/ directory must be in .gitignore"
     severity: warn
 
-  - id: turborepo-monorepo/railway-env-mode
-    type: config
-    target: "**/railway.toml"
-    expect: "--env-mode=loose"
-    description: "Railway build command must include --env-mode=loose for Turborepo"
-    severity: error
+  # railway-env-mode dropped 2026-08-30: there is no railway.toml in the repo, and
+  # the live Railway config (root railway.json, RAILPACK builder) builds with
+  # "pnpm install && pnpm --filter worker build" — it never invokes the turbo CLI,
+  # so the --env-mode=loose constraint does not apply. Platform-side guidance lives
+  # in the railway-general-knowledge skill (SKILL.md §4 Railpack, references/rules.yaml).
+
 
   - id: turborepo-monorepo/pnpm-lockfile
     type: config

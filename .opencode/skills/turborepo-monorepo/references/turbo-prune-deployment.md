@@ -12,7 +12,7 @@ CryptoDuels deploya en split: Vercel (apps/web) y Railway (apps/worker). En ambo
 
 Sin embargo, es relevante si en el futuro:
 - Se quiere un Docker image para `apps/worker` sin el código de `apps/web` ni `contracts/`.
-- Se quiere self-host el worker en un VPS en lugar de Railway (nixpacks gestiona esto hoy).
+- Se quiere self-host el worker en un VPS en lugar de Railway (Railpack gestiona esto hoy).
 - Se añade un microservicio adicional que solo necesita `packages/shared` + sus deps.
 
 ---
@@ -67,7 +67,7 @@ Antes, `globalDependencies` como `tsconfig.json` o `.env.build` no se copiaban a
 }
 ```
 
-**Para CryptoDuels**: si el `tsconfig.json` root es necesario durante el build del worker en Docker, activar este flag. En el flujo actual (Railway nixpacks sin Docker explícito), no aplica.
+**Para CryptoDuels**: si el `tsconfig.json` root es necesario durante el build del worker en Docker, activar este flag. En el flujo actual (Railway Railpack sin Docker explícito), no aplica.
 
 ---
 
@@ -76,13 +76,13 @@ Antes, `globalDependencies` como `tsconfig.json` o `.env.build` no se copiaban a
 ```dockerfile
 FROM node:22-alpine AS pruner
 WORKDIR /app
-RUN npm install -g pnpm@9.15.0
+RUN corepack enable
 COPY . .
 RUN npx turbo prune worker --docker
 
 FROM node:22-alpine AS deps
 WORKDIR /app
-RUN npm install -g pnpm@9.15.0
+RUN corepack enable
 # Copiar solo los manifests (capa de deps — cambia poco)
 COPY --from=pruner /app/out/json/ .
 COPY --from=pruner /app/out/full/pnpm-lock.yaml ./pnpm-lock.yaml
@@ -90,7 +90,7 @@ RUN pnpm install --frozen-lockfile
 
 FROM node:22-alpine AS builder
 WORKDIR /app
-RUN npm install -g pnpm@9.15.0 turbo
+RUN corepack enable && npm install -g turbo
 # Copiar node_modules + sources
 COPY --from=deps /app/ .
 COPY --from=pruner /app/out/full/ .
@@ -122,7 +122,7 @@ CMD ["node", "dist/index.js"]
 | Deps internas | Incluidas como workspaces | Hard-linked en `node_modules` |
 | Turborepo cache | Compatible | No aplica |
 
-**Para CryptoDuels worker en Railway**: hoy Railway usa nixpacks con `buildCommand = "turbo run build --filter=worker --env-mode=loose"` — no se necesita `turbo prune`. Si en el futuro se migra a Docker custom, usar `turbo prune worker --docker`.
+**Para CryptoDuels worker en Railway**: hoy Railway usa Railpack con `buildCommand = "pnpm install && pnpm --filter worker build"` (`railway.json` en la raíz del repo) — no se necesita `turbo prune`. Si en el futuro se migra a Docker custom, usar `turbo prune worker --docker`.
 
 ---
 
