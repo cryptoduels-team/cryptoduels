@@ -257,6 +257,28 @@ describe('useDuelResultVerification', () => {
     });
   });
 
+  // ── onSkip structured logging (GGA Security Logging rule) ──────────────
+  describe('onSkip structured logging', () => {
+    it('logs missing-args skip events as structured JSON via console.error', () => {
+      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        expect(capturedOnLogs).toBeDefined();
+        capturedOnLogs?.([{} as Record<string, never>]);
+      });
+
+      expect(errorSpy).toHaveBeenCalledTimes(1);
+      const logged = JSON.parse(errorSpy.mock.calls[0]![0] as string) as Record<string, unknown>;
+      expect(logged.action).toBe('duel_result_skip');
+      expect(logged.reason).toBe('missing-args');
+      expect(logged.missing).toEqual(['args']);
+      expect(logged.duelId).toBe(DUEL_ID.toString());
+      expect(typeof logged.timestamp).toBe('number');
+      errorSpy.mockRestore();
+    });
+  });
+
   // ── grv-03: sessionStorage persistence ──────────────────────────────────
   describe('sessionStorage persistence', () => {
     it('persists state to sessionStorage on non-pending transitions', () => {

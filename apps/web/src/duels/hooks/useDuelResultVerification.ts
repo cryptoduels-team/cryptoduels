@@ -85,14 +85,23 @@ export function useDuelResultVerification(
       if (!duelId) return;
       if (terminalRef.current) return;
 
-      // onSkip omitted — structured logging (console.info) was removed with grv-05.
-      // TODO-SPEC: wire onSkip to console.error with JSON for fund-adjacent skip events
-      // (partial-decode, missing-args) — GGA Security Logging rule requires structured logs.
-      // The onSkip API remains available in extractAndVerifyDuelLog for future wiring.
+      // Skipped logs surface as structured JSON (GGA Security Logging rule):
+      // fund-adjacent skips (partial-decode, missing-args) must be observable.
       const outcome = extractAndVerifyDuelLog(
         logs as ReadonlyArray<DuelResolvedLog>,
         duelId,
         wsWinner,
+        (event) => {
+          console.error(
+            JSON.stringify({
+              action: 'duel_result_skip',
+              reason: event.reason,
+              duelId: duelId.toString(),
+              missing: event.missing,
+              timestamp: Date.now(),
+            }),
+          );
+        },
       );
 
       if (!outcome) return;
