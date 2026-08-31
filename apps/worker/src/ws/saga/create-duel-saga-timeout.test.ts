@@ -32,8 +32,14 @@ describe('createDuelSaga — timeout', () => {
       const queue = new MatchmakingQueue();
       const deps = makeDeps({ matchmaking: queue });
 
-      // createDuel returns a promise that NEVER resolves
-      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(new Promise(() => {}));
+      // createDuel returns a promise that never resolves on its own. It is
+      // rejected after the assertions (abort-ready for the leak detector) —
+      // the saga wrapper has already settled via timeout compensation.
+      let hangReject!: (err: unknown) => void;
+      const hang = new Promise<never>((_, reject) => {
+        hangReject = reject;
+      });
+      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(hang);
 
       // Put both players in duel state
       await queue.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
@@ -59,14 +65,21 @@ describe('createDuelSaga — timeout', () => {
         (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled',
       );
       expect(cancelledCall).toBeDefined();
+
+      hangReject(new Error('teardown'));
+      await Promise.resolve();
     });
 
     it('S1.2 — after saga timeout, subsequent saga succeeds normally', async () => {
       const queue = new MatchmakingQueue();
       const deps = makeDeps({ matchmaking: queue });
 
-      // First saga: createDuel never resolves
-      vi.mocked(deps.duelCreator.createDuel).mockReturnValueOnce(new Promise(() => {}));
+      // First saga: createDuel never resolves (settled at teardown, after asserts)
+      let hangReject!: (err: unknown) => void;
+      const hang = new Promise<never>((_, reject) => {
+        hangReject = reject;
+      });
+      vi.mocked(deps.duelCreator.createDuel).mockReturnValueOnce(hang);
 
       const match1 = makeMatch();
       const saga1 = createDuelSaga(match1, COIN_FLIP, TIER_1, deps);
@@ -92,13 +105,20 @@ describe('createDuelSaga — timeout', () => {
 
       // Second saga should have called createDuel successfully
       expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
+
+      hangReject(new Error('teardown'));
+      await Promise.resolve();
     });
 
     it('S1.2b — saga timeout default is 120s not 45s', async () => {
       const queue = new MatchmakingQueue();
       const deps = makeDeps({ matchmaking: queue });
 
-      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(new Promise(() => {}));
+      let hangReject!: (err: unknown) => void;
+      const hang = new Promise<never>((_, reject) => {
+        hangReject = reject;
+      });
+      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(hang);
 
       await queue.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
       await queue.addPlayer(PLAYER_2, TIER_1, COIN_FLIP);
@@ -121,12 +141,19 @@ describe('createDuelSaga — timeout', () => {
       // NOW compensation should have triggered
       expect(await queue.isInDuel(PLAYER_1)).toBe(false);
       expect(await queue.isInDuel(PLAYER_2)).toBe(false);
+
+      hangReject(new Error('teardown'));
+      await Promise.resolve();
     });
 
     it('S1.3 — timeout compensation clears inDuel for both players', async () => {
       const queue = new MatchmakingQueue();
       const deps = makeDeps({ matchmaking: queue });
-      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(new Promise(() => {}));
+      let hangReject!: (err: unknown) => void;
+      const hang = new Promise<never>((_, reject) => {
+        hangReject = reject;
+      });
+      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(hang);
 
       // Put both players in duel state
       await queue.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
@@ -146,12 +173,19 @@ describe('createDuelSaga — timeout', () => {
       // After timeout compensation, neither should be inDuel
       expect(await queue.isInDuel(PLAYER_1)).toBe(false);
       expect(await queue.isInDuel(PLAYER_2)).toBe(false);
+
+      hangReject(new Error('teardown'));
+      await Promise.resolve();
     });
 
     it('S1.4 — timeout compensation re-queues both players', async () => {
       const queue = new MatchmakingQueue();
       const deps = makeDeps({ matchmaking: queue });
-      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(new Promise(() => {}));
+      let hangReject!: (err: unknown) => void;
+      const hang = new Promise<never>((_, reject) => {
+        hangReject = reject;
+      });
+      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(hang);
 
       const match = makeMatch();
       const sagaPromise = createDuelSaga(match, COIN_FLIP, TIER_1, deps);
@@ -162,6 +196,9 @@ describe('createDuelSaga — timeout', () => {
       // Both players should be back in the queue
       expect(await queue.isInQueue(PLAYER_1)).toBe(true);
       expect(await queue.isInQueue(PLAYER_2)).toBe(true);
+
+      hangReject(new Error('teardown'));
+      await Promise.resolve();
     });
   });
 
@@ -182,8 +219,12 @@ describe('createDuelSaga — timeout', () => {
         config: { sagaTimeoutMs: 2_000 } as unknown as HandlerDeps['config'],
       });
 
-      // createDuel returns a promise that NEVER resolves
-      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(new Promise(() => {}));
+      // createDuel returns a promise that never resolves on its own
+      let hangReject!: (err: unknown) => void;
+      const hang = new Promise<never>((_, reject) => {
+        hangReject = reject;
+      });
+      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(hang);
 
       // Put both players in duel state
       await queue.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
@@ -207,6 +248,9 @@ describe('createDuelSaga — timeout', () => {
         (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled',
       );
       expect(cancelledCall).toBeDefined();
+
+      hangReject(new Error('teardown'));
+      await Promise.resolve();
     });
 
     // ── ST.2: sagaTimeoutMs undefined → falls back to 120s default ─────
@@ -218,7 +262,11 @@ describe('createDuelSaga — timeout', () => {
         config: {} as unknown as HandlerDeps['config'],
       });
 
-      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(new Promise(() => {}));
+      let hangReject!: (err: unknown) => void;
+      const hang = new Promise<never>((_, reject) => {
+        hangReject = reject;
+      });
+      vi.mocked(deps.duelCreator.createDuel).mockReturnValue(hang);
 
       await queue.addPlayer(PLAYER_1, TIER_1, COIN_FLIP);
       await queue.addPlayer(PLAYER_2, TIER_1, COIN_FLIP);
@@ -241,6 +289,9 @@ describe('createDuelSaga — timeout', () => {
       // NOW compensation should have triggered
       expect(await queue.isInDuel(PLAYER_1)).toBe(false);
       expect(await queue.isInDuel(PLAYER_2)).toBe(false);
+
+      hangReject(new Error('teardown'));
+      await Promise.resolve();
     });
 
     // ── ST.3: bus undefined → no CompensationEscalation, compensation still works ──

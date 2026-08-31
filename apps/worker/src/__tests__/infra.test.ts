@@ -4,7 +4,7 @@
  * These test the infra layer in isolation (no Redis, no viem, no WS).
  * Redis integration tests are in a separate file (requires REDIS_URL).
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CircuitBreaker, CircuitOpenError } from '../infra/circuit-breaker.js';
 import { TypedEventBus } from '../infra/event-bus.js';
 import { InMemoryCheckpointStore } from '../infra/interfaces.js';
@@ -13,6 +13,10 @@ import { isTransientError, withRetry } from '../infra/retry.js';
 // ── Circuit Breaker ───────────────────────────────────────────────────
 
 describe('CircuitBreaker', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('starts in CLOSED state', () => {
     const cb = new CircuitBreaker({ name: 'test' });
     expect(cb.currentState).toBe('CLOSED');
@@ -31,6 +35,7 @@ describe('CircuitBreaker', () => {
   });
 
   it('resets to CLOSED on successful probe in HALF_OPEN', async () => {
+    vi.useFakeTimers();
     const cb = new CircuitBreaker({
       name: 'test',
       failureThreshold: 1,
@@ -42,7 +47,7 @@ describe('CircuitBreaker', () => {
     expect(cb.currentState).toBe('OPEN');
 
     // Wait for reset timeout
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.advanceTimersByTimeAsync(20);
 
     // Should be HALF_OPEN now, allow probe
     const result = await cb.execute(() => Promise.resolve('ok'));

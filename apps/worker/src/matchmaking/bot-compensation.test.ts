@@ -168,6 +168,13 @@ describe('Bot Matchmaking — compensation', () => {
       // Fire the bot timer — should NOT throw despite clearDuel failing
       await vi.advanceTimersByTimeAsync(BOT_DELAY_MS + 100);
 
+      // Advance past the compensation linear-backoff jitter timers (50-150ms
+      // and 100-300ms per player, both players sequentially) so every retry
+      // timer settles within this test. The assertions below are unaffected:
+      // clearDuel has already been called and re-queue stays bot-timer-safe
+      // (next bot timer lands well beyond this window).
+      await vi.advanceTimersByTimeAsync(2_000);
+
       // Verify clearDuel was called (compensation attempted)
       expect(queue.clearDuel).toHaveBeenCalled();
 
