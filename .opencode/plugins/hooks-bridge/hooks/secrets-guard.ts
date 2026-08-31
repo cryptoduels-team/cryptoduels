@@ -54,6 +54,106 @@ const SECRETS_RULES: Rule[] = [
     message: 'innerHTML with dynamic content detected. Use textContent or createElement for XSS prevention.',
     fileFilter: (p) => !p.endsWith('.md'),
   },
+
+  // Derived from alfred-dev v0.7.0 core/secrets.py (MIT) — see docs/NOTICE-alfred-dev.md
+  // Pattern duplication vs output-secrets-scanner is deliberate: deny pre-edit on content vs warn post-bash on output, so the sets diverge by design (specific-before-generic order is semantic — matchString returns the first match).
+  // 7. Anthropic API key — must precede the generic sk- rule (specific-before-generic)
+  {
+    pattern: /\bsk-ant-[A-Za-z0-9_-]{20,}/,
+    action: 'deny',
+    message: 'Anthropic API key detected. Use environment variables instead of hardcoded keys.',
+    fileFilter: (p) => !p.endsWith('.md'),
+  },
+
+  // 8. Generic sk- prefixed key (OpenAI, Stripe, ...) — evaluated only after rule 7
+  {
+    pattern: /\bsk-[A-Za-z0-9]{20,}/,
+    action: 'deny',
+    message: 'sk- prefixed API key detected. Use environment variables instead of hardcoded provider keys.',
+    fileFilter: (p) => !p.endsWith('.md'),
+  },
+
+  // 9. GitHub fine-grained PAT
+  {
+    pattern: /github_pat_[A-Za-z0-9_]{16,}/,
+    action: 'deny',
+    message: 'GitHub fine-grained token detected. Use GitHub Actions secrets or environment variables.',
+    fileFilter: (p) => !p.endsWith('.md'),
+  },
+
+  // 10. Slack bot/user/app token (xox[baprs]- prefix)
+  {
+    pattern: /xox[baprs]-[A-Za-z0-9-]{10,}/,
+    action: 'deny',
+    message: 'Slack token detected. Use environment variables or a secrets manager.',
+    fileFilter: (p) => !p.endsWith('.md'),
+  },
+
+  // 11. Google API key
+  {
+    pattern: /AIza[0-9A-Za-z_-]{35}/,
+    action: 'deny',
+    message: 'Google API key detected. Use environment variables or a secrets manager.',
+    fileFilter: (p) => !p.endsWith('.md'),
+  },
+
+  // 12. SendGrid API key (SG.<key-id>.<secret>)
+  {
+    pattern: /SG\.[A-Za-z0-9_-]{16,64}\.[A-Za-z0-9_-]{16,64}/,
+    action: 'deny',
+    message: 'SendGrid API key detected. Use environment variables or a secrets manager.',
+    fileFilter: (p) => !p.endsWith('.md'),
+  },
+
+  // 13. PEM private key block header
+  {
+    pattern: /-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----/,
+    action: 'deny',
+    message: 'PEM private key block detected. Never commit private keys — use a secrets manager.',
+    fileFilter: (p) => !p.endsWith('.md'),
+  },
+
+  // 14. Hardcoded JWT (three base64url segments, eyJ-prefixed header/payload)
+  {
+    pattern: /eyJ[a-zA-Z0-9_-]+\.eyJ[a-zA-Z0-9_-]+\.[a-zA-Z0-9_-]+/,
+    action: 'deny',
+    message: 'JWT token detected in source code. Issue tokens at runtime; never hardcode them.',
+    fileFilter: (p) => !p.endsWith('.md'),
+  },
+
+  // 15. Connection string with embedded credentials (credential-bearing only, so
+  //     local RPC URLs like http://127.0.0.1:8545 stay allowed)
+  {
+    pattern: /\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?|amqps?):\/\/[^/\s:@]+:[^/\s@]+@/,
+    action: 'deny',
+    message: 'Database connection string with embedded credentials detected. Use environment variables.',
+    fileFilter: (p) => !p.endsWith('.md'),
+  },
+
+  // 16. Slack incoming webhook URL
+  {
+    pattern: /hooks\.slack\.com\/services\//,
+    action: 'deny',
+    message: 'Slack webhook URL detected. Use environment variables or a secrets manager.',
+    fileFilter: (p) => !p.endsWith('.md'),
+  },
+
+  // 17. Discord webhook URL
+  {
+    pattern: /discord\.com\/api\/webhooks\/\d+\//,
+    action: 'deny',
+    message: 'Discord webhook URL detected. Use environment variables or a secrets manager.',
+    fileFilter: (p) => !p.endsWith('.md'),
+  },
+
+  // 18. Heuristic: password/secret/credential identifier with a quoted literal value.
+  //     Last — widest net, after all specific formats have claimed their matches.
+  {
+    pattern: /\b\w*(?:password|passwd|pwd|secret|credential)s?\w*\b\s*[:=]\s*["'][^"']{6,}["']/i,
+    action: 'deny',
+    message: 'Hardcoded password or credential detected. Use environment variables or a secrets manager.',
+    fileFilter: (p) => !p.endsWith('.md'),
+  },
 ];
 
 function check(input: HookInput): HookResult {

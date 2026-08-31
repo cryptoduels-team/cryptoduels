@@ -38,6 +38,8 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
     });
     await vi.advanceTimersByTimeAsync(100);
     await expect(promise).rejects.toThrow(/timeout/i);
+    // Let the operation's own timer settle so fake-timer tracking sees no leak.
+    await vi.advanceTimersByTimeAsync(5000);
   });
 
   it('AT.2 — operation completes before timeout → result returned', async () => {
@@ -58,7 +60,7 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
     expect(result).toBe('fast-result');
   });
 
-  // TODO-SPEC: AT.3 tests that the operation's internal timer is cancelled on
+  // Coverage note (AT.3): the operation's internal timer is NOT cancelled on
   // timeout. This is architecturally impossible with plain Promises — the
   // operation must accept an AbortSignal and cancel its own timer. The
   // withAbortTimeout wrapper clears its OWN timeout timer via .finally(),
@@ -100,6 +102,9 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
     });
     await vi.advanceTimersByTimeAsync(100);
     await promise.catch(() => {});
+    // Swallow the operation's own rejection and let its timer settle (leak-free tracking).
+    operation.catch(() => {});
+    await vi.advanceTimersByTimeAsync(5000);
 
     expect(onAbort).toBeDefined();
   });
@@ -142,6 +147,8 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
     await vi.advanceTimersByTimeAsync(50);
     await Promise.all([p1, p2]);
     expect(results).toEqual([]);
+    // Let each operation's own timer fire so fake-timer tracking sees no leak.
+    await vi.advanceTimersByTimeAsync(1000);
   });
 
   it('AT.6 — custom timeout message supported', async () => {
@@ -159,5 +166,7 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
     });
     await vi.advanceTimersByTimeAsync(100);
     await expect(promise).rejects.toThrow();
+    // Let the operation's own timer settle so fake-timer tracking sees no leak.
+    await vi.advanceTimersByTimeAsync(5000);
   });
 });

@@ -1,5 +1,7 @@
 # Convenciones de Desarrollo
 
+> Currency: verified against codebase 2026-08-31.
+
 Archivo vivo. Cuando se introduce una nueva restricción ("nunca X", "siempre Y"), documentarla aquí.
 
 ## Imports
@@ -92,6 +94,6 @@ Archivo vivo. Cuando se introduce una nueva restricción ("nunca X", "siempre Y"
 
 ## Animaciones
 
-- `tailwind-animations` para animaciones CSS simples (entradas, scroll, fade, slide).
-- Framer Motion para animaciones complejas (game results, coin flip, matchmaking transitions).
-- No mezclar: si una animación se resuelve con una clase CSS, no usar Framer Motion.
+- `tw-animate-css` (importado en `globals.css`) para animaciones CSS simples (entradas, scroll, fade, slide).
+- Motion (`motion` npm, antes Framer Motion; imports desde `motion/react`) para animaciones complejas (game results, coin flip, matchmaking transitions).
+- No mezclar: si una animación se resuelve con una clase CSS, no usar Motion.

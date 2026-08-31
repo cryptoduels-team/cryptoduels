@@ -1,0 +1,77 @@
+---
+name: incident-response
+description: >-
+  Operational incident response for CryptoDuels production: severity
+  classification, escalation, and executable playbooks stored in
+  docs/runbooks/ (operator-wallet down, VRF callback stuck, mass duel
+  cancel) plus the postmortem template. Scope: operational playbooks and
+  postmortems — not Sentry/monitoring configuration (sentry,
+  monitoring-observability skills own tool setup).
+trigger: "cuando ocurra un incidente en producción o escribas un postmortem"
+auto_invoke:
+  - "production is degraded, run the playbook"
+  - "write the incident postmortem"
+allowed-tools: Read Write Edit Glob Grep Bash
+scope: shared
+metadata:
+  filePattern:
+    - "docs/runbooks/**"
+  updated: "2026-08-30"
+---
+
+<!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
+
+# Incident Response — playbooks and postmortems
+
+Playbooks live in `docs/runbooks/`, one file per failure mode, written so a
+tired human at 3am can execute them verbatim. Money-touching incidents get a
+postmortem within 48h of resolution.
+
+## Severity and escalation
+
+| Severity | Definition | Response | Escalation |
+|---|---|---|---|
+| SEV1 | Funds at risk or being lost (double payout, stuck USDC, wrong winner paid) | Immediate; freeze matchmaking via contract pause if divergence spreading; operator stops sending txs | Page owner immediately; on-chain actions require multisig (gnosis-safe-multisig) |
+| SEV2 | Core flow degraded (matchmaking stalled, deposits not credited, WS auth down) | Within 30 min; follow matching playbook; status page honest | Owner + backup maintainer |
+| SEV3 | Cosmetic/non-blocking (UI glitch, stale leaderboard) | Next business day; track as issue | Issue tracker only |
+
+Rules: never improvise on-chain writes under pressure — every SEV1 action must
+come from a playbook step or an explicit owner decision, logged. Announce
+before pausing anything user-visible.
+
+## Playbook format (required sections)
+
+```markdown
+# Runbook: <failure mode>
+Severity triggers · Detection (metrics/logs/alerts with exact queries)
+· Diagnosis checklist (ordered commands) · Mitigation steps (numbered, each
+with expected output + rollback) · Verification after fix · Escalation · Last tested date
+```
+
+## Current playbooks
+
+- **Operator wallet down / drained** (`docs/runbooks/operator-wallet-down.md`):
+  detect via balance monitor + nonce queue stall → top up from treasury or
+  rotate key per operator-wallet-management → drain stuck nonce queue → verify
+  pending VRF callbacks resume.
+- **VRF callback stuck** (`docs/runbooks/vrf-callback-stuck.md`): find
+  unresolved requests (contract event vs fulfilled mapping) → check gas price
+  floor post-L2 hardfork (`block.basefee + vrfGasPriceOffset`) → re-request or
+  manual fulfill path → confirm DuelResolved emitted and workers notified.
+- **Mass duel cancel** (`docs/runbooks/mass-cancel.md`): identify cohort by
+  block window → verify cancelDuel eligibility per contract rules (cancel is
+  never paused) → refunds land exactly once (idempotency by txHash:logIndex) →
+  communicate to affected players.
+
+## Postmortems
+
+Template: `docs/runbooks/postmortem-template.md`. Blameless, timeline-driven,
+root cause + action items with owners. Every fund-moving SEV1/SEV2 gets one;
+link it from `docs/PRE-MAINNET-CHECKLIST.md` when it exposes a gap.
+
+## Regulatory hooks
+
+RGPD breach (personal data leak — session store, logs with addresses beyond
+public chain data): 72h notification duty — see `docs/compliance.md` R5.
+CRA actively-exploitable vulnerability: reportable — see compliance C5. Both
+classifications happen inside the postmortem, not after it.

@@ -1,7 +1,7 @@
 # Hooks Inventory
 
 > Single source of truth for every enforcement hook in this repo.
-> Last verified: 2026-08-27 (audit `audit/opencode-hooks-audit`).
+> Last verified: 2026-08-31 (alfred-dev secret-pattern port +12 rules; audit `audit/opencode-hooks-audit`).
 
 ## 1. OpenCode plugin — `.opencode/plugins/hooks-bridge/`
 
@@ -15,7 +15,7 @@ signals are delivered through `client.app.log` (SDK) plus stderr JSON logs.
 
 | Hook | Events | Action | Guard | Detects |
 |------|--------|--------|-------|---------|
-| secrets-guard | pre-edit | deny | yes | private keys, AWS/GitHub tokens, api_key=, dynamic eval, innerHTML |
+| secrets-guard | pre-edit | deny | yes | private keys, AWS/GitHub tokens (ghp_, github_pat_), Anthropic/OpenAI sk- keys, Slack tokens+webhooks, Discord webhooks, Google AIza, SendGrid SG., PEM blocks, JWTs, credential-bearing connection strings, password/secret assignments, dynamic eval, innerHTML |
 | destructive-command-guard | pre-bash | deny | yes | rm -rf /, force-push main, fork bombs, destructive node/python/ruby eval, sync fs mutation |
 | git-conventions-guard | pre-bash, pre-commit, pre-npm | deny | yes | push to main/master, npm/yarn (use pnpm), non-conventional commit msg |
 | file-guard | pre-edit | deny | yes | .env, solcInputs, private-key/keystore paths, build artifacts |
@@ -26,7 +26,7 @@ signals are delivered through `client.app.log` (SDK) plus stderr JSON logs.
 | commit-quality | pre-commit | deny | no | pnpm audit moderate, biome lint --staged |
 | solidity-compile-check | post-edit | warn | no | hardhat compile failure |
 | output-secrets-scanner | post-bash | warn | no | secrets printed in command output |
-| auto-test-runner | post-edit | allow | no | runs vitest for edited file's test (result discarded — see TODO audit) |
+| auto-test-runner | post-edit | allow | no | runs vitest for edited file's test (advisory — result never blocks) |
 | dependency-watch | post-edit | warn | no | package.json dep count notice |
 | evidence-guard | post-bash | allow | no | appends test/build commands to .opencode/evidence.json (no consumer) |
 | shared-types-change | post-edit | warn | no | packages/shared edits notice |

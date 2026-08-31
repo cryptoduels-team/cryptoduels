@@ -1,7 +1,7 @@
 ---
 name: chess-anti-cheat
 description: Chess cheating detection and prevention for CryptoDuels — engine detection, timing analysis, Stockfish post-game, multi-game flagging, false positive management
-triggers: chess, anti-cheat, cheating, engine detection, Stockfish, ACPL, timing analysis, fair play, centipawn loss, engine correlation
+trigger: "chess, anti-cheat, cheating, engine detection, Stockfish, ACPL, timing analysis, fair play, centipawn loss, engine correlation"
 scope: backend
 auto_invoke:
   - "Use when relevant: Chess cheating detection and prevention for CryptoDuels — engine detection, timing analysis, Stockfish post-game, multi-game flagging, false positive management"

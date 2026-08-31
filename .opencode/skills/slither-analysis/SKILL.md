@@ -5,12 +5,7 @@ description: >-
   Covers: detector configuration, false positive handling for UUPS proxies + OZ v5,
   Ronin-specific patterns, triage of findings by severity, slither-mcp / Serena MCP
   integration, OWASP SC Top 10:2026 alignment, 0.11.6 new detectors and CLI flags.
-triggers:
-  - slither
-  - static analysis
-  - security scan solidity
-  - vulnerability scan contracts
-  - slither-mcp
+trigger: "slither, static analysis, security scan solidity, vulnerability scan contracts, slither-mcp"
 verified: 2026-08-26
 auto_invoke:
   - "run slither on contracts"

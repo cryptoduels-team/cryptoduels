@@ -8,6 +8,8 @@ description: >
   delete", "is this over-engineered", "simplify review", or invokes
   /ponytail-review. Complements correctness-focused review, this one only
   hunts complexity.
+scope: shared
+auto_invoke: false
 ---
 
 Review diffs for unnecessary complexity. One line per finding: location, what

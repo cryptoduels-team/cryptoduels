@@ -128,4 +128,5 @@ pendiente-*.md
 # Exception: enterprise-review-claude is a Claude-Code-only skill (no .opencode source
 # to regenerate references from via skill-sync), so its references MUST be versioned.
 !.claude/skills/enterprise-review-claude/references/**
+.opencode/skills/skill-sync/assets/.agents-backup.md
 .vercel

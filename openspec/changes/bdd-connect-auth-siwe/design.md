@@ -3,7 +3,7 @@
 **Change**: `bdd-connect-auth-siwe`
 **Phase**: Design (design-phase)
 **Spec**: [spec.md](./spec.md)
-**ADR**: ADR-007 — BDD Layer Boundary (Real vs Mock Step Definitions)
+**ADR**: ADR-0007 — BDD Layer Boundary (Real vs Mock Step Definitions)
 **Date**: 2026-08-02
 **Status**: Draft
 

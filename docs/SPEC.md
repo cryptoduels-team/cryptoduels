@@ -1,10 +1,10 @@
 # CryptoDuels — Especificación del Proyecto
 
-> **Actualizado**: 2026-07-15 · Ronin L2 (OP Stack desde 2026-05-12, block 55,577,490)
+> **Actualizado**: 2026-08-31 · Ronin L2 (OP Stack desde 2026-05-12, block 55,577,490) · Currency: verified against codebase 2026-08-31
 
 ## Qué es CryptoDuels
 
-Plataforma web de duelos 1v1 P2P en la blockchain Ronin donde dos usuarios compiten en juegos simples e instantáneos (Cara o Cruz, Dados, Higher/Lower) con entrada USDC. La plataforma actúa como **intermediario P2P**, no como casa de apuestas.
+Plataforma web de duelos 1v1 P2P en la blockchain Ronin donde dos usuarios compiten en juegos simples e instantáneos (Cara o Cruz, Dados, Higher/Lower) y de habilidad (Ajedrez, Pong) con entrada USDC. La plataforma actúa como **intermediario P2P**, no como casa de apuestas.
 
 - **Equipo**: 1 desarrollador + IA (parte técnica) + 1 socia (Web3/Ronin, teoría y documentación).
 - **Posicionamiento**: "duel", "challenge", "entry fee", "prize pool" — nunca "bet", "gamble", "wager". La plataforma no es la banca; facilita enfrentamientos entre pares.
@@ -32,7 +32,7 @@ Plataforma web de duelos 1v1 P2P en la blockchain Ronin donde dos usuarios compi
 | Camino | Dónde se calcula el resultado | Confianza | Juegos |
 |--------|-------------------------------|-----------|--------|
 | **VRF** (`resolutionMode: 'vrf'`) | On-chain, en `GameResolver.resolve()` durante callback VRF | **Trustless** — el backend solo observa | CoinFlip, Dice, HigherLower |
-| **Skill** (`resolutionMode: 'skill'`) | Worker tras verificar replay, publica `replayHash` on-chain | **Trusted** pero auditable y disputable | Chess |
+| **Skill** (`resolutionMode: 'skill'`) | Worker tras verificar replay, publica `replayHash` on-chain | **Trusted** pero auditable y disputable | Chess, Pong |
 
 ### Flujo técnico de un duelo
 
@@ -119,8 +119,8 @@ Ver [ECONOMY.md](ECONOMY.md) para fórmulas detalladas, coste operacional, proye
 |------|------------|
 | **Blockchain** | Ronin L2 (OP Stack, chain ID 2020) |
 | **Smart Contracts** | Solidity 0.8.28, Hardhat 3, OpenZeppelin UUPS, Ronin VRF |
-| **Frontend** | Next.js 16.2 (App Router), React 19, TypeScript, Tailwind v4, shadcn/ui |
-| **Animaciones** | Framer Motion (juegos), GSAP (landing) |
+| **Frontend** | Next.js 16.3 (App Router), React 19, TypeScript, Tailwind v4, shadcn/ui |
+| **Animaciones** | Motion (juegos), GSAP (landing) |
 | **Wallet** | Tanto Widget (Wagmi v2 + viem) — Ronin Wallet + Waypoint keyless |
 | **Backend** | Node.js worker (Railway), WebSocket (ws), Redis (ioredis) |
 | **Auth** | SIWE (EIP-4361) + Waypoint JWT |
@@ -148,6 +148,7 @@ Los tres juegos comparten una **única cola de matchmaking** — el servidor asi
 | Juego | Game Type | Resolución | Cola |
 |-------|-----------|------------|------|
 | Ajedrez | `3` | Worker verifica jugadas via `resolveSkillDuel()` | Separada |
+| Pong | `4` | Worker autoritativo (loop 60 Hz) via `resolveSkillDuel()` | Separada |
 
 Ver [GAMES.md](GAMES.md) para lógica de resolución detallada, estructura de plugins, sistema de anti-cheat (ajedrez), y juegos futuros.
 

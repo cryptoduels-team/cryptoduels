@@ -1,5 +1,14 @@
 # Hooks Rebuild Plan
 
+> **STATUS (2026-08-31): historical plan, executed and superseded.** The
+> rebuild shipped, but reality diverged from this document: the plugin now
+> runs **15 hooks**, not 8 — the authoritative current-state reference is
+> `docs/HOOKS-INVENTORY.md`. Several hooks marked "Discarded" below shipped
+> anyway (`dependency-watch`, `evidence-guard`, `auto-test-runner`,
+> `shared-types-change`, `file-guard`, `solidity-compile-check`). The
+> architecture, event flow, core types and design decisions below remain
+> accurate for what exists; counts and hook lists do not.
+
 > SDD artifact for change `hooks-rebuild`. Generated 2026-06-18.
 > Branch: `feature/hooks-rebuild`
 

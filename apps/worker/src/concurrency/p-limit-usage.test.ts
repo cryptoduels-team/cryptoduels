@@ -52,7 +52,7 @@ describe('p-limit — bounded parallelism', () => {
       expect(maxRunning).toBeGreaterThan(0); // actual work was done
     });
 
-    // TODO-SPEC: PL.2 tests that p-limit's clearQueue() rejects pending tasks
+    // Coverage note (PL.2): p-limit's clearQueue() rejects pending tasks
     // with AbortError. p-limit v7's clearQueue() returns pending tasks but does
     // NOT reject their promises. This was v4 behavior. To get AbortError rejection
     // on shutdown, we need a custom wrapper around p-limit or use a different

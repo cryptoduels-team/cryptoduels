@@ -1,6 +1,6 @@
 # CryptoDuels — Fases de Implementación
 
-> Last updated: 2026-07-15
+> Last updated: 2026-08-31 — Currency: verified against codebase 2026-08-31 (estados de fase vigentes; PWA en curso).
 
 ## Fase 1: Smart Contracts
 - [x] Setup Hardhat project con Solidity 0.8.28
@@ -92,7 +92,7 @@
 - Más juegos instantáneos (Piedra/Papel/Tijera con commit-reveal)
 - Trivia/Quiz (multi-turno rápido con timer)
 - Leaderboard básico (desde eventos on-chain)
-- PWA para mobile
+- PWA para mobile — en curso: service worker Serwist existe (`apps/web/src/sw.ts`), manifest/installabilidad pendientes
 
 ### Medio plazo
 - Token propio del proyecto

@@ -1,12 +1,13 @@
 # CryptoDuels — Seguridad y Edge Cases
 
+> Currency: verified against codebase 2026-08-31 (RBAC roles, rate limits, emergency timeout, skill-game set).
+
 ## Smart Contract Security
 
 ### Protecciones
 - **ReentrancyGuard**: En `withdraw()` y resolución de duelos (OpenZeppelin)
 - **SafeERC20**: Para todas las interacciones con USDC
-- **onlyOperator**: Solo el operator wallet puede llamar `createDuel()`
-- **onlyOwner**: Solo el owner (multisig) puede cambiar configuración
+- **AccessControl (roles)**: `OPERATOR_ROLE` firma `createDuel()`/`emergencyCancel()`; `DEFAULT_ADMIN_ROLE` (Gnosis Safe multisig) gobierna config y pausas
 - **Fee wallets inmutables**: `feeReceiverRON` y `feeReceiverTreasury` se fijan en `initialize()` y no pueden ser modificadas. Solo `feeReceiverOps` es modificable por owner. Esto es una garantía on-chain verificable para los usuarios.
 - **UUPS Proxy**: Upgradeable, pero solo el owner puede autorizar upgrades
 - **Owner = Gnosis Safe**: Multisig para máxima seguridad en operaciones admin
@@ -118,7 +119,7 @@ CryptoDuels usa un modelo **híbrido** de resolución según el tipo de juego:
 ---
 
 ### UUPS Upgrades
-- **Autorización**: `_authorizeUpgrade()` es `onlyOwner` (Gnosis Safe multisig)
+- **Autorización**: `_authorizeUpgrade()` es `onlyRole(DEFAULT_ADMIN_ROLE)` (Gnosis Safe multisig)
 - **Timelock**: Para MVP no se requiere timelock. Post-MVP considerar timelock de 24h para dar tiempo a los usuarios de salir antes de un upgrade.
 - **Riesgo**: Upgrade malicioso podría robar todos los fondos. Mitigado por multisig.
 
@@ -134,7 +135,7 @@ CryptoDuels usa un modelo **híbrido** de resolución según el tipo de juego:
 
 ## Chess Security — Anti-cheat
 
-El ajedrez es el único juego de habilidad donde la asistencia de motor es el vector de ataque principal.
+De los dos skill games (Chess, Pong), el ajedrez es donde la asistencia de motor es el vector de ataque principal.
 
 ### Defensa en profundidad
 1. **Servidor autoritativo**: chess.js valida movimientos — `INV-MoveLegality` + `INV-TurnEnforcement` + `INV-ClockDeductedOnMove`
@@ -154,7 +155,7 @@ Ver [CHESS-CONSTITUTION.md](./CHESS-CONSTITUTION.md) para las 7 invariantes form
 Frontera de transporte — validar origen, rate-limit, gestionar sesiones.
 
 - **Origin validation**: whitelist de dominios en upgrade — previene CSWSH
-- **Rate limiting**: token bucket por conexión (100 msg/min, match-join ≤5/min)
+- **Rate limiting**: token bucket por conexión y por tipo de mensaje (`ws/rate-limiter.ts`): global 60 msg/min; `queue:join`/`queue:leave` capacity 3 + refill 1/s; `duel:choose` 2+1/s; `pong:paddle_input` 40+30/s (exenta del global); default 10+5/s. 3 violaciones → close `4003`
 - **SIWE nonce**: server-side, consume en primer uso, invalida en disconnect — previene replay
 - **Sessions**: 1 por address (replace con `4002`) + heartbeat 30s. Auth token NUNCA en query string
 - **Validation**: schemas Zod en boundaries. Mensajes críticos at-least-once con ACK. Backpressure >64KB → skip
@@ -167,10 +168,10 @@ Ver [WS-SERVER-CONSTITUTION.md](./WS-SERVER-CONSTITUTION.md) para las 7 propieda
 
 La operator wallet puede crear duelos on-chain — vector de mayor impacto después del contrato.
 
-- **Volume caps**: Redis counter con TTL (tx/hour limit)
-- **Key rotation**: `setOperator(address)` (onlyOwner) — MVP: env var. Producción: KMS/HSM
-- **Nonce queue**: viem `nonceManager` + Redis INCR — startup sync con `getTransactionCount('pending')`
-- **Balance monitoring**: 3-tier threshold — auto-pause si bajo umbral de emergencia
+- **Volume caps**: Redis counter con TTL (tx/hour limit, default 100 — `operator/volume-cap.ts`)
+- **Key rotation**: revocar `OPERATOR_ROLE` del signer viejo y grantear al nuevo (`grantRole`/`revokeRole` via `DEFAULT_ADMIN_ROLE`, multisig) — MVP: env var. Producción: KMS/HSM
+- **Nonce queue**: cola serializada propia (`operator/nonce-queue.ts`) + persistencia Redis de inflight — startup sync con `getTransactionCount('pending')`
+- **Balance monitoring**: 4-tier threshold (HEALTHY ≥5 / WARNING <5 / CRITICAL <1 / EMERGENCY <0.1 RON — `operator/balance-monitor.ts`) — en EMERGENCY dispara callback que pausa el matchmaking
 
 Si se compromete: duelos falsos (inflando fees) pero **NO** robo de fondos (on-chain verificado). Mitigación: rotación inmediata.
 
@@ -186,7 +187,7 @@ Ver [GGA-rules.md](../GGA-rules.md) §Seguridad para volume caps y key rotation.
 - [ ] VRF callback solo acepta del coordinator autorizado (address hardcoded)
 - [ ] Fee calculation en basis points no pierde precisión (USDC = 6 decimals, redondeo floor; remainder absorbido por `prize`, contabilizado vía `INV-Accounting`)
 - [ ] cancelDuel delay es suficiente para VRF normal (CANCEL_DELAY = 300 bloques ~10 min en Ronin L2 @ ~2s)
-- [ ] emergencyCancel timeout es razonable para incidentes (EMERGENCY_TIMEOUT = 6000 bloques ~3.3h en Ronin L2 @ ~2s)
+- [ ] emergencyCancel timeout es razonable para incidentes (`emergencyTimeoutBlocks` — admin-tunable en [75, 6000] bloques, default 300 ≈ 10 min @ ~2s Ronin L2; reemplaza la antigua constante EMERGENCY_TIMEOUT)
 - [ ] VRF callback tardío tras cancelación no causa doble resolución
 - [ ] Doble cancelación no devuelve fondos dos veces (status check)
 - [ ] Pause mechanism: `withdraw()` y `cancelDuel()` NUNCA se pausan

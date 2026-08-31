@@ -1,5 +1,7 @@
 # CryptoDuels — Modelo Económico
 
+> Currency: verified against codebase 2026-08-31.
+
 ## Tiers de Entrada (USDC)
 
 | Tier | Monto | Fee (bps) | Fee % equiv. | Fee por duelo | Bote ganador |
@@ -9,7 +11,7 @@
 | 3 | 10 USDC | 350 bps | 3.5% | 0.70 USDC | 19.30 USDC |
 | 4 | 25 USDC | 300 bps | 3% | 1.50 USDC | 48.50 USDC |
 | 5 | 50 USDC | 250 bps | 2.5% | 2.50 USDC | 97.50 USDC |
-| 6 | 100 USDC | 2% (200 bps) | 4.00 USDC | 196.00 USDC |
+| 6 | 100 USDC | 200 bps | 2% | 4.00 USDC | 196.00 USDC |
 
 ### Fórmula Canónica del Fee
 

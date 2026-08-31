@@ -1,5 +1,7 @@
 # CryptoDuels — Referencia del Ecosistema Ronin
 
+> Currency: verified against codebase 2026-08-31 (gas model, VRF offset, addresses y secciones post-hardfork).
+
 ## Chain Data (2026)
 
 | Aspecto | Mainnet | Testnet (Saigon) |
@@ -372,7 +374,7 @@ const fees = await publicClient.estimateFeesPerGas();
 eth_feeHistory → baseFeePerGas = micro-gwei típico post-hardfork
 ```
 
-**Impacto en VRF**: la fórmula antigua `basefee * 2 + 20 GWEI` quedó **inválida** (asumía floor 20 gwei sobre base_fee, eliminado). Recalibrar `callbackGasLimit` y `gasPriceToFulfill` antes de mainnet usando el modelo OP Stack.
+**Impacto en VRF**: la fórmula antigua `basefee * 2 + 20 GWEI` quedó **inválida** (asumía floor 20 gwei sobre base_fee, eliminado). Modelo **implementado hoy**: `gasPriceToFulfill = block.basefee + vault.vrfGasPriceOffset()` — offset por defecto 30 gwei, ajustable por admin (`setVrfGasPriceOffset`, `CryptoDuelsVault.sol`; reader en `apps/worker/src/duels/vrf-fee-estimator.ts`). La recalibración sigue siendo operación: medir con `eth_feeHistory` en la ventana de launch y ajustar el offset, no el código.
 
 ---
 
@@ -593,7 +595,7 @@ Usa `eth_feeHistory` con últimos 20 bloques al percentil 60.
 ## SIWE con Ronin Wallet
 
 Implementación de Sign-In With Ethereum (EIP-4361) para Ronin:
-- Package: `siwe@3` + `ethers@5.6.9` (o usar viem)
+- **Implementación actual**: `viem/siwe` (`parseSiweMessage` + `verifySiweMessage`, EOA + EIP-1271) en `apps/worker/src/auth/siwe.ts`; JWT Waypoint con `jose`. NO se usan los paquetes `siwe`/`ethers`.
 - Construir `SiweMessage` con domain, address, chainId (2020), nonce, statement
 - Firmar via `provider.request({ method: "personal_sign" })`
 - **Gold Standard recomienda EIP-712** en vez de personal_sign para mejor UX

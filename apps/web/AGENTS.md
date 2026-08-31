@@ -5,7 +5,7 @@
 - Server Components por defecto. `'use client'` solo cuando necesario. `BigInt`→`string` en JSON.
 - Verificar resultado vs on-chain. Exact approval USDC. Dominio-first: `duels/`, `games/`, `wallet/`, `lobby/`, `auth/`.
 - React Compiler activo — NO `useMemo`/`useCallback`. Icons: `@phosphor-icons/react` (Light).
-- shadcn/ui customizado (never default). Tailwind v4 pinned `4.2.2` (NO `^`). Cero hex literals — todo via token.
+- shadcn/ui customizado (never default). Tailwind v4 pinned `4.2.4` (NO `^`). Cero hex literals — todo via token.
 - `min-h-[100dvh]` no `h-screen`. Redirect URLs validadas contra allow-list. Accesibilidad obligatoria.
 
 ## Skills

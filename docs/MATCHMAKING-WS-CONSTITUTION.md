@@ -1,5 +1,7 @@
 # MATCHMAKING-WS-CONSTITUTION — `web/matchmaking + web/ws` (cliente)
 
+> Currency: verified against codebase 2026-08-31 (4 SUTs paths confirmed; reducer SUT row corrected to `ws/state/game-reducer.ts`).
+
 > Spec ejecutable de los 4 SUTs colaborativos del cliente que orquestan el ciclo de vida de matchmaking + WebSocket. Mirror de `DUEL-GAMES-CONSTITUTION.md` (P4.3) y `WALLET-CONSTITUTION.md` (P4.2).
 
 **Versión:** 1.0
@@ -140,7 +142,7 @@ stateDiagram-v2
 | WsQueueRespectsMaxSize | `apps/web/src/ws/lib/ws-message-queue.property.test.ts` | `apps/web/src/ws/lib/ws-message-queue.ts` | INV-WsQueueRespectsMaxSize |
 | WsQueueEvictRemovesOnlyExpired | ↑ | ↑ | INV-WsQueueEvictRemovesOnlyExpired |
 | WsQueueFlushPartitionsByTtl | ↑ | ↑ | INV-WsQueueFlushPartitionsByTtl |
-| StaleAbsorbing | `apps/web/src/ws/__tests__/reducer.property.test.ts` | `apps/web/src/ws/WebSocketProvider.tsx#gameReducer` | INV-StaleAbsorbing |
+| StaleAbsorbing | `apps/web/src/ws/__tests__/reducer.property.test.ts` | `apps/web/src/ws/state/game-reducer.ts#gameReducer` (extraído del provider per Decision §5.15) | INV-StaleAbsorbing |
 | Idempotence | ↑ | ↑ | INV-Idempotence |
 | ResetIsTotalClear | ↑ | ↑ | INV-ResetIsTotalClear |
 | NoUndefinedFields | ↑ | ↑ | INV-NoUndefinedFields |
