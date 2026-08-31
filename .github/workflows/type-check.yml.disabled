@@ -84,10 +84,8 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
-        with:
-          # Match `packageManager` in root package.json. Bumping pnpm here
-          # without bumping there will mismatch the lockfile.
-          version: 9.15.0
+        # No `version:` input — action-setup reads `packageManager` from root
+        # package.json (single source of truth, matches the enabled workflows).
 
       - name: Setup Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
