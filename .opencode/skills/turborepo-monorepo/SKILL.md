@@ -396,6 +396,8 @@ In Vercel project settings:
 
 Vercel auto-detects Next.js when root directory is `apps/web`. The `--filter=web` ensures only web and its deps are built. No `--env-mode` needed — Vercel manages env vars natively.
 
+**pnpm 12 on Vercel**: Vercel bootstraps the exact pnpm version from `packageManager` using the standalone shim (`.tools/pnpm/<version>/bin/pnpm`). pnpm 12.1.0 ships a standalone wrapper that fails on the Vercel build image (`syntax error near unexpected token`) at the install step. Fix: set project Environment Variable `ENABLE_EXPERIMENTAL_COREPACK=1` (Production + Preview) so Vercel installs pnpm via Corepack from the npm registry instead of the standalone shim. If a stale deployment carries an old `build.command` override, redeploy via dashboard/Git rather than `vercel redeploy` (which replays the stale config and fails with `build should NOT have additional property command`).
+
 ### Railway (apps/worker)
 
 Service config lives in `railway.json` at the **repo root** (Railway does not read per-package configs here):
