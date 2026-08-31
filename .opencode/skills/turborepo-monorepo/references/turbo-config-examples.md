@@ -81,7 +81,7 @@ packages:
   "name": "cryptoduels",
   "version": "0.0.0",
   "private": true,
-  "packageManager": "pnpm@11.11.0",
+  "packageManager": "pnpm@12.1.0",
   "scripts": {
     "build": "turbo run build",
     "build:web": "turbo run build --filter=web",
@@ -179,8 +179,7 @@ jobs:
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
-        with:
-          version: 11.11.0
+        # No `version:` input — resolves pnpm from `packageManager` in package.json.
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -279,22 +278,24 @@ jobs:
 
 ---
 
-## 9. `apps/worker/railway.toml`
+## 9. `railway.json` (repo root, RAILPACK builder)
 
-```toml
-[build]
-builder = "nixpacks"
-buildCommand = "cd ../.. && npx turbo run build --filter=worker --env-mode=loose"
+Live CryptoDuels config (root `railway.json` — Nixpacks is deprecated):
 
-[deploy]
-startCommand = "node apps/worker/dist/index.js"
-healthcheckPath = "/health"
-healthcheckTimeout = 30
-restartPolicyType = "on_failure"
-restartPolicyMaxRetries = 3
+```json
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "RAILPACK",
+    "buildCommand": "pnpm install && pnpm --filter worker build",
+    "watchPatterns": ["apps/worker/**", "packages/shared/**"]
+  }
+}
 ```
 
-**Why `--env-mode=loose`**: Railway injects env vars at build time (e.g., `RAILWAY_ENVIRONMENT`, `RAILWAY_GIT_COMMIT_SHA`) that are not declared in `turbo.json`. Strict mode (default) would fail because these undeclared vars are filtered out. Loose mode lets all vars through.
+RAILPACK resolves the pnpm version from `packageManager` via Mise — no hardcoded pnpm version anywhere.
+
+**Why `--env-mode=loose` (only when building through turbo)**: Railway injects env vars at build time (e.g., `RAILWAY_ENVIRONMENT`, `RAILWAY_GIT_COMMIT_SHA`) that are not declared in `turbo.json`. Strict mode (default) would fail because these undeclared vars are filtered out. Loose mode lets all vars through. The live command above calls the worker's own build script directly, so the flag is not needed unless the build is routed via `turbo run build --filter=worker`.
 
 **Alternative (strict + declared)** — add Railway vars to turbo.json to stay in strict mode:
 ```json
