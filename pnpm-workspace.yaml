@@ -3,6 +3,14 @@ packages:
   - "packages/*"
   - "contracts"
 
+# pnpm >= 12 writes a leading self-lock YAML document at the top of
+# pnpm-lock.yaml (lockfileVersion, importer .packageManagerDependencies, and the
+# packages/snapshots for the pnpm @pnpm/exe shims) BEFORE the workspace dependency
+# lock document. It is canonical and required: stripping it fails `pnpm install
+# --frozen-lockfile` with ERR_PNPM_FROZEN_LOCKFILE_WITH_OUTDATED_LOCKFILE. Treat
+# document 1 as the package-manager self-lock and document 2 as the effective
+# dependency graph.
+
 # Settings migrated from .npmrc. pnpm 11 reads pnpm-specific settings ONLY from
 # this file — .npmrc is auth/registry only, and these keys are silently ignored
 # if left there. node-linker=hoisted defines the whole node_modules shape.
