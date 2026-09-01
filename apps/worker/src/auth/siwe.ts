@@ -107,6 +107,7 @@ export class SiweVerifier {
         !!fields.domain &&
         !!fields.uri &&
         !!fields.version &&
+        // Stryker disable next-line ConditionalExpression: equivalent — dropping this guard makes safeCompare throw on the absent nonce; the outer catch yields the identical observable (nonce unconsumed, uniform failure)
         fields.nonce !== undefined &&
         fields.chainId !== undefined &&
         !!fields.issuedAt;
@@ -150,6 +151,7 @@ export class SiweVerifier {
           message: messageStr,
           signature: signature as `0x${string}`,
         });
+        // Stryker disable next-line ConditionalExpression: equivalent — address is only consumed by the final gate, which already requires sigValid; assigning it unconditionally cannot change the outcome
         if (sigValid) {
           address = claimedAddress;
         }
