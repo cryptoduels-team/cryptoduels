@@ -358,11 +358,6 @@ export class EventListener {
     return this.lastProcessedBlock;
   }
 
-  /** Expose lastProcessedBlock for removal-flag testing. */
-  get _lastProcessedBlock(): bigint {
-    return this.lastProcessedBlock;
-  }
-
   /** Get the number of getContractEvents calls made (for BDD testing). */
   get getLogsCallCount(): number {
     return (this as any).__getLogsCallCount ?? 0;
@@ -379,16 +374,6 @@ export class EventListener {
     if (behaviour === 'countdown') {
       (this as any).__rpcErrorCountdown = 1;
     }
-  }
-
-  /** For BDD testing: override the checkpoint before start(). Restores from store on next start(). */
-  setInitialCheckpoint(block: bigint): void {
-    if (this.checkpointStore) {
-      void this.checkpointStore.getLastProcessedBlock().then(() => {
-        (this.checkpointStore as any).block = block;
-      });
-    }
-    (this as any).__initialCheckpointForBdd = block;
   }
 
   /** Stop all subscriptions */

@@ -198,7 +198,7 @@ describe('removal flag', () => {
 
     // Before fix: no reconciliation triggered (checkpoint stays at 65n)
     // After fix: checkpoint regressed to parent block (59n)
-    expect(listener._lastProcessedBlock).toBe(59n);
+    expect(listener.checkpoint).toBe(59n);
 
     // And getContractEvents is called from parent block (reconciliation)
     expect(httpClient.getContractEvents).toHaveBeenCalledWith(
