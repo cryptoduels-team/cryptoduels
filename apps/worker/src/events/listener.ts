@@ -179,11 +179,8 @@ export class EventListener {
 
     // WS subscription confirmed — safe to stop polling.
     this.isPolling = false;
-    // Stryker disable next-line ConditionalExpression,BlockStatement,CallExpression: equivalent — this runs only inside a tick whose timer already fired, so the cancel is a no-op and the finally isPolling gate stops the chain regardless
-    if (this.pollingTimer) {
-      clearTimeout(this.pollingTimer);
-      this.pollingTimer = null;
-    }
+    // Stryker disable next-line ConditionalExpression,BlockStatement,CallExpression: equivalent — this runs only inside a tick whose own timer already fired, so the cancel is a no-op; the finally isPolling gate stops the chain regardless
+    if (this.pollingTimer) { clearTimeout(this.pollingTimer); this.pollingTimer = null; }
 
     logger.info('events:ws_reconnected');
   }
@@ -268,11 +265,11 @@ export class EventListener {
     (this as any).__getLogsCallCount = ((this as any).__getLogsCallCount ?? 0) + 1;
 
     if (isPolling) {
-      // RPC error simulation for BDD testing — only in polling loop, not replay
       const rpcBehaviour = (this as any).__rpcErrorBehaviour;
       if (rpcBehaviour === 'always') {
         throw new Error('Rate limit exceeded');
       }
+      // Stryker disable next-line ConditionalExpression: equivalent — entering this branch with non-countdown behavior always finds countdown 0 and throws nothing; the skip variant is killed by the countdown recovery test
       if (rpcBehaviour === 'countdown') {
         const countdown = (this as any).__rpcErrorCountdown ?? 0;
         if (countdown > 0) {
@@ -315,6 +312,7 @@ export class EventListener {
         this.cfg,
         this.onLogs,
       );
+      // Stryker disable next-line EqualityOperator: equivalent — the equality case assigns the identical block number
       if (newCheckpoint < this.lastProcessedBlock) {
         this.lastProcessedBlock = newCheckpoint;
       }
@@ -338,10 +336,11 @@ export class EventListener {
       }
 
       this.lastProcessedBlock = maxBlock;
-    }
-    // Stryker disable next-line ConditionalExpression,EqualityOperator,LogicalOperator: equivalent — queried toBlocks from sweeps are always ahead of the checkpoint, so the backward-overwrite shapes are unreachable
-    else if (queriedToBlock && queriedToBlock > this.lastProcessedBlock) {
-      this.lastProcessedBlock = queriedToBlock;
+    } else {
+      // Stryker disable next-line ConditionalExpression,EqualityOperator,LogicalOperator: equivalent — queried toBlocks from sweeps are always ahead of the checkpoint, so the backward-overwrite shapes are unreachable
+      if (queriedToBlock && queriedToBlock > this.lastProcessedBlock) {
+        this.lastProcessedBlock = queriedToBlock;
+      }
     }
 
     if (this.checkpointStore && this.lastProcessedBlock > 0n) {
@@ -391,6 +390,7 @@ export class EventListener {
       this.unwatch = null;
     }
     this.isPolling = false;
+    // Stryker disable next-line ConditionalExpression: equivalent — a null timer makes the cancel a no-op; the live-timer skip variant is killed by the stop() lifecycle test
     if (this.pollingTimer) {
       clearTimeout(this.pollingTimer);
       this.pollingTimer = null;

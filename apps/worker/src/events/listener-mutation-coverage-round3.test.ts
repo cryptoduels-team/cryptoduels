@@ -482,6 +482,9 @@ describe('EventListener mutation coverage round 3', () => {
       ws.captured.onError?.(new Error('first drop'));
       expect(() => ws.captured.onError?.(new Error('second drop'))).not.toThrow();
 
+      // A double-armed start would log polling_started twice (second chain).
+      expect(logCalls('events:polling_started')).toHaveLength(1);
+
       await vi.advanceTimersByTimeAsync(1_000);
       expect(listener.getLogsCallCount - before).toBe(1);
     });
