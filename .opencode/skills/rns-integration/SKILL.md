@@ -3,7 +3,7 @@ name: rns-integration
 description: >-
   Ronin Name Service (RNS) integration — display .ron names instead of
   truncated addresses in lobby and duel screens. useRnsName/useRnsAddress
-  hooks bundleadas nativamente en tanto-widget v0.0.6+, con chainId,
+  hooks bundled natively in tanto-widget v0.0.5+, con chainId,
   graceful fallback on resolution failure, RNS contract addresses,
   batch resolution via useReadContracts, caching strategy (staleTime largo),
   input field resolution with debounce, duel screen pattern (alice.ron vs 0xdef...123),
@@ -34,12 +34,12 @@ metadata:
     - "**/*Rns*"
     - "**/*rns*"
   priority: 60
-  updated: "2026-08-18"
+  updated: "2026-09-01"
 ---
 
 # RNS Integration Skill
 
-> Verified: 2026-08-26 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). tanto-widget latest NPM: 0.0.6 (Feb 6 2026, Saigon chainId fix PR #72 — https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6). RNS hooks (useRnsName, useRnsAddress) bundleadas nativamente en tanto-widget v0.0.5+ (https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget). wagmi 2.x (project uses v2 via tanto-widget peer dep), viem 2.55.x, TanStack Query 5.101.4+. Project hooks: useRnsNameForAddress for single resolution, useBatchRnsNames + formatRnsDisplay for batch. chainId required pattern, isLoading skeleton animation, batch return type RnsNameResult[]. Ronin Waypoint deprecado → Ronin Stash (Privy) — deadline extended to Sep 30 2026 (https://x.com/TheRoninRadio/status/2091194686388232668). Wagmi v3 connectors separated as peer deps (BREAKING, see #5214 / PR). RNS frontend guidelines updated: tier indicators, hover-to-expand truncation, combined display pattern.
+> Verified: 2026-09-01 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). **Version drift fix:** npm `@sky-mavis/tanto-widget` `latest` is **0.0.5** (https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags); **0.0.6 exists only as a GitHub release (Feb 6 2026, Saigon chainId `202601` fix PR #72) and is NOT published to npm** (https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6). The project pins `@sky-mavis/tanto-widget: ^0.0.5` (apps/web/package.json), so every feature labeled "0.0.6+" below (TantoEmbeddedWidget, useTantoModal, multi-injected provider discovery) is unavailable via the npm package today. The RNS hooks (useRnsName, useRnsAddress) DO ship in the npm-published 0.0.5 (https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget). wagmi `^2` (project pin; latest v2 = 2.19.5, unchanged since last verify — https://registry.npmjs.org/package/wagmi), viem `^2.55.19` — **latest now 2.56.1 (2026-08-31)**: the 2.56.0 breaking changes are scoped entirely to `viem/tempo`, unused in CryptoDuels, so a 2.56.x upgrade is safe within the existing range (https://github.com/wevm/viem/releases/tag/viem%402.56.0); viem v3 is prerelease-only (`3.0.0-next.10` on the `next` dist-tag — https://registry.npmjs.org/-/package/viem/dist-tags), not stable. TanStack Query 5.101.4+. Project hooks: useRnsNameForAddress for single resolution, useBatchRnsNames + formatRnsDisplay for batch. chainId required pattern, isLoading skeleton animation, batch return type RnsNameResult[]. Ronin Waypoint deprecated → Ronin Stash (Privy) — deadline extended to Sep 30 2026 (https://x.com/TheRoninRadio/status/2091194686388232668). Wagmi v3 connectors separated as peer deps (BREAKING, see #5214 — https://github.com/wevm/wagmi/pull/5214). RNS frontend guidelines: tier indicators, hover-to-expand truncation, combined display pattern.
 
 ## 1. What is RNS
 
@@ -63,6 +63,8 @@ Every `.ron` domain owner automatically gets an equivalent `.ron.id` domain comp
 Both hooks (useRnsName, useRnsAddress) are bundled natively in `@sky-mavis/tanto-widget` v0.0.5+ and exported as first-class features. No additional RNS package required. Powered by Wagmi v2 + TanStack Query internally. Source: https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget#-rns---ronin-name-service
 
 > **Wagmi v3 breaking change (Aug 2026):** wagmi v3 separates connectors into `@wagmi/connectors` as peer dependencies (BREAKING — see PR #5214). tanto-widget still depends on wagmi 2.x as a peer, so CryptoDuels remains on wagmi 2.x for now. If you upgrade to wagmi v3 in the future, you'll need to explicitly install the connectors your project uses (e.g. `pnpm add @wagmi/connectors`). The `porto` connector was removed in v3 (PR #5214). Source: https://github.com/wevm/wagmi/pull/5214 — latest wagmi: 3.7.6.
+
+> **Version availability caveat (verified 2026-09-01):** The `useRnsName`/`useRnsAddress` hooks above ship in the npm-published `@sky-mavis/tanto-widget@0.0.5` that CryptoDuels pins (`^0.0.5`, apps/web/package.json). The `TantoEmbeddedWidget`, `useTantoModal`, and multi-injected provider discovery features described below are labeled **v0.0.6+**, but **0.0.6 is a GitHub-only release — npm `latest` is still 0.0.5** (https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags). They are therefore NOT importable from the npm package until 0.0.6 ships to npm. Do not add them to CryptoDuels screens today; track the tanto-kit releases page and revisit when 0.0.6 publishes. (Same caveat is recorded in the `frontend-web3` skill.)
 
 Both hooks use the named-parameter object pattern. **crucial: `chainId` parameter is REQUIRED in CryptoDuels** — tanto-widget hooks read from the active chain context, and the project uses `CHAIN_ID` from `@/contracts/addresses` to select the correct Ronin/Saigon network.
 
@@ -91,7 +93,7 @@ const { data: resolvedAddress } = useRnsAddress({
 
 > Both hooks use the named-parameter object pattern. Return value wraps in a `data` property consistent with Wagmi v2/TanStack Query conventions. Results are cached automatically via TanStack Query.
 
-### TantoEmbeddedWidget — Embedder pattern (v0.0.6+)
+### TantoEmbeddedWidget — Embedder pattern (0.0.6 — GitHub release, not on npm yet)
 
 Embed the wallet connection UI directly in your page instead of as a modal. Useful for pages that need wallet connection as a first-class experience (landing page, onboarding). Not directly RNS-related, but relevant for RNS workflow: users must be connected to resolve their own RNS name via `TantoConnectButton`.
 
@@ -106,7 +108,7 @@ function ConnectSection() {
 
 Source: https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget#tantoembeddedwidget
 
-### useTantoModal — Programmatic modal control (v0.0.6+)
+### useTantoModal — Programmatic modal control (0.0.6 — GitHub release, not on npm yet)
 
 Control the wallet connection dialog programmatically.
 
@@ -127,7 +129,7 @@ function HeaderControls() {
 
 Source: https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget#usetantomodal-hook
 
-### Multi-injected provider discovery (v0.0.6+)
+### Multi-injected provider discovery (0.0.6 — GitHub release, not on npm yet)
 
 tanto-widget supports multi-injected provider discovery, but for CryptoDuels it is recommended to set `multiInjectedProviderDiscovery: false` in `getDefaultConfig` to avoid ambiguity between Ronin Wallet and other injected providers. Supported wallets: Ronin Waypoint, Ronin Wallet, WalletConnect, Coinbase Wallet, and Injected Wallets (EIP-6963 compliant). Source: https://github.com/skymavis/tanto-kit
 
@@ -635,7 +637,8 @@ For new integrations, prefer tanto-widget + Stash over Ronin Account SDK.
 | rnsjs is stale (v0.2.3, 2024) | Ethers-based, no updates in 2 years. In React, always use tanto-widget hooks. |
 | Provider setup required | Hooks need `WagmiProvider` + `QueryClientProvider` + `TantoProvider`. |
 | Wagmi multicall bug (#4856, Nov 2025) | `useReadContracts` may serialize calls instead of batching. Check DevTools network tab if RPC load seems high. |
-| tanto-widget v0.0.6+ | Still pre-1.0. Major bumps can be breaking. Review changelog on update. |
+| tanto-widget 0.0.6 not on npm | npm `latest` = 0.0.5; 0.0.6 is a GitHub-only release (Feb 6 2026). `TantoEmbeddedWidget` / `useTantoModal` / multi-injected discovery (labeled "0.0.6+") are unavailable via the project's `^0.0.5` pin until 0.0.6 publishes to npm. Pre-1.0 — review changelog on update. Source: https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags |
+| viem 2.56.x in-range | Latest viem is 2.56.1 (2026-08-31). The 2.56.0 breaking changes are scoped to `viem/tempo` only — no CryptoDuels impact, safe under `^2.55.19`. viem v3 is prerelease-only (`3.0.0-next.10` on `next`), do not adopt yet. Source: https://github.com/wevm/viem/releases/tag/viem%402.56.0 |
 | Ronin Waypoint deprecated | Replaced by Ronin Stash (Privy) — deadline Sep 30 2026 (extended). Migrate user assets or they are lost. |
 | Reverse node casing is exact | Batch hook: `namehash("{address_no_0x_lowercase}.addr.reverse")` — uppercase causes silent null. |
 | Blocking render on RNS | UX freezes. Show address first, swap to name when ready. |
@@ -698,7 +701,10 @@ Per the official RNS frontend design guidelines (https://docs.skymavis.com/ronin
 | Waypoint → Stash original announcement | https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash |
 | Ronin Stash migration portal | https://wallet.roninchain.com/app/migrating |
 | Ronin Account deprecation | https://docs.skymavis.com/mavis/ronin-account/overview |
-| tanto-widget 0.0.6 release | https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6 |
+| tanto-widget 0.0.6 release (GitHub only — not on npm) | https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6 |
+| @sky-mavis/tanto-widget npm dist-tags (latest 0.0.5) | https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags |
+| viem npm dist-tags (latest 2.56.1, next 3.0.0-next.10) | https://registry.npmjs.org/-/package/viem/dist-tags |
+| viem 2.56.0 release (tempo-scoped breaking) | https://github.com/wevm/viem/releases/tag/viem%402.56.0 |
 | Multi-injected provider config | https://github.com/skymavis/tanto-kit |
 | Related skill | `.opencode/skills/frontend-web3/SKILL.md` |
 | Related skill | `.opencode/skills/ronin-waypoint-integration/SKILL.md` |

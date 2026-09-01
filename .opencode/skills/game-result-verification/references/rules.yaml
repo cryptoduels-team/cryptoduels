@@ -7,8 +7,8 @@ rules:
   - id: game-result-verification/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.55.18"
-    description: "viem ^2.55.18 — getContractEvents typing requerido"
+    expect: "viem@^2.55.19"
+    description: "viem ^2.55.19 — getContractEvents typing requerido; 2.56.x seguro (breaking changes solo en viem/tempo)"
     severity: error
 
   - id: game-result-verification/wagmi-version
@@ -59,28 +59,28 @@ rules:
     type: pattern
     target: "apps/web/**/useDuelResultVerification*"
     expect: "pending.*optimistic.*verified.*mismatch|state.*pending.*state.*optimistic"
-    description: "Implementar state machine pending -> optimistic -> verified | mismatch"
+    description: "Union discriminada pending -> optimistic -> verified | finalized | mismatch, terminales absorbentes (finalized implementado, grv-04)"
     severity: error
 
   - id: game-result-verification/seed-interpreter
     type: pattern
-    target: "apps/web/**/seed-interpreter*"
-    expect: "interpretSeed|interpretCoinFlip|interpretDice|interpretHigherLower"
-    description: "Implementar interpretSeed por gameType — mirror del contract resolver"
+    target: "apps/web/**/interpret-seed*"
+    expect: "interpretSeed|interpretResult"
+    description: "Dispatcher interpretSeed(seed, gameType, players, choices?) que delega en interpretResult por plugin de juego — mirror del contract resolver"
     severity: error
 
   - id: game-result-verification/cross-validate-winner
     type: pattern
-    target: "apps/web/**/useDuelResultVerification*"
-    expect: "toLowerCase.*winner|wsWinner.*toLowerCase"
-    description: "Cross-validate WS winner vs chain winner con toLowerCase"
+    target: "apps/web/src/duels/**"
+    expect: "winner.*toLowerCase|wsWinner.*toLowerCase"
+    description: "Cross-validate WS winner vs chain winner con toLowerCase — vive en duels/lib/duel-log-verifier.ts"
     severity: error
 
   - id: game-result-verification/sentry-mismatch
     type: pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "Sentry.*mismatch|captureMessage.*mismatch|result-mismatch"
-    description: "MISMATCH debe enviar Sentry fatal alert con tags security"
+    description: "MISMATCH debe enviar Sentry fatal alert con tags security — patron requerido AUN NO implementado en el hook (gap verificado 2026-09-01)"
     severity: error
 
   - id: game-result-verification/safe-blocktag

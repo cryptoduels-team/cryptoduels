@@ -48,12 +48,13 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Verificado: 2026-08-26** — refresh mensual, grupo `web3`.
-> **Wagmi v3 (latest 3.7.6, Aug 2026)**: Breaking changes from v2 (connectors as peer deps, hook renames, Tempo Amount, TX fixes). tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ~2.x` in `package.json`. 3.7.6 = patch follow-up to 3.7.4 — no new breaking changes. See §14 and §17 for full migration map.
-> **Viem 2.55.18 (latest, Aug 2026)**: workspace pinned at `^2.55.0` (latest 2.55.18). Patches: Isthmus gas estimation (#4290, HIGH para Ronin), withRetry + nonce expiring fix (#4949/#4967/#4980), EIP-4361 SIWE RFC3339 stricter (#4990), validateTypedData rejects non-standard uint/int aliases (#4961), tempoRefundRecipient rename, portalAddresses removed. See §14 and §17.
+> **Verificado: 2026-09-01** — refresh mensual, grupo `web3`.
+> **Wagmi v3 (latest 3.7.7, 2026-08-27)**: Breaking changes from v2 (connectors as peer deps, hook renames, Tempo Amount, TX fixes). tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ^2` in `package.json` (latest v2 is still 2.19.5, peer `viem: 2.x` — pin decision unchanged). 3.7.7 = patch only: fixes Tempo Zone action compatibility with viem 2.56.0 + Metro connector crash; bumps @wagmi/core 3.6.5, @wagmi/connectors 8.2.0 (min `accounts` peer 0.18). [fuente: wagmi 3.7.7 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.7), [fuente: wagmi 2.19.5 on npm](https://registry.npmjs.org/wagmi/2.19.5). See §14 and §17 for full migration map.
+> **Viem 2.56.1 (latest stable, 2026-08-31)**: apps/web pinned `^2.55.19` (caret — resolves to 2.56.1). 2.56.0 breaking changes are scoped entirely to `viem/tempo` (`Abis.abis`→`Abis.all`, `viem/tempo/zones` exports moved into `viem/tempo`, curried Zone network factories → `Zone.from`, portal registries → `Addresses.zonePortal(id)`) — no impact on CryptoDuels (Tempo unused; approval/result-verification paths unaffected). Safe to ride the caret. [fuente: viem 2.56.0 release](https://github.com/wevm/viem/releases/tag/viem%402.56.0). 2.55.x patches still relevant: Isthmus gas estimation (#4290, HIGH para Ronin), withRetry + nonce expiring fix (#4949/#4967/#4980), EIP-4361 SIWE RFC3339 stricter (#4990), validateTypedData rejects non-standard uint/int aliases (#4961), tempoRefundRecipient rename, portalAddresses removed. See §14 and §17.
+> **Viem v3 en el horizonte**: dist-tag `next` de npm apunta a `3.0.0-next.10` — major v3 aún no estable. [fuente: viem dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags). Cuando v3 se estabilice, re-evaluar el peer `viem: 2.x` de wagmi v2 y la compatibilidad de tanto-widget. Ver §14.
 > **Tempo Amount objects (wagmi core #5188)**: token balance/allowance reads return `Amount` objects, not bare bigint/decimal. Relevant si se integra Tempo DeFi composability.
-> **@wagmi/connectors 8.1.0** (Aug 2026): peer dependency packages for wagmi v3 connectors. Each connector now a separate package. See §17 for connector table.
-> **tanto-widget 0.0.6** (GitHub releases, not on NPM yet): `waypoint` config opcional, Saigon chainId `202601` corregido. Project tracks `~0.0.5`.
+> **@wagmi/connectors 8.2.0** (Aug 2026): peer dependency packages for wagmi v3 connectors. Each connector now a separate package. See §17 for connector table.
+> **tanto-widget 0.0.6** (GitHub releases, not on NPM yet — npm `latest` sigue 0.0.5, re-verificado 2026-09-01): `waypoint` config opcional, Saigon chainId `202601` corregido. Project tracks `^0.0.5`. [fuente: tanto-widget dist-tags en npm](https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags), [fuente: tanto-kit releases en GitHub](https://github.com/skymavis/tanto-kit/releases).
 > **Ronin L2 completado**: Mainnet hardfork **completado 12-may-2026 (block 55,577,490)**. Skynet RPC **SUNSET** — migrar a Alchemy/Chainstack/dRPC. See §11 gotcha #13, §18.
 > **Smart wallet onboarding (DappRadar Q1 2026)**: smart wallets +28% MAU vs +4% wallets tradicionales. Justifica priorizar Waypoint (keyless) sobre extensiones para nuevos usuarios.
 
@@ -422,7 +423,7 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 
 ## 14. Wagmi v3 & Viem v2 Updates (2026)
 
-> **Verificado 2026-08-26:** `wagmi` pin `~2.x` (v3 no usar — tanto-widget en v2), `viem ^2.55.0` (workspace, latest 2.55.18), `tanto-widget ~0.0.5`, `@wagmi/connectors 8.1.0` (peer deps package).
+> **Verificado 2026-09-01:** `wagmi` pin `^2` (latest v2 2.19.5; v3 no usar — tanto-widget en v2; v3 latest 3.7.7), `viem` pin `^2.55.19` en apps/web (latest stable 2.56.1 — breaking 2.56.0 solo `viem/tempo`, sin impacto; ver §Viem 2.56.x abajo), `tanto-widget ^0.0.5` (0.0.6 solo GitHub releases), `@wagmi/connectors 8.2.0`.
 
 Habilitar multicall en `createPublicClient` para reducir RPC calls (límite Ronin 100 req/s):
 ```typescript
@@ -444,6 +445,12 @@ const client = createPublicClient({ chain: ronin, transport: http(), batch: { mu
 - **withRetry hanging fix (#4949):** `withRetry` se colgaba si el callback de retry lanzaba error. Fix: error se propaga correctamente. Impacto bajo en CryptoDuels (no se usa `withRetry` directamente), pero mejora estabilidad general. [fuente: viem PR #4949](https://github.com/wevm/viem/pull/4949)
 - **EIP-4361 SIWE stricter validation (#4990, 2.55.16):** `verifySiweMessage` ahora enforce RFC 3339 date-time strings. Impacto bajo — backend SIWE propio, frontend usa tanto-widget. [fuente: viem PR #4990](https://github.com/wevm/viem/pull/4990)
 - **validateTypedData rejects non-standard uint/int aliases (#4961, 2.55.11):** Mejora EIP-712 security — rejects `uint256` alias para `uint256` standard. Impacto: si se integran meta-transacciones o sign typed data desde frontend, verificar que ABI no use aliases no-standard. [fuente: viem PR #4961](https://github.com/wevm/viem/pull/4961)
+
+### Viem 2.56.x (ago 2026) — breaking scoped a `viem/tempo`, seguro para CryptoDuels
+
+- **viem 2.56.0 (2026-08-26):** todos los breaking changes viven en `viem/tempo`: `Abis.abis` renombrado a `Abis.all`, exports de `viem/tempo/zones` movidos a `viem/tempo`, factories de red Zone curried reemplazadas por `Zone.from`, portal registries reemplazadas por `Addresses.zonePortal(id)`. CryptoDuels no importa `viem/tempo` — las rutas de approval USDC (`apps/web/src/wallet/`) y verificación de `DuelResolved` (`games/`) no se tocan. El pin `^2.55.19` del workspace ya resuelve a 2.56.1. [fuente: viem 2.56.0 release](https://github.com/wevm/viem/releases/tag/viem%402.56.0)
+- **viem 2.56.1 (2026-08-31):** patch sobre 2.56.0, latest stable. [fuente: viem releases](https://github.com/wevm/viem/releases)
+- **viem `3.0.0-next.10` (dist-tag `next`):** un major v3 se acerca; aún no estable. Implicación CryptoDuels: wagmi v2 fija peer `viem: 2.x`, así que hoy el `next` no afecta al workspace. Cuando v3 estables, la migración wagmi-v3-bloqueada-por-tanto-widget (§17) pasa a depender también del rango viem de wagmi v3 — monitorizar antes de cualquier bump mayor. [fuente: viem dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags)
 
 ### Viem 2.55.8 — Breaking: removed `portalAddresses`
 
@@ -486,7 +493,7 @@ async function copyToClipboard(text: string) {
 
 ## 17. Wagmi v3 Migration Notes (DO NOT UPGRADE YET)
 
-> **Wagmi v3.7.6** (latest, Aug 2026) tiene BREAKING CHANGES vs v2. tanto-widget sigue en v2 — pin `wagmi: ~2.x`.
+> **Wagmi v3.7.7** (latest, 2026-08-27) tiene BREAKING CHANGES vs v2; 3.7.7 en sí es patch-only (Tempo Zone compat con viem 2.56.0 + Metro connector crash fix; @wagmi/core 3.6.5, @wagmi/connectors 8.2.0). tanto-widget sigue en v2 — pin `wagmi: ^2`. [fuente: wagmi 3.7.7 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.7)
 
 ### Breaking changes resumidos
 

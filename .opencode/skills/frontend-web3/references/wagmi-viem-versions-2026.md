@@ -1,25 +1,26 @@
 # Wagmi v3 & Viem v2 Updates (2026) — Full Reference
 
-> **Verificado 2026-08-11:** wagmi 3.7.6 (Aug — no usable, tanto-widget en v2), viem 2.55.13 (npm latest; workspace pinned `^2.55.0`, ver #4862/#4949/#4967), tanto-widget 0.0.5 (npm), 0.0.6 only on GitHub. @wagmi/connectors 8.1.0.
+> **Verificado 2026-09-01:** wagmi v3 latest 3.7.7 (2026-08-27, patch-only; v2 latest sigue 2.19.5 con peer `viem: 2.x` — [fuente](https://registry.npmjs.org/wagmi/2.19.5)), viem 2.56.1 (2026-08-31; apps/web pinned `^2.55.19`, el caret ya resuelve a 2.56.1; breaking 2.56.0 solo `viem/tempo`), dist-tag `next` de viem = `3.0.0-next.10` ([fuente](https://registry.npmjs.org/-/package/viem/dist-tags)), tanto-widget npm latest 0.0.5 — 0.0.6 solo GitHub releases, sin release nuevo ([fuente npm](https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags), [fuente GitHub](https://github.com/skymavis/tanto-kit/releases)). @wagmi/connectors 8.2.0.
 > **Ronin L2 hardfork completado** 12-may-2026 en block 55,577,490. eth_getLogs no puede cruzar ese bloque en queries históricas.
 
 Load this when planning a dependency bump or evaluating breaking changes for `wagmi`, `@wagmi/core`, `viem`, or `@sky-mavis/tanto-*`.
 
 ## Versiones objetivo del proyecto
 
-| Paquete | Pin actual | Recomendado (refresh julio 2026) | Notas |
+| Paquete | Pin actual | Recomendado (refresh septiembre 2026) | Notas |
 |---------|-----------|---------------------------------|-------|
-| `wagmi` | `~2.x` | `~2.x` (NO bumpear a v3) | tanto-widget aun en v2 |
-| `viem` | `^2.55.0` (workspace) | `^2.55.0` (latest npm `2.55.13`) | Workspace actualizado. Ver viem updates §, especial base fee rounding #4862. |
-| `@sky-mavis/tanto-widget` | — | `~0.0.5` | npm verified 2026-05-15: 0.0.5. `waypoint` config opcional desde 0.0.5; Saigon chainId fix incluido. |
+| `wagmi` | `^2` (apps/web) | `^2` (NO bumpear a v3) | tanto-widget aun en v2; latest v2 = 2.19.5, peer `viem: 2.x` — [fuente](https://registry.npmjs.org/wagmi/2.19.5) |
+| `viem` | `^2.55.19` (apps/web) | mantener caret — resuelve a latest 2.56.1 | Breaking 2.56.0 solo `viem/tempo` — sin impacto CryptoDuels. Ver viem updates § |
+| `@sky-mavis/tanto-widget` | `^0.0.5` (apps/web) | `^0.0.5` | npm `latest` = 0.0.5 (re-verificado 2026-09-01). 0.0.6 existe solo como GitHub release (2026-02-06), **no publicado a NPM** — `^0.0.5` resuelve a 0.0.5. `waypoint` config opcional; Saigon chainId fix incluido. [fuente npm](https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags) |
 | `@sky-mavis/tanto-wagmi` | — | `~0.0.11` | Sin release 2026 |
 
 ## Wagmi v3 (DO NOT upgrade yet — wait for tanto-widget support)
 
-tanto-widget (`@sky-mavis/tanto-widget`) runs on Wagmi v2. Pin `"wagmi": "~2"` in `package.json`.
+tanto-widget (`@sky-mavis/tanto-widget`) runs on Wagmi v2. Pin `"wagmi": "^2"` in `package.json` (actual en apps/web — latest v2 2.19.5, peer `viem: 2.x`).
 
 > **@wagmi/core 3.4.8** (May 2026) trae una restriccion de seguridad: `getClient` solo hidrata signing material para connectors locales. Relevante cuando hagamos la migracion futura — connectors remotos (Waypoint server-side) no recibiran el signer.
 > **wagmi 3.7.5/3.7.6** (Aug 2026): patch releases follow-up to 3.7.4 — no new breaking changes or hook renames. `@wagmi/connectors` 8.1.0 available as peer dep packages.
+> **wagmi 3.7.7** (2026-08-27): patch-only — fixes Tempo Zone action compatibility with viem 2.56.0 y Metro connector crash; bump de @wagmi/core 3.6.5 y @wagmi/connectors 8.2.0 (min peer `accounts` 0.18). Sin nuevos breaking changes vs v2. [fuente: wagmi 3.7.7 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.7)
 
 ### Hooks renombrados v2 → v3
 
@@ -61,7 +62,7 @@ Todos los connectors son ahora **peer dependencies opcionales**. Si usas un conn
 - **`getTransaction` index:0 fix** (#5197, Jul 2026): query was disabled for `index: 0` (first tx in block), treated as falsy. Now correctly enabled.
 - **Tempo Amount objects** (#5188, Jul 2026): token balance/allowance reads return `Amount` objects (with `decimals`, `symbol`, `raw`), not bare bigint. Relevant si se integra Tempo DeFi composability.
 
-## Viem v2 (current: 2.55.13 — Aug 2026, workspace pinned `^2.55.0`) — Key Updates
+## Viem v2 (current: 2.56.1 — ago 2026, apps/web pinned `^2.55.19`) — Key Updates
 
 - **Multicall batching**: Enable `batch: { multicall: true }` on `createPublicClient` to batch `eth_call` requests — reduces Ronin RPC usage (100 req/s / 140k/day limit). Optional `wait` param to debounce (default 0ms).
 - **`call`/`estimateGas` default to `pending` block**: Fine for CryptoDuels.
@@ -79,7 +80,11 @@ Todos los connectors son ahora **peer dependencies opcionales**. Si usas un conn
 - **viem 2.55.4** (Jul 2026): Ethereum default RPC URL actualizado, Robinhood/xLayer blockTime, Tempo expiring-nonce validAfter defaults.
 - **viem 2.55.5** (Jul 2026): Batched concurrent `multicall` actions en un solo aggregate call — mejor performance para queries de balances múltiples. Se activa automáticamente con `batch.multicall`. [fuente: viem PR #4865](https://github.com/wevm/viem/pull/4865)
 - **viem 2.55.8** (Jul 2026): Removed `portalAddresses` de `viem/tempo`. `withRelay` reemplaza `withFeePayer` (deprecated). No relevante para CryptoDuels. [fuente: viem release notes](https://github.com/wevm/viem/releases/tag/viem%402.55.8)
-- **viem 2.55.13** (Aug 2026): Latest npm stable. Incluye todos los fixes de 2.55.x: base fee rounding (#4862, CRITICAL for Ronin), nonce expiring (#4967), withRetry hanging (#4949), EIP-712 stricter validation, EIP-1898 params, OP Stack deposit receipts, batched multicall, `blockHash` siwe verification. Workspace `^2.55.0` lo incluye automaticamente.
+- **viem 2.55.13** (Aug 2026): Latest npm stable en su momento. Incluye todos los fixes de 2.55.x: base fee rounding (#4862, CRITICAL for Ronin), nonce expiring (#4967), withRetry hanging (#4949), EIP-712 stricter validation, EIP-1898 params, OP Stack deposit receipts, batched multicall, `blockHash` siwe verification.
+- **viem 2.55.14–2.55.19** (ago 2026): patches adicionales sobre 2.55.x (incl. Isthmus gas estimation #4290 en 2.55.17). apps/web pin actual: `^2.55.19`.
+- **viem 2.56.0** (2026-08-26): breaking changes **scoped entirely a `viem/tempo`** — `Abis.abis` renombrado a `Abis.all`; exports de `viem/tempo/zones` movidos a `viem/tempo`; factories curried de red Zone reemplazadas por `Zone.from`; portal registries reemplazadas por `Addresses.zonePortal(id)`. **Sin impacto en CryptoDuels**: Tempo no se usa; las rutas de approval USDC y verificación `DuelResolved` no se tocan. Upgrade seguro bajo `^2.55.19`. [fuente: viem 2.56.0 release](https://github.com/wevm/viem/releases/tag/viem%402.56.0)
+- **viem 2.56.1** (2026-08-31): patch — latest stable actual. [fuente: viem releases](https://github.com/wevm/viem/releases)
+- **viem 3.0.0-next.10** (dist-tag `next`): major v3 en desarrollo, no estable. CryptoDuels: wagmi v2 fija peer `viem: 2.x`, así que el `next` no toca el workspace hoy. Re-evaluar cuando v3 estables: la decision de pin wagmi `^2` (bloqueada por tanto-widget, §Wagmi v3) podría depender también del rango viem que exija wagmi v3. [fuente: viem dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags)
 
 ```typescript
 const client = createPublicClient({
@@ -95,7 +100,7 @@ const client = createPublicClient({
 
 ## tanto-widget changelog (2026)
 
-> **npm verified 2026-05-15**: latest published = `0.0.5`. Saigon chainId fix ya incluido.
+> **npm re-verificado 2026-09-01**: latest publicado = `0.0.5` (la lista de versiones termina ahí). `0.0.6` existe solo como GitHub release (tanto-widget/0.0.6, 2026-02-06) — **no publicado a NPM**; `^0.0.5` en package.json resuelve a 0.0.5. [fuente: dist-tags npm](https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags), [fuente: releases GitHub](https://github.com/skymavis/tanto-kit/releases)
 
 | Version | Date | Changes |
 |---------|------|---------|
@@ -145,9 +150,9 @@ Free tiers (2026): Alchemy 300M CU/mes, Chainstack 3M req/mes, dRPC rate-limited
 
 ## Plan de migracion sugerido
 
-1. ~~Bumpear viem~~ **Ya hecho**: workspace en `^2.55.0` (incluye fixes v2.55.x: base fee rounding #4862, nonce expiring #4967, withRetry #4949, EIP-1898, OP Stack receipts, default RPC URL, Tempo validAfter, batched multicall). Latest npm `2.55.13`.
-2. **Inmediato**: verificar `tanto-widget ~0.0.5` (Saigon chainId ya corregido)
-3. **Inmediato**: verificar `viem ^2.55.0` (actualizado a 2.55.13, workspace pin)
+1. ~~Bumpear viem~~ **Ya hecho**: apps/web en `^2.55.19` (incluye fixes v2.55.x: base fee rounding #4862, nonce expiring #4967, withRetry #4949, EIP-1898, OP Stack receipts, default RPC URL, Tempo validAfter, batched multicall). El caret ya resuelve a latest 2.56.1 — breaking 2.56.0 solo `viem/tempo`, sin impacto.
+2. **Inmediato**: verificar `tanto-widget ^0.0.5` (Saigon chainId ya corregido; 0.0.6 NO está en npm — no esperar resolución automática a 0.0.6)
+3. **Inmediato**: verificar `viem ^2.55.19` (latest stable 2.56.1; confirmar que nada en apps/web/ o apps/worker/ importa `viem/tempo` tras el bump)
 4. **Inmediato**: verificar RPC de Alchemy/Chainstack/dRPC (Skynet ya migrado)
 5. **Diferido**: NO bumpear `wagmi` v2 → v3 hasta que tanto-widget publique compatibilidad
 6. **Watch**: monitorear `skymavis/tanto-kit` releases. Cuando salga tanto-widget compatible con wagmi v3, planificar migracion en sprint dedicado:

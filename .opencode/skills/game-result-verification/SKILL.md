@@ -1,7 +1,7 @@
 ---
-# Verified: 2026-08-26 — viem 2.55.19 (latest, project pin ^2.55.18), wagmi ^2 (project, latest v3 3.7.6), tanto-widget 0.0.5 (project matches latest). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
+# Verified: 2026-09-01 — viem 2.56.1 latest stable (project pin ^2.55.19; 2.56.x safe — breaking changes scoped to viem/tempo only), wagmi ^2 (project; latest v3 3.7.7), @sky-mavis/tanto-widget ^0.0.5 (GitHub latest 0.0.6 since 2026-02-06 — no newer release). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
 name: game-result-verification
-description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v3 + viem), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
+description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v2 + viem, v3 migration covered), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → finalized → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
 scope: web3
 auto_invoke:
@@ -55,9 +55,9 @@ Verify duel outcomes on-chain before showing authoritative results. The WS notif
 
 ---
 
-## Wagmi v3 Migration (v2 → v3.7.4)
+## Wagmi v3 Migration (v2 → v3.7.7)
 
-Wagmi v3 was released 2026-11-19 with major breaking changes. The `useWatchContractEvent` hook used by `useDuelResultVerification` continues to work, but the surrounding ecosystem changed:
+Wagmi v3 was released 2025-11-19 with major breaking changes ([wagmi@3.0.0 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.0.0)). The `useWatchContractEvent` hook used by `useDuelResultVerification` continues to work, but the surrounding ecosystem changed:
 
 | v2 (old) | v3 (current) | Impact on this skill |
 |----------|-------------|---------------------|
@@ -65,10 +65,12 @@ Wagmi v3 was released 2026-11-19 with major breaking changes. The `useWatchContr
 | `switchAccount()` | `switchConnection()` | Renamed. Import from `@wagmi/core` |
 | `watchAccount()` | `watchConnection()` | Renamed. Import from `@wagmi/core` |
 | `switchAccountMutationOptions` | `switchConnectionMutationOptions` | Renamed. Import from `@wagmi/core/query` |
-| Connector deps embedded in wagmi | Connector deps = **optional peer** | Must install `@metamask/connect-evm` → v3.7.0+ changed to `@metamask/connect-evm` ([#4857](https://github.com/wevm/wagmi/pull/4857)) |
+| Connector deps embedded in wagmi | Connector deps = **optional peer deps** ([#4857](https://github.com/wevm/wagmi/pull/4857)) | Must install the connector's own dependency explicitly (e.g. `metaMask` → `@metamask/sdk`, `coinbaseWallet` → `@coinbase/wallet-sdk`, `walletConnect` → `@walletconnect/ethereum-provider`). Source: [wagmi@3.0.0 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.0.0) |
 | `useWatchContractEvent(...)` | Same API | Imported from `wagmi` — **no rename** ([wagmi v3 docs](https://wagmi.sh/react/api/useWatchContractEvent)) |
 
 **Breaking change in wagmi 3.7.4:** `Hooks.zone.useDepositStatus` has been removed entirely ([wagmi 3.7.4 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4)). Migrate to `useWaitForTempoBlock` if cross-chain deposit status monitoring was used. This does NOT affect `useDuelResultVerification` directly, but review any cross-chain deposit flow code.
+
+**wagmi 3.7.7 (2026-08-27):** patch-only release — dependency bumps to `@wagmi/core@3.6.5` and `@wagmi/connectors@8.2.0`, no new breaking changes since the last verify ([wagmi 3.7.7 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.7)).
 
 **Relevant viem 2.55.x changes for OP Stack (Ronin):**
 
@@ -86,7 +88,13 @@ Wagmi v3 was released 2026-11-19 with major breaking changes. The `useWatchContr
 
 Minimum TypeScript bumped to 5.9.3.
 
-**Project pin:** `viem: ^2.55.11` (apps/web), `wagmi: ^2` (apps/web). Latest stable: viem 2.55.18 (patches 2.55.14–2.55.18 since last verify), wagmi 3.x latest is 3.7.6 (project stable on v2). Upgrade viem to latest — no breaking changes for result verification path, 7 patches covering nonce drift, gas estimation, asset discovery, and RPC safety fixes.
+### viem 2.56.x (2026-08-26 → 2.56.1 on 2026-08-31)
+
+- **All breaking changes in 2.56.0 are scoped to `viem/tempo`** ([#5040](https://github.com/wevm/viem/pull/5040)): `Abis.abis` renamed to `Abis.all`, `viem/tempo/zones` exports moved into `viem/tempo`, curried Zone network factories replaced by built-in `Zone` definitions + `Zone.from`, and chain-specific portal registries replaced by `Addresses.zonePortal(id)` ([viem@2.56.0 release](https://github.com/wevm/viem/releases/tag/viem%402.56.0)). CryptoDuels does not import `viem/tempo` — the deposit-approval and result-verification paths (`getContractEvents`, `watchContractEvent`, `verifySiweMessage`) are unaffected, so the upgrade is safe under the project's `^2.55.19` range.
+- **viem 2.56.1** (2026-08-31): single `viem/tempo` patch — fixed declaration emit for inferred Tempo chains ([#5052](https://github.com/wevm/viem/pull/5052), [viem@2.56.1 release](https://github.com/wevm/viem/releases/tag/viem%402.56.1)). No impact on this skill.
+- **viem v3 is on the horizon:** the npm `next` dist-tag is `3.0.0-next.10` ([viem dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags)). Do not adopt a v3 major until stable; expect the verification path (`getContractEvents`/watch internals) to be re-verified at that point.
+
+**Project pin:** `viem: ^2.55.19`, `wagmi: ^2` (apps/web/package.json). Latest stable viem: **2.56.1** — reachable without a manifest change under `^2.55.19`; 2.55.19 also remains fine because every 2.56.0 breaking change touches `viem/tempo` only. Wagmi v3 latest is 3.7.7; the project deliberately stays on v2 — `useWatchContractEvent` behavior for this hook is unchanged either way.
 
 ---
 
@@ -115,7 +123,7 @@ DuelResolved log →  verified    (on-chain, ~6s pre-L2 / ~400ms post-L2)
 
 ## 2. Verification State Machine
 
-The current implementation uses a simplified state machine (`pending → optimistic → verified | mismatch`). The full design extends this:
+The production hook now implements `FINALIZED` (grv-04); only `TIMEOUT` remains delegated. The design:
 
 ```
         ┌──────────┐
@@ -153,7 +161,7 @@ The current implementation uses a simplified state machine (`pending → optimis
 These functions mirror the on-chain resolver exactly. Use `bigint` throughout.
 
 ```typescript
-// apps/web/src/games/seed-interpreter.ts
+// Illustrative per-game math — production dispatches via apps/web/src/games/interpret-seed.ts (see note below)
 
 export interface GameResult {
   winner: 1 | 2;
@@ -204,6 +212,8 @@ export function interpretSeed(gameType: number, seed: bigint): GameResult {
 }
 ```
 
+**Production wiring:** the shipped dispatcher is `apps/web/src/games/interpret-seed.ts` — `interpretSeed(seed, gameType, players, choices?)` delegates to each game plugin's `interpretResult` (`coin-flip/`, `dice/`, `higher-lower/`; plugin structure owned by `add-game` skill). `players: [address, address]` lets resolvers return the real winner address instead of a `1 | 2` index, and `choices` supports commit-reveal games (see `commit-reveal-games`). The per-game math above must stay in parity with `GameResolver.sol` (`@security PARITY` comment in the dispatcher); the dispatcher throws on unknown `gameType`.
+
 ---
 
 ## 4. useDuelResultVerification Hook
@@ -214,21 +224,31 @@ The actual implementation lives at `apps/web/src/duels/hooks/useDuelResultVerifi
 
 ```typescript
 // apps/web/src/duels/hooks/useDuelResultVerification.ts
+export type VerificationState =
+  | { kind: 'pending' }
+  | { kind: 'optimistic' }
+  | { kind: 'verified'; verifiedResult: VerifiedResult; blockNumber: bigint }
+  | { kind: 'finalized'; verifiedResult: VerifiedResult }
+  | { kind: 'mismatch'; verifiedResult: VerifiedResult };
+
 export function useDuelResultVerification(
   duelId: bigint | undefined,
   wsWinner: `0x${string}` | undefined,
 ) {
-  // Returns { state, verifiedResult, markOptimistic }
-  // state: 'pending' | 'optimistic' | 'verified' | 'mismatch'
+  // Returns { state, markOptimistic } — verifiedResult travels INSIDE the
+  // discriminated union, so 'verified'/'finalized'/'mismatch' always carry it
+  // and 'pending'/'optimistic' never do (impossible states unrepresentable).
 }
 ```
 
 ### Key implementation details:
 - `useWatchContractEvent` with `enabled: !!VAULT_ADDRESS && !!duelId` — disabled when no active duel
-- Loops through `logs` to find matching `duelId` — breaks on first match
-- Cross-validates: `wsWinner.toLowerCase() !== result.winner.toLowerCase()` → `mismatch`
-- Sentry fatal on mismatch with `tags: { security: 'result-mismatch' }`
-- `markOptimistic()` exposed for parent to call when WS result arrives
+- Log scanning and WS-vs-chain cross-validation are extracted into the pure function `extractAndVerifyDuelLog` (`apps/web/src/duels/lib/duel-log-verifier.ts`): exact `duelId` bigint match, `.toLowerCase()` winner comparison, skip-not-throw with structured `onSkip` reasons (`missing-args`, `partial-decode`, `unrelated-duel`) surfaced as JSON `console.error` (`action: 'duel_result_skip'`, GGA security-logging rule)
+- **Absorbing terminal states:** a `useRef` guard makes `verified`/`finalized`/`mismatch` monotonic — late `onLogs` replays (StrictMode double-invoke, WS reconnect, reorg) cannot silently downgrade a `mismatch` back to `verified`. State machine resets only on `duelId` change
+- Sentry fatal on mismatch is a **required pattern not yet wired** — the hook only sets the `mismatch` state; see §8 and rule `game-result-verification/sentry-mismatch`
+- `markOptimistic()` is monotonic: effective only from `pending`
+- `FINALIZED` is implemented (grv-04): the event's `blockNumber` is compared against `useBlockNumber({ watch: true, chainId })`; pass `blockTag: 'safe'` explicitly for the post-L2 ~12s guarantee (rule `game-result-verification/safe-blocktag`)
+- sessionStorage persistence + restore with 60s TTL (grv-03), cleaned up on `verified`/`mismatch`/`finalized`
 - `chainId` passed to `useWatchContractEvent` for correct chain targeting
 
 ### useWatchContractEvent Options (Wagmi v3 — same API as v2)
@@ -271,7 +291,7 @@ The hook supports these options — critical for Ronin:
 Full `DuelResultVerifier` TSX component: [references/hook-implementation.md](references/hook-implementation.md).
 
 Key rules:
-- Show prize amount ONLY when `state === "verified"` — never from WS alone
+- Show prize amount ONLY from the chain `verifiedResult` (`state.kind` is `verified`, `finalized`, or `mismatch` — on mismatch the on-chain amount prevails) — never from WS alone
 - `role="status" aria-live="polite"` on wrapper — screen reader announces updates
 - `role="alert"` on mismatch and timeout states — urgent announcement
 - Gate withdraw CTA on timeout with `onCancelDuel` callback
@@ -349,7 +369,7 @@ player2, gameType, tier, amount)`. Source of truth: `apps/web/src/contracts/vaul
 - Hook detects mismatch → Sentry fatal alert + correct on-chain result shown
 - User is informed; funds go to actual chain winner regardless
 
-**Sentry integration (current implementation):**
+**Sentry integration (required pattern — not wired in the hook today; grep confirms no `captureMessage`/`result-mismatch` in `apps/web/src` as of 2026-09-01; tracked by rule `game-result-verification/sentry-mismatch`):**
 ```typescript
 Sentry.captureMessage('Duel result mismatch: WS vs on-chain winner', {
   level: 'fatal',
@@ -526,6 +546,10 @@ on-chain link, "trust us" with no proof.
 | `docs/GAMES.md` | Exact seed formulas per game type |
 | `docs/SECURITY.md` §Trust Model | Backend trust boundaries |
 | `apps/web/src/duels/hooks/useDuelResultVerification.ts` | Current hook implementation |
+| `apps/web/src/duels/lib/duel-log-verifier.ts` | Pure log-verification contract (skip reasons, case-insensitive cross-validation) |
+| `apps/web/src/duels/ui/DuelResultVerifier.tsx` | Production verifier UI (renders `finalized`; formats prize via `PrizeDisplay`) |
+| `apps/web/src/shared/lib/verification-reducer.ts` | Shared 6-state machine (includes `timeout`) + `isTerminalState` |
+| `apps/web/src/games/interpret-seed.ts` | Production seed dispatcher — delegates to per-game `interpretResult` |
 | `apps/web/src/contracts/vault-abi.ts` | Deployed DuelResolved ABI (source of truth) |
 | `frontend-web3` skill §Wagmi v3 | `useWatchContractEvent` setup (v3 compatible) |
 | `add-game` skill | Full game plugin structure |

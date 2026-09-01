@@ -7,22 +7,22 @@ rules:
   - id: frontend-web3/wagmi-version
     type: version
     target: "apps/web/package.json"
-    expect: "wagmi@~2.x"
-    description: "wagmi debe ser ~2.x — tanto-widget requiere v2, no v3"
+    expect: "wagmi@^2"
+    description: "wagmi debe ser ^2 (latest v2 2.19.5, peer viem 2.x) — tanto-widget requiere v2, no v3. Verificado 2026-09-01"
     severity: error
 
   - id: frontend-web3/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.55.0"
-    description: "viem debe ser ^2.55.0+ — workspace pin, latest 2.55.18, verificado 2026-08-26"
+    expect: "viem@^2.55.19"
+    description: "viem debe ser ^2.55.19+ — pin actual en apps/web, latest stable 2.56.1 (breaking 2.56.0 solo viem/tempo, sin impacto). Verificado 2026-09-01"
     severity: error
 
   - id: frontend-web3/tanto-widget-version
     type: version
     target: "apps/web/package.json"
     expect: "@sky-mavis/tanto-widget@^0.0.5"
-    description: "tanto-widget debe ser ^0.0.5 — pin verificado 2026-05-15. 0.0.6 disponible en GitHub releases, no en NPM"
+    description: "tanto-widget debe ser ^0.0.5 — npm latest 0.0.5 (re-verificado 2026-09-01); 0.0.6 solo en GitHub releases, no publicado a NPM"
     severity: warn
 
   # --- Anti-patterns ---
