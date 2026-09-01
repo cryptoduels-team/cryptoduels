@@ -4,12 +4,13 @@ description: Audit and improve web accessibility following WCAG 2.2 guidelines f
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.4"
+  version: "2.5"
   stack: Next.js 16.3, React 19.2.8, Tailwind v4.2.4, shadcn/ui (Base UI v4+ / Radix fallback), motion 13
-  updated: "2026-08-26"
-  wcag_baseline: "WCAG 2.2 — ISO/IEC 40500:2025 (October 2025); ISO/IEC 40500:2026 expected late 2026"
-  wcag3_watch: "WCAG 3.0 Working Draft March 2026 (no adoptable yet — final ~2028-2030)"
-  aria_watch: "WAI-ARIA 1.3 Editor's Draft (Aug 20 2026 — progressing to Rec commitment)"
+  updated: "2026-09-01"
+  wcag_baseline: "WCAG 2.2 — REC 12 Dec 2024; ISO/IEC 40500:2025; ISO/IEC 40500:2026 expected late 2026"
+  wcag3_watch: "WCAG 3.0 Working Draft + Explainer March 2026 (no adoptable yet — final ~2028-2030; WCAG 2 no se deprecara hasta anos despues de WCAG 3)"
+  aria_watch: "WAI-ARIA 1.3 Working Draft (4 Jun 2026)"
+  axe_watch: "axe-core / @axe-core/playwright 4.13.0 (Aug 2026) — repo pin ^4.13.0 en apps/web"
 scope: frontend
 auto_invoke:
   - "Use when asked to \"improve accessibility\", \"a11y audit\", \"WCAG compliance\", \"screen reader support\", \"keyboard navigation\", \"make accessible\", or working on game UI, wallet flows, or duel screens"
@@ -23,8 +24,9 @@ v4, Radix primitives for complex widgets), motion 13 (formerly Framer Motion), a
 Target: WCAG 2.2 AA compliance.
 
 **Standards baseline (2026)**:
-- WCAG 2.2 (Dec 2024 errata applied) — formally **ISO/IEC 40500:2025** (October 2025)
-- ARIA 1.2 (stable) + selectivamente adoptar ARIA 1.3 donde AT support existe
+- WCAG 2.2 (REC 12 Dec 2024, errata aplicada) — formalmente **ISO/IEC 40500:2025** (ISO/IEC 40500:2026 esperada late 2026). SC **4.1.1 Parsing fue removida** en 2.2. EN 301 549 aun referencia WCAG 2.1. Source: https://www.w3.org/WAI/standards-guidelines/wcag/
+- ARIA 1.2 (stable) + ARIA 1.3 **Working Draft (4 Jun 2026)** — adopcion selectiva donde AT support existe. Source: https://www.w3.org/TR/wai-aria-1.3/
+- axe-core 4.13.0 (Aug 2026) como version de referencia del toolchain de tests (repo: `@axe-core/playwright ^4.13.0`)
 - NVDA 2025 + JAWS 2025 + VoiceOver iOS 26 / macOS Tahoe 26 como test matrix principal
 - EAA 2025 (EU): deadline June 28 2025 ya pasó — ver sección EAA más abajo
 
@@ -52,23 +54,27 @@ incluso si la app técnicamente es accesible.
 
 ### WCAG 3.0 — horizonte 2028-2030
 
-El Working Draft de marzo 2026 renombró "outcomes" → "requirements" (174 ítems). El modelo
-de conformidad cambia a Bronze/Silver/Gold (Bronze ≈ WCAG 2.2 AA). **No adoptable aún** —
-ningún regulador lo exige. Todo lo que se haga en WCAG 2.2 AA rollforward automáticamente a Bronze.
+El Working Draft + Explainer de marzo 2026 (timeline abril 2026) renombró "outcomes" →
+"requirements" (174 ítems) y "Foundational" → "Core Requirements". El modelo de conformidad
+cambia a Bronze/Silver/Gold (Bronze ≈ WCAG 2.2 AA). **No adoptable aún** — ningún regulador lo
+exige, y WCAG 2 no será deprecado hasta años después de la publicación de WCAG 3. Todo lo que se
+haga en WCAG 2.2 AA rollforward automáticamente a Bronze.
+Source: https://www.w3.org/WAI/standards-guidelines/wcag/wcag3-intro/
 
-### WCAG 2.3 — Working Draft 2026 (monitor only)
-
-WCAG 2.3 Working Draft publicado 2026 — cambios incrementales, NO migrar. Monitorear pero
-priorizar WCAG 2.2 AA (estable + ISO). Source: https://www.w3.org/WAI/standards-guidelines/wcag/
+> **Nota (corregido en v2.5)**: no existe ningún "WCAG 2.3 Working Draft" —
+> https://www.w3.org/TR/WCAG23/ responde 404 y la overview WAI solo lista 2.0/2.1/2.2 + WCAG 3.
+> Source: https://www.w3.org/WAI/standards-guidelines/wcag/
 
 **Nuevas en WCAG 2.2 (9 criterios, ya cubiertos por POUR de esta skill)**:
-- 2.4.11 Focus Not Obscured (AA), 2.4.12 Focus Location (AAA), 2.4.13 Focus Appearance (AAA)
+- 2.4.11 Focus Not Obscured (Minimum) (AA), 2.4.12 Focus Not Obscured (Enhanced) (AAA), 2.4.13 Focus Appearance (AAA)
 - 2.5.7 Dragging (AA), 2.5.8 Target Size (AA)
-- 3.2.6 Consistent Help (A), 3.3.7 Redundant Entry (A), 3.3.8 Accessibility of Content (AA)
+- 3.2.6 Consistent Help (A), 3.3.7 Redundant Entry (A), 3.3.8 Accessible Authentication (Minimum) (AA)
 - 3.3.9 Accessible Authentication (Enhanced) (AAA)
-Source: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/
+**Removida en 2.2**: 4.1.1 Parsing — declarada obsoleta en la Recommendation, ya no es requisito
+de conformidad (detectores modernos la ignoran).
+Source: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/ y https://www.w3.org/TR/WCAG22/
 
-**ISO/IEC 40500:2026** — próxima revision de la norma ISO que iguala WCAG 2.2, esperada ~late 2026 (actualmente ISO/IEC 40500:2025 = WCAG 2.2 Oct 2023, fuente: https://www.iso.org/standard/91029.html)
+**ISO/IEC 40500:2026** — próxima revision de la norma ISO que iguala WCAG 2.2, esperada ~late 2026 (actualmente ISO/IEC 40500:2025 = WCAG 2.2, fuente: https://www.iso.org/standard/91029.html y https://www.w3.org/WAI/standards-guidelines/wcag/)
 
 ---
 
@@ -219,32 +225,34 @@ Regla rápida:
 ### ARIA 1.3 — adopción selectiva
 
 Default: ARIA 1.2 en todo código de producción. Adoptar 1.3 solo cuando AT support verificado.
+Estado: **W3C Working Draft publicado 4 Jun 2026** (no solo Editor's Draft — el estatuto formal
+cambió). Source: https://www.w3.org/TR/wai-aria-1.3/
 
-Breaking changes (ARIA 1.3 Editor's Draft, Aug 20 2026):
+Cambios relevantes del Working Draft:
 
-**`nameFrom` (reemplaza label / labelledby / labelas)**:
-ARIA 1.3 introduce `nameFrom` como propiedad unificada con valores `author`, `contents`, `children`, `none`.
-Reemplaza los tres atributos independientes `aria-label`, `aria-labelledby` y `aria-labelas` en un solo
-mecanismo de cálculo. Source: [ARIA 1.3 §5.2.8](https://w3c.github.io/aria/#namefrom)
-
-- **`nameFrom="author"`**: nombre definido por el autor (equivalente a `aria-label` actual)
-- **`nameFrom="contents"`**: nombre derivado del contenido visible del elemento
-- **`nameFrom="children"`**: nombre derivado de los hijos semánticos
-- **`nameFrom="none"`**: sin nombre accesible (roles con `Name prohibited`)
-
-**CryptoDuels impact**: en componentes custom donde el nombre se deriva del contenido visible,
-usar `nameFrom="contents"` para simplificar la semantica ARIA sin duplicar `aria-label`.
-
-**`aria-haspopup=false`** → user agents DEBEN ignorarlo (antes: exponía popup status a AT).
-Source: https://w3c.github.io/aria/#2030
-- **`aria-atomic`** → ya NO tiene default. Debe declararse explícitamente.
-  Source: https://w3c.github.io/aria/#1894
-  **CryptoDuels gotcha**: el ejemplo de live regions linea 269 ya usa `aria-atomic="true"` — asegurarse que TODOS los live regions declaren `aria-atomic` explicito, no dar por hecho el default.
+- **API `ariaNotify` (nueva)**: WCG ya la lista como técnica SUFFICIENT **ARIA27** "Using
+  ariaNotify to convey the status of a progress bar" para **SC 4.1.3 Status Messages (AA)**.
+  CryptoDuels: los live regions de duelo/VRF (matchmaking, countdown, resultado) son el caso de
+  uso directo cuando el AT soporte la API.
+  Source: https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html
+- **Roles `sectionheader` / `sectionfooter`**: nuevos en 1.3 (semántica de header/footer a nivel
+  de sección). axe-core 4.13.0 ya los reconoce.
+  Source: https://github.com/dequelabs/axe-core/releases/tag/v4.13.0
+- **`aria-hidden="true"` prohibido en el document root**: no ocultar el documento completo a AT.
 - **`aria-errormessage`** → pasa a IDREF list (multi-valued, antes single IDREF).
   Source: https://w3c.github.io/aria/#1802
 - **`role="presentation"` vs `role="generic"`** → diferenciacion de AT exposure:
   `presentation` = no expuesto a AT, `generic` = expuesto con semantica genérica.
   Source: https://w3c.github.io/aria/#1959
+- **`aria-atomic`**: el WD NO elimina su default — la claim "ya no tiene default" no aparece en el
+  spec (corregido en v2.5). Declararlo explícito en live regions sigue siendo **buena práctica**
+  de predicibilidad, no un requisito nuevo.
+
+> **Aclaración (error corregido en v2.5)**: "Name From" (§5.2.8) **no** es un atributo nuevo que
+> reemplace `aria-label`/`aria-labelledby`. Es una característica del **role model** de cada rol
+> (valores `author`, `contents`, `prohibited`) que describe de dónde puede derivarse el nombre
+> accesible. No existe migración `nameFrom` que planificar ni regla de "no mezclar".
+> Source: https://www.w3.org/TR/wai-aria-1.3/#namefrom
 
 **`ARIANotifyMixin` (nuevo en 1.3)**: IDL mixin que se aplica a `Element`, `Document` y `ShadowRoot`.
   Proporciona `ariaNotify(announcement, options)` con `AriaNotifyPriority` (`normal` | `high`) y
@@ -252,8 +260,9 @@ Source: https://w3c.github.io/aria/#2030
   cuándo las notificaciones de accesibilidad se ejecutan sin bloqueo. Source: [ARIA 1.3 §10.2](https://w3c.github.io/aria/#ARIANotifyMixin)
 
 **CryptoDuels impact**: cambios de estado en live regions trigger por el usuario (ej: click en
-  "confirmar apuesta") pueden ser ignorados por el UA. Usar `ARIA 1.3 state change notification`
-  — `ARIANotifyMixin.ariaNotify()` fuerza announcement del screen reader.
+  "confirmar apuesta") pueden ser ignorados por el UA. `ariaNotify()` es la vía futura para forzar
+  announcement sin depender de heurísticas de live regions — monitorizar soporte real en AT antes
+  de adoptar en producción.
 
 Adopción activa:
 
@@ -265,16 +274,15 @@ Adopción activa:
 | `aria-details` (multiple IDREFs) | Sí — amplio soporte | Enlazar reglas + historial a resultado |
 | `aria-level` (1-6, restringido) | Opcional | Niveles de nested game instructions |
 | `role="mark"` | Opcional | Highlight movimiento ganador |
-| `aria-actions` | No | Solo Safari TP bajo flag |
-| `nameFrom` | No aún | Esperar AT support — reemplaza label/labelledby a futuro |
-| `ARIANotifyMixin` | No aún | Esperar Permissions Policy support en AT |
+| `aria-actions` | No en producción | Ojo: axe-core 4.13.0 **ya lo valida**, así que CI no lo marcará como inválido aunque el AT support siga siendo residual (Safari TP). Fuente: https://github.com/dequelabs/axe-core/releases/tag/v4.13.0 |
+| `ariaNotify` / `ARIANotifyMixin` | No aún | Técnica ARIA27 sufficient sobre el papel; esperar soporte real en AT |
 
 Reglas:
 - Nunca reemplazar `aria-describedby` con `aria-description` — usar ambos (aditivo).
 - `role="presentation"` ≠ `role="generic"` — `presentation` no expone a AT, `generic` si expone semantica genérica.
 - `aria-errormessage` puede listar multiples IDs separados por espacio (IDREF list).
-- `aria-haspopup=false` es signal NO-op — no confiar en el atributo para "desactivar popup".
-- `nameFrom` reemplaza label/labelledby/labelas cuando AT lo soporten — no mezclar ambos.
+- Declarar `aria-atomic` explícito en live regions: buena práctica, no requisito de ARIA 1.3.
+- No hay atributo `nameFrom` que adoptar — es una característica del role model, no del markup.
 
 ---
 
@@ -286,7 +294,7 @@ Reglas:
 
 | Regla | Implementación |
 |-------|---------------|
-| Resultados anunciados a AT | `role="status"` + `aria-live="polite"` en contenedor resultado |
+| Resultados anunciados a AT | `role="status"` + `aria-live="polite"` en contenedor resultado (SC 4.1.3 — ver Robust) |
 | Coin flip/dice: reduced-motion | Sustituir transform por fade-opacity |
 | Countdown timers | `aria-label` con tiempo restante + `aria-live` |
 | Flash/strobe | NUNCA superar 3/segundo — WCAG 2.3.1 |
@@ -311,6 +319,13 @@ Ver [A11Y-PATTERNS.md#phosphor-icons](references/A11Y-PATTERNS.md#phosphor-icons
 
 Cero hex literals en componentes. Colores vía tokens (`bg-background-subtle`, `text-foreground`).
 Si un token tiene contraste insuficiente → fix en `globals.css`, nunca valor arbitrario.
+
+**Gotcha axe ≥ 4.11.1 — tokens oklch**: axe-core 4.11.1 subió el umbral de luminancia relativa de
+0.03928 a 0.04045 y corrigió la conversión out-of-gamut de `oklch`/`oklab`. Los tokens Tailwind v4
+de CryptoDuels son oklch: el veredicto de `color-contrast` puede cambiar entre versiones de axe
+aunque el CSS no cambie. **Re-verificar CTAs y acentos AA en cada bump de axe** — el gate
+`apps/web/e2e/accessibility.spec.ts` lo detecta.
+Source: https://github.com/dequelabs/axe-core/releases/tag/v4.11.1
 
 No depender solo del color: combinar color + icono + texto:
 ```tsx
@@ -358,7 +373,8 @@ cualquier mechanic drag-based.
 
 **Page language (3.1.1)**: `lang="es"` en `<html>`. Términos blockchain en inglés → `lang="en"`.
 
-**Wallet auth (3.3.8)**: SIWE = firma de wallet, no test cognitivo → satisface WCAG 3.3.8.
+**Wallet auth (3.3.8 Accessible Authentication (Minimum))**: SIWE = firma de wallet, no test
+cognitivo → satisface WCAG 3.3.8.
 Anunciar el prompt de firma:
 ```tsx
 <div role="status" aria-live="polite">
@@ -377,7 +393,13 @@ páginas, debe aparecer en la misma posición relativa en todas ellas.
 
 ### Robust
 
-**Live regions para estado del juego**:
+**Live regions para estado del juego — SC 4.1.3 Status Messages (AA)**:
+
+Los mensajes de estado de duelo/matchmaking/VRF/transacciones caen bajo WCAG 2.2 SC 4.1.3: deben
+poder determinarse programáticamente vía `role` o propiedades para que el AT los anuncie sin recibir
+foco. El failure de referencia es **F103** — "Failure of Success Criterion 4.1.3 due to providing
+status messages that cannot be programmatically determined through role or properties". Fuente:
+https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html
 
 | Contexto | `aria-live` | Por qué |
 |---------|-------------|---------|
@@ -388,10 +410,13 @@ páginas, debe aparecer en la misma posición relativa en todas ellas.
 | Error "Fondos insuficientes" | `assertive` | Atención inmediata |
 | VRF "Duelo en proceso..." | `polite` | Estado transitorio |
 
-**Gotcha `aria-atomic`** (ARIA 1.3): ya no tiene default — TODOS los live regions DEBEN declararlo
-explicito. `aria-atomic="true"` = leer whole content al cambiar, `false` = solo texto nuevo.
+**`aria-atomic` en live regions (buena práctica, no requisito)**: declaradlo explícito en todos los
+live regions para announcement predecible. `aria-atomic="true"` = leer whole content al cambiar,
+`false` = solo texto nuevo. (La claim de que ARIA 1.3 elimina el default no aparece en el Working
+Draft — corregido en v2.5. El propio Understanding de SC 4.1.3 recomienda `aria-atomic` para
+modificaciones parciales de texto de estado: https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)
 
-**Gotcha live region timing** (ARIA 1.3 Editor's Draft, Aug 2026): user agents pueden ignorar cambios en live
+**Gotcha live region timing** (spec ARIA, sección live region announcements): user agents pueden ignorar cambios en live
 regions trigger por usuario (ej: cambio de estado tras interaccion con el elemento mismo).
 Si el status cambia como resultado de un click/drag del jugador, puede que no se anuncie.
 Solution: en live region result-trigger-interaccion, anadir delay minimo (~50ms) o usar `role="alert"`
@@ -470,7 +495,24 @@ it('DepositDialog is accessible', async () => {
 })
 ```
 
-Para Playwright integration ver `playwright-best-practices` skill.
+**axe-core 4.13.0 (Aug 2026) — version de referencia del repo** (`@axe-core/playwright ^4.13.0` en `apps/web`):
+- Gate actual en CI: `apps/web/e2e/accessibility.spec.ts` — landing + lobby con tags
+  `wcag2a/wcag2aa/wcag21a/wcag21aa` y `page.emulateMedia({ reducedMotion: 'reduce' })` (los
+  entrance tweens de GSAP/motion se congelarían a mitad de escaneo sin esto). Extender el gate a
+  game/duel/wallet flows (requiere auth SIWE en e2e) es el follow-up natural.
+- 4.13.0: **Element Internals** habilitado por defecto, `aria-actions` permitido, roles
+  `sectionheader`/`sectionfooter`, 10 falsos positivos cerrados. La release advierte que los
+  **números de issue van a cambiar** — no referenciar números de issue de axe en docs propias.
+  Source: https://github.com/dequelabs/axe-core/releases/tag/v4.13.0
+- `@axe-core/playwright` 4.13.0 (2026-08-11) ya empaqueta axe-core 4.13.0.
+  Source: https://github.com/dequelabs/axe-core-npm/releases/tag/v4.13.0
+- 4.12.0: regla `landmark-complementary-is-top-level` deprecada + nueva regla `aria-tab-name`;
+  4.13.0 deprecia la API interna `fromPrimative`.
+  Source: https://github.com/dequelabs/axe-core/releases
+- Desde 4.11.1 el cálculo de contraste cambió (umbral 0.04045 + fix oklch/oklab) — ver gotcha en
+  Color contrast. Source: https://github.com/dequelabs/axe-core/releases/tag/v4.11.1
+
+Para más patrones de Playwright ver `playwright-best-practices` y `qa-visual` skills.
 
 ### Manual checklist
 
@@ -490,6 +532,8 @@ Para Playwright integration ver `playwright-best-practices` skill.
 - [ ] **Color independence**: win/loss distinguibles sin color (icono + texto)
 - [ ] **Combobox ARIA**: trigger tiene `aria-haspopup`, `aria-expanded`, `aria-controls`
 - [ ] **shadcn focus ring**: ring-2 con contraste ≥ 3:1
+- [ ] **Bump de axe-core**: re-ejecutar `accessibility.spec.ts` y revisar diffs de `color-contrast` en tokens oklch
+- [ ] **Live regions SC 4.1.3**: todo mensaje de estado sin foco tiene `role`/`aria-live` (evitar F103)
 
 ---
 
@@ -511,6 +555,8 @@ Para Playwright integration ver `playwright-best-practices` skill.
 | Moderate | h-screen en layouts iOS | Cambiar a min-h-[100dvh] |
 | Moderate | Focus not obscured (2.4.11) | scroll-margin + z-index en :focus |
 | Moderate | Focus appearance (2.4.13) | ring-2 con ≥ 2px grosor |
+| Moderate | Veredicto `color-contrast` cambia al bump de axe (tokens oklch, umbral ≥ 4.11.1) | Re-verificar CTAs/acentos AA contra la nueva versión |
+| Moderate | Mensaje de estado sin `role`/`aria-live` (F103, SC 4.1.3) | `role="status"` o live region en todo cambio sin foco |
 
 ---
 
@@ -518,8 +564,13 @@ Para Playwright integration ver `playwright-best-practices` skill.
 
 - [WCAG 2.2 Quick Reference](https://www.w3.org/WAI/WCAG22/quickref/)
 - [WCAG 2.2 Errata (W3C)](https://www.w3.org/WAI/WCAG22/errata/)
-- [WCAG 3.0 Working Draft marzo 2026](https://www.w3.org/WAI/news/2026-03-03/wcag3/)
-- [WAI-ARIA 1.3 Editor's Draft](https://w3c.github.io/aria/)
+- [WCAG overview WAI (2.0/2.1/2.2 + WCAG 3)](https://www.w3.org/WAI/standards-guidelines/wcag/)
+- [WCAG 3.0 Working Draft + Explainer marzo 2026](https://www.w3.org/WAI/news/2026-03-03/wcag3/)
+- [WCAG 3 intro](https://www.w3.org/WAI/standards-guidelines/wcag/wcag3-intro/)
+- [WAI-ARIA 1.3 Working Draft (4 Jun 2026)](https://www.w3.org/TR/wai-aria-1.3/)
+- [Understanding SC 4.1.3 Status Messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)
+- [axe-core releases](https://github.com/dequelabs/axe-core/releases)
+- [@axe-core/playwright releases](https://github.com/dequelabs/axe-core-npm/releases)
 - [WAI-ARIA Authoring Practices Guide](https://www.w3.org/WAI/ARIA/apg/)
 - [EN 301 549 (EAA technical standard)](https://www.etsi.org/deliver/etsi_en/301500_302000/301549/)
 - [European Accessibility Act — EU Commission](https://commission.europa.eu/strategy-and-policy/policies/justice-and-fundamental-rights/disability/european-accessibility-act-eaa_en)
@@ -535,7 +586,7 @@ Para Playwright integration ver `playwright-best-practices` skill.
 - [Apple iOS 26 / macOS Tahoe Accessibility](https://www.apple.com/macos/feature-availability/)
 - [WCAG criteria reference](references/WCAG.md)
 - [Accessibility code patterns](references/A11Y-PATTERNS.md)
-- [ARIA 1.3 NameFrom (§5.2.8)](https://w3c.github.io/aria/#namefrom)
+- [ARIA 1.3 §5.2.8 Name From (característica del role model, no un atributo)](https://www.w3.org/TR/wai-aria-1.3/#namefrom)
 - [ARIA 1.3 ARIANotifyMixin (§10.2)](https://w3c.github.io/aria/#ARIANotifyMixin)
 - [shadcn/ui Questionnaire (v4.19.0)](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.19.0)
 - Cross-ref: `taste-skill` (design tokens), `apple-experience` (motion + reduced-motion)

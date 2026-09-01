@@ -233,4 +233,7 @@ For the rare cases where duration-based animation is appropriate (repeating loop
 | Window guard for SSR/non-browser | 13.1.1 | [Changelog](https://motion.dev/changelog) |
 | Reorder: multidimensional + auto-axis + RTL | 13.1.0 | [Changelog](https://motion.dev/changelog) |
 | Motion UI toast stack | 0.0.2 | [Motion UI changelog](https://motion.dev/changelog) |
+| Motion+ `curtains` / `useCurtains` (revelado/cobertura; paquete de pago `motion-plus`) | motion-plus 2.12.0 | [Motion changelog](https://motion.dev/changelog) |
 | MotionScore for Agents | 6.x | [Motion AI Kit](https://motion.dev/docs/ai-kit) |
+
+> **GSAP 3.15.0 (no-Motion, solo landing)**: `easeReverse` — tween-level property con easing direccional adaptativo al invertir el playhead; `yoyoEase` deprecado (reemplazado internamente, retrocompatible). Ver SKILL.md §4.2. Fuentes: [release](https://github.com/greensock/GSAP/releases/tag/3.15.0) · [blog](https://gsap.com/blog/3-15).

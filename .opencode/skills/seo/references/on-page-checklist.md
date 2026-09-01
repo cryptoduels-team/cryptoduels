@@ -1,12 +1,14 @@
 # On-page SEO Checklist
 
 ## Critical
+- [ ] `next` >= 16.3.4 in apps/web (unauthenticated RCE fixes; required before any AVIF OG/marketing asset)
 - [ ] metadataBase set in root layout
 - [ ] title.template configured: %s | CryptoDuels
 - [ ] Every public page has unique title + description
 - [ ] html lang="es" set
 - [ ] Single h1 per page
-- [ ] (app)/ layout has robots: { index: false }
+- [ ] (app)/ layout has robots: { index: false } emitted server-side (never client-side after wallet detection)
+- [ ] Duel flow does not hijack the browser back button (spam policy 2026-04-13)
 
 ## High priority
 - [ ] sitemap.ts with all public pages
@@ -28,6 +30,9 @@
 - [ ] Entity disambiguation in Organization schema
 - [ ] Inverted-pyramid structure on FAQ + games pages
 - [ ] AI crawler policy decision documented (robots.ts rules + htmlLimitedBots)
+- [ ] ImageObject in game-page @graph with the exact og:image URL (preferred image)
+- [ ] Preferred sources button evaluated for landing (AI Overviews/AI Mode citation signal)
+- [ ] No aggregateRating on VideoGame without real, disclosed reviews (2026-07-24 guideline)
 
 ## Monitoring
 - [ ] Google Search Console configured

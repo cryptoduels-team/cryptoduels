@@ -44,6 +44,18 @@ BIEN: Nav minima (logo + CTA) o sin nav
 
 MAL: Focus outline: none en CSS
 BIEN: :focus-visible + outline visible
+
+MAL: Animated GIF para motion de UI
+BIEN: <video autoplay muted loop playsinline> o Lottie — video comprimido es mucho mas ligero (WIG 2026-08-18)
+
+MAL: Motion autoplay >5s junto a otro contenido sin controles
+BIEN: Boton pause/stop/hide accesible por teclado (WCAG 2.2.2)
+
+MAL: Loop decorativo que sigue corriendo con prefers-reduced-motion
+BIEN: Parar el loop (video y auto-spin GSAP) bajo prefers-reduced-motion
+
+MAL: Carrusel swipe-only entre juegos
+BIEN: Swipe + botones tap/click + operacion por teclado (WCAG 2.2 Dragging Movements)
 ```
 
 ## Conversion Benchmarks (referencia 2024)
@@ -65,6 +77,9 @@ Fuente: [Unbounce Conversion Benchmark 2024](https://unbounce.com/conversion-ben
 |------|-------------|--------------|
 | Loop de juego real | Default | Captura WebM/MP4 del producto |
 | Video AI generado | Concept reels, hero stylized | **Veo 3.1** (audio nativo, 4K 60fps) |
-| GIF/Lottie | Animaciones cortas, decorativas | Lottie para UI motion |
+| Lottie | Animaciones cortas de UI | Lottie para UI motion |
+| Animated GIF | NUNCA (anti-pattern 2026-08) | Reemplazar por video — [web.dev](https://web.dev/articles/replace-gifs-with-videos) |
 
 Sora (OpenAI) se apago el 2026-04-26 — API hasta 2026-09-24. Para video AI usar Veo 3.1.
+
+Reglas de autoplay/media (WIG [commit 51af38a](https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0), 2026-08-18): autoplay solo para loops muteados no-esenciales; motion autoplay >5s junto a otro contenido exige controles pause/stop/hide ([WCAG 2.2.2](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html)); loops decorativos se detienen bajo `prefers-reduced-motion`; media tiene captions/transcripciones/descripciones y controles keyboard-operable; media decorativa va oculta a tecnologias de apoyo. Safari: para loops cortos no-esenciales, source MP4 H.264 dentro de `<picture>` gateado por `prefers-reduced-motion` con still fallback ([Apple](https://developer.apple.com/documentation/webkit/delivering-video-content-for-safari#Use-MP4-Video-Instead-of-Animated-GIFs)).

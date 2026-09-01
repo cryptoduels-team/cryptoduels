@@ -180,7 +180,7 @@ El bento grid es el layout dominante en landing pages de producto en 2026. 67% d
 Logo walls y testimonials **underperforman en Web3** — son faciles de fakear. Lo que convierte es **actividad on-chain verificable**:
 
 ```tsx
-// src/app/(marketing)/components/live-activity.tsx
+// apps/web/src/landing/LiveActivity.tsx
 import { useDuelEvents } from '@/lobby/hooks/use-duel-events'
 
 export function LiveActivity() {
@@ -223,7 +223,7 @@ Cada item linkea al explorer de Ronin — el visitor verifica con sus propios oj
 ## Feature Grid Pattern — Games Showcase
 
 ```tsx
-// src/app/(marketing)/components/games-showcase.tsx
+// apps/web/src/landing/GamesSection.tsx
 const games = [
   { title: 'Cara o cruz', description: '50/50. VRF decide. Resultado en <3 segundos.' },
   { title: 'Dados', description: 'Cada jugador tira un dado. Numero mas alto gana.' },
@@ -328,13 +328,41 @@ Video hero volviendo pero **NO retarda understanding**.
 |------|-------------|--------------|
 | Loop de juego real | Default — siempre que se pueda | Captura WebM/MP4 del producto |
 | Video AI generado | Concept reels, hero stylized | **Veo 3.1** (audio nativo, 4K 60fps) |
-| GIF/Lottie | Animaciones cortas, decorativas | Lottie para UI motion |
+| Lottie | Animaciones cortas de UI | Lottie para UI motion |
+| Animated GIF | NUNCA — anti-pattern desde 2026-08 | Sustituir por `<video autoplay muted loop playsinline>` ([web.dev](https://web.dev/articles/replace-gifs-with-videos)) |
 
 **IMPORTANTE 2026**: Sora se apagó 2026-04-26. Para video hero AI usar **Veo 3.1** (Google): audio sincronizado, 4K 60fps, 8s clips.
 
 Reglas tecnicas:
 - `<video autoplay muted playsinline loop poster="...">` — poster es CRITICO para LCP
 - Preferir loop corto (4-8s) WebM/MP4. NUNCA bloquear interaccion.
+- Video comprimido es tipicamente mucho mas ligero que un GIF animado equivalente — [web.dev: Replace GIFs with videos](https://web.dev/articles/replace-gifs-with-videos)
+
+### Autoplay y motion accesible (WIG 2026-08 / WCAG 2.2.2)
+
+Endurecido por Vercel Web Interface Guidelines el 2026-08-18 ([commit 51af38a](https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0)):
+
+- **Autoplay solo para loops muteados no-esenciales.** Cualquier otra motion auto-iniciada exige disparo por input del usuario.
+- **Motion autoplay >5s junto a otro contenido exige controles pause/stop/hide** — [WCAG 2.2.2 Pause, Stop, Hide](https://www.w3.org/WAI/WCAG22/Understanding/pause-stop-hide.html). Un video hero de >5s junto al copy del hero NO es compliant sin boton de pausa.
+- **Loops decorativos muteados deben parar bajo `prefers-reduced-motion`.** Aplica tambien al auto-spin decorativo GSAP del hero de CryptoDuels — gatear con `gsap.matchMedia()` en `(prefers-reduced-motion: reduce)`.
+- **Media accesible**: captions/transcripciones/descripciones segun corresponda; controles keyboard-operable; media decorativa oculta a tecnologias de apoyo (`aria-hidden`) — [W3C Accessible Audio & Video](https://www.w3.org/WAI/media/av/).
+- **Gestos**: drag/swipe/pinch/path requieren alternativa tap/click + keyboard salvo que el gesto sea esencial — [WCAG 2.2 Dragging Movements](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html). En la landing CryptoDuels: un carrusel swipe entre los 3 juegos necesita botones anteriores/siguientes operables por teclado.
+
+### Safari: video-as-image en `<picture>` (loops cortos)
+
+Para loops no-esenciales de pocos segundos (micro-demo de moneda en el hero), Safari renderiza un MP4 H.264 dentro de `<picture>` mediante su image pipeline; los demas navegadores caen al still fallback. Gatear el source MP4 con `prefers-reduced-motion`. Usar `<video>` normal cuando se necesiten controles o la animacion conveye informacion esencial. Fuente: [Apple — Delivering video content for Safari](https://developer.apple.com/documentation/webkit/delivering-video-content-for-safari#Use-MP4-Video-Instead-of-Animated-GIFs).
+
+```tsx
+// apps/web/src/landing/HeroLoop.tsx — decorative loop with still fallback
+<picture>
+  <source
+    type="video/mp4"
+    srcSet="/loops/coinflip-h264.mp4"
+    media="(prefers-reduced-motion: no-preference)"
+  />
+  <img src="/loops/coinflip-poster.webp" alt="" width={640} height={480} aria-hidden="true" />
+</picture>
+```
 
 ## Enhanced Routing — Performance Automatico (Nuevo 16.3)
 
@@ -351,7 +379,7 @@ Next.js 16.3 usa Server Components para metadata por defecto: `generateMetadata`
 ### generateMetadata (streaming, no blocking)
 
 ```ts
-// src/app/(marketing)/layout.tsx o page.tsx
+// apps/web/app/layout.tsx o apps/web/app/page.tsx (landing)
 import type { Metadata } from 'next'
 
 export const metadata: Metadata = {
@@ -485,7 +513,7 @@ Google [Optimizing for Generative AI Search](https://developers.google.com/searc
 **robots.ts `other` (16.3 stable):** No es necesario para AI, pero no hace daño si ya lo tienes. Google no lo menciona como factor de ranking.
 
 ```ts
-// src/app/robots.ts
+// apps/web/app/robots.ts
 export default function robots() {
   return {
     rules: {
@@ -501,7 +529,7 @@ export default function robots() {
 
 ## Anti-Patrones (actualizado 2026)
 
-Un solo CTA primario en hero. Wallet connect post-scroll. NUNCA terminologia de casino (apostar, bet, gamble, casino). Loops reales > stock photos. Live activity > logo walls. Headline de outcome, no mecanismo. Forms ≤ 5 campos con validacion en tiempo real. FAQPage visible (no tooltip oculto). No multi-CTA. No filler words. No "Conectar wallet" above fold. Gameplay-first messaging > tokenomics. No `viewport`/`themeColor` directos en metadata (usar `generateViewport()`). Ver: [referencias inline](#anti-patrones)
+Un solo CTA primario en hero. Wallet connect post-scroll. NUNCA terminologia de casino (apostar, bet, gamble, casino). Loops reales > stock photos. Live activity > logo walls. Headline de outcome, no mecanismo. Forms ≤ 5 campos con validacion en tiempo real. FAQPage visible (no tooltip oculto). No multi-CTA. No filler words. No "Conectar wallet" above fold. Gameplay-first messaging > tokenomics. No `viewport`/`themeColor` directos en metadata (usar `generateViewport()`). No animated GIF donde video comprimido es adecuado. No motion autoplay >5s sin controles pause/stop/hide (WCAG 2.2.2). No loop decorativo que ignore `prefers-reduced-motion`. No accion gesture-only sin alternativa tap/click + keyboard. Ver: [referencias inline](#anti-patrones)
 
 ## Conversion Benchmarks (referencia 2024)
 
@@ -530,7 +558,7 @@ CryptoDuels es **gaming + entertainment** — apuntar a 12.3% median, top >18%. 
 
 ## Stack pinning
 
-- Next.js **16.3.3** App Router (Server Components default, `'use client'` solo cuando necesario). Stable confirmado 2026-08-03. Stable: **v16.3.3** (CryptoDuels: `next@^16.3.3`).
+- Next.js **16.3.3** App Router (Server Components default, `'use client'` solo cuando necesario). Stable confirmado 2026-08-03. Stable: **v16.3.3** (CryptoDuels: specifier `next@^16.3.2` en `apps/web/package.json`, resuelto a 16.3.3 en `pnpm-lock.yaml`).
   **Security (16.3.3):** Critical vulnerability fix — planned release 2026-08-26. [Announcement](https://nextjs.org/blog/upcoming-nextjs-security-release-august-2026). Always pin to latest patch.
   **`catchError` (16.3 stable):** New error boundary helper for Server Components — enables recovery via re-fetching instead of full fallback UI. Use for landing sections that can gracefully reload data. [Docs](https://nextjs.org/blog/next-16-3).
   **Breaking 16.3**: `experimental.edgeRuntime` eliminado (Edge runtime deprecated, `proxy.ts` usa `nodejs`). `experimental.dynamicIO` y `experimental.ppr` eliminados → migrar a `cacheComponents: true`. `experimental.useCache` deprecated → migra a `cacheComponents: true`. `prefetchInlining` activado por defecto. `unstable_io` stabilizado (ya no flag). robots.ts: nuevo campo `other` para bots arbitrary (AI crawlers). `cacheComponents: true` and `partialPrefetching: true` declared as future defaults.
@@ -540,8 +568,8 @@ CryptoDuels es **gaming + entertainment** — apuntar a 12.3% median, top >18%. 
 - React 19.2.8 (`react`/`react-dom`+`react-server-dom-turbopack`) — RSC decoding performance (#37087). React Compiler activo via `reactCompiler: true` (stable) — NO useMemo/useCallback manuales. React 19.2 features: View Transitions, `useEffectEvent`, Activity.
 - Tailwind v4.2.4 con `@theme inline` (cero hex literals). v4.2: `font-features-*`, `@container`, `start-*`/`end-*` deprecated. v4.3: `scroll-*`, `zoom-*`, `tab-*`, `@variant` stacked.
 - GSAP **3.15.0** + `@gsap/react` 2.1.2 para landing scrolltelling. Fix 3.15: ScrollTrigger snap callbacks dentro de `useGSAP()` limpian correctamente. Nueva prop: `easeReverse` (reemplaza `yoyoEase`, deprecado).
-- **Framer Motion → `motion`**: package renombrado a `motion`, import `motion/react`. Solo se usa in-app, NUNCA en landing.
-- shadcn/ui customizado con Radix primitives
+- **Framer Motion → `motion`**: package renombrado a `motion`, import `motion/react`. Version actual **13.1.1** (npm latest 2026-09-01; CryptoDuels `motion@^13.1.1`) — la changelog de referencia es **v13**, no v12. Solo se usa in-app, NUNCA en landing. Fuente: [npm registry motion/latest](https://registry.npmjs.org/motion/latest).
+- shadcn/ui customizado con **Radix primitives** (`radix-ui@^1.6.7` en `apps/web/package.json`). shadcn/ui v4 upstream cambio el default de primitives a Base UI (eso es lo que documenta `web-design-guidelines`), pero **este repo fijo Radix** — para CryptoDuels, Radix es la verdad operativa.
 - Serwist 9.5+ para PWA (Service Worker, manifest, installability). CryptoDuels ya integrado (serwist.config.ts + `ServiceWorkerProvider`).
 
-> Verificado: 2026-08-26 — Fuentes: Next.js 16.3.3 stable & changelog, Next.js 16.3 Preview releases, React 19.2 changelog, GSAP 3.15.0 changelog, Motion v12 changelog, Veo 3.1 release, Unbounce Conversion Benchmark 2026, DappRadar Q1 2026, Google AI Optimization Guide, Google Generative AI Search Guide, WCAG Patterns / TestParty, Tailwind 4.2-4.3 changelogs, Web3 Gaming 2026 trends (play-and-earn, AAA quality).
+> Verificado: 2026-09-01 — Fuentes: Next.js 16.3.3 stable & changelog, Next.js 16.3 Preview releases, React 19.2 changelog, GSAP 3.15.0 changelog, Motion v13.1.1 ([npm latest](https://registry.npmjs.org/motion/latest)), Veo 3.1 release, Unbounce Conversion Benchmark 2026, DappRadar Q1 2026, Google AI Optimization Guide, Google Generative AI Search Guide, WCAG Patterns / TestParty, Tailwind 4.2-4.3 changelogs, Web3 Gaming 2026 trends (play-and-earn, AAA quality), Vercel WIG [commit 51af38a](https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0) (2026-08-18).

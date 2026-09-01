@@ -12,18 +12,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch
 metadata:
   author: vercel
   customized_by: cryptoduels-team
-
-
   argument-hint: <file-or-pattern>
-
-
-> Verificado: 2026-08-26 — WCAG 2.2 Recommendation Oct 2023 vigente + ISO/IEC 40500:2025 certifica estandar internacional. 3.3.8 Accessible Authentication verificado (SIWE satisface). ARIA 1.3 ED 10 Aug 2026 — agregado nameFrom + ARIANotifyMixin con Permissions Policy. shadcn v4: Base UI default (reemplaza Radix UI). Tailwind 4.2.4 pinned (exacto, package.json). Vercel WIG actualizado. WCAG 3.0 WD 2026 — sigue siendo WCAG 2.2 AA el standar legal aplicable. Next.js 16: `next lint` ELIMINADO, `middleware` DEPRECATED → `proxy.ts`.
-=======
-last_refresh: 2026-08-26
-  argument-hint: <file-or-pattern>
+last_refresh: 2026-09-01
 ---
 
-> Verificado: 2026-08-25 — WCAG 2.2 Recommendation Oct 2023 vigente, 3.3.8 Accessible Authentication verificado (SIWE satisface, fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). ARIA 1.3 ED 20 Aug 2026 (actualizado desde 10 Aug) — cambios editoriales sin breaking changes. Tailwind 4.2.4 pinned en package.json (exacto, no 4.3.3), nuevas utilities y behavioral changes documentados. v4.2.0 deprecated start-/end-* migration corregido (usar `inset-s-*` / `inset-e-*` NO `inset-inline-*`). Vercel WIG actualizado (scroll-margin-top, input attributes, anti-patterns `user-scalable=no`, deep-linking states). WCAG 3.0 WD 2026 — sigue siendo WCAG 2.2 AA el standard legal aplicable. Next.js 16.3: `next lint` ELIMINADO, `middleware`→`proxy.ts`, `data-scroll-behavior` attribute, `size`/`First Load JS` metrics removidos de build output.
+> Verificado: 2026-09-01 — WCAG 2.2 AA sigue siendo el standard legal aplicable (Recommendation Oct 2023, certificado ISO/IEC 40500:2025); 3.3.8 Accessible Authentication satisfecho por SIWE (fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). WCAG 3.0 WD 2026 — watch-only. ARIA 1.3 ED 20-08-2026 — cambios editoriales sin breaking changes (fuente: https://w3c.github.io/aria/). Tailwind 4.2.4 pinned exacto en package.json; start-/end-* deprecated → `inset-s-*`/`inset-e-*`. Next.js: proyecto resuelve next@16.3.3 (lockfile, spec ^16.3.2); 16.3.4 (31-08-2026) re-habilita AVIF (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4); `next lint` ELIMINADO, `middleware`→`proxy.ts`, `data-scroll-behavior` attribute, `size`/`First Load JS` metrics removidos. Vercel WIG: refresh 18-08-2026 anade guidelines de autoplay, media accesible, video sobre GIF animado y alternativas de gestos; el instalador curl fue removido — nuevo: `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines` (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0). shadcn v4: upstream default Base UI; CryptoDuels permanece en Radix (radix-ui ^1.6.7, apps/web/package.json).
 
 
 ## Context Economy
@@ -39,26 +32,22 @@ last_refresh: 2026-08-26
 
 Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 AA + WIG 2026 deltas). Las reglas core estan inlineadas abajo; para el set completo, hacer WebFetch del source URL.
 
-## Estado de los estandares (2026-08)
+## Estado de los estandares (2026-09)
 
 | Estandar | Version vigente | Status | Que aplicar |
 |----------|----------------|--------|-------------|
 | **WCAG 2.2** | W3C Recommendation 5 October 2023 | Legal AA en EU/USA | OBLIGATORIO — usar como baseline. 9 criterios nuevos (uno eliminado: 4.1.1 Parsing). Certificado como ISO/IEC 40500:2025 (estandar internacional). ISO 40500:2026 esperado late 2026. |
 | **WCAG 3.0** | Working Draft 2026 (174 requirements) | Borrador — final ~2028-2030 | Watch-only, no migrar |
 | **WCAG 2.3** | Working Draft 2026 | Borrador temprano | Monitorear, no migrar |
-
-
-
 | **ARIA 1.3** | Editor's Draft (20 Aug 2026) | ED — no Recommendation | Watch-breaking + new features (nameFrom, ARIANotifyMixin, ver seccion ARIA 1.3 Delta). Actualizado desde 10 Aug: cambios editoriales sin breaking changes. (fuente: https://w3c.github.io/aria/) |
-
-| **Vercel WIG** | Living spec, agent skill (Jan 2026) | Activo | Aplicar todas las reglas |
+| **Vercel WIG** | Living spec, agent skill (Jan 2026; refresh Accessibility & Media 18-08-2026) | Activo | Aplicar todas las reglas. El refresh anade autoplay/media/gestos y remueve el instalador curl → usar `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines`. (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0) |
 | **Apple HIG / Liquid Glass** | iOS 26 (WWDC 2025) | WWDC 2026 anadira intensity slider + dev customization | Inspiracion para web, no estandar |
 | **Material 3 Expressive** | May 2025 (Android 16, QPR1 Sep 2025) | Mostly rolled out Dec 2025 | Conceptos aplicables (motion physics, shape morphing) |
 | **Tailwind CSS** | 4.2.4 (exacto en package.json) | Stable | Behavioral changes: `m-0` generaba `calc(var(--spacing) * 0)`. Deprecated: start-/end- → usar `inset-s-*` / `inset-e-*`. Utilities 4.3+ documentadas para migration planning. (fuente: https://github.com/tailwindlabs/tailwindcss) |
-| **Next.js** | 16.x (App Router, PPR) | Stable — breaking changes desde v15 | Ver seccion "Next.js 16 — cambios relevantes" abajo. |
-| **shadcn/ui** | v4 (Base UI default) | Stable — Radix UI reemplazado por Base UI | Ver seccion "shadcn v4 — Base UI default" abajo. |
+| **Next.js** | 16.x (App Router, PPR) — proyecto resuelve 16.3.3 (lockfile, spec `^16.3.2`); ultimo stable 16.3.4 (31-08-2026) | Stable — breaking changes desde v15 | Ver seccion "Next.js 16 — cambios relevantes" abajo. 16.3.4 re-habilita AVIF en Image Optimization. (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4) |
+| **shadcn/ui** | v4 — upstream default Base UI; CryptoDuels permanece en Radix (`radix-ui ^1.6.7`) | Stable | Ver seccion "shadcn v4 — upstream default Base UI (CryptoDuels: Radix)" abajo. |
 
-## Next.js 16 — cambios relevantes (2026-08)
+## Next.js 16 — cambios relevantes (2026-08/09)
 
 Cambios de breaking que impactan UI review y development workflow.
 
@@ -98,21 +87,22 @@ Estas metricas fueron removidas por ser inexactas en SSR con RSC. Para medir ren
 - `refresh()` - refrescar el client router desde un Server Action. Usar para actualizar counts/badges tras una accion. (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16#refresh)
 - `revalidateTag()` requiere `cacheLife` profile - el single-argument form esta deprecated y produce TS error. Si se necesita expiracion inmediata, usar `updateTag()`. (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16#revalidatetag)
 
-## shadcn v4 - Base UI default (2026-08)
+### Next.js 16.3.4 — AVIF re-habilitado (31-08-2026)
 
-shadcn/ui v4 cambio el default de Radix UI a Base UI para los componentes primitives (dialog, select, dropdown, etc.). Base UI es una alternativa sin licenciamiento de Radix, con API compatible pero implementation diferente.
+v16.3.4 es follow-up de v16.3.3 y **re-habilita AVIF en Image Optimization** (PR #97949), junto con fixes backported (testmode fetch recursion, aliasing `@typescript/typescript6`, crossOrigin en manifests Turbopack). El lockfile del proyecto resuelve **next@16.3.3** (spec `^16.3.2` en apps/web/package.json): hasta el bump a 16.3.4, `next/image` no sirve AVIF. **Impacto en UI review**: si un PR invoca AVIF para imagenes de landing/game art, verificar primero la version resuelta en `pnpm-lock.yaml` y recomendar el bump si aun esta en 16.3.3. (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4)
 
-Impacto en CryptoDuels:
-- Los componentes shadcn existentes mantienen la misma API de props - NO se necesitan cambios en componentes consumers.
-- Pero los internals cambian de Radix a Base UI.
-- Comportamientos que varian:
-  - Focus management: Base UI usa Tabster vs Radix internal focus ring. Verificar que focus-visible siga funcionando igual.
-  - Dialog/overlay: backdrop implementation puede variar (CSS vs portal).
-  - Select/combobox: filtering behavior puede tener diferencias sutiles.
-  - role y aria attributes: Base UI asigna estos automaticamente igual que Radix - verificar que los atributos ARIA que CryptoDuels usa no cambien.
-- Recomendacion: ejecutar react-doctor y qa-visual tras actualizar shadcn v4 para detectar regressions de focus/ARIA.
+## shadcn v4 — upstream default Base UI (CryptoDuels: Radix, 2026-09)
 
-(fuente: https://ui.shadcn.com/docs/migration/v4)
+shadcn/ui v4 cambio el default de Radix UI a Base UI para los componentes primitives **en proyectos nuevos** (dialog, select, dropdown, etc.). Base UI es una alternativa a Radix, con API compatible pero implementation diferente.
+
+**Estado CryptoDuels (evidencia local, apps/web/package.json): `radix-ui ^1.6.7` — el proyecto usa Radix primitives, NO Base UI.** Unificado con `landing-page-patterns` ("shadcn/ui customizado con Radix primitives").
+
+Impacto en UI review:
+- Asumir comportamiento Radix (portal + focus interno) al validar `focus-visible`, focus traps y atributos ARIA en componentes shadcn customizados.
+- Verificar en cada PR que anada componentes UI que el primitive importado siga siendo Radix; traer Base UI requiere decision explicita de arquitectura, no es un bump automatico.
+- Si someday se migra a Base UI, los comportamientos a re-verificar son: focus management (Tabster vs focus ring interno de Radix), backdrop de dialog (CSS vs portal), filtering de select/combobox, y asignacion automatica de role/aria attributes — ejecutar `react-doctor` y `qa-visual` tras la migracion para detectar regressions de focus/ARIA.
+
+(fuente: https://ui.shadcn.com/docs/migration/v4; evidencia local: apps/web/package.json `radix-ui ^1.6.7`)
 
 ## 10 Reglas Core (priority checklist)
 
@@ -252,7 +242,7 @@ Anadir al Pre-Commit Checklist:
 - [ ] `aria-errormessage` compatible con IDREF multi-valued. (ARIA 1.3 ED [1802](https://w3c.github.io/aria/#1802))
 - [ ] `aria-level` entre 1 y 6 si se usa. (ARIA 1.3 ED [1873](https://w3c.github.io/aria/#1873))
 
-## Vercel WIG — reglas adicionales (Jan 2026 agent skill)
+## Vercel WIG — reglas adicionales (Jan 2026 agent skill; refresh Accessibility & Media 18-08-2026)
 
 Mas alla de las 10 core, WIG enfatiza:
 
@@ -265,6 +255,8 @@ Mas alla de las 10 core, WIG enfatiza:
 - **Heading hierarchical `<h1>`–`<h6>`**: jerarquia consecutiva de headings. Skip link obligatorio para main content.
 - **Decorative icons `aria-hidden="true"`**: icons decorativos deben estar ocultos del AT.
 - **`scroll-margin-top` on heading anchors**: para que no queden tapados por sticky headers al navegar a anchor.
+- **Media accesible** (nuevo ago 2026): captions para speech y sonidos significativos, transcripciones para audio-only, descripciones para informacion visual esencial; controles keyboard-operable; media decorativa oculta del AT. (fuente: https://www.w3.org/WAI/media/av/ via commit https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0)
+- **Gestos con alternativa** (nuevo ago 2026): todo drag/swipe/pinch/path debe funcionar tambien con tap/click + keyboard, salvo que el gesto sea esencial. (fuente: https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements.html via commit https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0)
 
 ### Forms
 - **Enter submits**: cuando un text input esta focuseado, Enter submit si es el unico control. Si hay varios, aplica al ultimo.
@@ -294,6 +286,21 @@ Mas alla de las 10 core, WIG enfatiza:
 - **Explicit `width` + `height`** en `<img>` para prevenir CLS.
 - **Below-fold: `loading="lazy"`**.
 - **Above-fold: `priority` o `fetchpriority="high"`**.
+- **AVIF en `next/image`**: re-habilitado en Next.js 16.3.4 — el proyecto resuelve 16.3.3, AVIF no disponible hasta el bump. (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4)
+- **Loops animados como `<video>`, no GIF** — ver seccion "Media, Autoplay y Motion" abajo.
+
+### Media, Autoplay y Motion (WIG refresh ago 2026)
+
+- **Autoplay solo para loops muteados no-esenciales.** Motion con autoplay >5s junto a otro contenido exige controles pause/stop/hide (base: WCAG 2.2.2 Pause, Stop, Hide). (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0)
+- **Loops decorativos muteados deben detenerse bajo `prefers-reduced-motion`.** (fuente: commit 51af38ae arriba)
+- **Video > GIF animado**: preferir `<video autoplay muted loop playsinline>`; el video comprimido suele ser mucho menor que un GIF. Proveer alternativa still y respetar `prefers-reduced-motion`. (fuente: https://web.dev/articles/replace-gifs-with-videos via commit 51af38ae)
+- **Patron Safari (video-as-image)**: para loops cortos no-esenciales, anadir fuente H.264 MP4 dentro de `<picture>` con still fallback — Safari renderiza el video via su image pipeline, otros browsers usan el fallback; gatear la fuente MP4 con `prefers-reduced-motion`. Usar `<video>` cuando se necesiten controles de playback o la animacion convenga informacion esencial. (fuente: https://developer.apple.com/documentation/webkit/delivering-video-content-for-safari via commit 51af38ae)
+
+Aplicacion CryptoDuels:
+- **Landing hero / GSAP scrolltelling**: un video o loop de fondo con autoplay >5s junto al copy necesita boton de pause/stop/hide (icon-only con `aria-label`, Phosphor Light); el loop mutado decorativo debe detenerse con `prefers-reduced-motion` (cross-ref: `gsap-performance`, `gsap-react`).
+- **Resultado de duelo (coin flip/dice)**: la animacion es decorativa — el resultado debe comunicarse por texto + `aria-live` sin esperar al motion, y existir estado visible con `prefers-reduced-motion` activo (cross-ref: `framer-motion-game-animations`).
+- **Assets de juego en landing** (demos animadas de cara o cruz, dados): MP4 `<picture>` con still fallback en vez de GIF animado. Capitalizacion es-ES RAE: "Cara o cruz".
+- **Lobby**: swipe/drag sobre cards de duelo (si se anima a anadir) requiere botones tap equivalentes + operacion keyboard (refuerza WCAG 2.5.7).
 
 ### Navigation & State
 - **URL refleja estado**: filtros, tabs, pagination, panels expandidos en query params (deep-linking).
@@ -352,6 +359,10 @@ Mas alla de las 10 core, WIG enfatiza:
 - **Icon buttons sin `aria-label`**.
 - **Hardcoded date/number formats** — usar `Intl.*`.
 - **`autoFocus` sin justificacion clara**.
+- **Animated GIF when compressed video is suitable** — anti-pattern nuevo WIG (ago 2026). (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0)
+- **Motion autoplay >5s junto a contenido sin controles pause/stop/hide** (WCAG 2.2.2).
+- **Gesture-only action sin alternativa tap/click + keyboard** — anti-pattern nuevo WIG (ago 2026).
+- **Media con controles no operables por keyboard / media decorativa expuesta al AT** (falta `aria-hidden`).
 
 ## INP — Performance signal
 
@@ -407,6 +418,7 @@ Patrones que el AI genera por defecto y que NUNCA deben llegar a PR. Cross-ref: 
 | `nameFrom` invalido | `nameFrom="foo"` o valor no en {author,contents,children,none} | Usar solo valores normativos de ARIA 1.3 |
 | `start-*` / `end-*` | `start-0`, `end-4` (deprecated Tailwind v4.2.0) | `inset-s-0`, `inset-e-4` (shorthand Tailwind v4.3) |
 | `data-scroll-behavior` missing | `smooth` scroll global sin `data-scroll-behavior="smooth"` → Next.js 16 ya no override (scroll instant en navigation perdido) | Agregar `data-scroll-behavior="smooth"` al `<html>` si se desea scroll instant SPA. (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16#scroll-behavior-override) |
+| GIF animado decorativo | `<img src=".../*.gif">` para demos/loops (grande, sin control motion) | `<video autoplay muted loop playsinline>` + still fallback + `prefers-reduced-motion`. (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0) |
 
 ## Tailwind 4.3.x — nuevas utilities y behavioral changes (migration planning)
 
@@ -497,6 +509,10 @@ Ejecutar antes de cada PR que toque UI. Si algún item falla → NO mergear sin 
 - [ ] `middleware.ts` no se usa para logica nueva — preferir `proxy.ts` (Next.js 16 deprecated)
 - [ ] `nameFrom` usa solo valores {author,contents,children,none} si se usa (ARIA 1.3 ED)
 - [ ] Live regions con `role="status"` + `aria-live` no violan Permissions Policy (ARIA 1.3 ARIANotifyMixin)
+- [ ] Autoplay: solo loops muteados no-esenciales; motion >5s junto a contenido tiene control pause/stop/hide (WIG ago 2026)
+- [ ] Loops decorativos muteados se detienen bajo `prefers-reduced-motion`; sin GIFs animados donde video comprimido basta (WIG ago 2026)
+- [ ] Drag/swipe/pinch/path tienen alternativa tap/click + keyboard salvo gesto esencial (WIG ago 2026)
+- [ ] Media informative con captions/transcripcion/descripcion; controles keyboard-operable; media decorativa `aria-hidden` (WIG ago 2026)
 
 ## Guidelines Source (set completo, fresh)
 
@@ -507,9 +523,11 @@ https://raw.githubusercontent.com/vercel-labs/web-interface-guidelines/main/comm
 ```
 
 ```bash
-# Instalable como agent skill (oficial Vercel, desde Jan 2026)
-curl -fsSL https://vercel.com/design/guidelines/install | bash
+# Instalable como agent skill — forma oficial actual (el curl installer fue removido del README el 18-08-2026)
+npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines
 ```
+
+(fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0)
 
 Use WebFetch para obtener las reglas mas recientes.
 
@@ -556,6 +574,7 @@ Adicional a las reglas core, verificar en cada review:
 | **Duel** (durante partida) | Feedback <100ms en cada accion, animations interruptibles, prefers-reduced-motion para coin flip/dice, INP <200ms |
 | **Wallet** (deposit/withdraw) | Form: Enter submit, idempotency key en tx, labels en cada input, USDC formato correcto |
 | **Landing** | Hover NO es descubrimiento (CTAs visibles), copy active voice, numerals para stats, contraste 4.5:1 en hero text |
+| **Landing media / hero** (video, loops GSAP) | Autoplay solo muted no-esencial; >5s requiere pause/stop/hide; `prefers-reduced-motion` detiene loops; MP4 `<picture>` con still fallback en vez de GIF; decorativa `aria-hidden` |
 | **Modals** (Tanto, confirmation) | Focus trap, focus return on close, no obscured focus, escape key cierra |
 
 ## Cross-References

@@ -1,10 +1,12 @@
 # AI search era 2026 — playbook for CryptoDuels
 
-> Verified May 2026 (actualizado 2026-08-04). Sources: Google Search Central, BrightEdge, Pew Research, Anthropic, llmstxt.org, Stackmatix, Seer Interactive, Ahrefs.
+> Verified May 2026 (actualizado 2026-09-01). Sources: Google Search Central, BrightEdge, Pew Research, Anthropic, llmstxt.org, Stackmatix, Seer Interactive, Ahrefs.
 
 ## August 2026 updates
 
-- **Google "Optimizing for generative AI search" guide** updated: [developers.google.com/search/docs/fundamentals/ai-optimization-guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide). Key addition: explicit guidance on structuring content for AI-composed answers (definition-first, entity-rich, factually precise).
+- **Google "Optimizing for generative AI search" guide** updated: [developers.google.com/search/docs/fundamentals/ai-optimization-guide](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide). Key addition: explicit guidance on structuring content for AI-composed answers (definition-first, entity-rich, factually precise). The llms.txt mythbusting note was added to this official page on 2026-06-15 ([updates](https://developers.google.com/search/updates)) — optional/harmless to keep an llms.txt, zero effect on Google Search rankings.
+- **Preferred sources**: custom interactive button documented 2026-08-20, available in AI Overviews and AI Mode in all languages — readers choose which sites to prioritize as AI citation sources ([Google — Preferred sources](https://developers.google.com/search/docs/appearance/preferred-sources)). **CryptoDuels candidate**: landing page; complements the entity-disambiguation strategy (button + `sameAs`/`knowsAbout` = both sides of the citation signal).
+- **Preferred image**: Google uses schema.org `ImageObject` + `og:image` to choose result thumbnails ([Google — Google images](https://developers.google.com/search/docs/appearance/google-images#specify-preferred-image)) — see structured-data-2026.md for the game-page pattern.
 - **Google Search Generative AI reports** launched in Search Console (Jun 2026): [developers.google.com/search/blog/2026/06/gen-ai-performance-reports](https://developers.google.com/search/blog/2026/06/gen-ai-performance-reports). Monitor AI overview appearance rate and source citation for your domain.
 - **Google Platform properties rollout** (Jul 2026): [developers.google.com/search/blog/2026/07/platform-properties-social-video-guide](https://developers.google.com/search/blog/2026/07/platform-properties-social-video-guide). X.com and YouTube content can now be attributed to the platform rather than the individual site source. Not applicable to CryptoDuels.
 
@@ -228,7 +230,7 @@ Skip: agency blogs ranking for "SEO 2026", LinkedIn thought-leader threads, Twit
 2. **Schema**: Organization with `sameAs` (X, Discord, GitHub now; Wikidata + Crunchbase later) + `knowsAbout`
 3. **Per-game pages**: VideoGame schema with `playMode: MultiPlayer`, `numberOfPlayers: 2`, `gamePlatform: ['Web', 'Ronin blockchain']`
 4. **FAQ page**: Implement FAQPage schema for AI extraction (no rich snippet expected)
-5. **llms.txt**: Implement as static route (low effort, forward-compatible)
+5. **llms.txt**: Skip for SEO — Google ignores it ([official AI Optimization Guide note](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#mythbusting)); only add if a product feature (AI tooling) needs it
 6. **AI crawler policy**: Document explicit allow/block decision in `robots.ts` (+ `htmlLimitedBots` config + `robots.ts` "other" field in Next.js 16.3+)
 7. **Tracking**: Weekly manual sampling of brand queries on ChatGPT + Perplexity until volume justifies paid tool
 8. **Search Console**: Monitor "Search Generative AI" report (launched Jun 2026) for AI overview appearance rate and source citation metrics

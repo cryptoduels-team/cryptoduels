@@ -1,6 +1,6 @@
 ﻿---
 name: apple-experience-design
-description: Deep Apple design philosophy applied to web development. Covers motion physics, typography hierarchy, information density, micro-interactions, color/material, Liquid Glass (material system + transparency slider), WWDC26 7 design principles, spatial computing, psychological UX, SF Symbols 7 / icon dynamic properties, and Apple Accessibility 2026 (5 domains, Assistive Access, Voice Control).
+description: Deep Apple design philosophy applied to web development. Covers motion physics, typography hierarchy, information density, micro-interactions, color/material, Liquid Glass (material system + transparency slider), WWDC26 7 design principles, spatial computing, psychological UX, SF Symbols 7 / icon dynamic properties, Apple Accessibility 2026 (5 domains, Assistive Access, Voice Control), native route transitions (Next transitionTypes / ViewTransition), GSAP 3.15 easeReverse, and Phosphor *Icon convention.
 trigger: "cuando diseñes UI premium, animaciones con física o spring, micro-interacciones satisfactorias, o componentes que necesiten sentirse satisfactorios al usar"
 scope: frontend
 auto_invoke:
@@ -13,9 +13,9 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 2.1.0
+  version: 2.2.0
   sources:
-- WWDC26 session 250 "Principles of great design" — 7 design principles (Purpose, Agency, Responsibility, Familiarity, Flexibility, Simplicity, Craft, Delight)
+    - WWDC26 session 250 "Principles of great design" — 7 design principles (Purpose, Agency, Responsibility, Familiarity, Flexibility, Simplicity, Craft, Delight)
     - WWDC26 session 102 "Platforms State of the Union" — Liquid Glass refinements, iOS 27
     - Apple Human Interface Guidelines — Design Principles page (added WWDC26)
     - Apple Developer — Liquid Glass Technology Overview (WWDC26 refinements)
@@ -28,9 +28,15 @@ metadata:
     - WWDC26 "Make your game great with touch" session 358
     - Apple SF Symbols 7 — dynamic icon properties, Icon Composer beta, unified design tokens
     - Apple Accessibility 2026 — 5 domains (Vision, Speech, Mobility, Cognitive, Hearing), Assistive Access, enhanced Voice Control
+    - GSAP 3.15.0 (2026-04-13) — easeReverse (adaptive directional easing), yoyoEase deprecated
+    - Motion+ 2.12.0 (2026-06-09) — curtains / useCurtains reveal transitions (paid motion-plus package)
+    - Motion UI 0.0.2 (2026-08-13) — Toast stack (spring compartido escalado), shadcn registry @motion/*
+    - Next.js Link transitionTypes (desde v16.2.0) + React ViewTransition — transiciones de ruta nativas
+    - @phosphor-icons/react v2.1.8 — exports sin sufijo Icon deprecados
+    - Next.js v16.3.4 (2026-08-31) — AVIF re-habilitado en Image Optimization (#97949)
 ---
 
-> Verificado: 2026-08-26 (v2.1.0: corrected Tailwind → 4.2.4, Motion → v13.1.0; added SF Symbols 7 / icon dynamic properties, Apple Accessibility 2026 5 domains. Score frescura 95/100: Liquid Glass design system fully covered, accessibility additions relevant, no breaking changes)
+> Verificado: 2026-09-01 (v2.2.0: GSAP 3.15 easeReverse para hover asimétrico §4.2; Next transitionTypes + ViewTransition §1.16; Motion+ curtains §1.17; Motion UI toast stack §4.5; Phosphor *Icon suffix obligatorio §0.5; AVIF hero LCP §1.11. Score frescura pre-merge 50/100: breaking changes Phosphor/yoyoEase y features nuevas sin mencionar)
 
 ## Context Economy
 
@@ -184,6 +190,8 @@ animateView(view => {
 
 For landing-page scrolltellings and game-list reveals. In-game UI: stick to `useAnimate`/`AnimatePresence`.
 
+**Hero LCP (landing)**: Next.js v16.3.4 (2026-08-31) re-habilitó AVIF en Image Optimization — servir la imagen hero del landing vía `next/image` con AVIF para mejorar LCP. Fuente: [Next.js v16.3.4 release](https://github.com/vercel/next.js/releases/tag/v16.3.4) (#97949).
+
 ### 1.12 motion.create() — React 19 Component Wrapper (v13.x)
 
 ```tsx
@@ -216,6 +224,32 @@ Fixed: exiting children no longer interleave with entering children. `propagate`
 
 Guarded `window` access in non-browser runtimes. `useScroll` and `window`-dependent features now safe to hydrate on the server.
 
+### 1.16 Native Route Transitions — Next `<Link transitionTypes>` + React `<ViewTransition>`
+
+Desde Next.js v16.2.0, `<Link>` acepta `transitionTypes` para transiciones de ruta nativas del navegador (View Transitions API), combinable con `<ViewTransition>` de React:
+
+```tsx
+import Link from "next/link";
+
+// Route-level continuity: lobby → duel, sin animación JS en el bundle
+<Link href="/duels/duel-42" transitionTypes={["slide-in"]}>
+  Entrar al duelo
+</Link>
+```
+
+Fuente: [Next.js `<Link>` API reference](https://nextjs.org/docs/app/api-reference/components/link).
+
+**CryptoDuels application**:
+- Navegación entre páginas (lobby → duelo → wallet): usar `transitionTypes` nativo primero — implementa "preserve spatial continuity" (§1.4.2) con coste cero de bundle.
+- `layoutId` de Motion queda reservado para shared-element in-page (tarjeta de juego → detalle), no para rutas.
+- Preset de timing para transiciones de página: 300-500ms (§7.3) — el navegador aplica el suyo; si se necesita control fino, `<ViewTransition>` envuelve el segmento.
+
+### 1.17 Curtains — Reveal/Cover Transitions (Motion+ 2.12.0, 2026-06-09)
+
+`curtains` / `useCurtains` en **Motion+** (paquete de pago `motion-plus`): transiciones coreografiadas de revelado y cobertura. Fuente: [Motion changelog](https://motion.dev/changelog).
+
+**CryptoDuels application**: encaja con el reveal de resultado de duelo (Act 2, cobertura → revelado) y el despliegue de la ficha de juego en el lobby. **No es dependencia actual del proyecto**: antes de usarlo pasar por `evaluate-dependency` (licencia de pago contra la política de admisión de deps del repo). En motion gratuito, el equivalente aproximado es `AnimatePresence` con capas de máscara; no comprar una licencia para un solo reveal.
+
 ---
 
 ## 0.5 SF SYMBOLS 7 & ICON DYNAMIC PROPERTIES
@@ -228,11 +262,12 @@ SF Symbols 7 introduces **dynamic icon properties** (Icon Composer beta): icons 
 - **Weight scaling**: system icons adjust weight to match surrounding text hierarchy
 - **Unified token system**: SF Symbols aligns with Apple's design tokens → consistent sizing, stroke-width, visual weight
 
-**CryptoDuels application**:
+**CryptoDuels application** (icon set real del proyecto: `@phosphor-icons/react`, peso Light por convención de repo):
 - Game icons (CoinFlip, Dice, HigherLower): use icons that adapt to dark/light mode automatically
 - Never hardcode icon color — use CSS `color` inheritance so they follow accent rules
 - Icon sizing: match to typographic scale (16px body, 20px section, 24px hero)
 - Prefer outline/variable-weight icons over solid for flexibility
+- **BREAKING (v2.1.8+)**: exports sin sufijo están deprecados — importar siempre con sufijo `Icon` (`import { TrophyIcon, ArrowRightIcon } from "@phosphor-icons/react"`). Fuente: [phosphor-icons/react v2.1.8 release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)
 
 ---
 
@@ -335,6 +370,22 @@ Rules: scale `0.97-0.98`, spring (not duration), press INSTANT (high stiffness),
 
 **Key insight**: hover EXIT slower than ENTER. Fast push, slow settle.
 
+**Desde GSAP 3.15.0 (2026-04-13), esto es una propiedad nativa, no dos reglas**: `easeReverse` define un ease distinto cuando el playhead va hacia atrás en el MISMO tween — easing direccional adaptativo que recalcula desde el punto exacto de inversión (funciona incluso interrumpiendo a mitad). `yoyoEase` queda deprecado (GSAP lo reemplaza internamente por `easeReverse`, retrocompatible).
+
+```ts
+// apps/web landing (GSAP) — hover-in rápido, hover-out lento: un solo tween
+gsap.to(card, {
+  y: -4,
+  duration: 0.15,
+  ease: "power2.out",
+  easeReverse: "power1.inOut", // ease propio al reproducir en reversa (hover-out)
+});
+```
+
+Es un **property a nivel de tween**; en timelines cascadea vía `defaults: { easeReverse: ... }`. Ideal también para toggleable UI (modales, drawers, tooltips) según la propia documentación de GSAP. Fuentes: [GSAP 3.15.0 release](https://github.com/greensock/GSAP/releases/tag/3.15.0) · [GSAP 3.15 blog](https://gsap.com/blog/3-15).
+
+En Motion (in-game UI, donde no hay `easeReverse`): seguir con la regla de dos transiciones (enter/exit separados en `whileHover`). La división de herramientas no cambia: GSAP solo en landing, Motion in-game.
+
 ### 4.3 Shadows & Depth
 
 - Dark mode: use **surface color elevation** (lighter = higher), not shadows
@@ -346,6 +397,12 @@ Rules: scale `0.97-0.98`, spring (not duration), press INSTANT (high stiffness),
 - **Hover**: background + shadow lift — never text color change
 - **Active**: scale 0.97 + shadow decrease
 - **Selected**: accent at 10-20% opacity + accent border
+
+### 4.5 Toast Stack — Feedback en Capa sobre Spring Compartido (Motion UI 0.0.2, 2026-08-13)
+
+Motion UI 0.0.2 añadió "Toast stack": toasts apilados en cascada animados sobre **un único spring compartido** (la pila entera se reacomoda como un cuerpo físico, no toast por toast). Disponible vía registry `@motion/*` de shadcn. Fuente: [Motion changelog](https://motion.dev/changelog).
+
+**CryptoDuels application**: el proyecto notifica con **Sileo** (toasts con spring), no con Motion UI — NO añadir una segunda librería de toasts (YAGNI). El patrón a importar es el comportamiento: cuando se apilan notificaciones de un duelo (tx aprobada → depositada → matchmaking → resultado), que la reacomodación de la pila siga un spring común en la config de Sileo, no animaciones independientes por toast.
 
 ---
 
@@ -439,7 +496,7 @@ Settle:        500ms gentle (return to rest, context appears)
 - [ ] `MotionConfig reducedMotion="user"` at app root (`apps/web/src/app/layout.tsx`)
 - [ ] `MotionConfig` with `isValidProp={isPropValid}` for custom props (Motion 13)
 - [ ] `whileTap` press feedback: scale 0.97, spring
-- [ ] Hover EXIT slower than ENTER
+- [ ] Hover EXIT slower than ENTER (landing GSAP: `easeReverse` en un solo tween, no dos reglas)
 - [ ] Weight-based hierarchy (font-weight, not color)
 - [ ] ONE accent color for ALL interactivity
 - [ ] Section padding min `py-16`
@@ -450,6 +507,9 @@ Settle:        500ms gentle (return to rest, context appears)
 - [ ] `backdrop-filter` only on fixed/sticky (never scroll-list cards)
 - [ ] Text on solid layer, never directly on glass
 - [ ] Icons use `currentColor` inheritance (not hardcoded color)
+- [ ] Phosphor imports con sufijo `*Icon` (sin sufijo = deprecado desde v2.1.8)
 - [ ] Interactive elements ≥ 44px on mobile
 - [ ] Non-color-only state indicators (icons + text + color)
+- [ ] Transiciones de ruta vía `transitionTypes` nativo de Next; `layoutId` solo in-page
+- [ ] Hero del landing servido como AVIF por `next/image` (Next ≥ 16.3.4) para LCP
 

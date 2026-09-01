@@ -14,23 +14,37 @@ rules:
   - id: design-taste-frontend/tailwind-version
     type: version
     target: "package.json"
-    expect: "tailwindcss@^4"
-    description: Tailwind v4 required for @theme inline tokens
+    expect: "tailwindcss@4.2.4"
+    description: "Tailwind v4 required for @theme inline tokens; project pins exact 4.2.4 (never ^) with @tailwindcss/postcss ^4.3.3 — verify before using 4.3-only features (canonicalization, @container-size, scrollbar/zoom/tab utilities)"
     severity: error
 
   - id: design-taste-frontend/motion-version
     type: version
     target: "package.json"
-    expect: "@motion/react"
-    description: Framer Motion rebranded to motion/react — must not use framer-motion import
+    expect: "motion@^13"
+    description: "Framer Motion rebranded to package `motion` (project pins ^13.1.1); import from `motion/react`, never `framer-motion`. Motion 13.0 removed @emotion/is-prop-valid; 13.1.1 fixes AnimatePresence under React 19 StrictMode (https://motion.dev/changelog)"
     severity: error
 
   - id: design-taste-frontend/phosphor-icons-version
     type: version
     target: "package.json"
     expect: "@phosphor-icons/react"
-    description: "@phosphor-icons/react is the required icon library, not lucide-react"
+    description: "@phosphor-icons/react is the required icon library, not lucide-react. Suffix-less component exports (ArrowRight, ShieldCheck) deprecated since v2.1.8 — new code must import the *Icon form (ArrowRightIcon); spec ^2.1.0 resolves to 2.1.10 in pnpm-lock.yaml (https://github.com/phosphor-icons/react/releases/tag/v2.1.8)"
     severity: error
+
+  - id: design-taste-frontend/next-version
+    type: version
+    target: "package.json"
+    expect: "next@^16.2"
+    description: "next >=16.2 required for <Link transitionTypes> native route transitions with React <ViewTransition>; project pins ^16.3.2 (https://nextjs.org/docs/app/api-reference/components/link)"
+    severity: info
+
+  - id: design-taste-frontend/gsap-version
+    type: version
+    target: "package.json"
+    expect: "gsap@^3.15"
+    description: "gsap 3.15.0 adds easeReverse (direction-adaptive easing) and deprecates yoyoEase; project pins ^3.15.0, GSAP usage is landing-only (https://github.com/greensock/GSAP/releases/tag/3.15.0)"
+    severity: info
 
   # --- ANTI-PATTERN rules ---
   - id: design-taste-frontend/no-h-screen
@@ -74,6 +88,20 @@ rules:
     expect: '[\x{1F300}-\x{1F9FF}]'
     description: Emojis banned in code/markup — use Radix, Phosphor, or SVG primitives instead. aria-hidden on decorative icons is correct a11y, not emoji usage.
     severity: warn
+
+  - id: design-taste-frontend/no-yoyo-ease
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "yoyoEase"
+    description: "yoyoEase deprecated in GSAP 3.15.0 — use easeReverse (landing-only GSAP per project convention) (https://github.com/greensock/GSAP/releases/tag/3.15.0)"
+    severity: warn
+
+  - id: design-taste-frontend/no-motion-plus-uninstalled
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "motion-plus"
+    description: "motion-plus (paid) is NOT installed in apps/web — curtains/useCurtains, Carousel, Ticker, Typewriter must not be imported without explicit adoption + dependency-verification step in SKILL.md §2 (https://motion.dev/changelog)"
+    severity: error
 
   # --- PATTERN rules ---
   - id: design-taste-frontend/use-client-isolation

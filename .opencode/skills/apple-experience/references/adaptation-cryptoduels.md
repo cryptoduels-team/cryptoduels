@@ -1,6 +1,8 @@
 # CryptoDuels-Specific Adaptations
 
 > **Motion v12 (2026)**: todos los imports de animación usan `"motion/react"`, no `"framer-motion"`. Actualizar en toda la codebase. `$MotionConfig$` `reducedMotion="user"` en el root del app para política site-wide.
+> **Phosphor (v2.1.8+)**: los exports sin sufijo están deprecados — importar siempre `TrophyIcon`, `MinusIcon`, etc. desde `@phosphor-icons/react` ([release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)). El lockfile actual resuelve 2.1.10, así que la regla ya aplica.
+> **Rutas (Next 16.2+)**: transiciones de página con `<Link transitionTypes={[...]}>` nativo ([docs](https://nextjs.org/docs/app/api-reference/components/link)), no con JS de animación en el bundle.
 > **WWDC 2026**: macOS 26 "Tahoe" renombrado a macOS 27 "Golden Gate". iOS 26 → iOS 27. Liquid Glass refinements con transparencia ajustable.
 > **Motion v12 features**: `visualDuration` para tuning de springs, `restDelta`/`restSpeed` para control de fin de animación, `skipInitialAnimation` para scroll/drag values.
 
@@ -171,7 +173,7 @@ The win should feel EARNED and SATISFYING, not like a casino jackpot:
       animate={{ scale: 1, rotate: 0 }}
       transition={{ ...springPresets.playful, delay: 0.2 }}
     >
-      <Trophy weight="fill" className="text-accent size-16" />
+      <TrophyIcon weight="light" className="text-accent size-16" />
     </motion.div>
 
     {/* Amount won — counts up from 0 */}
@@ -198,7 +200,7 @@ The loss should be acknowledged but NOT punishing:
   <div className="text-center">
     {/* Subtle icon — no dramatic failure imagery */}
     <div className="size-16 rounded-full bg-muted flex items-center justify-center mx-auto">
-      <Minus weight="bold" className="text-text-muted size-8" />
+      <MinusIcon weight="light" className="text-text-muted size-8" />
     </div>
 
     {/* Amount lost — muted, not red */}
@@ -290,8 +292,8 @@ Each level is ~10-15 lightness steps higher. The brain perceives lighter = close
 
 - Tab bar at bottom on mobile (thumb-reachable, Apple pattern)
 - Active tab uses accent color — ALL other tabs are neutral
-- Navigation transitions: slide from right for forward, slide from left for back
-- Spring preset: `smooth` for page transitions, `snappy` for tab switches
+- Navigation transitions: slide from right for forward, slide from left for back — implementar con `<Link transitionTypes={["slide-in"]}>` nativo de Next.js (desde v16.2.0, [docs](https://nextjs.org/docs/app/api-reference/components/link)), no con JS de animación por ruta
+- Spring preset: `smooth` para transiciones animadas in-page (modales, acordeones), `snappy` para tab switches
 
 ### Game Selection Grid
 
