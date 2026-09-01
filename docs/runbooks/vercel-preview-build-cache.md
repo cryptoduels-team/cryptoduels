@@ -75,8 +75,9 @@ via a git push (empty commit is fine: `git commit --allow-empty`).
 - Latest preview `● Ready` and `HTTP 200` on its URL.
 - Build log contains `Done in <n>s using pnpm v<version>` after the corepack
   download, and NO `.tools` syntax error lines.
-- A build WITHOUT the fix still fails (confirms the shim bootstrap is doing
-  the work — do this only once, when first applying the fix).
+- Optional one-time diagnostic (only while first applying the fix): a build
+  with `vercel.json` temporarily removed still fails — confirms the shim
+  bootstrap is doing the work. Restore the file immediately after.
 
 ## Escalation
 

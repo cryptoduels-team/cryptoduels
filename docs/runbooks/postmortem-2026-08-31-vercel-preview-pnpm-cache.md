@@ -20,7 +20,7 @@ stub with a working shim on every build; no dashboard action was needed.
 |---|---|
 | Player funds locked / lost / mis-paid | 0 |
 | Duels affected | 0 |
-| Duration (start → fully mitigated) | 11h55m (first failure ~12:45 UTC → all-clear 00:40 UTC) |
+| Duration (start → fully mitigated) | ~12h (first failure ~12:45 UTC → all-clear 00:40 UTC) |
 | RGPD classification (personal-data breach?) | no |
 | CRA classification (actively exploited vuln?) | no |
 
