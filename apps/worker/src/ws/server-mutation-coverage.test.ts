@@ -14,8 +14,20 @@
  * leave alive (mostly config + close).
  */
 
+import WebSocketClient from 'ws';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { bootWsHarness, type WsHarness } from '../__tests__/factories/ws-test-harness.js';
+import { logger } from '../logger.js';
+import { cancelBotMatch } from '../matchmaking/bot.js';
+import {
+  bootWsHarness,
+  captureUpgradeOutcome,
+  closeAndAwaitServerSide,
+  closeClient,
+  connectAndAuth,
+  openClient,
+  openClientWithServerSide,
+  type WsHarness,
+} from '../__tests__/factories/ws-test-harness.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -26,15 +38,34 @@ vi.mock('../logger.js', () => ({
   },
 }));
 
+vi.mock('../matchmaking/bot.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../matchmaking/bot.js')>();
+  return { ...actual, cancelBotMatch: vi.fn() };
+});
+
+const ADDR = '0x1234567890123456789012345678901234567890' as `0x${string}`;
+const ADDR2 = '0xabababababababababababababababababababab' as `0x${string}`;
+
+/** Log spy helper for the mocked logger. */
+function logCalls(event: string, level: 'info' | 'warn' | 'error' = 'info') {
+  const spy = level === 'info' ? logger.info : level === 'warn' ? logger.warn : logger.error;
+  return vi.mocked(spy).mock.calls.filter((c: unknown[]) => c[0] === event);
+}
+
 describe('WsServer mutation coverage', () => {
   let harness: WsHarness;
 
   beforeEach(async () => {
     harness = await bootWsHarness();
+    vi.mocked(logger.info).mockClear();
+    vi.mocked(logger.warn).mockClear();
+    vi.mocked(logger.error).mockClear();
+    vi.mocked(cancelBotMatch).mockClear();
   });
 
   afterEach(async () => {
     await harness.close();
+    vi.useRealTimers();
   });
 
   describe('WebSocketServer config (kills L37, L38, L39)', () => {
@@ -90,6 +121,292 @@ describe('WsServer mutation coverage', () => {
      */
     it('close() is safe before any connection', async () => {
       await expect(harness.close()).resolves.not.toThrow();
+    });
+  });
+
+  // ─── Stryker campaign round: server.ts survivors (59.86% baseline) ────
+
+  describe('connection lifecycle: pong, auth timeout, message routing', () => {
+    /**
+     * MK-W-6 — L172 BlockStatement / L173 BooleanLiteral on the pong handler:
+     * a pong frame must revive isAlive.
+     */
+    it('pong event marks the socket alive again', async () => {
+      const { client, serverSide } = await openClientWithServerSide(harness);
+      serverSide.isAlive = false;
+      serverSide.emit('pong');
+      expect(serverSide.isAlive).toBe(true);
+      await closeAndAwaitServerSide(client, serverSide);
+    });
+
+    /**
+     * MK-W-7 — L177-L180: the 10s auth timeout must close an unauthenticated
+     * socket with AUTH_FAILED and log the kick. (Kills the callback block,
+     * the !authenticated guard shapes, the warn and the close call.)
+     */
+    it('unauthenticated socket is closed by the auth timeout', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+      const { client, serverSide } = await openClientWithServerSide(harness);
+      const closeSpy = vi.spyOn(serverSide, 'close');
+
+      await vi.advanceTimersByTimeAsync(10_001);
+
+      expect(closeSpy).toHaveBeenCalledWith(4001, 'Auth timeout');
+      expect(logCalls('ws:auth_timeout', 'warn')).toHaveLength(1);
+      closeSpy.mockRestore();
+      serverSide.terminate();
+      await closeClient(client);
+    });
+
+    /**
+     * MK-W-8 — L178 guard flipped shapes: an authenticated socket must
+     * survive the timeout firing (timer still armed, flag stamped).
+     */
+    it('authenticated socket survives the auth timeout firing', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout'] });
+      const { client, serverSide } = await openClientWithServerSide(harness);
+      serverSide.authenticated = true;
+      const closeSpy = vi.spyOn(serverSide, 'close');
+
+      await vi.advanceTimersByTimeAsync(10_001);
+
+      expect(closeSpy).not.toHaveBeenCalled();
+      expect(logCalls('ws:auth_timeout', 'warn')).toHaveLength(0);
+      closeSpy.mockRestore();
+      serverSide.terminate();
+      await closeClient(client);
+    });
+
+    /**
+     * MK-W-9 — L189 registration + L190 guard: unauthenticated garbage on
+     * the wire must run handleAuthMessage, which closes with AUTH_FAILED.
+     * (Kills: listener not registered, guard →true/→false/no-!, handler
+     * block removed — all end up "no 4001 close".)
+     */
+    it('unauthenticated garbage message closes the socket via handleAuthMessage', async () => {
+      const { client, serverSide } = await openClientWithServerSide(harness);
+      const closeSpy = vi.spyOn(serverSide, 'close');
+      client.send('not-json-at-all');
+      await vi.waitFor(() => expect(closeSpy).toHaveBeenCalledWith(4001, 'Authentication failed'));
+      await closeAndAwaitServerSide(client, serverSide);
+    });
+
+    /**
+     * MK-W-10 — L190 → "true": an authenticated client's valid ping must NOT
+     * be routed into the auth handler (which would close it).
+     */
+    it('authenticated ping is routed to handleMessage, not the auth path', async () => {
+      const { client, serverSide } = await connectAndAuth(harness, ADDR);
+      const closeSpy = vi.spyOn(serverSide, 'close');
+      client.send(JSON.stringify({ type: 'ping' }));
+      await new Promise((r) => setTimeout(r, 150));
+      expect(closeSpy).not.toHaveBeenCalled();
+      await closeAndAwaitServerSide(client, serverSide);
+    });
+  });
+
+  describe('close-handler cleanup chain', () => {
+    /**
+     * MK-W-11 — L210-L215: close must cancel an armed reauth interval and a
+     * still-pending auth timeout, clearing both fields (kills →false/Block/
+     * call-removal shapes; the unset-timer enter variants are documented
+     * equivalents).
+     */
+    it('close cancels armed reauth and auth timers', async () => {
+      const { client, serverSide } = await connectAndAuth(harness, ADDR);
+      // Re-arm the auth timeout (connectAndAuth cleared it) and set a reauth tick.
+      serverSide.authTimeout = setTimeout(() => undefined, 10_000);
+      const authTimer = serverSide.authTimeout;
+      serverSide.reauthTimer = setInterval(() => undefined, 60_000);
+      const reauthTimer = serverSide.reauthTimer;
+      const clearT = vi.spyOn(globalThis, 'clearTimeout');
+      const clearI = vi.spyOn(globalThis, 'clearInterval');
+
+      await closeAndAwaitServerSide(client, serverSide);
+
+      expect(clearT).toHaveBeenCalledWith(authTimer);
+      expect(clearI).toHaveBeenCalledWith(reauthTimer);
+      expect(serverSide.authTimeout).toBeUndefined();
+      expect(serverSide.reauthTimer).toBeUndefined();
+      clearT.mockRestore();
+      clearI.mockRestore();
+    });
+
+    /**
+     * MK-W-12 — L248/L251/L252: a disconnect while queued must cancel the
+     * pending bot match for that exact tier+game (kills the if-block and the
+     * removed||queueInfo shapes that skip the call).
+     */
+    it('disconnect while queued cancels the bot match for the queue tier+game', async () => {
+      const { client, serverSide } = await connectAndAuth(harness, ADDR);
+      await harness.deps.matchmaking.addPlayer(ADDR, 1, 0);
+
+      await closeAndAwaitServerSide(client, serverSide);
+
+      expect(cancelBotMatch).toHaveBeenCalledWith(1, 0);
+      expect(logCalls('ws:close_cancel_bot_error', 'error')).toHaveLength(0);
+    });
+
+    /**
+     * MK-W-13 — L248 → "true": disconnect while NOT queued must not touch the
+     * bot matcher nor fabricate an error log from a null queueInfo.
+     */
+    it('disconnect without a queue entry never calls the bot matcher', async () => {
+      const { client, serverSide } = await connectAndAuth(harness, ADDR2);
+      await closeAndAwaitServerSide(client, serverSide);
+      expect(cancelBotMatch).not.toHaveBeenCalled();
+      expect(logCalls('ws:close_cancel_bot_error', 'error')).toHaveLength(0);
+    });
+
+    /**
+     * MK-W-14 — L248 LogicalOperator → "||": with removePlayer true but a
+     * null queueInfo the real && guard skips cancelBotMatch; the mutant
+     * enters and crashes into the error log.
+     */
+    it('queued-true with null queue info still skips the bot cancel', async () => {
+      Object.assign(harness.deps, {
+        matchmaking: {
+          getPlayerQueueInfo: async () => null,
+          removePlayer: async () => true,
+          addPlayer: async () => ({ success: true, position: 1 }),
+        },
+      });
+      const { client, serverSide } = await connectAndAuth(harness, ADDR);
+      await closeAndAwaitServerSide(client, serverSide);
+      expect(cancelBotMatch).not.toHaveBeenCalled();
+      expect(logCalls('ws:close_cancel_bot_error', 'error')).toHaveLength(0);
+    });
+
+    /**
+     * MK-W-15 — L252: a throwing cancelBotMatch must be caught and logged,
+     * never crash the close chain.
+     */
+    it('a throwing bot cancel is caught and logged', async () => {
+      vi.mocked(cancelBotMatch).mockImplementationOnce(() => {
+        throw new Error('bot boom');
+      });
+      const { client, serverSide } = await connectAndAuth(harness, ADDR);
+      await harness.deps.matchmaking.addPlayer(ADDR, 1, 0);
+      await closeAndAwaitServerSide(client, serverSide);
+      expect(logCalls('ws:close_cancel_bot_error', 'error')).toHaveLength(1);
+    });
+
+    /**
+     * MK-W-16 — L259-L267: rejection of removePlayer and of
+     * getPlayerQueueInfo must each land in their own error log.
+     */
+    it('queue cleanup rejections are individually logged', async () => {
+      Object.assign(harness.deps, {
+        matchmaking: {
+          getPlayerQueueInfo: async () => {
+            throw new Error('info boom');
+          },
+          removePlayer: async () => {
+            throw new Error('remove boom');
+          },
+        },
+      });
+      const { client, serverSide } = await connectAndAuth(harness, ADDR);
+      await closeAndAwaitServerSide(client, serverSide);
+      expect(logCalls('ws:close_queue_info_error', 'error')).toHaveLength(1);
+    });
+
+    it('removePlayer rejection logs the remove error', async () => {
+      Object.assign(harness.deps, {
+        matchmaking: {
+          getPlayerQueueInfo: async () => ({ tierId: 1, gameType: 0 }),
+          removePlayer: async () => {
+            throw new Error('remove boom');
+          },
+        },
+      });
+      const { client, serverSide } = await connectAndAuth(harness, ADDR);
+      await closeAndAwaitServerSide(client, serverSide);
+      expect(logCalls('ws:close_remove_player_error', 'error')).toHaveLength(1);
+    });
+
+    /**
+     * MK-W-17 — L270 optional chain + L274 serializer: with no playerMutex
+     * the close chain must proceed to the serializer disconnect; with one,
+     * cleanup runs; a rejecting cleanup is caught + logged without eating
+     * the serializer cleanup.
+     */
+    it('mutex is optional and never blocks serializer cleanup', async () => {
+      const disconnectSpy = vi.fn();
+      Object.assign(harness.deps, { messageSerializer: { disconnect: disconnectSpy } });
+      const a = await connectAndAuth(harness, ADDR);
+      await closeAndAwaitServerSide(a.client, a.serverSide);
+      expect(disconnectSpy).toHaveBeenCalledWith(ADDR);
+
+      const cleanupSpy = vi.fn(async () => undefined);
+      const h2 = await bootWsHarness();
+      try {
+        Object.assign(h2.deps, {
+          playerMutex: { cleanup: cleanupSpy },
+          messageSerializer: { disconnect: vi.fn() },
+        });
+        const b = await connectAndAuth(h2, ADDR);
+        await closeAndAwaitServerSide(b.client, b.serverSide);
+        expect(cleanupSpy).toHaveBeenCalled();
+      } finally {
+        await h2.close();
+      }
+
+      const h3 = await bootWsHarness();
+      try {
+        const serializer = vi.fn();
+        Object.assign(h3.deps, {
+          playerMutex: {
+            cleanup: async () => {
+              throw new Error('mutex boom');
+            },
+          },
+          messageSerializer: { disconnect: serializer },
+        });
+        const c = await connectAndAuth(h3, ADDR);
+        await closeAndAwaitServerSide(c.client, c.serverSide);
+        expect(logCalls('ws:close_mutex_cleanup_error', 'error')).toHaveLength(1);
+        expect(serializer).toHaveBeenCalled();
+      } finally {
+        await h3.close();
+      }
+    });
+  });
+
+  describe('upgrade guard behavior', () => {
+    /**
+     * MK-W-18 — disallowed origin must receive an explicit HTTP 403 response
+     * (kills L95 socket.write removal: a bare destroy yields no status).
+     */
+    it('disallowed origin gets a 403 status on the upgrade', async () => {
+      const client = new WebSocketClient(`ws://127.0.0.1:${harness.port}`, {
+        origin: 'http://evil.test',
+      });
+      const outcome = await captureUpgradeOutcome(client);
+      expect(outcome.statusCode).toBe(403);
+    });
+
+    /**
+     * MK-W-19 — L118 decrementSlot → "true": with three live same-IP
+     * connections, one close must decrement 3→2 (keeping the bucket), not
+     * delete it — the fourth slot is still consumed and the fifth rejected.
+     */
+    it('close with multiple same-IP connections keeps the remaining count', async () => {
+      const c1 = await openClient(harness.port);
+      const c2 = await openClient(harness.port);
+      const c3 = await openClient(harness.port);
+      await closeClient(c1);
+      await new Promise((r) => setImmediate(r));
+
+      const c4 = await openClient(harness.port); // allowed: count 2 → 3
+      const prospect = new WebSocketClient(`ws://127.0.0.1:${harness.port}`, {
+        origin: 'http://allowed.test',
+      });
+      const outcome = await captureUpgradeOutcome(prospect);
+      expect(outcome.statusCode).toBe(429); // count 3 — mutant deletes the key and lets it pass
+      await closeClient(c2);
+      await closeClient(c3);
+      await closeClient(c4);
     });
   });
 });
