@@ -213,8 +213,14 @@ describe('WsServer mutation coverage', () => {
     it('authenticated ping is routed to handleMessage, not the auth path', async () => {
       const { client, serverSide } = await connectAndAuth(harness, ADDR);
       const closeSpy = vi.spyOn(serverSide, 'close');
+      const received: string[] = [];
+      client.on('message', (data: Buffer) => received.push(data.toString()));
       client.send(JSON.stringify({ type: 'ping' }));
-      await new Promise((r) => setTimeout(r, 150));
+      // Wire contract: handleMessage routes ping → pong (removing the
+      // handleMessage call or its .catch chain yields no pong / a closed sock).
+      await vi.waitFor(() =>
+        expect(received.some((m) => m.includes('"pong"'))).toBe(true),
+      );
       expect(closeSpy).not.toHaveBeenCalled();
       await closeAndAwaitServerSide(client, serverSide);
     });
@@ -363,7 +369,7 @@ describe('WsServer mutation coverage', () => {
         await bare.close();
       }
 
-      const cleanupSpy = vi.fn(async () => undefined);
+      const cleanupSpy = vi.fn(); // returns undefined: the ?. before .catch must tolerate it
       const h2 = await bootWsHarness();
       try {
         const mutexSerializer = vi.fn();
@@ -374,8 +380,8 @@ describe('WsServer mutation coverage', () => {
         const b = await connectAndAuth(h2, ADDR);
         await closeAndAwaitServerSide(b.client, b.serverSide);
         expect(cleanupSpy).toHaveBeenCalled();
-        // A crash between cleanup and serializer dispatch (the second ?.
-        // removal on the mutex chain) would skip the serializer cleanup.
+        // A crash between cleanup and serializer dispatch (removing the ?.
+        // before .catch on a non-Promise cleanup) would skip serializer cleanup.
         expect(mutexSerializer).toHaveBeenCalled();
       } finally {
         await h2.close();
