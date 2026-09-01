@@ -74,11 +74,11 @@ function createNotifyPendingStep(deps: SagaDeps, match: MatchResult): SagaStep<D
           type: 'match:pending',
           payload: { gameType: ctx.gameType, tier: ctx.tierId },
         });
-      } catch (err) {
+      }
+      // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
+      catch (err) {
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
-        logger.warn('saga:notify:pending_failed', {
-          player1: ctx.player1, player2: ctx.player2, error: errorMsg(err),
-        });
+        logger.warn('saga:notify:pending_failed', { player1: ctx.player1, player2: ctx.player2, error: errorMsg(err) });
       }
     },
   };
@@ -131,12 +131,11 @@ function createOnReceiptSuccessStep(deps: SagaDeps, match: MatchResult): SagaSte
       if (ctx.txHash && deps.onReceiptSuccess) {
         try {
           await deps.onReceiptSuccess(ctx.txHash);
-        } catch (onErr) {
+        }
+        // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
+        catch (onErr) {
           // Stryker disable next-line CallExpression: log line; removal alters no behavior
-          logger.error('saga:on_receipt_success:failed', {
-            player1: ctx.player1, player2: ctx.player2, txHash: ctx.txHash,
-            error: errorMsg(onErr), note: 'EventProcessor fallback will catch up',
-          });
+          logger.error('saga:on_receipt_success:failed', { player1: ctx.player1, player2: ctx.player2, txHash: ctx.txHash, error: errorMsg(onErr), note: 'EventProcessor fallback will catch up' });
         }
       }
     },
@@ -200,7 +199,9 @@ async function checkReceiptBeforeCompensate(
         player: player2, error: 'receipt_check_failed_trust_chain',
         step: 'createDuel_receipt_unavailable', txHash,
       });
-    } catch (busErr) {
+    }
+    // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
+    catch (busErr) {
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.warn('saga:bus:escalation_failed', { error: errorMsg(busErr) });
     }

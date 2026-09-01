@@ -228,7 +228,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     if (results?.some(([err]) => err !== null)) {
       logger.error('mm:remove_player_pipeline_error', {
         address: addr,
-        // Stryker disable next-line OptionalChaining: equivalent — reached only when results is non-null (the some-check above gates it)
+        // Stryker disable next-line OptionalChaining,MethodExpression: equivalent — reached only when results is non-null (the some-check above gates it); dropping filter/map only reshapes the error-string array inside this log payload
       errors: results?.filter(([err]) => err).map(([err]) => String(err)),
       });
       return false;
