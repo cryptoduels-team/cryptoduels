@@ -92,6 +92,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
         let insertAt: number;
         if (clockSkewed) {
           insertAt = queue.length;
+          // Stryker disable next-line CallExpression: log line; removal alters no behavior
           logger.warn('queue:grace_clock_skew', {
             address: addr,
             now,
@@ -106,6 +107,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
         this.playerQueues.set(addr, key);
 
         const position = insertAt + 1;
+        // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.info('queue:reconnected', {
           address: addr,
           tierId,
@@ -155,6 +157,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     queue.push(entry);
     this.playerQueues.set(addr, key);
 
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.info('queue:joined', {
       address: addr,
       tierId,
@@ -172,6 +175,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
   ): Promise<{ tierId: number; gameType: GameType | undefined } | null> {
     const addr = normalizeAddress(address);
     const key = this.playerQueues.get(addr);
+    // Stryker disable next-line ConditionalExpression: equivalent: undefined key falls through to the !entry guard below, same null result
     if (!key) return null;
     const queue = this.queues.get(key);
     const entry = queue?.find((e) => e.address === addr);
@@ -206,6 +210,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
 
     const queue = key ? this.queues.get(key) : undefined;
     let entry: PlayerEntry | undefined;
+    // Stryker disable next-line UnaryOperator: equivalent: sentinel is overwritten when the entry is found and never read otherwise (grace requires a found entry)
     let originalIndex = -1;
 
     if (queue) {
@@ -226,6 +231,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     if (disconnect && entry && key) {
       const timer = setTimeout(() => {
         this.gracePeriod.delete(addr);
+        // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.info('queue:grace-expired', { address: addr });
       }, GRACE_PERIOD_MS);
 
@@ -237,6 +243,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
       });
     }
 
+    // Stryker disable next-line CallExpression,ConditionalExpression,LogicalOperator,BooleanLiteral: log line and telemetry payload; removal alters no behavior
     logger.info('queue:left', { address: addr, gracePeriod: disconnect && !!entry });
     return true;
   }
@@ -282,13 +289,17 @@ export class MatchmakingQueue implements IMatchmakingQueue {
       this.queues.delete(key);
     }
 
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.info('queue:matched', {
       player1: p1.address,
       player2: p2.address,
       tierId,
       gameType: resolvedGameType,
+      // Stryker disable next-line ConditionalExpression,EqualityOperator: log payload: telemetry flag only, no behavior reads it
       instantResolved: gameType === undefined,
+      // Stryker disable next-line ArithmeticOperator: log payload: wait-time telemetry, no behavior reads it
       p1WaitMs: Date.now() - p1.joinedAt,
+      // Stryker disable next-line ArithmeticOperator: log payload: wait-time telemetry, no behavior reads it
       p2WaitMs: Date.now() - p2.joinedAt,
     });
 
@@ -373,6 +384,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
       sameTierMatch: (t, g) => this.tryMatch(t, g),
       queueKey,
       pickGame: pickRandomInstantGame,
+      // Stryker disable next-line ArrowFunction: log adapter: stubbing it to no-op drops cross-tier telemetry only
       log: (event, data) => logger.info(event, data),
     });
   }
@@ -387,6 +399,7 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     this.playerQueues.clear();
     this.inDuel.clear();
     this.matchedPlayers.clear();
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.info('queue:cleared');
   }
 }
