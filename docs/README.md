@@ -78,6 +78,8 @@ producto/operación).
 | [runbooks/mass-cancel.md](runbooks/mass-cancel.md) | Mass cancel / incidente sistémico | 2026-08-31 |
 | [runbooks/bot-consent-flip.md](runbooks/bot-consent-flip.md) | Consent flip de bots | 2026-08-04 |
 | [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | Setup QA Saigon/Railway | 2026-08-24 |
+| [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | Cache build de Vercel envenenada (stub pnpm) | 2026-09-01 |
+| [runbooks/postmortem-2026-08-31-vercel-preview-pnpm-cache.md](runbooks/postmortem-2026-08-31-vercel-preview-pnpm-cache.md) | Postmortem previews Vercel caídos | 2026-09-01 |
 | [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | Plantilla de postmortem | 2026-08-31 |
 
 ## Templates — `docs/templates/`
