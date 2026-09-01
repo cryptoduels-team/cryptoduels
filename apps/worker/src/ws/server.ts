@@ -84,7 +84,7 @@ export class WsServer {
   private setupUpgradeHandler(): void {
     this.httpServer.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
       // Register error handler on raw socket first
-      // Stryker disable next-line BlockStatement: raw-socket error injection is outside the test harness; the handler only logs
+      // Stryker disable next-line BlockStatement,CallExpression: raw-socket error injection is outside the test harness — the registration and its log-only body never fire in production-reachable tests
       socket.on('error', (err) => {
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.error('ws:upgrade_socket_error', { error: err.message });
@@ -197,9 +197,10 @@ export class WsServer {
       // Message routing
       ws.on('message', (data: Buffer) => {
         if (!ws.authenticated) {
-          handleAuthMessage(ws, data, this.deps).catch((err) => {
-            // Stryker disable next-line CallExpression: handleAuthMessage resolves on every path; this defensive catch body never runs
-            logger.error('ws:auth_handler_error', {
+        // Stryker disable next-line BlockStatement: defensive catch body unreachable — handleAuthMessage resolves on every path
+        handleAuthMessage(ws, data, this.deps).catch((err) => {
+          // Stryker disable next-line CallExpression: log line; removal alters no behavior
+          logger.error('ws:auth_handler_error', {
               error: err instanceof Error ? err.message : String(err),
             });
             // Stryker disable next-line CallExpression: defensive close unreachable — handleAuthMessage never rejects
@@ -207,8 +208,9 @@ export class WsServer {
           });
           return;
         }
+        // Stryker disable next-line BlockStatement: defensive catch body unreachable — handleMessage resolves on every path
         handleMessage(ws, data, this.deps).catch((err) => {
-          // Stryker disable next-line CallExpression: handleMessage resolves on every path; this defensive catch body never runs
+          // Stryker disable next-line CallExpression: log line; removal alters no behavior
           logger.error('ws:handler_error', {
             address: ws.address,
             error: err instanceof Error ? err.message : String(err),

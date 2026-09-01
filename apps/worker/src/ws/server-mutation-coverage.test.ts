@@ -140,6 +140,21 @@ describe('WsServer mutation coverage', () => {
     });
 
     /**
+     * MK-W-22 — L173/L175: the connection error listener must log the socket
+     * error with the authenticated address (never crash the server).
+     */
+    it('socket error events are logged with the bound address, not thrown', async () => {
+      const { client, serverSide } = await connectAndAuth(harness, ADDR);
+      expect(() => serverSide.emit('error', new Error('socket x'))).not.toThrow();
+      const errs = logCalls('ws:socket_error', 'error');
+      expect(errs).toHaveLength(1);
+      expect(errs[0][1]).toEqual(
+        expect.objectContaining({ address: ADDR, error: 'socket x' }),
+      );
+      await closeAndAwaitServerSide(client, serverSide);
+    });
+
+    /**
      * MK-W-7 — L177-L180: the 10s auth timeout must close an unauthenticated
      * socket with AUTH_FAILED and log the kick. (Kills the callback block,
      * the !authenticated guard shapes, the warn and the close call.)
@@ -351,13 +366,17 @@ describe('WsServer mutation coverage', () => {
       const cleanupSpy = vi.fn(async () => undefined);
       const h2 = await bootWsHarness();
       try {
+        const mutexSerializer = vi.fn();
         Object.assign(h2.deps, {
           playerMutex: { cleanup: cleanupSpy },
-          messageSerializer: { disconnect: vi.fn() },
+          messageSerializer: { disconnect: mutexSerializer },
         });
         const b = await connectAndAuth(h2, ADDR);
         await closeAndAwaitServerSide(b.client, b.serverSide);
         expect(cleanupSpy).toHaveBeenCalled();
+        // A crash between cleanup and serializer dispatch (the second ?.
+        // removal on the mutex chain) would skip the serializer cleanup.
+        expect(mutexSerializer).toHaveBeenCalled();
       } finally {
         await h2.close();
       }
