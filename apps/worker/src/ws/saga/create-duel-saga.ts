@@ -157,11 +157,8 @@ async function checkReceiptBeforeCompensate(
 ): Promise<boolean> {
   if (!txHash || !deps.receiptCheck) return false;
 
-  // Stryker disable next-line CallExpression: log line; removal alters no behavior
-  logger.info('saga:receipt-check', {
-    // Stryker disable next-line BooleanLiteral: log payload: telemetry flags only
-    hasTxHash: true, txHash, hasReceiptCheck: true,
-  });
+  // Stryker disable next-line CallExpression,BooleanLiteral: log line and telemetry flags; removal alters no behavior
+  logger.info('saga:receipt-check', { hasTxHash: true, txHash, hasReceiptCheck: true });
 
   try {
     const result = await deps.receiptCheck(txHash);
@@ -320,11 +317,8 @@ export async function createDuelSaga(
   const txHash = deps.duelCreator.txHash;
   // Stryker disable next-line ConditionalExpression,BlockStatement: guards a log-only warn; flipping it changes telemetry only
   if (txHash) {
-    // Stryker disable next-line CallExpression: log line; removal alters no behavior
-    logger.warn('saga:duel:timeout_possible_success', {
-      // Stryker disable next-line LogicalOperator: log payload: telemetry fallback never read
-      player1, player2, txHash, error: ctx.error ?? 'unknown',
-    });
+    // Stryker disable next-line CallExpression,LogicalOperator: log line and telemetry fallback; removal alters no behavior
+    logger.warn('saga:duel:timeout_possible_success', { player1, player2, txHash, error: ctx.error ?? 'unknown' });
   }
 
   // Trust-chain: check receipt before compensating
