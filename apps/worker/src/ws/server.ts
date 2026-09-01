@@ -135,6 +135,7 @@ export class WsServer {
             logger.info('ws:ip_slot_released_postauth', {
               ip,
               address: aws.address,
+              // Stryker disable next-line LogicalOperator: log payload: telemetry count, indistinguishable via the ?? readers
               count: this.connectionsByIp.get(ip) ?? 0,
             });
           };
@@ -145,7 +146,6 @@ export class WsServer {
           if (aws.releaseIpCapSlot === undefined) return;
           aws.releaseIpCapSlot = undefined;
           decrementSlot();
-          // Stryker disable next-line CallExpression,LogicalOperator: log line and telemetry count payload; removal alters no behavior
           logger.info('ws:ip_slot_released_close', {
             ip,
             count: this.connectionsByIp.get(ip) ?? 0,

@@ -338,6 +338,16 @@ describe('WsServer mutation coverage', () => {
       await closeAndAwaitServerSide(a.client, a.serverSide);
       expect(disconnectSpy).toHaveBeenCalledWith(ADDR);
 
+      // No mutex AND no serializer: every optional chain must skip silently
+      // (kills the messageSerializer?.disconnect chain-removal crash shapes).
+      const bare = await bootWsHarness();
+      try {
+        const b = await connectAndAuth(bare, ADDR);
+        await expect(closeAndAwaitServerSide(b.client, b.serverSide)).resolves.not.toThrow();
+      } finally {
+        await bare.close();
+      }
+
       const cleanupSpy = vi.fn(async () => undefined);
       const h2 = await bootWsHarness();
       try {
@@ -370,6 +380,72 @@ describe('WsServer mutation coverage', () => {
       } finally {
         await h3.close();
       }
+    });
+  });
+
+  describe('ip-cap slot release/idempotency guards', () => {
+    /**
+     * MK-W-20 — L131 releaseIpCapSlot guard → "false": release must be
+     * one-shot — a second call must NOT decrement again (the counter would
+     * silently under-serve the shared-IP budget).
+     */
+    it('releaseIpCapSlot is idempotent (second call does not decrement)', async () => {
+      const { client: c1, serverSide } = await openClientWithServerSide(harness); // count 1
+      const c2 = await openClient(harness.port); // 2
+      const c3 = await openClient(harness.port); // 3
+
+      // Call through a SAVED reference: the one-shot guard lives INSIDE the
+      // closure, so a property re-read would bypass it trivially.
+      const release = serverSide.releaseIpCapSlot;
+      if (!release) throw new Error('release slot closure missing');
+      release(); // 3 → 2
+      release(); // guarded no-op (mutant →false: 2 → 1)
+      await new Promise((r) => setImmediate(r));
+
+      const c4 = await openClient(harness.port); // real: 2 → 3 (mutant: 1 → 2)
+      const prospect = new WebSocketClient(`ws://127.0.0.1:${harness.port}`, {
+        origin: 'http://allowed.test',
+      });
+      const outcome = await captureUpgradeOutcome(prospect);
+      expect(outcome.statusCode).toBe(429); // mutant frees a phantom slot → no 429
+      await closeClient(c1);
+      await closeClient(c2);
+      await closeClient(c3);
+      await closeClient(c4);
+      serverSide.terminate();
+    });
+
+    /**
+     * MK-W-21 — L145 close guard → "false": after auth success already
+     * released the slot, close must not decrement a second time. Also pins
+     * the close-release log payload counter (a ?? reader, never undefined).
+     */
+    it('close after a manual release does not double-decrement', async () => {
+      const c1 = await connectAndAuth(harness, ADDR);
+      const c2 = await openClient(harness.port);
+      const c3 = await openClient(harness.port);
+      c1.serverSide.releaseIpCapSlot?.(); // count 3 → 2
+      await closeAndAwaitServerSide(c1.client, c1.serverSide); // guard: no 2nd decrement
+
+      const d1 = await openClient(harness.port); // 3
+      const prospect = new WebSocketClient(`ws://127.0.0.1:${harness.port}`, {
+        origin: 'http://allowed.test',
+      });
+      const outcome = await captureUpgradeOutcome(prospect);
+      expect(outcome.statusCode).toBe(429); // mutant: count 1 → d2 accepted → no 429 here
+      await closeClient(c2);
+      await closeClient(c3);
+      await closeClient(d1);
+      // The last of the three closes deletes the counter, so a released log
+      // is guaranteed whose payload reads `get(ip) ?? 0` after deletion:
+      // real emits 0 (number), the `&& 0` payload mutant emits undefined.
+      await vi.waitFor(() => {
+        const logs = logCalls('ws:ip_slot_released_close');
+        expect(logs.length).toBeGreaterThanOrEqual(3);
+        for (const entry of logs) {
+          expect((entry[1] as { count?: number }).count).toBeTypeOf('number');
+        }
+      });
     });
   });
 
