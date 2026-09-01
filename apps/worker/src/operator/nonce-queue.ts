@@ -84,6 +84,7 @@ export class NonceQueue {
   }
 
   private async processNext(): Promise<void> {
+    // Stryker disable next-line ConditionalExpression: equivalent — forcing the empty test to false still returns via the !item guard when the shift comes up empty; processing-first callers are unaffected
     if (this.processing || this.queue.length === 0) return;
     this.processing = true;
 
