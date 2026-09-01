@@ -184,3 +184,72 @@ describe('analyzeFile — edge cases', () => {
     assert.equal(issues.length, 0);
   });
 });
+
+describe('analyzeFile — unconditional skip (skip-unconditional)', () => {
+  it('flags bare it.skip with a string-literal first argument', () => {
+    const src = `it.skip('AT.3 — no orphaned timer after timeout', async () => {});`;
+    const issues = analyzeFile(src, PATH);
+    assert.equal(issues.length, 1);
+    assert.equal(issues[0].severity, 'fail');
+    assert.equal(issues[0].code, 'skip-unconditional');
+  });
+
+  it('flags bare test.skip with a string-literal first argument', () => {
+    const src = `test.skip('PL.2 — name', () => {});`;
+    const issues = analyzeFile(src, PATH);
+    assert.equal(issues.length, 1);
+    assert.equal(issues[0].code, 'skip-unconditional');
+  });
+
+  it('flags it.skip with a template-literal first argument', () => {
+    const src = 'it.skip(`SO.4 — name`, () => {});';
+    const issues = analyzeFile(src, PATH);
+    assert.equal(issues.length, 1);
+    assert.equal(issues[0].code, 'skip-unconditional');
+  });
+
+  it('does NOT flag conditional test.skip with a non-literal condition', () => {
+    const src = `test.skip(!ready, 'reason');`;
+    const issues = analyzeFile(src, PATH);
+    assert.equal(issues.length, 0);
+  });
+
+  it('does NOT flag test.skip(false, ...) — documented no-op, not a permanent skip', () => {
+    const src = `test.skip(false, 'never actually skips');`;
+    const issues = analyzeFile(src, PATH);
+    assert.equal(issues.length, 0);
+  });
+
+  it('keeps skip-true-missing-marker for test.skip(true, ...) without colliding with skip-unconditional', () => {
+    const src = `test.skip(true, 'temporarily disabled');`;
+    const issues = analyzeFile(src, PATH);
+    assert.equal(issues.length, 1);
+    assert.equal(issues[0].code, 'skip-true-missing-marker');
+    assert.ok(!issues.some((issue) => issue.code === 'skip-unconditional'));
+  });
+
+  it('does NOT flag it.skip cited inside a line comment', () => {
+    const src = `// later: it.skip('x', fn)`;
+    const issues = analyzeFile(src, PATH);
+    assert.equal(issues.length, 0);
+  });
+
+  it('does NOT flag it.skip cited inside a string literal', () => {
+    const src = `const note = 'use it.skip(...) carefully';`;
+    const issues = analyzeFile(src, PATH);
+    assert.equal(issues.length, 0);
+  });
+
+  it('reports the correct line number for an unconditional skip in a multi-line file', () => {
+    const src = [
+      "describe('payments', () => {",
+      '  // re-enable after the refund saga lands',
+      "  it.skip('AT.9 — refunds on cancel', async () => {});",
+      '});',
+    ].join('\n');
+    const issues = analyzeFile(src, PATH);
+    assert.equal(issues.length, 1);
+    assert.equal(issues[0].code, 'skip-unconditional');
+    assert.equal(issues[0].line, 3);
+  });
+});
