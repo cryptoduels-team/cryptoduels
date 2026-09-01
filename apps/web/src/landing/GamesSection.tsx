@@ -8,6 +8,7 @@ import {
   Timer,
 } from '@phosphor-icons/react/dist/ssr';
 import type { ReactNode } from 'react';
+import { ScrollReveal } from '@/landing/ScrollReveal';
 import { cn } from '@/shared/lib/cn';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
@@ -112,7 +113,11 @@ export function GamesSection() {
         </div>
 
         {/* Zig-zag cards */}
-        <div className="flex flex-col gap-4">
+        <ScrollReveal
+          className="flex flex-col gap-4"
+          staggerSelector=".game-card-item"
+          stagger={0.2}
+        >
           <GameCard
             align="left"
             icon={<Lightning size={22} weight="light" aria-hidden="true" />}
@@ -140,7 +145,7 @@ export function GamesSection() {
             duration="Próximamente"
             comingSoon
           />
-        </div>
+        </ScrollReveal>
       </div>
     </section>
   );
