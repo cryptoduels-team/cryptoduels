@@ -4,7 +4,7 @@
   "packageManager": "pnpm",
   "testRunner": "vitest",
   "reporters": ["html", "clear-text", "progress"],
-  "coverageAnalysis": "off",
+  "coverageAnalysis": "perTest",
   "mutate": [
     "src/matchmaking/queue.ts",
     "src/matchmaking/redis-queue.ts",
