@@ -619,6 +619,42 @@ describe('EventProcessor mutation coverage', () => {
     }, 60_000);
   });
 
+  // ─── L142: catch normalization for non-Error throws ─────────────────
+
+  describe('catch normalization for non-Error throws (L142)', () => {
+    /**
+     * MK-P-41 — L142 ConditionalExpression `err instanceof Error` → "true"
+     * would log `err.message` (undefined for a string) instead of String(err).
+     * Pins the contract the L44 Stryker-disable note asserts: a non-Error
+     * throw from a handler boundary never rethrows out of processLogs, and the
+     * failure telemetry carries the stringified thrown value.
+     */
+    it('non-Error thrown value is stringified into process_log_failed telemetry without rethrowing', async () => {
+      const ctx = createTestContext();
+      // notifyPlayers is the WS-send boundary the instant-game routing calls
+      // last (after the command handler completes), so the throw escapes into
+      // processLogs' catch instead of any handler-level inner catch.
+      vi.mocked(ctx.sessions.notifyPlayers).mockImplementation(() => {
+        throw 'boom-string';
+      });
+      const { logger } = await import('../logger.js');
+      vi.mocked(logger.error).mockClear();
+
+      const log = makeLog('DuelCreated', duelArgs(11n, COIN_FLIP));
+
+      await expect(ctx.processor.processLogs([log])).resolves.toBeUndefined();
+
+      expect(logger.error).toHaveBeenCalledWith(
+        'events:process_log_failed',
+        expect.objectContaining({
+          txHash: TX_HASH,
+          logIndex: 0,
+          error: 'boom-string',
+        }),
+      );
+    });
+  });
+
   beforeEach(async () => {
     const { wideLogger } = await import('../infra/wide-logger.js');
     vi.mocked(wideLogger.balanceChanged).mockClear();
