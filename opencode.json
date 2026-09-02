@@ -44,64 +44,64 @@
   },
   "agent": {
     "general": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "explore": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "sdd-apply": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "sdd-archive": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "sdd-design": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "sdd-explore": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "sdd-init": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "sdd-onboard": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "sdd-propose": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "sdd-spec": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "sdd-tasks": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "sdd-verify": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "review-risk": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "review-readability": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "review-reliability": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "review-resilience": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "review-refuter": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "jd-judge-a": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "jd-judge-b": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     },
     "jd-fix-agent": {
-      "model": "nan/qwen3.8-flash"
+      "model": "nan/mimo-v2.5"
     }
   },
   "plugin": ["./.opencode/plugins/hooks-bridge/index.ts"],
