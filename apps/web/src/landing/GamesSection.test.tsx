@@ -2,10 +2,40 @@
  * GamesSection tests — zig-zag layout of 3 GameCards: instant games, Chess, Pong.
  * Covers section header, all 3 cards present, "Próximamente" badge on coming-soon
  * cards, MiniGameBadges (Cara o cruz / Dados / Mayor/menor), and durations.
+ *
+ * GamesSection renders its cards through ScrollReveal (GSAP). Real GSAP would
+ * apply autoAlpha:0 to the cards on mount, hiding them from accessibility
+ * queries — so the GSAP boundary is neutralized with the repo's established
+ * mock convention (see ScrollReveal.test.tsx). The stagger wiring itself is
+ * asserted in stagger-orchestration.test.tsx.
  */
 
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+const { fromToSpy } = vi.hoisted(() => ({
+  fromToSpy: vi.fn(),
+}));
+
+vi.mock('@gsap/react', async () => {
+  const React = await vi.importActual<typeof import('react')>('react');
+  return {
+    useGSAP: (fn: () => void) => {
+      React.useEffect(() => {
+        fn();
+      }, []);
+    },
+  };
+});
+vi.mock('gsap', () => ({
+  default: {
+    registerPlugin: vi.fn(),
+    fromTo: fromToSpy,
+    utils: { toArray: () => [] },
+  },
+}));
+vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
+
 import { GamesSection } from '@/landing/GamesSection';
 
 describe('GamesSection — header', () => {

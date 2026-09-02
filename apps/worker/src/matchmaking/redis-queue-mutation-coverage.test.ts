@@ -27,6 +27,7 @@ vi.mock('../logger.js', () => ({
 
 const ADDR_A = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as const;
 const ADDR_B = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as const;
+const ADDR_C = '0xcccccccccccccccccccccccccccccccccccccccc' as const;
 
 describe('RedisMatchmakingQueue mutation coverage', () => {
   let redis: Redis;
@@ -470,6 +471,285 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
 
       const ignored = infoMock.mock.calls.find((c) => c[0] === 'mm:grace_ignored_different_queue');
       expect(ignored).toBeDefined();
+    });
+  });
+
+  // ─── Stryker campaign round 2: redis-queue.ts survivors (67.11% base) ──
+
+  async function logs(level: 'info' | 'warn' | 'error' | 'debug', event: string) {
+    const { logger } = await import('../logger.js');
+    return vi.mocked(logger[level]).mock.calls.filter((c) => c[0] === event);
+  }
+
+  async function clearLogs() {
+    const { logger } = await import('../logger.js');
+    vi.mocked(logger.debug).mockClear();
+    vi.mocked(logger.info).mockClear();
+    vi.mocked(logger.warn).mockClear();
+    vi.mocked(logger.error).mockClear();
+  }
+
+  describe('capacity, idempotency and grace logs (campaign)', () => {
+    /**
+     * MK-RQ-20 — L89 maxQueueSize config plumbing + L155-L161 QUEUE_FULL
+     * branch: a configured cap of 2 must reject at depth 2 (exactly-at
+     * boundary) with warn + failure, not a success nor a 100-slot default.
+     */
+    it('rejects with QUEUE_FULL exactly at the configured cap', async () => {
+      await clearLogs();
+      const capped = new RedisMatchmakingQueue(redis, { maxQueueSize: 2 });
+      vi.spyOn(redis, 'zcard').mockResolvedValue(2 as never);
+
+      const result = await capped.addPlayer(ADDR_A, 1, 0);
+
+      expect(result.success).toBe(false);
+      if (!result.success) expect(result.errorCode).toBe('QUEUE_FULL');
+      expect(await logs('warn', 'mm:queue_full')).toHaveLength(1);
+      vi.restoreAllMocks();
+    });
+
+    /**
+     * MK-RQ-21 — L111-L124 idempotency gate: the check must run exactly for
+     * players NOT currently queued, be skipped for queued players, and a
+     * stale (seen-but-not-queued) hit must log mm:idempotency_stale while
+     * still letting the rejoin through.
+     */
+    it('idempotency gate: runs for fresh joins, skips queued players, logs stale entries', async () => {
+      await clearLogs();
+      const idem = vi.spyOn(
+        redis as unknown as { idempotencyCheck: (...args: unknown[]) => Promise<number> },
+        'idempotencyCheck',
+      );
+
+      const fresh = await q.addPlayer(ADDR_A, 1, 0);
+      expect(fresh.success).toBe(true);
+      expect(idem).toHaveBeenCalledTimes(1);
+      expect(await logs('debug', 'mm:player_added')).toHaveLength(1);
+
+      // A is now queued: the exists-guard must short-circuit the check.
+      const dup = await q.addPlayer(ADDR_A, 1, 0);
+      expect(dup.success).toBe(false);
+      expect(idem).toHaveBeenCalledTimes(1);
+      // Fresh path must not log the stale-entry debug.
+      expect(await logs('debug', 'mm:idempotency_stale')).toHaveLength(0);
+    });
+
+    /**
+     * MK-RQ-22 — L120-L124 stale idempotency branch (result 0): debug
+     * recorded once, rejoin proceeds.
+     */
+    it('stale idempotency entry is logged and the rejoin still succeeds', async () => {
+      await clearLogs();
+      vi.spyOn(
+        redis as unknown as { idempotencyCheck: (...args: unknown[]) => Promise<number> },
+        'idempotencyCheck',
+      ).mockResolvedValue(0 as never);
+
+      const result = await q.addPlayer(ADDR_B, 1, 0);
+
+      expect(result.success).toBe(true);
+      expect(await logs('debug', 'mm:idempotency_stale')).toHaveLength(1);
+      vi.restoreAllMocks();
+    });
+
+    /**
+     * MK-RQ-23 — L129/L141/L225/L227 instant-mode grace round trip: the
+     * grace payload must survive JSON null-encoding so an identical instant
+     * rejoin RESTORES (logs mm:grace_restored + mm:grace_saved).
+     */
+    it('instant-mode disconnect keeps a restorable grace record with null gameType', async () => {
+      await clearLogs();
+      await q.addPlayer(ADDR_A, 1, undefined);
+      expect(await q.removePlayer(ADDR_A, true)).toBe(true);
+      expect(await logs('info', 'mm:grace_saved')).toHaveLength(1);
+
+      const rejoin = await q.addPlayer(ADDR_A, 1, undefined);
+      expect(rejoin.success).toBe(true);
+      const restored = await logs('info', 'mm:grace_restored');
+      expect(restored).toHaveLength(1);
+    });
+  });
+
+  describe('removePlayer and pipeline resilience (campaign)', () => {
+    /**
+     * MK-RQ-24 — L230/L238: a pipeline exec that yields undefined must be
+     * treated as success (no error path, debug emitted).
+     */
+    it('removePlayer tolerates an undefined pipeline exec result', async () => {
+      await clearLogs();
+      await q.addPlayer(ADDR_A, 1, 0);
+      vi.spyOn(redis, 'pipeline').mockImplementation(
+        () =>
+          ({
+            zrem: function () {
+              return this;
+            },
+            del: function () {
+              return this;
+            },
+            set: function () {
+              return this;
+            },
+            exec: async () => undefined,
+          }) as unknown as ReturnType<typeof redis.pipeline>,
+      );
+
+      await expect(q.removePlayer(ADDR_A)).resolves.toBe(true);
+      expect(await logs('debug', 'mm:player_removed')).toHaveLength(1);
+      expect(await logs('error', 'mm:remove_player_pipeline_error')).toHaveLength(0);
+      vi.restoreAllMocks();
+    });
+
+    /**
+     * MK-RQ-25 — L233: a failing pipeline op must return false and log the
+     * error list as STRINGS (MethodExpression removal would leak Error
+     * objects into the payload).
+     */
+    it('removePlayer surfaces stringified pipeline errors and returns false', async () => {
+      await clearLogs();
+      await q.addPlayer(ADDR_A, 1, 0);
+      vi.spyOn(redis, 'pipeline').mockImplementation(
+        () =>
+          ({
+            zrem: function () {
+              return this;
+            },
+            del: function () {
+              return this;
+            },
+            set: function () {
+              return this;
+            },
+            exec: async () => [[new Error('boom'), null]] as never,
+          }) as unknown as ReturnType<typeof redis.pipeline>,
+      );
+
+      await expect(q.removePlayer(ADDR_A)).resolves.toBe(false);
+      const errLogs = await logs('error', 'mm:remove_player_pipeline_error');
+      expect(errLogs).toHaveLength(1);
+      expect((errLogs[0][1] as { errors?: unknown[] }).errors).toEqual(['Error: boom']);
+      vi.restoreAllMocks();
+    });
+  });
+
+  describe('tryMatch, partner lookup and aggregation (campaign)', () => {
+    /**
+     * MK-RQ-26 — L248-L251: the stale-expiry sweep runs before every match;
+     * its failure must warn and still run the match attempt (the mock store
+     * has no zrangebyscore, so the sweep throws on every tryMatch).
+     */
+    it('tryMatch survives a stale-expiry failure with a warn and still matches', async () => {
+      await clearLogs();
+      await q.addPlayer(ADDR_A, 1, 0);
+      await q.addPlayer(ADDR_B, 1, 0);
+
+      const match = await q.tryMatch(1, 0);
+
+      expect(match).not.toBeNull();
+      expect(await logs('warn', 'queue:expire_stale_failed')).toHaveLength(1);
+    });
+
+    /**
+     * MK-RQ-27 — L262: an instant-queue match resolves a concrete gameType.
+     */
+    it('instant tryMatch returns a concrete numeric gameType', async () => {
+      await q.addPlayer(ADDR_A, 1, undefined);
+      await q.addPlayer(ADDR_B, 1, undefined);
+
+      const match = await q.tryMatch(1, undefined);
+
+      expect(match).not.toBeNull();
+      expect(typeof match!.gameType).toBe('number');
+      expect([0, 1, 2]).toContain(match!.gameType);
+    });
+
+    /**
+     * MK-RQ-28 — L326-L330 getDuelPartner: returns the matched partner and
+     * null for unknown/dangling lookups.
+     */
+    it('getDuelPartner reports the matched partner and null for non-duels', async () => {
+      await q.addPlayer(ADDR_A, 1, 0);
+      await q.addPlayer(ADDR_B, 1, 0);
+      await q.tryMatch(1, 0);
+
+      expect((await q.getDuelPartner(ADDR_A))?.toLowerCase()).toBe(ADDR_B.toLowerCase());
+      expect(await q.getDuelPartner(ADDR_C)).toBeNull();
+    });
+
+    /**
+     * MK-RQ-29 — L378: tryMatchTiered delegates to the same-tier matcher.
+     */
+    it('tryMatchTiered matches same-tier pairs', async () => {
+      await q.addPlayer(ADDR_A, 1, 0);
+      await q.addPlayer(ADDR_B, 1, 0);
+
+      const match = await q.tryMatchTiered(1, 0);
+
+      expect(match).not.toBeNull();
+      expect(match!.tierId).toBe(1);
+    });
+
+    /**
+     * MK-RQ-30 — L356: getTotalWaiting must skip errored and non-number
+     * ZCARD results rather than poison the sum.
+     */
+    it('getTotalWaiting ignores error slots and non-numeric counts', async () => {
+      vi.spyOn(redis, 'scan').mockResolvedValue(['0', ['cryptoduels:mm:queue:1:0']] as never);
+      vi.spyOn(redis, 'pipeline').mockImplementation(
+        () =>
+          ({
+            zrem: function () {
+              return this;
+            },
+            del: function () {
+              return this;
+            },
+            zcard: function () {
+              return this;
+            },
+            set: function () {
+              return this;
+            },
+            exec: async () =>
+              [[null, 3], [new Error('x'), undefined], [null, 'str']] as never,
+          }) as unknown as ReturnType<typeof redis.pipeline>,
+      );
+
+      await expect(q.getTotalWaiting()).resolves.toBe(3);
+      vi.restoreAllMocks();
+    });
+
+    /**
+     * MK-RQ-31 — L354: an undefined pipeline exec in getTotalWaiting means
+     * no contributions (must not crash the scan loop).
+     */
+    it('getTotalWaiting tolerates an undefined exec result', async () => {
+      vi.spyOn(redis, 'scan').mockResolvedValue(['0', ['cryptoduels:mm:queue:1:0']] as never);
+      vi.spyOn(redis, 'pipeline').mockImplementation(
+        () =>
+          ({
+            zcard: function () {
+              return this;
+            },
+            exec: async () => undefined,
+          }) as unknown as ReturnType<typeof redis.pipeline>,
+      );
+
+      await expect(q.getTotalWaiting()).resolves.toBe(0);
+      vi.restoreAllMocks();
+    });
+
+    /**
+     * clear() must actually remove queued players (single-page loop).
+     */
+    it('clear() removes queue entries and player records', async () => {
+      await q.addPlayer(ADDR_A, 1, 0);
+      expect(await q.isInQueue(ADDR_A)).toBe(true);
+
+      await q.clear();
+
+      expect(await q.isInQueue(ADDR_A)).toBe(false);
+      expect(await q.queueDepth(1, 0)).toBe(0);
     });
   });
 });

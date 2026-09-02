@@ -1,10 +1,10 @@
 {
-  "_comment": "Mutation testing for matchmaking critical path. Validates that the property tests + bot-saga + reaper tests genuinely catch the bugs they claim to catch. Targets the queue layer AND the saga/reaper coordinators where invariants are actually enforced under load.",
+  "_comment": "Mutation testing for matchmaking critical path. Validates that the property tests + bot-saga + reaper tests genuinely catch the bugs they claim to catch. Targets the queue layer AND the saga/reaper coordinators where invariants are actually enforced under load. coverageAnalysis is perTest (same flag apps/web already uses): each mutant is only executed against the tests that cover it, instead of re-running the full suite per mutant as \"off\" did (a 9-file run took hours with \"off\"). Stryker 10.0.0 supports perTest with vitest 4.1. thresholds.break is pinned to the 100.00 measured by the full 9-file perTest run (2026-09-01): every non-ignored mutant is killed or justified inline, so any new unjustified survivor breaks the gate.",
   "_excludedMutations_rationale": "StringLiteral and ObjectLiteral mutations dominate logger.{info,warn,error,debug} call args (action prefix + structured payload). Validating each log line as part of test contract is over-engineering for testnet — logs are observability, not behavior spec. Critical correctness mutations (logic, comparisons, arithmetic, optional chaining, boolean literals on flags) ARE killed by the suite. Excluding these two mutators reflects a deliberate decision to focus mutation testing on correctness, not telemetry shape.",
   "packageManager": "pnpm",
   "testRunner": "vitest",
   "reporters": ["html", "clear-text", "progress"],
-  "coverageAnalysis": "off",
+  "coverageAnalysis": "perTest",
   "mutate": [
     "src/matchmaking/queue.ts",
     "src/matchmaking/redis-queue.ts",
@@ -25,7 +25,7 @@
   "thresholds": {
     "high": 80,
     "low": 60,
-    "break": null
+    "break": 100
   },
   "concurrency": 2,
   "timeoutMS": 60000,

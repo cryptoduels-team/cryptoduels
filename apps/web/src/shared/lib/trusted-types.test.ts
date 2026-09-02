@@ -12,8 +12,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initTrustedTypes } from './trusted-types';
 
+/** Handler shape submitted to window.trustedTypes.createPolicy('default', ...). */
+interface PolicyHandlers {
+  createHTML: (input: string) => string;
+  createScriptURL: (url: string) => string;
+}
+
 /** Capture the policy object passed to window.trustedTypes.createPolicy. */
-let capturedPolicy: Record<string, Function> | null = null;
+let capturedPolicy: PolicyHandlers | null = null;
 
 function ensureTrustedTypesMock() {
   // jsdom lacks the real Trusted Types API. Install a minimal stand-in that
@@ -22,7 +28,10 @@ function ensureTrustedTypesMock() {
     Object.defineProperty(window, 'trustedTypes', {
       configurable: true,
       writable: true,
-      value: { createPolicy: () => undefined },
+      value: {
+        createPolicy: () => undefined,
+        defaultPolicy: null as TrustedTypePolicy | null,
+      },
     });
   }
 }
@@ -31,8 +40,10 @@ beforeEach(() => {
   capturedPolicy = null;
   ensureTrustedTypesMock();
   const factory = window.trustedTypes as unknown as {
-    createPolicy: (name: string, policy: Record<string, Function>) => unknown;
+    createPolicy: (name: string, policy: PolicyHandlers) => unknown;
+    defaultPolicy: TrustedTypePolicy | null;
   };
+  factory.defaultPolicy = null;
   vi.spyOn(factory, 'createPolicy').mockImplementation((_name, policy) => {
     capturedPolicy = policy;
     return policy;
@@ -76,5 +87,26 @@ describe('initTrustedTypes', () => {
     expect(typeof apply).toBe('function');
     const html = '<div>contenido</div>';
     expect(apply(html)).toBe(html);
+  });
+
+  it('TT-5 — does not re-create the default policy when one already exists', () => {
+    // React StrictMode double-mounts effects in dev, and the CSP directive
+    // lists allowed policy names WITHOUT 'allow-duplicates' — a second
+    // createPolicy('default', ...) is blocked and logs a console error.
+    // The initializer must treat an existing default policy as done.
+    const factory = window.trustedTypes as unknown as {
+      createPolicy: (name: string, policy: PolicyHandlers) => unknown;
+      defaultPolicy: TrustedTypePolicy | null;
+    };
+    factory.defaultPolicy = { name: 'default' } as unknown as TrustedTypePolicy;
+
+    initTrustedTypes();
+
+    expect(vi.mocked(factory.createPolicy)).not.toHaveBeenCalled();
+  });
+
+  it('TT-6 — still creates the policy when no default policy exists yet', () => {
+    initTrustedTypes();
+    expect(capturedPolicy).not.toBeNull();
   });
 });

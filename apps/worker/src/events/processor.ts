@@ -38,8 +38,11 @@ const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
 
 /** Validate and convert a raw bigint/number to a typed GameType. */
 function toGameType(raw: number | bigint): GameType {
+  // Stryker disable next-line ConditionalExpression,EqualityOperator: equivalent — uint8 gameType always decodes to a number via viem, so the bigint coercion branch is unreachable from event processing
   const n = typeof raw === 'bigint' ? Number(raw) : raw;
-  if (!VALID_GAME_TYPES.has(n)) throw new Error(`Unknown gameType: ${n}`);
+  const isKnown = VALID_GAME_TYPES.has(n);
+  // Stryker disable next-line CallExpression: equivalent — processLog's catch stringifies a non-Error throw into the same telemetry path, so the Error value is unobservable
+  if (!isKnown) throw new Error(`Unknown gameType: ${n}`);
   return n as GameType;
 }
 
@@ -84,13 +87,16 @@ export class EventProcessor {
     await Promise.allSettled(
       uniqueTxHashes.map(async (txHash) => {
         try {
+          // Stryker disable next-line OptionalChaining: equivalent — the `if (!this.publicClient) return` guard above proves publicClient set, so ?. never short-circuits here
           const receipt = await this.publicClient?.getTransactionReceipt({ hash: txHash });
           receiptStatus.set(txHash, receipt?.status === 'success');
-        } catch {
+        }
+        catch {
           // @security Receipt check failure is non-fatal — process the event
           // defensively. The worst case is processing a reverted event, which
           // is bounded by idempotent handlers (same end state on replay).
           logger.warn('events:receipt_check_failed', { txHash });
+          // Stryker disable next-line CallExpression: equivalent — with no set(true) the map simply lacks the key, and processLogs skips only on has && !get, so the event is processed either way
           receiptStatus.set(txHash, true); // assume success, process defensively
         }
       }),
@@ -149,8 +155,8 @@ export class EventProcessor {
     if (this.processedEvents.size > MAX_PROCESSED_EVENTS) {
       const entries = Array.from(this.processedEvents);
       const evictCount = entries.length - MAX_PROCESSED_EVENTS / 2;
-      for (let i = 0; i < evictCount; i++) {
-        this.processedEvents.delete(entries[i]);
+      for (const stale of entries.slice(0, evictCount)) {
+        this.processedEvents.delete(stale);
       }
     }
 
@@ -203,7 +209,11 @@ export class EventProcessor {
   private async handleDuelCreated(args: DuelCreatedArgs, log: Log): Promise<void> {
     await handleDuelCreated(
       args,
-      { txHash: log.transactionHash ?? '', logIndex: log.logIndex ?? 0 },
+      {
+        txHash: log.transactionHash ?? '',
+        // Stryker disable next-line LogicalOperator: equivalent — ctx.logIndex is declared by the command context but never read downstream, so the ?? fallback is unobservable
+        logIndex: log.logIndex ?? 0,
+      },
       {
         duelState: this.duelState,
         sessions: this.sessions,
@@ -254,7 +264,11 @@ export class EventProcessor {
   private async handleDuelResolved(args: DuelResolvedArgs, log: Log): Promise<void> {
     await handleDuelResolved(
       args,
-      { txHash: log.transactionHash ?? '', logIndex: log.logIndex ?? 0 },
+      {
+        txHash: log.transactionHash ?? '',
+        // Stryker disable next-line LogicalOperator: equivalent — ctx.logIndex is declared by the command context but never read downstream, so the ?? fallback is unobservable
+        logIndex: log.logIndex ?? 0,
+      },
       {
         duelState: this.duelState,
         sessions: this.sessions,
@@ -270,7 +284,11 @@ export class EventProcessor {
   private async handleDuelCancelled(args: DuelCancelledArgs, log: Log): Promise<void> {
     await handleDuelCancelled(
       args,
-      { txHash: log.transactionHash ?? '', logIndex: log.logIndex ?? 0 },
+      {
+        txHash: log.transactionHash ?? '',
+        // Stryker disable next-line LogicalOperator: equivalent — ctx.logIndex is declared by the command context but never read downstream, so the ?? fallback is unobservable
+        logIndex: log.logIndex ?? 0,
+      },
       {
         duelState: this.duelState,
         sessions: this.sessions,

@@ -103,25 +103,19 @@ describe('Item 4 — getContractEvents with strict: true', () => {
 // ── Item 5: Recovery hard timeout (120s) ─────────────────────────────
 
 describe('Item 5 — replayMissedEvents hard timeout (120_000ms)', () => {
-  // Coverage note (E.3): real timers or a different mock strategy would be needed to simulate
-  // a hanging getBlockNumber that triggers the 120s hard timeout. The implementation
-  // is verified by code inspection: listener.ts lines 228-240 have the setTimeout.
-  it.skip('E.3 — replay timeout calls process.exit(1)', async () => {
+  // The 120s watchdog lives in replayMissedEvents (listener.ts ~190). The
+  // replay reads the head block via getBlockNumberSafe → client.getBlock, so
+  // that is the call made to hang past the watchdog under fake timers.
+  it('E.3 — replay timeout calls process.exit(1)', async () => {
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => null) as never);
 
     const { EventListener } = await import('../events/listener.js');
-    // Client whose getBlockNumber resolves after 130s (fake time) — 120s timeout fires first
+    // getBlock resolves after 130s of fake time — the 120s watchdog fires first.
     const slowClient = {
-      getBlockNumber: vi
-        .fn()
-        .mockImplementation(
-          () => new Promise((resolve) => setTimeout(() => resolve(BigInt(100)), 130_000)),
-        ),
-      getBlock: vi
-        .fn()
-        .mockImplementation(
-          () => new Promise((resolve) => setTimeout(() => resolve({ number: 100n }), 130_000)),
-        ),
+      getBlockNumber: vi.fn().mockResolvedValue(100n),
+      getBlock: vi.fn().mockImplementation(
+        () =>
+          new Promise((resolve) => setTimeout(() => resolve({ number: 100n }), 130_000))),
       getContractEvents: vi.fn().mockResolvedValue([]),
       watchContractEvent: vi.fn(),
     } as unknown as PublicClient;
@@ -129,22 +123,33 @@ describe('Item 5 — replayMissedEvents hard timeout (120_000ms)', () => {
     const cfg = {
       vaultAddress: '0x1234' as `0x${string}`,
       vaultDeployBlock: '1',
-      eventsPollIntervalMs: 999_999,
+      eventsPollIntervalMs: 999_999, // long interval — polling must not tick during test
     };
 
     const listener = new EventListener(slowClient, null, cfg as never, async () => {});
 
+    // Fake timers must be installed BEFORE start(): the watchdog and the
+    // hanging getBlock both register on the fake clock.
     vi.useFakeTimers();
     const startPromise = listener.start(1n);
-    // Advance past 120s — the hard timeout should fire
-    await vi.advanceTimersByTimeAsync(121_000);
-    try {
-      await startPromise;
-    } catch {
-      // may reject
-    }
+    // Advance ≥130s: the watchdog fires at 120s (exit mocked → execution
+    // continues), then the hanging getBlock resolves so the replay completes
+    // and start() returns — no promise dangles into the leak detector.
+    // (The old 121s advance left the replay pending and hung the file.)
+    await vi.advanceTimersByTimeAsync(130_000);
+    await startPromise;
 
     expect(exitSpy).toHaveBeenCalledWith(1);
+    expect(loggerMock.error).toHaveBeenCalledWith(
+      'events:replay_timeout',
+      expect.objectContaining({ action: 'hard_exit' }),
+    );
+
+    // After the replay, start() scheduled the 999_999ms polling timer —
+    // stop() must clear it, leaving nothing armed.
+    listener.stop();
+    expect(vi.getTimerCount()).toBe(0);
+
     vi.useRealTimers();
     exitSpy.mockRestore();
   });

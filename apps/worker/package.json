@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "dev": "tsx watch src/index.ts",
@@ -16,6 +16,7 @@
     "test:run": "vitest run",
     "test:property": "vitest run --config vitest.property.config.ts --testTimeout 60000",
     "test:coverage": "vitest run --coverage",
+    "test:mutation": "stryker run",
     "test:agent": "vitest --reporter=agent",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "type-check": "tsc --noEmit",

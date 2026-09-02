@@ -523,4 +523,153 @@ describe('SiweVerifier', () => {
       expect.objectContaining({ message: VALID_MESSAGE, signature: VALID_SIGNATURE }),
     );
   });
+
+  // ─── Stryker campaign round: siwe.ts survivors (78.38% baseline) ─────
+
+  describe('chain selection + client cache (L57-L79)', () => {
+    /**
+     * MK-S-1 — L58 Conditional/Equality/L57 Block on resolveChain:
+     * chain 202601 must resolve the Saigon RPC chain; the public client is
+     * built lazily and cached (L72 → "true" would rebuild it per call).
+     */
+    it('saigon chainId resolves the saigon RPC chain and the client is cached', async () => {
+      const { createPublicClient } = await import('viem');
+      const cfg = createMockConfig({ chainId: 202601 });
+      mockParseSiweMessage.mockReturnValue(wellFormedFields({ chainId: 202601 }));
+      const v = new SiweVerifier(createMockNonceManager('1'), cfg);
+
+      const ok = await v.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+      expect(ok.success).toBe(true);
+
+      const calls = vi.mocked(createPublicClient).mock.calls;
+      expect(calls).toHaveLength(1);
+      const opts = calls[0][0] as { chain?: { id?: number; rpcUrls?: { default?: { http?: string[] } } } };
+      expect(opts.chain?.id).toBe(202601);
+      expect(opts.chain?.rpcUrls?.default?.http?.[0]).toContain('saigon');
+
+      // Second verify must reuse the cached client (L72 → "true" rebuilds).
+      await v.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+      expect(vi.mocked(createPublicClient).mock.calls).toHaveLength(1);
+    });
+
+    /**
+     * MK-S-2 — the default branch (L58 → "false" skips Saigon even for 202601):
+     * mainnet chainId resolves the Ronin RPC chain.
+     */
+    it('mainnet chainId resolves the ronin RPC chain', async () => {
+      const { createPublicClient } = await import('viem');
+      const cfg = createMockConfig({ chainId: 2020 });
+      const v = new SiweVerifier(createMockNonceManager('1'), cfg);
+
+      await v.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+      const opts = vi.mocked(createPublicClient).mock.calls.at(-1)?.[0] as {
+        chain?: { id?: number; rpcUrls?: { default?: { http?: string[] } } };
+      };
+      expect(opts.chain?.id).toBe(2020);
+      expect(opts.chain?.rpcUrls?.default?.http?.[0]).toContain('alchemy');
+    });
+  });
+
+  describe('wellFormed gate per-field pinning (L105-L112)', () => {
+    const requiredFields = [
+      'address',
+      'domain',
+      'uri',
+      'version',
+      'nonce',
+      'chainId',
+      'issuedAt',
+    ] as const;
+
+    /**
+     * MK-S-3 — every `&&`/conditional drop in the wellFormed conjunction must
+     * be caught: with exactly one required field missing the nonce must NOT
+     * be consumed and no verification may run (DoS pin, per field).
+     */
+    it.each(requiredFields)('missing required field %s never reaches nonce consume', async (field) => {
+      const cfg = createMockConfig();
+      const nm = createMockNonceManager('1');
+      mockParseSiweMessage.mockReturnValue(wellFormedFields({ [field]: undefined }));
+      const v = new SiweVerifier(nm, cfg);
+
+      const result = await v.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+      expect(result).toEqual({ success: false });
+      expect(nm.consume).not.toHaveBeenCalled();
+      expect(mockVerifySiweMessage).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('temporal window boundaries (L136-L139)', () => {
+    /**
+     * MK-S-4 — L138 EqualityOperator `>` → `>=`: a token expiring at exactly
+     * `now` is expired (the old siwe lib used a strict expiry check).
+     */
+    it('expirationTime exactly at now is rejected', async () => {
+      vi.useFakeTimers();
+      try {
+        const now = new Date('2026-09-01T12:00:00.000Z');
+        vi.setSystemTime(now);
+        const cfg = createMockConfig();
+        mockParseSiweMessage.mockReturnValue(
+          wellFormedFields({ expirationTime: now }),
+        );
+        const v = new SiweVerifier(createMockNonceManager('1'), cfg);
+
+        const result = await v.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+        expect(result).toEqual({ success: false });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    /**
+     * MK-S-5 — L139 EqualityOperator `<=` → `<`: a token whose notBefore is
+     * exactly `now` is already valid (inclusive lower bound).
+     */
+    it('notBefore exactly at now is accepted', async () => {
+      vi.useFakeTimers();
+      try {
+        const now = new Date('2026-09-01T12:00:00.000Z');
+        vi.setSystemTime(now);
+        const cfg = createMockConfig();
+        mockParseSiweMessage.mockReturnValue(
+          wellFormedFields({
+            notBefore: now,
+            expirationTime: new Date(now.getTime() + 60_000),
+          }),
+        );
+        const v = new SiweVerifier(createMockNonceManager('1'), cfg);
+
+        const result = await v.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+        expect(result).toEqual({ success: true, address: VALID_ADDRESS });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
+
+  describe('zero-address gate (L175)', () => {
+    /**
+     * MK-S-6 — the `address.toLowerCase() !== ZERO_ADDRESS` clause must hold
+     * even if every other check passes (kills the →true and toUpperCase
+     * mutations that would admit the zero address).
+     */
+    it('the zero address is rejected even when signature verification passes', async () => {
+      const cfg = createMockConfig();
+      mockParseSiweMessage.mockReturnValue(
+        wellFormedFields({ address: '0x0000000000000000000000000000000000000000' }),
+      );
+      const v = new SiweVerifier(createMockNonceManager('1'), cfg);
+
+      const result = await v.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+      expect(result).toEqual({ success: false });
+      expect(loggerMock.info).not.toHaveBeenCalledWith(
+        'auth:success',
+        expect.anything(),
+      );
+    });
+  });
 });
