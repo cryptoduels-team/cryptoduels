@@ -6,8 +6,8 @@
  * GamesSection renders its cards through ScrollReveal (GSAP). Real GSAP would
  * apply autoAlpha:0 to the cards on mount, hiding them from accessibility
  * queries — so the GSAP boundary is neutralized with the repo's established
- * mock convention (see ScrollReveal.test.tsx). The stagger wiring itself is
- * asserted in stagger-orchestration.test.tsx.
+ * mock convention (see ScrollReveal.test.tsx): gsap.utils.toArray stays REAL
+ * so GS.6 proves the stagger resolves the actually rendered cards; only fromTo is spied.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -27,13 +27,17 @@ vi.mock('@gsap/react', async () => {
     },
   };
 });
-vi.mock('gsap', () => ({
-  default: {
-    registerPlugin: vi.fn(),
-    fromTo: fromToSpy,
-    utils: { toArray: () => [] },
-  },
-}));
+// Keep gsap.utils.toArray REAL (actual DOM resolution); spy gsap.fromTo.
+vi.mock('gsap', async () => {
+  const actual = await vi.importActual<{ default: { utils: { toArray: unknown } } }>('gsap');
+  return {
+    default: {
+      registerPlugin: vi.fn(),
+      utils: actual.default.utils,
+      fromTo: fromToSpy,
+    },
+  };
+});
 vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
 
 import { GamesSection } from '@/landing/GamesSection';
@@ -75,5 +79,21 @@ describe('GamesSection — MiniGameBadges', () => {
     expect(screen.getByText('Cara o cruz')).toBeInTheDocument();
     expect(screen.getByText('Dados')).toBeInTheDocument();
     expect(screen.getByText('Mayor/menor')).toBeInTheDocument();
+  });
+});
+
+describe('GamesSection — stagger target resolution', () => {
+  it('GS.6 — ScrollReveal resolves the actually rendered cards through gsap.utils.toArray', () => {
+    fromToSpy.mockClear();
+    const { container } = render(<GamesSection />);
+    // Independent source: DOM query of the rendered cards, not the gsap path.
+    const cards = Array.from(container.querySelectorAll('.game-card-item'));
+    expect(cards).toHaveLength(3);
+
+    // The stagger wiring must animate the real DOM nodes. A toArray stub that
+    // returns [] makes ScrollReveal skip gsap.fromTo entirely — silent pass.
+    expect(fromToSpy).toHaveBeenCalledTimes(1);
+    const [targets] = fromToSpy.mock.calls[0];
+    expect(targets).toEqual(cards);
   });
 });

@@ -534,6 +534,7 @@ describe('SiweVerifier', () => {
      */
     it('saigon chainId resolves the saigon RPC chain and the client is cached', async () => {
       const { createPublicClient } = await import('viem');
+      vi.mocked(createPublicClient).mockClear();
       const cfg = createMockConfig({ chainId: 202601 });
       mockParseSiweMessage.mockReturnValue(wellFormedFields({ chainId: 202601 }));
       const v = new SiweVerifier(createMockNonceManager('1'), cfg);

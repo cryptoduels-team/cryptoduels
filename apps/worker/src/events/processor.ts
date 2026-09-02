@@ -40,9 +40,10 @@ const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
 function toGameType(raw: number | bigint): GameType {
   // Stryker disable next-line ConditionalExpression,EqualityOperator: equivalent — uint8 gameType always decodes to a number via viem, so the bigint coercion branch is unreachable from event processing
   const n = typeof raw === 'bigint' ? Number(raw) : raw;
-  const isKnown = VALID_GAME_TYPES.has(n);
-  // Stryker disable next-line CallExpression: equivalent — processLog's catch stringifies a non-Error throw into the same telemetry path, so the Error value is unobservable
-  if (!isKnown) throw new Error(`Unknown gameType: ${n}`);
+  if (!VALID_GAME_TYPES.has(n)) {
+    // Stryker disable next-line CallExpression: equivalent — processLogs' catch stringifies a non-Error throw into the same telemetry path, so the Error value is unobservable
+    throw new Error(`Unknown gameType: ${n}`);
+  }
   return n as GameType;
 }
 
@@ -90,8 +91,7 @@ export class EventProcessor {
           // Stryker disable next-line OptionalChaining: equivalent — the `if (!this.publicClient) return` guard above proves publicClient set, so ?. never short-circuits here
           const receipt = await this.publicClient?.getTransactionReceipt({ hash: txHash });
           receiptStatus.set(txHash, receipt?.status === 'success');
-        }
-        catch {
+        } catch {
           // @security Receipt check failure is non-fatal — process the event
           // defensively. The worst case is processing a reverted event, which
           // is bounded by idempotent handlers (same end state on replay).
