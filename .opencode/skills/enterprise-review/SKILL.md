@@ -188,7 +188,7 @@ CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/wor
 
 **Regla de selection**: El CLI determina tier/lenses automáticamente (0/low, 1/medium, 4R/high). NUNCA se fuerzan 4R — si el CLI asigna < 4, suplementar con `code-review` inline. Sin native facade → `code-review` inline (4D D1-D4) para cualquier complejidad. Detectar disponibilidad con `gentle-ai review status --next-transition` (contrato P1 de la tabla siguiente; verificado en v2.5.0. `review capabilities` volvió a existir en v2.5.0 estable como superficie de compatibilidad con envelope `v1` — no usar como detector del contrato `v2`) (single-linier PowerShell):
 ```powershell
-$g = $false; try { $c = & gentle-ai review status --cwd . --contract gentle-ai.review-integration/v2 --agent opencode --next-transition 2>&1 | Out-String; if ($LASTEXITCODE -eq 0 -and $c -match "next_transition") { $g = $true } } catch {}
+$g = $false; try { $c = & gentle-ai review status --cwd . --contract gentle-ai.review-integration/v2 --agent opencode --next-transition 2>&1 | Out-String; if ($LASTEXITCODE -eq 0 -and ($c | ConvertFrom-Json).next_transition) { $g = $true } } catch {}
 ```
 Si fallo del native facade (binding, lineage corrupto, consent denegado) → error exacto al director + oferta de fallback.
 
