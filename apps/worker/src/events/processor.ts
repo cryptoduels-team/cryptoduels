@@ -41,7 +41,7 @@ function toGameType(raw: number | bigint): GameType {
   // Stryker disable next-line ConditionalExpression,EqualityOperator: equivalent — uint8 gameType always decodes to a number via viem, so the bigint coercion branch is unreachable from event processing
   const n = typeof raw === 'bigint' ? Number(raw) : raw;
   if (!VALID_GAME_TYPES.has(n)) {
-    // Stryker disable next-line CallExpression: equivalent — processLog's catch stringifies a non-Error throw into the same telemetry path, so the Error value is unobservable
+    // Stryker disable next-line CallExpression: equivalent — processLogs' catch stringifies a non-Error throw into the same telemetry path, so the Error value is unobservable
     throw new Error(`Unknown gameType: ${n}`);
   }
   return n as GameType;
