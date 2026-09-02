@@ -10,7 +10,7 @@ import { initTrustedTypes } from '@/shared/lib/trusted-types';
  * Blocks DOM-API-driven XSS (innerHTML, script.src, etc.) that bypasses
  * nonce-based CSP. The policy is created once per page load.
  *
- * @see apps/web/src/security/trusted-types.ts
+ * @see apps/web/src/shared/lib/trusted-types.ts
  */
 export function TrustedTypesProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
