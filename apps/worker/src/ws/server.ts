@@ -127,18 +127,18 @@ export class WsServer {
         // Auth handler invokes this once on SIWE success — returns the slot
         // to the pre-auth pool so users behind the same NAT aren't blocked
         // by already-authenticated peers from their network.
-          aws.releaseIpCapSlot = () => {
-            if (aws.releaseIpCapSlot === undefined) return;
-            aws.releaseIpCapSlot = undefined;
-            decrementSlot();
-            // Stryker disable next-line CallExpression,LogicalOperator: log line and telemetry count payload; removal alters no behavior
-            logger.info('ws:ip_slot_released_postauth', {
-              ip,
-              address: aws.address,
-              // Stryker disable next-line LogicalOperator: log payload: telemetry count, indistinguishable via the ?? readers
-              count: this.connectionsByIp.get(ip) ?? 0,
-            });
-          };
+        aws.releaseIpCapSlot = () => {
+          if (aws.releaseIpCapSlot === undefined) return;
+          aws.releaseIpCapSlot = undefined;
+          decrementSlot();
+          // Stryker disable next-line CallExpression,LogicalOperator: log line and telemetry count payload; removal alters no behavior
+          logger.info('ws:ip_slot_released_postauth', {
+            ip,
+            address: aws.address,
+            // Stryker disable next-line LogicalOperator: log payload: telemetry count, indistinguishable via the ?? readers
+            count: this.connectionsByIp.get(ip) ?? 0,
+          });
+        };
         // Decrement on close only when the slot is still held — auth-success
         // path already released it, so a second decrement here would orphan
         // the counter (drift toward negative).
