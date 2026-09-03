@@ -1,6 +1,6 @@
 'use client';
 
-import { CaretLeft, CaretRight } from '@phosphor-icons/react/dist/ssr';
+import { CaretLeftIcon, CaretRightIcon } from '@phosphor-icons/react/dist/ssr';
 import { computePaginationDisplay } from '@/history/lib/pagination-math';
 import { cn } from '@/shared/lib/cn';
 
@@ -39,7 +39,7 @@ export function Pagination({ currentPage, totalItems, pageSize, onPageChange }: 
               : 'border-border-subtle bg-background-subtle text-text-dimmed cursor-not-allowed',
           )}
         >
-          <CaretLeft size={14} weight="light" aria-hidden="true" />
+          <CaretLeftIcon size={14} weight="light" aria-hidden="true" />
           Anterior
         </button>
 
@@ -58,7 +58,7 @@ export function Pagination({ currentPage, totalItems, pageSize, onPageChange }: 
           )}
         >
           Siguiente
-          <CaretRight size={14} weight="light" aria-hidden="true" />
+          <CaretRightIcon size={14} weight="light" aria-hidden="true" />
         </button>
       </div>
     </nav>

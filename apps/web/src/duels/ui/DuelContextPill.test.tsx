@@ -9,14 +9,14 @@
  * + Tier badge always present
  */
 
-import { CoinVertical } from '@phosphor-icons/react/dist/ssr';
+import { CoinVerticalIcon } from '@phosphor-icons/react/dist/ssr';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 
 const baseProps = {
   gameName: 'Cara o cruz',
-  GameIcon: CoinVertical,
+  GameIcon: CoinVerticalIcon,
   entryAmount: '5.00',
   tierLabel: 'Bronce',
 };

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
+import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import { spring } from '@/shared/lib/motion';
 
@@ -29,7 +29,7 @@ export function SearchButton({ disabled, onClick, label = 'Buscar oponente' }: S
         className="flex size-[30px] items-center justify-center rounded-full bg-accent-foreground/20"
         aria-hidden="true"
       >
-        <ArrowRight size={14} weight="bold" className="text-accent-foreground" />
+        <ArrowRightIcon size={14} weight="bold" className="text-accent-foreground" />
       </m.div>
     </m.button>
   );

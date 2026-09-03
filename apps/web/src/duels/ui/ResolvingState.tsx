@@ -1,4 +1,4 @@
-import { ShieldCheck } from '@phosphor-icons/react/dist/ssr';
+import { ShieldCheckIcon } from '@phosphor-icons/react/dist/ssr';
 import { DuelPlayerCard } from '@/duels/ui/DuelPlayerCard';
 
 interface ResolvingStateProps {
@@ -44,7 +44,7 @@ export function ResolvingState({ playerAddress, opponentAddress }: ResolvingStat
 
       {/* Footer verification badge */}
       <div className="flex items-center gap-2 pt-2">
-        <ShieldCheck size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
+        <ShieldCheckIcon size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
         <span className="font-body text-[12px] text-text-dimmed">
           Resultado verificado en Ronin blockchain
         </span>

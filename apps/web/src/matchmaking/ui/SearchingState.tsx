@@ -1,6 +1,6 @@
 'use client';
 
-import { X } from '@phosphor-icons/react/dist/ssr';
+import { XIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import { useEffect, useState } from 'react';
 import { formatElapsedTime } from '@/matchmaking/data/matchmaking-data';
@@ -62,7 +62,7 @@ export function SearchingState({ elapsedMs, onCancel }: SearchingStateProps) {
         )}
         aria-label="Cancelar búsqueda y volver al lobby"
       >
-        <X size={16} weight="light" aria-hidden="true" />
+        <XIcon size={16} weight="light" aria-hidden="true" />
         Cancelar
       </m.button>
 

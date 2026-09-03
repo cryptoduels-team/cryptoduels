@@ -1,4 +1,4 @@
-import { ArrowDown, Sword, Trophy, Wallet } from '@phosphor-icons/react/dist/ssr';
+import { ArrowDownIcon, SwordIcon, TrophyIcon, WalletIcon } from '@phosphor-icons/react/dist/ssr';
 import type { ReactNode } from 'react';
 
 interface StepProps {
@@ -63,28 +63,28 @@ export function HowItWorksSection() {
         >
           <Step
             number="1"
-            icon={<Wallet size={20} weight="light" />}
+            icon={<WalletIcon size={20} weight="light" />}
             title="Conectar"
             description="Vincula tu billetera Ronin"
           />
           <StepDivider />
           <Step
             number="2"
-            icon={<ArrowDown size={20} weight="light" />}
+            icon={<ArrowDownIcon size={20} weight="light" />}
             title="Depositar"
             description="Añade USDC a tu balance"
           />
           <StepDivider />
           <Step
             number="3"
-            icon={<Sword size={20} weight="light" />}
+            icon={<SwordIcon size={20} weight="light" />}
             title="Competir"
             description="Elige un juego, encuentra oponente"
           />
           <StepDivider />
           <Step
             number="4"
-            icon={<Trophy size={20} weight="light" />}
+            icon={<TrophyIcon size={20} weight="light" />}
             title="Ganar"
             description="Cobra tu bote"
           />

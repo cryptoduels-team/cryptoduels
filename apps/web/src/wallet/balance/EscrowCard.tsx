@@ -1,4 +1,4 @@
-import { Info, LockSimple } from '@phosphor-icons/react/dist/ssr';
+import { InfoIcon, LockSimpleIcon } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
 import { isPositiveUSDC } from '@/shared/lib/usdc';
 
@@ -32,7 +32,7 @@ export function EscrowCard({ escrowBalance, className }: EscrowCardProps) {
             role="img"
             aria-label={hasEscrow ? 'Fondos bloqueados en escrow' : 'Sin fondos en escrow'}
           >
-            <LockSimple
+            <LockSimpleIcon
               size={14}
               weight="bold"
               className={cn(hasEscrow ? 'text-warning' : 'text-text-muted')}
@@ -50,7 +50,7 @@ export function EscrowCard({ escrowBalance, className }: EscrowCardProps) {
             </div>
           </div>
         </div>
-        <Info size={18} weight="light" className="text-text-muted" aria-hidden="true" />
+        <InfoIcon size={18} weight="light" className="text-text-muted" aria-hidden="true" />
       </div>
     </div>
   );

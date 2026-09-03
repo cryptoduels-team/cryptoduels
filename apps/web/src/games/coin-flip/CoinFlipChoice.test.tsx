@@ -19,7 +19,7 @@ vi.mock('@/shared/lib/motion', () => ({
 
 // Mock Phosphor icon
 vi.mock('@phosphor-icons/react', () => ({
-  CoinVertical: ({
+  CoinVerticalIcon: ({
     size,
     weight,
     className,

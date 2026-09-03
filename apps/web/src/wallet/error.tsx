@@ -2,7 +2,7 @@
 
 // Fund routes (deposit/withdraw/wallet) must always render a fail-safe boundary.
 
-import { ArrowLeft, Warning } from '@phosphor-icons/react';
+import { ArrowLeftIcon, WarningIcon } from '@phosphor-icons/react';
 import Link from 'next/link';
 import type { ErrorInfo, ReactNode } from 'react';
 import { Component } from 'react';
@@ -47,7 +47,7 @@ export class WalletErrorBoundary extends Component<Props, State> {
               className="flex size-16 items-center justify-center rounded-full bg-danger/10"
               aria-hidden="true"
             >
-              <Warning size={28} weight="light" className="text-danger" />
+              <WarningIcon size={28} weight="light" className="text-danger" />
             </div>
 
             <div className="flex flex-col gap-2">
@@ -73,7 +73,7 @@ export class WalletErrorBoundary extends Component<Props, State> {
                 'focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               )}
             >
-              <ArrowLeft size={14} weight="light" aria-hidden="true" />
+              <ArrowLeftIcon size={14} weight="light" aria-hidden="true" />
               Volver a billetera
             </Link>
           </div>

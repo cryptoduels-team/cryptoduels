@@ -1,6 +1,6 @@
 'use client';
 
-import { Circle, Clock, Crown, GameController, Lightning, Sword } from '@phosphor-icons/react';
+import { CircleIcon, ClockIcon, CrownIcon, GameControllerIcon, LightningIcon, SwordIcon } from '@phosphor-icons/react';
 import { m } from 'motion/react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -212,7 +212,7 @@ function LobbyContentInner() {
             animate="visible"
           >
             <GameCard
-              icon={Lightning}
+              icon={LightningIcon}
               title="Juegos rápidos"
               description="Cara o cruz, dados y mayor/menor al azar"
               duration="~8 segundos"
@@ -221,7 +221,7 @@ function LobbyContentInner() {
               variants={gameCardVariants}
             />
             <GameCard
-              icon={Crown}
+              icon={CrownIcon}
               title="Ajedrez"
               description="Estrategia pura contra otro jugador"
               duration="1 minuto bala"
@@ -230,7 +230,7 @@ function LobbyContentInner() {
               variants={gameCardVariants}
             />
             <GameCard
-              icon={GameController}
+              icon={GameControllerIcon}
               title="Pong"
               description="Reflejos contra reflejos en tiempo real"
               duration="~1 minuto"
@@ -266,13 +266,13 @@ function LobbyContentInner() {
               aria-label="Estado del lobby"
             >
               <div className="flex items-center gap-1.5">
-                <Circle size={7} weight="fill" className="text-accent" aria-hidden="true" />
+                <CircleIcon size={7} weight="fill" className="text-accent" aria-hidden="true" />
                 <span className="font-display text-[12px] font-normal text-text-secondary">
                   {mockStats.playersOnline} jugadores online
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <Clock size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
+                <ClockIcon size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
                 <span className="font-display text-[12px] font-normal text-text-secondary">
                   Espera media: {mockStats.avgWaitTime}
                 </span>
@@ -300,7 +300,7 @@ function LobbyContentInner() {
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
             ].join(' ')}
           >
-            <Sword size={16} weight="light" aria-hidden="true" />
+            <SwordIcon size={16} weight="light" aria-hidden="true" />
             Practicar sin dinero
           </Link>
         </div>

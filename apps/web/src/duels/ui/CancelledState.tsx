@@ -1,4 +1,4 @@
-import { ArrowsClockwise, Info } from '@phosphor-icons/react/dist/ssr';
+import { ArrowsClockwiseIcon, InfoIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import type { DuelCancelReason } from '@/duels/types';
 
@@ -37,7 +37,7 @@ export function CancelledState({
         className="flex size-16 items-center justify-center rounded-full bg-surface-elevated"
         aria-hidden="true"
       >
-        <Info size={28} weight="light" className="text-text-secondary" />
+        <InfoIcon size={28} weight="light" className="text-text-secondary" />
       </span>
 
       <div className="flex flex-col items-center gap-4">
@@ -62,7 +62,7 @@ export function CancelledState({
           whileTap={{ scale: 0.98 }}
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-accent px-6 py-3 font-display text-[15px] font-semibold text-accent-foreground transition-colors duration-150 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
-          <ArrowsClockwise size={18} weight="light" aria-hidden="true" />
+          <ArrowsClockwiseIcon size={18} weight="light" aria-hidden="true" />
           Jugar de nuevo
         </m.button>
         <m.button

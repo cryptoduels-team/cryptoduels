@@ -1,4 +1,4 @@
-import { ArrowLeft } from '@phosphor-icons/react/dist/ssr';
+import { ArrowLeftIcon } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
 
@@ -50,7 +50,7 @@ export function MatchmakingNav({ balance, hideBalance = false }: MatchmakingNavP
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         )}
       >
-        <ArrowLeft size={16} weight="light" aria-hidden="true" />
+        <ArrowLeftIcon size={16} weight="light" aria-hidden="true" />
         Lobby
       </Link>
 

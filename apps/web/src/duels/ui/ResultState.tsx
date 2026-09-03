@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowSquareOut, ArrowsClockwise } from '@phosphor-icons/react/dist/ssr';
+import { ArrowLeftIcon, ArrowSquareOutIcon, ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import Link from 'next/link';
 import type { DuelResult } from '@/duels/types';
@@ -140,7 +140,7 @@ export function ResultState({
           )}
           aria-label={isWin || isDraw ? 'Jugar de nuevo' : 'Intentar de nuevo'}
         >
-          <ArrowsClockwise size={16} weight="light" aria-hidden="true" />
+          <ArrowsClockwiseIcon size={16} weight="light" aria-hidden="true" />
           {isWin || isDraw ? 'Jugar de nuevo' : 'Intentar de nuevo'}
         </m.button>
 
@@ -159,7 +159,7 @@ export function ResultState({
             )}
             aria-label="Ver transacción en Ronin blockchain (abre en nueva pestaña)"
           >
-            <ArrowSquareOut size={16} weight="light" aria-hidden="true" />
+            <ArrowSquareOutIcon size={16} weight="light" aria-hidden="true" />
             Ver on-chain
           </a>
         )}
@@ -175,7 +175,7 @@ export function ResultState({
           )}
           aria-label="Volver al lobby"
         >
-          <ArrowLeft size={14} weight="light" aria-hidden="true" />
+          <ArrowLeftIcon size={14} weight="light" aria-hidden="true" />
           Volver al lobby
         </Link>
       </div>

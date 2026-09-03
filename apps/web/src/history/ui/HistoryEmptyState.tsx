@@ -1,4 +1,4 @@
-import { Sword } from '@phosphor-icons/react/dist/ssr';
+import { SwordIcon } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
@@ -25,7 +25,7 @@ export function HistoryEmptyState() {
             className="flex size-[72px] items-center justify-center rounded-[20px] border border-border-bright bg-background-elevated"
             aria-hidden="true"
           >
-            <Sword size={36} weight="light" className="text-text-muted" />
+            <SwordIcon size={36} weight="light" className="text-text-muted" />
           </div>
 
           {/* Text */}

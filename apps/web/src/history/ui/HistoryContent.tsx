@@ -1,6 +1,6 @@
 'use client';
 
-import { ShieldCheck } from '@phosphor-icons/react/dist/ssr';
+import { ShieldCheckIcon } from '@phosphor-icons/react/dist/ssr';
 import type { PaginationState, SortingState, Updater } from '@tanstack/react-table';
 import { useEffect, useReducer } from 'react';
 import type { FilterId } from '@/history/data/types';
@@ -76,7 +76,7 @@ export function HistoryContent() {
           Historial de duelos
         </h1>
         <div className="flex items-center gap-1.5 text-text-muted" aria-hidden="true">
-          <ShieldCheck size={14} weight="light" />
+          <ShieldCheckIcon size={14} weight="light" />
           <span className="font-body text-[13px]">Todos los resultados verificados on-chain</span>
         </div>
       </div>

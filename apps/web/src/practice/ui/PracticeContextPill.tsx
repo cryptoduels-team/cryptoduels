@@ -1,6 +1,6 @@
 'use client';
 
-import { SealCheck } from '@phosphor-icons/react';
+import { SealCheckIcon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 
 interface PracticeContextPillProps {
@@ -30,7 +30,7 @@ export function PracticeContextPill({ className }: PracticeContextPillProps) {
         className,
       )}
     >
-      <SealCheck size={14} weight="light" aria-hidden="true" />
+      <SealCheckIcon size={14} weight="light" aria-hidden="true" />
       <span>Modo práctica · Sin dinero real</span>
     </div>
   );

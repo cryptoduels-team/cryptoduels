@@ -1,6 +1,6 @@
 'use client';
 
-import { SignOut } from '@phosphor-icons/react';
+import { SignOutIcon } from '@phosphor-icons/react';
 import { m } from 'motion/react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -116,7 +116,7 @@ export function FloatingNav({
               aria-label="Desconectar billetera"
               title="Desconectar"
             >
-              <SignOut size={16} weight="light" />
+              <SignOutIcon size={16} weight="light" />
             </m.button>
           )}
         </div>

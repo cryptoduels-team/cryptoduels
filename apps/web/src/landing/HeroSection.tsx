@@ -1,4 +1,4 @@
-import { Lightning, Lock, ShieldCheck } from '@phosphor-icons/react/dist/ssr';
+import { LightningIcon, LockIcon, ShieldCheckIcon } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
 import { ScrollToButton } from '@/landing/ScrollToButton';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
@@ -81,7 +81,7 @@ export function HeroSection() {
             {/* Trust badges */}
             <div className="hero-trust flex flex-wrap items-center gap-5">
               <span className="flex items-center gap-1.5 text-xs text-text-muted">
-                <ShieldCheck
+                <ShieldCheckIcon
                   size={14}
                   weight="light"
                   className="text-text-dimmed"
@@ -93,14 +93,14 @@ export function HeroSection() {
                 ·
               </span>
               <span className="flex items-center gap-1.5 text-xs text-text-muted">
-                <Lock size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
+                <LockIcon size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
                 Aprobación exacta
               </span>
               <span className="text-xs text-text-dimmed" aria-hidden="true">
                 ·
               </span>
               <span className="flex items-center gap-1.5 text-xs text-text-muted">
-                <Lightning
+                <LightningIcon
                   size={14}
                   weight="light"
                   className="text-text-dimmed"

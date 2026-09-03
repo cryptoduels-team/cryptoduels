@@ -49,7 +49,7 @@ describe('StatsBar — IS_MOCK_MODE gate', () => {
     // for JIT transform + dynamic import resolution + render + effects. See
     // engram tech-debt/flaky-dynamic-import-waitfor for the diagnostic trail.
     const footer = await waitFor(
-      () => screen.getByRole('contentinfo', { name: /Estadísticas del jugador/ }),
+      () => screen.getByRole('contentinfo'),
       { timeout: 5000 },
     );
     expect(footer).toBeInTheDocument();

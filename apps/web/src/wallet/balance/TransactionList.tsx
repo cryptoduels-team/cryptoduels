@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
+import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
 import { flexRender, stockFeatures, useTable } from '@tanstack/react-table';
 import type { RowData } from '@tanstack/table-core';
 import { AnimatePresence, m } from 'motion/react';
@@ -159,7 +159,7 @@ export function TransactionList({ transactions, className }: TransactionListProp
           )}
         >
           Ver todo el historial
-          <ArrowRight size={14} weight="light" aria-hidden="true" />
+          <ArrowRightIcon size={14} weight="light" aria-hidden="true" />
         </Link>
       )}
     </div>

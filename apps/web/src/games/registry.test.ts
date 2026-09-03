@@ -1,4 +1,4 @@
-import { ArrowsDownUp, CoinVertical, DiceFive } from '@phosphor-icons/react/dist/ssr';
+import { ArrowsDownUpIcon, CoinVerticalIcon, DiceFiveIcon } from '@phosphor-icons/react/dist/ssr';
 import { describe, expect, it } from 'vitest';
 import { coinFlipPlugin } from '@/games/coin-flip/config';
 import { GAME_ICONS, getGame, getGameIcon } from './registry';
@@ -27,19 +27,19 @@ describe('getGame', () => {
 
 describe('getGameIcon', () => {
   it('getGameIcon(0) returns CoinVertical', () => {
-    expect(getGameIcon(0)).toBe(CoinVertical);
+    expect(getGameIcon(0)).toBe(CoinVerticalIcon);
   });
 
   it('getGameIcon(1) returns DiceFive', () => {
-    expect(getGameIcon(1)).toBe(DiceFive);
+    expect(getGameIcon(1)).toBe(DiceFiveIcon);
   });
 
   it('getGameIcon(2) returns ArrowsDownUp', () => {
-    expect(getGameIcon(2)).toBe(ArrowsDownUp);
+    expect(getGameIcon(2)).toBe(ArrowsDownUpIcon);
   });
 
   it('getGameIcon(99) returns fallback icon (CoinVertical)', () => {
-    expect(getGameIcon(99)).toBe(CoinVertical);
+    expect(getGameIcon(99)).toBe(CoinVerticalIcon);
   });
 });
 
@@ -49,7 +49,7 @@ describe('registry immutability', () => {
 
     // Attempting to modify should silently fail (frozen) or throw in strict mode
     expect(() => {
-      (GAME_ICONS as Record<number, unknown>)[99] = CoinVertical;
+      (GAME_ICONS as Record<number, unknown>)[99] = CoinVerticalIcon;
     }).toThrow();
   });
 });

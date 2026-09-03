@@ -1,6 +1,6 @@
 'use client';
 
-import { Flag } from '@phosphor-icons/react';
+import { FlagIcon } from '@phosphor-icons/react';
 import { m } from 'motion/react';
 import { spring } from '@/shared/lib/motion';
 
@@ -27,7 +27,7 @@ export function PongForfeitButton({ confirmForfeit, onForfeit }: PongForfeitButt
       exit={{ opacity: 0 }}
       className="flex items-center gap-2 rounded-lg border border-danger/30 bg-danger/10 px-4 py-2 text-sm font-semibold text-danger"
     >
-      <Flag size={16} weight="light" />
+      <FlagIcon size={16} weight="light" />
       {confirmForfeit ? '¿Seguro?' : 'Rendirse'}
     </m.button>
   );

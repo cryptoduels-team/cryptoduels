@@ -1,11 +1,11 @@
 'use client';
 
 import {
-  ArrowDown,
-  ArrowUp,
-  ClockCounterClockwise,
-  GameController,
-  Wallet,
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ClockCounterClockwiseIcon,
+  GameControllerIcon,
+  WalletIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import { Command } from 'cmdk';
 import { AnimatePresence, m } from 'motion/react';
@@ -24,27 +24,27 @@ interface PaletteItem {
 const ITEMS: PaletteItem[] = [
   {
     label: 'Lobby',
-    icon: <GameController size={18} weight="light" aria-hidden="true" />,
+    icon: <GameControllerIcon size={18} weight="light" aria-hidden="true" />,
     path: '/lobby',
   },
   {
     label: 'Billetera',
-    icon: <Wallet size={18} weight="light" aria-hidden="true" />,
+    icon: <WalletIcon size={18} weight="light" aria-hidden="true" />,
     path: '/wallet',
   },
   {
     label: 'Historial',
-    icon: <ClockCounterClockwise size={18} weight="light" aria-hidden="true" />,
+    icon: <ClockCounterClockwiseIcon size={18} weight="light" aria-hidden="true" />,
     path: '/history',
   },
   {
     label: 'Depositar',
-    icon: <ArrowDown size={18} weight="light" aria-hidden="true" />,
+    icon: <ArrowDownIcon size={18} weight="light" aria-hidden="true" />,
     path: '/wallet/deposit',
   },
   {
     label: 'Retirar',
-    icon: <ArrowUp size={18} weight="light" aria-hidden="true" />,
+    icon: <ArrowUpIcon size={18} weight="light" aria-hidden="true" />,
     path: '/wallet/withdraw',
   },
 ];
