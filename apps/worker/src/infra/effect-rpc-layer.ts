@@ -133,11 +133,19 @@ function retryRequest(
   baseDelayMs: number,
   signal?: AbortSignal,
 ): Effect.Effect<unknown, unknown> {
-  const fetchOpts = opts !== undefined
-    ? { ...(opts as unknown as Record<string, unknown>), signal }
-    : { signal };
   return Effect.tryPromise({
-    try: () => originalRequest(args as never, fetchOpts as never),
+    // Effect interruption (e.g. Effect.timeout) must abort the underlying HTTP
+    // request, not just abandon the pipeline — otherwise the fetch keeps
+    // running as an orphan after the caller already got RpcTimeoutError.
+    try: (fiberSignal) => {
+      const merged = signal && fiberSignal
+        ? AbortSignal.any([fiberSignal, signal])
+        : (signal ?? fiberSignal);
+      const fetchOpts = opts !== undefined
+        ? { ...(opts as unknown as Record<string, unknown>), signal: merged }
+        : { signal: merged };
+      return originalRequest(args as never, fetchOpts as never);
+    },
     catch: (e) => e,
   }).pipe(
     Effect.retry({
