@@ -58,6 +58,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export const metadata = { robots: { index: false, follow: false } };
 ```
 
+This MUST be a static server-exported `metadata` object so the directive ships in the original server-rendered HTML. `noindex` applied only from JavaScript has undefined behavior per Google ([JavaScript SEO basics](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics)) — never flip `index: true` client-side after wallet detection.
+
 ---
 
 ## Deprecated (Next.js 16.3)

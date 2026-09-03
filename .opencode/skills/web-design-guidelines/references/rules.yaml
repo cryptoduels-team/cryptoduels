@@ -16,7 +16,7 @@ rules:
     type: anti-pattern
     target: "apps/web/src/**/*.{tsx,ts,css}"
     expect: "transition.*all"
-    description: "transition: all" banned — specify explicit properties (opacity, transform)
+    description: "'transition: all' banned — specify explicit properties (opacity, transform)"
     severity: error
 
   - id: web-design-guidelines/no-h-screen
@@ -66,7 +66,7 @@ rules:
     type: pattern
     target: "apps/web/src/**/*.{tsx,ts,css}"
     expect: "prefers-reduced-motion"
-    description: Animations must be wrapped in @media (prefers-reduced-motion: no-preference)
+    description: "Animations must be wrapped in @media (prefers-reduced-motion: no-preference)"
     severity: warn
 
   - id: web-design-guidelines/touch-targets
@@ -103,7 +103,7 @@ rules:
     type: anti-pattern
     target: "**/package.json"
     expect: "next lint"
-    description: "next lint" command removed in Next.js 16 — run eslint/biome directly
+    description: "'next lint' command removed in Next.js 16 — run eslint/biome directly"
     severity: error
 
   - id: web-design-guidelines/middleware-deprecated
@@ -111,4 +111,38 @@ rules:
     target: "apps/web/src/middleware.{ts,js,tsx,jsx}"
     expect: ""
     description: "middleware.ts is deprecated in Next.js 16 — use proxy.ts instead"
+    severity: warn
+
+  # --- VERSION rules (added 2026-09-01, next@16.3.4 AVIF delta) ---
+  - id: web-design-guidelines/next-resolved-version
+    type: version
+    target: "pnpm-lock.yaml"
+    expect: "next: 16.3.3"
+    description: "apps/web resolves next@16.3.3 (spec ^16.3.2); AVIF Image Optimization requires >=16.3.4 — re-sync skill when the lockfile bumps"
+    severity: info
+
+  # --- WIG 2026-08 media & gestures rules ---
+  - id: web-design-guidelines/video-over-gif
+    type: anti-pattern
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "\\.gif"
+    description: "Animated GIF banned where compressed video is suitable (WIG 2026-08) — use <video autoplay muted loop playsinline> with still fallback (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0)"
+    severity: warn
+
+  - id: web-design-guidelines/autoplay-controls
+    type: llm-eval
+    target: "apps/web/**/*.{tsx,ts,css}"
+    expect: "Autoplay motion only for muted non-essential loops; >5s alongside other content exposes pause/stop/hide controls (WCAG 2.2.2); muted decorative loops stop under prefers-reduced-motion (WIG 2026-08)"
+    severity: warn
+
+  - id: web-design-guidelines/gesture-alternatives
+    type: llm-eval
+    target: "apps/web/src/**/*.tsx"
+    expect: "Drag/swipe/pinch/path gestures have a tap/click and keyboard alternative unless the gesture is essential (WCAG 2.5.7, WIG 2026-08)"
+    severity: warn
+
+  - id: web-design-guidelines/accessible-media
+    type: llm-eval
+    target: "apps/web/**/*.tsx"
+    expect: "Meaningful media has captions/transcripts/descriptions; media controls are keyboard-operable; decorative media is hidden from assistive tech via aria-hidden (WIG 2026-08)"
     severity: warn

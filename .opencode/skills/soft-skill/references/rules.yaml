@@ -65,3 +65,24 @@ rules:
     expect: "min-h-\\[100dvh\\]"
     description: "min-h-[100dvh] debe usarse en vez de h-screen"
     severity: error
+
+  - id: high-end-visual-design/phosphor-version-pin
+    type: version
+    target: "apps/web/package.json"
+    expect: "\"@phosphor-icons/react\": \"\\^2\\.1"
+    description: "Phosphor resuelve a 2.1.10 (>=2.1.8): exports sin sufijo Icon estan deprecados; codigo nuevo usa *Icon (https://github.com/phosphor-icons/react/releases/tag/v2.1.8)"
+    severity: warn
+
+  - id: high-end-visual-design/no-motion-plus-imports
+    type: anti-pattern
+    target: "**/*.tsx"
+    expect: "from ['\"]motion-plus"
+    description: "Motion+ (curtains, Carousel, Ticker) es de pago y NO esta instalado; usar motion/react core o CSS"
+    severity: error
+
+  - id: high-end-visual-design/gsap-landing-only
+    type: anti-pattern
+    target: "apps/web/src/games/**/*.tsx"
+    expect: "from ['\"](gsap|@gsap/react)"
+    description: "GSAP restringido a apps/web/src/landing/; animacion in-game (games/, duels/, matchmaking/) usa motion/react"
+    severity: error

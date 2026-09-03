@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Upgrades existing websites and apps to premium quality"
 ---
 
-> Verificado: 2026-08-26. Tailwind v4.2.4 pinned (proyecto actual). shadcn/ui v4+ con Base UI/React Aria primitives. framer-motion → motion/react (Q2 2026). Web3 gaming 2026: AAA studios (Ubisoft, Square Enix) elevan expectations → calidad premium necesaria. Web3 design trends 2026: minimalismo sobre clutter, mobile-first, account abstraction, gradual onboarding.
+> Verificado: 2026-09-01. Tailwind v4.2.4 pinned (proyecto actual). shadcn/ui v4+ con Base UI/React Aria primitives. framer-motion → motion/react (Q2 2026). Google CWV thresholds unchanged (LCP 2.5s / INP 200ms / CLS 0.1) — [web.dev/articles/vitals](https://web.dev/articles/vitals), last updated 2024-10-31. Next.js v16.3.4 re-habilita AVIF en Image Optimization ([release](https://github.com/vercel/next.js/releases/tag/v16.3.4)) — proyecto en 16.3.2. GSAP 3.15.0: `easeReverse` nuevo, `yoyoEase` deprecado ([release](https://github.com/greensock/GSAP/releases/tag/3.15.0)). Phosphor: exports sin sufijo `Icon` deprecados desde v2.1.8 → usar `*Icon` ([release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)). Conversion-abandonment stats previously cited as Google data (24% less abandonment, ~7% per 1s LCP) have no primary source — reclassified as internal heuristics. Web3 gaming 2026: AAA studios (Ubisoft, Square Enix) elevan expectations → calidad premium necesaria. Web3 design trends 2026: minimalismo sobre clutter, mobile-first, account abstraction, gradual onboarding.
 
 # Redesign Skill
 
@@ -41,10 +41,10 @@ Web3 redesign must prioritize **progressive disclosure of blockchain complexity*
 
 Core Web Vitals are not just a technical metric — they directly impact conversion in Web3 gaming:
 
-- CWV-compliant pages have **24% less abandonment** than non-compliant ones. [Fuente: Google Web Vitals conversion study, web.dev analytics research]
-- Each **1-second delay** in load time reduces conversions by **~7%**. [Fuente: Google page speed conversion research]
-- PWAs load **15x faster** than traditional web apps and enable offline fallback, push notifications, and installability. [Fuente: PWA performance benchmarks, Google PWA metrics]
-- INP (Interaction to Next Paint) is a Core Web Vital and Google ranking signal. Threshold: 200ms. Web3 UIs with heavy wallet interactions and blockchain reads are particularly vulnerable. [Fuente: Google INP documentation, web.dev/inp]
+- **Google's "good" thresholds (unchanged since the 2024-10-31 update): LCP ≤ 2.5s, INP ≤ 200ms, CLS ≤ 0.1.** These are the hard gate for every redesign PR. [Fuente: https://web.dev/articles/vitals]
+- CWV compliance correlates with lower abandonment and better conversion. Internal project heuristic (directional, **not** a Google-published figure — no primary study backs the exact "24%" / "~7% per 1s" numbers previously cited here): slower pages measurably lose players mid-flow, and in a real-money duel the abandonment happens between `deposit` and `duel start`.
+- PWAs enable dramatically faster repeat loads, offline fallback, push notifications, and installability. CryptoDuels already ships Serwist 9.5 (`apps/web`) — a redesign must not regress it. [Fuente: https://web.dev/articles/vitals — "The business impact of Core Web Vitals" section]
+- INP (Interaction to Next Paint) is a Core Web Vital and Google ranking signal. Threshold: 200ms. Web3 UIs with heavy wallet interactions and blockchain reads are particularly vulnerable. [Fuente: https://web.dev/articles/vitals]
 
 **Redesign implication**: Every visual upgrade must be weighed against performance impact. A beautiful animation that adds 50ms to INP is a net negative if it increases drop-off.
 
@@ -60,7 +60,7 @@ Before touching any code, take full inventory of what exists:
 2. **Critical paths map**: identify the user flows that cannot break. For CryptoDuels: `connect → deposit → duel → withdraw`. These flows need E2E coverage **before** redesign starts (see `e2e-testing-patterns`).
 3. **Impact × effort matrix**: score each area by visual impact (how much better it would look) and effort (how long to implement). Start top-left: high impact, low effort.
 4. **Debt markers**: note every `h-screen`, `ring-1`, `transition: all`, `border-neutral-200`, hardcoded hex, and AI Slop signal (see checklist below).
-5. **Performance baseline**: measure current Core Web Vitals (LCP, INP, CLS) before starting. Any redesign that degrades these is a net loss. Use `web-vitals` v6 (Soft Nav support) for accurate measurement. [Fuente: web.dev metrics, web-vitals library docs]
+5. **Performance baseline**: measure current Core Web Vitals against Google's good thresholds (LCP ≤ 2.5s, INP ≤ 200ms, CLS ≤ 0.1) before starting. Any redesign that degrades these is a net loss. Use `web-vitals` v6 (Soft Nav support) for accurate measurement. [Fuente: https://web.dev/articles/vitals]
 
 ### Phase 1 — Incremental Strategy (Feature-by-Feature)
 
@@ -142,8 +142,9 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 - [ ] CSS `@keyframes` defined inline in component instead of in `globals.css` motion tokens
 - [ ] Animation using `top`, `left`, `width`, `height` instead of `transform`/`opacity`
 - [ ] `framer-motion` import — should be `motion/react` (rebranded, see `apple-experience` Q2)
+- [ ] GSAP landing timelines using `yoyoEase` — deprecated in GSAP 3.15.0 in favor of `easeReverse` (adaptive directional easing). CryptoDuels pins GSAP 3.15, so new landing motion must use `easeReverse`. [Fuente: https://github.com/greensock/GSAP/releases/tag/3.15.0]
 
-**Fix**: migrate to semantic motion tokens. Cross-ref `taste-skill` Q2 for the motion token system.
+**Fix**: migrate to semantic motion tokens. Cross-ref `taste-skill` Q2 for the motion token system. For landing scrolltelling, cross-ref `gsap-plugins` / `gsap-scrolltrigger` before touching GSAP timelines.
 
 ### Tailwind 4.x Debt
 
@@ -165,10 +166,11 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 
 ### Performance Debt
 
-- [ ] **No Core Web Vitals monitoring** — no `web-vitals` library or `useWebVitals` hook tracking LCP, INP, CLS. [Fuente: web.dev metrics, web-vitals v6 docs]
+- [ ] **No Core Web Vitals monitoring** — no `web-vitals` library or `useWebVitals` hook tracking LCP, INP, CLS. [Fuente: https://web.dev/articles/vitals]
 - [ ] Heavy image assets without lazy loading or `next/image` optimization
+- [ ] **Landing hero not served as AVIF** — Next.js re-enabled AVIF in Image Optimization in v16.3.4 (2026-08-31, [release](https://github.com/vercel/next.js/releases/tag/v16.3.4), PR [#97949](https://github.com/vercel/next.js/pull/97949)). CryptoDuels is pinned at Next 16.3.2, so hero images currently fall back to WebP. Before an LCP-focused hero redesign, check whether the pin can move to ≥ 16.3.4 — AVIF is the concrete LCP lever for the landing page.
 - [ ] Large bundle size from unused icon libraries or animation dependencies
-- [ ] No service worker or PWA support for offline fallback and faster repeat visits. [Fuente: PWA performance benchmarks]
+- [ ] No service worker or PWA support for offline fallback and faster repeat visits. CryptoDuels already ships Serwist 9.5 (`apps/web`) — a redesign must not regress it.
 
 ### Color / Surface Debt
 
@@ -309,6 +311,7 @@ Check for these problems and fix them:
 ### Iconography
 
 - **Lucide or Feather icons exclusively.** These are the "default" AI icon choice. Use Phosphor, Heroicons, or a custom set for differentiation.
+- **Deprecated Phosphor imports (CryptoDuels).** Un-suffixed exports (`import { Coins } from "@phosphor-icons/react"`) are deprecated since v2.1.8 — always use the `*Icon` form (`CoinsIcon`), Light weight per project convention. On the pinned 2.1.x line the un-suffixed names still resolve, but every redesigned file should already use the forward-compatible form. [Fuente: https://github.com/phosphor-icons/react/releases/tag/v2.1.8]
 - **Rocketship for "Launch", shield for "Security".** Replace cliche metaphors with less obvious icons (bolt, fingerprint, spark, vault).
 - **Inconsistent stroke widths across icons.** Audit all icons and standardize to one stroke weight.
 - **Missing favicon.** Always include a branded favicon.
@@ -334,7 +337,7 @@ Check for these problems and fix them:
 - **No form validation.** Add client-side validation for emails, required fields, and format checks.
 - **No "skip to content" link.** Essential for keyboard users. Add a hidden skip-link.
 - **No cookie consent.** If required by jurisdiction, add a compliant consent banner.
-- **No PWA support.** In Web3 gaming, PWA enables instant loading (15x faster than traditional web), offline fallback, and push notifications — directly tied to the 24% reduction in abandonment for CWV-compliant pages. [Fuente: PWA performance benchmarks, Google Web Vitals conversion study]
+- **No PWA support.** In Web3 gaming, PWA enables fast repeat loading, offline fallback, and push notifications (CryptoDuels ships Serwist 9.5 — protect it). Faster, more stable pages reduce abandonment; the exact percentage is an internal heuristic, not a citable Google figure. [Fuente: https://web.dev/articles/vitals]
 - **No AI-powered design automation.** Use AI for concept generation, layout optimization, and UX personalization — but always verify outputs against the audit checklist. AI can accelerate redesign but cannot replace the systematic audit approach. [Fuente: Web3 AI design tools 2026 industry survey]
 
 ## Upgrade Techniques
@@ -356,6 +359,7 @@ When upgrading a project, pull from these high-impact techniques to replace gene
 - **Smooth scroll with inertia.** Decouple scrolling from browser defaults for a heavier, cinematic feel. If using Locomotive Scroll, note the major v5 rewrite (2024): it now uses a web component API (`<locomotive-scroll>`) rather than the v4 JS class instantiation (`new LocomotiveScroll(...)`). Check the version before copying examples.
 - **Staggered entry.** Elements cascade in with slight delays, combining Y-axis translation with opacity fade. Never mount everything at once.
 - **Spring physics.** Replace linear easing with spring-based motion for a natural, weighty feel on all interactive elements.
+- **Adaptive directional easing (GSAP 3.15 `easeReverse`).** Define a different ease for the reverse playhead instead of the now-deprecated `yoyoEase` — scroll-driven reveals and pinned sections on the landing reverse with their own character, not a mirrored tween. CryptoDuels: landing only (`apps/web` GSAP 3.15); in-game motion stays on Framer Motion/`motion/react`. [Fuente: https://github.com/greensock/GSAP/releases/tag/3.15.0]
 - **Scroll-driven reveals.** Content entering through expanding masks, wipes, or draw-on SVG paths tied to scroll progress.
 
 ### Surface Upgrades
@@ -403,6 +407,7 @@ These skills are authoritative on their domains. When this skill says "cross-ref
 | `e2e-testing-patterns` | E2E coverage for critical paths before redesign PRs |
 | `shadcn-ui` | shadcn/ui v4+ (base-ui default), registry config, icon migration |
 | `web-vitals` | Core Web Vitals monitoring, INP optimization, web.dev metrics |
+| `gsap-scrolltrigger` / `gsap-plugins` | Landing scrolltelling only; GSAP 3.15 `easeReverse` (`yoyoEase` deprecado) |
 
 ## Rules
 
@@ -412,5 +417,5 @@ These skills are authoritative on their domains. When this skill says "cross-ref
 - If the project uses Tailwind, check the version (v4.2.x stable on this project). Tailwind v4.2.x utilities are stable; v4.3.x utilities may not be available if pinned lower.
 - If the project has no framework, use vanilla CSS.
 - **Mobile-first priority**: every redesign decision must pass the mobile viewport test before desktop optimization.
-- **Performance over pixels**: Core Web Vitals impact (24% less abandonment for CWV-compliant, ~7% conversion loss per 1s delay) takes precedence over visual polish.
+- **Performance over pixels**: Core Web Vitals impact takes precedence over visual polish. Use Google's hard thresholds (LCP ≤ 2.5s / INP ≤ 200ms / CLS ≤ 0.1, [web.dev/articles/vitals](https://web.dev/articles/vitals)) as the gate; treat abandonment/conversion percentages as internal directional heuristics, never as citable figures.
 - Keep changes reviewable and focused. Small, targeted improvements over big rewrites.

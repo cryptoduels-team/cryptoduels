@@ -18,6 +18,13 @@ rules:
     description: Next.js 16 streaming metadata — generateMetadata no longer blocks UI. Also checks for 16.3+ features (prefetchInlining default, robots.ts "other" field)
     severity: info
 
+  - id: seo/nextjs-security-floor
+    type: version
+    target: "apps/web/package.json"
+    expect: "next@^16.3.4"
+    description: "Minimum Next.js version is 16.3.4 — 16.3.3 fixed unauthenticated RCEs (GHSA-p293-qw3h-jr36 Windows, GHSA-2xp9-vwfh-vxw4 AVIF image optimization); 16.3.4 re-enabled AVIF with the fix. Required before AVIF in OG/marketing assets"
+    severity: warn
+
   # --- ANTI-PATTERN rules ---
   - id: seo/no-next-seo-package
     type: anti-pattern

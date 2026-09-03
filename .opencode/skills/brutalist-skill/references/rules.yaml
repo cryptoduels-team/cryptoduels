@@ -80,13 +80,27 @@ rules:
   - id: industrial-brutalist-ui/react-version
     type: version
     target: "package.json"
-    expect: "react@^19"
-    description: React 19.2+ required (Compiler confirms compatibility)
+    expect: "react@^19.2"
+    description: React 19.2+ required (project pin ^19.2.8; Compiler confirms compatibility)
     severity: error
 
   - id: industrial-brutalist-ui/tailwind-v4-theme
     type: version
     target: "package.json"
-    expect: "tailwindcss@^4"
-    description: Tailwind v4 @theme inline pattern required for runtime theme switching
+    expect: "tailwindcss@4.2.4"
+    description: Tailwind v4 @theme inline pattern required. Project pins exact 4.2.4 (NO ^, per apps/web/AGENTS.md); v4.3+ features in SKILL.md gated on upgrade
     severity: error
+
+  - id: industrial-brutalist-ui/gsap-version
+    type: version
+    target: "apps/web/package.json"
+    expect: "gsap@^3.15.0"
+    description: "GSAP 3.15+ required for easeReverse (yoyoEase deprecated since 3.15.0). All bonus plugins free since 3.13.0 (2025-04-30, Webflow sponsorship — not acquisition). Landing-only scope: https://github.com/greensock/GSAP/releases/tag/3.15.0"
+    severity: warn
+
+  - id: industrial-brutalist-ui/phosphor-icon-suffix
+    type: version
+    target: "apps/web/package.json"
+    expect: "@phosphor-icons/react@^2.1"
+    description: "Use *Icon-suffixed exports (Light weight); unsuffixed aliases deprecated since v2.1.8: https://github.com/phosphor-icons/react/releases/tag/v2.1.8"
+    severity: warn

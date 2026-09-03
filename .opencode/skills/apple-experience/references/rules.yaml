@@ -1,6 +1,8 @@
 # Reglas verificables — Skill: apple-experience-design
 # Formato: v1
 # Mantenido por update-skills. Consumido por verify-skills.
+# Sincronizado con SKILL.md v2.2.0 (2026-09-01): GSAP 3.15.0, Motion 13.1.1,
+# motion-plus 2.12.0 (opcional), Motion UI 0.0.2, Next 16.3.4, Phosphor 2.1.8+.
 
 rules:
   - id: apple-experience-design/motion-imports
@@ -62,3 +64,21 @@ rules:
     target: "**/*.tsx"
     expect: "py-1[6-9]|py-2[0-9]|py-[3-9][0-9]"
     description: "Padding de seccion minimo py-16"
+
+  - id: apple-experience-design/phosphor-icon-suffix
+    type: llm-eval
+    target: "**/*.tsx"
+    expect: "Las importaciones de @phosphor-icons/react usan siempre el sufijo Icon (TrophyIcon, MinusIcon); los exports sin sufijo estan deprecados desde v2.1.8 y el lockfile resuelve 2.1.10"
+    description: "Imports Phosphor con sufijo *Icon (deprecacion v2.1.8) y peso Light por convencion de repo"
+
+  - id: apple-experience-design/route-transitions-native
+    type: llm-eval
+    target: "apps/web/**/*.tsx"
+    expect: "Las transiciones entre rutas usan el mecanismo nativo (Link transitionTypes / ViewTransition de Next 16.2+) en lugar de animacion JS por ruta; Motion layoutId se reserva para shared-element in-page"
+    description: "Transiciones de ruta nativas de Next; sin libreria de animacion en el camino de navegacion"
+
+  - id: apple-experience-design/gsap-hover-asymmetry
+    type: llm-eval
+    target: "apps/web/**/*.tsx"
+    expect: "En el landing (GSAP 3.15+), el hover asimetrico (exit mas lento que enter) se expresa con la propiedad nativa easeReverse de un solo tween, no con dos reglas separadas; GSAP no se usa in-game"
+    description: "easeReverse (GSAP 3.15) para hover-in/out asimetrico en landing; yoyoEase deprecado"

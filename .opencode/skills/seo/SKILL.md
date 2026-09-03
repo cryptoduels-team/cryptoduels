@@ -1,12 +1,12 @@
 ---
 name: seo
-description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadata API (ResolvingMetadata parent, htmlLimitedBots, React cache()), structured data, ARIA 1.3 impact on Core Vitals, sitemap/robots, Spanish locale (es-ES), GSAP ScrollTrigger considerations, Web3 crawlability, Google AI Optimization Guide (llms.txt de-emphasized)"
+description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadata API (ResolvingMetadata parent, htmlLimitedBots, React cache()), structured data, ARIA 1.3 impact on Core Vitals, sitemap/robots, Spanish locale (es-ES), GSAP ScrollTrigger considerations, Web3 crawlability, Google AI Optimization Guide (llms.txt de-emphasized), Preferred sources/image"
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.6"
-  updated: "2026-08-25"
-  stack: "Next.js 16.2–16.3, App Router, Tailwind CSS 4, GSAP 3.14, ARIA 1.3, Google AI Optimization Guide (2026-07-10)"
+  version: "2.7"
+  updated: "2026-09-01"
+  stack: "Next.js 16.3.4+, App Router, Tailwind CSS 4, GSAP 3.15, ARIA 1.3, Google AI Optimization Guide (2026-07-10)"
 scope: design
 auto_invoke:
   - "improve SEO"
@@ -63,7 +63,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
 
 const gamePages = ['coin-flip', 'dice', 'higher-lower'].map((slug) => ({
-    url: `${BASE_URL}/games/${slug}`,
+    url: `${BASE}/games/${slug}`,
     lastModified: new Date(),
     changeFrequency: 'monthly' as const,
     priority: 0.7,
@@ -122,6 +122,12 @@ See [references/ai-search-2026.md](references/ai-search-2026.md) for full crawle
 
 `experimental.dynamicIO` is deprecated in Next.js 16.3.0. It previously controlled whether server components could render after hydration for metadata generation. The new default behavior (streaming metadata for bots via `htmlLimitedBots`) replaces its use case. **Action**: Remove any `experimental.dynamicIO` config from `next.config.ts`/`.js`.
 
+### Version floor: Next.js 16.3.4 (security — 2026-08-31)
+
+Next.js 16.3.3 fixed **two unauthenticated RCEs**: Windows-hosted servers ([GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/releases/tag/v16.3.3)) and Image Optimization via AVIF ([GHSA-2xp9-vwfh-vxw4](https://github.com/vercel/next.js/releases/tag/v16.3.3)). 16.3.3 shipped with AVIF **disabled**; 16.3.4 re-enabled it with the fix ([v16.3.4 release notes](https://github.com/vercel/next.js/releases/tag/v16.3.4)).
+
+**Action for CryptoDuels**: bump `next` in `apps/web/package.json` from `16.3.2` → `16.3.4+` **before** using AVIF in OG/marketing assets (Vercel hosts the image optimizer; the AVIF RCE is reachable through it). Any SEO work touching `next/image` output formats waits on this bump.
+
 ### Next.js 16+ async params in image/icon/sitemap (breaking)
 
 In Next.js 16, `params` and `id` in `opengraph-image`, `twitter-image`, `icon`, `apple-icon`, and `sitemap` functions are now `Promise<T>` (async). Always `await` them.
@@ -165,18 +171,20 @@ Add `images` and `videos` properties to sitemap entries for media-rich site inde
 ```tsx
 import type { MetadataRoute } from 'next'
 
+const BASE = 'https://cryptoduels.gg'
+
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
-      url: `${BASE_URL}/games/coin-flip`,
+      url: `${BASE}/games/coin-flip`,
       lastModified: new Date(),
       changeFrequency: 'monthly' as const,
       priority: 0.7,
-      images: [`${BASE_URL}/og/coin-flip.png`],
+      images: [`${BASE}/og/coin-flip.png`],
       videos: [
         {
           title: 'Coin Flip — CryptoDuels Game',
-          thumbnail_loc: `${BASE_URL}/thumbs/coin-flip.jpg`,
+          thumbnail_loc: `${BASE}/thumbs/coin-flip.jpg`,
           description: 'Play Coin Flip P2P duels with USDC on Ronin',
         },
       ],
@@ -192,10 +200,12 @@ Add `alternates.languages` to each sitemap entry for hreflang support.
 ```tsx
 import type { MetadataRoute } from 'next'
 
+const BASE = 'https://cryptoduels.gg'
+
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
-      url: BASE_URL,
+      url: BASE,
       lastModified: new Date(),
       changeFrequency: 'weekly' as const,
       priority: 1.0,
@@ -290,15 +300,17 @@ function JsonLd<T>({ data }: { data: T }) {
 |------|--------|-------|
 | Root layout | `Organization` (with `sameAs` + `knowsAbout`) | Required day 1 |
 | Landing | `WebApplication` (applicationCategory: `GameApplication`) | Required |
-| Per-game | `VideoGame` + `BreadcrumbList` | Required when games pages launch |
+| Per-game | `VideoGame` + `BreadcrumbList` + `ImageObject` | Required when games pages launch — `ImageObject.url` = exact OG image URL (preferred image) |
 | FAQ | `FAQPage` | For AI citation only — see warning below |
 | All public | `WebSite` (with `SearchAction` if search exists) | Recommended |
 
 ### FAQPage warning — definitivamente eliminado (mayo 2026)
 
-**FAQPage rich results fueron eliminados de Google Search el 7 mayo 2026** (fuente: [Google Search Central](https://developers.google.com/search/blog/2025/11/update-on-our-efforts)). Google retirará también el reporte en Search Console y el soporte en el Rich Results Test en junio 2026.
+**FAQPage rich results fueron eliminados de Google Search el 7 mayo 2026** (fuente: [Google Search Central](https://developers.google.com/search/blog/2025/11/update-on-our-efforts)). Google retiró también el reporte en Search Console y el soporte en el Rich Results Test en junio 2026 — la documentación `/search/docs/appearance/structured-data/faqpage` fue eliminada de Search Central el 2026-06-15 ([Google Search Updates](https://developers.google.com/search/updates)); ya no es un destino citable: usar el post del blog enlazado arriba como fuente primaria.
 
 El schema sigue siendo útil exclusivamente como señal de citación para AI Overviews y ChatGPT — los modelos lo extraen para componer respuestas directas. **Implementar para AI extraction**, nunca para rich snippets. No esperar ningún resultado visual en SERPs.
+
+**Review snippet constraint (2026-07-24)**: if `aggregateRating` is ever added to `VideoGame`, Google's updated guidelines prohibit marking up **undisclosed incentivized reviews** ([Google — Review snippet guidelines](https://developers.google.com/search/docs/appearance/structured-data/review-snippet#guidelines)). No fake or comped ratings — YMYL-adjacent crypto/gaming is exactly where manual actions land.
 
 ### Validation
 
@@ -425,6 +437,8 @@ Googlebot always sees the "disconnected wallet" state. SEO-critical content MUST
 | Duel UI, deposit flow | No | `noindex` + `robots.txt` disallow |
 | Live stats (if public) | Conditional | SSR with ISR if needed |
 
+**noindex must be server-side** (Google clarified 2026): `noindex` applied only from JavaScript has **undefined behavior** — Google may or may not honor it. The `robots: { index: false }` in `(app)/layout.tsx` must be emitted in the original server-rendered HTML; NEVER gate indexing client-side on wallet detection (e.g., flipping `index: true` after connect). If the crawler sees one HTML response, that response's robots directive is what counts ([Google — JavaScript SEO basics](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics)).
+
 ### Heavy Web3 libraries and performance
 
 Web3 libraries (wagmi, viem, wallet connectors) are large. They impact Core Web Vitals on pages where they load.
@@ -467,6 +481,11 @@ Google's definitive stance: **optimizing for generative AI search IS optimizing 
 4. **AI Overviews ≠ death of SEO**: E-commerce queries trigger AI Overviews only ~4% of the time; transactional intent still goes through traditional SERP. CryptoDuels targets transactional/branded queries, so impact is low.
 5. **Don't write content just for AI**: "You don't need to write in a specific way just for generative AI search" — write for humans ([Google Search Central](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#rewrite-content-just-for-ai-systems)).
 6. **llms.txt is irrelevant for Google Search**: Google explicitly says "LLMs.txt files and other 'special' markup... Google Search itself doesn't use them" and "Google Search ignores them" ([Google Search Central](https://developers.google.com/search/docs/fundamentals/ai-optimization-guide#llms.txt)). You can create them for other services, but they neither help nor hurt rankings in Google Search.
+
+### Publisher control features (Search Central, Aug 2026)
+
+- **Preferred sources** — interactive custom button, documented 2026-08-20, available in AI Overviews and AI Mode in all languages. Readers tap it to prioritize (or exclude) your site as an AI citation source ([Google — Preferred sources](https://developers.google.com/search/docs/appearance/preferred-sources)). **CryptoDuels candidate**: landing page — being opt-in-prioritized for "duelos P2P USDC" queries is a durable AI-citation signal; pair with the `sameAs`/`knowsAbout` entity work.
+- **Preferred image** — Google uses schema.org `ImageObject` and `og:image` to pick which image represents a page in results ([Google — Specify a preferred image](https://developers.google.com/search/docs/appearance/google-images#specify-preferred-image)). **CryptoDuels rule**: every game page includes an `ImageObject` in the `@graph` pointing at the **exact same URL** as its OG image — divergent URLs split the thumbnail signal.
 
 ### Measuring AI search visibility
 
@@ -513,6 +532,9 @@ AI agents (browser agents that interact with websites) are an emerging area. Goo
 | Believing "LCP threshold dropped to 2.0s" | Clickbait myth — Google has not changed it | Verify via web.dev / Google Search Central |
 | Skipping `sameAs` in Organization | Misses AI citation opportunity in 2026 | Link to social + Wikidata/Crunchbase when available |
 | Using sync `id` in multi-sitemap (Next.js 16) | `generateSitemaps` id is now `Promise<string>` | `await props.id` in sitemap function |
+| Flipping `robots.index` client-side after wallet detection | Google: `noindex` from JavaScript has undefined behavior ([source](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics)) | Emit `robots: { index: false }` statically in `(app)/layout.tsx` server HTML |
+| Duel-flow redirects that hijack the browser back button | "Back button hijacking" is a spam policy — malicious practices ([Google — Spam policies](https://developers.google.com/search/docs/essentials/spam-policies#malicious-practices), 2026-04-13) | Normal navigations + allow-listed redirects; never `history.replaceState` loops to trap the user |
+| AVIF OG/marketing assets while pinned `next` < 16.3.4 | Unauthenticated RCE via Image Optimization, fixed in 16.3.3/16.3.4 ([GHSA-2xp9-vwfh-vxw4](https://github.com/vercel/next.js/releases/tag/v16.3.4)) | Bump to 16.3.4+ first |
 
 ---
 
@@ -536,6 +558,15 @@ AI agents (browser agents that interact with websites) are an emerging area. Goo
 - [Next.js JSON-LD Guide](https://nextjs.org/docs/app/guides/json-ld)
 - [Next.js htmlLimitedBots config](https://nextjs.org/docs/app/api-reference/config/next-config-js/htmlLimitedBots)
 - [Next.js 16.3.0 Release Notes](https://github.com/vercel/next.js/releases/tag/v16.3.0) — prefetchInlining default, robots.ts "other" field, deprecated edgeRuntime/dynamicIO
+- [Next.js 16.3.3 Release Notes](https://github.com/vercel/next.js/releases/tag/v16.3.3) — 2 unauthenticated RCE fixes (GHSA-p293-qw3h-jr36, GHSA-2xp9-vwfh-vxw4), AVIF disabled
+- [Next.js 16.3.4 Release Notes](https://github.com/vercel/next.js/releases/tag/v16.3.4) — AVIF re-enabled with fix (current stable, 2026-08-31)
+- [Google Search — Preferred sources](https://developers.google.com/search/docs/appearance/preferred-sources) — custom button, Aug 2026
+- [Google Search — Google images (preferred image)](https://developers.google.com/search/docs/appearance/google-images#specify-preferred-image) — ImageObject + og:image selection
+- [Google Search — JavaScript SEO basics](https://developers.google.com/search/docs/crawling-indexing/javascript/javascript-seo-basics) — noindex-from-JS undefined behavior
+- [Google Search — Spam policies](https://developers.google.com/search/docs/essentials/spam-policies#malicious-practices) — back button hijacking (2026-04-13)
+- [Google Search — Review snippet](https://developers.google.com/search/docs/appearance/structured-data/review-snippet#guidelines) — incentivized-reviews prohibition (2026-07-24)
+- [Google Search — Updates](https://developers.google.com/search/updates) — FAQPage docs removal (2026-06-15)
+- [Schema.org releases](https://schema.org/docs/releases.html) — v30.0 (2026-03-19), 29.4 Organization legal properties
 - [Next.js Sitemap XML API Reference](https://nextjs.org/docs/app/api-reference/file-conventions/metadata/sitemap)
 - [Next.js 16 Upgrade Guide — Async params in image/icon/sitemap](https://nextjs.org/docs/app/guides/upgrading/version-16#async-parameters-for-icon-and-open-graph-image), sitemap id as Promise
 - [Next.js 16 Upgrade Guide — Async params in image/icon/sitemap](https://nextjs.org/docs/app/guides/upgrading/version-16) — `params` and `id` in opengraph-image, twitter-image, icon, apple-icon, and sitemap functions now async (Promise<T>)

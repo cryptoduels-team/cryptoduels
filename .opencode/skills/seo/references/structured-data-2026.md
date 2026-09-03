@@ -1,6 +1,6 @@
 # Structured data 2026 — schema priorities for CryptoDuels
 
-> Verified May 2026 (actualizado 2026-08-25). Sources: Google Search Central, schema.org v29.2, Microsoft Bing webmaster guidelines, Stackmatix.
+> Verified May 2026 (actualizado 2026-09-01). Sources: Google Search Central, schema.org v30.0, Microsoft Bing webmaster guidelines, Stackmatix.
 
 JSON-LD remains the gold standard. This document covers what changed in 2026 and the concrete schema patterns for CryptoDuels.
 
@@ -53,7 +53,7 @@ This is preferred over multiple `<script>` tags when entities are related.
 
 ### Schema.org version
 
-Schema.org está en **v29.2** (2026). Añade soporte para eCommerce y member support. Las implementaciones con `@id` estables y `sameAs` son las más robustas para AI engines.
+Schema.org está en **v30.0** (2026-03-19) — https://schema.org/docs/releases.html. La 29.4 añadió propiedades legales a `Organization`: `companyRegistration`, `legalAddress`, `legalRepresentative`. Las implementaciones con `@id` estables y `sameAs` son las más robustas para AI engines.
 
 ### Deprecaciones enero–mayo 2026
 
@@ -65,7 +65,7 @@ Google deprecó varios tipos de rich results. **No generan penalización** dejar
 | **Dataset** (search general) | Ene 2026 | No aplica |
 | **SpecialAnnouncement** | Ene 2026 | No aplica (COVID-era) |
 | **Q&A** (limited adoption) | Ene 2026 | No aplica |
-| **FAQPage rich results** | **7 mayo 2026** | **Aplica** — implementar solo para AI citation |
+| **FAQPage rich results** | **7 mayo 2026** | **Aplica** — implementar solo para AI citation. La documentación `/search/docs/appearance/structured-data/faqpage` fue eliminada de Search Central el 2026-06-15 ([updates](https://developers.google.com/search/updates)) — ya no es destino citable |
 | **Sitelinks Search Box** | Ene 2026 | No aplica (Google lo controla algorítmicamente) |
 
 Tooling de soporte (Search Console, Rich Results Test) para FAQPage será retirado en **junio 2026**.
@@ -159,6 +159,8 @@ function OrganizationJsonLd() {
 }
 ```
 
+**Optional trust properties (schema.org 29.4+)**: once a legal entity is registered, add `companyRegistration`, `legalAddress`, and `legalRepresentative` to the Organization — extra entity-disambiguation and trust signal for a YMYL-adjacent money-handling platform ([schema.org releases](https://schema.org/docs/releases.html)).
+
 ### Site: WebSite with SearchAction (when search exists)
 
 ```tsx
@@ -244,6 +246,17 @@ function VideoGameJsonLd({ game }: { game: GameInfo }) {
   return <JsonLd data={data} />;
 }
 ```
+
+**Preferred image (Google)**: Google picks result thumbnails from schema.org `ImageObject` and `og:image` ([Google — specify preferred image](https://developers.google.com/search/docs/appearance/google-images#specify-preferred-image)). Emit an `ImageObject` node in the page's `@graph` whose `url` is the **exact same URL** as the OG image:
+
+```jsonc
+{ "@type": "ImageObject", "@id": "https://cryptoduels.gg/games/coin-flip#image",
+  "url": "https://cryptoduels.gg/og-games/coin-flip.jpg", "width": 1200, "height": 630 }
+```
+
+and reference it from `VideoGame.image` via `{ "@id": "...#image" }`. Divergent OG vs schema image URLs split the thumbnail signal.
+
+**Ratings**: do NOT add `aggregateRating` to `VideoGame` unless real, disclosed user reviews exist — Google's guidelines (updated 2026-07-24) prohibit undisclosed incentivized reviews ([Google — review snippet guidelines](https://developers.google.com/search/docs/appearance/structured-data/review-snippet#guidelines)).
 
 ### Game pages: BreadcrumbList
 

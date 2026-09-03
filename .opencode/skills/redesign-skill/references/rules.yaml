@@ -8,7 +8,7 @@ rules:
     type: anti-pattern
     target: "apps/web/src/**/*.{tsx,ts,css}"
     expect: "transition.*all"
-    description: transition: all is performance hazard — must specify properties explicitly
+    description: "transition: all is performance hazard — must specify properties explicitly"
     severity: warn
 
   - id: redesign-existing-projects/no-h-screen
@@ -35,14 +35,14 @@ rules:
   - id: redesign-existing-projects/no-purple-gradient
     type: anti-pattern
     target: "apps/web/src/**/*.{tsx,ts,css}"
-    expect: "紫色"
+    expect: "from-purple|via-purple|to-purple|from-violet|via-violet|to-violet"
     description: Purple/blue AI gradient aesthetic is the most common AI design fingerprint — replace
     severity: warn
 
   - id: redesign-existing-projects/no-inter-plus-jakarta
     type: anti-pattern
     target: "apps/web/src/**/*.{tsx,ts,css}"
-    expect: "inter"
+    expect: 'Plus.?Jakarta|font-family:\s*.?Inter|fontFamily.*Inter'
     description: Inter and Plus Jakarta Sans are AI Slop signals — use Geist, Outfit, Satoshi, Cabinet Grotesk
     severity: warn
 
