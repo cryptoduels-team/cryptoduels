@@ -90,6 +90,7 @@ allowBuilds:
   esbuild: true # platform binary — build (vite/tsup) fails without it
   hardhat-deploy: false # node ./dist/postinstall.js — notice, non-native
   keccak: true # native keccak256 (ethers/web3 on-chain hashing)
+  msgpackr-extract: false # optional native accelerator of msgpackr — pure-JS fallback suffices
   sharp: true # native libvips (next/image optimization)
   simple-git-hooks: true
   unrs-resolver: true
