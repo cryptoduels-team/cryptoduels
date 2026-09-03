@@ -13,7 +13,7 @@
 //   node update-skills.mjs --auto <skill>
 //   node update-skills.mjs --deep
 
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
@@ -209,9 +209,18 @@ function detectContentDrift(content) {
 // ============================================================================
 // ============================================================================
 
+// Validate that a resolved path stays within the repo root (defense-in-depth).
+function assertInsideRepo(resolvedPath) {
+  const repoRoot = process.cwd();
+  if (!resolvedPath.startsWith(repoRoot)) {
+    throw new Error(`[update-skills] path escapes repo: ${resolvedPath}`);
+  }
+}
+
 function detectTemporalDrift(skillPath) {
   try {
-    const raw = execSync('git log -1 --format=%ci "' + skillPath + '"', {
+    assertInsideRepo(skillPath);
+    const raw = execFileSync('git', ['log', '-1', '--format=%ci', skillPath], {
       encoding: 'utf-8',
       stdio: ['ignore', 'pipe', 'ignore'],
     }).trim();
@@ -560,7 +569,8 @@ function syncAgentsMd() {
   }
 
   try {
-    execSync('node "' + syncScript + '"', { stdio: 'pipe' });
+    assertInsideRepo(syncScript);
+    execFileSync('node', [syncScript], { stdio: 'pipe' });
     return { ok: true };
   } catch (err) {
     return { ok: false, error: err.message };

@@ -20,6 +20,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 AGENTS_MD = PROJECT_ROOT / "AGENTS.md"
 SKILLS_DIR = PROJECT_ROOT / ".claude" / "skills"
 
+# Strict regex for skill names used in string interpolation (RFC 4515-safe).
+SKILL_NAME_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9_-]*$")
+
 # Section header → scope. Matches "### Meta-skills (orquestacion)" etc.
 SECTION_TO_SCOPE = {
     "Meta-skills": "root",
@@ -65,11 +68,13 @@ def split_frontmatter(content: str) -> tuple[str, str] | None:
 
 
 def has_field(fm: str, field: str) -> bool:
+    # nosemgrep:skills.code-injection.skill-ldap-injection.skill-ldap-injection — field is always a hardcoded string literal; re.escape applied
     return re.search(rf"^{re.escape(field)}\s*:", fm, re.MULTILINE) is not None
 
 
 def extract_simple_field(fm: str, field: str) -> str | None:
     """Extract a single-line scalar field. Handles inline strings only."""
+    # nosemgrep:skills.code-injection.skill-ldap-injection.skill-ldap-injection — field is always a hardcoded string literal; re.escape applied
     m = re.search(rf"^{re.escape(field)}\s*:\s*(.*?)\s*$", fm, re.MULTILINE)
     if not m:
         return None
@@ -107,6 +112,13 @@ def extract_description(fm: str) -> str:
         return " ".join(cont)
 
     return val
+
+
+def sanitize_skill_name(name: str) -> str:
+    """Validate and sanitize a skill name to prevent injection in string interpolation."""
+    if not SKILL_NAME_RE.match(name):
+        raise ValueError(f"Invalid skill name (regex {SKILL_NAME_RE.pattern}): {name!r}")
+    return name
 
 
 def generate_auto_invoke(description: str) -> str:
@@ -147,7 +159,7 @@ def patch_skill(skill_path: Path, skill_to_scope: dict[str, str]) -> tuple[str, 
     fm, body = split
 
     skill_dir = skill_path.parent.name
-    name = extract_simple_field(fm, "name") or skill_dir
+    name = sanitize_skill_name(extract_simple_field(fm, "name") or skill_dir)
 
     has_scope = has_field(fm, "scope")
     has_auto_invoke = has_field(fm, "auto_invoke")
@@ -212,7 +224,7 @@ def main() -> int:
                 counts["skip"] += 1
                 details.append((sp.parent.name, "skip", "already complete"))
                 continue
-            name = extract_simple_field(fm, "name") or sp.parent.name
+            name = sanitize_skill_name(extract_simple_field(fm, "name") or sp.parent.name)
             scope = skill_to_scope.get(name) or skill_to_scope.get(sp.parent.name) or "shared"
             description = extract_description(fm)
             invoke = generate_auto_invoke(description)

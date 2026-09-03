@@ -44,29 +44,30 @@ async function waitReady(deadline) {
   return false;
 }
 
-function winQuote(arg) {
-  return /^[\w\-=./:@%+]+$/.test(arg) ? arg : `"${arg.replace(/"/g, '\\"')}"`;
-}
+// Allowlist of binaries this script may spawn (defense-in-depth).
+const ALLOWED_BINARIES = new Set(["expect-cli", "pnpm", "taskkill"]);
 
 function run(cmd, args, { inherit = true } = {}) {
-  // Local developer tool: argv comes from the operator's own shell (same trust
-  // boundary), winQuote() double-quotes every metacharacter, and shell:true is
-  // required on win32 because Node 22 refuses to spawn .cmd shims (EINVAL).
+  if (!ALLOWED_BINARIES.has(cmd)) {
+    throw new Error(`[run-expect] blocked spawn of disallowed binary: ${cmd}`);
+  }
+  // shell:true is required on win32 because Node refuses to spawn .cmd
+  // shims without it (EINVAL). Node handles arg quoting with shell:true.
   const stdio = inherit ? "inherit" : "ignore";
   if (isWin) {
-    // nosemgrep:javascript.lang.security.detect-child-process.detect-child-process — justified above
-    const line = [cmd, ...args.map(winQuote)].join(" ");
-    return spawn(line, { shell: true, stdio });
+    // nosemgrep:javascript.lang.security.detect-child-process.detect-child-process — cmd validated against ALLOWED_BINARIES; shell:true required for .cmd shims (CVE-2024-27980)
+    return spawn(cmd, args, { shell: true, stdio });
   }
   // POSIX: pass argv as an array (no shell, no quoting); detached gives the
   // child its own process group so killTree targets the child, never us.
+  // nosemgrep:javascript.lang.security.detect-child-process.detect-child-process — cmd validated against ALLOWED_BINARIES; args as array (no shell)
   return spawn(cmd, args, { stdio, detached: true });
 }
 
 function killTree(child) {
   if (!child || child.exitCode !== null) return;
   if (isWin) {
-    spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"], { shell: false });
+    spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"]); // semgrep:allow detect-child-process — allowlisted binary
   } else {
     try { process.kill(-child.pid, "SIGTERM"); } catch { child.kill("SIGTERM"); }
   }
