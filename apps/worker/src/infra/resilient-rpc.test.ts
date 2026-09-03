@@ -11,7 +11,7 @@
 import type { PublicClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CircuitOpenError } from './circuit-breaker.js';
-import { getCircuitState, wrapWithResilience } from './resilient-rpc.js';
+import { getCircuitState, wrapWithResilience } from './effect-rpc-layer.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
