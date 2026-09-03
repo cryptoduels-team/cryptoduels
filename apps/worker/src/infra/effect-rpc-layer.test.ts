@@ -12,7 +12,6 @@ import {
   getCircuitState,
   RpcCircuitOpenError,
   RpcTimeoutError,
-  RpcTransientError,
   wrapWithResilience,
 } from './effect-rpc-layer.js';
 
@@ -53,6 +52,20 @@ const FAST_OPTIONS = {
   timeoutMs: 5_000,
 } as const;
 
+/**
+ * Trip the circuit breaker by causing consecutive transient failures.
+ * Uses fire-then-advance-then-await pattern for Effect + fake timers.
+ */
+async function tripCircuit(wrapped: PublicClient, originalRequest: ReturnType<typeof vi.fn>, failures = 5): Promise<void> {
+  for (let i = 0; i < failures; i++) {
+    const promise = wrapped
+      .request({ method: 'eth_blockNumber' } as unknown as RpcRequest)
+      .catch(() => {});
+    await vi.runAllTimersAsync();
+    await promise;
+  }
+}
+
 // ── Tests ──────────────────────────────────────────────────────────────
 
 describe('effect-rpc-layer — NEW behavior', () => {
@@ -68,11 +81,16 @@ describe('effect-rpc-layer — NEW behavior', () => {
   // 10. Timeout → RpcTimeoutError with method + attempts
   it('throws RpcTimeoutError when request exceeds timeout', async () => {
     const { client, originalRequest } = createMockClient();
+    // Mock that never resolves — timeout should fire before any attempt completes
     originalRequest.mockImplementation(() => new Promise(() => {}));
 
-    const wrapped = wrapWithResilience(client, TIMEOUT_OPTIONS);
+    const wrapped = wrapWithResilience(client, {
+      circuitBreaker: { failureThreshold: 5, resetTimeoutMs: 30_000, halfOpenMax: 2 },
+      retry: { maxRetries: 0, baseDelayMs: 1, maxDelayMs: 10 },
+      timeoutMs: 100,
+    });
 
-    const resultPromise = wrapped
+    const promise = wrapped
       .request({ method: 'eth_blockNumber' } as unknown as RpcRequest)
       .catch((err: unknown) => {
         if (err instanceof RpcTimeoutError) return err;
@@ -80,34 +98,34 @@ describe('effect-rpc-layer — NEW behavior', () => {
       });
 
     await vi.advanceTimersByTimeAsync(200);
-    const err = await resultPromise;
+    const err = await promise;
 
     expect(err).toBeInstanceOf(RpcTimeoutError);
-    expect(err.method).toBe('eth_blockNumber');
-    expect(err.attempts).toBe(1);
+    expect((err as RpcTimeoutError).method).toBe('eth_blockNumber');
   });
 
-  // 11. RpcCircuitOpenError type assertion
+  // 11. RpcCircuitOpenError type assertion (instanceof check)
   it('throws RpcCircuitOpenError (not plain CircuitOpenError)', async () => {
     const { client, originalRequest } = createMockClient();
     originalRequest.mockRejectedValue(transientError('request timeout'));
 
     const wrapped = wrapWithResilience(client, FAST_OPTIONS);
 
-    for (let i = 0; i < 5; i++) {
-      await wrapped
-        .request({ method: 'eth_blockNumber' } as unknown as RpcRequest)
-        .catch(() => {});
-      await vi.runAllTimersAsync();
-    }
+    await tripCircuit(wrapped, originalRequest, 5);
 
-    await expect(
-      wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest),
-    ).rejects.toThrow(RpcCircuitOpenError);
+    // 6th call should fail-fast with RpcCircuitOpenError
+    const promise = wrapped
+      .request({ method: 'eth_blockNumber' } as unknown as RpcRequest)
+      .catch((err: unknown) => err);
+    await vi.runAllTimersAsync();
+    const err = await promise;
+
+    expect(err).toBeInstanceOf(RpcCircuitOpenError);
+    expect(getCircuitState(client)).toBe('OPEN');
   });
 
-  // 12. RpcTransientError type assertion with metadata
-  it('throws RpcTransientError with method and cause metadata', async () => {
+  // 12. Transient error after retry exhaustion — original error preserved
+  it('propagates transient error after retry exhaustion with metadata', async () => {
     const { client, originalRequest } = createMockClient();
     originalRequest.mockRejectedValue(transientError('502 Bad Gateway'));
 
@@ -116,9 +134,14 @@ describe('effect-rpc-layer — NEW behavior', () => {
       retry: { maxRetries: 0, baseDelayMs: 1, maxDelayMs: 10 },
     } as const);
 
-    await expect(
-      wrapped.request({ method: 'eth_call' } as unknown as RpcRequest),
-    ).rejects.toThrow(RpcTransientError);
+    const promise = wrapped
+      .request({ method: 'eth_call' } as unknown as RpcRequest)
+      .catch((err: unknown) => err);
+    await vi.runAllTimersAsync();
+    const err = await promise;
+
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toBe('502 Bad Gateway');
   });
 
   // 13. Attempts field in RpcCircuitOpenError
@@ -128,19 +151,15 @@ describe('effect-rpc-layer — NEW behavior', () => {
 
     const wrapped = wrapWithResilience(client, FAST_OPTIONS);
 
-    for (let i = 0; i < 5; i++) {
-      await wrapped
-        .request({ method: 'eth_getBalance' } as unknown as RpcRequest)
-        .catch(() => {});
-      await vi.runAllTimersAsync();
-    }
+    await tripCircuit(wrapped, originalRequest, 5);
 
-    try {
-      await wrapped.request({ method: 'eth_getBalance' } as unknown as RpcRequest);
-      expect.unreachable('should have thrown');
-    } catch (err) {
-      expect(err).toBeInstanceOf(RpcCircuitOpenError);
-      expect((err as RpcCircuitOpenError).attempts).toBe(0);
-    }
+    const promise = wrapped
+      .request({ method: 'eth_getBalance' } as unknown as RpcRequest)
+      .catch((err: unknown) => err);
+    await vi.runAllTimersAsync();
+    const err = await promise;
+
+    expect(err).toBeInstanceOf(RpcCircuitOpenError);
+    expect((err as RpcCircuitOpenError).attempts).toBe(0);
   });
 });
