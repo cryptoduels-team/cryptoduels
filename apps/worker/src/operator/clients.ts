@@ -17,7 +17,7 @@ import {
 } from 'viem';
 import { nonceManager, type PrivateKeyAccount, privateKeyToAccount } from 'viem/accounts';
 import type { Config } from '../config.js';
-import { wrapWithResilience } from '../infra/resilient-rpc.js';
+import { wrapWithResilience } from '../infra/effect-rpc-layer.js';
 import { logger } from '../logger.js';
 
 /** Ronin mainnet chain definition */
