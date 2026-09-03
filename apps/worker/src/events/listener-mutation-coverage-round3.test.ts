@@ -315,6 +315,9 @@ describe('EventListener mutation coverage round 3', () => {
      * MK-L-31 — L328 MethodExpression (drops the dedup `.filter`) and
      * L332 pair (`unique.length > 0`): duplicates are filtered out of the
      * forwarded batch, and a fully-duplicated batch forwards nothing.
+     *
+     * Fixtures are structural (viem Log shape with placeholder hashes) —
+     * tests exercise dedup logic, not chain data.
      */
     it('forwards only first-seen events and nothing when all are duplicates', async () => {
       const http = makeHttpClient({ blockNumber: 100n });
@@ -355,6 +358,9 @@ describe('EventListener mutation coverage round 3', () => {
      * only REWIND the checkpoint (handler reports a lower block); a handler
      * result ahead of the current checkpoint must be ignored, and a genuine
      * lower value must rewind. (The <= sibling is the disabled equivalent.)
+     *
+     * Log fixtures are structural (placeholder hashes) — tests exercise
+     * checkpoint rewind logic, not chain event data.
      */
     it('reorg checkpoint only rewinds, never jumps forward', async () => {
       const { handleReorg } = await import('./reorg-handler.js');

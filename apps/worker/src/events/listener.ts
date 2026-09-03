@@ -46,7 +46,7 @@ export class EventListener {
     resetTimeoutMs: 30_000,
     halfOpenMax: 1,
   });
-  private checkpointRef = makeCheckpointRef(0n);
+  private readonly checkpointRef = makeCheckpointRef(0n);
   private readonly _dryRun = new DryRunReplay({ check: (key: string) => deduplicateEvent(this.seenEvents, key) });
 
   // BDD test doubles — typed private fields (not `as any`)
@@ -66,12 +66,12 @@ export class EventListener {
   async start(fromBlock?: bigint): Promise<void> {
     if (fromBlock !== undefined) {
       this.lastProcessedBlock = fromBlock;
-      this.checkpointRef = makeCheckpointRef(fromBlock);
+      Effect.runSync(Ref.set(this.checkpointRef, fromBlock));
     } else if (this.checkpointStore) {
       const saved = await this.checkpointStore.getLastProcessedBlock();
       if (saved > 0n) {
         this.lastProcessedBlock = saved;
-        this.checkpointRef = makeCheckpointRef(saved);
+        Effect.runSync(Ref.set(this.checkpointRef, saved));
         logger.info('events:checkpoint_loaded', { block: saved.toString() });
       }
     }

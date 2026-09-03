@@ -20,6 +20,9 @@ export async function getBlockNumberSafe(client: PublicClient): Promise<bigint> 
 /** Wall-clock gap threshold: < 1800s → incremental, >= 1800s → full replay. */
 export const INCREMENTAL_THRESHOLD_SECONDS = 1800;
 
+/** Ronin block time post-L2: ~2 seconds per block. */
+const RON_SECONDS_PER_BLOCK = 2;
+
 /**
  * Choose recovery strategy based on the gap between checkpoint and now.
  * Returns 'incremental' when the gap is small enough to sweep via getLogs,
@@ -29,6 +32,6 @@ export function chooseRecoveryStrategy(
   checkpointBlock: bigint,
   currentBlock: bigint,
 ): 'incremental' | 'full' {
-  const gapSeconds = Number(currentBlock - checkpointBlock) * 2; // Ronin ~2s/block
+  const gapSeconds = Number(currentBlock - checkpointBlock) * RON_SECONDS_PER_BLOCK;
   return gapSeconds < INCREMENTAL_THRESHOLD_SECONDS ? 'incremental' : 'full';
 }

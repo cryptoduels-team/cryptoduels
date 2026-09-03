@@ -77,13 +77,14 @@ export function buildReconnectSchedule(
   baseDelayMs: number,
   maxDelayMs: number,
 ): Schedule.Schedule<unknown> {
-  return Schedule.exponential(baseDelayMs).pipe(
-    Schedule.upTo({ times: maxRetries }),
-    Schedule.map(({ output: delay }) => {
-      const ms = Duration.toMillis(delay);
-      const jittered = ms * (0.5 + Math.random() * 0.5);
-      return Math.min(jittered, maxDelayMs);
-    }),
+  return Schedule.recurs(maxRetries).pipe(
+    Schedule.addDelay((meta) =>
+      Effect.succeed(
+        Duration.millis(
+          Math.min(baseDelayMs * 2 ** meta.attempt, maxDelayMs) * (0.5 + Math.random() * 0.5),
+        ),
+      ),
+    ),
   );
 }
 
@@ -245,9 +246,7 @@ export function deduplicateEvent(
 ): boolean {
   const seen = Effect.runSync(Ref.get(seenRef));
   if (seen.has(key)) return false;
-  const next = new Set(seen);
-  next.add(key);
-  Effect.runSync(Ref.set(seenRef, next));
+  Effect.runSync(Ref.update(seenRef, (s) => { (s as Set<string>).add(key); return s; }));
   return true;
 }
 
@@ -277,23 +276,18 @@ export interface ResubscribeDeps {
 
 export async function resilientResubscribe(
   deps: ResubscribeDeps,
-  cbRef: Ref.Ref<ListenerCBState>,
+  cbRef: Ref.Ref<ListenerCBState>, // fail-fast check lives in the polling tick, not here
   options?: ListenerResilienceOptions,
 ): Promise<(() => void) | null> {
   const maxRetries = options?.retry?.maxRetries ?? DEFAULT_RETRY_MAX;
   const baseDelayMs = options?.retry?.baseDelayMs ?? DEFAULT_RETRY_BASE_MS;
   const maxDelayMs = options?.retry?.maxDelayMs ?? DEFAULT_RETRY_MAX_DELAY_MS;
-
-  for (let i = 0; i < maxRetries; i++) {
-    try {
-      const unwatch = deps.subscribe();
-      return unwatch;
-    } catch (err) {
-      deps.onError(err);
-      const delay = Math.min(baseDelayMs * Math.pow(2, i), maxDelayMs);
-      const jitter = delay * (0.5 + Math.random() * 0.5);
-      await new Promise((r) => setTimeout(r, jitter));
-    }
-  }
-  return null;
+  const result = await Effect.runPromise(
+    Effect.try({ try: () => deps.subscribe(), catch: (e) => e }).pipe(
+      Effect.tapError((err) => Effect.sync(() => deps.onError(err))),
+      Effect.retry(buildReconnectSchedule(maxRetries, baseDelayMs, maxDelayMs)),
+      Effect.catch(() => Effect.succeed(null)),
+    ),
+  );
+  return (result as (() => void) | null) ?? null;
 }

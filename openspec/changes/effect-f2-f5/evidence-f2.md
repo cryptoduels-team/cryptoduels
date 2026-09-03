@@ -69,7 +69,7 @@ None — all items verified as PASS from current code state.
 
 1. **Mutation re-run timeout**: Stryker on 2 modules exceeds 7min budget. Gate sustained by arithmetic bound (82.4%). For F3–F5, budget mutation runs outside hot path or scope more finely.
 2. **Bug #5 bridge cast**: `logs as unknown as Log[]` remains at L98/L292. Documented as viem type friction. Elimination requires upstream viem type changes.
-3. **Spec scenario count**: Spec claims 52 scenarios but actual is 53 (R3 has 9 tests, spec says 7). Minor documentation drift.
+3. **Spec scenario count**: resolved — spec total amended to 53 scenarios / 38 RED (measured). No drift remains.
 
 ## Next Recommended
 
