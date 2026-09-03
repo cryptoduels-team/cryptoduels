@@ -252,34 +252,42 @@ function createResilientRequest(
   }) as PublicClient['request'];
 }
 
+function resolveResilienceOptions(options: ResilientRpcOptions): ResilientRequestOpts {
+  return {
+    cbThreshold: options.circuitBreaker?.failureThreshold ?? DEFAULT_CB_FAILURE_THRESHOLD,
+    cbResetMs: options.circuitBreaker?.resetTimeoutMs ?? DEFAULT_CB_RESET_TIMEOUT_MS,
+    halfOpenMax: options.circuitBreaker?.halfOpenMax ?? DEFAULT_CB_HALF_OPEN_MAX,
+    maxRetries: options.retry?.maxRetries ?? DEFAULT_MAX_RETRIES,
+    baseDelayMs: options.retry?.baseDelayMs ?? DEFAULT_BASE_DELAY_MS,
+    timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+  };
+}
+
+function logResilienceEnabled(opts: ResilientRequestOpts): void {
+  logger.info('rpc:resilience_enabled', {
+    circuitBreaker: 'ronin-rpc',
+    failureThreshold: opts.cbThreshold,
+    resetTimeoutMs: opts.cbResetMs,
+    maxRetries: opts.maxRetries,
+  });
+}
+
 // ── Public API ───────────────────────────────────────────────────────
 
 export function wrapWithResilience(
   client: PublicClient,
   options: ResilientRpcOptions = {},
 ): PublicClient {
-  const cbThreshold = options.circuitBreaker?.failureThreshold ?? DEFAULT_CB_FAILURE_THRESHOLD;
-  const cbResetMs = options.circuitBreaker?.resetTimeoutMs ?? DEFAULT_CB_RESET_TIMEOUT_MS;
-  const halfOpenMax = options.circuitBreaker?.halfOpenMax ?? DEFAULT_CB_HALF_OPEN_MAX;
-  const maxRetries = options.retry?.maxRetries ?? DEFAULT_MAX_RETRIES;
-  const baseDelayMs = options.retry?.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
-  const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const opts = resolveResilienceOptions(options);
 
   const ref = Ref.makeUnsafe<CBState>({ state: 'CLOSED', failureCount: 0, nextAttemptAt: 0 });
   cbStateMap.set(client, ref);
 
   const originalRequest = client.request.bind(client);
   const mutable = client as unknown as MutableClient;
-  mutable.request = createResilientRequest(originalRequest, ref, {
-    maxRetries, baseDelayMs, halfOpenMax, cbThreshold, cbResetMs, timeoutMs,
-  });
+  mutable.request = createResilientRequest(originalRequest, ref, opts);
 
-  logger.info('rpc:resilience_enabled', {
-    circuitBreaker: 'ronin-rpc',
-    failureThreshold: cbThreshold,
-    resetTimeoutMs: cbResetMs,
-    maxRetries,
-  });
+  logResilienceEnabled(opts);
 
   return client;
 }
