@@ -156,7 +156,7 @@ Standards en **DRAFT** (May 2024 → en desarrollo activo). Permiten que dapps s
 | AI bots jugando duelos | NO — fuera de scope MVP | Reconsiderar si añadimos tournaments con bots |
 | Allowance USDC con expiración | NO | EIP-2612 permit ya cubre el caso, sin necesidad de 7715 |
 
-**Regla actual:** No implementar 7715/7710. Re-evaluar en H2 2026 si Ronin Waypoint integra delegation toolkit.
+**Regla actual:** No implementar 7715/7710. Re-evaluar en H2 2026 si Ronin Stash (Privy — Waypoint fue deprecado, deadline 2026-09-30, <https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash>) integra delegation toolkit.
 
 ---
 
@@ -179,7 +179,7 @@ Debate 2026: PASETO (Platform-Agnostic Security Tokens) sigue ganando adopción.
 
 **Mantener JWT** (HS256 con `jose`) por:
 
-1. **Compatibility**: Waypoint emite JWT (no PASETO) — necesitamos JWT verifier de todas formas
+1. **Compatibility**: Waypoint emite JWT (no PASETO) y Privy/Stash tambien usa JWTs como access tokens — necesitamos JWT verifier de todas formas
 2. **Mitigations sufficient**: con `jose` (no `jsonwebtoken`) + algorithm pinning explícito (`algorithms: ["HS256"]`) + HttpOnly cookie + rotation, los attacks se cierran
 3. **Refresh token opaque**: ya usamos opaque random 32-byte hex (no JWT) para refresh — no se beneficia de PASETO
 4. **Switching cost > benefit**: zero adopción de PASETO en wallet ecosystem (todos firman/verifican JWT)

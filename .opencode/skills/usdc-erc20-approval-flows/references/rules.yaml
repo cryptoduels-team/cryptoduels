@@ -7,15 +7,15 @@ rules:
   - id: usdc-erc20-approval-flows/wagmi-version
     type: version
     target: "apps/web/package.json"
-    expect: "wagmi@~2.x"
-    description: "wagmi debe ser ~2.x — tanto-widget requiere v2"
+    expect: "wagmi@^2"
+    description: "wagmi debe ser ^2 — tanto-widget requiere v2. Latest v2: 2.19.5 (peer viem 2.x). wagmi v3 latest: 3.7.7 — NO migrar hasta que tanto-widget soporte v3"
     severity: error
 
   - id: usdc-erc20-approval-flows/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.55.11"
-    description: "viem debe ser ^2.55.11+ — parseEventLogs requiere v2.55+. Latest: 2.55.19"
+    expect: "viem@^2.55.19"
+    description: "viem debe ser ^2.55.19+ — parseEventLogs requiere v2.55+. Latest estable: 2.56.1 (el caret ^2.55.19 ya resuelve 2.56.x; breaking 2.56.0 solo en viem/tempo, sin uso en CryptoDuels)"
     severity: error
 
   # --- Anti-patterns ---
@@ -64,8 +64,8 @@ rules:
   - id: usdc-erc20-approval-flows/wagmi3-portal-addresses
     type: anti-pattern
     target: "apps/web/**/*.{ts,tsx}"
-    expect: "portalAddresses"
-    description: "portalAddresses removido de viem/tempo en viem 2.55.8"
+    expect: "portalAddresses|viem/tempo/zones|Abis\\.abis"
+    description: "viem/tempo cambia en minors: portalAddresses removido en 2.55.8; en 2.56.0 Abis.abis->Abis.all y exports viem/tempo/zones movidos a viem/tempo. CryptoDuels no usa Tempo — si aparece, fijar version viem exacta o migrar API"
     severity: error
 
   - id: usdc-erc20-approval-flows/no-receipt-only-verify

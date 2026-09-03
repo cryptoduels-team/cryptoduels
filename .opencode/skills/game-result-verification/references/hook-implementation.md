@@ -4,19 +4,25 @@ Extended implementation patterns for `useDuelResultVerification` and `DuelResult
 The current production hook lives at `apps/web/src/duels/hooks/useDuelResultVerification.ts`.
 Load this file only when extending the hook (race conditions, polling fallback, finalized state).
 
-> **State machine**: `pending → optimistic → verified | mismatch` (current).
-> Planned extensions: `finalized` (after N confirmations) and `timeout` (no event after VRF window).
+> **State machine**: production is now a discriminated union — `pending | optimistic | verified | finalized | mismatch`
+> with absorbing terminal states (`useDuelResultVerification.ts`, grv-03/grv-04 implement §5 and §6 below).
+> `timeout` lives in `apps/web/src/shared/lib/verification-reducer.ts` (or a parent timer).
 > See SKILL.md §2 for the full diagram.
 
 ---
 
-## 1. Current Hook (production reference)
+## 1. Baseline Hook Pattern (minimal reading reference)
 
-This is the actual implementation — keep it as the baseline. Do NOT add `useCallback`/`useMemo`
+This is the minimal pattern — keep it as the reading baseline. The production file at
+`apps/web/src/duels/hooks/useDuelResultVerification.ts` additionally wires `extractAndVerifyDuelLog`
+(from `apps/web/src/duels/lib/duel-log-verifier.ts`), a `terminalRef` absorbing guard, the
+`useBlockNumber` finality transition (§5), and sessionStorage persistence/restore (§6).
+Treat the repo file as source of truth. Do NOT add `useCallback`/`useMemo`
 (React Compiler is active and bans manual memoization).
 
 ```typescript
-// apps/web/src/duels/hooks/useDuelResultVerification.ts
+// Illustrative minimal pattern — production file adds union states, verifier extraction,
+// terminal guard, finality, and persistence (see note above)
 'use client';
 
 import * as Sentry from '@sentry/nextjs';
@@ -91,10 +97,14 @@ export function useDuelResultVerification(
 
 ## 2. DuelResultVerifier UI Component
 
-Composes the hook with WS context. Note: prize amount only displayed when `state === 'verified'`.
+Composes the hook with WS context. Note: prize amount only displayed once the chain `verifiedResult` exists.
+
+> Production lives at `apps/web/src/duels/ui/DuelResultVerifier.tsx`: it additionally renders a
+> `finalized` branch, formats the amount through `PrizeDisplay`, and auto-calls `markOptimistic()`
+> on mount when a `wsWinner` is present while still `pending`.
 
 ```tsx
-// apps/web/src/duels/components/DuelResultVerifier.tsx
+// apps/web/src/duels/ui/DuelResultVerifier.tsx — simplified reference; see note above
 'use client';
 
 import { formatUnits } from 'viem';
@@ -235,9 +245,11 @@ useEffect(() => {
 
 ## 5. Block Confirmation Counter (verified → finalized)
 
-`finalized` is a planned state. Post-Ronin L2 hardfork (2026-05-12), block times are 100-200ms,
-so 3-confirmation counters (~300-600ms) are not user-meaningful. Use viem `blockTag: 'safe'`
-or `'finalized'` instead of counting raw blocks.
+`finalized` is implemented in the production hook (grv-04). Post-Ronin L2 hardfork (2026-05-12),
+block times are 100-200ms, so 3-confirmation counters (~300-600ms) are not user-meaningful. Use
+viem `blockTag: 'safe'` or `'finalized'` instead of counting raw blocks — the production hook
+currently omits the explicit `blockTag` argument (rule `game-result-verification/safe-blocktag`
+flags it).
 
 ```typescript
 import { useBlockNumber } from 'wagmi';
@@ -261,8 +273,9 @@ See `on-chain-event-listener` skill for the full L2 finality model.
 
 ## 6. Tab-Close Recovery (sessionStorage)
 
-Persist hook state when tab closes mid-VRF and rehydrate on mount. Always re-query the chain
-on rehydrate — the VRF may have resolved while the tab was closed.
+Persist hook state when tab closes mid-VRF and rehydrate on mount. Implemented in production
+(grv-03, 60s TTL). Always re-query the chain on rehydrate — the VRF may have resolved while the
+tab was closed.
 
 ```typescript
 // On state transition (in a useEffect watching state)

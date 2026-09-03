@@ -7,15 +7,15 @@ rules:
   - id: siwe-authentication/viem-version
     type: version
     target: "apps/worker/package.json"
-    expect: "viem@^2.55.18"
-    description: "viem debe ser ^2.55.18 — viem/siwe integrado"
+    expect: "viem@^2.55.19"
+    description: "viem debe ser ^2.55.19 — viem/siwe integrado (latest published 2.56.1; el rango ^2.55.19 ya resuelve 2.56.x)"
     severity: error
 
   - id: siwe-authentication/jose-version
     type: version
     target: "apps/worker/package.json"
-    expect: "jose@^6.2.3"
-    description: "jose ^6.2.3 — zero-dep, ESM-native, auto key rotation"
+    expect: "jose@^6.2.10"
+    description: "jose ^6.2.10 — zero-dep, ESM-native, auto key rotation; 6.2.10 es mas estricto (verification policies), regression-check de jwtVerify/createRemoteJWKSet"
     severity: warn
 
   # --- Anti-patterns ---

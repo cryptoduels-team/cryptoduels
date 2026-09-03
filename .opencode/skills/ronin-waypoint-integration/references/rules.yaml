@@ -14,8 +14,15 @@ rules:
   - id: ronin-waypoint-integration/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.55.0"
-    description: "viem ^2.55.0+ — transports config para RPC post-Skynet, viem/chains ronin y saigon"
+    expect: "viem@^2.55.19"
+    description: "viem ^2.55.19 (pin real del monorepo) — latest publicado 2.56.1; breaking 2.56.0 acotado a viem/tempo (no afecta a CryptoDuels). transports config para RPC post-Skynet, viem/chains ronin y saigon"
+    severity: error
+
+  - id: ronin-waypoint-integration/jose-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "jose@^6.2.10"
+    description: "jose ^6.2.10 (latest) — validacion JWT en apps/worker/src/auth/waypoint.ts; 6.2.10 endurece politicas de verificacion, regression-check WaypointValidator tras bumps"
     severity: error
 
   - id: ronin-waypoint-integration/only-wagmi-v2
@@ -79,8 +86,8 @@ rules:
   - id: ronin-waypoint-integration/jwks-cache
     type: pattern
     target: "apps/worker/**/*.{ts,tsx}"
-    expect: "cache.*true|cacheMaxAge"
-    description: "JWKS debe tener cache: true — no fetch por request"
+    expect: "createRemoteJWKSet|cooldownDuration|cacheMaxAge"
+    description: "JWKS cacheado via jose createRemoteJWKSet (auto-cache + cooldownDuration) — no fetch por request. Implementado en apps/worker/src/auth/waypoint.ts"
     severity: warn
 
   - id: ronin-waypoint-integration/redirect-uri
