@@ -1,4 +1,4 @@
-import { ArrowCircleDown, ArrowCircleUp } from '@phosphor-icons/react/dist/ssr';
+import { ArrowCircleDownIcon, ArrowCircleUpIcon } from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
 import { cn } from '@/shared/lib/cn';
 import { DoubleBezelCard } from '@/shared/ui/DoubleBezelCard';
@@ -39,7 +39,7 @@ export function BalanceCard({ balance, className }: BalanceCardProps) {
             aria-label="Ir a depositar USDC"
           >
             <span className="flex size-7 items-center justify-center rounded-full bg-white/20">
-              <ArrowCircleDown size={16} weight="fill" className="text-white" />
+              <ArrowCircleDownIcon size={16} weight="fill" className="text-white" />
             </span>
             Depositar
           </Link>
@@ -57,7 +57,7 @@ export function BalanceCard({ balance, className }: BalanceCardProps) {
             aria-label="Ir a retirar USDC"
           >
             <span className="flex size-7 items-center justify-center rounded-full bg-white/5">
-              <ArrowCircleUp size={16} weight="light" className="text-text-secondary" />
+              <ArrowCircleUpIcon size={16} weight="light" className="text-text-secondary" />
             </span>
             Retirar
           </Link>

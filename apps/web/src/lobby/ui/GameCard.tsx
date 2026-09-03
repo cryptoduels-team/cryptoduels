@@ -1,7 +1,7 @@
 'use client';
 
 import type { Icon } from '@phosphor-icons/react';
-import { ArrowRight } from '@phosphor-icons/react/dist/ssr';
+import { ArrowRightIcon } from '@phosphor-icons/react/dist/ssr';
 import { m, type Variants } from 'motion/react';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
@@ -91,7 +91,7 @@ export function GameCard({
             className="flex size-8 shrink-0 items-center justify-center rounded-full bg-background-elevated"
             aria-hidden="true"
           >
-            <ArrowRight size={16} weight="light" className="text-text-secondary" />
+            <ArrowRightIcon size={16} weight="light" className="text-text-secondary" />
           </div>
         </div>
       </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { Moon, Sun } from '@phosphor-icons/react/dist/ssr';
+import { MoonIcon, SunIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import { useState } from 'react';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
@@ -47,9 +47,9 @@ export function ThemeToggle() {
       aria-label={theme === 'dark' ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
     >
       {theme === 'dark' ? (
-        <Sun size={14} weight="light" className="text-warning" />
+        <SunIcon size={14} weight="light" className="text-warning" />
       ) : (
-        <Moon size={14} weight="light" className="text-text-muted" />
+        <MoonIcon size={14} weight="light" className="text-text-muted" />
       )}
     </m.button>
   );

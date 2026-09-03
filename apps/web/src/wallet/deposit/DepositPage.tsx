@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, Lock, ShieldCheck, SpinnerGap } from '@phosphor-icons/react';
+import { ArrowLeftIcon, LockIcon, ShieldCheckIcon, SpinnerGapIcon } from '@phosphor-icons/react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
 import { cn } from '@/shared/lib/cn';
@@ -96,7 +96,7 @@ export function DepositPage() {
           )}
           aria-label="Volver a billetera"
         >
-          <ArrowLeft size={14} weight="light" aria-hidden="true" />
+          <ArrowLeftIcon size={14} weight="light" aria-hidden="true" />
           Volver
         </Link>
 
@@ -144,7 +144,7 @@ export function DepositPage() {
 
             {/* Fee info */}
             <div className="flex items-center gap-2">
-              <ShieldCheck
+              <ShieldCheckIcon
                 size={14}
                 weight="light"
                 className="shrink-0 text-accent"
@@ -157,7 +157,7 @@ export function DepositPage() {
 
             {/* Trust note */}
             <div className="flex items-start gap-1.5">
-              <Lock
+              <LockIcon
                 size={12}
                 weight="light"
                 className="mt-0.5 shrink-0 text-text-dimmed"
@@ -197,7 +197,7 @@ export function DepositPage() {
               }
             >
               {isBusy && (
-                <SpinnerGap size={16} weight="bold" className="animate-spin" aria-hidden="true" />
+                <SpinnerGapIcon size={16} weight="bold" className="animate-spin" aria-hidden="true" />
               )}
               {getButtonLabel()}
             </button>
@@ -221,7 +221,7 @@ export function DepositPage() {
                 Paso 1 de 2: Aprueba tu billetera para transferir USDC
               </p>
               <div className="flex items-center gap-1.5">
-                <ShieldCheck
+                <ShieldCheckIcon
                   size={12}
                   weight="light"
                   className="shrink-0 text-text-dimmed"

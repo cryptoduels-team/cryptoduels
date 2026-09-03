@@ -1,10 +1,10 @@
 import type { Icon } from '@phosphor-icons/react';
 import {
-  ArrowsDownUp,
-  CoinVertical,
-  Crown,
-  DiceFive,
-  GameController,
+  ArrowsDownUpIcon,
+  CoinVerticalIcon,
+  CrownIcon,
+  DiceFiveIcon,
+  GameControllerIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import { chessPlugin } from '@/games/chess/config';
 import { coinFlipPlugin } from '@/games/coin-flip/config';
@@ -40,13 +40,13 @@ export function getGame(gameType: number): GamePlugin | undefined {
 }
 
 export const GAME_ICONS: Readonly<Record<number, Icon>> = Object.freeze({
-  [COIN_FLIP_GAME_ID]: CoinVertical,
-  [DICE_GAME_ID]: DiceFive,
-  [HIGHER_LOWER_GAME_ID]: ArrowsDownUp,
-  [CHESS_GAME_ID]: Crown,
-  [PONG_GAME_ID]: GameController,
+  [COIN_FLIP_GAME_ID]: CoinVerticalIcon,
+  [DICE_GAME_ID]: DiceFiveIcon,
+  [HIGHER_LOWER_GAME_ID]: ArrowsDownUpIcon,
+  [CHESS_GAME_ID]: CrownIcon,
+  [PONG_GAME_ID]: GameControllerIcon,
 });
 
 export function getGameIcon(gameId: number): Icon {
-  return GAME_ICONS[gameId] ?? CoinVertical;
+  return GAME_ICONS[gameId] ?? CoinVerticalIcon;
 }

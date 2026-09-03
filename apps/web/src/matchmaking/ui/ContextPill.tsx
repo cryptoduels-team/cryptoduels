@@ -1,5 +1,5 @@
 import type { Icon } from '@phosphor-icons/react';
-import { Shuffle } from '@phosphor-icons/react';
+import { ShuffleIcon } from '@phosphor-icons/react';
 import { cn } from '@/shared/lib/cn';
 
 interface ContextPillProps {
@@ -18,7 +18,7 @@ export function ContextPill({
   className,
 }: ContextPillProps) {
   const displayName = gameName ?? 'Juego aleatorio';
-  const DisplayIcon = GameIcon ?? Shuffle;
+  const DisplayIcon = GameIcon ?? ShuffleIcon;
 
   return (
     <section

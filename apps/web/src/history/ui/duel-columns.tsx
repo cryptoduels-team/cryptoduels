@@ -1,5 +1,5 @@
 import type { Icon } from '@phosphor-icons/react';
-import { ArrowSquareOut, Coin, DiceFive, Question, TrendUp } from '@phosphor-icons/react/dist/ssr';
+import { ArrowSquareOutIcon, CoinIcon, DiceFiveIcon, QuestionIcon, TrendUpIcon } from '@phosphor-icons/react/dist/ssr';
 import { type ColumnDef, createColumnHelper, type stockFeatures } from '@tanstack/react-table';
 import type { DuelRecord, GameId } from '@/history/data/types';
 import { cn } from '@/shared/lib/cn';
@@ -7,9 +7,9 @@ import { cn } from '@/shared/lib/cn';
 const RONIN_EXPLORER_BASE = 'https://app.roninchain.com/tx';
 
 const GAME_ICON_MAP: Record<GameId, Icon> = {
-  'coin-flip': Coin,
-  'dice-roll': DiceFive,
-  'higher-lower': TrendUp,
+  'coin-flip': CoinIcon,
+  'dice-roll': DiceFiveIcon,
+  'higher-lower': TrendUpIcon,
 };
 
 const GAME_ICON_COLOR: Record<GameId, string> = {
@@ -33,7 +33,7 @@ export const duelColumns: ColumnDef<typeof stockFeatures, DuelRecord, any>[] = [
         console.warn(JSON.stringify({ action: 'unknown_game_id', gameId, timestamp: Date.now() }));
         return (
           <div className="flex items-center gap-2">
-            <Question size={16} weight="light" className="text-text-dimmed" aria-hidden="true" />
+            <QuestionIcon size={16} weight="light" className="text-text-dimmed" aria-hidden="true" />
             <span className="font-body text-[13px] font-medium text-foreground/90">{gameName}</span>
           </div>
         );
@@ -124,7 +124,7 @@ export const duelColumns: ColumnDef<typeof stockFeatures, DuelRecord, any>[] = [
           )}
           aria-label={`Ver transacción en explorador — ${gameName} ${relativeTime}`}
         >
-          <ArrowSquareOut size={14} weight="light" aria-hidden="true" />
+          <ArrowSquareOutIcon size={14} weight="light" aria-hidden="true" />
           Ver
         </a>
       );

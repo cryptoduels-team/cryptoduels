@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowsLeftRight, Clock, GasPump, SpinnerGap } from '@phosphor-icons/react';
+import { ArrowLeftIcon, ArrowsLeftRightIcon, ClockIcon, GasPumpIcon, SpinnerGapIcon } from '@phosphor-icons/react';
 import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
@@ -136,7 +136,7 @@ export function WithdrawPage() {
           )}
           aria-label="Volver a billetera"
         >
-          <ArrowLeft size={14} weight="light" aria-hidden="true" />
+          <ArrowLeftIcon size={14} weight="light" aria-hidden="true" />
           Volver
         </Link>
 
@@ -241,7 +241,7 @@ export function WithdrawPage() {
               aria-disabled={!address || !hasAmount || exceedsBalance || isBusy || balanceLoading}
             >
               {isBusy && (
-                <SpinnerGap size={16} weight="bold" className="animate-spin" aria-hidden="true" />
+                <SpinnerGapIcon size={16} weight="bold" className="animate-spin" aria-hidden="true" />
               )}
               {getButtonLabel()}
             </button>
@@ -273,7 +273,7 @@ export function WithdrawPage() {
             {/* Notes */}
             <div className="flex flex-col gap-2">
               <div className="flex items-center gap-1.5">
-                <ArrowsLeftRight
+                <ArrowsLeftRightIcon
                   size={12}
                   weight="light"
                   className="shrink-0 text-text-dimmed"
@@ -284,7 +284,7 @@ export function WithdrawPage() {
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <GasPump
+                <GasPumpIcon
                   size={12}
                   weight="light"
                   className="shrink-0 text-text-dimmed"
@@ -295,7 +295,7 @@ export function WithdrawPage() {
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <Clock
+                <ClockIcon
                   size={12}
                   weight="light"
                   className="shrink-0 text-text-dimmed"

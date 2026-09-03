@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowCounterClockwise, ArrowLeft } from '@phosphor-icons/react';
+import { ArrowCounterClockwiseIcon, ArrowLeftIcon } from '@phosphor-icons/react';
 import { m } from 'motion/react';
 import type React from 'react';
 import type { PracticeResult } from '@/practice/types';
@@ -77,10 +77,7 @@ export function PracticeResultState({
       >
         <div className="flex items-center gap-6">
           <div className="flex flex-col items-center gap-1">
-            <span
-              className="font-display text-2xl font-semibold text-foreground"
-              aria-label={`Tu resultado: ${result.playerResult}`}
-            >
+            <span className="font-display text-2xl font-semibold text-foreground">
               {result.playerResult}
             </span>
             <span className="text-xs text-text-secondary">Tú</span>
@@ -89,10 +86,7 @@ export function PracticeResultState({
           <span className="font-display text-lg text-text-dimmed">vs</span>
 
           <div className="flex flex-col items-center gap-1">
-            <span
-              className="font-display text-2xl font-semibold text-foreground"
-              aria-label={`Resultado de la Máquina: ${result.opponentResult}`}
-            >
+            <span className="font-display text-2xl font-semibold text-foreground">
               {result.opponentResult}
             </span>
             <span className="text-xs text-text-secondary">Máquina</span>
@@ -111,7 +105,7 @@ export function PracticeResultState({
           onClick={onRestart}
           className="w-full h-12 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
         >
-          <ArrowCounterClockwise size={16} weight="light" aria-hidden="true" />
+          <ArrowCounterClockwiseIcon size={16} weight="light" aria-hidden="true" />
           Jugar otra vez
         </Button>
 
@@ -120,7 +114,7 @@ export function PracticeResultState({
           onClick={onExit}
           className="w-full h-12 text-sm text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2"
         >
-          <ArrowLeft size={16} weight="light" aria-hidden="true" />
+          <ArrowLeftIcon size={16} weight="light" aria-hidden="true" />
           Salir
         </Button>
       </m.div>

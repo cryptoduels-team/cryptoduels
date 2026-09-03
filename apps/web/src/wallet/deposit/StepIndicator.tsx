@@ -1,4 +1,4 @@
-import { Check } from '@phosphor-icons/react/dist/ssr';
+import { CheckIcon } from '@phosphor-icons/react/dist/ssr';
 import { cn } from '@/shared/lib/cn';
 
 interface StepIndicatorProps {
@@ -25,7 +25,7 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
           className="flex size-8 items-center justify-center rounded-full bg-wallet-step-active"
           aria-hidden="true"
         >
-          <Check size={16} weight="bold" className="text-white" />
+          <CheckIcon size={16} weight="bold" className="text-white" />
         </span>
         <span className="font-body text-[13px] font-semibold text-wallet-step-text-active">
           Aprobar
@@ -58,7 +58,7 @@ export function StepIndicator({ currentStep }: StepIndicatorProps) {
           aria-hidden="true"
         >
           {step2Active ? (
-            <Check size={16} weight="bold" className="text-white" />
+            <CheckIcon size={16} weight="bold" className="text-white" />
           ) : (
             <span className="font-mono text-[14px] font-semibold text-text-dimmed">2</span>
           )}

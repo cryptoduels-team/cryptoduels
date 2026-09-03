@@ -1,11 +1,11 @@
 import {
-  ArrowsDownUp,
-  CoinVertical,
-  Crown,
-  DiceFive,
-  GameController,
-  Lightning,
-  Timer,
+  ArrowsDownUpIcon,
+  CoinVerticalIcon,
+  CrownIcon,
+  DiceFiveIcon,
+  GameControllerIcon,
+  LightningIcon,
+  TimerIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import type { ReactNode } from 'react';
 import { ScrollReveal } from '@/landing/ScrollReveal';
@@ -64,7 +64,7 @@ function GameCard({
               {children}
 
               <div className="flex items-center gap-2">
-                <Timer size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
+                <TimerIcon size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
                 <span className="font-mono text-xs text-text-dimmed">{duration}</span>
               </div>
             </div>
@@ -77,9 +77,9 @@ function GameCard({
 
 function MiniGameBadges() {
   const games = [
-    { icon: CoinVertical, label: 'Cara o cruz' },
-    { icon: DiceFive, label: 'Dados' },
-    { icon: ArrowsDownUp, label: 'Mayor/menor' },
+    { icon: CoinVerticalIcon, label: 'Cara o cruz' },
+    { icon: DiceFiveIcon, label: 'Dados' },
+    { icon: ArrowsDownUpIcon, label: 'Mayor/menor' },
   ];
 
   return (
@@ -120,7 +120,7 @@ export function GamesSection() {
         >
           <GameCard
             align="left"
-            icon={<Lightning size={22} weight="light" aria-hidden="true" />}
+            icon={<LightningIcon size={22} weight="light" aria-hidden="true" />}
             title="Juegos rápidos"
             description="Cara o cruz, dados y mayor/menor. El juego se elige al azar al emparejarte. Duelos instantáneos con USDC."
             duration="~8 segundos"
@@ -130,7 +130,7 @@ export function GamesSection() {
 
           <GameCard
             align="right"
-            icon={<Crown size={22} weight="light" aria-hidden="true" />}
+            icon={<CrownIcon size={22} weight="light" aria-hidden="true" />}
             title="Ajedrez"
             description="Estrategia pura contra otro jugador. El que gane, cobra."
             duration="Próximamente"
@@ -139,7 +139,7 @@ export function GamesSection() {
 
           <GameCard
             align="left"
-            icon={<GameController size={22} weight="light" aria-hidden="true" />}
+            icon={<GameControllerIcon size={22} weight="light" aria-hidden="true" />}
             title="Pong"
             description="Reflejos contra reflejos en tiempo real. El primero en llegar a 5, gana."
             duration="Próximamente"

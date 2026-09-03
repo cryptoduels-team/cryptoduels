@@ -1,7 +1,7 @@
 'use client';
 
 import type { Icon } from '@phosphor-icons/react';
-import { ArrowsDownUp, CoinVertical, Crown, DiceFive, GameController } from '@phosphor-icons/react';
+import { ArrowsDownUpIcon, CoinVerticalIcon, CrownIcon, DiceFiveIcon, GameControllerIcon } from '@phosphor-icons/react';
 import { AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -32,11 +32,11 @@ interface GameMeta {
 }
 
 const GAME_LIST: GameMeta[] = [
-  { id: 'coin-flip', label: 'Cara o cruz', Icon: CoinVertical },
-  { id: 'dice', label: 'Dado', Icon: DiceFive },
-  { id: 'higher-lower', label: 'Mayor o menor', Icon: ArrowsDownUp },
-  { id: 'chess', label: 'Ajedrez', Icon: Crown },
-  { id: 'pong', label: 'Pong', Icon: GameController },
+  { id: 'coin-flip', label: 'Cara o cruz', Icon: CoinVerticalIcon },
+  { id: 'dice', label: 'Dado', Icon: DiceFiveIcon },
+  { id: 'higher-lower', label: 'Mayor o menor', Icon: ArrowsDownUpIcon },
+  { id: 'chess', label: 'Ajedrez', Icon: CrownIcon },
+  { id: 'pong', label: 'Pong', Icon: GameControllerIcon },
 ];
 
 /**

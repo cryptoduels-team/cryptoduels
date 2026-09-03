@@ -1,7 +1,7 @@
 'use client';
 
 import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
-import { CoinVertical } from '@phosphor-icons/react';
+import { CoinVerticalIcon } from '@phosphor-icons/react';
 import { AnimatePresence, m } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { spring } from '@/shared/lib/motion';
@@ -98,7 +98,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
             transition={{ duration: 3, repeat: Infinity, ease: [0.45, 0.05, 0.55, 0.95] }}
             style={{ transformStyle: 'preserve-3d' }}
           >
-            <CoinVertical size={48} weight="light" className="text-accent" />
+            <CoinVerticalIcon size={48} weight="light" className="text-accent" />
           </m.div>
           <m.p
             initial={{ opacity: 0, y: 8 }}
@@ -147,7 +147,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
                 background: chosen === 'CARA' ? 'var(--color-accent)' : 'var(--color-foreground)',
               }}
             />
-            <CoinVertical
+            <CoinVerticalIcon
               size={48}
               weight={chosen === 'CARA' ? 'fill' : 'light'}
               className={chosen === 'CARA' ? 'text-accent relative' : 'text-foreground relative'}
@@ -210,7 +210,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
             }}
             style={{ transformStyle: 'preserve-3d' }}
           >
-            <CoinVertical size={40} weight="duotone" className="text-accent" />
+            <CoinVerticalIcon size={40} weight="duotone" className="text-accent" />
           </m.div>
 
           {/* Heading */}
@@ -235,7 +235,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
               whileTap={{ scale: 0.97 }}
               className="flex flex-col items-center gap-3 rounded-2xl bg-accent/10 px-10 py-5 ring-2 ring-accent/20 transition-colors hover:bg-accent/15 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
-              <CoinVertical size={44} weight="fill" className="text-accent" />
+              <CoinVerticalIcon size={44} weight="fill" className="text-accent" />
               <span className="font-display text-lg font-semibold text-foreground">Cara</span>
             </m.button>
 
@@ -249,7 +249,7 @@ export function CoinFlipChoice({ isChooser, onChoice, onTimeout }: CoinFlipChoic
               whileTap={{ scale: 0.97 }}
               className="flex flex-col items-center gap-3 rounded-2xl bg-foreground/5 px-10 py-5 ring-2 ring-foreground/10 transition-colors hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-accent focus-visible:outline-none"
             >
-              <CoinVertical size={44} weight="light" className="text-foreground/70" />
+              <CoinVerticalIcon size={44} weight="light" className="text-foreground/70" />
               <span className="font-display text-lg font-semibold text-foreground">Cruz</span>
             </m.button>
           </div>

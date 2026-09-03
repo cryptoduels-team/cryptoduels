@@ -1,6 +1,6 @@
 'use client';
 
-import { ShieldCheck } from '@phosphor-icons/react/dist/ssr';
+import { ShieldCheckIcon } from '@phosphor-icons/react/dist/ssr';
 import { useEffect, useState } from 'react';
 import type { MockStats } from '@/lobby/data/lobby-types';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
@@ -17,10 +17,7 @@ export function StatsBar() {
   if (!stats) return null;
 
   return (
-    <footer
-      className="hidden lg:flex h-[52px] w-full items-center border-t border-t-stats-bar-border bg-stats-bar-bg px-4 sm:px-8 lg:px-[60px]"
-      aria-label="Estadísticas del jugador (demo)"
-    >
+    <footer className="hidden lg:flex h-[52px] w-full items-center border-t border-t-stats-bar-border bg-stats-bar-bg px-4 sm:px-8 lg:px-[60px]">
       {/* Record */}
       <div className="flex items-center gap-1.5">
         <span className="font-display text-[12px] font-normal text-text-dimmed">Tu record:</span>
@@ -56,7 +53,7 @@ export function StatsBar() {
         className="flex items-center gap-1.5"
         aria-label="Verificado por Ronin VRF"
       >
-        <ShieldCheck size={13} weight="light" className="text-text-dimmed" />
+        <ShieldCheckIcon size={13} weight="light" className="text-text-dimmed" />
         <span className="font-display text-[11px] font-normal text-text-dimmed">
           Verificado por Ronin VRF
         </span>

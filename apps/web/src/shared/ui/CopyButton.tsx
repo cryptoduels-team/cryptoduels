@@ -1,6 +1,6 @@
 'use client';
 
-import { Check, Clipboard } from '@phosphor-icons/react/dist/ssr';
+import { CheckIcon, ClipboardIcon } from '@phosphor-icons/react/dist/ssr';
 import { useState } from 'react';
 import { cn } from '@/shared/lib/cn';
 
@@ -49,12 +49,12 @@ export function CopyButton({ value, label = 'Copiar', className }: CopyButtonPro
     >
       {copied ? (
         <>
-          <Check size={14} weight="bold" className="text-accent" aria-hidden="true" />
+          <CheckIcon size={14} weight="bold" className="text-accent" aria-hidden="true" />
           ¡Copiado!
         </>
       ) : (
         <>
-          <Clipboard size={14} weight="light" aria-hidden="true" />
+          <ClipboardIcon size={14} weight="light" aria-hidden="true" />
           {label}
         </>
       )}

@@ -1,6 +1,6 @@
 'use client';
 
-import { Flag, Handshake } from '@phosphor-icons/react';
+import { FlagIcon, HandshakeIcon } from '@phosphor-icons/react';
 import { m } from 'motion/react';
 import { spring } from '@/shared/lib/motion';
 
@@ -51,7 +51,7 @@ export function ChessControls({
         }`}
         aria-label={confirmResign ? 'Confirmar rendición' : 'Rendirse'}
       >
-        <Flag size={16} weight="light" />
+        <FlagIcon size={16} weight="light" />
         {confirmResign ? 'Confirmar' : 'Rendirse'}
       </m.button>
 
@@ -64,7 +64,7 @@ export function ChessControls({
           className="flex-1 flex items-center justify-center gap-2 rounded-lg border border-accent bg-accent/10 text-accent px-4 py-2 text-sm font-medium transition-colors"
           aria-label="Aceptar tablas"
         >
-          <Handshake size={16} weight="light" />
+          <HandshakeIcon size={16} weight="light" />
           Aceptar tablas
         </m.button>
       ) : (
@@ -81,7 +81,7 @@ export function ChessControls({
           }`}
           aria-label={drawOffered ? 'Tablas ofrecidas' : 'Ofrecer tablas'}
         >
-          <Handshake size={16} weight="light" />
+          <HandshakeIcon size={16} weight="light" />
           {drawOffered ? 'Tablas ofrecidas...' : 'Ofrecer tablas'}
         </m.button>
       )}

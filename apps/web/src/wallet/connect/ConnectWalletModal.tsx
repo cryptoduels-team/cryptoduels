@@ -1,6 +1,6 @@
 'use client';
 
-import { Key, Link as LinkIcon, Question, ShieldCheck, X } from '@phosphor-icons/react/dist/ssr';
+import { KeyIcon, LinkIcon, QuestionIcon, ShieldCheckIcon, XIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import Link from 'next/link';
 import { Dialog as DialogPrimitive } from 'radix-ui';
@@ -109,7 +109,7 @@ export function ConnectWalletModal({
                   )}
                   aria-label="Cerrar"
                 >
-                  <X size={14} weight="light" aria-hidden="true" />
+                  <XIcon size={14} weight="light" aria-hidden="true" />
                 </m.button>
               </div>
 
@@ -148,7 +148,7 @@ export function ConnectWalletModal({
                 <WalletOption
                   name="Ronin Wallet"
                   description="Extensión de navegador"
-                  icon={<ShieldCheck size={20} weight="light" className="text-accent-foreground" />}
+                  icon={<ShieldCheckIcon size={20} weight="light" className="text-accent-foreground" />}
                   iconBg="var(--wallet-ronin)"
                   onClick={handleWalletClick}
                   disabled={isConnecting}
@@ -156,7 +156,7 @@ export function ConnectWalletModal({
                 <WalletOption
                   name="Ronin Waypoint"
                   description="Email o red social — sin extensión"
-                  icon={<Key size={20} weight="light" className="text-accent-foreground" />}
+                  icon={<KeyIcon size={20} weight="light" className="text-accent-foreground" />}
                   iconBg="var(--wallet-waypoint)"
                   badge="NUEVO"
                   onClick={handleWalletClick}
@@ -200,7 +200,7 @@ export function ConnectWalletModal({
                   href="/help/wallet"
                   className="inline-flex items-center gap-1 font-body text-[12px] text-accent hover:text-accent-hover transition-colors"
                 >
-                  <Question size={14} weight="light" aria-hidden="true" />
+                  <QuestionIcon size={14} weight="light" aria-hidden="true" />
                   ¿Qué es una billetera?
                 </Link>
               </div>

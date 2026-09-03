@@ -3,7 +3,7 @@
  * Pure presentational with 2 default-prop branches (gameName, GameIcon).
  */
 
-import { Coin } from '@phosphor-icons/react/dist/ssr';
+import { CoinIcon } from '@phosphor-icons/react/dist/ssr';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ContextPill } from '@/matchmaking/ui/ContextPill';
@@ -29,7 +29,7 @@ describe('ContextPill', () => {
         gameName="Lanza dados"
         entryAmount="25"
         tierLabel="Tarifa Premium"
-        GameIcon={Coin}
+        GameIcon={CoinIcon}
       />,
     );
     expect(screen.getByText('25')).toBeInTheDocument();

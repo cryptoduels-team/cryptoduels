@@ -1,4 +1,4 @@
-import { ArrowCircleDown, ArrowCircleUp, Trophy, XCircle } from '@phosphor-icons/react/dist/ssr';
+import { ArrowCircleDownIcon, ArrowCircleUpIcon, TrophyIcon, XCircleIcon } from '@phosphor-icons/react/dist/ssr';
 import { type ColumnDef, createColumnHelper, type stockFeatures } from '@tanstack/react-table';
 import { cn } from '@/shared/lib/cn';
 import type { Transaction, TransactionType } from '@/wallet/data/transaction-types';
@@ -16,28 +16,28 @@ const typeConfig: Readonly<
   >
 > = Object.freeze({
   deposit: {
-    icon: ArrowCircleDown,
+    icon: ArrowCircleDownIcon,
     iconColor: 'text-tx-deposit',
     bgColor: 'bg-tx-deposit-bg',
     amountColor: 'text-accent',
     sign: '+',
   },
   withdraw: {
-    icon: ArrowCircleUp,
+    icon: ArrowCircleUpIcon,
     iconColor: 'text-tx-withdraw',
     bgColor: 'bg-tx-withdraw-bg',
     amountColor: 'text-danger',
     sign: '-',
   },
   win: {
-    icon: Trophy,
+    icon: TrophyIcon,
     iconColor: 'text-tx-win',
     bgColor: 'bg-tx-win-bg',
     amountColor: 'text-accent',
     sign: '+',
   },
   loss: {
-    icon: XCircle,
+    icon: XCircleIcon,
     iconColor: 'text-tx-loss',
     bgColor: 'bg-tx-loss-bg',
     amountColor: 'text-danger',

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowCircleLeft } from '@phosphor-icons/react/dist/ssr';
+import { ArrowCircleLeftIcon } from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
@@ -56,7 +56,7 @@ export function MatchingState({ onCancel }: MatchingStateProps) {
         )}
         aria-label="Cancelar y volver al lobby"
       >
-        <ArrowCircleLeft size={16} weight="light" aria-hidden="true" />
+        <ArrowCircleLeftIcon size={16} weight="light" aria-hidden="true" />
         Volver al lobby
       </m.button>
     </div>
