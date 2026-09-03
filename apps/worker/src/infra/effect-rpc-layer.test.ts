@@ -174,4 +174,117 @@ describe('effect-rpc-layer — NEW behavior', () => {
     expect(err).toBeInstanceOf(RpcCircuitOpenError);
     expect((err as RpcCircuitOpenError).attempts).toBe(0);
   });
+
+  // S1. Default option resolution — wrapWithResilience(client) with no options
+  // exercises resolveResilienceOptions defaults: CB threshold=5, resetTimeout=30s,
+  // halfOpenMax=2, maxRetries=3, baseDelayMs=200, timeoutMs=10s.
+  it('uses default resilience options when none specified', async () => {
+    const { client, originalRequest } = createMockClient();
+    originalRequest.mockRejectedValue(transientError('request timeout'));
+
+    // Wrap with NO options — all defaults from constants
+    const wrapped = wrapWithResilience(client);
+
+    // CB should open after DEFAULT_CB_FAILURE_THRESHOLD (5) consecutive failures
+    await tripCircuit(wrapped, originalRequest, 5);
+
+    expect(getCircuitState(client)).toBe('OPEN');
+
+    // 6th call fails fast (CB is OPEN)
+    await expect(
+      wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest),
+    ).rejects.toThrow(RpcCircuitOpenError);
+  });
+
+  // S2. HALF_OPEN with halfOpenMax=1 — one probe failure re-opens the circuit
+  // immediately, and the next concurrent probe is rejected.
+  it('blocks second probe in HALF_OPEN when halfOpenMax=1', async () => {
+    const { client, originalRequest } = createMockClient();
+    originalRequest.mockRejectedValue(transientError('request timeout'));
+
+    const wrapped = wrapWithResilience(client, {
+      circuitBreaker: { failureThreshold: 5, resetTimeoutMs: 30_000, halfOpenMax: 1 },
+      retry: { maxRetries: 0, baseDelayMs: 1, maxDelayMs: 10 },
+      timeoutMs: 5_000,
+    });
+
+    // Trip circuit to OPEN
+    await tripCircuit(wrapped, originalRequest, 5);
+    expect(getCircuitState(client)).toBe('OPEN');
+
+    // Advance past resetTimeoutMs to transition to HALF_OPEN
+    await vi.advanceTimersByTimeAsync(30_001);
+    expect(getCircuitState(client)).toBe('HALF_OPEN');
+
+    // First probe fails — incrementsFailureAndMaybeOpen in HALF_OPEN → state: OPEN
+    const probe1 = wrapped
+      .request({ method: 'eth_blockNumber' } as unknown as RpcRequest)
+      .catch((err: unknown) => {
+        if (err instanceof RpcCircuitOpenError) return err;
+        if (err instanceof Error && /timeout|gateway/i.test(err.message)) return;
+        throw err;
+      });
+    await vi.runAllTimersAsync();
+    await probe1;
+
+    // Circuit is back to OPEN after one probe failure (halfOpenMax=1)
+    expect(getCircuitState(client)).toBe('OPEN');
+
+    // Second probe blocked — checkCB sees OPEN (not HALF_OPEN)
+    const probe2 = wrapped
+      .request({ method: 'eth_blockNumber' } as unknown as RpcRequest)
+      .catch((err: unknown) => {
+        if (err instanceof RpcCircuitOpenError) return err;
+        if (err instanceof Error && /timeout|gateway/i.test(err.message)) return;
+        throw err;
+      });
+    await vi.runAllTimersAsync();
+    const err = await probe2;
+
+    expect(err).toBeInstanceOf(RpcCircuitOpenError);
+  });
+
+  // S3. Effect timeout path — slow rejection loses the race against Effect.timeout.
+  // Effect.timeout fires → TimeoutError cause → isTimeoutCause guard → RpcTimeoutError.
+  // The mock's pending promise settles under FAKE timers (60s setTimeout flushed at
+  // the end of the test, or the abort signal) — deterministic, no async leak.
+  it('wraps slow rejection as RpcTimeoutError via Effect timeout path', async () => {
+    const { client, originalRequest } = createMockClient();
+
+    originalRequest.mockImplementation(
+      (_args: unknown, opts?: { signal?: AbortSignal }) => {
+        return new Promise((_resolve, reject) => {
+          const t = setTimeout(() => reject(new Error('slow')), 60_000);
+          const onAbort = () => { clearTimeout(t); reject(new Error('Connection aborted')); };
+          if (opts?.signal?.aborted) { onAbort(); return; }
+          opts?.signal?.addEventListener('abort', onAbort, { once: true });
+        });
+      },
+    );
+
+    const wrapped = wrapWithResilience(client, {
+      circuitBreaker: { failureThreshold: 5, resetTimeoutMs: 30_000, halfOpenMax: 2 },
+      retry: { maxRetries: 0, baseDelayMs: 1, maxDelayMs: 10 },
+      timeoutMs: 100,
+    });
+
+    const promise = wrapped
+      .request({ method: 'eth_blockNumber' } as unknown as RpcRequest)
+      .catch((err: unknown) => {
+        if (err instanceof RpcTimeoutError) return err;
+        throw err;
+      });
+
+    // Advance past timeoutMs — Effect.timeout fires, AbortController.abort() runs,
+    // mock rejects via abort signal. isTimeoutCause catches TimeoutError → RpcTimeoutError.
+    await vi.advanceTimersByTimeAsync(200);
+    const err = await promise;
+
+    expect(err).toBeInstanceOf(RpcTimeoutError);
+    expect((err as RpcTimeoutError).method).toBe('eth_blockNumber');
+
+    // Flush the mock's pending 60s rejection under fake timers so the
+    // underlying promise settles before the test ends — no async leak.
+    await vi.advanceTimersByTimeAsync(60_001);
+  });
 });
