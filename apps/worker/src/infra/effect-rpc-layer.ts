@@ -131,19 +131,16 @@ function retryRequest(
   opts: Parameters<PublicClient['request']>[1] | undefined,
   maxRetries: number,
   baseDelayMs: number,
-  signal?: AbortSignal,
+  controllerSignal?: AbortSignal,
+  attemptsRef?: Ref.Ref<number>,
 ): Effect.Effect<unknown, unknown> {
   return Effect.tryPromise({
     // Effect interruption (e.g. Effect.timeout) must abort the underlying HTTP
     // request, not just abandon the pipeline — otherwise the fetch keeps
     // running as an orphan after the caller already got RpcTimeoutError.
     try: (fiberSignal) => {
-      const merged = signal && fiberSignal
-        ? AbortSignal.any([fiberSignal, signal])
-        : (signal ?? fiberSignal);
-      const fetchOpts = opts !== undefined
-        ? { ...(opts as unknown as Record<string, unknown>), signal: merged }
-        : { signal: merged };
+      if (attemptsRef) Effect.runSync(Ref.update(attemptsRef, (n) => n + 1));
+      const fetchOpts = buildFetchOpts(opts, fiberSignal, controllerSignal);
       return originalRequest(args as never, fetchOpts as never);
     },
     catch: (e) => e,
@@ -155,6 +152,26 @@ function retryRequest(
   );
 }
 
+/**
+ * Merge every abort source into one signal: the Effect fiber (interruption),
+ * the per-call timeout controller, and any signal the caller passed in opts —
+ * dropping the caller's signal would silently un-cancel its own requests.
+ */
+function buildFetchOpts(
+  opts: Parameters<PublicClient['request']>[1] | undefined,
+  fiberSignal: AbortSignal,
+  controllerSignal?: AbortSignal,
+): unknown {
+  const callerSignal = (opts as { signal?: AbortSignal } | undefined)?.signal;
+  const signals = [fiberSignal, controllerSignal, callerSignal].filter(
+    (s): s is AbortSignal => s !== undefined,
+  );
+  const merged = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
+  return opts !== undefined
+    ? { ...(opts as unknown as Record<string, unknown>), signal: merged }
+    : { signal: merged };
+}
+
 function retryWithCB(
   originalRequest: PublicClient['request'],
   args: Parameters<PublicClient['request']>[0],
@@ -163,12 +180,13 @@ function retryWithCB(
   maxRetries: number,
   baseDelayMs: number,
   halfOpenMax: number,
-  signal?: AbortSignal,
+  controllerSignal?: AbortSignal,
+  attemptsRef?: Ref.Ref<number>,
 ): Effect.Effect<unknown, unknown> {
   const method = (args as { method?: string }).method ?? 'unknown';
   return Effect.gen(function* () {
     yield* checkCB(ref, halfOpenMax, method);
-    const result = yield* retryRequest(originalRequest, args, opts, maxRetries, baseDelayMs, signal);
+    const result = yield* retryRequest(originalRequest, args, opts, maxRetries, baseDelayMs, controllerSignal, attemptsRef);
     resetFailureCount(ref);
     return result;
   });
@@ -184,9 +202,10 @@ function executeWithRetry(
   halfOpenMax: number,
   threshold: number,
   resetTimeoutMs: number,
+  controllerSignal?: AbortSignal,
+  attemptsRef?: Ref.Ref<number>,
 ): Effect.Effect<unknown, unknown> {
-  const method = (args as { method?: string }).method ?? 'unknown';
-  return retryWithCB(originalRequest, args, opts, ref, maxRetries, baseDelayMs, halfOpenMax).pipe(
+  return retryWithCB(originalRequest, args, opts, ref, maxRetries, baseDelayMs, halfOpenMax, controllerSignal, attemptsRef).pipe(
     Effect.catchCause((cause) => {
       incrementFailureAndMaybeOpen(ref, threshold, resetTimeoutMs);
       return Effect.failCause(cause);
@@ -196,13 +215,7 @@ function executeWithRetry(
 
 function isTimeoutCause(cause: Cause.Cause<unknown>): boolean {
   const err = Cause.squash(cause);
-  return (
-    err !== undefined &&
-    err !== null &&
-    typeof err === 'object' &&
-    '_tag' in err &&
-    (err as { _tag: string })._tag === 'TimeoutError'
-  );
+  return typeof err === 'object' && err !== null && (err as { _tag?: unknown })._tag === 'TimeoutError';
 }
 
 // ── Typed writable view (replaces `as any`) ─────────────────────────
@@ -227,13 +240,15 @@ function wrapWithTimeout(
   timeoutMs: number,
   method: string,
   controller: AbortController,
+  attemptsRef?: Ref.Ref<number>,
 ): Effect.Effect<unknown, unknown> {
   return effect.pipe(
     Effect.timeout(Duration.millis(timeoutMs)),
     Effect.catchCause((cause) => {
       if (isTimeoutCause(cause)) {
         controller.abort();
-        return Effect.fail(new RpcTimeoutError({ method, attempts: 0 }));
+        const attempts = attemptsRef ? Effect.runSync(Ref.get(attemptsRef)) : 0;
+        return Effect.fail(new RpcTimeoutError({ method, attempts }));
       }
       return Effect.failCause(cause);
     }),
@@ -248,13 +263,19 @@ function createResilientRequest(
   return ((args: unknown, callOpts?: unknown) => {
     const method = (args as { method?: string }).method ?? 'unknown';
     const controller = new AbortController();
+    const attemptsRef = Ref.makeUnsafe(0);
     const effect = executeWithRetry(
       originalRequest, args as Parameters<PublicClient['request']>[0],
       callOpts as Parameters<PublicClient['request']>[1] | undefined, ref,
       opts.maxRetries, opts.baseDelayMs, opts.halfOpenMax,
       opts.cbThreshold, opts.cbResetMs,
+      controller.signal, attemptsRef,
     );
-    const withTimeout = wrapWithTimeout(effect, opts.timeoutMs, method, controller);
+    const withTimeout = wrapWithTimeout(effect, opts.timeoutMs, method, controller, attemptsRef);
+    // Defense-in-depth: the fallback timer aborts the controller even if fiber
+    // interruption alone did not reach the underlying transport (e.g. detached
+    // promise consumers). With controller.signal threaded into the pipeline
+    // (unlike the pre-review wiring), this abort is now observable by the fetch.
     const timer = setTimeout(() => controller.abort(), opts.timeoutMs + 100);
     return Effect.runPromise(withTimeout).finally(() => clearTimeout(timer)) as ReturnType<PublicClient['request']>;
   }) as PublicClient['request'];
@@ -292,6 +313,9 @@ export function wrapWithResilience(
   cbStateMap.set(client, ref);
 
   const originalRequest = client.request.bind(client);
+  // viem marks `request` readonly in its types, so a double cast through a
+  // writable view is the only way to intercept it while keeping the exact
+  // PublicClient reference (callers hold the same object).
   const mutable = client as unknown as MutableClient;
   mutable.request = createResilientRequest(originalRequest, ref, opts);
 
@@ -304,6 +328,5 @@ export function getCircuitState(client: PublicClient): CircuitState | 'unknown' 
   const ref = cbStateMap.get(client);
   if (!ref) return 'unknown';
   autoTransitionHalfOpen(ref);
-  const state = Effect.runSync(Ref.get(ref));
-  return state.state;
+  return Effect.runSync(Effect.map(Ref.get(ref), (s) => s.state));
 }
