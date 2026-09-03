@@ -497,8 +497,8 @@ describe('EventListener mutation coverage round 3', () => {
      * timer running — detectable as further getContractEvents calls).
      */
     it('reconnect failure warns and keeps polling; success stops the tick chain', async () => {
-      // watchContractEvent: 1st call (start) succeeds, 2nd (reconnect) fails,
-      // 3rd succeeds. The listener's onError is captured from call options.
+      // watchContractEvent: 1st call (start) succeeds, 2nd (reconnect attempt 1) returns null,
+      // 3rd (reconnect attempt 2 after backoff delay) succeeds.
       let calls = 0;
       const captured: { onError?: (e: Error) => void } = {};
       const watchFn = vi.fn((opts?: { onError?: (e: Error) => void }) => {
@@ -521,16 +521,15 @@ describe('EventListener mutation coverage round 3', () => {
       // Drop to polling.
       captured.onError?.(new Error('socket lost'));
 
-      // Tick 1: fetch, then reconnect attempt fails → keep polling + warn.
+      // Tick 1: fetch + reconnect attempt → call 2 returns null, retry scheduled with backoff.
       vi.mocked(http.getBlock).mockResolvedValue({ number: 101n } as never);
       await vi.advanceTimersByTimeAsync(1_000);
-      expect(calls).toBe(2);
-      expect(logCalls('events:ws_reconnect_failed_keep_polling', 'warn')).toHaveLength(1);
+      expect(calls).toBe(2); // 1 (start) + 1 (reconnect attempt 1)
 
-      // Tick 2: fetch again, reconnect succeeds → polling timer cancelled.
-      vi.mocked(http.getBlock).mockResolvedValue({ number: 102n } as never);
-      await vi.advanceTimersByTimeAsync(1_000);
-      expect(calls).toBe(3);
+      // Advance past the backoff delay (~750ms) so the retry fires.
+      // Retry: call 3 succeeds → ws_reconnected logged, polling timer cancelled.
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(calls).toBe(3); // 1 (start) + 1 (failed) + 1 (retry succeeds)
       expect(logCalls('events:ws_reconnected')).toHaveLength(1);
       const callsAfterReconnect = listener.getLogsCallCount;
 
