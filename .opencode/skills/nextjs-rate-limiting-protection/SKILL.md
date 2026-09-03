@@ -2,8 +2,8 @@
 name: nextjs-rate-limiting-protection
 description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, GCRA leaky bucket, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
 version: "2.6"
-verificado: 2026-08-26
-next_version: "16.3.3"
+verificado: 2026-08-31
+next_version: "16.3.4"
 trigger: "cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js"
 scope: frontend
 auto_invoke:
@@ -396,9 +396,11 @@ Siempre incluir headers informativos en respuestas rate-limited:
 
 > **Body-stream DoS (Oct 2025, fixed en 15.5.5 / 16.0.0)**: Ver `references/ddos-advanced.md` para defense-in-depth completo y patrón DAL.
 
-## Next.js 16.3.3 Impacto en Rate Limiting
+## Next.js 16.3.4 Impacto en Rate Limiting
 
-Updated: 2026-08-26 (crypto-duels `next@^16.2.10` dist-tag → stable `16.3.3`)
+Updated: 2026-08-31 (crypto-duels `next@^16.2.10` dist-tag → stable `16.3.4`)
+
+> **16.3.4 (2026-08-31)**: follow-up de 16.3.3, solo bugfixes — re-habilita AVIF Image Optimization (#97949), fix recursión infinita en testmode passthrough fetch (#97691), fix alias `@typescript/typescript6` (#97997), fix `crossOrigin` sin set en manifests de Turbopack (#97930). Sin breaking changes en `proxy.ts`/middleware ni Route Handlers y sin CVEs nuevos tras el security release del 2026-08-25 → **sin impacto en rate limiting**. Fuente: [v16.3.4 release notes](https://github.com/vercel/next.js/releases/tag/v16.3.4)
 
 Breaking / deprecations relevantes:
 
@@ -455,7 +457,7 @@ export async function POST(request: Request) {
 | **CVE-2026-75604** (path traversal) | [GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36) | **Critical (CVSS 9.0)** | Unauthenticated RCE en servidores Windows. Path traversal (CWE-22) en Pages/App Router sin Cache Components. `proxy.ts` en Node.js — vector de ataque directo si se despliega en Windows. |
 | **Sin CVE asignado** | [GHSA-2xp9-vwfh-vxw4](https://github.com/vercel/next.js/security/advisories/GHSA-2xp9-vwfh-vxw4) | **Critical (CVSS 9.5)** | Unauthenticated RCE en Image Optimization API via `libheif`/`sharp` con AVIF. CryptoDuels no usa AVIF — impacto mitigado. |
 
-> **CryptoDuels**: Upgrade a **16.3.3** como prioridad CRITICA inmediata. CVE-2026-75604 afecta Windows — Railway usa Linux, pero dev environments pueden ser Windows. `proxy.ts` + Windows RCE = superficie de ataque directa. Fuente: [GitHub Advisory GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36) + [release notes](https://github.com/vercel/next.js/releases/tag/v16.3.3)
+> **CryptoDuels**: Upgrade a **16.3.3 o superior** (latest stable: **16.3.4**) como prioridad CRITICA inmediata. CVE-2026-75604 afecta Windows — Railway usa Linux, pero dev environments pueden ser Windows. `proxy.ts` + Windows RCE = superficie de ataque directa. Fuente: [GitHub Advisory GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36) + [release notes](https://github.com/vercel/next.js/releases/tag/v16.3.3)
 
 ---
 

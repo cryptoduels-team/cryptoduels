@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-25. Proyecto CryptoDuels usa `next@^16.3.3`. Stable: **v16.3.3** (2026-08-25). Canary: v16.4.0-canary.8 (Aug 25 2026).
+> Verificado: 2026-08-31. Proyecto CryptoDuels usa `next@^16.3.2` (resuelve a 16.3.4). Stable: **v16.3.4** (2026-08-31). Canary: v16.4.0-canary.11 (Aug 28 2026).
 
 ## Context Economy
 
@@ -26,7 +26,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Docs: https://nextjs.org/docs
 - Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
 - Release notes/blog: https://nextjs.org/blog/next-16
-- Current stable: **v16.3.3** (CryptoDuels: `next@^16.3.3` — CRITICAL security fix, Aug 25 2026)
+- Current stable: **v16.3.4** (CryptoDuels: `next@^16.3.2` — resuelve a 16.3.4; bugfix-only, Aug 31 2026)
 - Changelog en vivo: https://next-changelog.vercel.app/
 - GitHub releases: https://github.com/vercel/next.js/releases
 - 16.1 blog: https://nextjs.org/blog/next-16-1
@@ -38,6 +38,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - 16.3 Turbopack: https://nextjs.org/blog/next-16-3-turbopack
 - 16.3.2 release: https://github.com/vercel/next.js/releases/tag/v16.3.2
 - 16.3.3 release: https://github.com/vercel/next.js/releases/tag/v16.3.3
+- 16.3.4 release: https://github.com/vercel/next.js/releases/tag/v16.3.4
 - MCP docs: https://nextjs.org/docs/app/guides/mcp
 - llms.txt: https://nextjs.org/docs/llms.txt
 
@@ -48,7 +49,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 npx @next/codemod@canary upgrade latest
 
 # Manual upgrade (CryptoDuels usa pnpm)
-pnpm add next@^16.3.3 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
+pnpm add next@^16.3.4 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
 
 # New project
 npx create-next-app@latest
@@ -107,7 +108,7 @@ Security patch covering 9+ CVEs (CVSS 4.4–8.3). **BLOCKER upgrade para CryptoD
 - **GHSA-q8wf-6r8g-63ch** (Moderate): DoS en Image Optimization API via SVGs (ya parcheado en 16.2.6).
 - **TypeScript 7 SIGSEGV fix** (backport, #95831): `next build` crash con SIGSEGV/SIGABRT cuando `typescript@7` — opt-in experimental `experimental.useTypeScriptCli`.
 
-> **CryptoDuels**: Upgrade a **16.3.3** como prioridad planificada (16.3.3 es seguro y estable, cubre todos los CVEs). `proxy.ts` afectado por bypass. Tambien actualizar `react-server-dom-*` a `19.2.x`.
+> **CryptoDuels**: Upgrade a **16.3.4** como prioridad planificada (16.3.4 es seguro y estable, cubre todos los CVEs). `proxy.ts` afectado por bypass. Tambien actualizar `react-server-dom-*` a `19.2.x`.
 
 ### 16.3.0-canary.87–90 (Julio 2026 — preview, OBSOLETO)
 
@@ -125,7 +126,7 @@ Security patch covering 9+ CVEs (CVSS 4.4–8.3). **BLOCKER upgrade para CryptoD
 
 `next build` crash con SIGSEGV/SIGABRT cuando `typescript@7`. Fix backported a 16.2.12 con opt-in experimental `experimental.useTypeScriptCli` (#95831).
 
-### 16.3.0 (2026-08-03 — STABLE, CRITICO) → Actual stable: **16.3.3** (Aug 25 2026)
+### 16.3.0 (2026-08-03 — STABLE, CRITICO) → Actual stable: **16.3.4** (Aug 31 2026)
 
 **Security patches + breaking changes + new defaults.** Upgraded from canary.87-90 preview.
 
@@ -162,7 +163,7 @@ CVE-2025-13465 patched via vendored lodash update to 4.17.23 (#91558). CryptoDue
 
 #### CryptoDuels Risk Assessment
 
-**Recomendado upgradear a 16.3.3** (security + features + stable). 16.3.3 cubre todos los CVEs de la rama 16.3.x. Los breaking changes principales:
+**Recomendado upgradear a 16.3.4** (security + features + stable). 16.3.4 cubre todos los CVEs de la rama 16.3.x. Los breaking changes principales:
 
 - `cacheComponents: true` → ya en config (skill actual). Sin break.
 - `prefetchInlining` → si no configurado explicitamente, 16.3.0 lo activa por defecto.
@@ -170,7 +171,7 @@ CVE-2025-13465 patched via vendored lodash update to 4.17.23 (#91558). CryptoDue
 - `moduleResolution` → revisar tsconfig si usa `"node"` → migrar a `"bundler"`.
 - `proxy.ts` edge runtime → CryptoDuels usa `nodejs` (sin break).
 - `next internal trace` → `next internal post-build` reemplaza pero coexiste.
-- **Prioridad:** upgrade a **16.3.3** como prioridad planificada (16.3.3 es seguro, estable y cubre todos los CVEs de la rama). 16.2.12 es seguro pero ya hay 2 releases intermedios (16.3.0, 16.3.1, 16.3.2, 16.3.3).
+- **Prioridad:** upgrade a **16.3.4** como prioridad planificada (16.3.4 es seguro, estable y cubre todos los CVEs de la rama). 16.2.12 es seguro pero ya hay releases intermedios (16.3.0, 16.3.1, 16.3.2, 16.3.3, 16.3.4).
 
 #### Config Updates (16.3.0)
 
@@ -186,7 +187,7 @@ const nextConfig = {
 }
 ```
 
-### 16.3.1 (2026-08-13 — STABLE, OBSOLETO por 16.3.3)
+### 16.3.1 (2026-08-13 — STABLE, OBSOLETO por 16.3.4)
 
 Bug-fix release sobre 16.3.0. **Sin breaking changes.**
 
@@ -240,17 +241,36 @@ Fuente: https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr3
 - **Unauthenticated Remote Code Execution in Image Optimization API when AVIF files are used** (Critical)
   - Malformed AVIF files trigger RCE through the Image Optimization API
   - CryptoDuels: **Superficie de riesgo** — aunque la mayoría de imágenes en CryptoDuels son PNG/WebP, si se suben AVIFs desde el worker o frontend, esto aplica.
-  - Mitigación: canary.7 (Aug 25) disabled AVIF by default (#97875).
+  - Mitigación: AVIF deshabilitado por defecto (#97875, canary.7, Aug 25). **Re-habilitado con el fix en 16.3.4** (#97949).
 
 Fuente: https://github.com/vercel/next.js/security/advisories/GHSA-2xp9-vwfh-vxw4
 
 #### CryptoDuels Risk Assessment
 
-**Upgrade obligatorio** — aunque Windows RCE no afecta (Linux/Vercel), el AVIF RCE sí es superficie de riesgo potencial. 16.3.3 es la version estable MAS RECIENTE con ambos CVEs parcheados.
+**Upgrade obligatorio** — aunque Windows RCE no afecta (Linux/Vercel), el AVIF RCE sí es superficie de riesgo potencial. 16.3.3+ parchea ambos CVEs; la stable actual es **16.3.4**.
 
 ---
 
-### Canary Ahead — 16.4.0-canary (AFTER 16.3.3 stable)
+### 16.3.4 (Aug 31 2026 — STABLE, actual)
+
+Bugfix-only. **Sin breaking changes, sin nuevos CVEs** (ninguna advisory desde el security release 2026-08-25).
+
+- **AVIF Image Optimization re-habilitado** (#97949) — revierte la deshabilitación por defecto que servía de mitigación del CVE-2026-66478 (AVIF RCE, #97875). CryptoDuels: recupera AVIF en `next/image`. Fuente: https://github.com/vercel/next.js/pull/97949
+- **Fix infinite recursion en passthrough-fetch de testmode** (#97691). Fuente: https://github.com/vercel/next.js/pull/97691
+- **Fix build-error por alias `@typescript/typescript6`** (#97997) — relevante con TS ~6.0.3 del proyecto. Fuente: https://github.com/vercel/next.js/pull/97997
+- **Fix `crossOrigin` unset en manifests de Turbopack** (#97930). Fuente: https://github.com/vercel/next.js/pull/97930
+
+> **CryptoDuels**: `next@^16.3.2` ya resuelve a 16.3.4. Upgrade sin break.
+> Informativo: 15.5.25 (misma fecha) re-habilita AVIF en la línea 15.x LTS (#97954): https://github.com/vercel/next.js/releases/tag/v15.5.25 — no aplica, proyecto en 16.x.
+
+---
+
+### Canary Ahead — 16.4.0-canary (AFTER 16.3.4 stable)
+
+### 16.4.0-canary.10–11 (Aug 28 2026) — preview, NO promoted a stable
+- **Pages Router: soporte React 18 deprecado** (#97689, canary.10) — preview de 16.4.0, aun NO en stable. CryptoDuels: App Router + React 19.2.8 → sin impacto. Fuente: https://github.com/vercel/next.js/pull/97689
+- **Opcion Cache Components en create-next-app** (#97695). Fuente: https://github.com/vercel/next.js/pull/97695
+- **Granular use-cache keys** (#95233, canary.11). Fuente: https://github.com/vercel/next.js/pull/95233
 
 ### 16.4.0-canary.8 (Aug 25 2026)
 - Turbopack resolution through chained symlinks fix (#97825).
@@ -594,11 +614,13 @@ Key constraints:
 
 **16.2.12** (Julio 2026 — CRITICO): CVE-2026-64645 (SSRF), GHSA-m99w-x7hq-7vfj, GHSA-6gpp-xcg3-4w24, GHSA-89xv-2m56-2m9x, GHSA-4c39-4ccg-62r3, GHSA-955p-x3mx-jcvp, GHSA-68g3-v927-f742, GHSA-26hh-7cqf-hhc6, TS7 SIGSEGV (#95831).
 
-**16.3.3** (2026-08-25 — CRITICO, UPGRADE OBLIGATORIO): CVE-2026-75604 (Windows RCE, GHSA-p293-qw3h-jr36), CVE-2026-66478 (AVIF RCE, GHSA-2xp9-vwfh-vxw4). CryptoDuels: Windows RCE no afecta (Linux/Vercel), pero AVIF RCE SI es superficie de riesgo. 16.4.0-canary.7 deshabilita AVIF por defecto como mitigación.
+**16.3.3** (2026-08-25 — CRITICO, UPGRADE OBLIGATORIO): CVE-2026-75604 (Windows RCE, GHSA-p293-qw3h-jr36), CVE-2026-66478 (AVIF RCE, GHSA-2xp9-vwfh-vxw4). CryptoDuels: Windows RCE no afecta (Linux/Vercel), pero AVIF RCE SI es superficie de riesgo. AVIF deshabilitado por defecto como mitigación (#97875), re-habilitado con fix en 16.3.4 (#97949).
+
+**16.3.4** (2026-08-31 — BUGFIX, stable actual): re-habilita AVIF (#97949), backports #97691/#97997/#97930. Sin nuevos CVEs. Fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4
 
 **16.3.2** (2026-08-21 — BUG FIX): Backport de bugs (Turbopack chunk loading, catch-all index, WASM loader helpers). Sin CVEs nuevos.
 
 **16.3.1** (2026-08-13 — BUG FIX): Sin CVEs nuevos. Fixes: optimistic routing (#97325), headers() live (#97311), back-before-hydration (#97321), literal exports 'use cache' (#97312), HMR dynamic imports (#97317), Turbopack shared runtime (#96653). No es necesario upgrade si 16.3.0 esta funcionando, pero recomendado por las mejoras DX.
 
-> **CryptoDuels**: Upgrade a **16.3.3** como prioridad planificada (16.3.3/16.3.2/16.3.1 son seguros y estables). `proxy.ts` afectado por bypass. Tambien actualizar `react-server-dom-*` a `19.2.x`.
+> **CryptoDuels**: Upgrade a **16.3.4** como prioridad planificada (16.3.4/16.3.3/16.3.2/16.3.1 son seguros y estables). `proxy.ts` afectado por bypass. Tambien actualizar `react-server-dom-*` a `19.2.x`.
 > 16.3.x cubre todos los CVEs conocidos (25+ total).

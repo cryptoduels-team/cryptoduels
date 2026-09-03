@@ -1,4 +1,4 @@
-﻿---
+---
 name: web-design-guidelines
 description: Review UI code for Web Interface Guidelines compliance. Use when asked to "review my UI", "check accessibility", "audit design", "review UX", or "check my site against best practices".
 trigger: "cuando revises UI, accesibilidad, UX, o compliance con Web Interface Guidelines"
@@ -12,19 +12,11 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch
 metadata:
   author: vercel
   customized_by: cryptoduels-team
-
-
   argument-hint: <file-or-pattern>
-
-
-> Verificado: 2026-08-26 — WCAG 2.2 Recommendation Oct 2023 vigente + ISO/IEC 40500:2025 certifica estandar internacional. 3.3.8 Accessible Authentication verificado (SIWE satisface). ARIA 1.3 ED 10 Aug 2026 — agregado nameFrom + ARIANotifyMixin con Permissions Policy. shadcn v4: Base UI default (reemplaza Radix UI). Tailwind 4.2.4 pinned (exacto, package.json). Vercel WIG actualizado. WCAG 3.0 WD 2026 — sigue siendo WCAG 2.2 AA el standar legal aplicable. Next.js 16: `next lint` ELIMINADO, `middleware` DEPRECATED → `proxy.ts`.
-=======
-last_refresh: 2026-08-26
-  argument-hint: <file-or-pattern>
+last_refresh: 2026-08-31
 ---
 
-> Verificado: 2026-08-25 — WCAG 2.2 Recommendation Oct 2023 vigente, 3.3.8 Accessible Authentication verificado (SIWE satisface, fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). ARIA 1.3 ED 20 Aug 2026 (actualizado desde 10 Aug) — cambios editoriales sin breaking changes. Tailwind 4.2.4 pinned en package.json (exacto, no 4.3.3), nuevas utilities y behavioral changes documentados. v4.2.0 deprecated start-/end-* migration corregido (usar `inset-s-*` / `inset-e-*` NO `inset-inline-*`). Vercel WIG actualizado (scroll-margin-top, input attributes, anti-patterns `user-scalable=no`, deep-linking states). WCAG 3.0 WD 2026 — sigue siendo WCAG 2.2 AA el standard legal aplicable. Next.js 16.3: `next lint` ELIMINADO, `middleware`→`proxy.ts`, `data-scroll-behavior` attribute, `size`/`First Load JS` metrics removidos de build output.
-
+> Verificado: 2026-08-31 — WCAG 2.2 vigente (ultima TR 2024-12-12 Recommendation, sin movimiento; fuente: https://www.w3.org/standards/history/wcag22/) + ISO/IEC 40500:2025 certifica estandar internacional. 3.3.8 Accessible Authentication verificado (SIWE satisface, fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). ARIA 1.3 Editor's Draft avanzado a 2026-08-29 (historial: FPWD 2024-01-23, WD 2026-06-04; sin Candidate Recommendation ni Recommendation; fuentes: https://w3c.github.io/aria/ + https://www.w3.org/standards/history/wai-aria-1.3/) — conserva nameFrom + ARIANotifyMixin con Permissions Policy. Vercel WIG verificado hasta commits de main 2026-08-18 (PR #27 accessibility/media guidelines, PR #28 curly-quote fix; fuente: https://github.com/vercel-labs/web-interface-guidelines/commits/main.atom). shadcn v4: Base UI default (reemplaza Radix UI). Tailwind 4.2.4 pinned en package.json (exacto, no 4.3.3); deprecated start-/end-* → `inset-s-*` / `inset-e-*` (NO `inset-inline-*`). WCAG 3.0 WD 2026 — sigue siendo WCAG 2.2 AA el standard legal aplicable. Next.js 16.3: `next lint` ELIMINADO, `middleware` → `proxy.ts`, `data-scroll-behavior` attribute, `size`/`First Load JS` metrics removidos de build output.
 
 ## Context Economy
 
@@ -46,11 +38,7 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 | **WCAG 2.2** | W3C Recommendation 5 October 2023 | Legal AA en EU/USA | OBLIGATORIO — usar como baseline. 9 criterios nuevos (uno eliminado: 4.1.1 Parsing). Certificado como ISO/IEC 40500:2025 (estandar internacional). ISO 40500:2026 esperado late 2026. |
 | **WCAG 3.0** | Working Draft 2026 (174 requirements) | Borrador — final ~2028-2030 | Watch-only, no migrar |
 | **WCAG 2.3** | Working Draft 2026 | Borrador temprano | Monitorear, no migrar |
-
-
-
-| **ARIA 1.3** | Editor's Draft (20 Aug 2026) | ED — no Recommendation | Watch-breaking + new features (nameFrom, ARIANotifyMixin, ver seccion ARIA 1.3 Delta). Actualizado desde 10 Aug: cambios editoriales sin breaking changes. (fuente: https://w3c.github.io/aria/) |
-
+| **ARIA 1.3** | Editor's Draft (2026-08-29) | ED — no Recommendation (ultimo Working Draft oficial 2026-06-04) | Watch-breaking + new features (nameFrom, ARIANotifyMixin, ver seccion ARIA 1.3 Delta). (fuente: https://w3c.github.io/aria/ + https://www.w3.org/standards/history/wai-aria-1.3/) |
 | **Vercel WIG** | Living spec, agent skill (Jan 2026) | Activo | Aplicar todas las reglas |
 | **Apple HIG / Liquid Glass** | iOS 26 (WWDC 2025) | WWDC 2026 anadira intensity slider + dev customization | Inspiracion para web, no estandar |
 | **Material 3 Expressive** | May 2025 (Android 16, QPR1 Sep 2025) | Mostly rolled out Dec 2025 | Conceptos aplicables (motion physics, shape morphing) |
@@ -188,13 +176,9 @@ WCAG 2.2 (W3C Recommendation 5 October 2023) anadio 9 criterios sobre 2.1. Uno e
 | **2.4.12 Focus Not Obscured (Enhanced)** | AAA | El elemento focuseado NO puede quedar tapado enteramente por sticky headers/modals/banners |
 | **2.4.13 Focus Appearance** | AAA | El foco visible tiene al menos 2px de padding alrededor, y no se superpone a texto |
 
+## ARIA 1.3 Delta (Editor's Draft — 2026-08-29)
 
-
-
-## ARIA 1.3 Delta (Editor's Draft — 20 Aug 2026)
-
-
-ARIA 1.3 Editor's Draft (actualizado 10 Aug 2026) trae cambios substantivos que afectan directamente la implementacion de atributos ARIA en CryptoDuels. **No es Recommendation** — pero si ya se usa `aria-errormessage`, `aria-haspopup`, live regions, o nameFrom-dependent components, las reglas siguientes aplican. (fuente: https://w3c.github.io/aria/)
+ARIA 1.3 Editor's Draft (actualizado 2026-08-29; ultimo Working Draft oficial 2026-06-04) trae cambios substantivos que afectan directamente la implementacion de atributos ARIA en CryptoDuels. **No es Recommendation** — pero si ya se usa `aria-errormessage`, `aria-haspopup`, live regions, o nameFrom-dependent components, las reglas siguientes aplican. (fuente: https://w3c.github.io/aria/ + https://www.w3.org/standards/history/wai-aria-1.3/)
 
 ### Breaking changes — verificar y adaptar
 

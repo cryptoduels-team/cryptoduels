@@ -1,7 +1,7 @@
 ---
 name: qa-visual
 description: Visual QA testing — agent-browser smoke checks + Playwright visual regression (toHaveScreenshot) for critical UI paths, with PPR/Cache Components awareness
-version: 2.2.0
+version: 2.2.1
 trigger: "cuando hagas QA visual, smoke testing, visual regression, o verificacion de UI antes de ship"
 scope: frontend
 auto_invoke:
@@ -29,11 +29,11 @@ cross-references:
   - next-cache-components
 ---
 
-> Verificado: 2026-08-25. agent-browser 0.34.0 (npm). Playwright 1.62.1 (latest stable, 2026-07-30 — bugfix sobre 1.62.0, #41985 fix accessibility snapshot button name). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.59: screencast API (`page.screencast()`) — video recording para debug de visual test failures en CI. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP + CLI bundleados (`npx playwright mcp` / `npx playwright cli`), clipboard isolation en headless, nuevo modelo de component testing con `fixtures.mount()`, `Reporter.preprocess()` (marcar tests como skipped desde reporter). Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
+> Verificado: 2026-08-31. agent-browser 0.34.0 (npm). Playwright 1.62.1 (latest stable, 2026-07-30 — bugfix sobre 1.62.0: #41985 accessibility snapshot conserva el button name con texto en spans anidados + aria-hidden SVG, #42013 los elementos accionables de tipo imagen ya se presentan en el snapshot; fuente https://github.com/microsoft/playwright/releases/tag/v1.62.1). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.59: screencast API (`page.screencast()`) — video recording para debug de visual test failures en CI. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP + CLI bundleados (`npx playwright mcp` / `npx playwright cli`), clipboard isolation en headless, nuevo modelo de component testing con `fixtures.mount()`, `Reporter.preprocess()` (marcar tests como skipped desde reporter). Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
 > agent-browser 0.33.1+: default idle timeout 1h (`AGENT_BROWSER_IDLE_TIMEOUT_MS=0` para desactivar), tab recovery para Memory Saver-discarded tabs. 0.33.2+: stream quality configurable (`AGENT_BROWSER_STREAM_QUALITY`), latest-wins frame delivery, click latency fix. 0.34.0+: `--pin-tab` session-to-tab binding para sesiones compartidas, parallel sessions tab hijacking fix.
 > Argos CI open-source, LostPixel como alternativa self-hosted. Chromatic requiere Storybook ($149/mo Pro).
 > Percy (BrowserStack): free tier 5k screenshots/month, AI visual diff.
-> WCAG 2.2 axe-core 4.11.3 cubre ~57% issues automaticamente, 0 falsos positivos.
+> WCAG 2.2 axe-core 4.13.0 (bundleada en @axe-core/playwright ^4.13.0, 2026-08-11) automatiza solo una parte de los checks; el resto exige verificacion manual. No hay porcentaje de cobertura publicado para 4.13.0, y sus release notes cierran falsos positivos, asi que no se asume cobertura total ni 0 falsos positivos. Fuentes: https://github.com/dequelabs/axe-core-npm/releases/tag/v4.13.0, https://github.com/dequelabs/axe-core/releases/tag/v4.13.0.
 > Chrome CDP `Page.captureScreenshot` con `captureBeyondViewport` — no hardcodear a `true` (gotcha 2026-01).
 > agent-browser 0.33.2: patch release, bug fixes for accessibility snapshot (button name detection with nested spans + aria-hidden SVG, #41985 in Playwright 1.62.1). Use 0.33.2 or later for best a11y tree accuracy.
 
@@ -138,14 +138,14 @@ For each discovered page:
 - Focus management (tab order, focus rings)
 - Color contrast WCAG 2.2 AA: 4.5:1 normal text / 3:1 large text / 3:1 UI components and graphics
 - Skip links present
-- WCAG 2.2 new criteria covered by axe-core 4.11.3:
+- WCAG 2.2 new criteria covered by axe-core 4.13.0 (https://github.com/dequelabs/axe-core/releases/tag/v4.13.0):
   - **2.4.11 Focus Not Obscured (Min)**: focus ring must not be covered by sticky headers/modals — critical in lobby with sticky nav
   - **2.5.7 Dragging Movements**: all drag actions must have single-pointer alternative — relevant for tier sliders or reorder
   - **2.5.8 Target Size (Min)**: 24x24 CSS px minimum — verify game buttons on mobile (375px)
 - Inject axe-core via agent-browser:
   - Prefer: `agent-browser a11y [url]` (native axe-core audits since 0.33.0 — WCAG tag filtering, selector scoping, iframe-aware)
   - Fallback (inline): `agent-browser exec "axe.run().then(r => r.violations)"` (requires axe-core in window or inject via `--script`)
-  - Native `a11y` detects ~57% of WCAG issues automatically, 0 false positives, no inline script needed
+  - Native `a11y` detecta automaticamente solo una parte de los WCAG issues (los que tienen rule automatica); el resto sigue requiriendo revision manual. No se cita un porcentaje: Deque no publica una cifra de cobertura para axe-core 4.13.0 (https://github.com/dequelabs/axe-core/releases/tag/v4.13.0). Sin inline script necesario.
 - `agent-browser find` now matches implicit ARIA roles (`<h2>` → heading, `<ul>` → list) — mirrors Playwright's `getByRole` (>= 0.32.4)
 - Normative references: WCAG 2.0/2.1/2.2 A/AA/AAA, Section 508, EN 301 549, RGAA, ADA
 

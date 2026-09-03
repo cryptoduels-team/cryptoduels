@@ -58,3 +58,5 @@ renderHook(() => useRiskyHook(), { wrapper: BoundaryWrapper, onCaughtError: () =
 | Best practice | `act(fn)` | `await act(async () => {})` |
 
 `render`, `renderHook`, `fireEvent` are already wrapped in `act` by RTL. Only use explicit `act()` for imperative state updates inside `renderHook`.
+
+> **RTL 16.3.3** (2026-08-27, verificado 2026-08-31): avoids the re-entrant `act()` when dispatching events, reducing `act(...)` warnings during `userEvent` dispatch — upgrade candidate for CryptoDuels (currently 16.3.2). Source: [RTL v16.3.3 release](https://github.com/testing-library/react-testing-library/releases/tag/v16.3.3).
