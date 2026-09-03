@@ -34,7 +34,9 @@ vi.mock('../infra/wide-logger.js', () => ({
   },
 }));
 
+import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import {
+  CHESS,
   COIN_FLIP,
   PLAYER_1 as PLAYER1,
   PLAYER_2 as PLAYER2,
@@ -166,17 +168,16 @@ describe('EventProcessor mutation coverage', () => {
     });
 
     /**
-     * MK-P-2 — L41 ConditionalExpression: invalid gameType throws.
-     * If a DuelCreated event ships an unknown gameType, processLog
-     * catches the error and removes the dedup key so retry is possible.
+     * MK-P-2 — L42/L43 invalid gameType throws AFTER the command handler
+     * registered the duel. processLog's catch must remove the dedup key so
+     * a corrected replay is possible, and post-validation routing (the
+     * instant-game duel:resolving notify) must NOT run.
      */
     it('invalid gameType causes per-log error handling (does not crash batch)', async () => {
       // Forge a log whose decoded gameType is NOT in VALID_GAME_TYPES.
       // We send gameType=99 (out of enum). encodeEventTopics will accept
       // any uint8; processor's toGameType throws.
       const ctx = createTestContext();
-      // First a valid event, then an invalid one — first must succeed,
-      // second is logged but does not abort the batch.
       const validLog = makeLog('DuelCreated', {
         duelId: 1n,
         player1: PLAYER1,
@@ -185,20 +186,48 @@ describe('EventProcessor mutation coverage', () => {
         tierId: 1,
         entryAmount: 1_000_000n,
       });
-      const invalidLog = makeLog('DuelCreated', {
-        duelId: 2n,
-        player1: PLAYER1,
-        player2: PLAYER2,
-        gameType: 99, // INVALID
-        tierId: 1,
-        entryAmount: 1_000_000n,
-      });
+      // Distinct logIndex: same TX_HASH would otherwise make the dedup key
+      // collide with validLog and the invalid path would never execute.
+      const invalidLog = makeLog(
+        'DuelCreated',
+        {
+          duelId: 2n,
+          player1: PLAYER1,
+          player2: PLAYER2,
+          gameType: 99, // INVALID
+          tierId: 1,
+          entryAmount: 1_000_000n,
+        },
+        { logIndex: 5 },
+      );
 
       await ctx.processor.processLogs([validLog, invalidLog]);
 
-      // Valid duel registered; invalid one does NOT exist (toGameType threw)
+      // Both duels registered: the command handler runs before toGameType
+      // validation throws for the invalid one.
       expect(ctx.duelState.getDuel('1')).toBeDefined();
-      expect(ctx.duelState.getDuel('2')).toBeUndefined();
+      expect(ctx.duelState.getDuel('2')).toBeDefined();
+
+      // The invalid duel must NOT leak into instant-game routing.
+      const resolving = vi
+        .mocked(ctx.sessions.notifyPlayers)
+        .mock.calls.filter(
+          (c) =>
+            (c[1] as { type?: string })?.type === 'duel:resolving' &&
+            (c[1] as { payload?: { duelId?: string } }).payload?.duelId === '2',
+        );
+      expect(resolving).toHaveLength(0);
+
+      // Failed event: error logged and dedup key removed for retry;
+      // the successful event keeps its key.
+      const { logger } = await import('../logger.js');
+      expect(vi.mocked(logger.error)).toHaveBeenCalledWith(
+        'events:process_log_failed',
+        expect.objectContaining({ logIndex: 5 }),
+      );
+      const set = (ctx.processor as unknown as { processedEvents: Set<string> }).processedEvents;
+      expect(set.has(`${TX_HASH}:5`)).toBe(false);
+      expect(set.has(`${TX_HASH}:0`)).toBe(true);
     });
   });
 
@@ -329,6 +358,300 @@ describe('EventProcessor mutation coverage', () => {
       await processor.processLogs([log]);
 
       expect(trackVrfSpy).toHaveBeenCalledWith(VRF_HASH, '1');
+    });
+  });
+
+  // ─── Stryker campaign round: processor.ts survivors (62.96% baseline) ───
+
+  const dedupSetOf = (processor: EventProcessor) =>
+    (processor as unknown as { processedEvents: Set<string> }).processedEvents;
+
+  function duelArgs(duelId: bigint, gameType: number) {
+    return {
+      duelId,
+      player1: PLAYER1,
+      player2: PLAYER2,
+      gameType,
+      tierId: 1,
+      entryAmount: 1_000_000n,
+    };
+  }
+
+  describe('instant-game notify contract + txHash propagation (L206, L245)', () => {
+    /**
+     * MK-P-7 — L245 ArrayDeclaration [player1, player2] → [] and
+     * L206 LogicalOperator `log.transactionHash ?? ''` → `&& ''`.
+     * Coin-flip duels must notify BOTH players with duel:resolving and the
+     * DuelCreated domain event must carry the real txHash. Also pins the
+     * defensive receipt-check warn (catch of a failing RPC receipt lookup).
+     */
+    it('coin-flip DuelCreated notifies both players and propagates the real txHash', async () => {
+      const ctx = createTestContext();
+      const { logger } = await import('../logger.js');
+      vi.mocked(logger.warn).mockClear();
+
+      await ctx.processor.processLogs([makeLog('DuelCreated', duelArgs(1n, COIN_FLIP))]);
+
+      const resolving = vi
+        .mocked(ctx.sessions.notifyPlayers)
+        .mock.calls.filter((c) => (c[1] as { type?: string })?.type === 'duel:resolving');
+      expect(resolving).toHaveLength(1);
+      expect(resolving[0][0]).toEqual([PLAYER1, PLAYER2]);
+
+      const created = vi.mocked(ctx.bus.emit).mock.calls.filter((c) => c[0] === 'DuelCreated');
+      expect(created).toHaveLength(1);
+      expect((created[0][1] as { txHash?: string }).txHash).toBe(TX_HASH);
+
+      // The ctx publicClient has no getTransactionReceipt: the batch check
+      // must fall into the defensive catch and warn.
+      expect(
+        vi
+          .mocked(logger.warn)
+          .mock.calls.filter((c) => c[0] === 'events:receipt_check_failed'),
+      ).toHaveLength(1);
+    });
+  });
+
+  describe('skill game routing (L225-L242)', () => {
+    /**
+     * MK-P-8 — L225 ConditionalExpression → "true" and L232
+     * CallExpression (skill_game_no_manager warn) → ";". Without a chess
+     * manager the duel must warn — never enter startChessDuel (its internal
+     * catch would log a different, misleading FATAL event).
+     */
+    it('CHESS DuelCreated without a manager warns instead of starting a game', async () => {
+      const ctx = createTestContext();
+      const { logger } = await import('../logger.js');
+      vi.mocked(logger.warn).mockClear();
+
+      await ctx.processor.processLogs([makeLog('DuelCreated', duelArgs(3n, CHESS))]);
+
+      expect(
+        vi
+          .mocked(logger.warn)
+          .mock.calls.filter((c) => c[0] === 'event:skill_game_no_manager'),
+      ).toHaveLength(1);
+    });
+
+    /**
+     * MK-P-9 — L225 → "false" and L231 BlockStatement → "{}": the chess
+     * manager must actually receive createGame when configured.
+     */
+    it('CHESS DuelCreated with a manager starts the game', async () => {
+      const ctx = createTestContext();
+      const chessManager = { createGame: vi.fn() };
+      const processor = new EventProcessor(
+        ctx.duelState,
+        ctx.sessions,
+        ctx.matchmaking,
+        ctx.bus,
+        ctx.publicClient as unknown as import('viem').PublicClient,
+        VAULT,
+        ctx.deliveryManager,
+        chessManager as never,
+      );
+
+      await processor.processLogs([makeLog('DuelCreated', duelArgs(3n, CHESS))]);
+
+      expect(chessManager.createGame).toHaveBeenCalledWith(3n, PLAYER1, PLAYER2, true);
+    });
+
+    /**
+     * MK-P-10 — L235 ConditionalExpression → "true" and L242 warn removal,
+     * pong mirror of MK-P-8.
+     */
+    it('PONG DuelCreated without a manager warns instead of starting a game', async () => {
+      const ctx = createTestContext();
+      const { logger } = await import('../logger.js');
+      vi.mocked(logger.warn).mockClear();
+
+      await ctx.processor.processLogs([
+        makeLog('DuelCreated', duelArgs(4n, GameType.PONG)),
+      ]);
+
+      expect(
+        vi.mocked(logger.warn).mock.calls.filter((c) => c[0] === 'event:pong_no_manager'),
+      ).toHaveLength(1);
+    });
+
+    /**
+     * MK-P-11 — L235 → "false" and L241 BlockStatement → "{}": the pong
+     * manager must actually receive createGame when configured.
+     */
+    it('PONG DuelCreated with a manager starts the game', async () => {
+      const ctx = createTestContext();
+      const pongManager = { createGame: vi.fn() };
+      const processor = new EventProcessor(
+        ctx.duelState,
+        ctx.sessions,
+        ctx.matchmaking,
+        ctx.bus,
+        ctx.publicClient as unknown as import('viem').PublicClient,
+        VAULT,
+        ctx.deliveryManager,
+        undefined,
+        pongManager as never,
+      );
+
+      await processor.processLogs([makeLog('DuelCreated', duelArgs(4n, GameType.PONG))]);
+
+      expect(pongManager.createGame).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('receipt verification batch (L81, L88, L117)', () => {
+    /**
+     * MK-P-12 — L81 MethodExpression drops the `.filter(!!h)` step.
+     * Null transactionHashes must be filtered out of the RPC batch (no
+     * pointless getTransactionReceipt calls) while the event itself still
+     * processes through the per-log txHash guard.
+     */
+    it('null transactionHash is not sent to getTransactionReceipt but the log still processes', async () => {
+      const duelState = new DuelStateManager();
+      const sessions = makeSessions();
+      const matchmaking = new MatchmakingQueue();
+      const bus = makeBus();
+      const getTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
+      const publicClient = {
+        readContract: vi.fn().mockResolvedValue([PLAYER1, PLAYER2, 1_000_000n, 0, 1, 1, 100n, '0x'.padEnd(66, '0')]),
+        getTransactionReceipt,
+      };
+      const processor = new EventProcessor(
+        duelState,
+        sessions,
+        matchmaking,
+        bus,
+        publicClient as unknown as import('viem').PublicClient,
+        VAULT,
+        makeDeliveryManager(),
+      );
+
+      const log = makeLog('DuelCreated', duelArgs(6n, COIN_FLIP), { transactionHash: null });
+      await processor.processLogs([log]);
+
+      expect(getTransactionReceipt).not.toHaveBeenCalled();
+      expect(duelState.getDuel('6')).toBeDefined();
+    });
+
+    /**
+     * MK-P-13 — L88 OptionalChaining `receipt?.status` → `receipt.status`
+     * and L117 CallExpression (skipping_reverted_tx warn) → ";". An
+     * unavailable receipt (undefined) must be treated as unverified-success
+     * via the catch — wait, no: undefined status ≠ 'success' → the event is
+     * SKIPPED, and the skip is auditable via the warn.
+     */
+    it('undefined receipt skips the event and warns about the reverted tx', async () => {
+      const ctx = createTestContext();
+      const publicClient = {
+        readContract: vi.fn(),
+        getTransactionReceipt: vi.fn().mockResolvedValue(undefined),
+      };
+      const processor = new EventProcessor(
+        ctx.duelState,
+        ctx.sessions,
+        ctx.matchmaking,
+        ctx.bus,
+        publicClient as unknown as import('viem').PublicClient,
+        VAULT,
+        ctx.deliveryManager,
+      );
+      const { logger } = await import('../logger.js');
+      vi.mocked(logger.warn).mockClear();
+
+      await processor.processLogs([makeLog('DuelCreated', duelArgs(7n, COIN_FLIP))]);
+
+      expect(ctx.duelState.getDuel('7')).toBeUndefined();
+      expect(
+        vi.mocked(logger.warn).mock.calls.filter((c) => c[0] === 'events:skipping_reverted_tx'),
+      ).toHaveLength(1);
+    });
+  });
+
+  describe('decode failure keeps the dedup key (L164-L165)', () => {
+    /**
+     * MK-P-15 — L164 BlockStatement → "{}" (skips the `return` after a
+     * failed decode, crashing into the outer catch which would DELETE the
+     * dedup key) and L165 warn removal. A decode failure is not a retryable
+     * processing failure: the key stays so the poison log is never re-decoded.
+     */
+    it('undecodable log is logged once and its dedup key is kept', async () => {
+      const ctx = createTestContext();
+      const { logger } = await import('../logger.js');
+      vi.mocked(logger.warn).mockClear();
+      const base = makeLog('DuelCreated', duelArgs(8n, COIN_FLIP), { logIndex: 7 });
+      const corrupted = { ...base, data: '0xdeadbeef' as `0x${string}` };
+
+      await ctx.processor.processLogs([corrupted]);
+      await ctx.processor.processLogs([corrupted]);
+
+      const decodeWarns = vi
+        .mocked(logger.warn)
+        .mock.calls.filter((c) => c[0] === 'events:decode_failed');
+      expect(decodeWarns).toHaveLength(1);
+      expect(dedupSetOf(ctx.processor).has(`${TX_HASH}:7`)).toBe(true);
+    });
+  });
+
+  describe('dedup eviction checkpoints (L149-L153)', () => {
+    /**
+     * MK-P-16 — the whole eviction block: L149 ConditionalExpression
+     * ("true"/"false") and EqualityOperator (">="/"=<=") mutations,
+     * L151 both ArithmeticOperators, the loop body (Block/delete removal).
+     * Boundaries: no eviction below MAX; none exactly at MAX; halving on
+     * the first insert past MAX. Corrupted (undecodable) logs keep the
+     * loop cheap: the key is still recorded before decode.
+     */
+    it('evicts half the dedup set only past MAX_PROCESSED_EVENTS', async () => {
+      const ctx = createTestContext();
+      const base = makeLog('DuelCreated', duelArgs(9n, COIN_FLIP), { logIndex: 0 });
+      const corrupted = { ...base, data: '0xdead' as `0x${string}` };
+      const batch = (from: number, count: number) =>
+        Array.from({ length: count }, (_, i) => ({ ...corrupted, logIndex: from + i }));
+
+      await ctx.processor.processLogs(batch(0, 6_000));
+      expect(dedupSetOf(ctx.processor).size).toBe(6_000);
+
+      await ctx.processor.processLogs(batch(6_000, 4_000));
+      expect(dedupSetOf(ctx.processor).size).toBe(10_000);
+
+      await ctx.processor.processLogs(batch(10_000, 1));
+      expect(dedupSetOf(ctx.processor).size).toBe(5_000);
+    }, 60_000);
+  });
+
+  // ─── L142: catch normalization for non-Error throws ─────────────────
+
+  describe('catch normalization for non-Error throws (L142)', () => {
+    /**
+     * MK-P-41 — L142 ConditionalExpression `err instanceof Error` → "true"
+     * would log `err.message` (undefined for a string) instead of String(err).
+     * Pins the contract the L44 Stryker-disable note asserts: a non-Error
+     * throw from a handler boundary never rethrows out of processLogs, and the
+     * failure telemetry carries the stringified thrown value.
+     */
+    it('non-Error thrown value is stringified into process_log_failed telemetry without rethrowing', async () => {
+      const ctx = createTestContext();
+      // notifyPlayers is the WS-send boundary the instant-game routing calls
+      // last (after the command handler completes), so the throw escapes into
+      // processLogs' catch instead of any handler-level inner catch.
+      vi.mocked(ctx.sessions.notifyPlayers).mockImplementation(() => {
+        throw 'boom-string';
+      });
+      const { logger } = await import('../logger.js');
+      vi.mocked(logger.error).mockClear();
+
+      const log = makeLog('DuelCreated', duelArgs(11n, COIN_FLIP));
+
+      await expect(ctx.processor.processLogs([log])).resolves.toBeUndefined();
+
+      expect(logger.error).toHaveBeenCalledWith(
+        'events:process_log_failed',
+        expect.objectContaining({
+          txHash: TX_HASH,
+          logIndex: 0,
+          error: 'boom-string',
+        }),
+      );
     });
   });
 

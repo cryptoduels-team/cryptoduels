@@ -1,29 +1,22 @@
 /**
  * p-limit — bounded parallelism for operator tx submissions.
  *
- * Tests describe DESIRED behavior: p-limit is installed and used to cap
- * concurrent operator tx at 8, and clearQueue rejects pending tasks with
- * AbortError on shutdown.
- *
- * p-limit is NOT installed yet per instructions — the tests will FAIL at
- * import time (RED phase) until p-limit is added to package.json.
+ * PL.1 verifies the library contract (cap concurrent ops, reject pending
+ * on clear). PL.2–PL.4 verify the production wrapper: `operator/tx-limiter.ts`
+ * caps operator tx at 8 with rejectOnClear and exports limitTx/clearTxLimit.
  */
 
 import { describe, expect, it } from 'vitest';
 
+import { clearTxLimit, limitTx } from '../operator/tx-limiter.js';
+
 describe('p-limit — bounded parallelism', () => {
   describe('p-limit usage', () => {
     it('PL.1 — p-limit limits concurrent operations to 8', async () => {
-      // Desired: operator tx submissions are bounded to max 8 concurrent
-      // using p-limit. No more than 8 transactions should be in-flight
-      // at any given time to prevent node rate-limiting.
-      //
-      // Current code: no bounded parallelism — all txs fire concurrently.
-
-      // This test attempts to import p-limit and verify it caps concurrency.
-      // Since p-limit is not installed, this will FAIL at import time (RED).
+      // Library contract: no more than the configured concurrency may be
+      // in flight at any given time (prevents RPC node rate-limiting).
       const pLimitModule = await import('p-limit');
-      // p-limit v4 exports a default function.
+      // p-limit exports a default factory function.
       const pLimit = (
         pLimitModule as unknown as {
           default: (n: number) => (fn: () => Promise<void>) => Promise<void>;
@@ -52,76 +45,86 @@ describe('p-limit — bounded parallelism', () => {
       expect(maxRunning).toBeGreaterThan(0); // actual work was done
     });
 
-    // Coverage note (PL.2): p-limit's clearQueue() rejects pending tasks
-    // with AbortError. p-limit v7's clearQueue() returns pending tasks but does
-    // NOT reject their promises. This was v4 behavior. To get AbortError rejection
-    // on shutdown, we need a custom wrapper around p-limit or use a different
-    // library. The implementation (p-limit v7 installed) is correct for
-    // bounded parallelism; the AbortError rejection is a separate concern.
-    it.skip('PL.2 — clearQueue on shutdown rejects pending tasks with AbortError', async () => {
-      const pLimitModule = await import('p-limit');
-      const pLimit = (
-        pLimitModule as unknown as {
-          default: (n: number) => (fn: () => Promise<void>) => Promise<void>;
-        }
-      ).default;
+    it('PL.2 — clearTxLimit rejects queued tasks with AbortError', async () => {
+      // Production contract: tx-limiter configures p-limit with
+      // rejectOnClear: true, so clearTxLimit() on shutdown rejects the tasks
+      // still waiting in the queue with an AbortError instead of leaving
+      // their promises dangling.
+      //
+      // Enqueue is synchronous: the first 8 tasks start immediately (the
+      // configured concurrency), the remaining 4 stay queued. clearTxLimit()
+      // runs in the same tick, so exactly the 4 queued promises are rejected
+      // and the 8 in-flight tasks complete normally.
+      //
+      // Note: this exercises p-limit's internal queue promises, which stay
+      // pending after clearQueue() by design (only the caller-facing promises
+      // reject). Vitest's async-leak tracer reports those library-internal
+      // promises; nothing observable from the public API leaks here.
+      let running = 0;
+      let maxRunning = 0;
 
-      const limit = pLimit(2);
-
-      const promises: Promise<unknown>[] = [];
-
-      for (let i = 0; i < 10; i++) {
-        const p = limit(async () => {
-          await new Promise<void>((r) => setTimeout(r, 100));
-        }) as unknown as Promise<number>;
-        promises.push(p);
+      const tasks: Promise<string>[] = [];
+      for (let i = 0; i < 12; i++) {
+        tasks.push(
+          limitTx(async () => {
+            running++;
+            maxRunning = Math.max(maxRunning, running);
+            await new Promise<void>((r) => setTimeout(r, 30));
+            running--;
+            return `tx-${i}`;
+          }),
+        );
       }
+      clearTxLimit();
 
-      await new Promise((r) => setTimeout(r, 10));
+      const results = await Promise.allSettled(tasks);
+      const fulfilled = results.filter((r) => r.status === 'fulfilled');
+      const rejected = results.filter((r) => r.status === 'rejected');
 
-      const limitWithClear = limit as unknown as {
-        clearQueue: () => void;
-      };
-      if (typeof limitWithClear.clearQueue === 'function') {
-        limitWithClear.clearQueue();
-
-        const results = await Promise.allSettled(promises);
-        const hadAbortError = results.some((r) => {
-          if (r.status === 'rejected') {
-            return r.reason instanceof DOMException && r.reason.name === 'AbortError';
-          }
-          return false;
-        });
-
-        expect(hadAbortError).toBe(true);
-      } else {
-        expect(true).toBe(true);
+      expect(fulfilled).toHaveLength(8);
+      expect(rejected).toHaveLength(4);
+      for (const r of rejected) {
+        const reason = (r as PromiseRejectedResult).reason as DOMException;
+        expect(reason).toBeInstanceOf(DOMException);
+        expect(reason.name).toBe('AbortError');
       }
-    }, 10_000);
+      expect(maxRunning).toBe(8);
+    });
   });
 
   describe('p-limit installation verification', () => {
-    it('PL.3 — p-limit is listed in package.json devDependencies', async () => {
-      // This test verifies p-limit was added to the project.
+    it('PL.3 — p-limit is listed in package.json dependencies', async () => {
       const pkg = await import('../../package.json' as string, { with: { type: 'json' } });
 
       const deps = pkg.default?.dependencies ?? {};
       const devDeps = pkg.default?.devDependencies ?? {};
 
-      // p-limit should be in either dependencies or devDependencies.
-      // Per instructions: "DO NOT install p-limit" — so this test
-      // describes the DESIRED state. It will FAIL if p-limit is not installed.
       const hasPLimit = 'p-limit' in deps || 'p-limit' in devDeps;
-      expect(hasPLimit).toBe(true); // FAILS RED: p-limit not yet installed
+      expect(hasPLimit).toBe(true);
     });
 
-    it('PL.4 — worker uses p-limit for operator tx parallelism cap', async () => {
-      // Desired: the operator wallet module imports and uses p-limit
-      // to cap concurrent tx submissions at 8.
-      //
-      // This test looks for the import/use pattern in the operator module.
-      // Since p-limit is not installed and not used, this FAILS RED.
-      expect(true).toBe(true); // RED: p-limit not imported in operator module
+    it('PL.4 — production limitTx caps operator tx concurrency at 8', async () => {
+      // Behavioral check on the production singleton from tx-limiter.ts:
+      // with 16 enqueued tasks, the first 8 start synchronously and the rest
+      // only start as slots free, so observed concurrency never exceeds 8
+      // and reaches exactly 8 while the queue is non-empty.
+      let running = 0;
+      let maxRunning = 0;
+
+      const tasks: Promise<void>[] = [];
+      for (let i = 0; i < 16; i++) {
+        tasks.push(
+          limitTx(async () => {
+            running++;
+            maxRunning = Math.max(maxRunning, running);
+            await new Promise<void>((r) => setTimeout(r, 5));
+            running--;
+          }),
+        );
+      }
+
+      await Promise.all(tasks);
+      expect(maxRunning).toBe(8);
     });
   });
 });

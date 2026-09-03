@@ -3,7 +3,7 @@ name: ronin-waypoint-integration
 description: >-
 Ronin Stash (Waypoint → Stash migration) integration via Privy.
     tanto-widget setup, Stash migration deadline (Sep 30 2026), JWT Validation
-   (JWKS 6-week rotation + migration to Privy keyset), Gas Sponsoring,
+   (JWKS 6-week rotation + Privy OAuth-provider token model), Gas Sponsoring,
    Fiat On-Ramp, Headless SDK delegation, multi-injected provider config.
    Legacy: Waypoint→Stash, tanto-wagmi/tanto-connect deprecations,
    Ronin Account deprecation.
@@ -31,16 +31,16 @@ metadata:
       - "**/*privy*"
       - "**/*tanto*"
     priority: 75
-    verified: "2026-08-26"
-    last_refresh: "2026-08-26"
+    verified: "2026-09-01"
+    last_refresh: "2026-09-01"
 ---
 
-> **Verificado 2026-08-26** (refresh trimestral deep `web3`).
+> **Verificado 2026-09-01** (refresh deep `web3`).
 > **CRITICAL: Ronin Waypoint → Ronin Stash (Privy) deprecation.**
-> Waypoint fue reemplazado por Ronin Stash, powered by Privy. Deadline: **30 September 2026** — después de esta fecha los tokens NFTs y tokens de Waypoint serán Perdidos para siempre — los usuarios deberán migrar a Stash o seed phrase wallets. ([announcement](https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash), [deadline extension](https://x.com/TheRoninRadio/status/2091194686388232668))
+> Waypoint fue reemplazado por Ronin Stash, powered by Privy (anuncio 16 jun 2026). Deadline: **30 September 2026** (extendido desde el 16-sep el 18-ago-2026) — después de esta fecha los NFTs, tokens y activos on-chain de Waypoint se pierden para siempre — los usuarios deberán migrar a Stash o seed phrase wallets. ([announcement](https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash), [deadline extension](https://x.com/TheRoninRadio/status/2091194686388232668))
 > Referencia Privy: ([docs](https://docs.privy.io/wallets/global-wallets/overview)).
-> tanto-widget **0.0.6** published on GitHub (fix Saigon chainId) — **not yet on NPM** as of 2026-08-26. Proyecto tiene `^0.0.5`. ([release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6)), ([NPM latest](https://www.npmjs.com/package/@sky-mavis/tanto-widget)).
-> tanto-wagmi **0.0.11** — **DEPRECATED on NPM** ("Package no longer supported by Sky Mavis"), ([NPM](https://www.npmjs.com/package/@sky-mavis/tanto-wagmi)). tanto-connect **0.0.22** — **deprecated**, ([release note](https://github.com/skymavis/tanto-kit/releases/tag/tanto-connect%2F0.0.22)). viem **2.55.13** ([releases](https://github.com/wevm/viem/releases)). wagmi **2.x** (proyecto — v3 breaking: `useAccount`→`useConnection`, migración pendiente). Ronin Account — documentación será deprecada pronto, ([overview](https://docs.skymavis.com/mavis/ronin-account/overview)).
+> tanto-widget **0.0.6** published on GitHub (fix Saigon chainId) — **still not on NPM** as of 2026-09-01 (latest NPM: 0.0.5). Proyecto tiene `^0.0.5`. ([release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6)), ([NPM latest](https://www.npmjs.com/package/@sky-mavis/tanto-widget)).
+> tanto-wagmi **0.0.11** — **DEPRECATED on NPM** ("Package no longer supported by Sky Mavis"), ([NPM](https://www.npmjs.com/package/@sky-mavis/tanto-wagmi)). tanto-connect **0.0.22** — **deprecated**, ([release note](https://github.com/skymavis/tanto-kit/releases/tag/tanto-connect%2F0.0.22)). viem latest **2.56.1** (2026-08-31) — los breaking changes de 2.56.0 afectan solo a `viem/tempo` (CryptoDuels no usa Tempo); el pin `^2.55.19` del proyecto ya resuelve a 2.56.x. ([releases](https://github.com/wevm/viem/releases)), ([2.56.0 changelog](https://github.com/wevm/viem/releases/tag/viem%402.56.0)), ([2.56.1](https://github.com/wevm/viem/releases/tag/viem%402.56.1)). jose latest **6.2.10** (2026-08-21) — proyecto ya en `^6.2.10` en `apps/worker`; el parche endurece las políticas de verificación JWT/JWKS sin romper API (ver §10). ([release](https://github.com/panva/jose/releases/tag/v6.2.10)), ([npm](https://registry.npmjs.org/jose/latest)). wagmi **2.x** (proyecto — v3 breaking: `useAccount`→`useConnection`, migración pendiente). Ronin Account — documentación será deprecada pronto, ([overview](https://docs.skymavis.com/mavis/ronin-account/overview)).
 
 ## Context Economy
 
@@ -58,15 +58,16 @@ metadata:
 >
 > **Impacto en CryptoDuels:**
 > - `@sky-mavis/tanto-widget` puede necesitar actualizar su provider interno (Privy)
-> - JWKS endpoint/issuer podrían cambiar con la migración a Privy — monitorizar docs.skyymavis.com
-> - El flow de auth OAuth/OIDC puede transitia via Privy SDK — no cambiar para MVP, pero planificar
+> - JWKS endpoint/issuer cambiarán con la migración a Privy — ojo: Privy Global Wallets **NO** expone un endpoint OIDC/JWKS público (el provider actúa como auth provider OAuth-compliant con access tokens propios) → no es un simple swap de URL. Ver §10. ([Privy docs](https://docs.privy.io/wallets/global-wallets/overview))
+> - El flow de auth OAuth/OIDC puede migrar vía Privy SDK — no cambiar para MVP, pero planificar
 > - Users existentes con Waypoint wallets necesitarán migrar sus activos o perderán acceso
 >
 > **Plan de migración:**
-> 1. Monitorizar blog.roninchain.com y docs.skymavis.com para cambios en tanto-widget
-> 2. Cuando tanto-widget actualice su provider a Stash/Privy, actualizar dependency
-> 3. Considerar migrar usuarios existentes a Stash via migration portal
-> 4. En UI, preparar fallback para usuarios que no migren a Stash
+> 1. Si el plan pasa por exponer wallets Stash como provider de Global Wallets, solicitar acceso ya: es una **feature gated** en Privy (Dashboard → Global Wallet → My app → **Request access**) y la aprobación añade lead-time. ([Privy docs](https://docs.privy.io/wallets/global-wallets/overview))
+> 2. Monitorizar blog.roninchain.com y docs.skymavis.com para cambios en tanto-widget
+> 3. Cuando tanto-widget actualice su provider a Stash/Privy, actualizar dependency
+> 4. Considerar migrar usuarios existentes a Stash via migration portal
+> 5. En UI, preparar fallback para usuarios que no migren a Stash
 
 ## 1. What is Stash (Waypoint)
 
@@ -105,7 +106,7 @@ Install:
 pnpm add wagmi viem@2.x @tanstack/react-query @sky-mavis/tanto-widget
 ```
 
-> tanto-widget **0.0.5** es NPM latest. **0.0.6** fix Saigon chainId ([PR #72](https://github.com/skymavis/tanto-kit/pull/72)) disponible en GitHub pero **no publicado en NPM** aún [2026-08-18]. Si se necesita testnet signing correcto, esperar publicación NPM o usar build desde GitHub tag.
+> tanto-widget **0.0.5** es NPM latest. **0.0.6** fix Saigon chainId ([PR #72](https://github.com/skymavis/tanto-kit/pull/72)) disponible en GitHub pero **no publicado en NPM** aún [verificado 2026-09-01, sin releases nuevas]. Si se necesita testnet signing correcto, esperar publicación NPM o usar build desde GitHub tag.
 
 Configuración con RPC de terceros (obligatorio post-Skynet sunset):
 
@@ -294,30 +295,36 @@ Mostrar solo cuando `vaultBalance < selectedTierAmount` y hay dirección Stash/W
 
 ## 10. JWT Validation (Backend)
 
-> **CRITICAL**: JWKS de Waypoint se migran a Privy keyset durante transición Stash. El backend DEBE actualizarse programáticamente.
+> **CRITICAL**: Los JWKS de Waypoint se migran al keyset de Privy durante la transición Stash — el backend DEBE actualizarse programáticamente. En CryptoDuels la validación vive en `apps/worker/src/auth/waypoint.ts` (`WaypointValidator`) con **`jose`** (`createRemoteJWKSet` + `jwtVerify`) — NO `jwks-rsa`/`jsonwebtoken`.
 
 | Propiedad | Valor |
 |-----------|-------|
-| JWKS endpoint | `https://waypoint.roninchain.com/.well-known/jwks.json` (Viejo) → Privy (Nuevo) |
-| Issuer | `https://id.skymavis.com` (Viejo) → Privy (Nuevo) |
+| JWKS endpoint | `https://waypoint.roninchain.com/.well-known/jwks.json` (Viejo) → keyset Privy (Nuevo, URL sin publicar) |
+| Issuer | `https://id.skymavis.com` (Viejo) → modelo Privy (Nuevo, ver abajo) |
 | Audience | Tu Client ID del Developer Console |
 | Algorithm | EC P-256 (`"kty":"EC"`, `"crv":"P-256"`) |
 | Key rotation | Cada 6 semanas (grace period 7 días) |
 
 ```ts
-import jwksClient from 'jwks-rsa';
-const client = jwksClient({
-  jwksUri: 'https://waypoint.roninchain.com/.well-known/jwks.json',
-  cache: true,
-  cacheMaxAge: 3 * 24 * 60 * 60 * 1000, // 3 días — bajo el grace period de 7d
-  rateLimit: true,
-  jwksRequestsPerMinute: 5,
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+
+// jose auto-caches keys; cooldownDuration = min interval between refreshes
+const jwks = createRemoteJWKSet(new URL('https://waypoint.roninchain.com/.well-known/jwks.json'), {
+  cooldownDuration: 30_000,
+});
+
+const { payload } = await jwtVerify(token, jwks, {
+  issuer: 'https://id.skymavis.com',
+  audience: clientId, // Developer Console CLIENT ID — never omit
+  clockTolerance: '60s',
 });
 ```
 
-Ver implementación completa en el §10 de esta skill.
+Ver implementación completa en `references/waypoint-examples.md` (§waypoint-jwt-validator.ts).
 
-**Migración a Privy JWKS:** Cuando la migración a Stash/Privy sea completada, el JWKS endpoint cambiará al keyset de Privy. Monitorear [docs.privy.io](https://docs.privy.io/) para nueva configuración de token validation.
+**jose 6.2.10 (2026-08-21):** endurece sin romper API — exige políticas de verificación explícitas, rechaza duraciones inválidas y metadata de clave ausente en JWKS, y rechaza protected header vacío y JWE AAD inválido ([release](https://github.com/panva/jose/releases/tag/v6.2.10)). El proyecto ya está en `^6.2.10` (`apps/worker`); regression-checkear `WaypointValidator` y `apps/worker/src/auth/waypoint.test.ts` tras cualquier bump.
+
+**Migración al modelo de tokens Privy:** Privy Global Wallets **no** es un endpoint OIDC público (issuer + JWKS) al que se pueda migrar cambiando la URL: el Privy app del provider, alojado en un subdomain aislado, actúa como **auth provider OAuth-compliant**; los usuarios reciben un **custom access token** y las direcciones wallet se adjuntan al requester app como **cross-app linked accounts**. Toda firma/transacción cross-app exige confirmación explícita del usuario en un popup sobre el subdomain del provider; existe modo provider **read-only** (solo exposición de address) ([Privy docs](https://docs.privy.io/wallets/global-wallets/overview)). Cuando se publique la integración server-side de Stash, revalidar el flow de `POST /auth/waypoint` contra esa documentación — no asumir el swap del JWKS.
 
 ## 11. Authentication Flow
 
@@ -328,7 +335,7 @@ Ver implementación completa en el §10 de esta skill.
 
 Ambos resultan en sesión backend con dirección Ronin. Usar `sub` del JWT como address Stash/Waypoint.
 
-**Flujo completo en el §11 de esta skill.**
+**Flujo completo (dual auth Waypoint + SIWE, hook `useAuthMethod`) en `references/waypoint-examples.md`.**
 
 > **Deperaciòn CRITICAL**: `@safe-global/siwe` fue **eliminada** del registry npm (404). La verificación SIWE para dApps ya no está mantenida como paquete independiente. Si se usa `@safe-global/siwe` en el proyecto, reemplazar con `viem/siwe` o `@spruceid/siwe-parser`.
 >
@@ -354,7 +361,9 @@ Stack: OP Stack (Optimism + Conduit + EigenDA). ~10h de downtime durante la migr
 
 | Gotcha | Impacto | Mitigación |
 |--------|---------|-----------|
-| Waypoint → Stash/Privy deprecation | 30 Sep 2026 deadline — cambios en JWKS, auth flow, tanto-widget provider | Monitorizar docs.skyymavis.com y blog.roninchain.com. Planificar migración. |
+| Waypoint → Stash/Privy deprecation | 30 Sep 2026 deadline — cambios en JWKS, auth flow, tanto-widget provider | Monitorizar docs.skymavis.com y blog.roninchain.com. Planificar migración. |
+| Privy Global Wallets provider access es gated | Sin aprobación previa no se pueden exponer wallets como provider — lead-time en el plan de migración | Click **Request access** en Privy Dashboard (Global Wallet → My app) cuanto antes ([Privy docs](https://docs.privy.io/wallets/global-wallets/overview)) |
+| jose 6.2.10 más estricto | Exige políticas de verificación explícitas, rechaza duraciones inválidas y metadata de clave ausente — puede tumbar validación runtime si el código es laxo | `apps/worker` ya en `^6.2.10`; regression-check de `WaypointValidator` (`apps/worker/src/auth/waypoint.ts`) tras bumps ([release](https://github.com/panva/jose/releases/tag/v6.2.10)) |
 | Migration portal deadline | 30 Sep 2026 — sin migración, usuarios pierden acceso a activos | Notificar usuarios. Mostrar enlace a [wallet.roninchain.com/app/migrating](https://wallet.roninchain.com/app/migrating) |
 | Skynet RPC en sunset | `http()` sin URL usa Skynet → puede fallar | Siempre pasar `transports` con URL tercero |
 | Trial Mode limit silencioso | Usuario 201 → error genérico | Monitorear Console; mostrar mensaje "beta capacity" |

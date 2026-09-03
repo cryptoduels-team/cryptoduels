@@ -26,13 +26,21 @@ export function initTrustedTypes(): void {
   const tt = window.trustedTypes;
 
   if (tt?.createPolicy) {
+    // Idempotency guard: the CSP `trusted-types` directive allows this policy
+    // name WITHOUT 'allow-duplicates', so a second createPolicy('default', ...)
+    // is blocked and logs a console error. React StrictMode double-mounts
+    // effects in dev, and the browser runtime may install its own default
+    // policy — an existing one means we are done.
+    if (tt.defaultPolicy) {
+      return;
+    }
     try {
       tt.createPolicy('default', {
         createHTML: (input: string) => input,
         createScriptURL: (url: string) => url,
       });
     } catch (err) {
-      // Policy may already exist (multiple mounts) or be blocked by existing CSP.
+      // Creation can still fail if an existing CSP blocks this policy name.
       // Log but do not throw — app must not crash on Trusted Types failure.
       console.error(
         JSON.stringify({

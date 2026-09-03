@@ -15,11 +15,11 @@ pnpm add @tanstack/react-table
 npx shadcn@latest add table  # HTML shell only — no logic
 ```
 
-v9.1.2 stable. `useReactTable` (v8) is gone — `useTable` is the v9 API.
+v9.2.4 stable. `useReactTable` (v8) is gone — `useTable` is the v9 API.
 
 > **TanStack Intent (v9+):** `npx @tanstack/intent@latest install` — provee skills versionadas para AI coding agents (Claude Code, Cursor, Copilot). Misma versión que `@tanstack/react-table` instalado.
 
-> **Verificado 2026-08-26:** @tanstack/react-table 9.1.2 (latest stable, npm `modified: 2026-08-09`). `@tanstack/react-table@9.1.2` pinned en `apps/web/package.json`. Sin cambios desde última verificación.
+> **Verificado 2026-08-31:** @tanstack/react-table 9.2.4 (latest stable, release 2026-08-28; 9.2.3 en 2026-08-26). Pin en `apps/web/package.json`: `^9.0.0`. Upgrade 9.1.2→9.2.4 patch-safe — solo entradas *Patch* entre ambas versiones, ninguna minor/breaking; toda la guía de API v9 de esta skill sigue vigente. Fuentes: [react-table@9.2.4 release](https://github.com/TanStack/table/releases/tag/%40tanstack%2Freact-table%409.2.4) · [table-core CHANGELOG](https://raw.githubusercontent.com/TanStack/table/main/packages/table-core/CHANGELOG.md).
 
 ## Features Pattern (BREAKING — v9 core)
 
@@ -68,6 +68,11 @@ const features = tableFeatures({
 | `getExpandedRowModel()` | `expandedRowModel` | `createExpandedRowModel()` |
 | `getGroupedRowModel()` | `groupedRowModel` | `createGroupedRowModel()` |
 | `getFacetedRowModel()` | `facetedRowModel` | `createFacetedRowModel()` |
+
+### Row Model Behavioral Notes (9.2.x)
+
+- **9.2.3:** hierarchical filtered `flatRows` are now parent-first in both filtering modes; grouped and downstream worker `flatRows` emit parent-first preorder; filter metadata is preserved on cloned rows; nested data round-trips correctly through worker-backed row models ([#6568](https://github.com/TanStack/table/pull/6568), [#6576](https://github.com/TanStack/table/pull/6576)). Relevant when rendering tree/grouped tables from `getFlatRowModel()` order.
+- **9.2.4:** stale worker results can no longer crash the table — missing core rows are skipped when rebuilding a worker row-model payload ([#6561](https://github.com/TanStack/table/pull/6561)). Only matters if CryptoDuels adopts worker-backed row models; current server-side `manual*` tables are unaffected.
 
 ## Column Definitions
 
@@ -186,7 +191,7 @@ const sortParam = sorting[0] ? `${sorting[0].desc ? '-' : ''}${sorting[0].id}` :
 
 ## Virtualization (> 500 rows)
 
-TanStack Table NO includes virtualization. Use `@tanstack/react-virtual` (installed: `^3.14.6`, virtual-core `3.17.4`).
+TanStack Table NO includes virtualization. Use `@tanstack/react-virtual` (installed: `^3.14.10`, virtual-core `3.17.8`).
 
 | Tabla | Virtualizar |
 |------|---|
@@ -228,7 +233,7 @@ return (
 
 **Rules:** `<div>` with flex (not `<table>` — `position: absolute` breaks native `<tr>/<td>` layout). Virtualize over TanStack's already-sorted/filtered `rows`. **DO NOT mix virtualization + pagination.**
 
-> **v3.13.13+ (ahora `3.14.6` / core `3.17.4`):** `getTotalSize()` auto-updates cuando `count` cambia — crítico para reseteos de filtro.
+> **v3.13.13+ (ahora `3.14.10` / core `3.17.8`):** `getTotalSize()` auto-updates cuando `count` cambia — crítico para reseteos de filtro. [react-virtual@3.14.10 release](https://github.com/TanStack/virtual/releases/tag/%40tanstack%2Freact-virtual%403.14.10)
 > - **v3.14.x** (v-core `3.17.x`): Multi-lane virtualization performance, gap option changes, iOS gesture state reset, `scrollToIndex` with dynamic height fixed.
 
 ## Advanced Features (v9)
@@ -358,4 +363,4 @@ Compose: page component owns all state, resets `pageIndex: 0` on sort/filter cha
 | Virtualización sin `contain: 'strict'` | Añadir `style={{ contain: 'strict', overflowAnchor: 'none' }}` |
 | `ref` callback sin `data-index` | Siempre `data-index={vRow.index}` |
 
-> Verificado 2026-08-26 — @tanstack/react-table 9.1.2 (latest stable on npm), @tanstack/react-virtual ^3.14.6 (virtual-core 3.17.4: multi-lane perf, iOS gesture fix), v9 React Compiler compatible natively (built on TanStack Store), useReactTable → useTable (hook rename), features pattern mandatory (tableFeatures), sortingFn → sortFn (column def), left/right → start/end (pinning), columnSizing/columnResizing split, TanStack Intent `npx @tanstack/intent@latest install` for AI coding agents (v9+).
+> Verificado 2026-08-31 — @tanstack/react-table 9.2.4 (latest stable; 9.1.2→9.2.4 patch-safe, patch-only changelog entries: parent-first hierarchical/grouped `flatRows` + filter-metadata preservation + nested-data round-trip in 9.2.3 #6568 #6576, stale worker row-model crash fix in 9.2.4 #6561), @tanstack/react-virtual ^3.14.10 (virtual-core 3.17.8: multi-lane perf, iOS gesture fix), v9 React Compiler compatible natively (built on TanStack Store), useReactTable → useTable (hook rename), features pattern mandatory (tableFeatures), sortingFn → sortFn (column def), left/right → start/end (pinning), columnSizing/columnResizing split, TanStack Intent `npx @tanstack/intent@latest install` for AI coding agents (v9+).

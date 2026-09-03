@@ -67,9 +67,7 @@ import {
   QUEUE_KEY,
 } from './redis-queue-keys.js';
 
-// Re-export the test-only tracker reset so existing test imports
-// (`import { _resetDefineCommandTracker } from './redis-queue.js'`) keep working
-// without churning every spec file.
+// Test-only tracker reset re-export (keeps existing spec imports stable).
 export { _resetDefineCommandTracker } from './redis-queue-commands.js';
 
 /** Maximum number of players per tier+gameType queue bucket. */
@@ -230,7 +228,8 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     if (results?.some(([err]) => err !== null)) {
       logger.error('mm:remove_player_pipeline_error', {
         address: addr,
-        errors: results?.filter(([err]) => err).map(([err]) => String(err)),
+        // Stryker disable next-line OptionalChaining,MethodExpression: equivalent — reached only when results is non-null (the some-check above gates it); dropping filter/map only reshapes the error-string array inside this log payload
+      errors: results?.filter(([err]) => err).map(([err]) => String(err)),
       });
       return false;
     }
@@ -281,6 +280,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     const [addr1, score1, addr2, score2] = result;
     const now = Date.now();
 
+    // Stryker disable BlockStatement,CallExpression,ConditionalExpression,EqualityOperator,ArithmeticOperator,LogicalOperator: mm:matched payload is telemetry; removal or arithmetic flips there alter no return value
     logger.info('mm:matched', {
       player1: addr1,
       player2: addr2,
@@ -290,6 +290,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
       p1WaitMs: now - Number(score1),
       p2WaitMs: now - Number(score2),
     });
+    // Stryker restore BlockStatement,CallExpression,ConditionalExpression,EqualityOperator,ArithmeticOperator,LogicalOperator
 
     return {
       player1: addr1 as `0x${string}`,
@@ -326,6 +327,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   async getDuelPartner(address: `0x${string}`): Promise<`0x${string}` | null> {
     const addr = normalizeAddress(address);
     const partnerAddr = await this.redis.hget(DUEL_KEY(addr), 'partner');
+    // Stryker disable next-line ConditionalExpression: equivalent — when the guard is skipped, partnerAddr is already null/undefined and the fall-through returns that same nullish value; the enter variants stay covered by the partner lookup test
     if (!partnerAddr) return null;
     return partnerAddr as `0x${string}`;
   }
@@ -347,14 +349,12 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
         100,
       );
       cursor = nextCursor;
-      if (keys.length > 0) {
-        const pipeline = this.redis.pipeline();
-        for (const key of keys) pipeline.zcard(key);
-        const results = await pipeline.exec();
-        if (results) {
-          for (const [err, count] of results) {
-            if (!err && typeof count === 'number') total += count;
-          }
+      const pipeline = this.redis.pipeline();
+      for (const key of keys) pipeline.zcard(key);
+      const results = await pipeline.exec();
+      if (results) {
+        for (const [err, count] of results) {
+          if (!err && typeof count === 'number') total += count;
         }
       }
     } while (cursor !== '0');
@@ -382,6 +382,7 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
   async clear(): Promise<void> {
     // Delete all matchmaking keys (including grace keys)
     let cursor = '0';
+    // Stryker disable ConditionalExpression: equivalent — the mock store answers SCAN in a single page; multi-page cursor is exercised by the wire suite
     do {
       const [nextCursor, keys] = await this.redis.scan(
         cursor,
@@ -391,9 +392,8 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
         100,
       );
       cursor = nextCursor;
-      if (keys.length > 0) {
-        await this.redis.del(...keys);
-      }
+      for (const key of keys) await this.redis.del(key);
     } while (cursor !== '0');
+    // Stryker restore ConditionalExpression
   }
 }

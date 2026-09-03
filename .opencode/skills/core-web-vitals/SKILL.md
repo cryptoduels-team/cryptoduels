@@ -2,7 +2,7 @@
 name: core-web-vitals
 description: >-
   Core Web Vitals (LCP, INP, CLS) diagnostico y optimizacion para Next.js 16 + PPR.
-  web-vitals v6 Soft Nav support, thresholdes Google, web.dev latest, fixes React 19 + PPR + PWA.
+  web-vitals 6.2.1 Soft Nav support, thresholdes Google, web.dev latest, fixes React 19 + PPR + PWA.
   CrUX 2026, INP bfcache, scheduler.yield(), Soft Navigation, RequestIdleCallback cap.
 trigger: "cuando diagnostiques LCP, INP, CLS, o optimices Core Web Vitals"
 scope: frontend
@@ -33,7 +33,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 | **INP** | Responsividad | ≤ 200ms | 200–500ms | > 500ms |
 | **CLS** | Estabilidad visual | ≤ 0.1 | 0.1–0.25 | > 0.25 |
 
-> **Verificado 2026-08-10**: Google thresholds NO han cambiado. `web-vitals` v6 exporta `LCPThresholds = [2500, 4000]`, `INPThresholds = [200, 500]`, `CLSThresholds = [0.1, 0.25]` — mismos valores que v5. [web.dev/vitals](https://web.dev/articles/vitals#core_web_vitals) confirmed (ultima actualizacion 2024-10-31, estable). Core Web Vitals lifecycle: LCP=Stable, INP=Stable, CLS=Stable. INP: reemplazo formal a FID (marzo 2024), ahora stable desde hace mas de un ano.
+> **Verificado 2026-08-31**: Google thresholds NO han cambiado. `web-vitals` latest stable es **6.2.1** (2026-08-26) — todos los releases 6.x post-6.0.0 son minor/patch, sin breaking changes ([CHANGELOG](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/CHANGELOG.md)). `web-vitals` v6 exporta `LCPThresholds = [2500, 4000]`, `INPThresholds = [200, 500]`, `CLSThresholds = [0.1, 0.25]` — mismos valores que v5. [web.dev/vitals](https://web.dev/articles/vitals#core_web_vitals) confirmed (ultima actualizacion 2024-10-31, estable). Core Web Vitals lifecycle: LCP=Stable, INP=Stable, CLS=Stable. INP: reemplazo formal a FID (marzo 2024), ahora stable desde hace mas de un ano.
 
 ### CrUX 2026 (referencia)
 - 56.5% origenes pasan 3 CWV (56.4% marzo). [web.dev/vitals](https://web.dev/articles/vitals)
@@ -107,7 +107,7 @@ async function processLargeList<T>(items: T[], handler: (item: T) => void) {
   <HistoryTab />
 </Activity>
 
-// 5. BFCache INP fix (web-vitals v6)
+// 5. BFCache INP fix (web-vitals 6.2.1) — ver tambien "bfcache CLS fix" mas abajo (6.2.0 #786)
 // INP se resetea a 0 cuando page se restaura de bfcache
 // user-agent reset: page becomes hidden, INP measured from scratch
 // web.dev/articles/inp#whats_in_an_interaction — bfcache section
@@ -193,6 +193,12 @@ INP attribution usa Long Animation Frame entries para debug.
 Cuando una pagina se restaura de bfcache, INP se resetea a 0.
 El usuario LO VE como una visita nueva. [web.dev/articles/inp#whats_in_an_interaction](https://web.dev/articles/inp#whats_in_an_interaction)
 
+### bfcache CLS fix (web-vitals 6.2.0, 2026-08-24) — relevante CryptoDuels
+Hasta 6.1.x, tras restaurar de bfcache se reportaba un **spurious CLS = 0** (ensuciaba el dato real).
+Corregido en 6.2.0 ([#786](https://github.com/GoogleChrome/web-vitals/pull/786)). IMPORTANTE aqui: la navegacion
+del service-worker de **Serwist + soft reloads ejercitan bfcache** de forma habitual, asi que medir CLS
+requiere >= 6.2.0 para datos limpios. [CHANGELOG](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/CHANGELOG.md)
+
 ## Medicion
 
 ### Web Vitals en app
@@ -206,8 +212,15 @@ export function WebVitals() {
 }
 ```
 
-### web-vitals library v6 (analytics custom)
+### web-vitals library v6 (analytics custom) — pin 6.2.1
 ```typescript
+// Version pin: web-vitals 6.2.1 (latest stable, 2026-08-26) — sin breaking changes desde v6.0.0
+// Fuente: https://github.com/GoogleChrome/web-vitals/releases/tag/v6.2.1 + CHANGELOG.md (main)
+// 6.1.0 (2026-08-05): Resource Timing buffer para LCP attribution (PR #776)
+// 6.1.1 (2026-08-15): conteo de interacciones de navegacion scoped per InteractionManager (PR #783)
+// 6.2.0 (2026-08-24): evita spurious CLS=0 tras bfcache restore (PR #786) + guard supportedEntryTypes (PR #787)
+// 6.2.1 (2026-08-26): fix negative inputDelay en INP attribution (PR #789)
+// (los #NNN son PRs: https://github.com/GoogleChrome/web-vitals/pull/NNN — detalle en el CHANGELOG enlazado arriba)
 import { onLCP, onINP, onCLS } from 'web-vitals'
 import { onINP as onINPAttrib } from 'web-vitals/attribution'  // debug
 
@@ -260,15 +273,18 @@ onLCP(m => analytics(m, {reportSoftNavs: true}), {reportSoftNavs: true})
 
 ## Next.js 16 — Cambios Relevantes
 
+### Actualidad: 16.3.4 latest stable (2026-08-31, bugfix-only)
+- Release de seguimiento de 16.3.3: re-habilita **AVIF Image Optimization** ([#97949](https://github.com/vercel/next.js/pull/97949)), fix recursion infinita en testmode passthrough fetch ([#97691](https://github.com/vercel/next.js/pull/97691)), fix alias `@typescript/typescript6` en build ([#97997](https://github.com/vercel/next.js/pull/97997)), fix `crossOrigin` sin set en manifests Turbopack ([#97930](https://github.com/vercel/next.js/pull/97930)). [v16.3.4 release](https://github.com/vercel/next.js/releases/tag/v16.3.4)
+- CryptoDuels: pinned `^16.3.2` → resuelve a **16.3.4** (2026-08-31). Sin cambios de config respecto a 16.3.0.
+
 ### 16.2 Estable (marzo 2026) — CWV
 - **~50% faster rendering** en server — mejora TTFB y LCP directo
 - **~400% faster `next dev` startup** — DX, no prod
 - **Turbopack Server Fast Refresh** — no afecta prod
 - **200+ bug fixes** Turbopack — estabilidad
 - **Subresource Integrity** para JS — seguridad, no CWV
-- **16.2.12** latest stable (npm dist-tags `latest`)
 
-### 16.3 Preview (junio 2026) — INSTANT NAVIGATIONS (CRITICO CWV)
+### 16.3 (hoy linea estable — 16.3.4) — INSTANT NAVIGATIONS (CRITICO CWV)
 
 Partial Prefetching: prefetches un shell reusable por ruta en vez de por enlace. Navegaciones se sienten como SPA sin perder beneficios server-driven.
 
@@ -295,7 +311,7 @@ export default nextConfig
 **Testing:** `instant()` helper de Playwright (`@next/playwright`)
 **Debug:** Navigation Inspector en Next.js DevTools
 
-**Nota**: 16.3 Preview no es estable. Se activa con `npm install next@preview`.
+**Nota**: 16.3 ya no es preview — la linea estable actual es **16.3.4** (2026-08-31). No usar `next@preview`; el pin del proyecto es `^16.3.2`. [v16.3.4 release](https://github.com/vercel/next.js/releases/tag/v16.3.4)
 
 ### Cache Components (default futuro)
 `cacheComponents: true` → static shell + cacheado (`'use cache'`) + dinamico (`Suspense`). Cuidado `Uncached data was accessed outside of ` error. `partialPrefetching` y `cacheComponents` se volveran default en proximo major.
@@ -309,4 +325,4 @@ export default nextConfig
 - INP señal primaria → ya lo era desde marzo 2024
 - CWV tightening a 0.05 para CLS → mencionado pero sin timeline
 
-> Verificado: 2026-08-10 — web-vitals v6 (Soft Nav support, bfcache INP, RequestIdleCallback cap, reportSoftNavs, navigationURL, includeProcessedEventEntries=false by default), Google thresholds estables (LCP≤2.5s/4.0s INP≤200ms/500ms CLS≤0.1/0.25), CrUX data, Next.js 16.2.12 estable (rendering +50%, Turbopack Server Fast Refresh, SRI), Next.js 16.3 Preview (Partial Prefetching, Instant Navigations, Memory Eviction), React 19.2+ Activity+Performance Tracks, scheduler.yield() Chrome 129+ (Chrome/Edge/FF 142+), web.dev/top-cwv actualizado, fetchpriority high (LCP 35% detectable), LoAF/INP attribution, iframe INP cross-thread warning (web.dev/optimize-inp). web.dev/vitals last update 2024-10-31 (stable metrics), web.dev/optimize-inp last update 2025-09-02, web.dev/defining-thresholds last update 2025-05-07, web.dev/optimize-lcp last update 2025-03-31.
+> Verificado: 2026-08-31 — web-vitals **6.2.1** (Soft Nav support, bfcache INP, RequestIdleCallback cap, reportSoftNavs, navigationURL, includeProcessedEventEntries=false by default; fixes post-6.0.0: LCP attribution buffer 6.1.0 #776, interaction count scoping 6.1.1 #783, spurious CLS=0 post-bfcache 6.2.0 #786, negative inputDelay INP attribution 6.2.1 #789), Google thresholds estables (LCP≤2.5s/4.0s INP≤200ms/500ms CLS≤0.1/0.25), CrUX data, Next.js **16.3.4** latest stable 2026-08-31 bugfix-only (AVIF Image Optimization re-habilitada #97949), render 16.2 +50%/Turbopack Server Fast Refresh/SRI, Next.js 16.3 estable (Partial Prefetching, Instant Navigations, Memory Eviction), React 19.2+ Activity+Performance Tracks, scheduler.yield() Chrome 129+ (Chrome/Edge/FF 142+), web.dev/top-cwv actualizado, fetchpriority high (LCP 35% detectable), LoAF/INP attribution, iframe INP cross-thread warning (web.dev/optimize-inp). Fuentes version: web-vitals [releases/v6.2.1](https://github.com/GoogleChrome/web-vitals/releases/tag/v6.2.1) + [CHANGELOG](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/CHANGELOG.md); Next [releases/tag/v16.3.4](https://github.com/vercel/next.js/releases/tag/v16.3.4). web.dev/vitals last update 2024-10-31 (stable metrics), web.dev/optimize-inp last update 2025-09-02, web.dev/defining-thresholds last update 2025-05-07, web.dev/optimize-lcp last update 2025-03-31.

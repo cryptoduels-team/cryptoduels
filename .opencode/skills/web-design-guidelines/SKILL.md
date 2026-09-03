@@ -1,4 +1,4 @@
-﻿---
+---
 name: web-design-guidelines
 description: Review UI code for Web Interface Guidelines compliance. Use when asked to "review my UI", "check accessibility", "audit design", "review UX", or "check my site against best practices".
 trigger: "cuando revises UI, accesibilidad, UX, o compliance con Web Interface Guidelines"
@@ -17,7 +17,6 @@ last_refresh: 2026-09-01
 ---
 
 > Verificado: 2026-09-01 — WCAG 2.2 AA sigue siendo el standard legal aplicable (Recommendation Oct 2023, certificado ISO/IEC 40500:2025); 3.3.8 Accessible Authentication satisfecho por SIWE (fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). WCAG 3.0 WD 2026 — watch-only. ARIA 1.3 ED 20-08-2026 — cambios editoriales sin breaking changes (fuente: https://w3c.github.io/aria/). Tailwind 4.2.4 pinned exacto en package.json; start-/end-* deprecated → `inset-s-*`/`inset-e-*`. Next.js: proyecto resuelve next@16.3.3 (lockfile, spec ^16.3.2); 16.3.4 (31-08-2026) re-habilita AVIF (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4); `next lint` ELIMINADO, `middleware`→`proxy.ts`, `data-scroll-behavior` attribute, `size`/`First Load JS` metrics removidos. Vercel WIG: refresh 18-08-2026 anade guidelines de autoplay, media accesible, video sobre GIF animado y alternativas de gestos; el instalador curl fue removido — nuevo: `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines` (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0). shadcn v4: upstream default Base UI; CryptoDuels permanece en Radix (radix-ui ^1.6.7, apps/web/package.json).
-
 
 ## Context Economy
 
@@ -39,7 +38,7 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 | **WCAG 2.2** | W3C Recommendation 5 October 2023 | Legal AA en EU/USA | OBLIGATORIO — usar como baseline. 9 criterios nuevos (uno eliminado: 4.1.1 Parsing). Certificado como ISO/IEC 40500:2025 (estandar internacional). ISO 40500:2026 esperado late 2026. |
 | **WCAG 3.0** | Working Draft 2026 (174 requirements) | Borrador — final ~2028-2030 | Watch-only, no migrar |
 | **WCAG 2.3** | Working Draft 2026 | Borrador temprano | Monitorear, no migrar |
-| **ARIA 1.3** | Editor's Draft (20 Aug 2026) | ED — no Recommendation | Watch-breaking + new features (nameFrom, ARIANotifyMixin, ver seccion ARIA 1.3 Delta). Actualizado desde 10 Aug: cambios editoriales sin breaking changes. (fuente: https://w3c.github.io/aria/) |
+| **ARIA 1.3** | Editor's Draft (2026-08-29) | ED — no Recommendation (ultimo Working Draft oficial 2026-06-04) | Watch-breaking + new features (nameFrom, ARIANotifyMixin, ver seccion ARIA 1.3 Delta). (fuente: https://w3c.github.io/aria/ + https://www.w3.org/standards/history/wai-aria-1.3/) |
 | **Vercel WIG** | Living spec, agent skill (Jan 2026; refresh Accessibility & Media 18-08-2026) | Activo | Aplicar todas las reglas. El refresh anade autoplay/media/gestos y remueve el instalador curl → usar `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines`. (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0) |
 | **Apple HIG / Liquid Glass** | iOS 26 (WWDC 2025) | WWDC 2026 anadira intensity slider + dev customization | Inspiracion para web, no estandar |
 | **Material 3 Expressive** | May 2025 (Android 16, QPR1 Sep 2025) | Mostly rolled out Dec 2025 | Conceptos aplicables (motion physics, shape morphing) |
@@ -178,13 +177,9 @@ WCAG 2.2 (W3C Recommendation 5 October 2023) anadio 9 criterios sobre 2.1. Uno e
 | **2.4.12 Focus Not Obscured (Enhanced)** | AAA | El elemento focuseado NO puede quedar tapado enteramente por sticky headers/modals/banners |
 | **2.4.13 Focus Appearance** | AAA | El foco visible tiene al menos 2px de padding alrededor, y no se superpone a texto |
 
+## ARIA 1.3 Delta (Editor's Draft — 2026-08-29)
 
-
-
-## ARIA 1.3 Delta (Editor's Draft — 20 Aug 2026)
-
-
-ARIA 1.3 Editor's Draft (actualizado 10 Aug 2026) trae cambios substantivos que afectan directamente la implementacion de atributos ARIA en CryptoDuels. **No es Recommendation** — pero si ya se usa `aria-errormessage`, `aria-haspopup`, live regions, o nameFrom-dependent components, las reglas siguientes aplican. (fuente: https://w3c.github.io/aria/)
+ARIA 1.3 Editor's Draft (actualizado 2026-08-29; ultimo Working Draft oficial 2026-06-04) trae cambios substantivos que afectan directamente la implementacion de atributos ARIA en CryptoDuels. **No es Recommendation** — pero si ya se usa `aria-errormessage`, `aria-haspopup`, live regions, o nameFrom-dependent components, las reglas siguientes aplican. (fuente: https://w3c.github.io/aria/ + https://www.w3.org/standards/history/wai-aria-1.3/)
 
 ### Breaking changes — verificar y adaptar
 

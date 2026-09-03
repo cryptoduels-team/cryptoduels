@@ -16,6 +16,8 @@
 npm install -D @axe-core/playwright
 ```
 
+> **Version**: `@axe-core/playwright` 4.13.0 (latest stable, released 2026-08-11) bundles **axe-core v4.13.0** (PR #1413). Only 4.13.1 SHA-canary prereleases exist since — no newer stable. Source: https://github.com/dequelabs/axe-core-npm/releases/tag/v4.13.0
+
 ### Basic A11y Test
 
 ```typescript

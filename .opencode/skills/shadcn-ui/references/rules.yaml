@@ -1,9 +1,10 @@
 # shadcn/ui References
 
 ## Versions
-- latest: "4.16.1"
-- skill_current: "4.13.1"
-- verified: "2026-07-20"
+- latest: "4.19.1"
+- skill_current: "4.19.1"
+- react_latest: "0.3.1"
+- verified: "2026-08-31"
 
 ## Sources
 - releases: "https://github.com/shadcn/ui/releases"

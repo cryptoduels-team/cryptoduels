@@ -69,13 +69,9 @@ describe('buildCsp trusted-types directive', () => {
     // TrustedTypesProvider policy is created in a useEffect AFTER Turbopack
     // starts loading — so chunk loading is blocked and global-error.tsx shows
     // on every route. See PR #1043.
-    const { trustedTypesReportOnly } = await buildCsp(
-      true,
-      false,
-      'wss://ws.cryptoduels.gg',
-    );
+    const { trustedTypesReportOnly } = await buildCsp(true, false, 'wss://ws.cryptoduels.gg');
     expect(trustedTypesReportOnly).not.toContain('require-trusted-types-for');
     // The relaxed directive still protects DOM sinks.
-    expect(trustedTypesReportOnly).toContain('trusted-types default react react-dom dompurify');
+    expect(trustedTypesReportOnly).toContain('trusted-types default react react-dom');
   });
 });

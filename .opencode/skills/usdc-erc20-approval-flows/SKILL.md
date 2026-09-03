@@ -1,6 +1,6 @@
 ---
 name: usdc-erc20-approval-flows
-description: ERC-20 USDC approval patterns for CryptoDuels — exact approval (NEVER unlimited), 2-step approve+deposit flow, parseEventLogs on-chain event verification (Approval+Deposited), useSimulateContract pre-validation, allowance checks, revocation, BigInt/parseUnits, Wagmi v2 + viem 2.55.x. CCIP Bridged Ronin USDC has no permit/Permit2/EIP-3009 — classic approve only. See references/approval-alternatives.md for Permit2/ERC-7674/EIP-7702/EIP-5792, front-running mitigation, roadmap.
+description: ERC-20 USDC approval patterns for CryptoDuels — exact approval (NEVER unlimited), 2-step approve+deposit flow, parseEventLogs on-chain event verification (Approval+Deposited), useSimulateContract pre-validation, allowance checks, revocation, BigInt/parseUnits, Wagmi v2 + viem 2.55.x/2.56.x. CCIP Bridged Ronin USDC has no permit/Permit2/EIP-3009 — classic approve only. See references/approval-alternatives.md for Permit2/ERC-7674/EIP-7702/EIP-5792, front-running mitigation, roadmap.
 trigger: "cuando trabajes con aprobacion USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend"
 scope: web3
 auto_invoke:
@@ -42,9 +42,9 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-08-26 (Wagmi v2.x, viem 2.55.x — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; viem 2.55.11-19 actualizado; tanto-widget 0.0.6 actual)
-
-> **Breaking: wagmi 3.7.4 removio `Hooks.zone.useDepositStatus` → migrar a `useWaitForTransactionReceipt` (fuente: https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4). viem 2.54.0 cambio critico: ERC-20 token actions ahora resuelven simbolo desde `Client.tokens[]` array, no de chain config (fuente: https://github.com/wevm/viem/releases/tag/viem%402.54.0). El proyecto sigue en wagmi v2 — NO actualizar a v3 sin evaluar breaking changes.**
+> Verificado: 2026-09-01 (Wagmi v2.x, viem 2.55.x–2.56.1 — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; viem latest estable 2.56.1, dist-tag `next` = 3.0.0-next.10; wagmi v3 latest 3.7.7, wagmi v2 latest 2.19.5 con peer `viem: 2.x`; tanto-widget 0.0.6 actual)
+>
+> **Breaking: wagmi 3.7.4 removio `Hooks.zone.useDepositStatus` → migrar a `useWaitForTransactionReceipt` (fuente: https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4). viem 2.54.0 cambio critico: ERC-20 token actions ahora resuelven simbolo desde `Client.tokens[]` array, no de chain config (fuente: https://github.com/wevm/viem/releases/tag/viem%402.54.0). viem 2.56.0 anade breaking SOLO en `viem/tempo` (`Abis.abis`→`Abis.all`, exports `viem/tempo/zones` movidos a `viem/tempo`, factories curried → `Zone.from`) — Tempo no se usa en CryptoDuels; approval/`parseEventLogs` no se ven afectados (fuente: https://github.com/wevm/viem/releases/tag/viem%402.56.0). El proyecto sigue en wagmi v2 — NO actualizar a v3 sin evaluar breaking changes.**
 
 # USDC ERC-20 Approval Flows — CryptoDuels
 
@@ -71,6 +71,8 @@ Wagmi 3.7.4 dropped `Hooks.zone.useDepositStatus` — replaces with `useWaitForT
 Wagmi 3 also changes `useReadContract` return shape (consolidates `data`/`isLoading`). The `useDepositFlow` pattern of `data: currentAllowance` still works — Wagmi 3 maintains compat.
 
 **Veredicto para CryptoDuels:** Project has `"wagmi": "^2"`. Tanto Widget v0.0.5+ still targets Wagmi v2. Do NOT migrate to wagmi 3 until tanto-widget releases a v3-compatible version. Version gate tracked via `rules.yaml` version constraint.
+
+**Estado actual (2026-09-01):** El dist-tag `latest` de wagmi en npm es **3.7.7** (2026-08-27; patch que solo sube dependencias `@wagmi/core@3.6.5` + `@wagmi/connectors@8.2.0`; fuente: https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.7). La linea **v2 mas reciente sigue siendo 2.19.5** con peer `viem: 2.x` (fuente: https://registry.npmjs.org/wagmi), asi que el gate "no migrar a v3 hasta que tanto-widget soporte v3" **sigue vigente** y el pin `wagmi: ^2` de `apps/web/package.json` es correcto. Ademas, viem publico el prerelease **`3.0.0-next.10`** (dist-tag `next`; fuente: https://registry.npmjs.org/-/package/viem/dist-tags) — un major viem v3 esta en el horizonte pero aun **no es estable**; re-evaluar `useSimulateContract`/`parseEventLogs`/Token Actions cuando viem 3 llegue a `latest`.
 
 ---
 
@@ -138,7 +140,7 @@ However, any direct `client.token.getBalance({ account, token: "usdc" })` call (
 | 2.55.18 | Various bugfixes | Patch — sin impacto en approval flows |
 | 2.55.19 | Morph Tachyon y YNX Testnet chain additions; multisig implementation update ([release](https://github.com/wevm/viem/releases/tag/viem%402.55.19)) | Patch — sin impacto en approval flows. Nuevas chains no relevantes para Ronin USDC workflow. |
 
-**viem 2.55.19 es la ultima version estable** (proyecto tiene `"viem": "^2.55.11"`). Upgrade a ≥2.55.14 es **seguro sin breaking changes** para approval flows: los cambios relevantes (withRetry, SIWE RFC 3339, Isthmus GPO) son mejoras internas que no cambian firmas de contract, no alteran `useSimulateContract`/`useWriteContract`/`useReadContract` apis, y solo refuerzan seguridad. Recomendacion: actualizar a `^2.55.19` en la proxima ventana de mantenimiento (≤30 dias del ultimo test CI).
+**viem `2.56.1` es la ultima version estable** (dist-tag `latest`; fuente: https://registry.npmjs.org/-/package/viem/dist-tags). El proyecto declara `"viem": "^2.55.19"` en `apps/web/package.json` (verificado 2026-09-01), y como `^2.55.19` := `>=2.55.19 <3.0.0`, ese rango **ya resuelve a 2.56.0/2.56.1** en el proximo `pnpm update` sin tocar el manifiesto. El salto 2.55 → 2.56 trae breaking changes **solo en `viem/tempo`** (ver §1.3.2) que CryptoDuels no usa, asi que **no hay trabajo de migracion** para exact-approve: las firmas de `useSimulateContract`/`useWriteContract`/`useReadContract`, `erc20Abi` y `parseEventLogs` no cambian. Upgrade a ≥2.55.14 sigue siendo **seguro** para approval flows (withRetry, SIWE RFC 3339, Isthmus GPO son mejoras internas que solo refuerzan seguridad). **Gota a documentar:** viem viene rompiendo `viem/tempo` en *minors* (2.54, 2.55.8, 2.56.0) y un caret range auto-pullea la rotura — hoy es inerte porque nada importa `viem/tempo`; si alguna se adopta Tempo, fijar version exacta o `~2.56.1`. Recomendacion: mantener `^2.55.19` (cubre 2.56.x) y verificar con `pnpm why viem` tras el proximo bump de CI.
 
 ---
 
@@ -147,6 +149,23 @@ However, any direct `client.token.getBalance({ account, token: "usdc" })` call (
 Tanto Widget 0.0.6 release ([source: tanto-kit release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6)). **Single patch, backward compatible** — no breaking changes for approval flows that use tanto-widget `WalletButton` / `TantoWidget`. Proyecto tiene `^0.0.5`.
 
 **CryptoDuels impact:** Actualizacion `^0.0.5` → `^0.0.6` es trivial — no modifica API de tanto-widget, no cambia `useAccount`/`useConnectors` de wagmi. Agregar al `package.json` en la proxima actualizacion de dependencias.
+
+---
+
+## 1.3.2. viem 2.56.x — Breaking SOLO en `viem/tempo` (sin impacto CryptoDuels)
+
+viem **2.56.0** (2026-08-26) concentra todos sus cambios *Minor/Breaking* en el namespace experimental `viem/tempo` ([fuente: viem@2.56.0](https://github.com/wevm/viem/releases/tag/viem%402.56.0), PR [#5040](https://github.com/wevm/viem/pull/5040)):
+
+| Breaking (`viem/tempo` solo) | Cambio | Impacto CryptoDuels |
+|------------------------------|--------|---------------------|
+| `Abis.abis` → `Abis.all` | renombrado del agregador de ABIs, ahora incluye Earn y Zone | Ninguno — Tempo no se usa |
+| Exports de `viem/tempo/zones` movidos a `viem/tempo` | reubicacion del import (`zoneModerato` etc.) | Ninguno |
+| Factorias curried de Zone network → definiciones built-in + `Zone.from` para cadenas custom | rediseño de la API de Zone | Ninguno |
+| Registros de portal por-cadena → `Addresses.zonePortal(id)` determinista | resolucion de Zone Portal | Ninguno |
+
+*Patch* de 2.56.0 (`zone.getPortalInfo`, `tempo.earn.bindEngine`, `Selectors`, explorer Berachain Bepolia) y **2.56.1** (2026-08-31; unico fix: declaration emit de cadenas Tempo inferidas, [#5052](https://github.com/wevm/viem/pull/5052); [fuente: viem@2.56.1](https://github.com/wevm/viem/releases/tag/viem%402.56.1)) tampoco tocan la API de contratos/ERC-20.
+
+**Veredicto:** CryptoDuels **no importa `viem/tempo`** (ni Tempo Zone ni Earn), por lo que el salto 2.55 → 2.56 es **transparente para `useDepositFlow`, approve/deposit y `parseEventLogs`**. Confirmado contra la release notes: ninguna firma de `approve`/`allowance`/`balanceOf` ni `erc20Abi` cambia. Unica accion: si en el futuro se adopta Tempo, aplicar la gota del caret range de §1.3 (pin exacto/`~`).
 
 ---
 
@@ -441,8 +460,9 @@ const formatted = result.formatted;       // string
 |---------|------|
 | §1.1 | Wagmi 3.x breaking changes |
 | §1.2 | viem 2.54+ `tokens[]` config requirement (breaking) |
-| §1.3 | viem 2.55.x new features (up to 2.55.18) |
+| §1.3 | viem 2.55.x new features (2.55.0–2.55.19) |
 | §1.3.1 | tanto-widget 0.0.6 update |
+| §1.3.2 | viem 2.56.x breaking — scoped to `viem/tempo`, no CryptoDuels impact |
 | §1.4 | USDC constants (Ronin) |
 | §2.1 | Exact approval rule |
 | §2.2 | Core `useDepositFlow` hook |
@@ -591,6 +611,7 @@ If the user closes the tab after approve but before deposit: on mount, `useDepos
 | Using `increaseAllowance` on Ronin USDC | CCIP Bridged USDC has no `increaseAllowance` — use plain `approve(spender, amount)` |
 | Using `client.token.getBalance({ token: "usdc" })` without `tokens[]` config | viem 2.54+ requires `tokens: [defineToken({...})]` on the client, or use `read`/`useReadContract` explicitly (§2.6) |
 | Assuming `client.token.getBalance()` returns `bigint` | viem 2.54+ returns `Amount` object `{ amount, decimals, formatted }` for Token Actions (§2.6) |
+| Assuming a viem *minor* never breaks (`^2.55.19` auto-pulls 2.56.x) | viem breaks `viem/tempo` in minors (2.56.0). Inerte para CryptoDuels (Tempo no usado); si se adopta, fijar version exacta o `~2.56.1` (§1.3.2) |
 
 ---
 

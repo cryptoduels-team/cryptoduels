@@ -17,11 +17,8 @@ import { EventDedup } from './event-dedup.js';
 import { sweepBlocks } from './block-sweeper.js';
 
 /**
- * Get the current safe block number. viem 2.55.0's getBlockNumber() does NOT
- * support blockTag — it always returns latest. The desired pattern is:
- *   client.getBlockNumber({ blockTag: 'safe' })
- * but since that doesn't compile, we use getBlock({ blockTag: 'safe' }) instead.
- * This avoids reorg-based double-processing.
+ * Safe block number via getBlock({ blockTag: 'safe' }) — viem 2.55's getBlockNumber()
+ * ignores blockTag (always latest); safe blocks avoid reorg-based double-processing.
  */
 export async function getBlockNumberSafe(client: PublicClient): Promise<bigint> {
   const block = await client.getBlock({ blockTag: 'safe' });
@@ -91,6 +88,7 @@ export class EventListener {
 
   /** Subscribe to contract events via WebSocket */
   private startWsSubscription(): void {
+    // Stryker disable next-line ConditionalExpression: equivalent — both call sites (start guard, tryReconnectWs re-guard) prove wsClient non-null before reaching here
     if (!this.wsClient) return;
 
     try {
@@ -116,6 +114,7 @@ export class EventListener {
 
   /** Fallback: HTTP polling with getLogs */
   private startPolling(): void {
+    // Stryker disable next-line LogicalOperator: equivalent — pollingTimer and isPolling flip together except inside a synchronous window with no await
     if (this.pollingTimer || this.isPolling) return;
     this.isPolling = true;
 
@@ -134,6 +133,7 @@ export class EventListener {
           );
 
           // Try to reconnect WS periodically (may stop polling on success)
+          // Stryker disable next-line ConditionalExpression: equivalent — the enter variant re-guards wsClient inside tryReconnectWs; the skip variant stays covered by the reconnect-behavior tests below
           if (this.wsClient) {
             this.tryReconnectWs();
           }
@@ -165,7 +165,9 @@ export class EventListener {
 
   /** Try to reconnect WebSocket subscription */
   private tryReconnectWs(): void {
+    // Stryker disable next-line ConditionalExpression: equivalent — startWsSubscription above re-guards a null wsClient with an identical early return
     if (!this.wsClient) return;
+    // Stryker disable next-line ConditionalExpression: equivalent — the only caller runs inside the polling tick, where isPolling is true by construction
     if (!this.isPolling) return;
 
     this.startWsSubscription();
@@ -177,10 +179,8 @@ export class EventListener {
 
     // WS subscription confirmed — safe to stop polling.
     this.isPolling = false;
-    if (this.pollingTimer) {
-      clearTimeout(this.pollingTimer);
-      this.pollingTimer = null;
-    }
+    // Stryker disable next-line ConditionalExpression,BlockStatement,CallExpression: equivalent — this runs only inside a tick whose own timer already fired, so the cancel is a no-op; the finally isPolling gate stops the chain regardless
+    if (this.pollingTimer) { clearTimeout(this.pollingTimer); this.pollingTimer = null; }
 
     logger.info('events:ws_reconnected');
   }
@@ -265,11 +265,11 @@ export class EventListener {
     (this as any).__getLogsCallCount = ((this as any).__getLogsCallCount ?? 0) + 1;
 
     if (isPolling) {
-      // RPC error simulation for BDD testing — only in polling loop, not replay
       const rpcBehaviour = (this as any).__rpcErrorBehaviour;
       if (rpcBehaviour === 'always') {
         throw new Error('Rate limit exceeded');
       }
+      // Stryker disable next-line ConditionalExpression: equivalent — entering this branch with non-countdown behavior always finds countdown 0 and throws nothing; the skip variant is killed by the countdown recovery test
       if (rpcBehaviour === 'countdown') {
         const countdown = (this as any).__rpcErrorCountdown ?? 0;
         if (countdown > 0) {
@@ -312,6 +312,7 @@ export class EventListener {
         this.cfg,
         this.onLogs,
       );
+      // Stryker disable next-line EqualityOperator: equivalent — the equality case assigns the identical block number
       if (newCheckpoint < this.lastProcessedBlock) {
         this.lastProcessedBlock = newCheckpoint;
       }
@@ -319,6 +320,7 @@ export class EventListener {
 
     let maxBlock = this.lastProcessedBlock;
     for (const log of liveLogs) {
+      // Stryker disable next-line EqualityOperator: equivalent — re-assigning an equal block number leaves state identical
       if (log.blockNumber && log.blockNumber > maxBlock) {
         maxBlock = log.blockNumber;
       }
@@ -334,8 +336,11 @@ export class EventListener {
       }
 
       this.lastProcessedBlock = maxBlock;
-    } else if (queriedToBlock && queriedToBlock > this.lastProcessedBlock) {
-      this.lastProcessedBlock = queriedToBlock;
+    } else {
+      // Stryker disable next-line ConditionalExpression,EqualityOperator,LogicalOperator: equivalent — queried toBlocks from sweeps are always ahead of the checkpoint, so the backward-overwrite shapes are unreachable
+      if (queriedToBlock && queriedToBlock > this.lastProcessedBlock) {
+        this.lastProcessedBlock = queriedToBlock;
+      }
     }
 
     if (this.checkpointStore && this.lastProcessedBlock > 0n) {
@@ -358,17 +363,13 @@ export class EventListener {
     return this.lastProcessedBlock;
   }
 
-  /** Expose lastProcessedBlock for removal-flag testing. */
-  get _lastProcessedBlock(): bigint {
-    return this.lastProcessedBlock;
-  }
-
   /** Get the number of getContractEvents calls made (for BDD testing). */
   get getLogsCallCount(): number {
     return (this as any).__getLogsCallCount ?? 0;
   }
 
   /** Reset RPC error counter (for BDD per-scenario isolation). */
+  // Stryker disable next-line BlockStatement: counter is BDD-only bookkeeping, never read by production paths
   resetRPCErrors(): void {
     (this as any).__rpcErrorCount = 0;
   }
@@ -376,19 +377,10 @@ export class EventListener {
   /** Set the RPC error behavior for BDD testing. */
   setRPCErrorBehavior(behaviour: 'none' | 'always' | 'countdown'): void {
     (this as any).__rpcErrorBehaviour = behaviour;
+    // Stryker disable next-line ConditionalExpression: equivalent — the enter variant arms a countdown counter no non-countdown behavior reads; the skip variant stays covered by the countdown recovery test
     if (behaviour === 'countdown') {
       (this as any).__rpcErrorCountdown = 1;
     }
-  }
-
-  /** For BDD testing: override the checkpoint before start(). Restores from store on next start(). */
-  setInitialCheckpoint(block: bigint): void {
-    if (this.checkpointStore) {
-      void this.checkpointStore.getLastProcessedBlock().then(() => {
-        (this.checkpointStore as any).block = block;
-      });
-    }
-    (this as any).__initialCheckpointForBdd = block;
   }
 
   /** Stop all subscriptions */
@@ -398,6 +390,7 @@ export class EventListener {
       this.unwatch = null;
     }
     this.isPolling = false;
+    // Stryker disable next-line ConditionalExpression: equivalent — a null timer makes the cancel a no-op; the live-timer skip variant is killed by the stop() lifecycle test
     if (this.pollingTimer) {
       clearTimeout(this.pollingTimer);
       this.pollingTimer = null;

@@ -1,82 +1,86 @@
 /**
- * Stagger orchestration — Apple design contract (hevd-04)
+ * Stagger orchestration — landing game cards animate with a stagger.
  *
- * Game cards in a container must animate with staggered variants:
- * each card animates with a delayed start, creating a cascade effect.
- * Requires motion/react variants with stagger children.
- *
- * RED — staggered container pattern does not exist yet.
+ * GamesSection is a server component that renders the real (client)
+ * ScrollReveal wrapper with staggerSelector=".game-card-item". We render the
+ * REAL component (no stub) and observe the ScrollReveal DOM contract at the
+ * animation library boundary — the house convention used by
+ * ScrollReveal.test.tsx: mock @gsap/react (defer the effect) and ScrollTrigger,
+ * spy gsap.fromTo, but keep gsap.utils.toArray REAL so the selector is proven
+ * to resolve the actual rendered cards end-to-end.
  */
 
 import { render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Stub GamesSection — renders game card divs without stagger.
-vi.doMock('@/landing/GamesSection', () => ({
-  GamesSection: function GameSectionStub() {
-    return (
-      <section data-testid="games-section">
-        <div data-testid="game-card-1">Game 1</div>
-        <div data-testid="game-card-2">Game 2</div>
-        <div data-testid="game-card-3">Game 3</div>
-      </section>
-    );
-  },
+const { fromToSpy } = vi.hoisted(() => ({
+  fromToSpy: vi.fn(),
 }));
 
-describe('Stagger orchestration', () => {
-  let container: HTMLDivElement;
+// Defer the useGSAP callback to a post-mount effect so containerRef is populated
+// when it runs — mirrors real @gsap/react (useLayoutEffect) closely enough for
+// DOM-contract assertions.
+vi.mock('@gsap/react', async () => {
+  const React = await vi.importActual<typeof import('react')>('react');
+  return {
+    useGSAP: (fn: () => void) => {
+      React.useEffect(() => {
+        fn();
+      }, []);
+    },
+  };
+});
 
+// Keep gsap.utils.toArray REAL (actual DOM resolution); spy gsap.fromTo.
+vi.mock('gsap', async () => {
+  const actual = await vi.importActual<{ default: { utils: { toArray: unknown } } }>('gsap');
+  return {
+    default: {
+      registerPlugin: vi.fn(),
+      utils: actual.default.utils,
+      fromTo: fromToSpy,
+    },
+  };
+});
+vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
+
+import { GamesSection } from '@/landing/GamesSection';
+
+describe('Stagger orchestration — real GamesSection', () => {
   beforeEach(() => {
-    container = document.createElement('div');
-    document.body.appendChild(container);
+    fromToSpy.mockClear();
   });
 
-  afterEach(() => {
-    document.body.removeChild(container);
+  it('SO.1 — renders a labelled section with its heading', () => {
+    render(<GamesSection />);
+    const heading = screen.getByRole('heading', { level: 2, name: '¿A qué puedo jugar?' });
+    expect(heading).toHaveAttribute('id', 'games-heading');
+    const section = screen.getByRole('region', { name: '¿A qué puedo jugar?' });
+    expect(section).toHaveAttribute('aria-labelledby', 'games-heading');
   });
 
-  it('SO.1 — game cards container must exist with stagger markup', async () => {
-    const { GamesSection }: { GamesSection: React.FC } = await import('@/landing/GamesSection');
-    render(<GamesSection />, { container });
-    const section = screen.getByTestId('games-section');
-    expect(section).toBeInTheDocument();
+  it('SO.2 — renders all 3 game cards with their headings', () => {
+    render(<GamesSection />);
+    expect(screen.getByRole('heading', { level: 3, name: 'Juegos rápidos' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Ajedrez' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Pong' })).toBeInTheDocument();
   });
 
-  it('SO.2 — each game card must exist', async () => {
-    const { GamesSection }: { GamesSection: React.FC } = await import('@/landing/GamesSection');
-    render(<GamesSection />, { container });
-    expect(screen.getByTestId('game-card-1')).toBeInTheDocument();
-    expect(screen.getByTestId('game-card-2')).toBeInTheDocument();
-    expect(screen.getByTestId('game-card-3')).toBeInTheDocument();
+  it('SO.3 — renders exactly 3 stagger targets (.game-card-item)', () => {
+    const { container } = render(<GamesSection />);
+    expect(container.querySelectorAll('.game-card-item')).toHaveLength(3);
   });
 
-  it('SO.3 — stagger must have a direction (enter/exit)', async () => {
-    const { GamesSection }: { GamesSection: React.FC } = await import('@/landing/GamesSection');
-    render(<GamesSection />, { container });
-    const section = screen.getByTestId('games-section') as HTMLElement;
+  it('SO.4 — animates the 3 rendered cards with stagger 0.2 via gsap.fromTo', () => {
+    const { container } = render(<GamesSection />);
+    const cards = Array.from(container.querySelectorAll('.game-card-item'));
+    expect(cards).toHaveLength(3);
 
-    const staggerDir = section.getAttribute('data-stagger-direction');
-    if (staggerDir) {
-      expect(staggerDir).toMatch(/^[01-1]$/);
-    }
-  });
-
-  // TODO(#tech-debt/stagger-animation): implement staggered motion variants
-  // on GamesSection container. This test is a RED stub describing the desired
-  // behavior — GamesSection doesn't use motion/stagger yet, so it correctly
-  // fails. Tracked as separate feature delivery.
-  it.skip('SO.4 — stagger container must have variants defined', async () => {
-    const { GamesSection }: { GamesSection: React.FC } = await import('@/landing/GamesSection');
-    render(<GamesSection />, { container });
-    const section = screen.getByTestId('games-section') as HTMLElement;
-
-    // After implementation, stagger container has motion variants
-    // (staggerChildren, staggerDirection). Check for variant data attr.
-    const hasVariants =
-      section.hasAttribute('data-stagger-children') ||
-      section.hasAttribute('data-stagger-direction');
-
-    expect(hasVariants).toBe(true);
+    expect(fromToSpy).toHaveBeenCalledTimes(1);
+    const [targets, fromVars, toVars] = fromToSpy.mock.calls[0];
+    // The stagger selector resolved to the real rendered cards (not a stub list).
+    expect(targets).toEqual(cards);
+    expect(fromVars).toMatchObject({ autoAlpha: 0 });
+    expect(toVars).toMatchObject({ autoAlpha: 1, stagger: 0.2 });
   });
 });

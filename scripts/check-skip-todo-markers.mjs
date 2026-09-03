@@ -6,6 +6,9 @@
  * - PROHIBITED: standalone `describe.skip(...)` (use ternary service gate or remove).
  * - PROHIBITED: `it.todo(...)` without a preceding `// TODO-SPEC:` marker.
  * - PROHIBITED: `test.skip(true, ...)` without a preceding `// BLOCKED-BY:` marker.
+ * - PROHIBITED: `it.skip('literal')` / `test.skip(\`literal\`)` — an
+ *   unconditional skip with a string/template first argument (hidden dead
+ *   test). Runtime conditions like `test.skip(isDown, ...)` are allowed.
  *
  * Markers must appear in the 5 lines immediately above the construct.
  *
@@ -28,11 +31,20 @@ const STRING_OR_TEMPLATE = /(["'`])(?:[^\\]|\\.)*?\1/g;
 /**
  * Strip line-level comments and string literal contents to reduce false
  * positives where `it.only` etc. appear inside comments or docstrings.
+ *
+ * String/template blanking is delimiter-preserving: the quote characters are
+ * kept and only the interior is blanked. That lets the checks distinguish a
+ * real `test.skip('literal', ...)` (quote survives → flagged) from a `skip(`
+ * call inside a string (interior blanked, `(` gone → ignored), while all
+ * comment/whole-string false positives stay masked.
  */
 function maskNonCode(line) {
   if (COMMENT_LINE.test(line)) return ''; // whole-line comment
-  // mask inline strings/templates (best-effort — sufficient for this policy)
-  let masked = line.replace(STRING_OR_TEMPLATE, (m) => ' '.repeat(m.length));
+  // mask inline strings/templates, keeping the delimiter (best-effort — sufficient for this policy)
+  let masked = line.replace(
+    STRING_OR_TEMPLATE,
+    (m) => m[0] + ' '.repeat(m.length - 2) + m.at(-1),
+  );
   // mask trailing `// ...` after code
   const inline = masked.indexOf('//');
   if (inline !== -1) masked = masked.slice(0, inline);
@@ -157,6 +169,21 @@ export function analyzeFile(content, path) {
             'test.skip(true, ...) requires a `// BLOCKED-BY: <issue> — alt coverage: <path>` comment in the immediate 5 lines or above the cluster.',
         });
       }
+    }
+    // it.skip('literal') / test.skip(`literal`) — unconditional skip: a dead
+    // test with no runtime gate. Checked after skip(true) (patterns are
+    // disjoint — a `true` first arg cannot also be a quote). Permitted forms:
+    // a runtime condition `test.skip(<condition>, ...)` or a documented
+    // `// BLOCKED-BY:` marker with `test.skip(true, ...)`.
+    else if (/\b(?:it|test)\.skip\s*\(\s*['"`]/.test(code)) {
+      issues.push({
+        path,
+        line: i + 1,
+        severity: 'fail',
+        code: 'skip-unconditional',
+        message:
+          "Unconditional it.skip('...') / test.skip(`...`) is forbidden. Skip on a runtime condition — test.skip(<condition>, ...) — or use a `// BLOCKED-BY: <issue> — alt coverage: <path>` marker with test.skip(true, ...).",
+      });
     }
     // test.skip(<non-literal-expr>, ...) is the runtime conditional form and is OK.
   }

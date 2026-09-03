@@ -36,16 +36,17 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-08-26 — React 19.2.8 (useEffectEvent estable, Activity API, useSyncExternalStore tearing-safe en transitions, Performance Tracks), ws 8.21.3 (permessage-deflate validation, fragment counter fix), viem 2.55.19 (SIWE RFC 3339 fix), wagmi 3.x migration path, TanStack Query 5.102.5. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
+> Verificado: 2026-09-01 — React 19.2.8 (useEffectEvent estable, Activity API, useSyncExternalStore tearing-safe en transitions, Performance Tracks), ws 8.21.3 (permessage-deflate validation, fragment counter fix), viem 2.56.1 (breaking solo en `viem/tempo` — cero impacto en `viem/siwe`), zod 4.5.4 (`z.compile`/`z.validate` para validación WS — con caveat CSP en producción), wagmi 3.7.7 (migration path desde 2.x), TanStack Query 5.102.8 (5.102.6–8 sin entradas de changelog). **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
 
 ## 0. Versions & Last Update
 
 | Library | Current | Latest | Changed |
 |---------|---------|--------|---------|
 | ws | 8.21.3 ✓ | 8.21.3 | Security fixes: permessage-deflate `client_max_window_bits` validation ([e97a20e](https://github.com/websockets/ws/commit/e97a20eaa6f2ad7969419eed732a506453251eb9)), fragment counter race condition ([18bcb11](https://github.com/websockets/ws/commit/18bcb11afa5ecebb7b1e33fc359acd5b7c7fcc9b)). No impact en hook cliente (browser WebSocket nativo, no pasa por ws). |
-| viem | 2.55.19 ✓ | 2.55.19 | CRITICO: SIWE security fix (#4990, v2.55.16) — `parseSiweMessage` retornaba `Invalid Date` para timestamps inválidos (ej. `Expiration Time: never`), y las comparaciones en `validateSiweMessage` contra `Invalid Date` son siempre `false`, saltándose TODA la validacion de expiracion/not-before. Patched con validacion RFC 3339 estricta y fail-closed. Ver [viem 2.55.16](https://github.com/wevm/viem/releases/tag/viem%402.55.16) y [PR #4990](https://github.com/wevm/viem/pull/4990). Impacto en WS: la autenticacion SIWE del hook cliente ahora es robusta contra tokens con timestamps malformados. Otros patches en el rango: nonce expiring fix (#4967, 2.55.13), withRetry hanging fix (#4949, 2.55.11), `simulateCalls` asset discovery (#4997, 2.55.16), Isthmus operator fee fix (#4290, 2.55.17), breaking Tempo Earn param rename (#5016, 2.55.18). |
-| wagmi | 2.x ✓ | 3.x | v3 released — shifts from batteries-included to fine-grained connector deps. Minimum TS 5.9.3. See [migrate-from-v2-to-v3](https://wagmi.sh/react/guides/migrate-from-v2-to-v3). For CryptoDuels: WS hook is wagmi-agnostic; `useAccount`/`useSignMessage`/`useReadContract` APIs remain stable across v2→v3. Plan upgrade when ready for connector management changes. |
-| TanStack Query | 5.102.5 ✓ | 5.102.5 | `partialMatchKey` array perf fix (#11084, 5.101.x). Migracion de 5.101→5.102: sin breaking changes que afecten a CryptoDuels. |
+| viem | ^2.55.19 ✓ | 2.56.1 | **2.56.0 (2026-08-26) / 2.56.1 (2026-08-31):** los unicos breaking changes (#5040) estan scopeados a `viem/tempo` (`Abis.abis`→`Abis.all`, exports de `viem/tempo/zones` movidos a `viem/tempo`, factories curried de Zone → `Zone.from`) — cero impacto en `viem/siwe` ni en el hook WS ([viem@2.56.0](https://github.com/wevm/viem/releases/tag/viem%402.56.0)). El `^2.55.19` declarado ya resuelve a 2.56.x. Nota: CryptoDuels usa `viem/siwe` (`createSiweMessage`/`parseSiweMessage`/`verifySiweMessage`), NO el paquete npm `siwe` — su 3.0.0 renombro `validate()`→`verify()` pero no nos afecta ([siwe-parser v3.0.0](https://github.com/spruceid/siwe/releases/tag/siwe-parser-v3.0.0)). CRITICO (historico): SIWE security fix (#4990, v2.55.16) — `parseSiweMessage` retornaba `Invalid Date` para timestamps inválidos (ej. `Expiration Time: never`), y las comparaciones en `validateSiweMessage` contra `Invalid Date` son siempre `false`, saltándose TODA la validacion de expiracion/not-before. Patched con validacion RFC 3339 estricta y fail-closed. Ver [viem 2.55.16](https://github.com/wevm/viem/releases/tag/viem%402.55.16) y [PR #4990](https://github.com/wevm/viem/pull/4990). Impacto en WS: la autenticacion SIWE del hook cliente ahora es robusta contra tokens con timestamps malformados. Otros patches en el rango: nonce expiring fix (#4967, 2.55.13), withRetry hanging fix (#4949, 2.55.11), `simulateCalls` asset discovery (#4997, 2.55.16), Isthmus operator fee fix (#4290, 2.55.17), breaking Tempo Earn param rename (#5016, 2.55.18). |
+| wagmi | 2.x ✓ | 3.7.7 ([npm registry](https://registry.npmjs.org/wagmi)) | v3 released — shifts from batteries-included to fine-grained connector deps. Minimum TS 5.9.3. See [migrate-from-v2-to-v3](https://wagmi.sh/react/guides/migrate-from-v2-to-v3). For CryptoDuels: WS hook is wagmi-agnostic; `useAccount`/`useSignMessage`/`useReadContract` APIs remain stable across v2→v3. Plan upgrade when ready for connector management changes. |
+| TanStack Query | 5.102.5 ✓ | 5.102.8 | `partialMatchKey` array perf fix (#11084, 5.101.x). Migracion de 5.101→5.102: sin breaking changes que afecten a CryptoDuels. 5.102.6–5.102.8 (2026-08-26/27) no contienen entradas de changelog — solo dependency bumps ([query-core@5.102.8](https://github.com/TanStack/query/releases/tag/%40tanstack%2Fquery-core%405.102.8)). |
+| zod | ^4.5 ✓ (worker + shared) | 4.5.4 | Feature release 4.5.0 (2026-08-28) sin breaking changes declarados; 4.5.1–4.5.4 son fixes (ej. #6497 `toJSONSchema` keys numericas de records). Nuevos fast paths para validacion de frames WS: ver subsection zod 4.5 abajo ([zod v4.5.0](https://github.com/colinhacks/zod/releases/tag/v4.5.0)). |
 
 ### Linter — eslint-plugin-react-hooks v6
 
@@ -79,6 +80,35 @@ For CryptoDuels:
 
 - #11084: optimizacion de `partialMatchKey` para arrays — performance improvement en queries con keys array. Impacta directamente a las invalidaciones de este hook cuando se usan arrays como queryKey (p.ej. `['balance', address]`). Para inflexiones post-upgrade: verificar que las invalidaciones en §16 usen `queryKey` exacto (no prefix match innecesario) cuando la performance sea critica.
 - **5.101 → 5.102 migration**: sin breaking changes que afecten a CryptoDuels. El hook usa TanStack Query solo para invalidaciones via `queryClient.invalidateQueries/setQueryData` — ambas APIs estables.
+
+### zod 4.5 — fast paths para validación de mensajes WS (2026-08-28)
+
+zod es la frontera de validación de mensajes WS (`packages/shared/src/schemas/ws-messages.ts`; redacción de schemas → `data-validation-patterns`). Un frame = un parse en el hot-path de un duelo activo. Fuentes: [zod v4.5.0 release](https://github.com/colinhacks/zod/releases/tag/v4.5.0), [docs AOT compilation](https://zod.dev/compile).
+
+- **`z.validate(schema, data)`** → booleano sin construir `ZodError`: "up to 16x faster than `.safeParse().success`" en input inválido ([release](https://github.com/colinhacks/zod/releases/tag/v4.5.0), #6471). Ideal como pre-check barato de frames crudos: descartar basura (fuzzing, proxy que inyecta ruido) antes de pagar el parse completo con errores granulares.
+- **`z.compile(schema)`** → fast path AOT: genera JS plano sin bucles vía `new Function()`, ~3–9x más rápido en objetos/unions; cae al parser normal en input inválido sin perder fidelidad de errores ([docs](https://zod.dev/compile)).
+  - **⚠️ Limitación CSP CryptoDuels**: `z.compile` necesita `new Function()`, no disponible en entornos CSP/no-eval ([docs](https://zod.dev/compile)). El CSP de `apps/web` en producción es nonce + `strict-dynamic` con `'unsafe-eval'` SOLO en dev (`apps/web/src/security/csp/csp-config.ts:38`) → en el browser de producción `z.compile()` devuelve el schema sin compilar (degradación silenciosa, cero ganancia). El beneficio real es en `apps/worker` (Node, sin CSP).
+  - Schemas derivados (`.refine()`, `.extend()`, `.optional()`, `.meta()`) devuelven schemas **sin compilar** — compilar siempre el schema final, nunca un intermedio ([docs](https://zod.dev/compile)).
+  - No compilan (devuelven el schema original): refinements/transforms/checks async, `z.xor()`, schemas recursivos, `z.coerce.*`, `.catch()` con callback. `z.compile(S, { strict: true })` lanza en vez de degradar — útil para comprobar que un schema de hot-path compitó de verdad ([docs](https://zod.dev/compile)).
+  - Coste bundle: ~7 KB gzipped del compiler; tree-shake completo si nunca se llama `z.compile`/`import "zod/compile"` ([docs](https://zod.dev/compile)).
+- **Failure path de `safeParse` ~7.5x más rápido** — ya no captura stack eagerly al construir `ZodError` ([release](https://github.com/colinhacks/zod/releases/tag/v4.5.0), #6316/#6450). El tráfico hostil golpea justo esa ruta.
+- **9x menos memoria por schema** (`z.string()` desnudo: 7.5 KB → 784 bytes) — los schemas WS compartidos en `packages/shared` viajan en el bundle del navegador ([release](https://github.com/colinhacks/zod/releases/tag/v4.5.0)).
+
+Cambios de comportamiento (fixes de soundness en el mismo release — un schema que dependía del comportamiento laxo puede ahora rechazar lo que aceptaba; subir zod en worker y shared a la vez):
+- `z.iso.datetime()` ahora exige segundos (RFC 3339, #6457) — si el `timestamp` del envelope usa este helper, timestamps con precisión de minuto fallarán.
+- `__proto__` se stripa siempre en objects/records parseados (#6386/#6354) — hardening gratis de prototype pollution para frames maliciosos en la frontera WS.
+
+Patrón aplicado a `parseInboundMessage` (`packages/shared/src/schemas/ws-messages.ts:104`, ruta del worker — sin restricción CSP):
+
+```typescript
+// pre-check booleano (hasta 16x más barato en frames inválidos) antes del safeParse
+if (!z.validate(InboundMessageSchema, raw)) {
+  return { ok: false, error: "invalid frame" };
+}
+const result = InboundMessageSchema.safeParse(raw); // aquí sí: errores granulares para telemetry
+```
+
+Estado del proyecto (2026-09-01): `packages/shared` ya declara `zod@^4.5` y tiene `ws-messages.compile.test.ts` cubriendo paridad compilado/sin-compilar de `z.compile(InboundMessageSchema)` y `z.validate`. El hook cliente hoy solo hace `JSON.parse` del frame (`apps/web/src/ws/hooks/useWebSocket.ts:171`) — si se añade validación zod en el `onmessage` del browser, priorizar `z.validate` (sin restricción CSP) y no esperar ganancia de `z.compile` en producción.
 
 ## Context Economy
 
@@ -153,7 +183,7 @@ export type ServerMessage =
 // BigInt JSON serialization → see `money-decimal-handling` skill (bigIntReplacer / bigIntReviver)
 ```
 
-> Inbound validation → `data-validation-patterns` (Zod 4 schemas). Hook trusts shape after boundary parse.
+> Inbound validation → `data-validation-patterns` (Zod 4 schemas). Hook trusts shape after boundary parse. Fast paths zod 4.5 (`z.validate` pre-check, `z.compile` + caveat CSP en producción de `apps/web`) → §0 "zod 4.5".
 
 ---
 
@@ -516,6 +546,9 @@ The hook tracks `lastSeqRef` and sends it inside the `auth` message. The server 
 | Tab switch cierra WS (conditional render) | Usar `<Activity mode="hidden">` en lugar de ternario condicional — preserve DOM y conexión |
 | useSyncExternalStore sin getServerSnapshot en SSR | OBLIGATORIO: `getServerSnapshot` debe devolver valor seguro (ej: `false` para connection state). Sin esto → hydration mismatch en Next.js. |
 | useSyncExternalStore con subscribe inline | Módulo-scope subscribe + getSnapshot — inline resubscribe cada render, causa leaks y tears |
+| `z.compile(base).refine(...)` | Los schemas derivados (`.refine`/`.extend`/`.optional`) NO heredan el fast path compilado — compilar siempre el schema final ([zod.dev/compile](https://zod.dev/compile)) |
+| Esperar ganancia de `z.compile()` en `apps/web` producción | Usa `new Function()` y el CSP de producción (nonce + `strict-dynamic`, sin `'unsafe-eval'` — `apps/web/src/security/csp/csp-config.ts:38`) lo bloquea; devuelve el schema sin compilar, degradación silenciosa ([zod.dev/compile](https://zod.dev/compile)) |
+| `safeParse` completo en cada frame de hot-path | Pre-check booleano con `z.validate(schema, data)` — hasta 16x más rápido en frames inválidos, sin construir `ZodError` ([zod v4.5.0](https://github.com/colinhacks/zod/releases/tag/v4.5.0)) |
 
 ---
 
@@ -623,4 +656,4 @@ const handleMessage = useCallback((msg: ServerMessage) => {
 
 **Local references (lazy):** `references/visibility-circuit.md`, `references/sync-external-store.md`, `references/multi-tab.md`, `references/tanstack-query-integration.md`.
 
-**External:** `packages/shared/src/ws-messages.ts` (authoritative types), `docs/SPEC.md §6` (backend WS spec), [React useEffectEvent](https://react.dev/reference/react/useEffectEvent), [React useSyncExternalStore](https://react.dev/reference/react/useSyncExternalStore) (19.2 tearing-safe in transitions), [Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API), [AbortSignal.any()](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any_static), [eslint-plugin-react-hooks v6](https://react.dev/blog/2025/10/01/react-19-2).
+**External:** `packages/shared/src/ws-messages.ts` (authoritative types), `docs/SPEC.md §6` (backend WS spec), [React useEffectEvent](https://react.dev/reference/react/useEffectEvent), [React useSyncExternalStore](https://react.dev/reference/react/useSyncExternalStore) (19.2 tearing-safe in transitions), [Page Visibility API](https://developer.mozilla.org/en-US/docs/Web/API/Page_Visibility_API), [AbortSignal.any()](https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/any_static), [zod v4.5.0 release](https://github.com/colinhacks/zod/releases/tag/v4.5.0), [zod AOT compilation](https://zod.dev/compile), [eslint-plugin-react-hooks v6](https://react.dev/blog/2025/10/01/react-19-2).

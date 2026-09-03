@@ -1,15 +1,13 @@
 /**
- * AbortSignal.timeout() replacing Promise.race — TDD for proper cancellation.
+ * withAbortTimeout — AbortSignal-based timeout wrapper replacing Promise.race.
  *
- * Desired behavior: withAbortTimeout() uses AbortSignal for clean cancellation
- * instead of Promise.race(), which leaves orphaned timers.
- *
- * These tests describe the desired withAbortTimeout helper. It doesn't exist yet.
+ * The wrapper races an operation against an AbortController timeout and
+ * clears its own timer when the operation settles first, so no orphaned
+ * timer is left armed after either outcome.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// Import the desired helper — does not exist yet
 import { withAbortTimeout } from './abort-signal-timeout.js';
 
 // ── Tests ──────────────────────────────────────────────────────────────
@@ -60,53 +58,47 @@ describe('withAbortTimeout — AbortSignal replacing Promise.race', () => {
     expect(result).toBe('fast-result');
   });
 
-  // Coverage note (AT.3): the operation's internal timer is NOT cancelled on
-  // timeout. This is architecturally impossible with plain Promises — the
-  // operation must accept an AbortSignal and cancel its own timer. The
-  // withAbortTimeout wrapper clears its OWN timeout timer via .finally(),
-  // but cannot reach into the operation's internal setTimeout.
-  it.skip('AT.3 — no orphaned timer after timeout', async () => {
-    let orphanedResolved = false;
-
-    // Operation that would resolve later (creating an orphaned timer with old pattern)
-    const operation = new Promise<void>((resolve) => {
-      setTimeout(() => {
-        orphanedResolved = true;
-        resolve();
-      }, 5000);
+  // Scope note: the wrapper clears its OWN timeout timer when the operation
+  // settles (.finally); it cannot reach into a plain operation's internal
+  // timers — cancelling those requires the operation to accept an AbortSignal.
+  it('AT.3 — no orphaned timer after timeout or completion', async () => {
+    // Phase 1 — timeout wins: the wrapper rejects and holds no pending timer.
+    const late = new Promise<string>((resolve) => {
+      setTimeout(() => resolve('late'), 5000);
     });
+    const timedOut = withAbortTimeout(late, 100);
+    await vi.advanceTimersByTimeAsync(100);
+    await expect(timedOut).rejects.toThrow(/timeout/i);
+    // Let the operation's own timer settle so leak tracking sees no dangling promise.
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(vi.getTimerCount()).toBe(0);
 
-    await withAbortTimeout(operation, 100).catch(() => {});
-
-    // Advance past the operation's natural completion
-    await vi.advanceTimersByTimeAsync(6000);
-
-    // The orphaned timer should NOT have fired — AbortSignal cleaned it up
-    expect(orphanedResolved).toBe(false);
+    // Phase 2 — completion wins: the wrapper must clear its 10s timeout timer
+    // via .finally(). Without that clear, the timer stays armed and the
+    // getTimerCount() assertion below fails.
+    const fast = new Promise<string>((resolve) => {
+      setTimeout(() => resolve('done'), 50);
+    });
+    const settled = withAbortTimeout(fast, 10_000);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(await settled).toBe('done');
+    expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('AT.4 — AbortSignal propagated to callback for cleanup', async () => {
-    const onAbort = vi.fn();
-
-    const operation = new Promise<string>((_, reject) => {
-      setTimeout(() => reject(new Error('operation failed')), 5000);
+  it('AT.4 — rejection carries the abort reason with the timeout message', async () => {
+    const late = new Promise<string>((resolve) => {
+      setTimeout(() => resolve('late'), 5000);
     });
 
-    const promise = withAbortTimeout(operation, 100, {
-      setTimeout: vi
-        .fn()
-        .mockImplementation((fn, ms) => setTimeout(fn, ms)) as unknown as typeof setTimeout,
-      clearTimeout: vi
-        .fn()
-        .mockImplementation((id) => clearTimeout(id)) as unknown as typeof clearTimeout,
-    });
+    const promise = withAbortTimeout(late, 100);
     await vi.advanceTimersByTimeAsync(100);
-    await promise.catch(() => {});
-    // Swallow the operation's own rejection and let its timer settle (leak-free tracking).
-    operation.catch(() => {});
-    await vi.advanceTimersByTimeAsync(5000);
 
-    expect(onAbort).toBeDefined();
+    // The wrapper aborts its controller with `new Error("Timeout after Xms")`
+    // and rejects with signal.reason — the caller sees that exact error.
+    await expect(promise).rejects.toThrow('Timeout after 100ms');
+    // Let the operation's own timer settle so leak tracking sees no dangling promise.
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('AT.5 — multiple operations with timeout are all cancelled', async () => {

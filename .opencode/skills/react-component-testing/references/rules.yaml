@@ -14,7 +14,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "@testing-library/react@^16.3.2"
-    description: "React Testing Library v16.3.2 para component tests"
+    description: "React Testing Library ^16.3.2 para component tests (latest 16.3.3 — evita act() re-entrant en userEvent, upgrade candidate)"
     severity: error
 
   - id: react-component-testing/version-user-event

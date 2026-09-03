@@ -18,9 +18,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 shadcn/ui is **not a component library** — it's a collection of reusable components you copy into your project. Full ownership, zero runtime overhead, no version lock-in.
 
-> Verificado: 2026-08-26 (ventana 2026-08-17 → 2026-08-26).
-> CLI: **shadcn@4.19.0** (private GitHub registries, migrate base-color).
-> React: **@shadcn/react@0.3.0** (Questionnaire primitive).
+> Verificado: 2026-08-31 (ventana 2026-08-17 → 2026-08-31).
+> CLI: **shadcn@4.19.1** (4.19.0: private GitHub registries, migrate base-color; 4.19.1: metadata-only patch).
+> React: **@shadcn/react@0.3.1** (0.3.0: Questionnaire primitive; 0.3.1: MessageScroller patch).
 > **@shadcn/helpers@0.2.0** — human-in-the-loop mocking para AI SDK.
 
 ## Component Installation
@@ -273,6 +273,10 @@ Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404
 
 Fuente: [GitHub release](https://github.com/shadcn-ui/ui/releases/tag/%40shadcn%2Freact%400.3.0)
 
+### @shadcn/react@0.3.1 (2026-08-31) — Patch
+
+- **MessageScroller**: marca `data-pending-scroll` en root/viewport hasta aplicar `defaultScrollPosition` (`"end"` o `"last-anchor"`), evitando que un transcript renderizado en servidor parpadee al inicio del hilo al recargar. Un solo parche funcional — **no aplica a CryptoDuels** (sin transcripts SSR); relevante solo si se adopta MessageScroller con chat/transcript server-rendered. [PR #11720](https://github.com/shadcn-ui/ui/pull/11720) · [🔗GitHub release](https://github.com/shadcn-ui/ui/releases/tag/%40shadcn%2Freact%400.3.1)
+
 ### shadcn@4.16.1 (2026-07-31) — Patch
 
 - **#11322**: Fix `shadcn build` que fallaba con `ENOENT` cuando registry item names contienen path segments (ej. `extension/foo`) — crea directorios nested antes de escribir.
@@ -371,6 +375,10 @@ Fuente: [🔗GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn
   - **CryptoDuels nota:** NO aplicar de momento. El tema actual de CryptoDuels esta customizado y una migracion automatica de base color podria romper las paletas personalizadas. Solo considerar si se decide cambiar completamente el base color del project (ej. de zinc → stone) de forma manual planificada.
 
 Fuentes: [🔗GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.19.0)
+
+### shadcn@4.19.1 (2026-08-31) — Patch
+
+- **[metadata-only]** Añade el sitio web oficial de shadcn/ui a los metadata del paquete (PR #11713). Sin cambio funcional en el CLI — todas las features siguen siendo las de 4.19.0. Upgrade seguro, sin acción requerida. Fuente: [🔗GitHub release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.19.1)
 
 ### @shadcn/helpers@0.2.0 — Human-in-the-Loop AI SDK Mocking
 

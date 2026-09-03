@@ -58,11 +58,11 @@ export async function buildCsp(
   // at runtime to load lazy chunks; the initTrustedTypes() policy is created in a
   // useEffect AFTER Turbopack starts loading, so the enforcement blocks chunk
   // loading and the root layout fails hydration (global-error.tsx on every route,
-  // observed 2026-08-21). Keeping `trusted-types default react react-dom dompurify`
-  // still protects innerHTML-style DOM sinks (React/DOMPurify) from XSS.
+  // observed 2026-08-21). Keeping `trusted-types default react react-dom`
+  // still protects innerHTML-style DOM sinks (React) from XSS.
   // initTrustedTypes also registers createScriptURL as defense-in-depth in case
   // anyone re-enables the stricter directive later.
-  const trustedTypesReportOnly = `trusted-types default react react-dom dompurify`;
+  const trustedTypesReportOnly = `trusted-types default react react-dom`;
 
   return { nonce, cspHeader: cspDirectives, trustedTypesReportOnly };
 }

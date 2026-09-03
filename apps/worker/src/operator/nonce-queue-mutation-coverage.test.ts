@@ -12,6 +12,7 @@
  * Each test header documents target line + mutator.
  */
 
+import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NonceQueue } from './nonce-queue.js';
 
@@ -22,6 +23,12 @@ vi.mock('../logger.js', () => ({
     error: vi.fn(),
     debug: vi.fn(),
   },
+}));
+
+vi.mock('./nonce-persist.js', () => ({
+  recoverInflight: vi.fn(async () => new Map()),
+  persistInflight: vi.fn(async () => undefined),
+  clearInflight: vi.fn(async () => undefined),
 }));
 
 function createMockPublicClient(initialCount: number = 10) {
@@ -387,6 +394,80 @@ describe('NonceQueue mutation coverage', () => {
 
       await drainPromise;
       expect(queue.isAccepting).toBe(false);
+    });
+  });
+
+  // ─── Stryker campaign round: nonce-queue.ts survivors (68.27% base) ──
+
+  describe('serialization, drain settlement, recovery (campaign)', () => {
+    /**
+     * MK-N-14 — L86 processNext re-entry guard (processing || empty):
+     * two items enqueued back-to-back must be serialized with DISTINCT
+     * sequential nonces; dropping the guard sends both with nonce 10.
+     */
+    it('concurrent enqueues receive distinct sequential nonces', async () => {
+      const seen: number[] = [];
+      const exec = vi.fn(async (nonce: number) => {
+        seen.push(nonce);
+        return `0x${seen.length}` as `0x${string}`;
+      });
+
+      const a = queue.enqueue('a', exec);
+      const b = queue.enqueue('b', exec);
+      await Promise.all([a, b]);
+
+      expect(seen).toEqual([10, 11]);
+    });
+
+    /**
+     * MK-N-15 — drain loop (L165-L167 reworked on pendingCount): a queued
+     * backlog must be SETTLED by drain (not rejected), and the loop must
+     * exit as soon as everything is processed (not sit on the deadline).
+     */
+    it('drain settles a queued backlog promptly instead of rejecting or stalling', async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((r) => {
+        release = r;
+      });
+      const client2 = createMockPublicClient(10);
+      const q = new NonceQueue(client2, '0xoperator' as `0x${string}`);
+      await q.sync();
+
+      const a = q.enqueue('a', async () => {
+        await gate;
+        return '0xa' as `0x${string}`;
+      });
+      const b = q.enqueue('b', async () => '0xb' as `0x${string}`);
+      await new Promise((r) => setTimeout(r, 30)); // a inflight, b queued
+
+      const t0 = Date.now();
+      const draining = q.drain(1500);
+      release();
+      await draining;
+      const elapsed = Date.now() - t0;
+
+      await expect(a).resolves.toBe('0xa');
+      await expect(b).resolves.toBe('0xb'); // early-exit drain mutants reject b
+      expect(elapsed).toBeLessThan(1200); // deadline-stalling mutants reach 1500
+    });
+
+    /**
+     * MK-N-16 — recovery(): without redis returns an empty Map without
+     * delegating; with redis delegates to recoverInflight.
+     */
+    it('recovery() delegates to persist only when redis is configured', async () => {
+      const { recoverInflight } = await import('./nonce-persist.js');
+      const noRedis = new NonceQueue(client, '0xoperator' as `0x${string}`);
+
+      const empty = await noRedis.recovery();
+      expect(empty).toBeInstanceOf(Map);
+      expect(empty.size).toBe(0);
+      expect(recoverInflight).not.toHaveBeenCalled();
+
+      const redis = { id: 'fake' } as unknown as Redis;
+      const withRedis = new NonceQueue(client, '0xoperator' as `0x${string}`, redis);
+      await withRedis.recovery();
+      expect(recoverInflight).toHaveBeenCalledWith(redis);
     });
   });
 });

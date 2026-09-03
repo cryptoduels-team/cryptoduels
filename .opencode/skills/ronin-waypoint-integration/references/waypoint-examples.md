@@ -89,86 +89,73 @@ export default nextConfig;
 
 ## waypoint-jwt-validator.ts
 
-Backend JWT validation using `jwks-rsa` + `jsonwebtoken` (Node.js / apps/worker).
+Backend JWT validation with **`jose`** (`createRemoteJWKSet` + `jwtVerify`). This is the implemented project pattern in `apps/worker/src/auth/waypoint.ts` — the worker uses `jose@^6.2.10`, NOT `jwks-rsa`/`jsonwebtoken` (do not install those; `jose` is already in `apps/worker/package.json`).
 
 ```ts
-// apps/worker/src/auth/waypoint-jwt-validator.ts
-import jwksClient from 'jwks-rsa';
-import jwt, { type JwtPayload } from 'jsonwebtoken';
+// apps/worker/src/auth/waypoint.ts
+import { createRemoteJWKSet, type JWTPayload, jwtVerify } from 'jose';
+import { logger } from '../logger.js';
 
-const JWKS_URI = 'https://waypoint.roninchain.com/.well-known/jwks.json';
-const ISSUER = 'https://id.skymavis.com';
-// Audience must match your CLIENT ID from Ronin Developer Console
-const CLIENT_ID = process.env.WAYPOINT_CLIENT_ID!;
+const WAYPOINT_JWKS_URI = 'https://waypoint.roninchain.com/.well-known/jwks.json';
+const WAYPOINT_ISSUER = 'https://id.skymavis.com';
 
-// jwks-rsa caches keys internally — set cacheMaxAge well under the 7-day
-// grace period so key rotation is picked up before old key expires.
-const jwks = jwksClient({
-  jwksUri: JWKS_URI,
-  cache: true,
-  cacheMaxAge: 3 * 24 * 60 * 60 * 1000, // 3 days in ms
-  rateLimit: true,
-  jwksRequestsPerMinute: 5,
-});
-
-function getSigningKey(header: jwt.JwtHeader): Promise<string> {
-  return new Promise((resolve, reject) => {
-    if (!header.kid) {
-      return reject(new Error('JWT header missing kid'));
-    }
-    jwks.getSigningKey(header.kid, (err, key) => {
-      if (err) return reject(err);
-      resolve(key!.getPublicKey());
-    });
-  });
-}
-
-export interface WaypointTokenPayload extends JwtPayload {
+export interface WaypointPayload extends JWTPayload {
   /** Ronin address of the authenticated user (0x-prefixed) */
   sub: string;
-  /** Sky Mavis account ID */
-  sid?: string;
-  /** Email (only if user granted email scope) */
-  email?: string;
+  /** Optional Ronin address claim when present in the token */
+  roninAddress?: string;
 }
 
-/**
- * Validates a Ronin Waypoint ID token and returns the decoded payload.
- * Throws on invalid token, expired token, or key mismatch.
- */
-export async function validateWaypointToken(
-  idToken: string,
-): Promise<WaypointTokenPayload> {
-  const decoded = jwt.decode(idToken, { complete: true });
-  if (!decoded || typeof decoded === 'string') {
-    throw new Error('Invalid JWT format');
+export class WaypointValidator {
+  private jwks;
+
+  constructor(private readonly clientId: string) {
+    // jose auto-caches keys; cooldownDuration = min interval between refreshes,
+    // keeping rotation pick-up well under the 7-day grace period
+    this.jwks = createRemoteJWKSet(new URL(WAYPOINT_JWKS_URI), {
+      cooldownDuration: 30_000,
+    });
   }
 
-  const signingKey = await getSigningKey(decoded.header);
+  /**
+   * Validates a Ronin Waypoint ID token and returns the decoded payload.
+   * Throws on invalid token, expired token, or key mismatch.
+   */
+  async verify(token: string): Promise<WaypointPayload> {
+    try {
+      const { payload } = await jwtVerify(token, this.jwks, {
+        issuer: WAYPOINT_ISSUER,
+        audience: this.clientId, // Developer Console CLIENT ID — never omit
+        clockTolerance: '60s',
+      });
 
-  return new Promise((resolve, reject) => {
-    jwt.verify(
-      idToken,
-      signingKey,
-      {
-        issuer: ISSUER,
-        audience: CLIENT_ID,
-        algorithms: ['ES256'], // EC P-256
-      },
-      (err, payload) => {
-        if (err) return reject(err);
-        resolve(payload as WaypointTokenPayload);
-      },
-    );
-  });
+      if (!payload.sub) {
+        throw new Error('Waypoint JWT missing sub claim');
+      }
+
+      return payload as WaypointPayload;
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('no applicable key found')) {
+        logger.warn('waypoint:jwt_key_rotation', { error: err.message });
+        throw new Error('JWKS key mismatch — possible key rotation or forged token');
+      }
+      throw err;
+    }
+  }
 }
 ```
+
+> **jose 6.2.10 (2026-08-21)** enforces explicit verification policies, rejects invalid duration inputs, requires verification key metadata in JWKS, and rejects empty protected headers / invalid JWE AAD members — stricter, not API-breaking ([release notes](https://github.com/panva/jose/releases/tag/v6.2.10)). The validator above already passes `issuer`, `audience` and `clockTolerance` explicitly, satisfying the new requirements. After any jose bump, re-run `apps/worker/src/auth/waypoint.test.ts` (it mocks `createRemoteJWKSet`/`jwtVerify`).
 
 ### Usage in Worker Auth Route
 
 ```ts
 // apps/worker/src/auth/routes.ts
-import { validateWaypointToken } from './waypoint-jwt-validator';
+import { WaypointValidator } from './waypoint.js';
+
+// Instantiated only when WAYPOINT_CLIENT_ID is set (see env-validator.ts);
+// otherwise Waypoint auth stays disabled (fail-closed).
+const validator = new WaypointValidator(process.env.WAYPOINT_CLIENT_ID!);
 
 router.post('/auth/waypoint', async (req, res) => {
   const { idToken } = req.body as { idToken: string };
@@ -178,7 +165,7 @@ router.post('/auth/waypoint', async (req, res) => {
   }
 
   try {
-    const payload = await validateWaypointToken(idToken);
+    const payload = await validator.verify(idToken);
     const address = payload.sub.toLowerCase(); // Ronin address (0x-prefixed)
 
     // Create session — same structure as SIWE auth
@@ -191,11 +178,7 @@ router.post('/auth/waypoint', async (req, res) => {
 });
 ```
 
-**Install deps:**
-```bash
-cd apps/worker && pnpm add jwks-rsa jsonwebtoken
-cd apps/worker && pnpm add -D @types/jsonwebtoken
-```
+**Deps:** `"jose": "^6.2.10"` — already installed in `apps/worker`. No extra install needed.
 
 ---
 

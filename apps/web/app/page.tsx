@@ -24,9 +24,7 @@ export default function HomePage() {
         <HeroReveal>
           <HeroSection />
         </HeroReveal>
-        <ScrollReveal staggerSelector=".game-card-item" stagger={0.2}>
-          <GamesSection />
-        </ScrollReveal>
+        <GamesSection />
         <ScrollReveal staggerSelector=".step-item" stagger={0.15}>
           <HowItWorksSection />
         </ScrollReveal>

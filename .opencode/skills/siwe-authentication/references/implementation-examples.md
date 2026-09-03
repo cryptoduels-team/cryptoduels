@@ -1,183 +1,142 @@
 # SIWE Authentication — Implementation Examples
 
-All examples use TypeScript strict mode, `viem/siwe`, `ioredis`, `jsonwebtoken`, and `jose`.
+All examples use TypeScript strict mode, `viem/siwe`, `ioredis`, `jose`, and `ws`. **NEVER `jsonwebtoken`** — the skill's own security rule (`no-hs256-none`, severity error) and `apps/worker/package.json` (jose only) forbid it; signing/verification here uses `jose`'s `SignJWT`/`jwtVerify` (<https://github.com/panva/jose>).
 
 ---
 
 ## nonce-handler.ts
 
-Redis nonce generate / store / consume with atomic anti-replay.
+Redis nonce generate / store / consume with atomic anti-replay. Mirrors the implemented `apps/worker/src/auth/nonce.ts` (`NonceManager`): the **nonce value is the Redis key** — no sessionId round-trip needed — and the manager is **fail-closed** (Redis null → throw / consume returns null; never an in-memory `Map` fallback).
 
 ```typescript
-// apps/worker/src/auth/nonce-handler.ts
-import { randomBytes } from "crypto";
+// apps/worker/src/auth/nonce.ts (implemented shape)
+import { randomBytes } from "node:crypto";
 import type { Redis } from "ioredis";
 
 const NONCE_TTL_SECONDS = 300; // 5 minutes
 const NONCE_KEY_PREFIX = "siwe:nonce:";
 
-export function generateNonce(): string {
-  return randomBytes(16).toString("hex"); // 32-char hex
-}
+export class NonceManager {
+  constructor(private readonly redis: Redis | null) {}
 
-export function generateSessionId(): string {
-  return randomBytes(16).toString("hex");
-}
+  /** Generate a new 32-hex-char nonce and store it with TTL. Fail-closed without Redis. */
+  async generate(): Promise<string> {
+    if (!this.redis) throw new Error("NonceManager requires Redis — service unavailable");
+    const nonce = randomBytes(16).toString("hex");
+    await this.redis.set(`${NONCE_KEY_PREFIX}${nonce}`, "1", "EX", NONCE_TTL_SECONDS);
+    return nonce;
+  }
 
-export async function storeNonce(
-  redis: Redis,
-  sessionId: string,
-  nonce: string,
-): Promise<void> {
-  await redis.set(
-    `${NONCE_KEY_PREFIX}${sessionId}`,
-    nonce,
-    "EX",
-    NONCE_TTL_SECONDS,
-  );
-}
-
-/**
- * Atomically reads and deletes the nonce.
- * Returns null if expired or already used.
- */
-export async function consumeNonce(
-  redis: Redis,
-  sessionId: string,
-): Promise<string | null> {
-  return redis.getdel(`${NONCE_KEY_PREFIX}${sessionId}`);
-}
-
-export async function getNonceForRequest(
-  redis: Redis,
-): Promise<{ nonce: string; sessionId: string }> {
-  const nonce = generateNonce();
-  const sessionId = generateSessionId();
-  await storeNonce(redis, sessionId, nonce);
-  return { nonce, sessionId };
+  /**
+   * Atomically consume — GETDEL returns the value AND deletes in one op.
+   * null means expired or already used (anti-replay).
+   */
+  async consume(nonce: string): Promise<string | null> {
+    if (!this.redis) return null;
+    return this.redis.getdel(`${NONCE_KEY_PREFIX}${nonce}`);
+  }
 }
 ```
+
+> **Consumo seguro del nonce (implementado en `siwe.ts`):** consume el nonce SOLO despues de confirmar que el mensaje parseado esta bien formado (todos los campos requeridos de EIP-4361 presentes). Un mensaje malformado no debe quemar el nonce de la victima — vector DoS. El match `parsed.nonce === expectedNonce` usa comparacion timing-safe (`safeCompare`).
 
 ---
 
 ## siwe-verifier.ts
 
-Full `viem/siwe` verification flow with domain, chainId, and nonce validation.
+Full `viem/siwe` verification flow — mirrors the gates implemented in `apps/worker/src/auth/siwe.ts` (`SiweVerifier`): domain allowlist, **URI allowlist**, chainId, `expirationTime`/`notBefore` window, nonce single-use with timing-safe compare, well-formed gate before nonce consumption, uniform failure shape, zero-address rejection. (The repo file additionally runs every gate without short-circuiting to defeat timing oracles — keep that property in any rewrite.)
 
 ```typescript
-// apps/worker/src/auth/siwe-verifier.ts
+// apps/worker/src/auth/siwe-verifier.ts (condensed view of the implemented class)
 import { parseSiweMessage, verifySiweMessage } from "viem/siwe";
-import { createPublicClient, http } from "viem";
-import type { Chain } from "viem";
-import type { Redis } from "ioredis";
-import { consumeNonce } from "./nonce-handler";
+import type { PublicClient } from "viem";
+import { safeCompare } from "./safe-compare.js";
+import type { NonceManager } from "./nonce.js";
 
-const EXPECTED_DOMAIN = process.env.SIWE_DOMAIN ?? "cryptoduels.gg";
-const EXPECTED_CHAIN_ID = Number(process.env.CHAIN_ID ?? "2020");
+export interface AuthResult {
+  readonly success: boolean;
+  readonly address?: `0x${string}`;
+}
 
-// Minimal Ronin chain definition for viem PublicClient
-const roninChain: Chain = {
-  id: EXPECTED_CHAIN_ID,
-  name: EXPECTED_CHAIN_ID === 2020 ? "Ronin" : "Saigon Testnet",
-  nativeCurrency: { name: "RON", symbol: "RON", decimals: 18 },
-  rpcUrls: { default: { http: [process.env.RONIN_RPC_URL!] } },
-};
+const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 
-export const publicClient = createPublicClient({
-  chain: roninChain,
-  transport: http(process.env.RONIN_RPC_URL),
-});
-
-export class AuthError extends Error {
+export class SiweVerifier {
   constructor(
-    public readonly code: string,
-    message: string,
-  ) {
-    super(message);
-    this.name = "AuthError";
+    private readonly nonceManager: NonceManager,
+    private readonly publicClient: PublicClient,
+    private readonly cfg: {
+      chainId: number;
+      isAllowedDomain: (d: string) => boolean;
+      isAllowedOrigin: (u: string) => boolean;
+    },
+  ) {}
+
+  async verify(
+    messageStr: string,
+    signature: string,
+    expectedNonce: string,
+  ): Promise<AuthResult> {
+    let nonceValid = false;
+    let sigValid = false;
+    let domainValid = false;
+    let chainValid = false;
+    let uriValid = false;
+    let timeValid = false;
+    let address: `0x${string}` | undefined;
+
+    try {
+      const fields = parseSiweMessage(messageStr);
+
+      // Well-formed gate: do NOT consume the nonce unless every required
+      // EIP-4361 field is present — malformed garbage must not burn a
+      // victim's pending nonce (DoS vector).
+      const wellFormed =
+        !!fields.address &&
+        !!fields.domain &&
+        !!fields.uri &&
+        !!fields.version &&
+        fields.nonce !== undefined &&
+        fields.chainId !== undefined &&
+        !!fields.issuedAt;
+
+      if (wellFormed) {
+        // Timing-safe match + atomic GETDEL consume (anti-replay).
+        const nonceMatches = safeCompare(fields.nonce as string, expectedNonce);
+        const consumed = await this.nonceManager.consume(expectedNonce);
+        nonceValid = nonceMatches && consumed !== null;
+
+        domainValid = this.cfg.isAllowedDomain(fields.domain as string);
+        // URI allowlist — prevents cross-site SIWE replay (checked-in origin list).
+        uriValid = this.cfg.isAllowedOrigin(fields.uri as string);
+        chainValid = fields.chainId === this.cfg.chainId;
+
+        // Temporal window: expirationTime present + future; notBefore, if set, past.
+        const now = Date.now();
+        timeValid =
+          !!fields.expirationTime &&
+          fields.expirationTime.getTime() > now &&
+          (!fields.notBefore || fields.notBefore.getTime() <= now);
+
+        // EOA (ECDSA) and EIP-1271 (contract wallets) auto-detected; also ERC-6492.
+        sigValid = await verifySiweMessage(this.publicClient, {
+          message: messageStr,
+          signature: signature as `0x${string}`,
+        });
+        if (sigValid) address = fields.address as `0x${string}`;
+      }
+    } catch {
+      // parse or verification error — all flags stay false
+    }
+
+    if (
+      nonceValid && sigValid && domainValid && chainValid && uriValid &&
+      timeValid && address && address.toLowerCase() !== ZERO_ADDRESS
+    ) {
+      return { success: true, address };
+    }
+    // Uniform failure — never tell the client which gate failed.
+    return { success: false };
   }
-}
-
-export interface VerifiedSiwe {
-  address: string; // EIP-55 checksummed
-  chainId: number;
-}
-
-export async function verifySiwe(
-  redis: Redis,
-  params: {
-    message: string;
-    signature: string;
-    sessionId: string;
-  },
-): Promise<VerifiedSiwe> {
-  const { message, signature, sessionId } = params;
-
-  // Parse before consuming nonce (parse errors should not consume the nonce)
-  let parsed: ReturnType<typeof parseSiweMessage>;
-  try {
-    parsed = parseSiweMessage(message);
-  } catch {
-    throw new AuthError("invalid_message", "Failed to parse SIWE message");
-  }
-
-  // Validate domain before touching Redis
-  if (parsed.domain !== EXPECTED_DOMAIN) {
-    throw new AuthError(
-      "wrong_domain",
-      `Expected domain ${EXPECTED_DOMAIN}, got ${parsed.domain}`,
-    );
-  }
-
-  if (parsed.chainId !== EXPECTED_CHAIN_ID) {
-    throw new AuthError(
-      "wrong_chain",
-      `Expected chainId ${EXPECTED_CHAIN_ID}, got ${parsed.chainId}`,
-    );
-  }
-
-  // Atomically consume nonce — prevents replay attacks
-  let storedNonce: string | null;
-  try {
-    storedNonce = await consumeNonce(redis, sessionId);
-  } catch (err) {
-    // Redis unavailable → fail closed
-    throw new AuthError("service_unavailable", "Auth service temporarily unavailable");
-  }
-
-  if (!storedNonce) {
-    throw new AuthError("nonce_expired", "Nonce expired or already used");
-  }
-
-  if (storedNonce !== parsed.nonce) {
-    throw new AuthError("nonce_mismatch", "Nonce does not match");
-  }
-
-  // verifySiweMessage handles EOA (ecrecover) and EIP-1271 (contract wallets)
-  let valid: boolean;
-  try {
-    valid = await verifySiweMessage(publicClient, {
-      message,
-      signature: signature as `0x${string}`,
-      domain: EXPECTED_DOMAIN,
-      nonce: storedNonce,
-    });
-  } catch {
-    throw new AuthError("verification_error", "Signature verification failed");
-  }
-
-  if (!valid) {
-    throw new AuthError("invalid_signature", "Signature is not valid");
-  }
-
-  if (!parsed.address) {
-    throw new AuthError("no_address", "No address in SIWE message");
-  }
-
-  return {
-    address: parsed.address, // viem returns EIP-55 checksummed
-    chainId: parsed.chainId!,
-  };
 }
 ```
 
@@ -185,17 +144,18 @@ export async function verifySiwe(
 
 ## jwt-manager.ts
 
-Issue / verify JWT access tokens and rotating refresh tokens.
+Issue / verify JWT access tokens and rotating refresh tokens with **`jose`** (never `jsonwebtoken` — it accepts `alg: none` by default; see rule `siwe-authentication/no-hs256-none`). Session layer design — not yet wired in the worker. jose API: <https://github.com/panva/jose>.
 
 ```typescript
 // apps/worker/src/auth/jwt-manager.ts
-import jwt from "jsonwebtoken";
+import { SignJWT, jwtVerify } from "jose";
 import { randomBytes } from "crypto";
 import type { Redis } from "ioredis";
 import type { Response, Request } from "express";
 
 const JWT_SECRET = process.env.JWT_SECRET!;
-const ACCESS_TOKEN_TTL = 15 * 60; // 15 minutes (seconds)
+const secretKey = new TextEncoder().encode(JWT_SECRET);
+const ACCESS_TOKEN_TTL = "15m";
 const REFRESH_TOKEN_TTL = 7 * 24 * 60 * 60; // 7 days (seconds)
 const REFRESH_COOKIE_NAME = "cd_refresh";
 
@@ -207,17 +167,25 @@ export interface AccessTokenPayload {
   exp: number;
 }
 
-export function issueAccessToken(address: string, chainId: number): string {
+export async function issueAccessToken(
+  address: string,
+  chainId: number,
+): Promise<string> {
   const jti = randomBytes(8).toString("hex");
-  return jwt.sign(
-    { sub: address, chainId, jti },
-    JWT_SECRET,
-    { expiresIn: ACCESS_TOKEN_TTL, algorithm: "HS256" },
-  );
+  return new SignJWT({ sub: address, chainId, jti })
+    .setProtectedHeader({ alg: "HS256" }) // explicit alg in header — never trust the token's
+    .setIssuedAt()
+    .setExpirationTime(ACCESS_TOKEN_TTL)
+    .sign(secretKey);
 }
 
-export function verifyAccessToken(token: string): AccessTokenPayload {
-  return jwt.verify(token, JWT_SECRET, { algorithms: ["HS256"] }) as AccessTokenPayload;
+export async function verifyAccessToken(token: string): Promise<AccessTokenPayload> {
+  // jose rejects alg:none outright; pin the accepted algorithm list (jose 6.2.10
+  // enforces explicit verification policies — https://github.com/panva/jose/releases/tag/v6.2.10)
+  const { payload } = await jwtVerify(token, secretKey, {
+    algorithms: ["HS256"],
+  });
+  return payload as unknown as AccessTokenPayload;
 }
 
 async function isRevoked(redis: Redis, jti: string): Promise<boolean> {
@@ -229,7 +197,7 @@ export async function verifyAccessTokenWithRevocationCheck(
   redis: Redis,
   token: string,
 ): Promise<AccessTokenPayload> {
-  const payload = verifyAccessToken(token);
+  const payload = await verifyAccessToken(token);
   if (await isRevoked(redis, payload.jti)) {
     throw new Error("Token has been revoked");
   }
@@ -277,8 +245,8 @@ export async function rotateRefreshToken(
   const newTokenId = await issueRefreshToken(redis, address, chainId);
   setRefreshCookie(res, newTokenId);
 
-  const accessToken = issueAccessToken(address, chainId);
-  const payload = verifyAccessToken(accessToken);
+  const accessToken = await issueAccessToken(address, chainId);
+  const payload = await verifyAccessToken(accessToken);
 
   return { accessToken, exp: payload.exp };
 }
@@ -300,7 +268,7 @@ export async function revokeSession(
 
 ## ws-auth.ts
 
-WebSocket post-connect authentication with timeout and session eviction.
+WebSocket post-connect authentication with timeout and session eviction. **Note:** the implemented worker flow (`apps/worker/src/ws/server.ts` + `handlers.ts`) is SIWE-direct — server pushes `{ type:"nonce" }` on connect, client replies `{ type:"auth:siwe", payload:{ message, signature } }`, `SiweVerifier` runs the gates; this example shows the **JWT session-layer variant** with the same envelope and the repo's real close codes (`apps/worker/src/ws/close-codes.ts`).
 
 ```typescript
 // apps/worker/src/ws/ws-auth.ts
@@ -308,13 +276,16 @@ import { WebSocket, WebSocketServer } from "ws";
 import type { Redis } from "ioredis";
 import { verifyAccessToken } from "../auth/jwt-manager";
 
-const AUTH_TIMEOUT_MS = 5_000;
+const AUTH_TIMEOUT_MS = 10_000; // repo value — wallet signing should be fast
 
-// Close codes
+// Close codes — must match apps/worker/src/ws/close-codes.ts
 export const WS_CLOSE = {
-  AUTH_TIMEOUT: 4001,
-  INVALID_TOKEN: 4003,
-  EVICTED: 4004, // replaced by new connection from same address
+  AUTH_FAILED: 4001, // verification failed OR auth timeout (uniform, no distinguish)
+  SESSION_REPLACED: 4002, // replaced by new connection from same address
+  RATE_LIMITED: 4003,
+  POLICY_VIOLATION: 4008,
+  SERVER_SHUTDOWN: 4009,
+  AUTH_EXPIRED: 4010, // session revalidation: SIWE older than 30 min
 } as const;
 
 type SessionMap = Map<string, WebSocket>;
@@ -343,7 +314,8 @@ export function attachAuth(
     let address: string | null = null;
 
     const authTimer = setTimeout(() => {
-      ws.close(WS_CLOSE.AUTH_TIMEOUT, "Authentication timeout");
+      // Timeout and verification failures share one uniform close — no signal to attackers
+      ws.close(WS_CLOSE.AUTH_FAILED, "Authentication failed");
     }, AUTH_TIMEOUT_MS);
 
     ws.on("message", (raw: Buffer) => {
@@ -352,12 +324,12 @@ export function attachAuth(
         try {
           msg = JSON.parse(raw.toString());
         } catch {
-          ws.close(WS_CLOSE.INVALID_TOKEN, "Invalid message format");
+          ws.close(WS_CLOSE.AUTH_FAILED, "Authentication failed");
           return;
         }
 
         if (!isAuthMessage(msg)) {
-          ws.close(WS_CLOSE.INVALID_TOKEN, "Authenticate first");
+          ws.close(WS_CLOSE.AUTH_FAILED, "Authentication failed");
           return;
         }
 
@@ -370,14 +342,21 @@ export function attachAuth(
           // Evict existing session for this address
           const existing = sessions.get(address);
           if (existing && existing !== ws && existing.readyState === WebSocket.OPEN) {
-            existing.close(WS_CLOSE.EVICTED, "Replaced by new connection");
+            existing.close(WS_CLOSE.SESSION_REPLACED, "Replaced by new connection");
           }
           sessions.set(address, ws);
 
-          ws.send(JSON.stringify({ type: "auth_ok", address }));
+          // Worker envelope real: { type: "auth:success", correlationId, payload: { address } }
+          ws.send(
+            JSON.stringify({
+              type: "auth:success",
+              correlationId: crypto.randomUUID(),
+              payload: { address },
+            }),
+          );
         } catch {
           clearTimeout(authTimer);
-          ws.close(WS_CLOSE.INVALID_TOKEN, "Invalid credentials");
+          ws.close(WS_CLOSE.AUTH_FAILED, "Authentication failed");
         }
         return;
       }
@@ -406,6 +385,8 @@ export function attachAuth(
 ## waypoint-validator.ts
 
 Waypoint JWT validation via JWKS endpoint using `jose` (preferred over `jwks-rsa` + `jsonwebtoken`).
+
+**LEGACY ONLY** — este verificador aplica a `id_token`s de Ronin Waypoint hasta el deadline **2026-09-30** (ver CRITICAL en SKILL.md). No escribir codigo nuevo contra estos endpoints. Para Ronin Stash (Privy) NO reutilizar este patron: el modelo documentado de Global Wallets es un provider OAuth en subdominio aislado que emite **custom access tokens** (direcciones como "cross-app linked accounts") — no un JWKS/issuer OIDC publico. Validar con `@privy-io/server-auth` hasta que Privy documente una URL JWKS. Referencia: <https://docs.privy.io/wallets/global-wallets/overview>. Nota jose 6.2.10: `createRemoteJWKSet` ahora exige metadata de verificacion de claves y rechaza remote durations invalidos — regression-check tras el patch (<https://github.com/panva/jose/releases/tag/v6.2.10>).
 
 `createRemoteJWKSet` caches JWKS automatically and re-fetches only on `kid` mismatch.
 `cooldownDuration` prevents hammering the endpoint during key rotation.
