@@ -220,7 +220,7 @@ gentle-ai sdd-attempt settle --cwd <repo> --change <name> --token <token> --requ
 
 Rutear solo desde `proceed|blocked|complete` de settle. En P11, verificar contra el facade nativo (`review status --next-transition`) cuando exista candidate congelado; si la facade no está disponible o no reporta review → reportar `disabled/unmanaged` (la delivery la gobierna la política ordinaria del repo, nunca inventar PASS).
 
-**SDD Research (opcional):** después de `sdd-explore`, gentle-ai rc.3 ofrece una lane de investigación antes de `sdd-propose`. Se accede via `sdd-continue` o el slash command `/sdd-research` (instalado por `gentle-ai sync`). Seleccionar la lane hace obligatorio que la investigación esté `done` antes del proposal. Artefactos: `sdd/{change}/research` (Engram) y/o `openspec/changes/{change}/research.md` (OpenSpec); ambos deben tener la misma revision y mismos bytes (híbrido). Sin investigación validada → proposal bloqueado.
+**SDD Research (opcional):** después de `sdd-explore`, gentle-ai v2.5.0 ofrece una lane de investigación antes de `sdd-propose`. Se accede via `sdd-continue` o el slash command `/sdd-research` (instalado por `gentle-ai sync`). Seleccionar la lane hace obligatorio que la investigación esté `done` antes del proposal. Artefactos: `sdd/{change}/research` (Engram) y/o `openspec/changes/{change}/research.md` (OpenSpec); ambos deben tener la misma revision y mismos bytes (híbrido). Sin investigación validada → proposal bloqueado.
 
 ## Paso 9: Aplicar GREEN / Fix directo
 
