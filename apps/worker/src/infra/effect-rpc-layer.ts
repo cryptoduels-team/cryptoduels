@@ -34,25 +34,6 @@ export class RpcCircuitOpenError extends CircuitOpenError {
   }
 }
 
-export class RpcTransientError extends Error {
-  override readonly name = 'RpcTransientError';
-  readonly _tag = 'RpcTransientError' as const;
-  readonly method: string;
-  readonly attempts: number;
-
-  constructor({ method, attempts, cause }: { readonly method: string; readonly attempts: number; readonly cause: string }) {
-    super(cause);
-    this.method = method;
-    this.attempts = attempts;
-  }
-}
-
-export class RpcRevertNotRetriedError extends Data.TaggedError('RpcRevertNotRetriedError')<{
-  readonly method: string;
-  readonly attempts: number;
-  readonly cause: string;
-}> {}
-
 // ── Circuit breaker state ────────────────────────────────────────────
 
 export type CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
@@ -150,9 +131,13 @@ function retryRequest(
   opts: Parameters<PublicClient['request']>[1] | undefined,
   maxRetries: number,
   baseDelayMs: number,
+  signal?: AbortSignal,
 ): Effect.Effect<unknown, unknown> {
+  const fetchOpts = opts !== undefined
+    ? { ...(opts as unknown as Record<string, unknown>), signal }
+    : { signal };
   return Effect.tryPromise({
-    try: () => originalRequest(args as never, opts as never),
+    try: () => originalRequest(args as never, fetchOpts as never),
     catch: (e) => e,
   }).pipe(
     Effect.retry({
@@ -160,6 +145,25 @@ function retryRequest(
       schedule: buildRetrySchedule(maxRetries, baseDelayMs),
     }),
   );
+}
+
+function retryWithCB(
+  originalRequest: PublicClient['request'],
+  args: Parameters<PublicClient['request']>[0],
+  opts: Parameters<PublicClient['request']>[1] | undefined,
+  ref: Ref.Ref<CBState>,
+  maxRetries: number,
+  baseDelayMs: number,
+  halfOpenMax: number,
+  signal?: AbortSignal,
+): Effect.Effect<unknown, unknown> {
+  const method = (args as { method?: string }).method ?? 'unknown';
+  return Effect.gen(function* () {
+    yield* checkCB(ref, halfOpenMax, method);
+    const result = yield* retryRequest(originalRequest, args, opts, maxRetries, baseDelayMs, signal);
+    resetFailureCount(ref);
+    return result;
+  });
 }
 
 function executeWithRetry(
@@ -174,13 +178,7 @@ function executeWithRetry(
   resetTimeoutMs: number,
 ): Effect.Effect<unknown, unknown> {
   const method = (args as { method?: string }).method ?? 'unknown';
-
-  return Effect.gen(function* () {
-    yield* checkCB(ref, halfOpenMax, method);
-    const result = yield* retryRequest(originalRequest, args, opts, maxRetries, baseDelayMs);
-    resetFailureCount(ref);
-    return result;
-  }).pipe(
+  return retryWithCB(originalRequest, args, opts, ref, maxRetries, baseDelayMs, halfOpenMax).pipe(
     Effect.catchCause((cause) => {
       incrementFailureAndMaybeOpen(ref, threshold, resetTimeoutMs);
       return Effect.failCause(cause);
@@ -197,6 +195,61 @@ function isTimeoutCause(cause: Cause.Cause<unknown>): boolean {
     '_tag' in err &&
     (err as { _tag: string })._tag === 'TimeoutError'
   );
+}
+
+// ── Typed writable view (replaces `as any`) ─────────────────────────
+
+type MutableClient = PublicClient & {
+  request: (...args: Parameters<PublicClient['request']>) => Promise<unknown>;
+};
+
+// ── Resilient request factory ───────────────────────────────────────
+
+interface ResilientRequestOpts {
+  maxRetries: number;
+  baseDelayMs: number;
+  halfOpenMax: number;
+  cbThreshold: number;
+  cbResetMs: number;
+  timeoutMs: number;
+}
+
+function wrapWithTimeout(
+  effect: Effect.Effect<unknown, unknown>,
+  timeoutMs: number,
+  method: string,
+  controller: AbortController,
+): Effect.Effect<unknown, unknown> {
+  return effect.pipe(
+    Effect.timeout(Duration.millis(timeoutMs)),
+    Effect.catchCause((cause) => {
+      if (isTimeoutCause(cause)) {
+        controller.abort();
+        return Effect.fail(new RpcTimeoutError({ method, attempts: 0 }));
+      }
+      return Effect.failCause(cause);
+    }),
+  );
+}
+
+function createResilientRequest(
+  originalRequest: PublicClient['request'],
+  ref: Ref.Ref<CBState>,
+  opts: ResilientRequestOpts,
+) {
+  return ((args: unknown, callOpts?: unknown) => {
+    const method = (args as { method?: string }).method ?? 'unknown';
+    const controller = new AbortController();
+    const effect = executeWithRetry(
+      originalRequest, args as Parameters<PublicClient['request']>[0],
+      callOpts as Parameters<PublicClient['request']>[1] | undefined, ref,
+      opts.maxRetries, opts.baseDelayMs, opts.halfOpenMax,
+      opts.cbThreshold, opts.cbResetMs,
+    );
+    const withTimeout = wrapWithTimeout(effect, opts.timeoutMs, method, controller);
+    const timer = setTimeout(() => controller.abort(), opts.timeoutMs + 100);
+    return Effect.runPromise(withTimeout).finally(() => clearTimeout(timer)) as ReturnType<PublicClient['request']>;
+  }) as PublicClient['request'];
 }
 
 // ── Public API ───────────────────────────────────────────────────────
@@ -216,28 +269,10 @@ export function wrapWithResilience(
   cbStateMap.set(client, ref);
 
   const originalRequest = client.request.bind(client);
-
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  (client as any).request = async (
-    args: Parameters<PublicClient['request']>[0],
-    opts?: Parameters<PublicClient['request']>[1],
-  ) => {
-    const method = (args as { method?: string }).method ?? 'unknown';
-    const effect = executeWithRetry(
-      originalRequest, args, opts, ref,
-      maxRetries, baseDelayMs, halfOpenMax, cbThreshold, cbResetMs,
-    );
-    const withTimeout = effect.pipe(
-      Effect.timeout(Duration.millis(timeoutMs)),
-      Effect.catchCause((cause) => {
-        if (isTimeoutCause(cause)) {
-          return Effect.fail(new RpcTimeoutError({ method, attempts: 0 }));
-        }
-        return Effect.failCause(cause);
-      }),
-    );
-    return Effect.runPromise(withTimeout);
-  };
+  const mutable = client as unknown as MutableClient;
+  mutable.request = createResilientRequest(originalRequest, ref, {
+    maxRetries, baseDelayMs, halfOpenMax, cbThreshold, cbResetMs, timeoutMs,
+  });
 
   logger.info('rpc:resilience_enabled', {
     circuitBreaker: 'ronin-rpc',

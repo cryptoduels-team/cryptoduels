@@ -79,10 +79,22 @@ describe('effect-rpc-layer — NEW behavior', () => {
   });
 
   // 10. Timeout → RpcTimeoutError with method + attempts
+  // The mock uses AbortSignal.timeout() so the pending promise auto-rejects
+  // when the test's fake timer advances past the deadline — no async leak.
   it('throws RpcTimeoutError when request exceeds timeout', async () => {
     const { client, originalRequest } = createMockClient();
-    // Mock that never resolves — timeout should fire before any attempt completes
-    originalRequest.mockImplementation(() => new Promise(() => {}));
+    originalRequest.mockImplementation(
+      (_args: unknown, _opts?: { signal?: AbortSignal }) => {
+        // AbortSignal.timeout() uses wall-clock time, so the promise auto-rejects
+        // even under vi.useFakeTimers() — no async leak.
+        const deadline = AbortSignal.timeout(50);
+        return new Promise((_resolve, reject) => {
+          const onAbort = () => reject(new Error('Aborted'));
+          if (deadline.aborted) { onAbort(); return; }
+          deadline.addEventListener('abort', onAbort, { once: true });
+        });
+      },
+    );
 
     const wrapped = wrapWithResilience(client, {
       circuitBreaker: { failureThreshold: 5, resetTimeoutMs: 30_000, halfOpenMax: 2 },
