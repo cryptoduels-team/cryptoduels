@@ -141,3 +141,18 @@ export function createClients(cfg: Config): Clients {
 
   return { publicClient, walletClient, operatorAccount, chain, wsPublicClient };
 }
+
+/**
+ * Send an operator transaction routed through the effect-operator-resilience seam.
+ *
+ * STUB (RED): throws NotYetImplemented — GREEN phase will wire this to
+ * Effect.pipe(sendEffect, simulatePreSend, withOperatorTimeout, retry).
+ *
+ * @module clients (F3 — B1)
+ */
+export function sendOperatorTransaction(
+  _sendEffect: unknown,
+  _method: string,
+): unknown {
+  throw new Error('NotYetImplemented: sendOperatorTransaction — F3 GREEN phase');
+}

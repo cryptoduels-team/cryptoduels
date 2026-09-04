@@ -52,7 +52,7 @@ describe('BDD Operator Balance Monitor — Tier Evaluation', () => {
   });
 
   it('BM-09: start() is idempotent', () => {
-    const mockClient = { getBalance: async () => parseEther('10') } as any;
+    const mockClient = { getBalance: async () => parseEther('10') } as unknown as import('viem').PublicClient;
     const monitor = new OperatorBalanceMonitor(
       mockClient,
       '0x0000000000000000000000000000000000000001' as `0x${string}`,
@@ -64,7 +64,7 @@ describe('BDD Operator Balance Monitor — Tier Evaluation', () => {
   });
 
   it('BM-10: stop() is idempotent', () => {
-    const mockClient = { getBalance: async () => parseEther('10') } as any;
+    const mockClient = { getBalance: async () => parseEther('10') } as unknown as import('viem').PublicClient;
     const monitor = new OperatorBalanceMonitor(
       mockClient,
       '0x0000000000000000000000000000000000000001' as `0x${string}`,

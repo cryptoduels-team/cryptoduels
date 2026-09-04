@@ -24,7 +24,7 @@ describe('VolumeCap', () => {
   });
 
   afterEach(() => {
-    redis.disconnect();
+    redis.quit();
   });
 
   describe('checkAndIncrement', () => {

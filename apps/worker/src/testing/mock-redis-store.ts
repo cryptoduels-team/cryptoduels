@@ -54,6 +54,7 @@ export interface MockRedis {
   disconnect: ReturnType<typeof vi.fn>;
   flushall: ReturnType<typeof vi.fn>;
   flushdb: ReturnType<typeof vi.fn>;
+  eval: ReturnType<typeof vi.fn>;
   defineCommand: ReturnType<typeof vi.fn>;
   atomicAddPlayer: ReturnType<typeof vi.fn>;
   atomicPair: ReturnType<typeof vi.fn>;
@@ -421,6 +422,11 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
   const defineCommand = vi.fn(
     (_name: string, _options: { numberOfKeys: number; lua: string }) => {},
   );
+  const evalFn = vi.fn(async (_script: string, _keys?: string | number, ..._args: unknown[]): Promise<unknown> => {
+    // Default stub: no-op. Tests override via mockImplementation.
+    return null;
+  });
+
   const { atomicAddPlayer, atomicPair, atomicClearDuel, idempotencyCheck } = createLuaCommands(store);
 
   const mock: MockRedis = {
@@ -461,6 +467,7 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
     disconnect,
     flushall,
     flushdb,
+    eval: evalFn,
     defineCommand,
     atomicAddPlayer,
     atomicPair,
