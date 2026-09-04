@@ -100,6 +100,53 @@ describe('A1 — simulatePreSend revert', () => {
       expect((err as OperatorSimulationError).method).toBe('createDuel');
     }
   });
+
+  it('extracts revertData from the viem error cause chain', async () => {
+    // Realistic viem shape: ContractFunctionExecutionError wraps a cause
+    // that carries the raw revert data on `.data`.
+    const REAL_REVERT_DATA = '0x3eb6c56b00000000000000000000000000000000000000000000000000000000' as `0x${string}`;
+    const viemLikeRevert = new Error('execution reverted: Vault is paused');
+    (viemLikeRevert as { data?: string }).data = REAL_REVERT_DATA;
+
+    const sendFn = vi.fn();
+    const sendEffect = (result: unknown): Effect.Effect<`0x${string}`, unknown> =>
+      Effect.tryPromise({ try: async () => (await sendFn(result)) as `0x${string}`, catch: (e) => e });
+
+    const program = simulatePreSend(
+      Effect.fail(viemLikeRevert),
+      sendEffect,
+      'createDuel',
+      VAULT,
+    );
+
+    const exit = await Effect.runPromiseExit(program);
+    expect(exit._tag).toBe('Failure');
+    if (exit._tag === 'Failure') {
+      const err = Cause.squash(exit.cause) as OperatorSimulationError;
+      expect(err.revertData).toBe(REAL_REVERT_DATA);
+    }
+    expect(sendFn).toHaveBeenCalledTimes(0);
+  });
+
+  it('falls back to Error(string) selector when the error carries no revert data', async () => {
+    const sendFn = vi.fn();
+    const sendEffect = (result: unknown): Effect.Effect<`0x${string}`, unknown> =>
+      Effect.tryPromise({ try: async () => (await sendFn(result)) as `0x${string}`, catch: (e) => e });
+
+    const program = simulatePreSend(
+      Effect.fail(new Error('execution reverted: no data')),
+      sendEffect,
+      'createDuel',
+      VAULT,
+    );
+
+    const exit = await Effect.runPromiseExit(program);
+    expect(exit._tag).toBe('Failure');
+    if (exit._tag === 'Failure') {
+      const err = Cause.squash(exit.cause) as OperatorSimulationError;
+      expect(err.revertData).toBe(REVERT_DATA);
+    }
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════

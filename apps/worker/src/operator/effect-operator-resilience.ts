@@ -135,6 +135,30 @@ export function enforceOperatorGasCaps(params: GasParams): GasParams {
 
 // ── Simulate pre-send ──────────────────────────────────────────────
 
+/** Fallback selector for Error(string) reverts when the RPC omits data. */
+export const FALLBACK_REVERT_DATA = '0x08c379a0' as `0x${string}`;
+
+/**
+ * Extract the revert data from a viem error chain.
+ * viem wraps execution errors: ContractFunctionExecutionError → cause →
+ * CallExecutionError/CallError → cause → the raw revert carrying `.data`.
+ * Walks the cause chain (bounded) and falls back to the Error(string) selector.
+ */
+export function extractRevertData(err: unknown): `0x${string}` {
+  let current: unknown = err;
+  for (let depth = 0; depth < 5 && current instanceof Error; depth++) {
+    const candidate = current as { data?: unknown; revertData?: unknown };
+    if (typeof candidate.data === 'string' && candidate.data.startsWith('0x')) {
+      return candidate.data as `0x${string}`;
+    }
+    if (typeof candidate.revertData === 'string' && candidate.revertData.startsWith('0x')) {
+      return candidate.revertData as `0x${string}`;
+    }
+    current = current.cause;
+  }
+  return FALLBACK_REVERT_DATA;
+}
+
 export function simulatePreSend<T>(
   simulateEffect: Effect.Effect<T, unknown>,
   sendEffect: (result: T) => Effect.Effect<`0x${string}`, unknown>,
@@ -152,7 +176,7 @@ export function simulatePreSend<T>(
         return Effect.fail(
           new OperatorSimulationError({
             method,
-            revertData: '0x08c379a0',
+            revertData: extractRevertData(err),
             contractAddress,
           }),
         );
