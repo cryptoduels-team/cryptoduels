@@ -196,6 +196,7 @@ export function sendOperatorTransaction(
   return sendEffect.pipe(
     Effect.tapError((err) =>
       Effect.sync(() => {
+        // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
         logger.error('operator:retry_attempt', { method, error: String(err) });
       }),
     ),

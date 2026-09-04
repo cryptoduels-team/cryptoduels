@@ -91,6 +91,7 @@ export class OperatorBalanceMonitor {
       const piped = getBalanceEffect.pipe(
         Effect.tapError((err) =>
           Effect.sync(() => {
+            // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
             logger.error('balance:rpc_retry', { error: String(err), operator: this.operatorAddress });
           }),
         ),
@@ -100,6 +101,7 @@ export class OperatorBalanceMonitor {
 
       operatorWei = await Effect.runPromise(piped as Effect.Effect<bigint, never>);
     } catch (err) {
+      // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
       logger.error('balance:check_failed', {
         error: err instanceof Error ? err.message : String(err),
       });
@@ -130,6 +132,7 @@ export class OperatorBalanceMonitor {
       this.committedTier = newTier;
       this.lastObservedTier = newTier;
       this.consecutiveAgree = 1;
+      // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
       logger.info('balance:initial_tier', { tier: newTier });
       return {
         tier: newTier,
@@ -145,6 +148,7 @@ export class OperatorBalanceMonitor {
     if (this.consecutiveAgree >= DEBOUNCE_COUNT && prevCommitted !== newTier) {
       this.committedTier = newTier;
       this.consecutiveAgree = 0;
+      // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
       logger.info('balance:tier_change', { from: prevCommitted, to: newTier });
       this.onTierChange(newTier, prevCommitted);
     }

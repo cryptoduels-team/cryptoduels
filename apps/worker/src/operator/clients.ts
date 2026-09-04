@@ -98,6 +98,7 @@ export function createClients(cfg: Config): Clients {
   const chain = selectChain(cfg.chainId);
   const operatorAccount = privateKeyToAccount(cfg.operatorPrivateKey, { nonceManager });
 
+  // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
   logger.info('operator:account', { address: operatorAccount.address });
 
   // pollingInterval controls how often waitForTransactionReceipt re-queries the
