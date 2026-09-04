@@ -42,6 +42,7 @@ describe('D1 — sync() getTransactionCount retry', () => {
 
     const queue = new NonceQueue(client, OPERATOR);
     const syncPromise = queue.sync();
+    void syncPromise.catch(() => {}); // drain early — no unhandled rejection under fake timers
     await vi.advanceTimersByTimeAsync(10_000);
     await syncPromise;
 
@@ -59,6 +60,7 @@ describe('D1 — sync() getTransactionCount retry', () => {
 
     // GREEN: should throw after 3 retries
     const syncPromise = queue.sync();
+    void syncPromise.catch(() => {}); // drain early
     await vi.advanceTimersByTimeAsync(20_000);
     await expect(syncPromise).rejects.toThrow();
     expect(client.getTransactionCount).toHaveBeenCalledTimes(4);
@@ -76,6 +78,7 @@ describe('D2 — sync() timeout', () => {
 
     // Pre-sync to set initial state
     const preSyncPromise = queue.sync();
+    void preSyncPromise.catch(() => {}); // drain early
     await vi.advanceTimersByTimeAsync(10_000);
     await preSyncPromise;
 
@@ -87,6 +90,7 @@ describe('D2 — sync() timeout', () => {
     // RED: sync() hangs forever (no timeout)
     // GREEN: sync() should timeout and leave nonce at previous value
     const syncPromise = queue.sync();
+    void syncPromise.catch(() => {}); // drain early
     await vi.advanceTimersByTimeAsync(20_000);
 
     try {
@@ -116,6 +120,7 @@ describe('D3 — structured logging on sync errors', () => {
     const queue = new NonceQueue(client, OPERATOR);
 
     const syncPromise = queue.sync();
+    void syncPromise.catch(() => {}); // drain early
     await vi.advanceTimersByTimeAsync(10_000);
 
     try {
@@ -145,6 +150,7 @@ describe('D3 — structured logging on sync errors', () => {
     client.getTransactionCount = syncMock;
 
     const enqueuePromise = queue.enqueue('failing-tx', execute);
+    void enqueuePromise.catch(() => {}); // drain early
     await vi.advanceTimersByTimeAsync(30_000);
     await vi.runAllTimersAsync();
 
