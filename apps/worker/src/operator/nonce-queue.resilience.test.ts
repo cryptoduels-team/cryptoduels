@@ -18,7 +18,12 @@ function createMockPublicClient(txCount: number = 5) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers();
   vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 // ═══════════════════════════════════════════════════════════════════
@@ -36,7 +41,9 @@ describe('D1 — sync() getTransactionCount retry', () => {
     });
 
     const queue = new NonceQueue(client, OPERATOR);
-    await queue.sync();
+    const syncPromise = queue.sync();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await syncPromise;
 
     // GREEN: retry logic calls getTransactionCount 4 times (3 failures + 1 success)
     expect(client.getTransactionCount).toHaveBeenCalledTimes(4);
@@ -51,7 +58,9 @@ describe('D1 — sync() getTransactionCount retry', () => {
     const queue = new NonceQueue(client, OPERATOR);
 
     // GREEN: should throw after 3 retries
-    await expect(queue.sync()).rejects.toThrow();
+    const syncPromise = queue.sync();
+    await vi.advanceTimersByTimeAsync(20_000);
+    await expect(syncPromise).rejects.toThrow();
     expect(client.getTransactionCount).toHaveBeenCalledTimes(4);
   });
 });
@@ -66,7 +75,9 @@ describe('D2 — sync() timeout', () => {
     const queue = new NonceQueue(client, OPERATOR);
 
     // Pre-sync to set initial state
-    await queue.sync();
+    const preSyncPromise = queue.sync();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await preSyncPromise;
 
     // Now make getTransactionCount hang
     client.getTransactionCount = vi.fn(
@@ -75,10 +86,10 @@ describe('D2 — sync() timeout', () => {
 
     // RED: sync() hangs forever (no timeout)
     // GREEN: sync() should timeout and leave nonce at previous value
+    const syncPromise = queue.sync();
+    await vi.advanceTimersByTimeAsync(20_000);
+
     try {
-      const syncPromise = queue.sync();
-      vi.advanceTimersByTime(30_000);
-      await vi.advanceTimersByTimeAsync(30_000);
       await syncPromise;
     } catch {
       // Expected after timeout
@@ -104,8 +115,11 @@ describe('D3 — structured logging on sync errors', () => {
 
     const queue = new NonceQueue(client, OPERATOR);
 
+    const syncPromise = queue.sync();
+    await vi.advanceTimersByTimeAsync(10_000);
+
     try {
-      await queue.sync();
+      await syncPromise;
     } catch {
       // Expected
     }
@@ -121,15 +135,21 @@ describe('D3 — structured logging on sync errors', () => {
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const queue = new NonceQueue(client, OPERATOR);
-    await queue.sync();
+    const preSyncPromise = queue.sync();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await preSyncPromise;
 
     // Enqueue a tx that always fails with nonce error
     const execute = vi.fn().mockRejectedValue(new Error('nonce too low'));
     const syncMock = vi.fn().mockRejectedValue(new Error('sync failed after nonce error'));
     client.getTransactionCount = syncMock;
 
+    const enqueuePromise = queue.enqueue('failing-tx', execute);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await vi.runAllTimersAsync();
+
     try {
-      await queue.enqueue('failing-tx', execute);
+      await enqueuePromise;
     } catch {
       // Expected
     }

@@ -11,8 +11,9 @@
  *
  * @module effect-operator-resilience
  */
-import { Cause, Data, Duration, Effect, Schedule } from 'effect';
+import { Cause, Data, Duration, Effect, Ref, Schedule } from 'effect';
 import { parseGwei } from 'viem';
+import { logger } from '../logger.js';
 import { enforceGasCaps, type GasParams } from './rbf.js';
 
 // ── Typed errors ─────────────────────────────────────────────────────
@@ -164,36 +165,38 @@ export function simulatePreSend<T>(
 
 // ── Resilient transaction send ─────────────────────────────────────
 
-function sendWithRetry(
+export function sendOperatorTransaction(
   sendEffect: Effect.Effect<`0x${string}`, unknown>,
   method: string,
-  attemptsRemaining: number,
-): Effect.Effect<`0x${string}`, OperatorTransientRpcError | OperatorDeterministicRevertError | unknown> {
+): Effect.Effect<`0x${string}`, OperatorTransientRpcError | OperatorDeterministicRevertError | OperatorTimeoutError | unknown> {
   return sendEffect.pipe(
-    Effect.catchCause((cause) => {
+    Effect.tapError((err) =>
+      Effect.sync(() => {
+        logger.error('operator:retry_attempt', { method, error: String(err) });
+      }),
+    ),
+    Effect.retry({
+      while: (err: unknown) => isTransientOperatorError(err),
+      schedule: buildOperatorRetrySchedule(DEFAULT_OPERATOR_RETRY_MAX, DEFAULT_OPERATOR_RETRY_BASE_MS, DEFAULT_OPERATOR_RETRY_MAX_MS),
+    }),
+    Effect.catchCause((cause): Effect.Effect<`0x${string}`, OperatorTransientRpcError | OperatorDeterministicRevertError | OperatorTimeoutError> => {
       const err = Cause.squash(cause);
       if (isDeterministicRevert(err)) {
         const revertData = (err instanceof Error && err.message.includes('execution reverted'))
           ? ('0x08c379a0' as `0x${string}`)
           : ('0x' as `0x${string}`);
-        return Effect.fail(
-          new OperatorDeterministicRevertError({ method, revertData }),
-        ) as Effect.Effect<never, OperatorDeterministicRevertError>;
+        return Effect.fail(new OperatorDeterministicRevertError({ method, revertData }));
       }
-      if (isTransientOperatorError(err) && attemptsRemaining > 1) {
-        return sendWithRetry(sendEffect, method, attemptsRemaining - 1);
+      if (
+        typeof err === 'object' &&
+        err !== null &&
+        (err as { _tag?: unknown })._tag === 'TimeoutError'
+      ) {
+        return Effect.fail(new OperatorTimeoutError({ method, timeoutMs: DEFAULT_OPERATOR_TIMEOUT_MS, attempts: DEFAULT_OPERATOR_RETRY_MAX }));
       }
       return Effect.fail(
-        new OperatorTransientRpcError({ method, cause: String(err), attempts: DEFAULT_OPERATOR_RETRY_MAX - attemptsRemaining + 1 }),
-      ) as Effect.Effect<never, OperatorTransientRpcError>;
+        new OperatorTransientRpcError({ method, cause: String(err), attempts: DEFAULT_OPERATOR_RETRY_MAX }),
+      );
     }),
   );
-}
-
-export function sendOperatorTransaction(
-  sendEffect: Effect.Effect<`0x${string}`, unknown>,
-  method: string,
-): Effect.Effect<`0x${string}`, OperatorTransientRpcError | OperatorDeterministicRevertError | OperatorTimeoutError | unknown> {
-  const retried = sendWithRetry(sendEffect, method, DEFAULT_OPERATOR_RETRY_MAX);
-  return withOperatorTimeout(retried, DEFAULT_OPERATOR_TIMEOUT_MS, method);
 }

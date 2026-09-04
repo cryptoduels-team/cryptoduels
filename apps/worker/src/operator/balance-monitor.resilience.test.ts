@@ -52,9 +52,10 @@ describe('C1 — getBalance RPC retry', () => {
     const client = createFailingClient('ECONNRESET', 2);
     const monitor = new OperatorBalanceMonitor(client, OPERATOR, vi.fn());
 
-    await monitor.check();
+    const checkPromise = monitor.check();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await checkPromise;
 
-    // RED (HOY): code catches once and returns — only 1 getBalance call
     // GREEN: retry logic calls getBalance 3 times (2 failures + 1 success)
     expect(client.getBalance).toHaveBeenCalledTimes(3);
   });
@@ -64,9 +65,10 @@ describe('C1 — getBalance RPC retry', () => {
     const client = createFailingClient('ECONNRESET', 10);
     const monitor = new OperatorBalanceMonitor(client, OPERATOR, vi.fn());
 
-    const result = await monitor.check();
+    const checkPromise = monitor.check();
+    await vi.advanceTimersByTimeAsync(10_000);
+    const result = await checkPromise;
 
-    // RED (HOY): code catches once → 1 call, returns last-known tier silently
     // GREEN: code retries max times (3), then returns a status indicating failure
     expect(client.getBalance).toHaveBeenCalledTimes(3);
     // The status must indicate the check failed — operator Ron is 0
@@ -90,7 +92,6 @@ describe('C2 — getBalance timeout survival', () => {
 
     const result = await checkPromise;
 
-    // RED (HOY): monitor.check() hangs indefinitely or throws raw error
     // GREEN: check resolves with a status indicating timeout (ok: false or tier-based)
     // Monitor must survive — return status, not throw
     expect(result).toHaveProperty('tier');
@@ -104,11 +105,13 @@ describe('C2 — getBalance timeout survival', () => {
     const client = createFailingClient('timeout', 5);
     const monitor = new OperatorBalanceMonitor(client, OPERATOR, vi.fn());
 
-    const results = await Promise.all([
+    const checkPromises = [
       monitor.check(),
       monitor.check(),
       monitor.check(),
-    ]);
+    ];
+    await vi.advanceTimersByTimeAsync(10_000);
+    const results = await Promise.all(checkPromises);
 
     // Monitor must return status objects on failure — no throws, no corruption
     expect(results).toHaveLength(3);

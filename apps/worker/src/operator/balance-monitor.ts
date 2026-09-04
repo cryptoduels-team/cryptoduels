@@ -16,6 +16,10 @@ import type { BalanceStatus, BalanceTier } from '@cryptoduels/shared/src/types/w
 import { Cause, Duration, Effect } from 'effect';
 import { type PublicClient, parseEther } from 'viem';
 import { logger } from '../logger.js';
+import { buildOperatorRetrySchedule, DEFAULT_OPERATOR_RETRY_MAX } from './effect-operator-resilience.js';
+
+// Retry budget: 3 total attempts (1 initial + 2 retries)
+const BALANCE_RETRY_MAX = DEFAULT_OPERATOR_RETRY_MAX - 1;
 
 const HEALTHY_THRESHOLD = parseEther('5');
 const CRITICAL_THRESHOLD = parseEther('1');
@@ -79,31 +83,22 @@ export class OperatorBalanceMonitor {
   async check(): Promise<BalanceStatus> {
     let operatorWei = 0n;
     try {
-      const maxRetries = 3;
-      const getBalanceWithRetry = (
-        retriesLeft: number,
-      ): Effect.Effect<bigint, unknown> =>
-        Effect.tryPromise({
-          try: () => this.publicClient.getBalance({ address: this.operatorAddress }),
-          catch: (e) => e,
-        }).pipe(
-          Effect.catchCause((cause) => {
-            if (retriesLeft > 1) {
-              return getBalanceWithRetry(retriesLeft - 1);
-            }
-            return Effect.failCause(cause);
-          }),
-        );
+      const getBalanceEffect = Effect.tryPromise({
+        try: () => this.publicClient.getBalance({ address: this.operatorAddress }),
+        catch: (e) => e,
+      });
 
-      const result = await Effect.runPromiseExit(
-        getBalanceWithRetry(maxRetries).pipe(
-          Effect.timeout(Duration.millis(5_000)),
+      const piped = getBalanceEffect.pipe(
+        Effect.tapError((err) =>
+          Effect.sync(() => {
+            logger.error('balance:rpc_retry', { error: String(err), operator: this.operatorAddress });
+          }),
         ),
+        Effect.retry(buildOperatorRetrySchedule(BALANCE_RETRY_MAX, 500, 5_000)),
+        Effect.timeout(Duration.millis(5_000)),
       );
 
-      if (result._tag === 'Success') {
-        operatorWei = result.value as bigint;
-      }
+      operatorWei = await Effect.runPromise(piped as Effect.Effect<bigint, never>);
     } catch (err) {
       logger.error('balance:check_failed', {
         error: err instanceof Error ? err.message : String(err),

@@ -147,7 +147,10 @@ describe('A3 — sendOperatorTransaction transient retry', () => {
     });
 
     const program = sendOperatorTransaction(sendEffect, 'createDuel');
-    const result = await Effect.runPromise(program as Effect.Effect<`0x${string}`, never>);
+    const promise = Effect.runPromise(program as Effect.Effect<`0x${string}`, never>);
+    // Advance past retry delays (500ms + 1000ms + 2000ms = 3500ms)
+    await vi.advanceTimersByTimeAsync(5_000);
+    const result = await promise;
     expect(result).toBe(TX_HASH);
     expect(sendFn).toHaveBeenCalledTimes(3);
   });
@@ -163,7 +166,10 @@ describe('A3 — sendOperatorTransaction transient retry', () => {
     });
 
     const program = sendOperatorTransaction(sendEffect, 'resolveDuel');
-    const exit = await Effect.runPromiseExit(program);
+    const promise = Effect.runPromiseExit(program);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await vi.runAllTimersAsync();
+    const exit = await promise;
 
     expect(exit._tag).toBe('Failure');
     if (exit._tag === 'Failure') {

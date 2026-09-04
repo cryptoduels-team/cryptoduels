@@ -10,6 +10,7 @@ import type { Redis } from 'ioredis';
 import { Cause, Duration, Effect } from 'effect';
 import type { PublicClient } from 'viem';
 import { logger } from '../logger.js';
+import { buildOperatorRetrySchedule, DEFAULT_OPERATOR_RETRY_MAX } from './effect-operator-resilience.js';
 import {
   clearInflight,
   persistInflight,
@@ -48,29 +49,26 @@ export class NonceQueue {
 
   /** Sync nonce from chain — MUST be called before any sends */
   async sync(): Promise<void> {
-    const maxRetries = 4;
-    const syncWithRetry = (retriesLeft: number): Effect.Effect<number, unknown> =>
-      Effect.tryPromise({
-        try: () =>
-          this.publicClient.getTransactionCount({
-            address: this.operatorAddress,
-            blockTag: 'pending',
-          }),
-        catch: (e) => e,
-      }).pipe(
-        Effect.catchCause((cause) => {
-          if (retriesLeft > 1) {
-            return syncWithRetry(retriesLeft - 1);
-          }
-          return Effect.failCause(cause);
+    const syncEffect = Effect.tryPromise({
+      try: () =>
+        this.publicClient.getTransactionCount({
+          address: this.operatorAddress,
+          blockTag: 'pending',
         }),
-      );
+      catch: (e) => e,
+    });
 
-    const result = await Effect.runPromiseExit(
-      syncWithRetry(maxRetries).pipe(
-        Effect.timeout(Duration.millis(15_000)),
+    const piped = syncEffect.pipe(
+      Effect.tapError((err) =>
+        Effect.sync(() => {
+          logger.error('nonce:rpc_retry', { error: String(err), operator: this.operatorAddress });
+        }),
       ),
+      Effect.retry(buildOperatorRetrySchedule(DEFAULT_OPERATOR_RETRY_MAX, 500, 5_000)),
+      Effect.timeout(Duration.millis(15_000)),
     );
+
+    const result = await Effect.runPromiseExit(piped);
 
     if (result._tag === 'Success') {
       this.currentNonce = result.value as number;
