@@ -13,6 +13,7 @@
  */
 
 import type { BalanceStatus, BalanceTier } from '@cryptoduels/shared/src/types/watchdog.js';
+import { Cause, Duration, Effect } from 'effect';
 import { type PublicClient, parseEther } from 'viem';
 import { logger } from '../logger.js';
 
@@ -78,7 +79,31 @@ export class OperatorBalanceMonitor {
   async check(): Promise<BalanceStatus> {
     let operatorWei = 0n;
     try {
-      operatorWei = await this.publicClient.getBalance({ address: this.operatorAddress });
+      const maxRetries = 3;
+      const getBalanceWithRetry = (
+        retriesLeft: number,
+      ): Effect.Effect<bigint, unknown> =>
+        Effect.tryPromise({
+          try: () => this.publicClient.getBalance({ address: this.operatorAddress }),
+          catch: (e) => e,
+        }).pipe(
+          Effect.catchCause((cause) => {
+            if (retriesLeft > 1) {
+              return getBalanceWithRetry(retriesLeft - 1);
+            }
+            return Effect.failCause(cause);
+          }),
+        );
+
+      const result = await Effect.runPromiseExit(
+        getBalanceWithRetry(maxRetries).pipe(
+          Effect.timeout(Duration.millis(5_000)),
+        ),
+      );
+
+      if (result._tag === 'Success') {
+        operatorWei = result.value as bigint;
+      }
     } catch (err) {
       logger.error('balance:check_failed', {
         error: err instanceof Error ? err.message : String(err),
