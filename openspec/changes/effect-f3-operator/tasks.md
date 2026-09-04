@@ -37,13 +37,13 @@ Chain strategy: pending
 **Est lines**: ~60 added to `effect-operator-resilience.ts` (stubs → real implementations)
 **Design**: D1 (retry schedule), D2 (timeout), D3 (simulatePreSend), D4 (error classifiers)
 
-- [ ] 1.1 Implement `buildOperatorRetrySchedule(maxRetries, baseDelayMs, maxDelayMs)` — `Schedule.recurs(n)` + `addDelay(Metadata.attempt)` with exponential backoff + jitter. **R1** → **A8** (2 property tests) → **D1** (F2 pattern from `effect-listener-resilience.ts:80-88`)
-- [ ] 1.2 Implement `withOperatorTimeout(operation, timeoutMs, operationName)` — `Effect.timeout` + catch `TimeoutError._tag` → `OperatorTimeoutError({ method, timeoutMs, attempts: 0 })`. **R2** → **A5** (2 tests) → **D2** (per-attempt, not global)
-- [ ] 1.3 Implement `enforceOperatorGasCaps(params)` — floor `maxPriorityFeePerGas` at `GAS_FLOOR_PRIORITY_FEE` (20 gwei), cap `maxFeePerGas` at `GAS_FEE_CAP` (200 gwei). **R3** → **A6** (4 tests) → **D3** (delegates to `rbf.enforceGasCaps` then floors priority)
-- [ ] 1.4 Implement `isDeterministicRevert(error)` — match `execution reverted` / `call revert exception` / `insufficient funds` / `ContractFunctionExecutionError` → true. Implement `isTransientOperatorError(error)` — NOT deterministic AND match `ECONNRESET` / `ETIMEDOUT` / `rate limit` / `nonce too low` / `replacement underpriced` / `-32005` / `-32009` / `timeout` / `socket hang up` → true. Unknown = NOT transient. **R4** → **A7** (4 tests) → **D4** (exact rules)
-- [ ] 1.5 Implement `simulatePreSend(simulateEffect, sendEffect, method, contractAddress)` — run simulation via `Effect.catchCause`, check for `execution reverted` / `ContractFunctionExecutionError` → `OperatorSimulationError({ method, revertData, contractAddress })`. On success → pipe simulation result into sendEffect. **R5** → **A1** (2 tests) + **A2** (1 test) → **D3** (pure seam, caller builds simulation Effect)
-- [ ] 1.6 Implement `sendOperatorTransaction(sendEffect, method)` — `Effect.retry(schedule, while: isTransientOperatorError)` + `catchCause` (deterministic → `OperatorDeterministicRevertError`, transient after max retries → `OperatorTransientRpcError`) + `withOperatorTimeout` per-attempt. **R6** → **A3** (2 tests) + **A4** (1 test) → **D2+D4** (composition)
-- [ ] 1.7 Verify: `tsc --noEmit` exit 0, `vitest run effect-operator-resilience` exit 0, 18/18 GREEN
+- [x] 1.1 Implement `buildOperatorRetrySchedule(maxRetries, baseDelayMs, maxDelayMs)` — `Schedule.recurs(n)` + `addDelay(Metadata.attempt)` with exponential backoff + jitter. **R1** → **A8** (2 property tests) → **D1** (F2 pattern from `effect-listener-resilience.ts:80-88`)
+- [x] 1.2 Implement `withOperatorTimeout(operation, timeoutMs, operationName)` — `Effect.timeout` + catch `TimeoutError._tag` → `OperatorTimeoutError({ method, timeoutMs, attempts: 0 })`. **R2** → **A5** (2 tests) → **D2** (per-attempt, not global)
+- [x] 1.3 Implement `enforceOperatorGasCaps(params)` — floor `maxPriorityFeePerGas` at `GAS_FLOOR_PRIORITY_FEE` (20 gwei), cap `maxFeePerGas` at `GAS_FEE_CAP` (200 gwei). **R3** → **A6** (4 tests) → **D3** (delegates to `rbf.enforceGasCaps` then floors priority)
+- [x] 1.4 Implement `isDeterministicRevert(error)` — match `execution reverted` / `call revert exception` / `insufficient funds` / `ContractFunctionExecutionError` → true. Implement `isTransientOperatorError(error)` — NOT deterministic AND match `ECONNRESET` / `ETIMEDOUT` / `rate limit` / `nonce too low` / `replacement underpriced` / `-32005` / `-32009` / `timeout` / `socket hang up` → true. Unknown = NOT transient. **R4** → **A7** (4 tests) → **D4** (exact rules)
+- [x] 1.5 Implement `simulatePreSend(simulateEffect, sendEffect, method, contractAddress)` — run simulation via `Effect.catchCause`, check for `execution reverted` / `ContractFunctionExecutionError` → `OperatorSimulationError({ method, revertData, contractAddress })`. On success → pipe simulation result into sendEffect. **R5** → **A1** (2 tests) + **A2** (1 test) → **D3** (pure seam, caller builds simulation Effect)
+- [x] 1.6 Implement `sendOperatorTransaction(sendEffect, method)` — `Effect.retry(schedule, while: isTransientOperatorError)` + `catchCause` (deterministic → `OperatorDeterministicRevertError`, transient after max retries → `OperatorTransientRpcError`) + `withOperatorTimeout` per-attempt. **R6** → **A3** (2 tests) + **A4** (1 test) → **D2+D4** (composition)
+- [x] 1.7 Verify: `tsc --noEmit` exit 0, `vitest run effect-operator-resilience` exit 0, 18/18 GREEN
 
 ## WU2: Property Tests for Retry Schedule (R1)
 
@@ -52,9 +52,9 @@ Chain strategy: pending
 **Est lines**: ~20 added to `effect-operator-resilience.test.ts`
 **Design**: D1 (Schedule.recurs guarantees bounded iteration)
 
-- [ ] 2.1 Add fast-check property test: arbitrary `maxRetries ∈ [1,10]`, `baseDelayMs ∈ [100,2000]` — schedule defined, `typeof schedule.pipe === 'function'`. **R1** → **A8** → **D1**
-- [ ] 2.2 Add fast-check property test: schedule pipeable for arbitrary params within bounds. **R1** → **A8** → **D1**
-- [ ] 2.3 Verify: `vitest run effect-operator-resilience` exit 0, 20/20 GREEN (18 unit + 2 property)
+- [x] 2.1 Add fast-check property test: arbitrary `maxRetries ∈ [1,10]`, `baseDelayMs ∈ [100,2000]` — schedule defined, `typeof schedule.pipe === 'function'`. **R1** → **A8** → **D1**
+- [x] 2.2 Add fast-check property test: schedule pipeable for arbitrary params within bounds. **R1** → **A8** → **D1**
+- [x] 2.3 Verify: `vitest run effect-operator-resilience` exit 0, 20/20 GREEN (18 unit + 2 property)
 
 ## WU3: Wire clients.ts to Seam (R7)
 
@@ -63,8 +63,8 @@ Chain strategy: pending
 **Est lines**: ~12 modifications in `clients.ts`
 **Design**: D8 (delegate to seam, remove NotYetImplemented stub)
 
-- [ ] 3.1 Remove `throw new Error('NotYetImplemented')` stub. Wire `sendOperatorTransaction` to delegate to `sendOperatorTransaction` from `effect-operator-resilience.ts`. Import the seam function. Type the wrapper per D8. **R7** → **B1** (2 tests) + **B2** (1 regression: `wrapWithResilience` importable) → **D8**
-- [ ] 3.2 Verify: `vitest run clients.resilience` exit 0, 3/3 GREEN
+- [x] 3.1 Remove `throw new Error('NotYetImplemented')` stub. Wire `sendOperatorTransaction` to delegate to `sendOperatorTransaction` from `effect-operator-resilience.ts`. Import the seam function. Type the wrapper per D8. **R7** → **B1** (2 tests) + **B2** (1 regression: `wrapWithResilience` importable) → **D8**
+- [x] 3.2 Verify: `vitest run clients.resilience` exit 0, 3/3 GREEN
 
 ## WU4: Wire balance-monitor.ts (R8)
 
@@ -73,8 +73,8 @@ Chain strategy: pending
 **Est lines**: ~30 modifications in `balance-monitor.ts`
 **Design**: D7 (Effect.tryPromise + retry + timeout, class API unchanged)
 
-- [ ] 4.1 Wrap `this.publicClient.getBalance(...)` inside `check()` with `Effect.tryPromise` + `buildOperatorRetrySchedule(3, 500, 10_000)` + `Effect.timeout(Duration.millis(5_000))`. Run via `Effect.runPromiseExit(...)`. On `Failure` → return status with `operatorRon: 0n`. Class API unchanged — `check()` returns `Promise<BalanceStatus>`. **R8** → **C1** (2 tests: retry on transient, persistent failure) + **C2** (2 tests: timeout, concurrent calls) → **D7**
-- [ ] 4.2 Verify: `vitest run balance-monitor.resilience` exit 0, 4/4 GREEN
+- [x] 4.1 Wrap `this.publicClient.getBalance(...)` inside `check()` with `Effect.tryPromise` + `buildOperatorRetrySchedule(3, 500, 10_000)` + `Effect.timeout(Duration.millis(5_000))`. Run via `Effect.runPromiseExit(...)`. On `Failure` → return status with `operatorRon: 0n`. Class API unchanged — `check()` returns `Promise<BalanceStatus>`. **R8** → **C1** (2 tests: retry on transient, persistent failure) + **C2** (2 tests: timeout, concurrent calls) → **D7**
+- [x] 4.2 Verify: `vitest run balance-monitor.resilience` exit 0, 4/4 GREEN
 
 ## WU5: Wire nonce-queue.ts (R9+R10) — Retry + P3 Fix
 
@@ -83,9 +83,9 @@ Chain strategy: pending
 **Est lines**: ~35 modifications in `nonce-queue.ts`
 **Design**: D5 (Effect.tryPromise + retry + timeout, fail-closed), D9 (replace `.catch(() => {})`)
 
-- [ ] 5.1 Wrap `this.publicClient.getTransactionCount(...)` inside `sync()` with `Effect.tryPromise` + `buildOperatorRetrySchedule(3, 500, 10_000)` + `Effect.timeout(Duration.millis(15_000))`. Run via `Effect.runPromise(...)`. Signature stays `async sync(): Promise<void>`. **R9** → **D1** (2 tests: retry, max retries) + **D2** (1 test: timeout preserves state) → **D5**
-- [ ] 5.2 Replace `.catch(() => {})` at L141 with `logger.error('nonce:sync_retry_failed', { id: item.id, error: String(err) })`. Replace `.catch(() => {})` at L149 with `logger.error('nonce:sync_after_nonce_error_failed', { id: item.id, error: String(err) })`. **R10** → **D3** (2 tests: structured JSON on sync failure and processNext retry failure) → **D9** (P3 pre-existing fix)
-- [ ] 5.3 Verify: `vitest run nonce-queue.resilience` exit 0, 5/5 GREEN
+- [x] 5.1 Wrap `this.publicClient.getTransactionCount(...)` inside `sync()` with `Effect.tryPromise` + `buildOperatorRetrySchedule(3, 500, 10_000)` + `Effect.timeout(Duration.millis(15_000))`. Run via `Effect.runPromise(...)`. Signature stays `async sync(): Promise<void>`. **R9** → **D1** (2 tests: retry, max retries) + **D2** (1 test: timeout preserves state) → **D5**
+- [x] 5.2 Replace `.catch(() => {})` at L141 with `logger.error('nonce:sync_retry_failed', { id: item.id, error: String(err) })`. Replace `.catch(() => {})` at L149 with `logger.error('nonce:sync_after_nonce_error_failed', { id: item.id, error: String(err) })`. **R10** → **D3** (2 tests: structured JSON on sync failure and processNext retry failure) → **D9** (P3 pre-existing fix)
+- [x] 5.3 Verify: `vitest run nonce-queue.resilience` exit 0, 5/5 GREEN
 
 ## WU6: Wire volume-cap.ts — Atomic Lua Script (R11)
 
@@ -94,8 +94,8 @@ Chain strategy: pending
 **Est lines**: ~35 modifications in `volume-cap.ts`
 **Design**: D6 (Lua INCR+EXPIRE, `withJitter` on TTL, in-memory fallback)
 
-- [ ] 6.1 Replace `this.redis.incr(COUNTER_KEY)` + `this.redis.expire(COUNTER_KEY, ...)` with `this.redis.eval(LUA_SCRIPT, 1, COUNTER_KEY, withJitter(TTL_SECONDS))`. Define `LUA_SCRIPT` constant containing `INCR` and `EXPIRE`. On `eval` failure → fall back to in-memory `Map<string, number>` counter with `setTimeout` TTL. **R11** → **E1** (2 tests: eval once, incr/expire never called) + **E2** (3 tests: script content, crash window, mock simulates INCR+TTL) + **E3** (1 regression: eval failure → in-memory) → **D6**
-- [ ] 6.2 Verify: `vitest run volume-cap.resilience` exit 0, 6/6 GREEN
+- [x] 6.1 Replace `this.redis.incr(COUNTER_KEY)` + `this.redis.expire(COUNTER_KEY, ...)` with `this.redis.eval(LUA_SCRIPT, 1, COUNTER_KEY, withJitter(TTL_SECONDS))`. Define `LUA_SCRIPT` constant containing `INCR` and `EXPIRE`. On `eval` failure → fall back to in-memory `Map<string, number>` counter with `setTimeout` TTL. **R11** → **E1** (2 tests: eval once, incr/expire never called) + **E2** (3 tests: script content, crash window, mock simulates INCR+TTL) + **E3** (1 regression: eval failure → in-memory) → **D6**
+- [x] 6.2 Verify: `vitest run volume-cap.resilience` exit 0, 6/6 GREEN
 
 ## WU7: Bar v2 Gates — Final Verification
 
