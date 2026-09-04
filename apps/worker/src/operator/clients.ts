@@ -19,6 +19,13 @@ import { nonceManager, type PrivateKeyAccount, privateKeyToAccount } from 'viem/
 import type { Config } from '../config.js';
 import { wrapWithResilience } from '../infra/effect-rpc-layer.js';
 import { logger } from '../logger.js';
+import {
+  sendOperatorTransaction as sendOperatorTransactionFromSeam,
+  type OperatorDeterministicRevertError,
+  type OperatorTimeoutError,
+  type OperatorTransientRpcError,
+} from './effect-operator-resilience.js';
+import type { Effect } from 'effect';
 
 /** Ronin mainnet chain definition */
 const ronin: Chain = {
@@ -145,14 +152,14 @@ export function createClients(cfg: Config): Clients {
 /**
  * Send an operator transaction routed through the effect-operator-resilience seam.
  *
- * STUB (RED): throws NotYetImplemented — GREEN phase will wire this to
- * Effect.pipe(sendEffect, simulatePreSend, withOperatorTimeout, retry).
+ * Delegates to the seam's sendOperatorTransaction which composes retry +
+ * timeout + error classification.
  *
  * @module clients (F3 — B1)
  */
 export function sendOperatorTransaction(
-  _sendEffect: unknown,
-  _method: string,
-): unknown {
-  throw new Error('NotYetImplemented: sendOperatorTransaction — F3 GREEN phase');
+  sendEffect: Effect.Effect<`0x${string}`, unknown>,
+  method: string,
+): Effect.Effect<`0x${string}`, OperatorTransientRpcError | OperatorDeterministicRevertError | OperatorTimeoutError | unknown> {
+  return sendOperatorTransactionFromSeam(sendEffect, method);
 }
