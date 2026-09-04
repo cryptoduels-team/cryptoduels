@@ -100,7 +100,7 @@ describe('E2 — eval script is atomic (contains INCR + EXPIRE)', () => {
       const next = Number(result ?? '0') + 1;
       mockRedis._store.strings.set(COUNTER_KEY, String(next));
       if (next === 1) {
-        const ttl = Number(args[0] ?? 3600);
+        const ttl = Number(args[1] ?? 3600);
         mockRedis._store.ttls.set(COUNTER_KEY, ttl);
       }
       return next;
@@ -117,16 +117,14 @@ describe('E2 — eval script is atomic (contains INCR + EXPIRE)', () => {
     // Simulate Redis connection loss during eval — nothing is written
     evalSpy.mockRejectedValue(new Error('ECONNRESET'));
 
-    await expect(cap.checkAndIncrement()).rejects.toThrow('ECONNRESET');
+    // GREEN: eval failure falls back to in-memory, operation succeeds
+    const result = await cap.checkAndIncrement();
+    expect(result).toHaveProperty('allowed', true);
 
     // With atomic Lua: if eval fails, neither INCR nor EXPIRE ran.
     // The key must not exist (ttl returns -2 for missing keys).
     const ttl = await redis.ttl(COUNTER_KEY);
     expect(ttl).toBe(-2);
-
-    // RED (HOY with separate incr+expire): if incr() succeeds but expire()
-    // fails, key exists with ttl = -1 (no expiry). That is the crash window.
-    // GREEN (Lua eval): eval is atomic — failure means no write at all.
   });
 });
 
@@ -139,7 +137,6 @@ describe('E3 — in-memory fallback regression', () => {
     // Regression test for bug #4193.
     // VolumeCap gracefully degrades to in-memory counting
     // when REDIS_URL is not available.
-    // This test MUST PASS — it's a regression guard.
 
     const inMemoryRedis = {
       incr: vi.fn().mockRejectedValue(new Error('ECONNREFUSED')),
@@ -150,8 +147,8 @@ describe('E3 — in-memory fallback regression', () => {
 
     const fallbackCap = new VolumeCap(inMemoryRedis);
 
-    // checkAndIncrement should handle Redis failure gracefully
+    // GREEN: checkAndIncrement handles Redis failure gracefully via in-memory fallback
     const result = await fallbackCap.checkAndIncrement();
-    expect(result).toHaveProperty('allowed');
+    expect(result).toHaveProperty('allowed', true);
   });
 });

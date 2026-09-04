@@ -422,8 +422,20 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
   const defineCommand = vi.fn(
     (_name: string, _options: { numberOfKeys: number; lua: string }) => {},
   );
-  const evalFn = vi.fn(async (_script: string, _keys?: string | number, ..._args: unknown[]): Promise<unknown> => {
-    // Default stub: no-op. Tests override via mockImplementation.
+  const evalFn = vi.fn(async (script: string, numKeys?: string | number, ...rest: unknown[]): Promise<unknown> => {
+    // ioredis eval signature: eval(script, numKeys, key1, ..., arg1, ...)
+    // When numKeys is a number, rest[0] is the first key, rest[numKeys] is first arg
+    if (typeof numKeys === 'number' && rest.length > 0) {
+      const key = rest[0] as string;
+      const ttlArg = rest[numKeys] as number | undefined;
+      const current = Number(store.strings.get(key) ?? '0');
+      const next = current + 1;
+      store.strings.set(key, String(next));
+      if (next === 1 && typeof ttlArg === 'number') {
+        store.ttls.set(key, ttlArg);
+      }
+      return next;
+    }
     return null;
   });
 

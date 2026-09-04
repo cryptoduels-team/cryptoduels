@@ -19,6 +19,12 @@ const DEFAULT_MAX_PER_HOUR = 100;
 const DEFAULT_WARNING_PCT = 80;
 const TTL_SECONDS = 3600;
 
+const LUA_SCRIPT = `
+local c = redis.call('INCR', KEYS[1])
+if c == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]) end
+return c
+`;
+
 export interface VolumeCapConfig {
   readonly maxPerHour: number;
   readonly warningPct: number;
@@ -27,6 +33,7 @@ export interface VolumeCapConfig {
 export class VolumeCap {
   private readonly maxPerHour: number;
   private readonly warningPct: number;
+  private memoryFallback: Map<string, { count: number; timer: ReturnType<typeof setTimeout> | null }> | null = null;
 
   constructor(
     private readonly redis: Redis,
@@ -45,11 +52,12 @@ export class VolumeCap {
     | { allowed: true; count: number; reason: 'WARNING' }
     | { allowed: false; count: number; reason: 'CAP_EXCEEDED' }
   > {
-    const count = await this.redis.incr(COUNTER_KEY);
+    let count: number;
 
-    // Set TTL only on first increment (count === 1)
-    if (count === 1) {
-      await this.redis.expire(COUNTER_KEY, withJitter(TTL_SECONDS));
+    try {
+      count = await this.redis.eval(LUA_SCRIPT, 1, COUNTER_KEY, withJitter(TTL_SECONDS)) as number;
+    } catch {
+      count = this.incrementMemoryFallback();
     }
 
     if (count > this.maxPerHour) {
@@ -64,6 +72,22 @@ export class VolumeCap {
     }
 
     return { allowed: true, count };
+  }
+
+  private incrementMemoryFallback(): number {
+    if (!this.memoryFallback) {
+      this.memoryFallback = new Map();
+    }
+    const entry = this.memoryFallback.get(COUNTER_KEY);
+    if (entry) {
+      entry.count++;
+      return entry.count;
+    }
+    const timer = setTimeout(() => {
+      this.memoryFallback?.delete(COUNTER_KEY);
+    }, TTL_SECONDS * 1000);
+    this.memoryFallback.set(COUNTER_KEY, { count: 1, timer });
+    return 1;
   }
 
   /** Get current count without incrementing. */
