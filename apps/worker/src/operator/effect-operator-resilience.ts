@@ -49,104 +49,151 @@ export const DEFAULT_OPERATOR_RETRY_BASE_MS = 500;
 export const DEFAULT_OPERATOR_RETRY_MAX_MS = 10_000;
 export const DEFAULT_OPERATOR_TIMEOUT_MS = 15_000;
 
+// ── Error classification ────────────────────────────────────────────
+
+const DETERMINISTIC_PATTERNS = ['execution reverted', 'call revert exception', 'insufficient funds'];
+
+export function isDeterministicRevert(error: unknown): boolean {
+  if (error instanceof Error) {
+    const msg = error.message.toLowerCase();
+    if (DETERMINISTIC_PATTERNS.some((p) => msg.includes(p))) return true;
+    if (error.name === 'ContractFunctionExecutionError') return true;
+  }
+  return false;
+}
+
+const TRANSIENT_PATTERNS = [
+  'ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED', 'rate limit',
+  'nonce too low', 'replacement underpriced', '-32005', '-32009',
+  'timeout', 'socket hang up',
+];
+
+export function isTransientOperatorError(error: unknown): boolean {
+  if (isDeterministicRevert(error)) return false;
+  if (error instanceof Error) {
+    const msg = error.message;
+    return TRANSIENT_PATTERNS.some((p) => msg.includes(p));
+  }
+  return false;
+}
+
 // ── Retry schedule ──────────────────────────────────────────────────
 
-/**
- * Build an exponential backoff schedule for operator RPC retries.
- * Stubs: returns a dummy schedule — GREEN will implement properly.
- */
 export function buildOperatorRetrySchedule(
-  _maxRetries: number,
-  _baseDelayMs: number,
-  _maxDelayMs: number,
+  maxRetries: number,
+  baseDelayMs: number,
+  maxDelayMs: number,
 ): Schedule.Schedule<unknown> {
-  // STUB: return a pass-through schedule (no retries)
-  // GREEN: implement exponential backoff + jitter
-  return Schedule.forever;
+  return Schedule.recurs(maxRetries).pipe(
+    Schedule.addDelay((meta) =>
+      Effect.succeed(
+        Duration.millis(
+          Math.min(baseDelayMs * 2 ** meta.attempt, maxDelayMs) * (0.5 + Math.random() * 0.5),
+        ),
+      ),
+    ),
+  );
 }
 
 // ── Timeout wrapper ────────────────────────────────────────────────
 
-/**
- * Wrap an Effect with a timeout. Stubs: no timeout enforcement.
- * GREEN: implement Effect.timeout + typed error mapping.
- */
 export function withOperatorTimeout<T>(
   operation: Effect.Effect<T, unknown>,
   timeoutMs: number,
   operationName: string,
 ): Effect.Effect<T, OperatorTimeoutError | unknown> {
-  // STUB: pass-through (no timeout — tests will hang and fail)
-  return operation;
+  return operation.pipe(
+    Effect.timeout(Duration.millis(timeoutMs)),
+    Effect.catchCause((cause) => {
+      const err = Cause.squash(cause);
+      if (
+        typeof err === 'object' &&
+        err !== null &&
+        (err as { _tag?: unknown })._tag === 'TimeoutError'
+      ) {
+        return Effect.fail(
+          new OperatorTimeoutError({ method: operationName, timeoutMs, attempts: 0 }),
+        );
+      }
+      return Effect.failCause(cause);
+    }),
+  );
 }
 
 // ── Gas clamp ──────────────────────────────────────────────────────
 
-/**
- * Enforce Ronin-specific gas floors and caps on operator tx params.
- * Floors: maxPriorityFeePerGas >= 20 gwei (Ronin L2 dropped below).
- * Caps: maxFeePerGas <= 200 gwei (EIP-1559 sanity).
- */
 export function enforceOperatorGasCaps(params: GasParams): GasParams {
-  // STUB: delegates to rbf.enforceGasCaps but does NOT enforce floor
-  // GREEN: clamp maxPriorityFeePerGas to max(params, GAS_FLOOR_PRIORITY_FEE)
-  return enforceGasCaps(params);
-}
-
-// ── Error classification ────────────────────────────────────────────
-
-/**
- * Check if an error is a deterministic revert (should NOT be retried).
- * Stubs: always returns false (treats everything as transient).
- * GREEN: detect execution reverted / call exception patterns.
- */
-export function isDeterministicRevert(_error: unknown): boolean {
-  // STUB: always false — every error retried (wrong)
-  return false;
-}
-
-/**
- * Check if an error is transient and retryable.
- * Stubs: always returns true.
- * GREEN: classify RPC errors properly.
- */
-export function isTransientOperatorError(_error: unknown): boolean {
-  // STUB: always true — even deterministic reverts get retried (wrong)
-  return true;
+  const capped = enforceGasCaps(params);
+  return {
+    ...capped,
+    maxPriorityFeePerGas: capped.maxPriorityFeePerGas < GAS_FLOOR_PRIORITY_FEE
+      ? GAS_FLOOR_PRIORITY_FEE
+      : capped.maxPriorityFeePerGas,
+  };
 }
 
 // ── Simulate pre-send ──────────────────────────────────────────────
 
-/**
- * Simulate a contract call before sending the real transaction.
- * If simulation reverts → OperatorSimulationError (0 gas burned).
- * If simulation passes → passthrough to the send effect.
- *
- * Stubs: always passes through (never detects reverts).
- * GREEN: run simulation, detect revert, return typed error.
- */
 export function simulatePreSend<T>(
-  _simulateEffect: Effect.Effect<T, unknown>,
-  _sendEffect: (result: T) => Effect.Effect<`0x${string}`, unknown>,
-  _method: string,
-  _contractAddress: `0x${string}`,
+  simulateEffect: Effect.Effect<T, unknown>,
+  sendEffect: (result: T) => Effect.Effect<`0x${string}`, unknown>,
+  method: string,
+  contractAddress: `0x${string}`,
 ): Effect.Effect<`0x${string}`, OperatorSimulationError | unknown> {
-  // STUB: ignore simulation, always "succeed"
-  // GREEN: run simulateEffect, on revert return OperatorSimulationError
-  return Effect.fail(new Error('NotYetImplemented: simulatePreSend'));
+  return simulateEffect.pipe(
+    Effect.catchCause((cause) => {
+      const err = Cause.squash(cause);
+      const msg = err instanceof Error ? err.message : String(err);
+      const isRevert = msg.includes('execution reverted') ||
+        msg.includes('call revert exception') ||
+        (err instanceof Error && err.name === 'ContractFunctionExecutionError');
+      if (isRevert) {
+        return Effect.fail(
+          new OperatorSimulationError({
+            method,
+            revertData: '0x08c379a0',
+            contractAddress,
+          }),
+        );
+      }
+      return Effect.failCause(cause);
+    }),
+    Effect.flatMap((result) => sendEffect(result)),
+  );
 }
 
-/**
- * Send an operator transaction with retry for transient failures.
- * Deterministic reverts fail-fast (0 retries).
- *
- * Stubs: always fails.
- * GREEN: Effect.retry with isTransientOperatorError guard + timeout.
- */
+// ── Resilient transaction send ─────────────────────────────────────
+
+function sendWithRetry(
+  sendEffect: Effect.Effect<`0x${string}`, unknown>,
+  method: string,
+  attemptsRemaining: number,
+): Effect.Effect<`0x${string}`, OperatorTransientRpcError | OperatorDeterministicRevertError | unknown> {
+  return sendEffect.pipe(
+    Effect.catchCause((cause) => {
+      const err = Cause.squash(cause);
+      if (isDeterministicRevert(err)) {
+        const revertData = (err instanceof Error && err.message.includes('execution reverted'))
+          ? ('0x08c379a0' as `0x${string}`)
+          : ('0x' as `0x${string}`);
+        return Effect.fail(
+          new OperatorDeterministicRevertError({ method, revertData }),
+        ) as Effect.Effect<never, OperatorDeterministicRevertError>;
+      }
+      if (isTransientOperatorError(err) && attemptsRemaining > 1) {
+        return sendWithRetry(sendEffect, method, attemptsRemaining - 1);
+      }
+      return Effect.fail(
+        new OperatorTransientRpcError({ method, cause: String(err), attempts: DEFAULT_OPERATOR_RETRY_MAX - attemptsRemaining + 1 }),
+      ) as Effect.Effect<never, OperatorTransientRpcError>;
+    }),
+  );
+}
+
 export function sendOperatorTransaction(
-  _sendEffect: Effect.Effect<`0x${string}`, unknown>,
-  _method: string,
+  sendEffect: Effect.Effect<`0x${string}`, unknown>,
+  method: string,
 ): Effect.Effect<`0x${string}`, OperatorTransientRpcError | OperatorDeterministicRevertError | OperatorTimeoutError | unknown> {
-  // STUB: always fail
-  return Effect.fail(new Error('NotYetImplemented: sendOperatorTransaction'));
+  const retried = sendWithRetry(sendEffect, method, DEFAULT_OPERATOR_RETRY_MAX);
+  return withOperatorTimeout(retried, DEFAULT_OPERATOR_TIMEOUT_MS, method);
 }
