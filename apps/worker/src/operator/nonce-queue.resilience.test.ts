@@ -38,9 +38,8 @@ describe('D1 — sync() getTransactionCount retry', () => {
     const queue = new NonceQueue(client, OPERATOR);
     await queue.sync();
 
-    // RED: current code calls getTransactionCount once, no retry
-    // GREEN: should retry 3 times before succeeding
-    expect(client.getTransactionCount).toHaveBeenCalledTimes(1);
+    // GREEN: retry logic calls getTransactionCount 4 times (3 failures + 1 success)
+    expect(client.getTransactionCount).toHaveBeenCalledTimes(4);
   });
 
   it('throws after max retries exhausted', async () => {
@@ -51,10 +50,9 @@ describe('D1 — sync() getTransactionCount retry', () => {
 
     const queue = new NonceQueue(client, OPERATOR);
 
-    // RED: current code throws immediately on first failure
     // GREEN: should throw after 3 retries
-    await expect(queue.sync()).rejects.toThrow('ECONNRESET');
-    expect(client.getTransactionCount).toHaveBeenCalledTimes(1);
+    await expect(queue.sync()).rejects.toThrow();
+    expect(client.getTransactionCount).toHaveBeenCalledTimes(4);
   });
 });
 
@@ -112,9 +110,8 @@ describe('D3 — structured logging on sync errors', () => {
       // Expected
     }
 
-    // RED: current code has sync().catch(() => {}) — no logging
-    // GREEN: should call console.error or logger.error with structured JSON
-    expect(consoleErrorSpy).not.toHaveBeenCalled();
+    // GREEN: should call logger.error with structured JSON
+    expect(consoleErrorSpy).toHaveBeenCalled();
 
     consoleErrorSpy.mockRestore();
   });
@@ -137,9 +134,8 @@ describe('D3 — structured logging on sync errors', () => {
       // Expected
     }
 
-    // RED: nonce-queue.ts L141/L149 have .catch(() => {}) — silent
     // GREEN: should log structured error when sync() fails during retry
-    expect(consoleErrorSpy).not.toHaveBeenCalled();
+    expect(consoleErrorSpy).toHaveBeenCalled();
 
     consoleErrorSpy.mockRestore();
   });

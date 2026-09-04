@@ -7,6 +7,7 @@
  */
 
 import type { Redis } from 'ioredis';
+import { Cause, Duration, Effect } from 'effect';
 import type { PublicClient } from 'viem';
 import { logger } from '../logger.js';
 import {
@@ -47,13 +48,38 @@ export class NonceQueue {
 
   /** Sync nonce from chain — MUST be called before any sends */
   async sync(): Promise<void> {
-    const count = await this.publicClient.getTransactionCount({
-      address: this.operatorAddress,
-      blockTag: 'pending',
-    });
-    this.currentNonce = count;
-    // Stryker disable next-line CallExpression: log line; removal alters no behavior
-    logger.info('nonce:synced', { nonce: count, operator: this.operatorAddress });
+    const maxRetries = 4;
+    const syncWithRetry = (retriesLeft: number): Effect.Effect<number, unknown> =>
+      Effect.tryPromise({
+        try: () =>
+          this.publicClient.getTransactionCount({
+            address: this.operatorAddress,
+            blockTag: 'pending',
+          }),
+        catch: (e) => e,
+      }).pipe(
+        Effect.catchCause((cause) => {
+          if (retriesLeft > 1) {
+            return syncWithRetry(retriesLeft - 1);
+          }
+          return Effect.failCause(cause);
+        }),
+      );
+
+    const result = await Effect.runPromiseExit(
+      syncWithRetry(maxRetries).pipe(
+        Effect.timeout(Duration.millis(15_000)),
+      ),
+    );
+
+    if (result._tag === 'Success') {
+      this.currentNonce = result.value as number;
+      logger.info('nonce:synced', { nonce: this.currentNonce, operator: this.operatorAddress });
+    } else {
+      const cause = Cause.squash(result.cause);
+      logger.error('nonce:sync_retry_failed', { error: String(cause) });
+      throw new Error('nonce:sync_failed after retries');
+    }
   }
 
   /**
@@ -138,7 +164,9 @@ export class NonceQueue {
         item.retries++;
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.warn('nonce:stale_retry', { id: item.id, staleNonce: nonce, attempt: item.retries });
-        await this.sync().catch(() => {});
+        await this.sync().catch((err) => {
+          logger.error('nonce:sync_retry_failed', { id: item.id, error: String(err) });
+        });
         // Re-queue at front for immediate retry with corrected nonce
         this.queue.unshift(item);
       } else {
@@ -146,7 +174,9 @@ export class NonceQueue {
         logger.error('nonce:failed', { id: item.id, nonce, error: error.message });
         // Re-sync on other nonce-related errors too
         if (error.message.includes('nonce') || error.message.includes('replacement')) {
-          await this.sync().catch(() => {});
+          await this.sync().catch((err) => {
+            logger.error('nonce:sync_after_nonce_error_failed', { id: item.id, error: String(err) });
+          });
         }
         item.reject(error);
       }
