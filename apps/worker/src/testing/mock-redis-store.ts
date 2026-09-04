@@ -403,7 +403,9 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
   });
 
   const emit = vi.fn((event: string, ...args: unknown[]) => {
-    eventHandlers.get(event)?.forEach((h) => h(...args));
+    eventHandlers.get(event)?.forEach((h) => {
+      h(...args);
+    });
     return true;
   });
   const ping = vi.fn(async (): Promise<string> => 'PONG');
