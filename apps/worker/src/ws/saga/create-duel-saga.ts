@@ -14,11 +14,12 @@
  * The top-level API is unchanged — all existing tests pass without modification.
  */
 
+import { Data, Effect } from 'effect';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { Redis } from 'ioredis';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import type { FencingToken } from '../../concurrency/fencing-token.js';
-import { CircuitBreaker } from '../../infra/circuit-breaker.js';
+import { CircuitOpenFailure, makeCircuitBreaker } from '../../infra/effect-circuit-breaker.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { logger } from '../../logger.js';
@@ -35,16 +36,20 @@ import { compensate as sagaCompensate } from './create-duel-compensate.js';
 
 // ── Circuit breaker for createDuel on-chain calls ────────────────────
 
-const duelCircuitBreaker = new CircuitBreaker({
+class SagaCircuitOpenError extends Data.TaggedError('SagaCircuitOpenError')<{
+  readonly name: string;
+}> {}
+
+const duelCircuitBreaker = makeCircuitBreaker({
   name: 'createDuel',
-  failureThreshold: 3,
-  resetTimeoutMs: 30_000,
+  threshold: 3,
+  cooldownMs: 30_000,
   halfOpenMax: 1,
 });
 
 /** Reset the circuit breaker to CLOSED state. For testing/admin use. */
 export function resetDuelCircuitBreaker(): void {
-  duelCircuitBreaker.reset();
+  Effect.runSync(duelCircuitBreaker.reset);
 }
 
 // ── Saga context ──────────────────────────────────────────────────────
@@ -106,13 +111,17 @@ function createSubmitDuelStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
     // Stryker disable next-line BooleanLiteral: canRollback is step metadata — createSagaEngine never reads it
     canRollback: false,
     execute: async (ctx) => {
-      let txHash: `0x${string}` | undefined;
-      await duelCircuitBreaker.execute(async () => {
-        txHash = await withAbortTimeout(
-          deps.duelCreator.createDuel(ctx.player1, ctx.player2, ctx.gameType, ctx.tierId),
-          SAGA_TIMEOUT_MS,
-        );
-      });
+      const txHash = await Effect.runPromise(
+        duelCircuitBreaker.run(
+          Effect.tryPromise({
+            try: () => withAbortTimeout(
+              deps.duelCreator.createDuel(ctx.player1, ctx.player2, ctx.gameType, ctx.tierId),
+              SAGA_TIMEOUT_MS,
+            ),
+            catch: (e) => e,
+          }),
+        ) as Effect.Effect<`0x${string}`, unknown, never>,
+      );
       ctx.txHash = txHash;
       logger.info('saga:duel:tx_submitted', {
         player1: ctx.player1, player2: ctx.player2, gameType: ctx.gameType,

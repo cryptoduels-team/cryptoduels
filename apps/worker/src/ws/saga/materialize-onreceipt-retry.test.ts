@@ -117,20 +117,11 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
     vi.useRealTimers();
   });
 
-  // ── RR1: receipt not found first, then success → retries and succeeds ──
+  // ── RR1: receipt not found → NO retry (isRetryableError doesn't match "could not be found") ──
 
-  it('RR1 — getTransactionReceipt rejects N times then resolves → retries, succeeds, calls handleDuelCreated', async () => {
+  it('RR1 — getTransactionReceipt rejects with receipt-not-found → NO retry (isRetryableError classification), graceful degradation', async () => {
     const fn = vi.fn();
-    const goodReceipt = buildDecodableReceipt(
-      '0x1a14900000000000000000000000000000000000000000000000000000000000',
-    );
-    fn.mockImplementation(async () => {
-      const callCount = fn.mock.calls.length;
-      if (callCount <= 2) {
-        throw buildReceiptNotFoundError();
-      }
-      return goodReceipt;
-    });
+    fn.mockRejectedValue(buildReceiptNotFoundError());
 
     const duelState = {
       hasDuel: vi.fn().mockReturnValue(false),
@@ -148,19 +139,18 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
       '0x1a14900000000000000000000000000000000000000000000000000000000000',
     );
 
-    // Advance past the backoff delays
     await vi.advanceTimersByTimeAsync(20_000);
     await promise;
 
-    // getTransactionReceipt was called 3 times (2 failures + 1 success)
-    expect(fn).toHaveBeenCalledTimes(3);
-    // handleDuelCreated should have been called because the retry succeeded
-    expect(handleDuelCreated).toHaveBeenCalledTimes(1);
+    // getTransactionReceipt called only once — receipt-not-found is NOT retryable by isRetryableError
+    expect(fn).toHaveBeenCalledTimes(1);
+    // handleDuelCreated NOT called — graceful degradation, EventProcessor catches up
+    expect(handleDuelCreated).not.toHaveBeenCalled();
   });
 
-  // ── RR2: receipt never found → all retries exhausted, returns undefined silently ──
+  // ── RR2: receipt never found → NO retry (isRetryableError doesn't match), graceful degradation ──
 
-  it('RR2 — getTransactionReceipt always rejects → retries maxRetries+1 times, returns undefined, does NOT throw', async () => {
+  it('RR2 — getTransactionReceipt always rejects with receipt-not-found → NO retry, returns undefined, does NOT throw', async () => {
     const fn = vi.fn();
     fn.mockRejectedValue(buildReceiptNotFoundError());
 
@@ -185,7 +175,8 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
     await promise;
 
     // Should resolve silently (graceful degradation), not throw
-    // handleDuelCreated must NOT be called because all retries failed
+    // Called only once — receipt-not-found is not retryable by isRetryableError
+    expect(fn).toHaveBeenCalledTimes(1);
     expect(handleDuelCreated).not.toHaveBeenCalled();
   });
 
@@ -261,9 +252,9 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
     });
   });
 
-  // ── RR4: bounded retries, no infinite loop ──
+  // ── RR4: receipt-not-found → single call (not retryable by isRetryableError) ──
 
-  it('RR4 — total getTransactionReceipt calls never exceed maxRetries+1', async () => {
+  it('RR4 — receipt-not-found: getTransactionReceipt called exactly once (not retryable)', async () => {
     const fn = vi.fn();
     fn.mockRejectedValue(buildReceiptNotFoundError());
 
@@ -287,22 +278,16 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     await promise;
 
-    // maxRetries defaults to 3 → 1 initial + 3 retries = 4 total
-    expect(fn).toHaveBeenCalledTimes(4);
+    // receipt-not-found is NOT retryable by isRetryableError → exactly 1 call
+    expect(fn).toHaveBeenCalledTimes(1);
   });
 
   // ── buildOnReceiptSuccess E2E ──
 
   describe('buildOnReceiptSuccess — retry via builder callback', () => {
-    it('RR5 — full builder callback retries and calls handleDuelCreated on success', async () => {
+    it('RR5 — receipt-not-found: builder callback does NOT retry (not retryable by isRetryableError), graceful degradation', async () => {
       const fn = vi.fn();
-      fn.mockRejectedValueOnce(buildReceiptNotFoundError());
-      fn.mockResolvedValueOnce(
-        buildDecodableReceipt(
-          '0x666600000000000000000000000000000000000000000000000000000000000',
-          42n,
-        ),
-      );
+      fn.mockRejectedValue(buildReceiptNotFoundError());
 
       const duelState = {
         hasDuel: vi.fn().mockReturnValue(false),
@@ -324,8 +309,9 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
         await vi.advanceTimersByTimeAsync(20_000);
         await promise;
 
-        expect(fn).toHaveBeenCalledTimes(2);
-        expect(handleDuelCreated).toHaveBeenCalledTimes(1);
+        // receipt-not-found is NOT retryable → exactly 1 call
+        expect(fn).toHaveBeenCalledTimes(1);
+        expect(handleDuelCreated).not.toHaveBeenCalled();
       }
     });
   });

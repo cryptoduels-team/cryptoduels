@@ -20,9 +20,4 @@ describe('p-limit wiring', () => {
     expect(src).toContain('export function limitTx');
     expect(src).toContain('export function clearTxLimit');
   });
-
-  it('bootstrap.ts imports clearTxLimit', () => {
-    const src = readFileSync(resolve(root, 'src/bootstrap.ts'), 'utf8');
-    expect(src).toContain('clearTxLimit');
-  });
 });

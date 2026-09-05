@@ -10,7 +10,7 @@
 
 import { getTransactionReceipt } from 'viem/actions';
 import type { PublicClient } from 'viem';
-import { isTransientError } from '../../infra/retry.js';
+import { isRetryableError } from '../../infra/error-classification.js';
 
 // ── D3: txHash branded validation ──────────────────────────────────
 
@@ -41,7 +41,7 @@ export function isReceiptNotYetMined(err: unknown): boolean {
  * Retries on receipt-not-yet-indexed and transient network/RPC errors.
  */
 export function receiptRetryShouldRetry(err: unknown, _attempt: number): boolean {
-  return isReceiptNotYetMined(err) || isTransientError(err);
+  return isReceiptNotYetMined(err) || isRetryableError(err);
 }
 
 // ── checkReceipt: viem wrapper with validation ──────────────────────

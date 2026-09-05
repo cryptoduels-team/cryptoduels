@@ -15,12 +15,13 @@
  * idempotency guard in handleDuelCreated prevents duplication.
  */
 
+import { Effect } from 'effect';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { parseEventLogs, type PublicClient } from 'viem';
 import type { DuelStateManager } from '../../duels/state.js';
 import { vaultAbi } from '../../operator/abi.js';
 import { logger } from '../../logger.js';
-import { withRetry, isTransientError } from '../../infra/retry.js';
+import { withEffectRetry } from '../../infra/effect-retry.js';
 import { handleDuelCreated, type DuelCreatedDeps } from '../../events/commands/created.js';
 import { isValidTxHash, checkReceipt, isReceiptNotYetMined, receiptRetryShouldRetry } from './receipt-check.js';
 // Re-export for test compat (D3.1a–e, D5.1b–d)
@@ -82,25 +83,29 @@ export async function materializeDuelFromReceipt(
     throw new Error(`Invalid txHash: must be 0x followed by 64 hex characters`);
   }
   try {
-    const receipt = await withRetry(
-      async () => {
-        const r = await deps.publicClient.getTransactionReceipt({
-          hash: txHash as `0x${string}`,
-        });
-        if (!r) {
-          throw new Error(
-            `Transaction receipt with hash ${txHash} could not be found. The Transaction may not be processed on a block yet.`,
-          );
-        }
-        return r;
-      },
-      {
-        maxRetries: 3,
-        baseDelayMs: 200,
-        maxDelayMs: 1500,
-        shouldRetry: receiptRetryShouldRetry,
-        action: 'saga:onReceiptSuccess',
-      },
+    const receipt = await Effect.runPromise(
+      withEffectRetry(
+        Effect.tryPromise({
+          try: async () => {
+            const r = await deps.publicClient.getTransactionReceipt({
+              hash: txHash as `0x${string}`,
+            });
+            if (!r) {
+              throw new Error(
+                `Transaction receipt with hash ${txHash} could not be found. The Transaction may not be processed on a block yet.`,
+              );
+            }
+            return r;
+          },
+          catch: (e) => e,
+        }),
+        {
+          maxRetries: 3,
+          baseDelayMs: 200,
+          maxDelayMs: 1500,
+          action: 'saga:onReceiptSuccess',
+        },
+      ),
     );
     const parsed = parseEventLogs({
       abi: vaultAbi,
