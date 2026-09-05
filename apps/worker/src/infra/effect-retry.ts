@@ -11,6 +11,7 @@
  * @module effect-retry
  */
 import { Data, Duration, Effect, Fiber, Schedule } from 'effect';
+import { logger } from '../logger.js';
 import { isRetryableError } from './error-classification.js';
 
 // ── Typed errors ──────────────────────────────────────────────────────
@@ -18,6 +19,9 @@ import { isRetryableError } from './error-classification.js';
 export class RetryExhaustedError extends Data.TaggedError('RetryExhaustedError')<{
   readonly attempts: number;
   readonly lastError: unknown;
+  // Message is required: consumers log err.message on failure (e.g. the saga's
+  // onReceiptSuccess catch); without it the exhaustion path logs an empty error.
+  readonly message: string;
 }> {}
 
 // ── Options ───────────────────────────────────────────────────────────
@@ -69,17 +73,34 @@ export function withEffectRetry<A>(
         Duration.min(
           Duration.millis(Math.round(Duration.toMillis(duration) * (0.5 + Math.random() * 0.5))),
           Duration.millis(maxDelayMs),
-        )
-      )
+        ),
+      ),
     ),
   );
 
   const retryEffect: Effect.Effect<A, unknown> = effect.pipe(
+    // Per-attempt observability: the hand-rolled withRetry warned on every
+    // retry; silent retries on the receipt path would hide degradation.
+    Effect.tapError((error) =>
+      Effect.sync(() => {
+        logger.warn('effect_retry:attempt_failed', {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }),
+    ),
     Effect.retry({ while: shouldRetry, schedule }),
     Effect.catchIf(
       (error: unknown) => shouldRetry(error),
       (lastError) =>
-        Effect.fail(new RetryExhaustedError({ attempts: maxRetries + 1, lastError }) as never)
+        Effect.fail(
+          new RetryExhaustedError({
+            attempts: maxRetries + 1,
+            lastError,
+            message: `retry exhausted after ${maxRetries + 1} attempts: ${
+              lastError instanceof Error ? lastError.message : String(lastError)
+            }`,
+          }) as never,
+        ),
     ),
   );
 

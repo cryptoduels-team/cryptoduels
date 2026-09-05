@@ -23,6 +23,9 @@ export class RpcTimeoutError extends Data.TaggedError('RpcTimeoutError')<{
 export class RpcCircuitOpenError extends Data.TaggedError('RpcCircuitOpenError')<{
   readonly method: string;
   readonly attempts: number;
+  // Message is required: callers log err.message on the read path; an empty
+  // message would make RPC circuit-open failures invisible in logs.
+  readonly message: string;
 }> {}
 
 // ── Circuit breaker state ────────────────────────────────────────────
@@ -135,10 +138,22 @@ function checkCB(
     autoTransitionHalfOpen(ref);
     const cbState = Effect.runSync(Ref.get(ref));
     if (cbState.state === 'OPEN') {
-      return yield* Effect.fail(new RpcCircuitOpenError({ method, attempts: 0 }));
+      return yield* Effect.fail(
+        new RpcCircuitOpenError({
+          method,
+          attempts: 0,
+          message: `rpc circuit open for ${method} — fail-fast (circuit tripped)`,
+        }),
+      );
     }
     if (cbState.state === 'HALF_OPEN' && cbState.failureCount >= halfOpenMax) {
-      return yield* Effect.fail(new RpcCircuitOpenError({ method, attempts: 0 }));
+      return yield* Effect.fail(
+        new RpcCircuitOpenError({
+          method,
+          attempts: 0,
+          message: `rpc circuit open for ${method} — half-open probe limit (${halfOpenMax}) reached`,
+        }),
+      );
     }
   });
 }

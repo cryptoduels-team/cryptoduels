@@ -1,5 +1,5 @@
-/**
- * RpcCircuitOpenError decoupling tests — DESIRED behavior (RED).
+﻿/**
+ * RpcCircuitOpenError decoupling tests â€” DESIRED behavior (RED).
  *
  * Verifies G4-4: RpcCircuitOpenError is its own Data.TaggedError, NOT inheriting
  * from CircuitOpenError from circuit-breaker.ts.
@@ -9,19 +9,20 @@
  *   - Defaults are local (method, attempts)
  *   - ResilientRpcOptions has no RetryOptions from retry.ts
  *
- * Prod code: effect-rpc-layer.ts (currently coupled — will fail RED)
+ * Prod code: effect-rpc-layer.ts (currently coupled â€” will fail RED)
  */
 import { describe, expect, it } from 'vitest';
-import {
-  RpcCircuitOpenError,
-  RpcTimeoutError,
-} from './effect-rpc-layer.js';
+import { RpcCircuitOpenError, RpcTimeoutError } from './effect-rpc-layer.js';
 
-// ── Tests ──────────────────────────────────────────────────────────────
+// â”€â”€ Tests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-describe('RpcCircuitOpenError — decoupled from legacy CircuitBreaker', () => {
+describe('RpcCircuitOpenError â€” decoupled from legacy CircuitBreaker', () => {
   it('is Data.TaggedError with _tag "RpcCircuitOpenError"', () => {
-    const err = new RpcCircuitOpenError({ method: 'eth_blockNumber', attempts: 0 });
+    const err = new RpcCircuitOpenError({
+      method: 'eth_blockNumber',
+      attempts: 0,
+      message: 'rpc circuit open for eth_blockNumber',
+    });
 
     expect(err._tag).toBe('RpcCircuitOpenError');
     // TaggedError instances have a `_tag` discriminant
@@ -29,13 +30,21 @@ describe('RpcCircuitOpenError — decoupled from legacy CircuitBreaker', () => {
   });
 
   it('is instanceof RpcCircuitOpenError', () => {
-    const err = new RpcCircuitOpenError({ method: 'eth_blockNumber', attempts: 0 });
+    const err = new RpcCircuitOpenError({
+      method: 'eth_blockNumber',
+      attempts: 0,
+      message: 'rpc circuit open for eth_blockNumber',
+    });
 
     expect(err).toBeInstanceOf(RpcCircuitOpenError);
   });
 
   it('is Data.TaggedError (not a plain Error subclass)', () => {
-    const err = new RpcCircuitOpenError({ method: 'eth_blockNumber', attempts: 0 });
+    const err = new RpcCircuitOpenError({
+      method: 'eth_blockNumber',
+      attempts: 0,
+      message: 'rpc circuit open for eth_blockNumber',
+    });
 
     // G4-4: RpcCircuitOpenError is a Data.TaggedError with _tag discriminant.
     // It has its own identity, not inheriting from any legacy CB class.
@@ -44,7 +53,11 @@ describe('RpcCircuitOpenError — decoupled from legacy CircuitBreaker', () => {
   });
 
   it('has correct fields: method and attempts', () => {
-    const err = new RpcCircuitOpenError({ method: 'eth_getBalance', attempts: 3 });
+    const err = new RpcCircuitOpenError({
+      method: 'eth_getBalance',
+      attempts: 3,
+      message: 'rpc circuit open for eth_getBalance',
+    });
 
     expect(err.method).toBe('eth_getBalance');
     expect(err.attempts).toBe(3);
@@ -58,14 +71,18 @@ describe('RpcCircuitOpenError — decoupled from legacy CircuitBreaker', () => {
   });
 
   it('RpcCircuitOpenError defaults: zero attempts on fresh creation', () => {
-    const err = new RpcCircuitOpenError({ method: 'unknown', attempts: 0 });
+    const err = new RpcCircuitOpenError({
+      method: 'unknown',
+      attempts: 0,
+      message: 'rpc circuit open for unknown',
+    });
 
     expect(err.attempts).toBe(0);
     expect(err.method).toBe('unknown');
   });
 });
 
-describe('ResilientRpcOptions — decoupled from retry.ts', () => {
+describe('ResilientRpcOptions â€” decoupled from retry.ts', () => {
   it('retry options shape is local, not importing RetryOptions', () => {
     // Verify the options type accepts local retry config without requiring
     // fields from retry.ts RetryOptions (like `shouldRetry`, `signal`, `action`)
