@@ -15,17 +15,23 @@
  * idempotency guard in handleDuelCreated prevents duplication.
  */
 
-import { Effect } from 'effect';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { parseEventLogs, type PublicClient } from 'viem';
+import { Effect } from 'effect';
+import { type PublicClient, parseEventLogs } from 'viem';
 import type { DuelStateManager } from '../../duels/state.js';
-import { vaultAbi } from '../../operator/abi.js';
-import { logger } from '../../logger.js';
+import { type DuelCreatedDeps, handleDuelCreated } from '../../events/commands/created.js';
 import { withEffectRetry } from '../../infra/effect-retry.js';
-import { handleDuelCreated, type DuelCreatedDeps } from '../../events/commands/created.js';
-import { isValidTxHash, checkReceipt, isReceiptNotYetMined, receiptRetryShouldRetry } from './receipt-check.js';
+import { logger } from '../../logger.js';
+import { vaultAbi } from '../../operator/abi.js';
+import {
+  checkReceipt,
+  isReceiptNotYetMined,
+  isValidTxHash,
+  receiptRetryShouldRetry,
+} from './receipt-check.js';
+
 // Re-export for test compat (D3.1a–e, D5.1b–d)
-export { isValidTxHash, isReceiptNotYetMined, receiptRetryShouldRetry, checkReceipt };
+export { checkReceipt, isReceiptNotYetMined, isValidTxHash, receiptRetryShouldRetry };
 
 /** Minimal dependency shape — satisfies both HandlerDeps and BotMatchDeps callers. */
 export interface MaterializeDeps {

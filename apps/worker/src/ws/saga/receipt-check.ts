@@ -8,8 +8,8 @@
  * Debt: tech-debts-ask → D5
  */
 
-import { getTransactionReceipt } from 'viem/actions';
 import type { PublicClient } from 'viem';
+import { getTransactionReceipt } from 'viem/actions';
 import { isRetryableError } from '../../infra/error-classification.js';
 
 // ── D3: txHash branded validation ──────────────────────────────────
@@ -17,10 +17,10 @@ import { isRetryableError } from '../../infra/error-classification.js';
 /** Type guard: validates a txHash is a proper 0x-prefixed 64-hex-char string. */
 export function isValidTxHash(value: string): value is `0x${string}` {
   return (
-    typeof value === 'string'
-    && value.length === 66
-    && value.startsWith('0x')
-    && /^[0-9a-fA-F]+$/.test(value.slice(2))
+    typeof value === 'string' &&
+    value.length === 66 &&
+    value.startsWith('0x') &&
+    /^[0-9a-fA-F]+$/.test(value.slice(2))
   );
 }
 

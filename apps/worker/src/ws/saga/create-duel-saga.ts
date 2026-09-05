@@ -14,15 +14,16 @@
  * The top-level API is unchanged — all existing tests pass without modification.
  */
 
-import { Data, Effect } from 'effect';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { Effect } from 'effect';
 import type { Redis } from 'ioredis';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import type { FencingToken } from '../../concurrency/fencing-token.js';
-import { CircuitOpenFailure, makeCircuitBreaker } from '../../infra/effect-circuit-breaker.js';
+import { makeCircuitBreaker } from '../../infra/effect-circuit-breaker.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { logger } from '../../logger.js';
+import { compensate as sagaCompensate } from './create-duel-compensate.js';
 import {
   errorMsg,
   isAlreadyProcessed,
@@ -32,13 +33,8 @@ import {
 import type { DLQStore } from './dlq.js';
 import { DLQ_KEY, enqueueDLQ } from './dlq.js';
 import { createSagaEngine, type SagaContext, type SagaStep } from './saga-step.js';
-import { compensate as sagaCompensate } from './create-duel-compensate.js';
 
 // ── Circuit breaker for createDuel on-chain calls ────────────────────
-
-class SagaCircuitOpenError extends Data.TaggedError('SagaCircuitOpenError')<{
-  readonly name: string;
-}> {}
 
 const duelCircuitBreaker = makeCircuitBreaker({
   name: 'createDuel',
@@ -68,7 +64,7 @@ interface DuelSagaContext extends SagaContext {
 
 // ── Saga step definitions ─────────────────────────────────────────────
 
-function createNotifyPendingStep(deps: SagaDeps, match: MatchResult): SagaStep<DuelSagaContext> {
+function createNotifyPendingStep(deps: SagaDeps, _match: MatchResult): SagaStep<DuelSagaContext> {
   return {
     name: 'notifyPlayers:match:pending',
     // Stryker disable next-line BooleanLiteral: canRollback is step metadata — createSagaEngine never reads it
@@ -79,17 +75,20 @@ function createNotifyPendingStep(deps: SagaDeps, match: MatchResult): SagaStep<D
           type: 'match:pending',
           payload: { gameType: ctx.gameType, tier: ctx.tierId },
         });
-      }
-      // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-      catch (err) {
+      } catch (err) {
+        // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
-        logger.warn('saga:notify:pending_failed', { player1: ctx.player1, player2: ctx.player2, error: errorMsg(err) });
+        logger.warn('saga:notify:pending_failed', {
+          player1: ctx.player1,
+          player2: ctx.player2,
+          error: errorMsg(err),
+        });
       }
     },
   };
 }
 
-function createFencingTokenStep(deps: SagaDeps, match: MatchResult): SagaStep<DuelSagaContext> {
+function createFencingTokenStep(deps: SagaDeps, _match: MatchResult): SagaStep<DuelSagaContext> {
   return {
     name: 'acquireFencingToken',
     // Stryker disable next-line BooleanLiteral: canRollback is step metadata — createSagaEngine never reads it
@@ -114,24 +113,32 @@ function createSubmitDuelStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
       const txHash = await Effect.runPromise(
         duelCircuitBreaker.run(
           Effect.tryPromise({
-            try: () => withAbortTimeout(
-              deps.duelCreator.createDuel(ctx.player1, ctx.player2, ctx.gameType, ctx.tierId),
-              SAGA_TIMEOUT_MS,
-            ),
+            try: () =>
+              withAbortTimeout(
+                deps.duelCreator.createDuel(ctx.player1, ctx.player2, ctx.gameType, ctx.tierId),
+                SAGA_TIMEOUT_MS,
+              ),
             catch: (e) => e,
           }),
         ) as Effect.Effect<`0x${string}`, unknown, never>,
       );
       ctx.txHash = txHash;
       logger.info('saga:duel:tx_submitted', {
-        player1: ctx.player1, player2: ctx.player2, gameType: ctx.gameType,
-        tierId: ctx.tierId, fenceToken: ctx.fenceTokenValue?.toString(), txHash,
+        player1: ctx.player1,
+        player2: ctx.player2,
+        gameType: ctx.gameType,
+        tierId: ctx.tierId,
+        fenceToken: ctx.fenceTokenValue?.toString(),
+        txHash,
       });
     },
   };
 }
 
-function createOnReceiptSuccessStep(deps: SagaDeps, match: MatchResult): SagaStep<DuelSagaContext> {
+function createOnReceiptSuccessStep(
+  deps: SagaDeps,
+  _match: MatchResult,
+): SagaStep<DuelSagaContext> {
   return {
     name: 'onReceiptSuccess',
     // Stryker disable next-line BooleanLiteral: canRollback is step metadata — createSagaEngine never reads it
@@ -140,11 +147,16 @@ function createOnReceiptSuccessStep(deps: SagaDeps, match: MatchResult): SagaSte
       if (ctx.txHash && deps.onReceiptSuccess) {
         try {
           await deps.onReceiptSuccess(ctx.txHash);
-        }
-        // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-        catch (onErr) {
+        } catch (onErr) {
+          // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
           // Stryker disable next-line CallExpression: log line; removal alters no behavior
-          logger.error('saga:on_receipt_success:failed', { player1: ctx.player1, player2: ctx.player2, txHash: ctx.txHash, error: errorMsg(onErr), note: 'EventProcessor fallback will catch up' });
+          logger.error('saga:on_receipt_success:failed', {
+            player1: ctx.player1,
+            player2: ctx.player2,
+            txHash: ctx.txHash,
+            error: errorMsg(onErr),
+            note: 'EventProcessor fallback will catch up',
+          });
         }
       }
     },
@@ -173,19 +185,23 @@ async function checkReceiptBeforeCompensate(
     if (result?.status === 'success') {
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.info('saga:duel:receipt_success', {
-        player1, player2, txHash,
+        player1,
+        player2,
+        txHash,
         note: 'Receipt confirmed on-chain — not compensating, EventProcessor will handle DuelCreated',
       });
       // Stryker disable next-line ConditionalExpression: equivalent — with an absent callback the call throws into the log-only catch below, so the trust-chain skip is identical
       if (deps.onReceiptSuccess) {
         try {
           await deps.onReceiptSuccess(txHash);
-        }
-        // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-        catch (onErr) {
+        } catch (onErr) {
+          // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
           // Stryker disable next-line CallExpression: log line; removal alters no behavior
           logger.error('saga:on_receipt_success:failed', {
-            player1, player2, txHash, error: errorMsg(onErr),
+            player1,
+            player2,
+            txHash,
+            error: errorMsg(onErr),
           });
         }
       }
@@ -194,23 +210,28 @@ async function checkReceiptBeforeCompensate(
   } catch (receiptErr) {
     // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.error('saga:duel:receipt_unavailable', {
-      player1, player2, error: errorMsg(receiptErr),
+      player1,
+      player2,
+      error: errorMsg(receiptErr),
       note: 'RPC unreachable — NOT compensating (trust-chain). Reconciliation will resolve.',
     });
     try {
       // Stryker disable next-line OptionalChaining: equivalent — a bus-undefined crash is caught by the adjacent log-only catch, same trust-chain outcome
       deps.bus?.emit('CompensationEscalation', {
-        player: player1, error: 'receipt_check_failed_trust_chain',
-        step: 'createDuel_receipt_unavailable', txHash,
+        player: player1,
+        error: 'receipt_check_failed_trust_chain',
+        step: 'createDuel_receipt_unavailable',
+        txHash,
       });
       // Stryker disable next-line OptionalChaining: equivalent — a bus-undefined crash is caught by the adjacent log-only catch, same trust-chain outcome
       deps.bus?.emit('CompensationEscalation', {
-        player: player2, error: 'receipt_check_failed_trust_chain',
-        step: 'createDuel_receipt_unavailable', txHash,
+        player: player2,
+        error: 'receipt_check_failed_trust_chain',
+        step: 'createDuel_receipt_unavailable',
+        txHash,
       });
-    }
-    // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-    catch (busErr) {
+    } catch (busErr) {
+      // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.warn('saga:bus:escalation_failed', { error: errorMsg(busErr) });
     }
@@ -224,8 +245,10 @@ async function checkReceiptBeforeCompensate(
 export interface SagaDeps {
   readonly duelCreator: {
     createDuel(
-      p1: `0x${string}`, p2: `0x${string}`,
-      gameType: GameType, tierId: number,
+      p1: `0x${string}`,
+      p2: `0x${string}`,
+      gameType: GameType,
+      tierId: number,
     ): Promise<`0x${string}`>;
     readonly txHash?: `0x${string}`;
   };
@@ -239,7 +262,9 @@ export interface SagaDeps {
   readonly config?: { sagaTimeoutMs?: number };
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
   readonly onRequeuedTimeout?: (
-    player: `0x${string}`, tierId: number, gameType: GameType,
+    player: `0x${string}`,
+    tierId: number,
+    gameType: GameType,
   ) => Promise<void>;
   readonly fencingToken?: FencingToken;
   readonly redis?: Redis;
@@ -249,8 +274,8 @@ export interface SagaOptions {
   readonly eventKey?: string;
 }
 
-export { generateMatchEventKey, resetProcessedEventKeys } from './create-duel-saga-idempotency.js';
 export { clearDuelWithRetry, compensate } from './create-duel-compensate.js';
+export { generateMatchEventKey, resetProcessedEventKeys } from './create-duel-saga-idempotency.js';
 
 // ── Top-level saga ───────────────────────────────────────────────────
 
@@ -275,7 +300,8 @@ export async function createDuelSaga(
     } catch (redisErr) {
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.warn('saga:dedup:redis_error', {
-        eventKey: options.eventKey, error: errorMsg(redisErr),
+        eventKey: options.eventKey,
+        error: errorMsg(redisErr),
       });
       if (await isAlreadyProcessed(options.eventKey)) {
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
@@ -298,9 +324,15 @@ export async function createDuelSaga(
 
   const ctx: DuelSagaContext = {
     // Stryker disable next-line UnaryOperator: equivalent — the engine overwrites currentStep with the loop index before any read
-    currentStep: -1, status: 'running', data: {},
-    player1, player2, gameType, tierId,
-    eventKey: options?.eventKey, redis: deps.redis,
+    currentStep: -1,
+    status: 'running',
+    data: {},
+    player1,
+    player2,
+    gameType,
+    tierId,
+    eventKey: options?.eventKey,
+    redis: deps.redis,
   };
 
   try {
@@ -314,12 +346,14 @@ export async function createDuelSaga(
 
   // Remove eventKey from processed set so a retry can proceed
   if (options?.eventKey) {
-    try { await removeProcessed(options.eventKey, deps.redis); }
-    // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-    catch (removeErr) {
+    try {
+      await removeProcessed(options.eventKey, deps.redis);
+    } catch (removeErr) {
+      // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.warn('saga:dedup:remove_failed', {
-        eventKey: options.eventKey, error: errorMsg(removeErr),
+        eventKey: options.eventKey,
+        error: errorMsg(removeErr),
       });
     }
   }
@@ -328,11 +362,16 @@ export async function createDuelSaga(
   // Stryker disable next-line ConditionalExpression,BlockStatement: guards a log-only warn; flipping it changes telemetry only
   if (txHash) {
     // Stryker disable next-line CallExpression,LogicalOperator: log line and telemetry fallback; removal alters no behavior
-    logger.warn('saga:duel:timeout_possible_success', { player1, player2, txHash, error: ctx.error ?? 'unknown' });
+    logger.warn('saga:duel:timeout_possible_success', {
+      player1,
+      player2,
+      txHash,
+      error: ctx.error ?? 'unknown',
+    });
   }
 
   // Trust-chain: check receipt before compensating
-  if (txHash && await checkReceiptBeforeCompensate(txHash, player1, player2, deps)) {
+  if (txHash && (await checkReceiptBeforeCompensate(txHash, player1, player2, deps))) {
     return;
   }
 
@@ -343,7 +382,9 @@ export async function createDuelSaga(
   if (ctx._pastIrreversibleBoundary) {
     const sagaId = ctx.sagaId ?? `${player1}:${player2}`;
     logger.error('saga:irreversible_boundary_failure', {
-      player1, player2, error: ctx.error,
+      player1,
+      player2,
+      error: ctx.error,
       note: 'Post-resolve failure — skipping compensation, enqueuing DLQ',
     });
 
@@ -355,7 +396,9 @@ export async function createDuelSaga(
           status: 'failed-needs-manual',
           error: ctx.error ?? '',
         });
-      } catch { /* best-effort */ }
+      } catch {
+        /* best-effort */
+      }
     }
 
     // Enqueue to DLQ for manual resolution
@@ -370,7 +413,8 @@ export async function createDuelSaga(
       );
     } catch (dlqErr) {
       logger.error('saga:dlq:enqueue_failed', {
-        sagaId, error: errorMsg(dlqErr),
+        sagaId,
+        error: errorMsg(dlqErr),
         note: 'Irreversible failure — DLQ enqueue also failed',
       });
     }
@@ -401,6 +445,8 @@ export async function createDuelSaga(
         error: ctx.error ?? 'unknown',
         step: 'createDuel_failed',
       });
-    } catch { /* best-effort — bus errors must not propagate */ }
+    } catch {
+      /* best-effort — bus errors must not propagate */
+    }
   }
 }
