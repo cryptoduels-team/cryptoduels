@@ -10,33 +10,22 @@
 import { Effect } from 'effect';
 import { logger } from '../logger.js';
 
-export function effectLogInfo(
+type EffectLogMethod = (
   action: string,
   details?: Record<string, unknown>,
-): Effect.Effect<void> {
-  return Effect.void;
-}
+) => Effect.Effect<void>;
 
-export function effectLogWarn(
-  action: string,
-  details?: Record<string, unknown>,
-): Effect.Effect<void> {
-  return Effect.void;
-}
+export const effectLogInfo: EffectLogMethod = (action, details) =>
+  Effect.sync(() => logger.info(action, details));
 
-export function effectLogError(
-  action: string,
-  details?: Record<string, unknown>,
-): Effect.Effect<void> {
-  return Effect.void;
-}
+export const effectLogWarn: EffectLogMethod = (action, details) =>
+  Effect.sync(() => logger.warn(action, details));
 
-export function effectLogDebug(
-  action: string,
-  details?: Record<string, unknown>,
-): Effect.Effect<void> {
-  return Effect.void;
-}
+export const effectLogError: EffectLogMethod = (action, details) =>
+  Effect.sync(() => logger.error(action, details));
+
+export const effectLogDebug: EffectLogMethod = (action, details) =>
+  Effect.sync(() => logger.debug(action, details));
 
 export const effectLogger = {
   info: effectLogInfo,
