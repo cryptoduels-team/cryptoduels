@@ -23,7 +23,7 @@ import { makeCircuitBreaker } from '../../infra/effect-circuit-breaker.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { logger } from '../../logger.js';
-import { compensate as sagaCompensate } from './create-duel-compensate.js';
+import { checkReceiptBeforeCompensate, compensate as sagaCompensate } from './create-duel-compensate.js';
 import {
   errorMsg,
   isAlreadyProcessed,
@@ -163,82 +163,7 @@ function createOnReceiptSuccessStep(
   };
 }
 
-// ── Receipt-check helper (extracted from original monolith) ──────────
-
-/**
- * Check on-chain tx receipt before compensating.
- * Returns true if compensation should be skipped (trust-chain).
- */
-async function checkReceiptBeforeCompensate(
-  txHash: `0x${string}`,
-  player1: `0x${string}`,
-  player2: `0x${string}`,
-  deps: SagaDeps,
-): Promise<boolean> {
-  if (!txHash || !deps.receiptCheck) return false;
-
-  // Stryker disable next-line CallExpression,BooleanLiteral: log line and telemetry flags; removal alters no behavior
-  logger.info('saga:receipt-check', { hasTxHash: true, txHash, hasReceiptCheck: true });
-
-  try {
-    const result = await deps.receiptCheck(txHash);
-    if (result?.status === 'success') {
-      // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.info('saga:duel:receipt_success', {
-        player1,
-        player2,
-        txHash,
-        note: 'Receipt confirmed on-chain — not compensating, EventProcessor will handle DuelCreated',
-      });
-      // Stryker disable next-line ConditionalExpression: equivalent — with an absent callback the call throws into the log-only catch below, so the trust-chain skip is identical
-      if (deps.onReceiptSuccess) {
-        try {
-          await deps.onReceiptSuccess(txHash);
-        } catch (onErr) {
-          // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-          // Stryker disable next-line CallExpression: log line; removal alters no behavior
-          logger.error('saga:on_receipt_success:failed', {
-            player1,
-            player2,
-            txHash,
-            error: errorMsg(onErr),
-          });
-        }
-      }
-      return true;
-    }
-  } catch (receiptErr) {
-    // Stryker disable next-line CallExpression: log line; removal alters no behavior
-    logger.error('saga:duel:receipt_unavailable', {
-      player1,
-      player2,
-      error: errorMsg(receiptErr),
-      note: 'RPC unreachable — NOT compensating (trust-chain). Reconciliation will resolve.',
-    });
-    try {
-      // Stryker disable next-line OptionalChaining: equivalent — a bus-undefined crash is caught by the adjacent log-only catch, same trust-chain outcome
-      deps.bus?.emit('CompensationEscalation', {
-        player: player1,
-        error: 'receipt_check_failed_trust_chain',
-        step: 'createDuel_receipt_unavailable',
-        txHash,
-      });
-      // Stryker disable next-line OptionalChaining: equivalent — a bus-undefined crash is caught by the adjacent log-only catch, same trust-chain outcome
-      deps.bus?.emit('CompensationEscalation', {
-        player: player2,
-        error: 'receipt_check_failed_trust_chain',
-        step: 'createDuel_receipt_unavailable',
-        txHash,
-      });
-    } catch (busErr) {
-      // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-      // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.warn('saga:bus:escalation_failed', { error: errorMsg(busErr) });
-    }
-    return true;
-  }
-  return false;
-}
+// ── Receipt-check helper (extracted to create-duel-compensate.ts) ────
 
 // ── SagaDeps interface ───────────────────────────────────────────────
 

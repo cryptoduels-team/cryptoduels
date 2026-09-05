@@ -10,7 +10,7 @@
  *
  * @module effect-retry
  */
-import { Data, Duration, Effect, Exit, Fiber, Schedule } from 'effect';
+import { Data, Duration, Effect, Fiber, Schedule } from 'effect';
 import { isRetryableError } from './error-classification.js';
 
 // ── Typed errors ──────────────────────────────────────────────────────
@@ -26,7 +26,6 @@ export interface EffectRetryOptions {
   readonly maxRetries?: number;
   readonly baseDelayMs?: number;
   readonly maxDelayMs?: number;
-  readonly action?: string;
   readonly shouldRetry?: (error: unknown, attempt?: number) => boolean;
 }
 
@@ -84,6 +83,11 @@ export function withEffectRetry<A>(
     ),
   );
 
+  // Fork+join (not direct Effect.return): tests use vi.useFakeTimers() and call
+  // vi.advanceTimersByTimeAsync() BEFORE Effect.runPromise(). If we returned
+  // retryEffect directly, no setTimeout would be scheduled yet when timers
+  // advance, so retries would never fire. Eager fork ensures the Effect's
+  // internal Schedule timers are registered before the test advances fake time.
   const fiber = Effect.runFork(retryEffect as never);
   return Fiber.join(fiber) as Effect.Effect<A, unknown>;
 }
