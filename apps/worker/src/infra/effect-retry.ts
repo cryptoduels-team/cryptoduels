@@ -82,7 +82,9 @@ export function withEffectRetry<A>(
     // Per-attempt observability: the hand-rolled withRetry warned on every
     // retry; silent retries on the receipt path would hide degradation.
     Effect.tapError((error) =>
+      // Stryker disable next-line BlockStatement,CallExpression: log-only — removal alters no behavior
       Effect.sync(() => {
+        // Stryker disable next-line CallExpression,ConditionalExpression: log-only — removal alters no behavior
         logger.warn('effect_retry:attempt_failed', {
           error: error instanceof Error ? error.message : String(error),
         });
