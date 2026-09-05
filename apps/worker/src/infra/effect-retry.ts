@@ -1,15 +1,16 @@
 /**
  * Effect-based retry utility — replaces hand-rolled withRetry for saga consumers.
  *
- * Uses Effect.retry with Schedule for exponential backoff.
+ * Uses Effect retry with Schedule for exponential backoff.
  * Uses isRetryableError from error-classification.ts as the sole classification point (G4-3).
  *
  * Design: plain functions + Effect.Schedule (no Layer/Service — ADR 0009).
  * Consumers receive RetryExhaustedError on exhaustion with attempt metadata.
+ * Non-retryable errors pass through unchanged (no wrapping).
  *
  * @module effect-retry
  */
-import { Data, Duration, Effect, Schedule } from 'effect';
+import { Data, Duration, Effect, Exit, Fiber, Schedule } from 'effect';
 import { isRetryableError } from './error-classification.js';
 
 // ── Typed errors ──────────────────────────────────────────────────────
@@ -32,26 +33,22 @@ const DEFAULT_MAX_RETRIES = 3;
 const DEFAULT_BASE_DELAY_MS = 200;
 const DEFAULT_MAX_DELAY_MS = 10_000;
 
-// ── Schedule builder ──────────────────────────────────────────────────
-
-function buildRetrySchedule(maxRetries: number, baseDelayMs: number): Schedule.Schedule<unknown> {
-  return Schedule.exponential(Duration.millis(baseDelayMs)).pipe(
-    Schedule.upTo({ times: maxRetries }),
-  );
-}
-
 // ── Public API ────────────────────────────────────────────────────────
 
 /**
  * Execute an Effect with retry on transient failures.
  *
  * Retries only errors where isRetryableError returns true (G4-3).
- * Non-retryable errors (reverts, nonce, auth) fail immediately.
+ * Non-retryable errors (reverts, nonce, auth) fail immediately without wrapping.
+ * Exhaustion produces RetryExhaustedError with attempt metadata.
+ * Eagerly starts via Effect.runFork (fake-timer compatible).
  *
  * @example
- * const result = yield* withEffectRetry(
- *   Effect.tryPromise({ try: () => rpcCall(), catch: identity }),
- *   { maxRetries: 3, baseDelayMs: 200 }
+ * const result = await Effect.runPromise(
+ *   withEffectRetry(
+ *     Effect.tryPromise({ try: () => rpcCall(), catch: identity }),
+ *     { maxRetries: 3, baseDelayMs: 200 }
+ *   )
  * );
  */
 export function withEffectRetry<A>(
@@ -61,10 +58,30 @@ export function withEffectRetry<A>(
   const {
     maxRetries = DEFAULT_MAX_RETRIES,
     baseDelayMs = DEFAULT_BASE_DELAY_MS,
+    maxDelayMs = DEFAULT_MAX_DELAY_MS,
   } = options;
 
-  // GREEN: implement retry logic using Effect.retry with Schedule
-  // GREEN: use isRetryableError as the while predicate
-  // GREEN: on exhaustion, map to RetryExhaustedError with attempt count
-  return effect;
+  const schedule = Schedule.exponential(Duration.millis(baseDelayMs)).pipe(
+    Schedule.upTo({ times: maxRetries }),
+    Schedule.modifyDelay(({ duration }) =>
+      Effect.succeed(
+        Duration.min(
+          Duration.millis(Math.round(Duration.toMillis(duration) * (0.5 + Math.random() * 0.5))),
+          Duration.millis(maxDelayMs),
+        )
+      )
+    ),
+  );
+
+  const retryEffect: Effect.Effect<A, unknown> = effect.pipe(
+    Effect.retry({ while: isRetryableError, schedule }),
+    Effect.catchIf(
+      (error: unknown) => isRetryableError(error),
+      (lastError) =>
+        Effect.fail(new RetryExhaustedError({ attempts: maxRetries + 1, lastError }) as never)
+    ),
+  );
+
+  const fiber = Effect.runFork(retryEffect as never);
+  return Fiber.join(fiber) as Effect.Effect<A, unknown>;
 }

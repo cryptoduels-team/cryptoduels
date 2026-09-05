@@ -10,8 +10,6 @@
 import { Cause, Data, Duration, Effect, Ref, Schedule } from 'effect';
 import type { PublicClient } from 'viem';
 import { isRetryableError } from './error-classification.js';
-import { CircuitOpenError, type CircuitBreakerOptions } from './circuit-breaker.js';
-import type { RetryOptions } from './retry.js';
 import { logger } from '../logger.js';
 
 // ── Typed errors ─────────────────────────────────────────────────────
@@ -22,17 +20,10 @@ export class RpcTimeoutError extends Data.TaggedError('RpcTimeoutError')<{
   readonly cause?: string;
 }> {}
 
-export class RpcCircuitOpenError extends CircuitOpenError {
-  readonly _tag = 'RpcCircuitOpenError' as const;
+export class RpcCircuitOpenError extends Data.TaggedError('RpcCircuitOpenError')<{
   readonly method: string;
   readonly attempts: number;
-
-  constructor({ method, attempts }: { readonly method: string; readonly attempts: number }) {
-    super('ronin-rpc');
-    this.method = method;
-    this.attempts = attempts;
-  }
-}
+}> {}
 
 // ── Circuit breaker state ────────────────────────────────────────────
 
@@ -44,11 +35,23 @@ interface CBState {
   nextAttemptAt: number;
 }
 
-// ── Options (legacy NESTED shape + timeoutMs) ────────────────────────
+// ── Options (local shapes — no imports from bridge files) ────────────
+
+interface LocalCircuitBreakerOptions {
+  readonly failureThreshold?: number;
+  readonly resetTimeoutMs?: number;
+  readonly halfOpenMax?: number;
+}
+
+interface LocalRetryOptions {
+  readonly maxRetries?: number;
+  readonly baseDelayMs?: number;
+  readonly maxDelayMs?: number;
+}
 
 export interface ResilientRpcOptions {
-  readonly circuitBreaker?: Partial<CircuitBreakerOptions>;
-  readonly retry?: Partial<RetryOptions>;
+  readonly circuitBreaker?: LocalCircuitBreakerOptions;
+  readonly retry?: LocalRetryOptions;
   readonly timeoutMs?: number;
 }
 

@@ -7,7 +7,7 @@
  *            When failures >= threshold → transition to OPEN.
  * OPEN:      All calls fail-fast with CircuitOpenFailure (no fn called).
  *            After cooldownMs → transition to HALF_OPEN.
- * HALF_OPEN: Allow one probe call.
+ * HALF_OPEN: Allow probe calls up to halfOpenMax.
  *            If probe succeeds → CLOSED. If probe fails → OPEN.
  *
  * Design: plain functions + Effect.Ref (no Layer/Service — ADR 0009).
@@ -25,6 +25,8 @@ export interface CircuitBreakerConfig {
   readonly name: string;
   readonly threshold: number;
   readonly cooldownMs: number;
+  readonly halfOpenMax?: number;
+  readonly isFailure?: (error: unknown) => boolean;
 }
 
 // ── Typed errors ──────────────────────────────────────────────────────
@@ -38,8 +40,16 @@ export class CircuitOpenFailure extends Data.TaggedError('CircuitOpenFailure')<{
 interface CBInternalState {
   readonly state: EffectCircuitState;
   readonly failureCount: number;
+  readonly probeCount: number;
   readonly nextAttemptAt: number;
 }
+
+const INITIAL_STATE: CBInternalState = {
+  state: 'closed',
+  failureCount: 0,
+  probeCount: 0,
+  nextAttemptAt: 0,
+};
 
 // ── Public API ────────────────────────────────────────────────────────
 
@@ -62,31 +72,79 @@ export interface EffectCircuitBreaker {
  * const result = yield* cb.run(Effect.tryPromise({ try: () => doRpc(), catch: identity }));
  */
 export function makeCircuitBreaker(config: CircuitBreakerConfig): EffectCircuitBreaker {
-  const ref = Ref.makeUnsafe<CBInternalState>({
-    state: 'closed',
-    failureCount: 0,
-    nextAttemptAt: 0,
-  });
+  const halfOpenMax = config.halfOpenMax ?? 1;
+  const isFailure = config.isFailure ?? (() => true);
 
-  // GREEN: auto-transition logic, threshold check, fail-fast, half-open probe gating
+  const ref = Ref.makeUnsafe<CBInternalState>(INITIAL_STATE);
+
+  function autoTransition(s: CBInternalState): CBInternalState {
+    if (s.state === 'open' && Date.now() >= s.nextAttemptAt) {
+      return { state: 'half-open', failureCount: 0, probeCount: 0, nextAttemptAt: s.nextAttemptAt };
+    }
+    return s;
+  }
+
+  function onSuccess(): void {
+    Effect.runSync(Ref.update(ref, (s) => {
+      if (s.state === 'half-open') {
+        return { state: 'closed' as EffectCircuitState, failureCount: 0, probeCount: 0, nextAttemptAt: 0 };
+      }
+      return { ...s, failureCount: 0 };
+    }));
+  }
+
+  function onFailure(): void {
+    Effect.runSync(Ref.update(ref, (s) => {
+      const afterTransition = autoTransition(s);
+      if (afterTransition.state === 'half-open') {
+        return { state: 'open' as EffectCircuitState, failureCount: 0, probeCount: 0, nextAttemptAt: Date.now() + config.cooldownMs };
+      }
+      const newFailures = afterTransition.failureCount + 1;
+      if (afterTransition.state === 'closed' && newFailures >= config.threshold) {
+        return { state: 'open' as EffectCircuitState, failureCount: 0, probeCount: 0, nextAttemptAt: Date.now() + config.cooldownMs };
+      }
+      return { ...afterTransition, failureCount: newFailures };
+    }));
+  }
+
   const run: EffectCircuitBreaker['run'] = (effect) =>
     Effect.gen(function* () {
-      // GREEN: read state, auto-transition OPEN→HALF_OPEN if cooldown elapsed
-      // GREEN: if OPEN → yield* Effect.fail(new CircuitOpenFailure({ name: config.name }))
-      // GREEN: if HALF_OPEN with probe slot available → proceed
-      // GREEN: on success → reset failure count, close if was half-open
-      // GREEN: on failure → increment failures, maybe open
-      return yield* effect;
+      const current = yield* Ref.get(ref);
+      const afterTransition = autoTransition(current);
+
+      if (afterTransition.state === 'open') {
+        return yield* Effect.fail(new CircuitOpenFailure({ name: config.name }));
+      }
+
+      if (afterTransition.state === 'half-open' && afterTransition.probeCount >= halfOpenMax) {
+        return yield* Effect.fail(new CircuitOpenFailure({ name: config.name }));
+      }
+
+      if (afterTransition.state === 'half-open') {
+        yield* Ref.update(ref, (s) => ({ ...autoTransition(s), probeCount: autoTransition(s).probeCount + 1 }));
+      }
+
+      const result = yield* effect.pipe(
+        Effect.catch((error) => {
+          if (isFailure(error)) {
+            onFailure();
+          }
+          return Effect.fail(error);
+        }),
+      );
+
+      onSuccess();
+      return result;
     });
 
   const reset: EffectCircuitBreaker['reset'] = Effect.sync(() => {
-    // GREEN: set state to closed, failureCount to 0, nextAttemptAt to 0
+    Effect.runSync(Ref.set(ref, INITIAL_STATE));
   });
 
   const getState: EffectCircuitBreaker['state'] = Effect.gen(function* () {
-    // GREEN: read ref, auto-transition OPEN→HALF_OPEN if cooldown elapsed
     const s = yield* Ref.get(ref);
-    return s.state;
+    const afterTransition = autoTransition(s);
+    return afterTransition.state;
   });
 
   return { run, reset, state: getState };
