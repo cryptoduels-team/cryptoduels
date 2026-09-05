@@ -33,6 +33,10 @@ export interface CircuitBreakerConfig {
 
 export class CircuitOpenFailure extends Data.TaggedError('CircuitOpenFailure')<{
   readonly name: string;
+  // Message is required: the saga stores err.message in ctx.error and the D4.2
+  // catch-all only escalates when ctx.error is truthy — an empty message would
+  // silently drop the CompensationEscalation alert when the circuit trips.
+  readonly message: string;
 }> {}
 
 // ── Internal state ────────────────────────────────────────────────────
@@ -85,26 +89,45 @@ export function makeCircuitBreaker(config: CircuitBreakerConfig): EffectCircuitB
   }
 
   function onSuccess(): void {
-    Effect.runSync(Ref.update(ref, (s) => {
-      if (s.state === 'half-open') {
-        return { state: 'closed' as EffectCircuitState, failureCount: 0, probeCount: 0, nextAttemptAt: 0 };
-      }
-      return { ...s, failureCount: 0 };
-    }));
+    Effect.runSync(
+      Ref.update(ref, (s) => {
+        if (s.state === 'half-open') {
+          return {
+            state: 'closed' as EffectCircuitState,
+            failureCount: 0,
+            probeCount: 0,
+            nextAttemptAt: 0,
+          };
+        }
+        return { ...s, failureCount: 0 };
+      }),
+    );
   }
 
   function onFailure(): void {
-    Effect.runSync(Ref.update(ref, (s) => {
-      const afterTransition = autoTransition(s);
-      if (afterTransition.state === 'half-open') {
-        return { state: 'open' as EffectCircuitState, failureCount: 0, probeCount: 0, nextAttemptAt: Date.now() + config.cooldownMs };
-      }
-      const newFailures = afterTransition.failureCount + 1;
-      if (afterTransition.state === 'closed' && newFailures >= config.threshold) {
-        return { state: 'open' as EffectCircuitState, failureCount: 0, probeCount: 0, nextAttemptAt: Date.now() + config.cooldownMs };
-      }
-      return { ...afterTransition, failureCount: newFailures };
-    }));
+    Effect.runSync(
+      Ref.update(ref, (s) => {
+        const afterTransition = autoTransition(s);
+        if (afterTransition.state === 'half-open') {
+          return {
+            state: 'open' as EffectCircuitState,
+            failureCount: 0,
+            probeCount: 0,
+            nextAttemptAt: Date.now() + config.cooldownMs,
+          };
+        }
+        const newFailures = afterTransition.failureCount + 1;
+        if (afterTransition.state === 'closed' && newFailures >= config.threshold) {
+          return {
+            state: 'open' as EffectCircuitState,
+            failureCount: 0,
+            probeCount: 0,
+            nextAttemptAt: Date.now() + config.cooldownMs,
+          };
+        }
+        return { ...afterTransition, failureCount: newFailures };
+      }),
+    );
   }
 
   const run: EffectCircuitBreaker['run'] = (effect) =>
@@ -113,15 +136,28 @@ export function makeCircuitBreaker(config: CircuitBreakerConfig): EffectCircuitB
       const afterTransition = autoTransition(current);
 
       if (afterTransition.state === 'open') {
-        return yield* Effect.fail(new CircuitOpenFailure({ name: config.name }));
+        return yield* Effect.fail(
+          new CircuitOpenFailure({
+            name: config.name,
+            message: `circuit ${config.name} open — fail-fast after ${config.threshold} consecutive failures`,
+          }),
+        );
       }
 
       if (afterTransition.state === 'half-open' && afterTransition.probeCount >= halfOpenMax) {
-        return yield* Effect.fail(new CircuitOpenFailure({ name: config.name }));
+        return yield* Effect.fail(
+          new CircuitOpenFailure({
+            name: config.name,
+            message: `circuit ${config.name} half-open probe limit (${halfOpenMax}) reached`,
+          }),
+        );
       }
 
       if (afterTransition.state === 'half-open') {
-        yield* Ref.update(ref, (s) => ({ ...autoTransition(s), probeCount: autoTransition(s).probeCount + 1 }));
+        yield* Ref.update(ref, (s) => ({
+          ...autoTransition(s),
+          probeCount: autoTransition(s).probeCount + 1,
+        }));
       }
 
       const result = yield* effect.pipe(
