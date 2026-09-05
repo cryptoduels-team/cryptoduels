@@ -235,10 +235,7 @@ export function sendOperatorTransaction(
       > => {
         const err = Cause.squash(cause);
         if (isDeterministicRevert(err)) {
-          const revertData =
-            err instanceof Error && err.message.includes('execution reverted')
-              ? ('0x08c379a0' as `0x${string}`)
-              : ('0x' as `0x${string}`);
+          const revertData = extractRevertData(err);
           return Effect.fail(new OperatorDeterministicRevertError({ method, revertData }));
         }
         if (

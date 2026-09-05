@@ -64,7 +64,9 @@ export class VolumeCap {
         COUNTER_KEY,
         withJitter(TTL_SECONDS),
       )) as number;
-    } catch {
+    } catch (err) {
+      // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
+      logger.warn('volume_cap:redis_eval_failed', { error: String(err) });
       count = this.incrementMemoryFallback();
     }
 

@@ -13,7 +13,7 @@
  */
 
 import type { BalanceStatus, BalanceTier } from '@cryptoduels/shared/src/types/watchdog.js';
-import { Duration, Effect } from 'effect';
+import { Cause, Duration, Effect } from 'effect';
 import { type PublicClient, parseEther } from 'viem';
 import { logger } from '../logger.js';
 import {
@@ -105,7 +105,11 @@ export class OperatorBalanceMonitor {
         Effect.timeout(Duration.millis(5_000)),
       );
 
-      operatorWei = await Effect.runPromise(piped as Effect.Effect<bigint, never>);
+      const result = await Effect.runPromiseExit(piped);
+      if (result._tag === 'Failure') {
+        throw Cause.squash(result.cause);
+      }
+      operatorWei = result.value;
     } catch (err) {
       // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
       logger.error('balance:check_failed', {
