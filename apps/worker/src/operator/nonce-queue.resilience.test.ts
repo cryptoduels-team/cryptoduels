@@ -52,9 +52,7 @@ describe('D1 — sync() getTransactionCount retry', () => {
 
   it('throws after max retries exhausted', async () => {
     const client = createMockPublicClient();
-    client.getTransactionCount = vi.fn().mockRejectedValue(
-      new Error('ECONNRESET'),
-    );
+    client.getTransactionCount = vi.fn().mockRejectedValue(new Error('ECONNRESET'));
 
     const queue = new NonceQueue(client, OPERATOR);
 
@@ -111,9 +109,7 @@ describe('D2 — sync() timeout', () => {
 describe('D3 — structured logging on sync errors', () => {
   it('logs structured JSON on sync failure instead of swallowing', async () => {
     const client = createMockPublicClient();
-    client.getTransactionCount = vi.fn().mockRejectedValue(
-      new Error('RPC timeout'),
-    );
+    client.getTransactionCount = vi.fn().mockRejectedValue(new Error('RPC timeout'));
 
     const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 

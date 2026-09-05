@@ -11,11 +11,10 @@
  * - Tier transitions: callback fires with correct prev/new, idempotency
  */
 
-import type { BalanceTier } from '@cryptoduels/shared/src/types/watchdog.js';
 import { type PublicClient, parseEther } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '../logger.js';
-import { OperatorBalanceMonitor } from './balance-monitor.js';
+import { type BalanceTierChangeCallback, OperatorBalanceMonitor } from './balance-monitor.js';
 
 const OPERATOR = '0x0000000000000000000000000000000000000001' as const;
 
@@ -28,15 +27,14 @@ function createMockClient(initialBalance: bigint): PublicClient {
 describe('Mutation hardening: balance-monitor', () => {
   let monitor: OperatorBalanceMonitor;
   let client: PublicClient;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let onTierChange: any;
+  let onTierChange: BalanceTierChangeCallback;
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.spyOn(logger, 'info').mockImplementation(() => {});
     vi.spyOn(logger, 'warn').mockImplementation(() => {});
     vi.spyOn(logger, 'error').mockImplementation(() => {});
-    onTierChange = vi.fn();
+    onTierChange = vi.fn() as unknown as BalanceTierChangeCallback;
   });
 
   afterEach(async () => {
@@ -184,9 +182,12 @@ describe('Mutation hardening: balance-monitor', () => {
       expect(result.tier).toBe('HEALTHY');
       expect(result.matchmakingPaused).toBe(false);
       // Verify error is logged in catch block
-      expect(logger.error).toHaveBeenCalledWith('balance:check_failed', expect.objectContaining({
-        error: expect.any(String),
-      }));
+      expect(logger.error).toHaveBeenCalledWith(
+        'balance:check_failed',
+        expect.objectContaining({
+          error: expect.any(String),
+        }),
+      );
     });
 
     it('RPC failure after committing EMERGENCY: matchmakingPaused is true', async () => {
@@ -314,7 +315,10 @@ describe('Mutation hardening: balance-monitor', () => {
       await monitor.check(); // consecutive=2 → fire
 
       expect(onTierChange).toHaveBeenCalledWith('WARNING', 'HEALTHY');
-      expect(logger.info).toHaveBeenCalledWith('balance:tier_change', { from: 'HEALTHY', to: 'WARNING' });
+      expect(logger.info).toHaveBeenCalledWith('balance:tier_change', {
+        from: 'HEALTHY',
+        to: 'WARNING',
+      });
     });
 
     it('HEALTHY → CRITICAL fires with correct prev/new', async () => {
@@ -355,9 +359,12 @@ describe('Mutation hardening: balance-monitor', () => {
       await monitor.check(); // fires
       expect(onTierChange).toHaveBeenCalledTimes(1);
       // Verify EMERGENCY warning is logged
-      expect(logger.warn).toHaveBeenCalledWith('balance:emergency', expect.objectContaining({
-        balanceWei: expect.any(String),
-      }));
+      expect(logger.warn).toHaveBeenCalledWith(
+        'balance:emergency',
+        expect.objectContaining({
+          balanceWei: expect.any(String),
+        }),
+      );
 
       // Stay at EMERGENCY — no re-fire
       await monitor.check();

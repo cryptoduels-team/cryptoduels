@@ -13,7 +13,7 @@
  */
 
 import { Effect } from 'effect';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { sendOperatorTransaction as clientSend } from './clients.js';
 
 function asSendEffect(
@@ -32,9 +32,7 @@ describe('B1 — sendOperatorTransaction routes through effect seam', () => {
     // maps to the seam's typed error — fail-fast, no retries.
     // RED (HOY): the clients stub throws NotYetImplemented.
     // GREEN: wrapper delegates to the seam and the typed error surfaces.
-    const deterministicRevert = Effect.fail(
-      new Error('execution reverted: DUEL_ALREADY_EXISTS'),
-    );
+    const deterministicRevert = Effect.fail(new Error('execution reverted: DUEL_ALREADY_EXISTS'));
     const effect = clientSend(asSendEffect(deterministicRevert), 'createDuel') as Effect.Effect<
       `0x${string}`,
       unknown

@@ -11,7 +11,7 @@
  *
  * @module effect-operator-resilience
  */
-import { Cause, Data, Duration, Effect, Ref, Schedule } from 'effect';
+import { Cause, Data, Duration, Effect, Schedule } from 'effect';
 import { parseGwei } from 'viem';
 import { logger } from '../logger.js';
 import { enforceGasCaps, type GasParams } from './rbf.js';
@@ -36,7 +36,9 @@ export class OperatorTimeoutError extends Data.TaggedError('OperatorTimeoutError
   readonly attempts: number;
 }> {}
 
-export class OperatorDeterministicRevertError extends Data.TaggedError('OperatorDeterministicRevertError')<{
+export class OperatorDeterministicRevertError extends Data.TaggedError(
+  'OperatorDeterministicRevertError',
+)<{
   readonly method: string;
   readonly revertData: `0x${string}`;
 }> {}
@@ -52,7 +54,11 @@ export const DEFAULT_OPERATOR_TIMEOUT_MS = 15_000;
 
 // ── Error classification ────────────────────────────────────────────
 
-const DETERMINISTIC_PATTERNS = ['execution reverted', 'call revert exception', 'insufficient funds'];
+const DETERMINISTIC_PATTERNS = [
+  'execution reverted',
+  'call revert exception',
+  'insufficient funds',
+];
 
 export function isDeterministicRevert(error: unknown): boolean {
   if (error instanceof Error) {
@@ -64,9 +70,16 @@ export function isDeterministicRevert(error: unknown): boolean {
 }
 
 const TRANSIENT_PATTERNS = [
-  'ECONNRESET', 'ETIMEDOUT', 'ECONNREFUSED', 'rate limit',
-  'nonce too low', 'replacement underpriced', '-32005', '-32009',
-  'timeout', 'socket hang up',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'ECONNREFUSED',
+  'rate limit',
+  'nonce too low',
+  'replacement underpriced',
+  '-32005',
+  '-32009',
+  'timeout',
+  'socket hang up',
 ];
 
 export function isTransientOperatorError(error: unknown): boolean {
@@ -127,9 +140,10 @@ export function enforceOperatorGasCaps(params: GasParams): GasParams {
   const capped = enforceGasCaps(params);
   return {
     ...capped,
-    maxPriorityFeePerGas: capped.maxPriorityFeePerGas < GAS_FLOOR_PRIORITY_FEE
-      ? GAS_FLOOR_PRIORITY_FEE
-      : capped.maxPriorityFeePerGas,
+    maxPriorityFeePerGas:
+      capped.maxPriorityFeePerGas < GAS_FLOOR_PRIORITY_FEE
+        ? GAS_FLOOR_PRIORITY_FEE
+        : capped.maxPriorityFeePerGas,
   };
 }
 
@@ -169,7 +183,8 @@ export function simulatePreSend<T>(
     Effect.catchCause((cause) => {
       const err = Cause.squash(cause);
       const msg = err instanceof Error ? err.message : String(err);
-      const isRevert = msg.includes('execution reverted') ||
+      const isRevert =
+        msg.includes('execution reverted') ||
         msg.includes('call revert exception') ||
         (err instanceof Error && err.name === 'ContractFunctionExecutionError');
       if (isRevert) {
@@ -192,7 +207,10 @@ export function simulatePreSend<T>(
 export function sendOperatorTransaction(
   sendEffect: Effect.Effect<`0x${string}`, unknown>,
   method: string,
-): Effect.Effect<`0x${string}`, OperatorTransientRpcError | OperatorDeterministicRevertError | OperatorTimeoutError | unknown> {
+): Effect.Effect<
+  `0x${string}`,
+  OperatorTransientRpcError | OperatorDeterministicRevertError | OperatorTimeoutError | unknown
+> {
   return sendEffect.pipe(
     Effect.tapError((err) =>
       Effect.sync(() => {
@@ -202,26 +220,48 @@ export function sendOperatorTransaction(
     ),
     Effect.retry({
       while: (err: unknown) => isTransientOperatorError(err),
-      schedule: buildOperatorRetrySchedule(DEFAULT_OPERATOR_RETRY_MAX, DEFAULT_OPERATOR_RETRY_BASE_MS, DEFAULT_OPERATOR_RETRY_MAX_MS),
+      schedule: buildOperatorRetrySchedule(
+        DEFAULT_OPERATOR_RETRY_MAX,
+        DEFAULT_OPERATOR_RETRY_BASE_MS,
+        DEFAULT_OPERATOR_RETRY_MAX_MS,
+      ),
     }),
-    Effect.catchCause((cause): Effect.Effect<`0x${string}`, OperatorTransientRpcError | OperatorDeterministicRevertError | OperatorTimeoutError> => {
-      const err = Cause.squash(cause);
-      if (isDeterministicRevert(err)) {
-        const revertData = (err instanceof Error && err.message.includes('execution reverted'))
-          ? ('0x08c379a0' as `0x${string}`)
-          : ('0x' as `0x${string}`);
-        return Effect.fail(new OperatorDeterministicRevertError({ method, revertData }));
-      }
-      if (
-        typeof err === 'object' &&
-        err !== null &&
-        (err as { _tag?: unknown })._tag === 'TimeoutError'
-      ) {
-        return Effect.fail(new OperatorTimeoutError({ method, timeoutMs: DEFAULT_OPERATOR_TIMEOUT_MS, attempts: DEFAULT_OPERATOR_RETRY_MAX }));
-      }
-      return Effect.fail(
-        new OperatorTransientRpcError({ method, cause: String(err), attempts: DEFAULT_OPERATOR_RETRY_MAX }),
-      );
-    }),
+    Effect.catchCause(
+      (
+        cause,
+      ): Effect.Effect<
+        `0x${string}`,
+        OperatorTransientRpcError | OperatorDeterministicRevertError | OperatorTimeoutError
+      > => {
+        const err = Cause.squash(cause);
+        if (isDeterministicRevert(err)) {
+          const revertData =
+            err instanceof Error && err.message.includes('execution reverted')
+              ? ('0x08c379a0' as `0x${string}`)
+              : ('0x' as `0x${string}`);
+          return Effect.fail(new OperatorDeterministicRevertError({ method, revertData }));
+        }
+        if (
+          typeof err === 'object' &&
+          err !== null &&
+          (err as { _tag?: unknown })._tag === 'TimeoutError'
+        ) {
+          return Effect.fail(
+            new OperatorTimeoutError({
+              method,
+              timeoutMs: DEFAULT_OPERATOR_TIMEOUT_MS,
+              attempts: DEFAULT_OPERATOR_RETRY_MAX,
+            }),
+          );
+        }
+        return Effect.fail(
+          new OperatorTransientRpcError({
+            method,
+            cause: String(err),
+            attempts: DEFAULT_OPERATOR_RETRY_MAX,
+          }),
+        );
+      },
+    ),
   );
 }

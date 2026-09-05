@@ -109,12 +109,7 @@ describe('Mutation hardening: effect-operator-resilience', () => {
       const sendEffect = (r: unknown): Effect.Effect<`0x${string}`, unknown> =>
         Effect.tryPromise({ try: async () => (await sendFn(r)) as `0x${string}`, catch: (e) => e });
 
-      const program = simulatePreSend(
-        simulationRevert,
-        sendEffect,
-        'createDuel',
-        VAULT,
-      );
+      const program = simulatePreSend(simulationRevert, sendEffect, 'createDuel', VAULT);
 
       const exit = await Effect.runPromiseExit(program);
       expect(exit._tag).toBe('Failure');
@@ -135,12 +130,7 @@ describe('Mutation hardening: effect-operator-resilience', () => {
       const sendEffect = (r: unknown): Effect.Effect<`0x${string}`, unknown> =>
         Effect.tryPromise({ try: async () => (await sendFn(r)) as `0x${string}`, catch: (e) => e });
 
-      const program = simulatePreSend(
-        Effect.fail(nonRevertError),
-        sendEffect,
-        'createDuel',
-        VAULT,
-      );
+      const program = simulatePreSend(Effect.fail(nonRevertError), sendEffect, 'createDuel', VAULT);
 
       const exit = await Effect.runPromiseExit(program);
       // Should fail but NOT as OperatorSimulationError
@@ -162,12 +152,7 @@ describe('Mutation hardening: effect-operator-resilience', () => {
       const sendEffect = (r: unknown): Effect.Effect<`0x${string}`, unknown> =>
         Effect.tryPromise({ try: async () => (await sendFn(r)) as `0x${string}`, catch: (e) => e });
 
-      const program = simulatePreSend(
-        Effect.fail(revertErr),
-        sendEffect,
-        'createDuel',
-        VAULT,
-      );
+      const program = simulatePreSend(Effect.fail(revertErr), sendEffect, 'createDuel', VAULT);
 
       const exit = await Effect.runPromiseExit(program);
       expect(exit._tag).toBe('Failure');
@@ -190,12 +175,7 @@ describe('Mutation hardening: effect-operator-resilience', () => {
       const sendEffect = (r: unknown): Effect.Effect<`0x${string}`, unknown> =>
         Effect.tryPromise({ try: async () => (await sendFn(r)) as `0x${string}`, catch: (e) => e });
 
-      const program = simulatePreSend(
-        Effect.fail(revertErr),
-        sendEffect,
-        'createDuel',
-        VAULT,
-      );
+      const program = simulatePreSend(Effect.fail(revertErr), sendEffect, 'createDuel', VAULT);
 
       const exit = await Effect.runPromiseExit(program);
       expect(exit._tag).toBe('Failure');
@@ -233,7 +213,10 @@ describe('Mutation hardening: effect-operator-resilience', () => {
 
     it('success passes through without wrapping', async () => {
       const result = await Effect.runPromise(
-        withOperatorTimeout(Effect.succeed('0xhash'), 5000, 'resolveDuel') as Effect.Effect<string, never>,
+        withOperatorTimeout(Effect.succeed('0xhash'), 5000, 'resolveDuel') as Effect.Effect<
+          string,
+          never
+        >,
       );
       expect(result).toBe('0xhash');
     });
@@ -267,9 +250,12 @@ describe('Mutation hardening: effect-operator-resilience', () => {
         expect((err as OperatorTransientRpcError).cause).toContain('string error');
       }
       // Verify retry logging happened
-      expect(errorSpy).toHaveBeenCalledWith('operator:retry_attempt', expect.objectContaining({
-        method: 'createDuel',
-      }));
+      expect(errorSpy).toHaveBeenCalledWith(
+        'operator:retry_attempt',
+        expect.objectContaining({
+          method: 'createDuel',
+        }),
+      );
       errorSpy.mockRestore();
       vi.useRealTimers();
     });
@@ -294,9 +280,12 @@ describe('Mutation hardening: effect-operator-resilience', () => {
         expect(err).toBeInstanceOf(OperatorDeterministicRevertError);
       }
       // Verify retry logging happened (even for single attempt)
-      expect(errorSpy).toHaveBeenCalledWith('operator:retry_attempt', expect.objectContaining({
-        method: 'createDuel',
-      }));
+      expect(errorSpy).toHaveBeenCalledWith(
+        'operator:retry_attempt',
+        expect.objectContaining({
+          method: 'createDuel',
+        }),
+      );
       errorSpy.mockRestore();
     });
   });

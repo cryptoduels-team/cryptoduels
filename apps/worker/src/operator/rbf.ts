@@ -26,10 +26,7 @@ export interface GasParams {
  * Uses integer arithmetic only — no floats.
  * Caps enforced: maxPriorityFee <= 100 gwei, maxFee <= 200 gwei.
  */
-export function bumpGas(
-  oldParams: GasParams,
-  factor = RBF_BUMP_FACTOR_NUMERATOR,
-): GasParams {
+export function bumpGas(oldParams: GasParams, factor = RBF_BUMP_FACTOR_NUMERATOR): GasParams {
   const bumpedPriority = (oldParams.maxPriorityFeePerGas * factor) / RBF_BUMP_FACTOR_DENOMINATOR;
   const bumpedFee = (oldParams.maxFeePerGas * factor) / RBF_BUMP_FACTOR_DENOMINATOR;
   return enforceGasCaps({
@@ -45,11 +42,10 @@ export function bumpGas(
  */
 export function enforceGasCaps(params: GasParams): GasParams {
   return {
-    maxPriorityFeePerGas: params.maxPriorityFeePerGas > MAX_PRIORITY_FEE_CAP
-      ? MAX_PRIORITY_FEE_CAP
-      : params.maxPriorityFeePerGas,
-    maxFeePerGas: params.maxFeePerGas > MAX_FEE_CAP
-      ? MAX_FEE_CAP
-      : params.maxFeePerGas,
+    maxPriorityFeePerGas:
+      params.maxPriorityFeePerGas > MAX_PRIORITY_FEE_CAP
+        ? MAX_PRIORITY_FEE_CAP
+        : params.maxPriorityFeePerGas,
+    maxFeePerGas: params.maxFeePerGas > MAX_FEE_CAP ? MAX_FEE_CAP : params.maxFeePerGas,
   };
 }

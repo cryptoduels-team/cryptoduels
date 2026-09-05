@@ -94,7 +94,7 @@ describe('E2 — eval script is atomic (contains INCR + EXPIRE)', () => {
     // For the rest of the flow to work, the mock must actually perform
     // the incr+expire that the Lua script would do atomically.
     // This test verifies the mock bridge is correct.
-    evalSpy.mockImplementation(async (script: string, _keys: string[], ...args: unknown[]) => {
+    evalSpy.mockImplementation(async (_script: string, _keys: string[], ...args: unknown[]) => {
       // Simulate atomic INCR+EXPIRE that Lua would execute
       const result = await mockRedis._store.strings.get(COUNTER_KEY);
       const next = Number(result ?? '0') + 1;

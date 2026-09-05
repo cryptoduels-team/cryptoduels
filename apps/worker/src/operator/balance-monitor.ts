@@ -13,10 +13,13 @@
  */
 
 import type { BalanceStatus, BalanceTier } from '@cryptoduels/shared/src/types/watchdog.js';
-import { Cause, Duration, Effect } from 'effect';
+import { Duration, Effect } from 'effect';
 import { type PublicClient, parseEther } from 'viem';
 import { logger } from '../logger.js';
-import { buildOperatorRetrySchedule, DEFAULT_OPERATOR_RETRY_MAX } from './effect-operator-resilience.js';
+import {
+  buildOperatorRetrySchedule,
+  DEFAULT_OPERATOR_RETRY_MAX,
+} from './effect-operator-resilience.js';
 
 // Retry budget: 3 total attempts (1 initial + 2 retries)
 const BALANCE_RETRY_MAX = DEFAULT_OPERATOR_RETRY_MAX - 1;
@@ -92,7 +95,10 @@ export class OperatorBalanceMonitor {
         Effect.tapError((err) =>
           Effect.sync(() => {
             // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
-            logger.error('balance:rpc_retry', { error: String(err), operator: this.operatorAddress });
+            logger.error('balance:rpc_retry', {
+              error: String(err),
+              operator: this.operatorAddress,
+            });
           }),
         ),
         Effect.retry(buildOperatorRetrySchedule(BALANCE_RETRY_MAX, 500, 5_000)),

@@ -24,7 +24,7 @@ export interface InflightEntry {
  * Serialize an in-flight entry to JSON string.
  * BigInt → string per AGENTS.md rule.
  */
-function serializeEntry(nonce: number, entry: InflightEntry): string {
+function serializeEntry(_nonce: number, entry: InflightEntry): string {
   return JSON.stringify({
     hash: entry.hash,
     to: entry.to,

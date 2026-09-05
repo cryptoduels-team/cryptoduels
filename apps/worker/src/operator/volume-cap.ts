@@ -33,7 +33,10 @@ export interface VolumeCapConfig {
 export class VolumeCap {
   private readonly maxPerHour: number;
   private readonly warningPct: number;
-  private memoryFallback: Map<string, { count: number; timer: ReturnType<typeof setTimeout> | null }> | null = null;
+  private memoryFallback: Map<
+    string,
+    { count: number; timer: ReturnType<typeof setTimeout> | null }
+  > | null = null;
 
   constructor(
     private readonly redis: Redis,
@@ -55,7 +58,12 @@ export class VolumeCap {
     let count: number;
 
     try {
-      count = await this.redis.eval(LUA_SCRIPT, 1, COUNTER_KEY, withJitter(TTL_SECONDS)) as number;
+      count = (await this.redis.eval(
+        LUA_SCRIPT,
+        1,
+        COUNTER_KEY,
+        withJitter(TTL_SECONDS),
+      )) as number;
     } catch {
       count = this.incrementMemoryFallback();
     }

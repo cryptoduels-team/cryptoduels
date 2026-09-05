@@ -25,8 +25,7 @@ function createFailingClient(errorMsg: string, failCount: number) {
 function createSlowClient(delayMs: number, balanceWei: bigint) {
   return {
     getBalance: vi.fn(
-      () =>
-        new Promise<bigint>((resolve) => setTimeout(() => resolve(balanceWei), delayMs)),
+      () => new Promise<bigint>((resolve) => setTimeout(() => resolve(balanceWei), delayMs)),
     ),
   } as unknown as import('viem').PublicClient;
 }
@@ -105,11 +104,7 @@ describe('C2 — getBalance timeout survival', () => {
     const client = createFailingClient('timeout', 5);
     const monitor = new OperatorBalanceMonitor(client, OPERATOR, vi.fn());
 
-    const checkPromises = [
-      monitor.check(),
-      monitor.check(),
-      monitor.check(),
-    ];
+    const checkPromises = [monitor.check(), monitor.check(), monitor.check()];
     await vi.advanceTimersByTimeAsync(10_000);
     const results = await Promise.all(checkPromises);
 

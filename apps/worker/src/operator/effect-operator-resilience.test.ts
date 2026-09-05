@@ -15,10 +15,6 @@ import { parseGwei } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   buildOperatorRetrySchedule,
-  DEFAULT_OPERATOR_RETRY_BASE_MS,
-  DEFAULT_OPERATOR_RETRY_MAX_MS,
-  DEFAULT_OPERATOR_RETRY_MAX,
-  DEFAULT_OPERATOR_TIMEOUT_MS,
   enforceOperatorGasCaps,
   GAS_FEE_CAP,
   GAS_FLOOR_PRIORITY_FEE,
@@ -36,8 +32,9 @@ import {
 // ── Constants ────────────────────────────────────────────────────────
 
 const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
-const OPERATOR = '0x1111111111111111111111111111111111111111' as `0x${string}`;
-const TX_HASH = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
+const _OPERATOR = '0x1111111111111111111111111111111111111111' as `0x${string}`;
+const TX_HASH =
+  '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
 const REVERT_DATA = '0x08c379a0' as `0x${string}`; // Error(string) selector
 
 // ── Setup / Teardown ────────────────────────────────────────────────
@@ -57,20 +54,16 @@ afterEach(() => {
 
 describe('A1 — simulatePreSend revert', () => {
   it('returns OperatorSimulationError with revert data when simulation reverts', async () => {
-    const simulationRevert = Effect.fail(
-      new Error('execution reverted: Vault is paused'),
-    );
+    const simulationRevert = Effect.fail(new Error('execution reverted: Vault is paused'));
 
     const sendFn = vi.fn().mockResolvedValue(TX_HASH);
     const sendEffect = (_result: unknown): Effect.Effect<`0x${string}`, unknown> =>
-      Effect.tryPromise({ try: async () => (await sendFn(_result)) as `0x${string}`, catch: (e) => e });
+      Effect.tryPromise({
+        try: async () => (await sendFn(_result)) as `0x${string}`,
+        catch: (e) => e,
+      });
 
-    const program = simulatePreSend(
-      simulationRevert,
-      sendEffect,
-      'createDuel',
-      VAULT,
-    );
+    const program = simulatePreSend(simulationRevert, sendEffect, 'createDuel', VAULT);
 
     const exit = await Effect.runPromiseExit(program);
     expect(exit._tag).toBe('Failure');
@@ -83,14 +76,12 @@ describe('A1 — simulatePreSend revert', () => {
     const simulationRevert = Effect.fail(new Error('execution reverted'));
     const sendFn = vi.fn();
     const sendEffect = (result: unknown): Effect.Effect<`0x${string}`, unknown> =>
-      Effect.tryPromise({ try: async () => (await sendFn(result)) as `0x${string}`, catch: (e) => e });
+      Effect.tryPromise({
+        try: async () => (await sendFn(result)) as `0x${string}`,
+        catch: (e) => e,
+      });
 
-    const program = simulatePreSend(
-      simulationRevert,
-      sendEffect,
-      'createDuel',
-      VAULT,
-    );
+    const program = simulatePreSend(simulationRevert, sendEffect, 'createDuel', VAULT);
 
     const exit = await Effect.runPromiseExit(program);
     if (exit._tag === 'Failure') {
@@ -104,20 +95,19 @@ describe('A1 — simulatePreSend revert', () => {
   it('extracts revertData from the viem error cause chain', async () => {
     // Realistic viem shape: ContractFunctionExecutionError wraps a cause
     // that carries the raw revert data on `.data`.
-    const REAL_REVERT_DATA = '0x3eb6c56b00000000000000000000000000000000000000000000000000000000' as `0x${string}`;
+    const REAL_REVERT_DATA =
+      '0x3eb6c56b00000000000000000000000000000000000000000000000000000000' as `0x${string}`;
     const viemLikeRevert = new Error('execution reverted: Vault is paused');
     (viemLikeRevert as { data?: string }).data = REAL_REVERT_DATA;
 
     const sendFn = vi.fn();
     const sendEffect = (result: unknown): Effect.Effect<`0x${string}`, unknown> =>
-      Effect.tryPromise({ try: async () => (await sendFn(result)) as `0x${string}`, catch: (e) => e });
+      Effect.tryPromise({
+        try: async () => (await sendFn(result)) as `0x${string}`,
+        catch: (e) => e,
+      });
 
-    const program = simulatePreSend(
-      Effect.fail(viemLikeRevert),
-      sendEffect,
-      'createDuel',
-      VAULT,
-    );
+    const program = simulatePreSend(Effect.fail(viemLikeRevert), sendEffect, 'createDuel', VAULT);
 
     const exit = await Effect.runPromiseExit(program);
     expect(exit._tag).toBe('Failure');
@@ -131,7 +121,10 @@ describe('A1 — simulatePreSend revert', () => {
   it('falls back to Error(string) selector when the error carries no revert data', async () => {
     const sendFn = vi.fn();
     const sendEffect = (result: unknown): Effect.Effect<`0x${string}`, unknown> =>
-      Effect.tryPromise({ try: async () => (await sendFn(result)) as `0x${string}`, catch: (e) => e });
+      Effect.tryPromise({
+        try: async () => (await sendFn(result)) as `0x${string}`,
+        catch: (e) => e,
+      });
 
     const program = simulatePreSend(
       Effect.fail(new Error('execution reverted: no data')),
@@ -158,14 +151,12 @@ describe('A2 — simulatePreSend success passthrough', () => {
     const simulationOk = Effect.succeed({ gasEstimate: 100_000n });
     const sendFn = vi.fn().mockResolvedValue(TX_HASH);
     const sendEffect = (result: { gasEstimate: bigint }): Effect.Effect<`0x${string}`, unknown> =>
-      Effect.tryPromise({ try: async () => (await sendFn(result)) as `0x${string}`, catch: (e) => e });
+      Effect.tryPromise({
+        try: async () => (await sendFn(result)) as `0x${string}`,
+        catch: (e) => e,
+      });
 
-    const program = simulatePreSend(
-      simulationOk,
-      sendEffect,
-      'createDuel',
-      VAULT,
-    );
+    const program = simulatePreSend(simulationOk, sendEffect, 'createDuel', VAULT);
 
     const result = await Effect.runPromise(program as Effect.Effect<`0x${string}`, never>);
     expect(result).toBe(TX_HASH);
@@ -203,9 +194,7 @@ describe('A3 — sendOperatorTransaction transient retry', () => {
   });
 
   it('exposes retry count in OperatorTransientRpcError after max retries', async () => {
-    const sendFn = vi.fn().mockRejectedValue(
-      new Error('-32005: rate limit exceeded'),
-    );
+    const sendFn = vi.fn().mockRejectedValue(new Error('-32005: rate limit exceeded'));
 
     const sendEffect: Effect.Effect<`0x${string}`, unknown> = Effect.tryPromise({
       try: async () => (await sendFn()) as `0x${string}`,
@@ -234,9 +223,9 @@ describe('A3 — sendOperatorTransaction transient retry', () => {
 
 describe('A4 — deterministic revert fail-fast', () => {
   it('does NOT retry on execution reverted errors', async () => {
-    let attempt = 0;
+    let _attempt = 0;
     const sendFn = vi.fn().mockImplementation(async () => {
-      attempt++;
+      _attempt++;
       throw new Error('execution reverted: insufficient balance');
     });
 
@@ -369,8 +358,8 @@ describe('A8 — operator retry schedule properties (fast-check)', () => {
   it('schedule is defined and pipeable for all valid parameter combinations', () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 1, max: 10 }),      // maxRetries
-        fc.integer({ min: 100, max: 5000 }),   // baseDelayMs
+        fc.integer({ min: 1, max: 10 }), // maxRetries
+        fc.integer({ min: 100, max: 5000 }), // baseDelayMs
         fc.integer({ min: 1000, max: 60_000 }), // maxDelayMs
         (maxRetries: number, baseDelayMs: number, maxDelayMs: number) => {
           fc.pre(maxDelayMs >= baseDelayMs);

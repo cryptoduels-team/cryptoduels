@@ -5,14 +5,15 @@
  * (operator transactions) from environment config.
  */
 
+import type { Effect } from 'effect';
 import {
   type Chain,
   createPublicClient,
   createWalletClient,
   http,
   type PublicClient,
-  type WalletClient,
   parseGwei,
+  type WalletClient,
   webSocket,
 } from 'viem';
 import { nonceManager, type PrivateKeyAccount, privateKeyToAccount } from 'viem/accounts';
@@ -20,12 +21,11 @@ import type { Config } from '../config.js';
 import { wrapWithResilience } from '../infra/effect-rpc-layer.js';
 import { logger } from '../logger.js';
 import {
-  sendOperatorTransaction as sendOperatorTransactionFromSeam,
   type OperatorDeterministicRevertError,
   type OperatorTimeoutError,
   type OperatorTransientRpcError,
+  sendOperatorTransaction as sendOperatorTransactionFromSeam,
 } from './effect-operator-resilience.js';
-import type { Effect } from 'effect';
 
 /** Ronin mainnet chain definition */
 const ronin: Chain = {
@@ -161,6 +161,9 @@ export function createClients(cfg: Config): Clients {
 export function sendOperatorTransaction(
   sendEffect: Effect.Effect<`0x${string}`, unknown>,
   method: string,
-): Effect.Effect<`0x${string}`, OperatorTransientRpcError | OperatorDeterministicRevertError | OperatorTimeoutError | unknown> {
+): Effect.Effect<
+  `0x${string}`,
+  OperatorTransientRpcError | OperatorDeterministicRevertError | OperatorTimeoutError | unknown
+> {
   return sendOperatorTransactionFromSeam(sendEffect, method);
 }

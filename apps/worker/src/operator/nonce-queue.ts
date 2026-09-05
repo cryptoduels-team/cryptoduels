@@ -6,16 +6,19 @@
  * On shutdown, drains pending queue items.
  */
 
-import type { Redis } from 'ioredis';
 import { Cause, Duration, Effect } from 'effect';
+import type { Redis } from 'ioredis';
 import type { PublicClient } from 'viem';
 import { logger } from '../logger.js';
-import { buildOperatorRetrySchedule, DEFAULT_OPERATOR_RETRY_MAX } from './effect-operator-resilience.js';
+import {
+  buildOperatorRetrySchedule,
+  DEFAULT_OPERATOR_RETRY_MAX,
+} from './effect-operator-resilience.js';
 import {
   clearInflight,
+  type InflightEntry,
   persistInflight,
   recoverInflight,
-  type InflightEntry,
 } from './nonce-persist.js';
 
 const MAX_NONCE_RETRIES = 3;
@@ -173,7 +176,10 @@ export class NonceQueue {
         // Re-sync on other nonce-related errors too
         if (error.message.includes('nonce') || error.message.includes('replacement')) {
           await this.sync().catch((err) => {
-            logger.error('nonce:sync_after_nonce_error_failed', { id: item.id, error: String(err) });
+            logger.error('nonce:sync_after_nonce_error_failed', {
+              id: item.id,
+              error: String(err),
+            });
           });
         }
         item.reject(error);

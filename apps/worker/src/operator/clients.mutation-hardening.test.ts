@@ -8,7 +8,6 @@
  * - L56/67: testnet flag mutations (equivalent config literals)
  */
 
-import { parseGwei } from 'viem';
 import { describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
 import { logger } from '../logger.js';
@@ -33,9 +32,12 @@ describe('Mutation hardening: clients', () => {
       // Ronin mainnet is NOT a testnet — testnet should be falsy/undefined
       expect(clients.chain.testnet).toBeFalsy();
       // Verify operator account is logged
-      expect(spy).toHaveBeenCalledWith('operator:account', expect.objectContaining({
-        address: expect.any(String),
-      }));
+      expect(spy).toHaveBeenCalledWith(
+        'operator:account',
+        expect.objectContaining({
+          address: expect.any(String),
+        }),
+      );
       spy.mockRestore();
     });
 
