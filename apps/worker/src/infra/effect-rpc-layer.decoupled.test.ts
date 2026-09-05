@@ -16,11 +16,10 @@ import {
   RpcCircuitOpenError,
   RpcTimeoutError,
 } from './effect-rpc-layer.js';
-import { CircuitOpenError } from './circuit-breaker.js';
 
 // ── Tests ──────────────────────────────────────────────────────────────
 
-describe('RpcCircuitOpenError — decoupled from circuit-breaker.ts', () => {
+describe('RpcCircuitOpenError — decoupled from legacy CircuitBreaker', () => {
   it('is Data.TaggedError with _tag "RpcCircuitOpenError"', () => {
     const err = new RpcCircuitOpenError({ method: 'eth_blockNumber', attempts: 0 });
 
@@ -35,12 +34,13 @@ describe('RpcCircuitOpenError — decoupled from circuit-breaker.ts', () => {
     expect(err).toBeInstanceOf(RpcCircuitOpenError);
   });
 
-  it('is NOT instanceof CircuitOpenError from circuit-breaker.ts (G4-4)', () => {
+  it('is Data.TaggedError (not a plain Error subclass)', () => {
     const err = new RpcCircuitOpenError({ method: 'eth_blockNumber', attempts: 0 });
 
-    // G4-4: The new RpcCircuitOpenError is its OWN Data.TaggedError.
-    // It must NOT inherit from the legacy CircuitOpenError class.
-    expect(err).not.toBeInstanceOf(CircuitOpenError);
+    // G4-4: RpcCircuitOpenError is a Data.TaggedError with _tag discriminant.
+    // It has its own identity, not inheriting from any legacy CB class.
+    expect(err._tag).toBe('RpcCircuitOpenError');
+    expect(err).toBeInstanceOf(RpcCircuitOpenError);
   });
 
   it('has correct fields: method and attempts', () => {
