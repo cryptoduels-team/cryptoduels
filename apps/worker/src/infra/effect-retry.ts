@@ -27,6 +27,7 @@ export interface EffectRetryOptions {
   readonly baseDelayMs?: number;
   readonly maxDelayMs?: number;
   readonly action?: string;
+  readonly shouldRetry?: (error: unknown, attempt?: number) => boolean;
 }
 
 const DEFAULT_MAX_RETRIES = 3;
@@ -59,6 +60,7 @@ export function withEffectRetry<A>(
     maxRetries = DEFAULT_MAX_RETRIES,
     baseDelayMs = DEFAULT_BASE_DELAY_MS,
     maxDelayMs = DEFAULT_MAX_DELAY_MS,
+    shouldRetry = isRetryableError,
   } = options;
 
   const schedule = Schedule.exponential(Duration.millis(baseDelayMs)).pipe(
@@ -74,9 +76,9 @@ export function withEffectRetry<A>(
   );
 
   const retryEffect: Effect.Effect<A, unknown> = effect.pipe(
-    Effect.retry({ while: isRetryableError, schedule }),
+    Effect.retry({ while: shouldRetry, schedule }),
     Effect.catchIf(
-      (error: unknown) => isRetryableError(error),
+      (error: unknown) => shouldRetry(error),
       (lastError) =>
         Effect.fail(new RetryExhaustedError({ attempts: maxRetries + 1, lastError }) as never)
     ),

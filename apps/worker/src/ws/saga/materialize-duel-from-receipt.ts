@@ -110,6 +110,7 @@ export async function materializeDuelFromReceipt(
           baseDelayMs: 200,
           maxDelayMs: 1500,
           action: 'saga:onReceiptSuccess',
+          shouldRetry: receiptRetryShouldRetry,
         },
       ),
     );

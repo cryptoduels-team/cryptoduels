@@ -40,7 +40,7 @@ export function isReceiptNotYetMined(err: unknown): boolean {
  * Decide whether a failure from `getTransactionReceipt` is retryable.
  * Retries on receipt-not-yet-indexed and transient network/RPC errors.
  */
-export function receiptRetryShouldRetry(err: unknown, _attempt: number): boolean {
+export function receiptRetryShouldRetry(err: unknown, _attempt?: number): boolean {
   return isReceiptNotYetMined(err) || isRetryableError(err);
 }
 

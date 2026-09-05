@@ -18,16 +18,16 @@
  * Uses vi.useFakeTimers() + vi.advanceTimersByTimeAsync() for backoff timing.
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { encodeEventTopics } from 'viem';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DuelStateManager } from '../../duels/state.js';
+import { vaultAbi } from '../../operator/abi.js';
 import {
   buildOnReceiptSuccess,
-  materializeDuelFromReceipt,
   type MaterializeDeps,
+  materializeDuelFromReceipt,
   type OnReceiptSource,
 } from './materialize-duel-from-receipt.js';
-import { vaultAbi } from '../../operator/abi.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
@@ -72,10 +72,11 @@ function buildDecodableReceipt(
     args: { duelId, player1, player2, gameType, tierId, entryAmount },
   } as { abi: any; eventName: string; args: any });
 
-  const data = '0x' +
-    '0000000000000000000000000000000000000000000000000000000000000000' +  // gameType (uint8)
-    '0000000000000000000000000000000000000000000000000000000000000001' +  // tierId (uint8)
-    '0000000000000000000000000000000000000000000000000000000000f4240';    // entryAmount (uint256)
+  const data =
+    '0x' +
+    '0000000000000000000000000000000000000000000000000000000000000000' + // gameType (uint8)
+    '0000000000000000000000000000000000000000000000000000000000000001' + // tierId (uint8)
+    '0000000000000000000000000000000000000000000000000000000000f4240'; // entryAmount (uint256)
 
   return {
     blockHash: '0x' + 'ab'.repeat(32),
@@ -117,11 +118,20 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
     vi.useRealTimers();
   });
 
-  // ── RR1: receipt not found → NO retry (isRetryableError doesn't match "could not be found") ──
+  // ── RR1: receipt not found first, then success → retries and succeeds ──
 
-  it('RR1 — getTransactionReceipt rejects with receipt-not-found → NO retry (isRetryableError classification), graceful degradation', async () => {
+  it('RR1 — getTransactionReceipt rejects N times then resolves → retries, succeeds, calls handleDuelCreated', async () => {
     const fn = vi.fn();
-    fn.mockRejectedValue(buildReceiptNotFoundError());
+    const goodReceipt = buildDecodableReceipt(
+      '0x1a14900000000000000000000000000000000000000000000000000000000000',
+    );
+    fn.mockImplementation(async () => {
+      const callCount = fn.mock.calls.length;
+      if (callCount <= 2) {
+        throw buildReceiptNotFoundError();
+      }
+      return goodReceipt;
+    });
 
     const duelState = {
       hasDuel: vi.fn().mockReturnValue(false),
@@ -142,15 +152,15 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
     await vi.advanceTimersByTimeAsync(20_000);
     await promise;
 
-    // getTransactionReceipt called only once — receipt-not-found is NOT retryable by isRetryableError
-    expect(fn).toHaveBeenCalledTimes(1);
-    // handleDuelCreated NOT called — graceful degradation, EventProcessor catches up
-    expect(handleDuelCreated).not.toHaveBeenCalled();
+    // getTransactionReceipt was called 3 times (2 failures + 1 success)
+    expect(fn).toHaveBeenCalledTimes(3);
+    // handleDuelCreated should have been called because the retry succeeded
+    expect(handleDuelCreated).toHaveBeenCalledTimes(1);
   });
 
-  // ── RR2: receipt never found → NO retry (isRetryableError doesn't match), graceful degradation ──
+  // ── RR2: receipt never found → all retries exhausted, returns undefined silently ──
 
-  it('RR2 — getTransactionReceipt always rejects with receipt-not-found → NO retry, returns undefined, does NOT throw', async () => {
+  it('RR2 — getTransactionReceipt always rejects → retries maxRetries+1 times, returns undefined, does NOT throw', async () => {
     const fn = vi.fn();
     fn.mockRejectedValue(buildReceiptNotFoundError());
 
@@ -170,13 +180,11 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
       '0x1a14900000000000000000000000000000000000000000000000000000000000',
     );
 
-    // Advance past all retry delays
     await vi.advanceTimersByTimeAsync(30_000);
     await promise;
 
     // Should resolve silently (graceful degradation), not throw
-    // Called only once — receipt-not-found is not retryable by isRetryableError
-    expect(fn).toHaveBeenCalledTimes(1);
+    // handleDuelCreated must NOT be called because all retries failed
     expect(handleDuelCreated).not.toHaveBeenCalled();
   });
 
@@ -204,12 +212,13 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
       const fn = vi.fn();
       fn.mockRejectedValueOnce(new Error('fetch failed'));
       fn.mockResolvedValueOnce(
-        buildDecodableReceipt(
-          '0x222200000000000000000000000000000000000000000000000000000000000',
-        ),
+        buildDecodableReceipt('0x222200000000000000000000000000000000000000000000000000000000000'),
       );
 
-      const promise = materializeDuelFromReceipt(makeDeps(fn), '0x2222000000000000000000000000000000000000000000000000000000000000');
+      const promise = materializeDuelFromReceipt(
+        makeDeps(fn),
+        '0x2222000000000000000000000000000000000000000000000000000000000000',
+      );
 
       await vi.advanceTimersByTimeAsync(10_000);
       await promise;
@@ -223,12 +232,13 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
       const fn = vi.fn();
       fn.mockRejectedValueOnce(new Error('HTTP 429 Too Many Requests'));
       fn.mockResolvedValueOnce(
-        buildDecodableReceipt(
-          '0x333300000000000000000000000000000000000000000000000000000000000',
-        ),
+        buildDecodableReceipt('0x333300000000000000000000000000000000000000000000000000000000000'),
       );
 
-      const promise = materializeDuelFromReceipt(makeDeps(fn), '0x3333000000000000000000000000000000000000000000000000000000000000');
+      const promise = materializeDuelFromReceipt(
+        makeDeps(fn),
+        '0x3333000000000000000000000000000000000000000000000000000000000000',
+      );
 
       await vi.advanceTimersByTimeAsync(10_000);
       await promise;
@@ -241,7 +251,10 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
       const fn = vi.fn();
       fn.mockRejectedValueOnce(new Error('execution reverted: DUEL_ALREADY_CREATED'));
 
-      const promise = materializeDuelFromReceipt(makeDeps(fn), '0x4444000000000000000000000000000000000000000000000000000000000000');
+      const promise = materializeDuelFromReceipt(
+        makeDeps(fn),
+        '0x4444000000000000000000000000000000000000000000000000000000000000',
+      );
 
       await vi.advanceTimersByTimeAsync(10_000);
       await promise;
@@ -252,9 +265,9 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
     });
   });
 
-  // ── RR4: receipt-not-found → single call (not retryable by isRetryableError) ──
+  // ── RR4: bounded retries, no infinite loop ──
 
-  it('RR4 — receipt-not-found: getTransactionReceipt called exactly once (not retryable)', async () => {
+  it('RR4 — total getTransactionReceipt calls never exceed maxRetries+1', async () => {
     const fn = vi.fn();
     fn.mockRejectedValue(buildReceiptNotFoundError());
 
@@ -274,20 +287,25 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
       '0x5555000000000000000000000000000000000000000000000000000000000000',
     );
 
-    // Advance way past all expected delays
     await vi.advanceTimersByTimeAsync(60_000);
     await promise;
 
-    // receipt-not-found is NOT retryable by isRetryableError → exactly 1 call
-    expect(fn).toHaveBeenCalledTimes(1);
+    // maxRetries defaults to 3 → 1 initial + 3 retries = 4 total
+    expect(fn).toHaveBeenCalledTimes(4);
   });
 
   // ── buildOnReceiptSuccess E2E ──
 
   describe('buildOnReceiptSuccess — retry via builder callback', () => {
-    it('RR5 — receipt-not-found: builder callback does NOT retry (not retryable by isRetryableError), graceful degradation', async () => {
+    it('RR5 — full builder callback retries and calls handleDuelCreated on success', async () => {
       const fn = vi.fn();
-      fn.mockRejectedValue(buildReceiptNotFoundError());
+      fn.mockRejectedValueOnce(buildReceiptNotFoundError());
+      fn.mockResolvedValueOnce(
+        buildDecodableReceipt(
+          '0x6666000000000000000000000000000000000000000000000000000000000000',
+          42n,
+        ),
+      );
 
       const duelState = {
         hasDuel: vi.fn().mockReturnValue(false),
@@ -304,16 +322,16 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
 
       expect(callback).toBeDefined();
       if (typeof callback === 'function') {
-        const promise = callback('0x6666000000000000000000000000000000000000000000000000000000000000');
+        const promise = callback(
+          '0x6666000000000000000000000000000000000000000000000000000000000000',
+        );
 
         await vi.advanceTimersByTimeAsync(20_000);
         await promise;
 
-        // receipt-not-found is NOT retryable → exactly 1 call
-        expect(fn).toHaveBeenCalledTimes(1);
-        expect(handleDuelCreated).not.toHaveBeenCalled();
+        expect(fn).toHaveBeenCalledTimes(2);
+        expect(handleDuelCreated).toHaveBeenCalledTimes(1);
       }
     });
   });
 });
-
