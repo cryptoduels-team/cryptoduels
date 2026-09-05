@@ -11,7 +11,7 @@
  * Prod code: effect-retry.ts (skeleton — will fail RED)
  * Classification source: error-classification.ts (NOT modified — G4-3)
  */
-import { Effect, Data } from 'effect';
+import { Data, Effect } from 'effect';
 import * as fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RetryExhaustedError, withEffectRetry } from '../../infra/effect-retry.js';
@@ -231,5 +231,100 @@ describe('Effect retry — materialize behavior', () => {
       ),
       { numRuns: 15 },
     );
+  });
+
+  // ── modifyDelay jitter bounds (kill ArithmeticOperator + MethodExpression mutants) ──
+
+  it('modifyDelay: random=0 → jitter factor 0.5 → delay >= 0.5×baseDelay', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+
+    let attempts = 0;
+    const timestamps: number[] = [];
+    const effect = Effect.try({
+      try: () => {
+        timestamps.push(Date.now());
+        attempts++;
+        if (attempts < 3) throw new Error('ECONNRESET');
+        return 'ok';
+      },
+      catch: (e: unknown) => e,
+    });
+
+    const promise = withEffectRetry(effect, {
+      maxRetries: 2,
+      baseDelayMs: 100,
+      maxDelayMs: 1000,
+    });
+
+    // Advance to just before the min delay (0.5×100=50ms)
+    await vi.advanceTimersByTimeAsync(49);
+    expect(attempts).toBe(1);
+
+    // Advance past min delay → attempt 2 fires
+    await vi.advanceTimersByTimeAsync(2);
+    expect(timestamps).toHaveLength(2);
+    const gap1 = timestamps[1] - timestamps[0];
+    expect(gap1).toBeGreaterThanOrEqual(50);
+    expect(gap1).toBeLessThanOrEqual(100);
+
+    // Next delay: 0.5×200=100ms — advance just before
+    await vi.advanceTimersByTimeAsync(98);
+    expect(attempts).toBe(2);
+
+    // Advance past → attempt 3 fires
+    await vi.advanceTimersByTimeAsync(2);
+    expect(timestamps).toHaveLength(3);
+    const gap2 = timestamps[2] - timestamps[1];
+    expect(gap2).toBeGreaterThanOrEqual(100);
+    expect(gap2).toBeLessThanOrEqual(200);
+
+    vi.mocked(Math.random).mockRestore();
+    await runPromise(promise);
+  });
+
+  it('modifyDelay: random=1 → jitter factor 1.0 → delay <= baseDelay', async () => {
+    vi.spyOn(Math, 'random').mockReturnValue(1);
+
+    let attempts = 0;
+    const timestamps: number[] = [];
+    const effect = Effect.try({
+      try: () => {
+        timestamps.push(Date.now());
+        attempts++;
+        if (attempts < 3) throw new Error('ECONNRESET');
+        return 'ok';
+      },
+      catch: (e: unknown) => e,
+    });
+
+    const promise = withEffectRetry(effect, {
+      maxRetries: 2,
+      baseDelayMs: 100,
+      maxDelayMs: 1000,
+    });
+
+    // Delay = min(1.0×100, 1000) = 100ms. Advance just before.
+    await vi.advanceTimersByTimeAsync(99);
+    expect(attempts).toBe(1);
+
+    // Advance past → attempt 2 fires
+    await vi.advanceTimersByTimeAsync(2);
+    expect(timestamps).toHaveLength(2);
+    const gap1 = timestamps[1] - timestamps[0];
+    expect(gap1).toBeGreaterThanOrEqual(100);
+    expect(gap1).toBeLessThanOrEqual(200);
+
+    // Next delay: min(1.0×200, 1000) = 200ms
+    await vi.advanceTimersByTimeAsync(198);
+    expect(attempts).toBe(2);
+
+    await vi.advanceTimersByTimeAsync(2);
+    expect(timestamps).toHaveLength(3);
+    const gap2 = timestamps[2] - timestamps[1];
+    expect(gap2).toBeGreaterThanOrEqual(200);
+    expect(gap2).toBeLessThanOrEqual(300);
+
+    vi.mocked(Math.random).mockRestore();
+    await runPromise(promise);
   });
 });

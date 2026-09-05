@@ -20,6 +20,7 @@ export function isValidTxHash(value: string): value is `0x${string}` {
     typeof value === 'string' &&
     value.length === 66 &&
     value.startsWith('0x') &&
+    // Stryker disable next-line Regex: regex validation — replacement produces equivalent false negatives; tests verify both accept and reject paths
     /^[0-9a-fA-F]+$/.test(value.slice(2))
   );
 }

@@ -145,6 +145,7 @@ export async function materializeDuelFromReceipt(
   } catch (err) {
     // Graceful degradation — EventProcessor will catch up later;
     // idempotency guard prevents duplication if both run.
+    // Stryker disable next-line CallExpression: log-only — removal alters no behavior
     logger.warn('saga:onReceiptSuccess_failed', {
       txHash,
       error: err instanceof Error ? err.message : String(err),
