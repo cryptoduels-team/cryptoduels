@@ -362,7 +362,7 @@ function resolveResilienceOptions(options: ResilientRpcOptions): ResilientReques
   };
 }
 
-function logResilenceEnabled(opts: ResilientRequestOpts): void {
+function logResilienceEnabled(opts: ResilientRequestOpts): void {
   Effect.runSync(
     effectLogger.info('rpc:resilience_enabled', {
       circuitBreaker: 'ronin-rpc',
@@ -391,7 +391,7 @@ export function wrapWithResilience(
   const mutable = client as unknown as MutableClient;
   mutable.request = createResilientRequest(originalRequest, ref, opts);
 
-  logResilenceEnabled(opts);
+  logResilienceEnabled(opts);
 
   return client;
 }
