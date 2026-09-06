@@ -30,6 +30,7 @@ const ALLOWLIST = new Set([
   'VERCEL',             // platform-injected by Vercel
   'VERCEL_ENV',         // platform-injected by Vercel
   'CI',                 // platform-injected by GitHub Actions
+  'PATH',               // system PATH — not a project env var
   // Railway-injected (never set in .env.example — injected by Railway dashboard)
   'RAILWAY_DEPLOYMENT_ID',
   'RAILWAY_ENVIRONMENT_ID',
@@ -42,6 +43,8 @@ const ALLOWLIST = new Set([
   'NEXT_PUBLIC_E2E',            // Playwright test flag
   'ALLOW_INTEGRATION_MODE',     // e2e integration scripts only
   'NEXT_PUBLIC_VERCEL_ENV',     // platform-injected by Vercel (same as VERCEL_ENV)
+  // Contracts: mutation testing override — not a project env var
+  'GAMBIT_SOLC',
 ]);
 
 // ---------------------------------------------------------------------------
@@ -145,9 +148,22 @@ for (const k of extractEnvKeysFromDirSync(
 )) webKeys.add(k);
 for (const k of extractEnvKeysFromFile(join(ROOT, 'apps', 'web', 'proxy.ts'))) webKeys.add(k);
 
-// 3. Parse .env.example files
+// 3. Contracts env keys (scripts + deploy + hardhat.config)
+const contractsKeys = new Set();
+for (const k of extractEnvKeysFromDirSync(
+  join(ROOT, 'contracts', 'scripts'),
+  (name) => (name.endsWith('.ts') || name.endsWith('.js') || name.endsWith('.mjs')) && !isTestFile(name),
+)) contractsKeys.add(k);
+for (const k of extractEnvKeysFromDirSync(
+  join(ROOT, 'contracts', 'deploy'),
+  (name) => (name.endsWith('.ts') || name.endsWith('.js') || name.endsWith('.mjs')) && !isTestFile(name),
+)) contractsKeys.add(k);
+for (const k of extractEnvKeysFromFile(join(ROOT, 'contracts', 'hardhat.config.ts'))) contractsKeys.add(k);
+
+// 4. Parse .env.example files
 const workerExample = parseEnvExample(join(ROOT, 'apps', 'worker', '.env.example'));
 const webExample = parseEnvExample(join(ROOT, 'apps', 'web', '.env.example'));
+const contractsExample = parseEnvExample(join(ROOT, 'contracts', '.env.example'));
 
 // 4. Diff
 function findMissing(usedKeys, exampleKeys, allowlist) {
@@ -161,6 +177,7 @@ function findMissing(usedKeys, exampleKeys, allowlist) {
 
 const missingWorker = findMissing(workerKeys, workerExample, ALLOWLIST);
 const missingWeb = findMissing(webKeys, webExample, ALLOWLIST);
+const missingContracts = findMissing(contractsKeys, contractsExample, ALLOWLIST);
 
 // 5. Report
 let hasErrors = false;
@@ -179,6 +196,16 @@ if (missingWeb.length > 0) {
     console.error(`\n[env-sync] apps/web: ${missingWeb.length} vars in code but missing from .env.example:`);
   }
   for (const key of missingWeb) console.error(`  - ${key}`);
+}
+
+if (missingContracts.length > 0) {
+  hasErrors = true;
+  if (!existsSync(join(ROOT, 'contracts', '.env.example'))) {
+    console.error(`\n[env-sync] contracts: .env.example does not exist — ${missingContracts.length} vars in code:`);
+  } else {
+    console.error(`\n[env-sync] contracts: ${missingContracts.length} vars in code but missing from .env.example:`);
+  }
+  for (const key of missingContracts) console.error(`  - ${key}`);
 }
 
 if (hasErrors) {
