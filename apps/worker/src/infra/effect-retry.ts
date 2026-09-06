@@ -11,7 +11,7 @@
  * @module effect-retry
  */
 import { Data, Duration, Effect, Fiber, Schedule } from 'effect';
-import { logger } from '../logger.js';
+import { effectLogWarn } from './effect-logger.js';
 import { isRetryableError } from './error-classification.js';
 
 // ── Typed errors ──────────────────────────────────────────────────────
@@ -81,13 +81,9 @@ export function withEffectRetry<A>(
   const retryEffect: Effect.Effect<A, unknown> = effect.pipe(
     // Per-attempt observability: the hand-rolled withRetry warned on every
     // retry; silent retries on the receipt path would hide degradation.
-    Effect.tapError((error) =>
-      // Stryker disable next-line BlockStatement,CallExpression: log-only — removal alters no behavior
-      Effect.sync(() => {
-        // Stryker disable next-line CallExpression,ConditionalExpression: log-only — removal alters no behavior
-        logger.warn('effect_retry:attempt_failed', {
-          error: error instanceof Error ? error.message : String(error),
-        });
+    Effect.tapError((err) =>
+      effectLogWarn('effect_retry:attempt_failed', {
+        error: err instanceof Error ? err.message : String(err),
       }),
     ),
     Effect.retry({ while: shouldRetry, schedule }),

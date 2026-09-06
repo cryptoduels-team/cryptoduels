@@ -9,22 +9,21 @@
  */
 import { Cause, Data, Duration, Effect, Ref, Schedule } from 'effect';
 import type { PublicClient } from 'viem';
-import { logger } from '../logger.js';
+import { effectLogger } from './effect-logger.js';
 import { isRetryableError } from './error-classification.js';
 
-// ── Typed errors ─────────────────────────────────────────────────────
+// ── Typed errors (all carry required `message`: callers log err.message; empty hides failures)
 
 export class RpcTimeoutError extends Data.TaggedError('RpcTimeoutError')<{
   readonly method: string;
   readonly attempts: number;
   readonly cause?: string;
+  readonly message: string;
 }> {}
 
 export class RpcCircuitOpenError extends Data.TaggedError('RpcCircuitOpenError')<{
   readonly method: string;
   readonly attempts: number;
-  // Message is required: callers log err.message on the read path; an empty
-  // message would make RPC circuit-open failures invisible in logs.
   readonly message: string;
 }> {}
 
@@ -301,7 +300,13 @@ function wrapWithTimeout(
       if (isTimeoutCause(cause)) {
         controller.abort();
         const attempts = attemptsRef ? Effect.runSync(Ref.get(attemptsRef)) : 0;
-        return Effect.fail(new RpcTimeoutError({ method, attempts }));
+        return Effect.fail(
+          new RpcTimeoutError({
+            method,
+            attempts,
+            message: `rpc request timed out for ${method} after ${attempts} attempts`,
+          }),
+        );
       }
       return Effect.failCause(cause);
     }),
@@ -353,14 +358,15 @@ function resolveResilienceOptions(options: ResilientRpcOptions): ResilientReques
   };
 }
 
-// Stryker disable next-line BlockStatement,CallExpression: log-only — removal alters no behavior
 function logResilienceEnabled(opts: ResilientRequestOpts): void {
-  logger.info('rpc:resilience_enabled', {
-    circuitBreaker: 'ronin-rpc',
-    failureThreshold: opts.cbThreshold,
-    resetTimeoutMs: opts.cbResetMs,
-    maxRetries: opts.maxRetries,
-  });
+  Effect.runSync(
+    effectLogger.info('rpc:resilience_enabled', {
+      circuitBreaker: 'ronin-rpc',
+      failureThreshold: opts.cbThreshold,
+      resetTimeoutMs: opts.cbResetMs,
+      maxRetries: opts.maxRetries,
+    }),
+  );
 }
 
 // ── Public API ───────────────────────────────────────────────────────
@@ -381,7 +387,6 @@ export function wrapWithResilience(
   const mutable = client as unknown as MutableClient;
   mutable.request = createResilientRequest(originalRequest, ref, opts);
 
-  // Stryker disable next-line CallExpression: log-only — removal alters no behavior
   logResilienceEnabled(opts);
 
   return client;
