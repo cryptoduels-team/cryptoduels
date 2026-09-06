@@ -225,20 +225,30 @@ async function main() {
 
   // upgradeToAndCall with empty calldata — no reinitializer needed.
   console.log('\nUpgrading proxy (upgradeToAndCall, empty calldata)...');
-  const upgradeHash = await walletClient.writeContract({
-    address: PROXY_ADDRESS,
-    abi: UPGRADE_ABI,
-    functionName: 'upgradeToAndCall',
-    args: [newImplAddress, '0x'],
-    gasPrice: txGasPrice,
-  });
-  console.log(`Upgrade tx: ${upgradeHash}`);
-  const upgradeReceipt = await publicClient.waitForTransactionReceipt({ hash: upgradeHash });
-  if (upgradeReceipt.status !== 'success')
-    throw new Error(`Upgrade reverted! Hash: ${upgradeHash}`);
-  console.log(
-    `Upgrade confirmed block ${upgradeReceipt.blockNumber} | Gas: ${upgradeReceipt.gasUsed}`,
-  );
+  let upgradeHash: `0x${string}`;
+  try {
+    upgradeHash = await walletClient.writeContract({
+      address: PROXY_ADDRESS,
+      abi: UPGRADE_ABI,
+      functionName: 'upgradeToAndCall',
+      args: [newImplAddress, '0x'],
+      gasPrice: txGasPrice,
+    });
+    console.log(`Upgrade tx: ${upgradeHash}`);
+    const upgradeReceipt = await publicClient.waitForTransactionReceipt({ hash: upgradeHash });
+    if (upgradeReceipt.status !== 'success')
+      throw new Error(`Upgrade reverted! Hash: ${upgradeHash}`);
+    console.log(
+      `Upgrade confirmed block ${upgradeReceipt.blockNumber} | Gas: ${upgradeReceipt.gasUsed}`,
+    );
+  } catch (upgradeErr) {
+    // Impl contract is now orphaned on-chain — log its address for manual cleanup before rethrowing.
+    console.error(
+      `ORPHANED IMPL: ${newImplAddress} deployed but proxy upgrade failed. ` +
+        `Deploy tx: ${deployHash}. Manual cleanup may be needed.`,
+    );
+    throw upgradeErr;
+  }
 
   // Post-verify: implementation pointer, bytecode fingerprint, preserved storage.
   console.log('\n=== Post-Upgrade Verification ===');

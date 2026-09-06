@@ -16,6 +16,7 @@ import {
   type Chain,
   createPublicClient,
   createWalletClient,
+  getAbiItem,
   http,
   parseAbi,
   parseUnits,
@@ -30,14 +31,16 @@ const saigon: Chain = {
 };
 
 const VAULT_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
-const VRF_COORDINATOR: Address = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312';
-const DUEL_RESOLVED_TOPIC = '0x'; // placeholder — use actual topic from contract
 
 const VAULT_ABI = parseAbi([
   'function createDuel(address player1, address player2, uint8 gameType, uint8 tier) payable',
   'function duels(uint256) view returns (address player1, address player2, uint256 amount, uint8 gameType, uint8 tier, uint8 status, uint256 seed, bytes32 vrfRequestHash)',
   'function deposit(uint256 amount)',
+  // CryptoDuelsVault.sol L100
+  'event DuelResolved(uint256 indexed duelId, address indexed winner, uint256 seed, uint8 gameType, uint256 prize, uint256 fee)',
 ]);
+
+const DUEL_RESOLVED_EVENT = getAbiItem({ abi: VAULT_ABI, name: 'DuelResolved' });
 
 const MATCH_TIMEOUT_MS = 60_000;
 const DUEL_RESOLVED_TIMEOUT_MS = 30_000;
@@ -104,9 +107,11 @@ async function main() {
   let resolved = false;
 
   while (Date.now() - duelStart < DUEL_RESOLVED_TIMEOUT_MS) {
-    // Check for DuelResolved logs in recent blocks
+    // Check for DuelResolved logs in recent blocks (typed event filter — vault emits other events too)
     const logs = await publicClient.getLogs({
       address: VAULT_ADDRESS,
+      event: DUEL_RESOLVED_EVENT,
+      args: {},
       fromBlock: receipt.blockNumber,
       toBlock: 'latest',
     });

@@ -49,19 +49,15 @@ async function main() {
 
   // Compute average block time
   const timestamps = blocks.map((b) => Number(b.timestamp)).sort((a, b) => a - b);
-  let totalTime = 0;
-  let count = 0;
-  for (let i = 1; i < timestamps.length; i++) {
-    totalTime += timestamps[i] - timestamps[i - 1];
-    count++;
-  }
-  const avgBlockTime = totalTime / count;
+  const blockDiffs = timestamps.slice(1).map((t, i) => t - timestamps[i]);
+  const totalTime = blockDiffs.reduce((sum, d) => sum + d, 0);
+  const avgBlockTime = totalTime / blockDiffs.length;
 
   console.log(`Blocks sampled: ${BLOCKS_TO_FETCH}`);
   console.log(`Block range: ${latestNumber - BigInt(BLOCKS_TO_FETCH - 1)} → ${latestNumber}`);
   console.log(`Average block time: ${avgBlockTime.toFixed(2)}s`);
-  console.log(`Min: ${Math.min(...timestamps.slice(1).map((t, i) => t - timestamps[i])).toFixed(2)}s`);
-  console.log(`Max: ${Math.max(...timestamps.slice(1).map((t, i) => t - timestamps[i])).toFixed(2)}s`);
+  console.log(`Min: ${Math.min(...blockDiffs).toFixed(2)}s`);
+  console.log(`Max: ${Math.max(...blockDiffs).toFixed(2)}s`);
 
   // Validate reaper VRF timeout config
   const vrfTimeoutWallClock = REAPER_VRF_TIMEOUT_BLOCKS * avgBlockTime;
