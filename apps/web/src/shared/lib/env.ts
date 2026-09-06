@@ -8,9 +8,11 @@
 // Any mock file that calls assertMockMode() will throw at runtime if this guard fails,
 // preventing stub data from leaking into production.
 //
-// .trim() guards against Vercel env vars with trailing newlines — `echo "true" |
-// vercel env add` injects '\n', making the raw value "true\n" !== "true".
-export const IS_MOCK_MODE = (process.env.NEXT_PUBLIC_MOCK_MODE ?? '').trim() === 'true';
+// Uses shared Zod schema for validated, type-safe env access.
+import { webEnvSchema } from '@cryptoduels/shared/src/env/env-schema';
+
+const parsed = webEnvSchema.safeParse(process.env);
+export const IS_MOCK_MODE = parsed.success && parsed.data.NEXT_PUBLIC_MOCK_MODE;
 
 /**
  * @security Assert that mock code is not executing in production mode.
