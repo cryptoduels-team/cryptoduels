@@ -12,22 +12,18 @@ import type { PublicClient } from 'viem';
 import { effectLogger } from './effect-logger.js';
 import { isRetryableError } from './error-classification.js';
 
-// ── Typed errors ─────────────────────────────────────────────────────
+// ── Typed errors (all carry required `message`: callers log err.message; empty hides failures)
 
 export class RpcTimeoutError extends Data.TaggedError('RpcTimeoutError')<{
   readonly method: string;
   readonly attempts: number;
   readonly cause?: string;
-  // Message is required: callers log err.message on the read path; an empty
-  // message would make RPC timeout failures invisible in logs.
   readonly message: string;
 }> {}
 
 export class RpcCircuitOpenError extends Data.TaggedError('RpcCircuitOpenError')<{
   readonly method: string;
   readonly attempts: number;
-  // Message is required: callers log err.message on the read path; an empty
-  // message would make RPC circuit-open failures invisible in logs.
   readonly message: string;
 }> {}
 
