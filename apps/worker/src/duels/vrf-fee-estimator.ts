@@ -16,7 +16,7 @@
  */
 
 import type { PublicClient } from 'viem';
-import { parseAbi, parseEther } from 'viem';
+import { parseAbi, parseEther, parseGwei } from 'viem';
 import type { Config } from '../config.js';
 import { logger } from '../logger.js';
 
@@ -25,10 +25,13 @@ export const VRF_FEE_BUFFER_BPS = 15_000n; // 150% (1.5x) — generous buffer, r
 export const VRF_FEE_FALLBACK_CONST = parseEther('0.5'); // Last-resort const if all cascade steps fail
 const L2_BASE_FEE_FALLBACK = 1_000_000_000n; // 1 gwei — Ronin L2 post-OP-Stack default basefee
 
+// Stryker disable next-line ArrayDeclaration : ABI consumed by viem internally; mocked readContract bypasses ABI validation
 export const vrfCoordinatorAbi = parseAbi([
   'function estimateRequestRandomFee(uint256 callbackGasLimit, uint256 gasPrice) view returns (uint256)',
 ]);
+// Stryker disable next-line ArrayDeclaration : ABI consumed by viem internally; mocked readContract bypasses ABI validation
 const vaultVrfOffsetAbi = parseAbi(['function vrfGasPriceOffset() view returns (uint256)']);
+// Stryker disable next-line ArrayDeclaration : ABI consumed by viem internally; mocked readContract bypasses ABI validation
 const vaultVrfFeeFallbackAbi = parseAbi(['function vrfFeeFallback() view returns (uint256)']);
 
 /**
@@ -55,6 +58,7 @@ async function readVaultFeeFallback(
       return VRF_FEE_FALLBACK_CONST;
     }
 
+    // Stryker disable next-line CallExpression : logger calls are observability, not behavior
     logger.debug('vrf:vault_fallback_used', {
       action: 'vrf_fee',
       vaultFallback: vaultFallback.toString(),
@@ -62,6 +66,7 @@ async function readVaultFeeFallback(
     return vaultFallback;
   } catch (vaultErr) {
     // Cascade step 2 failed — use hardcoded const
+    // Stryker disable next-line CallExpression : logger calls are observability, not behavior
     logger.warn('vrf:vault_fallback_failed', {
       action: 'vrf_fee',
       error: vaultErr instanceof Error ? vaultErr.message : String(vaultErr),
@@ -79,7 +84,7 @@ async function readVaultFeeFallback(
  */
 export async function estimateVrfFee(
   publicClient: PublicClient,
-  cfg: Pick<Config, 'vaultAddress' | 'vrfAddress'>,
+  cfg: Pick<Config, 'vaultAddress' | 'vrfAddress' | 'vrfEstimatorGasPriceFloorGwei'>,
 ): Promise<bigint> {
   try {
     const block = await publicClient.getBlock();
@@ -90,7 +95,13 @@ export async function estimateVrfFee(
       abi: vaultVrfOffsetAbi,
       functionName: 'vrfGasPriceOffset',
     });
-    const gasPrice = baseFee + vrfGasPriceOffset;
+    const computedGasPrice = baseFee + vrfGasPriceOffset;
+
+    // Enforce floor: coordinator rejects gasPrice < 21 gwei (Ronin post-L2 minimum)
+    const floorGwei = BigInt(cfg.vrfEstimatorGasPriceFloorGwei ?? 21);
+    const floorGasPrice = parseGwei(String(floorGwei));
+    // Stryker disable next-line EqualityOperator : equivalent — when computedGasPrice === floorGasPrice both branches return same value
+    const gasPrice = computedGasPrice > floorGasPrice ? computedGasPrice : floorGasPrice;
 
     const estimatedFee = await publicClient.readContract({
       address: cfg.vrfAddress,
@@ -101,6 +112,7 @@ export async function estimateVrfFee(
 
     // Cascade step 1: coordinator returned 0n — read vault.vrfFeeFallback
     if (estimatedFee === 0n) {
+      // Stryker disable next-line CallExpression : logger calls are observability, not behavior
       logger.warn('vrf:fee_estimation_zero', {
         action: 'vrf_fee',
         cascade: 'vault_fallback',
@@ -110,12 +122,19 @@ export async function estimateVrfFee(
       return await readVaultFeeFallback(publicClient, cfg.vaultAddress);
     }
 
-    // Add buffer: fee * 150% / 100%
-    const bufferedFee = (estimatedFee * VRF_FEE_BUFFER_BPS) / 10_000n;
+    // Enforce floor: fee must be >= gasPrice * (callbackGasLimit + 500_000)
+    const minFee = gasPrice * (VRF_CALLBACK_GAS_LIMIT + 500_000n);
+    // Stryker disable next-line EqualityOperator : equivalent — when estimatedFee === minFee both branches return same value
+    const feeAfterFloor = estimatedFee > minFee ? estimatedFee : minFee;
 
+    // Add buffer: fee * 150% / 100%
+    const bufferedFee = (feeAfterFloor * VRF_FEE_BUFFER_BPS) / 10_000n;
+
+    // Stryker disable next-line CallExpression : logger calls are observability, not behavior
     logger.debug('vrf:fee_estimated', {
       action: 'vrf_fee',
       estimated: estimatedFee.toString(),
+      afterFloor: feeAfterFloor.toString(),
       buffered: bufferedFee.toString(),
       baseFee: baseFee.toString(),
       vrfGasPriceOffset: vrfGasPriceOffset.toString(),
@@ -125,6 +144,7 @@ export async function estimateVrfFee(
     return bufferedFee;
   } catch (err) {
     // Cascade step 1 (throw path): coordinator threw — read vault.vrfFeeFallback
+    // Stryker disable next-line CallExpression : logger calls are observability, not behavior
     logger.warn('vrf:fee_estimation_failed', {
       action: 'vrf_fee',
       error: err instanceof Error ? err.message : String(err),

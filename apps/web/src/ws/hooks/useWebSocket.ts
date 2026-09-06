@@ -363,13 +363,13 @@ export function useWebSocket({
     };
   }, []);
 
+  // Effect Event: reads sendRef.current fresh per ping without re-arming the interval.
+  const sendPing = useEffectEvent(() => sendRef.current({ type: 'ping' }));
+
   useEffect(() => {
     if (state !== 'connected') return;
-    const interval = setInterval(() => {
-      sendRef.current({ type: 'ping' });
-    }, WS_KEEPALIVE_INTERVAL_MS);
+    const interval = setInterval(sendPing, WS_KEEPALIVE_INTERVAL_MS);
     return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- sendRef is a deliberately stable ref; the interval must not re-arm on identity changes
   }, [state]);
 
   useEffect(() => {

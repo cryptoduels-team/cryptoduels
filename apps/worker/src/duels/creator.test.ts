@@ -154,9 +154,13 @@ describe('DuelCreator', () => {
 
   // ── 4. estimateVrfFee success ───────────────────────────────────────
   it('4 — estimateVrfFee success: readContract returns fee, applies 150% buffer', async () => {
-    const rawFee = 100_000_000_000_000n; // 0.0001 ETH
+    const rawFee = 100_000_000_000_000_000n; // 0.1 RON — above floor enforcement
+    const offset = 30_000_000_000n; // 30 gwei offset
     const publicClient = makePublicClient({
-      readContract: vi.fn().mockResolvedValue(rawFee),
+      readContract: vi.fn(async (args: { functionName: string }) => {
+        if (args.functionName === 'vrfGasPriceOffset') return offset;
+        return rawFee;
+      }),
     });
     const { creator } = buildCreator({ publicClient });
 
