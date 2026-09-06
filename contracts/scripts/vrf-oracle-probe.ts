@@ -1,0 +1,191 @@
+/**
+ * VRF Oracle Health Probe — standalone script for Saigon testnet.
+ *
+ * Deploys MinimalVRFConsumer, requests randomness with compliant gasPrice
+ * (basefee*2+20 gwei, minimum 21 gwei), waits up to 30 min for callback.
+ *
+ * Exit 0 = oracle healthy → proceed with upgrade.
+ * Exit 1 = oracle dead → STOP, report to Ronin team.
+ *
+ * Usage:
+ *   cd contracts && npx tsx scripts/vrf-oracle-probe.ts
+ *
+ * Requires OPERATOR_PRIVATE_KEY in .env.
+ */
+
+import 'dotenv/config';
+import { type Address, type Chain, createPublicClient, createWalletClient, http, parseGwei } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+
+const saigon: Chain = {
+  id: 202601,
+  name: 'Saigon Testnet',
+  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
+  rpcUrls: { default: { http: ['https://saigon-testnet.roninchain.com/rpc'] } },
+};
+
+const VRF_COORDINATOR: Address = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312';
+const CALLBACK_GAS_LIMIT = 500_000n;
+const TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+const POLL_INTERVAL_MS = 5_000; // 5 seconds
+const GAS_PRICE_FLOOR = parseGwei('21');
+
+const MINIMAL_VRF_CONSUMER_ABI = [
+  {
+    type: 'constructor',
+    inputs: [{ name: '_coordinator', type: 'address' }],
+  },
+  {
+    type: 'function',
+    name: 'request',
+    stateMutability: 'payable',
+    inputs: [
+      { name: 'callbackGasLimit', type: 'uint256' },
+      { name: 'gasPrice', type: 'uint256' },
+      { name: 'refundAddr', type: 'address' },
+    ],
+    outputs: [],
+  },
+  {
+    type: 'function',
+    name: 'fulfilled',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'bool' }],
+  },
+  {
+    type: 'function',
+    name: 'seed',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+  },
+  {
+    type: 'event',
+    name: 'RandomSeedFulfilled',
+    inputs: [{ name: 'seed', type: 'uint256', indexed: false }],
+  },
+] as const;
+
+// Compiled bytecode of MinimalVRFConsumer (must compile contracts first)
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+function loadConsumerBytecode(): `0x${string}` {
+  const artifactPath = resolve(
+    import.meta.dirname ?? '.',
+    '../artifacts/contracts/test/MinimalVRFConsumer.sol/MinimalVRFConsumer.json',
+  );
+  const raw: unknown = JSON.parse(readFileSync(artifactPath, 'utf-8'));
+  const obj = raw as Record<string, unknown>;
+  const bytecode = obj.bytecode;
+  if (typeof bytecode !== 'string' || !/^0x[0-9a-fA-F]*$/.test(bytecode)) {
+    throw new Error(`MinimalVRFConsumer bytecode missing or malformed: ${typeof bytecode}`);
+  }
+  return bytecode as `0x${string}`;
+}
+
+async function main() {
+  const pk = process.env.OPERATOR_PRIVATE_KEY;
+  if (!pk) {
+    console.error('ERROR: Missing OPERATOR_PRIVATE_KEY in .env');
+    process.exit(1);
+  }
+
+  const rpcUrl = process.env.SAIGON_RPC_URL || 'https://saigon-testnet.roninchain.com/rpc';
+  const account = privateKeyToAccount(pk as `0x${string}`);
+
+  console.log('\n=== VRF Oracle Health Probe (Saigon) ===');
+  console.log(`Coordinator: ${VRF_COORDINATOR}`);
+  console.log(`Deployer:    ${account.address}`);
+  console.log(`RPC:         ${rpcUrl}`);
+
+  const publicClient = createPublicClient({ chain: saigon, transport: http(rpcUrl) });
+  const walletClient = createWalletClient({ account, chain: saigon, transport: http(rpcUrl) });
+
+  // Compute compliant gasPrice: max(basefee*2 + 20 gwei, 21 gwei floor)
+  const block = await publicClient.getBlock();
+  const baseFee = block.baseFeePerGas ?? parseGwei('1');
+  const computedGasPrice = baseFee * 2n + parseGwei('20');
+  const gasPrice = computedGasPrice > GAS_PRICE_FLOOR ? computedGasPrice : GAS_PRICE_FLOOR;
+  console.log(`\nGas price: ${gasPrice} wei (${Number(gasPrice) / 1e9} gwei)`);
+  console.log(`  baseFee: ${baseFee} wei, computed: ${computedGasPrice} wei, floor: ${GAS_PRICE_FLOOR} wei`);
+
+  // Deploy MinimalVRFConsumer
+  console.log('\nDeploying MinimalVRFConsumer...');
+  const bytecode = loadConsumerBytecode();
+  const deployHash = await walletClient.sendTransaction({
+    data: bytecode,
+    gasPrice,
+  });
+  console.log(`Deploy tx: ${deployHash}`);
+  const deployReceipt = await publicClient.waitForTransactionReceipt({ hash: deployHash });
+  if (deployReceipt.status !== 'success') {
+    console.error(`STOP — Deploy reverted! Hash: ${deployHash}`);
+    process.exit(1);
+  }
+  const consumerAddress = deployReceipt.contractAddress;
+  if (!consumerAddress) {
+    console.error('STOP — Could not determine deployed address');
+    process.exit(1);
+  }
+  console.log(`Consumer deployed at: ${consumerAddress}`);
+  console.log(`  Block: ${deployReceipt.blockNumber} | Gas: ${deployReceipt.gasUsed}`);
+
+  // Request randomness
+  // Fee must cover gas_price*(callbackGasLimit+500_000)+service_charge
+  // Overpay is refunded to refundAddress
+  const estimatedFee = gasPrice * (CALLBACK_GAS_LIMIT + 500_000n) + parseGwei('1'); // small buffer
+  console.log(`\nRequesting VRF (fee: ${estimatedFee} wei / ${Number(estimatedFee) / 1e18} RON)...`);
+
+  const requestHash = await walletClient.writeContract({
+    address: consumerAddress,
+    abi: MINIMAL_VRF_CONSUMER_ABI,
+    functionName: 'request',
+    args: [CALLBACK_GAS_LIMIT, gasPrice, account.address],
+    value: estimatedFee,
+    gasPrice,
+  });
+  console.log(`Request tx: ${requestHash}`);
+  const requestReceipt = await publicClient.waitForTransactionReceipt({ hash: requestHash });
+  if (requestReceipt.status !== 'success') {
+    console.error(`STOP — Request reverted! Hash: ${requestHash}`);
+    process.exit(1);
+  }
+  console.log(`Request confirmed in block ${requestReceipt.blockNumber}`);
+
+  // Wait for callback
+  console.log(`\nWaiting for VRF callback (timeout: ${TIMEOUT_MS / 1000}s)...`);
+  const startTime = Date.now();
+  while (Date.now() - startTime < TIMEOUT_MS) {
+    const fulfilled = await publicClient.readContract({
+      address: consumerAddress,
+      abi: MINIMAL_VRF_CONSUMER_ABI,
+      functionName: 'fulfilled',
+    });
+
+    if (fulfilled) {
+      const seed = await publicClient.readContract({
+        address: consumerAddress,
+        abi: MINIMAL_VRF_CONSUMER_ABI,
+        functionName: 'seed',
+      });
+      const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+      console.log(`\nFULFILLED — seed: ${seed}`);
+      console.log(`Callback received in ${elapsed}s`);
+      console.log('\n=== Oracle Health: PASS ===');
+      process.exit(0);
+    }
+
+    await new Promise((r) => setTimeout(r, POLL_INTERVAL_MS));
+  }
+
+  console.error('\nSTOP — No callback received within 30 minutes');
+  console.error('Oracle appears unhealthy. BLOCKING upgrade.');
+  process.exit(1);
+}
+
+main().catch((err) => {
+  console.error('\nProbe failed:', err);
+  process.exit(1);
+});
