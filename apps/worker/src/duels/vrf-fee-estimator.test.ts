@@ -1,9 +1,5 @@
 /**
- * VRF fee estimator tests — floor enforcement and cascade fallback.
- *
- * RED-phase: these tests MUST FAIL against current estimator (no floor).
- * The current estimator lacks gasPriceToFulfill floor enforcement and
- * configurable env keys. These tests define the expected behavior.
+ * VRF fee estimator tests — floor enforcement, cascade fallback, buffer math.
  */
 
 import { parseEther, parseGwei } from 'viem';
@@ -38,8 +34,7 @@ afterEach(() => {
 
 describe('vrf-fee-estimator', () => {
   describe('floor enforcement', () => {
-    it('returns fee >= gasPrice * (callbackGasLimit + 500_000) + service_charge when coordinator returns low value', async () => {
-      // Mock a low coordinator estimate
+    it('returns fee >= gasPrice * (callbackGasLimit + 500_000) when coordinator returns low value', async () => {
       const lowEstimate = parseGwei('5'); // 5 gwei — below floor
       const mockReadContract = vi
         .fn()
@@ -123,6 +118,64 @@ describe('vrf-fee-estimator', () => {
       const floorFee = parseGwei('31') * 1_000_000n;
       const bufferedFloor = (floorFee * 15_000n) / 10_000n;
       expect(result).toBeGreaterThanOrEqual(bufferedFloor);
+    });
+
+    it('enforces gas price floor when computed gasPrice < floor (low offset scenario)', async () => {
+      // baseFee=1gwei + offset=1gwei = 2gwei < floor=21gwei → floor is enforced
+      const mockReadContract = vi
+        .fn()
+        .mockResolvedValueOnce(parseGwei('1')) // vrfGasPriceOffset (very low)
+        .mockResolvedValueOnce(parseGwei('1')); // coordinator estimate (low)
+
+      const mockGetBlock = vi.fn().mockResolvedValue({
+        baseFeePerGas: parseGwei('1'),
+      });
+
+      const { estimateVrfFee } = await import('./vrf-fee-estimator.js');
+      const result = await estimateVrfFee(
+        { readContract: mockReadContract, getBlock: mockGetBlock } as never,
+        {
+          vaultAddress: '0x1111111111111111111111111111111111111111',
+          vrfAddress: '0x3333333333333333333333333333333333333333',
+          vrfEstimatorGasPriceFloorGwei: 21,
+        },
+      );
+
+      // computedGasPrice = 1 + 1 = 2 gwei, floor = 21 gwei → gasPrice = 21 gwei
+      // minFee = 21 gwei * 1_000_000 = 0.021 RON
+      // buffered = 0.021 * 1.5 = 0.0315 RON
+      const floorGasPrice = parseGwei('21');
+      const minFee = floorGasPrice * (500_000n + 500_000n);
+      const expectedBuffered = (minFee * 15_000n) / 10_000n;
+      expect(result).toBe(expectedBuffered);
+    });
+
+    it('applies 150% buffer to coordinator fee when it exceeds minFee', async () => {
+      // coordinator returns a HIGH fee (above floor), buffer applies directly
+      const highCoordinatorFee = parseEther('1'); // 1 RON — clearly above minFee (0.031 RON)
+      const mockReadContract = vi
+        .fn()
+        .mockResolvedValueOnce(parseGwei('30')) // vrfGasPriceOffset
+        .mockResolvedValueOnce(highCoordinatorFee); // coordinator estimate
+
+      const mockGetBlock = vi.fn().mockResolvedValue({
+        baseFeePerGas: parseGwei('1'),
+      });
+
+      const { estimateVrfFee } = await import('./vrf-fee-estimator.js');
+      const result = await estimateVrfFee(
+        { readContract: mockReadContract, getBlock: mockGetBlock } as never,
+        {
+          vaultAddress: '0x1111111111111111111111111111111111111111',
+          vrfAddress: '0x3333333333333333333333333333333333333333',
+          vrfEstimatorGasPriceFloorGwei: 21,
+        },
+      );
+
+      // coordinator fee = 1 RON > minFee (0.031 RON) → feeAfterFloor = coordinator fee
+      // buffered = 1 RON * 150% = 1.5 RON
+      const expectedBuffered = (highCoordinatorFee * 15_000n) / 10_000n;
+      expect(result).toBe(expectedBuffered);
     });
   });
 
