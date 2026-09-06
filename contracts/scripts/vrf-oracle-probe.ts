@@ -14,7 +14,16 @@
  */
 
 import 'dotenv/config';
-import { type Address, type Chain, createPublicClient, createWalletClient, http, parseGwei } from 'viem';
+import {
+  type Address,
+  type Chain,
+  createPublicClient,
+  createWalletClient,
+  encodeDeployData,
+  http,
+  parseAbi,
+  parseGwei,
+} from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
 const saigon: Chain = {
@@ -111,11 +120,18 @@ async function main() {
   console.log(`\nGas price: ${gasPrice} wei (${Number(gasPrice) / 1e9} gwei)`);
   console.log(`  baseFee: ${baseFee} wei, computed: ${computedGasPrice} wei, floor: ${GAS_PRICE_FLOOR} wei`);
 
-  // Deploy MinimalVRFConsumer
+  // Deploy MinimalVRFConsumer — encodeDeployData appends the constructor arg
+  // (_coordinator). Sending raw bytecode without it makes viaIR's abi_decode
+  // bounds check revert deterministically.
   console.log('\nDeploying MinimalVRFConsumer...');
   const bytecode = loadConsumerBytecode();
+  const deployData = encodeDeployData({
+    abi: MINIMAL_VRF_CONSUMER_ABI,
+    bytecode,
+    args: [VRF_COORDINATOR],
+  });
   const deployHash = await walletClient.sendTransaction({
-    data: bytecode,
+    data: deployData,
     gasPrice,
   });
   console.log(`Deploy tx: ${deployHash}`);
@@ -132,11 +148,19 @@ async function main() {
   console.log(`Consumer deployed at: ${consumerAddress}`);
   console.log(`  Block: ${deployReceipt.blockNumber} | Gas: ${deployReceipt.gasUsed}`);
 
-  // Request randomness
-  // Fee must cover gas_price*(callbackGasLimit+500_000)+service_charge
-  // Overpay is refunded to refundAddress
-  const estimatedFee = gasPrice * (CALLBACK_GAS_LIMIT + 500_000n) + parseGwei('1'); // small buffer
-  console.log(`\nRequesting VRF (fee: ${estimatedFee} wei / ${Number(estimatedFee) / 1e18} RON)...`);
+  // Request randomness — fee comes from the coordinator itself (same call the
+  // worker estimator uses). Hand-rolled formulas miss the service charge and
+  // revert with InsufficientFee(). Overpay is refunded to refundAddr.
+  const estimatedFee = await publicClient.readContract({
+    address: VRF_COORDINATOR,
+    abi: parseAbi([
+      'function estimateRequestRandomFee(uint256 callbackGasLimit, uint256 gasPrice) view returns (uint256)',
+    ]),
+    functionName: 'estimateRequestRandomFee',
+    args: [CALLBACK_GAS_LIMIT, gasPrice],
+  });
+  const requestFee = (estimatedFee * 110n) / 100n; // +10% buffer
+  console.log(`\nRequesting VRF (coordinator estimate: ${estimatedFee} wei, with buffer: ${requestFee} wei / ${Number(requestFee) / 1e18} RON)...`);
 
   const requestHash = await walletClient.writeContract({
     address: consumerAddress,
