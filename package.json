@@ -30,6 +30,7 @@
     "test:bdd": "node scripts/run-bdd.mjs",
     "expect": "node scripts/run-expect.mjs",
     "check:file-size": "node scripts/check-file-size.mjs",
+    "check:env-sync": "node scripts/check-env-sync.mjs",
     "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts",
     "type-check": "turbo run type-check",
     "test:dry": "jscpd --config .jscpd.json",

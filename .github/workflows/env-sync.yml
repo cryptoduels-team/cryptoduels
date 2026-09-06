@@ -1,0 +1,48 @@
+# Env sync gate — ensures .env.example files document all vars used in source code.
+#
+# WHY this exists:
+#   Incident #557: Railway deploy broke because .env.example had stale/missing
+#   placeholders. This CI check prevents drift between source code process.env
+#   reads and the .env.example documentation files.
+#
+# Trigger: pull_request to main, when worker or web source changes.
+
+name: Env Sync
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/worker/src/**'
+      - 'apps/web/src/**'
+      - 'apps/web/app/**'
+      - 'apps/web/proxy.ts'
+      - 'apps/worker/.env.example'
+      - 'apps/web/.env.example'
+      - 'scripts/check-env-sync.mjs'
+      - '.github/workflows/env-sync.yml'
+
+concurrency:
+  group: env-sync-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  env-sync:
+    name: Env Sync Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+
+      - name: Check env sync
+        run: node scripts/check-env-sync.mjs
