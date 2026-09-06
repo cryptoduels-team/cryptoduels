@@ -25,9 +25,6 @@ export const VRF_FEE_BUFFER_BPS = 15_000n; // 150% (1.5x) — generous buffer, r
 export const VRF_FEE_FALLBACK_CONST = parseEther('0.5'); // Last-resort const if all cascade steps fail
 const L2_BASE_FEE_FALLBACK = 1_000_000_000n; // 1 gwei — Ronin L2 post-OP-Stack default basefee
 
-/** Gas price floor in gwei — Ronin coordinator rejects gasPrice < 21 gwei. */
-const GAS_PRICE_FLOOR_GWEI = 21n;
-
 export const vrfCoordinatorAbi = parseAbi([
   'function estimateRequestRandomFee(uint256 callbackGasLimit, uint256 gasPrice) view returns (uint256)',
 ]);

@@ -6,8 +6,8 @@
  * configurable env keys. These tests define the expected behavior.
  */
 
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { parseGwei, parseEther } from 'viem';
+import { parseEther, parseGwei } from 'viem';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ── Set required env vars BEFORE importing config ────────────────────
 const ORIGINAL_ENV = { ...process.env };
@@ -41,7 +41,8 @@ describe('vrf-fee-estimator', () => {
     it('returns fee >= gasPrice * (callbackGasLimit + 500_000) + service_charge when coordinator returns low value', async () => {
       // Mock a low coordinator estimate
       const lowEstimate = parseGwei('5'); // 5 gwei — below floor
-      const mockReadContract = vi.fn()
+      const mockReadContract = vi
+        .fn()
         .mockResolvedValueOnce(parseGwei('30')) // vrfGasPriceOffset
         .mockResolvedValueOnce(lowEstimate); // coordinator estimate
 
@@ -52,7 +53,11 @@ describe('vrf-fee-estimator', () => {
       const { estimateVrfFee } = await import('./vrf-fee-estimator.js');
       const result = await estimateVrfFee(
         { readContract: mockReadContract, getBlock: mockGetBlock } as never,
-        { vaultAddress: '0x1111111111111111111111111111111111111111', vrfAddress: '0x3333333333333333333333333333333333333333', vrfEstimatorGasPriceFloorGwei: 21 },
+        {
+          vaultAddress: '0x1111111111111111111111111111111111111111',
+          vrfAddress: '0x3333333333333333333333333333333333333333',
+          vrfEstimatorGasPriceFloorGwei: 21,
+        },
       );
 
       // Floor: gasPrice = basefee + offset = 1 gwei + 30 gwei = 31 gwei
@@ -64,7 +69,8 @@ describe('vrf-fee-estimator', () => {
     it('uses VRF_ESTIMATOR_GAS_PRICE_FLOOR_GWEI env when set', async () => {
       process.env.VRF_ESTIMATOR_GAS_PRICE_FLOOR_GWEI = '25';
 
-      const mockReadContract = vi.fn()
+      const mockReadContract = vi
+        .fn()
         .mockResolvedValueOnce(parseGwei('30')) // vrfGasPriceOffset
         .mockResolvedValueOnce(parseGwei('5')); // coordinator estimate (low)
 
@@ -75,7 +81,11 @@ describe('vrf-fee-estimator', () => {
       const { estimateVrfFee } = await import('./vrf-fee-estimator.js');
       const result = await estimateVrfFee(
         { readContract: mockReadContract, getBlock: mockGetBlock } as never,
-        { vaultAddress: '0x1111111111111111111111111111111111111111', vrfAddress: '0x3333333333333333333333333333333333333333', vrfEstimatorGasPriceFloorGwei: 25 },
+        {
+          vaultAddress: '0x1111111111111111111111111111111111111111',
+          vrfAddress: '0x3333333333333333333333333333333333333333',
+          vrfEstimatorGasPriceFloorGwei: 25,
+        },
       );
 
       // Floor gasPrice = 25 gwei (from env)
@@ -89,7 +99,8 @@ describe('vrf-fee-estimator', () => {
     });
 
     it('applies buffer on top of floor-enforced fee', async () => {
-      const mockReadContract = vi.fn()
+      const mockReadContract = vi
+        .fn()
         .mockResolvedValueOnce(parseGwei('30')) // vrfGasPriceOffset
         .mockResolvedValueOnce(parseGwei('5')); // coordinator estimate (low)
 
@@ -100,7 +111,11 @@ describe('vrf-fee-estimator', () => {
       const { estimateVrfFee } = await import('./vrf-fee-estimator.js');
       const result = await estimateVrfFee(
         { readContract: mockReadContract, getBlock: mockGetBlock } as never,
-        { vaultAddress: '0x1111111111111111111111111111111111111111', vrfAddress: '0x3333333333333333333333333333333333333333', vrfEstimatorGasPriceFloorGwei: 21 },
+        {
+          vaultAddress: '0x1111111111111111111111111111111111111111',
+          vrfAddress: '0x3333333333333333333333333333333333333333',
+          vrfEstimatorGasPriceFloorGwei: 21,
+        },
       );
 
       // floor fee = 31 gwei * 1_000_000 = 0.031 RON
