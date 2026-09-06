@@ -5,20 +5,27 @@
  * (operator transactions) from environment config.
  */
 
+import type { Effect } from 'effect';
 import {
   type Chain,
   createPublicClient,
   createWalletClient,
   http,
   type PublicClient,
-  type WalletClient,
   parseGwei,
+  type WalletClient,
   webSocket,
 } from 'viem';
 import { nonceManager, type PrivateKeyAccount, privateKeyToAccount } from 'viem/accounts';
 import type { Config } from '../config.js';
 import { wrapWithResilience } from '../infra/effect-rpc-layer.js';
 import { logger } from '../logger.js';
+import {
+  type OperatorDeterministicRevertError,
+  type OperatorTimeoutError,
+  type OperatorTransientRpcError,
+  sendOperatorTransaction as sendOperatorTransactionFromSeam,
+} from './effect-operator-resilience.js';
 
 /** Ronin mainnet chain definition */
 const ronin: Chain = {
@@ -91,6 +98,7 @@ export function createClients(cfg: Config): Clients {
   const chain = selectChain(cfg.chainId);
   const operatorAccount = privateKeyToAccount(cfg.operatorPrivateKey, { nonceManager });
 
+  // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
   logger.info('operator:account', { address: operatorAccount.address });
 
   // pollingInterval controls how often waitForTransactionReceipt re-queries the
@@ -140,4 +148,22 @@ export function createClients(cfg: Config): Clients {
   }
 
   return { publicClient, walletClient, operatorAccount, chain, wsPublicClient };
+}
+
+/**
+ * Send an operator transaction routed through the effect-operator-resilience seam.
+ *
+ * Delegates to the seam's sendOperatorTransaction which composes retry +
+ * timeout + error classification.
+ *
+ * @module clients (F3 — B1)
+ */
+export function sendOperatorTransaction(
+  sendEffect: Effect.Effect<`0x${string}`, unknown>,
+  method: string,
+): Effect.Effect<
+  `0x${string}`,
+  OperatorTransientRpcError | OperatorDeterministicRevertError | OperatorTimeoutError | unknown
+> {
+  return sendOperatorTransactionFromSeam(sendEffect, method);
 }

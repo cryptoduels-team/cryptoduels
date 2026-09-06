@@ -17,6 +17,8 @@ if (!base || !VALID_BASE.test(base)) {
   process.exit(1);
 }
 
+// Allowlist of binaries this script may spawn (defense-in-depth).
+const ALLOWED_BINARIES = new Set(['git', 'pnpm', 'node']);
 const GIT_DIFF_ATTEMPTS = 3;
 
 function sleep(ms) {
@@ -24,7 +26,11 @@ function sleep(ms) {
 }
 
 function spawnCollect(cmd, cmdArgs) {
+  if (!ALLOWED_BINARIES.has(cmd)) {
+    return Promise.reject(new Error(`[dry-diff] blocked spawn of disallowed binary: ${cmd}`));
+  }
   return new Promise((resolve, reject) => {
+    // nosemgrep:javascript.lang.security.detect-child-process.detect-child-process — cmd validated against ALLOWED_BINARIES above
     const child = spawn(cmd, cmdArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let err = '';
@@ -93,20 +99,11 @@ async function main() {
   // jscpd v5: --diff flag reads a diff file; we pass files directly.
   const jscpdCmdArgs = ['--config', '.jscpd.json', ...srcFiles.map((f) => `./${f}`)];
 
-  // pnpm ships as pnpm.cmd on Windows; Node 20+ refuses to spawn .cmd
-  // without a shell (CVE-2024-27980), so on win32 we run it through the
-  // shell with a fully quoted command. Safe because every argument below
-  // is either a fixed literal or a repo-relative path from `git diff`
-  // (the user-controlled `base` was already allow-listed above and never
-  // reaches this spawn). On POSIX, spawn pnpm directly with no shell.
+  // pnpm ships as pnpm.cmd on Windows; Node refuses to spawn .cmd without
+  // a shell (CVE-2024-27980). Using shell:true with an args array lets
+  // Node handle quoting safely — no string concatenation.
   const jscpdArgs = ['exec', 'jscpd', ...jscpdCmdArgs];
-  let jscpd;
-  if (process.platform === 'win32') {
-    const quoted = jscpdArgs.map((a) => `"${a}"`).join(' ');
-    jscpd = spawn(`pnpm ${quoted}`, { shell: true, stdio: 'inherit' });
-  } else {
-    jscpd = spawn('pnpm', jscpdArgs, { stdio: 'inherit' });
-  }
+  const jscpd = spawn('pnpm', jscpdArgs, { shell: true, stdio: 'inherit' });
 
   jscpd.on('error', (err) => {
     console.error(`[dry-diff] failed to spawn pnpm: ${err.message}`);

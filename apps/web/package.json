@@ -5,10 +5,10 @@
   "scripts": {
     "dev": "next dev",
     "analyze": "ANALYZE=true next build",
-    "build": "next build",
+    "build": "node -e \"process.env.SERWIST_SUPPRESS_TURBOPACK_WARNING='1'; require('child_process').execSync('next build', {stdio:'inherit'})\"",
     "start": "next start",
     "lint": "eslint .",
-    "type-check": "next typegen && tsc --noEmit",
+    "type-check": "node -e \"process.env.SERWIST_SUPPRESS_TURBOPACK_WARNING='1'; require('child_process').execSync('next typegen', {stdio:'inherit'})\" && tsc --noEmit",
     "test": "vitest",
     "test:run": "vitest run",
     "test:coverage": "vitest run --coverage",

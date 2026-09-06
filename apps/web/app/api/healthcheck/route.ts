@@ -4,6 +4,7 @@
  * If this returns 500, the problem is in module initialization.
  */
 import { NextResponse } from 'next/server';
+import { webEnv } from '@/config/env';
 
 export async function GET() {
   const isProd = process.env.NODE_ENV === 'production';
@@ -19,8 +20,8 @@ export async function GET() {
     diagnostics.nodeVersion = process.version;
     diagnostics.env = {
       NODE_ENV: process.env.NODE_ENV,
-      NEXT_PUBLIC_MOCK_MODE: process.env.NEXT_PUBLIC_MOCK_MODE,
-      NEXT_PUBLIC_CHAIN_ID: process.env.NEXT_PUBLIC_CHAIN_ID,
+      NEXT_PUBLIC_MOCK_MODE: webEnv.NEXT_PUBLIC_MOCK_MODE,
+      NEXT_PUBLIC_CHAIN_ID: webEnv.NEXT_PUBLIC_CHAIN_ID,
       VERCEL: process.env.VERCEL,
       VERCEL_ENV: process.env.VERCEL_ENV,
     };

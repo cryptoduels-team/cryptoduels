@@ -13,8 +13,8 @@
  * privateKeyToAccount so viem handles nonce sequencing automatically.
  */
 
-import { nonceManager } from 'viem/accounts';
 import { parseGwei } from 'viem';
+import { nonceManager } from 'viem/accounts';
 import { describe, expect, it } from 'vitest';
 import type { Config } from '../config.js';
 import { createClients } from './clients.js';
@@ -83,13 +83,15 @@ describe('createClients — gas floor 20 gwei', () => {
     const clients = createClients(buildConfig(2020));
     // Ronin chain must define fees with defaultPriorityFee = 20 gwei floor
     expect(clients.chain.fees).toBeDefined();
-    expect(clients.chain.fees!.defaultPriorityFee).toBe(parseGwei('20'));
+    const roninFees = clients.chain.fees;
+    expect(roninFees?.defaultPriorityFee).toBe(parseGwei('20'));
   });
 
   it('saigon chain def sets fees.defaultPriorityFee to parseGwei("20")', () => {
     const clients = createClients(buildConfig(202601));
     expect(clients.chain.fees).toBeDefined();
-    expect(clients.chain.fees!.defaultPriorityFee).toBe(parseGwei('20'));
+    const saigonFees = clients.chain.fees;
+    expect(saigonFees?.defaultPriorityFee).toBe(parseGwei('20'));
   });
 
   it('hardhat chain def does NOT override fees (testnet allowed)', () => {

@@ -54,6 +54,7 @@ export interface MockRedis {
   disconnect: ReturnType<typeof vi.fn>;
   flushall: ReturnType<typeof vi.fn>;
   flushdb: ReturnType<typeof vi.fn>;
+  eval: ReturnType<typeof vi.fn>;
   defineCommand: ReturnType<typeof vi.fn>;
   atomicAddPlayer: ReturnType<typeof vi.fn>;
   atomicPair: ReturnType<typeof vi.fn>;
@@ -162,7 +163,7 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
 
   const hset = vi.fn(async (key: string, ...args: unknown[]): Promise<number> => {
     if (!store.hashes.has(key)) store.hashes.set(key, new Map());
-    const hash = store.hashes.get(key)!;
+    const hash = store.hashes.get(key) as Map<string, string>;
     let count = 0;
     for (let i = 0; i < args.length; i += 2) {
       const field = String(args[i]);
@@ -193,7 +194,7 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
 
   const zadd = vi.fn(async (key: string, ...args: unknown[]): Promise<number> => {
     if (!store.sortedSets.has(key)) store.sortedSets.set(key, new Map());
-    const zset = store.sortedSets.get(key)!;
+    const zset = store.sortedSets.get(key) as Map<string, number>;
     let count = 0;
     for (let i = 0; i < args.length; i += 2) {
       const score = Number(args[i]);
@@ -223,7 +224,7 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
 
   const zincrby = vi.fn(async (key: string, increment: number, member: string): Promise<string> => {
     if (!store.sortedSets.has(key)) store.sortedSets.set(key, new Map());
-    const zset = store.sortedSets.get(key)!;
+    const zset = store.sortedSets.get(key) as Map<string, number>;
     const current = zset.get(member) ?? 0;
     const next = current + increment;
     zset.set(member, next);
@@ -266,7 +267,7 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
 
   const sadd = vi.fn(async (key: string, ...members: string[]): Promise<number> => {
     if (!store.sets.has(key)) store.sets.set(key, new Set());
-    const set = store.sets.get(key)!;
+    const set = store.sets.get(key) as Set<string>;
     let count = 0;
     for (const member of members) {
       if (!set.has(member)) count++;
@@ -291,7 +292,7 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
     return store.sets.get(key)?.size ?? 0;
   });
 
-  const scan = vi.fn(async (cursor: string, ...args: unknown[]): Promise<[string, string[]]> => {
+  const scan = vi.fn(async (_cursor: string, ...args: unknown[]): Promise<[string, string[]]> => {
     let pattern = '*';
     for (let i = 0; i < args.length; i++) {
       if (args[i] === 'MATCH' && typeof args[i + 1] === 'string') {
@@ -304,7 +305,7 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
       ...store.sortedSets.keys(),
       ...store.sets.keys(),
     ];
-    const regex = new RegExp('^' + pattern.replace(/\*/g, '.*').replace(/\?/g, '.') + '$');
+    const regex = new RegExp(`^${pattern.replace(/\*/g, '.*').replace(/\?/g, '.')}$`);
     const matched = allKeys.filter((k) => regex.test(k));
     return ['0', matched];
   });
@@ -371,7 +372,7 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
   }
   const on = vi.fn((event: string, handler: (...args: unknown[]) => void) => {
     if (!eventHandlers.has(event)) eventHandlers.set(event, []);
-    eventHandlers.get(event)!.push(handler);
+    eventHandlers.get(event)?.push(handler);
     return mock;
   });
 
@@ -385,7 +386,7 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
       }
     };
     if (!eventHandlers.has(event)) eventHandlers.set(event, []);
-    eventHandlers.get(event)!.push(wrapper);
+    eventHandlers.get(event)?.push(wrapper);
     return mock;
   });
   const off = vi.fn((event: string, handler?: (...args: unknown[]) => void) => {
@@ -402,7 +403,9 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
   });
 
   const emit = vi.fn((event: string, ...args: unknown[]) => {
-    eventHandlers.get(event)?.forEach((h) => h(...args));
+    eventHandlers.get(event)?.forEach((h) => {
+      h(...args);
+    });
     return true;
   });
   const ping = vi.fn(async (): Promise<string> => 'PONG');
@@ -421,7 +424,27 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
   const defineCommand = vi.fn(
     (_name: string, _options: { numberOfKeys: number; lua: string }) => {},
   );
-  const { atomicAddPlayer, atomicPair, atomicClearDuel, idempotencyCheck } = createLuaCommands(store);
+  const evalFn = vi.fn(
+    async (_script: string, _numKeys?: string | number, ...rest: unknown[]): Promise<unknown> => {
+      // ioredis eval signature: eval(script, numKeys, key1, ..., arg1, ...)
+      // When numKeys is a number, rest[0] is the first key, rest[numKeys] is first arg
+      if (typeof _numKeys === 'number' && rest.length > 0) {
+        const key = rest[0] as string;
+        const ttlArg = rest[_numKeys] as number | undefined;
+        const current = Number(store.strings.get(key) ?? '0');
+        const next = current + 1;
+        store.strings.set(key, String(next));
+        if (next === 1 && typeof ttlArg === 'number') {
+          store.ttls.set(key, ttlArg);
+        }
+        return next;
+      }
+      return null;
+    },
+  );
+
+  const { atomicAddPlayer, atomicPair, atomicClearDuel, idempotencyCheck } =
+    createLuaCommands(store);
 
   const mock: MockRedis = {
     _store: store,
@@ -461,6 +484,7 @@ export function createMockRedis(options?: MockRedisOptions): MockRedis {
     disconnect,
     flushall,
     flushdb,
+    eval: evalFn,
     defineCommand,
     atomicAddPlayer,
     atomicPair,

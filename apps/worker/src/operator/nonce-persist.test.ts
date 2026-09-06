@@ -8,13 +8,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   clearInflight,
+  type InflightEntry,
   persistInflight,
   recoverInflight,
-  type InflightEntry,
 } from './nonce-persist.js';
 
 function makeEntry(
-  nonce: number,
+  _nonce: number,
   hash: `0x${string}` = '0xabc123' as `0x${string}`,
 ): InflightEntry {
   return {
@@ -78,12 +78,7 @@ describe('nonce-persist — persistInflight', () => {
     const entry = makeEntry(42);
     await persistInflight(redis, 42, entry);
 
-    expect(redis.set).toHaveBeenCalledWith(
-      'operator:inflight:42',
-      expect.any(String),
-      'EX',
-      3_600,
-    );
+    expect(redis.set).toHaveBeenCalledWith('operator:inflight:42', expect.any(String), 'EX', 3_600);
   });
 
   it('NFP.2 — TTL is 3600s (1h)', async () => {
@@ -91,7 +86,11 @@ describe('nonce-persist — persistInflight', () => {
     await persistInflight(redis, 42, entry);
 
     // Check that SET was called with EX 3600
-    const callArgs = (redis.set as any).mock.calls[0] as [string, string, ...unknown[]];
+    const callArgs = (redis.set as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      string,
+      string,
+      ...unknown[],
+    ];
     expect(callArgs[2]).toBe('EX');
     expect(callArgs[3]).toBe(3_600);
   });
@@ -100,7 +99,7 @@ describe('nonce-persist — persistInflight', () => {
     const entry = makeEntry(42);
     await persistInflight(redis, 42, entry);
 
-    const jsonStr = (redis.set as any).mock.calls[0][1] as string;
+    const jsonStr = (redis.set as unknown as ReturnType<typeof vi.fn>).mock.calls[0][1] as string;
     const parsed = JSON.parse(jsonStr);
 
     // BigInt must be string, not number
@@ -123,19 +122,33 @@ describe('nonce-persist — recoverInflight', () => {
     const entry1 = makeEntry(42, '0xaaa' as `0x${string}`);
     const entry2 = makeEntry(43, '0xbbb' as `0x${string}`);
 
-    redis.set('operator:inflight:42', JSON.stringify({
-      hash: entry1.hash, to: entry1.to, data: entry1.data,
-      maxFeePerGas: entry1.maxFeePerGas.toString(),
-      maxPriorityFeePerGas: entry1.maxPriorityFeePerGas.toString(),
-      submittedAt: entry1.submittedAt,
-    }), 'EX', 3_600);
+    redis.set(
+      'operator:inflight:42',
+      JSON.stringify({
+        hash: entry1.hash,
+        to: entry1.to,
+        data: entry1.data,
+        maxFeePerGas: entry1.maxFeePerGas.toString(),
+        maxPriorityFeePerGas: entry1.maxPriorityFeePerGas.toString(),
+        submittedAt: entry1.submittedAt,
+      }),
+      'EX',
+      3_600,
+    );
 
-    redis.set('operator:inflight:43', JSON.stringify({
-      hash: entry2.hash, to: entry2.to, data: entry2.data,
-      maxFeePerGas: entry2.maxFeePerGas.toString(),
-      maxPriorityFeePerGas: entry2.maxPriorityFeePerGas.toString(),
-      submittedAt: entry2.submittedAt,
-    }), 'EX', 3_600);
+    redis.set(
+      'operator:inflight:43',
+      JSON.stringify({
+        hash: entry2.hash,
+        to: entry2.to,
+        data: entry2.data,
+        maxFeePerGas: entry2.maxFeePerGas.toString(),
+        maxPriorityFeePerGas: entry2.maxPriorityFeePerGas.toString(),
+        submittedAt: entry2.submittedAt,
+      }),
+      'EX',
+      3_600,
+    );
 
     const recovered = await recoverInflight(redis);
 

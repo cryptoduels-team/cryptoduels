@@ -33,7 +33,11 @@ export function createMockFn<TArgs extends unknown[] = unknown[], TReturn = unkn
     // Check queued once values first
     const queue = onceValues.get(spyFn);
     if (queue && queue.length > 0) {
-      const val = queue.shift()!;
+      const val = queue.shift() as unknown;
+      if (val === undefined) {
+        mock.results.push({ type: 'return', value: undefined });
+        return undefined as TReturn;
+      }
       if (val instanceof Error) {
         mock.results.push({ type: 'throw', value: val });
         throw val;
@@ -77,19 +81,19 @@ export function createMockFn<TArgs extends unknown[] = unknown[], TReturn = unkn
 
   spyFn.mockResolvedValueOnce = (value: TReturn): SpyFn<TArgs, TReturn> => {
     if (!onceValues.has(spyFn)) onceValues.set(spyFn, []);
-    onceValues.get(spyFn)!.push(value);
+    onceValues.get(spyFn)?.push(value);
     return spyFn;
   };
 
   spyFn.mockReturnValueOnce = (value: TReturn): SpyFn<TArgs, TReturn> => {
     if (!onceValues.has(spyFn)) onceValues.set(spyFn, []);
-    onceValues.get(spyFn)!.push(value);
+    onceValues.get(spyFn)?.push(value);
     return spyFn;
   };
 
   spyFn.mockRejectedValueOnce = (err: unknown): SpyFn<TArgs, TReturn> => {
     if (!onceValues.has(spyFn)) onceValues.set(spyFn, []);
-    onceValues.get(spyFn)!.push(err instanceof Error ? err : new Error(String(err)));
+    onceValues.get(spyFn)?.push(err instanceof Error ? err : new Error(String(err)));
     return spyFn;
   };
 

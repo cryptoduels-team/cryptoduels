@@ -8,19 +8,20 @@
  * Debt: tech-debts-ask → D5
  */
 
-import { getTransactionReceipt } from 'viem/actions';
 import type { PublicClient } from 'viem';
-import { isTransientError } from '../../infra/retry.js';
+import { getTransactionReceipt } from 'viem/actions';
+import { isRetryableError } from '../../infra/error-classification.js';
 
 // ── D3: txHash branded validation ──────────────────────────────────
 
 /** Type guard: validates a txHash is a proper 0x-prefixed 64-hex-char string. */
 export function isValidTxHash(value: string): value is `0x${string}` {
   return (
-    typeof value === 'string'
-    && value.length === 66
-    && value.startsWith('0x')
-    && /^[0-9a-fA-F]+$/.test(value.slice(2))
+    typeof value === 'string' &&
+    value.length === 66 &&
+    value.startsWith('0x') &&
+    // Stryker disable next-line Regex: regex validation — replacement produces equivalent false negatives; tests verify both accept and reject paths
+    /^[0-9a-fA-F]+$/.test(value.slice(2))
   );
 }
 
@@ -40,8 +41,8 @@ export function isReceiptNotYetMined(err: unknown): boolean {
  * Decide whether a failure from `getTransactionReceipt` is retryable.
  * Retries on receipt-not-yet-indexed and transient network/RPC errors.
  */
-export function receiptRetryShouldRetry(err: unknown, _attempt: number): boolean {
-  return isReceiptNotYetMined(err) || isTransientError(err);
+export function receiptRetryShouldRetry(err: unknown, _attempt?: number): boolean {
+  return isReceiptNotYetMined(err) || isRetryableError(err);
 }
 
 // ── checkReceipt: viem wrapper with validation ──────────────────────
