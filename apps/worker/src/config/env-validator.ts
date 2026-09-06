@@ -290,6 +290,14 @@ export const config = Object.freeze({
   chessBotDelayMaxMs: optionalInt('CHESS_BOT_DELAY_MAX_MS', 800),
   /** Grace period for disconnected players before forfeit (default: 60s) */
   chessDisconnectGraceMs: optionalInt('CHESS_DISCONNECT_GRACE_MS', 60_000),
+
+  // --- VRF fee estimator ---
+  /** Min gasPrice gwei for VRF coordinator acceptance (default: 21, Ronin post-L2 minimum) */
+  vrfEstimatorGasPriceFloorGwei: optionalInt('VRF_ESTIMATOR_GAS_PRICE_FLOOR_GWEI', 21),
+  /** Buffer on estimated VRF fee in basis points (default: 15000 = 150%) */
+  vrfEstimatorBufferBps: optionalInt('VRF_ESTIMATOR_BUFFER_BPS', 15000),
+  /** Callback gas limit for VRF estimate call (default: 500000) */
+  vrfCallbackGasLimit: optionalInt('VRF_CALLBACK_GAS_LIMIT', 500_000),
 });
 
 export type Config = typeof config;

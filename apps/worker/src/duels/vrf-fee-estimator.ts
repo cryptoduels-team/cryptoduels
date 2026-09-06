@@ -16,7 +16,7 @@
  */
 
 import type { PublicClient } from 'viem';
-import { parseAbi, parseEther } from 'viem';
+import { parseAbi, parseEther, parseGwei } from 'viem';
 import type { Config } from '../config.js';
 import { logger } from '../logger.js';
 
@@ -24,6 +24,9 @@ export const VRF_CALLBACK_GAS_LIMIT = 500_000n;
 export const VRF_FEE_BUFFER_BPS = 15_000n; // 150% (1.5x) — generous buffer, refund handles the rest
 export const VRF_FEE_FALLBACK_CONST = parseEther('0.5'); // Last-resort const if all cascade steps fail
 const L2_BASE_FEE_FALLBACK = 1_000_000_000n; // 1 gwei — Ronin L2 post-OP-Stack default basefee
+
+/** Gas price floor in gwei — Ronin coordinator rejects gasPrice < 21 gwei. */
+const GAS_PRICE_FLOOR_GWEI = 21n;
 
 export const vrfCoordinatorAbi = parseAbi([
   'function estimateRequestRandomFee(uint256 callbackGasLimit, uint256 gasPrice) view returns (uint256)',
@@ -79,7 +82,7 @@ async function readVaultFeeFallback(
  */
 export async function estimateVrfFee(
   publicClient: PublicClient,
-  cfg: Pick<Config, 'vaultAddress' | 'vrfAddress'>,
+  cfg: Pick<Config, 'vaultAddress' | 'vrfAddress' | 'vrfEstimatorGasPriceFloorGwei'>,
 ): Promise<bigint> {
   try {
     const block = await publicClient.getBlock();
@@ -90,7 +93,12 @@ export async function estimateVrfFee(
       abi: vaultVrfOffsetAbi,
       functionName: 'vrfGasPriceOffset',
     });
-    const gasPrice = baseFee + vrfGasPriceOffset;
+    const computedGasPrice = baseFee + vrfGasPriceOffset;
+
+    // Enforce floor: coordinator rejects gasPrice < 21 gwei (Ronin post-L2 minimum)
+    const floorGwei = BigInt(cfg.vrfEstimatorGasPriceFloorGwei ?? 21);
+    const floorGasPrice = parseGwei(String(floorGwei));
+    const gasPrice = computedGasPrice > floorGasPrice ? computedGasPrice : floorGasPrice;
 
     const estimatedFee = await publicClient.readContract({
       address: cfg.vrfAddress,
@@ -110,12 +118,17 @@ export async function estimateVrfFee(
       return await readVaultFeeFallback(publicClient, cfg.vaultAddress);
     }
 
+    // Enforce floor: fee must be >= gasPrice * (callbackGasLimit + 500_000)
+    const minFee = gasPrice * (VRF_CALLBACK_GAS_LIMIT + 500_000n);
+    const feeAfterFloor = estimatedFee > minFee ? estimatedFee : minFee;
+
     // Add buffer: fee * 150% / 100%
-    const bufferedFee = (estimatedFee * VRF_FEE_BUFFER_BPS) / 10_000n;
+    const bufferedFee = (feeAfterFloor * VRF_FEE_BUFFER_BPS) / 10_000n;
 
     logger.debug('vrf:fee_estimated', {
       action: 'vrf_fee',
       estimated: estimatedFee.toString(),
+      afterFloor: feeAfterFloor.toString(),
       buffered: bufferedFee.toString(),
       baseFee: baseFee.toString(),
       vrfGasPriceOffset: vrfGasPriceOffset.toString(),

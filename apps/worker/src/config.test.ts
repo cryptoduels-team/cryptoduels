@@ -85,6 +85,9 @@ describe('config', () => {
         'chessDisconnectGraceMs',
         'botMatchDelayMs',
         'vaultDeployBlock',
+        'vrfEstimatorGasPriceFloorGwei',
+        'vrfEstimatorBufferBps',
+        'vrfCallbackGasLimit',
       ] as const;
 
       for (const field of numericFields) {
