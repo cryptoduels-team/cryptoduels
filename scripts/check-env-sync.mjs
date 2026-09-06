@@ -110,10 +110,11 @@ function parseEnvExample(filePath) {
   const keys = new Set();
   for (const line of content.split('\n')) {
     const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const eqIndex = trimmed.indexOf('=');
-    if (eqIndex === -1) continue;
-    keys.add(trimmed.slice(0, eqIndex).trim());
+    if (!trimmed) continue;
+    // Match uncommented: KEY=value
+    // Match commented optional: # KEY=value (documents optional vars)
+    const match = trimmed.match(/^(#)?\s*([A-Z_][A-Z0-9_]*)\s*=/);
+    if (match) keys.add(match[2]);
   }
   return keys;
 }
