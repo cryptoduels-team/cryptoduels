@@ -1,5 +1,6 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
+import { webEnv } from '@/config/env';
 import { HistoryContent } from '@/history/ui/HistoryContent';
 import getQueryClient from '@/shared/lib/get-query-client';
 
@@ -15,7 +16,7 @@ export default async function HistoryPage() {
   void queryClient.prefetchQuery({
     queryKey: ['duels', 'history'],
     queryFn: async () => {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ''}/api/duels/history`);
+      const res = await fetch(`${webEnv.NEXT_PUBLIC_API_URL}/api/duels/history`);
       if (!res.ok) return null;
       return res.json();
     },

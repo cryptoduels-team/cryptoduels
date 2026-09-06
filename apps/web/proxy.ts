@@ -19,6 +19,7 @@
  * Edge Runtime) and is the safe replacement.
  */
 import { type NextRequest, NextResponse } from 'next/server';
+import { webEnv } from '@/config/env';
 import { buildCsp } from '@/security/csp/csp-config';
 import { STATIC_HEADERS } from '@/shared/lib/security-headers';
 
@@ -38,7 +39,7 @@ export default async function proxy(request: NextRequest) {
   // enforces that this NEVER applies on Vercel deployments AND requires an
   // additional server-only ALLOW_INTEGRATION_MODE=1 flag, so a mis-set
   // NEXT_PUBLIC_* alone cannot weaken production security.
-  const isIntegration = process.env.NEXT_PUBLIC_INTEGRATION_MODE === 'true';
+  const isIntegration = webEnv.NEXT_PUBLIC_INTEGRATION_MODE;
 
   // @security HARD GUARD: prevent NEXT_PUBLIC_INTEGRATION_MODE from leaking
   // into a real production deployment. On Vercel (`VERCEL=1`) the flag must
@@ -66,7 +67,7 @@ export default async function proxy(request: NextRequest) {
   // @security Trim env var values — Vercel CLI `echo "val" | vercel env add` can
   // inject trailing newlines. A newline in an HTTP header value causes the entire
   // serverless function to crash with 500 (HTTP header injection / response splitting).
-  const wsUrl = (process.env.NEXT_PUBLIC_WS_URL ?? 'wss://ws.cryptoduels.gg').trim();
+  const wsUrl = webEnv.NEXT_PUBLIC_WS_URL.trim();
 
   // HDR-1: Build CSP with per-request nonce.
   const { nonce, cspHeader, trustedTypesReportOnly } = await buildCsp(isProd, isIntegration, wsUrl);
