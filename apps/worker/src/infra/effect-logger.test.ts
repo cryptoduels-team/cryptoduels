@@ -10,7 +10,7 @@
  *
  * Stub returns Effect.void without calling logger → tests 2-5 FAIL (RED).
  */
-import { Effect } from 'effect';
+import { Cause, Effect } from 'effect';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '../logger.js';
 import {
@@ -132,6 +132,12 @@ describe('effect-logger', () => {
 
       const exit = Effect.runSyncExit(composed);
       expect(exit._tag).toBe('Failure');
+      // tapError must observe the error without consuming it: the original
+      // failure stays on the channel for downstream retry/catch handlers.
+      if (exit._tag === 'Failure') {
+        const failure = Cause.squash(exit.cause);
+        expect((failure as Error).message).toBe('rpc timeout');
+      }
       expect(logger.warn).toHaveBeenCalledOnce();
       expect(logger.warn).toHaveBeenCalledWith('retry:attempt_failed', {
         error: 'rpc timeout',
