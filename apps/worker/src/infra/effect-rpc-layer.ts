@@ -9,10 +9,8 @@
  */
 import { Cause, Data, Duration, Effect, Ref, Schedule } from 'effect';
 import type { PublicClient } from 'viem';
-import { isRetryableError } from './error-classification.js';
-import { CircuitOpenError, type CircuitBreakerOptions } from './circuit-breaker.js';
-import type { RetryOptions } from './retry.js';
 import { logger } from '../logger.js';
+import { isRetryableError } from './error-classification.js';
 
 // ── Typed errors ─────────────────────────────────────────────────────
 
@@ -22,17 +20,13 @@ export class RpcTimeoutError extends Data.TaggedError('RpcTimeoutError')<{
   readonly cause?: string;
 }> {}
 
-export class RpcCircuitOpenError extends CircuitOpenError {
-  readonly _tag = 'RpcCircuitOpenError' as const;
+export class RpcCircuitOpenError extends Data.TaggedError('RpcCircuitOpenError')<{
   readonly method: string;
   readonly attempts: number;
-
-  constructor({ method, attempts }: { readonly method: string; readonly attempts: number }) {
-    super('ronin-rpc');
-    this.method = method;
-    this.attempts = attempts;
-  }
-}
+  // Message is required: callers log err.message on the read path; an empty
+  // message would make RPC circuit-open failures invisible in logs.
+  readonly message: string;
+}> {}
 
 // ── Circuit breaker state ────────────────────────────────────────────
 
@@ -44,11 +38,23 @@ interface CBState {
   nextAttemptAt: number;
 }
 
-// ── Options (legacy NESTED shape + timeoutMs) ────────────────────────
+// ── Options (local shapes — no imports from bridge files) ────────────
+
+interface LocalCircuitBreakerOptions {
+  readonly failureThreshold?: number;
+  readonly resetTimeoutMs?: number;
+  readonly halfOpenMax?: number;
+}
+
+interface LocalRetryOptions {
+  readonly maxRetries?: number;
+  readonly baseDelayMs?: number;
+  readonly maxDelayMs?: number;
+}
 
 export interface ResilientRpcOptions {
-  readonly circuitBreaker?: Partial<CircuitBreakerOptions>;
-  readonly retry?: Partial<RetryOptions>;
+  readonly circuitBreaker?: LocalCircuitBreakerOptions;
+  readonly retry?: LocalRetryOptions;
   readonly timeoutMs?: number;
 }
 
@@ -68,12 +74,14 @@ const cbStateMap = new WeakMap<PublicClient, Ref.Ref<CBState>>();
 // ── CB state helpers (synchronous via Effect.runSync) ────────────────
 
 function autoTransitionHalfOpen(ref: Ref.Ref<CBState>): void {
-  Effect.runSync(Ref.update(ref, (s) => {
-    if (s.state === 'OPEN' && Date.now() >= s.nextAttemptAt) {
-      return { ...s, state: 'HALF_OPEN' as CircuitState, failureCount: 0 };
-    }
-    return s;
-  }));
+  Effect.runSync(
+    Ref.update(ref, (s) => {
+      if (s.state === 'OPEN' && Date.now() >= s.nextAttemptAt) {
+        return { ...s, state: 'HALF_OPEN' as CircuitState, failureCount: 0 };
+      }
+      return s;
+    }),
+  );
 }
 
 function incrementFailureAndMaybeOpen(
@@ -81,23 +89,36 @@ function incrementFailureAndMaybeOpen(
   threshold: number,
   resetTimeoutMs: number,
 ): void {
-  Effect.runSync(Ref.update(ref, (s) => {
-    if (s.state === 'HALF_OPEN') {
-      return { state: 'OPEN' as CircuitState, failureCount: 0, nextAttemptAt: Date.now() + resetTimeoutMs };
-    }
-    const newFailures = s.failureCount + 1;
-    if (s.state === 'CLOSED' && newFailures >= threshold) {
-      return { state: 'OPEN' as CircuitState, failureCount: 0, nextAttemptAt: Date.now() + resetTimeoutMs };
-    }
-    return { ...s, failureCount: newFailures };
-  }));
+  Effect.runSync(
+    Ref.update(ref, (s) => {
+      if (s.state === 'HALF_OPEN') {
+        return {
+          state: 'OPEN' as CircuitState,
+          failureCount: 0,
+          nextAttemptAt: Date.now() + resetTimeoutMs,
+        };
+      }
+      const newFailures = s.failureCount + 1;
+      if (s.state === 'CLOSED' && newFailures >= threshold) {
+        return {
+          state: 'OPEN' as CircuitState,
+          failureCount: 0,
+          nextAttemptAt: Date.now() + resetTimeoutMs,
+        };
+      }
+      return { ...s, failureCount: newFailures };
+    }),
+  );
 }
 
 function resetFailureCount(ref: Ref.Ref<CBState>): void {
-  Effect.runSync(Ref.update(ref, (s) => {
-    if (s.state === 'HALF_OPEN') return { state: 'CLOSED' as CircuitState, failureCount: 0, nextAttemptAt: 0 };
-    return { ...s, failureCount: 0 };
-  }));
+  Effect.runSync(
+    Ref.update(ref, (s) => {
+      if (s.state === 'HALF_OPEN')
+        return { state: 'CLOSED' as CircuitState, failureCount: 0, nextAttemptAt: 0 };
+      return { ...s, failureCount: 0 };
+    }),
+  );
 }
 
 // ── Request pipeline ─────────────────────────────────────────────────
@@ -117,10 +138,22 @@ function checkCB(
     autoTransitionHalfOpen(ref);
     const cbState = Effect.runSync(Ref.get(ref));
     if (cbState.state === 'OPEN') {
-      return yield* Effect.fail(new RpcCircuitOpenError({ method, attempts: 0 }));
+      return yield* Effect.fail(
+        new RpcCircuitOpenError({
+          method,
+          attempts: 0,
+          message: `rpc circuit open for ${method} — fail-fast (circuit tripped)`,
+        }),
+      );
     }
     if (cbState.state === 'HALF_OPEN' && cbState.failureCount >= halfOpenMax) {
-      return yield* Effect.fail(new RpcCircuitOpenError({ method, attempts: 0 }));
+      return yield* Effect.fail(
+        new RpcCircuitOpenError({
+          method,
+          attempts: 0,
+          message: `rpc circuit open for ${method} — half-open probe limit (${halfOpenMax}) reached`,
+        }),
+      );
     }
   });
 }
@@ -186,7 +219,15 @@ function retryWithCB(
   const method = (args as { method?: string }).method ?? 'unknown';
   return Effect.gen(function* () {
     yield* checkCB(ref, halfOpenMax, method);
-    const result = yield* retryRequest(originalRequest, args, opts, maxRetries, baseDelayMs, controllerSignal, attemptsRef);
+    const result = yield* retryRequest(
+      originalRequest,
+      args,
+      opts,
+      maxRetries,
+      baseDelayMs,
+      controllerSignal,
+      attemptsRef,
+    );
     resetFailureCount(ref);
     return result;
   });
@@ -205,7 +246,17 @@ function executeWithRetry(
   controllerSignal?: AbortSignal,
   attemptsRef?: Ref.Ref<number>,
 ): Effect.Effect<unknown, unknown> {
-  return retryWithCB(originalRequest, args, opts, ref, maxRetries, baseDelayMs, halfOpenMax, controllerSignal, attemptsRef).pipe(
+  return retryWithCB(
+    originalRequest,
+    args,
+    opts,
+    ref,
+    maxRetries,
+    baseDelayMs,
+    halfOpenMax,
+    controllerSignal,
+    attemptsRef,
+  ).pipe(
     Effect.catchCause((cause) => {
       incrementFailureAndMaybeOpen(ref, threshold, resetTimeoutMs);
       return Effect.failCause(cause);
@@ -215,7 +266,9 @@ function executeWithRetry(
 
 function isTimeoutCause(cause: Cause.Cause<unknown>): boolean {
   const err = Cause.squash(cause);
-  return typeof err === 'object' && err !== null && (err as { _tag?: unknown })._tag === 'TimeoutError';
+  return (
+    typeof err === 'object' && err !== null && (err as { _tag?: unknown })._tag === 'TimeoutError'
+  );
 }
 
 // ── Typed writable view (replaces `as any`) ─────────────────────────
@@ -265,11 +318,17 @@ function createResilientRequest(
     const controller = new AbortController();
     const attemptsRef = Ref.makeUnsafe(0);
     const effect = executeWithRetry(
-      originalRequest, args as Parameters<PublicClient['request']>[0],
-      callOpts as Parameters<PublicClient['request']>[1] | undefined, ref,
-      opts.maxRetries, opts.baseDelayMs, opts.halfOpenMax,
-      opts.cbThreshold, opts.cbResetMs,
-      controller.signal, attemptsRef,
+      originalRequest,
+      args as Parameters<PublicClient['request']>[0],
+      callOpts as Parameters<PublicClient['request']>[1] | undefined,
+      ref,
+      opts.maxRetries,
+      opts.baseDelayMs,
+      opts.halfOpenMax,
+      opts.cbThreshold,
+      opts.cbResetMs,
+      controller.signal,
+      attemptsRef,
     );
     const withTimeout = wrapWithTimeout(effect, opts.timeoutMs, method, controller, attemptsRef);
     // Defense-in-depth: the fallback timer aborts the controller even if fiber
@@ -277,7 +336,9 @@ function createResilientRequest(
     // promise consumers). With controller.signal threaded into the pipeline
     // (unlike the pre-review wiring), this abort is now observable by the fetch.
     const timer = setTimeout(() => controller.abort(), opts.timeoutMs + 100);
-    return Effect.runPromise(withTimeout).finally(() => clearTimeout(timer)) as ReturnType<PublicClient['request']>;
+    return Effect.runPromise(withTimeout).finally(() => clearTimeout(timer)) as ReturnType<
+      PublicClient['request']
+    >;
   }) as PublicClient['request'];
 }
 
@@ -292,6 +353,7 @@ function resolveResilienceOptions(options: ResilientRpcOptions): ResilientReques
   };
 }
 
+// Stryker disable next-line BlockStatement,CallExpression: log-only — removal alters no behavior
 function logResilienceEnabled(opts: ResilientRequestOpts): void {
   logger.info('rpc:resilience_enabled', {
     circuitBreaker: 'ronin-rpc',
@@ -319,6 +381,7 @@ export function wrapWithResilience(
   const mutable = client as unknown as MutableClient;
   mutable.request = createResilientRequest(originalRequest, ref, opts);
 
+  // Stryker disable next-line CallExpression: log-only — removal alters no behavior
   logResilienceEnabled(opts);
 
   return client;

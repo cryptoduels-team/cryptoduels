@@ -50,7 +50,6 @@ import { startDlqMonitor } from './ws/saga/dlq.js';
 import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
 import { createClients } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
-import { clearTxLimit } from './operator/tx-limiter.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
 import { Heartbeat } from './ws/heartbeat.js';
@@ -350,7 +349,6 @@ export async function main(): Promise<void> {
     sessions.closeAll(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');
     heartbeat.stop();
     clearInterval(cleanupTimer);
-    clearTxLimit();
     await nonceQueue.drain(20_000);
     eventListener.stop();
     statsBroadcaster.stop();

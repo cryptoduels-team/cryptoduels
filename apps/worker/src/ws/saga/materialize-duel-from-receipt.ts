@@ -16,15 +16,22 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { parseEventLogs, type PublicClient } from 'viem';
+import { Effect } from 'effect';
+import { type PublicClient, parseEventLogs } from 'viem';
 import type { DuelStateManager } from '../../duels/state.js';
-import { vaultAbi } from '../../operator/abi.js';
+import { type DuelCreatedDeps, handleDuelCreated } from '../../events/commands/created.js';
+import { withEffectRetry } from '../../infra/effect-retry.js';
 import { logger } from '../../logger.js';
-import { withRetry, isTransientError } from '../../infra/retry.js';
-import { handleDuelCreated, type DuelCreatedDeps } from '../../events/commands/created.js';
-import { isValidTxHash, checkReceipt, isReceiptNotYetMined, receiptRetryShouldRetry } from './receipt-check.js';
+import { vaultAbi } from '../../operator/abi.js';
+import {
+  checkReceipt,
+  isReceiptNotYetMined,
+  isValidTxHash,
+  receiptRetryShouldRetry,
+} from './receipt-check.js';
+
 // Re-export for test compat (D3.1a–e, D5.1b–d)
-export { isValidTxHash, isReceiptNotYetMined, receiptRetryShouldRetry, checkReceipt };
+export { checkReceipt, isReceiptNotYetMined, isValidTxHash, receiptRetryShouldRetry };
 
 /** Minimal dependency shape — satisfies both HandlerDeps and BotMatchDeps callers. */
 export interface MaterializeDeps {
@@ -82,25 +89,29 @@ export async function materializeDuelFromReceipt(
     throw new Error(`Invalid txHash: must be 0x followed by 64 hex characters`);
   }
   try {
-    const receipt = await withRetry(
-      async () => {
-        const r = await deps.publicClient.getTransactionReceipt({
-          hash: txHash as `0x${string}`,
-        });
-        if (!r) {
-          throw new Error(
-            `Transaction receipt with hash ${txHash} could not be found. The Transaction may not be processed on a block yet.`,
-          );
-        }
-        return r;
-      },
-      {
-        maxRetries: 3,
-        baseDelayMs: 200,
-        maxDelayMs: 1500,
-        shouldRetry: receiptRetryShouldRetry,
-        action: 'saga:onReceiptSuccess',
-      },
+    const receipt = await Effect.runPromise(
+      withEffectRetry(
+        Effect.tryPromise({
+          try: async () => {
+            const r = await deps.publicClient.getTransactionReceipt({
+              hash: txHash as `0x${string}`,
+            });
+            if (!r) {
+              throw new Error(
+                `Transaction receipt with hash ${txHash} could not be found. The Transaction may not be processed on a block yet.`,
+              );
+            }
+            return r;
+          },
+          catch: (e) => e,
+        }),
+        {
+          maxRetries: 3,
+          baseDelayMs: 200,
+          maxDelayMs: 1500,
+          shouldRetry: receiptRetryShouldRetry,
+        },
+      ),
     );
     const parsed = parseEventLogs({
       abi: vaultAbi,
@@ -134,6 +145,7 @@ export async function materializeDuelFromReceipt(
   } catch (err) {
     // Graceful degradation — EventProcessor will catch up later;
     // idempotency guard prevents duplication if both run.
+    // Stryker disable next-line CallExpression: log-only — removal alters no behavior
     logger.warn('saga:onReceiptSuccess_failed', {
       txHash,
       error: err instanceof Error ? err.message : String(err),

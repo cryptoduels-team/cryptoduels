@@ -10,8 +10,7 @@
 
 import type { PublicClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CircuitOpenError } from './circuit-breaker.js';
-import { getCircuitState, wrapWithResilience } from './effect-rpc-layer.js';
+import { RpcCircuitOpenError, getCircuitState, wrapWithResilience } from './effect-rpc-layer.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
@@ -82,7 +81,7 @@ async function tripCircuit(wrapped: PublicClient, failures = 5): Promise<void> {
           err &&
           typeof err === 'object' &&
           'name' in err &&
-          (err as Error).name === 'CircuitOpenError'
+          ((err as Error).name === 'CircuitOpenError' || (err as Error).name === 'RpcCircuitOpenError')
         )
           return;
         throw err;
@@ -164,7 +163,7 @@ describe('wrapWithResilience', () => {
     // 6th call should fail-fast with CircuitOpenError
     await expect(
       wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest),
-    ).rejects.toThrow(CircuitOpenError);
+    ).rejects.toThrow(RpcCircuitOpenError);
 
     expect(getCircuitState(client)).toBe('OPEN');
   });
@@ -184,7 +183,7 @@ describe('wrapWithResilience', () => {
     // Now the circuit is OPEN — request should NOT be called
     await expect(
       wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest),
-    ).rejects.toThrow(CircuitOpenError);
+    ).rejects.toThrow(RpcCircuitOpenError);
 
     // No additional calls to the underlying request
     expect(originalRequest).toHaveBeenCalledTimes(callsAfterTripping);
@@ -241,7 +240,7 @@ describe('wrapWithResilience', () => {
           err &&
           typeof err === 'object' &&
           'name' in err &&
-          (err as Error).name === 'CircuitOpenError'
+          ((err as Error).name === 'CircuitOpenError' || (err as Error).name === 'RpcCircuitOpenError')
         )
           return;
         throw err;
