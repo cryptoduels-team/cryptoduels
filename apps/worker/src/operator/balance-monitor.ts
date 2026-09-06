@@ -13,8 +13,16 @@
  */
 
 import type { BalanceStatus, BalanceTier } from '@cryptoduels/shared/src/types/watchdog.js';
+import { Cause, Duration, Effect } from 'effect';
 import { type PublicClient, parseEther } from 'viem';
 import { logger } from '../logger.js';
+import {
+  buildOperatorRetrySchedule,
+  DEFAULT_OPERATOR_RETRY_MAX,
+} from './effect-operator-resilience.js';
+
+// Retry budget: 3 total attempts (1 initial + 2 retries)
+const BALANCE_RETRY_MAX = DEFAULT_OPERATOR_RETRY_MAX - 1;
 
 const HEALTHY_THRESHOLD = parseEther('5');
 const CRITICAL_THRESHOLD = parseEther('1');
@@ -78,8 +86,32 @@ export class OperatorBalanceMonitor {
   async check(): Promise<BalanceStatus> {
     let operatorWei = 0n;
     try {
-      operatorWei = await this.publicClient.getBalance({ address: this.operatorAddress });
+      const getBalanceEffect = Effect.tryPromise({
+        try: () => this.publicClient.getBalance({ address: this.operatorAddress }),
+        catch: (e) => e,
+      });
+
+      const piped = getBalanceEffect.pipe(
+        Effect.tapError((err) =>
+          Effect.sync(() => {
+            // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
+            logger.error('balance:rpc_retry', {
+              error: String(err),
+              operator: this.operatorAddress,
+            });
+          }),
+        ),
+        Effect.retry(buildOperatorRetrySchedule(BALANCE_RETRY_MAX, 500, 5_000)),
+        Effect.timeout(Duration.millis(5_000)),
+      );
+
+      const result = await Effect.runPromiseExit(piped);
+      if (result._tag === 'Failure') {
+        throw Cause.squash(result.cause);
+      }
+      operatorWei = result.value;
     } catch (err) {
+      // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
       logger.error('balance:check_failed', {
         error: err instanceof Error ? err.message : String(err),
       });
@@ -110,6 +142,7 @@ export class OperatorBalanceMonitor {
       this.committedTier = newTier;
       this.lastObservedTier = newTier;
       this.consecutiveAgree = 1;
+      // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
       logger.info('balance:initial_tier', { tier: newTier });
       return {
         tier: newTier,
@@ -125,6 +158,7 @@ export class OperatorBalanceMonitor {
     if (this.consecutiveAgree >= DEBOUNCE_COUNT && prevCommitted !== newTier) {
       this.committedTier = newTier;
       this.consecutiveAgree = 0;
+      // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
       logger.info('balance:tier_change', { from: prevCommitted, to: newTier });
       this.onTierChange(newTier, prevCommitted);
     }

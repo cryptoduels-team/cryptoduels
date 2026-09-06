@@ -160,6 +160,7 @@ describe('OperatorBalanceMonitor', () => {
 
   describe('RPC failure', () => {
     it('BM.10: RPC failure returns last known state, no callback', async () => {
+      vi.useFakeTimers();
       client = createMockClient(parseEther('10'));
       onTierChange = vi.fn();
       monitor = new OperatorBalanceMonitor(client, OPERATOR, onTierChange);
@@ -168,9 +169,13 @@ describe('OperatorBalanceMonitor', () => {
 
       (client.getBalance as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('RPC down'));
 
-      const result = await monitor.check();
+      const checkPromise = monitor.check();
+      await vi.advanceTimersByTimeAsync(10_000);
+      const result = await checkPromise;
+
       expect(result.tier).toBe('HEALTHY'); // keeps last known
       expect(onTierChange).not.toHaveBeenCalled();
+      vi.useRealTimers();
     });
   });
 

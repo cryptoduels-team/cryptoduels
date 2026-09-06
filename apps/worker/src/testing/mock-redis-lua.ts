@@ -17,12 +17,12 @@ export function createLuaCommands(store: MockRedisStore) {
       // Unlike EXISTS(playerKey), ZSCORE(queueKey, address) allows cross-tier
       // rejoin and rejoin after voluntary leave/match (PR7).
       if (!store.sortedSets.has(queueKey)) store.sortedSets.set(queueKey, new Map());
-      const zset = store.sortedSets.get(queueKey)!;
+      const zset = store.sortedSets.get(queueKey) as Map<string, number>;
       if (zset.has(address)) return [0, 'ALREADY_IN_QUEUE'];
       if (store.sets.get(induelKey)?.has(address)) return [0, 'ALREADY_IN_DUEL'];
       zset.set(address, Number(joinedAt));
       if (!store.hashes.has(playerKey)) store.hashes.set(playerKey, new Map());
-      const hash = store.hashes.get(playerKey)!;
+      const hash = store.hashes.get(playerKey) as Map<string, string>;
       hash.set('tierId', tierId);
       hash.set('gameType', gameType);
       hash.set('joinedAt', joinedAt);
@@ -50,8 +50,8 @@ export function createLuaCommands(store: MockRedisStore) {
       zset.delete(addr1);
       zset.delete(addr2);
       if (!store.sets.has(induelKey)) store.sets.set(induelKey, new Set());
-      store.sets.get(induelKey)!.add(addr1);
-      store.sets.get(induelKey)!.add(addr2);
+      store.sets.get(induelKey)?.add(addr1);
+      store.sets.get(induelKey)?.add(addr2);
       store.strings.delete(`${playerKeyPrefix}${addr1}`);
       store.strings.delete(`${playerKeyPrefix}${addr2}`);
       store.hashes.delete(`${playerKeyPrefix}${addr1}`);
@@ -59,7 +59,7 @@ export function createLuaCommands(store: MockRedisStore) {
       for (const addr of [addr1, addr2]) {
         const duelKey = `${duelKeyPrefix}${addr}`;
         if (!store.hashes.has(duelKey)) store.hashes.set(duelKey, new Map());
-        const duelHash = store.hashes.get(duelKey)!;
+        const duelHash = store.hashes.get(duelKey) as Map<string, string>;
         duelHash.set('partner', addr === addr1 ? addr2 : addr1);
         duelHash.set('tierId', tierId);
         duelHash.set('gameType', gameType);
@@ -86,7 +86,7 @@ export function createLuaCommands(store: MockRedisStore) {
   const idempotencyCheck = createMockFn(
     async (idempotencyKey: string, entryKey: string, ttlSeconds: string): Promise<number> => {
       if (!store.sets.has(idempotencyKey)) store.sets.set(idempotencyKey, new Set());
-      const setId = store.sets.get(idempotencyKey)!;
+      const setId = store.sets.get(idempotencyKey) as Set<string>;
       if (setId.has(entryKey)) {
         return 0; // already processed
       }

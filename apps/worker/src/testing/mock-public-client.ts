@@ -103,8 +103,8 @@ export class MockPublicClient {
         const result: FullLog[] = [];
         for (const entry of this.logsByRange) {
           if (
-            (fromBlock === undefined || entry.toBlock >= fromBlock!) &&
-            (toBlock === undefined || entry.fromBlock <= toBlock!)
+            (fromBlock === undefined || entry.toBlock >= fromBlock) &&
+            (toBlock === undefined || entry.fromBlock <= toBlock)
           ) {
             result.push(...entry.logs);
           }
@@ -144,7 +144,7 @@ function toFullLogs(entries: MockLogEntry[]): Log[] {
         data: e.data,
         topics: e.topics as [],
         removed: e.removed ?? false,
-        blockHash: ('0x' + '00'.repeat(32)) as `0x${string}`,
+        blockHash: `0x${'00'.repeat(32)}` as `0x${string}`,
         transactionIndex: 0,
       }) as unknown as Log,
   );
