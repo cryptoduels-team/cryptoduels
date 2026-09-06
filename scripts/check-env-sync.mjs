@@ -55,6 +55,8 @@ const PATTERNS = [
   /process\.env\.([A-Z_][A-Z0-9_]*)/g,
   /process\.env\[['"]([A-Z_][A-Z0-9_]*)['"]\]/g,
   /\{\s*([A-Z_][A-Z0-9_]*(?:\s*,\s*[A-Z_][A-Z0-9_]*)*)\s*\}\s*=\s*process\.env/g,
+  // Central env module access: webEnv.X maps 1:1 to schema keys (review R3-002)
+  /webEnv\.([A-Z_][A-Z0-9_]*)/g,
 ];
 
 function extractKeysFromContent(content) {
