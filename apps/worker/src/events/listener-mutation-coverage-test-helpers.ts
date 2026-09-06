@@ -21,6 +21,7 @@ export function makeConfig(overrides?: Partial<Config>): Config {
   } as Config;
 }
 
+// Structural fixture: shape matches viem Log, values are placeholders for logic-only tests.
 export function makeLog(blockNumber: bigint): Log {
   return {
     address: VAULT,

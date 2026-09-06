@@ -106,16 +106,22 @@ describe('Item 5 — replayMissedEvents hard timeout (120_000ms)', () => {
   // The 120s watchdog lives in replayMissedEvents (listener.ts ~190). The
   // replay reads the head block via getBlockNumberSafe → client.getBlock, so
   // that is the call made to hang past the watchdog under fake timers.
-  it('E.3 — replay timeout calls process.exit(1)', async () => {
+  // The timeout is now handled by withTimeout (Effect.timeout) — when the
+  // replay exceeds the threshold, the operation fails with a typed error that
+  // is caught and logged. The polling cycle retries from checkpoint naturally.
+  it('E.3 — replay timeout logs error and continues (no process.exit)', async () => {
     const exitSpy = vi.spyOn(process, 'exit').mockImplementation((() => null) as never);
 
     const { EventListener } = await import('../events/listener.js');
-    // getBlock resolves after 130s of fake time — the 120s watchdog fires first.
+    // getBlock hangs for 130s — getBlockNumberSafe calls getBlock({ blockTag: 'safe' }),
+    // so the replay stalls. The withTimeout wraps the inner replay, so the timeout
+    // fires and the operation fails gracefully (no process.exit).
     const slowClient = {
-      getBlockNumber: vi.fn().mockResolvedValue(100n),
+      getBlockNumber: vi.fn().mockImplementation(
+        () => new Promise((resolve) => setTimeout(() => resolve(100n), 130_000)),
+      ),
       getBlock: vi.fn().mockImplementation(
-        () =>
-          new Promise((resolve) => setTimeout(() => resolve({ number: 100n }), 130_000))),
+        () => new Promise((resolve) => setTimeout(() => resolve({ number: 100n }), 130_000))),
       getContractEvents: vi.fn().mockResolvedValue([]),
       watchContractEvent: vi.fn(),
     } as unknown as PublicClient;
@@ -123,30 +129,25 @@ describe('Item 5 — replayMissedEvents hard timeout (120_000ms)', () => {
     const cfg = {
       vaultAddress: '0x1234' as `0x${string}`,
       vaultDeployBlock: '1',
-      eventsPollIntervalMs: 999_999, // long interval — polling must not tick during test
+      eventsPollIntervalMs: 999_999,
     };
 
     const listener = new EventListener(slowClient, null, cfg as never, async () => {});
 
-    // Fake timers must be installed BEFORE start(): the watchdog and the
-    // hanging getBlock both register on the fake clock.
     vi.useFakeTimers();
     const startPromise = listener.start(1n);
-    // Advance ≥130s: the watchdog fires at 120s (exit mocked → execution
-    // continues), then the hanging getBlock resolves so the replay completes
-    // and start() returns — no promise dangles into the leak detector.
-    // (The old 121s advance left the replay pending and hung the file.)
+    // Advance ≥130s: the 120s timeout fires first (via withTimeout/Effect.timeout),
+    // the replay fails gracefully with a typed error, then the hanging getBlock
+    // resolves so start() returns — no promise dangles into the leak detector.
     await vi.advanceTimersByTimeAsync(130_000);
     await startPromise;
 
-    expect(exitSpy).toHaveBeenCalledWith(1);
+    expect(exitSpy).not.toHaveBeenCalled();
     expect(loggerMock.error).toHaveBeenCalledWith(
-      'events:replay_timeout',
-      expect.objectContaining({ action: 'hard_exit' }),
+      'events:replay_failed_continue_polling',
+      expect.objectContaining({ error: expect.any(String) }),
     );
 
-    // After the replay, start() scheduled the 999_999ms polling timer —
-    // stop() must clear it, leaving nothing armed.
     listener.stop();
     expect(vi.getTimerCount()).toBe(0);
 
