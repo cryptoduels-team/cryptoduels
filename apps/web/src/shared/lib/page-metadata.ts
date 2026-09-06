@@ -1,6 +1,7 @@
 /** Factory for Next.js 16 generateMetadata with Open Graph and Twitter cards. */
 
 import type { Metadata } from 'next';
+import { webEnv } from '@/config/env';
 
 const SITE_NAME = 'CryptoDuels';
 
@@ -19,7 +20,7 @@ export function createPageMetadata({
   path,
   overrides,
 }: PageMetadataConfig): Metadata {
-  const baseUrlStr = process.env.NEXT_PUBLIC_SITE_URL || 'https://cryptoduels.app';
+  const baseUrlStr = webEnv.NEXT_PUBLIC_SITE_URL || 'https://cryptoduels.app';
   const metadataBase = new URL(baseUrlStr);
   const fullTitle = `${title} | ${SITE_NAME}`;
   const url = `${baseUrlStr}${path}`;

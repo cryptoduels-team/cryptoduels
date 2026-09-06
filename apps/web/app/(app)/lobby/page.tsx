@@ -1,5 +1,6 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
+import { webEnv } from '@/config/env';
 import getQueryClient from '@/shared/lib/get-query-client';
 import { LobbyContent } from '@/lobby/ui/LobbyContent';
 import { StatsBar } from '@/lobby/ui/StatsBar';
@@ -15,7 +16,7 @@ export default async function LobbyPage() {
   void queryClient.prefetchQuery({
     queryKey: ['config', 'feeTiers'],
     queryFn: async () => {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ''}/api/config/fee-tiers`);
+      const res = await fetch(`${webEnv.NEXT_PUBLIC_API_URL}/api/config/fee-tiers`);
       if (!res.ok) return null;
       return res.json();
     },

@@ -1,5 +1,6 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
+import { webEnv } from '@/config/env';
 import getQueryClient from '@/shared/lib/get-query-client';
 import { WalletOverview } from '@/wallet/balance/WalletOverview';
 
@@ -15,7 +16,7 @@ export default async function WalletPage() {
   void queryClient.prefetchQuery({
     queryKey: ['wallet', 'balance'],
     queryFn: async () => {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? ''}/api/wallet/balance`);
+      const res = await fetch(`${webEnv.NEXT_PUBLIC_API_URL}/api/wallet/balance`);
       if (!res.ok) return null;
       return res.json();
     },

@@ -5,6 +5,7 @@ import type { Viewport } from 'next';
 import { Geist, Geist_Mono, Outfit } from 'next/font/google';
 import { headers } from 'next/headers';
 import { Toaster } from 'sileo';
+import { webEnv } from '@/config/env';
 import { WebVitals } from '@/shared/ui/WebVitals';
 import { organizationSchema, websiteSchema } from '@/shared/lib/json-ld';
 import { rootMetadata } from '@/shared/lib/site-metadata';
@@ -53,7 +54,7 @@ export const viewport: Viewport = {
 };
 
 const devOverlaysEnabled =
-  process.env.NODE_ENV === 'development' && process.env.NEXT_PUBLIC_E2E !== 'true';
+  process.env.NODE_ENV === 'development' && !webEnv.NEXT_PUBLIC_E2E;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get('x-nonce') ?? '';
@@ -138,7 +139,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
             is not part of the audited product surface (NODE_ENV=development in
             the Playwright webServer, so it is gated behind NEXT_PUBLIC_E2E too). */}
         {devOverlaysEnabled && (
-          <Agentation endpoint={process.env.NEXT_PUBLIC_AGENTATION_ENDPOINT} />
+          <Agentation endpoint={webEnv.NEXT_PUBLIC_AGENTATION_ENDPOINT} />
         )}
         {/* theme="light" produces rgba(255,255,255,0.5) description text — correct for dark fill.
             Sileo's "dark" theme would produce dark text on dark fill (unreadable). */}
