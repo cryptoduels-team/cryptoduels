@@ -6,10 +6,10 @@ import { deployFixture, INITIALIZE_ABI } from '../helpers/fixtures.js';
 /**
  * Timelock 24h: upgrades must schedule → wait N blocks → execute.
  *
- * RED phase: all tests MUST FAIL against current vault (no timelock).
- * The vault currently has an unprotected `_authorizeUpgrade` — admin can
- * upgrade immediately through UUPS. These tests define the expected behavior
- * when the timelock is implemented.
+ * Regression guards — timelock is implemented in CryptoDuelsVault.sol (L431-458):
+ * `scheduleUpgrade` (L433), `executeUpgrade` (L443), `upgradeDelay` (L89),
+ * `pendingUpgradeImpl`/`nextScheduledUpgrade` (L92/L90), activeDuelCount>0 guards
+ * (L435, L447). Tests 1-5 PASS today and serve as regression guards.
  */
 
 describe('Security: Upgrade Timelock 24h (SC-8)', () => {
