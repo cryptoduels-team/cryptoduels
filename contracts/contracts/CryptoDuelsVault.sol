@@ -116,6 +116,7 @@ contract CryptoDuelsVault is
     event VrfFeeFallbackUpdated(uint256 oldFallback, uint256 newFallback, address indexed admin);
     event UpgradeScheduled(address indexed newImpl, uint256 executeAt);
     event UpgradeCancelled(address indexed previouslyScheduledImpl, uint256 cancelledAt);
+    event ExternalSeedFulfilled(uint256 indexed duelId, uint256 seed, address indexed operator);
 
     // ─── Errors ─────────────────────────────────────────────────────────
     error ZeroAddress();
@@ -144,6 +145,8 @@ contract CryptoDuelsVault is
     error UpgradeDelayNotMet(uint256 current, uint256 required);
     error UpgradeNotScheduled();
     error UpgradeDelayExceedsMax(uint256 provided, uint256 maxAllowed);
+    error ExternalSeedNotPending(uint256 duelId);
+    error ExternalSeedAlreadyResolved(uint256 duelId);
 
     // ─── Constructor & Initializer ────────────────────────────────────
     /// @custom:oz-upgrades-unsafe-allow constructor
@@ -464,6 +467,15 @@ contract CryptoDuelsVault is
         pendingUpgradeImpl = address(0);
         nextScheduledUpgrade = 0;
         emit UpgradeCancelled(prevImpl, block.timestamp);
+    }
+
+    // ─── External Seed Fallback ──────────────────────────────────────────
+    /// @notice Fallback VRF resolution with an externally-provided seed (e.g. mainnet coordinator).
+    /// @dev operator-only, callable immediately on ACTIVE duels, single-use per duel. Reuses the
+    ///      same internal resolution logic as the VRF callback (TODO P9/P10: extract _resolveDuelWithSeed).
+    ///      Anti-deferral note: vault already 494+ lines; stub may exceed 400 limit temporarily.
+    function fulfillExternalSeed(uint256 duelId, uint256 seed) external onlyRole(OPERATOR_ROLE) {
+        revert('STUB: external-seed-fallback not yet implemented');
     }
 
     // ─── Internal ───────────────────────────────────────────────────────
