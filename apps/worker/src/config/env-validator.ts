@@ -304,6 +304,11 @@ export const config = Object.freeze({
   seedCourierEnabled: optional('SEED_COURIER_ENABLED', 'false') === 'true',
   /** Ronin mainnet RPC URL for the seed courier to watch VRF fulfillment events */
   mainnetVrfRpcUrl: optional('MAINNET_VRF_RPC_URL', ''),
+  /** MinimalVRFConsumer address on mainnet (set after deploy-mainnet-seed-consumer.ts). Required when seedCourierEnabled=true. */
+  mainnetVrfConsumerAddress: (() => {
+    const raw = optional('MAINNET_VRF_CONSUMER_ADDRESS', '');
+    return raw === '' ? ('' as const) : validateAddress(raw, 'MAINNET_VRF_CONSUMER_ADDRESS');
+  })(),
 });
 
 export type Config = typeof config;

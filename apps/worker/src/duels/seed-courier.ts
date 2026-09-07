@@ -1,9 +1,14 @@
 /**
- * Seed courier — bridges VRF seeds from mainnet coordinator to Saigon vault.
+ * Seed courier — pool-based VRF seed delivery from our own mainnet consumer.
  *
- * Observes VRF fulfillment events on mainnet (Ronin 2020), deduplicates by
- * (txHash, logIndex), and calls `fulfillExternalSeed(duelId, seed)` on the
- * Saigon vault via the operator wallet + nonce queue.
+ * Instead of watching the VRF coordinator (which doesn't expose seeds in events),
+ * we watch RandomSeedFulfilled(uint256) events from OUR MinimalVRFConsumer on
+ * mainnet. Seeds are pre-committed (exist before the duel) for impartiality.
+ *
+ * Pool model:
+ *   1. Collect seeds from mainnet consumer events → in-memory pool
+ *   2. When a pending duel exists → deliver oldest unused seed via nonce queue
+ *   3. When pool < K → request a new seed on mainnet via our consumer
  *
  * Toggle: SEED_COURIER_ENABLED env var. Disabled by default.
  */
@@ -13,44 +18,119 @@ import type { PublicClient, WalletClient } from 'viem';
 import type { Config } from '../config.js';
 import type { NonceQueue } from '../operator/nonce-queue.js';
 
-// Ronin mainnet VRF coordinator address (source of truth: docs/RONIN.md)
-const MAINNET_VRF_COORDINATOR = '0x16a62a921e7fec5bf867ff5c805b662db757b778' as `0x${string}`;
+// ─── Constants ───────────────────────────────────────────────────────────
 
-// Minimal ABI for the VRF fulfillment event used by the courier
-const VRF_COORDINATOR_ABI = [
+/** Minimum seeds in pool before triggering a refill request. */
+const POOL_REFILL_THRESHOLD = 3;
+
+/** Callback gas limit for VRF request on mainnet. */
+const CALLBACK_GAS_LIMIT = 500_000n;
+
+/** Buffer on estimated VRF fee (10%). */
+const FEE_BUFFER_BPS = 11_000n; // 110% = 1.1x
+
+/** Gas price floor: max(basefee*2 + 20 gwei, 21 gwei). */
+const GAS_PRICE_FLOOR_GWEI = 21n;
+
+/** Replay depth for initial pool fill. */
+const REPLAY_BLOCKS = 500n;
+
+// ─── ABI ─────────────────────────────────────────────────────────────────
+
+/** Event emitted by OUR MinimalVRFConsumer on mainnet when VRF fulfills. */
+const CONSUMER_EVENT_ABI = [
   {
     type: 'event',
-    name: 'RandomnessFulfilled',
-    inputs: [
-      { name: 'reqHash', type: 'bytes32', indexed: true },
-      { name: 'seed', type: 'uint256', indexed: false },
-      { name: 'consumer', type: 'address', indexed: true },
-    ],
+    name: 'RandomSeedFulfilled',
+    inputs: [{ name: 'seed', type: 'uint256', indexed: false }],
   },
 ] as const;
 
+/** ABI for calling request() on our consumer to refill the pool. */
+const CONSUMER_REQUEST_ABI = [
+  {
+    type: 'function',
+    name: 'request',
+    stateMutability: 'payable',
+    inputs: [
+      { name: 'callbackGasLimit', type: 'uint256' },
+      { name: 'gasPrice', type: 'uint256' },
+      { name: 'refundAddr', type: 'address' },
+    ],
+    outputs: [],
+  },
+  {
+    type: 'function',
+    name: 'seed',
+    stateMutability: 'view',
+    inputs: [],
+    outputs: [{ type: 'uint256' }],
+  },
+] as const;
+
+/** ABI for estimateRequestRandomFee on the coordinator. */
+const COORDINATOR_ESTIMATE_ABI = [
+  {
+    type: 'function',
+    name: 'estimateRequestRandomFee',
+    stateMutability: 'view',
+    inputs: [
+      { name: 'callbackGasLimit', type: 'uint256' },
+      { name: 'gasPrice', type: 'uint256' },
+    ],
+    outputs: [{ type: 'uint256' }],
+  },
+] as const;
+
+/** ABI for fulfillExternalSeed on the vault. */
+const VAULT_FULFILL_ABI = [
+  {
+    type: 'function',
+    name: 'fulfillExternalSeed',
+    inputs: [
+      { name: 'duelId', type: 'uint256' },
+      { name: 'seed', type: 'uint256' },
+    ],
+    outputs: [],
+    stateMutability: 'nonpayable',
+  },
+] as const;
+
+// ─── Types ───────────────────────────────────────────────────────────────
+
 export interface SeedCourierDeps {
   mainnetClient: PublicClient;
-  walletClient: WalletClient;
+  mainnetWalletClient?: WalletClient;
+  saigonWalletClient: WalletClient;
   nonceQueue: NonceQueue;
   cfg: Config;
   store: SeedCourierStore;
+  /** Mainnet VRF coordinator address (immutable). */
+  mainnetVrfCoordinator: `0x${string}`;
 }
 
 export interface SeedCourierStore {
   isEventProcessed(txHash: string, logIndex: number): Promise<boolean>;
   markEventProcessed(txHash: string, logIndex: number): Promise<void>;
-  isSeedUsed(seed: bigint): Promise<boolean>;
-  markSeedUsed(seed: bigint, duelId: bigint): Promise<void>;
   getPendingDuels(): Promise<readonly { duelId: bigint; vrfRequestHash: `0x${string}` }[]>;
   removePendingDuel(duelId: bigint): Promise<void>;
 }
 
+// ─── Internal state ──────────────────────────────────────────────────────
+
+/** In-memory pool of unused seeds from mainnet consumer events. */
+let seedPool: bigint[] = [];
+
+/** Set of seeds currently being delivered (prevents double-use during tx confirmation). */
+const seedsInFlight = new Set<string>();
+
+// ─── Public API ──────────────────────────────────────────────────────────
+
 /**
- * Process a single VRF fulfillment event from mainnet.
- * Deduplicates, checks seed uniqueness, and delivers to pending duel.
+ * Process a single RandomSeedFulfilled event from our mainnet consumer.
+ * Adds seed to pool and attempts delivery to pending duels.
  */
-export async function processMainnetVrfEvent(
+export async function processConsumerSeedEvent(
   deps: SeedCourierDeps,
   event: { txHash: string; logIndex: number; seed: bigint },
 ): Promise<void> {
@@ -59,48 +139,129 @@ export async function processMainnetVrfEvent(
   const { store, nonceQueue, cfg } = deps;
 
   if (await store.isEventProcessed(event.txHash, event.logIndex)) return;
-  if (await store.isSeedUsed(event.seed)) return;
 
-  const pendingDuels = await store.getPendingDuels();
-  if (pendingDuels.length === 0) return;
-
-  const duel = pendingDuels[0];
-  await nonceQueue.enqueue(
-    `fulfillExternalSeed:${duel.duelId}`,
-    async () =>
-      deps.walletClient.writeContract({
-        address: cfg.vaultAddress,
-        abi: [
-          {
-            type: 'function',
-            name: 'fulfillExternalSeed',
-            inputs: [
-              { name: 'duelId', type: 'uint256' },
-              { name: 'seed', type: 'uint256' },
-            ],
-            outputs: [],
-            stateMutability: 'nonpayable',
-          },
-        ] as const,
-        functionName: 'fulfillExternalSeed',
-        args: [duel.duelId, event.seed],
-        chain: null,
-      } as never),
-  );
-
-  await store.markSeedUsed(event.seed, duel.duelId);
-  await store.removePendingDuel(duel.duelId);
+  // Add seed to pool
+  seedPool.push(event.seed);
   await store.markEventProcessed(event.txHash, event.logIndex);
 
-  logger.info('seed-courier:delivered', {
-    duelId: duel.duelId.toString(),
+  logger.info('seed-courier:seed_added', {
+    poolSize: seedPool.length,
     seed: event.seed.toString(),
-    txHash: event.txHash,
   });
+
+  // Attempt delivery
+  await deliverFromPool(deps);
 }
 
 /**
- * Start the seed courier — replays recent mainnet blocks and watches for new VRF events.
+ * Deliver seeds from the pool to pending duels.
+ * Takes the oldest unused seed and assigns it to the oldest pending duel.
+ */
+async function deliverFromPool(deps: SeedCourierDeps): Promise<void> {
+  const { store, nonceQueue, cfg } = deps;
+
+  while (seedPool.length > 0) {
+    const pendingDuels = await store.getPendingDuels();
+    if (pendingDuels.length === 0) break;
+
+    const seed = seedPool.shift()!;
+    const seedKey = seed.toString();
+    if (seedsInFlight.has(seedKey)) continue;
+
+    const duel = pendingDuels[0];
+    seedsInFlight.add(seedKey);
+
+    try {
+      await nonceQueue.enqueue(
+        `fulfillExternalSeed:${duel.duelId}`,
+        async () =>
+          deps.saigonWalletClient.writeContract({
+            address: cfg.vaultAddress,
+            abi: VAULT_FULFILL_ABI,
+            functionName: 'fulfillExternalSeed',
+            args: [duel.duelId, seed],
+            chain: null,
+          } as never),
+      );
+
+      await store.removePendingDuel(duel.duelId);
+
+      logger.info('seed-courier:delivered', {
+        duelId: duel.duelId.toString(),
+        seed: seedKey,
+        poolRemaining: seedPool.length,
+      });
+    } catch (err: unknown) {
+      seedsInFlight.delete(seedKey);
+      seedPool.unshift(seed); // put back at front
+      logger.error('seed-courier:deliver_failed', {
+        duelId: duel.duelId.toString(),
+        error: String(err),
+      });
+      break;
+    } finally {
+      seedsInFlight.delete(seedKey);
+    }
+  }
+}
+
+/**
+ * Request a new seed on mainnet via our consumer contract.
+ * Called when pool < POOL_REFILL_THRESHOLD.
+ */
+export async function requestMainnetSeed(deps: SeedCourierDeps): Promise<void> {
+  if (!deps.mainnetWalletClient) {
+    logger.warn('seed-courier:no_mainnet_wallet');
+    return;
+  }
+
+  const { mainnetClient, mainnetWalletClient, mainnetVrfCoordinator } = deps;
+
+  try {
+    const block = await mainnetClient.getBlock();
+    const baseFee = block.baseFeePerGas ?? 1n;
+    const computedGasPrice = baseFee * 2n + 21_000_000_000n; // +20 gwei
+    const gasPrice = computedGasPrice > GAS_PRICE_FLOOR_GWEI * 1_000_000_000n
+      ? computedGasPrice
+      : GAS_PRICE_FLOOR_GWEI * 1_000_000_000n;
+
+    const estimatedFee = await mainnetClient.readContract({
+      address: mainnetVrfCoordinator,
+      abi: COORDINATOR_ESTIMATE_ABI,
+      functionName: 'estimateRequestRandomFee',
+      args: [CALLBACK_GAS_LIMIT, gasPrice],
+    });
+
+    const requestFee = (estimatedFee * FEE_BUFFER_BPS) / 10_000n;
+
+    const refundAddr = mainnetWalletClient.account?.address;
+    if (!refundAddr) {
+      logger.error('seed-courier:no_refund_address');
+      return;
+    }
+
+    await mainnetWalletClient.writeContract({
+      address: deps.cfg.mainnetVrfConsumerAddress,
+      abi: CONSUMER_REQUEST_ABI,
+      functionName: 'request',
+      args: [CALLBACK_GAS_LIMIT, gasPrice, refundAddr],
+      value: requestFee,
+      gasPrice,
+      chain: null,
+    } as never);
+
+    logger.info('seed-courier:refill_requested', {
+      fee: requestFee.toString(),
+      poolSize: seedPool.length,
+    });
+  } catch (err: unknown) {
+    logger.error('seed-courier:refill_failed', { error: String(err) });
+  }
+}
+
+/**
+ * Start the seed courier — replays recent mainnet blocks and watches for new events.
+ * Also runs periodic refill checks.
  *
  * @returns An object with a `stop()` method to halt the courier.
  */
@@ -112,24 +273,29 @@ export async function startSeedCourier(
     return { stop: () => {} };
   }
 
-  const { mainnetClient } = deps;
+  const { mainnetClient, cfg } = deps;
+  const consumerAddress = cfg.mainnetVrfConsumerAddress;
+  if (!consumerAddress) {
+    logger.error('seed-courier:missing_consumer_address');
+    return { stop: () => {} };
+  }
 
-  // Replay last 100 blocks for missed events
+  // Replay last N blocks to fill pool
   try {
     const blockNumber = await mainnetClient.getBlockNumber();
-    const fromBlock = blockNumber > 100n ? blockNumber - 100n : 0n;
+    const fromBlock = blockNumber > REPLAY_BLOCKS ? blockNumber - REPLAY_BLOCKS : 0n;
     const pastEvents = await mainnetClient.getContractEvents({
-      address: MAINNET_VRF_COORDINATOR,
-      abi: VRF_COORDINATOR_ABI,
-      eventName: 'RandomnessFulfilled',
+      address: consumerAddress,
+      abi: CONSUMER_EVENT_ABI,
+      eventName: 'RandomSeedFulfilled',
       fromBlock,
       toBlock: 'latest',
     });
 
     for (const event of pastEvents) {
-      const args = event.args as { reqHash?: `0x${string}`; seed?: bigint } | undefined;
+      const args = event.args as { seed?: bigint } | undefined;
       if (args?.seed !== undefined) {
-        await processMainnetVrfEvent(deps, {
+        await processConsumerSeedEvent(deps, {
           txHash: event.transactionHash,
           logIndex: event.logIndex,
           seed: args.seed,
@@ -140,6 +306,7 @@ export async function startSeedCourier(
     logger.info('seed-courier:replay_done', {
       blocks: (blockNumber - fromBlock).toString(),
       events: pastEvents.length,
+      poolSize: seedPool.length,
     });
   } catch (err: unknown) {
     logger.error('seed-courier:replay_failed', { error: String(err) });
@@ -147,13 +314,13 @@ export async function startSeedCourier(
 
   // Watch for live events
   const unwatch = mainnetClient.watchContractEvent({
-    address: MAINNET_VRF_COORDINATOR,
-    abi: VRF_COORDINATOR_ABI,
-    eventName: 'RandomnessFulfilled',
+    address: consumerAddress,
+    abi: CONSUMER_EVENT_ABI,
+    eventName: 'RandomSeedFulfilled',
     onLogs: (logs: readonly { transactionHash: string; logIndex: number; args: { seed?: bigint } }[]) => {
       for (const log of logs) {
         if (log.args.seed !== undefined) {
-          processMainnetVrfEvent(deps, {
+          processConsumerSeedEvent(deps, {
             txHash: log.transactionHash,
             logIndex: log.logIndex,
             seed: log.args.seed,
@@ -168,11 +335,21 @@ export async function startSeedCourier(
     },
   });
 
-  logger.info('seed-courier:started');
+  // Periodic refill check
+  const refillInterval = setInterval(() => {
+    if (seedPool.length < POOL_REFILL_THRESHOLD) {
+      requestMainnetSeed(deps).catch((err: unknown) => {
+        logger.error('seed-courier:refill_interval_error', { error: String(err) });
+      });
+    }
+  }, 30_000);
+
+  logger.info('seed-courier:started', { consumerAddress });
 
   return {
     stop: () => {
       unwatch();
+      clearInterval(refillInterval);
       logger.info('seed-courier:stopped');
     },
   };
@@ -180,6 +357,7 @@ export async function startSeedCourier(
 
 /**
  * Deliver a seed to a specific pending duel on Saigon vault.
+ * Used externally for direct delivery.
  */
 export async function deliverSeedToDuel(
   deps: SeedCourierDeps,
@@ -189,25 +367,29 @@ export async function deliverSeedToDuel(
   return deps.nonceQueue.enqueue(
     `fulfillExternalSeed:${duelId}`,
     async () =>
-      deps.walletClient.writeContract({
+      deps.saigonWalletClient.writeContract({
         address: deps.cfg.vaultAddress,
-        abi: [
-          {
-            type: 'function',
-            name: 'fulfillExternalSeed',
-            inputs: [
-              { name: 'duelId', type: 'uint256' },
-              { name: 'seed', type: 'uint256' },
-            ],
-            outputs: [],
-            stateMutability: 'nonpayable',
-          },
-        ] as const,
+        abi: VAULT_FULFILL_ABI,
         functionName: 'fulfillExternalSeed',
         args: [duelId, seed],
         chain: null,
       } as never),
   );
+}
+
+/**
+ * Get the current seed pool size (for testing/monitoring).
+ */
+export function getPoolSize(): number {
+  return seedPool.length;
+}
+
+/**
+ * Reset the seed pool (for testing only).
+ */
+export function resetPool(): void {
+  seedPool = [];
+  seedsInFlight.clear();
 }
 
 /**
