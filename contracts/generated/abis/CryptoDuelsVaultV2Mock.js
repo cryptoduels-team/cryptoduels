@@ -76,7 +76,7 @@ export const Abi_CryptoDuelsVaultV2Mock = /** @type {const} **/ ([
         "type": "uint256"
       },
       {
-        "internalType": "enum CryptoDuelsVault.DuelStatus",
+        "internalType": "enum CryptoDuelsVaultAdmin.DuelStatus",
         "name": "currentStatus",
         "type": "uint8"
       }
@@ -787,7 +787,7 @@ export const Abi_CryptoDuelsVaultV2Mock = /** @type {const} **/ ([
       },
       {
         "indexed": false,
-        "internalType": "enum CryptoDuelsVault.DuelStatus",
+        "internalType": "enum CryptoDuelsVaultAdmin.DuelStatus",
         "name": "status",
         "type": "uint8"
       }
@@ -1437,7 +1437,7 @@ export const Abi_CryptoDuelsVaultV2Mock = /** @type {const} **/ ([
         "type": "uint8"
       },
       {
-        "internalType": "enum CryptoDuelsVault.DuelStatus",
+        "internalType": "enum CryptoDuelsVaultAdmin.DuelStatus",
         "name": "status",
         "type": "uint8"
       },

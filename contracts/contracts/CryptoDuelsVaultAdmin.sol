@@ -1,30 +1,215 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.28;
 
+import {UUPSUpgradeable} from "@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol";
+import {PausableUpgradeable} from "@openzeppelin/contracts-upgradeable/utils/PausableUpgradeable.sol";
+import {AccessControlUpgradeable} from "@openzeppelin/contracts-upgradeable/access/AccessControlUpgradeable.sol";
+import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
+
 /**
  * @title CryptoDuelsVaultAdmin
- * @notice Abstract base documenting admin functions for CryptoDuelsVault.
- * @dev STORAGE LAYOUT CONSTRAINT: all storage variables MUST remain in
- *      CryptoDuelsVault to preserve the UUPS proxy layout. Solidity's C3
- *      linearization assigns slots in declaration order across the inheritance
- *      tree — parent storage comes before child storage. Moving variables to
- *      this contract (first parent) would shift every slot, breaking the
- *      deployed proxy.
- *
- *      Admin functions (all require DEFAULT_ADMIN_ROLE):
- *        setTier, setGameResolver, setFeeReceiverOps, setSkillGameType,
- *        setVrfGasPriceOffset, setVrfFeeFallback, setEmergencyTimeoutBlocks,
- *        forceClearInDuel, pause, unpause,
- *        scheduleUpgrade, executeUpgrade, setUpgradeDelay, cancelScheduledUpgrade
- *
- *      WHY NOT EXTRACTED: Each admin function references storage variables
- *      (tiers, gameResolver, feeReceiverOps, isSkillGameType, vrfGasPriceOffset,
- *      vrfFeeFallback, emergencyTimeoutBlocks, inDuel, lastActiveDuelId,
- *      activeDuelCount, upgradeDelay, nextScheduledUpgrade, pendingUpgradeImpl).
- *      Solidity functions in a parent contract CANNOT access storage variables
- *      declared in a child contract — the compiler rejects it. Moving variables
- *      to this parent breaks slot assignments; moving only functions won't compile.
- *
- *      VERIFIED: storage:check gives zero diff with this file as-is.
+ * @author CryptoDuels
+ * @notice Abstract admin base for CryptoDuelsVault — configuration, timelock, and
+ *         pause functions (all DEFAULT_ADMIN_ROLE).
+ * @dev STORAGE LAYOUT CONTRACT (UUPS): this base is the FIRST parent in
+ *      CryptoDuelsVault's linearization and declares ALL sequential storage
+ *      (slots 0-22) in the exact baseline order. The OZ v5 upgradeable bases
+ *      use ERC-7201 namespaced storage (zero linear slots), so the child adds
+ *      no slots and the layout stays byte-identical across upgrades — verified
+ *      by `pnpm storage:check` against `storage-layouts/CryptoDuelsVault.baseline.json`.
  */
-abstract contract CryptoDuelsVaultAdmin {}
+abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpgradeable, UUPSUpgradeable {
+    // ─── Admin Constants ───────────────────────────────────────────────
+    uint16 public constant MAX_FEE_BPS = 1000;                 // 10% hard cap
+    uint256 private constant MIN_EMERGENCY_TIMEOUT = 75;       // 150s @ 2s = 1.25× max game duration — floor vs operator-compromise abuse
+    uint256 private constant MAX_EMERGENCY_TIMEOUT = 6000;     // ceiling preserves prior safety budget
+    uint256 internal constant MIN_VRF_FEE_FALLBACK = 0.001 ether; // 0.001 RON floor — prevents dust misconfig
+    uint256 internal constant MAX_VRF_FEE_FALLBACK = 1 ether;     // 1 RON ceiling — operational sanity bound
+    uint256 public constant MIN_UPGRADE_DELAY = 0; // 0 = testnet
+    uint256 public constant MAX_UPGRADE_DELAY = 30 days;
+
+    // ─── Enums & Structs ────────────────────────────────────────────────
+    enum DuelStatus { NONE, ACTIVE, RESOLVED, CANCELLED }
+    struct TierConfig { uint256 amount; uint16 feeBps; bool active; }
+    struct Duel {
+        address player1;
+        address player2;
+        uint256 amount;
+        uint8 gameType;
+        uint8 tier;
+        DuelStatus status;
+        uint256 createdBlock;
+        bytes32 vrfRequestHash;
+    }
+
+    // ─── Storage (append-only, order matters for upgrades) ──────────────
+    IERC20 public usdc;
+    address public gameResolver;
+    address public feeReceiverRON;       // immutable after init — 20% RON governance
+    address public feeReceiverTreasury;  // immutable after init — 20% treasury
+    address public feeReceiverOps;       // mutable — 60% operations
+    uint256 public duelCounter;
+    mapping(address => uint256) public balances;
+    mapping(uint256 => Duel) public duels;
+    mapping(bytes32 => uint256) public vrfRequestToDuelId;
+    mapping(uint8 => TierConfig) public tiers;
+    mapping(address => bool) public inDuel;
+    uint256 public totalEscrow;
+    mapping(address => uint256) public accumulatedFees;   // pull pattern — blacklist-safe
+    mapping(uint8 => bool) public isSkillGameType;        // skill (operator) vs VRF (chance)
+    /// @notice slot 14 — VRF priority-fee buffer added to `block.basefee` (L2 post-hardfork). Admin-tunable (engram #1543).
+    uint256 public vrfGasPriceOffset;
+    /// @notice slot 15 — last duelId that set inDuel[player]=true; guards forceClearInDuel against replay (engram #1566).
+    mapping(address => uint256) public lastActiveDuelId;
+    /// @notice slot 16 — emergencyCancel block timeout, admin-tunable [75, 6000]. Replaces former constant EMERGENCY_TIMEOUT.
+    uint256 public emergencyTimeoutBlocks;
+    /// @notice slot 17 — worker-side VRF fee fallback (RON). Used when coordinator.estimateRequestRandomFee returns 0 or reverts. Admin-tunable [0.001, 1] RON.
+    uint256 public vrfFeeFallback;
+    /// @notice Number of currently active duels — gates upgrades, GameResolver changes, and config changes.
+    uint256 public activeDuelCount;
+    /// @notice Timelock delay for UUPS upgrades — admin must wait `upgradeDelay` seconds after schedule.
+    uint256 public upgradeDelay;
+    /// @notice block.timestamp at which `pendingUpgradeImpl` may be executed (scheduleAt + upgradeDelay).
+    uint256 public nextScheduledUpgrade;
+    /// @notice Implementation address waiting for timelock to expire.
+    address public pendingUpgradeImpl;
+    uint256[30] private __gap;
+
+    // ─── Admin Events ───────────────────────────────────────────────────
+    event GameResolverUpdated(address indexed oldResolver, address indexed newResolver);
+    event FeeReceiverOpsUpdated(address indexed oldReceiver, address indexed newReceiver);
+    event TierUpdated(uint8 indexed tierId, uint256 amount, uint16 feeBps, bool active);
+    event SkillGameTypeUpdated(uint8 indexed gameType, bool isSkill);
+    event VrfGasPriceOffsetUpdated(uint256 oldOffset, uint256 newOffset);
+    event PlayerInDuelForceCleared(address indexed player, uint256 indexed expectedDuelId, address indexed admin);
+    event EmergencyTimeoutUpdated(uint256 oldValue, uint256 newValue, address indexed admin);
+    event VrfFeeFallbackUpdated(uint256 oldFallback, uint256 newFallback, address indexed admin);
+    event UpgradeScheduled(address indexed newImpl, uint256 executeAt);
+    event UpgradeCancelled(address indexed previouslyScheduledImpl, uint256 cancelledAt);
+
+    // ─── Admin Errors ───────────────────────────────────────────────────
+    error ZeroAddress();
+    error InvalidTier(uint8 tier);
+    error FeeBpsTooHigh(uint16 feeBps, uint16 maxFeeBps);
+    error OffsetOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
+    error FallbackOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
+    error ForceClearNotInDuel(address player);
+    error ForceClearInvalidDuelId(uint256 duelId);
+    error ForceClearPlayerNotParticipant(address player, uint256 duelId);
+    error ForceClearDuelStillActive(uint256 duelId);
+    error EmergencyTimeoutOutOfRange(uint256 provided, uint256 minAllowed, uint256 maxAllowed);
+    error ActiveDuelsExist();
+    error UpgradeDelayNotMet(uint256 current, uint256 required);
+    error UpgradeNotScheduled();
+    error UpgradeDelayExceedsMax(uint256 provided, uint256 maxAllowed);
+
+    // ─── Admin Functions ────────────────────────────────────────────────
+    /// @notice Configure a tier's entry amount, fee, and active status.
+    function setTier(uint8 tierId, uint256 amount, uint16 feeBps, bool active) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (tierId == 0) revert InvalidTier(tierId);
+        if (feeBps > MAX_FEE_BPS) revert FeeBpsTooHigh(feeBps, MAX_FEE_BPS);
+        tiers[tierId] = TierConfig({amount: amount, feeBps: feeBps, active: active});
+        emit TierUpdated(tierId, amount, feeBps, active);
+    }
+
+    /// @notice Update GameResolver. Only call when no ACTIVE duels exist.
+    function setGameResolver(address _resolver) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (_resolver == address(0)) revert ZeroAddress();
+        if (activeDuelCount > 0) revert ActiveDuelsExist();
+        address old = gameResolver;
+        gameResolver = _resolver;
+        emit GameResolverUpdated(old, _resolver);
+    }
+
+    /// @notice Update operations fee wallet (60%). RON/Treasury wallets are immutable.
+    function setFeeReceiverOps(address _feeOps) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (_feeOps == address(0)) revert ZeroAddress();
+        address old = feeReceiverOps;
+        feeReceiverOps = _feeOps;
+        emit FeeReceiverOpsUpdated(old, _feeOps);
+    }
+
+    /// @notice Mark a game type as skill-based (operator) or VRF-based (chance).
+    function setSkillGameType(uint8 gameType, bool isSkill) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        isSkillGameType[gameType] = isSkill;
+        emit SkillGameTypeUpdated(gameType, isSkill);
+    }
+
+    /// @notice Tune the VRF priority-fee offset. Bounded `[1, 500 gwei]` to reject misconfigurations.
+    function setVrfGasPriceOffset(uint256 newOffset) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (newOffset == 0 || newOffset > 500 gwei) revert OffsetOutOfRange(newOffset, 1, 500 gwei);
+        uint256 old = vrfGasPriceOffset; vrfGasPriceOffset = newOffset;
+        emit VrfGasPriceOffsetUpdated(old, newOffset);
+    }
+
+    /// @notice Tune the worker-side VRF fee fallback. Bounded `[0.001, 1] RON` to reject dust/misconfigs.
+    function setVrfFeeFallback(uint256 newFallback) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (newFallback < MIN_VRF_FEE_FALLBACK || newFallback > MAX_VRF_FEE_FALLBACK) revert FallbackOutOfRange(newFallback, MIN_VRF_FEE_FALLBACK, MAX_VRF_FEE_FALLBACK);
+        uint256 old = vrfFeeFallback; vrfFeeFallback = newFallback;
+        emit VrfFeeFallbackUpdated(old, newFallback, msg.sender);
+    }
+
+    /// @notice Tune `emergencyCancel` timeout. Bounded `[75, 6000]` blocks (150s..~3.3h @ 2s/block).
+    function setEmergencyTimeoutBlocks(uint256 newValue) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (newValue < MIN_EMERGENCY_TIMEOUT || newValue > MAX_EMERGENCY_TIMEOUT) revert EmergencyTimeoutOutOfRange(newValue, MIN_EMERGENCY_TIMEOUT, MAX_EMERGENCY_TIMEOUT);
+        uint256 old = emergencyTimeoutBlocks; emergencyTimeoutBlocks = newValue;
+        emit EmergencyTimeoutUpdated(old, newValue, msg.sender);
+    }
+
+    /// @notice Recover stale `inDuel[player]=true` for a terminal duel. @security replay-safe via lastActiveDuelId guard (engram #1566); admin cannot abuse to unlock a player mid-ACTIVE-duel.
+    function forceClearInDuel(address player, uint256 expectedDuelId) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (!inDuel[player]) revert ForceClearNotInDuel(player);
+        if (expectedDuelId == 0 || expectedDuelId > duelCounter) revert ForceClearInvalidDuelId(expectedDuelId);
+        uint256 trackedId = lastActiveDuelId[player];
+        if (trackedId != 0 && trackedId != expectedDuelId) revert ForceClearInvalidDuelId(expectedDuelId);
+        Duel storage duel = duels[expectedDuelId];
+        if (duel.player1 != player && duel.player2 != player) revert ForceClearPlayerNotParticipant(player, expectedDuelId);
+        if (duel.status == DuelStatus.ACTIVE) revert ForceClearDuelStillActive(expectedDuelId);
+        inDuel[player] = false;
+        emit PlayerInDuelForceCleared(player, expectedDuelId, msg.sender);
+    }
+
+    /// @notice Pause deposit and createDuel. withdraw/cancelDuel remain active.
+    function pause() external onlyRole(DEFAULT_ADMIN_ROLE) { _pause(); }
+
+    /// @notice Unpause deposit and createDuel.
+    function unpause() external onlyRole(DEFAULT_ADMIN_ROLE) { _unpause(); }
+
+    // ─── Upgrade Timelock ─────────────────────────────────────────────
+    /// @notice Schedule a UUPS upgrade. Blocks when active duels exist. Only DEFAULT_ADMIN_ROLE.
+    function scheduleUpgrade(address newImpl) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (newImpl == address(0)) revert ZeroAddress();
+        if (activeDuelCount > 0) revert ActiveDuelsExist();
+        uint256 executeAt = block.timestamp + upgradeDelay;
+        nextScheduledUpgrade = executeAt;
+        pendingUpgradeImpl = newImpl;
+        emit UpgradeScheduled(newImpl, executeAt);
+    }
+
+    /// @notice Execute a scheduled upgrade after timelock delay. Only DEFAULT_ADMIN_ROLE.
+    function executeUpgrade(address newImpl) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (nextScheduledUpgrade == 0 || block.timestamp < nextScheduledUpgrade) revert UpgradeDelayNotMet(block.timestamp, nextScheduledUpgrade == 0 ? 0 : nextScheduledUpgrade);
+        if (pendingUpgradeImpl == address(0)) revert UpgradeNotScheduled();
+        if (newImpl != pendingUpgradeImpl) revert UpgradeNotScheduled();
+        if (activeDuelCount > 0) revert ActiveDuelsExist();
+        address impl = pendingUpgradeImpl;
+        nextScheduledUpgrade = 0;
+        pendingUpgradeImpl = address(0);
+        upgradeToAndCall(impl, "");
+    }
+
+    /// @notice Set the upgrade timelock delay (seconds). Only DEFAULT_ADMIN_ROLE.
+    function setUpgradeDelay(uint256 newDelay) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (newDelay > MAX_UPGRADE_DELAY) revert UpgradeDelayExceedsMax(newDelay, MAX_UPGRADE_DELAY);
+        upgradeDelay = newDelay;
+    }
+
+    /// @notice Cancel a scheduled upgrade. Only DEFAULT_ADMIN_ROLE.
+    function cancelScheduledUpgrade() external onlyRole(DEFAULT_ADMIN_ROLE) {
+        if (activeDuelCount > 0) revert ActiveDuelsExist();
+        address prevImpl = pendingUpgradeImpl;
+        pendingUpgradeImpl = address(0);
+        nextScheduledUpgrade = 0;
+        emit UpgradeCancelled(prevImpl, block.timestamp);
+    }
+}

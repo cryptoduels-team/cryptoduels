@@ -76,7 +76,7 @@ export type Abi_CryptoDuelsVault = [
         "type": "uint256"
       },
       {
-        "internalType": "enum CryptoDuelsVault.DuelStatus",
+        "internalType": "enum CryptoDuelsVaultAdmin.DuelStatus",
         "name": "currentStatus",
         "type": "uint8"
       }
@@ -787,7 +787,7 @@ export type Abi_CryptoDuelsVault = [
       },
       {
         "indexed": false,
-        "internalType": "enum CryptoDuelsVault.DuelStatus",
+        "internalType": "enum CryptoDuelsVaultAdmin.DuelStatus",
         "name": "status",
         "type": "uint8"
       }
@@ -1437,7 +1437,7 @@ export type Abi_CryptoDuelsVault = [
         "type": "uint8"
       },
       {
-        "internalType": "enum CryptoDuelsVault.DuelStatus",
+        "internalType": "enum CryptoDuelsVaultAdmin.DuelStatus",
         "name": "status",
         "type": "uint8"
       },
