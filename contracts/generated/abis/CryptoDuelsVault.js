@@ -143,6 +143,28 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
     "type": "error"
   },
   {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      }
+    ],
+    "name": "ExternalSeedAlreadyResolved",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      }
+    ],
+    "name": "ExternalSeedNotPending",
+    "type": "error"
+  },
+  {
     "inputs": [],
     "name": "FailedCall",
     "type": "error"
@@ -632,6 +654,31 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       }
     ],
     "name": "EmergencyTimeoutUpdated",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "seed",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "operator",
+        "type": "address"
+      }
+    ],
+    "name": "ExternalSeedFulfilled",
     "type": "event"
   },
   {
@@ -1500,6 +1547,24 @@ export const Abi_CryptoDuelsVault = /** @type {const} **/ ([
       }
     ],
     "name": "forceClearInDuel",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "seed",
+        "type": "uint256"
+      }
+    ],
+    "name": "fulfillExternalSeed",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
