@@ -1,7 +1,7 @@
 ---
 name: qa-visual
 description: Visual QA testing — agent-browser smoke checks + Playwright visual regression (toHaveScreenshot) for critical UI paths, with PPR/Cache Components awareness
-version: 2.2.1
+version: 2.3.0
 trigger: "cuando hagas QA visual, smoke testing, visual regression, o verificacion de UI antes de ship"
 scope: frontend
 auto_invoke:
@@ -29,7 +29,7 @@ cross-references:
   - next-cache-components
 ---
 
-> Verificado: 2026-08-31. agent-browser 0.34.0 (npm). Playwright 1.62.1 (latest stable, 2026-07-30 — bugfix sobre 1.62.0: #41985 accessibility snapshot conserva el button name con texto en spans anidados + aria-hidden SVG, #42013 los elementos accionables de tipo imagen ya se presentan en el snapshot; fuente https://github.com/microsoft/playwright/releases/tag/v1.62.1). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.59: screencast API (`page.screencast()`) — video recording para debug de visual test failures en CI. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP + CLI bundleados (`npx playwright mcp` / `npx playwright cli`), clipboard isolation en headless, nuevo modelo de component testing con `fixtures.mount()`, `Reporter.preprocess()` (marcar tests como skipped desde reporter). Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
+> Verificado: 2026-09-07. agent-browser 0.34.0 (npm). Playwright 1.63.0 (latest stable, 2026-09-04 — fuente https://github.com/microsoft/playwright/releases/tag/v1.63.0). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.59: screencast API (`page.screencast()`) — video recording para debug de visual test failures en CI. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP + CLI bundleados (`npx playwright mcp` / `npx playwright cli`), clipboard isolation en headless, nuevo modelo de component testing con `fixtures.mount()`, `Reporter.preprocess()` (marcar tests como skipped desde reporter). v1.63: **test locks** (named locks previenen acceso concurrente a shared resources entre workers — util para CryptoDuels matchmaking queue/operator wallet), **`locator.visible()`** (reemplaza `:visible` CSS pseudo — mas estable para visual assertions), **aria + screen snapshots in traces** (`trace: { snapshots: { dom: true, aria: true, screen: true } }` — debug a11y en traces), **Perfetto reporter** (Trace Event Format para chrome://tracing/Perfetto UI), **`page.frameLocator()` sin selector** (busca cualquier frame en subtree), **`locator.ariaSnapshotJSON()`** (JSON en vez de YAML), **`page.on('dialogclosed')` event**, **typed API responses** (`request.get<User>('/api/users')`), **`--add-reporter` CLI** (append reporter sin reemplazar). Breaking: Ubuntu 20.04 ya no soportado, `@playwright/experimental-ct-*` EOL (usar `fixtures.mount()`). Docker baselines: `mcr.microsoft.com/playwright:v1.63.0-jammy`.
 > agent-browser 0.33.1+: default idle timeout 1h (`AGENT_BROWSER_IDLE_TIMEOUT_MS=0` para desactivar), tab recovery para Memory Saver-discarded tabs. 0.33.2+: stream quality configurable (`AGENT_BROWSER_STREAM_QUALITY`), latest-wins frame delivery, click latency fix. 0.34.0+: `--pin-tab` session-to-tab binding para sesiones compartidas, parallel sessions tab hijacking fix.
 > Argos CI open-source, LostPixel como alternativa self-hosted. Chromatic requiere Storybook ($149/mo Pro).
 > Percy (BrowserStack): free tier 5k screenshots/month, AI visual diff.
@@ -393,6 +393,53 @@ await expect(page.getByText('Duel Resolved')).toBeVisible({ signal: controller.s
 clearTimeout(timeout);
 ```
 
+### Test locks — shared resource protection (v1.63+)
+
+Named locks prevent concurrent access to shared resources across workers. Critical for CryptoDuels tests that depend on global state (matchmaking queue, operator wallet balance, USDC allowance):
+
+```ts
+test('lobby duels render after match', async ({ page }, testInfo) => {
+  const lock = testInfo.projects[0].use.testLock; // named lock
+  await lock.acquire('matchmaking-queue');
+
+  await page.goto('/lobby');
+  await expect(page.locator('[data-testid="duel-card"]')).toHaveCount(1);
+
+  lock.release();
+});
+```
+
+**When to use**: tests that share mutable state (matchmaking queue, operator nonce, Redis keys). Most visual regression tests do NOT need locks — only those touching live game state.
+
+### locator.visible() (v1.63+)
+
+Visible-only locator replaces the `:visible` CSS pseudo-class. More stable for visual assertions — elements that exist in DOM but are hidden (display:none, opacity:0, off-screen) are excluded:
+
+```ts
+// v1.62: CSS pseudo (less reliable)
+await expect(page.locator('.modal-backdrop')).toHaveScreenshot('modal.webp');
+
+// v1.63: visible-only locator (preferred for visual QA)
+await expect(page.locator('.modal-backdrop').visible()).toHaveScreenshot('modal.webp');
+```
+
+### Aria + screen snapshots in traces (v1.63+)
+
+Enable aria and screen snapshots in trace config for a11y debugging during visual QA failures:
+
+```ts
+// playwright.config.ts
+export default defineConfig({
+  use: {
+    trace: {
+      snapshots: { dom: true, aria: true, screen: true },
+    },
+  },
+});
+```
+
+Aria snapshots show the accessibility tree at each step; screen snapshots show the visual state. Combined: debug why a visual diff occurred and whether it also broke a11y semantics. `locator.ariaSnapshotJSON()` returns JSON instead of YAML for programmatic analysis.
+
 ### locator.waitForFunction() (v1.62+)
 
 Wait until an element function returns truthy — ideal for waiting on client-side state before screenshot:
@@ -416,7 +463,7 @@ Font rendering is OS-level, not specced — the same font renders differently on
 
 1. **Docker (gold standard)** — generate and run baselines in the same Playwright Docker image. Zero font drift.
     ```bash
-    docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.62.1-jammy \
+    docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.63.0-jammy \
       npx playwright test --update-snapshots
     ```
 
@@ -562,7 +609,10 @@ Issues: {count} ({count} auto-fixed)
 - **Isolated retries** (`retryStrategy: 'isolated'`): default `'immediate'` retries as soon as a worker is free; `'isolated'` runs ALL retries at the end, one by one in a single worker, to minimize interference with rest of suite — useful for flaky visual tests.
 - **AbortSignal on assertions**: `toHaveScreenshot({ signal })` or `toBeVisible({ signal })` for timeout guards — does NOT disable the default timeout; pass `timeout: 0` to disable it.
 - **Clipboard isolation in headless** (v1.62+): clipboard is isolated from the OS in headless mode — tests using `navigator.clipboard` no longer read/overwrite the host machine's clipboard. No action needed, but be aware if copying clipboard-dependent code.
-- **Component testing model** (v1.62+): Playwright moved component testing to a stories/galleries model with `fixtures.mount()` — not directly relevant to visual QA but worth knowing if CryptoDuels ever adopts Playwright component tests.
+- **Component testing model** (v1.62+, EOL in 1.63): Playwright moved component testing to a stories/galleries model with `fixtures.mount()` — `@playwright/experimental-ct-*` packages are no longer updated. Not directly relevant to visual QA but worth knowing if CryptoDuels ever adopts Playwright component tests.
+- **Test locks** (v1.63+): named locks are per-worker — they do NOT synchronize across test files in different workers. For cross-worker synchronization, use `test.describe.configure({ mode: 'serial' })` or Redis-based locks in the app itself.
+- **Ubuntu 20.04 dropped** (v1.63): CI must run Ubuntu 22.04+. Docker baselines use `jammy` (22.04) — no action needed if already on modern CI.
+- **`locator.visible()` scope** (v1.63+): visible-only locator checks `visibility` and `display` but NOT opacity=0 or off-screen position. For full "is this actually visible to the user" checks, combine with `toBeVisible()` assertion.
 
 ---
 

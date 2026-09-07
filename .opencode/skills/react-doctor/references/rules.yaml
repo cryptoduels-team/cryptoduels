@@ -7,7 +7,7 @@ rules:
     type: version
     target: ".opencode/skills/react-doctor/SKILL.md"
     expect: "upstream:"
-    description: "Skill react-doctor tiene version upstream (millionco/react-doctor@0.7.9) y version local (-cryptoduels.7)"
+    description: "Skill react-doctor tiene version upstream (millionco/react-doctor@0.9.13) y version local (-cryptoduels.13)"
     severity: info
 
   - id: react-doctor/config-file
