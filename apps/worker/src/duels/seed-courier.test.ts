@@ -55,14 +55,20 @@ const VAULT_ADDR = '0x3333333333333333333333333333333333333333' as `0x${string}`
 const MAINNET_VRF_ADDR = '0x16a62a921e7fec5bf867ff5c805b662db757b778' as `0x${string}`;
 
 function makeStore(overrides?: Partial<SeedCourierStore>) {
+  const pendingDuels = [
+    { duelId: DUEL_ID_1, vrfRequestHash: '0x01' as `0x${string}` },
+  ];
   return {
     isEventProcessed: vi.fn().mockResolvedValue(false),
     markEventProcessed: vi.fn().mockResolvedValue(undefined),
     isSeedUsed: vi.fn().mockResolvedValue(false),
     markSeedUsed: vi.fn().mockResolvedValue(undefined),
-    getPendingDuels: vi.fn().mockResolvedValue([
-      { duelId: DUEL_ID_1, vrfRequestHash: '0x01' as `0x${string}` },
-    ]),
+    getPendingDuels: vi.fn().mockImplementation(() => Promise.resolve([...pendingDuels])),
+    removePendingDuel: vi.fn().mockImplementation((duelId: bigint) => {
+      const idx = pendingDuels.findIndex((d) => d.duelId === duelId);
+      if (idx >= 0) pendingDuels.splice(idx, 1);
+      return Promise.resolve();
+    }),
     ...overrides,
   };
 }
@@ -247,11 +253,17 @@ describe('SeedCourier', () => {
 
   describe('multi-pending', () => {
     it('SC.5 — two pending duels → two distinct seeds delivered (no reuse)', async () => {
+      const multiPending = [
+        { duelId: DUEL_ID_1, vrfRequestHash: '0x01' as `0x${string}` },
+        { duelId: DUEL_ID_2, vrfRequestHash: '0x02' as `0x${string}` },
+      ];
       const store = makeStore({
-        getPendingDuels: vi.fn().mockResolvedValue([
-          { duelId: DUEL_ID_1, vrfRequestHash: '0x01' as `0x${string}` },
-          { duelId: DUEL_ID_2, vrfRequestHash: '0x02' as `0x${string}` },
-        ]),
+        getPendingDuels: vi.fn().mockImplementation(() => Promise.resolve([...multiPending])),
+        removePendingDuel: vi.fn().mockImplementation((duelId: bigint) => {
+          const idx = multiPending.findIndex((d) => d.duelId === duelId);
+          if (idx >= 0) multiPending.splice(idx, 1);
+          return Promise.resolve();
+        }),
       });
       const deps = makeDeps({ store });
 
