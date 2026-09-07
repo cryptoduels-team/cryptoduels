@@ -7,13 +7,13 @@ description: >-
   ws library mocking (Server, client, broadcast, close/error events),
   fake timers for heartbeat/queue/reconnect, BigInt assertions, duel state
   fixtures, async leak detection, error scenario testing, and Redis integration
-  testing (ioredis-mock for unit tests, testcontainers for integration tests,
+  testing (vi.fn() factories for unit tests, testcontainers for integration tests,
   matchmaking queue pairing, nonce management, rate limiting).
-  Stryker mutation testing (diff-scoped, fixtures, vitest related, concurrency).
+  Stryker mutation testing (^10.0.0, diff-scoped, fixtures, vitest related, concurrency).
   fast-check property-based testing with vitest adapter (test.each, entityGraph).
   Triggers on vitest, test.ts, spec.ts, viem mock, ws mock, fake timers,
   pool:forks, BigInt assertions, duel fixture, heartbeat test, redis test,
-  ioredis-mock, testcontainers, matchmaking test, nonce test, rate limit test,
+  vi.fn factory, testcontainers, matchmaking test, nonce test, rate limit test,
   stryker, mutation testing, fast-check, property-based testing, test.each.
 trigger: "cuando se escriben o depuran tests del worker Node.js con Vitest"
 scope: backend
@@ -417,8 +417,10 @@ El worker usa Redis para matchmaking queues, nonce management, rate limiting y p
 
 | Contexto | Estrategia | Por quÃ© |
 |---|---|---|
-| CI (GitHub Actions free tier) | `ioredis-mock` | Sin Docker, fast, in-process |
+| CI (GitHub Actions free tier) | `vi.fn()` factories (patrÃ³n canÃ³nico del worker) | Sin dependencia externa, fast, in-process |
 | Tests locales de integraciÃ³n | Real Redis via `testcontainers` | Captura race conditions y atomicidad Lua |
+
+**`ioredis-mock` eliminado**: el paquete no soporta ioredis v6 (Ãºltimo release apunta a v5). El worker usa `vi.fn()` factories para mockear Redis en unit tests (ver `dependency-injection-node` para patrÃ³n DI). Para testcontainers, ver `references/redis-testing.md`.
 
 **PatrÃ³n crÃ­tico**: cada test obtiene un `keyPrefix` Ãºnico (`randomUUID().slice(0,8)`) para prevenir cross-test contamination â€” funciona tanto en `ioredis-mock` como en real Redis. Con `pool: 'forks'`, ademÃ¡s, cada test file estÃ¡ en su proceso, evitando colisiÃ³n cross-file.
 
@@ -426,17 +428,15 @@ El worker usa Redis para matchmaking queues, nonce management, rate limiting y p
 
 **Vitest + parallelism gotcha**: con `globalSetup` arrancando un container compartido, usar `provide('redisUrl', ...)` + `inject('redisUrl')` para cruzar el boundary â€” solo serializable data (URL string), NO instancias. Un `beforeAll` que dropea/flushea afecta otros suites todavÃ­a corriendo en paralelo.
 
-**`ioredis-mock` no emite `ready`** â€” workaround si tu cÃ³digo espera ese evento: mock `on` con `vi.fn().mockImplementation((event, cb) => { if (event === 'ready') cb(); })`.
-
-**Implementaciones completas, patrones para `MatchmakingQueue`, `NonceManager`, `RateLimiter`, `vi.hoisted` para `ioredis.Cluster`, `globalSetup` para testcontainers compartidos**: ver `references/redis-testing.md`.
+**`ioredis-mock` eliminado** (no soporta v6) — el worker usa `vi.fn()` factories para unit tests. Para testcontainers (real Redis), ver `references/redis-testing.md`.
 
 ## 13. Stryker Mutation Testing â€” Avanzado
 
-Stryker (^9.6.1) integrado en worker para mutation testing con â‰¥75% coverage en logica critica (matchmaking, VRF handler, operator nonce).
+Stryker (^10.0.0) integrado en worker para mutation testing con â‰¥75% coverage en logica critica (matchmaking, VRF handler, operator nonce). Stryker 10 requiere Node >=22 (ya cumplido), soporta Babel 8 y mutant filtering nativo.
 
 ### Diff-scoped mutation testing
 
-Stryker 9.5.1+ soporta `--testFiles` para ejecutar mutation tests solo sobre archivos que cambiaron respecto a `main`. Ideal en CI para no hacer mutation testing full en cada PR.
+Stryker 10.0.0 soporta `--testFiles` para ejecutar mutation tests solo sobre archivos que cambiaron respecto a `main`. Ideal en CI para no hacer mutation testing full en cada PR.
 
 ```bash
 # Solo mutar archivos del PR + tests relacionados
@@ -448,7 +448,7 @@ npx stryker run --testFiles "$(git diff --name-only main -- '*.ts' | grep -v '.t
 
 ### Vitest fixtures (`test.extend`) support
 
-Stryker 9.6.0 reconoce nativamente fixtures creadas con `test.extend()`. Si tus tests usan:
+Stryker 10.0.0 reconoce nativamente fixtures creadas con `test.extend()`. Si tus tests usan:
 
 ```typescript
 const { test, expect } = await import('./test/fixtures/duels.ts');
@@ -462,7 +462,7 @@ Stryker detecta automaticamente las dependencias de fixture y las muta correctam
 
 ### `vitest related` mode
 
-Stryker 9.1.0+ ejecuta mutation tests solo sobre tests relacionados con el codigo mutado (usa coverage para mapear mutation â†’ test).
+Stryker 10.0.0 ejecuta mutation tests solo sobre tests relacionados con el codigo mutado (usa coverage para mapear mutation â†’ test).
 
 ```bash
 # Config en stryker.config.mjs
@@ -473,7 +473,7 @@ export default async (config) => {
     coverageAnalysis: 'off', // or 'perTest' for vitest related
     reporters: ['progress'],
     workers: {
-      // v9.6.0: percentage-based concurrency (50% CPU)
+      // v10.0.0: percentage-based concurrency (50% CPU)
       concurrency: '50%CPUT',
     },
   });
@@ -641,9 +641,9 @@ El goal es **cero `console.log` y cero valores arbitrarios de Tailwind en tests*
 
 **See `references/redis-testing.md` for Redis-specific examples.**
 
-## 16. Vitest 5 â€” Future Migration Readiness
+## 16. Vitest 5 — Future Migration Readiness
 
-Vitest 5 RC disponible (2026-08-17), stable no lanzado. **NO migrar** â€” pero estos cambios afectan tests actuales del worker:
+Vitest 5.0.0 es estable desde 2026-09-03 ([release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0)). **NO migrar** el worker de momento — pin 4.1.11. Planificar migración cuando el equipo tenga bandwidth; los breaking changes listados ab checklist de preparación.
 
 ### Breaking changes planeados (impacto directo en CryptoDuels)
 
@@ -653,6 +653,10 @@ Vitest 5 RC disponible (2026-08-17), stable no lanzado. **NO migrar** â€” p
 | Async assertions deben esperarse (PR [#10868](https://github.com/vitest-dev/vitest/pull/10868)) | `expect(promise).resolves.toBe(...)` sin `await` antes del `expect` | Buscar `expect().resolves` / `expect().rejects` sin `await` en el chain |
 | `[reporters]` output â†’ `.vitest/` dir (PR [#10621](https://github.com/vitest-dev/vitest/pull/10621)) | Output de tests no se ve en stdout directo | Configurar `reporter` para stdout en CI si se necesita ver logs |
 | `detectAsyncLeaks` con `setImmediate` (PR [#10608](https://github.com/vitest-dev/vitest/pull/10608)) | Posibles falsos positives/negatives en leak detection | Re-validar tests existentes post-migracion |
+| Requiere Node >=22 + Vite >=6.4 (PR [#10178](https://github.com/vitest-dev/vitest/pull/10178)) | Worker ya cumple Node >=22; verificar Vite upgrade en monorepo | Confirmar `vite` en package.json >= 6.4 antes de migrar |
+| `toHaveTextContent` estricto, usar `toMatchTextContent` para substring (PR [#10473](https://github.com/vitest-dev/vitest/pull/10473)) | Tests que usan `toHaveTextContent` con substring match fallan | Reemplazar por `toMatchTextContent` |
+| `@vitest/runner` inlined, ya no se publica separado (PR [#10511](https://github.com/vitest-dev/vitest/pull/10511)) | Imports directos de `@vitest/runner` rompen | Eliminar imports de `@vitest/runner`, usar `vitest` directamente |
+| Mocked class instances preservan prototype methods (PR [#10910](https://github.com/vitest-dev/vitest/pull/10910)) | Comportamiento de mock de clases cambia — menos surprises | Beneficioso: menosworkarounds para herencia de mock |
 
 ### `vi.when()` â€” ya disponible en Vitest 4.1+
 

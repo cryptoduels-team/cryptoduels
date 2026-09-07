@@ -7,7 +7,7 @@ description: >-
   on-chain flows, event-driven observer flows, idempotency by eventKey (txHash:logIndex),
   JSON structured logs for fund-moving steps, outbox pattern for Redis+WS delivery,
   DLQ/stuck-saga handling, saga state persistence in Redis, and durable execution decision.
-  viem 2.55.19 patches (withRetry fix, expiring nonces fix), gas estimation Math.round.
+  viem 2.56.3 (latest; 2.56.2 defensive fixes for hex odd-length and isHash), gas estimation Math.round.
   Zod 4.4.3 catch handling. ioredis v6 pub/sub behavior update.
   Triggers on saga, orchestration, compensation, rollback, multi-step, distributed
   transaction, duel flow, timeout, recovery, step, deposit, withdraw.
@@ -36,7 +36,7 @@ metadata:
 
 > **Lazy-load rule**: Only read `references/saga-examples.md` when implementing the orchestrator, compensation actions, or state persistence.
 
-> Verificado: 2026-08-25. Cuatro sagas documentadas. NEVER-PAUSE rule. eventKey idempotency, JSON logs, outbox y DLQ. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows sin saga state machine. viem 2.55.19 estable (withRetry fix en .11, expiring nonces fix en .13). Zod 4.4.3 estable (catch handling fix, `.merge()` → `.extend()`, `z.undefined()` required). ioredis v6.0.0 estable (RESP3 default, pub/sub concurrent, stringNumbers, himport). Redis 8.10+ compact hashes para saga state con schema compartido. Redis 8.10.1 security patch — verificar con `INFO server` post-deploy.
+> Verificado: 2026-09-08. Cuatro sagas documentadas. NEVER-PAUSE rule. eventKey idempotency, JSON logs, outbox y DLQ. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows sin saga state machine. viem 2.56.3 estable (sin deprecations para APIs de saga; 2.56.2 fix defensivo hexToBigInt/hexToNumber odd-length [PR](https://github.com/wevm/viem/pull/4913) e isHash false positive [PR](https://github.com/wevm/viem/pull/5042); 2.55.11 withRetry fix, 2.55.13 expiring nonces fix). Zod 4.4.3 estable (catch handling fix, `.merge()` → `.extend()`, `z.undefined()` required). ioredis v6.0.0 estable (RESP3 default, pub/sub concurrent, stringNumbers, himport). Redis 8.10+ compact hashes para saga state con schema compartido. Redis 8.10.1 security patch — verificar con `INFO server` post-deploy.
 
 # Saga Orchestration — CryptoDuels
 
@@ -428,7 +428,7 @@ await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.nam
 |----------------|------------------|
 | `state-machine-patterns` | Duel status transitions mapean a saga steps |
 | `idempotency-patterns` | Cada step debe ser idempotente; eventKey protocol |
-| `operator-wallet-management` | createDuel y cancelDuel usan operator tx pipeline; gas estimation con `Math.round` (viem 2.55.19) para precision en fee calculation; expiring nonces fix aplica a nonce management de saga compensations |
+| `operator-wallet-management` | createDuel y cancelDuel usan operator tx pipeline; gas estimation con `Math.round` (viem 2.56.3) para precision en fee calculation; expiring nonces fix aplica a nonce management de saga compensations |
 | `concurrency-patterns` | Player mutex (lockPlayers step) |
 | `resilience-patterns` | Retry con backoff para errores transitorios antes de compensar |
 | `event-driven-architecture` | Typed event bus; observer flows usan este bus |
@@ -471,11 +471,23 @@ Correccion para `catch()` handling de keys ausentes en objetos. Si se usan `.cat
 
 ---
 
-## 18. viem 2.55.x Patches (CRITICAL para saga compensation)
+## 18. viem 2.56.x — Patches defensivos (CRITICAL para decode de eventos)
 
-> Source: [viem releases](https://github.com/wevm/viem/releases), [viem changelog](https://github.com/wevm/viem)
+> Source: [viem releases](https://github.com/wevm/viem/releases)
 
-### 18a. withRetry fix (verificado en viem 2.55.11)
+### 18a. hexToBigInt/hexToNumber odd-length fix (viem 2.56.2)
+
+**Impacto en saga:** Los eventos on-chain (DuelResolved, Deposited, Withdrawn) contienen valores hex que pueden tener odd-length en edge cases. El fix evita que `hexToBigInt`/`hexToNumber` lancen en estos casos — defensivo para `parseEventLogs` en los step `waitResolved`/`waitDeposited`.
+
+- PR: https://github.com/wevm/viem/pull/4913
+
+### 18b. isHash false positive fix (viem 2.56.2)
+
+Correccion en `isHash` que aceptaba strings no-hex como hashes. No afecta directamente sagas pero es defensivo para validacion de `txHash` en event keys.
+
+- PR: https://github.com/wevm/viem/pull/5042
+
+### 18c. withRetry fix (viem 2.55.11)
 
 `withRetry` ya no se cuelga cuando la callback de `shouldRetry` o `retry delay` lanza una excepcion.
 
@@ -492,17 +504,17 @@ const result = await withRetry({
 // DESPUES (2.55.11+): safe — exceptions en callbacks son propagadas
 ```
 
-**Action required:** No breaking change — el comportamiento existente mejora. Pero verificar que las callbacks de `shouldRetry`/`retryDelay` en saga compensation code no asumen que no pueden lanzar.
+**Action required:** No breaking change — el comportamiento existente mejora. Verificar que las callbacks de `shouldRetry`/`retryDelay` en saga compensation code no asumen que no pueden lanzar.
 
 - PR: https://github.com/wevm/viem/pull/4949
 
-### 18b. Expiring nonces fix (verificado en viem 2.55.13)
+### 18d. Expiring nonces fix (viem 2.55.13)
 
 Los nonces expirantes ya no consumen slots secuenciales en la nonce queue.
 
 **Impacto en saga:** La saga nonce management (nonce queue para operator wallet) puede tener gaps si un nonce expira. Antes, cada nonce expirante consumia un slot, causando que los nonces posteriores se retrasaran innecesariamente. Ahora, los nonces expirados se skippean sin consumir slots.
 
-**Action required:** Verificar que la saga nonce queue no asuma que los nonces se consumen secuencialmente sin gaps. Si se usa `nonceManager` con expiracion, los gaps son ahora normales.
+**Action required:** Verificar que la saga nonce queue no asume que los nonces se consumen secuencialmente sin gaps. Si se usa `nonceManager` con expiracion, los gaps son ahora normales.
 
 - PR: https://github.com/wevm/viem/pull/4967
 

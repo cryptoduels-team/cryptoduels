@@ -2,20 +2,21 @@
 name: resilience-patterns
 description: >-
   Resilience and lifecycle patterns for CryptoDuels Node.js backend worker.
-  Circuit breaker for Ronin RPC (cockatiel or manual), bulkhead isolation,
-  timeout with AbortController, retry with exponential backoff + jitter,
-  RPC failover (multiple endpoints), graceful degradation strategies,
-  health checks (liveness vs readiness), graceful shutdown (SIGTERM,
-  drain WS connections, flush nonce queue, save event checkpoint),
-  worker lifecycle management (startup order, initialization, draining),
-  Railway drainingSeconds integration, and hard-exit watchdog.
+  Effect-TS (4.0.0-rc.112) as production path for RPC resilience — CircuitBreaker,
+  Schedule-based retry with exponential backoff, Effect.timeout, Fiber/interrupt
+  for shutdown drain. Bulkhead isolation, AbortSignal timeout, RPC failover
+  (multiple endpoints), graceful degradation strategies, health checks
+  (liveness vs readiness), graceful shutdown (SIGTERM, drain WS connections,
+  flush nonce queue, save event checkpoint), worker lifecycle management
+  (startup order, initialization, draining), Railway drainingSeconds integration,
+  and hard-exit watchdog. Legacy cockatiel alternative documented for reference.
   Triggers on circuit breaker, resilience, timeout, retry, backoff,
   fallback, failover, graceful shutdown, SIGTERM, SIGINT, health check,
   liveness, readiness, bulkhead, degrade, AbortController, drain,
   startup, initialization, lifecycle, draining, startup order,
   going away, railway restart, shutdown sequence, nonce flush,
   ws close, event listener cleanup, redis quit, matchmaking drain,
-  process exit, signal handler.
+  process exit, signal handler, effect, schedule, fiber.
 trigger: "cuando se implementa tolerancia a fallos, graceful shutdown, inicialización del worker, o drenado de conexiones"
 scope: backend
 auto_invoke:
@@ -60,16 +61,16 @@ metadata:
 
 > **Lazy-load rule**: Do NOT read sub-files in this skill directory upfront. Only load them when the specific topic is needed:
 > - `references/lifecycle-management.md` — load only when implementing worker startup sequence, graceful shutdown, or drain logic
-> - `references/resilience-examples.md` — load only when needing concrete circuit breaker, retry, or timeout code examples
+> - `references/resilience-examples.md` — load only when needing concrete circuit breaker, retry, or timeout code examples (legacy cockatiel patterns)
 > - `references/graceful-shutdown.md` — load only when implementing the full shutdown class with WS drain, nonce flush, event checkpoint
 > - `references/high-availability.md` — load only when designing HA strategy, degraded modes, RPC fallback chain, or health check tiers
-> - `references/library-choice.md` — load only when evaluating cockatiel vs opossum, considering migration, or needing opossum equivalent snippets
+> - `references/library-choice.md` — load only when evaluating cockatiel vs opossum, considering migration, or needing opossum equivalent snippets (legacy reference)
 > - `references/breaker-and-backoff-detail.md` — load only para CountBreaker, persistencia de estado del breaker, o fórmulas de jitter extendidas
 > - `references/advanced-patterns.md` — load only para hedged requests, retry budget, timeout budget propagation, DLQ de WS, o VRF callback retry
 >
-> Reading all sub-files eagerly wastes context tokens and degrades response quality.
+> **Production path**: Effect-TS `4.0.0-rc.112` — see section 3. The references files contain legacy cockatiel patterns retained for reference.
 
-> Verificado: 2026-08-25. Node.js 24 LTS / 26 latest. Cockatiel npm latest **v4.0.0** (May 2026) — no cambios desde verificación anterior. ws: npm latest **v8.21.3** (Aug 2026). CVE-2026-22036 (undici) y ws DoS (tiny-fragment OOM) ya cubiertos en skill. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. ioredis v6 stable: RESP3 por defecto, `replyMapping: "resp3"`, blockingTimeout opt-in, Diagnostics Channel telemetry.
+> Verificado: 2026-09-08. **Effect-TS 4.0.0-rc.112** (production RPC resilience — `effect` pin in worker package.json). Cockatiel **ELIMINADO** del worker (no está en package.json) — skill lo mantiene como referencia/alternativa. ws: npm latest **v8.21.3** (Aug 2026). CVE-2026-22036 (undici) y ws DoS (tiny-fragment OOM) ya cubiertos en skill. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. ioredis v6 stable: RESP3 por defecto, `replyMapping: "resp3"`, blockingTimeout opt-in, Diagnostics Channel telemetry.
 
 > **viem 2.55.18 — cambios relevantes para CryptoDuels (2026-08-11):**
 > - **SIWE RFC 3339 (BREAKING)** — `verifySiweMessage` ahora exige que el campo `expirationTime` y `notBefore` del SIWE message sean strings RFC 3339 válidos (ej: `2026-08-19T10:30:00Z`). Si CryptoDuels construye manualmente el SIWE message con formato no RFC-3339 (ej: `2026-08-19 10:30:00`), `verifySiweMessage` lanzará `SIWE_EXPIRED_INVALID` → auth fallará para todos los jugadores nuevos. **Fix**: usar `new Date().toISOString()` para timestamps SIWE. Source: github.com/wevm/viem/pull/4990.
@@ -139,7 +140,129 @@ Incoming call
 
 ---
 
-## 3. Circuit Breaker
+## 3. Effect-TS Production Path (RPC Resilience)
+
+> **Production status**: The worker migrated from hand-rolled resilience to Effect-TS `4.0.0-rc.112` for all RPC resilience (ADR 0009). Cockatiel was removed from `package.json`. The three Effect modules replace legacy `circuit-breaker.ts`, `retry.ts`, and `tx-limiter.ts`.
+
+**Design principle**: Plain functions + `Effect.Ref` + `Effect.Schedule` — no Layer/Service (YAGNI single consumer). Typed errors via `Data.TaggedError` for exhaustive match in saga compensation.
+
+### Architecture
+
+```
+Caller (saga, listener, operator)
+      │
+      ▼
+┌─────────────────────────────┐
+│  effect-rpc-layer.ts       │  ← wraps PublicClient.request
+│  CB (Ref) + Retry (Schedule)│     CB → Retry → Timeout pipeline
+│  + Timeout (Effect.timeout) │     CB state tracked per-client via WeakMap
+└─────────────────────────────┘
+
+┌─────────────────────────────┐
+│  effect-circuit-breaker.ts  │  ← reusable CB for saga, listener, operator
+│  CLOSED → OPEN → HALF_OPEN  │     Data.TaggedError: CircuitOpenFailure
+│  Ref-based state machine    │     Auto-transition on read
+└─────────────────────────────┘
+
+┌─────────────────────────────┐
+│  effect-retry.ts            │  ← retry with Schedule.exponential
+│  Schedule.upTo for bounds   │     isRetryableError() as classification
+│  Fiber.join for fake-timer  │     RetryExhaustedError on exhaustion
+└─────────────────────────────┘
+```
+
+### Key Effect APIs used
+
+| API | CryptoDuels usage | Source |
+|-----|-------------------|--------|
+| `Effect.retry({ while, schedule })` | RPC retry with exponential backoff; operator tx retry; listener reconnect | [Effect retry](https://github.com/effect-ts/effect/blob/main/packages/effect/src/Effect.ts) |
+| `Schedule.exponential(base).pipe(Schedule.upTo({ times }))` | Bounded exponential backoff for RPC and operator retries | [Schedule](https://github.com/effect-ts/effect/blob/main/packages/effect/src/Schedule.ts) |
+| `Effect.timeout(Duration.millis(ms))` | RPC call timeout (10s), operator tx timeout (15s), listener poll timeout (30s) | [timeoutOrElse](https://github.com/effect-ts/effect/blob/main/packages/effect/src/internal/effect.ts) |
+| `Effect.catchCause` | Map Effect `Cause` to typed domain errors (RpcCircuitOpenError, RpcTimeoutError) | Effect core |
+| `Effect.tapError` | Per-attempt observability — log warnings on retry, log errors on operator retry | Effect core |
+| `Ref.makeUnsafe` / `Ref.update` / `Ref.get` | Mutable circuit breaker state machine (CLOSED/OPEN/HALF_OPEN) | Effect core |
+| `Data.TaggedError` | Typed errors: `CircuitOpenFailure`, `RpcTimeoutError`, `RetryExhaustedError`, etc. | Effect core |
+| `Effect.runFork` + `Fiber.join` | Eager fork for fake-timer compatibility in tests | Effect core |
+| `Cause.squash` | Extract error from Effect Cause for mapping to domain errors | Effect core |
+| `AbortSignal.any()` | Merge fiber signal + per-call controller + caller signal for transport abort | Node 22+ / viem |
+| `Pool.use` (rc.112) | Scope-free pool for connection pooling (no `Scope.provide` needed) | [PR #7402](https://github.com/Effect-TS/effect/pull/7402) |
+| `SchemaBinary` (rc.112) | Compact binary codec derived from Schema for RPC serialization | [PR #7366](https://github.com/Effect-TS/effect/pull/7366) |
+
+### effect-rpc-layer.ts — the main entry point
+
+```typescript
+// apps/worker/src/infra/effect-rpc-layer.ts
+import { wrapWithResilience, getCircuitState } from './effect-rpc-layer.js';
+
+// Wraps publicClient with CB + retry + timeout
+const resilientClient = wrapWithResilience(publicClient, {
+  circuitBreaker: { failureThreshold: 5, resetTimeoutMs: 30_000, halfOpenMax: 2 },
+  retry: { maxRetries: 3, baseDelayMs: 200, maxDelayMs: 10_000 },
+  timeoutMs: 10_000,
+});
+
+// Check CB state for health endpoints
+const state = getCircuitState(resilientClient); // 'CLOSED' | 'OPEN' | 'HALF_OPEN' | 'unknown'
+```
+
+**Defaults** (same as old cockatiel config):
+- CB failure threshold: 5 consecutive failures → OPEN
+- CB reset timeout: 30s → HALF_OPEN
+- CB half-open max: 2 probe calls
+- Retry: 3 attempts, exponential backoff 200ms base, 10s max
+- Timeout: 10s
+
+### Error classification (isRetryableError)
+
+Centralized in `error-classification.ts`. The `effect-retry.ts` module uses it as the sole classification point (GGA rule G4-3):
+
+| Error | Retryable? | Classification |
+|-------|-----------|----------------|
+| `ECONNRESET`, `ETIMEDOUT`, `ECONNREFUSED` | YES | Transient network |
+| `rate limit`, `-32005`, `-32009` | YES | Transient RPC |
+| `timeout`, `socket hang up` | YES | Transient |
+| `execution reverted`, `ContractFunctionExecutionError` | NO | Deterministic |
+| `insufficient funds` | NO | Deterministic |
+| `nonce too low`, `replacement underpriced` | NO | Nonce logic |
+
+### Fiber/interrupt for shutdown
+
+Effect-timeouts and retries are fiber-based. When the worker receives SIGTERM, `Fiber.interrupt` cancels in-flight Effect pipelines at the fiber level — underlying fetch requests receive the abort signal via `AbortSignal.any()` merge. This replaces manual `AbortController` wiring.
+
+```typescript
+// Shutdown integration: Effect fibers are interrupted on SIGTERM
+// The RPC layer threads fiberSignal into fetch via buildFetchOpts():
+const signals = [fiberSignal, controllerSignal, callerSignal].filter(Boolean);
+const merged = signals.length > 1 ? AbortSignal.any(signals) : signals[0];
+// fiberSignal comes from Effect.tryPromise's fiber context
+```
+
+### Where Effect-TS is used in the worker
+
+| Module | Path | Purpose |
+|--------|------|---------|
+| `effect-rpc-layer.ts` | `src/infra/` | RPC CB + retry + timeout wrapping `PublicClient.request` |
+| `effect-circuit-breaker.ts` | `src/infra/` | Reusable CB for saga, listener, operator |
+| `effect-retry.ts` | `src/infra/` | Generic retry with `Schedule.exponential` |
+| `effect-listener-resilience.ts` | `src/events/` | Event listener CB + reconnect retry + checkpoint |
+| `effect-operator-resilience.ts` | `src/operator/` | Operator tx retry + timeout + simulate pre-send |
+| `effect-logger.ts` | `src/infra/` | Effect-native structured logger |
+
+### Legacy infrastructure deleted
+
+The following were removed in favor of Effect-TS:
+- `src/infra/circuit-breaker.ts` → replaced by `effect-circuit-breaker.ts`
+- `src/infra/retry.ts` → replaced by `effect-retry.ts`
+- `src/infra/tx-limiter.ts` → removed (sequential nonce queue handles concurrency)
+- cockatiel dependency → removed from `package.json`
+
+> `backoff.ts` and `jitter.ts` still exist as standalone utilities but are not imported by any production code — candidates for deletion (YAGNI).
+
+---
+
+## 4. Circuit Breaker (cockatiel — legacy alternative)
+
+> **Note**: cockatiel was removed from the worker's `package.json`. The production path uses Effect-TS (section 3). Cockatiel patterns documented here for reference and alternative implementations.
 
 **States:**
 
@@ -188,7 +311,7 @@ Full implementation: `references/resilience-examples.md` → `rpc-circuit-breake
 
 ---
 
-## 4. Timeout
+## 5. Timeout
 
 Use `AbortSignal.timeout()` — cleaner than `Promise.race()` and actually cancels the operation:
 
@@ -225,7 +348,7 @@ const client = createPublicClient({
 
 ---
 
-## 5. Retry with Backoff
+## 6. Retry with Backoff
 
 Cockatiel `ExponentialBackoff` usa **decorrelated jitter** por defecto (recomendado AWS — rompe lockstep entre clients). Nunca uses retry sin jitter en producción: thundering herd garantizado.
 
@@ -257,7 +380,7 @@ export const rpcRetry = retry(handleAll, {
 
 ---
 
-## 6. RPC Failover
+## 7. RPC Failover
 
 > **⚠️ Skynet sunset (completado Q1 2026)**: Sky Mavis dejó de ofrecer Skynet RPC como servicio propio. Migrar a proveedores third-party. El endpoint público de Ronin está rate-limited y NO apto para producción.
 
@@ -290,7 +413,7 @@ Enable `rank: true` in `fallback()` options for automatic latency-based ordering
 
 ---
 
-## 7. Bulkhead
+## 8. Bulkhead
 
 Isolate subsystems so a flood of RPC reads doesn't starve operator write slots:
 
@@ -462,7 +585,7 @@ CryptoDuels handles **real money** — downtime means stuck duels and locked fun
 
 ### Key Concepts
 
-**RPC fallback chain** — Primary WS → Secondary WS → HTTP polling (2s interval). WS for push-based events; HTTP as degraded fallback. Combine viem `fallback()` (section 6) with WS reconnect from `.opencode/skills/on-chain-event-listener`.
+**RPC fallback chain** — Primary WS → Secondary WS → HTTP polling (2s interval). WS for push-based events; HTTP as degraded fallback. Combine viem `fallback()` (section 7) with WS reconnect from `.opencode/skills/on-chain-event-listener`.
 
 **Worker failover** — Railway auto-restart (`restartPolicyType = "on_failure"`) + checkpoint recovery on startup (event replay from last saved block + nonce resync). Single-instance by design — accepts < 30s unavailability over distributed leader election complexity. Cross-ref: `.opencode/skills/duel-state-recovery`.
 
@@ -529,7 +652,13 @@ Comparativa completa, snippets opossum equivalentes y guía de migración: `refe
 
 | Topic | Location |
 |---|---|
-| Full resilience code examples | `references/resilience-examples.md` |
+| **Effect-TS RPC resilience (production)** | `apps/worker/src/infra/effect-rpc-layer.ts` — CB + retry + timeout wrapping `PublicClient.request` |
+| **Effect-TS circuit breaker (reusable)** | `apps/worker/src/infra/effect-circuit-breaker.ts` — Ref-based CB state machine |
+| **Effect-TS retry** | `apps/worker/src/infra/effect-retry.ts` — `Schedule.exponential` + `isRetryableError` |
+| **Effect-TS listener resilience** | `apps/worker/src/events/effect-listener-resilience.ts` — event CB + reconnect + checkpoint |
+| **Effect-TS operator resilience** | `apps/worker/src/operator/effect-operator-resilience.ts` — operator tx retry + timeout + simulate |
+| Error classification (sole source) | `apps/worker/src/infra/error-classification.ts` — `isRetryableError()` |
+| Full resilience code examples (cockatiel legacy) | `references/resilience-examples.md` |
 | Startup sequence + health state machine | `references/lifecycle-management.md` |
 | Full GracefulShutdown class (WS drain, nonce flush, event cleanup) | `references/graceful-shutdown.md` |
 | High availability: RPC fallback, failover, degraded modes, health tiers | `references/high-availability.md` |
@@ -537,4 +666,4 @@ Comparativa completa, snippets opossum equivalentes y guía de migración: `refe
 | CountBreaker, breaker state persistence, jitter formulas extendidas | `references/breaker-and-backoff-detail.md` |
 | Hedged requests, retry budget, DLQ para WS, VRF callback retry detallado | `references/advanced-patterns.md` |
 | Sibling skills | `operator-wallet-management`, `on-chain-event-listener`, `railway-general-knowledge`, `ws-protocol` |
-| External docs | cockatiel (github.com/connor4312/cockatiel), opossum (github), undici CVE-2026-22036, AWS backoff+jitter, Node `closeIdleConnections`, Ronin RPC providers, ws DoS fix (websockets/ws 8.21.0-8.21.3), p-limit v7.3.0-7.3.1, ioredis GCRA/iTimeout (redis/ioredis 5.9.1/5.11.0) |
+| External docs | Effect-TS (effect.website, github.com/Effect-TS/effect), cockatiel (github.com/connor4312/cockatiel — legacy), opossum (github), undici CVE-2026-22036, AWS backoff+jitter, Node `closeIdleConnections`, Ronin RPC providers, ws DoS fix (websockets/ws 8.21.0-8.21.3), p-limit v7.3.0-7.3.1, ioredis GCRA/iTimeout (redis/ioredis 5.9.1/5.11.0) |
