@@ -10,6 +10,7 @@ import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {StorageSlot} from "@openzeppelin/contracts/utils/StorageSlot.sol";
 import {VRFConsumer} from "./vendor/VRFConsumer.sol";
 import {IGameResolver} from "./interfaces/IGameResolver.sol";
+import {CryptoDuelsVaultAdmin} from "./CryptoDuelsVaultAdmin.sol";
 
 /**
  * @title CryptoDuelsVault
@@ -25,6 +26,7 @@ import {IGameResolver} from "./interfaces/IGameResolver.sol";
  *          blocked when activeDuelCount > 0.
  */
 contract CryptoDuelsVault is
+    CryptoDuelsVaultAdmin,
     UUPSUpgradeable,
     PausableUpgradeable,
     ReentrancyGuard,
@@ -291,14 +293,20 @@ contract CryptoDuelsVault is
         uint256 duelId = vrfRequestToDuelId[reqHash];
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) {
-            // Late callback: free mapping + emit telemetry; invalid reqHashes (duelId 0) silent no-op.
             if (duelId != 0) {
                 delete vrfRequestToDuelId[reqHash];
                 emit LateVrfCallback(duelId, reqHash, duel.status);
             }
             return;
         }
-        uint8 winner = IGameResolver(gameResolver).resolve(duel.gameType, randomSeed);
+        _resolveDuelWithSeed(duelId, randomSeed);
+        delete vrfRequestToDuelId[reqHash];
+    }
+
+    /// @dev Shared resolution logic — used by both VRF callback and fulfillExternalSeed.
+    function _resolveDuelWithSeed(uint256 duelId, uint256 seed) internal {
+        Duel storage duel = duels[duelId];
+        uint8 winner = IGameResolver(gameResolver).resolve(duel.gameType, seed);
         TierConfig memory tier = tiers[duel.tier];
         uint256 pot = duel.amount * 2;
         uint256 fee = (pot * tier.feeBps) / 10_000;
@@ -309,9 +317,8 @@ contract CryptoDuelsVault is
         inDuel[duel.player2] = false;
         balances[winnerAddr] += prize;
         totalEscrow -= pot;
-        delete vrfRequestToDuelId[reqHash];
-        duel.vrfRequestHash = bytes32(0); // struct hygiene
-        emit DuelResolved(duelId, winnerAddr, randomSeed, duel.gameType, prize, fee);
+        duel.vrfRequestHash = bytes32(0);
+        emit DuelResolved(duelId, winnerAddr, seed, duel.gameType, prize, fee);
         if (fee > 0) _distributeFee(fee);
         activeDuelCount--;
     }
@@ -471,11 +478,16 @@ contract CryptoDuelsVault is
 
     // ─── External Seed Fallback ──────────────────────────────────────────
     /// @notice Fallback VRF resolution with an externally-provided seed (e.g. mainnet coordinator).
-    /// @dev operator-only, callable immediately on ACTIVE duels, single-use per duel. Reuses the
-    ///      same internal resolution logic as the VRF callback (TODO P9/P10: extract _resolveDuelWithSeed).
-    ///      Anti-deferral note: vault already 494+ lines; stub may exceed 400 limit temporarily.
-    function fulfillExternalSeed(uint256 duelId, uint256 seed) external onlyRole(OPERATOR_ROLE) {
-        revert('STUB: external-seed-fallback not yet implemented');
+    function fulfillExternalSeed(uint256 duelId, uint256 seed) external onlyRole(OPERATOR_ROLE) nonReentrant {
+        Duel storage duel = duels[duelId];
+        if (duel.status == DuelStatus.ACTIVE) {
+            _resolveDuelWithSeed(duelId, seed);
+            emit ExternalSeedFulfilled(duelId, seed, msg.sender);
+        } else if (duel.status == DuelStatus.NONE) {
+            revert ExternalSeedNotPending(duelId);
+        } else {
+            revert ExternalSeedAlreadyResolved(duelId);
+        }
     }
 
     // ─── Internal ───────────────────────────────────────────────────────
