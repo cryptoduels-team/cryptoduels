@@ -2,17 +2,18 @@
 
 name: security-hardening-app
 description: >-
-  Application-level security hardening for CryptoDuels. CSP headers
-  for Next.js 16 (proxy.ts nonce-based, strict-dynamic, dual headers,
-  CSP Level 3 deprecations/new directives), CORS and WebSocket
-  origin validation (CSWSH prevention), per-connection token-bucket rate limiting,
-  HTTP security headers, input sanitization with Zod 4 (4.4 prototype pollution +
-  4.3.6 CUID SQLi fix, CUID v2 deprecation, .merge() breaking change,
-  z.preprocess() optionality change, empty unions fix), env var validation at
-  startup, XSS/CSRF prevention, supply chain defense, OWASP Top 10:2025 alignment,
-  Next.js 16.3.3 validateRSCRequestHeaders + 2 CRITICAL RCEs, and security checklist.
-  Triggers on CSP, CORS, security headers, rate limit, origin,
-  sanitize, XSS, CSRF, Helmet, input validation, env validation.
+   Application-level security hardening for CryptoDuels. CSP headers
+   for Next.js 16 (proxy.ts nonce-based, strict-dynamic, dual headers,
+   CSP Level 3 deprecations/new directives), CORS and WebSocket
+   origin validation (CSWSH prevention), per-connection token-bucket rate limiting,
+   HTTP security headers, input sanitization with Zod 4.5 (full __proto__ removal,
+   Unicode code point counting, stricter string formats, z.compile()/z.validate()
+   for WS hot paths, .exactPartial(), JSON Schema __proto__ hardening),
+   env var validation at startup, XSS/CSRF prevention, supply chain defense,
+   OWASP Top 10:2025 alignment, Next.js 16.3.4 AVIF re-enabled + 2 CRITICAL RCEs,
+   and security checklist.
+   Triggers on CSP, CORS, security headers, rate limit, origin,
+   sanitize, XSS, CSRF, Helmet, input validation, env validation.
 trigger: "cuando se endurecen la seguridad de la aplicación web y el worker"
 scope: shared
 auto_invoke:
@@ -30,12 +31,12 @@ metadata:
     - "**/*rate-limit*"
     - "**/next.config*"
   priority: 75
-  updated: "2026-08-26"
-  versions:
-    nextjs: "16.3.3"
-    ws: "8.21.3"
-    zod: "4.4.3"
-    owasp: "2025"
+   updated: "2026-09-08"
+   versions:
+     nextjs: "16.3.4"
+     ws: "8.21.3"
+     zod: "4.5.4"
+     owasp: "2025"
     trusted_types: "Baseline 2026-02 (Firefox + Safari + Chrome + Edge)"
 
 ---
@@ -91,15 +92,15 @@ framework-generated `<script>` and `<style>` tags during SSR.
 **CSP Level 3 — deprecated directives (MDN, 2026):**
 - `report-uri` → use `report-to` instead ([MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/report-uri))
 - `block-all-mixed-content` is deprecated — browsers already block mixed content by default ([MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/block-all-mixed-content))
-- `X-Frame-Options` superseded by CSP `frame-ancestors` ([Next.js docs 16.3.3](https://nextjs.org/docs/app/guides/content-security-policy))
-- `Feature-Policy` renamed to `Permissions-Policy` ([Next.js docs 16.3.3](https://nextjs.org/docs/app/guides/content-security-policy))
+- `X-Frame-Options` superseded by CSP `frame-ancestors` ([Next.js docs 16.3.4](https://nextjs.org/docs/app/guides/content-security-policy))
+- `Feature-Policy` renamed to `Permissions-Policy` ([Next.js docs 16.3.4](https://nextjs.org/docs/app/guides/content-security-policy))
 
 **CSP Level 3 — new directives (2026):**
 - `wasm-unsafe-eval`: allows WebAssembly evaluation in CSP ([MDN CSP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/wasm-unsafe-eval))
 - `report-to`: structured CSP reporting endpoint ([MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/report-to))
 - `require-trusted-types-for 'script'`: enforces Trusted Types at DOM XSS injection sinks ([MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/require-trusted-types-for))
 
-**CSP must be set in DUAL places** (Next.js 16.3.3 docs): both `requestHeaders` AND `responseHeaders` in `proxy.ts`. This ensures CSP is applied regardless of rendering mode. [source](https://nextjs.org/docs/app/guides/content-security-policy)
+**CSP must be set in DUAL places** (Next.js 16.3.4 docs): both `requestHeaders` AND `responseHeaders` in `proxy.ts`. This ensures CSP is applied regardless of rendering mode. [source](https://nextjs.org/docs/app/guides/content-security-policy)
 
 **CryptoDuels-specific directives:**
 - `connect-src`: must allow `wss://ws.cryptoduels.gg` (worker) + Ronin RPC + WalletConnect relay
@@ -120,7 +121,7 @@ scheduled security release program ([source](https://nextjs.org/blog/next-securi
 The first programmatic release was July 21, 2026 as **v16.2.11**, covering
 **4 high + 5 medium vulnerabilities**. A follow-up patch was released July 25,
 2026 as **v16.2.12** (TypeScript 7 support + doc fixes, no security changes).
-All Next.js deployments must stay on `>=16.3.3` (current latest, Aug 25).
+All Next.js deployments must stay on `>=16.3.4` (current latest, Sep 1).
 
 v16.2.11 — 4 HIGH + 5 MEDIUM CVEs ([source](https://github.com/vercel/next.js/releases/tag/v16.2.11)):
 
@@ -168,9 +169,10 @@ v16.2.11 — 4 HIGH + 5 MEDIUM CVEs ([source](https://github.com/vercel/next.js/
 **Next.js 16.3.3 (Aug 25, 2026) — CRITICAL SECURITY RELEASE** ([source](https://github.com/vercel/next.js/releases/tag/v16.3.3)):
 
 **RCE — Windows-hosted servers:** Unauthenticated RCE on Windows. Any remote attacker can execute arbitrary code on Windows-hosted Next.js servers. **UPGRADE IMMEDIATELY** if deploying on Windows.
-**RCE — Image Optimization API (AVIF):** Unauthenticated RCE in the Image Optimization API when AVIF files are used. An attacker can craft malicious AVIF images to trigger arbitrary code execution.
+**RCE — Image Optimization API (AVIF):** Unauthenticated RCE in the Image Optimization API when AVIF files are used. An attacker can craft malicious AVIF images to trigger arbitrary code execution. **AVIF was disabled in 16.3.3 as a temporary mitigation.**
 
-**Upgrade requirement: ALL CryptoDuels deployments MUST use `>=16.3.3`**. [source](https://github.com/vercel/next.js/releases/tag/v16.3.3)
+**Next.js 16.3.4 (Sep 1, 2026)** — AVIF re-enabled ([source](https://github.com/vercel/next.js/releases/tag/v16.3.4)):
+Fixes the underlying RCE in Image Optimization and re-enables AVIF support. **All deployments MUST use `>=16.3.4`** to have both the RCE fix AND AVIF support.
 
 **SRI (Subresource Integrity) experimental**: Available as an alternative to nonces for CSP. [source](https://nextjs.org/docs/app/guides/content-security-policy)
 
@@ -338,10 +340,10 @@ Additional rules for CryptoDuels:
 
 Use Zod `.strip()` (default) to drop unknown keys. Never use `.passthrough()` on untrusted input.
 
-**Zod 4.4 prototype pollution fix**: `handleCatchall()` in `looseObject`/`passthrough`/`catchall` paths now skips `__proto__` keys from JSON input. Before 4.4, `JSON.parse('{"__proto__":{"isAdmin":true}}')` in a catchall would replace the result object's prototype. Ensure you're on Zod `>=4.4.0`.
+**Zod 4.4 prototype pollution fix**: `handleCatchall()` in `looseObject`/`passthrough`/`catchall` paths now skips `__proto__` keys from JSON input. Before 4.4, `JSON.parse('{"__proto__":{"isAdmin":true}}')` in a catchall would replace the result object's prototype. **Zod 4.5 completes this**: `__proto__` is now ALWAYS removed from all object/record parsers, schema declaration, and record key transforms — not just catchall paths. Ensure you're on Zod `>=4.5.0`.
 
 **Zod 4.3.6 CVE-2026-6991 (Moderate)**: CUID data type handler in `regexes.ts`
-vulnerable to SQL injection (CWE-74). Patched in 4.4.0. Ensure `zod@>=4.4.0`.
+vulnerable to SQL injection (CWE-74). Patched in 4.4.0. Ensure `zod@>=4.5.0`.
 
 **Zod 4.4 breaking changes (important):**
 - **CUID v1 deprecated**: `z.cuid()` generates CUID v1 strings. CUID v1 is
@@ -353,6 +355,44 @@ vulnerable to SQL injection (CWE-74). Patched in 4.4.0. Ensure `zod@>=4.4.0`.
   optionality state ([source](https://github.com/colinhacks/zod/pull/5929)).
 - **Empty unions no longer crash at construction** (previously threw, now returns
   invalid schema). Behavior change from 4.4.0 ([source](https://github.com/colinhacks/zod/pull/5869)).
+
+**Zod 4.5 breaking changes (hardening — all improve security):**
+- **`__proto__` ALWAYS removed** from object/record parsers, schema declaration, and
+  record key transforms. The 4.4.0 fix was partial (catchall paths only); 4.5.0
+  closes all remaining prototype pollution vectors. This is defense-in-depth — Zod
+  now never permits `__proto__` key injection regardless of usage context.
+  [source](https://github.com/colinhacks/zod/releases/tag/v4.5.0)
+- **`z.iso.datetime()` requires seconds** — minute-only formats are rejected (RFC 3339
+  compliance). Timestamps without seconds now fail validation.
+  [source](https://github.com/colinhacks/zod/releases/tag/v4.5.0)
+- **`.min()/.max()/.length()` count Unicode code points** instead of UTF-16 code units.
+  Astral/emoji characters are now counted as single characters. Relevant for player
+  display name length limits — `"🎮"` is now length 1, not 2.
+  [source](https://github.com/colinhacks/zod/releases/tag/v4.5.0)
+- **Stricter string formats**: `z.ipv6()`, `z.ulid()` (first char restricted to 0-7),
+  `z.httpUrl()` (RFC 1035 host length enforced), `z.emoji()` (no exponential backtracking).
+  [source](https://github.com/colinhacks/zod/releases/tag/v4.5.0)
+
+**Zod 4.5 features relevant to CryptoDuels:**
+- **`z.compile()`** — pre-compiles schemas for 3-9x parse speedup. Use on WS message
+  schemas at the hot path (message router). Compiled schemas are reusable and avoid
+  repeated interpretation overhead.
+  [source](https://github.com/colinhacks/zod/releases/tag/v4.5.0)
+- **`z.validate()`** — fast-path boolean validator, up to 16x faster than `.safeParse()`
+  on invalid inputs. Use as a cheap pre-gate before full parse: `if (!schema.validate(data)) return error`
+  avoids allocating the full result object for obviously-invalid messages.
+  [source](https://github.com/colinhacks/zod/releases/tag/v4.5.0)
+- **`.exactPartial()`** — rejects `undefined` on explicitly-declared optional fields,
+  matching TypeScript's `exactOptionalPropertyTypes`. Use on WS message schemas where
+  omitted fields should not be explicitly set to `undefined`.
+  [source](https://github.com/colinhacks/zod/releases/tag/v4.5.0)
+- **9x memory reduction per schema** (7.5KB → 784B via lazy method memoization).
+  Beneficial when many schemas are loaded (shared package, WS message types).
+  [source](https://github.com/colinhacks/zod/releases/tag/v4.5.0)
+- **JSON Schema `__proto__` hardening in error formatting** — `formatError`/`treeifyError`
+  now use own-property writes when converting to JSON Schema, preventing prototype
+  pollution via error formatting on untrusted data.
+  [source](https://github.com/colinhacks/zod/releases/tag/v4.5.0)
 
 ```ts
 // Parse at WS message handler entry point
@@ -450,7 +490,7 @@ the first handshake message.
 | 20 | Vercel preview WS allow-list scoped to staging worker only | Worker |
 | 21 | `next-resume` header blocked at reverse proxy/WAF (CVE-2026-27979) | Edge |
 | 22 | `ws` dependency pinned to `>=8.21.3` (memory exhaustion DoS fix + permessage-deflate) | Worker |
-| 23 | Next.js pinned to `>=16.3.3` (2 CRITICAL RCEs patched) | Frontend |
+| 23 | Next.js pinned to `>=16.3.4` (2 CRITICAL RCEs patched + AVIF re-enabled) | Frontend |
 | 24 | `i18n.locales` multi-value if single locale → proxy bypass risk (CVE-2026-64642) | Frontend |
 | 25 | Next.js `>=16.3.0` for CVE-2025-13465 + `validateRSCRequestHeaders` default on | Frontend |
 
@@ -461,7 +501,7 @@ See `references/security-examples.md` → `anti-patterns.md` for the full table
 
 - `origin: '*'` — allows any domain; WS hijacking
 - **Using ws < 8.21.3** — memory exhaustion DoS via tiny fragments + permessage-deflate attack
-- **Using next.js < 16.3.3** — missing 2 CRITICAL RCEs (Windows-hosted servers, Image Optimization AVIF). Also missing 4 HIGH CVEs from 16.2.11 (Server Actions DoS, proxy bypass, SSRF, SSRF on custom servers)
+- **Using next.js < 16.3.4** — missing 2 CRITICAL RCEs (Windows-hosted servers, Image Optimization AVIF) + AVIF disabled in 16.3.3. Also missing 4 HIGH CVEs from 16.2.11 (Server Actions DoS, proxy bypass, SSRF, SSRF on custom servers)
 - **Using next.js < 16.3.0** — missing CVE-2025-13465 (lodash), `validateRSCRequestHeaders` not enabled by default
 - `unsafe-inline` in CSP `script-src` — nullifies XSS protection
 - `middleware.ts` in Next.js 16 — deprecated, use `proxy.ts`
@@ -511,13 +551,13 @@ Full code examples: `references/security-examples.md`
 
 ---
 
-## Verified 2026-08-26
+## Verified 2026-09-08
 
-- **Next.js 16.3.3** (Aug 25: CRITICAL security release). 16.3.0 (Aug 3: major release, CVE-2025-13465, validateRSCRequestHeaders, PPR codepaths removed) and 16.3.3 (Aug 25: 2 CRITICAL RCEs — unauthenticated RCE on Windows-hosted servers + unauthenticated RCE in Image Optimization API via AVIF). **ALL deployments MUST use `>=16.3.3`** immediately. Full CVE catalog below. [source](https://github.com/vercel/next.js/releases/tag/v16.3.0), [source](https://github.com/vercel/next.js/releases/tag/v16.3.3)
-- **ws 8.21.3** (Aug 6: bug fix). Correctly rejects permessage-deflate offers if the incoming `client_max_window_bits` parameter value is smaller than its configured `clientMaxWindowBits`. Pinned to `>=8.21.3` (was 8.21.2). 8.21.0 (May: remote memory exhaustion DoS fix), 8.21.1 (Jul: empty fragments count fix, tighter defaults). [source](https://github.com/websockets/ws/releases/tag/8.21.3), [source](https://github.com/websockets/ws/releases/tag/8.21.0), [source](https://github.com/websockets/ws/releases/tag/8.21.1)
-- **Zod 4.4.3** (stable, no further releases). Confirmed: `.merge()` throws with refinements, CUID v1 deprecated, `z.preprocess()` optionality change, empty unions fix, prototype pollution fix, base64 stricter, httpUrl stricter. All already documented. [source](https://github.com/colinhacks/zod/releases/tag/v4.4.0)
-- **CSP Level 3 deprecations confirmed** (MDN 2026): `report-uri` → `report-to`, `block-all-mixed-content` deprecated, `X-Frame-Options` superseded by `frame-ancestors`, `Feature-Policy` → `Permissions-Policy`. [MDN CSP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/report-uri), [MDN CSP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/block-all-mixed-content), [Next.js docs 16.3.3](https://nextjs.org/docs/app/guides/content-security-policy)
+- **Next.js 16.3.4** (Sep 1: AVIF Image Optimization re-enabled). 16.3.3 (Aug 25) disabled AVIF due to RCE; 16.3.4 fixes the underlying RCE and re-enables AVIF. **ALL deployments MUST use `>=16.3.4`**. 16.3.0 (Aug 3: major release, CVE-2025-13465, validateRSCRequestHeaders, PPR codepaths removed). [source](https://github.com/vercel/next.js/releases/tag/v16.3.4), [source](https://github.com/vercel/next.js/releases/tag/v16.3.3), [source](https://github.com/vercel/next.js/releases/tag/v16.3.0)
+- **ws 8.21.3** (Aug 6: bug fix). Correctly rejects permessage-deflate offers if the incoming `client_max_window_bits` parameter value is smaller than its configured `clientMaxWindowBits`. Pinned to `>=8.21.3`. 8.21.0 (May: remote memory exhaustion DoS fix), 8.21.1 (Jul: empty fragments count fix, tighter defaults). [source](https://github.com/websockets/ws/releases/tag/8.21.3), [source](https://github.com/websockets/ws/releases/tag/8.21.0), [source](https://github.com/websockets/ws/releases/tag/8.21.1)
+- **Zod 4.5.4** (Aug 29: stable). Breaking: `__proto__` ALWAYS removed (full prototype pollution hardening, closes 4.4 gap), `z.iso.datetime()` requires seconds, `.min()/.max()/.length()` count Unicode code points, stricter string formats. Features: `z.compile()` (3-9x parse speedup for WS hot paths), `z.validate()` (16x faster boolean pre-gate), `.exactPartial()`, 9x memory reduction, JSON Schema __proto__ hardening in error formatting. All already documented. [source](https://github.com/colinhacks/zod/releases/tag/v4.5.0), [source](https://github.com/colinhacks/zod/releases/tag/v4.5.4)
+- **CSP Level 3 deprecations confirmed** (MDN 2026): `report-uri` → `report-to`, `block-all-mixed-content` deprecated, `X-Frame-Options` superseded by `frame-ancestors`, `Feature-Policy` → `Permissions-Policy`. [MDN CSP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/report-uri), [MDN CSP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/block-all-mixed-content), [Next.js docs 16.3.4](https://nextjs.org/docs/app/guides/content-security-policy)
 - **CSP Level 3 new directives confirmed** (MDN 2026): `wasm-unsafe-eval` (WebAssembly), `require-trusted-types-for 'script'` (DOM XSS injection sinks). [MDN CSP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/wasm-unsafe-eval), [MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/require-trusted-types-for)
-- **CSP dual-headers confirmed** (Next.js 16.3.3): CSP must be set in both `requestHeaders` AND `responseHeaders` in `proxy.ts`. [source](https://nextjs.org/docs/app/guides/content-security-policy)
+- **CSP dual-headers confirmed** (Next.js 16.3.4): CSP must be set in both `requestHeaders` AND `responseHeaders` in `proxy.ts`. [source](https://nextjs.org/docs/app/guides/content-security-policy)
 - **SRI experimental** (Next.js 16.3.x): Available as alternative to nonces. [source](https://nextjs.org/docs/app/guides/content-security-policy)
-- **No changes**: OWASP Top 10:2025, Trusted Types (Baseline Feb 2026), PPR + nonce incompatibility (confirmed via 16.3.3 docs), CVE-2026-64641/64642/64645/64649/64644/64646/64643/64648/64647 (still valid from 16.2.11 patch), validateRSCRequestHeaders (default on in 16.3.0+).
+- **No changes**: OWASP Top 10:2025, Trusted Types (Baseline Feb 2026), PPR + nonce incompatibility (confirmed via 16.3.4 docs), CVE-2026-64641/64642/64645/64649/64644/64646/64643/64648/64647 (still valid from 16.2.11 patch), validateRSCRequestHeaders (default on in 16.3.0+).

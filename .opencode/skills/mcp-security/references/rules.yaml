@@ -250,3 +250,46 @@ rules:
     expect: "deprecaciones.*antes.*adoptar"
     description: "N/A: Verificar deprecaciones antes de adoptar features (SEP-2596). CryptoDuels usa clientes MCP, no implementa servidores."
     severity: info
+
+  # MCP Extensions — Superficie de Seguridad
+  - id: mcp-security/MCP-X1
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "task.*id.*random"
+    description: "N/A: Task IDs no-deterministicos (ext-tasks). CryptoDuels no implementa MCP servers con tasks."
+    severity: info
+
+  - id: mcp-security/MCP-X2
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "task.*polling.*auth"
+    description: "N/A: Task polling requiere autenticacion (ext-tasks + MCP-A1/A2). CryptoDuels no implementa MCP servers con tasks."
+    severity: info
+
+  - id: mcp-security/MCP-X3
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "tasks.*cancel.*best-effort"
+    description: "N/A: tasks/cancel es best-effort (ext-tasks). CryptoDuels no implementa MCP servers con tasks."
+    severity: info
+
+  - id: mcp-security/MCP-X4
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "task.*state.*no-assume"
+    description: "N/A: Task states — no asumir estado final (ext-tasks). CryptoDuels no implementa MCP servers con tasks."
+    severity: info
+
+  - id: mcp-security/MCP-X5
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "skill.*content.*trusted"
+    description: "N/A: Skill content es trusted input (Skills over MCP). CryptoDuels carga skills del filesystem local."
+    severity: info
+
+  - id: mcp-security/MCP-X6
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "apps.*content.*sanitize"
+    description: "N/A: Apps content requiere sanitizacion (MCP Apps). CryptoDuels no opera MCP clients web-based."
+    severity: info

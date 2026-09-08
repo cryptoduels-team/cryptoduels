@@ -309,7 +309,7 @@ echidna contracts/test/echidna/VaultEchidna.sol --contract VaultEchidna --config
 
 ## Parte 2.5: Medusa v1.5.1 — parallel coverage-guided fuzzing
 
-> Medusa reemplaza a Echidna (2.3.2, Maintenance Mode desde marzo 2026: https://github.com/trailofbits/echidna). Usa `assert*` cheatcodes, corpus clean, parallel replay.
+> Medusa v1.5.1 es complementario a Echidna v2.3.3 (ambos activos). Medusa: parallel coverage-guided fuzzing, `assert*` cheatcodes, corpus clean, parallel replay. Echidna v2.3.3: property testing con MCP server, Foundry reproducers, RPC retries ([github.com/crytic/echidna/releases/tag/v2.3.3](https://github.com/crytic/echidna/releases/tag/v2.3.3)).
 
 ### Instalación
 
