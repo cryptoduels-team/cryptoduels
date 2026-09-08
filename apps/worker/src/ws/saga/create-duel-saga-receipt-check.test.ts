@@ -20,7 +20,7 @@ import {
   resetDuelCircuitBreaker,
   resetProcessedEventKeys,
 } from './create-duel-saga.js';
-import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
+import { makeMatch } from './create-duel-saga-test-helpers.js';
 
 // ── Types & receipt checker ──────────────────────────────────────────
 
@@ -71,9 +71,6 @@ function makeReceiptDeps(
 
   duelCreator.createDuel.mockImplementation(async () => {
     if (createDuelThrows) {
-      // Read txHash from the object itself — the test patches it via
-      // `as { txHash: string }` before calling the saga.
-      const hash = duelCreator.txHash;
       throw new Error('RPC timeout after createDuel submitted');
     }
     return '0xtxhash' as `0x${string}`;
@@ -118,15 +115,11 @@ describe('createDuelSaga — receipt check guard', () => {
   // ── A1: Receipt success → NO compensation ─────────────────────────
 
   it('A1 — createDuel throws but receipt is success → clearDuel NOT called, requeue NOT called, duel:cancelled NOT sent', async () => {
-    const { deps, receiptCheckSpy } = makeReceiptDeps(
-      async (txHash: string) => {
-        // Simulate: tx was submitted and confirmed on-chain before timeout
-        // biome-ignore lint/style/noNonNullAssertion: test — txHash always set
-        expect(txHash).toBe('0xabc');
-        return { status: 'success' };
-      },
-      true,
-    );
+    const { deps, receiptCheckSpy } = makeReceiptDeps(async (txHash: string) => {
+      // Simulate: tx was submitted and confirmed on-chain before timeout
+      expect(txHash).toBe('0xabc');
+      return { status: 'success' };
+    }, true);
 
     // Patch duelCreator.txHash so the saga can read it after catch
     (deps.duelCreator as { txHash: string }).txHash = '0xabc';
@@ -160,13 +153,10 @@ describe('createDuelSaga — receipt check guard', () => {
   // ── A2: Receipt failure → compensation proceeds (regression guard) ──
 
   it('A2 — createDuel throws and receipt is failure → clearDuel IS called, requeue IS called, duel:cancelled sent (compensation as usual)', async () => {
-    const { deps, receiptCheckSpy } = makeReceiptDeps(
-      async () => {
-        // Transaction reverted — compensation is correct
-        return { status: 'failure' };
-      },
-      true,
-    );
+    const { deps, receiptCheckSpy } = makeReceiptDeps(async () => {
+      // Transaction reverted — compensation is correct
+      return { status: 'failure' };
+    }, true);
     (deps.duelCreator as { txHash: string }).txHash = '0xdef';
 
     const match = makeMatch();
@@ -200,13 +190,10 @@ describe('createDuelSaga — receipt check guard', () => {
   // ── A3: Receipt check fails (RPC unavailable) → NO compensation ────
 
   it('A3 — createDuel throws AND receiptCheck throws → NO compensation (trust-chain: do not compensate when RPC is unreachable)', async () => {
-    const { deps, receiptCheckSpy } = makeReceiptDeps(
-      async () => {
-        // RPC completely unavailable — cannot verify tx status
-        throw new Error('RPC connection refused');
-      },
-      true,
-    );
+    const { deps, receiptCheckSpy } = makeReceiptDeps(async () => {
+      // RPC completely unavailable — cannot verify tx status
+      throw new Error('RPC connection refused');
+    }, true);
     (deps.duelCreator as { txHash: string }).txHash = '0xghi';
 
     const match = makeMatch();

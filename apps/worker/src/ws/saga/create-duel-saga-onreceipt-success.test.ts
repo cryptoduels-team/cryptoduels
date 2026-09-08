@@ -74,7 +74,6 @@ function makeOnReceiptDeps(
 
   duelCreator.createDuel.mockImplementation(async () => {
     if (createDuelThrows) {
-      const hash = duelCreator.txHash;
       throw new Error('RPC timeout after createDuel submitted');
     }
     return '0xtxhash' as `0x${string}`;

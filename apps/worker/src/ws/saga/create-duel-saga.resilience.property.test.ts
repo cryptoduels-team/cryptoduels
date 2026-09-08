@@ -262,9 +262,12 @@ describe('INV-RetryEscalation — exhausted clearDuel retries emit CompensationE
     expect(exhaustedAddresses).toContain(PLAYER2);
   });
 
-  it('clearDuel succeeds on attempt N≤3 → D4.2 CompensationEscalation emitted', // × 2 players × 10 runs ≈ 6s. Default vitest testTimeout is 5s; bump // Worst case (succeedAtAttempt=3) incurs 100ms+200ms backoff per player
-  // explicitly to avoid CI flake on slow runners.
-  { timeout: 15_000 }, async () => {
+  // explicitly to avoid CI flake on slow runners. × 2 players × 10 runs ≈ 6s.
+  // Default vitest testTimeout is 5s; bump. Worst case (succeedAtAttempt=3)
+  // incurs 100ms+200ms backoff per player.
+  it('clearDuel succeeds on attempt N≤3 → D4.2 CompensationEscalation emitted', {
+    timeout: 15_000,
+  }, async () => {
     await fc.assert(
       fc.asyncProperty(fc.integer({ min: 1, max: 3 }), async (succeedAtAttempt) => {
         const queue = new MatchmakingQueue();

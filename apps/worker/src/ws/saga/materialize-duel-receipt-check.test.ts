@@ -19,18 +19,22 @@
  * Debt: tech-debts-ask → D3 txHash branded, D5 receipt-check extraction
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { join, dirname } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isValidTxHash, materializeDuelFromReceipt } from './materialize-duel-from-receipt.js';
 import { checkReceipt, isReceiptNotYetMined, receiptRetryShouldRetry } from './receipt-check.js';
 
 // ── D3: txHash branded validation ─────────────────────────────────────
 
 describe('D3 — txHash format validation', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   // D3.1: isValidTxHash — accepts valid, rejects invalid formats.
   // Current code: txHash is just string, no validation.
@@ -62,8 +66,12 @@ describe('D3 — txHash format validation', () => {
 // ── D3.2: materializeDuelFromReceipt validates txHash before viem call ──
 
 describe('D3.2 — materializeDuelFromReceipt validates txHash before viem', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('D3.2 — invalid txHash throws typed error, viem client NOT called', async () => {
     // Build a minimal deps object with a viem client mock.
@@ -87,8 +95,12 @@ describe('D3.2 — materializeDuelFromReceipt validates txHash before viem', () 
 // ── D5: receipt-check module extraction ───────────────────────────────
 
 describe('D5 — receipt-check module extraction', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   function readSource(filename: string): string {
     const modulePath = fileURLToPath(import.meta.url);
@@ -127,9 +139,12 @@ describe('D5 — receipt-check module extraction', () => {
     const src = readSource('create-duel-saga.ts');
     // The saga uses deps.receiptCheck (injected) instead of importing checkReceipt directly.
     // This is correct: the import was dead code removed during refactor.
-    const hasDirectImport = /import.*\bcheckReceipt\b.*from.*['"]\.\.\/receipt-check/.test(src)
-      || /import.*\bcheckReceipt\b.*from.*['"]\.\/receipt-check/.test(src);
-    expect(hasDirectImport, 'create-duel-saga.ts must NOT import checkReceipt directly').toBe(false);
+    const hasDirectImport =
+      /import.*\bcheckReceipt\b.*from.*['"]\.\.\/receipt-check/.test(src) ||
+      /import.*\bcheckReceipt\b.*from.*['"]\.\/receipt-check/.test(src);
+    expect(hasDirectImport, 'create-duel-saga.ts must NOT import checkReceipt directly').toBe(
+      false,
+    );
   });
 
   it('D5.3 — build-saga-deps receiptCheck RETHROWS RPC errors (trust-chain, never returns null)', () => {
@@ -137,7 +152,10 @@ describe('D5 — receipt-check module extraction', () => {
     // with unknown on-chain state. The trust-chain contract requires the error
     // to propagate to checkReceiptBeforeCompensate, which skips compensation.
     const src = readSource('build-saga-deps.ts');
-    const catchBlock = src.slice(src.indexOf('receiptCheck: async'), src.indexOf('onReceiptSuccess:'));
+    const catchBlock = src.slice(
+      src.indexOf('receiptCheck: async'),
+      src.indexOf('onReceiptSuccess:'),
+    );
     expect(catchBlock).toContain('throw');
     expect(catchBlock).not.toMatch(/catch\s*(\([^)]*\))?\s*\{\s*[\s\S]*?return\s+null/);
   });

@@ -12,7 +12,13 @@ import { createSagaEngine, type SagaStep } from './saga-step.js';
 
 interface TestContext {
   currentStep: number;
-  status: 'running' | 'compensating' | 'completed' | 'compensated' | 'failed' | 'failed-needs-manual';
+  status:
+    | 'running'
+    | 'compensating'
+    | 'completed'
+    | 'compensated'
+    | 'failed'
+    | 'failed-needs-manual';
   data: Record<string, unknown>;
   sagaId?: string;
   error?: string;
@@ -46,7 +52,10 @@ function makeStep(
 }
 
 /** Persist mock — tracks calls. */
-function makePersist(): { calls: Array<{ step: number; status: string }>; fn: (ctx: TestContext) => Promise<void> } {
+function makePersist(): {
+  calls: Array<{ step: number; status: string }>;
+  fn: (ctx: TestContext) => Promise<void>;
+} {
   const calls: Array<{ step: number; status: string }> = [];
   const fn = async (ctx: TestContext) => {
     calls.push({ step: ctx.currentStep, status: ctx.status });
@@ -102,7 +111,9 @@ describe('createSagaEngine', () => {
     it('throws on step failure with error message', async () => {
       const steps: SagaStep<TestContext>[] = [
         makeStep('step-a', async () => {}),
-        makeStep('step-b', async () => { throw new Error('step-b failed'); }),
+        makeStep('step-b', async () => {
+          throw new Error('step-b failed');
+        }),
         makeStep('step-c', async () => {}),
       ];
 
@@ -118,7 +129,9 @@ describe('createSagaEngine', () => {
 
     it('no steps execute when first step fails', async () => {
       const steps: SagaStep<TestContext>[] = [
-        makeStep('step-a', async () => { throw new Error('first step fails'); }),
+        makeStep('step-a', async () => {
+          throw new Error('first step fails');
+        }),
         makeStep('step-b', async () => {}),
       ];
 
@@ -135,7 +148,9 @@ describe('createSagaEngine', () => {
     it('throws with the step error message', async () => {
       const steps: SagaStep<TestContext>[] = [
         makeStep('step-a', async () => {}),
-        makeStep('step-b', async () => { throw new Error('specific error message'); }),
+        makeStep('step-b', async () => {
+          throw new Error('specific error message');
+        }),
       ];
 
       const ctx = makeContext();
@@ -145,7 +160,9 @@ describe('createSagaEngine', () => {
 
     it('handles non-Error throws', async () => {
       const steps: SagaStep<TestContext>[] = [
-        makeStep('step-a', async () => { throw 'string error'; }),
+        makeStep('step-a', async () => {
+          throw 'string error';
+        }),
       ];
 
       const ctx = makeContext();
@@ -159,7 +176,13 @@ describe('createSagaEngine', () => {
       const steps: SagaStep<TestContext>[] = [
         makeStep('step-a', async () => {}, true),
         makeStep('step-b', async () => {}, false),
-        makeStep('step-c', async () => { throw new Error('fail'); }, true),
+        makeStep(
+          'step-c',
+          async () => {
+            throw new Error('fail');
+          },
+          true,
+        ),
       ];
 
       const ctx = makeContext();
@@ -221,7 +244,14 @@ describe('createSagaEngine', () => {
         makeStepWithBoundary('createDuel', async () => {}, true, boundaryIndex),
         makeStepWithBoundary('waitVrf', async () => {}, true, boundaryIndex),
         makeStepWithBoundary('resolveDuel', async () => {}, false, boundaryIndex),
-        makeStepWithBoundary('adjustBalances', async () => { throw new Error('Redis error'); }, true, boundaryIndex),
+        makeStepWithBoundary(
+          'adjustBalances',
+          async () => {
+            throw new Error('Redis error');
+          },
+          true,
+          boundaryIndex,
+        ),
       ];
 
       const ctx = makeContext('duel-abc');
@@ -237,14 +267,27 @@ describe('createSagaEngine', () => {
       expect(ctx._pastIrreversibleBoundary).toBe(true);
 
       // 4 steps executed (lockPlayers through resolveDuel, plus adjustBalances attempt)
-      expect(ctx.executedSteps).toEqual(['lockPlayers', 'createDuel', 'waitVrf', 'resolveDuel', 'adjustBalances']);
+      expect(ctx.executedSteps).toEqual([
+        'lockPlayers',
+        'createDuel',
+        'waitVrf',
+        'resolveDuel',
+        'adjustBalances',
+      ]);
     });
 
     it('no _pastIrreversibleBoundary when failure is before boundary', async () => {
       const boundaryIndex = 3;
       const steps: SagaStep<TestContext>[] = [
         makeStepWithBoundary('step-0', async () => {}, true, boundaryIndex),
-        makeStepWithBoundary('step-1', async () => { throw new Error('fail early'); }, true, boundaryIndex),
+        makeStepWithBoundary(
+          'step-1',
+          async () => {
+            throw new Error('fail early');
+          },
+          true,
+          boundaryIndex,
+        ),
       ];
 
       const ctx = makeContext();
