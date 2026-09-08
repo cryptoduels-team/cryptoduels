@@ -32,6 +32,11 @@ metadata:
 > VRF-instant RPS implementation against this commit-reveal version.
 
 > Verificado: 2026-08-26. Patron commit-reveal evergreen (Solidity 0.8.28 pin, OZ v5.7.0 estable). Post-MVP feature.
+> **Delta 2026-09-08 (Hardhat 3.15/3.16)**: Hardhat 3.15.0 — compilacion de Solidity tests mas rapida (parsing
+> inline portado a Rust), templates suben a Solidity 0.8.34 + forge-std 1.16.2, soporte de hifenes en nombres
+> de tipo del compilador. 3.16.0 — plugin `hardhat-slang-solx` (backend alternativo Solidity, experimental opt-in).
+> Sin breaking changes. No afecta commit-reveal. [Fuente 3.15.0](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0)
+> [Fuente 3.16.0](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0)
 > **Delta 2026-08-26 (Hardhat 3.13/3.14)**: Hardhat 3.13.0 — `--tolerance` para snapshot-check (±% drift),
 > configVariable default values en hardhat.config.ts. 3.14.0 — EDR platform-specific deps (reduce install size),
 > Solidity resolver containment fix (prefix paths), fuzz test counterexample hex format. Sin breaking changes
@@ -129,6 +134,12 @@ pragma solidity 0.8.28; // PIN: 0.8.28 (proyecto). 0.8.35+ introduces erc7201, 0
 //   - Hardhat 3.12.0 release: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.12.0
 //   - #8442 grep-exclude: https://github.com/NomicFoundation/hardhat/pull/8442
 //   - #8472 Amsterdam SLOTNUM: https://github.com/NomicFoundation/hardhat/pull/8472
+//
+// Hardhat 3.15.0 (2026-08-27) — compilacion Solidity tests mas rapida (parsing Rust),
+//   templates suben a Solidity 0.8.34 + forge-std 1.16.2. Sin breaking.
+//   https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0
+// Hardhat 3.16.0 (2026-09-07) — plugin hardhat-slang-solx (backend alternativo, opt-in).
+//   Sin breaking. https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0
 
 contract CommitRevealResolver {
     // Custom errors — no require strings
@@ -538,7 +549,9 @@ interface RevealAnimationProps {
 | **OpenZeppelin** | **5.7.0** | 2026-07-29 | **BREAKING**: ERC1967Proxy mandate initialization. Create3, ERC1967Clones, RateLimiter ahora stable. EIP712 ShortString ≤31 bytes. InteroperableAddress overflow fix. [Fuente](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0) |
 | OpenZeppelin | 5.6.1 | 2026-02-27 | Patch seguridad: InteroperableAddress overflow. Reemplazado por v5.7.0. [Fuente](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.1) |
 | OpenZeppelin | 5.7-rc.0 | 2026-07-15 | Pre-release (ya estable en v5.7.0). |
-| **Hardhat** | **3.14.0** | 2026-08-20 | **Patch**: EDR platform-specific optionalDeps (reduce install size), Solidity resolver containment fix (prefix paths), fuzz test counterexample hex format. Sin breaking. [Fuente](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.14.0) |
+| **Hardhat** | **3.16.0** | 2026-09-07 | Plugin `hardhat-slang-solx` (backend compilador Solidity alternativo, experimental opt-in). Sin breaking. [Fuente](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0) |
+| Hardhat | 3.15.0 | 2026-08-27 | Compilacion Solidity tests mas rapida (parsing inline a Rust), templates suben a Solidity 0.8.34 + forge-std 1.16.2, hifenes en nombres de tipo. Sin breaking. [Fuente](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0) |
+| Hardhat | 3.14.0 | 2026-08-20 | **Patch**: EDR platform-specific optionalDeps (reduce install size), Solidity resolver containment fix (prefix paths), fuzz test counterexample hex format. Sin breaking. [Fuente](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.14.0) |
 | Hardhat | 3.13.0 | 2026-08-12 | **Feature**: `--tolerance` para snapshot-check Solidity tests, configVariable default values. Sin breaking para commit-reveal. [Fuente](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.13.0) |
 | Hardhat | **3.12.0** | 2026-07-30 | --grep-exclude (negacion de filtros de tests), experimental Amsterdam SLOTNUM opcode. Sin breaking de relevancia para commit-reveal. [Fuente](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.12.0) |
 | Hardhat | 3.11.x | 2026-06 | Amsterdam experimental support. [Fuente](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.11.1) |
