@@ -20,26 +20,19 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import { join, dirname } from 'node:path';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import { compensate } from './create-duel-compensate.js';
 
-// ── Helpers ───────────────────────────────────────────────────────────
-
-function readSource(filename: string): string {
-  const modulePath = fileURLToPath(import.meta.url);
-  const srcDir = join(dirname(modulePath), '..');
-  return readFileSync(join(srcDir, filename), 'utf-8');
-}
-
 // ── D4.1: compensate emits CompensationEscalation on partial failure ──
 
 describe('D4.1 — compensate emits CompensationEscalation on partial failure', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('D4.1 — clearDuel ok but notifyPlayers throws → emits CompensationEscalation with errors', async () => {
     const queue = new MatchmakingQueue();
@@ -91,8 +84,12 @@ describe('D4.1 — compensate emits CompensationEscalation on partial failure', 
 // ── D4.2: saga catch-all emits CompensationEscalation ─────────────────
 
 describe('D4.2 — saga catch-all emits CompensationEscalation', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('D4.2a — saga catch-all emits CompensationEscalation with root error', async () => {
     const sagaMod = await import('./create-duel-saga.js');
@@ -183,8 +180,12 @@ describe('D4.2 — saga catch-all emits CompensationEscalation', () => {
 // ── D4.3: bus throw does NOT break compensate ────────────────────────
 
 describe('D4.3 — bus emit throw does NOT break compensate', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('D4.3 — compensate completes even if compensation-specific bus.emit throws', async () => {
     const queue = new MatchmakingQueue();

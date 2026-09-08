@@ -58,7 +58,10 @@ describe('materializeDuelFromReceipt — graceful failure', () => {
   it('JD4 — receipt null → warn, no throw, returns', async () => {
     (publicClient.getTransactionReceipt as ReturnType<typeof vi.fn>).mockResolvedValue(null);
     await expect(
-      materializeDuelFromReceipt(baseDeps() as never, '0x0000000000000000000000000000000000000000000000000000000000000000'),
+      materializeDuelFromReceipt(
+        baseDeps() as never,
+        '0x0000000000000000000000000000000000000000000000000000000000000000',
+      ),
     ).resolves.toBeUndefined();
   });
 });

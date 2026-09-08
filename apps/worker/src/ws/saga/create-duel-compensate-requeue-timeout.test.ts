@@ -13,8 +13,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import type { HandlerDeps } from '../handlers.js';
-import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 import { compensate } from './create-duel-compensate.js';
+import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 
 /**
  * Mock `addPlayer` on the in-memory queue so the first call delegates to the real

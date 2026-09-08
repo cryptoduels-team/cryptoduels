@@ -13,6 +13,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
+import { DuelTxHashError } from '../../duels/creator.js';
 import type { IMatchmakingQueue } from '../../infra/interfaces.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import {
@@ -20,7 +21,7 @@ import {
   resetDuelCircuitBreaker,
   resetProcessedEventKeys,
 } from './create-duel-saga.js';
-import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
+import { makeMatch } from './create-duel-saga-test-helpers.js';
 
 // ── Types & receipt checker ──────────────────────────────────────────
 
@@ -37,16 +38,16 @@ type ReceiptCheckFn = (txHash: string) => Promise<ReceiptCheckResult>;
 
 /**
  * Build SagaDeps with a configurable receipt checker and a createDuel that
- * sets txHash THEN throws (simulating a race condition: tx submitted, RPC times out).
+ * throws DuelTxHashError carrying txHash (simulating post-write failure).
  */
 function makeReceiptDeps(
   receiptCheck: ReceiptCheckFn,
   createDuelThrows = true,
+  txHash = '0xabc',
 ): {
   deps: {
     duelCreator: {
       createDuel: ReturnType<typeof vi.fn>;
-      txHash?: string;
     };
     matchmaking: IMatchmakingQueue;
     sessions: {
@@ -56,6 +57,7 @@ function makeReceiptDeps(
     };
     bus?: { emit: ReturnType<typeof vi.fn> };
     redis?: unknown;
+    receiptCheck: ReceiptCheckFn;
   };
   receiptCheckSpy: ReturnType<typeof vi.fn>;
 } {
@@ -64,17 +66,13 @@ function makeReceiptDeps(
 
   const duelCreator = {
     createDuel: vi.fn(),
-  } as {
-    createDuel: ReturnType<typeof vi.fn>;
-    txHash?: string;
   };
 
   duelCreator.createDuel.mockImplementation(async () => {
     if (createDuelThrows) {
-      // Read txHash from the object itself — the test patches it via
-      // `as { txHash: string }` before calling the saga.
-      const hash = duelCreator.txHash;
-      throw new Error('RPC timeout after createDuel submitted');
+      throw new DuelTxHashError(txHash as `0x${string}`, {
+        cause: new Error('RPC timeout after createDuel submitted'),
+      });
     }
     return '0xtxhash' as `0x${string}`;
   });
@@ -91,17 +89,6 @@ function makeReceiptDeps(
       bus: { emit: vi.fn() },
       redis: {},
       receiptCheck: receiptCheckSpy,
-    } as {
-      duelCreator: { createDuel: ReturnType<typeof vi.fn>; txHash?: string };
-      matchmaking: IMatchmakingQueue;
-      sessions: {
-        notifyPlayers: ReturnType<typeof vi.fn>;
-        notifyPlayer: ReturnType<typeof vi.fn>;
-        get: ReturnType<typeof vi.fn>;
-      };
-      bus?: { emit: ReturnType<typeof vi.fn> };
-      redis?: unknown;
-      receiptCheck: typeof receiptCheckSpy;
     },
     receiptCheckSpy,
   };
@@ -118,19 +105,13 @@ describe('createDuelSaga — receipt check guard', () => {
   // ── A1: Receipt success → NO compensation ─────────────────────────
 
   it('A1 — createDuel throws but receipt is success → clearDuel NOT called, requeue NOT called, duel:cancelled NOT sent', async () => {
-    const { deps, receiptCheckSpy } = makeReceiptDeps(
-      async (txHash: string) => {
-        // Simulate: tx was submitted and confirmed on-chain before timeout
-        // biome-ignore lint/style/noNonNullAssertion: test — txHash always set
-        expect(txHash).toBe('0xabc');
-        return { status: 'success' };
-      },
-      true,
-    );
+    const { deps, receiptCheckSpy } = makeReceiptDeps(async (txHash: string) => {
+      // Simulate: tx was submitted and confirmed on-chain before timeout
+      expect(txHash).toBe('0xabc');
+      return { status: 'success' };
+    }, true);
 
     // Patch duelCreator.txHash so the saga can read it after catch
-    (deps.duelCreator as { txHash: string }).txHash = '0xabc';
-
     const match = makeMatch();
 
     // Capture calls to clearDuel — it should NOT be called
@@ -166,8 +147,8 @@ describe('createDuelSaga — receipt check guard', () => {
         return { status: 'failure' };
       },
       true,
+      '0xdef',
     );
-    (deps.duelCreator as { txHash: string }).txHash = '0xdef';
 
     const match = makeMatch();
 
@@ -206,8 +187,8 @@ describe('createDuelSaga — receipt check guard', () => {
         throw new Error('RPC connection refused');
       },
       true,
+      '0xghi',
     );
-    (deps.duelCreator as { txHash: string }).txHash = '0xghi';
 
     const match = makeMatch();
 
@@ -244,8 +225,8 @@ describe('createDuelSaga — receipt check guard', () => {
         return { status: 'success' };
       },
       false, // createDuel does NOT throw
+      '0xjkl',
     );
-    (deps.duelCreator as { txHash: string }).txHash = '0xjkl';
 
     const match = makeMatch();
 

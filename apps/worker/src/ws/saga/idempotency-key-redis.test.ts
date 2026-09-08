@@ -172,8 +172,9 @@ describe('Idempotency Key Saga — Redis path (IKS.REDIS)', () => {
     const expectedTtlBase = 7 * 24 * 3600; // 604800
     const expireCall = mockRedis.expireCalls.find((call) => call[0] === expectedKey);
     expect(expireCall).toBeDefined();
-    expect(expireCall![1]).toBeGreaterThanOrEqual(expectedTtlBase);
-    expect(expireCall![1]).toBeLessThanOrEqual(expectedTtlBase + 3);
+    if (!expireCall) return;
+    expect(expireCall[1]).toBeGreaterThanOrEqual(expectedTtlBase);
+    expect(expireCall[1]).toBeLessThanOrEqual(expectedTtlBase + 3);
     expect(mockRedis.expire).not.toHaveBeenCalled(); // EXPIRE goes through pipeline
   });
 

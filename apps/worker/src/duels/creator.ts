@@ -32,11 +32,6 @@ function isSkillGame(gameType: GameType): boolean {
 }
 
 export class DuelCreator {
-  /** Latest txHash from the most recent `createDuel` call.
-   *  Set immediately after `writeContract` so the saga can check
-   *  on-chain receipt before compensating (fund-integrity fix). */
-  txHash: `0x${string}` | undefined = undefined;
-
   // @security VRF fulfillment lock — serializes the entire createDuel + waitReceipt +
   // fulfillPendingVrf sequence on testnet. Without this, consecutive duels (~30s apart)
   // can interleave their VRF pending requests, causing fulfillPending() reverts.
@@ -99,10 +94,12 @@ export class DuelCreator {
     if (this.cfg.testnetVrfAddress && this.cfg.vrfAutoFulfillQa) {
       const release = await this.acquireVrfLock();
       try {
+        // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.debug('vrf:lock_acquired', { action: 'vrf_lock', player1, player2 });
         return await this.createDuelInternal(player1, player2, gameType, tierId);
       } finally {
         release();
+        // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.debug('vrf:lock_released', { action: 'vrf_lock', player1, player2 });
       }
     }
@@ -116,16 +113,13 @@ export class DuelCreator {
     gameType: GameType,
     tierId: number,
   ): Promise<`0x${string}`> {
-    // Reset txHash so the saga reads a fresh value for this call only.
-    // Placed here (not in createDuel) to avoid concurrent calls clobbering each other.
-    this.txHash = undefined;
-
     const duelKey = `createDuel:${player1}:${player2}:${Date.now()}`;
     const startTime = Date.now();
 
     // Skill games skip VRF — no fee needed (contract skips VRF request)
     const vrfFee = isSkillGame(gameType) ? 0n : await estimateVrfFee(this.publicClient, this.cfg);
 
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.info('duel:creating', {
       action: FundAction.duel_creation,
       player1,
@@ -148,8 +142,8 @@ export class DuelCreator {
       });
 
       const hash = await this.walletClient.writeContract(request);
-      this.txHash = hash;
 
+      // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.info('duel:tx_sent', {
         action: FundAction.duel_creation,
         txHash: hash,
@@ -167,7 +161,8 @@ export class DuelCreator {
     wideLogger.operatorTx({
       txId: duelKey,
       action: 'createDuel',
-      nonce: -1, // actual nonce assigned inside NonceQueue
+      // Stryker disable next-line UnaryOperator: placeholder sentinel — real nonce assigned inside NonceQueue
+      nonce: -1,
       hash: txHash,
       durationMs: Date.now() - startTime,
       success: true,
@@ -177,10 +172,14 @@ export class DuelCreator {
     // fulfilling synchronously (to avoid reentrancy with nonReentrant on createDuel).
     // We must call fulfillPending() in a separate tx to trigger the VRF callback.
     if (this.cfg.testnetVrfAddress && this.cfg.vrfAutoFulfillQa && !isSkillGame(gameType)) {
-      await this.publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
-      // Wait for block propagation — fulfillPending needs the pending request visible.
-      await new Promise((r) => setTimeout(r, 3_000));
-      await this.fulfillPendingVrf(txHash);
+      try {
+        await this.publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
+        // Wait for block propagation — fulfillPending needs the pending request visible.
+        await new Promise((r) => setTimeout(r, 3_000));
+        await this.fulfillPendingVrf(txHash);
+      } catch (err) {
+        throw new DuelTxHashError(txHash, { cause: err });
+      }
     }
 
     return txHash;
@@ -215,6 +214,7 @@ export class DuelCreator {
           hash: fulfillHash,
           timeout: 30_000,
         });
+        // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.info('vrf:fulfill_pending_mined', {
           action: 'vrf_fulfill',
           txHash: fulfillHash,
@@ -223,6 +223,7 @@ export class DuelCreator {
           blockNumber: receipt.blockNumber.toString(),
         });
       } catch (receiptErr) {
+        // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.warn('vrf:fulfill_pending_receipt_failed', {
           action: 'vrf_fulfill',
           txHash: fulfillHash,
@@ -231,6 +232,7 @@ export class DuelCreator {
         });
       }
     } catch (err) {
+      // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.error('vrf:fulfill_pending_failed', {
         action: 'vrf_fulfill',
         error: err instanceof Error ? err.message : String(err),
@@ -257,5 +259,20 @@ export class DuelCreator {
 
   async cancelDuel(duelId: bigint): Promise<`0x${string}`> {
     return cancelDuel(this.operatorDeps, duelId);
+  }
+}
+
+/**
+ * Error thrown when createDuel fails AFTER the on-chain write was submitted
+ * (waitForTransactionReceipt / fulfillPendingVrf timeout or revert).
+ * Carries the txHash so the saga can perform receipt-check without relying
+ * on shared mutable DuelCreator.txHash state.
+ */
+export class DuelTxHashError extends Error {
+  readonly txHash: `0x${string}`;
+  constructor(txHash: `0x${string}`, options?: { cause?: unknown }) {
+    super('createDuel failed after tx was submitted', options);
+    this.name = 'DuelTxHashError';
+    this.txHash = txHash;
   }
 }

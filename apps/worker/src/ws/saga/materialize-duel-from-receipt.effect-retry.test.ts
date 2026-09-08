@@ -11,7 +11,7 @@
  * Prod code: effect-retry.ts (skeleton — will fail RED)
  * Classification source: error-classification.ts (NOT modified — G4-3)
  */
-import { Data, Effect } from 'effect';
+import { Effect } from 'effect';
 import * as fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RetryExhaustedError, withEffectRetry } from '../../infra/effect-retry.js';
@@ -126,10 +126,8 @@ describe('Effect retry — materialize behavior', () => {
   });
 
   it('exhaustion produces RetryExhaustedError with attempt count', async () => {
-    let attempts = 0;
     const effect = Effect.try({
       try: () => {
-        attempts++;
         throw new Error('ECONNRESET');
       },
       catch: (e: unknown) => e,
@@ -218,11 +216,10 @@ describe('Effect retry — materialize behavior', () => {
 
           await vi.advanceTimersByTimeAsync(5_000);
 
-          let caught: unknown;
           try {
             await runPromise(promise);
-          } catch (err) {
-            caught = err;
+          } catch {
+            // swallow — non-retryable error rejects immediately
           }
 
           // Critical invariant: exactly 1 attempt (no retry)

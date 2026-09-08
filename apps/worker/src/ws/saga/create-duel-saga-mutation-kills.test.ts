@@ -7,6 +7,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
+import { DuelTxHashError } from '../../duels/creator.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import type { HandlerDeps } from '../handlers.js';
 import { createDuelSaga, resetDuelCircuitBreaker } from './create-duel-saga.js';
@@ -259,8 +260,9 @@ describe('createDuelSaga — Mutation kills', () => {
   it('MK-10 — compensation runs when txHash exists but receiptCheck is not wired', async () => {
     resetDuelCircuitBreaker();
     const deps = makeDeps(); // no receiptCheck dep
-    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('RPC timeout'));
-    (deps.duelCreator as { txHash?: string }).txHash = '0xdead';
+    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(
+      new DuelTxHashError('0xdead', { cause: new Error('RPC timeout') }),
+    );
 
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
@@ -280,8 +282,9 @@ describe('createDuelSaga — Mutation kills', () => {
     const deps = makeDeps({
       receiptCheck: vi.fn(async () => null),
     } as unknown as Partial<HandlerDeps>);
-    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('RPC timeout'));
-    (deps.duelCreator as { txHash?: string }).txHash = '0xunknown';
+    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(
+      new DuelTxHashError('0xunknown', { cause: new Error('RPC timeout') }),
+    );
 
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 
@@ -305,8 +308,9 @@ describe('createDuelSaga — Mutation kills', () => {
         throw new Error('RPC unreachable');
       }),
     } as unknown as Partial<HandlerDeps>);
-    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('RPC timeout'));
-    (deps.duelCreator as { txHash?: string }).txHash = '0xrpc';
+    vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(
+      new DuelTxHashError('0xrpc', { cause: new Error('RPC timeout') }),
+    );
 
     await createDuelSaga(makeMatch(), COIN_FLIP, TIER_1, deps);
 

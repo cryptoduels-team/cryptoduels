@@ -20,8 +20,9 @@ vi.mock('../infra/wide-logger.js', () => ({
 }));
 
 import { wideLogger } from '../infra/wide-logger.js';
-import { DuelCreator } from './creator.js';
+import { DuelCreator, DuelTxHashError } from './creator.js';
 import {
+  CHESS,
   COIN_FLIP,
   type Deps,
   DUEL_ID,
@@ -177,5 +178,94 @@ describe('DuelCreator — advanced', () => {
 
     const r2 = await creator.emergencyCancel(DUEL_ID);
     expect(r2).toEqual({ status: 'already_handled' });
+  });
+
+  // ── 20. Post-write failure throws DuelTxHashError carrying the tx hash ─
+  it('20 — post-write receipt failure throws DuelTxHashError carrying the sent hash', async () => {
+    const SENT_HASH = `0x${'ab'.repeat(32)}` as `0x${string}`;
+    const publicClient = makePublicClient({
+      simulateContract: vi.fn().mockResolvedValue({ request: { to: VAULT_ADDRESS, data: '0x' } }),
+      waitForTransactionReceipt: vi.fn().mockRejectedValue(new Error('receipt timeout')),
+    });
+    const walletClient = makeWalletClient();
+    (walletClient.writeContract as ReturnType<typeof vi.fn>).mockResolvedValue(SENT_HASH);
+    const { creator } = buildCreator({
+      publicClient,
+      walletClient,
+      cfg: makeCfg({ testnetVrfAddress: TESTNET_VRF_ADDRESS, vrfAutoFulfillQa: true }),
+    });
+
+    const err: unknown = await creator
+      .createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1)
+      .catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(DuelTxHashError);
+    expect((err as DuelTxHashError).txHash).toBe(SENT_HASH);
+    expect((err as DuelTxHashError).cause).toBeInstanceOf(Error);
+  });
+
+  // ── 21. Skill games bypass the VRF lock and the testnet fulfill block ─
+  it('21 — skill game createDuel skips receipt wait and VRF fulfill entirely', async () => {
+    const publicClient = makePublicClient({
+      simulateContract: vi.fn().mockResolvedValue({ request: { to: VAULT_ADDRESS, data: '0x' } }),
+      waitForTransactionReceipt: vi.fn().mockResolvedValue({
+        status: 'success',
+        blockNumber: 100n,
+      }),
+    });
+    const { creator, publicClient: pc } = buildCreator({
+      publicClient,
+      cfg: makeCfg({ testnetVrfAddress: TESTNET_VRF_ADDRESS, vrfAutoFulfillQa: true }),
+    });
+
+    const hash = await creator.createDuel(PLAYER1, PLAYER2, CHESS, 1);
+
+    expect(hash).toBeTruthy();
+    expect((pc as typeof publicClient).waitForTransactionReceipt).not.toHaveBeenCalled();
+  });
+
+  // ── 22. Testnet fulfill block requires BOTH testnetVrfAddress and QA flag ─
+  it('22 — fulfill block skipped when only one of the two testnet flags is set', async () => {
+    const publicClient = makePublicClient({
+      simulateContract: vi.fn().mockResolvedValue({ request: { to: VAULT_ADDRESS, data: '0x' } }),
+      waitForTransactionReceipt: vi.fn().mockResolvedValue({
+        status: 'success',
+        blockNumber: 100n,
+      }),
+    });
+    const onlyAddress = buildCreator({
+      publicClient,
+      cfg: makeCfg({ testnetVrfAddress: TESTNET_VRF_ADDRESS, vrfAutoFulfillQa: false }),
+    });
+    const onlyFlag = buildCreator({
+      publicClient,
+      cfg: makeCfg({ testnetVrfAddress: undefined, vrfAutoFulfillQa: true }),
+    });
+
+    await onlyAddress.creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
+    await onlyFlag.creator.createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1);
+
+    expect(
+      (onlyAddress.publicClient as typeof publicClient).waitForTransactionReceipt,
+    ).not.toHaveBeenCalled();
+    expect(
+      (onlyFlag.publicClient as typeof publicClient).waitForTransactionReceipt,
+    ).not.toHaveBeenCalled();
+  });
+
+  // ── 23. walletClient without account is rejected before any tx ────────
+  it('23 — createDuel throws when walletClient has no account', async () => {
+    const walletClient = {
+      ...makeWalletClient(),
+      account: undefined,
+    } as unknown as ReturnType<typeof makeWalletClient>;
+    const { creator } = buildCreator({ walletClient });
+
+    const err: unknown = await creator
+      .createDuel(PLAYER1, PLAYER2, COIN_FLIP, 1)
+      .catch((e: unknown) => e);
+
+    expect(err).toBeInstanceOf(Error);
+    expect((err as Error).message).toContain('walletClient has no account');
   });
 });

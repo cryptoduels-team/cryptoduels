@@ -5,12 +5,9 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DLQStore } from './dlq.js';
 import {
-  DLQ_KEY,
-  DLQ_ERROR_DEPTH,
-  DLQ_FATAL_DEPTH,
-  DLQ_WARN_DEPTH,
-  DLQ_MONITOR_INTERVAL_MS,
   checkDlqDepth,
+  DLQ_KEY,
+  DLQ_MONITOR_INTERVAL_MS,
   enqueueDLQ,
   startDlqMonitor,
 } from './dlq.js';
@@ -53,10 +50,7 @@ describe('DLQ module', () => {
         step: 'adjustBalances',
       });
 
-      expect(store.lpush).toHaveBeenCalledWith(
-        DLQ_KEY,
-        expect.stringContaining('saga-1'),
-      );
+      expect(store.lpush).toHaveBeenCalledWith(DLQ_KEY, expect.stringContaining('saga-1'));
     });
 
     it('stores irreversible flag in entry', async () => {
@@ -65,7 +59,11 @@ describe('DLQ module', () => {
       await enqueueDLQ(store, 'saga-2', 'Post-resolve failure', 'adjustBalances', {}, true);
 
       const pushed = list[0];
-      const parsed = JSON.parse(pushed) as { irreversible: boolean; sagaId: string; failedStep: string };
+      const parsed = JSON.parse(pushed) as {
+        irreversible: boolean;
+        sagaId: string;
+        failedStep: string;
+      };
       expect(parsed.irreversible).toBe(true);
       expect(parsed.sagaId).toBe('saga-2');
       expect(parsed.failedStep).toBe('adjustBalances');

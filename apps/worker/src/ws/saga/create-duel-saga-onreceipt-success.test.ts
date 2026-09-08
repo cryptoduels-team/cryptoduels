@@ -19,6 +19,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
+import { DuelTxHashError } from '../../duels/creator.js';
 import type { IMatchmakingQueue } from '../../infra/interfaces.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import {
@@ -45,7 +46,6 @@ type ReceiptCheckFn = (txHash: string) => Promise<ReceiptCheckResult>;
 interface SagaDepsWithCallback {
   duelCreator: {
     createDuel: ReturnType<typeof vi.fn>;
-    txHash?: string;
   };
   matchmaking: IMatchmakingQueue;
   sessions: {
@@ -64,18 +64,20 @@ function makeOnReceiptDeps(
   receiptCheck: ReceiptCheckFn,
   createDuelThrows = true,
   onReceiptSuccess?: (txHash: string) => Promise<void>,
+  txHash = '0xtx1',
 ): { deps: SagaDepsWithCallback; receiptCheckSpy: ReturnType<typeof vi.fn> } {
   const matchmaking = new MatchmakingQueue();
   const receiptCheckSpy = vi.fn(receiptCheck);
 
   const duelCreator = {
     createDuel: vi.fn(),
-  } as { createDuel: ReturnType<typeof vi.fn>; txHash?: string };
+  };
 
   duelCreator.createDuel.mockImplementation(async () => {
     if (createDuelThrows) {
-      const hash = duelCreator.txHash;
-      throw new Error('RPC timeout after createDuel submitted');
+      throw new DuelTxHashError(txHash as `0x${string}`, {
+        cause: new Error('RPC timeout after createDuel submitted'),
+      });
     }
     return '0xtxhash' as `0x${string}`;
   });
@@ -120,8 +122,8 @@ describe('createDuelSaga — onReceiptSuccess callback', () => {
       },
       true, // createDuel throws
       onReceiptSuccessSpy,
+      '0xtx1',
     );
-    (deps.duelCreator as { txHash: string }).txHash = '0xtx1';
 
     const clearDuelSpy = vi.spyOn(deps.matchmaking, 'clearDuel');
     const addPlayerSpy = vi.spyOn(deps.matchmaking, 'addPlayer');
@@ -159,8 +161,9 @@ describe('createDuelSaga — onReceiptSuccess callback', () => {
       },
       true, // createDuel throws
       // NO onReceiptSuccess provided
+      undefined,
+      '0xtx2',
     );
-    (deps.duelCreator as { txHash: string }).txHash = '0xtx2';
 
     const clearDuelSpy = vi.spyOn(deps.matchmaking, 'clearDuel');
     const addPlayerSpy = vi.spyOn(deps.matchmaking, 'addPlayer');
@@ -196,8 +199,8 @@ describe('createDuelSaga — onReceiptSuccess callback', () => {
       },
       true,
       onReceiptSuccessSpy,
+      '0xtx3',
     );
-    (deps.duelCreator as { txHash: string }).txHash = '0xtx3';
 
     const clearDuelSpy = vi.spyOn(deps.matchmaking, 'clearDuel');
     const addPlayerSpy = vi.spyOn(deps.matchmaking, 'addPlayer');

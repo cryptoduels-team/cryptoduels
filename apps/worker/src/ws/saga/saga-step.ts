@@ -16,7 +16,7 @@ import { logger } from '../../logger.js';
 // ── Types ─────────────────────────────────────────────────────────────
 
 /** Result returned by a step's execute method. */
-export interface StepResult<TContext> {
+export interface StepResult {
   /** Whether the step completed successfully. */
   readonly success: boolean;
   /** Error details when success is false. */
@@ -58,7 +58,13 @@ export interface SagaContext<TExtras = Record<string, unknown>> {
   /** Current step index (0-based). */
   currentStep: number;
   /** Saga status. */
-  status: 'running' | 'compensating' | 'completed' | 'compensated' | 'failed' | 'failed-needs-manual';
+  status:
+    | 'running'
+    | 'compensating'
+    | 'completed'
+    | 'compensated'
+    | 'failed'
+    | 'failed-needs-manual';
   /** Arbitrary step data. */
   data: TExtras;
   /** The saga ID (e.g. duelId). */
@@ -95,7 +101,9 @@ export async function createSagaEngine<T extends SagaContext>(
   // Find the irreversible boundary index from any step that declares it
   const boundaryIndex = steps.reduce<number | undefined>((max, s) => {
     if (s.irreversibleBoundaryIndex !== undefined) {
-      return max === undefined ? s.irreversibleBoundaryIndex : Math.max(max, s.irreversibleBoundaryIndex);
+      return max === undefined
+        ? s.irreversibleBoundaryIndex
+        : Math.max(max, s.irreversibleBoundaryIndex);
     }
     return max;
   }, undefined);
@@ -141,7 +149,11 @@ export async function createSagaEngine<T extends SagaContext>(
     await persist(context);
   }
 
-  const result = { ...context, _succeededSteps: succeededSteps, _lastSucceededIndex: lastSucceededIndex };
+  const result = {
+    ...context,
+    _succeededSteps: succeededSteps,
+    _lastSucceededIndex: lastSucceededIndex,
+  };
   return result;
 }
 
