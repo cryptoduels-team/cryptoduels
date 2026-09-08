@@ -7,9 +7,9 @@ description: >-
   Hardhat 3 native Solidity tests interop, VRF mock for testing, forge-std v1.16+
   new utilities, cast events subcommand, expectDelegateCall cheatcode, typed FFI outputs.
 trigger: "fuzz, invariant test, forge test, foundry test, property testing, fuzzing solidity, forge-std, expectAndMockCall, fuzz-seed, cast events, expectDelegateCall"
-verified: 2026-08-25
-foundry_version: "1.8.0"
-foundryup_version: "v1.8.0"
+verified: 2026-09-08
+foundry_version: "1.8.1"
+foundryup_version: "v1.8.1"
 forge_std_version: "1.16.2"
 hardhat_version: "3.14.0"
 scope: contracts
@@ -19,7 +19,7 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-08-25** — Foundry 1.8.0 (stable): Osaka hardfork default, random fuzz seed por defecto (BREAKING), compilation fails on unresolved imports (BREAKING), stateless fuzzing paralelo, time-based invariant delays, forge-lint rules. forge-std v1.16.2: Vm interface cheatcodes actualizados, stdJson key syntax clarification, NatSpec additions. Hardhat 3.14.0: `--tolerance` para `--snapshot-check` (v3.13.0), gas snapshot con BigInt (v3.14.0), fuzz counterexamples hex (v3.14.0). Storage hooks estabilizados (PR #16286), `expectDelegateCall` (PR #16192), `forge generate` removed (PR #16242).
+> **Verificado: 2026-09-08** — Foundry 1.8.1 (stable): patch de regression fixes sobre 1.8.0. Foundry 1.8.0: Osaka hardfork default, random fuzz seed por defecto (BREAKING), compilation fails on unresolved imports (BREAKING), stateless fuzzing paralelo, time-based invariant delays, forge-lint rules. forge-std v1.16.2: Vm interface cheatcodes actualizados, stdJson key syntax clarification, NatSpec additions. Hardhat 3.14.0: `--tolerance` para `--snapshot-check` (v3.13.0), gas snapshot con BigInt (v3.14.0), fuzz counterexamples hex (v3.14.0). Storage hooks estabilizados (PR #16286), `expectDelegateCall` (PR #16192), `forge generate` removed (PR #16242).
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa — sucesor de Echidna en maintenance mode desde 2026, fuzzer property-based para Solidity),
 > `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
@@ -104,7 +104,7 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 | Foundry nightly | **`speed up bytecode verification`** (PR #15791) | Bytecode verification mas rapida — no impacta tests directamente |
 | Best practice | **`workers = "auto"`** (PR #15726) — default desde nightly 2026-07-17 | Ya documentado en foundry.toml config. Comportamiento: usa CPU cores automaticamente |
 | Best practice | **`assert_all = true`** default (PR #12587) | Ya documentado. Todas las `invariant_*` evaluadas por run |
-| Best practice | **Pin foundryup releases via immutable** | Usar `foundryup --version foundry-v1.8.0` fijo para determinismo en CI — releases son inmutables (PR #14496, v1.8.0) |
+| Best practice | **Pin foundryup releases via immutable** | Usar `foundryup --version foundry-v1.8.1` fijo para determinismo en CI — releases son inmutables (PR #14496, v1.8.0+) |
 | Foundry nightly | **Storage hooks estabilizados** (PR #16286, merged 2026-08-20) | `registerSloadHook`, `registerSstoreHook`, `registerMappingSstoreHook` pasaron de experimental a stable. Crucial para invariant tests que necesitan leer/monitorear storage slots arbitrarios. Ejemplo: verificar accounting invariant leyendo storage del Vault via hook, no via ghost variables. **CryptoDuels**: si tenias invariant tests con storage hooks experimentales, ya no necesitan `unsafe` flag. |
 | Foundry nightly | **`expectDelegateCall(address,bytes)`** (PR #16192, merged 2026-08-14) | Cheatcode para testar calldata ejecutada via `DELEGATECALL`. El tracker de expectations ahora keyea calldata por scheme de llamada (CALL vs DELEGATECALL). **CryptoDuels**: util para tests de UUPS proxy — verificar que `upgradeToAndCall` se ejecuta via delegatecall al implementation. |
 | Foundry nightly | **`forge generate` removed** (PR #16242, merged 2026-08-19) | Breaking: command removed despues de deprecation period. **CryptoDuels**: no aplica (no usamos forge generate), pero si tenias scripts que lo usaban, migrar a templates manuales. |
@@ -719,7 +719,7 @@ contracts/test/
 | Invariant depth = 15 (default) | Too shallow for complex state transitions | Set depth to 50+ in `foundry.toml` |
 | Conditional logic in invariants | Creates false positives — invariants should be unconditional | Split into separate invariant functions per condition |
 | Bool return in invariant function | forge-std v1.16.2+ warns on bool returns — use `assert*` macros | Replace `InvariantTest.check() returns (bool)` with `invariant_check()` + `assert*` |
-| Not pinning foundryup version | Releases are immutable now — should pin for CI determinismo | `foundryup --version v1.8.0` en CI config |
+| Not pinning foundryup version | Releases are immutable now — should pin for CI determinismo | `foundryup --version v1.8.1` en CI config |
 | Compilation con imports no resueltos | Foundry 1.7+ falla al compilar con imports rotos | Corre `forge build` frecuentemente para detectar imports rotos temprano |
 | Coverage runs without fuzz seed | `forge coverage` sin `--fuzz-seed` = coverage no reproducible en CI | `forge coverage --fuzz-seed $SEED` (Foundry v1.8.0+) |
 | Using `forge generate` | Removed in nightly 2026-08 (PR #16242) — use forge scripts instead | Migrate any `forge generate` usage to forge script for deterministic artifact generation |
