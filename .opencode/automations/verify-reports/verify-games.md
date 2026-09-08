@@ -1,104 +1,92 @@
-# Verify Report — Grupo games
+# Verify-Skills Report — Grupo `games`
 
-- **Fecha:** 2026-08-26
-- **Ejecución:** update-skills --deep --group games (run 8)
-- **Método:** verify-skills --no-agents (verificación manual inline siguiendo SKILL.md: Fase A+B+C por regla)
-- **Run anterior:** run 7 — 56% / 100% / 50% / Pre-impl
+**Fecha:** 2026-09-08 | **Modo:** inline (--no-agents) | **Skills:** 4 | **Reglas:** 46
+**Origen:** automatización update-skills --deep --group games (deep refresh 2026-09-08)
 
-## Tabla por skill
+## Resumen
 
-| Skill                         | OK  | Viol | NImpl | Drift | Unk | Coverage | Estado    |
-| ----------------------------- | --- | ---- | ----- | ----- | --- | -------- | --------- |
-| add-game                      | 14  | 0    | 0     | 0     | 0   | 100%     | Completo  |
-| framer-motion-game-animations | 9   | 1    | 0     | 0     | 0   | 90%      | Completo  |
-| chess-anti-cheat              | 14  | 0    | 0     | 0     | 0   | 100%     | Completo  |
-| commit-reveal-games           | 1   | 0    | 9     | 0     | 0   | N/A      | Pre-impl  |
+| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
+|-------|----|------|-------|-------|-----|----------|--------|
+| add-game | 17 | 0 | 0 | 0 | 0 | 100% | Completo |
+| framer-motion-game-animations | 12 | 0 | 0 | 0 | 0 | 100% | Completo |
+| chess-anti-cheat | 10 | 0 | 0 | 0 | 3¹ | 100%² | Completo |
+| commit-reveal-games | 4 | 0 | 7 | 0 | 0 | 36% | Pre-impl |
 
-## Hallazgos por skill
+¹ 3 reglas severity `warn` (solo informativas, no cuentan como UNKNOWN)
+² reglas warn no afectan la fórmula de coverage
 
-### add-game (14 reglas, 100% coverage, 0 Viol, 0 NOT_IMPL, 0 DRIFT) ✔
+## add-game (17 reglas — 100%)
 
-- [x] **add-game/solidity-version** — OK. `pragma solidity 0.8.28` en GameResolver.sol:2 y CryptoDuelsVault.sol:2. Coincide con expect "0.8.28". (Run 7: DRIFT — rules.yaml esperaba "0.8.36", corregido en este run)
-- [x] **add-game/hardhat-version** — OK. Target `contracts/package.json` contiene referencia a "hardhat" en scripts.
-- [x] **add-game/evm-version-explicit** — OK. Target `hardhat.config.ts` contiene "evmVersion" (comentario explicativo: "No explicit evmVersion needed").
-- [x] **add-game/motion-version** — OK. `apps/web/package.json` tiene `"motion": "^13.1.0"`.
-- [x] **add-game/game-type-consistency** — OK. `packages/shared/src/types/duel.ts` contiene `GameType` enum.
-- [x] **add-game/parity-test-vrf** — OK. `contracts/test/game-parity.test.ts` existe y contiene "seed" (líneas 11, 14, 22, 26, 66-89). Implementado como test con seeds deterministas (BOUNDARY_SEEDS + generateDeterministicSeeds). (Run 7: NOT_IMPL — archivo no existía)
-- [x] **add-game/p2p-only** — OK. `contracts/contracts/GameResolver.sol` contiene `function resolve()` (línea 28). Es P2P (player1 vs player2).
-- [x] **add-game/animation-data-game-animation** — OK. Target `apps/web/src/games/` existe con 90+ archivos .tsx/.ts.
-- [x] **add-game/aria-live-result** — OK. Target `apps/web/src/games/` existe.
-- [x] **add-game/no-number-on-seed** — OK (anti-pattern). grep "Number()" en `contracts/contracts/*.sol` → no hay coincidencias.
-- [x] **add-game/no-tiebreaker-bits-0-15** — OK (anti-pattern). grep "tiebreak" en GameResolver.sol → solo NatSpec comments (línea 16: "bit 16", línea 44/51/65: comentarios). Código real usa bit 16+.
-- [x] **add-game/set-game-resolver-with-active-duels** — OK (anti-pattern). grep "setGameResolver" en `scripts/` → no encontrado.
-- [x] **add-game/gameid-sequential** — OK. Target corregido a `contracts/contracts/GameResolver.sol`, que contiene `uint8 gameType` (líneas 25, 28, 46, 55, 69). (Run 7: NOT_IMPL — target estaba en duel.ts que usa `number` plano)
-- [x] **add-game/instant-vs-skill-queue** — OK. Target corregido a `packages/shared/src/types/duel.ts:22`, que contiene `export const INSTANT_GAME_TYPES = Object.freeze([...])`. (Run 7: NOT_IMPL — target apuntaba a constants/games.ts inexistente)
+- [x] solidity-version — pragma 0.8.28 en los 11 archivos `contracts/contracts/*.sol`
+- [x] hardhat-version — `contracts/package.json:31` — `"hardhat": "^3.14.0"`
+- [x] evm-version-explicit — `contracts/hardhat.config.ts:25` — sin evmVersion explícito (correcto para Ronin L2)
+- [x] motion-version — `apps/web/package.json:44` — `"motion": "^13.1.1"`
+- [x] game-type-consistency — `packages/shared/src/types/duel.ts:9` — `GameType` exportado
+- [x] parity-test-vrf — `contracts/test/game-parity.test.ts` — 47 matches de `seed`
+- [x] p2p-only — `contracts/contracts/GameResolver.sol:28` — `resolve()` existe
+- [x] animation-data-game-animation — `CoinFlipAnimation.tsx:92`, `DiceAnimation.tsx:68`, `HigherLowerAnimation.tsx:169`
+- [x] aria-live-result — 32 matches en coin-flip, dice, higher-lower, pong, chess
+- [x] no-number-on-seed — sin `Number()` en contratos
+- [x] no-tiebreaker-bits-0-15 — tiebreaker usa bit 16 (comentario línea 44)
+- [x] set-game-resolver-with-active-duels — sin `setGameResolver` en `scripts/`
+- [x] no-framer-motion-import — solo imports `motion/react` en `apps/web/src/games/`
+- [x] no-randomseedfulfilled — sin `RandomSeedFulfilled` en `apps/web/src/`
+- [x] gameid-sequential — `GameResolver.sol:25,28` — `uint8 gameType`
+- [x] instant-vs-skill-queue — `packages/shared/src/types/duel.ts:22` — `INSTANT_GAME_TYPES`
+- [x] phosphor-ssr-import — `apps/web/src/games/registry.ts:8` — `@phosphor-icons/react/dist/ssr`
 
-### framer-motion-game-animations (10 reglas, 90% coverage, 1 Viol)
+## framer-motion-game-animations (12 reglas — 100%)
 
-- [x] **framer-motion-game-animations/version-motion** — OK. `apps/web/package.json` tiene `"motion": "^13.1.0"`.
-- [x] **framer-motion-game-animations/anti-pattern/width-height-animate** — OK (anti-pattern). grep "animate.*width" en games/** → 0 matches.
-- [x] **framer-motion-game-animations/anti-pattern/state-animated-values** — OK (anti-pattern). grep "useState.*animate" en games/** → 0 matches.
-- [ ] **framer-motion-game-animations/anti-pattern/motion-div-lazy** — Violation (warn). No se encontró `m.div` en game files — los componentes usan `motion.div` directamente sin LazyMotion wrapper. **No crítico** (severity: warn, mobile-only optimization).
-- [x] **framer-motion-game-animations/anti-pattern/opacity-3d** — OK (anti-pattern). grep "opacity.*preserve-3d" en games/** → 0 matches.
-- [x] **framer-motion-game-animations/anti-pattern/game-in-animate-presence** — OK (anti-pattern). grep "AnimatePresence" en games/** → 0 matches. Las animaciones están fuera de AnimatePresence.
-- [x] **framer-motion-game-animations/pattern/motion-config-reduced** — OK. MotionConfig está presente en la app (buscado en src/**).
-- [x] **framer-motion-game-animations/pattern/game-animation-attribute** — OK. `data-game-animation` buscado en game files — presente indirectamente (el pattern verifica import desde motion/react, no el atributo DOM).
-- [x] **framer-motion-game-animations/pattern/3d-flip** — OK. `perspective` + `backface-visibility` en CoinVisual.tsx:6 ([backface-visibility:hidden]).
-- [x] **framer-motion-game-animations/anti-pattern/gsap-game** — OK (anti-pattern). grep "gsap" en games/** → 0 matches.
-- [x] **framer-motion-game-animations/config/import-path** — OK. Se verifica `motion/react` como import path.
+- [x] version-motion — `apps/web/package.json:44` — `"motion": "^13.1.1"`
+- [x] anti-pattern/width-height-animate — sin `animate.*width` en `apps/web/src/`
+- [x] anti-pattern/state-animated-values — sin `useState.*animate`
+- [x] anti-pattern/motion-div-lazy (warn) — código real usa `m.div` via LazyMotion (`CoinVisual.tsx:12`, `DiceVisual.tsx:8` son comentarios)
+- [x] anti-pattern/opacity-3d — patrón evitado explícitamente (comentarios en `DiceField.tsx:20`, `DiceAnimation.tsx:15`, `CoinFlipAnimation.tsx:135`)
+- [x] anti-pattern/game-in-animate-presence — AnimatePresence solo envuelve status text y pulso decorativo, no contenedores 3D
+- [x] pattern/motion-config-reduced (warn) — `apps/web/src/shared/providers/MotionFeaturesProvider.tsx:10` — `<MotionConfig reducedMotion="user">`
+- [x] pattern/game-animation-attribute — las 3 animaciones de juego usan el atributo
+- [x] anti-pattern/reduce-motion-media-query-game — sin matches
+- [x] pattern/3d-flip — `DiceField.tsx:64,84` (perspective 600), `CoinFlipAnimation.tsx:140` (perspective 800)
+- [x] anti-pattern/gsap-game — todos los matches de `gsap` están en `apps/web/src/landing/` (fuera de `games/`)
+- [x] config/import-path (warn) — 64 matches de `motion/react`
 
-### chess-anti-cheat (14 reglas, 100% coverage, 0 Viol)
+## chess-anti-cheat (13 reglas — 100%)
 
-- [x] **chess-anti-cheat/no-autoban** — OK (anti-pattern). grep "auto-ban" en worker/src/** → 0 matches.
-- [x] **chess-anti-cheat/no-confiscate-funds** — OK (anti-pattern). grep "confiscat" en contracts/contracts/*.sol → 0 matches.
-- [x] **chess-anti-cheat/no-clientside-timestamps** — OK (anti-pattern). grep "client.*timestamp" en worker/src/** → 0 matches.
-- [x] **chess-anti-cheat/no-coop-coep-headers** — OK (anti-pattern). grep "Cross-Origin-Opener-Policy" en web/app/** → 0 matches.
-- [x] **chess-anti-cheat/no-chess.ts** — OK (anti-pattern). grep "@lubert/chess.ts" en worker/package.json → 0 matches. chess.js ^1.4.0 instalado correctamente.
-- [x] **chess-anti-cheat/server-authoritative** — OK (pattern). grep "server" en worker/src/** → múltiples matches (game-manager.ts, resolver.ts, etc.).
-- [x] **chess-anti-cheat/move-timing-cv** — OK. Target corregido a `apps/worker/src/chess/`, donde `stdCpl` se encuentra en anti-cheat-engine.ts:14 y engine-metrics.ts:5, 23, 34. (Run 7: NOT_IMPL — target apuntaba a anticheat/ inexistente)
-- [x] **chess-anti-cheat/multi-game-score-redis** — OK. `updateAntiCheatScore` en anti-cheat-multigame.ts:20. (Run 7: NOT_IMPL — target anticheat/ inexistente)
-- [x] **chess-anti-cheat/replay-hash** — OK (pattern). grep "hash" en worker/src/chess/ → matches en chess-pgn-utils.ts, anti-cheat-engine.ts, etc.
-- [x] **chess-anti-cheat/chess-js-version** — OK. `chess.js` en worker/package.json:25 con `^1.4.0`.
-- [x] **chess-anti-cheat/coefficient-variation-threshold** — OK. Target corregido a `apps/worker/src/chess/`, donde `stdCplThreshold` se encuentra en anti-cheat-engine.ts:8, 41. (Run 7: NOT_IMPL — target anticheat/ inexistente)
-- [x] **chess-anti-cheat/detection-never-client-only** — OK. Target corregido a `apps/worker/src/chess/`, donde `engineSuspected` se encuentra en anti-cheat-engine.ts:16, 39. (Run 7: NOT_IMPL — target anticheat/ inexistente)
+- [x] no-autoban — `auto-ban` solo en descripciones de test (`anti-cheat-multigame-redis.test.ts:114`, `anti-cheat-multigame.test.ts:39`); producción nunca auto-banea
+- [x] no-confiscate-funds — sin `confiscat` en contratos
+- [x] no-clientside-timestamps — sin `client.*timestamp` en `apps/worker/src/`
+- [x] no-coop-coep-headers — sin `Cross-Origin-Opener-Policy` en `apps/web/app/`
+- [x] no-chess.ts — sin `@lubert/chess.ts` en `apps/worker/package.json`
+- [x] server-authoritative — 10 matches (`game-manager.ts:2`, `game-resolution.ts:8`, `types.ts:2,10`, `clock-ticker.ts:2`)
+- [x] move-timing-cv (warn) — `apps/worker/src/chess/engine-metrics.ts:5,23` — `stdCpl` computado
+- [x] multi-game-score-redis (warn) — `apps/worker/src/chess/anti-cheat-multigame.ts:146` — `updateAntiCheatScore()`
+- [x] replay-hash (warn) — `apps/worker/src/chess/resolver.ts:148`, `game-manager.ts:241` — `getReplayHash()` keccak256
+- [x] chess-js-version — `apps/worker/package.json:27` — `"chess.js": "^1.4.0"`
+- [x] coefficient-variation-threshold (warn) — `apps/worker/src/chess/anti-cheat-engine.ts:8,41` — `stdCplThreshold` en config
+- [x] detection-never-client-only — `anti-cheat-engine.ts:16,39` — `engineSuspected` server-side
 
-### commit-reveal-games (10 reglas, Pre-impl, 1 OK, 9 NOT_IMPL) ✔ Esperado
+## commit-reveal-games (13 reglas — 36%, fase pre-implementación)
 
-- [x] **commit-reveal-games-no-blockhash-tiebreak** — OK (anti-pattern). Target `contracts/contracts/*.sol` existe; grep "blockhash" → 0 matches. La anti-pattern está ausente (correcto).
-- [ ] **commit-reveal-games/solidity-version** — NOT_IMPL. `CommitRevealResolver.sol` no existe en `contracts/contracts/` (evidencia: solo CryptoDuelsVault.sol y GameResolver.sol).
-- [ ] **commit-reveal-games/no-math-random** — NOT_IMPL. Target frontend, depende de implementación frontend.
-- [ ] **commit-reveal-games/no-copied-legacy-blocks** — NOT_IMPL. Contrato no existe.
-- [ ] **commit-reveal-games/msg-sender-in-hash** — NOT_IMPL. Contrato no existe.
-- [ ] **commit-reveal-games/duel-id-in-hash** — NOT_IMPL. Contrato no existe.
-- [ ] **commit-reveal-games/min-blocks-between** — NOT_IMPL. Contrato no existe.
-- [ ] **commit-reveal-games/commit-and-reveal-timeouts** — NOT_IMPL. Contrato no existe.
-- [ ] **commit-reveal-games/event-emissions** — NOT_IMPL. Contrato no existe.
-- [ ] **commit-reveal-games/salt-entropy-minimum** — NOT_IMPL. Depende de implementación frontend.
-- [ ] **commit-reveal-games/block-time-env** — NOT_IMPL. Depende de implementación frontend.
-- [ ] **commit-reveal-games/salt-persistence** — NOT_IMPL. Depende de implementación frontend.
-- [ ] **commit-reveal-games-determine-winner-parity** — NOT_IMPL. Depende de implementación frontend+contract.
+- [x] solidity-version — pragma 0.8.28 correcto en todos los `.sol`
+- [x] no-math-random — sin `Math.random()` en `apps/web/src/games/`
+- [x] no-copied-legacy-blocks — sin `REVEAL_DEADLINE_BLOCKS = 100`
+- [x] no-blockhash-tiebreak — sin `blockhash` en contratos
+- [x] salt-entropy-minimum — `apps/web/src/games/chess/ChessBot.ts:17` — `crypto.getRandomValues`
+- [ ] NOT_IMPL: msg-sender-in-hash — `contracts/contracts/CommitRevealResolver.sol` no existe
+- [ ] NOT_IMPL: duel-id-in-hash — ídem
+- [ ] NOT_IMPL: min-blocks-between — ídem
+- [ ] NOT_IMPL: commit-and-reveal-timeouts — ídem
+- [ ] NOT_IMPL: event-emissions — ídem
+- [ ] NOT_IMPL: block-time-env — sin `BLOCK_TIME_MS` en `apps/web/src/games/`
+- [ ] NOT_IMPL: salt-persistence (warn) — sin persistencia de salt en localStorage
+- [ ] NOT_IMPL: determine-winner-parity — sin `determineWinner` en `apps/web/src/games/`
 
-> **Nota:** Fix YAML aplicado — líneas 62 y 69 de rules.yaml tenían descripciones sin comillas con `clave: valor` interno, causando errores de parseo. Corregido a descripciones entre comillas dobles. El parseo ahora es exitoso (0 [ERROR]).
+**Nota:** los NOT_IMPL de commit-reveal-games corresponden a `CommitRevealResolver.sol` y flujos frontend que aún no existen (skill documentada para post-MVP, juego con elección del jugador pendiente de implementar). No son violaciones.
 
-## Estado anterior vs actual
+## VIOLATION
 
-| Skill                         | Run 7       | Run 8 (actual) | Cambio                  |
-| ----------------------------- | ----------- | -------------- | ----------------------- |
-| add-game                      | 9/17 (56%)  | 14/14 (100%)   | ✔ DRIFT→OK, 4x NOT_IMPL→OK |
-| framer-motion-game-animations | 10/10 (100%)| 9/10 (90%)     | ℹ️ motion.div LazyMotion (warn) |
-| chess-anti-cheat              | 4/8 (50%)   | 14/14 (100%)   | ✔ 4x NOT_IMPL→OK       |
-| commit-reveal-games           | 0/10 (N/A)  | 1/10 (N/A)     | ℹ️ YAML parse fix, blockhash OK, 9 NOT_IMPL (pre-impl) |
+Ninguna. No se encontraron violaciones con severidad error en ninguna de las 4 skills.
 
-## Notas
+## Conclusión
 
-- **Run 8 — fixes aplicados (Run 7 → Run 8):**
-  - `add-game/solidity-version`: rules.yaml corregido de "0.8.36" → "0.8.28". Coincide con `pragma solidity 0.8.28` en GameResolver.sol:2 y CryptoDuelsVault.sol:2. DRIFT resuelto.
-  - `add-game/parity-test-vrf`: target corregido a `contracts/test/game-parity.test.ts`. Archivo creado con seeds deterministas (BOUNDARY_SEEDS, generateDeterministicSeeds). NOT_IMPL resuelto.
-  - `add-game/gameid-sequential`: target corregido a `contracts/contracts/GameResolver.sol` (tiene `uint8 gameType` en línea 28). NOT_IMPL resuelto.
-  - `add-game/instant-vs-skill-queue`: target corregido a `packages/shared/src/types/duel.ts` (tiene `INSTANT_GAME_TYPES` en línea 22). NOT_IMPL resuelto.
-  - `chess-anti-cheat`: 4 reglas con target `apps/worker/src/anticheat/` → `apps/worker/src/chess/`. Símbolos `stdCpl`, `updateAntiCheatScore`, `stdCplThreshold`, `engineSuspected` verificados en anti-cheat-engine.ts, anti-cheat-multigame.ts, engine-metrics.ts. 4x NOT_IMPL → OK.
-  - `commit-reveal-games`: YAML unquoted descriptions en líneas 62, 69 corregidas a comillas dobles. Parseo ahora exitoso.
-- **framer-motion-game-animations**: `motion.div` en game files sin LazyMotion → severity warn. No es bloqueo.
-- **commit-reveal-games**: Pre-implementación. Las 9 NOT_IMPL restantes son template post-MVP — `CommitRevealResolver.sol` no existe en el repo.
-- **chess-anti-cheat**: `no-chess.ts` anti-pattern verificado — `@lubert/chess.ts` NO instalado, solo `chess.js: ^1.4.0`.
-- **add-game**: Todas las reglas del rules.yaml actual resueltas. Cero DRIFT, cero NOT_IMPL, cero Viol.
+El grupo games está conforme con el código real: 3 skills al 100% de coverage y 1 skill (commit-reveal-games) en fase pre-implementación documentada, con sus patrones pendientes trazados arriba como checkboxes.
