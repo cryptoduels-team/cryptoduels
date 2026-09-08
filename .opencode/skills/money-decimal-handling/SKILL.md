@@ -19,7 +19,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-26 (viem 2.55.19 — formatUnits/parseUnits sin cambios; viem 2.55.16 Isthmus operator fee fix #4290 — cambio gas oracle para OP Stack (Ronin es L2 OP Stack), relevante si se usa gas estimation manual; Wagmi v3.7.6 stable — `useDepositStatus` eliminado, usar `useWaitForTempoBlock`; ECMAScript Decimal Stage 1 sin cambios; JSON.rawJSON() Stage 4 — Chrome/Firefox en production, Safari pending Q3 2026)
+> Verificado: 2026-09-08 (viem 2.56.3 — formatUnits/parseUnits/BaseError.walk intactas; fix 2.56.2 `isHash` odd-length hex + `hexToBigInt`/`hexToNumber` signed odd-length hex ([#5046](https://github.com/wevm/viem/releases/tag/viem%402.56.2)); viem 2.55.16 Isthmus operator fee fix #4290 — gas oracle OP Stack, relevante si gas estimation manual; Wagmi v3.7.7 stable — `useDepositStatus` eliminado, usar `useWaitForTempoBlock`; ECMAScript Decimal Stage 1 sin cambios; JSON.rawJSON() Stage 4 — Chrome/Firefox en production, Safari pending Q3 2026)
 
 # Money & Decimal Handling
 
@@ -154,7 +154,7 @@ El cast es seguro despues de validar con regex/Zod — si el string no matchea `
 
 ### Wagmi v3 (`useBalance` sin campo `formatted`)
 
-Wagmi v3.7.4 stable — `useBalance` sigue sin devolver `formatted`, NO acepta `unit`. Llamar `formatUnits` de viem:
+Wagmi v3.7.7 stable — `useBalance` sigue sin devolver `formatted`, NO acepta `unit`. Llamar `formatUnits` de viem:
 
 ```typescript
 import { formatUnits } from 'viem'
@@ -415,8 +415,8 @@ JSON.stringify({ amount: 10n }, replacer)  // '{"amount":"10"}'
 |------|----------------|--------|
 | ECMAScript Decimal proposal (TC39) | **Stage 1** — base IEEE 754 Decimal128. NO esta en ES2026 | Vigilar pero NO migrar — BigInt sigue siendo la opcion correcta para CryptoDuels (representamos enteros, no decimales arbitrarios) |
 | `JSON.rawJSON()` (TC39) | **Stage 4** — parte de ES2026. Chrome/Firefox OK. Safari pendiente (2026-05) | NO usar aun en prod — Safari blocker. Revisar Q4 2026. Patron `.toString()` sigue siendo el correcto |
-| viem 3.0 | No anunciado a 2026-08. v2.55.19 estable | Sin accion |
-| Wagmi v3 | **v3.7.6 stable (ago 2026)** — migración completa lista. `useDepositStatus` eliminado → usar `useWaitForTempoBlock` | Migrar frontend a v3; money patterns (formatUnits/parseUnits) no cambian |
+| viem 3.0 | No anunciado a 2026-09. v2.56.3 estable | Sin accion |
+| Wagmi v3 | **v3.7.7 stable (sep 2026)** — migración completa lista. `useDepositStatus` eliminado → usar `useWaitForTempoBlock` | Migrar frontend a v3; money patterns (formatUnits/parseUnits) no cambian |
 | USDC nativo en Ronin (no CCIP) | No anunciado | Si llega, reemplazar address — el patron BigInt/6-dec no cambia |
 
 **Nota**: Aunque Decimal128 llegue eventualmente a JS, **CryptoDuels seguira usando BigInt** porque las cantidades on-chain son enteros (uint256), no decimales arbitrarios. La conversion a Decimal128 solo tendria sentido para display avanzado (porcentajes con muchos decimales, scoring), no para fee/balance arithmetic.
