@@ -14,7 +14,7 @@ rules:
     type: config
     target: "contracts/**/hardhat.config.*"
     expect: "sourcify.*server(\\/?)"
-    description: "Sourcify on Ronin endpoint — v1 legacy requires trailing slash (server/), v2 (rocketh-verify) uses no trailing slash (server)."
+    description: "Sourcify on Ronin endpoint — v1 legacy eliminated in 4.0.0, v2 (rocketh-verify) uses no trailing slash (server). Sourcify 4.1.0 metadata single-pass."
     severity: warn
 
   - id: deploy-ronin/fee-addresses-immutable
@@ -123,5 +123,14 @@ rules:
     type: pattern
     target: "contracts/scripts/**/*.ts"
     expect: "verifyContract|@nomicfoundation/hardhat-verify"
-    description: "Use verifyContract() programmatic API from hardhat-verify 3.0.22+ for build-profile-aware verification"
+    description: "Use verifyContract() programmatic API from hardhat-verify 3.0.22+ for build-profile-aware verification. hardhat-verify 3.1.0: apiKey optional in blockscout config."
     severity: info
+
+  # === G8: rocketh 0.21.0 fork protection (2026-09) ===
+
+  - id: deploy-ronin/rocketh-fork-reset-blocked
+    type: anti-pattern
+    target: "contracts/**/hardhat.config.*"
+    expect: "fork.*reset|reset.*fork"
+    description: "rocketh 0.21.0 rejects --reset in fork runs to protect deployment records. If reset is needed, delete artifacts dir manually or use --reset --force."
+    severity: warn

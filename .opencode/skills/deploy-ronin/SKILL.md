@@ -39,12 +39,13 @@ metadata:
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-08-25** (refresh mensual). Sourcify v4.0.0 (API v1 eliminada, solo v2) + monitor v1.6.1. VRF fee 21 gwei mínimo. Hardhat 3.13.0 (`--tolerance` para snapshot-check, configVariable fallbacks, mining.interval fix). hardhat-deploy 2.0.24 (20 ago 2026, npm).
+> **Verificado: 2026-09-08** (refresh mensual). Sourcify v4.1.0 (metadata una vez por compilación, `blocksScanApi` eliminado). VRF fee 21 gwei mínimo. Hardhat 3.16.0 (`hardhat-slang-solx` plugin 5× más rápido). hardhat-deploy 2.0.26 (rocketh 0.21.0, fork runs rechazan `--reset`). @rocketh/verifier 0.19.25 (diagnóstico linking). hardhat-verify 3.1.0 (apiKey opcional en blockscout).
 > **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
-> **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.24 + rocketh 0.19.x (ver `@rocketh/verifier@0.19.23`). Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
+> **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.26 + rocketh 0.21.0 (ver `@rocketh/verifier@0.19.25`). Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
+> **rocketh 0.21.0 (Ago 2026)**: `env.capturedTransactions` para tracking de txs. Fork runs ahora rechazan `--reset` — protección de deployment records en environments de fork ([release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0)). Si necesitas reset en fork, usar `--reset --force` o borrar el directorio de artifacts manualmente.
 
-> **Nota rocketh monorepo**: hardhat-deploy v2 migró al monorepo [wighawag/rocketh](https://github.com/wighawag/rocketh) con packages `@rocketh/core`, `@rocketh/viem`, `@rocketh/verifier`, `@rocketh/hardhat`. `pnpm rocketh-verify` sigue siendo el CLI oficial. Named accounts migran de `hardhat.config.ts` a `rocketh/config.ts`. Patch-level desde 2.0.20 → 2.0.24 sin breaking changes — ver [hardhat-deploy npm](https://www.npmjs.com/package/hardhat-deploy).
+> **Nota rocketh monorepo**: hardhat-deploy v2 migró al monorepo [wighawag/rocketh](https://github.com/wighawag/rocketh) con packages `@rocketh/core`, `@rocketh/viem`, `@rocketh/verifier`, `@rocketh/hardhat`. `pnpm rocketh-verify` sigue siendo el CLI oficial. Named accounts migran de `hardhat.config.ts` a `rocketh/config.ts`. Patch-level desde 2.0.20 → 2.0.26 sin breaking changes — ver [hardhat-deploy npm](https://www.npmjs.com/package/hardhat-deploy). rocketh 0.21.0 añade `env.capturedTransactions` y rechaza `--reset` en forks ([release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0)).
 
 ## Current Deployments (Saigon — actualizar tras cada deploy)
 
@@ -146,7 +147,7 @@ npx hardhat deploy --network saigon --gasprice 21000000000
 
 ### Step 3: Verify on Sourcify
 
-Sourcify server v4.0.0 (2026-08-20) — **API v1 eliminada por completo** ([PR #2877](https://github.com/argotorg/sourcify/pull/2877)). Solo API v2 (`/v2/verify/metadata`) subsiste. Sourcify monitor v1.6.1 (2026-08-20) ([release](https://github.com/argotorg/sourcify/releases/tag/sourcify-monitor%401.6.1)).
+Sourcify server v4.1.0 (2026-09-01) — metadata una vez por compilación, elimina `blocksScanApi` creation-tx fetcher backend-only, sin breaking para clientes rocketh-verify ([release](https://github.com/argotorg/sourcify/releases/tag/sourcify-server%404.1.0)). API v1 eliminada en v4.0.0 ([PR #2877](https://github.com/argotorg/sourcify/pull/2877)). Solo API v2 (`/v2/verify/metadata`) subsiste.
 
 **hardhat-deploy v2 / rocketh (current):**
 ```bash
@@ -350,7 +351,7 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 |--------|----------|
 | `--gasprice 21000000000` recommended | priority_fee mínimo 21 gwei. Post-L2 hay también base_fee dinámico. CLI flag lo fuerza [docs.roninchain.com/developers/tools/vrf](https://docs.roninchain.com/developers/tools/vrf) |
 | Sourcify trailing slash (v1 legacy) | ~~`https://sourcify.roninchain.com/server/`~~ — **eliminado en Sourcify 4.0.0**. Ya no existe API v1. |
-| Sourcify v2 (rocketh-verify, current) | Sin trailing slash: `--endpoint https://sourcify.roninchain.com/server` |
+| Sourcify v2 (rocketh-verify, current) | Sin trailing slash: `--endpoint https://sourcify.roninchain.com/server` (Sourcify 4.1.0: metadata una vez por compilación) |
 | `TransparentProxy` + OZ v5 broken | ProxyAdmin not whitelisted. Use UUPS only via `hardhat-deploy` |
 | `@openzeppelin/hardhat-upgrades` breaks | Uses ProxyAdmin internally. Use `hardhat-deploy` para todos los deploys |
 | CREATE2 `0x4e59b...` blacklisted | Restricción estaba en fase permisionada pre-L2; verificar post-hardfork si fue levantada |
@@ -365,7 +366,7 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 | Mainnet requires allowlist | Deployer address must be whitelisted before first deploy |
 | VRF gas estimation | VRF callback gas varies — leave headroom in `callbackGasLimit` |
 | VRF address post-L2 hardfork | Verificar en docs.roninchain.com/developers/tools/vrf — confirmar addresses post-hardfork |
-| hardhat-deploy v2 / rocketh (current) | `from` → `account`, named accounts en `rocketh/config.ts`, ESM modules, deploy en `rocketh/deploy.ts`. rocketh 0.19.20 + @rocketh/verifier 0.19.23 |
+| hardhat-deploy v2 / rocketh (current) | `from` → `account`, named accounts en `rocketh/config.ts`, ESM modules, deploy en `rocketh/deploy.ts`. rocketh 0.21.0 + @rocketh/verifier 0.19.25 + hardhat-deploy 2.0.26 |
 | Block time post-L2 | **100-200ms** (15× más rápido). Re-medir polling intervals en worker/frontend |
 
 ## L2 Migration — Estado Post-Hardfork
@@ -401,6 +402,55 @@ Ronin → OP Stack L2 completado el **12 mayo 2026** (block 55,577,490). ~10h do
 > **Hardhat 3.12.0** (Ago 2026): `--grep-exclude` para tests — permite negar filtros de nombre, util para exclusión de tests en CI — [PR #8442](https://github.com/NomicFoundation/hardhat/pull/8442). chokidar actualizado a v5 — reduce warnings de instalación — [PR #8470](https://github.com/NomicFoundation/hardhat/pull/8470). EIP-7843 SLOTNUM experimental (Amsterdam hardfork) — no impacta Ronin pero util si deploy futuro EVM L2 — [PR #8472](https://github.com/NomicFoundation/hardhat/pull/8472).
 > **Hardhat 3.11.1**: Removed Hardhat 2 option from `init` — projects now only create with Hardhat 3 — [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.11.1).
 > **Hardhat 3.11.0** (Jul 2026): `--gas-stats` y `--snapshot` para deploy cost tracking post-L2. `--snapshot-check` ahora **read-only** (compara gas budgets sin reescribir `.gas-snapshot`), ideal como CI gate — [PR #8391](https://github.com/NomicFoundation/hardhat/pull/8391). Gas cap configurable para tests intensivos (evita OOM) — [PR #8234](https://github.com/NomicFoundation/hardhat/pull/8234). Lazy load dependencies → bootstrap más rápido — [PR #8367](https://github.com/NomicFoundation/hardhat/pull/8367).
+
+---
+
+## Hardhat 3.14.0 (20 ago 2026) — No-Breaking
+
+EDR usa optionalDependencies por plataforma — install size menor en CI. Fixes: fuzz counterexamples hex, stack traces setUp(), gas snapshot BigInt diffs. **Elimina Holesky (chain 17000)** como chain soportada — irrelevante para Ronin pero evita confusiones en `hardhat.config.ts` si copias configs de otros proyectos.
+
+Ver [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.14.0).
+
+## Hardhat 3.15.0 (27 ago 2026) — No-Breaking
+
+Compilación de Solidity tests más rápida (parsing en Rust). Templates actualizados: Solidity 0.8.34 + forge-std v1.16.2. Util para contratos CryptoDuels — mejora tiempos de CI en `contracts/`.
+
+Ver [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0).
+
+## Hardhat 3.16.0 (7 sep 2026, latest) — No-Breaking
+
+Nuevo plugin opt-in `hardhat-slang-solx` — compilador hasta 5× más rápido (no reemplaza solc default). Instalar solo si CI de contracts es bottleneck:
+
+```bash
+cd contracts
+pnpm add -D @nomicfoundation/hardhat-slang-solx
+```
+
+```typescript
+// hardhat.config.ts — opt-in
+import "@nomicfoundation/hardhat-slang-solx";
+```
+
+> **Drift note**: CryptoDuels repo está en Hardhat 3.14.0. Upgrade a 3.16.0 recomendado para CI speedup. Sin breaking changes — `pnpm update hardhat` debería ser suficiente.
+
+Ver [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0) y [blog announcement](https://blog.nomic.foundation/announcing-slang-solx-a-solidity-compiler-thats-up-to-5x-faster/).
+
+## hardhat-verify 3.1.0
+
+`apiKey` ahora opcional en config `verify.blockscout` — útil para Sourcify-only verification sin configurar blockscout credentials:
+
+```typescript
+// hardhat.config.ts
+export default defineConfig({
+  verify: {
+    blockscout: {
+      // apiKey is now optional — omit for Sourcify-only
+    },
+  },
+});
+```
+
+Ver [release](https://github.com/NomicFoundation/hardhat/releases/tag/%40nomicfoundation%2Fhardhat-verify%403.1.0).
 
 ### Gas budget snapshot (Hardhat 3.9.1+)
 
@@ -508,6 +558,55 @@ Stack traces de Solidity tests ahora se recogen solo a `-vvvvv`+ (antes `-vvv`+ 
 ### HHE27 — Native binding load failure
 
 Nuevo error code `HHE27` para detección de failed native binding loads en `@nomicfoundation/edr` o `@nomicfoundation/solidity-analyzer` — útil para debug de instalaciones corruptas — [PR #8490](https://github.com/NomicFoundation/hardhat/pull/8490).
+
+---
+
+## Hardhat 3.14.0 (20 ago 2026) — No-Breaking
+
+EDR usa optionalDependencies por plataforma — install size menor en CI. Fixes: fuzz counterexamples hex, stack traces setUp(), gas snapshot BigInt diffs. **Elimina Holesky (chain 17000)** como chain soportada — irrelevante para Ronin pero evita confusiones en `hardhat.config.ts` si copias configs de otros proyectos.
+
+Ver [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.14.0).
+
+## Hardhat 3.15.0 (27 ago 2026) — No-Breaking
+
+Compilación de Solidity tests más rápida (parsing en Rust). Templates actualizados: Solidity 0.8.34 + forge-std v1.16.2. Util para contratos CryptoDuels — mejora tiempos de CI en `contracts/`.
+
+Ver [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0).
+
+## Hardhat 3.16.0 (7 sep 2026, latest) — No-Breaking
+
+Nuevo plugin opt-in `hardhat-slang-solx` — compilador hasta 5× más rápido (no reemplaza solc default). Instalar solo si CI de contracts es bottleneck:
+
+```bash
+cd contracts
+pnpm add -D @nomicfoundation/hardhat-slang-solx
+```
+
+```typescript
+// hardhat.config.ts — opt-in
+import "@nomicfoundation/hardhat-slang-solx";
+```
+
+> **Drift note**: CryptoDuels repo está en Hardhat 3.14.0. Upgrade a 3.16.0 recomendado para CI speedup. Sin breaking changes — `pnpm update hardhat` debería ser suficiente.
+
+Ver [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0) y [blog announcement](https://blog.nomic.foundation/announcing-slang-solx-a-solidity-compiler-thats-up-to-5x-faster/).
+
+## hardhat-verify 3.1.0
+
+`apiKey` ahora opcional en config `verify.blockscout` — útil para Sourcify-only verification sin configurar blockscout credentials:
+
+```typescript
+// hardhat.config.ts
+export default defineConfig({
+  verify: {
+    blockscout: {
+      // apiKey is now optional — omit for Sourcify-only
+    },
+  },
+});
+```
+
+Ver [release](https://github.com/NomicFoundation/hardhat/releases/tag/%40nomicfoundation%2Fhardhat-verify%403.1.0).
 
 ---
 

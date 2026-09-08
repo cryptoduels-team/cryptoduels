@@ -58,3 +58,17 @@ rules:
     expect: "SLO"
     description: "SLOs must be documented in a reference table with target, window, error budget"
     severity: info
+
+  - id: observability-sli-slo/config-sentry-nextjs-config-import
+    type: convention
+    target: "apps/web/next.config.*"
+    expect: "@sentry/nextjs/config"
+    description: "withSentryConfig must import from @sentry/nextjs/config (v11-compat path, available since 10.73.0)"
+    severity: warn
+
+  - id: observability-sli-slo/config-sentry-logs-explicit
+    type: convention
+    target: "apps/worker/src/**/*.ts"
+    expect: "enableLogs"
+    description: "enableLogs defaults to true since 10.71.0 — explicitly set false if not using Sentry Logs to reduce noise"
+    severity: info

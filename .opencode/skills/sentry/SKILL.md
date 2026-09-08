@@ -1,6 +1,8 @@
 ---
 name: sentry
-description: Sentry para Next.js 16 â€” error tracking, performance, structured logging, crons, Session Replay, span metrics, AI monitoring, y produccion. Use when setting up Sentry, capturing errors, adding structured logs, configuring cron monitors, setting up performance tracing, configuring Session Replay with GDPR, or debugging production issues. Triggers on Sentry, captureException, Sentry.logger, sentry-crons, Session-Replay, tracesSampleRate, span-metrics, sentry-setup, error-boundary-sentry, tunnelRoute, withSentryConfig, source-maps, sentry-alerts, ai-agent-monitoring.
+description: Sentry p
+> **Forward-compat import** (10.73.0): cambiar import { withSentryConfig } from '@sentry/nextjs' a import { withSentryConfig } from '@sentry/nextjs/config' en 
+ext.config.ts. El import actual sigue funcionando pero emite deprecation warning. v11 eliminara el import legacy. ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.73.0))ara Next.js 16 â€” error tracking, performance, structured logging, crons, Session Replay, span metrics, AI monitoring, y produccion. Use when setting up Sentry, capturing errors, adding structured logs, configuring cron monitors, setting up performance tracing, configuring Session Replay with GDPR, or debugging production issues. Triggers on Sentry, captureException, Sentry.logger, sentry-crons, Session-Replay, tracesSampleRate, span-metrics, sentry-setup, error-boundary-sentry, tunnelRoute, withSentryConfig, source-maps, sentry-alerts, ai-agent-monitoring.
 trigger: "cuando configures Sentry, captures errores, structured logs, cron monitors, o Session Replay"
 scope: shared
 auto_invoke:
@@ -17,7 +19,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 > - `references/worker-node-instrumentation.md` â€” load only when instrumentando `apps/worker` (Node.js, no Next.js): AsyncLocalStorage, WS trace propagation, viem RPC spans, graceful shutdown
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
-> Verificado: 2026-08-25. `@sentry/nextjs` v**10.71.x** (Ãºltima release: 2026-08-24). v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`â†’`dataCollection`), `queryParams`â†’`urlQueryParams` (10.67.0). Migracion v9â†’v10: 8 breaking changes menores. Si `dataCollection.userInfo` no esta explÃ­citamente true, Sentry NO recolecta IP â€” comportamiento desde v10.57.
+> Verificado: 2026-09-08. `@sentry/nextjs` v**10.73.0** (Ãºltima release: 2026-08-31). v10 breaking: OTel v2 (bajo el capo), FID removido (INP lo reemplaza), privacy-by-default IP (basado en `sendDefaultPii`â†’`dataCollection`), `queryParams`â†’`urlQueryParams` (10.67.0). Migracion v9â†’v10: 8 breaking changes menores. Si `dataCollection.userInfo` no esta explÃ­citamente true, Sentry NO recolecta IP â€” comportamiento desde v10.57.
 >
 
 > **Deltas 10.70.x → 10.71.x** (refresh 2026-08-25):
@@ -28,6 +30,14 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 > - **Supabase PostgREST headers** — ahora lee headers de `Headers` instances correctamente. ([source](https://github.com/getsentry/sentry-javascript/pull/23241))
 > - **e2e app OTel user-owned** — nuevo e2e app para OpenTelemetry user-owned (no aplica a CryptoDuels, ya usa `@vercel/otel`). ([source](https://github.com/getsentry/sentry-javascript/pull/23278))
 >
+
+> **Deltas 10.71.x -> 10.73.0** (refresh 2026-09-08):
+> - **@sentry/nextjs/config import path** (10.73.0): withSentryConfig ahora importable desde @sentry/nextjs/config -- el import path al que se mueve en v11. El import actual (@sentry/nextjs) sigue funcionando pero emite deprecation warning. Migracion forward-compat recomendada: cambiar import { withSentryConfig } from '@sentry/nextjs' a import { withSentryConfig } from '@sentry/nextjs/config' en 
+ext.config.ts. ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.73.0))
+> - **AI integrations -- caller-handled errors** (10.72.0): errores en integraciones AI que son caller-handled ya no se double-reportan. Antes, si tu codigo capturaba un error de OpenAI y lo re-lanzabas, Sentry lo capturaba dos veces (una por el SDK, una por tu handler). Ahora el SDK detecta que ya fue manejado. ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.72.0))
+> - **OpenAI v7 auto-instrumentation** (10.72.0): openAIIntegration() ahora soporta OpenAI SDK v7 (auto-instrumentacion de completions, embeddings, fine-tuning). Relevante si se usa OpenAI para game AI o chess engine analysis. ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.72.0))
+> - **shouldHandleError deprecated** (10.73.0): deprecated en setupExpressErrorHandler/setupFastifyErrorHandler. Sin impacto CryptoDuels (Next.js, no Express/Fastify). ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.73.0))
+> - **TLS CA change** (Aug 26, 2026): Sentry migra a Let's Encrypt y Google Trust Services en Feb 2027. Solo relevante si self-hosting Sentry. ([source](https://sentry.io/changelog/we-re-changing-our-tls-certificate-authority-in-february-2027/))
 > **Deltas 10.69.x â†’ 10.70.x** (refresh 2026-08-11):
 > - **MCP SDK v2 stable** â€” `instrumentStateGraph` API para LangGraph, stable MCP integration con SDKs de IA ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.70.0))
 > - **Meriyah standalone build fix** para next.js standalone output â€” errores de parsing en builds standalone ahora resueltos ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.70.0))
@@ -69,6 +79,10 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 > - `@sentry/node-core` package **removido en v11** ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.66))
 > - `@sentry/node-core` **removido completamente** en v11-alpha â€” migrar a `@sentry/node` directly ([source](https://github.com/getsentry/sentry-javascript/blob/11.0.0-alpha.0/MIGRATION.md))
 > - Node SDK usa `SentryTracerProvider` por defecto (no OTel completo) â€” opt out con `openTelemetryBasicTracerProvider: true` ([source](https://github.com/getsentry/sentry-javascript/releases/tag/10.64))
+> - **`enableLogs` removed** (v11-beta.1): la opcion `enableLogs` se elimina -- logging se activa por uso (si llamas `Sentry.logger.*`, se activa automaticamente). No requiere config. CryptoDuels: si usas `enableLogs: true`, eliminarlo. ([source](https://github.com/getsentry/sentry-javascript/blob/11.0.0-beta.1/MIGRATION.md))
+> - **eforeSendTransaction/ignoreTransactions no-op** (v11-beta.1): estas opciones se vuelven no-op. Usar eforeSendSpan + ignoreSpans en su lugar. ([source](https://github.com/getsentry/sentry-javascript/blob/11.0.0-beta.1/MIGRATION.md))
+> - **enableOpenTelemetrySetup** (v11-beta.1): sustituye a skipOpenTelemetrySetup con semantica invertida (true = habilitar, no skip). ([source](https://github.com/getsentry/sentry-javascript/blob/11.0.0-beta.1/MIGRATION.md))
+> - **Node min 20.19.0, TS min 5.0.4** (v11-beta.1): requisitos minimos actualizados. ([source](https://github.com/getsentry/sentry-javascript/blob/11.0.0-beta.1/MIGRATION.md))
 >
 > **Plan migration v10â†’v11:**
 > 1. Reemplazar `@sentry/node-core` â†’ `@sentry/node` (si existe)
@@ -77,17 +91,21 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 > 4. Reemplazar `@sentry/tanstackstart` â†’ `@sentry/tanstackstart-react`
 > 5. Testing: verificar que `dataCollection: { userInfo: false, ... }` mantiene misma privacidad
 > 6. No breaking en el flow principal de CryptoDuels (solo refactoring de config)
+> 7. Eliminar enableLogs: true (ya es default por uso en v11, removed como option)
+> 8. Migrar beforeSendTransaction a beforeSendSpan + ignoreTransactions a ignoreSpans
+> 9. Cambiar skipOpenTelemetrySetup a enableOpenTelemetrySetup (semantica invertida)
+> 10. Verificar Node >= 20.19.0 y TypeScript >= 5.0.4
 # Sentry â€” Next.js 16
 ## Contexto CryptoDuels
 ```
-SDK: @sentry/nextjs ^10.71.x / @sentry/node ^10.71.x (v10 usa OpenTelemetry v2 internamente; usa SentryTracerProvider por defecto)
-Verificado: 2026-08-25 (actualizado: 10.70→10.71.x)
+SDK: @sentry/nextjs ^10.73.0 / @sentry/node ^10.73.0 (v10 usa OpenTelemetry v2 internamente; usa SentryTracerProvider por defecto)
+Verificado: 2026-09-08 (actualizado: 10.71→10.73.0)
 Stack: Next.js 16.2.6 App Router (frontend), Node.js 20+ worker (backend), Solidity 0.8.28 contracts (Ronin)
 Auth: SIWE (Sign-In with Ethereum, EIP-4361)
 Monorepo: Turborepo (apps/web, apps/worker, contracts, packages/shared)
 Privacy: maskAllText + maskAllInputs + blockAllMedia (wallet addresses = PII); dataCollection granular (userInfo, httpBodies, httpHeaders, cookies, urlQueryParams)
 Budget: Free tier (5K errors/mes, 50 replays) | Team $26/mes (50K errors, 5M spans, 50 replays) | Business $80/mes
-SDK features: MCP SDK v2 stable, cross-realm error handling, meriyah standalone fix, beforeSend post-filter sampling, Hono originalException hint, enableLogs default true, scope.clear() deprecation, bound child span tracking
+SDK features: @sentry/nextjs/config forward-compat import, AI integrations no double-report, OpenAI v7 auto-instrumentation, MCP SDK v2 stable, cross-realm error handling, meriyah standalone fix, beforeSend post-filter sampling, Hono originalException hint, enableLogs default true, scope.clear() deprecation, bound child span tracking
 ```
 ### Tags estÃ¡ndar de CryptoDuels
 Tags compartidos en toda la app (setear en `Sentry.init` o en el isolation scope de cada request):
@@ -404,7 +422,7 @@ Sentry.logger.info(
 )
 ```
 > **v10.71: scope.clear() deprecated** - el metodo scope.clear() esta marcado como @deprecated ahead de removal en v11. Reemplazo: re-inicializar el SDK o usar withScope/withIsolationScope para scoping por request. JSDoc-only en v10, no cambios de runtime. ([source](https://github.com/getsentry/sentry-javascript/pull/23231))
-> **v10.71: scope.clear() deprecated** - el metodo scope.clear() esta marcado como @deprecated ahead de removal en v11. Reemplazo: re-inicializar el SDK o usar withScope/withIsolationScope para scoping por request. JSDoc-only en v10, no cambios de runtime. ([source](https://github.com/getsentry/sentry-javascript/pull/23231))
+
 ### Scopes â€” Contexto jerarquico
 ```typescript
 // Global: compartido en toda la app
