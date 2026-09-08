@@ -31,8 +31,12 @@ export function makeMatch(
 function createMockRedis() {
   const sets = new Map<string, Set<string>>();
   const getSet = (key: string) => {
-    if (!sets.has(key)) sets.set(key, new Set());
-    return sets.get(key)!;
+    let set = sets.get(key);
+    if (!set) {
+      set = new Set();
+      sets.set(key, set);
+    }
+    return set;
   };
 
   return {

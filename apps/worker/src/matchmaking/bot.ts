@@ -362,10 +362,15 @@ export async function executeBotMatch(
           hash: txHash as `0x${string}`,
           timeout: 15_000,
         });
-        return receipt.status === 'success' ? { status: 'success' as const } : { status: 'failure' as const };
-      } catch {
+        return receipt.status === 'success'
+          ? { status: 'success' as const }
+          : { status: 'failure' as const };
+      } catch (err) {
+        // Trust-chain (Decision #3): never resolve on unknown on-chain state.
+        // A null result would be read as "not success" and the saga would
+        // compensate (requeue players) while the duel may be live on-chain.
         logger.error('saga:receipt_check_rpc_error', { txHash });
-        return null;
+        throw err;
       }
     },
     onCompensationRequeue: (tid: number, gt: GameType | undefined) => {

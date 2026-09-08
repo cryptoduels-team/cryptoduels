@@ -23,7 +23,10 @@ import { makeCircuitBreaker } from '../../infra/effect-circuit-breaker.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { logger } from '../../logger.js';
-import { checkReceiptBeforeCompensate, compensate as sagaCompensate } from './create-duel-compensate.js';
+import {
+  checkReceiptBeforeCompensate,
+  compensate as sagaCompensate,
+} from './create-duel-compensate.js';
 import {
   errorMsg,
   isAlreadyProcessed,
@@ -64,7 +67,7 @@ interface DuelSagaContext extends SagaContext {
 
 // ── Saga step definitions ─────────────────────────────────────────────
 
-function createNotifyPendingStep(deps: SagaDeps, _match: MatchResult): SagaStep<DuelSagaContext> {
+function createNotifyPendingStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
   return {
     name: 'notifyPlayers:match:pending',
     // Stryker disable next-line BooleanLiteral: canRollback is step metadata — createSagaEngine never reads it
@@ -88,7 +91,7 @@ function createNotifyPendingStep(deps: SagaDeps, _match: MatchResult): SagaStep<
   };
 }
 
-function createFencingTokenStep(deps: SagaDeps, _match: MatchResult): SagaStep<DuelSagaContext> {
+function createFencingTokenStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
   return {
     name: 'acquireFencingToken',
     // Stryker disable next-line BooleanLiteral: canRollback is step metadata — createSagaEngine never reads it
@@ -135,10 +138,7 @@ function createSubmitDuelStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
   };
 }
 
-function createOnReceiptSuccessStep(
-  deps: SagaDeps,
-  _match: MatchResult,
-): SagaStep<DuelSagaContext> {
+function createOnReceiptSuccessStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
   return {
     name: 'onReceiptSuccess',
     // Stryker disable next-line BooleanLiteral: canRollback is step metadata — createSagaEngine never reads it
@@ -148,6 +148,11 @@ function createOnReceiptSuccessStep(
         try {
           await deps.onReceiptSuccess(ctx.txHash);
         } catch (onErr) {
+          // Log-only catch: a throwing onReceiptSuccess is a seam-contract
+          // violation — production materializeDuelFromReceipt degrades
+          // internally (its own catch keeps EventProcessor as the recovery
+          // path and delivers the match:found fallback itself). Never
+          // compensate here: the receipt is `success`, the duel is live.
           // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
           // Stryker disable next-line CallExpression: log line; removal alters no behavior
           logger.error('saga:on_receipt_success:failed', {
@@ -155,7 +160,7 @@ function createOnReceiptSuccessStep(
             player2: ctx.player2,
             txHash: ctx.txHash,
             error: errorMsg(onErr),
-            note: 'EventProcessor fallback will catch up',
+            note: 'EventProcessor remains authoritative for the live duel',
           });
         }
       }
@@ -175,11 +180,13 @@ export interface SagaDeps {
       gameType: GameType,
       tierId: number,
     ): Promise<`0x${string}`>;
+    cancelDuel?(duelId: bigint): Promise<`0x${string}`>;
     readonly txHash?: `0x${string}`;
   };
   readonly matchmaking: IMatchmakingQueue;
   readonly sessions: {
     notifyPlayers(addresses: `0x${string}`[], msg: Record<string, unknown>): void;
+    notifyPlayer?(address: `0x${string}`, msg: Record<string, unknown>): boolean;
   };
   readonly receiptCheck?: (txHash: string) => Promise<{ status: 'success' | 'failure' } | null>;
   readonly onReceiptSuccess?: (txHash: string) => Promise<void>;
@@ -241,10 +248,10 @@ export async function createDuelSaga(
   logger.info('saga:duel:start', { player1, player2, gameType, tierId });
 
   const steps: SagaStep<DuelSagaContext>[] = [
-    createNotifyPendingStep(deps, match),
-    createFencingTokenStep(deps, match),
+    createNotifyPendingStep(deps),
+    createFencingTokenStep(deps),
     createSubmitDuelStep(deps),
-    createOnReceiptSuccessStep(deps, match),
+    createOnReceiptSuccessStep(deps),
   ];
 
   const ctx: DuelSagaContext = {
@@ -283,7 +290,13 @@ export async function createDuelSaga(
     }
   }
 
-  const txHash = deps.duelCreator.txHash;
+  // Prefer the saga's own txHash (ctx — set by submitCreateDuel from the
+  // createDuel return). The shared DuelCreator.txHash is only a fallback
+  // for the throw-after-write edge (e.g. testnet fulfillPendingVrf failing
+  // after writeContract), where ctx.txHash was never assigned. It is shared
+  // mutable state across concurrent sagas, so never trust it when ctx
+  // already carries the truth.
+  const txHash = ctx.txHash ?? deps.duelCreator.txHash;
   // Stryker disable next-line ConditionalExpression,BlockStatement: guards a log-only warn; flipping it changes telemetry only
   if (txHash) {
     // Stryker disable next-line CallExpression,LogicalOperator: log line and telemetry fallback; removal alters no behavior

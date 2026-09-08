@@ -6,6 +6,13 @@
  * + escalation; `compensate` restores both players to their pre-match state
  * when createDuel fails; `checkReceiptBeforeCompensate` implements the
  * trust-chain receipt check before compensation.
+ *
+ * @trust-chain compensate is only reached when the on-chain tx did NOT
+ * create a live duel: the saga runs `checkReceiptBeforeCompensate` first,
+ * and a receipt of `success` (or an unreachable RPC) skips compensation
+ * entirely — the EventProcessor/materialize path owns a live duel. A
+ * `failure` receipt means the tx reverted, so there is nothing on-chain
+ * to cancel and no cancelDuel happens here.
  */
 
 import crypto from 'node:crypto';

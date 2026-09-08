@@ -102,7 +102,8 @@ export async function handleBotAlreadyInQueue(
         // Receipt-check guard: verify the on-chain tx before compensating.
         // If createDuel throws but the tx actually mined (RPC timeout/circuit),
         // compensating locally would strand player escrow on-chain. Bounded
-        // timeout so the saga can never hang; null return = trust-chain.
+        // timeout so the saga can never hang; a thrown error = trust-chain
+        // (the saga skips compensation on unknown on-chain state, Decision #3).
         receiptCheck: async (txHash: string) => {
           try {
             const receipt = await botDeps.publicClient.waitForTransactionReceipt({
@@ -112,9 +113,12 @@ export async function handleBotAlreadyInQueue(
             return receipt.status === 'success'
               ? { status: 'success' as const }
               : { status: 'failure' as const };
-          } catch {
+          } catch (err) {
+            // Trust-chain (Decision #3): never resolve on unknown on-chain
+            // state — a null result would be read as "not success" and the
+            // saga would compensate while the duel may be live on-chain.
             logger.error('saga:receipt_check_rpc_error', { txHash });
-            return null;
+            throw err;
           }
         },
         onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
@@ -126,9 +130,7 @@ export async function handleBotAlreadyInQueue(
         // lag) when the bot has the needed state — same fast-path as humans.
         // Falls back to undefined (EventProcessor catch-up + idempotency) when
         // duelState isn't available.
-        ...(onReceiptSuccess
-          ? { onReceiptSuccess }
-          : {}),
+        ...(onReceiptSuccess ? { onReceiptSuccess } : {}),
       };
       const eventKey = generateMatchEventKey(match.player1, match.player2, match.gameType, tierId);
       await createDuelSaga(match, match.gameType, tierId, sagaDeps, { eventKey });

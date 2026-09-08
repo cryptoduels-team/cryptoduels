@@ -36,7 +36,7 @@ vi.mock('../../events/commands/created.js', () => ({
 }));
 
 vi.mock('../../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
 // Import the mock so we can count calls
@@ -70,7 +70,7 @@ function buildDecodableReceipt(
     abi: vaultAbi,
     eventName: 'DuelCreated',
     args: { duelId, player1, player2, gameType, tierId, entryAmount },
-  } as { abi: any; eventName: string; args: any });
+  } as never);
 
   const data =
     '0x' +
@@ -79,7 +79,7 @@ function buildDecodableReceipt(
     '0000000000000000000000000000000000000000000000000000000000f4240'; // entryAmount (uint256)
 
   return {
-    blockHash: '0x' + 'ab'.repeat(32),
+    blockHash: `0x${'ab'.repeat(32)}`,
     blockNumber: 123n,
     contractAddress: null,
     cumulativeGasUsed: 500_000n,
@@ -88,7 +88,7 @@ function buildDecodableReceipt(
     logs: [
       {
         address: VAULT_ADDRESS,
-        blockHash: '0x' + 'ab'.repeat(32),
+        blockHash: `0x${'ab'.repeat(32)}`,
         blockNumber: 123n,
         data,
         logIndex: 0,
@@ -98,7 +98,7 @@ function buildDecodableReceipt(
         transactionIndex: 0,
       },
     ],
-    logsBloom: '0x' + '00'.repeat(256),
+    logsBloom: `0x${'00'.repeat(256)}`,
     status: 'success' as const,
     to: VAULT_ADDRESS,
     transactionHash: txHash as `0x${string}`,
@@ -332,6 +332,80 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
         expect(fn).toHaveBeenCalledTimes(2);
         expect(handleDuelCreated).toHaveBeenCalledTimes(1);
       }
+    });
+  });
+
+  // ── Fallback delivery (match:found on handleDuelCreated failure) ──────
+
+  describe('match:found fallback on handleDuelCreated failure', () => {
+    const TX = '0x7777000000000000000000000000000000000000000000000000000000000000';
+    const P1 = '0x1111111111111111111111111111111111111111' as `0x${string}`;
+    const P2 = '0x2222222222222222222222222222222222222222' as `0x${string}`;
+
+    function makeFallbackDeps(
+      fn: ReturnType<typeof vi.fn>,
+      notifyPlayer: ReturnType<typeof vi.fn>,
+    ): MaterializeDeps {
+      const duelState = {
+        hasDuel: vi.fn().mockReturnValue(false),
+        addDuel: vi.fn(),
+        trackVrfRequest: vi.fn(),
+      } as unknown as DuelStateManager;
+      return {
+        publicClient: { getTransactionReceipt: fn } as unknown as MaterializeDeps['publicClient'],
+        duelState,
+        vaultAddress: '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e',
+        sessions: { notifyPlayer },
+      } as MaterializeDeps;
+    }
+
+    it('M1 — receipt decodes + handleDuelCreated throws → match:found fallback to BOTH players with the real duelId', async () => {
+      const fn = vi.fn().mockResolvedValue(buildDecodableReceipt(TX, 42n));
+      const notifyPlayer = vi.fn().mockReturnValue(true);
+      vi.mocked(handleDuelCreated).mockRejectedValueOnce(new Error('Redis unavailable'));
+
+      const promise = materializeDuelFromReceipt(makeFallbackDeps(fn, notifyPlayer), TX);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await promise;
+
+      expect(notifyPlayer).toHaveBeenCalledTimes(2);
+      // Player1 receives match:found with player2 as opponent
+      expect(notifyPlayer).toHaveBeenCalledWith(P1, {
+        type: 'match:found',
+        correlationId: expect.any(String),
+        payload: { duelId: '42', opponent: P2, gameType: 0 },
+      });
+      // Player2 receives match:found with player1 as opponent
+      expect(notifyPlayer).toHaveBeenCalledWith(P2, {
+        type: 'match:found',
+        correlationId: expect.any(String),
+        payload: { duelId: '42', opponent: P1, gameType: 0 },
+      });
+    });
+
+    it('M2 — fallback notify also throws → materialize still does NOT throw, logs fallback_failed', async () => {
+      const fn = vi.fn().mockResolvedValue(buildDecodableReceipt(TX, 43n));
+      const notifyPlayer = vi.fn().mockImplementation(() => {
+        throw new Error('ws write failed');
+      });
+      vi.mocked(handleDuelCreated).mockRejectedValueOnce(new Error('Redis unavailable'));
+
+      const promise = materializeDuelFromReceipt(makeFallbackDeps(fn, notifyPlayer), TX);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(promise).resolves.toBeUndefined();
+      expect(notifyPlayer).toHaveBeenCalledTimes(2);
+    });
+
+    it('M3 — receipt never decodes → NO match:found fabricated, loud error logged', async () => {
+      const fn = vi.fn().mockRejectedValue(buildReceiptNotFoundError());
+      const notifyPlayer = vi.fn().mockReturnValue(true);
+
+      const promise = materializeDuelFromReceipt(makeFallbackDeps(fn, notifyPlayer), TX);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await promise;
+
+      // Never fabricate a match:found without a real duelId
+      expect(notifyPlayer).not.toHaveBeenCalled();
     });
   });
 });
