@@ -6,8 +6,8 @@
  * limit.
  *
  * Phase precedence (top wins):
- *   1. found   — activeDuelId + post-match phase (always wins over stale timeout)
- *   2. error   — any lastError present (only when no activeDuelId)
+ *   1. found   — activeDuelId (truthy) + post-match phase (always wins over stale timeout)
+ *   2. error   — any lastError present (only when no live duel id)
  *   3. matching — match:pending received, on-chain creation in progress
  *   4. searching — default (searching / idle / unknown)
  */
@@ -25,7 +25,9 @@ export interface DerivePhaseInput {
 }
 
 export function derivePhase({ lastError, activeDuelId, matchPhase }: DerivePhaseInput): Phase {
-  if (activeDuelId !== null && POST_MATCH_PHASES.includes(matchPhase)) return 'found';
+  // Truthy guard: an empty or undefined duel id (e.g. a degraded match:found
+  // payload) must never render "found" — that would navigate to a ghost duel.
+  if (activeDuelId && POST_MATCH_PHASES.includes(matchPhase)) return 'found';
   if (lastError !== null) return 'error';
   if (matchPhase === 'pending') return 'matching';
   return 'searching';

@@ -1,18 +1,15 @@
 /**
- * S1: match:found guaranteed after createDuel receipt succeeds.
+ * S1: match:found contract at the saga level.
  *
- * Bug: createDuelSaga sends only match:pending; match:found depends on
- * EventProcessor + best-effort onReceiptSuccess (~lines 147-163, silent catch).
- * Frontend times out 15s → "No se pudo emparejar" while duel is ACTIVE on-chain.
- *
- * RED: the saga's onReceiptSuccess step silently catches errors and does NOT
- * guarantee match:found delivery. These tests assert the required behavior:
- * after a successful createDuel receipt, match:found MUST be sent to BOTH
- * players with the exact shape the frontend game-reducer needs.
+ * The saga sends exactly one match:pending to both players and delegates the
+ * match:found fast path to deps.onReceiptSuccess. The match:found fallback
+ * for a failed materialization lives in materializeDuelFromReceipt (see
+ * materialize-onreceipt-retry.test.ts, M1–M3) — the saga never fabricates
+ * one, because it has no duelId (MatchResult carries no producer for it).
  *
  * match:found shape (from created.ts / game-reducer.ts):
  *   type: 'match:found'
- *   payload: { duelId, opponent, gameType, entryAmount? }
+ *   payload: { duelId, opponent, gameType }
  *
  * The frontend reducer (game-reducer.ts:132-168) reads:
  *   msg.payload.duelId   → sets activeDuelId
@@ -20,10 +17,8 @@
  *   msg.payload.gameType → sets matchedGameType
  */
 
-import type { Mock } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
-import type { IMatchmakingQueue } from '../../infra/interfaces.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import {
   createDuelSaga,
@@ -33,9 +28,8 @@ import {
 
 // ── Saigon-shaped fixtures ────────────────────────────────────────────
 
-const DUEL_ID = 42n;
-const TX_HASH = '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
-const ENTRY_AMOUNT = 10_000_000n; // 10 USDC (6 decimals)
+const TX_HASH =
+  '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
 
 // ── Helpers ───────────────────────────────────────────────────────────
 
@@ -44,9 +38,7 @@ const ENTRY_AMOUNT = 10_000_000n; // 10 USDC (6 decimals)
  * The callback simulates what EventProcessor + DeliveryManager does:
  * send match:found to both players via sessions.notifyPlayer.
  */
-function makeReceiptDeps(opts?: {
-  onReceiptSuccess?: (txHash: string) => Promise<void>;
-}) {
+function makeReceiptDeps(opts?: { onReceiptSuccess?: (txHash: string) => Promise<void> }) {
   const matchmaking = new MatchmakingQueue();
   return {
     duelCreator: {
@@ -62,40 +54,6 @@ function makeReceiptDeps(opts?: {
     redis: {},
     onReceiptSuccess: opts?.onReceiptSuccess,
   };
-}
-
-/**
- * Simulate what the REAL onReceiptSuccess does when working correctly:
- * it calls materializeDuelFromReceipt which sends match:found to both players.
- * This is the EXPECTED behavior — the test asserts it happens.
- */
-function simulateMaterializeDuelSuccess(
-  notifyPlayer: Mock,
-  duelId: bigint,
-  player1: string,
-  player2: string,
-  gameType: number,
-) {
-  // match:found for player1 (opponent = player2)
-  notifyPlayer(player1, {
-    type: 'match:found',
-    correlationId: expect.any(String),
-    payload: {
-      duelId: duelId.toString(),
-      opponent: player2,
-      gameType,
-    },
-  });
-  // match:found for player2 (opponent = player1)
-  notifyPlayer(player2, {
-    type: 'match:found',
-    correlationId: expect.any(String),
-    payload: {
-      duelId: duelId.toString(),
-      opponent: player1,
-      gameType,
-    },
-  });
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────
@@ -159,21 +117,17 @@ describe('S1 — match:found guaranteed after createDuel receipt succeeds', () =
     expect(matchFoundInNotifyPlayers).toBeUndefined();
   });
 
-  it('S1.3 — onReceiptSuccess failure is silently caught → does NOT prevent saga completion (current bug: match:found lost)', async () => {
-    // BUG: when onReceiptSuccess throws, the saga catches it (line 150-161)
-    // and logs an error, but match:found is NEVER sent to players.
-    // The frontend times out after 15s waiting for match:found.
-    //
-    // This test asserts the DESIRED behavior: even if onReceiptSuccess fails,
-    // the saga MUST ensure match:found reaches players through a fallback.
-
+  it('S1.3 — onReceiptSuccess throws → saga completes, logs, and never fabricates a match:found', async () => {
+    // A throwing onReceiptSuccess is a seam-contract violation (production
+    // materialize degrades internally). The saga must not propagate, must
+    // not compensate (the duel is live), and must NOT fabricate a match:found
+    // with an empty duelId — the real fallback lives in materializeDuelFromReceipt.
     const onReceiptSuccessSpy = vi.fn(async () => {
       throw new Error('EventProcessor timeout');
     });
 
     const deps = makeReceiptDeps({ onReceiptSuccess: onReceiptSuccessSpy });
 
-    // Saga should complete (not throw) — it catches the error
     await expect(
       createDuelSaga(
         { player1: PLAYER_1, player2: PLAYER_2, tierId: TIER_1, gameType: COIN_FLIP },
@@ -183,94 +137,22 @@ describe('S1 — match:found guaranteed after createDuel receipt succeeds', () =
       ),
     ).resolves.toBeUndefined();
 
-    // CRITICAL: onReceiptSuccess was called (and threw), but the saga still
-    // completed. The bug is that match:found was NOT delivered to players.
     expect(onReceiptSuccessSpy).toHaveBeenCalledTimes(1);
 
-    // DESIRED: notifyPlayer should have been called with match:found as a fallback.
-    // Currently this FAILS because the catch block only logs — no fallback delivery.
-    const matchFoundCalls = vi.mocked(deps.sessions.notifyPlayer).mock.calls.filter(
-      (c: unknown[]) => (c[1] as { type?: string })?.type === 'match:found',
-    );
-    expect(matchFoundCalls).toHaveLength(2); // both players
+    // The saga has no duelId — it must NOT send a fabricated match:found.
+    const matchFoundCalls = vi
+      .mocked(deps.sessions.notifyPlayer)
+      .mock.calls.filter((c: unknown[]) => (c[1] as { type?: string })?.type === 'match:found');
+    expect(matchFoundCalls).toHaveLength(0);
   });
 
-  it('S1.4 — match:found payload matches frontend game-reducer expected shape', async () => {
-    // The frontend game-reducer (game-reducer.ts:132-168) expects:
-    //   msg.payload.duelId   — string (used as activeDuelId)
-    //   msg.payload.opponent — address string (used as opponent)
-    //   msg.payload.gameType — number (used as matchedGameType)
-    //
-    // This test verifies the exact shape when match:found IS delivered.
-
-    const matchFoundMessages: Array<{ to: string; msg: unknown }> = [];
-
-    const onReceiptSuccessSpy = vi.fn(async () => {
-      // Simulate correct materialization: send match:found via notifyPlayer
-      // (this is what the fixed code should do)
-      const p1Msg = {
-        type: 'match:found',
-        correlationId: 'test-correlation',
-        payload: {
-          duelId: DUEL_ID.toString(),
-          opponent: PLAYER_2,
-          gameType: COIN_FLIP,
-        },
-      };
-      const p2Msg = {
-        type: 'match:found',
-        correlationId: 'test-correlation',
-        payload: {
-          duelId: DUEL_ID.toString(),
-          opponent: PLAYER_1,
-          gameType: COIN_FLIP,
-        },
-      };
-      matchFoundMessages.push({ to: PLAYER_1, msg: p1Msg });
-      matchFoundMessages.push({ to: PLAYER_2, msg: p2Msg });
-    });
-
-    const deps = makeReceiptDeps({ onReceiptSuccess: onReceiptSuccessSpy });
-
-    await createDuelSaga(
-      { player1: PLAYER_1, player2: PLAYER_2, tierId: TIER_1, gameType: COIN_FLIP },
-      COIN_FLIP,
-      TIER_1,
-      deps as never,
-    );
-
-    // Verify the shape matches what game-reducer expects
-    expect(matchFoundMessages).toHaveLength(2);
-
-    for (const { msg } of matchFoundMessages) {
-      expect(msg).toMatchObject({
-        type: 'match:found',
-        payload: {
-          duelId: expect.any(String),
-          opponent: expect.stringMatching(/^0x/),
-          gameType: expect.any(Number),
-        },
-      });
-    }
-
-    // Player1's match:found has player2 as opponent
-    const p1Msg = matchFoundMessages.find((m) => m.to === PLAYER_1);
-    expect(p1Msg).toBeDefined();
-    expect((p1Msg!.msg as { payload: { opponent: string } }).payload.opponent).toBe(PLAYER_2);
-
-    // Player2's match:found has player1 as opponent
-    const p2Msg = matchFoundMessages.find((m) => m.to === PLAYER_2);
-    expect(p2Msg).toBeDefined();
-    expect((p2Msg!.msg as { payload: { opponent: string } }).payload.opponent).toBe(PLAYER_1);
-  });
-
-  it('S1.5 — saga without onReceiptSuccess: match:pending sent but match:found NOT sent (current gap)', async () => {
+  it('S1.5 — saga without onReceiptSuccess: match:pending sent but match:found NOT sent by the saga', async () => {
     // When onReceiptSuccess is undefined, the saga sends match:pending but
     // has no mechanism to send match:found. It relies entirely on EventProcessor
     // which may be slow or unreachable.
     //
-    // This test documents the current gap: without onReceiptSuccess, match:found
-    // is never sent by the saga itself.
+    // This test documents the contract: the saga itself never sends
+    // match:found — only the materialize fast path (or its fallback) does.
 
     const deps = makeReceiptDeps(); // no onReceiptSuccess
 
@@ -288,9 +170,9 @@ describe('S1 — match:found guaranteed after createDuel receipt succeeds', () =
     );
 
     // match:found was NOT sent by the saga (no onReceiptSuccess to trigger it)
-    const matchFoundCalls = vi.mocked(deps.sessions.notifyPlayer).mock.calls.filter(
-      (c: unknown[]) => (c[1] as { type?: string })?.type === 'match:found',
-    );
-    expect(matchFoundCalls).toHaveLength(0); // ← this is the gap the bug describes
+    const matchFoundCalls = vi
+      .mocked(deps.sessions.notifyPlayer)
+      .mock.calls.filter((c: unknown[]) => (c[1] as { type?: string })?.type === 'match:found');
+    expect(matchFoundCalls).toHaveLength(0); // match:found is materialize's contract, not the saga's
   });
 });

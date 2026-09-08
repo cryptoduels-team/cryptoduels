@@ -99,4 +99,17 @@ describe('derivePhase — phase derivation', () => {
       }),
     ).toBe('error');
   });
+
+  it('S4.3 — empty-string activeDuelId never renders "found" (ghost duel guard)', () => {
+    // A degraded match:found payload (empty duel id) must not navigate to a
+    // ghost duel — the truthy guard treats '' like null and the stale error
+    // surfaces instead.
+    expect(
+      derivePhase({
+        lastError: 'PENDING_TIMEOUT',
+        activeDuelId: '',
+        matchPhase: 'matched',
+      }),
+    ).toBe('error');
+  });
 });

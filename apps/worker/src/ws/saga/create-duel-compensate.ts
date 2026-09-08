@@ -6,6 +6,13 @@
  * + escalation; `compensate` restores both players to their pre-match state
  * when createDuel fails; `checkReceiptBeforeCompensate` implements the
  * trust-chain receipt check before compensation.
+ *
+ * @trust-chain compensate is only reached when the on-chain tx did NOT
+ * create a live duel: the saga runs `checkReceiptBeforeCompensate` first,
+ * and a receipt of `success` (or an unreachable RPC) skips compensation
+ * entirely — the EventProcessor/materialize path owns a live duel. A
+ * `failure` receipt means the tx reverted, so there is nothing on-chain
+ * to cancel and no cancelDuel happens here.
  */
 
 import crypto from 'node:crypto';
@@ -202,33 +209,6 @@ export async function compensate(
   if (!p2Cleared) {
     if (!errors.some((e) => e.step === 'clearDuel:p2')) {
       errors.push({ step: 'clearDuel:p2', error: 'exhausted retries' });
-    }
-  }
-
-  // 1.5. Cancel on-chain duel if tx succeeded (txHash exists).
-  // Wrapped in try/catch so a cancelDuel failure does NOT abort
-  // player recovery (clearDuel + requeue + notify).
-  const txHash = deps.duelCreator.txHash;
-  if (txHash && match.duelId != null) {
-    try {
-      await deps.duelCreator.cancelDuel?.(match.duelId);
-      // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.info('saga:compensate:cancelDuel_success', {
-        player1,
-        player2,
-        duelId: match.duelId.toString(),
-        txHash,
-      });
-    } catch (cancelErr) {
-      // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.error('saga:compensate:cancelDuel_failed', {
-        player1,
-        player2,
-        duelId: match.duelId.toString(),
-        txHash,
-        error: errorMsg(cancelErr),
-        note: 'cancelDuel failed — player recovery continues',
-      });
     }
   }
 
