@@ -1,6 +1,6 @@
 ﻿---
 name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, Biome 2.5.10 test linting, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
+description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, Biome 2.5.12 test linting, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
 trigger: "cuando implementes features o bugfixes, ANTES de escribir codigo"
 scope: shared
 auto_invoke:
@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-26 (refresh — Biome 2.5.10 latest, test linting perf boost, fast-check 4.9.0 latest, Stryker 10.0.0 stable)
+> Verificado: 2026-09-08 (refresh — Biome 2.5.12 latest, `noMisplacedAssertion` fast-check `test.prop()` recognition, test linting perf boost, fast-check 4.9.0 latest, Stryker 10.0.0 stable)
 
 # Test-Driven Development (TDD)
 
@@ -295,7 +295,7 @@ Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strateg
 
 | Layer | CuÃ¡ndo | Herramienta |
 |-------|--------|-------------|
-| **1 â€” Static** | Commit | Biome 2.5.10 (lint + nursery rules), TypeScript ~6.0.3 (type-check) |
+| **1 â€” Static** | Commit | Biome 2.5.12 (lint + nursery rules), TypeScript ~6.0.3 (type-check) |
 | **2 â€” Mutation** | Nightly CI | Stryker 10.0.0+ â†’ gate **>80%** en cÃ³digo financiero |
 | **3 â€” PBT** | Nightly CI | fast-check 4.9+ â†’ invariantes financieros |
 | **4 â€” Unit+Integration** | PR CI | Vitest 4.1+ â†’ comportamiento unitario |
@@ -304,9 +304,9 @@ Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strateg
 
 Fuente: [test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
-### Test Linting con Biome 2.5.10
+### Test Linting con Biome 2.5.12
 
-Los tests son cÃ³digo. Deben pasar lint **antes** de pasar tests. Biome 2.5.10 (2026-08-21, latest) es el linter del stack CryptoDuels (~6.0.3 TypeScript).
+Los tests son cÃ³digo. Deben pasar lint **antes** de pasar tests. Biome 2.5.12 (2026-09-03, latest) es el linter del stack CryptoDuels (~6.0.3 TypeScript).
 
 ```bash
 # Lint de tests incluidos (no solo src/)
@@ -322,11 +322,13 @@ pnpm biome check apps/worker/src/**/*.test.ts apps/web/src/**/*.test.tsx apps/we
 | `useTailwindShorthandClasses` (nursery) | CSS (Tailwind v4) | Sugiere clases Tailwind mÃ¡s cortas â `w-4 h-4` â `size-4`. Relevante para tests que renderizan componentes [PR#10312](https://github.com/biomejs/biome/pull/10312) |
 | `noUnsafeTypeAssertion` (nursery) | TypeScript | Desaconjeta type assertions `as` en tests (permite `as const`). Ãtil para tests con fixtures tipados [PR#11221](https://github.com/biomejs/biome/pull/11221) |
 | `useExpect` (Nursery) | TypeScript | Reconoce `expect.element()` de Vitest Browser Mode [PR#11333](https://github.com/biomejs/biome/pull/11333) |
+| `noMisplacedAssertion` | TypeScript | Reconoce `@fast-check/vitest`'s `test.prop(...)` como test function — formato `test.prop([...])("name", fn)` ya no triggerea falso positive. Tambien aplica layout de breakable args (como `test.each`) [PR#11492](https://github.com/biomejs/biome/pull/11492) |
+| `noFloatingPromises` (fix) | TypeScript | Fix para modulos ciclicos — ahora detecta Promise chains no manejadas en import cycles [PR#11555](https://github.com/biomejs/biome/pull/11555) |
 | `useImportType` | TypeScript | Forzar `import type` para imports de solo-tipos en tests (mejor tree-shaking) |
 | `noUnusedImports` | TypeScript | Limpia imports de mocks/fakers que ya no se usan |
 | `useConsistentArrayType` | TypeScript | Consistencia en tipo de array en test fixtures |
 
-**Performance**: Biome latest incluye ~7% improvement en formatter performance [PR#11045](https://github.com/biomejs/biome/pull/11045) + test linting rules performance boost (noSkippedTests, noExportsInTest, useTestHooksInOrder, etc.) [PR#11441](https://github.com/biomejs/biome/pull/11441). Para suites grandes de tests (CryptoDuels worker ~200 tests), estas mejoras se acumulan en CI. Para suites grandes de tests (CryptoDuels worker ~200 tests), esta mejora se acumula en CI.
+**Performance**: Biome 2.5.12 incluye test linting rules performance boost (noSkippedTests, noExportsInTest, useTestHooksInOrder, etc.) [PR#11441](https://github.com/biomejs/biome/pull/11441) + type inference optimization evitando resolucion de miembros no usados [PR#11345](https://github.com/biomejs/biome/pull/11345). Para suites grandes de tests (CryptoDuels worker ~200 tests), estas mejoras se acumulan en CI.
 
 **Pre-commit gate**: Biome lint DEBE pasar antes de `pnpm vitest run`. Si el linter falla con `--changed --staged`, el test no se ejecuta. Dos razones:
 1. Code review del test (los tests tambiÃ©n son producciÃ³n)

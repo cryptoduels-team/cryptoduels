@@ -1,7 +1,7 @@
 ---
 name: qa-visual
 description: Visual QA testing — agent-browser smoke checks + Playwright visual regression (toHaveScreenshot) for critical UI paths, with PPR/Cache Components awareness
-version: 2.2.1
+version: 2.3.0
 trigger: "cuando hagas QA visual, smoke testing, visual regression, o verificacion de UI antes de ship"
 scope: frontend
 auto_invoke:
@@ -29,13 +29,14 @@ cross-references:
   - next-cache-components
 ---
 
-> Verificado: 2026-08-31. agent-browser 0.34.0 (npm). Playwright 1.62.1 (latest stable, 2026-07-30 — bugfix sobre 1.62.0: #41985 accessibility snapshot conserva el button name con texto en spans anidados + aria-hidden SVG, #42013 los elementos accionables de tipo imagen ya se presentan en el snapshot; fuente https://github.com/microsoft/playwright/releases/tag/v1.62.1). `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.59: screencast API (`page.screencast()`) — video recording para debug de visual test failures en CI. v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()` (wait until element function returns truthy), AbortSignal cancel operations, isolated retries (`retryStrategy: 'isolated'`), WebP screenshots (lossy/lossless), Playwright MCP + CLI bundleados (`npx playwright mcp` / `npx playwright cli`), clipboard isolation en headless, nuevo modelo de component testing con `fixtures.mount()`, `Reporter.preprocess()` (marcar tests como skipped desde reporter). Docker baselines: `mcr.microsoft.com/playwright:v1.62.1-jammy`.
-> agent-browser 0.33.1+: default idle timeout 1h (`AGENT_BROWSER_IDLE_TIMEOUT_MS=0` para desactivar), tab recovery para Memory Saver-discarded tabs. 0.33.2+: stream quality configurable (`AGENT_BROWSER_STREAM_QUALITY`), latest-wins frame delivery, click latency fix. 0.34.0+: `--pin-tab` session-to-tab binding para sesiones compartidas, parallel sessions tab hijacking fix.
+> Verificado: 2026-09-08. Playwright 1.63.0 (2026-09-04 — fuente https://github.com/microsoft/playwright/releases/tag/v1.63.0): traces con `snapshots: { dom: true, aria: true, screen: true }` para display Aria mode (action screenshot lado a lado con aria snapshot); `locator.ariaSnapshotJSON()` (JSON en vez de YAML); `test.step()` con `subtitle`/`params` estructurados; reporter Perfetto; HTML report waterfall de duracion (steps muestran timing); test locks para parallel execution; `locator.visible()`; locate across frames (util para modal Tanto en iframe); storage state `opfs`; evento `dialogclosed`. Docker baselines: `mcr.microsoft.com/playwright:v1.63.0-jammy`.
+> **Breaking (1.63.0)**: Ubuntu 20.04 (Jammy) no longer supported; `@playwright/experimental-ct-*` packages sunset (no actualizan). No afecta a CryptoDuels (CI usa Jammy Docker image, sin CT packages).
+> agent-browser 0.37.0 (2026-09-08 — fuente https://github.com/vercel-labs/agent-browser/releases): grabacion de video 30fps (`record start/restart`, `--fps 1-60`, WebM/MP4) — receipt de video para evidencia QA mejor que screenshots; WebMCP availability output; herencia de session setup en nuevas tabs (headers, credentials, UA, locale, timezone, color scheme, init scripts). v0.35.2: hardening de origin validation del dashboard (DNS rebinding defense, HTTPS allowlist con token auth). v0.36.0: WebMCP experimental (`--no-webmcp` para opt-out).
+> `toHaveScreenshot` built-in desde v1.27. A partir de v1.27: WebP snapshots — `.webp` extension automaticamente detectada. A partir de v1.57: `page.accessibility` eliminado — usar `@axe-core/playwright` o `agent-browser a11y`. v1.59: screencast API (`page.screencast()`). v1.61: `browserContext.credentials` (WebAuthn passkeys), `page.localStorage`/`page.sessionStorage`, `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`). v1.62: `locator.waitForFunction()`, AbortSignal, isolated retries, WebP (lossy/lossless), Playwright MCP + CLI, clipboard isolation, `fixtures.mount()`, `Reporter.preprocess()`.
 > Argos CI open-source, LostPixel como alternativa self-hosted. Chromatic requiere Storybook ($149/mo Pro).
 > Percy (BrowserStack): free tier 5k screenshots/month, AI visual diff.
-> WCAG 2.2 axe-core 4.13.0 (bundleada en @axe-core/playwright ^4.13.0, 2026-08-11) automatiza solo una parte de los checks; el resto exige verificacion manual. No hay porcentaje de cobertura publicado para 4.13.0, y sus release notes cierran falsos positivos, asi que no se asume cobertura total ni 0 falsos positivos. Fuentes: https://github.com/dequelabs/axe-core-npm/releases/tag/v4.13.0, https://github.com/dequelabs/axe-core/releases/tag/v4.13.0.
+> WCAG 2.2 axe-core 4.13.0 (bundleada en @axe-core/playwright ^4.13.0, 2026-08-11) — no se asume cobertura total. Fuentes: https://github.com/dequelabs/axe-core-npm/releases/tag/v4.13.0.
 > Chrome CDP `Page.captureScreenshot` con `captureBeyondViewport` — no hardcodear a `true` (gotcha 2026-01).
-> agent-browser 0.33.2: patch release, bug fixes for accessibility snapshot (button name detection with nested spans + aria-hidden SVG, #41985 in Playwright 1.62.1). Use 0.33.2 or later for best a11y tree accuracy.
 
 # QA Visual
 
@@ -68,7 +69,7 @@ Two-track visual QA system for CryptoDuels:
 ### Prerequisites
 
 - Dev server running (do NOT auto-start — verify with user)
-- `agent-browser` CLI available (>= 0.34.0; `pnpm add -g agent-browser`, NEVER `npm i -g`)
+- `agent-browser` CLI available (>= 0.37.0; `pnpm add -g agent-browser`, NEVER `npm i -g`)
 - Chrome running on CDP 9222 (user preference, see `feedback_use_agent_browser`)
 - For Web3 checks: app must have mock/demo mode (wallet extensions cannot be automated)
 - Optional: `agent-browser doctor` for one-shot env diagnostic
@@ -90,19 +91,22 @@ Two-track visual QA system for CryptoDuels:
 6. Detect framework (Next.js 16.2, React 19)
 7. Note: record baseline state for comparison
 
-### Key commands (agent-browser >= 0.33.2)
+### Key commands (agent-browser >= 0.37.0)
 
 | Command | Use |
 |---------|-----|
 | `agent-browser snapshot` | Compact a11y tree with `@eN` refs |
 | `agent-browser snapshot -C` | Include cursor-interactive (divs with onclick) |
 | `agent-browser screenshot --annotate` | Screenshot + cached refs for clicks |
+| `agent-browser record start` | Start video recording (30fps WebM/MP4) |
+| `agent-browser record stop` | Stop recording, output file path |
+| `agent-browser --fps 1-60` | Custom video frame rate (default 30) |
 | `agent-browser doctor` | One-shot diagnostic (env, Chrome, daemons, providers) |
 | `agent-browser dashboard` | Embedded dashboard (port 4848 by default) |
 | `agent-browser tab new --label lobby` | Tab with memorable label (interchangeable with `t1`, `t2`) |
 | `agent-browser --content-boundaries` | Output delimiters (prompt injection defense) |
 | `agent-browser --allowed-domains *.cryptoduels.team` | Domain allowlist (CryptoDuels mainnet/testnet) |
-| `agent-browser a11y [url]` | Native WCAG 2.2 accessibility audit with axe-core (since 0.33.0) |
+| `agent-browser a11y [url]` | Native WCAG 2.2 accessibility audit with axe-core |
 
 ### Phase 3: Explore (per page)
 
@@ -408,6 +412,79 @@ await expect(page.locator('#game-visual')).toHaveScreenshot('game-visual.webp', 
 });
 ```
 
+### Aria + Screen trace snapshots (v1.63+)
+
+Playwright 1.63.0 adds `screen` snapshot mode alongside `aria` — capture both DOM structure and visual screenshot in traces. Useful for debugging visual test failures:
+
+```ts
+// playwright.config.ts
+export default defineConfig({
+  use: {
+    trace: {
+      snapshots: {
+        dom: true,
+        aria: true,
+        screen: true,   // NEW: captures action screenshot alongside aria snapshot
+      },
+    },
+  },
+});
+```
+
+In the Playwright HTML report, switch to "Display Aria mode" to see the action screenshot side by side with the aria snapshot — faster triage of why a visual assertion failed.
+
+### locator.ariaSnapshotJSON() (v1.63+)
+
+Returns aria snapshot as JSON instead of YAML — useful for programmatic comparison:
+
+```ts
+const snapshot = await page.locator('#lobby').ariaSnapshotJSON();
+// snapshot is a structured object, not a YAML string
+// Useful for custom assertion logic comparing specific ARIA properties
+```
+
+### Cross-frame locate (v1.63+)
+
+Locate elements across frames — critical for CryptoDuels when Tanto Widget renders in an iframe:
+
+```ts
+// Locate button inside Tanto Widget iframe modal
+const connectBtn = page.getByRole('button', { name: 'Connect' });
+// Playwright 1.63+ automatically traverses frames
+await expect(connectBtn).toBeVisible();
+```
+
+### HTML report waterfall timing (v1.63+)
+
+Playwright HTML report now shows duration waterfall for steps — visualize which step took longest:
+
+```ts
+await test.step('Verify duel screen renders', async (step) => {
+  await step.attach('params', { body: JSON.stringify({ viewport: 'mobile' }) });
+  await expect(page.locator('#duel-screen')).toBeVisible();
+  await expect(page.locator('#duel-screen')).toHaveScreenshot('duel-idle.webp', {
+    animations: 'disabled',
+  });
+});
+```
+
+### Video recording via agent-browser (v0.37.0+)
+
+agent-browser 0.37.0 adds native video recording — capture QA evidence as video instead of screenshots:
+
+```bash
+# Start recording before your QA session
+agent-browser record start --fps 30
+
+# ... perform QA checks ...
+
+# Stop recording — outputs file path
+agent-browser record stop
+# → /tmp/agent-browser-recording-2026-09-08.webm
+```
+
+Video receipts are more reliable than screenshots for proving UI behavior during QA — they capture transitions, animations, and interactions that static screenshots miss. Use `--fps 15` for lighter recordings or `--fps 60` for smooth animation capture.
+
 ### Font rendering consistency (CI)
 
 Font rendering is OS-level, not specced — the same font renders differently on Linux CI vs Windows/macOS locally. This is the #1 source of false positives in visual regression.
@@ -416,7 +493,7 @@ Font rendering is OS-level, not specced — the same font renders differently on
 
 1. **Docker (gold standard)** — generate and run baselines in the same Playwright Docker image. Zero font drift.
     ```bash
-    docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.62.1-jammy \
+    docker run --rm -v $(pwd):/work -w /work mcr.microsoft.com/playwright:v1.63.0-jammy \
       npx playwright test --update-snapshots
     ```
 
@@ -551,6 +628,8 @@ Issues: {count} ({count} auto-fixed)
 
 ### Gotchas 2026
 
+- **Ubuntu 20.04 EOL (PW 1.63.0)**: Playwright 1.63.0 drops Ubuntu 20.04 support. CI must use Jammy (22.04) or later. Docker baseline image: `mcr.microsoft.com/playwright:v1.63.0-jammy`. CryptoDuels CI already uses Jammy — no action needed.
+- **CT packages sunset (PW 1.63.0)**: `@playwright/experimental-ct-*` packages no longer updated. CryptoDuels does not use component testing packages — no impact.
 - **Chrome CDP `Page.captureScreenshot`**: flag `captureBeyondViewport` must NOT be hardcoded to `true` — without this, viewport-only screenshots capture the entire page. agent-browser >= 0.26.0 handles it correctly, but if using raw CDP, adjust based on `fullPage` flag (known issue January 2026).
 - **Annotated screenshots cache refs**: `@eN` refs are only valid until the next snapshot/screenshot. If the page changes (HMR, navigate, click), refresh before interacting.
 - **Font rendering on CI**: OS-level, not specced. Linux CI vs Windows/macOS local WILL produce pixel differences. Docker is the only reliable fix; `maxDiffPixelRatio: 0.01` is the fallback.
@@ -563,6 +642,8 @@ Issues: {count} ({count} auto-fixed)
 - **AbortSignal on assertions**: `toHaveScreenshot({ signal })` or `toBeVisible({ signal })` for timeout guards — does NOT disable the default timeout; pass `timeout: 0` to disable it.
 - **Clipboard isolation in headless** (v1.62+): clipboard is isolated from the OS in headless mode — tests using `navigator.clipboard` no longer read/overwrite the host machine's clipboard. No action needed, but be aware if copying clipboard-dependent code.
 - **Component testing model** (v1.62+): Playwright moved component testing to a stories/galleries model with `fixtures.mount()` — not directly relevant to visual QA but worth knowing if CryptoDuels ever adopts Playwright component tests.
+- **agent-browser video recording** (v0.37.0): `record start/stop` outputs WebM by default. Use `--fps 15` for lightweight QA evidence, `--fps 60` for smooth animation capture. Video files are large — clean up after QA sessions.
+- **Cross-frame locate** (PW 1.63+): when Tanto Widget renders in an iframe, Playwright 1.63+ automatically traverses frames for `getByRole`/`getByText` — no manual `frameLocator()` needed for standard interactions.
 
 ---
 

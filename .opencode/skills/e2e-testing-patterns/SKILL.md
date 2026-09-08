@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # E2E Testing Patterns (Playwright)
 
-> Proyecto usa `@playwright/test 1.62.1`. Verificado: 2026-08-04. Ultima estable: **v1.62.1** (2026-07-30). **v1.62.1**: Bug fixes — `tsconfig "extends"` bare specifier resolution (regresion fatal), directory-form project references, accessibility snapshot drops button name with nested aria-hidden SVG span, `page.evaluate()` branded primitive type-checking, image-type actionable elements in snapshots. **v1.62.0**: AbortSignal en operaciones/web-first assertions, WebP screenshots (`.webp` extension), `Reporter.preprocess()`, `testConfig.retryStrategy: 'isolated'`, `locator.waitForFunction()`, `apiResponse.timing()`, `credentials` en storage state, `scroll` option en acciones, `mergeFiles` reporter, `playwright-cli`, Playwright MCP bundleado (`npx playwright mcp`), **component testing estable** con stories/galería (reemplaza `@playwright/experimental-ct-*`). **v1.61.0**: WebAuthn passkeys, WebStorage API (`page.localStorage`/`page.sessionStorage`), `apiResponse.securityDetails()`/`serverAddr()`, video modes, `fullConfig.argv`, `fullConfig.failOnFlakyTests`, `testInfo.errors` AggregateError, `-G` shorthand, HAR+trace WS requests. **BREAKING v1.60**: `Locator.ariaRef()`, `handle` en `exposeBinding()`, `logger` en `connect()`, `videosPath`/`videoSize`. v1.60: `tracing.startHar()`/`stopHar()`, `locator.drop()`, `test.abort()`, ARIA `boxes`, `--test-list`. Direccion 2026: agentic workflows + AI-powered failure classification.
+> Proyecto usa `@playwright/test 1.63.0`. Verificado: 2026-09-08. Ultima estable: **v1.63.0** (2026-09-04). **v1.63.0**: Test locks (`lock` option en `test()`/`test.describe()` — tests con mismo lock name nunca corren concurrentes cross-file/worker/project; reemplaza aislamiento complejo de workers para MockVRFCoordinator). Locate across frames sin selector (`page.frameLocator().getByRole('button')` — para Tanto Widget iframe modal). `locator.visible()` — replacement recomendado de `:visible` CSS. Step params/subtitle (`test.step('Login', async () => {}, { subtitle: 'as admin', params: { user: 'admin' } })` — structured data en trace viewer y HTML report). Aria + screen snapshots en traces (`trace: { snapshots: { dom: true, aria: true, screen: true } }` + `locator.ariaSnapshotJSON()`). `dialogclosed` event (`page.on('dialogclosed')` — para wallet dialogs). Perfetto reporter (Trace Event Format para `ui.perfetto.dev`). `opfs` en storage state. `httpCredentials` acepta array. `testOptions.reducedMotion/forcedColors/contrast`. `--add-reporter` (append sin reemplazar). `omitTags` para reporters. `npx playwright install --no-remove`. `npx playwright codegen --http-credentials`. HTML report duration waterfall. **BREAKING**: Ubuntu 20.04 eliminado; `@playwright/experimental-ct-*` packages deprecados (migrar a stories model de v1.62). Linux arm64 usa Chrome for Testing. **v1.62.1**: Bug fixes — `tsconfig "extends"` bare specifier, directory-form project references, accessibility snapshot button name fix, `page.evaluate()` branded type-checking. **v1.62.0**: AbortSignal, WebP screenshots, `Reporter.preprocess()`, `retryStrategy: 'isolated'`, `locator.waitForFunction()`, `apiResponse.timing()`, `credentials` en storage state, `scroll` option, `mergeFiles` reporter, `playwright-cli`, Playwright MCP bundleado, **component testing estable** (stories/galería). **v1.61.0**: WebAuthn passkeys, WebStorage API, `apiResponse.securityDetails()`/`serverAddr()`, video modes, `fullConfig.argv`, `testInfo.errors` AggregateError, `-G` shorthand, HAR+trace WS requests. **BREAKING v1.60**: `Locator.ariaRef()`, `handle` en `exposeBinding()`, `logger` en `connect()`, `videosPath`/`videoSize`. v1.60: `tracing.startHar()`/`stopHar()`, `locator.drop()`, `test.abort()`, ARIA `boxes`, `--test-list`. Direccion 2026: agentic workflows + AI-powered failure classification.
 
 Build reliable, fast, and maintainable end-to-end test suites with Playwright that provide confidence to ship code quickly and catch regressions before users do.
 
@@ -74,6 +74,8 @@ export default defineConfig({
   use: {
     baseURL: process.env.PLAYWRIGHT_TEST_BASE_URL || 'http://localhost:3000',
     trace: 'on-first-retry',
+    // v1.63: para duel-lifecycle, usar aria+screen snapshots en traces
+    // trace: { mode: 'on-first-retry', snapshots: { dom: true, aria: true, screen: true } },
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
   },
@@ -122,6 +124,35 @@ await page.getByRole('option', { name: 'Pyme' }).click();
 // OK - test IDs when no semantic alternative exists
 await page.getByTestId('consumption-chart').isVisible();
 ```
+
+### v1.63: Locate across frames
+
+`page.frameLocator()` sin selector busca en cualquier frame del subtree — ideal para Tanto Widget iframe modal:
+
+```typescript
+// BAD — need to locate the iframe first
+const iframe = page.frameLocator('iframe[src*="tanto"]');
+await iframe.getByRole('button', { name: 'Approve' }).click();
+
+// GOOD — v1.63: searches any frame automatically
+await page.frameLocator().getByRole('button', { name: 'Approve' }).click();
+```
+
+**CryptoDuels**: Tanto Widget renderiza en iframe — `page.frameLocator()` sin selector localiza el botón de approve USDC sin conocer el src exacto. Si matchea en múltiples frames, Playwright lanza error (single-frame resolution).
+
+### v1.63: locator.visible()
+
+`locator.visible()` retorna un locator que matchea solo elementos visibles — reemplaza `:visible` CSS:
+
+```typescript
+// BAD — CSS pseudo-class (deprecated en Playwright)
+await page.locator('button:visible').click();
+
+// GOOD — v1.63: explicit visibility filter
+await page.locator('button').visible().click();
+```
+
+**CryptoDuels**: Para duel result animation donde Framer Motion AnimatePresence oculta/muestra elementos — usar `locator.visible()` para filtrar solo los visibles durante la transición.
 
 ## Web-First Assertions
 
@@ -245,6 +276,23 @@ expect(results.violations).toEqual([]);
 
 Use `test.step` for complex multi-step flows — better HTML report output and failure localization. See full duel lifecycle test below for real-world usage.
 
+### v1.63: Step params and subtitles
+
+`test.step()` acepta `subtitle` y `params` para datos estructurados — aparecen en trace viewer y HTML report:
+
+```typescript
+// CryptoDuels — duel lifecycle con params estructurados
+await test.step('Deposit USDC', async () => {
+  await playerA.wallet.deposit('10.00');
+}, { subtitle: 'Player A', params: { tier: '1 USDC', token: 'USDC' } });
+
+await test.step('VRF resolution', async () => {
+  await duelA.waitForResult();
+}, { subtitle: `seed: ${mockSeed}`, params: { mockVrf: true, timeout: '5s' } });
+```
+
+Reporters reciben `testStep.subtitle` y `testStep.params`. Playwright API steps reportan locator y arguments automáticamente. Ambos se renderizan junto al step title en trace viewer y HTML report.
+
 ## Debugging
 
 ```bash
@@ -267,15 +315,18 @@ page.on('response', (res) => console.log('<<', res.status(), res.url()));
 ## Best Practices Checklist
 
 - Semantic locators: `getByRole` > `getByLabel` > `getByText` > `getByTestId` — nunca CSS crudo
+- **v1.63**: `locator.visible()` en lugar de `:visible` CSS — filter explícito de visibilidad
+- **v1.63**: `page.frameLocator()` sin selector para Tanto Widget iframe — no hardcodear src
 - Web-first assertions (`expect(locator).toBeVisible()`) — auto-retry, eliminan flakiness
 - Page Object Model: cada página como clase; los tests solo llaman métodos de alto nivel
 - Tests independientes: no shared state; cada fixture crea y destruye sus propios datos
 - Sin `waitForTimeout()` fijo: usar `expect()` con timeout o `waitForResponse`
-- `test.step()` en flujos multi-paso: mejor output en HTML report y mejor localización de fallos
+- **v1.63**: `test.step()` con `subtitle`/`params` en flujos multi-paso — structured data en HTML report
+- **v1.63**: `lock` en tests con shared resource (MockVRFCoordinator) — nunca correr concurrente
 - `page.route()` para APIs externas y RPC on-chain — **siempre fallback `route.continue()`**
 - CI: `retries: 2`, `test.slow()` en lifecycle tests (30-60s legítimos), `forbidOnly: true`
 
-## Changelog por Version (v1.49–v1.59)
+## Changelog por Version (v1.49–v1.63)
 
 | Version | Fecha | Highlights |
 |---------|-------|------------|
@@ -290,6 +341,7 @@ page.on('response', (res) => console.log('<<', res.status(), res.url()));
 | v1.61 | Jun 2026 | WebAuthn passkeys (`browserContext.credentials`), WebStorage API (`page.localStorage`/`page.sessionStorage`), `apiResponse.securityDetails()`/`serverAddr()`, video modes (`on-all-retries`, `retain-on-first-failure`), `fullConfig.argv`, `fullConfig.failOnFlakyTests`, `testInfo.errors`, `-G` shorthand, HAR+trace WS requests. v1.61.1: Bug fixes (Expect.Extend, trace WS, Node 22.15+, pnpm ESM) |
 | v1.62 | Jul 2026 | AbortSignal en operaciones/asseriones, WebP screenshots (`.webp` extension), `Reporter.preprocess()`, `testConfig.retryStrategy: 'isolated'`, `locator.waitForFunction()`, `apiResponse.timing()`, `credentials` en storage state, `scroll` option, `mergeFiles` reporter, `playwright-cli`, component testing estable con stories/galería |
 | v1.62.1 | Jul 2026 | tsconfig "extends" bare specifier resolution fix, directory-form project references fix, accessibility snapshot button name fix, `page.evaluate()` branded type-checking fix, image-type actionable elements in snapshots |
+| v1.63 | Sep 2026 | **Test locks** (`lock` en test/describe — cross-file parallelism control), **locate across frames** (sin selector), **`locator.visible()`** (reemplaza `:visible`), **step params/subtitle** (structured data en reports), **aria+screen snapshots** en traces, **`dialogclosed`** event, **Perfetto reporter**, `opfs` storage state, `httpCredentials` array, `testOptions.reducedMotion/forcedColors/contrast`, `--add-reporter`, `omitTags`, HTML report waterfall. **BREAKING**: Ubuntu 20.04 eliminado, `@playwright/experimental-ct-*` deprecado, Linux arm64 Chrome for Testing |
 
 ```typescript
 // v1.54+ — page.route() glob breaking change
@@ -367,6 +419,26 @@ const storageState = await context.storageState({ credentials: [] });
 - **`scroll` option** — `scroll: 'none'` en acciones para Skip auto-scroll-into-view de Playwright.
 - **`credentials` en storage state** — persistir WebAuthn passkeys entre contextos (para tests de Waypoint/SIWE flow).
 - **`mergeFiles` reporter option** — grupo de archivos en HTML report desde config: `reporter: [['html', { mergeFiles: true }]]`.
+
+### v1.63 highlights aplicables a CryptoDuels
+
+- **Test locks** — `test('...', { lock: 'mock-vrf' }, ...)` impide que tests que acceden al mismo MockVRFCoordinator corran concurrentemente. Reemplaza la complejidad de configurar `workers: 1` o `test.describe.serial()` para duel-lifecycle. Un test puede holding múltiples locks; `test.describe()` acepta `lock` para todo el grupo. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.63.0
+- **Cross-frame locate** — `page.frameLocator().getByRole('button')` localiza en cualquier frame sin selector. Para Tanto Widget iframe modal: approve USDC sin conocer el `src` exacto del iframe. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.63.0
+- **`locator.visible()`** — reemplaza `:visible` CSS pseudo-class. Para Framer Motion AnimatePresence transitions donde elementos se ocultan/muestran. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.63.0
+- **Step params/subtitle** — `test.step('Login', async () => {}, { subtitle: 'as admin', params: { user: 'admin' } })`. Datos estructurados en HTML report y trace viewer — ideal para documentar tier, seed VRF, player ID en duel lifecycle. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.63.0
+- **Aria + screen snapshots en traces** — `trace: { snapshots: { dom: true, aria: true, screen: true } }` + `locator.ariaSnapshotJSON()`. Display Aria mode en trace viewer muestra screenshot lado a lado con aria snapshot. Para debugging de a11y en wallet flows. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.63.0
+- **`dialogclosed` event** — `page.on('dialogclosed')` se emite cuando un dialog JS es aceptado, dismissado o cerrado. Para wallet confirmation dialogs. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.63.0
+- **Perfetto reporter** — `reporter: [['perfetto']]` escribe Trace Event Format para `ui.perfetto.dev` o `chrome://tracing`. Timeline con lane por worker — útil para diagnosticar duel-lifecycle latency (VRF mock timing, WS round-trips). Fuente: https://github.com/microsoft/playwright/releases/tag/v1.63.0
+- **HTML report waterfall** — duration waterfall junto a test steps en HTML report. Para identificar que fase del duel lifecycle es más lenta. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.63.0
+- **`opfs` storage state** — `context.storageState({ opfs: true })` persiste origin private file system. Para tests que necesitan persistir datos de cache offline entre contextos. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.63.0
+- **`testOptions.reducedMotion/forcedColors/contrast`** — configure globalmente en `playwright.config.ts` para testing de accesibilidad. CryptoDuels: `reducedMotion: 'reduce'` para validar que duel animations respetan `prefers-reduced-motion`. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.63.0
+- **`--add-reporter`** — append reporter sin reemplazar los configurados. CI: `npx playwright test --add-reporter=perfetto` para agregar trace temporal sin modificar config. Fuente: https://github.com/microsoft/playwright/releases/tag/v1.63.0
+
+### v1.63 breaking changes
+
+- **Ubuntu 20.04 eliminado** — CI pipelines deben usar Ubuntu 22.04+.
+- **`@playwright/experimental-ct-*` deprecado** — migrar a stories model de v1.62 (ya cubierto arriba).
+- **Linux arm64 Chrome for Testing** — misma build de Chromium que otras plataformas.
 
 ## Component Testing (v1.62 estable)
 
@@ -549,12 +621,13 @@ import { DuelPage } from './pages/DuelPage';
 import { assertDuelWSProtocol } from './helpers/ws-interceptor';
 
 test('full duel lifecycle: deposit -> queue -> match -> VRF -> result -> balance',
+  { lock: 'mock-vrf' },  // v1.63: prevents concurrent access to MockVRFCoordinator
   async ({ playerA, playerB }) => {
     // 1. Both deposit USDC
     await test.step('Deposit USDC', async () => {
       await Promise.all([playerA.wallet.deposit('10.00'), playerB.wallet.deposit('10.00')]);
       await Promise.all([playerA.wallet.expectBalance('10.00'), playerB.wallet.expectBalance('10.00')]);
-    });
+    }, { subtitle: 'Both players', params: { amount: '10.00', token: 'USDC' } });  // v1.63: structured data
 
     const duelA = new DuelPage(playerA.page);
     const duelB = new DuelPage(playerB.page);
@@ -564,7 +637,7 @@ test('full duel lifecycle: deposit -> queue -> match -> VRF -> result -> balance
       for (const d of [duelA, duelB]) { await d.selectGame('Cara o cruz'); await d.selectTier('1 USDC'); }
       await Promise.all([duelA.joinQueue(), duelB.joinQueue()]);
       await Promise.all([duelA.waitForMatch(), duelB.waitForMatch()]);
-    });
+    }, { subtitle: 'Cara o cruz / 1 USDC', params: { game: 'coinflip', tier: '1000000' } });  // v1.63
 
     // 3. VRF resolution + result animation
     await test.step('VRF resolution and result', async () => {
@@ -572,13 +645,13 @@ test('full duel lifecycle: deposit -> queue -> match -> VRF -> result -> balance
       const results = await Promise.all([duelA.getResult(), duelB.getResult()]);
       expect(results).toContainEqual(expect.stringMatching(/ganaste/i));
       expect(results).toContainEqual(expect.stringMatching(/perdiste/i));
-    });
+    }, { subtitle: 'MockVRFCoordinator', params: { mockVrf: true } });  // v1.63
 
     // 4. Balance verification (winner ~+0.96, loser -1, total = 20 - 0.04 fee)
     await test.step('Balance verification', async () => {
       const [balA, balB] = await Promise.all([playerA.wallet.getBalance(), playerB.wallet.getBalance()]);
       expect(parseFloat(balA) + parseFloat(balB)).toBeCloseTo(20 - 0.04, 2);
-    });
+    }, { subtitle: 'Fee invariant check', params: { expectedTotal: '19.96' } });  // v1.63
 
     // 5. WS protocol correctness
     await test.step('WebSocket protocol', async () => {
@@ -648,6 +721,7 @@ See `references/duel-lifecycle-e2e.md` for full `interceptWebSocket()` and `asse
 | `waitForTimeout(6000)` for VRF | Flaky — VRF timing varies | `expect(resultAnimation).toBeVisible({ timeout: 20_000 })` |
 | Asserting exact balance amounts | Fee calculation may change | `toBeCloseTo()` with tolerance, or check relative change |
 | Intercepting WS after page load | Misses the initial connection messages | `interceptWebSocket(page)` BEFORE `page.goto()` |
+| **v1.63**: Multiple tests sharing MockVRFCoordinator without lock | Concurrent access corrupts VRF state | `test('...', { lock: 'mock-vrf' }, ...)` en todos los tests que lo usen |
 
 
 ## Wallet E2E & Accesibilidad (CryptoDuels)
@@ -655,12 +729,30 @@ See `references/duel-lifecycle-e2e.md` for full `interceptWebSocket()` and `asse
 > Patrones de wallet mock (Tanto Widget custom provider via `page.addInitScript`, Synpress vs wallet-mock tabla, iOS Safari `min-h-[100dvh]` webkit check, reduced motion `page.emulateMedia`): `references/anti-flaky-patterns-2026.md § Wallet E2E`
 > **NOTA FP**: El callback `use` de Playwright fixtures NO es el hook `use()` de React 19 — son conceptos distintos. Ver `react-doctor` skill si hay confusión.
 
+### v1.63: dialogclosed event para wallet dialogs
+
+```typescript
+// Escuchar cuando un dialog de wallet es cerrado (approve/reject)
+page.on('dialogclosed', (dialog) => {
+  // dialog.type() = 'confirm' | 'alert' | 'prompt' | 'beforeunload'
+  // dialog.message() = texto del dialog
+  // dialog.defaultValue() = valor por defecto (solo prompt)
+  console.log(`Wallet dialog closed: ${dialog.type()} - ${dialog.message()}`);
+});
+
+// CryptoDuels: Tanto Widget abre dialog para approve USDC
+// Usar dialogclosed para detectar cuando el user cierra sin approbar
+await page.getByRole('button', { name: 'Approve' }).click();
+await expect(page.getByText('Depósito confirmado')).toBeVisible({ timeout: 30_000 });
+```
+
 ## Anti-Flaky Patterns 2026 (resumen)
 
 > Detalle completo + ejemplos de CryptoDuels (mock RPC viem, screencast con overlays, browser.bind, HAR, wallet mocks, iOS Safari): `references/anti-flaky-patterns-2026.md`
 
 | Patron 2026 | Por que importa | One-liner |
 |-------------|-----------------|-----------|
+| **v1.63 Test locks** | MockVRFCoordinator es shared resource — 2 tests concurrently lo rompen | `test('duel A', { lock: 'mock-vrf' }, async () => {...})` |
 | Regla del 5-10 | Test que pasa 1 vez NO es estable | `npx playwright test x.spec.ts --repeat-each=10 --max-failures=1` |
 | `trace: 'on-first-retry'` (solo duel-lifecycle) | `on-all-retries` solo recomendado en `duel-lifecycle.spec.ts` y `withdraw.spec.ts` (VRF + on-chain reads). Resto: `on-first-retry` para reducir storage CI |
 | Fixtures JSON versionados | Mock + codigo en el mismo PR cuando cambia API | Externos al test, NO inline |
@@ -687,3 +779,4 @@ See `references/duel-lifecycle-e2e.md` for full `interceptWebSocket()` and `asse
 7. **WebP screenshots** — usar `.webp` como extension del nombre en `toHaveScreenshot()` para reducir CI storage. Misma API, 40-60% menos disk. `page.screenshot()` acepta `type: 'webp'` con calidad configurable.
 8. **`locator.waitForFunction()`** en lugar de `waitForTimeout()` para Framer Motion animations — esperar paint frame, no delay arbitrario.
 9. **AbortSignal en assertions on-chain** — timeout programatico para wallet modals donde el user puede cerrar. `AbortSignal.timeout(5_000)` permite cancelar mientras sigue retrying. ⚠️ NO deshabilita el timeout por defecto — pasar `timeout: 0` para deshabilitarlo.
+10. **v1.63: Test locks** — todos los tests que acceden a MockVRFCoordinator deben declarar `{ lock: 'mock-vrf' }` para prevenir acceso concurrente. `test.describe()` acepta `lock` para grupos enteros.

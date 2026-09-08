@@ -7,9 +7,9 @@ description: >-
   Hardhat 3 native Solidity tests interop, VRF mock for testing, forge-std v1.16+
   new utilities, cast events subcommand, expectDelegateCall cheatcode, typed FFI outputs.
 trigger: "fuzz, invariant test, forge test, foundry test, property testing, fuzzing solidity, forge-std, expectAndMockCall, fuzz-seed, cast events, expectDelegateCall"
-verified: 2026-08-25
-foundry_version: "1.8.0"
-foundryup_version: "v1.8.0"
+verified: 2026-09-08
+foundry_version: "1.8.1"
+foundryup_version: "v1.8.1"
 forge_std_version: "1.16.2"
 hardhat_version: "3.14.0"
 scope: contracts
@@ -19,7 +19,7 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-08-25** — Foundry 1.8.0 (stable): Osaka hardfork default, random fuzz seed por defecto (BREAKING), compilation fails on unresolved imports (BREAKING), stateless fuzzing paralelo, time-based invariant delays, forge-lint rules. forge-std v1.16.2: Vm interface cheatcodes actualizados, stdJson key syntax clarification, NatSpec additions. Hardhat 3.14.0: `--tolerance` para `--snapshot-check` (v3.13.0), gas snapshot con BigInt (v3.14.0), fuzz counterexamples hex (v3.14.0). Storage hooks estabilizados (PR #16286), `expectDelegateCall` (PR #16192), `forge generate` removed (PR #16242).
+> **Verificado: 2026-09-08** — Foundry 1.8.1 (stable, patch release 2026-08-28): fixes dynamic test linking regression (one-shot pranks), npm remapping auto-detection (scoped deps), lint import resolution, Polygon PoS fork post-Cancun fix, anvil fork endpoint discovery. No breaking changes vs 1.8.0. forge-std v1.16.2: Vm interface cheatcodes actualizados, stdJson key syntax clarification, NatSpec additions. Hardhat 3.14.0: `--tolerance` para `--snapshot-check` (v3.13.0), gas snapshot con BigInt (v3.14.0), fuzz counterexamples hex (v3.14.0). Storage hooks estabilizados (PR #16286), `expectDelegateCall` (PR #16192), `forge generate` removed (PR #16242).
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa — sucesor de Echidna en maintenance mode desde 2026, fuzzer property-based para Solidity),
 > `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
@@ -54,18 +54,33 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 | Área | Novedad | Impacto en CryptoDuels |
 |------|---------|------------------------|
 | **Breaking** | **`--fuzz-seed` aleatorio** (BREAKING) | Tests deterministas fallan si no configuran seed. Ver nota CRITICAL arriba. |
-| **Breaking** | **Compilation fails on unresolved imports** | `foundryup --version v1.8.0` en CI. `copyStorage` y `setArbitraryStorage` marcados como unsafe |
+| **Breaking** | **Compilation fails on unresolved imports** | `foundryup --version v1.8.1` en CI. `copyStorage` y `setArbitraryStorage` marcados como unsafe |
 | **Feature** | **Osaka hardfork default** | Gas model actualizado. VRF mocks pueden necesitar ajuste de gas estimation. |
 | **Feature** | **Time-based invariant fuzzing** | `max_time_delay` y `max_block_delay` config para invariants basados en tiempo |
 | **Feature** | **Stateless parallel fuzzing** | Múltiples fuzzer processes corriendo en parallel — speedup de coverage |
+
+## Foundry v1.8.1 Patch (update 2026-09-08)
+
+> **Fuente**: https://github.com/foundry-rs/foundry/releases/tag/v1.8.1 (2026-08-28). Patch release — no breaking changes vs 1.8.0.
+
+| Área | Novedad | Impacto en CryptoDuels |
+|------|---------|------------------------|
+| **Fix** | **Dynamic test linking: one-shot pranks consumed correctly** (PR #16431) | `vm.prank` + `vm.etch` in one-shot mode now preserves `tx.origin` correctly. Fix for fuzz tests that prank then deploy — regression introduced in 1.8.0. |
+| **Fix** | **npm remapping auto-detection** (PR #16334, #16434) | Scoped npm dependencies that mix nested/hoisted packages no longer shadow siblings. Monorepo with pnpm + npm deps resolves correctly. |
+| **Fix** | **`forge lint` import resolution** (PR #16423) | Lint import resolution works when `--root` points outside process cwd. CI linting in nested contract dirs now works. |
+| **Fix** | **Polygon PoS fork post-Cancun** (PR #16432) | Bor headers without blob gas fields no longer crash Anvil fork. Relevant if forking non-Ethereum L2 testnets. |
+| **Fix** | **Anvil fork endpoint discovery** (PR #16425) | Non-Anvil fork endpoints with vendor-specific rejection codes fall back to standard RPC discovery. Improved Ronin fork compatibility. |
+| **Fix** | **Remove project trust warnings** (PR #16426) | Warnings before loading dotenv or running local Solc/Vyper removed. Cleaner CI output. |
+
+**Action required**: Update `foundryup --version v1.8.1` in CI configs. No code changes needed — all fixes are behind the scenes.
 
 ## Breaking changes post-1.8.0 (update 2026-08-18)
 
 | Área | Novedad | Impacto en CryptoDuels |
 |------|---------|------------------------|
 | **Breaking** | **`forge generate` removed** (PR #16242) | `forge generate` fue deprecated en v1.x y eliminado en nightly 2026-08. Migrar a forge script para generación automática de artefactos. **Nada en CryptoDuels usa esto** — los deploy se hacen via hardhat-deploy. |
-| **Breaking** | **Compilation fails on unresolved imports** (Foundry 1.8.0+) | `foundryup --version foundry-v1.8.0` en CI es obligatorio. Los imports rotos ya no dan warning — son error de compilación. Corre `forge build` frecuentemente para detectar temprano. Ya documentado en anti-patterns row 644. |
-| **Breaking** | **Immutable releases** (PR #14496) | Releases de Foundry ya no se sobreescriben. Pin `foundryup --version foundry-v1.8.0` en CI para determinismo total. Ya documentado en best practice row 100 y anti-pattern row 643. |
+| **Breaking** | **Compilation fails on unresolved imports** (Foundry 1.8.0+) | `foundryup --version foundry-v1.8.1` en CI es obligatorio. Los imports rotos ya no dan warning — son error de compilación. Corre `forge build` frecuentemente para detectar temprano. Ya documentado en anti-patterns row 644. |
+| **Breaking** | **Immutable releases** (PR #14496) | Releases de Foundry ya no se sobreescriben. Pin `foundryup --version foundry-v1.8.1` en CI para determinismo total. Ya documentado en best practice row 100 y anti-pattern row 643. |
 | **Feature** | **Osaka hardfork default** (Foundry 1.8.0) | Gas model actualizado. VRF mocks pueden necesitar ajuste de gas estimation. CryptoDuels usa `evm_version = "prague"` ya documentado row 118. |
 
 ## Nightly post-1.8.0 — Delta verificado 2026-08-18
@@ -104,7 +119,7 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 | Foundry nightly | **`speed up bytecode verification`** (PR #15791) | Bytecode verification mas rapida — no impacta tests directamente |
 | Best practice | **`workers = "auto"`** (PR #15726) — default desde nightly 2026-07-17 | Ya documentado en foundry.toml config. Comportamiento: usa CPU cores automaticamente |
 | Best practice | **`assert_all = true`** default (PR #12587) | Ya documentado. Todas las `invariant_*` evaluadas por run |
-| Best practice | **Pin foundryup releases via immutable** | Usar `foundryup --version foundry-v1.8.0` fijo para determinismo en CI — releases son inmutables (PR #14496, v1.8.0) |
+| Best practice | **Pin foundryup releases via immutable** | Usar `foundryup --version foundry-v1.8.1` fijo para determinismo en CI — releases son inmutables (PR #14496, v1.8.0) |
 | Foundry nightly | **Storage hooks estabilizados** (PR #16286, merged 2026-08-20) | `registerSloadHook`, `registerSstoreHook`, `registerMappingSstoreHook` pasaron de experimental a stable. Crucial para invariant tests que necesitan leer/monitorear storage slots arbitrarios. Ejemplo: verificar accounting invariant leyendo storage del Vault via hook, no via ghost variables. **CryptoDuels**: si tenias invariant tests con storage hooks experimentales, ya no necesitan `unsafe` flag. |
 | Foundry nightly | **`expectDelegateCall(address,bytes)`** (PR #16192, merged 2026-08-14) | Cheatcode para testar calldata ejecutada via `DELEGATECALL`. El tracker de expectations ahora keyea calldata por scheme de llamada (CALL vs DELEGATECALL). **CryptoDuels**: util para tests de UUPS proxy — verificar que `upgradeToAndCall` se ejecuta via delegatecall al implementation. |
 | Foundry nightly | **`forge generate` removed** (PR #16242, merged 2026-08-19) | Breaking: command removed despues de deprecation period. **CryptoDuels**: no aplica (no usamos forge generate), pero si tenias scripts que lo usaban, migrar a templates manuales. |
@@ -115,7 +130,7 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 
 | Área | Novedad | Impacto en CryptoDuels |
 |------|---------|------------------------|
-| **Stable** | **v1.7.1 releases son inmutables** (PR #14496) | Releases ya no se sobreescriben — pin semver para determinismo total. `foundryup --version foundry-v1.8.0` en CI. |
+| **Stable** | **v1.7.1 releases son inmutables** (PR #14496) | Releases ya no se sobreescriben — pin semver para determinismo total. `foundryup --version foundry-v1.8.1` en CI. |
 | **Cheatcode** | **`preserve reverts under expectEmit`** (PR #14619) | Tests de eventos + revert ya no pierden revert data. **Crítico para VRF mock**: si un test usa `expectEmit` + luego revierte, el revert data se preserva. |
 | **Cheatcode** | **`--fuzz-seed` efectivo en `forge coverage`** (PR #14610) | Ahora puedes pin seed en `forge coverage --fuzz-seed` para coverage reproducible. |
 | **Solc** | **Keyword warning fix para 0.8.35** (PR #14615) | La warning de `error` como keyword futura ya no aparece falsamente. Confirmado compatible. |
@@ -133,7 +148,7 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 | Before deploy | `forge test --fuzz-runs 100000` | 100,000 | Exhaustive pre-production sweep |
 | CI daily | `forge test --fuzz-seed $DAILY_SEED --fuzz-runs 50000` | 50,000 | Reproducible daily regression |
 
-Configure in `foundry.toml` (Foundry 1.8.0 — todos los params relevantes):
+Configure in `foundry.toml` (Foundry 1.8.1 — todos los params relevantes):
 
 ```toml
 [profile.default]
@@ -719,7 +734,7 @@ contracts/test/
 | Invariant depth = 15 (default) | Too shallow for complex state transitions | Set depth to 50+ in `foundry.toml` |
 | Conditional logic in invariants | Creates false positives — invariants should be unconditional | Split into separate invariant functions per condition |
 | Bool return in invariant function | forge-std v1.16.2+ warns on bool returns — use `assert*` macros | Replace `InvariantTest.check() returns (bool)` with `invariant_check()` + `assert*` |
-| Not pinning foundryup version | Releases are immutable now — should pin for CI determinismo | `foundryup --version v1.8.0` en CI config |
+| Not pinning foundryup version | Releases are immutable now — should pin for CI determinismo | `foundryup --version v1.8.1` en CI config |
 | Compilation con imports no resueltos | Foundry 1.7+ falla al compilar con imports rotos | Corre `forge build` frecuentemente para detectar imports rotos temprano |
 | Coverage runs without fuzz seed | `forge coverage` sin `--fuzz-seed` = coverage no reproducible en CI | `forge coverage --fuzz-seed $SEED` (Foundry v1.8.0+) |
 | Using `forge generate` | Removed in nightly 2026-08 (PR #16242) — use forge scripts instead | Migrate any `forge generate` usage to forge script for deterministic artifact generation |

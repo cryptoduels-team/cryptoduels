@@ -90,29 +90,29 @@ rules:
   - id: contract-invariant-testing/foundry-version-pin
     type: config
     target: ".github/workflows/*.yml"
-    expect: "foundryup.*--version.*v1\\.7|foundryup.*--version.*nightly"
-    description: "CI must pin foundryup version with --version flag (immutable release model since Foundry v1.7.1)"
+    expect: "foundryup.*--version.*v1\\.8|foundryup.*--version.*nightly"
+    description: "CI must pin foundryup version with --version flag (immutable release model since Foundry v1.0.0)"
     severity: error
 
   - id: contract-invariant-testing/expectemit-preserve-reverts
     type: pattern
     target: "contracts/test/**/*.sol"
     expect: "expectEmit.*emit|emit.*expectEmit|RandomnessFulfilled.*expectEmit"
-    description: "expectEmit + revert patterns are now supported by Foundry v1.7.1+; tests should preserve emit under revert"
+    description: "expectEmit + revert patterns are now supported by Foundry 1.8.1+; tests should preserve emit under revert"
     severity: info
 
   - id: contract-invariant-testing/expectrevert-evm-errors
     type: pattern
     target: "contracts/test/**/*.sol"
     expect: "expectRevert.*selector|expectRevert.*bytes4|expectRevert.*0x"
-    description: "Foundry v1.7.1+ expectRevert now matches EVM errors — tests should use proper selector or raw error bytes"
+    description: "Foundry 1.8.1+ expectRevert now matches EVM errors — tests should use proper selector or raw error bytes"
     severity: info
 
   - id: contract-invariant-testing/no-copystorage-unsafe
     type: anti-pattern
     target: "contracts/test/invariant/**/*.sol"
     expect: "copyStorage|setArbitraryStorage"
-    description: "copyStorage and setArbitraryStorage are marked unsafe in Foundry v1.7.1+ — use explicit ghost variables instead"
+    description: "copyStorage and setArbitraryStorage are marked unsafe in Foundry 1.8.1+ — use explicit ghost variables instead"
     severity: warn
 
   - id: contract-invariant-testing/slither-version
@@ -128,3 +128,17 @@ rules:
     expect: "echidna.*2\\.3\\.3"
     description: "Echidna must be >= 2.3.3 for excludeViewPure, reproducers, and hevm improvements"
     severity: warn
+
+  - id: contract-invariant-testing/forge-reinit
+    type: anti-pattern
+    target: "contracts/foundry.toml"
+    expect: "remappings"
+    description: "After forge-std upgrades, run 'forge reinit' to ensure submodule consistency (Foundry 1.8.1+)"
+    severity: info
+
+  - id: contract-invariant-testing/isolate-mode
+    type: config
+    target: "contracts/foundry.toml"
+    expect: "isolate"
+    description: "Foundry 1.8.0+ uses isolate mode by default — each test runs in isolated EVM context"
+    severity: info
