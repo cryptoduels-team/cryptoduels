@@ -1,4 +1,5 @@
 export {Abi_CryptoDuelsVault as CryptoDuelsVault} from "./CryptoDuelsVault.js"
+export {Abi_CryptoDuelsVaultAdmin as CryptoDuelsVaultAdmin} from "./CryptoDuelsVaultAdmin.js"
 export {Abi_GameResolver as GameResolver} from "./GameResolver.js"
 export {Abi_IGameResolver as IGameResolver} from "./IGameResolver.js"
 export {Abi_CryptoDuelsVaultV2Mock as CryptoDuelsVaultV2Mock} from "./CryptoDuelsVaultV2Mock.js"

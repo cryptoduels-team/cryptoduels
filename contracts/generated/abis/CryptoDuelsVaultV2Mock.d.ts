@@ -76,7 +76,7 @@ export type Abi_CryptoDuelsVaultV2Mock = [
         "type": "uint256"
       },
       {
-        "internalType": "enum CryptoDuelsVault.DuelStatus",
+        "internalType": "enum CryptoDuelsVaultAdmin.DuelStatus",
         "name": "currentStatus",
         "type": "uint8"
       }
@@ -140,6 +140,28 @@ export type Abi_CryptoDuelsVaultV2Mock = [
   {
     "inputs": [],
     "name": "ExpectedPause",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      }
+    ],
+    "name": "ExternalSeedAlreadyResolved",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      }
+    ],
+    "name": "ExternalSeedNotPending",
     "type": "error"
   },
   {
@@ -639,6 +661,31 @@ export type Abi_CryptoDuelsVaultV2Mock = [
     "inputs": [
       {
         "indexed": true,
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "seed",
+        "type": "uint256"
+      },
+      {
+        "indexed": true,
+        "internalType": "address",
+        "name": "operator",
+        "type": "address"
+      }
+    ],
+    "name": "ExternalSeedFulfilled",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
         "internalType": "address",
         "name": "oldReceiver",
         "type": "address"
@@ -740,7 +787,7 @@ export type Abi_CryptoDuelsVaultV2Mock = [
       },
       {
         "indexed": false,
-        "internalType": "enum CryptoDuelsVault.DuelStatus",
+        "internalType": "enum CryptoDuelsVaultAdmin.DuelStatus",
         "name": "status",
         "type": "uint8"
       }
@@ -1390,7 +1437,7 @@ export type Abi_CryptoDuelsVaultV2Mock = [
         "type": "uint8"
       },
       {
-        "internalType": "enum CryptoDuelsVault.DuelStatus",
+        "internalType": "enum CryptoDuelsVaultAdmin.DuelStatus",
         "name": "status",
         "type": "uint8"
       },
@@ -1500,6 +1547,24 @@ export type Abi_CryptoDuelsVaultV2Mock = [
       }
     ],
     "name": "forceClearInDuel",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "uint256",
+        "name": "duelId",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "seed",
+        "type": "uint256"
+      }
+    ],
+    "name": "fulfillExternalSeed",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
