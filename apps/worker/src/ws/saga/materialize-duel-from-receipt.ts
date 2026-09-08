@@ -95,7 +95,13 @@ export async function materializeDuelFromReceipt(
   // deliver it directly — the frontend's 15s search timeout must not fire
   // while the duel is live on-chain.
   let parsedDuel:
-    | { duelId: bigint; player1: `0x${string}`; player2: `0x${string}`; gameType: GameType }
+    | {
+        duelId: bigint;
+        player1: `0x${string}`;
+        player2: `0x${string}`;
+        gameType: GameType;
+        entryAmount: bigint;
+      }
     | undefined;
   try {
     const receipt = await Effect.runPromise(
@@ -137,6 +143,7 @@ export async function materializeDuelFromReceipt(
       player1: duelEvent.args.player1 as `0x${string}`,
       player2: duelEvent.args.player2 as `0x${string}`,
       gameType: duelEvent.args.gameType as GameType,
+      entryAmount: duelEvent.args.entryAmount as bigint,
     };
     await handleDuelCreated(
       {
@@ -183,6 +190,7 @@ export async function materializeDuelFromReceipt(
                 duelId: parsedDuel.duelId.toString(),
                 opponent,
                 gameType: parsedDuel.gameType,
+                entryAmount: parsedDuel.entryAmount.toString(),
               },
             });
           } catch (notifyErr) {

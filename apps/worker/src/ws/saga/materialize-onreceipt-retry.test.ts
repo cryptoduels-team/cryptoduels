@@ -18,7 +18,7 @@
  * Uses vi.useFakeTimers() + vi.advanceTimersByTimeAsync() for backoff timing.
  */
 
-import { encodeEventTopics } from 'viem';
+import { encodeAbiParameters, encodeEventTopics } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DuelStateManager } from '../../duels/state.js';
 import { vaultAbi } from '../../operator/abi.js';
@@ -72,11 +72,12 @@ function buildDecodableReceipt(
     args: { duelId, player1, player2, gameType, tierId, entryAmount },
   } as never);
 
-  const data =
-    '0x' +
-    '0000000000000000000000000000000000000000000000000000000000000000' + // gameType (uint8)
-    '0000000000000000000000000000000000000000000000000000000000000001' + // tierId (uint8)
-    '0000000000000000000000000000000000000000000000000000000000f4240'; // entryAmount (uint256)
+  // Encode the non-indexed args (gameType, tierId, entryAmount) with the real
+  // ABI layout — a hand-crafted hex word dropped one zero and decoded garbage.
+  const data = encodeAbiParameters(
+    [{ type: 'uint8' }, { type: 'uint8' }, { type: 'uint256' }],
+    [gameType, tierId, entryAmount],
+  );
 
   return {
     blockHash: `0x${'ab'.repeat(32)}`,
@@ -373,13 +374,13 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
       expect(notifyPlayer).toHaveBeenCalledWith(P1, {
         type: 'match:found',
         correlationId: expect.any(String),
-        payload: { duelId: '42', opponent: P2, gameType: 0 },
+        payload: { duelId: '42', opponent: P2, gameType: 0, entryAmount: '1000000' },
       });
       // Player2 receives match:found with player1 as opponent
       expect(notifyPlayer).toHaveBeenCalledWith(P2, {
         type: 'match:found',
         correlationId: expect.any(String),
-        payload: { duelId: '42', opponent: P1, gameType: 0 },
+        payload: { duelId: '42', opponent: P1, gameType: 0, entryAmount: '1000000' },
       });
     });
 
