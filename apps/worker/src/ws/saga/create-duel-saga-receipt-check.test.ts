@@ -13,6 +13,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
+import { DuelTxHashError } from '../../duels/creator.js';
 import type { IMatchmakingQueue } from '../../infra/interfaces.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import {
@@ -37,16 +38,16 @@ type ReceiptCheckFn = (txHash: string) => Promise<ReceiptCheckResult>;
 
 /**
  * Build SagaDeps with a configurable receipt checker and a createDuel that
- * sets txHash THEN throws (simulating a race condition: tx submitted, RPC times out).
+ * throws DuelTxHashError carrying txHash (simulating post-write failure).
  */
 function makeReceiptDeps(
   receiptCheck: ReceiptCheckFn,
   createDuelThrows = true,
+  txHash = '0xabc',
 ): {
   deps: {
     duelCreator: {
       createDuel: ReturnType<typeof vi.fn>;
-      txHash?: string;
     };
     matchmaking: IMatchmakingQueue;
     sessions: {
@@ -56,6 +57,7 @@ function makeReceiptDeps(
     };
     bus?: { emit: ReturnType<typeof vi.fn> };
     redis?: unknown;
+    receiptCheck: ReceiptCheckFn;
   };
   receiptCheckSpy: ReturnType<typeof vi.fn>;
 } {
@@ -64,14 +66,13 @@ function makeReceiptDeps(
 
   const duelCreator = {
     createDuel: vi.fn(),
-  } as {
-    createDuel: ReturnType<typeof vi.fn>;
-    txHash?: string;
   };
 
   duelCreator.createDuel.mockImplementation(async () => {
     if (createDuelThrows) {
-      throw new Error('RPC timeout after createDuel submitted');
+      throw new DuelTxHashError(txHash as `0x${string}`, {
+        cause: new Error('RPC timeout after createDuel submitted'),
+      });
     }
     return '0xtxhash' as `0x${string}`;
   });
@@ -88,17 +89,6 @@ function makeReceiptDeps(
       bus: { emit: vi.fn() },
       redis: {},
       receiptCheck: receiptCheckSpy,
-    } as {
-      duelCreator: { createDuel: ReturnType<typeof vi.fn>; txHash?: string };
-      matchmaking: IMatchmakingQueue;
-      sessions: {
-        notifyPlayers: ReturnType<typeof vi.fn>;
-        notifyPlayer: ReturnType<typeof vi.fn>;
-        get: ReturnType<typeof vi.fn>;
-      };
-      bus?: { emit: ReturnType<typeof vi.fn> };
-      redis?: unknown;
-      receiptCheck: typeof receiptCheckSpy;
     },
     receiptCheckSpy,
   };
@@ -122,8 +112,6 @@ describe('createDuelSaga — receipt check guard', () => {
     }, true);
 
     // Patch duelCreator.txHash so the saga can read it after catch
-    (deps.duelCreator as { txHash: string }).txHash = '0xabc';
-
     const match = makeMatch();
 
     // Capture calls to clearDuel — it should NOT be called
@@ -153,11 +141,14 @@ describe('createDuelSaga — receipt check guard', () => {
   // ── A2: Receipt failure → compensation proceeds (regression guard) ──
 
   it('A2 — createDuel throws and receipt is failure → clearDuel IS called, requeue IS called, duel:cancelled sent (compensation as usual)', async () => {
-    const { deps, receiptCheckSpy } = makeReceiptDeps(async () => {
-      // Transaction reverted — compensation is correct
-      return { status: 'failure' };
-    }, true);
-    (deps.duelCreator as { txHash: string }).txHash = '0xdef';
+    const { deps, receiptCheckSpy } = makeReceiptDeps(
+      async () => {
+        // Transaction reverted — compensation is correct
+        return { status: 'failure' };
+      },
+      true,
+      '0xdef',
+    );
 
     const match = makeMatch();
 
@@ -190,11 +181,14 @@ describe('createDuelSaga — receipt check guard', () => {
   // ── A3: Receipt check fails (RPC unavailable) → NO compensation ────
 
   it('A3 — createDuel throws AND receiptCheck throws → NO compensation (trust-chain: do not compensate when RPC is unreachable)', async () => {
-    const { deps, receiptCheckSpy } = makeReceiptDeps(async () => {
-      // RPC completely unavailable — cannot verify tx status
-      throw new Error('RPC connection refused');
-    }, true);
-    (deps.duelCreator as { txHash: string }).txHash = '0xghi';
+    const { deps, receiptCheckSpy } = makeReceiptDeps(
+      async () => {
+        // RPC completely unavailable — cannot verify tx status
+        throw new Error('RPC connection refused');
+      },
+      true,
+      '0xghi',
+    );
 
     const match = makeMatch();
 
@@ -231,8 +225,8 @@ describe('createDuelSaga — receipt check guard', () => {
         return { status: 'success' };
       },
       false, // createDuel does NOT throw
+      '0xjkl',
     );
-    (deps.duelCreator as { txHash: string }).txHash = '0xjkl';
 
     const match = makeMatch();
 

@@ -19,6 +19,7 @@ import { Effect } from 'effect';
 import type { Redis } from 'ioredis';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import type { FencingToken } from '../../concurrency/fencing-token.js';
+import { DuelTxHashError } from '../../duels/creator.js';
 import { makeCircuitBreaker } from '../../infra/effect-circuit-breaker.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
@@ -181,7 +182,6 @@ export interface SagaDeps {
       tierId: number,
     ): Promise<`0x${string}`>;
     cancelDuel?(duelId: bigint): Promise<`0x${string}`>;
-    readonly txHash?: `0x${string}`;
   };
   readonly matchmaking: IMatchmakingQueue;
   readonly sessions: {
@@ -272,6 +272,9 @@ export async function createDuelSaga(
     return; // Success — all steps completed
   } catch (err) {
     ctx.error = err instanceof Error ? err.message : String(err);
+    if (err instanceof DuelTxHashError) {
+      ctx.txHash = err.txHash;
+    }
   }
 
   // ── Compensation path ──
@@ -291,12 +294,8 @@ export async function createDuelSaga(
   }
 
   // Prefer the saga's own txHash (ctx — set by submitCreateDuel from the
-  // createDuel return). The shared DuelCreator.txHash is only a fallback
-  // for the throw-after-write edge (e.g. testnet fulfillPendingVrf failing
-  // after writeContract), where ctx.txHash was never assigned. It is shared
-  // mutable state across concurrent sagas, so never trust it when ctx
-  // already carries the truth.
-  const txHash = ctx.txHash ?? deps.duelCreator.txHash;
+  // createDuel return, or captured from DuelTxHashError in the catch block).
+  const txHash = ctx.txHash;
   // Stryker disable next-line ConditionalExpression,BlockStatement: guards a log-only warn; flipping it changes telemetry only
   if (txHash) {
     // Stryker disable next-line CallExpression,LogicalOperator: log line and telemetry fallback; removal alters no behavior

@@ -32,11 +32,6 @@ function isSkillGame(gameType: GameType): boolean {
 }
 
 export class DuelCreator {
-  /** Latest txHash from the most recent `createDuel` call.
-   *  Set immediately after `writeContract` so the saga can check
-   *  on-chain receipt before compensating (fund-integrity fix). */
-  txHash: `0x${string}` | undefined = undefined;
-
   // @security VRF fulfillment lock — serializes the entire createDuel + waitReceipt +
   // fulfillPendingVrf sequence on testnet. Without this, consecutive duels (~30s apart)
   // can interleave their VRF pending requests, causing fulfillPending() reverts.
@@ -116,10 +111,6 @@ export class DuelCreator {
     gameType: GameType,
     tierId: number,
   ): Promise<`0x${string}`> {
-    // Reset txHash so the saga reads a fresh value for this call only.
-    // Placed here (not in createDuel) to avoid concurrent calls clobbering each other.
-    this.txHash = undefined;
-
     const duelKey = `createDuel:${player1}:${player2}:${Date.now()}`;
     const startTime = Date.now();
 
@@ -148,7 +139,6 @@ export class DuelCreator {
       });
 
       const hash = await this.walletClient.writeContract(request);
-      this.txHash = hash;
 
       logger.info('duel:tx_sent', {
         action: FundAction.duel_creation,
@@ -177,10 +167,14 @@ export class DuelCreator {
     // fulfilling synchronously (to avoid reentrancy with nonReentrant on createDuel).
     // We must call fulfillPending() in a separate tx to trigger the VRF callback.
     if (this.cfg.testnetVrfAddress && this.cfg.vrfAutoFulfillQa && !isSkillGame(gameType)) {
-      await this.publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
-      // Wait for block propagation — fulfillPending needs the pending request visible.
-      await new Promise((r) => setTimeout(r, 3_000));
-      await this.fulfillPendingVrf(txHash);
+      try {
+        await this.publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
+        // Wait for block propagation — fulfillPending needs the pending request visible.
+        await new Promise((r) => setTimeout(r, 3_000));
+        await this.fulfillPendingVrf(txHash);
+      } catch (err) {
+        throw new DuelTxHashError(txHash, { cause: err });
+      }
     }
 
     return txHash;
@@ -257,5 +251,20 @@ export class DuelCreator {
 
   async cancelDuel(duelId: bigint): Promise<`0x${string}`> {
     return cancelDuel(this.operatorDeps, duelId);
+  }
+}
+
+/**
+ * Error thrown when createDuel fails AFTER the on-chain write was submitted
+ * (waitForTransactionReceipt / fulfillPendingVrf timeout or revert).
+ * Carries the txHash so the saga can perform receipt-check without relying
+ * on shared mutable DuelCreator.txHash state.
+ */
+export class DuelTxHashError extends Error {
+  readonly txHash: `0x${string}`;
+  constructor(txHash: `0x${string}`, options?: { cause?: unknown }) {
+    super('createDuel failed after tx was submitted', options);
+    this.name = 'DuelTxHashError';
+    this.txHash = txHash;
   }
 }
