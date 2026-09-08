@@ -14,9 +14,9 @@
 import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHESS, COIN_FLIP, PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
-import { DUEL_FIELD } from '../operator/abi.js';
-import { logger } from '../logger.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
+import { logger } from '../logger.js';
+import { DUEL_FIELD } from '../operator/abi.js';
 import { createReaper, type Mocks, makeDuel, makeMocks } from './duel-reaper-test-helpers.js';
 
 vi.mock('../logger.js', () => ({
@@ -122,6 +122,58 @@ describe('DuelReaper', () => {
     expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_B);
     // No emergency cancel
     expect(mocks.creator.emergencyCancel).not.toHaveBeenCalled();
+  });
+
+  // R.4b: self-heal must use the REAL winner/seed from the on-chain DuelResolved
+  // event (the duels() struct does not store them) and notify both players.
+  // Live evidence — duel 206 on Saigon (2026-09-08): the old self-heal wrote
+  // winner=0x0 at ~100s, so when the real DuelResolved event arrived ~6min later
+  // the vrf_duplicate guard dropped it and players never learned the outcome.
+  it('R.4b — self-heal resolves with REAL event data and notifies both players', async () => {
+    const reaper = createReaper(mocks);
+    const staleDuel = makeDuel();
+    mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.RESOLVED, 800n));
+    mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+    const REAL_WINNER = '0x0000000000000000000000000000000000000042';
+    mocks.publicClient.getContractEvents.mockResolvedValue([
+      {
+        eventName: 'DuelResolved',
+        args: { duelId: 1n, winner: REAL_WINNER, seed: 777n, gameType: 0, prize: 1n, fee: 0n },
+      },
+    ]);
+
+    await reaper.tick();
+
+    expect(mocks.duelState.resolveDuel).toHaveBeenCalledWith('1', REAL_WINNER, 777n);
+    expect(mocks.sessions.notifyPlayer).toHaveBeenCalledTimes(2);
+    const notified = mocks.sessions.notifyPlayer.mock.calls.map((c) => c[1]) as {
+      type: string;
+      payload: Record<string, unknown>;
+    }[];
+    for (const msg of notified) {
+      expect(msg.type).toBe('duel:resolved');
+      expect(msg.payload).toMatchObject({ duelId: '1', winner: REAL_WINNER, seed: '777' });
+    }
+    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_A);
+    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_B);
+  });
+
+  // R.4c: when the DuelResolved event cannot be found within the bounded sweep,
+  // fall back to the zero-winner state heal but DO NOT announce an unverified result.
+  it('R.4c — self-heal without a findable event falls back silently (no notification)', async () => {
+    const reaper = createReaper(mocks);
+    const staleDuel = makeDuel();
+    mocks.duelState.getActiveDuels.mockReturnValue([staleDuel]);
+    mocks.publicClient.readContract.mockResolvedValue(makeOnChainTuple(DuelStatus.RESOLVED, 800n));
+    mocks.publicClient.getBlockNumber.mockResolvedValue(1000n);
+    // getContractEvents defaults to [] (event not findable)
+
+    await reaper.tick();
+
+    expect(mocks.duelState.resolveDuel).toHaveBeenCalledWith('1', expect.any(String), 0n);
+    expect(mocks.sessions.notifyPlayer).not.toHaveBeenCalled();
+    expect(mocks.matchmaking.clearDuel).toHaveBeenCalledWith(PLAYER_A);
   });
 
   // R.5: Duel on-chain CANCELLED → self-heal
