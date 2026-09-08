@@ -59,6 +59,7 @@ export function makeMocks() {
     readContract: vi.fn(),
     getBlockNumber: vi.fn().mockResolvedValue(1000n),
     waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
+    getContractEvents: vi.fn().mockResolvedValue([]),
   };
 
   return { duelState, creator, matchmaking, sessions, publicClient };

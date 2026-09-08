@@ -2,10 +2,9 @@
  * Duel Reaper — detects and cleans up zombie duels stuck in ACTIVE state.
  *
  * Replaces VrfTimeoutMonitor with a unified approach that handles both
- * instant games (VRF-based) and skill games. For duels that exceed the
- * on-chain emergency timeout threshold, it calls emergencyCancel() to
- * refund players on-chain. For duels that are already resolved/cancelled
- * on-chain but stale in-memory, it self-heals the in-memory state.
+ * instant games (VRF-based) and skill games: duels past the on-chain emergency
+ * timeout get emergencyCancel() (refund on-chain); duels already resolved or
+ * cancelled on-chain but stale in-memory get self-healed.
  *
  * Key behaviors:
  * - Per-duel error isolation (one bad duel doesn't block others)
@@ -22,12 +21,12 @@ import {
 } from '@cryptoduels/shared/src/types/duel.js';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import type { PublicClient } from 'viem';
-import { zeroAddress } from 'viem';
 import type { Config } from '../config.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
 import type { DuelCreator, EmergencyCancelResult } from './creator.js';
+import { selfHealResolvedDuel } from './self-heal-resolved.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
 
 /** Zeroed bytes32 value — indicates VRF was never requested. */
@@ -78,8 +77,7 @@ export class DuelReaper {
     if (reaperSkillTimeoutMs <= 0) throw new Error('reaperSkillTimeoutMs must be positive');
     if (reaperEmergencyTimeoutBlocks <= 0)
       throw new Error('reaperEmergencyTimeoutBlocks must be positive');
-    if (reaperVrfTimeoutBlocks <= 0)
-      throw new Error('reaperVrfTimeoutBlocks must be positive');
+    if (reaperVrfTimeoutBlocks <= 0) throw new Error('reaperVrfTimeoutBlocks must be positive');
     if (reaperIntervalMs >= reaperInstantTimeoutMs) {
       logger.warn('reaper:config_warn', {
         action: 'duel:reaper_config_warn',
@@ -96,7 +94,12 @@ export class DuelReaper {
     // Keep single-line: wrapping crosses the 400-LoC F3-G7 gate, and
     // the Stryker disable must stay adjacent to the mutated call to apply.
     // Stryker disable next-line CallExpression: log line; removal alters no behavior
-    logger.info('reaper:started', { intervalMs: this.config.reaperIntervalMs, instantTimeoutMs: this.config.reaperInstantTimeoutMs, skillTimeoutMs: this.config.reaperSkillTimeoutMs, emergencyBlocks: this.config.reaperEmergencyTimeoutBlocks });
+    logger.info('reaper:started', {
+      intervalMs: this.config.reaperIntervalMs,
+      instantTimeoutMs: this.config.reaperInstantTimeoutMs,
+      skillTimeoutMs: this.config.reaperSkillTimeoutMs,
+      emergencyBlocks: this.config.reaperEmergencyTimeoutBlocks,
+    });
   }
 
   /** Stop the periodic reaper scan. Idempotent. */
@@ -116,9 +119,8 @@ export class DuelReaper {
     this.checking = true;
     try {
       await this.tickInternal();
-    }
-    // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-    catch (err) {
+    } catch (err) {
+      // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.error('reaper:tick_error', {
         action: 'duel:reaper_tick_error',
@@ -147,7 +149,10 @@ export class DuelReaper {
     if (staleDuels.length === 0) return;
 
     // Stryker disable next-line CallExpression: log line; removal alters no behavior
-    logger.debug('reaper:scan_start', { activeDuelCount: activeDuels.length, staleCandidates: staleDuels.length });
+    logger.debug('reaper:scan_start', {
+      activeDuelCount: activeDuels.length,
+      staleCandidates: staleDuels.length,
+    });
 
     let reaped = 0;
     let errors = 0;
@@ -200,21 +205,32 @@ export class DuelReaper {
     const createdBlock = tuple[DUEL_FIELD.CREATED_BLOCK] as bigint; // viem tuple field is bigint
 
     if (onChainStatus === ON_CHAIN_STATUS.RESOLVED) {
-      // Self-healing: DuelResolved event was missed
-      logger.warn('reaper:self_heal_resolved', {
-        action: 'duel:reaper_self_heal',
-        duelId: duelIdStr,
+      // Self-healing: DuelResolved event was missed. Reconcile with the REAL
+      // outcome (fetched from the event log) and notify players — a zero-winner
+      // heal here poisons the state and drops the later real event.
+      return await selfHealResolvedDuel(
+        {
+          duelState: this.duelState,
+          sessions: this.sessions,
+          matchmaking: this.matchmaking,
+          publicClient: this.publicClient,
+          vaultAddress: this.config.vaultAddress as `0x${string}`, // viem requires hex-prefixed type
+        },
+        duel,
+        duelIdStr,
         ageMs,
-      });
-      this.duelState.resolveDuel(duelIdStr, zeroAddress, 0n);
-      await this.clearMatchmaking(duel.player1, duel.player2, duelIdStr);
-      return true;
+        createdBlock,
+      );
     }
 
     if (onChainStatus === ON_CHAIN_STATUS.CANCELLED) {
       // Self-healing: DuelCancelled event was missed
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.info('reaper:self_heal_cancelled', { action: 'duel:reaper_self_heal', duelId: duelIdStr, ageMs });
+      logger.info('reaper:self_heal_cancelled', {
+        action: 'duel:reaper_self_heal',
+        duelId: duelIdStr,
+        ageMs,
+      });
       this.duelState.cancelDuel(duelIdStr);
       await this.clearMatchmaking(duel.player1, duel.player2, duelIdStr);
       return true;
@@ -282,7 +298,11 @@ export class DuelReaper {
     }
 
     // PENDING or unknown status — skip
-    logger.error('reaper:unexpected_status', { action: 'duel:reaper_error', duelId: duelIdStr, rawStatus: onChainStatus });
+    logger.error('reaper:unexpected_status', {
+      action: 'duel:reaper_error',
+      duelId: duelIdStr,
+      rawStatus: onChainStatus,
+    });
     return false;
   }
 
@@ -300,7 +320,13 @@ export class DuelReaper {
   ): Promise<boolean> {
     const ageMs = now - duel.createdAt;
 
-    logger.warn('reaper:emergency_cancel', { action: 'duel:reaper_cancel', duelId: duelIdStr, player1: duel.player1, player2: duel.player2, ageMs });
+    logger.warn('reaper:emergency_cancel', {
+      action: 'duel:reaper_cancel',
+      duelId: duelIdStr,
+      player1: duel.player1,
+      player2: duel.player2,
+      ageMs,
+    });
 
     const result: EmergencyCancelResult = await this.creator.emergencyCancel(duel.duelId);
 
@@ -314,14 +340,21 @@ export class DuelReaper {
     if (result.status === 'already_handled') {
       // Duel already resolved/cancelled on-chain — self-heal in-memory
       // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.info('reaper:emergency_cancel_already_resolved', { action: 'duel:reaper_self_heal', duelId: duelIdStr });
+      logger.info('reaper:emergency_cancel_already_resolved', {
+        action: 'duel:reaper_self_heal',
+        duelId: duelIdStr,
+      });
       await this.reapDuel(duel, duelIdStr, 'emergency');
       return true;
     }
 
     // status === 'sent' — wait for on-chain confirmation before updating in-memory state
     // Stryker disable next-line CallExpression: log line; removal alters no behavior
-    logger.info('reaper:emergency_cancel_sent', { action: 'duel:reaper_cancel', duelId: duelIdStr, txHash: result.txHash });
+    logger.info('reaper:emergency_cancel_sent', {
+      action: 'duel:reaper_cancel',
+      duelId: duelIdStr,
+      txHash: result.txHash,
+    });
     const receipt = await this.publicClient.waitForTransactionReceipt({
       hash: result.txHash as `0x${string}`,
       timeout: 30_000,
@@ -377,7 +410,11 @@ export class DuelReaper {
     const p1 = this.sessions.notifyPlayer(duel.player1, message);
     const p2 = this.sessions.notifyPlayer(duel.player2, message);
     if (!p1 || !p2) {
-      logger.warn('reaper:notification_undelivered', { duelId, player1Delivered: p1, player2Delivered: p2 });
+      logger.warn('reaper:notification_undelivered', {
+        duelId,
+        player1Delivered: p1,
+        player2Delivered: p2,
+      });
     }
   }
 
@@ -393,7 +430,10 @@ export class DuelReaper {
     ]);
     for (const r of results) {
       if (r.status === 'rejected') {
-        logger.error('reaper:clear_matchmaking_failed', { duelId, error: r.reason instanceof Error ? r.reason.message : String(r.reason) });
+        logger.error('reaper:clear_matchmaking_failed', {
+          duelId,
+          error: r.reason instanceof Error ? r.reason.message : String(r.reason),
+        });
       }
     }
   }
