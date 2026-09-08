@@ -128,8 +128,9 @@ contract CryptoDuelsVault is
         uint256 actualReceived = usdc.balanceOf(address(this)) - balanceBefore;
         balances[msg.sender] += actualReceived;
         // Revoke approval — forces explicit per-deposit approval (ERC-2).
-        // @security exact approval per-deposit prevents drainer attacks.
-        usdc.approve(msg.sender, 0);
+        // @security exact approval per-deposit prevents drainer attacks. forceApprove
+        // via SafeERC20 reverts on non-standard token failures instead of ignoring them.
+        usdc.forceApprove(msg.sender, 0);
         emit Deposited(msg.sender, actualReceived);
     }
     /// @notice Withdraw USDC. NEVER paused — users must always access funds. @security CEI pattern, msg.sender-only target.

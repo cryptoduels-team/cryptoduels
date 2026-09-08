@@ -127,7 +127,8 @@ describe('SeedCourier', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetPool();
-    delete process.env.SEED_COURIER_ENABLED;
+    // Delivery-path tests run enabled by default; disabled-state tests clear this explicitly.
+    process.env.SEED_COURIER_ENABLED = 'true';
   });
 
   // ── SC.1: Happy path ──────────────────────────────────────────────────
@@ -254,6 +255,7 @@ describe('SeedCourier', () => {
     });
 
     it('isSeedCourierEnabled returns false when env is not set', () => {
+      delete process.env.SEED_COURIER_ENABLED;
       expect(isSeedCourierEnabled()).toBe(false);
     });
 
@@ -487,7 +489,7 @@ describe('SeedCourier', () => {
       });
       const deps = makeDeps({
         mainnetClient: mainnetClient as never,
-        mainnetWalletClient: makeWalletClient('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'),
+        mainnetWalletClient: makeWalletClient('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb') as never,
       });
       const { requestMainnetSeed } = await import('./seed-courier.js');
 
@@ -526,10 +528,10 @@ describe('SeedCourier', () => {
       await requestMainnetSeed(deps);
 
       const callArgs = mainnetWalletClient.writeContract.mock.calls[0][0];
-      expect(callArgs.gasPrice).toBe(121_000_000_000n);
+      expect(callArgs.gasPrice).toBe(120_000_000_000n);
     });
 
-    it('SC.9f — null baseFeePerGas → falls back to 1n', async () => {
+    it('SC.9f — null baseFeePerGas → falls back to 1n (below floor → floor wins)', async () => {
       const mainnetClient = makePublicClient({
         getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: null }),
         readContract: vi.fn().mockResolvedValue(1000000000000000n),
@@ -541,7 +543,7 @@ describe('SeedCourier', () => {
       await requestMainnetSeed(deps);
 
       const callArgs = mainnetWalletClient.writeContract.mock.calls[0][0];
-      expect(callArgs.gasPrice).toBe(21_000_000_002n);
+      expect(callArgs.gasPrice).toBe(21_000_000_000n);
     });
 
     it('SC.9g — readContract args verified (coordinator + gas limit)', async () => {
@@ -596,6 +598,7 @@ describe('SeedCourier', () => {
 
   describe('startSeedCourier lifecycle', () => {
     it('SC.10a — disabled → returns noop stop, logs disabled', async () => {
+      delete process.env.SEED_COURIER_ENABLED;
       const deps = makeDeps();
       const courier = await startSeedCourier(deps);
 
@@ -626,22 +629,27 @@ describe('SeedCourier', () => {
       courier.stop();
     });
 
-    it('SC.10c — replay with events → processes them into pool', async () => {
+    it('SC.10c — replay with events → processes them into pool (chunked getLogs)', async () => {
       process.env.SEED_COURIER_ENABLED = 'true';
       const pastEvents = [
         { transactionHash: '0x1111' as `0x${string}`, logIndex: 0, args: { seed: 100n } },
         { transactionHash: '0x2222' as `0x${string}`, logIndex: 0, args: { seed: 200n } },
       ];
       const store = makeStore({ getPendingDuels: vi.fn().mockResolvedValue([]) });
+      const getContractEvents = vi.fn()
+        .mockResolvedValueOnce(pastEvents) // first chunk carries the events
+        .mockResolvedValue([]); // subsequent chunks empty (disjoint ranges)
       const mainnetClient = makePublicClient({
         getBlockNumber: vi.fn().mockResolvedValue(1000n),
-        getContractEvents: vi.fn().mockResolvedValue(pastEvents),
+        getContractEvents,
       });
       const deps = makeDeps({ store, mainnetClient: mainnetClient as never });
 
       const courier = await startSeedCourier(deps);
 
       expect(getPoolSize()).toBe(2);
+      // blockNumber=1000, replayFrom=500 → chunks of 200: [500-699],[700-899],[900-1000]
+      expect(getContractEvents).toHaveBeenCalledTimes(3);
       expect(store.markEventProcessed).toHaveBeenCalledTimes(2);
       expect(logger.info).toHaveBeenCalledWith(
         'seed-courier:replay_done',
@@ -672,7 +680,7 @@ describe('SeedCourier', () => {
       courier.stop();
     });
 
-    it('SC.10e — replay with fromBlock=0 when blockNumber < REPLAY_BLOCKS', async () => {
+    it('SC.10e — replay with fromBlock=0 when blockNumber < REPLAY_BLOCKS (single chunk)', async () => {
       process.env.SEED_COURIER_ENABLED = 'true';
       const mainnetClient = makePublicClient({
         getBlockNumber: vi.fn().mockResolvedValue(100n),
@@ -683,12 +691,12 @@ describe('SeedCourier', () => {
       const courier = await startSeedCourier(deps);
 
       expect(mainnetClient.getContractEvents).toHaveBeenCalledWith(
-        expect.objectContaining({ fromBlock: 0n }),
+        expect.objectContaining({ fromBlock: 0n, toBlock: 100n }),
       );
       courier.stop();
     });
 
-    it('SC.10f — replay with large blockNumber → fromBlock = blockNumber - REPLAY_BLOCKS', async () => {
+    it('SC.10f — replay with large blockNumber → chunks from blockNumber - REPLAY_BLOCKS', async () => {
       process.env.SEED_COURIER_ENABLED = 'true';
       const mainnetClient = makePublicClient({
         getBlockNumber: vi.fn().mockResolvedValue(10_000n),
@@ -698,8 +706,9 @@ describe('SeedCourier', () => {
 
       const courier = await startSeedCourier(deps);
 
+      // First chunk starts at 9500, subsequent chunks step by 200
       expect(mainnetClient.getContractEvents).toHaveBeenCalledWith(
-        expect.objectContaining({ fromBlock: 9_500n }),
+        expect.objectContaining({ fromBlock: 9_500n, toBlock: 9_699n }),
       );
       courier.stop();
     });
@@ -928,15 +937,15 @@ describe('SeedCourier', () => {
   // ── SC.13: processConsumerSeedEvent additional paths ───────────────────
 
   describe('processConsumerSeedEvent additional paths', () => {
-    it('SC.13a — env undefined (not "false") → processes normally', async () => {
+    it('SC.13a — env undefined → no processing (default-off consistent with startSeedCourier)', async () => {
       delete process.env.SEED_COURIER_ENABLED;
       const store = makeStore({ getPendingDuels: vi.fn().mockResolvedValue([]) });
       const deps = makeDeps({ store });
 
       await processConsumerSeedEvent(deps, { txHash: TX_HASH_1, logIndex: LOG_INDEX_1, seed: SEED_1 });
 
-      expect(store.markEventProcessed).toHaveBeenCalled();
-      expect(getPoolSize()).toBe(1);
+      expect(store.markEventProcessed).not.toHaveBeenCalled();
+      expect(getPoolSize()).toBe(0);
     });
 
     it('SC.13b — seed added to pool even when no pending duels', async () => {

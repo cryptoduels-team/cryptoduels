@@ -29,11 +29,17 @@ const CALLBACK_GAS_LIMIT = 500_000n;
 /** Buffer on estimated VRF fee (10%). */
 const FEE_BUFFER_BPS = 11_000n; // 110% = 1.1x
 
+/** Priority bump over 2x basefee (deploy-ronin convention: 20 gwei). */
+const PRIORITY_FEE_BUMP = 20_000_000_000n;
+
 /** Gas price floor: max(basefee*2 + 20 gwei, 21 gwei). */
 const GAS_PRICE_FLOOR_GWEI = 21n;
 
 /** Replay depth for initial pool fill. */
 const REPLAY_BLOCKS = 500n;
+
+/** Max blocks per getLogs query — Ronin RPC rejects larger ranges (skill: duel-state-recovery). */
+const GETLOGS_CHUNK = 200n;
 
 // ─── ABI ─────────────────────────────────────────────────────────────────
 
@@ -121,9 +127,6 @@ export interface SeedCourierStore {
 /** In-memory pool of unused seeds from mainnet consumer events. */
 let seedPool: bigint[] = [];
 
-/** Set of seeds currently being delivered (prevents double-use during tx confirmation). */
-const seedsInFlight = new Set<string>();
-
 // ─── Public API ──────────────────────────────────────────────────────────
 
 /**
@@ -134,7 +137,7 @@ export async function processConsumerSeedEvent(
   deps: SeedCourierDeps,
   event: { txHash: string; logIndex: number; seed: bigint },
 ): Promise<void> {
-  if (process.env.SEED_COURIER_ENABLED === 'false') return;
+  if (process.env.SEED_COURIER_ENABLED !== 'true') return;
 
   const { store, nonceQueue, cfg } = deps;
 
@@ -165,11 +168,8 @@ async function deliverFromPool(deps: SeedCourierDeps): Promise<void> {
     if (pendingDuels.length === 0) break;
 
     const seed = seedPool.shift()!;
-    const seedKey = seed.toString();
-    if (seedsInFlight.has(seedKey)) continue;
 
     const duel = pendingDuels[0];
-    seedsInFlight.add(seedKey);
 
     try {
       await nonceQueue.enqueue(
@@ -188,19 +188,16 @@ async function deliverFromPool(deps: SeedCourierDeps): Promise<void> {
 
       logger.info('seed-courier:delivered', {
         duelId: duel.duelId.toString(),
-        seed: seedKey,
+        seed: seed.toString(),
         poolRemaining: seedPool.length,
       });
     } catch (err: unknown) {
-      seedsInFlight.delete(seedKey);
       seedPool.unshift(seed); // put back at front
       logger.error('seed-courier:deliver_failed', {
         duelId: duel.duelId.toString(),
         error: String(err),
       });
       break;
-    } finally {
-      seedsInFlight.delete(seedKey);
     }
   }
 }
@@ -220,7 +217,7 @@ export async function requestMainnetSeed(deps: SeedCourierDeps): Promise<void> {
   try {
     const block = await mainnetClient.getBlock();
     const baseFee = block.baseFeePerGas ?? 1n;
-    const computedGasPrice = baseFee * 2n + 21_000_000_000n; // +20 gwei
+    const computedGasPrice = baseFee * 2n + PRIORITY_FEE_BUMP; // deploy-ronin: +20 gwei over 2x basefee
     const gasPrice = computedGasPrice > GAS_PRICE_FLOOR_GWEI * 1_000_000_000n
       ? computedGasPrice
       : GAS_PRICE_FLOOR_GWEI * 1_000_000_000n;
@@ -280,17 +277,22 @@ export async function startSeedCourier(
     return { stop: () => {} };
   }
 
-  // Replay last N blocks to fill pool
+  // Replay last N blocks to fill pool — chunked at 200 blocks (Ronin RPC getLogs limit)
   try {
     const blockNumber = await mainnetClient.getBlockNumber();
-    const fromBlock = blockNumber > REPLAY_BLOCKS ? blockNumber - REPLAY_BLOCKS : 0n;
-    const pastEvents = await mainnetClient.getContractEvents({
-      address: consumerAddress,
-      abi: CONSUMER_EVENT_ABI,
-      eventName: 'RandomSeedFulfilled',
-      fromBlock,
-      toBlock: 'latest',
-    });
+    const replayFrom = blockNumber > REPLAY_BLOCKS ? blockNumber - REPLAY_BLOCKS : 0n;
+    let pastEvents: readonly { transactionHash: string; logIndex: number; args: { seed?: bigint } }[] = [];
+    for (let from = replayFrom; from <= blockNumber; from += GETLOGS_CHUNK) {
+      const to = from + GETLOGS_CHUNK - 1n > blockNumber ? blockNumber : from + GETLOGS_CHUNK - 1n;
+      const chunk = await mainnetClient.getContractEvents({
+        address: consumerAddress,
+        abi: CONSUMER_EVENT_ABI,
+        eventName: 'RandomSeedFulfilled',
+        fromBlock: from,
+        toBlock: to,
+      });
+      pastEvents = pastEvents.concat(chunk);
+    }
 
     for (const event of pastEvents) {
       const args = event.args as { seed?: bigint } | undefined;
@@ -304,7 +306,7 @@ export async function startSeedCourier(
     }
 
     logger.info('seed-courier:replay_done', {
-      blocks: (blockNumber - fromBlock).toString(),
+      blocks: (blockNumber - replayFrom).toString(),
       events: pastEvents.length,
       poolSize: seedPool.length,
     });
@@ -389,7 +391,6 @@ export function getPoolSize(): number {
  */
 export function resetPool(): void {
   seedPool = [];
-  seedsInFlight.clear();
 }
 
 /**
