@@ -95,12 +95,12 @@ export class DuelCreator {
       const release = await this.acquireVrfLock();
       try {
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.debug('vrf:lock_acquired', { action: 'vrf_lock', player1, player2 });
+        logger.debug('vrf:lock_acquired', { action: 'vrf_lock', player1, player2 });
         return await this.createDuelInternal(player1, player2, gameType, tierId);
       } finally {
         release();
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.debug('vrf:lock_released', { action: 'vrf_lock', player1, player2 });
+        logger.debug('vrf:lock_released', { action: 'vrf_lock', player1, player2 });
       }
     }
 

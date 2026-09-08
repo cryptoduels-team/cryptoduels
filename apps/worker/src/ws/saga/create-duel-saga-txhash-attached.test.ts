@@ -1,15 +1,14 @@
 /**
- * Create Duel Saga — DuelTxHashError wiring tests (TDD RED phase).
+ * Create Duel Saga — DuelTxHashError wiring tests.
  *
- * Tests the DESIRED behavior where:
+ * Contract under test:
  *   - DuelCreator throws DuelTxHashError (carries txHash) when post-write
  *     steps fail (waitForTransactionReceipt / fulfillPendingVrf).
  *   - The saga catches DuelTxHashError and extracts err.txHash into ctx.txHash.
  *   - The compensation path reads ONLY ctx.txHash (no shared-state fallback).
  *
- * RED expectations: T2, T4, T5 MUST fail because the saga does NOT yet
- * capture err.txHash and still reads deps.duelCreator.txHash (shared mutable
- * state — race condition under concurrent sagas).
+ * T2, T4, T5 and T6 were authored in TDD RED phase against the shared-state
+ * implementation and now pin the error-attached contract (GREEN).
  */
 
 import { readFileSync } from 'node:fs';
@@ -98,8 +97,7 @@ describe('createDuelSaga — DuelTxHashError wiring', () => {
   });
 
   // ── T2: Throw-after-write — DuelTxHashError carries txHash ───────────
-  // MUST FAIL today: saga catch reads ctx.txHash ?? deps.duelCreator.txHash;
-  // neither carries the DuelTxHashError's txHash → receiptCheck receives undefined.
+  // The error-attached hash must reach receiptCheck, never undefined.
 
   it('T2 — throw-after-write: DuelTxHashError txHash reaches receiptCheck, compensation proceeds', async () => {
     const { deps, receiptCheckSpy } = makeTxHashDeps();
@@ -167,23 +165,9 @@ describe('createDuelSaga — DuelTxHashError wiring', () => {
   });
 
   // ── T4: Interleaving — two sagas on same deps, no hash leakage ───────
-  // MUST FAIL today: second DuelTxHashError overwrites the shared
-  // deps.duelCreator.txHash BEFORE receiptCheck runs for the first saga,
-  // because the catch at L299 reads deps.duelCreator.txHash (the shared
-  // mutable singleton field) instead of ctx.txHash or err.txHash.
-  //
-  // How the race manifests in the mock:
-  //   1. Saga1: createDuel throws DuelTxHashError('0xhashA')
-  //      → ctx.txHash never set → catch reads deps.duelCreator.txHash
-  //      (which is undefined because we didn't set it, but in production
-  //      creator.ts L151 sets this.txHash BEFORE the throw at L183)
-  //      → receiptCheck(undefined) or receiptCheck(undefined from shared)
-  //   2. Saga2: same deps, createDuel throws DuelTxHashError('0xhashB')
-  //      → same path → receiptCheck(undefined)
-  //
-  // Without wiring, BOTH sagas call receiptCheck(undefined) or mix hashes
-  // from shared state. With wiring, each saga calls receiptCheck with its
-  // own err.txHash ('0xhashA' and '0xhashB' respectively).
+  // Pin the race this change removes: with the old shared-singleton fallback,
+  // the second createDuel reset the hash before the first saga's catch read
+  // it. Each saga here must receive its OWN error-attached hash.
 
   it('T4 — interleaving: two sequential sagas on same deps receive their own DuelTxHashError txHash (no cross-contamination)', async () => {
     const matchmaking = new MatchmakingQueue();
@@ -233,7 +217,7 @@ describe('createDuelSaga — DuelTxHashError wiring', () => {
   });
 
   // ── T5: Static invariant — no shared-state fallback in saga source ────
-  // MUST FAIL today: L299 reads `deps.duelCreator.txHash` as fallback.
+  // The saga must never read the shared mutable singleton field.
 
   it('T5 — invariant: saga source does NOT read deps.duelCreator.txHash (shared mutable state removed)', () => {
     const sagaPath = fileURLToPath(new URL('./create-duel-saga.ts', import.meta.url));

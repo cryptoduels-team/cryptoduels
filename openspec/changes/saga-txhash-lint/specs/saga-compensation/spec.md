@@ -19,7 +19,7 @@ The saga catch path SHALL extract `txHash` exclusively from `ctx.txHash` or `err
 - THEN `ctx.txHash` equals `0xhashOK`
 - AND `deps.onReceiptSuccess` receives `0xhashOK`
 - AND `receiptCheck` is never called (no error, no compensation)
-- **Test path**: T1 in `create-duel-saga-txhash-attached.test.ts` [RED]
+- **Test path**: T1 in `create-duel-saga-txhash-attached.test.ts`
 
 #### Scenario: Throw-after-write — DuelTxHashError carries hash to receiptCheck
 
@@ -27,7 +27,7 @@ The saga catch path SHALL extract `txHash` exclusively from `ctx.txHash` or `err
 - WHEN the saga catch block runs
 - THEN `receiptCheck` is called with `0xhashA` (not `undefined`)
 - AND compensation proceeds (clearDuel + requeue for both players)
-- **Test path**: T2 in `create-duel-saga-txhash-attached.test.ts` [RED]
+- **Test path**: T2 in `create-duel-saga-txhash-attached.test.ts`
 
 #### Scenario: Throw-before-send — plain Error, no receipt check
 
@@ -35,7 +35,7 @@ The saga catch path SHALL extract `txHash` exclusively from `ctx.txHash` or `err
 - WHEN the saga catch block runs
 - THEN `receiptCheck` is never called
 - AND compensation proceeds directly (clearDuel + requeue + notify)
-- **Test path**: T3 in `create-duel-saga-txhash-attached.test.ts` [RED]
+- **Test path**: T3 in `create-duel-saga-txhash-attached.test.ts`
 
 #### Scenario: Interleaving — two sequential sagas, no cross-contamination
 
@@ -43,7 +43,7 @@ The saga catch path SHALL extract `txHash` exclusively from `ctx.txHash` or `err
 - WHEN Saga1 throws `DuelTxHashError('0xhashA')` then Saga2 throws `DuelTxHashError('0xhashB')`
 - THEN `receiptCheck` receives `0xhashA` for Saga1 and `0xhashB` for Saga2
 - AND no shared mutable state leaks between saga executions
-- **Test path**: T4 in `create-duel-saga-txhash-attached.test.ts` [RED]
+- **Test path**: T4 in `create-duel-saga-txhash-attached.test.ts`
 
 ---
 
@@ -56,7 +56,7 @@ The saga catch path SHALL extract `txHash` exclusively from `ctx.txHash` or `err
 - GIVEN `apps/worker/src/ws/saga/create-duel-saga.ts` is read as text
 - WHEN searching for the string `deps.duelCreator.txHash`
 - THEN zero occurrences are found
-- **Test path**: T5 in `create-duel-saga-txhash-attached.test.ts` [RED]
+- **Test path**: T5 in `create-duel-saga-txhash-attached.test.ts`
 
 ---
 
@@ -70,7 +70,7 @@ The saga catch path SHALL extract `txHash` exclusively from `ctx.txHash` or `err
 - WHEN `waitForTransactionReceipt` times out
 - THEN `createDuelInternal` throws `DuelTxHashError` with `txHash === '0xhashA'`
 - AND the error's `cause` is the original timeout error
-- **Test path**: T2 covers downstream consumption; unit test for `createDuelInternal` throw path [RED]
+- **Test path**: T2 covers downstream consumption; unit test for `createDuelInternal` throw path
 
 #### Scenario: Testnet VRF fulfillment failure
 
@@ -78,7 +78,7 @@ The saga catch path SHALL extract `txHash` exclusively from `ctx.txHash` or `err
 - WHEN `fulfillPendingVrf` reverts
 - THEN `createDuelInternal` throws `DuelTxHashError` with `txHash === '0xhashA'`
 - AND the error's `cause` is the original revert error
-- **Test path**: `creator.test.ts` — testnet VRF failure path [RED]
+- **Test path**: `creator.test.ts` — testnet VRF failure path
 
 ---
 
