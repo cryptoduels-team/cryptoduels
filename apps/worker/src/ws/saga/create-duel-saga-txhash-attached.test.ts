@@ -241,4 +241,20 @@ describe('createDuelSaga — DuelTxHashError wiring', () => {
 
     expect(source).not.toContain('deps.duelCreator.txHash');
   });
+
+  // ── T6: Only DuelTxHashError's txHash is trusted ──────────────────────
+  // A plain Error that happens to carry a txHash-looking property (some RPC
+  // libs attach one) must NOT reach the receipt-check — only our typed error
+  // carries a trustworthy hash. Kills the always-true instanceof mutant.
+
+  it('T6 — impostor error with txHash property is NOT trusted for receipt-check', async () => {
+    const impostor = Object.assign(new Error('boom'), { txHash: '0ximpostor' });
+    const { deps, receiptCheckSpy } = makeTxHashDeps();
+    (deps.duelCreator.createDuel as ReturnType<typeof vi.fn>).mockRejectedValue(impostor);
+    const match = makeMatch();
+
+    await createDuelSaga(match, COIN_FLIP, TIER_1, deps as never);
+
+    expect(receiptCheckSpy).not.toHaveBeenCalled();
+  });
 });

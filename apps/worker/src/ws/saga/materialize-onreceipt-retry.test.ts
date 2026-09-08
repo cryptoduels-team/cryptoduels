@@ -41,6 +41,7 @@ vi.mock('../../logger.js', () => ({
 
 // Import the mock so we can count calls
 const { handleDuelCreated } = await import('../../events/commands/created.js');
+const { logger } = await import('../../logger.js');
 
 // ── Reusable helpers ──────────────────────────────────────────────────â”€
 
@@ -395,6 +396,11 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
       await vi.advanceTimersByTimeAsync(10_000);
       await expect(promise).resolves.toBeUndefined();
       expect(notifyPlayer).toHaveBeenCalledTimes(2);
+      // Loud error — per-player WS failures must never be silent (fund-path)
+      expect(logger.error).toHaveBeenCalledWith(
+        'saga:onReceiptSuccess_fallback_failed',
+        expect.objectContaining({ notifyFailures: expect.any(Array) }),
+      );
     });
 
     it('M3 — receipt never decodes → NO match:found fabricated, loud error logged', async () => {
@@ -406,6 +412,32 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
       await promise;
 
       // Never fabricate a match:found without a real duelId
+      expect(notifyPlayer).not.toHaveBeenCalled();
+    });
+
+    it('M4 — receipt without a DuelCreated log → warn, NO match:found fabricated', async () => {
+      const fn = vi.fn().mockResolvedValue({
+        blockHash: `0x${'ab'.repeat(32)}`,
+        blockNumber: 123n,
+        contractAddress: null,
+        cumulativeGasUsed: 500_000n,
+        from: P1,
+        gasUsed: 200_000n,
+        logs: [], // no DuelCreated event at all
+        logsBloom: `0x${'00'.repeat(256)}`,
+        status: 'success' as const,
+        to: VAULT_ADDRESS,
+        transactionHash: TX as `0x${string}`,
+        transactionIndex: 0,
+        type: '0x0' as const,
+      });
+      const notifyPlayer = vi.fn().mockReturnValue(true);
+
+      const promise = materializeDuelFromReceipt(makeFallbackDeps(fn, notifyPlayer), TX);
+      await vi.advanceTimersByTimeAsync(10_000);
+      await expect(promise).resolves.toBeUndefined();
+
+      expect(logger.warn).toHaveBeenCalledWith('saga:onReceiptSuccess_noDuelCreated', expect.anything());
       expect(notifyPlayer).not.toHaveBeenCalled();
     });
   });

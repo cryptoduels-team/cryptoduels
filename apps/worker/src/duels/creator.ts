@@ -94,11 +94,13 @@ export class DuelCreator {
     if (this.cfg.testnetVrfAddress && this.cfg.vrfAutoFulfillQa) {
       const release = await this.acquireVrfLock();
       try {
-        logger.debug('vrf:lock_acquired', { action: 'vrf_lock', player1, player2 });
+        // Stryker disable next-line CallExpression: log line; removal alters no behavior
+      logger.debug('vrf:lock_acquired', { action: 'vrf_lock', player1, player2 });
         return await this.createDuelInternal(player1, player2, gameType, tierId);
       } finally {
         release();
-        logger.debug('vrf:lock_released', { action: 'vrf_lock', player1, player2 });
+        // Stryker disable next-line CallExpression: log line; removal alters no behavior
+      logger.debug('vrf:lock_released', { action: 'vrf_lock', player1, player2 });
       }
     }
 
@@ -117,6 +119,7 @@ export class DuelCreator {
     // Skill games skip VRF — no fee needed (contract skips VRF request)
     const vrfFee = isSkillGame(gameType) ? 0n : await estimateVrfFee(this.publicClient, this.cfg);
 
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.info('duel:creating', {
       action: FundAction.duel_creation,
       player1,
@@ -140,6 +143,7 @@ export class DuelCreator {
 
       const hash = await this.walletClient.writeContract(request);
 
+      // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.info('duel:tx_sent', {
         action: FundAction.duel_creation,
         txHash: hash,
@@ -157,7 +161,8 @@ export class DuelCreator {
     wideLogger.operatorTx({
       txId: duelKey,
       action: 'createDuel',
-      nonce: -1, // actual nonce assigned inside NonceQueue
+      // Stryker disable next-line UnaryOperator: placeholder sentinel — real nonce assigned inside NonceQueue
+      nonce: -1,
       hash: txHash,
       durationMs: Date.now() - startTime,
       success: true,
@@ -209,6 +214,7 @@ export class DuelCreator {
           hash: fulfillHash,
           timeout: 30_000,
         });
+        // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.info('vrf:fulfill_pending_mined', {
           action: 'vrf_fulfill',
           txHash: fulfillHash,
@@ -217,6 +223,7 @@ export class DuelCreator {
           blockNumber: receipt.blockNumber.toString(),
         });
       } catch (receiptErr) {
+        // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.warn('vrf:fulfill_pending_receipt_failed', {
           action: 'vrf_fulfill',
           txHash: fulfillHash,
@@ -225,6 +232,7 @@ export class DuelCreator {
         });
       }
     } catch (err) {
+      // Stryker disable next-line CallExpression: log line; removal alters no behavior
       logger.error('vrf:fulfill_pending_failed', {
         action: 'vrf_fulfill',
         error: err instanceof Error ? err.message : String(err),
