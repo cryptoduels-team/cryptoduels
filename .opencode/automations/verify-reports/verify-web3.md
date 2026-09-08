@@ -1,59 +1,61 @@
-# Verify-skills — Grupo web3 — 2026-09-01
+# Verify-skills — Grupo web3 (2026-09-08)
 
-> Reporte versionado de la automatización `update-skills-web3` (deep refresh 2026-09-01». Verificación read-only ejecutada con verify-skills (--no-agents, inline») sobre las 7 skills del grupo.. N = 2 sub-agentes(4+3 skills», sin fallos de sub-agente.
+Automatizacion: update-skills --deep --group web3. 7 skills verificadas por 2 sub-agentes (porciones 4+3), modo inline (--no-agents), read-only.
 
-.
+## Resumen global
 
- Versiones verificadas contra `node_modules` instalado: wagmi ^2`(2.19.5), viem 2.55.19`(web+worker), tanto-widget 0.0.5`, jose 6.2.10`, zod  ​4.5.4`, react 19.2.x — **sin DRIFT**..
+| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
+|-------|----|------|-------|-------|-----|----------|--------|
+| frontend-web3 | 13 | 0 | 1 | 0 | 0 | ~93% | Completo |
+| usdc-erc20-approval-flows | 14 | 0 | 0 | 2 | 0 | 88% | Completo |
+| siwe-authentication | 12 | 0 | 0 | 0 | 1 | 93% | Completo |
+| ronin-waypoint-integration | 10 | 0 | 2 | 0 | 2 | 71% | Completo |
+| rns-integration | 11 | 0 | 1 | 0 | 0 | 92% | Completo |
+| game-result-verification | 13 | 0 | 1 | 0 | 0 | 93% | Completo |
+| websocket-client-react | 17 | 0 | 1 | 0 | 1 | 89% | Completo |
+| **Total** | **90** | **0** | **6** | **2** | **4** | **~87%** | **Completo** |
 
-## Tabla por skill
+## Violations
 
-| Skill | Reglas | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|-------|--------|----|------|-------|-------|-----|----------|--------|
-| frontend-web3 | 14 | 12 |  ​0 |  ​2 |  ​0 |  ​0 |  ​86% | Completo |
-| usdc-erc20-approval-flows |	 16 |	​14 |	​1* |	​1 |	​0 |	​0 |	​ ​88% | Completo |
-| siwe-authentication |	​ ​14 |	​ ​14 |	​ ​0 |	​ ​0 |	​ ​0 |	​ ​0 |	​ 100% | Completo |
-| rns-integration |	​ ​13 |	​ ​11 |	​ ​0 |	​ ​2 |	​ ​0 |	​ ​0 |	​ ​85% | Parcial→Completo (2 gaps reales, ambos warn» |
-| ronin-waypoint-integration |	 15 |	​ 12 |	​ ​0 |	​ ​2 |	​ ​0 |	​ ​0 |	​ ​86% | Completo |
-| game-result-verification |	 14 |	​ 12 |	​ ​0 |	​ ​2 |	​ ​0 |	​ ​0 |	​ ​86% | Completo |
-| websocket-client-react |	 17 |	​ 16 |	​ ​0 |	​ ​1 |	​ ​0 |	​ ​0 |	​ ​94% | Completo |
+- [x] Violations: **0** en 7 skills — ninguna regla del grupo web3 es contradicha por el codigo real.
 
-\* La única VIOLATION mecánica (usdc/no-stale-allowance» fue descartada como **falso positivo** tras verificación contra el código real: la regla está tipada `anti-pattern` pero su descripción exige el refetch — el código cumple la intención (`useDepositFlow.ts:235` refetch **antes** de `writeApprove` `:243` y `writeDeposit` `:267`). Debería ser `type: pattern`.
+## NOT_IMPL con evidencia (gaps reales, todos warn salvo indicado)
 
-## NOT_IMPL — lista completa verificada contra código real
+- [ ] frontend-web3/transaction-states — `useWaitForTransactionReceipt` (hook wagmi) no usado; el codigo llama `publicClient.waitForTransactionReceipt()` (viem directo) en `useDepositFlow.ts:251,275` y `useWithdrawFlow.ts`. Funcionalidad equivalente, hook distinto. (warn)
+- [ ] ronin-waypoint-integration/redirect-uri — sin matches de `redirectUrl|redirect.*uri` en `apps/web/src/`. Puede vivir dentro del SDK tanto-widget. (warn)
+- [ ] ronin-waypoint-integration/fiat-ronin-prefix — sin matches de prefix `ronin:` (fiat on-ramp no implementado, feature posiblemente no priorizada). (warn)
+- [ ] rns-integration/aria-label-rns — `apps/web/src/shared/ui/PlayerName.tsx:33` usa `title={address}` sin `aria-label`; el title no es equivalente para screen readers. (warn)
+- [x] game-result-verification/sentry-mismatch — gap **conocido y documentado** en la propia skill ("AUN NO implementado", verificado 2026-09-01). Sin `Sentry.*mismatch` en `apps/web/`. Riesgo: mismatch WS vs chain sin alerta Sentry. (documented/accepted)
+- [ ] websocket-client-react/last-seq-tracking — sin matches de `lastSeq` en `apps/web/src/ws/`; sin tracking de secuencia para server replay post-reconnect. (warn, menor)
 
-### Pendientes reales (requieren acción»
-- [ ] `rns-integration/queryclient-staletime` (warn» — no existe override staleTime 24h/gcTime  ​7d para queries RNS (`query-client.ts:6-7`, `useBatchRnsNames.ts:66-68`).
-- [ ] `rns-integration/aria-label-rns` (warn» — `PlayerName.tsx:33` solo `title={address}`, sin `aria-label` para screen-reader..
-- [ ] `ronin-waypoint-integration/redirect-uri` (warn» — sin `redirectUrl`/`redirect*uri` en `apps/web/**`; `keylessWalletConfig` solo chainId/clientId/waypointOrigin/enable (`wagmi.ts:183-188`».
-- [ ] `ronin-waypoint-integration/fiat-ronin-prefix` (warn» — literal `ronin:` ausente en `apps/web/**`; fiat on-ramp prefix no implementado..
-- [ ] `game-result-verification/sentry-mismatch` (error» — mismatch never raises a Sentry alert(proxy.ts:99 solo tunnel-route comment»; la propia rules.yaml:83 marca el gap ("AUN NO implementado")..
-- [ ] `game-result-verification/safe-blocktag` (warn» — `useBlockNumber({ watch: true, chainId })` (`useDuelResultVerification.ts:129-133») omite `blockTag: 'safe'` (solo comentario `:128`; test `:368-373` assert solo watch/chainId»..
-- [ ] `websocket-client-react/last-seq-tracking` (warn» — `lastSeq` ausente en `apps/web/**`;el seq/nextSeq de `games/pong/predictor.ts` es otro mecanismo,no WS reconnect-replay tracking..
+## DRIFT (reglas con target/regex desactualizados — la funcionalidad SÍ existe)
 
-### Falsos positivos descartados (target de regla obsoleto o scope estrecho» — [x] verificado/resuelto
-- [x] `frontend-web3/provider-tree` — `TantoProvider` implementado en `wallet/providers/Web3Provider.tsx:53` (`wallet/config/wagmi.ts:171`); target obsoleto en rules.yaml..
-- [x] `frontend-web3/transaction-states` — receipts tracking vía `publicClient.waitForTransactionReceipt` (`useDepositFlow.ts:251,275`, `useWithdrawFlow.ts:178`, `wallet/lib/verify-events.ts:31,77`»..
-- [x] `usdc/error-parser` — `parseWriteError` existe en `wallet/lib/parse-errors.ts:127`; target obsoleto..
-- [x] `ronin-waypoint/keyless-config` & `transports-config` — config vive en `wallet/config/wagmi.ts` (`:177-183`), consumido por `Web3Provider.tsx:39`; scope `providers*` demasiado estrecho..
-- [x] `game-result/polling-fallback` — implementado en `duels/hooks/useDuelOnChainResolver.ts:8,143,258`, conectado en `LiveDuelContent.tsx:135`; target demasiado estrecho..
-- [x] `websocket-client/connection-state-machine` — unión multi-línea en `useWebSocket.types.ts:15-20` (regex de una línea lo perdía»..
-- [x] `ronin-waypoint/no-skip-transports` — transports explícitos `wagmi.ts:177-180` (mandato post-Skynet documentado `:160-165`»; regex solo detecta `getDefaultConfig`, no la omisión..
-- [x] `game-result/no-ws-seed` — el seed viene del log on-chain (`duel-log-verifier.ts:107`), nunca de WS; 3 matches eran falso positivo(property-test params, comentario "allo**ws**"»..
-- [x] `websocket-client/no-ws-in-render` — `new WebSocket` solo en `connect()` invocado desde `useEffect`/reconnect timer/visibility handler; cleanup cierra (`useWebSocket.ts:163,347,358-364,316,380`»..
+- [ ] usdc-erc20-approval-flows/error-parser — target glob `apps/web/**/parseWriteError*` stale; el archivo real es `apps/web/src/wallet/lib/parse-errors.ts` con `BaseError.walk()` implementado (`parse-errors.ts:6,22,23`).
+- [ ] usdc-erc20-approval-flows/revocation-ux — regex `approve.*0n` no matchea: `functionName: 'approve'` (`useDepositFlow.ts:316`) y `args: [..., 0n]` (`useDepositFlow.ts:320`) en lineas separadas. La revocation UX SÍ existe.
 
-## VIOLATION — lista completa
+## Falsos positivos descartados (reglas a revisar en las rules.yaml)
 
-- [x] `usdc/no-stale-allowance` (error» — **falso positivo, regla invertida**: refetch antes del write cumple la intención («useDepositFlow.ts:235» antes de `:243`/`:267». (ver detalle arriba». Propuesta: cambiar `type` a `pattern`.
+- [x] siwe-authentication/nonce-ttl — falso negativo: TTL 300s SÍ existe (`nonce.ts:17` `NONCE_TTL_SECONDS = 300`, `nonce.ts:31` `set(..., 'EX', NONCE_TTL_SECONDS)`; test `nonce.test.ts:47`). La regex `EX.*300` no detecta la constante.
+- [x] websocket-client-react/ussync-external-store — falso positivo reclassificado OK: `apps/web/src/ws/state/ws-external-store.ts` implementa `createWsStore` (subscribe/getSnapshot/set) para `useSyncExternalStore`.
+- [ ] ronin-waypoint-integration/no-skip-transports — regla mal disenada: regex `getDefaultConfig` detecta la funcion legitima (`wagmi.ts:13,171`), pero el codigo SÍ pasa transports explicitos (`wagmi.ts:177-179`). La regla detecta presencia, no omision.
+- [ ] ronin-waypoint-integration/no-audience-skip — regla mal disenada: regex `jwtVerify.*audience` detecta la implementacion correcta (`waypoint.ts:34-36` con `audience: this.clientId`), no su omision.
 
-## Recomendaciones de mantenimiento (rules.yaml — no aplicadas en este run, read-only)
+## Detalle por skill
 
-- [ ] frontend-web3/rules.yaml: `provider-tree` target → `apps/web/**/Web3Provider.tsx`
-- [ ] frontend-web3/rules.yaml: `error-parser`… idem target → `apps/web/**/parse-errors*` (este correspondía a usdc) — ajustar targets obsoletos;`transaction-states` aceptar también `waitForTransactionReceipt`
-- [ ] usdc/rules.yaml: `no-stale-allowance` → `type: pattern`; idem `no-receipt-only-verify` (misma inversión»
+### Porcion 1 (frontend-web3, usdc-erc20-approval-flows, siwe-authentication, ronin-waypoint-integration)
 
-## Estado final
-- Total skills: 7 — sin DRIFT de versiones, cero VIOLATION reales de código, 7 NOT_IMPL pendientes (4 warn gap funcional/accesibilidad + 1 error observabilidad + 2 warn migración/format»» todos registrados arriba.
+- frontend-web3 (15 reglas): versiones OK (wagmi ^2, viem ^2.55.19, tanto-widget ^0.0.5 en `apps/web/package.json`); anti-patterns limpios (sin MaxUint256 ejecutable, sin Skynet RPC, sin gas hardcodeado, sin suscripcion de eventos en frontend, sin wagmi v3); patterns OK (exact approval `useDepositFlow.ts:216`, on-chain verification `useBalanceInvalidation.ts`/`useDuelResultVerification.ts`, batch reads `useActiveTiers.ts`/`useBatchRnsNames.ts`, provider tree `Web3Provider.tsx`, BigInt->string en 23 archivos). 1 NOT_IMPL (transaction-states, arriba).
+- usdc-erc20-approval-flows (17 reglas): versiones OK; anti-patterns OK (no permit en Ronin, no floats, allowance refetch antes de write `useDepositFlow.ts:235`, evento verificado con `decodeEventLog` `useDepositFlow.ts:286-306`); exact approval OK (parseUnits 6 decimales + test `useDepositFlow.test.ts:165`); simulate-before-write OK (`use-simulate-write.ts:46`); balance check antes de approve OK (`useDepositFlow.ts:127`). 2 DRIFT (arriba). 0 Violation.
+- siwe-authentication (13 reglas): versiones OK (viem ^2.55.19, jose ^6.2.10 en `apps/worker/package.json`); anti-patterns OK (sin ethers-siwe, sin client nonce, sin JWT en query param, sin localStorage session, sin hs256/none); patterns OK (`verifySiweMessage` en `siwe.ts`, `redis.getdel` en `nonce.ts:41`, expirationTime `siwe.ts:128-139`, wss-only en `config/env.ts:21`/`csp.ts`). 1 UNKNOWN resuelto (nonce-ttl, arriba). 0 Violation.
+- ronin-waypoint-integration (16 reglas): versiones OK; keyless config OK (`wagmi.ts:183`), transports explicitos OK (`wagmi.ts:177-179`), JWKS cache OK (`waypoint.ts:12,27-28` con `cooldownDuration: 30_000`), gas sponsoring scope OK (withdraw flow). 2 NOT_IMPL (redirect-uri, fiat-ronin-prefix) + 2 reglas mal disenadas (arriba). 0 Violation.
 
- - Exit mecánico: la única violación mecánica de rules.yaml (usdc» no supone defecto de código (exit real sobre el código: 0»..
-- Los gaps pendientes recomiendan follow-up (no bloquean la automatización».
+### Porcion 2 (rns-integration, game-result-verification, websocket-client-react)
+
+- rns-integration (12 reglas): versiones OK; anti-patterns OK (sin RNS como identidad, sin staleTime Infinity, sin cache localStorage, sin rnsjs); patterns OK (`PlayerName.tsx:3` useRnsName, `useBatchRnsNames.ts:66` useReadContracts, `RnsAddressInput.tsx:33` useRnsAddress, truncation fallback `PlayerName.tsx:5,30`, staleTime 24h `query-options.ts:25`, chainId 2020 en 3 archivos). 1 NOT_IMPL (aria-label-rns, arriba). 0 Violation.
+- game-result-verification (14 reglas): versiones OK; anti-patterns OK (seed solo en tests, sin prize antes de verify, sin block-count finality, sin StrictMode suspense WS, sin useCallback onLogs); patterns OK (state machine union `useDuelResultVerification.ts:27-32`, `interpret-seed.ts:16`, cross-validate winner `duel-log-verifier.ts:124`, safe blockTag con finality check `useDuelResultVerification.ts:128-129`, aria-live `DuelResultVerifier.tsx:42`, polling fallback `useDuelOnChainResolver.ts:143,282`). 1 NOT_IMPL documentado (sentry-mismatch). 0 Violation.
+- websocket-client-react (19 reglas): versiones OK (react ^19.2.8, zod ^4.5); anti-patterns OK (WS en useEffect `useWebSocket.ts:163,342`, sin useCallback/memo WS, sin react-use-websocket, auth:error no reintenta — close 4001 a disconnected `useWebSocket.ts:250-252`, invalidateQueries solo en duel:resolved/match:found `WebSocketProvider.tsx:184-203`); patterns OK (useEffectEvent `useWebSocket.ts:130`, AbortSignal bridge `:51,158-167,389`, state machine `:162,191,241,251`, WebSocketProvider `:107`, dispatcher-reducer `:17,109`, visibility `:376-384`, circuit breaker `:52-58,148-156,283-293`). 1 NOT_IMPL real (last-seq-tracking) + 1 falso positivo reclassificado. 0 Violation.
+
+## Estado
+
+- [x] Verificacion completada: 7/7 skills del grupo web3, 0 violaciones, coverage ~87%.
+- Gaps NOT_IMPL y DRIFT listados arriba quedan como items abiertos para seguimiento (no bloquean el PR).
