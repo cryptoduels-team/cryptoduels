@@ -205,6 +205,33 @@ export async function compensate(
     }
   }
 
+  // 1.5. Cancel on-chain duel if tx succeeded (txHash exists).
+  // Wrapped in try/catch so a cancelDuel failure does NOT abort
+  // player recovery (clearDuel + requeue + notify).
+  const txHash = deps.duelCreator.txHash;
+  if (txHash && match.duelId != null) {
+    try {
+      await deps.duelCreator.cancelDuel?.(match.duelId);
+      // Stryker disable next-line CallExpression: log line; removal alters no behavior
+      logger.info('saga:compensate:cancelDuel_success', {
+        player1,
+        player2,
+        duelId: match.duelId.toString(),
+        txHash,
+      });
+    } catch (cancelErr) {
+      // Stryker disable next-line CallExpression: log line; removal alters no behavior
+      logger.error('saga:compensate:cancelDuel_failed', {
+        player1,
+        player2,
+        duelId: match.duelId.toString(),
+        txHash,
+        error: errorMsg(cancelErr),
+        note: 'cancelDuel failed — player recovery continues',
+      });
+    }
+  }
+
   // 2. Re-add to the queue (they get fresh timestamps — fair, since the match failed)
   let r1 = { success: false };
   let r2 = { success: false };

@@ -20,8 +20,9 @@ export function makeMatch(
   p2 = PLAYER2,
   tierId = TIER_1,
   gameType: GameType = COIN_FLIP,
+  duelId?: bigint,
 ) {
-  return { player1: p1, player2: p2, tierId, gameType };
+  return { player1: p1, player2: p2, tierId, gameType, duelId };
 }
 
 /**

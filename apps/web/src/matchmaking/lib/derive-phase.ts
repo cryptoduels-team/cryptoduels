@@ -6,8 +6,8 @@
  * limit.
  *
  * Phase precedence (top wins):
- *   1. error   — any lastError present
- *   2. found   — activeDuelId + post-match phase (matched/resolving/resolved)
+ *   1. found   — activeDuelId + post-match phase (always wins over stale timeout)
+ *   2. error   — any lastError present (only when no activeDuelId)
  *   3. matching — match:pending received, on-chain creation in progress
  *   4. searching — default (searching / idle / unknown)
  */
@@ -25,8 +25,8 @@ export interface DerivePhaseInput {
 }
 
 export function derivePhase({ lastError, activeDuelId, matchPhase }: DerivePhaseInput): Phase {
-  if (lastError !== null) return 'error';
   if (activeDuelId !== null && POST_MATCH_PHASES.includes(matchPhase)) return 'found';
+  if (lastError !== null) return 'error';
   if (matchPhase === 'pending') return 'matching';
   return 'searching';
 }

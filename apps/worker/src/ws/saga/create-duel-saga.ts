@@ -15,6 +15,7 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import crypto from 'node:crypto';
 import { Effect } from 'effect';
 import type { Redis } from 'ioredis';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
@@ -155,8 +156,25 @@ function createOnReceiptSuccessStep(
             player2: ctx.player2,
             txHash: ctx.txHash,
             error: errorMsg(onErr),
-            note: 'EventProcessor fallback will catch up',
+            note: 'Fallback match:found delivery to both players',
           });
+          // Fallback: guarantee match:found reaches both players even if
+          // EventProcessor/materialize fails. Frontend times out after 15s
+          // without match:found → "No se pudo emparejar" while duel is ACTIVE.
+          if (deps.sessions.notifyPlayer) {
+            const correlationId = crypto.randomUUID();
+            const duelId = _match.duelId?.toString() ?? '';
+            for (const [player, opponent] of [
+              [ctx.player1, ctx.player2],
+              [ctx.player2, ctx.player1],
+            ] as const) {
+              deps.sessions.notifyPlayer(player, {
+                type: 'match:found',
+                correlationId,
+                payload: { duelId, opponent, gameType: ctx.gameType },
+              });
+            }
+          }
         }
       }
     },
@@ -175,11 +193,13 @@ export interface SagaDeps {
       gameType: GameType,
       tierId: number,
     ): Promise<`0x${string}`>;
+    cancelDuel?(duelId: bigint): Promise<`0x${string}`>;
     readonly txHash?: `0x${string}`;
   };
   readonly matchmaking: IMatchmakingQueue;
   readonly sessions: {
     notifyPlayers(addresses: `0x${string}`[], msg: Record<string, unknown>): void;
+    notifyPlayer?(address: `0x${string}`, msg: Record<string, unknown>): boolean;
   };
   readonly receiptCheck?: (txHash: string) => Promise<{ status: 'success' | 'failure' } | null>;
   readonly onReceiptSuccess?: (txHash: string) => Promise<void>;

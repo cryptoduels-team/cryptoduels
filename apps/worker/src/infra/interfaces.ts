@@ -33,6 +33,8 @@ export interface MatchResult {
   readonly gameType: GameType;
   /** True when players came from different tiers (cross-tier matching). */
   readonly crossTier?: boolean;
+  /** Populated after createDuel receipt — used by compensate to call cancelDuel. */
+  readonly duelId?: bigint;
 }
 
 /** Duel metadata stored in the inDuel map — tracks partner for the pair invariant. */

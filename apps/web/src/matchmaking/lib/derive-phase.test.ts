@@ -18,14 +18,14 @@ describe('derivePhase — phase derivation', () => {
     ).toBe('error');
   });
 
-  it('DP.2 — lastError set overrides activeDuelId+matched (error wins)', () => {
+  it('DP.2 — activeDuelId present with lastError: activeDuelId wins (not stale error)', () => {
     expect(
       derivePhase({
         lastError: 'QUEUE_FULL',
         activeDuelId: 'duel-123',
         matchPhase: 'matched',
       }),
-    ).toBe('error');
+    ).toBe('found');
   });
 
   it('DP.3 — activeDuelId + matchPhase="matched": returns "found"', () => {
@@ -75,5 +75,28 @@ describe('derivePhase — phase derivation', () => {
     expect(
       derivePhase({ lastError: null, activeDuelId: 'duel-stale', matchPhase: 'searching' }),
     ).toBe('searching');
+  });
+
+  it('S4.1 — pending-timeout suppressed when activeDuelId is truthy', () => {
+    // When match:found was received (activeDuelId set), a stale pending-timeout
+    // error must NOT render "No se pudo emparejar" — the duel exists on-chain.
+    expect(
+      derivePhase({
+        lastError: 'PENDING_TIMEOUT',
+        activeDuelId: 'duel-42',
+        matchPhase: 'matched',
+      }),
+    ).toBe('found');
+  });
+
+  it('S4.2 — pending-timeout fires normally when activeDuelId is null', () => {
+    // Without match:found (activeDuelId null), pending-timeout is a real error.
+    expect(
+      derivePhase({
+        lastError: 'PENDING_TIMEOUT',
+        activeDuelId: null,
+        matchPhase: 'pending',
+      }),
+    ).toBe('error');
   });
 });
