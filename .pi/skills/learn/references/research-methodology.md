@@ -23,7 +23,7 @@ Tecnicas de investigacion organizadas por fuente para maximizar calidad de resul
    - Nombre del proyecto: `hardhat` → `hardhat`
    - Organizacion: `sky-mavis/tanto-widget`
 2. Probar el framework padre si es un sub-modulo
-3. Si nada funciona → marcar como "sin Context7" y pasar a webfetch
+3. Si nada funciona → marcar como "sin Context7" e passar aos fetches com curl
 
 ### Extraccion de insights
 
@@ -34,9 +34,9 @@ De cada respuesta de Context7, extraer:
 - **Migracion**: cambios entre versiones recientes
 - **Integracion**: como se conecta con otras librerias
 
-## webfetch: Conocimiento Complementario
+## Fetches complementarios (curl)
 
-OpenCode no tiene un motor de busqueda web. Usar `webfetch` contra URLs conocidas
+Pi no tiene un motor de busqueda web. Usar `curl` contra URLs conocidas
 para complementar Context7. Construir URLs a partir del tema y framework del proyecto.
 
 ### Construccion de URLs efectivas
@@ -44,20 +44,20 @@ para complementar Context7. Construir URLs a partir del tema y framework del pro
 Priorizar el ano actual (2026) al filtrar fuentes — buscar contenido reciente:
 
 ```
-webfetch: https://<framework>.com/docs/<tema>           # docs oficiales
-webfetch: https://github.com/<lib>/blob/main/docs/<tema>.md  # README/docs de repos
-webfetch: https://<framework>.com/blog/<tema>-guide       # blog del core team
-webfetch: https://stackoverflow.com/questions/<id>/<tema>  # SO con +50 votos
+curl -sL https://<framework>.com/docs/<tema>           # docs oficiales
+curl -sL https://github.com/<lib>/blob/main/docs/<tema>.md  # README/docs de repos
+curl -sL https://<framework>.com/blog/<tema>-guide       # blog del core team
+curl -sL https://stackoverflow.com/questions/<id>/<tema>  # SO con +50 votos
 ```
 
 ### Combinar con stack del proyecto
 
 CryptoDuels usa Solidity 0.8.28 + Ronin + Next.js 16:
 ```
-webfetch: https://docs.soliditylang.org/en/latest/<tema>
-webfetch: https://docs.roninchain.com/docs/<tema>
-webfetch: https://nextjs.org/docs/<tema>
-webfetch: https://wagmi.sh/react/<tema>
+curl -sL https://docs.soliditylang.org/en/latest/<tema>
+curl -sL https://docs.roninchain.com/docs/<tema>
+curl -sL https://nextjs.org/docs/<tema>
+curl -sL https://wagmi.sh/react/<tema>
 ```
 
 ### Evaluacion de resultados
@@ -95,11 +95,11 @@ webfetch: https://wagmi.sh/react/<tema>
 
 ## Presupuesto de Investigacion
 
-| Modo | Context7 queries | webfetch queries | Tiempo esperado |
+| Modo | Context7 queries | fetches con curl | Tiempo esperado |
 |------|-----------------|-------------------|-----------------|
 | Normal | 2-3 | 2-4 | 3-5 min |
 | `--shallow` | 1 | 2 | 1-2 min |
 | Sin Context7 | 0 | 4-6 | 3-5 min |
 
-Maximo total de fetches por investigacion: 9 (3 Context7 + 6 webfetch).
+Maximo total de fetches por investigacion: 9 (3 Context7 + 6 curl).
 Si con 9 fetches no hay suficiente material → el tema probablemente necesita subdivision.
