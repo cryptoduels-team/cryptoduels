@@ -71,6 +71,33 @@ describe('T7 - getBlockNumberSafe uses latest minus confirmation margin', () => 
   });
 });
 
+// ── R3-PromiseAllFragile regression — safe failure must not gate the sweep ──
+
+describe('R3-PromiseAllFragile - safe-block failure is best-effort only', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('safe fetch rejects -> sweep head still returns latest minus margin', async () => {
+    const getBlock = vi.fn().mockImplementation(async (args: { blockTag: string }) => {
+      if (args.blockTag === 'latest') return { number: 1000n };
+      throw new Error('safe block RPC down');
+    });
+
+    const client = {
+      getBlock,
+    } as never;
+
+    const result = await getBlockNumberSafe(client);
+
+    expect(getBlock).toHaveBeenCalledWith({ blockTag: 'latest' });
+    expect(result).toBe(998n);
+  });
+});
+
 // ── T8 - safe-vs-latest lag is surfaced via logger ────────────────────
 
 describe('T8 - getBlockNumberSafe surfaces safe-vs-latest lag for observability', () => {

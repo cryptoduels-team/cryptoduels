@@ -117,11 +117,16 @@ describe('Item 5 — replayMissedEvents hard timeout (120_000ms)', () => {
     // so the replay stalls. The withTimeout wraps the inner replay, so the timeout
     // fires and the operation fails gracefully (no process.exit).
     const slowClient = {
-      getBlockNumber: vi.fn().mockImplementation(
-        () => new Promise((resolve) => setTimeout(() => resolve(100n), 130_000)),
-      ),
-      getBlock: vi.fn().mockImplementation(
-        () => new Promise((resolve) => setTimeout(() => resolve({ number: 100n }), 130_000))),
+      getBlockNumber: vi
+        .fn()
+        .mockImplementation(
+          () => new Promise((resolve) => setTimeout(() => resolve(100n), 130_000)),
+        ),
+      getBlock: vi
+        .fn()
+        .mockImplementation(
+          () => new Promise((resolve) => setTimeout(() => resolve({ number: 100n }), 130_000)),
+        ),
       getContractEvents: vi.fn().mockResolvedValue([]),
       watchContractEvent: vi.fn(),
     } as unknown as PublicClient;
@@ -141,6 +146,9 @@ describe('Item 5 — replayMissedEvents hard timeout (120_000ms)', () => {
     // resolves so start() returns — no promise dangles into the leak detector.
     await vi.advanceTimersByTimeAsync(130_000);
     await startPromise;
+    // Sequential fetches: the safe-block hang starts only after the latest
+    // hang resolves (t=130s) — drain it so no timer dangles past the assert.
+    await vi.advanceTimersByTimeAsync(130_000);
 
     expect(exitSpy).not.toHaveBeenCalled();
     expect(loggerMock.error).toHaveBeenCalledWith(

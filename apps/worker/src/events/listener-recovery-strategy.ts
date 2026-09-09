@@ -27,20 +27,31 @@ export async function getBlockNumberSafe(
       ? (opts?.confirmationMargin as number)
       : DEFAULT_CONFIRMATION_MARGIN;
 
-  const [latestBlock, safeBlock] = await Promise.all([
-    client.getBlock({ blockTag: 'latest' }),
-    client.getBlock({ blockTag: 'safe' }),
-  ]);
+  const latestBlock = await client.getBlock({ blockTag: 'latest' });
 
-  // Surface the lag between safe and latest for observability.
-  const lag = latestBlock.number - safeBlock.number;
-  // Stryker disable next-line CallExpression: log line; removal alters no behavior
-  logger.info('event:poll_sweep_lag', {
-    action: 'sweep_lag',
-    safe: safeBlock.number.toString(),
-    latest: latestBlock.number.toString(),
-    lag: lag.toString(),
-  });
+  // The safe fetch serves ONLY the lag log — a transient failure on it must
+  // never gate the sweep (R3-PromiseAllFragile: the previous Promise.all made
+  // this log-only call break all event listening).
+  let safeNumber: bigint | undefined;
+  try {
+    safeNumber = (await client.getBlock({ blockTag: 'safe' })).number;
+  } catch (err) {
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
+    logger.warn('event:poll_sweep_lag_unavailable', {
+      action: 'sweep_lag',
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+  if (safeNumber !== undefined) {
+    // Surface the lag between safe and latest for observability.
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
+    logger.info('event:poll_sweep_lag', {
+      action: 'sweep_lag',
+      safe: safeNumber.toString(),
+      latest: latestBlock.number.toString(),
+      lag: (latestBlock.number - safeNumber).toString(),
+    });
+  }
 
   return latestBlock.number - BigInt(margin);
 }
