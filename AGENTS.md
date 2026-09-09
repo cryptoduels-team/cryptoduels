@@ -1,10 +1,10 @@
-# AGENTS.md — OpenCode Skill Registry
+# AGENTS.md — Skill Registry
 
 <!-- skill-sync:begin -->
 
 ## Skills — Auto-invocacion
 
-Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema de skills de OpenCode.
+Skills ubicadas en `.opencode/skills/` (fuente única compartida). OpenCode las carga nativamente; Pi las carga via `.pi/settings.json` ("skills": [".opencode/skills"]) y expone los pipelines como slash commands en `.pi/prompts/`.
 
 ### Meta-skills (orquestacion)
 
