@@ -73,9 +73,9 @@ describe('EventListener', () => {
       const listener = new EventListener(httpClient, null, cfg, onLogs);
       await listener.start();
 
-      // After start, checkpoint should be at latestBlock (replay found no events,
-      // advanced to 100n via empty range advancement)
-      expect(listener.checkpoint).toBe(100n);
+      // After start, checkpoint should be at latestBlock - margin (replay found no events,
+      // advanced via empty range advancement). getBlockNumberSafe uses latest - 2.
+      expect(listener.checkpoint).toBe(98n);
 
       // getContractEvents was called starting from deploy block + 1
       const calls = vi.mocked(httpClient.getContractEvents).mock.calls;
@@ -93,10 +93,8 @@ describe('EventListener', () => {
       const listener = new EventListener(httpClient, null, cfg, onLogs);
       await listener.start();
 
-      // Should start from current block (200) — no replay needed
-      expect(listener.checkpoint).toBe(200n);
-      // getContractEvents should NOT have been called (no replay)
-      expect(httpClient.getContractEvents).not.toHaveBeenCalled();
+      // Should start from current block minus margin (200 - 2 = 198) — no replay needed
+      expect(listener.checkpoint).toBe(198n);
 
       listener.stop();
     });
@@ -128,8 +126,8 @@ describe('EventListener', () => {
       const listener = new EventListener(httpClient, null, cfg, onLogs);
       await listener.start();
 
-      // Even with no events, checkpoint advances to latestBlock
-      expect(listener.checkpoint).toBe(300n);
+      // Even with no events, checkpoint advances to latestBlock - margin (300 - 2 = 298)
+      expect(listener.checkpoint).toBe(298n);
 
       listener.stop();
     });
@@ -153,8 +151,8 @@ describe('EventListener', () => {
       await vi.advanceTimersByTimeAsync(3100);
 
       const calls = vi.mocked(httpClient.getContractEvents).mock.calls;
-      // Should have a poll call with fromBlock=101n
-      const pollCall = calls.find((c) => (c[0] as Record<string, unknown>)?.fromBlock === 101n);
+      // With margin, start=98n, so fromBlock=99n (lastProcessedBlock + 1)
+      const pollCall = calls.find((c) => (c[0] as Record<string, unknown>)?.fromBlock === 99n);
       expect(pollCall).toBeDefined();
       // biome-ignore lint/style/noNonNullAssertion: test — pollCall verified non-null above
       const firstArg = pollCall![0] as { toBlock: bigint };
@@ -212,7 +210,7 @@ describe('EventListener', () => {
       const cfg = makeConfig({ vaultDeployBlock: 0 });
 
       const listener = new EventListener(httpClient, null, cfg, onLogs);
-      await listener.start(); // checkpoint = 100n
+      await listener.start(); // checkpoint = 98n (100 - 2 margin)
 
       // Make next poll fail
       vi.mocked(httpClient.getBlockNumber).mockRejectedValueOnce(new Error('RPC timeout'));
@@ -221,7 +219,7 @@ describe('EventListener', () => {
       await vi.advanceTimersByTimeAsync(3100);
 
       // Checkpoint should NOT advance on error
-      expect(listener.checkpoint).toBe(100n);
+      expect(listener.checkpoint).toBe(98n);
 
       // Next tick should work normally
       vi.mocked(httpClient.getBlockNumber).mockResolvedValue(105n);
@@ -230,8 +228,8 @@ describe('EventListener', () => {
 
       await vi.advanceTimersByTimeAsync(3100);
 
-      // Now checkpoint should advance
-      expect(listener.checkpoint).toBe(105n);
+      // Now checkpoint should advance (105 - 2 margin = 103)
+      expect(listener.checkpoint).toBe(103n);
 
       listener.stop();
     });
@@ -259,8 +257,8 @@ describe('EventListener', () => {
       const lastCall = calls[calls.length - 1];
       expect(lastCall[0].toBlock).toBeLessThanOrEqual(500n);
 
-      // Checkpoint should be at 500n after full replay
-      expect(listener.checkpoint).toBe(500n);
+      // Checkpoint should be at 500 - 2 margin = 498 after full replay
+      expect(listener.checkpoint).toBe(498n);
 
       listener.stop();
     });

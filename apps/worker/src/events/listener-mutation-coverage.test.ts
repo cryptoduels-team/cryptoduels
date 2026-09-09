@@ -134,9 +134,9 @@ describe('EventListener mutation coverage', () => {
       // Chunk 1: 51..250 (200 blocks)
       expect(calls[0][0].fromBlock).toBe(51n);
       expect(calls[0][0].toBlock).toBe(250n);
-      // Chunk 2: 251..300 (50 blocks)
+      // Chunk 2: 251..298 (47 blocks) — latest(300) - 2 margin = 298
       expect(calls[1][0].fromBlock).toBe(251n);
-      expect(calls[1][0].toBlock).toBe(300n);
+      expect(calls[1][0].toBlock).toBe(298n);
     });
   });
 
@@ -214,8 +214,8 @@ describe('EventListener mutation coverage', () => {
 
       await listener.start();
 
-      // No events but range was queried → checkpoint advances to last queried block
-      expect(listener.checkpoint).toBe(200n);
+      // No events but range was queried → checkpoint advances to latest - 2 margin (198)
+      expect(listener.checkpoint).toBe(198n);
       // onLogs should NOT have been called (no events)
       expect(onLogs).not.toHaveBeenCalled();
     });
@@ -244,8 +244,8 @@ describe('EventListener mutation coverage', () => {
 
       await listener.start();
 
-      // Persisted with the actual last block (100), not 0
-      expect(setSpy).toHaveBeenCalledWith(100n);
+      // Persisted with the actual last block (latest - 2 margin = 98), not 0
+      expect(setSpy).toHaveBeenCalledWith(98n);
     });
   });
 

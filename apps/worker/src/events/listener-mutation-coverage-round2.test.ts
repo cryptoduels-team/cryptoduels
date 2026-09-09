@@ -61,7 +61,7 @@ describe('EventListener mutation coverage', () => {
 
       // Bump latestBlock so polling sees progress and triggers tryReconnectWs.
       vi.mocked(httpClient.getBlockNumber).mockResolvedValue(150n);
-      vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 150n } as any);
+      vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 150n } as never);
 
       await vi.advanceTimersByTimeAsync(1100);
       // Polling tick: queries 101..150, then if(this.wsClient) tryReconnectWs.
@@ -99,18 +99,19 @@ describe('EventListener mutation coverage', () => {
       expect(baselineCalls).toBe(0);
 
       // Bump latestBlock to 350n; polling tick will need to query 101..350.
-      vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 350n } as any);
+      vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 350n } as never);
 
       await vi.advanceTimersByTimeAsync(1100);
 
       // Mutation `+ 1n` instead of `- 1n` would shift toBlock to 302 instead of 300.
-      // Mutation `<` → `>` would always pick latestBlock(350), one chunk only.
+      // Mutation `<` → `>` would always pick latestBlock(348), one chunk only.
       const calls = vi.mocked(httpClient.getContractEvents).mock.calls;
       expect(calls.length).toBe(2);
       expect(calls[0][0].fromBlock).toBe(101n);
       expect(calls[0][0].toBlock).toBe(300n);
       expect(calls[1][0].fromBlock).toBe(301n);
-      expect(calls[1][0].toBlock).toBe(350n);
+      // latest(350) - 2 margin = 348
+      expect(calls[1][0].toBlock).toBe(348n);
 
       listener.stop();
     });
@@ -231,15 +232,19 @@ describe('EventListener mutation coverage', () => {
      * Also kills L126 ConditionalExpression — mutation `if (false)` would
      * skip rescheduling, breaking the second tick.
      */
-    it('logs polling_error when getBlockNumber rejects, then continues to next tick', async () => {
+    it('logs polling_error when getBlock rejects, then continues to next tick', async () => {
       const httpClient = makeHttpClient({ blockNumber: 100n });
+      // getBlockNumberSafe calls getBlock sequentially: latest first, safe second.
+      // Mock sequence: (1,2) start replay ok, (3) first poll latest rejects,
+      // (4+) recovery: latest+safe resolve.
       vi.mocked(httpClient.getBlock)
-        // 1st call: replay during start() — must succeed (equal block, early-exits).
-        .mockResolvedValueOnce({ number: 100n } as any)
-        // 2nd call: first polling tick — rejects to exercise catch body.
+        // 1st+2nd calls: replay during start() — succeeds (equal block, early-exits).
+        .mockResolvedValueOnce({ number: 100n } as never)
+        .mockResolvedValueOnce({ number: 100n } as never)
+        // 3rd call: first polling tick — latest rejects to exercise catch body.
         .mockRejectedValueOnce(new Error('RPC down'))
-        // 3rd+ calls: recover.
-        .mockResolvedValue({ number: 150n } as any);
+        // 4th+ calls: recover (latest + safe per tick).
+        .mockResolvedValue({ number: 150n } as never);
 
       const { logger } = await import('../logger.js');
       const errorSpy = vi.mocked(logger.error);
@@ -355,14 +360,14 @@ describe('EventListener mutation coverage', () => {
 
       // First polling tick with progress → triggers tryReconnectWs.
       vi.mocked(httpClient.getBlockNumber).mockResolvedValue(150n);
-      vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 150n } as any);
+      vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 150n } as never);
       await vi.advanceTimersByTimeAsync(1100);
       expect(watchCalls).toBe(2); // retry attempted (and threw again)
 
       // After failed retry, polling MUST keep running. With the bug, the
       // listener tears down its own timer and falsely logs ws_reconnected.
       vi.mocked(httpClient.getBlockNumber).mockResolvedValue(200n);
-      vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 200n } as any);
+      vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 200n } as never);
       const callsBefore = vi.mocked(httpClient.getBlock).mock.calls.length;
       await vi.advanceTimersByTimeAsync(1100);
       const callsAfter = vi.mocked(httpClient.getBlock).mock.calls.length;

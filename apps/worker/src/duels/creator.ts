@@ -9,6 +9,7 @@ import { type GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/d
 import type { PublicClient, WalletClient } from 'viem';
 import { parseAbi } from 'viem';
 import type { Config } from '../config.js';
+import { FundAction } from '../events/fund-action.js';
 import { wideLogger } from '../infra/wide-logger.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
@@ -21,7 +22,6 @@ import {
   resolveSkillDuelDraw,
 } from './duel-operator.js';
 import { estimateVrfFee } from './vrf-fee-estimator.js';
-import { FundAction } from '../events/fund-action.js';
 
 export type { EmergencyCancelResult };
 
@@ -176,7 +176,7 @@ export class DuelCreator {
         await this.publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
         // Wait for block propagation — fulfillPending needs the pending request visible.
         await new Promise((r) => setTimeout(r, 3_000));
-        await this.fulfillPendingVrf(txHash);
+        await this.fulfillPendingVrfLocked(txHash);
       } catch (err) {
         throw new DuelTxHashError(txHash, { cause: err });
       }
@@ -186,10 +186,28 @@ export class DuelCreator {
   }
 
   /**
+   * Recovery path: fulfill a pending VRF request from the saga receipt-success handler.
+   * Acquires the VRF lock to serialize with the happy path, waits for receipt + propagation,
+   * then delegates to fulfillPendingVrfLocked. No-op when testnet config is inactive.
+   */
+  public async fulfillPendingVrf(txHash: `0x${string}`): Promise<void> {
+    if (!this.cfg.testnetVrfAddress || !this.cfg.vrfAutoFulfillQa) return;
+
+    const release = await this.acquireVrfLock();
+    try {
+      await this.publicClient.waitForTransactionReceipt({ hash: txHash, timeout: 30_000 });
+      await new Promise((r) => setTimeout(r, 3_000));
+      await this.fulfillPendingVrfLocked(txHash);
+    } finally {
+      release();
+    }
+  }
+
+  /**
    * Call fulfillPending() on the TestnetVRFCoordinator via the NonceQueue
    * to avoid nonce collisions with concurrent createDuel calls.
    */
-  private async fulfillPendingVrf(createDuelTxHash: `0x${string}`): Promise<void> {
+  private async fulfillPendingVrfLocked(createDuelTxHash: `0x${string}`): Promise<void> {
     const fulfillKey = `fulfillVrf:${createDuelTxHash}`;
 
     try {

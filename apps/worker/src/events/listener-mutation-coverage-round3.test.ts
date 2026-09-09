@@ -184,11 +184,12 @@ describe('EventListener mutation coverage round 3', () => {
       await listener.start();
 
       expect(logCalls('events:first_run')).toHaveLength(1);
+      // getBlockNumberSafe returns 123 - 2 margin = 121
       expect((logCalls('events:first_run')[0][1] as { startBlock?: string }).startBlock).toBe(
-        '123',
+        '121',
       );
       expect(logCalls('events:replaying')).toHaveLength(0);
-      expect(listener.checkpoint).toBe(123n);
+      expect(listener.checkpoint).toBe(121n);
     });
 
     /**
@@ -263,7 +264,8 @@ describe('EventListener mutation coverage round 3', () => {
 
       await listener.start();
 
-      expect(listener.checkpoint).toBe(100n);
+      // getBlockNumberSafe returns 100 - 2 margin = 98
+      expect(listener.checkpoint).toBe(98n);
       expect(logCalls('events:replay_failed_continue_polling', 'error')).toHaveLength(0);
     });
 
@@ -275,17 +277,19 @@ describe('EventListener mutation coverage round 3', () => {
     it("behavior 'countdown' fails the first fetch then recovers", async () => {
       const http = makeHttpClient({ blockNumber: 100n });
       const listener = new EventListener(http, null, makeConfig({ vaultDeployBlock: 50 }), vi.fn());
-      await listener.start(); // checkpoint at 100n
+      await listener.start(); // checkpoint at 98n (100 - 2 margin)
 
       listener.setRPCErrorBehavior('countdown');
       vi.mocked(http.getBlock).mockResolvedValue({ number: 110n } as never);
 
       await vi.advanceTimersByTimeAsync(1_000); // first tick: must throw
       expect(logCalls('events:polling_error', 'error')).toHaveLength(1);
-      expect(listener.checkpoint).toBe(100n);
+      // getBlockNumberSafe returns 110 - 2 = 108, but error prevents advance
+      expect(listener.checkpoint).toBe(98n);
 
       await vi.advanceTimersByTimeAsync(1_000); // second tick: must succeed
-      expect(listener.checkpoint).toBe(110n);
+      // getBlockNumberSafe returns 110 - 2 = 108
+      expect(listener.checkpoint).toBe(108n);
       expect(logCalls('events:polling_error', 'error')).toHaveLength(1);
     });
   });
@@ -367,7 +371,7 @@ describe('EventListener mutation coverage round 3', () => {
       vi.mocked(handleReorg).mockResolvedValue(140n);
       const http = makeHttpClient({ blockNumber: 100n });
       const listener = new EventListener(http, null, makeConfig({ vaultDeployBlock: 50 }), vi.fn());
-      await listener.start(); // checkpoint 100n
+      await listener.start(); // checkpoint 98n (100 - 2 margin)
 
       const forward = {
         ...makeLog(80n),
@@ -379,7 +383,8 @@ describe('EventListener mutation coverage round 3', () => {
         listener as unknown as { processLogs: (logs: Log[]) => Promise<void> }
       ).processLogs([forward as unknown as Log]);
       expect(handleReorg).toHaveBeenCalled();
-      expect(listener.checkpoint).toBe(100n);
+      // Forward result (140) > checkpoint (98) → no rewind
+      expect(listener.checkpoint).toBe(98n);
 
       vi.mocked(handleReorg).mockResolvedValue(60n);
       const back = {

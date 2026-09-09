@@ -7,14 +7,53 @@
  * @module listener-recovery-strategy
  */
 import type { PublicClient } from 'viem';
+import { logger } from '../logger.js';
+
+const DEFAULT_CONFIRMATION_MARGIN = 2;
 
 /**
- * Safe block number via getBlock({ blockTag: 'safe' }) — viem 2.55's getBlockNumber()
- * ignores blockTag (always latest); safe blocks avoid reorg-based double-processing.
+ * Block number via `latest` minus a configurable confirmation margin.
+ *
+ * Ronin OP Stack `safe` lags chain head by 5-6 minutes; `latest - margin`
+ * gives near-real-time numbers while maintaining a small reorg buffer.
+ * The sweep is idempotent via handleDuelCreated guards.
  */
-export async function getBlockNumberSafe(client: PublicClient): Promise<bigint> {
-  const block = await client.getBlock({ blockTag: 'safe' });
-  return block.number;
+export async function getBlockNumberSafe(
+  client: PublicClient,
+  opts?: { confirmationMargin?: number },
+): Promise<bigint> {
+  const margin =
+    Number.isFinite(opts?.confirmationMargin) && (opts?.confirmationMargin ?? 0) >= 0
+      ? (opts?.confirmationMargin as number)
+      : DEFAULT_CONFIRMATION_MARGIN;
+
+  const latestBlock = await client.getBlock({ blockTag: 'latest' });
+
+  // The safe fetch serves ONLY the lag log — a transient failure on it must
+  // never gate the sweep (R3-PromiseAllFragile: the previous Promise.all made
+  // this log-only call break all event listening).
+  let safeNumber: bigint | undefined;
+  try {
+    safeNumber = (await client.getBlock({ blockTag: 'safe' })).number;
+  } catch (err) {
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
+    logger.warn('event:poll_sweep_lag_unavailable', {
+      action: 'sweep_lag',
+      error: err instanceof Error ? err.message : String(err),
+    });
+  }
+  if (safeNumber !== undefined) {
+    // Surface the lag between safe and latest for observability.
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
+    logger.info('event:poll_sweep_lag', {
+      action: 'sweep_lag',
+      safe: safeNumber.toString(),
+      latest: latestBlock.number.toString(),
+      lag: (latestBlock.number - safeNumber).toString(),
+    });
+  }
+
+  return latestBlock.number - BigInt(margin);
 }
 
 /** Wall-clock gap threshold: < 1800s → incremental, >= 1800s → full replay. */

@@ -38,7 +38,7 @@ overrides:
   # breaks tools using glob 13 / @eslint/config-array. Scope the pin to minimatch 3 only.
   "minimatch@3>brace-expansion": "^1.1.17"
   "adm-zip": ">=0.6.0"
-  "sharp": "0.35.3"
+  "sharp": "0.35.4"
   "elliptic": ">=6.6.1"
   "undici": "^7.28.0"
   "@nomicfoundation/hardhat-utils>undici": "^7.28.0"
@@ -62,7 +62,10 @@ overrides:
   "@opentelemetry/core": ">=2.8.0"
   "esbuild": ">=0.28.1"
   "@babel/core": ">=7.29.1"
-  "js-yaml": "^4.3.1"
+  # GHSA-2883-xcg3-v3hh (HIGH): js-yaml maxTotalMergeKeys CPU exhaustion via
+  # empty merge sources. Fix only in v5.4.1 (major — v4.x has no patch).
+  # Dev-only consumer today (eslint/@eslint/eslintrc toolchain).
+  "js-yaml": "^5.4.1"
   # GHSA-2v37-7h3g-55p8: nanoid < 3.3.18 loops forever when size=0. Only needed
   # for legacy 3.x transitive copies (root dep is nanoid 6.x).
   "nanoid": ">=3.3.18"
