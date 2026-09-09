@@ -1,0 +1,98 @@
+strict_tdd: true
+context: |
+  cryptoduels is a Node.js/TypeScript ESM, React, Next.js project.
+  Detected markers: package.json, tsconfig.json, pnpm package manager, contracts/package.json, apps/worker/package.json, apps/web/package.json, packages/shared/package.json, GitHub Actions.
+  Package managers: pnpm.
+  Primary test command: pnpm run test:run.
+  Unit tests: package script (pnpm run test:run); package script (cd contracts && pnpm test); Vitest (cd apps/web && pnpm run test:run); Vitest (cd apps/worker && pnpm run test:run); Vitest (cd packages/shared && pnpm test).
+  Integration tests: Testing Library (cd apps/web && pnpm run test:run).
+  E2E tests: Playwright (cd apps/web && pnpm run test:e2e).
+rules:
+  proposal:
+    require_problem_statement: true
+  spec:
+    require_acceptance_criteria: true
+  design:
+    require_tradeoffs: true
+  tasks:
+    protect_review_workload: true
+  apply:
+    test_command: "pnpm run test:run"
+  verify:
+    test_command: "pnpm run test:run"
+testing:
+  detected: "2026-09-09"
+  runner:
+    command: "pnpm run test:run"
+    framework: "package script"
+  layers:
+    unit: "package script, Vitest"
+    integration: "Testing Library"
+    e2e: "Playwright"
+  commands:
+    unit:
+      - scope: "."
+        command: "pnpm run test:run"
+        framework: "package script"
+      - scope: "contracts"
+        command: "cd contracts && pnpm test"
+        framework: "package script"
+      - scope: "apps/web"
+        command: "cd apps/web && pnpm run test:run"
+        framework: "Vitest"
+      - scope: "apps/worker"
+        command: "cd apps/worker && pnpm run test:run"
+        framework: "Vitest"
+      - scope: "packages/shared"
+        command: "cd packages/shared && pnpm test"
+        framework: "Vitest"
+    integration:
+      - scope: "apps/web"
+        command: "cd apps/web && pnpm run test:run"
+        framework: "Testing Library"
+    e2e:
+      - scope: "apps/web"
+        command: "cd apps/web && pnpm run test:e2e"
+        framework: "Playwright"
+  coverage:
+    command: "pnpm run test:coverage"
+    commands:
+      - scope: "."
+        command: "pnpm run test:coverage"
+        framework: "coverage"
+      - scope: "apps/web"
+        command: "cd apps/web && pnpm run test:coverage"
+        framework: "coverage"
+      - scope: "apps/worker"
+        command: "cd apps/worker && pnpm run test:coverage"
+        framework: "coverage"
+      - scope: "packages/shared"
+        command: "cd packages/shared && pnpm run test:coverage"
+        framework: "coverage"
+quality:
+  lint: "cd apps/web && pnpm run lint"
+  lint_commands:
+    - scope: "apps/web"
+      command: "cd apps/web && pnpm run lint"
+      framework: "eslint"
+  # apps/worker and packages/shared only ship a placeholder lint script (echo);
+  # omitted so the config does not register a silent no-op quality gate.
+  typecheck: "pnpm run type-check"
+  typecheck_commands:
+    - scope: "."
+      command: "pnpm run type-check"
+      framework: "type checker"
+    - scope: "contracts"
+      command: "cd contracts && pnpm run type-check"
+      framework: "type checker"
+    - scope: "apps/web"
+      command: "cd apps/web && pnpm run type-check"
+      framework: "type checker"
+    - scope: "apps/worker"
+      command: "cd apps/worker && pnpm run type-check"
+      framework: "type checker"
+    - scope: "packages/shared"
+      command: "cd packages/shared && pnpm run type-check"
+      framework: "type checker"
+  format: ""
+  format_commands: []
