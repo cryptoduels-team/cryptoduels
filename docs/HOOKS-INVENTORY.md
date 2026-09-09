@@ -53,6 +53,7 @@ layer (defense in depth).
 
 - `auto-test-runner` discards its vitest result (latency without signal).
 - `evidence-guard` writes a file no consumer reads; its stale `.gitignore`
-  entry still points to the old `.claude/` path.
+  entry pointing to the old `.claude/` path was removed together with the
+  Claude Code uninstall (2026-09-09).
 - `file-guard` anchored patterns (`^\.env`, `^node_modules/`) assume relative
   paths — unverified against absolute-path tool args.

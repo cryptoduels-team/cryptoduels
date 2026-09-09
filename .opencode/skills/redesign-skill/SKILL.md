@@ -1,6 +1,6 @@
 ---
 name: redesign-existing-projects
-description: Upgrades existing websites and apps to premium quality. Audits current design, identifies generic AI patterns, and applies high-end design standards. CryptoDuels-adapted: Web3 gaming UX-first, gradual blockchain onboarding, Core Web Vitals conversion focus, mobile-first progressive enhancement. Works with any CSS framework or vanilla CSS.
+description: Upgrades existing websites and apps to premium quality. Audits current design, identifies generic AI patterns, and applies high-end design standards. CryptoDuels-adapted — Web3 gaming UX-first, gradual blockchain onboarding, Core Web Vitals conversion focus, mobile-first progressive enhancement. Works with any CSS framework or vanilla CSS.
 scope: frontend
 auto_invoke:
   - "Use when relevant: Upgrades existing websites and apps to premium quality"

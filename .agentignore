@@ -10,9 +10,6 @@ contracts/deployments/**/solcInputs/
 **/private-key*
 **/keystore/
 
-# Sensitive config
-.claude/settings.local.json
-
 # Build artifacts (no need to read)
 node_modules/
 .next/

@@ -14,7 +14,7 @@
 #     with contracts + worker + web matrix runs.
 #   - Local quality gates already cover the same surface for a 1-dev + AI
 #     team: `pnpm -w turbo run type-check`, vitest, hardhat test, and
-#     `pre-commit` / `pre-push` hooks under `.claude/hooks/`.
+#     `pre-commit` / `pre-push` hooks.
 #   - Decision recorded in user memory `project_ci_postponed.md` and
 #     reaffirmed 2026-05-01.
 #

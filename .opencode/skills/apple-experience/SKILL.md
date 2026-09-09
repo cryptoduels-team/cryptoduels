@@ -32,7 +32,7 @@ metadata:
     - Motion+ 2.12.0 (2026-06-09) — curtains / useCurtains reveal transitions (paid motion-plus package)
     - Motion UI 0.0.2 (2026-08-13) — Toast stack (spring compartido escalado), shadcn registry @motion/*
     - Next.js Link transitionTypes (desde v16.2.0) + React ViewTransition — transiciones de ruta nativas
-    - @phosphor-icons/react v2.1.8 — exports sin sufijo Icon deprecados
+    - "@phosphor-icons/react v2.1.8 — exports sin sufijo Icon deprecados"
     - Next.js v16.3.4 (2026-08-31) — AVIF re-habilitado en Image Optimization (#97949)
 ---
 

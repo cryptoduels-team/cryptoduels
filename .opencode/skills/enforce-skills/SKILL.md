@@ -4,7 +4,7 @@ version: "3.5.1"
 verified: 2026-08-27
 description: >-
   Pipeline unificado: carga skills + grill gate + TDD + SDD.
-  Orchestrator delega todo via task(). Usar como /enforce-skills <tarea>.
+  Orchestrator delega todo via el mecanismo de sub-agentes del runtime. Usar como /enforce-skills <tarea>.
 trigger: "cuando inicies una tarea multi-archivo o necesites cargar skills antes de implementar"
 scope: root
 auto_invoke:
@@ -16,7 +16,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, Task
 
 # Enforce Skills — Pipeline agnóstico
 
-Orchestrator es COORDINATOR — delega TODO via `task()`. NUNCA lee skills inline, NUNCA escribe código, NUNCA ejecuta tests.
+Orchestrator es COORDINATOR — delega TODO via el mecanismo de sub-agentes del runtime. NUNCA lee skills inline, NUNCA escribe código, NUNCA ejecuta tests.
 
 **Pipeline**: P0-P4 inline → P5 delegar → P6 question → P6.5-P11.5 delegar → P12-P13 inline. Termina en P13. No ejecuta enterprise-review/ship automáticamente.
 
@@ -188,9 +188,9 @@ Saltar TRIVIAL. DELEGAR cada fase. Verificar existencia en Engram — si existe 
 ```
 Para cada fase (explore → propose → spec → design → tasks):
   Si artifact existe en Engram → [SDD] sdd/{name}/{fase} → encontrado, saltando
-  Si no → task(description: "SDD {fase}", subagent_type: "sdd-{fase}",
+  Si no → delegar via el mecanismo de sub-agentes del runtime: sub-agente "sdd-{fase}" con
     prompt: "Tarea: {desc} | Change: {name} | Store: {mode} | Key: sdd/{name}/{fase}
-    Grill outputs: {refs} | Previos: leer de Engram. Save discoveries → mem_save.")
+    Grill outputs: {refs} | Previos: leer de Engram. Save discoveries → mem_save."
 ```
 
 **Topic keys**: `sdd/{change-name}/explore|proposal|spec|design|tasks|apply-progress`
@@ -385,7 +385,7 @@ Si el diff toca UI/browser (`apps/web/**` con `.tsx` visible), ejecutar además 
 **Receta P11 expect-cli** (DELEGAR a worker fresh; expect-cli 0.1.3, flags bajo `tui`):
 1. Arrancar dev server (`pnpm --filter web dev` en background), esperar ready; pararlo al terminar.
 2. Sintetizar la instrucción adversarial desde el diff (rutas/componentes cambiados + ángulos Web3 de la skill `expect-cli`).
-3. Ejecutar: `pnpm expect -m "<instrucción>" --timeout 600000` (gestiona el ciclo del dev server; equivalente manual: `expect-cli tui -m "<instrucción>" -a opencode -y -u http://localhost:3000 --browser-mode headless --timeout 600000`) — `-a opencode` SIEMPRE (el auto-detect elegiría claude; PATH nativo ya permanente).
+3. Ejecutar: `pnpm expect -m "<instrucción>" --timeout 600000` (gestiona el ciclo del dev server; equivalente manual: `expect-cli tui -m "<instrucción>" -a <runtime-agent> -y -u http://localhost:3000 --browser-mode headless --timeout 600000`) — pasar `-a` con el agente CLI activo del runtime SIEMPRE (el auto-detect elegiría claude; PATH nativo ya permanente).
 4. Evidencia: `RUN_COMPLETED|passed` → continuar a P12. `ASSERTION_FAILED` con `category=app-bug|selector-drift|agent-misread` → BLOQUEA (regla anti-aplazamiento): fix + re-run antes de P12. `category=env-issue|missing-test-data|auth-blocked` → reportar en P12, no bloquea.
 5. Coste: máx 1 re-run; el timeout del comando es el presupuesto total.
 

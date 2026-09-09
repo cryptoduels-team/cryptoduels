@@ -6,8 +6,8 @@ description: >
 metadata:
   author: gentleman-programming
   version: "1.6"
-verified: 2026-08-25
   gh_cli: ">=2.98.0"
+verified: 2026-08-25
 scope: root
 auto_invoke:
   - "Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests"

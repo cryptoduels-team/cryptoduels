@@ -4,7 +4,7 @@ description: >-
   Verify skill content against actual project code. Detects violations (code contradicts skill),
   not-implemented patterns (skill documents something not yet coded), and drift (version mismatches).
   Reads references/rules.yaml from each skill. Supports llm-eval for semantic rules. In --group mode,
-  uses sequential sub-agents via task(). Pre-filters by directory existence to collapse noise in
+  uses sequential sub-agents via el mecanismo de sub-agentes del runtime. Pre-filters by directory existence to collapse noise in
   pre-implementation. Read-only — never modifies project code or skills.
   Triggers on verify-skills, verify, audit skills, check compliance, skill coverage.
 trigger: "cuando se quiere verificar que el proyecto cumple lo documentado en las skills"
@@ -110,7 +110,7 @@ El header `# Formato: v1` indica la version del esquema. Si el formato evolucion
 | Modo | Ejemplo | Comportamiento |
 |------|---------|----------------|
 | Individual | `/verify-skills solidity-ronin` | Verifica 1 skill contra el proyecto (inline, sin sub-agentes) |
-| Grupo | `/verify-skills --group backend` | Verifica todas las skills del grupo secuencialmente via `task()` |
+| Grupo | `/verify-skills --group backend` | Verifica todas las skills del grupo secuencialmente via el mecanismo de sub-agentes del runtime |
 | Listar | `/verify-skills --list` | Muestra tabla de grupos (misma que update-skills) |
 | Resumen | `/verify-skills --summary` | Una fila por grupo, sin detalle por skill ni por regla |
 
@@ -133,7 +133,7 @@ Leer `.opencode/skills/update-skills/groups.yaml` y mostrar la misma tabla de gr
 5. **Detectar huerfanas**: skills que existen como directorio pero no estan en ningun grupo → reportar como warning al final
 5b. **Dedup entre grupos**: si se procesan multiples grupos en un run, mantener un Set de skills ya verificadas. Si una skill ya fue verificada en un grupo anterior, skip y notificar "ya verificada en grupo X".
 6. **Pre-filtrar por directorio**: para cada skill, verificar si su directorio principal existe (ver mapeo abajo). Si no → colapsar a un solo [SKIP]
-7. **Procesar secuencialmente via `task()`**: una skill a la vez (NO paralelo — OpenCode no soporta sub-agentes paralelos). Cada sub-agente ejecuta Fase A + B + C para su skill y devuelve SOLO la tabla markdown final
+7. **Procesar secuencialmente via el mecanismo de sub-agentes del runtime**: una skill a la vez (NO paralelo — OpenCode no soporta sub-agentes paralelos). Cada sub-agente ejecuta Fase A + B + C para su skill y devuelve SOLO la tabla markdown final
 8. **Reporte consolidado**: tabla resumen con coverage por skill + totales por grupo
 
 ### Profundidad por defecto
@@ -301,12 +301,12 @@ Si hay ≥1 VIOLATION → el Estado se muestra como `Violation!` sin importar el
 
 | Flag | Efecto |
 |------|--------|
-| `--group <nombre>` | Verificar todas las skills del grupo secuencialmente via `task()` |
+| `--group <nombre>` | Verificar todas las skills del grupo secuencialmente via el mecanismo de sub-agentes del runtime |
 | `--list` | Mostrar tabla de grupos |
 | `--summary` | Una fila por grupo, sin detalle por skill ni por regla |
 | `--deep` | Ademas de rules.yaml, extraer heuristicamente versiones y patrones del SKILL.md |
 | `--violations-only` | Solo mostrar VIOLATION (suprime OK, NOT_IMPL, UNKNOWN, SKIP) |
-| `--no-agents` | Forzar ejecucion inline (sin task(), incluso en --group) |
+| `--no-agents` | Forzar ejecucion inline (sin sub-agentes, incluso en --group) |
 | `--include-missing-dirs` | Saltar el pre-filtro de directorios |
 
 ## Quality Gates

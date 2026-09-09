@@ -81,13 +81,7 @@ yarn-debug.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-# Claude Code / AI Tooling
-.claude/settings.local.json
-.claude/*.local.md
-.claude/hooks/hook-errors.log
-**/.claude/evidence.json
-**/.claude/scheduled_tasks.lock
-CLAUDE.local.md
+# AI Tooling
 .superpowers/
 .playwright-mcp/
 .engram/
@@ -122,11 +116,6 @@ pendiente-*.md
 # Added by code-review-graph
 .code-review-graph/
 
-# Claude Code - generated skills (source: .opencode/)
-.claude/skills/*/references/**
-.claude/skills/*/assets/**
-# Exception: enterprise-review-claude is a Claude-Code-only skill (no .opencode source
-# to regenerate references from via skill-sync), so its references MUST be versioned.
-!.claude/skills/enterprise-review-claude/references/**
+# OpenCode skill-sync backup
 .opencode/skills/skill-sync/assets/.agents-backup.md
 .vercel

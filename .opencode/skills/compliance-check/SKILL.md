@@ -52,7 +52,7 @@ must cite an artifact that exists in this repo or names a real gap.
 1. Read the current `docs/compliance.md` (create from template if absent).
 2. For each control row, verify the cited evidence file still exists and
    still claims what the row says (`docs/SECURITY.md`,
-   `.opencode/plugins/hooks-bridge/hooks/`, `.github/workflows/`,
+   el wiring de plugins/hooks del runtime, `.github/workflows/`,
    `docs/runbooks/`, ADR-0008).
 3. Data flows: document at least the SIWE login flow (address + signature →
    JWT session in Redis with TTL; purpose: authentication; basis: contract

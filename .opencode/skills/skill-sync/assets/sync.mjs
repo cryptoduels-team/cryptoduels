@@ -219,7 +219,7 @@ for (const skillDir of skillDirs) {
 // --- Generate the skills section ---
 function generateSection() {
   let output = '## Skills — Auto-invocacion\n\n';
-  output += 'Skills ubicadas en `.opencode/skills/`. Se cargan automaticamente via el sistema de skills de OpenCode.\n\n';
+  output += 'Skills ubicadas en `.opencode/skills/` (fuente única compartida). OpenCode las carga nativamente; Pi las carga via `.pi/settings.json` (\"skills\": [\".opencode/skills\"]) y expone los pipelines como slash commands en `.pi/prompts/`.\n\n';
 
   // Generate tables in SCOPE_ORDER
   for (const { scope, title } of SCOPE_ORDER) {

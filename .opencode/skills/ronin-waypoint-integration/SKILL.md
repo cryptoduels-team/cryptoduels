@@ -1,15 +1,15 @@
 ---
 name: ronin-waypoint-integration
 description: >-
-Ronin Stash (Waypoint → Stash migration) integration via Privy.
-    tanto-widget setup, Stash migration deadline (Sep 30 2026), JWT Validation
-   (JWKS 6-week rotation + Privy OAuth-provider token model), Gas Sponsoring,
-   Fiat On-Ramp, Headless SDK delegation, multi-injected provider config.
-   Legacy: Waypoint→Stash, tanto-wagmi/tanto-connect deprecations,
-   Ronin Account deprecation.
-   Triggers: Stash, Waypoint, keyless, social login, Gas Sponsoring, fiat on-ramp,
-   trial mode, Developer Console, JWKS, keylessWalletConfig, HeadlessClient,
-   tanto-wagmi, tanto-connect, tanto-widget, Privy, Ronin Stash, Stash migration.
+  Ronin Stash (Waypoint → Stash migration) integration via Privy.
+  tanto-widget setup, Stash migration deadline (Sep 30 2026), JWT Validation
+  (JWKS 6-week rotation + Privy OAuth-provider token model), Gas Sponsoring,
+  Fiat On-Ramp, Headless SDK delegation, multi-injected provider config.
+  Legacy: Waypoint→Stash, tanto-wagmi/tanto-connect deprecations,
+  Ronin Account deprecation.
+  Triggers: Stash, Waypoint, keyless, social login, Gas Sponsoring, fiat on-ramp,
+  trial mode, Developer Console, JWKS, keylessWalletConfig, HeadlessClient,
+  tanto-wagmi, tanto-connect, tanto-widget, Privy, Ronin Stash, Stash migration.
 trigger: "cuando se integra Ronin Waypoint/Stash o se configura Gas Sponsoring"
 scope: web3
 auto_invoke:
