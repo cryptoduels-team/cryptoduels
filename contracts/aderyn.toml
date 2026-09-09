@@ -4,7 +4,7 @@
 #   cd contracts && npx hardhat compile && aderyn .
 #
 # IMPORTANT: Hardhat does NOT auto-compile. Always chain compile && aderyn.
-# Found in: .opencode/skills/aderyn-analysis/SKILL.md
+# Found in: .pi/skills/aderyn-analysis/SKILL.md
 version = 1
 
 # Base path for resolving remappings

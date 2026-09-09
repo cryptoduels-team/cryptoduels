@@ -54,7 +54,7 @@ El subgraph para CryptoDuels indexa 3 eventos del Vault para 3 features producto
 | **Duel history** (perfil de jugador) | `DuelResolved`, `DuelCreated` | Paginación rica `where: { player: $addr }` + filtros por juego/timestamp. `getLogs` requiere indexar manualmente por dirección |
 | **Accounting reports** (suma deposits/withdrawals/fees por período) | `Deposited`, `Withdrawn`, `DuelResolved` (fee) | Queries arbitrarias con `_gte`/`_lte` sobre timestamp. Útil para reporting fiscal y reconciliación de tesorería |
 
-**Nunca** usar el subgraph para flujo live (matchmaking, push de resultados al cliente). Para eso → `evm-event-listener` con WS via viem.
+**Nunca** usar el subgraph para flujo live (matchmaking, push de resultados al cliente). Para eso → `on-chain-event-listener` con WS via viem.
 
 ## 1. Why Subgraph (Not the Event Listener)
 
@@ -62,7 +62,7 @@ Two tools, two jobs:
 
 | Tool | Use case |
 |------|----------|
-| `evm-event-listener` (on-chain-event-listener) | Live duel state — real-time matchmaking, WS push to clients |
+| `on-chain-event-listener` (on-chain-event-listener) | Live duel state — real-time matchmaking, WS push to clients |
 | Subgraph (The Graph) | Historical queries — leaderboards, player lifetime stats, duel history |
 
 The event listener handles the live path. The subgraph handles the analytical path. Never use a subgraph for latency-sensitive operations — indexing lags 1–30 minutes behind chain tip on a fresh index.
@@ -441,7 +441,7 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | Topic | Path |
 |-------|------|
 | Full subgraph.yaml, schema.graphql, vault.ts | `references/subgraph-examples.md` |
-| Live event listening (WebSocket, real-time) | `.pi/skills/evm-event-listener` |
+| Live event listening (WebSocket, real-time) | `.pi/skills/on-chain-event-listener` |
 | Vault contract events and ABI | `.pi/skills/solidity-ronin` (or `contracts/artifacts`) |
 | Monorepo placement for `packages/subgraph` | `.pi/skills/turborepo-monorepo` |
 | The Graph official docs | https://thegraph.com/docs/en/subgraphs/overview/ |

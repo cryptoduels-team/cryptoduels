@@ -8,7 +8,7 @@ import { type Abi, type Hex, type Log, parseEventLogs as viemParseEventLogs } fr
  * (status: 'success') but emit unexpected events or wrong args. This helper
  * parses and validates event args after receipt confirmation.
  *
- * @see .opencode/skills/error-handling-patterns/SKILL.md §On-chain verification
+ * @see .pi/skills/error-handling-patterns/SKILL.md §On-chain verification
  */
 
 export interface VerifiedEvent {

@@ -5,7 +5,7 @@
  * its associated data. Components narrow via `status` field — no boolean
  * flags, no `any`, no `as` casting.
  *
- * @see .opencode/skills/error-handling-patterns/SKILL.md §Frontend
+ * @see .pi/skills/error-handling-patterns/SKILL.md §Frontend
  */
 
 import type { Hex } from 'viem';

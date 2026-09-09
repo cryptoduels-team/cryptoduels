@@ -5,7 +5,7 @@
  * Useful for validating hex addresses, CSS units, and other string
  * patterns that follow a `${prefix}${suffix}` structure.
  *
- * @see .opencode/skills/zod-4/SKILL.md §Template Literals
+ * @see .pi/skills/zod-4/SKILL.md §Template Literals
  */
 
 import { z } from 'zod';

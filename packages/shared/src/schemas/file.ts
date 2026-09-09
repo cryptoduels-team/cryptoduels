@@ -8,7 +8,7 @@
  * CryptoDuels project requires magic-byte validation as the real
  * security layer. `z.file()` is layer 1 (UX), magic bytes are layer 2.
  *
- * @see .opencode/skills/zod-4/SKILL.md §z.file()
+ * @see .pi/skills/zod-4/SKILL.md §z.file()
  */
 
 import { z } from 'zod';

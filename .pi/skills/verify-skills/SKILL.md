@@ -133,7 +133,7 @@ Leer `.pi/skills/update-skills/groups.yaml` y mostrar la misma tabla de grupos.
 5. **Detectar huerfanas**: skills que existen como directorio pero no estan en ningun grupo → reportar como warning al final
 5b. **Dedup entre grupos**: si se procesan multiples grupos en un run, mantener un Set de skills ya verificadas. Si una skill ya fue verificada en un grupo anterior, skip y notificar "ya verificada en grupo X".
 6. **Pre-filtrar por directorio**: para cada skill, verificar si su directorio principal existe (ver mapeo abajo). Si no → colapsar a un solo [SKIP]
-7. **Procesar secuencialmente via el mecanismo de sub-agentes del runtime**: una skill a la vez (NO paralelo — OpenCode no soporta sub-agentes paralelos). Cada sub-agente ejecuta Fase A + B + C para su skill y devuelve SOLO la tabla markdown final
+7. **Procesar secuencialmente via el mecanismo de sub-agentes del runtime**: una skill a la vez (NO paralelo — secuencial por diseño: dedup entre grupos y resultados comparables entre corridas). Cada sub-agente ejecuta Fase A + B + C para su skill y devuelve SOLO la tabla markdown final
 8. **Reporte consolidado**: tabla resumen con coverage por skill + totales por grupo
 
 ### Profundidad por defecto

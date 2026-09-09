@@ -15,7 +15,7 @@
  * - Operator tx dedup identifiers
  * - Any off-chain log that needs unique, sortable IDs
  *
- * @see .opencode/skills/api-patterns/SKILL.md §Unique ID Generation
+ * @see .pi/skills/api-patterns/SKILL.md §Unique ID Generation
  */
 import { ulid } from 'ulidx';
 

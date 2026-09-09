@@ -22,7 +22,7 @@ allowed-tools:
   - Glob
   - Grep
   - Agent
-  - TodoWrite
+  - Todo
 cross-references:
   - enterprise-review
   - github-pr
@@ -143,7 +143,7 @@ fi
 | Red/registry caído (confirmado por output) | WARN — documentar en PR body, continuar con verificación manual de `pnpm audit` en CI |
 | Causa desconocida | STOP — no asumir red cuando el output no lo confirma |
 
-**LSP diagnostics** (antes de push): `lsp_diagnostics` con `severity: "error"` sobre cada archivo del diff. 0 errores → continuar. 1+ → STOP. Fallback: `pnpm type-check` si LSP no disponible.
+**Type-check** (antes de push): `pnpm -w turbo run type-check` (o el comando por paquete). 0 errores → continuar. 1+ → STOP. `lsp_diagnostics` adicional si el runtime lo expone.
 
 ### Step 4: Review gate
 

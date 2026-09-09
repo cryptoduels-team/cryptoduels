@@ -5,7 +5,7 @@
  * a `nextCursor` that encodes the offset + optional filter state. The client
  * sends the cursor back to get the next page.
  *
- * @see .opencode/skills/api-patterns/SKILL.md §Cursor pagination
+ * @see .pi/skills/api-patterns/SKILL.md §Cursor pagination
  */
 
 export interface CursorData {

@@ -1,17 +1,18 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# CryptoDuels Skills Setup
+# CryptoDuels Skills Setup (DEPRECATED — prefer gentle-ai sync, which manages
+# agent skill deployment from ~/.gentle-ai state)
 # Creates symlinks/copies for multi-agent support (.codex, .gemini)
-# Usage: ./skills/setup.sh [--opencode|--codex|--gemini|--all]
+# Usage: ./skills/setup.sh [--pi|--codex|--gemini|--all]
 #
-# Skills are authored in .opencode/skills/ (source of truth).
-# This script creates symlinks (Mac/Linux) or junctions (Windows) so that
-# other AI agents (.codex, .gemini) can discover the same skills.
+# Skills are authored in .pi/skills/ (source of truth; Pi loads them in place
+# via .pi/settings.json). This script creates symlinks (Mac/Linux) or junctions
+# (Windows) so that other AI agents (.codex, .gemini) can discover them.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
-SKILLS_SRC="$PROJECT_DIR/.opencode/skills"
+SKILLS_SRC="$PROJECT_DIR/.pi/skills"
 
 # ---------- colors ----------
 RED='\033[0;31m'
@@ -151,10 +152,10 @@ sync_agents_md() {
 
 # ---------- main ----------
 usage() {
-  echo "Usage: $0 [--opencode|--codex|--gemini|--all] [--generate-agents] [--sync-md]"
+  echo "Usage: $0 [--pi|--codex|--gemini|--all] [--generate-agents] [--sync-md]"
   echo ""
   echo "Options:"
-  echo "  --opencode         Verify .opencode/skills/ exists (source of truth)"
+  echo "  --pi              Verify .pi/skills/ exists (source of truth; Pi loads it in place)"
   echo "  --codex            Link/copy skills to .codex/skills/"
   echo "  --gemini           Link/copy skills to .gemini/skills/"
   echo "  --all              All of the above"
@@ -167,7 +168,7 @@ usage() {
 # Validate source exists
 if [ ! -d "$SKILLS_SRC" ]; then
   err "Skills source not found: $SKILLS_SRC"
-  err "Skills must be authored in .opencode/skills/ first"
+  err "Skills must be authored in .pi/skills/ first"
   exit 1
 fi
 
@@ -180,24 +181,24 @@ SKILL_COUNT=$(find "$SKILLS_SRC" -maxdepth 2 -name "SKILL.md" | wc -l | tr -d ' 
 info "Found $SKILL_COUNT skills"
 
 # Parse args
-DO_OPENCODE=false
+DO_PI=false
 DO_CODEX=false
 DO_GEMINI=false
 DO_GENERATE=false
 DO_SYNC_MD=false
 
 if [ $# -eq 0 ]; then
-  DO_OPENCODE=true
+  DO_PI=true
   DO_CODEX=true
   DO_GEMINI=true
 fi
 
 while [ $# -gt 0 ]; do
   case "$1" in
-    --opencode)  DO_OPENCODE=true  ;;
+    --pi)       DO_PI=true       ;;
     --codex)   DO_CODEX=true   ;;
     --gemini)  DO_GEMINI=true  ;;
-    --all)     DO_OPENCODE=true; DO_CODEX=true; DO_GEMINI=true ;;
+    --all)     DO_PI=true; DO_CODEX=true; DO_GEMINI=true ;;
     --generate-agents) DO_GENERATE=true ;;
     --sync-md)  DO_SYNC_MD=true ;;
     -h|--help) usage; exit 0   ;;
@@ -208,13 +209,13 @@ done
 
 echo ""
 
-# OpenCode (source of truth — just verify)
-if $DO_OPENCODE; then
-  info "Verifying .opencode/skills/ ..."
+# Pi (source of truth — just verify)
+if $DO_PI; then
+  info "Verifying .pi/skills/ ..."
   if [ -d "$SKILLS_SRC" ]; then
-    ok ".opencode/skills/ exists ($SKILL_COUNT skills)"
+    ok ".pi/skills/ exists ($SKILL_COUNT skills)"
   else
-    err ".opencode/skills/ missing!"
+    err ".pi/skills/ missing!"
     exit 1
   fi
 fi
@@ -246,7 +247,7 @@ ok "Skills setup complete!"
 echo ""
 
 # Summary
-echo "  Source:  .opencode/skills/ ($SKILL_COUNT skills)"
+echo "  Source:  .pi/skills/ ($SKILL_COUNT skills)"
 $DO_CODEX  && echo "  Linked:  .codex/skills/"
 $DO_GEMINI && echo "  Linked:  .gemini/skills/"
 echo ""

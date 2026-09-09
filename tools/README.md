@@ -4,7 +4,7 @@ Scripts y utilidades transversales del proyecto — agnosticos al agente IA.
 
 ## Convencion multi-agente
 
-CryptoDuels se desarrolla con asistencia de agentes IA (OpenCode, NaN y futuros).
+CryptoDuels se desarrolla con asistencia de agentes IA (Pi en produccion; Codex via gentle-ai si se activa).
 
 ### Ubicacion canonica
 
@@ -34,31 +34,25 @@ CryptoDuels se desarrolla con asistencia de agentes IA (OpenCode, NaN y futuros)
 
 (Vacio — se iran anadiendo en proximas fases)
 
-## Setup para OpenCode + NaN
+## Setup para Pi
 
 ### 1. Variables de entorno
 
-Crear `.env.local` (gitignored) en la raiz con:
+Crear `.env.local` (gitignored) en la raiz con las claves que necesite el stack
+(cuenta de infura/RPC, Sentry, etc.). Nota histórica: el routing de modelos vía
+NaN Builders (`opencode.json`) se retiró con la desinstalación de OpenCode —
+los modelos de Pi se configuran en `~/.pi/agent` (ver docs de pi-coding-agent).
 
-```bash
-# NaN Builders — provider LLM para OpenCode
-# Obtener API key en: https://cloud.nan.builders/settings
-NAN_API_KEY=tu-key-aqui
-```
+### 2. Skills y comandos
 
-Nota histórica: el routing NAN de OpenCode (`opencode.json`) se retiró con la desinstalación de OpenCode.
-
-### 2. Instalacion de OpenCode
-
-```bash
-pnpm add -g opencode-ai
-```
-
-OpenCode lee `opencode.json` automaticamente cuando arranca desde la raiz del repo.
+Pi carga el registro del proyecto automáticamente:
+- Skills: `.pi/skills/` (mapeadas en `.pi/settings.json` → `"skills"`)
+- Slash commands: `.pi/prompts/`
 
 ### 3. Verificacion
 
 ```bash
-opencode
-# En el TUI: /models → debe listar los modelos configurados
+pi
+# Skills del proyecto: /skill:<name> (134 disponibles)
+# Regenerar AGENTS.md: node .pi/skills/skill-sync/assets/sync.mjs
 ```
