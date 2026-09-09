@@ -172,6 +172,56 @@ export const vaultAbi = [
     type: 'event',
   },
 
+  // --- Custom errors (CryptoDuelsVault.sol) ---
+  { inputs: [], name: 'ZeroAmount', outputs: [], type: 'error' },
+  {
+    inputs: [
+      { name: 'player', type: 'address' },
+      { name: 'required', type: 'uint256' },
+      { name: 'available', type: 'uint256' },
+    ],
+    name: 'InsufficientBalance',
+    outputs: [],
+    type: 'error',
+  },
+  { inputs: [{ name: 'player', type: 'address' }], name: 'PlayerInDuel', outputs: [], type: 'error' },
+  {
+    inputs: [
+      { name: 'duelId', type: 'uint256' },
+      { name: 'currentStatus', type: 'uint8' },
+    ],
+    name: 'DuelNotActive',
+    outputs: [],
+    type: 'error',
+  },
+  { inputs: [{ name: 'tier', type: 'uint8' }], name: 'TierNotActive', outputs: [], type: 'error' },
+  {
+    inputs: [
+      { name: 'duelId', type: 'uint256' },
+      { name: 'currentBlock', type: 'uint256' },
+      { name: 'requiredBlock', type: 'uint256' },
+    ],
+    name: 'CancelTooEarly',
+    outputs: [],
+    type: 'error',
+  },
+  {
+    inputs: [
+      { name: 'duelId', type: 'uint256' },
+      { name: 'caller', type: 'address' },
+    ],
+    name: 'NotDuelParticipant',
+    outputs: [],
+    type: 'error',
+  },
+  { inputs: [{ name: 'duelId', type: 'uint256' }], name: 'EmergencyCancelTooEarly', outputs: [], type: 'error' },
+  { inputs: [{ name: 'player', type: 'address' }], name: 'SelfDuel', outputs: [], type: 'error' },
+  { inputs: [{ name: 'winner', type: 'uint8' }], name: 'InvalidWinner', outputs: [], type: 'error' },
+  { inputs: [{ name: 'duelId', type: 'uint256' }], name: 'NotSkillGame', outputs: [], type: 'error' },
+  { inputs: [], name: 'InvalidReplayHash', outputs: [], type: 'error' },
+  { inputs: [{ name: 'duelId', type: 'uint256' }], name: 'ExternalSeedNotPending', outputs: [], type: 'error' },
+  { inputs: [{ name: 'duelId', type: 'uint256' }], name: 'ExternalSeedAlreadyResolved', outputs: [], type: 'error' },
+
   // --- Skill game events ---
   {
     anonymous: false,
