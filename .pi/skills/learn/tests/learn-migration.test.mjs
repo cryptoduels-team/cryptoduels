@@ -18,14 +18,14 @@ describe('B1 — No Claude Code tool references', () => {
   test('SKILL.md must not reference EnterPlanMode', () => {
     assert.ok(
       !skillMd.includes('EnterPlanMode'),
-      'EnterPlanMode is a Claude Code tool — does not exist in OpenCode'
+      'EnterPlanMode is a Claude Code tool — does not exist in Pi'
     );
   });
 
   test('SKILL.md must not reference ExitPlanMode', () => {
     assert.ok(
       !skillMd.includes('ExitPlanMode'),
-      'ExitPlanMode is a Claude Code tool — does not exist in OpenCode'
+      'ExitPlanMode is a Claude Code tool — does not exist in Pi'
     );
   });
 });
@@ -63,7 +63,7 @@ describe('B4 — Context7 HTTP API, not MCP tools', () => {
   test('SKILL.md must not use mcp__plugin_context7 prefix', () => {
     assert.ok(
       !skillMd.includes('mcp__plugin_context7'),
-      'mcp__plugin_context7 is the Claude Code MCP naming — OpenCode uses context7_* prefix'
+      'mcp__plugin_context7 is a Claude Code MCP naming — Pi has no MCP: Context7 is accessed via its HTTP API'
     );
   });
 
@@ -165,18 +165,18 @@ describe('C1 — --shallow must not contradict rules.yaml obligation', () => {
   });
 });
 
-describe('W1 — WebSearch adapted to OpenCode', () => {
+describe('W1 — WebSearch adapted to runtime Bash', () => {
   test('SKILL.md must not reference WebSearch as a tool name', () => {
     assert.ok(
       !/\bWebSearch\b/.test(skillMd),
-      'WebSearch is not an OpenCode tool — must be adapted to webfetch or documented as unavailable'
+      'WebSearch does not exist in Pi — web research goes through Bash (curl) or the Context7 HTTP API'
     );
   });
 
-  test('SKILL.md must provide an OpenCode-compatible alternative for web research', () => {
+  test('SKILL.md must provide a Bash/curl-based alternative for web research', () => {
     assert.ok(
-      skillMd.includes('webfetch') || skillMd.includes('webfetch'),
-      'Must provide webfetch or equivalent OpenCode tool for web research'
+      skillMd.includes('curl'),
+      'Must provide a Bash/curl-based path for web research (Pi has no webfetch tool)'
     );
   });
 });
@@ -187,7 +187,7 @@ describe('W3 — No allowed-tools in frontmatter', () => {
     assert.ok(fmMatch, 'Must have frontmatter');
     assert.ok(
       !fmMatch[1].includes('allowed-tools'),
-      'allowed-tools is dead metadata in OpenCode — remove from frontmatter'
+      'allowed-tools is dead metadata — remove from frontmatter'
     );
   });
 });

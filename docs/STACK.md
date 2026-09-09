@@ -64,7 +64,7 @@ cryptoduels/
 │       └── src/                  # types, constants, schemas, validation, games,
 │                                 #   lib, testing (entry: src/index.ts)
 │
-├── .opencode/                    # Skills y plugins (hooks-bridge)
+├── .pi/                           # Skills e comandos de prompt
 ├── docs/                         # Documentacion
 ├── openspec/                     # Change specs (SDD)
 ├── turbo.json                    # Turborepo config

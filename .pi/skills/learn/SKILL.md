@@ -1,6 +1,6 @@
 ---
 name: learn
-description: "Trigger: investigar tema nuevo, crear skill de produccion. Genera skills via Context7 + webfetch + analisis del proyecto. Flags: --no-project-context, --shallow."
+description: "Trigger: investigar tema nuevo, crear skill de produccion. Genera skills via Context7 HTTP API (curl) + analisis del proyecto. Flags: --no-project-context, --shallow."
 trigger: "cuando investigues un tema nuevo y necesites crear una skill"
 scope: root
 auto_invoke:
@@ -143,17 +143,17 @@ curl -s -H "$AUTH" \
 **Con `--shallow`**: solo 1 query a Context7.
 
 **Quality Gate G2**: Evaluar si se obtuvieron al menos 5 insights sustanciales.
-Si no → expandir webfetch en Step 5 (4 fetches en vez de 2).
+Si no → expandir fetches i Step 5 (4 fetches en stedet for 2).
 
 #### Step 5: Busqueda complementaria
 
-OpenCode no tiene un motor de busqueda web. Usar `webfetch` contra URLs conocidas para llenar vacios de Context7. Ejecutar 2-4 fetches:
+Pi no tiene un motor de busqueda web. Usar `curl` contra URLs conocidas para llenar vacios de Context7. Ejecutar 2-4 fetches:
 
 ```
-webfetch: https://developer.mozilla.org/en-US/docs/<tema-path>
-webfetch: https://github.com/<libreria>/blob/main/docs/<framework>-integration.md
-webfetch: https://<framework>.com/blog/<tema>-common-mistakes
-webfetch: https://<framework>.com/docs/<tema>-vs-alternatives (si aplica)
+curl -sL https://developer.mozilla.org/en-US/docs/<tema-path>
+curl -sL https://github.com/<libreria>/blob/main/docs/<framework>-integration.md
+curl -sL https://<framework>.com/blog/<tema>-common-mistakes
+curl -sL https://<framework>.com/docs/<tema>-vs-alternatives (si aplica)
 ```
 
 **Estrategia de URLs**: construir URLs a partir del tema y framework del proyecto:
@@ -168,7 +168,7 @@ webfetch: https://<framework>.com/docs/<tema>-vs-alternatives (si aplica)
 3. Blogs tecnicos reconocidos (oficial del framework, core team)
 4. Articulos tecnicos generales
 
-**Con `--shallow`**: solo 2 webfetch.
+**Con `--shallow`**: solo 2 fetches.
 
 Para mas detalle sobre estrategias de investigacion, ver `references/research-methodology.md`.
 
@@ -276,7 +276,7 @@ Skill creada: .pi/skills/<tema-kebab>/
 
 Fuentes:
 - Context7: <libreria> (X queries)
-- webfetch: X resultados relevantes
+- curl: X resultados relevantes
 
 Uso: La skill se activa automaticamente cuando trabajes con <tema>.
 Contrato: rules.yaml listo para verify-skills y update-skills.
@@ -298,7 +298,7 @@ Si el skill `skill-sync` no esta disponible, hacer el sync manual:
 
 | Flag | Efecto |
 |------|--------|
-| `--shallow` | 1 query Context7, 2 webfetch, sin references adicionales (solo rules.yaml), SKILL.md ~150 lineas |
+| `--shallow` | 1 query Context7, 2 fetches, sin references adicionales (solo rules.yaml), SKILL.md ~150 lineas |
 | `--no-project-context` | Skip Step 2, sin seccion "Contexto del Proyecto" en output |
 
 ## Casos Edge
@@ -306,7 +306,7 @@ Si el skill `skill-sync` no esta disponible, hacer el sync manual:
 | Caso | Accion |
 |------|--------|
 | Skill ya existe | Preguntar: sobreescribir, mejorar, o cancelar |
-| Tema no encontrado en Context7 | Mas peso a webfetch (4 fetches en vez de 2) |
+| Tema no encontrado en Context7 | Mas peso a los fetches (4 fetches en vez de 2) |
 | Tema demasiado amplio | Pedir al usuario que concrete con opciones |
 | Tema demasiado estrecho | Sugerir anadir como reference a skill existente |
 
@@ -316,7 +316,7 @@ Si el skill `skill-sync` no esta disponible, hacer el sync manual:
 |------|-------|----------|-----------------|
 | G0 | Step 0 | Brief aprobado por usuario | Refinar preguntas o cancelar |
 | G1 | Steps 1→2 | Tema valido, no duplicado, no demasiado amplio | Pedir refinamiento |
-| G2 | Steps 4→5 | Al menos 5 insights sustanciales de Context7 | Expandir webfetch |
+| G2 | Steps 4→5 | Al menos 5 insights sustanciales de Context7 | Expandir los fetches |
 | G3 | Step 6 | SKILL.md < 500 lineas | Mover exceso a references/ |
 | G4 | Step 7 | Frontmatter correcto, kebab-case, sin TODOs | Corregir y re-validar |
 
