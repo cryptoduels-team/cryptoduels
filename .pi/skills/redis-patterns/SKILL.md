@@ -58,7 +58,7 @@ Redis (via ioredis) is the **sole** persistent store for the worker process. The
 | Rate limiting | Request counters per IP/player | Sorted set + Hash + Lua | **this skill** §11 |
 | Matchmaking queue | Players waiting per tier | Set | **this skill** |
 | Saga state | Duel lifecycle steps | Hash | `saga-orchestration` |
-| Event checkpoints | Last processed block number | String | `evm-event-listener` |
+| Event checkpoints | Last processed block number | String | `on-chain-event-listener` |
 | Leaderboard | Win counts, earnings per player | Sorted Set | **this skill** |
 | Pub/Sub | Cross-instance duel events | Pub/Sub channels | **this skill** |
 | Sessions | Authenticated player state | Hash (with TTL) | **this skill** |
@@ -105,7 +105,7 @@ Pattern: `cryptoduels:{scope}:{identifier}[:{sub}]`
 | `cryptoduels:ratelimit:{ip}:{window}` | String | window TTL | **this skill** §11 |
 | `cryptoduels:queue:tier:{tierId}` | Set | none | **redis-patterns** |
 | `cryptoduels:saga:{duelId}` | Hash | 1 h after resolve | `saga-orchestration` |
-| `cryptoduels:checkpoint:block` | String | none (permanent) | `evm-event-listener` |
+| `cryptoduels:checkpoint:block` | String | none (permanent) | `on-chain-event-listener` |
 | `cryptoduels:leaderboard:wins` | Sorted Set | none (permanent) | **redis-patterns** |
 | `cryptoduels:leaderboard:earned` | Sorted Set | none (permanent) | **redis-patterns** |
 
@@ -519,7 +519,7 @@ Los scripts de rate limiting usan `defineCommand` (EVALSHA). Alternativa: **Redi
 | Rate limiting (IP, player, endpoint) | **this skill** §11 + `references/rate-limiting.md` |
 | SIWE nonce storage | `siwe-authentication` skill |
 | Duel saga state machine | `saga-orchestration` skill |
-| On-chain event checkpoints | `evm-event-listener` skill |
+| On-chain event checkpoints | `on-chain-event-listener` skill |
 | Leaderboard sorted sets | **this skill** §4 |
 | Multi-instance pub/sub | **this skill** §5 |
 | Pipelining / transactions | **this skill** §6–7 |
@@ -639,6 +639,6 @@ Con TracingChannel, los spans de Redis se correlacionan con los SLOs del matchma
 | `concurrency-patterns` | `.pi/skills/concurrency-patterns` |
 | `caching-strategies` | `.pi/skills/caching-strategies` |
 | `siwe-authentication` | `.pi/skills/siwe-authentication` |
-| `evm-event-listener` | `.pi/skills/evm-event-listener` |
+| `on-chain-event-listener` | `.pi/skills/on-chain-event-listener` |
 | `resilience-patterns` | `.pi/skills/resilience-patterns` |
 | `ws-protocol` | `.pi/skills/ws-protocol` (when available) |

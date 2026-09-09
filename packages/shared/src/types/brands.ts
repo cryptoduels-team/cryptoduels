@@ -7,8 +7,8 @@
  *
  * Zero-cost at runtime: brand is type-level only (Zod 4 `.brand()`).
  *
- * @see .opencode/skills/typescript-advanced-types/SKILL.md §Brand Types
- * @see .opencode/skills/zod-4/SKILL.md §Branded Types
+ * @see .pi/skills/typescript-advanced-types/SKILL.md §Brand Types
+ * @see .pi/skills/zod-4/SKILL.md §Branded Types
  */
 
 import { z } from 'zod';

@@ -130,13 +130,13 @@ El CLI asigna lenses según risk tier: **0** (low/docs), **1** (medium, focus le
 | **P3** `capture-result` | `gentle-ai review capture-result --preflight` → `--input <fichero>` (schema `gentle-ai.review-result-artifact/v2`) | Si `kind: collect` |
 | **P4** `burn` | *Cierre automático al completar todas las captures* | Después de la última `capture-result` admitida |
 
-**Identidad de runtime (`--agent`)**: declarar SIEMPRE el runtime en el que se ejecuta el review — `--agent <runtime>` (en OpenCode el valor es `opencode`), `--agent claude-code` solo en Claude Code. La identidad declarada NO es una constante (fuente: `review_facade.go` — "the identity the caller itself declared, never a constant"): gobierna el binding del envelope consent/v3 y las invocaciones `declined` del propio envelope (regresión `TestNegotiatedConsentEnvelopeBindsTheDeclaredRuntimeIdentity`). Hardcodear un runtime ajeno produce envelopes con transport equivocado.
+**Identidad de runtime (`--agent`)**: declarar SIEMPRE el runtime en el que se ejecuta el review — `--agent <runtime>` (en Pi el valor es `pi`), `--agent claude-code` solo en Claude Code, `opencode` en OpenCode (retirado). La identidad declarada NO es una constante (fuente: `review_facade.go` — "the identity the caller itself declared, never a constant"): gobierna el binding del envelope consent/v3 y las invocaciones `declined` del propio envelope (regresión `TestNegotiatedConsentEnvelopeBindsTheDeclaredRuntimeIdentity`). Hardcodear un runtime ajeno produce envelopes con transport equivocado.
 
 **P2.1 — Consent relay**: Si el CLI devuelve un envelope de consentimiento `gentle-ai.review-integration.consent/v3`, presentarlo al director como **Lossless Blocking Prompt** sin resumir: target exacto, diff hash, evidencia de riesgo, cada choice label con consecuencias. Tras `granted` se ejecuta el START invocation **exacto** que el STATUS devolvió (incluye `--consent=relay` cuando el consentimiento es requerido — verificado en `TestNegotiatedV2FreshStatusIncludesExactConsentRelay`). `declined` = ejecutar la invocation de decline del propio envelope, scoped al candidato.
 > **Non-blocking findings (v2.4.0)**: si ya existe un receipt aprobado, los nuevos findings son informativos y NO bloquean el deploy.
 > **Closure (desde rc.1):** después de la última `capture-result` admitida (lens, refuter, validator o correction-plan), el CLI CIERRA el review y QUEMA la lineage en ese evento causal final. Verificar estado terminal con `review status` (lineage closed/burned).
 
-**P3 — Lens agents** (OpenCode mapeados a 4R):
+**P3 — Lens agents** (review-risk / review-readability / review-reliability / review-resilience — mapeados a 4R):
 - `review-risk` → R1: seguridad, auth, fund-loss
 - `review-readability` → R2: naming, complejidad, mantenibilidad
 - `review-reliability` → R3: tests, coverage, determinism
@@ -500,7 +500,7 @@ Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0
 
 **Flujo nativo para R1 (ambos tiers):**
 
-1. **`review status`**: determinar next_transition. Declara el runtime EN EL QUE corres — `--agent <runtime>` (el valor es la identidad CLI del runtime activo; en OpenCode es `opencode`). La identidad declarada gobierna el binding consent/v3; jamás hardcodear un runtime ajeno.
+1. **`review status`**: determinar next_transition. Declara el runtime EN EL QUE corres — `--agent <runtime>` (el valor es la identidad CLI del runtime activo; en Pi es `pi`). La identidad declarada gobierna el binding consent/v3; jamás hardcodear un runtime ajeno.
    ```bash
    gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent <runtime> --next-transition
    ```
@@ -516,7 +516,7 @@ Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0
 
 3. **`review status`** → si `kind: collect`: ejecutar `capture-result` con los lens agents del collect input (`repository_context`, `expected-revision`, `lineage`, `target`, `lens`, `order`).
 
-   Para CADA lens: lanzar reviewer via el mecanismo de sub-agentes del runtime con prefix `GENTLE_AI_REVIEW_BINDING ` + JSON de una línea con `{lineage, target, lens, order, revision, repository_context, subject_hash}`. El plugin de OpenCode intercepta este task, extrae `repository_context` y reemplaza el prompt con los árboles Git inmutables (base_tree, candidate_tree). Sin este prefix exacto, NO se obtiene binding. El resultado JSON se persiste a fichero y se admite con `gentle-ai review capture-result --input <fichero>` (schema `gentle-ai.review-result-artifact/v2`; el subject_hash es PER-SLOT — cada lens lleva el suyo).
+   Para CADA lens: lanzar reviewer via el mecanismo de sub-agentes del runtime con prefix `GENTLE_AI_REVIEW_BINDING ` + JSON de una línea con `{lineage, target, lens, order, revision, repository_context, subject_hash}`. En Pi, el relay de gentle-pi (tools `gentle_review`/`gentle_review_capture`) es el único dueño del binding: intercepta el resultado, extrae `repository_context` y valida contra los árboles Git inmutables (base_tree, candidate_tree) — nunca reconstruirlo ni editarlo a mano. Sin este prefix exacto, NO se obtiene binding. El resultado JSON se persiste a fichero y se admite con `gentle-ai review capture-result --input <fichero>` (schema `gentle-ai.review-result-artifact/v2`; el subject_hash es PER-SLOT — cada lens lleva el suyo).
 
 4. Repetir `status` hasta que el CLI indique captura completa. Si asignó 1 lens → solo 1 collect.
 5. **Suplemento 4R**: si el CLI asignó < 4 lenses, suplementar con `skill("code-review")` inline sobre el mismo candidato (D1-D4). findings del suplemento se fusionan con los del native facade.
@@ -532,7 +532,7 @@ Tras invocación (cualquier motor): output debe contener las 4D D1-D4. Si falta 
 
 `code-review` analiza lógica y patrones, pero no ejecuta el type-checker. LSP sí. Para cada archivo `.ts`/`.tsx`/`.sol` del diff:
 
-1. **`lsp_diagnostics`** con `severity: "error"` — errores de tipo son findings MEDIUM mínimo (HIGH si tocan fondos/auth/contract).
+1. **Type-check** (`pnpm -w turbo run type-check` o equivalente por paquete) — errores de tipo son findings MEDIUM mínimo (HIGH si tocan fondos/auth/contract). Si el runtime expone `lsp_diagnostics`, correrlo además sobre los archivos del diff.
 2. Errores pre-existentes en archivos tocados → **no diferir** (principio 2). Resolver en R1 o registrar tech-debt con ASK.
 3. Si LSP no disponible para el lenguaje → fallback a `pnpm type-check` / `npx hardhat compile` (más lento).
 
@@ -667,9 +667,9 @@ Métricas objetivas de calidad en archivos tocados. Graph quality check: mismo b
 
 Para cada renombrado, cambio de signature, o eliminación de función/tipo en el diff:
 
-1. **`lsp_find_references`** en el símbolo modificado/eliminado → verificar que todos los call sites están actualizados.
+1. **Referencias**: `Grep` del símbolo en el repo (+ `lsp_find_references` si el runtime lo expone) → verificar que todos los call sites están actualizados.
 2. Si hay referencias no actualizadas → finding **HIGH** (runtime break garantizado).
-3. Si `lsp_prepare_rename` devuelve `false` → el símbolo no es renombrable (macro, generated code) → finding MEDIUM.
+3. Si el símbolo es generado o de macro (no renombrable de forma segura) → finding MEDIUM (sin tools LSP del runtime, validar con type-check).
 
 ```
 [LSP] find_references: MatchmakingQueue.add → 3 referencias (queue.ts:45, bot.ts:78, api.ts:112)

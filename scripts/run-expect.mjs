@@ -1,13 +1,13 @@
 // Local Expect (expect-cli) runner — zero CI minutes, zero cloud.
 // Starts the web dev server (unless already up), runs an adversarial Expect
-// pass with OpenCode, and always stops the server it started.
+// pass with the available agent CLI, and always stops the server it started.
 //
 // Usage:
 //   pnpm expect -m "<adversarial instruction>" [extra expect-cli tui flags]
 //   pnpm expect -- --help          # passthrough to `expect-cli tui --help`
 //
 // Env: EXPECT_PORT (default 3000), EXPECT_INSTRUCTION (alternative to -m).
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createConnection } from "node:net";
 
 const PORT = Number(process.env.EXPECT_PORT ?? 3000);
@@ -20,7 +20,14 @@ const userArgs = [...passthrough];
 if (process.env.EXPECT_INSTRUCTION && !userArgs.includes("-m")) {
   userArgs.push("-m", process.env.EXPECT_INSTRUCTION);
 }
-if (!userArgs.includes("-a")) userArgs.push("-a", "opencode");
+// Agent CLI detection: prefer pi (OpenCode was removed 2026-09-09; kept as fallback).
+function detectAgent() {
+  const opts = { stdio: "ignore", shell: isWin };
+  try { if (spawnSync("pi", ["--version"], opts).status === 0) return "pi"; } catch {}
+  try { if (spawnSync("opencode", ["--version"], opts).status === 0) return "opencode"; } catch {}
+  return "pi";
+}
+if (!userArgs.includes("-a")) userArgs.push("-a", detectAgent());
 if (!userArgs.includes("-u")) userArgs.push("-u", BASE_URL);
 if (!userArgs.includes("--browser-mode")) userArgs.push("--browser-mode", "headless");
 
@@ -94,7 +101,7 @@ try {
     status(`dev server ready on ${BASE_URL}`);
   }
 
-  status("running expect-cli (OpenCode adversarial)…");
+  status(`running expect-cli (agent: ${userArgs[userArgs.indexOf("-a")+1]})…`);
   const expect = run("expect-cli", ["tui", ...userArgs]);
   for (const sig of ["SIGINT", "SIGTERM"]) {
     process.on(sig, () => { killTree(expect); killTree(devServer); process.exit(130); });

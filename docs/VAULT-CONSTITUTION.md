@@ -179,10 +179,10 @@ Esta constitución se traduce en código por **cinco vías complementarias**:
 - `docs/SECURITY.md` — invariantes formales numerados + edge cases del contrato
 - `docs/PROCESSOR-CONSTITUTION.md` — el processor reacciona a `DuelResolved`, `Deposited`, `Withdrawn` que el vault emite
 - `docs/MATCHMAKING-CONSTITUTION.md` — el matchmaking es la frontera off-chain → on-chain (queue → saga → vault)
-- Skill: `.opencode/skills/contract-invariant-testing/SKILL.md` — los nombres `INV-*` y la metodología de invariantes salen de aquí
-- Skill: `.opencode/skills/uups-proxy-patterns/SKILL.md` — disciplina de storage layout, `__gap`, `_authorizeUpgrade`
-- Skill: `.opencode/skills/defi-security/SKILL.md` — modelo de amenazas OWASP SC Top 10 2026
-- Skill: `.opencode/skills/solidity-ronin/SKILL.md` — VRF, gas, hardfork OP Stack, Hardhat 3
+- Skill: `.pi/skills/contract-invariant-testing/SKILL.md` — los nombres `INV-*` y la metodología de invariantes salen de aquí
+- Skill: `.pi/skills/uups-proxy-patterns/SKILL.md` — disciplina de storage layout, `__gap`, `_authorizeUpgrade`
+- Skill: `.pi/skills/defi-security/SKILL.md` — modelo de amenazas OWASP SC Top 10 2026
+- Skill: `.pi/skills/solidity-ronin/SKILL.md` — VRF, gas, hardfork OP Stack, Hardhat 3
 - Memoria Engram: `#878` — `hardhat-deploy` no valida storage layout (gate explícito requerido)
 - Memoria Engram: `#611` — Duel Lifecycle Guardian PR #137 (`emergencyCancel` capa 1)
 - Contrato: `contracts/contracts/CryptoDuelsVault.sol` — autoridad final

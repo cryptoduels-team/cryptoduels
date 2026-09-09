@@ -4,7 +4,7 @@
  * Replaces the deprecated `z.object({...}).strict()` pattern.
  * Rejects any keys not defined in the schema.
  *
- * @see .opencode/skills/zod-4/SKILL.md §Object Schemas
+ * @see .pi/skills/zod-4/SKILL.md §Object Schemas
  */
 
 import { type ZodRawShape, z } from 'zod';

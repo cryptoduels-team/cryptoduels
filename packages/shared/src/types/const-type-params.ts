@@ -6,7 +6,7 @@
  * `['pending', 'settled']` infers as `string[]`. With `const`, it infers
  * as `readonly ['pending', 'settled']`.
  *
- * @see .opencode/skills/typescript-advanced-types/SKILL.md §const Type Parameters
+ * @see .pi/skills/typescript-advanced-types/SKILL.md §const Type Parameters
  */
 
 /**

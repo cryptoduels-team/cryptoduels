@@ -198,10 +198,10 @@ Esta constitución se traduce en código por **tres vías complementarias**:
 - Constitución hermana: `docs/WS-SAGA-CONSTITUTION.md` — saga consumidora de DeliveryManager (envía match:found, duel:resolved tracked)
 - Constitución hermana: `docs/LISTENER-CONSTITUTION.md` — fuente upstream de eventos que la saga procesa
 - Constitución hermana: `docs/PROCESSOR-CONSTITUTION.md` — routing de eventos a DeliveryManager
-- Skill: `.opencode/skills/ws-protocol/SKILL.md` — patrones de heartbeat, backpressure, RFC 6455
-- Skill: `.opencode/skills/resilience-patterns/SKILL.md` — drainingSeconds, graceful shutdown
-- Skill: `.opencode/skills/idempotency-patterns/SKILL.md` — correlationId-based dedup
-- Skill: `.opencode/skills/test-driven-development/SKILL.md` — property-based testing fundamentals
+- Skill: `.pi/skills/ws-protocol/SKILL.md` — patrones de heartbeat, backpressure, RFC 6455
+- Skill: `.pi/skills/resilience-patterns/SKILL.md` — drainingSeconds, graceful shutdown
+- Skill: `.pi/skills/idempotency-patterns/SKILL.md` — correlationId-based dedup
+- Skill: `.pi/skills/test-driven-development/SKILL.md` — property-based testing fundamentals
 - `docs/ARCHITECTURE.md` — relación processor → saga → DeliveryManager → cliente
 - RFC 6455 §5.5.2 — protocol-level Ping/Pong (browsers respond automatically)
 

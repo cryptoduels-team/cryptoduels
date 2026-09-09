@@ -37,7 +37,7 @@ adding a flow row here **and** revisiting lawful basis before shipping.
 
 | # | Requirement | Control in CryptoDuels | Evidence | Status |
 |---|---|---|---|---|
-| C1 | Security by design (Annex I-1) | STRIDE threat model per release, secrets guards, fail-closed policies, circuit breakers | `docs/security/threat-model.md`, `.opencode/plugins/hooks-bridge/`, ADR-0008 | DONE |
+| C1 | Security by design (Annex I-1) | STRIDE threat model per release, secrets guards, fail-closed policies, circuit breakers | `docs/security/threat-model.md`, hooks-bridge (retirado con OpenCode 2026-09-09, ver `docs/HOOKS-INVENTORY.md`), ADR-0008 | DONE |
 | C2 | No known exploitable vulnerabilities known at release (Annex I-2) | `pnpm audit --audit-level=moderate` per ship; dependency-watch hook flags package.json changes | `docs/PRE-MAINNET-CHECKLIST.md` A18, `hooks/dependency-watch.ts` | DONE |
 | C3 | Vulnerability handling and disclosure (Annex I-3) | Security process and contact point defined; fixes ship under conventional-commit traceability | `docs/SECURITY.md` | PARTIAL — disclosure contact needs a published address before mainnet |
 | C4 | SBOM | Generation procedure per workspace with CycloneDX; attaches to release artifacts | `docs/templates/sbom.md` | OPEN — first generation due before first release tag |

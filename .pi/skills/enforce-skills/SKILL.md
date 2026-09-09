@@ -91,7 +91,7 @@ Conflict check: si 2+ skills Core + existe `.pi/conflict-precedents.md` → cons
 
 ## Paso 5: Compilar Brief
 
-**DELEGAR** a `general` o `sdd-explore`. Formato: `references/brief-format.md`.
+**DELEGAR** a `gentle-ai-explore` o `sdd-explore`. Formato: `references/brief-format.md`.
 
 ```
 Compilar Brief de implementación.
@@ -159,7 +159,7 @@ Escenarios: happy path, edge cases, error paths, concurrencia, state transitions
 
 ### 7.2 Escribir tests (RED)
 
-DELEGAR a `general` o `sdd-apply`.
+DELEGAR a `gentle-ai-worker` o `sdd-apply`.
 
 ```
 Tests TDD RED que DEBEN FALLAR con código actual.
@@ -235,7 +235,7 @@ Obligatoriedad clean-code + ponytail: `Read .pi/skills/clean-code/SKILL.md` y `R
 
 ### LSP pre-edit (.ts/.tsx/.sol)
 
-`lsp_diagnostics` (severity: error) → `lsp_goto_definition` en símbolos clave → `lsp_find_references` para blast radius. Si LSP no disponible → fallback `Grep`.
+Type-check del workspace (`pnpm -w turbo run type-check` o el comando del paquete tocado) como primario → `Grep` para blast radius (importers). Si el runtime expone tools LSP (`lsp_diagnostics`/`lsp_find_references`), usarlas además.
 
 ### Engram del módulo (antes de editar)
 
@@ -261,7 +261,7 @@ Blast radius > 5 → precaución. Flow crítico (depósito/duelo/retiro) → not
 
 ## Paso 10: REFACTOR
 
-**MODERADO+.** DELEGAR a `sdd-apply` o `general`.
+**MODERADO+.** DELEGAR a `sdd-apply` o `gentle-ai-worker`.
 
 ```
 Refactorizar P9 sin romper tests.
@@ -270,7 +270,7 @@ Si code-review-graph MCP: refactor_tool(dead_code) + find_large_functions_tool(5
 Solo módulos modificados. Tests después de CADA cambio — si falla, revertir.
 ```
 
-**LSP rename**: `lsp_prepare_rename` → `lsp_rename` (AST preciso). Nunca find-replace para símbolos TS.
+**Rename**: con tools LSP del runtime (`lsp_prepare_rename`/`lsp_rename`) si existen; si no, grep de referencias + type-check como red de seguridad. Nunca find-replace ciego para símbolos TS.
 
 ### Filtro senior (gate obligatorio — P5 + P10)
 
@@ -391,7 +391,7 @@ Si el diff toca UI/browser (`apps/web/**` con `.tsx` visible), ejecutar además 
 
 ## Paso 11.5: Evidence Checklist (MODERADO+)
 
-DELEGAR a `sdd-verify` o `general`. Adaptación del audit gate de doble envío de swarm-forge (unclebob/swarm-forge `handoff-protocol.md:253-265`): *"Passing checks alone do not establish completeness."*
+DELEGAR a `sdd-verify` o `gentle-ai-verify`. Adaptación del audit gate de doble envío de swarm-forge (unclebob/swarm-forge `handoff-protocol.md:253-265`): *"Passing checks alone do not establish completeness."*
 
 ```
 Re-lee el Brief (P5) + grill outputs (P6.5) + evidence checklist de SDD si existe.
@@ -501,7 +501,7 @@ Fail-forward (Engram, LSP, SDD), fail-stop (tests, rama git).
 14. Anti-aplazamiento (ponytail): si tocas un archivo, arreglas sus bugs/pre-existing en este PR. No diferir.
 15. Narrativa P12 obligatoria MODERADO+ (P11.5 evidence checklist antes de P12)
 16. No sobre-ingeniería — clasificar P1 primero
-17. Pipeline termina P13 — question tool post-engram save (P11.5 gate antes de P12)
+17. Pipeline termina P13 — pregunta al director (tool de pregunta cerrada del runtime, ej. ask_user_choice en Pi) post-engram save (P11.5 gate antes de P12)
 18. Grill antes de TDD — SUSTANCIAL siempre, MODERADO si `grill: needed`
 19. Domain-modeling transversal — grill-with-docs en P2C
 20. Orchestrator delega P5/P6.5/P7/P8/P9/P10/P11/P11.5

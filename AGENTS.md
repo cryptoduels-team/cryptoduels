@@ -192,7 +192,7 @@ Cada zona tiene su propio AGENTS.md con reglas + tabla de skills específica:
 | Backend | `apps/worker/AGENTS.md` | WebSocket, Redis, SIWE, matchmaking |
 | Shared | `packages/shared/AGENTS.md` | Types, constants, validation |
 
-Cargados automaticamente via `opencode.json` instructions glob patterns.
+Cargados nativamente por Pi (AGENTS.md anidados por zona).
 
 ## Gentle-AI (integrado)
 

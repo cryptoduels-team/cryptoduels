@@ -63,7 +63,7 @@ _Avoid_: Workflow, pipeline, flow
 ### Tooling — Hooks Bridge
 
 **Hooks Bridge**:
-OpenCode plugin system that gates editor commands via TypeScript-based guards. Hook action semantics: `allow` = proceed, `deny` = block (short-circuits), `warn` = continue with note. Runner is intentionally fail-safe — exceptions/timeouts never block the editor.
+Editor-guard system (RETIRED with the OpenCode uninstall on 2026-09-09): a plugin that gated editor commands via TypeScript-based guards. Hook action semantics were `allow` = proceed, `deny` = block (short-circuits), `warn` = continue with note. The runner was intentionally fail-safe — exceptions/timeouts never blocked the editor. Historical reference: `docs/HOOKS-INVENTORY.md`. Equivalent protection in Pi comes from its runtime policy layer plus skill-level guards.
 
 ### Matchmaking — Domain Invariants
 
