@@ -92,7 +92,13 @@ export async function handleBotAlreadyInQueue(
         tierId,
         gameType,
       });
-      const onReceiptSuccess = buildOnReceiptSuccess(botDeps);
+      const onReceiptSuccess = buildOnReceiptSuccess({
+        ...botDeps,
+        fulfillPendingVrf:
+          botDeps.config.testnetVrfAddress && botDeps.config.vrfAutoFulfillQa
+            ? (txHash: string) => botDeps.duelCreator.fulfillPendingVrf(txHash as `0x${string}`)
+            : undefined,
+      });
       const sagaDeps: SagaDeps = {
         duelCreator: botDeps.duelCreator,
         matchmaking,

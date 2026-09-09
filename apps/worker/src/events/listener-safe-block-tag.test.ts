@@ -1,10 +1,9 @@
 /**
  * Event listener — safe block tag.
  *
- * Verify that getBlock is called with { blockTag: 'safe' }.
- * viem 2.55.0 getBlockNumber() does NOT support blockTag — it always
- * returns latest. To get the safe block number, we use getBlock({ blockTag: 'safe' })
- * and read .number from the returned block.
+ * Verify that getBlock is called with { blockTag: 'latest' } (with confirmation margin).
+ * Ronin OP Stack `safe` lags chain head by 5-6 min; we use latest - margin instead.
+ * The safe block is still fetched to compute the lag for observability.
  */
 
 import type { Log, PublicClient } from 'viem';
@@ -47,7 +46,7 @@ afterEach(() => {
 });
 
 describe('Item 11 — Safe block tag in listener (SBT)', () => {
-  it('SBT.1 — replay path calls getBlock with blockTag: safe', async () => {
+  it('SBT.1 — replay path calls getBlock with blockTag: latest (not safe)', async () => {
     const { EventListener } = await import('../events/listener.js');
 
     const client = createMockClient(100n);
@@ -66,10 +65,14 @@ describe('Item 11 — Safe block tag in listener (SBT)', () => {
 
     const getBlockFn = client.getBlock as ReturnType<typeof vi.fn>;
     expect(getBlockFn.mock.calls.length).toBeGreaterThan(0);
-    expect(getBlockFn.mock.calls[0][0]).toEqual({ blockTag: 'safe' });
+    // Now uses 'latest' (with margin) instead of 'safe'
+    const blockTags = getBlockFn.mock.calls.map(
+      (call: Record<string, unknown>[]) => call[0] as { blockTag: string },
+    );
+    expect(blockTags.some((c) => c.blockTag === 'latest')).toBe(true);
   });
 
-  it('SBT.2 — polling path calls getBlock with blockTag: safe', async () => {
+  it('SBT.2 — polling path calls getBlock with blockTag: latest (not safe)', async () => {
     const { EventListener } = await import('../events/listener.js');
 
     const client = createMockClient(100n);
@@ -87,7 +90,10 @@ describe('Item 11 — Safe block tag in listener (SBT)', () => {
 
     const getBlockFn = client.getBlock as ReturnType<typeof vi.fn>;
     expect(getBlockFn.mock.calls.length).toBeGreaterThan(0);
-    expect(getBlockFn.mock.calls[0][0]).toEqual({ blockTag: 'safe' });
+    const blockTags = getBlockFn.mock.calls.map(
+      (call: Record<string, unknown>[]) => call[0] as { blockTag: string },
+    );
+    expect(blockTags.some((c) => c.blockTag === 'latest')).toBe(true);
 
     vi.useRealTimers();
   });

@@ -90,6 +90,10 @@ export function buildSagaDeps(opts: BuildSagaDepsOptions): SagaDeps {
       sessions: deps.sessions,
       bus: deps.bus,
       deliveryManager: deps.deliveryManager,
+      fulfillPendingVrf:
+        sharedDeps.config.testnetVrfAddress && sharedDeps.config.vrfAutoFulfillQa
+          ? (txHash: string) => sharedDeps.duelCreator.fulfillPendingVrf(txHash as `0x${string}`)
+          : undefined,
     }),
   };
 }

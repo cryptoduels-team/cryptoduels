@@ -349,7 +349,13 @@ export async function executeBotMatch(
   });
 
   // Build SagaDeps from BotDeps and delegate to createDuelSaga
-  const onReceiptSuccess = buildOnReceiptSuccess(deps);
+  const onReceiptSuccess = buildOnReceiptSuccess({
+    ...deps,
+    fulfillPendingVrf:
+      deps.config.testnetVrfAddress && deps.config.vrfAutoFulfillQa
+        ? (txHash: string) => deps.duelCreator.fulfillPendingVrf(txHash as `0x${string}`)
+        : undefined,
+  });
   const sagaDeps: SagaDeps = {
     duelCreator: deps.duelCreator,
     matchmaking: deps.matchmaking,

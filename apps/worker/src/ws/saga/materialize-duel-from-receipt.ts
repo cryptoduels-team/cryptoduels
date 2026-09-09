@@ -54,6 +54,7 @@ export interface MaterializeDeps {
 export type OnReceiptSource = Omit<MaterializeDeps, 'duelState' | 'vaultAddress'> & {
   readonly duelState?: DuelStateManager;
   readonly vaultAddress?: `0x${string}`;
+  readonly fulfillPendingVrf?: (txHash: string) => Promise<void>;
 };
 
 /**
@@ -68,8 +69,8 @@ export function buildOnReceiptSuccess(
 ): ((txHash: string) => Promise<void>) | undefined {
   const { duelState, vaultAddress } = deps;
   if (!duelState || !vaultAddress) return undefined;
-  return (txHash: string) =>
-    materializeDuelFromReceipt(
+  return async (txHash: string) => {
+    await materializeDuelFromReceipt(
       {
         publicClient: deps.publicClient,
         duelState,
@@ -80,6 +81,8 @@ export function buildOnReceiptSuccess(
       },
       txHash,
     );
+    await deps.fulfillPendingVrf?.(txHash);
+  };
 }
 
 export async function materializeDuelFromReceipt(
