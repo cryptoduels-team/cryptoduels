@@ -16,7 +16,7 @@
  *     (safe vs latest) via a logger call (observability the director approved).
  */
 
-import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getBlockNumberSafe } from './listener-recovery-strategy.js';
 
 // ── T7 - getBlockNumberSafe uses latest - margin, not 'safe' ──────────
@@ -83,13 +83,11 @@ describe('T8 - getBlockNumberSafe surfaces safe-vs-latest lag for observability'
 
   it('T8 - returns or logs the lag between safe and latest block numbers', async () => {
     // Simulate: latest = 1000, safe = 995 (5 block lag)
-    const getBlock = vi.fn().mockImplementation(
-      async (args: { blockTag: string }) => {
-        if (args.blockTag === 'latest') return { number: 1000n };
-        if (args.blockTag === 'safe') return { number: 995n };
-        return { number: 0n };
-      },
-    );
+    const getBlock = vi.fn().mockImplementation(async (args: { blockTag: string }) => {
+      if (args.blockTag === 'latest') return { number: 1000n };
+      if (args.blockTag === 'safe') return { number: 995n };
+      return { number: 0n };
+    });
 
     const client = {
       getBlock,
@@ -122,12 +120,10 @@ describe('T8 - getBlockNumberSafe surfaces safe-vs-latest lag for observability'
   });
 
   it('T8 - lag is zero when safe equals latest', async () => {
-    const getBlock = vi.fn().mockImplementation(
-      async (args: { blockTag: string }) => {
-        // Both return same number (no lag)
-        return { number: 500n };
-      },
-    );
+    const getBlock = vi.fn().mockImplementation(async () => {
+      // Both return same number (no lag)
+      return { number: 500n };
+    });
 
     const client = {
       getBlock,

@@ -14,11 +14,7 @@
  *     Replaces the fake 'reverted: EmergencyCancelTooEarly' fixture.
  */
 
-import {
-  decodeErrorResult,
-  encodeAbiParameters,
-  getAbiItem,
-} from 'viem';
+import { decodeErrorResult, encodeAbiParameters, getAbiItem } from 'viem';
 import { describe, expect, it, vi } from 'vitest';
 import { vaultAbi } from '../operator/abi.js';
 
@@ -80,10 +76,7 @@ describe('T6 - EmergencyCancelTooEarly decoded from selector 0xb0390e08', () => 
     };
 
     const duelId = 42n;
-    const encodedArgs = encodeAbiParameters(
-      [{ type: 'uint256' }],
-      [duelId],
-    );
+    const encodedArgs = encodeAbiParameters([{ type: 'uint256' }], [duelId]);
     // 4-byte selector for EmergencyCancelTooEarly(uint256) = 0xb0390e08
     const selector = '0xb0390e08';
     const fullData = `${selector}${encodedArgs.slice(2)}` as `0x${string}`;
@@ -101,10 +94,7 @@ describe('T6 - EmergencyCancelTooEarly decoded from selector 0xb0390e08', () => 
     // After fix, vaultAbi should contain the error definition and be able
     // to decode the selector. Currently vaultAbi has no errors, so this
     // decode will fail (RED).
-    const encodedArgs = encodeAbiParameters(
-      [{ type: 'uint256' }],
-      [99n],
-    );
+    const encodedArgs = encodeAbiParameters([{ type: 'uint256' }], [99n]);
     const fullData = `0xb0390e08${encodedArgs.slice(2)}` as `0x${string}`;
 
     // This will throw because vaultAbi has no error definitions (RED phase)
@@ -129,15 +119,12 @@ describe('T6 - EmergencyCancelTooEarly decoded from selector 0xb0390e08', () => 
     //
     // This test proves the decoded form maps to { status: 'too_early' }.
 
-    const decodedMessage =
-      'execution reverted: EmergencyCancelTooEarly (0xb0390e08)';
+    const decodedMessage = 'execution reverted: EmergencyCancelTooEarly (0xb0390e08)';
 
     const publicClient = {
       getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: 20_000_000_000n }),
       readContract: vi.fn().mockResolvedValue(100_000_000_000_000n),
-      simulateContract: vi.fn().mockRejectedValue(
-        new Error(decodedMessage),
-      ),
+      simulateContract: vi.fn().mockRejectedValue(new Error(decodedMessage)),
       waitForTransactionReceipt: vi.fn(),
     };
     const walletClient = {
@@ -145,9 +132,7 @@ describe('T6 - EmergencyCancelTooEarly decoded from selector 0xb0390e08', () => 
       writeContract: vi.fn(),
     };
     const nonceQueue = {
-      enqueue: vi.fn(
-        async (_key: string, fn: (n: number) => Promise<unknown>) => fn(42),
-      ),
+      enqueue: vi.fn(async (_key: string, fn: (n: number) => Promise<unknown>) => fn(42)),
     };
     const cfg = {
       vaultAddress: `0x${'33'.repeat(20)}`,

@@ -29,12 +29,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import { DuelCreator } from '../../duels/creator.js';
 import {
+  TX_HASH as CREATOR_TX_HASH,
   makeCfg,
   makeNonceQueue,
   makePublicClient,
   makeWalletClient,
   TESTNET_VRF_ADDRESS,
-  TX_HASH as CREATOR_TX_HASH,
   VAULT_ADDRESS,
 } from '../../duels/creator-test-helpers.js';
 import { vaultAbi } from '../../operator/abi.js';
@@ -52,6 +52,7 @@ vi.mock('../../logger.js', () => ({
 const { handleDuelCreated } = await import('../../events/commands/created.js');
 
 const TX_HASH = '0xaaaa' as `0x${string}`;
+const WIRE_TX_HASH = `0x6666${'00'.repeat(30)}` as `0x${string}`;
 
 /** Build a decodable DuelCreated receipt (same layout as production logs). */
 function buildDecodableReceipt(txHash: string) {
@@ -102,7 +103,7 @@ function makeBuilderDeps(
 ): OnReceiptSource {
   const receipt =
     overrides.getTransactionReceipt ??
-    vi.fn().mockResolvedValue(buildDecodableReceipt('0x6666' + '00'.repeat(30)));
+    vi.fn().mockResolvedValue(buildDecodableReceipt(WIRE_TX_HASH));
   return {
     publicClient: { getTransactionReceipt: receipt } as unknown as OnReceiptSource['publicClient'],
     duelState: {
@@ -145,12 +146,7 @@ describe('T1 - receipt success fires VRF fulfill callback', () => {
     const onReceiptSuccess = vi.fn().mockResolvedValue(undefined);
     const deps = makeDeps({ onReceiptSuccess });
 
-    const result = await checkReceiptBeforeCompensate(
-      TX_HASH,
-      PLAYER_A,
-      PLAYER_B,
-      deps as never,
-    );
+    const result = await checkReceiptBeforeCompensate(TX_HASH, PLAYER_A, PLAYER_B, deps as never);
 
     expect(result).toBe(true);
     expect(onReceiptSuccess).toHaveBeenCalledOnce();
@@ -167,12 +163,7 @@ describe('T2 - testnet VRF not configured -> fulfill NOT invoked', () => {
   it('T2 - onReceiptSuccess absent -> no throw, returns true', async () => {
     const deps = makeDeps({ onReceiptSuccess: undefined });
 
-    const result = await checkReceiptBeforeCompensate(
-      TX_HASH,
-      PLAYER_A,
-      PLAYER_B,
-      deps as never,
-    );
+    const result = await checkReceiptBeforeCompensate(TX_HASH, PLAYER_A, PLAYER_B, deps as never);
 
     // Must not throw and must still skip compensation (trust-chain).
     expect(result).toBe(true);
@@ -186,17 +177,10 @@ describe('T3 - fulfill rejects -> logged not thrown', () => {
   afterEach(() => vi.restoreAllMocks());
 
   it('T3 - callback rejects -> returns true, error not thrown', async () => {
-    const onReceiptSuccess = vi
-      .fn()
-      .mockRejectedValue(new Error('VRF fulfill RPC timeout'));
+    const onReceiptSuccess = vi.fn().mockRejectedValue(new Error('VRF fulfill RPC timeout'));
     const deps = makeDeps({ onReceiptSuccess });
 
-    const result = await checkReceiptBeforeCompensate(
-      TX_HASH,
-      PLAYER_A,
-      PLAYER_B,
-      deps as never,
-    );
+    const result = await checkReceiptBeforeCompensate(TX_HASH, PLAYER_A, PLAYER_B, deps as never);
 
     // Must return true (skip compensation) even when the callback fails.
     // The error is logged, not thrown.
@@ -216,12 +200,7 @@ describe('T4 - receipt reverted/missing -> fulfill NOT invoked (regression)', ()
     const receiptCheck = vi.fn().mockResolvedValue({ status: 'failure' });
     const deps = makeDeps({ receiptCheck, onReceiptSuccess });
 
-    const result = await checkReceiptBeforeCompensate(
-      TX_HASH,
-      PLAYER_A,
-      PLAYER_B,
-      deps as never,
-    );
+    const result = await checkReceiptBeforeCompensate(TX_HASH, PLAYER_A, PLAYER_B, deps as never);
 
     expect(result).toBe(false);
     expect(onReceiptSuccess).not.toHaveBeenCalled();
@@ -232,12 +211,7 @@ describe('T4 - receipt reverted/missing -> fulfill NOT invoked (regression)', ()
     const receiptCheck = vi.fn().mockResolvedValue(null);
     const deps = makeDeps({ receiptCheck, onReceiptSuccess });
 
-    const result = await checkReceiptBeforeCompensate(
-      TX_HASH,
-      PLAYER_A,
-      PLAYER_B,
-      deps as never,
-    );
+    const result = await checkReceiptBeforeCompensate(TX_HASH, PLAYER_A, PLAYER_B, deps as never);
 
     expect(result).toBe(false);
     expect(onReceiptSuccess).not.toHaveBeenCalled();
@@ -260,11 +234,11 @@ describe('buildOnReceiptSuccess — VRF fulfill wiring', () => {
 
     expect(callback).toBeDefined();
     if (!callback) throw new Error('builder returned undefined');
-    await callback('0x6666' + '00'.repeat(30));
+    await callback(WIRE_TX_HASH);
 
     expect(handleDuelCreated).toHaveBeenCalledTimes(1);
     expect(fulfillPendingVrf).toHaveBeenCalledOnce();
-    expect(fulfillPendingVrf).toHaveBeenCalledWith('0x6666' + '00'.repeat(30));
+    expect(fulfillPendingVrf).toHaveBeenCalledWith(WIRE_TX_HASH);
   });
 
   it('W2 — no fulfill dep (production) -> materialize works, no fulfill possible', async () => {
@@ -272,21 +246,17 @@ describe('buildOnReceiptSuccess — VRF fulfill wiring', () => {
 
     expect(callback).toBeDefined();
     if (!callback) throw new Error('builder returned undefined');
-    await callback('0x6666' + '00'.repeat(30));
+    await callback(WIRE_TX_HASH);
 
     expect(handleDuelCreated).toHaveBeenCalledTimes(1);
   });
 
   it('W3 — fulfill rejects -> callback rejects AFTER materialization completed', async () => {
-    const fulfillPendingVrf = vi
-      .fn()
-      .mockRejectedValue(new Error('VRF fulfill RPC timeout'));
+    const fulfillPendingVrf = vi.fn().mockRejectedValue(new Error('VRF fulfill RPC timeout'));
     const callback = buildOnReceiptSuccess(makeBuilderDeps({ fulfillPendingVrf }));
 
     if (!callback) throw new Error('builder returned undefined');
-    await expect(callback('0x6666' + '00'.repeat(30))).rejects.toThrow(
-      'VRF fulfill RPC timeout',
-    );
+    await expect(callback(WIRE_TX_HASH)).rejects.toThrow('VRF fulfill RPC timeout');
     expect(handleDuelCreated).toHaveBeenCalledTimes(1);
   });
 });
@@ -346,8 +316,6 @@ describe('DuelCreator.fulfillPendingVrf — public recovery method', () => {
     await promise;
 
     expect(nonceQueue.enqueue).toHaveBeenCalledOnce();
-    expect(nonceQueue.enqueue.mock.calls[0]?.[0]).toBe(
-      `fulfillVrf:${CREATOR_TX_HASH}`,
-    );
+    expect(nonceQueue.enqueue.mock.calls[0]?.[0]).toBe(`fulfillVrf:${CREATOR_TX_HASH}`);
   });
 });

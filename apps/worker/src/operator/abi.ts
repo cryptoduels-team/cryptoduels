@@ -184,7 +184,12 @@ export const vaultAbi = [
     outputs: [],
     type: 'error',
   },
-  { inputs: [{ name: 'player', type: 'address' }], name: 'PlayerInDuel', outputs: [], type: 'error' },
+  {
+    inputs: [{ name: 'player', type: 'address' }],
+    name: 'PlayerInDuel',
+    outputs: [],
+    type: 'error',
+  },
   {
     inputs: [
       { name: 'duelId', type: 'uint256' },
@@ -214,13 +219,38 @@ export const vaultAbi = [
     outputs: [],
     type: 'error',
   },
-  { inputs: [{ name: 'duelId', type: 'uint256' }], name: 'EmergencyCancelTooEarly', outputs: [], type: 'error' },
+  {
+    inputs: [{ name: 'duelId', type: 'uint256' }],
+    name: 'EmergencyCancelTooEarly',
+    outputs: [],
+    type: 'error',
+  },
   { inputs: [{ name: 'player', type: 'address' }], name: 'SelfDuel', outputs: [], type: 'error' },
-  { inputs: [{ name: 'winner', type: 'uint8' }], name: 'InvalidWinner', outputs: [], type: 'error' },
-  { inputs: [{ name: 'duelId', type: 'uint256' }], name: 'NotSkillGame', outputs: [], type: 'error' },
+  {
+    inputs: [{ name: 'winner', type: 'uint8' }],
+    name: 'InvalidWinner',
+    outputs: [],
+    type: 'error',
+  },
+  {
+    inputs: [{ name: 'duelId', type: 'uint256' }],
+    name: 'NotSkillGame',
+    outputs: [],
+    type: 'error',
+  },
   { inputs: [], name: 'InvalidReplayHash', outputs: [], type: 'error' },
-  { inputs: [{ name: 'duelId', type: 'uint256' }], name: 'ExternalSeedNotPending', outputs: [], type: 'error' },
-  { inputs: [{ name: 'duelId', type: 'uint256' }], name: 'ExternalSeedAlreadyResolved', outputs: [], type: 'error' },
+  {
+    inputs: [{ name: 'duelId', type: 'uint256' }],
+    name: 'ExternalSeedNotPending',
+    outputs: [],
+    type: 'error',
+  },
+  {
+    inputs: [{ name: 'duelId', type: 'uint256' }],
+    name: 'ExternalSeedAlreadyResolved',
+    outputs: [],
+    type: 'error',
+  },
 
   // --- Skill game events ---
   {

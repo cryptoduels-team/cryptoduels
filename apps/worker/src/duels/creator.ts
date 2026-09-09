@@ -9,6 +9,7 @@ import { type GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/d
 import type { PublicClient, WalletClient } from 'viem';
 import { parseAbi } from 'viem';
 import type { Config } from '../config.js';
+import { FundAction } from '../events/fund-action.js';
 import { wideLogger } from '../infra/wide-logger.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
@@ -21,7 +22,6 @@ import {
   resolveSkillDuelDraw,
 } from './duel-operator.js';
 import { estimateVrfFee } from './vrf-fee-estimator.js';
-import { FundAction } from '../events/fund-action.js';
 
 export type { EmergencyCancelResult };
 
