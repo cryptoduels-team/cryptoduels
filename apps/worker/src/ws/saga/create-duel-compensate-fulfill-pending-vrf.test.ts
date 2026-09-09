@@ -318,4 +318,30 @@ describe('DuelCreator.fulfillPendingVrf — public recovery method', () => {
     expect(nonceQueue.enqueue).toHaveBeenCalledOnce();
     expect(nonceQueue.enqueue.mock.calls[0]?.[0]).toBe(`fulfillVrf:${CREATOR_TX_HASH}`);
   });
+
+  it('W5 — same txHash fulfilled twice -> enqueue called exactly once', async () => {
+    const { creator, nonceQueue } = makeCreator({
+      testnetVrfAddress: TESTNET_VRF_ADDRESS,
+      vrfAutoFulfillQa: true,
+    });
+
+    const publicFulfill = (
+      creator as unknown as {
+        fulfillPendingVrf: (h: `0x${string}`) => Promise<void>;
+      }
+    ).fulfillPendingVrf;
+
+    // First invocation: the happy path (or recovery) fulfills.
+    const first = publicFulfill.call(creator, CREATOR_TX_HASH);
+    await vi.advanceTimersByTimeAsync(35_000);
+    await first;
+    expect(nonceQueue.enqueue).toHaveBeenCalledOnce();
+
+    // Second invocation for the SAME txHash (e.g. the saga recovery path
+    // after the happy path already fulfilled) must be a no-op.
+    const second = publicFulfill.call(creator, CREATOR_TX_HASH);
+    await vi.advanceTimersByTimeAsync(35_000);
+    await second;
+    expect(nonceQueue.enqueue).toHaveBeenCalledOnce();
+  });
 });

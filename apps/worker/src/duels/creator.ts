@@ -38,6 +38,14 @@ export class DuelCreator {
   // Production VRF (Ronin Coordinator) fulfills asynchronously — no lock needed.
   private vrfLock: Promise<void> = Promise.resolve();
 
+  /**
+   * createDuel txHashes already fulfilled by this instance — at-most-once
+   * guard for fulfillPending() (the saga recovery composition fires after
+   * the happy path already fulfilled). NonceQueue is the real serializer;
+   * this Set kills the redundant enqueue.
+   */
+  private fulfilledTxHashes = new Set<string>();
+
   constructor(
     private readonly walletClient: WalletClient,
     private readonly publicClient: PublicClient,
@@ -208,6 +216,19 @@ export class DuelCreator {
    * to avoid nonce collisions with concurrent createDuel calls.
    */
   private async fulfillPendingVrfLocked(createDuelTxHash: `0x${string}`): Promise<void> {
+    // @security At-most-once per createDuel txHash: the happy path already
+    // fulfilled inside createDuelInternal, and the saga recovery composition
+    // fires after the saga's receipt-success step — a second fulfillPending()
+    // for the same request is always redundant (wasted nonce + gas).
+    if (this.fulfilledTxHashes.has(createDuelTxHash)) {
+      // Stryker disable next-line CallExpression: log line; removal alters no behavior
+      logger.debug('vrf:fulfill_dedup_skip', {
+        action: 'vrf_fulfill',
+        createDuelTxHash,
+      });
+      return;
+    }
+
     const fulfillKey = `fulfillVrf:${createDuelTxHash}`;
 
     try {
@@ -223,6 +244,7 @@ export class DuelCreator {
         const hash = await this.walletClient.writeContract(request);
         return hash;
       });
+      this.fulfilledTxHashes.add(createDuelTxHash);
 
       // @security Wait for fulfillPending to be mined — the DuelResolved event
       // is emitted in this tx, so the event listener needs the receipt before
