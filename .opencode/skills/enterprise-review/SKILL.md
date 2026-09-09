@@ -4,20 +4,16 @@ version: "2.5.3"
 verified: 2026-08-27
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
-  Discovery, Hardening, Polish. MODERATE y SUBSTANTIAL usan native facade
-  gentle-ai (el CLI asigna 0/1/4 lenses según riesgo; los lenses se ejecutan con
-  binding nativo GENTLE_AI_REVIEW_BINDING). TRIVIAL usa code-review inline (4 dim D1-D4).
+  Discovery, Hardening, Polish. MODERATE y SUBSTANTIAL usan native facade gentle-ai
+  (el CLI asigna 0/1/4 lenses según riesgo; los lenses corren con binding nativo
+  GENTLE_AI_REVIEW_BINDING). TRIVIAL usa code-review inline (4 dim D1-D4).
   Paths críticos → judgment-day (jd-judge-a, jd-judge-b, jd-fix-agent).
-  Sin dependencia de plugins, con diff incremental, Semgrep Pro
-  como gate de entrada (R0), rollback protocol entre rondas, AUTO-FIX con
-  dry-run + ASK checkpoint sincrónico, métricas objetivas por capa (coverage,
-  complexity, mutation, bundle), senior gate final.
+  Diff incremental, Semgrep Pro como gate de entrada (R0), rollback protocol entre
+  rondas, AUTO-FIX con dry-run + ASK checkpoint sincrónico, métricas objetivas por
+  capa (coverage, complexity, mutation, bundle), senior gate final.
   Mandato enterprise: Google/Microsoft/Apple — sin parches, production-ready.
-  Usar como /enterprise-review [PR-number o branch].
-
-  **Auto-discovery**: al invocarse sin args, busca PRs abiertos en la rama actual creados por enforce-skills (mismo branch, título conventional). Usa el primero encontrado. Si no encuentra → ASK al usuario.
-
-  adaptado a gentle-ai v2.5.0 estable (burn closure, receipts retirados, re-entrada con comando exacto).
+  Usar como /enterprise-review [PR-number o branch]. Auto-discovery: sin args busca
+  PRs abiertos en la rama actual creados por enforce-skills; si no encuentra → ASK.
 trigger: "cuando hagas review de PR enterprise o necesites validacion production-ready"
 scope: root
 auto_invoke:
@@ -128,13 +124,13 @@ El CLI asigna lenses según risk tier: **0** (low/docs), **1** (medium, focus le
 
 | Paso | Comando | Condición |
 |------|---------|-----------|
-| **P1** `status` | `gentle-ai review status --cwd . --contract gentle-ai.review-integration/v2 --agent opencode --next-transition` | Siempre primero |
+| **P1** `status` | `gentle-ai review status --cwd . --contract gentle-ai.review-integration/v2 --agent <runtime> --next-transition` | Siempre primero |
 | **P2** `start` | El START invocation **exacto** que devuelva el `next_transition` del STATUS (verbatim) | Si `execute.operation = "review.start"` |
 | **P2.1** | *Consent relay* (Lossless Blocking Prompt) | Solo si medium/high risk envelope devuelto |
 | **P3** `capture-result` | `gentle-ai review capture-result --preflight` → `--input <fichero>` (schema `gentle-ai.review-result-artifact/v2`) | Si `kind: collect` |
 | **P4** `burn` | *Cierre automático al completar todas las captures* | Después de la última `capture-result` admitida |
 
-**Identidad de runtime (`--agent`)**: declarar SIEMPRE el runtime en el que se ejecuta el review — `--agent opencode` en OpenCode, `--agent claude-code` solo en Claude Code. La identidad declarada NO es una constante (fuente: `review_facade.go` — "the identity the caller itself declared, never a constant"): gobierna el binding del envelope consent/v3 y las invocaciones `declined` del propio envelope (regresión `TestNegotiatedConsentEnvelopeBindsTheDeclaredRuntimeIdentity`). Hardcodear un runtime ajeno produce envelopes con transport equivocado.
+**Identidad de runtime (`--agent`)**: declarar SIEMPRE el runtime en el que se ejecuta el review — `--agent <runtime>` (en OpenCode el valor es `opencode`), `--agent claude-code` solo en Claude Code. La identidad declarada NO es una constante (fuente: `review_facade.go` — "the identity the caller itself declared, never a constant"): gobierna el binding del envelope consent/v3 y las invocaciones `declined` del propio envelope (regresión `TestNegotiatedConsentEnvelopeBindsTheDeclaredRuntimeIdentity`). Hardcodear un runtime ajeno produce envelopes con transport equivocado.
 
 **P2.1 — Consent relay**: Si el CLI devuelve un envelope de consentimiento `gentle-ai.review-integration.consent/v3`, presentarlo al director como **Lossless Blocking Prompt** sin resumir: target exacto, diff hash, evidencia de riesgo, cada choice label con consecuencias. Tras `granted` se ejecuta el START invocation **exacto** que el STATUS devolvió (incluye `--consent=relay` cuando el consentimiento es requerido — verificado en `TestNegotiatedV2FreshStatusIncludesExactConsentRelay`). `declined` = ejecutar la invocation de decline del propio envelope, scoped al candidato.
 > **Non-blocking findings (v2.4.0)**: si ya existe un receipt aprobado, los nuevos findings son informativos y NO bloquean el deploy.
@@ -188,7 +184,7 @@ CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/wor
 
 **Regla de selection**: El CLI determina tier/lenses automáticamente (0/low, 1/medium, 4R/high). NUNCA se fuerzan 4R — si el CLI asigna < 4, suplementar con `code-review` inline. Sin native facade → `code-review` inline (4D D1-D4) para cualquier complejidad. Detectar disponibilidad con `gentle-ai review status --next-transition` (contrato P1 de la tabla siguiente; verificado en v2.5.0. `review capabilities` volvió a existir en v2.5.0 estable como superficie de compatibilidad con envelope `v1` — no usar como detector del contrato `v2`) (single-linier PowerShell):
 ```powershell
-$g = $false; try { $c = & gentle-ai review status --cwd . --contract gentle-ai.review-integration/v2 --agent opencode --next-transition 2>&1 | Out-String; if ($LASTEXITCODE -eq 0 -and ($c | ConvertFrom-Json).next_transition) { $g = $true } } catch {}
+$g = $false; try { $c = & gentle-ai review status --cwd . --contract gentle-ai.review-integration/v2 --agent <runtime> --next-transition 2>&1 | Out-String; if ($LASTEXITCODE -eq 0 -and ($c | ConvertFrom-Json).next_transition) { $g = $true } } catch {}
 ```
 Si fallo del native facade (binding, lineage corrupto, consent denegado) → error exacto al director + oferta de fallback.
 
@@ -504,23 +500,23 @@ Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0
 
 **Flujo nativo para R1 (ambos tiers):**
 
-1. **`review status`**: determinar next_transition. Declara el runtime EN EL QUE corres — en OpenCode: `--agent opencode` (la identidad declarada gobierna el binding consent/v3; jamás hardcodear un runtime ajeno).
+1. **`review status`**: determinar next_transition. Declara el runtime EN EL QUE corres — `--agent <runtime>` (el valor es la identidad CLI del runtime activo; en OpenCode es `opencode`). La identidad declarada gobierna el binding consent/v3; jamás hardcodear un runtime ajeno.
    ```bash
-   gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent opencode --next-transition
+   gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent <runtime> --next-transition
    ```
    Rutea SOLO desde el `next_transition` devuelto. No hardcodees pasos.
 
 2. Si `execute` con `operation = "review.start"`: iniciar review ejecutando el START invocation **verbatim** que el STATUS devolvió. **Para revisar un PR** (evita el error de "live edits"), el flujo nativo debe congelar un candidato estable: usa el selector que `next_transition` devuelva. Si el workspace tiene cambios sin commit que el CLI rechaza, commitearlos o usar `--base-ref origin/main --committed-only`.
    ```bash
    # Paso 1 (obligatorio): el base-ref se pasa al STATUS — es quien deriva el snapshot committed-only
-   gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent opencode --projection workspace --base-ref origin/main --committed-only --next-transition
+   gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent <runtime> --projection workspace --base-ref origin/main --committed-only --next-transition
    # Paso 2: ejecutar VERBATIM el review.start que ese STATUS devuelva (incluye --target, --projection y --consent=relay cuando aplique)
    ```
    Armar el START a mano (sin pasar antes por el STATUS con el base-ref) produce `invalid_request` (falta `--target`/`--projection`) o `stale_target_identity` (target derivado sin el scope del base-ref) — verificado empíricamente en rc.1. El argumento `--consent=relay` aparece solo cuando el STATUS lo emite (consentimiento requerido en medium/high risk) — ejecutarlo tal cual llega, ni añadirlo ni quitarlo. Si el CLI devuelve un envelope de consentimiento (medium/high risk): presentarlo al director como Lossless Blocking Prompt (traducido al español, sin resumir). `granted` = proceed; `declined` = ejecutar la invocation de decline del envelope, scoped a este candidato. En v2.5.0 el STATUS devuelve la operación de re-entrada exacta (`next_transition` con comando y argumentos tokens) lista para ejecutar verbatim — no reconstruir el comando desde prosa ni memoria transcrita.
 
 3. **`review status`** → si `kind: collect`: ejecutar `capture-result` con los lens agents del collect input (`repository_context`, `expected-revision`, `lineage`, `target`, `lens`, `order`).
 
-   Para CADA lens: lanzar reviewer via task() con prefix `GENTLE_AI_REVIEW_BINDING ` + JSON de una línea con `{lineage, target, lens, order, revision, repository_context, subject_hash}`. El plugin de OpenCode intercepta este task, extrae `repository_context` y reemplaza el prompt con los árboles Git inmutables (base_tree, candidate_tree). Sin este prefix exacto, NO se obtiene binding. El resultado JSON se persiste a fichero y se admite con `gentle-ai review capture-result --input <fichero>` (schema `gentle-ai.review-result-artifact/v2`; el subject_hash es PER-SLOT — cada lens lleva el suyo).
+   Para CADA lens: lanzar reviewer via el mecanismo de sub-agentes del runtime con prefix `GENTLE_AI_REVIEW_BINDING ` + JSON de una línea con `{lineage, target, lens, order, revision, repository_context, subject_hash}`. El plugin de OpenCode intercepta este task, extrae `repository_context` y reemplaza el prompt con los árboles Git inmutables (base_tree, candidate_tree). Sin este prefix exacto, NO se obtiene binding. El resultado JSON se persiste a fichero y se admite con `gentle-ai review capture-result --input <fichero>` (schema `gentle-ai.review-result-artifact/v2`; el subject_hash es PER-SLOT — cada lens lleva el suyo).
 
 4. Repetir `status` hasta que el CLI indique captura completa. Si asignó 1 lens → solo 1 collect.
 5. **Suplemento 4R**: si el CLI asignó < 4 lenses, suplementar con `skill("code-review")` inline sobre el mismo candidato (D1-D4). findings del suplemento se fusionan con los del native facade.
@@ -768,7 +764,7 @@ Estructura fija de 5 secciones antes de Fase Final (ver `references/narrative-ex
 3. **Qué se arregló**: ejemplos concretos — antes vs ahora, qué findings se encontraron, qué impacto tenía.
 4. **Cómo se verificó**: tests pasando (N/N), Semgrep 0 findings, pnpm audit 0, quality gates, judgment-day APPROVED si aplica.
 5. **Fuentes consultadas**: Context7, web (URL concreto), skills cargadas.
-6. **expect-cli (browser adversarial, opcional)**: si el PR toca `apps/web/**` y hay dev server o preview URL disponible, un actor fresh ejecutó `expect-cli tui -m "<instrucción desde el diff>" -a opencode -y -u <url> --browser-mode headless --timeout 600000`. Sus hallazgos (bloques `ASSERTION_FAILED` con `category/domain/expected/actual/evidence/repro/next-agent-prompt`) entran como evidencia aquí: expect-cli NUNCA autoriza PASS ni sustituye a las lentes nativas. Si no hay servidor/preview o el binario no está → `expect unavailable → no block` y continuar (evidence opcional, no gate).
+6. **expect-cli (browser adversarial, opcional)**: si el PR toca `apps/web/**` y hay dev server o preview URL disponible, un actor fresh ejecutó `expect-cli tui -m "<instrucción desde el diff>" -a <runtime-agent> -y -u <url> --browser-mode headless --timeout 600000`. Sus hallazgos (bloques `ASSERTION_FAILED` con `category/domain/expected/actual/evidence/repro/next-agent-prompt`) entran como evidencia aquí: expect-cli NUNCA autoriza PASS ni sustituye a las lentes nativas. Si no hay servidor/preview o el binario no está → `expect unavailable → no block` y continuar (evidence opcional, no gate).
 
 La narrativa es un relato, no un listado técnico. Si el director puede leerla y explicársela a otro humano, cumple su propósito. Ver tabla diferenciación con dashboard en `references/narrative-example.md`.
 

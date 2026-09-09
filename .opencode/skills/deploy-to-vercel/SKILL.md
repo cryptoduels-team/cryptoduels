@@ -435,7 +435,7 @@ Then link and deploy as above.
 ### No-Auth Fallback (Claude Code terminal)
 
 ```bash
-bash ~/.opencode/skills/deploy-to-vercel/resources/deploy.sh apps/web
+bash .opencode/skills/deploy-to-vercel/resources/deploy.sh apps/web
 ```
 
 **Tell the user:** "Your deployment is ready at [previewUrl]. Claim it at [claimUrl] to manage your deployment."

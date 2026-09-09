@@ -23,7 +23,7 @@ Se ejecutaron 3 rondas adaptativas. R0 (pre-flight) corrío Semgrep Pro
 (escáner de seguridad) sobre todo el diff — 0 findings. pnpm audit (auditoría
 de dependencias) — 0 vulnerabilidades HIGH/CRITICAL. Se capturó el SHA base
 para análisis incremental. R1 (discovery) lanzó los 4 agentes de review en
-paralelo via task(): review-risk (seguridad), review-readability (claridad
+paralelo via el mecanismo de sub-agentes del runtime: review-risk (seguridad), review-readability (claridad
 del código), review-reliability (tests y comportamiento), review-resilience
 (tolerancia a fallos). Cada agente recibió el diff incremental y las skills
 matching por path — contexto fresco, sin findings previos para evitar

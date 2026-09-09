@@ -158,10 +158,10 @@ Good: "This bullet list reads like docs, not a showcase. Use a 3-column card gri
 
 ## Install
 
-The skill must be symlinked into `~/.opencode/skills/` for Claude Code to discover it:
+The skill must be symlinked into the agent's skills directory (the shared repo registry `.opencode/skills/`) for the runtime to discover it:
 
 ```bash
-ln -s "$(pwd)/skills/agentation-self-driving" ~/.opencode/skills/agentation-self-driving
+ln -s "$(pwd)/skills/agentation-self-driving" .opencode/skills/agentation-self-driving
 ```
 
 Restart Claude Code after installing. Verify with `/agentation-self-driving` — if it loads the skill instructions, the symlink is working.

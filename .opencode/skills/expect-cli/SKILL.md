@@ -26,7 +26,7 @@ Adversarial browser testing for code changes. Expect tests your changes in a rea
 >
 > **Framing important**: Expect is a **change validator**, not a regression test suite. It tests what changed, not everything that could have broken. For full regression coverage, complement with Playwright suites or Passmark.
 >
-> Also works inside OpenCode and Codex. Select OpenCode with `-a opencode` when running inside OpenCode.
+> Also works inside OpenCode and Codex. Select the active runtime's CLI agent with `-a` when running inside that runtime.
 
 ## Playwright Version
 
@@ -113,9 +113,9 @@ Then confirm installation succeeded by re-running `expect-cli --version`. Do not
 
 ## Runtime notes (expect-cli 0.1.3, verified 2026-08-29, Windows)
 
-- Flow flags live under the `tui` subcommand in 0.1.3: `expect-cli tui -m "<instruction>" -a opencode -y -u <url> --browser-mode headless --timeout <ms>` (root-level `-m` is rejected).
-- `-a opencode` requires the NATIVE `opencode.exe` on PATH: npm `.cmd/.ps1` shims hit expect-cli's hardcoded 10s version-check timeout (Node 22 blocks .cmd spawn). Permanent fix applied 2026-08-29: user PATH includes `C:\Users\chris\AppData\Roaming\npm\node_modules\opencode-ai\bin`.
-- Agent list also includes `pi`. No persistent agent pin exists in 0.1.3 — ALWAYS pass `-a opencode` (auto-detect picks claude when claude/codex/gemini are on PATH).
+- Flow flags live under the `tui` subcommand in 0.1.3: `expect-cli tui -m "<instruction>" -a <runtime-agent> -y -u <url> --browser-mode headless --timeout <ms>` (root-level `-m` is rejected).
+- `-a <runtime-agent>` requires the NATIVE CLI binary of the active runtime on PATH: npm `.cmd/.ps1` shims hit expect-cli's hardcoded 10s version-check timeout (Node 22 blocks .cmd spawn). Permanent fix applied 2026-08-29: user PATH includes `C:\Users\chris\AppData\Roaming\npm\node_modules\opencode-ai\bin`.
+- Agent list also includes `pi`. No persistent agent pin exists in 0.1.3 — ALWAYS pass `-a <runtime-agent>` (auto-detect picks claude when claude/codex/gemini are on PATH).
 - OpenCode must be authenticated (`opencode auth list` non-empty) and support `opencode acp`.
 - `expect-cli init` sets up the Expect MCP server — do NOT run it when MCP integration is not wanted.
 - Validated end-to-end 2026-08-29: ACP session with OpenCode, adversarial steps, structured ASSERTION_FAILED evidence, a11y + performance audits.
