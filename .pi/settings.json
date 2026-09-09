@@ -1,3 +1,5 @@
 {
-  "skills": [".opencode/skills"]
+  "skills": [
+    ".pi/skills"
+  ]
 }

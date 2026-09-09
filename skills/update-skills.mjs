@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-// update-skills.mjs - Scans .opencode/skills/*/SKILL.md and detects version/content drift.
+// update-skills.mjs - Scans .pi/skills/*/SKILL.md and detects version/content drift.
 //
 // Zero dependencies (node:fs, node:path, node:child_process only).
 // Deterministic output.
@@ -17,7 +17,7 @@ import { execFileSync, execSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 
-const BASE_DIR = join(process.cwd(), '.opencode', 'skills');
+const BASE_DIR = join(process.cwd(), '.pi', 'skills');
 
 // CRLF-safe helpers (Windows compatibility)
 
@@ -716,7 +716,7 @@ async function main() {
     } else if (arg === '--deep') {
       deep = true;
     } else if (arg === '--help' || arg === '-h') {
-      console.log('update-skills -- detect version and content drift in .opencode skills');
+      console.log('update-skills -- detect version and content drift in .pi skills');
       console.log('');
       console.log('Usage:');
       console.log('  node update-skills.mjs --check-only [skill]    scan all or one skill');

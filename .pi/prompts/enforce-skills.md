@@ -4,7 +4,7 @@ description: Pipeline unificado agnostico — carga skills + TDD + SDD.
 
 Run the enforce-skills (agnostic) pipeline for the task: $ARGUMENTS
 
-Read the skill at .opencode/skills/enforce-skills/SKILL.md and follow it exactly,
+Read the skill at .pi/skills/enforce-skills/SKILL.md and follow it exactly,
 step by step, with the mandatory verbosity it specifies. The skill is the single
 source of truth — do not summarize or skip steps. The review engine is the agnostic
 `code-review` skill (inline-first).

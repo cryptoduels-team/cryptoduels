@@ -4,7 +4,7 @@
 
 ## Skills — Auto-invocacion
 
-Skills ubicadas en `.opencode/skills/` (fuente única compartida). OpenCode las carga nativamente; Pi las carga via `.pi/settings.json` ("skills": [".opencode/skills"]) y expone los pipelines como slash commands en `.pi/prompts/`.
+Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/settings.json` ("skills": [".pi/skills"]) y expone los pipelines como slash commands en `.pi/prompts/`.
 
 ### Meta-skills (orquestacion)
 

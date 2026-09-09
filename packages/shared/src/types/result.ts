@@ -5,7 +5,7 @@
  * obscure the failure point. WS boundaries always use try/catch;
  * domain logic can use Result for composability.
  *
- * @see .opencode/skills/error-handling-patterns/SKILL.md
+ * @see .pi/skills/error-handling-patterns/SKILL.md
  */
 
 // ── Types ────────────────────────────────────────────────────────────

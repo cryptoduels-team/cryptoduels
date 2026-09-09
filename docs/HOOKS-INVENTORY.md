@@ -1,5 +1,10 @@
 # Hooks Inventory
 
+> **Estado (2026-09-09):** OpenCode fue desinstalado (proyecto + global). El plugin
+> `hooks-bridge` y los hooks que este documento describe son HISTÓRICOS. Su cobertura
+> (file-guard, destructive-command-guard, permission layer) quedó registrada aquí como
+> referencia; en Pi la protección equivalente viven en las skills + políticas de runtime.
+
 > Single source of truth for every enforcement hook in this repo.
 > Last verified: 2026-08-31 (alfred-dev secret-pattern port +12 rules; audit `audit/opencode-hooks-audit`).
 
