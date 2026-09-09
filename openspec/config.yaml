@@ -72,15 +72,11 @@ testing:
 quality:
   lint: "cd apps/web && pnpm run lint"
   lint_commands:
-    - scope: "apps/worker"
-      command: "cd apps/worker && pnpm run lint"
-      framework: "linter"
     - scope: "apps/web"
       command: "cd apps/web && pnpm run lint"
-      framework: "linter"
-    - scope: "packages/shared"
-      command: "cd packages/shared && pnpm run lint"
-      framework: "linter"
+      framework: "eslint"
+  # apps/worker and packages/shared only ship a placeholder lint script (echo);
+  # omitted so the config does not register a silent no-op quality gate.
   typecheck: "pnpm run type-check"
   typecheck_commands:
     - scope: "."
