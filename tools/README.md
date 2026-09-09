@@ -10,25 +10,25 @@ CryptoDuels se desarrolla con asistencia de agentes IA (OpenCode, NaN y futuros)
 
 | Activo | Path canonico | Notas |
 |--------|---------------|-------|
-| Reglas tecnicas | `AGENTS.md` (raiz) + zona + `GGA-rules.md` | Multiples AGENTS.md por zona cargados via `opencode.json` |
+| Reglas tecnicas | `AGENTS.md` (raiz) + zona + `GGA-rules.md` | Multiples AGENTS.md por zona (Pi los carga nativamente) |
 | Preferencias del director | `AGENTS.local.md` | Gitignored |
-| Hooks (guardrails) | `.opencode/plugins/hooks-bridge/` | TypeScript hooks nativos |
-| Skills | `.opencode/skills/*/SKILL.md` | Source unico. Cargados automaticamente por OpenCode |
-| MCPs | `opencode.json` + `.mcp.json` | Abierto. Configuracion en raiz |
+| Hooks (guardrails) | — | Los hooks-bridge de OpenCode se retiraron con su uninstall (2026-09-09); su cobertura vive en skills + settings |
+| Skills | `.pi/skills/*/SKILL.md` | Source unico. Cargado por Pi via `.pi/settings.json` |
+| MCPs | — | MCP retirados (incompatibles con Pi); los equivalentes viven como skills CLI (`better-icons-cli`, `code-review-graph-cli`) y CLIs de toolchain |
 
 ### Agentes soportados
 
 | Agente | Config | Estado |
 |--------|--------|--------|
-| OpenCode + NaN | `.opencode/`, `opencode.json`, `AGENTS.local.md` | Produccion |
+| Pi | `.pi/skills/`, `.pi/settings.json` | Produccion (OpenCode retirado 2026-09-09; backup en Desktop/opencode-backup-20260909) |
 
 ### Anadir un agente futuro
 
 1. Crear `<agente>/config-file` con su configuracion propia.
-2. Si requiere transformacion de skills, anadir `tools/sync-<agente>-skills.mjs` que lea `.opencode/skills/` y emita el formato esperado.
+2. Si requiere transformacion de skills, anadir `tools/sync-<agente>-skills.mjs` que lea `.pi/skills/` y emita el formato esperado.
 3. Documentar en este README, seccion "Agentes soportados".
 
-**Principio P4**: anadir un agente NO debe modificar `AGENTS.md` ni `.opencode/skills/*/SKILL.md`. Solo anadir archivos en la ubicacion del nuevo agente.
+**Principio P4**: anadir un agente NO debe modificar `AGENTS.md` ni `.pi/skills/*/SKILL.md`. Solo anadir archivos en la ubicacion del nuevo agente.
 
 ## Scripts disponibles
 
@@ -46,7 +46,7 @@ Crear `.env.local` (gitignored) en la raiz con:
 NAN_API_KEY=tu-key-aqui
 ```
 
-OpenCode lee `{env:NAN_API_KEY}` desde `opencode.json` automaticamente al arrancar.
+Nota histórica: el routing NAN de OpenCode (`opencode.json`) se retiró con la desinstalación de OpenCode.
 
 ### 2. Instalacion de OpenCode
 

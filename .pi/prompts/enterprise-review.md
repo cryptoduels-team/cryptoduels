@@ -4,7 +4,7 @@ description: Review PR enterprise agnostico — rondas R0+R1..RN hasta CLEARED, 
 
 Run the enterprise-review (agnostic) pipeline on: $ARGUMENTS
 
-Read the skill at .opencode/skills/enterprise-review/SKILL.md and follow it exactly.
+Read the skill at .pi/skills/enterprise-review/SKILL.md and follow it exactly.
 The skill is the single source of truth — apply every round and gate as written.
 MODERATE y SUBSTANTIAL usan native facade gentle-ai: el CLI asigna 0/1/4 lenses
 según el riesgo del diff. Los lenses asignados se ejecutan con binding nativo a

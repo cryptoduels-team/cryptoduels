@@ -1,0 +1,242 @@
+# Reglas verificables — Skill: blockchain-game-security
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: blockchain-game-security/config/csp-nonce-per-request
+    type: config
+    target: "apps/web/src/security/csp/*.ts"
+    expect: "crypto\\.getRandomValues\\(16\\)|crypto\\.randomBytes\\(16\\)"
+    description: "CSP nonce MUST generarse por-request con >=128 bits CSPRNG. crypto.getRandomValues(16) via Web Crypto API aceptado (Edge+Node compatible, csp-config.ts:31). crypto.randomBytes(16) tambien valido (128 bits OWASP minimo)."
+    severity: error
+
+  - id: blockchain-game-security/anti-pattern/unsafe-eval-production
+    type: anti-pattern
+    target: "apps/web/src/security/*.ts"
+    expect: "unsafe-eval"
+    description: "'unsafe-eval' NUNCA en CSP de produccion — solo en dev (React debugger)."
+    severity: error
+
+  - id: blockchain-game-security/anti-pattern/unsafe-inline
+    type: anti-pattern
+    target: "apps/web/src/security/*.ts"
+    expect: "script-src.*unsafe-inline"
+    description: "Prohibido 'unsafe-inline' en script-src (XSS vector). Exception justificada en style-src: React/Framer Motion attributes no son nonceables (csp-config.ts:40). Riesgo CSS ≠ script: XSS via CSS es mínimo vs script-src, solo style-src, NUNCA script-src."
+    severity: warn
+
+  - id: blockchain-game-security/anti-pattern/meta-csp-tag
+    type: anti-pattern
+    target: "apps/web/src/**/*.tsx"
+    expect: "<meta.*http-equiv.*Content-Security-Policy"
+    description: "CSP NUNCA via <meta> tag — aplica despues de HTML parse, bypassable. Usar HTTP header en proxy.ts."
+    severity: error
+
+  - id: blockchain-game-security/config/hsts
+    type: config
+    target: "apps/web/src/security/*.ts"
+    expect: "Strict-Transport-Security"
+    description: "HSTS obligatorio: max-age=63072000; includeSubDomains; preload."
+    severity: error
+
+  - id: blockchain-game-security/config/x-content-type-options
+    type: config
+    target: "**/*.ts"
+    expect: "X-Content-Type-Options.*nosniff"
+    description: "X-Content-Type-Options: nosniff obligatorio en TODAS las respuestas HTTP."
+    severity: error
+
+  - id: blockchain-game-security/anti-pattern/ws-origin-validation
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "noServer.*true|OriginValidator"
+    description: "WS server NUNCA sin origin validation. Usar OriginValidator.fromEnv() con allow-list explicita."
+    severity: error
+
+  - id: blockchain-game-security/config/ws-maxpayload
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "maxPayload.*4|maxPayload.*64"
+    description: "WS server requiere maxPayload: 64 * 1024 (64KB) para prevenir memory exhaustion. CryptoDuels usa 4*1024."
+    severity: error
+
+  - id: blockchain-game-security/config/ws-fragment-limits
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "maxBufferedChunks|maxFragments"
+    description: "WS server requiere maxBufferedChunks y maxFragments (ws 8.21.0+) para prevenir fragment-flood DoS. ws 8.21.3+ requiere version >= 8.21.3 para validacion client_max_window_bits."
+    severity: error
+
+  - id: blockchain-game-security/anti-pattern/ws-permessage-deflate
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "perMessageDeflate.*true"
+    description: "perMessageDeflate: true en production es BLOCKER (CVE-2026-1526/1528/22036). Usar false."
+    severity: error
+
+  - id: blockchain-game-security/config/ws-client-max-window-bits
+    type: config
+    target: "apps/worker/src/ws/server.ts"
+    expect: "perMessageDeflate.*false"
+    description: "N/A: perMessageDeflate: false en server.ts:40 cubre toda la proteccion contra CRIME. clientMaxWindowBits solo relevante cuando perMessageDeflate=true."
+    severity: info
+
+  - id: blockchain-game-security/config/ws-rate-limit
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "rate.*limit|token.*bucket"
+    description: "Rate-limit por (playerId, messageType) en WS: 100 msg/min total, join <=5/min. Cerrar con code 1008."
+    severity: error
+
+  - id: blockchain-game-security/config/ws-siwe-expiry
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "expirationTime"
+    description: "SIWE messages deben incluir expirationTime. Worker rechaza conexiones con token expirado."
+    severity: error
+
+  - id: blockchain-game-security/anti-pattern/block-timestamp-randomness
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "block\\.timestamp|block\\.number"
+    description: "NEVER usar block.timestamp o block.number como fuente de aleatoriedad (miner-influenceable). Solo VRF."
+    severity: error
+
+  - id: blockchain-game-security/config/require-inDuel-active
+    type: config
+    target: "contracts/**/*.sol"
+    expect: "duel\\.status.*ACTIVE"
+    description: "VRF callback debe verificar duel.status == ACTIVE (late callback protection)."
+    severity: error
+
+  - id: blockchain-game-security/config/forceApprove
+    type: config
+    target: "contracts/**/*.sol"
+    expect: "forceApprove|safeIncreaseAllowance"
+    description: "ERC-20 allowance changes: usar forceApprove (OZ v5) o approve(0) + approve(new). NUNCA approve(nuevo) directo."
+    severity: error
+
+  - id: blockchain-game-security/config/uups-onlyOwner
+    type: config
+    target: "contracts/**/*.sol"
+    expect: "_authorizeUpgrade.*onlyOwner"
+    description: "UUPS upgrade requiere _authorizeUpgrade con onlyOwner check. Nunca unrestricted."
+    severity: error
+
+  - id: blockchain-game-security/config/disableInitializers
+    type: config
+    target: "contracts/**/*.sol"
+    expect: "_disableInitializers"
+    description: "initialize() NUNCA callable despues de deployment — usar _disableInitializers() en constructor."
+    severity: error
+
+  - id: blockchain-game-security/anti-pattern/game-outcome-client
+    type: anti-pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "client.*claim.*outcome|client.*winner"
+    description: "Client NUNCA puede claim outcome de juego. Worker es authority, outcomes solo de on-chain VRF events."
+    severity: error
+
+  - id: blockchain-game-security/config/game-sequence-validation
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "WAITING.*MATCHED.*ACTIVE.*RESOLVED"
+    description: "Worker debe validar secuencia de mensajes: WAITING -> MATCHED -> ACTIVE -> RESOLVED. Reject out-of-sequence."
+    severity: error
+
+  - id: blockchain-game-security/config/ws-requestid-idempotency
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "requestId.*UUID"
+    description: "WS messages state-mutating requieren requestId (UUID) para deduplicacion. Mismo requestId = resultado cached."
+    severity: warn
+
+  - id: blockchain-game-security/anti-pattern/csp-nonce-cache-poisoning
+    type: anti-pattern
+    target: "apps/web/src/proxy.ts"
+    expect: "nonce.*sanitize|sanitize.*nonce|Buffer\\.from.*nonce"
+    description: "CSP nonce derived from request headers MUST be sanitized before embedding into HTML (CVE-2026-44581)."
+    severity: error
+
+  - id: blockchain-game-security/config/env-validation-zod
+    type: config
+    target: "apps/worker/src/**/*.ts"
+    expect: "z\\.object.*process\\.env|validate.*env|envSchema"
+    description: "Env vars MUST be validated at startup via Zod schema with process.exit(1) on failure."
+    severity: error
+
+  - id: blockchain-game-security/anti-pattern/untrusted-beforeinteractive
+    type: anti-pattern
+    target: "apps/web/src/**/*.tsx"
+    expect: "beforeInteractive.*untrusted|dangerouslySetInnerHTML.*untrusted"
+    description: "beforeInteractive scripts must not receive untrusted data; content must be HTML-escaped (CVE-2026-44580)."
+    severity: warn
+
+  - id: blockchain-game-security/config/nextjs-version
+    type: version
+    target: "package.json"
+    expect: "next.*16\\.3\\.\\d+|next.*>=.*16\\.3\\.\\d+"
+    description: "Next.js MUST track monthly security releases. Target: >= 16.3.0 (latest security-patched). >= 16.3.0 required for CVE-2025-13465 + validateRSCRequestHeaders. 16.2.11 patchea 4 HIGH + 5 MEDIUM CVEs (jul)."
+    severity: error
+
+  - id: blockchain-game-security/config/npm-install-scripts-policy
+    type: config
+    target: "pnpm-lock.yaml|package.json"
+    expect: "allow-scripts|--production|strict-peer-deps"
+    description: "npm v12+ blocks postinstall by default. Use pnpm with --production installs. Verify lockfile integrity."
+    severity: warn
+
+  - id: blockchain-game-security/config/foundry-transient-storage
+    type: config
+    target: "contracts/test/**/*.t.sol|contracts/test/**/*.test.ts"
+    expect: "transient_storage|transientStorage"
+    description: "Foundry v1.8.0+: use transient_storage cheatcode to test VRF callback transient state. Required for VRF callback tests."
+    severity: warn
+
+  - id: blockchain-game-security/anti-pattern/zod-merge-refinement
+    type: anti-pattern
+    target: "packages/shared/**/*.ts"
+    expect: "\\.merge\\(\\)"
+    description: "Zod 4.4.0+: .merge() throws when receiver has refinements. Use .extend() instead."
+    severity: warn
+
+  - id: blockchain-game-security/config/zod-cuid2
+    type: config
+    target: "packages/shared/**/*.ts"
+    expect: "z\\.cuid2"
+    description: "Use z.cuid2() for CUID v2. CUID v1 (z.cuid()) deprecated — collision risk."
+    severity: warn
+
+  - id: blockchain-game-security/anti-pattern/oz-at-deprecated
+    type: anti-pattern
+    target: "contracts/**/*.sol"
+    expect: "\\.at\\("
+    description: "OZ v5.7.0+: .at() deprecated in Checkpoints, DoubleEndedQueue, EnumerableMap, EnumerableSet. Use .pos() instead."
+    severity: warn
+
+  - id: blockchain-game-security/config/medusa-assert-cheatcodes
+    type: config
+    target: "contracts/test/**/*.t.sol|contracts/test/**/*.test.ts"
+    expect: "assertEq|assertLt|assertGt|assertNotEq|assertLtEq"
+    description: "Medusa 1.5.1+: use assert* cheatcodes in fuzz tests for branch coverage-guided testing."
+    severity: warn
+
+  - id: blockchain-game-security/config/foundry-expect-delegate-call
+    type: config
+    target: "contracts/test/**/*.t.sol"
+    expect: "expectDelegateCall"
+    description: "Foundry nightly: use expectDelegateCall cheatcode for testing UUPS proxy delegation."
+    severity: warn
+
+  - id: blockchain-game-security/config/oz-shortstring-eip712
+    type: config
+    target: "contracts/**/*.sol"
+    expect: "bytes32.*name|bytes32.*version|ShortString"
+    description: "OZ v5.7.0+: EIP712 name/version MUST be ShortString (≤31 bytes). No storage fallback."
+    severity: warn
+
+  - id: blockchain-game-security/anti-pattern/mcp-initialize-handshake
+    type: anti-pattern
+    target: ".pi/skills/**/SKILL.md|packages/shared/**/*.ts"
+    expect: "initialize.*mcp|std.*transport.*mcp|\\.ping\\(\\)"
+    description: "MCP schema 2026-07-28+: stateless MCP only. No initialize handshake, ping, logging/setLevel, resources/subscribe."
+    severity: error

@@ -6,7 +6,7 @@
  * a function has a "fallback" or "default" parameter that should match
  * the primary type, not influence it.
  *
- * @see .opencode/skills/typescript-advanced-types/SKILL.md §NoInfer<T>
+ * @see .pi/skills/typescript-advanced-types/SKILL.md §NoInfer<T>
  */
 
 /**

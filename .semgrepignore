@@ -1,5 +1,5 @@
 # Third-party installed skill content (overwritten by skill sync; not application code)
-.opencode/
+.pi/
 # Docs/generated surfaces not shipped
 docs/
 coverage/

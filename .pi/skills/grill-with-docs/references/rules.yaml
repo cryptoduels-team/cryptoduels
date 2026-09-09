@@ -1,0 +1,40 @@
+# Reglas verificables — Skill: grill-with-docs
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: grill-with-docs/one-question-at-a-time
+    type: convention
+    target: ".pi/skills/grill-with-docs/SKILL.md"
+    expect: "NEVER ask multiple questions at once"
+    description: "El grilling debe hacer una pregunta a la vez, nunca multiples"
+
+  - id: grill-with-docs/facts-from-codebase
+    type: convention
+    target: ".pi/skills/grill-with-docs/SKILL.md"
+    expect: "look them up in the codebase"
+    description: "Los hechos se buscan en el codebase, no se preguntan al usuario"
+
+  - id: grill-with-docs/no-implementation-during-grill
+    type: convention
+    target: ".pi/skills/grill-with-docs/SKILL.md"
+    expect: "Do NOT start implementing"
+    description: "No implementar durante el grilling — esperar shared understanding"
+
+  - id: grill-with-docs/context-md-no-implementation
+    type: convention
+    target: ".pi/skills/grill-with-docs/SKILL.md"
+    expect: "completely devoid of implementation details"
+    description: "CONTEXT.md es un glossary, sin implementation details"
+
+  - id: grill-with-docs/adr-three-criteria
+    type: convention
+    target: ".pi/skills/grill-with-docs/SKILL.md"
+    expect: "ALL THREE are true"
+    description: "ADR solo cuando: hard to reverse + surprising + real trade-off"
+
+  - id: grill-with-docs/update-inline
+    type: convention
+    target: ".pi/skills/grill-with-docs/SKILL.md"
+    expect: "Don't batch these up"
+    description: "Actualizar CONTEXT.md inline, no batchear terminos"

@@ -5,6 +5,6 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const script = join(__dirname, '..', '.opencode', 'skills', 'skill-sync', 'assets', 'sync.mjs');
+const script = join(__dirname, '..', '.pi', 'skills', 'skill-sync', 'assets', 'sync.mjs');
 const result = spawnSync('node', [script, ...process.argv.slice(2)], { stdio: 'inherit' });
 process.exit(result.status ?? 1);

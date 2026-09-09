@@ -1,0 +1,300 @@
+# Reglas verificables — Skill: rag-security
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+# CryptoDuels no implementa pipeline RAG propio.
+# MCP servers usan embeddings (code-review-graph) y FTS5 (engram), pero no RAG.
+# Todas las reglas son N/A para la implementacion actual.
+# Reglas CI-dependent: diferidas por decision de proyecto (no se crean GitHub Actions workflows).
+
+rules:
+  # Document Ingestion
+  - id: rag-security/G1
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "sanitize.*embedding"
+    description: "N/A: Sanitizar input antes de embedding (G1). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G2
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "dataClass.*confidential"
+    description: "N/A: Clasificar datos por sensibilidad antes de indexar (G2). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G3
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "validar.*fuente.*git.*SHA"
+    description: "N/A: Validar fuente de datos (G3). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G4
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "allowedRoles.*chunking"
+    description: "N/A: Chunking con metadata de acceso (G4). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  # Embedding Security
+  - id: rag-security/G5
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "hash.*embedding.*model"
+    description: "N/A: Verificar integridad del modelo de embedding (G5). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G6
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "embedding.*inversion"
+    description: "N/A: Proteger contra embedding inversion attacks (G6). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  # Vector Store Protection
+  - id: rag-security/G7
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "namespace.*multi-tenant.*vector"
+    description: "N/A: Separacion logica multi-tenant (G7). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G8
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "logging.*retrieval"
+    description: "N/A: Monitoreo y logging de retrieval (G8). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G9
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "anti-poisoning.*vector.*store"
+    description: "N/A: Anti-poisoning del vector store (G9). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  # Retrieval Security
+  - id: rag-security/G10
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "RAG.*Triad.*validation"
+    description: "N/A: RAG Triad validation (G10). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G11
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "segregar.*contenido.*externo"
+    description: "N/A: Segregar contenido externo (G11). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G12
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "rate.*limiting.*query.*vector"
+    description: "N/A: Rate limiting de queries vectoriales (G12). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  # Prompt Injection Defense
+  - id: rag-security/G13
+    type: n/a
+    target: ".opencode/**/*.md|.pi/skills/**/SKILL.md"
+    expect: "system.*prompt.*secret.*api.*key"
+    description: "N/A: Nunca incluir secrets en system prompt (G13). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G14
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "guardrails.*externos.*LLM"
+    description: "N/A: Guardrails externos al LLM (G14). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G15
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "delegar.*security.*controls.*LLM"
+    description: "N/A: No delegar security controls al LLM (G15). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  # Input Sanitization
+  - id: rag-security/G16
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "constrain.*model.*behavior"
+    description: "N/A: Constrain model behavior (G16). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G17
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "validar.*output.*format.*JSON.*schema"
+    description: "N/A: Validar output format (G17). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  # Output Validation
+  - id: rag-security/G18
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "zero-trust.*LLM.*output"
+    description: "N/A: Zero-trust en LLM output (G18). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G19
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "context-aware.*output.*encoding"
+    description: "N/A: Context-aware output encoding (G19). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G20
+    type: n/a
+    target: "apps/web/src/security/csp/*.ts"
+    expect: "CSP.*nonce.*LLM"
+    description: "N/A: CSP nonce-based para contenido generado por LLM (G20). CryptoDuels ya usa nonce-based CSP en proxy.ts."
+    severity: info
+
+  # Data Leakage Prevention
+  - id: rag-security/G21
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "redactar.*PII.*embedding"
+    description: "N/A: Detectar y redactar PII antes de embedding (G21). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G22
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "no.*embedding.*on-chain.*sensible"
+    description: "N/A: No embeddingar datos on-chain sensibles (G22). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G23
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "classificar.*datos.*codebase"
+    description: "N/A: Classificar datos del codebase (G23). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G24
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "no.*exponer.*system.*prompt.*reglas"
+    description: "N/A: No exponer system prompt ni reglas internas (G24). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  # Access Control
+  - id: rag-security/G25
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "permission-aware.*retrieval"
+    description: "N/A: Permission-aware retrieval (G25). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G26
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "least-privilege.*MCP.*tools"
+    description: "N/A: Least privilege para MCP tools (G26). CryptoDuels usa clientes MCP, no implementa RAG."
+    severity: info
+
+  # Model Security
+  - id: rag-security/G27
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "rate.*limiting.*LLM.*calls"
+    description: "N/A: Rate limiting de LLM calls (G27). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G28
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "token.*budget.*query"
+    description: "N/A: Token budget por query (G28). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G29
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "verificar.*output.*LLM.*execution"
+    description: "N/A: Verificar output del LLM antes de execution (G29). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  - id: rag-security/G30
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "human-in-the-loop.*alto.*riesgo"
+    description: "N/A: Human-in-the-loop para acciones de alto riesgo (G30). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  # Supply Chain
+  - id: rag-security/G31
+    type: n/a
+    target: "packages/shared/**/*.ts"
+    expect: "supply.*chain.*embedding.*model"
+    description: "N/A: Verificar supply chain de modelos y dependencias (G31). CryptoDuels no tiene pipeline RAG propio."
+    severity: info
+
+  # MCP-RAG Integration Security
+  - id: rag-security/G32
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "state.*handle.*hijacking.*MCP"
+    description: "N/A: State Handle Hijacking (G32). CryptoDuels usa clientes MCP, no implementa RAG."
+    severity: info
+
+  - id: rag-security/G33
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "token.*passthrough.*MCP"
+    description: "N/A: Token Passthrough (G33). CryptoDuels usa clientes MCP, no implementa RAG."
+    severity: info
+
+  - id: rag-security/G34
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "SSRF.*MCP.*URL"
+    description: "N/A: SSRF Prevention (G34). CryptoDuels usa clientes MCP, no implementa RAG."
+    severity: info
+
+  - id: rag-security/G35
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "OAuth.*URL.*validation.*MCP"
+    description: "N/A: OAuth URL Validation (G35). CryptoDuels usa clientes MCP, no implementa RAG."
+    severity: info
+
+  - id: rag-security/G36
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "stdio.*transport.*MCP.*sandbox"
+    description: "N/A: stdio Transport Security (G36). CryptoDuels usa clientes MCP, no implementa RAG."
+    severity: info
+
+  - id: rag-security/G37
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "confused.*deputy.*MCP"
+    description: "N/A: Confused Deputy prevention (G37). CryptoDuels usa clientes MCP, no implementa RAG."
+    severity: info
+
+  - id: rag-security/G38
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "mix-up.*attack.*MCP"
+    description: "N/A: Mix-Up Attack prevention (G38). CryptoDuels usa clientes MCP, no implementa RAG."
+    severity: info
+
+  - id: rag-security/G39
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "scope.*minimization.*MCP"
+    description: "N/A: Scope Minimization (G39). CryptoDuels usa clientes MCP, no implementa RAG."
+    severity: info
+
+  - id: rag-security/G40
+    type: n/a
+    target: ".opencode/**/*.json"
+    expect: "local.*MCP.*server.*compromise"
+    description: "N/A: Local MCP Server Compromise (G40). CryptoDuels no instala MCP servers localmente."
+    severity: info

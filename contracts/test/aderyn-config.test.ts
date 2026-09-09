@@ -2,7 +2,7 @@
  * Aderyn config validation test — ensures contracts/aderyn.toml exists
  * with correct structure for CryptoDuels.
  *
- * See: .opencode/skills/aderyn-analysis/SKILL.md
+ * See: .pi/skills/aderyn-analysis/SKILL.md
  */
 
 import assert from 'node:assert/strict';

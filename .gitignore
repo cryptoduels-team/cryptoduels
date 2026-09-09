@@ -117,5 +117,5 @@ pendiente-*.md
 .code-review-graph/
 
 # OpenCode skill-sync backup
-.opencode/skills/skill-sync/assets/.agents-backup.md
+.pi/skills/skill-sync/assets/.agents-backup.md
 .vercel
