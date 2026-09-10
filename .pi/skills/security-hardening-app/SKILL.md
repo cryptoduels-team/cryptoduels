@@ -37,7 +37,7 @@ metadata:
     ws: "8.21.3"
     zod: "4.5.4"
     owasp: "2025"
-  trusted_types: "Baseline 2026-02 (Firefox + Safari + Chrome + Edge)"
+    trusted_types: "Baseline 2026-02 (Firefox + Safari + Chrome + Edge)"
 
 ---
 
