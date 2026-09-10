@@ -13,9 +13,9 @@
 //   node update-skills.mjs --auto <skill>
 //   node update-skills.mjs --deep
 
-import { execFileSync, execSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 const BASE_DIR = join(process.cwd(), '.pi', 'skills');
 
@@ -82,7 +82,7 @@ function parseFrontmatter(content) {
     if (contMatch && currentKey) {
       const part = contMatch[1].replace(/^["']|["']$/g, '');
       if (typeof fields[currentKey] === 'string') {
-        fields[currentKey] += ' ' + part;
+        fields[currentKey] += ` ${part}`;
       } else if (Array.isArray(fields[currentKey]) && fields[currentKey].length === 0) {
         fields[currentKey] = part;
       }
@@ -101,8 +101,7 @@ function extractVersions(content) {
   // Match MAJOR.MINOR or MAJOR.MINOR.PATCH, with optional pre-release
   const re = /(?:v|[@#])?(\d+\.\d+(?:\.\d+)*(?:-[a-zA-Z0-9.]+)?)/g;
 
-  let m;
-  while ((m = re.exec(content)) !== null) {
+  for (const m of content.matchAll(re)) {
     const v = m[1];
     if (!seen.has(v) && /^\d+\.\d/.test(v)) {
       seen.add(v);
@@ -154,7 +153,7 @@ function detectVersionDrift(skillEntries, pkgDeps) {
         drift = true;
         const sw = semverWeight(partsA, partsB);
         weight += sw;
-        reasons.push(name + ': ' + ver + ' -> ' + pkgVersion);
+        reasons.push(`${name}: ${ver} -> ${pkgVersion}`);
       }
     }
   }
@@ -231,7 +230,7 @@ function detectTemporalDrift(skillPath) {
     if (!raw) return { daysAgo: 0, penalty: 0, fresh: true };
 
     const lastMod = new Date(raw);
-    if (isNaN(lastMod.getTime())) return { daysAgo: 0, penalty: 0, fresh: true };
+    if (Number.isNaN(lastMod.getTime())) return { daysAgo: 0, penalty: 0, fresh: true };
 
     const daysAgo = Math.floor((Date.now() - lastMod.getTime()) / 86400000);
     let penalty = 0;
@@ -349,19 +348,47 @@ function categorizeScore(score) {
 // ============================================================================
 // ============================================================================
 
+// Pipeline/procedure skills describe how to work, not what is true about the
+// stack, so they have no upstream to track and the drift scan must skip them.
+// The list is read from the canonical rule in the groups.yaml header instead of
+// being duplicated here: CI fails when that header and its machine-readable
+// counterpart (scripts/skills/validate-skills.mjs) diverge.
+const PIPELINE_FALLBACK = ['update-skills', 'skill-sync'];
+
+function readPipelineSkills() {
+  try {
+    const raw = readFileSync(join(BASE_DIR, 'update-skills', 'groups.yaml'), 'utf-8');
+    const match = raw.match(/PIPELINE\/PROCEDIMIENTO\s*\(([^)]*)\)/);
+    if (!match) return PIPELINE_FALLBACK;
+    const named = match[1]
+      .replace(/\s*#\s*/g, ' ')
+      .split(/,|\sy\sla\s/)
+      .map((s) => s.trim())
+      .filter((s) => /^[a-z0-9-]+$/.test(s));
+    const family = /familia ponytail/.test(raw)
+      ? ['ponytail', 'ponytail-audit', 'ponytail-debt', 'ponytail-help', 'ponytail-review']
+      : [];
+    const all = [...new Set([...named, ...family])];
+    return all.length ? all : PIPELINE_FALLBACK;
+  } catch {
+    return PIPELINE_FALLBACK;
+  }
+}
+
 async function scanAllSkills() {
   if (!existsSync(BASE_DIR)) {
-    console.error('ERROR: Skills directory not found at ' + BASE_DIR);
+    console.error(`ERROR: Skills directory not found at ${BASE_DIR}`);
     process.exit(1);
   }
+
+  const pipeline = new Set(readPipelineSkills());
 
   const dirs = readdirSync(BASE_DIR).filter((d) => {
     return (
       existsSync(join(BASE_DIR, d, 'SKILL.md')) &&
       !d.startsWith('_') &&
       !d.startsWith('.') &&
-      d !== 'update-skills' &&
-      d !== 'skill-sync'
+      !pipeline.has(d)
     );
   });
 
@@ -403,12 +430,12 @@ async function scanAllSkills() {
 
     if (info.versionDrift.drift) {
       for (const r of info.versionDrift.reasons) {
-        reasons.push('version drift: ' + r);
+        reasons.push(`version drift: ${r}`);
       }
     }
 
     if (info.contentDriftCount > 0) {
-      reasons.push(info.contentDriftCount + ' secciones volatiles');
+      reasons.push(`${info.contentDriftCount} secciones volatiles`);
     }
 
     results.push({
@@ -505,8 +532,8 @@ async function scanGroupSkills(groupName) {
   const skillNames = groups[groupName];
 
   if (!skillNames || skillNames.length === 0) {
-    console.error('ERROR: Group "' + groupName + '" not found in groups.yaml.');
-    console.error('Available groups: ' + Object.keys(groups).join(', '));
+    console.error(`ERROR: Group "${groupName}" not found in groups.yaml.`);
+    console.error(`Available groups: ${Object.keys(groups).join(', ')}`);
     process.exit(1);
   }
 
@@ -529,19 +556,19 @@ function showList() {
   }
 
   console.log('\n=== Grupos de Skills ===\n');
-  console.log('| Group' + ' '.repeat(40) + '| Count | Description');
-  console.log('|' + '='.repeat(47) + '|-------|-------------|');
+  console.log(`| Group${' '.repeat(40)}| Count | Description`);
+  console.log(`|${'='.repeat(47)}|-------|-------------|`);
 
   const sortedKeys = Object.keys(groups).sort();
   for (const name of sortedKeys) {
     const count = groups[name].length;
     const desc = '';
-    console.log('| ' + name + '.'.repeat(44 - name.length + desc.length) + '|  ' + count + '  |');
+    console.log(`| ${name}${'.'.repeat(44 - name.length + desc.length)}|  ${count}  |`);
   }
 
   const total = Object.values(groups).reduce((s, g) => s + g.length, 0);
   const unique = new Set(Object.values(groups).flat()).size;
-  console.log('\n  Total: ' + total + ' entries\n  Unique skills: ' + unique + '\n\n');
+  console.log(`\n  Total: ${total} entries\n  Unique skills: ${unique}\n\n`);
 }
 
 function showListGroup(groupName) {
@@ -549,20 +576,20 @@ function showListGroup(groupName) {
   const skills = groups[groupName];
 
   if (!skills || skills.length === 0) {
-    console.error('ERROR: Group "' + groupName + '" not found in groups.yaml.');
-    console.error('Available groups: ' + Object.keys(groups).join(', '));
+    console.error(`ERROR: Group "${groupName}" not found in groups.yaml.`);
+    console.error(`Available groups: ${Object.keys(groups).join(', ')}`);
     process.exit(1);
   }
 
-  console.log('\n=== Grupos de Skills: ' + groupName + ' ===\n');
-  console.log('| Skill' + ' '.repeat(40) + '| Count | Description');
-  console.log('|' + '='.repeat(47) + '|-------|-------------|');
+  console.log(`\n=== Grupos de Skills: ${groupName} ===\n`);
+  console.log(`| Skill${' '.repeat(40)}| Count | Description`);
+  console.log(`|${'='.repeat(47)}|-------|-------------|`);
 
   for (const name of skills.sort()) {
-    console.log('| ' + name + '.'.repeat(44 - name.length) + '|  1  |');
+    console.log(`| ${name}${'.'.repeat(44 - name.length)}|  1  |`);
   }
 
-  console.log('\n  Total: ' + skills.length + ' entries\n\n');
+  console.log(`\n  Total: ${skills.length} entries\n\n`);
 }
 
 // ============================================================================
@@ -594,16 +621,14 @@ function outputChecks(results) {
     const icons = { drift: '[!!]', aging: '[~]', fresh: '[??]' };
     const labels = { drift: 'Drift detected', aging: 'Aging', fresh: 'Fresh' };
 
-    console.log(
-      icons[r.status] + ' ' + r.name + ' -- ' + labels[r.status] + ' (score: ' + r.score + ')',
-    );
+    console.log(`${icons[r.status]} ${r.name} -- ${labels[r.status]} (score: ${r.score})`);
 
     if (r.reasons.length > 0) {
       for (const reason of r.reasons) {
-        console.log('  - ' + reason);
+        console.log(`  - ${reason}`);
       }
     } else {
-      console.log('  - ' + r.libType + ', sin version drift detectado');
+      console.log(`  - ${r.libType}, sin version drift detectado`);
     }
   }
 
@@ -614,8 +639,8 @@ function outputChecks(results) {
   const agingN = results.filter((r) => r.status === 'aging').length;
   const freshN = results.filter((r) => r.status === 'fresh').length;
 
-  console.log('[!!] ' + driftN + ' Drift | [~] ' + agingN + ' Aging | [??] ' + freshN + ' Fresh');
-  console.log('Total: ' + total);
+  console.log(`[!!] ${driftN} Drift | [~] ${agingN} Aging | [??] ${freshN} Fresh`);
+  console.log(`Total: ${total}`);
   console.log('───\n');
 }
 
@@ -625,73 +650,77 @@ function outputChecks(results) {
 function runAuto(skillName, deep) {
   const skillMd = join(BASE_DIR, skillName, 'SKILL.md');
   if (!existsSync(skillMd)) {
-    console.error('ERROR: Skill "' + skillName + '" not found.');
+    console.error(`ERROR: Skill "${skillName}" not found.`);
     return;
   }
 
   const content = crlf(readFileSync(skillMd, 'utf-8'));
-  const fm = parseFrontmatter(content);
+  const _fm = parseFrontmatter(content);
   const versions = extractVersions(content);
   const info = calculateDriftScore({ name: skillName, path: skillMd, content, versions });
 
   // Check if this skill has version drift
   const hasVersionDrift = info.versionDrift.drift;
-  const hasTemporalDrift = !info.temporal.fresh;
+  const _hasTemporalDrift = !info.temporal.fresh;
   const hasContentDrift = info.contentDriftCount > 0;
 
   if (!hasVersionDrift && info.temporal.fresh && info.contentDriftCount === 0) {
-    console.log('[ok] ' + skillName + ' -- al dia (score: ' + info.score + ')\n');
+    console.log(`[ok] ${skillName} -- al dia (score: ${info.score})\n`);
     return;
   }
 
-  console.log('[!!] ' + skillName + ' -- requiere actualizacion\n');
+  console.log(`[!!] ${skillName} -- requiere actualizacion\n`);
 
   // CRITICAL RULE: --auto does NOT modify frontmatter versions for skills
   // with only content drift (no version drift). Report "al dia" for versions.
   if (!hasVersionDrift) {
     console.log('  Versiones: al dia (sin version drift detectado)');
-    console.log('  Temporal: ' + (info.temporal.fresh ? 'fresco' : 'envejeciendo'));
+    console.log(`  Temporal: ${info.temporal.fresh ? 'fresco' : 'envejeciendo'}`);
     console.log(
       '  Contenido: ' +
-        (hasContentDrift ? info.contentDriftCount + ' secciones volatiles' : 'limpio'),
+        (hasContentDrift ? `${info.contentDriftCount} secciones volatiles` : 'limpio'),
     );
     console.log('  Nota: sin version drift -> no se modifican versiones de frontmatter\n');
     return;
   }
 
   // Has version drift -- show details
-  console.log('  Drift de versiones (peso: ' + info.versionDrift.weight + '):\n');
+  console.log(`  Drift de versiones (peso: ${info.versionDrift.weight}):\n`);
   for (const r of info.versionDrift.reasons) {
-    console.log('  - ' + r + '\n');
+    console.log(`  - ${r}\n`);
   }
 
-  console.log('  Tipo: ' + info.libType.type + ' (x' + info.libType.multipler + ')\n');
+  console.log(`  Tipo: ${info.libType.type} (x${info.libType.multipler})\n`);
 
   // Output investigation plan
   const c7Count = deep ? 3 : 1;
   const wsCount = deep ? 4 : 2;
 
-  console.log('  Plan de investigacion para ' + skillName + ':\n');
+  console.log(`  Plan de investigacion para ${skillName}:\n`);
   console.log('    FASE A -- DIAGNOSTICO: completado\n');
   console.log('    FASE B -- INVESTIGACION DELTA:\n');
   console.log('      1. API HTTP Context7: GET /api/v2/libs/search (resolver libraryId)');
-  console.log('      2. API HTTP Context7: GET /api/v2/context x' + c7Count + ' (deltas, Bearer CONTEXT7_API_KEY)');
+  console.log(
+    '      2. API HTTP Context7: GET /api/v2/context x' +
+      c7Count +
+      ' (deltas, Bearer CONTEXT7_API_KEY)',
+  );
   const wsQueries = [
     'site:github.com releases',
     'CHANGELOG.md',
     'deprecations',
     'breaking changes migration',
   ];
-  console.log('      3. WebSearch x' + wsCount + ':\n');
+  console.log(`      3. WebSearch x${wsCount}:\n`);
   for (let i = 0; i < wsCount; i++) {
-    console.log('         -> "' + wsQueries[i] + '"\n');
+    console.log(`         -> "${wsQueries[i]}"\n`);
   }
   console.log('    FASE C -- MERGE:\n');
   console.log('      5. Merge incremental (preservar estructura)\n');
   console.log('      6. Sincronizar rules.yaml si existe\n');
   console.log('      7. Quality gate: < 800 lineas post-merge\n');
   console.log('      8. syncAgentsMd\n\n');
-  console.log('  Score: ' + info.score + '/100\n');
+  console.log(`  Score: ${info.score}/100\n`);
 }
 
 // ============================================================================
@@ -699,7 +728,7 @@ function runAuto(skillName, deep) {
 
 async function main() {
   const args = process.argv.slice(2);
-  let checkOnly = false;
+  let _checkOnly = false;
   let list = false;
   let autoTarget = null;
   let groupTarget = null;
@@ -710,7 +739,7 @@ async function main() {
     const arg = args[i];
 
     if (arg === '--check-only') {
-      checkOnly = true;
+      _checkOnly = true;
       if (args[i + 1] && !args[i + 1].startsWith('-')) {
         filter = args[++i];
       }
@@ -786,7 +815,7 @@ async function main() {
     // directory (what groups.yaml and --group use).
     results = results.filter((r) => r.name === filter || r.dir === filter || r.scope === filter);
     if (results.length === 0) {
-      console.error('ERROR: No skill found matching "' + filter + '"');
+      console.error(`ERROR: No skill found matching "${filter}"`);
       console.error('Run with --list to see groups');
       process.exit(1);
     }
