@@ -2,32 +2,26 @@
 # Mantenido a mano: ningun script regenera este archivo (el audit de skill-sync solo
 # lo lee para reportar huerfanas y fantasmas; update-skills lo lee para filtrar por
 # grupo). Al crear una skill nueva, anadirla aqui al grupo que corresponda.
+# Los nombres son DIRECTORIOS de .pi/skills/, no el campo name del frontmatter:
+# una skill puede llamarse apple-experience-design y vivir en apple-experience/.
 
 groups:
   frontend:
     description: "UI, framework, CSS, componentes"
     skills:
-
-  web3:
-    description: "Wallet, on-chain frontend, USDC flows"
-    skills:
       - accessibility
       - agentation
       - agentation-self-driving
-      - apple-experience-design
+      - apple-experience
+      - brutalist-skill
       - core-web-vitals
-      - design-taste-frontend
       - framer-motion-game-animations
-      - frontend-web3
-      - game-result-verification
       - gsap-core
       - gsap-performance
       - gsap-plugins
       - gsap-react
       - gsap-scrolltrigger
       - gsap-utils
-      - high-end-visual-design
-      - industrial-brutalist-ui
       - landing-page-patterns
       - next-best-practices
       - next-cache-components
@@ -39,27 +33,35 @@ groups:
       - qa-visual
       - react-component-testing
       - react-doctor
-      - redesign-existing-projects
-      - rns-integration
-      - ronin-waypoint-integration
+      - redesign-skill
       - shadcn-ui
       - sileo-toast-notifications
-      - siwe-authentication
+      - soft-skill
       - tailwind-v4-shadcn
       - tanstack-query
       - tanstack-table
-      - usdc-erc20-approval-flows
+      - taste-skill
       - vercel-composition-patterns
       - vercel-react-best-practices
       - web-design-guidelines
+
+  web3:
+    description: "Wallet, on-chain frontend, USDC flows"
+    skills:
+      - frontend-web3
+      - game-result-verification
+      - rns-integration
+      - ronin-waypoint-integration
+      - siwe-authentication
+      - usdc-erc20-approval-flows
       - websocket-client-react
+
   blockchain:
     description: "Smart contracts, deploy, audit"
     skills:
-
       - aderyn-analysis
       - contract-invariant-testing
-      - contract-security
+      - defi-security
       - deploy-ronin
       - foundry-fuzz-testing
       - gnosis-safe-multisig
@@ -68,10 +70,10 @@ groups:
       - solidity-testing
       - subgraph-indexing
       - uups-proxy-patterns
+
   backend:
     description: "Worker Node.js, WebSocket, matchmaking, Redis"
     skills:
-
       - concurrency-patterns
       - dependency-injection-node
       - duel-state-recovery
@@ -85,10 +87,10 @@ groups:
       - saga-orchestration
       - vitest-worker-testing
       - ws-protocol
+
   testing:
     description: "Unit, integration, E2E, fuzz, BDD"
     skills:
-
       - agent-browser
       - bdd-gherkin
       - contract-invariant-testing
@@ -102,6 +104,7 @@ groups:
       - test-driven-development
       - testing-patterns
       - vitest-worker-testing
+
   security:
     description: "Seguridad full-stack: contratos, app, audit, AI/agent security"
     skills:
@@ -109,7 +112,7 @@ groups:
       - blockchain-game-security
       - bountyforge
       - compliance-check
-      - contract-security
+      - defi-security
       - mcp-security
       - rag-security
       - security-hardening-app
@@ -118,6 +121,7 @@ groups:
       - threat-model
       - vulnerability-scanner
       - ws-security-testing
+
   devops:
     description: "CI/CD, deploy, monitoring, observabilidad"
     skills:
@@ -134,27 +138,28 @@ groups:
       - secrets-management
       - sentry
       - turborepo-monorepo
+
   design:
     description: "UI/UX, accesibilidad, SEO, landing"
     skills:
-
       - accessibility
-      - apple-experience-design
-      - design-taste-frontend
-      - high-end-visual-design
-      - industrial-brutalist-ui
+      - apple-experience
+      - brutalist-skill
       - landing-page-patterns
-      - redesign-existing-projects
+      - redesign-skill
       - seo
+      - soft-skill
+      - taste-skill
       - web-design-guidelines
+
   games:
     description: "Juegos CryptoDuels, animaciones, anti-cheat"
     skills:
-
       - add-game
       - chess-anti-cheat
       - commit-reveal-games
       - framer-motion-game-animations
+
   patterns:
     description: "Patrones transversales de arquitectura y codigo"
     skills:
@@ -169,20 +174,33 @@ groups:
       - idempotency-patterns
       - logging-best-practices
       - money-decimal-handling
+      - ponytail
+      - ponytail-audit
+      - ponytail-debt
+      - ponytail-help
+      - ponytail-review
       - state-machine-patterns
       - systematic-debugging
       - typescript-advanced-types
       - typescript-expert
       - verification-before-completion
       - zod-4
+
   tooling:
     description: "Tooling y proceso para agentes: exploracion de codigo, skills, ADRs, reviews"
     skills:
-
+      - enforce-skills
       - enterprise-review
       - evaluate-dependency
       - grill-with-docs
+      - learn
+      - output-skill
+      - ship
+      - skill-creator
+      - skill-sync
+      - sprint-journal
       - sync-project-docs
       - tgrep-exploration
+      - update-skills
       - verify-skills
       - write-adr
