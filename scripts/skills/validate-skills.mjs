@@ -34,7 +34,12 @@ const RULE_TYPES = new Set([
  * visible instead of quietly normalised.
  */
 export const LEGACY_TYPES = new Map([
-  ['n/a', 83],
+  // 83 -> 89 on 2026-09-10: the 2026-09-08 skills-refresh port brought six MCP
+  // extension rules (mcp-security/MCP-X1..X6). Each is "N/A: CryptoDuels does not
+  // implement MCP servers", which is exactly what the 83 existing n/a rules say, so
+  // the category is right and the number had to move. Defining "n/a" in the
+  // verify-skills spec would retire this entry instead of tracking it.
+  ['n/a', 89],
   ['note', 7],
   ['discovery', 5],
 ]);
