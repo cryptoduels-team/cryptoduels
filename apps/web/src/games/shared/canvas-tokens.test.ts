@@ -15,7 +15,9 @@ import { getCanvasTokens } from '@/games/shared/canvas-tokens';
 const cssVars: Record<string, string> = {};
 
 beforeEach(() => {
-  Object.keys(cssVars).forEach((k) => delete cssVars[k]);
+  Object.keys(cssVars).forEach((k) => {
+    delete cssVars[k];
+  });
   vi.spyOn(window, 'getComputedStyle').mockImplementation(
     () =>
       ({

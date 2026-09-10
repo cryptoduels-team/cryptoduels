@@ -119,6 +119,7 @@ Given(/un health server en cualquier estado$/, async function (this: BDDWorld) {
  * Given la variable METRICS_TOKEN no esta configurada
  */
 Given(/la variable METRICS_TOKEN no esta configurada$/, () => {
+  // biome-ignore lint/suspicious/noUndeclaredEnvVars: fixture for GET /metricsz bearer gate — the value is set per scenario, never read from the environment
   delete process.env.METRICS_TOKEN;
 });
 
@@ -133,6 +134,7 @@ Given(/la variable METRICS_TOKEN esta configurada como "([^"]*)"$/, (_token: str
 });
 
 After(() => {
+  // biome-ignore lint/suspicious/noUndeclaredEnvVars: fixture for GET /metricsz bearer gate — this only restores the pre-scenario absence of the token
   delete process.env.METRICS_TOKEN;
 });
 
@@ -210,6 +212,7 @@ When(/se hace una peticion GET \/metricsz con bearer invalido$/, function (this:
  * When se hace una peticion GET /metricsz autenticada
  */
 When(/se hace una peticion GET \/metricsz autenticada$/, function (this: BDDWorld) {
+  // biome-ignore lint/suspicious/noUndeclaredEnvVars: exercises the GET /metricsz bearer gate, which reads the token set by the matching Given step inside this scenario
   const token = process.env.METRICS_TOKEN ?? '';
   return _requestMetrics.call(this, `Bearer ${token}`);
 });

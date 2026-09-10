@@ -139,7 +139,7 @@ export async function processConsumerSeedEvent(
 ): Promise<void> {
   if (process.env.SEED_COURIER_ENABLED !== 'true') return;
 
-  const { store, nonceQueue, cfg } = deps;
+  const { store } = deps;
 
   if (await store.isEventProcessed(event.txHash, event.logIndex)) return;
 
@@ -167,7 +167,12 @@ async function deliverFromPool(deps: SeedCourierDeps): Promise<void> {
     const pendingDuels = await store.getPendingDuels();
     if (pendingDuels.length === 0) break;
 
-    const seed = seedPool.shift()!;
+    const seed = seedPool.shift();
+    if (seed === undefined) {
+      // Invariant: the loop condition guarantees a non-empty pool. Fail loudly
+      // instead of asserting — a silent skip would leave the duel pending forever.
+      throw new Error('seed-courier: seedPool drained while delivering');
+    }
 
     const duel = pendingDuels[0];
 

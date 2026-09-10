@@ -34,7 +34,6 @@ describe('query-client — DEFAULT_QUERY_OPTIONS', () => {
 describe('query-client — getQueryClient', () => {
   it('QC.2 — server context (window=undefined) returns a fresh client per call', async () => {
     // Remove window to simulate Node/SSR context
-    // biome-ignore lint/performance/noDelete: needed to switch to server path
     delete (global as { window?: unknown }).window;
 
     const { getQueryClient } = await import('./query-client.js');

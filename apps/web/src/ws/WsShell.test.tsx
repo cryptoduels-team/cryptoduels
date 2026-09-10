@@ -32,7 +32,6 @@ vi.mock('next/dynamic', () => ({
         resolved = c;
       })
       .catch((err) => {
-        // biome-ignore lint/suspicious/noConsole: test infra diagnostic.
         console.error('[next/dynamic test stub] loader rejected:', err);
         throw err;
       });

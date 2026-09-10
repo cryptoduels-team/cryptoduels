@@ -87,7 +87,9 @@ describe('EventProcessor', () => {
         (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:resolving',
       );
       expect(resolvingCall).toBeDefined();
-      expect((resolvingCall?.[1] as { payload: { duelId: string } }).payload.duelId).toBe('1');
+      expect(
+        (resolvingCall?.[1] as { payload: { duelId: string } } | undefined)?.payload.duelId,
+      ).toBe('1');
     });
 
     it('P.4 — tracks VRF request hash when available on-chain', async () => {
@@ -128,7 +130,7 @@ describe('EventProcessor', () => {
         (c: unknown[]) =>
           c[0] === PLAYER1.toLowerCase() && (c[1] as { type?: string })?.type === 'match:found',
       );
-      expect((p1Call?.[1] as { payload: Record<string, unknown> }).payload).toEqual(
+      expect((p1Call?.[1] as { payload: Record<string, unknown> } | undefined)?.payload).toEqual(
         expect.objectContaining({
           duelId: '42',
           opponent: PLAYER2.toLowerCase(),
@@ -142,7 +144,7 @@ describe('EventProcessor', () => {
         (c: unknown[]) =>
           c[0] === PLAYER2.toLowerCase() && (c[1] as { type?: string })?.type === 'match:found',
       );
-      expect((p2Call?.[1] as { payload: { opponent: string } }).payload.opponent).toBe(
+      expect((p2Call?.[1] as { payload: { opponent: string } } | undefined)?.payload.opponent).toBe(
         PLAYER1.toLowerCase(),
       );
     });
@@ -229,7 +231,9 @@ describe('EventProcessor', () => {
       const resolvedCall = calls.find(
         (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:resolved',
       );
-      expect((resolvedCall?.[1] as { payload: Record<string, unknown> }).payload).toEqual(
+      expect(
+        (resolvedCall?.[1] as { payload: Record<string, unknown> } | undefined)?.payload,
+      ).toEqual(
         expect.objectContaining({
           duelId: '1',
           winner: PLAYER1.toLowerCase(),

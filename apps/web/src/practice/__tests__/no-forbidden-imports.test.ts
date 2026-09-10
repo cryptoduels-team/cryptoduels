@@ -74,7 +74,7 @@ const FORBIDDEN_IMPORT_PATTERNS: Array<{ module: string; pattern: RegExp }> =
  * Returns an array of description strings (one per violation found).
  * Skips pure comment lines.
  */
-export function detectForbiddenImports(source: string, label = '<source>'): string[] {
+function detectForbiddenImports(source: string, label = '<source>'): string[] {
   const violations: string[] = [];
   const lines = source.split('\n');
   lines.forEach((line, idx) => {

@@ -139,7 +139,6 @@ describe('Bot Matchmaking — edge cases', () => {
       // when a human-human match happens, but the bot match path in bot.ts
       // does NOT replicate this behavior.
 
-      const { cancelQueueTimeout: realCancelQueueTimeout } = await import('./queue-timeout.js');
       const _cancelSpy = vi.fn();
 
       // We need to verify that after bot matches, cancelQueueTimeout is called

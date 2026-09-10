@@ -38,8 +38,8 @@ function parsePayloadSpec(spec: string): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   // Match key: value pairs — key is identifier, value is quoted string, boolean, number, or identifier
   const pairRegex = /(\w+)\s*:\s*(?:"([^"]*)"|'([^']*)'|true|false|\d+|\w+)/g;
-  let match;
-  while ((match = pairRegex.exec(inner)) !== null) {
+  let match: RegExpExecArray | null = pairRegex.exec(inner);
+  while (match !== null) {
     const [, key, quotedStr, singleStr, rawVal] = match;
     if (quotedStr !== undefined) {
       result[key] = quotedStr;
@@ -51,6 +51,7 @@ function parsePayloadSpec(spec: string): Record<string, unknown> {
       const num = Number(rawVal);
       result[key] = Number.isNaN(num) ? rawVal : num;
     }
+    match = pairRegex.exec(inner);
   }
   return result;
 }

@@ -80,6 +80,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script
           type="speculationrules"
           nonce={nonce}
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: static JSON.stringify of an inline literal, nonce-tagged, no user input reaches __html
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               prefetch: [
@@ -120,6 +121,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script
           type="application/ld+json"
           nonce={nonce}
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: schema.org JSON-LD from static literals, nonce-tagged, no user input reaches __html
           dangerouslySetInnerHTML={{
             __html: JSON.stringify([organizationSchema(), websiteSchema()]),
           }}

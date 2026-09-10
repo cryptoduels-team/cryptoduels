@@ -44,7 +44,7 @@ export class Leaderboard {
     const result: Array<{ address: string; score: number }> = [];
     for (let i = 0; i < raw.length; i += 2) {
       result.push({
-        address: raw[i]!,
+        address: raw[i],
         score: Number(raw[i + 1]),
       });
     }

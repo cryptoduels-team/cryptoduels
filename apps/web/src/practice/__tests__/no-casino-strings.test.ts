@@ -52,7 +52,7 @@ const FORBIDDEN_STRINGS: string[] = [
  * Skips pure comment lines.
  * Returns an array of description strings (one per violation found).
  */
-export function detectCasinoStrings(source: string, label = '<source>'): string[] {
+function detectCasinoStrings(source: string, label = '<source>'): string[] {
   const violations: string[] = [];
   const lines = source.split('\n');
 

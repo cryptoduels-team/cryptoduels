@@ -133,7 +133,6 @@ export function useDuelResultVerification(
   });
 
   // Transition verified → finalized when safeBlock passes event blockNumber
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only safeBlock triggers finality check
   useEffect(() => {
     if (state.kind !== 'verified' || !safeBlock) return;
     if (state.blockNumber > 0n && state.blockNumber <= safeBlock) {
@@ -150,7 +149,6 @@ export function useDuelResultVerification(
   //   Tampering is harmless — on-chain DuelResolved event is the authoritative
   //   source of truth (defense-in-depth). sessionStorage chosen over localStorage
   //   for automatic cleanup on tab close.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only state/duelId/wsWinner trigger persist
   useEffect(() => {
     if (!duelId) return;
     if (state.kind === 'pending') return;
@@ -170,7 +168,6 @@ export function useDuelResultVerification(
   }, [state, duelId, wsWinner]);
 
   // Restore from sessionStorage on mount (tab-close recovery)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only duelId triggers restore
   useEffect(() => {
     if (!duelId) return;
     const saved = sessionStorage.getItem(storageKey(duelId));

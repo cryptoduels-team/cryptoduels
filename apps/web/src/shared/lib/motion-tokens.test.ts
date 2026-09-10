@@ -14,7 +14,9 @@ describe('motionTokens', () => {
     it('each easing curve is a 4-tuple (cubic-bezier)', () => {
       for (const curve of Object.values(motionTokens.easing)) {
         expect(curve).toHaveLength(4);
-        curve.forEach((v) => expect(typeof v).toBe('number'));
+        curve.forEach((v) => {
+          expect(typeof v).toBe('number');
+        });
       }
     });
   });

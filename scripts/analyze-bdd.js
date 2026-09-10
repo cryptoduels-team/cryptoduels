@@ -30,7 +30,9 @@ const unique = undefinedPatterns.filter((p) => {
   seen.add(p);
   return true;
 });
-unique.forEach((p) => console.log(p));
+unique.forEach((p) => {
+  console.log(p);
+});
 
 // Failed scenarios list
 console.log('\n--- FAILED SCENARIOS ---');

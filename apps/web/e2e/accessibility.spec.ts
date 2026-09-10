@@ -9,7 +9,9 @@ import { expect, test } from '@playwright/test';
  */
 async function stripDevTooling(page: import('@playwright/test').Page): Promise<void> {
   await page.evaluate(() => {
-    document.querySelectorAll('.tsqd-parent-container').forEach((el) => el.remove());
+    document.querySelectorAll('.tsqd-parent-container').forEach((el) => {
+      el.remove();
+    });
   });
 }
 

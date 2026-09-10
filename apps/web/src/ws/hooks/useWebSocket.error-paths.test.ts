@@ -362,7 +362,7 @@ describe('useWebSocket — error/edge paths', () => {
       const onMessage = vi.fn(() => {
         throw consumerError;
       });
-      const { result } = renderWsHook({ onMessage });
+      renderWsHook({ onMessage });
 
       const ws = MockWebSocket.lastInstance();
       await act(async () => {

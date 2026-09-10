@@ -36,11 +36,7 @@ const { instances, loggerMock } = vi.hoisted(() => {
 
 vi.mock('ioredis', () => {
   return {
-    Redis: vi.fn().mockImplementation(function (
-      this: FakeRedis,
-      url: string,
-      options: any,
-    ) {
+    Redis: vi.fn().mockImplementation(function (this: FakeRedis, url: string, options: any) {
       const _FakeRedisCtor = instances.constructor as new (u: string, o: unknown) => FakeRedis;
       // Use the FakeRedis class via the shared hoisted instances array
       const inst = Object.create(null) as FakeRedis;

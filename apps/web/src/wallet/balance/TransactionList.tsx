@@ -129,6 +129,7 @@ export function TransactionList({ transactions, className }: TransactionListProp
                       // a plain <div> is a generic container whose accessible name is
                       // ignored by browsers. The <li> parent already provides list
                       // semantics, so role="group" adds labelling without duplication.
+                      // biome-ignore lint/a11y/useSemanticElements: a <fieldset> per <li> is form semantics with no form; `role="group"` only exposes the aria-label (see rationale above, TL.7 asserts the DIV tag)
                       <div
                         role="group"
                         className="flex w-full items-center gap-3 px-5 py-4"

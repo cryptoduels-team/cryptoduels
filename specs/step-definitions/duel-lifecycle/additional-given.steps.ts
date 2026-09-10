@@ -157,7 +157,7 @@ Given(
 
 Given(/^el VRF seed fue consumido on-chain$/, function (this: BDDWorld) {
   const scenario = this.state.scenario;
-  const { duelState } = requireCapa1.call(this);
+  requireCapa1.call(this);
   const duel = this.state.duel;
   if (duel) {
     scenario?.setDuelStatus(duel.duelId, 'ACTIVE');

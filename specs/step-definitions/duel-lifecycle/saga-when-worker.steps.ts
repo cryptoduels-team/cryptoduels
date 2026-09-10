@@ -126,7 +126,7 @@ When(/^la RPC de Ronin falla y no devuelve el evento$/, function (this: BDDWorld
 });
 
 When(/^"([^"]*)" envía "accept-cancel" por WS$/, function (this: BDDWorld, _pid: string) {
-  const { scenario, duelState } = requireCapa1.call(this);
+  const { scenario } = requireCapa1.call(this);
 
   if (this.state.duel) {
     scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
@@ -138,7 +138,7 @@ When(/^"([^"]*)" envía "accept-cancel" por WS$/, function (this: BDDWorld, _pid
  * "ambos jugadores envían "accept-cancel" por WS"
  */
 When(/^ambos jugadores envían "([^"]*)" por WS$/, function (this: BDDWorld, _msg: string) {
-  const { scenario, duelState } = requireCapa1.call(this);
+  const { scenario } = requireCapa1.call(this);
 
   if (this.state.duel) {
     scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
@@ -147,7 +147,7 @@ When(/^ambos jugadores envían "([^"]*)" por WS$/, function (this: BDDWorld, _ms
 });
 
 When(/^"([^"]*)" envía "cancel-duel" por WS$/, function (this: BDDWorld, pid: string) {
-  const { scenario, duelState } = requireCapa1.call(this);
+  const { scenario } = requireCapa1.call(this);
 
   if (!this.state.duel) {
     throw new Error('Cannot cancel duel without active duel');
@@ -192,7 +192,7 @@ When(/^"([^"]*)" intenta cancelar el duelo$/, function (this: BDDWorld, _pid: st
 });
 
 When(/^el timeout de disconnect expira \((\d+)s\)$/, function (this: BDDWorld, _seconds: number) {
-  const { scenario, duelState } = requireCapa1.call(this);
+  const { scenario } = requireCapa1.call(this);
 
   if (this.state.duel) {
     scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
@@ -201,7 +201,7 @@ When(/^el timeout de disconnect expira \((\d+)s\)$/, function (this: BDDWorld, _
 });
 
 When(/^el on-chain event listener procesa DuelResolved$/, function (this: BDDWorld) {
-  const { scenario, duelState } = requireCapa1.call(this);
+  const { scenario } = requireCapa1.call(this);
 
   if (this.state.duel) {
     scenario?.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
@@ -213,7 +213,7 @@ When(/^el on-chain event listener procesa DuelResolved$/, function (this: BDDWor
 });
 
 When(/^el on-chain event listener procesa DuelCancelled$/, function (this: BDDWorld) {
-  const { scenario, duelState } = requireCapa1.call(this);
+  const { scenario } = requireCapa1.call(this);
 
   if (this.state.duel) {
     scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
@@ -320,7 +320,7 @@ When(/^el sistema detecta stuck duel \(24h > max-duel-duration\)$/, function (th
 });
 
 When(/^el duelo se cancela por timeout$/, function (this: BDDWorld) {
-  const { scenario, duelState } = requireCapa1.call(this);
+  const { scenario } = requireCapa1.call(this);
 
   if (this.state.duel) {
     scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');

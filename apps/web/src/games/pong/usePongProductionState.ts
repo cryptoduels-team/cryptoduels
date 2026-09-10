@@ -86,7 +86,6 @@ export function usePongProductionState({
 
   usePongRafLoop({ canvasRef, stateRef, enabled: hasGameStart });
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: onGameOver excluded — handled via onGameOverRef (ref-mirror).
   useEffect(() => {
     const listener: WsMessageListener = (msg: ServerMessage) => {
       if (msg.type === 'pong:game_start') {

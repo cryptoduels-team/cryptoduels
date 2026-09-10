@@ -92,23 +92,21 @@ describe('handleJoinQueue — on-chain inDuel recovery (rebuild)', () => {
       publicClient: {
         readContract: vi
           .fn()
-          .mockImplementation(
-            ({ functionName, args }: { functionName: string; args?: unknown[] }) => {
-              if (functionName === 'inDuel') {
-                return Promise.resolve(true); // on-chain: player IS in a duel
-              }
-              if (functionName === 'balances') {
-                return Promise.resolve(100_000_000n);
-              }
-              if (functionName === 'lastActiveDuelId') {
-                return Promise.resolve(BigInt(5));
-              }
-              if (functionName === 'duels') {
-                return Promise.resolve(mockDuelTuple());
-              }
-              return Promise.resolve(0n);
-            },
-          ),
+          .mockImplementation(({ functionName }: { functionName: string; args?: unknown[] }) => {
+            if (functionName === 'inDuel') {
+              return Promise.resolve(true); // on-chain: player IS in a duel
+            }
+            if (functionName === 'balances') {
+              return Promise.resolve(100_000_000n);
+            }
+            if (functionName === 'lastActiveDuelId') {
+              return Promise.resolve(BigInt(5));
+            }
+            if (functionName === 'duels') {
+              return Promise.resolve(mockDuelTuple());
+            }
+            return Promise.resolve(0n);
+          }),
       } as unknown as HandlerDeps['publicClient'],
     });
 

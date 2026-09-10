@@ -173,7 +173,11 @@ describe('DuelLogVerifier · property-based invariants', () => {
     // Branch 1: partial-decode — some args fields missing
     fc.assert(
       fc.property(arbIncompleteLog, arbAddress, (log, wsWinner) => {
-        const outcome = extractAndVerifyDuelLog([log], log.args?.duelId!, wsWinner);
+        // arbIncompleteLog always defines args.duelId, so the fallback never fires
+        // at runtime — it only satisfies the bigint parameter type. The
+        // missing-args shape is covered by branch 2 below.
+        const watchedDuelId = log.args?.duelId ?? 0n;
+        const outcome = extractAndVerifyDuelLog([log], watchedDuelId, wsWinner);
         expect(outcome).toBeNull();
       }),
       { numRuns: 25 },

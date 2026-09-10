@@ -13,7 +13,7 @@
  * NoInfer wrapper — TS 5.4+ native.
  * If the runtime TS version doesn't export it, we alias to the identity.
  */
-export type NoInfer<T> = [T][T extends any ? never : 0] extends [never] ? T : T;
+export type NoInfer<T> = [T][T extends unknown ? never : 0] extends [never] ? T : T;
 
 /**
  * Return `value` if defined, otherwise `fallback`.

@@ -278,7 +278,8 @@ export async function main(): Promise<void> {
     const reauthTimer = setInterval(async () => {
       if (!ws.authenticated) return;
       try {
-        const session = sessions.get(ws.address!);
+        const address = ws.address;
+        const session = address === undefined ? undefined : sessions.get(address);
         if (!session) {
           ws.close(4001, 'Session expired');
           return;

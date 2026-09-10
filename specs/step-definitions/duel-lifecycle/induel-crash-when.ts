@@ -30,7 +30,7 @@ function requireCapa1(world: BDDWorld) {
 // ── When steps ─────────────────────────────────────────────────────────────
 
 When(/^el worker crash \(proceso muere\)$/, function (this: BDDWorld) {
-  const { duelState, sessionManager } = requireCapa1(this);
+  const { sessionManager } = requireCapa1(this);
 
   // Simulate a crash by clearing in-memory session state only.
   // TestableDuelState is left intact to represent on-chain persistence:
