@@ -14,8 +14,8 @@
  */
 
 import type { Redis } from 'ioredis';
-import { logger } from '../logger.js';
 import type { PlayerMutex } from '../infra/player-mutex.js';
+import { logger } from '../logger.js';
 
 const VRF_PENDING_PREFIX = 'vrf:pending:';
 
@@ -41,9 +41,7 @@ export async function processVrfCallback(
   }
 
   // Extract both player addresses from the stored value (format: addr1|addr2).
-  const [player1, player2] = vrfPending.split('|').map(
-    (a) => a.toLowerCase() as `0x${string}`,
-  );
+  const [player1, player2] = vrfPending.split('|').map((a) => a.toLowerCase() as `0x${string}`);
 
   // Sort addresses for consistent lock ordering (deadlock prevention).
   const [lockA, lockB] = player1 < player2 ? [player1, player2] : [player2, player1];

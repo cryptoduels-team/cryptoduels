@@ -64,11 +64,14 @@ export const SWEEP_TIMEOUT_MS = 30_000;
 // ── WeakMap for CB state ────────────────────────────────────────────
 
 const cbStateMap = new WeakMap<object, Ref.Ref<ListenerCBState>>();
-const cbOptionsMap = new WeakMap<Ref.Ref<ListenerCBState>, {
-  failureThreshold: number;
-  resetTimeoutMs: number;
-  halfOpenMax: number;
-}>();
+const cbOptionsMap = new WeakMap<
+  Ref.Ref<ListenerCBState>,
+  {
+    failureThreshold: number;
+    resetTimeoutMs: number;
+    halfOpenMax: number;
+  }
+>();
 
 // ── Retry schedule ──────────────────────────────────────────────────
 
@@ -104,9 +107,7 @@ export function withTimeout<T>(
         err !== null &&
         (err as { _tag?: unknown })._tag === 'TimeoutError'
       ) {
-        return Effect.fail(
-          new ListenerTimeoutError({ operation: operationName, timeoutMs }),
-        );
+        return Effect.fail(new ListenerTimeoutError({ operation: operationName, timeoutMs }));
       }
       return Effect.failCause(cause);
     }),
@@ -134,11 +135,19 @@ function incrementFailureAndMaybeOpen(
   Effect.runSync(
     Ref.update(ref, (s) => {
       if (s.state === 'HALF_OPEN') {
-        return { state: 'OPEN' as CircuitState, failureCount: 0, nextAttemptAt: Date.now() + resetTimeoutMs };
+        return {
+          state: 'OPEN' as CircuitState,
+          failureCount: 0,
+          nextAttemptAt: Date.now() + resetTimeoutMs,
+        };
       }
       const newFailures = s.failureCount + 1;
       if (s.state === 'CLOSED' && newFailures >= threshold) {
-        return { state: 'OPEN' as CircuitState, failureCount: 0, nextAttemptAt: Date.now() + resetTimeoutMs };
+        return {
+          state: 'OPEN' as CircuitState,
+          failureCount: 0,
+          nextAttemptAt: Date.now() + resetTimeoutMs,
+        };
       }
       return { ...s, failureCount: newFailures };
     }),
@@ -208,9 +217,7 @@ export function checkListenerCB(
   return Effect.void;
 }
 
-export function getListenerCircuitState(
-  ref: Ref.Ref<ListenerCBState>,
-): ListenerCBState {
+export function getListenerCircuitState(ref: Ref.Ref<ListenerCBState>): ListenerCBState {
   autoTransitionHalfOpen(ref);
   return Effect.runSync(Ref.get(ref));
 }
@@ -225,9 +232,7 @@ export async function advanceCheckpointAtomic(
   ref: Ref.Ref<bigint>,
   newBlock: bigint,
 ): Promise<void> {
-  await Effect.runPromise(
-    Ref.update(ref, (current) => (newBlock > current ? newBlock : current)),
-  );
+  await Effect.runPromise(Ref.update(ref, (current) => (newBlock > current ? newBlock : current)));
 }
 
 export function getCheckpoint(ref: Ref.Ref<bigint>): bigint {
@@ -240,22 +245,21 @@ export function eventKey(log: Log): string {
   return `${log.transactionHash}:${log.logIndex}`;
 }
 
-export function deduplicateEvent(
-  seenRef: Ref.Ref<ReadonlySet<string>>,
-  key: string,
-): boolean {
+export function deduplicateEvent(seenRef: Ref.Ref<ReadonlySet<string>>, key: string): boolean {
   const seen = Effect.runSync(Ref.get(seenRef));
   if (seen.has(key)) return false;
-  Effect.runSync(Ref.update(seenRef, (s) => { (s as Set<string>).add(key); return s; }));
+  Effect.runSync(
+    Ref.update(seenRef, (s) => {
+      (s as Set<string>).add(key);
+      return s;
+    }),
+  );
   return true;
 }
 
 // ── Reorg handling ──────────────────────────────────────────────────
 
-export function handleRemovedLogs(
-  logs: Log[],
-  currentCheckpoint: bigint,
-): bigint {
+export function handleRemovedLogs(logs: Log[], currentCheckpoint: bigint): bigint {
   const removed = logs.filter((l) => l.removed);
   if (removed.length === 0) return currentCheckpoint;
   let best = currentCheckpoint;
@@ -270,7 +274,7 @@ export function handleRemovedLogs(
 // ── Orchestration: resilient WS resubscribe ─────────────────────────
 
 export interface ResubscribeDeps {
-  readonly subscribe: () => (() => void);
+  readonly subscribe: () => () => void;
   readonly onError: (error: unknown) => void;
 }
 

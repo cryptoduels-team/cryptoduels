@@ -544,7 +544,9 @@ describe('SiweVerifier', () => {
 
       const calls = vi.mocked(createPublicClient).mock.calls;
       expect(calls).toHaveLength(1);
-      const opts = calls[0][0] as { chain?: { id?: number; rpcUrls?: { default?: { http?: string[] } } } };
+      const opts = calls[0][0] as {
+        chain?: { id?: number; rpcUrls?: { default?: { http?: string[] } } };
+      };
       expect(opts.chain?.id).toBe(202601);
       expect(opts.chain?.rpcUrls?.default?.http?.[0]).toContain('saigon');
 
@@ -588,18 +590,21 @@ describe('SiweVerifier', () => {
      * be caught: with exactly one required field missing the nonce must NOT
      * be consumed and no verification may run (DoS pin, per field).
      */
-    it.each(requiredFields)('missing required field %s never reaches nonce consume', async (field) => {
-      const cfg = createMockConfig();
-      const nm = createMockNonceManager('1');
-      mockParseSiweMessage.mockReturnValue(wellFormedFields({ [field]: undefined }));
-      const v = new SiweVerifier(nm, cfg);
+    it.each(requiredFields)(
+      'missing required field %s never reaches nonce consume',
+      async (field) => {
+        const cfg = createMockConfig();
+        const nm = createMockNonceManager('1');
+        mockParseSiweMessage.mockReturnValue(wellFormedFields({ [field]: undefined }));
+        const v = new SiweVerifier(nm, cfg);
 
-      const result = await v.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+        const result = await v.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
 
-      expect(result).toEqual({ success: false });
-      expect(nm.consume).not.toHaveBeenCalled();
-      expect(mockVerifySiweMessage).not.toHaveBeenCalled();
-    });
+        expect(result).toEqual({ success: false });
+        expect(nm.consume).not.toHaveBeenCalled();
+        expect(mockVerifySiweMessage).not.toHaveBeenCalled();
+      },
+    );
   });
 
   describe('temporal window boundaries (L136-L139)', () => {
@@ -613,9 +618,7 @@ describe('SiweVerifier', () => {
         const now = new Date('2026-09-01T12:00:00.000Z');
         vi.setSystemTime(now);
         const cfg = createMockConfig();
-        mockParseSiweMessage.mockReturnValue(
-          wellFormedFields({ expirationTime: now }),
-        );
+        mockParseSiweMessage.mockReturnValue(wellFormedFields({ expirationTime: now }));
         const v = new SiweVerifier(createMockNonceManager('1'), cfg);
 
         const result = await v.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
@@ -667,10 +670,7 @@ describe('SiweVerifier', () => {
       const result = await v.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
 
       expect(result).toEqual({ success: false });
-      expect(loggerMock.info).not.toHaveBeenCalledWith(
-        'auth:success',
-        expect.anything(),
-      );
+      expect(loggerMock.info).not.toHaveBeenCalledWith('auth:success', expect.anything());
     });
   });
 });

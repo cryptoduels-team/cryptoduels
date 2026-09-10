@@ -34,10 +34,7 @@ export interface UsdcProxyHandlers {
  * This is the core processing function — simple and testable.
  * Returns nothing; side effects are via handler callbacks and logging.
  */
-export function processUsdcProxyLogs(
-  logs: Log[],
-  handlers: UsdcProxyHandlers,
-): void {
+export function processUsdcProxyLogs(logs: Log[], handlers: UsdcProxyHandlers): void {
   for (const log of logs) {
     try {
       const decoded = decodeEventLog({

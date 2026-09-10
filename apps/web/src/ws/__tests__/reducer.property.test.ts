@@ -425,10 +425,10 @@ describe('gameReducer · property-based invariants', () => {
           action.type === 'RESET' ||
           action.type === 'RESET_MATCH' ||
           (action.type === 'WS_MESSAGE' &&
-(action.payload.type === 'duel:cancelled' ||
-               action.payload.type === 'duel:force_cancelled' ||
-               (action.payload.type === 'error' && state.matchPhase === 'searching') ||
-               (action.payload.type === 'queue:joined' && state.matchPhase === 'resolved')));
+            (action.payload.type === 'duel:cancelled' ||
+              action.payload.type === 'duel:force_cancelled' ||
+              (action.payload.type === 'error' && state.matchPhase === 'searching') ||
+              (action.payload.type === 'queue:joined' && state.matchPhase === 'resolved')));
         expect(isLegitRegression).toBe(true);
       }),
       { numRuns: 100 },

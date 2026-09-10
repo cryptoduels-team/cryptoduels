@@ -26,7 +26,9 @@ describe('RedisMatchmakingQueue — idempotency (PR7)', () => {
     await queue.clear();
   });
 
-  afterEach(() => { redis.disconnect(); });
+  afterEach(() => {
+    redis.disconnect();
+  });
 
   describe('addPlayer idempotency gate', () => {
     it('first join succeeds — idempotencyCheck returns 1', async () => {

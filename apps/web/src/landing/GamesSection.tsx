@@ -64,7 +64,12 @@ function GameCard({
               {children}
 
               <div className="flex items-center gap-2">
-                <TimerIcon size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
+                <TimerIcon
+                  size={13}
+                  weight="light"
+                  className="text-text-dimmed"
+                  aria-hidden="true"
+                />
                 <span className="font-mono text-xs text-text-dimmed">{duration}</span>
               </div>
             </div>

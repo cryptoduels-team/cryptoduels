@@ -18,8 +18,8 @@
  *   SC.7  GUARD: topic0 of consumer event ABI matches keccak256("RandomSeedFulfilled(uint256)")
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { keccak256, toBytes } from 'viem';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ── Module mocks (hoisted) ──────────────────────────────────────────────
 vi.mock('../logger.js', () => ({
@@ -41,9 +41,9 @@ import {
   isSeedCourierEnabled,
   processConsumerSeedEvent,
   resetPool,
-  startSeedCourier,
   type SeedCourierDeps,
   type SeedCourierStore,
+  startSeedCourier,
 } from './seed-courier.js';
 
 // ── Test helpers ─────────────────────────────────────────────────────────
@@ -61,9 +61,7 @@ const CONSUMER_ADDR = '0x4444444444444444444444444444444444444444' as `0x${strin
 const MAINNET_VRF_ADDR = '0x16a62a921e7fec5bf867ff5c805b662db757b778' as `0x${string}`;
 
 function makeStore(overrides?: Partial<SeedCourierStore>): SeedCourierStore {
-  const pendingDuels = [
-    { duelId: DUEL_ID_1, vrfRequestHash: '0x01' as `0x${string}` },
-  ];
+  const pendingDuels = [{ duelId: DUEL_ID_1, vrfRequestHash: '0x01' as `0x${string}` }];
   return {
     isEventProcessed: vi.fn().mockResolvedValue(false),
     markEventProcessed: vi.fn().mockResolvedValue(undefined),
@@ -170,9 +168,9 @@ describe('SeedCourier', () => {
         readContract: vi.fn().mockResolvedValue(1000000000000000n), // 0.001 RON estimated fee
       });
       const store = makeStore({
-        getPendingDuels: vi.fn().mockResolvedValue([
-          { duelId: DUEL_ID_1, vrfRequestHash: '0x01' as `0x${string}` },
-        ]),
+        getPendingDuels: vi
+          .fn()
+          .mockResolvedValue([{ duelId: DUEL_ID_1, vrfRequestHash: '0x01' as `0x${string}` }]),
       });
       const deps = makeDeps({
         store,
@@ -207,7 +205,8 @@ describe('SeedCourier', () => {
   describe('no-reuse', () => {
     it('SC.3 — delivered seed not reassigned to another duel', async () => {
       const store = makeStore({
-        getPendingDuels: vi.fn()
+        getPendingDuels: vi
+          .fn()
           .mockResolvedValueOnce([{ duelId: DUEL_ID_1, vrfRequestHash: '0x01' as `0x${string}` }])
           .mockResolvedValueOnce([{ duelId: DUEL_ID_2, vrfRequestHash: '0x02' as `0x${string}` }]),
       });
@@ -297,7 +296,8 @@ describe('SeedCourier', () => {
   describe('RPC failure tolerance', () => {
     it('SC.6 — mainnet RPC failure during event fetch → courier starts gracefully', async () => {
       const mainnetClient = makePublicClient({
-        getContractEvents: vi.fn()
+        getContractEvents: vi
+          .fn()
           .mockRejectedValueOnce(new Error('Rate limit exceeded'))
           .mockResolvedValueOnce([]),
       });
@@ -353,7 +353,8 @@ describe('SeedCourier', () => {
     it('SC.8a — nonceQueue.enqueue throws → seed put back at front, seedsInFlight cleared', async () => {
       const store = makeStore();
       const nonceQueue = {
-        enqueue: vi.fn()
+        enqueue: vi
+          .fn()
           .mockRejectedValueOnce(new Error('tx reverted'))
           .mockResolvedValueOnce(undefined),
       };
@@ -399,8 +400,16 @@ describe('SeedCourier', () => {
       };
       const deps = makeDeps({ store, nonceQueue: nonceQueue as never });
 
-      await processConsumerSeedEvent(deps, { txHash: TX_HASH_1, logIndex: LOG_INDEX_1, seed: SEED_1 });
-      await processConsumerSeedEvent(deps, { txHash: TX_HASH_2, logIndex: LOG_INDEX_2, seed: SEED_2 });
+      await processConsumerSeedEvent(deps, {
+        txHash: TX_HASH_1,
+        logIndex: LOG_INDEX_1,
+        seed: SEED_1,
+      });
+      await processConsumerSeedEvent(deps, {
+        txHash: TX_HASH_2,
+        logIndex: LOG_INDEX_2,
+        seed: SEED_2,
+      });
 
       expect(nonceQueue.enqueue).toHaveBeenCalledTimes(2);
       expect(getPoolSize()).toBe(0);
@@ -414,7 +423,11 @@ describe('SeedCourier', () => {
       const store = makeStore({ getPendingDuels: vi.fn().mockResolvedValue([]) });
       const deps = makeDeps({ store });
 
-      await processConsumerSeedEvent(deps, { txHash: TX_HASH_1, logIndex: LOG_INDEX_1, seed: SEED_1 });
+      await processConsumerSeedEvent(deps, {
+        txHash: TX_HASH_1,
+        logIndex: LOG_INDEX_1,
+        seed: SEED_1,
+      });
 
       expect(getPoolSize()).toBe(1);
       expect(deps.nonceQueue.enqueue).not.toHaveBeenCalled();
@@ -425,7 +438,11 @@ describe('SeedCourier', () => {
       const saigonWalletClient = makeWalletClient();
       const deps = makeDeps({ store, saigonWalletClient: saigonWalletClient as never });
 
-      await processConsumerSeedEvent(deps, { txHash: TX_HASH_1, logIndex: LOG_INDEX_1, seed: SEED_1 });
+      await processConsumerSeedEvent(deps, {
+        txHash: TX_HASH_1,
+        logIndex: LOG_INDEX_1,
+        seed: SEED_1,
+      });
 
       expect(store.removePendingDuel).toHaveBeenCalledWith(DUEL_ID_1);
       expect(saigonWalletClient.writeContract).toHaveBeenCalledWith(
@@ -441,7 +458,11 @@ describe('SeedCourier', () => {
       const store = makeStore();
       const deps = makeDeps({ store });
 
-      await processConsumerSeedEvent(deps, { txHash: TX_HASH_1, logIndex: LOG_INDEX_1, seed: SEED_1 });
+      await processConsumerSeedEvent(deps, {
+        txHash: TX_HASH_1,
+        logIndex: LOG_INDEX_1,
+        seed: SEED_1,
+      });
 
       expect(logger.info).toHaveBeenCalledWith(
         'seed-courier:delivered',
@@ -489,7 +510,9 @@ describe('SeedCourier', () => {
       });
       const deps = makeDeps({
         mainnetClient: mainnetClient as never,
-        mainnetWalletClient: makeWalletClient('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb') as never,
+        mainnetWalletClient: makeWalletClient(
+          '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        ) as never,
       });
       const { requestMainnetSeed } = await import('./seed-courier.js');
 
@@ -507,7 +530,10 @@ describe('SeedCourier', () => {
         readContract: vi.fn().mockResolvedValue(1000000000000000n),
       });
       const mainnetWalletClient = makeWalletClient('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
-      const deps = makeDeps({ mainnetClient: mainnetClient as never, mainnetWalletClient: mainnetWalletClient as never });
+      const deps = makeDeps({
+        mainnetClient: mainnetClient as never,
+        mainnetWalletClient: mainnetWalletClient as never,
+      });
       const { requestMainnetSeed } = await import('./seed-courier.js');
 
       await requestMainnetSeed(deps);
@@ -522,7 +548,10 @@ describe('SeedCourier', () => {
         readContract: vi.fn().mockResolvedValue(1000000000000000n),
       });
       const mainnetWalletClient = makeWalletClient('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
-      const deps = makeDeps({ mainnetClient: mainnetClient as never, mainnetWalletClient: mainnetWalletClient as never });
+      const deps = makeDeps({
+        mainnetClient: mainnetClient as never,
+        mainnetWalletClient: mainnetWalletClient as never,
+      });
       const { requestMainnetSeed } = await import('./seed-courier.js');
 
       await requestMainnetSeed(deps);
@@ -537,7 +566,10 @@ describe('SeedCourier', () => {
         readContract: vi.fn().mockResolvedValue(1000000000000000n),
       });
       const mainnetWalletClient = makeWalletClient('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
-      const deps = makeDeps({ mainnetClient: mainnetClient as never, mainnetWalletClient: mainnetWalletClient as never });
+      const deps = makeDeps({
+        mainnetClient: mainnetClient as never,
+        mainnetWalletClient: mainnetWalletClient as never,
+      });
       const { requestMainnetSeed } = await import('./seed-courier.js');
 
       await requestMainnetSeed(deps);
@@ -552,7 +584,10 @@ describe('SeedCourier', () => {
         readContract: vi.fn().mockResolvedValue(1000000000000000n),
       });
       const mainnetWalletClient = makeWalletClient('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
-      const deps = makeDeps({ mainnetClient: mainnetClient as never, mainnetWalletClient: mainnetWalletClient as never });
+      const deps = makeDeps({
+        mainnetClient: mainnetClient as never,
+        mainnetWalletClient: mainnetWalletClient as never,
+      });
       const { requestMainnetSeed } = await import('./seed-courier.js');
 
       await requestMainnetSeed(deps);
@@ -572,7 +607,10 @@ describe('SeedCourier', () => {
         readContract: vi.fn().mockResolvedValue(1000000000000000n),
       });
       const mainnetWalletClient = makeWalletClient('0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb');
-      const deps = makeDeps({ mainnetClient: mainnetClient as never, mainnetWalletClient: mainnetWalletClient as never });
+      const deps = makeDeps({
+        mainnetClient: mainnetClient as never,
+        mainnetWalletClient: mainnetWalletClient as never,
+      });
       const { requestMainnetSeed } = await import('./seed-courier.js');
 
       await requestMainnetSeed(deps);
@@ -636,7 +674,8 @@ describe('SeedCourier', () => {
         { transactionHash: '0x2222' as `0x${string}`, logIndex: 0, args: { seed: 200n } },
       ];
       const store = makeStore({ getPendingDuels: vi.fn().mockResolvedValue([]) });
-      const getContractEvents = vi.fn()
+      const getContractEvents = vi
+        .fn()
         .mockResolvedValueOnce(pastEvents) // first chunk carries the events
         .mockResolvedValue([]); // subsequent chunks empty (disjoint ranges)
       const mainnetClient = makePublicClient({
@@ -663,9 +702,7 @@ describe('SeedCourier', () => {
 
     it('SC.10d — replay event with undefined seed → skipped', async () => {
       process.env.SEED_COURIER_ENABLED = 'true';
-      const pastEvents = [
-        { transactionHash: '0x1111' as `0x${string}`, logIndex: 0, args: {} },
-      ];
+      const pastEvents = [{ transactionHash: '0x1111' as `0x${string}`, logIndex: 0, args: {} }];
       const store = makeStore();
       const mainnetClient = makePublicClient({
         getBlockNumber: vi.fn().mockResolvedValue(1000n),
@@ -908,8 +945,16 @@ describe('SeedCourier', () => {
       });
       const deps = makeDeps({ store });
 
-      await processConsumerSeedEvent(deps, { txHash: TX_HASH_1, logIndex: LOG_INDEX_1, seed: SEED_1 });
-      await processConsumerSeedEvent(deps, { txHash: TX_HASH_2, logIndex: LOG_INDEX_2, seed: SEED_2 });
+      await processConsumerSeedEvent(deps, {
+        txHash: TX_HASH_1,
+        logIndex: LOG_INDEX_1,
+        seed: SEED_1,
+      });
+      await processConsumerSeedEvent(deps, {
+        txHash: TX_HASH_2,
+        logIndex: LOG_INDEX_2,
+        seed: SEED_2,
+      });
       expect(getPoolSize()).toBe(2);
 
       resetPool();
@@ -923,12 +968,20 @@ describe('SeedCourier', () => {
       });
       const deps = makeDeps({ store });
 
-      await processConsumerSeedEvent(deps, { txHash: TX_HASH_1, logIndex: LOG_INDEX_1, seed: SEED_1 });
+      await processConsumerSeedEvent(deps, {
+        txHash: TX_HASH_1,
+        logIndex: LOG_INDEX_1,
+        seed: SEED_1,
+      });
 
       resetPool();
 
       (store.isEventProcessed as ReturnType<typeof vi.fn>).mockResolvedValue(false);
-      await processConsumerSeedEvent(deps, { txHash: TX_HASH_1, logIndex: LOG_INDEX_1, seed: SEED_1 });
+      await processConsumerSeedEvent(deps, {
+        txHash: TX_HASH_1,
+        logIndex: LOG_INDEX_1,
+        seed: SEED_1,
+      });
 
       expect(getPoolSize()).toBe(1);
     });
@@ -942,7 +995,11 @@ describe('SeedCourier', () => {
       const store = makeStore({ getPendingDuels: vi.fn().mockResolvedValue([]) });
       const deps = makeDeps({ store });
 
-      await processConsumerSeedEvent(deps, { txHash: TX_HASH_1, logIndex: LOG_INDEX_1, seed: SEED_1 });
+      await processConsumerSeedEvent(deps, {
+        txHash: TX_HASH_1,
+        logIndex: LOG_INDEX_1,
+        seed: SEED_1,
+      });
 
       expect(store.markEventProcessed).not.toHaveBeenCalled();
       expect(getPoolSize()).toBe(0);
@@ -952,7 +1009,11 @@ describe('SeedCourier', () => {
       const store = makeStore({ getPendingDuels: vi.fn().mockResolvedValue([]) });
       const deps = makeDeps({ store });
 
-      await processConsumerSeedEvent(deps, { txHash: TX_HASH_1, logIndex: LOG_INDEX_1, seed: SEED_1 });
+      await processConsumerSeedEvent(deps, {
+        txHash: TX_HASH_1,
+        logIndex: LOG_INDEX_1,
+        seed: SEED_1,
+      });
 
       expect(getPoolSize()).toBe(1);
     });
@@ -961,7 +1022,11 @@ describe('SeedCourier', () => {
       const store = makeStore({ getPendingDuels: vi.fn().mockResolvedValue([]) });
       const deps = makeDeps({ store });
 
-      await processConsumerSeedEvent(deps, { txHash: TX_HASH_1, logIndex: LOG_INDEX_1, seed: SEED_1 });
+      await processConsumerSeedEvent(deps, {
+        txHash: TX_HASH_1,
+        logIndex: LOG_INDEX_1,
+        seed: SEED_1,
+      });
 
       expect(logger.info).toHaveBeenCalledWith(
         'seed-courier:seed_added',

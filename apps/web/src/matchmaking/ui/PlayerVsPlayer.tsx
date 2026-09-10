@@ -85,13 +85,7 @@ function OpponentCircleSearching() {
   );
 }
 
-function OpponentCircleFound({
-  address,
-  displayName,
-}: {
-  address: string;
-  displayName?: string;
-}) {
+function OpponentCircleFound({ address, displayName }: { address: string; displayName?: string }) {
   return (
     <div className="flex flex-col items-center gap-3">
       <div
@@ -121,18 +115,12 @@ function OpponentCircleFound({
           </div>
         </div>
       </div>
-      <CircleLabel title={address}>
-        {displayName || truncateAddress(address)}
-      </CircleLabel>
+      <CircleLabel title={address}>{displayName || truncateAddress(address)}</CircleLabel>
     </div>
   );
 }
 
-export function PlayerVsPlayer({
-  playerAddress,
-  opponentAddress,
-  phase,
-}: PlayerVsPlayerProps) {
+export function PlayerVsPlayer({ playerAddress, opponentAddress, phase }: PlayerVsPlayerProps) {
   // rns-05: Batch resolve both addresses to .ron names in a single multicall
   const addresses = [playerAddress, ...(opponentAddress ? [opponentAddress] : [])];
   const rnsResults = useBatchRnsNames({ addresses });

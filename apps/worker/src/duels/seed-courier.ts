@@ -13,9 +13,9 @@
  * Toggle: SEED_COURIER_ENABLED env var. Disabled by default.
  */
 
-import { logger } from '../logger.js';
 import type { PublicClient, WalletClient } from 'viem';
 import type { Config } from '../config.js';
+import { logger } from '../logger.js';
 import type { NonceQueue } from '../operator/nonce-queue.js';
 
 // ─── Constants ───────────────────────────────────────────────────────────
@@ -172,16 +172,14 @@ async function deliverFromPool(deps: SeedCourierDeps): Promise<void> {
     const duel = pendingDuels[0];
 
     try {
-      await nonceQueue.enqueue(
-        `fulfillExternalSeed:${duel.duelId}`,
-        async () =>
-          deps.saigonWalletClient.writeContract({
-            address: cfg.vaultAddress,
-            abi: VAULT_FULFILL_ABI,
-            functionName: 'fulfillExternalSeed',
-            args: [duel.duelId, seed],
-            chain: null,
-          } as never),
+      await nonceQueue.enqueue(`fulfillExternalSeed:${duel.duelId}`, async () =>
+        deps.saigonWalletClient.writeContract({
+          address: cfg.vaultAddress,
+          abi: VAULT_FULFILL_ABI,
+          functionName: 'fulfillExternalSeed',
+          args: [duel.duelId, seed],
+          chain: null,
+        } as never),
       );
 
       await store.removePendingDuel(duel.duelId);
@@ -218,9 +216,10 @@ export async function requestMainnetSeed(deps: SeedCourierDeps): Promise<void> {
     const block = await mainnetClient.getBlock();
     const baseFee = block.baseFeePerGas ?? 1n;
     const computedGasPrice = baseFee * 2n + PRIORITY_FEE_BUMP; // deploy-ronin: +20 gwei over 2x basefee
-    const gasPrice = computedGasPrice > GAS_PRICE_FLOOR_GWEI * 1_000_000_000n
-      ? computedGasPrice
-      : GAS_PRICE_FLOOR_GWEI * 1_000_000_000n;
+    const gasPrice =
+      computedGasPrice > GAS_PRICE_FLOOR_GWEI * 1_000_000_000n
+        ? computedGasPrice
+        : GAS_PRICE_FLOOR_GWEI * 1_000_000_000n;
 
     const estimatedFee = await mainnetClient.readContract({
       address: mainnetVrfCoordinator,
@@ -262,9 +261,7 @@ export async function requestMainnetSeed(deps: SeedCourierDeps): Promise<void> {
  *
  * @returns An object with a `stop()` method to halt the courier.
  */
-export async function startSeedCourier(
-  deps: SeedCourierDeps,
-): Promise<{ stop: () => void }> {
+export async function startSeedCourier(deps: SeedCourierDeps): Promise<{ stop: () => void }> {
   if (!isSeedCourierEnabled()) {
     logger.info('seed-courier:disabled');
     return { stop: () => {} };
@@ -281,7 +278,11 @@ export async function startSeedCourier(
   try {
     const blockNumber = await mainnetClient.getBlockNumber();
     const replayFrom = blockNumber > REPLAY_BLOCKS ? blockNumber - REPLAY_BLOCKS : 0n;
-    let pastEvents: readonly { transactionHash: string; logIndex: number; args: { seed?: bigint } }[] = [];
+    let pastEvents: readonly {
+      transactionHash: string;
+      logIndex: number;
+      args: { seed?: bigint };
+    }[] = [];
     for (let from = replayFrom; from <= blockNumber; from += GETLOGS_CHUNK) {
       const to = from + GETLOGS_CHUNK - 1n > blockNumber ? blockNumber : from + GETLOGS_CHUNK - 1n;
       const chunk = await mainnetClient.getContractEvents({
@@ -319,7 +320,9 @@ export async function startSeedCourier(
     address: consumerAddress,
     abi: CONSUMER_EVENT_ABI,
     eventName: 'RandomSeedFulfilled',
-    onLogs: (logs: readonly { transactionHash: string; logIndex: number; args: { seed?: bigint } }[]) => {
+    onLogs: (
+      logs: readonly { transactionHash: string; logIndex: number; args: { seed?: bigint } }[],
+    ) => {
       for (const log of logs) {
         if (log.args.seed !== undefined) {
           processConsumerSeedEvent(deps, {
@@ -366,16 +369,14 @@ export async function deliverSeedToDuel(
   duelId: bigint,
   seed: bigint,
 ): Promise<`0x${string}`> {
-  return deps.nonceQueue.enqueue(
-    `fulfillExternalSeed:${duelId}`,
-    async () =>
-      deps.saigonWalletClient.writeContract({
-        address: deps.cfg.vaultAddress,
-        abi: VAULT_FULFILL_ABI,
-        functionName: 'fulfillExternalSeed',
-        args: [duelId, seed],
-        chain: null,
-      } as never),
+  return deps.nonceQueue.enqueue(`fulfillExternalSeed:${duelId}`, async () =>
+    deps.saigonWalletClient.writeContract({
+      address: deps.cfg.vaultAddress,
+      abi: VAULT_FULFILL_ABI,
+      functionName: 'fulfillExternalSeed',
+      args: [duelId, seed],
+      chain: null,
+    } as never),
   );
 }
 

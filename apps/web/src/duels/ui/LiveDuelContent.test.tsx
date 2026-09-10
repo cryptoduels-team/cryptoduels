@@ -151,9 +151,7 @@ vi.mock('@/duels/ui/CancelledState', () => ({
     entryAmount: string;
     onPlayAgain: () => void;
     onBackToLobby: () => void;
-  }) => (
-    <div data-testid="cancelled-state-stub" data-reason={reason} />
-  ),
+  }) => <div data-testid="cancelled-state-stub" data-reason={reason} />,
 }));
 
 vi.mock('@/duels/ui/SkillDuelContent', () => ({

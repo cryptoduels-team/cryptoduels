@@ -57,11 +57,7 @@ export interface RedisWithMatchmakingCommands extends Redis {
   ): Promise<string[]>;
   atomicClearDuel(induelKey: string, addr: string, prefix: string): Promise<number>;
   /** Idempotency check — returns 1 if absent (proceed), 0 if present (skip). */
-  idempotencyCheck(
-    idempotencyKey: string,
-    entryKey: string,
-    ttlSeconds: string,
-  ): Promise<number>;
+  idempotencyCheck(idempotencyKey: string, entryKey: string, ttlSeconds: string): Promise<number>;
 }
 
 let commandsRegistered = new WeakSet<Redis>();

@@ -60,7 +60,10 @@ export class RedisPubSub {
     // If the subClient is explicitly flagged as unavailable (e.g. by test mocks),
     // start degraded immediately. This covers tests where subscribe mockRejects —
     // the client is effectively offline before we even try to subscribe.
-    if ('_unavailable' in this.subClient && (this.subClient as Record<string, unknown>)._unavailable) {
+    if (
+      '_unavailable' in this.subClient &&
+      (this.subClient as Record<string, unknown>)._unavailable
+    ) {
       this.degraded = true;
     }
   }
@@ -127,7 +130,9 @@ export class RedisPubSub {
     try {
       message = JSON.parse(raw);
     } catch {
-      console.warn(JSON.stringify({ event: 'pubsub:invalid_json', channel, raw: raw.slice(0, MAX_RAW_LOG) }));
+      console.warn(
+        JSON.stringify({ event: 'pubsub:invalid_json', channel, raw: raw.slice(0, MAX_RAW_LOG) }),
+      );
       return;
     }
 
@@ -143,7 +148,9 @@ export class RedisPubSub {
       try {
         handler(message);
       } catch (err) {
-        console.error(JSON.stringify({ event: 'pubsub:handler_error', channel, error: String(err) }));
+        console.error(
+          JSON.stringify({ event: 'pubsub:handler_error', channel, error: String(err) }),
+        );
       }
     }
   }

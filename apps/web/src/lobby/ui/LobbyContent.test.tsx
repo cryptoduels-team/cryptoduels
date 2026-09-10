@@ -476,9 +476,9 @@ describe('LobbyContent — scheduler.yield regression (production branch)', () =
       // Optimistic update is synchronous; the selected state lands after the
       // scheduler continuation resolves (microtask), so waitFor is required.
       await waitFor(() => {
-        const checked = screen.getAllByRole('radio', { name: /Ganar/ }).filter(
-          (r) => r.getAttribute('aria-checked') === 'true',
-        );
+        const checked = screen
+          .getAllByRole('radio', { name: /Ganar/ })
+          .filter((r) => r.getAttribute('aria-checked') === 'true');
         expect(checked).toHaveLength(1);
       });
     } finally {

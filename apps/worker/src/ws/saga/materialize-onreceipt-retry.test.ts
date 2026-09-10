@@ -437,7 +437,10 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
       await vi.advanceTimersByTimeAsync(10_000);
       await expect(promise).resolves.toBeUndefined();
 
-      expect(logger.warn).toHaveBeenCalledWith('saga:onReceiptSuccess_noDuelCreated', expect.anything());
+      expect(logger.warn).toHaveBeenCalledWith(
+        'saga:onReceiptSuccess_noDuelCreated',
+        expect.anything(),
+      );
       expect(notifyPlayer).not.toHaveBeenCalled();
     });
   });

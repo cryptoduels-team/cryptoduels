@@ -118,7 +118,7 @@ Given(/un health server en cualquier estado$/, async function (this: BDDWorld) {
 /**
  * Given la variable METRICS_TOKEN no esta configurada
  */
-Given(/la variable METRICS_TOKEN no esta configurada$/, function () {
+Given(/la variable METRICS_TOKEN no esta configurada$/, () => {
   delete process.env.METRICS_TOKEN;
 });
 
@@ -128,11 +128,11 @@ Given(/la variable METRICS_TOKEN no esta configurada$/, function () {
  * Sets the env var the HealthServer gate reads at request time. The value
  * comes from the scenario so the feature document stays the source of truth.
  */
-Given(/la variable METRICS_TOKEN esta configurada como "([^"]*)"$/, function (_token: string) {
+Given(/la variable METRICS_TOKEN esta configurada como "([^"]*)"$/, (_token: string) => {
   process.env.METRICS_TOKEN = _token;
 });
 
-After(function () {
+After(() => {
   delete process.env.METRICS_TOKEN;
 });
 

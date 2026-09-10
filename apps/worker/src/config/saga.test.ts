@@ -9,11 +9,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import {
-  DEFAULT_SAGA_TIMEOUT_MS,
-  SAGA_MAX_TIMEOUT_MS,
-  validateSagaTimeout,
-} from './saga.js';
+import { DEFAULT_SAGA_TIMEOUT_MS, SAGA_MAX_TIMEOUT_MS, validateSagaTimeout } from './saga.js';
 
 describe('saga config', () => {
   // ── T1: Default is 120s ─────────────────────────────────────────────

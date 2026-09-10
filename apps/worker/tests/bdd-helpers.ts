@@ -1,5 +1,5 @@
-import type { Log } from 'viem';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { Log } from 'viem';
 import {
   createMockConfig,
   TestableSiweVerifier,
@@ -35,10 +35,16 @@ import { MockCreateDuelSaga } from './bdd-mock-saga.js';
 import { EventListener } from '../src/events/listener.js';
 import { InMemoryCheckpointStore } from '../src/infra/interfaces.js';
 import { MockPublicClient } from '../src/testing/mock-public-client.js';
+
 // ── BDD client helpers (viem mocks, tiers, players, SIWE stub) ────────────
 
-import { makePlayerFactory, mockPublicClient, mockWalletClient, mockSiweVerifier } from './bdd-helpers-clients.js';
 import type { BDDPlayer } from './bdd-helpers-clients.js';
+import {
+  makePlayerFactory,
+  mockPublicClient,
+  mockSiweVerifier,
+  mockWalletClient,
+} from './bdd-helpers-clients.js';
 
 /** Vault contract address — used by EventProcessor for ABI decoding */
 const VAULT_ADDRESS = '0x3333333333333333333333333333333333333333' as `0x${string}`;
@@ -47,14 +53,14 @@ const VAULT_ADDRESS = '0x3333333333333333333333333333333333333333' as `0x${strin
 
 export type { BDDPlayer } from './bdd-helpers-clients.js';
 export {
-  ETH_ADDRESS_LENGTH,
-  TIER_NAMES,
   createBDDPlayer,
+  ETH_ADDRESS_LENGTH,
   makePlayerFactory,
   mockPublicClient,
+  mockSiweVerifier,
   mockWalletClient,
   resolveTierId,
-  mockSiweVerifier,
+  TIER_NAMES,
 } from './bdd-helpers-clients.js';
 
 // ── Re-exports for BDD step definitions ─────────────────────────────────────

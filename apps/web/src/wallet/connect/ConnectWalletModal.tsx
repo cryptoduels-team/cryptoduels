@@ -1,6 +1,12 @@
 'use client';
 
-import { KeyIcon, LinkIcon, QuestionIcon, ShieldCheckIcon, XIcon } from '@phosphor-icons/react/dist/ssr';
+import {
+  KeyIcon,
+  LinkIcon,
+  QuestionIcon,
+  ShieldCheckIcon,
+  XIcon,
+} from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import Link from 'next/link';
 import { Dialog as DialogPrimitive } from 'radix-ui';
@@ -148,7 +154,9 @@ export function ConnectWalletModal({
                 <WalletOption
                   name="Ronin Wallet"
                   description="Extensión de navegador"
-                  icon={<ShieldCheckIcon size={20} weight="light" className="text-accent-foreground" />}
+                  icon={
+                    <ShieldCheckIcon size={20} weight="light" className="text-accent-foreground" />
+                  }
                   iconBg="var(--wallet-ronin)"
                   onClick={handleWalletClick}
                   disabled={isConnecting}

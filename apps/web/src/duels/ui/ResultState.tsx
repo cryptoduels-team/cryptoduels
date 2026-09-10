@@ -1,6 +1,10 @@
 'use client';
 
-import { ArrowLeftIcon, ArrowSquareOutIcon, ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/ssr';
+import {
+  ArrowLeftIcon,
+  ArrowSquareOutIcon,
+  ArrowsClockwiseIcon,
+} from '@phosphor-icons/react/dist/ssr';
 import { m } from 'motion/react';
 import Link from 'next/link';
 import type { DuelResult } from '@/duels/types';

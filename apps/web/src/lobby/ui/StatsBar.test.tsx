@@ -48,10 +48,7 @@ describe('StatsBar — IS_MOCK_MODE gate', () => {
     // default 1000ms waitFor budget is insufficient under fork-pool contention
     // for JIT transform + dynamic import resolution + render + effects. See
     // engram tech-debt/flaky-dynamic-import-waitfor for the diagnostic trail.
-    const footer = await waitFor(
-      () => screen.getByRole('contentinfo'),
-      { timeout: 5000 },
-    );
+    const footer = await waitFor(() => screen.getByRole('contentinfo'), { timeout: 5000 });
     expect(footer).toBeInTheDocument();
   });
 });

@@ -6,15 +6,14 @@
  * Replays missed events on startup from last processed block.
  */
 
-import type { Log, PublicClient } from 'viem';
 import { Effect, Ref } from 'effect';
+import type { Log, PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import type { ICheckpointStore } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
-import { DryRunReplay } from './dry-run-replay.js';
-import { handleReorg } from './reorg-handler.js';
 import { sweepBlocks } from './block-sweeper.js';
+import { DryRunReplay } from './dry-run-replay.js';
 import {
   advanceCheckpointAtomic,
   checkListenerCB,
@@ -28,12 +27,17 @@ import {
   withTimeout,
 } from './effect-listener-resilience.js';
 import {
-  getBlockNumberSafe,
   chooseRecoveryStrategy,
+  getBlockNumberSafe,
   INCREMENTAL_THRESHOLD_SECONDS,
 } from './listener-recovery-strategy.js';
+import { handleReorg } from './reorg-handler.js';
 
-export { getBlockNumberSafe, chooseRecoveryStrategy, INCREMENTAL_THRESHOLD_SECONDS } from './listener-recovery-strategy.js';
+export {
+  chooseRecoveryStrategy,
+  getBlockNumberSafe,
+  INCREMENTAL_THRESHOLD_SECONDS,
+} from './listener-recovery-strategy.js';
 
 export class EventListener {
   private unwatch: (() => void) | null = null;
@@ -47,7 +51,9 @@ export class EventListener {
     halfOpenMax: 1,
   });
   private readonly checkpointRef = makeCheckpointRef(0n);
-  private readonly _dryRun = new DryRunReplay({ check: (key: string) => deduplicateEvent(this.seenEvents, key) });
+  private readonly _dryRun = new DryRunReplay({
+    check: (key: string) => deduplicateEvent(this.seenEvents, key),
+  });
 
   // BDD test doubles — typed private fields (not `as any`)
   private __getLogsCallCount = 0;
@@ -134,9 +140,10 @@ export class EventListener {
           await Effect.runPromise(
             withTimeout(
               Effect.tryPromise({
-                try: () => sweepBlocks(fromBlock, latestBlock, async (fb, tb) => {
-                  await this.fetchAndProcess(fb, tb, true);
-                }),
+                try: () =>
+                  sweepBlocks(fromBlock, latestBlock, async (fb, tb) => {
+                    await this.fetchAndProcess(fb, tb, true);
+                  }),
                 catch: (e) => e,
               }),
               SWEEP_TIMEOUT_MS,
@@ -164,7 +171,10 @@ export class EventListener {
 
   /** Switch from WS to polling fallback */
   private switchToPolling(): void {
-    if (this.unwatch) { this.unwatch(); this.unwatch = null; }
+    if (this.unwatch) {
+      this.unwatch();
+      this.unwatch = null;
+    }
     this.startPolling();
   }
 
@@ -194,7 +204,10 @@ export class EventListener {
       }
       this.unwatch = unwatch;
       this.isPolling = false;
-      if (this.pollingTimer) { clearTimeout(this.pollingTimer); this.pollingTimer = null; }
+      if (this.pollingTimer) {
+        clearTimeout(this.pollingTimer);
+        this.pollingTimer = null;
+      }
       logger.info('events:ws_reconnected');
     });
   }
@@ -245,13 +258,9 @@ export class EventListener {
       strategy,
     });
 
-    await sweepBlocks(
-      this.lastProcessedBlock + 1n,
-      latestBlock,
-      async (fromBlock, toBlock) => {
-        await this.fetchAndProcess(fromBlock, toBlock, false);
-      },
-    );
+    await sweepBlocks(this.lastProcessedBlock + 1n, latestBlock, async (fromBlock, toBlock) => {
+      await this.fetchAndProcess(fromBlock, toBlock, false);
+    });
 
     logger.info('events:replay_complete', {
       lastBlock: latestBlock.toString(),
@@ -329,9 +338,7 @@ export class EventListener {
     }
 
     if (liveLogs.length > 0) {
-      const unique = liveLogs.filter((log) =>
-        deduplicateEvent(this.seenEvents, eventKey(log)),
-      );
+      const unique = liveLogs.filter((log) => deduplicateEvent(this.seenEvents, eventKey(log)));
       if (unique.length > 0) {
         await this.onLogs(unique);
       }

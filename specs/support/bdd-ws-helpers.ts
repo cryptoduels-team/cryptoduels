@@ -146,9 +146,7 @@ export function buildTestDeps(): HandlerDeps {
       return { success: true, position: arr.length };
     }
 
-    async getPlayerQueueInfo(
-      address: `0x${string}`,
-    ): Promise<{
+    async getPlayerQueueInfo(address: `0x${string}`): Promise<{
       tierId: number;
       gameType: import('../../packages/shared/src/types/duel.js').GameType | undefined;
     } | null> {

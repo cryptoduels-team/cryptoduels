@@ -30,11 +30,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // Typed as Parameters<typeof getDefaultConfig>[0] so the shape is caught by TS
 // if tanto-widget changes its options interface (engram daily-review fix).
 vi.mock('@sky-mavis/tanto-widget', () => ({
-  getDefaultConfig: vi.fn((opts: Parameters<typeof import('@sky-mavis/tanto-widget').getDefaultConfig>[0]) => ({
-    chains: [],
-    connectors: [],
-    ...opts,
-  })),
+  getDefaultConfig: vi.fn(
+    (opts: Parameters<typeof import('@sky-mavis/tanto-widget').getDefaultConfig>[0]) => ({
+      chains: [],
+      connectors: [],
+      ...opts,
+    }),
+  ),
   darkTheme: vi.fn(() => ({})),
 }));
 

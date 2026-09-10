@@ -16,9 +16,9 @@ import { logger } from '../logger.js';
 import {
   effectLogDebug,
   effectLogError,
+  effectLogger,
   effectLogInfo,
   effectLogWarn,
-  effectLogger,
 } from './effect-logger.js';
 
 function runSync<A>(effect: Effect.Effect<A>): A {

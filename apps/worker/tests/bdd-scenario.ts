@@ -15,7 +15,7 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { TypedEventBus } from '../src/infra/event-bus.js';
 import type { FakeSocket } from './bdd-fake-ws.js';
 import type { BDDWorker, TestableDuelState, TestableSessionManager } from './bdd-helpers.js';
-import { type DuelStatus, type DuelRecord } from './bdd-testable-duel-state.js';
+import type { DuelRecord, DuelStatus } from './bdd-testable-duel-state.js';
 
 // ── Type helpers ────────────────────────────────────────────────────────────
 

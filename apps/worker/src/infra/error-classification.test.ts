@@ -5,7 +5,7 @@
  * are denylisted. Uses string matching only — zero dependencies.
  */
 import { describe, expect, it } from 'vitest';
-import { isRetryableError, classifyError } from './error-classification.js';
+import { classifyError, isRetryableError } from './error-classification.js';
 
 // ── isRetryableError ───────────────────────────────────────────────────
 

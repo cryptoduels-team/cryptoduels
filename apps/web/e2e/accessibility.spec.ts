@@ -1,5 +1,5 @@
-import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
 
 /**
  * TanStack Query devtools are dev-only UI, not part of the audited product
@@ -28,11 +28,11 @@ test.describe('Accessibility — landing', () => {
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
 
-    const violations = results.violations.map(v => ({
+    const violations = results.violations.map((v) => ({
       id: v.id,
       impact: v.impact,
       description: v.description,
-      nodes: v.nodes.map(n => n.html),
+      nodes: v.nodes.map((n) => n.html),
     }));
 
     expect(violations, JSON.stringify(violations, null, 2)).toHaveLength(0);
@@ -52,11 +52,11 @@ test.describe('Accessibility — lobby', () => {
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
 
-    const violations = results.violations.map(v => ({
+    const violations = results.violations.map((v) => ({
       id: v.id,
       impact: v.impact,
       description: v.description,
-      nodes: v.nodes.map(n => n.html),
+      nodes: v.nodes.map((n) => n.html),
     }));
 
     expect(violations, JSON.stringify(violations, null, 2)).toHaveLength(0);

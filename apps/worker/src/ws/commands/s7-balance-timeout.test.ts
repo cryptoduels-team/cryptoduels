@@ -86,9 +86,7 @@ describe('s7-balance-timeout RED', () => {
     let completed = false;
     const checkCompletion = () => {
       const msgs = sentMessages(ws);
-      const hasResponse = msgs.some(
-        (m) => m.type === 'queue:joined' || m.type === 'error',
-      );
+      const hasResponse = msgs.some((m) => m.type === 'queue:joined' || m.type === 'error');
       if (hasResponse) completed = true;
     };
 

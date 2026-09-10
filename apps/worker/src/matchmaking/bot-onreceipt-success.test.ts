@@ -44,13 +44,16 @@ describe('bot onReceiptSuccess wiring (bot-vs-human fast-path)', () => {
     await queue.addPlayer('0x1111111111111111111111111111111111111111', 1, 2);
 
     // Bot has on-chain balance and is not in a duel
-    deps.publicClient.readContract = vi.fn().mockImplementation(
-      ({ functionName }) =>
+    deps.publicClient.readContract = vi
+      .fn()
+      .mockImplementation(({ functionName }) =>
         Promise.resolve(functionName === 'balances' ? 1_000_000_000_000_000n : false),
-    ) as never;
+      ) as never;
     deps.duelCreator.createDuel = vi
       .fn()
-      .mockResolvedValue('0x00000000000000000000000000000000000000000000000000000000000000aa') as never;
+      .mockResolvedValue(
+        '0x00000000000000000000000000000000000000000000000000000000000000aa',
+      ) as never;
 
     await executeBotMatch(1, 2, deps);
 

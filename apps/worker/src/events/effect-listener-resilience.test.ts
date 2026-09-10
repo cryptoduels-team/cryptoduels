@@ -51,9 +51,9 @@ function makeLog(
     blockNumber,
     data: '0x',
     logIndex: opts.logIndex ?? 0,
-    topics: [
-      '0x0000000000000000000000000000000000000000000000000000000000000001',
-    ] as [`0x${string}`],
+    topics: ['0x0000000000000000000000000000000000000000000000000000000000000001'] as [
+      `0x${string}`,
+    ],
     transactionHash: opts.txHash ?? TX_HASH_A,
     transactionIndex: 0,
     removed: opts.removed ?? false,
@@ -221,9 +221,7 @@ describe('F2.3 — Circuit breaker', () => {
     recordListenerFailure(ref);
 
     // checkListenerCB should fail with ListenerCircuitOpenError
-    const exit = await Effect.runPromiseExit(
-      checkListenerCB(ref) as Effect.Effect<void, never>,
-    );
+    const exit = await Effect.runPromiseExit(checkListenerCB(ref) as Effect.Effect<void, never>);
     expect(exit._tag).toBe('Failure');
   });
 
@@ -315,9 +313,7 @@ describe('F2.3 — Circuit breaker', () => {
     // One failure in HALF_OPEN
     recordListenerFailure(ref);
     // checkListenerCB should block because HALF_OPEN + failureCount >= 1
-    const exit = await Effect.runPromiseExit(
-      checkListenerCB(ref) as Effect.Effect<void, never>,
-    );
+    const exit = await Effect.runPromiseExit(checkListenerCB(ref) as Effect.Effect<void, never>);
     expect(exit._tag).toBe('Failure');
   });
 
@@ -461,10 +457,7 @@ describe('F2.6 — handleRemovedLogs', () => {
   });
 
   it('non-removed logs do not affect checkpoint regression', () => {
-    const logs = [
-      makeLog(60n, { removed: false }),
-      makeLog(70n, { removed: false }),
-    ];
+    const logs = [makeLog(60n, { removed: false }), makeLog(70n, { removed: false })];
     const newCheckpoint = handleRemovedLogs(logs, 100n);
     // No removed logs → checkpoint unchanged
     expect(newCheckpoint).toBe(100n);
@@ -490,8 +483,8 @@ describe('F2.7 — backoff schedule properties (fast-check)', () => {
   it('all delays are non-negative and bounded by maxDelayMs + jitter', () => {
     fc.assert(
       fc.property(
-        fc.integer({ min: 1, max: 20 }),      // maxRetries
-        fc.integer({ min: 100, max: 5000 }),    // baseDelayMs
+        fc.integer({ min: 1, max: 20 }), // maxRetries
+        fc.integer({ min: 100, max: 5000 }), // baseDelayMs
         fc.integer({ min: 1000, max: 60_000 }), // maxDelayMs
         (maxRetries: number, baseDelayMs: number, maxDelayMs: number) => {
           // Guard: maxDelayMs must be >= baseDelayMs
@@ -523,5 +516,3 @@ describe('F2.7 — backoff schedule properties (fast-check)', () => {
     );
   });
 });
-
-

@@ -11,8 +11,8 @@
  * If a dependency is down, restarting the worker won't fix it — it causes a restart loop.
  */
 
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createHash, timingSafeEqual } from 'node:crypto';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { PublicClient } from 'viem';
 import { metrics } from '../infra/metrics.js';
 import { logger } from '../logger.js';

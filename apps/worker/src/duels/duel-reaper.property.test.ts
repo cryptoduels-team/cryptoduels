@@ -3,13 +3,13 @@
  * `docs/DUELS-CONSTITUTION.md`. fast-check 4.7 with shrinking.
  */
 
-import { DuelStatus, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { DuelStatus, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_A, PLAYER_B, VAULT } from '../__tests__/factories/constants.js';
-import { DUEL_FIELD } from '../operator/abi.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
+import { DUEL_FIELD } from '../operator/abi.js';
 import { DuelReaper } from './duel-reaper.js';
 import type { WorkerDuel } from './state.js';
 

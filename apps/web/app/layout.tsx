@@ -6,7 +6,6 @@ import { Geist, Geist_Mono, Outfit } from 'next/font/google';
 import { headers } from 'next/headers';
 import { Toaster } from 'sileo';
 import { webEnv } from '@/config/env';
-import { WebVitals } from '@/shared/ui/WebVitals';
 import { organizationSchema, websiteSchema } from '@/shared/lib/json-ld';
 import { rootMetadata } from '@/shared/lib/site-metadata';
 import { MotionFeaturesProvider } from '@/shared/providers/MotionFeaturesProvider';
@@ -15,6 +14,7 @@ import { ServiceWorkerProvider } from '@/shared/providers/ServiceWorkerProvider'
 import { TrustedTypesProvider } from '@/shared/providers/TrustedTypesProvider';
 import { CommandPalette } from '@/shared/ui/CommandPalette';
 import { CookieConsent } from '@/shared/ui/CookieConsent';
+import { WebVitals } from '@/shared/ui/WebVitals';
 import { WalletShell } from '@/wallet/WalletShell';
 import { WsShell } from '@/ws/WsShell';
 import 'sileo/styles.css';
@@ -53,8 +53,7 @@ export const viewport: Viewport = {
   themeColor: BRAND_DARK,
 };
 
-const devOverlaysEnabled =
-  process.env.NODE_ENV === 'development' && !webEnv.NEXT_PUBLIC_E2E;
+const devOverlaysEnabled = process.env.NODE_ENV === 'development' && !webEnv.NEXT_PUBLIC_E2E;
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const nonce = (await headers()).get('x-nonce') ?? '';
@@ -138,9 +137,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         {/* Agentation pollutes E2E accessibility scans with third-party DOM that
             is not part of the audited product surface (NODE_ENV=development in
             the Playwright webServer, so it is gated behind NEXT_PUBLIC_E2E too). */}
-        {devOverlaysEnabled && (
-          <Agentation endpoint={webEnv.NEXT_PUBLIC_AGENTATION_ENDPOINT} />
-        )}
+        {devOverlaysEnabled && <Agentation endpoint={webEnv.NEXT_PUBLIC_AGENTATION_ENDPOINT} />}
         {/* theme="light" produces rgba(255,255,255,0.5) description text — correct for dark fill.
             Sileo's "dark" theme would produce dark text on dark fill (unreadable). */}
         <Toaster

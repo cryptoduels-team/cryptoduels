@@ -56,7 +56,11 @@ const FAST_OPTIONS = {
  * Trip the circuit breaker by causing consecutive transient failures.
  * Uses fire-then-advance-then-await pattern for Effect + fake timers.
  */
-async function tripCircuit(wrapped: PublicClient, originalRequest: ReturnType<typeof vi.fn>, failures = 5): Promise<void> {
+async function tripCircuit(
+  wrapped: PublicClient,
+  originalRequest: ReturnType<typeof vi.fn>,
+  failures = 5,
+): Promise<void> {
   for (let i = 0; i < failures; i++) {
     const promise = wrapped
       .request({ method: 'eth_blockNumber' } as unknown as RpcRequest)
@@ -83,18 +87,19 @@ describe('effect-rpc-layer — NEW behavior', () => {
   // when the test's fake timer advances past the deadline — no async leak.
   it('throws RpcTimeoutError when request exceeds timeout', async () => {
     const { client, originalRequest } = createMockClient();
-    originalRequest.mockImplementation(
-      (_args: unknown, _opts?: { signal?: AbortSignal }) => {
-        // AbortSignal.timeout() uses wall-clock time, so the promise auto-rejects
-        // even under vi.useFakeTimers() — no async leak.
-        const deadline = AbortSignal.timeout(50);
-        return new Promise((_resolve, reject) => {
-          const onAbort = () => reject(new Error('Aborted'));
-          if (deadline.aborted) { onAbort(); return; }
-          deadline.addEventListener('abort', onAbort, { once: true });
-        });
-      },
-    );
+    originalRequest.mockImplementation((_args: unknown, _opts?: { signal?: AbortSignal }) => {
+      // AbortSignal.timeout() uses wall-clock time, so the promise auto-rejects
+      // even under vi.useFakeTimers() — no async leak.
+      const deadline = AbortSignal.timeout(50);
+      return new Promise((_resolve, reject) => {
+        const onAbort = () => reject(new Error('Aborted'));
+        if (deadline.aborted) {
+          onAbort();
+          return;
+        }
+        deadline.addEventListener('abort', onAbort, { once: true });
+      });
+    });
 
     const wrapped = wrapWithResilience(client, {
       circuitBreaker: { failureThreshold: 5, resetTimeoutMs: 30_000, halfOpenMax: 2 },
@@ -251,16 +256,20 @@ describe('effect-rpc-layer — NEW behavior', () => {
   it('wraps slow rejection as RpcTimeoutError via Effect timeout path', async () => {
     const { client, originalRequest } = createMockClient();
 
-    originalRequest.mockImplementation(
-      (_args: unknown, opts?: { signal?: AbortSignal }) => {
-        return new Promise((_resolve, reject) => {
-          const t = setTimeout(() => reject(new Error('slow')), 60_000);
-          const onAbort = () => { clearTimeout(t); reject(new Error('Connection aborted')); };
-          if (opts?.signal?.aborted) { onAbort(); return; }
-          opts?.signal?.addEventListener('abort', onAbort, { once: true });
-        });
-      },
-    );
+    originalRequest.mockImplementation((_args: unknown, opts?: { signal?: AbortSignal }) => {
+      return new Promise((_resolve, reject) => {
+        const t = setTimeout(() => reject(new Error('slow')), 60_000);
+        const onAbort = () => {
+          clearTimeout(t);
+          reject(new Error('Connection aborted'));
+        };
+        if (opts?.signal?.aborted) {
+          onAbort();
+          return;
+        }
+        opts?.signal?.addEventListener('abort', onAbort, { once: true });
+      });
+    });
 
     const wrapped = wrapWithResilience(client, {
       circuitBreaker: { failureThreshold: 5, resetTimeoutMs: 30_000, halfOpenMax: 2 },

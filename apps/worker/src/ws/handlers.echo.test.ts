@@ -75,9 +75,7 @@ function makeJoinPayload(correlationId?: string): Record<string, unknown> {
 }
 
 function findMessage(ws: ReturnType<typeof makeWs>, type: string) {
-  return sentMessages(ws).find(
-    (m: unknown) => (m as { type?: string }).type === type,
-  );
+  return sentMessages(ws).find((m: unknown) => (m as { type?: string }).type === type);
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────

@@ -1,6 +1,13 @@
 'use client';
 
-import { CircleIcon, ClockIcon, CrownIcon, GameControllerIcon, LightningIcon, SwordIcon } from '@phosphor-icons/react';
+import {
+  CircleIcon,
+  ClockIcon,
+  CrownIcon,
+  GameControllerIcon,
+  LightningIcon,
+  SwordIcon,
+} from '@phosphor-icons/react';
 import { m } from 'motion/react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -272,7 +279,12 @@ function LobbyContentInner() {
                 </span>
               </div>
               <div className="flex items-center gap-1.5">
-                <ClockIcon size={13} weight="light" className="text-text-dimmed" aria-hidden="true" />
+                <ClockIcon
+                  size={13}
+                  weight="light"
+                  className="text-text-dimmed"
+                  aria-hidden="true"
+                />
                 <span className="font-display text-[12px] font-normal text-text-secondary">
                   Espera media: {mockStats.avgWaitTime}
                 </span>

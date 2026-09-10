@@ -711,7 +711,11 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
               return this;
             },
             exec: async () =>
-              [[null, 3], [new Error('x'), undefined], [null, 'str']] as never,
+              [
+                [null, 3],
+                [new Error('x'), undefined],
+                [null, 'str'],
+              ] as never,
           }) as unknown as ReturnType<typeof redis.pipeline>,
       );
 

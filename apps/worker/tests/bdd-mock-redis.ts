@@ -14,7 +14,6 @@ import {
   cmdAtomicAddPlayer,
   cmdAtomicClearDuel,
   cmdAtomicPair,
-  cmdIdempotencyCheck,
   cmdDel,
   cmdExists,
   cmdExpire,
@@ -26,6 +25,7 @@ import {
   cmdHget,
   cmdHgetall,
   cmdHset,
+  cmdIdempotencyCheck,
   cmdIncr,
   cmdSadd,
   cmdScan,
@@ -94,15 +94,12 @@ export interface BDDMockRedis {
   disconnect: () => Promise<void>;
   flushall: () => Promise<string>;
   flushdb: () => Promise<string>;
-  on:
-    & ((event: 'message', handler: (channel: string, message: string) => void) => BDDMockRedis)
-    & ((event: string, handler: (...args: unknown[]) => void) => BDDMockRedis);
-  once:
-    & ((event: 'message', handler: (channel: string, message: string) => void) => BDDMockRedis)
-    & ((event: string, handler: (...args: unknown[]) => void) => BDDMockRedis);
-  off:
-    & ((event: 'message', handler?: (channel: string, message: string) => void) => BDDMockRedis)
-    & ((event: string, handler?: (...args: unknown[]) => void) => BDDMockRedis);
+  on: ((event: 'message', handler: (channel: string, message: string) => void) => BDDMockRedis) &
+    ((event: string, handler: (...args: unknown[]) => void) => BDDMockRedis);
+  once: ((event: 'message', handler: (channel: string, message: string) => void) => BDDMockRedis) &
+    ((event: string, handler: (...args: unknown[]) => void) => BDDMockRedis);
+  off: ((event: 'message', handler?: (channel: string, message: string) => void) => BDDMockRedis) &
+    ((event: string, handler?: (...args: unknown[]) => void) => BDDMockRedis);
   emit: (event: string, ...args: unknown[]) => boolean;
   pipeline: () => BDDPipeline;
   defineCommand: (_name: string, _options: { numberOfKeys: number; lua: string }) => void;
@@ -277,7 +274,9 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
   // ── Pub/Sub hub (module-level via bdd-mock-redis-pubsub.ts) ──────
 
   const subscribe = async (...channels: string[]): Promise<number> =>
-    hub.subscribe(instanceId, channels, (_event, channel, message) => emit('message', channel, message));
+    hub.subscribe(instanceId, channels, (_event, channel, message) =>
+      emit('message', channel, message),
+    );
 
   const unsubscribe = async (channel?: string): Promise<number> =>
     hub.unsubscribe(instanceId, channel);
@@ -292,10 +291,36 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
     _pipelineNesting++;
     try {
       return createRealPipeline({
-        get, set, getdel, del, exists, incr, expire, ttl, hget, hset,
-        hgetall, hdel, hexists, zadd, zrem, zcard, zscore, zincrby,
-        zpopmin, zrevrange, zrevrank, zrangebyscore, sadd, srem,
-        sismember, scard, scan, flushall, flushdb, idempotencyCheck,
+        get,
+        set,
+        getdel,
+        del,
+        exists,
+        incr,
+        expire,
+        ttl,
+        hget,
+        hset,
+        hgetall,
+        hdel,
+        hexists,
+        zadd,
+        zrem,
+        zcard,
+        zscore,
+        zincrby,
+        zpopmin,
+        zrevrange,
+        zrevrank,
+        zrangebyscore,
+        sadd,
+        srem,
+        sismember,
+        scard,
+        scan,
+        flushall,
+        flushdb,
+        idempotencyCheck,
       } as unknown as Record<string, unknown>);
     } finally {
       _pipelineNesting--;
@@ -327,7 +352,10 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
   }
 
   function off(event: string, handler?: (...args: any[]) => void): BDDMockRedis {
-    if (!handler) { eventHandlers.delete(event); return mock as any; }
+    if (!handler) {
+      eventHandlers.delete(event);
+      return mock as any;
+    }
     const h = eventHandlers.get(event);
     if (h) {
       const i = h.indexOf(handler);
@@ -338,7 +366,11 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
 
   function emit(event: string, ...args: unknown[]) {
     const handlers = eventHandlers.get(event);
-    if (handlers) { for (const h of handlers) { h(...args); } }
+    if (handlers) {
+      for (const h of handlers) {
+        h(...args);
+      }
+    }
     return true;
   }
 
@@ -360,41 +392,100 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
   ): void => {};
 
   const atomicAddPlayer = async (
-    playerKey: string, induelKey: string, queueKey: string,
-    joinedAt: string, tierId: string, gameType: string,
-    address: string, ttl: string,
+    playerKey: string,
+    induelKey: string,
+    queueKey: string,
+    joinedAt: string,
+    tierId: string,
+    gameType: string,
+    address: string,
+    ttl: string,
   ): Promise<[number, number | string]> =>
-    cmdAtomicAddPlayer(store, playerKey, induelKey, queueKey, joinedAt, tierId, gameType, address, ttl);
+    cmdAtomicAddPlayer(
+      store,
+      playerKey,
+      induelKey,
+      queueKey,
+      joinedAt,
+      tierId,
+      gameType,
+      address,
+      ttl,
+    );
 
   const atomicPair = async (
-    queueKey: string, induelKey: string, _tierId: string, _gameType: string,
-    playerKeyPrefix: string, duelKeyPrefix: string,
+    queueKey: string,
+    induelKey: string,
+    _tierId: string,
+    _gameType: string,
+    playerKeyPrefix: string,
+    duelKeyPrefix: string,
   ): Promise<string[]> => {
     const result = cmdAtomicPair(store, queueKey, induelKey, playerKeyPrefix, duelKeyPrefix);
     return result ?? [];
   };
 
   const atomicClearDuel = async (
-    induelKey: string, address: string, duelKeyPrefix: string,
+    induelKey: string,
+    address: string,
+    duelKeyPrefix: string,
   ): Promise<number> => cmdAtomicClearDuel(store, induelKey, address, duelKeyPrefix);
 
   const idempotencyCheck = async (
-    idempotencyKey: string, entryKey: string, ttlSeconds: string,
+    idempotencyKey: string,
+    entryKey: string,
+    ttlSeconds: string,
   ): Promise<number> => cmdIdempotencyCheck(store, idempotencyKey, entryKey, Number(ttlSeconds));
 
   // ── Assemble mock ────────────────────────────────────────────────
 
   const mock: BDDMockRedis = {
     _store: store,
-    get, set, getdel, del, exists, incr, expire, ttl,
-    hget, hset, hgetall, hdel, hexists,
-    zadd, zrem, zcard, zscore, zincrby, zpopmin,
-    zrevrange, zrevrank, zrangebyscore,
-    sadd, srem, sismember, scard, scan,
-    pipeline, on, once, off, emit,
-    ping, quit, disconnect, flushall, flushdb,
-    defineCommand, atomicAddPlayer, atomicPair, atomicClearDuel, idempotencyCheck,
-    subscribe, unsubscribe, publish,
+    get,
+    set,
+    getdel,
+    del,
+    exists,
+    incr,
+    expire,
+    ttl,
+    hget,
+    hset,
+    hgetall,
+    hdel,
+    hexists,
+    zadd,
+    zrem,
+    zcard,
+    zscore,
+    zincrby,
+    zpopmin,
+    zrevrange,
+    zrevrank,
+    zrangebyscore,
+    sadd,
+    srem,
+    sismember,
+    scard,
+    scan,
+    pipeline,
+    on,
+    once,
+    off,
+    emit,
+    ping,
+    quit,
+    disconnect,
+    flushall,
+    flushdb,
+    defineCommand,
+    atomicAddPlayer,
+    atomicPair,
+    atomicClearDuel,
+    idempotencyCheck,
+    subscribe,
+    unsubscribe,
+    publish,
   };
 
   return mock;

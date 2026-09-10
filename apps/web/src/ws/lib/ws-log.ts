@@ -57,4 +57,3 @@ const callable: WsLogFn = Object.assign(
 );
 
 export const wsLog: WsLogFn = callable;
-

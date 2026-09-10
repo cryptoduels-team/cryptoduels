@@ -46,9 +46,7 @@ export const fakeNonce = (): string => `nonce-${(++nonceCounter).toString(36)}`;
  * Creates a manual mock function (no vitest dependency — Cucumber CommonJS).
  * Returns a callable function with mockReturnValue/mockReset support.
  */
-function createMockFn(
-  defaultReturn: unknown,
-): (() => unknown) & {
+function createMockFn(defaultReturn: unknown): (() => unknown) & {
   mockReturnValue: (v: unknown) => void;
   mockReset: () => void;
   _calls: unknown[][];

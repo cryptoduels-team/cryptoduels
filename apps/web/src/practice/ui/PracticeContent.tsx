@@ -1,7 +1,13 @@
 'use client';
 
 import type { Icon } from '@phosphor-icons/react';
-import { ArrowsDownUpIcon, CoinVerticalIcon, CrownIcon, DiceFiveIcon, GameControllerIcon } from '@phosphor-icons/react';
+import {
+  ArrowsDownUpIcon,
+  CoinVerticalIcon,
+  CrownIcon,
+  DiceFiveIcon,
+  GameControllerIcon,
+} from '@phosphor-icons/react';
 import { AnimatePresence } from 'motion/react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';

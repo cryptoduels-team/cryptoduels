@@ -14,10 +14,8 @@
  * leave alive (mostly config + close).
  */
 
-import WebSocketClient from 'ws';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { logger } from '../logger.js';
-import { cancelBotMatch } from '../matchmaking/bot.js';
+import WebSocketClient from 'ws';
 import {
   bootWsHarness,
   captureUpgradeOutcome,
@@ -28,6 +26,8 @@ import {
   openClientWithServerSide,
   type WsHarness,
 } from '../__tests__/factories/ws-test-harness.js';
+import { logger } from '../logger.js';
+import { cancelBotMatch } from '../matchmaking/bot.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -148,9 +148,7 @@ describe('WsServer mutation coverage', () => {
       expect(() => serverSide.emit('error', new Error('socket x'))).not.toThrow();
       const errs = logCalls('ws:socket_error', 'error');
       expect(errs).toHaveLength(1);
-      expect(errs[0][1]).toEqual(
-        expect.objectContaining({ address: ADDR, error: 'socket x' }),
-      );
+      expect(errs[0][1]).toEqual(expect.objectContaining({ address: ADDR, error: 'socket x' }));
       await closeAndAwaitServerSide(client, serverSide);
     });
 
@@ -218,9 +216,7 @@ describe('WsServer mutation coverage', () => {
       client.send(JSON.stringify({ type: 'ping' }));
       // Wire contract: handleMessage routes ping → pong (removing the
       // handleMessage call or its .catch chain yields no pong / a closed sock).
-      await vi.waitFor(() =>
-        expect(received.some((m) => m.includes('"pong"'))).toBe(true),
-      );
+      await vi.waitFor(() => expect(received.some((m) => m.includes('"pong"'))).toBe(true));
       expect(closeSpy).not.toHaveBeenCalled();
       await closeAndAwaitServerSide(client, serverSide);
     });

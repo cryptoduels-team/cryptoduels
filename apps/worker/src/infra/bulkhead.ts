@@ -48,10 +48,7 @@ export class BulkheadRejectedError extends Error {
  * Only the limit + queue capacity would reject — but we allow unlimited
  * queue by default. Use `limitWithBulkhead` for limited queue.
  */
-export function limitWithBulkhead<T>(
-  subsystem: Subsystem,
-  fn: () => Promise<T>,
-): Promise<T> {
+export function limitWithBulkhead<T>(subsystem: Subsystem, fn: () => Promise<T>): Promise<T> {
   const limiter = limiters[subsystem];
   return limiter(fn);
 }

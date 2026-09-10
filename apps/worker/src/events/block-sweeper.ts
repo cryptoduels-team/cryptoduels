@@ -10,10 +10,7 @@ import type { Log, PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import { CHUNK_POST_L2, CHUNK_PRE_L2, resolveHardforkBlock } from './constants.js';
 
-export type ChunkCallback = (
-  fromBlock: bigint,
-  toBlock: bigint,
-) => Promise<void>;
+export type ChunkCallback = (fromBlock: bigint, toBlock: bigint) => Promise<void>;
 
 /**
  * Sweep blocks from fromBlock..toBlock, invoking cb(chunk) for each chunk.

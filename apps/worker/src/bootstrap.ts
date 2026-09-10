@@ -9,18 +9,18 @@
  */
 
 import 'dotenv/config';
-import type { Redis } from 'ioredis';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import type { Redis } from 'ioredis';
 import { NonceManager } from './auth/nonce.js';
 import { SiweVerifier } from './auth/siwe.js';
+import { AntiCheatStore, setAntiCheatStore } from './chess/anti-cheat-multigame.js';
 import { ChessBot } from './chess/bot.js';
 import { ClockTicker } from './chess/clock-ticker.js';
 import { ChessGameManager } from './chess/game-manager.js';
 import { OrphanHandler } from './chess/orphan-handler.js';
 import { ChessResolver } from './chess/resolver.js';
-import { setAntiCheatStore, AntiCheatStore } from './chess/anti-cheat-multigame.js';
 import { FencingToken } from './concurrency/fencing-token.js';
 import { config } from './config.js';
 import { DuelCreator } from './duels/creator.js';
@@ -41,18 +41,18 @@ import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
 import { MatchmakingPauseController } from './matchmaking/pause-controller.js';
 import { MatchmakingQueue } from './matchmaking/queue.js';
+import { reconcileQueues } from './matchmaking/queue-reconcile.js';
 import { expireStaleQueueEntries } from './matchmaking/queue-timeout.js';
 import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
 import { createMatchmakingTick, type TickQueue, type TickRedis } from './matchmaking/tick.js';
-import { reconcileQueues } from './matchmaking/queue-reconcile.js';
 import { CompensationMonitor } from './monitoring/compensation-monitor.js';
-import { startDlqMonitor } from './ws/saga/dlq.js';
 import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
 import { createClients } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
 import { Heartbeat } from './ws/heartbeat.js';
+import { startDlqMonitor } from './ws/saga/dlq.js';
 import { WsServer } from './ws/server.js';
 import { SessionManager } from './ws/sessions.js';
 import { StatsBroadcaster } from './ws/stats-broadcaster.js';
@@ -154,17 +154,33 @@ export async function main(): Promise<void> {
   if (antiCheatStore) setAntiCheatStore(antiCheatStore);
 
   const chessManager = new ChessGameManager(
-    { chessTimeLimitMs: config.chessTimeLimitMs, chessMaxConcurrentGames: config.chessMaxConcurrentGames },
+    {
+      chessTimeLimitMs: config.chessTimeLimitMs,
+      chessMaxConcurrentGames: config.chessMaxConcurrentGames,
+    },
     async (result) => {
       const duelIdStr = result.duelId.toString();
-      bus.emit('ChessGameEnded', { duelId: result.duelId, winner: result.winner, reason: result.reason, replayLog: result.replayLog });
-      logger.info('chess:game_end_callback', { action: 'chess_game_end_callback', duelId: duelIdStr, winner: result.winner, reason: result.reason });
+      bus.emit('ChessGameEnded', {
+        duelId: result.duelId,
+        winner: result.winner,
+        reason: result.reason,
+        replayLog: result.replayLog,
+      });
+      logger.info('chess:game_end_callback', {
+        action: 'chess_game_end_callback',
+        duelId: duelIdStr,
+        winner: result.winner,
+        reason: result.reason,
+      });
     },
   );
 
   const chessBot = new ChessBot(
     chessManager,
-    { chessBotDelayMinMs: config.chessBotDelayMinMs, chessBotDelayMaxMs: config.chessBotDelayMaxMs },
+    {
+      chessBotDelayMinMs: config.chessBotDelayMinMs,
+      chessBotDelayMaxMs: config.chessBotDelayMaxMs,
+    },
     (duelId, move) => {
       // Bot moves bypass the WS command handler — broadcast chess:move_made.
       // Same status guard as chess-move.ts: if the bot's own clock expired
@@ -175,7 +191,13 @@ export async function main(): Promise<void> {
       if (snapshot?.status !== 'active') return;
       sessions.notifyPlayers([snapshot.whiteAddress, snapshot.blackAddress], {
         type: 'chess:move_made',
-        payload: { duelId: duelId.toString(), move, fen: snapshot.fen, whiteTimeMs: snapshot.whiteTimeMs, blackTimeMs: snapshot.blackTimeMs },
+        payload: {
+          duelId: duelId.toString(),
+          move,
+          fen: snapshot.fen,
+          whiteTimeMs: snapshot.whiteTimeMs,
+          blackTimeMs: snapshot.blackTimeMs,
+        },
       });
     },
   );
@@ -206,13 +228,23 @@ export async function main(): Promise<void> {
   // ── Event processing ──────────────────────────────────────────────
   const deliveryManager = new DeliveryManager(sessions);
   const eventProcessor = new EventProcessor(
-    duelState, sessions, matchmaking, bus,
-    clients.publicClient, config.vaultAddress,
-    deliveryManager, chessManager, pong.manager, pong.endedGames,
+    duelState,
+    sessions,
+    matchmaking,
+    bus,
+    clients.publicClient,
+    config.vaultAddress,
+    deliveryManager,
+    chessManager,
+    pong.manager,
+    pong.endedGames,
   );
   const eventListener = new EventListener(
-    clients.publicClient, clients.wsPublicClient, config,
-    (logs) => eventProcessor.processLogs(logs), checkpointStore,
+    clients.publicClient,
+    clients.wsPublicClient,
+    config,
+    (logs) => eventProcessor.processLogs(logs),
+    checkpointStore,
   );
   await eventListener.start();
 
@@ -230,35 +262,62 @@ export async function main(): Promise<void> {
   await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
 
   if (redis) {
-    await reconcileQueues(matchmaking, redis, clients.publicClient, config.vaultAddress as `0x${string}`);
+    await reconcileQueues(
+      matchmaking,
+      redis,
+      clients.publicClient,
+      config.vaultAddress as `0x${string}`,
+    );
   }
 
   // ── WS server ─────────────────────────────────────────────────────
   const reauthIntervalMs = 30 * 60 * 1000;
-  const onAuthenticated: NonNullable<import('./ws/server.js').WsServerDeps['onAuthenticated']> = (ws) => {
+  const onAuthenticated: NonNullable<import('./ws/server.js').WsServerDeps['onAuthenticated']> = (
+    ws,
+  ) => {
     const reauthTimer = setInterval(async () => {
       if (!ws.authenticated) return;
       try {
         const session = sessions.get(ws.address!);
-        if (!session) { ws.close(4001, 'Session expired'); return; }
+        if (!session) {
+          ws.close(4001, 'Session expired');
+          return;
+        }
         ws.lastAuthValidation = Date.now();
         const maxAge = reauthIntervalMs * 2;
         const now = Date.now();
         if (ws.lastAuthValidation > 0 && now - ws.lastAuthValidation > maxAge) {
-          ws.close(4001, 'Session expired'); return;
+          ws.close(4001, 'Session expired');
+          return;
         }
       } catch (err) {
-        logger.error('ws:reauth_error', { playerId: ws.address, error: err instanceof Error ? err.message : String(err) });
+        logger.error('ws:reauth_error', {
+          playerId: ws.address,
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     }, reauthIntervalMs);
     ws.reauthTimer = reauthTimer;
   };
 
   const wsServer = new WsServer(healthServer.httpServer, {
-    config, sessions, siweVerifier, matchmaking, duelCreator, duelState,
-    nonceManager, publicClient: clients.publicClient, bus, deliveryManager,
-    playerMutex, chessManager, chessBot, pongManager: pong.manager,
-    pauseController, fencingToken, onAuthenticated,
+    config,
+    sessions,
+    siweVerifier,
+    matchmaking,
+    duelCreator,
+    duelState,
+    nonceManager,
+    publicClient: clients.publicClient,
+    bus,
+    deliveryManager,
+    playerMutex,
+    chessManager,
+    chessBot,
+    pongManager: pong.manager,
+    pauseController,
+    fencingToken,
+    onAuthenticated,
   });
 
   // ── Start background services ─────────────────────────────────────
@@ -275,7 +334,8 @@ export async function main(): Promise<void> {
     const allGames: number[] = [...INSTANT_GAME_TYPES, ...SKILL_GAME_TYPES];
     const tickQueues: TickQueue[] = TIERS.flatMap((tier) =>
       allGames.map((gameType) => ({
-        gameType, tierUsdc: tier.id,
+        gameType,
+        tierUsdc: tier.id,
         expireStale: (gt: number, ti: number) => expireStaleQueueEntries(redis, gt as GameType, ti),
         tryMatch: (gt: number, ti: number) => matchmaking.tryMatch(ti, gt as GameType),
         updateStats: async (gt: number, ti: number) => {},
@@ -290,11 +350,19 @@ export async function main(): Promise<void> {
   }
 
   // ── Reaper & monitoring ───────────────────────────────────────────
-  const duelReaper = new DuelReaper(duelState, duelCreator, matchmaking, sessions, clients.publicClient, config);
+  const duelReaper = new DuelReaper(
+    duelState,
+    duelCreator,
+    matchmaking,
+    sessions,
+    clients.publicClient,
+    config,
+  );
   duelReaper.start();
 
   const balanceMonitor = new OperatorBalanceMonitor(
-    clients.publicClient, clients.operatorAccount.address,
+    clients.publicClient,
+    clients.operatorAccount.address,
     (newTier, prevTier) => {
       if (newTier === 'EMERGENCY') pauseController.pause('OPERATOR_BALANCE_EMERGENCY');
       else if (prevTier === 'EMERGENCY') pauseController.resume('OPERATOR_BALANCE_EMERGENCY');
@@ -306,12 +374,17 @@ export async function main(): Promise<void> {
   healthServer.setState('ready');
 
   if (config.botEnabled && config.botAddress) {
-    logger.info('bot:enabled', { botAddress: config.botAddress, matchDelayMs: config.botMatchDelayMs });
+    logger.info('bot:enabled', {
+      botAddress: config.botAddress,
+      matchDelayMs: config.botMatchDelayMs,
+    });
   }
 
   logger.info('worker:ready', {
-    port: config.port, chainId: config.chainId,
-    operator: clients.operatorAccount.address, vault: config.vaultAddress,
+    port: config.port,
+    chainId: config.chainId,
+    operator: clients.operatorAccount.address,
+    vault: config.vaultAddress,
     botEnabled: config.botEnabled,
   });
 
@@ -327,10 +400,13 @@ export async function main(): Promise<void> {
 
     logger.info('worker:shutdown_start', { signal });
 
-    const watchdog = setTimeout(() => {
-      logger.error('worker:shutdown_watchdog', { signal });
-      process.exit(1);
-    }, (config.drainingSeconds - 2) * 1000);
+    const watchdog = setTimeout(
+      () => {
+        logger.error('worker:shutdown_watchdog', { signal });
+        process.exit(1);
+      },
+      (config.drainingSeconds - 2) * 1000,
+    );
     watchdog.unref();
 
     healthServer.setState('draining');

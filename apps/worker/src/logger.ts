@@ -23,8 +23,8 @@
 import { appendFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { getEnvContext } from '@cryptoduels/shared/src/lib/env-context.js';
 import { bigIntReplacer } from '@cryptoduels/shared/src/lib/bigint-json.js';
+import { getEnvContext } from '@cryptoduels/shared/src/lib/env-context.js';
 
 export type LogLevel = 'info' | 'warn' | 'error' | 'debug';
 

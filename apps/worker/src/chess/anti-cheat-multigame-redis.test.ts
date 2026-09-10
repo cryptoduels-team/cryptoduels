@@ -12,10 +12,10 @@
  * Debt: tech-debts-ask → D1 anti-cheat Redis
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { join, dirname } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /** Read a source file co-located with this test file. */
 function readSource(filename: string): string {
@@ -27,8 +27,12 @@ function readSource(filename: string): string {
 // ── D1.1: updateAntiCheatScore persists in Redis ──────────────────────
 
 describe('D1.1 — updateAntiCheatScore persists in Redis', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('D1.1a — source code calls Redis (no Map-only path)', () => {
     const src = readSource('anti-cheat-multigame.ts');
@@ -36,7 +40,10 @@ describe('D1.1 — updateAntiCheatScore persists in Redis', () => {
     // The implementation MUST contain Redis method calls (hset, hincrby, set, etc.).
     // Currently it only uses store.set() on a Map — this assertion fails.
     const hasRedisCall = /redis\.(hset|hincrby|hgetall|set|expire|setex)\s*\(/.test(src);
-    expect(hasRedisCall, 'updateAntiCheatScore must call Redis.hset/hgetall, not only Map.set').toBe(true);
+    expect(
+      hasRedisCall,
+      'updateAntiCheatScore must call Redis.hset/hgetall, not only Map.set',
+    ).toBe(true);
   });
 
   it('D1.1b — key pattern includes the canonical prefix', () => {
@@ -57,8 +64,12 @@ describe('D1.1 — updateAntiCheatScore persists in Redis', () => {
 // ── D1.2: multi-worker sharing ────────────────────────────────────────
 
 describe('D1.2 — two worker instances share the same Redis score', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('D1.2 — store is NOT a plain Map (Redis-backed)', () => {
     const src = readSource('anti-cheat-multigame.ts');
@@ -73,8 +84,12 @@ describe('D1.2 — two worker instances share the same Redis score', () => {
 // ── D1.3: decay on read (persisted) ──────────────────────────────────
 
 describe('D1.3 — getAntiCheatScore applies decay when reading', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   // The current Map-only code applies decay on read (DECAY_RATE = 0.95)
   // BUT the decayed value is NOT persisted back to Redis.
@@ -96,8 +111,12 @@ describe('D1.3 — getAntiCheatScore applies decay when reading', () => {
 // ── D1.4: Redis failure degrades gracefully ──────────────────────────
 
 describe('D1.4 — Redis failure degrades gracefully (frozen scores)', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('D1.4 — source code has try/catch around Redis operations', () => {
     const src = readSource('anti-cheat-multigame.ts');
@@ -112,8 +131,12 @@ describe('D1.4 — Redis failure degrades gracefully (frozen scores)', () => {
 // ── D1.5: banned always false ────────────────────────────────────────
 
 describe('D1.5 — banned is never auto-ban', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   // checkAntiCheatThreshold already returns banned: false.
   // This test verifies the desired invariant holds.
