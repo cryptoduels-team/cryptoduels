@@ -323,100 +323,11 @@ CryptoDuels usa 2 MCP servers que integran RAG/contexto:
 
 ## MCP Tasks Extension — Attack Surface
 
-MCP Tasks (ext-tasks) permite operaciones asíncronas con polling. CryptoDuels
-expone MCP servers (code-review-graph, engram) que podrían implementar Tasks.
-
-**G41: Polling sin autenticación es attack surface**
-- Tasks/get sin auth permite enumeración de task IDs y states
-- Mitigar: requiere SIWE session token para toda operación MCP
-- Fuente: [MCP Tasks Extension](https://modelcontextprotocol.io/extensions/tasks/overview)
-
-**G42: Cooperative cancellation = ataque de negación**
-- tasks/cancel es best-effort — un atacante puede enviar cancel masivo
-- Mitigar: rate limiting por sesión, cancel solo por task owner
-- Fuente: [MCP Tasks Extension — Cancellation](https://modelcontextprotocol.io/extensions/tasks/overview)
-
-**G43: Mid-flight input = confused deputy**
-- tasks/input_required expone elicitation que un atacante puede manipular
-- Mitigar: validar inputResponses con Zod schema, no confiar en client input
-- Fuente: [MCP Tasks Extension — Mid-flight input](https://modelcontextprotocol.io/extensions/tasks/overview)
-
-## AI Skills como Superficie de Ataque
-
-CryptoDuels usa skills dirigidas por IA (`.pi/skills/`). Cada skill contiene
-markdown con instrucciones que el LLM interpreta — esto es una superficie de
-prompt injection indirecta si las skills son modificadas por un atacante.
-
-**G44: Skills como vector de prompt injection**
-- Skills modificadas pueden contener instrucciones maliciosas que el LLM ejecuta
-- Mitigar: SHA-256 hash de cada skill en git, verificar integridad antes de carga
-- Control: git commit hooks que rechazan cambios no firmados en `.pi/skills/`
-- Fuente: [OWASP LLM01:2025 — Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)
-
-**G45: Engram memory poisoning**
-- mem_save sin validación permite almacenar observaciones maliciosas
-- Mitigación en CryptoDuels:
-  - G3: Validar fuente de datos antes de ingestar
-  - G9: Anti-poisoning: verificar integridad de observaciones
-  - G25: Permission-aware: solo requester accede a sus propias memorias
-  - Validar topic_key contra allow-list de keys conocidas
-- Fuente: [Memory is a Feature. It Is Also an Attack Surface](https://genai.owasp.org/2026/05/13/memory-is-a-feature-it-is-also-an-attack-surface/)
-
-**G46: Code-review-graph como RAG no intencionado**
-- Semantic search sobre codebase puede retornar código sensible (keys, internals)
-- Mitigar: G25 (permission-aware), G8 (log every query), G30 (no ejecutar código del graph)
-- Fuente: [OWASP LLM08:2025 — Vector and Embedding Weaknesses](https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/)
+G41-G46, con mitigacion y fuentes, viven en [`references/agent-surface.md`](references/agent-surface.md).
 
 ## Checklist de Seguridad RAG
 
-| # | Regla | Verificable | Auto | Manual |
-|---|-------|-------------|------|--------|
-| G1 | Sanitizar input antes de embedding | ✅ | | |
-| G2 | Clasificar datos por sensibilidad | ✅ | | |
-| G3 | Validar fuente de datos | ✅ | | |
-| G4 | Chunking con metadata de acceso | ✅ | | |
-| G5 | Verificar integridad del modelo | ✅ | | |
-| G6 | Proteger contra embedding inversion | ✅ | | |
-| G7 | Separación lógica multi-tenant | ✅ | | |
-| G8 | Logging de retrieval | ✅ | | |
-| G9 | Anti-poisoning vector store | ✅ | | |
-| G10 | RAG Triad validation | ✅ | | |
-| G11 | Segregar contenido externo | ✅ | | |
-| G12 | Rate limiting queries vectoriales | ✅ | | |
-| G13 | No incluir secrets en system prompt | ✅ | | |
-| G14 | Guardrails externos al LLM | ✅ | | |
-| G15 | No delegar security controls al LLM | ✅ | | |
-| G16 | Constrain model behavior | ✅ | | |
-| G17 | Validar output format | ✅ | | |
-| G18 | Zero-trust en LLM output | ✅ | | |
-| G19 | Context-aware output encoding | ✅ | | |
-| G20 | CSP nonce-based para LLM content | ✅ | | |
-| G21 | Detectar y redactar PII | ✅ | | |
-| G22 | No embeddingar datos on-chain sensibles | ✅ | | |
-| G23 | Classificar datos del codebase | ✅ | | |
-| G24 | No exponer system prompt | ✅ | | |
-| G25 | Permission-aware retrieval | ✅ | | |
-| G26 | Least privilege MCP tools | ✅ | | |
-| G27 | Rate limiting LLM calls | ✅ | | |
-| G28 | Token budget por query | ✅ | | |
-| G29 | Verificar output antes de execution | ✅ | | |
-| G30 | Human-in-the-loop high-risk | ✅ | | |
-| G31 | Verificar supply chain modelos | ✅ | | |
-| G32 | State Handle security | ✅ | | |
-| G33 | Token Passthrough prevention | ✅ | | |
-| G34 | SSRF Prevention | ✅ | | |
-| G35 | OAuth URL Validation | ✅ | | |
-| G36 | stdio Transport Security | ✅ | | |
-| G37 | Confused Deputy prevention | ✅ | | |
-| G38 | Mix-Up Attack prevention | ✅ | | |
-| G39 | Scope Minimization | ✅ | | |
-| G40 | Local MCP Server Compromise | ✅ | | |
-| G41 | MCP Tasks polling auth | ✅ | | |
-| G42 | MCP Tasks cancel rate limit | ✅ | | |
-| G43 | MCP Tasks input validation | ✅ | | |
-| G44 | AI Skills integrity verification | ✅ | | |
-| G45 | Engram memory poisoning defense | ✅ | | |
-| G46 | Code-review-graph RAG controls | ✅ | | |
+Las 46 reglas verificables (G1-G46) con su columna Auto/Manual viven en [`references/security-checklist.md`](references/security-checklist.md).
 
 ## References
 
