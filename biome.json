@@ -57,6 +57,7 @@
       "specs/**/*.ts",
       "scripts/**/*.ts",
       "scripts/**/*.js",
+      ".pi/extensions/**/*.ts",
       "!**/.next",
       "!**/dist",
       "!**/node_modules",
