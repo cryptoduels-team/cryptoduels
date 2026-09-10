@@ -6,8 +6,8 @@
  * 1. Fix garbled encodings in feature files (â€" -> —, â†' -> →, âˆž -> ∞)
  * 2. Add missing step definitions to auth-when.steps.ts and auth-then.steps.ts
  */
-const fs = require('fs');
-const path = require('path');
+const fs = require('node:fs');
+const path = require('node:path');
 
 // ==========================================
 // PART 1: Fix encoding in feature files

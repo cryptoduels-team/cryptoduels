@@ -14,7 +14,7 @@
  * Exit 0 = all synced. Exit 1 = missing vars found (listed on stderr).
  */
 
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOT = process.cwd();
@@ -25,12 +25,12 @@ const ROOT = process.cwd();
 
 /** Standard Node.js runtime / platform-injected vars — no .env.example needed. */
 const ALLOWLIST = new Set([
-  'NODE_ENV',           // standard Node.js
-  'PORT',               // standard, documented in example
-  'VERCEL',             // platform-injected by Vercel
-  'VERCEL_ENV',         // platform-injected by Vercel
-  'CI',                 // platform-injected by GitHub Actions
-  'PATH',               // system PATH — not a project env var
+  'NODE_ENV', // standard Node.js
+  'PORT', // standard, documented in example
+  'VERCEL', // platform-injected by Vercel
+  'VERCEL_ENV', // platform-injected by Vercel
+  'CI', // platform-injected by GitHub Actions
+  'PATH', // system PATH — not a project env var
   // Railway-injected (never set in .env.example — injected by Railway dashboard)
   'RAILWAY_DEPLOYMENT_ID',
   'RAILWAY_ENVIRONMENT_ID',
@@ -40,9 +40,9 @@ const ALLOWLIST = new Set([
   'RAILWAY_PUBLIC_DOMAIN',
   'RAILWAY_PRIVATE_DOMAIN',
   // Test-only / dev-only — not needed in .env.example
-  'NEXT_PUBLIC_E2E',            // Playwright test flag
-  'ALLOW_INTEGRATION_MODE',     // e2e integration scripts only
-  'NEXT_PUBLIC_VERCEL_ENV',     // platform-injected by Vercel (same as VERCEL_ENV)
+  'NEXT_PUBLIC_E2E', // Playwright test flag
+  'ALLOW_INTEGRATION_MODE', // e2e integration scripts only
+  'NEXT_PUBLIC_VERCEL_ENV', // platform-injected by Vercel (same as VERCEL_ENV)
   // Contracts: mutation testing override — not a project env var
   'GAMBIT_SOLC',
 ]);
@@ -62,9 +62,7 @@ const PATTERNS = [
 function extractKeysFromContent(content) {
   const keys = new Set();
   for (const pattern of PATTERNS) {
-    pattern.lastIndex = 0;
-    let match;
-    while ((match = pattern.exec(content)) !== null) {
+    for (const match of content.matchAll(pattern)) {
       if (pattern === PATTERNS[2]) {
         const names = match[1].split(',').map((n) => n.trim());
         for (const name of names) {
@@ -86,7 +84,8 @@ function extractEnvKeysFromDirSync(dir, fileFilter) {
     for (const entry of entries) {
       const fullPath = join(currentDir, entry.name);
       if (entry.isDirectory()) {
-        if (entry.name === 'node_modules' || entry.name === '.next' || entry.name === 'dist') continue;
+        if (entry.name === 'node_modules' || entry.name === '.next' || entry.name === 'dist')
+          continue;
         walkDir(fullPath);
       } else if (entry.isFile() && fileFilter(entry.name, fullPath)) {
         const content = readFileSync(fullPath, 'utf-8');
@@ -143,24 +142,31 @@ const webKeys = new Set();
 for (const k of extractEnvKeysFromDirSync(
   join(ROOT, 'apps', 'web', 'app'),
   (name) => (name.endsWith('.ts') || name.endsWith('.tsx')) && !isTestFile(name),
-)) webKeys.add(k);
+))
+  webKeys.add(k);
 for (const k of extractEnvKeysFromDirSync(
   join(ROOT, 'apps', 'web', 'src'),
   (name) => (name.endsWith('.ts') || name.endsWith('.tsx')) && !isTestFile(name),
-)) webKeys.add(k);
+))
+  webKeys.add(k);
 for (const k of extractEnvKeysFromFile(join(ROOT, 'apps', 'web', 'proxy.ts'))) webKeys.add(k);
 
 // 3. Contracts env keys (scripts + deploy + hardhat.config)
 const contractsKeys = new Set();
 for (const k of extractEnvKeysFromDirSync(
   join(ROOT, 'contracts', 'scripts'),
-  (name) => (name.endsWith('.ts') || name.endsWith('.js') || name.endsWith('.mjs')) && !isTestFile(name),
-)) contractsKeys.add(k);
+  (name) =>
+    (name.endsWith('.ts') || name.endsWith('.js') || name.endsWith('.mjs')) && !isTestFile(name),
+))
+  contractsKeys.add(k);
 for (const k of extractEnvKeysFromDirSync(
   join(ROOT, 'contracts', 'deploy'),
-  (name) => (name.endsWith('.ts') || name.endsWith('.js') || name.endsWith('.mjs')) && !isTestFile(name),
-)) contractsKeys.add(k);
-for (const k of extractEnvKeysFromFile(join(ROOT, 'contracts', 'hardhat.config.ts'))) contractsKeys.add(k);
+  (name) =>
+    (name.endsWith('.ts') || name.endsWith('.js') || name.endsWith('.mjs')) && !isTestFile(name),
+))
+  contractsKeys.add(k);
+for (const k of extractEnvKeysFromFile(join(ROOT, 'contracts', 'hardhat.config.ts')))
+  contractsKeys.add(k);
 
 // 4. Parse .env.example files
 const workerExample = parseEnvExample(join(ROOT, 'apps', 'worker', '.env.example'));
@@ -186,16 +192,22 @@ let hasErrors = false;
 
 if (missingWorker.length > 0) {
   hasErrors = true;
-  console.error(`\n[env-sync] apps/worker: ${missingWorker.length} vars in code but missing from .env.example:`);
+  console.error(
+    `\n[env-sync] apps/worker: ${missingWorker.length} vars in code but missing from .env.example:`,
+  );
   for (const key of missingWorker) console.error(`  - ${key}`);
 }
 
 if (missingWeb.length > 0) {
   hasErrors = true;
   if (!existsSync(join(ROOT, 'apps', 'web', '.env.example'))) {
-    console.error(`\n[env-sync] apps/web: .env.example does not exist — ${missingWeb.length} vars in code:`);
+    console.error(
+      `\n[env-sync] apps/web: .env.example does not exist — ${missingWeb.length} vars in code:`,
+    );
   } else {
-    console.error(`\n[env-sync] apps/web: ${missingWeb.length} vars in code but missing from .env.example:`);
+    console.error(
+      `\n[env-sync] apps/web: ${missingWeb.length} vars in code but missing from .env.example:`,
+    );
   }
   for (const key of missingWeb) console.error(`  - ${key}`);
 }
@@ -203,9 +215,13 @@ if (missingWeb.length > 0) {
 if (missingContracts.length > 0) {
   hasErrors = true;
   if (!existsSync(join(ROOT, 'contracts', '.env.example'))) {
-    console.error(`\n[env-sync] contracts: .env.example does not exist — ${missingContracts.length} vars in code:`);
+    console.error(
+      `\n[env-sync] contracts: .env.example does not exist — ${missingContracts.length} vars in code:`,
+    );
   } else {
-    console.error(`\n[env-sync] contracts: ${missingContracts.length} vars in code but missing from .env.example:`);
+    console.error(
+      `\n[env-sync] contracts: ${missingContracts.length} vars in code but missing from .env.example:`,
+    );
   }
   for (const key of missingContracts) console.error(`  - ${key}`);
 }
@@ -215,6 +231,8 @@ if (hasErrors) {
   console.error('[env-sync] Add the missing vars to the corresponding .env.example files.');
   process.exit(1);
 } else {
-  console.log('[env-sync] PASS — all env vars used in source code are documented in .env.example files.');
+  console.log(
+    '[env-sync] PASS — all env vars used in source code are documented in .env.example files.',
+  );
   process.exit(0);
 }

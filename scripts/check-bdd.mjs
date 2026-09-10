@@ -7,7 +7,7 @@ const f = r.features.find(
 );
 if (f) {
   const s = f.scenarios.flatMap((x) => x.steps);
-  console.log(f.name + ':');
+  console.log(`${f.name}:`);
   console.log('  Total:', s.length);
   console.log('  Pass:', s.filter((x) => x.result.status === 'passed').length);
   console.log('  Undefined:', s.filter((x) => x.result.status === 'undefined').length);
@@ -16,9 +16,11 @@ if (f) {
     const amb = sc.steps.filter((x) => x.result.status === 'ambiguous');
     const udef = sc.steps.filter((x) => x.result.status === 'undefined');
     if (amb.length > 0 || udef.length > 0) {
-      console.log('  Sc' + (i + 1) + ': ambig=' + amb.length + ', undefined=' + udef.length);
+      console.log(`  Sc${i + 1}: ambig=${amb.length}, undefined=${udef.length}`);
       if (udef.length > 0) {
-        udef.forEach((us) => console.log('    UNDEF: ' + us.text));
+        udef.forEach((us) => {
+          console.log(`    UNDEF: ${us.text}`);
+        });
       }
     }
   });

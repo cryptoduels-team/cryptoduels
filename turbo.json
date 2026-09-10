@@ -1,5 +1,10 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalPassThroughEnv": [
+    "BDD_CUCUMBER_TIMEOUT_MS",
+    "EXPECT_PORT",
+    "EXPECT_INSTRUCTION"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],

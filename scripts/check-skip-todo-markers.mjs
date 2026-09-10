@@ -41,10 +41,7 @@ const STRING_OR_TEMPLATE = /(["'`])(?:[^\\]|\\.)*?\1/g;
 function maskNonCode(line) {
   if (COMMENT_LINE.test(line)) return ''; // whole-line comment
   // mask inline strings/templates, keeping the delimiter (best-effort — sufficient for this policy)
-  let masked = line.replace(
-    STRING_OR_TEMPLATE,
-    (m) => m[0] + ' '.repeat(m.length - 2) + m.at(-1),
-  );
+  let masked = line.replace(STRING_OR_TEMPLATE, (m) => m[0] + ' '.repeat(m.length - 2) + m.at(-1));
   // mask trailing `// ...` after code
   const inline = masked.indexOf('//');
   if (inline !== -1) masked = masked.slice(0, inline);
@@ -269,6 +266,6 @@ function main() {
 
 // Node ESM main-module check: run main() only when invoked directly,
 // not when imported by the test file.
-if (process.argv[1] && process.argv[1].endsWith('check-skip-todo-markers.mjs')) {
+if (process.argv[1]?.endsWith('check-skip-todo-markers.mjs')) {
   process.exit(main());
 }

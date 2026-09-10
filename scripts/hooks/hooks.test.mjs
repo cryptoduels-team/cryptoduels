@@ -10,10 +10,10 @@
  * deleted, corrupted, or unwired from package.json.
  */
 
-import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
 
 const ROOT = process.cwd();
 
@@ -62,17 +62,12 @@ test('bash syntax check — post-merge.sh', () => {
 /* ------------------------------------------------------------------ */
 
 test('package.json — commitlint devDependencies', () => {
-  const pkg = JSON.parse(
-    readFileSync(`${ROOT}/package.json`, 'utf8')
-  );
+  const pkg = JSON.parse(readFileSync(`${ROOT}/package.json`, 'utf8'));
   const devDeps = pkg.devDependencies || {};
-  assert.ok(
-    devDeps['@commitlint/cli'],
-    '@commitlint/cli not found in devDependencies'
-  );
+  assert.ok(devDeps['@commitlint/cli'], '@commitlint/cli not found in devDependencies');
   assert.ok(
     devDeps['@commitlint/config-conventional'],
-    '@commitlint/config-conventional not found in devDependencies'
+    '@commitlint/config-conventional not found in devDependencies',
   );
 });
 
@@ -81,15 +76,11 @@ test('package.json — commitlint devDependencies', () => {
 /* ------------------------------------------------------------------ */
 
 test('commitlint config — commitlint.config.ts or .commitlintrc.json', () => {
-  const commitlintConfigTs = existsSync(
-    `${ROOT}/commitlint.config.ts`
-  );
-  const commitlintRcJson = existsSync(
-    `${ROOT}/.commitlintrc.json`
-  );
+  const commitlintConfigTs = existsSync(`${ROOT}/commitlint.config.ts`);
+  const commitlintRcJson = existsSync(`${ROOT}/.commitlintrc.json`);
   assert.ok(
     commitlintConfigTs || commitlintRcJson,
-    'No commitlint config found (expected commitlint.config.ts or .commitlintrc.json at repo root)'
+    'No commitlint config found (expected commitlint.config.ts or .commitlintrc.json at repo root)',
   );
 });
 
@@ -98,13 +89,10 @@ test('commitlint config — commitlint.config.ts or .commitlintrc.json', () => {
 /* ------------------------------------------------------------------ */
 
 test('pre-commit.sh — TruffleHog wiring', () => {
-  const content = readFileSync(
-    `${ROOT}/scripts/hooks/pre-commit.sh`,
-    'utf8'
-  );
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-commit.sh`, 'utf8');
   assert.ok(
     content.includes('trufflehog') || content.includes('security-secret-scan'),
-    'pre-commit.sh must reference TruffleHog or security-secret-scan'
+    'pre-commit.sh must reference TruffleHog or security-secret-scan',
   );
 });
 
@@ -113,13 +101,10 @@ test('pre-commit.sh — TruffleHog wiring', () => {
 /* ------------------------------------------------------------------ */
 
 test('pre-push.sh — TruffleHog wiring', () => {
-  const content = readFileSync(
-    `${ROOT}/scripts/hooks/pre-push.sh`,
-    'utf8'
-  );
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
   assert.ok(
     content.includes('trufflehog') || content.includes('security-secret-scan'),
-    'pre-push.sh must reference TruffleHog or security-secret-scan'
+    'pre-push.sh must reference TruffleHog or security-secret-scan',
   );
 });
 
@@ -128,18 +113,10 @@ test('pre-push.sh — TruffleHog wiring', () => {
 /* ------------------------------------------------------------------ */
 
 test('package.json — simple-git-hooks keys', () => {
-  const pkg = JSON.parse(
-    readFileSync(`${ROOT}/package.json`, 'utf8')
-  );
+  const pkg = JSON.parse(readFileSync(`${ROOT}/package.json`, 'utf8'));
   const hooks = pkg['simple-git-hooks'] || {};
-  assert.ok(
-    hooks['commit-msg'],
-    'simpleGitHooks.commit-msg not defined in package.json'
-  );
-  assert.ok(
-    hooks['post-merge'],
-    'simpleGitHooks.post-merge not defined in package.json'
-  );
+  assert.ok(hooks['commit-msg'], 'simpleGitHooks.commit-msg not defined in package.json');
+  assert.ok(hooks['post-merge'], 'simpleGitHooks.post-merge not defined in package.json');
 });
 
 /* ------------------------------------------------------------------ */
@@ -153,14 +130,14 @@ test('package.json — all four hooks are wired', () => {
     assert.equal(
       typeof hooks[name],
       'string',
-      `simple-git-hooks.${name} is not wired in package.json`
+      `simple-git-hooks.${name} is not wired in package.json`,
     );
     const script = String(hooks[name]).match(/scripts\/hooks\/([\w-]+\.sh)/)?.[1];
     assert.ok(script, `simple-git-hooks.${name} does not call a scripts/hooks/*.sh file`);
     assert.equal(
       existsSync(`${ROOT}/scripts/hooks/${script}`),
       true,
-      `simple-git-hooks.${name} points at missing scripts/hooks/${script}`
+      `simple-git-hooks.${name} points at missing scripts/hooks/${script}`,
     );
   }
 });
@@ -173,7 +150,7 @@ test('pre-push.sh — file-size gate wiring', () => {
   const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
   assert.ok(
     content.includes('check-file-size.mjs'),
-    'pre-push.sh must run scripts/check-file-size.mjs (the >400 LoC gate)'
+    'pre-push.sh must run scripts/check-file-size.mjs (the >400 LoC gate)',
   );
 });
 
@@ -188,7 +165,7 @@ test('pre-push.sh — TruffleHog exclude list is wired and present', () => {
   const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
   assert.ok(
     content.includes('trufflehog-excludes.txt'),
-    'pre-push.sh must pass the versioned TruffleHog exclude list to the scan'
+    'pre-push.sh must pass the versioned TruffleHog exclude list to the scan',
   );
   const excludes = `${ROOT}/scripts/hooks/trufflehog-excludes.txt`;
   assert.equal(existsSync(excludes), true, 'scripts/hooks/trufflehog-excludes.txt is missing');
@@ -230,7 +207,7 @@ test('install-hooks.mjs — installs every hook it reports as set', () => {
     assert.equal(
       existsSync(`${hooksDir}/${name}`),
       true,
-      `install-hooks.mjs reported success but ${name} is missing from ${hooksDir}`
+      `install-hooks.mjs reported success but ${name} is missing from ${hooksDir}`,
     );
   }
 });
@@ -243,6 +220,6 @@ test('install-hooks.mjs — does not forward its own script path to the CLI', ()
   const content = readFileSync(`${ROOT}/scripts/hooks/install-hooks.mjs`, 'utf8');
   assert.ok(
     !content.includes('process.argv.slice(1)'),
-    'install-hooks.mjs must not forward argv.slice(1): simple-git-hooks reads argv[2] as a config path'
+    'install-hooks.mjs must not forward argv.slice(1): simple-git-hooks reads argv[2] as a config path',
   );
 });

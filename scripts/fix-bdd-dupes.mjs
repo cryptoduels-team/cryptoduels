@@ -1,4 +1,4 @@
-import fs from 'fs';
+import fs from 'node:fs';
 
 function removeBlock(filePath, pattern, keepContext = 0) {
   const content = fs.readFileSync(filePath, 'utf8');
