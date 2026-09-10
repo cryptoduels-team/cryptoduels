@@ -184,7 +184,7 @@ Crear el directorio y archivos:
 .pi/skills/<tema-kebab>/
   SKILL.md
   references/
-    rules.yaml    (contrato verificable — OBLIGATORIO siempre)
+    rules.yaml    (contrato verificable — OBLIGATORIO para skills de conocimiento; NUNCA para pipeline/procedimiento)
 ```
 
 **`references/rules.yaml` scaffolding** — crear con header de formato, listo para que `update-skills` añada reglas y `verify-skills` las consuma:
@@ -196,7 +196,7 @@ Crear el directorio y archivos:
 
 rules: []
 ```
-Este archivo es el CONTRATO VERIFICABLE entre la documentacion (SKILL.md) y el codigo real. Sin el, `verify-skills` no tiene reglas que auditar y la skill queda fuera del sistema de verificacion. Siempre crear, aunque el array `rules:` este vacio.
+Este archivo es el CONTRATO VERIFICABLE entre la documentacion (SKILL.md) y el codigo real. Sin el, `verify-skills` no tiene reglas que auditar y la skill queda fuera del sistema de verificacion. Crear siempre para skills de conocimiento, aunque el array `rules:` este vacio. **Excepcion**: las skills de pipeline/procedimiento (ver lista canonica en la cabecera de `groups.yaml`) nunca llevan rules.yaml — describen *como trabajar*, no conocimiento verificable del stack.
 
 Si la investigacion ya identifico reglas verificables (versiones, anti-patrones, convenciones), anadirlas al array con el formato del schema en `verify-skills` SKILL.md seccion "Formato de reglas". Ejemplo:
 
@@ -260,7 +260,7 @@ Tras escribir el SKILL.md, contar lineas. Si > 500:
 1. **Checklist manual:**
    - [ ] Frontmatter tiene `name` (kebab-case) y `description`
    - [ ] SKILL.md < 500 lineas
-   - [ ] `references/rules.yaml` existe (aunque vacío) — contrato verificable habilitado
+   - [ ] `references/rules.yaml` existe (aunque vacio) para skills de conocimiento — NUNCA para pipeline/procedimiento (ver cabecera de groups.yaml)
    - [ ] No hay TODOs ni placeholders sin completar
    - [ ] Ejemplos de codigo son correctos sintacticamente
    - [ ] Referencias cruzadas a archivos existen realmente

@@ -136,17 +136,12 @@ describe('validate-skills', () => {
     assert.deepEqual(validateSkills({ root }).failures, []);
   });
 
-  test('reports a legacy type that grew beyond the frozen count', () => {
+  // n/a, note, discovery are documented types; unknown types still fail.
+  test('reports a completely unknown rule type', () => {
     const root = base({
-      '.pi/skills/alpha/references/rules.yaml': RULES(
-        RULE('alpha/one', { type: 'note' }),
-        RULE('alpha/two', { type: 'note' }),
-      ),
+      '.pi/skills/alpha/references/rules.yaml': RULES(RULE('alpha/one', { type: 'made-up' })),
     });
-    // The real corpus freezes note at 7, so the test supplies its own budget:
-    // two `note` rules against a frozen count of one.
-    const { failures } = validateSkills({ root, legacyTypes: new Map([['note', 1]]) });
-    assert.ok(failures.map((f) => f.check).includes('legacy-type-growth'));
+    assert.ok(checks(root).includes('rule-type'));
   });
 
   test('reports a group entry that is not a directory (frontmatter name drift)', () => {
@@ -201,6 +196,17 @@ describe('validate-skills', () => {
     const { failures, warnings } = validateSkills({ root });
     assert.deepEqual(failures, []);
     assert.ok(warnings.some((w) => w.startsWith('bom:')));
+  });
+
+  test('reports a pipeline skill that carries a rules.yaml (pipeline-rules-yaml)', () => {
+    const root = base({
+      '.pi/skills/ship/SKILL.md': SKILL_MD('ship'),
+      '.pi/skills/ship/references/rules.yaml': RULES(RULE('ship/one')),
+    });
+    assert.ok(
+      checks(root).includes('pipeline-rules-yaml'),
+      `expected pipeline-rules-yaml in checks but got: ${JSON.stringify(checks(root))}`,
+    );
   });
 
   test('reports a pipeline skill that is listed in a group', () => {

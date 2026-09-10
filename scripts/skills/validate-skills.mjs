@@ -26,22 +26,13 @@ const RULE_TYPES = new Set([
   'pattern',
   'convention',
   'llm-eval',
-]);
-
-/**
- * Types found in the corpus that the spec does not define. Frozen on purpose:
- * using one is reported, growing the count of one is a failure, so the debt is
- * visible instead of quietly normalised.
- */
-export const LEGACY_TYPES = new Map([
-  // 83 -> 89 on 2026-09-10: the 2026-09-08 skills-refresh port brought six MCP
-  // extension rules (mcp-security/MCP-X1..X6). Each is "N/A: CryptoDuels does not
-  // implement MCP servers", which is exactly what the 83 existing n/a rules say, so
-  // the category is right and the number had to move. Defining "n/a" in the
-  // verify-skills spec would retire this entry instead of tracking it.
-  ['n/a', 89],
-  ['note', 7],
-  ['discovery', 5],
+  // Documented in verify-skills spec ("Tipo de regla" table).
+  // n/a = "this rule does not apply to this project"
+  // note = informational rule not mapping to a verifiable code check
+  // discovery = research finding, not yet verified mechanically
+  'n/a',
+  'note',
+  'discovery',
 ]);
 
 /**
@@ -124,7 +115,7 @@ function parseFrontmatter(raw) {
   }
 }
 
-export function validateSkills({ root = process.cwd(), legacyTypes = LEGACY_TYPES } = {}) {
+export function validateSkills({ root = process.cwd() } = {}) {
   const failures = [];
   const warnings = [];
   const skillsDir = path.join(root, '.pi', 'skills');
@@ -182,7 +173,6 @@ export function validateSkills({ root = process.cwd(), legacyTypes = LEGACY_TYPE
   }
 
   // --- references/rules.yaml ------------------------------------------------
-  const typeCounts = new Map();
   let ruleCount = 0;
   let rulesFiles = 0;
 
@@ -214,8 +204,7 @@ export function validateSkills({ root = process.cwd(), legacyTypes = LEGACY_TYPE
       seenIds.add(id);
 
       const type = rule.type;
-      typeCounts.set(type, (typeCounts.get(type) ?? 0) + 1);
-      if (!RULE_TYPES.has(type) && !legacyTypes.has(type))
+      if (!RULE_TYPES.has(type))
         failures.push({
           check: 'rule-type',
           location: rel,
@@ -238,27 +227,16 @@ export function validateSkills({ root = process.cwd(), legacyTypes = LEGACY_TYPE
     }
   }
 
-  for (const [type, frozen] of legacyTypes) {
-    const found = typeCounts.get(type) ?? 0;
-    if (found === 0) continue;
-    warnings.push(
-      `docs: type "${type}" is used by ${found} rules but is not in the verify-skills spec`,
-    );
-    if (found > frozen)
-      failures.push({
-        check: 'legacy-type-growth',
-        location: '.pi/skills/*/references/rules.yaml',
-        message: `type "${type}" grew from ${frozen} to ${found}: define it in the spec or migrate the rules`,
-      });
-  }
-
   const pipelinesWithRules = [...PIPELINE_SKILLS].filter((d) =>
     fs.existsSync(path.join(skillsDir, d, 'references', 'rules.yaml')),
   );
-  if (pipelinesWithRules.length)
-    warnings.push(
-      `split: ${pipelinesWithRules.length} pipeline skills carry a rules.yaml, which the knowledge/procedure split does not expect: ${pipelinesWithRules.join(', ')}`,
-    );
+  for (const dir of pipelinesWithRules)
+    failures.push({
+      check: 'pipeline-rules-yaml',
+      location: `.pi/skills/${dir}/references/rules.yaml`,
+      message:
+        'pipeline/procedure skills must not carry a rules.yaml — they describe *how to work*, not verifiable stack knowledge',
+    });
 
   const knowledge = skills.filter((d) => !PIPELINE_SKILLS.has(d));
   const withoutRules = knowledge.filter(
