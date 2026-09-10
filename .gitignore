@@ -85,6 +85,7 @@ lerna-debug.log*
 .superpowers/
 .playwright-mcp/
 .engram/
+.tgrep/
 
 # Misc
 .vercel/
