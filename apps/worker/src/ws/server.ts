@@ -197,10 +197,10 @@ export class WsServer {
       // Message routing
       ws.on('message', (data: Buffer) => {
         if (!ws.authenticated) {
-        // Stryker disable next-line BlockStatement: defensive catch body unreachable — handleAuthMessage resolves on every path
-        handleAuthMessage(ws, data, this.deps).catch((err) => {
-          // Stryker disable next-line CallExpression: log line; removal alters no behavior
-          logger.error('ws:auth_handler_error', {
+          // Stryker disable next-line BlockStatement: defensive catch body unreachable — handleAuthMessage resolves on every path
+          handleAuthMessage(ws, data, this.deps).catch((err) => {
+            // Stryker disable next-line CallExpression: log line; removal alters no behavior
+            logger.error('ws:auth_handler_error', {
               error: err instanceof Error ? err.message : String(err),
             });
             // Stryker disable next-line CallExpression: defensive close unreachable — handleAuthMessage never rejects

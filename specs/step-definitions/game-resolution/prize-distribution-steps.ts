@@ -14,7 +14,7 @@
  * Scenario outline steps live in prize-scenario-outlines.ts.
  */
 
-import { calculatePrize, TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
+import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { Given, Then, When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
@@ -35,12 +35,12 @@ function requireWorker(world: BDDWorld) {
 // ── Helpers ───────────────────────────────────────────────────────
 
 /** Parsear "1_000_000n" a bigint. */
-function parseBigIntLit(s: string): bigint {
+function _parseBigIntLit(s: string): bigint {
   return BigInt(s.replace(/_/g, '').toLowerCase().replace('n', ''));
 }
 
 /** Buscar config de tier por nombre. */
-function tierByName(name: string) {
+function _tierByName(name: string) {
   return TIERS.find((t) => t.name === name);
 }
 
@@ -95,7 +95,7 @@ When(
     }
 
     const record = worker.duelState.getDuel(duelId);
-    if (!record || record.status !== 'RESOLVED') {
+    if (record?.status !== 'RESOLVED') {
       throw new Error(`Expected duel ${duelId} to be RESOLVED but got ${record?.status}`);
     }
 
@@ -180,7 +180,7 @@ When(
     }
 
     const record = worker.duelState.getDuel(duelId);
-    if (!record || record.status !== 'RESOLVED') {
+    if (record?.status !== 'RESOLVED') {
       throw new Error(`Expected duel ${duelId} to be RESOLVED but got ${record?.status}`);
     }
 
@@ -385,7 +385,7 @@ Then(/^se emite (SkillDuelDraw) on-chain(?:.*)?$/, function (this: BDDWorld, _ev
     throw new Error(`Expected winner=null for SkillDuelDraw but got ${result.winner}`);
   }
   const call = cs._onChainCall as { functionName: string } | undefined;
-  if (!call || call.functionName !== 'resolveSkillDuelDraw') {
+  if (call?.functionName !== 'resolveSkillDuelDraw') {
     throw new Error('Expected resolveSkillDuelDraw on-chain call for SkillDuelDraw event');
   }
   this.recordChainEvent('SkillDuelDraw', {

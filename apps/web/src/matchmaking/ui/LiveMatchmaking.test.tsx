@@ -282,9 +282,7 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
 
     render(<LiveMatchmaking />);
 
-    expect(
-      screen.queryAllByText('Sin oponente humano disponible'),
-    ).toHaveLength(0);
+    expect(screen.queryAllByText('Sin oponente humano disponible')).toHaveLength(0);
     expect(screen.queryByText('Aceptar oponente bot')).not.toBeInTheDocument();
     expect(screen.queryByText('Cancelar búsqueda')).not.toBeInTheDocument();
   });
@@ -306,8 +304,6 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
     ).toBeInTheDocument();
 
     // BotOfferState must NOT be present
-    expect(
-      screen.queryAllByRole('timer', { name: /Decisión automática en/ }),
-    ).toHaveLength(0);
+    expect(screen.queryAllByRole('timer', { name: /Decisión automática en/ })).toHaveLength(0);
   });
 });

@@ -55,7 +55,6 @@ describe('dataReducer', () => {
   });
 
   it('returns same reference for unknown actions (immutability discipline)', () => {
-    // biome-ignore lint/suspicious/noExplicitAny: testing exhaustiveness fallback
     const next = dataReducer(EMPTY_DATA_STATE, { type: 'UNKNOWN' } as any);
     expect(next).toBe(EMPTY_DATA_STATE);
   });
@@ -122,7 +121,6 @@ describe('tableReducer', () => {
   });
 
   it('returns same reference for unknown actions', () => {
-    // biome-ignore lint/suspicious/noExplicitAny: testing exhaustiveness fallback
     const next = tableReducer(EMPTY_TABLE_STATE, { type: 'UNKNOWN' } as any);
     expect(next).toBe(EMPTY_TABLE_STATE);
   });

@@ -63,10 +63,10 @@ describe('RedisEventDedup', () => {
     await dedup.markProcessed('0xabc', 0);
     const mock = redis as unknown as { expire: ReturnType<typeof vi.fn> };
     // withJitter adds 0-3s to the base 7-day TTL (604800s)
-      expect(mock.expire).toHaveBeenCalledWith('events:processed', expect.any(Number));
-      const calledTtl = (mock.expire.mock.calls[0] as any)[1];
-      expect(calledTtl).toBeGreaterThanOrEqual(604800);
-      expect(calledTtl).toBeLessThanOrEqual(604803);
+    expect(mock.expire).toHaveBeenCalledWith('events:processed', expect.any(Number));
+    const calledTtl = (mock.expire.mock.calls[0] as any)[1];
+    expect(calledTtl).toBeGreaterThanOrEqual(604800);
+    expect(calledTtl).toBeLessThanOrEqual(604803);
   });
 
   it('different logIndex values are distinct events', async () => {

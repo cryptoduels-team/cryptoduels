@@ -16,19 +16,19 @@ import { z } from 'zod';
 // ── Schemas (smart constructors) ─────────────────────────────────────
 
 /** bytes32 on-chain: 0x + 64 hex chars */
-export const DuelIdSchema = z.string()
+export const DuelIdSchema = z
+  .string()
   .regex(/^0x[0-9a-fA-F]{64}$/, 'Invalid DuelId (bytes32)')
   .brand<'DuelId'>();
 
 /** EVM address: 0x + 40 hex chars */
-export const AddressSchema = z.string()
+export const AddressSchema = z
+  .string()
   .regex(/^0x[0-9a-fA-F]{40}$/, 'Invalid Address')
   .brand<'Address'>();
 
 /** USDC amount in base units (bigint, positive) */
-export const AmountSchema = z.bigint()
-  .positive('Amount must be positive')
-  .brand<'Amount'>();
+export const AmountSchema = z.bigint().positive('Amount must be positive').brand<'Amount'>();
 
 // ── Branded types ────────────────────────────────────────────────────
 
@@ -64,4 +64,3 @@ export function isDuelId(value: unknown): value is DuelId {
 export function isAddress(value: unknown): value is Address {
   return AddressSchema.safeParse(value).success;
 }
-

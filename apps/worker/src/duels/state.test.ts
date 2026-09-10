@@ -43,7 +43,6 @@ describe('DuelStateManager', () => {
       manager.addDuel(makeDuel());
       manager.resolveDuel('1', '0xaaa' as `0x${string}`, 12345n);
 
-      // biome-ignore lint/style/noNonNullAssertion: test — duel existence verified by addDuel above
       const duel = manager.getDuel('1')!;
       expect(duel.status).toBe(WorkerDuelStatus.RESOLVED);
       expect(duel.winner).toBe('0xaaa');
@@ -57,7 +56,6 @@ describe('DuelStateManager', () => {
       // Try resolving again — already RESOLVED, should be ignored
       manager.resolveDuel('1', '0xbbb' as `0x${string}`, 99999n);
 
-      // biome-ignore lint/style/noNonNullAssertion: test — duel existence verified by addDuel above
       const duel = manager.getDuel('1')!;
       expect(duel.winner).toBe('0xaaa'); // First resolution wins
     });
@@ -68,7 +66,6 @@ describe('DuelStateManager', () => {
       // Late VRF callback arrives after timeout cancellation
       manager.resolveDuel('1', '0xaaa' as `0x${string}`, 12345n);
 
-      // biome-ignore lint/style/noNonNullAssertion: test — duel existence verified by addDuel above
       const duel = manager.getDuel('1')!;
       expect(duel.status).toBe(WorkerDuelStatus.RESOLVED);
       expect(duel.winner).toBe('0xaaa');
@@ -86,7 +83,6 @@ describe('DuelStateManager', () => {
       manager.addDuel(makeDuel());
       manager.cancelDuel('1');
 
-      // biome-ignore lint/style/noNonNullAssertion: test — duel existence verified by addDuel above
       const duel = manager.getDuel('1')!;
       expect(duel.status).toBe(WorkerDuelStatus.CANCELLED);
     });
@@ -113,7 +109,6 @@ describe('DuelStateManager', () => {
 
       const active = manager.getActiveDuels();
       expect(active).toHaveLength(1);
-      // biome-ignore lint/style/noNonNullAssertion: test — active verified to have length 1 above
       expect(active[0]!.duelId).toBe(2n);
     });
   });
@@ -217,7 +212,6 @@ describe('DuelStateManager', () => {
       manager.clearPlayerDuels(player);
       // Resolved duel preserved — only ACTIVE entries are stale-eligible
       expect(manager.trackedCount).toBe(1);
-      // biome-ignore lint/style/noNonNullAssertion: test — duel verified to exist above
       expect(manager.getDuel('4')!.status).toBe(WorkerDuelStatus.RESOLVED);
     });
   });

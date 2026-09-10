@@ -15,12 +15,7 @@ import type { Log, PublicClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '../logger.js';
 import { EventListener } from './listener.js';
-import {
-  makeConfig,
-  makeHttpClient,
-  makeLog,
-  VAULT,
-} from './listener-mutation-coverage-test-helpers.js';
+import { makeConfig, makeHttpClient, makeLog } from './listener-mutation-coverage-test-helpers.js';
 
 vi.mock('../logger.js', () => ({
   logger: {
@@ -43,12 +38,14 @@ function logCalls(event: string, level: 'info' | 'warn' | 'error' = 'info') {
 function makeWsClient(subscribeThrows = false, unwatchValue: (() => void) | null = vi.fn()) {
   const captured: { onLogs?: (logs: Log[]) => void; onError?: (e: Error) => void } = {};
   const client = {
-    watchContractEvent: vi.fn((opts: { onLogs: (l: Log[]) => void; onError: (e: Error) => void }) => {
-      if (subscribeThrows) throw new Error('subscribe boom');
-      captured.onLogs = opts.onLogs;
-      captured.onError = opts.onError;
-      return unwatchValue;
-    }),
+    watchContractEvent: vi.fn(
+      (opts: { onLogs: (l: Log[]) => void; onError: (e: Error) => void }) => {
+        if (subscribeThrows) throw new Error('subscribe boom');
+        captured.onLogs = opts.onLogs;
+        captured.onError = opts.onError;
+        return unwatchValue;
+      },
+    ),
   };
   return { client: client as unknown as PublicClient, captured };
 }
@@ -180,7 +177,12 @@ describe('EventListener mutation coverage round 3', () => {
      */
     it('no deploy block configured anchors to head and logs first_run', async () => {
       const http = makeHttpClient({ blockNumber: 123n });
-      const listener = new EventListener(http, null, makeConfig({ vaultDeployBlock: undefined }), vi.fn());
+      const listener = new EventListener(
+        http,
+        null,
+        makeConfig({ vaultDeployBlock: undefined }),
+        vi.fn(),
+      );
       await listener.start();
 
       expect(logCalls('events:first_run')).toHaveLength(1);
@@ -257,7 +259,7 @@ describe('EventListener mutation coverage round 3', () => {
      * error behavior must NOT apply during replay — a configured 'always'
      * still lets the initial replay advance the checkpoint to head.
      */
-    it("replay ignores the RPC error behavior and advances to head", async () => {
+    it('replay ignores the RPC error behavior and advances to head', async () => {
       const http = makeHttpClient({ blockNumber: 100n });
       const listener = new EventListener(http, null, makeConfig({ vaultDeployBlock: 50 }), vi.fn());
       listener.setRPCErrorBehavior('always');
@@ -379,9 +381,9 @@ describe('EventListener mutation coverage round 3', () => {
         logIndex: 55,
         transactionHash: '0xrem',
       };
-      await (
-        listener as unknown as { processLogs: (logs: Log[]) => Promise<void> }
-      ).processLogs([forward as unknown as Log]);
+      await (listener as unknown as { processLogs: (logs: Log[]) => Promise<void> }).processLogs([
+        forward as unknown as Log,
+      ]);
       expect(handleReorg).toHaveBeenCalled();
       // Forward result (140) > checkpoint (98) → no rewind
       expect(listener.checkpoint).toBe(98n);
@@ -393,9 +395,9 @@ describe('EventListener mutation coverage round 3', () => {
         logIndex: 56,
         transactionHash: '0xrem2',
       };
-      await (
-        listener as unknown as { processLogs: (logs: Log[]) => Promise<void> }
-      ).processLogs([back as unknown as Log]);
+      await (listener as unknown as { processLogs: (logs: Log[]) => Promise<void> }).processLogs([
+        back as unknown as Log,
+      ]);
       expect(listener.checkpoint).toBe(60n);
     });
 

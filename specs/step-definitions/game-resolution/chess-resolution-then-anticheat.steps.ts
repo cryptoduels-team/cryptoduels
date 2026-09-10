@@ -24,12 +24,11 @@
  */
 
 import { Then } from '@cucumber/cucumber';
-import { Chess } from 'chess.js';
 
 // ── Deterministic addresses ─────────────────────────────────────────
 
-const WHITE_ADDR: `0x${string}` = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-const BLACK_ADDR: `0x${string}` = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+const WHITE_ADDR: `0x${string}` = `0x${'aa'.repeat(20)}` as `0x${string}`;
+const BLACK_ADDR: `0x${string}` = `0x${'bb'.repeat(20)}` as `0x${string}`;
 
 // ═══════════════════════════════════════════════════════════════════════
 // 13. DRAW BY AGREEMENT
@@ -70,7 +69,7 @@ Then(
     }
 
     if (verdict.reason !== 'engine_detected') {
-      throw new Error('Expected reason = "engine_detected" but got "' + verdict.reason + '"');
+      throw new Error(`Expected reason = "engine_detected" but got "${verdict.reason}"`);
     }
   },
 );
@@ -88,7 +87,7 @@ Then(
     }
 
     if (result.reason !== 'forfeit') {
-      throw new Error('Expected reason = "forfeit" but got "' + result.reason + '"');
+      throw new Error(`Expected reason = "forfeit" but got "${result.reason}"`);
     }
 
     if (result.winner !== BLACK_ADDR) {
@@ -116,7 +115,7 @@ Then(
     // Confidence should be high (> 0.9) for engine detection.
     if (verdict.confidence < 0.9) {
       throw new Error(
-        'Expected confidence > 0.9 for engine detection but got ' + verdict.confidence,
+        `Expected confidence > 0.9 for engine detection but got ${verdict.confidence}`,
       );
     }
 
@@ -156,9 +155,7 @@ Then(
     }
 
     if (verdict.reason !== 'timing_suspect' && verdict.reason !== 'timing_detected') {
-      throw new Error(
-        'Expected timing_suspect or timing_detected but got "' + verdict.reason + '"',
-      );
+      throw new Error(`Expected timing_suspect or timing_detected but got "${verdict.reason}"`);
     }
   },
 );
@@ -177,12 +174,12 @@ Then(
     // If not yet recorded, the anti-cheat verdict must have been set by
     // the "el worker analiza los timing..." When step.
     const verdict = cs._antiCheatVerdict as { flagged: boolean; reason: string } | undefined;
-    if (!verdict || !verdict.flagged) {
+    if (!verdict?.flagged) {
       throw new Error('Expected timing anomaly to be flagged in anti-cheat verdict Before logging');
     }
     if (verdict.reason !== 'timing_suspect' && verdict.reason !== 'timing_detected') {
       throw new Error(
-        'Expected reason = "timing_suspect" or "timing_detected" but got "' + verdict.reason + '"',
+        `Expected reason = "timing_suspect" or "timing_detected" but got "${verdict.reason}"`,
       );
     }
   },
@@ -192,7 +189,7 @@ Then(
   /P1 recibe (\d+) warning \(3 warnings → forfeit auto\)/,
   function (this: { state: Record<string, unknown> }, warnings: number) {
     if (warnings !== 1) {
-      throw new Error('Expected 1 first warning (3 warnings → forfeit) but got ' + warnings);
+      throw new Error(`Expected 1 first warning (3 warnings → forfeit) but got ${warnings}`);
     }
     // Store warning count for downstream assertions.
     (this.state as Record<string, unknown>)._antiCheatWarnings = 1;
@@ -209,7 +206,7 @@ Then(
     const cv = parseFloat(cvStr);
     // CV near 0 (uniform timing) → suspicious (bot-like)
     if (cv > 0.3) {
-      throw new Error('Expected low CV (<= 0.3) for suspicious timing, got ' + cv);
+      throw new Error(`Expected low CV (<= 0.3) for suspicious timing, got ${cv}`);
     }
     // Accept the verdict from the Given step (which sets timings and anti-cheat state).
   },
@@ -221,7 +218,7 @@ Then(
     const cv = parseFloat(cvStr);
     // High CV (naturally varying timing) → not suspicious
     if (cv < 0.3) {
-      throw new Error('Expected CV >= 0.3 for human-like timing, got ' + cv);
+      throw new Error(`Expected CV >= 0.3 for human-like timing, got ${cv}`);
     }
     // Verify no anti-cheat verdict was flagged (false positive scenario).
     const verdict = (this.state as Record<string, unknown>)._antiCheatVerdict as
@@ -261,12 +258,12 @@ Then(
     }
 
     if (verdict.reason !== 'multi_game_suspect') {
-      throw new Error('Expected reason = "multi_game_suspect" but got "' + verdict.reason + '"');
+      throw new Error(`Expected reason = "multi_game_suspect" but got "${verdict.reason}"`);
     }
 
     if (verdict.confidence < 0.9) {
       throw new Error(
-        'Expected confidence >= 0.9 for multi-game flag but got ' + verdict.confidence,
+        `Expected confidence >= 0.9 for multi-game flag but got ${verdict.confidence}`,
       );
     }
   },
@@ -276,7 +273,7 @@ Then(
   /el (\d+)º duelo se resuelve: P1 forfeits, P2 recibe (\d+)%/,
   function (this: { state: Record<string, unknown> }, duelNum: number, prizePct: number) {
     if (duelNum !== 5) {
-      throw new Error('Expected 5th duel for multi-game resolution, got #' + duelNum);
+      throw new Error(`Expected 5th duel for multi-game resolution, got #${duelNum}`);
     }
     if (prizePct !== 100) {
       throw new Error('Expected P2 to receive 100% of prize pool');
@@ -315,11 +312,11 @@ Then(
     const verdict = cs._antiCheatVerdict as
       | { flagged: boolean; reason: string; gamesAnalyzed?: number }
       | undefined;
-    if (!verdict || !verdict.flagged) {
+    if (!verdict?.flagged) {
       throw new Error('Expected multi-game flag in anti-cheat verdict Before recording event');
     }
     if (verdict.reason !== 'multi_game_suspect') {
-      throw new Error('Expected reason = "multi_game_suspect" but got "' + verdict.reason + '"');
+      throw new Error(`Expected reason = "multi_game_suspect" but got "${verdict.reason}"`);
     }
   },
 );
@@ -412,9 +409,7 @@ Then(
     }
 
     if (call.functionName !== 'resolveSkillDuel') {
-      throw new Error(
-        'Expected on-chain call = "resolveSkillDuel" but got "' + call.functionName + '"',
-      );
+      throw new Error(`Expected on-chain call = "resolveSkillDuel" but got "${call.functionName}"`);
     }
 
     // args should be [duelId, winner (1 or 2), replayHash].
@@ -424,7 +419,7 @@ Then(
 
     const winnerArg = call.args[1];
     if (winnerArg !== playerIdx) {
-      throw new Error('Expected winner arg = ' + playerIdx + ' but got ' + winnerArg);
+      throw new Error(`Expected winner arg = ${playerIdx} but got ${winnerArg}`);
     }
   },
 );
@@ -455,8 +450,7 @@ Then(
       | undefined;
 
     if (
-      wsEvents &&
-      wsEvents.some(
+      wsEvents?.some(
         (e) =>
           e.event === 'duel-resolved' &&
           (e.data as { winner?: string; type?: string }).type === 'chess',
@@ -541,8 +535,7 @@ Then(
     const wsEvents = cs._wsNotifications as Array<{ type: string; data: unknown }> | undefined;
 
     if (
-      wsEvents &&
-      wsEvents.some(
+      wsEvents?.some(
         (e) => e.type === 'duel-resolved' && (e.data as { result?: string }).result === 'draw',
       )
     ) {
@@ -587,7 +580,7 @@ Then(/P1 forfeits automáticamente/, function (this: { state: Record<string, unk
   }
 
   if (result.reason !== 'forfeit') {
-    throw new Error('Expected reason = "forfeit" but got "' + result.reason + '"');
+    throw new Error(`Expected reason = "forfeit" but got "${result.reason}"`);
   }
 
   // P2 (BLACK_ADDR) should be the winner because P1 forfeited.
@@ -606,7 +599,7 @@ Then(
     const cs = this.state as Record<string, unknown>;
     const call = cs._onChainCall as { functionName: string; args?: unknown[] } | undefined;
 
-    if (!call || call.functionName !== 'resolveSkillDuel') {
+    if (call?.functionName !== 'resolveSkillDuel') {
       throw new Error('Expected resolveSkillDuel on-chain call for forfeit payout');
     }
   },

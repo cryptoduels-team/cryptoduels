@@ -27,8 +27,7 @@ export async function handleReorg(
   const parentBlock = blockNumber > 0n ? blockNumber - 1n : 0n;
 
   // Regress checkpoint to parent block
-  const newCheckpoint =
-    lastBlock > parentBlock ? parentBlock : lastBlock;
+  const newCheckpoint = lastBlock > parentBlock ? parentBlock : lastBlock;
 
   // Emit structured log for observability
   logger.error('events:log_removed', {
@@ -39,9 +38,7 @@ export async function handleReorg(
   });
 
   // Trigger reconciliation pass from parent block
-  await reconcileFromReorg(
-    parentBlock, httpClient, cfg, onLogs,
-  );
+  await reconcileFromReorg(parentBlock, httpClient, cfg, onLogs);
 
   return newCheckpoint;
 }

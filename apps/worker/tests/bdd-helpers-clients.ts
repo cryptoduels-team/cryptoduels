@@ -20,8 +20,8 @@ export function mockPublicClient(): PublicClient {
  */
 export function mockWalletClient(): WalletClient {
   return {
-    account: { address: '0x' + 'aa'.repeat(20) } as WalletClient['account'],
-    writeContract: async () => ('0x' + 'ff'.repeat(32)) as `0x${string}`,
+    account: { address: `0x${'aa'.repeat(20)}` } as WalletClient['account'],
+    writeContract: async () => `0x${'ff'.repeat(32)}` as `0x${string}`,
   } as unknown as WalletClient;
 }
 
@@ -96,7 +96,7 @@ import type { SiweVerifier } from '../src/auth/siwe.js';
 export function mockSiweVerifier(): SiweVerifier {
   return {
     async verify(_messageStr: string, _signature: string, _expectedNonce: string) {
-      return { success: true, address: ('0x' + '00'.repeat(20)) as `0x${string}` };
+      return { success: true, address: `0x${'00'.repeat(20)}` as `0x${string}` };
     },
   } as SiweVerifier;
 }

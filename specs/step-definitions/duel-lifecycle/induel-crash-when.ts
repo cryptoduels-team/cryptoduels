@@ -15,7 +15,7 @@ import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 function requireCapa1(world: BDDWorld) {
   const capa1 = world.state.testCapa1;
-  if (!capa1 || !capa1.duelState) {
+  if (!capa1?.duelState) {
     throw new Error(
       'testCapa1.duelState not available — ' +
         'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
@@ -30,7 +30,7 @@ function requireCapa1(world: BDDWorld) {
 // ── When steps ─────────────────────────────────────────────────────────────
 
 When(/^el worker crash \(proceso muere\)$/, function (this: BDDWorld) {
-  const { duelState, sessionManager } = requireCapa1(this);
+  const { sessionManager } = requireCapa1(this);
 
   // Simulate a crash by clearing in-memory session state only.
   // TestableDuelState is left intact to represent on-chain persistence:

@@ -28,7 +28,7 @@ function requireWorker(world: BDDWorld) {
 
 // ── Helpers ───────────────────────────────────────────────────────
 
-function parseBigIntLit(s: string): bigint {
+function _parseBigIntLit(s: string): bigint {
   return BigInt(s.replace(/_/g, '').toLowerCase().replace('n', ''));
 }
 

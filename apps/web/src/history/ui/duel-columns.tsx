@@ -1,5 +1,11 @@
 import type { Icon } from '@phosphor-icons/react';
-import { ArrowSquareOutIcon, CoinIcon, DiceFiveIcon, QuestionIcon, TrendUpIcon } from '@phosphor-icons/react/dist/ssr';
+import {
+  ArrowSquareOutIcon,
+  CoinIcon,
+  DiceFiveIcon,
+  QuestionIcon,
+  TrendUpIcon,
+} from '@phosphor-icons/react/dist/ssr';
 import { type ColumnDef, createColumnHelper, type stockFeatures } from '@tanstack/react-table';
 import type { DuelRecord, GameId } from '@/history/data/types';
 import { cn } from '@/shared/lib/cn';
@@ -33,7 +39,12 @@ export const duelColumns: ColumnDef<typeof stockFeatures, DuelRecord, any>[] = [
         console.warn(JSON.stringify({ action: 'unknown_game_id', gameId, timestamp: Date.now() }));
         return (
           <div className="flex items-center gap-2">
-            <QuestionIcon size={16} weight="light" className="text-text-dimmed" aria-hidden="true" />
+            <QuestionIcon
+              size={16}
+              weight="light"
+              className="text-text-dimmed"
+              aria-hidden="true"
+            />
             <span className="font-body text-[13px] font-medium text-foreground/90">{gameName}</span>
           </div>
         );

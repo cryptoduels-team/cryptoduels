@@ -243,8 +243,7 @@ describe('G7: VRF lock mutex in DuelCreator', () => {
         if (receiptCallCount === 1) {
           // First receipt call hangs — simulates VRF stuck
           return new Promise((resolve) => {
-            settleReceipt = () =>
-              resolve({ status: 'success', blockNumber: 1000n } as const);
+            settleReceipt = () => resolve({ status: 'success', blockNumber: 1000n } as const);
           });
         }
         return { status: 'success', blockNumber: 1000n };

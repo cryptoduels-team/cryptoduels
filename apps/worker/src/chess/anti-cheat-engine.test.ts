@@ -24,8 +24,8 @@ import {
   type EngineDetectionConfig,
 } from './anti-cheat-engine.js';
 
-const PLAYER_A = '0x0000000000000000000000000000000000000001' as `0x${string}`;
-const PLAYER_B = '0x0000000000000000000000000000000000000002' as `0x${string}`;
+const _PLAYER_A = '0x0000000000000000000000000000000000000001' as `0x${string}`;
+const _PLAYER_B = '0x0000000000000000000000000000000000000002' as `0x${string}`;
 
 const mockEngine: EngineAdapter = {
   analyzePosition: async () => ({ bestMove: 'e4', eval: 3 }),

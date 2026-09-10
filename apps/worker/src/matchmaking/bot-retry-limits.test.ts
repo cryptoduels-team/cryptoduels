@@ -272,9 +272,7 @@ describe('Bot Matchmaking — retry limits', () => {
       const queue = new MatchmakingQueue();
       const _deps = createMockDeps({ matchmaking: queue });
 
-      const { startQueueTimeout, cancelAllQueueTimeouts, hasPendingTimeout } = await import(
-        './queue-timeout.js'
-      );
+      const { startQueueTimeout, cancelAllQueueTimeouts } = await import('./queue-timeout.js');
       const { cancelQueueTimeout: cancelTimeout } = await import('./queue-timeout.js');
 
       // Player joins queue

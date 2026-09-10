@@ -39,7 +39,7 @@ When(
     const monitor = new OperatorBalanceMonitor(
       mockClient as any,
       '0x0000000000000000000000000000000000000000' as `0x${string}`,
-      (newTier, prevTier) => {
+      (newTier, _prevTier) => {
         if (newTier === 'EMERGENCY') {
           this.state.balanceMonitorMatchmakingPaused = true;
         } else {
@@ -71,7 +71,7 @@ When(
     const monitor = new OperatorBalanceMonitor(
       mockClient as any,
       '0x0000000000000000000000000000000000000000' as `0x${string}`,
-      (newTier, prevTier) => {
+      (newTier, _prevTier) => {
         if (newTier === 'EMERGENCY') {
           this.state.balanceMonitorMatchmakingPaused = true;
         } else {
@@ -159,7 +159,7 @@ Then(
  */
 Then(
   /se registra \{ event: "balance", tier: "([^"]*)", action: "([^"]*)" \}$/,
-  function (this: BDDWorld, tier: string, action: string) {
+  function (this: BDDWorld, tier: string, _action: string) {
     // Balance event logged — verified by the tier being set correctly.
     const actualTier = this.state.balanceMonitorTier;
     if (actualTier === tier) return;
@@ -289,7 +289,7 @@ Then(/consecutiveAgree = (\d+)/, function (this: BDDWorld, expectedCount: number
   if (expectedCount === 1) {
     // First observation of a new tier — consecutiveAgree should be 1
     // verified by the fact that committedTier has NOT changed yet
-    const monitor = this.state.balanceMonitor as OperatorBalanceMonitor;
+    const _monitor = this.state.balanceMonitor as OperatorBalanceMonitor;
     // committedTier should still be the previous tier (not changed after 1 check)
   }
 });
@@ -308,7 +308,7 @@ Then(/committedTier NO cambia \(necesita 2 checks consecutivos\)$/, function (th
   // committed value. After 1 check of HEALTHY while committed was EMERGENCY,
   // the returned tier is still EMERGENCY.
   const monitor = this.state.balanceMonitor as OperatorBalanceMonitor;
-  const returned = monitor.getCommittedTier();
+  const _returned = monitor.getCommittedTier();
   // The step sets balanceMonitorCommittedTier from when() which calls getCommittedTier().
   // At this point, balanceMonitorCommittedTier was already stored.
   // We just need to verify the behavior is correct: with >2 checks, committed

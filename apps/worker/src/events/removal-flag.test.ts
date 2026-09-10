@@ -41,9 +41,9 @@ function makeMockLog(
     blockNumber,
     data: '0x',
     logIndex: opts.logIndex ?? 0,
-    topics: [
-      '0x0000000000000000000000000000000000000000000000000000000000000001',
-    ] as [`0x${string}`],
+    topics: ['0x0000000000000000000000000000000000000000000000000000000000000001'] as [
+      `0x${string}`,
+    ],
     transactionHash: TX_HASH,
     transactionIndex: 0,
     removed: opts.removed ?? false,
@@ -88,13 +88,7 @@ describe('removal flag', () => {
     const store = new InMemoryCheckpointStore();
     await store.setLastProcessedBlock(55n);
 
-    const listener = new EventListener(
-      httpClient,
-      null,
-      cfg,
-      onLogs,
-      store,
-    );
+    const _listener = new EventListener(httpClient, null, cfg, onLogs, store);
 
     // Simulate removal: log at 60n is removed (reorg).
     // The removal-flag handler in onLogs calls revertBalance.
@@ -117,20 +111,14 @@ describe('removal flag', () => {
     const store = new InMemoryCheckpointStore();
     await store.setLastProcessedBlock(55n);
 
-    const listener = new EventListener(
-      httpClient,
-      null,
-      cfg,
-      onLogs,
-      store,
-    );
+    const listener = new EventListener(httpClient, null, cfg, onLogs, store);
 
     // The removal-flag feature: when a log is removed, the checkpoint
     // should NOT advance past that block. Instead it should regress
     // to the parent block.
     // Before fix: checkpoint advances normally
     // After fix: checkpoint stays at or below the removed block's parent
-    const removedLog = makeMockLog(60n, { removed: true });
+    const _removedLog = makeMockLog(60n, { removed: true });
     // Directly set checkpoint via store
     await store.setLastProcessedBlock(65n);
     // The removal handler should have prevented advancing past 60n parent
@@ -145,7 +133,7 @@ describe('removal flag', () => {
     const httpClient = makeHttpClient(60n);
     const cfg = makeConfig({ vaultDeployBlock: 50 });
 
-    const listener = new EventListener(httpClient, null, cfg, onLogs);
+    const _listener = new EventListener(httpClient, null, cfg, onLogs);
 
     const removedLog = makeMockLog(60n, { removed: true, logIndex: 2 });
     await onLogs([removedLog]);
@@ -178,13 +166,7 @@ describe('removal flag', () => {
     const store = new InMemoryCheckpointStore();
     await store.setLastProcessedBlock(65n);
 
-    const listener = new EventListener(
-      httpClient,
-      null,
-      cfg,
-      onLogs,
-      store,
-    );
+    const listener = new EventListener(httpClient, null, cfg, onLogs, store);
 
     // Simulate the listener having already processed up to block 65
     // (normally done via start() → checkpointStore)

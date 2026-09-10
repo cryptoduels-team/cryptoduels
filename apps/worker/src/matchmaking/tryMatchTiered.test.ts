@@ -27,9 +27,7 @@ describe('MatchmakingQueue.tryMatchTiered', () => {
     const result = await queue.tryMatchTiered(1, 0);
 
     expect(result).not.toBeNull();
-    // biome-ignore lint/style/noNonNullAssertion: test — verified above
     expect(result!.player1).toBe('0xaaa');
-    // biome-ignore lint/style/noNonNullAssertion: test — verified above
     expect(result!.player2).toBe('0xbbb');
     expect(result!.tierId).toBe(1);
     expect(result!.crossTier).toBe(false);
@@ -70,9 +68,7 @@ describe('MatchmakingQueue.tryMatchTiered', () => {
     const result = await queue.tryMatchTiered(2, 0);
 
     expect(result).not.toBeNull();
-    // biome-ignore lint/style/noNonNullAssertion: test — verified above
     expect(result!.player1).toBe('0xaaa');
-    // biome-ignore lint/style/noNonNullAssertion: test — verified above
     expect(result!.player2).toBe('0xbbb');
     expect(result!.tierId).toBe(2);
     expect(result!.crossTier).toBe(true);
@@ -89,9 +85,7 @@ describe('MatchmakingQueue.tryMatchTiered', () => {
     // TryMatchTiered(2): primary=2, other=1
     // p1 = first from T2 = '0xbbb', p2 = first from T1 = '0xaaa'
     expect(result).not.toBeNull();
-    // biome-ignore lint/style/noNonNullAssertion: test — verified above
     expect(result!.player1).toBe('0xbbb');
-    // biome-ignore lint/style/noNonNullAssertion: test — verified above
     expect(result!.player2).toBe('0xaaa');
     expect(result!.tierId).toBe(2);
     expect(result!.crossTier).toBe(true);

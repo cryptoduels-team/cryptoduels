@@ -123,9 +123,7 @@ const webEnvSchema = z.object({
   // RPC
   NEXT_PUBLIC_RPC_URL: z.string().default('http://localhost:8545'),
   NEXT_PUBLIC_RONIN_RPC_URL: z.string().default('https://api.roninchain.com/rpc'),
-  NEXT_PUBLIC_SAIGON_RPC_URL: z
-    .string()
-    .default('https://saigon-testnet.roninchain.com/rpc'),
+  NEXT_PUBLIC_SAIGON_RPC_URL: z.string().default('https://saigon-testnet.roninchain.com/rpc'),
 
   // WebSocket
   NEXT_PUBLIC_WS_URL: z.string().default('wss://ws.cryptoduels.gg'),
@@ -168,7 +166,7 @@ export const envSchema = z.object({
   ...webEnvSchema.shape,
 });
 
-export { workerEnvSchema, webEnvSchema };
+export { webEnvSchema, workerEnvSchema };
 
 export type WorkerEnv = z.infer<typeof workerEnvSchema>;
 export type WebEnv = z.infer<typeof webEnvSchema>;
@@ -192,9 +190,7 @@ export function parseEnv<T extends z.ZodType>(
 ): z.infer<T> {
   const result = schema.safeParse(source);
   if (!result.success) {
-    const issues = result.error.issues
-      .map((i) => `  ${i.path.join('.')}: ${i.message}`)
-      .join('\n');
+    const issues = result.error.issues.map((i) => `  ${i.path.join('.')}: ${i.message}`).join('\n');
     console.error(`[env] Validation failed:\n${issues}`);
     process.exit(1);
   }

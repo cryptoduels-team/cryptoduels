@@ -10,7 +10,7 @@
  */
 
 import type { Redis } from 'ioredis';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { createMockRedis } from '../testing/mock-redis-store.js';
 import { Leaderboard } from './leaderboard.js';
 

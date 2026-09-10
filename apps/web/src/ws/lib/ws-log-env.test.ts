@@ -14,12 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ── Required environment fields ────────────────────────────────────────
 
-const REQUIRED_ENV_FIELDS = [
-  'version',
-  'commit',
-  'region',
-  'instance',
-] as const;
+const REQUIRED_ENV_FIELDS = ['version', 'commit', 'region', 'instance'] as const;
 
 describe('wsLog — environment context', () => {
   let consoleLog: ReturnType<typeof vi.spyOn>;

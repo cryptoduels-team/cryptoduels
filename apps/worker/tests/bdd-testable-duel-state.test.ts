@@ -4,7 +4,6 @@
  * A4.1–A4.6: add, resolve, cancel, query, clear, reset.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { COIN_FLIP, PLAYER_A, PLAYER_B } from '../src/__tests__/factories/constants.js';
 import { TestableDuelState } from './bdd-testable-duel-state.js';

@@ -13,10 +13,9 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { Given, Then, When } from '@cucumber/cucumber';
+import { Given, When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
-import { getPlayerAddr, validateWinnerResult } from './vrf-seed-calculation.js';
 
 // ── Guard ─────────────────────────────────────────────────────────
 
@@ -215,7 +214,7 @@ Given(/^un duelo ACTIVE (DUEL-1)$/, function (this: BDDWorld, _duelId: string) {
 // ── When Steps ───────────────────────────────────────────────────
 
 When(/^createDuel\(\) se ejecuta para instant game\s*$/, function (this: BDDWorld) {
-  const worker = requireWorker(this);
+  const _worker = requireWorker(this);
   if (!this.state.duel) throw new Error('No duel active');
 
   // Skill games (CHESS=3, PONG=4) → skip VRF, resolve immediately
@@ -224,7 +223,7 @@ When(/^createDuel\(\) se ejecuta para instant game\s*$/, function (this: BDDWorl
       this.state.duel.gameType === 3
         ? (this.state.duel.player1 as `0x${string}`)
         : (this.state.duel.player2 as `0x${string}`);
-    const loser =
+    const _loser =
       this.state.duel.gameType === 3
         ? (this.state.duel.player2 as `0x${string}`)
         : (this.state.duel.player1 as `0x${string}`);
@@ -379,7 +378,7 @@ When(
 
     const worker = this.state.worker;
     if (worker) {
-      const result = worker.mockSaga.mockTimeout(this.state.duel.duelId, 'timeout');
+      const _result = worker.mockSaga.mockTimeout(this.state.duel.duelId, 'timeout');
 
       const duelRecord = worker.duelState.getDuel(this.state.duel.duelId);
       if (duelRecord && duelRecord.status === 'CANCELLED') {

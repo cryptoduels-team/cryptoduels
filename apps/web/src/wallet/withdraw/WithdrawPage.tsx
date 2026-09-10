@@ -1,6 +1,12 @@
 'use client';
 
-import { ArrowLeftIcon, ArrowsLeftRightIcon, ClockIcon, GasPumpIcon, SpinnerGapIcon } from '@phosphor-icons/react';
+import {
+  ArrowLeftIcon,
+  ArrowsLeftRightIcon,
+  ClockIcon,
+  GasPumpIcon,
+  SpinnerGapIcon,
+} from '@phosphor-icons/react';
 import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
@@ -241,7 +247,12 @@ export function WithdrawPage() {
               aria-disabled={!address || !hasAmount || exceedsBalance || isBusy || balanceLoading}
             >
               {isBusy && (
-                <SpinnerGapIcon size={16} weight="bold" className="animate-spin" aria-hidden="true" />
+                <SpinnerGapIcon
+                  size={16}
+                  weight="bold"
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
               )}
               {getButtonLabel()}
             </button>

@@ -28,6 +28,9 @@
     "test": {
       "dependsOn": ["^build"]
     },
+    "test:run": {
+      "dependsOn": ["^build"]
+    },
     "test:coverage": {
       "dependsOn": ["^build"],
       "outputs": ["coverage/**"]

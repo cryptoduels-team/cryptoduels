@@ -34,8 +34,8 @@ const _K = {
 
 // ── Deterministic addresses ─────────────────────────────────────────
 
-const WHITE_ADDR: `0x${string}` = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-const BLACK_ADDR: `0x${string}` = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+const WHITE_ADDR: `0x${string}` = `0x${'aa'.repeat(20)}` as `0x${string}`;
+const BLACK_ADDR: `0x${string}` = `0x${'bb'.repeat(20)}` as `0x${string}`;
 
 // ═══════════════════════════════════════════════════════════════════════
 // 1. CHECKMATE — Scholar's Mate result
@@ -64,11 +64,11 @@ Then(
     }
 
     if (result.reason !== 'checkmate') {
-      throw new Error('Expected reason = "checkmate" but got "' + result.reason + '"');
+      throw new Error(`Expected reason = "checkmate" but got "${result.reason}"`);
     }
 
     if (result.winner !== WHITE_ADDR) {
-      throw new Error('Expected winner = P1 (WHITE_ADDR) but got ' + result.winner);
+      throw new Error(`Expected winner = P1 (WHITE_ADDR) but got ${result.winner}`);
     }
   },
 );
@@ -88,7 +88,7 @@ Then(/el motor verifica que es ahogado/, function (this: { state: Record<string,
   const chess = (this.state._chess as Chess) || new Chess();
   if (!chess.isStalemate()) {
     throw new Error(
-      'Expected stalemate position but isStalemate() returned false. FEN: ' + chess.fen(),
+      `Expected stalemate position but isStalemate() returned false. FEN: ${chess.fen()}`,
     );
   }
 });
@@ -104,11 +104,11 @@ Then(
     }
 
     if (result.reason !== 'stalemate' && result.drawType !== 'stalemate') {
-      throw new Error('Expected reason = "stalemate" but got "' + result.reason + '"');
+      throw new Error(`Expected reason = "stalemate" but got "${result.reason}"`);
     }
 
     if (result.winner !== null) {
-      throw new Error('Expected winner = null for stalemate but got ' + result.winner);
+      throw new Error(`Expected winner = null for stalemate but got ${result.winner}`);
     }
   },
 );
@@ -133,7 +133,7 @@ Then(
     const chess = cs._chess as Chess;
     // chess.js sets `gameOver` flag via isDraw() / isGameOver().
     if (!chess.isGameOver() && !chess.isDraw()) {
-      throw new Error('Expected game to be over or drawn for ' + _moveCount + '-move rule');
+      throw new Error(`Expected game to be over or drawn for ${_moveCount}-move rule`);
     }
   },
 );
@@ -217,11 +217,11 @@ Then(
     }
 
     if (result.reason !== 'timeout') {
-      throw new Error('Expected reason = "timeout" but got "' + result.reason + '"');
+      throw new Error(`Expected reason = "timeout" but got "${result.reason}"`);
     }
 
     if (result.winner !== BLACK_ADDR) {
-      throw new Error('Expected winner = P2 (BLACK_ADDR) but got ' + result.winner);
+      throw new Error(`Expected winner = P2 (BLACK_ADDR) but got ${result.winner}`);
     }
   },
 );
@@ -246,11 +246,11 @@ Then(
     }
 
     if (result.reason !== 'resign') {
-      throw new Error('Expected reason = "resign" but got "' + result.reason + '"');
+      throw new Error(`Expected reason = "resign" but got "${result.reason}"`);
     }
 
     if (result.winner !== WHITE_ADDR) {
-      throw new Error('Expected winner = P1 (WHITE_ADDR) but got ' + result.winner);
+      throw new Error(`Expected winner = P1 (WHITE_ADDR) but got ${result.winner}`);
     }
   },
 );
@@ -290,9 +290,7 @@ Then(
     const lastMove = seq.split(',').pop()!.trim();
     const lastEntry = log[log.length - 1];
     if (lastEntry.move !== lastMove) {
-      throw new Error(
-        'Expected last replay log move = "' + lastMove + '" but got "' + lastEntry.move + '"',
-      );
+      throw new Error(`Expected last replay log move = "${lastMove}" but got "${lastEntry.move}"`);
     }
   },
 );
@@ -353,7 +351,7 @@ Then(
 Then(
   /el analisis de timing tiene CV ([\d.]+) - sospechoso true/,
   function (this: { state: Record<string, unknown> }, expectedCv: number) {
-    const intervals = this.state['_s_timings'] as number[] | undefined;
+    const intervals = this.state._s_timings as number[] | undefined;
 
     if (!intervals || intervals.length === 0) {
       throw new Error('Expected timing intervals to be set by the Given step');
@@ -369,7 +367,7 @@ Then(
     const cv = parseFloat((Math.sqrt((variance * n) / (n - 1)) / m).toFixed(4));
 
     if (Math.abs(cv - expectedCv) > 0.01) {
-      throw new Error('Expected CV near ' + expectedCv + ' but got ' + cv.toFixed(4));
+      throw new Error(`Expected CV near ${expectedCv} but got ${cv.toFixed(4)}`);
     }
 
     // CV below the threshold (0.15) with sufficient moves → suspicious.
@@ -401,7 +399,7 @@ Then(
 Then(
   /el CV es mayor a ([\d.]+) - no sospechoso/,
   function (this: { state: Record<string, unknown> }, threshold: number) {
-    const intervals = this.state['_s_timings'] as number[] | undefined;
+    const intervals = this.state._s_timings as number[] | undefined;
 
     if (!intervals || intervals.length === 0) {
       throw new Error('Expected timing intervals to be set by the Given step');
@@ -416,9 +414,7 @@ Then(
     const cv = Math.sqrt(variance / (n - 1));
 
     if (cv <= threshold) {
-      throw new Error(
-        'Expected CV > ' + threshold + ' (not suspicious) but got CV=' + cv.toFixed(4),
-      );
+      throw new Error(`Expected CV > ${threshold} (not suspicious) but got CV=${cv.toFixed(4)}`);
     }
 
     (this.state as Record<string, unknown>)._timingCV = parseFloat(cv.toFixed(4));
@@ -493,7 +489,7 @@ Then(
     }
 
     if (result.winner !== null) {
-      throw new Error('Expected winner = null (draw) but got ' + result.winner);
+      throw new Error(`Expected winner = null (draw) but got ${result.winner}`);
     }
 
     if (result.reason === 'draw' || result.drawType === 'insufficient_material') {
@@ -544,7 +540,7 @@ Then(
         'draw_agreement',
       ];
       if (!drawReasons.includes(result.reason)) {
-        throw new Error('Expected refund for draw reason but got reason="' + result.reason + '"');
+        throw new Error(`Expected refund for draw reason but got reason="${result.reason}"`);
       }
     }
   },

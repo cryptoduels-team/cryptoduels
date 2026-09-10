@@ -16,12 +16,10 @@
  * Execution (mockVrfCallback) steps live in vrf-seed-execution.ts.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { Given, Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 
-function requireWorker(world: BDDWorld) {
+function _requireWorker(world: BDDWorld) {
   const w = world.state.worker;
   if (!w) {
     throw new Error(
@@ -94,7 +92,7 @@ export function getPlayerAddr(world: BDDWorld, playerNum: 1 | 2): string | null 
 }
 
 export function validateWinnerResult(
-  world: BDDWorld,
+  _world: BDDWorld,
   gameTypeLabel: string,
   seedStr: string,
   expectedWinner: number,

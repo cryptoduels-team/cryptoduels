@@ -19,8 +19,7 @@ export function CookieConsent() {
   if (!show) return null;
 
   return (
-    <div
-      role="region"
+    <section
       aria-label="Aviso de cookies"
       className="fixed bottom-0 left-0 right-0 z-40 border-t border-border bg-background-surface"
     >
@@ -46,6 +45,6 @@ export function CookieConsent() {
           Aceptar
         </button>
       </div>
-    </div>
+    </section>
   );
 }

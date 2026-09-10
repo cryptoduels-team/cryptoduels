@@ -31,7 +31,6 @@ export function DuelResultVerifier({ duelId, wsWinner, playerAddress, onCancelDu
       : false;
 
   // Mark optimistic when component mounts with a wsWinner but state is still pending
-  // biome-ignore lint/correctness/useExhaustiveDependencies: markOptimistic is stable
   useEffect(() => {
     if (state.kind === 'pending' && wsWinner) {
       markOptimistic();
@@ -44,20 +43,20 @@ export function DuelResultVerifier({ duelId, wsWinner, playerAddress, onCancelDu
 
       {state.kind === 'optimistic' && (
         <p>
-          Resultado provisional — <span aria-label="verificando en blockchain">verificando...</span>
+          Resultado provisional — <span>verificando...</span>
         </p>
       )}
 
       {state.kind === 'verified' && (
         <div>
-          <span aria-label="Resultado verificado en blockchain">Verificado on-chain</span>
+          <span>Verificado on-chain</span>
           {isWinner && <PrizeDisplay prize={state.verifiedResult.prize} />}
         </div>
       )}
 
       {state.kind === 'finalized' && (
         <div>
-          <span aria-label="Resultado finalizado en blockchain">Finalizado</span>
+          <span>Finalizado</span>
           {isWinner && <PrizeDisplay prize={state.verifiedResult.prize} />}
         </div>
       )}
@@ -71,7 +70,9 @@ export function DuelResultVerifier({ duelId, wsWinner, playerAddress, onCancelDu
       )}
 
       {onCancelDuel && state.kind === 'pending' && (
-        <button onClick={onCancelDuel}>Cancelar duelo</button>
+        <button type="button" onClick={onCancelDuel}>
+          Cancelar duelo
+        </button>
       )}
     </div>
   );

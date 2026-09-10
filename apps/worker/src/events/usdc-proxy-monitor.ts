@@ -8,7 +8,7 @@
  * @see on-chain-event-listener SKILL.md §USDC Proxy Upgrade Monitoring
  */
 
-import type { AbiEvent, Log } from 'viem';
+import type { Log } from 'viem';
 import { decodeEventLog, parseAbi } from 'viem';
 import { logger } from '../logger.js';
 
@@ -34,10 +34,7 @@ export interface UsdcProxyHandlers {
  * This is the core processing function — simple and testable.
  * Returns nothing; side effects are via handler callbacks and logging.
  */
-export function processUsdcProxyLogs(
-  logs: Log[],
-  handlers: UsdcProxyHandlers,
-): void {
+export function processUsdcProxyLogs(logs: Log[], handlers: UsdcProxyHandlers): void {
   for (const log of logs) {
     try {
       const decoded = decodeEventLog({

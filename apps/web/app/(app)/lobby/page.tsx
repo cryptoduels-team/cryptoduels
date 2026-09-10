@@ -1,9 +1,9 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
 import { webEnv } from '@/config/env';
-import getQueryClient from '@/shared/lib/get-query-client';
 import { LobbyContent } from '@/lobby/ui/LobbyContent';
 import { StatsBar } from '@/lobby/ui/StatsBar';
+import getQueryClient from '@/shared/lib/get-query-client';
 
 export const metadata: Metadata = {
   title: 'Salón — CryptoDuels',

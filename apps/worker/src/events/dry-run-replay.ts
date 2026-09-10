@@ -17,8 +17,12 @@ export class DryRunReplay {
   constructor(private readonly dedup: { check(key: string): boolean }) {}
 
   /** Enable or disable dry-run mode. */
-  set enabled(val: boolean) { this._enabled = val; }
-  get enabled(): boolean { return this._enabled; }
+  set enabled(val: boolean) {
+    this._enabled = val;
+  }
+  get enabled(): boolean {
+    return this._enabled;
+  }
 
   /** Process a batch of logs in dry-run mode. Returns true if dry-run was active. */
   process(logs: Log[]): boolean {

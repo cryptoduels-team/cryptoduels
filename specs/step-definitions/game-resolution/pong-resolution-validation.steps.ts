@@ -16,11 +16,7 @@
 
 import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics.js';
 import { Given, Then, When } from '@cucumber/cucumber';
-import {
-  type GameEndContext,
-  PongGameManager,
-} from '../../../apps/worker/src/games/pong/game-manager.js';
-import type { PongEndReason, PongGameState } from '../../../apps/worker/src/games/pong/types.js';
+import { PongGameManager } from '../../../apps/worker/src/games/pong/game-manager.js';
 import { createMockFn } from '../../../apps/worker/src/testing/mock-fn.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import {
@@ -98,7 +94,7 @@ Given(/^el estado del duelo ACTIVE antes de resolucion$/, function (this: BDDWor
 
 When(
   /^el motor avanza y (p[12]) gana el punto \(score (\d+)-(\d+)\)$/,
-  function (this: BDDWorld, winnerPlayer: 'p1' | 'p2', s1Str: string, s2Str: string) {
+  function (this: BDDWorld, _winnerPlayer: 'p1' | 'p2', s1Str: string, s2Str: string) {
     const s = getScenario.call(this);
     if (!s.state) throw new Error('No game created yet');
     const p1Score = parseInt(s1Str, 10);
@@ -206,7 +202,7 @@ When(
      */
     const oldNowNs = BigInt(Date.now() - parseInt(offsetStr, 10) * 1000) * 1_000_000n;
 
-    const accepted = s.manager!.handleInput(
+    const _accepted = s.manager!.handleInput(
       ADDRESS_P1,
       makeInput(1, 2, FIELD_HEIGHT / 2, oldNowNs),
       ws as never,
@@ -244,7 +240,7 @@ When(
   function (this: BDDWorld, requestId: string) {
     const s = getScenario.call(this);
     if (!s.state) throw new Error('No game created yet');
-    const ws = s.mockWs1;
+    const _ws = s.mockWs1;
 
     if (s._duplicateRequestId !== requestId) {
       throw new Error(`Expected requestId "${requestId}" to be the duplicate`);
@@ -256,7 +252,7 @@ When(
 
 When(
   /^p1 envia (\d+) pongs rapidos con sequenceNumber (\d+)\.\.(\d+) \(max \d+ req\/s\)$/,
-  function (this: BDDWorld, countStr: string, startSeqStr: string, _endSeqStr: string) {
+  function (this: BDDWorld, countStr: string, _startSeqStr: string, _endSeqStr: string) {
     const s = getScenario.call(this);
     s._rejectReason = null;
     s._handleInputResults = [];

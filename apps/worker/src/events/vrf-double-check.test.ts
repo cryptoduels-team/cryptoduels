@@ -53,13 +53,7 @@ describe('VRF double-check', () => {
     const resolveDuel = vi.fn().mockResolvedValue(undefined);
 
     // No vrf:pending entry → fast-path should skip
-    const result = await processVrfCallback(
-      DUEL_ID,
-      RANDOMNESS,
-      redis,
-      mutex,
-      resolveDuel,
-    );
+    const result = await processVrfCallback(DUEL_ID, RANDOMNESS, redis, mutex, resolveDuel);
 
     expect(result).toBe(false);
     expect(resolveDuel).not.toHaveBeenCalled();
@@ -91,21 +85,13 @@ describe('VRF double-check', () => {
     await redis.set(`vrf:pending:${DUEL_ID}`, `${PLAYER_A}|${PLAYER_B}`);
 
     // First callback: proceeds to resolve
-    const result1 = await processVrfCallback(
-      DUEL_ID,
-      RANDOMNESS,
-      redis,
-      mutex,
-      resolveDuel,
-    );
+    const result1 = await processVrfCallback(DUEL_ID, RANDOMNESS, redis, mutex, resolveDuel);
 
     expect(result1).toBe(true);
     expect(resolveDuel).toHaveBeenCalledTimes(1);
 
     // Verify lock ordering
-    const lockAddrs = (mutex.withLock as ReturnType<typeof vi.fn>).mock.calls.map(
-      (c) => c[0],
-    );
+    const lockAddrs = (mutex.withLock as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0]);
     expect(lockAddrs).toEqual([PLAYER_A, PLAYER_B]);
   });
 
@@ -127,13 +113,7 @@ describe('VRF double-check', () => {
     await redis.set(`vrf:pending:${DUEL_ID}`, `${PLAYER_A}|${PLAYER_B}`);
 
     // resolveDuel throws — mutex must still release locks
-    const result = await processVrfCallback(
-      DUEL_ID,
-      RANDOMNESS,
-      redis,
-      mutex,
-      resolveDuel,
-    );
+    const result = await processVrfCallback(DUEL_ID, RANDOMNESS, redis, mutex, resolveDuel);
 
     // Function returns true (not skipped), but the catch block logs
     expect(result).toBe(true);

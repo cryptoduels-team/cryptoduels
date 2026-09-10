@@ -16,13 +16,11 @@
 import {
   type ColumnDef,
   createColumnHelper,
-  flexRender,
   type PaginationState,
   type SortingState,
   type stockFeatures,
-  useTable,
 } from '@tanstack/react-table';
-import { type RenderResult, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DataTable } from '@/shared/ui/DataTable';
 
@@ -130,7 +128,6 @@ describe('DataTable — header isPlaceholder branch', () => {
   // the branch by defining a column group: the parent group header renders
   // once and the children render with the group spanning above them.
   it('DT.8 — grouped column: isPlaceholder cells render null (no parent header text duplicated)', () => {
-    // biome-ignore lint/suspicious/noExplicitAny: grouped columns require raw ColumnDef objects; v9 strict typing makes the helper impractical for groups. Cells use simple string literals to avoid TValue inference.
     const groupedColumns: ColumnDef<typeof stockFeatures, Row, any>[] = [
       {
         id: 'group',

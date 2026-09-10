@@ -291,7 +291,7 @@ Then(/^"([^"]+)" no esta en grace period$/, async function (this: BDDWorld, addr
 /** Two players were matched (calls tryMatch to pair them). */
 When(
   /^los jugadores "([^"]+)" y "([^"]+)" fueron emparejados$/,
-  async function (this: BDDWorld, addr1: string, addr2: string) {
+  async function (this: BDDWorld, _addr1: string, _addr2: string) {
     if (!this.state.worker) {
       throw new Error('BDD worker not booted');
     }

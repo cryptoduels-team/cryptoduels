@@ -28,7 +28,7 @@ Then(/el servidor envia ping al jugador$/, function (this: BDDWorld) {
   // Production verify: wsHeartbeatPinged=1 means heartbeat.tick() called ws.ping()
   if (this.state.wsHeartbeatPinged !== 1) {
     throw new Error(
-      'Expected ping to be sent (wsHeartbeatPinged=1) but got ' + this.state.wsHeartbeatPinged,
+      `Expected ping to be sent (wsHeartbeatPinged=1) but got ${this.state.wsHeartbeatPinged}`,
     );
   }
 });

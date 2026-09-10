@@ -25,9 +25,8 @@ export function DuelHeader({
   className,
 }: DuelHeaderProps) {
   return (
-    <div
+    <fieldset
       className={cn('flex items-center justify-between gap-4', className)}
-      role="group"
       aria-label="Jugadores del duelo"
     >
       <PlayerName address={player1Address} label={player1Label} side="left" />
@@ -35,7 +34,7 @@ export function DuelHeader({
         VS
       </span>
       <PlayerName address={player2Address} label={player2Label} side="right" />
-    </div>
+    </fieldset>
   );
 }
 

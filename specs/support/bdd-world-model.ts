@@ -27,9 +27,7 @@ import type {
   TestableDuelState,
   TestableSessionManager,
 } from '../../apps/worker/tests/bdd-helpers.js';
-import { bootBDDWorker } from '../../apps/worker/tests/bdd-helpers.js';
 import type { BDDScenarioInterface } from '../../apps/worker/tests/bdd-scenario.js';
-import { BDDScenario } from '../../apps/worker/tests/bdd-scenario.js';
 import type { MatchEventLog } from '../step-definitions/shared/types.js';
 
 // ── Duel lifecycle status ──────────────────────────────────────────

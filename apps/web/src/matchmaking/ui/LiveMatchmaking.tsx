@@ -278,10 +278,7 @@ function LiveMatchmakingInner() {
             </m.div>
           ) : isFound ? (
             <m.div key="found" {...FADE_PROPS}>
-              <FoundState
-                countdown={countdown}
-                gameName={assignedGameName}
-              />
+              <FoundState countdown={countdown} gameName={assignedGameName} />
             </m.div>
           ) : isMatching ? (
             <m.div key="matching" {...FADE_PROPS}>

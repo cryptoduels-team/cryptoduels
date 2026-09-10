@@ -117,7 +117,7 @@ const arbServerMessage: fc.Arbitrary<ServerMessage> = fc.oneof(
   })),
   fc
     .tuple(arbGameType, arbTier, fc.integer({ min: 1_000, max: 60_000 }))
-    .map<ServerMessage>(([gt, tier, timeoutMs]) => ({
+    .map<ServerMessage>(([_gt, _tier, timeoutMs]) => ({
       type: 'queue:heartbeat',
       payload: { queueDepth: timeoutMs },
     })),
@@ -425,10 +425,10 @@ describe('gameReducer · property-based invariants', () => {
           action.type === 'RESET' ||
           action.type === 'RESET_MATCH' ||
           (action.type === 'WS_MESSAGE' &&
-(action.payload.type === 'duel:cancelled' ||
-               action.payload.type === 'duel:force_cancelled' ||
-               (action.payload.type === 'error' && state.matchPhase === 'searching') ||
-               (action.payload.type === 'queue:joined' && state.matchPhase === 'resolved')));
+            (action.payload.type === 'duel:cancelled' ||
+              action.payload.type === 'duel:force_cancelled' ||
+              (action.payload.type === 'error' && state.matchPhase === 'searching') ||
+              (action.payload.type === 'queue:joined' && state.matchPhase === 'resolved')));
         expect(isLegitRegression).toBe(true);
       }),
       { numRuns: 100 },

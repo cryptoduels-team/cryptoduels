@@ -22,12 +22,10 @@ import { Given, Then, When } from '@cucumber/cucumber';
 import type { DuelCreator } from '../../../apps/worker/src/duels/creator.js';
 import type { DuelStateManager } from '../../../apps/worker/src/duels/state.js';
 import {
-  type CreateGameOptions,
   type GameEndContext,
   PongGameManager,
 } from '../../../apps/worker/src/games/pong/game-manager.js';
 import { PongResolver } from '../../../apps/worker/src/games/pong/resolver.js';
-import { stepPongGame } from '../../../apps/worker/src/games/pong/step.js';
 import type { PongGameState } from '../../../apps/worker/src/games/pong/types.js';
 import { createMockFn } from '../../../apps/worker/src/testing/mock-fn.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
@@ -38,8 +36,6 @@ import {
   findGameStateDirect,
   getScenario,
   makeInput,
-  makeInputWithExtras,
-  makeMockSocket,
 } from './pong-resolution-shared.steps.js';
 
 // ── Given steps ─────────────────────────────────────────────────────
@@ -100,8 +96,8 @@ Given(
     seedStr: string,
   ) {
     const s = getScenario.call(this);
-    const p1 = (address1 + '0').padEnd(42, '0').slice(0, 42) as `0x${string}`;
-    const p2 = (address2 + '0').padEnd(42, '0').slice(0, 42) as `0x${string}`;
+    const p1 = `${address1}0`.padEnd(42, '0').slice(0, 42) as `0x${string}`;
+    const p2 = `${address2}0`.padEnd(42, '0').slice(0, 42) as `0x${string}`;
     const seed = parseInt(seedStr, 10);
 
     s.manager = new PongGameManager();
@@ -198,7 +194,8 @@ Given(/^el timer de grace period ya expiro$/, function (this: BDDWorld) {
 
   // The PongGameManager.endGame takes a PongGame (not just state).
   // We access the game from the manager's private Map and call endGame.
-  const gamesMap = (s.manager as unknown as { games: Map<bigint, { state: PongGameState }> }).games;
+  const _gamesMap = (s.manager as unknown as { games: Map<bigint, { state: PongGameState }> })
+    .games;
   // The manager stores { state, p1Ws, p2Ws } as PongGame.
   // We construct a minimal envelope to satisfy endGame.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any — test fixture passing minimal PongGame shape to private method
@@ -315,7 +312,8 @@ When(/^el jugador p1 se desconecta del canal WebSocket$/, async function (this: 
 
   // Grace period is setTimeout-based; in BDD we cannot delay.
   // Instead, we directly simulate the forfeit path.
-  const gamesMap = (s.manager as unknown as { games: Map<bigint, { state: PongGameState }> }).games;
+  const _gamesMap = (s.manager as unknown as { games: Map<bigint, { state: PongGameState }> })
+    .games;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any — test harness constructing minimal PongGame shape
   const gameLike: any = { state: s.state, p1Ws: null, p2Ws: null };
 

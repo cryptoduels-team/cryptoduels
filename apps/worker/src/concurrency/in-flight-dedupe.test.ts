@@ -18,6 +18,7 @@ describe('InFlightDedupe', () => {
   it('allows same operation after previous completes', async () => {
     const dedupe = new InFlightDedupe();
 
+    // biome-ignore lint/suspicious/noConfusingVoidType: `(value: void) => void` is the Promise executor resolver signature — `() => void` is not assignable and breaks the build (TS2554)
     let resolve: ((value: void) => void) | undefined;
     const blocker = new Promise<void>((r) => {
       resolve = r;

@@ -163,8 +163,7 @@ function createWagmiConfig() {
   // Defaults are the current official public Ronin RPCs (docs/RONIN.md,
   // deploy-ronin skill) so a missing env var NEVER falls back to the sunset
   // Skynet endpoint. The env var overrides the default when present.
-  const roninRpc =
-    process.env.NEXT_PUBLIC_RONIN_RPC_URL ?? 'https://api.roninchain.com/rpc';
+  const roninRpc = process.env.NEXT_PUBLIC_RONIN_RPC_URL ?? 'https://api.roninchain.com/rpc';
   const saigonRpc =
     process.env.NEXT_PUBLIC_SAIGON_RPC_URL ?? 'https://saigon-testnet.roninchain.com/rpc';
 

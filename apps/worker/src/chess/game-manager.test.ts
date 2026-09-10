@@ -106,7 +106,6 @@ describe('ChessGameManager', () => {
       // FEN after 1.e4 has the pawn on e4 (4P3 in rank 4)
       expect(state.chess.fen()).toContain('4P3');
       expect(state.replayLog).toHaveLength(1);
-      // biome-ignore lint/style/noNonNullAssertion: test — replayLog verified to have length 1 above
       expect(state.replayLog[0]!.move).toBe('e2e4');
     });
 
@@ -128,13 +127,11 @@ describe('ChessGameManager', () => {
     it('clears pending draw offer when player moves', () => {
       // Offer draw as PLAYER_A (white)
       manager.handleDrawOffer(1n, PLAYER_A);
-      // biome-ignore lint/style/noNonNullAssertion: test — game created in beforeEach
       const stateBefore = manager.getGame(1n)!;
       expect(stateBefore.drawOfferedBy).toBe(PLAYER_A);
 
       // PLAYER_A moves instead of waiting for draw response
       manager.applyMove(1n, PLAYER_A, 'e2e4');
-      // biome-ignore lint/style/noNonNullAssertion: test — game created in beforeEach
       const stateAfter = manager.getGame(1n)!;
       expect(stateAfter.drawOfferedBy).toBeNull();
     });
@@ -205,7 +202,6 @@ describe('ChessGameManager', () => {
 
     it('first offer sets drawOfferedBy', () => {
       manager.handleDrawOffer(1n, PLAYER_A);
-      // biome-ignore lint/style/noNonNullAssertion: test — game created in beforeEach
       const state = manager.getGame(1n)!;
       expect(state.drawOfferedBy).toBe(PLAYER_A);
     });

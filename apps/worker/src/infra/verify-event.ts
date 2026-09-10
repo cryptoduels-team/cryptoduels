@@ -56,10 +56,11 @@ function toViemLogs(
         blockNumber: 0n,
         blockTimestamp: undefined,
         logIndex: index,
-        transactionHash: '0x0000000000000000000000000000000000000000000000000000000000000000' as Hex,
+        transactionHash:
+          '0x0000000000000000000000000000000000000000000000000000000000000000' as Hex,
         transactionIndex: 0,
         removed: false,
-      } as Log),
+      }) as Log,
   );
 }
 

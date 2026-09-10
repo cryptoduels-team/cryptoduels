@@ -72,9 +72,7 @@ describe('MatchmakingQueue', () => {
 
       const match = await queue.tryMatch(1, 0);
       expect(match).not.toBeNull();
-      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player1).toBe('0xaaa');
-      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player2).toBe('0xbbb');
     });
 
@@ -199,7 +197,6 @@ describe('MatchmakingQueue', () => {
 
             expect(match).not.toBeNull();
             // CRITICAL: player1 and player2 must always be different
-            // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
             expect(match!.player1).not.toBe(match!.player2);
           },
         ),
@@ -264,18 +261,14 @@ describe('MatchmakingQueue', () => {
       await queue.tryMatch(1, 0);
 
       // Access the internal inDuel map to verify partner format:
-      // biome-ignore lint/suspicious/noExplicitAny: test accessing private member
       const inDuel: Map<string, any> = (queue as any).inDuel;
       const entry = inDuel.get(addrA);
 
       // Partner is stored as a valid Ethereum address
       // After fix: the TypeScript type enforces this via `0x${string}` contract
       expect(entry).toBeDefined();
-      // biome-ignore lint/style/noNonNullAssertion: test — verified defined above
       expect(entry!.partner.startsWith('0x')).toBe(true);
-      // biome-ignore lint/style/noNonNullAssertion: test — verified defined above
       expect(entry!.partner.length).toBe(42);
-      // biome-ignore lint/style/noNonNullAssertion: test — verified defined above
       expect(entry!.partner).toBe(addrB);
     });
 
@@ -291,7 +284,6 @@ describe('MatchmakingQueue', () => {
       const match = await queue.tryMatch(1, undefined);
 
       expect(match).not.toBeNull();
-      // biome-ignore lint/style/noNonNullAssertion: test — verify non-null above
       expect(match!.gameType).toBeTypeOf('number');
       // Must be a valid instant game type (0, 1, or 2)
       expect([0, 1, 2]).toContain(match!.gameType);

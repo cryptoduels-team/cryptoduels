@@ -40,7 +40,7 @@ Given(
     this.state.balanceMonitorConsecutiveAgree = 0;
     this.state.balanceMonitorLastObservedTier = null;
     this.state.balanceMonitorMatchmakingPaused = false;
-    this.state.balanceMonitorOnTierChange = (newTier: string, prevTier: string) => {
+    this.state.balanceMonitorOnTierChange = (newTier: string, _prevTier: string) => {
       if (newTier === 'EMERGENCY') {
         this.state.balanceMonitorMatchmakingPaused = true;
       } else {

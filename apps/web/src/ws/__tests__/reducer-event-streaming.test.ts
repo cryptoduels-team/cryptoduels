@@ -35,11 +35,11 @@ function queueJoined(
   };
 }
 
-function queueLeft(): ServerMessage {
+function _queueLeft(): ServerMessage {
   return { type: 'queue:left' };
 }
 
-function matchPending(opts: { gameType?: number; tier?: number } = {}): ServerMessage {
+function _matchPending(opts: { gameType?: number; tier?: number } = {}): ServerMessage {
   return {
     type: 'match:pending',
     payload: {

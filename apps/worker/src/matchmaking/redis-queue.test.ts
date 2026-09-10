@@ -7,7 +7,7 @@
 
 import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMockRedis, type MockRedis } from '../testing/mock-redis-store.js';
+import { createMockRedis } from '../testing/mock-redis-store.js';
 import { RedisMatchmakingQueue } from './redis-queue.js';
 
 // Stub the logger to silence output during tests
@@ -92,9 +92,7 @@ describe('RedisMatchmakingQueue', () => {
 
       const match = await queue.tryMatch(1, 0);
       expect(match).not.toBeNull();
-      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player1).toBe('0xaaa');
-      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player2).toBe('0xbbb');
     });
 
@@ -156,7 +154,6 @@ describe('RedisMatchmakingQueue', () => {
       const realPipeline = redis.pipeline.bind(redis);
       const pipelineSpy = vi.spyOn(redis, 'pipeline').mockImplementation(() => {
         const p = realPipeline();
-        // biome-ignore lint/suspicious/noExplicitAny: test injection on mock
         (p as any).exec = vi.fn().mockRejectedValue(new Error('simulated pipeline failure'));
         return p as never;
       });
@@ -225,9 +222,7 @@ describe('RedisMatchmakingQueue', () => {
 
       const info = await queue.getPlayerQueueInfo('0xaaa');
       expect(info).not.toBeNull();
-      // biome-ignore lint/style/noNonNullAssertion: test — info verified non-null above
       expect(info!.tierId).toBe(3);
-      // biome-ignore lint/style/noNonNullAssertion: test — info verified non-null above
       expect(info!.gameType).toBe(1);
     });
 

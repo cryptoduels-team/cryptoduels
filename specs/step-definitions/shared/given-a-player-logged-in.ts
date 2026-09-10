@@ -11,11 +11,7 @@
  */
 
 import { Given } from '@cucumber/cucumber';
-import {
-  createBDDPlayer,
-  ETH_ADDRESS_LENGTH,
-  resolveTierId,
-} from '../../../apps/worker/tests/bdd-helpers.js';
+import { createBDDPlayer, resolveTierId } from '../../../apps/worker/tests/bdd-helpers.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 /**
@@ -55,7 +51,7 @@ Given(/un jugador con balance "([^"]*)" USDC$/, function (this: BDDWorld, amount
     // TEST FIXTURE: deterministic fallback address for BDD scenarios.
     // Hex-safe pattern padded to 42 characters (EIP-55 test address).
     const seed = 'DeAdBeEf00000000000000000000000000000000';
-    const fallback = ('0x' + seed.padEnd(40, 'a')) as `0x${string}`;
+    const fallback = `0x${seed.padEnd(40, 'a')}` as `0x${string}`;
     this.state.player1 = createBDDPlayer(fallback);
   }
 });

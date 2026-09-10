@@ -1,11 +1,11 @@
-import { describe, it, expect, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
-  workerEnvSchema,
-  webEnvSchema,
   envSchema,
-  parseEnv,
-  loadWorkerEnv,
   loadWebEnv,
+  loadWorkerEnv,
+  parseEnv,
+  webEnvSchema,
+  workerEnvSchema,
 } from './env-schema.js';
 
 // ---------------------------------------------------------------------------
@@ -14,10 +14,10 @@ import {
 
 const WORKER_MINIMAL = {
   RONIN_RPC_URL: 'https://saigon-testnet.roninchain.com/rpc',
-  OPERATOR_PRIVATE_KEY: '0x' + 'a'.repeat(64),
-  VAULT_ADDRESS: '0x' + 'b'.repeat(40),
-  USDC_ADDRESS: '0x' + 'c'.repeat(40),
-  VRF_ADDRESS: '0x' + 'd'.repeat(40),
+  OPERATOR_PRIVATE_KEY: `0x${'a'.repeat(64)}`,
+  VAULT_ADDRESS: `0x${'b'.repeat(40)}`,
+  USDC_ADDRESS: `0x${'c'.repeat(40)}`,
+  VRF_ADDRESS: `0x${'d'.repeat(40)}`,
 };
 
 const WEB_MINIMAL = {};

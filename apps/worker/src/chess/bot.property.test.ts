@@ -96,7 +96,6 @@ describe('ChessBot · property-based invariants', () => {
             const legalMoves = chess.moves();
             if (legalMoves.length === 0) break;
             const idx = (seedArr[i] ?? 0) % legalMoves.length;
-            // biome-ignore lint/style/noNonNullAssertion: idx mod len is in-bounds
             chess.move(legalMoves[idx]!);
           }
 

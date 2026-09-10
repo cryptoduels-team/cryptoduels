@@ -196,7 +196,6 @@ describe('Matchmaking Integration (Part 2)', () => {
 
   describe('Group 6: Fund distribution simulation', () => {
     it('6.1 — match → duel → resolved → winner gets prize, loser loses entry', () => {
-      // biome-ignore lint/style/noNonNullAssertion: test — TIER_1 always exists in TIERS
       const tier = TIERS.find((t) => t.id === TIER_1)!;
       const pot = tier.entryAmount * 2n;
       const fee = (pot * BigInt(tier.feeBps)) / 10000n;
@@ -209,7 +208,6 @@ describe('Matchmaking Integration (Part 2)', () => {
     });
 
     it('6.2 — match → duel → cancelled → both get refund', () => {
-      // biome-ignore lint/style/noNonNullAssertion: test — TIER_1 always exists in TIERS
       const tier = TIERS.find((t) => t.id === TIER_1)!;
       // On cancel, each player gets back their entry (no fee charged)
       const refund = tier.entryAmount;
@@ -230,7 +228,6 @@ describe('Matchmaking Integration (Part 2)', () => {
 
     it('6.4 — balance invariant: sum(balances) + sum(escrows) == total USDC', () => {
       // Simulate: 2 players deposit, 1 duel created
-      // biome-ignore lint/style/noNonNullAssertion: test — TIER_1 always exists in TIERS
       const tier = TIERS.find((t) => t.id === TIER_1)!;
       const deposit1 = 10_000000n; // 10 USDC
       const deposit2 = 10_000000n;

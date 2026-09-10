@@ -24,7 +24,7 @@ interface StepBinding {
 export function createParamStep(
   regex: RegExp,
   handler: (...args: string[]) => void,
-  category: 'Given' | 'When' | 'Then' | 'And',
+  _category: 'Given' | 'When' | 'Then' | 'And',
 ): StepBinding {
   let registered = false;
 

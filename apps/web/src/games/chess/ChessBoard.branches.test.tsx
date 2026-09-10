@@ -230,7 +230,9 @@ describe('ChessBoard — prevPosition diff', () => {
       onPieceClick({ piece: { pieceType: 'wP' }, square: 'e2' });
     });
     rerender(<ChessBoard {...baseProps} position={fenA} getLegalMoves={getLegalMoves} />);
-    expect((capturedOptions.current?.squareStyles as Record<string, unknown>).e2).toBeTruthy();
+    expect(
+      (capturedOptions.current?.squareStyles as Record<string, unknown> | undefined)?.e2,
+    ).toBeTruthy();
     rerender(<ChessBoard {...baseProps} position={fenB} getLegalMoves={getLegalMoves} />);
     const styles = capturedOptions.current?.squareStyles as Record<string, unknown>;
     expect(styles.e2).toBeUndefined();

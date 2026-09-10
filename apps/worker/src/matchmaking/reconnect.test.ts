@@ -102,9 +102,7 @@ describe('G2: Reconnect during matchmaking', () => {
     const match = await queue.tryMatch(TIER_1, COIN_FLIP);
     expect(match).not.toBeNull();
     // RED: with current impl after remove+add, PLAYER2 is position 1
-    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player1).toBe(PLAYER1);
-    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player2).toBe(PLAYER2);
   });
 

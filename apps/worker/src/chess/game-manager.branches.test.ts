@@ -77,14 +77,12 @@ describe('ChessGameManager — branch coverage', () => {
   describe('inactive-game guards', () => {
     it('BC-03 handleResign throws when status is "resolving"', () => {
       manager.createGame(1n, PLAYER_A, PLAYER_B, false);
-      // biome-ignore lint/style/noNonNullAssertion: test — game created above
       manager.getGame(1n)!.status = 'resolving';
       expect(() => manager.handleResign(1n, PLAYER_A)).toThrow(/game_not_active/);
     });
 
     it('BC-04 handleDrawOffer throws when status is "resolved"', () => {
       manager.createGame(1n, PLAYER_A, PLAYER_B, false);
-      // biome-ignore lint/style/noNonNullAssertion: test — game created above
       manager.getGame(1n)!.status = 'resolved';
       expect(() => manager.handleDrawOffer(1n, PLAYER_A)).toThrow(/game_not_active/);
     });
@@ -96,7 +94,6 @@ describe('ChessGameManager — branch coverage', () => {
 
     it('BC-06 handleDrawAccept throws when status is "resolving"', () => {
       manager.createGame(1n, PLAYER_A, PLAYER_B, false);
-      // biome-ignore lint/style/noNonNullAssertion: test — game created above
       manager.getGame(1n)!.status = 'resolving';
       expect(() => manager.handleDrawAccept(1n, PLAYER_A)).toThrow(/game_not_active/);
     });
@@ -111,7 +108,6 @@ describe('ChessGameManager — branch coverage', () => {
   describe('checkGameEnd — terminal states beyond checkmate', () => {
     it('BC-08 stalemate triggers onGameEnd with reason "stalemate"', async () => {
       manager.createGame(1n, PLAYER_A, PLAYER_B, false);
-      // biome-ignore lint/style/noNonNullAssertion: test — game created above
       const state = manager.getGame(1n)!;
       // White Kf7, Qg5, Black Kh8. After Qg5-g6 black king h8 has g8/g7 attacked by Kf7,
       // h7 attacked by Qg6 (diagonal), h8 not in check → stalemate.
@@ -127,7 +123,6 @@ describe('ChessGameManager — branch coverage', () => {
 
     it('BC-09 insufficient material triggers onGameEnd with reason "insufficient_material"', async () => {
       manager.createGame(1n, PLAYER_A, PLAYER_B, false);
-      // biome-ignore lint/style/noNonNullAssertion: test — game created above
       const state = manager.getGame(1n)!;
       // White Kg1, Black Ke8 + queen on h1. White Kxh1 → KvK insufficient material.
       state.chess.load('4k3/8/8/8/8/8/8/6Kq w - - 0 1');
@@ -163,7 +158,6 @@ describe('ChessGameManager — branch coverage', () => {
 
     it('BC-11 fifty-move rule triggers onGameEnd with reason "fifty_moves"', async () => {
       manager.createGame(1n, PLAYER_A, PLAYER_B, false);
-      // biome-ignore lint/style/noNonNullAssertion: test — game created above
       const state = manager.getGame(1n)!;
       // Sufficient material, no stalemate, no repetition. Halfmove=99 → next non-pawn,
       // non-capture move hits 100. Black King e8 can move to f8 freely (Kd6 doesn't reach f8).
@@ -192,7 +186,6 @@ describe('ChessGameManager — branch coverage', () => {
     });
 
     it('BC-14 accepts legal promotion (e7e8q) and records UCI in replay log', () => {
-      // biome-ignore lint/style/noNonNullAssertion: test — game created in beforeEach
       const state = manager.getGame(1n)!;
       // e8 must be empty for the pawn to promote — place black king elsewhere
       state.chess.load('8/4P3/8/3k4/8/8/8/4K3 w - - 0 1');
@@ -200,7 +193,6 @@ describe('ChessGameManager — branch coverage', () => {
       const after = manager.applyMove(1n, PLAYER_A, 'e7e8q');
 
       expect(after.replayLog).toHaveLength(1);
-      // biome-ignore lint/style/noNonNullAssertion: length asserted above
       expect(after.replayLog[0]!.move).toBe('e7e8q');
       // Promoted queen on e8 — FEN rank 8 starts with "4Q3" (e-file white queen)
       expect(after.chess.fen().startsWith('4Q3')).toBe(true);
@@ -210,7 +202,6 @@ describe('ChessGameManager — branch coverage', () => {
   describe('tickClocks — skip and error paths', () => {
     it('BC-15 skips games whose status is not "active"', () => {
       manager.createGame(1n, PLAYER_A, PLAYER_B, false);
-      // biome-ignore lint/style/noNonNullAssertion: test — game created above
       manager.getGame(1n)!.status = 'resolving';
 
       vi.advanceTimersByTime(TIME_LIMIT * 2);
@@ -221,7 +212,6 @@ describe('ChessGameManager — branch coverage', () => {
 
     it('BC-16 catches per-game errors and logs without crashing the loop', () => {
       manager.createGame(1n, PLAYER_A, PLAYER_B, false);
-      // biome-ignore lint/style/noNonNullAssertion: test — game created above
       const state = manager.getGame(1n)!;
       vi.spyOn(state.chess, 'turn').mockImplementation(() => {
         throw new Error('synthetic_tick_error');
@@ -267,7 +257,6 @@ describe('ChessGameManager — branch coverage', () => {
       );
       // State preserved for manual recovery — stuck in 'resolving', game still in map
       expect(m.getGame(1n)).toBeDefined();
-      // biome-ignore lint/style/noNonNullAssertion: asserted above
       expect(m.getGame(1n)!.status).toBe('resolving');
     });
   });

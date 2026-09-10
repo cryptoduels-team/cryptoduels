@@ -405,9 +405,7 @@ describe('EventProcessor mutation coverage', () => {
       // The ctx publicClient has no getTransactionReceipt: the batch check
       // must fall into the defensive catch and warn.
       expect(
-        vi
-          .mocked(logger.warn)
-          .mock.calls.filter((c) => c[0] === 'events:receipt_check_failed'),
+        vi.mocked(logger.warn).mock.calls.filter((c) => c[0] === 'events:receipt_check_failed'),
       ).toHaveLength(1);
     });
   });
@@ -427,9 +425,7 @@ describe('EventProcessor mutation coverage', () => {
       await ctx.processor.processLogs([makeLog('DuelCreated', duelArgs(3n, CHESS))]);
 
       expect(
-        vi
-          .mocked(logger.warn)
-          .mock.calls.filter((c) => c[0] === 'event:skill_game_no_manager'),
+        vi.mocked(logger.warn).mock.calls.filter((c) => c[0] === 'event:skill_game_no_manager'),
       ).toHaveLength(1);
     });
 
@@ -465,9 +461,7 @@ describe('EventProcessor mutation coverage', () => {
       const { logger } = await import('../logger.js');
       vi.mocked(logger.warn).mockClear();
 
-      await ctx.processor.processLogs([
-        makeLog('DuelCreated', duelArgs(4n, GameType.PONG)),
-      ]);
+      await ctx.processor.processLogs([makeLog('DuelCreated', duelArgs(4n, GameType.PONG))]);
 
       expect(
         vi.mocked(logger.warn).mock.calls.filter((c) => c[0] === 'event:pong_no_manager'),
@@ -513,7 +507,9 @@ describe('EventProcessor mutation coverage', () => {
       const bus = makeBus();
       const getTransactionReceipt = vi.fn().mockResolvedValue({ status: 'success' });
       const publicClient = {
-        readContract: vi.fn().mockResolvedValue([PLAYER1, PLAYER2, 1_000_000n, 0, 1, 1, 100n, '0x'.padEnd(66, '0')]),
+        readContract: vi
+          .fn()
+          .mockResolvedValue([PLAYER1, PLAYER2, 1_000_000n, 0, 1, 1, 100n, '0x'.padEnd(66, '0')]),
         getTransactionReceipt,
       };
       const processor = new EventProcessor(

@@ -48,7 +48,7 @@ function parseStepJson(rawText: string): unknown {
 }
 
 /** Extract the 'type' field from a parsed message object. */
-function getMessageType(parsed: unknown): string {
+function _getMessageType(parsed: unknown): string {
   if (typeof parsed !== 'object' || parsed === null) return 'unknown';
   const obj = parsed as Record<string, unknown>;
   if ('type' in obj) return String(obj.type);
@@ -121,7 +121,7 @@ function handleServerMessage(this: BDDWorld, rawText: string, targetPlayer?: str
     const addr =
       this.state.player1?.address ??
       this.state.player2?.address ??
-      (('0x' + '00'.repeat(20)) as `0x${string}`);
+      (`0x${'00'.repeat(20)}` as `0x${string}`);
     playerAddresses.push(addr);
   } else if (address) {
     // Explicit address in message

@@ -30,7 +30,9 @@ describe('GameCard — render contract', () => {
   });
 
   it('GC.2 — aria-label combines title + duration when NOT coming soon', () => {
-    render(<GameCard icon={CoinVerticalIcon} title="Cara o cruz" description="desc" duration="~10s" />);
+    render(
+      <GameCard icon={CoinVerticalIcon} title="Cara o cruz" description="desc" duration="~10s" />,
+    );
     expect(screen.getByRole('radio', { name: 'Cara o cruz — ~10s' })).toBeInTheDocument();
   });
 
@@ -68,7 +70,9 @@ describe('GameCard — Tag fork (onClick + isComingSoon combinations)', () => {
   });
 
   it('GC.5 — no onClick provided: rendered as <div>, no click side effect possible', () => {
-    render(<GameCard icon={CoinVerticalIcon} title="Cara o cruz" description="desc" duration="~10s" />);
+    render(
+      <GameCard icon={CoinVerticalIcon} title="Cara o cruz" description="desc" duration="~10s" />,
+    );
     const radio = screen.getByRole('radio', { name: /Cara o cruz/ });
     expect(radio.tagName).toBe('DIV');
   });
@@ -113,7 +117,9 @@ describe('GameCard — active variant', () => {
   });
 
   it('GC.8 — isActive defaults to false (omitted prop): aria-checked=false, no inline style', () => {
-    render(<GameCard icon={CoinVerticalIcon} title="Cara o cruz" description="desc" duration="~10s" />);
+    render(
+      <GameCard icon={CoinVerticalIcon} title="Cara o cruz" description="desc" duration="~10s" />,
+    );
     const radio = screen.getByRole('radio') as HTMLElement;
     expect(radio).toHaveAttribute('aria-checked', 'false');
     expect(radio.style.borderColor).toBe('');

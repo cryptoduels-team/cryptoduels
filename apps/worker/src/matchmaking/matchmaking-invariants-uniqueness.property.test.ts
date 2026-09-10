@@ -142,20 +142,15 @@ describe('INV-3 — Unicidad (every player in ≤1 queue AND ≤1 duel)', () => 
           await q.addPlayer(b, tierId, gameType);
           const m = await q.tryMatch(tierId, gameType);
           expect(m).not.toBeNull();
-          // biome-ignore lint/style/noNonNullAssertion: verified above
           expect(await q.isInDuel(m!.player1)).toBe(true);
-          // biome-ignore lint/style/noNonNullAssertion: verified above
           expect(await q.isInDuel(m!.player2)).toBe(true);
 
           // Clear from one side — picked randomly per run
-          // biome-ignore lint/style/noNonNullAssertion: verified above
           const clearTarget = clearViaSecond ? m!.player2 : m!.player1;
           await q.clearDuel(clearTarget);
 
           // Both sides must be released — partner reference enables this
-          // biome-ignore lint/style/noNonNullAssertion: verified above
           expect(await q.isInDuel(m!.player1)).toBe(false);
-          // biome-ignore lint/style/noNonNullAssertion: verified above
           expect(await q.isInDuel(m!.player2)).toBe(false);
 
           // Both can rejoin the queue afterwards (no orphaned in-duel state)

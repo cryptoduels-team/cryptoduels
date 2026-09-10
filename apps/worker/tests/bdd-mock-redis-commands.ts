@@ -425,7 +425,7 @@ export function cmdAtomicClearDuel(
   // SREM from induel set
   const induelSet = store.sets.get(induelKey);
   let count = 0;
-  if (induelSet && induelSet.delete(address)) count++;
+  if (induelSet?.delete(address)) count++;
 
   // Get partner from duel hash to release both sides
   const duelKey = `${duelKeyPrefix}${address}`;

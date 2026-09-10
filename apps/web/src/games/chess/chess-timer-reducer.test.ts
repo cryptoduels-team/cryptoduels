@@ -196,7 +196,6 @@ describe('chess-timer-reducer', () => {
   });
 
   it('returns same reference for unknown actions', () => {
-    // biome-ignore lint/suspicious/noExplicitAny: testing exhaustiveness fallback
     const next = timerReducer(INITIAL_TIMER_STATE, { type: 'UNKNOWN' } as any);
     expect(next).toBe(INITIAL_TIMER_STATE);
   });

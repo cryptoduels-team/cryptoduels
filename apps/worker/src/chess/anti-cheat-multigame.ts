@@ -22,7 +22,9 @@ const SCORE_TTL_SECONDS = 2592000; // 30 days
 interface AntiCheatStoreContract {
   update(wallet: `0x${string}`, delta: number): Promise<void>;
   get(wallet: `0x${string}`): Promise<AntiCheatScore>;
-  checkThreshold(wallet: `0x${string}`): Promise<{ flagged: boolean; restricted: boolean; banned: boolean }>;
+  checkThreshold(
+    wallet: `0x${string}`,
+  ): Promise<{ flagged: boolean; restricted: boolean; banned: boolean }>;
 }
 
 /** AntiCheatStore backed by Redis (hash per wallet). */
@@ -78,13 +80,19 @@ export class AntiCheatStore implements AntiCheatStoreContract {
         await this.redis.hincrby(this.key(addr), 'total', delta);
         await this.redis.hset(this.key(addr), 'lastDecay', String(entry.lastDecay));
       }
-      return { total: entry.total, suspectCount: entry.suspectCount, normalCount: entry.normalCount };
+      return {
+        total: entry.total,
+        suspectCount: entry.suspectCount,
+        normalCount: entry.normalCount,
+      };
     } catch {
       return { total: 0, suspectCount: 0, normalCount: 0 };
     }
   }
 
-  async checkThreshold(wallet: `0x${string}`): Promise<{ flagged: boolean; restricted: boolean; banned: boolean }> {
+  async checkThreshold(
+    wallet: `0x${string}`,
+  ): Promise<{ flagged: boolean; restricted: boolean; banned: boolean }> {
     const score = await this.get(wallet);
     return {
       flagged: score.total > FLAG_THRESHOLD,
@@ -100,7 +108,12 @@ export class InMemoryAntiCheatStore implements AntiCheatStoreContract {
 
   async update(wallet: `0x${string}`, delta: number): Promise<void> {
     const addr = wallet.toLowerCase();
-    const entry = this.store[addr] ?? { total: 0, suspectCount: 0, normalCount: 0, lastDecay: Date.now() };
+    const entry = this.store[addr] ?? {
+      total: 0,
+      suspectCount: 0,
+      normalCount: 0,
+      lastDecay: Date.now(),
+    };
     entry.total += delta;
     if (delta > 0) entry.suspectCount++;
     else entry.normalCount++;
@@ -115,9 +128,15 @@ export class InMemoryAntiCheatStore implements AntiCheatStoreContract {
     return { total: entry.total, suspectCount: entry.suspectCount, normalCount: entry.normalCount };
   }
 
-  async checkThreshold(wallet: `0x${string}`): Promise<{ flagged: boolean; restricted: boolean; banned: boolean }> {
+  async checkThreshold(
+    wallet: `0x${string}`,
+  ): Promise<{ flagged: boolean; restricted: boolean; banned: boolean }> {
     const score = await this.get(wallet);
-    return { flagged: score.total > FLAG_THRESHOLD, restricted: score.total > RESTRICT_THRESHOLD, banned: false };
+    return {
+      flagged: score.total > FLAG_THRESHOLD,
+      restricted: score.total > RESTRICT_THRESHOLD,
+      banned: false,
+    };
   }
 }
 

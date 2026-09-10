@@ -49,11 +49,9 @@ describe('GameRegistry · property-based invariants', () => {
         fc.string({ minLength: 6, maxLength: 12 }),
         (registeredKey, novelKey) => {
           expect(() => {
-            // biome-ignore lint/suspicious/noExplicitAny: probe mutation, expect throw
             (GAME_ICONS as any)[registeredKey] = null;
           }).toThrow();
           expect(() => {
-            // biome-ignore lint/suspicious/noExplicitAny: probe novel-key add, expect throw
             (GAME_ICONS as any)[novelKey] = null;
           }).toThrow();
         },

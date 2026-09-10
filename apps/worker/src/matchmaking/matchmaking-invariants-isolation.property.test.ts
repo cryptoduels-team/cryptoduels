@@ -35,9 +35,8 @@
  *   matchmaking-invariants-determinism.property.test.ts — INV-Q10, INV-MP
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import fc from 'fast-check';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import {
   arbAddr,
   arbGameType,

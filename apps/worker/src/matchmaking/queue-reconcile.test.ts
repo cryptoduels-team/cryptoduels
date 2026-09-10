@@ -30,7 +30,7 @@ vi.mock('../logger.js', () => ({
 
 // Stub viem for on-chain inDuel reads
 vi.mock('viem', async () => {
-  const actual = await vi.importActual('viem') as Record<string, unknown>;
+  const actual = (await vi.importActual('viem')) as Record<string, unknown>;
   return { ...actual, zeroAddress: '0x0000000000000000000000000000000000000000' };
 });
 
@@ -56,12 +56,7 @@ describe('reconcileQueues (PR7)', () => {
     it('no queued addresses — returns zeros', async () => {
       const mockPublicClient = { readContract: readContractSpy } as unknown as PublicClient;
 
-      const result = await reconcileQueues(
-        matchmaking,
-        redis,
-        mockPublicClient,
-        vaultAddress,
-      );
+      const result = await reconcileQueues(matchmaking, redis, mockPublicClient, vaultAddress);
 
       expect(result.scanned).toBe(0);
       expect(result.mismatches).toBe(0);
@@ -71,11 +66,14 @@ describe('reconcileQueues (PR7)', () => {
     it('mismatch: on-chain inDuel → remove from queue', async () => {
       // Pre-populate the Redis queue with player info hashes
       const store = redis as unknown as { _store: { hashes: Map<string, Map<string, string>> } };
-      store._store.hashes.set('cryptoduels:mm:player:0xaaa', new Map([
-        ['tierId', '1'],
-        ['gameType', '0'],
-        ['joinedAt', Date.now().toString()],
-      ]));
+      store._store.hashes.set(
+        'cryptoduels:mm:player:0xaaa',
+        new Map([
+          ['tierId', '1'],
+          ['gameType', '0'],
+          ['joinedAt', Date.now().toString()],
+        ]),
+      );
 
       // Also add player to in-memory queue so removePlayer can find them
       const r1 = await matchmaking.addPlayer('0xaaa', 1, 0);
@@ -90,12 +88,7 @@ describe('reconcileQueues (PR7)', () => {
       });
 
       const mockPublicClient = { readContract: readContractSpy } as unknown as PublicClient;
-      const result = await reconcileQueues(
-        matchmaking,
-        redis,
-        mockPublicClient,
-        vaultAddress,
-      );
+      const result = await reconcileQueues(matchmaking, redis, mockPublicClient, vaultAddress);
 
       expect(result.scanned).toBe(1);
       expect(result.mismatches).toBe(1);
@@ -108,11 +101,14 @@ describe('reconcileQueues (PR7)', () => {
 
     it('no mismatch: on-chain not inDuel — no removal', async () => {
       const store = redis as unknown as { _store: { hashes: Map<string, Map<string, string>> } };
-      store._store.hashes.set('cryptoduels:mm:player:0xaaa', new Map([
-        ['tierId', '1'],
-        ['gameType', '0'],
-        ['joinedAt', Date.now().toString()],
-      ]));
+      store._store.hashes.set(
+        'cryptoduels:mm:player:0xaaa',
+        new Map([
+          ['tierId', '1'],
+          ['gameType', '0'],
+          ['joinedAt', Date.now().toString()],
+        ]),
+      );
 
       // Also add player to in-memory queue
       await matchmaking.addPlayer('0xaaa', 1, 0);
@@ -126,12 +122,7 @@ describe('reconcileQueues (PR7)', () => {
       });
 
       const mockPublicClient = { readContract: readContractSpy } as unknown as PublicClient;
-      const result = await reconcileQueues(
-        matchmaking,
-        redis,
-        mockPublicClient,
-        vaultAddress,
-      );
+      const result = await reconcileQueues(matchmaking, redis, mockPublicClient, vaultAddress);
 
       expect(result.scanned).toBe(1);
       expect(result.mismatches).toBe(0);
@@ -140,11 +131,14 @@ describe('reconcileQueues (PR7)', () => {
 
     it('RPC failure — graceful degradation (skip, no crash)', async () => {
       const store = redis as unknown as { _store: { hashes: Map<string, Map<string, string>> } };
-      store._store.hashes.set('cryptoduels:mm:player:0xaaa', new Map([
-        ['tierId', '1'],
-        ['gameType', '0'],
-        ['joinedAt', Date.now().toString()],
-      ]));
+      store._store.hashes.set(
+        'cryptoduels:mm:player:0xaaa',
+        new Map([
+          ['tierId', '1'],
+          ['gameType', '0'],
+          ['joinedAt', Date.now().toString()],
+        ]),
+      );
 
       await matchmaking.addPlayer('0xaaa', 1, 0);
 
@@ -152,12 +146,7 @@ describe('reconcileQueues (PR7)', () => {
       readContractSpy.mockRejectedValue(new Error('RPC timeout'));
 
       const mockPublicClient = { readContract: readContractSpy } as unknown as PublicClient;
-      const result = await reconcileQueues(
-        matchmaking,
-        redis,
-        mockPublicClient,
-        vaultAddress,
-      );
+      const result = await reconcileQueues(matchmaking, redis, mockPublicClient, vaultAddress);
 
       // Should NOT crash — errors counted, worker continues
       expect(result.errors).toBe(1);
@@ -184,12 +173,7 @@ describe('reconcileQueues (PR7)', () => {
       readContractSpy.mockResolvedValue(false);
 
       const mockPublicClient = { readContract: readContractSpy } as unknown as PublicClient;
-      const result = await reconcileQueues(
-        matchmaking,
-        redis,
-        mockPublicClient,
-        vaultAddress,
-      );
+      const result = await reconcileQueues(matchmaking, redis, mockPublicClient, vaultAddress);
 
       // Should have scanned at most MAX_ADDRESSES_PER_CYCLE (200)
       expect(result.scanned).toBe(200);
@@ -225,12 +209,7 @@ describe('reconcileQueues (PR7)', () => {
       });
 
       const mockPublicClient = { readContract: readContractSpy } as unknown as PublicClient;
-      const result = await reconcileQueues(
-        matchmaking,
-        redis,
-        mockPublicClient,
-        vaultAddress,
-      );
+      const result = await reconcileQueues(matchmaking, redis, mockPublicClient, vaultAddress);
 
       expect(result.scanned).toBe(2); // 2 succeeded, 1 failed (scanned++ only on success)
       expect(result.mismatches).toBe(1);
@@ -241,12 +220,7 @@ describe('reconcileQueues (PR7)', () => {
       await matchmaking.addPlayer('0xaaa', 1, 0);
 
       const mockPublicClient = { readContract: readContractSpy } as unknown as PublicClient;
-      const result = await reconcileQueues(
-        matchmaking,
-        redis,
-        mockPublicClient,
-        vaultAddress,
-      );
+      const result = await reconcileQueues(matchmaking, redis, mockPublicClient, vaultAddress);
 
       // No mm:player:* keys in Redis → no queued addresses found
       expect(result.scanned).toBe(0);

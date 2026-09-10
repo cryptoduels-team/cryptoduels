@@ -28,7 +28,7 @@ import { TestableVault } from '../testable-vault.js';
 // ── Helpers ──────────────────────────────────────────────────────────
 
 const PLAYER: `0x${string}` = '0xA11CEa11CEa11CEa11CEa11CEa11CEa11CEa11CE';
-const OTHER: `0x${string}` = '0x0000000000000000000000000000000000000001';
+const _OTHER: `0x${string}` = '0x0000000000000000000000000000000000000001';
 
 // ── Scenarios migrated from auth-balance.feature ─────────────────────
 
@@ -180,7 +180,7 @@ describe('auth-balance: pending deposit balance', () => {
     // When: deposit is in flight (TX pending) — vault balance not yet updated
     // The pending deposit is still on the user's USDC balance (not yet moved to vault)
     const pendingAmount = 10_000_000n;
-    const projected = vault.getUsdcBalance(PLAYER);
+    const _projected = vault.getUsdcBalance(PLAYER);
 
     // Then: { available: 90, pending: 10, projected: 100 }
     const available = vault.getUsdcBalance(PLAYER) - pendingAmount;

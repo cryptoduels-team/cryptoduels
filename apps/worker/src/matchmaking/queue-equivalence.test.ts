@@ -128,18 +128,15 @@ describe('Queue equivalence: in-memory vs Redis', () => {
     // Both matched players should be in duel
     if (memMatch) {
       const memInDuel = await memQueue.isInDuel(memMatch.player1);
-      // biome-ignore lint/style/noNonNullAssertion: test assertion verified by expect
       const redisInDuel = await redisQueue.isInDuel(redisMatch!.player1);
       expect(memInDuel).toBe(true);
       expect(redisInDuel).toBe(true);
 
       // Clear duel and rejoin
       await memQueue.clearDuel(memMatch.player1);
-      // biome-ignore lint/style/noNonNullAssertion: test assertion verified by expect
       await redisQueue.clearDuel(redisMatch!.player1);
 
       const memRejoin = await memQueue.addPlayer(memMatch.player1, TIER, GAME_TYPE);
-      // biome-ignore lint/style/noNonNullAssertion: test assertion verified by expect
       const redisRejoin = await redisQueue.addPlayer(redisMatch!.player1, TIER, GAME_TYPE);
 
       expect(memRejoin.success).toBe(true);

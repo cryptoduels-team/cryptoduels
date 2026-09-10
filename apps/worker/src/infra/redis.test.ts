@@ -8,7 +8,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type FakeRedis = {
   url: string;
-  // biome-ignore lint/suspicious/noExplicitAny: test capture
   options: any;
   handlers: Record<string, (arg?: unknown) => void>;
   pingResult: 'PONG' | 'OTHER' | 'throw';
@@ -37,13 +36,7 @@ const { instances, loggerMock } = vi.hoisted(() => {
 
 vi.mock('ioredis', () => {
   return {
-    Redis: vi.fn().mockImplementation(function (
-      // biome-ignore lint/suspicious/noExplicitAny: ioredis ctor
-      this: FakeRedis,
-      url: string,
-      // biome-ignore lint/suspicious/noExplicitAny: options shape
-      options: any,
-    ) {
+    Redis: vi.fn().mockImplementation(function (this: FakeRedis, url: string, options: any) {
       const _FakeRedisCtor = instances.constructor as new (u: string, o: unknown) => FakeRedis;
       // Use the FakeRedis class via the shared hoisted instances array
       const inst = Object.create(null) as FakeRedis;
@@ -63,7 +56,6 @@ vi.mock('ioredis', () => {
         return Promise.resolve(inst.pingResult);
       };
       instances.push(inst);
-      // biome-ignore lint/suspicious/noExplicitAny: ctor return type
       return inst as any;
     }),
   };
@@ -247,7 +239,6 @@ describe('redis — redisHealthCheck', () => {
   it('R.16 — PING throws → warn + false', async () => {
     const mod = await fresh();
     mod.getRedisClient(config);
-    // biome-ignore lint/style/noNonNullAssertion: instance just created
     instances[0]!.pingResult = 'throw';
     expect(await mod.redisHealthCheck()).toBe(false);
     expect(loggerMock.warn).toHaveBeenCalledWith(

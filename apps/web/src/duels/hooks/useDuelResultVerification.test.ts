@@ -261,7 +261,7 @@ describe('useDuelResultVerification', () => {
   describe('onSkip structured logging', () => {
     it('logs missing-args skip events as structured JSON via console.error', () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+      renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
       act(() => {
         expect(capturedOnLogs).toBeDefined();

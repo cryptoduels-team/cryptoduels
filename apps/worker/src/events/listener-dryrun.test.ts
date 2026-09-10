@@ -7,9 +7,9 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import { EventListener } from './listener.js';
-import type { ICheckpointStore } from '../infra/interfaces.js';
 import type { Config } from '../config.js';
+import type { ICheckpointStore } from '../infra/interfaces.js';
+import { EventListener } from './listener.js';
 
 /** Minimal config partial — cast to Config for EventListener ctor. */
 const mockConfig: Config = {
@@ -73,13 +73,7 @@ describe('EventListener — dry-run', () => {
       getContractEvents: vi.fn().mockResolvedValue([]),
     } as any;
 
-    const listener = new EventListener(
-      mockClient,
-      null,
-      mockConfig,
-      onLogsSpy,
-      checkpointStore,
-    );
+    const listener = new EventListener(mockClient, null, mockConfig, onLogsSpy, checkpointStore);
 
     // Enable dry-run for testing
     (listener as any).setDryRun(true);
@@ -114,13 +108,7 @@ describe('EventListener — dry-run', () => {
       getContractEvents: vi.fn().mockResolvedValue([]),
     } as any;
 
-    const listener = new EventListener(
-      mockClient,
-      null,
-      mockConfig,
-      onLogsSpy,
-      checkpointStore,
-    );
+    const listener = new EventListener(mockClient, null, mockConfig, onLogsSpy, checkpointStore);
 
     // Enable dry-run
     (listener as any).setDryRun(true);
@@ -153,13 +141,7 @@ describe('EventListener — dry-run', () => {
       getContractEvents: vi.fn().mockResolvedValue([]),
     } as any;
 
-    const listener = new EventListener(
-      mockClient,
-      null,
-      mockConfig,
-      onLogsSpy,
-      checkpointStore,
-    );
+    const listener = new EventListener(mockClient, null, mockConfig, onLogsSpy, checkpointStore);
 
     // Dry-run OFF (default)
     (listener as any).setDryRun(false);

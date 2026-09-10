@@ -52,7 +52,9 @@ describe('EventProcessor', () => {
 
       const calls = vi.mocked(ctx.bus.emit).mock.calls;
       const balanceCall = calls.find((c: unknown[]) => c[0] === 'BalanceChanged');
-      expect((balanceCall?.[1] as { address: string }).address).toBe(PLAYER1.toLowerCase());
+      expect((balanceCall?.[1] as { address: string } | undefined)?.address).toBe(
+        PLAYER1.toLowerCase(),
+      );
     });
   });
 
@@ -206,8 +208,9 @@ describe('EventProcessor', () => {
       );
       expect(gameOverCalls).toHaveLength(2);
       // Winner should be null for draw
-      const payload = (gameOverCalls[0]?.[1] as { payload: { winner: unknown } }).payload;
-      expect(payload.winner).toBeNull();
+      const payload = (gameOverCalls[0]?.[1] as { payload: { winner: unknown } } | undefined)
+        ?.payload;
+      expect(payload?.winner).toBeNull();
     });
 
     it('P.23 — cancels duel in state (draw = funds returned)', async () => {

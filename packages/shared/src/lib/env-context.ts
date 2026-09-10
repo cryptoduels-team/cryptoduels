@@ -33,10 +33,12 @@ let _ctx: EnvContext | undefined;
 export function getEnvContext(): EnvContext {
   if (_ctx !== undefined) return _ctx;
 
-  return (_ctx = Object.freeze({
+  const ctx: EnvContext = Object.freeze({
     version: readVersion(),
     commit: env('GIT_SHA') ?? env('RAILWAY_GIT_COMMIT_SHA') ?? 'unknown',
     region: env('RAILWAY_REGION') ?? 'local',
     instance: env('RAILWAY_SERVICE_NAME') ?? env('HOSTNAME') ?? 'local',
-  }));
+  });
+  _ctx = ctx;
+  return ctx;
 }

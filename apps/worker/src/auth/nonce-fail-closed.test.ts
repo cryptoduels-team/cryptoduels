@@ -13,10 +13,10 @@
  * Debt: tech-debts-ask → D2 nonce fail-closed
  */
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { join, dirname } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NonceManager } from './nonce.js';
 
 // ── Helpers ───────────────────────────────────────────────────────────
@@ -30,8 +30,12 @@ function readSource(filename: string): string {
 // ── D2.1: generate fail-closed ────────────────────────────────────────
 
 describe('D2.1 — generate fails when Redis is null', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('D2.1 — generate throws (fail-closed) when Redis is null', async () => {
     const manager = new NonceManager(null);
@@ -42,8 +46,12 @@ describe('D2.1 — generate fails when Redis is null', () => {
 // ── D2.2: consume fail-closed (proves no cross-instance Map sharing) ──
 
 describe('D2.2 — consume rejects when Redis is null', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('D2.2 — consume of externally-provided nonce returns null (no Map lookup)', async () => {
     const manager = new NonceManager(null);
@@ -62,8 +70,12 @@ describe('D2.2 — consume rejects when Redis is null', () => {
 // ── D2.3: happy path with Redis (regression guard) ──────────────────
 
 describe('D2.3 — happy path with Redis: generate → consume works once', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('D2.3a — generate then consume succeeds once; second consume returns null', async () => {
     const redis = {
@@ -104,8 +116,12 @@ describe('D2.3 — happy path with Redis: generate → consume works once', () =
 // ── D2.4: no in-memory Map state ─────────────────────────────────────
 
 describe('D2.4 — NonceManager does NOT keep in-memory nonce state', () => {
-  beforeEach(() => { vi.restoreAllMocks(); });
-  afterEach(() => { vi.restoreAllMocks(); });
+  beforeEach(() => {
+    vi.restoreAllMocks();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
 
   it('D2.4a — source code has NO in-memory Map fallback for nonces', () => {
     const src = readSource('nonce.ts');

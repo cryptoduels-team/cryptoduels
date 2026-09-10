@@ -154,7 +154,6 @@ describe('EventListener', () => {
       // With margin, start=98n, so fromBlock=99n (lastProcessedBlock + 1)
       const pollCall = calls.find((c) => (c[0] as Record<string, unknown>)?.fromBlock === 99n);
       expect(pollCall).toBeDefined();
-      // biome-ignore lint/style/noNonNullAssertion: test — pollCall verified non-null above
       const firstArg = pollCall![0] as { toBlock: bigint };
       expect(firstArg.toBlock).toBeLessThanOrEqual(105n);
 

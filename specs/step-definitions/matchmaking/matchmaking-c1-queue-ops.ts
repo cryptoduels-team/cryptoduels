@@ -94,7 +94,7 @@ Given(
       throw new Error('BDD worker not booted');
     }
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
-    const count = parseInt(countStr, 10);
+    const _count = parseInt(countStr, 10);
     // Join both players to the queue
     const padded1 = addr1.padEnd(42, '0');
     const addr1p = padded1.toLowerCase() as `0x${string}`;
@@ -285,7 +285,7 @@ When(
   async function (this: BDDWorld, _playerName: string, tierName: string, gameTypeStr: string) {
     const tierId = parseInt(tierName.replace('TIER_', ''), 10);
     const gameType = resolveGameType(gameTypeStr);
-    const hexAddr = '0x' + _playerName.replace(/[^a-zA-Z0-9]/g, '').padEnd(40, '0');
+    const hexAddr = `0x${_playerName.replace(/[^a-zA-Z0-9]/g, '').padEnd(40, '0')}`;
     const result = await this.state.worker!.matchmaking.addPlayer(
       hexAddr as `0x${string}`,
       tierId,
@@ -405,7 +405,7 @@ Then(
       address = raw.padEnd(42, '0').toLowerCase();
     } else {
       // Named player pattern (P4) — same hexAddr derivation as the join step
-      address = '0x' + playerName.replace(/[^a-zA-Z0-9]/g, '').padEnd(40, '0');
+      address = `0x${playerName.replace(/[^a-zA-Z0-9]/g, '').padEnd(40, '0')}`;
     }
     const actual = lastJoinPosition(this, address);
     if (actual === undefined || actual !== expected) {

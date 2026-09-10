@@ -21,6 +21,20 @@ interface RedisPubSubOptions {
 const MAX_RAW_LOG = 100;
 
 /**
+ * Narrow a mock-injected `subscribe()` result to a thenable. ioredis always
+ * returns a Promise, but tests inject clients whose `subscribe` may return
+ * undefined, so the guard has to hold at runtime.
+ */
+function isThenable(value: unknown): value is Promise<unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'catch' in value &&
+    typeof value.catch === 'function'
+  );
+}
+
+/**
  * Typed Redis Pub/Sub wrapper.
  *
  * When instanceId is provided, self-messages are filtered out.
@@ -60,7 +74,10 @@ export class RedisPubSub {
     // If the subClient is explicitly flagged as unavailable (e.g. by test mocks),
     // start degraded immediately. This covers tests where subscribe mockRejects —
     // the client is effectively offline before we even try to subscribe.
-    if ('_unavailable' in this.subClient && (this.subClient as Record<string, unknown>)._unavailable) {
+    if (
+      '_unavailable' in this.subClient &&
+      (this.subClient as Record<string, unknown>)._unavailable
+    ) {
       this.degraded = true;
     }
   }
@@ -84,16 +101,18 @@ export class RedisPubSub {
   }
 
   subscribe(channel: string, handler: Handler): void {
-    if (!this.handlers.has(channel)) {
-      this.handlers.set(channel, new Set());
+    let handlers = this.handlers.get(channel);
+    if (!handlers) {
+      handlers = new Set<Handler>();
+      this.handlers.set(channel, handlers);
     }
-    this.handlers.get(channel)!.add(handler);
+    handlers.add(handler);
 
     if (!this.subscribedChannels.has(channel)) {
       this.subscribedChannels.add(channel);
-      const result = this.subClient.subscribe(channel);
-      if (result && typeof (result as any).catch === 'function') {
-        (result as Promise<unknown>).catch(() => {
+      const result: unknown = this.subClient.subscribe(channel);
+      if (isThenable(result)) {
+        result.catch(() => {
           // Use queueMicrotask so the degraded flag is set BEFORE the next
           // synchronous code block runs (e.g. the test assertion). This makes
           // the degraded state detectable by synchronous callers that do not
@@ -127,7 +146,9 @@ export class RedisPubSub {
     try {
       message = JSON.parse(raw);
     } catch {
-      console.warn(JSON.stringify({ event: 'pubsub:invalid_json', channel, raw: raw.slice(0, MAX_RAW_LOG) }));
+      console.warn(
+        JSON.stringify({ event: 'pubsub:invalid_json', channel, raw: raw.slice(0, MAX_RAW_LOG) }),
+      );
       return;
     }
 
@@ -143,7 +164,9 @@ export class RedisPubSub {
       try {
         handler(message);
       } catch (err) {
-        console.error(JSON.stringify({ event: 'pubsub:handler_error', channel, error: String(err) }));
+        console.error(
+          JSON.stringify({ event: 'pubsub:handler_error', channel, error: String(err) }),
+        );
       }
     }
   }

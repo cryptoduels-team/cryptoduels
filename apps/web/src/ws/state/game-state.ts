@@ -29,13 +29,7 @@ export type PongOpponentDisconnect = Extract<
 /**
  * Match phase state machine.
  */
-export type MatchPhase =
-  | 'idle'
-  | 'searching'
-  | 'pending'
-  | 'matched'
-  | 'resolving'
-  | 'resolved';
+export type MatchPhase = 'idle' | 'searching' | 'pending' | 'matched' | 'resolving' | 'resolved';
 
 /** Derived from the canonical `duel:resolved` payload — keeps `gameType` narrowed
  * to the `GameType` union (the hand-redefined shape widened it to `number`,

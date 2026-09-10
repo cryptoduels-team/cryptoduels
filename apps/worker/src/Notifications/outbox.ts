@@ -18,6 +18,18 @@ export interface OutboxEntry {
 
 type DuelEvent = DuelResolvedEvent | DuelCreatedEvent | DuelCancelledEvent;
 
+/**
+ * ioredis' runtime `xadd` also accepts a trailing field map as its last
+ * argument, but the published types only model the positional
+ * `RedisValue[]` form. This describes the call shape used below so it can be
+ * typed without `any`.
+ */
+type XaddWithFieldMap = (
+  stream: string,
+  id: string,
+  fields: Record<string, string>,
+) => Promise<unknown>;
+
 export type ChainEvent = DuelEvent & {
   readonly transactionHash: `0x${string}`;
   readonly logIndex: number;
@@ -73,9 +85,9 @@ export async function enqueueNotification(
   }
 
   const fields = buildFields(event);
-  // ioredis runtime accepts Record<string,string> but TS types only allow RedisValue
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  await (redis as any).xadd(OUTBOX_STREAM, '*', fields);
+  // Bound so `this` stays on the client, then narrowed to the field-map overload.
+  const xadd = redis.xadd.bind(redis) as unknown as XaddWithFieldMap;
+  await xadd(OUTBOX_STREAM, '*', fields);
 
   return { enqueued: true, dedupKey };
 }

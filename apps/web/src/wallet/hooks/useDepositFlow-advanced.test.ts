@@ -155,7 +155,6 @@ describe('useDepositFlow — advanced', () => {
 
     mockWriteApprove.mockResolvedValue(APPROVE_TX);
     mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
-    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
     (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce({ status: 'success', logs: [] })
       .mockResolvedValueOnce(receipt);
@@ -236,7 +235,6 @@ describe('useDepositFlow — advanced', () => {
 
     mockWriteApprove.mockResolvedValue(APPROVE_TX);
     mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
-    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
     (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce({ status: 'success', logs: [] })
       .mockResolvedValueOnce(receipt);
@@ -259,7 +257,6 @@ describe('useDepositFlow — advanced', () => {
 
     mockWriteApprove.mockResolvedValue(APPROVE_TX);
     mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
-    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
     (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce({ status: 'success', logs: [] })
       .mockResolvedValueOnce(receipt);
@@ -306,7 +303,6 @@ describe('useDepositFlow — advanced', () => {
 
     mockWriteApprove.mockResolvedValue(APPROVE_TX);
     mockWriteDeposit.mockResolvedValue(DEPOSIT_TX);
-    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
     (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
       .mockResolvedValueOnce({ status: 'success', logs: [] })
       .mockResolvedValueOnce(receipt);

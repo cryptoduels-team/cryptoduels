@@ -330,7 +330,6 @@ describe('MatchmakingQueue mutation coverage', () => {
    *  contracts that have no public projection. Same precedent as the #908
    *  partner test in queue.test.ts. */
   const internals = (queue: MatchmakingQueue) =>
-    // biome-ignore lint/suspicious/noExplicitAny: test poking private state
     queue as any as {
       queues: Map<string, unknown[]>;
       playerQueues: Map<string, string>;
@@ -416,7 +415,6 @@ describe('MatchmakingQueue mutation coverage', () => {
      * class doc) must still be rejected.
      */
     it('rejects player present only in matchedPlayers', async () => {
-      // biome-ignore lint/suspicious/noExplicitAny: test seeding in-flight state
       (q as any).matchedPlayers.add(ADDR_A);
 
       const result = await q.addPlayer(ADDR_A, 1, 0);
@@ -541,7 +539,6 @@ describe('MatchmakingQueue mutation coverage', () => {
       await q.addPlayer(ADDR_B, 1, 0);
       await q.tryMatch(1, 0);
 
-      // biome-ignore lint/suspicious/noExplicitAny: test reading in-flight set
       const matched = (q as any).matchedPlayers as Set<string>;
       expect(matched.has(ADDR_A)).toBe(true);
       expect(matched.has(ADDR_B)).toBe(true);

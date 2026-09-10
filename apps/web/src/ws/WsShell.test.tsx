@@ -25,7 +25,6 @@ vi.mock('@/shared/lib/env', () => ({
 
 // next/dynamic synchronous stub — see WalletShell.test.tsx for full rationale.
 vi.mock('next/dynamic', () => ({
-  // biome-ignore lint/suspicious/noExplicitAny: dynamic loader API is intrinsically polymorphic.
   default: (loader: () => Promise<any>): React.ComponentType<{ children?: ReactNode }> => {
     let resolved: React.ComponentType<{ children?: ReactNode }> | null = null;
     void loader()
@@ -33,7 +32,6 @@ vi.mock('next/dynamic', () => ({
         resolved = c;
       })
       .catch((err) => {
-        // biome-ignore lint/suspicious/noConsole: test infra diagnostic.
         console.error('[next/dynamic test stub] loader rejected:', err);
         throw err;
       });

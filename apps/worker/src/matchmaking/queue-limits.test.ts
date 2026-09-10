@@ -35,8 +35,6 @@ function makeAddr(seed: string): `0x${string}` {
 
 describe('Item 1 — addPlayer rejects when queue at MAX_QUEUE_SIZE', () => {
   it('Q.1 — queue at MAX_QUEUE_SIZE, addPlayer rejects with QueueFullError', async () => {
-    const { RedisMatchmakingQueue } = await import('./redis-queue.js');
-
     // MAX_QUEUE_SIZE is not yet exported — this import will fail (RED).
     // We assert the desired constant exists.
     const { MAX_QUEUE_SIZE } = await import('./redis-queue.js');

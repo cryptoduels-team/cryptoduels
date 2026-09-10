@@ -12,7 +12,7 @@
  *   /el vault balance es 0/
  */
 
-import { Given, Then } from '@cucumber/cucumber';
+import { Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 Then(/la transaccion revert con error "([^"]+)"/, function (this: BDDWorld, expectedError: string) {

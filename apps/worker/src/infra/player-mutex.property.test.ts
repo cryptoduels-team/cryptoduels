@@ -166,7 +166,6 @@ describe('PlayerMutex · property-based invariants', () => {
         ];
         const acquireToken = setArgs[1];
 
-        // biome-ignore lint/style/noNonNullAssertion: verified non-null by prior expect
         await release!();
 
         // Invariant 1: eval invoked exactly once.

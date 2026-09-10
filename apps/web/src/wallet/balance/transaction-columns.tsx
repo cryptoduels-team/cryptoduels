@@ -1,4 +1,9 @@
-import { ArrowCircleDownIcon, ArrowCircleUpIcon, TrophyIcon, XCircleIcon } from '@phosphor-icons/react/dist/ssr';
+import {
+  ArrowCircleDownIcon,
+  ArrowCircleUpIcon,
+  TrophyIcon,
+  XCircleIcon,
+} from '@phosphor-icons/react/dist/ssr';
 import { type ColumnDef, createColumnHelper, type stockFeatures } from '@tanstack/react-table';
 import { cn } from '@/shared/lib/cn';
 import type { Transaction, TransactionType } from '@/wallet/data/transaction-types';

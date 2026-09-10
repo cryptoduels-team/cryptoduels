@@ -5,7 +5,6 @@ describe('getTierById', () => {
   it('MD.1: getTierById(1) returns tier with id 1', () => {
     const tier = getTierById(1);
     expect(tier).toBeDefined();
-    // biome-ignore lint/style/noNonNullAssertion: test — tier verified defined by expect above
     expect(tier!.id).toBe(1);
   });
 

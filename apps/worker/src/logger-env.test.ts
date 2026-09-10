@@ -18,12 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // â”€â”€ Required environment fields â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 // These are the fields logging-best-practices mandates on every log line.
 
-const REQUIRED_ENV_FIELDS = [
-  'version',
-  'commit',
-  'region',
-  'instance',
-] as const;
+const REQUIRED_ENV_FIELDS = ['version', 'commit', 'region', 'instance'] as const;
 
 describe('logger â€” environment context', () => {
   let tmpDir: string;

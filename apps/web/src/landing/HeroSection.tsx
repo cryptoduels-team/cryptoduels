@@ -93,7 +93,12 @@ export function HeroSection() {
                 ·
               </span>
               <span className="flex items-center gap-1.5 text-xs text-text-muted">
-                <LockIcon size={14} weight="light" className="text-text-dimmed" aria-hidden="true" />
+                <LockIcon
+                  size={14}
+                  weight="light"
+                  className="text-text-dimmed"
+                  aria-hidden="true"
+                />
                 Aprobación exacta
               </span>
               <span className="text-xs text-text-dimmed" aria-hidden="true">

@@ -58,9 +58,9 @@ function getPlayerAddress(world: BDDWorld): `0x${string}` {
  * Get or create a player address. In session tests, if no player is set,
  * create a default test player so the session registration works.
  */
-function getPlayerOrRegister(world: BDDWorld) {
+function _getPlayerOrRegister(world: BDDWorld) {
   if (!world.state.player1) {
-    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'aa'.repeat(20)}` as `0x${string}`;
     world.state.player1 = { address: addr, tierId: 1, gameType: 0 };
   }
   return world.state.player1.address as `0x${string}`;
@@ -74,7 +74,7 @@ function getPlayerOrRegister(world: BDDWorld) {
  */
 Given(/un jugador "([^"]+)"$/, function (this: BDDWorld, _playerId: string) {
   if (!this.state.player1) {
-    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'aa'.repeat(20)}` as `0x${string}`;
     this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
   }
 });
@@ -89,7 +89,7 @@ Given(/un jugador "([^"]+)" autenticado con JWT v2$/, function (this: BDDWorld, 
   if (!this.state.worker) throw new Error('BDD worker not booted');
   // Seed player1 if missing (auth-sessions scenarios may not have a prior auth step)
   if (!this.state.player1) {
-    const addr = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'bb'.repeat(20)}` as `0x${string}`;
     this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
   }
   const sm = this.state.worker.sessionManager;
@@ -106,7 +106,7 @@ Given(/un jugador "([^"]+)" autenticado con JWT v2$/, function (this: BDDWorld, 
 Given(/un jugador con sesión activa TTL \d+ min restantes$/, function (this: BDDWorld) {
   if (!this.state.worker) throw new Error('BDD worker not booted');
   if (!this.state.player1) {
-    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'aa'.repeat(20)}` as `0x${string}`;
     this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
   }
   const sm = this.state.worker.sessionManager;
@@ -127,7 +127,7 @@ Given(
     this.state.lastActivityMinutesAgo = 16;
     // Register player with a default address — the session is expired so
     // sessionManager.get() will return undefined (session not found).
-    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'aa'.repeat(20)}` as `0x${string}`;
     this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
     // Do NOT call sm.register() — the session is expired!
   },
@@ -148,7 +148,7 @@ Given(
   function (this: BDDWorld, _playerId: string, ip: string) {
     if (!this.state.worker) throw new Error('BDD worker not booted');
     if (!this.state.player1) {
-      const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+      const addr = `0x${'aa'.repeat(20)}` as `0x${string}`;
       this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
     }
     const sm = this.state.worker.sessionManager;
@@ -169,7 +169,7 @@ Given(
   function (this: BDDWorld, _playerId: string) {
     if (!this.state.worker) throw new Error('BDD worker not booted');
     if (!this.state.player1) {
-      const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+      const addr = `0x${'aa'.repeat(20)}` as `0x${string}`;
       this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
     }
     const sm = this.state.worker.sessionManager;
@@ -230,7 +230,7 @@ Given(
  */
 When(/el jugador envía ping WS \(heartbeat\)$/, function (this: BDDWorld) {
   if (!this.state.player1) {
-    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'aa'.repeat(20)}` as `0x${string}`;
     this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
   }
   if (!this.state.worker) throw new Error('BDD worker not booted');
@@ -258,7 +258,7 @@ When(
  */
 When(/el jugador envía message "([^"]*)" por WS$/, function (this: BDDWorld, messageType: string) {
   if (!this.state.player1) {
-    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'aa'.repeat(20)}` as `0x${string}`;
     this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
   }
   if (!this.state.worker) throw new Error('BDD worker not booted');
@@ -278,7 +278,7 @@ When(
   /el jugador se autentica desde IP "([^"]*)" \(nueva IP\)$/,
   function (this: BDDWorld, newIp: string) {
     if (!this.state.player1) {
-      const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+      const addr = `0x${'aa'.repeat(20)}` as `0x${string}`;
       this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
     }
     if (!this.state.worker) throw new Error('BDD worker not booted');
@@ -338,7 +338,7 @@ Then(
   /se crea en Redis \{ key: "([^"]+)", value: JWT, TTL \d+min \}$/,
   function (this: BDDWorld, _key: string) {
     if (!this.state.player1) {
-      const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+      const addr = `0x${'aa'.repeat(20)}` as `0x${string}`;
       this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
     }
     if (!this.state.worker) throw new Error('BDD worker not booted');
@@ -397,7 +397,7 @@ Then(
  */
 Then(/el worker elimina la key de sesión en Redis$/, function (this: BDDWorld) {
   if (!this.state.player1) {
-    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'aa'.repeat(20)}` as `0x${string}`;
     this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
   }
   if (!this.state.worker) throw new Error('BDD worker not booted');

@@ -98,7 +98,7 @@ export class PongResolver {
     if (result.reason === 'sudden_death' && result.winner === null) {
       const randomBytes = new Uint8Array(1);
       crypto.getRandomValues(randomBytes);
-      const winnerIndex: 1 | 2 = randomBytes[0]! % 2 === 0 ? 1 : 2;
+      const winnerIndex: 1 | 2 = randomBytes[0] % 2 === 0 ? 1 : 2;
       resolvedWinner = winnerIndex === 1 ? result.p1Address : result.p2Address;
       logger.info('pong:sudden_death_winner', {
         action: 'pong_sudden_death',

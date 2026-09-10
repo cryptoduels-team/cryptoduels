@@ -51,11 +51,7 @@ export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
  * instant games). The outcome is determined by VRF seed, not the player's
  * choice. No escrow, prize, or fund movement involved. See choose.ts.
  */
-const FUND_CRITICAL_TYPES = new Set<string>([
-  'queue:join',
-  'chess:resign',
-  'pong:resign',
-]);
+const FUND_CRITICAL_TYPES = new Set<string>(['queue:join', 'chess:resign', 'pong:resign']);
 
 /**
  * Session lifetime before re-validation is required (30 minutes).

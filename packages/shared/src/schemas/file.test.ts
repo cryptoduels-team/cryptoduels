@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { z } from 'zod';
 import { avatarUploadSchema, fileSchema } from './file.js';
 
 describe('fileSchema', () => {

@@ -8,7 +8,7 @@
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { Given } from '@cucumber/cucumber';
 import { createFakeSocket } from '../../../apps/worker/tests/bdd-helpers.js';
-import type { BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { DuelLifecycleStatus as DLS } from '../../support/bdd-world-model.js';
 import {
   addr,

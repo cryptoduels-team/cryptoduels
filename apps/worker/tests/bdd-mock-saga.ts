@@ -19,7 +19,7 @@ import type { DomainEvents, TypedEventBus } from '../src/infra/event-bus.js';
 import { logger } from '../src/logger.js';
 import type { TestableVault } from '../src/testable-vault.js';
 import type { TestableSessionManager } from './bdd-session-manager.js';
-import type { DuelRecord, TestableDuelState } from './bdd-testable-duel-state.js';
+import type { TestableDuelState } from './bdd-testable-duel-state.js';
 
 // ── Mock saga result ────────────────────────────────────────────────────
 
@@ -53,7 +53,6 @@ export interface MockSagaResult {
  * Does NOT call operator, RPC, or on-chain methods.
  */
 export class MockCreateDuelSaga {
-  private _duelIdCounter = 0;
   /** Tracks which duels had their saga started. */
   readonly startedDuels = new Set<string>();
   /** Tracks which duels had their saga compensated. */
@@ -127,7 +126,7 @@ export class MockCreateDuelSaga {
         player2,
         gameType,
         entryAmount: entryAmount.toString(),
-        txHash: '0x' + '00'.repeat(32),
+        txHash: `0x${'00'.repeat(32)}`,
       };
       this.bus.emit('DuelCreated', busPayload);
       result.busEvents.push({ type: 'DuelCreated', payload: busPayload });
@@ -195,7 +194,7 @@ export class MockCreateDuelSaga {
       const busPayload = {
         duelId,
         player,
-        txHash: '0x' + '00'.repeat(32),
+        txHash: `0x${'00'.repeat(32)}`,
       };
       this.bus.emit('DuelCancelled', busPayload);
       result.busEvents.push({ type: 'DuelCancelled', payload: busPayload });
@@ -272,7 +271,7 @@ export class MockCreateDuelSaga {
         prize: prizeAmount.toString(),
         seed: '42',
         gameType: 0 as GameType,
-        txHash: '0x' + '00'.repeat(32),
+        txHash: `0x${'00'.repeat(32)}`,
       };
       this.bus.emit('DuelResolved', busPayload);
       result.busEvents.push({ type: 'DuelResolved', payload: busPayload });
@@ -442,7 +441,7 @@ export class MockCreateDuelSaga {
       const busPayload: DomainEvents['DuelCancelled'] = {
         duelId,
         player: (duel?.player1 ?? '0x0000000000000000000000000000000000000000') as `0x${string}`,
-        txHash: '0x' + '00'.repeat(32),
+        txHash: `0x${'00'.repeat(32)}`,
       };
       this.bus.emit('DuelCancelled', busPayload);
       result.busEvents.push({ type: 'DuelCancelled', payload: busPayload });

@@ -43,11 +43,9 @@ function createMockGame(fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQk
 function createDefaultOptions(overrides: Record<string, unknown> = {}) {
   const game = createMockGame();
   return {
-    // biome-ignore lint/suspicious/noExplicitAny: mock chess.js game instance
     game: game as any,
     gameOver: false,
     isPlayerTurn: false,
-    // biome-ignore lint/suspicious/noExplicitAny: mock React ref for move log
     moveLogRef: { current: [] } as any,
     onMoveApplied: vi.fn(),
     checkGameState: vi.fn(() => false),

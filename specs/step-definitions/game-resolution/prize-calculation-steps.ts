@@ -72,7 +72,7 @@ function parseBigIntLit(s: string): bigint {
 }
 
 /** Obtener feeBps del tier actual del duelo. */
-function getFeeBps(world: BDDWorld): number {
+function _getFeeBps(world: BDDWorld): number {
   const duel = world.state.duel;
   if (!duel) return 500;
   const tier = TIERS.find((t) => t.id === duel.tierId);
@@ -88,7 +88,7 @@ function getEntryAmount(world: BDDWorld): bigint {
 }
 
 /** Assert conservation invariant: prize + fee == pot (BigInt exact). */
-function assertConservationInvariant(
+function _assertConservationInvariant(
   calc: { prize: bigint; fee: bigint; pot: bigint },
   label: string,
 ): void {

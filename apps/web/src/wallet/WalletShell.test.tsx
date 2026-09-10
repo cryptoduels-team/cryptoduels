@@ -40,7 +40,6 @@ vi.mock('next/dynamic', () => ({
   // Suspense-free shim. Vitest module cache makes the .then(m => …)
   // synchronous-after-evaluation: the awaited modules are already in cache
   // because we vi.mock'd both inner modules above.
-  // biome-ignore lint/suspicious/noExplicitAny: dynamic loader API is intrinsically polymorphic and the test stub only re-passes props.
   default: (loader: () => Promise<any>): React.ComponentType<{ children?: ReactNode }> => {
     let resolved: React.ComponentType<{ children?: ReactNode }> | null = null;
     // R3 cross-model MEDIUM: surface loader rejections instead of silently
@@ -52,7 +51,6 @@ vi.mock('next/dynamic', () => ({
         resolved = c;
       })
       .catch((err) => {
-        // biome-ignore lint/suspicious/noConsole: test infra diagnostic.
         console.error('[next/dynamic test stub] loader rejected:', err);
         throw err;
       });

@@ -174,7 +174,7 @@ Then(/la conexion se cierra con codigo (\d+)$/, function (this: BDDWorld, expect
   if (actualCode === null || actualCode === undefined) {
     const worker = this.state.worker;
     if (worker) {
-      const address = this.state.player1?.address ?? (('0x' + '00'.repeat(20)) as `0x${string}`);
+      const address = this.state.player1?.address ?? (`0x${'00'.repeat(20)}` as `0x${string}`);
       const session = worker.sessionManager.get(address);
       if (session) {
         actualCode = session.closeCode;
@@ -219,7 +219,7 @@ Then(
     if (actualCode === null || actualCode === undefined) {
       const worker = this.state.worker;
       if (worker) {
-        const address = this.state.player1?.address ?? (('0x' + '00'.repeat(20)) as `0x${string}`);
+        const address = this.state.player1?.address ?? (`0x${'00'.repeat(20)}` as `0x${string}`);
         const session = worker.sessionManager.get(address);
         if (session) {
           actualCode = session.closeCode;

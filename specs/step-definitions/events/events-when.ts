@@ -274,11 +274,6 @@ When(/se procesa evento DuelCancelled$/, async function (this: BDDWorld) {
 
 // ── Type extension ──────────────────────────────────────────────────
 
-/** Captured bus emissions from the last processLogs call. */
-interface BDDWorldBusState {
-  _lastBusEmissions?: Array<{ event: string; payload: Record<string, unknown> }>;
-}
-
 declare module '../../support/bdd-world-model.js' {
   interface BDDWorldState {
     _lastBusEmissions?: Array<{ event: string; payload: Record<string, unknown> }>;

@@ -13,12 +13,7 @@
  */
 
 import type { Log } from 'viem';
-import {
-  decodeEventLog,
-  encodeAbiParameters,
-  encodeEventTopics,
-  parseAbi,
-} from 'viem';
+import { encodeAbiParameters, encodeEventTopics, parseAbi } from 'viem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { processUsdcProxyLogs, type UsdcProxyHandlers } from './usdc-proxy-monitor.js';
 
@@ -230,18 +225,14 @@ describe('USDC proxy monitor', () => {
     };
 
     expect(() => {
-      processUsdcProxyLogs(
-        [makeUpgradedLog(), makePauseLog(), makeBlacklistedLog()],
-        handlers,
-      );
+      processUsdcProxyLogs([makeUpgradedLog(), makePauseLog(), makeBlacklistedLog()], handlers);
     }).not.toThrow();
   });
 
   it('custom implementation address → callback receives correct address', () => {
     // viem's decodeEventLog returns addresses in checksummed form, so we use
     // the checksummed value as the expected callback argument.
-    const customImpl =
-      '0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF' as `0x${string}`;
+    const customImpl = '0xFFfFfFffFFfffFFfFFfFFFFFffFFFffffFfFFFfF' as `0x${string}`;
     const onUpgraded = vi.fn();
     const handlers: UsdcProxyHandlers = { onUpgraded };
     const log = makeUpgradedLog(BLOCK_NUMBER, customImpl);

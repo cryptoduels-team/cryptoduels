@@ -1,5 +1,4 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import { z } from 'zod';
 import {
   type Address,
   AddressSchema,
@@ -17,7 +16,7 @@ import {
 describe('Brand schemas', () => {
   describe('DuelIdSchema', () => {
     it('parses valid bytes32', () => {
-      const raw = '0x' + 'ab'.repeat(32);
+      const raw = `0x${'ab'.repeat(32)}`;
       const result = DuelIdSchema.safeParse(raw);
       expect(result.success).toBe(true);
       if (result.success) {
@@ -31,7 +30,7 @@ describe('Brand schemas', () => {
     });
 
     it('rejects non-hex', () => {
-      const result = DuelIdSchema.safeParse('0x' + 'zz'.repeat(32));
+      const result = DuelIdSchema.safeParse(`0x${'zz'.repeat(32)}`);
       expect(result.success).toBe(false);
     });
 
@@ -43,7 +42,7 @@ describe('Brand schemas', () => {
 
   describe('AddressSchema', () => {
     it('parses valid 40-hex address', () => {
-      const raw = '0x' + 'ab'.repeat(20);
+      const raw = `0x${'ab'.repeat(20)}`;
       const result = AddressSchema.safeParse(raw);
       expect(result.success).toBe(true);
       if (result.success) {
@@ -52,7 +51,7 @@ describe('Brand schemas', () => {
     });
 
     it('rejects bytes32 (too long)', () => {
-      const result = AddressSchema.safeParse('0x' + 'ab'.repeat(32));
+      const result = AddressSchema.safeParse(`0x${'ab'.repeat(32)}`);
       expect(result.success).toBe(false);
     });
 
@@ -84,7 +83,7 @@ describe('Brand schemas', () => {
 
   describe('Smart constructors', () => {
     it('parseDuelId returns branded DuelId', () => {
-      const raw = '0x' + 'ab'.repeat(32);
+      const raw = `0x${'ab'.repeat(32)}`;
       const id = parseDuelId(raw);
       expect(id).toBe(raw);
       expectTypeOf(id).toEqualTypeOf<DuelId>();
@@ -95,7 +94,7 @@ describe('Brand schemas', () => {
     });
 
     it('parseAddress returns branded Address', () => {
-      const raw = '0x' + 'ab'.repeat(20);
+      const raw = `0x${'ab'.repeat(20)}`;
       const addr = parseAddress(raw);
       expect(addr).toBe(raw);
       expectTypeOf(addr).toEqualTypeOf<Address>();
@@ -110,14 +109,14 @@ describe('Brand schemas', () => {
 
   describe('Type guards', () => {
     it('isDuelId validates bytes32', () => {
-      const raw = '0x' + 'ab'.repeat(32);
+      const raw = `0x${'ab'.repeat(32)}`;
       expect(isDuelId(raw)).toBe(true);
       expect(isDuelId('short')).toBe(false);
       expect(isDuelId(123)).toBe(false);
     });
 
     it('isAddress validates 40-hex', () => {
-      const raw = '0x' + 'ab'.repeat(20);
+      const raw = `0x${'ab'.repeat(20)}`;
       expect(isAddress(raw)).toBe(true);
       expect(isAddress('short')).toBe(false);
     });

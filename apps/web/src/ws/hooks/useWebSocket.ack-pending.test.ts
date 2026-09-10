@@ -155,7 +155,6 @@ describe('useWebSocket — ack pending request gate', () => {
 
     // Send an ack with a correlationId (as the real client does)
     act(() => {
-      // biome-ignore lint/suspicious/noExplicitAny: test — partial ClientMessage
       result.current.send({ type: 'ack', correlationId: 'ack-corr-123' } as any);
     });
 

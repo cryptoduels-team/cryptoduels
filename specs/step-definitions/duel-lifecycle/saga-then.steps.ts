@@ -6,15 +6,14 @@
  */
 
 import { Then } from '@cucumber/cucumber';
-import type { BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
-import { DuelLifecycleStatus as DLS } from '../../support/bdd-world-model.js';
-import { addr, getOrCreate, toDuelLifecycleStatus } from './helpers.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
+import { toDuelLifecycleStatus } from './helpers.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 function requireCapa1(this: BDDWorld) {
   const capa1 = this.state.testCapa1;
-  if (!capa1 || !capa1.duelState || !capa1.bus) {
+  if (!capa1?.duelState || !capa1.bus) {
     throw new Error(
       'testCapa1 infrastructure not available — ' +
         'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
@@ -213,7 +212,7 @@ Then(
   /^notifica a ambos jugadores por WS con "([^"]*)"(?:\s*\(.*?\))?$/,
   function (this: BDDWorld, messageType: string) {
     const capa1 = this.state.testCapa1;
-    if (!capa1 || !capa1.sessionManager) {
+    if (!capa1?.sessionManager) {
       // BDD fallback — no sessionManager, still record the notification
       this.recordWSNotification(messageType, {});
       return;

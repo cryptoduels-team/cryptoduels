@@ -9,7 +9,6 @@
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { DuelEntry, MatchResult, PlayerEntry } from '../infra/interfaces.js';
-import { pickRandomInstantGame } from './instant-game-picker.js';
 
 /** Mutable context required by cross-tier matching. */
 export interface CrossTierMatchContext {

@@ -53,7 +53,7 @@ When(/se consulta getTotalInDuel$/, async function (this: BDDWorld) {
 /** Then queueDepth is N. */
 Then(/queueDepth es (\d+)$/, function (this: BDDWorld, expected: string) {
   const lastMsg = this.state.wsMessages[this.state.wsMessages.length - 1];
-  if (!lastMsg || lastMsg.type !== 'queue:depth') {
+  if (lastMsg?.type !== 'queue:depth') {
     throw new Error('No queueDepth message found');
   }
   const actual = (lastMsg.payload as { depth: number }).depth;
@@ -65,7 +65,7 @@ Then(/queueDepth es (\d+)$/, function (this: BDDWorld, expected: string) {
 /** Then queue info is null. */
 Then(/queueInfo es null$/, function (this: BDDWorld) {
   const lastMsg = this.state.wsMessages[this.state.wsMessages.length - 1];
-  if (!lastMsg || lastMsg.type !== 'queue:info') {
+  if (lastMsg?.type !== 'queue:info') {
     throw new Error('No queueInfo message found');
   }
   const info = (lastMsg.payload as { info: unknown }).info;
@@ -77,7 +77,7 @@ Then(/queueInfo es null$/, function (this: BDDWorld) {
 /** Then queue info has tierId and gameType. */
 Then(/queueInfo tiene tierId=(\d+)$/, function (this: BDDWorld, expectedTier: string) {
   const lastMsg = this.state.wsMessages[this.state.wsMessages.length - 1];
-  if (!lastMsg || lastMsg.type !== 'queue:info') {
+  if (lastMsg?.type !== 'queue:info') {
     throw new Error('No queueInfo message found');
   }
   const info = (lastMsg.payload as { info: { tierId: number } | null }).info;
@@ -89,7 +89,7 @@ Then(/queueInfo tiene tierId=(\d+)$/, function (this: BDDWorld, expectedTier: st
 /** Then getTotalWaiting is N. */
 Then(/getTotalWaiting es (\d+)$/, function (this: BDDWorld, expected: string) {
   const lastMsg = this.state.wsMessages[this.state.wsMessages.length - 1];
-  if (!lastMsg || lastMsg.type !== 'queue:total_waiting') {
+  if (lastMsg?.type !== 'queue:total_waiting') {
     throw new Error('No total_waiting message found');
   }
   const actual = (lastMsg.payload as { total: number }).total;
@@ -101,7 +101,7 @@ Then(/getTotalWaiting es (\d+)$/, function (this: BDDWorld, expected: string) {
 /** Then getTotalInDuel is N. */
 Then(/getTotalInDuel es (\d+)$/, function (this: BDDWorld, expected: string) {
   const lastMsg = this.state.wsMessages[this.state.wsMessages.length - 1];
-  if (!lastMsg || lastMsg.type !== 'queue:total_induel') {
+  if (lastMsg?.type !== 'queue:total_induel') {
     throw new Error('No total_induel message found');
   }
   const actual = (lastMsg.payload as { total: number }).total;

@@ -10,9 +10,8 @@
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { When } from '@cucumber/cucumber';
-import type { BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
-import { DuelLifecycleStatus as DLS } from '../../support/bdd-world-model.js';
-import { addr, getOrCreate } from './helpers.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
+import { addr } from './helpers.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -22,7 +21,7 @@ import { addr, getOrCreate } from './helpers.js';
  */
 function requireCapa1(this: BDDWorld, feature?: string) {
   const capa1 = this.state.testCapa1;
-  if (!capa1 || !capa1.duelState || !capa1.bus || !capa1.sessionManager) {
+  if (!capa1?.duelState || !capa1.bus || !capa1.sessionManager) {
     throw new Error(
       `testCapa1 infrastructure not available${feature ? ` for "${feature}"` : ''}. ` +
         `Did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?`,
@@ -157,7 +156,7 @@ When(/^el matchmaking encuentra opponent y emite MatchFound$/, async function (t
   }
 
   // Production: set status via DuelStateManager
-  const { scenario, duelState } = requireCapa1.call(this, 'matchmaking-found');
+  const { scenario } = requireCapa1.call(this, 'matchmaking-found');
   scenario?.setDuelStatus(this.state.duel.duelId, 'MATCHED');
   this.recordChainEvent('PlayerMatched', {
     player1: this.state.duel.player1,
@@ -366,7 +365,7 @@ When(
 When(
   /^el timeout de matchmaking expira(?: \((\d+)s sin opponent\))?$/,
   function (this: BDDWorld, _timeout?: string) {
-    const { scenario, duelState } = requireCapa1.call(this, 'matchmaking-timeout-expire');
+    const { scenario } = requireCapa1.call(this, 'matchmaking-timeout-expire');
 
     if (this.state.duel) {
       void this.state.worker?.mockSaga
@@ -380,7 +379,7 @@ When(
 );
 
 When(/^el VRF seed se solicita on-chain$/, function (this: BDDWorld) {
-  const { scenario, duelState } = requireCapa1.call(this, 'vrf-seed-request');
+  const { scenario } = requireCapa1.call(this, 'vrf-seed-request');
 
   if (this.state.duel) {
     // Production: mark status ACTIVE (seed consumed)
@@ -391,7 +390,7 @@ When(/^el VRF seed se solicita on-chain$/, function (this: BDDWorld) {
 });
 
 When(/^ambos jugadores aceptan cancelar el duelo$/, function (this: BDDWorld) {
-  const { scenario, duelState } = requireCapa1.call(this, 'mutual-cancel');
+  const { scenario } = requireCapa1.call(this, 'mutual-cancel');
 
   if (this.state.duel) {
     void this.state.worker?.mockSaga
@@ -404,7 +403,7 @@ When(/^ambos jugadores aceptan cancelar el duelo$/, function (this: BDDWorld) {
 });
 
 When(/^el jugador "([^"]*)" envía "accept-cancel" por WS$/, function (this: BDDWorld, pid: string) {
-  const { scenario, duelState } = requireCapa1.call(this, 'accept-cancel');
+  const { scenario } = requireCapa1.call(this, 'accept-cancel');
 
   if (this.state.duel) {
     scenario?.setDuelStatus(this.state.duel.duelId, 'CANCELLED');
@@ -430,7 +429,7 @@ When(/^el worker procesa el evento VRF_fulfilled \(DuelResolved\)$/, function (t
 });
 
 When(/^el VRF devuelve resultado DRAW$/, function (this: BDDWorld) {
-  const { scenario, duelState } = requireCapa1.call(this, 'vrf-draw');
+  const { scenario } = requireCapa1.call(this, 'vrf-draw');
 
   if (this.state.duel) {
     scenario?.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
@@ -442,7 +441,7 @@ When(/^el VRF devuelve resultado DRAW$/, function (this: BDDWorld) {
 When(
   /^el VRF devuelve seed = (\d+) \(mínimo posible\)\s*$/,
   function (this: BDDWorld, _seed: number) {
-    const { scenario, duelState } = requireCapa1.call(this, 'vrf-min-seed');
+    const { scenario } = requireCapa1.call(this, 'vrf-min-seed');
 
     if (this.state.duel) {
       scenario?.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
@@ -455,7 +454,7 @@ When(
 When(
   /^el VRF devuelve seed = (\d+)\s*\(max uint256 max\)\s*$/,
   function (this: BDDWorld, _seed: number) {
-    const { scenario, duelState } = requireCapa1.call(this, 'vrf-max-seed');
+    const { scenario } = requireCapa1.call(this, 'vrf-max-seed');
 
     if (this.state.duel) {
       scenario?.setDuelStatus(this.state.duel.duelId, 'RESOLVED');

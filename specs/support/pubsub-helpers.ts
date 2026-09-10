@@ -6,8 +6,9 @@
  * process, enabling broadcast and per-player channels to work between
  * publisher and subscriber.
  */
-import { createBDDMockRedis } from '../../apps/worker/tests/bdd-mock-redis.js';
+
 import type { Redis as RedisClient } from 'ioredis';
+import { createBDDMockRedis } from '../../apps/worker/tests/bdd-mock-redis.js';
 
 export interface PubSubSetup {
   pub: RedisClient;

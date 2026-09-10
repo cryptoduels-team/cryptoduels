@@ -34,7 +34,7 @@ export function createMockJWT(playerId = 'player-42', walletAddress = '0xabc...d
 export function usdcToSatoshis(usdc: string | number): bigint {
   const raw = String(usdc);
   const [whole = '0', frac = ''] = raw.replace(/_/g, '').split('.');
-  const fracPadded = (frac + '000000').slice(0, 6);
+  const fracPadded = `${frac}000000`.slice(0, 6);
   return BigInt(whole) * 1_000_000n + BigInt(fracPadded);
 }
 
@@ -46,9 +46,7 @@ export const fakeNonce = (): string => `nonce-${(++nonceCounter).toString(36)}`;
  * Creates a manual mock function (no vitest dependency — Cucumber CommonJS).
  * Returns a callable function with mockReturnValue/mockReset support.
  */
-function createMockFn(
-  defaultReturn: unknown,
-): (() => unknown) & {
+function createMockFn(defaultReturn: unknown): (() => unknown) & {
   mockReturnValue: (v: unknown) => void;
   mockReset: () => void;
   _calls: unknown[][];

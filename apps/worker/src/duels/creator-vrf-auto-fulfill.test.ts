@@ -34,8 +34,7 @@ import { DuelCreator } from './creator.js';
 
 const VAULT_ADDRESS = '0x000000000000000000000000000000000000dead' as `0x${string}`;
 const VRF_ADDRESS = '0x000000000000000000000000000000000000000f' as `0x${string}`;
-const TESTNET_VRF_ADDRESS =
-  '0x000000000000000000000000000000000000beef' as `0x${string}`;
+const TESTNET_VRF_ADDRESS = '0x000000000000000000000000000000000000beef' as `0x${string}`;
 const FAKE_TX_HASH = `0x${'ab'.repeat(32)}` as `0x${string}`;
 
 const COIN_FLIP = 0; // GameType.COIN_FLIP (numeric — matches existing vrf-lock tests)
@@ -77,12 +76,11 @@ function createMockWalletClient(): WalletClient {
 
 function createMockNonceQueue(): NonceQueue {
   return {
-    enqueue: vi.fn().mockImplementation(
-      async (
-        _key: string,
-        execute: (nonce: number) => Promise<`0x${string}`>,
-      ) => execute(0),
-    ),
+    enqueue: vi
+      .fn()
+      .mockImplementation(
+        async (_key: string, execute: (nonce: number) => Promise<`0x${string}`>) => execute(0),
+      ),
     sync: vi.fn().mockResolvedValue(undefined),
     drain: vi.fn().mockResolvedValue(undefined),
     pendingCount: 0,
@@ -140,12 +138,10 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
     let writeContractCalls = 0;
     const simulateCalls: string[] = [];
 
-    (walletClient.writeContract as ReturnType<typeof vi.fn>).mockImplementation(
-      async () => {
-        writeContractCalls++;
-        return `0x${writeContractCalls.toString(16).padStart(64, '0')}` as `0x${string}`;
-      },
-    );
+    (walletClient.writeContract as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      writeContractCalls++;
+      return `0x${writeContractCalls.toString(16).padStart(64, '0')}` as `0x${string}`;
+    });
 
     (publicClient.simulateContract as ReturnType<typeof vi.fn>).mockImplementation(
       async ({ functionName }: { functionName?: string }) => {
@@ -184,12 +180,10 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
     let writeContractCalls = 0;
     const simulateCalls: { fn?: string; addr?: `0x${string}` }[] = [];
 
-    (walletClient.writeContract as ReturnType<typeof vi.fn>).mockImplementation(
-      async () => {
-        writeContractCalls++;
-        return `0x${writeContractCalls.toString(16).padStart(64, '0')}` as `0x${string}`;
-      },
-    );
+    (walletClient.writeContract as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      writeContractCalls++;
+      return `0x${writeContractCalls.toString(16).padStart(64, '0')}` as `0x${string}`;
+    });
 
     (publicClient.simulateContract as ReturnType<typeof vi.fn>).mockImplementation(
       async ({ functionName, address }: { functionName?: string; address?: `0x${string}` }) => {
@@ -231,12 +225,10 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
     const walletClient = createMockWalletClient();
     let writeContractCalls = 0;
 
-    (walletClient.writeContract as ReturnType<typeof vi.fn>).mockImplementation(
-      async () => {
-        writeContractCalls++;
-        return `0x${writeContractCalls.toString(16).padStart(64, '0')}` as `0x${string}`;
-      },
-    );
+    (walletClient.writeContract as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      writeContractCalls++;
+      return `0x${writeContractCalls.toString(16).padStart(64, '0')}` as `0x${string}`;
+    });
 
     const creator = createCreator({
       config: makeCfg({ testnetVrf: true, autoFulfill: true }),
@@ -264,12 +256,12 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
     const executionOrder: string[] = [];
 
     const publicClient = createMockPublicClient({
-      simulateContract: vi.fn().mockImplementation(
-        async ({ functionName }: { functionName?: string }) => {
+      simulateContract: vi
+        .fn()
+        .mockImplementation(async ({ functionName }: { functionName?: string }) => {
           if (functionName) executionOrder.push(`simulate:${functionName}`);
           return { request: { to: VAULT_ADDRESS, data: '0x' } };
-        },
-      ),
+        }),
       waitForTransactionReceipt: vi.fn().mockImplementation(async () => {
         await new Promise((r) => setTimeout(r, 50));
         return { status: 'success', blockNumber: 1000n };
@@ -279,13 +271,11 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
     const walletClient = createMockWalletClient();
     let writeCount = 0;
 
-    (walletClient.writeContract as ReturnType<typeof vi.fn>).mockImplementation(
-      async () => {
-        writeCount++;
-        executionOrder.push(`write:${writeCount}`);
-        return `0x${writeCount.toString(16).padStart(64, '0')}` as `0x${string}`;
-      },
-    );
+    (walletClient.writeContract as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      writeCount++;
+      executionOrder.push(`write:${writeCount}`);
+      return `0x${writeCount.toString(16).padStart(64, '0')}` as `0x${string}`;
+    });
 
     const creator = createCreator({
       config: makeCfg({ testnetVrf: true, autoFulfill: true }),
@@ -332,12 +322,10 @@ describe('G8: VRF auto-fulfill requires explicit opt-in', () => {
     let writeContractCalls = 0;
     const simulateCalls: string[] = [];
 
-    (walletClient.writeContract as ReturnType<typeof vi.fn>).mockImplementation(
-      async () => {
-        writeContractCalls++;
-        return `0x${writeContractCalls.toString(16).padStart(64, '0')}` as `0x${string}`;
-      },
-    );
+    (walletClient.writeContract as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      writeContractCalls++;
+      return `0x${writeContractCalls.toString(16).padStart(64, '0')}` as `0x${string}`;
+    });
 
     (publicClient.simulateContract as ReturnType<typeof vi.fn>).mockImplementation(
       async ({ functionName }: { functionName?: string }) => {

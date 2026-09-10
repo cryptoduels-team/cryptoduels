@@ -161,7 +161,7 @@ describe('useWebSocket', () => {
     // Queue a message while authenticating
     act(() => {
       result.current.send({
-        type: 'ping', // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+        type: 'ping',
       } as any);
     });
 
@@ -308,7 +308,7 @@ describe('useWebSocket', () => {
 
     act(() => {
       result.current.send({
-        type: 'ping', // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+        type: 'ping',
       } as any);
     });
 
@@ -331,13 +331,13 @@ describe('useWebSocket', () => {
     // Queue 3 messages — third should be dropped (maxQueueSize=2)
     act(() => {
       result.current.send({
-        type: 'msg1', // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+        type: 'msg1',
       } as any);
       result.current.send({
-        type: 'msg2', // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+        type: 'msg2',
       } as any);
       result.current.send({
-        type: 'msg3', // biome-ignore lint/suspicious/noExplicitAny: test — partial message object for send()
+        type: 'msg3',
       } as any);
     });
 

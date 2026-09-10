@@ -19,9 +19,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
 import { makeWs, sentMessages } from '../__tests__/factories/mock-ws.js';
-import type { HandlerDeps } from './handlers.js';
-import { handleMessage, sendMessage } from './handlers.js';
-import { ClientMessageSchema } from './schemas.js';
+import { handleMessage } from './handlers.js';
 
 // ── Mocks ─────────────────────────────────────────────────────────────
 
@@ -75,9 +73,7 @@ function makeJoinPayload(correlationId?: string): Record<string, unknown> {
 }
 
 function findMessage(ws: ReturnType<typeof makeWs>, type: string) {
-  return sentMessages(ws).find(
-    (m: unknown) => (m as { type?: string }).type === type,
-  );
+  return sentMessages(ws).find((m: unknown) => (m as { type?: string }).type === type);
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────
@@ -105,7 +101,6 @@ describe('handleMessage — correlationId echo', () => {
     const joinedMsg = findMessage(ws, 'queue:joined');
 
     expect(joinedMsg).toBeDefined();
-    // biome-ignore lint/suspicious/noExplicitAny: test — ServerMessage shape
     expect((joinedMsg as any).correlationId).toBe('req-cid-1');
   });
 
@@ -123,7 +118,6 @@ describe('handleMessage — correlationId echo', () => {
 
     expect(joinedMsg).toBeDefined();
     // No correlationId field when the request had none
-    // biome-ignore lint/suspicious/noExplicitAny: test
     expect((joinedMsg as any).correlationId).toBeUndefined();
   });
 });

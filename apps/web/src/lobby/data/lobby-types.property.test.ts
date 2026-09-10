@@ -74,9 +74,7 @@ describe('LobbyTierEconomics · property-based invariants', () => {
     expect(MOCK_TIERS.map((t) => t.id)).toEqual([1, 2, 3, 4, 5, 6]);
 
     for (let i = 1; i < MOCK_TIERS.length; i++) {
-      // biome-ignore lint/style/noNonNullAssertion: bounded loop, indices are valid
       const prev = toMicro(MOCK_TIERS[i - 1]!.amount);
-      // biome-ignore lint/style/noNonNullAssertion: bounded loop, indices are valid
       const curr = toMicro(MOCK_TIERS[i]!.amount);
       expect(curr).toBeGreaterThan(prev);
     }

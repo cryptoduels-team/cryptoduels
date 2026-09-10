@@ -197,7 +197,12 @@ export function DepositPage() {
               }
             >
               {isBusy && (
-                <SpinnerGapIcon size={16} weight="bold" className="animate-spin" aria-hidden="true" />
+                <SpinnerGapIcon
+                  size={16}
+                  weight="bold"
+                  className="animate-spin"
+                  aria-hidden="true"
+                />
               )}
               {getButtonLabel()}
             </button>

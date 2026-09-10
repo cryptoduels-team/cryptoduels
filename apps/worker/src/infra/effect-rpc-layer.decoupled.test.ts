@@ -64,7 +64,11 @@ describe('RpcCircuitOpenError â€” decoupled from legacy CircuitBreaker', ()
   });
 
   it('RpcTimeoutError is also Data.TaggedError with correct _tag', () => {
-    const err = new RpcTimeoutError({ method: 'eth_call', attempts: 1, message: 'rpc request timed out for eth_call after 1 attempts' });
+    const err = new RpcTimeoutError({
+      method: 'eth_call',
+      attempts: 1,
+      message: 'rpc request timed out for eth_call after 1 attempts',
+    });
 
     expect(err._tag).toBe('RpcTimeoutError');
     expect(typeof err._tag).toBe('string');

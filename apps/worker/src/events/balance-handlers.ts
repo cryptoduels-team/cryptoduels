@@ -11,8 +11,8 @@ import type { Log } from 'viem';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import { wideLogger } from '../infra/wide-logger.js';
 import { logger } from '../logger.js';
-import type { DepositedArgs, WithdrawnArgs } from './types.js';
 import { FundAction } from './fund-action.js';
+import type { DepositedArgs, WithdrawnArgs } from './types.js';
 
 interface BalanceDeps {
   readonly bus?: TypedEventBus;

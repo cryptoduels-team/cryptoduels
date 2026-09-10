@@ -24,18 +24,14 @@ export function seedVaultForDuel(
     vault.seedUsdcBalance(player1 as `0x${string}`, amount * 2n);
     vault.seedVaultBalance(player1 as `0x${string}`, amount * 2n);
   }
-  if (
-    player2 &&
-    player2.startsWith('0x') &&
-    vault.getUsdcBalance(player2 as `0x${string}`) < amount
-  ) {
+  if (player2?.startsWith('0x') && vault.getUsdcBalance(player2 as `0x${string}`) < amount) {
     vault.seedUsdcBalance(player2 as `0x${string}`, amount * 2n);
     vault.seedVaultBalance(player2 as `0x${string}`, amount * 2n);
   }
 }
 
 /** Normalize a player label to an address. */
-export function addr(world: BDDWorld, label: string): string {
+export function addr(_world: BDDWorld, label: string): string {
   if (label.startsWith('0x')) return label;
   // Player labels like "player-42"  padded address
   return `0x${label.replace(/[^a-zA-Z0-9]/g, '').padEnd(40, '0')}`;

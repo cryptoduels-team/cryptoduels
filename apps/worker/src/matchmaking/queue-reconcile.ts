@@ -19,8 +19,8 @@ import type { Redis } from 'ioredis';
 import type { PublicClient } from 'viem';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
-import { PREFIX } from './redis-queue-keys.js';
 import { vaultAbi } from '../operator/abi.js';
+import { PREFIX } from './redis-queue-keys.js';
 
 /** Maximum on-chain reads per reconciliation cycle to avoid RPC spam. */
 const MAX_ADDRESSES_PER_CYCLE = 200;
@@ -48,7 +48,7 @@ export async function reconcileQueues(
   vaultAddress: `0x${string}`,
 ): Promise<{ scanned: number; mismatches: number; errors: number }> {
   logger.info('reconcile:mm:scan:start', {
-    vault: vaultAddress.slice(0, 10) + '...',
+    vault: `${vaultAddress.slice(0, 10)}...`,
   });
 
   // Collect all queued addresses via SCAN mm:player:* keys.
@@ -57,18 +57,18 @@ export async function reconcileQueues(
 
   do {
     try {
-      const [nextCursor, keys] = await redis.scan(
+      const [nextCursor, keys] = (await redis.scan(
         cursor,
         'MATCH',
         `${PREFIX}:player:*`,
         'COUNT',
         100,
-      ) as [string, string[]];
+      )) as [string, string[]];
 
       for (const key of keys) {
         // Extract address from key: cryptoduels:mm:player:{addr}
         const addr = key.replace(`${PREFIX}:player:`, '');
-        if (addr && addr.startsWith('0x')) {
+        if (addr?.startsWith('0x')) {
           queuedAddresses.add(addr);
         }
       }

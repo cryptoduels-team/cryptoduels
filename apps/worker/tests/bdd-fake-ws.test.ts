@@ -5,12 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import {
-  createFakeSocket,
-  type FakeSocket,
-  type FakeSocketListener,
-  type FakeSocketMessage,
-} from './bdd-fake-ws.js';
+import { createFakeSocket, type FakeSocketListener } from './bdd-fake-ws.js';
 
 // ── A1.1: Basic lifecycle ─────────────────────────────────────────────────
 

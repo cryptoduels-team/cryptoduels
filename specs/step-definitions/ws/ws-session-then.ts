@@ -84,7 +84,7 @@ Then(/la nueva sesion se establece$/, function (this: BDDWorld) {
   const address = '0x0000000000000000000000000000000000000042' as `0x${string}`;
   const session = worker.sessionManager.get(address);
 
-  if (!session || session.readyState !== 1 /* OPEN */) {
+  if (session?.readyState !== 1 /* OPEN */) {
     throw new Error('New session was not established after reconnect');
   }
 });

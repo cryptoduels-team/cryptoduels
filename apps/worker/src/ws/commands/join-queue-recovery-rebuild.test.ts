@@ -14,16 +14,11 @@
  */
 
 import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
-import { GameType as GT, DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
+import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  COIN_FLIP,
-  PLAYER_A,
-  PLAYER_B,
-  TIER_1,
-} from '../../__tests__/factories/constants.js';
+import { COIN_FLIP, PLAYER_A, PLAYER_B, TIER_1 } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
-import { findSent, makeWs, sentMessages } from '../../__tests__/factories/mock-ws.js';
+import { makeWs, sentMessages } from '../../__tests__/factories/mock-ws.js';
 import { DuelStateManager } from '../../duels/state.js';
 import type { HandlerDeps } from '../handlers.js';
 import { handleJoinQueue } from './join-queue.js';
@@ -33,11 +28,8 @@ function expectNotifyPlayerMessageType(
   sessions: HandlerDeps['sessions'],
   messageType: string,
 ): void {
-  // biome-ignore lint/suspicious/noExplicitAny: test — sessions mock
   const callArgs = (sessions.notifyPlayer as any).mock.calls;
-  const found = callArgs.find(
-    (c: unknown[]) => (c[1] as { type: string })?.type === messageType,
-  );
+  const found = callArgs.find((c: unknown[]) => (c[1] as { type: string })?.type === messageType);
   expect(found).toBeDefined();
 }
 
@@ -87,7 +79,7 @@ describe('handleJoinQueue — on-chain inDuel recovery (rebuild)', () => {
     // 3. worker duelState has NO record of this duel
     // 4. lastActiveDuelId returns the duel id
     // 5. duels(duelId) returns the full duel tuple
-    const duelId = '5n';
+    const _duelId = '5n';
     const deps = makeDeps({
       matchmaking: {
         addPlayer: vi.fn().mockResolvedValue({
@@ -98,8 +90,9 @@ describe('handleJoinQueue — on-chain inDuel recovery (rebuild)', () => {
       } as unknown as HandlerDeps['matchmaking'],
       duelState,
       publicClient: {
-        readContract: vi.fn().mockImplementation(
-          ({ functionName, args }: { functionName: string; args?: unknown[] }) => {
+        readContract: vi
+          .fn()
+          .mockImplementation(({ functionName }: { functionName: string; args?: unknown[] }) => {
             if (functionName === 'inDuel') {
               return Promise.resolve(true); // on-chain: player IS in a duel
             }
@@ -113,34 +106,24 @@ describe('handleJoinQueue — on-chain inDuel recovery (rebuild)', () => {
               return Promise.resolve(mockDuelTuple());
             }
             return Promise.resolve(0n);
-          },
-        ),
+          }),
       } as unknown as HandlerDeps['publicClient'],
     });
 
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
     // ❌ NOT sendError ALREADY_IN_DUEL (this is what the OLD code does)
-    const error = sentMessages(ws).find(
-      (m: unknown) => (m as { type?: string }).type === 'error',
-    );
+    const error = sentMessages(ws).find((m: unknown) => (m as { type?: string }).type === 'error');
     expect(error).toBeUndefined();
 
     // ✅ duelState.addDuel WAS called — the worker reconstructs the duel
-      // biome-ignore lint/suspicious/noExplicitAny: test — addDuel is on DuelStateManager
     expect(duelState.addDuel).toHaveBeenCalledWith(
       expect.objectContaining({
-        // biome-ignore lint/suspicious/noExplicitAny: test — WorkerDuel type
         duelId: expect.any(BigInt),
-        // biome-ignore lint/suspicious/noExplicitAny: test
         player1: PLAYER_A,
-        // biome-ignore lint/suspicious/noExplicitAny: test
         player2: PLAYER_B,
-        // biome-ignore lint/suspicious/noExplicitAny: test
         gameType: COIN_FLIP,
-        // biome-ignore lint/suspicious/noExplicitAny: test
         tierId: TIER_1,
-        // biome-ignore lint/suspicious/noExplicitAny: test
         status: 'ACTIVE',
       }),
     );
@@ -161,7 +144,7 @@ describe('handleJoinQueue — on-chain inDuel recovery (rebuild)', () => {
   it('B2 — on-chain inDuel=true but lastActiveDuelId=0 → cannot reconstruct → sendError ALREADY_IN_DUEL', async () => {
     const ws = makeWs(PLAYER_A);
     const duelState = new DuelStateManager();
-    const addDuelSpy = vi.spyOn(duelState, 'addDuel');
+    const _addDuelSpy = vi.spyOn(duelState, 'addDuel');
 
     const deps = makeDeps({
       matchmaking: {
@@ -173,21 +156,18 @@ describe('handleJoinQueue — on-chain inDuel recovery (rebuild)', () => {
       } as unknown as HandlerDeps['matchmaking'],
       duelState,
       publicClient: {
-        readContract: vi.fn().mockImplementation(
-          ({ functionName }: { functionName: string }) => {
-            if (functionName === 'inDuel') return Promise.resolve(true);
-            if (functionName === 'balances') return Promise.resolve(100_000_000n);
-            if (functionName === 'lastActiveDuelId') return Promise.resolve(0n); // no active duel ref
-            return Promise.resolve(0n);
-          },
-        ),
+        readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
+          if (functionName === 'inDuel') return Promise.resolve(true);
+          if (functionName === 'balances') return Promise.resolve(100_000_000n);
+          if (functionName === 'lastActiveDuelId') return Promise.resolve(0n); // no active duel ref
+          return Promise.resolve(0n);
+        }),
       } as unknown as HandlerDeps['publicClient'],
     });
 
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
     // No addDuel called — nothing to reconstruct
-    // biome-ignore lint/suspicious/noExplicitAny: test
     expect(duelState.addDuel).not.toHaveBeenCalled();
 
     // Error sent — cannot resolve, tell client
@@ -212,21 +192,18 @@ describe('handleJoinQueue — on-chain inDuel recovery (rebuild)', () => {
       } as unknown as HandlerDeps['matchmaking'],
       duelState,
       publicClient: {
-        readContract: vi.fn().mockImplementation(
-          ({ functionName }: { functionName: string }) => {
-            if (functionName === 'inDuel') {
-              return Promise.reject(new Error('RPC timeout'));
-            }
-            if (functionName === 'balances') return Promise.resolve(100_000_000n);
-            return Promise.resolve(0n);
-          },
-        ),
+        readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
+          if (functionName === 'inDuel') {
+            return Promise.reject(new Error('RPC timeout'));
+          }
+          if (functionName === 'balances') return Promise.resolve(100_000_000n);
+          return Promise.resolve(0n);
+        }),
       } as unknown as HandlerDeps['publicClient'],
     });
 
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
-    // biome-ignore lint/suspicious/noExplicitAny: test
     expect(duelState.addDuel).not.toHaveBeenCalled();
 
     const error = findMessageOrFail(sentMessages(ws), 'error');

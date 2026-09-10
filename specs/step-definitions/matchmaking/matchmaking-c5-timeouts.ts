@@ -48,7 +48,7 @@ When('se consulta timeout de {string}', function (this: BDDWorld, tierName: stri
 
 Then('el timeout es {int} segundos', function (this: BDDWorld, expected: number) {
   const lastMsg = this.state.wsMessages[this.state.wsMessages.length - 1];
-  if (!lastMsg || lastMsg.type !== 'queue:timeout_query') {
+  if (lastMsg?.type !== 'queue:timeout_query') {
     throw new Error('No timeout query message found');
   }
   const actual = (lastMsg.payload as { timeout: number }).timeout;
@@ -132,8 +132,8 @@ Given(
     if (!redis) throw new Error('No Redis client');
     const queueKey = `cryptoduels:mm:queue:${tierId}:instant`;
     const oldTimestamp = Math.floor(Date.now() / 1000) - 3600;
-    await redis.zadd(queueKey, oldTimestamp, '0x' + 'aa'.repeat(20));
-    await redis.zadd(queueKey, oldTimestamp + 1, '0x' + 'bb'.repeat(20));
+    await redis.zadd(queueKey, oldTimestamp, `0x${'aa'.repeat(20)}`);
+    await redis.zadd(queueKey, oldTimestamp + 1, `0x${'bb'.repeat(20)}`);
     this.state.stalePlayers = [];
   },
 );
@@ -147,8 +147,8 @@ Given(
     if (!redis) throw new Error('No Redis client');
     const queueKey = `cryptoduels:mm:queue:${tierId}:instant`;
     const oldTimestamp = Math.floor(Date.now() / 1000) - 3600;
-    await redis.zadd(queueKey, oldTimestamp, '0x' + 'aa'.repeat(20));
-    await redis.zadd(queueKey, oldTimestamp + 1, '0x' + 'bb'.repeat(20));
+    await redis.zadd(queueKey, oldTimestamp, `0x${'aa'.repeat(20)}`);
+    await redis.zadd(queueKey, oldTimestamp + 1, `0x${'bb'.repeat(20)}`);
     this.state.stalePlayers = [];
     this.state.notifications = [];
   },
@@ -171,8 +171,8 @@ When('el jugador {string} abandona la cola', function (this: BDDWorld, addr: str
   }
 });
 
-When('el jugador {string} es emparejado', function (this: BDDWorld, addr: string) {
-  if (this.state.timeoutState && this.state.timeoutState.active) {
+When('el jugador {string} es emparejado', function (this: BDDWorld, _addr: string) {
+  if (this.state.timeoutState?.active) {
     cancelQueueTimeout(this.state.timeoutState.address);
     this.state.timeoutState.active = false;
   }
@@ -189,7 +189,7 @@ When('el timeout de {int} segundos expira', function (this: BDDWorld, _seconds: 
 });
 
 When('el sistema ejecuta tryMatch en TIER_{int}', async function (this: BDDWorld, tierId: number) {
-  if (this.state.timeoutState && this.state.timeoutState.active) {
+  if (this.state.timeoutState?.active) {
     cancelQueueTimeout(this.state.timeoutState.address);
     this.state.timeoutState.active = false;
   }
@@ -233,7 +233,7 @@ When('se agotan MAX_REARM_RETRIES intentos', async function (this: BDDWorld) {
     this.state.timeoutState.active = false;
   }
   // Verify no pending timeouts remain after exhaustion.
-  const remaining = getPendingTimeoutCount();
+  const _remaining = getPendingTimeoutCount();
   // After exhaustion handler, the specific player's timeout should be cancelled.
   // We check that the timeout module's internal state reflects the stop.
 });
@@ -286,7 +286,7 @@ Then('el jugador {string} no tiene timeout activo', function (this: BDDWorld, ad
   }
 });
 
-Then('el jugador {string} se remueve de la cola', function (this: BDDWorld, addr: string) {
+Then('el jugador {string} se remueve de la cola', function (this: BDDWorld, _addr: string) {
   // After timeout fires, the player's queue entry is removed.
   // In production: expireStaleQueueEntries removes from sorted set.
   // In BDD: verify isQueued=false for this address.

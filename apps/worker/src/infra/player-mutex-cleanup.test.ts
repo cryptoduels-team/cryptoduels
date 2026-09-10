@@ -88,7 +88,6 @@ describe('PlayerMutex cleanup on disconnect', () => {
     expect(release2).not.toBeNull();
 
     // Release should still work
-    // biome-ignore lint/style/noNonNullAssertion: verified non-null above
     await release2!();
     expect(redis.eval).toHaveBeenCalledTimes(1);
   });
@@ -125,7 +124,6 @@ describe('PlayerMutex cleanup on disconnect', () => {
     expect(redis.del).toHaveBeenCalledWith(`lock:player:${PLAYER_A}`);
 
     // B's release should still work
-    // biome-ignore lint/style/noNonNullAssertion: verified non-null above
     await releaseB!();
     expect(redis.eval).toHaveBeenCalledTimes(1); // only B's release
   });

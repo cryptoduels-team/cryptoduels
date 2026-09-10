@@ -20,12 +20,10 @@ const {
 } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   replaceMock: vi.fn(),
-  // biome-ignore lint/suspicious/noExplicitAny: test capture ref for wallet address
   walletAddressRef: { current: '0xplayer000000000000000000000000000000000a' as any },
   validateGameIdMock: vi.fn((_raw: string | null) => 0 as number | null), // 0 = COIN_FLIP
   validateTierIdMock: vi.fn((_raw: string | null) => 1 as number | null),
   validateDuelIdMock: vi.fn((_raw: string | null) => 'duel-42' as string | null),
-  // biome-ignore lint/suspicious/noExplicitAny: GamePlugin captured
   gamePluginRef: { current: null as any },
   cryptoRandomByteMock: vi.fn(() => 0), // even → isChooser = true
   wsContextRef: {
@@ -39,7 +37,6 @@ const {
       send: vi.fn(),
     },
   },
-  // biome-ignore lint/suspicious/noExplicitAny: resolver config captured
   resolverConfigRef: { current: null as any },
 }));
 
@@ -151,9 +148,7 @@ vi.mock('@/duels/ui/CancelledState', () => ({
     entryAmount: string;
     onPlayAgain: () => void;
     onBackToLobby: () => void;
-  }) => (
-    <div data-testid="cancelled-state-stub" data-reason={reason} />
-  ),
+  }) => <div data-testid="cancelled-state-stub" data-reason={reason} />,
 }));
 
 vi.mock('@/duels/ui/SkillDuelContent', () => ({

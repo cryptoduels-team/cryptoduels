@@ -21,9 +21,9 @@
 import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHESS, COIN_FLIP, PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
-import { DUEL_FIELD } from '../operator/abi.js';
-import { logger } from '../logger.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';
+import { logger } from '../logger.js';
+import { DUEL_FIELD } from '../operator/abi.js';
 import {
   createReaper,
   type Mocks,
@@ -80,17 +80,18 @@ describe('DuelReaper — Mutation kills part 3 (MK-R-15 to MK-R-28)', () => {
     vi.useRealTimers();
     const original = globalThis.setInterval;
     let unrefCalls = 0;
-    const spy = vi
-      .spyOn(globalThis, 'setInterval')
-      .mockImplementation(((callback: (...args: unknown[]) => void, ms?: number) => {
-        const handle = original(callback, ms);
-        const originalUnref = handle.unref.bind(handle);
-        handle.unref = () => {
-          unrefCalls += 1;
-          return originalUnref();
-        };
-        return handle;
-      }) as typeof globalThis.setInterval);
+    const spy = vi.spyOn(globalThis, 'setInterval').mockImplementation(((
+      callback: (...args: unknown[]) => void,
+      ms?: number,
+    ) => {
+      const handle = original(callback, ms);
+      const originalUnref = handle.unref.bind(handle);
+      handle.unref = () => {
+        unrefCalls += 1;
+        return originalUnref();
+      };
+      return handle;
+    }) as typeof globalThis.setInterval);
 
     try {
       const reaper = createReaper(mocks, { reaperIntervalMs: 60_000 });
@@ -319,9 +320,7 @@ describe('DuelReaper — Mutation kills part 3 (MK-R-15 to MK-R-28)', () => {
 
     await reaper.tick();
 
-    const undelivered = warnMock.mock.calls.find(
-      (c) => c[0] === 'reaper:notification_undelivered',
-    );
+    const undelivered = warnMock.mock.calls.find((c) => c[0] === 'reaper:notification_undelivered');
     expect(undelivered).toBeDefined();
     const payload = undelivered?.[1] as
       | { player1Delivered?: boolean; player2Delivered?: boolean }

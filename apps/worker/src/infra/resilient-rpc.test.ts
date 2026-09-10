@@ -10,7 +10,7 @@
 
 import type { PublicClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RpcCircuitOpenError, getCircuitState, wrapWithResilience } from './effect-rpc-layer.js';
+import { getCircuitState, RpcCircuitOpenError, wrapWithResilience } from './effect-rpc-layer.js';
 
 // ── Mocks ──────────────────────────────────────────────────────────────
 
@@ -81,7 +81,8 @@ async function tripCircuit(wrapped: PublicClient, failures = 5): Promise<void> {
           err &&
           typeof err === 'object' &&
           'name' in err &&
-          ((err as Error).name === 'CircuitOpenError' || (err as Error).name === 'RpcCircuitOpenError')
+          ((err as Error).name === 'CircuitOpenError' ||
+            (err as Error).name === 'RpcCircuitOpenError')
         )
           return;
         throw err;
@@ -240,7 +241,8 @@ describe('wrapWithResilience', () => {
           err &&
           typeof err === 'object' &&
           'name' in err &&
-          ((err as Error).name === 'CircuitOpenError' || (err as Error).name === 'RpcCircuitOpenError')
+          ((err as Error).name === 'CircuitOpenError' ||
+            (err as Error).name === 'RpcCircuitOpenError')
         )
           return;
         throw err;
