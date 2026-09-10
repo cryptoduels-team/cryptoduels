@@ -400,7 +400,9 @@ Si estamos en un entorno enterprise donde `code-review-graph` (usado en este rev
 
 **Salteo seguro**: Si las MCP tools del server `code-review-graph` no están disponibles (enterprise no permite, o server no instalado), saltar toda la sección del grafo. Continuar al Paso 0.7 sin impacto.
 
-Usar las MCP tools del grafo estructural para enriquecer la clasificación y el contexto del review. El grafo revela riesgo estructural que el conteo de archivos no captura:
+Usar las MCP tools del grafo estructural para enriquecer la clasificación y el contexto del review. El grafo revela riesgo estructural que el conteo de archivos no captura.
+
+**Orden ponytail (tgrep primero)**: para reconnaisance textual del diff (¿dónde aparece este símbolo?, ¿qué archivos lo mencionan?) usar `tgrep` primero — skill `tgrep-exploration`, índice pre-construido, ~0.02s. El grafo entra SOLO para lo que el texto no responde con certeza: impacto real, flujos críticos, hubs, dead code. Si tgrep falla → `rg` para texto (el grafo nunca sustituye búsqueda textual: responde otra pregunta y es más caro).
 
 ```
 <!-- shared-graph-instructions: enforce-skills (Paso 7.1, 2.7, 10) — misma bloques duplicados conscientes, ver enforce-skills SKILL.md -->

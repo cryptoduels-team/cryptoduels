@@ -146,7 +146,9 @@ La interacción sigue estas reglas:
 Consultas previas:
 1. **Engram del módulo**: `engram search("bugfix/{modulo}")` + `engram search("test patterns {modulo}")`
 2. **Web**: `site:github.com <libreria> "<error>"` si bug toca librería externa
-3. **Graph** (salteo seguro si MCP no disponible):
+3. **tgrep primero, Graph solo lo estructural** (ponytail: no encender el grafo si el índice de texto ya responde):
+   - Búsqueda textual de tests/usos del módulo → `tgrep -l -t ts -- "modulo" .` (skill `tgrep-exploration`; fallback rg si tgrep no está).
+   - [GRAPH] solo si la pregunta es estructural — edges reales que el texto no responde con certeza (imports dinámicos, referencias indirectas):
    ```
    [GRAPH] query_graph_tool(pattern="tests_for", target=module)
    [GRAPH] query_graph_tool(pattern="importers_of", target=module)
@@ -235,7 +237,7 @@ Obligatoriedad clean-code + ponytail: `Read .pi/skills/clean-code/SKILL.md` y `R
 
 ### LSP pre-edit (.ts/.tsx/.sol)
 
-Type-check del workspace (`pnpm -w turbo run type-check` o el comando del paquete tocado) como primario → `Grep` para blast radius (importers). Si el runtime expone tools LSP (`lsp_diagnostics`/`lsp_find_references`), usarlas además.
+Type-check del workspace (`pnpm -w turbo run type-check` o el comando del paquete tocado) como primario → `tgrep` para blast radius (importers; primera vía según skill `tgrep-exploration`) → si la señal textual no basta (imports dinámicos/indirectos), `query_graph_tool(pattern="importers_of")`. Si el runtime expone tools LSP (`lsp_diagnostics`/`lsp_find_references`), usarlas además.
 
 ### Engram del módulo (antes de editar)
 
@@ -246,6 +248,8 @@ engram search("{modulo}") + engram search("bugfix/{modulo}")
 Si hay matches → `engram timeline(id)` + aplicar antes de editar.
 
 ### Graph pre-edit (Fase 2.7)
+
+Orden ponytail: primero lo barato — type-check + `tgrep` para escaneo textual de importers/usos (skill `tgrep-exploration`). El grafo entra SOLO para lo estructural que el texto no responde (impacto real, flujos críticos) o cuando la señal textual es ambigua:
 
 ```
 [GRAPH] get_impact_radius_tool(changed_files=[path], max_depth=1)
@@ -266,7 +270,7 @@ Blast radius > 5 → precaución. Flow crítico (depósito/duelo/retiro) → not
 ```
 Refactorizar P9 sin romper tests.
 Skills OBLIGATORIAS: clean-code (leer ANTES), ponytail (leer ANTES), clean-architecture (leer ANTES)
-Si code-review-graph MCP: refactor_tool(dead_code) + find_large_functions_tool(50)
+Si code-review-graph MCP: para lo estructural que el texto no detecta — refactor_tool(dead_code) + find_large_functions_tool(50). Los smells textuales (TODO/FIXME, marcadores) se escanean antes con tgrep.
 Solo módulos modificados. Tests después de CADA cambio — si falla, revertir.
 ```
 
