@@ -586,10 +586,10 @@ Audit trail obligatorio en Engram (`topic_key: review/{branch}/{sha7}/R{N}/auto-
 
 ### Paso 1.7: Commit + transición
 
-Commit Conventional Commits estricto (sin enums entre paréntesis):
+Commit Conventional Commits estricto (sin enums entre paréntesis). El subject va en **minusculas**: `@commitlint/config-conventional` prohibe sentence-case, start-case, pascal-case y upper-case, asi que `R1 discovery — ...` es rechazado por el propio gate del repo:
 
 ```
-fix(review): R1 discovery — resolve N findings
+fix(review): resolve N r1 findings
 
 - {N} CRITICAL fixed
 - {N} HIGH fixed
@@ -644,7 +644,7 @@ Quality gates R2 (`references/quality-gates.md`): R1 gates + coverage cumple thr
 ### Paso 2.5: Commit + transición
 
 ```
-fix(review): R2 hardening — N MEDIUM resolved, N new findings, N root-cause verifications
+fix(review): resolve N r2 findings
 ```
 
 Guardar en `review/{branch}/{HEAD-SHA-7}/R2`.
@@ -719,7 +719,7 @@ R2 gates + mutation score de P11 (si aplica: scope = diff-only SUTs, financiero 
 ### Paso 3.6: Commit + Engram
 
 ```
-fix(review): R3 polish — N LOW resolved, N anti-patterns annotated, senior gate passed
+fix(review): resolve N r3 findings
 ```
 
 Guardar en `review/{branch}/{HEAD-SHA-7}/R3`.

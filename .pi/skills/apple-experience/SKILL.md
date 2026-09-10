@@ -1,4 +1,4 @@
-﻿---
+---
 name: apple-experience-design
 description: Deep Apple design philosophy applied to web development. Covers motion physics, typography hierarchy, information density, micro-interactions, color/material, Liquid Glass (material system + transparency slider), WWDC26 7 design principles, spatial computing, psychological UX, SF Symbols 7 / icon dynamic properties, Apple Accessibility 2026 (5 domains, Assistive Access, Voice Control), native route transitions (Next transitionTypes / ViewTransition), GSAP 3.15 easeReverse, and Phosphor *Icon convention.
 trigger: "cuando diseñes UI premium, animaciones con física o spring, micro-interacciones satisfactorias, o componentes que necesiten sentirse satisfactorios al usar"

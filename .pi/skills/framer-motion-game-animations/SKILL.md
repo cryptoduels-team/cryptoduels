@@ -1,4 +1,4 @@
-﻿---
+---
 name: framer-motion-game-animations
 description: >-
   Framer Motion game animation patterns for CryptoDuels instant games.

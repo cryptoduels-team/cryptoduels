@@ -99,6 +99,11 @@ If the script is not available, the agent should:
 
 ### Purpose
 
+> **BOM guard**: este fichero es dueno de uno de los dos parsers de frontmatter del repo
+> (`assets/sync.mjs`). Su guarda (linea 64, `strip UTF-8 BOM before anchoring`) no es
+> redundante: 11 SKILL.md llegaron con BOM y se saltaban en silencio donde faltaba la guarda.
+> No la elimines.
+
 Detects orphaned skills (not in any group) and phantom skills (in groups but not on disk) to keep the group index up to date.
 
 ### When to Run
@@ -121,10 +126,12 @@ Always run this audit AFTER completing Part 1 (AGENTS.md sync).
 3. **Get skills in groups**: Parse groups.yaml and collect ALL skills from all groups (a skill can be in multiple groups — this is valid).
 
 4. **Compare**:
-   - **Orphaned**: skills on disk that do NOT appear in any group
+   - **Orphaned**: skills on disk that do NOT appear in any group **and are not pipeline/procedure skills** (exclusion below)
    - **Phantom**: skills in groups that do NOT exist on disk
 
-5. **Suggest groups for orphaned skills** using heuristics:
+   **Exclusion — pipeline/procedure skills**: skills that describe *how to work* rather than knowledge about the stack are deliberately in no group. Never report them as orphaned and never suggest a group for them. The canonical rule and the full list live in the header of `.pi/skills/update-skills/groups.yaml` — read them there, never duplicate the list in tooling or docs.
+
+5. **Suggest groups for orphaned knowledge skills** (never for the pipeline/procedure skills above) using heuristics:
    - Use the `scope` field from frontmatter as the primary hint
    - Name contains "test", "testing", "fuzz", "vitest" → `testing`
    - Name contains "security", "audit", "vulnerability" → `security`

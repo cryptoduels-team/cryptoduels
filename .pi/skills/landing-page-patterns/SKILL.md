@@ -1,4 +1,4 @@
-﻿---
+---
 name: landing-page-patterns
 description: Landing page conversion patterns for Web3 gaming platforms. Hero sections, social proof, feature grids, CTA placement, and conversion copywriting. Use when building or improving landing pages, marketing pages, or product pages.
 trigger: "cuando construyas landing pages, paginas de marketing, o optimices conversion"

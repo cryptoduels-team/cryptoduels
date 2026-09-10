@@ -130,7 +130,7 @@ Leer `.pi/skills/update-skills/groups.yaml` y mostrar la misma tabla de grupos.
 2. **Leer groups.yaml**: `.pi/skills/update-skills/groups.yaml` (compartido con update-skills)
 3. **Validar grupo**: si no existe, mostrar error + tabla
 4. **Filtrar skills existentes**: verificar que cada directorio `.pi/skills/<nombre>/` existe. Los nombres en groups.yaml son **nombres de directorio**, no frontmatter `name`
-5. **Detectar huerfanas**: skills que existen como directorio pero no estan en ningun grupo → reportar como warning al final
+5. **Detectar huerfanas**: skills que existen como directorio pero no estan en ningun grupo → reportar como warning al final. **Excluir las skills de pipeline/procedimiento**: estan fuera del indice por diseno, no son huerfanas. Regla canonica y lista completa: cabecera de `.pi/skills/update-skills/groups.yaml` (fuente unica, no duplicar la lista aqui).
 5b. **Dedup entre grupos**: si se procesan multiples grupos en un run, mantener un Set de skills ya verificadas. Si una skill ya fue verificada en un grupo anterior, skip y notificar "ya verificada en grupo X".
 6. **Pre-filtrar por directorio**: para cada skill, verificar si su directorio principal existe (ver mapeo abajo). Si no → colapsar a un solo [SKIP]
 7. **Procesar secuencialmente via el mecanismo de sub-agentes del runtime**: una skill a la vez (NO paralelo — secuencial por diseño: dedup entre grupos y resultados comparables entre corridas). Cada sub-agente ejecuta Fase A + B + C para su skill y devuelve SOLO la tabla markdown final
@@ -343,4 +343,4 @@ Si hay ≥1 VIOLATION → el Estado se muestra como `Violation!` sin importar el
 | `skill-creator` | Documenta el formato rules.yaml en su template |
 | `enforce-skills` | enforce-skills carga skills para ejecutar trabajo; verify-skills audita post-facto |
 | `enterprise-review` | Puede invocar verify-skills como paso previo a review |
-| `skill-sync` | Mantiene groups.yaml actualizado |
+| `skill-sync` | Audita el indice de grupos (huerfanas/fantasmas). NO lo mantiene: groups.yaml se mantiene a mano |
