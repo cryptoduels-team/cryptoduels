@@ -74,6 +74,7 @@ interface ReaperMocks {
   readonly publicClient: {
     readContract: ReturnType<typeof vi.fn>;
     getBlockNumber: ReturnType<typeof vi.fn>;
+    getContractEvents: ReturnType<typeof vi.fn>;
     waitForTransactionReceipt: ReturnType<typeof vi.fn>;
   };
 }
@@ -93,6 +94,10 @@ function makeMocks(): ReaperMocks {
     publicClient: {
       readContract: vi.fn(),
       getBlockNumber: vi.fn().mockResolvedValue(1000n),
+      // The RESOLVED self-heal path sweeps the DuelResolved event log before it
+      // reconciles state (self-heal-resolved.ts). Empty result = no event found,
+      // which still resolves the duel with the zero-address fallback.
+      getContractEvents: vi.fn().mockResolvedValue([]),
       waitForTransactionReceipt: vi.fn().mockResolvedValue({ status: 'success' }),
     },
   };

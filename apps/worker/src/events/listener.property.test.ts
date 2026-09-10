@@ -8,6 +8,7 @@ import fc from 'fast-check';
 import type { Log, PublicClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
+import { DEFAULT_CONFIRMATION_MARGIN } from './listener-recovery-strategy.js';
 import { EventListener } from './listener.js';
 
 // Mirror of `listener.ts:15`. Drift breaks chunking invariants.
@@ -252,8 +253,12 @@ describe('INV-CheckpointAdvancesByMaxBlock — checkpoint = max(block) in batch'
         // Using start(0n) instead would hit the first_run early-return and
         // skip processLogs entirely (silently passing the property — bug
         // caught in R1 review).
-        vi.mocked(httpClient.getBlockNumber).mockResolvedValue(maxBlock);
-        vi.mocked(httpClient.getBlock).mockResolvedValue({ number: maxBlock } as any);
+        // The listener sweeps only up to head - DEFAULT_CONFIRMATION_MARGIN (reorg
+        // buffer), so the mocked head must sit one margin above the batch for every
+        // log block to fall inside the swept range.
+        const head = maxBlock + BigInt(DEFAULT_CONFIRMATION_MARGIN);
+        vi.mocked(httpClient.getBlockNumber).mockResolvedValue(head);
+        vi.mocked(httpClient.getBlock).mockResolvedValue({ number: head } as any);
         vi.mocked(httpClient.getContractEvents).mockResolvedValue(logs);
         const cfg = makeConfig({ vaultDeployBlock: 1 });
         const listener = new EventListener(httpClient, null, cfg, onLogs);
@@ -285,7 +290,11 @@ describe('INV-EmptyRangeAdvances — empty range advances checkpoint to toBlock'
         vi.mocked(httpClient.getContractEvents).mockResolvedValue([]);
         await listener.start(from);
 
-        expect(listener.checkpoint).toBe(to);
+        // Sweep stops one confirmation margin below the head (reorg buffer).
+        const target = to - BigInt(DEFAULT_CONFIRMATION_MARGIN);
+        // Spans narrower than the buffer leave nothing to sweep — not this invariant.
+        fc.pre(target > from);
+        expect(listener.checkpoint).toBe(target);
         // onLogs MUST NOT be called when every chunk is empty.
         expect(onLogs).not.toHaveBeenCalled();
         listener.stop();
@@ -335,10 +344,14 @@ describe('INV-NoOverlapNoGap — chunks tile the span exactly', () => {
         await listener.start(from);
 
         const calls = vi.mocked(httpClient.getContractEvents).mock.calls;
+        const target = to - BigInt(DEFAULT_CONFIRMATION_MARGIN);
+        // Spans narrower than the reorg buffer produce no chunks at all.
+        fc.pre(target > from);
+
         const chunks = calls.map(([args]) => args as GetEventsArgs);
 
         expect(chunks[0].fromBlock).toBe(from + 1n);
-        expect(chunks[chunks.length - 1].toBlock).toBe(to);
+        expect(chunks[chunks.length - 1].toBlock).toBe(target);
         for (let i = 1; i < chunks.length; i++) {
           // Every adjacent pair must be contiguous — no overlap, no gap.
           expect(chunks[i].fromBlock).toBe(chunks[i - 1].toBlock + 1n);
