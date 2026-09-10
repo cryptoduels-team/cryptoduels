@@ -10,7 +10,7 @@ export default defineConfig({
       // Single source of truth for motion/react mocking. See the mock file
       // for the design contract and which symbols are stubbed.
       // motion v12 = rebrand of framer-motion (zero React API breaking changes).
-      'motion/react': path.resolve(__dirname, 'src/test/__mocks__/motion.tsx'),
+      'motion/react': path.resolve(import.meta.dirname, 'src/test/__mocks__/motion.tsx'),
     },
   },
   test: {
@@ -32,7 +32,7 @@ export default defineConfig({
      *
      * Floor = baseline − 2pp exact (no integer rounding). PRs that bump
      * coverage REPLACE the baseline here — they do not stack. Historical
-     * baselines live in `git log apps/web/vitest.config.ts` and Engram
+     * baselines live in `git log apps/web/vitest.config.mts` and Engram
      * (topic_key `coverage/*`). Threshold downward = CI fail; upward via
      * dedicated PR.
      */
