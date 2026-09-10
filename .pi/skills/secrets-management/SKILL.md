@@ -1,4 +1,4 @@
-﻿---
+---
 name: secrets-management
 description: Secure secrets management for CI/CD pipelines and Vercel deployments. Vault, AWS Secrets Manager, GitHub Secrets, secret scanning, CI artifact security.
 trigger: "cuando manejes secrets, variables de entorno seguras, Vault, o secret scanning"

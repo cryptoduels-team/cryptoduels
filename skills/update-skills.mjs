@@ -38,7 +38,10 @@ function trimCR(line) {
 // ============================================================================
 
 function parseFrontmatter(content) {
-  const trimmed = crlf(content);
+  // Strip UTF-8 BOM before anchoring: files saved by Windows editors start with
+  // EF BB BF and failed the /^---/ match, which made scanAllSkills skip them
+  // silently. skill-sync/assets/sync.mjs carries the same guard (its line 64).
+  const trimmed = crlf(content.replace(/^\uFEFF/, ''));
   const match = trimmed.match(/^---\n([\s\S]*?)\n---/);
   if (!match) return null;
 
@@ -779,7 +782,9 @@ async function main() {
   let results = await scanAllSkills();
 
   if (filter) {
-    results = results.filter((r) => r.name === filter || r.scope === filter);
+    // Accept either identifier: the frontmatter name (shown in AGENTS.md) or the
+    // directory (what groups.yaml and --group use).
+    results = results.filter((r) => r.name === filter || r.dir === filter || r.scope === filter);
     if (results.length === 0) {
       console.error('ERROR: No skill found matching "' + filter + '"');
       console.error('Run with --list to see groups');
