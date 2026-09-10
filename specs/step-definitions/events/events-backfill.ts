@@ -17,6 +17,7 @@
  */
 
 import { After, Given, Then, When } from '@cucumber/cucumber';
+import { DEFAULT_CONFIRMATION_MARGIN } from '../../../apps/worker/src/events/listener-recovery-strategy.js';
 import type { MockLogEntry } from '../../../apps/worker/src/testing/mock-public-client.js';
 import { VAULT_ADDRESS } from '../../../apps/worker/tests/bdd-helpers.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
@@ -286,6 +287,25 @@ Then(/el checkpoint avanza a bloque (\d+)$/, function (this: BDDWorld, expectedB
     );
   }
 });
+
+/**
+ * Verify the checkpoint advanced to the sweep target: the chain head minus the
+ * confirmation margin the listener applies as a reorg buffer. Blocks above that
+ * target are picked up on later ticks, so the sweep never skips one.
+ */
+Then(
+  /el checkpoint avanza al objetivo del sweep \(head menos el margen de confirmaciones\)$/,
+  async function (this: BDDWorld) {
+    const listener = _getEventListener(this);
+    const head = await _getMockClient(this).getPublicClient().getBlockNumber();
+    const expectedTarget = head - BigInt(DEFAULT_CONFIRMATION_MARGIN);
+    if (listener.checkpoint !== expectedTarget) {
+      throw new Error(
+        `Expected checkpoint to advance to the sweep target ${expectedTarget} (head ${head} - confirmation margin ${DEFAULT_CONFIRMATION_MARGIN}), but got ${listener.checkpoint}.`,
+      );
+    }
+  },
+);
 
 /**
  * Verify checkpoint was saved to the checkpoint store.
