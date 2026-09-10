@@ -26,5 +26,9 @@
 # would silently break the diff on Linux runners.
 .tsc-baseline.txt text eol=lf
 
-# Default for everything else: let Git detect text vs binary
-* text=auto
+# Default for everything else: let Git detect text vs binary, and keep text LF on
+# every platform. Windows checkouts otherwise materialize CRLF (core.autocrlf),
+# which Biome reports as "formatter would have printed the following content"
+# for every file and which makes LF-sensitive tooling (sync.mjs, tsc baselines)
+# compare bytes that differ only in line endings.
+* text=auto eol=lf
