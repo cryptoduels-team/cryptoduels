@@ -178,6 +178,27 @@ test('pre-push.sh — file-size gate wiring', () => {
 });
 
 /* ------------------------------------------------------------------ */
+/*  11b — the TruffleHog scan uses the versioned exclude list          */
+/*                                                                    */
+/*  Without it the scan walks ~8 GB of build caches (4m33s), which is  */
+/*  what pushes people to bypass the hooks.                            */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — TruffleHog exclude list is wired and present', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  assert.ok(
+    content.includes('trufflehog-excludes.txt'),
+    'pre-push.sh must pass the versioned TruffleHog exclude list to the scan'
+  );
+  const excludes = `${ROOT}/scripts/hooks/trufflehog-excludes.txt`;
+  assert.equal(existsSync(excludes), true, 'scripts/hooks/trufflehog-excludes.txt is missing');
+  const patterns = readFileSync(excludes, 'utf8');
+  for (const dir of ['node_modules', '.turbo', '.next', 'dist']) {
+    assert.ok(patterns.includes(dir), `exclude list must cover ${dir}`);
+  }
+});
+
+/* ------------------------------------------------------------------ */
 /*  12 — the installer actually installs hooks                        */
 /*                                                                    */
 /*  Regression guard: install-hooks.mjs used to forward its own path  */
