@@ -56,7 +56,7 @@ Verify with `pnpm test:hooks`.
 
 | Hook | Chain |
 |------|-------|
-| pre-commit | PATH bootstrap → skip/only/todo policy → storage-drift gate → Solhint + Aderyn (staged `.sol`) → GGA review (provider-gated) → TruffleHog (staged, verified only) |
+| pre-commit | PATH bootstrap → skip/only/todo policy → storage-drift gate → Solhint + Aderyn (staged `.sol`) → GGA review (provider: `pi`) → TruffleHog (staged, verified only) |
 | pre-push | PATH bootstrap → **F3-G7 file-size gate (fail-hard, differential >400 LoC)** → Semgrep → TruffleHog |
 | commit-msg | PATH bootstrap → commitlint (`.commitlintrc.json`) |
 | post-merge | PATH bootstrap → `pnpm install` when lockfile/package.json changed |
@@ -90,15 +90,12 @@ The OpenCode permission layer (repo + global `opencode.json`) is layer 2 today.
 
 ## Known gaps
 
-- **GGA AI review cannot run today.** `.gga` points at `PROVIDER="opencode:..."`
-  and OpenCode was removed on 2026-09-09. GGA supports only claude, gemini, codex,
-  opencode, cursor, kilo, kiro, ollama, lmstudio, github and minimax — Pi is not a
-  provider — and on this machine every one of those is either absent (claude,
-  cursor, kilo, kiro, minimax, opencode), unauthenticated (gemini, codex) or has
-  no server running (ollama, lmstudio); the `gh` token lacks the `models` scope.
-  The step therefore skips with a warning instead of blocking commits. Decide: point
-  `.gga` at an authenticated provider, or retire the step (AI review already runs in
-  the gentle-ai review pipeline and the `code-review` skill).
+- **GGA review provider**: solved by adding a `pi` backend to GGA upstream (see
+  below) and running the installed build with `PROVIDER="pi:nan/qwen3.6"`. The
+  GGA step is therefore active again, and it no longer depends on a CLI that is
+  absent from this toolchain. If a machine lacks the patched GGA build, the step
+  skips with a warning naming the missing provider CLI instead of blocking every
+  commit (`.gga` → `PROVIDER`).
 - `commit-msg` receives the message file without arguments (the simple-git-hooks
   wrapper appends the command verbatim), so the script falls back to
   `git rev-parse --git-path COMMIT_EDITMSG` when `$1` is empty.
@@ -107,6 +104,28 @@ The OpenCode permission layer (repo + global `opencode.json`) is layer 2 today.
 - Layer 3 pre-push treats missing Semgrep/TruffleHog as a warning, not a block
   (fail-open by decision: a developer without the tools is not locked out).
 - Layer 1 guards `bash`/`write`/`edit` only; `read` is layer 2's job.
+
+## GGA — Pi provider (contributed, pending upstream)
+
+GGA's provider list (v2.10.1: claude, gemini, codex, opencode, cursor, kilo,
+kiro, ollama, lmstudio, github, minimax) had no Pi backend, which forced this
+repository to point its pre-commit review at `opencode` — a CLI removed here —
+and OpenCode's transcript also tripped GGA's positional STATUS parser (#113).
+
+A `pi` provider was developed and locally installed:
+
+- `pi` uses print mode (`pi -p`) with the prompt on stdin, so GGA receives only
+  the assistant answer (no transcript filtering, unlike codex/opencode).
+- It always passes `--no-session` (a hook must not create session files) and
+  `-ne` (extension discovery off) so the reviewed repository's own Pi extensions
+  cannot interfere with a review.
+- Optional model: `PROVIDER="pi:nan/qwen3.6"`.
+
+Status: implemented, covered by specs and verified end-to-end (a staged
+`console.log` was correctly reported as a violation). Upstream contribution is
+**pending**: GGA issue #124 ("add Grok CLI and Pi as review backends") is still
+open without the maintainer `status:approved` label that their CONTRIBUTING
+requires before a PR is opened. The Grok half of that issue remains unaddressed.
 
 ## Operating notes
 
