@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Secrets Management
 
-> Verificado: 2026-08-25. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-08-18 (credential revocation by token type, Aug 18). Verificacion previa 2026-08-11 (secret scanning coverage updates, Aug 7). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
+> Verificado: 2026-09-08. **Wave 4 — CVE-2026-45321 (Mini Shai-Hulud, 2026-05-11)**: 42 paquetes @tanstack/* comprometidos via `pull_request_target` pwn-request + GitHub Actions cache poisoning + extraccion de OIDC token desde `/proc/<pid>/mem` del runner. Publicacion via pipeline LEGITIMO con provenance SLSA Build Level 3 VALIDO — "verificar provenance" ya NO es señal suficiente. Ver seccion completa en Secret Scanning. **Post-Wave 4 cooldown cumplido** (14 dias). Verificacion previa 2026-08-18 (credential revocation by token type, Aug 18). Verificacion previa 2026-08-11 (secret scanning coverage updates, Aug 7). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
 
 Secure secrets management practices for CI/CD pipelines, Vercel deployments, and Next.js applications.
 
@@ -279,6 +279,20 @@ GitHub Actions OIDC permite emitir tokens de corta duracion (~5 min) firmados po
 > Ver `github-actions-templates` skill para workflow patterns con OIDC + AWS/GCP/Azure (cuando aplique).
 > En CryptoDuels actualmente CI esta pospuesto (ver `project_ci_postponed.md` en memoria), pero al reactivar: OIDC sobre static secrets cuando integremos cloud providers.
 
+### GITHUB_TOKEN — Permisos minimos obligatorios (Sep 2026)
+
+Cada workflow debe declarar SOLO los permisos que necesita. El permiso `vulnerability-alerts: read` (Sep 3, 2026) es un patron de minimos privilegios: acceso read-only a Dependabot alerts sin expuesto write ni administration.
+
+```yaml
+# Patron recomendado para workflows de CryptoDuels:
+permissions:
+  contents: read          # Lectura de repo
+  vulnerability-alerts: read  # Dependabot alerts (read-only, Sep 2026)
+  # NUNCA: issues: write, pull-requests: write a menos que el step lo requiera
+```
+
+> Fuente: [GitHub Actions early September 2026 updates](https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/) — Sep 3, 2026.
+
 ### Revocacion selectiva por tipo de token (Aug 18, 2026 — NUEVO)
 
 GitHub ahora permite revocar credenciales **por tipo de token** en lugar de todas a la vez:
@@ -380,6 +394,8 @@ Ambas son OSS y se complementan:
 
 > **Insight clave**: TruffleHog **verifica** que el secret esta vivo (hace una llamada read-only al provider). La mayoria de secrets en commits viejos ya estan revocados — solo importan los vivos. Cambia la economia de remediacion.
 
+> **TruffleHog v3.97.2+** (Sep 2026): nuevo detector **AWS Secrets Manager** como source type — valida credenciales AWS directamente contra el servicio. Tambien: Weights and Biases V2, Jenkins source enumeration, retry git clone on secondary rate limit. Actualizar de v3.88.0 a v3.97.4 en workflows CI.
+
 ### Betterleaks (May 2026 — emergente, NO production aun)
 
 El **creador original de Gitleaks** lanzo **Betterleaks** como nuevo scanner OSS, sponsorizado por Aikido (security startup). Promete:
@@ -433,7 +449,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with: { fetch-depth: 0 }
       - name: TruffleHog PR diff
-        uses: trufflesecurity/trufflehog@v3.88.0
+        uses: trufflesecurity/trufflehog@v3.97.4
         with:
           base: ${{ github.event.pull_request.base.sha }}
           head: ${{ github.event.pull_request.head.sha }}
@@ -446,7 +462,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with: { fetch-depth: 0 }
       - name: TruffleHog full history (verified only)
-        uses: trufflesecurity/trufflehog@v3.88.0
+        uses: trufflesecurity/trufflehog@v3.97.4
         with:
           extra_args: --only-verified --no-update
 ```
@@ -718,13 +734,13 @@ Dependabot ahora aplica **cooldown automatico** a actualizaciones de paquetes vu
 
 ### Por que los tags son inseguros
 
-Los tags de Docker, npm, y otros providers son **moviles** — un attacker puede rebasar el tag `v3.88.0` de un paquete compromised. Un digest `sha256:<hash>` es **inmutable** — una vez publicado, el mismo hash no puede cambiar.
+Los tags de Docker, npm, y otros providers son **moviles** — un attacker puede rebasar el tag `v3.97.4` de un paquete compromised. Un digest `sha256:<hash>` es **inmutable** — una vez publicado, el mismo hash no puede cambiar.
 
 ### Docker (actions/checkout, trufflehog, etc.)
 
 ```yaml
 # NO hacer esto — tag movable:
-- uses: trufflesecurity/trufflehog@v3.88.0
+- uses: trufflesecurity/trufflehog@v3.97.4
 
 # Hacer esto — digest inmutable:
 - uses: actions/checkout@v7.0.1
@@ -767,4 +783,4 @@ Despues de un `pnpm up` o update de dependencias en `devDependencies`:
 | Variables de entorno en monorepo Turborepo | `turborepo-monorepo` |
 | Deployment en Railway (OPERATOR_PRIVATE_KEY) | `railway-general-knowledge` |
 
-> Verificado: 2026-08-25 — Fuentes: github.blog/changelog/2026-08-18-credential-revocation-and-deauthorization-by-token-type (Aug 18), github.blog/changelog/2026/08/11-secret-scanning-coverage-updates (Aug 7), github.blog/changelog/2026/08/04-customize-code-scanning-default-setup (Aug 4), github.blog/changelog/2026/07/28-npm-publish-time-malware-scanning (Jul 28), github.blog/changelog/2026/07/28-github-actions-holds-malicious-workflows (Jul 28), blog.trufflesecurity.com/rubygems-cache-vulnerability (Jul 17), blog.trufflesecurity.com/dockerhub-pat-gitlab-ci-artifact (Jul 17), github.blog/changelog/2026/07/14-dependabot-version-updates-default-cooldown (Jul 14), github.blog/changelog/2026/07/10-agentic-autofix-code-scanning (Jul 10), github.blog/changelog/2026/07/14-code-scanning-ai-security-detections (Jul 14), github.blog/changelog/2026/07/13-create-and-manage-secret-scanning-custom-patterns (Jul 13), github.blog/changelog/2026/07/08-npm-install-security-gat-bypass2fa (Jul 8), github.blog/changelog/2026/07/07-secret-scanning-extended-metadata (Jul 7), github.blog/changelog/2026/07/07-secret-scanning-multipart-validation (Jul 7), github.blog/changelog/2026/07/01-secret-scanning-public-monitoring (Jul 1), github.blog/changelog/2026/07/01-secret-scanning-asana-ibm-messagebird-validators (Jul 1), github.blog/changelog/2026/05/11-mini-shai-hulud (Wave 4), vercel.com/docs/environment-variables/sensitive-environment-variables (Jun 3), docs.github.com/actions/security/using-secrets-in-github-actions. Verificacion previa 2026-08-18 (credential revocation by token type, Aug 18). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).
+> Verificado: 2026-09-08 — Fuentes: github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates (Sep 3), github.blog/changelog/2026-08-18-credential-revocation-and-deauthorization-by-token-type (Aug 18), github.blog/changelog/2026/08/11-secret-scanning-coverage-updates (Aug 7), github.blog/changelog/2026/08/04-customize-code-scanning-default-setup (Aug 4), github.blog/changelog/2026/07/28-npm-publish-time-malware-scanning (Jul 28), github.blog/changelog/2026/07/28-github-actions-holds-malicious-workflows (Jul 28), trufflesecurity/trufflehog/releases/tag/v3.97.4 (Sep 2026 — AWS Secrets Manager detector, Weights and Biases V2, Jenkins source enumeration), blog.trufflesecurity.com/rubygems-cache-vulnerability (Jul 17), blog.trufflesecurity.com/dockerhub-pat-gitlab-ci-artifact (Jul 17), github.blog/changelog/2026/07/14-dependabot-version-updates-default-cooldown (Jul 14), github.blog/changelog/2026/07/10-agentic-autofix-code-scanning (Jul 10), github.blog/changelog/2026/07/14-code-scanning-ai-security-detections (Jul 14), github.blog/changelog/2026/07/13-create-and-manage-secret-scanning-custom-patterns (Jul 13), github.blog/changelog/2026/07/08-npm-install-security-gat-bypass2fa (Jul 8), github.blog/changelog/2026/07/07-secret-scanning-extended-metadata (Jul 7), github.blog/changelog/2026/07/07-secret-scanning-multipart-validation (Jul 7), github.blog/changelog/2026/07/01-secret-scanning-public-monitoring (Jul 1), github.blog/changelog/2026/07/01-secret-scanning-asana-ibm-messagebird-validators (Jul 1), github.blog/changelog/2026/05/11-mini-shai-hulud (Wave 4), vercel.com/docs/environment-variables/sensitive-environment-variables (Jun 3), docs.github.com/actions/security/using-secrets-in-github-actions. Verificacion previa 2026-09-08 (TruffleHog v3.97.4 bump, vulnerability-alerts:read permission). Verificacion previa 2026-08-25 (credential revocation by token type, Aug 18). Verificacion previa 2026-08-18 (credential revocation by token type, Aug 18). Verificacion previa 2026-08-11 (secret scanning coverage updates, Aug 7). Verificacion previa 2026-08-03 (npm publish-time malware scan, Dependabot cooldown, GitHub Actions holds). Verificacion previa 2026-07-24 (secret scanning REST API, agentic autofix, npm v12 allowScripts:off, Copilot CLI GITHUB_TOKEN, Dependabot cooldown). Verificacion previa 2026-05-02 (Vercel Sensitive policy, Railway sealed, OIDC immutable claims, Betterleaks).

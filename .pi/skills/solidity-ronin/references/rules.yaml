@@ -21,7 +21,7 @@ rules:
     type: anti-pattern
     target: "contracts/**/hardhat.config.*"
     expect: "@openzeppelin/hardhat-upgrades"
-    description: "@openzeppelin/hardhat-upgrades uses TransparentProxy internally — must use hardhat-deploy (Hardhat ^3.12.0)"
+    description: "@openzeppelin/hardhat-upgrades uses TransparentProxy internally — must use hardhat-deploy (Hardhat ^3.16.0, hardhat-deploy 2.0.26+)"
     severity: error
 
   - id: solidity-ronin/custom-errors
@@ -113,11 +113,11 @@ rules:
     target: ".github/workflows/*.yml"
     expect: "slither"
     description: "CI should run Slither static analysis on every PR at minimum"
-    severity: suggest
+    severity: info
 
   - id: solidity-ronin/aderyn-ci
     type: config
     target: ".github/workflows/*.yml"
     expect: "aderyn"
     description: "CI should run Aderyn static analysis as second opinion to Slither"
-    severity: suggest
+    severity: info

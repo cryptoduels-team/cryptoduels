@@ -1,24 +1,24 @@
 ---
 name: playwright-best-practices
-description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Incluye decision agent-browser vs Playwright, POM, CI/CD, flaky tests, accesibilidad, Synpress para MetaMask real, y features v1.59–v1.62 (AbortSignal, WebP screenshots, isolated retries, waitForFunction, scroll:none, credentials storageState, agent-browser MCP, playwright-cli, init-agents, Reporter.preprocess, mergeFiles)."
+description: "Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI. Incluye decision agent-browser vs Playwright, POM, CI/CD, flaky tests, accesibilidad, Synpress para MetaMask real, y features v1.59–v1.63 (AbortSignal, WebP screenshots, isolated retries, waitForFunction, scroll:none, credentials storageState, test locks, locator.visible(), aria traces, Perfetto reporter)."
 license: MIT
 metadata:
   author: currents.dev (adaptado para CryptoDuels)
-  version: "2.5"
-  stack: "Next.js 16.3.0, React 19, pnpm, Vitest (unit), Playwright 1.62.1 (E2E)"
+  version: "2.6"
+  stack: "Next.js 16.3.0, React 19, pnpm, Vitest (unit), Playwright 1.63.0 (E2E)"
   related_skills:
     - e2e-testing-patterns
     - qa-visual
     - agent-browser
     - frontend-web3
     - siwe-authentication
-  last_verified: "2026-08-31"
+  last_verified: "2026-09-07"
 scope: frontend
 auto_invoke:
   - "Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI"
 ---
 
-> Verificado: 2026-08-31. Playwright **1.62.1** (ultima estable, 2026-07-30 — https://github.com/microsoft/playwright/releases/tag/v1.62.1). 1.62.1 (Jul 2026): patch release sin cambio de features — aria-snapshot fixes #41985 (nombre de button perdido con texto anidado en spans + SVG aria-hidden) y #42013 (elementos accionables de tipo image no presentados en el snapshot). 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions (timeout custom en tests wallet), **WebP screenshots** (reducir tamaño de snapshots visuales), `Reporter.preprocess()` (marcar tests como skipped desde reporter), `testConfig.retryStrategy: 'isolated'` (retries al final en un worker para flaky VRF/duel), `locator.waitForFunction()` (esperar until element function returns truthy — ideal para Framer Motion animations), `apiResponse.timing()` (timing info en responses), Playwright MCP bundleado (`npx playwright mcp`), `playwright-cli` (control CLI desde MCP), `credentials` en storage state (persistir WebAuthn passkeys entre contexts), scroll action option (`'auto'`/`'none'` — evitar scroll interferente en tests wallet), `mergeFiles` reporter option, `init-agents --loop` (generar agent definitions con Claude/VSCode/opencode), component testing con stories (`mount()`). Breaking: Debian 11 no soportado, @playwright/experimental-ct-react/vue/svelte REMOVED — usar @playwright/test stable (component testing integrado, ver testing-patterns/component-testing.md). agent-browser **0.34.0** (2026-08-11): **persistent session-to-tab binding** (`--pin-tab`, `data.targetId` — sessions via `--cdp`/`--auto-connect` recuerdan target entre restarts, `tab_gone` estable si tab cerrado externamente), **`agent-browser doctor` fixed on Windows** (version detection sin spawn de Chrome, sin hangs). 0.33.0: `agent-browser a11y [url]` — axe-core WCAG audits nativos. 0.32.0: domain allowlists bloquean WebRTC bypasses. 0.32.4: `find role` mejora — implicit ARIA roles. 1.61 (Jun 2026): WebAuthn passkeys, `apiResponse.securityDetails()`/`serverAddr()`, video modes, `fullConfig.argv`, `-G` shorthand, HAR+trace WS, mergeFiles HTML reporter. 1.60 (May 2026): **Breaking** — removed `Locator.ariaRef()`, `handle` option en `exposeBinding`, `logger` option en `connect`/`connectOverCDP`, `videosPath`/`videoSize` context options. 1.59 (Apr 2026): Screencast API, `browser.bind()`, CLI debugger, async disposables, AI-a11y snapshots. 1.58: Timeline/Speedboard, `isLocal` CDP, `failOnFlakyTests`, `toContainClass`. 1.57: Chrome for Testing. **Deprecados**: `page.type()` → `locator.fill()`. **Breaking 1.60**: dropped `ariaRef()`, `handle`, `logger`, `videosPath`/`videoSize`. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
+> Verificado: 2026-09-07. Playwright **1.63.0** (ultima estable, 2026-09-04 — https://github.com/microsoft/playwright/releases/tag/v1.63.0). 1.63.0 (Sep 2026): **test locks** (named locks previenen acceso concurrente a recursos compartidos entre workers — ideal para matchmaking queue y operator wallet compartidos), **`locator.visible()`** (reemplaza `:visible` CSS pseudo, locators que solo matchean elementos visibles), **aria y screen snapshots en traces** (`trace: { snapshots: { dom: true, aria: true, screen: true } }` — debugging a11y directo desde traces), **Perfetto reporter** (Trace Event Format para Perfetto UI / `chrome://tracing`), **`page.frameLocator()` sin selector** (busca cualquier frame en subtree), **`locator.ariaSnapshotJSON()`** (JSON en lugar de YAML para snapshots), **`page.on("dialogclosed")`** event, **`opfs`** en storage state, **typed API responses** (`request.get<User>("/api/users")` con `.json()` tipado), **`--add-reporter`** CLI option. Breaking: Ubuntu 20.04 ya no soportado, `@playwright/experimental-ct-*` packages EOL — usar `fixtures.mount()` stories model. 1.62.1 (Jul 2026): aria-snapshot fixes #41985 y #42013. 1.62 (Jul 2026): **AbortSignal** en operaciones y web-first assertions, **WebP screenshots**, `Reporter.preprocess()`, `testConfig.retryStrategy: "isolated"`, `locator.waitForFunction()`, `apiResponse.timing()`, Playwright MCP bundleado, `playwright-cli`, `credentials` en storage state, scroll action option (`"auto"`/`"none"`), `mergeFiles` reporter option, `init-agents --loop`, component testing con stories (`mount()`). Breaking 1.62: Debian 11 no soportado, `@playwright/experimental-ct-react/vue/svelte` REMOVED. agent-browser **0.34.0** (2026-08-11): persistent session-to-tab binding, doctor fixed on Windows. 0.33.0: a11y nativo. 0.32.0: domain allowlists. 1.61 (Jun 2026): WebAuthn passkeys, apiResponse.securityDetails(), video modes, fullConfig.argv. **Decisión director**: agent-browser preferido para QA visual ad-hoc; Playwright reservado a tests reproducibles automatizados.
 
 # Playwright Best Practices — CryptoDuels
 
@@ -464,6 +464,23 @@ Screencast API (`page.screencast`), `browser.bind()` para sesiones compartidas P
 
 > **Parche 1.62.1 (2026-07-30)**: fixes de accessibility snapshots relevantes para auditorias a11y — #41985 (nombre de button perdido cuando el texto esta anidado en spans con SVG `aria-hidden`) y #42013 (elementos accionables de tipo image no presentados en el snapshot). Fuente: https://github.com/microsoft/playwright/releases/tag/v1.62.1
 
+
+### v1.63 (Sep 2026) — Features nuevas
+
+| Feature | Uso en CryptoDuels |
+|---------|-------------------|
+| **Test locks** | `test("duelo", { lock: "matchmaking-queue" })` — previene acceso concurrente a recursos compartidos entre workers. Critico para tests que comparten estado de matchmaking o operator wallet en CI paralelo |
+| **`locator.visible()`** | Locators que solo matchean elementos visibles — reemplaza `:visible` CSS pseudo. Util para verificar que modales de wallet (Tanto Widget) estan visibles antes de interactuar |
+| **Aria + screen snapshots en traces** | `trace: { snapshots: { dom: true, aria: true, screen: true } }` — debugging de accesibilidad directo desde traces. Combinar con axe-core para auditorias a11y en CI |
+| **Perfetto reporter** | Trace Event Format exportable a Perfetto UI / `chrome://tracing` — analisis de performance de tests con herramientas estandar de Chrome DevTools |
+| **`page.frameLocator()` sin selector** | Busca cualquier frame en subtree — util para tests de Tanto Widget que abre iframes de wallet sin selector fijo |
+| **`locator.ariaSnapshotJSON()`** | JSON en lugar de YAML — parsing programatico de snapshots de accesibilidad, integrable con CI assertion pipelines |
+| **`page.on("dialogclosed")`** | Evento para detectar cuando un dialog se cierra — util para tests de confirmacion de transacciones on-chain |
+| **Typed API responses** | `request.get<User>("/api/users")` con `.json()` tipado — type-safe API testing en fixtures de wallet/duel |
+| **`--add-reporter` CLI** | Agregar reporter sin reemplazar — combinar HTML + list reporter en CI sin modificar config |
+
+**Breaking 1.63**: Ubuntu 20.04 ya no soportado. `@playwright/experimental-ct-*` packages marcados EOL — usar `fixtures.mount()` stories model (ya documentado en 1.62).
+
 ### Playwright Test Agents — generar tests con AI (v1.62)
 
 ```bash
@@ -483,9 +500,9 @@ Las agent definitions son definitions optimizadas para cada modelo. Después de 
 ---
 
 > [!IMPORTANT]
-> **Windows**: pin a **1.62.1+** (verificar compatibilidad con version de Node).
-> **Verificar version**: `pnpm exec playwright` debe devolver `1.62.1` — coincide con `@playwright/test` version en `package.json`.
-> **Playwright MCP**: bundleado en 1.62 — `npx playwright mcp` y `npx playwright cli` disponibles sin instalaciones extra.
+> **Windows**: pin a **1.63.0+** (verificar compatibilidad con version de Node).
+> **Verificar version**: `pnpm exec playwright` debe devolver `1.63.0` — coincide con `@playwright/test` version en `package.json`.
+> **Playwright MCP**: bundleado desde 1.62 — `npx playwright mcp` y `npx playwright cli` disponibles sin instalaciones extra.
 
 ### Synpress / Auth / a11y — ver referencia
 
@@ -656,6 +673,21 @@ Que necesitas hacer?
 |
 +-- Test flaky en CI (VRF/duel lifecycle)?
 |   --> testConfig.retryStrategy: 'isolated' (v1.62+)
+
++-- Tests comparten recursos entre workers?
+|   --> test locks: { lock: "resource-name" } (v1.63+) — matchmaking, operator wallet
+|
++-- Verificar visibilidad de modales wallet?
+|   --> locator.visible() (v1.63+) — reemplaza :visible CSS
+|
++-- Debugging a11y desde traces?
+|   --> trace: { snapshots: { aria: true, screen: true } } (v1.63+)
+|
++-- Analizar performance de tests en Chrome DevTools?
+|   --> Perfetto reporter (v1.63+) — npx playwright test --reporter=perfetto
+|
++-- Parsing programatico de aria snapshots?
+|   --> locator.ariaSnapshotJSON() (v1.63+) — JSON en lugar de YAML
 |
 +-- Screenshot visual mas pequeno?
 |   --> WebP format: screenshot: { format: 'webp' } (v1.62+)

@@ -121,7 +121,7 @@ Aderyn encuentra cosas que Slither no (y viceversa):
 
 ## 3.5. Medusa v1.5.1 — parallel coverage-guided fuzzing
 
-> Medusa reemplaza a Echidna (2.3.2 Maintenance Mode, marzo 2026: [github.com/trailofbits/echidna](https://github.com/trailofbits/echidna)).
+> Medusa v1.5.1 es complementario a Echidna v2.3.3 (ambos activos, desarrollo activo). Medusa: parallel coverage-guided fuzzing. Echidna: property testing con MCP server para AI-assisted fuzzing ([github.com/crytic/echidna/releases/tag/v2.3.3](https://github.com/crytic/echidna/releases/tag/v2.3.3)).
 
 ### Instalación
 

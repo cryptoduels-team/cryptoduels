@@ -13,7 +13,7 @@ metadata:
   author: vercel
   customized_by: cryptoduels-team
   argument-hint: <file-or-pattern>
-last_refresh: 2026-09-01
+last_refresh: 2026-09-08
 ---
 
 > Verificado: 2026-09-01 — WCAG 2.2 AA sigue siendo el standard legal aplicable (Recommendation Oct 2023, certificado ISO/IEC 40500:2025); 3.3.8 Accessible Authentication satisfecho por SIWE (fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). WCAG 3.0 WD 2026 — watch-only. ARIA 1.3 ED 20-08-2026 — cambios editoriales sin breaking changes (fuente: https://w3c.github.io/aria/). Tailwind 4.2.4 pinned exacto en package.json; start-/end-* deprecated → `inset-s-*`/`inset-e-*`. Next.js: proyecto resuelve next@16.3.3 (lockfile, spec ^16.3.2); 16.3.4 (31-08-2026) re-habilita AVIF (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4); `next lint` ELIMINADO, `middleware`→`proxy.ts`, `data-scroll-behavior` attribute, `size`/`First Load JS` metrics removidos. Vercel WIG: refresh 18-08-2026 anade guidelines de autoplay, media accesible, video sobre GIF animado y alternativas de gestos; el instalador curl fue removido — nuevo: `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines` (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0). shadcn v4: upstream default Base UI; CryptoDuels permanece en Radix (radix-ui ^1.6.7, apps/web/package.json).
@@ -103,6 +103,14 @@ Impacto en UI review:
 
 (fuente: https://ui.shadcn.com/docs/migration/v4; evidencia local: apps/web/package.json `radix-ui ^1.6.7`)
 
+### shadcn v4.21.0 — paquete `cn` para Tailwind v4 (2026-09-04)
+
+shadcn/ui v4.21.0 anadio un paquete `cn` oficial para Tailwind v4 que reemplaza la utilidad `cn` custom que muchos proyectos tienen. Este paquete maneja automaticamente la fusion de clases con Tailwind v4.
+
+**Impacto en CryptoDuels**: Si el proyecto tiene una utilidad `cn` custom (probable en `apps/web/src/lib/utils.ts`), considerar migrar al paquete oficial `cn` de shadcn para consistencia. Verificar que la migracion no rompa la customizacion de temas existente.
+
+(fuente: https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)
+
 ## 10 Reglas Core (priority checklist)
 
 ### 1. Anchors vs Buttons
@@ -118,7 +126,7 @@ Impacto en UI review:
 - Usar CSS transitions de 150-300ms para cambios de layout, visibilidad y color.
 - Evitar transiciones >500ms (se sienten lentas) y <100ms (imperceptibles).
 - **`transition: all` PROHIBIDO** — siempre especificar propiedades (`transition: opacity 150ms ease, transform 200ms ease`). `all` afecta propiedades inesperadas y rompe el presupuesto de animación. Cross-ref: `taste-skill`.
-- **Animation preference order**: CSS > Web Animations API > JS libs (`motion/react` v12+, GSAP). GPU-accelerated only (`transform`, `opacity`). Cross-ref: `apple-experience` para `motion/react` rebrand.
+- **Animation preference order**: CSS > Web Animations API > JS libs (`motion/react` v13.2.0+, GSAP). GPU-accelerated only (`transform`, `opacity`). Cross-ref: `apple-experience` para `motion/react` rebrand.
 - Animaciones cancelables por user input (interruptible).
 
 ### 4. Respetar prefers-reduced-motion

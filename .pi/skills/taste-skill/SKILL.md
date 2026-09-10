@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Senior UI/UX Engineer"
 ---
 
-> Verificado: 2026-09-01. Sep 2026 delta: +Motion+ 2.12.0 curtains/useCurtains (https://motion.dev/changelog), +Motion UI 0.0.2 Toast stack (https://motion.dev/changelog), +GSAP 3.15.0 easeReverse con yoyoEase deprecado (https://github.com/greensock/GSAP/releases/tag/3.15.0), +Next `<Link transitionTypes>` >=16.2.0 con React `<ViewTransition>` (https://nextjs.org/docs/app/api-reference/components/link), +Phosphor suffix-less exports deprecados desde v2.1.8 (https://github.com/phosphor-icons/react/releases/tag/v2.1.8), CWV: umbrales Google corregidos a 2.5s/200ms/0.1 — 2.0s es stretch goal interno, no umbral Google (https://web.dev/articles/vitals). Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern, animateView core, Motion+ Carousel/Ticker, collision detection, Geist Pixel, Motion UI + MotionScore). Q2 deep refresh: motion token system semÃ¡ntico, spacing 8pt/4pt grid, focus rings WCAG 2.2, dark surface elevation, tinted neutrals, anti-patterns ampliados. Q3 Tailwind v4.2-v4.3: logical props, @container-size, scroll/zoom/tab utilities, @variant stacking, canonicalization passthrough, mauve/olive/mist/taupe palettes. Q4 Tailwind 4.3.x patch stability. Jul 2026: +@apply+CSS mixins (v4.3.1), +forced-color-adjust (Windows High Contrast), +Motion UI (Jul 23) + MotionScore performance grading, +CSS nesting without Lightning CSS (v4.3.3), +achromatic OKLCH fix (v4.3.3), +CJK platform fonts (v4.3.3). Aug 2026: shadcn/ui v4.13 (Base UI default â†' Radix compatibility note), +icon migration lucideâ†"phosphor (v4.14), +registries via package.json (v4.16), +shadcn/ui v4.16.2 fuzzy matching ampliado en searchRegistries (Aug 6), +@shadcn/react@0.3.0 new ``Questionnaire`` primitive for multi-step questions (Aug 5). shadcn/ui v4.15 public addRegistryItems API (Jul 25), v4.17 SOCKS proxy (Aug 11), v4.18 merge registries (Aug 13), v4.19 private repo + migrate base-color (Aug 21). Motion 13.x: @emotion/is-prop-valid removed (13.0, Aug 5), Reorder multidimensional+RTL+auto-axis (13.1, Aug 10), AnimatePresence React 19 strict mode fix (13.1.1, Aug 18). Aug 2026: Web3 gaming 2026 trends (play-and-earn, AAA studios entering, dark-mode default, minimalism, gamification), Core Web Vitals as conversion factor (24% less abandonment with CWV, 7% conversion lost per second LCP delay), Apple Design 2025 (Liquid Glass refinements, SF Symbols 7 dynamic icon properties), Apple Accessibility 2026 (5 domains, Assistive Access), shadcn/ui typeset for typography, design token system unified via @theme + typeset, PWA principles (instant loading, offline fallback, push notifications).
+> Verificado: 2026-09-01. Sep 2026 delta: +Motion+ 2.12.0 curtains/useCurtains (https://motion.dev/changelog), +Motion UI 0.0.2 Toast stack (https://motion.dev/changelog), +GSAP 3.15.0 easeReverse con yoyoEase deprecado (https://github.com/greensock/GSAP/releases/tag/3.15.0), +Next `<Link transitionTypes>` >=16.2.0 con React `<ViewTransition>` (https://nextjs.org/docs/app/api-reference/components/link), +Phosphor suffix-less exports deprecados desde v2.1.8 (https://github.com/phosphor-icons/react/releases/tag/v2.1.8), CWV: umbrales Google corregidos a 2.5s/200ms/0.1 — 2.0s es stretch goal interno, no umbral Google (https://web.dev/articles/vitals). Principios de diseno evergreen + deltas 2026 (INP ranking, View Transitions API, content-visibility, Compound/Slot pattern, animateView core, Motion+ Carousel/Ticker, collision detection, Geist Pixel, Motion UI + MotionScore). Q2 deep refresh: motion token system semántico, spacing 8pt/4pt grid, focus rings WCAG 2.2, dark surface elevation, tinted neutrals, anti-patterns ampliados. Q3 Tailwind v4.2-v4.3: logical props, @container-size, scroll/zoom/tab utilities, @variant stacking, canonicalization passthrough, mauve/olive/mist/taupe palettes. Q4 Tailwind 4.3.x patch stability. Jul 2026: +@apply+CSS mixins (v4.3.1), +forced-color-adjust (Windows High Contrast), +Motion UI (Jul 23) + MotionScore performance grading, +CSS nesting without Lightning CSS (v4.3.3), +achromatic OKLCH fix (v4.3.3), +CJK platform fonts (v4.3.3). Aug 2026: shadcn/ui v4.13 (Base UI default → Radix compatibility note), +icon migration lucide→phosphor (v4.14), +registries via package.json (v4.16), +shadcn/ui v4.16.2 fuzzy matching ampliado en searchRegistries (Aug 6), +@shadcn/react@0.3.0 new ``Questionnaire`` primitive for multi-step questions (Aug 5). shadcn/ui v4.15 public addRegistryItems API (Jul 25), v4.17 SOCKS proxy (Aug 11), v4.18 merge registries (Aug 13), v4.19 private repo + migrate base-color (Aug 21). Motion 13.x: @emotion/is-prop-valid removed (13.0, Aug 5), Reorder multidimensional+RTL+auto-axis (13.1, Aug 10), AnimatePresence React 19 strict mode fix (13.1.1, Aug 18). Aug 2026: Web3 gaming 2026 trends (play-and-earn, AAA studios entering, dark-mode default, minimalism, gamification), Core Web Vitals as conversion factor (24% less abandonment with CWV, 7% conversion lost per second LCP delay), Apple Design 2025 (Liquid Glass refinements, SF Symbols 7 dynamic icon properties), Apple Accessibility 2026 (5 domains, Assistive Access), shadcn/ui typeset for typography, design token system unified via @theme + typeset, PWA principles (instant loading, offline fallback, push notifications).
 
 # High-Agency Frontend Skill
 
@@ -25,8 +25,8 @@ Unless the user explicitly specifies a different stack, adhere to these structur
     * **RSC SAFETY:** Global state works ONLY in Client Components. In Next.js, wrap providers in a `"use client"` component.
     * **INTERACTIVITY ISOLATION:** If Sections 4 or 7 (Motion/Liquid Glass) are active, the specific interactive UI component MUST be extracted as an isolated leaf component with `'use client'` at the very top. Server Components must exclusively render static layouts.
 * **State Management:** Use local `useState`/`useReducer` for isolated UI. Use global state strictly for deep prop-drilling avoidance.
-    * **COMPOUND/SLOT PATTERN [2026 STANDARD]:** For multi-part components (Tabs, Accordion, Dialog, Select, Menu), default to **Compound Components + Slot Pattern** sharing implicit state via Context (Radix/shadcn convention). This kills "prop soup" â€” instead of `<Tabs items={[...]} renderItem={...} renderActive={...} />`, expose `<Tabs><Tabs.List><Tabs.Trigger/></Tabs.List><Tabs.Panel/></Tabs>`. Memoize the context value or split contexts to avoid render storms.
-    * **REACT COMPILER NOTE:** If React Compiler is active in the project, do NOT manually wrap components in `React.memo`, `useMemo`, or `useCallback` â€” the compiler handles memoization. Manual memoization can cause double-work or break Rules of React.
+    * **COMPOUND/SLOT PATTERN [2026 STANDARD]:** For multi-part components (Tabs, Accordion, Dialog, Select, Menu), default to **Compound Components + Slot Pattern** sharing implicit state via Context (Radix/shadcn convention). This kills "prop soup" — instead of `<Tabs items={[...]} renderItem={...} renderActive={...} />`, expose `<Tabs><Tabs.List><Tabs.Trigger/></Tabs.List><Tabs.Panel/></Tabs>`. Memoize the context value or split contexts to avoid render storms.
+    * **REACT COMPILER NOTE:** If React Compiler is active in the project, do NOT manually wrap components in `React.memo`, `useMemo`, or `useCallback` — the compiler handles memoization. Manual memoization can cause double-work or break Rules of React.
 * **Styling Policy:** Use Tailwind CSS (v3/v4) for 90% of styling.
     * **TAILWIND VERSION LOCK:** Project pins `tailwindcss` at `4.2.4` AND uses `@tailwindcss/postcss: "^4.3.3"`. The build system runs Tailwind 4.3.x features. Never assume all v4.3 features are available if only `tailwindcss@4.2.4` is installed. Verify exact version in `package.json` before v4.3-specific features (canonicalization auto-migration, Firefox iframe fix, hex case-insensitive canonicalization).
     * **T4 CONFIG GUARD:** For v4, do NOT use `tailwindcss` plugin in `postcss.config.js`. Use `@tailwindcss/postcss` or the Vite plugin.
@@ -40,6 +40,8 @@ Unless the user explicitly specifies a different stack, adhere to these structur
         * v4.17.0 (Aug 11 2026): **SOCKS4/SOCKS5 proxy support** via `ALL_PROXY` env var (curl convention) for registry HTTP stack ([v4.17.0 release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.17.0)).
         * v4.18.0 (Aug 13 2026): **Merge registries from package.json and components.json** - dual-source config resolution ([v4.18.0 release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.18.0)).
         * v4.19.0 (Aug 21 2026): **Private repository support** in GitHub registries via GH_TOKEN or GitHub CLI credentials ([v4.19.0 release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.19.0)). Also: **`npx shadcn migrate base-color`** to switch a project's base color ([#11248](https://github.com/shadcn-ui/ui/pull/11248)).
+        * v4.20.0 (Sep 2 2026): **`npx shadcn migrate cn`** replaces `clsx` + `tailwind-merge` + `cnfast` with the new `cn` package for Tailwind v4 ([v4.20.0 release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0)). CryptoDuels currently uses `clsx@^2.1.0` + `tailwind-merge@^3.6.0` — migration available but NOT yet applied. Tailwind pinned at `4.2.4` (project pin), so verify `cn` compatibility before running. **v4.20.1** (Sep 2 2026) fixes leading-comment preservation in the same migration ([v4.20.1 release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.1)).
+        * v4.21.0 (Sep 4 2026): `init` now generates `export { cn } from "cn"` in `lib/utils`; registry components import `cn` from the `cn` package instead of the local utility. `twMerge` is internal to `cn`. New installs get this automatically; existing projects migrating via `migrate cn` get the same wiring ([v4.21.0 release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)).
      * **LOGICAL PROPS (v4.2+):** `start-*` and `end-*` [deprecated](https://github.com/tailwindlabs/tailwindcss/pull/19613) in favor of `inset-s-*` and `inset-e-*`. Use `pbs-*`/`pbe-*`/`mbs-*`/`mbe-*`/`inline-*`/`block-*` for logical padding/margin/block-axis positioning ([#19601](https://github.com/tailwindlabs/tailwindcss/pull/19601)).
     * **@CONTAINER-SIZE (v4.3+):** New `@container-size` utility enables container query breakpoints ([#18901](https://github.com/tailwindlabs/tailwindcss/pull/18901)).
     * **SCROLL-/ZOOM-/TAB- (v4.3+):** New utility families: `scrollbar-width`, `scrollbar-thumb-*`, `scrollbar-track-*`, `scrollbar-gutter-*` ([#19981](https://github.com/tailwindlabs/tailwindcss/pull/20018)), `zoom-*` ([#20020](https://github.com/tailwindlabs/tailwindcss/pull/20020)), `tab-*` for tab panel styling ([#20022](https://github.com/tailwindlabs/tailwindcss/pull/20022)).
@@ -57,27 +59,27 @@ Unless the user explicitly specifies a different stack, adhere to these structur
 
 
 ## 3. DESIGN ENGINEERING DIRECTIVES (Bias Correction)
-LLMs have statistical biases toward specific UI clichÃ© patterns. Proactively construct premium interfaces using these engineered rules:
+LLMs have statistical biases toward specific UI cliché patterns. Proactively construct premium interfaces using these engineered rules:
 
 **Rule 1: Deterministic Typography**
 * **Display/Headlines:** Default to `text-4xl md:text-6xl tracking-tighter leading-none`.
     * **ANTI-SLOP:** Discourage `Inter` for "Premium" or "Creative" vibes. Force unique character using `Geist`, `Outfit`, `Cabinet Grotesk`, or `Satoshi`.
     * **TECHNICAL UI RULE:** Serif fonts are strictly BANNED for Dashboard/Software UIs. For these contexts, use exclusively high-end Sans-Serif pairings (`Geist` + `Geist Mono` or `Satoshi` + `JetBrains Mono`).
-    * **OPENTYPE (Tailwind v4.2+):** Use `font-features-*` utilities for fine-grained OpenType control â€” e.g., `font-features-liga font-features-kern` ([#19623](https://github.com/tailwindlabs/tailwindcss/pull/19623)). Supersedes raw `font-feature-settings` CSS. Also `font-variation-settings-*` for variable font axes.
-    * **TYPE SCALE RHYTHM:** line-height values MUST be divisible by 4 (e.g., 20px, 24px, 28px, 32px). A 4pt baseline grid for typography ensures consistent vertical rhythm. Avoid fractional `leading-[1.37]` â€” snap to tokens.
-* **Body/Paragraphs:** Default to `text-base leading-relaxed max-w-[65ch]`. Use `text-[var(--color-muted-foreground)]` â€” never `text-gray-600` directly.
+    * **OPENTYPE (Tailwind v4.2+):** Use `font-features-*` utilities for fine-grained OpenType control — e.g., `font-features-liga font-features-kern` ([#19623](https://github.com/tailwindlabs/tailwindcss/pull/19623)). Supersedes raw `font-feature-settings` CSS. Also `font-variation-settings-*` for variable font axes.
+    * **TYPE SCALE RHYTHM:** line-height values MUST be divisible by 4 (e.g., 20px, 24px, 28px, 32px). A 4pt baseline grid for typography ensures consistent vertical rhythm. Avoid fractional `leading-[1.37]` — snap to tokens.
+* **Body/Paragraphs:** Default to `text-base leading-relaxed max-w-[65ch]`. Use `text-[var(--color-muted-foreground)]` — never `text-gray-600` directly.
 
 **Rule 2: Color Calibration**
 * **Constraint:** Max 1 Accent Color. Saturation < 80%.
 * **THE LILA BAN:** The "AI Purple/Blue" aesthetic is strictly BANNED. No purple button glows, no neon gradients. Use absolute neutral bases (Zinc/Slate) with high-contrast, singular accents (e.g. Emerald, Electric Blue, or Deep Rose).
 * **COLOR CONSISTENCY:** Stick to one palette for the entire output. Do not fluctuate between warm and cool grays within the same project.
-* **TINTED NEUTRALS (premium signal):** Brand hue runs THROUGH the design â€” not on top. Every surface, shadow, border, and muted-text color carries a trace of the brand temperature. A shadow in a warm-accent UI is `rgba(255,190,80,0.06)`, not `rgba(0,0,0,0.12)`. The test: "does removing the accent color make all surfaces look like flat gray?" If yes, the system is assembled, not designed.
+* **TINTED NEUTRALS (premium signal):** Brand hue runs THROUGH the design — not on top. Every surface, shadow, border, and muted-text color carries a trace of the brand temperature. A shadow in a warm-accent UI is `rgba(255,190,80,0.06)`, not `rgba(0,0,0,0.12)`. The test: "does removing the accent color make all surfaces look like flat gray?" If yes, the system is assembled, not designed.
 * **4-SURFACE DARK ELEVATION (CryptoDuels dark-first):** Minimum four visual levels required:
-  1. `--background` â€” darkest base canvas
-  2. `--card` â€” primary elevated surface (cards, panels, sidebar)
-  3. `--popover` or `--card-muted` â€” secondary elevation (nested cards, hover state)
-  4. `--overlay` â€” modals, tooltips, dropdowns (lightest)
-  Each level must be visually distinct â€” avoid two identical hex values. CryptoDuels is dark-first; light mode is secondary.
+  1. `--background` — darkest base canvas
+  2. `--card` — primary elevated surface (cards, panels, sidebar)
+  3. `--popover` or `--card-muted` — secondary elevation (nested cards, hover state)
+  4. `--overlay` — modals, tooltips, dropdowns (lightest)
+  Each level must be visually distinct — avoid two identical hex values. CryptoDuels is dark-first; light mode is secondary.
   * **NEW OKLCH PALETTES (v4.2+):** `mauve`, `olive`, `mist`, `taupe` color palettes -- designed for tinted neutral systems, OKLCH-based ([#19627](https://github.com/tailwindlabs/tailwindcss/pull/19627)).
 
 **Rule 3: Layout Diversification**
@@ -93,7 +95,7 @@ LLMs have statistical biases toward specific UI clichÃ© patterns. Proactively 
   * **Empty States:** Beautifully composed empty states indicating how to populate data.
   * **Error States:** Clear, inline error reporting (e.g., forms).
   * **Tactile Feedback:** On `:active`, use `-translate-y-[1px]` or `scale-[0.98]` to simulate a physical push indicating success/action.
-  * **INP BUDGET (2026 ranking signal):** Every interaction MUST visually respond within **200ms** (Google CWV "Good" threshold; equal-weight ranking signal alongside LCP/CLS). If real work takes longer, render an immediate optimistic state (skeleton, spinner, disabled button with tactile press) on the same frame and defer the heavy work. NEVER block the main thread on click â€” break long tasks with `scheduler.yield()` (or `requestIdleCallback`) so the paint lands inside the budget.
+  * **INP BUDGET (2026 ranking signal):** Every interaction MUST visually respond within **200ms** (Google CWV "Good" threshold; equal-weight ranking signal alongside LCP/CLS). If real work takes longer, render an immediate optimistic state (skeleton, spinner, disabled button with tactile press) on the same frame and defer the heavy work. NEVER block the main thread on click — break long tasks with `scheduler.yield()` (or `requestIdleCallback`) so the paint lands inside the budget.
 
 **Rule 6: Data & Form Patterns**
 * **Forms:** Label MUST sit above input. Helper text is optional but should exist in markup. Error text below input. Use a standard `gap-2` for input blocks.
@@ -101,12 +103,12 @@ LLMs have statistical biases toward specific UI clichÃ© patterns. Proactively 
 **Rule 7: Spacing System (8pt/4pt Grid)**
 * **Primary unit: 8px.** All layout spacing (margins, gaps, padding between sections) MUST be multiples of 8: `8, 16, 24, 32, 40, 48, 64, 80, 96`.
 * **Half-step: 4px.** Icons, inline elements, tight internal padding only (`gap-1`, `p-1`). Not for layout-level spacing.
-* **BANNED:** ad-hoc values like `p-[11px]`, `gap-[14px]`, `mt-[7px]`. If you need a value not in the 8pt/4pt scale, it is almost certainly wrong â€” reconsider the design, not the unit.
+* **BANNED:** ad-hoc values like `p-[11px]`, `gap-[14px]`, `mt-[7px]`. If you need a value not in the 8pt/4pt scale, it is almost certainly wrong — reconsider the design, not the unit.
 * **Tailwind mapping:** `gap-2=8px`, `gap-3=12px` (half-step OK for icons), `gap-4=16px`, `gap-6=24px`, `gap-8=32px`, `p-8=32px`, `p-10=40px`, `p-12=48px`.
 
 **Rule 8: Focus Rings (WCAG 2.2 + Brand)**
-* **Spec:** `outline: 2px solid var(--ring)` + `outline-offset: 2px`. The ring color must have â‰¥3:1 contrast against the page background.
-* **Mobile target size:** minimum 44x44px touch target (WCAG 2.2 Success Criterion 2.5.8). Use `min-h-11 min-w-11` if the visual element is smaller â€” add `padding` to expand the hit area.
+* **Spec:** `outline: 2px solid var(--ring)` + `outline-offset: 2px`. The ring color must have ≥3:1 contrast against the page background.
+* **Mobile target size:** minimum 44x44px touch target (WCAG 2.2 Success Criterion 2.5.8). Use `min-h-11 min-w-11` if the visual element is smaller — add `padding` to expand the hit area.
 * **Tailwind:** Prefer `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--background)]`. Use `focus-visible:` not `focus:` to avoid ring-on-click on mouse users.
 * **NEVER** do `outline-none` without providing an alternative ring. Removing focus entirely is a WCAG failure and a blocking bug.
 
@@ -115,7 +117,7 @@ LLMs have statistical biases toward specific UI clichÃ© patterns. Proactively 
 Every motion decision is named by INTENT, not by shape. Codify in `globals.css` or a `motion-tokens.ts` and consume everywhere.
 
 ```ts
-// motion-tokens.ts â€” source of truth for CryptoDuels
+// motion-tokens.ts — source of truth for CryptoDuels
 export const motionTokens = {
   easing: {
     respond:  [0.00, 0.00, 0.20, 1.00] as const, // UI elements arriving fast, landing soft (ease-out)
@@ -185,7 +187,7 @@ To actively combat generic AI designs, systematically implement these high-end c
 * **1-3 (Static):** No automatic animations. CSS `:hover` and `:active` states only.
 * **4-7 (Fluid CSS):** Use `transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1)`. Use `animation-delay` cascades for load-ins. Focus strictly on `transform` and `opacity`. Use `will-change: transform` sparingly.
 * **8-10 (Advanced Choreography):** Complex scroll-triggered reveals or parallax. Use Framer Motion hooks. NEVER use `window.addEventListener('scroll')`.
- * **animateView() [Level 6+ default]:** For route/page transitions from Motion v12, `animateView()` replaces manual VTA -- auto-grouping, stagger, interruption queuing. Import from `"motion"` core (v12.42.2+). Preferred for CryptoDuels duel-card â†’ duel detail morphs. (fuente: https://motion.dev/docs/animate_view)
+ * **animateView() [Level 6+ default]:** For route/page transitions from Motion v12, `animateView()` replaces manual VTA -- auto-grouping, stagger, interruption queuing. Import from `"motion"` core (v12.42.2+). Preferred for CryptoDuels duel-card → duel detail morphs. (fuente: https://motion.dev/docs/animate_view)
  * **Motion 13.x notes:** AnimatePresence React 19 strict mode compatibility fixed in 13.1.1 -- ensure `<AnimatePresence>` handles StrictMode double-mount without stuck exit animations ([Motion 13.1.1 changelog](https://motion.dev/changelog)).
 
 ### VISUAL_DENSITY (Level 1-10)
@@ -219,7 +221,7 @@ To guarantee a premium, non-generic output, you MUST strictly avoid these common
 * **NO Generic Avatars:** DO NOT use standard SVG "egg" or Lucide user icons for avatars. Use creative, believable photo placeholders or specific styling.
 * **NO Fake Numbers:** Avoid predictable outputs like `99.99%`, `50%`, or basic phone numbers (`1234567`). Use organic, messy data (`47.2%`, `+1 (312) 847-1928`).
 * **NO Startup Slop Names:** "Acme", "Nexus", "SmartFlow". Invent premium, contextual brand names.
-* **NO Filler Words:** Avoid AI copywriting clichÃ©s like "Elevate", "Seamless", "Unleash", or "Next-Gen". Use concrete verbs.
+* **NO Filler Words:** Avoid AI copywriting clichés like "Elevate", "Seamless", "Unleash", or "Next-Gen". Use concrete verbs.
 
 ### External Resources & Components
 * **NO Broken Unsplash Links:** Do not use Unsplash. Use absolute, reliable placeholders like `https://picsum.photos/seed/{random_string}/800/600` or SVG UI Avatars.
@@ -232,12 +234,12 @@ To guarantee a premium, non-generic output, you MUST strictly avoid these common
 
 UI copy and component labels follow Spanish RAE (no voseo). Identifiers in English. Mandatory vocabulary:
 
-| âŒ BANNED | âœ… USE |
+| ❌ BANNED | ✅ USE |
 |-----------|--------|
 | bet / wager / casino | duelo / reto / partida |
 | user / player | duelista / jugador |
 | winnings | recompensa / premio |
-| house edge | facilitar / comisiÃ³n de plataforma |
+| house edge | facilitar / comisión de plataforma |
 
 Never use gambling vocabulary in labels, toasts, error messages, or empty states.
 
@@ -245,10 +247,10 @@ Never use gambling vocabulary in labels, toasts, error messages, or empty states
 
 This skill governs **design taste and engineering rules**. For related domains, defer to:
 
-* **`soft-skill`** â€” anti-generic design language; defines voice, tone, and the "no bland defaults" mandate. Load when designing landing pages, marketing sections, or any surface requiring editorial judgment.
-* **`apple-experience`** â€” motion physics depth, haptic-like transitions, depth layers, and spatial design cues. Load when MOTION_INTENSITY â‰¥ 7 or when building duel result celebrations, onboarding, or hero sections.
-* **`framer-motion-game-animations`** â€” game-specific animation patterns (duel countdown, result reveal, match transitions). Load for any game-state UI.
-* **`accessibility`** â€” deep WCAG audit procedures. Load when auditing focus management, ARIA patterns, or keyboard flows beyond the focus-ring spec in Rule 8.
+* **`soft-skill`** — anti-generic design language; defines voice, tone, and the "no bland defaults" mandate. Load when designing landing pages, marketing sections, or any surface requiring editorial judgment.
+* **`apple-experience`** — motion physics depth, haptic-like transitions, depth layers, and spatial design cues. Load when MOTION_INTENSITY ≥ 7 or when building duel result celebrations, onboarding, or hero sections.
+* **`framer-motion-game-animations`** — game-specific animation patterns (duel countdown, result reveal, match transitions). Load for any game-state UI.
+* **`accessibility`** — deep WCAG audit procedures. Load when auditing focus management, ARIA patterns, or keyboard flows beyond the focus-ring spec in Rule 8.
 
 Do NOT duplicate rules from sibling skills -- cross-reference instead.
 
@@ -260,7 +262,7 @@ Do not default to generic UI. Pull from this library of advanced concepts to ens
 ### The Standard Hero Paradigm
 * Stop doing centered text over a dark image. Try asymmetric Hero sections: Text cleanly aligned to the left or right. The background should feature a high-quality, relevant image with a subtle stylistic fade (darkening or lightening gracefully into the background color depending on if it is Light or Dark mode).
 
-### Navigation & MenÃ¼s
+### Navigation & Menüs
 * **Mac OS Dock Magnification:** Nav-bar at the edge; icons scale fluidly on hover.
 * **Magnetic Button:** Buttons that physically pull toward the cursor.
 * **Gooey Menu:** Sub-items detach from the main button like a viscous liquid.
@@ -291,8 +293,8 @@ Do not default to generic UI. Pull from this library of advanced concepts to ens
 * **Locomotive Scroll Sequence:** Video/3D sequences where framerate is tied directly to the scrollbar.
 * **Zoom Parallax:** A central background image zooming in/out seamlessly as you scroll.
 * **Scroll Progress Path:** SVG vector lines or routes that draw themselves as the user scrolls.
-* **View Transitions API (2026 default):** For route changes and DOM-state swaps, prefer the native **View Transitions API** over hand-rolled FLIP libraries. SPA: wrap navigation in `document.startViewTransition(() => updateDOM())`. MPA (cross-document, same-origin): opt in via `@view-transition { navigation: auto }` in CSS -- zero JS. Use `view-transition-name: <id>` on shared elements (e.g. duel card â†’ duel detail hero) for morphed shared-element transitions. Keep total duration **200-400ms**, name fewer than ~20 elements (each pair = 2 GPU snapshots in memory). Pair with **Speculation Rules** (`<script type="speculationrules">`) to prerender likely next routes so the transition starts on already-painted content.
- * **animateView() (Motion v12 core, Jun 2026):** `import { animateView } from "motion"` moved to core. Supercharged wrapper over VTA -- auto-grouping, auto-cropping, layer naming, stagger, and interruption queuing. Use `animateView().add(".duel-card")` to batch-page transitions. Use `.enter()` / `.exit()` with keyframes for elements that appear/disappear without CSS pseudo-elements. Preferred over manual VTA for CryptoDuels duel-card â†’ duel-detail transitions. (fuente: https://motion.dev/magazine/a-view-transitions-api-for-the-rest-of-us) |
+* **View Transitions API (2026 default):** For route changes and DOM-state swaps, prefer the native **View Transitions API** over hand-rolled FLIP libraries. SPA: wrap navigation in `document.startViewTransition(() => updateDOM())`. MPA (cross-document, same-origin): opt in via `@view-transition { navigation: auto }` in CSS -- zero JS. Use `view-transition-name: <id>` on shared elements (e.g. duel card → duel detail hero) for morphed shared-element transitions. Keep total duration **200-400ms**, name fewer than ~20 elements (each pair = 2 GPU snapshots in memory). Pair with **Speculation Rules** (`<script type="speculationrules">`) to prerender likely next routes so the transition starts on already-painted content.
+ * **animateView() (Motion v12 core, Jun 2026):** `import { animateView } from "motion"` moved to core. Supercharged wrapper over VTA -- auto-grouping, auto-cropping, layer naming, stagger, and interruption queuing. Use `animateView().add(".duel-card")` to batch-page transitions. Use `.enter()` / `.exit()` with keyframes for elements that appear/disappear without CSS pseudo-elements. Preferred over manual VTA for CryptoDuels duel-card → duel-detail transitions. (fuente: https://motion.dev/magazine/a-view-transitions-api-for-the-rest-of-us) |
  * **Next.js native route transitions (Link `transitionTypes`, since v16.2.0):** `<Link transitionTypes={['slide-in']}>` combined with React's `<ViewTransition>` gives typed, browser-native route transitions — no hand-rolled FLIP, no manual `document.startViewTransition` wiring (fuente: https://nextjs.org/docs/app/api-reference/components/link). CryptoDuels runs `next@^16.3.2`: for lobby duel-card -> duel-detail navigation prefer `transitionTypes` with `<ViewTransition>` for a single named morph; escalate to `animateView()` only when the route change needs staggered multi-element orchestration beyond one type. Always gate behind `prefers-reduced-motion` (Rule 8 / accessibility skill).
 
 ### Galleries & Media

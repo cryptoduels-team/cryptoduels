@@ -18,8 +18,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 shadcn/ui is **not a component library** — it's a collection of reusable components you copy into your project. Full ownership, zero runtime overhead, no version lock-in.
 
-> Verificado: 2026-08-31 (ventana 2026-08-17 → 2026-08-31).
-> CLI: **shadcn@4.19.1** (4.19.0: private GitHub registries, migrate base-color; 4.19.1: metadata-only patch).
+> Verificado: 2026-09-07 (ventana 2026-08-17 → 2026-09-07).
+> CLI: **shadcn@4.21.0** (4.20.0: `migrate cn` command; 4.20.1: preserve comments on migrate; 4.21.0: `cn` package consolidation).
 > React: **@shadcn/react@0.3.1** (0.3.0: Questionnaire primitive; 0.3.1: MessageScroller patch).
 > **@shadcn/helpers@0.2.0** — human-in-the-loop mocking para AI SDK.
 
@@ -110,6 +110,17 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 ```
+
+> **shadcn@4.21.0 BREAKING — cn package consolidation:**
+> Desde 4.21.0, `npx shadcn init` instala el paquete `cn` y genera `export { cn } from "cn"` en `lib/utils` en vez de definir `cn` inline. Registry components ahora importan `cn` desde el paquete `cn` en vez de `@/lib/utils`.
+>
+> **Decisión pendiente en CryptoDuels:** El `lib/utils.ts` existente (con `cn()` definido inline usando `clsx` + `tailwind-merge`) **sigue funcionando** — no hay deprecation. La canonical path ahora es el paquete `cn`, pero el patrón inline es válido. Migrar es opcional:
+> - **Migrar:** `npx shadcn migrate cn --dry-run` → verificar impacto → `npx shadcn migrate cn`. Elimina dependencias `clsx` y `tailwind-merge` directas, las consolidando en el paquete `cn`. Verificar con `npx shadcn diff` después.
+> - **No migrar:** Mantener `lib/utils.ts` con `cn()` inline. Funciona, sin warnings. Las nuevas components instaladas con `npx shadcn add` seguirán importando desde `@/lib/utils`.
+> - **Zonas afectadas si se migra:** `apps/web/src/lib/utils.ts`, cualquier archivo que importe `cn` desde `@/lib/utils` (componentes UI shadcn). Impacto bajo — es un refactor de import path, no de lógica.
+> - **Recomendación:** Postergar hasta el próximo ciclo de mantenimiento de dependencias. No es urgente.
+>
+> Fuente: [#11758](https://github.com/shadcn-ui/ui/pull/11758), [release 4.21.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)
 
 ## Customization
 
@@ -397,6 +408,26 @@ Fuente: [🔗GitHub release](https://github.com/shadcn-ui/ui/releases/tag/%40sha
 - **CryptoDuels nota:** CryptoDuels usa Tailwind v4 con `@theme inline` para CSS variables. typeset podria estandarizar las escalas tipograficas actuales (h1-h6 → text-xl, text-lg, etc.). Valor: mejor consistencia tipografica entre componentes shadcn y UI custom. NO urgente — mejorar de forma incremental en la proxima vez que se trabajen tipografias.
 
 Fuente: [🔗typeset en Tailwind CSS docs](https://tailwindcss.com/docs/typography), [🔗shadcn typography integration](https://github.com/shadcn-ui/ui)
+
+### shadcn@4.20.0 (2026-09-03) — Minor
+
+- **`npx shadcn migrate cn`** ([#11728](https://github.com/shadcn-ui/ui/pull/11728)): herramienta de migración automática que reemplaza `clsx`, `tailwind-merge`, y `cnfast` en proyectos Tailwind v4 por el paquete `cn`. Safe: `--dry-run` por defecto.
+  - **CryptoDuels nota:** Solo aplica si se decide migrar. No es automático. Usar `--dry-run` primero. Verificar que `lib/utils.ts` y todos los imports de `cn` se actualizan correctamente.
+
+Fuente: [release 4.20.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0), [#11728](https://github.com/shadcn-ui/ui/pull/11728)
+
+### shadcn@4.20.1 (2026-09-04) — Patch
+
+- **`shadcn migrate cn` preserva leading comments** al ejecutar la migración. Antes, los comments al inicio de archivos se perdían durante la sustitución.
+
+Fuente: [release 4.20.1](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.1)
+
+### shadcn@4.21.0 (2026-09-07) — Minor + Breaking
+
+- **cn package consolidation** ([#11758](https://github.com/shadcn-ui/ui/pull/11758)): `npx shadcn init` ahora instala paquete `cn` y genera `export { cn } from "cn"` en `lib/utils`. Registry components importan `cn` desde el paquete `cn` en vez de `@/lib/utils`. `twMerge` se usa internamente desde `cn` en vez de `tailwind-merge` directamente.
+  - **CryptoDuels:** Ver "Decisión pendiente en CryptoDuels" arriba en la sección `cn()` Utility.
+
+Fuente: [release 4.21.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0), [#11758](https://github.com/shadcn-ui/ui/pull/11758)
 
 ## Novedades 2026
 

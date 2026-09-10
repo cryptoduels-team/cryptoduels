@@ -1,26 +1,27 @@
 # Reglas verificables — Skill: worker-resilience
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Actualizado: 2026-09-08 — Effect-TS production path (cockatiel removed)
 
 rules:
   - id: worker-resilience/circuit-breaker-on-rpc
     type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "circuitBreaker"
-    description: All RPC calls (publicClient and walletClient) MUST be wrapped with a circuit breaker
+    expect: "circuitBreaker|CircuitBreaker|makeCircuitBreaker|effect-circuit-breaker"
+    description: All RPC calls (publicClient and walletClient) MUST be wrapped with a circuit breaker (Effect-based or legacy)
     severity: error
 
   - id: worker-resilience/timeout-abort-signal
     type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "AbortSignal"
-    description: Timeouts MUST use AbortSignal.timeout() — not Promise.race() — to actually cancel the underlying operation
+    expect: "AbortSignal|Effect\\.timeout"
+    description: Timeouts MUST use AbortSignal.timeout() or Effect.timeout — not Promise.race() — to actually cancel the underlying operation
     severity: error
 
   - id: worker-resilience/retry-backoff-jitter
     type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "ExponentialBackoff"
+    expect: "ExponentialBackoff|Schedule\\.exponential|backoffDelay"
     description: Retry logic MUST use exponential backoff with decorrelated jitter to prevent thundering herd
     severity: error
 
@@ -89,9 +90,9 @@ rules:
 
   - id: worker-resilience/error-classification-retry
     type: pattern
-    target: "apps/worker/src/infra/retry.ts"
-    expect: "isTransientError"
-    description: Retry policy MUST classify errors via isTransientError() — never retry contract reverts, nonce errors, or auth failures
+    target: "apps/worker/src/infra/error-classification.ts"
+    expect: "isRetryableError"
+    description: Retry policy MUST classify errors via isRetryableError() — never retry contract reverts, nonce errors, or auth failures
     severity: error
 
   - id: worker-resilience/ws-dos-mitigation
@@ -101,10 +102,10 @@ rules:
     description: WebSocket server MUST configure maxFragments and maxBufferedChunks to prevent DoS (ws >= 8.21.3)
     severity: error
 
-  - id: worker-resilience/cockatiel-dep
+  - id: worker-resilience/effect-resilience-path
     type: note
-    target: "apps/worker/src/infra/backoff.ts"
-    expect: "backoffDelay"
-    description: "Resilience patterns use hand-rolled backoff (backoff.ts) and retry (retry.ts) with decorrelated jitter instead of cockatiel library"
-    note: "NO-GO — project uses custom backoff.ts + retry.ts with decorrelated jitter. Do NOT install cockatiel."
+    target: "apps/worker/src/infra/effect-rpc-layer.ts"
+    expect: "wrapWithResilience"
+    description: "RPC resilience uses Effect-TS (4.0.0-rc.112) — circuit breaker + retry + timeout via Effect.Schedule, Effect.timeout, Effect.Ref"
+    note: "Production path: Effect-TS. cockatiel removed from package.json. See effect-rpc-layer.ts, effect-circuit-breaker.ts, effect-retry.ts."
     severity: warn

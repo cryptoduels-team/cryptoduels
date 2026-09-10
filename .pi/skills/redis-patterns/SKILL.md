@@ -445,6 +445,14 @@ BACKUP node-side basado en multi-part AOF (MP-AOF) — Redis 8.10.0 introduce mu
 
 **Source**: https://github.com/redis/redis/releases/tag/8.10.1
 
+### 🔴 Security — Redis 8.8.2 / 8.6.6 / 8.4.6 (ACL Key Permission Bypass)
+
+**2026-08-17**: Security patches para versiones anteriores a 8.10. Corrigen bypass de ACL key permissions en `SORT`, `GEORADIUS`, `XREAD`, `XREADGROUP`, y keyspec `KEYNUM` en `EVAL`. Un usuario con permisos limitados podia acceder a keys que no le correspondian via estos comandos.
+
+**Impacto en CryptoDuels: BAJO** — Railway provisiona Redis con password auth (sin ACLs configurados), asi que estos bypasses no son explotables en nuestro entorno. Si Railway migra a ACLs en el futuro, verificar que la version de Redis sea >= 8.4.6 (o >= 8.8.2 para la rama 8.8).
+
+**Source**: https://github.com/redis/redis/releases/tag/8.8.2, https://github.com/redis/redis/releases/tag/8.4.6
+
 **Procedimiento Railway post-deploy obligatorio**: después de cada deploy a Railway, verificar que Redis no se haya actualizado automaticamente a una version vulnerable:
 
 ```bash

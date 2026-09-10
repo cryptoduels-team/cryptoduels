@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-26 — Sin cambios: Zod 4.4.3 sigue siendo latest, sin breaking changes nuevos, sin features nuevas relevantes. Base: viem 2.55.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry. URL: https://github.com/colinhacks/zod/releases/tag/v4.4.3, https://github.com/colinhacks/zod/releases/tag/v4.4.0, https://github.com/tc39/proposals
+> Verificado: 2026-09-08 — Zod 4.5.4 latest (https://github.com/colinhacks/zod/releases/tag/v4.5.4); sin breaking changes 4.4.x→4.5.x, sin features nuevas relevantes para error handling. viem 2.56.3 latest (https://github.com/wevm/viem/releases/tag/viem%402.56.3); breaking solo en viem/tempo (exports reorganizados), core APIs (BaseError.walk, parseEventLogs, simulateContract) intactas — compatible con ^2.55. Base: viem 2.55.x–2.56.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry. URLs: https://github.com/colinhacks/zod/releases/tag/v4.4.0, https://github.com/tc39/proposals
 
 # Error Handling Patterns
 
@@ -206,7 +206,7 @@ Dominio devuelve `Result<T, DuelError>`; el boundary WS convierte a mensaje de r
 
 Zod 4.x introdujo cambios que afectan directamente error handling y validacion de inputs en CryptoDuels.
 
-### Zod 4.4.3: catch() behavior restaurado (#5939)
+### Zod 4.4.3: catch() behavior restaurado (#5939) — latest: 4.5.4
 
 En v4.4.0-4.4.2, `z.object().catch()` y `z.object().prefault()` perdian validaciones cuando las keys no existian en el input. La validacion se saltaba silenciosamente, causando que errores de formato se perdieran.
 
@@ -530,7 +530,7 @@ Propuestas ECMAScript que impactan error handling. Todas NO USAR en produccion �
 - **`z.merge()` throwing en Zod 4.4.0** — `.merge()` ahora lanza si el receiver tiene `.refine()`. Si dependias de merge con refinements, cambiar a `.extend()` o `.safeExtend()`. (Detectado: Zod v4.4.0 changelog, [#5856](https://github.com/colinhacks/zod/pull/5856))
 - **`catch()` silent en Zod v4.4.0-4.4.2** — `.catch()` y `.prefault()` saltaban validacion cuando keys ausentes. Corregido en v4.4.3 (#5939). Si habias workarounds para este bug, removerlos. (Zod v4.4.3, [#5939](https://github.com/colinhacks/zod/pull/5939))
 
-> Verificado: 2026-08-26 — Sin cambios. Todo vigente.
+> Verificado: 2026-09-08 — Zod 4.5.4 latest, viem 2.56.3 latest. Sin breaking changes relevantes, sin features nuevas pendientes.
 
 ## CryptoDuels Cross-References
 

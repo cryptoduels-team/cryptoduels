@@ -18,7 +18,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (pnpm 9.15/+ / 11.5.0+ + Turborepo ^2.10.5 + Biome ^2.5.4 + Vitest 4.1 + TypeScript ~6.0.3 + Hardhat 3 + Vercel + Railway).
 
-> Verificado: 2026-08-25. Latest: checkout@v7.0.1, setup-node@v7.0.0, upload-artifact@v7, cache@v6, pnpm/setup (successor of legacy pnpm/action-setup). Runner: ubuntu-latest = Ubuntu 24.04 (>v2.335.0). **Aug 2026**: pnpm/setup GA (successor of legacy pnpm/action-setup), CodeQL 2.26.3 improved queries + SelfHostedQuery BREAKING removal (Aug 19), Code Quality billing path separation (Aug 20), Code scanning mitigated alert dismissal (Aug 20), Copilot Code Review effort levels GA (Lite/Balanced, Aug 7), MCP allowlists enterprise (Aug 6), Dependabot branch name customization (Aug 4), Code scanning default setup at scale (Aug 4), Secret scanning coverage updates (Aug 7), CodeQL Action v4.37.5 / CodeQL 2.26.2 (Aug 3), pnpm/action-setup@v6.0.10 — pnpm 11.19.0 + cache restore keys (Aug 3). **Jul 2026**: self-repository syntax `$/` (Jul 30), npm publish-time malware scanning (Jul 28), GH Actions holds malicious workflows for approval (Jul 28), Dependabot alerts on malicious packages across more ecosystems (Jul 28), Restricting npm bypass-2FA tokens (Jul 31), Xcode 27 runner image preview (Jul 16), Actions steps parallel execution (Jun 25), Dependabot package cooldown (Jul 14), Agentic autofix (GA preview Jul 10), Code scanning AI security detections (Jul 14), GitHub Code Quality GA (Jul 20), npm install-time security deprecation (Jul 8), CodeQL 2.26.0+ AI prompt injection (Jul 10), GitHub MCP Server next spec (Jul 23). **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
+> Verificado: 2026-09-08. Latest: checkout@v7.0.1, setup-node@v7.0.0, upload-artifact@v7, download-artifact@v8.0.1, cache@v6.1.0, codeql-action@v4.37.9, pnpm/setup (successor of legacy pnpm/action-setup). Runner: ubuntu-latest = Ubuntu 24.04 (>v2.335.0). **Sep 2026**: `vulnerability-alerts: read` permission para GITHUB_TOKEN (Sep 3) — read-only Dependabot alerts sin scopes amplios, `job.workflow_ref`/`job.workflow_sha`/`job.workflow_repository`/`job.workflow_file_path` context properties para reusable workflows (Sep 3), REST API runner version deprecations `GET /actions/runners/deprecations/{version}` (Sep 3), download-artifact@v8.0.1 CJK artifact names support (Sep 5), codeql-action@v4.37.9 CodeQL Bundle 2.26.4 patches acumulados desde Aug 3 (Sep 5). **CRITICAL DEADLINE: Oct 1, 2026** — Actions retention expansion: checks, workflow runs y statuses pasan a seguir retention de artifacts/logs (default 90 días; antes 400+). Public repos capped a 90 días. Revisar retention setting del repo ANTES de Oct 1 si se necesita historial > 90 días. [fuente: https://github.blog/changelog/2026-08-27-actions-retention-will-cover-checks-workflow-runs-and-statuses/]. **Aug 2026**: pnpm/setup GA, CodeQL 2.26.3 SelfHostedQuery BREAKING, Code Quality billing path separation, Copilot Code Review effort levels GA, Dependabot branch name customization, CodeQL Action v4.37.5. **Jul 2026**: self-repository syntax `$/`, npm publish-time malware scanning, GH Actions holds malicious workflows, Dependabot alerts across ecosystems, npm bypass-2FA restrictions, Actions steps parallel execution, Dependabot package cooldown, Agentic autofix, Code scanning AI detections, GitHub Code Quality GA, npm install-time security. **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
 
 ## Estado actual del proyecto: CI parcialmente activo
 
@@ -273,9 +273,7 @@ GitHub Actions now holds certain workflow runs for approval before they start �
 
 ### Dependabot alerts on malicious packages across more ecosystems (Jul 28)
 
-Dependabot now alerts on malicious packages beyond npm — expands to GitHub Actions, Docker, pip, etc. [fuente: https://github.blog/changelog/2026-07-28-dependabot-alerts-on-malicious-packages-across-more-ecosystems/]
-
-- **Impacto**: Cuando se reactive CI, Dependabot creará alerts también para `github-actions` ecosystem, no solo npm.
+Dependabot alerts expand beyond npm to GitHub Actions, Docker, pip, etc. (Jul 28, 2026). [fuente: https://github.blog/changelog/2026-07-28-dependabot-alerts-on-malicious-packages-across-more-ecosystems/]. Cuando se reactive CI, Dependabot creará alerts para `github-actions` ecosystem también.
 
 ### Restricting npm bypass-2FA granular access tokens (Jul 31)
 
@@ -548,9 +546,9 @@ Railway no soporta OIDC nativo todavía (May 2026). Para deploy desde CI:
 | `actions/setup-node` | **@v7.0.0** | Node 24 (ESM) | ESM migration, `cache-primary-key`/`cache-matched-key` outputs, `NODE_AUTH_TOKEN` dummy removed. [v7.0.0](https://github.com/actions/setup-node/releases/tag/v7.0.0) |
 | `pnpm/action-setup` | **DEPRECATED** | — | Successor: `pnpm/setup` (GA). `pnpm/action-setup@v6.0.10` es el último release del path legacy. [PR #282](https://github.com/pnpm/action-setup/pull/282). pnpm 11.19.0. Cache restore keys support. [v6.0.10](https://github.com/pnpm/action-setup/releases/tag/v6.0.10) |
 | `actions/upload-artifact` | **@v7.0.1** | Node 24 | Documentation updates (archive format consistency). [v7.0.1](https://github.com/actions/upload-artifact/releases/tag/v7.0.1) |
-| `actions/download-artifact` | **@v8** | Node 24 | Companion de upload-artifact@v7, soporta `archive: false` |
+| `actions/download-artifact` | **@v8.0.1** | Node 24 | Companion de upload-artifact@v7, soporta `archive: false`. v8.0.1: CJK artifact names support. [v8.0.1](https://github.com/actions/download-artifact/releases/tag/v8.0.1) |
 | `actions/cache` | **@v6.1.0** | Node 24 (ESM) | **NEW**: Read-only cache for untrusted triggers (`cache-private: true`). ESM migration en v6.0.0. [v6.1.0](https://github.com/actions/cache/releases/tag/v6.1.0) |
-| `github/codeql-action` | **@v4.37.5** | Node 24 | CodeQL 2.26.2 bundle. `tools` input via repo property `github-codeql-tools`. Network error streaming fix. **BREAKING (2.26.3)**: `codeql.actions.security.SelfHostedQuery` module eliminado — runner labels ya no distinguen self-hosted de managed. [v4.37.5](https://github.com/github/codeql-action/releases/tag/v4.37.5) |
+| `github/codeql-action` | **@v4.37.9** | Node 24 | CodeQL Bundle 2.26.4, parches acumulados desde Aug 3. `tools` input via repo property `github-codeql-tools`. **BREAKING (2.26.3)**: `codeql.actions.security.SelfHostedQuery` module eliminado. [v4.37.9](https://github.com/github/codeql-action/releases/tag/v4.37.9) |
 
 v7+ requiere Actions Runner 2.336.0+. GitHub-hosted runners ya lo tienen. Self-hosted requiere v2.336.0+.
 
@@ -583,6 +581,11 @@ Cambios recientes relevantes:
 
 | Cambio | Fecha | Impacto CryptoDuels |
 |---|---|---|
+| **codeql-action@v4.37.9 / CodeQL 2.26.4** | 2026-09-05 | Parches acumulados desde Aug 3. Actualizar en templates Slither/CodeQL. [v4.37.9](https://github.com/github/codeql-action/releases/tag/v4.37.9) |
+| **download-artifact@v8.0.1** | 2026-09-05 | CJK artifact names support. Actualizar en tabla de versiones. [v8.0.1](https://github.com/actions/download-artifact/releases/tag/v8.0.1) |
+| **`vulnerability-alerts: read` permission** | 2026-09-03 | Read-only Dependabot alerts. Nuevo patrón de permissions para workflows de seguridad. [fuente](https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/) |
+| **New context properties** | 2026-09-03 | `job.workflow_ref`/`workflow_sha`/`workflow_repository`/`workflow_file_path` para reusable workflows. [fuente](https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/) |
+| **Actions retention expansion** | 2026-10-01 | **DEADLINE**: checks/runs/statuses siguen retention de artifacts (default 90d). Configurar antes de Oct 1 si se necesita historial > 90d. [fuente](https://github.blog/changelog/2026-08-27-actions-retention-will-cover-checks-workflow-runs-and-statuses/) |
 | **checkout@v7.0.1** | 2026-08-03 | Bugfixes: unsafe PR check skip, ASCII whitespace trim, `--unset` escaping. Successor de v6.1.0 |
 | **pnpm/action-setup@v6.0.10** | 2026-08-03 | pnpm 11.19.0. Cache restore keys support. DEPRECATED — successor: `pnpm/setup`. |
 | **CodeQL 2.26.3 — BREAKING + mejoras** | 2026-08-19 | `codeql.actions.security.SelfHostedQuery` eliminado (custom queries se rompen). Queries mejoradas: `actions/cache-poisoning` clasifica schedule, `actions/envvar-injection` sin falsos positivos con PR head labels, `merge_group` detection. [CodeQL 2.26.3](https://codeql.github.com/docs/codeql-overview/codeql-changelog/codeql-cli-2.26.3/) |
@@ -639,84 +642,37 @@ CodeQL 2.26.3 rompe el módulo `codeql.actions.security.SelfHostedQuery`. [fuent
 
 ## Code Quality billing path separation (Aug 20)
 
-GitHub separa el billing path de Code Quality del de Code Scanning. [fuente: https://github.blog/changelog/2026-08-20-separate-github-actions-path-for-github-code-quality/]
-
-- **Cambio**: Billing path de `dynamic/github-code-scanning/codeql` a `dynamic/github-code-quality/codeql`.
-- **Impacto en CryptoDuels**: Scripts de auditoría de minutes por path antiguo perderán Code Quality runs. Actualizar dashboards que monitoricen usage.
-- Code Quality y Code Scanning pueden tener billing separado — importante para estimar costes de reactivación CI.
+GitHub separa billing de Code Quality de Code Scanning (Aug 20, 2026). [fuente: https://github.blog/changelog/2026-08-20-separate-github-actions-path-for-github-code-quality/]. Billing path cambia de `dynamic/github-code-scanning/codeql` a `dynamic/github-code-quality/codeql`. Code Quality y Code Scanning pueden tener billing separado — importante para estimar costes de reactivación CI.
 
 ## Code scanning — Mitigated alert dismissal (Aug 20)
 
-GitHub añade nuevo motivo para dismissar alerts en code scanning: `mitigated` — alerts que están mitigados por otros controles de seguridad. [fuente: https://github.blog/changelog/2026-08-20-code-scanning-adds-a-mitigated-alert-dismissal-reason/]
-
-- Permite dismiss alerts marcándolos como mitigados por WAF, CSP, rate limiting, etc.
-- **Impacto en CryptoDuels**: Cuando se reactive CI con code scanning, alerts de security que ya tienen mitigación operativa pueden ser dismissados con `mitigated` sin falsos positivos.
+Nuevo motivo `mitigated` para dismissar alerts en code scanning (Aug 20, 2026). [fuente: https://github.blog/changelog/2026-08-20-code-scanning-adds-a-mitigated-alert-dismissal-reason/]. Permite dismiss alerts mitigados por WAF, CSP, rate limiting, etc.
 
 ## Copilot Code Review — Effort levels GA (Aug 7)
 
-Copilot Code Review effort levels are now generally available (Aug 7, 2026). Lite y Balanced reemplazan los anteriores Low/Medium. [fuente: https://github.blog/changelog/2026-08-07-copilot-code-review-effort-levels-are-generally-available/]
+Copilot Code Review effort levels GA (Aug 7, 2026). Lite y Balanced reemplazan Low/Medium. [fuente: https://github.blog/changelog/2026-08-07-copilot-code-review-effort-levels-are-generally-available/]
 
-| Effort Level | Qué hace | Cuándo usar |
-|---|---|---|
-| **Lite** | Revisa diffs pequeños, detecta bugs simples, comments de estilo | PRs de docs, typo fixes, trivial refactors |
-| **Balanced** | Revisión completa: security, performance, correctness, testability | PRs de features, cambios de lógica, refactors significativos |
+| Effort Level | Cuándo usar |
+|---|---|
+| **Lite** | PRs de docs, typo fixes, trivial refactors |
+| **Balanced** | PRs de features, cambios de lógica, refactors significativos |
 
-**Configuración en workflows de code scanning**:
+**Configuración**:
 ```yaml
-- uses: github/codeql-action/upload-sarif@v4.37.5
+- uses: github/codeql-action/upload-sarif@v4.37.9
   with:
     category: /languages:javascript-typescript,languages:solidity
 # O desde Settings > Code scanning > CodeQL config:
 # code_review_effort: balanced   # GA Aug 7
 ```
 
-- El `code_review_effort` se puede configurar a nivel de organization (Jul 9) o por repo en `codeql-config.yml`.
-- **Relevante para CryptoDuels**: Cuando se reactive CI con `codeql-action`, usar `code_review_effort: balanced` para PRs de contracts/tests, `lite` para PRs triviales de docs/config.
-- Copilot agent autofix se aplica también al nuevo modelo — `Lite` autofixes rápidos, `Balanced` requiere más reasoning steps.
-
 ### Customize Dependabot branch names (Aug 4)
 
-Dependabot ahora soporta custom branch names via `pull-request-branch-name` config (Aug 4, 2026). [fuente: https://github.blog/changelog/2026-08-04-customize-dependabot-pull-request-branch-names/]
-
-```yaml
-version: 2
-updates:
-  - package-ecosystem: "github-actions"
-    directory: "/"
-    schedule:
-      interval: "weekly"
-    # NUEVO:
-    pull-request-branch-name:
-      separator: "-"          # Separa scope del dep: "dependabot-<sep><scope>-<dep>"
-      truncate: true          # Trunca nombres largos a 100 chars
-    open-pull-requests-limit: 5
-```
-
-- Opciones de `separator`: `"-"` (default), `"/"`, `"."`, `"_"`, o cualquier string de 1-3 chars.
-- `truncate: true` (default: false) — los nombres largos de branch se cortan a 100 chars.
-- **Impacto en CryptoDuels**: Si se reactiva CI, se puede usar `separator: "-"` para mantener nombres consistentes y legibles en branch names de Dependabot PRs.
-
-### GitHub MCP allowlists enterprise (Aug 6)
-
-Enterprise owners pueden definir allowlists de MCP servers que pueden usarse en workflows (Aug 6, 2026). [fuente: https://github.blog/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings/]
-
-- Organizaciones pueden restringir qué MCP servers están disponibles para repos bajo su control.
-- **Impacto en CryptoDuels**: Solo aplica si el repo se migra a una organization con MCP allowlist activa. Por ahora (repo individual), no impacta.
+Dependabot branch name customization via `pull-request-branch-name` (Aug 4, 2026). [fuente: https://github.blog/changelog/2026-08-04-customize-dependabot-pull-request-branch-names/]. Opciones de `separator`: `"-"` (default), `"/"`, `"."`, `"_"`. `truncate: true` corta a 100 chars.
 
 ### Code scanning default setup at scale (Aug 4)
 
-GitHub permite configurar code scanning defaults a nivel de organization (Aug 4, 2026). [fuente: https://github.blog/changelog/2026-08-04-customize-code-scanning-default-setup-at-scale/]
-
-- Se puede definir un `codeql-config.yml` default para toda la organization que se aplica a todos los repos nuevos.
-- Permite definir languages, trigger config, y analysis interval como defaults organization-wide.
-- **Impacto en CryptoDuels**: Si CryptoDuels se migra a una organization en el futuro, se puede definir un default que incluya `solidity` y `javascript-typescript` automáticamente sin crear workflow por repo.
-
-### Secret scanning coverage updates (Aug 7)
-
-GitHub expande la cobertura de secret scanning (Aug 7, 2026).
-
-- Nuevos detectors para más proveedores y tipos de credenciales (API keys de cloud providers, tokens de CI/CD, certificados de signing).
-- **Impacto en CryptoDuels**: Cuando se reactive CI, GitHub detectará accidentalmente secrets en PRs más agresivamente. Asegurar que no haya secrets en workflow files, commits de prueba, o docs antes de reactivar.
+Code scanning defaults a nivel de organization (Aug 4, 2026). [fuente: https://github.blog/changelog/2026-08-04-customize-code-scanning-default-setup-at-scale/]. `codeql-config.yml` default para repos nuevos en la organization.
 
 ## Jul 2026 changelog highlights
 
@@ -734,6 +690,50 @@ Cambios recientes relevantes:
 | **GitHub Code Quality GA** | 2026-07-20 | Quality gates via rulesets — se puede bloquear merge si fails quality gate. organization-level targeting. License estimate public preview |
 | **CodeQL 2.26.0: AI prompt injection** | 2026-07-10 | Nuevo detector de AI prompt injection attacks — relevante si el codebase usa LLMs/AI SDKs |
 | **GitHub MCP Server: next spec** | 2026-07-23 | Soporte nuevo spec de MCP — relevante para agentic workflows |
+
+## CRITICAL: Actions retention expansion (Oct 1, 2026)
+
+Desde Oct 1, 2026, GitHub Actions retention expansion cubre checks, workflow runs y statuses — ahora siguen el mismo retention setting de artifacts y logs (default 90 días, antes 400+). Public repos quedan capped a 90 días. [fuente: https://github.blog/changelog/2026-08-27-actions-retention-will-cover-checks-workflow-runs-and-statuses/]
+
+**Impacto en CryptoDuels**:
+- El historial de CI (jscpd, Slither, BDD, type-check) se perderá después de 90 días a menos que se configure retention explícito.
+- Si se necesita historial > 90 días (auditorías, compliance), ajustar `retention-days` en workflow settings **antes de Oct 1**.
+- Configuración: Settings → Actions → General → "Artifact and log retention" → ajustar a 365 días (o el que necesite el repo).
+
+**Checklist pre-Oct 1**:
+- [ ] Revisar retention setting actual del repo (Settings → Actions → General)
+- [ ] Si se necesita > 90 días de historial: incrementar retention antes de Oct 1
+- [ ] Documentar decisión de retention en `references/free-tier-optimization.md`
+
+## `vulnerability-alerts: read` — nuevo permiso (Sep 3, 2026)
+
+Nuevo permiso `vulnerability-alerts: read` para GITHUB_TOKEN (Sep 3, 2026). Acceso read-only a Dependabot alerts sin necesidad de scopes amplios. [fuente: https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/]
+
+**Patrón para CryptoDuels** (cuando se reactive CI con Dependabot alerts):
+```yaml
+permissions:
+  contents: read
+  vulnerability-alerts: read   # Acceso read-only a Dependabot alerts
+```
+
+- Útil para workflows que necesiten consultar alerts de seguridad (ej. dashboard de vulnerabilidades, post-deploy checks).
+- NO reemplaza `security-events: write` (necesario para subir SARIF de Slither/CodeQL).
+- Mantener least privilege: solo añadir cuando el workflow consume Dependabot alerts explícitamente.
+
+## Nuevos context properties para reusable workflows (Sep 3, 2026)
+
+GitHub Actions añade 4 nuevas context properties para reusable workflows: `job.workflow_ref`, `job.workflow_sha`, `job.workflow_repository`, `job.workflow_file_path`. [fuente: https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/]
+
+**Impacto en CryptoDuels** (cuando se creen reusable workflows):
+- Permite al reusable workflow saber qué workflow caller lo invocó, su SHA, repo, y path del archivo.
+- Útil para logging, audit trails, y workflows que ajustan comportamiento según el caller.
+- Ejemplo: `if: job.workflow_repository != github.repository` para workflows multi-repo.
+
+## Runner version deprecations API (Sep 3, 2026)
+
+REST API `GET /actions/runners/deprecations/{version}` permite consultar deprecaciones de versiones de runner. [fuente: https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/]
+
+- **Impacto en CryptoDuels**: Relevante para self-hosted runners (no aplica a GitHub-hosted). Si se usa self-hosted en el futuro, consultar deprecaciones antes de actualizar runner.
 
 ## Best practices (resumen)
 

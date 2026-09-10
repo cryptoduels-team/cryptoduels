@@ -30,11 +30,15 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-08-25. CLI v4.33.0 (local), latest stable v5.44.0.
+> Verificado: 2026-09-08. CLI latest stable v5.49.5. Railpack 0.39.0 (latest, 2026-09-03).
 >
-> **Railpack 0.37.1** (latest, 2026-08-24) — Debian 13 (trixie), GCC 14, `RAILPACK_DISABLE_CACHES` via `--env`. Node.js default `lts`. Lockfile auto-detection: pnpm-lock.yaml auto-detected. [PR #698](https://github.com/railwayapp/railpack/pull/698) [PR #705](https://github.com/railwayapp/railpack/pull/705) [PR #696](https://github.com/railwayapp/railpack/pull/696)
+> **Railpack 0.39.0** (latest, 2026-09-03) — Fix crash TanStack Start Nitro + dependency section warning. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.39.0]
+> **Railpack 0.38.0 (BREAKING)** — pnpm se instala via Mise en vez de Corepack. `devEngines` en package.json tiene precedencia sobre `engines`, `.nvmrc` y lockfiles para resolucion de Node.js y pnpm. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.38.0]
+> **Railpack 0.37.1** — Debian 13 (trixie), GCC 14, `RAILPACK_DISABLE_CACHES` via `--env`. [PR #696](https://github.com/railwayapp/railpack/pull/696) [PR #698](https://github.com/railwayapp/railpack/pull/698) [PR #705](https://github.com/railwayapp/railpack/pull/705)
 > **Vercel v58.0.0** (latest, 2026-07-27) — breaking: `VERCEL_TOML_CONFIG_ENABLED` feature flag removido, `vercel.toml` always enabled. See Vercel Delta section.
 >
+> **Delta septiembre 2026 (Railpack 0.38–0.39, CLI 5.49.5)** — see Railpack + CLI sections below.
+> **Delta septiembre 2026 (Platform)** — Postgres CLI, MySQL HA, Feature Flags. See Platform Updates §9a.
 > **Delta agosto 2026 (Railpack 0.37.x)** — see Railpack section below.
 > **Delta agosto 2026 (Platform)** — see Platform Updates section below.
 > **Delta julho 2026 (Vercel v58.0.0)** — see Vercel section below.
@@ -137,7 +141,7 @@ Railpack replaced Nixpacks as Railway's default builder. Go-based, uses BuildKit
 | Config file | `railpack.json` | `nixpacks.toml` |
 | Node default | lts (was Node 22) | Varies |
 
-**Latest: Railpack 0.36.4** (2026-08-12). Full changelog: https://github.com/railwayapp/railpack/releases
+**Latest: Railpack 0.39.0** (2026-09-03). Full changelog: https://github.com/railwayapp/railpack/releases
 
 ### Migrate existing service to Railpack
 
@@ -168,7 +172,17 @@ Or create `.nvmrc`:
 22
 ```
 
-### Railpack Changelog (v0.28.0 → v0.36.4)
+### Railpack Changelog (v0.28.0 → v0.39.0)
+
+**v0.39.0 (2026-09-03)** — patch fixes:
+- **TanStack Start Nitro crash fix** — resolves build crash for TanStack Start apps using Nitro. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.39.0]
+- **Dependency section warning fix** — suppresses spurious warning about dependency section in railpack.json. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.39.0]
+- **Impact on CryptoDuels**: None — Next.js app, not TanStack Start. No migration needed.
+
+**v0.38.0 (2026-09-01)** — **BREAKING** for pnpm builds:
+- **pnpm installed via Mise instead of Corepack** — pnpm is now resolved through Mise version manager. Corepack is no longer used. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.38.0]
+- **`devEngines` in package.json takes precedence over `engines`, `.nvmrc`, and lockfiles** for Node.js and pnpm version resolution. If your package.json has a `devEngines` section, it will override all other version pinning methods. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.38.0]
+- **Impact on CryptoDuels**: **CRITICAL** — the monorepo root package.json must NOT have a `devEngines` section that conflicts with `.nvmrc` or `engines.node`. If `devEngines` exists, it wins. Verify that `devEngines.pnpm` and `devEngines.node` are either absent or match the desired versions. Current CryptoDuels pins `engines.node >= 22` — this still works UNLESS a `devEngines` block overrides it. No code change needed if `devEngines` is absent.
 
 **v0.36.4 (2026-08-12)** — patch releases (0.36.1→0.36.3):
 - **RAILPACK_BUILT_AT runtime env var** — exposes the timestamp the image was built. [PR #680](https://github.com/railwayapp/railpack/pull/680)
@@ -195,40 +209,14 @@ Or create `.nvmrc`:
 - **Config fix: `deploy.inputs` with filters no longer overwritten** (PR #562)
 - mise updated to v2026.8.9.
 
-**v0.35.0 (2026-07-28)** — New feature (opt-in, no breaking):
-- **Playwright browser installation now opt-in** — prevents unexpected image-size increases when Playwright is a production dependency. Set `RAILPACK_NODE_PLAYWRIGHT_INSTALL=1` or `RAILPACK_PYTHON_PLAYWRIGHT_INSTALL=1` to install browsers. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.35.0]
-- mise updated to v2026.7.15.
-
-**v0.34.0 (2026-07-27)** — Breaking change for npm users:
-- **Node.js: npm projects now use `npm install` by default** — prevents builds from failing when `package-lock.json` is missing or out of sync. Set `RAILPACK_NODE_NPM_INSTALL="npm ci"` to opt into deterministic installs.
-- **Railpack recommends committing lockfiles** — npm and pnpm lockfiles should be committed to repo (see [dependency recommendations](https://railpack.com/architecture/recommendations)).
-- mise updated to v2026.7.14.
-
-**v0.33.0 (2026-07-23)**:
-- **SvelteKit: `@sveltejs/adapter-auto` auto-detected** — produces and runs Node server without manual adapter config.
-- **Apt Packages: spread operator (`...`)** — custom apt package lists can retain generated packages via `"buildAptPackages": ["...", "build-essential"]`. Omit `...` to replace entirely.
-- React Router SPA with `ssr: false` now correctly detected.
-- mise updated to v2026.7.11. musl-compatible binaries for Alpine.
-
-**v0.32.0 (2026-07-22)**:
-- **Next.js in Nx workspaces** — auto-detected. For multi-app: `RAILPACK_NX_APP=web railpack build .`.
-- **`--no-cache` CLI flag** — rebuild without cached layers while preserving package-manager cache mounts.
-- **`RAILPACK_VERSION` env var exposed** — runtime images expose the Railpack version that produced the image.
-- Warning when no package manager detected and npm selected by default.
-
-**v0.31.0 (2026-07-13)**:
-- **BuildKit cache import/export** — `--cache-from` and `--cache-to` via `railpack build`.
-- Docker CLI config credentials (`$DOCKER_CONFIG`) used for BuildKit private registry auth.
-- mise updated to v2026.7.5.
-
-**v0.30.0 (2026-06-22)**:
-- **Deno: `.deno-version` files** — version pinning via mise idiomatic files.
-- `RAILPACK_NODE_VERSION` precedence over `engines.node` fixed.
-
-**v0.29.0 (2026-06-18)**:
-- **Next.js static export auto-detected as SPA** — served via Caddy. Set `output: 'export'` in `next.config.ts`.
-- **Staticfile `index_fallback`** — SPA routing control.
-- Bun-only apps without deps no longer install Node.js.
+**v0.35.0 (2026-07-28)** — Playwright browser install opt-in. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.35.0]
+**v0.34.0 (2026-07-27)** — npm uses `npm install` by default (not `npm ci`). Set `RAILPACK_NODE_NPM_INSTALL="npm ci"` for deterministic builds. Commit lockfiles.
+**v0.33.0 (2026-07-23)** — SvelteKit auto-detected, Apt packages spread operator, musl Alpine binaries.
+**v0.32.0 (2026-07-22)** — Next.js in Nx workspaces, `--no-cache` flag, `RAILPACK_VERSION` env var.
+**v0.31.0 (2026-07-13)** — BuildKit cache import/export (`--cache-from`/`--cache-to`).
+**v0.30.0 (2026-06-22)** — Deno `.deno-version` files, `RAILPACK_NODE_VERSION` precedence fix.
+**v0.29.0 (2026-06-18)** — Next.js static export as SPA, Bun-only apps skip Node.js.
+**v0.28.0 (2026-06-17)** — Expo Web SPA detection, npm fetch retry count = 5.
 
 **v0.37.1 (2026-08-24)** — patch release:
 - **Cache disabling: `RAILPACK_DISABLE_CACHES` via `--env`** — no longer read from host process environment; must be passed explicitly via `--env`. Ensures cache mounts are deterministically stripped. Not applicable to CryptoDuels (Railway handles build env). [PR #696](https://github.com/railwayapp/railpack/pull/696)
@@ -297,6 +285,8 @@ Or as `railway.json`:
 | Railpack Node version (v0.36.0+) | Now defaults to `lts` (was `22.x`). Pin via `engines.node` in `package.json` or `.nvmrc` to keep a specific major version. |
 | Railpack pnpm lockfile detection (v0.36.0) | `pnpm-lock.yaml` auto-detected without extra config. Automatic for CryptoDuels monorepo. |
 | Railpack npm default (v0.34.0) | npm projects now use `npm install` by default. Set `RAILPACK_NODE_NPM_INSTALL="npm ci"` for deterministic builds. Commit lockfiles. |
+| Railpack pnpm via Mise (v0.38.0, BREAKING) | pnpm se instala via Mise, no Corepack. `devEngines` en package.json tiene precedencia sobre `engines` y `.nvmrc`. Verificar que no haya conflictos en la raiz del monorepo. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.38.0] |
+| Railpack devEngines precedence (v0.38.0) | Si `devEngines` existe en package.json, gana sobre todo lo demas (engines, .nvmrc, lockfiles). Ausente = sin efecto. CryptoDuels: verificar que la raiz no tenga `devEngines` contradictorio. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.38.0] |
 | Railpack Playwright opt-in (v0.35.0) | Playwright browser install es opt-in para evitar bloat. Set `RAILPACK_NODE_PLAYWRIGHT_INSTALL=1` si Playwright es dependency de produccion para E2E/Visual QA. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.35.0] |
 | RAILPACK_VERSION env var (v0.32.0+) | Runtime images expose the Railpack version that produced the image. Useful for debugging build differences. |
 | RAILPACK_BUILT_AT env var (v0.36.1+) | Exposes the build timestamp. Useful for cache busting or audit trails. |
@@ -454,9 +444,10 @@ railway domain add example.com    # Add custom domain (then set CNAME)
 | Volumes | `railway volume delete -v <ID>` | Delete a volume |
 | Volumes | `railway volume list` | List all volumes |
 | Volumes | `railway volume browse /` | Interactive TUI file browser |
-| Volumes | `railway volume files list /` | Non-interactive file listing |
+| Volumes (files) | `railway volume files list /` | Non-interactive file listing |
 | Volumes (files) | `railway volume files download` | Download file from volume |
 | Volumes (files) | `railway volume files upload` | Upload file to volume |
+| Postgres | `railway postgres` | Manage Postgres from CLI (Sep 2026). Create, connect, backup. [fuente: https://railway.com/changelog/2026-09-04-postgres-in-the-railway-cli] |
 | Networking | `railway domain` | Manage domains |
 | AI Agent | `railway agent` | Interactive Railway Agent session |
 | AI Agent (apr 2026+) | `railway agent -p "prompt"` | Single-shot natural-language query |
@@ -512,7 +503,26 @@ startCommand = "node apps/worker/dist/index.js --debug"
 
 ---
 
-## 9a. Platform Updates — agosto 2026
+## 9a. Platform Updates — septiembre 2026
+
+### Postgres en CLI (Sep 4 2026)
+
+- `railway postgres` — gestionar Postgres directamente desde CLI (crear, conectar, backups)
+- **CryptoDuels impact**: Si el worker migrara de Redis a Postgres para persistencia de estado de duels, esta CLI simplifica la operacion. Actualmente Redis via ioredis es suficiente para session/cache/matchmaking.
+- **Reference**: https://railway.com/changelog/2026-09-04-postgres-in-the-railway-cli
+
+### MySQL High Availability (Aug 28 2026)
+
+- MySQL ahora disponible con HA (junto a Redis HA y Postgres HA existentes)
+- Failover automatico via MySQL InnoDB Cluster + Router
+- **CryptoDuels impact**: Opcion alternativa a Postgres si se necesitara una relational DB en el futuro. Para el worker actual (Redis-backed), no aplica.
+- **Reference**: https://railway.com/changelog/2026-08-28-railway-plugin-for-grok-bot
+
+### Feature Flags nativos (Jul 10 2026)
+
+- Feature flags integrados en el dashboard de Railway — activar/desactivar features por environment sin redeploy
+- **CryptoDuels impact**: Alternativa a restarts manuales o rollback del worker para habilitar/deshabilitar features de juego. Por ejemplo: deshabilitar un juego nuevo sin redeploy, o habilitar matchmaking en un environment de staging antes de production. Reducir risk de deploy para cambios operacionales.
+- **Reference**: https://railway.com/changelog/2026-07-10-feature-flags
 
 ### IaC SDK replaces Config as Code (BREAKING — Dec 2026)
 
@@ -730,6 +740,8 @@ Tablas situacionales (debugging build/runtime/networking + lista de patrones a e
 | Log shipping | Railway sin log drain nativo. Deployar **Locomotive** (mismo proyecto que worker) o app-side via Sentry SDK |
 | IaC SDK migration | Config as Code sunsetting Dec 1 2026. Planear migration a IaC SDK. Ver Platform Updates §9a. |
 | Redis HA (ago 2026) | Railway ahora ofrece Redis HA (Sentinel + HAProxy) via Service → Database → Config → High Availability. Convertir service existente a cluster con failover automatico. Endpoint vars actualizadas automaticamente. Hardcoded connection strings requieren update manual. Ver §9a. |
+| Railpack devEngines (v0.38.0) | `devEngines` en package.json tiene precedencia sobre `engines` y `.nvmrc`. Si la raiz del monorepo tiene `devEngines.node` o `devEngines.pnpm`, esos valores ganan. Verificar que no haya conflictos. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.38.0] |
+| Railpack pnpm via Mise (v0.38.0) | pnpm se instala via Mise, no Corepack. No afecta el behavior del build pero puede cambiar la version de pnpm resuelta si hay pinning via Corepack que ya no aplica. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.38.0] |
 
 ---
 

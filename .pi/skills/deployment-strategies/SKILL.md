@@ -16,7 +16,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Deployment Strategies
 
-> Verificado: 2026-08-11. Actualizado: Hardhat 3.13.0 `--tolerance` para snapshot-check, hardhat-deploy ^2.0.23 (rocketh peer-only), rocketh-export `NoDeploymentsError`/`NoOutputPathError` → exit 1, Vercel Free Domain (ya en agosto). Frontend (Vercel Rolling Releases + Skew Protection + Instant Rollback) actualizado con CLI docs 2026-06-30.
+> Verificado: 2026-09-08. Hardhat 3.13.0 `--tolerance` para snapshot-check, hardhat-deploy ^2.0.23 (rocketh peer-only), rocketh-export `NoDeploymentsError`/`NoOutputPathError` → exit 1, Vercel Free Domain (ya en agosto). Frontend (Vercel Rolling Releases + Skew Protection + Instant Rollback) actualizado con CLI docs 2026-06-30.
+> Sep 2026: **Railway Feature Flags** — flags nativos en Railway (Jul 2026) como complemento ligero a blue-green manual para toggles del worker (matchmaking, operator wallet, anti-cheat). [fuente: https://railway.com/changelog/2026-07-10-feature-flags]
 > Aug 2026: **Vercel Free Domain** — nuevos planes Pro incluyen free domain por primer anio en 6 TLDs (changelog 2026-08-07). Relevante para estrategia de deploy si se despliega dominio propio en Pro sin costo adicional.
 
 > Reducir el riesgo de cada deploy. El deploy perfecto no existe — pero el rollback rapido si.
@@ -243,6 +244,28 @@ Si el nuevo worker falla, el flip es simplemente actualizar `WORKER_URL` de vuel
 **Limitacion Railway con volumenes:** cuando hay un volumen montado, Railway previene multiples deployments activos simultaneos — habra downtime breve. Para el worker sin estado persistente en volumen esto no aplica.
 
 **NEVER-PAUSE check pre-flip:** antes de redirigir trafico, verificar que el standby responde a `/health` Y que `/withdraw` endpoint es alcanzable (smoke test).
+
+#### Railway Feature Flags (Jul 2026, nativo)
+
+Railway ofrece feature flags nativos desde julio 2026 — una alternativa ligera a blue-green manual para toggles de comportamiento del worker sin necesidad de redeploy. [fuente: https://railway.com/changelog/2026-07-10-feature-flags]
+
+**Casos de uso en CryptoDuels worker:**
+- **Matchmaking:** activar/desactivar un game type sin redeploy (ej. desactivar Chess si hay bug en anti-cheat)
+- **Operator wallet:** togglear transiciones de wallet (ej. pausar operator tx sin matar el servicio)
+- **Rate limits:** ajustar limites de conexion WS por entorno sin restart
+- **Anti-cheat:** activar deteccion agresiva en Ring 1, relajar en Ring 0
+
+**Flujo recomendado (complementa blue-green, no lo reemplaza):**
+1. **Feature flag** = cambio de comportamiento SIN redeploy (toggle rapido, rollback instantaneo)
+2. **Blue-green** = cambio de version con redeploy (nueva logica, nuevo codigo)
+3. Usar flag para cambios operacionales; usar blue-green para cambios de codigo
+
+**Limitaciones:**
+- Flags controlan comportamiento del servicio, no versiones de codigo
+- No sustituyen blue-green para upgrades de worker con nueva logica
+- Flags no persisten entre reinicios del servicio (configurar defaults en env vars)
+
+> Cross-ref: `resilience-patterns` para graceful shutdown durante toggles, `concurrency-patterns` para toggles concurrentes
 
 ---
 
@@ -555,4 +578,4 @@ railway deploy --service worker --path apps/worker
 | Multi-sig Gnosis Safe para upgrades | `gnosis-safe-multisig` |
 | Rollback plan UI/UX | `redesign-skill` |
 
-> Verificado: 2026-08-11 — Fuentes: vercel.com/docs/rolling-releases (2026-06-30), vercel.com/docs/cli/rolling-release (2026-06-30), vercel.com/docs/instant-rollback (2026-07-07), vercel.com/docs/security/deployment-protection, vercel.com/changelog (2026-08-07), docs.railway.com/deployments, docs.railway.com/develop/healthchecks, docs.openzeppelin.com/contracts/5.x/api/proxy (v5.6.1), docs.skymavis.com/ronin/smart-contracts/reference/guidelines, github.com/NomicFoundation/hardhat/pull/8487 (hardhat 3.13.0), github.com/wighawag/rocketh (hardhat-deploy 2.0.23, rocketh-export)
+> Verificado: 2026-09-08 — Fuentes: vercel.com/docs/rolling-releases (2026-06-30), vercel.com/docs/cli/rolling-release (2026-06-30), vercel.com/docs/instant-rollback (2026-07-07), vercel.com/docs/security/deployment-protection, vercel.com/changelog (2026-08-07), docs.railway.com/deployments, docs.railway.com/develop/healthchecks, railway.com/changelog/2026-07-10-feature-flags, docs.openzeppelin.com/contracts/5.x/api/proxy (v5.6.1), docs.skymavis.com/ronin/smart-contracts/reference/guidelines, github.com/NomicFoundation/hardhat/pull/8487 (hardhat 3.13.0), github.com/wighawag/rocketh (hardhat-deploy 2.0.23, rocketh-export)

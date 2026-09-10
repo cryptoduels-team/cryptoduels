@@ -89,7 +89,7 @@ export default nextConfig;
 
 ## waypoint-jwt-validator.ts
 
-Backend JWT validation with **`jose`** (`createRemoteJWKSet` + `jwtVerify`). This is the implemented project pattern in `apps/worker/src/auth/waypoint.ts` — the worker uses `jose@^6.2.10`, NOT `jwks-rsa`/`jsonwebtoken` (do not install those; `jose` is already in `apps/worker/package.json`).
+Backend JWT validation with **`jose`** (`createRemoteJWKSet` + `jwtVerify`). This is the implemented project pattern in `apps/worker/src/auth/waypoint.ts` — the worker uses `jose@^6.2.10`, NOT `jwks-rsa`/`jsonwebtoken` (do not install those; `jose` is already in `apps/worker/package.json`). Latest `6.2.12` adds JWKS dedup and AES-GCM performance optimizations — no API breaks, beneficial for concurrent player authentication under load.
 
 ```ts
 // apps/worker/src/auth/waypoint.ts
@@ -145,7 +145,7 @@ export class WaypointValidator {
 }
 ```
 
-> **jose 6.2.10 (2026-08-21)** enforces explicit verification policies, rejects invalid duration inputs, requires verification key metadata in JWKS, and rejects empty protected headers / invalid JWE AAD members — stricter, not API-breaking ([release notes](https://github.com/panva/jose/releases/tag/v6.2.10)). The validator above already passes `issuer`, `audience` and `clockTolerance` explicitly, satisfying the new requirements. After any jose bump, re-run `apps/worker/src/auth/waypoint.test.ts` (it mocks `createRemoteJWKSet`/`jwtVerify`).
+> **jose 6.2.10 (2026-08-21)** enforces explicit verification policies, rejects invalid duration inputs, requires verification key metadata in JWKS, and rejects empty protected headers / invalid JWE AAD members — stricter, not API-breaking ([release notes](https://github.com/panva/jose/releases/tag/v6.2.10)). **jose 6.2.12 (2026-09-05)** adds performance optimizations: AES-GCM without copy, JWKS pending import dedup, single-signature JWS encoding, native encoding — all without API breaks ([release notes](https://github.com/panva/jose/releases/tag/v6.2.12)). The validator above already passes `issuer`, `audience` and `clockTolerance` explicitly, satisfying the new requirements. After any jose bump, re-run `apps/worker/src/auth/waypoint.test.ts` (it mocks `createRemoteJWKSet`/`jwtVerify`).
 
 ### Usage in Worker Auth Route
 
@@ -178,7 +178,7 @@ router.post('/auth/waypoint', async (req, res) => {
 });
 ```
 
-**Deps:** `"jose": "^6.2.10"` — already installed in `apps/worker`. No extra install needed.
+**Deps:** `"jose": "^6.2.10"` — already installed in `apps/worker`. Latest `6.2.12` recommended for JWKS dedup under concurrent load. No extra install needed.
 
 ---
 

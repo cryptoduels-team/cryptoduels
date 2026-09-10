@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-26 (refresh — Vitest 4.1.11 patch, Biome 2.5.10 patch, fast-check 4.9.0, Stryker 10.0.0, Playwright 1.62.1, jsdom 30)
+> Verificado: 2026-09-08 (refresh — Vitest 4.1.11 patch, Biome 2.5.12 latest, fast-check 4.9.0, Stryker 10.0.0, Playwright 1.62.1, jsdom 30)
 
 # Testing Patterns
 
@@ -532,6 +532,10 @@ Genera automaticamente miles de inputs aleatorios para verificar propiedades inv
 
 > **Cita verificada**: PBT detecta defects que tests example-based no cubren porque genera inputs en espacios de busqueda que humanos no consideran (boundary cases, edge inputs de BigInt).
 
+**Integracion con Biome (2026-09)**: Biome 2.5.12 corrige `noMisplacedAssertion` para `@fast-check/vitest` — `test.prop(...)(...)` ahora se trata con el mismo layout que `test.each`/`test.for` (PR #11492). Sin esta correccion, Biome marcaba `test.prop()` como misplaced assertion. CryptoDuels usa `^2.5.10` (pin del proyecto), que incluye este fix en versiones >= 2.5.12.
+
+> **Fuente**: [Biome 2.5.12](https://github.com/biomejs/biome/releases/tag/@biomejs/biome@2.5.12)
+
 **Cuando usar PBT**:
 
 | Contexto | Propiedad a verificar | Tool |
@@ -608,6 +612,7 @@ Biome es el linter/formatter de uso general para CryptoDuels, pero tiene reglas 
 | **`useTailwindShorthandClasses` (NEW v2.5.9)** | `w-4 h-4` → sugiere `size-4` | Concisión en tests de componentes |
 | **`noUnsafeTypeAssertion` (NEW v2.5.9)** | Type assertions `as Type` inseguras | Tests con `as unknown as` son anti-pattern |
 | **`useExpect` (NEW v2.5.8)** | Reconoce `expect.element()` en Vitest Browser Mode | Mejora detección de assertions |
+| **`noMisplacedAssertion` (FIX v2.5.12)** | `test.prop(...)(...)` de `@fast-check/vitest` — trata como `test.each`/`test.for` (PR #11492) | PBT con fast-check: Biome ya no marca `test.prop()` como assertion misplaced |
 
 ### Configuracion Biome para tests
 
@@ -645,7 +650,7 @@ npx @biomejs/biome check . --diagnostic-level=warn
 
 **Regla GGA para tests**: Biome `check` pasa OBLIGATORIAMENTE antes de cada commit de tests. Un test que no pasa Biome es un test que no se puede mergeear — sin excepciones. Esto es mas estricto que el codigo de produccion porque los tests son la documentacion ejecutable.
 
-> **2026 trend**: Biome 2.5+ tiene velocidad ~10x superior a ESLint+Prettier combinados, y es un solo binario. Para monorepo CryptoDuels, ejecutar Biome en el workspace root con `files.includes` apropiado es sufficiente — no necesita config por sub-package. **Fuentes**: [Biome 2.5.10](https://github.com/biomejs/biome/releases/tag/%40biomejs%2Fbiome%402.5.10) — test lint perf improvement #11441, LSP memory leak fix #11409 (patch). [Biome 2.5.9](https://github.com/biomejs/biome/releases/tag/@biomejs/biome@2.5.9) — `useNamedLayer` #11377, `useTailwindShorthandClasses` #10312, `noUnsafeTypeAssertion` #11221, `useExpect` Browser Mode #11333, CSS parser recovery #11321, Tailwind container variants #11343, `compilerOptions.paths` resolution #11367.
+> **2026 trend**: Biome 2.5+ tiene velocidad ~10x superior a ESLint+Prettier combinados, y es un solo binario. Para monorepo CryptoDuels, ejecutar Biome en el workspace root con `files.includes` apropiado es sufficiente — no necesita config por sub-package. **Fuentes**: [Biome 2.5.12](https://github.com/biomejs/biome/releases/tag/@biomejs/biome@2.5.12) — `noMisplacedAssertion` fix para `@fast-check/vitest` `test.prop()` #11492, `noFloatingPromises` cyclic modules fix #11555, formatter `declare` order fix #11518, nursery `useFlatMathMinMax` #11508, nursery `noThisOutsideOfClass` #11585. [Biome 2.5.10](https://github.com/biomejs/biome/releases/tag/%40biomejs%2Fbiome%402.5.10) — test lint perf improvement #11441, LSP memory leak fix #11409 (patch). [Biome 2.5.9](https://github.com/biomejs/biome/releases/tag/@biomejs/biome@2.5.9) — `useNamedLayer` #11377, `useTailwindShorthandClasses` #10312, `noUnsafeTypeAssertion` #11221, `useExpect` Browser Mode #11333, CSS parser recovery #11321, Tailwind container variants #11343, `compilerOptions.paths` resolution #11367.
 
 ## 14c. Tailwind 4.3.x — Updates & Deprecations
 
@@ -763,7 +768,7 @@ Para patrones especificos del worker (pool:forks, viem mocking, ioredis-mock), v
 - [Stryker Mutation Testing](https://stryker-mutator.io) — docs para vitest-runner, config, mutation score thresholds, diff-scoped (v10.0.0)
 - [fast-check](https://github.com/dubzzz/fast-check) — property-based testing, stateful testing, generators, vitest adapter (v4.9.0)
 - [Playwright Docs](https://playwright.dev) — ver skill `e2e-testing-patterns` y `playwright-best-practices` (v1.62.1: component testing stories, AbortSignal, WebP screenshots, isolated retries)
-- [Biome Docs](https://biomejs.dev) — linter/formatter, nursery rules, JS/TS speed (~10x ESLint+Prettier) (v2.5.10)
+- [Biome Docs](https://biomejs.dev) — linter/formatter, nursery rules, JS/TS speed (~10x ESLint+Prettier) (v2.5.12 latest, project pin ^2.5.10)
 - [jsdom](https://github.com/jsdom/jsdom) — DOM environment para Vitest (v30.0.1: Node >= 22.22.2 required)
 - [Imperialis — AI testing failures](https://imperialis.tech/) — 2026 studies on AI-assisted testing 70-95% failure rate at scale
 - [fwctecnologia — TDD guide 2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026) — 5-layer pyramid (contract + mutation)

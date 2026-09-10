@@ -16,7 +16,7 @@ CLI by Vercel Labs for AI-driven browser control. 100% native Rust daemon + dire
 no Node.js, no Playwright overhead. Binary ~7 MB (was 710 MB with Node.js/Playwright).
 ~93% less context than Playwright MCP.
 
-`npm view agent-browser version` → latest is `0.35.0` (2026-08-25).
+`npm view agent-browser version` → latest is `0.37.0` (2026-09-08).
 Changelog: https://github.com/vercel-labs/agent-browser/releases
 
 ## Instalación (Windows 11 + pnpm)
@@ -47,8 +47,9 @@ en `%APPDATA%\npm\` pero Git Bash puede no resolverlo. Si falla, usar
 CMD/PowerShell para el primer `agent-browser install`, luego funciona desde
 Git Bash.
 
-**Windows ARM64**: 0.27.3+ hace fallback al binario x64 automáticamente (no hay
-artifact ARM64 publicado).
+**Windows ARM64**: 0.35.1+ prefiere ejecutable ARM64 nativo cuando existe,
+con fallback a x64 vía emulación Windows → https://github.com/vercel-labs/agent-browser/releases/tag/v0.35.1
+(0.27.3+ ya hacía fallback a x64 cuando no había ARM64).
 
 **Upgrade**: `agent-browser upgrade` detecta el método de instalación y actualiza.
 
@@ -65,6 +66,7 @@ open → snapshot → interact → re-snapshot → interact → ...
 
 Refs (`@e1`, `@e2`...) se **invalidan** tras navegación o cambios del DOM.
 Siempre re-snapshot antes de usar refs nuevos.
+> **0.35.1+**: Snapshot diff resetea numeración por diff y invalida refs cross-navegación → https://github.com/vercel-labs/agent-browser/releases/tag/v0.35.1
 
 ```bash
 agent-browser open https://cryptoduels.gg
@@ -251,6 +253,53 @@ agent-browser clipboard copy      # Ctrl+C
 agent-browser clipboard paste     # Ctrl+V
 ```
 
+## Video Recording (0.37.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.37.0
+
+Grabación de video de mayor calidad para evidencias de agente o QA visual.
+
+```bash
+agent-browser record start                 # graba página activa a 30fps (default)
+agent-browser record start --fps 15        # custom frame rate (1-60)
+agent-browser record restart               # reinicia grabación en nueva toma
+agent-browser record stop                  # detiene y guarda (WebM por defecto)
+
+# El doctor reporta dependencias ffmpeg necesarias
+agent-browser doctor
+```
+
+Salida: WebM (default) y MP4 documentado. Usa `Page.startScreencast` para motion más suave
+y preserva wall-clock timing. Navegación durante grabación limpia refs stale, frame scope,
+y estado WebMCP igual que navegación normal.
+
+> **CryptoDuels QA**: útil para grabar sesiones de smoke test (landing → lobby → matchmaking → duelo)
+> como evidencia visual reproducible.
+
+## WebMCP (0.36.0+, experimental) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.36.0
+
+Descubre e invoca tools que la página actual expone vía WebMCP (Model Context Protocol sobre web).
+
+```bash
+# Habilitado por defecto para Chrome gestionado localmente
+agent-browser open https://cryptoduels.gg
+# Las respuestas de navegación anuncian WebMCP tools disponibles
+
+# Deshabilitar si no se necesita
+agent-browser open --no-webmcp https://cryptoduels.gg
+# O via env:
+AGENT_BROWSER_NO_WEBMCP=1 agent-browser open https://cryptoduels.gg
+```
+
+Características:
+- **Frame-aware tool selection**: selecciona tools por frame específico
+- **Detached results y cancellation**: resultados independientes del ciclo de vida de la página
+- **Opt-in MCP tool profile**: controla qué tools se exponen
+- **WebMCP availability output**: respuestas de navegación incluyen metadata de tools permitidos
+- **Generation skill**: ayuda a agentes a exponer workflows existentes como page tools validados
+
+> **CryptoDuels**: relevante para QA automatizado donde la página expone actions internas
+> (e.g. mock de wallet connection para tests). Deshabilitar con `--no-webmcp` si
+> genera ruido en el output.
+
 ## Tabs (0.26.0+ — IDs estables) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.26.0
 
 Tabs tienen IDs estables tipo `t1`, `t2`, `t3` que no cambian. También se pueden
@@ -268,6 +317,9 @@ agent-browser tab close docs               # cerrar por label
 
 > **IMPORTANTE**: IDs son strings con prefijo `t`. No se aceptan enteros puros
 > (`tab 2` da error). Labels nunca se auto-generan ni se reescriben.
+> **0.37.0+**: Nuevas pestañas (`tab new` o clicks en página) heredan headers, credentials,
+> user agent, locale, timezone, geolocation, offline mode, routes, color scheme e init scripts
+> de la sesión activa antes de la primera navegación → https://github.com/vercel-labs/agent-browser/releases/tag/v0.37.0
 
 ## Doctor (0.26.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.26.0
 
@@ -544,6 +596,8 @@ agent-browser diff snapshot --selector "#main" --compact
 | `AGENT_BROWSER_STREAM_QUALITY` | `20` | Calidad de codificación del stream (1-100, default = viewport quality 80). Reduce bandwidth sin perder frames (0.33.2+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.2 |
 | `AGENT_BROWSER_STREAM_MAX_WIDTH` | `-` | Ancho máximo del stream, default = viewport |
 | `AGENT_BROWSER_STREAM_MAX_HEIGHT` | `-` | Altura máxima del stream, default = viewport |
+| `AGENT_BROWSER_NO_WEBMCP` | `1` | Deshabilitar WebMCP (0.36.0+, experimental) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.36.0 |
+| `AGENT_BROWSER_CA_CERT` | `<path>` | CA cert PEM/DER para Chromium local (Linux, 0.35.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.35.0 |
 
 ## --pin-tab: Session-to-Tab Binding (0.34.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.34.0
 
@@ -598,6 +652,7 @@ agent-browser incluye features de seguridad para despliegues de agentes AI:
 > WebRTC (STUN, TURN, DNS) se deshabilitan para prevenir bypass de HTTP interception.
 > **0.32.0+**: Security hardening — domain allowlists bloquean WebRTC bypasses → https://github.com/vercel-labs/agent-browser/releases/tag/v0.32.0
 > **0.32.2+**: Eve extension actualizada a 0.25.1 (mejor interception coverage) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.32.2
+> **0.35.2+**: Dashboard origin validation hardening — DNS rebinding defense, form/header smuggling, cross-origin request protection, HTTPS allowlisting con token auth → https://github.com/vercel-labs/agent-browser/releases/tag/v0.35.2
 
 ## QA Patterns para CryptoDuels
 
@@ -627,10 +682,10 @@ agent-browser a11y https://cryptoduels.gg --iframes
 agent-browser a11y https://cryptoduels.gg --json > a11y-report.json
 ```
 
-## Playwright como Alternativa (1.62.0) → https://playwright.dev/docs/getting-started-mcp
-→ https://github.com/microsoft/playwright/releases/tag/v1.62.0
+## Playwright como Alternativa (1.63.0) → https://playwright.dev/docs/getting-started-mcp
+→ https://github.com/microsoft/playwright/releases/tag/v1.63.0
 
-Playwright 1.62.0 embute MCP server y `playwright-cli` como CLI nativa para coding agents.
+Playwright 1.63.0 embute MCP server y `playwright-cli` como CLI nativa para coding agents.
 
 ```bash
 # Playwright MCP (bundles con Playwright 1.62.0+)
@@ -651,6 +706,11 @@ playwright-cli install --skills           # instalar skills para Claude Code / C
 # AbortSignal (1.62.0) — cancelar operaciones y assertions → https://playwright.dev/docs/api/class-timeoutoptions#signal
 # WebP screenshots (1.62.0) — compresión lossless/lossy en screenshots → https://playwright.dev/docs/api/class-page#page-screenshot
 # Component testing stories (1.62.0) — mount stories por ID → https://playwright.dev/docs/test-components
+# Test locks (1.63.0) — tests con resource compartido se ejecutan secuencialmente → https://playwright.dev/docs/test-parallel#test-locks
+# frameLocator() cross-frame (1.63.0) — localizar en cualquier frame sin selector → https://playwright.dev/docs/api/class-page#page-frame-locator
+# locator.visible() (1.63.0) — reemplaza :visible CSS pseudo-class → https://playwright.dev/docs/api/class-locator#locator-visible
+# ariaSnapshotJSON() (1.63.0) — snapshot aria como JSON en vez de YAML → https://playwright.dev/docs/api/class-locator#locator-aria-snapshot-json
+# Perfetto reporter (1.63.0) — trace timeline para Perfetto UI → https://playwright.dev/docs/test-reporters#perfetto-reporter
 ```
 
 ## Anti-Patrones
@@ -701,6 +761,11 @@ playwright-cli install --skills           # instalar skills para Claude Code / C
 
 | Versión | Cambio clave |
 |---------|-------------|
+| 0.37.0+ | Video recording 30fps (`record start/restart`, `--fps 1-60`, WebM/MP4), WebMCP availability output, session setup inheritance for new tabs (headers, credentials, UA, locale, timezone, geolocation, routes, init scripts) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.37.0 |
+| 0.36.0+ | Experimental WebMCP support — discover/invoke page tools, frame-aware selection, opt-in tool profile, generation skill | https://github.com/vercel-labs/agent-browser/releases/tag/v0.36.0 |
+| 0.35.2+ | Dashboard origin validation hardening — DNS rebinding defense, form/header smuggling, cross-origin protection, HTTPS allowlisting + token auth | https://github.com/vercel-labs/agent-browser/releases/tag/v0.35.2 |
+| 0.35.1+ | Windows ARM64 native launcher fix (prefer ARM64, fallback x64 emulation), stream URL tracking, snapshot diff refs reset per diff | https://github.com/vercel-labs/agent-browser/releases/tag/v0.35.1 |
+| 0.35.0+ | Private proxy CA trust for locally launched Chromium on Linux (`--ca-cert <path>`) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.35.0 |
 | 0.34.0+ | Persistent session-to-tab binding for shared Chrome sessions (`--pin-tab`), parallel sessions stop tab hijacking, Remote Agent Browser provider guide (Vercel auth, disposable/stable sessions, custom VCR images), doctor Windows version detection fix | https://github.com/vercel-labs/agent-browser/releases/tag/v0.34.0 |
 | 0.33.2+ | Stream server improvements: input priority, per-client maxfps/pacing config, configurable stream quality (`AGENT_BROWSER_STREAM_QUALITY`, `AGENT_BROWSER_STREAM_MAX_WIDTH/HEIGHT`), latest-wins frame delivery, keyboard input fix over stream, click latency fix behind mouse movement | https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.2 |
 | 0.33.1+ | **Default idle timeout 1 hour** (`AGENT_BROWSER_IDLE_TIMEOUT_MS=0` to disable), tab recovery for Memory Saver-discarded tabs, a11y selector errors report clean CSS selector errors | https://github.com/vercel-labs/agent-browser/releases/tag/v0.33.1 |

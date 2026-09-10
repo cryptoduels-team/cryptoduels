@@ -321,9 +321,9 @@ query PlatformStats {
 
 Pagination: use `first` + `skip` or cursor-based (`where: { id_gt: $lastId }`). Default limit is 100 entities per collection. Never omit `first` in production queries.
 
-## 9b. Graph Node — v0.43 a v0.45 (2026)
+## 9b. Graph Node — v0.42 a v0.45 (2026)
 
-Graph Node v0.43–0.45 introduce mejoras relevantes para indexación Ronin:
+Graph Node v0.42–0.45 introduce mejoras relevantes para indexación Ronin:
 
 | Versión | Cambio | Impacto CryptoDuels |
 |---------|--------|---------------------|
@@ -331,9 +331,11 @@ Graph Node v0.43–0.45 introduce mejoras relevantes para indexación Ronin:
 | **v0.45.0** | Nueva host function `ethereum.decodeParams` (apiVersion 0.0.10) — decodifica calldata y eventos con types dynamic/tuple | Útil para eventos con arrays dinámicos o tuples que antes no se podían decodificar en AssemblyScript |
 | **v0.45.0** | Postponed attribute index creation ahora funcional | Crear índices en entidades existentes sin reindexar todo |
 | **v0.44.0** | Query subgraph logs via `_logs` field GraphQL; LogStore abstraction (File/Loki/Elasticsearch) | Consultar logs raw del subgraph directamente vía GraphQL |
+| **v0.44.0** | BREAKING: Elasticsearch CLI flags (`--elasticsearch-url`, `--elasticsearch-index`, etc.) REMOVIDOS | Usar sección `[log_store]` en `graph-node.toml` en su lugar |
 | **v0.43.0** | `skipDuplicates` para entidades immutable; RPC provider failover; per-chain RPC settings via TOML | Failover automático entre RPCs Ronin; configuración por-chain en TOML |
+| **v0.42.0** | `gnd` (Graph Node Dev) CLI experimental; SQL query interface (experimental); Amp-powered subgraphs (experimental) | `gnd` simplifica desarrollo local; SQL queries útiles para debugging de entidades |
 
-**Referencias:** [Graph Node v0.45.0 release](https://github.com/graphprotocol/graph-node/releases/tag/v0.45.0), [PR #6487](https://github.com/graphprotocol/graph-node/pull/6487), [PR #6649](https://github.com/graphprotocol/graph-node/pull/6649), [PR #6608](https://github.com/graphprotocol/graph-node/pull/6608), [PR #6548](https://github.com/graphprotocol/graph-node/pull/6548), [PR #6458](https://github.com/graphprotocol/graph-node/pull/6458).
+**Referencias:** [Graph Node v0.45.0 release](https://github.com/graphprotocol/graph-node/releases/tag/v0.45.0), [Graph Node v0.44.0 release](https://github.com/graphprotocol/graph-node/releases/tag/v0.44.0), [Graph Node v0.42.0 release](https://github.com/graphprotocol/graph-node/releases/tag/v0.42.0), [PR #6487](https://github.com/graphprotocol/graph-node/pull/6487), [PR #6649](https://github.com/graphprotocol/graph-node/pull/6649), [PR #6608](https://github.com/graphprotocol/graph-node/pull/6608), [PR #6548](https://github.com/graphprotocol/graph-node/pull/6548), [PR #6458](https://github.com/graphprotocol/graph-node/pull/6458).
 
 ## 10. Hosted Alternatives
 
@@ -346,7 +348,7 @@ Graph Node v0.43–0.45 introduce mejoras relevantes para indexación Ronin:
 | Goldsky Turbo | Streaming pipelines sub-segundo | **Sí** — mainnet confirmado (solo mainnet) | No | Pipelines de alta performance, no Edge RPC. [docs](https://docs.goldsky.com/chains/ronin) |
 | Goldsky Compose | Offchain-to-onchain framework | **No** — `mainnetSupported=false` para Ronin en [Goldsky Ronin page](https://docs.goldsky.com/chains/ronin) | N/A | Core product para write back to chain, tasks TypeScript, cron, wallets. Ronin no soportado aún. [docs](https://docs.goldsky.com/compose/introduction) |
 | SubQuery | Hosted + SQD Network (gratis) | **Sí** — mainnet + testnet confirmado | No | Open-source; SDK indexador; usado en proyectos Ronin existentes. [docs](https://academy.subquery.network) |
-| Envio HyperIndex | Hosted (Envio Cloud) | **Sí** — via RPC (HyperSync **NO** disponible para Ronin) | No | Ronin (chain ID 2020) ausente de [HyperSync supported networks](https://docs.envio.dev/docs/HyperSync/hypersync-supported-networks.md) — solo RPC. [V3 docs](https://docs.envio.dev/docs/HyperIndex/overview.md) |
+| Envio HyperIndex | Hosted (Envio Cloud) | **Sí** — via RPC (HyperSync **NO** disponible para Ronin) | No | Ronin (chain ID 2020) ausente de [HyperSync supported networks](https://docs.envio.dev/docs/HyperSync/hypersync-supported-networks.md) — solo RPC. V3.6+ recomendado para CryptoDuels. [V3 docs](https://docs.envio.dev/docs/HyperIndex/overview.md) |
 | Alchemy Subgraphs (ex-Satsuma) | Hosted (centralizado) | ? (verificar dashboard) | No | Absorbido por Alchemy 2024; mismo formato subgraph |
 | Subsquid (SQD) | Decentralized datalake | **Sí** — 200+ EVM via RPC; Ronin L2 (OP Stack) apto | No | TypeScript handlers; hasta 150k bloques/s históricos; ideal para analytics masivos. [docs](https://docs.subsquid.io) |
 | Self-hosted Graph Node | Docker, infraestructura propia | Cualquier EVM | No | Control total; overhead ops; puede aceptar `ronin` aunque no esté en supported networks |
@@ -384,6 +386,23 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 - Block time 10–30x más rápido → ~432k–864k bloques/día (antes 28.800). No rompe el subgraph, pero un `startBlock` defensivo tiene coste de backfill mucho mayor si se pone demasiado atrás.
 - `block.timestamp` (UNIX) sigue siendo confiable para aggregations temporales.
 
+## 10c. Envio HyperIndex — V3.6 a V3.10 (2026)
+
+Para CryptoDuels (single-chain Ronin), las versiones V3.6+ introducen mejoras significativas:
+
+| Versión | Cambio | Impacto CryptoDuels |
+|---------|--------|---------------------|
+| **v3.10.0** (2026-09-03) | ClickHouse storage backend reescrito en Rust (más rápido/estable); `bytes_type: uint8array` — Bytes como `uint8array`/Postgres `bytea` en vez de hex string | Si se usa ClickHouse como backend: rendimiento mejorado. `bytes_type: uint8array` afecta cómo se almacenan `Bytes` en el schema |
+| **v3.9.0** | Per-chain entities con PG partitions cuando `disable_default_cross_chain: true`; nullability con `@derivedFrom` soporta todas las combinaciones | Para CryptoDuels (single-chain): mejor rendimiento de queries con PG partitions. `@derivedFrom` más flexible |
+| **v3.8.0** | Atributo `@internal` — oculta entidades del GraphQL API (útil para estado interno del indexer); ClickHouse skipping indexes (bloom filters) | Entidades de estado interno (e.g., intermediate aggregation) no expuestas al API. Bloom filters mejoran queries en ClickHouse |
+| **v3.7.0** | Per-handler `fields` — type-safe field selection por handler (reemplaza `field_selection` global, ahora deprecated) | Seleccionar solo los campos necesarios por handler → menos memoria, más rendimiento |
+| **v3.6.0** | `disable_default_cross_chain: true` recomendado (default futuro V4); entidades per-chain con PK compuesto (id, chainId); entity ids ya NO necesitan prefijo `${event.chainId}_` | **Recomendado para CryptoDuels**: indexador single-chain Ronin, evita overhead cross-chain. PK compuesto simplifica queries |
+| **v3.6.1-subgraph** | Subgraph engine preview — ejecutar `subgraph.yaml` sin cambios en HyperIndex (~200x speed up) | **Alta relevancia**: migrar de Goldsky a HyperIndex sin reescribir handlers. Goldsky → Envio migration path |
+
+**CryptoDuels recomendación:** Para el Vault en Ronin mainnet, usar Envio V3.6+ con `disable_default_cross_chain: true`. Si ya tenés un `subgraph.yaml` funcional, V3.6.1-subgraph permite ejecutarlo directamente en HyperIndex con ~200x speed up. Los per-handler `fields` (v3.7.0) optimizan el uso de memoria en handlers de alto volumen.
+
+**Referencias:** [v3.10.0](https://github.com/enviodev/hyperindex/releases/tag/v3.10.0), [v3.9.0](https://github.com/enviodev/hyperindex/releases/tag/v3.9.0), [v3.8.0](https://github.com/enviodev/hyperindex/releases/tag/v3.8.0), [v3.7.0](https://github.com/enviodev/hyperindex/releases/tag/v3.7.0), [v3.6.0](https://github.com/enviodev/hyperindex/releases/tag/v3.6.0), [v3.6.1-subgraph](https://github.com/enviodev/hyperindex/releases/tag/v3.6.1-subgraph), [Migrate to V3](https://docs.envio.dev/docs/HyperIndex/migrate-to-v3), [V3 whats-new](https://docs.envio.dev/docs/HyperIndex/whats-new-in-v3).
+
 ## 11. Gotchas
 
 | Gotcha | Detail |
@@ -411,11 +430,17 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | Goldsky CLI Windows | En Windows: `npm install -g @goldskycom/cli` (no `curl | sh` en cmd/PS directo; usar WSL2 si se quiere el curl). Goldsky docs: `curl https://goldsky.com | sh` siempre para última versión. [docs](https://docs.goldsky.com/installation.md) |
 | Envio HyperIndex + Ronin via RPC | Ronin chain ID 2020 ausente de [HyperSync supported networks](https://docs.envio.dev/docs/HyperSync/hypersync-supported-networks.md) — solo RPC disponible. HyperSync requiere red con endpoint dedicado; Ronin no está en la lista. `pnpx envio init` scaffold automático. [docs](https://docs.envio.dev/docs/HyperIndex/overview.md) |
 | Envio HyperSync no disponible Ronin | HyperSync requiere red con endpoint Hypersync. Ronin no está en [supported networks](https://docs.envio.dev/docs/HyperSync/hypersync-supported-networks.md). |
+| Envio V3 — `dev` ya no resetea DB | Desde V3: `envio dev` ya no resetea la DB al iniciar. Usar `envio dev --restart` para reset completo. `envio start` es solo para producción. [Migrate to V3](https://docs.envio.dev/docs/HyperIndex/migrate-to-v3) |
+| Envio V3 — handler changes sin codegen auto | Desde V3: cambios en handler files ya NO disparan codegen automático. Ejecutar `envio codegen` manualmente después de cambios en handlers. |
+| Envio V3.6+ — `disable_default_cross_chain` | Para CryptoDuels (single-chain Ronin): usar `disable_default_cross_chain: true` en config. Será default en V4. Evita overhead cross-chain innecesario. [v3.6.0 release](https://github.com/enviodev/hyperindex/releases/tag/v3.6.0) |
 | Goldsky instant subgraphs (--from-abi) | Goldsky soporta instancias instantáneas con `goldsky subgraph deploy <name>/<version> --from-abi <ADDRESS>`. Genera subgraph.yaml + schema automáticamente. Ideal para prototipado rápido. [Goldsky low-code guide](https://docs.goldsky.com/subgraphs/guides/create-a-low-code-subgraph) |
 | Goldsky Mirror pipelines (`goldsky pipeline create`) | Mirror replica datos on-chain a sinks externos (Postgres, S3, etc.) en tiempo real. Deploy via `goldsky pipeline create <name>` (CLI interactiva) o `goldsky pipeline create <name> --definition-path <file>` (archivos complejos). Multi-source, multi-sink, SQL transforms. Ronin mainnet soportado. [docs](https://docs.goldsky.com/mirror/introduction) |
 | Goldsky Turbo pipelines | Turbo pipelines sub-second streaming data con transforms y sinks múltiples. Deploy con `goldsky turbo deploy <name> --chain ronin` o con archivo YAML config. Ronin mainnet soportado. [docs](https://docs.goldsky.com/turbo-pipelines/introduction) |
 | Goldsky Compose for Ronin | Compose NO soportado para Ronin (`mainnetSupported=false`, ver [Goldsky Ronin page](https://docs.goldsky.com/chains/ronin)). Goldsky Compose es un Core Product para offchain-to-onchain systems (TypeScript tasks, cron, wallets, on-chain tx). Ronin no soportado AÚN pero relevante como producto Goldsky. Install Compose extension: `goldsky compose install`. [docs](https://docs.goldsky.com/compose/introduction) |
 | Goldsky login headless/CI | En headless o remoto, usar `goldsky login --token <API_KEY>` (API key desde [Project Settings](https://app.goldsky.com/dashboard/settings)). `goldsky login --no-browser` para imprimir URL. [docs](https://docs.goldsky.com/chains/ronin) |
+| SubQuery v3.0 — componentes reubicados | SubQuery v3.0 reubicó componentes a `subql-core`. Si usás SubQuery, actualizar `tsconfig.json` con paths actualizados. [FAQ](https://github.com/subquery/documentation/blob/master/docs/indexer/miscellaneous/faq.md) |
+| Graph Node Elasticsearch CLI flags eliminados | Desde v0.44.0: `--elasticsearch-url`, `--elasticsearch-index`, etc. ELIMINADOS. Usar sección `[log_store]` en `graph-node.toml`. [v0.44.0 release](https://github.com/graphprotocol/graph-node/releases/tag/v0.44.0) |
+| Graph Node v0.42 gnd CLI | `gnd` (Graph Node Dev) es CLI experimental — no usar en producción. SQL query interface también experimental. [v0.42.0 release](https://github.com/graphprotocol/graph-node/releases/tag/v0.42.0) |
 
 ## 12. Anti-Patterns
 
@@ -434,7 +459,9 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | Using The Graph for Ronin | The Graph no soporta Ronin (ausente de supported networks). Usar Goldsky, Envio, SubQuery, o self-hosted Graph Node. |
 | Assuming Envio HyperSync for Ronin | HyperSync no disponible para Ronin aún; solo RPC. [HyperSync supported networks](https://docs.envio.dev/docs/HyperSync/hypersync-supported-networks.md) |
 | Version pinning Goldsky CLI | Goldsky docs recomiendan `curl https://goldsky.com | sh` siempre para actualizar. Evitar `npm install -g @goldskycom/cli@VERSION`. [install docs](https://docs.goldsky.com/installation.md) |
-| Using Envio HyperIndex V2 patterns | V3 shipped mayo 2026. No más Loaders → Preload Optimization. No más CommonJS → ESM + top-level await. [Migrate to V3](https://docs.envio.dev/docs/HyperIndex/migrate-to-v3.md) |
+| Using Envio HyperIndex V2 patterns | V3 shipped mayo 2026. **Breaking changes**: `dev` ya no resetea DB (usar `--restart`); `start` solo producción; handler file changes ya no disparan codegen automático; no más `handlerWithLoader` → `indexer.onEvent` + `context.isPreload`; CommonJS → ESM + top-level await. [Migrate to V3](https://docs.envio.dev/docs/HyperIndex/migrate-to-v3.md) |
+| Using Envio `field_selection` global | Desde v3.7.0: usar per-handler `fields` (type-safe field selection por handler). `field_selection` global está deprecated. [v3.7.0 release](https://github.com/enviodev/hyperindex/releases/tag/v3.7.0) |
+| Omitting `disable_default_cross_chain` | Desde v3.6.0: recomendado para indexers single-chain (como CryptoDuels en Ronin). Será default en V4. Evita overhead cross-chain innecesario. [v3.6.0 release](https://github.com/enviodev/hyperindex/releases/tag/v3.6.0) |
 
 ## 13. Reference Map
 
@@ -460,6 +487,16 @@ Ronin **completó** la migración a Ethereum L2 (OP Stack + Conduit + Boundless 
 | Envio HyperIndex overview | https://docs.envio.dev/docs/HyperIndex/overview.md |
 | Envio HyperSync supported networks (Ronin no incluido) | https://docs.envio.dev/docs/HyperSync/hypersync-supported-networks.md |
 | Envio V3 migration | https://docs.envio.dev/docs/HyperIndex/migrate-to-v3.md |
+| Envio V3 whats-new | https://docs.envio.dev/docs/HyperIndex/whats-new-in-v3 |
+| Envio v3.6.0 release (disable_default_cross_chain) | https://github.com/enviodev/hyperindex/releases/tag/v3.6.0 |
+| Envio v3.6.1-subgraph (subgraph engine preview) | https://github.com/enviodev/hyperindex/releases/tag/v3.6.1-subgraph |
+| Envio v3.7.0 release (per-handler fields) | https://github.com/enviodev/hyperindex/releases/tag/v3.7.0 |
+| Envio v3.8.0 release (@internal, ClickHouse bloom) | https://github.com/enviodev/hyperindex/releases/tag/v3.8.0 |
+| Envio v3.9.0 release (PG partitions, @derivedFrom) | https://github.com/enviodev/hyperindex/releases/tag/v3.9.0 |
+| Envio v3.10.0 release (ClickHouse Rust, bytes_type) | https://github.com/enviodev/hyperindex/releases/tag/v3.10.0 |
+| Graph Node v0.42.0 release (gnd, SQL interface) | https://github.com/graphprotocol/graph-node/releases/tag/v0.42.0 |
+| Graph Node v0.44.0 release (Elasticsearch flags removed) | https://github.com/graphprotocol/graph-node/releases/tag/v0.44.0 |
+| SubQuery v3.0 FAQ (tsconfig paths) | https://github.com/subquery/documentation/blob/master/docs/indexer/miscellaneous/faq.md |
 | SubQuery Ronin | https://thechaindata.com/indexer/2020 |
 | SubQuery documentation | https://academy.subquery.network |
 | Subsquid SDK docs | https://docs.subsquid.io |

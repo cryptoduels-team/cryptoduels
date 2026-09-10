@@ -6,7 +6,7 @@ Reference for `defi-security` skill. Tool setup, commands, and pre-audit packagi
 
 | Tool | Tipo | Velocidad | Cobertura | Ideal Para |
 |------|------|-----------|-----------|------------|
-| **Slither 0.11.5** | Static analysis | Segundos | Amplia, superficial | CI pipeline, primer filtro |
+| **Slither 0.11.6** | Static analysis | Segundos | Amplia, superficial | CI pipeline, primer filtro |
 | **Mythril** | Symbolic execution | Minutos-horas | Profunda, path-sensitive | Bugs logicos complejos |
 | **Medusa** | Parallel fuzzing | Muy rapido | Invariantes + coverage-guided | Campañas nightly profundas; supera Echidna en escala |
 | **Echidna 2.3.3** | Property fuzzing | Minutos-horas | Invariantes custom | Invariantes targeted con alta customizacion; Foundry reproducers auto; excludeViewPure; dynamic args symbolic |
@@ -285,11 +285,36 @@ function echidna_solvency() public view returns (bool) {
 }
 ```
 
-### Dynamic Args en Symbolic Mode
+### RPC Retries con Exponential Backoff
 
-Echidna 2.3.3 concretiza dynamic args (`bytes`, `string`, dynamic arrays) hasta 128 elementos en symbolic mode — expande coverage en funciones que aceptan arrays calldata.
+Echidna 2.3.3 reintenta automaticamente fallos RPC transitorios con exponential backoff y cooldown compartido entre workers. **Critico para CryptoDuels**: Ronin RPC puede tener rate limits transitorios — fuzzing on-chain ya no aborta por un solo timeout.
 
-> **Sources**: [Echidna v2.3.3 release](https://github.com/crytic/echidna/releases/tag/v2.3.3) · [hevm 0.58.0](https://github.com/argotorg/hevm/) · [Echidna PR #1550](https://github.com/crytic/echidna/pull/1550) · [Echidna PR #1552](https://github.com/crytic/echidna/pull/1552)
+```yaml
+# echidna.yaml — RPC retries activados por defecto en 2.3.3+
+testMode: assertion
+testLimit: 100000
+rpcRetryAttempts: 5        # default; exponential backoff
+rpcCooldownMs: 1000        # shared between workers
+```
+
+### `assertApproxEqAbs` / `assertApproxEqRel` Cheatcodes
+
+Echidna 2.3.3 soporta comparaciones aproximadas para invariantes de precision (utiles para fee rounding, share price calculations):
+
+```solidity
+function echidna_fee_bounded(uint8 tierId) public view returns (bool) {
+    uint256 expectedFee = pot[tierId] * feeBps[tierId] / 10000;
+    uint256 actualFee = vault.lastFee();
+    // Tolerancia de 1 USDC (1e6) para rounding
+    return assertApproxEqAbs(expectedFee, actualFee, 1e6);
+}
+```
+
+### Breaking Changes Echidna 2.3.0 (pre-2.3.3)
+
+Echidna 2.3.0 eliminó herramientas legacy: **Etheno**, `estimateGas`, `symExecConcolic`. **CryptoDuels impact**: NULO — no usa Etheno. Cheatcode `difficulty` deprecado → usar `prevrandao`.
+
+> **Sources**: [Echidna v2.3.3 release](https://github.com/crytic/echidna/releases/tag/v2.3.3) · [hevm 0.58.0](https://github.com/argotorg/hevm/) · [Echidna PR #1550](https://github.com/crytic/echidna/pull/1550) · [Echidna PR #1552](https://github.com/crytic/echidna/pull/1552) · [Echidna v2.3.0 release](https://github.com/crytic/echidna/releases/tag/v2.3.0)
 
 ## Foundry Fuzz Testing (Alternativa)
 

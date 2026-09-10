@@ -21,7 +21,19 @@ RAG, vector store, embedding, retrieval, semantic search, engram, code-review-gr
 ## Description
 Security audit and hardening guide for Retrieval-Augmented Generation (RAG) pipelines, vector stores, and MCP-integrated AI tool use in CryptoDuels. Covers OWASP GenAI LLM Top 10:2026, MCP transport security, vector injection, prompt injection, data poisoning, and agent-level defense-in-depth.
 
-## OWASP GenAI LLM Top 10:2026 — RAG Mapeo
+## OWASP GenAI LLM Top 10 — RAG Mapeo
+
+> **Edición vigente**: OWASP GenAI LLM Top 10:2026 (publicada 2026-08-03).
+> https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/
+>
+> La tabla siguiente usa identificadores `:2025` porque las URLs individuales de riesgos
+> del sitio OWASP siguen la estructura 2025. Los nombres individuales de riesgos 2026
+> se verificarán cuando OWASP publique las páginas individuales de la edición 2026.
+> Mapeo RAG y severidades son vigentes independientemente del identificador del riesgo.
+>
+> **Companion**: OWASP Agent Control Standard (ACS), publicado 2026-09-01.
+> https://genai.owasp.org/resource/agent-control-standard-acs/
+> Aplicable a agentes que ejecutan acciones vía MCP/RAG en CryptoDuels.
 
 | # | Riesgo | Mapeo RAG | Severidad CryptoDuels |
 |---|--------|-----------|----------------------|
@@ -37,8 +49,9 @@ Security audit and hardening guide for Retrieval-Augmented Generation (RAG) pipe
 | 10 | LLM10:2025 Unbounded Consumption | Token overflow via oversized retrieved context | MEDIUM |
 
 Fuentes:
-- https://genai.owasp.org/llm-top-10/
-- https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/
+- https://genai.owasp.org/llm-top-10/ (edición 2025, URLs individuales de riesgos)
+- https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/ (edición 2026, PDF/imagen con rankings actualizados)
+- https://genai.owasp.org/resource/agent-control-standard-acs/ (ACS companion, Sept 2026)
 - https://github.com/genai-security-project
 
 ## RAG Pipeline Security
@@ -308,56 +321,22 @@ CryptoDuels usa 2 MCP servers que integran RAG/contexto:
 - No ejecutar MCP servers de fuentes no verificadas
 - Fuente: [MCP Security — Local MCP Server Compromise](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)
 
+## MCP Tasks Extension — Attack Surface
+
+G41-G46, con mitigacion y fuentes, viven en [`references/agent-surface.md`](references/agent-surface.md).
+
 ## Checklist de Seguridad RAG
 
-| # | Regla | Verificable | Auto | Manual |
-|---|-------|-------------|------|--------|
-| G1 | Sanitizar input antes de embedding | ✅ | | |
-| G2 | Clasificar datos por sensibilidad | ✅ | | |
-| G3 | Validar fuente de datos | ✅ | | |
-| G4 | Chunking con metadata de acceso | ✅ | | |
-| G5 | Verificar integridad del modelo | ✅ | | |
-| G6 | Proteger contra embedding inversion | ✅ | | |
-| G7 | Separación lógica multi-tenant | ✅ | | |
-| G8 | Logging de retrieval | ✅ | | |
-| G9 | Anti-poisoning vector store | ✅ | | |
-| G10 | RAG Triad validation | ✅ | | |
-| G11 | Segregar contenido externo | ✅ | | |
-| G12 | Rate limiting queries vectoriales | ✅ | | |
-| G13 | No incluir secrets en system prompt | ✅ | | |
-| G14 | Guardrails externos al LLM | ✅ | | |
-| G15 | No delegar security controls al LLM | ✅ | | |
-| G16 | Constrain model behavior | ✅ | | |
-| G17 | Validar output format | ✅ | | |
-| G18 | Zero-trust en LLM output | ✅ | | |
-| G19 | Context-aware output encoding | ✅ | | |
-| G20 | CSP nonce-based para LLM content | ✅ | | |
-| G21 | Detectar y redactar PII | ✅ | | |
-| G22 | No embeddingar datos on-chain sensibles | ✅ | | |
-| G23 | Classificar datos del codebase | ✅ | | |
-| G24 | No exponer system prompt | ✅ | | |
-| G25 | Permission-aware retrieval | ✅ | | |
-| G26 | Least privilege MCP tools | ✅ | | |
-| G27 | Rate limiting LLM calls | ✅ | | |
-| G28 | Token budget por query | ✅ | | |
-| G29 | Verificar output antes de execution | ✅ | | |
-| G30 | Human-in-the-loop high-risk | ✅ | | |
-| G31 | Verificar supply chain modelos | ✅ | | |
-| G32 | State Handle security | ✅ | | |
-| G33 | Token Passthrough prevention | ✅ | | |
-| G34 | SSRF Prevention | ✅ | | |
-| G35 | OAuth URL Validation | ✅ | | |
-| G36 | stdio Transport Security | ✅ | | |
-| G37 | Confused Deputy prevention | ✅ | | |
-| G38 | Mix-Up Attack prevention | ✅ | | |
-| G39 | Scope Minimization | ✅ | | |
-| G40 | Local MCP Server Compromise | ✅ | | |
+Las 46 reglas verificables (G1-G46) con su columna Auto/Manual viven en [`references/security-checklist.md`](references/security-checklist.md).
 
 ## References
 
 ### OWASP GenAI LLM Top 10
 - [OWASP GenAI Security Project](https://genai.owasp.org/)
-- [LLM Top 10 for 2025](https://genai.owasp.org/llm-top-10/)
+- [LLM Top 10 for 2025](https://genai.owasp.org/llm-top-10/) (URLs individuales de riesgos)
+- [LLM Top 10 for 2026](https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/) (edición vigente, PDF)
+- [Agent Control Standard (ACS)](https://genai.owasp.org/resource/agent-control-standard-acs/) (companion, Sept 2026)
+- [GenAI Security Industry Framework Crosswalk](https://genai.owasp.org/resource/genai-security-industry-framework-crosswalk/) (Sept 2026)
 - [LLM01:2025 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)
 - [LLM02:2025 Sensitive Information Disclosure](https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/)
 - [LLM03:2025 Supply Chain](https://genai.owasp.org/llmrisk/llm032025-supply-chain/)
@@ -374,6 +353,8 @@ CryptoDuels usa 2 MCP servers que integran RAG/contexto:
 
 ### MCP Security
 - [MCP Security Best Practices](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)
+- [MCP Tasks Extension](https://modelcontextprotocol.io/extensions/tasks/overview) (async tasks, polling, cancellation)
+- [MCP Tasks Specification](https://github.com/modelcontextprotocol/ext-tasks) (ext-tasks repo)
 - [MCP Authorization Specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/index)
 - [MCP Authorization Security Considerations](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations.md)
 - [RFC 9068: OAuth 2.0 Security Best Current Practice](https://www.rfc-editor.org/rfc/rfc9068.html)
@@ -390,4 +371,4 @@ CryptoDuels usa 2 MCP servers que integran RAG/contexto:
 
 ---
 
-Last updated: 2026-08-26
+Last updated: 2026-09-08
