@@ -89,8 +89,25 @@ if [ -n "$SOL_FILES" ]; then
 fi
 
 # ======== GGA START ========
-# Gentleman Guardian Angel - Code Review
-if ! gga run; then
+# Gentleman Guardian Angel — AI code review of the staged diff, executed through
+# the provider CLI named in `.gga` (PROVIDER="<cli>[:model]", today
+# "opencode:..."). OpenCode was removed from this toolchain on 2026-09-09, which
+# left the configured provider unavailable and made this step block every
+# commit. A missing third-party CLI must never freeze the repository, so GGA runs
+# only when its provider CLI is actually installed; otherwise it skips with an
+# actionable warning.
+GGA_PROVIDER_CLI=""
+if [ -f .gga ]; then
+  GGA_PROVIDER_CLI=$(sed -n 's/^PROVIDER="\{0,1\}\([a-z][a-z0-9]*\).*/\1/p' .gga | head -n 1)
+fi
+if ! command -v gga >/dev/null 2>&1; then
+  echo "GGA not installed — skipping AI review." >&2
+elif [ -z "$GGA_PROVIDER_CLI" ]; then
+  echo "GGA skipped: no PROVIDER could be read from .gga." >&2
+elif ! command -v "$GGA_PROVIDER_CLI" >/dev/null 2>&1; then
+  echo "GGA skipped: provider CLI '$GGA_PROVIDER_CLI' (.gga -> PROVIDER) is not installed." >&2
+  echo "  Point .gga at an available provider (codex, gemini) or review through the gentle-ai pipeline." >&2
+elif ! gga run; then
   echo "GGA review blocked the commit. Fix findings before committing."
   exit 1
 fi
