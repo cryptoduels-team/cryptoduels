@@ -3,8 +3,8 @@
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 #
 # Metadatos de la skill (antes en un fichero que se llamaba rules.yaml sin serlo):
-#   versions.latest: 4.19.1 | versions.skill_current: 4.19.1 | versions.react_latest: 0.3.1
-#   versions.verified: 2026-08-31
+#   versions.latest: 4.21.0 | versions.skill_current: 4.21.0 | versions.react_latest: 0.3.1
+#   versions.verified: 2026-09-07
 #   sources.releases: https://github.com/shadcn/ui/releases
 #   sources.source: https://github.com/shadcn/ui
 #   sources.docs: https://ui.shadcn.com

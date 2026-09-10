@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-07-28 (pino v10.3.1 GA; Node 22+ native TS; AsyncLocalStorage overhead <2%; worker thread auto-detection via `process.threadName` — mejora observabilidad Railway cuando multiplos transports comparten worker; worker custom logger 4 niveles; OTel semconv ATTR_* estable)
+> Verificado: 2026-09-08 (pino v10.3.1 GA; Node 22+ native TS; AsyncLocalStorage overhead <2%; worker thread auto-detection via `process.threadName` — mejora observabilidad Railway cuando multiplos transports comparten worker; worker custom logger 4 niveles; OTel semconv ATTR_* estable)
 
 # Logging Best Practices
 

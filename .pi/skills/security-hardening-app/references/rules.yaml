@@ -83,15 +83,15 @@ rules:
   - id: security-hardening-app/config/zod-4-prototype-pollution
     type: config
     target: package.json
-    expect: "zod@>=4.4"
-    description: "Zod >= 4.4.0 obligatorio: prototype pollution fix en catchall paths (__proto__ keys) + CVE-2026-6991 CUID SQLi."
+    expect: "zod@>=4.5"
+    description: "Zod >= 4.5.0 obligatorio: __proto__ SIEMPRE eliminado en object/record parsers + JSON Schema error formatting. 4.4 era parcial (solo catchall). CVE-2026-6991 CUID SQLi patched en 4.4."
     severity: error
 
   - id: security-hardening-app/config/zod-4-cuid-sqli
     type: config
     target: package.json
-    expect: "zod@>=4.4"
-    description: "Zod >= 4.4.0 obligatorio: CVE-2026-6991 CUID handler SQL injection (CWE-74). Patched en 4.4."
+    expect: "zod@>=4.5"
+    description: "Zod >= 4.5.0 obligatorio: CVE-2026-6991 CUID handler SQL injection (CWE-74) patched en 4.4. __proto__ full hardening en 4.5."
     severity: error
 
   - id: security-hardening-app/config/env-validation

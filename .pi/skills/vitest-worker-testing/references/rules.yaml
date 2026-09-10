@@ -128,3 +128,10 @@ rules:
     expect: "@biomejs/biome"
     description: "Biome (monorepo root devDependency) — noForEach is OFF by policy (biome.json complexity.noForEach: off); prefer for...of or map for explicit iteration"
     severity: warn
+
+  - id: vitest-worker-testing/stryker-dep-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "@stryker-mutator/core@^10.0.0"
+    description: Stryker MUST be ^10.0.0 (requires Node >=22, supports Babel 8, mutant filtering, TS 7 experimental)
+    severity: warn

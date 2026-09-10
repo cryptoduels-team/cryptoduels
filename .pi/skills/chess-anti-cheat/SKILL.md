@@ -7,7 +7,7 @@ auto_invoke:
   - "Use when relevant: Chess cheating detection and prevention for CryptoDuels — engine detection, timing analysis, Stockfish post-game, multi-game flagging, false positive management"
 ---
 
-> Verificado: 2026-08-26. chess.js ^1.4.0 vigente (chess.ts abandonado). Stockfish 18 (SFNNv10, +46 Elo). Deltas: SFNNv10 Threat Inputs impacto en thresholds recalibrados; detección de browser extensions con Stockfish WASM embebido (Chess.com Jun 2026); ML+engine híbrido como nuevo estándar académico (springer, 2025); stream-safe cheating. Status pre-MVP (Phase 1 implementada), anti-cheat-engine + engine-metrics concretos, multi-game score in-memory Map, keccak256 replay hash, config env vars, Lichess FP rate 1-2%, NEVER auto-ban, Chess.com 2026 stats. **Refresh 2026-08-26**: breaking changes v1.0.0 documentados, 6 features nuevas anti-cheat añadidas (Zobrist hash, null moves, attackers/attacks, skipValidation, setTurn, PGN parser Peggy). react-chessboard 5.12.1 vigente.
+> Verificado: 2026-09-08. chess.js ^1.4.0 vigente (chess.ts abandonado). Stockfish 19 (SFNNv16, +44 Elo vs SF18, publicado 2026-09-05). Deltas SF19: validación estricta de FEN/UCI (engine termina con `info string CRITICAL ERROR`), binarios universales auto-detectan CPU features (sin selección manual), builds WASM oficiales elevan threat model de browser extensions, shared memory renovado para análisis batch, red secundaria retirada. Deltas anteriores: detección de browser extensions con Stockfish WASM embebido (Chess.com Jun 2026); ML+engine híbrido como nuevo estándar académico (springer, 2025); stream-safe cheating. Status pre-MVP (Phase 1 implementada), anti-cheat-engine + engine-metrics concretos, multi-game score in-memory Map, keccak256 replay hash, config env vars, Lichess FP rate 1-2%, NEVER auto-ban, Chess.com 2026 stats. **Refresh 2026-08-26**: breaking changes v1.0.0 documentados, 6 features nuevas anti-cheat añadidas (Zobrist hash, null moves, attackers/attacks, skipValidation, setTurn, PGN parser Peggy). react-chessboard 5.12.1 vigente.
 
 # Chess Anti-Cheat — CryptoDuels
 
@@ -38,12 +38,14 @@ auto_invoke:
 - **`setTurn(color)`** (v1.4.0) — util para replay analysis: manipular el board para analizar "what-if" positions (qué hubiera pasado si el jugador había hecho otro movimiento). Posible feature future para engine analysis counterfactual. ([commit 33b19b3](https://github.com/jhlywa/chess.js/commit/33b19b3db0c1a3c20d6cfc91d72b9129f6a02e9a))
 - **Grammar-based PGN parser (Peggy)** (v1.3.0) — mejora parsing de PGN antiguo/no estandar, relevante para replays. Si un replay PGN viene con formato no estandar (ej. notación algebraica con símbolos especiales), el nuevo parser lo maneja sin crash. ([release notes v1.3.0](https://github.com/jhlywa/chess.js/releases/tag/v1.3.0))
 
-### Stockfish 18 (SFNNv10, ene 2026) — engine de análisis post-game
-- +46 Elo vs SF17 en CCRL 40/15. **SFNNv10 con `Threat Inputs`** → NNUE improvements para evaluaciones tácticas más precisas ([ stockfishchess.org, ene 2026](https://stockfishchess.org/blog/2026/stockfish-18/)).
-- Impacto en anti-cheat: los thresholds de engineMatchPercent deben **recalibrarse** al migrar de SF17 a SF18. Un humano de 1800 Elo que sacaba ACPL ~40 contra SF17 sacará ~50-55 contra SF18 debido a la mayor precisión en evaluación táctica. La corrección history también está mejorada.
-- `Correction History` → ajuste dinámico durante search, menos falsos positivos en finales tablistas.
-- **Shared Memory**: varios procesos comparten pesos NN — útil para workers de análisis batch.
-- **IMPORTANTE**: si migrás de SF17 a SF18, recalibrar thresholds. **No actualizar versión sin remedir baseline humano primero.**
+### Stockfish 19 (SFNNv16, sep 2026) — engine de análisis post-game
+- +44 Elo vs SF18 en CCRL 40/15. **SFNNv16** reemplaza SFNNv10: elimina features redundantes de amenazas, añade features de pawn-pair. La red secundaria (de SF16.1) se retira ([stockfishchess.org, sep 2026](https://stockfishchess.org/blog/2026/stockfish-19/)).
+- **BREAKING: Validación estricta de posiciones** — SF19 emite `info string CRITICAL ERROR` y **termina** ante FEN/UCI inválidos. Impacto en CryptoDuels: `EngineAdapter.analyzePosition()` en `anti-cheat-engine.ts` debe validar FEN antes de enviar al engine. Un FEN malformado que SF18 aceptaba silenciosamente ahora crashea el proceso Stockfish. Implementar `game.validateFen(fen)` (retorna `{ ok, error? }` en chess.js v1.0.0+) antes de cada llamada al engine.
+- **Binarios universales** — auto-detectan features de CPU (AVX2, AVX-512) sin selección manual. Simplifica deployment: un solo binario para todos los workers.
+- **Builds WASM oficiales de SF19** — las browser extensions que embeben Stockfish WASM ahora corren a nivel SF19, no SF16/17. **El threat model de cheating via extension se agrava**: el engine que el cheater puede embeber es significativamente más fuerte que el que usábamos como baseline para SF18.
+- `QAT (Quantization-Aware Training)` — entrenado con cientos de miles de millones de posiciones, rescoring con red Leela fuerte.
+- **Shared Memory renovado** en Linux/macOS/BSD — mejora análisis batch con múltiples procesos Stockfish. Workers concurrentes pueden compartir pesos NN.
+- **IMPORTANTE**: recalibrar thresholds de ACPL contra SF19 antes de desplegar. Los brackets "sospechoso"/"casi imposible" suben porque SF19 evalúa más posiciones como óptimas. **No actualizar versión sin remedir baseline humano primero.**
 - Worker Node.js: correr Stockfish nativo via `child_process` (más rápido que WASM, menor superficie).
 
 ---
@@ -51,7 +53,7 @@ auto_invoke:
 ## Threat Model
 
 ### Engine Assistance (Threat #1)
-- **Browser extension con Stockfish WASM embebido** — MUY ALTO, cada vez más común (Jun 2026, Chess.com detectó patrón). La extensión incrusta Stockfish via WebAssembly en el page context, intercepta posiciones via DOM mutation observer sobre el board, ejecuta auto-moves a través de eventos de teclado/mouse sintéticos, y ofusca `console.*` + usa WebSocket remoto cifrado para comunicación con C2. Detección: monitor DOM mutations sobre `.square`, `.piece`, `.notation`; interceptar WebSocket endpoints anómales; detección de crypto/obfuscation en bundle. Fuente: [Chess.com — "Undetectable by Design" (Jun 2026)](https://www.chess.com/blog/Jordi641/undetectable-by-design-the-code-behind-the-cheaters).
+- **Browser extension con Stockfish WASM embebido** — MUY ALTO, cada vez más común (Jun 2026, Chess.com detectó patrón). **Actualización SF19**: las builds WASM oficiales de SF19 significan que las extensions ahora embeben un engine +44 Elo más fuerte que SF18 ([stockfishchess.org, sep 2026](https://stockfishchess.org/blog/2026/stockfish-19/)). La extensión incrusta Stockfish via WebAssembly en el page context, intercepta posiciones via DOM mutation observer sobre el board, ejecuta auto-moves a través de eventos de teclado/mouse sintéticos, y ofusca `console.*` + usa WebSocket remoto cifrado para comunicación con C2. Detección: monitor DOM mutations sobre `.square`, `.piece`, `.notation`; interceptar WebSocket endpoints anómales; detección de crypto/obfuscation en bundle. Fuente: [Chess.com — "Undetectable by Design" (Jun 2026)](https://www.chess.com/blog/Jordi641/undetectable-by-design-the-code-behind-the-cheaters).
 - **Auto-move vía Web Worker** — MUY ALTO, factible. Web Workers no pueden usar `document` (no leen posición) pero sí pueden comunicar via postMessage. El cheater necesita un content script para leer el board y pasarlo al worker. Detección: CSP `worker-src 'self'` bloquea inline workers.
 - **Browser extension analizando posiciones** — MUY ALTO, factible. Content script lee DOM, analiza con stockfish.js via Web Worker. Detección: CSP restrictions, DevTools event listeners hooking.
 - **Segundo dispositivo con engine** — ALTO, indetectable por software. El jugador mira posición en móvil y escribe la mejor jugada manualmente.
@@ -70,7 +72,7 @@ auto_invoke:
 >
 > Las herramientas de cheat han evolucionado significativamente:
 >
-> 1. **Browser extensions con Stockfish WASM embebido** (Jun 2026, [Chess.com](https://www.chess.com/blog/Jordi641/undetectable-by-design-the-code-behind-the-cheaters)): Cheaters incrustan Stockfish directamente en el navegador via WebAssembly dentro de Chrome/Firefox extensions. La extensión:
+> 1. **Browser extensions con Stockfish WASM embebido** (Jun 2026, [Chess.com](https://www.chess.com/blog/Jordi641/undetectable-by-design-the-code-behind-the-cheaters)): Cheaters incrustan Stockfish directamente en el navegador via WebAssembly dentro de Chrome/Firefox extensions. **Actualización SF19 (sep 2026)**: las builds WASM oficiales de SF19 ([stockfishchess.org](https://stockfishchess.org/blog/2026/stockfish-19/)) significan que el engine embebido en extensions ahora es +44 Elo más fuerte que el baseline SF18 — el gap entre engine del cheater y engine del servidor se reduce. La extensión:
 >    - Usa DOM mutation observer para leer la posición del board en tiempo real
 >    - Ejecuta auto-move via eventos de teclado/mouse sintéticos (Event/KeyboardEvent constructor)
 >    - Ofusca todos los `console.*` calls
@@ -107,6 +109,8 @@ auto_invoke:
 | >2400 (GM) | 10-20 | <6 | <3 |
 
 > Referencia: Niemann ~25.6, Carlsen/Nepo ~16.9 en partidas de alto nivel. Calibrar thresholds con dataset propio una vez haya masa crítica de duelos CryptoDuels.
+>
+> **⚠️ Recalibración SF19 (sep 2026)**: los thresholds arriba están calibrados contra SF18. SF19 (+44 Elo) evalúa más posiciones como óptimas — un humano de 1800 Elo que sacaba ACPL ~50 contra SF18 podría sacar ~55-60 contra SF19. Los brackets "sospechoso" y "casi imposible" deben subir ~10-15% antes de desplegar SF19 en producción. **NUNCA actualizar Stockfish sin re-medir baseline humano primero.**
 
 ### Engine Move Correlation (EMC)
 - Top-1 match >90% sostenido = casi imposible para humano.
@@ -157,7 +161,7 @@ Sᵢ = f(CPL_i, latency_i, alternatives_quality_i)
 
 ### CSP anti-WASM (sí funciona, implementar)
 - **NUNCA emitir** `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: require-corp` en rutas del juego.
-- Sin esos headers, `SharedArrayBuffer` no está disponible → Stockfish WASM multi-thread **no funciona** en navegadores modernos → el cheater queda limitado a single-thread (~3× más lento).
+- Sin esos headers, `SharedArrayBuffer` no está disponible → Stockfish WASM multi-thread **no funciona** en navegadores modernos → el cheater queda limitado a single-thread (~3× más lento). **Con SF19**: incluso single-thread, SF19 es significativamente más fuerte que SF18 — la defensa WASM reduce velocidad pero no elimina la amenaza de calidad del engine.
 - Detección activa queda como segunda capa, no primera.
 
 ---
@@ -223,7 +227,7 @@ Sᵢ = f(CPL_i, latency_i, alternatives_quality_i)
 6. ✅ Replay hash on-chain — `getReplayHash()` calcula keccak256 del replay log JSON (`game-manager.ts:242-246`).
 
 ### Phase 2 — PARCIALMENTE IMPLEMENTADO (catches ~85%)
-7. ✅ Stockfish 18 post-game analysis infrastructure — `EngineAdapter` interface, `EngineDetectionConfig`, `EngineAnalysisResult`, `PostGameReviewConfig` (`anti-cheat-engine.ts`, `anti-cheat-postgame.ts`). Motor real (Stockfish binario) por implementar.
+7. ✅ Stockfish 19 post-game analysis infrastructure — `EngineAdapter` interface, `EngineDetectionConfig`, `EngineAnalysisResult`, `PostGameReviewConfig` (`anti-cheat-engine.ts`, `anti-cheat-postgame.ts`). Motor real (Stockfish binario) por implementar. **SF19 (sep 2026)**: verificar validación FEN antes de spawn del proceso Stockfish — SF19 termina con `CRITICAL ERROR` ante FEN inválido.
 8. ✅ Multi-game score — `anti-cheat-multigame.ts` con Map<>, FLAG >10, RESTRICT >20, decay 0.95/día. **NO en Redis** — migrar a Redis para persistencia multi-worker.
 9. ❌ Rating system (Elo/Glicko) — no implementado.
 10. ❌ Anti-collusion — no implementado.
@@ -360,7 +364,7 @@ function hybridSuspicionScore(params: {
 - **NEVER confiar client-side timestamps** para el clock.
 - **NEVER confiar client-side anti-cheat** (focus/blur, DevTools, clipboard) como mecanismo de seguridad.
 - **NEVER emitir COOP + COEP** en rutas del juego — habilita SharedArrayBuffer → Stockfish WASM multi-thread del cliente.
-- **NEVER recalibrar thresholds** al actualizar versión de Stockfish sin remedir baseline humano.
+- **NEVER recalibrar thresholds** al actualizar versión de Stockfish sin remedir baseline humano. SF19 (+44 Elo vs SF18) cambia los brackets de ACPL — desplegar SF19 sin recalibrar genera falsos positivos masivos.
 - **NEVER usar solo Stockfish** para clasificar en Phase 3 — combinar con Maia (humanness) y Sᵢ (timing-aware).
 - **NEVER usar chess.ts** (`@lubert/chess.ts`) — abandonado hace 5 años. Usar chess.js ^1.4.0 (`package.json:25`).
 - **Anti-pattern Lichess**: re-entrenar modelo sobre output del propio modelo → degrada precisión.
@@ -384,6 +388,16 @@ function hybridSuspicionScore(params: {
 ---
 
 ## Deltas acumulados (historial de refreshes)
+
+### 2026-09-08 (refresh — Stockfish 19 upgrade)
+- **Stockfish 19 (SFNNv16)** reemplaza SF18 como referencia: +44 Elo vs SF18, publicado 2026-09-05 ([stockfishchess.org](https://stockfishchess.org/blog/2026/stockfish-19/)).
+- **BREAKING: Validación estricta de posiciones** — SF19 termina con `info string CRITICAL ERROR` ante FEN/UCI inválidos. Impacto: `EngineAdapter.analyzePosition()` debe validar FEN con `game.validateFen()` antes de spawn Stockfish. SF18 aceptaba FEN inválidos silenciosamente.
+- **WASM threat escalation**: builds WASM oficiales de SF19 elevan el threat model de browser extensions — el engine embebido es +44 Elo más fuerte que el baseline SF18.
+- **Binarios universales**: auto-detectan AVX2/AVX-512 sin selección manual — simplifica deployment de workers.
+- **Shared memory renovado** en Linux/macOS/BSD — mejora análisis batch con múltiples procesos Stockfish.
+- **Red secundaria retirada** (era de SF16.1). SFNNv16 es la única red.
+- **ACPL thresholds recalibración**: brackets "sospechoso"/"casi imposibles" deben subir ~10-15% vs SF18 antes de desplegar. **NEVER actualizar sin re-medir baseline humano.**
+- chess.js 1.4.0 y react-chessboard 5.12.1 siguen vigentes. Sin cambios en librerías chess.
 
 ### 2026-08-26 (refresh — breaking changes + features nuevas anti-cheat)
 - **Breaking changes v1.0.0**: añadida subsección completa con los 3 breaking changes que NO estaban documentados: (1) `.move()` lanza exception en vez de retornar `null` — impacto: los humanos raramente intentan movimientos ilegales, los bots sí pueden intentar legalidad. Se debe usar `try/catch` en vez de `if (move === null)`. (2) camelCase para `isGameOver()`/`isCheck()`/`isCheckmate()`/`isDraw()`/`isStalemate()`/`isThreefoldRepetition()`/`isInsufficientMaterial()`. (3) `.validateFen()` retorna `{ ok, error? }` en vez de `boolean`. [source: chess.js v1.0.0 release](https://github.com/jhlywa/chess.js/releases/tag/v1.0.0).
@@ -445,6 +459,7 @@ function hybridSuspicionScore(params: {
 
 ## Fuentes
 
+- [Stockfish 19 release notes (SFNNv16, +44 Elo)](https://stockfishchess.org/blog/2026/stockfish-19/)
 - [Stockfish 18 release notes (SFNNv10 + Threat Inputs)](https://stockfishchess.org/blog/2026/stockfish-18/)
 - [chess.js 1.4.0 (GitHub)](https://github.com/jhlywa/chess.js/)
 - [chess.js (npm)](https://www.npmjs.com/package/chess.js)

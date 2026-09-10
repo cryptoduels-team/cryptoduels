@@ -158,7 +158,7 @@ const handleClick = contextSafe(() => {
 });
 ```
 
-> **GSAP 3.15+ breaking:** `yoyo` + `repeat: 1` deprecated → use `easeReverse` for cleaner back-and-forth tweens. `easeReverse` plays the same ease in reverse on the return direction — no repeat needed (fuente: https://gsap.com/resources/3.15-Migration-Guide).
+> **GSAP 3.15+:** `yoyoEase` property deprecated (still works, removed in 4.0) → use `easeReverse` for cleaner back-and-forth tweens. `easeReverse` plays the same ease in reverse on the return direction — no repeat needed (fuente: https://gsap.com/blog/3-15, https://github.com/greensock/GSAP/releases/tag/3.15.0).
 
 ```tsx
 // ❌ Deprecated (still works, will be removed in 4.0)
@@ -203,6 +203,23 @@ gsap.to('.el', { opacity: 0, onComplete: safeComplete });
 ```
 
 Rule: **any tween triggered by user interaction or async callback MUST use `contextSafe`**.
+
+### Pattern E — `ScrollTrigger.observe()` for lightweight scroll (3.14+)
+
+When a full `ScrollTrigger` is overkill (e.g., a simple parallax or fade on landing page), use `ScrollTrigger.observe()` — a lighter scroll event observer that avoids ScrollTrigger's setup overhead:
+
+```tsx
+useGSAP(() => {
+  ScrollTrigger.observe({
+    target: containerRef.current,
+    onUp: (self) => { gsap.to('.hero', { y: self.progress * -50 }); },
+    onDown: (self) => { gsap.to('.hero', { y: self.progress * -50 }); },
+    tolerance: 10,
+  });
+}, { scope: containerRef });
+```
+
+> Use `ScrollTrigger.observe()` for lightweight scroll tracking on landing page sections where full pin/scrub/batch is unnecessary. For full scroll animations, use `gsap-scrolltrigger` skill instead. (fuente: https://github.com/greensock/GSAP/releases/tag/3.14.0)
 
 ## 5. Plugin Registration Pattern
 

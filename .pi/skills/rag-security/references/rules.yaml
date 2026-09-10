@@ -98,7 +98,7 @@ rules:
   # Prompt Injection Defense
   - id: rag-security/G13
     type: n/a
-    target: ".opencode/**/*.md|.pi/skills/**/SKILL.md"
+    target: ".pi/**/*.md"
     expect: "system.*prompt.*secret.*api.*key"
     description: "N/A: Nunca incluir secrets en system prompt (G13). CryptoDuels no tiene pipeline RAG propio."
     severity: info
@@ -193,7 +193,7 @@ rules:
 
   - id: rag-security/G26
     type: n/a
-    target: ".opencode/**/*.json"
+    target: ".pi/**/*.json"
     expect: "least-privilege.*MCP.*tools"
     description: "N/A: Least privilege para MCP tools (G26). CryptoDuels usa clientes MCP, no implementa RAG."
     severity: info
@@ -238,63 +238,63 @@ rules:
   # MCP-RAG Integration Security
   - id: rag-security/G32
     type: n/a
-    target: ".opencode/**/*.json"
+    target: ".pi/**/*.json"
     expect: "state.*handle.*hijacking.*MCP"
     description: "N/A: State Handle Hijacking (G32). CryptoDuels usa clientes MCP, no implementa RAG."
     severity: info
 
   - id: rag-security/G33
     type: n/a
-    target: ".opencode/**/*.json"
+    target: ".pi/**/*.json"
     expect: "token.*passthrough.*MCP"
     description: "N/A: Token Passthrough (G33). CryptoDuels usa clientes MCP, no implementa RAG."
     severity: info
 
   - id: rag-security/G34
     type: n/a
-    target: ".opencode/**/*.json"
+    target: ".pi/**/*.json"
     expect: "SSRF.*MCP.*URL"
     description: "N/A: SSRF Prevention (G34). CryptoDuels usa clientes MCP, no implementa RAG."
     severity: info
 
   - id: rag-security/G35
     type: n/a
-    target: ".opencode/**/*.json"
+    target: ".pi/**/*.json"
     expect: "OAuth.*URL.*validation.*MCP"
     description: "N/A: OAuth URL Validation (G35). CryptoDuels usa clientes MCP, no implementa RAG."
     severity: info
 
   - id: rag-security/G36
     type: n/a
-    target: ".opencode/**/*.json"
+    target: ".pi/**/*.json"
     expect: "stdio.*transport.*MCP.*sandbox"
     description: "N/A: stdio Transport Security (G36). CryptoDuels usa clientes MCP, no implementa RAG."
     severity: info
 
   - id: rag-security/G37
     type: n/a
-    target: ".opencode/**/*.json"
+    target: ".pi/**/*.json"
     expect: "confused.*deputy.*MCP"
     description: "N/A: Confused Deputy prevention (G37). CryptoDuels usa clientes MCP, no implementa RAG."
     severity: info
 
   - id: rag-security/G38
     type: n/a
-    target: ".opencode/**/*.json"
+    target: ".pi/**/*.json"
     expect: "mix-up.*attack.*MCP"
     description: "N/A: Mix-Up Attack prevention (G38). CryptoDuels usa clientes MCP, no implementa RAG."
     severity: info
 
   - id: rag-security/G39
     type: n/a
-    target: ".opencode/**/*.json"
+    target: ".pi/**/*.json"
     expect: "scope.*minimization.*MCP"
     description: "N/A: Scope Minimization (G39). CryptoDuels usa clientes MCP, no implementa RAG."
     severity: info
 
   - id: rag-security/G40
     type: n/a
-    target: ".opencode/**/*.json"
+    target: ".pi/**/*.json"
     expect: "local.*MCP.*server.*compromise"
     description: "N/A: Local MCP Server Compromise (G40). CryptoDuels no instala MCP servers localmente."
     severity: info

@@ -32,10 +32,7 @@ metadata:
 
 # WebSocket Security Testing — CryptoDuels
 
-> Verificado: 2026-08-26. `ws` latest: **8.21.3** (permessage-deflate hardening, fragment flood fix).
-> **ws 8.21.3**: permessage-deflate hardening, `client_max_window_bits` rejection. **8.21.1**: empty fragments counted. **8.21.0**: `maxBufferedChunks` + `maxFragments` DoS protection. **8.20.1**: `ws.close()` con `TypedArray` expone memoria — siempre usar `string` o `Buffer`.
-> **OWASP GenAI LLM Top 10:2026** ([genai.owasp.org](https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/)) — relevante cuando WS carries AI-assisted payloads.
-> **MCP stateless** ([SEP-2575](https://github.com/modelcontextprotocol/specification/blob/main/seps/2575-stateless-mcp.md)): `initialize` handshake eliminado. XSS → proxy auth token → command execution, confused deputy via OAuth consent cookie.
+> Verificado: 2026-09-08. `ws` latest: **8.21.3** (permessage-deflate hardening, fragment flood fix, `maxBufferedChunks`+`maxFragments` DoS protection). `zod` **4.5.4** (`^4.5` — `__proto__` stripped, Unicode code points, `z.compile()`/`z.validate()`). OWASP GenAI LLM Top 10:2026, MCP stateless ([SEP-2575](https://github.com/modelcontextprotocol/specification/blob/main/seps/2575-stateless-mcp.md)).
 
 ## Test Frameworks
 
@@ -385,6 +382,18 @@ describe("Response sanitization", () => {
 });
 ```
 
+### 3.4 Zod 4.5.x Security for WS
+
+> Detailed guide: `references/zod-45-ws-security.md`. Sources: [Zod 4.5.0](https://github.com/colinhacks/zod/releases/tag/v4.5.0), [Zod 4.5.4](https://github.com/colinhacks/zod/releases/tag/v4.5.4).
+
+| Feature | WS Security Impact | CryptoDuels Action |
+|---------|-------------------|-------------------|
+| `__proto__` stripped | Prototype pollution safe by default in `z.object()`/`z.record()` | No explicit test needed for 4.5.x schemas |
+| Unicode code points | `.min()/.max()` count code points, not UTF-16 (`"🎮".length === 1`) | Test player names with astral chars in WS message validation |
+| `z.compile()` | 3-9x faster pre-compiled schemas | Compile `ClientMessageSchema`/`AuthMessageSchema` at module load |
+| `z.validate()` | 16x faster boolean pre-gate | Use before `.safeParse()` in `handlers.ts` message router |
+| `.exactPartial()` | Rejects `undefined` on optional fields | Use for WS fields where `undefined` must be treated as missing |
+
 ---
 
 ## 4. Rate Limiting Tests
@@ -644,8 +653,6 @@ describe("Reconnection security", () => {
 
 ## 9. OWASP GenAI LLM Top 10:2026 Relevance
 
-When WS carries AI-assisted payloads or MCP stateless protocol changes:
-
 | # | Category | WS Impact |
 |---|----------|-----------|
 | 1 | Prompt Injection | Validate WS content for injection before processing |
@@ -667,22 +674,15 @@ When WS carries AI-assisted payloads or MCP stateless protocol changes:
 
 ```typescript
 // apps/worker/test/fixtures/ws.ts
-import { WebSocket, WebSocketServer } from "ws";
-import { randomBytes } from "crypto";
+import { WebSocket } from "ws";
 
 export function createTestWs(origin = "https://app.cryptoduels.com"): WebSocket {
   return new WebSocket("wss://localhost:3001", {
     headers: { Origin: origin }
   });
 }
-
-export function buildSiweMessage(nonce: string, overrides = {}): string {
-  return `cryptoduels.com wants you to sign in with your Ethereum account:\n` +
-    `0x1234567890123456789012345678901234567890\n` +
-    `Chain ID: 2020\n` +
-    `Nonce: ${nonce}\n` +
-    `URI: https://app.cryptoduels.com\n` +
-    `Issued At: ${new Date().toISOString()}`;
+export function buildSiweMessage(nonce: string): string {
+  return `cryptoduels.com wants you to sign in with your Ethereum account:\n0x1234567890123456789012345678901234567890\nChain ID: 2020\nNonce: ${nonce}\nURI: https://app.cryptoduels.com\nIssued At: ${new Date().toISOString()}`;
 }
 
 export function firstMessage(ws: WebSocket): Promise<string> {
@@ -737,7 +737,6 @@ jobs:
 
 | Anti-Pattern | Correct Approach |
 |-------------|-----------------|
-| Testing only happy path | Test ALL failure modes: invalid JSON, oversized, wrong type, missing fields |
 | Using `console.log` for assertions | Use Vitest assertions (`expect()`) |
 | Testing auth without timing | Verify constant-time comparison, uniform error responses |
 | Ignoring close codes | Verify correct close code for EACH failure mode |
@@ -765,6 +764,9 @@ Before committing WS security changes, verify:
 - [ ] Constant-time nonce comparison
 - [ ] Uniform auth error responses
 - [ ] Zod `safeParse` on all inbound messages (`.strip()`, not `.passthrough()`)
+- [ ] Zod 4.5.x: `__proto__` stripped by default (no explicit prototype pollution test needed)
+- [ ] Zod 4.5.x: `.min()/.max()` tests include astral/emoji characters for player names
+- [ ] Zod 4.5.x: `z.compile()` for hot-path schemas (`ClientMessageSchema`, `AuthMessageSchema`)
 - [ ] Server authority: no trust of client tier/amount/duelId
 - [ ] Response sanitization: no client echo in errors
 - [ ] Close codes in valid range (4000-4999 custom, never 1005/1006/1015)
@@ -791,5 +793,6 @@ Before committing WS security changes, verify:
 | `vitest-worker-testing` skill | WS mocking, viem mocking, fake timers | Writing WS tests |
 | `data-validation-patterns` skill | Zod schemas, boundary validation | Message validation |
 | `zod-4` skill | `treeifyError`/`flattenError`, breaking changes | Zod migration |
+| `references/zod-45-ws-security.md` | Zod 4.5.x prototype pollution, Unicode, `z.compile()`/`z.validate()` | WS message validation perf + security |
 | `resilience-patterns` skill | Circuit breaker, graceful shutdown | Worker resilience |
 | `blockchain-game-security` skill | Full-stack security rules, CVE catalog | Security review |

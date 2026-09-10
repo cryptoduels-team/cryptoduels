@@ -7,7 +7,7 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-  Last updated: 2026-08-26. Full CVE catalog: references/cves-2026.md.
+   Last updated: 2026-09-08. Full CVE catalog: references/cves-2026.md.
 scope: contracts
 auto_invoke:
   - "Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity)"
@@ -320,15 +320,35 @@ security-patched range. Verify lockfile on each monthly release date.
 July 2026 batch: Server Actions DoS (CVE-2026-64641), middleware/i18n bypass (CVE-2026-64642),
 SSRF rewrites/redirects (CVE-2026-64645), SSRF custom server (CVE-2026-64649),
 cache confusion (CVE-2026-64647/64648).
-Source: https://nextjs.org/blog/next-security-release-program
+Aug 2026: 16.3.3 disabled AVIF Image Optimization due to RCE in sharp/libvips. 16.3.4 (Aug 31)
+re-enabled AVIF with the fix. CryptoDuels: on ^16.3.4 ✅. Verify lockfile resolves >= 16.3.4.
+Source: https://nextjs.org/blog/next-security-release-program, https://github.com/vercel/next.js/releases/tag/v16.3.4
 
 **RULE RUN-6 — Zod `.merge()` breaking change (v4.4.0)** (WARNING)
-Zod 4.4.0: `.merge()` throws when receiver schema has refinements. Prefer `.extend()` for schema composition.
+Zod 4.4.0+: `.merge()` throws when receiver schema has refinements. Prefer `.extend()` for schema composition.
 CWE-754 (improper handling of undefined/nullable). Source: https://github.com/colinhacks/zod/pull/5856
 
 **RULE RUN-7 — Zod CUID v2 deprecation** (WARNING)
-Zod 4.4.x: `z.cuid()` generates CUID v1 which is deprecated (collision risk). Use `z.cuid2()` for CUID v2.
+Zod 4.4.x+: `z.cuid()` generates CUID v1 which is deprecated (collision risk). Use `z.cuid2()` for CUID v2.
 Source: https://github.com/colinhacks/zod/pull/5880
+
+**RULE RUN-13 — Zod 4.5.0 breaking changes (Aug 2026)** (BLOCKER)
+| Zod 4.5.0 | CWE-754 | Multiple hardening breakings affect CryptoDuels schemas:
+1. **`__proto__` ALWAYS removed** in `z.object()` / `z.record()` parsers — prototype pollution hardened at parse time. Also hardened in JSON Schema conversion (`formatError`/`treeifyError` with own-property writes). No action needed if already using Zod for env validation (RUN-1), but verify no code reads `__proto__` from parsed output.
+2. **`z.iso.datetime()` requires seconds** — formats without seconds (e.g. `2020-01-01T06:15Z`) are now rejected. If any WS message or on-chain timestamp schema uses `z.iso.datetime()`, ensure timestamps include seconds.
+3. **`.min()/.max()/.length()` count Unicode code points** — not UTF-16 code units. Player names with astral characters (emoji, CJK Extension B) now counted correctly. Impacts: name length validation, WS message size guards.
+4. **Stricter string formats** — `z.ipv6()`, `z.ulid()` (first char restricted to 0-7), `z.httpUrl()` (RFC 1035), `z.emoji()` (no backtracking explosion). If any schema uses these, verify inputs still pass.
+CryptoDuels impact: Schema declarations in `packages/shared/` and `apps/worker/src/` env validation. Run full test suite after Zod upgrade to 4.5.x.
+Source: https://github.com/colinhacks/zod/releases/tag/v4.5.0
+
+**RULE RUN-14 — Zod 4.5.0 performance features for WS hot paths** (WARNING)
+| Zod 4.5.0 | Relevant for high-throughput WS message validation:
+1. **`z.compile()`** — pre-compiles schemas, 3-9x faster than `.parse()`. Use for WS message schemas validated on every inbound message (matchmaking, duel actions). Compile once at module load.
+2. **`z.validate()`** — fast-path boolean (true/false), up to 16x faster than `.safeParse()` on invalid data. Use as pre-gate before expensive parse: `if (!schema.validate(msg)) return reject;`.
+3. **`.exactPartial()`** — rejects `undefined` in explicitly declared optional fields. Use when WS messages have optional fields that must be present if the key exists.
+4. **9x memory footprint reduction per schema** — relevant when loading many schemas at worker startup.
+CryptoDuels: Apply `z.compile()` to the WS message discriminated union schemas in `packages/shared/`. Apply `z.validate()` as pre-gate in worker message handlers before full parse.
+Source: https://github.com/colinhacks/zod/releases/tag/v4.5.0
 
 **RULE RUN-8 — npm v12 install scripts OFF by default** (WARNING)
 npm v12: `postinstall`/`preinstall` hooks blocked by default unless explicitly allowed via `--allow-scripts`.
@@ -555,9 +575,10 @@ New npm dep (game/fund)     → GAME-6
 Frontend wallet / funds     → FE-1..4
 Error handling boundaries   → FE-6
 proxy.ts (Next.js)          → CSP-1, CSP-7..19, FE-7
-Zod schema composition      → RUN-6, RUN-7
+Zod schema composition      → RUN-6, RUN-7, RUN-13, RUN-14
 Next.js security release    → RUN-5
 ws security update          → WS-13, WS-14
+Zod 4.5 upgrade             → RUN-13 (breaking), RUN-14 (perf)
 Foundry transient state     → RUN-9, SC-9
 Foundry nightly features    → RUN-9..12, SC-9
 MCP security integration    → MCP-1..3, GAME-6

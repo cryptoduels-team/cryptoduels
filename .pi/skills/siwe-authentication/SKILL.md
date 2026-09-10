@@ -36,7 +36,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-09-01 (viem latest published 2.56.1 — project pins `^2.55.19`, 2.56.x already resolves; jose latest 6.2.10 — stricter verification policies, project ya está en `^6.2.10`; SIWE RFC 3339; tanto-widget 0.0.5 pin (npm latest); EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-1898 blockHash pinning; EIP-7702 no en Ronin; SIWE v3.0.0 latest; Waypoint→Stash CRITICO — deadline **2026-09-30** (extended from Sep 16 per blog EDIT Aug 18 2026); @safe-global/siwe eliminado; Privy global wallets gated ("Request access"); Wagmi 3.7.7 latest; wagmi v3 breaking changes catalogados)
+> Verificado: 2026-09-08 (viem latest published 2.56.3 — project pins `^2.55.19`, 2.56.x already resolves; jose latest 6.2.12 — AES-GCM perf + JWKS dedup, project ya está en `^6.2.10`; SIWE RFC 3339; tanto-widget 0.0.5 pin (npm latest); EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-1898 blockHash pinning; EIP-7702 no en Ronin; SIWE v3.0.0 latest; Waypoint→Stash CRITICO — deadline **2026-09-30** (extended from Sep 16 per blog EDIT Aug 18 2026); @safe-global/siwe eliminado; Privy global wallets gated ("Request access"); Wagmi 3.7.7 latest; wagmi v3 breaking changes catalogados)
 
 ## Context Economy
 
@@ -67,9 +67,9 @@ metadata:
 | `siwe` npm | Requires `ethers.js`. Heavier. Uses `SiweMessage` class. |
 | `viem/siwe` | Pure viem. Zero extra dependencies. **Use this.** |
 
-CryptoDuels uses viem throughout → always use `viem/siwe`. Pinned: `^2.55.19` in `apps/worker/package.json` (RFC 3339 date enforcement; nonce expiring fix from 2.55.13; withRetry hanging fix from 2.55.11). Latest published: **2.56.1** (2026-08-31) — el rango `^2.55.19` ya resuelve a 2.56.x, sin acción de upgrade requerida. Reference: <https://github.com/wevm/viem/releases>
+CryptoDuels uses viem throughout → always use `viem/siwe`. Pinned: `^2.55.19` in `apps/worker/package.json` (RFC 3339 date enforcement; nonce expiring fix from 2.55.13; withRetry hanging fix from 2.55.11). Latest published: **2.56.3** (2026-09-02) — el rango `^2.55.19` ya resuelve a 2.56.x, sin acción de upgrade requerida. Reference: <https://github.com/wevm/viem/releases>
 
-> **jose 6.2.10 (2026-08-21 — project already at `^6.2.10`):** No API-breaking, pero más estricto: "jwt: enforce explicit verification policies", "jwt: reject invalid duration inputs", "jwks: enforce verification key metadata", "jwks: reject invalid remote duration values", "reject empty protected and JWE AAD members". Las rutas existentes de `createRemoteJWKSet`/`jwtVerify` en `apps/worker/src/auth/waypoint.ts` deben pasar un regression check tras este patch. Reference: <https://github.com/panva/jose/releases/tag/v6.2.10>
+> **jose 6.2.12 (2026-09-05 — project already at `^6.2.10`):** Performance improvements: AES-GCM without copy, JWKS dedup of pending imports, single-signature JWS encode once, native encoding. Sin API-breaking. Beneficia `createRemoteJWKSet`/`jwtVerify` en `WaypointValidator` bajo carga (menos allocations per verificación). Las rutas existentes en `apps/worker/src/auth/waypoint.ts` deben pasar un regression check. Reference: <https://github.com/panva/jose/releases/tag/v6.2.12>
 
 > **siwe v3.0.0 (npm, SpruceID):** Versión estable actual. Pasa a depender de `@spruceid/siwe-parser` como pkg separado — tiene ethers como peer dep, NO soporta viem directamente. CryptoDuels ya usa `viem/siwe`'s `verifySiweMessage()`, no el npm `siwe` — sin breakage.
 > Reference: <https://www.npmjs.com/package/siwe/v/3.0.0>
@@ -160,6 +160,10 @@ const valid = await verifySiweMessage(publicClient, {
 > **viem 2.55.13 — nonce expiring fix (#4967):** Previene nonce consumption cuando chain prep selecciona un nonce expirando. Mejora la confiabilidad del endpoint `/auth/nonce`. Reference: <https://github.com/wevm/viem/releases/tag/viem%402.55.13>
 > **viem 2.55.11 — withRetry hanging fix (#4949):** Previene hanging cuando retry callback throws. Relevante para EIP-1271 verify en SIWE bajo red defectuosa. Reference: <https://github.com/wevm/viem/releases/tag/viem%402.55.11>
 > **viem 2.55.16 — SIWE RFC 3339 enforcement (#4990):** `parsedSiweMessage` exige strings date-time RFC 3339 estrictos. Campas `issuedAt` y `expirationTime` deben seguir RFC 3339 (ISO 8601 completo con `Z` timezone). CryptoDuels usa ISO 8601 → compatible, pero verificar que no se usen formatos alternativos como `+00:00` en vez de `Z`. Reference: <https://github.com/wevm/viem/pull/4990>
+
+> **viem 2.56.2 (2026-09-01) — isHash fix:** `isHash` ahora valida correctamente hex strings de longitud impar (odd-length). Relevante para validación de hashes en SIWE flow — previene que `isHash("0x123")` retorne false positivo. Reference: <https://github.com/wevm/viem/releases/tag/viem%402.56.2>
+
+> **viem 2.56.3 (2026-09-02) — Tempo Zone:** Portable declaration emit para Tempo chains; multisig chain inference fix. No impacta CryptoDuels directamente (no usamos Tempo). Reference: <https://github.com/wevm/viem/releases/tag/viem%402.56.3>
 
 > **viem 2.55.1 note:** EIP-1898 blockHash pinning añadido a `verifySiweMessage`. <https://github.com/wevm/viem/pull/4823>
 

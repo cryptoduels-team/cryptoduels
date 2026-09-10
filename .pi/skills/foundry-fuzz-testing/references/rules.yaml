@@ -97,8 +97,8 @@ rules:
   - id: foundry-fuzz-testing/foundryup-pin
     type: pattern
     target: ".github/workflows/**/*.yml"
-    expect: 'foundryup.*--version.*foundry-v1\\.8\\.0|foundryup.*--version.*v1\\.8\\.0'
-    description: "CI must pin foundryup --version foundry-v1.8.0 for immutable release determinism (v1.8.0+)"
+    expect: 'foundryup.*--version.*foundry-v1\\.8\\.[01]|foundryup.*--version.*v1\\.8\\.[01]'
+    description: "CI must pin foundryup --version foundry-v1.8.1 for immutable release determinism (v1.8.0+)"
     severity: warn
 
   - id: foundry-fuzz-testing/assume-no-revert
@@ -181,6 +181,6 @@ rules:
   - id: foundry-fuzz-testing/foundry-version
     type: config
     target: ".pi/skills/foundry-fuzz-testing/SKILL.md"
-    expect: 'foundry_version: "1\\.8\\.0"'
-    description: "Skill metadata must reference Foundry v1.8.0 stable (not nightly)"
+    expect: 'foundry_version: "1\\.8\\.[01]"'
+    description: "Skill metadata must reference Foundry v1.8.0+ stable (not nightly)"
     severity: error

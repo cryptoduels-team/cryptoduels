@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-04. TS 7.0.2 estable (08 jul 2026). Go-native, ~10x faster, ~3x memory, >95% parity con TS 6.0 (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). NO migrar CryptoDuels: @wagmi/cli no soporta TS 7.0 (no expone API programática estable), typescript-eslint necesita `@typescript/typescript6` package para side-by-side. Evaluar migración con @wagmi/cli + Volar (Vue/MDX/Astro) cuando 7.1+ estabilice API. Compilado con TS 6.x para CryptoDuels hasta que tooling ecosistema lo soporte.
+> Verificado: 2026-09-08. TS 7.0.2 estable (08 jul 2026). Go-native, ~10x faster, ~3x memory, >95% parity con TS 6.0 (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). NO migrar CryptoDuels: @wagmi/cli no soporta TS 7.0 (no expone API programática estable), typescript-eslint necesita `@typescript/typescript6` package para side-by-side. Evaluar migración con @wagmi/cli + Volar (Vue/MDX/Astro) cuando 7.1+ estabilice API. Compilado con TS 6.x para CryptoDuels hasta que tooling ecosistema lo soporte.
 > Complementa: `typescript-expert` (generics basicos, built-in utilities Partial/Readonly/Pick/Omit). Cross-refs: `data-validation-patterns` (Zod .brand<> y z.codec()), `state-machine-patterns` (5 machines), `message-protocol-design` (WS protocol).
 
 # TypeScript Advanced Types

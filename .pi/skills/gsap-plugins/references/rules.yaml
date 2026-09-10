@@ -107,3 +107,10 @@ rules:
     expect: "easeReverse"
     description: "easeReverse (v3.15+) reemplaza yoyoEase deprecated para easing direccional"
     severity: warn
+
+  - id: gsap-plugins/pattern-observe-lightweight-scroll
+    type: pattern
+    target: ".pi/skills/gsap-plugins/SKILL.md"
+    expect: "ScrollTrigger.observe"
+    description: "ScrollTrigger.observe() (3.14+) para tracking scroll/pointer ligero sin ScrollTrigger completo"
+    severity: info

@@ -39,12 +39,12 @@ metadata:
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-08-25** (refresh mensual). Sourcify v4.0.0 (API v1 eliminada, solo v2) + monitor v1.6.1. VRF fee 21 gwei mínimo. Hardhat 3.13.0 (`--tolerance` para snapshot-check, configVariable fallbacks, mining.interval fix). hardhat-deploy 2.0.24 (20 ago 2026, npm).
+> **Verificado: 2026-09-08** (refresh mensual). Sourcify v4.0.0 (API v1 eliminada, solo v2) + monitor v1.6.1. VRF fee 21 gwei mínimo. Hardhat 3.16.0 (solx plugin, faster compilation). hardhat-deploy 2.0.26 / rocketh 0.21.0 (fork --reset rejected, capturedTransactions, --is-fork). OZ v5.7.0.
 > **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
-> **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.24 + rocketh 0.19.x (ver `@rocketh/verifier@0.19.23`). Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
+> **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.26 + rocketh 0.21.0 (ver `@rocketh/verifier@0.19.23`). Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
 
-> **Nota rocketh monorepo**: hardhat-deploy v2 migró al monorepo [wighawag/rocketh](https://github.com/wighawag/rocketh) con packages `@rocketh/core`, `@rocketh/viem`, `@rocketh/verifier`, `@rocketh/hardhat`. `pnpm rocketh-verify` sigue siendo el CLI oficial. Named accounts migran de `hardhat.config.ts` a `rocketh/config.ts`. Patch-level desde 2.0.20 → 2.0.24 sin breaking changes — ver [hardhat-deploy npm](https://www.npmjs.com/package/hardhat-deploy).
+> **Nota rocketh monorepo**: hardhat-deploy v2 migró al monorepo [wighawag/rocketh](https://github.com/wighawag/rocketh) con packages `@rocketh/core`, `@rocketh/viem`, `@rocketh/verifier`, `@rocketh/hardhat`. `pnpm rocketh-verify` sigue siendo el CLI oficial. Named accounts migran de `hardhat.config.ts` a `rocketh/config.ts`. Desde 2.0.20 → 2.0.26 — ver [hardhat-deploy npm](https://www.npmjs.com/package/hardhat-deploy). **BREAKING en 2.0.26**: `fork run` ahora **RECHAZA `--reset`** ([ADR 014](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0)) — previene borrado accidental de deployment records. Usar `--is-fork` en vez de `HARDHAT_FORK`. `env.capturedTransactions` guarda historial de txs por run (debug de deploys). unknown-signer prompt acepta hash re-paste.
 
 ## Current Deployments (Saigon — actualizar tras cada deploy)
 
@@ -365,7 +365,7 @@ npx hardhat run scripts/post-deploy/002_verify_config.ts --network saigon
 | Mainnet requires allowlist | Deployer address must be whitelisted before first deploy |
 | VRF gas estimation | VRF callback gas varies — leave headroom in `callbackGasLimit` |
 | VRF address post-L2 hardfork | Verificar en docs.roninchain.com/developers/tools/vrf — confirmar addresses post-hardfork |
-| hardhat-deploy v2 / rocketh (current) | `from` → `account`, named accounts en `rocketh/config.ts`, ESM modules, deploy en `rocketh/deploy.ts`. rocketh 0.19.20 + @rocketh/verifier 0.19.23 |
+| hardhat-deploy v2 / rocketh (current) | `from` → `account`, named accounts en `rocketh/config.ts`, ESM modules, deploy en `rocketh/deploy.ts`. rocketh 0.21.0 + hardhat-deploy 2.0.26. `--reset` RECHAZADO en fork runs (ADR 014) — usar `--is-fork` |
 | Block time post-L2 | **100-200ms** (15× más rápido). Re-medir polling intervals en worker/frontend |
 
 ## L2 Migration — Estado Post-Hardfork
@@ -510,6 +510,48 @@ Stack traces de Solidity tests ahora se recogen solo a `-vvvvv`+ (antes `-vvv`+ 
 Nuevo error code `HHE27` para detección de failed native binding loads en `@nomicfoundation/edr` o `@nomicfoundation/solidity-analyzer` — útil para debug de instalaciones corruptas — [PR #8490](https://github.com/NomicFoundation/hardhat/pull/8490).
 
 ---
+
+## Hardhat 3.15.0 (Sep 7, 2026)
+
+### Templates actualizados a Solidity 0.8.34
+
+Los templates de `hardhat init` ahora usan Solidity 0.8.34 + forge-std 1.16.2. CryptoDuels pinna 0.8.28 — no afecta deploys existentes, pero nuevos proyectos arrancan con 0.8.34. [Release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0).
+
+### Compilación de tests más rápida
+
+Optimizaciones internas en EDR aceleran la compilación de tests. Relevante para CI — builds más rápidos sin cambios de configuración.
+
+## Hardhat 3.16.0 (Sep 7, 2026)
+
+### Plugin opt-in `hardhat-slang-solx`
+
+Nuevo plugin experimental que usa Slang (Solidity compiler written in Rust) como alternativa a solc. Opt-in — no afecta config existente. [Release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0).
+
+> **Nota para CryptoDuels**: solx es experimental. Mantener solc 0.8.28 como compiler principal. Evaluar solx cuando esté GA para posibles speedups en compilación.
+
+## rocketh 0.21.0 / hardhat-deploy 2.0.26 (Ago 30, 2026)
+
+### `fork run` rechaza `--reset` (ADR 014)
+
+`--reset` ahora lanza error explícito en fork runs. Propósito: prevenir borrado accidental de deployment records en forks de Saigon/mainnet. [ADR 014](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0).
+
+**Impacto para CryptoDuels**: si usas `HARDHAT_FORK` para testing de deploys contra Saigon fork, migrar a flag `--is-fork` en vez de `--reset`.
+
+```bash
+# Antes (RECHAZADO en rocketh 0.21.0)
+npx hardhat deploy --network hardhat --reset
+
+# Después
+npx hardhat deploy --network hardhat --is-fork
+```
+
+### `env.capturedTransactions`
+
+Historial de transacciones por run disponible en `env.capturedTransactions`. Útil para debug de deploys — ver qué txs se enviaron, en qué orden, y sus hashes. [rocketh 0.21.0 release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0).
+
+### unknown-signer prompt: hash re-paste
+
+El prompt de unknown-signer ahora acepta re-paste del hash para confirmación. Flujo de deploy más smooth cuando el deployer address no coincide con el expected signer.
 
 ## Soft Launch Strategy & TDS
 

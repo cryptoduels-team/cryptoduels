@@ -33,7 +33,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-11. Zod 4.4 estable para validacion de mensajes (ver skill `zod-4`). ws 8.21.3 (latest, 2026-08) — `maxBufferedChunks`/`maxFragments` DoS defense (BLOCKER per GGA), `ws.terminate()` para heartbeat timeout. 8.21.2: permessage-deflate vulnerability fix (CVE), CryptoDuels ya tiene perMessageDeflate: false como defensa en profundidad. 8.21.1 bugfix: empty fragments cuentan hacia limite; defaults reducidos (fuente: https://github.com/websockets/ws/releases/tag/8.21.1). 8.21.3 hotfix (fuente: https://github.com/websockets/ws/releases/tag/8.21.3). Protocolo de mensajes vigente. Zod 4: `z.uuid()` reemplaza deprecated `z.string().uuid()` (RFC 9562/4122), `z.strictObject()`/`z.looseObject()` reemplazan `.strict()`/`.passthrough()`. Zod 4.4.0 BREAKING: `.merge()` DEPRECATED — lanza si receptor tiene `.refine()`, migrar a `.extend()` o `.safeExtend()` (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.0); `z.undefined()` ahora hace propiedad REQUERIDA (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.0); `z.httpUrl()` rechaza URLs malformadas (BLOCKER per GGA input validation); `z.base64()` rechaza whitespace; `z.discriminatedUnion` no soporta `.refine()`/`.transform()` en sub-schemas (fuente: https://github.com/colinhacks/zod/issues/3237); `@__PURE__` markers para tree-shaking opt (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.0); enum preserves string literal types (mejor que `z.literal()` para gameType/tier enums). Zod 4.4.0: prototype pollution hardening — catchall paths skip `__proto__` keys (CWE-1321, BLOCKER per GGA security). Zod 4.4.3: fix regression handling de catch para keys objetuales ausentes (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.3).
+> Verificado: 2026-09-08. Zod ^4.5 (resuelve a 4.5.4) para validacion de mensajes (ver skill `zod-4`). ws 8.21.3 (latest, 2026-08) — `maxBufferedChunks`/`maxFragments` DoS defense (BLOCKER per GGA), `ws.terminate()` para heartbeat timeout. 8.21.2: permessage-deflate vulnerability fix (CVE), CryptoDuels ya tiene perMessageDeflate: false como defensa en profundidad. 8.21.1 bugfix: empty fragments cuentan hacia limite; defaults reducidos (fuente: https://github.com/websockets/ws/releases/tag/8.21.1). 8.21.3 hotfix (fuente: https://github.com/websockets/ws/releases/tag/8.21.3). Protocolo de mensajes vigente. Zod 4.5.0 perf (fuente: https://github.com/colinhacks/zod/releases/tag/v4.5.0): `z.compile()` AOT 3–9× más rápido en parse (aplicable al handler de mensajes WS entrantes — compilar el `InboundMessageSchema` una vez en startup, no en cada frame); `z.validate(schema, input)` boolean check 16× más rápido en inválidos (útil para quick-reject sin construir error object); `safeParse` path de fallo 7.5× más rápido sin stack trace (ya usamos `safeParse` — fail path acelerado automáticamente). Zod 4.5.0 breaking NO aplicables a CryptoDuels: `z.iso.datetime()` ahora exige segundos (no usamos); `.min()`/`.max()` cuentan code points (nuestros strings son ASCII puro); `__proto__` stripped en catchall (ya cubierto por 4.4.0). Zod 4.4.0 BREAKING aplicables: `.merge()` DEPRECATED — migrar a `.extend()` (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.0); `z.undefined()` ahora hace propiedad REQUERIDA (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.0); `z.discriminatedUnion` no soporta `.refine()`/`.transform()` en sub-schemas (fuente: https://github.com/colinhacks/zod/issues/3237); prototype pollution hardening — catchall paths skip `__proto__` keys (CWE-1321, BLOCKER per GGA security). Zod 4.4.3: fix regression handling de catch para keys objetuales ausentes (fuente: https://github.com/colinhacks/zod/releases/tag/v4.4.3).
 >
 > Refresh 2026-05 (primera iteración): añadidos modos de compatibilidad formales (BACKWARD/FORWARD/FULL), pipelining sobre WS, trace context propagation opcional, in-band token renewal, y micro-pattern serialize-once-broadcast-many.
 >
@@ -410,6 +410,9 @@ import { InboundMessageSchema } from '@cryptoduels/shared/ws/schemas';
 import { createErrorMessage, serialize } from './message-factory';
 import { WsErrorCode } from '@cryptoduels/shared/ws/error-codes';
 
+// BEST PRACTICE — zod 4.5.0: compile AOT once at startup (3–9× faster parse)
+const CompiledInboundSchema = z.compile(InboundMessageSchema);
+
 ws.on('message', (raw: Buffer) => {
   // 1. Parse JSON
   let parsed: unknown;
@@ -421,8 +424,8 @@ ws.on('message', (raw: Buffer) => {
     return;
   }
 
-  // 2. Validate schema at the boundary
-  const result = InboundMessageSchema.safeParse(parsed);
+  // 2. Validate schema at the boundary (compiled schema = AOT optimized)
+  const result = CompiledInboundSchema.safeParse(parsed);
   if (!result.success) {
     const cid = (parsed as Record<string, unknown>)?.cid as string | undefined;
     ws.send(serialize(createErrorMessage(WsErrorCode.INVALID_MESSAGE, 'Schema validation failed', cid)));
@@ -434,8 +437,11 @@ ws.on('message', (raw: Buffer) => {
 });
 ```
 
+> **Perf note (zod 4.5.0)**: `z.compile()` creates an AOT-compiled validator that is 3–9× faster than `safeParse` on valid input (fuente: https://github.com/colinhacks/zod/releases/tag/v4.5.0). Compile the discriminated union ONCE at module scope, not per-message. For the fail path, `safeParse` is already 7.5× faster without stack trace overhead. Also consider `z.validate(schema, input)` (returns boolean, 16× faster on invalid) for quick-reject before extracting the error details — but this only applies if you don't need the error message for the client.
+
 Rules:
 - `safeParse`, NEVER `parse` — do not throw in the message handler.
+- Use `z.compile()` at module scope for AOT optimization — the schema is static, the messages are dynamic.
 - Extract `cid` from raw (unvalidated) for the error response — lets the client correlate the failure.
 - Close the connection only on unrecoverable violations (malformed JSON, version mismatch `4010`). Schema errors on valid JSON are recoverable.
 
@@ -489,6 +495,7 @@ Factory functions that accept `DuelId` will reject a plain `string` at compile t
 | Use `z.merge()` for message schemas | Zod 4.4+ deprecated — throws if receptor has `.refine()`, breaking all message schemas | Use `z.object().extend({ … })` pattern (already the pattern here) |
 | Pass raw WS frame to Zod without JSON.parse try/catch | Prototype pollution vector — Zod catchall skips `__proto__` but raw JSON injection can still corrupt envelope structure (CWE-1321, BLOCKER per GGA) | Always JSON.parse in try/catch, then validate with Zod discriminatedUnion at the boundary |
 | Enable permessage-deflate (gzip compression) | ws 8.21.2 vulnerability: inflated frames bypass `maxPayload` limits — attackers exhaust memory via compressed DoS (CWE-400) | Set `perMessageDeflate: false` on WebSocketServer config. Fund-adjacent services MUST disable compression. CryptoDuels already does this. |
+| Call `safeParse` on every WS frame without `z.compile()` | 3–9× slower validation on every message (zod 4.5.0 perf) — wasted CPU at the hot path | Compile the schema ONCE at module scope: `const compiled = z.compile(InboundMessageSchema)` then use `compiled.safeParse()` |
 
 ## Reference Map
 
