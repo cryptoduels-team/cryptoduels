@@ -287,8 +287,10 @@ const agentsContent = readFileSync(AGENTS_FILE, 'utf-8');
 const newContent = replaceSection(agentsContent, newSection);
 
 if (checkMode) {
-  // CI mode: exit 0 if in sync, 1 if not
-  if (newContent === agentsContent) {
+  // CI mode: exit 0 if in sync, 1 if not.
+  // EOL-agnostic: a Windows checkout writes CRLF while the generated section uses LF,
+  // so a raw byte comparison reports drift that does not exist.
+  if (newContent.replace(/\r\n/g, '\n') === agentsContent.replace(/\r\n/g, '\n')) {
     console.log('AGENTS.md is in sync.');
     process.exit(0);
   } else {
