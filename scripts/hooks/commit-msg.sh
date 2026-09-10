@@ -24,8 +24,16 @@ if ! npx --no-install commitlint --help &>/dev/null; then
   exit 0
 fi
 
-# Run commitlint on the commit message file ($1).
-if ! npx --no-install commitlint --edit "$1"; then
+# Resolve the message file: git passes it as $1, but the simple-git-hooks wrapper
+# appends the command without forwarding arguments, so fall back to the file git
+# itself writes the message to.
+MESSAGE_FILE="${1:-}"
+if [ -z "$MESSAGE_FILE" ]; then
+  MESSAGE_FILE=$(git rev-parse --git-path COMMIT_EDITMSG)
+fi
+
+# Run commitlint on the commit message file.
+if ! npx --no-install commitlint --edit "$MESSAGE_FILE"; then
   echo "ERROR: commitlint validation failed." >&2
   echo "" >&2
   echo "Example: feat(lobby): add player matchmaking queue" >&2

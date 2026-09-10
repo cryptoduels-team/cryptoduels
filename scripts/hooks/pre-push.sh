@@ -63,7 +63,18 @@ echo "Semgrep: no security issues found."
 # === TruffleHog: repository-wide secret scan ===
 if command -v trufflehog &>/dev/null; then
   echo "TruffleHog: scanning worktree files for verified secrets..."
-  if ! trufflehog filesystem --no-update --only-verified "$(pwd)"; then
+
+  # Skip build outputs, caches and pack files: they hold no keys, and walking them
+  # made this step read ~8 GB (4m33s) on every push — exactly the kind of friction
+  # that pushes people to bypass the hooks. The patterns live in a versioned file
+  # because regex backslashes do not survive shell interpolation reliably.
+  TRUFFLE_EXCLUDES="$(dirname "$0")/trufflehog-excludes.txt"
+  if [ ! -f "$TRUFFLE_EXCLUDES" ]; then
+    echo "TruffleHog exclude list missing at $TRUFFLE_EXCLUDES — refusing to run the scan unexcluded." >&2
+    exit 1
+  fi
+
+  if ! trufflehog filesystem --no-update --only-verified -x "$TRUFFLE_EXCLUDES" "$(pwd)"; then
     echo "TruffleHog found verified secrets. Fix them before pushing." >&2
     exit 1
   fi

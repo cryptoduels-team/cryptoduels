@@ -4,7 +4,9 @@
   "rules": {
     "scope-enum": [2, "always", [
       "contracts", "vault", "resolver", "worker", "ws",
-      "frontend", "lobby", "games", "wallet", "shared", "deploy"
+      "frontend", "lobby", "games", "wallet", "shared", "deploy",
+      "pi", "hooks", "skills", "tooling", "lint", "bdd",
+      "deps", "review", "openspec", "spec", "repo", "web"
     ]],
     "scope-empty": [2, "never"],
     "type-enum": [2, "always", [

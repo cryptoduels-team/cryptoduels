@@ -1,64 +1,118 @@
 # Hooks Inventory
 
-> **Estado (2026-09-09):** OpenCode fue desinstalado (proyecto + global). El plugin
-> `hooks-bridge` y los hooks que este documento describe son HISTÓRICOS. Su cobertura
-> (file-guard, destructive-command-guard, permission layer) quedó registrada aquí como
-> referencia; en Pi la protección equivalente viven en las skills + políticas de runtime.
-
 > Single source of truth for every enforcement hook in this repo.
-> Last verified: 2026-08-31 (alfred-dev secret-pattern port +12 rules; audit `audit/opencode-hooks-audit`).
+> Last verified: 2026-09-10 (OpenCode plugin ported to Pi; git hooks reinstalled).
 
-## 1. OpenCode plugin — `.opencode/plugins/hooks-bridge/`
+## What counts as a hook
 
-Registered in `opencode.json` → `plugin`. Runs only on agent tool calls
-(humans bypass it). Router: `edit`/`write`/`apply_patch` → pre/post-edit,
-`bash` → pre/post-bash (with `git commit` → pre-commit, `npm|yarn` → pre-npm).
+A **hook** is an automation wired into the execution of a step: it blocks or
+warns at runtime without the agent deciding whether to comply (block a push to
+`main`, a secret-bearing write, a destructive path, a commit message shape).
 
-Security guards (`isSecurityGuard: true`) fail **closed** on exception or
-timeout; the rest fail **open**. Post-edit/post-bash never block — warn
-signals are delivered through `client.app.log` (SDK) plus stderr JSON logs.
+A **skill** is knowledge: instructions the agent reads and may follow. Skills
+cannot enforce anything, so an enforcement rule must never live only in a skill.
+If a hook-shaped automation is ever found inside `.pi/skills/`, it belongs here
+instead.
 
-| Hook | Events | Action | Guard | Detects |
-|------|--------|--------|-------|---------|
-| secrets-guard | pre-edit | deny | yes | private keys, AWS/GitHub tokens (ghp_, github_pat_), Anthropic/OpenAI sk- keys, Slack tokens+webhooks, Discord webhooks, Google AIza, SendGrid SG., PEM blocks, JWTs, credential-bearing connection strings, password/secret assignments, dynamic eval, innerHTML |
-| destructive-command-guard | pre-bash | deny | yes | rm -rf /, force-push main, fork bombs, destructive node/python/ruby eval, sync fs mutation |
-| git-conventions-guard | pre-bash, pre-commit, pre-npm | deny | yes | push to main/master, npm/yarn (use pnpm), non-conventional commit msg |
-| file-guard | pre-edit | deny | yes | .env, solcInputs, private-key/keystore paths, build artifacts |
-| solidity-guard | pre-edit, post-edit | deny+warn | yes | unlimited approve (MaxUint256), Math.random/block.timestamp as seed |
-| code-hygiene | post-edit | warn | no | console.log, debugger, forwardRef, TODO w/o issue, >400 lines (advisory) |
-| design-tokens | post-edit | warn | no | hex color literals, casino terminology |
-| format-on-save | post-edit | allow | no | runs `biome check --write` / `solhint` (best-effort) |
-| commit-quality | pre-commit | deny | no | pnpm audit moderate, biome lint --staged |
-| solidity-compile-check | post-edit | warn | no | hardhat compile failure |
-| output-secrets-scanner | post-bash | warn | no | secrets printed in command output |
-| auto-test-runner | post-edit | allow | no | runs vitest for edited file's test (advisory — result never blocks) |
-| dependency-watch | post-edit | warn | no | package.json dep count notice |
-| evidence-guard | post-bash | allow | no | appends test/build commands to .opencode/evidence.json (no consumer) |
-| shared-types-change | post-edit | warn | no | packages/shared edits notice |
+## Active layers
 
-## 2. Git hooks — `scripts/hooks/*.sh` (simple-git-hooks, installed via `postinstall`)
+| # | Layer | Location | Runs for | Mechanism |
+|---|-------|----------|----------|-----------|
+| 1 | Agent tool guard | `.pi/extensions/hooks-guard.ts` | Pi agent sessions in this repo | `tool_call` hook (bash, write, edit) |
+| 2 | Agent permission table | `~/.pi/agent/extensions/permission-guard.ts` (global) | Pi agent sessions in every project | `tool_call` hook (bash ask-list, read deny-list) |
+| 3 | Git hooks | `scripts/hooks/*.sh` via `simple-git-hooks` | humans **and** agents | git hook protocol |
 
-Run on every `git` invocation (agent + humans). Wrappers live in the git
-common dir; `install-hooks.mjs` skips worktrees (hooks already active there).
+Layer 3 is the only layer that also covers a human typing `git push` directly,
+and the only one with a hard file-size gate.
+
+### Layer 1 — `.pi/extensions/hooks-guard.ts`
+
+| Guard | Applies to | Action | Blocks / warns on |
+|-------|-----------|--------|-------------------|
+| secrets-guard | `write`, `edit` (content) | block | private keys, AWS/GitHub/provider tokens, PEM blocks, JWTs, credential-bearing connection strings, Slack/Discord webhooks, hardcoded passwords, dynamic `eval`, unsafe `innerHTML` |
+| file-guard | `write`, `edit` (path) | block | `*.env` / `.env*`, private keys and keystores, `solcInputs`, `node_modules`, `.next`, `dist`, `contracts/artifacts`, `contracts/cache` |
+| git-conventions-guard | `bash` | block | `git push` onto `main`/`master` (any form, chained commands included), `npm`/`yarn` (use pnpm) |
+| code-hygiene | `write`, `edit` (content) | warn | `console.log`, `debugger`, `forwardRef`, `TODO` without issue ref, file crossing 400 lines |
+
+Both security guards **fail closed**: if the guard itself throws, the tool call
+is blocked rather than allowed.
+
+Markdown is exempt from the content scans (docs legitimately quote key formats).
+
+### Layer 2 — permission table (global extension)
+
+| Rule | Action |
+|------|--------|
+| `bash`: `rm -rf`, `rm -fr`, `dd if=`, `mkfs`, `format`, `chmod 777`, `sudo`, `git commit` | ask (block in headless) |
+| `read`: `.key`/`.pem`, `.env*`, `.ssh`, `secrets/`, `.aws/credentials`, `gh hosts.yml`, `.credentials`, `Library/Keychains`, `credentials.json` | deny |
+
+`git push`/`rebase`/`reset --hard`/force-push/`npm publish` also route through
+gentle-pi's own guardrails, so this layer does not duplicate those prompts.
+
+### Layer 3 — git hooks
+
+Installed by `scripts/hooks/install-hooks.mjs` (postinstall → `simple-git-hooks`).
+Verify with `pnpm test:hooks`.
 
 | Hook | Chain |
 |------|-------|
-| pre-commit | PATH bootstrap → skip/only/todo policy → storage-drift gate → Solhint+Aderyn (staged .sol) → GGA review → TruffleHog (staged, verified only) |
-| pre-push | PATH bootstrap → F3-G7 file-size gate (differential, >400 LoC) → Semgrep (security-audit + smart-contracts) → TruffleHog (worktree) |
-| commit-msg | PATH bootstrap → commitlint (conventional types + project scopes) |
-| post-merge | PATH bootstrap → pnpm install when lockfile/package.json changed |
+| pre-commit | PATH bootstrap → skip/only/todo policy → storage-drift gate → Solhint + Aderyn (staged `.sol`) → GGA review (provider-gated) → TruffleHog (staged, verified only) |
+| pre-push | PATH bootstrap → **F3-G7 file-size gate (fail-hard, differential >400 LoC)** → Semgrep → TruffleHog |
+| commit-msg | PATH bootstrap → commitlint (`.commitlintrc.json`) |
+| post-merge | PATH bootstrap → `pnpm install` when lockfile/package.json changed |
 
-## 3. Permission layer — `opencode.json` → `permission`
+## Retired OpenCode plugin — disposition of every hook
 
-`rm -rf`, `dd if=`, `mkfs`, `format`, `chmod 777`, `sudo` require approval
-before bash execution. Complements destructive-command-guard at the runtime
-layer (defense in depth).
+The plugin `.opencode/plugins/hooks-bridge/` was removed with OpenCode
+(2026-09-09, commit `54c45be7`). Full source is preserved at
+`Desktop/opencode-backup-20260909/repo-.opencode/plugins/hooks-bridge/`.
+Every hook it registered has an explicit home today:
 
-## Known gaps (surfaced by the 2026-08-27 audit, deferred by decision)
+| Retired hook | Disposition |
+|--------------|-------------|
+| secrets-guard | **Ported** → layer 1 `detectSecret` (18 content patterns) |
+| file-guard | **Ported** → layer 1 `findBlockedWritePath`; anchored relative-path patterns replaced by segment matching so absolute paths cannot bypass it |
+| git-conventions-guard | **Split**: push-to-main + npm/yarn → layer 1 `findBlockedCommand`; commit-message format → layer 3 `commit-msg` (commitlint) |
+| code-hygiene | **Ported as advisory** → layer 1 `findHygieneWarnings`; the hard 400-line block lives in layer 3 `pre-push` (differential, so pre-existing violators stay silent) |
+| destructive-command-guard | **Covered** by layer 2 + gentle-pi guardrails (`rm -rf`, `sudo`, force-push, `reset --hard`, `clean -fd`) |
+| solidity-guard | **Dropped** → Aderyn (`aderyn.yml`) + Slither + `contracts/AGENTS.md` own domain patterns; a transport-level regex is the wrong layer for Solidity semantics |
+| solidity-compile-check | **Dropped** → `hardhat compile` in CI and the pre-commit Aderyn step |
+| format-on-save | **Dropped** → `biome check` (lint script + CI) |
+| commit-quality | **Dropped** → layer 3 pre-commit chain + CI |
+| output-secrets-scanner | **Dropped** → TruffleHog on files (verified secrets) in pre-commit/pre-push; scanning tool *output* was the noisy layer |
+| auto-test-runner | **Dropped (dead)** → discarded its vitest result: latency without a signal |
+| evidence-guard | **Dropped (dead)** → wrote `.opencode/evidence.json`, no consumer ever read it |
+| dependency-watch | **Dropped (informational only)** → never blocked |
+| shared-types-change | **Dropped (informational only)** → never blocked |
+| design-tokens | **Dropped (warn-only cosmetic)** → covered by the design skills as knowledge |
 
-- `auto-test-runner` discards its vitest result (latency without signal).
-- `evidence-guard` writes a file no consumer reads; its stale `.gitignore`
-  entry pointing to the old `.claude/` path was removed together with the
-  Claude Code uninstall (2026-09-09).
-- `file-guard` anchored patterns (`^\.env`, `^node_modules/`) assume relative
-  paths — unverified against absolute-path tool args.
+The OpenCode permission layer (repo + global `opencode.json`) is layer 2 today.
+
+## Known gaps
+
+- **GGA AI review cannot run today.** `.gga` points at `PROVIDER="opencode:..."`
+  and OpenCode was removed on 2026-09-09. GGA supports only claude, gemini, codex,
+  opencode, cursor, kilo, kiro, ollama, lmstudio, github and minimax — Pi is not a
+  provider — and on this machine every one of those is either absent (claude,
+  cursor, kilo, kiro, minimax, opencode), unauthenticated (gemini, codex) or has
+  no server running (ollama, lmstudio); the `gh` token lacks the `models` scope.
+  The step therefore skips with a warning instead of blocking commits. Decide: point
+  `.gga` at an authenticated provider, or retire the step (AI review already runs in
+  the gentle-ai review pipeline and the `code-review` skill).
+- `commit-msg` receives the message file without arguments (the simple-git-hooks
+  wrapper appends the command verbatim), so the script falls back to
+  `git rev-parse --git-path COMMIT_EDITMSG` when `$1` is empty.
+- Layer 2 does not intercept bash commands that merely *reference* a secret path
+  (`cat .env`); only matching ask-prefixes and `read` are covered.
+- Layer 3 pre-push treats missing Semgrep/TruffleHog as a warning, not a block
+  (fail-open by decision: a developer without the tools is not locked out).
+- Layer 1 guards `bash`/`write`/`edit` only; `read` is layer 2's job.
+
+## Operating notes
+
+- Reinstall git hooks: `node scripts/hooks/install-hooks.mjs` (also runs on
+  `pnpm install`). It fails loudly if any hook is missing afterwards.
+- Run the hook tests: `pnpm test:hooks`.
+- Add a project extension rule by editing `.pi/extensions/hooks-guard.ts` and
+  covering it in `.pi/extensions/hooks-guard.test.ts`; project extensions load
+  once the project is trusted.

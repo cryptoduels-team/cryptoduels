@@ -1,0 +1,335 @@
+/**
+ * Tests for the project-level Pi hooks guard (.pi/extensions/hooks-guard.ts).
+ *
+ * A hook is an automation wired into execution (blocking a push to main, a
+ * secret-bearing write, a destructive path), not knowledge. These tests pin the
+ * guard contract; run via `pnpm test:hooks`.
+ */
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import hooksGuard, {
+  detectSecret,
+  type ExtensionContext,
+  findBlockedCommand,
+  findBlockedWritePath,
+  findHygieneWarnings,
+  type PiExtensionApi,
+  type ToolCallHandler,
+} from './index.ts';
+
+/* ------------------------------------------------------------------ */
+/*  secrets-guard — content scan on write/edit                         */
+/* ------------------------------------------------------------------ */
+
+describe('detectSecret', () => {
+  test('private key assigned to a key-like identifier', () => {
+    const content = `const privateKey = "0x${'a'.repeat(64)}";`;
+    assert.match(detectSecret(content, 'src/signer.ts') ?? '', /private key/i);
+  });
+
+  test('bare 64-hex hash is context-sensitive and stays allowed', () => {
+    const content = `const merkleRoot = "0x${'b'.repeat(64)}";`;
+    assert.equal(detectSecret(content, 'contracts/merkle.ts'), undefined);
+  });
+
+  test('AWS access key', () => {
+    assert.match(detectSecret('aws_access = "AKIAIOSFODNN7EXAMPLE"', 'a.ts') ?? '', /AWS/);
+  });
+
+  test('GitHub tokens (classic and fine-grained)', () => {
+    assert.notEqual(detectSecret(`token: ghp_${'a'.repeat(36)}`, 'a.ts'), undefined);
+    assert.notEqual(detectSecret(`token: github_pat_${'a'.repeat(22)}`, 'a.ts'), undefined);
+  });
+
+  test('provider keys (anthropic, generic sk-, google, sendgrid)', () => {
+    assert.notEqual(detectSecret(`sk-ant-${'a'.repeat(24)}`, 'a.ts'), undefined);
+    assert.notEqual(detectSecret(`sk-${'a'.repeat(32)}`, 'a.ts'), undefined);
+    assert.notEqual(detectSecret(`AIza${'a'.repeat(35)}`, 'a.ts'), undefined);
+    assert.notEqual(detectSecret(`SG.${'a'.repeat(20)}.${'b'.repeat(20)}`, 'a.ts'), undefined);
+  });
+
+  test('slack tokens and webhooks, discord webhooks', () => {
+    assert.notEqual(detectSecret(`xoxb-${'1'.repeat(12)}`, 'a.ts'), undefined);
+    assert.notEqual(detectSecret('https://hooks.slack.com/services/T/B/X', 'a.ts'), undefined);
+    assert.notEqual(detectSecret('https://discord.com/api/webhooks/123/abc', 'a.ts'), undefined);
+  });
+
+  test('PEM private key block', () => {
+    assert.match(detectSecret('-----BEGIN RSA PRIVATE KEY-----', 'a.ts') ?? '', /PEM/);
+  });
+
+  test('hardcoded JWT', () => {
+    const jwt = `eyJ${'a'.repeat(10)}.eyJ${'b'.repeat(10)}.${'c'.repeat(10)}`;
+    assert.notEqual(detectSecret(jwt, 'a.ts'), undefined);
+  });
+
+  test('connection string with embedded credentials', () => {
+    assert.notEqual(detectSecret('postgres://user:pw@localhost:5432/db', 'a.ts'), undefined);
+  });
+
+  test('hardcoded password/secret assignment', () => {
+    assert.notEqual(detectSecret('password = "hunter2secret"', 'a.ts'), undefined);
+  });
+
+  test('dynamic eval and unsafe innerHTML', () => {
+    assert.notEqual(detectSecret('eval("x" + userInput)', 'a.ts'), undefined);
+    assert.notEqual(detectSecret('el.innerHTML = userInput', 'a.tsx'), undefined);
+  });
+
+  test('markdown documents are exempt (docs legitimately discuss keys)', () => {
+    assert.equal(detectSecret(`token: ghp_${'a'.repeat(36)}`, 'docs/notes.md'), undefined);
+  });
+
+  test('clean source produces no finding', () => {
+    assert.equal(
+      detectSecret('export const add = (a: number, b: number): number => a + b;', 'a.ts'),
+      undefined,
+    );
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  file-guard — path scan on write/edit                               */
+/* ------------------------------------------------------------------ */
+
+describe('findBlockedWritePath', () => {
+  test('env files by basename, including absolute paths', () => {
+    assert.notEqual(findBlockedWritePath('.env'), undefined);
+    assert.notEqual(findBlockedWritePath('.env.local'), undefined);
+    assert.notEqual(findBlockedWritePath('.env.production'), undefined);
+    assert.notEqual(findBlockedWritePath('Y:/cryptoduels/.env'), undefined);
+    assert.notEqual(findBlockedWritePath('Y:/cryptoduels/apps/web/.env.local'), undefined);
+  });
+
+  test('committed env templates stay writable (env-sync CI keeps them current)', () => {
+    assert.equal(findBlockedWritePath('apps/web/.env.example'), undefined);
+    assert.equal(findBlockedWritePath('apps/worker/.env.sample'), undefined);
+    assert.equal(findBlockedWritePath('Y:/cryptoduels/contracts/.env.template'), undefined);
+  });
+
+  test('documentation about keys is not key material', () => {
+    assert.equal(findBlockedWritePath('docs/private-key-rotation.md'), undefined);
+    assert.notEqual(findBlockedWritePath('certs/private-key.pem'), undefined);
+  });
+
+  test('keys, keystores, deployment inputs and build artifacts', () => {
+    assert.notEqual(findBlockedWritePath('certs/private-key.pem'), undefined);
+    assert.notEqual(findBlockedWritePath('x/keystore/utc--0'), undefined);
+    assert.notEqual(
+      findBlockedWritePath('contracts/deployments/ronin/solcInputs/a.json'),
+      undefined,
+    );
+    assert.notEqual(findBlockedWritePath('node_modules/pkg/index.js'), undefined);
+    assert.notEqual(findBlockedWritePath('Y:/cryptoduels/node_modules/pkg/index.js'), undefined);
+    assert.notEqual(findBlockedWritePath('apps/web/.next/server.js'), undefined);
+    assert.notEqual(findBlockedWritePath('packages/shared/dist/index.js'), undefined);
+    assert.notEqual(findBlockedWritePath('contracts/artifacts/X.json'), undefined);
+    assert.notEqual(findBlockedWritePath('contracts/cache/x.json'), undefined);
+  });
+
+  test('ordinary source files are allowed', () => {
+    assert.equal(findBlockedWritePath('apps/worker/src/index.ts'), undefined);
+    assert.equal(findBlockedWritePath('.pi/extensions/hooks-guard.ts'), undefined);
+    assert.equal(findBlockedWritePath('.envrc.example'), undefined);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  git-conventions-guard — command scan on bash                       */
+/* ------------------------------------------------------------------ */
+
+describe('findBlockedCommand', () => {
+  test('push to main/master is blocked in every common form', () => {
+    assert.notEqual(findBlockedCommand('git push origin main'), undefined);
+    assert.notEqual(findBlockedCommand('git push origin master'), undefined);
+    assert.notEqual(findBlockedCommand('git push --force origin main'), undefined);
+    assert.notEqual(findBlockedCommand('git push -u origin main'), undefined);
+    assert.notEqual(findBlockedCommand('git push origin HEAD:main'), undefined);
+    assert.notEqual(findBlockedCommand('git push origin main:refs/heads/main'), undefined);
+  });
+
+  test('force-push shorthand (+main) cannot slip past the guard', () => {
+    assert.notEqual(findBlockedCommand('git push origin +main'), undefined);
+    assert.notEqual(findBlockedCommand('git push origin +master'), undefined);
+    assert.notEqual(findBlockedCommand('git push --force origin +main'), undefined);
+  });
+
+  test('chained commands are caught too (no anchoring bypass)', () => {
+    assert.notEqual(findBlockedCommand('cd /y/cryptoduels && git push origin main'), undefined);
+    assert.notEqual(findBlockedCommand('git status; git push origin main'), undefined);
+  });
+
+  test('feature branches and PR commands are allowed', () => {
+    assert.equal(findBlockedCommand('git push origin feat/pi-hooks-port'), undefined);
+    assert.equal(findBlockedCommand('git push'), undefined);
+    assert.equal(findBlockedCommand('git push -u origin feature/main'), undefined);
+    assert.equal(findBlockedCommand('git push origin main-fix'), undefined);
+    assert.equal(findBlockedCommand('gh pr create --base main --head feat/x'), undefined);
+  });
+
+  test('npm/yarn are blocked in favour of pnpm', () => {
+    assert.notEqual(findBlockedCommand('npm install'), undefined);
+    assert.notEqual(findBlockedCommand('yarn add left-pad'), undefined);
+    assert.notEqual(findBlockedCommand('npm run build'), undefined);
+    assert.equal(findBlockedCommand('pnpm install'), undefined);
+    assert.equal(findBlockedCommand('npx @cyfrin/aderyn --highs-only'), undefined);
+  });
+
+  test('unrelated commands are allowed', () => {
+    assert.equal(findBlockedCommand('git commit -m "feat: x"'), undefined);
+    assert.equal(findBlockedCommand('pnpm vitest run'), undefined);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  code-hygiene — advisory warnings only                              */
+/* ------------------------------------------------------------------ */
+
+describe('findHygieneWarnings', () => {
+  test('console.log and debugger warn; console.error does not', () => {
+    assert.equal(findHygieneWarnings('console.log("x");', 'a.ts').length, 1);
+    assert.equal(findHygieneWarnings('debugger;', 'a.ts').length, 1);
+    assert.equal(findHygieneWarnings('console.error("x");', 'a.ts').length, 0);
+  });
+
+  test('forwardRef warns on React files', () => {
+    assert.equal(findHygieneWarnings('const C = forwardRef(render);', 'a.tsx').length, 1);
+  });
+
+  test('TODO without an issue reference warns, with one does not', () => {
+    assert.equal(findHygieneWarnings('// TODO: revisit', 'a.ts').length, 1);
+    assert.equal(findHygieneWarnings('// TODO(#123): revisit', 'a.ts').length, 0);
+  });
+
+  test('files above 400 lines warn (AGENTS.md convention)', () => {
+    const long = Array.from({ length: 401 }, (_, i) => `const v${i} = ${i};`).join('\n');
+    assert.equal(findHygieneWarnings(long, 'a.ts').length, 1);
+    assert.equal(findHygieneWarnings('const a = 1;', 'a.ts').length, 0);
+  });
+
+  test('markdown and test files are exempt', () => {
+    assert.equal(findHygieneWarnings('console.log("x");', 'docs/a.md').length, 0);
+    assert.equal(findHygieneWarnings('console.log("x");', 'a.test.ts').length, 0);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/*  wiring — the extension registers one tool_call handler             */
+/* ------------------------------------------------------------------ */
+
+function harness() {
+  const handlers: ToolCallHandler[] = [];
+  const notifications: string[] = [];
+  const pi: PiExtensionApi = {
+    on: (eventName, handler) => {
+      assert.equal(eventName, 'tool_call');
+      handlers.push(handler);
+    },
+  };
+  hooksGuard(pi);
+  const ctx: ExtensionContext = {
+    hasUI: true,
+    ui: {
+      notify: (message: string) => {
+        notifications.push(message);
+      },
+    },
+  };
+  return { handlers, notifications, ctx };
+}
+
+describe('extension wiring', () => {
+  test('registers exactly one tool_call handler', () => {
+    const { handlers } = harness();
+    assert.equal(handlers.length, 1);
+  });
+
+  test('blocks a push to main', async () => {
+    const { handlers, ctx } = harness();
+    const result = await handlers[0]?.(
+      { toolName: 'bash', input: { command: 'git push origin main' } },
+      ctx,
+    );
+    assert.equal(result?.block, true);
+  });
+
+  test('blocks a write to .env', async () => {
+    const { handlers, ctx } = harness();
+    const result = await handlers[0]?.(
+      { toolName: 'write', input: { path: '.env', content: 'A=1' } },
+      ctx,
+    );
+    assert.equal(result?.block, true);
+  });
+
+  test('blocks a secret written through edit newText', async () => {
+    const { handlers, ctx } = harness();
+    const secret = `const k = "sk-${'a'.repeat(32)}";`;
+    const result = await handlers[0]?.(
+      { toolName: 'edit', input: { path: 'src/a.ts', edits: [{ oldText: 'x', newText: secret }] } },
+      ctx,
+    );
+    assert.equal(result?.block, true);
+  });
+
+  test('allows a clean write and stays silent', async () => {
+    const { handlers, notifications, ctx } = harness();
+    const result = await handlers[0]?.(
+      { toolName: 'write', input: { path: 'src/ok.ts', content: 'export const a = 1;' } },
+      ctx,
+    );
+    assert.equal(result, undefined);
+    assert.deepEqual(notifications, []);
+  });
+
+  test('warns (never blocks) on a hygiene violation', async () => {
+    const { handlers, notifications, ctx } = harness();
+    const result = await handlers[0]?.(
+      { toolName: 'write', input: { path: 'src/a.ts', content: 'console.log("x");' } },
+      ctx,
+    );
+    assert.equal(result, undefined);
+    assert.equal(notifications.length, 1);
+  });
+
+  test('ignores tools it does not guard', async () => {
+    const { handlers, ctx } = harness();
+    const result = await handlers[0]?.({ toolName: 'read', input: { path: '.env' } }, ctx);
+    assert.equal(result, undefined);
+  });
+
+  test('a broken warning channel warns instead of blocking the write', async () => {
+    const { handlers } = harness();
+    // The advisory scan runs after the security checks passed; if the delivery
+    // channel throws, the valid write must still go through.
+    const brokenCtx: ExtensionContext = {
+      hasUI: true,
+      ui: {
+        notify: () => {
+          throw new Error('notification channel down');
+        },
+      },
+    };
+    const result = await handlers[0]?.(
+      { toolName: 'write', input: { path: 'src/a.ts', content: 'console.log("x");' } },
+      brokenCtx,
+    );
+    assert.equal(result, undefined);
+  });
+
+  test('fails closed when a guard throws', async () => {
+    const { handlers, ctx } = harness();
+    const result = await handlers[0]?.(
+      {
+        toolName: 'bash',
+        input: {
+          get command(): string {
+            throw new Error('boom');
+          },
+        },
+      },
+      ctx,
+    );
+    assert.equal(result?.block, true);
+  });
+});

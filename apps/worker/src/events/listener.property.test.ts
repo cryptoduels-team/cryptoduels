@@ -8,8 +8,8 @@ import fc from 'fast-check';
 import type { Log, PublicClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
-import { DEFAULT_CONFIRMATION_MARGIN } from './listener-recovery-strategy.js';
 import { EventListener } from './listener.js';
+import { DEFAULT_CONFIRMATION_MARGIN } from './listener-recovery-strategy.js';
 
 // Mirror of `listener.ts:15`. Drift breaks chunking invariants.
 const RONIN_MAX_BLOCK_RANGE = 200n;
