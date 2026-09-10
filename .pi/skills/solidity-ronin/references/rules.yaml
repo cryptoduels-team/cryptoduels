@@ -113,11 +113,11 @@ rules:
     target: ".github/workflows/*.yml"
     expect: "slither"
     description: "CI should run Slither static analysis on every PR at minimum"
-    severity: suggest
+    severity: info
 
   - id: solidity-ronin/aderyn-ci
     type: config
     target: ".github/workflows/*.yml"
     expect: "aderyn"
     description: "CI should run Aderyn static analysis as second opinion to Slither"
-    severity: suggest
+    severity: info

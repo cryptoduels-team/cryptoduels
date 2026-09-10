@@ -1,0 +1,74 @@
+name: Skills Layer
+
+run-name: Skills Layer — ${{ github.ref_name }}
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.pi/skills/**'
+      - 'scripts/skills/**'
+      - 'skills/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'biome.json'
+      - '.github/workflows/skills.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.pi/skills/**'
+      - 'scripts/skills/**'
+      - 'skills/**'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'biome.json'
+      - '.github/workflows/skills.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: skills-layer-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  skills-layer:
+    name: Skills Layer
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+
+      - name: Setup Node 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # SKILL.md frontmatter, references/rules.yaml schema, the group index and the
+      # knowledge/procedure split. This is the gate that would have caught the 11
+      # BOM-prefixed SKILL.md files and the six index entries pointing at names.
+      - name: Validate the skills layer
+        run: pnpm run validate:skills
+
+      - name: Skills layer tests
+        run: pnpm run test:skills
+
+      # AGENTS.md is generated from SKILL.md frontmatter: drift there breaks the
+      # auto-invoke tables the agent reads.
+      - name: AGENTS.md in sync
+        run: node .pi/skills/skill-sync/assets/sync.mjs --check
+
+      # The tooling behind the layer (including the validator itself) is .mjs and
+      # was outside the linter until biome.json included it.
+      - name: Lint the skills tooling
+        run: pnpm exec biome check scripts/skills skills

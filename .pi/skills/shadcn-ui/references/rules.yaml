@@ -1,19 +1,27 @@
-# shadcn/ui References
+# Reglas verificables — Skill: shadcn-ui
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+#
+# Metadatos de la skill (antes en un fichero que se llamaba rules.yaml sin serlo):
+#   versions.latest: 4.19.1 | versions.skill_current: 4.19.1 | versions.react_latest: 0.3.1
+#   versions.verified: 2026-08-31
+#   sources.releases: https://github.com/shadcn/ui/releases
+#   sources.source: https://github.com/shadcn/ui
+#   sources.docs: https://ui.shadcn.com
+#   base: radix | custom_theme: true | never_default: true
+#   toast: no-sonner — se usa Sileo
 
-## Versions
-- latest: "4.19.1"
-- skill_current: "4.19.1"
-- react_latest: "0.3.1"
-- verified: "2026-08-31"
+rules:
+  - id: shadcn-ui/icon-library
+    type: pattern
+    target: "apps/web/src/**/*.tsx"
+    expect: "@phosphor-icons/react"
+    description: "Los iconos se importan de @phosphor-icons/react (convencion del repo), no de otras librerias de iconos"
+    severity: warn
 
-## Sources
-- releases: "https://github.com/shadcn/ui/releases"
-- source: "https://github.com/shadcn/ui"
-- docs: "https://ui.shadcn.com"
-
-## Rules
-- custom_theme: true
-- never_default: true
-- base: "radix"
-- icon_library: "@phosphor-icons/react"
-- toast: "no-sonner — use Sileo"
+  - id: shadcn-ui/no-sonner
+    type: anti-pattern
+    target: "apps/web/src/**/*.{ts,tsx}"
+    expect: "from [\"']sonner[\"']"
+    description: "Prohibido sonner: las notificaciones toast usan Sileo (sileo-toast-notifications)"
+    severity: error
