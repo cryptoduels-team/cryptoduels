@@ -15,7 +15,7 @@ Feature: Backfill de eventos on-chain con chunking y RPC resilience
     When el listener hace backfill de logs desde el checkpoint hasta el head en chunk de 200 blocks
     Then el worker realiza 3 solicitudes getLogs para completar el backfill
     And procesa todos los eventos de cada chunk en orden cronologico
-    And el checkpoint avanza a bloque 1500
+    And el checkpoint avanza al objetivo del sweep (head menos el margen de confirmaciones)
 
   @bdd @critical
   Scenario: RPC rate limit provoca retry con backoff exponencial

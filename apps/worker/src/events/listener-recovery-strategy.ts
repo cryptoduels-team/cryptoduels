@@ -9,7 +9,13 @@
 import type { PublicClient } from 'viem';
 import { logger } from '../logger.js';
 
-const DEFAULT_CONFIRMATION_MARGIN = 2;
+/**
+ * Reorg buffer applied by {@link getBlockNumberSafe}: the sweep never advances
+ * past `latest - margin`, so the newest blocks are picked up on a later tick
+ * once they are that much older. Exported so tests can assert the sweep target
+ * instead of hard-coding a block number that drifts when the buffer changes.
+ */
+export const DEFAULT_CONFIRMATION_MARGIN = 2;
 
 /**
  * Block number via `latest` minus a configurable confirmation margin.
