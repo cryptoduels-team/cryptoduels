@@ -11,7 +11,6 @@
  * guard would break extension loading for the whole repository.
  */
 import assert from 'node:assert/strict';
-console.log("debug temporal para la demo de GGA");
 import { describe, test } from 'node:test';
 import hooksGuard, {
   detectSecret,
