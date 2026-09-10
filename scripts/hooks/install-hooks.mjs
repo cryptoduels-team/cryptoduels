@@ -15,20 +15,35 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const projectRoot = process.cwd();
 const gitRef = resolve(projectRoot, '.git');
-const isWorktree = existsSync(gitRef) && !existsSync(resolve(gitRef, 'hooks'));
+const hooksDir = resolve(gitRef, 'hooks');
+const isWorktree = existsSync(gitRef) && !existsSync(hooksDir);
 
 if (isWorktree) {
   // Hooks live in the common dir already; nothing to install here.
   process.exit(0);
 }
 
+// The hook list comes from package.json: one source of truth, so a newly wired
+// hook cannot be installed-but-unverified.
+const packageJson = JSON.parse(readFileSync(resolve(projectRoot, 'package.json'), 'utf8'));
+const expectedHooks = Object.keys(packageJson['simple-git-hooks'] ?? {});
+if (expectedHooks.length === 0) {
+  console.error('[install-hooks] package.json declares no "simple-git-hooks" entries.');
+  process.exit(1);
+}
+
 const cliPath = resolve(projectRoot, 'node_modules', 'simple-git-hooks', 'cli.js');
-const child = spawnSync(process.execPath, [cliPath, ...process.argv.slice(1)], {
+// Forward only real CLI arguments. simple-git-hooks reads argv[2] as a custom
+// config path, so forwarding this script's own path (slice(1)) made it load the
+// installer as the config, find no hook keys, and DELETE every installed hook
+// while still printing success. slice(2) leaves argv[2] empty, so the hook
+// config resolves from package.json as intended.
+const child = spawnSync(process.execPath, [cliPath, ...process.argv.slice(2)], {
   cwd: projectRoot,
   stdio: 'inherit',
 });
@@ -36,4 +51,19 @@ if (child.error) {
   console.error(`[install-hooks] Failed to run ${cliPath}: ${child.error.message}`);
   process.exit(1);
 }
-process.exit(child.status ?? 1);
+if (child.status !== 0) {
+  process.exit(child.status ?? 1);
+}
+
+// The CLI reports success even when it installed nothing (or removed hooks), so
+// trust the filesystem instead of its exit code.
+const missing = expectedHooks.filter((hook) => !existsSync(resolve(hooksDir, hook)));
+if (missing.length > 0) {
+  console.error(
+    `[install-hooks] Reported success but these hooks are not installed: ${missing.join(', ')}. ` +
+      'Check the "simple-git-hooks" entry in package.json.',
+  );
+  process.exit(1);
+}
+
+process.exit(0);
