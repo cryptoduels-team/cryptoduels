@@ -410,6 +410,7 @@ async function scanAllSkills() {
 
     results.push({
       name,
+      dir,
       score: info.score,
       status: categorizeScore(info.score),
       reasons,
@@ -507,7 +508,10 @@ async function scanGroupSkills(groupName) {
   }
 
   const all = await scanAllSkills();
-  return all.filter((s) => skillNames.includes(s.name));
+  // groups.yaml entries are DIRECTORY names, not frontmatter names (a skill can be
+  // named apple-experience-design while living in apple-experience/). Matching by
+  // name silently dropped those entries from every group.
+  return all.filter((s) => skillNames.includes(s.dir));
 }
 
 // ============================================================================

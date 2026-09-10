@@ -188,6 +188,6 @@ groups:
       - zod-4
 
   tooling:
-    description: "Tooling y proceso para agentes: exploracion de codigo, skills, ADRs, reviews"
+    description: "Exploracion de codigo y herramientas del agente (las skills de procedimiento no van en grupos)"
     skills:
       - tgrep-exploration
