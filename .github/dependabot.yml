@@ -22,19 +22,6 @@ updates:
         update-types:
           - "minor"
           - "patch"
-        # The contracts toolchain made the whole grouped batch fail with an
-        # opaque unknown_error in the Dependabot updater: five consecutive daily
-        # runs failed (2026-09-04, 07, 08, 09, 10) and zero update PRs were
-        # opened. Keeping these out of the group isolates the failure: the rest
-        # of the monorepo still gets grouped updates, these get individual PRs
-        # subject to the open-pull-requests limit. Drop an entry once its update
-        # resolves cleanly again.
-        exclude-patterns:
-          - "hardhat"
-          - "hardhat-deploy"
-          - "@rocketh/*"
-          - "rocketh"
-          - "@nomicfoundation/hardhat-*"
     ignore:
       # Tailwind CSS 4.2.2 pinned — never auto-update (breaking token changes)
       - dependency-name: "tailwindcss"
