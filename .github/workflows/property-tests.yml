@@ -5,6 +5,20 @@ on:
   schedule:
     # 03:00 UTC daily
     - cron: '0 3 * * *'
+  # Also gate PRs: the suite runs in seconds, and running it only nightly let
+  # drift accumulate unseen (two separate regressions in Sep 2026).
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/worker/src/**'
+      - 'packages/shared/src/**'
+      - '.github/workflows/property-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/worker/src/**'
+      - 'packages/shared/src/**'
+      - '.github/workflows/property-tests.yml'
   workflow_dispatch:
 
 concurrency:
