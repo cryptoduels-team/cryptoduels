@@ -366,6 +366,20 @@ Usar el formato array `rules:` del schema v1. Asignar `id` como `{skill-name}/{t
 
 Si no existe `references/rules.yaml` → CREARLO con header de formato v1 y array `rules: []`.
 
+### Anti-patrones del refresh (verificados en el port del 2026-09-10)
+
+Un refresh profundo puede escribir contenido dañado que **pasa los parsers**. Verificar SIEMPRE
+antes de aprobar el diff, no leerlo a ojo:
+
+| anti-patron | sintoma | deteccion |
+|-------------|---------|-----------|
+| **Frontmatter soldado** | `description:` seguido de una linea sin indentar, o de texto del cuerpo pegado al final de la descripcion | parsear el bloque `---` con un YAML parser real; a ojo parece correcto |
+| **Reindentacion estructural** | el YAML sigue siendo valido pero una clave cambia de padre (ej. `trusted_types` sale de `versions:` y pasa a hermano suyo) | comparar la estructura **parseada** contra el commit base, no solo que parsee: la validez no es equivalencia estructural |
+| **Ruta muerta tras migracion** | `target:` / `filePattern:` apuntando a un arbol que ya no existe (`.opencode/**` cuando el registro vive en `.pi/skills`) | buscar el prefijo del arbol en todo `rules.yaml` y contrastarlo con el arbol real; una regla cuyo target no matchea nada nunca dispara |
+
+El mojibake CP1252 (`â€”`, `Ã³n`, `Â§`) es un cuarto defecto observado, pero es cosmetico: se
+repara con un decodificador reversible, nunca con una tabla de sustitucion a ciegas.
+
 #### Step 6c: Diff approval gate
 
 > Antes de escribir cambios al disco, mostrar el diff propuesto al usuario para aprobacion. El usuario aprobo el PLAN en Step 0, pero no ha visto QUE se va a cambiar especificamente.
