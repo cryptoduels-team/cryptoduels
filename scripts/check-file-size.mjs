@@ -46,6 +46,11 @@ export const MAX_LOC = 400;
  * common case first (tests > generated > engineering scripts).
  */
 export const EXCLUDED_PATTERNS = Object.freeze([
+  // Documentation — the convention is "Maximo 400 lineas por archivo" for code, and
+  // this repo's skill documents are deliberately long (59 SKILL.md files are over
+  // 400 LoC on the default head, e.g. commit-reveal-games at 813). Counting prose
+  // as LoC blocked a merge whose only sin was importing files already on main.
+  /\.(md|mdx)$/,
   // Test files — fixtures + permutations legitimately push LoC.
   /\.test\.(mjs|cjs|js|jsx|ts|tsx)$/,
   /\.spec\.(mjs|cjs|js|jsx|ts|tsx)$/,
