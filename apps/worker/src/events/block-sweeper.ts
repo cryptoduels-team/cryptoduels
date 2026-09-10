@@ -1,3 +1,10 @@
+/**
+ * Block sweeper — sweeps a block range in RPC-safe chunks.
+ *
+ * Used by both the polling loop (startPolling) and the startup replay
+ * (_replayMissedEventsInner). The caller provides the log-query callback
+ * so each sweep can use its own BDD tricks (error injection, counters).
+ */
 import { CHUNK_POST_L2, CHUNK_PRE_L2, resolveHardforkBlock } from './constants.js';
 
 export type ChunkCallback = (fromBlock: bigint, toBlock: bigint) => Promise<void>;
