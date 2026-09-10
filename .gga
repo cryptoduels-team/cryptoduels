@@ -1,21 +1,26 @@
 # Gentleman Guardian Angel Configuration
-# https://github.com/your-org/gga
+# https://github.com/Gentleman-Programming/gentleman-guardian-angel
 
 # AI Provider (required)
-# Options: claude, gemini, codex, opencode, ollama:<model>, lmstudio[:model], github:<model>
+# Options: claude, gemini, codex, opencode, cursor[:model], kilo[:model], kiro,
+#          pi[:model], ollama:<model>, lmstudio[:model], github:<model>, minimax[:model]
 # Examples:
-#   PROVIDER="opencode:nan/qwen3.6"
+#   PROVIDER="pi:nan/qwen3.6"
+#   PROVIDER="pi"
+#   PROVIDER="claude"
 #   PROVIDER="gemini"
 #   PROVIDER="codex"
 #   PROVIDER="opencode"
 #   PROVIDER="opencode:anthropic/claude-opus-4-5"
 #   PROVIDER="ollama:llama3.2"
-#   PROVIDER="ollama:codellama"
 #   PROVIDER="lmstudio"
 #   PROVIDER="lmstudio:qwen2.5-coder-7b-instruct"
 #   PROVIDER="github:gpt-4o"
-#   PROVIDER="github:deepseek-r1"
-PROVIDER="opencode:nan/qwen3.6"
+# Run the review through Pi, the same CLI used for development: `pi -p` prints
+# only the assistant answer, so the STATUS line is never buried in a transcript
+# (the previous opencode provider tripped GGA's positional parser - GGA #113).
+# Drop the ":model" suffix to use whatever model Pi is configured with.
+PROVIDER="pi:nan/qwen3.6"
 
 # File patterns to include in review (comma-separated)
 # Default: * (all files)
@@ -30,7 +35,7 @@ FILE_PATTERNS="*.ts,*.tsx,*.js,*.jsx,*.sol"
 # Examples:
 #   EXCLUDE_PATTERNS="*.test.ts,*.spec.ts"
 #   EXCLUDE_PATTERNS="*_test.go,*.mock.ts"
-EXCLUDE_PATTERNS="*.test.ts,*.spec.ts,*.test.tsx,*.spec.tsx,*.d.ts,.opencode/skills/**"
+EXCLUDE_PATTERNS="*.test.ts,*.spec.ts,*.test.tsx,*.spec.tsx,*.d.ts,.pi/skills/**"
 
 # File containing code review rules
 # Default: AGENTS.md
@@ -38,12 +43,12 @@ RULES_FILE="GGA-rules.md"
 
 # Strict mode: fail if AI response is ambiguous
 # Default: true
-# NOTE: set to false because STRICT_MODE=true requires the STATUS: line within
-# the first 30 lines of provider output, but opencode:nan/qwen3.6 emits the
-# verdict at the END of a long, well-formed review ("STATUS: PASSED / ...").
-# That positional heuristic false-blocks every passing commit even when the
-# model clearly PASSED. false still requires an unambiguous STATUS: PASSED/FAILED
-# line anywhere in the output -- it only drops the arbitrary 30-line window.
+# NOTE: left false on purpose. STRICT_MODE=true also requires the STATUS: line
+# within the first 30 lines of provider output; false still requires an
+# unambiguous STATUS: PASSED/FAILED line, anywhere in the output. That positional
+# window is what false-blocked passing commits before (GGA #113). Pi print mode
+# emits the verdict first, so true would work today, but a model preamble would
+# turn a passing review into a blocked commit.
 STRICT_MODE="false"
 
 # Timeout in seconds for AI provider response
