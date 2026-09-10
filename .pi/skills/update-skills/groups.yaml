@@ -1,173 +1,188 @@
 # Indice de skills agrupadas por dominio para actualizacion por lotes.
-# GENERADO por skill-sync. NO editar manualmente — cambios manuales se pierden
-# al regenerar. Para anadir/quitar skills de un grupo, modificar el skill-sync
-# y regenerar este archivo.
+# Mantenido a mano: ningun script regenera este archivo (el audit de skill-sync solo
+# lo lee para reportar huerfanas y fantasmas; update-skills lo lee para filtrar por
+# grupo). Al crear una skill nueva, anadirla aqui al grupo que corresponda.
 
 groups:
   frontend:
     description: "UI, framework, CSS, componentes"
     skills:
-      - next-best-practices
-      - next-cache-components
-      - nextjs16-skills
-      - nextjs-rate-limiting-protection
-      - tailwind-v4-shadcn
-      - shadcn-ui
-      - framer-motion-game-animations
-      - core-web-vitals
-      - pwa-mobile-optimization
-      - tanstack-query
-      - tanstack-table
-      - vercel-react-best-practices
-      - vercel-composition-patterns
-      - react-component-testing
-      - react-doctor
-      - sileo-toast-notifications
-      - gsap-core
-      - gsap-react
-      - gsap-scrolltrigger
-      - gsap-plugins
-      - gsap-performance
-      - gsap-utils
-      - accessibility
-      - apple-experience-design
-      - high-end-visual-design
-      - industrial-brutalist-ui
-      - landing-page-patterns
-      - playwright-best-practices
-      - qa-visual
-      - redesign-existing-projects
-      - web-design-guidelines
-      - design-taste-frontend
 
   web3:
     description: "Wallet, on-chain frontend, USDC flows"
     skills:
+      - accessibility
+      - agentation
+      - agentation-self-driving
+      - apple-experience-design
+      - core-web-vitals
+      - design-taste-frontend
+      - framer-motion-game-animations
       - frontend-web3
-      - usdc-erc20-approval-flows
-      - siwe-authentication
+      - game-result-verification
+      - gsap-core
+      - gsap-performance
+      - gsap-plugins
+      - gsap-react
+      - gsap-scrolltrigger
+      - gsap-utils
+      - high-end-visual-design
+      - industrial-brutalist-ui
+      - landing-page-patterns
+      - next-best-practices
+      - next-cache-components
+      - next-upgrade
+      - nextjs-rate-limiting-protection
+      - nextjs16-skills
+      - playwright-best-practices
+      - pwa-mobile-optimization
+      - qa-visual
+      - react-component-testing
+      - react-doctor
+      - redesign-existing-projects
       - rns-integration
       - ronin-waypoint-integration
-      - game-result-verification
+      - shadcn-ui
+      - sileo-toast-notifications
+      - siwe-authentication
+      - tailwind-v4-shadcn
+      - tanstack-query
+      - tanstack-table
+      - usdc-erc20-approval-flows
+      - vercel-composition-patterns
+      - vercel-react-best-practices
+      - web-design-guidelines
       - websocket-client-react
-
   blockchain:
     description: "Smart contracts, deploy, audit"
     skills:
-      - solidity-ronin
-      - solidity-testing
-      - uups-proxy-patterns
-      - deploy-ronin
-      - defi-security
-      - slither-analysis
+
       - aderyn-analysis
       - contract-invariant-testing
+      - contract-security
+      - deploy-ronin
       - foundry-fuzz-testing
       - gnosis-safe-multisig
+      - slither-analysis
+      - solidity-ronin
+      - solidity-testing
       - subgraph-indexing
-
+      - uups-proxy-patterns
   backend:
     description: "Worker Node.js, WebSocket, matchmaking, Redis"
     skills:
-      - ws-protocol
-      - matchmaking-engine
-      - redis-patterns
+
       - concurrency-patterns
-      - resilience-patterns
-      - operator-wallet-management
-      - on-chain-event-listener
+      - dependency-injection-node
       - duel-state-recovery
       - event-driven-architecture
-      - dependency-injection-node
-      - vitest-worker-testing
+      - matchmaking-engine
       - message-protocol-design
+      - on-chain-event-listener
+      - operator-wallet-management
+      - redis-patterns
+      - resilience-patterns
       - saga-orchestration
-
+      - vitest-worker-testing
+      - ws-protocol
   testing:
     description: "Unit, integration, E2E, fuzz, BDD"
     skills:
-      - bdd-gherkin
-      - solidity-testing
-      - vitest-worker-testing
-      - react-component-testing
-      - e2e-testing-patterns
-      - playwright-best-practices
-      - foundry-fuzz-testing
-      - contract-invariant-testing
-      - qa-visual
-      - expect-cli
+
       - agent-browser
+      - bdd-gherkin
+      - contract-invariant-testing
+      - e2e-testing-patterns
+      - expect-cli
+      - foundry-fuzz-testing
+      - playwright-best-practices
+      - qa-visual
+      - react-component-testing
+      - solidity-testing
       - test-driven-development
       - testing-patterns
-
+      - vitest-worker-testing
   security:
     description: "Seguridad full-stack: contratos, app, audit, AI/agent security"
     skills:
-      - defi-security
-      - blockchain-game-security
-      - security-hardening-app
-      - vulnerability-scanner
-      - self-security-audit
-      - slither-analysis
       - aderyn-analysis
+      - blockchain-game-security
+      - bountyforge
+      - compliance-check
+      - contract-security
       - mcp-security
       - rag-security
+      - security-hardening-app
+      - self-security-audit
+      - slither-analysis
+      - threat-model
+      - vulnerability-scanner
       - ws-security-testing
-
   devops:
     description: "CI/CD, deploy, monitoring, observabilidad"
     skills:
-      - turborepo-monorepo
-      - railway-general-knowledge
       - deploy-ronin
       - deploy-to-vercel
       - deployment-strategies
       - github-actions-templates
-      - sentry
+      - github-pr
+      - incident-response
       - monitoring-observability
       - observability-sli-slo
       - performance-load-testing
+      - railway-general-knowledge
       - secrets-management
-      - github-pr
-
+      - sentry
+      - turborepo-monorepo
   design:
     description: "UI/UX, accesibilidad, SEO, landing"
     skills:
-      - soft-skill
-      - taste-skill
-      - apple-experience
-      - landing-page-patterns
-      - web-design-guidelines
-      - accessibility
-      - seo
-      - redesign-skill
-      - brutalist-skill
 
+      - accessibility
+      - apple-experience-design
+      - design-taste-frontend
+      - high-end-visual-design
+      - industrial-brutalist-ui
+      - landing-page-patterns
+      - redesign-existing-projects
+      - seo
+      - web-design-guidelines
   games:
     description: "Juegos CryptoDuels, animaciones, anti-cheat"
     skills:
+
       - add-game
-      - framer-motion-game-animations
       - chess-anti-cheat
       - commit-reveal-games
-
+      - framer-motion-game-animations
   patterns:
     description: "Patrones transversales de arquitectura y codigo"
     skills:
-      - clean-architecture
-      - clean-code
-      - error-handling-patterns
-      - state-machine-patterns
-      - idempotency-patterns
-      - money-decimal-handling
-      - logging-best-practices
-      - data-validation-patterns
+      - analyze-new-repo
       - api-patterns
       - caching-strategies
-      - systematic-debugging
-      - typescript-expert
-      - typescript-advanced-types
-      - zod-4
-      - verification-before-completion
+      - clean-architecture
+      - clean-code
       - code-review
-      - analyze-new-repo
+      - data-validation-patterns
+      - error-handling-patterns
+      - idempotency-patterns
+      - logging-best-practices
+      - money-decimal-handling
+      - state-machine-patterns
+      - systematic-debugging
+      - typescript-advanced-types
+      - typescript-expert
+      - verification-before-completion
+      - zod-4
+  tooling:
+    description: "Tooling y proceso para agentes: exploracion de codigo, skills, ADRs, reviews"
+    skills:
+
+      - enterprise-review
+      - evaluate-dependency
+      - grill-with-docs
+      - sync-project-docs
+      - tgrep-exploration
+      - verify-skills
+      - write-adr
