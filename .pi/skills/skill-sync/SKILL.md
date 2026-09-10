@@ -99,6 +99,11 @@ If the script is not available, the agent should:
 
 ### Purpose
 
+> **BOM guard**: este fichero es dueno de uno de los dos parsers de frontmatter del repo
+> (`assets/sync.mjs`). Su guarda (linea 64, `strip UTF-8 BOM before anchoring`) no es
+> redundante: 11 SKILL.md llegaron con BOM y se saltaban en silencio donde faltaba la guarda.
+> No la elimines.
+
 Detects orphaned skills (not in any group) and phantom skills (in groups but not on disk) to keep the group index up to date.
 
 ### When to Run
@@ -124,7 +129,7 @@ Always run this audit AFTER completing Part 1 (AGENTS.md sync).
    - **Orphaned**: skills on disk that do NOT appear in any group **and are not pipeline/procedure skills** (exclusion below)
    - **Phantom**: skills in groups that do NOT exist on disk
 
-   **Exclusion — pipeline/procedure skills**: some skills are deliberately in no group because they describe *how to work* rather than knowledge about the stack: enforce-skills, enterprise-review, ship, update-skills, verify-skills, skill-sync, skill-creator, learn, sprint-journal, output-skill, sync-project-docs, write-adr, evaluate-dependency, grill-with-docs and the ponytail family (ponytail, ponytail-audit, ponytail-debt, ponytail-help, ponytail-review). Never report them as orphaned and never suggest a group for them. Canonical rule and list: header of `.pi/skills/update-skills/groups.yaml`.
+   **Exclusion — pipeline/procedure skills**: skills that describe *how to work* rather than knowledge about the stack are deliberately in no group. Never report them as orphaned and never suggest a group for them. The canonical rule and the full list live in the header of `.pi/skills/update-skills/groups.yaml` — read them there, never duplicate the list in tooling or docs.
 
 5. **Suggest groups for orphaned knowledge skills** (never for the pipeline/procedure skills above) using heuristics:
    - Use the `scope` field from frontmatter as the primary hint
