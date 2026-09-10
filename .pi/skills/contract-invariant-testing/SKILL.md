@@ -1,4 +1,4 @@
-﻿---
+---
 name: contract-invariant-testing
 description: >-
   Property-based and invariant testing for CryptoDuels smart contracts.

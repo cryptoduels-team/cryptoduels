@@ -322,7 +322,7 @@ Principios de merge (detallados en `references/merge-strategy.md`):
 
 #### Step 6b: Sincronizar rules.yaml (CONTRATO VERIFICABLE — solo si existe)
 
-> **Condicional**: este paso SOLO ejecuta si el skill tiene `references/rules.yaml`. Si no existe, skip este paso. Solo 2-3 skills en el proyecto usan rules.yaml actualmente.
+> **Condicional**: este paso SOLO ejecuta si el skill tiene `references/rules.yaml`. Si no existe, skip este paso. Excepcion: las skills de pipeline/procedimiento (ver lista canonica en la cabecera de groups.yaml) nunca llevan rules.yaml — describen *como trabajar*, no conocimiento verificable del stack.
 
 Tras actualizar el SKILL.md, el contrato de verificacion (`references/rules.yaml`) debe reflejar los mismos cambios. Sin esto, `verify-skills` detecta DRIFT entre lo documentado y lo verificado.
 
@@ -364,7 +364,7 @@ Si es SI → anadir entrada al array `rules:` en `references/rules.yaml`:
 
 Usar el formato array `rules:` del schema v1. Asignar `id` como `{skill-name}/{topic}`.
 
-Si no existe `references/rules.yaml` → CREARLO con header de formato v1 y array `rules: []`.
+Si no existe `references/rules.yaml`, skip este paso. Las skills de pipeline/procedimiento nunca llevan rules.yaml (ver cabecera de groups.yaml).
 
 ### Anti-patrones del refresh (verificados en el port del 2026-09-10)
 

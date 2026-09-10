@@ -7,13 +7,14 @@
     "@commitlint/cli": "^21.2.2",
     "@commitlint/config-conventional": "^21.2.2",
     "@cucumber/cucumber": "^13.2.1",
+    "jscpd": "5.0.9",
     "nanoid": "^6.0.1",
     "simple-git-hooks": "^2.11.1",
     "tsx": "^4.23.12",
     "turbo": "^2.10.11",
     "typescript": "~6.0.3",
     "vite": "^8.2.2",
-    "jscpd": "5.0.9"
+    "yaml": "^2.9.0"
   },
   "scripts": {
     "build": "turbo build",
@@ -39,7 +40,9 @@
     "lint:fix": "biome check --write .",
     "test:dry": "jscpd --config .jscpd.json",
     "test:dry:diff": "node scripts/dry-diff.mjs",
-    "postinstall": "node scripts/hooks/install-hooks.mjs"
+    "postinstall": "node scripts/hooks/install-hooks.mjs",
+    "validate:skills": "node scripts/skills/validate-skills.mjs",
+    "test:skills": "node --test scripts/skills/validate-skills.test.mjs .pi/skills/learn/tests/learn-migration.test.mjs"
   },
   "simple-git-hooks": {
     "pre-commit": "bash scripts/hooks/pre-commit.sh",

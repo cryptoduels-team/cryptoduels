@@ -36,7 +36,7 @@ rules:
   - id: rns-integration/no-localstorage-rns-cache
     type: anti-pattern
     target: "apps/web/**/*.{ts,tsx}"
-    expect: "localStorage.*rns|localStorage.*\.ron"
+    expect: 'localStorage.*rns|localStorage.*\.ron'
     description: "No agregar capa localStorage cache sobre TanStack Query — introduce bugs de desincronizacion"
     severity: warn
 

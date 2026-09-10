@@ -1,4 +1,4 @@
-import { readFileSync } from 'fs';
+import { readFileSync } from 'node:fs';
 
 const r = JSON.parse(readFileSync('reports/cucumber-report.json', 'utf-8'));
 const keys = Object.keys(r);

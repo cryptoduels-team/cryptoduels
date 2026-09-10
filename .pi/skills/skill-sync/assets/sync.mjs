@@ -11,8 +11,8 @@
  *   node sync.mjs --check          # Exit 0 if in sync, 1 if not (CI mode)
  */
 
-import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
-import { join, dirname, basename } from 'node:path';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -69,7 +69,7 @@ function parseFrontmatter(content) {
   const fmLines = match[1].split('\n');
   const fields = {};
   let currentKey = null;
-  let currentList = null;
+  const _currentList = null;
 
   for (const line of fmLines) {
     // Check for list item under current key
@@ -104,12 +104,11 @@ function parseFrontmatter(content) {
     const descMatch = line.match(/^>\s*(.+)$/);
     if (descMatch && currentKey) {
       if (typeof fields[currentKey] === 'string') {
-        fields[currentKey] += ' ' + descMatch[1].replace(/^["']|["']$/g, '');
+        fields[currentKey] += ` ${descMatch[1].replace(/^["']|["']$/g, '')}`;
       } else if (Array.isArray(fields[currentKey]) && fields[currentKey].length === 0) {
         // Was initialized as empty list but got a > continuation — treat as string
         fields[currentKey] = descMatch[1].replace(/^["']|["']$/g, '');
       }
-      continue;
     }
   }
 
@@ -119,7 +118,7 @@ function parseFrontmatter(content) {
 // --- Check if skill is MERGED ---
 function isMerged(content) {
   const lines = content.replace(/\r\n/g, '\n').split('\n').slice(0, 5);
-  return lines.some(line => line.toLowerCase().includes('merged into'));
+  return lines.some((line) => line.toLowerCase().includes('merged into'));
 }
 
 // --- Collect skill data ---
@@ -133,7 +132,7 @@ if (!existsSync(AGENTS_FILE)) {
   process.exit(1);
 }
 
-const skillDirs = readdirSync(SKILLS_DIR).filter(d => {
+const skillDirs = readdirSync(SKILLS_DIR).filter((d) => {
   const skillMd = join(SKILLS_DIR, d, 'SKILL.md');
   return existsSync(skillMd);
 });
@@ -201,7 +200,7 @@ for (const skillDir of skillDirs) {
   // Truncate trigger to 80 chars
   let triggerShort = trigger;
   if (triggerShort.length > 80) {
-    triggerShort = triggerShort.substring(0, 77) + '...';
+    triggerShort = `${triggerShort.substring(0, 77)}...`;
   }
 
   // Initialize scope bucket if needed
@@ -219,7 +218,8 @@ for (const skillDir of skillDirs) {
 // --- Generate the skills section ---
 function generateSection() {
   let output = '## Skills — Auto-invocacion\n\n';
-  output += 'Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/settings.json` (\"skills\": [\".pi/skills\"]) y expone los pipelines como slash commands en `.pi/prompts/`.\n\n';
+  output +=
+    'Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/settings.json` ("skills": [".pi/skills"]) y expone los pipelines como slash commands en `.pi/prompts/`.\n\n';
 
   // Generate tables in SCOPE_ORDER
   for (const { scope, title } of SCOPE_ORDER) {
@@ -237,7 +237,7 @@ function generateSection() {
 
   // Handle any scopes not in SCOPE_ORDER
   for (const scope of Object.keys(scopeSkills)) {
-    if (SCOPE_ORDER.find(s => s.scope === scope)) continue;
+    if (SCOPE_ORDER.find((s) => s.scope === scope)) continue;
     if (scopeFilter && scope !== scopeFilter) continue;
 
     output += `### Other (${scope})\n\n`;
@@ -265,9 +265,13 @@ function replaceSection(content, newSection) {
   if (beginIdx !== -1 && endIdx !== -1) {
     // Sentinels exist — replace content between them
     const trimmed = newSection.trimEnd();
-    return content.substring(0, beginIdx + beginSentinel.length) + '\n\n' +
-           trimmed + '\n\n' +
-           content.substring(endIdx);
+    return (
+      content.substring(0, beginIdx + beginSentinel.length) +
+      '\n\n' +
+      trimmed +
+      '\n\n' +
+      content.substring(endIdx)
+    );
   }
 
   // Sentinels don't exist — refuse to proceed to avoid data loss.
@@ -278,7 +282,9 @@ function replaceSection(content, newSection) {
   console.error('  ...tables...');
   console.error('  <!-- skill-sync:end -->');
   console.error('');
-  console.error('Any content outside the sentinels (e.g. "Zonas" section) is preserved automatically.');
+  console.error(
+    'Any content outside the sentinels (e.g. "Zonas" section) is preserved automatically.',
+  );
   process.exit(1);
 }
 

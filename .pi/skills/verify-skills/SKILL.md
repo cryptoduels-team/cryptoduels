@@ -78,6 +78,9 @@ rules:
 | `pattern` | Grep expect (regex) in target. If exists → OK. If not → NOT_IMPL | No (NOT_IMPL if missing) | Buscar `safeParse` |
 | `convention` | Glob target para verificar estructura de directorios | No (NOT_IMPL if missing) | Verificar que `apps/web/src/games/` existe |
 | `llm-eval` | Evaluacion cualitativa via sub-agente (ver Fase B) | Si (≥3 instancias) | "Los callbacks deben memoizarse" |
+| `n/a` | Regla que no aplica a este proyecto (por ejemplo, extensiones MCP en un proyecto sin servidores MCP) | No (informativo) | "CryptoDuels no implementa servidores MCP" |
+| `note` | Regla informativa que no mapea a una verificacion mecanica en el codigo | No (informativo) | Hallazgo documentado sin grep verificable |
+| `discovery` | Regla que captura un resultado de investigacion, aun no verificado mecanicamente | No (informativo) | Patron detectado en revision pendiente de confirmacion |
 
 ### Interpretacion de `expect`
 

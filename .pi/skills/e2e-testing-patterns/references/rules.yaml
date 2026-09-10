@@ -36,7 +36,7 @@ rules:
     target: "**/playwright.config.*"
     expect: "testMatch: '**/*.spec.ts'"
     description: "E2E tests usan extension .spec.ts y se almacenan en tests/e2e/."
-    severity: config
+    severity: warn
 
   - id: e2e-testing-patterns/config/retries-ci
     type: config

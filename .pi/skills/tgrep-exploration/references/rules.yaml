@@ -8,9 +8,11 @@ rules:
     target: ".gitignore"
     expect: ".tgrep/"
     description: ".tgrep/ (trigram index) must be gitignored"
+    severity: warn
 
   - id: tgrep-02
     type: config
     target: "AGENTS.md"
     expect: "tgrep-exploration"
     description: "skill must be registered in AGENTS.md auto-invoke tables"
+    severity: warn

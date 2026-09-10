@@ -173,6 +173,6 @@ function main() {
 }
 
 // Run main() only when invoked directly, not when imported by tests.
-if (process.argv[1] && process.argv[1].endsWith('check-storage-on-dep-bump.mjs')) {
+if (process.argv[1]?.endsWith('check-storage-on-dep-bump.mjs')) {
   process.exit(main());
 }

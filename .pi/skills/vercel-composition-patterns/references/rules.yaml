@@ -9,125 +9,95 @@ rules:
     expect: "react@^19.2"
     description: "CryptoDuels usa React 19 con patrones de composicion modernos (Activity stable, useEffectEvent, cacheSignal)"
     severity: error
-
   - id: vercel-composition-patterns/version-nextjs
     type: version
     target: "apps/web/package.json"
     expect: "next@^16.2"
     description: "Next.js 16.2 App Router con Server Components"
     severity: error
-
   - id: vercel-composition-patterns/version-compiler
     type: version
     target: "apps/web/package.json"
     expect: "babel-plugin-react-compiler@^1.0"
     description: "React Compiler activo — NO memoizacion manual"
     severity: error
-
   - id: vercel-composition-patterns/anti-pattern-boolean-props
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "isVisible={true}"
     description: "NO usar boolean props para personalizar comportamiento — usar composicion"
     severity: warn
-
   - id: vercel-composition-patterns/anti-pattern-forward-ref
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "forwardRef"
     description: "React 19: ref como prop regular, NO usar forwardRef"
     severity: error
-
   - id: vercel-composition-patterns/anti-pattern-use-context
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "useContext"
     description: "React 19: usar use(Context) en vez de useContext"
     severity: warn
-
   - id: vercel-composition-patterns/pattern-use-effect-event
     type: pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "useEffectEvent"
     description: "React 19.2.10+: useEffectEvent para separar handlers de UI de useEffect — usar para WS onMessage, event listeners, callbacks no-synconos"
     severity: info
-
   - id: vercel-composition-patterns/pattern-cache-signal
     type: pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "cacheSignal"
     description: "React 19: cacheSignal() para cancelar fetches en RSC al desmontar — usar con cache() en Server Component data fetching"
     severity: info
-
   - id: vercel-composition-patterns/anti-pattern-manual-memo
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "useCallback"
     description: "NO usar useMemo/useCallback manualmente — React Compiler lo maneja. Excepción: callbacks pasados a addEventListener/removeEventListener donde se requiere referential equality para cleanup."
     severity: error
-
-  - id: vercel-composition-patterns/anti-pattern-manual-memo
+  - id: vercel-composition-patterns/anti-pattern-manual-memo--react-memo-
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "React.memo"
     description: "NO usar React.memo — React Compiler lo maneja"
     severity: error
-
   - id: vercel-composition-patterns/pattern-compound-components
     type: pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "Context"
     description: "Compound components usan contexto compartido entre subcomponentes"
     severity: warn
-
   - id: vercel-composition-patterns/pattern-children-over-render-props
     type: pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "children"
     description: "Preferir children sobre render props para composicion"
     severity: warn
-
   - id: vercel-composition-patterns/pattern-actions-composition
     type: pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "useActionState"
     description: "Usar useActionState para mutaciones en forms (wallet, auth, lobby)"
     severity: warn
-
   - id: vercel-composition-patterns/pattern-use-optimistic
     type: pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "useOptimistic"
     description: "useOptimistic para feedback instantaneo en mutaciones async"
     severity: warn
-
-  - id: vercel-composition-patterns/pattern-use-effect-event
-    type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "useEffectEvent"
-    description: "useEffectEvent para separar handlers de UI de useEffect (WS onMessage, event listeners)"
-    severity: info
-
-  - id: vercel-composition-patterns/pattern-cache-signal
-    type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "cacheSignal"
-    description: "cacheSignal() para fetch cancellation en Server Components al desmontar"
-    severity: info
-
   - id: vercel-composition-patterns/convention-domain-first
     type: convention
     target: "apps/web/src/domains"
     description: "Componentes en dominios de negocio (duels/, games/, wallet/, lobby/, auth/), NO en carpetas genericas components/"
     severity: info
-
   - id: vercel-composition-patterns/anti-pattern-namespace-exports
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "export const"
     description: "Next.js 16: namespace exports (export const Dialog = { Root, Trigger }) rompen SSR — usar named exports"
     severity: error
-
   - id: vercel-composition-patterns/pattern-server-client-boundary
     type: pattern
     target: "apps/web/src/**/*.{ts,tsx}"

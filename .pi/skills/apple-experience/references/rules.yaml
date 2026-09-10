@@ -10,75 +10,88 @@ rules:
     target: "**/*.tsx"
     expect: "from [\"']framer-motion[\"']"
     description: "Todos los imports de animacion deben usar 'motion/react', no 'framer-motion'"
+    severity: warn
 
   - id: apple-experience-design/spring-physics
     type: anti-pattern
     target: "**/*.tsx"
     expect: "transition.*ease-in-out|transition.*linear"
     description: "Elementos interactivos deben usar spring physics, no ease-in-out/linear"
+    severity: warn
 
   - id: apple-experience-design/press-feedback
     type: pattern
     target: "**/*.tsx"
     expect: "whileTap.*scale.*0\\.97|whileTap.*scale.*0\\.98"
     description: "Elementos interactivos deben tener whileTap con scale 0.97-0.98"
+    severity: warn
 
   - id: apple-experience-design/backdrop-filter-fixed
     type: anti-pattern
     target: "**/*.tsx"
     expect: "backdrop-filter.*position.*static|backdrop-filter.*position.*relative"
     description: "backdrop-filter solo en position: fixed o sticky, nunca en scroll lists"
+    severity: warn
 
   - id: apple-experience-design/transform-only
     type: anti-pattern
     target: "**/*.tsx"
     expect: "animate.*width:|animate.*height:|animate.*top:|animate.*left:"
     description: "Animar solo transform y opacity, nunca width/height/top/left"
+    severity: warn
 
   - id: apple-experience-design/liquid-glass-text-contrast
     type: llm-eval
     target: "**/*.tsx"
     expect: "Glass chrome debe tener texto en capa solida, nunca directamente sobre fondos ocupados"
     description: "Nunca poner texto de cuerpo directamente sobre glass sobre fondos ocupados"
+    severity: warn
 
   - id: apple-experience-design/reduced-motion
     type: pattern
     target: "**/*.tsx"
     expect: "prefers-reduced-motion"
     description: "Cada spring debe tener fallback opacity-only para prefers-reduced-motion"
+    severity: warn
 
   - id: apple-experience-design/reduced-transparency-graduated
     type: pattern
     target: "**/*.css"
     expect: "prefers-reduced-transparency.*reduce"
     description: "prefers-reduced-transparency debe tener fallback graduado (frostier primero, luego solid)"
+    severity: warn
 
   - id: apple-experience-design/one-accent
     type: llm-eval
     target: "**/*.tsx"
     expect: "Solo botones/links/toggles usan el accent color"
     description: "Un solo color accent marca interactividad — nada mas lo usa"
+    severity: warn
 
   - id: apple-experience-design/section-padding
     type: pattern
     target: "**/*.tsx"
     expect: "py-1[6-9]|py-2[0-9]|py-[3-9][0-9]"
     description: "Padding de seccion minimo py-16"
+    severity: warn
 
   - id: apple-experience-design/phosphor-icon-suffix
     type: llm-eval
     target: "**/*.tsx"
     expect: "Las importaciones de @phosphor-icons/react usan siempre el sufijo Icon (TrophyIcon, MinusIcon); los exports sin sufijo estan deprecados desde v2.1.8 y el lockfile resuelve 2.1.10"
     description: "Imports Phosphor con sufijo *Icon (deprecacion v2.1.8) y peso Light por convencion de repo"
+    severity: warn
 
   - id: apple-experience-design/route-transitions-native
     type: llm-eval
     target: "apps/web/**/*.tsx"
     expect: "Las transiciones entre rutas usan el mecanismo nativo (Link transitionTypes / ViewTransition de Next 16.2+) en lugar de animacion JS por ruta; Motion layoutId se reserva para shared-element in-page"
     description: "Transiciones de ruta nativas de Next; sin libreria de animacion en el camino de navegacion"
+    severity: warn
 
   - id: apple-experience-design/gsap-hover-asymmetry
     type: llm-eval
     target: "apps/web/**/*.tsx"
     expect: "En el landing (GSAP 3.15+), el hover asimetrico (exit mas lento que enter) se expresa con la propiedad nativa easeReverse de un solo tween, no con dos reglas separadas; GSAP no se usa in-game"
     description: "easeReverse (GSAP 3.15) para hover-in/out asimetrico en landing; yoyoEase deprecado"
+    severity: warn

@@ -13,7 +13,9 @@ const base = baseIdx >= 0 ? args[baseIdx + 1] : 'origin/main';
 // spaces, option smuggling) is rejected before any process is spawned.
 const VALID_BASE = /^[A-Za-z0-9._/@-]+$/;
 if (!base || !VALID_BASE.test(base)) {
-  console.error(`[dry-diff] invalid --base ref ${JSON.stringify(base ?? null)}; expected ${VALID_BASE}`);
+  console.error(
+    `[dry-diff] invalid --base ref ${JSON.stringify(base ?? null)}; expected ${VALID_BASE}`,
+  );
   process.exit(1);
 }
 
