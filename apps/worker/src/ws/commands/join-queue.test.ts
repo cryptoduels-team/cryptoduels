@@ -64,7 +64,6 @@ describe('handleJoinQueue', () => {
     expect(joined.payload.position).toBe(1);
 
     // MatchmakingUpdated event emitted on bus
-    // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
     expect(deps.bus!.emit).toHaveBeenCalledWith(
       'MatchmakingUpdated',
       expect.objectContaining({ tierId: TIER_1, gameType: COIN_FLIP }),
@@ -295,7 +294,6 @@ describe('handleJoinQueue', () => {
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
     // Mutex was acquired and released
-    // biome-ignore lint/style/noNonNullAssertion: test — playerMutex is defined in these deps
     expect(deps.playerMutex!.acquire).toHaveBeenCalledWith(PLAYER_A);
     expect(releaseFn).toHaveBeenCalledOnce();
 
@@ -345,7 +343,6 @@ describe('handleJoinQueue', () => {
       .mocked(deps.sessions.notifyPlayers)
       .mock.calls.find((c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled');
     expect(cancelledCall).toBeDefined();
-    // biome-ignore lint/style/noNonNullAssertion: guarded by toBeDefined() above
     expect(cancelledCall![0]).toEqual([PLAYER_A, PLAYER_B]);
   });
 
@@ -358,7 +355,6 @@ describe('handleJoinQueue', () => {
 
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
 
-    // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
     expect(deps.bus!.emit).toHaveBeenCalledWith('MatchmakingUpdated', {
       tierId: TIER_1,
       gameType: COIN_FLIP,
@@ -379,14 +375,12 @@ describe('handleJoinQueue', () => {
     await handleJoinQueue(ws, { tier: TIER_1, gameType: DICE }, deps);
 
     // Should have emitted MatchmakingUpdated for the DICE queue
-    // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
     const emitCalls = vi.mocked(deps.bus!.emit).mock.calls;
     const diceUpdate = emitCalls.find(
       (c: unknown[]) =>
         c[0] === 'MatchmakingUpdated' && (c[1] as { gameType?: number })?.gameType === DICE,
     );
     expect(diceUpdate).toBeDefined();
-    // biome-ignore lint/style/noNonNullAssertion: guarded by toBeDefined() above
     expect((diceUpdate![1] as { queueDepth: number }).queueDepth).toBe(1);
   });
 
@@ -456,7 +450,6 @@ describe('handleJoinQueue', () => {
 
     // Join COIN_FLIP
     await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
-    // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
     vi.mocked(deps.bus!.emit).mockClear();
 
     // Switch to DICE (auto-leave COIN_FLIP)
@@ -464,14 +457,12 @@ describe('handleJoinQueue', () => {
 
     // DESIRED: MatchmakingUpdated should be emitted for the OLD queue (COIN_FLIP)
     // showing depth = 0, so other clients can update their UI
-    // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
     const emitCalls = vi.mocked(deps.bus!.emit).mock.calls;
     const oldQueueUpdate = emitCalls.find(
       (c: unknown[]) =>
         c[0] === 'MatchmakingUpdated' && (c[1] as { gameType?: number })?.gameType === COIN_FLIP,
     );
     expect(oldQueueUpdate).toBeDefined();
-    // biome-ignore lint/style/noNonNullAssertion: guarded by toBeDefined() above
     expect((oldQueueUpdate![1] as { queueDepth: number }).queueDepth).toBe(0);
   });
 
@@ -542,7 +533,6 @@ describe('handleJoinQueue', () => {
       expect(joined.payload.tier).toBe(TIER_1);
 
       // MatchmakingUpdated emitted for chess queue
-      // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
       expect(deps.bus!.emit).toHaveBeenCalledWith(
         'MatchmakingUpdated',
         expect.objectContaining({ tierId: TIER_1, gameType: CHESS }),

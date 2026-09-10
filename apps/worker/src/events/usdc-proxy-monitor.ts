@@ -8,7 +8,7 @@
  * @see on-chain-event-listener SKILL.md §USDC Proxy Upgrade Monitoring
  */
 
-import type { AbiEvent, Log } from 'viem';
+import type { Log } from 'viem';
 import { decodeEventLog, parseAbi } from 'viem';
 import { logger } from '../logger.js';
 

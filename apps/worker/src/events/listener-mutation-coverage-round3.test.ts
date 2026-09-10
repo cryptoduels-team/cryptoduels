@@ -15,12 +15,7 @@ import type { Log, PublicClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '../logger.js';
 import { EventListener } from './listener.js';
-import {
-  makeConfig,
-  makeHttpClient,
-  makeLog,
-  VAULT,
-} from './listener-mutation-coverage-test-helpers.js';
+import { makeConfig, makeHttpClient, makeLog } from './listener-mutation-coverage-test-helpers.js';
 
 vi.mock('../logger.js', () => ({
   logger: {

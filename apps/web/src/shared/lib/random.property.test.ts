@@ -84,7 +84,6 @@ describe('CryptoRandom · property-based invariants', () => {
     const sequence = [252, 253, 254, 255, 11];
     vi.stubGlobal('crypto', {
       getRandomValues: vi.fn((arr: Uint8Array) => {
-        // biome-ignore lint/style/noNonNullAssertion: sequence is bounded by callCount %
         arr[0] = sequence[callCount++ % sequence.length]!;
         return arr;
       }),

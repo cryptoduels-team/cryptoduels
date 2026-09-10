@@ -13,7 +13,7 @@
  */
 
 import type { Log } from 'viem';
-import { decodeEventLog, encodeAbiParameters, encodeEventTopics, parseAbi } from 'viem';
+import { encodeAbiParameters, encodeEventTopics, parseAbi } from 'viem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { processUsdcProxyLogs, type UsdcProxyHandlers } from './usdc-proxy-monitor.js';
 

@@ -9,7 +9,6 @@
  */
 
 import { z } from 'zod';
-import { GameType } from '../types/duel.js';
 
 /**
  * BigInt decimal string — validates unsigned decimal integer (no hex, no

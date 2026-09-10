@@ -49,7 +49,7 @@ function parsePayloadSpec(spec: string): Record<string, unknown> {
       result[key] = rawVal === 'true';
     } else {
       const num = Number(rawVal);
-      result[key] = isNaN(num) ? rawVal : num;
+      result[key] = Number.isNaN(num) ? rawVal : num;
     }
   }
   return result;
@@ -219,7 +219,7 @@ Then(
 Then(/el mensaje debe contener el campo "([^"]*)"$/, function (this: BDDWorld) {
   const field = RegExp.$1;
   const lastMsg = this.state.wsLastServerMessage;
-  if (!lastMsg || !lastMsg.payload) {
+  if (!lastMsg?.payload) {
     throw new Error('No server message available to check field');
   }
   if (!(field in lastMsg.payload)) {
@@ -241,7 +241,7 @@ Then(
 
     // Prefer wsLastServerMessage (set by "debe enviarse mensaje de tipo" step)
     const lastMsg = this.state.wsLastServerMessage;
-    if (lastMsg && lastMsg.payload) {
+    if (lastMsg?.payload) {
       const actualVal = lastMsg.payload[field];
       if (actualVal == null) {
         throw new Error(`Expected field "${field}" to exist but got null/undefined`);
@@ -328,7 +328,7 @@ Then(
     const worker = this.state.worker;
     if (!worker) throw new Error('BDD worker not booted');
 
-    const address = this.state.player1?.address ?? (('0x' + 'aa'.repeat(20)) as `0x${string}`);
+    const address = this.state.player1?.address ?? (`0x${'aa'.repeat(20)}` as `0x${string}`);
     const found = worker.sessionManager.messagesSent.filter(
       (r) =>
         r.address.toLowerCase() === address.toLowerCase() &&
@@ -339,9 +339,9 @@ Then(
       // Production message found — verify payload fields
       const actualMsg = found[0].message as Record<string, unknown>;
       const expected = parsePayloadSpec(payloadSpec);
-      const typeMatch = actualMsg['type'] === _type;
+      const typeMatch = actualMsg.type === _type;
       if (!typeMatch) {
-        throw new Error(`Expected message type "${_type}" but got "${actualMsg['type']}" for P1`);
+        throw new Error(`Expected message type "${_type}" but got "${actualMsg.type}" for P1`);
       }
 
       for (const [key, value] of Object.entries(expected)) {
@@ -405,7 +405,7 @@ Then(
     const worker = this.state.worker;
     if (!worker) throw new Error('BDD worker not booted');
 
-    const address = this.state.player2?.address ?? (('0x' + 'bb'.repeat(20)) as `0x${string}`);
+    const address = this.state.player2?.address ?? (`0x${'bb'.repeat(20)}` as `0x${string}`);
     const found = worker.sessionManager.messagesSent.filter(
       (r) =>
         r.address.toLowerCase() === address.toLowerCase() &&
@@ -416,9 +416,9 @@ Then(
       // Production message found — verify payload fields
       const actualMsg = found[0].message as Record<string, unknown>;
       const expected = parsePayloadSpec(payloadSpec);
-      const typeMatch = actualMsg['type'] === _type;
+      const typeMatch = actualMsg.type === _type;
       if (!typeMatch) {
-        throw new Error(`Expected message type "${_type}" but got "${actualMsg['type']}" for P2`);
+        throw new Error(`Expected message type "${_type}" but got "${actualMsg.type}" for P2`);
       }
 
       for (const [key, value] of Object.entries(expected)) {

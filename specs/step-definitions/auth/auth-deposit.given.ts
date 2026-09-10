@@ -30,7 +30,7 @@ Given(
   function (this: BDDWorld, _playerId: string, balanceUsdcStr: string) {
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
-    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'aa'.repeat(20)}` as `0x${string}`;
     // Seed only USDC balance (external wallet balance). Vault balance
     // is initialized to 0 — deposit steps should be the only way to set it.
     vault.seedUsdcBalance(addr, BigInt(balanceUsdcStr) * 1_000_000n);
@@ -43,7 +43,7 @@ Given(
   function (this: BDDWorld, _playerId: string, balanceUsdcStr: string) {
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
-    const addr = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'bb'.repeat(20)}` as `0x${string}`;
     vault.seedUsdcBalance(addr, BigInt(balanceUsdcStr) * 1_000_000n);
     this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
   },
@@ -54,7 +54,7 @@ Given(
   function (this: BDDWorld, _playerId: string) {
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
-    const addr = ('0x' + 'cc'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'cc'.repeat(20)}` as `0x${string}`;
     vault.seedUsdcBalance(addr, 0n);
     this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
   },
@@ -98,7 +98,7 @@ Given(/un jugador con (\d+) USDC \(BigInt\)$/, function (this: BDDWorld, _amount
   if (!this.state.worker) return;
   const vault = this.state.worker.vault;
   const amount = BigInt(_amount) * 1_000_000n;
-  const addr = ('0x' + 'ff'.repeat(20)) as `0x${string}`;
+  const addr = `0x${'ff'.repeat(20)}` as `0x${string}`;
   vault.seedUsdcBalance(addr, amount);
   vault.seedVaultBalance(addr, 0n);
   this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
@@ -129,7 +129,7 @@ Given(
   function (this: BDDWorld, _playerId: string, balanceUsdcStr: string) {
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
-    const addr = ('0x' + 'ff'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'ff'.repeat(20)}` as `0x${string}`;
     const hasDecimal = balanceUsdcStr.includes('.');
     let satoshis: bigint;
     if (hasDecimal) {

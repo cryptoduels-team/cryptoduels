@@ -61,7 +61,7 @@ export function findTierParityIssues(
 
   for (const tier of expected) {
     const oc = byId.get(tier.id);
-    if (!oc || !oc.active) {
+    if (!oc?.active) {
       unseeded.push({ id: tier.id, name: tier.name });
       continue;
     }

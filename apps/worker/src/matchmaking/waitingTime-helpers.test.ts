@@ -9,7 +9,7 @@
  * @module waitingTime-helpers.test
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { calculateWaitingTimeMs, formatWaitingTime } from './waitingTime-helpers.js';
 
 // Mock logger so we can assert on logger.warn for unknown tiers.

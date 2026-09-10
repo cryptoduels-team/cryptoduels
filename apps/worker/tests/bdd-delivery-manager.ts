@@ -51,7 +51,6 @@ export class TestableDeliveryManager {
   private readonly ackTimeoutMs: number;
   private readonly maxRetries: number;
   private _now = Date.now();
-  private _resetCalled = false;
 
   constructor(
     private readonly sessionManager: TestableSessionManager,

@@ -17,7 +17,6 @@
  */
 
 import { After, Given, Then, When } from '@cucumber/cucumber';
-import type { Log } from 'viem';
 import type { MockLogEntry } from '../../../apps/worker/src/testing/mock-public-client.js';
 import { VAULT_ADDRESS } from '../../../apps/worker/tests/bdd-helpers.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
@@ -40,7 +39,7 @@ function _getEventListener(world: BDDWorld) {
 
 function _makeLog(
   entryBlock: bigint,
-  txHash: `0x${string}` = ('0x' + 'aa'.repeat(32)) as `0x${string}`,
+  txHash: `0x${string}` = `0x${'aa'.repeat(32)}` as `0x${string}`,
 ): MockLogEntry {
   return {
     address: VAULT_ADDRESS as `0x${string}`,
@@ -111,7 +110,7 @@ Given(
     const mock = _getMockClient(this);
     const logs: MockLogEntry[] = [];
     for (let b = fromBlock; b <= toBlock; b++) {
-      logs.push(_makeLog(BigInt(b), ('0x' + String(b).padStart(64, 'b')) as `0x${string}`));
+      logs.push(_makeLog(BigInt(b), `0x${String(b).padStart(64, 'b')}` as `0x${string}`));
     }
     mock.setLogs(BigInt(fromBlock), BigInt(toBlock), logs);
   },

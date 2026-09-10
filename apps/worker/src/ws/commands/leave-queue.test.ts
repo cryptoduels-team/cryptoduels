@@ -183,7 +183,6 @@ describe('handleLeaveQueue', () => {
     await handleLeaveQueue(ws, deps);
 
     // DESIRED: MatchmakingUpdated should be emitted so lobby shows updated depth
-    // biome-ignore lint/style/noNonNullAssertion: test — bus is defined in test deps
     expect(deps.bus!.emit).toHaveBeenCalledWith('MatchmakingUpdated', {
       tierId: TIER_1,
       gameType: COIN_FLIP,

@@ -42,9 +42,7 @@ describe('INV-1 — Justicia FIFO (insertion order is match order)', () => {
           }
           const match = await q.tryMatch(tierId, gameType);
           expect(match).not.toBeNull();
-          // biome-ignore lint/style/noNonNullAssertion: verified above
           expect(match!.player1.toLowerCase()).toBe(addresses[0].toLowerCase());
-          // biome-ignore lint/style/noNonNullAssertion: verified above
           expect(match!.player2.toLowerCase()).toBe(addresses[1].toLowerCase());
         },
       ),

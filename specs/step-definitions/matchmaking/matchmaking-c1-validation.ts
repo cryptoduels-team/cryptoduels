@@ -200,7 +200,7 @@ Given(/un jugador "([^"]+)" esta "en duelo activo"/, async function (this: BDDWo
     throw new Error('BDD worker not booted');
   }
   const p1 = addr.padEnd(42, '0').toLowerCase() as `0x${string}`;
-  const p2 = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+  const p2 = `0x${'bb'.repeat(20)}` as `0x${string}`;
 
   await this.state.worker.matchmaking.addPlayer(p1, 1, undefined);
   await this.state.worker.matchmaking.addPlayer(p2, 1, undefined);
@@ -225,7 +225,7 @@ Given(
       throw new Error('BDD worker not booted');
     }
     const p1 = addr.padEnd(42, '0').toLowerCase() as `0x${string}`;
-    const p2 = ('0x' + 'cc'.repeat(20)) as `0x${string}`;
+    const p2 = `0x${'cc'.repeat(20)}` as `0x${string}`;
 
     await this.state.worker.matchmaking.addPlayer(p1, 1, undefined);
     await this.state.worker.matchmaking.addPlayer(p2, 1, undefined);

@@ -39,7 +39,7 @@ export type SafeChainId = 2020;
  * `Safe.init()` — protocol-kit does NOT auto-detect Ronin.
  */
 export const RONIN_CONTRACT_NETWORKS: Record<SafeChainId, RoninSafeAddresses> = {
-  [2020]: {
+  2020: {
     // mainnet
     safeSingletonAddress: '0xd9Db270c1B5E3Bd161E8c8503c55cEABeE709552',
     safeProxyFactoryAddress: '0xa6B71E26C5e0845f74c812102Ca7114b6a896AB2',

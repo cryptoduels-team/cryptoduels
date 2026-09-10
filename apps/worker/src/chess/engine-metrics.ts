@@ -6,7 +6,7 @@ export interface EngineMetrics {
   evalOptimalCount: number;
 }
 
-export async function computeEngineMetrics<T>(
+export async function computeEngineMetrics<_T>(
   pgn: string,
   analyzer: (move: string) => Promise<number>,
 ): Promise<EngineMetrics> {

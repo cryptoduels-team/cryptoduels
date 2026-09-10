@@ -20,7 +20,7 @@ import { addr, getOrCreate } from './helpers.js';
 function ensureDuel(
   this: BDDWorld,
   status: DuelLifecycleStatus,
-  duelIdOverride?: string,
+  _duelIdOverride?: string,
   p1Override?: string,
   p2Override?: string,
 ): void {
@@ -60,7 +60,7 @@ function ensureDuel(
 
 function requireCapa1(this: BDDWorld) {
   const capa1 = this.state.testCapa1;
-  if (!capa1 || !capa1.duelState) {
+  if (!capa1?.duelState) {
     throw new Error(
       'testCapa1.duelState not available — ' +
         'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',

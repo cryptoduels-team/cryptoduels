@@ -15,7 +15,7 @@
  *   - TestableDuelState for state verification
  */
 
-import { After, Given, Then, When } from '@cucumber/cucumber';
+import { Given, Then, When } from '@cucumber/cucumber';
 import type { Log } from 'viem';
 import type { MockLogEntry } from '../../../apps/worker/src/testing/mock-public-client.js';
 import { VAULT_ADDRESS } from '../../../apps/worker/tests/bdd-helpers.js';
@@ -23,7 +23,7 @@ import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Constants ─────────────────────────────────────────────────────────
 
-const MOCK_TX_HASH: `0x${string}` = ('0x' + 'aa'.repeat(32)) as `0x${string}`;
+const MOCK_TX_HASH: `0x${string}` = `0x${'aa'.repeat(32)}` as `0x${string}`;
 
 // ── Helpers ───────────────────────────────────────────────────────────
 
@@ -389,7 +389,7 @@ Then(/^el worker salta el log \(no lo procesa\)$/, async function (this: BDDWorl
 
 Then(/^no actualiza ningun estado del duelo$/, function (this: BDDWorld) {
   // Duel state shouldn't change after a reverted tx.
-  const duelState = _getDuelState(this);
+  const _duelState = _getDuelState(this);
   // trackedCount should not have increased from a reverted event.
   this.state.wsMessages.push({
     type: 'events:state_unchanged',

@@ -42,7 +42,6 @@ describe('gameReducer — duel:force_cancelled invalid payload', () => {
   it('IFC.1 — missing duelId logs invalid_force_cancelled_payload and returns state untouched', () => {
     const next = gameReducer(STATE_WITH_DUEL, {
       type: 'WS_MESSAGE',
-      // biome-ignore lint/suspicious/noExplicitAny: test fixture for invalid payload
       payload: { type: 'duel:force_cancelled', payload: { reason: 'timeout' } } as any,
     });
 
@@ -58,7 +57,6 @@ describe('gameReducer — duel:force_cancelled invalid payload', () => {
       type: 'WS_MESSAGE',
       payload: {
         type: 'duel:force_cancelled',
-        // biome-ignore lint/suspicious/noExplicitAny: test fixture for invalid payload
         payload: { duelId: 'd1', reason: 'unknown' as any },
       },
     });
@@ -91,7 +89,6 @@ describe('gameReducer — duel:force_cancelled invalid payload', () => {
       type: 'WS_MESSAGE',
       payload: {
         type: 'duel:force_cancelled',
-        // biome-ignore lint/suspicious/noExplicitAny: simulating malformed wire frame
         payload: null as any,
       },
     });

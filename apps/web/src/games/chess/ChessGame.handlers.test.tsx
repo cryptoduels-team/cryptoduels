@@ -30,9 +30,7 @@ const {
       onIllegalMoveRejected: () => void;
     },
   },
-  // biome-ignore lint/suspicious/noExplicitAny: test capture ref
   timerHandlersRef: { current: null as any },
-  // biome-ignore lint/suspicious/noExplicitAny: test capture ref
   botHandlersRef: { current: null as any },
   actionsSpy: vi.fn(),
   isMockModeRef: { value: true },

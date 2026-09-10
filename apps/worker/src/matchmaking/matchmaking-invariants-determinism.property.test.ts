@@ -61,9 +61,7 @@ describe('INV-Q10 — FIFO determinism when Date.now() collides', () => {
           // must determine match order — not coin-flip, not address sort.
           const match = await q.tryMatch(tierId, gameType);
           expect(match).not.toBeNull();
-          // biome-ignore lint/style/noNonNullAssertion: verified above
           expect(match!.player1.toLowerCase()).toBe(first.toLowerCase());
-          // biome-ignore lint/style/noNonNullAssertion: verified above
           expect(match!.player2.toLowerCase()).toBe(second.toLowerCase());
         },
       ),
@@ -122,9 +120,7 @@ describe('INV-MP — tryMatch post-conditions are atomic and complete', () => {
 
           const m = await q.tryMatch(tierId, gameType);
           expect(m).not.toBeNull();
-          // biome-ignore lint/style/noNonNullAssertion: verified above
           const p1 = m!.player1;
-          // biome-ignore lint/style/noNonNullAssertion: verified above
           const p2 = m!.player2;
 
           // 1. No self-match — addresses must differ

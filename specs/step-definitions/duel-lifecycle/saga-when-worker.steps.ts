@@ -31,7 +31,7 @@ function validateTransition(from: string, to: string) {
 
 function requireCapa1(this: BDDWorld) {
   const capa1 = this.state.testCapa1;
-  if (!capa1 || !capa1.duelState || !capa1.bus) {
+  if (!capa1?.duelState || !capa1.bus) {
     throw new Error(
       'testCapa1 infrastructure not available — ' +
         'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',

@@ -4,13 +4,12 @@ import {
   validateAll,
   validateInvariant,
 } from './cross-machine-invariants.js';
-import type { DuelStatus } from './duel.js';
 import type { OperatorTxState } from './operator-transaction-machine.js';
 import type { PlayerSessionState } from './player-session-machine.js';
 import type { VrfRequestState } from './vrf-request-machine.js';
 
 /** Shorthand imports with type safety. */
-const PS = (() => {
+const _PS = (() => {
   const m = new Map<string, PlayerSessionState>([
     ['ANONYMOUS', 'ANONYMOUS'],
     ['AUTHED', 'AUTHED'],

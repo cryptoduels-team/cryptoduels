@@ -88,7 +88,7 @@ When(
 
     // Verify the duel was resolved via production code
     const record = worker.duelState.getDuel(this.state.duel.duelId);
-    if (!record || record.status !== 'RESOLVED') {
+    if (record?.status !== 'RESOLVED') {
       throw new Error(
         `Expected duel ${this.state.duel.duelId} to be RESOLVED but got ${record?.status}`,
       );
@@ -168,7 +168,7 @@ When(
     }
 
     const record = worker.duelState.getDuel(this.state.duel.duelId);
-    if (!record || record.status !== 'RESOLVED') {
+    if (record?.status !== 'RESOLVED') {
       throw new Error(
         `Expected duel ${this.state.duel.duelId} to be RESOLVED but got ${record?.status}`,
       );
@@ -239,7 +239,7 @@ When(
     }
 
     const record = worker.duelState.getDuel(this.state.duel.duelId);
-    if (!record || record.status !== 'RESOLVED') {
+    if (record?.status !== 'RESOLVED') {
       throw new Error(
         `Expected duel ${this.state.duel.duelId} to be RESOLVED but got ${record?.status}`,
       );
@@ -327,7 +327,7 @@ When(
     }
 
     const record = worker.duelState.getDuel(this.state.duel.duelId);
-    if (!record || record.status !== 'RESOLVED') {
+    if (record?.status !== 'RESOLVED') {
       throw new Error(
         `Expected duel ${this.state.duel.duelId} to be RESOLVED but got ${record?.status}`,
       );
@@ -418,7 +418,7 @@ When(
     }
 
     const record = worker.duelState.getDuel(this.state.duel.duelId);
-    if (!record || record.status !== 'RESOLVED') {
+    if (record?.status !== 'RESOLVED') {
       throw new Error(
         `Expected duel ${this.state.duel.duelId} to be RESOLVED but got ${record?.status}`,
       );

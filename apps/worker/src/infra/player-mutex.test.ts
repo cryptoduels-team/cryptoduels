@@ -49,7 +49,6 @@ describe('PlayerMutex', () => {
     );
 
     // Release should invoke compare-and-delete via Lua
-    // biome-ignore lint/style/noNonNullAssertion: test — release verified non-null by prior expect
     await release!();
     expect(redis.eval).toHaveBeenCalledTimes(1);
     expect(redis.eval).toHaveBeenCalledWith(

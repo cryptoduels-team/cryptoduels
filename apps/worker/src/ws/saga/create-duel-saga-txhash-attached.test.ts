@@ -40,7 +40,6 @@ function makeTxHashDeps(opts?: {
   readonly createDuelThrows?: boolean;
   readonly createDuelHash?: string;
 }): {
-  // biome-ignore lint/suspicious/noExplicitAny: test helper — deps carry saga-specific props not on HandlerDeps
   deps: any;
   receiptCheckSpy: ReturnType<typeof vi.fn>;
 } {

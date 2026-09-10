@@ -76,7 +76,6 @@ function makePlugin(gameResult?: GameResult): VrfGamePlugin {
     description: 'Cara o cruz',
     icon: 'CoinVertical',
     resolutionMode: 'vrf' as const,
-    // biome-ignore lint/suspicious/noExplicitAny: mock component for test — no real implementation needed
     Animation: (() => null) as any,
     interpretResult: vi.fn().mockReturnValue(gameResult ?? makeGameResult()),
   };
@@ -222,7 +221,6 @@ describe('useDuelOnChainResolver', () => {
     expect(payload.result.outcome).toBe('win');
     expect(payload.result.txHash).toBe(TX_HASH);
     expect(payload.gameResult).toBeDefined();
-    // biome-ignore lint/style/noNonNullAssertion: test — gameResult verified non-null above
     expect(payload.gameResult!.winnerId).toBe(PLAYER);
   });
 
@@ -593,7 +591,6 @@ describe('useDuelOnChainResolver', () => {
     expect(onResolved).toHaveBeenCalledTimes(1);
     const payload = onResolved.mock.calls[0][0];
     expect(payload.result.outcome).toBe('lose');
-    // biome-ignore lint/style/noNonNullAssertion: test — gameResult non-null verified by outcome assertion above
     expect(payload.gameResult!.winnerId).toBe(OPPONENT);
   });
 
@@ -646,7 +643,7 @@ describe('useDuelOnChainResolver', () => {
     vi.useFakeTimers();
     const onResolved = vi.fn<OnResolvedFn>();
     const onTimeout = vi.fn();
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const _consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const client = makeMockClient();
     // Always return ACTIVE (status=1, which classifyDuelStatus returns 'pending')

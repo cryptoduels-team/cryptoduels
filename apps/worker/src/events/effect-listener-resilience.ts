@@ -280,7 +280,7 @@ export interface ResubscribeDeps {
 
 export async function resilientResubscribe(
   deps: ResubscribeDeps,
-  cbRef: Ref.Ref<ListenerCBState>, // fail-fast check lives in the polling tick, not here
+  _cbRef: Ref.Ref<ListenerCBState>, // fail-fast check lives in the polling tick, not here
   options?: ListenerResilienceOptions,
 ): Promise<(() => void) | null> {
   const maxRetries = options?.retry?.maxRetries ?? DEFAULT_RETRY_MAX;

@@ -140,9 +140,7 @@ describe('Matchmaking Integration', () => {
       await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
       const match = await queue.tryMatch(TIER_1, COIN_FLIP);
       expect(match).not.toBeNull();
-      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player1).toBe(PLAYER_A);
-      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player2).toBe(PLAYER_B);
     });
 

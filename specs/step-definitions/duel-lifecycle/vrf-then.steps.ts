@@ -12,7 +12,7 @@ import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 function requireCapa1(this: BDDWorld) {
   const capa1 = this.state.testCapa1;
-  if (!capa1 || !capa1.duelState) {
+  if (!capa1?.duelState) {
     throw new Error(
       'testCapa1.duelState not available — ' +
         'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
@@ -39,7 +39,7 @@ Then(
 
     // Production-first check: allow RESOLVED if BDD state says ACTIVE
     // (mockVrfCallback resolved production, but BDD state may still show ACTIVE)
-    const isBddActive = this.state.duel.status === 'ACTIVE';
+    const _isBddActive = this.state.duel.status === 'ACTIVE';
     if (record.status !== 'ACTIVE' && record.status !== 'RESOLVED') {
       throw new Error(
         `Expected VRF resolution for ACTIVE duel but production state is "${record.status}"`,

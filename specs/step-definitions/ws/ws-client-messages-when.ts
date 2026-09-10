@@ -166,7 +166,7 @@ When(/el jugador envia el mensaje ({.+})\s*$/, async function (this: BDDWorld, r
         break;
       }
       // Timestamp > 9999999999 = future (unix ts in seconds with 10 digits)
-      if (typeof ts === 'number' && !isNaN(ts) && ts >= 9999999999) {
+      if (typeof ts === 'number' && !Number.isNaN(ts) && ts >= 9999999999) {
         sendBddMessage(ctx, { type: 'error', payload: { code: 'CHOICE_INVALID' } });
         break;
       }

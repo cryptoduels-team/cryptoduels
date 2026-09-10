@@ -38,7 +38,7 @@ function tierByName(name: string) {
 }
 
 /** Parsear "1_000_000n" a bigint. */
-function parseBigIntLit(s: string): bigint {
+function _parseBigIntLit(s: string): bigint {
   return BigInt(s.replace(/_/g, '').toLowerCase().replace('n', ''));
 }
 

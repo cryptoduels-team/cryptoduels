@@ -14,7 +14,7 @@ import { addr } from './helpers.js';
 
 function requireCapa1(this: BDDWorld) {
   const capa1 = this.state.testCapa1;
-  if (!capa1 || !capa1.duelState) {
+  if (!capa1?.duelState) {
     throw new Error(
       'testCapa1.duelState not available — ' +
         'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',

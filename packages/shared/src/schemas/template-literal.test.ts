@@ -20,7 +20,7 @@ describe('templateLiteralSchema', () => {
 
   describe('hexAddressSchema', () => {
     it('validates 0x + 40 hex chars', () => {
-      const addr = '0x' + 'ab'.repeat(20);
+      const addr = `0x${'ab'.repeat(20)}`;
       expect(hexAddressSchema.safeParse(addr).success).toBe(true);
     });
 
@@ -33,12 +33,12 @@ describe('templateLiteralSchema', () => {
     });
 
     it('rejects non-hex chars', () => {
-      expect(hexAddressSchema.safeParse('0x' + 'zz'.repeat(20)).success).toBe(false);
+      expect(hexAddressSchema.safeParse(`0x${'zz'.repeat(20)}`).success).toBe(false);
     });
 
     it('infers `0x${string}` type', () => {
       // Zod 4 template literal inference produces a template literal type
-      const result = hexAddressSchema.safeParse('0x' + 'ab'.repeat(20));
+      const result = hexAddressSchema.safeParse(`0x${'ab'.repeat(20)}`);
       expect(result.success).toBe(true);
     });
   });

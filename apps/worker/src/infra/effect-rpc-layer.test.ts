@@ -40,7 +40,7 @@ function transientError(msg = 'request timeout'): Error {
   return new Error(msg);
 }
 
-const TIMEOUT_OPTIONS = {
+const _TIMEOUT_OPTIONS = {
   circuitBreaker: { failureThreshold: 5, resetTimeoutMs: 30_000, halfOpenMax: 2 },
   retry: { maxRetries: 0, baseDelayMs: 1, maxDelayMs: 10 },
   timeoutMs: 100,
@@ -58,7 +58,7 @@ const FAST_OPTIONS = {
  */
 async function tripCircuit(
   wrapped: PublicClient,
-  originalRequest: ReturnType<typeof vi.fn>,
+  _originalRequest: ReturnType<typeof vi.fn>,
   failures = 5,
 ): Promise<void> {
   for (let i = 0; i < failures; i++) {

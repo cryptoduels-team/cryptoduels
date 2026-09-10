@@ -229,7 +229,7 @@ Then(
   /se lanza el error "(?:reaperIntervalMs|reaperInstantTimeoutMs|reaperEmergencyTimeoutBlocks) must be positive"/,
   function (this: BDDWorld, expectedMsg) {
     const errorMsg = (this.state as any).reaperConstructionError as string | undefined;
-    if (errorMsg && errorMsg.includes(expectedMsg)) return;
+    if (errorMsg?.includes(expectedMsg)) return;
     if ((this.state as any).reaperConstructionSucceeded) {
       const cfg = (this.state.duelReaperConfig as Record<string, number>) || {};
       const merged = {

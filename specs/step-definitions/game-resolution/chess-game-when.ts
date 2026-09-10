@@ -25,8 +25,8 @@ import { Chess } from 'chess.js';
 
 // ── Deterministic addresses (same as chess-game-given.ts) ─────────
 
-const WHITE_ADDR: `0x${string}` = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-const BLACK_ADDR: `0x${string}` = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+const WHITE_ADDR: `0x${string}` = `0x${'aa'.repeat(20)}` as `0x${string}`;
+const BLACK_ADDR: `0x${string}` = `0x${'bb'.repeat(20)}` as `0x${string}`;
 
 // ── Timestamp counter (separate from chess-game-given.ts) ─────────
 
@@ -44,7 +44,7 @@ function _computeReplayHash(log: { move: string; fen: string; ts: number }[]): s
   for (let i = 0; i < serialized.length; i++) {
     hash = ((hash << 5) - hash + serialized.charCodeAt(i)) | 0;
   }
-  return '0x' + Math.abs(hash).toString(16).padStart(64, '0');
+  return `0x${Math.abs(hash).toString(16).padStart(64, '0')}`;
 }
 
 const _K = {
@@ -74,7 +74,7 @@ When(
     const cs = this.state as Record<string, unknown>;
     for (const m of movesStr.split(',').map((s) => s.trim())) {
       if (!chess.move(m)) {
-        throw new Error('Expected valid move but failed: ' + m);
+        throw new Error(`Expected valid move but failed: ${m}`);
       }
       log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(2_000)) });
       cs._mcount = log.length;
@@ -107,7 +107,7 @@ When(
     const logAfter = ((this.state._rlog as { move: string; fen: string; ts: number }[]) ?? [])
       .length;
     // Set rejection indicator for the Then step "la jugada invalida es rechazada"
-    this.state['_s_move_result'] = result === undefined && logBefore === logAfter;
+    this.state._s_move_result = result === undefined && logBefore === logAfter;
   },
 );
 
@@ -122,8 +122,8 @@ When(
   /la jugada es valida para las blancas(?:.*)/,
   function (this: { state: Record<string, unknown> }, _detail: string) {
     this.state[_K.MOVE_SEQ] = 'e4';
-    this.state['_s_move_result'] = true;
-    this.state['_s_exp_invalid'] = false;
+    this.state._s_move_result = true;
+    this.state._s_exp_invalid = false;
   },
 );
 
@@ -140,7 +140,7 @@ When(
     }
     this.state._chess = chess;
     // Set rejection indicator for the Then step (chess-resolution-then-game.steps.ts)
-    this.state['_s_move_result'] = result === undefined;
+    this.state._s_move_result = result === undefined;
   },
 );
 
@@ -261,7 +261,7 @@ When(
       functionName: 'resolveSkillDuel',
       args: [BigInt('1'), winnerIdx as 1 | 2, rh],
     };
-    cs._onChainTxHash = ('0x' + 'ab'.repeat(32)) as `0x${string}`;
+    cs._onChainTxHash = `0x${'ab'.repeat(32)}` as `0x${string}`;
     const resolution = cs._onChainResolution as { winner: string; method: string } | undefined;
     const winnerAddr = winnerIdx === 1 ? WHITE_ADDR : BLACK_ADDR;
     const reason = resolution?.method || 'checkmate';
@@ -283,7 +283,7 @@ When(
       functionName: 'resolveSkillDuelDraw',
       args: [BigInt('1'), rh],
     };
-    cs._onChainTxHash = ('0x' + 'cd'.repeat(32)) as `0x${string}`;
+    cs._onChainTxHash = `0x${'cd'.repeat(32)}` as `0x${string}`;
     cs._result = {
       winner: null,
       reason: 'draw_agreement',
@@ -300,7 +300,7 @@ When(
 When(/el worker procesa la detección/, function (this: { state: Record<string, unknown> }) {
   const cs = this.state as Record<string, unknown>;
   const verdict = cs._antiCheatVerdict as { flagged: boolean; reason: string } | undefined;
-  if (!verdict || !verdict.flagged) throw new Error('No active anti-cheat flag');
+  if (!verdict?.flagged) throw new Error('No active anti-cheat flag');
   cs._result = {
     winner: BLACK_ADDR,
     reason: 'forfeit',

@@ -60,7 +60,6 @@ describe('RedisMatchmakingQueue — grace period', () => {
     const graceRaw = await redis.get(`cryptoduels:mm:grace:${PLAYER_A}`);
     expect(graceRaw).not.toBeNull();
 
-    // biome-ignore lint/style/noNonNullAssertion: test — graceRaw verified non-null above
     const grace = JSON.parse(graceRaw!);
     expect(grace.tierId).toBe(TIER_1);
     expect(grace.gameType).toBe(COIN_FLIP);
@@ -103,9 +102,7 @@ describe('RedisMatchmakingQueue — grace period', () => {
     // Match — PLAYER_A should come first (lower joinedAt = earlier FIFO position)
     const match = await queue.tryMatch(TIER_1, COIN_FLIP);
     expect(match).not.toBeNull();
-    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player1).toBe(PLAYER_A);
-    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player2).toBe(PLAYER_B);
   });
 
@@ -132,9 +129,7 @@ describe('RedisMatchmakingQueue — grace period', () => {
     // Match — PLAYER_B first (joinedAt=baseTime+1000 < baseTime+20000)
     const match = await queue.tryMatch(TIER_1, COIN_FLIP);
     expect(match).not.toBeNull();
-    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player1).toBe(PLAYER_B);
-    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player2).toBe(PLAYER_A);
   });
 
@@ -228,7 +223,6 @@ describe('RedisMatchmakingQueue — grace period', () => {
     // rejoin restores joinedAt=baseTime, and PLAYER_A matches first.
     const match = await queue.tryMatch(TIER_1, COIN_FLIP);
     expect(match).not.toBeNull();
-    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     //
     // Desired post-fix behavior: PLAYER_A matches first (original FIFO preserved).
     // Current buggy behavior: PLAYER_B matches first (PLAYER_A lost their position).

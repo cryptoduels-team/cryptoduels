@@ -153,7 +153,7 @@ class ShutdownOrchestrator {
       _tracker.eventLog.push('worker:shutdown_watchdog');
       _tracker.shutdownDone = true;
     }, watchdogMs);
-    if (_tracker.watchdogTimer && typeof _tracker.watchdogTimer['unref'] === 'function') {
+    if (_tracker.watchdogTimer && typeof _tracker.watchdogTimer.unref === 'function') {
       (_tracker.watchdogTimer as { unref?: () => void }).unref?.();
     }
 
@@ -457,7 +457,7 @@ When(
   function (this: BDDWorld, _expectedMs: number) {
     // The ShutdownOrchestrator already created the watchdog timer in the When step.
     // We verify the duration matches here.
-    const watchdogMs = (_tracker.drainSeconds - 2) * 1000;
+    const _watchdogMs = (_tracker.drainSeconds - 2) * 1000;
     // No explicit assertion needed — the presence of the timer is verified in the Then step.
   },
 );

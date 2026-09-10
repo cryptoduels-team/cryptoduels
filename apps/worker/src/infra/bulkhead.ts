@@ -62,7 +62,7 @@ export function limitWithBulkhead<T>(subsystem: Subsystem, fn: () => Promise<T>)
  * @param capacity — max total concurrent + queued. Excess calls reject.
  */
 export function limitWithCapacity<T>(
-  subsystem: Subsystem,
+  _subsystem: Subsystem,
   fn: () => Promise<T>,
   capacity: number,
 ): Promise<T> {

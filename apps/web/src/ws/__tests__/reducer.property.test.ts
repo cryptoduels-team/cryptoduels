@@ -117,7 +117,7 @@ const arbServerMessage: fc.Arbitrary<ServerMessage> = fc.oneof(
   })),
   fc
     .tuple(arbGameType, arbTier, fc.integer({ min: 1_000, max: 60_000 }))
-    .map<ServerMessage>(([gt, tier, timeoutMs]) => ({
+    .map<ServerMessage>(([_gt, _tier, timeoutMs]) => ({
       type: 'queue:heartbeat',
       payload: { queueDepth: timeoutMs },
     })),

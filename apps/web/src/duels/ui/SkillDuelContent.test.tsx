@@ -23,7 +23,6 @@ const {
 } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   isMockModeRef: { value: true },
-  // biome-ignore lint/suspicious/noExplicitAny: test capture ref
   walletAddressRef: { current: '0xplayer000000000000000000000000000000000a' as any },
   cryptoRandomByteMock: vi.fn(() => 0), // even → 'first' (white) by default
   wsContextRef: {
@@ -43,7 +42,6 @@ const {
       subscribe: vi.fn(() => () => {}),
     },
   },
-  // biome-ignore lint/suspicious/noExplicitAny: GameOver handler captured by stub
   gameOverHandlerRef: { current: null as any },
 }));
 
@@ -150,7 +148,6 @@ const gamePlugin = {
 };
 
 const baseProps = {
-  // biome-ignore lint/suspicious/noExplicitAny: GamePlugin shape for test
   gamePlugin: gamePlugin as any,
   gameId: 4,
   tierId: 1,

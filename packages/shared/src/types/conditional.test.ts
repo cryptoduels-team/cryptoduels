@@ -1,4 +1,4 @@
-import { describe, expect, expectTypeOf, it } from 'vitest';
+import { describe, expectTypeOf, it } from 'vitest';
 import type { ElementType, Params, UnwrapPromise } from './conditional.js';
 
 describe('ElementType', () => {

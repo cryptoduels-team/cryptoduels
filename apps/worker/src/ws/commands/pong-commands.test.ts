@@ -107,7 +107,6 @@ describe('Pong command handlers', () => {
 
     it('PP.5 — no ws.address returns silently (defense in depth)', async () => {
       const ws = makeWs(PLAYER_A);
-      // biome-ignore lint/suspicious/noExplicitAny: test override for unauthenticated path
       (ws as any).address = undefined;
 
       await handlePongPaddleInput(ws, { duelId: DUEL_ID, sequenceNumber: 1, paddleY: 100 }, deps);

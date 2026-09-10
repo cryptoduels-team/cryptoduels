@@ -8,11 +8,8 @@ describe('getGame', () => {
     const game = getGame(0);
     expect(game).toBeDefined();
     expect(game).toBe(coinFlipPlugin);
-    // biome-ignore lint/style/noNonNullAssertion: test — game verified defined by expect above
     expect(game!.id).toBe(0);
-    // biome-ignore lint/style/noNonNullAssertion: test — game verified defined by expect above
     expect(game!.name).toBeDefined();
-    // biome-ignore lint/style/noNonNullAssertion: test — game verified defined by expect above
     expect(game!.resolutionMode).toBe('vrf');
   });
 

@@ -334,7 +334,7 @@ Then(/el liveness probe siempre retorna 200 \(nunca 503\)$/, function (this: BDD
  */
 Then(
   /se registra \{ event: "([^"]+)", action: "([^"]+)", status: "([^"]*)" \}$/,
-  function (this: BDDWorld, _event: string, action: string, status: string) {
+  function (this: BDDWorld, _event: string, _action: string, _status: string) {
     // Health check recorded — verified by the HTTP response status 200 above.
   },
 );

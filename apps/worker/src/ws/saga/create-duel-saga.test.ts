@@ -123,9 +123,7 @@ describe('createDuelSaga', () => {
         (c: unknown[]) => (c[1] as { type?: string })?.type === 'duel:cancelled',
       );
       expect(cancelledCall).toBeDefined();
-      // biome-ignore lint/style/noNonNullAssertion: guarded by toBeDefined() above
       expect(cancelledCall![0]).toEqual([PLAYER_1, PLAYER_2]);
-      // biome-ignore lint/style/noNonNullAssertion: guarded by toBeDefined() above
       expect((cancelledCall![1] as { payload: unknown }).payload).toEqual(
         expect.objectContaining({
           reason: expect.stringContaining('re-queued'),

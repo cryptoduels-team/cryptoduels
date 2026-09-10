@@ -38,7 +38,6 @@ import {
 import { handleChessMove } from '../../../apps/worker/src/ws/commands/chess-move.js';
 import { handleChessResign } from '../../../apps/worker/src/ws/commands/chess-resign.js';
 import { handleChoose } from '../../../apps/worker/src/ws/commands/choose.js';
-import { handleJoinQueue } from '../../../apps/worker/src/ws/commands/join-queue.js';
 import { handleLeaveQueue } from '../../../apps/worker/src/ws/commands/leave-queue.js';
 import { handlePongPaddleInput } from '../../../apps/worker/src/ws/commands/pong-input.js';
 import { handlePongResign } from '../../../apps/worker/src/ws/commands/pong-resign.js';
@@ -123,7 +122,7 @@ When(/se solicita tablas$/, function (this: BDDWorld) {
 When(/elige (CARA|CRUZ)/, function (this: BDDWorld) {
   const choice = RegExp.$1.toUpperCase();
   const socket = getWorkerSocket.call(this);
-  const deps = getDeps.call(this);
+  const _deps = getDeps.call(this);
 
   // Check for duplicate requestId dedup
   const requestId = `req-${Date.now()}-${Math.random()}`;
@@ -225,7 +224,7 @@ When(/el jugador P1 se rinde/, function (this: BDDWorld) {
   const duelId = this.state.chessGameState.duelId?.toString?.() ?? '';
   if (!duelId) throw new Error('No active chess game duelId');
 
-  const p1Address = this.state.player1?.address ?? (('0x' + 'aa'.repeat(20)) as `0x${string}`);
+  const p1Address = this.state.player1?.address ?? (`0x${'aa'.repeat(20)}` as `0x${string}`);
   const socket = createFakeSocket();
   socket.address = p1Address;
   // Register in sessionManager so messagesSent is captured
@@ -264,7 +263,7 @@ When(/P1 envia draw_offer/, function (this: BDDWorld) {
   const duelId = this.state.chessGameState.duelId?.toString?.() ?? '';
   if (!duelId) throw new Error('No active chess game duelId');
 
-  const p1Address = this.state.player1?.address ?? (('0x' + 'aa'.repeat(20)) as `0x${string}`);
+  const p1Address = this.state.player1?.address ?? (`0x${'aa'.repeat(20)}` as `0x${string}`);
   const socket = createFakeSocket();
   socket.address = p1Address;
   // Register in sessionManager so messagesSent is captured
@@ -293,7 +292,7 @@ When(/P2 acepta el draw_offer \(draw_accept\)/, function (this: BDDWorld) {
   const duelId = this.state.chessGameState.duelId?.toString?.() ?? '';
   if (!duelId) throw new Error('No active chess game duelId');
 
-  const p2Address = this.state.player2?.address ?? (('0x' + 'bb'.repeat(20)) as `0x${string}`);
+  const p2Address = this.state.player2?.address ?? (`0x${'bb'.repeat(20)}` as `0x${string}`);
   const socket = createFakeSocket();
   socket.address = p2Address;
   // Register in sessionManager so messagesSent is captured
@@ -328,7 +327,7 @@ When(/P2 envia draw_offer/, function (this: BDDWorld) {
   const duelId = this.state.chessGameState.duelId?.toString?.() ?? '';
   if (!duelId) throw new Error('No active chess game duelId');
 
-  const p2Address = this.state.player2?.address ?? (('0x' + 'bb'.repeat(20)) as `0x${string}`);
+  const p2Address = this.state.player2?.address ?? (`0x${'bb'.repeat(20)}` as `0x${string}`);
   const socket = createFakeSocket();
   socket.address = p2Address;
   // Register in sessionManager so messagesSent is captured
@@ -357,7 +356,7 @@ When(/P1 intenta aceptar el draw_offer \(draw_accept\)/, function (this: BDDWorl
   const duelId = this.state.chessGameState.duelId?.toString?.() ?? '';
   if (!duelId) throw new Error('No active chess game duelId');
 
-  const p1Address = this.state.player1?.address ?? (('0x' + 'aa'.repeat(20)) as `0x${string}`);
+  const p1Address = this.state.player1?.address ?? (`0x${'aa'.repeat(20)}` as `0x${string}`);
   const socket = createFakeSocket();
   socket.address = p1Address;
   // Register in sessionManager so messagesSent is captured
@@ -387,7 +386,7 @@ When(/P1 se rinde primero/, function (this: BDDWorld) {
   const duelId = this.state.chessGameState.duelId?.toString?.() ?? '';
   if (!duelId) throw new Error('No active chess game duelId');
 
-  const p1Address = this.state.player1?.address ?? (('0x' + 'aa'.repeat(20)) as `0x${string}`);
+  const p1Address = this.state.player1?.address ?? (`0x${'aa'.repeat(20)}` as `0x${string}`);
   const socket = createFakeSocket();
   socket.address = p1Address;
   // Register in sessionManager so messagesSent is captured
@@ -417,7 +416,7 @@ When(/P2 se rinde segundos \(despues de P1\)/, function (this: BDDWorld) {
   const duelId = this.state.chessGameState.duelId?.toString?.() ?? '';
   if (!duelId) throw new Error('No active chess game duelId');
 
-  const p2Address = this.state.player2?.address ?? (('0x' + 'bb'.repeat(20)) as `0x${string}`);
+  const p2Address = this.state.player2?.address ?? (`0x${'bb'.repeat(20)}` as `0x${string}`);
   const socket = createFakeSocket();
   socket.address = p2Address;
   // Register in sessionManager so messagesSent is captured
@@ -427,7 +426,7 @@ When(/P2 se rinde segundos \(despues de P1\)/, function (this: BDDWorld) {
 
   try {
     handleChessResign(socket as never, { duelId }, deps);
-  } catch (err) {
+  } catch (_err) {
     // Expected: game_not_active — second resign is ignored
   }
 });

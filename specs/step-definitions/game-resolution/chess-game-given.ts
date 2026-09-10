@@ -14,14 +14,14 @@
  *   - Post-game analysis and on-chain resolution setup
  */
 
-import { Given, When } from '@cucumber/cucumber';
+import { Given } from '@cucumber/cucumber';
 import { Chess } from 'chess.js';
 import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 
 // ── Deterministic addresses ─────────────────────────────────────────
 
-const WHITE_ADDR: `0x${string}` = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-const BLACK_ADDR: `0x${string}` = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+const WHITE_ADDR: `0x${string}` = `0x${'aa'.repeat(20)}` as `0x${string}`;
+const BLACK_ADDR: `0x${string}` = `0x${'bb'.repeat(20)}` as `0x${string}`;
 
 // ── Timestamp counter (deterministic per scenario) ──────────────────
 
@@ -60,7 +60,7 @@ function _cv(intervals: number[]): number {
 /** Assert actual ≈ expected within tolerance. Throws on mismatch. */
 function _close(actual: number, expected: number, tol = 0.01) {
   if (Math.abs(actual - expected) > tol) {
-    throw new Error('Expected ~' + expected + ' (±' + tol + ') but got ' + actual);
+    throw new Error(`Expected ~${expected} (±${tol}) but got ${actual}`);
   }
 }
 
@@ -71,7 +71,7 @@ function _computeReplayHash(log: { move: string; fen: string; ts: number }[]): s
   for (let i = 0; i < serialized.length; i++) {
     hash = ((hash << 5) - hash + serialized.charCodeAt(i)) | 0;
   }
-  return '0x' + Math.abs(hash).toString(16).padStart(64, '0');
+  return `0x${Math.abs(hash).toString(16).padStart(64, '0')}`;
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -99,7 +99,7 @@ Given(
     const cs = this.state as Record<string, unknown>;
     for (const m of ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7']) {
       if (!chess.move(m)) {
-        throw new Error('Scholar Mate broken at ' + m);
+        throw new Error(`Scholar Mate broken at ${m}`);
       }
       log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(2_000)) });
       cs._mcount = log.length;
@@ -142,7 +142,7 @@ Given(
     for (let i = 0; i < count; i++) {
       const m = validMoves[i % validMoves.length];
       if (!chess.move(m)) {
-        throw new Error('50-move move failed: ' + m);
+        throw new Error(`50-move move failed: ${m}`);
       }
       log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(2_000)) });
       cs._mcount = log.length;
@@ -166,7 +166,7 @@ Given(
     const cycleMoves = ['a8b8', 'h8h7', 'b8a8', 'h7h8'];
     for (let i = 0; i < reps * 4; i++) {
       const m = cycleMoves[i % cycleMoves.length];
-      if (!chess.move(m)) throw new Error('3-fold move failed: ' + m);
+      if (!chess.move(m)) throw new Error(`3-fold move failed: ${m}`);
       log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(1_000)) });
       cs._mcount = log.length;
       if (chess.isThreefoldRepetition()) {
@@ -210,7 +210,7 @@ Given(
     for (let i = 0; i < mc; i++) {
       const m = opening[i % opening.length];
       if (!chess.move(m)) {
-        throw new Error('timeout move failed at move ' + i + ': ' + m);
+        throw new Error(`timeout move failed at move ${i}: ${m}`);
       }
       log.push({ move: m, fen: chess.fen(), ts: Number(_tsBump(5_000)) });
       cs._mcount = log.length;
@@ -296,7 +296,7 @@ Given(
 
 Given(
   /el tablero tiene solo (\d+) reyes \(re1,e8\)/,
-  function (this: { state: Record<string, unknown> }, count: number) {
+  function (this: { state: Record<string, unknown> }, _count: number) {
     const chess = (this.state._chess as Chess) || new Chess();
     const log = (this.state._rlog as { move: string; fen: string; ts: number }[]) ?? [];
     const cs = this.state as Record<string, unknown>;
@@ -363,7 +363,7 @@ Given(
     _totalCount: number,
     _moveTimeLimit: number,
     _moveTimeDesc: string,
-    accuracyDesc: string,
+    _accuracyDesc: string,
   ) {
     const cs = this.state as Record<string, unknown>;
     const mg = cs._multiGameHistory as { totalGames: number; suspiciousGames: number } | undefined;

@@ -40,7 +40,7 @@ When(/el jugador firma SIWE$/, async function (this: BDDWorld) {
 
   // Store signature state via index signature
   this.state.siweSigned = true;
-  this.state.siweSignature = '0x' + 'ab'.repeat(65);
+  this.state.siweSignature = `0x${'ab'.repeat(65)}`;
 });
 
 /**
@@ -56,7 +56,7 @@ When(/se verifica la firma$/, async function (this: BDDWorld) {
 
   const nonce = this.state.nonceGenerated ?? this.state.verifierNonce ?? 'nonce';
   const message = buildDefaultSiweMessage(nonce);
-  const signature = this.state.verifierSignature ?? '0x' + 'ab'.repeat(65);
+  const signature = this.state.verifierSignature ?? `0x${'ab'.repeat(65)}`;
 
   // Real verifier call: checks nonce consumption + signature validity
   const result = await helper.verifier.verify(message, signature, nonce);
@@ -121,7 +121,7 @@ When(/se rechaza expirado$/, async function (this: BDDWorld) {
   // Build expired message and verify — the verifier will reject due to time check
   const nonce = this.state.nonceGenerated ?? this.state.verifierNonce ?? 'nonce';
   const message = buildDefaultSiweMessage(nonce);
-  const signature = this.state.verifierSignature ?? '0x' + 'ab'.repeat(65);
+  const signature = this.state.verifierSignature ?? `0x${'ab'.repeat(65)}`;
 
   const result = await helper.verifier.verify(message, signature, nonce);
   this.state.authResult = result;
@@ -138,7 +138,7 @@ When(
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
     const addr =
-      (this.state.player1?.address as `0x${string}`) || (('0x' + 'bb'.repeat(20)) as `0x${string}`);
+      (this.state.player1?.address as `0x${string}`) || (`0x${'bb'.repeat(20)}` as `0x${string}`);
     try {
       await vault.deposit(BigInt(amountSatoshis.replace(/_/g, '')), addr);
       this.state.depositResult = { success: true };
@@ -164,7 +164,7 @@ When(
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
     const addr =
-      (this.state.player1?.address as `0x${string}`) || (('0x' + 'bb'.repeat(20)) as `0x${string}`);
+      (this.state.player1?.address as `0x${string}`) || (`0x${'bb'.repeat(20)}` as `0x${string}`);
     try {
       await vault.deposit(BigInt(_amount) * 1_000_000n, addr);
       this.state.depositResult = { success: true };
@@ -183,7 +183,7 @@ When(
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
     const addr =
-      (this.state.player1?.address as `0x${string}`) || (('0x' + 'bb'.repeat(20)) as `0x${string}`);
+      (this.state.player1?.address as `0x${string}`) || (`0x${'bb'.repeat(20)}` as `0x${string}`);
     try {
       await vault.deposit(BigInt(_amount) * 1_000_000n, addr);
       this.state.depositResult = { success: true };
@@ -209,7 +209,7 @@ When(
 When(
   /el worker envía un mensaje SIWE con nonce UUID-([^"]*)$/,
   function (this: BDDWorld, _uuid: string) {
-    this.state.verifierNonce = 'UUID-' + _uuid;
+    this.state.verifierNonce = `UUID-${_uuid}`;
   },
 );
 
@@ -340,7 +340,7 @@ When(
     if (!this.state.worker) throw new Error('BDD worker not booted');
     // Create default player if not set
     if (!this.state.player1) {
-      const addr = ('0x' + 'dd'.repeat(20)) as `0x${string}`;
+      const addr = `0x${'dd'.repeat(20)}` as `0x${string}`;
       this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
     }
     const vault = this.state.worker.vault;
@@ -401,7 +401,7 @@ When(
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
     const addr =
-      (this.state.player1?.address as `0x${string}`) || (('0x' + 'bb'.repeat(20)) as `0x${string}`);
+      (this.state.player1?.address as `0x${string}`) || (`0x${'bb'.repeat(20)}` as `0x${string}`);
     try {
       await vault.deposit(BigInt(amountSatoshis.replace(/_/g, '')), addr);
       this.state.depositResult = { success: true };
@@ -435,7 +435,7 @@ When(
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
     const addr =
-      (this.state.player1?.address as `0x${string}`) || (('0x' + 'bb'.repeat(20)) as `0x${string}`);
+      (this.state.player1?.address as `0x${string}`) || (`0x${'bb'.repeat(20)}` as `0x${string}`);
     try {
       await vault.deposit(BigInt(amountUsdcStr) * 1_000_000n, addr);
       this.state.depositResult = { success: true };

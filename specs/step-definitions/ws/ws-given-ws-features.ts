@@ -12,7 +12,7 @@
  */
 
 import { Given } from '@cucumber/cucumber';
-import { createFakeSocket, ReadyState } from '../../../apps/worker/tests/bdd-fake-ws.js';
+import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
 import { createBDDPlayer } from '../../../apps/worker/tests/bdd-helpers.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
@@ -26,7 +26,7 @@ Given(/una conexion WS abierta sin autenticar$/, function (this: BDDWorld) {
   const worker = this.state.worker;
   if (!worker) return;
 
-  const address = ('0x' + '00'.repeat(20)) as `0x${string}`;
+  const address = `0x${'00'.repeat(20)}` as `0x${string}`;
   const socket = createFakeSocket();
   socket.address = address;
   try {

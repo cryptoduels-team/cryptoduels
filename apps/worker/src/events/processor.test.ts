@@ -37,11 +37,8 @@ describe('EventProcessor', () => {
 
       const duel = ctx.duelState.getDuel('1');
       expect(duel).toBeDefined();
-      // biome-ignore lint/style/noNonNullAssertion: test — duel verified defined above
       expect(duel!.player1).toBe(PLAYER1.toLowerCase());
-      // biome-ignore lint/style/noNonNullAssertion: test — duel verified defined above
       expect(duel!.player2).toBe(PLAYER2.toLowerCase());
-      // biome-ignore lint/style/noNonNullAssertion: test — duel verified defined above
       expect(duel!.status).toBe(WorkerDuelStatus.ACTIVE);
     });
 
@@ -257,9 +254,7 @@ describe('EventProcessor', () => {
       await ctx.processor.processLogs([log]);
 
       const duel = ctx.duelState.getDuel('1');
-      // biome-ignore lint/style/noNonNullAssertion: test — duel verified defined by getDuel
       expect(duel!.status).toBe(WorkerDuelStatus.RESOLVED);
-      // biome-ignore lint/style/noNonNullAssertion: test — duel verified defined by getDuel
       expect(duel!.winner).toBe(PLAYER1.toLowerCase());
     });
   });
@@ -317,7 +312,6 @@ describe('EventProcessor', () => {
       await ctx.processor.processLogs([log]);
 
       const duel = ctx.duelState.getDuel('1');
-      // biome-ignore lint/style/noNonNullAssertion: test — duel verified defined by getDuel
       expect(duel!.status).toBe(WorkerDuelStatus.CANCELLED);
     });
   });

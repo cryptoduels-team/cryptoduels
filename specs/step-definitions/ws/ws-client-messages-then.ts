@@ -22,7 +22,7 @@ Then(/el jugador esta autenticado$/, function (this: BDDWorld) {
     throw new Error('BDD worker not booted — ensure @bdd tag is present');
   }
 
-  const address = this.state.player1?.address ?? (('0x' + '00'.repeat(20)) as `0x${string}`);
+  const address = this.state.player1?.address ?? (`0x${'00'.repeat(20)}` as `0x${string}`);
 
   const session = worker.sessionManager.get(address);
   if (!session) {
@@ -42,7 +42,7 @@ Then(/la sesion del jugador es valida$/, function (this: BDDWorld) {
     throw new Error('BDD worker not booted — ensure @bdd tag is present');
   }
 
-  const address = this.state.player1?.address ?? (('0x' + '00'.repeat(20)) as `0x${string}`);
+  const address = this.state.player1?.address ?? (`0x${'00'.repeat(20)}` as `0x${string}`);
 
   const session = worker.sessionManager.get(address);
   if (!session) {

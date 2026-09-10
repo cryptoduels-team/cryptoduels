@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   RONIN_CHAIN_IDS,
   RONIN_CONTRACT_NETWORKS,
-  type RoninSafeAddresses,
   SAFE_TX_SERVICE_URL,
   SAFE_UI_URL,
   type SafeChainId,

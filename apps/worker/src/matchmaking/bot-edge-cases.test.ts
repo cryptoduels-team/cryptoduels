@@ -90,9 +90,7 @@ describe('Bot Matchmaking — edge cases', () => {
 
       const match = await deps.matchmaking.tryMatch(TIER_1, COIN_FLIP);
       expect(match).not.toBeNull();
-      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player1).toBe(PLAYER1);
-      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player2).toBe(PLAYER2);
 
       // No bot involvement

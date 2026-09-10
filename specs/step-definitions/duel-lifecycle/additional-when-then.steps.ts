@@ -6,13 +6,13 @@
  */
 
 import { Then, When } from '@cucumber/cucumber';
-import { type BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 function requireCapa1(this: BDDWorld) {
   const capa1 = this.state.testCapa1;
-  if (!capa1 || !capa1.duelState) {
+  if (!capa1?.duelState) {
     throw new Error(
       'testCapa1.duelState not available — ' +
         'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
@@ -276,7 +276,7 @@ Then(
 
 Then(
   /^se notifica a "([^"]*)" con \{ type: "([^"]*)", reason: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, pid: string, type: string, reason: string) {
+  function (this: BDDWorld, _pid: string, type: string, reason: string) {
     this.recordWSNotification(type, { reason });
   },
 );
@@ -447,9 +447,12 @@ Then(/^al 3er intento la notificación se envía correctamente$/, function (this
   this.recordChainEvent('saga', { action: 'retry-success', retries: 3 });
 });
 
-Then(/^la saga continúa con step siguiente "([^"]*)"\s*$/, function (this: BDDWorld, step: string) {
-  this.state.saga.completed = true;
-});
+Then(
+  /^la saga continúa con step siguiente "([^"]*)"\s*$/,
+  function (this: BDDWorld, _step: string) {
+    this.state.saga.completed = true;
+  },
+);
 
 Then(
   /^la saga marca el estado como "([^"]*)" y no retry más\s*$/,
@@ -469,7 +472,7 @@ Then(
 
 Then(
   /^notifica a "([^"]*)" con \{ type: "([^"]*)", reason: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, pid: string, type: string, reason: string) {
+  function (this: BDDWorld, _pid: string, type: string, reason: string) {
     this.recordWSNotification(type, { reason });
   },
 );
@@ -513,8 +516,7 @@ Then(
   /^el worker verifica: duel\.status == (\w+) \(no (\w+)\)$/,
   function (this: BDDWorld, expected: string, _unexpected: string) {
     // Check the status BEFORE the transition (saved in previousStatus by the "When" step)
-    const checkedStatus =
-      (this.state.duel && this.state.duel.previousStatus) || this.state.duel?.status;
+    const checkedStatus = this.state.duel?.previousStatus || this.state.duel?.status;
     if (checkedStatus !== expected) {
       throw new Error(`Expected status "${expected}" but got "${checkedStatus}"`);
     }

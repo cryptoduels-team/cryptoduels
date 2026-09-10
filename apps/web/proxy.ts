@@ -83,7 +83,7 @@ export default async function proxy(request: NextRequest) {
   // HDR-1: Enforce CSP on the response (browser only reads response headers).
   // Includes Trusted Types directives (require-trusted-types-for 'script') appended
   // to the CSP header — single set, no overwrite.
-  response.headers.set('Content-Security-Policy', cspHeader + '; ' + trustedTypesReportOnly);
+  response.headers.set('Content-Security-Policy', `${cspHeader}; ${trustedTypesReportOnly}`);
 
   // HDR-2 to HDR-9: Static security headers from shared config.
   applyStaticHeaders(response, STATIC_HEADERS);

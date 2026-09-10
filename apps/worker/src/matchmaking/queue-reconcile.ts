@@ -48,7 +48,7 @@ export async function reconcileQueues(
   vaultAddress: `0x${string}`,
 ): Promise<{ scanned: number; mismatches: number; errors: number }> {
   logger.info('reconcile:mm:scan:start', {
-    vault: vaultAddress.slice(0, 10) + '...',
+    vault: `${vaultAddress.slice(0, 10)}...`,
   });
 
   // Collect all queued addresses via SCAN mm:player:* keys.
@@ -68,7 +68,7 @@ export async function reconcileQueues(
       for (const key of keys) {
         // Extract address from key: cryptoduels:mm:player:{addr}
         const addr = key.replace(`${PREFIX}:player:`, '');
-        if (addr && addr.startsWith('0x')) {
+        if (addr?.startsWith('0x')) {
           queuedAddresses.add(addr);
         }
       }

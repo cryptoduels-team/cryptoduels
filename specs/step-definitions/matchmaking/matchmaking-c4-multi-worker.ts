@@ -142,7 +142,7 @@ Given(
   async function (this: BDDWorld, addr: string) {
     await ensureRedisWorker(this);
     const p1 = resolveAddress(addr);
-    const p2 = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    const p2 = `0x${'bb'.repeat(20)}` as `0x${string}`;
     await this.state.worker!.matchmaking.addPlayer(p1, 1, undefined);
     await this.state.worker!.matchmaking.addPlayer(p2, 1, undefined);
     await this.state.worker!.matchmaking.tryMatch(1, undefined);
@@ -237,7 +237,7 @@ Then(
   'el emparejamiento via Redis tiene {int} jugadores',
   function (this: BDDWorld, _expectedCount: number) {
     const match = this.state.match;
-    if (!match || !match.player1 || !match.player2) {
+    if (!match?.player1 || !match.player2) {
       throw new Error('Expected a match result with 2 players but got null');
     }
     if (match.player1 === match.player2) {

@@ -170,7 +170,6 @@ describe('useDepositFlow — state transitions', () => {
       resolveDepositReceipt = r;
     });
 
-    // biome-ignore lint/style/noNonNullAssertion: test assertion — publicClient existence verified by test setup
     (publicClient!.waitForTransactionReceipt as ReturnType<typeof vi.fn>)
       .mockReturnValueOnce(approveReceiptPromise)
       .mockReturnValueOnce(depositReceiptPromise);

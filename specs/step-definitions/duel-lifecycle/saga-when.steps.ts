@@ -10,9 +10,8 @@
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { When } from '@cucumber/cucumber';
-import type { BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
-import { DuelLifecycleStatus as DLS } from '../../support/bdd-world-model.js';
-import { addr, getOrCreate } from './helpers.js';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
+import { addr } from './helpers.js';
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -22,7 +21,7 @@ import { addr, getOrCreate } from './helpers.js';
  */
 function requireCapa1(this: BDDWorld, feature?: string) {
   const capa1 = this.state.testCapa1;
-  if (!capa1 || !capa1.duelState || !capa1.bus || !capa1.sessionManager) {
+  if (!capa1?.duelState || !capa1.bus || !capa1.sessionManager) {
     throw new Error(
       `testCapa1 infrastructure not available${feature ? ` for "${feature}"` : ''}. ` +
         `Did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?`,

@@ -240,11 +240,8 @@ describe('S8: Grace period + bot timer collision', () => {
     // Now both are in queue: tryMatch pairs them
     const match = await queue.tryMatch(TIER_1, COIN_FLIP);
     expect(match).not.toBeNull();
-    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player1).toBeDefined();
-    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     expect(match!.player2).toBeDefined();
-    // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
     const players = [match!.player1, match!.player2].sort();
     expect(players).toContain(PLAYER_A);
     expect(players).toContain(BOT);
@@ -313,7 +310,6 @@ describe('S9: Mass disconnect stress', () => {
 
     // Reconnect first 25 within grace period
     for (let i = 0; i < 25; i++) {
-      // biome-ignore lint/style/noNonNullAssertion: test — index within bounds of players array
       await queue.addPlayer(players[i]!, TIER_1, COIN_FLIP);
     }
 
@@ -322,11 +318,9 @@ describe('S9: Mass disconnect stress', () => {
 
     // First 25 still in queue, other 25 removed
     for (let i = 0; i < 25; i++) {
-      // biome-ignore lint/style/noNonNullAssertion: test — index within bounds of players array
       expect(await queue.isInQueue(players[i]!)).toBe(true);
     }
     for (let i = 25; i < 50; i++) {
-      // biome-ignore lint/style/noNonNullAssertion: test — index within bounds of players array
       expect(await queue.isInQueue(players[i]!)).toBe(false);
     }
 

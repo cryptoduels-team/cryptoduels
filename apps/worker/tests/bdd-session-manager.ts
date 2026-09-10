@@ -65,7 +65,7 @@ export class TestableSessionManager {
 
   notifyPlayer(address: `0x${string}`, payload: ServerMessage): boolean {
     const ws = this.sessions.get(address.toLowerCase());
-    if (!ws || ws.readyState !== 1) return false;
+    if (ws?.readyState !== 1) return false;
     ws.send(JSON.stringify(payload));
 
     // Audit

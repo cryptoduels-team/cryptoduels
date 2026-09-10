@@ -110,7 +110,6 @@ describe('useChessWebSocket', () => {
     renderHook(() => useChessWebSocket(opts));
 
     act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — callback set by mockSubscribe in beforeEach
       mockSubscribeCallback!({
         type: 'chess:move_made',
         payload: {
@@ -136,7 +135,6 @@ describe('useChessWebSocket', () => {
     renderHook(() => useChessWebSocket(opts));
 
     act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — callback set by mockSubscribe in beforeEach
       mockSubscribeCallback!({
         type: 'chess:move_made',
         payload: {
@@ -157,7 +155,6 @@ describe('useChessWebSocket', () => {
     renderHook(() => useChessWebSocket(opts));
 
     act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — callback set by mockSubscribe in beforeEach
       mockSubscribeCallback!({
         type: 'chess:game_over',
         correlationId: 'cid-go',
@@ -182,7 +179,6 @@ describe('useChessWebSocket', () => {
     renderHook(() => useChessWebSocket(opts));
 
     act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — callback set by mockSubscribe in beforeEach
       mockSubscribeCallback!({
         type: 'chess:draw_offered',
         payload: { duelId: DUEL_ID, by: OPPONENT },
@@ -197,7 +193,6 @@ describe('useChessWebSocket', () => {
     renderHook(() => useChessWebSocket(opts));
 
     act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — callback set by mockSubscribe in beforeEach
       mockSubscribeCallback!({
         type: 'error',
         payload: { code: 'ILLEGAL_MOVE', message: 'Invalid move' },
@@ -241,7 +236,6 @@ describe('useChessWebSocket', () => {
     renderHook(() => useChessWebSocket(opts));
 
     act(() => {
-      // biome-ignore lint/style/noNonNullAssertion: test — callback set by mockSubscribe in beforeEach
       mockSubscribeCallback!({
         type: 'chess:move_made',
         payload: {

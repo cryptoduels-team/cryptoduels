@@ -28,7 +28,7 @@ const usdcFormatter = new Intl.NumberFormat('es-ES', {
 });
 
 export function formatUSDC(rawAmount: bigint): string {
-  return usdcFormatter.format(parseFloat(formatUnits(rawAmount, 6))) + ' USDC';
+  return `${usdcFormatter.format(parseFloat(formatUnits(rawAmount, 6)))} USDC`;
 }
 
 /**

@@ -114,9 +114,7 @@ describe('Bot Matchmaking — compensation', () => {
       // Match them — bot is player1, human is player2
       const match = await queue2.tryMatch(TIER_1, COIN_FLIP);
       expect(match).not.toBeNull();
-      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player1).toBe(BOT_ADDRESS);
-      // biome-ignore lint/style/noNonNullAssertion: test — match verified non-null above
       expect(match!.player2).toBe(PLAYER1);
 
       // Now simulate what compensateFailedDuel does when triggered from executeBotMatch:
@@ -131,9 +129,7 @@ describe('Bot Matchmaking — compensation', () => {
       // Player joins — triggers tryMatch inside executeBotMatch via manual path
       await queue3.addPlayer(PLAYER1, TIER_1, COIN_FLIP);
       const match3 = await queue3.tryMatch(TIER_1, COIN_FLIP);
-      // biome-ignore lint/style/noNonNullAssertion: test — match3 verified non-null by tryMatch on 2 entries
       expect(match3!.player1).toBe(BOT_ADDRESS);
-      // biome-ignore lint/style/noNonNullAssertion: test — match3 verified non-null
       expect(match3!.player2).toBe(PLAYER1);
 
       // Both are now inDuel — clear them (simulating compensateFailedDuel)
@@ -141,7 +137,6 @@ describe('Bot Matchmaking — compensation', () => {
       await queue3.clearDuel(PLAYER1);
 
       // Re-queue the human (player2 in this match)
-      // biome-ignore lint/style/noNonNullAssertion: test — match3 verified non-null above
       const humanPlayer = match3!.player1 === BOT_ADDRESS ? match3!.player2 : match3!.player1;
       expect(humanPlayer).toBe(PLAYER1);
       const requeue = await queue3.addPlayer(humanPlayer, TIER_1, COIN_FLIP);

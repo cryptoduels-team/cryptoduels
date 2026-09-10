@@ -184,7 +184,6 @@ describe('ChessBot', () => {
     await vi.advanceTimersByTimeAsync(2_100);
 
     expect(manager.applyMove).toHaveBeenCalledTimes(1);
-    // biome-ignore lint/style/noNonNullAssertion: asserted called above
     const uci = manager.applyMove.mock.calls[0]![2] as string;
     expect(uci).toMatch(/^e7e8[qrbn]$/);
   });

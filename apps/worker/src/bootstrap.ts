@@ -338,7 +338,7 @@ export async function main(): Promise<void> {
         tierUsdc: tier.id,
         expireStale: (gt: number, ti: number) => expireStaleQueueEntries(redis, gt as GameType, ti),
         tryMatch: (gt: number, ti: number) => matchmaking.tryMatch(ti, gt as GameType),
-        updateStats: async (gt: number, ti: number) => {},
+        updateStats: async (_gt: number, _ti: number) => {},
       })),
     );
     matchmakingTick = createMatchmakingTick({

@@ -14,7 +14,7 @@
  */
 
 import { When } from '@cucumber/cucumber';
-import { createFakeSocket, ReadyState } from '../../../apps/worker/tests/bdd-fake-ws.js';
+import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 When(/el cliente envia auth SIWE con firma valida$/, function (this: BDDWorld) {
@@ -43,7 +43,7 @@ When(/el cliente envia auth SIWE con firma invalida$/, function (this: BDDWorld)
 
   // Given step created a FakeSocket under address "0x00...00" (unauthenticated).
   // Close it with code 4001 (auth failure).
-  const address = ('0x' + '00'.repeat(20)) as `0x${string}`;
+  const address = `0x${'00'.repeat(20)}` as `0x${string}`;
   const socket = worker.sessionManager.get(address);
   if (socket && socket.readyState === 1 /* OPEN */) {
     socket.close(4001, 'Auth failed');
@@ -60,7 +60,7 @@ When(
       const worker = this.state.worker;
       if (!worker) return;
 
-      const address = this.state.player1?.address ?? (('0x' + '00'.repeat(20)) as `0x${string}`);
+      const address = this.state.player1?.address ?? (`0x${'00'.repeat(20)}` as `0x${string}`);
 
       const session = worker.sessionManager.get(address);
       if (session && session.readyState === 1 /* OPEN */) {
@@ -154,7 +154,7 @@ When(/el jugador se reconecta desde otra ventana$/, function (this: BDDWorld) {
 
   // Verification: new session established
   const newSession = worker.sessionManager.get(address);
-  if (!newSession || newSession.readyState !== 1) {
+  if (newSession?.readyState !== 1) {
     throw new Error('New session was not established after reconnect');
   }
 });

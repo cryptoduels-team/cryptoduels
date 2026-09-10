@@ -48,9 +48,7 @@ const {
     },
   },
   isMockModeRef: { value: true },
-  // biome-ignore lint/suspicious/noExplicitAny: GamePlugin captured for test
   gamePluginRef: { current: null as any },
-  // biome-ignore lint/suspicious/noExplicitAny: Tier captured for test
   tierRef: { current: null as any },
   pushMock: vi.fn(),
   replaceMock: vi.fn(),

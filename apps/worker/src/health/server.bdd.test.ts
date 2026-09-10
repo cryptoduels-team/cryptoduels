@@ -7,8 +7,8 @@
  */
 
 import type { PublicClient } from 'viem';
-import { describe, expect, it, vi } from 'vitest';
-import { HealthServer, type HealthState } from './server.js';
+import { describe, expect, it } from 'vitest';
+import { HealthServer } from './server.js';
 
 const _createServer = (overrides?: {
   rpcOk?: boolean;

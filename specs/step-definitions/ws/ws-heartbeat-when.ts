@@ -13,10 +13,8 @@
  */
 
 import { When } from '@cucumber/cucumber';
-import { WebSocket } from 'ws';
 import { Heartbeat } from '../../../apps/worker/src/ws/heartbeat.js';
-import type { FakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
-import { createFakeSocket, ReadyState } from '../../../apps/worker/tests/bdd-fake-ws.js';
+import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
 import { TestableSessionManager } from '../../../apps/worker/tests/bdd-session-manager.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 

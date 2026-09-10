@@ -12,7 +12,7 @@ import { type BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-mode
 
 function requireCapa1(this: BDDWorld) {
   const capa1 = this.state.testCapa1;
-  if (!capa1 || !capa1.duelState) {
+  if (!capa1?.duelState) {
     throw new Error(
       'testCapa1.duelState not available — ' +
         'did you forget the @capa1 / @bdd tag or was bootBDDWorker() not called?',
@@ -87,9 +87,9 @@ Then(
       throw new Error(`Cannot split escrow: duel is not CANCELLED (status: ${record.status})`);
     }
 
-    if (!record.player2 || record.player2 === '0x' + '0'.repeat(40)) {
+    if (!record.player2 || record.player2 === `0x${'0'.repeat(40)}`) {
       // If BDD state has opponent but production doesn't, use BDD state
-      if (this.state.duel.player2 && this.state.duel.player2 !== '0x' + '0'.repeat(40)) {
+      if (this.state.duel.player2 && this.state.duel.player2 !== `0x${'0'.repeat(40)}`) {
         this.recordChainEvent('DuelCancelled', { escrowSplit: true, p1pct: _pct1, p2pct: _pct2 });
         return;
       }

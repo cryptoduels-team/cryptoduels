@@ -35,7 +35,6 @@ const { instances, loggerMock } = vi.hoisted(() => {
 // We mock the constructor to capture options.
 vi.mock('ioredis', () => {
   return {
-    // biome-ignore lint/suspicious/noExplicitAny: test mock
     Redis: vi.fn().mockImplementation(function (this: FakeRedis, url: string, options: any) {
       const inst: FakeRedis = Object.create(null) as FakeRedis;
       inst.url = url;

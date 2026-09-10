@@ -7,7 +7,7 @@
  * Chicago school: real p-limit, no mocking needed.
  */
 import { describe, expect, it } from 'vitest';
-import { BulkheadRejectedError, limitWithBulkhead } from './bulkhead.js';
+import { limitWithBulkhead } from './bulkhead.js';
 
 describe('limitWithBulkhead', () => {
   it('executes up to concurrency limit concurrently', async () => {

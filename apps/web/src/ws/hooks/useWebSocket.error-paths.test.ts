@@ -151,7 +151,6 @@ describe('useWebSocket — error/edge paths', () => {
     ws.send.mockClear();
 
     act(() => {
-      // biome-ignore lint/suspicious/noExplicitAny: test — partial ClientMessage
       result.current.send({ type: 'ping' } as any);
     });
 
@@ -163,7 +162,6 @@ describe('useWebSocket — error/edge paths', () => {
 
     // ACK messages bypass backpressure (regression guard)
     act(() => {
-      // biome-ignore lint/suspicious/noExplicitAny: test — partial ClientMessage
       result.current.send({ type: 'ack', correlationId: 'x' } as any);
     });
     expect(ws.send).toHaveBeenCalled();
@@ -259,7 +257,6 @@ describe('useWebSocket — error/edge paths', () => {
     ws.readyState = MockWebSocket.CONNECTING;
 
     act(() => {
-      // biome-ignore lint/suspicious/noExplicitAny: test
       result.current.send({ type: 'will-expire' } as any);
     });
 
@@ -414,7 +411,6 @@ describe('useWebSocket — error/edge paths', () => {
 
     // Send first message with correlationId 'dup-test'
     act(() => {
-      // biome-ignore lint/suspicious/noExplicitAny: test — partial ClientMessage
       result.current.send({
         type: 'join_queue',
         gameType: 'coin_flip',
@@ -425,7 +421,6 @@ describe('useWebSocket — error/edge paths', () => {
 
     // Send second message with SAME correlationId (client retry)
     act(() => {
-      // biome-ignore lint/suspicious/noExplicitAny: test — partial ClientMessage
       result.current.send({
         type: 'join_queue',
         gameType: 'coin_flip',

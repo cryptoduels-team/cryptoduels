@@ -137,7 +137,7 @@ describe('PubSub — degraded mode (fail-closed)', () => {
     unsubscribe: ReturnType<typeof vi.fn>;
     on: ReturnType<typeof vi.fn>;
   };
-  let loggerWarn: ReturnType<typeof vi.fn>;
+  let _loggerWarn: ReturnType<typeof vi.fn>;
   let pubsub: RedisPubSub;
 
   beforeEach(() => {
@@ -154,7 +154,7 @@ describe('PubSub — degraded mode (fail-closed)', () => {
       _unavailable: true,
     };
 
-    loggerWarn = vi.spyOn(logger, 'warn').mockReturnValue();
+    _loggerWarn = vi.spyOn(logger, 'warn').mockReturnValue();
 
     // DESIRED: accept { instanceId } to enter degraded-only state when subscribe fails
     pubsub = new RedisPubSub({ publish: vi.fn().mockResolvedValue(1) } as any, mockSub as any, {

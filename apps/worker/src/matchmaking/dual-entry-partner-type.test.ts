@@ -30,17 +30,13 @@ describe('DuelEntry.partner behavioral contract (#908)', () => {
     await queue.tryMatch(1, 0);
 
     // Access the internal inDuel map to verify the partner format:
-    // biome-ignore lint/suspicious/noExplicitAny: test accessing private member
     const inDuelMap: Map<string, DuelEntry> = (queue as any).inDuel;
     const storedEntry = inDuelMap.get(addrA);
 
     // Partner must be stored as a valid Ethereum address (0x + 40 hex chars)
     expect(storedEntry).toBeDefined();
-    // biome-ignore lint/style/noNonNullAssertion: test — verified defined above
     expect(storedEntry!.partner).toBe(addrB);
-    // biome-ignore lint/style/noNonNullAssertion: test — verified defined above
     expect(storedEntry!.partner.startsWith('0x')).toBe(true);
-    // biome-ignore lint/style/noNonNullAssertion: test — verified defined above
     expect(storedEntry!.partner.length).toBe(42);
   });
 
@@ -53,16 +49,12 @@ describe('DuelEntry.partner behavioral contract (#908)', () => {
     await queue.tryMatchTiered(2, 0); // T2 finds T1 fallback
 
     // Access the internal inDuel map to verify the partner:
-    // biome-ignore lint/suspicious/noExplicitAny: test accessing private member
     const inDuelMap: Map<string, DuelEntry> = (queue as any).inDuel;
     const storedEntry = inDuelMap.get(addrA);
 
     expect(storedEntry).toBeDefined();
-    // biome-ignore lint/style/noNonNullAssertion: test — verified defined above
     expect(storedEntry!.partner).toBe(addrB);
-    // biome-ignore lint/style/noNonNullAssertion: test — verified defined above
     expect(storedEntry!.partner.startsWith('0x')).toBe(true);
-    // biome-ignore lint/style/noNonNullAssertion: test — verified defined above
     expect(storedEntry!.partner.length).toBe(42);
   });
 });

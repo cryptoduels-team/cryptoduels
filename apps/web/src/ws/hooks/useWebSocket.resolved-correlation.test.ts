@@ -93,7 +93,6 @@ class MockWebSocket {
 
 import { useAccount, useConnectorClient } from 'wagmi';
 // Import the mocked wsLog — it's already hoisted above
-// biome-ignore lint/suspicious/noExplicitAny: wsLog is mocked above
 import { wsLog } from '@/ws/lib/ws-log.js';
 import { useWebSocket } from './useWebSocket';
 

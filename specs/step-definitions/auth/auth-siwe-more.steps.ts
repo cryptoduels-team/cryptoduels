@@ -70,7 +70,7 @@ import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
-function getPlayerAddress(world: BDDWorld): `0x${string}` {
+function _getPlayerAddress(world: BDDWorld): `0x${string}` {
   if (!world.state.player1) {
     throw new Error('No player1 set');
   }
@@ -128,7 +128,7 @@ Given(
  */
 Given(/el jugador firma el mensaje SIWE con su wallet$/, function (this: BDDWorld) {
   this.state.siweSigned = true;
-  this.state.siweSignature = '0x' + 'ab'.repeat(65);
+  this.state.siweSignature = `0x${'ab'.repeat(65)}`;
 });
 
 /**
@@ -276,7 +276,7 @@ When(
       const helper = getAuthHelper(this);
       const nonce = this.state.nonceGenerated ?? this.state.verifierNonce ?? 'nonce';
       const message = buildDefaultSiweMessage(nonce);
-      const signature = this.state.verifierSignature ?? '0x' + 'ab'.repeat(65);
+      const signature = this.state.verifierSignature ?? `0x${'ab'.repeat(65)}`;
       const result = await helper.verifier.verify(message, signature, nonce);
       this.state.authResult = result;
       if (result.address) {
@@ -321,7 +321,7 @@ When(
       const helper = getAuthHelper(this);
       const message = buildDefaultSiweMessage(nonce);
       const signature =
-        ((this.state as Record<string, unknown>).siweSignature as string) ?? '0x' + 'ab'.repeat(65);
+        ((this.state as Record<string, unknown>).siweSignature as string) ?? `0x${'ab'.repeat(65)}`;
       const result = await helper.verifier.verify(message, signature, nonce);
       this.state.authResult = result;
     } catch {
@@ -343,17 +343,15 @@ When(
       const helper = getAuthHelper(this);
       const nonce = this.state.nonceGenerated ?? this.state.verifierNonce ?? 'nonce';
       const message = buildDefaultSiweMessage(nonce);
-      const signature = '0x' + 'cd'.repeat(65);
+      const signature = `0x${'cd'.repeat(65)}`;
 
       // For EIP-1271: inject a mock verifyFn that returns true
       // (contract returns 0x1626ba7e)
       const verifier = helper.verifier as Record<string, unknown>;
-      // biome-ignore lint/suspicious/noExplicitAny: BDD test harness uses any for mock injection
       (verifier.__injectMocks as any)({
         verifyFn: async () => true,
       });
       const result = await helper.verifier.verify(message, signature, nonce);
-      // biome-ignore lint/suspicious/noExplicitAny: BDD test harness uses any for mock injection
       (verifier.__injectMocks as any)({});
       this.state.authResult = result;
       this.state.artificialEip1271Result = result;
@@ -555,7 +553,7 @@ Then(/el worker fuerza re-autenticación SIWE$/, function (this: BDDWorld) {
 Then(/el worker invalida la sesión anterior$/, function (this: BDDWorld) {
   // If no player exists yet, create one so sessionManager.get() works
   if (!this.state.player1) {
-    const addr = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'aa'.repeat(20)}` as `0x${string}`;
     this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
   }
   // Just mark — actual session state depends on the scenario setup

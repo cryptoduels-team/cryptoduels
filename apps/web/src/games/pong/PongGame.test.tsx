@@ -16,9 +16,7 @@ const { gameLoopCfgRef, isMockModeRef } = vi.hoisted(() => ({
         ctx: CanvasRenderingContext2D,
         width: number,
         height: number,
-        // biome-ignore lint/suspicious/noExplicitAny: PongState shape captured at runtime
         state: any,
-        // biome-ignore lint/suspicious/noExplicitAny: CanvasTokens shape captured at runtime
         tokens: any,
       ) => void;
     },

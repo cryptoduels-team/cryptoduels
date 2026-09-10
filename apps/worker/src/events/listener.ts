@@ -26,11 +26,7 @@ import {
   SWEEP_TIMEOUT_MS,
   withTimeout,
 } from './effect-listener-resilience.js';
-import {
-  chooseRecoveryStrategy,
-  getBlockNumberSafe,
-  INCREMENTAL_THRESHOLD_SECONDS,
-} from './listener-recovery-strategy.js';
+import { chooseRecoveryStrategy, getBlockNumberSafe } from './listener-recovery-strategy.js';
 import { handleReorg } from './reorg-handler.js';
 
 export {

@@ -47,7 +47,6 @@ class ModelQueue {
     }
     const key = `${tier}:${game}`;
     if (!this.queues.has(key)) this.queues.set(key, []);
-    // biome-ignore lint/style/noNonNullAssertion: created above
     this.queues.get(key)!.push(addr);
     this.playerQueues.set(addr, key);
     return { success: true };
@@ -70,9 +69,7 @@ class ModelQueue {
     const key = `${tier}:${game}`;
     const queue = this.queues.get(key);
     if (!queue || queue.length < 2) return null;
-    // biome-ignore lint/style/noNonNullAssertion: length checked above
     const p1 = queue.shift()!;
-    // biome-ignore lint/style/noNonNullAssertion: length checked above
     const p2 = queue.shift()!;
     this.playerQueues.delete(p1);
     this.playerQueues.delete(p2);
@@ -160,9 +157,7 @@ class TryMatchCommand implements fc.AsyncCommand<ModelQueue, MatchmakingQueue> {
       expect(realResult).toBeNull();
     } else {
       expect(realResult).not.toBeNull();
-      // biome-ignore lint/style/noNonNullAssertion: verified above
       expect(realResult!.player1.toLowerCase()).toBe(modelResult.p1);
-      // biome-ignore lint/style/noNonNullAssertion: verified above
       expect(realResult!.player2.toLowerCase()).toBe(modelResult.p2);
     }
   }

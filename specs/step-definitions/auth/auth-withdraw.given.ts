@@ -28,7 +28,7 @@ Given(
     } else {
       satoshis = BigInt(balanceUsdcStr.replace(/_/g, '')) * 1_000_000n;
     }
-    const addr = ('0x' + 'dd'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'dd'.repeat(20)}` as `0x${string}`;
     vault.seedUsdcBalance(addr, 0n);
     vault.seedVaultBalance(addr, satoshis);
     this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
@@ -40,7 +40,7 @@ Given(
   function (this: BDDWorld, _playerId: string, _usdcStr: string, _satStr: string) {
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
-    const addr = ('0x' + 'ee'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'ee'.repeat(20)}` as `0x${string}`;
     vault.seedVaultBalance(addr, BigInt(_satStr.replace(/_/g, '')));
     vault.seedUsdcBalance(addr, 0n);
     this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
@@ -88,7 +88,7 @@ Given(/el jugador tiene un duelo activo \(inDuel = true\)$/, function (this: BDD
   if (!this.state.worker) throw new Error('BDD worker not booted');
   const vault = this.state.worker.vault;
   if (!this.state.player1) {
-    const addr = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'bb'.repeat(20)}` as `0x${string}`;
     this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
   }
   vault.setPlayerInDuel(this.state.player1.address as `0x${string}`, true);
@@ -100,7 +100,7 @@ Given(
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
     if (!this.state.player1) {
-      const addr = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+      const addr = `0x${'bb'.repeat(20)}` as `0x${string}`;
       this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
     }
     vault.setPlayerInDuel(this.state.player1.address as `0x${string}`, true);
@@ -111,7 +111,7 @@ Given(
 /**
  * Helper to get player address from state.
  */
-function getPlayerAddr(world: BDDWorld): `0x${string}` {
+function _getPlayerAddr(world: BDDWorld): `0x${string}` {
   if (!world.state.player1) {
     throw new Error('No player1 set');
   }
@@ -127,7 +127,7 @@ Given(
   function (this: BDDWorld, _playerId: string, balanceUsdcStr: string) {
     if (!this.state.worker) throw new Error('BDD worker not booted');
     const vault = this.state.worker.vault;
-    const addr = ('0x' + 'ee'.repeat(20)) as `0x${string}`;
+    const addr = `0x${'ee'.repeat(20)}` as `0x${string}`;
     const hasDecimal = balanceUsdcStr.includes('.');
     let satoshis: bigint;
     if (hasDecimal) {
@@ -151,7 +151,7 @@ Given(
 Given(/un jugador "([^"]+)" con balance = 0 USDC$/, function (this: BDDWorld, _playerId: string) {
   if (!this.state.worker) throw new Error('BDD worker not booted');
   const vault = this.state.worker.vault;
-  const addr = ('0x' + 'ff'.repeat(20)) as `0x${string}`;
+  const addr = `0x${'ff'.repeat(20)}` as `0x${string}`;
   vault.seedUsdcBalance(addr, 0n);
   vault.seedVaultBalance(addr, 0n);
   this.state.player1 = { address: addr, tierId: 1, gameType: 0 };

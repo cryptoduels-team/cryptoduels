@@ -10,18 +10,11 @@
  * Language: Spanish (RAE).
  */
 
-import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics.js';
 import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
 
 import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
 import { Before } from '@cucumber/cucumber';
-import type { DuelCreator } from '../../../apps/worker/src/duels/creator.js';
-import type { DuelStateManager } from '../../../apps/worker/src/duels/state.js';
-import type {
-  GameEndContext,
-  PongGameManager,
-} from '../../../apps/worker/src/games/pong/game-manager.js';
-import { PongResolver } from '../../../apps/worker/src/games/pong/resolver.js';
+import type { PongGameManager } from '../../../apps/worker/src/games/pong/game-manager.js';
 import { stepPongGame } from '../../../apps/worker/src/games/pong/step.js';
 import type { PongEndReason, PongGameState } from '../../../apps/worker/src/games/pong/types.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
@@ -272,7 +265,7 @@ export function assertGameState(s: PongScenarioState): PongGameState {
  */
 export function buildResolveInput(
   s: PongScenarioState,
-  opts: { creator: { resolveSkillDuel: any; resolveSkillDuelDraw: any } },
+  _opts: { creator: { resolveSkillDuel: any; resolveSkillDuelDraw: any } },
 ): {
   duelId: bigint;
   winner: `0x${string}` | null;
@@ -288,7 +281,7 @@ export function buildResolveInput(
     { tick: 0, playerSlot: 1, sequenceNumber: 0, paddleY: 250 },
   ];
 
-  const reason = state.lastEndReason ?? state.status;
+  const _reason = state.lastEndReason ?? state.status;
   const winnerMap: Record<string, `0x${string}` | null> = {
     p1: ADDRESS_P1,
     p2: ADDRESS_P2,

@@ -17,11 +17,9 @@ import type { DuelCreator } from '../../apps/worker/src/duels/creator.js';
 import type { DuelStateManager } from '../../apps/worker/src/duels/state.js';
 import type { TypedEventBus } from '../../apps/worker/src/infra/event-bus.js';
 import type { IMatchmakingQueue } from '../../apps/worker/src/infra/interfaces.js';
-import type { PlayerMutex } from '../../apps/worker/src/infra/player-mutex.js';
 import type { MatchmakingQueue } from '../../apps/worker/src/matchmaking/queue.js';
 import type { HandlerDeps } from '../../apps/worker/src/ws/handlers.js';
 import type { SessionManager } from '../../apps/worker/src/ws/sessions.js';
-import type { AuthenticatedWebSocket } from '../../apps/worker/src/ws/types.js';
 
 /** Fake WebSocket que captura todos los mensajes enviados. */
 export interface FakeWs {
@@ -50,7 +48,7 @@ export interface BddWsContext {
 
 /** Creates vi.fn() mockers without importing vitest (avoids CJS/CommonJS errors). */
 function createMockFn(_fn?: (...args: unknown[]) => unknown): (...args: unknown[]) => unknown {
-  return ((...args: unknown[]) => undefined) as (...args: unknown[]) => unknown;
+  return ((..._args: unknown[]) => undefined) as (...args: unknown[]) => unknown;
 }
 
 /**

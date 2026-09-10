@@ -7,7 +7,7 @@
  * No changes needed — these are already clean.
  */
 
-import { Given, Then } from '@cucumber/cucumber';
+import { Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 // ── Event recording steps (no BDD fallback needed) ───────────────────────

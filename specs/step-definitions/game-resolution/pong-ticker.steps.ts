@@ -18,8 +18,8 @@ import { PongGameManager } from '../../../apps/worker/src/games/pong/game-manage
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 /** Deterministic player addresses for ticker scenarios. */
-const ADDRESS_P1: `0x${string}` = ('0x' + 'aa'.repeat(20)) as `0x${string}`;
-const ADDRESS_P2: `0x${string}` = ('0x' + 'bb'.repeat(20)) as `0x${string}`;
+const ADDRESS_P1: `0x${string}` = `0x${'aa'.repeat(20)}` as `0x${string}`;
+const ADDRESS_P2: `0x${string}` = `0x${'bb'.repeat(20)}` as `0x${string}`;
 
 // ── Scenario-scoped state key ─────────────────────────────────────────
 

@@ -9,9 +9,7 @@ import type { Config } from '../src/config.js';
 import { DuelCreator } from '../src/duels/creator.js';
 // ── Capa 1 testable services (same-process BDD infrastructure) ───────────────
 import { TypedEventBus } from '../src/infra/event-bus.js';
-import type { IMatchmakingQueue, MatchResult } from '../src/infra/interfaces.js';
 import { MatchmakingQueue } from '../src/matchmaking/queue.js';
-import { RedisMatchmakingQueue } from '../src/matchmaking/redis-queue.js';
 import { NonceQueue } from '../src/operator/nonce-queue.js';
 import { TestableDeliveryManager } from './bdd-delivery-manager.js';
 import { createFakeSocket, type FakeSocket, type FakeSocketMessage } from './bdd-fake-ws.js';
@@ -234,7 +232,7 @@ export function bootBDDWorker(): BDDWorker {
 
 // ── BDD Auth SIWE helper ─────────────────────────────────────────────
 
-import type { AuthResult, BDDAuthHelper } from '../../../specs/support/bdd-auth-state.js';
+import type { BDDAuthHelper } from '../../../specs/support/bdd-auth-state.js';
 
 export function bootBDDAuthHelper(): BDDAuthHelper {
   const redis = createBDDMockRedis();
