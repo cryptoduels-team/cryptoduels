@@ -49,7 +49,8 @@ Upstream: https://github.com/microsoft/tgrep
 tgrep index .                                  # once per clone (0.166s in this repo)
 (tgrep serve . > tgrep-serve.log 2>&1 &)       # once per session — verified on Windows
 tgrep status .                                 # PID, port, indexed files
-kill <PID>                                     # PID from `status`, when the session ends
+taskkill //PID <PID> //F                       # PID from `status`, when the session ends (Windows)
+# on Linux/macOS: kill <PID>
 ```
 
 - Bare `index`, `serve`, and `status` are subcommands — always pass the root (`.`) explicitly.
