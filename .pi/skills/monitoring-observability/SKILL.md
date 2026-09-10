@@ -37,7 +37,7 @@ Stack de observabilidad recomendado para SaaS B2B en Vercel:
 
 No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubren el 95%.
 
-> **Versiones actuales (2026-08-25):** `@sentry/nextjs` ^10.71, `@sentry/node` ^10.71, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.43 (naming `ATTR_*`, stable + `/incubating`), `@opentelemetry/sdk-node` v0.57+ (defecto OTLP `http/protobuf` + `BatchSpanProcessor`).
+> **Versiones actuales (2026-09-08):** `@sentry/nextjs` ^10.73, `@sentry/node` ^10.73, `@vercel/analytics` v2.0.0, `@vercel/speed-insights` v2.0.0 (resilient intake — endpoints dinamicos, licencia MIT), `@opentelemetry/semantic-conventions` v1.43 (naming `ATTR_*`, stable + `/incubating`), `@opentelemetry/sdk-node` v0.57+ (defecto OTLP `http/protobuf` + `BatchSpanProcessor`).
 >
 > **Jul 2026 updates**:
 > - **Log structure best practices** (Jul 21 blog): stable event names, scalar attrs, dot-notation scoped keys, primitive values. Ver skill `sentry` para ejemplos
@@ -80,6 +80,14 @@ No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubre
 >
 > **v10.71 no breaking** — todos los cambios son backwards compatible.
 
+> **v10.72 (2026-08-28):** sin breaking changes — mejoras internas de orchestrion.
+>
+> **v10.73 (2026-08-31):**
+> - **Forward-compat import path**: `withSentryConfig` ahora tambien importable desde `@sentry/nextjs/config` (preparacion para v11). El import actual `@sentry/nextjs` sigue funcionando pero emite deprecation warning. Accion: migrar imports gradualmente cuando sea conveniente. [fuente: https://github.com/getsentry/sentry-javascript/releases/tag/10.73.0]
+> - Sin breaking changes — todos los cambios son backwards compatible.
+>
+> > **TLS CA change (Feb 2027)**: Sentry migrara sus certificados TLS de DigiCert a Let's Encrypt + Google Trust Services en febrero 2027. Solo relevante si se usa self-hosted Sentry o se pinnean certificates. Para SaaS (nuestro caso), no requiere accion. [fuente: https://sentry.io/changelog/we-re-changing-our-tls-certificate-authority-in-february-2027/]
+>
 > ### Aug 2026 product updates
 >
 > | Feature | Fecha | Relevancia CryptoDuels |
@@ -96,7 +104,7 @@ No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubre
 >
 > ### Sentry v11-alpha — Roadmap (2026-08)
 >
-> Sentry esta en v11-alpha. Breaking changes clave:
+> Sentry esta en v11-alpha (beta.1 desde Sep 3). Breaking changes clave:
 >
 > | v10 (actual) | v11 (breaking) | Impacto CryptoDuels |
 > |--------------|----------------|---------------------|
@@ -108,8 +116,8 @@ No necesitamos Datadog/Grafana/Prometheus para MVP. Sentry + Vercel + OTel cubre
 > **Action para v11**: cuando v11 llegue a stable:
 > 1. Actualizar `@sentry/nextjs` a `^11.x`
 > 2. Verificar que NO se usa nada de los packages removidos
-> 3. Todas las imports ya vienen de `@sentry/nextjs` — patron actual valido
-> 4. No es urgente — v10.x se mantiene compatible mientras v11 es alpha
+> 3. Migrar imports a `@sentry/nextjs/config` (ya disponible como forward-compat en 10.73)
+> 4. No es urgente — v10.x se mantiene compatible mientras v11 es alpha/beta
 
 ## Wide Events (Canonical Log Lines) — Patron Principal
 
@@ -182,7 +190,7 @@ Patrones que aplican a CryptoDuels (complementan el patron wide events):
 
 > **Skill dedicada**: ver skill `sentry` para setup completo, configuracion, error tracking, Sentry.logger, crons, Session Replay GDPR, span metrics, AI agent monitoring, y orchestrion tracing.
 
-Resumen rapido (^10.71, OTel v2):
+Resumen rapido (^10.73, OTel v2):
 - `npx @sentry/wizard@latest -i nextjs` — genera 5 archivos (incluye `instrumentation-client.ts`)
 - `tunnelRoute: '/monitoring'` — evita ad-blockers
 - `tracesSampleRate: 0.1` en produccion

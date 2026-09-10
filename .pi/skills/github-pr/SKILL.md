@@ -5,9 +5,9 @@ description: >
   Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests.
 metadata:
   author: gentleman-programming
-  version: "1.6"
-  gh_cli: ">=2.98.0"
-verified: 2026-08-25
+  version: "1.7"
+  gh_cli: ">=2.100.0"
+verified: 2026-09-08
 scope: root
 auto_invoke:
   - "Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests"
@@ -362,9 +362,9 @@ This complements the existing `/enterprise-review` workflow — use `gh skills` 
 
 ---
 
-## Security — gh CLI ≥ 2.98.0 (CRITICAL — update immediately)
+## Security — gh CLI ≥ 2.100.0 (CRITICAL — update immediately)
 
-gh v2.97.0 fixes **4 security vulnerabilities**. All contributors MUST update to v2.97.0+:
+gh v2.97.0 fixes **4 security vulnerabilities**. v2.98.0 fixes a critical codespace CVE. All contributors MUST update to v2.100.0+:
 
 | CVE | Severity | Impact |
 |-----|----------|--------|
@@ -409,6 +409,87 @@ gh search issues --search-type hybrid "VRF callback timeout"
 ```
 
 Useful for finding related issues or tracking PRs by semantic similarity.
+
+---
+
+## `gh pr attach` / `gh issue attach` — Local Media Upload (v2.99.0)
+
+Attach local images and videos directly to PRs, issues, and comments:
+
+```bash
+# Attach a screenshot to a PR body
+gh pr edit 42 --body-file pr-body.md
+gh pr comment 42 --body "QA visual check:" --attach ./screenshot.png
+
+# Attach to an issue
+gh issue comment 100 --attach ./repro-video.mp4
+
+# Attach multiple files
+gh pr comment 42 --attach ./before.png --attach ./after.png
+```
+
+**How it works**: `--attach` uploads the local file, rewrites Markdown image references to the uploaded URL, and appends the content to the target. Supports images (png, jpg, gif, webp) and videos (mp4, mov, webm).
+
+**CryptoDuels use case**: Attach QA visual evidence (screenshots, screen recordings) directly to PRs during `/enterprise-review` or `/qa-visual` runs. No need to upload to external hosting — the media lives in the GitHub comment permanently.
+
+> **Note**: `--attach` is available on `gh pr comment`, `gh issue comment`, `gh pr edit`, and `gh issue edit`. Not available on `gh pr create` — attach after creation.
+> Fuente: [gh CLI v2.99.0](https://github.com/cli/cli/releases/tag/v2.99.0)
+
+---
+
+## `gh issue develop --worktree` — Issue Branch Worktree (v2.99.0)
+
+Create a branch from an issue and check it out into a git worktree in one step:
+
+```bash
+# Create branch from issue and checkout into worktree
+gh issue develop 100 --checkout --worktree ../wt-issue-100
+
+# Combined with PR workflow
+gh issue develop 100 --checkout --worktree ../wt-feature
+# ... work on feature ...
+gh pr create --title "feat(worker): fix VRF callback race"
+```
+
+**CryptoDuels use case**: When tackling issues from the backlog, spin up isolated worktrees instantly. Combined with `gh pr checkout --worktree`, enables parallel review of stacked PRs without branch-switching friction.
+
+> Fuente: [gh CLI v2.99.0](https://github.com/cli/cli/releases/tag/v2.99.0)
+
+---
+
+## `gh config set api_host` — Experimental API Host Routing (v2.100.0)
+
+Route `gh` API requests to a specific host (experimental):
+
+```bash
+# Point gh to a custom GitHub Enterprise instance
+gh config set api_host github.mycompany.com
+
+# Reset to default
+gh config unset api_host
+```
+
+**CryptoDuels impact**: Primarily useful for enterprise/GHES environments. If CryptoDuels ever migrates to a private GitHub instance, this enables seamless `gh` CLI routing without environment variable hacks.
+
+> Fuente: [gh CLI v2.100.0](https://github.com/cli/cli/releases/tag/v2.100.0)
+
+---
+
+## `gh webhook` — Official Webhook Extension (v2.100.0)
+
+`gh webhook` is now an officially supported extension for managing GitHub webhooks:
+
+```bash
+# List webhooks for the repo
+gh webhook list
+
+# Create a webhook
+gh webhook create --url https://worker.cryptoduels.com/webhook --events push,pull_request
+```
+
+**CryptoDuels use case**: Manage worker webhook configuration for GitHub events (CI triggers, deploy hooks) directly from the CLI without navigating the GitHub UI.
+
+> Fuente: [gh CLI v2.100.0](https://github.com/cli/cli/releases/tag/v2.100.0)
 
 ---
 
@@ -629,6 +710,10 @@ A PR without a test plan forces reviewers to guess what was verified. Always fil
 | Stacked PRs | `gh extension install github/gh-stack` (≥2.97.0) |
 | PR worktree checkout | `gh pr checkout <n> --worktree <path>` (≥2.98.0) |
 | Semantic issue search | `gh search issues --search-type semantic` (≥2.98.0) |
+| Attach media to PR/issue | `gh pr comment <n> --attach ./file.png` (≥2.99.0) |
+| Issue branch + worktree | `gh issue develop <n> --checkout --worktree <path>` (≥2.99.0) |
+| Custom API host | `gh config set api_host <host>` (≥2.100.0, experimental) |
+| Webhook management | `gh webhook list/create` (≥2.100.0, extension) |
 
 ---
 
@@ -652,6 +737,8 @@ A PR without a test plan forces reviewers to guess what was verified. Always fil
 - [MCP allowlists in enterprise managed settings — Aug 6](https://github.blog/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings/)
 - [gh CLI v2.98.0 — CRITICAL codespace CVE + worktree + semantic search](https://github.com/cli/cli/releases/tag/v2.98.0)
 - [GHSA-vfhh-p7hm-pxfh — codespace port forward](https://github.com/cli/cli/security/advisories/GHSA-vfhh-p7hm-pxfh)
+- [gh CLI v2.99.0 — attach media + issue develop worktree](https://github.com/cli/cli/releases/tag/v2.99.0)
+- [gh CLI v2.100.0 — api_host routing + gh webhook extension](https://github.com/cli/cli/releases/tag/v2.100.0)
 - [Push rules path exceptions — Aug 25](https://github.blog/changelog/2026-08-25-push-rules-in-rulesets-now-support-path-exceptions/)
 - [gh pr checkout --worktree (PR #13946)](https://github.com/cli/cli/pull/13946)
 - [gh search issues --search-type (PR #14006)](https://github.com/cli/cli/pull/14006)

@@ -97,8 +97,8 @@ rules:
   - id: foundry-fuzz-testing/foundryup-pin
     type: pattern
     target: ".github/workflows/**/*.yml"
-expect: 'foundryup.*--version.*foundry-v1\\.8\\.0|foundryup.*--version.*v1\\.8\\.0'
-    description: "CI must pin foundryup --version foundry-v1.8.0 for immutable release determinism (v1.8.0+)"
+    expect: 'foundryup.*--version.*foundry-v1\\.8\\.[01]|foundryup.*--version.*v1\\.8\\.[01]'
+    description: "CI must pin foundryup --version foundry-v1.8.1 for immutable release determinism (v1.8.0+)"
     severity: warn
 
   - id: foundry-fuzz-testing/assume-no-revert
@@ -113,7 +113,7 @@ expect: 'foundryup.*--version.*foundry-v1\\.8\\.0|foundryup.*--version.*v1\\.8\\
     target: "contracts/test/**/*.sol"
     expect: "err\\("
     description: "Foundry 0.8.35+ compatibility: use err() instead of error() cheatcode (keyword reserved in 0.8.35+)"
-    severity: suggest
+    severity: info
 
   - id: foundry-fuzz-testing/invariant-assert-macros
     type: pattern
@@ -127,60 +127,60 @@ expect: 'foundryup.*--version.*foundry-v1\\.8\\.0|foundryup.*--version.*v1\\.8\\
     target: "contracts/test/**/*.sol"
     expect: "expectAndMockCall"
     description: "forge-std v1.16.0+ prefer expectAndMockCall over separate expectCall + mockCall for cleaner VRF mocks"
-    severity: suggest
+    severity: info
 
   - id: foundry-fuzz-testing/coverage-fuzz-seed
     type: pattern
     target: "contracts/foundry.toml"
     expect: "--fuzz-seed.*coverage|coverage.*--fuzz-seed"
     description: "Foundry v1.7.1+: forge coverage requires --fuzz-seed for reproducible coverage in CI"
-    severity: suggest
+    severity: info
 
   - id: foundry-fuzz-testing/expect-emit-preserve-revert
     type: pattern
     target: "contracts/test/**/*.sol"
     expect: "expectEmit.*revert|revert.*expectEmit|rawFulfillRandomSeed.*expectEmit"
     description: "VRF mock tests should use expectEmit with revert assertions — v1.7.1+ preserve reverts under expectEmit, use full event+state verification"
-    severity: suggest
+    severity: info
 
-- id: foundry-fuzz-testing/expect-revert-evm-errors
+  - id: foundry-fuzz-testing/expect-revert-evm-errors
     type: pattern
     target: "contracts/test/**/*.sol"
     expect: "expectRevert|vm\\.expectRevert"
     description: "Foundry 1.8.0+: expectRevert now matches EVM errors (not just custom errors). Both patterns should be used for comprehensive revert testing."
-    severity: suggest
+    severity: info
 
   - id: foundry-fuzz-testing/cast-events
     type: pattern
     target: "scripts/**/*.sol"
     expect: "cast.*events|cast\\s+log"
     description: "Foundry 1.8.0+: cast events subcommand for querying on-chain events. Use for post-deploy verification of DuelResolved events on Saigon."
-    severity: suggest
+    severity: info
 
   - id: foundry-fuzz-testing/expect-delegate-call
     type: pattern
     target: "contracts/test/**/*.sol"
     expect: "expectDelegateCall|delegatecall.*test|_authorizeUpgrade.*test"
     description: "Foundry 1.8.0+: expectDelegateCall cheatcode for testing delegatecall patterns. Useful for UUPS proxy upgrade tests."
-    severity: suggest
+    severity: info
 
   - id: foundry-fuzz-testing/ffi-typed-outputs
     type: pattern
     target: "contracts/test/**/*.sol"
     expect: "ffi.*uint256|ffi.*bytes32|ffi.*address"
     description: "Foundry 1.8.0+: ffi cheatcode now returns typed outputs. Prefer typed assertions over string parsing for external script calls."
-    severity: suggest
+    severity: info
 
   - id: foundry-fuzz-testing/storage-hooks-stable
     type: pattern
     target: "contracts/test/**/*.sol"
     expect: "registerSloadHook|registerSstoreHook|registerMappingSstoreHook"
     description: "Foundry nightly 2026-08-20+: storage hooks stabilized — use for invariant storage testing"
-    severity: suggest
+    severity: info
 
   - id: foundry-fuzz-testing/foundry-version
     type: config
     target: ".pi/skills/foundry-fuzz-testing/SKILL.md"
-    expect: 'foundry_version: "1\\.8\\.0"'
-    description: "Skill metadata must reference Foundry v1.8.0 stable (not nightly)"
+    expect: 'foundry_version: "1\\.8\\.[01]"'
+    description: "Skill metadata must reference Foundry v1.8.0+ stable (not nightly)"
     severity: error

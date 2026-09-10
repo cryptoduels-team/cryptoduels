@@ -98,7 +98,7 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "vitest@^4.1.11"
-description: Vitest dependency MUST be ^4.1.11 (latest stable, 2026-08-18) for pool:forks, detectAsyncLeaks, Chai-style assertions, global concurrency limit fix, and security redirect-mocks fix
+    description: Vitest dependency MUST be ^4.1.11 (latest stable, 2026-08-18) for pool:forks, detectAsyncLeaks, Chai-style assertions, global concurrency limit fix, and security redirect-mocks fix
     severity: warn
 
   - id: vitest-worker-testing/biome-dep-version
@@ -127,4 +127,11 @@ description: Vitest dependency MUST be ^4.1.11 (latest stable, 2026-08-18) for p
     target: "package.json"
     expect: "@biomejs/biome"
     description: "Biome (monorepo root devDependency) — noForEach is OFF by policy (biome.json complexity.noForEach: off); prefer for...of or map for explicit iteration"
+    severity: warn
+
+  - id: vitest-worker-testing/stryker-dep-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "@stryker-mutator/core@^10.0.0"
+    description: Stryker MUST be ^10.0.0 (requires Node >=22, supports Babel 8, mutant filtering, TS 7 experimental)
     severity: warn

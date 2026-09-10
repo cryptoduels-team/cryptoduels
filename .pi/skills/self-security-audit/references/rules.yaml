@@ -21,14 +21,14 @@ rules:
     type: config
     target: "contracts/test/**/*.t.sol"
     expect: "forge.*invariant.*lock-build"
-    description: "Foundry v1.8.0 invariant tests con Sancov edges coverage, --lock-build CI determinista (previene concurrent forge processes), para las 4 invariantes formales del Vault."
+    description: "Foundry v1.8.1 invariant tests con Sancov edges coverage, --lock-build CI determinista (previene concurrent forge processes), para las 4 invariantes formales del Vault."
     severity: error
 
   - id: self-security-audit/config/medusa
     type: config
     target: "contracts/test/**/*.t.sol"
     expect: "medusa.*fuzz"
-    description: "Medusa v1.5.1: parallel coverage-guided fuzzing como complemento principal (reemplaza Echidna). assert* cheatcodes, corpus clean."
+    description: "Medusa v1.5.1: parallel coverage-guided fuzzing (complemento a Echidna v2.3.3, ambos activos). assert* cheatcodes, corpus clean."
     severity: warn
 
   - id: self-security-audit/config/trufflehog-ci

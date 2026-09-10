@@ -21,7 +21,19 @@ RAG, vector store, embedding, retrieval, semantic search, engram, code-review-gr
 ## Description
 Security audit and hardening guide for Retrieval-Augmented Generation (RAG) pipelines, vector stores, and MCP-integrated AI tool use in CryptoDuels. Covers OWASP GenAI LLM Top 10:2026, MCP transport security, vector injection, prompt injection, data poisoning, and agent-level defense-in-depth.
 
-## OWASP GenAI LLM Top 10:2026 — RAG Mapeo
+## OWASP GenAI LLM Top 10 — RAG Mapeo
+
+> **Edición vigente**: OWASP GenAI LLM Top 10:2026 (publicada 2026-08-03).
+> https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/
+>
+> La tabla siguiente usa identificadores `:2025` porque las URLs individuales de riesgos
+> del sitio OWASP siguen la estructura 2025. Los nombres individuales de riesgos 2026
+> se verificarán cuando OWASP publique las páginas individuales de la edición 2026.
+> Mapeo RAG y severidades son vigentes independientemente del identificador del riesgo.
+>
+> **Companion**: OWASP Agent Control Standard (ACS), publicado 2026-09-01.
+> https://genai.owasp.org/resource/agent-control-standard-acs/
+> Aplicable a agentes que ejecutan acciones vía MCP/RAG en CryptoDuels.
 
 | # | Riesgo | Mapeo RAG | Severidad CryptoDuels |
 |---|--------|-----------|----------------------|
@@ -37,8 +49,9 @@ Security audit and hardening guide for Retrieval-Augmented Generation (RAG) pipe
 | 10 | LLM10:2025 Unbounded Consumption | Token overflow via oversized retrieved context | MEDIUM |
 
 Fuentes:
-- https://genai.owasp.org/llm-top-10/
-- https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/
+- https://genai.owasp.org/llm-top-10/ (edición 2025, URLs individuales de riesgos)
+- https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/ (edición 2026, PDF/imagen con rankings actualizados)
+- https://genai.owasp.org/resource/agent-control-standard-acs/ (ACS companion, Sept 2026)
 - https://github.com/genai-security-project
 
 ## RAG Pipeline Security
@@ -308,6 +321,52 @@ CryptoDuels usa 2 MCP servers que integran RAG/contexto:
 - No ejecutar MCP servers de fuentes no verificadas
 - Fuente: [MCP Security — Local MCP Server Compromise](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)
 
+## MCP Tasks Extension — Attack Surface
+
+MCP Tasks (ext-tasks) permite operaciones asíncronas con polling. CryptoDuels
+expone MCP servers (code-review-graph, engram) que podrían implementar Tasks.
+
+**G41: Polling sin autenticación es attack surface**
+- Tasks/get sin auth permite enumeración de task IDs y states
+- Mitigar: requiere SIWE session token para toda operación MCP
+- Fuente: [MCP Tasks Extension](https://modelcontextprotocol.io/extensions/tasks/overview)
+
+**G42: Cooperative cancellation = ataque de negación**
+- tasks/cancel es best-effort — un atacante puede enviar cancel masivo
+- Mitigar: rate limiting por sesión, cancel solo por task owner
+- Fuente: [MCP Tasks Extension — Cancellation](https://modelcontextprotocol.io/extensions/tasks/overview)
+
+**G43: Mid-flight input = confused deputy**
+- tasks/input_required expone elicitation que un atacante puede manipular
+- Mitigar: validar inputResponses con Zod schema, no confiar en client input
+- Fuente: [MCP Tasks Extension — Mid-flight input](https://modelcontextprotocol.io/extensions/tasks/overview)
+
+## AI Skills como Superficie de Ataque
+
+CryptoDuels usa skills dirigidas por IA (`.pi/skills/`). Cada skill contiene
+markdown con instrucciones que el LLM interpreta — esto es una superficie de
+prompt injection indirecta si las skills son modificadas por un atacante.
+
+**G44: Skills como vector de prompt injection**
+- Skills modificadas pueden contener instrucciones maliciosas que el LLM ejecuta
+- Mitigar: SHA-256 hash de cada skill en git, verificar integridad antes de carga
+- Control: git commit hooks que rechazan cambios no firmados en `.pi/skills/`
+- Fuente: [OWASP LLM01:2025 — Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)
+
+**G45: Engram memory poisoning**
+- mem_save sin validación permite almacenar observaciones maliciosas
+- Mitigación en CryptoDuels:
+  - G3: Validar fuente de datos antes de ingestar
+  - G9: Anti-poisoning: verificar integridad de observaciones
+  - G25: Permission-aware: solo requester accede a sus propias memorias
+  - Validar topic_key contra allow-list de keys conocidas
+- Fuente: [Memory is a Feature. It Is Also an Attack Surface](https://genai.owasp.org/2026/05/13/memory-is-a-feature-it-is-also-an-attack-surface/)
+
+**G46: Code-review-graph como RAG no intencionado**
+- Semantic search sobre codebase puede retornar código sensible (keys, internals)
+- Mitigar: G25 (permission-aware), G8 (log every query), G30 (no ejecutar código del graph)
+- Fuente: [OWASP LLM08:2025 — Vector and Embedding Weaknesses](https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/)
+
 ## Checklist de Seguridad RAG
 
 | # | Regla | Verificable | Auto | Manual |
@@ -352,12 +411,21 @@ CryptoDuels usa 2 MCP servers que integran RAG/contexto:
 | G38 | Mix-Up Attack prevention | ✅ | | |
 | G39 | Scope Minimization | ✅ | | |
 | G40 | Local MCP Server Compromise | ✅ | | |
+| G41 | MCP Tasks polling auth | ✅ | | |
+| G42 | MCP Tasks cancel rate limit | ✅ | | |
+| G43 | MCP Tasks input validation | ✅ | | |
+| G44 | AI Skills integrity verification | ✅ | | |
+| G45 | Engram memory poisoning defense | ✅ | | |
+| G46 | Code-review-graph RAG controls | ✅ | | |
 
 ## References
 
 ### OWASP GenAI LLM Top 10
 - [OWASP GenAI Security Project](https://genai.owasp.org/)
-- [LLM Top 10 for 2025](https://genai.owasp.org/llm-top-10/)
+- [LLM Top 10 for 2025](https://genai.owasp.org/llm-top-10/) (URLs individuales de riesgos)
+- [LLM Top 10 for 2026](https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/) (edición vigente, PDF)
+- [Agent Control Standard (ACS)](https://genai.owasp.org/resource/agent-control-standard-acs/) (companion, Sept 2026)
+- [GenAI Security Industry Framework Crosswalk](https://genai.owasp.org/resource/genai-security-industry-framework-crosswalk/) (Sept 2026)
 - [LLM01:2025 Prompt Injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/)
 - [LLM02:2025 Sensitive Information Disclosure](https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/)
 - [LLM03:2025 Supply Chain](https://genai.owasp.org/llmrisk/llm032025-supply-chain/)
@@ -374,6 +442,8 @@ CryptoDuels usa 2 MCP servers que integran RAG/contexto:
 
 ### MCP Security
 - [MCP Security Best Practices](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)
+- [MCP Tasks Extension](https://modelcontextprotocol.io/extensions/tasks/overview) (async tasks, polling, cancellation)
+- [MCP Tasks Specification](https://github.com/modelcontextprotocol/ext-tasks) (ext-tasks repo)
 - [MCP Authorization Specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/index)
 - [MCP Authorization Security Considerations](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/security-considerations.md)
 - [RFC 9068: OAuth 2.0 Security Best Current Practice](https://www.rfc-editor.org/rfc/rfc9068.html)
@@ -390,4 +460,4 @@ CryptoDuels usa 2 MCP servers que integran RAG/contexto:
 
 ---
 
-Last updated: 2026-08-26
+Last updated: 2026-09-08

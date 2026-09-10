@@ -8,7 +8,7 @@ description: >
   OWASP SC Top 10 2026, plan de seguridad continua.
   Triggers: audit, security audit, auto-audit, self-audit, penetration test,
   vulnerability assessment, security review, blindar, fortalecer.
-  Verified: 2026-08-26
+  Verified: 2026-09-08
 scope: root
 auto_invoke:
   - "Run comprehensive security audit before mainnet deploy or after significant contract changes"
@@ -43,21 +43,21 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 ## Toolchain completo (todo gratis)
 
-### Versiones actuales (agosto 2026)
+### Versiones actuales (septiembre 2026)
 
 | Herramienta | Version | Estado |
 |---|---|---|
 | Slither | **0.11.6** | Agosto 2026 — Serena MCP Server integration, Hardhat v3 support, new detectors (`msg-value-in-nonpayable`, `reentrancy-balance`), FP fixes, 17-27% faster, `--fail-high` flag, `--warn-unused-ignores`, `--timing` para benchmark CI, soporte Solidity 0.8.35 / ERC7201, `codex` detector eliminado — breaking: API Contract class vars y Calls API ([github.com/crytic/slither/releases/tag/0.11.6](https://github.com/crytic/slither/releases/tag/0.11.6)) |
 | Aderyn | 0.6.8 | Julio 2026 — MCP stdio, structured responses, via_ir semantic ordering, Cyfrin [github.com/Cyfrin/aderyn](https://github.com/Cyfrin/aderyn) |
-| Foundry | **v1.8.0** | Agosto 2026 — transient storage inspection cheatcode, JSON comments in solidity, artifact remappings, storage hook cheatcodes (estabilizados, ya no nightly-only), test JSON file output, locked build mode (`--lock-build` para prevenir concurrent forge processes), **nightly ya no necesario**. Nuevos: `secp256k1 EC arithmetic` cheatcode (signature verification tests), `expectDelegateCall` cheatcode (UUPS proxy upgrade tests con delegatecall), `show fork block on failures` (debug info), `cast events` (escuchar eventos on-chain con filtros), `expectRevert` match EVM errors (match revert reason por nombre + args), `forge validate` (fuzz runs en ficheros), Chisel: `inspect` inline assembly + expose last result como `_` (debug interactivo), anvil built-in Tempo fee payer (miner config integrado) — [github.com/foundry-rs/foundry/releases](https://github.com/foundry-rs/foundry/releases) |
-| Medusa | **v1.5.1** | Marzo 2026 — `assert*` cheatcodes, corpus clean, parallel replay, branch coverage-guided fuzzing (v1.2.0), external library support, integer overflow + memory leak fixes — **reemplaza Echidna (Maintenance Mode)**. Branch coverage-guided fuzzing mejora significativamente coverage ([github.com/crytic/medusa/pull/585](https://github.com/crytic/medusa/pull/585), [696](https://github.com/crytic/medusa/pull/696), [630](https://github.com/crytic/medusa/pull/630)) |
+| Foundry | **v1.8.1** | Sep 2026 (patch) — bug fixes, sin breaking changes desde v1.8.0. Features v1.8.0: transient storage inspection cheatcode, JSON comments in solidity, artifact remappings, storage hook cheatcodes (estabilizados, ya no nightly-only), test JSON file output, locked build mode (`--lock-build` para prevenir concurrent forge processes), **nightly ya no necesario**. `secp256k1 EC arithmetic` cheatcode (signature verification tests), `expectDelegateCall` cheatcode (UUPS proxy upgrade tests con delegatecall), `show fork block on failures` (debug info), `cast events` (escuchar eventos on-chain con filtros), `expectRevert` match EVM errors (match revert reason por nombre + args), `forge validate` (fuzz runs en ficheros), Chisel: `inspect` inline assembly + expose last result como `_` (debug interactivo), anvil built-in Tempo fee payer (miner config integrado). Nuevos post-v1.8.0: `cast --delegate` (delegatecall simulation para probar rutas de upgrade UUPS off-chain, [PR #16422](https://github.com/foundry-rs/foundry/pull/16422)), `forge reinit` (reinitialize submodules, [PR #16508](https://github.com/foundry-rs/foundry/pull/16508)), `cast erc2612` (permit helper, relevante post-MVP si se añaden approvals permit para USDC, [PR #16672](https://github.com/foundry-rs/foundry/pull/16672)), `forge lint` mejorado (detección de storage return mutations, missing-zero-check más estricto, ecrecover lint trackea struct fields, [PR #16624](https://github.com/foundry-rs/foundry/pull/16624), [PR #16608](https://github.com/foundry-rs/foundry/pull/16608)) — [github.com/foundry-rs/foundry/releases](https://github.com/foundry-rs/foundry/releases) |
+| Medusa | **v1.5.1** | Marzo 2026 — `assert*` cheatcodes (PR [#806](https://github.com/crytic/medusa/pull/806)), corpus clean, parallel replay (v1.4.0, PR [#696](https://github.com/crytic/medusa/pull/696)), branch coverage-guided fuzzing (v1.2.0), external library support, integer overflow + memory leak fixes — complementario a Echidna (ambos activos). Branch coverage-guided fuzzing mejora significativamente coverage ([github.com/crytic/medusa/pull/585](https://github.com/crytic/medusa/pull/585), [696](https://github.com/crytic/medusa/pull/696), [630](https://github.com/crytic/medusa/pull/630)) |
 | Certora Prover | **8.13.0** | Mayo 2026 — CVL 2, `links` block, `safeCasting`, `@withrevert` |
 | Semgrep | latest (Pro v1.171+) | Autofix public beta, Multimodal, Guardian (27 AI Security + 122 Pro rules), .tofu support, `--x-rule-validation=core-only` (v1.165.0+, reemplaza `--x-no-python-schema-validation`) |
 | OWASP ZAP | 2.17.0+ | 2026 — PTK add-on, WebSocket fuzzing |
 | TruffleHog | latest (v4+) | 800+ detectors, TruffleHog Analyze, `.trufflehog.red` config |
 | OpenZeppelin Contracts | **5.7.0** | Agosto 2026 — estable. `BlockHeader` library (validacion/parsing de block headers on-chain), `SimulateCall` (pre-validate on-chain txs sin mutation), RateLimiter (token bucket + sliding window counter), ERC3009, new Create3 (EIP712 no-blocker no impacta), ERC1967Clones, Paymaster, GovernorPreventLateQuorum. BREAKING: `Memory.asBytes32` y `Memory.asPointer` eliminados (v5.6.0/v5.7.0), EIP712 storage fallback >31 bytes eliminado (SOLO ShortString ≤31 bytes), `at()` → `pos()` deprecación en Checkpoints/DoubleEndedQueue/EnumerableMap/EnumerableSet, AccessManager `setAuthority` treated differently in `canCall`, InteroperableAddress overflow fix, SignatureChecker zero-padding fix, Governor strict state enforcement, ERC721/ERC1155 no se puede setear operator para address(0), SignerWebAuthn P26 fallback removed ([github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)) |
 
-### Breaking changes y migracion (agosto 2026)
+### Breaking changes y migracion (septiembre 2026)
 
 | Herramienta | Cambio | Impacto CryptoDuels | Mitigacion |
 |---|---|---|---|
@@ -66,24 +66,42 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | **OZ 5.7.0** | `at()` → `pos()` deprecación en Checkpoints/DoubleEndedQueue/EnumerableMap/EnumerableSet | Si usamos estas colecciones con `.at()` | Reemplazar `.at()` por `.pos()` ([github.com/OpenZeppelin/openzeppelin-contracts/pull/6494](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6494)) |
 | **OZ 5.7.0** | AccessManager `setAuthority` treated differently in `canCall` | Si usamos AccessManager para admin operations | Actualizar checks de autorización ([github.com/OpenZeppelin/openzeppelin-contracts/pull/6388](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6388)) |
 | **OZ 5.7.0** | ERC721/ERC1155 no se puede setear operator para address(0) | Si hay código que hace `setApprovalForAll(address(0), ...)` | Agregar validación explícita pre-calls a OZ ([github.com/OpenZeppelin/openzeppelin-contracts/pull/6171](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6171)) |
+| **Echidna 2.3.0** | Eliminados Etheno, estimateGas, symExecConcolic | Si hay config de Echidna que referencie estas herramientas | Eliminar referencias; migrar a Medusa o Foundry para esas capacidades ([github.com/crytic/echidna/releases/tag/v2.3.0](https://github.com/crytic/echidna/releases/tag/v2.3.0)) |
+| **Echidna 2.3.0** | Cheatcode `difficulty` deprecado → `prevrandao` | Si hay invariant tests usando `difficulty` | Reemplazar `difficulty` por `prevrandao` en todos los specs ([github.com/crytic/echidna/releases/tag/v2.3.0](https://github.com/crytic/echidna/releases/tag/v2.3.0)) |
 | **Foundry** | `--lock-build` obligatorio para prevencir concurrent forge processes | CI con forge paralelo puede corromper build cache | Agregar `--lock-build` a todos los jobs forge ([github.com/foundry-rs/foundry/pull/16048](https://github.com/foundry-rs/foundry/pull/16048)) |
 
-### Features nuevas de Foundry v1.8.0 (antes nightly-only, ahora stable)
+### Features nuevas de Foundry v1.8.1 + v1.8.0 (antes nightly-only, ahora stable)
 
 | Feature | Uso en CryptoDuels | Fuente |
 |---|---|---|
-| `secp256k1 EC arithmetic` | Tests de firma ECDSA para operator wallet y VRF proofs ([github.com/foundry-rs/foundry/pull/16160](https://github.com/foundry-rs/foundry/pull/16160)) |
-| `expectDelegateCall` | Tests de UUPS proxy upgrade con delegatecall ([github.com/foundry-rs/foundry/pull/16192](https://github.com/foundry-rs/foundry/pull/16192)) |
-| `show fork block on failures` | Debugging de fork-based tests en CI ([github.com/foundry-rs/foundry/pull/16179](https://github.com/foundry-rs/foundry/pull/16179)) |
-| `--lock-build` | CI determinista — previene concurrent forge processes que corrompen cache ([github.com/foundry-rs/foundry/pull/16048](https://github.com/foundry-rs/foundry/pull/16048)) |
-| `cast events` | Escuchar eventos on-chain con filtros por address, topic0, block range ([github.com/foundry-rs/foundry/pull/16238](https://github.com/foundry-rs/foundry/pull/16238)) |
-| `expectRevert` match EVM errors | Match revert reason por nombre + args (no solo selector) ([github.com/foundry-rs/foundry/pull/16294](https://github.com/foundry-rs/foundry/pull/16294)) |
-| `forge validate` | Fuzz runs en ficheros individuales de test — útil para CI diff-scoped ([github.com/foundry-rs/foundry/pull/16303](https://github.com/foundry-rs/foundry/pull/16303)) |
-| Chisel `inspect` + `_` | Debug interactivo: inspect inline assembly, expose last result como `_` ([github.com/foundry-rs/foundry/pull/16310](https://github.com/foundry-rs/foundry/pull/16310), [16244](https://github.com/foundry-rs/foundry/pull/16244)) |
-| anvil Tempo fee payer | Miner config integrado en anvil parafee estimation realista ([github.com/foundry-rs/foundry/pull/16278](https://github.com/foundry-rs/foundry/pull/16278)) |
-| Storage hooks estabilizados | Ya no requieren nightly — utiles para invariant testing ([github.com/foundry-rs/foundry/pull/16286](https://github.com/foundry-rs/foundry/pull/16286)) |
-| `forge generate` removido | Deprecated eliminado (era nightly-only) ([github.com/foundry-rs/foundry/pull/16242](https://github.com/foundry-rs/foundry/pull/16242)) |
-| Foundryup usa Rust por defecto | `--rustup` explícito ya no necesario ([github.com/foundry-rs/foundry/pull/15498](https://github.com/foundry-rs/foundry/pull/15498)) |
+| `cast --delegate` | Delegatecall simulation para probar rutas de upgrade UUPS off-chain sin enviar tx real — validar que el proxy correctly delega al implementation ([PR #16422](https://github.com/foundry-rs/foundry/pull/16422)) | Validación pre-deploy de UUPS upgrades |
+| `forge reinit` | Reinitialize submodules tras cambios de dependencias — util en monorepo pnpm ([PR #16508](https://github.com/foundry-rs/foundry/pull/16508)) | Mantenimiento CI |
+| `cast erc2612` | Permit helper — relevante post-MVP si se añaden approvals permit para USDC en vez de approve clásico ([PR #16672](https://github.com/foundry-rs/foundry/pull/16672)) | Future: permit-based USDC flows |
+| `forge lint` mejorado | Detección de storage return mutations, missing-zero-check más estricto, ecrecover lint trackea struct fields ([PR #16624](https://github.com/foundry-rs/foundry/pull/16624), [PR #16608](https://github.com/foundry-rs/foundry/pull/16608)) | Security linting en CI |
+| `secp256k1 EC arithmetic` | Tests de firma ECDSA para operator wallet y VRF proofs ([github.com/foundry-rs/foundry/pull/16160](https://github.com/foundry-rs/foundry/pull/16160)) | Firma operator wallet |
+| `expectDelegateCall` | Tests de UUPS proxy upgrade con delegatecall ([github.com/foundry-rs/foundry/pull/16192](https://github.com/foundry-rs/foundry/pull/16192)) | UUPS upgrade tests |
+| `show fork block on failures` | Debugging de fork-based tests en CI ([github.com/foundry-rs/foundry/pull/16179](https://github.com/foundry-rs/foundry/pull/16179)) | Debug fork tests |
+| `--lock-build` | CI determinista — previene concurrent forge processes que corrompen cache ([github.com/foundry-rs/foundry/pull/16048](https://github.com/foundry-rs/foundry/pull/16048)) | CI safety |
+| `cast events` | Escuchar eventos on-chain con filtros por address, topic0, block range ([github.com/foundry-rs/foundry/pull/16238](https://github.com/foundry-rs/foundry/pull/16238)) | Event debugging |
+| `expectRevert` match EVM errors | Match revert reason por nombre + args (no solo selector) ([github.com/foundry-rs/foundry/pull/16294](https://github.com/foundry-rs/foundry/pull/16294)) | Test assertions |
+| `forge validate` | Fuzz runs en ficheros individuales de test — útil para CI diff-scoped ([github.com/foundry-rs/foundry/pull/16303](https://github.com/foundry-rs/foundry/pull/16303)) | CI diff-scoped |
+| Chisel `inspect` + `_` | Debug interactivo: inspect inline assembly, expose last result como `_` ([github.com/foundry-rs/foundry/pull/16310](https://github.com/foundry-rs/foundry/pull/16310), [16244](https://github.com/foundry-rs/foundry/pull/16244)) | Debug assembly |
+| anvil Tempo fee payer | Miner config integrado en anvil para fee estimation realista ([github.com/foundry-rs/foundry/pull/16278](https://github.com/foundry-rs/foundry/pull/16278)) | Fork testing |
+| Storage hooks estabilizados | Ya no requieren nightly — utiles para invariant testing ([github.com/foundry-rs/foundry/pull/16286](https://github.com/foundry-rs/foundry/pull/16286)) | Invariant testing |
+| `forge generate` removido | Deprecated eliminado (era nightly-only) ([github.com/foundry-rs/foundry/pull/16242](https://github.com/foundry-rs/foundry/pull/16242)) | Cleanup |
+| Foundryup usa Rust por defecto | `--rustup` explícito ya no necesario ([github.com/foundry-rs/foundry/pull/15498](https://github.com/foundry-rs/foundry/pull/15498)) | Setup |
+
+### Features nuevas de Echidna v2.3.3 (desarrollo activo)
+
+| Feature | Uso en CryptoDuels | Fuente |
+|---|---|---|
+| `excludeViewPure` | Excluir funciones view/pure del fuzzing — reducir ruido en invariant tests ([PR #1552](https://github.com/crytic/echidna/pull/1552)) | Property testing efficiency |
+| Foundry reproducers | Assertion failures generan scripts Foundry reproducibles — debug inmediato ([PR #1550](https://github.com/crytic/echidna/pull/1550)) | Debugging workflow |
+| RPC retries con exponential backoff + cooldown compartido | Crítico para RPC de Ronin que tiene rate limits (100 req/s HTTP) — reintenta automáticamente ([github.com/crytic/echidna/releases/tag/v2.3.3](https://github.com/crytic/echidna/releases/tag/v2.3.3)) | Ronin RPC resilience |
+| `vm.expectRevert` completa | Soporte completo de la familia de cheatcodes Foundry ([github.com/crytic/echidna/releases/tag/v2.3.3](https://github.com/crytic/echidna/releases/tag/v2.3.3)) | Cheatcode compat |
+| `assertApproxEqAbs` / `assertApproxEqRel` | Aproximate assertions para tests de fees y balances ([github.com/crytic/echidna/releases/tag/v2.3.3](https://github.com/crytic/echidna/releases/tag/v2.3.3)) | Fee/balance testing |
+| Argumentos dinámicos en modo simbólico | Concretizados a longitud 128 — mejorar coverage en funciones con parámetros dynamic ([github.com/crytic/echidna/releases/tag/v2.3.3](https://github.com/crytic/echidna/releases/tag/v2.3.3)) | Symbolic execution |
+| MCP server (preview) | AI-assisted fuzzing experimental — integración con LLMs para guided property generation ([github.com/crytic/echidna/releases/tag/v2.3.2-agents-preview-1](https://github.com/crytic/echidna/releases/tag/v2.3.2-agents-preview-1)) | Future: AI-assisted fuzz |
 
 ### Capa de contratos
 
@@ -91,7 +109,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 |---|---|---|
 | **Slither** v0.11.6 | Análisis estático | `cd contracts && slither . --hardhat-ignore-compile --fail-high` |
 | **Aderyn** v0.6.8 | Análisis estático | `cd contracts && aderyn .` |
-| **Foundry** v1.8.0 | Fuzz/stateful invariant | `cd contracts && forge test --match-contract Invariant --gas-report --fuzz-corpus-dir corpus/ --lock-build` |
+| **Foundry** v1.8.1 | Fuzz/stateful invariant | `cd contracts && forge test --match-contract Invariant --gas-report --fuzz-corpus-dir corpus/ --lock-build` |
 | **Medusa** v1.5.1 | Parallel fuzzing | `medusa fuzz --target contracts/test/VaultMedusa.sol` |
 | **Certora** v8.13.0 | Verificación formal | `certoraRun --server ronin contracts/src/CryptoDuelsVault.sol --verify CryptoDuelsVault:specs/vault.spec` |
 | **Solhint** | Linter | `solhint 'contracts/src/**/*.sol'` |
@@ -154,7 +172,7 @@ Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, N
 - [ ] Socket Certified Patches: verificar que dependencias críticas tengan patches certificados (Jul 27+, Socket.dev)
 - [ ] GitHub Actions: no usar `pull_request_target` con checkout de code PR (# `pull_request_target` blocks risky, Socket.dev Jun 2026; Large-Scale GA Abuse → cPanel Jul 22)
 - [ ] Slither + Aderyn: 0 findings HIGH/CRITICAL sin justificación documentada
-- [ ] Foundry v1.8.0 `--lock-build`: CI determinista sin concurrent forge processes
+- [ ] Foundry v1.8.1 `--lock-build`: CI determinista sin concurrent forge processes
 - [ ] 4 invariantes formales del Vault: mínimo Foundry + Medusa passing
 - [ ] Medusa: ≥ 50K runs sin contraejemplo en las 4 invariantes (**CI gate: `medusa fuzz --target contracts/test/invariant/` en push a main**)
 - [ ] Coverage de tests Solidity: ≥ 95% lines, ≥ 90% branches en Vault y GameResolver
@@ -242,7 +260,7 @@ Las 4 invariantes formales del Vault — el corazón de la seguridad.
 **Ejecutar:** Ver `references/invariant-tests.md`
 
 
-> **Nota:** Echidna 2.3.2 entró en **Maintenance Mode** (marzo 2026). Medusa v1.5.1 es el reemplazo recomendado ([github.com/trailofbits/echidna](https://github.com/trailofbits/echidna)). Foundry fuzzing sancov-edge + Medusa parallel coverage-guided son las herramientas de invariant testing en producción.
+> **Nota:** Echidna v2.3.3 (jul 2026) tiene desarrollo activo con features nuevas (MCP server para AI-assisted fuzzing, Foundry reproducers para assertion failures, RPC retries con exponential backoff — crítico para RPC de Ronin). Medusa v1.5.1 sigue siendo complementario para parallel coverage-guided fuzzing. Foundry fuzzing sancov-edge + Medusa parallel coverage-guided + Echidna para property testing son las herramientas de invariant testing en producción. Ver `references/echidna-migration.md` para details.
 
 - [ ] Foundry latest invariant tests con Sancov edges coverage
 - [ ] Medusa v1.5.1: parallelized coverage-guided fuzzing

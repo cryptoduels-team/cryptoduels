@@ -34,7 +34,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-18. Sentry v10.69+ / v11-alpha (OTel v1.44+). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Sentry `dataCollection` privacy-compliant metrics (replaces deprecated `sendDefaultPii`), Orchestrion tracing + MongoDB/Redis auto-instrumentation, Seer Copilot handoff GA (Jun 30), Seer GitLab support GA (Jul 21), Log Pinning (Jul 21), Issue grouping mejorada (-20% duplicados), Low-Value Spans beta (Jul 8), Heatmaps Application Metrics (Jul 16), Dashboards equations (Jul 7), `@vercel/otel` OTel export (2 env vars), MongoDB Query Tracing full correlation, npm v12 `allowScripts: false` defaults. Updates 2026-Q4: Sentry `@sentry/node-core` deprecated (10.66.0, #22285), HTTP `http.route` attribute on routing spans (10.68.0, #22564) — habilita SLO by endpoint sin instrumentacion manual, NestJS WebSocket error capture (10.68.0, #22224 — no aplica a CryptoDuels), ioredis span dedup fix (10.67.0, #22279) — critico para queue depth metrics, OTel semantic conventions v1.43.0 (10.67.0, #22333), Autofix Browser Notifications (Aug 3), Sentinel Alerts for SLO, Dashboard QoL Improvements (Aug 10), Issue Activity Feed (Jul 28), `@sentry/node-core` removed in v11 (remove import before v11 upgrade). Updates k6 2.2.0 (Aug 10) — chromium CDP connect, log streaming, SharedArray 1GB→100MB fix.
+> Verificado: 2026-09-08. Sentry v10.73.0 / v11-beta (OTel v1.44+). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Sentry `dataCollection` privacy-compliant metrics (replaces deprecated `sendDefaultPii`), Orchestrion tracing + MongoDB/Redis auto-instrumentation, Seer Copilot handoff GA (Jun 30), Seer GitLab support GA (Jul 21), Log Pinning (Jul 21), Issue grouping mejorada (-20% duplicados), Low-Value Spans beta (Jul 8), Heatmaps Application Metrics (Jul 16), Dashboards equations (Jul 7), `@vercel/otel` OTel export (2 env vars), MongoDB Query Tracing full correlation, npm v12 `allowScripts: false` defaults. Updates 2026-Q3-late: `enableLogs` defaults `true` (10.71.0 — Sentry Logs work without opt-in; `enableLogs: false` to opt out), MCP SDK v2 stable support (10.70.0 — Sentry integration via MCP protocol), `@sentry/nextjs/config` entry point (10.73.0 — `withSentryConfig` import path for v11 compat, current path still works with deprecation warning). Updates 2026-Q4: Sentry `@sentry/node-core` deprecated (10.66.0, #22285), HTTP `http.route` attribute on routing spans (10.68.0, #22564) — habilita SLO by endpoint sin instrumentacion manual, NestJS WebSocket error capture (10.68.0, #22224 — no aplica a CryptoDuels), ioredis span dedup fix (10.67.0, #22279) — critico para queue depth metrics, OTel semantic conventions v1.43.0 (10.67.0, #22333), Autofix Browser Notifications (Aug 3), Sentinel Alerts for SLO, Dashboard QoL Improvements (Aug 10), Issue Activity Feed (Jul 28), `@sentry/node-core` removed in v11 (remove import before v11 upgrade). Updates k6 2.2.0 (Aug 10) — chromium CDP connect, log streaming, SharedArray 1GB→100MB fix.
 
 # Observability: SLI/SLO Framework for CryptoDuels
 
@@ -217,7 +217,7 @@ Sentry.metrics.gauge('cryptoduels_ws_connections_active', activeCount);
 Sentry.metrics.gauge('cryptoduels_operator_ron_balance', Number(ronWei));
 ```
 
-Requirements: `@sentry/node` v10.50.0+ (NEVER `@sentry/node-core` — deprecated v10.66+, #22285). No extra setup beyond `Sentry.init()`.
+Requirements: `@sentry/node` v10.50.0+ (NEVER `@sentry/node-core` — deprecated v10.66+, removed v11). No extra setup beyond `Sentry.init()`. v10.73.0 latest stable.
 
 #### Privacy-compliant SLO metrics with `dataCollection` (Sentry v10.54+)
 
@@ -483,7 +483,7 @@ Heatmaps para Application Metrics muestran distribuciones de latencia. Para Cryp
 | Vault invariant check (dashboard equations) | §11 Dashboard Design — ecuacion vault_check_rate |
 | VRF/Matchmaking heatmaps (latency distribution) | §11 Dashboard Design — heatmaps section |
 | Sentinel Alerts for SLO | §10 Alerting Strategy — Sentinel section |
-| Sentry v11-alpha migration plan | §19 — breaking changes checklist |
+| Sentry v11-beta migration plan | §19 — breaking changes checklist |
 | k6 2.2.0 load testing | §20 — browser CDP + mem optimization |
 | Full metrics code examples | `references/sli-slo-examples.md` |
 | SLO targets defined as code | `references/sli-slo-examples.md` → `slo-config.ts` |
@@ -547,9 +547,39 @@ Sentry ahora muestra activity feed en issues — comentarios del equipo, commits
 
 Esta es evidencia post-mortem automática — cada issue SLO tiene trail completo de who-what-when.
 
-### Sentry MCP Server
+### Sentry MCP Server + MCP SDK v2 (10.70.0)
 
 MCP en `https://mcp.sentry.dev/mcp` — query errores, issues y logs desde MCP clients. Tambien query SLO metrics y dashboard equations via Sentry API.
+
+**MCP SDK v2 stable** (10.70.0): Sentry ahora soporta MCP SDK v2 como transport para MCP server. Para CryptoDuels, habilita integracion directa entre el Sentry MCP server y herramientas de observabilidad externas. Source: [sentry-javascript v10.70.0](https://github.com/getsentry/sentry-javascript/releases/tag/10.70.0)
+
+### Sentry Logs Enabled by Default (10.71.0)
+
+`enableLogs` ahora es `true` por defecto. Esto no captura datos automaticamente — solo habilita la capacidad. Para que los logs se envíen a Sentry, se debe usar `Sentry.logger.*` APIs o agregar un integration como `consoleLoggingIntegration`, `pinoIntegration`, o el winston transport.
+
+```ts
+// Para opt-out si no se usan Sentry Logs:
+Sentry.init({
+  enableLogs: false,
+  // ...rest of config
+});
+```
+
+**CryptoDuels recomendacion**: Si el worker ya usa structured logging (JSON via `console.error`), habilitar `consoleLoggingIntegration` para correlacionar logs con traces de SLO. Si no, mantener `enableLogs: false` para reducir ruido. Source: [sentry-javascript v10.71.0](https://github.com/getsentry/sentry-javascript/releases/tag/10.71.0)
+
+### `@sentry/nextjs/config` Entry Point (10.73.0)
+
+`withSentryConfig` ahora esta disponible desde `@sentry/nextjs/config` — la ruta que usara v11. El import desde `@sentry/nextjs` sigue funcionando en v10 pero lanza un warning. Cambiar ahora para evitar breaking changes en v11:
+
+```js
+// next.config.mjs — actual (funciona, pero warning en 10.73+):
+import { withSentryConfig } from '@sentry/nextjs';
+
+// next.config.mjs — preparado para v11:
+import { withSentryConfig } from '@sentry/nextjs/config';
+```
+
+Source: [sentry-javascript v10.73.0](https://github.com/getsentry/sentry-javascript/releases/tag/10.73.0)
 
 ## 17. OTel Export
 
@@ -570,9 +600,9 @@ Sentry OTLP correlation full: `Request → MongoDB → Sentry trace`. Debuggear 
 
 `allowScripts` = `false` por defecto. Scripts post-install (node-gyp, native addons) NO se ejecutan automáticamente. Verificar dependencias de CryptoDuels — si alguna requiere post-install, justificar y documentar.
 
-## 19. Sentry v11-alpha Migration Plan
+## 19. Sentry v11-beta Migration Plan
 
-Sentry v11-alpha confirma breaking changes. Planificar upgrade post-MVP (nunca pre-launch):
+Sentry v11-beta confirma breaking changes. Planificar upgrade post-MVP (nunca pre-launch):
 
 ### Breaking Changes
 
@@ -580,7 +610,7 @@ Sentry v11-alpha confirma breaking changes. Planificar upgrade post-MVP (nunca p
 |--------|-------------|----------------|--------|
 | `sendDefaultPii` | deprecated en v10.54+ | **Eliminado** | Ya estamos usando `dataCollection` — sin impacto |
 | `@sentry/node-core` | deprecated en v10.66+ | **Eliminado** | Quitar import de `apps/worker` antes de upgrade |
-| `@sentry/nextjs` | v10.x → v11.x | compat check | Verificar en CI post-upgrade |
+| `@sentry/nextjs` | v10.x → v11.x | `withSentryConfig` moves to `@sentry/nextjs/config` | Already supported in 10.73+ — migrate import now |
 | `Sentry.addGlobalEventProcessor` | API antigua | **Eliminado** | Migrar a `addEventProcessor` callback |
 | Transaction API | `startTransaction()` | `startSpan()` solo | Migrar spans explícitos (ya hecho en §9) |
 
@@ -604,7 +634,7 @@ grep -r "startTransaction" apps/ worker/
 
 Si post-upgrade hay regression en metrics/tracing:
 1. `rm -rf node_modules && pnpm i` (limpieza total de lock)
-2. Revertir a `sentry-javascript@10.69.0` — funcionalidad intacta
+2. Revertir a `sentry-javascript@10.73.0` — funcionalidad intacta
 3. Revisar changelog de alpha releases incremental
 
 ## 20. k6 2.2.0 — Load Testing SLOs (Aug 10)

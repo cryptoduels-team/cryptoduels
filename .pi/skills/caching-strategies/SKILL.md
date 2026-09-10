@@ -39,7 +39,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-26. ioredis v6.0.0 GA (2026-07-31) — RESP3 default, Node.js 20+ mínimo (CryptoDuels usa Node 20, aplica). TanStack Query v5.101.4 (última estable). viem 2.55.18 (latest stable v2). Singleflight pattern confirmado. CSC (`CLIENT TRACKING`) soportado nativamente via RESP3 en ioredis v6 (sin necesidad de dos conexiones). Redis Streams como backplane multi-instancia confirmado en 2026. Redis 8.8/8.10 features: ARRAY, INCREX, compact hashes, SUNIONCARD/SDIFFCARD, stream reply caps.
+> Verificado: 2026-08-26. ioredis v6.0.0 GA (2026-07-31) — RESP3 default, Node.js 20+ mínimo (CryptoDuels usa Node 20, aplica). TanStack Query v5.102.8 (última estable, patch release — array partialMatchKey optimization). viem 2.56.3 (latest stable v2, core APIs intact). Singleflight pattern confirmado. CSC (`CLIENT TRACKING`) soportado nativamente via RESP3 en ioredis v6 (sin necesidad de dos conexiones). Redis Streams como backplane multi-instancia confirmado en 2026. Redis 8.8/8.10 features: ARRAY, INCREX, compact hashes, SUNIONCARD/SDIFFCARD, stream reply caps.
 
 # Caching Strategies — CryptoDuels (Two-Layer)
 
@@ -139,7 +139,7 @@ export function usePlayerBalance(address: `0x${string}`) {
 }
 ```
 
-> TanStack Query v5.101.4 (immutable release — eslint-plugin-query fix, zero breaking changes). Inmunización — query data protection from mutations (data can be marked read-only, so mutations don't invalidate). Mejores paginaciones automáticas. CryptoDuels usa TQ para on-chain reads donde las mutations on-chain (Deposited/Withdrawn/DuelResolved) ya disparan invalidación explícita via `useWatchContractEvent` — la inmunización es defense-in-depth adicional.
+> TanStack Query v5.102.8 (patch release — array partialMatchKey optimization para query keys con arrays, zero breaking changes). Inmunización — query data protection from mutations (data can be marked read-only, so mutations don't invalidate). Mejores paginaciones automáticas. CryptoDuels usa TQ para on-chain reads donde las mutations on-chain (Deposited/Withdrawn/DuelResolved) ya disparan invalidación explícita via `useWatchContractEvent` — la inmunización es defense-in-depth adicional.
 
 Cross-ref: `frontend-web3` §5 para balance fetching pattern. `rns-integration` para resolución RNS.
 

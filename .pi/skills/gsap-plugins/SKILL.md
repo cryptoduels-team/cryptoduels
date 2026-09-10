@@ -21,7 +21,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "3.15.0"
-  last_verified: "2026-07-27"
+  last_verified: "2026-09-07"
   filePattern:
     - "**/gsap*"
     - "**/*plugin*"
@@ -153,6 +153,32 @@ scrollTrigger: {
 }
 ```
 
+### `ScrollTrigger.observe()` (3.14+)
+
+Lightweight scroll event observer — lighter than full ScrollTrigger when you only need scroll/pointer direction and velocity:
+
+```javascript
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+ScrollTrigger.observe({
+  target: window,
+  type: "scroll,touch",           // event types to listen for
+  onUp: (self) => {},             // scrolling up
+  onDown: (self) => {},           // scrolling down
+  onLeft: (self) => {},           // scrolling left
+  onRight: (self) => {},          // scrolling right
+  onDrag: (self) => {},           // any drag/scroll movement
+  onPress: (self) => {},          // pointer down
+  onRelease: (self) => {},        // pointer up
+  tolerance: 10,                  // minimum px before firing
+  preventDefault: true,
+});
+// self.direction: -1 (up/left) or 1 (down/right)
+// self.deltaX / self.deltaY: px since last event
+// self.velocityX / self.velocityY: current velocity
+```
+
+Use when a full ScrollTrigger is overkill — e.g., detecting scroll direction for header show/hide, or touch gestures on mobile.
+
 ---
 
 ## SplitText (3.13+ — rewritten)
@@ -179,6 +205,11 @@ split.revert();
 
 // 3.14+ — kill autoSplit behavior:
 split.kill();
+
+// 3.14.2+ — duplicate-split guard:
+// If targets were already split by another SplitText instance,
+// auto-restores original content before re-splitting.
+// Set overwrite: false to disable this behavior.
 ```
 
 **3.13 breaking changes (verified):**
@@ -188,7 +219,7 @@ split.kill();
 - Function-based `specialChars` removed — still accepts `Array` [[gsap.com/blog/3-13](https://gsap.com/blog/3-13)]
 - Class name incrementing now resets per element (was global) [[gsap.com/blog/3-13](https://gsap.com/blog/3-13)]
 
-**Key options:** `type: "chars,words,lines"`, `charsClass/wordsClass/linesClass` (use `++` for auto-increment), `tag: "span"`, `reduceWhiteSpace` (honors `<br>` since 3.13), `prepareText()` for custom text transform (3.13+), `propIndex: true` adds `--word: N` CSS variable (3.13+), `deepSlice` for nested elements spanning multiple lines (3.13+), `kill()` to stop autoSplit (3.14+).
+**Key options:** `type: "chars,words,lines"`, `charsClass/wordsClass/linesClass` (use `++` for auto-increment), `tag: "span"`, `reduceWhiteSpace` (honors `<br>` since 3.13), `prepareText()` for custom text transform (3.13+), `propIndex: true` adds `--word: N` CSS variable (3.13+), `deepSlice` for nested elements spanning multiple lines (3.13+), `kill()` to stop autoSplit (3.14+), duplicate-split guard auto-restores originals (3.14.2+, `overwrite: false` to disable).
 
 **Gotchas:** Set `font-kerning: none` to avoid character shift. Wait for web fonts (`document.fonts.ready`) or use `autoSplit: true`. SplitText can work standalone without GSAP core. Not designed for SVG `<text>` nodes.
 
@@ -409,7 +440,8 @@ See `references/extra-plugins.md` for full details.
 ✅ Free — public npm, no tokens. Import subpath: `import { Flip } from "gsap/Flip"`
 ✅ Register at module scope (`"use client"`), not inside hooks
 ✅ Use `gsap.context()` or `useGSAP` for cleanup
-✅ SplitText `autoSplit: true` (3.13+); `kill()` (3.14+); `clamp()` for ScrollTrigger start/end (3.12+)
+✅ SplitText `autoSplit: true` (3.13+); `kill()` (3.14+); duplicate-split guard (3.14.2+); `clamp()` for ScrollTrigger start/end (3.12+)
+✅ `ScrollTrigger.observe()` for lightweight scroll/pointer tracking (3.14+)
 ✅ `easeReverse` replaces deprecated `yoyoEase` (3.15+); MorphSVG `smooth`/`curveMode` (3.14+)
 ✅ All plugins free — no Club membership, no private npm registry (sunset 2025-06-01)
 

@@ -20,9 +20,9 @@ HTTP Polling (dRPC / public, 2s interval)
 
 **WebSocket** is the default because it provides push-based event delivery (deposit confirmations, VRF callbacks). When both WS endpoints fail, the worker degrades to **HTTP polling** — higher latency but still functional.
 
-Implementation: combine viem `fallback()` transport (section 6 of main skill) with the WS reconnect logic from `.pi/skills/on-chain-event-listener`. The event listener skill covers reconnection, block replay from checkpoint, and missed-event backfill.
+Implementation: combine viem `fallback()` transport (section 7 of main skill) with the WS reconnect logic from `.pi/skills/on-chain-event-listener`. The event listener skill covers reconnection, block replay from checkpoint, and missed-event backfill.
 
-**Key rule**: The fallback chain is for the *transport layer* only. The circuit breaker (section 3) and retry (section 5) handle individual call failures within whichever transport is active.
+**Key rule**: The fallback chain is for the *transport layer* only. The circuit breaker (section 4) and retry (section 6) handle individual call failures within whichever transport is active.
 
 ## Worker Failover
 
@@ -109,11 +109,11 @@ The most dangerous availability mistake is treating the system as either "fully 
 
 | Topic | Location |
 |---|---|
-| RPC failover transport | Main skill section 6 (viem `fallback()`) |
+| RPC failover transport | Main skill section 7 (viem `fallback()`) |
 | WS reconnect + block replay | `.pi/skills/on-chain-event-listener` |
 | Duel state recovery on restart | `.pi/skills/resilience-patterns/references/lifecycle-management.md` |
 | Full duel state recovery skill | `.pi/skills/duel-state-recovery` |
-| Circuit breaker driving mode transitions | Main skill section 3 |
+| Circuit breaker driving mode transitions | Main skill section 4 (or section 3 for Effect-TS path) |
 | Health check implementation | Main skill section 12 |
 | Graceful shutdown sequence | Main skill section 10 |
 | Railway deploy config | `.pi/skills/railway-general-knowledge` |

@@ -3,7 +3,7 @@ name: deploy-to-vercel
 description: Deploy applications and websites to Vercel. Use when the user requests deployment actions like "deploy my app", "deploy and give me the link", "push this live", or "create a preview deployment".
 metadata:
   author: vercel (adapted for CryptoDuels)
-  version: "4.3.0"
+  version: "4.4.0"
 scope: root
 auto_invoke:
   - "Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\""
@@ -172,6 +172,19 @@ maxConcurrency = 20
 
 Extras en Pro: **Scale to One** (instancia warm hasta 14 días desde el último request), **Bytecode Caching** (Node 20+, solo producción — reduce cold starts en funciones poco frecuentes).
 
+### Build Machines — Basic vs Elastic (Sep 2026)
+
+Vercel ofrece dos tipos de build machines en Pro/Enterprise:
+
+| Tipo | Specs | Ideal para |
+|------|-------|-----------|
+| **Elastic** (default) | 14 vCPU / 25 GB | Builds grandes, monorepos pesados |
+| **Basic** | 2 vCPU / 8 GB | Apps pequeñas, reducir costos de preview |
+
+Para CryptoDuels (`apps/web` es Next.js 16.3.4 en monorepo Turborepo): **Elastic es recomendado** dado que `turbo run build --filter=web` resuelve dependencias de `packages/shared` y necesita memoria para el cache de Turborepo. Basic puede ser útil solo si se aísla el build de `apps/web` sin cache compartido.
+
+> Source: [Vercel Changelog — Sep 3, 2026](https://vercel.com/changelog/basic-build-machines)
+
 ---
 
 ## Next.js 16 — `<Image>` Breaking Changes
@@ -306,7 +319,7 @@ Todos los equipos Pro (nuevos y existentes) pueden reclamar **un dominio gratuit
 
 | Detalle | Valor |
 |---------|-------|
-| TLDs disponibles | `.online`, `.site`, `.space`, `.store`, `.tech`, `.website` |
+| TLDs disponibles | `.app`, `.dev`, `.online`, `.site`, `.space`, `.store`, `.tech`, `.website` |
 | Cantidad | 1 dominio por equipo |
 | Vencimiento | Renueva automáticamente al precio regular tras el primer año |
 | Dónde reclamar | `vercel.com/domains` en el dashboard |

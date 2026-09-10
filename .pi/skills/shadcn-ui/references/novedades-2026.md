@@ -2,6 +2,31 @@
 
 ## CLI Changelog Completo
 
+### 4.21.0 (2026-09-07) — Minor + Breaking
+- cn package consolidation — `lib/utils` genera export desde paquete `cn`
+- Registry components importan `cn` desde paquete `cn` en vez de `@/lib/utils`
+
+### 4.20.1 (2026-09-04) — Patch
+- `shadcn migrate cn` preserva leading comments
+
+### 4.20.0 (2026-09-03) — Minor
+- `npx shadcn migrate cn` — migracion automatica de clsx+tailwind-merge al paquete `cn`
+
+### 4.19.1 (2026-08-31) — Patch
+- Metadata-only: añade sitio web oficial a metadata del paquete
+
+### 4.19.0 (2026-08-21) — Minor
+- Private GitHub registries via GH CLI / GH_TOKEN
+- `npx shadcn migrate base-color` — migracion automatica de base color
+
+### 4.18.0 (2026-08-13) — Minor + Breaking
+- Registries now read from `package.json` in-memory (antes `components.json`)
+- Merge registries from `package.json` y `components.json`
+- Skip unreadable dirs (EACCES fix)
+
+### 4.17.0 (2026-08-11) — Minor
+- SOCKS4/SOCKS5 proxy support via `ALL_PROXY`
+
 ### 4.16.1 (2026-07-31) — Patch
 - `shadcn build` ENOENT fix para path segments
 - Search params forwarded to registries
