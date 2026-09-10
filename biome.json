@@ -58,6 +58,7 @@
       "scripts/**/*.{ts,js,mjs}",
       "skills/**/*.mjs",
       ".pi/extensions/**/*.ts",
+    ".pi/skills/**/*.mjs",
       "!**/.next",
       "!**/dist",
       "!**/node_modules",
