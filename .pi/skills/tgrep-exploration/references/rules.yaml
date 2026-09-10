@@ -1,0 +1,16 @@
+# Reglas verificables — Skill: tgrep-exploration
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: tgrep-01
+    type: config
+    target: ".gitignore"
+    expect: ".tgrep/"
+    description: ".tgrep/ (trigram index) must be gitignored"
+
+  - id: tgrep-02
+    type: config
+    target: "AGENTS.md"
+    expect: "tgrep-exploration"
+    description: "skill must be registered in AGENTS.md auto-invoke tables"

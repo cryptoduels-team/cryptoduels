@@ -68,6 +68,8 @@ producto/operación).
 |---|---|---|
 | [adr/0007-bdd-layer-boundary.md](adr/0007-bdd-layer-boundary.md) | BDD layer boundary — real vs mock steps | 2026-08-01 |
 | [adr/0008-redis-fail-closed.md](adr/0008-redis-fail-closed.md) | Fail-closed en caída de Redis | 2026-08-06 |
+| [adr/0009-effect-adoption.md](adr/0009-effect-adoption.md) | Adopción de effect — capa RPC resiliente | 2026-09-02 |
+| [adr/0010-tgrep-code-search.md](adr/0010-tgrep-code-search.md) | tgrep única vía de búsqueda textual de código | 2026-09-10 |
 
 ## Runbooks — `docs/runbooks/`
 

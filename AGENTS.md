@@ -32,6 +32,7 @@ Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/
 | despues de crear o modificar una skill | `skill-sync` | despues de crear/modificar skill, regenerar AGENTS.md, sincronizar skills, au... |
 | Generate sprint journal after PR merge, enterprise review, or significant feature completion | `sprint-journal` |  |
 | Setting up a subgraph for Ronin contracts | `subgraph-indexing` | cuando se implementa indexación de eventos o leaderboards |
+| buscar codigo en el repo | `tgrep-exploration` | tgrep, code search, buscar codigo, explorar codigo, grep, ripgrep, indexar repo |
 | Setting up or modifying turbo.json | `turborepo-monorepo` | cuando se configura el monorepo o se trabaja con workspaces |
 | actualizar skill existente | `update-skills` | cuando necesites actualizar skills existentes con informacion nueva |
 
