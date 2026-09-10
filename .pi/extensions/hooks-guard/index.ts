@@ -219,6 +219,9 @@ export function findBlockedCommand(command: string): string | undefined {
 
 const EXEMPT_FILE_EXT = /\.(?:md|mdx|test\.ts|spec\.ts|test\.tsx|spec\.tsx)$/i;
 const CODE_FILE_EXT = /\.(?:ts|tsx|js|jsx|sol)$/i;
+// AGENTS.md caps files at 400 lines; the hard block lives in the pre-push
+// F3-G7 gate (scripts/check-file-size.mjs), which is differential so pre-existing
+// violators stay silent. This guard only warns early, while the file is written.
 const MAX_FILE_LINES = 400;
 
 /** Collection warnings for the content being written (empty when clean). */

@@ -1,11 +1,17 @@
 /**
- * Tests for the project-level Pi hooks guard (.pi/extensions/hooks-guard.ts).
+ * Tests for the project-level Pi hooks guard (`.pi/extensions/hooks-guard/index.ts`).
  *
  * A hook is an automation wired into execution (blocking a push to main, a
  * secret-bearing write, a destructive path), not knowledge. These tests pin the
  * guard contract; run via `pnpm test:hooks`.
+ *
+ * Keep this file inside the `hooks-guard/` directory. Pi auto-discovers every
+ * `.pi/extensions/*.ts` as an extension and refuses to start when one of them
+ * does not export a factory function, so a flat `hooks-guard.test.ts` beside the
+ * guard would break extension loading for the whole repository.
  */
 import assert from 'node:assert/strict';
+console.log("debug temporal para la demo de GGA");
 import { describe, test } from 'node:test';
 import hooksGuard, {
   detectSecret,
