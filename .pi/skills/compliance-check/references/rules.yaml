@@ -1,0 +1,39 @@
+# Reglas verificables — Skill: compliance-check
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: compliance-check/rgpd-cra-matrix
+    type: config
+    target: "docs/compliance.md"
+    expect: "RGPD|GDPR"
+    description: "Compliance matrix must reference RGPD (General Data Protection Regulation)"
+    severity: error
+
+  - id: compliance-check/cra-covered
+    type: config
+    target: "docs/compliance.md"
+    expect: "CRA|Cyber Resilience"
+    description: "Compliance matrix must reference the EU Cyber Resilience Act"
+    severity: error
+
+  - id: compliance-check/nis2-excluded
+    type: pattern
+    target: "docs/compliance.md"
+    expect: "NIS2"
+    description: "Compliance matrix must explicitly mention NIS2 and state it is excluded (P2P dApp gaming platform is not a NIS2 essential/important entity)"
+    severity: warn
+
+  - id: compliance-check/template-exists
+    type: config
+    target: "docs/templates/compliance.md"
+    expect: "compliance|Compliance|RGPD|CRA"
+    description: "Template for compliance matrix must exist in docs/templates/"
+    severity: error
+
+  - id: compliance-check/advisory-not-gate
+    type: pattern
+    target: "docs/compliance.md"
+    expect: "Advisory|advisory|not a gate|gaps are tracked"
+    description: "Compliance document must be advisory-only — gaps are tracked, never used as CI/merge gates"
+    severity: error

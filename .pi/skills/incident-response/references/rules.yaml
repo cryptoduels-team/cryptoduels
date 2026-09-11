@@ -1,0 +1,39 @@
+# Reglas verificables — Skill: incident-response
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: incident-response/operator-wallet-down-runbook
+    type: config
+    target: "docs/runbooks/operator-wallet-down.md"
+    expect: "operator|wallet|balance|nonce"
+    description: "Runbook for operator wallet down/dripped must exist and cover balance detection, key rotation, and nonce queue recovery"
+    severity: error
+
+  - id: incident-response/vrf-callback-stuck-runbook
+    type: config
+    target: "docs/runbooks/vrf-callback-stuck.md"
+    expect: "VRF|vrf|callback|fulfilled"
+    description: "Runbook for VRF callback stuck must exist and cover unresolved request detection, gas price floor, and manual fulfill path"
+    severity: error
+
+  - id: incident-response/mass-cancel-runbook
+    type: config
+    target: "docs/runbooks/mass-cancel.md"
+    expect: "cancel|refund|cohort|block.*window"
+    description: "Runbook for mass duel cancel must exist and cover cohort identification, cancel eligibility, and idempotent refunds"
+    severity: error
+
+  - id: incident-response/postmortem-template
+    type: config
+    target: "docs/runbooks/postmortem-template.md"
+    expect: "DRAFT.*SHIPPED|Status|Severity|Impact|Timeline|Root Cause"
+    description: "Postmortem template must exist with structured sections: status, severity, impact, timeline, root cause, action items"
+    severity: error
+
+  - id: incident-response/severity-classification
+    type: pattern
+    target: ".pi/skills/incident-response/SKILL.md"
+    expect: "SEV1.*SEV2.*SEV3|severity.*escalation"
+    description: "Skill must document the 3-level severity classification (SEV1 funds at risk, SEV2 core flow degraded, SEV3 cosmetic)"
+    severity: error

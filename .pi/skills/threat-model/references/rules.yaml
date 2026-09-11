@@ -1,0 +1,32 @@
+# Reglas verificables — Skill: threat-model
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: threat-model/stride-methodology
+    type: pattern
+    target: "docs/security/threat-model.md"
+    expect: "STRIDE"
+    description: "Threat model must use the STRIDE methodology (Spoofing, Tampering, Repudiation, Information Disclosure, Denial of Service, Elevation of Privilege)"
+    severity: error
+
+  - id: threat-model/trust-boundaries
+    type: pattern
+    target: "docs/security/threat-model.md"
+    expect: "trust.*boundar|boundar"
+    description: "Threat model must document trust boundaries (browser↔Next, browser↔worker WS, worker↔Redis, worker↔Ronin, user↔contracts, frontend↔on-chain)"
+    severity: error
+
+  - id: threat-model/template-exists
+    type: config
+    target: "docs/templates/threat-model.md"
+    expect: "STRIDE|threat|Trust.*Boundary|Asset"
+    description: "Template for threat model must exist in docs/templates/ with STRIDE structure"
+    severity: error
+
+  - id: threat-model/non-gating
+    type: pattern
+    target: ".pi/skills/threat-model/SKILL.md"
+    expect: "non-gating|MUST NOT.*block|MUST NOT.*gate|informs.*never gates"
+    description: "Threat model output is advisory — must not block CI, merges, or reviews"
+    severity: error

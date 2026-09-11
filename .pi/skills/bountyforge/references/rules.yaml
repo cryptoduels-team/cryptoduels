@@ -1,0 +1,32 @@
+# Reglas verificables — Skill: bountyforge
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: bountyforge/judging-4gate-reference
+    type: config
+    target: ".pi/skills/bountyforge/references/judging.md"
+    expect: "Refutation|Gate.*1"
+    description: "judging.md must document the 4-gate evaluation (Refutation, Reachability, Trigger, Impact)"
+    severity: error
+
+  - id: bountyforge/report-formatting-reference
+    type: config
+    target: ".pi/skills/bountyforge/references/report-formatting.md"
+    expect: "report|Report|template|Template"
+    description: "report-formatting.md must exist and contain report templates for bounty platforms"
+    severity: error
+
+  - id: bountyforge/h100-chains-reference
+    type: config
+    target: ".pi/skills/bountyforge/references/h100-chains.md"
+    expect: "chain|Chain|H100"
+    description: "h100-chains.md must exist and document proven H100 attack chains"
+    severity: warn
+
+  - id: bountyforge/cvss-guide-reference
+    type: config
+    target: ".pi/skills/bountyforge/references/cvss-guide.md"
+    expect: "CVSS|cvss"
+    description: "cvss-guide.md must exist and cover CVSS 3.1 scoring methodology"
+    severity: warn
