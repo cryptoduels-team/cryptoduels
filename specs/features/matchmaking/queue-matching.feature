@@ -1,4 +1,4 @@
-﻿Feature: Emparejamiento FIFO y filtros
+Feature: Emparejamiento FIFO y filtros
   Como jugador que busca duelo
   Quiero que el emparejamiento respete el orden FIFO, filtre por gameType
   y permita emparejamiento cross-tier cuando sea necesario

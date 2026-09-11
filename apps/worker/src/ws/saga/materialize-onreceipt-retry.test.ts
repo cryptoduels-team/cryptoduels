@@ -43,7 +43,7 @@ vi.mock('../../logger.js', () => ({
 const { handleDuelCreated } = await import('../../events/commands/created.js');
 const { logger } = await import('../../logger.js');
 
-// ── Reusable helpers ──────────────────────────────────────────────────â”€
+// ── Reusable helpers ───────────────────────────────────────────────────
 
 /**
  * TransactionReceiptNotFoundError — the exact error viem throws when
@@ -108,7 +108,7 @@ function buildDecodableReceipt(
   } as never;
 }
 
-// ── Timers setup ──────────────────────────────────────────────────────â”€
+// ── Timers setup ───────────────────────────────────────────────────────
 
 describe('materializeDuelFromReceipt — retry on receipt not found', () => {
   beforeEach(() => {

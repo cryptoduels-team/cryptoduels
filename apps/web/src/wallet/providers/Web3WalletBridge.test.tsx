@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Web3WalletBridge tests — production bridge using Tanto Widget modal + wagmi.
  * Covers:
  *   - Populates WalletContext: address, isConnected, balance, escrow defaults

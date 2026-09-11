@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Structured WebSocket log helper — every site emits the same envelope shape
  * (`{ action, ...fields }`).
  *

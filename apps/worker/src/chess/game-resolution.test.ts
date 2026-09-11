@@ -1,5 +1,5 @@
-﻿/**
- * Game resolution unit tests â€” chess game ending logic.
+/**
+ * Game resolution unit tests — chess game ending logic.
  *
  * Tests cover: endGameWin, endGameDraw, endGame, checkGameEnd,
  * retry behavior on onGameEnd failure, and state transitions.

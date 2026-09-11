@@ -1,4 +1,4 @@
-﻿/**
+/**
  * WS Shared Then steps — common assertions for all WS message types.
  *
  * Verifies REAL production handler behavior through messages

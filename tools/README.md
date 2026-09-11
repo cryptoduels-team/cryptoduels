@@ -1,4 +1,4 @@
-﻿# tools/
+# tools/
 
 Scripts y utilidades transversales del proyecto — agnosticos al agente IA.
 

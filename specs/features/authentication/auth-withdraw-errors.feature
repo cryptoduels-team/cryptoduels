@@ -1,4 +1,4 @@
-﻿Feature: Retiro USDC — errores y validaciones de vault
+Feature: Retiro USDC — errores y validaciones de vault
   Como jugador
   Quiero retirar USDC del vault de CryptoDuels
   Para poder sacar mis fondos cuando lo necesite

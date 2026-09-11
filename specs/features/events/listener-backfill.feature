@@ -1,4 +1,4 @@
-﻿@events @backfill @listener
+@events @backfill @listener
 Feature: Backfill de eventos on-chain con chunking y RPC resilience
 
   Como operador del worker

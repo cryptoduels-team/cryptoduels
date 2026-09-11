@@ -1,7 +1,7 @@
-﻿/**
- * logger environment context â€” RED tests.
+/**
+ * logger environment context — RED tests.
  *
- * logging-best-practices skill (Â§4 Environment Characteristics) mandates
+ * logging-best-practices skill (§4 Environment Characteristics) mandates
  * that every log event carries deployment context: version, commit hash,
  * region, and instance identifier. This enables correlating issues with
  * deployments and identifying region-specific problems.
@@ -15,12 +15,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// â”€â”€ Required environment fields â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Required environment fields ────────────────────────────────────────
 // These are the fields logging-best-practices mandates on every log line.
 
 const REQUIRED_ENV_FIELDS = ['version', 'commit', 'region', 'instance'] as const;
 
-describe('logger â€” environment context', () => {
+describe('logger — environment context', () => {
   let tmpDir: string;
   let logFilePath: string;
   let originalLogFile: string | undefined;
@@ -65,7 +65,7 @@ describe('logger â€” environment context', () => {
     return JSON.parse(line);
   }
 
-  // â”€â”€ RED: env fields MUST be present on every log level â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── RED: env fields MUST be present on every log level ──────────────
 
   it('includes version, commit, region, and instance on info logs', async () => {
     delete process.env.WORKER_LOG_FILE;
@@ -124,7 +124,7 @@ describe('logger â€” environment context', () => {
     }
   });
 
-  // â”€â”€ RED: env fields must be stable across calls â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── RED: env fields must be stable across calls ─────────────────────
 
   it('reuses the same version value across multiple log calls', async () => {
     delete process.env.WORKER_LOG_FILE;
@@ -152,14 +152,14 @@ describe('logger â€” environment context', () => {
     expect(entry1.instance).toBe(entry2.instance);
   });
 
-  // â”€â”€ RED: env fields must be present even when details override them â”€
+  // ── RED: env fields must be present even when details override them ─
 
   it('does NOT allow caller details to overwrite env fields', async () => {
     delete process.env.WORKER_LOG_FILE;
     const { logger } = await import('./logger.js');
 
     // Caller accidentally (or maliciously) passes a 'version' key
-    // â€” the logger must not let it clobber the environment context.
+    // — the logger must not let it clobber the environment context.
     logger.info('test:clobber', { version: 'caller-version', commit: 'caller-commit' });
 
     const entry = parseLastLogEntry();
@@ -169,7 +169,7 @@ describe('logger â€” environment context', () => {
     expect(entry.commit).not.toBe('caller-commit');
   });
 
-  // â”€â”€ RED: environment context in WORKER_LOG_FILE tee â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── RED: environment context in WORKER_LOG_FILE tee ─────────────────
 
   it('includes env fields when WORKER_LOG_FILE tee is active', async () => {
     process.env.WORKER_LOG_FILE = logFilePath;

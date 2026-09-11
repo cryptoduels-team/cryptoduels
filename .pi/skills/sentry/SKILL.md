@@ -172,7 +172,7 @@ Sentry.init({
 > **v10.57**: `sendDefaultPii` deprecated, reemplazado por `dataCollection` (eliminado en v11).
 > **v10.54**: `dataCollection` introduced como reemplazo granular de `sendDefaultPii`.
 >
-> **⚠ï¸ Trampa de defaults**: `dataCollection: {}` tiene defaults MAS permisivos que `sendDefaultPii: false`.
+> **⚠️ Trampa de defaults**: `dataCollection: {}` tiene defaults MAS permisivos que `sendDefaultPii: false`.
 > Si no especificas explícitamente qué recolectar, Sentry recolectará IP, headers, cookies, query params, etc.
 > `dataCollection.userInfo` default a `true` cuando `dataCollection` se proporciona (v10.57).
 >
@@ -329,7 +329,7 @@ Sentry.init({
     ?? process.env.RAILWAY_GIT_COMMIT_SHA,
 })
 ```
-**⚠ï¸ Trampa Vercel + SemVer** ([Issue #65412](https://github.com/getsentry/sentry/issues/65412)): `SENTRY_RELEASE=cryptoduels@1.2.3` crea la release bien nombrada **pero sin commits asociados**. Usar SHA puro (`VERCEL_GIT_COMMIT_SHA`) o `cryptoduels@1.2.3+abc1234`. En Railway: `SENTRY_RELEASE=${RAILWAY_GIT_COMMIT_SHA}`.
+**⚠️ Trampa Vercel + SemVer** ([Issue #65412](https://github.com/getsentry/sentry/issues/65412)): `SENTRY_RELEASE=cryptoduels@1.2.3` crea la release bien nombrada **pero sin commits asociados**. Usar SHA puro (`VERCEL_GIT_COMMIT_SHA`) o `cryptoduels@1.2.3+abc1234`. En Railway: `SENTRY_RELEASE=${RAILWAY_GIT_COMMIT_SHA}`.
 Source maps: **NO commitear `*.map`** — el build plugin los sube y los elimina con `sourcemaps.filesToDeleteAfterUpload`. Añadir a `.gitignore`: `**/.next/static/**/*.map`.
 ## Setup Rapido
 ```bash

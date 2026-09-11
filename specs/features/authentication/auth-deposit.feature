@@ -1,4 +1,4 @@
-﻿Feature: Depósito USDC
+Feature: Depósito USDC
   Como jugador
   Quiero depositar USDC en el vault de CryptoDuels
   Para poder participar en duelos con premios

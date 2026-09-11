@@ -1,4 +1,4 @@
-﻿Feature: Operaciones de cola
+Feature: Operaciones de cola
   Como jugador que busca duelo
   Quiero unirme a la cola del tier correspondiente
   Para ser emparejado con jugadores del mismo nivel

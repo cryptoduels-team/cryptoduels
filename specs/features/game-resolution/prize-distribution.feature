@@ -1,4 +1,4 @@
-﻿@bdd @prize-distribution
+@bdd @prize-distribution
 Feature: Distribución de premio y cálculo de tasas
 
   En CryptoDuels, cada duelo genera un pot (pozo) igual al doble del monto de entrada.

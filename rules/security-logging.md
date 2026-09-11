@@ -1,4 +1,4 @@
-﻿# Security Logging & Audit
+# Security Logging & Audit
 
 > Part of CryptoDuels GGA rules — see GGA-rules.md
 

@@ -1,5 +1,5 @@
-﻿/**
- * logger.ts tests â€” structured JSON output + optional WORKER_LOG_FILE tee.
+/**
+ * logger.ts tests — structured JSON output + optional WORKER_LOG_FILE tee.
  *
  * `WORKER_LOG_FILE` is a debug-only env that mirrors every log line to a file
  * in addition to stdout/stderr. Lives in worker because Playwright integration
@@ -7,7 +7,7 @@
  * (engram #1707 documented the brittleness). With a file mirror, integration
  * specs can read the file directly to inspect `auth:failed` verbose payloads.
  *
- * Tests must NOT rely on console output â€” vi.spyOn(console, '...') is used.
+ * Tests must NOT rely on console output — vi.spyOn(console, '...') is used.
  */
 
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -83,7 +83,7 @@ describe('logger', () => {
       expect(consoleError).toHaveBeenCalledTimes(1);
     });
 
-    // @security BigInt serialisation â€” pong-game-init was throwing "Do not know
+    // @security BigInt serialisation — pong-game-init was throwing "Do not know
     // how to serialize a BigInt" against live Saigon because `duelId` (chain
     // identifier, bigint) and `startedAtNs` (`process.hrtime.bigint()`) reach
     // logger.info. Pre-existing escape: unit tests mock the logger entirely,
@@ -140,7 +140,7 @@ describe('logger', () => {
 
       logger.info('test:info');
 
-      // Console must not be silenced â€” operators still need stdout
+      // Console must not be silenced — operators still need stdout
       expect(consoleInfo).toHaveBeenCalledTimes(1);
     });
 
@@ -177,7 +177,7 @@ describe('logger', () => {
 
   describe('path containment + boot probe (engram #1707 adversarial review)', () => {
     it('rejects paths outside cwd and tmpdir with a one-time warn', async () => {
-      // C:\Windows\System32\evil.log on Windows or /etc/evil.log on POSIX â€”
+      // C:\Windows\System32\evil.log on Windows or /etc/evil.log on POSIX —
       // either way, outside both cwd and tmpdir.
       const unsafePath =
         process.platform === 'win32' ? 'C:\\Windows\\System32\\evil.log' : '/etc/evil.log';
@@ -198,7 +198,7 @@ describe('logger', () => {
     });
 
     it('warns once when the boot probe fails (e.g. path is a directory)', async () => {
-      // tmpDir itself is a directory â€” appendFileSync to it throws EISDIR on
+      // tmpDir itself is a directory — appendFileSync to it throws EISDIR on
       // POSIX or EPERM on Windows.
       process.env.WORKER_LOG_FILE = tmpDir;
 

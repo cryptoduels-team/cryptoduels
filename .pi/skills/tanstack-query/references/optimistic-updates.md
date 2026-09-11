@@ -1,4 +1,4 @@
-﻿# Optimistic Updates — Ejemplo completo con rollback
+# Optimistic Updates — Ejemplo completo con rollback
 
 Patrón para mutaciones Web3 donde queremos feedback inmediato (UX)
 pero necesitamos rollback si la tx falla.

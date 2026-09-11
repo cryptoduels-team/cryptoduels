@@ -1,5 +1,5 @@
-﻿/**
- * RpcCircuitOpenError decoupling tests â€” DESIRED behavior (RED).
+/**
+ * RpcCircuitOpenError decoupling tests — DESIRED behavior (RED).
  *
  * Verifies G4-4: RpcCircuitOpenError is its own Data.TaggedError, NOT inheriting
  * from CircuitOpenError from circuit-breaker.ts.
@@ -9,14 +9,14 @@
  *   - Defaults are local (method, attempts)
  *   - ResilientRpcOptions has no RetryOptions from retry.ts
  *
- * Prod code: effect-rpc-layer.ts (currently coupled â€” will fail RED)
+ * Prod code: effect-rpc-layer.ts (currently coupled — will fail RED)
  */
 import { describe, expect, it } from 'vitest';
 import { RpcCircuitOpenError, RpcTimeoutError } from './effect-rpc-layer.js';
 
-// â”€â”€ Tests â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Tests ──────────────────────────────────────────────────────────────
 
-describe('RpcCircuitOpenError â€” decoupled from legacy CircuitBreaker', () => {
+describe('RpcCircuitOpenError — decoupled from legacy CircuitBreaker', () => {
   it('is Data.TaggedError with _tag "RpcCircuitOpenError"', () => {
     const err = new RpcCircuitOpenError({
       method: 'eth_blockNumber',
@@ -86,7 +86,7 @@ describe('RpcCircuitOpenError â€” decoupled from legacy CircuitBreaker', ()
   });
 });
 
-describe('ResilientRpcOptions â€” decoupled from retry.ts', () => {
+describe('ResilientRpcOptions — decoupled from retry.ts', () => {
   it('retry options shape is local, not importing RetryOptions', () => {
     // Verify the options type accepts local retry config without requiring
     // fields from retry.ts RetryOptions (like `shouldRetry`, `signal`, `action`)

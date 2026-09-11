@@ -1,4 +1,4 @@
-﻿@bdd @graceful-shutdown
+@bdd @graceful-shutdown
 Feature: Graceful shutdown
 
   Como sistema backend

@@ -1,4 +1,4 @@
-﻿@capa1
+@capa1
 Feature: Saga circuit breaker — createDuel
   # ✅ Cubierto por unit tests: saga.createDuelAborted, saga.onMatchResolved
   # ❌ BDD eliminado: requiere full worker context (Redis, blockchain, WS)

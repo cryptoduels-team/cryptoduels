@@ -279,6 +279,6 @@ describe('auth-deposit: state-only scenarios (moved from BDD)', () => {
     // And: shows exact amount (NO infinity symbol)
     const displayAmount = formatUnits(BigInt(expectedAllowance), 6);
     expect(displayAmount).toBe('20');
-    expect(displayAmount).not.toContain('âˆž'); // no infinity
+    expect(displayAmount).not.toContain('∞'); // no infinity
   });
 });

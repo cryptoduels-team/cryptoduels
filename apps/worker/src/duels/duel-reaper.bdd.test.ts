@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Duel reaper unit tests as BDD scenarios — uses real DuelReaper (via mocks).
  *
  * Run: pnpm test -- duel-reaper.bdd.test.ts

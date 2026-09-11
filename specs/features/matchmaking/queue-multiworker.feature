@@ -1,4 +1,4 @@
-﻿Feature: Coordinación multi-worker con Redis
+Feature: Coordinación multi-worker con Redis
   Como operador de múltiples instancias del worker
   Quiero que la cola Redis compartida coordine jugadores entre workers
   Para garantizar que no haya duplicados ni matches perdidos

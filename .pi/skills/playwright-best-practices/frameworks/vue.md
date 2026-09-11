@@ -1,4 +1,4 @@
-﻿# Vue and Nuxt Testing
+# Vue and Nuxt Testing
 
 ## Table of Contents
 

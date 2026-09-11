@@ -1,4 +1,4 @@
-﻿# CSP & Security Headers
+# CSP & Security Headers
 
 > Part of CryptoDuels GGA rules — see GGA-rules.md
 

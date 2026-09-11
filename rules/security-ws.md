@@ -1,4 +1,4 @@
-﻿# WebSocket Security
+# WebSocket Security
 
 > Part of CryptoDuels GGA rules — see GGA-rules.md
 

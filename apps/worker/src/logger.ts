@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Structured JSON logger.
  *
  * Format: { action, timestamp, ...context }

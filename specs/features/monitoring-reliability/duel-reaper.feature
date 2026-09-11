@@ -1,4 +1,4 @@
-﻿@bdd
+@bdd
 Feature: Duel reaper  deteccion de duelos stuck
 
   Como sistema backend
