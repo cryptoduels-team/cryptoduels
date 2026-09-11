@@ -2,7 +2,7 @@
  * VRF Oracle Health Probe — standalone script for Saigon testnet.
  *
  * Deploys MinimalVRFConsumer, requests randomness with compliant gasPrice
- * (basefee*2+20 gwei, minimum 21 gwei), waits up to 30 min for callback.
+ * (basefee + 30 gwei offset, minimum 21 gwei), waits up to 30 min for callback.
  *
  * Exit 0 = oracle healthy → proceed with upgrade.
  * Exit 1 = oracle dead → STOP, report to Ronin team.
@@ -112,10 +112,13 @@ async function main() {
   const publicClient = createPublicClient({ chain: saigon, transport: http(rpcUrl) });
   const walletClient = createWalletClient({ account, chain: saigon, transport: http(rpcUrl) });
 
-  // Compute compliant gasPrice: max(basefee*2 + 20 gwei, 21 gwei floor)
+  // Compliant gasPrice: max(basefee + vrfGasPriceOffset, 21 gwei floor) — same shape as
+  // CryptoDuelsVault.createDuel (gasPriceToFulfill = block.basefee + vrfGasPriceOffset), so the
+  // probe measures the gas price the vault actually sends to the coordinator.
+  const VRF_GAS_PRICE_OFFSET_DEFAULT = parseGwei('30'); // matches CryptoDuelsVault default
   const block = await publicClient.getBlock();
   const baseFee = block.baseFeePerGas ?? parseGwei('1');
-  const computedGasPrice = baseFee * 2n + parseGwei('20');
+  const computedGasPrice = baseFee + VRF_GAS_PRICE_OFFSET_DEFAULT;
   const gasPrice = computedGasPrice > GAS_PRICE_FLOOR ? computedGasPrice : GAS_PRICE_FLOOR;
   console.log(`\nGas price: ${gasPrice} wei (${Number(gasPrice) / 1e9} gwei)`);
   console.log(`  baseFee: ${baseFee} wei, computed: ${computedGasPrice} wei, floor: ${GAS_PRICE_FLOOR} wei`);
@@ -167,7 +170,7 @@ async function main() {
     abi: MINIMAL_VRF_CONSUMER_ABI,
     functionName: 'request',
     args: [CALLBACK_GAS_LIMIT, gasPrice, account.address],
-    value: estimatedFee,
+    value: requestFee,
     gasPrice,
   });
   console.log(`Request tx: ${requestHash}`);

@@ -5,11 +5,7 @@ import { DUEL_FIELD as D, DuelStatus, TIER_1 } from './helpers/constants.js';
 import { withActiveDuelFixture } from './helpers/fixtures.js';
 
 /**
- * External Seed Fallback — TDD RED tests.
- *
- * These tests describe the DESIRED behavior of `fulfillExternalSeed`.
- * They MUST FAIL against the current stub (which reverts with a string).
- * They MUST COMPILE against the current ABI (function + errors + event exist).
+ * External Seed Fallback — tests for fulfillExternalSeed behavior.
  *
  * Scenarios:
  *   ES.1  Happy path: operator resolves ACTIVE duel with external seed
@@ -17,8 +13,10 @@ import { withActiveDuelFixture } from './helpers/fixtures.js';
  *   ES.3  Revert: duel not ACTIVE or nonexistent
  *   ES.4  Revert: duel already resolved (second call)
  *   ES.5  Race: VRF callback first → external seed reverts
- *   ES.6  Race: external seed first → VRF callback is LateVrfCallback
+ *   ES.6  Race: external seed first → VRF callback is a silent no-op
  *   ES.7  Regression: existing VRF flow still works
+ *   ES.8  Mapping cleanup: after fulfillExternalSeed, late VRF callback
+ *         does not revert or double-resolve (verifies vrfRequestToDuelId cleanup)
  */
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -138,12 +136,8 @@ describe('External Seed Fallback', () => {
     it('ES.4 — second fulfillExternalSeed on same duel → ExternalSeedAlreadyResolved, state unchanged', async () => {
       const { vault, operator, player1 } = await withActiveDuelFixture();
 
-      // First call — should succeed (stub will revert, but this is RED phase)
-      try {
-        await vault.write.fulfillExternalSeed([1n, 100n], { account: operator.account });
-      } catch {
-        // Expected in RED phase — stub reverts
-      }
+      // First call — resolves the duel
+      await vault.write.fulfillExternalSeed([1n, 100n], { account: operator.account });
 
       const p1BalBefore = await vault.read.balances([player1.account.address]);
 
@@ -199,24 +193,28 @@ describe('External Seed Fallback', () => {
   // ─── ES.6: Race — external first ──────────────────────────────────────
 
   describe('race: external first', () => {
-    it('ES.6 — fulfillExternalSeed resolves first → subsequent VRF callback is LateVrfCallback', async () => {
+    it('ES.6 — fulfillExternalSeed resolves first → late VRF callback is a silent no-op', async () => {
       const { vault, vrfCoordinator, operator, publicClient } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
       const reqHash = duel[D.vrfRequestHash];
 
-      // External seed resolves first (stub will revert in RED, but this describes desired behavior)
-      try {
-        await vault.write.fulfillExternalSeed([1n, 777n], { account: operator.account });
-      } catch {
-        // Expected in RED phase
-      }
+      // External seed resolves first — mapping is cleaned by fulfillExternalSeed
+      const extHash = await vault.write.fulfillExternalSeed([1n, 777n], {
+        account: operator.account,
+      });
+      await publicClient.waitForTransactionReceipt({ hash: extHash });
+      const duelAfterExt = await vault.read.duels([1n]);
+      assert.equal(duelAfterExt[D.status], DuelStatus.RESOLVED, 'external seed should resolve');
 
-      // VRF callback arrives late — should be a no-op (LateVrfCallback event, status unchanged)
+      // VRF callback arrives late — mapping was cleaned (reqHash→0), so
+      // _fulfillRandomSeed looks up duelId=0, sees status != ACTIVE, duelId==0
+      // → returns without emitting LateVrfCallback. Transaction must not revert.
       const hash = await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 777n]);
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      assert.equal(receipt.status, 'success', 'late VRF callback must not revert');
 
-      // Check for LateVrfCallback event
+      // No LateVrfCallback event (duelId==0 path skips emit)
       const lateEvent = receipt.logs
         .map((log) => {
           try {
@@ -226,7 +224,15 @@ describe('External Seed Fallback', () => {
           }
         })
         .find((e) => e?.eventName === 'LateVrfCallback');
-      assert.ok(lateEvent, 'LateVrfCallback event should be emitted for late VRF callback');
+      assert.equal(lateEvent, undefined, 'no LateVrfCallback when mapping was cleaned (duelId==0 path)');
+
+      // Status still RESOLVED (not double-resolved)
+      const duelAfterLateVrf = await vault.read.duels([1n]);
+      assert.equal(
+        duelAfterLateVrf[D.status],
+        DuelStatus.RESOLVED,
+        'status must remain RESOLVED after late VRF callback',
+      );
     });
   });
 
@@ -257,6 +263,68 @@ describe('External Seed Fallback', () => {
 
       // Escrow cleared
       assert.equal(await vault.read.totalEscrow(), 0n);
+    });
+  });
+
+  // ─── ES.8: Mapping cleanup verification ───────────────────────────────
+
+  describe('mapping cleanup', () => {
+    it('ES.8 — after fulfillExternalSeed, late VRF callback does not revert or double-resolve', async () => {
+      const { vault, vrfCoordinator, operator, player1, publicClient } =
+        await withActiveDuelFixture();
+
+      const duel = await vault.read.duels([1n]);
+      const reqHash = duel[D.vrfRequestHash];
+      assert.notEqual(reqHash, '0x0000000000000000000000000000000000000000000000000000000000000000', 'chance duel should have a non-zero vrfRequestHash');
+
+      // Record player1 balance before external resolution
+      const p1Before = await vault.read.balances([player1.account.address]);
+
+      // Resolve via external seed
+      const extHash = await vault.write.fulfillExternalSeed([1n, 42n], {
+        account: operator.account,
+      });
+      await publicClient.waitForTransactionReceipt({ hash: extHash });
+
+      // Duel must be RESOLVED with correct prize
+      const duelAfterExt = await vault.read.duels([1n]);
+      assert.equal(duelAfterExt[D.status], DuelStatus.RESOLVED);
+
+      // Player1 won (seed=42 → even → player1 wins CoinFlip) and received prize
+      const p1AfterExt = await vault.read.balances([player1.account.address]);
+      assert.ok(p1AfterExt > p1Before, 'player1 should have received prize');
+
+      // Now simulate a late VRF callback with the SAME reqHash.
+      // If the mapping was cleaned, _fulfillRandomSeed looks up vrfRequestToDuelId[reqHash] → 0,
+      // sees duels[0].status != ACTIVE, duelId == 0 → early return (no delete, no event).
+      // The transaction must NOT revert.
+      const lateHash = await vrfCoordinator.write.fulfillRandomSeed([
+        vault.address,
+        reqHash,
+        999n,
+      ]);
+      const lateReceipt = await publicClient.waitForTransactionReceipt({ hash: lateHash });
+      assert.equal(lateReceipt.status, 'success', 'late VRF callback must not revert');
+
+      // No LateVrfCallback event should be emitted (duelId==0 path skips the emit)
+      const lateEvent = lateReceipt.logs
+        .map((log) => {
+          try {
+            return decodeEventLog({ abi: vault.abi, data: log.data, topics: log.topics });
+          } catch {
+            return null;
+          }
+        })
+        .find((e) => e?.eventName === 'LateVrfCallback');
+      assert.equal(lateEvent, undefined, 'no LateVrfCallback when mapping was cleaned (duelId==0 path)');
+
+      // Balance unchanged — no double-resolution
+      const p1AfterLateVrf = await vault.read.balances([player1.account.address]);
+      assert.equal(
+        p1AfterLateVrf,
+        p1AfterExt,
+        'player1 balance must not change after late VRF callback',
+      );
     });
   });
 });

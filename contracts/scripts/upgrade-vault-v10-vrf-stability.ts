@@ -53,7 +53,7 @@ const IMPL_SLOT: Hex = toHex(BigInt(keccak256(toBytes('eip1967.proxy.implementat
   size: 32,
 }) as Hex;
 
-const GAS_PRICE_FALLBACK = parseGwei('25');
+const MIN_PRIORITY_FEE = parseGwei('20'); // EIP-1559 floor per contracts/AGENTS.md
 
 const UPGRADE_ABI = [
   {
@@ -174,29 +174,23 @@ async function main() {
   console.log(`  [OK] activeDuelCount: ${activeDuelCount} (gate passed)`);
 
   // Storage layout check — run the existing storage-layout CLI tool.
+  // Fail-loud: a failing layout check means the upgrade MUST NOT proceed.
   console.log('\nRunning storage layout check...');
-  try {
-    const { execSync } = await import('node:child_process');
-    execSync('npx tsx scripts/storage-layout/cli.ts', {
-      cwd: resolve(import.meta.dirname ?? '.', '..'),
-      stdio: 'inherit',
-    });
-    console.log('  [OK] Storage layout check passed');
-  } catch {
-    console.warn('  [WARN] Storage layout check failed or not available — verify manually before production');
-  }
+  const { execSync } = await import('node:child_process');
+  execSync('npx tsx scripts/storage-layout/cli.ts', {
+    cwd: resolve(import.meta.dirname ?? '.', '..'),
+    stdio: 'inherit',
+  });
+  console.log('  [OK] Storage layout check passed');
 
-  // Gas price
-  let txGasPrice: bigint;
-  try {
-    txGasPrice = await publicClient.getGasPrice();
-  } catch (err) {
-    console.warn(
-      `[warn] getGasPrice failed (${(err as Error).message}); falling back to ${GAS_PRICE_FALLBACK} wei`,
-    );
-    txGasPrice = GAS_PRICE_FALLBACK;
-  }
-  console.log(`Tx gas price:    ${txGasPrice} wei`);
+  // EIP-1559 gas estimation — NEVER hardcode gasPrice (contracts/AGENTS.md).
+  const feeData = await publicClient.estimateFeesPerGas();
+  const maxPriorityFeePerGas =
+    feeData.maxPriorityFeePerGas > MIN_PRIORITY_FEE
+      ? feeData.maxPriorityFeePerGas
+      : MIN_PRIORITY_FEE;
+  const maxFeePerGas = feeData.maxFeePerGas;
+  console.log(`EIP-1559 gas:   maxFeePerGas=${maxFeePerGas} wei, maxPriorityFeePerGas=${maxPriorityFeePerGas} wei`);
 
   // Load compiled artifact.
   const artifactPath = resolve(
@@ -213,7 +207,11 @@ async function main() {
     bytecode: artifact.bytecode,
     args: [VRF_COORDINATOR],
   });
-  const deployHash = await walletClient.sendTransaction({ data: deployData, gasPrice: txGasPrice });
+  const deployHash = await walletClient.sendTransaction({
+    data: deployData,
+    maxFeePerGas,
+    maxPriorityFeePerGas,
+  });
   console.log(`Deploy tx: ${deployHash}`);
   const deployReceipt = await publicClient.waitForTransactionReceipt({ hash: deployHash });
   if (deployReceipt.status !== 'success') throw new Error(`Deploy reverted! Hash: ${deployHash}`);
@@ -232,7 +230,8 @@ async function main() {
       abi: UPGRADE_ABI,
       functionName: 'upgradeToAndCall',
       args: [newImplAddress, '0x'],
-      gasPrice: txGasPrice,
+      maxFeePerGas,
+      maxPriorityFeePerGas,
     });
     console.log(`Upgrade tx: ${upgradeHash}`);
     const upgradeReceipt = await publicClient.waitForTransactionReceipt({ hash: upgradeHash });

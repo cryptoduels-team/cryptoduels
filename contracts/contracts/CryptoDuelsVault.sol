@@ -290,9 +290,13 @@ contract CryptoDuelsVault is
 
     // ─── External Seed Fallback ──────────────────────────────────────────
     /// @notice Fallback VRF resolution with an externally-provided seed (e.g. mainnet coordinator).
+    /// @dev Cleans vrfRequestToDuelId before resolution so a late VRF callback is a no-op
+    ///      (LateVrfCallback event, no double-resolve). Guard covers skill games (reqHash == 0).
     function fulfillExternalSeed(uint256 duelId, uint256 seed) external onlyRole(OPERATOR_ROLE) nonReentrant {
         Duel storage duel = duels[duelId];
         if (duel.status == DuelStatus.ACTIVE) {
+            bytes32 reqHash = duel.vrfRequestHash;
+            if (reqHash != bytes32(0)) delete vrfRequestToDuelId[reqHash];
             _resolveDuelWithSeed(duelId, seed);
             emit ExternalSeedFulfilled(duelId, seed, msg.sender);
         } else if (duel.status == DuelStatus.NONE) {

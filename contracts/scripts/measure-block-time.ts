@@ -71,6 +71,8 @@ async function main() {
     `reaperEmergencyTimeoutBlocks (${REAPER_EMERGENCY_TIMEOUT_BLOCKS}) × avg (${avgBlockTime.toFixed(2)}s) = ${(emergencyTimeoutWallClock / 60).toFixed(1)} min`,
   );
 
+  let hasError = false;
+
   // VRF timeout: expected 2-3 min (120-180s)
   if (vrfTimeoutWallClock >= 120 && vrfTimeoutWallClock <= 180) {
     console.log(`  [OK] VRF timeout wall-clock: ${vrfTimeoutWallClock.toFixed(1)}s (within 2-3 min range)`);
@@ -82,6 +84,7 @@ async function main() {
     console.error(
       `  [ERROR] VRF timeout wall-clock: ${vrfTimeoutWallClock.toFixed(1)}s (far outside sane range — adjust reaperVrfTimeoutBlocks)`,
     );
+    hasError = true;
   }
 
   // Emergency timeout: expected 10+ min (600s+)
@@ -93,6 +96,10 @@ async function main() {
     console.warn(
       `  [WARN] Emergency timeout wall-clock: ${(emergencyTimeoutWallClock / 60).toFixed(1)} min (< 10 min — consider increasing reaperEmergencyTimeoutBlocks)`,
     );
+  }
+
+  if (hasError) {
+    process.exit(1);
   }
 }
 
