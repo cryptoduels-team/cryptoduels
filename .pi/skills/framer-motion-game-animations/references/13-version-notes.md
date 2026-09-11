@@ -1,0 +1,105 @@
+# framer-motion-game-animations — reference material
+
+## 13. Version Notes
+
+**Latest**: **v13.2.0** (Sep 2026). CryptoDuels: `motion@^13.2.0` (13.2.0 is a feature release with no breaking changes for JS/React users).
+**No breaking changes for CSS-in-JS-free projects** — only one targeted breaking change in 13.0 (removes `@emotion/is-prop-valid` optional dep). CryptoDuels uses Tailwind v4 → unaffected.
+Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [React Upgrade Guide](https://motion.dev/docs/react-upgrade-guide), [Changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md), [React API Docs](https://motion.dev/docs/react-motion-component)
+
+### Motion 13.2 — addEffect, Spring Perf (NEW)
+- **`animate.addEffect()`** (13.2.0) — Register effects that let `animate` drive non-DOM subjects alongside DOM elements. Useful for canvas/WebGL game renders driven from motion timelines (e.g., syncing a Three.js coin with a motion spring). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1320)
+- **`createEffect` options** (13.2.0) — `test`, `read`, `step` options; exposes motion values via `effect.get()`. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1320)
+- **Spring performance improvement** (13.2.0) — Faster spring computations. Direct benefit for dice roll, coin flip, and all spring-based game animations on mobile. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1320)
+- **`threeEffect`** (`motion/three`) and **`vgpuEffect`** (`motion/vgpu`) — Three.js and vgpu integration effects. Not relevant for CryptoDuels (no Three.js/vgpu usage). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1320)
+
+### Motion 13.1.1 — Bug Fixes (NEW)
+- **`window` access guard** (13.1.1) — Guard animation `window` access in non-browser runtimes (edge/SSR). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1311)
+- **`AnimatePresence` React 19 strict mode** (13.1.1) — Improved compat with React 19 strict mode double-mount. Directly relevant for CryptoDuels (React 19.2.8). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1311)
+
+### Motion 13.1 — Reorder Features (NEW)
+- **Multidimensional Reorder** (13.1.0) — Reorder works in both axes simultaneously.
+- **Automatic axis detection** (13.1.0) — Reorder detects axis from content.
+- **RTL support** (13.1.0) — Reorder works with right-to-left text direction (casino table Spanish). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1310)
+
+### Motion 13.0 — Breaking Change, SVG Fix
+- **`@emotion/is-prop-valid` removed** (13.0.0) — CSS-in-JS filtered props no longer auto-filtered. For Styled Components/Emotion: `<MotionConfig isValidProp={isPropValid}>`. **CryptoDuels unaffected** (uses Tailwind v4, not CSS-in-JS). Source: [React upgrade guide](https://motion.dev/docs/react-upgrade-guide#130)
+- **SVG hardware-accelerated final style fix** (13.0.0) — SVG elements now correctly apply final style on animation complete. Previously fixed in 12.43.0 but could leave stale styles.
+- **`AnimatePresence` propagate fix** (13.0.0) — Nodes with `propagate` and no `motion` children now correctly marked safe to remove.
+
+### Motion 12.43 — Hardware Accel, AnimatePresence Fix
+- **`backgroundColor` hardware acceleration** (12.43.0) — Compositor-only in supported browsers. Game UI colors (winner glow, loser shake) now GPU-accelerated. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
+- **SVG elements hardware acceleration** (12.43.0) — SVG transforms now GPU-accelerated. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
+- **`AnimatePresence` de-interleave** (12.43.0) — Exiting children no longer interleave with entering children, preventing reorder/remount. Critical for VRF suspense→result transitions. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
+- **Custom `motion` component ref validation** (12.43.0) — Throws error on incorrect `ref` type. Use `motion.create()` for custom components. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12430)
+
+### Motion 12.42 — RSC, Layout, Gestures
+- **`motion/react-client`** (12.42.0+) — RSC entrypoint: `import * as motion from 'motion/react-client'` for Server Components. Tree-shakes client-only code. Source: [motion/react-client docs](https://motion.dev/docs/react-motion-component#server-side-rendering)
+- **`layout="position"`** — Resize elements without triggering child re-layout animations. Prevents distortion during aspect-ratio changes. Source: [layout="position" docs](https://motion.dev/docs/react-layout-animations#fixing-child-distortion-during-layout-animations)
+- **`propagate={{ tap: false }}`** — Prevent gesture inheritance on child motion elements. Source: [propagate docs](https://motion.dev/docs/react-motion-component#propagate)
+- **`onUpdate` callback** — Fired every animation frame during transition. Use for progress bars, debug overlays, VRF suspense sync. Source: [onUpdate docs](https://motion.dev/docs/react-motion-component#onupdate)
+- **`animateView()` layer grouping** (12.42.0) — Layers auto-group by DOM hierarchy. `.group(false)` opt-out. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12420)
+- **`animateView()` `.group(false)`** (12.42.0) — Opt-out of DOM-hierarchy auto-grouping when manual layer control needed.
+
+### Motion 12.41 — animateView Main Library
+- **`animateView()` core** (12.41.0) — Moved from Motion+ alpha to main library. Full View Transition API wrapper. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12410)
+- **`animateView` APIs** `.add()` / `.new()` / `.old()` / `.layout()` / `.class()` / `.group(false)` / `.crop(false)` / `.enter()` / `.exit()` — granular control over new/old layer animations, group cropping, border-radius animation, CSS class hooks. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12410)
+- **Next.js Windows OOM fix** (12.41.0) — Fix Windows Out-Of-Memory when importing via `motion` package.
+
+### Motion 12.39–12.40
+- **`repeatType` / `repeatDelay`** in sequences (12.39.0) — `"loop"`, `"mirror"`, `"reverse"`
+- **`skipAnimations`** on `MotionConfig` (12.30.0) — globally disable animations
+- **`LazyMotion` context sharing** (12.39.0) — `<m.div>` picks up features from main entry
+- **`path` / `arc()`** in transition (12.40.0) — custom arc motion
+- **`AnimatePresence` fixes** (12.39.0) — object-form `initial`, `mode="wait"` stuck fix, `mode` changeable at runtime, prevent stuck exit animations when children interrupt (12.41.0)
+- **`dragSnapToOrigin` React 19 fix** (12.39.0)
+- **`useAnimate` respects `skipAnimations`** (12.39.0)
+
+### Motion 12.36–12.38
+- **Modern color animations**: `oklch`, `oklab`, `lch`, `color-mix`, `light-dark()` animate directly
+- **`skipInitialAnimation`** on `useSpring` — prevents spring firing on mount (12.36.0)
+- **`layout="x"` / `layout="y"`** — single-axis transitions (12.36.0)
+- **`ViewTimeline` support** in `scroll` / `useScroll` (12.35.0)
+- **`layoutAnchor`** prop (12.38.0) — custom anchor on relative projection boxes
+- **React 19 strict mode**: `AnimatePresence` double-mount fixed
+
+### Motion 12.32–12.35 (NEW)
+- **`transition.inherit`** (12.32.0) — When `true`, inherit transition values from less-specific transitions. Useful for layering MotionConfig defaults with specific overrides. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12320)
+- **`bi-directional callbacks`** in animation sequences (12.31.0) — `animate()` sequences can call back in both directions.
+
+### Motion 12.29–12.31 (NEW)
+- **`motion.create()`** types fix (12.29.0) — Proper TypeScript types for custom component wrapping. React 19 `ref` as prop pattern. Source: [motion.create docs](https://motion.dev/docs/react-motion-component#custom-components)
+- **`correctParentTransform`** / **`transformViewBoxPoint`** (12.29.0) — MotionConfig helpers for `transformPagePoint`: correct CSS parent `transform` scale/rotate/skew, and SVG `viewBox` mismatch. Source: [MotionConfig docs — transformPagePoint](https://motion.dev/docs/react-motion-config#transformpagepoint)
+- **`useDragControls`** `.stop()` / `.cancel()` (12.23.0) — Programmatic drag control lifecycle. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#12230)
+
+### Motion 12.3–12.2 (NEW)
+- **`usePresenceData`** (12.3.0) — Access `AnimatePresence` `custom` prop in children. Essential for passing game result direction to exit animations. Source: [AnimatePresence docs — access presence data](https://motion.dev/docs/react-animate-presence#access-presence-data)
+
+### Motion 12.22 — Stagger API Change
+- **`stagger()` with `from` / `ease` options** replaces deprecated `staggerChildren` and `staggerDirection` (12.22.0). Usage: `delayChildren: stagger(0.1, { from: 'last' })`. Source: [transition docs — delayChildren](https://motion.dev/docs/react-transitions#delaychildren)
+
+### Motion < 12.3 (NEW)
+- **`spring(visualDuration, bounce)`** shorthand syntax (11.12.0) — Easier spring config without memorizing stiffness/damping/mass. Source: [transition docs — visualDuration](https://motion.dev/docs/react-transitions#visualduration)
+- **`MotionConfig.nonce`** — CSP nonce support for style blocks generated by Motion. Source: [MotionConfig docs — nonce](https://motion.dev/docs/react-motion-config#nonce)
+- **AnimatePresence `anchorY`** (12.27.4) — Vertically position popped children in `popLayout` mode.
+- **AnimatePresence `propagate`** (11.17.0) — Parent exit animations propagate to nested children.
+
+## 14. GSAP Boundary Rules
+
+**Rule 77**: GSAP ONLY for landing page (`app/(landing)/`). NEVER in domain folders.
+**Rule 78**: GSAP and Framer Motion NEVER in the same component tree.
+
+| Zone | Library |
+|------|---------|
+| `app/(landing)/` | GSAP |
+| `games/`, `duels/`, `lobby/` | Framer Motion |
+| Shared UI | CSS |
+
+## 15. Reference Map
+
+| Resource | Path | When |
+|----------|------|------|
+| Full game animation components | `references/game-sequences.md` | Copy/adapt CoinFlip, Dice, HigherLower |
+| `useGameAnimation` hook | `references/game-sequences.md` § 4 | Reusable suspense→result→feedback |
+| Page Visibility + Color-blind + Frame Budget | `references/animation-advanced.md` | Advanced topics |
+| CSS animations | `tailwind-v4-shadcn` skill | Buttons, cards, toasts |
+| Game plugin system | `frontend-web3` skill | GamePlugin integration |
