@@ -16,6 +16,7 @@
  * @module effect-circuit-breaker
  */
 import { Data, Effect, Ref } from 'effect';
+import { logger } from '../logger.js';
 
 // ── Types ─────────────────────────────────────────────────────────────
 
@@ -68,6 +69,17 @@ export interface EffectCircuitBreaker {
   readonly state: Effect.Effect<EffectCircuitState>;
 }
 
+// ── A16: Structured logging for transitions ────────────────────────────
+
+function logTransition(
+  name: string,
+  from: EffectCircuitState,
+  to: EffectCircuitState,
+  failureCount: number,
+): void {
+  logger.info('circuit:transition', { name, from, to, failureCount });
+}
+
 /**
  * Create a new Effect-based circuit breaker.
  *
@@ -92,6 +104,7 @@ export function makeCircuitBreaker(config: CircuitBreakerConfig): EffectCircuitB
     Effect.runSync(
       Ref.update(ref, (s) => {
         if (s.state === 'half-open') {
+          logTransition(config.name, 'half-open', 'closed', 0);
           return {
             state: 'closed' as EffectCircuitState,
             failureCount: 0,
@@ -109,6 +122,7 @@ export function makeCircuitBreaker(config: CircuitBreakerConfig): EffectCircuitB
       Ref.update(ref, (s) => {
         const afterTransition = autoTransition(s);
         if (afterTransition.state === 'half-open') {
+          logTransition(config.name, 'half-open', 'open', 0);
           return {
             state: 'open' as EffectCircuitState,
             failureCount: 0,
@@ -118,6 +132,7 @@ export function makeCircuitBreaker(config: CircuitBreakerConfig): EffectCircuitB
         }
         const newFailures = afterTransition.failureCount + 1;
         if (afterTransition.state === 'closed' && newFailures >= config.threshold) {
+          logTransition(config.name, 'closed', 'open', newFailures);
           return {
             state: 'open' as EffectCircuitState,
             failureCount: 0,
@@ -144,20 +159,24 @@ export function makeCircuitBreaker(config: CircuitBreakerConfig): EffectCircuitB
         );
       }
 
-      if (afterTransition.state === 'half-open' && afterTransition.probeCount >= halfOpenMax) {
-        return yield* Effect.fail(
-          new CircuitOpenFailure({
-            name: config.name,
-            message: `circuit ${config.name} half-open probe limit (${halfOpenMax}) reached`,
-          }),
-        );
-      }
-
+      // A13: Atomic check-and-increment via Ref.modify eliminates TOCTOU race
+      // where two fibers in HALF_OPEN both read probeCount < halfOpenMax
+      // before either increments it.
       if (afterTransition.state === 'half-open') {
-        yield* Ref.update(ref, (s) => ({
-          ...autoTransition(s),
-          probeCount: autoTransition(s).probeCount + 1,
-        }));
+        const allowed = yield* Ref.modify(ref, (s) => {
+          const t = autoTransition(s);
+          if (t.state !== 'half-open') return [false, t] as const;
+          if (t.probeCount >= halfOpenMax) return [false, t] as const;
+          return [true, { ...t, probeCount: t.probeCount + 1 }] as const;
+        });
+        if (!allowed) {
+          return yield* Effect.fail(
+            new CircuitOpenFailure({
+              name: config.name,
+              message: `circuit ${config.name} half-open probe limit (${halfOpenMax}) reached`,
+            }),
+          );
+        }
       }
 
       const result = yield* effect.pipe(

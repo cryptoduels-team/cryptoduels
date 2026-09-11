@@ -128,6 +128,7 @@ export async function materializeDuelFromReceipt(
           baseDelayMs: 200,
           maxDelayMs: 1500,
           shouldRetry: receiptRetryShouldRetry,
+          action: 'saga:onReceiptSuccess',
         },
       ),
     );
@@ -169,72 +170,43 @@ export async function materializeDuelFromReceipt(
     );
   } catch (err) {
     if (parsedDuel) {
-      // The DuelCreated event decoded but registration/notification failed
-      // (e.g. Redis down). Deliver match:found directly — the players must
-      // not stare at "No se pudo emparejar" while their duel is live. A
-      // duplicate (handleDuelCreated already notified before failing) is
-      // benign: the client reducer sets the same duelId idempotently. The
-      // EventProcessor still registers the duel state later (idempotency
-      // guard prevents double-registration).
-      try {
-        const correlationId = crypto.randomUUID();
-        const notifyFailures: string[] = [];
-        for (const [player, opponent] of [
-          [parsedDuel.player1, parsedDuel.player2],
-          [parsedDuel.player2, parsedDuel.player1],
-        ] as const) {
-          // Per-player wrap: one player's WS failure must not skip the
-          // other's delivery (same defense-in-depth as clearDuelWithRetry).
-          try {
-            deps.sessions.notifyPlayer(player, {
-              type: 'match:found',
-              correlationId,
-              payload: {
-                duelId: parsedDuel.duelId.toString(),
-                opponent,
-                gameType: parsedDuel.gameType,
-                entryAmount: parsedDuel.entryAmount.toString(),
-              },
-            });
-          } catch (notifyErr) {
-            notifyFailures.push(
-              `${player}: ${notifyErr instanceof Error ? notifyErr.message : String(notifyErr)}`,
-            );
-          }
-        }
-        if (notifyFailures.length > 0) {
-          // Stryker disable next-line CallExpression: log line; removal alters no behavior
-          logger.error('saga:onReceiptSuccess_fallback_failed', {
-            txHash,
+      // A32: notifyPlayer returns boolean (never throws) — use return value.
+      // Fallback: deliver match:found directly when handleDuelCreated fails.
+      const correlationId = crypto.randomUUID();
+      const notifyFailures: string[] = [];
+      for (const [player, opponent] of [
+        [parsedDuel.player1, parsedDuel.player2],
+        [parsedDuel.player2, parsedDuel.player1],
+      ] as const) {
+        const sent = deps.sessions.notifyPlayer(player, {
+          type: 'match:found',
+          correlationId,
+          payload: {
             duelId: parsedDuel.duelId.toString(),
-            error: err instanceof Error ? err.message : String(err),
-            notifyFailures,
-            note: 'match:found fallback partially failed — EventProcessor remains the only recovery',
-          });
-        } else {
-          // Stryker disable next-line CallExpression: log line; removal alters no behavior
-          logger.warn('saga:onReceiptSuccess_fallback_delivered', {
-            txHash,
-            duelId: parsedDuel.duelId.toString(),
-            error: err instanceof Error ? err.message : String(err),
-            note: 'handleDuelCreated failed — match:found delivered directly; EventProcessor registers the duel later',
-          });
-        }
-      } catch (fallbackErr) {
-        // Stryker disable next-line CallExpression: log line; removal alters no behavior
+            opponent,
+            gameType: parsedDuel.gameType,
+            entryAmount: parsedDuel.entryAmount.toString(),
+          },
+        });
+        if (!sent) notifyFailures.push(player);
+      }
+      if (notifyFailures.length > 0) {
         logger.error('saga:onReceiptSuccess_fallback_failed', {
           txHash,
           duelId: parsedDuel.duelId.toString(),
           error: err instanceof Error ? err.message : String(err),
-          notifyError: fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr),
-          note: 'match:found fallback also failed — EventProcessor remains the only recovery',
+          notifyFailures,
+          note: 'match:found fallback partially failed — EventProcessor remains the only recovery',
+        });
+      } else {
+        logger.warn('saga:onReceiptSuccess_fallback_delivered', {
+          txHash,
+          duelId: parsedDuel.duelId.toString(),
+          error: err instanceof Error ? err.message : String(err),
+          note: 'handleDuelCreated failed — match:found delivered directly; EventProcessor registers the duel later',
         });
       }
     } else {
-      // Loud failure with an unknown duelId — never fabricate an empty
-      // duelId message. EventProcessor remains authoritative; the frontend
-      // may hit its search timeout for this edge.
-      // Stryker disable next-line CallExpression: log-only — removal alters no behavior
       logger.error('saga:onReceiptSuccess_failed', {
         txHash,
         error: err instanceof Error ? err.message : String(err),

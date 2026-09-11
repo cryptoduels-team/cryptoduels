@@ -204,12 +204,14 @@ export function checkListenerCB(
 ): Effect.Effect<void, ListenerCircuitOpenError> {
   autoTransitionHalfOpen(ref);
   const state = Effect.runSync(Ref.get(ref));
+  const opts = cbOptionsMap.get(ref);
+  const halfOpenMax = opts?.halfOpenMax ?? DEFAULT_CB_HALF_OPEN_MAX;
   if (state.state === 'OPEN') {
     return Effect.fail(
       new ListenerCircuitOpenError({ operation: 'checkListenerCB', failures: state.failureCount }),
     );
   }
-  if (state.state === 'HALF_OPEN' && state.failureCount >= 1) {
+  if (state.state === 'HALF_OPEN' && state.failureCount >= halfOpenMax) {
     return Effect.fail(
       new ListenerCircuitOpenError({ operation: 'checkListenerCB', failures: state.failureCount }),
     );

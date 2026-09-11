@@ -78,7 +78,10 @@ export class NonceQueue {
       logger.info('nonce:synced', { nonce: this.currentNonce, operator: this.operatorAddress });
     } else {
       const cause = Cause.squash(result.cause);
-      logger.error('nonce:sync_retry_failed', { error: String(cause) });
+      logger.error('nonce:sync_retry_failed', {
+        error: String(cause),
+        operator: this.operatorAddress,
+      });
       throw new Error('nonce:sync_failed after retries');
     }
   }

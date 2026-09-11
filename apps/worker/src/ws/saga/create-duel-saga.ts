@@ -186,7 +186,7 @@ export interface SagaDeps {
   readonly matchmaking: IMatchmakingQueue;
   readonly sessions: {
     notifyPlayers(addresses: `0x${string}`[], msg: Record<string, unknown>): void;
-    notifyPlayer?(address: `0x${string}`, msg: Record<string, unknown>): boolean;
+    notifyPlayer(address: `0x${string}`, msg: Record<string, unknown>): boolean;
   };
   readonly receiptCheck?: (txHash: string) => Promise<{ status: 'success' | 'failure' } | null>;
   readonly onReceiptSuccess?: (txHash: string) => Promise<void>;

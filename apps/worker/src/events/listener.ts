@@ -22,6 +22,8 @@ import {
   getCheckpoint,
   getListenerCBState,
   makeCheckpointRef,
+  recordListenerFailure,
+  recordListenerSuccess,
   resilientResubscribe,
   SWEEP_TIMEOUT_MS,
   withTimeout,
@@ -125,10 +127,7 @@ export class EventListener {
     const tick = async (): Promise<void> => {
       try {
         // Fail-fast if circuit breaker is OPEN — skip this tick entirely.
-        const cbCheck = Effect.runPromiseExit(
-          checkListenerCB(this.cbRef) as Effect.Effect<void, never>,
-        );
-        if ((await cbCheck)._tag === 'Failure') return;
+        if (Effect.runSyncExit(checkListenerCB(this.cbRef))._tag === 'Failure') return;
 
         const latestBlock = await getBlockNumberSafe(this.httpClient);
         if (latestBlock > this.lastProcessedBlock) {
@@ -151,7 +150,9 @@ export class EventListener {
             this.tryReconnectWs();
           }
         }
+        recordListenerSuccess(this.cbRef);
       } catch (err) {
+        recordListenerFailure(this.cbRef);
         logger.error('events:polling_error', {
           error: err instanceof Error ? err.message : String(err),
         });
@@ -367,10 +368,11 @@ export class EventListener {
     return this.__getLogsCallCount;
   }
 
-  /** Reset RPC error counter (for BDD per-scenario isolation). */
+  /** Reset RPC error counters (for BDD per-scenario isolation). */
   // Stryker disable next-line BlockStatement: counter is BDD-only bookkeeping, never read by production paths
-  resetRPCErrors(): void {
+  resetRPCState(): void {
     this.__getLogsCallCount = 0;
+    this.__rpcErrorCountdown = 0;
   }
 
   /** Set the RPC error behavior for BDD testing. */

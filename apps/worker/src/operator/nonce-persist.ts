@@ -24,7 +24,7 @@ export interface InflightEntry {
  * Serialize an in-flight entry to JSON string.
  * BigInt → string per AGENTS.md rule.
  */
-function serializeEntry(_nonce: number, entry: InflightEntry): string {
+function serializeEntry(entry: InflightEntry): string {
   return JSON.stringify({
     hash: entry.hash,
     to: entry.to,
@@ -60,7 +60,7 @@ export async function persistInflight(
   entry: InflightEntry,
 ): Promise<void> {
   const key = `${KEY_PREFIX}${nonce}`;
-  await redis.set(key, serializeEntry(nonce, entry), 'EX', TTL_SECONDS);
+  await redis.set(key, serializeEntry(entry), 'EX', TTL_SECONDS);
 }
 
 /**

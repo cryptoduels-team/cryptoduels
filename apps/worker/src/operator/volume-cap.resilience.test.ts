@@ -117,9 +117,10 @@ describe('E2 — eval script is atomic (contains INCR + EXPIRE)', () => {
     // Simulate Redis connection loss during eval — nothing is written
     evalSpy.mockRejectedValue(new Error('ECONNRESET'));
 
-    // GREEN: eval failure falls back to in-memory, operation succeeds
+    // A4: eval failure → reject with DEGRADED reason (fail-closed)
     const result = await cap.checkAndIncrement();
-    expect(result).toHaveProperty('allowed', true);
+    expect(result).toHaveProperty('allowed', false);
+    expect(result).toHaveProperty('reason', 'DEGRADED');
 
     // With atomic Lua: if eval fails, neither INCR nor EXPIRE ran.
     // The key must not exist (ttl returns -2 for missing keys).
@@ -129,14 +130,13 @@ describe('E2 — eval script is atomic (contains INCR + EXPIRE)', () => {
 });
 
 // ═══════════════════════════════════════════════════════════════════
-// E3. In-memory fallback when REDIS_URL missing (regression #4193)
+// E3. Fail-closed when Redis is unavailable (ADR 0008: consistency > availability)
 // ═══════════════════════════════════════════════════════════════════
 
-describe('E3 — in-memory fallback regression', () => {
-  it('VolumeCap works without Redis connection', async () => {
+describe('E3 — fail-closed on Redis failure', () => {
+  it('VolumeCap rejects transactions when Redis is unavailable', async () => {
     // Regression test for bug #4193.
-    // VolumeCap gracefully degrades to in-memory counting
-    // when REDIS_URL is not available.
+    // VolumeCap rejects transactions when Redis is unavailable (fail-closed, ADR 0008).
 
     const inMemoryRedis = {
       incr: vi.fn().mockRejectedValue(new Error('ECONNREFUSED')),
@@ -147,8 +147,9 @@ describe('E3 — in-memory fallback regression', () => {
 
     const fallbackCap = new VolumeCap(inMemoryRedis);
 
-    // GREEN: checkAndIncrement handles Redis failure gracefully via in-memory fallback
+    // A4: Redis failure → reject with DEGRADED reason
     const result = await fallbackCap.checkAndIncrement();
-    expect(result).toHaveProperty('allowed', true);
+    expect(result).toHaveProperty('allowed', false);
+    expect(result).toHaveProperty('reason', 'DEGRADED');
   });
 });

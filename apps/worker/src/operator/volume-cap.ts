@@ -8,6 +8,10 @@
  *   queue item → checkAndIncrement() → estimateGas → nonce → send
  *                        │
  *                        └── false → reject + alert
+ *
+ * Fail-closed: when Redis is unavailable, transactions are REJECTED
+ * (not permitted via in-memory fallback). Consistent with ADR 0008
+ * "Availability sacrificed for consistency" for fund-safety controls.
  */
 
 import type { Redis } from 'ioredis';
@@ -33,10 +37,6 @@ export interface VolumeCapConfig {
 export class VolumeCap {
   private readonly maxPerHour: number;
   private readonly warningPct: number;
-  private memoryFallback: Map<
-    string,
-    { count: number; timer: ReturnType<typeof setTimeout> | null }
-  > | null = null;
 
   constructor(
     private readonly redis: Redis,
@@ -49,11 +49,14 @@ export class VolumeCap {
   /**
    * Check if a createDuel transaction is allowed and increment the counter.
    * Returns { allowed: true, count } or { allowed: false, count, reason }.
+   *
+   * Fail-closed: Redis failure → reject with DEGRADED reason (funds at risk).
    */
   async checkAndIncrement(): Promise<
     | { allowed: true; count: number }
     | { allowed: true; count: number; reason: 'WARNING' }
     | { allowed: false; count: number; reason: 'CAP_EXCEEDED' }
+    | { allowed: false; count: number; reason: 'DEGRADED' }
   > {
     let count: number;
 
@@ -65,9 +68,10 @@ export class VolumeCap {
         withJitter(TTL_SECONDS),
       )) as number;
     } catch (err) {
-      // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
-      logger.warn('volume_cap:redis_eval_failed', { error: String(err) });
-      count = this.incrementMemoryFallback();
+      // Fail-closed: Redis down = volume cap unavailable = reject transaction.
+      // ADR 0008: consistency over availability when funds are at risk.
+      logger.error('volume_cap:redis_eval_failed', { error: String(err) });
+      return { allowed: false, count: 0, reason: 'DEGRADED' };
     }
 
     if (count > this.maxPerHour) {
@@ -82,22 +86,6 @@ export class VolumeCap {
     }
 
     return { allowed: true, count };
-  }
-
-  private incrementMemoryFallback(): number {
-    if (!this.memoryFallback) {
-      this.memoryFallback = new Map();
-    }
-    const entry = this.memoryFallback.get(COUNTER_KEY);
-    if (entry) {
-      entry.count++;
-      return entry.count;
-    }
-    const timer = setTimeout(() => {
-      this.memoryFallback?.delete(COUNTER_KEY);
-    }, TTL_SECONDS * 1000);
-    this.memoryFallback.set(COUNTER_KEY, { count: 1, timer });
-    return 1;
   }
 
   /** Get current count without incrementing. */

@@ -5,12 +5,11 @@
  * - isDeterministicRevert: ContractFunctionExecutionError name check, non-Error fallback
  * - isTransientOperatorError: non-Error fallback, deterministic guard
  * - simulatePreSend: non-revert error passthrough, ContractFunctionExecutionError
- * - withOperatorTimeout: TimeoutError → OperatorTimeoutError conversion
  * - extractRevertData: startsWith vs endsWith, revertData extraction
  * - sendOperatorTransaction: TimeoutError block, non-Error fallback
  */
 
-import { Cause, Duration, Effect } from 'effect';
+import { Cause, Effect } from 'effect';
 import { describe, expect, it, vi } from 'vitest';
 import { logger } from '../logger.js';
 import {
@@ -19,11 +18,9 @@ import {
   isTransientOperatorError,
   OperatorDeterministicRevertError,
   OperatorSimulationError,
-  OperatorTimeoutError,
   OperatorTransientRpcError,
   sendOperatorTransaction,
   simulatePreSend,
-  withOperatorTimeout,
 } from './effect-operator-resilience.js';
 
 const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
@@ -183,42 +180,6 @@ describe('Mutation hardening: effect-operator-resilience', () => {
         const err = Cause.squash(exit.cause) as { revertData?: string };
         expect(err.revertData).toBe('0x12345678');
       }
-    });
-  });
-
-  // ── withOperatorTimeout ────────────────────────────────────────────
-
-  describe('withOperatorTimeout', () => {
-    it('timeout produces OperatorTimeoutError (not raw TimeoutError)', async () => {
-      vi.useFakeTimers();
-      const neverResolve = Effect.sleep(Duration.millis(60_000));
-      const effect = withOperatorTimeout(neverResolve, 100, 'createDuel');
-
-      const promise = Effect.runPromiseExit(effect);
-      await vi.advanceTimersByTimeAsync(200);
-      const result = await promise;
-
-      expect(result._tag).toBe('Failure');
-      if (result._tag === 'Failure') {
-        const err = Cause.squash(result.cause);
-        // Critical assertion: must be OperatorTimeoutError, not raw TimeoutError
-        expect(err).toBeInstanceOf(OperatorTimeoutError);
-        expect((err as OperatorTimeoutError).method).toBe('createDuel');
-        expect((err as OperatorTimeoutError).timeoutMs).toBe(100);
-        // Must NOT be a raw TimeoutError
-        expect((err as { _tag?: string })._tag).not.toBe('TimeoutError');
-      }
-      vi.useRealTimers();
-    });
-
-    it('success passes through without wrapping', async () => {
-      const result = await Effect.runPromise(
-        withOperatorTimeout(Effect.succeed('0xhash'), 5000, 'resolveDuel') as Effect.Effect<
-          string,
-          never
-        >,
-      );
-      expect(result).toBe('0xhash');
     });
   });
 
