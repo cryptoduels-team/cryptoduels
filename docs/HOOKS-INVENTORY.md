@@ -1,7 +1,7 @@
 # Hooks Inventory
 
 > Single source of truth for every enforcement hook in this repo.
-> Last verified: 2026-09-10 (OpenCode plugin ported to Pi; git hooks reinstalled).
+> Last verified: 2026-09-11 (layer 2 rebuilt as a config-driven permission table).
 
 ## What counts as a hook
 
@@ -41,13 +41,35 @@ Markdown is exempt from the content scans (docs legitimately quote key formats).
 
 ### Layer 2 — permission table (global extension)
 
-| Rule | Action |
-|------|--------|
-| `bash`: `rm -rf`, `rm -fr`, `dd if=`, `mkfs`, `format`, `chmod 777`, `sudo`, `git commit` | ask (block in headless) |
-| `read`: `.key`/`.pem`, `.env*`, `.ssh`, `secrets/`, `.aws/credentials`, `gh hosts.yml`, `.credentials`, `Library/Keychains`, `credentials.json` | deny |
+`~/.pi/agent/extensions/permission-guard.ts`, configured by
+`~/.pi/agent/permissions.json` (`allow` / `ask` / `deny`, prefix match applied to
+each command segment, so `cd x && git commit` is inspected in parts). Editing the
+JSON is picked up by the next tool call; no restart needed.
 
-`git push`/`rebase`/`reset --hard`/force-push/`npm publish` also route through
-gentle-pi's own guardrails, so this layer does not duplicate those prompts.
+| Source | Rule | Action |
+|--------|------|--------|
+| built-in | `rm -rf`, `rm -fr`, `dd if=`, `mkfs`, `format `, `chmod 777`, `chmod 0777`, `sudo` | ask (block in headless) |
+| config `allow` | `git commit` | silent |
+| config `ask` | `git push --force`, `git push -f`, `git rebase`, `git reset --hard`, `git clean -fd`, `git clean -fdx`, `chmod -R 777`, `chown -R`, `pi remove`, `npm publish` | ask (block in headless) |
+| config `deny` | (empty by default) | block, no prompt |
+| built-in | `read`: `.key`/`.pem`, `.env*`, `.ssh`, `secrets/`, `.aws/credentials`, `gh hosts.yml`, `.credentials`, `Library/Keychains`, `credentials.json` | deny |
+
+- **No delegation.** gentle-pi ships no permission guard (verified: zero matches
+  for force-push, `reset --hard`, `clean -fd`, `npm publish`, `chmod -R`,
+  `chown -R`), so this layer owns every destructive pattern explicitly. A previous
+  revision of this document claimed those prompts were delegated to gentle-pi; the
+  claim was false, and the patterns it excluded were unguarded as a result.
+- **Session memory.** The dialog offers *Allow once* / *Always allow for this
+  session* / *Deny*; the remembered prefix suppresses repeat questions for the rest
+  of the process.
+- **Headless.** An `ask` match blocks, because no human can answer; `allow` and
+  unmatched commands still run. `git commit` used to sit in the built-in list,
+  which blocked headless commits; it is now an explicit `allow` entry.
+- **Malformed config.** Ignored with a warning while the built-in protections stay
+  active; the extra `ask` entries from the file are lost until it is fixed.
+- **Not intercepted.** A bash command that merely *references* a secret path
+  (`cat .env`) does not match the read deny-list. That parity limitation is
+  inherited from OpenCode and is unchanged.
 
 ### Layer 3 — git hooks
 
@@ -74,7 +96,7 @@ Every hook it registered has an explicit home today:
 | file-guard | **Ported** → layer 1 `findBlockedWritePath`; anchored relative-path patterns replaced by segment matching so absolute paths cannot bypass it |
 | git-conventions-guard | **Split**: push-to-main + npm/yarn → layer 1 `findBlockedCommand`; commit-message format → layer 3 `commit-msg` (commitlint) |
 | code-hygiene | **Ported as advisory** → layer 1 `findHygieneWarnings`; the hard 400-line block lives in layer 3 `pre-push` (differential, so pre-existing violators stay silent) |
-| destructive-command-guard | **Covered** by layer 2 + gentle-pi guardrails (`rm -rf`, `sudo`, force-push, `reset --hard`, `clean -fd`) |
+| destructive-command-guard | **Covered** by layer 2: the built-in ask-list (`rm -rf`, `sudo`) plus the config ask-list (force-push, `reset --hard`, `clean -fd`). Not delegated — gentle-pi ships no guard |
 | solidity-guard | **Dropped** → Aderyn (`aderyn.yml`) + Slither + `contracts/AGENTS.md` own domain patterns; a transport-level regex is the wrong layer for Solidity semantics |
 | solidity-compile-check | **Dropped** → `hardhat compile` in CI and the pre-commit Aderyn step |
 | format-on-save | **Dropped** → `biome check` (lint script + CI) |
@@ -86,7 +108,10 @@ Every hook it registered has an explicit home today:
 | shared-types-change | **Dropped (informational only)** → never blocked |
 | design-tokens | **Dropped (warn-only cosmetic)** → covered by the design skills as knowledge |
 
-The OpenCode permission layer (repo + global `opencode.json`) is layer 2 today.
+`~/.pi/agent/permissions.json` is layer 2 today.
+
+The repo's retired `opencode.json` held repo-scoped permission rules; nothing in
+this repository reads them now, and the global JSON above is the only live table.
 
 ## Known gaps
 
