@@ -1,4 +1,4 @@
-﻿# Security Architecture
+# Security Architecture
 
 > Part of CryptoDuels GGA rules — see GGA-rules.md
 

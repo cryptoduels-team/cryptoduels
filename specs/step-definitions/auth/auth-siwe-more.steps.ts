@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Auth SIWE More — additional SIWE step definitions.
  *
  * Covers the SIWE scenarios that complement auth-when/then.ts:

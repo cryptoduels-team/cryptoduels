@@ -1,4 +1,4 @@
-﻿Feature: Reconexion (C3)
+Feature: Reconexion (C3)
   Como jugador que se desconecta momentaneamente
   Quiero recuperar mi posicion en la cola al reconectar
   Para no perder mi lugar en el emparejamiento FIFO

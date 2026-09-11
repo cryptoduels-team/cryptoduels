@@ -1,4 +1,4 @@
-﻿# Frontend / Next.js Security
+# Frontend / Next.js Security
 
 > Part of CryptoDuels GGA rules — see GGA-rules.md
 

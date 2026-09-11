@@ -1,4 +1,4 @@
-﻿@bdd
+@bdd
 Feature: Health checks del sistema
 
   Como sistema de monitoring

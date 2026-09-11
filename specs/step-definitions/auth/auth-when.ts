@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Auth When steps — SIWE authentication actions (production-first).
  *
  * Cada paso llama código real de producción: NonceManager, TestableSiweVerifier,

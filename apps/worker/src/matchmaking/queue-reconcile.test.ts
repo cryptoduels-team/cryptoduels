@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Queue reconciliation tests — PR7.
  *
  * Verifies that reconcileQueues correctly:

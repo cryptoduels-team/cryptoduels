@@ -1,4 +1,4 @@
-﻿Feature: Autenticación SIWE
+Feature: Autenticación SIWE
   Como jugador
   Quiero autenticarme con mi wallet Ronin
   Para poder acceder a la plataforma

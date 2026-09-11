@@ -1,4 +1,4 @@
-﻿Feature: Reconexión después de desconexión
+Feature: Reconexión después de desconexión
   Como jugador que se desconecta del servidor
   Quiero mantener mi posición en la cola durante un periodo de gracia
   Para poder reconectarme y continuar buscando duelo sin perder mi lugar

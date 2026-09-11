@@ -1,4 +1,4 @@
-﻿Feature: Timeouts y expiración de cola
+Feature: Timeouts y expiración de cola
   Como jugador que busca duelo
   Quiero que los timeouts eliminen jugadores que esperan demasiado
   Para mantener la cola actualizada y liberar posiciones

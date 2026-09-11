@@ -1,4 +1,4 @@
-﻿@events @reorgs @listener
+@events @reorgs @listener
 Feature: Manejo de reorgs y recuperación de eventos on-chain
 
   Como operador del worker

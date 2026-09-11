@@ -1,4 +1,4 @@
-﻿# ERC-20 / USDC Approval Security
+# ERC-20 / USDC Approval Security
 
 > Part of CryptoDuels GGA rules — see GGA-rules.md
 

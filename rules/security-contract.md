@@ -1,4 +1,4 @@
-﻿# Smart Contract / On-Chain Security
+# Smart Contract / On-Chain Security
 
 > Part of CryptoDuels GGA rules — see GGA-rules.md
 

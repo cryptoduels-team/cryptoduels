@@ -1,4 +1,4 @@
-﻿Feature: Deposito USDC — errores y validaciones de vault
+Feature: Deposito USDC — errores y validaciones de vault
   Como jugador
   Quiero depositar USDC en el vault de CryptoDuels
   Para poder participar en duelos con premios

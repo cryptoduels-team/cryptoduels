@@ -1,4 +1,4 @@
-﻿@bdd
+@bdd
 Feature: Operator balance monitor
 
   Como sistema de monitoring

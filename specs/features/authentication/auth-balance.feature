@@ -1,4 +1,4 @@
-﻿Feature: Consulta de saldo
+Feature: Consulta de saldo
   Como jugador
   Quiero consultar mi saldo USDC
   Para saber cuánto puedo usar en duelos y retiros

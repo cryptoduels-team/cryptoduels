@@ -1,4 +1,4 @@
-﻿Feature: Validaciones y restricciones de cola
+Feature: Validaciones y restricciones de cola
   Como jugador que busca duelo
   Quiero que se validen mi estado y credenciales antes de unirme a la cola
   Para evitar errores y proteger la integridad del sistema

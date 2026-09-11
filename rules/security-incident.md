@@ -1,4 +1,4 @@
-﻿# Incident Response & Error Handling
+# Incident Response & Error Handling
 
 > Part of CryptoDuels GGA rules — see GGA-rules.md
 

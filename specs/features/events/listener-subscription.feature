@@ -1,4 +1,4 @@
-﻿@events @listener
+@events @listener
 Feature: Suscripcion a eventos on-chain del Vault
 
   Como operador del worker

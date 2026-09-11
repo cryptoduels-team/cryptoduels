@@ -1,4 +1,4 @@
-﻿# Cryptography & Key Management
+# Cryptography & Key Management
 
 > Part of CryptoDuels GGA rules — see GGA-rules.md
 

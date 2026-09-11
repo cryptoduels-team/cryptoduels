@@ -1,4 +1,4 @@
-﻿@bdd @auth-siwe
+@bdd @auth-siwe
 Feature: Sesiones y tokens JWT
   Como jugador
   Quiero mantener sesiones seguras tras autenticarme
