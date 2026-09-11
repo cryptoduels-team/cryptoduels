@@ -82,16 +82,32 @@ Player A                  Worker                  Contract           VRF
 | **SIWE Auth** | Autenticación EIP-4361 | [SIWE-CONSTITUTION.md](SIWE-CONSTITUTION.md) |
 | **SessionManager** | Mapa playerId → WebSocket | [WS-SERVER-CONSTITUTION.md](WS-SERVER-CONSTITUTION.md) |
 
-## Decisiones de Diseno
+## Decisiones de Diseño
 
-| Decision | Eleccion | Razon |
+| Decisión | Elección | Razón |
 |---|---|---|
 | Matchmaking | Off-chain (Redis) | Sin gas por join/leave |
 | Fondos | On-chain (Vault) | Custodia transparente, trustless |
 | Randomness | VRF Ronin | Verificable, ~$0.08 |
-| Resolucion | On-chain (GameResolver) | Determinista, auditable |
-| Comunicacion | WebSocket | Real-time para matchmaking |
+| Resolución | On-chain (GameResolver) | Determinista, auditable |
+| Comunicación | WebSocket | Real-time para matchmaking |
 | Upgrades | UUPS Proxy | Sin migrar fondos |
+
+### Índice de trade-offs
+
+Cada decisión de este proyecto paga un coste. Este índice lleva a la fila que lo declara; el detalle vive en el artefacto, no aquí.
+
+| Eje | Posición | Dónde se declara |
+|---|---|---|
+| Latencia | Se acepta latencia extra cuando compra atomicidad o corrección | `MATCHMAKING-CONSTITUTION.md` → "Redis sorted set + Lua" (~1-3 ms por op, aceptable) · `PROCESSOR-CONSTITUTION.md` → "VRF tracking via `publicClient.readContract` post-evento" (un round-trip RPC por `DuelCreated`, aceptado) |
+| Disponibilidad | Se sacrifica ante riesgo de fondos (fail-closed) | [`adr/0008-redis-fail-closed.md`](adr/0008-redis-fail-closed.md) |
+| Consistencia | Convergencia antes que exactly-once; nunca notificar antes de la confirmación on-chain | [`adr/0008-redis-fail-closed.md`](adr/0008-redis-fail-closed.md) · `PROCESSOR-CONSTITUTION.md` → "Marcar como procesado ANTES del handler" |
+| Fiabilidad | El fallo de un componente no debe bloquear el flujo completo | `VAULT-CONSTITUTION.md` → "Pull pattern para fees" · `NONCE-QUEUE-CONSTITUTION.md` → "Retry SOLO en errores nonce" |
+| Mantenibilidad | Contratos reemplazables y gates propios antes que dependencias abandonadas | `RESOLVER-CONSTITUTION.md` → "Deploy-and-replace via `vault.setGameResolver`" · `VAULT-CONSTITUTION.md` → "Storage layout gate custom (no plugin)" |
+| Simplicidad | Mecanismos simples y single-instance hasta que la carga real exija más | `NONCE-QUEUE-CONSTITUTION.md` → "In-memory queue (no Redis)" · `PROCESSOR-CONSTITUTION.md` → "`DeliveryManager`" (Kafka descartado por complejidad operacional) |
+| Coste | Se paga gas o RPC extra antes que un upgrade de contrato o un riesgo de bloqueo | `PROCESSOR-CONSTITUTION.md` → "VRF tracking via `publicClient.readContract` post-evento" · `NONCE-QUEUE-CONSTITUTION.md` → "Retry SOLO en errores nonce" · [`adr/0010-tgrep-code-search.md`](adr/0010-tgrep-code-search.md) |
+
+Once de las diecisiete constituciones cierran sus decisiones con la tabla `| Decisión | Alternativas descartadas | Por qué |`. Las seis restantes (AUTH-LOBBY-SHARED, CHESS, DUEL-GAMES, INFRA, MATCHMAKING-WS, WALLET) usan otras formas o no declaran trade-offs: ahí no hay posición escrita que indexar.
 
 ## Seguridad
 

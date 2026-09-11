@@ -195,6 +195,21 @@ Cada zona tiene su propio AGENTS.md con reglas + tabla de skills específica:
 
 Cargados nativamente por Pi (AGENTS.md anidados por zona).
 
+## Cuándo detenerse y preguntar al humano
+
+Un agente actúa sin consultar mientras el trabajo sea reversible y el alcance esté autorizado. Estas son las excepciones:
+
+| Situación | Qué se hace | Regla |
+|---|---|---|
+| Piden investigar, explicar, comparar, revisar o proponer | Solo-lectura: no se escribe hasta que se autorice el cambio | Harness (system prompt, `agent-routing`) |
+| Tarea SUSTANCIAL (4+ archivos o cross-cutting) | Grill antes de implementar: una pregunta a la vez al director | `enforce-skills` §Paso 6.5 |
+| Aparece un problema mayor que este PR en un archivo que se toca | ASK con coste estimado; si se difiere, se registra la deuda | `enforce-skills` §anti-aplazamiento |
+| `enterprise-review` aplica un AUTO-FIX-SAFE o AUTO-FIX-REVIEW | Se aplica en silencio con sanity check y audit trail en Engram: **no** interrumpe | `enterprise-review/references/auto-fix-policy.md` |
+| `enterprise-review` marca un finding ASK-CRITICAL o ASK-HIGH | Bloqueo síncrono: la decisión es del director antes de escribir | `enterprise-review/references/auto-fix-policy.md` |
+| Duda entre un hecho y una decisión | El hecho del código se averigua; la decisión de producto se pregunta | `enforce-skills` §Paso 6.5 (item 4) |
+| Secreto, path protegido o push a `main` | Denegación dura de `hooks-guard` (no pregunta) | `docs/HOOKS-INVENTORY.md` |
+| Comando destructivo (`reset --hard`, `clean -fd`, force-push) | Diálogo ASK del host: el humano concede o deniega | `docs/HOOKS-INVENTORY.md` |
+
 ## Gentle-AI (integrado)
 
 CLI global `gentle-ai` (v2.5.0) gobierna el lifecycle de review y el presupuesto de intentos SDD. Mantener al dia con `gentle-ai upgrade && gentle-ai sync`. El flujo de review nativo (`review status → start → capture-result` → cierre automatico en el ultimo capture-result; `finalize` retirado en rc.1) lo ejecuta `enterprise-review`; el presupuesto de apply/verify lo ejecuta `enforce-skills` via `sdd-attempt acquire/settle`. Delivery = política ordinaria del repo (receipts retirados en rc.1). Kill switch del usuario: `gentle-ai review mode enable|disable|status`.

@@ -3,8 +3,8 @@ name: incident-response
 description: >-
   Operational incident response for CryptoDuels production: severity
   classification, escalation, and executable playbooks stored in
-  docs/runbooks/ (operator-wallet down, VRF callback stuck, mass duel
-  cancel) plus the postmortem template. Scope: operational playbooks and
+  docs/runbooks/ (one file per failure mode) plus the postmortem template.
+  Scope: operational playbooks and
   postmortems — not Sentry/monitoring configuration (sentry,
   monitoring-observability skills own tool setup).
 trigger: "cuando ocurra un incidente en producción o escribas un postmortem"
@@ -62,6 +62,8 @@ with expected output + rollback) · Verification after fix · Escalation · Last
   block window → verify cancelDuel eligibility per contract rules (cancel is
   never paused) → refunds land exactly once (idempotency by txHash:logIndex) →
   communicate to affected players.
+- **Bot consent flip** (`docs/runbooks/bot-consent-flip.md`): flip `BOT_CONSENT_ENABLED=true` in production after the pre-flip checklist is green (Property #8 consent gate) → validate the paired-consent flow.
+- **Vercel preview build cache poisoned** (`docs/runbooks/vercel-preview-build-cache.md`): preview deploys fail during `pnpm install` (~11s builds, poisoned `pnpm .tools` stub) → flush the preview cache and rebuild. SEV3 (SEV2 if it blocks an urgent release preview); the production build cache lineage is separate.
 
 ## Postmortems
 
