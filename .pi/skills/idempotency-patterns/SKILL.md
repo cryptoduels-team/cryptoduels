@@ -493,18 +493,6 @@ CryptoDuels MVP no usa firmas off-chain de jugadores (operator hace todas las tx
 - `error-handling-patterns` — Contract errors, circuit breaker, retry
 - `state-machine-patterns` — DuelStatus transitions
 
-## CryptoDuels Cross-References
+## Material de referencia
 
-| Necesidad | Skill / Sección |
-|-----------|----------------|
-| Nonce queue serializada (operator tx) | `concurrency-patterns §17a` |
-| In-flight WS dedupe (`Set<string>` por jugador) | `concurrency-patterns §17b` |
-| VRF callback status double-check + sort anti-deadlock | `concurrency-patterns §17d` |
-| eventKey SISMEMBER en pipeline de saga | `saga-orchestration §6` |
-| Saga steps idempotentes (SETNX approve receipt) | `saga-orchestration §6` |
-| Mutex y atomic operations para nonce queue | `concurrency-patterns` |
-| Retry con backoff en tx failures | `resilience-patterns` |
-| Redis TTL, SET NX, cache invalidation | `caching-strategies` |
-| Nonce queue del operator wallet | `operator-wallet-management` |
-| Deduplicar VRF callbacks via on-chain events | `on-chain-event-listener` |
-| HTTP Idempotency-Key pattern completo | `references/stripe-pattern.md` |
+El contenido de profundidad de este documento vive en [`references/cryptoduels-cross-references.md`](references/cryptoduels-cross-references.md): CryptoDuels Cross-References.
