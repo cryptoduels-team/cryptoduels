@@ -1,14 +1,14 @@
-﻿# Logging Adapter Specification
+# Logging Adapter Specification
 
 ## Purpose
 
-F5 completes the Effect-TS integration roadmap (ADR 0009). Create an adapter (`effectLogger`) that wraps the existing `logger.ts` singleton into Effect values, then migrate the two Effect-adjacent logging call sites to use it. Plain functions only (ADR 0009 permanent constraint). No new dependencies (D6 grill decision). TDD RED already committed (d667cd4a) â€” 12 tests define the behavioral contract.
+F5 completes the Effect-TS integration roadmap (ADR 0009). Create an adapter (`effectLogger`) that wraps the existing `logger.ts` singleton into Effect values, then migrate the two Effect-adjacent logging call sites to use it. Plain functions only (ADR 0009 permanent constraint). No new dependencies (D6 grill decision). TDD RED already committed (d667cd4a) — 12 tests define the behavioral contract.
 
 ## Scope
 
-- **Modified**: `effect-logger.ts` (4 stubs â†’ `Effect.sync` implementations)
+- **Modified**: `effect-logger.ts` (4 stubs → `Effect.sync` implementations)
 - **Modified**: `effect-retry.ts` (migrate `tapError` to `effectLogWarn`, remove 3 Stryker disables)
-- **Modified**: `effect-rpc-layer.ts` (`logResilenceEnabled` â†’ `effectLogger.info`, remove 1 Stryker disable)
+- **Modified**: `effect-rpc-layer.ts` (`logResilenceEnabled` → `effectLogger.info`, remove 1 Stryker disable)
 - **Unchanged**: `effect-logger.test.ts` (12 tests, already written, not modified)
 - **Unchanged**: `logger.ts` (adapter wraps it, does not modify it)
 - **Excluded**: Non-Effect logger sites (event-bus, redis, player-mutex, checkpoint-store, redis-pubsub, wide-logger), error-classification.ts, new logging call sites, Layer/Service patterns, new dependencies
@@ -19,7 +19,7 @@ F5 completes the Effect-TS integration roadmap (ADR 0009). Create an adapter (`e
 
 Each `effectLog{Info,Warn,Error,Debug}` function SHALL execute the corresponding `logger.{info,warn,error,debug}` method with `(action, details)` when the returned Effect is run via `Effect.runSync`. The delegation is direct: no transformation, no filtering, no additional side effects.
 
-**Tests**: effect-logger.test.ts â€” lines 47-51 (info), 61-65 (warn), 76-79 (error), 89-93 (debug)
+**Tests**: effect-logger.test.ts — lines 47-51 (info), 61-65 (warn), 76-79 (error), 89-93 (debug)
 
 #### Scenario: effectLogInfo delegates to logger.info
 
@@ -49,7 +49,7 @@ Each `effectLog{Info,Warn,Error,Debug}` function SHALL execute the corresponding
 
 Constructing an Effect via `effectLog{Info,Warn,Error,Debug}(...)` SHALL NOT produce any side effect. The underlying `logger.*` method SHALL only be called when the Effect is explicitly run (`Effect.runSync`, `Effect.runPromise`, etc.).
 
-**Tests**: effect-logger.test.ts â€” lines 114-119
+**Tests**: effect-logger.test.ts — lines 114-119
 
 #### Scenario: constructing Effect does not call logger
 
@@ -67,7 +67,7 @@ Constructing an Effect via `effectLog{Info,Warn,Error,Debug}(...)` SHALL NOT pro
 
 The `effectLogger` convenience object SHALL expose `{ info, warn, error, debug }` as functions. Each method SHALL have signature parity with `logger.ts`: `(action: string, details?: Record<string, unknown>) => Effect.Effect<void>`. Calling `effectLogger.info(...)` delegates identically to `effectLogInfo(...)`.
 
-**Tests**: effect-logger.test.ts â€” lines 98-110
+**Tests**: effect-logger.test.ts — lines 98-110
 
 #### Scenario: effectLogger exposes all four methods
 
@@ -85,7 +85,7 @@ The `effectLogger` convenience object SHALL expose `{ info, warn, error, debug }
 
 The adapter wrappers SHALL compose in standard Effect pipelines. `effectLogWarn` must work inside `Effect.tapError` (the real pattern from `effect-retry.ts`). `effectLog{Info,Error,Debug}` must work inside `Effect.pipe`. The wrappers return `Effect.Effect<void>` which is composable with any Effect pipeline.
 
-**Tests**: effect-logger.test.ts â€” lines 122-139
+**Tests**: effect-logger.test.ts — lines 122-139
 
 #### Scenario: effectLogWarn composes with Effect.tapError
 
@@ -93,17 +93,17 @@ The adapter wrappers SHALL compose in standard Effect pipelines. `effectLogWarn`
 - WHEN piped through `Effect.tapError((err) => effectLogWarn('retry:attempt_failed', { error: err.message }))`
 - THEN the Effect exits as `Failure` (original error preserved) AND `logger.warn` is called with `('retry:attempt_failed', { error: 'rpc timeout' })`
 
-### R5: Migration â€” retry call site
+### R5: Migration — retry call site
 
-The `effect-retry.ts` `tapError` block (lines 84-91) SHALL be replaced with a single `effectLogWarn('effect_retry:attempt_failed', {...})` call. The log action string `effect_retry:attempt_failed` and the `{ error: message }` details shape SHALL be preserved exactly â€” zero regression in log output. Three Stryker `disable next-line` comments (BlockStatement, CallExpression, ConditionalExpression) SHALL be removed.
+The `effect-retry.ts` `tapError` block (lines 84-91) SHALL be replaced with a single `effectLogWarn('effect_retry:attempt_failed', {...})` call. The log action string `effect_retry:attempt_failed` and the `{ error: message }` details shape SHALL be preserved exactly — zero regression in log output. Three Stryker `disable next-line` comments (BlockStatement, CallExpression, ConditionalExpression) SHALL be removed.
 
-**Tests**: Covered by existing `effect-retry.test.ts` (mock `../logger.js` â€” adapter's internal call is intercepted). The `effect-logger.test.ts` composition test validates the tapError pattern.
+**Tests**: Covered by existing `effect-retry.test.ts` (mock `../logger.js` — adapter's internal call is intercepted). The `effect-logger.test.ts` composition test validates the tapError pattern.
 
 #### Scenario: retry log output preserved after migration
 
 - GIVEN `withEffectRetry` with a failing RPC effect
 - WHEN retry attempts fail
-- THEN `logger.warn` is called with action `'effect_retry:attempt_failed'` and `{ error: <message> }` â€” identical to pre-migration output
+- THEN `logger.warn` is called with action `'effect_retry:attempt_failed'` and `{ error: <message> }` — identical to pre-migration output
 
 #### Scenario: Stryker disables removed
 
@@ -117,17 +117,17 @@ The `effect-retry.ts` `tapError` block (lines 84-91) SHALL be replaced with a si
 - WHEN checking imports
 - THEN no `import { logger }` from `'../logger.js'` exists; only `import { effectLogWarn }` from `'./effect-logger.js'`
 
-### R6: Migration â€” rpc-layer call site
+### R6: Migration — rpc-layer call site
 
 The `logResilenceEnabled` function in `effect-rpc-layer.ts` (lines 356-364) SHALL be updated to call `effectLogger.info(...)` instead of `logger.info(...)`. The function body is preserved (keeps readability). The log action string `rpc:resilience_enabled` and details shape SHALL be preserved exactly. One Stryker `disable next-line` comment SHALL be removed.
 
-**Tests**: Covered by existing `effect-rpc-layer.test.ts` and `effect-rpc-layer.mutation-hardening.test.ts` (mock `../logger.js` â€” adapter's internal call is intercepted).
+**Tests**: Covered by existing `effect-rpc-layer.test.ts` and `effect-rpc-layer.mutation-hardening.test.ts` (mock `../logger.js` — adapter's internal call is intercepted).
 
 #### Scenario: rpc resilience boot log preserved after migration
 
 - GIVEN `logResilenceEnabled(opts)` after migration
 - WHEN called at construction time
-- THEN `logger.info` is called with action `'rpc:resilience_enabled'` and `{ circuitBreaker, failureThreshold, resetTimeoutMs, maxRetries }` â€” identical to pre-migration output
+- THEN `logger.info` is called with action `'rpc:resilience_enabled'` and `{ circuitBreaker, failureThreshold, resetTimeoutMs, maxRetries }` — identical to pre-migration output
 
 #### Scenario: Stryker disable removed from rpc-layer
 
@@ -143,7 +143,7 @@ The `logResilenceEnabled` function in `effect-rpc-layer.ts` (lines 356-364) SHAL
 
 ### R8: RpcTimeoutError carries message
 
-`RpcTimeoutError` in `effect-rpc-layer.ts` SHALL include a `readonly message: string` field. This aligns with the precedent set by `RpcCircuitOpenError` (F4), `CircuitOpenFailure`, and `RetryExhaustedError` â€” all of which carry `message`. Without it, `RpcTimeoutError` instances produce empty log output when `err.message` is accessed.
+`RpcTimeoutError` in `effect-rpc-layer.ts` SHALL include a `readonly message: string` field. This aligns with the precedent set by `RpcCircuitOpenError` (F4), `CircuitOpenFailure`, and `RetryExhaustedError` — all of which carry `message`. Without it, `RpcTimeoutError` instances produce empty log output when `err.message` is accessed.
 
 **Tests**: Covered by existing `effect-rpc-layer.test.ts` and `effect-rpc-layer.decoupled.test.ts` (construction tests verify `_tag` and field presence). Additional grep gate in R7.
 
@@ -167,7 +167,7 @@ The `logResilenceEnabled` function in `effect-rpc-layer.ts` (lines 356-364) SHAL
 
 ### R7: Cleanup and quality gates
 
-All modified files SHALL pass: `tsc --noEmit` with 0 errors, `pnpm --filter worker test` with 0 failures (dual suite â€” vitest + any other runner), 0 `console.log` residual in modified files, 0 `@ts-ignore` or `as any`, each modified file â‰¤400 lines (GGA). The 12 tests in `effect-logger.test.ts` SHALL all pass (GREEN). No test files are modified.
+All modified files SHALL pass: `tsc --noEmit` with 0 errors, `pnpm --filter worker test` with 0 failures (dual suite — vitest + any other runner), 0 `console.log` residual in modified files, 0 `@ts-ignore` or `as any`, each modified file ≤400 lines (GGA). The 12 tests in `effect-logger.test.ts` SHALL all pass (GREEN). No test files are modified.
 
 **Tests**: CI pipeline + grep gate (no dedicated test).
 
@@ -199,7 +199,7 @@ All modified files SHALL pass: `tsc --noEmit` with 0 errors, `pnpm --filter work
 
 - GIVEN files: `effect-logger.ts`, `effect-retry.ts`, `effect-rpc-layer.ts`
 - WHEN line count is checked
-- THEN each file is â‰¤400 lines
+- THEN each file is ≤400 lines
 
 ## Traceability Matrix
 
@@ -224,4 +224,4 @@ All modified files SHALL pass: `tsc --noEmit` with 0 errors, `pnpm --filter work
 4. No `@ts-ignore` or `as any` in modified files
 5. No import of `logger` from `effect-retry.ts` or `effect-rpc-layer.ts` (migrated to adapter)
 6. `vi.mock('../logger.js')` patterns in test files remain unbroken (no test file changes)
-7. Each modified file â‰¤400 lines (GGA)
+7. Each modified file ≤400 lines (GGA)
