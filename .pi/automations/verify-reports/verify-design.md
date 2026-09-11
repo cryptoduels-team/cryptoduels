@@ -57,3 +57,9 @@
 - Estado del grupo tras este run: 5 actualizadas, 3 al día, 0 error, 1 skipped (seo, idempotencia — verificada 2026-09-03).
 
 Verify-skills: reporte versionado en verify-reports/verify-design.md (incluido en el PR).
+
+## Anotaciones de revision agnostica (2026-09-11)
+
+Verificacion de cada claim contra el arbol actual (rama `chore/verify-reports-port`). Los hallazgos siguientes NO proceden y quedan marcados en lugar de arrastrarse.
+
+- [x] Claim corregido (2026-09-11): `redesign-skill` / `incremental-migration` — «no hay feature flag en apps/web/src/**/*.{tsx,ts}`. `apps/web/src/shared/lib/feature-flags.ts` existe y esta implementado (env-based, `NEXT_PUBLIC_FEATURE_FLAGS`). El gap reportado no existe en el arbol actual.

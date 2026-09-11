@@ -398,7 +398,7 @@ Devuelve SOLO el reporte estructurado con:
 2. Si la carpeta `verify-reports/` no existe, creala.
 3. Si el archivo ya existe → SOBRESCRIBELO COMPLETO (contenido nuevo, sin acumular, sin fichero monolítico).
 4. Si el sub-agente devolvio ERROR o reporte vacio (0 skills, 0 reglas): NO sobrescribas el archivo existente — conserva el reporte anterior y anade al final de ese archivo la linea '- [ ] Verify-skills: fallo/resultado vacio el <fecha-actual> (revisar manualmente)'.
-5. Formato del reporte: checkboxes por item — `- [ ]` pendiente, `- [x]` verificado/resuelto. La PRIMERA linea del reporte debe declarar la fecha del run: `# Verify-skills — Grupo <grupo> (<YYYY-MM-DD>)`. Sin ella no se puede distinguir un reporte de este run del anterior, y la linea 400 conserva a proposito el reporte viejo cuando el run falla.
+5. Formato del reporte: checkboxes por item — `- [ ]` pendiente, `- [x]` verificado/resuelto. La PRIMERA linea del reporte debe declarar la fecha del run: `# Verify-skills — Grupo <grupo> (<YYYY-MM-DD>)`. Sin ella no se puede distinguir un reporte de este run del anterior, y el item 4 de este bloque conserva a proposito el reporte viejo cuando el run falla.
 6. Anade el archivo al staging y commitealo junto con la actualizacion de skills: el reporte se INCLUYE en el PR de este run. Si el reporte ya existia versionado, sobrescribelo con el contenido nuevo en el mismo commit.
 7. Al terminar, anade al reporte final de la automatizacion: "Verify-skills: reporte versionado en verify-reports/verify-games.md (incluido en el PR)".
 

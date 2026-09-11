@@ -71,3 +71,9 @@ Totales: 135 OK | 0 VIOLATION reales | 27 NOT_IMPL (18 falsos positivos por nami
 - La migración Effect-TS (infra legacy circuit-breaker/retry/tx-limiter eliminada) explica varios NOT_IMPL por naming (`withRetry` → `infra/effect-retry.ts`).
 - Versiones verificadas contra package.json: vitest ^4.1.11, ioredis ^6.0.0, Stryker ^10.0.0, biome ^2.5.10 — sin DRIFT.
 - Verify-skills es read-only: no se editó código ni skills durante esta fase.
+
+## Anotaciones de revision agnostica (2026-09-11)
+
+Verificacion de cada claim contra el arbol actual (rama `chore/verify-reports-port`). Los hallazgos siguientes NO proceden y quedan marcados en lugar de arrastrarse.
+
+- [x] Claim corregido (2026-09-11): `matchmaking-engine` — «tick.ts hardcodea setInterval(500) sin constante configurable». `intervalMs = 500` es el default de la interfaz `MatchmakingTickOptions` en `apps/worker/src/matchmaking/tick.ts:35`, asi que el intervalo SI es configurable por options. El gap real se reduce a la ausencia de una constante nombrada exportada; la descripcion del mecanismo era inexacta.

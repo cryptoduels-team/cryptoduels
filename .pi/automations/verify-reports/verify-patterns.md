@@ -67,3 +67,9 @@
 - Porción 1 (6 skills) requirió 1 reintento: la primera ejecución reportó incorrectamente "sin rules.yaml" para las 6 skills cuando todas lo tienen. Reintento correcto: 0 violaciones, 6 NOT_IMPL.
 - Gap pre-existente en money-decimal-handling: `references/rounding-strategies.md` y `references/display-formatting.md` citados en SKILL.md pero inexistentes en disco (detectado por el updater, no por verify-skills).
 - Drift/UNKNOWN: `clean-architecture/never-serialize-bigint` (regex no puede detectar tipos BigInt — UNKNOWN técnico).
+
+## Anotaciones de revision agnostica (2026-09-11)
+
+Verificacion de cada claim contra el arbol actual (rama `chore/verify-reports-port`). Los hallazgos siguientes NO proceden y quedan marcados en lugar de arrastrarse.
+
+- [x] Claim corregido (2026-09-11): `logging-best-practices` / `redact-signatures` — «las firmas SIWE pueden loguearse sin redaccion (0 matches)». Las firmas nunca entran al logger: `auth:success` loguea solo `{ address }` y `auth:failed` solo booleanos; `apps/worker/src/auth/siwe.ts:178-195` lo comenta explicitamente. El patron defensivo ya existe, con otra forma.
