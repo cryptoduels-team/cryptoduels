@@ -1,0 +1,165 @@
+#!/usr/bin/env node
+/**
+ * File-size baseline resolver — git plumbing for check-file-size.mjs.
+ *
+ * Spawns `git cat-file --batch` to resolve line counts for many paths at a
+ * single commit SHA in one process, plus helper functions for diff listing,
+ * working-tree LoC, and the pre-push hook plumbing that ties it all together.
+ *
+ * This module has side effects on import (it runs git commands only when
+ * functions are called).  The pure decision layer lives in check-file-size.mjs.
+ */
+
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+
+/**
+ * Run a git command and return stdout as a UTF-8 string.
+ *
+ * git emits status 128 for the well-known "ref / path not found" family of
+ * errors (the only non-fatal case the callers here care about). Anything
+ * else (corrupt repo, permissions, invalid argv, runtime crash) is a real
+ * failure that the hook should surface on stderr so it doesn't mislabel a
+ * working-tree file as "new" because git silently choked on it.
+ */
+export function git(args) {
+  try {
+    return execFileSync('git', args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch (err) {
+    if (err && typeof err === 'object' && 'status' in err && err.status === 128) {
+      return ''; // expected — path/ref not present at this revision
+    }
+    process.stderr.write(`check-file-size: git ${args.join(' ')} failed: ${err?.message ?? err}\n`);
+    return '';
+  }
+}
+
+/** Count lines in a string. Matches `wc -l` semantics for trailing newline. */
+export function countLines(text) {
+  if (text === '' || text === undefined) return 0;
+  let n = 0;
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 0x0a) n++;
+  // Trailing content without final newline still counts as a line.
+  if (text.length > 0 && text.charCodeAt(text.length - 1) !== 0x0a) n++;
+  return n;
+}
+
+/** LoC of a path at a given commit SHA (null if path didn't exist there). */
+export function locAtSha(sha, filePath) {
+  const out = git(['show', `${sha}:${filePath}`]);
+  return out === '' ? null : countLines(out);
+}
+
+/** LoC of a path in the working tree (null if missing). */
+export function locInWorkingTree(filePath) {
+  if (!existsSync(filePath)) return null;
+  return countLines(readFileSync(filePath, 'utf8'));
+}
+
+/**
+ * Batch resolve line counts for many paths at a single commit SHA.
+ * Spawns exactly one `git cat-file --batch` process instead of one `git show`
+ * per path.
+ * Returns a Map<filePath, number | null> (null = file did not exist at sha).
+ */
+export function batchLocAtSha(sha, paths) {
+  const result = new Map();
+  if (paths.length === 0) return result;
+  // git cat-file --batch expects '<object>' per line — use '<sha>:<path>' so
+  // it resolves the path at the given commit instead of treating it as a raw SHA.
+  const input = `${paths.map((p) => `${sha}:${p}`).join('\n')}\n`;
+  try {
+    const proc = spawnSync('git', ['cat-file', '--batch'], {
+      input,
+      encoding: 'buffer',
+      timeout: 30_000,
+    });
+    const buf = proc.stdout;
+    if (!Buffer.isBuffer(buf) || buf.length === 0) {
+      for (const p of paths) result.set(p, null);
+      return result;
+    }
+    // Parse with raw byte offsets: split on 0x0a (newline) to find header lines,
+    // then skip exactly `size` bytes of content. File content can contain lines
+    // that look like headers or "missing" — only a raw byte-level scan avoids
+    // misidentification.
+    const LF = 0x0a;
+    let pos = 0;
+    let pathIdx = 0;
+    while (pos < buf.length) {
+      // Find the end of the header line (next LF or end of buffer).
+      let end = pos;
+      while (end < buf.length && buf[end] !== LF) end++;
+      const header = buf.toString('utf8', pos, end);
+      pos = end + 1; // skip past the LF
+      if (header === '') continue;
+      // 'missing' indicates the object was not found at this commit.
+      if (header.endsWith(' missing')) {
+        const colonIdx = header.indexOf(':');
+        const filePath =
+          colonIdx === -1 ? header.slice(0, -8) : header.substring(colonIdx + 1, header.length - 8);
+        result.set(filePath, null);
+        continue;
+      }
+      // Object header: '<sha> <type> <size>'
+      const spaceIdx = header.indexOf(' ');
+      if (spaceIdx === -1) continue;
+      const typeAndSize = header.substring(spaceIdx + 1);
+      const lastSpace = typeAndSize.lastIndexOf(' ');
+      const type = lastSpace === -1 ? typeAndSize : typeAndSize.substring(0, lastSpace);
+      const sizeStr = lastSpace === -1 ? '' : typeAndSize.substring(lastSpace + 1);
+      const size = parseInt(sizeStr, 10);
+      const filePath = pathIdx < paths.length ? paths[pathIdx] : '';
+      pathIdx++;
+      if (type !== 'blob' || Number.isNaN(size) || size === 0) {
+        // Non-blob, unparseable, or empty file — skip or record zero.
+        if (!Number.isNaN(size) && size > 0) pos += size;
+        if (type === 'blob') result.set(filePath, 0);
+        continue;
+      }
+      // Read exactly `size` bytes of content and count LF bytes.
+      const contentEnd = pos + size;
+      let n = 0;
+      for (let i = pos; i < contentEnd; i++) {
+        if (buf[i] === LF) n++;
+      }
+      // Trailing content without final newline still counts as a line.
+      if (size > 0 && buf[contentEnd - 1] !== LF) n++;
+      result.set(filePath, n);
+      pos = contentEnd;
+    }
+  } catch {
+    for (const p of paths) result.set(p, null);
+  }
+  return result;
+}
+
+/** Files changed between two refs, excluding deletes. */
+export function filesChangedBetween(fromRef, toRef) {
+  const out = git(['diff', '--name-only', '--diff-filter=ACMR', `${fromRef}...${toRef}`]);
+  return out
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** Files in a single commit/ref (used when pushing a brand-new branch). */
+export function filesInRef(sha) {
+  const out = git(['ls-tree', '-r', '--name-only', sha]);
+  return out
+    .split('\n')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/** Resolve the default remote HEAD ref (e.g. origin/main). */
+export function defaultRemoteHead() {
+  // Best-effort: prefer the explicit symbolic ref if configured, fall back
+  // to origin/main which is the project default.
+  const symbolic = git(['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD']).trim();
+  if (symbolic !== '') return symbolic.replace('refs/remotes/', '');
+  return 'origin/main';
+}
