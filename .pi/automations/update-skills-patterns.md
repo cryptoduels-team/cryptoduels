@@ -1,4 +1,4 @@
-﻿# [A] Skills — patterns
+# [A] Skills — patterns
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 update-skills --deep --group patterns y entregar un PR con los cambios.
@@ -175,7 +175,7 @@ Si un sub-agente recibe un claim [unverified], debe ignorarlo â€” no inclui
 en la skill. Solo los claims [verified] con URL pueden entrar.
 
 Si no puedes encontrar fuente primaria para un claim, NO lo incluyas en el
-delta. Es mejor un delta pequeÃ±o con claims verificados que un delta grande
+delta. Es mejor un delta pequeño con claims verificados que un delta grande
 con claims inventados.
 
 Cada Family Researcher devuelve SOLO el delta estructurado (no docs completas):
@@ -193,7 +193,7 @@ libreria, y mantiene el contexto del orquestador bajo.
 ### Fase 3: Dispatch de sub-agentes por skill
 
 Por cada skill del grupo, lanza un sub-agente con la herramienta task.
-Maximo 4 sub-agentes concurrentes (limite de suscripciÃ³n: 5 total).
+Maximo 4 sub-agentes concurrentes (limite de suscripción: 5 total).
 
 #### Mecanismo de batching (obligatorio)
 
