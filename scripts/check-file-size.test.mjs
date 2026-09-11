@@ -18,10 +18,16 @@ import { describe, it } from 'node:test';
 import {
   EXCLUDED_PATTERNS,
   evaluateFile,
+  getThreshold,
   isExcluded,
+  isSkillDoc,
   MAX_LOC,
+  META_SKILLS,
   parsePrePushStdin,
+  SKILL_DOC_MAX_LOC,
+  skillDirName,
 } from './check-file-size.mjs';
+import { PIPELINE_SKILLS } from './skills/validate-skills.mjs';
 
 describe('check-file-size — constants', () => {
   it('MAX_LOC matches the CLAUDE.md convention (400)', () => {
@@ -30,11 +36,25 @@ describe('check-file-size — constants', () => {
     assert.equal(MAX_LOC, 400);
   });
 
+  it('SKILL_DOC_MAX_LOC matches the learn/skill-creator convention (500)', () => {
+    assert.equal(SKILL_DOC_MAX_LOC, 500);
+  });
+
   it('EXCLUDED_PATTERNS is a frozen array of RegExp', () => {
     assert.ok(Array.isArray(EXCLUDED_PATTERNS));
     for (const re of EXCLUDED_PATTERNS) {
       assert.ok(re instanceof RegExp, `expected RegExp, got ${typeof re}`);
     }
+  });
+
+  it('META_SKILLS is a frozen array derived from PIPELINE_SKILLS (single source of truth)', () => {
+    assert.ok(Array.isArray(META_SKILLS));
+    assert.ok(META_SKILLS.length > 0);
+    assert.ok(META_SKILLS.includes('enterprise-review'));
+    assert.ok(META_SKILLS.includes('enforce-skills'));
+    // Verify it is derived from the canonical PIPELINE_SKILLS set.
+    const canonical = [...PIPELINE_SKILLS];
+    assert.deepEqual([...META_SKILLS].sort(), canonical.sort());
   });
 });
 
@@ -82,6 +102,70 @@ describe('check-file-size — isExcluded', () => {
   it('exempts contracts/deployments/ JSON artifacts (hardhat-deploy output)', () => {
     assert.equal(isExcluded('contracts/deployments/saigon/CryptoDuelsVault.json'), true);
   });
+
+  it('exempts plain .md outside .pi/skills/', () => {
+    assert.equal(isExcluded('docs/compliance.md'), true);
+    assert.equal(isExcluded('README.md'), true);
+    assert.equal(isExcluded('docs/runbooks/vrf-callback-stuck.md'), true);
+  });
+
+  it('exempts .mdx outside .pi/skills/', () => {
+    assert.equal(isExcluded('apps/web/content/guide.mdx'), true);
+  });
+
+  it('does NOT exempt SKILL.md under .pi/skills/', () => {
+    assert.equal(isExcluded('.pi/skills/clean-code/SKILL.md'), false);
+    assert.equal(isExcluded('.pi/skills/zod-4/SKILL.md'), false);
+  });
+});
+
+describe('check-file-size — isSkillDoc', () => {
+  it('recognises .pi/skills/<dir>/SKILL.md', () => {
+    assert.equal(isSkillDoc('.pi/skills/clean-code/SKILL.md'), true);
+    assert.equal(isSkillDoc('.pi/skills/zod-4/SKILL.md'), true);
+  });
+
+  it('recognises .pi/skills/<dir>/SKILL.mdx', () => {
+    assert.equal(isSkillDoc('.pi/skills/clean-code/SKILL.mdx'), true);
+  });
+
+  it('rejects paths outside .pi/skills/', () => {
+    assert.equal(isSkillDoc('docs/skills/SKILL.md'), false);
+    assert.equal(isSkillDoc('SKILL.md'), false);
+  });
+
+  it('rejects non-SKILL.md files under .pi/skills/', () => {
+    assert.equal(isSkillDoc('.pi/skills/clean-code/references/rules.yaml'), false);
+  });
+});
+
+describe('check-file-size — skillDirName', () => {
+  it('extracts directory name from skill doc path', () => {
+    assert.equal(skillDirName('.pi/skills/clean-code/SKILL.md'), 'clean-code');
+    assert.equal(skillDirName('.pi/skills/zod-4/SKILL.md'), 'zod-4');
+  });
+
+  it('returns null for non-skill paths', () => {
+    assert.equal(skillDirName('docs/SKILL.md'), null);
+    assert.equal(skillDirName('.pi/skills/clean-code/references/rules.yaml'), null);
+  });
+});
+
+describe('check-file-size — getThreshold', () => {
+  it('returns Infinity for meta/pipeline skill docs', () => {
+    assert.equal(getThreshold('.pi/skills/enterprise-review/SKILL.md'), Infinity);
+    assert.equal(getThreshold('.pi/skills/enforce-skills/SKILL.md'), Infinity);
+  });
+
+  it('returns 500 for knowledge skill docs', () => {
+    assert.equal(getThreshold('.pi/skills/clean-code/SKILL.md'), SKILL_DOC_MAX_LOC);
+    assert.equal(getThreshold('.pi/skills/zod-4/SKILL.md'), SKILL_DOC_MAX_LOC);
+  });
+
+  it('returns 400 for regular code files', () => {
+    assert.equal(getThreshold('apps/worker/src/index.ts'), MAX_LOC);
+    assert.equal(getThreshold('packages/shared/src/types.ts'), MAX_LOC);
+  });
 });
 
 describe('check-file-size — evaluateFile (differential mode)', () => {
@@ -125,6 +209,71 @@ describe('check-file-size — evaluateFile (differential mode)', () => {
   it('marks excluded files explicitly', () => {
     const r = evaluateFile({ filePath: 'a.test.ts', currentLoc: 800, baselineLoc: null });
     assert.equal(r.status, 'excluded');
+  });
+});
+
+describe('check-file-size — SKILL.md threshold (500)', () => {
+  it('flags SKILL.md crossing 500 lines', () => {
+    const r = evaluateFile({
+      filePath: '.pi/skills/clean-code/SKILL.md',
+      currentLoc: 501,
+      baselineLoc: null,
+    });
+    assert.equal(r.status, 'crossed-threshold');
+  });
+
+  it('does NOT flag SKILL.md at 480 lines', () => {
+    const r = evaluateFile({
+      filePath: '.pi/skills/clean-code/SKILL.md',
+      currentLoc: 480,
+      baselineLoc: null,
+    });
+    assert.equal(r.status, 'ok');
+  });
+
+  it('does NOT flag a meta/pipeline SKILL.md at 856 lines', () => {
+    const r = evaluateFile({
+      filePath: '.pi/skills/enterprise-review/SKILL.md',
+      currentLoc: 856,
+      baselineLoc: null,
+    });
+    assert.equal(r.status, 'ok');
+  });
+
+  it('does NOT flag a plain .md at 900 lines (excluded)', () => {
+    const r = evaluateFile({
+      filePath: 'docs/compliance.md',
+      currentLoc: 900,
+      baselineLoc: null,
+    });
+    assert.equal(r.status, 'excluded');
+  });
+
+  it('flags SKILL.md crossing from 499 to 501', () => {
+    const r = evaluateFile({
+      filePath: '.pi/skills/clean-code/SKILL.md',
+      currentLoc: 501,
+      baselineLoc: 499,
+    });
+    assert.equal(r.status, 'crossed-threshold');
+  });
+
+  it('returns over-but-not-crossed for SKILL.md already over 500', () => {
+    const r = evaluateFile({
+      filePath: '.pi/skills/clean-code/SKILL.md',
+      currentLoc: 600,
+      baselineLoc: 550,
+    });
+    assert.equal(r.status, 'over-but-not-crossed');
+  });
+
+  it('meta/pipeline SKILL.md over 500 is ok even with baseline under 500', () => {
+    const r = evaluateFile({
+      filePath: '.pi/skills/enterprise-review/SKILL.md',
+      currentLoc: 856,
+      baselineLoc: 400,
+    });
+    assert.equal(r.status, 'ok');
   });
 });
 
@@ -181,6 +330,7 @@ describe('check-file-size — integration (pre-push hook plumbing)', () => {
     const result = spawnSync('node', ['scripts/check-file-size.mjs', ...extraArgs], {
       input: stdin,
       encoding: 'utf8',
+      timeout: 30_000,
     });
     return { stdout: result.stdout, stderr: result.stderr, status: result.status };
   }

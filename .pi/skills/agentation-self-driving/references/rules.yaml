@@ -1,0 +1,25 @@
+# Reglas verificables — Skill: agentation-self-driving
+# Formato: v1
+# Mantenido por update-skills / learn. Consumido por verify-skills.
+
+rules:
+  - id: agentation-self-driving/preflight-agent-browser
+    type: pattern
+    target: ".pi/skills/agentation-self-driving/SKILL.md"
+    expect: "command -v agent-browser"
+    description: "Skill must require agent-browser availability check before launching the browser"
+    severity: error
+
+  - id: agentation-self-driving/coordinate-click-method
+    type: pattern
+    target: ".pi/skills/agentation-self-driving/SKILL.md"
+    expect: "mouse move.*mouse down.*mouse up"
+    description: "Annotation creation must use coordinate-based mouse events (mouse move → down → up), not click @ref, because the Agentation overlay intercepts pointer events"
+    severity: error
+
+  - id: agentation-self-driving/headed-browser-required
+    type: pattern
+    target: ".pi/skills/agentation-self-driving/SKILL.md"
+    expect: "--headed"
+    description: "Browser must be launched in headed mode so the user can watch the agent work"
+    severity: error

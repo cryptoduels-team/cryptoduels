@@ -200,7 +200,7 @@ Rules specific to this project. They extend (never replace) the general principl
 
 | Rule | Detail |
 |------|--------|
-| **Max 400 lines per file** | Split by responsibility when approaching the limit |
+| **Max 400 lines per file** | Code files: 400 LoC. Skill documents (SKILL.md): 500 LoC (see learn/skill-creator). Meta/pipeline skills: exempt. Plain prose (.md/.mdx): not gated. |
 | **No generic root folders** | `components/`, `services/`, `utils/` at package root are banned — put code inside its domain (`duels/`, `wallet/`, `games/`, etc.) |
 | **Screaming Architecture** | Folder name reveals business domain, not technical layer |
 
