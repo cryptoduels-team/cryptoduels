@@ -14,7 +14,7 @@ producto/operación).
 | Documento | Cubre | Última verificación |
 |---|---|---|
 | [SPEC.md](SPEC.md) | Especificación general del producto | 2026-08-31 |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | High-level, flujo de duelo, componentes | 2026-08-31 |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | High-level, flujo de duelo, componentes, índice de trade-offs | 2026-09-11 |
 | [STACK.md](STACK.md) | Stack y dependencias por workspace | 2026-08-31 |
 | [ECONOMY.md](ECONOMY.md) | Tiers, fees, distribución, costes | 2026-08-31 |
 | [GAMES.md](GAMES.md) | Juegos VRF + skill, plugin system | 2026-08-31 |
