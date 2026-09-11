@@ -1,75 +1,75 @@
-# Verify Report — patterns group (2026-08-26)
+# Verify Report — patterns group (2026-09-08)
 
 > Fuente: verify-skills (--no-agents) tras el deep refresh de patrones. Read-only.
-> Run: #1083 — chore(skills): update patterns group (deep refresh 2026-08-26)
+> Ejecutado por la automatización `.opencode/automations/update-skills-patterns.md` (3 sub-agentes por porciones + 1 reintento).
 
 ## Resumen por skill
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
-| clean-architecture | 10 | 0 | 0 | 0 | 0 | 100% | Completo |
-| clean-code | 4 | 4 | 2 | 0 | 0 | 50% | Violation |
+| data-validation-patterns | 12 | 0 | 0 | 0 | 0 | 100% | Completo |
 | error-handling-patterns | 10 | 0 | 0 | 0 | 0 | 100% | Completo |
-| state-machine-patterns | 8 | 0 | 1 | 0 | 0 | 89% | Parcial |
-| idempotency-patterns | 9 | 0 | 0 | 0 | 0 | 100% | Completo |
-| money-decimal-handling | 9 | 0 | 0 | 0 | 0 | 100% | Completo |
-| logging-best-practices | 5 | 1 | 4 | 0 | 0 | 56% | Parcial |
-| data-validation-patterns | 4 | 0 | 7 | 1 | 0 | 36% | Pre-impl |
-| api-patterns | 7 | 0 | 2 | 0 | 0 | 78% | Completo |
-| caching-strategies | 8 | 0 | 1 | 0 | 0 | 89% | Completo |
-| systematic-debugging | 4 | 1 | 5 | 0 | 1 | 38% | Pre-impl |
-| typescript-expert | 6 | 0 | 2 | 1 | 0 | 75% | Parcial |
-| typescript-advanced-types | 5 | 0 | 3 | 0 | 1 | 63% | Parcial |
-| zod-4 | 9 | 0 | 2 | 1 | 0 | 75% | Parcial |
-| verification-before-completion | 9 | 0 | 1 | 0 | 0 | 90% | Completo |
-| code-review | 5 | 2 | 2 | 0 | 5 | 56% | Violation |
+| caching-strategies | 10 | 0 | 0 | 0 | 0 | 100% | Completo |
+| money-decimal-handling | 9 | 0 | 1 | 0 | 0 | 90% | Completo |
+| logging-best-practices | 8 | 0 | 2 | 0 | 0 | 80% | Completo |
+| api-patterns | 7 | 0 | 3 | 0 | 0 | 70% | Parcial |
+| clean-architecture | 9 | 0 | 0 | 0 | 1 | 100% | Completo |
+| clean-code | 4 | 1 | 1 | 0 | 4 | 67% | Violation |
+| idempotency-patterns | 8 | 0 | 1 | 0 | 0 | 89% | Completo |
+| state-machine-patterns | 9 | 0 | 1 | 0 | 0 | 90% | Completo |
+| systematic-debugging | 3 | 1 | 4 | 0 | 0 | 60% | Violation (FP) |
+| typescript-expert | 8 | 1 | 1 | 0 | 0 | 80% | Violation |
+| typescript-advanced-types | 6 | 1 | 2 | 0 | 0 | 67% | Violation |
+| zod-4 | 11 | 0 | 3 | 0 | 0 | 79% | Completo (FP descartado) |
+| verification-before-completion | 5 | 0 | 5 | 0 | 0 | 50% | Parcial |
+| code-review | 8 | 1 | 0 | 0 | 0 | 89% | Violation |
 | analyze-new-repo | 8 | 0 | 0 | 0 | 0 | 100% | Completo |
 
 ## Violations (con evidencia)
 
-- [ ] **clean-code/no-generic-root-folders** (severity: error) — folders tecnicos bajo raiz, viola GGA "domain-first":
-  - `apps/web/src/lib/` (13 archivos: query-keys, query-client, security-headers, bigint-json, etc.)
-  - `apps/web/src/hooks/` (4 archivos: use-game-config, use-simulate-write)
-  - `apps/web/src/components/` (2 archivos: WebVitals)
-  - `apps/worker/src/lib/` (16 archivos: idempotency, json, pubsub, singleflight, redact, etc.)
-- [ ] **logging-best-practices/no-unstructured-strings** (severity: error) — `console.log` residual en scripts de deploy/integracion (no prod): `scripts/e2e-integration/*.ts`, `contracts/scripts/*.ts` — `apps/web/src/ws/...` (100+ matches). Qualifier: infraestructura, no codigo de app.
-- [ ] **systematic-debugging/genie-behavior-guard** (severity: warn) — `: any` sin supresion justificada en `packages/shared/src/types/cross-machine-invariants.ts:9` (`(...args: any[]) => boolean | string`, recomendado `unknown[]`).
-- [ ] **code-review/d3-empty-catch** (severity: error) — `apps/web/e2e/duel-vrf.spec.ts:115` — `} catch {}` vacio.
-- [ ] **code-review/d2-dead-code** (severity: warn) — TODO en produccion: `apps/web/src/lobby/actions/game-feedback.ts:44` (`// TODO: persist feedback to database when backend is available`).
+- [ ] **raíz común: `any` explícito en código de producción** (severity: error) — `packages/shared/src/types/cross-machine-invariants.ts:9` — `export type InvariantCheck = (...args: any[]) => boolean | string;` — recomendado `unknown[]`. Es la MISMA raíz reportada por 4 skills:
+  - clean-code / `no-implicit-any`
+  - typescript-expert / `no-implicit-any`
+  - typescript-advanced-types / `unknown-not-any`
+  - code-review / `d4-any-type`
+- [ ] **`any` en archivos de test** (misma raíz, menor severidad práctica — los fixtures de Hardhat TS usan `any` como patrón común): `contracts/test/vrf-fulfillment.test.ts:127,129`, `contracts/test/vault-vrf-gas-formula.test.ts:386,388`, `contracts/test/skill-games.test.ts:47`, `contracts/test/security/vrf-callback-safety.test.ts:264`, `contracts/test/CryptoDuelsVault.test.ts:895,896`, `contracts/test/emergency-cancel.test.ts:19`, `contracts/test/e2e-duel-flow.test.ts:44,116,156,171`, `apps/worker/src/infra/redis.test.ts:12,45`, `apps/worker/src/infra/pubsub.test.ts:95,115`, `apps/worker/src/infra/redis-blocking-timeout.test.ts:39`, `apps/worker/src/matchmaking/pubsub.test.ts:93,113`, `apps/worker/src/ws/saga/materialize-onreceipt-retry.test.ts:73`, `apps/worker/tests/bdd-mock-redis.ts:309,315-316,329`, `specs/step-definitions/game-resolution/pong-resolution-*.ts` (múltiples)
+- [ ] **logging-best-practices / redact-signatures** (severity: error) — firmas SIWE recibidas en auth messages pueden loguearse sin redacción (0 matches de `redact.*signature` en `apps/worker/src/`). Verificar el auth flow real antes de priorizar.
 
-Falsos positivos descartados:
+## Falsos positivos descartados
 
-- [x] error-handling-patterns/catch-empty — el match en `create-duel-saga.property.test.ts:274` es un comentario que describe la regla, no un `catch {}` real.
-- [x] idempotency-patterns/idempotency-key-generation — `generateIdempotencyKey` existe en `apps/worker/src/lib/idempotency.ts:19`.
-- [x] money-decimal-handling/reconciliation-invariant — encontrado en `apps/worker/src/matchmaking/matchmaking-integration-2.test.ts:231`.
-- [x] code-review/d1-base64-obfuscation — `atob(` en `cursor-pagination.ts:34` es uso legitimo de decodificacion de cursor, no ofuscacion.
-- [x] code-review/d1-casino-terminology — `wager` solo en archivos de test/comentarios.
-- [x] code-review/d1-curl-shell-exec y d1-prompt-injection — 68+15 matches en `.md` son ejemplos de seguridad en documentacion, no codigo ejecutable.
-- [x] typescript-advanced-types/unknown-not-any — 45 matches de `: any` con `biome-ignore`/`eslint-disable` justificado (test mocks, viem instances).
-- [x] verification-before-completion/no-skip-without-ticket — 3 `it.skip` tienen `TODO-SPEC` como ticket de seguimiento.
+- [x] **systematic-debugging / genie-behavior-guard** (warn) — regex `expect\|assert\|toMatch\|toBeCloseTo` matchea TODO archivo `.test.ts` válido. La regla necesita rediseño (buscar cambios de assertions, no presencia). Descartado.
+- [x] **zod-4 / no-merge-zod-object** (warn) — los 2 matches son comments que documentan el reemplazo de `.merge()` (`packages/shared/src/schemas/strict-object.ts:4`, `loose-object.ts:4`), no llamadas reales. No hay `.merge()` en código. Descartado — zod-4 real: 11 OK / 79%.
+- [x] **clean-code / d3-empty-catch** — match en comment de test (`create-duel-saga.property.test.ts:274`), no código real. Descartado.
+- [x] **idempotency-patterns / vrf-idempotency** — regex no cruza líneas; el check existe en `CryptoDuelsVault.sol:290-296`. Falso-negativo de regex, no de código. NOT_IMPL técnico.
 
-## NOT_IMPL destacados (patrones documentados sin implementar)
+## NOT_IMPL (con evidencia, verificados contra código real)
 
-- [ ] data-validation-patterns: 7 reglas sin implementar (brand-types via Zod `.brand()`, env-validation `packages/shared/src/env.ts` ausente, etc.). Coverage 36%.
-- [ ] systematic-debugging: 5 reglas de proceso (single-hypothesis, multi-component-diagnosis, vitest-inspect, git-bisect, 3-fixes-architectural) sin evidencia en codigo. Coverage 38%.
-- [ ] state-machine-patterns/vrf-guard — regex mismatch: Solidity usa `if (duel.status != DuelStatus.ACTIVE) return;` (patron equivalente al de la regla).
-- [ ] logging-best-practices: environment-context (no version/commit/region) y fund-action-enum (actions como string literal, no enum centralizado).
-- [ ] api-patterns: siwe-nonce-route-handler (auth SIWE via WS, no HTTP), opaque-cursors, ulid-correlation, server-enforced-max-page.
-- [ ] code-review: d1-agents-md-compliance y d2-refactor-mapping sin keywords en codigo.
-- [ ] typescript-expert: const-derived-types (`as const.*typeof` no usado; repo usa `Object.freeze()` + `satisfies`), turborepo-buildinfo (turbo.json sin `.tsbuildinfo` en outputs).
-- [ ] typescript-advanced-types: branded-domain-types (`Brand<T,S>` definido pero no aplicado en DuelId/Address/Amount), abi-const (ABIs via artifacts), type-testing (sin `*.test-d.ts`).
-- [ ] zod-4: loose-record y interface-recursive no usados.
-- [ ] verification-before-completion: aderyn-static-analysis (aderyn no se menciona en `.sol`).
-- [ ] caching-strategies/ttl-jitter — jitter existe (`packages/worker/src/lib/jitter.ts:18`) pero no aplicado en todas las keys de cache.
+- [ ] **api-patterns / siwe-nonce-route-handler** — `apps/web/src/app/api/auth/nonce/` no existe como Route Handler.
+- [ ] **api-patterns / opaque-cursors** — `nextCursor` es string plain, no Base64/opaque (`apps/web/src/duels/hooks/use-duel-history.ts`).
+- [ ] **api-patterns / ulid-correlation** — correlation IDs usan UUID v4 (`z.uuid()`), no ULID/ulidx.
+- [ ] **typescript-expert / turborepo-buildinfo** — `turbo.json` sin `tsbuildinfo` (typecheck task no cachea builds incrementales).
+- [ ] **typescript-advanced-types / abi-const** — ABIs se cargan via `parseAbi()` / JSON import, no `as const` (patrón no aplicable tal cual).
+- [ ] **typescript-advanced-types / type-testing** — no existen archivos `.test-d.ts` en el proyecto.
+- [ ] **money-decimal-handling / usdc-formatter-es-ES** — `Intl.NumberFormat('es-ES')` existe en `packages/shared/src/format.ts:25` pero fuera del target scope de la regla (`apps/web/src/**/*.ts`).
+- [ ] **logging-best-practices / pino-v10** (severity: info) — el worker usa logger JSON custom estructurado (`apps/worker/src/logger.ts`), no pino. Cumple el mismo objetivo.
+- [ ] **verification-before-completion / lint-biome** — 0 matches de `biome check` en package.json (requiere revisión manual: GGA-rules referencia Biome ^2.5.10; puede ejecutarse via turbo/script con otro nombre).
+- [ ] **verification-before-completion / saigon-deploy-contracts** — deploy a Saigon es proceso manual offline, no verificable en código.
+- [ ] **verification-before-completion / stryker-mutation-score** — `apps/worker/stryker.config.json` existe (thresholds.high: 80, break: 100) pero la regex no matchea el formato JSON. Cumple el espíritu de la regla.
+- [ ] **verification-before-completion / aderyn-static-analysis** — sin evidencia de Aderyn ejecutado en el flujo committed de contracts.
+- [ ] **clean-code / ui-spanish-RAE** — regla solo busca en `*.tsx`; `es-ES` está en `apps/web/src/shared/lib/format.ts:34` (`.ts`) y `lang="es"` en `app/layout.tsx:64`. Narrowing de regla.
+- [ ] **state-machine-patterns / wallet-ui-useReducer** — `apps/web/src/wallet/` usa React Compiler + hooks custom, no `useReducer` manual (patrón no aplicable tras React Compiler).
+- [ ] **systematic-debugging / single-hypothesis, multi-component-diagnosis** — proceso de debugging, no documentado en código (por diseño).
+- [ ] **systematic-debugging / vitest-inspect, git-bisect** — sin scripts de debug/bisect configurados en package.json/sh.
+- [ ] **zod-4 / loose-record, interface-recursive** — patrones no aplicables (no hay records de key opcional ni tipos recursivos Zod).
 
-## Drift (versiones)
+## Notas
 
-- [x] zod-4/zod-version-minimum: package.json `"zod": "^4.4"` — regex de regla espera patch explicito, version real 4.4.x >= 4.3.6 correcto. No es drift real.
-- [ ] data-validation-patterns/zod-prototype-pollution: version de Zod requiere verificacion manual de instalacion real.
-- [ ] typescript-expert/version: `"typescript": "~6.0.3"` coincide con la regla (6.x estable; TS 7.0 no instalado, correcto para el monorepo).
+- Porción 1 (6 skills) requirió 1 reintento: la primera ejecución reportó incorrectamente "sin rules.yaml" para las 6 skills cuando todas lo tienen. Reintento correcto: 0 violaciones, 6 NOT_IMPL.
+- Gap pre-existente en money-decimal-handling: `references/rounding-strategies.md` y `references/display-formatting.md` citados en SKILL.md pero inexistentes en disco (detectado por el updater, no por verify-skills).
+- Drift/UNKNOWN: `clean-architecture/never-serialize-bigint` (regex no puede detectar tipos BigInt — UNKNOWN técnico).
 
-## Observaciones
+## Anotaciones de revision agnostica (2026-09-11)
 
-- Skills con mejores resultados: analyze-new-repo (100%), clean-architecture (100%), error-handling-patterns (100%), idempotency-patterns (100%), money-decimal-handling (100%).
-- Skills candidatas a refactor/siguiente iteracion: clean-code + code-review (violations reales), data-validation-patterns + systematic-debugging (coverage bajo por reglas de proceso no implementadas).
-- El reporte se incluye en el PR del run (verificado 2026-08-26).
+Verificacion de cada claim contra el arbol actual (rama `chore/verify-reports-port`). Los hallazgos siguientes NO proceden y quedan marcados en lugar de arrastrarse.
+
+- [x] Claim corregido (2026-09-11): `logging-best-practices` / `redact-signatures` — «las firmas SIWE pueden loguearse sin redaccion (0 matches)». Las firmas nunca entran al logger: `auth:success` loguea solo `{ address }` y `auth:failed` solo booleanos; `apps/worker/src/auth/siwe.ts:178-195` lo comenta explicitamente. El patron defensivo ya existe, con otra forma.
