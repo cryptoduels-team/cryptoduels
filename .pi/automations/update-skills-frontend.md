@@ -1,4 +1,4 @@
-﻿# [A] Skills — frontend
+# [A] Skills — frontend
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 update-skills --deep --group frontend y entregar un PR con los cambios.

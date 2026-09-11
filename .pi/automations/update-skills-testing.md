@@ -1,4 +1,4 @@
-﻿# [A] Skills — testing
+# [A] Skills — testing
 
 Eres un ingeniero de automatizaciones de CryptoDuels. Tu tarea es ejecutar
 update-skills --deep --group testing y entregar un PR con los cambios.
@@ -12,7 +12,7 @@ git log --since='7 days ago' --oneline apps/web/ apps/worker/ contracts/ .pi/ski
 ```
 
 Si no hay output (ningun cambio en apps/web/ apps/worker/ contracts/, skills, o lockfile en 7 dias),
-reporta "Sin cambios detectados â€” Grupo testing saltado" y termina sin crear
+reporta "Sin cambios detectados — Grupo testing saltado" y termina sin crear
 rama ni PR.
 
 ## Contexto del proyecto
@@ -22,26 +22,26 @@ El monorepo tiene 4 workspaces: contracts (Solidity), apps/web (Next.js 16),
 apps/worker (Node.js WebSocket), packages/shared (tipos).
 
 Estos archivos son la fuente de verdad del proyecto. El orquestador NO los
-lee directamente â€” un sub-agente "Context Reader" los lee en Fase 0 y
+lee directamente — un sub-agente "Context Reader" los lee en Fase 0 y
 devuelve un resumen estructurado que se pasa a los demas sub-agentes:
 
-- package.json (raiz y por workspace) â€” dependencias y versiones pinned
-- AGENTS.md â€” convenciones, zonas, y tabla de skills
-- GGA-rules.md â€” reglas de calidad obligatorias (REJECT/REQUIRE)
+- package.json (raiz y por workspace) — dependencias y versiones pinned
+- AGENTS.md — convenciones, zonas, y tabla de skills
+- GGA-rules.md — reglas de calidad obligatorias (REJECT/REQUIRE)
 - apps/web/AGENTS.md, apps/worker/AGENTS.md, contracts/AGENTS.md,
-  packages/shared/AGENTS.md â€” convenciones por zona
+  packages/shared/AGENTS.md — convenciones por zona
 
 ## Naturaleza de esta actualizacion
 
 Esta automatizacion es un REFRESH GENERAL SEMANAL. Su proposito es mantener
-las skills al dia de forma preventiva â€” no responde a un bug concreto ni a
+las skills al dia de forma preventiva — no responde a un bug concreto ni a
 un version bump especifico. El objetivo es detectar drift de versiones, nuevas
 best practices, deprecations, y cambios breaking antes de que se conviertan
 en problemas. Trata cada skill como documento vivo que debe reflejar el estado
 actual del ecosistema.
 
 Toda la informacion que enters en las skills debe estar ADAPTADA AL CONTEXTO
-DE CRYPTODUELS. No se trata de copiar documentacion generica â€” cada skill debe
+DE CRYPTODUELS. No se trata de copiar documentacion generica — cada skill debe
 reflejar el stack, convenciones, reglas y restricciones que descubriste en los
 archivos del proyecto.
 
@@ -52,13 +52,13 @@ Nunca dejes documentacion generica sin contextualizar.
 
 ## Orquestacion
 
-### PRESUPUESTO DE CONTEXTO (OBLIGATORIO â€” INFRINGIR ESTO = FALLO)
+### PRESUPUESTO DE CONTEXTO (OBLIGATORIO — INFRINGIR ESTO = FALLO)
 
 Tu contexto NO debe superar 30k tokens. Si lo superas, se dispara
 auto-compaction que PIERDE todo el trabajo y detiene la automatizacion.
 
 REGLA ABSOLUTA: Si en algun momento te encuentras haciendo cualquiera de
-esto, ESTAS ROTO â€” detente y delega a un sub-agente:
+esto, ESTAS ROTO — detente y delega a un sub-agente:
 
 - Leyendo contenido de skills (SKILL.md, references/)
 - Llamando a la API HTTP de Context7 (`curl` a `api/v2/libs/search` + `api/v2/context` con `$CONTEXT7_API_KEY`)
@@ -75,23 +75,23 @@ El orquestador SOLO hace:
 
 ### Arquitectura de delegacion (3 capas)
 
-Capa 1 â€” Context Reader (1 sub-agente, al inicio):
+Capa 1 — Context Reader (1 sub-agente, al inicio):
   Lee package.json, AGENTS.md, GGA-rules.md, zone AGENTS.md.
   Devuelve resumen estructurado de 500 palabras: stack, versiones,
   convenciones clave, reglas GGA relevantes.
 
-Capa 2 â€” Family Researchers (1 por familia, max 4 concurrentes):
+Capa 2 — Family Researchers (1 por familia, max 4 concurrentes):
   Hace Context7 + WebSearch para una familia de skills.
   Lee las skills de su familia para determinar version actual.
   Devuelve delta estructurado con claims [verified] y URLs.
   Cada delta ~500-1k tokens.
 
-Capa 3 â€” Skill Updaters (1 por skill, lotes de 4 concurrentes):
+Capa 3 — Skill Updaters (1 por skill, lotes de 4 concurrentes):
   Lee skill, recibe delta de familia + resumen de contexto.
   Calcula score con rubrica, actualiza si hace falta.
   Devuelve score + highlights (5 lineas maximo).
 
-Flujo: Capa 1 â†’ Capa 2 â†’ Capa 3 â†’ Fase 5 (git workflow).
+Flujo: Capa 1 → Capa 2 → Capa 3 → Fase 5 (git workflow).
 El orquestador encadena las capas pero NUNCA hace el trabajo de una capa.
 
 ### Regla critica: NUNCA delegues todas las skills a un solo sub-agente
@@ -123,15 +123,15 @@ research compartida correctamente. Si haces esto, la automatizacion falla.
    - Restricciones por zona: <1-2 por zona>
    NO incluyas texto completo de los archivos. SOLO el resumen."
 
-4. Guarda el resumen del Context Reader â€” lo pasaras a los Skill Updaters
+4. Guarda el resumen del Context Reader — lo pasaras a los Skill Updaters
    en Fase 3. NO lo vuelvas a leer ni expandir.
-5. NO crees rama â€” Orca ya te pone en un worktree con su propia rama.
+5. NO crees rama — Orca ya te pone en un worktree con su propia rama.
    Trabaja directamente en la rama del worktree.
 
 ### Fase 1: Identificar familias
 
 Agrupa las skills por dependencia subyacente compartida. Las familias
-exactas dependen de groups.yaml en el momento de la ejecucion â€” no asumas
+exactas dependen de groups.yaml en el momento de la ejecucion — no asumas
 que son las mismas de siempre. Ejemplos de agrupacion: skills que cubren
 la misma libreria (ej: multiples skills de la misma tecnologia), skills
 que cubren el mismo framework en distintos aspectos.
@@ -160,7 +160,7 @@ Cada Family Researcher hace (en su propio contexto, no en el del orquestador):
 NOTA: Context7 tiene un limite de 3 calls por pregunta. Si llega al limite,
 usa solo WebSearch para esa familia. NO inventes informacion.
 
-### Regla anti-hallucination (OBLIGATORIA â€” pasar a cada Family Researcher)
+### Regla anti-hallucination (OBLIGATORIA — pasar a cada Family Researcher)
 
 Cada claim del delta DEBE incluir una URL de fuente primaria. Fuente primaria
 = GitHub release page, CHANGELOG.md, docs oficial, o blog post oficial del
@@ -171,11 +171,11 @@ Formato de cada claim en el delta:
 - [unverified] <claim> (sin fuente primaria encontrada)
 
 REGLA ABSOLUTA: Los claims [unverified] NO pueden ser escritos en las skills.
-Si un sub-agente recibe un claim [unverified], debe ignorarlo â€” no incluirlo
+Si un sub-agente recibe un claim [unverified], debe ignorarlo — no incluirlo
 en la skill. Solo los claims [verified] con URL pueden entrar.
 
 Si no puedes encontrar fuente primaria para un claim, NO lo incluyas en el
-delta. Es mejor un delta pequeÃ±o con claims verificados que un delta grande
+delta. Es mejor un delta pequeño con claims verificados que un delta grande
 con claims inventados.
 
 Cada Family Researcher devuelve SOLO el delta estructurado (no docs completas):
@@ -193,14 +193,14 @@ libreria, y mantiene el contexto del orquestador bajo.
 ### Fase 3: Dispatch de sub-agentes por skill
 
 Por cada skill del grupo, lanza un sub-agente con la herramienta task.
-Maximo 4 sub-agentes concurrentes (limite de suscripciÃ³n: 5 total).
+Maximo 4 sub-agentes concurrentes (limite de suscripción: 5 total).
 
 #### Mecanismo de batching (obligatorio)
 
 Lanza los sub-agentes en LOTES de 4. El patron es:
 
 1. Lanza 4 sub-agentes (skills 1-4)
-2. ESPERA a que los 4 terminen â€” no lances mas hasta que todos terminen
+2. ESPERA a que los 4 terminen — no lances mas hasta que todos terminen
 3. Recoge los 4 resultados y registralos en la tabla consolidada
 4. Lanza los siguientes 4 (skills 5-8)
 5. Repite hasta completar todas las skills
@@ -225,7 +225,7 @@ Esto evita que una segunda ejecucion en la misma semana repita el trabajo.
 Cada sub-agente recibe:
 - El nombre y ruta de la skill a actualizar
 - El delta de familia correspondiente (research ya hecha, solo claims [verified])
-- El contexto del proyecto (stack, convenciones, GGA rules â€” un resumen breve)
+- El contexto del proyecto (stack, convenciones, GGA rules — un resumen breve)
 - Instrucciones claras y especificas (ver plantilla abajo)
 
 #### Rubrica de frescura determinista (reemplaza "score subjetivo")
@@ -241,9 +241,9 @@ criterio vale 25 puntos. El score es la suma. No hay interpretacion:
 | Skill actualizada en los ultimos 30 dias (git log) | 25 | `git log -1 --format='%ci' -- .pi/skills/<skill>/` |
 
 Score total = suma de criterios (0-100).
-- Score 100: "Al dia" â€” no modificar
-- Score 75: Evaluar â€” un criterio falla, actualizar solo ese aspecto
-- Score <= 50: "Desactualizada" â€” actualizacion completa
+- Score 100: "Al dia" — no modificar
+- Score 75: Evaluar — un criterio falla, actualizar solo ese aspecto
+- Score <= 50: "Desactualizada" — actualizacion completa
 
 #### Plantilla de prompt para cada sub-agente
 
@@ -255,14 +255,14 @@ entre <corchetes>:
 Actualiza la skill "<nombre-skill>" en .pi/skills/<nombre-skill>/.
 
 ## Contexto del proyecto (resumen del Context Reader)
-<pegar aqui el resumen del Context Reader â€” maximo 500 palabras>
+<pegar aqui el resumen del Context Reader — maximo 500 palabras>
 
-## Research ya hecha (delta de familia â€” solo claims verificados)
+## Research ya hecha (delta de familia — solo claims verificados)
 <pegar aqui el delta de familia compilado por el Family Researcher, SOLO claims [verified]>
 
 ## Si el delta es insuficiente
 Puedes hacer TU PROPIO research adicional (Context7, WebSearch) para llenar
-huecos. El orquestador NO puede hacer esto por ti â€” tu eres el sub-agente
+huecos. El orquestador NO puede hacer esto por ti — tu eres el sub-agente
 con contexto fresco. Aplica la misma regla anti-hallucination: todo claim
 debe tener URL de fuente primaria.
 
@@ -277,11 +277,11 @@ debe tener URL de fuente primaria.
 3. Si score == 100: reporta "Al dia" y termina sin modificar nada
 4. Si score < 100:
    a. Merge incremental: preserva estructura, no reescribas, solo anade/modifica
-   b. Adapta toda la informacion al contexto CryptoDuels â€” no dejes
+   b. Adapta toda la informacion al contexto CryptoDuels — no dejes
       documentacion generica, conecta con las zonas del monorepo que afecta
    c. TODO claim que escribas debe tener fuente primaria (URL). Si no tienes
       URL para un claim, NO lo escribas.
-   d. Quality gate: SKILL.md < 800 lineas post-merge (exceso â†’ references/)
+   d. Quality gate: SKILL.md < 800 lineas post-merge (exceso → references/)
    e. Si existe references/rules.yaml: sincroniza versiones y reglas (G6/G7)
    f. Aplica los cambios al disco directamente (modo --auto)
 5. Reporta en este formato:
@@ -299,7 +299,7 @@ Si encuentras un patron nuevo, traducelo a como aplica ESPECIFICAMENTE
 en CryptoDuels. Nunca dejes documentacion generica sin contextualizar.
 
 Si la skill falla por complejidad (merge conflict, contenido ambiguo),
-NO la fuerces â€” reporta "requiere atencion manual" con el motivo.
+NO la fuerces — reporta "requiere atencion manual" con el motivo.
 
 ---
 
@@ -327,7 +327,7 @@ Estado terminal en abort (OBLIGATORIO):
    - Titulo: "update-skills: testing group batch failure (<fecha>)"
    - Body: tabla de skills fallidas con motivo de fallo
 4. NO crees PR. NO commitees nada.
-5. Reporta "ABORTED â€” <N> skills fallidas, <M> descartadas, issue #<N> creado"
+5. Reporta "ABORTED — <N> skills fallidas, <M> descartadas, issue #<N> creado"
 
 Esto garantiza que un abort no deja estado parcial en el repo.
 
@@ -356,9 +356,9 @@ Tras completar todas las skills (sin abort):
       - Titulo: chore(skills): update testing group (deep refresh <fecha>)
       - Body: incluir tabla consolidada de todas las skills
 4. Si 0 skills necesitan actualizacion (todas al dia o skipped): NO crees PR,
-   reporta "Grupo testing al dia â€” <N> verificadas, <M> skipped por idempotencia"
+   reporta "Grupo testing al dia — <N> verificadas, <M> skipped por idempotencia"
 
-### Esta es una ejecucion automatizada â€” NO hay entrevista interactiva.
+### Esta es una ejecucion automatizada — NO hay entrevista interactiva.
 
 Pre-responde las preguntas de alcance del skill update-skills:
 - Motivacion: refresh general semanal, mantener skills al dia de forma
