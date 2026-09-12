@@ -259,7 +259,7 @@ describe('emergencyCancel', () => {
 
   // ─── JD-B: VRF mapping hygiene on cancel ─────────────────────────────
 
-  it('cleans the VRF mapping so a late callback after emergencyCancel is silent', async () => {
+  it('late VRF callback after emergencyCancel emits LateVrfCallback and deletes the mapping', async () => {
     const { vault, operator, vrfCoordinator, publicClient, testClient } =
       await withDuelForEmergencyCancel();
 
@@ -270,11 +270,11 @@ describe('emergencyCancel', () => {
     const cancelHash = await vault.write.emergencyCancel([1n], { account: operator.account });
     await publicClient.waitForTransactionReceipt({ hash: cancelHash });
 
-    // The mapping entry is deleted before the status change, so a late VRF callback finds
-    // duelId 0 and returns without emitting. Without the fix the stale mapping still
-    // pointed at the cancelled duel and this emitted LateVrfCallback.
+    // The mapping survives cancellation so _fulfillRandomSeed attributes the late
+    // callback to the cancelled duel, emits LateVrfCallback, and cleans the mapping.
     const lateHash = await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 42n]);
     const lateReceipt = await publicClient.waitForTransactionReceipt({ hash: lateHash });
+
     const lateEvent = lateReceipt.logs.find((log) => {
       try {
         return (
@@ -286,10 +286,20 @@ describe('emergencyCancel', () => {
       }
     });
 
-    assert.equal(
-      lateEvent,
-      undefined,
-      'late VRF callback must be silent once the mapping is cleaned',
-    );
+    assert.ok(lateEvent, 'LateVrfCallback event must be emitted for late callback after emergencyCancel');
+
+    const decoded = decodeEventLog({
+      abi: vault.abi,
+      data: lateEvent!.data,
+      topics: lateEvent!.topics,
+    });
+    const args = decoded.args as { duelId: bigint; reqHash: `0x${string}`; status: number };
+    assert.equal(args.duelId, 1n, 'LateVrfCallback duelId must match cancelled duel');
+    assert.equal(args.reqHash, reqHash, 'LateVrfCallback reqHash must match original request');
+    assert.equal(args.status, DuelStatus.CANCELLED, 'LateVrfCallback status must be CANCELLED');
+
+    // Mapping is now cleaned by the callback
+    const mappingAfter = await vault.read.vrfRequestToDuelId([reqHash]);
+    assert.equal(mappingAfter, 0n, 'vrfRequestToDuelId must be deleted after late callback');
   });
 });
