@@ -1513,97 +1513,43 @@
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 151,
+    "line": 245,
     "pattern": "^max_uint256 % 2 = 1 → P2 gana \\(impar → player2\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 161,
-    "pattern": "^p1 = \\(\\d+ % 6\\) \\+ 1 = \\d+, p2 = \\(\\d+ % 6\\) \\+ 1 = \\d+ → P1 > P2 \\(wait, check byte order\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 178,
-    "pattern": "^p1 = \\(\\d+ % 6\\) \\+ 1 = \\d+, p2 = \\(\\d+ % 6\\) \\+ 1 = \\d+ → P2 > P1 \\(no empate\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 185,
-    "pattern": "^p1 = \\(\\d+ % 100\\) \\+ 1 = \\d+, p2 = \\(\\d+ % 100\\) \\+ 1 = \\d+ → P1 > P2\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 192,
-    "pattern": "^p1 = \\(\\d+ % 100\\) \\+ 1 = \\d+, p2 = \\(\\d+ % 100\\) \\+ 1 = \\d+ → P2 > P1\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 199,
-    "pattern": "^p1 = \\(\\d+ % 100\\) \\+ 1 = \\d+, p2 = \\(\\d+ % 100\\) \\+ 1 = \\d+ → P2 > P1 \\([^)]*\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 216,
-    "pattern": "^p1 = \\((\\d+) % 6\\) \\+ 1 = \\d+, p2 = \\(\\(\\d+>> 8\\) % 6\\) \\+ 1 = \\d+ → empate\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 223,
-    "pattern": "^p1 = \\(\\d+ % 6\\) \\+ 1 = \\d+, p2 = \\(\\d+ % 6\\) \\+ 1 = \\d+ → empate\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 230,
-    "pattern": "^p1 = \\(\\d+ % 100\\) \\+ 1 = \\d+, p2 = \\(\\d+ % 100\\) \\+ 1 = \\d+ → empate\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 237,
-    "pattern": "^p1 = \\(seed % 6\\) \\+ 1 = \\((\\d+) % 6\\) \\+ 1 = (\\d+), p2 = \\(\\(seed >> 8\\) % 6\\) \\+ 1 = \\((\\d+) % 6\\) \\+ 1 = (\\d+)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 244,
+    "line": 349,
     "pattern": "^p2 = \\(\\d+ % 6\\) \\+ 1 = \\d+ → P2 > P1 \\(no empate\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 248,
+    "line": 353,
     "pattern": "^p2 = \\(\\d+ % 100\\) \\+ 1 = \\d+ → P2 > P1 \\(no empate\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 252,
+    "line": 357,
     "pattern": "^p2 = \\(0 % 100\\) \\+ 1 = \\d+ → empate\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 256,
+    "line": 361,
     "pattern": "^p2 = \\(\\d+ % 6\\) \\+ 1 = \\d+ → empate\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 260,
+    "line": 365,
     "pattern": "^p2 = \\(\\d+ >> 16\\) % 2 = 0 → P1 gana\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 300,
+    "line": 408,
     "pattern": "^winner = (\\d+) \\(valid, (?:no zero|never 0)\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
