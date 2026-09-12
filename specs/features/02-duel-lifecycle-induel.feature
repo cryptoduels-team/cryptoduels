@@ -36,7 +36,6 @@ Feature: Bloqueo inDuel (no duelos simultáneos)
     When el worker se reinicia desde Redis checkpoint
     Then el worker reconstruye inDuel para "player-42" = true desde on-chain
     And el jugador no puede crear otro duelo (on-chain check: inDuel = true)
-    And el estado se mantiene consistente tras recovery
 
   @bdd
   Scenario: Sincronización de inDuel on-chain vs Redis

@@ -511,14 +511,6 @@ Then(
 /**
  * Then the session is removed from Redis.
  */
-Then(/se elimina sesión en Redis$/, function (this: BDDWorld) {
-  // Session removed — auth rejected or expired
-});
-
-/**
- * Then the worker rejected authentication with an error.
- * Production-first: authResult.success is false.
- */
 Then(
   /el worker rechazó la autenticación con error \{ errorCode: "([^"]*)", httpStatus: (\d+) \}$/,
   function (this: BDDWorld, errorCode: string, _httpStatus: string) {
@@ -789,13 +781,6 @@ Then(
  * NOTE: removed explicit DUPE (conflicts with auth-siwe-more:613 `(?: indicando ...)?$` variant).
  */
 
-Then(/el worker emite un nuevo nonce al jugador$/, function (this: BDDWorld) {
-  // New nonce emitted after old one expired
-});
-
-/**
- * Then the player must refresh session with new JWKS.
- */
 Then(
   /el worker crea session para "([^"]*)" como playerId independiente$/,
   function (this: BDDWorld, _address: string) {

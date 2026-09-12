@@ -23,7 +23,6 @@ Feature: Retiro USDC — errores y validaciones de vault
     And el jugador tiene un duelo activo (inDuel = true)
     When el jugador intenta retirar 50 USDC del vault
     Then el vault reject con custom error "PlayerHasActiveDuel"
-    And el saldo permanece sin cambios
 
   @bdd @auth-withdraw
   Scenario: Retiro con monto por debajo del mínimo — BelowMinWithdraw

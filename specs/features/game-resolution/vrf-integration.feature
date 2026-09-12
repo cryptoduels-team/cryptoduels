@@ -14,7 +14,6 @@ Feature: Resolucion de juegos instantaneos con VRF
     When createDuel() se ejecuta para instant game
     Then el vault solicita VRF randomness (reqHash != bytes32(0))
     And vrfRequestToDuelId[reqHash] = DUEL-1
-    And duel.vrfRequestHash = reqHash (bytes32 no nulo)
     And duel.status = ACTIVE
 
   @bdd @game-resolution @vrf

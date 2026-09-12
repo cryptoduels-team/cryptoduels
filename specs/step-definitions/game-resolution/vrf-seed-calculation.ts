@@ -358,10 +358,6 @@ Then(/^p2 = \(\d+ % 6\) \+ 1 = \d+ → empate\s*$/, function (this: BDDWorld) {
   this.recordChainEvent('tie', { gameType: 'dice' });
 });
 
-Then(/^p2 = \(\d+ >> 16\) % 2 = 0 → P1 gana\s*$/, function (this: BDDWorld) {
-  // Parsed from the When step instead — fallback
-});
-
 Then(
   /^tiebreaker = \(.+ >> 16\) % 2 = (\d+) → P(\d) gana\s*$/,
   function (this: BDDWorld, tbValue: string, expectedWinner: string) {

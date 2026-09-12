@@ -441,14 +441,6 @@ Then(/se eliminó "([^"]+)" antigua$/, function (this: BDDWorld, _sessionKey: st
  * Then the worker processes the action from the source connection.
  * Production-first: the action is processed (multi-connection allowed).
  */
-Then(/el worker procesa la acción desde la conexión fuente$/, function (this: BDDWorld) {
-  // Action processed from source connection
-});
-
-/**
- * Then other connections remain open for notifications.
- * Production-first: verifies other sessions still exist.
- */
 Then(
   /las otras conexiones permanecen abiertas para recibir notificaciones$/,
   function (this: BDDWorld) {

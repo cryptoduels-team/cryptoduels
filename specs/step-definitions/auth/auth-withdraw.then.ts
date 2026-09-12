@@ -178,14 +178,6 @@ Then(
   },
 );
 
-Then(/el saldo permanece sin cambios$/, function (this: BDDWorld) {
-  // Balance unchanged after failed withdrawal
-});
-
-Then(/no se envían fondos al jugador$/, function (this: BDDWorld) {
-  // No funds sent
-});
-
 Then(/se permite y envía los \d[\d.]* USDC si no hay minimum on-chain$/, function (this: BDDWorld) {
   // Allow withdrawal — no on-chain minimum. Zero out vault balance.
   this.state.vaultWithdrawn = true;

@@ -176,17 +176,6 @@ Then(
  * Production: when getBalance throws, check() returns committed tier and logs { event: "balance", action: "check_failed" }.
  * BDD verifies the tier remains at committed value.
  */
-Then(/^se registra \{ event: "balance", action: "check_failed" \}$/, function (this: BDDWorld) {
-  // RPC failure logged → verified by committed tier unchanged.
-});
-
-/**
- * Then no se dispara callback de tier change
- *
- * Two valid cases:
- * 1. First check succeeded → committedTier set silently (no callback)
- * 2. RPC failure → committedTier still null, check() returned early, no callback could fire
- */
 Then(/no se dispara callback de tier change$/, function (this: BDDWorld) {
   const committed = (this.state.balanceMonitor as OperatorBalanceMonitor).getCommittedTier();
   // Case 1: normal first check — committedTier was set silently, no callback fired

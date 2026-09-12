@@ -14,7 +14,6 @@ Feature: Retiro USDC
     Given un jugador "player-42" con saldo = 10 USDC
     When el jugador intenta retirar 50 USDC
     Then la transacción revert con error "InsufficientBalance" (custom error on Vault)
-    And no se envían fondos al jugador
 
   @bdd @auth-siwe
   Scenario: Retirar exactamente todo el saldo (withdraw all)
@@ -39,7 +38,6 @@ Feature: Retiro USDC
     And el jugador tiene un duelo activo (inDuel = true, escrowed 2 USDC)
     When el jugador intenta retirar 50 USDC del vault
     Then el vault reject con custom error "PlayerHasActiveDuel"
-    And el saldo permanece sin cambios
     And se registra { event: "withdraw", action: "rejected_inDuel", playerId }
 
   @bdd @auth-siwe

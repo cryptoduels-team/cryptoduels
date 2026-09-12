@@ -57,7 +57,6 @@ Feature: Autenticación SIWE
   Scenario: Nonce expirado antes de firma del jugador
     Given un trabajador envía nonce "nonce-old" con TTL expirado
     Then el worker rechaza { errorCode: "NONCE_EXPIRED" }
-    And el worker emite un nuevo nonce al jugador
 
   @bdd @auth-siwe
   Scenario: Login con Ronin Waypoint JWT

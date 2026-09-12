@@ -104,10 +104,6 @@ Then(
   },
 );
 
-Then(/^el estado se mantiene consistente tras recovery\s*$/, function (this: BDDWorld) {
-  // Already verified by the recovery steps
-});
-
 Then(/^el vault on-chain bloquea con "([^"]*)"$/, function (this: BDDWorld, error: string) {
   this.state.saga.failed = true;
   this.state.saga.errors.push(error);

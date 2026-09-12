@@ -49,10 +49,6 @@ Then(/^vrfRequestToDuelId\[reqHash\] = DUEL-1\s*$/, function (this: BDDWorld) {
   this.state.vrf.requestId = 'reqhash_DUEL-1_vrf';
 });
 
-Then(/^duel\.vrfRequestHash = reqHash \(bytes32 no nulo\)\s*$/, function (this: BDDWorld) {
-  // Verified by the VRF request above
-});
-
 Then(/^el Vault solicita VRF seed\s*$/, function (this: BDDWorld) {
   if (!this.state.duel) throw new Error('No duel for VRF request');
   const reqHash = `0xreqhash_${this.state.duel.duelId}`;

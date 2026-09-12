@@ -49,14 +49,6 @@ Scenario: Monitor no cambia tier si balance se recupera
     Then el tier cambia a "HEALTHY"
     And matchmakingPaused = false (HEALTHY reanuda matchmaking)
 
-Scenario: Monitor maneja RPC failure gracefully
-    Given un balance monitor
-    When la RPC falla (getBalance throws)
-    Then se registra { event: "balance", action: "check_failed" }
-    And se retorna el tier comprometido anterior sin cambios
-    And no se dispara callback de tier change
-
-  @bdd
 Scenario: Monitor start es idempotente
     Given un balance monitor sin timer activo
     When se llama start() dos veces

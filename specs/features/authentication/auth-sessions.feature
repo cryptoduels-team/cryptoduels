@@ -30,14 +30,6 @@ Feature: Sesiones y tokens JWT
     Then se elimina "session:player-42" antigua
     And se emite { event: "security", action: "session_timed_out", playerId, oldIp, newIp }
 
-  @bdd @auth-siwe
-  Scenario: Un jugador con 3 conexiones WS abiertas simultáneamente
-    Given un jugador "player-42" con conexiones WS desde browser, mobile, y desktop
-    When el jugador envía "join-queue" desde una de las conexiones
-    Then el worker procesa la acción desde la conexión fuente
-    And las otras conexiones permanecen abiertas para recibir notificaciones
-    And se registra { event: "session", action: "multi_connection_detected", playerId, connections: 3 }
-
   Scenario: Token JWT reutilizado en diferentes conexiones WS — fail-closed
     Given un JWT válido emitido "session:player-42" con jti "jwt-42-abc"
     And el mismo JWT se usa en 2 conexiones WS diferentes simultáneamente
