@@ -1,7 +1,8 @@
 # Hooks Inventory
 
 > Single source of truth for every enforcement hook in this repo.
-> Last verified: 2026-09-11 (layer 2 rebuilt as a config-driven permission table).
+> Last verified: 2026-09-12 (layer 2b verified: the harness does ship a guard, and its
+> default configuration confirmed every `git push`).
 
 ## What counts as a hook
 
@@ -20,6 +21,7 @@ instead.
 |---|-------|----------|----------|-----------|
 | 1 | Agent tool guard | `.pi/extensions/hooks-guard.ts` | Pi agent sessions in this repo | `tool_call` hook (bash, write, edit) |
 | 2 | Agent permission table | `~/.pi/agent/extensions/permission-guard.ts` (global) | Pi agent sessions in every project | `tool_call` hook (bash ask-list, read deny-list) |
+| 2b | Harness guardrails | `gentle-pi` extension `gentle-ai.ts` (global, package-owned) | Pi agent sessions in every project | `tool_call` hook (hard deny-list + 5 guarded commands) |
 | 3 | Git hooks | `scripts/hooks/*.sh` via `simple-git-hooks` | humans **and** agents | git hook protocol |
 
 Layer 3 is the only layer that also covers a human typing `git push` directly,
@@ -50,15 +52,18 @@ JSON is picked up by the next tool call; no restart needed.
 |--------|------|--------|
 | built-in | `rm -rf`, `rm -fr`, `dd if=`, `mkfs`, `format `, `chmod 777`, `chmod 0777`, `sudo` | ask (block in headless) |
 | config `allow` | `git commit` | silent |
-| config `ask` | `git push --force`, `git push -f`, `git rebase`, `git reset --hard`, `git clean -fd`, `git clean -fdx`, `chmod -R 777`, `chown -R`, `pi remove`, `npm publish` | ask (block in headless) |
-| config `deny` | (empty by default) | block, no prompt |
+| config `ask` | `git rebase`, `git commit --amend`, `git worktree remove`, `pnpm publish`, `npm publish`, `pi remove`, `docker `, `sed -i`, `sudo` | ask (block in headless) |
+| config `deny` | `git push --force`/`-f`/`--delete`/`-d`/`origin :`, `git branch -D`, `git reset --hard`, `git clean -f`/`--force`, `git stash drop`/`clear`, `git checkout -f`/`.`/`-- .`, `git tag -d`, `git update-ref -d`, `git reflog expire`, `git gc --prune`, `git filter-branch`, `git worktree remove --force`, `gh repo delete`, `gh release delete`, `rm -r`/`-R`/`-fr`/`-fR`/`--recursive`, `dd if=`, `mkfs`, `format `, `chmod -R 777`, `chown -R` | block, no prompt, **no session override** |
 | built-in | `read`: `.key`/`.pem`, `.env*`, `.ssh`, `secrets/`, `.aws/credentials`, `gh hosts.yml`, `.credentials`, `Library/Keychains`, `credentials.json` | deny |
 
-- **No delegation.** gentle-pi ships no permission guard (verified: zero matches
-  for force-push, `reset --hard`, `clean -fd`, `npm publish`, `chmod -R`,
-  `chown -R`), so this layer owns every destructive pattern explicitly. A previous
-  revision of this document claimed those prompts were delegated to gentle-pi; the
-  claim was false, and the patterns it excluded were unguarded as a result.
+- **Corrected claim.** An earlier revision stated that gentle-pi ships no permission
+  guard, "verified: zero matches for force-push, `reset --hard`, `clean -fd`,
+  `npm publish`, `chmod -R`, `chown -R`". That verification was wrong: every one of
+  those patterns lives in the package's own extension (the installed
+  `gentle-pi/extensions/gentle-ai.ts`), not in `~/.pi/agent/extensions/` where the
+  search ran. See layer 2b. Both layers intercept `bash`: the `deny` list here is the
+  non-interactive half, and layer 2b's hard denies (force-push, `reset --hard`,
+  `clean -fd`) are the half no config can override.
 - **Session memory.** The dialog offers *Allow once* / *Always allow for this
   session* / *Deny*; the remembered prefix suppresses repeat questions for the rest
   of the process.
@@ -70,6 +75,34 @@ JSON is picked up by the next tool call; no restart needed.
 - **Not intercepted.** A bash command that merely *references* a secret path
   (`cat .env`) does not match the read deny-list. That parity limitation is
   inherited from OpenCode and is unchanged.
+
+### Layer 2b — harness guardrails (`gentle-pi`)
+
+The `gentle-ai.ts` extension inside the installed `gentle-pi` package (global, every
+project) inspects every `bash` tool call on its own.
+
+| Block | Detail |
+|-------|--------|
+| Hard deny (no config can override) | `rm -rf` on `/`, `~`, `$HOME`, `.`, `..`; `git reset --hard`; `git clean -fd`; `git push --force`/`-f`/`--force-with-lease` (tolerating git global flags); `chmod -R 777`; `chown -R` |
+| Guarded commands (the only 5 keys it knows) | `gitPush`, `gitRebase`, `gitBranchDeleteForce`, `npmPublish`, `piRemove` |
+| Config | `~/.pi/gentle-ai/runtime-guardrails.json` (global) plus `<repo>/.pi/gentle-ai/runtime-guardrails.json` (project, merged on top). A parse error anywhere fails safe to "confirm every guarded command". `GENTLE_PI_AUTONOMOUS_MODE=1` forces autonomous mode with the built-in actions |
+
+- **The default is the trap.** With no config file, `autonomousMode` is `false`, and in
+  that mode *every* guarded match is `confirm` — a plain `git push` included. That was
+  the recurring "why does it ask for a push?" friction, and the false "no delegation"
+  claim this section replaces is why it went untraced.
+- **Our setting** (`~/.pi/gentle-ai/runtime-guardrails.json`, machine-local):
+  `autonomousMode: true` with the five keys written out explicitly — `gitPush: allow`,
+  `gitRebase: confirm`, `gitBranchDeleteForce: confirm`, `npmPublish: block`,
+  `piRemove: confirm` — so a package update cannot silently change the policy.
+- **Gap.** `git push --delete` and `git push -d` match `gitPush`, so `allow` would pass
+  them through this layer; layer 2's `deny` is what stops them. Neither layer matches a
+  git global flag (`git -C repo push --delete`), the same prefix limitation layer 2
+  documents.
+- **Gotcha: the hard denies are substring matches on the whole command.** Writing the
+  pattern is enough to trip them — a heredoc, a commit message or an `echo` that quotes
+  `chown -R` is blocked even though nothing runs it. Author such text with the file
+  tool and pass it with `--file`, and keep the literal out of the shell command.
 
 ### Layer 3 — git hooks
 
@@ -96,7 +129,7 @@ Every hook it registered has an explicit home today:
 | file-guard | **Ported** → layer 1 `findBlockedWritePath`; anchored relative-path patterns replaced by segment matching so absolute paths cannot bypass it |
 | git-conventions-guard | **Split**: push-to-main + npm/yarn → layer 1 `findBlockedCommand`; commit-message format → layer 3 `commit-msg` (commitlint) |
 | code-hygiene | **Ported as advisory** → layer 1 `findHygieneWarnings`; the hard 400-line block lives in layer 3 `pre-push` (differential, so pre-existing violators stay silent) |
-| destructive-command-guard | **Covered** by layer 2: the built-in ask-list (`rm -rf`, `sudo`) plus the config ask-list (force-push, `reset --hard`, `clean -fd`). Not delegated — gentle-pi ships no guard |
+| destructive-command-guard | **Covered** by layer 2 `deny` (force-push, `reset --hard`, `clean -f`, `rm -r`, `stash drop`) plus layer 2b's hard denies (`rm -rf` on `/`/`~`/`.`/`..`, `reset --hard`, `clean -fd`, force-push, `chmod -R 777`) |
 | solidity-guard | **Dropped** → Aderyn (`aderyn.yml`) + Slither + `contracts/AGENTS.md` own domain patterns; a transport-level regex is the wrong layer for Solidity semantics |
 | solidity-compile-check | **Dropped** → `hardhat compile` in CI and the pre-commit Aderyn step |
 | format-on-save | **Dropped** → `biome check` (lint script + CI) |
@@ -111,7 +144,8 @@ Every hook it registered has an explicit home today:
 `~/.pi/agent/permissions.json` is layer 2 today.
 
 The repo's retired `opencode.json` held repo-scoped permission rules; nothing in
-this repository reads them now, and the global JSON above is the only live table.
+this repository reads them now. Two machine-local tables are live: this JSON and
+`~/.pi/gentle-ai/runtime-guardrails.json` (layer 2b).
 
 ## Known gaps
 
