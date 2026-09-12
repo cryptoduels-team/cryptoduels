@@ -16,7 +16,6 @@
 import 'dotenv/config';
 import {
   type Address,
-  type Chain,
   createPublicClient,
   createWalletClient,
   encodeDeployData,
@@ -25,13 +24,6 @@ import {
   parseGwei,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-
-const saigon: Chain = {
-  id: 202601,
-  name: 'Saigon Testnet',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: { default: { http: ['https://saigon-testnet.roninchain.com/rpc'] } },
-};
 
 const VRF_COORDINATOR: Address = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312';
 const CALLBACK_GAS_LIMIT = 500_000n;
@@ -79,6 +71,7 @@ const MINIMAL_VRF_CONSUMER_ABI = [
 // Compiled bytecode of MinimalVRFConsumer (must compile contracts first)
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { saigon } from './lib/saigon.js';
 
 function loadConsumerBytecode(): `0x${string}` {
   const artifactPath = resolve(

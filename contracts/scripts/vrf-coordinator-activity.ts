@@ -1,11 +1,6 @@
 import { type Address, createPublicClient, http } from 'viem';
+import { saigon } from './lib/saigon.js';
 
-const saigon = {
-  id: 202601,
-  name: 'Saigon',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: { default: { http: ['https://saigon-testnet.roninchain.com/rpc'] } },
-} as const;
 const VRF_COORDINATOR: Address = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312';
 
 const client = createPublicClient({ chain: saigon, transport: http() });

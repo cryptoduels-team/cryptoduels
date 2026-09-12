@@ -1,11 +1,6 @@
 import { type Address, createPublicClient, type Hex, http } from 'viem';
+import { saigon } from './lib/saigon.js';
 
-const saigon = {
-  id: 202601,
-  name: 'Saigon',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: { default: { http: ['https://saigon-testnet.roninchain.com/rpc'] } },
-} as const;
 const PROXY: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
 const ABI = [
   {

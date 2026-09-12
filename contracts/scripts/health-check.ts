@@ -17,17 +17,7 @@
 
 import 'dotenv/config';
 import { type Address, createPublicClient, formatUnits, http, isAddress } from 'viem';
-
-// --- Saigon chain definition ---
-const saigon = {
-  id: 202601,
-  name: 'Saigon Testnet',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: {
-    default: { http: ['https://saigon-testnet.roninchain.com/rpc'] },
-  },
-} as const;
-
+import { saigon } from './lib/saigon.js';
 // --- Known addresses ---
 const VAULT_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
 const GAME_RESOLVER: Address = '0x660fc36b4851ed888ab69beeb6c81e3e436a6a8c';

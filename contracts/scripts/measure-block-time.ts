@@ -15,14 +15,8 @@
  */
 
 import 'dotenv/config';
-import { type Chain, createPublicClient, http } from 'viem';
-
-const saigon: Chain = {
-  id: 202601,
-  name: 'Saigon Testnet',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: { default: { http: ['https://saigon-testnet.roninchain.com/rpc'] } },
-};
+import { createPublicClient, http } from 'viem';
+import { saigon } from './lib/saigon.js';
 
 const BLOCKS_TO_FETCH = 10;
 const REAPER_VRF_TIMEOUT_BLOCKS = 20;

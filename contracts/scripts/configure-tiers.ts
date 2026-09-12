@@ -19,6 +19,7 @@ import {
   parseUnits,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { saigon } from './lib/saigon.js';
 
 function isHex(value: string): value is Hex {
   return /^0x[0-9a-fA-F]{64}$/.test(value);
@@ -28,17 +29,6 @@ function toHex(value: string): Hex {
   if (!isHex(value)) throw new Error('Invalid hex string');
   return value;
 }
-
-// --- Saigon testnet chain definition ---
-const saigon = {
-  id: 202601,
-  name: 'Saigon Testnet',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: {
-    default: { http: ['https://saigon-testnet.roninchain.com/rpc'] },
-  },
-} as const;
-
 // --- Vault ABI (only setTier + tiers needed) ---
 const vaultAbi = [
   {

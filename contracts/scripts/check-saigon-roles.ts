@@ -1,13 +1,8 @@
 import 'dotenv/config';
 import { type Address, createPublicClient, type Hex, http, keccak256, toBytes } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { saigon } from './lib/saigon.js';
 
-const saigon = {
-  id: 202601,
-  name: 'Saigon',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: { default: { http: ['https://saigon-testnet.roninchain.com/rpc'] } },
-} as const;
 const PROXY: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
 const OPERATOR_ROLE: Hex = keccak256(toBytes('OPERATOR_ROLE'));
 const DEFAULT_ADMIN_ROLE: Hex =

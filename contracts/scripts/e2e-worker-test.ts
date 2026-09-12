@@ -22,15 +22,6 @@ import { privateKeyToAccount } from 'viem/accounts';
 const WORKER_HTTP_URL = process.env.WORKER_URL ?? 'https://worker-production-93ca.up.railway.app';
 const WORKER_WS_URL = WORKER_HTTP_URL.replace('https://', 'wss://').replace('http://', 'ws://');
 
-const _saigon = {
-  id: 202601,
-  name: 'Saigon Testnet',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: {
-    default: { http: ['https://saigon-testnet.roninchain.com/rpc'] },
-  },
-} as const;
-
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
 type StepResult = { step: number; name: string; status: 'PASS' | 'FAIL' | 'SKIP'; detail: string };
