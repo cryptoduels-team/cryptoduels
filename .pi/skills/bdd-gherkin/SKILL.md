@@ -182,6 +182,45 @@ node scripts/run-bdd.mjs --quiet                # CI-friendly
 | "Cuando el timeout expira, el jugador sale de la cola" | fakeTimers + `expireStale()` directa | Timeout real funciona ⚠️ | ⚠️ Unit test Vitest mejor |
 | "Cuando el servidor se cae, los duelos activos se recuperan" | Solo mock de IO | Depende del transport ❌ | ⚠️ Integration test |
 
+## Falsabilidad — un `Then` que no puede fallar no es verificación
+
+**Criterio de aceptación: mutar la expectativa del feature y exigir que el suite falle.** Si sigue verde con un valor absurdo, el paso describe, no comprueba. Medido aquí: 11 escenarios pasaban con `"Saldo: 999999999.50 USD999999C"` y contadores idénticos.
+
+### El paso lee la realidad, no la inyecta
+
+| Anti-forma | Por qué no verifica |
+|---|---|
+| `Then(/.../, () => { /** comentario */ })` | Cuerpo vacío: nunca puede fallar |
+| `function () { this.recordChainEvent('p2_wins', {p2_wins: true}) }` | **Auto-referencial**: escribe el hecho que luego parece confirmar |
+| `function () { this.state.duel.status = 'RESOLVED' }` | Un `Then` solo afirma; si muta estado, el escenario es tautológico |
+| `if (winner !== 1 && winner !== 2) throw ...` | Verifica la **forma**, no la corrección: cualquier ganador equivocado pasa |
+
+### Dónde sí hay verdad en el harness
+
+Estado que **escribió la producción**, nunca lo que el propio paso guardó: `worker.duelState` / `TestableDuelState` · `worker.vault.getBalance(addr)` · `sessionManager` · mensajes WS observados (`findMessage(ctx, type)`) · las funciones puras exportadas que replican el contrato (`resolveDice`, `resolveGame`).
+
+### Los literales del feature se derivan de la autoridad
+
+8 de 13 filas de `vrf-integration.feature` afirmaban aritmética que contradecía `GameResolver.sol` (bits 0-7 = `seed % N`, 8-15 = `(seed >> 8) % N`, bit 16 = tiebreaker) y nadie lo veía, porque ningún paso calculaba. Regenerar los valores desde el contrato o la función pura y dejar que el `Then` los contraste; nunca escribirlos a mano.
+
+### Tres vías de falso verde en el runner
+
+| Vía | Efecto |
+|---|---|
+| `--no-strict` | Un paso indefinido no falla |
+| `retry` en la config de Cucumber | Un escenario inestable se lava reintentando |
+| El chequeo del reporte cuenta solo `passed`/`failed` | `undefined`/`pending`/`ambiguous` salen con exit 0 |
+
+### El ratchet
+
+`scripts/check-bdd-assertions.mjs` falla si un `Then` nace sin aserción y no está en `specs/.bdd-assertion-baseline.json`. El baseline **solo decrece**, lo que permite aterrizar el gate antes de pagar la deuda sin romper CI. Al añadir un helper de aserción propio, registrarlo en `ASSERTING_SIGNALS` o el ratchet no lo reconocerá y el número mentirá.
+
+### Trampas de instrumentación (pagadas con dos roturas)
+
+- **Aridad de Cucumber**: el handler recibe los grupos capturados y, si la firma declara más parámetros de los que el regex captura, el sobrante es el **callback** (`(error, result) => {`). Un parámetro que llega como función es eso, no un dato raro.
+- **Nunca insertar código fuera del cuerpo**: como primera sentencia dentro de la función, jamás antes del `}`, ni partiendo una firma multilínea. Y usar los **parámetros capturados**, no locales declaradas después.
+- **Un archivo de pasos sin estado no es un test**: si los `Given` también son no-ops, ningún `Then` puede afirmar; la unidad de borrado es el archivo, no el paso.
+
 ## Anti-Patrones
 
 | Anti-patrón | Por qué | Correcto |
