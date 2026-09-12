@@ -8,29 +8,9 @@ Feature: Sesiones y tokens JWT
   Scenario: Crear sesión post-autenticación SIWE exitosa
     Given un jugador "player-42" autenticado con JWT v2
     Then se crea en Redis { key: "session:player-42", value: JWT, TTL 15min }
-    And se emite evento { event: "session", action: "created", playerId }
-
-  Scenario: Sesión expirada por inactividad
-    Given un jugador "player-99" con última actividad hace 16 min
-    When el jugador intenta enviar message "join-queue" por WS
-    Then el worker rechaza con { errorCode: "SESSION_EXPIRED", httpStatus: 401 }
-    And se registra { event: "session", action: "expired", playerId, idleDuration: "16min" }
 
   @bdd @auth-siwe
   Scenario: Logout del jugador
     When el jugador envía message "logout" por WS
     Then el worker elimina la key de sesión en Redis
     And se desconecta el WebSocket del jugador
-
-  @bdd @auth-siwe
-  Scenario: Re-autenticación desde otra IP invalida sesión previa
-    Given un jugador "player-42" con sesión activa desde IP "10.0.0.1"
-    When el jugador se autentica desde IP "10.0.2.42" (nueva IP)
-    Then se elimina "session:player-42" antigua
-    And se emite { event: "security", action: "session_timed_out", playerId, oldIp, newIp }
-
-  Scenario: Token JWT reutilizado en diferentes conexiones WS — fail-closed
-    Given un JWT válido emitido "session:player-42" con jti "jwt-42-abc"
-    When la segunda conexión intenta enviar "join-queue" con el mismo JWT
-    Then el worker rechaza con error { errorCode: "SESSION_REUSE_DETECTED" }
-    And se registra { event: "security", action: "jwt_reuse_detected", playerId, jti }

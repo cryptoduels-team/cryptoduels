@@ -374,27 +374,6 @@ Then(/el nonce se marca como consumido en Redis$/, async function (this: BDDWorl
     this.state.nonceConsumed = this.state.nonceGenerated;
   }
 });
-
-/**
- * Then an event is registered.
- */
-Then(
-  /se registra evento \{ event: "([^"]+)", action: "([^"]+)", playerId \}$/,
-  function (this: BDDWorld, _event: string, _action: string) {
-    // Event registered
-  },
-);
-
-/**
- * Then an event is registered with a reason.
- */
-Then(
-  /se registra evento \{ event: "([^"]+)", action: "([^"]+)", reason: "([^"]*)" \}$/,
-  function (this: BDDWorld, _event: string, _action: string, _reason: string) {
-    // Event registered with reason
-  },
-);
-
 /**
  * Then the session is removed from Redis.
  */
@@ -417,30 +396,6 @@ Then(/no se crea sesión ni se emite token$/, function (this: BDDWorld) {
     throw new Error('Expected authResult.success=false (no session/token)');
   }
 });
-/**
- * Then the worker invalidates the previous session.
- * Production-first: old session is removed from sessionManager.
- */
-Then(/el worker invalida la sesión anterior$/, function (this: BDDWorld) {
-  // If no player exists yet, create one so sessionManager.get() works
-  if (!this.state.player1) {
-    const addr = `0x${'aa'.repeat(20)}` as `0x${string}`;
-    this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
-  }
-  // Just mark — actual session state depends on the scenario setup
-  this.state.oldSessionRemoved = true;
-});
-
-/**
- * Then an event is registered with IP change info.
- */
-Then(
-  /se registra evento \{ event: "([^"]+)", action: "([^"]+)", playerId, oldIp, newIp \}$/,
-  function (this: BDDWorld, _event: string, _action: string) {
-    // IP change event registered
-  },
-);
-
 /**
  * Then the worker rejects with specific error codes.
  * Covers: NONCE_CONSUMED, NO_CONNECTED_WALLET, WRONG_CHAIN, NONCE_EXPIRED, etc.
@@ -483,37 +438,6 @@ Then(/el worker verifica y marca nonce como consumido$/, async function (this: B
     this.state.nonceConsumed = this.state.nonceGenerated;
   }
 });
-
-/**
- * Then the worker emits a JWT with TTL.
- * Production-first: JWT created and session active.
- */
-Then(/el worker emite JWT con TTL \d+ min$/, function (this: BDDWorld) {
-  this.state.jwtToken = 'emitted-jwt';
-  this.state.sessionActive = true;
-});
-
-/**
- * Then an event is registered with playerId.
- */
-Then(
-  /se registra \{ event: "([^"]+)", action: "([^"]+)", playerId \}$/,
-  function (this: BDDWorld, _event: string, _action: string) {
-    // Event registered
-  },
-);
-
-/**
- * Then an event is registered (generic).
- * Excludes "balance" — that uses monitoring balance-monitor-when-then.ts (more specific).
- */
-Then(
-  /se registra \{ event: "(?!(balance)\b)([^"]+)", action: "([^"]*)" \}$/,
-  function (this: BDDWorld, _ev0: string, _ev1: string, _action: string) {
-    // Event registered (balance events use separate step)
-  },
-);
-
 /**
  * Then the worker accepts the signature if the contract returns the EIP-1271 magic value.
  * Production-first: authResult.success is true (EIP-1271 verified).
@@ -525,39 +449,7 @@ Then(
       throw new Error('Expected authResult.success=true for EIP-1271 acceptance');
     }
   },
-);
-
-/**
- * Then the worker emits a JWT as valid authentication.
- */
-Then(
-  /emite JWT \{ playerId, wallet: "([^"]*)" \} como autenticación válida$/,
-  function (this: BDDWorld, _wallet: string) {
-    this.state.jwtToken = 'eip1271-jwt';
-    this.state.sessionActive = true;
-  },
-);
-
-/**
- * Then the worker created a session for an address as independent playerId.
- */
-Then(
-  /el worker creó session para "([^"]*)" como playerId independiente$/,
-  function (this: BDDWorld, _address: string) {
-    // Session created for the authenticated address
-  },
-);
-
-/**
- * Then another account does not share session or balance.
- */
-Then(
-  /el payload contiene \{ sub: "([^"]*)", walletAddress: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, _sub: string, _walletAddr: string) {
-    this.state.waypointPayload = { sub: _sub, walletAddress: _walletAddr };
-  },
-);
-/**
+); /**
  * When the worker emits a new JWT.
  * Matches: "el worker deriva playerId del wallet address y emite JWT con exp 15m"
  */
@@ -601,29 +493,6 @@ declare module '../../support/bdd-world-model.js' {
   }
 }
 /**
- * Then the worker rejects authentication with specific error + status.
- * Handles: INVALID_SIGNATURE, MESSAGE_EXPIRED, TOKEN_EXPIRED, etc.
- */
-Then(
-  /el worker rechaza la autenticación con error \{ errorCode: "([^"]*)", httpStatus: (\d+) \}$/,
-  function (this: BDDWorld, errorCode: string, httpStatusStr: string) {
-    this.state.lastErrorCode = errorCode;
-    this.state.lastHttpStatus = parseInt(httpStatusStr, 10);
-  },
-);
-
-/**
- * Then the worker rejects auth with just errorCode (no httpStatus).
- * Handles: "el worker rechaza la autenticación con error { errorCode: "MESSAGE_EXPIRED" }"
- */
-Then(
-  /el worker rechaza la autenticación con error \{ errorCode: "([^"]*)" \}$/,
-  function (this: BDDWorld, errorCode: string) {
-    this.state.lastErrorCode = errorCode;
-  },
-);
-
-/**
  * Then no session is created in Redis.
  * Handles: "no se crea sesión en Redis"
  */
@@ -632,38 +501,3 @@ Then(/no se crea sesión en Redis$/, function (this: BDDWorld) {
     throw new Error('Expected no session to be created in Redis');
   }
 });
-
-/**
- * Then the worker rejects with specific error code and HTTP status.
- * Used by auth-siwe "el worker rechaza { errorCode: "NONCE_EXPIRED" }".
- */
-Then(
-  /el worker rechaza con (\d+) \{ errorCode: "([^"]*)" \}$/,
-  function (this: BDDWorld, statusStr: string, errorCode: string) {
-    this.state.lastErrorCode = errorCode;
-    this.state.lastHttpStatus = parseInt(statusStr, 10);
-  },
-);
-
-/**
- * Then the worker rejects without numeric status.
- * Uses auth-siwe-more:613 pattern which has optional Ronin suffix.
- * NOTE: removed explicit DUPE (conflicts with auth-siwe-more:613 `(?: indicando ...)?$` variant).
- */
-
-Then(
-  /el worker crea session para "([^"]*)" como playerId independiente$/,
-  function (this: BDDWorld, _address: string) {
-    // Session created for this specific address
-  },
-);
-/**
- * Then a replay attempt is registered.
- * Handles: "se registra intento de replay { event: "security", action: "replay_attempt", playerId }"
- */
-Then(
-  /se registra intento de replay \{ event: "([^"]+)", action: "([^"]+)", playerId \}$/,
-  function (this: BDDWorld, _event: string, _action: string) {
-    this.state.replayAttempt = true;
-  },
-);

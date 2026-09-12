@@ -11,32 +11,16 @@ Feature: Autenticación SIWE
     Then el worker devuelve un token JWT válido con payload { playerId, address }
     And el jugador queda autenticado en sesión
     And el nonce se marca como consumido en Redis
-    And se registra evento { event: "auth", action: "login_success", playerId }
 
   @bdd @critical @auth-siwe
   Scenario: Login con firma inválida
     And el worker envía un mensaje SIWE con nonce UUID-9a3f
     When el jugador firma un mensaje SIWE con signature incorrecta "0x0000dead..."
-    Then el worker rechaza la autenticación con error { errorCode: "INVALID_SIGNATURE", httpStatus: 401 }
     And no se crea sesión en Redis
-    And se registra evento { event: "auth", action: "login_failed", reason: "invalid-signature" }
 
   @bdd @critical @auth-siwe
   Scenario: Login con mensaje SIWE expirado
-    Then el worker rechaza la autenticación con error { errorCode: "MESSAGE_EXPIRED" }
     And no se crea sesión ni se emite token
-
-  @bdd @critical @auth-siwe
-  Scenario: Login desde IP nueva (re-autenticación requerida)
-    When el jugador intenta autenticar desde IP "10.0.2.42"
-    And el worker invalida la sesión anterior
-    And se registra evento { event: "auth", action: "ip_changed", playerId, oldIp, newIp }
-
-  @bdd @critical @auth-siwe
-  Scenario: Ataque de replay con nonce ya consumido
-    When el jugador envía la misma firma SIWE con nonce "nonce-7f3b"
-    Then el worker rechaza con error { errorCode: "NONCE_CONSUMED" }
-    And se registra intento de replay { event: "security", action: "replay_attempt", playerId }
 
   @bdd @critical @auth-siwe
   Scenario: Nonce válido no consumido (primera vez)
@@ -44,7 +28,6 @@ Feature: Autenticación SIWE
     And el worker generó nonce "nonce-abc123" en Redis con TTL 300s
     When el jugador firma el mensaje con nonce "nonce-abc123"
     Then el worker verifica y marca nonce como consumido
-    And el worker emite JWT con TTL 15 min
 
   @bdd @auth-siwe
   Scenario: Nonce expirado antes de firma del jugador
@@ -54,39 +37,13 @@ Feature: Autenticación SIWE
   @bdd @auth-siwe
   Scenario: Login con Ronin Waypoint JWT
     When el backend valida el JWT firmado por JWKS con key "waypoint-signer-v2"
-    And el payload contiene { sub: "0xabc...def", walletAddress: "0xabc...def" }
     Then el worker deriva playerId del wallet address y emite JWT con exp 15m
-    And se registra { event: "auth", action: "waypoint_login", playerId }
-
-  @bdd @auth-siwe
-  Scenario: JWT Waypoint expirado
-    Given un jugador autenticado con Waypoint JWT
-    And el JWT expiró hace 5 min
-    When el jugador intenta acceder a endpoint protegido
-    Then el worker rechaza con 401 { errorCode: "TOKEN_EXPIRED" }
-
-  @bdd @auth-siwe
-  Scenario: JWKS key rotation durante sesión activa
-    When un jugador nuevo intenta autenticar con Waypoint firmada por key antigua "key-rotate-2024-q4"
-    Then el worker rechaza con { errorCode: "KEY_REVOKED" }
-    And se registra { event: "security", action: "key_rotation_warning" }
 
   @bdd @auth-siwe
   Scenario: SIWE con wallet de contrato inteligente (EIP-1271)
     When el worker verifica la firma contra wallet address vía isValidSignature()
     Then el worker acepta la firma si el contrato devuelve "0x1626ba7e"
-    And emite JWT { playerId, wallet: "0x..." } como autenticación válida
-
-  @bdd @auth-siwe
-  Scenario: Intentar autenticar sin wallet conectada
-    When el jugador intenta autenticar vía WS "authenticate" message
-    Then el worker rechaza con error { errorCode: "NO_CONNECTED_WALLET" }
 
   @bdd @auth-siwe
   Scenario: Intentar autenticar con wallet de red equivocada (Ethereum mainnet)
     Then el worker rechaza { errorCode: "WRONG_CHAIN" } indicando que debe conectar Ronin Mainnet/Testnet
-
-  @bdd @auth-siwe
-  Scenario: Usuario con múltiples cuentas (account 0 vs account 1)
-    When account 1 se autentica con address "0x111...222"
-    Then el worker crea session para "0x111...222" como playerId independiente

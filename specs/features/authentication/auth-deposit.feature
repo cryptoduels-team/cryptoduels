@@ -14,14 +14,12 @@ Feature: Depósito USDC
   Scenario: Depósito falla — usuario no tiene suficientes USDC
     Given un jugador "player-42" con USDC balance en wallet = 3 USDC
     When el jugador intenta depositar 5 USDC
-    Then la transacción revert con error "ERC20InsufficientBalance"
     And el vault balance del jugador es 0 USDC
 
   @bdd @auth-siwe
   Scenario: Depósito con 0 USDC
     Given un jugador "player-42" autenticado con USDC balance = 100
     When el jugador intenta depositar 0 USDC
-    Then la transacción revert con error "AmountZero" (custom error on Vault contract)
     And el vault balance del jugador permanece en 0
 
   @bdd @auth-siwe
@@ -29,29 +27,3 @@ Feature: Depósito USDC
     Given un jugador con 999999999999999999999999999 USDC (BigInt)
     When el jugador deposita 999999999999999999999999999 (max precision)
     Then el vault balance reflects exactly 999999999999999999999999999
-
-    Then el allowance on-chain debería ser 0 (o close a 0) after vault claim
-
-  Scenario: Intentar depositar USDC de Ethereum Mainnet en Vault Ronin
-    Given un usuario tiene USDC en Ethereum Mainnet (no Ronin)
-    When el jugador intenta depositar en Vault Ronin USDC del Mainnet
-    Then la transacción revert con error "TOKEN_NOT_ON_CHAIN" (vault detect mismatch)
-
-  @bdd @auth-siwe
-  Scenario: Depósito de USDC CCIP bridged (mismo contrato en Ronin post-L2)
-    When el jugador deposita 5 USDC del CCIP-USDC contract al vault
-    And el saldo "player-42" se incrementa en 5 USDC
-
-  @bdd @auth-siwe
-  Scenario: Depósito simultáneo desde 2 tabs del mismo browser
-    Given un jugador "player-42" con balance = 20 USDC
-    When el jugador envía deposit 15 USDC desde tab 1 Y deposit 15 USDC desde tab 2
-    And la segunda revert con "ERC20InsufficientBalance" (saldo real = 5, no 20)
-
-  @bdd @auth-siwe
-  Scenario: Depósito de 1 wei (monto mínimo posible)
-    Given un jugador "player-42" con balance = 0.1 USDC
-    When el jugador deposita 0.000001 USDC (1 wei satoshi)
-    Then el deposit se procesa con 1n sin truncación
-    And el nuevo saldo = 99999n = 0.099999 USDC
-

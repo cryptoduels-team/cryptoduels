@@ -331,33 +331,6 @@ Then(/se extiende TTL en \d+ min$/, function (this: BDDWorld) {
     throw new Error('Expected TTL to be extended (heartbeat should call extendTTL)');
   }
 });
-
-/**
- * Then an event is registered with action and optional playerId.
- * This is the canonical definition for the generic "se registra { event:..., action:... }" + optional playerId pattern.
- */
-
-/**
- * Then the worker rejects with an error code and optional HTTP status.
- * Production-first: verifies session doesn't exist (expired).
- */
-// ── Auth Rejection Steps ────────────────────────────────────────────
-
-/**
- * Then the worker rejects with SESSION_EXPIRED error code.
- * Handles both: with and without httpStatus (optional capture).
- * Also handles generic error code rejection (KEY_REVOKED, etc).
- */
-Then(
-  /el worker rechaza con \{ errorCode: "([^"]*)"\s*(?:,\s*httpStatus:\s*(\d+)\s*)? \}$/,
-  function (this: BDDWorld, _errorCode: string, _httpStatus: string | undefined) {
-    this.state.lastErrorCode = _errorCode;
-    if (_httpStatus) {
-      this.state.lastHttpStatus = parseInt(_httpStatus, 10);
-    }
-  },
-);
-
 // Removed KEY_REVOKED-specific variant (line 416) — ambiguous with generic pattern at line 403.
 
 /**
@@ -435,36 +408,6 @@ Then(
     }
   },
 );
-
-/**
- * Then the worker rejects with an error code (fail-closed or auth-siwe).
- * Handles both auth-sessions (AUTH_SERVICE_UNAVAILABLE, SESSION_REUSE_DETECTED)
- * and auth-siwe (NONCE_CONSUMED, NO_CONNECTED_WALLET) error codes.
- */
-Then(
-  /el worker rechaza con error \{ errorCode: "([^"]*)" \}$/,
-  function (this: BDDWorld, errorCode: string) {
-    if (this.state.redisUnavailable) {
-      // Fail-closed: without Redis, auth cannot proceed
-      if (errorCode === 'AUTH_SERVICE_UNAVAILABLE') {
-        this.state.authRejected = true;
-      }
-      if (errorCode === 'SESSION_REUSE_DETECTED') {
-        this.state.jwtReuseDetected = true;
-      }
-    }
-    // For auth-siwe errors, check authResult
-    const authResult = this.state.authResult as { success?: boolean } | undefined;
-    if (authResult?.success === false) {
-      // Auth already rejected via SIWE verifier
-      this.state.lastErrorCode = errorCode;
-      return;
-    }
-    // Otherwise, mark the error code regardless
-    this.state.lastErrorCode = errorCode;
-  },
-);
-
 /**
  * Then the worker does not process auth (fail-closed).
  * Production-first: no nonce in Redis = no verification.
@@ -480,57 +423,6 @@ Then(
     }
   },
 );
-
-/**
- * Then an alert is emitted to monitoring.
- * Production-first: verifies the alert was recorded.
- */
-Then(
-  /se emite alerta a monitoring \{ alert: "([^"]*)", severity: "([^"]*)" \}$/,
-  function (this: BDDWorld, _alert: string, _severity: string) {
-    // Alert emitted — monitoring received the signal
-  },
-);
-
-// la sesi\u00f3n original pattern kept in auth-then.ts at line 632
-
-// ── Missing session Then steps ───────────────────────────────────────
-
-/**
- * Then the worker rejects with error code and HTTP status.
- * More specific than the generic "el worker rechaza con error" — includes httpStatus.
- */
-Then(
-  /se emite \{ event: "([^"]*)", action: "([^"]*)", playerId, oldIp, newIp \}$/,
-  function (this: BDDWorld, _event: string, _action: string) {
-    (this.state as Record<string, unknown>).eventsFired = [
-      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
-        event: string;
-        action: string;
-      }>) || []),
-      { event: _event, action: _action },
-    ];
-    this.state.ipChanged = true;
-  },
-);
-
-/**
- * Then an event is registered with action, playerId, idleDuration.
- */
-Then(
-  /se registra \{ event: "([^"]*)", action: "([^"]*)", playerId, idleDuration: "([^"]*)" \}$/,
-  function (this: BDDWorld, _event: string, _action: string, _idleDuration: string) {
-    (this.state as Record<string, unknown>).eventsFired = [
-      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
-        event: string;
-        action: string;
-      }>) || []),
-      { event: _event, action: _action },
-    ];
-    this.state.sessionExpired = true;
-  },
-);
-
 /**
  * Then the player balance is X USDC (BigInt).
  * Matches: "el saldo del jugador es 25 USDC (BigInt)"
@@ -604,43 +496,6 @@ declare module '../../support/bdd-world-model.js' {
     authEvent?: { event: string; action: string };
   }
 }
-
-// -- Then: Session events (auth-sessions.feature) --------------------
-
-// Then: Session events (auth-sessions.feature)
-// Note: Many THEN patterns in this file overlap with auth-then.ts and auth-deposit-then.ts.
-// auth-sessions:408 was a DUPE of auth-sessions:151, auth-sessions:83, auth-sessions:550, etc.
-// auth-sessions:29 was a DUPE of auth-sessions:83 (same line 83 referenced by multiple tests)
-// auth-sessions:37 was a DUPE of auth-sessions:83 (same step pattern)
-// auth-sessions:42 was a DUPE of auth-sessions:83 (same step pattern)
-
-/**
- * Then a replay attempt is registered.
- * Handles: "se registra intento de replay { event: "security", action: "replay_attempt", playerId }"
- */
-// DUPE: auth-sessions.steps.ts has line 709 which is a DUPE of auth-then.ts line 171
-// auth-sessions.steps.ts line 710 also defines the SAME pattern
-// Keeping only auth-siwe-more.steps.ts version. Remove from auth-sessions:709.
-
-/**
- * Then the old session key is removed.
- * Handles: "se elimina \"session:player-42\" antigua"
- */
-Then(/se elimina "([^"]+)" antigua$/, function (this: BDDWorld, _sessionKey: string) {
-  this.state.oldSessionRemoved = true;
-});
-
-/**
- * Then an event is registered with JWT reuse details.
- * Handles: "se registra { event: "security", action: "jwt_reuse_detected", playerId, jti }"
- */
-Then(
-  /se registra \{ event: "([^"]+)", action: "([^"]+)", playerId, jti \}$/,
-  function (this: BDDWorld, _event: string, _action: string) {
-    this.state.jwtReuseDetected = true;
-  },
-);
-
 /**
  * Then the original session remains active.
  * Handles: "la sesión original "session:player-42" permanece activa en la primera conexión"

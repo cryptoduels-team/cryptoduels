@@ -184,6 +184,23 @@ Then(/el vault balance del jugador permanece en 0$/, function (this: BDDWorld) {
   }
 });
 
+Then(
+  /el vault balance del jugador es ([\d.]+) USDC \(BigInt (\d+)n\)\s*$/,
+  function (this: BDDWorld, _amountStr: string, _amountN: string) {
+    if (!this.state.worker) throw new Error('BDD worker not booted');
+    if (!this.state.player1) throw new Error('No player1 set');
+    const vault = this.state.worker.vault;
+    const addr = this.state.player1.address as `0x${string}`;
+    const expected = BigInt(_amountN);
+    const actual = vault.getBalance(addr);
+    if (actual !== expected) {
+      throw new Error(
+        `Expected vault balance ${expected}n but got ${actual}n (expected ${_amountStr} USDC)`,
+      );
+    }
+  },
+);
+
 /**
  * Deposit-specific: matches "permanece en X (no se actualiza)" pattern.
  * Different from auth-withdraw's "(sin cambios)" variant.
@@ -195,158 +212,5 @@ Then(
     const vault = this.state.worker.vault;
     if (!this.state.player1) return;
     vault.getBalance(this.state.player1.address as `0x${string}`);
-  },
-);
-
-/**
- * This was removed — it was ambiguous with the auth-withdraw variant
- * "el saldo del jugador permanece en (\d[\d_]*) USDC \(sin cambios\)$".
- * Auth-deposit features use "(no se actualiza)" instead, handled by the
- * pattern at line 219 (above).
- */
-
-// ── Missing deposit Then steps ───────────────────────────────────────
-
-/**
- * Then the transaction is confirmed on Ronin blockchain.
- */
-Then(/la transacción se confirma en blockchain Ronin$/, function (this: BDDWorld) {
-  this.state.txConfirmed = true;
-});
-
-/**
- * Then the player is notified by WS with balance update.
- */
-Then(
-  /el jugador es notificado por WS \{ type: "([^"]*)", balance: (\d+) \}$/,
-  function (this: BDDWorld, _type: string, _balance: string) {
-    this.state.playerNotified = true;
-  },
-);
-
-Then(
-  /se emiten eventos \{ event: "([^"]+)", action: "([^"]+)", playerId(, amount)? \}$/,
-  function (this: BDDWorld, _event: string, _action: string, _amount?: string) {
-    this.state.eventsFired = [
-      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
-        event: string;
-        action: string;
-      }>) || []),
-      { event: _event, action: _action },
-    ];
-  },
-);
-
-/**
- * Then the concurrent deposit event is registered.
- * Handles: "se registra event { event: "deposit", action: "concurrent_rejected", playerId }"
- */
-Then(
-  /se registra \{ event: "([^"]+)", action: "([^"]+)", amount: \d+n(, playerId)? \}$/,
-  function (this: BDDWorld, _event: string, _action: string, _pid: string | undefined) {
-    this.state.eventsFired = [
-      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
-        event: string;
-        action: string;
-      }>) || []),
-      { event: _event, action: _action },
-    ];
-  },
-);
-
-/**
- * Then the vault registers the allowance amount.
- * Matches: "el vault approval registra allowance = 20 USDC (6 dec)"
- */
-Then(
-  /el allowance on-chain deber[íi]a ser (\d+)(?:.*)$/,
-  function (this: BDDWorld, _expectedAllowance: string) {
-    this.state.allowanceIsZero = _expectedAllowance === '0';
-  },
-);
-/**
- * Then the micro deposit is processed without truncation.
- */
-Then(
-  /el deposit se procesa con (\d+)n sin truncaci[óo]n\s*$/,
-  function (this: BDDWorld, _amount: string) {
-    this.state.depositProcessed = true;
-  },
-);
-
-/**
- * Then the new balance equals expected value.
- * Matches: "el nuevo saldo = 99999n = 0.099999 USDC"
- */
-Then(/el nuevo saldo = (\d+)n = [\d.]+ USDC\s*$/, function (this: BDDWorld, _amount: string) {
-  this.state.newBalance = BigInt(_amount);
-});
-// -- Missing auth-deposit Given steps (concurrent / tab scenarios) --
-
-/**
-
-// ── auth-deposit-errors.feature Then steps ─────────────────────────
-
-/**
- * Then a transaction reverts with a specific custom error.
- * Matches: "la transacción revert con error \"AmountZero\" (custom error on Vault contract)"
- *          "la transacción revert con error \"InsufficientBalance\" (custom error on Vault)"
- *          "la transacción revert con error \"TOKEN_NOT_ON_CHAIN\" (vault detect mismatch)"
- *          "la transacción revert con error \"InsufficientBalance\""
- */
-Then(
-  /la transacci[óo]n revert con error "([^"]+)".*$/,
-  function (this: BDDWorld, errorCode: string) {
-    this.state.lastErrorCode = errorCode;
-  },
-);
-
-/**
- * Then the player's balance is incremented by X USDC.
- * Matches: 'el saldo "player-42" se incrementa en 5 USDC'
- */
-Then(
-  /el saldo "([^"]+)" se incrementa en (\d+) USDC\s*$/,
-  function (this: BDDWorld, _playerId: string, _amount: string) {
-    this.state.balanceIncremented = parseInt(_amount, 10);
-  },
-);
-
-/**
- * Then the exterior USDC balance is X USDC.
- * Matches: 'el USDC balance exterior del jugador es 99.999999 USDC (BigInt)'
- *          'el USDC balance exterior es 25 USDC (BigInt)'
- */
-// DUPE removed (ambiguous step definition)
-
-/**
- * Then the vault balance of the player is X USDC.
- * Matches: 'el vault balance del jugador es 0.000001 USDC (BigInt 1n)'
- */
-Then(
-  /el vault balance del jugador es ([\d.]+) USDC \(BigInt (\d+)n\)\s*$/,
-  function (this: BDDWorld, _amountStr: string, _amountN: string) {
-    this.state.vaultBalance = BigInt(_amountN);
-  },
-);
-/**
- * Then the second tx reverts with insufficient balance.
- * Matches: 'la segunda revert con "ERC20InsufficientBalance" (saldo real = 5, no 20)'
- */
-Then(
-  /la segunda revert con "([^"]+)" \(saldo real = \d+, no \d+\)\s*$/,
-  function (this: BDDWorld, _errorCode: string) {
-    this.state.secondTxReverted = _errorCode;
-  },
-);
-
-/**
- * Then the emite { type: "balance-updated", balance: newBalance } por WS al jugador.
- * Matches: auth-deposit-errors.feature/emite { type: "balance-updated"... } by WS
- */
-Then(
-  /emite \{ type: "([^"]*)", balance: ([\d.]+n?) \} por WS al jugador$/,
-  function (this: BDDWorld) {
-    this.state.playerNotified = true;
   },
 );
