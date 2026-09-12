@@ -14,144 +14,84 @@
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
     "line": 227,
-    "pattern": "se notifica al jugador por WS \\{ type: \"([^\"]*)\", balance: (\\d+) \\}$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 250,
     "pattern": "se emiten eventos \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", playerId(, amount)? \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 267,
-    "pattern": "se registra event \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", playerId \\}$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 291,
+    "line": 244,
     "pattern": "se registra \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", amount: \\d+n(, playerId)? \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 308,
-    "pattern": "el vault approval registra allowance = (\\d+) USDC \\(\\d+ dec\\)$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 319,
-    "pattern": "el jugador ve UI confirmada \"([^\"]*)\"\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 327,
-    "pattern": "la UI muestra exactamente (\\d+) USDC \\(NO s[íi]mbolo de infinito \".*\"\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 338,
-    "pattern": "la approval es exactamente para (\\d+) \\(",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 346,
-    "pattern": "la UI muestra \"([^\"]*)\" sin redondeo ni truncación\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 357,
+    "line": 261,
     "pattern": "el allowance on-chain deber[íi]a ser (\\d+)(?:.*)$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 368,
-    "pattern": "se recomienda al usuario revisar su approval(?:.*)?$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 376,
-    "pattern": "la UI muestra \\d+ botones secuenciales(?:.*)?$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 384,
-    "pattern": "se muestra al usuario \"([^\"]*)\"\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 391,
+    "line": 272,
     "pattern": "el vault acepta porque es ERC-20 compatible(?:.*)?$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 398,
+    "line": 279,
     "pattern": "el deposit se procesa con (\\d+)n sin truncaci[óo]n\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 409,
+    "line": 290,
     "pattern": "el nuevo saldo = (\\d+)n = [\\d.]+ USDC\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 417,
+    "line": 298,
     "pattern": "el pending deposit del jugador es (\\d+) USDC \\(BigInt\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 427,
+    "line": 308,
     "pattern": "no hay truncaci[óo]n ni loss de precisi[óo]n en el c[áa]lculo\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 447,
+    "line": 328,
     "pattern": "la transacci[óo]n revert con error \"([^\"]+)\".*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 458,
+    "line": 339,
     "pattern": "el saldo \"([^\"]+)\" se incrementa en (\\d+) USDC\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 476,
+    "line": 357,
     "pattern": "el vault balance del jugador es ([\\d.]+) USDC \\(BigInt (\\d+)n\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 487,
+    "line": 368,
     "pattern": "la primera tx se confirma \\(saldo [^)]+USDC\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 495,
+    "line": 376,
     "pattern": "la segunda revert con \"([^\"]+)\" \\(saldo real = \\d+, no \\d+\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 506,
+    "line": 387,
     "pattern": "emite \\{ type: \"([^\"]*)\", balance: ([\\d.]+n?) \\} por WS al jugador$",
     "reason": "pre-existing-vacuous"
   },
@@ -194,43 +134,25 @@
   {
     "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
     "line": 542,
-    "pattern": "el worker rechaza con error \\{ errorCode: \"([^\"]*)\", httpStatus: (\\d+) \\}$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 567,
     "pattern": "se emite \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", playerId, oldIp, newIp \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 584,
+    "line": 559,
     "pattern": "se registra \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", playerId, idleDuration: \"([^\"]*)\" \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 693,
+    "line": 668,
     "pattern": "se elimina \"([^\"]+)\" antigua$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 701,
+    "line": 676,
     "pattern": "se registra \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", playerId, jti \\}$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 712,
-    "pattern": "la sesión original \"([^\"]+)\" permanece activa en la primera conexión$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 731,
-    "pattern": "el worker extiende TTL en (\\d+) min$",
     "reason": "pre-existing-vacuous"
   },
   {
@@ -320,60 +242,48 @@
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
     "line": 683,
-    "pattern": "account \\d+ \"([^\"]*)\" no comparten sesión ni saldo$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 792,
     "pattern": "el payload contiene \\{ sub: \"([^\"]*)\", walletAddress: \"([^\"]*)\" \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 803,
+    "line": 694,
     "pattern": "el jugador conecta su wallet Ronin con tanto-widget\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 854,
+    "line": 745,
     "pattern": "el worker rechaza la autenticación con error \\{ errorCode: \"([^\"]*)\", httpStatus: (\\d+) \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 866,
+    "line": 757,
     "pattern": "el worker rechaza la autenticación con error \\{ errorCode: \"([^\"]*)\" \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 887,
+    "line": 778,
     "pattern": "el worker rechaza con (\\d+) \\{ errorCode: \"([^\"]*)\" \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 901,
+    "line": 792,
     "pattern": "el worker emite un nuevo nonce al jugador$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 908,
-    "pattern": "el jugador debe refrescar su sesión con nuevo JWKS$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 915,
+    "line": 799,
     "pattern": "el worker crea session para \"([^\"]*)\" como playerId independiente$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 936,
+    "line": 820,
     "pattern": "se registra intento de replay \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", playerId \\}$",
     "reason": "pre-existing-vacuous"
   },
@@ -410,96 +320,84 @@
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
     "line": 99,
-    "pattern": "el vault envía (\\d+) USDC al wallet del jugador \"([^\"]*)\"\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 144,
     "pattern": "el saldo del jugador es (\\d+) USDC \\(BigInt\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 155,
+    "line": 110,
     "pattern": "se registra \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", playerId, reason: \"([^\"]*)\" \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 170,
+    "line": 125,
     "pattern": "no se actualiza el saldo del jugador\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 181,
+    "line": 136,
     "pattern": "el vault balance reflects exactly (\\d+)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 198,
+    "line": 153,
     "pattern": "el vault balance es (\\d+) USDC \\(BigInt\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 209,
+    "line": 164,
     "pattern": "el on-chain balance es (\\d+) USDC \\(BigInt\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 220,
+    "line": 175,
     "pattern": "el vault tiene: vaultBalance = ([\\d_]+)n \\(([\\d.]+) USDC\\), (\\d+) entries in escrow \\(([^)]+)\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 239,
+    "line": 194,
     "pattern": "el vault tiene un on-chain balance de (\\d+) USDC\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 250,
+    "line": 205,
     "pattern": "el vault balance es 0\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 258,
+    "line": 213,
     "pattern": "el vault tiene (\\d+) entries in escrow para \"([^\"]*)\" cada una\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 270,
+    "line": 225,
     "pattern": "un jugador con sesi\\u00f3n activa \"([^\"]*)\" en Redis\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 282,
+    "line": 237,
     "pattern": "se emite \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", playerId, amount, txHash \\} por WS\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 293,
-    "pattern": "se emite \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", playerId \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 307,
+    "line": 248,
     "pattern": "se registra \\{ event: \"(?!(?:retry)\\b)([^\"]*)\", action: \"([^\"]*)\", reason: \"([^\"]*)\" \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 326,
+    "line": 267,
     "pattern": "se emite mensaje \\{ type: \"([^\"]*)\", reason: \"([^\"]*)\" \\} por WS\\s*$",
     "reason": "pre-existing-vacuous"
   },
@@ -638,12 +536,6 @@
   {
     "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
     "line": 476,
-    "pattern": "emite \\{ type: \"([^\"]+)\", balance: (\\w+(?:\\.\\d+)?) \\} por WS al jugador\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
-    "line": 487,
     "pattern": "despu[eé]s del approve, el segundo bot[óo]n \\(deposit\\) se activa(?:.*)?$",
     "reason": "pre-existing-vacuous"
   },
@@ -655,175 +547,133 @@
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 74,
-    "pattern": "^actualiza inDuel = false en Redis\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 99,
+    "line": 84,
     "pattern": "^el worker reconstruye inDuel para \"([^\"]*)\" = true desde on-chain$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 122,
+    "line": 107,
     "pattern": "^el estado se mantiene consistente tras recovery\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 126,
+    "line": 111,
     "pattern": "^el vault on-chain bloquea con \"([^\"]*)\"$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 131,
+    "line": 116,
     "pattern": "^el worker detecta la discrepancia y corrige Redis: inDuel = true$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 140,
-    "pattern": "^eventualmente detecta DuelResolved on-chain$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 151,
-    "pattern": "^libera inDuel = false en Redis\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 183,
-    "pattern": "^el sistema fuerza liberación de inDuel = false$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 227,
-    "pattern": "^se alerta al equipo \\{ alert: \"([^\"]*)\", severity: \"([^\"]*)\" \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 263,
+    "line": 206,
     "pattern": "^se notifica \\{ type: \"([^\"]*)\", reason: \"([^\"]*)\", refund: (\\d+) \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 270,
+    "line": 213,
     "pattern": "^ambos reciben \\{ type: \"([^\"]*)\", reason: \"([^\"]*)\", refund: (\\d+) \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 277,
+    "line": 220,
     "pattern": "^se notifica a \"([^\"]*)\" con \\{ type: \"([^\"]*)\", reason: \"([^\"]*)\" \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 284,
+    "line": 227,
     "pattern": "^ambos reciben WS \\{ type: \"([^\"]*)\", result: \"([^\"]*)\", share: \"([^\"]*)\" \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 291,
+    "line": 234,
     "pattern": "^se notifica a ambos jugadores por WS con \"([^\"]*)\"\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 298,
+    "line": 241,
     "pattern": "^se notifica \\{ type: \"([^\"]*)\", result: \"([^\"]*)\" \\} a ambos jugadores\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 305,
+    "line": 248,
     "pattern": "^ambos jugadores reciben WS \"([^\"]*)\"\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 321,
+    "line": 264,
     "pattern": "^el worker verifica: duel\\.status ===? \"([^\"]*)\" \\(no (\\w+)\\)$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 328,
+    "line": 271,
     "pattern": "^el worker verifica: duel\\.status == \"([^\"]*)\" \\(no (\\w+)\\)$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 335,
-    "pattern": "^no procesa el evento la segunda vez \\(idempotente\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 373,
+    "line": 291,
     "pattern": "^el worker retry con backoff exponencial \\((\\d+) intentos\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 380,
+    "line": 298,
     "pattern": "^si falla los (\\d+), se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", retries: (\\d+) \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 445,
+    "line": 363,
     "pattern": "^al 3er intento la notificación se envía correctamente$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 450,
-    "pattern": "^la saga continúa con step siguiente \"([^\"]*)\"\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 457,
+    "line": 368,
     "pattern": "^la saga marca el estado como \"([^\"]*)\" y no retry más\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 466,
+    "line": 377,
     "pattern": "^se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", refund: (\\d+), playerId: \"([^\"]*)\" \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 473,
+    "line": 384,
     "pattern": "^notifica a \"([^\"]*)\" con \\{ type: \"([^\"]*)\", reason: \"([^\"]*)\" \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 480,
+    "line": 391,
     "pattern": "^la saga detecta el revert y aborta inmediatamente$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 485,
+    "line": 396,
     "pattern": "^se notifica \\{ type: \"([^\"]*)\", reason: \"([^\"]*)\", error: \"([^\"]*)\" \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 527,
+    "line": 438,
     "pattern": "^se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", seed: (\\d+), duelId: \"([^\"]*)\" \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
@@ -939,12 +789,6 @@
     "file": "specs/step-definitions/duel-lifecycle/saga-then.steps.ts",
     "line": 514,
     "pattern": "^se distribuye: (\\d+)% a P1, (\\d+)% a P2\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/vrf-then.steps.ts",
-    "line": 268,
-    "pattern": "^el procesador usa deduplication key \\{ txHash, logIndex \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
@@ -1369,50 +1213,38 @@
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 245,
-    "pattern": "^max_uint256 % 2 = 1 → P2 gana \\(impar → player2\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 349,
+    "line": 345,
     "pattern": "^p2 = \\(\\d+ % 6\\) \\+ 1 = \\d+ → P2 > P1 \\(no empate\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 353,
+    "line": 349,
     "pattern": "^p2 = \\(\\d+ % 100\\) \\+ 1 = \\d+ → P2 > P1 \\(no empate\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 357,
+    "line": 353,
     "pattern": "^p2 = \\(0 % 100\\) \\+ 1 = \\d+ → empate\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 361,
+    "line": 357,
     "pattern": "^p2 = \\(\\d+ % 6\\) \\+ 1 = \\d+ → empate\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 365,
+    "line": 361,
     "pattern": "^p2 = \\(\\d+ >> 16\\) % 2 = 0 → P1 gana\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 408,
+    "line": 404,
     "pattern": "^winner = (\\d+) \\(valid, (?:no zero|never 0)\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/matchmaking/matchmaking-c2-fifo.ts",
-    "line": 92,
-    "pattern": "^el match tiene un gameType asignado$",
     "reason": "pre-existing-vacuous"
   },
   {
@@ -1569,18 +1401,6 @@
     "file": "specs/step-definitions/monitoring-reliability/balance-monitor-when-then.ts",
     "line": 179,
     "pattern": "^se registra \\{ event: \"balance\", action: \"check_failed\" \\}$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/monitoring-reliability/balance-monitor-when-then.ts",
-    "line": 288,
-    "pattern": "consecutiveAgree = (\\d+)",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/monitoring-reliability/balance-monitor-when-then.ts",
-    "line": 304,
-    "pattern": "committedTier NO cambia \\(necesita 2 checks consecutivos\\)$",
     "reason": "pre-existing-vacuous"
   },
   {

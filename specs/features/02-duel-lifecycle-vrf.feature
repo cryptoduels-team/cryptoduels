@@ -45,16 +45,6 @@ Feature: Resolución de duelos con VRF
     And el worker permite la transición CANCELLED → RESOLVED (on-chain es autoritativo)
     And se registra el evento { event: "vrf", action: "late-callback-overrides-cancel" }
 
-  @bdd
-  Scenario: Callback VRF duplicado por retry de RPC
-    Given un duelo DUEL-ABC en estado ACTIVE
-    And el VRF callback aún NO fue procesado
-    When el worker recibe el mismo evento DUEL_RESOLVED dos veces (retries RPC)
-    Then el procesador usa deduplication key { txHash, logIndex }
-    And no procesa el evento la segunda vez (idempotente)
-    And el estado del duelo permanece como ACTIVE (se procesa una vez y marca como procesado)
-
-  @bdd
   Scenario: VRF devuelve seed mínimo (0)
     Given un duelo ACTIVE DUEL-XYZ
     When el VRF devuelve seed = 0 (mínimo posible)

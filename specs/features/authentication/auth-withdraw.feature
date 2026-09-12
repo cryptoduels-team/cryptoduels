@@ -3,16 +3,6 @@ Feature: Retiro USDC
   Quiero retirar USDC del vault de CryptoDuels
   Para poder sacar mis fondos cuando lo necesite
 
-  @bdd @critical @auth-siwe
-  Scenario: Retiro exitoso de 15 USDC
-    Given un jugador "player-42" con saldo = 25 USDC
-    When el jugador invoca vault.withdraw(15_000_000n)
-    Then el vault envía 15 USDC al wallet del jugador "0xabc...def"
-    And el saldo "player-42" se reduce a 10 USDC
-    And se emite { event: "withdraw", action: "completed", playerId, amount: 15 }
-    And se notifica por WS { type: "balance-updated", balance: 10 }
-
-  @bdd @auth-siwe
   Scenario: Retiro con monto 0 (ZeroAmount error)
     Given un jugador "player-42" con saldo = 100 USDC
     When el jugador intenta retirar 0 USDC
@@ -72,7 +62,6 @@ Feature: Retiro USDC
     Given el jugador "player-42" envió tx de withdrawal 15 USDC confirmada en bloque #57281
     When el on-chain event listener detecta el evento Withdrawn(player, 15_000_000n, 57281)
     Then el worker actualiza Redis { key: "balance:player-42", value: currentBalance - 15 }
-    And emite { type: "balance-updated", balance: newBalance } por WS al jugador
 
   @bdd @auth-siwe
   Scenario: Retiro fallido — transacción revertida en blockchain

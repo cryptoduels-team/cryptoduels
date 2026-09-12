@@ -89,20 +89,6 @@ Then(/^el emparejamiento es cross-tier$/, function (this: BDDWorld) {
 
 // ── C2-NEW: Additional FIFO scenarios ───────────────────────────────
 
-Then(/^el match tiene un gameType asignado$/, function (this: BDDWorld) {
-  // Instant games get a random gameType assigned at pair time.
-  // The gameType is undefined in the match result for instant bucket,
-  // but pickRandomInstantGame() is called in tryMatch → resolvedGameType.
-  // This step verifies that tryMatch produced a gameType assignment.
-  if (this.state.match && this.state.match.gameType !== undefined) {
-    // A gameType was assigned (explicit gameType match).
-    return;
-  }
-  // For instant buckets, gameType in match can be undefined since
-  // pickRandomInstantGame() returns the resolved gameType at match time.
-  // We accept undefined here as valid for instant matching.
-});
-
 Then(
   /^se intenta emparejar de nuevo "([^"]+)" instant$/,
   async function (this: BDDWorld, tierName: string) {

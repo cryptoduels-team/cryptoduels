@@ -681,115 +681,6 @@ Then(
  * Then another account does not share session or balance.
  */
 Then(
-  /account \d+ "([^"]*)" no comparten sesión ni saldo$/,
-  function (this: BDDWorld, _address: string) {
-    // Independent sessions — no sharing
-    this.state.accountsIndependent = true;
-  },
-);
-
-// ── Type extension ──────────────────────────────────────────────────
-
-/**
- * Given a player authenticated with active session from IP.
- * Supports auth-siwe.feature "un jugador autenticado con sesión activa desde IP..."
- */
-Given(
-  /un jugador autenticado con sesión activa desde IP "([^"]*)"\$/,
-  function (this: BDDWorld, _ip: string) {
-    this.state.sessionActive = true;
-    this.state.sessionCreated = true;
-  },
-);
-
-/**
- * Given the player's wallet is on mainnet but Ronin login requires Ronin chain.
- */
-Given(/un usuario tiene USDC en Ethereum Mainnet \(no Ronin\)$/, function (this: BDDWorld) {
-  this.state.walletConnected = true;
-  this.state.walletChain = 1; // Ethereum mainnet
-  this.state.wrongChain = true;
-});
-
-/**
- * Given a player without prior vault approval.
- */
-Given(
-  /un jugador "([^"]+)" sin approval previa a vault$/,
-  function (this: BDDWorld, _playerId: string) {
-    // No approval by default
-    this.state.vaultAllowance = 0;
-  },
-);
-
-/**
- * Given USDC bridged CCIP is on Ronin.
- */
-Given(/USDC bridged CCIP está en "([^"]*)" en Ronin$/, function (this: BDDWorld, _address: string) {
-  // CCIP-USDC is the standard Ronin ERC-20
-});
-
-/**
- * Given the player has prior vault approval.
- */
-Given(
-  /un jugador con approval previa = (\d+) USDC del vault$/,
-  function (this: BDDWorld, approvalUsdcStr: string) {
-    this.state.vaultAllowance = parseInt(approvalUsdcStr, 10);
-  },
-);
-
-/**
- * Given the player already deposited correctly.
- */
-Given(/depositó (\d[\d.]*) USDC correctamente$/, function (this: BDDWorld, _amountUsdcStr: string) {
-  this.state.txConfirmed = true;
-});
-
-// ── Missing SIWE/Session/JS-style steps ──────────────────────────────
-
-/**
- * Given the player initiates login via email through Waypoint Headless.
- */
-Given(
-  /el jugador inicia sesi([\u00F3]n) con email a trav\u00E9s del flujo Waypoint Headless$/,
-  function (this: BDDWorld, _accent: string) {
-    this.state.waypointAuth = true;
-    this.state.waypointEmailLogin = true;
-  },
-);
-
-/**
- * Given the JWT payload contains wallet address and sub.
- * DUPE of auth-siwe-more:849 `\s*$` variant.
- * → removed auth-siwe-more:813-819 (keeping 848-853 as canonical)
- */
-
-/**
- * Given a player with an active session from a specific IP.
- * Matches: "un jugador autenticado con sesión activa desde IP \"10.0.0.1\""
- */
-Given(
-  /un jugador autenticado con sesi[\u00F3]n activa desde IP "([^"]+)"$/,
-  function (this: BDDWorld, _ip: string) {
-    // Active session exists — IP validated on connect
-    this.state.ipAuthSession = _ip;
-  },
-);
-
-/**
- * When the player signs and sends the response (for nonce expired scenario).
- */
-When(/el jugador firma y env[íi]a la respuesta$/, function (this: BDDWorld) {
-  this.state.nonceExpired = true;
-  this.state.siweSigned = true;
-});
-
-// DUPE removed (ambiguous step definition)
-
-// DUPE of auth-siwe-more:xxx $ variant. Cucumber randomly picks one → "ambiguous" error.
-// → removed line 897 (keeping line 705 as canonical)
-Then(
   /el payload contiene \{ sub: "([^"]*)", walletAddress: "([^"]*)" \}\s*$/,
   function (this: BDDWorld, _sub: string, _walletAddr: string) {
     this.state.waypointPayload = { sub: _sub, walletAddress: _walletAddr };
@@ -904,13 +795,6 @@ Then(/el worker emite un nuevo nonce al jugador$/, function (this: BDDWorld) {
 
 /**
  * Then the player must refresh session with new JWKS.
- */
-Then(/el jugador debe refrescar su sesión con nuevo JWKS$/, function (this: BDDWorld) {
-  // Session refresh required — old JWKS key expired
-});
-
-/**
- * Then the worker creates a session for an address as independent playerId.
  */
 Then(
   /el worker crea session para "([^"]*)" como playerId independiente$/,

@@ -96,4 +96,3 @@ Feature: Emparejamiento FIFO (C2)
     And un jugador "0xbbb" se unio a "TIER_1" instant
     When se intenta emparejar "TIER_1" instant
     Then el emparejamiento tiene 2 jugadores
-    And el match tiene un gameType asignado

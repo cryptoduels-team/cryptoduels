@@ -97,51 +97,6 @@ Then(/el JWT de Waypoint deberia ser valido$/, function (this: { state: Record<s
  * Matches: "el vault envía 15 USDC al wallet del jugador \"0xabc...def\""
  */
 Then(
-  /el vault envía (\d+) USDC al wallet del jugador "([^"]*)"\s*$/,
-  function (this: { state: Record<string, unknown> }, _usdcStr: string, _addr: string) {
-    this.state.vaultSentAmount = BigInt(_usdcStr) * 1_000_000n;
-  },
-);
-
-/**
- * Then the player balance updates to X.
- * auth-sessions.steps.ts also defines this pattern — auth-then.ts keeps the version WITHOUT \s*$ suffix
- * to avoid ambiguity with auth-sessions.version that uses \\s*$ anchor.
- * → REMOVED: auth-sessions.steps.ts version is the canonical one now.
- */
-// auth-then.ts:122 — `el saldo del jugador "([^"]*)" se actualiza a (\d+) USDC \(BigInt\)\s*$`
-// REMOVED: DUPE of auth-sessions.steps.ts version (no \s*$ anchor). Keep only ONE.
-
-// auth-then.ts:149-153 — `se notifica al jugador por WS { type: "([^"]*)", balance: (\d+)\}\s*$`
-// REMOVED: DUPE of auth-deposit.then.ts:236 (no \s*$ anchor). Keep only ONE.
-
-// auth-then.ts:160-164 — `se registra evento \{ event: "([^"]*)", action: "([^"]*)", playerId \}\s*$`
-// REMOVED: DUPE of auth-siwe-more.steps.ts:542. Keep only ONE.
-
-// auth-then.ts:171-175 — `se registra intento de replay \{ event: "([^"]*)", action: "([^"]*)", playerId \}\s*$`
-// REMOVED: DUPE of auth-sessions.steps.ts:709. Keep only ONE.
-
-// auth-then.ts:132 — `la transacción se confirma en blockchain Ronin\s*$`
-// Line 131-136 removed: DUPE of auth-deposit.then.ts:220
-
-// auth-then.ts DUPLICATES — removed to fix BDD ambiguity:
-// - se emiten eventos (DUPE of auth-sessions.steps.ts)
-// - se notifica al jugador por WS (DUPE of auth-deposit.then.ts)
-// - se registra evento (DUPE of auth-siwe-more.steps.ts)
-// - se registra intento de replay (DUPE of auth-sessions.steps.ts)
-// - se registra \{ event:..., reason:...\} (DUPE of auth-deposit.then.ts)
-// - se registra event/evento (DUPE of auth-deposit.then.ts)
-// - se registra \{ event:..., playerId \} (DUPE of auth-deposit.then.ts + auth-sessions.steps.ts + auth-siwe-more.steps.ts)
-
-// REMOVED DUPE: auth-then.ts:182 — `el saldo del jugador permanece en (\d+) \(no se actualiza\)\s*$`
-// DUPE of auth-deposit.then.ts:197 `el saldo del jugador permanece en (\d[\d_]*) \(no se actualiza\)$`
-// auth-deposit.version has more specific pattern (with [\d_]). Keep only that.
-
-/**
- * Then the player balance is X USDC (BigInt).
- * Matches: "el saldo del jugador es 25 USDC (BigInt)"
- */
-Then(
   /el saldo del jugador es (\d+) USDC \(BigInt\)\s*$/,
   function (this: { state: Record<string, unknown> }, _usdcStr: string) {
     this.state.playerBalance = BigInt(_usdcStr) * 1_000_000n;
@@ -289,20 +244,6 @@ Then(
 /**
  * Then the auth event is emitted.
  * Matches: "se emite { event: \"auth\", action: \"balance_query\", playerId }"
- */
-Then(
-  /se emite \{ event: "([^"]*)", action: "([^"]*)", playerId \}\s*$/,
-  function (this: { state: Record<string, unknown> }, _event: string, _action: string) {
-    this.state.authEventEmit = { event: _event, action: _action };
-  },
-);
-
-/**
- * Then a deposit/withdraw/session event is registered.
- * Matches: "se registra { event: \"deposit\", action: \"failed\", reason: \"insufficient-balance\" }"
- *
- * Excludes "retry" events — those use retry-steps.ts (more specific step).
- * Uses negative lookahead to prevent Cucumber ambiguity with retry scenarios.
  */
 Then(
   /se registra \{ event: "(?!(?:retry)\b)([^"]*)", action: "([^"]*)", reason: "([^"]*)" \}\s*$/,

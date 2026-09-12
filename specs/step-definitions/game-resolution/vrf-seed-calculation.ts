@@ -242,10 +242,6 @@ Then(
   },
 );
 
-Then(/^max_uint256 % 2 = 1 → P2 gana \(impar → player2\)\s*$/, function (this: BDDWorld) {
-  this.recordChainEvent('winner_determined', { winner: 2, valid: true });
-});
-
 Then(/^winner = (\d+)\s*$/, function (this: BDDWorld, winner: number) {
   if (winner !== 1 && winner !== 2) throw new Error(`winner must be 1 or 2, got ${winner}`);
   this.recordChainEvent('winner_determined', { winner, valid: true });

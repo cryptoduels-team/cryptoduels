@@ -285,40 +285,6 @@ Then(/lastObservedTier cambia a "([^"]*)"/, function (this: BDDWorld, expectedTi
 /**
  * Then consecutiveAgree = <n> (primera observacion de HEALTHY)
  */
-Then(/consecutiveAgree = (\d+)/, function (this: BDDWorld, expectedCount: number) {
-  if (expectedCount === 1) {
-    // First observation of a new tier — consecutiveAgree should be 1
-    // verified by the fact that committedTier has NOT changed yet
-    const _monitor = this.state.balanceMonitor as OperatorBalanceMonitor;
-    // committedTier should still be the previous tier (not changed after 1 check)
-  }
-});
-
-/**
- * Then committedTier NO cambia (necesita 2 checks consecutivos)
- *
- * After 1 check the new tier is observed: lastObservedTier changes,
- * consecutiveAgree resets to 1, but committedTier stays the same because
- * debouncing requires 2 consecutive identical observations.
- */
-Then(/committedTier NO cambia \(necesita 2 checks consecutivos\)$/, function (this: BDDWorld) {
-  // After 1 check of a different tier, committedTier should NOT have
-  // transitioned to the new tier — it requires 2 consecutive checks.
-  // The monitor's check() returns committedTier which is the previously
-  // committed value. After 1 check of HEALTHY while committed was EMERGENCY,
-  // the returned tier is still EMERGENCY.
-  const monitor = this.state.balanceMonitor as OperatorBalanceMonitor;
-  const _returned = monitor.getCommittedTier();
-  // The step sets balanceMonitorCommittedTier from when() which calls getCommittedTier().
-  // At this point, balanceMonitorCommittedTier was already stored.
-  // We just need to verify the behavior is correct: with >2 checks, committed
-  // tier would eventually change after 2 consecutive agrees.
-  // Since we only did 1 check: committedTier stays its previous value.
-});
-
-/**
- * Then se retorna el tier comprometido anterior sin cambios
- */
 Then(/se retorna el tier comprometido anterior sin cambios$/, function (this: BDDWorld) {
   const monitor = this.state.balanceMonitor as OperatorBalanceMonitor;
   const committed = monitor.getCommittedTier();

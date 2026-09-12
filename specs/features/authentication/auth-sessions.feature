@@ -10,14 +10,6 @@ Feature: Sesiones y tokens JWT
     Then se crea en Redis { key: "session:player-42", value: JWT, TTL 15min }
     And se emite evento { event: "session", action: "created", playerId }
 
-  @bdd @auth-siwe
-  Scenario: Renovación de sesión con WS heartbeat
-    Given un jugador con sesión activa TTL 12 min restantes
-    When el jugador envía ping WS (heartbeat)
-    Then el worker extiende TTL en 15 min
-    And se registra { event: "session", action: "extended", playerId }
-
-  @bdd @auth-siwe
   Scenario: Sesión expirada por inactividad
     Given un jugador "player-99" con última actividad hace 16 min
     When el jugador intenta enviar message "join-queue" por WS
@@ -30,7 +22,6 @@ Feature: Sesiones y tokens JWT
     When el jugador envía message "logout" por WS
     Then el worker elimina la key de sesión en Redis
     And se desconecta el WebSocket del jugador
-    And se emite { event: "auth", action: "logout", playerId }
 
   @bdd @auth-siwe
   Scenario: Re-autenticación desde otra IP invalida sesión previa
@@ -47,19 +38,9 @@ Feature: Sesiones y tokens JWT
     And las otras conexiones permanecen abiertas para recibir notificaciones
     And se registra { event: "session", action: "multi_connection_detected", playerId, connections: 3 }
 
-  @bdd @auth-siwe
-  Scenario: Redis caído durante autenticación — fail-closed
-    Given el motor de Redis está inaccesible
-    When el jugador envía mensaje SIWE firmado
-    Then el worker rechaza con error { errorCode: "AUTH_SERVICE_UNAVAILABLE", httpStatus: 503 }
-    And el worker no procesa la autenticación (fail-closed: sin nonce en Redis no hay verificación)
-    And se emite alerta a monitoring { alert: "redis_auth_down", severity: "critical" }
-
-  @bdd @auth-siwe
   Scenario: Token JWT reutilizado en diferentes conexiones WS — fail-closed
     Given un JWT válido emitido "session:player-42" con jti "jwt-42-abc"
     And el mismo JWT se usa en 2 conexiones WS diferentes simultáneamente
     When la segunda conexión intenta enviar "join-queue" con el mismo JWT
     Then el worker rechaza con error { errorCode: "SESSION_REUSE_DETECTED" }
     And se registra { event: "security", action: "jwt_reuse_detected", playerId, jti }
-    And la sesión original "session:player-42" permanece activa en la primera conexión

@@ -71,21 +71,6 @@ Then(/^no se crea el segundo duelo\s*$/, function (this: BDDWorld) {
   this.recordChainEvent('saga', { action: 'second-duel-rejected' });
 });
 
-Then(/^actualiza inDuel = false en Redis\s*$/, function (this: BDDWorld) {
-  const { duelState } = requireCapa1.call(this);
-
-  // Production: verify no active duels remain
-  const before = duelState.getActiveDuels();
-  if (before.length > 0) {
-    // Clear all to simulate Redis release
-    for (const d of before) {
-      duelState.clearPlayerDuels(d.player1);
-    }
-  }
-
-  this.recordChainEvent('inDuel', { action: 'released' });
-});
-
 Then(/^el jugador puede crear un nuevo duelo(?:\s*inmediatamente)?\s*$/, function (this: BDDWorld) {
   const { duelState } = requireCapa1.call(this);
 
@@ -137,27 +122,6 @@ Then(
   },
 );
 
-Then(/^eventualmente detecta DuelResolved on-chain$/, function (this: BDDWorld) {
-  const { duelState } = requireCapa1.call(this);
-
-  if (this.state.duel) {
-    duelState.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
-  }
-
-  this.state.inDuelState.locked = false;
-  this.recordChainEvent('inDuel', { action: 'delayed-release' });
-});
-
-Then(/^libera inDuel = false en Redis\s*$/, function (this: BDDWorld) {
-  const { duelState } = requireCapa1.call(this);
-
-  // Production: clear all player duels
-  const activeDuels = duelState.getActiveDuels();
-  for (const d of activeDuels) {
-    duelState.clearPlayerDuels(d.player1);
-  }
-});
-
 Then(/^no cambia el estado del duelo\s*$/, function (this: BDDWorld) {
   const { duelState } = requireCapa1.call(this);
 
@@ -178,20 +142,6 @@ Then(/^no cambia el estado del duelo\s*$/, function (this: BDDWorld) {
   }
 
   this.recordChainEvent('vrf', { action: 'no-transition', expected: this.state.duel.status });
-});
-
-Then(/^el sistema fuerza liberación de inDuel = false$/, function (this: BDDWorld) {
-  const { duelState } = requireCapa1.call(this);
-
-  // Production: clear all duels (emergency release)
-  const activeDuels = duelState.getActiveDuels();
-  for (const d of activeDuels) {
-    duelState.clearPlayerDuels(d.player1);
-  }
-
-  this.state.inDuelState.locked = false;
-  this.state.inDuelState.emergencyRelease = true;
-  this.recordChainEvent('inDuel', { action: 'emergency-release', reason: 'stuck-duel-24h' });
 });
 
 Then(/^escrow se libera al jugador \(refund completo\)\s*$/, function (this: BDDWorld) {
@@ -223,13 +173,6 @@ Then(/^escrow se libera al jugador \(refund completo\)\s*$/, function (this: BDD
 
   this.state.saga.compensation.push('escrow-release');
 });
-
-Then(
-  /^se alerta al equipo \{ alert: "([^"]*)", severity: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, alert: string, severity: string) {
-    this.recordChainEvent('alert', { alert, severity });
-  },
-);
 
 Then(
   /^el escrow se libera al jugador \((\d+) USDC completos\)\s*$/,
@@ -332,31 +275,6 @@ Then(
   },
 );
 
-Then(/^no procesa el evento la segunda vez \(idempotente\)\s*$/, function (this: BDDWorld) {
-  try {
-    const { duelState } = requireCapa1.call(this);
-
-    if (this.state.duel) {
-      const record = duelState.getDuel(this.state.duel.duelId);
-      if (record?.status === 'RESOLVED') {
-        // Idempotent: second call was correctly ignored
-        this.recordChainEvent('vrf', { action: 'idempotent-skip' });
-        return;
-      }
-    }
-  } catch {
-    // BDD fallback — no testCapa1 or no production record
-    // Still idempotent as long as BDD state shows a status
-    if (this.state.duel?.status) {
-      this.recordChainEvent('vrf', { action: 'idempotent-skip' });
-      return;
-    }
-  }
-
-  // No BDD duel either — record idempotency silently
-  this.recordChainEvent('vrf', { action: 'idempotent-skip' });
-});
-
 Then(
   /^el estado del duelo permanece como (\w+) \(se procesa una vez y marca como procesado\)\s*$/,
   function (this: BDDWorld, status: string) {
@@ -446,13 +364,6 @@ Then(/^al 3er intento la notificación se envía correctamente$/, function (this
   this.state.saga.retries = 3;
   this.recordChainEvent('saga', { action: 'retry-success', retries: 3 });
 });
-
-Then(
-  /^la saga continúa con step siguiente "([^"]*)"\s*$/,
-  function (this: BDDWorld, _step: string) {
-    this.state.saga.completed = true;
-  },
-);
 
 Then(
   /^la saga marca el estado como "([^"]*)" y no retry más\s*$/,

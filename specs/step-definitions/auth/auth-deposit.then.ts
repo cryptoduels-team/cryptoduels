@@ -225,29 +225,6 @@ Then(
 );
 
 Then(
-  /se notifica al jugador por WS \{ type: "([^"]*)", balance: (\d+) \}$/,
-  function (this: BDDWorld, _type: string, _balance: string) {
-    this.state.playerNotified = true;
-  },
-);
-
-/**
- * Then events are emitted with event/action/playerId/amount.
- * auth-sessions.steps.ts:777 and auth-then.ts:142 also define this pattern
- * → the auth-sessions.version has the canonical definition (with specific "amount" parameter)
- * auth-deposit then.ts removes its own duplicate (no "amount" param variant)
- */
-// Line 260-268 removed: se registra ... reason ... DUPE of auth-then.ts:365
-
-// -- Missing deposit Then steps (auth-deposit.feature) ----------------
-
-// auth-then.ts:121 has `el saldo del jugador "([^"]*)" se actualiza a (\d+) USDC \(BigInt\)\s*$`
-// Line 275-287 removed to avoid ambiguity
-
-/**
- * Then events are emitted with event/action/playerId/amount.
- */
-Then(
   /se emiten eventos \{ event: "([^"]+)", action: "([^"]+)", playerId(, amount)? \}$/,
   function (this: BDDWorld, _event: string, _action: string, _amount?: string) {
     this.state.eventsFired = [
@@ -263,30 +240,6 @@ Then(
 /**
  * Then the concurrent deposit event is registered.
  * Handles: "se registra event { event: "deposit", action: "concurrent_rejected", playerId }"
- */
-Then(
-  /se registra event \{ event: "([^"]+)", action: "([^"]+)", playerId \}$/,
-  function (this: BDDWorld, _event: string, _action: string) {
-    this.state.eventsFired = [
-      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
-        event: string;
-        action: string;
-      }>) || []),
-      { event: _event, action: _action },
-    ];
-  },
-);
-
-// auth-deposit then.ts:273 — `se registra { event:..., playerId, reason:... }$\n
-// auth-deposit then.ts:285 — `se registra { event:..., playerId }$\n
-// auth-deposit then.ts:298 — `se registra event { event:..., playerId }$\n
-// REMOVED: DUPE of auth-then.ts:193 / auth-then.ts:247 / auth-then.ts:236
-// These generic "se registra" patterns cause BDD ambiguity when multiple files define them.
-// The canonical definition lives in auth-then.ts (loaded for auth-siwe.feature).
-
-/**
- * Then micro deposit event is registered (auth-deposit-errors.feature).
- * Matches: se registra { event: "deposit", action: "micro_deposit", amount: 1n, playerId }
  */
 Then(
   /se registra \{ event: "([^"]+)", action: "([^"]+)", amount: \d+n(, playerId)? \}$/,
@@ -306,55 +259,6 @@ Then(
  * Matches: "el vault approval registra allowance = 20 USDC (6 dec)"
  */
 Then(
-  /el vault approval registra allowance = (\d+) USDC \(\d+ dec\)$/,
-  function (this: BDDWorld, _amount: string) {
-    this.state.allowanceRegistered = true;
-  },
-);
-
-/**
- * Then the UI shows the approval confirmation.
- * Matches: 'el jugador ve UI confirmada "Aprobado 20 USDC para CryptoDuels Vault"'
- */
-Then(/el jugador ve UI confirmada "([^"]*)"\s*$/, function (this: BDDWorld, _uiText: string) {
-  this.state.uiConfirmation = _uiText;
-});
-
-/**
- * Then the UI shows exactly a balance amount (no infinity).
- * Matches: 'la UI muestra exactamente 20 USDC (NO símbolo de infinito "∞")'
- */
-Then(
-  /la UI muestra exactamente (\d+) USDC \(NO s[íi]mbolo de infinito ".*"\)\s*$/,
-  function (this: BDDWorld, _amount: string) {
-    this.state.uiShowsExactBalance = true;
-  },
-);
-
-/**
- * Then the approval is for an exact amount.
- * Matches: "la approval es exactamente para 7500000 (USDC 6 decimales)"
- */
-Then(/la approval es exactamente para (\d+) \(/, function (this: BDDWorld, _amount: string) {
-  this.state.exactApprovalAmount = BigInt(_amount);
-});
-
-/**
- * Then the UI shows "Approve X USDC" without rounding.
- * Matches: 'la UI muestra "Aprobar 7.50 USDC" sin redondeo ni truncación'
- */
-Then(
-  /la UI muestra "([^"]*)" sin redondeo ni truncación\s*$/,
-  function (this: BDDWorld, _uiText: string) {
-    this.state.approveUI = _uiText;
-  },
-);
-
-/**
- * Then the on-chain allowance should be 0 after vault claim.
- * Matches: "el allowance on-chain debería ser 0 (o close a 0) after vault claim"
- */
-Then(
   /el allowance on-chain deber[íi]a ser (\d+)(?:.*)$/,
   function (this: BDDWorld, _expectedAllowance: string) {
     this.state.allowanceIsZero = _expectedAllowance === '0';
@@ -364,29 +268,6 @@ Then(
 /**
  * Then the user is recommended to check their approval.
  * Matches: "se recomienda al usuario revisar su approval si no fue revocada automáticamente"
- */
-Then(/se recomienda al usuario revisar su approval(?:.*)?$/, function (this: BDDWorld) {
-  this.state.recommendRevokeApproval = true;
-});
-
-/**
- * Then the UI shows two sequential buttons.
- * Matches: 'la UI muestra 2 botones secuenciales: 1) "Aprobar 10 USDC" 2) "Depositar 10 USDC"'
- */
-Then(/la UI muestra \d+ botones secuenciales(?:.*)?$/, function (this: BDDWorld) {
-  this.state.uiShowsSequentialButtons = true;
-});
-
-/**
- * Then the UI shows a user message about network mismatch.
- * Matches: 'se muestra al usuario "USDC debe estar en red Ronin, no en Ethereum Mainnet"'
- */
-Then(/se muestra al usuario "([^"]*)"\s*$/, function (this: BDDWorld, _message: string) {
-  this.state.userMessage = _message;
-});
-
-/**
- * Then the vault accepts a CCIP-bridged deposit.
  */
 Then(/el vault acepta porque es ERC-20 compatible(?:.*)?$/, function (this: BDDWorld) {
   this.state.ccipAccepted = true;

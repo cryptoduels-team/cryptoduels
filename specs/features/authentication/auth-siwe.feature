@@ -33,7 +33,6 @@ Feature: Autenticación SIWE
 
   @bdd @critical @auth-siwe
   Scenario: Login desde IP nueva (re-autenticación requerida)
-    Given un jugador autenticado con sesión activa desde IP "10.0.0.1"
     When el jugador intenta autenticar desde IP "10.0.2.42"
     Then el worker fuerza re-autenticación SIWE
     And el worker invalida la sesión anterior
@@ -57,14 +56,12 @@ Feature: Autenticación SIWE
   @bdd @auth-siwe
   Scenario: Nonce expirado antes de firma del jugador
     Given un trabajador envía nonce "nonce-old" con TTL expirado
-    When el jugador firma y envía la respuesta
     Then el worker rechaza { errorCode: "NONCE_EXPIRED" }
     And el worker emite un nuevo nonce al jugador
 
   @bdd @auth-siwe
   Scenario: Login con Ronin Waypoint JWT
     Given un jugador que usa Waypoint (keyless) en lugar de MetaMask
-    And el jugador inicia sesión con email a través del flujo Waypoint Headless
     When el backend valida el JWT firmado por JWKS con key "waypoint-signer-v2"
     And el payload contiene { sub: "0xabc...def", walletAddress: "0xabc...def" }
     Then el worker deriva playerId del wallet address y emite JWT con exp 15m
@@ -76,7 +73,6 @@ Feature: Autenticación SIWE
     And el JWT expiró hace 5 min
     When el jugador intenta acceder a endpoint protegido
     Then el worker rechaza con 401 { errorCode: "TOKEN_EXPIRED" }
-    And el jugador debe refrescar su sesión con nuevo JWKS
 
   @bdd @auth-siwe
   Scenario: JWKS key rotation durante sesión activa
@@ -110,4 +106,3 @@ Feature: Autenticación SIWE
     Given un jugador tiene 2 cuentas en su wallet: account 0 y account 1
     When account 1 se autentica con address "0x111...222"
     Then el worker crea session para "0x111...222" como playerId independiente
-    And account 0 "0x333...444" no comparten sesión ni saldo

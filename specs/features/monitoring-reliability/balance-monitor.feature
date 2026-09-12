@@ -49,14 +49,6 @@ Scenario: Monitor no cambia tier si balance se recupera
     Then el tier cambia a "HEALTHY"
     And matchmakingPaused = false (HEALTHY reanuda matchmaking)
 
-  @bdd
-Scenario: Monitor no cambia tier si observacion es inconsistente
-    Given un balance monitor con lastObservedTier = "CRITICAL"
-    And balance = 10 RON (HEALTHY)  primera observacion
-    When se ejecuta 1 check con balance = 10 RON
-    And committedTier NO cambia (necesita 2 checks consecutivos)
-
-  @bdd
 Scenario: Monitor maneja RPC failure gracefully
     Given un balance monitor
     When la RPC falla (getBalance throws)

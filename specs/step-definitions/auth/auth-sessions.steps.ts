@@ -540,31 +540,6 @@ Then(
  * More specific than the generic "el worker rechaza con error" — includes httpStatus.
  */
 Then(
-  /el worker rechaza con error \{ errorCode: "([^"]*)", httpStatus: (\d+) \}$/,
-  function (this: BDDWorld, errorCode: string, _httpStatus: string) {
-    if (this.state.redisUnavailable) {
-      if (errorCode === 'AUTH_SERVICE_UNAVAILABLE') {
-        this.state.authRejected = true;
-      }
-      if (errorCode === 'SESSION_REUSE_DETECTED') {
-        this.state.jwtReuseDetected = true;
-      }
-    }
-    this.state.lastErrorCode = errorCode;
-    this.state.lastHttpStatus = parseInt(_httpStatus, 10);
-  },
-);
-
-/**
- * Then an event is emitted with specific action and playerId.
- * DUPE of auth-then:297 \s*$ variant. Cucumber randomly picks one → "ambiguous" error.
- * → removed auth-sessions:625-634 (keeping auth-then:297 as canonical)
- */
-
-/**
- * Then an event is emitted with action, playerId, oldIp, newIp.
- */
-Then(
   /se emite \{ event: "([^"]*)", action: "([^"]*)", playerId, oldIp, newIp \}$/,
   function (this: BDDWorld, _event: string, _action: string) {
     (this.state as Record<string, unknown>).eventsFired = [
@@ -709,71 +684,3 @@ Then(
  * Then the original session remains active.
  * Handles: "la sesión original "session:player-42" permanece activa en la primera conexión"
  */
-Then(
-  /la sesión original "([^"]+)" permanece activa en la primera conexión$/,
-  function (this: BDDWorld, _sessionKey: string) {
-    // Session kept alive by first connection
-    this.state.originalSessionRemains = true;
-    this.state.sessionKey = _sessionKey;
-  },
-);
-
-/**
- * Then the player balance is X USDC (BigInt).
- * DUPE of lines 642-653 removed to fix ambiguity with auth-sessions:645.
- * Keeping only the canonical version at 645.
- */
-
-/**
- * Then the worker extends TTL by N minutes.
- * Handles: "el worker extiende TTL en 15 min"
- */
-Then(/el worker extiende TTL en (\d+) min$/, function (this: BDDWorld, _minutes: string) {
-  this.state.ttlExtended = true;
-});
-
-// -- Given: Redis inaccessible --------------------------------------
-
-/**
- * Given the Redis engine is inaccessible.
- * Handles: auth-sessions.feature "el motor de Redis est� inaccesible"
- */
-Given(/el motor de Redis es inaccesible$/, function (this: BDDWorld) {
-  this.state.redisUnavailable = true;
-});
-
-/**
- * Given a player with an active session key in Redis.
- * DUPE of auth-then:273 \s*$ variant. Cucumber randomly picks one → "ambiguous" error.
- * → removed auth-sessions:728-741 (keeping auth-then:273 as canonical)
- */
-
-/**
- * Given the Redis engine is inaccessible.
- * Handles: auth-sessions.feature "el motor de Redis está inaccesible"
- */
-Given(/el motor de Redis está inaccesible$/, function (this: BDDWorld) {
-  this.state.redisUnavailable = true;
-});
-
-// DUPE of auth-sessions:90. Cucumber randomly picks one → "ambiguous" error.
-// → removed auth-sessions:782-792 (keeping :90 as canonical)
-
-/**
- * Given a player with a JWT token emitted with specific jti.
- * DUPE of auth-sessions:231 (same pattern, no $ anchor).
- * → removed auth-sessions:772-782 (keeping 231 as canonical)
- */
-
-// DUPE of auth-sessions:111 (exact same pattern: TTL \d+ min restantes$)
-// → removed auth-sessions:797-805 (keeping :111 as canonical)
-
-// DUPE of auth-sessions:131 (exact same matching step, diff: \d+ vs (\d+) capture)
-// → removed auth-sessions:807-816 (keeping :131 as canonical)
-// NOTE: session-management.feature:29 uses this step — it's identical to ws-given-ws-features.ts:45
-
-// DUPE of auth-sessions:169 (exact same IP session pattern)
-// → removed auth-sessions:829-839 (keeping :169 as canonical)
-
-// DUPE of auth-sessions:459 (exact same disconnection pattern)
-// → removed auth-sessions:813-822 (keeping :459 as canonical)

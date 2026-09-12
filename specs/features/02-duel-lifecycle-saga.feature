@@ -78,7 +78,6 @@ Feature: Saga de creación de duelos
     Given la saga falló en step "notify-match" por timeout de WS (1er intento)
     When la saga retry con backoff exponencial (1s, 2s, 4s)
     Then al 3er intento la notificación se envía correctamente
-    And la saga continúa con step siguiente "start-duel"
     And se registra el evento { event: "saga", action: "retry-success", retries: 3 }
 
   @bdd

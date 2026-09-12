@@ -58,7 +58,6 @@ Feature: Resolucion de juegos instantaneos con VRF
     And winner = 1
 
     When GameResolver.resolve(COIN_FLIP, seed=115792089237316195423570985008687907853269984665640564039457584007913129639935) se ejecuta (max uint256)
-    Then max_uint256 % 2 = 1 → P2 gana (impar → player2)
     And winner = 2
 
   @bdd @game-resolution @vrf

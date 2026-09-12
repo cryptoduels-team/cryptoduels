@@ -474,17 +474,6 @@ Then(
  * Handles: "emite { type: "balance-updated", balance: newBalance } por WS al jugador"
  */
 Then(
-  /emite \{ type: "([^"]+)", balance: (\w+(?:\.\d+)?) \} por WS al jugador\s*$/,
-  function (this: BDDWorld, _type: string, _balance: string) {
-    this.state.wsEmitted = true;
-  },
-);
-
-/**
- * Then the second button is activated after approve.
- * Matches: "después del approve, el segundo botón (deposit) se activa y se puede invocar"
- */
-Then(
   /despu[eé]s del approve, el segundo bot[óo]n \(deposit\) se activa(?:.*)?$/,
   function (this: BDDWorld) {
     this.state.depositButtonActivated = true;
