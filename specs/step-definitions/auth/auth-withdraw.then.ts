@@ -261,14 +261,6 @@ Then(
     this.state.vaultWithdrawn = true;
   },
 );
-
-/**
- * Then the second transaction is confirmed.
- */
-Then(/la segunda tx se confirma \(nonce \u00FAnico por tx\)\s*$/, function (this: BDDWorld) {
-  this.state.secondTxConfirmed = true;
-});
-
 /**
  * Then the balance is correctly updated after retry.
  * Matches: 'el saldo "player-42" se actualiza correctamente a 10 USDC'
@@ -286,21 +278,6 @@ Then(
     }
   },
 );
-
-/**
- * Then the funds are not duplicated.
- */
-Then(/no se duplica el env[íi]o de fondos\s*$/, function (this: BDDWorld) {
-  this.state.fundsNotDuplicated = true;
-});
-
-/**
- * Then the worker NO updates the Redis balance.
- */
-Then(/el worker NO actualiza el Redis balance\s*$/, function (this: BDDWorld) {
-  this.state.redisBalanceNotUpdated = true;
-});
-
 /**
  * Then the Redis balance is updated.
  * Matches: 'el worker actualiza Redis { key: "balance:player-42", value: currentBalance - 15 }'
@@ -336,24 +313,6 @@ Then(
     this.state.onChainWithdrawBlock = BigInt(_blockNum);
   },
 );
-
-/**
- * Then the on-chain event listener detects Withdrawn (generic).
- */
-Then(/el on-chain event listener detecta el evento Withdrawn\s*$/, function (this: BDDWorld) {
-  this.state.onChainWithdrawDetected = true;
-});
-
-/**
- * Then the worker receives the event or detects tx reverted.
- */
-Then(
-  /el worker recibe el evento o detecta tx revertida \(receipt status = (\d+)\)\s*$/,
-  function (this: BDDWorld, status: string) {
-    this.state.txDetectedReverted = parseInt(status, 10) === 0;
-  },
-);
-
 /**
  * Then the player is notified of a withdrawal failure.
  */
@@ -393,15 +352,6 @@ Then(
     this.state.lastErrorCode = customError;
   },
 );
-
-/**
- * Then the vault rejects with a ReentrancyError.
- * Matches: "la transacción revert con error "ReentrancyError""
- */
-Then(/la transacción revert con error "ReentrancyError"\s*$/, function (this: BDDWorld) {
-  this.state.vaultReverted = 'ReentrancyError';
-});
-
 /**
  * Then the vault rejects with custom error on-chain.
  * Matches: "el vault reject con custom error "PlayerHasActiveDuel""
@@ -460,18 +410,6 @@ Then(
     ];
   },
 );
-
-/**
- * Then the worker notifies WS with balance-updated event.
- * Handles: "emite { type: "balance-updated", balance: newBalance } por WS al jugador"
- */
-Then(
-  /despu[eé]s del approve, el segundo bot[óo]n \(deposit\) se activa(?:.*)?$/,
-  function (this: BDDWorld) {
-    this.state.depositButtonActivated = true;
-  },
-);
-
 // ── Type extension ──────────────────────────────────────────────────
 
 declare module '../../support/bdd-world-model.js' {

@@ -189,15 +189,6 @@ Given(
     this.state.multiConnectionCount = 3;
   },
 );
-
-/**
- * Given Redis is inaccessible (fail-closed).
- * Production-first: sets redisUnavailable flag for auth rejection.
- */
-Given(/el motor de Redis es inaccesible/, function (this: BDDWorld) {
-  this.state.redisUnavailable = true;
-});
-
 /**
  * Given a valid JWT with a specific jti.
  * Production-first: tracks JWT state for reuse detection.
@@ -210,18 +201,6 @@ Given(
     this.state.sessionActive = true;
   },
 );
-
-/**
- * Given the same JWT is used on N simultaneous connections.
- * Production-first: tracks JWT reuse count.
- */
-Given(
-  /el mismo JWT se usa en \d+ conexiones WS diferentes simultáneamente$/,
-  function (this: BDDWorld) {
-    this.state.jwtReuseCount = 2;
-  },
-);
-
 // ── When Steps ───────────────────────────────────────────────────────
 
 /**
@@ -306,16 +285,6 @@ When(
     this.state.actionFromConnection = true;
   },
 );
-
-/**
- * When the player sends a signed SIWE message (Redis down).
- * Production-first: auth fails because Redis is unavailable.
- */
-When(/el jugador envía mensaje SIWE firmado$/, function (this: BDDWorld) {
-  // Redis unavailable — auth fails (fail-closed)
-  this.state.siweAuthAttempted = true;
-});
-
 /**
  * When the second connection tries to send a message with the same JWT.
  * Production-first: detects JWT reuse.

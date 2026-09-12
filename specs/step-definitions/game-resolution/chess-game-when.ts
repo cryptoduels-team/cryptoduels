@@ -223,18 +223,6 @@ When(
     }
   },
 );
-
-// ═══════════════════════════════════════════════════════════════════════
-// Post-game analysis
-// ═══════════════════════════════════════════════════════════════════════
-
-When(
-  /el worker ejecuta post-game review con engine analysis de cada movimiento/,
-  function (this: { state: Record<string, unknown> }) {
-    // Engine analysis will be set by the next Given step.
-  },
-);
-
 // ═══════════════════════════════════════════════════════════════════════
 // replayHash computation
 // ═══════════════════════════════════════════════════════════════════════

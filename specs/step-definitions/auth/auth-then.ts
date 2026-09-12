@@ -206,19 +206,6 @@ Then(
     this.state.vaultEscrowPlayers = [_player];
   },
 );
-
-/**
- * Then the player has an active session in Redis.
- * Matches: "un jugador con sesión activa \"session-X\" en Redis"
- */
-Then(
-  /un jugador con sesi\u00f3n activa "([^"]*)" en Redis\s*$/,
-  function (this: { state: Record<string, unknown> }, sessionId: string) {
-    this.state.sessionId = sessionId;
-    this.state.sessionExists = true;
-  },
-);
-
 /**
  * Then a deposit completed event.
  * Matches: "se emite { event: \"deposit\", action: \"completed\", playerId, amount, txHash } por WS"

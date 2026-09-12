@@ -18,7 +18,6 @@ Feature: Sesiones y tokens JWT
 
   @bdd @auth-siwe
   Scenario: Logout del jugador
-    Given un jugador con sesión activa "session:player-42" en Redis
     When el jugador envía message "logout" por WS
     Then el worker elimina la key de sesión en Redis
     And se desconecta el WebSocket del jugador
@@ -32,7 +31,6 @@ Feature: Sesiones y tokens JWT
 
   Scenario: Token JWT reutilizado en diferentes conexiones WS — fail-closed
     Given un JWT válido emitido "session:player-42" con jti "jwt-42-abc"
-    And el mismo JWT se usa en 2 conexiones WS diferentes simultáneamente
     When la segunda conexión intenta enviar "join-queue" con el mismo JWT
     Then el worker rechaza con error { errorCode: "SESSION_REUSE_DETECTED" }
     And se registra { event: "security", action: "jwt_reuse_detected", playerId, jti }

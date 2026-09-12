@@ -30,7 +30,6 @@ Feature: Depósito USDC
     When el jugador deposita 999999999999999999999999999 (max precision)
     Then el vault balance reflects exactly 999999999999999999999999999
 
-    When la UI consulta allowance(PLAYER_ADDRESS, VAULT_ADDRESS) post deposit
     Then el allowance on-chain debería ser 0 (o close a 0) after vault claim
 
   Scenario: Intentar depositar USDC de Ethereum Mainnet en Vault Ronin
@@ -41,14 +40,12 @@ Feature: Depósito USDC
   @bdd @auth-siwe
   Scenario: Depósito de USDC CCIP bridged (mismo contrato en Ronin post-L2)
     When el jugador deposita 5 USDC del CCIP-USDC contract al vault
-    Then el vault acepta porque es ERC-20 compatible y same 6 decimal precision
     And el saldo "player-42" se incrementa en 5 USDC
 
   @bdd @auth-siwe
   Scenario: Depósito simultáneo desde 2 tabs del mismo browser
     Given un jugador "player-42" con balance = 20 USDC
     When el jugador envía deposit 15 USDC desde tab 1 Y deposit 15 USDC desde tab 2
-    Then la primera tx se confirma (saldo → 5 USDC)
     And la segunda revert con "ERC20InsufficientBalance" (saldo real = 5, no 20)
 
   @bdd @auth-siwe

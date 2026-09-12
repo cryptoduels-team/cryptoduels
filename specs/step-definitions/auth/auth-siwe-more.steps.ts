@@ -87,19 +87,6 @@ function getAuthHelper(world: BDDWorld) {
   }
   return helper;
 }
-
-// ── Given Steps ──────────────────────────────────────────────────────
-
-/**
- * Given a player who is/is not authenticated.
- * Production-first: sets auth state based on the argument.
- * Handles: "un jugador que no está autenticado" (auth-siwe.feature)
- *          "un jugador que no conectó su wallet" (auth-siwe.feature)
- */
-Given(/un jugador que no está autenticado$/, function (this: BDDWorld) {
-  this.state.playerInitiallyAuthenticated = false;
-});
-
 // Lines 110-116: `el jugador conecta su wallet Ronin con tanto-widget$`
 // DUPE of line 897 with `\s*$` at the end.
 // Cucumber considers them ambiguous — keeping line 897 as canonical.
@@ -130,36 +117,6 @@ Given(/el jugador firma el mensaje SIWE con su wallet$/, function (this: BDDWorl
   this.state.siweSigned = true;
   this.state.siweSignature = `0x${'ab'.repeat(65)}`;
 });
-
-/**
- * Given the player signs an expired SIWE message.
- * Production-first: sets expired message flag.
- */
-Given(
-  /un jugador autenticado y el worker envía mensaje SIWE con deadline hace 2 horas$/,
-  function (this: BDDWorld) {
-    // Expired SIWE: the verifier will reject due to time check
-    this.state.siweMessageExpired = true;
-  },
-);
-
-/**
- * Given the player signs the expired message.
- */
-Given(/el jugador firma el mensaje SIWE expirado$/, function (this: BDDWorld) {
-  this.state.siweSignedExpired = true;
-});
-
-/**
- * Given the player sends the same signature with a consumed nonce.
- */
-Given(
-  /un jugador autenticado con nonce "([^"]+)" consumido hace \d+ minutos$/,
-  function (this: BDDWorld, nonce: string) {
-    this.state.consumedNonce = nonce;
-  },
-);
-
 /**
  * Given a player with no active session.
  */
@@ -189,54 +146,6 @@ Given(
     this.state.nonceExpired = true;
   },
 );
-
-// Lines 829-840: `el jugador inicia sesión con email a través del flujo Waypoint Headless$`
-// DUPE of line 875 `\s*$` variant. Cucumber randomly picks one → removed line 875.
-
-/**
- * Given the player signs with their contract key (EIP-1271).
- */
-Given(
-  /un jugador cuya wallet es un contrato \(ProxyERC20 con EIP-1271\)$/,
-  function (this: BDDWorld) {
-    this.state.eip1271Wallet = true;
-  },
-);
-
-/**
- * Given the player signs the SIWE message with their contract's private key.
- */
-Given(
-  /el jugador firma el mensaje SIWE con su clave privada del contrato$/,
-  function (this: BDDWorld) {
-    this.state.contractSignature = true;
-  },
-);
-
-// DUPE of line 899 ($ variant). Cucumber randomly picks one → "ambiguous" error.
-// → removed line 896 (keeping line 899 as canonical)
-Given(/un jugador que no conectó su wallet$/, function (this: BDDWorld) {
-  this.state.walletConnected = false;
-});
-
-/**
- * Given a player connects their wallet on the wrong chain.
- */
-Given(/un jugador conecta su wallet en red Ethereum Mainnet$/, function (this: BDDWorld) {
-  this.state.walletConnected = true;
-  this.state.walletChain = 1; // Ethereum mainnet
-});
-
-/**
- * Given a player with multiple accounts.
- */
-Given(
-  /un jugador tiene \d+ cuentas en su wallet: account \d+ y account \d+$/,
-  function (this: BDDWorld) {
-    this.state.multiAccount = true;
-  },
-);
-
 /**
  * Given the JWT expired N minutes ago.
  */
@@ -252,17 +161,6 @@ Given(/un jugador autenticado con Waypoint JWT$/, function (this: BDDWorld) {
 Given(/el JWT expiró hace (\d+) min$/, function (this: BDDWorld, _minutes: string) {
   this.state.jwtExpired = true;
 });
-
-/**
- * Given a JWKS key was revoked N days ago.
- */
-Given(
-  /una key de JWKS fue invalidada hace \d+ días \(debería rotar cada \d+ sem\)/,
-  function (this: BDDWorld) {
-    this.state.jwksRotated = true;
-  },
-);
-
 // ── When Steps ───────────────────────────────────────────────────────
 
 /**
@@ -382,17 +280,6 @@ When(
     }
   },
 );
-
-/**
- * When the SIWE message has a mismatched chain ID.
- */
-When(
-  /el mensaje SIWE tiene chainId \d+ \(Ronin\) pero wallet envía firma desde Mainnet$/,
-  function (this: BDDWorld) {
-    this.state.wrongChain = true;
-  },
-);
-
 /**
  * When account N authenticates with a specific address.
  */
@@ -530,14 +417,6 @@ Then(/no se crea sesión ni se emite token$/, function (this: BDDWorld) {
     throw new Error('Expected authResult.success=false (no session/token)');
   }
 });
-
-/**
- * Then the worker forces re-authentication.
- */
-Then(/el worker fuerza re-autenticación SIWE$/, function (this: BDDWorld) {
-  this.state.reAuthForced = true;
-});
-
 /**
  * Then the worker invalidates the previous session.
  * Production-first: old session is removed from sessionManager.
@@ -678,15 +557,6 @@ Then(
     this.state.waypointPayload = { sub: _sub, walletAddress: _walletAddr };
   },
 );
-
-/**
- * Then the wallet is connected.
- * Matches: "el jugador conecta su wallet Ronin con tanto-widget"
- */
-Then(/el jugador conecta su wallet Ronin con tanto-widget\s*$/, function (this: BDDWorld) {
-  this.state.walletConnected = true;
-});
-
 /**
  * When the worker emits a new JWT.
  * Matches: "el worker deriva playerId del wallet address y emite JWT con exp 15m"
@@ -787,17 +657,6 @@ Then(
     // Session created for this specific address
   },
 );
-
-// -- Missing SIWE Given ----------------------------------------------
-
-/**
- * Given a player using Ronin Waypoint keyless login.
- * Handles: "un jugador que usa Waypoint (keyless) en lugar de MetaMask"
- */
-Given(/un jugador que usa Waypoint \(keyless\) en lugar de MetaMask$/, function (this: BDDWorld) {
-  this.state.waypointAuth = true;
-});
-
 /**
  * Then a replay attempt is registered.
  * Handles: "se registra intento de replay { event: "security", action: "replay_attempt", playerId }"

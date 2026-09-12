@@ -264,15 +264,6 @@ Then(
     this.state.allowanceIsZero = _expectedAllowance === '0';
   },
 );
-
-/**
- * Then the user is recommended to check their approval.
- * Matches: "se recomienda al usuario revisar su approval si no fue revocada automáticamente"
- */
-Then(/el vault acepta porque es ERC-20 compatible(?:.*)?$/, function (this: BDDWorld) {
-  this.state.ccipAccepted = true;
-});
-
 /**
  * Then the micro deposit is processed without truncation.
  */
@@ -290,28 +281,6 @@ Then(
 Then(/el nuevo saldo = (\d+)n = [\d.]+ USDC\s*$/, function (this: BDDWorld, _amount: string) {
   this.state.newBalance = BigInt(_amount);
 });
-
-/**
- * Then the pending deposit is X USDC.
- * Matches: "el pending deposit del jugador es 10 USDC (BigInt)"
- */
-Then(
-  /el pending deposit del jugador es (\d+) USDC \(BigInt\)\s*$/,
-  function (this: BDDWorld, amountSatoshis: string) {
-    this.state.pendingDeposit = BigInt(amountSatoshis) * 1_000_000n;
-  },
-);
-
-/**
- * Then no truncation or precision loss.
- */
-Then(
-  /no hay truncaci[óo]n ni loss de precisi[óo]n en el c[áa]lculo\s*$/,
-  function (this: BDDWorld) {
-    this.state.noTruncation = true;
-  },
-);
-
 // -- Missing auth-deposit Given steps (concurrent / tab scenarios) --
 
 /**
@@ -360,15 +329,6 @@ Then(
     this.state.vaultBalance = BigInt(_amountN);
   },
 );
-
-/**
- * Then the first tx confirms (and balance shows X remaining).
- * Matches: 'la primera tx se confirma (saldo → 5 USDC)'
- */
-Then(/la primera tx se confirma \(saldo [^)]+USDC\)\s*$/, function (this: BDDWorld) {
-  this.state.firstTxConfirmed = true;
-});
-
 /**
  * Then the second tx reverts with insufficient balance.
  * Matches: 'la segunda revert con "ERC20InsufficientBalance" (saldo real = 5, no 20)'

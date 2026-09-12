@@ -38,7 +38,6 @@ Feature: Deposito USDC — errores y validaciones de vault
     And el jugador tiene un duelo activo (inDuel = true)
     When el jugador deposita 10 USDC via vault.deposit(10_000_000n)
     Then el vault balance del jugador es 10 USDC (BigInt)
-    And el pending deposit del jugador es 10 USDC (BigInt)
     And el USDC balance exterior del jugador es 40 USDC (BigInt)
 
   @bdd @auth-deposit

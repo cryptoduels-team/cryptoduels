@@ -31,241 +31,205 @@
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 272,
-    "pattern": "el vault acepta porque es ERC-20 compatible(?:.*)?$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 279,
+    "line": 270,
     "pattern": "el deposit se procesa con (\\d+)n sin truncaci[óo]n\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 290,
+    "line": 281,
     "pattern": "el nuevo saldo = (\\d+)n = [\\d.]+ USDC\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 298,
-    "pattern": "el pending deposit del jugador es (\\d+) USDC \\(BigInt\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 308,
-    "pattern": "no hay truncaci[óo]n ni loss de precisi[óo]n en el c[áa]lculo\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 328,
+    "line": 297,
     "pattern": "la transacci[óo]n revert con error \"([^\"]+)\".*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 339,
+    "line": 308,
     "pattern": "el saldo \"([^\"]+)\" se incrementa en (\\d+) USDC\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 357,
+    "line": 326,
     "pattern": "el vault balance del jugador es ([\\d.]+) USDC \\(BigInt (\\d+)n\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 368,
-    "pattern": "la primera tx se confirma \\(saldo [^)]+USDC\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 376,
+    "line": 336,
     "pattern": "la segunda revert con \"([^\"]+)\" \\(saldo real = \\d+, no \\d+\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-deposit.then.ts",
-    "line": 387,
+    "line": 347,
     "pattern": "emite \\{ type: \"([^\"]*)\", balance: ([\\d.]+n?) \\} por WS al jugador$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 337,
+    "line": 306,
     "pattern": "se crea en Redis \\{ key: \"([^\"]+)\", value: JWT, TTL \\d+min \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 382,
+    "line": 351,
     "pattern": "el worker rechaza con \\{ errorCode: \"([^\"]*)\"\\s*(?:,\\s*httpStatus:\\s*(\\d+)\\s*)? \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 458,
+    "line": 427,
     "pattern": "se registra \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", playerId, connections: (\\d+) \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 475,
+    "line": 444,
     "pattern": "(unknown)",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 519,
+    "line": 488,
     "pattern": "se emite alerta a monitoring \\{ alert: \"([^\"]*)\", severity: \"([^\"]*)\" \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 534,
+    "line": 503,
     "pattern": "se emite \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", playerId, oldIp, newIp \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 551,
+    "line": 520,
     "pattern": "se registra \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", playerId, idleDuration: \"([^\"]*)\" \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 660,
+    "line": 629,
     "pattern": "se elimina \"([^\"]+)\" antigua$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-sessions.steps.ts",
-    "line": 668,
+    "line": 637,
     "pattern": "se registra \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", playerId, jti \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 447,
+    "line": 334,
     "pattern": "el worker devuelve un token JWT válido con payload \\{ playerId, address \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 494,
+    "line": 381,
     "pattern": "se registra evento \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", playerId \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 504,
+    "line": 391,
     "pattern": "se registra evento \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", reason: \"([^\"]*)\" \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 514,
+    "line": 401,
     "pattern": "el worker rechazó la autenticación con error \\{ errorCode: \"([^\"]*)\", httpStatus: (\\d+) \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 537,
-    "pattern": "el worker fuerza re-autenticación SIWE$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 545,
+    "line": 424,
     "pattern": "el worker invalida la sesión anterior$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 558,
+    "line": 437,
     "pattern": "se registra evento \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", playerId, oldIp, newIp \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 571,
+    "line": 450,
     "pattern": "el worker rechaza \\{ errorCode: \"([^\"]*)\" \\}(?: indicando que debe conectar Ronin Mainnet\\/Testnet)?$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 612,
+    "line": 491,
     "pattern": "el worker emite JWT con TTL \\d+ min$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 620,
+    "line": 499,
     "pattern": "se registra \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", playerId \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 631,
+    "line": 510,
     "pattern": "se registra \\{ event: \"(?!(balance)\\b)([^\"]+)\", action: \"([^\"]*)\" \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 654,
+    "line": 533,
     "pattern": "emite JWT \\{ playerId, wallet: \"([^\"]*)\" \\} como autenticación válida$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 665,
+    "line": 544,
     "pattern": "el worker creó session para \"([^\"]*)\" como playerId independiente$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 675,
+    "line": 554,
     "pattern": "el payload contiene \\{ sub: \"([^\"]*)\", walletAddress: \"([^\"]*)\" \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 686,
-    "pattern": "el jugador conecta su wallet Ronin con tanto-widget\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 737,
+    "line": 607,
     "pattern": "el worker rechaza la autenticación con error \\{ errorCode: \"([^\"]*)\", httpStatus: (\\d+) \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 749,
+    "line": 619,
     "pattern": "el worker rechaza la autenticación con error \\{ errorCode: \"([^\"]*)\" \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 770,
+    "line": 640,
     "pattern": "el worker rechaza con (\\d+) \\{ errorCode: \"([^\"]*)\" \\}$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 784,
+    "line": 654,
     "pattern": "el worker crea session para \"([^\"]*)\" como playerId independiente$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-siwe-more.steps.ts",
-    "line": 805,
+    "line": 664,
     "pattern": "se registra intento de replay \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", playerId \\}$",
     "reason": "pre-existing-vacuous"
   },
@@ -355,25 +319,19 @@
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 214,
-    "pattern": "un jugador con sesi\\u00f3n activa \"([^\"]*)\" en Redis\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 226,
+    "line": 213,
     "pattern": "se emite \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", playerId, amount, txHash \\} por WS\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 237,
+    "line": 224,
     "pattern": "se registra \\{ event: \"(?!(?:retry)\\b)([^\"]*)\", action: \"([^\"]*)\", reason: \"([^\"]*)\" \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 256,
+    "line": 243,
     "pattern": "se emite mensaje \\{ type: \"([^\"]*)\", reason: \"([^\"]*)\" \\} por WS\\s*$",
     "reason": "pre-existing-vacuous"
   },
@@ -427,80 +385,38 @@
   },
   {
     "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
-    "line": 268,
-    "pattern": "la segunda tx se confirma \\(nonce \\u00FAnico por tx\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
-    "line": 293,
-    "pattern": "no se duplica el env[íi]o de fondos\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
-    "line": 300,
-    "pattern": "el worker NO actualiza el Redis balance\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
-    "line": 309,
+    "line": 286,
     "pattern": "el worker actualiza Redis \\{ key: \"([^\"]+)\", value: currentBalance ([+-] \\d+) \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
-    "line": 320,
+    "line": 297,
     "pattern": "emite \\{ type: \"([^\"]+)\", balance: (\\d+(?:\\.\\d+)?n?) \\} por WS al jugador\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
-    "line": 332,
+    "line": 309,
     "pattern": "el on-chain event listener detecta el evento Withdrawn\\([^,]+, (\\d+_\\d+_000)n,\\s*(\\d+)\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
-    "line": 343,
-    "pattern": "el on-chain event listener detecta el evento Withdrawn\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
-    "line": 350,
-    "pattern": "el worker recibe el evento o detecta tx revertida \\(receipt status = (\\d+)\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
-    "line": 360,
+    "line": 319,
     "pattern": "notifica al jugador \\{ type: \"([^\"]+)\", reason: \"([^\"]*)\" \\} por WS\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
-    "line": 370,
+    "line": 329,
     "pattern": "se registra \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", playerId, txHash \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
     "line": 401,
-    "pattern": "la transacción revert con error \"ReentrancyError\"\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
-    "line": 451,
     "pattern": "se emite evento \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", playerId \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-withdraw.then.ts",
-    "line": 468,
-    "pattern": "despu[eé]s del approve, el segundo bot[óo]n \\(deposit\\) se activa(?:.*)?$",
     "reason": "pre-existing-vacuous"
   },
   {
@@ -1149,12 +1065,6 @@
     "file": "specs/step-definitions/monitoring-reliability/balance-monitor-when-then.ts",
     "line": 160,
     "pattern": "se registra \\{ event: \"balance\", tier: \"([^\"]*)\", action: \"([^\"]*)\" \\}$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/monitoring-reliability/fix-reaper.ts",
-    "line": 194,
-    "pattern": "se registra \\{ event: \"reaper\", action: \"([^\"]+)\"(?:, [\\w:]+: \"[^\"]*\")? \\}$",
     "reason": "pre-existing-vacuous"
   },
   {

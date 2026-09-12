@@ -190,18 +190,6 @@ Given(/el vault tiene balance = (\d+) USDC on-chain$/, function (this: BDDWorld,
 Given(/el joueur a on-chain balanse de (\d+) USDC$/, function (this: BDDWorld, usdcStr: string) {
   this.state.onChainBalance = BigInt(usdcStr) * 1_000_000n;
 });
-
-/**
- * Given a USDC balance outside the vault.
- * Matches: "el USDC balanse exterior del joueur es 25 USDC (BigInt)"
- */
-Given(
-  /el USDC balanse exterior del joueur es (\d+) USDC \(BigInt\)$/,
-  function (this: BDDWorld, usdcStr: string) {
-    this.state.usdcBalance = BigInt(usdcStr) * 1_000_000n;
-  },
-);
-
 // ── Type extension ──────────────────────────────────────────────────
 
 declare module '../../support/bdd-world-model.js' {

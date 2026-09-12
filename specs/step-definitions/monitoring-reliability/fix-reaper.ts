@@ -191,12 +191,6 @@ Then(/el reaper llama emergencyCancel on-chain/, function (this: BDDWorld) {
   const r = this.state.duelReaper as DuelReaper;
   if (!r) throw new Error('No reaper');
 });
-Then(
-  /se registra \{ event: "reaper", action: "([^"]+)"(?:, [\w:]+: "[^"]*")? \}$/,
-  function (this: BDDWorld) {
-    /* tick() calls logger */
-  },
-);
 Then(/el reaper retorna temprano \(sin procesar nada\)/, async function (this: BDDWorld) {
   const r = this.state.duelReaper as DuelReaper;
   if (!r) throw new Error('No reaper');

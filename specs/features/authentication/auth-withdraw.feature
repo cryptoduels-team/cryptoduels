@@ -27,7 +27,6 @@ Feature: Retiro USDC
     Given un jugador "player-42" con saldo = 20 USDC
     And el jugador intentó retirar 10 USDC pero el tx no confirmó (timeout)
     When el jugador reintenta retirar los mismos 10 USDC (con nonce incrementado)
-    Then la segunda tx se confirma (nonce único por tx)
     And el saldo "player-42" se actualiza correctamente a 10 USDC
 
   @bdd @critical @auth-siwe

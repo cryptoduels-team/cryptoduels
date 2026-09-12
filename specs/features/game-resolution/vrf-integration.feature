@@ -33,7 +33,6 @@ Feature: Resolucion de juegos instantaneos con VRF
   @bdd @game-resolution @vrf
   Scenario: VRF callback — late callback (duelo ya no ACTIVE)
     Given un duelo DUEL-1 en estado RESOLVED (ya resuelto)
-    And vrfRequestToDuelId[reqHash] = DUEL-1 (mapeo vigente)
     When VRF callback llega tarde: reqHash → randomSeed = 999
     Then _fulfillRandomSeed verifica: duel.status != ACTIVE
     And se ejecuta late-callback path: delete vrfRequestToDuelId[reqHash]

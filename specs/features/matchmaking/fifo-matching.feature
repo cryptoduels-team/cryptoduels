@@ -48,7 +48,6 @@ Feature: Emparejamiento FIFO (C2)
   @bdd @important @c2
   Scenario: Cross-tier tras timeout de espera en tier (60s sin match)
     Given un jugador "0xaaa" se unio a "TIER_1" instant
-    And se espera a que pase 60 segundos sin match
     And un jugador "0xbbb" se unio a "TIER_2" instant
     When se intenta emparejar cross-tier para "TIER_1"
     Then el emparejamiento tiene 2 jugadores

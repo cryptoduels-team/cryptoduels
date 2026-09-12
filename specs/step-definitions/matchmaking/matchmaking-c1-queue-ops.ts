@@ -104,14 +104,6 @@ Given(
     await this.state.worker.matchmaking.addPlayer(addr2p, tierId, undefined);
   },
 );
-
-/** Given: fake timeout elapsed — no-op in BDD (see unit tests for timing). */
-Given(/se espera a que pase \d+ segundos sin match$/, function (this: BDDWorld) {
-  // Fake-timer step — in BDD the timeout is treated as elapsed.
-  // The next step will call tryMatchTiered which should see expired
-  // wait time and fall back to cross-tier matching.
-});
-
 /** Given a player joined the queue (pre-condition, no assertion). */
 Given(
   /un jugador "([^"]+)" se unio a "([^"]+)" ([A-Za-z]*)$/,

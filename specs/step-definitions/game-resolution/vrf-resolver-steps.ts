@@ -127,11 +127,6 @@ Given(/^un duelo DUEL-1 en estado RESOLVED \(ya resuelto\)\s*$/, function (this:
   }
   this.state.vrf.lateCallback = true;
 });
-
-Given(/^vrfRequestToDuelId\[reqHash\] = DUEL-1 \(mapeo vigente\)\s*$/, function (this: BDDWorld) {
-  // The VRF mapping exists in TestableDuelState — verified by the VRF request step.
-});
-
 Given(
   /^un duelo ACTIVE \(VRF_PENDING\) creado hace (\d+) segundos\s*$/,
   function (this: BDDWorld, secondsAgo: number) {
