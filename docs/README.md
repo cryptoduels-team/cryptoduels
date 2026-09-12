@@ -59,7 +59,7 @@ producto/operación).
 
 | Documento | Cubre | Última verificación |
 |---|---|---|
-| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | Estado actual de enforcement hooks | 2026-09-11 |
+| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | Estado actual de enforcement hooks | 2026-09-12 |
 | [HOOKS-PLAN.md](HOOKS-PLAN.md) | Plan histórico del rebuild (superseded) | 2026-08-31 |
 
 ## ADRs — `docs/adr/` (convención `NNNN-slug.md`)
