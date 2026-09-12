@@ -20,7 +20,7 @@ import { After, Given, Then, When } from '@cucumber/cucumber';
 import { DEFAULT_CONFIRMATION_MARGIN } from '../../../apps/worker/src/events/listener-recovery-strategy.js';
 import type { MockLogEntry } from '../../../apps/worker/src/testing/mock-public-client.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { _getEventListener, _getMockClient, _makeLog } from './events-backfill-helpers.js';
+import { _getEventListener, _getMockClient, _makeBackfillLog } from './events-helpers.js';
 
 // ── Given Steps ─────────────────────────────────────────────────────
 
@@ -81,7 +81,7 @@ Given(
     const mock = _getMockClient(this);
     const logs: MockLogEntry[] = [];
     for (let b = fromBlock; b <= toBlock; b++) {
-      logs.push(_makeLog(BigInt(b), `0x${String(b).padStart(64, 'b')}` as `0x${string}`));
+      logs.push(_makeBackfillLog(BigInt(b), `0x${String(b).padStart(64, 'b')}` as `0x${string}`));
     }
     mock.setLogs(BigInt(fromBlock), BigInt(toBlock), logs);
   },
@@ -92,7 +92,7 @@ Given(
  */
 Given(/^hay un log en bloque (\d+)$/, function (this: BDDWorld, blockNum: number) {
   const mock = _getMockClient(this);
-  mock.setLogs(BigInt(blockNum), BigInt(blockNum), [_makeLog(BigInt(blockNum))]);
+  mock.setLogs(BigInt(blockNum), BigInt(blockNum), [_makeBackfillLog(BigInt(blockNum))]);
 });
 
 /**

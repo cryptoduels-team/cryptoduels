@@ -3,8 +3,11 @@ pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
 import {CryptoDuelsVault} from "../../contracts/CryptoDuelsVault.sol";
-import {MockUSDC} from "../../test/mocks/MockUSDC.sol";
-import {MockVRFCoordinator} from "../../test/mocks/MockVRFCoordinator.sol";
+import {CryptoDuelsVaultAdmin} from "../../contracts/CryptoDuelsVaultAdmin.sol";
+import {MockUSDC} from "../mocks/MockUSDC.sol";
+import {MockVRFCoordinator} from "../mocks/MockVRFCoordinator.sol";
+import {MockGameResolver} from "../mocks/MockGameResolver.sol";
+import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 import {VaultHandler} from "./Handler.t.sol";
 
 /**
@@ -23,20 +26,28 @@ contract FeeExactnessTest is Test {
         usdc = new MockUSDC();
         mockVRF = new MockVRFCoordinator();
 
-        vault = new CryptoDuelsVault(address(mockVRF));
+        MockGameResolver mockResolver = new MockGameResolver();
 
         address deployer = address(this);
-        vault.initialize(
-            deployer, deployer,
-            deployer, deployer, deployer,
-            address(0),
-            address(usdc)
+        CryptoDuelsVault impl = new CryptoDuelsVault(address(mockVRF));
+        ERC1967Proxy proxy = new ERC1967Proxy(
+            address(impl),
+            abi.encodeCall(CryptoDuelsVault.initialize, (
+                deployer, deployer,
+                deployer, deployer, deployer,
+                address(mockResolver),
+                address(usdc)
+            ))
         );
+        vault = CryptoDuelsVault(payable(address(proxy)));
 
         handler = new VaultHandler();
         handler.setUpState(vault, usdc, mockVRF);
 
-        vault.setTier(0, 100e6, 200, true);
+        vault.setTier(1, 100e6, 200, true);
+
+        // Grant OPERATOR_ROLE to handler so createDuel can be called through it
+        vault.grantRole(vault.OPERATOR_ROLE(), address(handler));
 
         targetContract(address(handler));
     }
@@ -65,10 +76,10 @@ contract FeeExactnessTest is Test {
     function invariant_feeNoOverflow() public view {
         uint256 totalDuels = vault.duelCounter();
         for (uint256 duelId = 1; duelId <= totalDuels; duelId++) {
-            CryptoDuelsVault.Duel memory duel = vault.duels(duelId);
-            if (duel.status == CryptoDuelsVault.DuelStatus.RESOLVED) {
-                (, uint16 feeBps, ) = vault.tiers(duel.tier);
-                uint256 pot = duel.amount * 2;
+            (, , uint256 amount, , uint8 tier, CryptoDuelsVaultAdmin.DuelStatus status, , ) = vault.duels(duelId);
+            if (status == CryptoDuelsVaultAdmin.DuelStatus.RESOLVED) {
+                (, uint16 feeBps, ) = vault.tiers(tier);
+                uint256 pot = amount * 2;
                 uint256 expectedFee = (pot * feeBps) / 10_000;
                 assertGt(expectedFee, 0,
                     "INV3b: fee should be positive when feeBps > 0");

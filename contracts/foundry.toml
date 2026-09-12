@@ -2,11 +2,12 @@
 src      = "contracts"
 test     = "foundry"
 out      = "out-foundry"
-libs     = ["node_modules", "lib"]
+libs     = ["../node_modules", "node_modules", "lib"]
 allow_internal_expect_revert = true
 remappings = [
-    "@openzeppelin/contracts/=node_modules/@openzeppelin/contracts/",
-    "@openzeppelin/contracts-upgradeable/=node_modules/@openzeppelin/contracts-upgradeable/",
+    "@openzeppelin/contracts/=../node_modules/@openzeppelin/contracts/",
+    "@openzeppelin/contracts-upgradeable/=../node_modules/@openzeppelin/contracts-upgradeable/",
+    "forge-std/=../node_modules/forge-std/src/",
 ]
 # Osaka is a valid EVM version in solc 0.8.28+ (following prague).
 # CI compiles daily (engram daily-review #1034 flagged this; osaka accepted).

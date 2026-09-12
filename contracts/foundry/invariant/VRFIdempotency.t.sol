@@ -3,8 +3,11 @@ pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
 import {CryptoDuelsVault} from "../../contracts/CryptoDuelsVault.sol";
-import {MockUSDC} from "../../test/mocks/MockUSDC.sol";
-import {MockVRFCoordinator} from "../../test/mocks/MockVRFCoordinator.sol";
+import {CryptoDuelsVaultAdmin} from "../../contracts/CryptoDuelsVaultAdmin.sol";
+import {MockUSDC} from "../mocks/MockUSDC.sol";
+import {MockVRFCoordinator} from "../mocks/MockVRFCoordinator.sol";
+import {MockGameResolver} from "../mocks/MockGameResolver.sol";
+import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 import {VaultHandler} from "./Handler.t.sol";
 
 /**
@@ -25,20 +28,28 @@ contract VRFIdempotencyTest is Test {
         usdc = new MockUSDC();
         mockVRF = new MockVRFCoordinator();
 
-        vault = new CryptoDuelsVault(address(mockVRF));
+        MockGameResolver mockResolver = new MockGameResolver();
 
         address deployer = address(this);
-        vault.initialize(
-            deployer, deployer,
-            deployer, deployer, deployer,
-            address(0),
-            address(usdc)
+        CryptoDuelsVault impl = new CryptoDuelsVault(address(mockVRF));
+        ERC1967Proxy proxy = new ERC1967Proxy(
+            address(impl),
+            abi.encodeCall(CryptoDuelsVault.initialize, (
+                deployer, deployer,
+                deployer, deployer, deployer,
+                address(mockResolver),
+                address(usdc)
+            ))
         );
+        vault = CryptoDuelsVault(payable(address(proxy)));
 
         handler = new VaultHandler();
         handler.setUpState(vault, usdc, mockVRF);
 
-        vault.setTier(0, 100e6, 200, true);
+        vault.setTier(1, 100e6, 200, true);
+
+        // Grant OPERATOR_ROLE to handler so createDuel can be called through it
+        vault.grantRole(vault.OPERATOR_ROLE(), address(handler));
 
         targetContract(address(handler));
     }
@@ -63,13 +74,13 @@ contract VRFIdempotencyTest is Test {
     function invariant_vrfResolvesToResolved() public view {
         uint256 totalDuels = vault.duelCounter();
         for (uint256 i = 1; i <= totalDuels; i++) {
-            CryptoDuelsVault.Duel memory duel = vault.duels(i);
-            if (duel.vrfRequestHash != bytes32(0)) {
+            (, , , , , CryptoDuelsVaultAdmin.DuelStatus status, , bytes32 vrfRequestHash) = vault.duels(i);
+            if (vrfRequestHash != bytes32(0)) {
                 // Chance duel with a VRF request — check it was resolved
                 // or that the request hash was cleared (late callback path)
-                bool isResolved = duel.status == CryptoDuelsVault.DuelStatus.RESOLVED ||
-                                  duel.status == CryptoDuelsVault.DuelStatus.CANCELLED;
-                assert(isResolved, "INV4b: duel has VRF request but is not resolved/cancelled");
+                bool isResolved = status == CryptoDuelsVaultAdmin.DuelStatus.RESOLVED ||
+                                  status == CryptoDuelsVaultAdmin.DuelStatus.CANCELLED;
+                require(isResolved, "INV4b: duel has VRF request but is not resolved/cancelled");
             }
         }
     }

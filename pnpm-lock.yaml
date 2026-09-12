@@ -110,8 +110,8 @@ overrides:
   adm-zip: '>=0.6.1'
   sharp: 0.35.4
   elliptic: '>=6.6.1'
-  undici: ^7.28.0
-  '@nomicfoundation/hardhat-utils>undici': ^7.28.0
+  undici: ^7.29.0
+  '@nomicfoundation/hardhat-utils>undici': ^6.28.0
   lodash: '>=4.18.0'
   defu: '>=6.1.5'
   '@walletconnect/ethereum-provider': '>=2.23.9'
@@ -121,7 +121,7 @@ overrides:
   hono: '>=4.13.5'
   follow-redirects: ^1.16.0
   postcss: ^8.5.23
-  qs: ^6.15.2
+  qs: ^6.16.0
   uuid: ^14.0.0
   fast-uri: '>=4.1.2'
   socket.io-parser: '>=4.2.7'
@@ -331,7 +331,7 @@ importers:
         specifier: ~6.0.3
         version: 6.0.3
       undici:
-        specifier: ^7.28.0
+        specifier: ^7.29.0
         version: 7.29.0
       vitest:
         specifier: 4.1.11
@@ -439,6 +439,9 @@ importers:
       fast-check:
         specifier: ^4.9.0
         version: 4.9.0
+      forge-std:
+        specifier: github:foundry-rs/forge-std#bf647bd6046f2f7da30d0c2bf435e5c76a780c1b
+        version: https://codeload.github.com/foundry-rs/forge-std/tar.gz/bf647bd6046f2f7da30d0c2bf435e5c76a780c1b
       hardhat:
         specifier: ^3.14.0
         version: 3.14.0(bufferutil@4.1.0)(utf-8-validate@5.0.10)
@@ -5831,6 +5834,10 @@ packages:
     resolution: {integrity: sha512-dKx12eRCVIzqCxFGplyFKJMPvLEWgmNtUrpTiJIR5u97zEhRG8ySrtboPHZXx7daLxQVrl643cTzbab2tkQjxg==}
     engines: {node: '>= 0.4'}
 
+  forge-std@https://codeload.github.com/foundry-rs/forge-std/tar.gz/bf647bd6046f2f7da30d0c2bf435e5c76a780c1b:
+    resolution: {gitHosted: true, integrity: sha512-oHf+awjQrrLSzWgSdQv6exE1+0cmCHIxGGmzQJ9pX5F/pEQq1yHGwfkd++cC1lF7z9edarEX8GgHL5nq3MaF8A==, tarball: https://codeload.github.com/foundry-rs/forge-std/tar.gz/bf647bd6046f2f7da30d0c2bf435e5c76a780c1b}
+    version: 1.16.2
+
   form-data@4.0.6:
     resolution: {integrity: sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ==}
     engines: {node: '>= 6'}
@@ -8036,6 +8043,10 @@ packages:
 
   undici-types@7.28.0:
     resolution: {integrity: sha512-LJAfY+2w6HGeT8d8J1wNQsUGUEGio6NWWpwdwurQe4f6oojzCFuGLizl1KSve4irsTxyLly1QhEeE6iapdaIvQ==}
+
+  undici@6.28.1:
+    resolution: {integrity: sha512-zWpdTVD54H48CIybL0rWQ3ukpb9d23wM7eH5RtfdmeP70cWHNjtfo7P4vZX+5CoDcO53J4Pu5uXp7lNfjc6DRA==}
+    engines: {node: '>=18.17'}
 
   undici@7.29.0:
     resolution: {integrity: sha512-IDxfleLmmbSskfWSUATiN1nfn2rDuvnMOqb5CWR92iIfojA0Ud+ulOAAEQ57LPr9rWmsreUyf5lwyao+7GNNVw==}
@@ -10271,7 +10282,7 @@ snapshots:
       fast-equals: 5.4.1
       json-stream-stringify: 3.1.7
       rfdc: 1.4.1
-      undici: 7.29.0
+      undici: 6.28.1
 
   '@nomicfoundation/hardhat-vendored@3.0.4': {}
 
@@ -14954,6 +14965,8 @@ snapshots:
     dependencies:
       is-callable: 1.2.7
 
+  forge-std@https://codeload.github.com/foundry-rs/forge-std/tar.gz/bf647bd6046f2f7da30d0c2bf435e5c76a780c1b: {}
+
   form-data@4.0.6:
     dependencies:
       asynckit: 0.4.0
@@ -17303,6 +17316,8 @@ snapshots:
   undici-types@6.21.0: {}
 
   undici-types@7.28.0: {}
+
+  undici@6.28.1: {}
 
   undici@7.29.0: {}
 

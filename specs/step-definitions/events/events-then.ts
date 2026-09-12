@@ -22,17 +22,7 @@
 import { Then } from '@cucumber/cucumber';
 import type { DomainEventName } from '../../../apps/worker/src/infra/event-bus.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-
-/**
- * Access the Capa 1 production state or throw.
- */
-function getDuelState(world: BDDWorld) {
-  const duelState = world.state.testCapa1?.duelState;
-  if (!duelState) {
-    throw new Error('testCapa1.duelState not available — BDD worker not booted with Capa 1');
-  }
-  return duelState;
-}
+import { _getDuelState } from './events-helpers.js';
 
 // ── Handler invocation assertions ──────────────────────────────────
 
@@ -42,7 +32,7 @@ function getDuelState(world: BDDWorld) {
  * a real state check (duel registration or bus emission).
  */
 Then(/el handler deberia invocarse una vez$/, function (this: BDDWorld) {
-  const duelState = getDuelState(this);
+  const duelState = _getDuelState(this);
 
   // Check both the wsMessages captured via bus listeners AND the
   // raw testCapa1 bus emissions (in case wsMessages was swapped by Object.assign)
@@ -75,7 +65,7 @@ Then(/el handler deberia invocarse una vez$/, function (this: BDDWorld) {
  * flow completed (including notifyPlayers).
  */
 Then(/deberian notificarse los jugadores$/, function (this: BDDWorld) {
-  const duelState = getDuelState(this);
+  const duelState = _getDuelState(this);
 
   if (duelState.trackedCount === 0) {
     throw new Error('Expected notifyPlayers to have been called — no duels registered in state.');
@@ -120,7 +110,7 @@ Then(/deberia emitirse evento WS$/, function (this: BDDWorld) {
  * Uses the real EventProcessor internal dedup set (txHash:logIndex).
  */
 Then(/la deduplicacion deberia funcionar$/, function (this: BDDWorld) {
-  const duelState = getDuelState(this);
+  const duelState = _getDuelState(this);
 
   if (duelState.trackedCount === 0) {
     // trackedCount is 0 — verify wsMessages captured exactly one event.
@@ -169,7 +159,7 @@ Then(
  * Combined assertion: event was processed, state changed, side effects consistent.
  */
 Then(/el evento se proceso correctamente$/, function (this: BDDWorld) {
-  const duelState = getDuelState(this);
+  const duelState = _getDuelState(this);
 
   // 1. Production state changed (duel registered or bus emitted).
   const hasState = duelState.trackedCount > 0;

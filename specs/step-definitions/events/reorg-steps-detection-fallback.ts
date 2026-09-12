@@ -14,15 +14,12 @@
 
 import { Given, Then, When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { _getDuelState, _getMockClient, _makeLog } from './reorg-steps-helpers.js';
-
-// ── Helpers ───────────────────────────────────────────────────────────
-
-function _getEventListener(world: BDDWorld) {
-  const worker = world.state.worker;
-  if (!worker) throw new Error('BDD worker not booted');
-  return worker.eventListener;
-}
+import {
+  _getDuelState,
+  _getMockClient,
+  _makeReorgLog,
+  _tryGetEventListener,
+} from './events-helpers.js';
 
 // ═════════════════════════════════════════════════════════════════════
 // 1. REORG DETECTION
@@ -37,7 +34,7 @@ Given(
   function (this: BDDWorld, blockNum: number, _txHash: string) {
     const mock = _getMockClient(this);
     const block = BigInt(blockNum);
-    mock.setLogs(block, block, [_makeLog(block)]);
+    mock.setLogs(block, block, [_makeReorgLog(block)]);
     mock.setBlockNumber(block);
   },
 );
@@ -59,7 +56,7 @@ When(
     const newBlock = BigInt(blockNum);
     // Clear old logs and set log with removed=true (simulates chain reorganization)
     mock.clearLogs(1000n, 1000n);
-    mock.setLogs(newBlock, newBlock, [_makeLog(newBlock, true)]);
+    mock.setLogs(newBlock, newBlock, [_makeReorgLog(newBlock, true)]);
     mock.setBlockNumber(newBlock);
   },
 );
@@ -138,7 +135,7 @@ Then(
 // ═════════════════════════════════════════════════════════════════════
 
 Given(/^el EventListener esta conectado a Ronin via WebSocket$/, function (this: BDDWorld) {
-  const eventListener = _getEventListener(this);
+  const eventListener = _tryGetEventListener(this);
   if (!eventListener) {
     // In BDD, EventListener is created with wsClient=null,
     // so it uses HTTP polling automatically. This step just

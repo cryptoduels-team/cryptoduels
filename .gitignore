@@ -54,6 +54,7 @@ contracts/mutation-report*.md
 
 # Hardhat / Solidity
 contracts/artifacts/
+contracts/out-foundry/
 contracts/cache/
 contracts/typechain-types/
 # Hardhat 3 / rocketh emit non-deterministic compile artifacts (function IDs, AST node ids)
