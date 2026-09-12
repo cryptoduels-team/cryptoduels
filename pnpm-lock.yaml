@@ -110,8 +110,8 @@ overrides:
   adm-zip: '>=0.6.1'
   sharp: 0.35.4
   elliptic: '>=6.6.1'
-  undici: ^7.28.0
-  '@nomicfoundation/hardhat-utils>undici': ^7.28.0
+  undici: ^7.29.0
+  '@nomicfoundation/hardhat-utils>undici': ^6.28.0
   lodash: '>=4.18.0'
   defu: '>=6.1.5'
   '@walletconnect/ethereum-provider': '>=2.23.9'
@@ -121,7 +121,7 @@ overrides:
   hono: '>=4.13.5'
   follow-redirects: ^1.16.0
   postcss: ^8.5.23
-  qs: ^6.15.2
+  qs: ^6.16.0
   uuid: ^14.0.0
   fast-uri: '>=4.1.2'
   socket.io-parser: '>=4.2.7'
@@ -331,7 +331,7 @@ importers:
         specifier: ~6.0.3
         version: 6.0.3
       undici:
-        specifier: ^7.28.0
+        specifier: ^7.29.0
         version: 7.29.0
       vitest:
         specifier: 4.1.11
@@ -8037,6 +8037,10 @@ packages:
   undici-types@7.28.0:
     resolution: {integrity: sha512-LJAfY+2w6HGeT8d8J1wNQsUGUEGio6NWWpwdwurQe4f6oojzCFuGLizl1KSve4irsTxyLly1QhEeE6iapdaIvQ==}
 
+  undici@6.28.1:
+    resolution: {integrity: sha512-zWpdTVD54H48CIybL0rWQ3ukpb9d23wM7eH5RtfdmeP70cWHNjtfo7P4vZX+5CoDcO53J4Pu5uXp7lNfjc6DRA==}
+    engines: {node: '>=18.17'}
+
   undici@7.29.0:
     resolution: {integrity: sha512-IDxfleLmmbSskfWSUATiN1nfn2rDuvnMOqb5CWR92iIfojA0Ud+ulOAAEQ57LPr9rWmsreUyf5lwyao+7GNNVw==}
     engines: {node: '>=20.18.1'}
@@ -10271,7 +10275,7 @@ snapshots:
       fast-equals: 5.4.1
       json-stream-stringify: 3.1.7
       rfdc: 1.4.1
-      undici: 7.29.0
+      undici: 6.28.1
 
   '@nomicfoundation/hardhat-vendored@3.0.4': {}
 
@@ -17303,6 +17307,8 @@ snapshots:
   undici-types@6.21.0: {}
 
   undici-types@7.28.0: {}
+
+  undici@6.28.1: {}
 
   undici@7.29.0: {}
 
