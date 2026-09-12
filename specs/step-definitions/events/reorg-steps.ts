@@ -16,7 +16,7 @@
 import { Given, Then, When } from '@cucumber/cucumber';
 import type { Log } from 'viem';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { MOCK_TX_HASH, _getDuelState, _getMockClient, _makeLog } from './reorg-steps-helpers.js';
+import { _getDuelState, _getMockClient, _makeReorgLog, MOCK_TX_HASH } from './events-helpers.js';
 
 // ═════════════════════════════════════════════════════════════════════
 // 3. CHECKPOINT RECOVERY
@@ -41,8 +41,8 @@ Given(
   function (this: BDDWorld, fromBlock: number, toBlock: number) {
     const mock = _getMockClient(this);
     mock.setLogs(BigInt(fromBlock), BigInt(toBlock), [
-      _makeLog(BigInt(fromBlock)),
-      _makeLog(BigInt(toBlock)),
+      _makeReorgLog(BigInt(fromBlock)),
+      _makeReorgLog(BigInt(toBlock)),
     ]);
     mock.setBlockNumber(BigInt(toBlock));
   },
@@ -68,7 +68,10 @@ Then(
   function (this: BDDWorld, fromBlock: number) {
     const mock = _getMockClient(this);
     // Configure logs for backfill range.
-    mock.setLogs(BigInt(fromBlock), 1010n, [_makeLog(BigInt(fromBlock)), _makeLog(1010n)]);
+    mock.setLogs(BigInt(fromBlock), 1010n, [
+      _makeReorgLog(BigInt(fromBlock)),
+      _makeReorgLog(1010n),
+    ]);
     // The EventListener would process these logs via getContractEvents.
     this.state.wsMessages.push({
       type: 'events:backfill',
@@ -83,15 +86,15 @@ Then(
     // Configure mock logs for this range and process through EventProcessor.
     const mock = _getMockClient(this);
     mock.setLogs(BigInt(fromBlock), BigInt(toBlock), [
-      _makeLog(BigInt(fromBlock)),
-      _makeLog(BigInt(toBlock)),
+      _makeReorgLog(BigInt(fromBlock)),
+      _makeReorgLog(BigInt(toBlock)),
     ]);
 
     // The mock's getContractEvents returns Promise<Log[]> — for BDD tests
     // we configure via setLogs and then pass a synthetic log to processLogs.
     const mockLogs: Log[] = [
-      _makeLog(BigInt(fromBlock)) as unknown as Log,
-      _makeLog(BigInt(toBlock)) as unknown as Log,
+      _makeReorgLog(BigInt(fromBlock)) as unknown as Log,
+      _makeReorgLog(BigInt(toBlock)) as unknown as Log,
     ];
 
     if (this.state.worker?.eventProcessor) {
@@ -133,7 +136,7 @@ Given(
   function (this: BDDWorld, blockNum: number) {
     const mock = _getMockClient(this);
     const block = BigInt(blockNum);
-    mock.setLogs(block, block, [_makeLog(block)]);
+    mock.setLogs(block, block, [_makeReorgLog(block)]);
     mock.setBlockNumber(block);
   },
 );

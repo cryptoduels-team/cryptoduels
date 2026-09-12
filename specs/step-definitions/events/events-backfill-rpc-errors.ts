@@ -13,9 +13,9 @@
  *   - EventListener.getLogsCallCount for BDD assertions
  */
 
-import { Given, Then, When } from '@cucumber/cucumber';
+import { Then, When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
-import { _getEventListener, _getMockClient, _makeLog } from './events-backfill-helpers.js';
+import { _getEventListener } from './events-helpers.js';
 
 // ── When Steps ──────────────────────────────────────────────────────
 

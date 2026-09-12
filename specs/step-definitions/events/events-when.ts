@@ -29,6 +29,7 @@ import {
 import { vaultAbi } from '../../../apps/worker/src/operator/abi.js';
 import { VAULT_ADDRESS } from '../../../apps/worker/tests/bdd-helpers.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
+import { _getDuelState } from './events-helpers.js';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function makeMockLog(
@@ -94,15 +95,6 @@ function getEventProcessor(world: BDDWorld) {
   return processor;
 }
 
-/**
- * Get the TestableDuelState or throw.
- */
-function getDuelState(world: BDDWorld) {
-  const ds = world.state.testCapa1?.duelState;
-  if (!ds) throw new Error('testCapa1.duelState not available');
-  return ds;
-}
-
 /** Get the event bus (emit/on/removeAllListeners) or throw. */
 function getBus(world: BDDWorld) {
   const bus = world.state.testCapa1?.bus;
@@ -148,7 +140,7 @@ When(/se procesa evento DuelCreated$/, async function (this: BDDWorld) {
     { txHash: '0xdcl01', logIndex: 0 },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     {
-      duelState: getDuelState(this) as any,
+      duelState: _getDuelState(this) as any,
       sessions: getSessions(this) as any,
       bus: getBus(this),
       deliveryManager: getDeliveryManager(this) as any,
@@ -182,7 +174,7 @@ When(/se procesa evento DuelResolved$/, async function (this: BDDWorld) {
     { txHash: '0xr001', logIndex: 0 },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     {
-      duelState: getDuelState(this) as any,
+      duelState: _getDuelState(this) as any,
       sessions: getSessions(this) as any,
       matchmaking: this.state.worker?.matchmaking as any,
       bus: getBus(this),
@@ -251,7 +243,7 @@ When(/se procesa evento DuelCancelled$/, async function (this: BDDWorld) {
     { txHash: '0xcc01', logIndex: 0 },
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     {
-      duelState: getDuelState(this) as any,
+      duelState: _getDuelState(this) as any,
       sessions: getSessions(this) as any,
       matchmaking: this.state.worker?.matchmaking as any,
       bus: getBus(this),
