@@ -155,6 +155,10 @@ contract CryptoDuelsVault is
         balances[duel.player1] += duel.amount;
         balances[duel.player2] += duel.amount;
         totalEscrow -= duel.amount * 2;
+        // A cancelled duel whose VRF callback never arrives would leave the mapping entry
+        // orphaned: clean it the same way fulfillExternalSeed does.
+        bytes32 reqHash = duel.vrfRequestHash;
+        if (reqHash != bytes32(0)) delete vrfRequestToDuelId[reqHash];
         duel.vrfRequestHash = bytes32(0); // clear struct hygiene (chance duels); skill duels reqHash is already 0
         activeDuelCount--;
         emit DuelCancelled(duelId);
@@ -170,6 +174,10 @@ contract CryptoDuelsVault is
         totalEscrow -= duel.amount * 2;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
+        // Same mapping hygiene as cancelDuel: a stuck duel cancelled here may still have a
+        // pending VRF request whose callback never arrives.
+        bytes32 reqHash = duel.vrfRequestHash;
+        if (reqHash != bytes32(0)) delete vrfRequestToDuelId[reqHash];
         duel.vrfRequestHash = bytes32(0); // struct hygiene
         emit EmergencyCancelled(duelId, block.number - duel.createdBlock);
         activeDuelCount--;
