@@ -1,7 +1,7 @@
 {
-  "version": 2,
+  "version": 3,
   "note": "Frozen vacuous steps. Keys are file::pattern. This list may only shrink.",
-  "then": [
+  "thenSteps": [
     "specs/step-definitions/auth/auth-deposit.then.ts::/el allowance on-chain deber[íi]a ser (\\d+)(?:.*)$/",
     "specs/step-definitions/auth/auth-deposit.then.ts::/el deposit se procesa con (\\d+)n sin truncaci[óo]n\\s*$/",
     "specs/step-definitions/auth/auth-deposit.then.ts::/el jugador es notificado por WS \\{ type: \"([^\"]*)\", balance: (\\d+) \\}$/",

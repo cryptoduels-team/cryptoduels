@@ -18,10 +18,10 @@
 // Keys are `file::pattern`, never `file:line`: a formatter that shifts lines must
 // not look like new debt. That mistake cost a red gate once already.
 
-import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
-import { join, relative, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { dirname, join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 const ts = require('typescript');
@@ -133,7 +133,9 @@ function stepsIn(file) {
     found.push({
       file: relative(ROOT, file).replace(/\\/g, '/'),
       keyword,
-      pattern: text.slice(call.arguments[0].getStart(sf), call.arguments[0].end).replace(/\s+/g, ' '),
+      pattern: text
+        .slice(call.arguments[0].getStart(sf), call.arguments[0].end)
+        .replace(/\s+/g, ' '),
       bodyText: text.slice(body.getStart(sf), body.end),
       line: text.slice(0, stmt.getStart(sf)).split('\n').length,
     });
@@ -142,7 +144,7 @@ function stepsIn(file) {
 }
 
 function classify(step) {
-  if (step.keyword === 'Then') return asserts(step.bodyText) ? null : 'then';
+  if (step.keyword === 'Then') return asserts(step.bodyText) ? null : 'thenSteps';
   if (ACTIONS.has(step.keyword)) return isNoop(step.bodyText) ? 'noop' : null;
   // And/But inherit the previous keyword's meaning; treated as noop only when empty
   return isNoop(step.bodyText) ? 'noop' : null;
@@ -162,11 +164,12 @@ function collect() {
 }
 
 function loadBaseline() {
-  if (!existsSync(BASELINE)) return { then: [], noop: [] };
+  if (!existsSync(BASELINE)) return { thenSteps: [], noop: [] };
   const raw = JSON.parse(readFileSync(BASELINE, 'utf8'));
   // accept the previous shape (array of file:line strings) so the gate never breaks
-  if (Array.isArray(raw)) return { then: raw, noop: [] };
-  return { then: raw.then ?? [], noop: raw.noop ?? [] };
+  if (Array.isArray(raw)) return { thenSteps: raw, noop: [] }; // oldest shape: file:line strings
+  // `then` is accepted here so a baseline written before the rename still loads
+  return { thenSteps: raw.thenSteps ?? raw.then ?? [], noop: raw.noop ?? [] };
 }
 
 const argv = process.argv.slice(2);
@@ -174,26 +177,36 @@ const argv = process.argv.slice(2);
 if (argv.includes('--generate')) {
   const { violations, steps } = collect();
   const next = {
-    version: 2,
+    version: 3,
     note: 'Frozen vacuous steps. Keys are file::pattern. This list may only shrink.',
-    then: violations.filter((v) => v.kind === 'then').map((v) => v.key).sort(),
-    noop: violations.filter((v) => v.kind === 'noop').map((v) => v.key).sort(),
+    thenSteps: violations
+      .filter((v) => v.kind === 'thenSteps')
+      .map((v) => v.key)
+      .sort(),
+    noop: violations
+      .filter((v) => v.kind === 'noop')
+      .map((v) => v.key)
+      .sort(),
   };
   writeFileSync(BASELINE, `${JSON.stringify(next, null, 2)}\n`);
-  console.log(`Generated baseline: then=${next.then.length} noop=${next.noop.length} (scanned ${steps} steps)`);
+  console.log(
+    `Generated baseline: thenSteps=${next.thenSteps.length} noop=${next.noop.length} (scanned ${steps} steps)`,
+  );
   process.exit(0);
 }
 
 const { violations, steps } = collect();
 const baseline = loadBaseline();
-const known = { then: new Set(baseline.then), noop: new Set(baseline.noop) };
+const known = { thenSteps: new Set(baseline.thenSteps), noop: new Set(baseline.noop) };
 const fresh = violations.filter((v) => !known[v.kind].has(v.key));
 
 console.log('BDD Assertion Gate');
 console.log(`  Steps scanned: ${steps}`);
-console.log(`  Then without an assertion: ${violations.filter((v) => v.kind === 'then').length}`);
+console.log(
+  `  Then without an assertion: ${violations.filter((v) => v.kind === 'thenSteps').length}`,
+);
 console.log(`  Given/When that do nothing: ${violations.filter((v) => v.kind === 'noop').length}`);
-console.log(`  Baseline: then=${baseline.then.length} noop=${baseline.noop.length}`);
+console.log(`  Baseline: thenSteps=${baseline.thenSteps.length} noop=${baseline.noop.length}`);
 console.log(`  New violations: ${fresh.length}`);
 
 if (fresh.length) {

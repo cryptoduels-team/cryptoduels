@@ -313,7 +313,7 @@ async function main() {
       const total = stats.passed + stats.failed;
       if (stats.unverified > 0) {
         console.error(
-          'Report has ' + stats.unverified + ' undefined/pending steps - exiting with failure.',
+          `Report has ${stats.unverified} undefined/pending steps - exiting with failure.`,
         );
         process.exit(1);
       } else if (total > 0 && stats.failed === 0) {
