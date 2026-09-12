@@ -18,7 +18,7 @@ import { z } from 'zod';
 
 const workerEnvSchema = z.object({
   // Server
-  PORT: z.coerce.number().int().default(8080),
+  PORT: z.coerce.number().int().min(1).default(8080),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   CHAIN_ID: z.coerce.number().int().default(202601),
 
@@ -37,7 +37,10 @@ const workerEnvSchema = z.object({
 
   // SIWE
   SIWE_DOMAINS: z.string().default('cryptoduels.gg,*.vercel.app'),
-  SIWE_DOMAIN: z.string().optional(), // legacy alias for SIWE_DOMAINS
+  // C5: SIWE_DOMAIN is a legacy alias — worker config/env-validator.ts (~130)
+  // treats it as a fallback for SIWE_DOMAINS. Keep in schema for compatibility;
+  // consumers should use SIWE_DOMAINS directly.
+  SIWE_DOMAIN: z.string().optional(),
   SIWE_VERBOSE_AUTH_LOG: z.stringbool().default(false),
 
   // Waypoint
@@ -97,8 +100,8 @@ const workerEnvSchema = z.object({
   CHESS_BOT_DELAY_MAX_MS: z.coerce.number().int().default(800),
   CHESS_DISCONNECT_GRACE_MS: z.coerce.number().int().default(60_000),
 
-  // Logging
-  WORKER_LOG_LEVEL: z.string().default('info'),
+  // Logging — C6: enum to match worker logger.ts which only accepts these values
+  WORKER_LOG_LEVEL: z.enum(['info', 'warn', 'error', 'debug', 'off']).default('info'),
   WORKER_LOG_FILE: z.string().optional(),
 
   // Metrics
@@ -120,10 +123,10 @@ const webEnvSchema = z.object({
   NEXT_PUBLIC_USDC_ADDRESS: z.string().default(''),
   NEXT_PUBLIC_VAULT_ADDRESS: z.string().default(''),
 
-  // RPC
-  NEXT_PUBLIC_RPC_URL: z.string().default('http://localhost:8545'),
-  NEXT_PUBLIC_RONIN_RPC_URL: z.string().default('https://api.roninchain.com/rpc'),
-  NEXT_PUBLIC_SAIGON_RPC_URL: z.string().default('https://saigon-testnet.roninchain.com/rpc'),
+  // RPC — C11: validate URL format to match worker's z.url() for RONIN_RPC_URL
+  NEXT_PUBLIC_RPC_URL: z.string().url().default('http://localhost:8545'),
+  NEXT_PUBLIC_RONIN_RPC_URL: z.string().url().default('https://api.roninchain.com/rpc'),
+  NEXT_PUBLIC_SAIGON_RPC_URL: z.string().url().default('https://saigon-testnet.roninchain.com/rpc'),
 
   // WebSocket
   NEXT_PUBLIC_WS_URL: z.string().default('wss://ws.cryptoduels.gg'),
@@ -153,8 +156,9 @@ const webEnvSchema = z.object({
   NEXT_PUBLIC_E2E: z.stringbool().default(false),
   NEXT_PUBLIC_VERCEL_ENV: z.string().optional(),
 
-  // Server-only
-  ALLOW_INTEGRATION_MODE: z.string().optional(),
+  // C7: proxy.ts requires exactly '1' — express that contract in the schema
+  // rather than accepting any string.
+  ALLOW_INTEGRATION_MODE: z.literal('1').optional(),
 });
 
 // ---------------------------------------------------------------------------
@@ -208,9 +212,18 @@ export function loadWorkerEnv(
 
 /**
  * Load and validate web environment. Call server-side only (not in browser).
+ * C8: Fails with a clear message if accidentally bundled for the client.
  */
 export function loadWebEnv(
   source: Record<string, unknown> = process.env as Record<string, unknown>,
 ): WebEnv {
+  // C8: Guard against client-side bundling. In a real browser, process is undefined;
+  // in jsdom tests, process exists but process.exit is not a function.
+  if (typeof process === 'undefined' || typeof process.exit !== 'function') {
+    throw new Error(
+      '[env] loadWebEnv() must not run in the browser. ' +
+        'Client components should import typed constants from @/config/env instead.',
+    );
+  }
   return parseEnv(source, webEnvSchema);
 }

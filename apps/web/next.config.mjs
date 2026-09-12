@@ -1,6 +1,10 @@
 import { createRequire } from 'node:module';
 import withBundleAnalyzer from '@next/bundle-analyzer';
 
+// Suppress Serwist/Turbopack warning during build — must be set before Next.js loads.
+// Previously injected via `node -e` wrapper in package.json build script (C9 fix).
+process.env.SERWIST_SUPPRESS_TURBOPACK_WARNING = '1';
+
 const require = createRequire(import.meta.url);
 
 const nextConfig = {

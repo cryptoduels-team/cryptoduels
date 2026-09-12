@@ -8,8 +8,8 @@
  * Phase precedence (top wins):
  *   1. found   — activeDuelId (truthy) + post-match phase (always wins over stale timeout)
  *   2. error   — any lastError present (only when no live duel id)
- *   3. matching — match:pending received, on-chain creation in progress
- *   4. searching — default (searching / idle / unknown)
+ *   3. matching — matchPhase is 'pending', on-chain creation in progress
+ *   4. searching — default (searching / idle / null or any other value)
  */
 
 import type { MatchPhase } from '@/ws/state/game-state';

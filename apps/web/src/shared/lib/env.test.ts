@@ -50,3 +50,57 @@ describe('assertMockMode', () => {
     expect(() => assertMockMode('MyMockModule')).toThrow(/MyMockModule/);
   });
 });
+
+describe('stringbool edge cases (C4 regression)', () => {
+  beforeEach(() => {
+    vi.resetModules();
+    vi.unstubAllEnvs();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('handles "true" with trailing newline (Vercel env injection)', async () => {
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'true\n');
+    const mod = await import('./env');
+    expect(mod.IS_MOCK_MODE).toBe(true);
+  });
+
+  it('handles uppercase "TRUE"', async () => {
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'TRUE');
+    const mod = await import('./env');
+    expect(mod.IS_MOCK_MODE).toBe(true);
+  });
+
+  it('handles "1" as truthy', async () => {
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', '1');
+    const mod = await import('./env');
+    expect(mod.IS_MOCK_MODE).toBe(true);
+  });
+
+  it('handles "0" as falsy', async () => {
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', '0');
+    const mod = await import('./env');
+    expect(mod.IS_MOCK_MODE).toBe(false);
+  });
+
+  it('handles undefined as falsy', async () => {
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', ''); // empty = unset
+    const mod = await import('./env');
+    expect(mod.IS_MOCK_MODE).toBe(false);
+  });
+
+  it('handles "false" as falsy', async () => {
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'false');
+    const mod = await import('./env');
+    expect(mod.IS_MOCK_MODE).toBe(false);
+  });
+
+  it('assertMockMode does NOT throw when trailing newline is trimmed', async () => {
+    vi.stubEnv('NEXT_PUBLIC_MOCK_MODE', 'true\n');
+    const { assertMockMode } = await import('./env');
+    // Without the trim fix, this would throw because 'true\n' fails stringbool
+    expect(() => assertMockMode('test-newline')).not.toThrow();
+  });
+});

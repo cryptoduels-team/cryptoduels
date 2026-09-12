@@ -105,22 +105,29 @@ function extractEnvKeysFromFile(filePath) {
 }
 
 // ---------------------------------------------------------------------------
-// .env.example parser
+// .env.example parser — C13: distinguish active vs commented keys
 // ---------------------------------------------------------------------------
 
 function parseEnvExample(filePath) {
-  if (!existsSync(filePath)) return new Set();
+  if (!existsSync(filePath)) return { active: new Set(), commented: new Set() };
   const content = readFileSync(filePath, 'utf-8');
-  const keys = new Set();
+  const active = new Set();
+  const commented = new Set();
   for (const line of content.split('\n')) {
     const trimmed = line.trim();
     if (!trimmed) continue;
     // Match uncommented: KEY=value
-    // Match commented optional: # KEY=value (documents optional vars)
+    // Match commented optional: # KEY=value (documents optional vars — still documented)
     const match = trimmed.match(/^(#)?\s*([A-Z_][A-Z0-9_]*)\s*=/);
-    if (match) keys.add(match[2]);
+    if (match) {
+      if (match[1] === '#') {
+        commented.add(match[2]);
+      } else {
+        active.add(match[2]);
+      }
+    }
   }
-  return keys;
+  return { active, commented };
 }
 
 // ---------------------------------------------------------------------------
@@ -178,14 +185,30 @@ function findMissing(usedKeys, exampleKeys, allowlist) {
   const missing = [];
   for (const key of usedKeys) {
     if (allowlist.has(key)) continue;
-    if (!exampleKeys.has(key)) missing.push(key);
+    // A commented key still documents an optional var (the .env.example convention),
+    // so it must not be reported as missing. Commented-only keys get their own
+    // warning below instead of failing the check.
+    if (!exampleKeys.active.has(key) && !exampleKeys.commented.has(key)) missing.push(key);
   }
   return missing.sort();
+}
+
+// C13: Warn when a key appears only in comments (not actively documented)
+function findCommentedOnly(usedKeys, exampleKeys, allowlist) {
+  const warned = [];
+  for (const key of usedKeys) {
+    if (allowlist.has(key)) continue;
+    if (!exampleKeys.active.has(key) && exampleKeys.commented.has(key)) warned.push(key);
+  }
+  return warned.sort();
 }
 
 const missingWorker = findMissing(workerKeys, workerExample, ALLOWLIST);
 const missingWeb = findMissing(webKeys, webExample, ALLOWLIST);
 const missingContracts = findMissing(contractsKeys, contractsExample, ALLOWLIST);
+const commentedOnlyWorker = findCommentedOnly(workerKeys, workerExample, ALLOWLIST);
+const commentedOnlyWeb = findCommentedOnly(webKeys, webExample, ALLOWLIST);
+const commentedOnlyContracts = findCommentedOnly(contractsKeys, contractsExample, ALLOWLIST);
 
 // 5. Report
 let hasErrors = false;
@@ -224,6 +247,15 @@ if (missingContracts.length > 0) {
     );
   }
   for (const key of missingContracts) console.error(`  - ${key}`);
+}
+
+// C13: Warn about keys that are only in comments (not actively documented)
+const allCommentedOnly = [...commentedOnlyWorker, ...commentedOnlyWeb, ...commentedOnlyContracts];
+if (allCommentedOnly.length > 0) {
+  console.warn(
+    `\n[env-sync] WARNING: ${allCommentedOnly.length} vars appear ONLY in comments (not actively documented):`,
+  );
+  for (const key of allCommentedOnly) console.warn(`  - ${key} (uncomment to document as active)`);
 }
 
 if (hasErrors) {
