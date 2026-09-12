@@ -370,7 +370,7 @@ export class EventListener {
 
   /** Reset RPC error counters (for BDD per-scenario isolation). */
   // Stryker disable next-line BlockStatement: counter is BDD-only bookkeeping, never read by production paths
-  resetRPCState(): void {
+  resetRPCErrors(): void {
     this.__getLogsCallCount = 0;
     this.__rpcErrorCountdown = 0;
   }
