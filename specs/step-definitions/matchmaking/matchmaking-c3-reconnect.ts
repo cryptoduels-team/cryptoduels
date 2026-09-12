@@ -108,12 +108,6 @@ When(
     });
   },
 );
-
-/** Wait for grace period to expire (no-op in BDD, covered by unit tests). */
-When(/^se espera a que expire el grace period$/, async () => {
-  // Intentional no-op — see @skip tag on the scenario.
-});
-
 /** Player reconnects (generic — used after grace expired or within). */
 When(/^el jugador "([^"]+)" se reconecta$/, async function (this: BDDWorld, addr: string) {
   if (!this.state.worker) {

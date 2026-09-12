@@ -1,19 +1,39 @@
 #!/usr/bin/env node
-// BDD assertion gate — scans Then step definitions and fails if any
-// vacuous Then steps exist outside the frozen baseline.
+// BDD step gate — measured with the TypeScript compiler, not with braces and lines.
 //
-// Exit 0 = all vacuous Then steps are in the baseline (ratchet allows them)
-// Exit 1 = new vacuous Then steps found (must implement or add to baseline)
+// Two dimensions, one shrinking ratchet:
+//   then  a Then whose body asserts nothing: the scenario passes because nothing
+//         is checked, not because the behaviour exists.
+//   noop  a Given/When whose body does nothing at all: the scenario claims to act
+//         or to set up state and then exercises nothing, so every Then after it
+//         passes by starvation. This is the more severe of the two.
+//
+// Exit 0 = every vacuous step is already in the baseline (frozen debt, may only shrink)
+// Exit 1 = a new one appeared (implement it, delete it, or explain it in the baseline)
+//
+// Usage:
+//   node scripts/check-bdd-assertions.mjs             # gate
+//   node scripts/check-bdd-assertions.mjs --generate   # rewrite the baseline
+//
+// Keys are `file::pattern`, never `file:line`: a formatter that shifts lines must
+// not look like new debt. That mistake cost a red gate once already.
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
+import { join, relative, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 
-const ROOT = resolve(import.meta.dirname, '..');
-const SPECS_DIR = join(ROOT, 'specs', 'step-definitions');
-const BASELINE_PATH = join(ROOT, 'specs', '.bdd-assertion-baseline.json');
+const require = createRequire(import.meta.url);
+const ts = require('typescript');
 
-// ── Assertion detection ───────────────────────────────────────────────
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const STEP_DIR = join(ROOT, 'specs', 'step-definitions');
+const BASELINE = join(ROOT, 'specs', '.bdd-assertion-baseline.json');
+const KEYWORDS = new Set(['Given', 'When', 'Then', 'And', 'But']);
+const ACTIONS = new Set(['Given', 'When']);
 
+// Signals that a body verifies something. Kept as substrings so the entries frozen
+// in the baseline keep meaning the same thing, plus the helper calls this project uses.
 const ASSERTING_SIGNALS = [
   'throw new Error',
   'throw new',
@@ -53,208 +73,134 @@ const HELPER_CALL_SIGNALS = [
   'vault.setPlayerInDuel',
 ];
 
-function classifyBody(body) {
-  const trimmed = body.trim();
-  if (!trimmed || /^\s*(?:\/\*[\s\S]*?\*\/|\/\/.*)*$/.test(trimmed)) {
-    return 'vacuous';
-  }
-  for (const signal of ASSERTING_SIGNALS) {
-    if (trimmed.includes(signal)) return 'asserting';
-  }
-  for (const signal of HELPER_CALL_SIGNALS) {
-    if (trimmed.includes(signal)) return 'asserting';
-  }
-  return 'vacuous';
+function stripComments(text) {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
 }
 
-// ── Scanner ───────────────────────────────────────────────────────────
-
-function scanFile(filePath, results) {
-  const content = readFileSync(filePath, 'utf-8');
-  const lines = content.split('\n');
-  const relPath = relative(ROOT, filePath).replace(/\\/g, '/');
-
-  let i = 0;
-  while (i < lines.length) {
-    const line = lines[i];
-
-    // Match Then( on this line — may have pattern on same line or next line(s)
-    if (!/^\s*Then\s*\(/.test(line)) {
-      i++;
-      continue;
-    }
-
-    const lineNum = i + 1;
-
-    // Collect the full Then(...) call — may span multiple lines
-    const callStart = i;
-    let parenCount = 0;
-    let callEnd = i;
-    let foundOpen = false;
-    for (let j = i; j < Math.min(i + 20, lines.length); j++) {
-      for (const ch of lines[j]) {
-        if (ch === '(') {
-          parenCount++;
-          foundOpen = true;
-        }
-        if (ch === ')') parenCount--;
-      }
-      if (foundOpen && parenCount === 0) {
-        callEnd = j;
-        break;
-      }
-    }
-
-    const callBlock = lines.slice(callStart, callEnd + 1).join('\n');
-
-    // Extract pattern: regex /.../ or string '...'
-    let pattern = '(unknown)';
-    const regexMatch = callBlock.match(/\/((?:[^/\\]|\\.)+)\/[gimsuy]*/);
-    const stringMatch = callBlock.match(/'([^']+)'/);
-    if (regexMatch) {
-      pattern = regexMatch[1];
-    } else if (stringMatch) {
-      pattern = stringMatch[1];
-    }
-
-    // Now find the function body — locate opening { and match closing }
-    // Start from callStart (not callEnd) because { may be on the same line as Then(
-    let braceCount = 0;
-    let bodyStart = -1;
-    let bodyEnd = -1;
-    let foundOpenBrace = false;
-
-    for (let j = callStart; j < Math.min(callEnd + 60, lines.length); j++) {
-      for (let k = 0; k < lines[j].length; k++) {
-        const ch = lines[j][k];
-        if (ch === '{') {
-          braceCount++;
-          if (!foundOpenBrace) {
-            foundOpenBrace = true;
-            bodyStart = j;
-          }
-        } else if (ch === '}') {
-          braceCount--;
-          if (foundOpenBrace && braceCount === 0) {
-            bodyEnd = j;
-            break;
-          }
-        }
-      }
-      if (bodyEnd !== -1) break;
-    }
-
-    if (bodyStart !== -1 && bodyEnd !== -1) {
-      const body = lines.slice(bodyStart, bodyEnd + 1).join('\n');
-      const innerBody = body.replace(/^\s*\{/, '').replace(/\}\s*$/, '');
-      const classification = classifyBody(innerBody);
-
-      results.push({
-        file: relPath,
-        line: lineNum,
-        pattern: pattern.substring(0, 120),
-        classification,
-        bodyPreview: innerBody.substring(0, 150).trim(),
-      });
-    } else {
-      // Could not parse body — treat as needing baseline
-      results.push({
-        file: relPath,
-        line: lineNum,
-        pattern: pattern.substring(0, 120),
-        classification: 'unparseable',
-        bodyPreview: '(could not parse function body)',
-      });
-    }
-
-    i = callEnd + 1;
-  }
-}
-
-function scanStepDefinitions(dir) {
-  const results = [];
-  const entries = readdirSync(dir, { withFileTypes: true });
-  for (const entry of entries) {
-    const fullPath = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      results.push(...scanStepDefinitions(fullPath));
-    } else if (entry.name.endsWith('.ts') && !entry.name.startsWith('_')) {
-      scanFile(fullPath, results);
-    }
-  }
-  return results;
-}
-
-// ── Main ──────────────────────────────────────────────────────────────
-
-function main() {
-  const allSteps = scanStepDefinitions(SPECS_DIR);
-  const vacuous = allSteps.filter(
-    (s) => s.classification === 'vacuous' || s.classification === 'unparseable',
+/** true when the body contains no statement able to change or read anything */
+function isNoop(bodyText) {
+  const inner = stripComments(bodyText);
+  // drop the arrow/function signature and the braces themselves
+  const meaningful = inner
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(
+      (l) =>
+        l &&
+        !/^(Given|When|Then|And|But)\s*\(/.test(l) &&
+        !/^(async\s+)?function\s*[\w$]*\s*\(/.test(l) &&
+        !/^(async\s+)?\(?[^()]*\)?\s*=>\s*\{?$/.test(l) &&
+        !/^[{}();,]*$/.test(l),
+    )
+    .join('\n');
+  if (!meaningful) return true;
+  return !/[A-Za-z_$][\w$]*\s*\(|=[^=]|\bawait\b|\bthrow\b|\breturn\b/.test(
+    meaningful.replace(/=>/g, ''),
   );
-  const unparseable = allSteps.filter((s) => s.classification === 'unparseable');
-  const asserting = allSteps.filter((s) => s.classification === 'asserting');
+}
 
-  let baseline = [];
-  try {
-    baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf-8'));
-  } catch {
-    baseline = [];
+function asserts(bodyText) {
+  for (const s of ASSERTING_SIGNALS) if (bodyText.includes(s)) return true;
+  for (const s of HELPER_CALL_SIGNALS) if (bodyText.includes(s)) return true;
+  return false;
+}
+
+function walk(dir) {
+  const out = [];
+  if (!existsSync(dir)) return out;
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const p = join(dir, e.name);
+    if (e.isDirectory()) out.push(...walk(p));
+    else if (e.name.endsWith('.ts')) out.push(p);
   }
-  const baselineSet = new Set(baseline.map((b) => `${b.file}:${b.line}`));
+  return out;
+}
 
-  // New vacuous or unparseable steps not in baseline
+/** every registered step in one file, with the compiler's exact boundaries */
+function stepsIn(file) {
+  const text = readFileSync(file, 'utf8');
+  const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const found = [];
+  for (const stmt of sf.statements) {
+    if (!ts.isExpressionStatement(stmt)) continue;
+    const call = stmt.expression;
+    if (!ts.isCallExpression(call)) continue;
+    if (!ts.isIdentifier(call.expression) || !KEYWORDS.has(call.expression.text)) continue;
+    if (call.arguments.length < 2) continue;
+    const body = call.arguments[call.arguments.length - 1];
+    if (!ts.isFunctionLike(body)) continue;
+    const keyword = call.expression.text;
+    found.push({
+      file: relative(ROOT, file).replace(/\\/g, '/'),
+      keyword,
+      pattern: text.slice(call.arguments[0].getStart(sf), call.arguments[0].end).replace(/\s+/g, ' '),
+      bodyText: text.slice(body.getStart(sf), body.end),
+      line: text.slice(0, stmt.getStart(sf)).split('\n').length,
+    });
+  }
+  return found;
+}
+
+function classify(step) {
+  if (step.keyword === 'Then') return asserts(step.bodyText) ? null : 'then';
+  if (ACTIONS.has(step.keyword)) return isNoop(step.bodyText) ? 'noop' : null;
+  // And/But inherit the previous keyword's meaning; treated as noop only when empty
+  return isNoop(step.bodyText) ? 'noop' : null;
+}
+
+function collect() {
   const violations = [];
-  for (const step of [...vacuous, ...unparseable]) {
-    const key = `${step.file}:${step.line}`;
-    if (!baselineSet.has(key)) {
-      violations.push(step);
+  let steps = 0;
+  for (const file of walk(STEP_DIR)) {
+    for (const step of stepsIn(file)) {
+      steps++;
+      const kind = classify(step);
+      if (kind) violations.push({ kind, ...step, key: `${step.file}::${step.pattern}` });
     }
   }
+  return { violations, steps };
+}
 
-  console.log(`\nBDD Assertion Gate`);
-  console.log(`  Total Then steps scanned: ${allSteps.length}`);
-  console.log(`  Asserting: ${asserting.length}`);
-  console.log(`  Vacuous: ${vacuous.length}`);
-  console.log(`  Unparseable: ${unparseable.length}`);
-  console.log(`  Baseline entries: ${baselineSet.size}`);
-  console.log(`  New violations: ${violations.length}`);
+function loadBaseline() {
+  if (!existsSync(BASELINE)) return { then: [], noop: [] };
+  const raw = JSON.parse(readFileSync(BASELINE, 'utf8'));
+  // accept the previous shape (array of file:line strings) so the gate never breaks
+  if (Array.isArray(raw)) return { then: raw, noop: [] };
+  return { then: raw.then ?? [], noop: raw.noop ?? [] };
+}
 
-  if (violations.length > 0) {
-    console.log(`\nVIOLATIONS (vacuous Then steps not in baseline):`);
-    for (const v of violations) {
-      console.log(`  ${v.file}:${v.line}  /${v.pattern.substring(0, 80)}/`);
-    }
-    console.log(`\nEither implement a real assertion, or add to the baseline.`);
-    process.exit(1);
-  }
+const argv = process.argv.slice(2);
 
-  console.log(`\nGate PASSED — no new vacuous Then steps.`);
+if (argv.includes('--generate')) {
+  const { violations, steps } = collect();
+  const next = {
+    version: 2,
+    note: 'Frozen vacuous steps. Keys are file::pattern. This list may only shrink.',
+    then: violations.filter((v) => v.kind === 'then').map((v) => v.key).sort(),
+    noop: violations.filter((v) => v.kind === 'noop').map((v) => v.key).sort(),
+  };
+  writeFileSync(BASELINE, `${JSON.stringify(next, null, 2)}\n`);
+  console.log(`Generated baseline: then=${next.then.length} noop=${next.noop.length} (scanned ${steps} steps)`);
   process.exit(0);
 }
 
-// ── Generate baseline mode ────────────────────────────────────────────
+const { violations, steps } = collect();
+const baseline = loadBaseline();
+const known = { then: new Set(baseline.then), noop: new Set(baseline.noop) };
+const fresh = violations.filter((v) => !known[v.kind].has(v.key));
 
-function generateBaseline() {
-  const allSteps = scanStepDefinitions(SPECS_DIR);
-  const vacuous = allSteps.filter(
-    (s) => s.classification === 'vacuous' || s.classification === 'unparseable',
-  );
+console.log('BDD Assertion Gate');
+console.log(`  Steps scanned: ${steps}`);
+console.log(`  Then without an assertion: ${violations.filter((v) => v.kind === 'then').length}`);
+console.log(`  Given/When that do nothing: ${violations.filter((v) => v.kind === 'noop').length}`);
+console.log(`  Baseline: then=${baseline.then.length} noop=${baseline.noop.length}`);
+console.log(`  New violations: ${fresh.length}`);
 
-  const baseline = vacuous.map((s) => ({
-    file: s.file,
-    line: s.line,
-    pattern: s.pattern,
-    reason: 'pre-existing-vacuous',
-  }));
-
-  writeFileSync(BASELINE_PATH, `${JSON.stringify(baseline, null, 2)}\n`);
-  console.log(`Generated baseline with ${baseline.length} entries → ${BASELINE_PATH}`);
+if (fresh.length) {
+  console.log('\nNEW vacuous steps (not in the baseline):');
+  for (const v of fresh) console.log(`  [${v.kind}] ${v.file}:${v.line}  ${v.pattern}`);
+  console.log('\nEither implement a real assertion, or add to the baseline.');
+  process.exit(1);
 }
 
-const args = process.argv.slice(2);
-if (args.includes('--generate')) {
-  generateBaseline();
-} else {
-  main();
-}
+console.log('\nGate PASSED — no new vacuous steps.');

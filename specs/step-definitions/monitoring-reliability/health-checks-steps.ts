@@ -114,15 +114,6 @@ Given(/un health server en cualquier estado$/, async function (this: BDDWorld) {
   this.state.healthServer = server;
   this.state.healthServerPort = port;
 });
-
-/**
- * Given la variable METRICS_TOKEN no esta configurada
- */
-Given(/la variable METRICS_TOKEN no esta configurada$/, () => {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: fixture for GET /metricsz bearer gate — the value is set per scenario, never read from the environment
-  delete process.env.METRICS_TOKEN;
-});
-
 /**
  * Given la variable METRICS_TOKEN esta configurada como "<valor>"
  *

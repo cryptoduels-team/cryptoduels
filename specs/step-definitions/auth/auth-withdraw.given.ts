@@ -54,21 +54,6 @@ Given(
     this.state.worker.vault.setMinWithdrawAmount(BigInt(_minUsdcStr) * 1_000_000n);
   },
 );
-
-Given(
-  /el jugador "([^"]+)" envi[óä] tx de withdrawal \d+ USDC confirmada en bloque #\d+$/,
-  function (this: BDDWorld, _playerId: string) {
-    /* Simulate confirmed withdrawal — balance already reflected by Given */
-  },
-);
-
-Given(
-  /el jugador "([^"]+)" envi[óä] tx withdraw \d+ USDC que result[ó] en revert on-chain$/,
-  function (this: BDDWorld, _playerId: string) {
-    /* Simulate reverted withdrawal — Redis balance should NOT be updated */
-  },
-);
-
 /**
  * Given the player attempted a withdrawal that didn't confirm (timeout).
  * Matches: auth-withdraw.feature "el jugador intentó retirar 10 USDC pero el tx no confirmó (timeout)"
@@ -156,25 +141,6 @@ Given(/un jugador "([^"]+)" con balance = 0 USDC$/, function (this: BDDWorld, _p
   vault.seedVaultBalance(addr, 0n);
   this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
 });
-
-/**
- * Given a USDC balance value.
- * Uses auth-deposit.given.ts pattern for the actual step definition.
- * NOTE: This block was removed to resolve ambiguity — auth-deposit.given.ts:123
- *       defines the canonical `/un jugador "([^"]+)" con USDC balance = (\d[\d.]*)$/` pattern.
- */
-
-/**
- * Given a player with a pending withdrawal.
- * Matches: "un jugador "player-42" con withdraw pendiente de 10 USDC"
- */
-Given(
-  /un jugador "([^"]+)" con withdraw pendiente de (\d+) USDC$/,
-  function (this: BDDWorld, _playerId: string, _amountUsdc: string) {
-    // Player has a pending tx — vault tracks this internally
-  },
-);
-
 /**
  * Given the vault has an on-chain balance.
  * Matches: "el vault tiene balance = 100 USDC on-chain"
