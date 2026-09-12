@@ -973,31 +973,31 @@
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 345,
+    "line": 363,
     "pattern": "^p2 = \\(\\d+ % 6\\) \\+ 1 = \\d+ → P2 > P1 \\(no empate\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 349,
+    "line": 367,
     "pattern": "^p2 = \\(\\d+ % 100\\) \\+ 1 = \\d+ → P2 > P1 \\(no empate\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 353,
+    "line": 371,
     "pattern": "^p2 = \\(0 % 100\\) \\+ 1 = \\d+ → empate\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 357,
+    "line": 375,
     "pattern": "^p2 = \\(\\d+ % 6\\) \\+ 1 = \\d+ → empate\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-seed-calculation.ts",
-    "line": 400,
+    "line": 418,
     "pattern": "^winner = (\\d+) \\(valid, (?:no zero|never 0)\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
