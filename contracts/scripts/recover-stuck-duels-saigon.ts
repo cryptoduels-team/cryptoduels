@@ -8,7 +8,14 @@
  * createdBlock, vrfRequestHash — all present and correctly typed.
  */
 import 'dotenv/config';
-import { type Address, createPublicClient, createWalletClient, type Hex, http } from 'viem';
+import {
+  type Address,
+  createPublicClient,
+  createWalletClient,
+  type Hex,
+  http,
+  parseGwei,
+} from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
 const saigon = {
@@ -73,7 +80,13 @@ async function main() {
 
   const publicClient = createPublicClient({ chain: saigon, transport: http() });
   const walletClient = createWalletClient({ account, chain: saigon, transport: http() });
-  const gasPrice = await publicClient.getGasPrice();
+  // EIP-1559 transaction fees — never hardcode gasPrice (contracts/AGENTS.md).
+  const feeData = await publicClient.estimateFeesPerGas();
+  const minPriorityFee = parseGwei('20');
+  const maxPriorityFeePerGas =
+    feeData.maxPriorityFeePerGas > minPriorityFee
+      ? feeData.maxPriorityFeePerGas
+      : minPriorityFee;
 
   const timeout = (await publicClient.readContract({
     address: PROXY,
@@ -111,7 +124,8 @@ async function main() {
       abi: ABI,
       functionName: 'emergencyCancel',
       args: [duelId],
-      gasPrice,
+      maxFeePerGas: feeData.maxFeePerGas,
+      maxPriorityFeePerGas,
     });
     console.log(`  tx: ${tx}`);
     const rcpt = await publicClient.waitForTransactionReceipt({ hash: tx });

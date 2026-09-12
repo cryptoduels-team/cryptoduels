@@ -112,16 +112,29 @@ async function main() {
   const publicClient = createPublicClient({ chain: saigon, transport: http(rpcUrl) });
   const walletClient = createWalletClient({ account, chain: saigon, transport: http(rpcUrl) });
 
-  // Compliant gasPrice: max(basefee + vrfGasPriceOffset, 21 gwei floor) — same shape as
+  // gasPriceToFulfill: max(basefee + vrfGasPriceOffset, 21 gwei floor) — same shape as
   // CryptoDuelsVault.createDuel (gasPriceToFulfill = block.basefee + vrfGasPriceOffset), so the
-  // probe measures the gas price the vault actually sends to the coordinator.
+  // probe measures the gas price the vault actually sends to the coordinator. This value is a
+  // CONTRACT ARGUMENT, not the transaction's gas price.
   const VRF_GAS_PRICE_OFFSET_DEFAULT = parseGwei('30'); // matches CryptoDuelsVault default
   const block = await publicClient.getBlock();
   const baseFee = block.baseFeePerGas ?? parseGwei('1');
   const computedGasPrice = baseFee + VRF_GAS_PRICE_OFFSET_DEFAULT;
-  const gasPrice = computedGasPrice > GAS_PRICE_FLOOR ? computedGasPrice : GAS_PRICE_FLOOR;
-  console.log(`\nGas price: ${gasPrice} wei (${Number(gasPrice) / 1e9} gwei)`);
+  const gasPriceToFulfill =
+    computedGasPrice > GAS_PRICE_FLOOR ? computedGasPrice : GAS_PRICE_FLOOR;
+  console.log(
+    `\nGas price to fulfill: ${gasPriceToFulfill} wei (${Number(gasPriceToFulfill) / 1e9} gwei)`,
+  );
   console.log(`  baseFee: ${baseFee} wei, computed: ${computedGasPrice} wei, floor: ${GAS_PRICE_FLOOR} wei`);
+
+  // Transaction fees are EIP-1559 — never hardcode gasPrice (contracts/AGENTS.md).
+  const MIN_PRIORITY_FEE = parseGwei('20');
+  const feeData = await publicClient.estimateFeesPerGas();
+  const maxPriorityFeePerGas =
+    feeData.maxPriorityFeePerGas > MIN_PRIORITY_FEE
+      ? feeData.maxPriorityFeePerGas
+      : MIN_PRIORITY_FEE;
+  const maxFeePerGas = feeData.maxFeePerGas;
 
   // Deploy MinimalVRFConsumer — encodeDeployData appends the constructor arg
   // (_coordinator). Sending raw bytecode without it makes viaIR's abi_decode
@@ -135,7 +148,8 @@ async function main() {
   });
   const deployHash = await walletClient.sendTransaction({
     data: deployData,
-    gasPrice,
+    maxFeePerGas,
+    maxPriorityFeePerGas,
   });
   console.log(`Deploy tx: ${deployHash}`);
   const deployReceipt = await publicClient.waitForTransactionReceipt({ hash: deployHash });
@@ -160,7 +174,7 @@ async function main() {
       'function estimateRequestRandomFee(uint256 callbackGasLimit, uint256 gasPrice) view returns (uint256)',
     ]),
     functionName: 'estimateRequestRandomFee',
-    args: [CALLBACK_GAS_LIMIT, gasPrice],
+    args: [CALLBACK_GAS_LIMIT, gasPriceToFulfill],
   });
   const requestFee = (estimatedFee * 110n) / 100n; // +10% buffer
   console.log(`\nRequesting VRF (coordinator estimate: ${estimatedFee} wei, with buffer: ${requestFee} wei / ${Number(requestFee) / 1e18} RON)...`);
@@ -169,9 +183,10 @@ async function main() {
     address: consumerAddress,
     abi: MINIMAL_VRF_CONSUMER_ABI,
     functionName: 'request',
-    args: [CALLBACK_GAS_LIMIT, gasPrice, account.address],
+    args: [CALLBACK_GAS_LIMIT, gasPriceToFulfill, account.address],
     value: requestFee,
-    gasPrice,
+    maxFeePerGas,
+    maxPriorityFeePerGas,
   });
   console.log(`Request tx: ${requestHash}`);
   const requestReceipt = await publicClient.waitForTransactionReceipt({ hash: requestHash });

@@ -41,6 +41,9 @@ const PRIORITY_FEE_BUMP = 20_000_000_000n;
 /** Gas price floor: max(basefee*2 + 20 gwei, 21 gwei). */
 const GAS_PRICE_FLOOR_GWEI = 21n;
 
+/** EIP-1559 priority fee floor for the transaction itself (contracts/AGENTS.md). */
+const MIN_PRIORITY_FEE = 20_000_000_000n;
+
 /** Replay depth for initial pool fill. */
 const REPLAY_BLOCKS = 500n;
 
@@ -155,7 +158,7 @@ export async function requestMainnetSeed(deps: SeedCourierDeps): Promise<void> {
     const block = await mainnetClient.getBlock();
     const baseFee = block.baseFeePerGas ?? 1n;
     const computedGasPrice = baseFee * 2n + PRIORITY_FEE_BUMP;
-    const gasPrice =
+    const gasPriceToFulfill =
       computedGasPrice > GAS_PRICE_FLOOR_GWEI * 1_000_000_000n
         ? computedGasPrice
         : GAS_PRICE_FLOOR_GWEI * 1_000_000_000n;
@@ -164,7 +167,7 @@ export async function requestMainnetSeed(deps: SeedCourierDeps): Promise<void> {
       address: mainnetVrfCoordinator,
       abi: COORDINATOR_ESTIMATE_ABI,
       functionName: 'estimateRequestRandomFee',
-      args: [CALLBACK_GAS_LIMIT, gasPrice],
+      args: [CALLBACK_GAS_LIMIT, gasPriceToFulfill],
     });
 
     const requestFee = (estimatedFee * FEE_BUFFER_BPS) / 10_000n;
@@ -175,13 +178,21 @@ export async function requestMainnetSeed(deps: SeedCourierDeps): Promise<void> {
       return;
     }
 
+    // Transaction fees are EIP-1559 — never hardcode gasPrice (contracts/AGENTS.md).
+    const feeData = await mainnetClient.estimateFeesPerGas();
+    const maxPriorityFeePerGas =
+      feeData.maxPriorityFeePerGas > MIN_PRIORITY_FEE
+        ? feeData.maxPriorityFeePerGas
+        : MIN_PRIORITY_FEE;
+
     await mainnetWalletClient.writeContract({
       address: deps.cfg.mainnetVrfConsumerAddress,
       abi: CONSUMER_REQUEST_ABI,
       functionName: 'request',
-      args: [CALLBACK_GAS_LIMIT, gasPrice, refundAddr],
+      args: [CALLBACK_GAS_LIMIT, gasPriceToFulfill, refundAddr],
       value: requestFee,
-      gasPrice,
+      maxFeePerGas: feeData.maxFeePerGas,
+      maxPriorityFeePerGas,
       chain: null,
     } as never);
 

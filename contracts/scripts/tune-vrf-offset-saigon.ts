@@ -48,13 +48,20 @@ if (before === newOffset) {
   process.exit(0);
 }
 
-const gasPrice = await publicClient.getGasPrice();
+// EIP-1559 transaction fees — never hardcode gasPrice (contracts/AGENTS.md).
+const feeData = await publicClient.estimateFeesPerGas();
+const minPriorityFee = parseGwei('20');
+const maxPriorityFeePerGas =
+  feeData.maxPriorityFeePerGas > minPriorityFee
+    ? feeData.maxPriorityFeePerGas
+    : minPriorityFee;
 const tx = await walletClient.writeContract({
   address: PROXY,
   abi: ABI,
   functionName: 'setVrfGasPriceOffset',
   args: [newOffset],
-  gasPrice,
+  maxFeePerGas: feeData.maxFeePerGas,
+  maxPriorityFeePerGas,
 });
 console.log(`tx: ${tx}`);
 const rcpt = await publicClient.waitForTransactionReceipt({ hash: tx });
