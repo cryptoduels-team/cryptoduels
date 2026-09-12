@@ -9,7 +9,7 @@
  * Mock policy: I/O only (viem clients, Redis). No internal state mocking.
  */
 
-import { Cause, Duration, Effect } from 'effect';
+import { Cause, Effect } from 'effect';
 import fc from 'fast-check';
 import { parseGwei } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,11 +22,9 @@ import {
   isTransientOperatorError,
   OperatorDeterministicRevertError,
   OperatorSimulationError,
-  OperatorTimeoutError,
   OperatorTransientRpcError,
   sendOperatorTransaction,
   simulatePreSend,
-  withOperatorTimeout,
 } from './effect-operator-resilience.js';
 
 // ── Constants ────────────────────────────────────────────────────────
@@ -244,38 +242,6 @@ describe('A4 — deterministic revert fail-fast', () => {
       const err = Cause.squash(exit.cause);
       expect(err).toBeInstanceOf(OperatorDeterministicRevertError);
     }
-  });
-});
-
-// ═══════════════════════════════════════════════════════════════════
-// A5. Timeout per attempt → typed error
-// ═══════════════════════════════════════════════════════════════════
-
-describe('A5 — operator timeout', () => {
-  it('returns OperatorTimeoutError when operation exceeds timeout', async () => {
-    const neverResolve = Effect.sleep(Duration.millis(60_000));
-    const effect = withOperatorTimeout(neverResolve, 100, 'createDuel');
-
-    const promise = Effect.runPromiseExit(effect);
-    await vi.advanceTimersByTimeAsync(200);
-    await vi.runAllTimersAsync();
-    const result = await promise;
-
-    expect(result._tag).toBe('Failure');
-    if (result._tag === 'Failure') {
-      const err = Cause.squash(result.cause);
-      expect(err).toBeInstanceOf(OperatorTimeoutError);
-      expect((err as OperatorTimeoutError).method).toBe('createDuel');
-      expect((err as OperatorTimeoutError).timeoutMs).toBe(100);
-    }
-  });
-
-  it('returns operation value when completing within timeout', async () => {
-    const fastOp = Effect.succeed('0xhash');
-    const effect = withOperatorTimeout(fastOp, 5000, 'resolveDuel');
-
-    const result = await Effect.runPromise(effect as Effect.Effect<string, never>);
-    expect(result).toBe('0xhash');
   });
 });
 

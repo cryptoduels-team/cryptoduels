@@ -13,7 +13,7 @@
  */
 import { Cause, Data, Duration, Effect, Schedule } from 'effect';
 import { parseGwei } from 'viem';
-import { logger } from '../logger.js';
+import { effectLogError } from '../infra/effect-logger.js';
 import { enforceGasCaps, type GasParams } from './rbf.js';
 
 // ── Typed errors ─────────────────────────────────────────────────────
@@ -109,31 +109,6 @@ export function buildOperatorRetrySchedule(
   );
 }
 
-// ── Timeout wrapper ────────────────────────────────────────────────
-
-export function withOperatorTimeout<T>(
-  operation: Effect.Effect<T, unknown>,
-  timeoutMs: number,
-  operationName: string,
-): Effect.Effect<T, OperatorTimeoutError | unknown> {
-  return operation.pipe(
-    Effect.timeout(Duration.millis(timeoutMs)),
-    Effect.catchCause((cause) => {
-      const err = Cause.squash(cause);
-      if (
-        typeof err === 'object' &&
-        err !== null &&
-        (err as { _tag?: unknown })._tag === 'TimeoutError'
-      ) {
-        return Effect.fail(
-          new OperatorTimeoutError({ method: operationName, timeoutMs, attempts: 0 }),
-        );
-      }
-      return Effect.failCause(cause);
-    }),
-  );
-}
-
 // ── Gas clamp ──────────────────────────────────────────────────────
 
 export function enforceOperatorGasCaps(params: GasParams): GasParams {
@@ -213,10 +188,7 @@ export function sendOperatorTransaction(
 > {
   return sendEffect.pipe(
     Effect.tapError((err) =>
-      Effect.sync(() => {
-        // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
-        logger.error('operator:retry_attempt', { method, error: String(err) });
-      }),
+      effectLogError('operator:retry_attempt', { method, error: String(err) }),
     ),
     Effect.retry({
       while: (err: unknown) => isTransientOperatorError(err),

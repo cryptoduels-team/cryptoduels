@@ -36,7 +36,7 @@ const roninMainnet: Chain = {
 };
 
 const VRF_COORDINATOR: Address = '0x16a62a921e7fec5bf867ff5c805b662db757b778';
-const GAS_PRICE_FLOOR = parseGwei('21');
+const MIN_PRIORITY_FEE = parseGwei('20'); // EIP-1559 floor per contracts/AGENTS.md
 
 const MINIMAL_VRF_CONSUMER_ABI = [
   {
@@ -82,12 +82,14 @@ async function main() {
   const publicClient = createPublicClient({ chain: roninMainnet, transport: http(rpcUrl) });
   const walletClient = createWalletClient({ account, chain: roninMainnet, transport: http(rpcUrl) });
 
-  // EIP-1559 gas price: max(basefee*2 + 20 gwei, 21 gwei floor)
-  const block = await publicClient.getBlock();
-  const baseFee = block.baseFeePerGas ?? parseGwei('1');
-  const computedGasPrice = baseFee * 2n + parseGwei('20');
-  const gasPrice = computedGasPrice > GAS_PRICE_FLOOR ? computedGasPrice : GAS_PRICE_FLOOR;
-  console.log(`\nGas price: ${gasPrice} wei (${Number(gasPrice) / 1e9} gwei)`);
+  // EIP-1559 gas estimation — NEVER hardcode gasPrice (contracts/AGENTS.md).
+  const feeData = await publicClient.estimateFeesPerGas();
+  const maxPriorityFeePerGas =
+    feeData.maxPriorityFeePerGas > MIN_PRIORITY_FEE
+      ? feeData.maxPriorityFeePerGas
+      : MIN_PRIORITY_FEE;
+  const maxFeePerGas = feeData.maxFeePerGas;
+  console.log(`\nEIP-1559 gas: maxFeePerGas=${maxFeePerGas} wei, maxPriorityFeePerGas=${maxPriorityFeePerGas} wei`);
 
   // Deploy MinimalVRFConsumer — encodeDeployData with constructor arg
   // (lesson from probe: without args, viaIR abi_decode reverts)
@@ -100,7 +102,8 @@ async function main() {
   });
   const deployHash = await walletClient.sendTransaction({
     data: deployData,
-    gasPrice,
+    maxFeePerGas,
+    maxPriorityFeePerGas,
   });
   console.log(`Deploy tx: ${deployHash}`);
   const deployReceipt = await publicClient.waitForTransactionReceipt({ hash: deployHash });

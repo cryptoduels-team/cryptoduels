@@ -256,4 +256,40 @@ describe('emergencyCancel', () => {
     assert.equal(await vault.read.inDuel([player1.account.address]), true);
     assert.equal(await vault.read.inDuel([player2.account.address]), true);
   });
+
+  // ─── JD-B: VRF mapping hygiene on cancel ─────────────────────────────
+
+  it('cleans the VRF mapping so a late callback after emergencyCancel is silent', async () => {
+    const { vault, operator, vrfCoordinator, publicClient, testClient } =
+      await withDuelForEmergencyCancel();
+
+    const duel = await vault.read.duels([1n]);
+    const reqHash = duel[DUEL_FIELD.vrfRequestHash];
+
+    await testClient.mine({ blocks: EMERGENCY_TIMEOUT + 1 });
+    const cancelHash = await vault.write.emergencyCancel([1n], { account: operator.account });
+    await publicClient.waitForTransactionReceipt({ hash: cancelHash });
+
+    // The mapping entry is deleted before the status change, so a late VRF callback finds
+    // duelId 0 and returns without emitting. Without the fix the stale mapping still
+    // pointed at the cancelled duel and this emitted LateVrfCallback.
+    const lateHash = await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 42n]);
+    const lateReceipt = await publicClient.waitForTransactionReceipt({ hash: lateHash });
+    const lateEvent = lateReceipt.logs.find((log) => {
+      try {
+        return (
+          decodeEventLog({ abi: vault.abi, data: log.data, topics: log.topics }).eventName ===
+          'LateVrfCallback'
+        );
+      } catch {
+        return false;
+      }
+    });
+
+    assert.equal(
+      lateEvent,
+      undefined,
+      'late VRF callback must be silent once the mapping is cleaned',
+    );
+  });
 });

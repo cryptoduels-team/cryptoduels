@@ -98,8 +98,8 @@ describe('Mutation hardening: volume-cap', () => {
     });
   });
 
-  describe('in-memory fallback', () => {
-    it('fallback increments count on repeated Redis failures', async () => {
+  describe('fail-closed on Redis failure', () => {
+    it('Redis failure → reject with DEGRADED reason (no in-memory fallback)', async () => {
       const failingRedis = {
         eval: vi.fn().mockRejectedValue(new Error('ECONNREFUSED')),
         get: vi.fn().mockResolvedValue(null),
@@ -108,14 +108,13 @@ describe('Mutation hardening: volume-cap', () => {
       const cap = new VolumeCap(failingRedis);
 
       const r1 = await cap.checkAndIncrement();
-      expect(r1).toHaveProperty('allowed', true);
-      expect(r1.count).toBe(1);
+      expect(r1).toHaveProperty('allowed', false);
+      expect(r1).toHaveProperty('reason', 'DEGRADED');
+      expect(r1.count).toBe(0);
 
       const r2 = await cap.checkAndIncrement();
-      expect(r2.count).toBe(2);
-
-      const r3 = await cap.checkAndIncrement();
-      expect(r3.count).toBe(3);
+      expect(r2).toHaveProperty('allowed', false);
+      expect(r2).toHaveProperty('reason', 'DEGRADED');
     });
   });
 

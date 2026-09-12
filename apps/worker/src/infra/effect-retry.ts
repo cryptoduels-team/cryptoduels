@@ -31,6 +31,8 @@ export interface EffectRetryOptions {
   readonly baseDelayMs?: number;
   readonly maxDelayMs?: number;
   readonly shouldRetry?: (error: unknown, attempt?: number) => boolean;
+  /** Identifies the operation for structured logging (e.g. 'saga:onReceiptSuccess'). */
+  readonly action?: string;
 }
 
 const DEFAULT_MAX_RETRIES = 3;
@@ -84,6 +86,7 @@ export function withEffectRetry<A>(
     Effect.tapError((err) =>
       effectLogWarn('effect_retry:attempt_failed', {
         error: err instanceof Error ? err.message : String(err),
+        ...(options.action ? { action: options.action } : {}),
       }),
     ),
     Effect.retry({ while: shouldRetry, schedule }),

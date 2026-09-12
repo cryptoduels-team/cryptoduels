@@ -17,6 +17,12 @@ import type { PublicClient, WalletClient } from 'viem';
 import type { Config } from '../config.js';
 import { logger } from '../logger.js';
 import type { NonceQueue } from '../operator/nonce-queue.js';
+import {
+  CONSUMER_EVENT_ABI,
+  CONSUMER_REQUEST_ABI,
+  COORDINATOR_ESTIMATE_ABI,
+  VAULT_FULFILL_ABI,
+} from './seed-courier-abi.js';
 
 // ─── Constants ───────────────────────────────────────────────────────────
 
@@ -35,72 +41,14 @@ const PRIORITY_FEE_BUMP = 20_000_000_000n;
 /** Gas price floor: max(basefee*2 + 20 gwei, 21 gwei). */
 const GAS_PRICE_FLOOR_GWEI = 21n;
 
+/** EIP-1559 priority fee floor for the transaction itself (contracts/AGENTS.md). */
+const MIN_PRIORITY_FEE = 20_000_000_000n;
+
 /** Replay depth for initial pool fill. */
 const REPLAY_BLOCKS = 500n;
 
 /** Max blocks per getLogs query — Ronin RPC rejects larger ranges (skill: duel-state-recovery). */
 const GETLOGS_CHUNK = 200n;
-
-// ─── ABI ─────────────────────────────────────────────────────────────────
-
-/** Event emitted by OUR MinimalVRFConsumer on mainnet when VRF fulfills. */
-const CONSUMER_EVENT_ABI = [
-  {
-    type: 'event',
-    name: 'RandomSeedFulfilled',
-    inputs: [{ name: 'seed', type: 'uint256', indexed: false }],
-  },
-] as const;
-
-/** ABI for calling request() on our consumer to refill the pool. */
-const CONSUMER_REQUEST_ABI = [
-  {
-    type: 'function',
-    name: 'request',
-    stateMutability: 'payable',
-    inputs: [
-      { name: 'callbackGasLimit', type: 'uint256' },
-      { name: 'gasPrice', type: 'uint256' },
-      { name: 'refundAddr', type: 'address' },
-    ],
-    outputs: [],
-  },
-  {
-    type: 'function',
-    name: 'seed',
-    stateMutability: 'view',
-    inputs: [],
-    outputs: [{ type: 'uint256' }],
-  },
-] as const;
-
-/** ABI for estimateRequestRandomFee on the coordinator. */
-const COORDINATOR_ESTIMATE_ABI = [
-  {
-    type: 'function',
-    name: 'estimateRequestRandomFee',
-    stateMutability: 'view',
-    inputs: [
-      { name: 'callbackGasLimit', type: 'uint256' },
-      { name: 'gasPrice', type: 'uint256' },
-    ],
-    outputs: [{ type: 'uint256' }],
-  },
-] as const;
-
-/** ABI for fulfillExternalSeed on the vault. */
-const VAULT_FULFILL_ABI = [
-  {
-    type: 'function',
-    name: 'fulfillExternalSeed',
-    inputs: [
-      { name: 'duelId', type: 'uint256' },
-      { name: 'seed', type: 'uint256' },
-    ],
-    outputs: [],
-    stateMutability: 'nonpayable',
-  },
-] as const;
 
 // ─── Types ───────────────────────────────────────────────────────────────
 
@@ -125,7 +73,7 @@ export interface SeedCourierStore {
 // ─── Internal state ──────────────────────────────────────────────────────
 
 /** In-memory pool of unused seeds from mainnet consumer events. */
-let seedPool: bigint[] = [];
+const seedPool: bigint[] = [];
 
 // ─── Public API ──────────────────────────────────────────────────────────
 
@@ -137,13 +85,12 @@ export async function processConsumerSeedEvent(
   deps: SeedCourierDeps,
   event: { txHash: string; logIndex: number; seed: bigint },
 ): Promise<void> {
-  if (process.env.SEED_COURIER_ENABLED !== 'true') return;
+  if (!isSeedCourierEnabled()) return;
 
   const { store } = deps;
 
   if (await store.isEventProcessed(event.txHash, event.logIndex)) return;
 
-  // Add seed to pool
   seedPool.push(event.seed);
   await store.markEventProcessed(event.txHash, event.logIndex);
 
@@ -152,7 +99,6 @@ export async function processConsumerSeedEvent(
     seed: event.seed.toString(),
   });
 
-  // Attempt delivery
   await deliverFromPool(deps);
 }
 
@@ -161,7 +107,7 @@ export async function processConsumerSeedEvent(
  * Takes the oldest unused seed and assigns it to the oldest pending duel.
  */
 async function deliverFromPool(deps: SeedCourierDeps): Promise<void> {
-  const { store, nonceQueue, cfg } = deps;
+  const { store } = deps;
 
   while (seedPool.length > 0) {
     const pendingDuels = await store.getPendingDuels();
@@ -177,16 +123,7 @@ async function deliverFromPool(deps: SeedCourierDeps): Promise<void> {
     const duel = pendingDuels[0];
 
     try {
-      await nonceQueue.enqueue(`fulfillExternalSeed:${duel.duelId}`, async () =>
-        deps.saigonWalletClient.writeContract({
-          address: cfg.vaultAddress,
-          abi: VAULT_FULFILL_ABI,
-          functionName: 'fulfillExternalSeed',
-          args: [duel.duelId, seed],
-          chain: null,
-        } as never),
-      );
-
+      await deliverSeedToDuel(deps, duel.duelId, seed);
       await store.removePendingDuel(duel.duelId);
 
       logger.info('seed-courier:delivered', {
@@ -195,7 +132,7 @@ async function deliverFromPool(deps: SeedCourierDeps): Promise<void> {
         poolRemaining: seedPool.length,
       });
     } catch (err: unknown) {
-      seedPool.unshift(seed); // put back at front
+      seedPool.unshift(seed);
       logger.error('seed-courier:deliver_failed', {
         duelId: duel.duelId.toString(),
         error: String(err),
@@ -220,8 +157,8 @@ export async function requestMainnetSeed(deps: SeedCourierDeps): Promise<void> {
   try {
     const block = await mainnetClient.getBlock();
     const baseFee = block.baseFeePerGas ?? 1n;
-    const computedGasPrice = baseFee * 2n + PRIORITY_FEE_BUMP; // deploy-ronin: +20 gwei over 2x basefee
-    const gasPrice =
+    const computedGasPrice = baseFee * 2n + PRIORITY_FEE_BUMP;
+    const gasPriceToFulfill =
       computedGasPrice > GAS_PRICE_FLOOR_GWEI * 1_000_000_000n
         ? computedGasPrice
         : GAS_PRICE_FLOOR_GWEI * 1_000_000_000n;
@@ -230,7 +167,7 @@ export async function requestMainnetSeed(deps: SeedCourierDeps): Promise<void> {
       address: mainnetVrfCoordinator,
       abi: COORDINATOR_ESTIMATE_ABI,
       functionName: 'estimateRequestRandomFee',
-      args: [CALLBACK_GAS_LIMIT, gasPrice],
+      args: [CALLBACK_GAS_LIMIT, gasPriceToFulfill],
     });
 
     const requestFee = (estimatedFee * FEE_BUFFER_BPS) / 10_000n;
@@ -241,13 +178,21 @@ export async function requestMainnetSeed(deps: SeedCourierDeps): Promise<void> {
       return;
     }
 
+    // Transaction fees are EIP-1559 — never hardcode gasPrice (contracts/AGENTS.md).
+    const feeData = await mainnetClient.estimateFeesPerGas();
+    const maxPriorityFeePerGas =
+      feeData.maxPriorityFeePerGas > MIN_PRIORITY_FEE
+        ? feeData.maxPriorityFeePerGas
+        : MIN_PRIORITY_FEE;
+
     await mainnetWalletClient.writeContract({
       address: deps.cfg.mainnetVrfConsumerAddress,
       abi: CONSUMER_REQUEST_ABI,
       functionName: 'request',
-      args: [CALLBACK_GAS_LIMIT, gasPrice, refundAddr],
+      args: [CALLBACK_GAS_LIMIT, gasPriceToFulfill, refundAddr],
       value: requestFee,
-      gasPrice,
+      maxFeePerGas: feeData.maxFeePerGas,
+      maxPriorityFeePerGas,
       chain: null,
     } as never);
 
@@ -279,7 +224,7 @@ export async function startSeedCourier(deps: SeedCourierDeps): Promise<{ stop: (
     return { stop: () => {} };
   }
 
-  // Replay last N blocks to fill pool — chunked at 200 blocks (Ronin RPC getLogs limit)
+  // Chunked: Ronin RPC rejects larger getLogs ranges.
   try {
     const blockNumber = await mainnetClient.getBlockNumber();
     const replayFrom = blockNumber > REPLAY_BLOCKS ? blockNumber - REPLAY_BLOCKS : 0n;
@@ -320,7 +265,6 @@ export async function startSeedCourier(deps: SeedCourierDeps): Promise<{ stop: (
     logger.error('seed-courier:replay_failed', { error: String(err) });
   }
 
-  // Watch for live events
   const unwatch = mainnetClient.watchContractEvent({
     address: consumerAddress,
     abi: CONSUMER_EVENT_ABI,
@@ -345,7 +289,6 @@ export async function startSeedCourier(deps: SeedCourierDeps): Promise<{ stop: (
     },
   });
 
-  // Periodic refill check
   const refillInterval = setInterval(() => {
     if (seedPool.length < POOL_REFILL_THRESHOLD) {
       requestMainnetSeed(deps).catch((err: unknown) => {
@@ -396,7 +339,7 @@ export function getPoolSize(): number {
  * Reset the seed pool (for testing only).
  */
 export function resetPool(): void {
-  seedPool = [];
+  seedPool.length = 0;
 }
 
 /**

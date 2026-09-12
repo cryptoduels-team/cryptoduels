@@ -94,6 +94,10 @@ function makeDeps(opts: MakeDepsOpts = {}): SagaDeps {
     duelCreator: { createDuel: opts.createDuel ?? defaultCreateDuel },
     sessions: {
       notifyPlayers: opts.notifyPlayers ?? mockFn<NotifyPlayersFn>(),
+      notifyPlayer: (() => true) as (
+        address: `0x${string}`,
+        msg: Record<string, unknown>,
+      ) => boolean,
     },
     bus: opts.bus ?? { emit: mockFn<BusEmitFn>() },
     onCompensationRequeue: opts.onCompensationRequeue,

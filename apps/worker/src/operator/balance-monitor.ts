@@ -114,6 +114,7 @@ export class OperatorBalanceMonitor {
       // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
       logger.error('balance:check_failed', {
         error: err instanceof Error ? err.message : String(err),
+        operator: this.operatorAddress,
       });
       // On RPC failure, return last known state without changing anything
       return {

@@ -219,4 +219,45 @@ describe('NonceQueue', () => {
       expect(true).toBe(true);
     });
   });
+
+  describe('volume cap', () => {
+    function stubCap(decision: {
+      allowed: boolean;
+      count: number;
+      reason?: 'WARNING' | 'CAP_EXCEEDED' | 'DEGRADED';
+    }) {
+      const checkAndIncrement = vi.fn().mockResolvedValue(decision);
+      queue.setVolumeCap({ checkAndIncrement } as unknown as import('./volume-cap.js').VolumeCap);
+      return checkAndIncrement;
+    }
+
+    it('NQ.14 — rejects createDuel when the cap denies, and never sends it', async () => {
+      stubCap({ allowed: false, count: 100, reason: 'CAP_EXCEEDED' });
+      const execute = vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`);
+
+      await expect(queue.enqueue('createDuel:0xa:0xb:1', execute)).rejects.toThrow('volume cap');
+      expect(execute).not.toHaveBeenCalled();
+    });
+
+    it('NQ.15 — releases createDuel when allowed, warning reason included', async () => {
+      stubCap({ allowed: true, count: 81, reason: 'WARNING' });
+      const execute = vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`);
+
+      await expect(queue.enqueue('createDuel:0xa:0xb:2', execute)).resolves.toBe('0xtxhash');
+      expect(execute).toHaveBeenCalled();
+    });
+
+    it('NQ.16 — never gates cancel, resolve or fulfill transactions', async () => {
+      // The cap protects runaway createDuel spend; blocking an emergency cancel could
+      // trap funds, so the guard is deliberately scoped to the createDuel prefix.
+      const checkAndIncrement = stubCap({ allowed: false, count: 999, reason: 'CAP_EXCEEDED' });
+      const execute = vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`);
+
+      await expect(queue.enqueue('emergencyCancel:7', execute)).resolves.toBe('0xtxhash');
+      await expect(queue.enqueue('cancelDuel:8', execute)).resolves.toBe('0xtxhash');
+      await expect(queue.enqueue('resolveSkillDuel:9', execute)).resolves.toBe('0xtxhash');
+      await expect(queue.enqueue('fulfillExternalSeed:10', execute)).resolves.toBe('0xtxhash');
+      expect(checkAndIncrement).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -5,7 +5,6 @@
  * (operator transactions) from environment config.
  */
 
-import type { Effect } from 'effect';
 import {
   type Chain,
   createPublicClient,
@@ -20,12 +19,8 @@ import { nonceManager, type PrivateKeyAccount, privateKeyToAccount } from 'viem/
 import type { Config } from '../config.js';
 import { wrapWithResilience } from '../infra/effect-rpc-layer.js';
 import { logger } from '../logger.js';
-import {
-  type OperatorDeterministicRevertError,
-  type OperatorTimeoutError,
-  type OperatorTransientRpcError,
-  sendOperatorTransaction as sendOperatorTransactionFromSeam,
-} from './effect-operator-resilience.js';
+
+export { sendOperatorTransaction } from './effect-operator-resilience.js';
 
 /** Ronin mainnet chain definition */
 const ronin: Chain = {
@@ -148,22 +143,4 @@ export function createClients(cfg: Config): Clients {
   }
 
   return { publicClient, walletClient, operatorAccount, chain, wsPublicClient };
-}
-
-/**
- * Send an operator transaction routed through the effect-operator-resilience seam.
- *
- * Delegates to the seam's sendOperatorTransaction which composes retry +
- * timeout + error classification.
- *
- * @module clients (F3 — B1)
- */
-export function sendOperatorTransaction(
-  sendEffect: Effect.Effect<`0x${string}`, unknown>,
-  method: string,
-): Effect.Effect<
-  `0x${string}`,
-  OperatorTransientRpcError | OperatorDeterministicRevertError | OperatorTimeoutError | unknown
-> {
-  return sendOperatorTransactionFromSeam(sendEffect, method);
 }

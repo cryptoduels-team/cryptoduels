@@ -16,24 +16,23 @@
  */
 
 import 'dotenv/config';
-import { type Address, createPublicClient, formatUnits, http } from 'viem';
-
-// --- Saigon chain definition ---
-const saigon = {
-  id: 202601,
-  name: 'Saigon Testnet',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: {
-    default: { http: ['https://saigon-testnet.roninchain.com/rpc'] },
-  },
-} as const;
-
+import { type Address, createPublicClient, formatUnits, http, isAddress } from 'viem';
+import { saigon } from './lib/saigon.js';
 // --- Known addresses ---
 const VAULT_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
 const GAME_RESOLVER: Address = '0x660fc36b4851ed888ab69beeb6c81e3e436a6a8c';
 const USDC_ADDRESS: Address = '0x067FBFf8990c58Ab90BaE3c97241C5d736053F77';
 const VRF_ADDRESS: Address = '0xa60c1e07fa030e4b49eb54950adb298ab94dd312';
-const EXPECTED_OPERATOR: Address = '0x257cAd0e46E98c155765060Bed21DF70EbB5D11e';
+
+// Operator address — env-overridable so a key rotation needs no code change.
+// The literal is the current Saigon default; an invalid override must fail loudly.
+const operatorOverride = process.env.OPERATOR_ADDRESS;
+if (operatorOverride !== undefined && !isAddress(operatorOverride)) {
+  console.error(`ERROR: OPERATOR_ADDRESS is not a valid address: ${operatorOverride}`);
+  process.exit(1);
+}
+const EXPECTED_OPERATOR: Address =
+  operatorOverride ?? '0x257cAd0e46E98c155765060Bed21DF70EbB5D11e';
 
 // --- ABI (read-only functions) ---
 const vaultAbi = [

@@ -9,6 +9,7 @@ import type { Log, PublicClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
 import { InMemoryCheckpointStore } from '../infra/interfaces.js';
+import { getListenerCircuitState } from './effect-listener-resilience.js';
 import { EventListener } from './listener.js';
 
 // ── Constants ──────────────────────────────────────────────────────────
@@ -294,6 +295,38 @@ describe('EventListener', () => {
 
       // Should start from stored checkpoint, not deploy block
       expect(listener.checkpoint).toBe(80n);
+
+      listener.stop();
+    });
+  });
+
+  describe('Circuit breaker feeding', () => {
+    it('repeated polling failures open the CB — next tick skips sweep', async () => {
+      const onLogs = vi.fn().mockResolvedValue(undefined);
+      const httpClient = makeHttpClient({ blockNumber: 100n, events: [] });
+      const cfg = makeConfig({ vaultDeployBlock: 0 });
+
+      const listener = new EventListener(httpClient, null, cfg, onLogs);
+      await listener.start(); // starts polling from head=100n
+
+      // Initial state: CLOSED
+      const cbRef = (
+        listener as unknown as {
+          cbRef: ReturnType<typeof import('./effect-listener-resilience.js').getListenerCBState>;
+        }
+      ).cbRef;
+      expect(getListenerCircuitState(cbRef).state).toBe('CLOSED');
+
+      // Make all future RPC calls fail (triggers recordListenerFailure each tick)
+      vi.mocked(httpClient.getBlockNumber).mockRejectedValue(new Error('RPC down'));
+      vi.mocked(httpClient.getBlock).mockRejectedValue(new Error('RPC down'));
+
+      // Advance past several poll intervals (failureThreshold=3, interval=3000ms)
+      await vi.advanceTimersByTimeAsync(3100 * 4);
+
+      // After 3+ failures, CB should no longer be CLOSED
+      const state = getListenerCircuitState(cbRef);
+      expect(state.state).not.toBe('CLOSED');
 
       listener.stop();
     });

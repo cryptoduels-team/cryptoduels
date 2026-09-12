@@ -385,11 +385,9 @@ describe('materializeDuelFromReceipt — retry on receipt not found', () => {
       });
     });
 
-    it('M2 — fallback notify also throws → materialize still does NOT throw, logs fallback_failed', async () => {
+    it('M2 — fallback notify returns false → materialize still does NOT throw, logs fallback_failed', async () => {
       const fn = vi.fn().mockResolvedValue(buildDecodableReceipt(TX, 43n));
-      const notifyPlayer = vi.fn().mockImplementation(() => {
-        throw new Error('ws write failed');
-      });
+      const notifyPlayer = vi.fn().mockReturnValue(false);
       vi.mocked(handleDuelCreated).mockRejectedValueOnce(new Error('Redis unavailable'));
 
       const promise = materializeDuelFromReceipt(makeFallbackDeps(fn, notifyPlayer), TX);

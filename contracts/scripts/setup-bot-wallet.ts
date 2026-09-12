@@ -23,17 +23,9 @@ import {
   parseUnits,
 } from 'viem';
 import { generatePrivateKey, privateKeyToAccount } from 'viem/accounts';
+import { saigon } from './lib/saigon.js';
 
 // ─── Config ──────────────────────────────────────────────────────────────
-
-const saigon = {
-  id: 202601,
-  name: 'Saigon Testnet',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: {
-    default: { http: ['https://saigon-testnet.roninchain.com/rpc'] },
-  },
-} as const;
 
 const VAULT_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
 const USDC_ADDRESS: Address = '0x067FBFf8990c58Ab90BaE3c97241C5d736053F77';

@@ -26,8 +26,9 @@
  */
 
 import 'dotenv/config';
-import { type Address, type Chain, createPublicClient, createWalletClient, http } from 'viem';
+import { type Address, createPublicClient, createWalletClient, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
+import { saigon } from './lib/saigon.js';
 
 // ---------------------------------------------------------------------------
 // Configurable constant — change this to enable a different game type.
@@ -44,17 +45,6 @@ const DEFAULT_ADMIN_ROLE =
   '0x0000000000000000000000000000000000000000000000000000000000000000' as const;
 
 // ---------------------------------------------------------------------------
-// Chain definition
-// ---------------------------------------------------------------------------
-const saigon: Chain = {
-  id: 202601,
-  name: 'Saigon Testnet',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: {
-    default: { http: ['https://saigon-testnet.roninchain.com/rpc'] },
-  },
-};
-
 // ---------------------------------------------------------------------------
 // ABI — minimal surface: only the functions this script calls.
 // ---------------------------------------------------------------------------

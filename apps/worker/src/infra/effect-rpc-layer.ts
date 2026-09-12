@@ -9,6 +9,13 @@
  */
 import { Cause, Data, Duration, Effect, Ref, Schedule } from 'effect';
 import type { PublicClient } from 'viem';
+import {
+  CB_INITIAL_STATE,
+  type CBInternalState,
+  refAutoTransition,
+  refIncrementFailure,
+  refResetFailureCount,
+} from './cb-state-machine.js';
 import { effectLogger } from './effect-logger.js';
 import { isRetryableError } from './error-classification.js';
 
@@ -27,15 +34,11 @@ export class RpcCircuitOpenError extends Data.TaggedError('RpcCircuitOpenError')
   readonly message: string;
 }> {}
 
-// ── Circuit breaker state ────────────────────────────────────────────
+// ── Circuit breaker state (re-export for callers) ────────────────────
 
-export type CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
-
-interface CBState {
-  state: CircuitState;
-  failureCount: number;
-  nextAttemptAt: number;
-}
+import type { CBState as _CBState } from './cb-state-machine.js';
+export type CircuitState = _CBState;
+type CBState = CBInternalState;
 
 // ── Options (local shapes — no imports from bridge files) ────────────
 
@@ -70,55 +73,7 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 
 const cbStateMap = new WeakMap<PublicClient, Ref.Ref<CBState>>();
 
-// ── CB state helpers (synchronous via Effect.runSync) ────────────────
-
-function autoTransitionHalfOpen(ref: Ref.Ref<CBState>): void {
-  Effect.runSync(
-    Ref.update(ref, (s) => {
-      if (s.state === 'OPEN' && Date.now() >= s.nextAttemptAt) {
-        return { ...s, state: 'HALF_OPEN' as CircuitState, failureCount: 0 };
-      }
-      return s;
-    }),
-  );
-}
-
-function incrementFailureAndMaybeOpen(
-  ref: Ref.Ref<CBState>,
-  threshold: number,
-  resetTimeoutMs: number,
-): void {
-  Effect.runSync(
-    Ref.update(ref, (s) => {
-      if (s.state === 'HALF_OPEN') {
-        return {
-          state: 'OPEN' as CircuitState,
-          failureCount: 0,
-          nextAttemptAt: Date.now() + resetTimeoutMs,
-        };
-      }
-      const newFailures = s.failureCount + 1;
-      if (s.state === 'CLOSED' && newFailures >= threshold) {
-        return {
-          state: 'OPEN' as CircuitState,
-          failureCount: 0,
-          nextAttemptAt: Date.now() + resetTimeoutMs,
-        };
-      }
-      return { ...s, failureCount: newFailures };
-    }),
-  );
-}
-
-function resetFailureCount(ref: Ref.Ref<CBState>): void {
-  Effect.runSync(
-    Ref.update(ref, (s) => {
-      if (s.state === 'HALF_OPEN')
-        return { state: 'CLOSED' as CircuitState, failureCount: 0, nextAttemptAt: 0 };
-      return { ...s, failureCount: 0 };
-    }),
-  );
-}
+// ── CB state helpers (delegated to shared cb-state-machine) ──────────
 
 // ── Request pipeline ─────────────────────────────────────────────────
 
@@ -134,7 +89,7 @@ function checkCB(
   method: string,
 ): Effect.Effect<void, RpcCircuitOpenError> {
   return Effect.gen(function* () {
-    autoTransitionHalfOpen(ref);
+    refAutoTransition(ref);
     const cbState = Effect.runSync(Ref.get(ref));
     if (cbState.state === 'OPEN') {
       return yield* Effect.fail(
@@ -227,7 +182,7 @@ function retryWithCB(
       controllerSignal,
       attemptsRef,
     );
-    resetFailureCount(ref);
+    refResetFailureCount(ref);
     return result;
   });
 }
@@ -257,7 +212,7 @@ function executeWithRetry(
     attemptsRef,
   ).pipe(
     Effect.catchCause((cause) => {
-      incrementFailureAndMaybeOpen(ref, threshold, resetTimeoutMs);
+      refIncrementFailure(ref, threshold, resetTimeoutMs);
       return Effect.failCause(cause);
     }),
   );
@@ -377,7 +332,7 @@ export function wrapWithResilience(
 ): PublicClient {
   const opts = resolveResilienceOptions(options);
 
-  const ref = Ref.makeUnsafe<CBState>({ state: 'CLOSED', failureCount: 0, nextAttemptAt: 0 });
+  const ref = Ref.makeUnsafe<CBState>(CB_INITIAL_STATE);
   cbStateMap.set(client, ref);
 
   const originalRequest = client.request.bind(client);
@@ -395,6 +350,6 @@ export function wrapWithResilience(
 export function getCircuitState(client: PublicClient): CircuitState | 'unknown' {
   const ref = cbStateMap.get(client);
   if (!ref) return 'unknown';
-  autoTransitionHalfOpen(ref);
+  refAutoTransition(ref);
   return Effect.runSync(Effect.map(Ref.get(ref), (s) => s.state));
 }

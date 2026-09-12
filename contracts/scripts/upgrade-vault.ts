@@ -11,17 +11,7 @@
 import 'dotenv/config';
 import { type Address, createPublicClient, createWalletClient, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-
-// --- Saigon chain definition ---
-const saigon = {
-  id: 202601,
-  name: 'Saigon Testnet',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: {
-    default: { http: ['https://saigon-testnet.roninchain.com/rpc'] },
-  },
-} as const;
-
+import { saigon } from './lib/saigon.js';
 // --- Addresses from deployments ---
 const PROXY_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
 const NEW_IMPL_ADDRESS: Address = '0x5b25b34c5671667751e336956913e201ac41404b';

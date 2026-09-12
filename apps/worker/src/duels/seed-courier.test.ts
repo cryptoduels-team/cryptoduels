@@ -82,6 +82,10 @@ function makePublicClient(overrides?: Record<string, unknown>) {
     getContractEvents: vi.fn().mockResolvedValue([]),
     getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: 1_000_000_000n }),
     readContract: vi.fn().mockResolvedValue(1000000000000000n), // 0.001 RON
+    estimateFeesPerGas: vi.fn().mockResolvedValue({
+      maxFeePerGas: 30_000_000_000n,
+      maxPriorityFeePerGas: 20_000_000_000n,
+    }),
     ...overrides,
   };
 }
@@ -539,7 +543,9 @@ describe('SeedCourier', () => {
       await requestMainnetSeed(deps);
 
       const callArgs = mainnetWalletClient.writeContract.mock.calls[0][0];
-      expect(callArgs.gasPrice).toBe(21_000_000_000n);
+      // args[1] is the fulfill gas price the coordinator will use (contract argument).
+      expect(callArgs.args[1]).toBe(21_000_000_000n);
+      expect(callArgs.gasPrice).toBeUndefined();
     });
 
     it('SC.9e — high baseFee → gas price uses computed (baseFee*2 + 20 gwei)', async () => {
@@ -557,7 +563,8 @@ describe('SeedCourier', () => {
       await requestMainnetSeed(deps);
 
       const callArgs = mainnetWalletClient.writeContract.mock.calls[0][0];
-      expect(callArgs.gasPrice).toBe(120_000_000_000n);
+      expect(callArgs.args[1]).toBe(120_000_000_000n);
+      expect(callArgs.gasPrice).toBeUndefined();
     });
 
     it('SC.9f — null baseFeePerGas → falls back to 1n (below floor → floor wins)', async () => {
@@ -575,7 +582,8 @@ describe('SeedCourier', () => {
       await requestMainnetSeed(deps);
 
       const callArgs = mainnetWalletClient.writeContract.mock.calls[0][0];
-      expect(callArgs.gasPrice).toBe(21_000_000_000n);
+      expect(callArgs.args[1]).toBe(21_000_000_000n);
+      expect(callArgs.gasPrice).toBeUndefined();
     });
 
     it('SC.9g — readContract args verified (coordinator + gas limit)', async () => {
@@ -601,7 +609,7 @@ describe('SeedCourier', () => {
       );
     });
 
-    it('SC.9h — writeContract args verified (consumer address + value + gasPrice)', async () => {
+    it('SC.9h — writeContract args verified (consumer address + value + EIP-1559 fees)', async () => {
       const mainnetClient = makePublicClient({
         getBlock: vi.fn().mockResolvedValue({ baseFeePerGas: 1_000_000_000n }),
         readContract: vi.fn().mockResolvedValue(1000000000000000n),
@@ -621,7 +629,8 @@ describe('SeedCourier', () => {
           functionName: 'request',
           args: [500_000n, expect.any(BigInt), '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'],
           value: 1100000000000000n,
-          gasPrice: expect.any(BigInt),
+          maxFeePerGas: 30_000_000_000n,
+          maxPriorityFeePerGas: 20_000_000_000n,
           chain: null,
         }),
       );

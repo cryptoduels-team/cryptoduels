@@ -21,10 +21,12 @@
  */
 
 import { ADDRESSES } from '@cryptoduels/shared/src/constants/addresses';
+import { webEnv } from '@/config/env';
 
-export const USDC_ADDRESS = (process.env.NEXT_PUBLIC_USDC_ADDRESS ?? '') as `0x${string}`;
-export const VAULT_ADDRESS = (process.env.NEXT_PUBLIC_VAULT_ADDRESS ?? '') as `0x${string}`;
-export const CHAIN_ID = Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? '2020');
+// Derive from the validated module (C3 fix) — single source of truth for chain config.
+export const USDC_ADDRESS = webEnv.NEXT_PUBLIC_USDC_ADDRESS as `0x${string}`;
+export const VAULT_ADDRESS = webEnv.NEXT_PUBLIC_VAULT_ADDRESS as `0x${string}`;
+export const CHAIN_ID = webEnv.NEXT_PUBLIC_CHAIN_ID;
 
 /** USDC uses 6 decimals on Ronin (CCIP Bridged) */
 export const USDC_DECIMALS = 6;

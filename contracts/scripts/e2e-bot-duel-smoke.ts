@@ -13,22 +13,16 @@
 import 'dotenv/config';
 import {
   type Address,
-  type Chain,
   createPublicClient,
   createWalletClient,
   getAbiItem,
   http,
+  isHex,
   parseAbi,
   parseUnits,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-
-const saigon: Chain = {
-  id: 202601,
-  name: 'Saigon Testnet',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: { default: { http: ['https://saigon-testnet.roninchain.com/rpc'] } },
-};
+import { saigon } from './lib/saigon.js';
 
 const VAULT_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
 
@@ -49,6 +43,20 @@ const POLL_INTERVAL_MS = 1_000;
 // NOT-RUN: requires post-upgrade execution on Saigon
 const NOT_RUN = true;
 
+function validatePrivateKey(value: string | undefined, name: string): `0x${string}` {
+  if (!value) {
+    console.error(`ERROR: Missing ${name} in .env`);
+    process.exit(1);
+  }
+  if (!isHex(value) || value.length !== 66) {
+    console.error(
+      `ERROR: ${name} must be a 0x-prefixed 64 hex-char string (32 bytes), got ${value.length} chars`,
+    );
+    process.exit(1);
+  }
+  return value as `0x${string}`;
+}
+
 async function main() {
   if (NOT_RUN) {
     console.log('E2E Bot Duel Smoke — NOT-RUN (requires post-upgrade execution)');
@@ -56,16 +64,12 @@ async function main() {
     process.exit(0);
   }
 
-  const operatorPk = process.env.OPERATOR_PRIVATE_KEY;
-  const botPk = process.env.BOT_PRIVATE_KEY;
-  if (!operatorPk || !botPk) {
-    console.error('ERROR: Missing OPERATOR_PRIVATE_KEY or BOT_PRIVATE_KEY in .env');
-    process.exit(1);
-  }
+  const operatorPk = validatePrivateKey(process.env.OPERATOR_PRIVATE_KEY, 'OPERATOR_PRIVATE_KEY');
+  const botPk = validatePrivateKey(process.env.BOT_PRIVATE_KEY, 'BOT_PRIVATE_KEY');
 
   const rpcUrl = process.env.SAIGON_RPC_URL || 'https://saigon-testnet.roninchain.com/rpc';
-  const operatorAccount = privateKeyToAccount(operatorPk as `0x${string}`);
-  const botAccount = privateKeyToAccount(botPk as `0x${string}`);
+  const operatorAccount = privateKeyToAccount(operatorPk);
+  const botAccount = privateKeyToAccount(botPk);
 
   console.log('\n=== E2E Bot Duel Smoke (Saigon) ===');
   console.log(`Vault:     ${VAULT_ADDRESS}`);

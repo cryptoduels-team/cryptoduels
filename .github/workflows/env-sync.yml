@@ -19,6 +19,10 @@ on:
       - 'apps/web/proxy.ts'
       - 'apps/worker/.env.example'
       - 'apps/web/.env.example'
+      - 'contracts/scripts/**'
+      - 'contracts/deploy/**'
+      - 'contracts/hardhat.config.ts'
+      - 'contracts/.env.example'
       - 'scripts/check-env-sync.mjs'
       - '.github/workflows/env-sync.yml'
 
@@ -46,3 +50,4 @@ jobs:
 
       - name: Check env sync
         run: node scripts/check-env-sync.mjs
+

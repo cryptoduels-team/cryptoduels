@@ -1,11 +1,6 @@
 import { createPublicClient, http } from 'viem';
+import { saigon } from './lib/saigon.js';
 
-const saigon = {
-  id: 202601,
-  name: 'Saigon',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: { default: { http: ['https://saigon-testnet.roninchain.com/rpc'] } },
-} as const;
 const client = createPublicClient({ chain: saigon, transport: http() });
 const head = await client.getBlock();
 const past = await client.getBlock({ blockNumber: head.number - 100n });

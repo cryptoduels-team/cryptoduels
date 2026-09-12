@@ -16,7 +16,7 @@ Si no hay output (ningun cambio en las ultimas 24h), reporta
 "Sin cambios recientes — revision diaria saltada" y termina sin crear
 rama ni issue.
 
-Si hay cambios, continuua con Fase 0.
+Si hay cambios, continua con Fase 0.
 
 ## Contexto del proyecto
 
@@ -150,10 +150,10 @@ Si un reviewer no encuentra evidencia concreta para un area, reporta
 
 | Severidad | Criterio | Ejemplo |
 |-----------|----------|---------|
-| CRITICAL | Seguridad, fund-loss, datos expuestos | Auth bypass, USDC sin approval |
-| HIGH | Logica rota, regression de UX, missing test critico | Duelo no se resuelve, boton no funciona |
-| MEDIUM | Code smell, simplificacion, practica incorrecta | Duplicacion, naming generico |
-| LOW | Estilo, documentacion, oportunidad de mejora | Comentario desactualizado |
+| CRITICAL | Seguridad, pérdida de fondos, datos expuestos | Auth bypass, USDC sin approval |
+| HIGH | Logica rota, regresión de UX, test crítico faltante | Duelo no se resuelve, botón no funciona |
+| MEDIUM | Code smell, simplificación, práctica incorrecta | Duplicación, naming genérico |
+| LOW | Estilo, documentación, oportunidad de mejora | Comentario desactualizado |
 
 ### Deduplicacion
 
@@ -236,7 +236,8 @@ Devuelve un reporte estructurado:
 
 5. Crear GitHub issue con el reporte:
 ```bash
-gh issue create --title "[Daily Review] {fecha}" --body-file /tmp/daily-review-report.md --label "automated,review"
+REPORT_PATH="$(mktemp -d)/daily-review-report.md"
+gh issue create --title "[Daily Review] {fecha}" --body-file "$REPORT_PATH" --label "automated,review"
 ```
 
 6. Guardar resumen en engram:

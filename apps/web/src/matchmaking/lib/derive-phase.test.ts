@@ -5,7 +5,7 @@
  * UI Phase. Tests cover all Phase values including the new 'matching' phase
  * triggered by matchPhase==='pending'.
  *
- * Tests DP.1-DP.8 must stay green after every future refactor of LiveMatchmaking.
+ * Tests DP.1-DP.10 must stay green after every future refactor of LiveMatchmaking.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -52,8 +52,10 @@ describe('derivePhase — phase derivation', () => {
     );
   });
 
-  it('DP.7 — matchPhase="searching": returns "searching" (default)', () => {
-    expect(derivePhase({ lastError: null, activeDuelId: null, matchPhase: 'pending' })).toBe(
+  it('DP.7 — activeDuelId + matchPhase="pending": returns "matching" (pending not in POST_MATCH_PHASES)', () => {
+    // C14 fix: DP.7 was a duplicate of DP.6 testing matchPhase='pending' with null activeDuelId.
+    // Now tests the case where activeDuelId is set but matchPhase is 'pending' (not yet post-match).
+    expect(derivePhase({ lastError: null, activeDuelId: 'duel-99', matchPhase: 'pending' })).toBe(
       'matching',
     );
   });

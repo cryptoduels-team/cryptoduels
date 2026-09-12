@@ -27,7 +27,6 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
   type Address,
-  type Chain,
   createPublicClient,
   createWalletClient,
   encodeDeployData,
@@ -43,13 +42,7 @@ import {
   type LoadedArtifact,
   verifyDeployedBytecodeWithImmutables,
 } from './lib/verify-deployed-bytecode.js';
-
-const saigon: Chain = {
-  id: 202601,
-  name: 'Saigon Testnet',
-  nativeCurrency: { name: 'RON', symbol: 'RON', decimals: 18 },
-  rpcUrls: { default: { http: ['https://saigon-testnet.roninchain.com/rpc'] } },
-};
+import { saigon } from './lib/saigon.js';
 
 const PROXY_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
 // Canonical Ronin VRF Coordinator (Saigon) — preserved from V7/V8.
