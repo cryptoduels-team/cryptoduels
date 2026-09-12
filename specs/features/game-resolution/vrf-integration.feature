@@ -65,17 +65,17 @@ Feature: Resolucion de juegos instantaneos con VRF
   Scenario: VRF — Dice seed interpretation (P1 = seed%6+1, P2 = (seed>>8)%6+1, tiebreaker = (seed>>16)%2)
     Given un duelo ACTIVE DUEL-1 con gameType = DICE (1)
     When GameResolver.resolve(DICE, seed=0x00000000000000000000000000000001) se ejecuta
-    Then p1 = (0 % 6) + 1 = 1, p2 = (0 % 6) + 1 = 1 → empate
+    Then p1 = (1 % 6) + 1 = 2, p2 = (0 % 6) + 1 = 1 → P1 > P2
     And tiebreaker = (0 >> 16) % 2 = 0 → P1 gana
     And winner = 1
 
     When GameResolver.resolve(DICE, seed=0x00010000000000000000000000000001) se ejecuta
-    Then p1 = (1 % 6) + 1 = 2, p2 = (0 % 6) + 1 = 1 → P1 > P2
+    Then p1 = (5 % 6) + 1 = 6, p2 = (4 % 6) + 1 = 5 → P1 > P2
     And winner = 1
 
     When GameResolver.resolve(DICE, seed=0x00000100000000000000000000000001) se ejecuta
-    Then p1 = (1 % 6) + 1 = 2, p2 = (0 % 6) + 1 = 1 → P1 > P2 (wait, check byte order)
-    And p1 = (seed % 6) + 1 = (1 % 6) + 1 = 2, p2 = ((seed >> 8) % 6) + 1 = (0 % 6) + 1 = 1
+    Then p1 = (5 % 6) + 1 = 6, p2 = (4 % 6) + 1 = 5 → P1 > P2
+    And p1 = (seed % 6) + 1 = (5 % 6) + 1 = 6, p2 = ((seed >> 8) % 6) + 1 = (4 % 6) + 1 = 5
     And winner = 1
 
     When GameResolver.resolve(DICE, seed=0x00000000000000000000000000000002) se ejecuta
@@ -83,8 +83,8 @@ Feature: Resolucion de juegos instantaneos con VRF
     And winner = 1
 
     When GameResolver.resolve(DICE, seed=0x00010000000000000000000000000002) se ejecuta
-    Then p1 = (2 % 6) + 1 = 3, p2 = (1 % 6) + 1 = 2 → P1 > P2
-    And winner = 1
+    Then p1 = (0 % 6) + 1 = 1, p2 = (4 % 6) + 1 = 5 → P2 > P1 (no empate)
+    And winner = 2
 
   @bdd @game-resolution @vrf
   Scenario: VRF — HigherLower seed interpretation (P1 = seed%100+1, P2 = (seed>>8)%100+1, tiebreaker = (seed>>16)%2)
@@ -98,7 +98,7 @@ Feature: Resolucion de juegos instantaneos con VRF
     And winner = 1
 
     When GameResolver.resolve(HIGHER_LOWER, seed=0x00640000000000000000000000000002) se ejecuta
-    Then p1 = (2 % 100) + 1 = 3, p2 = (100 % 100) + 1 = 1 → P1 > P2
+    Then p1 = (2 % 100) + 1 = 3, p2 = (0 % 100) + 1 = 1 → P1 > P2
     And winner = 1
 
     When GameResolver.resolve(HIGHER_LOWER, seed=0x00000000000000000000000000000000) se ejecuta
@@ -123,22 +123,22 @@ Feature: Resolucion de juegos instantaneos con VRF
     Given un duelo ACTIVE DUEL-1 con gameType = DICE (1)
     And entryAmount = 2000000 (2 USDC)
     When GameResolver.resolve(DICE, seed=0x00010000000000000000000000000001) se ejecuta
-    Then p1 = (1 % 6) + 1 = 2, p2 = (1 % 6) + 1 = 2 → empate
-    And tiebreaker = (1 >> 16) % 2 = 0 → P1 gana
+    Then p1 = (5 % 6) + 1 = 6, p2 = (4 % 6) + 1 = 5 → P1 > P2
+    And tiebreaker = (79228162514264337593543950336 >> 16) % 2 = 0 → P1 gana
     And winner = 1
 
     When GameResolver.resolve(DICE, seed=0x00020000000000000000000000000002) se ejecuta
-    Then p1 = (2 % 6) + 1 = 3, p2 = (2 % 6) + 1 = 3 → empate
-    And tiebreaker = (2 >> 16) % 2 = 0 → P1 gana
+    Then p1 = (4 % 6) + 1 = 5, p2 = (2 % 6) + 1 = 3 → P1 > P2
+    And tiebreaker = (158456325028528675187087900672 >> 16) % 2 = 0 → P1 gana
     And winner = 1
 
     When GameResolver.resolve(DICE, seed=0x00030000000000000000000000000003) se ejecuta
-    Then p1 = (3 % 6) + 1 = 4, p2 = (3 % 6) + 1 = 4 → empate
-    And tiebreaker = (3 >> 16) % 2 = 1 → P2 gana
-    And winner = 2
+    Then p1 = (3 % 6) + 1 = 4, p2 = (0 % 6) + 1 = 1 → P1 > P2
+    And tiebreaker = (237684487542793012780631851008 >> 16) % 2 = 0 → P1 gana
+    And winner = 1
 
     When GameResolver.resolve(HIGHER_LOWER, seed=0x00010001000000000000000000000000) se ejecuta
-    Then p1 = (0 % 100) + 1 = 1, p2 = (1 % 100) + 1 = 2 → P2 > P1 (no empate)
+    Then p1 = (32 % 100) + 1 = 33, p2 = (72 % 100) + 1 = 73 → P2 > P1
     And winner = 2
 
   @bdd @game-resolution @vrf
@@ -155,17 +155,17 @@ Feature: Resolucion de juegos instantaneos con VRF
     Then winner = 1 (valid, tiebreaker resolves)
 
     When GameResolver.resolve(DICE, seed=42) se ejecuta
-    Then winner = 1 or 2 (valid, no zero)
+    Then winner = 1 or 1 (valid, no zero)
 
     When GameResolver.resolve(DICE, seed=115792089237316195423570985008687907853269984665640564039457584007913129639935) se ejecuta (max uint256)
-    Then winner = 1 or 2 (valid, never 0)
+    Then winner = 2 or 2 (valid, never 0)
 
     Given un duelo ACTIVE DUEL-1 con gameType = HIGHER_LOWER (2)
     When GameResolver.resolve(HIGHER_LOWER, seed=0) se ejecuta
     Then winner = 1 (valid, tiebreaker resolves)
 
     When GameResolver.resolve(HIGHER_LOWER, seed=999) se ejecuta
-    Then winner = 1 or 2 (valid, no zero)
+    Then winner = 1 or 1 (valid, no zero)
 
   @bdd @game-resolution @vrf
   Scenario: VRF timeout — 60s sin callback, cancela duelo y refund
