@@ -291,23 +291,28 @@ async function main() {
       // The Cucumber JSON report is always a top-level array of feature objects.
       // Each feature has an `elements` array of scenario objects.
       // Each scenario has a `steps` array with result.status.
-      const stats = { passed: 0, failed: 0 };
+      const stats = { passed: 0, failed: 0, unverified: 0 };
       if (Array.isArray(raw)) {
         for (const feat of raw) {
           for (const sc of feat?.elements ?? []) {
             // Scenario-level: use result.status on the scenario itself
             if (sc?.result?.status === 'passed') stats.passed++;
             if (sc?.result?.status === 'failed') stats.failed++;
+            if (['undefined', 'pending', 'ambiguous'].includes(sc?.result?.status)) stats.unverified++;
             // Also count individual steps for thoroughness
             for (const st of sc?.steps ?? []) {
               if (st.result?.status === 'passed') stats.passed++;
               if (st.result?.status === 'failed') stats.failed++;
+                if (['undefined', 'pending', 'ambiguous'].includes(st.result?.status)) stats.unverified++;
             }
           }
         }
       }
       const total = stats.passed + stats.failed;
-      if (total > 0 && stats.failed === 0) {
+      if (stats.unverified > 0) {
+        console.error('Report has ' + stats.unverified + ' undefined/pending steps - exiting with failure.');
+        process.exit(1);
+      } else if (total > 0 && stats.failed === 0) {
         console.error(`All ${stats.passed} tests passed — exiting successfully.`);
         process.exit(0);
       } else if (stats.failed > 0) {

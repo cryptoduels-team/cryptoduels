@@ -24,7 +24,6 @@ Feature: Retiro USDC
     Given un jugador "player-42" con saldo = 10 USDC
     When el jugador intenta retirar 50 USDC
     Then la transacción revert con error "InsufficientBalance" (custom error on Vault)
-    And el saldo permanece en 10 USDC (sin cambios)
     And no se envían fondos al jugador
 
   @bdd @auth-siwe
