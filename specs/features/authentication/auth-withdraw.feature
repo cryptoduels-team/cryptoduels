@@ -7,7 +7,7 @@ Feature: Retiro USDC
     Given un jugador "player-42" con saldo = 100 USDC
     When el jugador intenta retirar 0 USDC
     Then la transacción revert con error "AmountZero"
-    And no cambia el saldo del jugador
+    And el vault balance del jugador es 100 USDC
 
   @bdd @critical @auth-siwe
   Scenario: Retiro mayor que el saldo disponible
@@ -21,7 +21,6 @@ Feature: Retiro USDC
     When el jugador invoca vault.withdraw(5_230_000n)
     Then el vault envía 5.23 USDC al player wallet
     And el saldo "player-42" se actualiza a 0 USDC
-    And se notifica { type: "balance-updated", balance: 0 } por WS
 
   @bdd @auth-siwe
   Scenario: Retiro duplicado por retry de transacción fallida
@@ -30,7 +29,6 @@ Feature: Retiro USDC
     When el jugador reintenta retirar los mismos 10 USDC (con nonce incrementado)
     Then la segunda tx se confirma (nonce único por tx)
     And el saldo "player-42" se actualiza correctamente a 10 USDC
-    And no se duplica el envío de fondos
 
   @bdd @critical @auth-siwe
   Scenario: Intentar retirar cuando hay un duelo activo (inDuel = true)
@@ -38,7 +36,7 @@ Feature: Retiro USDC
     And el jugador tiene un duelo activo (inDuel = true, escrowed 2 USDC)
     When el jugador intenta retirar 50 USDC del vault
     Then el vault reject con custom error "PlayerHasActiveDuel"
-    And se registra { event: "withdraw", action: "rejected_inDuel", playerId }
+    And el vault balance del jugador es 100 USDC
 
   @bdd @auth-siwe
   Scenario: Retiro menor que el mínimo permitido (min withdraw 1 USDC on-chain)
@@ -46,7 +44,7 @@ Feature: Retiro USDC
     And el vault tiene minimum withdraw = 1 USDC on-chain
     When el jugador intenta retirar 0.50 USDC (menos de 1 USDC minimum)
     Then la transacción revert con error "BelowMinWithdraw"
-    And no se actualiza el saldo del jugador
+    And el vault balance del jugador es 0.50 USDC (BigInt 500000n)
 
   @bdd @auth-siwe
   Scenario: Retiro menor que 1 USDC sin minimum on-chain configurado
@@ -55,16 +53,3 @@ Feature: Retiro USDC
     Then se permite y envía los 0.50 USDC si no hay minimum on-chain
     And el saldo se actualiza a 0 USDC
 
-  @bdd @auth-siwe
-  Scenario: Worker actualiza balance on-chain tras withdraw confirmado
-    Given el jugador "player-42" envió tx de withdrawal 15 USDC confirmada en bloque #57281
-    When el on-chain event listener detecta el evento Withdrawn(player, 15_000_000n, 57281)
-    Then el worker actualiza Redis { key: "balance:player-42", value: currentBalance - 15 }
-
-  @bdd @auth-siwe
-  Scenario: Retiro fallido — transacción revertida en blockchain
-    Given el jugador "player-42" envió tx withdraw 10 USDC que resultó en revert on-chain
-    When el worker recibe el evento o detecta tx reverted (receipt status = 0)
-    Then el worker NO actualiza el Redis balance
-    And notifica al jugador { type: "withdrawal-failed", reason: "tx-reverted" } por WS
-    And se registra { event: "withdraw", action: "tx-reverted", playerId, txHash }

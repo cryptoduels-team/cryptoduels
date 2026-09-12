@@ -125,7 +125,6 @@ export function validateWinnerResult(
   }
 }
 
-
 // ═══════════════════════════════════════════════════════════════════
 // Verificación de la interpretación del seed.
 // Autoridad: contracts/contracts/GameResolver.sol — bits 0-7 = seed % N,
@@ -149,7 +148,11 @@ function _resolverWinner(world: BDDWorld, mod: 6 | 100): 1 | 2 {
 }
 
 /** El resultado declarado por el enunciado debe coincidir con el resolutor sobre el seed real. */
-export function assertOutcome(world: BDDWorld, mod: 6 | 100, outcome: 'P1' | 'P2' | 'empate'): void {
+export function assertOutcome(
+  world: BDDWorld,
+  mod: 6 | 100,
+  outcome: 'P1' | 'P2' | 'empate',
+): void {
   const seed = _requireSeed(world);
   const p1 = Number(seed % BigInt(mod)) + 1;
   const p2 = Number((seed >> 8n) % BigInt(mod)) + 1;
@@ -168,7 +171,12 @@ export function assertOutcome(world: BDDWorld, mod: 6 | 100, outcome: 'P1' | 'P2
 }
 
 /** Los valores declarados para p1/p2 deben ser los que derivan del seed. */
-export function assertValuesFromSeed(world: BDDWorld, mod: 6 | 100, p1Value: number, p2Value: number): void {
+export function assertValuesFromSeed(
+  world: BDDWorld,
+  mod: 6 | 100,
+  p1Value: number,
+  p2Value: number,
+): void {
   const seed = _requireSeed(world);
   const expectedP1 = Number(seed % BigInt(mod)) + 1;
   const expectedP2 = Number((seed >> 8n) % BigInt(mod)) + 1;
@@ -184,7 +192,8 @@ export function assertWinnerMatchesResolver(world: BDDWorld, declared: number | 
   declared = Number(declared);
   const seed = _requireSeed(world);
   const gameType = world.state.duel?.gameType;
-  if (gameType === undefined) throw new Error('No hay gameType en el mundo para verificar el ganador');
+  if (gameType === undefined)
+    throw new Error('No hay gameType en el mundo para verificar el ganador');
   if (gameType !== 0 && gameType !== 1 && gameType !== 2) return; // juegos de habilidad: sin VRF
   const actual = resolveGame(gameType, seed);
   if (actual !== declared) {
@@ -198,16 +207,23 @@ export function assertWinnerMatchesResolver(world: BDDWorld, declared: number | 
 export function assertWinnerInSet(world: BDDWorld, options: number[]): void {
   const seed = _requireSeed(world);
   const gameType = world.state.duel?.gameType;
-  if (gameType === undefined) throw new Error('No hay gameType en el mundo para verificar el ganador');
+  if (gameType === undefined)
+    throw new Error('No hay gameType en el mundo para verificar el ganador');
   if (gameType !== 0 && gameType !== 1 && gameType !== 2) return;
   const actual = resolveGame(gameType, seed);
   if (!options.map(Number).includes(Number(actual))) {
-    throw new Error(`El resolutor da winner=${actual}, el enunciado admite ${options.join('/')} (seed=${seed})`);
+    throw new Error(
+      `El resolutor da winner=${actual}, el enunciado admite ${options.join('/')} (seed=${seed})`,
+    );
   }
 }
 
 /** El bit 16 declarado y el ganador que implica deben coincidir con el seed. */
-export function assertTiebreaker(world: BDDWorld, declaredBit: number, declaredWinner: number): void {
+export function assertTiebreaker(
+  world: BDDWorld,
+  declaredBit: number,
+  declaredWinner: number,
+): void {
   const seed = _requireSeed(world);
   const bit = tiebreakerBit(seed);
   if (bit !== declaredBit) {
@@ -215,7 +231,9 @@ export function assertTiebreaker(world: BDDWorld, declaredBit: number, declaredW
   }
   const implied = bit === 0 ? 1 : 2;
   if (implied !== declaredWinner) {
-    throw new Error(`Tiebreaker ${bit} implica ganador ${implied}, el enunciado dice ${declaredWinner}`);
+    throw new Error(
+      `Tiebreaker ${bit} implica ganador ${implied}, el enunciado dice ${declaredWinner}`,
+    );
   }
 }
 

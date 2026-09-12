@@ -118,17 +118,6 @@ Then(
     this.state.eventRegistered = { event: _ev, action: _action, reason: _reason };
   },
 );
-
-/**
- * Then no balance is updated.
- */
-Then(
-  /no se actualiza el saldo del jugador\s*$/,
-  function (this: { state: Record<string, unknown> }) {
-    // No balance update — withdrawal failed or invalid
-  },
-);
-
 /**
  * Then the vault balance reflects exactly X.
  * Matches: "el vault balance reflects exactly 999999999999999999999999999"

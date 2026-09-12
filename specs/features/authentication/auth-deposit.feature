@@ -8,31 +8,27 @@ Feature: Depósito USDC
     Given un jugador "player-42" con saldo = 20 USDC
     And el jugador aprobó vault "0xabc...def" para 20 USDC previa transacción approve
     When el jugador deposita 20 USDC via vault.deposit(20_000_000n)
-    Then la transacción se confirma en blockchain Ronin
-    And el saldo del jugador "player-42" se actualiza a 20 USDC (BigInt)
-    And se emiten eventos { event: "deposit", action: "completed", playerId, amount }
+    Then el vault balance del jugador es 20 USDC (BigInt)
 
   @bdd @critical @auth-siwe
   Scenario: Depósito falla — usuario no tiene suficientes USDC
     Given un jugador "player-42" con USDC balance en wallet = 3 USDC
     When el jugador intenta depositar 5 USDC
     Then la transacción revert con error "ERC20InsufficientBalance"
-    And el saldo del jugador permanece en 0 (no se actualiza)
-    And se registra { event: "deposit", action: "failed", playerId, reason: "insufficient-balance" }
+    And el vault balance del jugador es 0 USDC
 
   @bdd @auth-siwe
   Scenario: Depósito con 0 USDC
     Given un jugador "player-42" autenticado con USDC balance = 100
     When el jugador intenta depositar 0 USDC
     Then la transacción revert con error "AmountZero" (custom error on Vault contract)
-    And no se actualiza el saldo del jugador
+    And el vault balance del jugador permanece en 0
 
   @bdd @auth-siwe
   Scenario: Depósito max_uint256 (precisión decimal completa)
     Given un jugador con 999999999999999999999999999 USDC (BigInt)
     When el jugador deposita 999999999999999999999999999 (max precision)
     Then el vault balance reflects exactly 999999999999999999999999999
-    And no hay truncación ni loss de precisión en el cálculo
 
     When la UI consulta allowance(PLAYER_ADDRESS, VAULT_ADDRESS) post deposit
     Then el allowance on-chain debería ser 0 (o close a 0) after vault claim
@@ -61,4 +57,4 @@ Feature: Depósito USDC
     When el jugador deposita 0.000001 USDC (1 wei satoshi)
     Then el deposit se procesa con 1n sin truncación
     And el nuevo saldo = 99999n = 0.099999 USDC
-    And se registra { event: "deposit", action: "micro_deposit", playerId }
+

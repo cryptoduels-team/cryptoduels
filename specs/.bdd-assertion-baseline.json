@@ -314,72 +314,66 @@
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
     "line": 125,
-    "pattern": "no se actualiza el saldo del jugador\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 136,
     "pattern": "el vault balance reflects exactly (\\d+)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 153,
+    "line": 142,
     "pattern": "el vault balance es (\\d+) USDC \\(BigInt\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 164,
+    "line": 153,
     "pattern": "el on-chain balance es (\\d+) USDC \\(BigInt\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 175,
+    "line": 164,
     "pattern": "el vault tiene: vaultBalance = ([\\d_]+)n \\(([\\d.]+) USDC\\), (\\d+) entries in escrow \\(([^)]+)\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 194,
+    "line": 183,
     "pattern": "el vault tiene un on-chain balance de (\\d+) USDC\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 205,
+    "line": 194,
     "pattern": "el vault balance es 0\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 213,
+    "line": 202,
     "pattern": "el vault tiene (\\d+) entries in escrow para \"([^\"]*)\" cada una\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 225,
+    "line": 214,
     "pattern": "un jugador con sesi\\u00f3n activa \"([^\"]*)\" en Redis\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 237,
+    "line": 226,
     "pattern": "se emite \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", playerId, amount, txHash \\} por WS\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 248,
+    "line": 237,
     "pattern": "se registra \\{ event: \"(?!(?:retry)\\b)([^\"]*)\", action: \"([^\"]*)\", reason: \"([^\"]*)\" \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/auth/auth-then.ts",
-    "line": 267,
+    "line": 256,
     "pattern": "se emite mensaje \\{ type: \"([^\"]*)\", reason: \"([^\"]*)\" \\} por WS\\s*$",
     "reason": "pre-existing-vacuous"
   },
