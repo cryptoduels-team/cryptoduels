@@ -242,9 +242,6 @@ async function main() {
     // Tags filter (matches cucumber.json but passed explicitly for reliability)
     '--tags',
     '(@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @auth-siwe or @auth-deposit or @auth-withdraw or @chess or @game-resolution) and not @skip',
-    // Non-strict: undefined/ambiguous steps are warnings, not errors
-    // (pre-existing undefined steps in other feature files cause false failures)
-    '--no-strict',
     // Format config
     '--format',
     'progress',

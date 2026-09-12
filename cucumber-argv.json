@@ -1,5 +1,0 @@
-[
-  "--require",
-  "specs/step-definitions/auth/_simple-step.mjs",
-  "specs/features/authentication/_simple-test.feature"
-]

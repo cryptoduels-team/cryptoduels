@@ -7,6 +7,7 @@ on:
     paths:
       - 'specs/**'
       - 'scripts/run-bdd.mjs'
+      - 'scripts/check-bdd-assertions.mjs'
       - 'apps/worker/tests/bdd-helpers.ts'
       - 'apps/worker/tests/bdd-mock-redis*.ts'
       - 'apps/worker/src/**'
@@ -15,6 +16,7 @@ on:
     paths:
       - 'specs/**'
       - 'scripts/run-bdd.mjs'
+      - 'scripts/check-bdd-assertions.mjs'
       - 'apps/worker/tests/bdd-helpers.ts'
       - 'apps/worker/tests/bdd-mock-redis*.ts'
       - 'apps/worker/src/**'
@@ -49,6 +51,9 @@ jobs:
 
       - name: Build
         run: pnpm turbo build --filter=worker...
+
+      - name: BDD assertion gate
+        run: node scripts/check-bdd-assertions.mjs
 
       - name: Core BDD
         run: |

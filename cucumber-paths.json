@@ -1,7 +1,0 @@
-{
-  "strict": true,
-  "format": ["progress"],
-  "require": ["specs/step-definitions/auth/_simple-step.mjs"],
-  "paths": ["specs/features/authentication/_simple-test.feature"],
-  "timeout": 30000
-}
