@@ -18,7 +18,13 @@ import { withActiveDuelFixture } from '../helpers/fixtures.js';
  */
 
 describe('Security: VRF Callback Safety', () => {
-  it('late callback (duel already cancelled): no fund movement, no revert', async () => {
+  // Cancelling a duel zeroes duel.vrfRequestHash, so this exercises the path where the
+  // coordinator's reqHash maps to nothing (vrfRequestToDuelId lookup returns 0) and the
+  // callback must be a silent no-op. The DIFFERENT path — the mapping survives a
+  // cancellation, the late callback is attributed to the cancelled duel and emits
+  // LateVrfCallback — is gated by the V8 test below (cancelDuel) and by the emergencyCancel
+  // test in contracts/test/emergency-cancel.test.ts. Keep both; neither replaces the other.
+  it('callback whose reqHash maps to no duel (unknown request): no fund movement, no revert', async () => {
     const { vault, vrfCoordinator, player1, player2, testClient, feeRON } =
       await withActiveDuelFixture();
 
