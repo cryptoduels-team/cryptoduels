@@ -298,19 +298,23 @@ async function main() {
             // Scenario-level: use result.status on the scenario itself
             if (sc?.result?.status === 'passed') stats.passed++;
             if (sc?.result?.status === 'failed') stats.failed++;
-            if (['undefined', 'pending', 'ambiguous'].includes(sc?.result?.status)) stats.unverified++;
+            if (['undefined', 'pending', 'ambiguous'].includes(sc?.result?.status))
+              stats.unverified++;
             // Also count individual steps for thoroughness
             for (const st of sc?.steps ?? []) {
               if (st.result?.status === 'passed') stats.passed++;
               if (st.result?.status === 'failed') stats.failed++;
-                if (['undefined', 'pending', 'ambiguous'].includes(st.result?.status)) stats.unverified++;
+              if (['undefined', 'pending', 'ambiguous'].includes(st.result?.status))
+                stats.unverified++;
             }
           }
         }
       }
       const total = stats.passed + stats.failed;
       if (stats.unverified > 0) {
-        console.error('Report has ' + stats.unverified + ' undefined/pending steps - exiting with failure.');
+        console.error(
+          'Report has ' + stats.unverified + ' undefined/pending steps - exiting with failure.',
+        );
         process.exit(1);
       } else if (total > 0 && stats.failed === 0) {
         console.error(`All ${stats.passed} tests passed — exiting successfully.`);
