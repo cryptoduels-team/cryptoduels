@@ -15,11 +15,7 @@ import { INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/ty
 import type { Redis } from 'ioredis';
 import { NonceManager } from './auth/nonce.js';
 import { SiweVerifier } from './auth/siwe.js';
-import { AntiCheatStore, setAntiCheatStore } from './chess/anti-cheat-multigame.js';
-import { ChessBot } from './chess/bot.js';
-import { ClockTicker } from './chess/clock-ticker.js';
-import { ChessGameManager } from './chess/game-manager.js';
-import { OrphanHandler } from './chess/orphan-handler.js';
+import { bootstrapChess } from './chess/bootstrap-chess.js';
 import { ChessResolver } from './chess/resolver.js';
 import { FencingToken } from './concurrency/fencing-token.js';
 import { config } from './config.js';
@@ -30,16 +26,15 @@ import { DuelStateManager } from './duels/state.js';
 import { EventListener } from './events/listener.js';
 import { EventProcessor } from './events/processor.js';
 import { createPongBootstrap, shutdownPongBootstrap } from './games/pong/bootstrap.js';
-import { HealthServer } from './health/server.js';
+import { bootstrapHealthServer } from './health/bootstrap-health.js';
 import { RedisCheckpointStore } from './infra/checkpoint-store.js';
 import { TypedEventBus } from './infra/event-bus.js';
 import type { ICheckpointStore, IMatchmakingQueue } from './infra/interfaces.js';
 import { InMemoryCheckpointStore } from './infra/interfaces.js';
 import { PlayerMutex } from './infra/player-mutex.js';
-import { disconnectRedis, getRedisClient, redisHealthCheck } from './infra/redis.js';
+import { disconnectRedis, getRedisClient } from './infra/redis.js';
 import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
-import { MatchmakingPauseController } from './matchmaking/pause-controller.js';
 import { MatchmakingQueue } from './matchmaking/queue.js';
 import { reconcileQueues } from './matchmaking/queue-reconcile.js';
 import { expireStaleQueueEntries } from './matchmaking/queue-timeout.js';
@@ -49,6 +44,7 @@ import { CompensationMonitor } from './monitoring/compensation-monitor.js';
 import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
 import { createClients } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
+import { VolumeCap } from './operator/volume-cap.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
 import { Heartbeat } from './ws/heartbeat.js';
@@ -108,6 +104,14 @@ export async function main(): Promise<void> {
 
   // ── Infra (matchmaking, mutex, checkpoint, bus) ───────────────────
   const fencingToken = redis ? new FencingToken(redis) : undefined;
+
+  // Arm the hourly operator spend cap now that Redis exists: the NonceQueue is built
+  // before the Redis client, so the cap cannot be injected at construction time.
+  if (redis) {
+    const volumeCap = new VolumeCap(redis);
+    nonceQueue.setVolumeCap(volumeCap);
+    logger.info('nonce:volume_cap_armed', { maxPerHour: volumeCap.getConfig().maxPerHour });
+  }
   const bus = new TypedEventBus();
   const compensationMonitor = new CompensationMonitor(bus);
   compensationMonitor.start();
@@ -149,79 +153,24 @@ export async function main(): Promise<void> {
   );
 
   // ── Chess subsystem ───────────────────────────────────────────────
-  // D1: Anti-cheat store backed by Redis
-  const antiCheatStore = redis ? new AntiCheatStore(redis) : undefined;
-  if (antiCheatStore) setAntiCheatStore(antiCheatStore);
-
-  const chessManager = new ChessGameManager(
-    {
-      chessTimeLimitMs: config.chessTimeLimitMs,
-      chessMaxConcurrentGames: config.chessMaxConcurrentGames,
-    },
-    async (result) => {
-      const duelIdStr = result.duelId.toString();
-      bus.emit('ChessGameEnded', {
-        duelId: result.duelId,
-        winner: result.winner,
-        reason: result.reason,
-        replayLog: result.replayLog,
-      });
-      logger.info('chess:game_end_callback', {
-        action: 'chess_game_end_callback',
-        duelId: duelIdStr,
-        winner: result.winner,
-        reason: result.reason,
-      });
-    },
-  );
-
-  const chessBot = new ChessBot(
-    chessManager,
-    {
-      chessBotDelayMinMs: config.chessBotDelayMinMs,
-      chessBotDelayMaxMs: config.chessBotDelayMaxMs,
-    },
-    (duelId, move) => {
-      // Bot moves bypass the WS command handler — broadcast chess:move_made.
-      // Same status guard as chess-move.ts: if the bot's own clock expired
-      // during applyMove, endGameWin sets status to 'resolving' and returns
-      // state without applying the move — broadcasting would send a never-
-      // applied move to the players (closes deepsec adversarial finding).
-      const snapshot = chessManager.getGameSnapshot(duelId);
-      if (snapshot?.status !== 'active') return;
-      sessions.notifyPlayers([snapshot.whiteAddress, snapshot.blackAddress], {
-        type: 'chess:move_made',
-        payload: {
-          duelId: duelId.toString(),
-          move,
-          fen: snapshot.fen,
-          whiteTimeMs: snapshot.whiteTimeMs,
-          blackTimeMs: snapshot.blackTimeMs,
-        },
-      });
-    },
-  );
-
-  const clockTicker = new ClockTicker(chessManager);
-  clockTicker.start();
-  const orphanHandler = new OrphanHandler(chessManager, config.chessDisconnectGraceMs);
+  const { chessManager, chessBot, clockTicker, orphanHandler } = bootstrapChess({
+    config,
+    bus,
+    sessions,
+    redis,
+  });
 
   // ── Pong subsystem ────────────────────────────────────────────────
   const pong = createPongBootstrap({ bus, duelCreator, duelState });
 
   // ── Health server ─────────────────────────────────────────────────
-  // Declared BEFORE HealthServer: the health endpoints call these getters and
-  // healthServer.listen() awaits, releasing the event loop — a probe arriving
-  // before initialization would hit a TDZ ReferenceError.
-  const pauseController = new MatchmakingPauseController();
-  const healthServer = new HealthServer({
+  const { healthServer, pauseController } = bootstrapHealthServer({
+    config,
     publicClient: clients.publicClient,
-    getOnlineCount: () => sessions.onlineCount,
-    getQueueDepth: () => matchmaking.getTotalWaiting(),
-    getActiveDuels: () => duelState.getActiveDuels().length,
-    checkRedis: redisEnabled ? redisHealthCheck : undefined,
-    isMatchmakingPaused: () => pauseController.isPaused(),
-    getPauseReason: () => pauseController.getReason(),
+    sessions,
+    matchmaking,
+    duelState,
+    redisEnabled,
   });
   await healthServer.listen(config.port);
 

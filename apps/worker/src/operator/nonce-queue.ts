@@ -20,8 +20,12 @@ import {
   persistInflight,
   recoverInflight,
 } from './nonce-persist.js';
+import type { VolumeCap } from './volume-cap.js';
 
 const MAX_NONCE_RETRIES = 3;
+
+/** Only createDuel spend is capped: cancels and resolutions must never be blocked. */
+const CREATE_DUEL_KEY_PREFIX = 'createDuel:';
 
 interface QueuedTx {
   readonly id: string;
@@ -43,12 +47,21 @@ export class NonceQueue {
   private processing = false;
   private accepting = true;
   private inflight = 0;
+  private volumeCap: VolumeCap | null = null;
 
   constructor(
     private readonly publicClient: PublicClient,
     private readonly operatorAddress: `0x${string}`,
     private readonly redis?: Redis,
   ) {}
+
+  /**
+   * Arm the hourly operator volume cap. Wired after Redis is ready: the queue is built
+   * before the Redis client exists in bootstrap.
+   */
+  setVolumeCap(cap: VolumeCap): void {
+    this.volumeCap = cap;
+  }
 
   /** Sync nonce from chain — MUST be called before any sends */
   async sync(): Promise<void> {
@@ -105,6 +118,26 @@ export class NonceQueue {
   ): Promise<`0x${string}`> {
     if (!this.accepting) {
       throw new Error('NonceQueue is draining — not accepting new transactions');
+    }
+
+    // Hourly operator spend cap. Fail-closed when Redis is unavailable (ADR 0008): a
+    // rejected createDuel is recoverable, a drained operator wallet is not.
+    if (this.volumeCap && id.startsWith(CREATE_DUEL_KEY_PREFIX)) {
+      const decision = await this.volumeCap.checkAndIncrement();
+      if (!decision.allowed) {
+        logger.error('nonce:volume_cap_rejected', {
+          operator: this.operatorAddress,
+          reason: decision.reason,
+          count: decision.count,
+        });
+        throw new Error(`operator volume cap rejected createDuel (${decision.reason})`);
+      }
+      if ('reason' in decision && decision.reason === 'WARNING') {
+        logger.warn('nonce:volume_cap_warning', {
+          operator: this.operatorAddress,
+          count: decision.count,
+        });
+      }
     }
 
     return new Promise<`0x${string}`>((resolve, reject) => {
