@@ -3,8 +3,11 @@ pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
 import {CryptoDuelsVault} from "../../contracts/CryptoDuelsVault.sol";
-import {MockUSDC} from "../../test/mocks/MockUSDC.sol";
-import {MockVRFCoordinator} from "../../test/mocks/MockVRFCoordinator.sol";
+import {CryptoDuelsVaultAdmin} from "../../contracts/CryptoDuelsVaultAdmin.sol";
+import {MockUSDC} from "../mocks/MockUSDC.sol";
+import {MockVRFCoordinator} from "../mocks/MockVRFCoordinator.sol";
+import {MockGameResolver} from "../mocks/MockGameResolver.sol";
+import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 import {VaultHandler} from "./Handler.t.sol";
 
 /**
@@ -26,20 +29,28 @@ contract InDuelConsistencyTest is Test {
         usdc = new MockUSDC();
         mockVRF = new MockVRFCoordinator();
 
-        vault = new CryptoDuelsVault(address(mockVRF));
+        MockGameResolver mockResolver = new MockGameResolver();
 
         address deployer = address(this);
-        vault.initialize(
-            deployer, deployer,
-            deployer, deployer, deployer,
-            address(0),
-            address(usdc)
+        CryptoDuelsVault impl = new CryptoDuelsVault(address(mockVRF));
+        ERC1967Proxy proxy = new ERC1967Proxy(
+            address(impl),
+            abi.encodeCall(CryptoDuelsVault.initialize, (
+                deployer, deployer,
+                deployer, deployer, deployer,
+                address(mockResolver),
+                address(usdc)
+            ))
         );
+        vault = CryptoDuelsVault(payable(address(proxy)));
 
         handler = new VaultHandler();
         handler.setUpState(vault, usdc, mockVRF);
 
-        vault.setTier(0, 100e6, 200, true);
+        vault.setTier(1, 100e6, 200, true);
+
+        // Grant OPERATOR_ROLE to handler so createDuel can be called through it
+        vault.grantRole(vault.OPERATOR_ROLE(), address(handler));
 
         targetContract(address(handler));
     }
@@ -58,9 +69,9 @@ contract InDuelConsistencyTest is Test {
             bool hasActive = false;
             uint256 totalDuels = vault.duelCounter();
             for (uint256 d = 1; d <= totalDuels; d++) {
-                CryptoDuelsVault.Duel memory duel = vault.duels(d);
-                if (duel.status == CryptoDuelsVault.DuelStatus.ACTIVE) {
-                    if (duel.player1 == player || duel.player2 == player) {
+                (address player1, address player2, , , , CryptoDuelsVaultAdmin.DuelStatus status, , ) = vault.duels(d);
+                if (status == CryptoDuelsVaultAdmin.DuelStatus.ACTIVE) {
+                    if (player1 == player || player2 == player) {
                         hasActive = true;
                         break;
                     }
