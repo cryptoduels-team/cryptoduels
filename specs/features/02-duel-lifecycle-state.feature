@@ -11,8 +11,6 @@ Feature: Transiciones de estado del duelo
     And el duelo { duelId: "DUEL-001", player1: "p42", player2: "p99", gameType: 4, tierId: 1, entryAmount: 2000000 }
     When el matchmaking encuentra opponent y emite MatchFound
     Then el duelo transiciona a estado MATCHED
-    And se notifica a ambos jugadores por WS con "match-found"
-    And se registra el evento { event: "duel", action: "state-transition", from: "WAITING", to: "MATCHED" }
 
   @critical
   @bdd
@@ -21,7 +19,6 @@ Feature: Transiciones de estado del duelo
     And ambos jugadores confirman que están listos
     And el VRF seed se solicita on-chain
     Then el duelo transiciona a estado ACTIVE
-    And se registra el evento { event: "duel", action: "state-transition", from: "MATCHED", to: "ACTIVE" }
 
   @bdd
   Scenario: Transición ACTIVE → RESOLVED (VRF callback completado)
@@ -30,7 +27,6 @@ Feature: Transiciones de estado del duelo
     When el VRF callback llega (DuelResolved event on-chain)
     Then el duelo transiciona a estado RESOLVED
     And se distribuyen premios (97% ganador, 3% refund perdedor)
-    And se notifica { type: "duel:resolved", result: "player1-wins" } a ambos jugadores
 
   @bdd
   Scenario: Transición WAITING → CANCELLED (timeout sin opponent)
@@ -38,7 +34,6 @@ Feature: Transiciones de estado del duelo
     When el timeout de matchmaking expira
     Then el duelo transiciona a estado CANCELLED
     And el escrow se libera al jugador
-    And se registra el evento { event: "duel", action: "timeout-cancelled" }
 
   @bdd
   Scenario: Transición MATCHED → CANCELLED (cancelación mutua)
@@ -46,7 +41,6 @@ Feature: Transiciones de estado del duelo
     When ambos jugadores aceptan cancelar el duelo
     Then el duelo transiciona a estado CANCELLED
     And el escrow se libera a ambos jugadores (1:1 split)
-    And se registra el evento { event: "duel", action: "mutual-cancel" }
 
   @bdd
   Scenario: Transición ACTIVE → RESOLVED (VRF tardío sobre cancelación)
@@ -54,7 +48,6 @@ Feature: Transiciones de estado del duelo
     And el VRF callback de ese duelo llega ahora (retraso de blockchain)
     When el worker procesa DuelResolved on-chain
     Then el duelo transiciona de CANCELLED a RESOLVED (on-chain es autoritativo)
-    And se registra el evento { event: "vrf", action: "late-callback-overrides-cancel" }
 
   @critical
   @bdd
@@ -63,7 +56,6 @@ Feature: Transiciones de estado del duelo
     When el sistema intenta transicionar a ACTIVE
     Then se rechaza con InvalidTransitionError
     And el estado permanece como RESOLVED
-    And se registra el evento { event: "duel", action: "invalid-transition-attempted", from: "RESOLVED", to: "ACTIVE" }
 
   @bdd
   Scenario: Intentar transición inválida (CANCELLED → ACTIVE)

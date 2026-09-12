@@ -200,14 +200,6 @@ Then(
   },
 );
 
-Then(/^se emite LateVrfCallback\(DUEL-1, reqHash, RESOLVED\)\s*$/, function (this: BDDWorld) {
-  this.recordChainEvent('event_emitted', {
-    eventName: 'LateVrfCallback',
-    duelId: 'DUEL-1',
-    status: 'RESOLVED',
-  });
-});
-
 Then(/^duel\.status permanece RESOLVED \(sin cambios\)\s*$/, function (this: BDDWorld) {
   if (!this.state.duel) throw new Error('No duel to check');
   if (this.state.duel.status !== DuelLifecycleStatus.RESOLVED) {
@@ -290,12 +282,6 @@ Then(/^duel\.vrfRequestHash = bytes32\(0\)\s*$/, function (this: BDDWorld) {
     noMapping: !this.state.vrf?.mappingStored,
   });
 });
-
-Then(/^resolution via operator resolveSkillDuel\(\) \(no VRF\)\s*$/, function (this: BDDWorld) {
-  this.recordChainEvent('resolution_method', { method: 'resolveSkillDuel', vrf: false });
-});
-
-// ── Then: Cancellation / timeout assertions ──────────────────────
 
 Then(/^el worker cancela el duelo \(status = CANCELLED\)\s*$/, function (this: BDDWorld) {
   if (!this.state.duel) {
@@ -385,13 +371,6 @@ Then(
 );
 
 Then(
-  /^emite on-chain event:\s*(\w+)\(([^,]+),\s*reason:\s*"([^"]+)"\)\s*$/,
-  function (this: BDDWorld, _eventName: string, recipient: string, reason: string) {
-    this.recordChainEvent(_eventName, { recipient, reason });
-  },
-);
-
-Then(
   /^notifica \{ type:\s*"([^"]+)",\s*reason:\s*"([^"]+)" \} a ambos jugadores\s*$/,
   function (this: BDDWorld, type: string, reason: string) {
     if (this.hasWSNotification(`duel:${type}`)) {
@@ -430,12 +409,5 @@ Then(
 
     this.state.vrf.pending = true;
     this.state.vrf.requestId = 'pending_vrf_request';
-  },
-);
-
-Then(
-  /^se registra \{ event:\s*"([^"]+)",\s*action:\s*"([^"]+)",\s*gasPrice:\s*"([^"]+)" \}\s*$/,
-  function (this: BDDWorld, event: string, action: string, gasPrice: string) {
-    this.recordChainEvent(event, { action, gasPrice });
   },
 );

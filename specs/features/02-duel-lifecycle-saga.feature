@@ -27,7 +27,6 @@ Feature: Saga de creación de duelos
     Then la saga cancela la creación del duelo
     And libera el escrow de 2 USDC de vuelta al balance "player-42"
     And emite DuelCancelled on-chain
-    And notifica a "player-42" por WS con { type: "duel:cancel", reason: "opponent-disconnected" }
 
   @bdd
   Scenario: Saga cancelada por timeout de matchmaking (30s sin opponent)
@@ -37,7 +36,6 @@ Feature: Saga de creación de duelos
     Then la saga cancela la creación del duelo
     And libera el escrow de 2 USDC de vuelta al balance "player-42"
     And emite DuelCancelled on-chain
-    And notifica a "player-42" con { type: "duel:cancel", reason: "matchmaking-timeout" }
 
   @bdd
   Scenario: Saga falla porque vault no tiene saldo suficiente
@@ -46,7 +44,6 @@ Feature: Saga de creación de duelos
     When la saga intenta registrar el duelo on-chain
     Then la saga aborta con error "VAULT_INSUFFICIENT_LIQUIDITY"
     And el escrow se libera al jugador "player-42"
-    And se registra el evento { event: "saga", action: "failed", reason: "vault-liquidity" }
 
   @bdd
   Scenario: Saga cancelada porque tx createDuel revertió on-chain
@@ -54,7 +51,6 @@ Feature: Saga de creación de duelos
     When el jugador invoca createDuel() pero la tx revert con "InsufficientBalance"
     Then la saga detecta el revert y aborta inmediatamente
     And no se escrow ningún fondo
-    And se notifica { type: "duel:create-failed", reason: "tx-reverted", error: "InsufficientBalance" }
 
   @critical
   @bdd
@@ -63,7 +59,6 @@ Feature: Saga de creación de duelos
     When el jugador intenta crear un segundo duelo
     Then el vault revert con "PlayerAlreadyInDuel"
     And no se crea el segundo duelo
-    And se registra el evento { event: "duel", action: "concurrent_creation_attempted" }
 
   @bdd
   Scenario: Saga compensa correctamente en step 3 de 4
@@ -71,14 +66,12 @@ Feature: Saga de creación de duelos
     When la saga detecta fallo en step "notify-match"
     Then la saga ejecuta compensación: libera escrow de vuelta al jugador
     And emite DuelCancelled(on-chain) con reason "step3-failed"
-    And notifica al jugador { type: "duel:cancel", reason: "step3-failed" }
 
   @bdd
   Scenario: Saga retry automático en step de notificación WS fallida
     Given la saga falló en step "notify-match" por timeout de WS (1er intento)
     When la saga retry con backoff exponencial (1s, 2s, 4s)
     Then al 3er intento la notificación se envía correctamente
-    And se registra el evento { event: "saga", action: "retry-success", retries: 3 }
 
   @bdd
   Scenario: Saga fallida después de 3 retries agotados
@@ -87,4 +80,3 @@ Feature: Saga de creación de duelos
     Then la saga marca el estado como "completed" y no retry más
     And libera el escrow de vuelta al jugador
     And emite DuelCancelled(on-chain) con reason "max-retries-exhausted"
-    And notifica al jugador { type: "duel:cancel", reason: "max-retries-exhausted" }

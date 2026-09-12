@@ -11,7 +11,6 @@ Feature: Bloqueo inDuel (no duelos simultáneos)
     When el jugador intenta createDuel() una segunda vez
     Then el vault revert con "PlayerAlreadyInDuel"
     And no se crea el segundo duelo
-    And se registra el evento { event: "duel", action: "concurrent-duel-attempt-blocked" }
 
   @critical
   @bdd
@@ -46,4 +45,3 @@ Feature: Bloqueo inDuel (no duelos simultáneos)
     When el jugador "player-42" intenta createDuel()
     Then el vault on-chain bloquea con "PlayerAlreadyInDuel"
     And el worker detecta la discrepancia y corrige Redis: inDuel = true
-    And se registra el evento { event: "inDuel", action: "synced", source: "on-chain" }

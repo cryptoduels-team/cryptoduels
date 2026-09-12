@@ -204,52 +204,6 @@ Then(
 );
 
 Then(
-  /^se notifica \{ type: "([^"]*)", reason: "([^"]*)", refund: (\d+) \}\s*$/,
-  function (this: BDDWorld, type: string, reason: string, refund: number) {
-    this.recordWSNotification(type, { reason, refund });
-  },
-);
-
-Then(
-  /^ambos reciben \{ type: "([^"]*)", reason: "([^"]*)", refund: (\d+) \}\s*$/,
-  function (this: BDDWorld, type: string, reason: string, refund: number) {
-    this.recordWSNotification(type, { reason, refund });
-  },
-);
-
-Then(
-  /^se notifica a "([^"]*)" con \{ type: "([^"]*)", reason: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, _pid: string, type: string, reason: string) {
-    this.recordWSNotification(type, { reason });
-  },
-);
-
-Then(
-  /^ambos reciben WS \{ type: "([^"]*)", result: "([^"]*)", share: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, type: string, result: string, share: string) {
-    this.recordWSNotification(type, { result, share });
-  },
-);
-
-Then(
-  /^se notifica a ambos jugadores por WS con "([^"]*)"\s*$/,
-  function (this: BDDWorld, type: string) {
-    this.recordWSNotification(type, {});
-  },
-);
-
-Then(
-  /^se notifica \{ type: "([^"]*)", result: "([^"]*)" \} a ambos jugadores\s*$/,
-  function (this: BDDWorld, type: string, result: string) {
-    this.recordWSNotification(type, { result });
-  },
-);
-
-Then(/^ambos jugadores reciben WS "([^"]*)"\s*$/, function (this: BDDWorld, type: string) {
-  this.recordWSNotification(type, {});
-});
-
-Then(
   /^el worker distribuye: (\d+)% a P1, (\d+)% a P2\s*$/,
   function (this: BDDWorld, _p1: number, _p2: number) {
     // Verify a duel resolution event was recorded
@@ -258,20 +212,6 @@ Then(
     }
     this.recordChainEvent('DuelResolved', { winner: 'DRAW' });
     this.recordWSNotification('duel:resolved', { result: 'draw', share: '50%' });
-  },
-);
-
-Then(
-  /^el worker verifica: duel\.status ===? "([^"]*)" \(no (\w+)\)$/,
-  function (this: BDDWorld, _status: string, _notStatus: string) {
-    this.recordChainEvent('vrf', { action: 'late-callback-overrides-cancel' });
-  },
-);
-
-Then(
-  /^el worker verifica: duel\.status == "([^"]*)" \(no (\w+)\)$/,
-  function (this: BDDWorld, _status: string, _notStatus: string) {
-    this.recordChainEvent('vrf', { action: 'late-callback-overrides-cancel' });
   },
 );
 
@@ -285,20 +225,6 @@ Then(
         );
       }
     }
-  },
-);
-
-Then(
-  /^el worker retry con backoff exponencial \((\d+) intentos\)\s*$/,
-  function (this: BDDWorld, _retries: number) {
-    this.recordChainEvent('vrf', { action: 'rpc-failed', retries: _retries });
-  },
-);
-
-Then(
-  /^si falla los (\d+), se registra el evento \{ event: "([^"]*)", action: "([^"]*)", retries: (\d+) \}\s*$/,
-  function (this: BDDWorld, _count: number, _event: string, _action: string, _retries: number) {
-    this.recordChainEvent(_event, { action: _action, retries: _retries });
   },
 );
 
@@ -374,31 +300,10 @@ Then(
   },
 );
 
-Then(
-  /^se registra el evento \{ event: "([^"]*)", action: "([^"]*)", refund: (\d+), playerId: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, event: string, action: string, refund: number, playerId: string) {
-    this.recordChainEvent(event, { action, refund, playerId });
-  },
-);
-
-Then(
-  /^notifica a "([^"]*)" con \{ type: "([^"]*)", reason: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, _pid: string, type: string, reason: string) {
-    this.recordWSNotification(type, { reason });
-  },
-);
-
 Then(/^la saga detecta el revert y aborta inmediatamente$/, function (this: BDDWorld) {
   this.state.saga.failed = true;
   this.recordChainEvent('saga', { action: 'revert-detected' });
 });
-
-Then(
-  /^se notifica \{ type: "([^"]*)", reason: "([^"]*)", error: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, type: string, reason: string, error: string) {
-    this.recordWSNotification(type, { reason, error });
-  },
-);
 
 Then(/^libera el escrow de vuelta al jugador$/, function (this: BDDWorld) {
   // Production-first: verify via TestableDuelState if duel exists
@@ -435,9 +340,3 @@ Then(
 );
 
 // Seed with numeric value (not quoted string)
-Then(
-  /^se registra el evento \{ event: "([^"]*)", action: "([^"]*)", seed: (\d+), duelId: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, event: string, action: string, seed: number, duelId: string) {
-    this.recordChainEvent(event, { action, seed, duelId });
-  },
-);

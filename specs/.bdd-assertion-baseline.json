@@ -571,110 +571,20 @@
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 206,
-    "pattern": "^se notifica \\{ type: \"([^\"]*)\", reason: \"([^\"]*)\", refund: (\\d+) \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 213,
-    "pattern": "^ambos reciben \\{ type: \"([^\"]*)\", reason: \"([^\"]*)\", refund: (\\d+) \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 220,
-    "pattern": "^se notifica a \"([^\"]*)\" con \\{ type: \"([^\"]*)\", reason: \"([^\"]*)\" \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 227,
-    "pattern": "^ambos reciben WS \\{ type: \"([^\"]*)\", result: \"([^\"]*)\", share: \"([^\"]*)\" \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 234,
-    "pattern": "^se notifica a ambos jugadores por WS con \"([^\"]*)\"\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 241,
-    "pattern": "^se notifica \\{ type: \"([^\"]*)\", result: \"([^\"]*)\" \\} a ambos jugadores\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 248,
-    "pattern": "^ambos jugadores reciben WS \"([^\"]*)\"\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 264,
-    "pattern": "^el worker verifica: duel\\.status ===? \"([^\"]*)\" \\(no (\\w+)\\)$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 271,
-    "pattern": "^el worker verifica: duel\\.status == \"([^\"]*)\" \\(no (\\w+)\\)$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 291,
-    "pattern": "^el worker retry con backoff exponencial \\((\\d+) intentos\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 298,
-    "pattern": "^si falla los (\\d+), se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", retries: (\\d+) \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 363,
+    "line": 289,
     "pattern": "^al 3er intento la notificación se envía correctamente$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 368,
+    "line": 294,
     "pattern": "^la saga marca el estado como \"([^\"]*)\" y no retry más\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 377,
-    "pattern": "^se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", refund: (\\d+), playerId: \"([^\"]*)\" \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 384,
-    "pattern": "^notifica a \"([^\"]*)\" con \\{ type: \"([^\"]*)\", reason: \"([^\"]*)\" \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 391,
+    "line": 303,
     "pattern": "^la saga detecta el revert y aborta inmediatamente$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 396,
-    "pattern": "^se notifica \\{ type: \"([^\"]*)\", reason: \"([^\"]*)\", error: \"([^\"]*)\" \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts",
-    "line": 438,
-    "pattern": "^se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", seed: (\\d+), duelId: \"([^\"]*)\" \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
@@ -696,78 +606,6 @@
     "reason": "pre-existing-vacuous"
   },
   {
-    "file": "specs/step-definitions/duel-lifecycle/event-then.steps.ts",
-    "line": 15,
-    "pattern": "^se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\" \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/event-then.steps.ts",
-    "line": 22,
-    "pattern": "^se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", from: \"([^\"]*)\", to: \"([^\"]*)\" \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/event-then.steps.ts",
-    "line": 29,
-    "pattern": "^se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", from: \"([^\"]*)\", to: \"([^\"]*)\", reason: \"([^\"]*)\" \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/event-then.steps.ts",
-    "line": 43,
-    "pattern": "^se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", from: \"([^\"]*)\", to: \"([^\"]*)\", reason: \"([^\"]*)\", refund",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/event-then.steps.ts",
-    "line": 58,
-    "pattern": "^se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", from: \"([^\"]*)\", to: \"([^\"]*)\", reason: \"([^\"]*)\", refund",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/event-then.steps.ts",
-    "line": 74,
-    "pattern": "^se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", playerId: \"([^\"]*)\", refund: ([^}]+) \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/event-then.steps.ts",
-    "line": 81,
-    "pattern": "^se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", seed: \"([^\"]*)\", duelId: \"([^\"]*)\" \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/event-then.steps.ts",
-    "line": 88,
-    "pattern": "^se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", retries: ([^}]+) \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/event-then.steps.ts",
-    "line": 95,
-    "pattern": "^se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", reason: \"([^\"]*)\" \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/event-then.steps.ts",
-    "line": 102,
-    "pattern": "^se registra el evento \\{ event: \"([^\"]*)\", action: \"([^\"]*)\", source: \"([^\"]*)\" \\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/event-then.steps.ts",
-    "line": 109,
-    "pattern": "^notifica a \"([^\"]*)\" por WS con \\{[^}]*\\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/event-then.steps.ts",
-    "line": 113,
-    "pattern": "^notifica al jugador \\{[^}]*\\}\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
     "file": "specs/step-definitions/duel-lifecycle/saga-then.steps.ts",
     "line": 211,
     "pattern": "(unknown)",
@@ -783,12 +621,6 @@
     "file": "specs/step-definitions/duel-lifecycle/saga-then.steps.ts",
     "line": 294,
     "pattern": "^no crash \\(handle edge case gracefully\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/duel-lifecycle/saga-then.steps.ts",
-    "line": 514,
-    "pattern": "^se distribuye: (\\d+)% a P1, (\\d+)% a P2\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
@@ -1159,56 +991,32 @@
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-resolver-then.ts",
-    "line": 203,
-    "pattern": "^se emite LateVrfCallback\\(DUEL-1, reqHash, RESOLVED\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/game-resolution/vrf-resolver-then.ts",
-    "line": 238,
+    "line": 230,
     "pattern": "^GameResolver\\.resolve\\(COIN_FLIP, (\\d+)\\) retorna winner = (\\d+)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-resolver-then.ts",
-    "line": 294,
-    "pattern": "^resolution via operator resolveSkillDuel\\(\\) \\(no VRF\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/game-resolution/vrf-resolver-then.ts",
-    "line": 300,
+    "line": 286,
     "pattern": "^el worker cancela el duelo \\(status = CANCELLED\\)\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-resolver-then.ts",
-    "line": 380,
+    "line": 366,
     "pattern": "^emite on-chain event:\\s*([^=]+) = \"([^\"]+)\"\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-resolver-then.ts",
-    "line": 387,
-    "pattern": "^emite on-chain event:\\s*(\\w+)\\(([^,]+),\\s*reason:\\s*\"([^\"]+)\"\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/game-resolution/vrf-resolver-then.ts",
-    "line": 394,
+    "line": 373,
     "pattern": "^notifica \\{ type:\\s*\"([^\"]+)\",\\s*reason:\\s*\"([^\"]+)\" \\} a ambos jugadores\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {
     "file": "specs/step-definitions/game-resolution/vrf-resolver-then.ts",
-    "line": 410,
+    "line": 389,
     "pattern": "^el worker envía msg\\.value = VRF\\.gasPriceToFulfill \\((\\d+) gwei base fee\\)\\s*$",
-    "reason": "pre-existing-vacuous"
-  },
-  {
-    "file": "specs/step-definitions/game-resolution/vrf-resolver-then.ts",
-    "line": 436,
-    "pattern": "^se registra \\{ event:\\s*\"([^\"]+)\",\\s*action:\\s*\"([^\"]+)\",\\s*gasPrice:\\s*\"([^\"]+)\" \\}\\s*$",
     "reason": "pre-existing-vacuous"
   },
   {

@@ -511,10 +511,3 @@ Then(/^se distribuyen premios \(97% ganador, 3% refund perdedor\)\s*$/, function
 /**
  * Prize split percentages — production: verify calculation.
  */
-Then(
-  /^se distribuye: (\d+)% a P1, (\d+)% a P2\s*$/,
-  function (this: BDDWorld, _p1: number, _p2: number) {
-    this.recordChainEvent('DuelResolved', { winner: 'DRAW' });
-    this.recordWSNotification('duel:resolved', { result: 'draw', share: '50%' });
-  },
-);

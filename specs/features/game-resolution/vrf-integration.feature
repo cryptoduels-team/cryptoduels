@@ -38,7 +38,6 @@ Feature: Resolucion de juegos instantaneos con VRF
     When VRF callback llega tarde: reqHash → randomSeed = 999
     Then _fulfillRandomSeed verifica: duel.status != ACTIVE
     And se ejecuta late-callback path: delete vrfRequestToDuelId[reqHash]
-    And se emite LateVrfCallback(DUEL-1, reqHash, RESOLVED)
     And duel.status permanece RESOLVED (sin cambios)
     And no se distribuye premio (ya distribuido)
 
@@ -115,7 +114,6 @@ Feature: Resolucion de juegos instantaneos con VRF
     And vrfRequestToDuelId[bytes32(0)] no se setea
     And duel.vrfRequestHash = bytes32(0)
     And duel.status = ACTIVE
-    And resolution via operator resolveSkillDuel() (no VRF)
 
   @bdd @game-resolution @vrf
   Scenario: VRF — tiebreaker resolution (valores iguales → bit 16 decide)
@@ -172,8 +170,6 @@ Feature: Resolucion de juegos instantaneos con VRF
     When el VRF callback no llega después de 60s (timeout)
     Then el worker cancela el duelo (status = CANCELLED)
     And libera el escrow de vuelta a ambos jugadores (2 USDC cada uno)
-    And emite on-chain event: DuelCancelled(player1, reason: "vrf-timeout")
-    And emite on-chain event: DuelCancelled(player2, reason: "vrf-timeout")
     And notifica { type: "duel-cancelled", reason: "vrf-timeout" } a ambos jugadores
 
   @bdd @game-resolution @vrf
@@ -182,7 +178,6 @@ Feature: Resolucion de juegos instantaneos con VRF
     When el Vault registra el duelo y solicita VRF seed
     Then el worker envía msg.value = VRF.gasPriceToFulfill (30 gwei base fee)
     And el worker entra en estado VRF_PENDING (esperando callback)
-    And se registra { event: "vrf", action: "request_sent", gasPrice: "30 gwei" }
 
   @bdd @game-resolution @vrf
   Scenario: VRF request ID se mapea al duelId
