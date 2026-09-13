@@ -185,8 +185,6 @@ Then(/^el polling continua procesando logs desde el ultimo checkpoint$/, functio
     throw new Error('EventListener is undefined — cannot verify polling continuation.');
   }
   if (listener.getLogsCallCount < 1) {
-    throw new Error(
-      'Polling did not continue after WS disconnect — getLogsCallCount < 1.',
-    );
+    throw new Error('Polling did not continue after WS disconnect — getLogsCallCount < 1.');
   }
 });

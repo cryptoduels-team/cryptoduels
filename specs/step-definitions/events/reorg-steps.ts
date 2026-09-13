@@ -113,10 +113,7 @@ Then(
     // EventProcessor cannot decode them → trackedCount = 0).
     const ranges = mock.getLogsByRange();
     const hasRange = ranges.some(
-      (r) =>
-        r.fromBlock <= BigInt(fromBlock) &&
-        r.toBlock >= BigInt(toBlock) &&
-        r.logs.length >= 1,
+      (r) => r.fromBlock <= BigInt(fromBlock) && r.toBlock >= BigInt(toBlock) && r.logs.length >= 1,
     );
     if (!hasRange) {
       throw new Error(
@@ -132,19 +129,22 @@ Then(
   },
 );
 
-Then(/^actualiza el checkpoint al bloque (\d+)$/, async function (this: BDDWorld, blockNum: number) {
-  const mock = _getMockClient(this);
-  mock.setBlockNumber(BigInt(blockNum));
-  // Real assertion: verify the mock's block number was updated to the
-  // expected checkpoint value via getPublicClient().getBlockNumber().
-  const client = mock.getPublicClient();
-  const actual = await client.getBlockNumber();
-  if (actual !== BigInt(blockNum)) {
-    throw new Error(
-      `Expected checkpoint at block ${blockNum} but getBlockNumber returned ${actual}.`,
-    );
-  }
-});
+Then(
+  /^actualiza el checkpoint al bloque (\d+)$/,
+  async function (this: BDDWorld, blockNum: number) {
+    const mock = _getMockClient(this);
+    mock.setBlockNumber(BigInt(blockNum));
+    // Real assertion: verify the mock's block number was updated to the
+    // expected checkpoint value via getPublicClient().getBlockNumber().
+    const client = mock.getPublicClient();
+    const actual = await client.getBlockNumber();
+    if (actual !== BigInt(blockNum)) {
+      throw new Error(
+        `Expected checkpoint at block ${blockNum} but getBlockNumber returned ${actual}.`,
+      );
+    }
+  },
+);
 // ═════════════════════════════════════════════════════════════════════
 // 4. REVERTED TRANSACTION
 // ═════════════════════════════════════════════════════════════════════

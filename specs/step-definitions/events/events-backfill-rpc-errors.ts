@@ -145,7 +145,9 @@ Then(
       // We verify the error count via getLogsCallCount (polling tries, but errors
       // prevent log processing).
       if (listener.getLogsCallCount < Number(expectedAttempts)) {
-        throw new Error('`Expected at least ${expectedAttempts} RPC error attempts, but only ${listener.getLogsCallCount} occurred.`');
+        throw new Error(
+          '`Expected at least ${expectedAttempts} RPC error attempts, but only ${listener.getLogsCallCount} occurred.`',
+        );
       }
     } else {
       // Without error simulation, we verify that processing completed successfully.
@@ -173,7 +175,9 @@ Then(
     }
     // Verification: if checkpoint advanced, at least one call succeeded.
     if (listener.checkpoint <= 0n && failures > 0) {
-      throw new Error('`Expected ${failures} failures but checkpoint at 0 — no calls may have succeeded.`');
+      throw new Error(
+        '`Expected ${failures} failures but checkpoint at 0 — no calls may have succeeded.`',
+      );
     }
     // If countdown was used, the first call failed and subsequent calls succeeded.
     // checkpoint > 0n means processing happened after the error.

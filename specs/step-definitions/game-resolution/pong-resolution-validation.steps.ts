@@ -289,7 +289,9 @@ Then(
     if (rejectReason.startsWith(expectedReason)) {
       return; // Pass — reason matches (with or without "(spec)" tag).
     }
-    throw new Error('`Expected rejection reason to start with "${expectedReason}" but got "${rejectReason}"`');
+    throw new Error(
+      '`Expected rejection reason to start with "${expectedReason}" but got "${rejectReason}"`',
+    );
   },
 );
 
@@ -309,12 +311,16 @@ Then(
       throw new Error('No rejection reason recorded — validate timestamp anti-cheat fired first');
     }
     if (!s._rejectReason.includes('timestamp')) {
-      throw new Error('`Expected timestamp rejection but got "${s._rejectReason}" — invalid-timestamp event should only be recorded for timestamp violations`');
+      throw new Error(
+        '`Expected timestamp rejection but got "${s._rejectReason}" — invalid-timestamp event should only be recorded for timestamp violations`',
+      );
     }
     const maxOffset = 10;
     const offsetSeconds = parseInt(offsetStr, 10);
     if (offsetSeconds <= maxOffset) {
-      throw new Error('`Expected timestamp offset ${offsetSeconds}s to exceed MAX_TIMESTAMP_OFFSET=${maxOffset}s but it does not`');
+      throw new Error(
+        '`Expected timestamp offset ${offsetSeconds}s to exceed MAX_TIMESTAMP_OFFSET=${maxOffset}s but it does not`',
+      );
     }
     this.recordChainEvent('pong_timestamp_rejection', {
       playerId: 'p1',
@@ -330,7 +336,9 @@ Then(
   function (this: BDDWorld) {
     const s = getScenario.call(this);
     if (s._acceptedCount !== 1) {
-      throw new Error('`Expected 1 accepted pong (idempotent by requestId) but got ${s._acceptedCount}`');
+      throw new Error(
+        '`Expected 1 accepted pong (idempotent by requestId) but got ${s._acceptedCount}`',
+      );
     }
   },
 );
@@ -340,14 +348,20 @@ Then(
   function (this: BDDWorld, expectedReason: string) {
     const s = getScenario.call(this);
     if (!s._duplicateRequestId) {
-      throw new Error('No requestId was set in the When step — duplicate detection requires a requestId');
+      throw new Error(
+        'No requestId was set in the When step — duplicate detection requires a requestId',
+      );
     }
     const lastResult = s._handleInputResults[s._handleInputResults.length - 1];
     if (lastResult !== false) {
-      throw new Error('`Expected second pong to be dropped (handleInput=false) for duplicate requestId="${s._duplicateRequestId}" but got accepted=${lastResult}`');
+      throw new Error(
+        '`Expected second pong to be dropped (handleInput=false) for duplicate requestId="${s._duplicateRequestId}" but got accepted=${lastResult}`',
+      );
     }
     if (s._rejectReason && !s._rejectReason.includes(expectedReason)) {
-      throw new Error('`Expected rejection reason to include "${expectedReason}" but got "${s._rejectReason}"`');
+      throw new Error(
+        '`Expected rejection reason to include "${expectedReason}" but got "${s._rejectReason}"`',
+      );
     }
     this.recordChainEvent('pong_duplicate_rejection', {
       requestId: s._duplicateRequestId,
@@ -395,7 +409,9 @@ Then(
     const actualIndex = callArgs[1];
     const expectedIndex = parseInt(expectedIndexStr, 10);
     if (actualIndex !== expectedIndex) {
-      throw new Error('`Expected resolveSkillDuel winnerIndex=${expectedIndex} but got ${actualIndex}`');
+      throw new Error(
+        '`Expected resolveSkillDuel winnerIndex=${expectedIndex} but got ${actualIndex}`',
+      );
     }
   },
 );
@@ -433,7 +449,9 @@ Then(
     const expectedIndex = parseInt(expectedIndexStr, 10);
     const actualIndex = creator.resolveSkillDuel.mock.calls[0][1];
     if (actualIndex !== expectedIndex) {
-      throw new Error('`Expected resolveSkillDuel winnerIndex=${expectedIndex} but got ${actualIndex}`');
+      throw new Error(
+        '`Expected resolveSkillDuel winnerIndex=${expectedIndex} but got ${actualIndex}`',
+      );
     }
   },
 );
@@ -454,7 +472,9 @@ Then(
       throw new Error('Expected WebSocket to be closed with kind="close" but closed=false.');
     }
     if (s.mockWs1.closeCode !== 4004) {
-      throw new Error('`Expected close code 4004 (anti-cheat) but got ${String(s.mockWs1.closeCode)}.`');
+      throw new Error(
+        '`Expected close code 4004 (anti-cheat) but got ${String(s.mockWs1.closeCode)}.`',
+      );
     }
   },
 );

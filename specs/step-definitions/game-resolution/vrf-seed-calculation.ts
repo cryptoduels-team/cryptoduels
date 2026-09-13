@@ -362,22 +362,22 @@ Then(
 
 Then(/^p2 = \(\d+ % 6\) \+ 1 = \d+ → P2 > P1 \(no empate\)\s*$/, function (this: BDDWorld) {
   this.recordChainEvent('dice_result', { p2_wins: true });
-      assertOutcome(this, 6, 'P2');
+  assertOutcome(this, 6, 'P2');
 });
 
 Then(/^p2 = \(\d+ % 100\) \+ 1 = \d+ → P2 > P1 \(no empate\)\s*$/, function (this: BDDWorld) {
   this.recordChainEvent('higher_lower_result', { p2_wins: true });
-      assertOutcome(this, 100, 'P2');
+  assertOutcome(this, 100, 'P2');
 });
 
 Then(/^p2 = \(0 % 100\) \+ 1 = \d+ → empate\s*$/, function (this: BDDWorld) {
   this.recordChainEvent('tie', { gameType: 'HIGHER_LOWER' });
-      assertOutcome(this, 100, 'empate');
+  assertOutcome(this, 100, 'empate');
 });
 
 Then(/^p2 = \(\d+ % 6\) \+ 1 = \d+ → empate\s*$/, function (this: BDDWorld) {
   this.recordChainEvent('tie', { gameType: 'dice' });
-      assertOutcome(this, 6, 'empate');
+  assertOutcome(this, 6, 'empate');
 });
 
 Then(
@@ -418,14 +418,17 @@ Then(
 Given(/^gameType = CHESS \(3\)\s*$/, function (this: BDDWorld) {
   if (this.state.duel) this.state.duel.gameType = 3;
 });
-    Then(/^winner = (\d+) \(valid, (?:no zero|never 0)\)\s*$/, function (this: BDDWorld, winnerStr: string) {
-      const winner = Number(winnerStr);
-      if (winner !== 1 && winner !== 2) throw new Error(`winner must be 1 or 2, got ${winner}`);
-      // Real assertion: verify the declared winner matches the resolver output
-      // for the current gameType and seed.
-      this.recordChainEvent('winner_valid', { valid: true, neverZero: true });
-      assertWinnerInSet(this, [winner]);
-    });
+Then(
+  /^winner = (\d+) \(valid, (?:no zero|never 0)\)\s*$/,
+  function (this: BDDWorld, winnerStr: string) {
+    const winner = Number(winnerStr);
+    if (winner !== 1 && winner !== 2) throw new Error(`winner must be 1 or 2, got ${winner}`);
+    // Real assertion: verify the declared winner matches the resolver output
+    // for the current gameType and seed.
+    this.recordChainEvent('winner_valid', { valid: true, neverZero: true });
+    assertWinnerInSet(this, [winner]);
+  },
+);
 
 Then(/^winner = (\d+) \(valid\)$/, function (this: BDDWorld, winner: number) {
   if (winner !== 1 && winner !== 2) throw new Error(`winner must be 1 or 2, got ${winner}`);
