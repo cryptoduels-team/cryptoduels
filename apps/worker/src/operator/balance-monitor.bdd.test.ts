@@ -61,8 +61,11 @@ describe('BDD Operator Balance Monitor — Tier Evaluation', () => {
       vi.fn(),
     );
     monitor.start();
-    monitor.start(); // second call should be no-op
-    // Timer should still exist (not doubled)
+    const first = (monitor as unknown as { timer: unknown }).timer;
+    expect(first).not.toBeNull();
+    monitor.start();
+    // a second start() must not replace the running timer
+    expect((monitor as unknown as { timer: unknown }).timer).toBe(first);
   });
 
   it('BM-10: stop() is idempotent', () => {
@@ -76,6 +79,9 @@ describe('BDD Operator Balance Monitor — Tier Evaluation', () => {
     );
     monitor.start();
     monitor.stop();
-    monitor.stop(); // second call should be no-op
+    expect((monitor as unknown as { timer: unknown }).timer).toBeNull();
+    monitor.stop();
+    // a second stop() must leave the cleared state alone
+    expect((monitor as unknown as { timer: unknown }).timer).toBeNull();
   });
 });
