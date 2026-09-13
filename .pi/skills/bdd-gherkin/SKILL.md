@@ -221,6 +221,32 @@ Estado que **escribió la producción**, nunca lo que el propio paso guardó: `w
 - **Nunca insertar código fuera del cuerpo**: como primera sentencia dentro de la función, jamás antes del `}`, ni partiendo una firma multilínea. Y usar los **parámetros capturados**, no locales declaradas después.
 - **Un archivo de pasos sin estado no es un test**: si los `Given` también son no-ops, ningún `Then` puede afirmar; la unidad de borrado es el archivo, no el paso.
 
+### La acción que no hace nada (dimensión nueva)
+
+Un `Then` vacío engaña sobre lo que se comprueba; un `Given`/`When` vacío es peor: el escenario no ejercita nada y **todos** los `Then` posteriores pasan por inanición. Medido aquí: 6 pasos con cuerpo vacío sostenían escenarios enteros. Se borraron y el suite siguió verde **sin cambiar un solo contador** — esa es la prueba de que nunca se ejecutó nada. El gate los mide como dimensión `noop`.
+
+### El gate mide exacto o miente
+
+Un escáner por líneas y llaves contaba como vacío cualquier cuerpo que no sabía parsear: reportaba 190 cuando el número real era 102. La medición se hace con la API del compilador (`createSourceFile` + el `CallExpression` cuyo callee es `Given|When|Then|And|But`), que da el span exacto. Las claves son `file::pattern`, nunca `file:line`: un formateador que corre líneas no debe parecer deuda nueva (pagado con un gate en rojo).
+
+### La indirección de helpers (pagado borrando un paso que sí verificaba)
+
+Un `Then` cuyo cuerpo de una línea llama a un helper local **no es vacío**: la comparación vive un nivel abajo. El gate lee el cuerpo del paso, así que hay que declarar el nombre del helper en `HELPER_CALL_SIGNALS` — y el helper **puede estar en otro archivo**. Caso real: `GameResolver.resolve(COIN_FLIP, 1) retorna winner = 1` delegaba en `validateWinnerResult`, declarado fuera, que contrasta contra el resolver; una auditoría por archivo lo llamó teatro y lo borró. Antes de borrar, seguir la cadena de llamadas **cruzando archivos**.
+
+### Borrar pasos: spans exactos y el suite como oráculo
+
+| Regla | Motivo |
+|---|---|
+| Cortar por `node.getFullStart()..node.end` (+ `;` y salto) | Las heurísticas de llaves produjeron `Unexpected end of file` cuatro veces |
+| Recortar el solapamiento entre borrados contiguos | El salto que consume uno es la trivia inicial del siguiente |
+| Autochequear la sintaxis del archivo tocado antes del suite | Detectar el corte malo en el commit, no en CI |
+| Índice de lectura sobre **todo** `specs/`, no solo `step-definitions/` | Una bandera consumida por un helper externo pareció no leída y el suite la reclamó (`Expected count 2 but got 0`), dos veces |
+| Un archivo a la vez, y el suite entre lotes | Es el único juez de qué paso sostiene carga estructural |
+
+### Implementar o borrar
+
+**Implementar** cuando existe una autoridad: el contrato (`GameResolver.sol`, `CryptoDuelsVault.sol`), una función pura exportada, `vault.getBalance`, `sessionManager`, un mensaje WS **emitido por producción**. **Borrar** cuando el claim es de render/UI (imposible headless), cuando la definición no la referencia ningún feature (así sobrevivió años un `Then` de notificación WS que nunca corrió), o cuando repite el título del escenario. Nunca inventar el valor esperado: es el defecto que este gate existe para eliminar.
+
 ## Anti-Patrones
 
 | Anti-patrón | Por qué | Correcto |
