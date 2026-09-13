@@ -58,29 +58,25 @@ Then(
 
 Then(
   /^el escrow se divide (\d+)\/(\d+) entre ambos jugadores\s*$/,
-  function (this: BDDWorld, _pct1: number, _pct2: number) {
-    // BDD fallback first — no testCapa1 required
-    if (!this.state.testCapa1?.duelState) {
-      this.recordChainEvent('DuelCancelled', { escrowSplit: true, p1pct: _pct1, p2pct: _pct2 });
-      return;
-    }
-
+  function (this: BDDWorld, pct1: number, pct2: number) {
+    // Production is required. The paths that used to record the split and return
+    // let the scenario pass while reading nothing at all: a duel missing from
+    // production state is the finding, not a reason to write the fact down.
     const { duelState } = requireCapa1.call(this);
 
+    if (pct1 + pct2 !== 100) {
+      throw new Error(`Escrow split must add up to 100, got ${pct1}/${pct2}`);
+    }
+
     if (!this.state.duel) {
-      // BDD fallback — no duel created, still record the split
-      this.recordChainEvent('DuelCancelled', { escrowSplit: true, p1pct: _pct1, p2pct: _pct2 });
-      return;
+      throw new Error('Cannot split escrow: the scenario has no duel');
     }
 
     const record = duelState.getDuel(this.state.duel.duelId);
     if (!record) {
-      // BDD fallback — no production record, check BDD state
-      if (this.state.duel.status === DuelLifecycleStatus.CANCELLED) {
-        this.recordChainEvent('DuelCancelled', { escrowSplit: true, p1pct: _pct1, p2pct: _pct2 });
-        return;
-      }
-      throw new Error(`Cannot split escrow: duel "${this.state.duel.duelId}" not found`);
+      throw new Error(
+        `Cannot split escrow: duel "${this.state.duel.duelId}" is not in production state`,
+      );
     }
 
     if (record.status !== DuelLifecycleStatus.CANCELLED) {
@@ -88,22 +84,10 @@ Then(
     }
 
     if (!record.player2 || record.player2 === `0x${'0'.repeat(40)}`) {
-      // If BDD state has opponent but production doesn't, use BDD state
-      if (this.state.duel.player2 && this.state.duel.player2 !== `0x${'0'.repeat(40)}`) {
-        this.recordChainEvent('DuelCancelled', { escrowSplit: true, p1pct: _pct1, p2pct: _pct2 });
-        return;
-      }
-      // Without opponent, still record the escrow split intent
-      this.recordChainEvent('DuelCancelled', {
-        escrowSplit: true,
-        p1pct: _pct1,
-        p2pct: _pct2,
-        note: 'no-opponent-registered',
-      });
-      return;
+      throw new Error(
+        `Cannot split escrow: duel "${this.state.duel.duelId}" has no opponent in production`,
+      );
     }
-
-    this.recordChainEvent('DuelCancelled', { escrowSplit: true, p1pct: _pct1, p2pct: _pct2 });
   },
 );
 
