@@ -140,14 +140,21 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
   it('REAPER-04: start() is idempotent', () => {
     const { reaper } = _makeReaper();
     reaper.start();
-    reaper.start(); // second call should be no-op
+    const first = (reaper as unknown as { interval: unknown }).interval;
+    expect(first).not.toBeNull();
+    reaper.start();
+    // a second start() must not replace the running interval
+    expect((reaper as unknown as { interval: unknown }).interval).toBe(first);
   });
 
   it('REAPER-05: stop() is idempotent', () => {
     const { reaper } = _makeReaper();
     reaper.start();
     reaper.stop();
-    reaper.stop(); // second call should be no-op
+    expect((reaper as unknown as { interval: unknown }).interval).toBeNull();
+    reaper.stop();
+    // a second stop() must leave the cleared state alone
+    expect((reaper as unknown as { interval: unknown }).interval).toBeNull();
   });
 
   it('REAPER-06: tick returns early when no active duels', async () => {

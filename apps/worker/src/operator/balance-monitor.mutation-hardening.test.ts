@@ -72,16 +72,6 @@ describe('Mutation hardening: balance-monitor', () => {
       expect(client.getBalance).toHaveBeenCalledTimes(2);
       monitor.stop();
     });
-
-    it('second start() is a no-op — timer is not doubled', () => {
-      client = createMockClient(parseEther('10'));
-      monitor = new OperatorBalanceMonitor(client, OPERATOR, onTierChange);
-      monitor.start();
-      monitor.start(); // should be a no-op
-      // No assertion needed — if the guard was removed, interval would double
-      // and we'd leak timers. The afterEach stop() would clean up either way,
-      // but the timer reference test in balance-monitor.test.ts already covers idempotency.
-    });
   });
 
   // ── stop() lifecycle ───────────────────────────────────────────────

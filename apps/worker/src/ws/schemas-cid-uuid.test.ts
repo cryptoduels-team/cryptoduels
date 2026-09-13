@@ -108,14 +108,6 @@ describe('correlationId (cid) UUID v4 validation (CID.UUID)', () => {
       expect(result.success).toBe(false);
     });
 
-    it('rejects UUID with missing hyphens', () => {
-      // 8-4-4-4-12 format required
-      const _result = parseWithCid('ping', '550e8400e29b41d4a716446655440000');
-      // Zod v4 z.uuid() with default pattern should match UUID v4 standard format
-      // If the schema uses z.uuid(), it must accept proper v4 format
-      // This test documents desired behavior: UUID v4 format accepted
-    });
-
     it('rejects very long strings that are not UUIDs', () => {
       const result = parseWithCid(
         'auth:siwe',
@@ -127,12 +119,6 @@ describe('correlationId (cid) UUID v4 validation (CID.UUID)', () => {
     it('rejects empty string', () => {
       const result = parseWithCid('auth:siwe', '');
       expect(result.success).toBe(false);
-    });
-
-    it('rejects a valid UUID v1 (wrong version for our v4-only requirement)', () => {
-      // UUID v1 timestamp-based — not our target variant
-      // Zod v4 z.uuid() with a v4-specific check would reject this
-      // Current schema (z.string().max(64)) would accept it — test documents desired rejection
     });
   });
 

@@ -118,6 +118,8 @@ describe('WsServer — real upgrade flow (covers server.ts production paths)', (
     if (dropped) await closeClient(dropped);
 
     const replacement = await openClient(harness.port);
+    // the slot freed by the disconnect must accept a new connection
+    expect(replacement.readyState).toBe(1); // 1 = OPEN
 
     await closeClient(replacement);
     for (const c of slots) await closeClient(c);

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import { renderWithQuery, TestProviders } from './render-utils';
+import { renderWithQuery } from './render-utils';
 
 function TestComponent({ label = 'test' }: { label?: string }) {
   return <div data-testid="child">{label}</div>;
@@ -36,24 +36,6 @@ describe('render-utils', () => {
   });
 
   describe('TestProviders', () => {
-    it('creates isolated QueryClient per render', () => {
-      const { unmount: unmount1 } = render(
-        <TestProviders>
-          <QueryConsumer />
-        </TestProviders>,
-      );
-      unmount1();
-
-      // Second render should NOT leak state from first
-      const { unmount: unmount2 } = render(
-        <TestProviders>
-          <QueryConsumer />
-        </TestProviders>,
-      );
-      unmount2();
-      // No assertion needed — if state leaked, the test would error
-    });
-
     it('retries are disabled for queries and mutations', async () => {
       const failingQuery = vi.fn().mockRejectedValue(new Error('fail'));
 
