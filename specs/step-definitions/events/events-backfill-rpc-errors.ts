@@ -113,8 +113,11 @@ Then(
  */
 Then(/el worker no crash \(error de RPC manejado silenciosamente\)$/, function (this: BDDWorld) {
   const listener = _getEventListener(this);
-  // If the listener is still accessible and checkpoint >= 0, it didn't crash.
-  void listener.checkpoint;
+  // Real assertion: the listener survived the RPC error — it is still
+  // accessible and its checkpoint is still a valid bigint (not destroyed).
+  if (typeof listener.checkpoint !== 'bigint') {
+    throw new Error('EventListener checkpoint is not bigint — worker may have crashed.');
+  }
 });
 
 /**
@@ -122,8 +125,11 @@ Then(/el worker no crash \(error de RPC manejado silenciosamente\)$/, function (
  */
 Then(/el polling continua sin interrupcion por error RPC$/, function (this: BDDWorld) {
   const listener = _getEventListener(this);
-  // Polling continues as long as the listener didn't throw and checkpoint >= 0.
-  void listener.checkpoint;
+  // Real assertion: the polling loop attempted at least one getLogs call,
+  // proving it continued past the RPC error without crashing.
+  if (listener.getLogsCallCount < 1) {
+    throw new Error('Polling did not continue — getLogsCallCount < 1 after RPC error.');
+  }
 });
 
 /**
@@ -139,9 +145,7 @@ Then(
       // We verify the error count via getLogsCallCount (polling tries, but errors
       // prevent log processing).
       if (listener.getLogsCallCount < Number(expectedAttempts)) {
-        throw new Error(
-          `Expected at least ${expectedAttempts} RPC error attempts, but only ${listener.getLogsCallCount} occurred.`,
-        );
+        throw new Error('`Expected at least ${expectedAttempts} RPC error attempts, but only ${listener.getLogsCallCount} occurred.`');
       }
     } else {
       // Without error simulation, we verify that processing completed successfully.
@@ -169,9 +173,7 @@ Then(
     }
     // Verification: if checkpoint advanced, at least one call succeeded.
     if (listener.checkpoint <= 0n && failures > 0) {
-      throw new Error(
-        `Expected ${failures} failures but checkpoint at 0 — no calls may have succeeded.`,
-      );
+      throw new Error('`Expected ${failures} failures but checkpoint at 0 — no calls may have succeeded.`');
     }
     // If countdown was used, the first call failed and subsequent calls succeeded.
     // checkpoint > 0n means processing happened after the error.
@@ -188,12 +190,13 @@ Then(
  * Verify that the polling loop continued after error (no crash).
  */
 Then(/el polling continua sin crash$/, function (this: BDDWorld) {
-  // If the EventListener is still accessible and the scenario didn't throw,
-  // the polling loop handled the error gracefully.
   const listener = _getEventListener(this);
   if (!listener) {
     throw new Error('EventListener is undefined — polling crashed.');
   }
-  // The checkpoint getter works — listener is still functional.
-  void listener.checkpoint;
+  // Real assertion: the listener attempted at least one getLogs call,
+  // proving the polling loop ran and survived the error.
+  if (listener.getLogsCallCount < 1) {
+    throw new Error('Polling did not continue — getLogsCallCount < 1 after error.');
+  }
 });

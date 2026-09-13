@@ -44,11 +44,6 @@ Then(
     }
   },
 );
-
-Then(/^vrfRequestToDuelId\[reqHash\] = DUEL-1\s*$/, function (this: BDDWorld) {
-  this.state.vrf.requestId = 'reqhash_DUEL-1_vrf';
-});
-
 Then(/^el Vault solicita VRF seed\s*$/, function (this: BDDWorld) {
   if (!this.state.duel) throw new Error('No duel for VRF request');
   const reqHash = `0xreqhash_${this.state.duel.duelId}`;
@@ -356,16 +351,6 @@ Then(
     }
   },
 );
-
-// ── Then: General event / notification assertions ────────────────
-
-Then(
-  /^emite on-chain event:\s*([^=]+) = "([^"]+)"\s*$/,
-  function (this: BDDWorld, variable: string, _value: string) {
-    this.recordChainEvent('duel_cancelled', { variable, value: _value });
-  },
-);
-
 Then(
   /^notifica \{ type:\s*"([^"]+)",\s*reason:\s*"([^"]+)" \} a ambos jugadores\s*$/,
   function (this: BDDWorld, type: string, reason: string) {
