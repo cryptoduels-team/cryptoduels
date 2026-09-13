@@ -11,7 +11,7 @@
 import { Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
-import { getPlayerAddr } from './vrf-seed-calculation.js';
+import { getPlayerAddr, validateWinnerResult } from './vrf-seed-calculation.js';
 
 // ── Guard ─────────────────────────────────────────────────────────
 
@@ -206,6 +206,16 @@ Then(/^no se distribuye premio \(ya distribuido\)\s*$/, function (this: BDDWorld
     lateCallback: true,
   });
 });
+
+// ── Then: GameResolver resolution assertions ─────────────────────
+
+Then(
+  /^GameResolver\.resolve\(COIN_FLIP, (\d+)\) retorna winner = (\d+)\s*$/,
+  function (this: BDDWorld, seedStr: string, expectedWinner: number) {
+    validateWinnerResult(this, 'COIN_FLIP', seedStr, expectedWinner);
+  },
+);
+
 // ── Then: Skill game (no VRF) assertions ─────────────────────────
 
 Then(/^NO se solicita VRF \(reqHash = bytes32\(0\)\)\s*$/, function (this: BDDWorld) {
