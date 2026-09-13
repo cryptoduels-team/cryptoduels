@@ -49,6 +49,24 @@
       "source": "apps/worker/src/ws/delivery-manager.ts",
       "find": "DEFAULT_MAX_RETRIES = 3",
       "replace": "DEFAULT_MAX_RETRIES = 4"
+    },
+    {
+      "label": "monitoring: la readiness no ignora el pause de matchmaking",
+      "source": "apps/worker/src/health/server.ts",
+      "find": "!matchmakingPaused",
+      "replace": "true"
+    },
+    {
+      "label": "chess: umbral de flag multi-partida del anti-cheat",
+      "source": "apps/worker/src/chess/anti-cheat-multigame.ts",
+      "find": "FLAG_THRESHOLD = 10",
+      "replace": "FLAG_THRESHOLD = 11"
+    },
+    {
+      "label": "fondos: creditPrize abona el premio completo (doble del contrato, no el contrato)",
+      "source": "apps/worker/src/testable-vault.ts",
+      "find": "this.vaultBalances.set(player, (this.vaultBalances.get(player) ?? 0n) + amount);",
+      "replace": "this.vaultBalances.set(player, (this.vaultBalances.get(player) ?? 0n) + amount - 1n);"
     }
   ]
 }
