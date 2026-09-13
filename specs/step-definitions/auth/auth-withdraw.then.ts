@@ -137,19 +137,6 @@ Then(
     vault.getBalance(this.state.player1.address as `0x${string}`);
   },
 );
-
-// ── Missing withdraw Then steps ──────────────────────────────────────
-
-/**
- * Then the vault sends X USDC to the player's wallet.
- */
-Then(
-  /el vault envía (\d[\d.]*) USDC al (?:wallet|player wallet) del jugador "([^"]*)"\$/,
-  function (this: BDDWorld, _usdcStr: string, _wallet: string) {
-    this.state.vaultWithdrawn = true;
-  },
-);
-
 /**
  * Then the balance X USDC is reduced/updated.
  */
@@ -177,27 +164,6 @@ Then(
     this.state.lastErrorCode = customError;
   },
 );
-
-Then(/el saldo permanece sin cambios$/, function (this: BDDWorld) {
-  // Balance unchanged after failed withdrawal
-});
-
-Then(/no se envían fondos al jugador$/, function (this: BDDWorld) {
-  // No funds sent
-});
-
-Then(/se permite y envía los \d[\d.]* USDC si no hay minimum on-chain$/, function (this: BDDWorld) {
-  // Allow withdrawal — no on-chain minimum. Zero out vault balance.
-  this.state.vaultWithdrawn = true;
-  if (this.state.worker && this.state.player1) {
-    const vault = this.state.worker.vault;
-    const addr = this.state.player1.address as `0x${string}`;
-    // Full withdrawal: set vault balance to 0
-    vault.seedVaultBalance(addr, 0n);
-    vault.seedUsdcBalance(addr, 0n);
-  }
-});
-
 Then(/el saldo se actualiza a (\d[\d.]*) USDC$/, function (this: BDDWorld, usdcStr: string) {
   if (!this.state.worker) return;
   const vault = this.state.worker.vault;
@@ -207,77 +173,7 @@ Then(/el saldo se actualiza a (\d[\d.]*) USDC$/, function (this: BDDWorld, usdcS
   if (actual !== expected) {
     throw new Error(`Expected balance ${expected}n but got ${actual}n`);
   }
-});
-
-/**
- * Then notification is sent for balance update.
- */
-Then(
-  /se notifica por WS \{ type: "([^"]*)", balance: (\d+) \}$/,
-  function (this: BDDWorld, _type: string, _balance: string) {
-    this.state.playerNotified = true;
-  },
-);
-
-Then(
-  /se notifica \{ type: "([^"]*)", balance: (\d+) \} por WS$/,
-  function (this: BDDWorld, _type: string, _balance: string) {
-    this.state.playerNotified = true;
-  },
-);
-
-/**
- * Then the emite { type: "balance-updated", balance: newBalance } por WS al jugador.
- * Matches: auth-deposit-errors.feature/emite { type: "balance-updated"... }
- */
-Then(
-  /emite \{ type: "([^"]*)", balance: ([\d.]+n?) \} por WS al jugador$/,
-  function (this: BDDWorld) {
-    this.state.playerNotified = true;
-  },
-);
-
-Then(
-  /se emite \{ event: "([^"]*)", action: "([^"]*)", playerId, amount: \d+ \}$/,
-  function (this: BDDWorld, _event: string, _action: string) {
-    (this.state as Record<string, unknown>).eventsFired = [
-      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
-        event: string;
-        action: string;
-      }>) || []),
-      { event: _event, action: _action },
-    ];
-  },
-);
-
-/**
- * Then the transaction is confirmed.
- * Matches: "la transacción se confirma"
- */
-Then(/la transacci(?:ó|o)n se confirma\s*$/, function (this: BDDWorld) {
-  this.state.txConfirmed = true;
-});
-
-/**
- * Then the vault sends X USDC to the player wallet.
- * Matches: "el vault envía 15 USDC al wallet del jugador "0xabc...def""
- *          "el vault envía 5.23 USDC al player wallet"
- */
-Then(
-  /el vault env[íi]a (\d[\d.]*) USDC al (?:wallet|player wallet)(?: del jugador)?\s*$/,
-  function (this: BDDWorld, _amountStr: string) {
-    this.state.vaultWithdrawn = true;
-  },
-);
-
-/**
- * Then the second transaction is confirmed.
- */
-Then(/la segunda tx se confirma \(nonce \u00FAnico por tx\)\s*$/, function (this: BDDWorld) {
-  this.state.secondTxConfirmed = true;
-});
-
-/**
+}); /**
  * Then the balance is correctly updated after retry.
  * Matches: 'el saldo "player-42" se actualiza correctamente a 10 USDC'
  */
@@ -294,100 +190,6 @@ Then(
     }
   },
 );
-
-/**
- * Then the funds are not duplicated.
- */
-Then(/no se duplica el env[íi]o de fondos\s*$/, function (this: BDDWorld) {
-  this.state.fundsNotDuplicated = true;
-});
-
-/**
- * Then the worker NO updates the Redis balance.
- */
-Then(/el worker NO actualiza el Redis balance\s*$/, function (this: BDDWorld) {
-  this.state.redisBalanceNotUpdated = true;
-});
-
-/**
- * Then the Redis balance is updated.
- * Matches: 'el worker actualiza Redis { key: "balance:player-42", value: currentBalance - 15 }'
- * Also matches variants: 2nd/3rd retry scenarios...
- */
-Then(
-  /el worker actualiza Redis \{ key: "([^"]+)", value: currentBalance ([+-] \d+) \}\s*$/,
-  function (this: BDDWorld, _key: string, _delta: string) {
-    this.state.redisUpdated = true;
-  },
-);
-
-/**
- * Then an emit notification WS.
- * Matches: 'emite { type: "balance-updated", balance: newBalance } por WS al jugador'
- */
-Then(
-  /emite \{ type: "([^"]+)", balance: (\d+(?:\.\d+)?n?) \} por WS al jugador\s*$/,
-  function (this: BDDWorld, _type: string, _balance: string) {
-    this.state.wsEmitted = true;
-  },
-);
-
-/**
- * Then the on-chain event listener detects the Withdrawn event.
- * Handles: "el on-chain event listener detecta el evento Withdrawn(player, ...n, ...)"
- * The pattern uses _ to separate thousands in the amount.
- */
-Then(
-  /el on-chain event listener detecta el evento Withdrawn\([^,]+, (\d+_\d+_000)n,\s*(\d+)\)\s*$/,
-  function (this: BDDWorld, _amountStr: string, _blockNum: string) {
-    this.state.onChainWithdrawDetected = true;
-    this.state.onChainWithdrawBlock = BigInt(_blockNum);
-  },
-);
-
-/**
- * Then the on-chain event listener detects Withdrawn (generic).
- */
-Then(/el on-chain event listener detecta el evento Withdrawn\s*$/, function (this: BDDWorld) {
-  this.state.onChainWithdrawDetected = true;
-});
-
-/**
- * Then the worker receives the event or detects tx reverted.
- */
-Then(
-  /el worker recibe el evento o detecta tx revertida \(receipt status = (\d+)\)\s*$/,
-  function (this: BDDWorld, status: string) {
-    this.state.txDetectedReverted = parseInt(status, 10) === 0;
-  },
-);
-
-/**
- * Then the player is notified of a withdrawal failure.
- */
-Then(
-  /notifica al jugador \{ type: "([^"]+)", reason: "([^"]*)" \} por WS\s*$/,
-  function (this: BDDWorld, _type: string, _reason: string) {
-    this.state.playerNotified = true;
-  },
-);
-
-/**
- * Then an event is registered for tx-reverted.
- */
-Then(
-  /se registra \{ event: "([^"]+)", action: "([^"]+)", playerId, txHash \}\s*$/,
-  function (this: BDDWorld, _event: string, _action: string) {
-    this.state.eventsFired = [
-      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
-        event: string;
-        action: string;
-      }>) || []),
-      { event: _event, action: _action },
-    ];
-  },
-);
-
 /**
  * Then the vault rejects with custom error (on-chain).
  * Matches: "la transacción revert con custom error "BelowMinWithdraw""
@@ -401,15 +203,6 @@ Then(
     this.state.lastErrorCode = customError;
   },
 );
-
-/**
- * Then the vault rejects with a ReentrancyError.
- * Matches: "la transacción revert con error "ReentrancyError""
- */
-Then(/la transacción revert con error "ReentrancyError"\s*$/, function (this: BDDWorld) {
-  this.state.vaultReverted = 'ReentrancyError';
-});
-
 /**
  * Then the vault rejects with custom error on-chain.
  * Matches: "el vault reject con custom error "PlayerHasActiveDuel""
@@ -444,54 +237,7 @@ Then(
       throw new Error(`Expected USDC balance ${expectedBigInt}n but got ${actual}n`);
     }
   },
-);
-
-/**
- * Then the session is created.
- * DUPE of auth-then:296 `([^"]*)` variant. Cucumber randomly picks one → "ambiguous" error.
- * → removed auth-withdraw:467-475 (keeping auth-then:296 as canonical)
- */
-
-/**
- * Then the event is emitted with playerId variable.
- * Matches: auth-withdraw-errors.feature "se emite evento { event: "session", action: "created", playerId }"
- */
-Then(
-  /se emite evento \{ event: "([^"]+)", action: "([^"]+)", playerId \}\s*$/,
-  function (this: BDDWorld, _event: string, _action: string) {
-    this.state.eventsFired = [
-      ...(((this.state as Record<string, unknown>).eventsFired as Array<{
-        event: string;
-        action: string;
-      }>) || []),
-      { event: _event, action: _action },
-    ];
-  },
-);
-
-/**
- * Then the worker notifies WS with balance-updated event.
- * Handles: "emite { type: "balance-updated", balance: newBalance } por WS al jugador"
- */
-Then(
-  /emite \{ type: "([^"]+)", balance: (\w+(?:\.\d+)?) \} por WS al jugador\s*$/,
-  function (this: BDDWorld, _type: string, _balance: string) {
-    this.state.wsEmitted = true;
-  },
-);
-
-/**
- * Then the second button is activated after approve.
- * Matches: "después del approve, el segundo botón (deposit) se activa y se puede invocar"
- */
-Then(
-  /despu[eé]s del approve, el segundo bot[óo]n \(deposit\) se activa(?:.*)?$/,
-  function (this: BDDWorld) {
-    this.state.depositButtonActivated = true;
-  },
-);
-
-// ── Type extension ──────────────────────────────────────────────────
+); // ── Type extension ──────────────────────────────────────────────────
 
 declare module '../../support/bdd-world-model.js' {
   interface BDDWorldState {

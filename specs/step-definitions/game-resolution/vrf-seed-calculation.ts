@@ -126,6 +126,118 @@ export function validateWinnerResult(
 }
 
 // ═══════════════════════════════════════════════════════════════════
+// Verificación de la interpretación del seed.
+// Autoridad: contracts/contracts/GameResolver.sol — bits 0-7 = seed % N,
+// bits 8-15 = (seed >> 8) % N, bit 16 = tiebreaker. Los literales del
+// feature son la expectativa independiente; el resolutor es el actual.
+// ═══════════════════════════════════════════════════════════════════
+
+function _requireSeed(world: BDDWorld): bigint {
+  const seed = world.state.vrf.seed;
+  if (seed === null) {
+    throw new Error(
+      'No hay seed en el mundo: el paso "When GameResolver.resolve(...) se ejecuta" debe correr antes',
+    );
+  }
+  return seed;
+}
+
+function _resolverWinner(world: BDDWorld, mod: 6 | 100): 1 | 2 {
+  const seed = _requireSeed(world);
+  return mod === 6 ? resolveDice(seed) : resolveHigherLower(seed);
+}
+
+/** El resultado declarado por el enunciado debe coincidir con el resolutor sobre el seed real. */
+export function assertOutcome(
+  world: BDDWorld,
+  mod: 6 | 100,
+  outcome: 'P1' | 'P2' | 'empate',
+): void {
+  const seed = _requireSeed(world);
+  const p1 = Number(seed % BigInt(mod)) + 1;
+  const p2 = Number((seed >> 8n) % BigInt(mod)) + 1;
+  const claim = outcome === 'empate' ? p1 === p2 : outcome === 'P1' ? p1 > p2 : p2 > p1;
+  if (!claim) {
+    throw new Error(`El enunciado dice ${outcome} pero seed=${seed} da p1=${p1} p2=${p2}`);
+  }
+  if (outcome !== 'empate') {
+    const actual = _resolverWinner(world, mod) === 1 ? 'P1' : 'P2';
+    if (actual !== outcome) {
+      throw new Error(
+        `El resolutor da ${actual} para seed=${seed} (p1=${p1}, p2=${p2}), el enunciado dice ${outcome}`,
+      );
+    }
+  }
+}
+
+/** Los valores declarados para p1/p2 deben ser los que derivan del seed. */
+export function assertValuesFromSeed(
+  world: BDDWorld,
+  mod: 6 | 100,
+  p1Value: number,
+  p2Value: number,
+): void {
+  const seed = _requireSeed(world);
+  const expectedP1 = Number(seed % BigInt(mod)) + 1;
+  const expectedP2 = Number((seed >> 8n) % BigInt(mod)) + 1;
+  if (p1Value !== expectedP1 || p2Value !== expectedP2) {
+    throw new Error(
+      `El enunciado declara p1=${p1Value} p2=${p2Value}; seed=${seed} da p1=${expectedP1} p2=${expectedP2}`,
+    );
+  }
+}
+
+/** El ganador declarado debe ser el que devuelve resolveGame(gameType, seed). */
+export function assertWinnerMatchesResolver(world: BDDWorld, declared: number | string): void {
+  declared = Number(declared);
+  const seed = _requireSeed(world);
+  const gameType = world.state.duel?.gameType;
+  if (gameType === undefined)
+    throw new Error('No hay gameType en el mundo para verificar el ganador');
+  if (gameType !== 0 && gameType !== 1 && gameType !== 2) return; // juegos de habilidad: sin VRF
+  const actual = resolveGame(gameType, seed);
+  if (actual !== declared) {
+    throw new Error(
+      `El resolutor da winner=${actual} para gameType=${gameType} seed=${seed}, el enunciado dice ${declared}`,
+    );
+  }
+}
+
+/** El ganador del resolutor debe pertenecer al conjunto declarado. */
+export function assertWinnerInSet(world: BDDWorld, options: number[]): void {
+  const seed = _requireSeed(world);
+  const gameType = world.state.duel?.gameType;
+  if (gameType === undefined)
+    throw new Error('No hay gameType en el mundo para verificar el ganador');
+  if (gameType !== 0 && gameType !== 1 && gameType !== 2) return;
+  const actual = resolveGame(gameType, seed);
+  if (!options.map(Number).includes(Number(actual))) {
+    throw new Error(
+      `El resolutor da winner=${actual}, el enunciado admite ${options.join('/')} (seed=${seed})`,
+    );
+  }
+}
+
+/** El bit 16 declarado y el ganador que implica deben coincidir con el seed. */
+export function assertTiebreaker(
+  world: BDDWorld,
+  declaredBit: number,
+  declaredWinner: number,
+): void {
+  const seed = _requireSeed(world);
+  const bit = tiebreakerBit(seed);
+  if (bit !== declaredBit) {
+    throw new Error(`El enunciado dice tiebreaker=${declaredBit}; seed=${seed} da ${bit}`);
+  }
+  const implied = bit === 0 ? 1 : 2;
+  if (implied !== declaredWinner) {
+    throw new Error(
+      `Tiebreaker ${bit} implica ganador ${implied}, el enunciado dice ${declaredWinner}`,
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════
 // Then steps — seed interpretation assertions
 // ═══════════════════════════════════════════════════════════════════
 
@@ -148,10 +260,6 @@ Then(
   },
 );
 
-Then(/^max_uint256 % 2 = 1 → P2 gana \(impar → player2\)\s*$/, function (this: BDDWorld) {
-  this.recordChainEvent('winner_determined', { winner: 2, valid: true });
-});
-
 Then(/^winner = (\d+)\s*$/, function (this: BDDWorld, winner: number) {
   if (winner !== 1 && winner !== 2) throw new Error(`winner must be 1 or 2, got ${winner}`);
   this.recordChainEvent('winner_determined', { winner, valid: true });
@@ -162,6 +270,7 @@ Then(
   /^p1 = \(\d+ % 6\) \+ 1 = \d+, p2 = \(\d+ % 6\) \+ 1 = \d+ → P1 > P2 \(wait, check byte order\)\s*$/,
   function (this: BDDWorld) {
     this.recordChainEvent('dice_result', { p1_wins: true, note: 'byte_order' });
+    assertOutcome(this, 6, 'P1');
   },
 );
 
@@ -172,6 +281,7 @@ Then(
     const p2 = parseInt(p2Val, 10);
     if (p1 <= p2) throw new Error(`Expected P1 > P2 but p1=${p1} p2=${p2}`);
     this.recordChainEvent('dice_result', { p1_wins: true });
+    assertOutcome(this, 6, 'P1');
   },
 );
 
@@ -179,6 +289,7 @@ Then(
   /^p1 = \(\d+ % 6\) \+ 1 = \d+, p2 = \(\d+ % 6\) \+ 1 = \d+ → P2 > P1 \(no empate\)\s*$/,
   function (this: BDDWorld) {
     this.recordChainEvent('dice_result', { p2_wins: true });
+    assertOutcome(this, 6, 'P2');
   },
 );
 
@@ -186,6 +297,7 @@ Then(
   /^p1 = \(\d+ % 100\) \+ 1 = \d+, p2 = \(\d+ % 100\) \+ 1 = \d+ → P1 > P2\s*$/,
   function (this: BDDWorld) {
     this.recordChainEvent('higher_lower_result', { p1_wins: true });
+    assertOutcome(this, 100, 'P1');
   },
 );
 
@@ -193,6 +305,7 @@ Then(
   /^p1 = \(\d+ % 100\) \+ 1 = \d+, p2 = \(\d+ % 100\) \+ 1 = \d+ → P2 > P1\s*$/,
   function (this: BDDWorld) {
     this.recordChainEvent('higher_lower_result', { p2_wins: true });
+    assertOutcome(this, 100, 'P2');
   },
 );
 
@@ -200,6 +313,7 @@ Then(
   /^p1 = \(\d+ % 100\) \+ 1 = \d+, p2 = \(\d+ % 100\) \+ 1 = \d+ → P2 > P1 \([^)]*\)\s*$/,
   function (this: BDDWorld) {
     this.recordChainEvent('higher_lower_result', { p2_wins: true });
+    assertOutcome(this, 100, 'P2');
   },
 );
 
@@ -209,6 +323,7 @@ Then(
     const p1 = parseInt(p1Val, 10);
     const p2 = parseInt(p2Val, 10);
     if (p1 <= p2) throw new Error(`Expected P1 > P2 but p1=${p1} p2=${p2}`);
+    assertOutcome(this, 100, 'P1');
   },
 );
 
@@ -217,6 +332,7 @@ Then(
   /^p1 = \((\d+) % 6\) \+ 1 = \d+, p2 = \(\(\d+>> 8\) % 6\) \+ 1 = \d+ → empate\s*$/,
   function (this: BDDWorld) {
     this.recordChainEvent('tie', { gameType: 'DICE' });
+    assertOutcome(this, 6, 'empate');
   },
 );
 
@@ -224,6 +340,7 @@ Then(
   /^p1 = \(\d+ % 6\) \+ 1 = \d+, p2 = \(\d+ % 6\) \+ 1 = \d+ → empate\s*$/,
   function (this: BDDWorld) {
     this.recordChainEvent('tie', { gameType: 'DICE' });
+    assertOutcome(this, 6, 'empate');
   },
 );
 
@@ -231,6 +348,7 @@ Then(
   /^p1 = \(\d+ % 100\) \+ 1 = \d+, p2 = \(\d+ % 100\) \+ 1 = \d+ → empate\s*$/,
   function (this: BDDWorld) {
     this.recordChainEvent('tie', { gameType: 'HIGHER_LOWER' });
+    assertOutcome(this, 100, 'empate');
   },
 );
 
@@ -238,27 +356,28 @@ Then(
   /^p1 = \(seed % 6\) \+ 1 = \((\d+) % 6\) \+ 1 = (\d+), p2 = \(\(seed >> 8\) % 6\) \+ 1 = \((\d+) % 6\) \+ 1 = (\d+)\s*$/,
   function (this: BDDWorld, _p1mod: string, p1Val: string, _p2mod: string, p2Val: string) {
     this.recordChainEvent('dice_result', { p1: parseInt(p1Val, 10), p2: parseInt(p2Val, 10) });
+    assertValuesFromSeed(this, 6, Number(p1Val), Number(p2Val));
   },
 );
 
 Then(/^p2 = \(\d+ % 6\) \+ 1 = \d+ → P2 > P1 \(no empate\)\s*$/, function (this: BDDWorld) {
   this.recordChainEvent('dice_result', { p2_wins: true });
+  assertOutcome(this, 6, 'P2');
 });
 
 Then(/^p2 = \(\d+ % 100\) \+ 1 = \d+ → P2 > P1 \(no empate\)\s*$/, function (this: BDDWorld) {
   this.recordChainEvent('higher_lower_result', { p2_wins: true });
+  assertOutcome(this, 100, 'P2');
 });
 
 Then(/^p2 = \(0 % 100\) \+ 1 = \d+ → empate\s*$/, function (this: BDDWorld) {
   this.recordChainEvent('tie', { gameType: 'HIGHER_LOWER' });
+  assertOutcome(this, 100, 'empate');
 });
 
 Then(/^p2 = \(\d+ % 6\) \+ 1 = \d+ → empate\s*$/, function (this: BDDWorld) {
   this.recordChainEvent('tie', { gameType: 'dice' });
-});
-
-Then(/^p2 = \(\d+ >> 16\) % 2 = 0 → P1 gana\s*$/, function (this: BDDWorld) {
-  // Parsed from the When step instead — fallback
+  assertOutcome(this, 6, 'empate');
 });
 
 Then(
@@ -271,6 +390,7 @@ Then(
     } else {
       throw new Error(`Tiebreaker mismatch: tb=${tb} should give winner=${winner}`);
     }
+    assertTiebreaker(this, Number(tbValue), Number(expectedWinner));
   },
 );
 
@@ -281,6 +401,7 @@ Then(
     if (w1 !== 1 && w1 !== 2) throw new Error(`Expected first winner option 1 or 2, got ${w1}`);
     if (w2 !== 1 && w2 !== 2) throw new Error(`Expected second winner option 1 or 2, got ${w2}`);
     this.recordChainEvent('winner_valid', { valid: true, options: [w1, w2] });
+    assertWinnerInSet(this, [w1, w2]);
   },
 );
 
@@ -289,6 +410,7 @@ Then(
   function (this: BDDWorld, winner: number) {
     if (winner !== 1 && winner !== 2) throw new Error(`winner must be 1 or 2, got ${winner}`);
     this.recordChainEvent('winner_determined', { winner, valid: true, tiebreaker: true });
+    assertWinnerMatchesResolver(this, winner);
   },
 );
 
@@ -296,10 +418,17 @@ Then(
 Given(/^gameType = CHESS \(3\)\s*$/, function (this: BDDWorld) {
   if (this.state.duel) this.state.duel.gameType = 3;
 });
-
-Then(/^winner = (\d+) \(valid, (?:no zero|never 0)\)\s*$/, function (this: BDDWorld) {
-  this.recordChainEvent('winner_valid', { valid: true, neverZero: true });
-});
+Then(
+  /^winner = (\d+) \(valid, (?:no zero|never 0)\)\s*$/,
+  function (this: BDDWorld, winnerStr: string) {
+    const winner = Number(winnerStr);
+    if (winner !== 1 && winner !== 2) throw new Error(`winner must be 1 or 2, got ${winner}`);
+    // Real assertion: verify the declared winner matches the resolver output
+    // for the current gameType and seed.
+    this.recordChainEvent('winner_valid', { valid: true, neverZero: true });
+    assertWinnerInSet(this, [winner]);
+  },
+);
 
 Then(/^winner = (\d+) \(valid\)$/, function (this: BDDWorld, winner: number) {
   if (winner !== 1 && winner !== 2) throw new Error(`winner must be 1 or 2, got ${winner}`);

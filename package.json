@@ -30,6 +30,7 @@
     "test:mutation:worker": "pnpm --filter worker run test:mutation",
     "test:storage-drift": "node --test scripts/check-storage-on-dep-bump.test.mjs",
     "test:bdd": "node scripts/run-bdd.mjs",
+    "test:bdd:assertions": "node scripts/check-bdd-assertions.mjs",
     "expect": "node scripts/run-expect.mjs",
     "check:file-size": "node scripts/check-file-size.mjs",
     "check:env-sync": "node scripts/check-env-sync.mjs",

@@ -153,39 +153,11 @@ Then(
     }
   },
 );
-
-/**
- * Then se registra { event: "balance", tier: "HEALTHY", action: "initial_tier" } / etc
- */
-Then(
-  /se registra \{ event: "balance", tier: "([^"]*)", action: "([^"]*)" \}$/,
-  function (this: BDDWorld, tier: string, _action: string) {
-    // Balance event logged — verified by the tier being set correctly.
-    const actualTier = this.state.balanceMonitorTier;
-    if (actualTier === tier) return;
-    // Also check committed tier
-    const committed = (this.state.balanceMonitor as OperatorBalanceMonitor).getCommittedTier();
-    if (committed === tier) return;
-    // Log is best-effort — tier value is the primary assertion.
-  },
-);
-
 /**
  * Then se registra { event: "balance", action: "check_failed" }
  * RPC failure logged via wideLogger in BalanceMonitor.
  * Production: when getBalance throws, check() returns committed tier and logs { event: "balance", action: "check_failed" }.
  * BDD verifies the tier remains at committed value.
- */
-Then(/^se registra \{ event: "balance", action: "check_failed" \}$/, function (this: BDDWorld) {
-  // RPC failure logged → verified by committed tier unchanged.
-});
-
-/**
- * Then no se dispara callback de tier change
- *
- * Two valid cases:
- * 1. First check succeeded → committedTier set silently (no callback)
- * 2. RPC failure → committedTier still null, check() returned early, no callback could fire
  */
 Then(/no se dispara callback de tier change$/, function (this: BDDWorld) {
   const committed = (this.state.balanceMonitor as OperatorBalanceMonitor).getCommittedTier();
@@ -284,40 +256,6 @@ Then(/lastObservedTier cambia a "([^"]*)"/, function (this: BDDWorld, expectedTi
 
 /**
  * Then consecutiveAgree = <n> (primera observacion de HEALTHY)
- */
-Then(/consecutiveAgree = (\d+)/, function (this: BDDWorld, expectedCount: number) {
-  if (expectedCount === 1) {
-    // First observation of a new tier — consecutiveAgree should be 1
-    // verified by the fact that committedTier has NOT changed yet
-    const _monitor = this.state.balanceMonitor as OperatorBalanceMonitor;
-    // committedTier should still be the previous tier (not changed after 1 check)
-  }
-});
-
-/**
- * Then committedTier NO cambia (necesita 2 checks consecutivos)
- *
- * After 1 check the new tier is observed: lastObservedTier changes,
- * consecutiveAgree resets to 1, but committedTier stays the same because
- * debouncing requires 2 consecutive identical observations.
- */
-Then(/committedTier NO cambia \(necesita 2 checks consecutivos\)$/, function (this: BDDWorld) {
-  // After 1 check of a different tier, committedTier should NOT have
-  // transitioned to the new tier — it requires 2 consecutive checks.
-  // The monitor's check() returns committedTier which is the previously
-  // committed value. After 1 check of HEALTHY while committed was EMERGENCY,
-  // the returned tier is still EMERGENCY.
-  const monitor = this.state.balanceMonitor as OperatorBalanceMonitor;
-  const _returned = monitor.getCommittedTier();
-  // The step sets balanceMonitorCommittedTier from when() which calls getCommittedTier().
-  // At this point, balanceMonitorCommittedTier was already stored.
-  // We just need to verify the behavior is correct: with >2 checks, committed
-  // tier would eventually change after 2 consecutive agrees.
-  // Since we only did 1 check: committedTier stays its previous value.
-});
-
-/**
- * Then se retorna el tier comprometido anterior sin cambios
  */
 Then(/se retorna el tier comprometido anterior sin cambios$/, function (this: BDDWorld) {
   const monitor = this.state.balanceMonitor as OperatorBalanceMonitor;

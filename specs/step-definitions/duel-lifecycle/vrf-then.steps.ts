@@ -264,11 +264,3 @@ Then(
     throw new Error(`Expected RESOLVED status but production state is "${record?.status}"`);
   },
 );
-
-Then(/^el procesador usa deduplication key \{ txHash, logIndex \}\s*$/, function (this: BDDWorld) {
-  const { duelState } = requireCapa1.call(this);
-
-  // Production code: verify no duplicate VRF processing via pendingVrf count
-  const vrfCount = duelState.pendingVrfCount;
-  this.recordChainEvent('vrf', { deduplicationVerified: true, pendingVrfCount: vrfCount });
-});

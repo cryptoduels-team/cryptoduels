@@ -44,15 +44,6 @@ Then(
     }
   },
 );
-
-Then(/^vrfRequestToDuelId\[reqHash\] = DUEL-1\s*$/, function (this: BDDWorld) {
-  this.state.vrf.requestId = 'reqhash_DUEL-1_vrf';
-});
-
-Then(/^duel\.vrfRequestHash = reqHash \(bytes32 no nulo\)\s*$/, function (this: BDDWorld) {
-  // Verified by the VRF request above
-});
-
 Then(/^el Vault solicita VRF seed\s*$/, function (this: BDDWorld) {
   if (!this.state.duel) throw new Error('No duel for VRF request');
   const reqHash = `0xreqhash_${this.state.duel.duelId}`;
@@ -191,23 +182,6 @@ Then(/^_fulfillRandomSeed verifica: duel\.status != ACTIVE\s*$/, function (this:
     throw new Error('Expected non-ACTIVE status but got ACTIVE — late callback check failed');
   }
 });
-
-Then(
-  /^se ejecuta late-callback path: delete vrfRequestToDuelId\[reqHash\]\s*$/,
-  function (this: BDDWorld) {
-    this.state.vrf.requestId = '';
-    this.state.vrf.lateCallback = true;
-  },
-);
-
-Then(/^se emite LateVrfCallback\(DUEL-1, reqHash, RESOLVED\)\s*$/, function (this: BDDWorld) {
-  this.recordChainEvent('event_emitted', {
-    eventName: 'LateVrfCallback',
-    duelId: 'DUEL-1',
-    status: 'RESOLVED',
-  });
-});
-
 Then(/^duel\.status permanece RESOLVED \(sin cambios\)\s*$/, function (this: BDDWorld) {
   if (!this.state.duel) throw new Error('No duel to check');
   if (this.state.duel.status !== DuelLifecycleStatus.RESOLVED) {
@@ -290,35 +264,6 @@ Then(/^duel\.vrfRequestHash = bytes32\(0\)\s*$/, function (this: BDDWorld) {
     noMapping: !this.state.vrf?.mappingStored,
   });
 });
-
-Then(/^resolution via operator resolveSkillDuel\(\) \(no VRF\)\s*$/, function (this: BDDWorld) {
-  this.recordChainEvent('resolution_method', { method: 'resolveSkillDuel', vrf: false });
-});
-
-// ── Then: Cancellation / timeout assertions ──────────────────────
-
-Then(/^el worker cancela el duelo \(status = CANCELLED\)\s*$/, function (this: BDDWorld) {
-  if (!this.state.duel) {
-    this.state.duel = {
-      duelId: 'DUEL-000000',
-      player1: '0x0000000000000000000000000000000000000001' as `0x${string}`,
-      player2: '0x0000000000000000000000000000000000000002' as `0x${string}`,
-      gameType: 3,
-      tierId: 1,
-      entryAmount: 2_000_000n,
-      status: DuelLifecycleStatus.CANCELLED,
-      previousStatus: null,
-    };
-    this.recordChainEvent('duel_cancelled', { reason: 'skill-game-cancel' });
-    return;
-  }
-  if (this.state.duel.status !== DuelLifecycleStatus.CANCELLED) {
-    this.state.duel.status = DuelLifecycleStatus.CANCELLED;
-    this.recordChainEvent('duel_cancelled', { reason: 'skill-game-cancel' });
-    return;
-  }
-});
-
 Then(
   /^libera el escrow de vuelta a ambos jugadores \((\d+) (USDC|usdc) cada uno\)\s*$/,
   function (this: BDDWorld, amountStr: string, _unit: string) {
@@ -374,46 +319,6 @@ Then(
     }
   },
 );
-
-// ── Then: General event / notification assertions ────────────────
-
-Then(
-  /^emite on-chain event:\s*([^=]+) = "([^"]+)"\s*$/,
-  function (this: BDDWorld, variable: string, _value: string) {
-    this.recordChainEvent('duel_cancelled', { variable, value: _value });
-  },
-);
-
-Then(
-  /^emite on-chain event:\s*(\w+)\(([^,]+),\s*reason:\s*"([^"]+)"\)\s*$/,
-  function (this: BDDWorld, _eventName: string, recipient: string, reason: string) {
-    this.recordChainEvent(_eventName, { recipient, reason });
-  },
-);
-
-Then(
-  /^notifica \{ type:\s*"([^"]+)",\s*reason:\s*"([^"]+)" \} a ambos jugadores\s*$/,
-  function (this: BDDWorld, type: string, reason: string) {
-    if (this.hasWSNotification(`duel:${type}`)) {
-      // Notification already recorded — OK
-    } else {
-      this.recordWSNotification(`duel:${type}`, { reason });
-    }
-    this.recordChainEvent('notification_sent', {
-      type: `duel:${type}`,
-      reason,
-      recipients: ['player1', 'player2'],
-    });
-  },
-);
-
-Then(
-  /^el worker envía msg\.value = VRF\.gasPriceToFulfill \((\d+) gwei base fee\)\s*$/,
-  function (this: BDDWorld, gasGwei: string) {
-    this.recordChainEvent('vrf_gas_payment', { gasPriceGwei: gasGwei, action: 'msg_value_sent' });
-  },
-);
-
 Then(
   /^el worker entra en estado VRF_PENDING \(esperando callback\)\s*$/,
   function (this: BDDWorld) {
@@ -430,12 +335,5 @@ Then(
 
     this.state.vrf.pending = true;
     this.state.vrf.requestId = 'pending_vrf_request';
-  },
-);
-
-Then(
-  /^se registra \{ event:\s*"([^"]+)",\s*action:\s*"([^"]+)",\s*gasPrice:\s*"([^"]+)" \}\s*$/,
-  function (this: BDDWorld, event: string, action: string, gasPrice: string) {
-    this.recordChainEvent(event, { action, gasPrice });
   },
 );

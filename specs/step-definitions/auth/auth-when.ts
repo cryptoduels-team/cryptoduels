@@ -147,14 +147,6 @@ When(
     }
   },
 );
-
-/**
- * When a player tries to deposit Mainnet USDC on Ronin Vault.
- */
-When(/el jugador intenta depositar en Vault Ronin USDC del Mainnet$/, function (this: BDDWorld) {
-  // Attempt deposit with wrong chain USDC
-});
-
 /**
  * When a player deposits CCIP bridged USDC.
  */
@@ -232,17 +224,6 @@ When(
     this.state.messageExpired = true;
   },
 );
-
-/**
- * When a player sends an approval tx.
- */
-When(
-  /el jugador envía tx \{ to: VAULT_ADDRESS, data: approve\((\d+)n\) \}$/,
-  function (this: BDDWorld, amount: string) {
-    this.state.vaultAllowanceRequested = BigInt(amount);
-  },
-);
-
 /**
  * When a player asks to withdraw from the vault.
  * "el jugador intenta retirar 50 USDC del vault"
@@ -455,15 +436,6 @@ When(
     this.state.desiredDepositAmount = _amount;
   },
 );
-
-/**
- * When the UI queries allowance post deposit.
- * Matches: auth-deposit.feature "la UI consulta allowance(PLAYER_ADDRESS, VAULT_ADDRESS) post deposit"
- */
-When(/la UI consulta allowance\([^)]+\) post deposit$/, function (this: BDDWorld) {
-  this.state.allowanceQueried = true;
-});
-
 /**
  * When the satoshi calculation is performed.
  */

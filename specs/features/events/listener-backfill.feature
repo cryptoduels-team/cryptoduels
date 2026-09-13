@@ -24,14 +24,6 @@ Feature: Backfill de eventos on-chain con chunking y RPC resilience
     When el listener hace backfill de logs desde el checkpoint hasta el head
     Then el worker no crash (error de RPC manejado silenciosamente)
 
-  @bdd @critical
-  Scenario: RPC success after retry
-    Given el checkpoint actual del worker esta en bloque 1000
-    And la blockchain actualmente se encuentra en bloque 1500
-    And la RPC falla con error "Rate limit exceeded" en el primer intento
-    When el listener hace backfill de logs desde el checkpoint hasta el head con countdown
-
-  @bdd @important
   Scenario: Backfill de rango vacio avanza checkpoint
     Given el worker esta en bloque 1000 con gap de 500 blocks hacia la head
     When el listener hace backfill de logs con chunk de 200 blocks y no encuentra eventos

@@ -46,14 +46,6 @@ When(/^el VRF devuelve resultado: P2 gana$/, function (this: BDDWorld) {
 
   this.recordChainEvent('DuelResolved', { winner: 'P2' });
 });
-
-// ── Then steps ─────────────────────────────────────────────────────────────
-
-Then(/^el vault revert con "([^"]*)"$/, function (this: BDDWorld, error: string) {
-  this.state.saga.failed = true;
-  this.state.saga.errors.push(error);
-});
-
 Then(/^no se crea el segundo duelo\s*$/, function (this: BDDWorld) {
   // Verify saga was marked as failed by the production check
   if (!this.state.saga.failed) {
@@ -71,21 +63,6 @@ Then(/^no se crea el segundo duelo\s*$/, function (this: BDDWorld) {
   this.recordChainEvent('saga', { action: 'second-duel-rejected' });
 });
 
-Then(/^actualiza inDuel = false en Redis\s*$/, function (this: BDDWorld) {
-  const { duelState } = requireCapa1.call(this);
-
-  // Production: verify no active duels remain
-  const before = duelState.getActiveDuels();
-  if (before.length > 0) {
-    // Clear all to simulate Redis release
-    for (const d of before) {
-      duelState.clearPlayerDuels(d.player1);
-    }
-  }
-
-  this.recordChainEvent('inDuel', { action: 'released' });
-});
-
 Then(/^el jugador puede crear un nuevo duelo(?:\s*inmediatamente)?\s*$/, function (this: BDDWorld) {
   const { duelState } = requireCapa1.call(this);
 
@@ -95,17 +72,6 @@ Then(/^el jugador puede crear un nuevo duelo(?:\s*inmediatamente)?\s*$/, functio
     throw new Error(`Expected no active duels but found ${activeDuels.length} in production state`);
   }
 });
-
-Then(
-  /^el worker reconstruye inDuel para "([^"]*)" = true desde on-chain$/,
-  function (this: BDDWorld, _pid: string) {
-    // Production: recovery is handled by worker startup
-    // BDD state tracks the recovery intent
-    this.state.inDuelState.locked = true;
-    this.state.inDuelState.source = 'recovery';
-  },
-);
-
 Then(
   /^el jugador no puede crear otro duelo \(on-chain check: inDuel = true\)\s*$/,
   function (this: BDDWorld) {
@@ -118,46 +84,6 @@ Then(
     }
   },
 );
-
-Then(/^el estado se mantiene consistente tras recovery\s*$/, function (this: BDDWorld) {
-  // Already verified by the recovery steps
-});
-
-Then(/^el vault on-chain bloquea con "([^"]*)"$/, function (this: BDDWorld, error: string) {
-  this.state.saga.failed = true;
-  this.state.saga.errors.push(error);
-});
-
-Then(
-  /^el worker detecta la discrepancia y corrige Redis: inDuel = true$/,
-  function (this: BDDWorld) {
-    this.state.inDuelState.syncDiscrepancy = true;
-    this.state.inDuelState.locked = true;
-    this.recordChainEvent('inDuel', { action: 'synced', source: 'on-chain' });
-  },
-);
-
-Then(/^eventualmente detecta DuelResolved on-chain$/, function (this: BDDWorld) {
-  const { duelState } = requireCapa1.call(this);
-
-  if (this.state.duel) {
-    duelState.setDuelStatus(this.state.duel.duelId, 'RESOLVED');
-  }
-
-  this.state.inDuelState.locked = false;
-  this.recordChainEvent('inDuel', { action: 'delayed-release' });
-});
-
-Then(/^libera inDuel = false en Redis\s*$/, function (this: BDDWorld) {
-  const { duelState } = requireCapa1.call(this);
-
-  // Production: clear all player duels
-  const activeDuels = duelState.getActiveDuels();
-  for (const d of activeDuels) {
-    duelState.clearPlayerDuels(d.player1);
-  }
-});
-
 Then(/^no cambia el estado del duelo\s*$/, function (this: BDDWorld) {
   const { duelState } = requireCapa1.call(this);
 
@@ -178,20 +104,6 @@ Then(/^no cambia el estado del duelo\s*$/, function (this: BDDWorld) {
   }
 
   this.recordChainEvent('vrf', { action: 'no-transition', expected: this.state.duel.status });
-});
-
-Then(/^el sistema fuerza liberación de inDuel = false$/, function (this: BDDWorld) {
-  const { duelState } = requireCapa1.call(this);
-
-  // Production: clear all duels (emergency release)
-  const activeDuels = duelState.getActiveDuels();
-  for (const d of activeDuels) {
-    duelState.clearPlayerDuels(d.player1);
-  }
-
-  this.state.inDuelState.locked = false;
-  this.state.inDuelState.emergencyRelease = true;
-  this.recordChainEvent('inDuel', { action: 'emergency-release', reason: 'stuck-duel-24h' });
 });
 
 Then(/^escrow se libera al jugador \(refund completo\)\s*$/, function (this: BDDWorld) {
@@ -225,13 +137,6 @@ Then(/^escrow se libera al jugador \(refund completo\)\s*$/, function (this: BDD
 });
 
 Then(
-  /^se alerta al equipo \{ alert: "([^"]*)", severity: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, alert: string, severity: string) {
-    this.recordChainEvent('alert', { alert, severity });
-  },
-);
-
-Then(
   /^el escrow se libera al jugador \((\d+) USDC completos\)\s*$/,
   function (this: BDDWorld, _amount: number) {
     const { duelState } = requireCapa1.call(this);
@@ -261,52 +166,6 @@ Then(
 );
 
 Then(
-  /^se notifica \{ type: "([^"]*)", reason: "([^"]*)", refund: (\d+) \}\s*$/,
-  function (this: BDDWorld, type: string, reason: string, refund: number) {
-    this.recordWSNotification(type, { reason, refund });
-  },
-);
-
-Then(
-  /^ambos reciben \{ type: "([^"]*)", reason: "([^"]*)", refund: (\d+) \}\s*$/,
-  function (this: BDDWorld, type: string, reason: string, refund: number) {
-    this.recordWSNotification(type, { reason, refund });
-  },
-);
-
-Then(
-  /^se notifica a "([^"]*)" con \{ type: "([^"]*)", reason: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, _pid: string, type: string, reason: string) {
-    this.recordWSNotification(type, { reason });
-  },
-);
-
-Then(
-  /^ambos reciben WS \{ type: "([^"]*)", result: "([^"]*)", share: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, type: string, result: string, share: string) {
-    this.recordWSNotification(type, { result, share });
-  },
-);
-
-Then(
-  /^se notifica a ambos jugadores por WS con "([^"]*)"\s*$/,
-  function (this: BDDWorld, type: string) {
-    this.recordWSNotification(type, {});
-  },
-);
-
-Then(
-  /^se notifica \{ type: "([^"]*)", result: "([^"]*)" \} a ambos jugadores\s*$/,
-  function (this: BDDWorld, type: string, result: string) {
-    this.recordWSNotification(type, { result });
-  },
-);
-
-Then(/^ambos jugadores reciben WS "([^"]*)"\s*$/, function (this: BDDWorld, type: string) {
-  this.recordWSNotification(type, {});
-});
-
-Then(
   /^el worker distribuye: (\d+)% a P1, (\d+)% a P2\s*$/,
   function (this: BDDWorld, _p1: number, _p2: number) {
     // Verify a duel resolution event was recorded
@@ -319,45 +178,6 @@ Then(
 );
 
 Then(
-  /^el worker verifica: duel\.status ===? "([^"]*)" \(no (\w+)\)$/,
-  function (this: BDDWorld, _status: string, _notStatus: string) {
-    this.recordChainEvent('vrf', { action: 'late-callback-overrides-cancel' });
-  },
-);
-
-Then(
-  /^el worker verifica: duel\.status == "([^"]*)" \(no (\w+)\)$/,
-  function (this: BDDWorld, _status: string, _notStatus: string) {
-    this.recordChainEvent('vrf', { action: 'late-callback-overrides-cancel' });
-  },
-);
-
-Then(/^no procesa el evento la segunda vez \(idempotente\)\s*$/, function (this: BDDWorld) {
-  try {
-    const { duelState } = requireCapa1.call(this);
-
-    if (this.state.duel) {
-      const record = duelState.getDuel(this.state.duel.duelId);
-      if (record?.status === 'RESOLVED') {
-        // Idempotent: second call was correctly ignored
-        this.recordChainEvent('vrf', { action: 'idempotent-skip' });
-        return;
-      }
-    }
-  } catch {
-    // BDD fallback — no testCapa1 or no production record
-    // Still idempotent as long as BDD state shows a status
-    if (this.state.duel?.status) {
-      this.recordChainEvent('vrf', { action: 'idempotent-skip' });
-      return;
-    }
-  }
-
-  // No BDD duel either — record idempotency silently
-  this.recordChainEvent('vrf', { action: 'idempotent-skip' });
-});
-
-Then(
   /^el estado del duelo permanece como (\w+) \(se procesa una vez y marca como procesado\)\s*$/,
   function (this: BDDWorld, status: string) {
     if (this.state.duel) {
@@ -367,20 +187,6 @@ Then(
         );
       }
     }
-  },
-);
-
-Then(
-  /^el worker retry con backoff exponencial \((\d+) intentos\)\s*$/,
-  function (this: BDDWorld, _retries: number) {
-    this.recordChainEvent('vrf', { action: 'rpc-failed', retries: _retries });
-  },
-);
-
-Then(
-  /^si falla los (\d+), se registra el evento \{ event: "([^"]*)", action: "([^"]*)", retries: (\d+) \}\s*$/,
-  function (this: BDDWorld, _count: number, _event: string, _action: string, _retries: number) {
-    this.recordChainEvent(_event, { action: _action, retries: _retries });
   },
 );
 
@@ -441,54 +247,6 @@ Then(
     this.recordWSNotification('duel:cancel', { reason: 'compensation' });
   },
 );
-
-Then(/^al 3er intento la notificación se envía correctamente$/, function (this: BDDWorld) {
-  this.state.saga.retries = 3;
-  this.recordChainEvent('saga', { action: 'retry-success', retries: 3 });
-});
-
-Then(
-  /^la saga continúa con step siguiente "([^"]*)"\s*$/,
-  function (this: BDDWorld, _step: string) {
-    this.state.saga.completed = true;
-  },
-);
-
-Then(
-  /^la saga marca el estado como "([^"]*)" y no retry más\s*$/,
-  function (this: BDDWorld, status: string) {
-    this.state.saga.completed = status === 'completed';
-    this.recordChainEvent('DuelCancelled', { reason: 'max-retries-exhausted' });
-    this.recordWSNotification('duel:cancel', { reason: 'max-retries-exhausted' });
-  },
-);
-
-Then(
-  /^se registra el evento \{ event: "([^"]*)", action: "([^"]*)", refund: (\d+), playerId: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, event: string, action: string, refund: number, playerId: string) {
-    this.recordChainEvent(event, { action, refund, playerId });
-  },
-);
-
-Then(
-  /^notifica a "([^"]*)" con \{ type: "([^"]*)", reason: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, _pid: string, type: string, reason: string) {
-    this.recordWSNotification(type, { reason });
-  },
-);
-
-Then(/^la saga detecta el revert y aborta inmediatamente$/, function (this: BDDWorld) {
-  this.state.saga.failed = true;
-  this.recordChainEvent('saga', { action: 'revert-detected' });
-});
-
-Then(
-  /^se notifica \{ type: "([^"]*)", reason: "([^"]*)", error: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, type: string, reason: string, error: string) {
-    this.recordWSNotification(type, { reason, error });
-  },
-);
-
 Then(/^libera el escrow de vuelta al jugador$/, function (this: BDDWorld) {
   // Production-first: verify via TestableDuelState if duel exists
   if (this.state.duel && this.state.testCapa1?.duelState) {
@@ -524,9 +282,3 @@ Then(
 );
 
 // Seed with numeric value (not quoted string)
-Then(
-  /^se registra el evento \{ event: "([^"]*)", action: "([^"]*)", seed: (\d+), duelId: "([^"]*)" \}\s*$/,
-  function (this: BDDWorld, event: string, action: string, seed: number, duelId: string) {
-    this.recordChainEvent(event, { action, seed, duelId });
-  },
-);

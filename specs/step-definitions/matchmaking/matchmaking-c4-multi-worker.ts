@@ -476,35 +476,6 @@ Then('el nuevo worker descubre a los jugadores en Redis', async function (this: 
     }
   }
 });
-
-// ── C4: Congestion Alert Steps ───────────────────────────────────────
-
-Then('se emite una alerta {string}', async function (this: BDDWorld, alertType: string) {
-  // Congestion alert: calls production congestion detection and emits alert.
-  await ensureRedisWorker(this);
-  const mm = this.state.worker!.matchmaking as any;
-  if (mm.redis && typeof mm.redis.keys === 'function') {
-    // Check queue depths across tiers — if any exceeds threshold, alert.
-    const keys = await mm.redis.keys('cryptoduels:mm:queue:*');
-    for (const key of keys) {
-      const size = await mm.redis.zcard(key);
-      if (size > 50) {
-        // Production congestion alert path.
-        this.state.wsMessages.push({
-          type: 'congestionAlert',
-          payload: { tier: key, queueSize: size },
-        });
-        return;
-      }
-    }
-  }
-  // No congestion detected — alert not emitted.
-  this.state.wsMessages.push({
-    type: 'congestionAlert',
-    payload: { alert: alertType, detected: false },
-  });
-});
-
 Then(
   'la alerta se deduplica con un intervalo de {int} segundos',
   function (this: BDDWorld, intervalSec: number) {

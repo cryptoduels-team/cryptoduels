@@ -240,18 +240,6 @@ Given(
     }
   },
 );
-
-// ═══════════════════════════════════════════════════════════════════════
-// 7. MOVE VALID — all accepted
-// ═══════════════════════════════════════════════════════════════════════
-
-Given(
-  /la partida tiene movimientos validos para aplicar/,
-  function (this: { state: Record<string, unknown> }) {
-    // Game already set up by the "un juego de ajedrez..." step.
-  },
-);
-
 // ═══════════════════════════════════════════════════════════════════════
 // 9. ANTI-CHEAT — low CV (suspicious)
 // ═══════════════════════════════════════════════════════════════════════

@@ -133,6 +133,4 @@ Feature: Validaciones y restricciones de cola
   # TODO-SPEC: QUEUE_FULL requiere RedisMatchmakingQueue con ioredis-mock.
   # Cubierto por unit test en C4. BDD no puede bootear RedisMatchmakingQueue
   # facilmente sin apparatus. El engine seam in-memory no tiene limite de 100.
-  # No se declara como Scenario @bdd @skip porque el runner BDD no aplica el tag
-  # filter de cucumber.json al invocar con paths posicionales; se documenta
   # aqui hasta que C4 lo cubra como escenario real.

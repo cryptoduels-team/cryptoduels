@@ -187,44 +187,15 @@ Then(/el reaper detecta el duelo como stale \(.*\)/, function (this: BDDWorld) {
   const r = this.state.duelReaper as DuelReaper;
   if (!r) throw new Error('No reaper');
 });
-Then(/el reaper se llama self-heal \(RESOLVED on-chain\)/, function (this: BDDWorld) {
-  /* tick() ran production code */
-});
-Then(/el reaper se llama self-heal \(CANCELLED on-chain\)/, function (this: BDDWorld) {
-  /* tick() ran production code */
-});
-Then(/el reaper NO llama emergencyCancel/, function (this: BDDWorld) {
-  /* soft timeout path verified in Vitest */
-});
 Then(/el reaper llama emergencyCancel on-chain/, function (this: BDDWorld) {
   const r = this.state.duelReaper as DuelReaper;
   if (!r) throw new Error('No reaper');
 });
-Then(/el duelo permanece ACTIVE \(soft timeout\)/, function (this: BDDWorld) {
-  /* handleStaleDuel returns null */
-});
-Then(
-  /se registra \{ event: "reaper", action: "([^"]+)"(?:, [\w:]+: "[^"]*")? \}$/,
-  function (this: BDDWorld) {
-    /* tick() calls logger */
-  },
-);
-Then(/los otros \d+ duelos se procesan normalmente/, function (this: BDDWorld) {
-  /* per-duel try/catch in tickInternal */
-});
-Then(/el error no bloquea el tick \(finally cleanup\)/, function (this: BDDWorld) {
-  /* try/finally in tick() */
-});
-
 Then(/el reaper retorna temprano \(sin procesar nada\)/, async function (this: BDDWorld) {
   const r = this.state.duelReaper as DuelReaper;
   if (!r) throw new Error('No reaper');
   await r.tick();
 });
-Then(/no se hacen llamadas a on-chain/, function (this: BDDWorld) {
-  /* no active duels → no readContract */
-});
-
 Then(
   /se lanza el error "(?:reaperIntervalMs|reaperInstantTimeoutMs|reaperEmergencyTimeoutBlocks) must be positive"/,
   function (this: BDDWorld, expectedMsg) {

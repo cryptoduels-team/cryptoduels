@@ -104,11 +104,6 @@ Given(/un jugador con (\d+) USDC \(BigInt\)$/, function (this: BDDWorld, _amount
   this.state.player1 = { address: addr, tierId: 1, gameType: 0 };
   this.state._maxPrecisionDeposit = _amount;
 });
-
-Given(/un jugador ".*" con balance = \d[\d_]* USDC en Redis$/, function (this: BDDWorld) {
-  /* Redis concurrency test — state only */
-});
-
 /**
  * Deposit uses a slightly different pattern to avoid ambiguity with auth-withdraw:
  * the auth-deposit version does NOT end with $

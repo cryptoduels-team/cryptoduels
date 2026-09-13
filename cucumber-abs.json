@@ -1,7 +1,0 @@
-{
-  "strict": true,
-  "format": ["progress"],
-  "require": ["Y:/cryptoduels/specs/step-definitions/auth/_simple-step.mjs"],
-  "paths": ["Y:/cryptoduels/specs/features/authentication/_simple-test.feature"],
-  "timeout": 30000
-}

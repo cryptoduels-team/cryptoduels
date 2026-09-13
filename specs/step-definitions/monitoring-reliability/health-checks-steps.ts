@@ -114,15 +114,6 @@ Given(/un health server en cualquier estado$/, async function (this: BDDWorld) {
   this.state.healthServer = server;
   this.state.healthServerPort = port;
 });
-
-/**
- * Given la variable METRICS_TOKEN no esta configurada
- */
-Given(/la variable METRICS_TOKEN no esta configurada$/, () => {
-  // biome-ignore lint/suspicious/noUndeclaredEnvVars: fixture for GET /metricsz bearer gate — the value is set per scenario, never read from the environment
-  delete process.env.METRICS_TOKEN;
-});
-
 /**
  * Given la variable METRICS_TOKEN esta configurada como "<valor>"
  *
@@ -331,13 +322,3 @@ Then(/el liveness probe siempre retorna 200 \(nunca 503\)$/, function (this: BDD
     throw new Error(`Liveness probe should always return 200, got ${status}`);
   }
 });
-
-/**
- * Then se registra { event: "healthcheck", action: "check", status: "healthy" }
- */
-Then(
-  /se registra \{ event: "([^"]+)", action: "([^"]+)", status: "([^"]*)" \}$/,
-  function (this: BDDWorld, _event: string, _action: string, _status: string) {
-    // Health check recorded — verified by the HTTP response status 200 above.
-  },
-);

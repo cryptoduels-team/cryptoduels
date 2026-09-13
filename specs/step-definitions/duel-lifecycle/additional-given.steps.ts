@@ -167,11 +167,6 @@ Given(/^el VRF seed fue consumido on-chain$/, function (this: BDDWorld) {
 Given(/^un duelo Pong activo ENTRE P1 Y P2$/, function (this: BDDWorld) {
   ensureDuel.call(this, DuelLifecycleStatus.ACTIVE);
 });
-
-Given(/^el VRF callback aún NO fue procesado$/, function (this: BDDWorld) {
-  // Already production: status is ACTIVE, VRF not yet resolved
-});
-
 Given(
   /^el jugador "([^"]*)" tiene (\d+)\+ cancelaciones por timeout$/,
   function (this: BDDWorld, _pid: string, _count: number) {

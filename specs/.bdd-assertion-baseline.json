@@ -1,0 +1,6 @@
+{
+  "version": 3,
+  "note": "Frozen vacuous steps. Keys are file::pattern. This list may only shrink.",
+  "thenSteps": [],
+  "noop": []
+}

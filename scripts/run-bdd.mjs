@@ -242,9 +242,6 @@ async function main() {
     // Tags filter (matches cucumber.json but passed explicitly for reliability)
     '--tags',
     '(@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt or @auth-siwe or @auth-deposit or @auth-withdraw or @chess or @game-resolution) and not @skip',
-    // Non-strict: undefined/ambiguous steps are warnings, not errors
-    // (pre-existing undefined steps in other feature files cause false failures)
-    '--no-strict',
     // Format config
     '--format',
     'progress',
@@ -294,23 +291,32 @@ async function main() {
       // The Cucumber JSON report is always a top-level array of feature objects.
       // Each feature has an `elements` array of scenario objects.
       // Each scenario has a `steps` array with result.status.
-      const stats = { passed: 0, failed: 0 };
+      const stats = { passed: 0, failed: 0, unverified: 0 };
       if (Array.isArray(raw)) {
         for (const feat of raw) {
           for (const sc of feat?.elements ?? []) {
             // Scenario-level: use result.status on the scenario itself
             if (sc?.result?.status === 'passed') stats.passed++;
             if (sc?.result?.status === 'failed') stats.failed++;
+            if (['undefined', 'pending', 'ambiguous'].includes(sc?.result?.status))
+              stats.unverified++;
             // Also count individual steps for thoroughness
             for (const st of sc?.steps ?? []) {
               if (st.result?.status === 'passed') stats.passed++;
               if (st.result?.status === 'failed') stats.failed++;
+              if (['undefined', 'pending', 'ambiguous'].includes(st.result?.status))
+                stats.unverified++;
             }
           }
         }
       }
       const total = stats.passed + stats.failed;
-      if (total > 0 && stats.failed === 0) {
+      if (stats.unverified > 0) {
+        console.error(
+          `Report has ${stats.unverified} undefined/pending steps - exiting with failure.`,
+        );
+        process.exit(1);
+      } else if (total > 0 && stats.failed === 0) {
         console.error(`All ${stats.passed} tests passed — exiting successfully.`);
         process.exit(0);
       } else if (stats.failed > 0) {

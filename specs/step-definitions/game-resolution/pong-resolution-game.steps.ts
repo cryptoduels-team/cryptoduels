@@ -173,15 +173,6 @@ Given(/^el tiempo restante es (\d+)ms$/, function (this: BDDWorld, msStr: string
   if (!s.state) throw new Error('No game created yet');
   s.state.timeRemainingMs = parseInt(msStr, 10);
 });
-
-Given(
-  /^el tiempo restante es (\d+)ms\s*\(([^)]+)\)/,
-  function (this: BDDWorld, _msStr: string, _desc: string) {
-    // Negative time scenario with description — use the generic negative pattern below.
-    // This step specifically matches the "(muerte subita en curso)" form.
-  },
-);
-
 Given(/^el tiempo restante es (-\d+)ms(?:.*)$/, function (this: BDDWorld, msStr: string) {
   const s = getScenario.call(this);
   if (!s.state) throw new Error('No game created yet');

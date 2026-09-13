@@ -12,7 +12,6 @@ Feature: Health checks del sistema
     When se hace una peticion GET /healthz
     Then el servidor responde 200 OK
     And el response body es { status: "ok", state: "ready" }
-    And se registra { event: "healthcheck", action: "check", status: "healthy" }
 
   @bdd
 Scenario: Health check liveness /healthz retorna 200 incluso en draining
@@ -53,7 +52,6 @@ Scenario: Health check readiness /readyz retorna 503 cuando starting
   @bdd
   Scenario: Health check metrics /metricsz retorna 404 sin METRICS_TOKEN configurado
     Given un health server en cualquier estado
-    And la variable METRICS_TOKEN no esta configurada
     When se hace una peticion GET /metricsz
     Then el servidor responde 404
     And el response body es { error: "Not found" }

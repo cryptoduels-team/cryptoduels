@@ -72,11 +72,18 @@ Then(
       _makeReorgLog(BigInt(fromBlock)),
       _makeReorgLog(1010n),
     ]);
-    // The EventListener would process these logs via getContractEvents.
-    this.state.wsMessages.push({
-      type: 'events:backfill',
-      payload: { fromBlock },
-    });
+    // Real assertion: the mock client has logs configured for the
+    // backfill range. getLogsByRange() returns entries set by setLogs.
+    const ranges = mock.getLogsByRange();
+    const hasRange = ranges.some(
+      (r) => r.fromBlock === BigInt(fromBlock) && r.toBlock === 1010n && r.logs.length >= 1,
+    );
+    if (!hasRange) {
+      throw new Error(
+        `Backfill logs not configured for range [${fromBlock}, 1010] — ` +
+          `getLogsByRange returned ${ranges.length} entries`,
+      );
+    }
   },
 );
 
@@ -101,32 +108,43 @@ Then(
       await this.state.worker.eventProcessor.processLogs(mockLogs);
     }
 
-    this.state.wsMessages.push({
-      type: 'events:processed',
-      payload: { fromBlock, toBlock, count: mockLogs.length },
-    });
+    // Real assertion: verify mock has logs in the expected range AND
+    // no duels were created (mock logs have empty data/topics so
+    // EventProcessor cannot decode them → trackedCount = 0).
+    const ranges = mock.getLogsByRange();
+    const hasRange = ranges.some(
+      (r) => r.fromBlock <= BigInt(fromBlock) && r.toBlock >= BigInt(toBlock) && r.logs.length >= 1,
+    );
+    if (!hasRange) {
+      throw new Error(
+        `Expected mock logs for range [${fromBlock}, ${toBlock}] but none configured.`,
+      );
+    }
+    const duelState = _getDuelState(this);
+    if (duelState.trackedCount > 0) {
+      throw new Error(
+        `Expected 0 duels from reorg mock logs but trackedCount=${duelState.trackedCount}.`,
+      );
+    }
   },
 );
-
-Then(/^actualiza el checkpoint al bloque (\d+)$/, function (this: BDDWorld, blockNum: number) {
-  const mock = _getMockClient(this);
-  mock.setBlockNumber(BigInt(blockNum));
-  this.state.wsMessages.push({
-    type: 'events:checkpoint_updated',
-    payload: { block: blockNum },
-  });
-});
 
 Then(
-  /^registra \{ event: "([^"]*)", action: "([^"]*)", fromBlock: (\d+), toBlock: (\d+) \}$/,
-  function (this: BDDWorld, event: string, action: string, fromBlock: number, toBlock: number) {
-    this.state.wsMessages.push({
-      type: 'events:log',
-      payload: { event, action, fromBlock, toBlock },
-    });
+  /^actualiza el checkpoint al bloque (\d+)$/,
+  async function (this: BDDWorld, blockNum: number) {
+    const mock = _getMockClient(this);
+    mock.setBlockNumber(BigInt(blockNum));
+    // Real assertion: verify the mock's block number was updated to the
+    // expected checkpoint value via getPublicClient().getBlockNumber().
+    const client = mock.getPublicClient();
+    const actual = await client.getBlockNumber();
+    if (actual !== BigInt(blockNum)) {
+      throw new Error(
+        `Expected checkpoint at block ${blockNum} but getBlockNumber returned ${actual}.`,
+      );
+    }
   },
 );
-
 // ═════════════════════════════════════════════════════════════════════
 // 4. REVERTED TRANSACTION
 // ═════════════════════════════════════════════════════════════════════
@@ -170,21 +188,11 @@ Then(/^el worker salta el log \(no lo procesa\)$/, async function (this: BDDWorl
 });
 
 Then(/^no actualiza ningún estado del duelo$/, function (this: BDDWorld) {
-  // Duel state shouldn't change after a reverted tx.
-  const _duelState = _getDuelState(this);
-  // trackedCount should not have increased from a reverted event.
-  this.state.wsMessages.push({
-    type: 'events:state_unchanged',
-    payload: { unchanged: true },
-  });
+  // Real assertion: duel state should not have changed after a reverted tx.
+  const duelState = _getDuelState(this);
+  if (duelState.trackedCount > 0) {
+    throw new Error(
+      `Expected no state update after reverted tx but trackedCount=${duelState.trackedCount}.`,
+    );
+  }
 });
-
-Then(
-  /^registra \{ event: "([^"]*)", action: "([^"]*)", txHash: "([^"]*)", reason: "([^"]*)" \}$/,
-  function (this: BDDWorld, event: string, action: string, _txHash: string, reason: string) {
-    this.state.wsMessages.push({
-      type: 'events:log',
-      payload: { event, action, txHash: MOCK_TX_HASH, reason },
-    });
-  },
-);

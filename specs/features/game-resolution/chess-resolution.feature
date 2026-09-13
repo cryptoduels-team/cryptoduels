@@ -57,7 +57,6 @@ Feature: Resolucion de duelos de ajedrez
   @bdd @game-resolution @chess
   Scenario: Chess — jugada valida (movimiento aceptado, tablero actualizado)
     Given un juego de ajedrez esta activo entre P1 (blancas) y P2 (negras)
-    And la partida tiene movimientos validos para aplicar
     When se aplican las jugadas: e2e4,e7e5,g1f3,b8c6
     Then la jugada es aceptada y el tablero se actualiza
     And el juego continua activo
@@ -105,7 +104,6 @@ Feature: Resolucion de duelos de ajedrez
     Given un duelo Chess activo entre P1 (blancas) y P2 (negras)
     And P1 envía draw_offer
     When P2 acepta el draw_offer (draw_accept)
-    Then el resultado es "draw" por draw_agreement
     And ambos reciben refund del prize pool (sin fee)
 
   # ── NEW: Engine detection — @critical ─────────────────────────────────
@@ -148,7 +146,6 @@ Feature: Resolucion de duelos de ajedrez
   @bdd @game-resolution @chess
   Scenario: Chess post-game analysis (engine match check)
     Given un duelo Chess ya resuelto (P1 ganó por checkmate)
-    When el worker ejecuta post-game review con engine analysis de cada movimiento
     And detecta que P1 jugo correctamente 70% de los movimientos
     Then se registra { event: "anti-cheat", action: "post-game-review", playerId: "postgame", engineMatch: "70%" }
     And si engineMatch > 90% → se marca como "post-game engine suspect" para revision manual
@@ -184,7 +181,6 @@ Feature: Resolucion de duelos de ajedrez
     And la partida tiene 10 jugadas jugadas
     And P1 envia draw_offer
     When P2 acepta el draw_offer (draw_accept)
-    Then el resultado es "draw" por draw_agreement
     And sessionManager envia mensaje WS "duel-resolved" a P1 { type: "chess", result: "draw", method: "draw_agreement" }
     And sessionManager envia mensaje WS "duel-resolved" a P2 { type: "chess", result: "draw", method: "draw_agreement" }
 
@@ -209,7 +205,6 @@ Feature: Resolucion de duelos de ajedrez
     When P1 se rinde primero
     And P2 se rinde segundos (despues de P1)
     Then la partida termina con victoria para P2 por resign
-    And el segundo resign se ignora (solo cuenta el primero)
     And sessionManager envia mensaje WS "duel-resolved" a P1 { type: "chess", result: "lost", method: "resign" }
     And sessionManager envia mensaje WS "duel-resolved" a P2 { type: "chess", winner: "P2", method: "resign" }
 
