@@ -146,7 +146,7 @@ Then(
       // prevent log processing).
       if (listener.getLogsCallCount < Number(expectedAttempts)) {
         throw new Error(
-          '`Expected at least ${expectedAttempts} RPC error attempts, but only ${listener.getLogsCallCount} occurred.`',
+          `Expected at least ${expectedAttempts} RPC error attempts, but only ${listener.getLogsCallCount} occurred.`,
         );
       }
     } else {
@@ -176,7 +176,7 @@ Then(
     // Verification: if checkpoint advanced, at least one call succeeded.
     if (listener.checkpoint <= 0n && failures > 0) {
       throw new Error(
-        '`Expected ${failures} failures but checkpoint at 0 — no calls may have succeeded.`',
+        `Expected ${failures} failures but checkpoint at 0 — no calls may have succeeded.`,
       );
     }
     // If countdown was used, the first call failed and subsequent calls succeeded.

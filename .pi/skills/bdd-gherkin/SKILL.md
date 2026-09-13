@@ -247,6 +247,27 @@ Un `Then` cuyo cuerpo de una línea llama a un helper local **no es vacío**: la
 
 **Implementar** cuando existe una autoridad: el contrato (`GameResolver.sol`, `CryptoDuelsVault.sol`), una función pura exportada, `vault.getBalance`, `sessionManager`, un mensaje WS **emitido por producción**. **Borrar** cuando el claim es de render/UI (imposible headless), cuando la definición no la referencia ningún feature (así sobrevivió años un `Then` de notificación WS que nunca corrió), o cuando repite el título del escenario. Nunca inventar el valor esperado: es el defecto que este gate existe para eliminar.
 
+### El verde no es la pregunta: ¿de dónde viene el valor comparado?
+
+Que un `Then` compare algo **no** significa que compare algo que produjo el sistema. Medido en este repo sobre los 456 `Then`: **15%** lee producción (`worker.`, `testCapa1`, `sessionManager`), **47%** lee solo campos del world que escribió un paso anterior (`this.state.saga`, `this.state.duel`…), **38%** no lee el world (función pura o literal). Esa métrica es un **olor, no un veredicto**: el `When` suele llenar el world con valores que sí vienen de producción.
+
+### El estándar ejecutable: un mutante de producción debe matar el escenario
+
+```bash
+node scripts/bdd-mutation-probe.mjs --source apps/worker/src/auth/nonce.ts \
+  --find 'this.redis.getdel(' --replace 'this.redis.get(' --label 'NonceManager.consume'
+```
+
+Rompe una regla del **código de producción** que el escenario dice probar y exige que el suite caiga; restaura el archivo byte a byte. `MUTANTE ELIMINADO` = el escenario está conectado; `MUTANTE SOBREVIVIO` = su verde no proviene de ese código, sea cual sea su color. Es la única respuesta honesta a «¿se cumple el escenario?»: **un escenario no está verificado hasta que un mutante lo mata.** Comprobado en 5 módulos (`NonceManager`, `SiweVerifier`, `DuelStateManager`, `EventDedup`, `MatchmakingQueue`): los 5 mutantes murieron.
+
+### Doble ≠ contrato
+
+Los escenarios de fondos afirman contra `TestableVault`, un doble que vive en `apps/worker/src/testable-vault.ts`, **no** contra `CryptoDuelsVault.sol`. Un verde ahí dice «el doble se comporta», no «el contrato paga». La verificación on-chain es de Foundry/Hardhat (`forge test`, invariantes); no confundir cobertura de BDD con cobertura del contrato.
+
+### La producción no está exigida en ningún escenario
+
+Ninguna de las 43 features usa `@capa1` (0 de 352 escenarios). `testCapa1` lo asigna `specs/support/hooks.ts`, así que existe — pero si faltara, 3 ramas degradan en silencio (`if (!this.state.testCapa1) { record...; return; }`, y una registra en vez de fallar). Un `Then` que puede pasar sin tocar producción debería declararlo o fallar.
+
 ## Anti-Patrones
 
 | Anti-patrón | Por qué | Correcto |

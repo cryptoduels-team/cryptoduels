@@ -43,7 +43,8 @@
     "test:dry:diff": "node scripts/dry-diff.mjs",
     "postinstall": "node scripts/hooks/install-hooks.mjs",
     "validate:skills": "node scripts/skills/validate-skills.mjs",
-    "test:skills": "node --test scripts/skills/validate-skills.test.mjs .pi/skills/learn/tests/learn-migration.test.mjs"
+    "test:skills": "node --test scripts/skills/validate-skills.test.mjs .pi/skills/learn/tests/learn-migration.test.mjs",
+    "test:bdd:mutation": "node scripts/bdd-mutation-probe.mjs"
   },
   "simple-git-hooks": {
     "pre-commit": "bash scripts/hooks/pre-commit.sh",
