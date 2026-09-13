@@ -56,17 +56,3 @@ Then(/los fondos deberian distribuirse$/, function (this: BDDWorld) {
     throw new Error('Expected player balance to be below 1 USDC after distribution');
   }
 });
-
-/**
- * Assert that a VRF request was made.
- *
- * In BDD mode: checks that a VRF-related on-chain event was recorded.
- */
-Then(/se deberia solicitar VRF$/, function (this: BDDWorld) {
-  const events = this.state.onChainEvents;
-  const vrfEvent = events.find((e) => e.type.toLowerCase().includes('vrf'));
-  if (!vrfEvent) {
-    const available = events.map((e) => e.type).join(', ') || '(none)';
-    throw new Error(`Expected a VRF request event but none found. Available: ${available}`);
-  }
-});

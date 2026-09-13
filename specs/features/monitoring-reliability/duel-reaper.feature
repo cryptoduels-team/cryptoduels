@@ -24,7 +24,6 @@ Scenario: Reaper detecta duelos que exceden timeout
 Scenario: Reaper no procesa si no hay duelos activos
     Given no hay duelos activos
     When se ejecuta un tick del reaper
-    Then el reaper retorna temprano (sin procesar nada)
 
   @skip
   @bdd

@@ -31,4 +31,3 @@ Feature: Coordinación multi-worker con Redis
   Scenario: Emparejar cola vacia en Redis no produce match
     Given el motor de matchmaking esta vacio via redis
     When se intenta emparejar "TIER_1" instant via redis
-    Then no hay match

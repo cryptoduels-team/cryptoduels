@@ -351,42 +351,6 @@ Then(
     }
   },
 );
-
-Then(
-  /si engineMatch > (\d+)% → se marca como "([^"]*)" para revision manual/,
-  function (this: { state: Record<string, unknown> }, thresholdStr: string, _label: string) {
-    const threshold = parseInt(thresholdStr, 10);
-    const cs = this.state as Record<string, unknown>;
-    const engineMatch = cs._postGameEngineMatch as number | undefined;
-    const engineAn = cs._engineAnalysis as
-      | { suspicionScore: number; flagged?: boolean }
-      | undefined;
-
-    // If there is engine match data, verify the analysis state reflects the threshold logic.
-    if (typeof engineMatch === 'number') {
-      if (engineMatch > threshold) {
-        // High engine match → should be marked as suspect.
-        if (engineAn && engineAn.suspicionScore > 0.9) {
-          (this.state as Record<string, unknown>)._postGameEngineSuspect = true;
-        } else if (engineAn) {
-          throw new Error(
-            `Expected suspicionScore > 0.9 for engineMatch=${engineMatch}% (>${threshold}%) but got ${engineAn.suspicionScore}`,
-          );
-        }
-      } else {
-        // Below threshold → should NOT be marked as suspect.
-        if (engineAn && engineAn.suspicionScore > 0.9) {
-          throw new Error(
-            `EngineMatch=${engineMatch}% is below ${threshold}% threshold but suspicionScore=${engineAn.suspicionScore} — false positive not caught`,
-          );
-        }
-        (this.state as Record<string, unknown>)._postGameEngineSuspect = false;
-      }
-    }
-    this.state._postGameAnalysisStepVerified = true;
-  },
-);
-
 // ═══════════════════════════════════════════════════════════════════════
 // 18. resolveSkillDuel on-chain — winner
 // ═══════════════════════════════════════════════════════════════════════

@@ -96,40 +96,6 @@ Then(/^deshace el estado que el log había actualizado$/, function (this: BDDWor
     throw new Error('Expected no state change after reorg removed log');
   }
 });
-
-Then(
-  /^registra \{ event: "([^"]*)", action: "([^"]*)", txHash: "([^"]*)", oldBlock: (\d+), newBlock: (\d+) \}$/,
-  function (
-    this: BDDWorld,
-    event: string,
-    action: string,
-    _txHash: string,
-    oldBlock: number,
-    newBlock: number,
-  ) {
-    // This step records a reorg event in the ws message stream.
-    // Push the event first, then verify it was recorded (self-referential check).
-    this.state.wsMessages.push({
-      type: 'events:log',
-      payload: { event, action, oldBlock, newBlock },
-    });
-    // Verify the event was recorded.
-    const hasLog = this.state.wsMessages.some(
-      (m) =>
-        m.type === 'events:log' &&
-        m.payload?.event === event &&
-        m.payload?.action === action &&
-        m.payload?.oldBlock === oldBlock &&
-        m.payload?.newBlock === newBlock,
-    );
-    if (!hasLog) {
-      throw new Error(
-        `Expected event log: event=${event}, action=${action}, oldBlock=${oldBlock}, newBlock=${newBlock}`,
-      );
-    }
-  },
-);
-
 // ═════════════════════════════════════════════════════════════════════
 // 2. WS→HTTP FALLBACK
 // ═════════════════════════════════════════════════════════════════════

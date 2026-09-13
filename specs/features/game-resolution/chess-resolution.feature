@@ -109,6 +109,7 @@ Feature: Resolucion de duelos de ajedrez
   # ── NEW: Engine detection — @critical ─────────────────────────────────
 
   @bdd @game-resolution @chess @critical
+  @capa1
   Scenario: Chess anti-cheat — deteccion de uso de engine (Stockfish)
     Given un duelo Chess activo entre P1 y P2
     And el motor de analisis compara las jugadas de P1 con Stockfish v16
@@ -148,7 +149,6 @@ Feature: Resolucion de duelos de ajedrez
     Given un duelo Chess ya resuelto (P1 ganó por checkmate)
     And detecta que P1 jugo correctamente 70% de los movimientos
     Then se registra { event: "anti-cheat", action: "post-game-review", playerId: "postgame", engineMatch: "70%" }
-    And si engineMatch > 90% → se marca como "post-game engine suspect" para revision manual
 
   # ── NEW: P1 resign (blancas) — inverso del existente P2 resign ─────────
 

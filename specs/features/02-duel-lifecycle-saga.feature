@@ -6,6 +6,7 @@ Feature: Saga de creación de duelos
 
   @critical
   @bdd
+  @capa1
   Scenario: Saga de creación exitosa completa
     Given un jugador "player-42" con saldo = 20000000
     And el jugador selecciona gameType = 4 y tier = 1
@@ -17,6 +18,7 @@ Feature: Saga de creación de duelos
 
   @critical
   @bdd
+  @capa1
   Scenario: Saga cancelada porque opponent se desconectó
     Given un jugador "player-42" invocó createDuel()
     And el matchmaking encontró "player-99" como opponent
@@ -27,6 +29,7 @@ Feature: Saga de creación de duelos
     And emite DuelCancelled on-chain
 
   @bdd
+  @capa1
   Scenario: Saga cancelada por timeout de matchmaking (30s sin opponent)
     Given un jugador "player-42" invocó createDuel()
     And no hay opponent disponible en TIER_1
@@ -36,6 +39,7 @@ Feature: Saga de creación de duelos
     And emite DuelCancelled on-chain
 
   @bdd
+  @capa1
   Scenario: Saga falla porque vault no tiene saldo suficiente
     Given un jugador "player-42" invocó createDuel() con fee 2000000
     And el vault tiene saldo insuficiente para payout
@@ -43,6 +47,7 @@ Feature: Saga de creación de duelos
     Then la saga aborta con error "VAULT_INSUFFICIENT_LIQUIDITY"
 
   @bdd
+  @capa1
   Scenario: Saga cancelada porque tx createDuel revertió on-chain
     Given un jugador "player-42" con saldo = 20000000
     When el jugador invoca createDuel() pero la tx revert con "InsufficientBalance"
@@ -50,12 +55,14 @@ Feature: Saga de creación de duelos
 
   @critical
   @bdd
+  @capa1
   Scenario: Intento de crear 2 duelos simultáneos (inDuel lock)
     Given un jugador "player-42" con inDuel = true
     When el jugador intenta crear un segundo duelo
     And no se crea el segundo duelo
 
   @bdd
+  @capa1
   Scenario: Saga compensa correctamente en step 3 de 4
     Given la saga ejecutó: approve, escrow, notify-match fallido (WS error)
     When la saga detecta fallo en step "notify-match"
@@ -63,11 +70,13 @@ Feature: Saga de creación de duelos
     And emite DuelCancelled(on-chain) con reason "step3-failed"
 
   @bdd
+  @capa1
   Scenario: Saga retry automático en step de notificación WS fallida
     Given la saga falló en step "notify-match" por timeout de WS (1er intento)
     When la saga retry con backoff exponencial (1s, 2s, 4s)
 
   @bdd
+  @capa1
   Scenario: Saga fallida después de 3 retries agotados
     Given la saga falló 3 veces en step "notify-match" (WS no disponible)
     When el 4er intento también falla (max retries = 3)

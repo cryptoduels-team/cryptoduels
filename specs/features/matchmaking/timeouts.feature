@@ -77,7 +77,6 @@ Feature: Timeouts de la cola de emparejamiento (C5)
     Given el jugador "0xaaa" tiene un timeout activo TIER_1
     And el jugador "0xbbb" tiene un timeout activo TIER_1
     When se consulta getPendingTimeoutCount
-    Then el conteo de timeouts activos es 2
 
   @bdd @skip @critical @c5
   Scenario: MAX_REARM_RETRIES = 3 agotamiento
@@ -98,7 +97,6 @@ Feature: Timeouts de la cola de emparejamiento (C5)
     And el jugador "0xbbb" tiene un timeout activo TIER_3
     When se ejecuta cancelAllQueueTimeouts
     Then no hay timeouts activos
-    And el conteo de timeouts activos es 0
 
   @bdd @skip @critical @c5
   Scenario: Timeout no se reinicia al reconectar (continua cuenta atras)

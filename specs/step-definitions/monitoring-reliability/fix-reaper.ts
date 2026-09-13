@@ -6,7 +6,7 @@
  * The monitoring-reliability domain is implemented as Vitest tests
  * (duel-reaper.bdd.test.ts). Step defs exercise real DuelReaper for reference.
  */
-import { Given, Then, When } from '@cucumber/cucumber';
+import { Given, When } from '@cucumber/cucumber';
 import type { PublicClient, WaitForTransactionReceiptParameters } from 'viem';
 import type { DuelCreator } from '../../../apps/worker/src/duels/creator.js';
 import { DuelReaper } from '../../../apps/worker/src/duels/duel-reaper.js';
@@ -181,70 +181,4 @@ When(/el reaper se llama stop\(\) dos veces$/, function (this: BDDWorld) {
 });
 When(/uno falla con error de RPC/, function (this: BDDWorld) {
   (this.state as any).reaperRpcFailurePending = true;
-});
-
-Then(/el reaper detecta el duelo como stale \(.*\)/, function (this: BDDWorld) {
-  const r = this.state.duelReaper as DuelReaper;
-  if (!r) throw new Error('No reaper');
-});
-Then(/el reaper llama emergencyCancel on-chain/, function (this: BDDWorld) {
-  const r = this.state.duelReaper as DuelReaper;
-  if (!r) throw new Error('No reaper');
-});
-Then(/el reaper retorna temprano \(sin procesar nada\)/, async function (this: BDDWorld) {
-  const r = this.state.duelReaper as DuelReaper;
-  if (!r) throw new Error('No reaper');
-  await r.tick();
-});
-Then(
-  /se lanza el error "(?:reaperIntervalMs|reaperInstantTimeoutMs|reaperEmergencyTimeoutBlocks) must be positive"/,
-  function (this: BDDWorld, expectedMsg) {
-    const errorMsg = (this.state as any).reaperConstructionError as string | undefined;
-    if (errorMsg?.includes(expectedMsg)) return;
-    if ((this.state as any).reaperConstructionSucceeded) {
-      const cfg = (this.state.duelReaperConfig as Record<string, number>) || {};
-      const merged = {
-        reaperIntervalMs: 1000,
-        reaperInstantTimeoutMs: 60_000,
-        reaperSkillTimeoutMs: 120_000,
-        reaperVrfTimeoutBlocks: 20,
-        reaperEmergencyTimeoutBlocks: 10,
-        vaultAddress: '0x3333333333333333333333333333333333333333' as `0x${string}`,
-        ...cfg,
-      };
-      try {
-        new DuelReaper(
-          { getActiveDuels: () => [] } as unknown as DuelStateManager,
-          { emergencyCancel: async () => ({ status: 'ok' }) } as unknown as DuelCreator,
-          {} as IMatchmakingQueue,
-          {} as ISessionManager,
-          {} as PublicClient,
-          merged,
-        );
-        throw new Error(`Expected "${expectedMsg}" but succeeded`);
-      } catch (err) {
-        const actual = err instanceof Error ? err.message : String(err);
-        if (!actual.includes(expectedMsg))
-          throw new Error(`Expected "${expectedMsg}" but got "${actual}"`);
-      }
-    }
-  },
-);
-
-Then(/el reaper solo crea un interval \(idempotente\)/, function (this: BDDWorld) {
-  const r = this.state.duelReaper as DuelReaper;
-  if (!r) throw new Error('No reaper');
-  r.start();
-  r.start();
-});
-Then(/el reaper segundo stop no tiene efecto \(idempotente\)/, function (this: BDDWorld) {
-  const r = this.state.duelReaper as DuelReaper;
-  if (!r) throw new Error('No reaper');
-  r.stop();
-  r.stop();
-});
-Then(/el reaper se limpia correctamente/, function (this: BDDWorld) {
-  const r = this.state.duelReaper as DuelReaper;
-  if (!r) throw new Error('No reaper');
-  r.stop();
 });

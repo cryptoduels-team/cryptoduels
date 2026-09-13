@@ -55,6 +55,11 @@ jobs:
       - name: BDD assertion gate
         run: node scripts/check-bdd-assertions.mjs
 
+      - name: BDD origin gate
+        # an asserting Then whose compared value has no production writer is a closed
+        # loop with the test itself; zero tolerated
+        run: node scripts/bdd-origin-report.mjs --fail-on-orphan
+
       - name: Core BDD
         run: |
           mkdir -p reports
@@ -68,7 +73,11 @@ jobs:
           done
 
       - name: LCOV coverage
-        run: node scripts/run-bdd.mjs --lcov || true
+        run: node scripts/bdd-lcov.mjs
+
+      - name: Production-dependency tags
+        # every scenario that executes a step requiring testCapa1 must declare @capa1
+        run: node scripts/bdd-capa1-tags.mjs
 
       - name: Upload HTML report
         if: always()
