@@ -1,0 +1,54 @@
+{
+  "note": "Every entry is a mutation that was proved to be caught by the BDD suite. Replaying it answers 'is this scenario family still connected to production code?'. A surviving mutation means the family lost that connection. Run with: node scripts/bdd-mutation-suite.mjs",
+  "verified": "2026-09-13",
+  "mutations": [
+    {
+      "label": "auth: el nonce se consume una sola vez",
+      "source": "apps/worker/src/auth/nonce.ts",
+      "find": "this.redis.getdel(",
+      "replace": "this.redis.get("
+    },
+    {
+      "label": "auth: mapeo de chainId de SIWE",
+      "source": "apps/worker/src/auth/siwe.ts",
+      "find": "chainId === 202601",
+      "replace": "chainId === 202602"
+    },
+    {
+      "label": "duel-lifecycle: guarda de cancelacion del estado del duelo",
+      "source": "apps/worker/src/duels/state.ts",
+      "find": "duel.status === WorkerDuelStatus.CANCELLED",
+      "replace": "duel.status === WorkerDuelStatus.RESOLVED"
+    },
+    {
+      "label": "duel-lifecycle: deteccion de duelos rancios del reaper",
+      "source": "apps/worker/src/duels/duel-reaper.ts",
+      "find": "return now - d.createdAt >= timeout;",
+      "replace": "return now - d.createdAt >= timeout * 2;"
+    },
+    {
+      "label": "events: deduplicacion de eventos on-chain",
+      "source": "apps/worker/src/events/event-dedup.ts",
+      "find": "if (this.keys.includes(key)) return false;",
+      "replace": "if (this.keys.includes(key)) return true;"
+    },
+    {
+      "label": "matchmaking: periodo de gracia de reconexion",
+      "source": "apps/worker/src/matchmaking/queue.ts",
+      "find": "GRACE_PERIOD_MS = 15_000",
+      "replace": "GRACE_PERIOD_MS = 16_000"
+    },
+    {
+      "label": "game-resolution: umbral anti-cheat de velocidad en pong",
+      "source": "apps/worker/src/games/pong/anticheat.ts",
+      "find": "SPEED_CLAMP_THRESHOLD = 5",
+      "replace": "SPEED_CLAMP_THRESHOLD = 6"
+    },
+    {
+      "label": "ws: reintentos maximos del delivery manager",
+      "source": "apps/worker/src/ws/delivery-manager.ts",
+      "find": "DEFAULT_MAX_RETRIES = 3",
+      "replace": "DEFAULT_MAX_RETRIES = 4"
+    }
+  ]
+}

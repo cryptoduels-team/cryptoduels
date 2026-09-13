@@ -1,0 +1,57 @@
+name: BDD Mutation Suite
+
+# Answers the question the assertion gate cannot: are these scenarios connected to
+# production code? Each entry in specs/bdd-mutation-suite.json breaks one real rule
+# and the suite must go red. A survivor means a scenario family lost its connection.
+#
+# Slow by design (one full suite run per mutation), so it runs on demand and weekly,
+# not on every push.
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Substring to filter mutations by label or source (empty = all)'
+        required: false
+        type: string
+      limit:
+        description: 'Maximum number of mutations to run (empty = all)'
+        required: false
+        type: string
+  schedule:
+    - cron: '0 4 * * 1' # Mondays 04:00 UTC
+
+concurrency:
+  group: bdd-mutation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mutations:
+    name: Mutation suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa # v4
+
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Build
+        run: pnpm turbo build --filter=worker...
+
+      - name: Mutation suite
+        run: |
+          ARGS=""
+          if [ -n "${{ inputs.only }}" ]; then ARGS="$ARGS --only ${{ inputs.only }}"; fi
+          if [ -n "${{ inputs.limit }}" ]; then ARGS="$ARGS --limit ${{ inputs.limit }}"; fi
+          node scripts/bdd-mutation-suite.mjs $ARGS
