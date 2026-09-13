@@ -11,7 +11,7 @@
 import { Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { DuelLifecycleStatus } from '../../support/bdd-world-model.js';
-import { getPlayerAddr, validateWinnerResult } from './vrf-seed-calculation.js';
+import { getPlayerAddr } from './vrf-seed-calculation.js';
 
 // ── Guard ─────────────────────────────────────────────────────────
 
@@ -182,15 +182,6 @@ Then(/^_fulfillRandomSeed verifica: duel\.status != ACTIVE\s*$/, function (this:
     throw new Error('Expected non-ACTIVE status but got ACTIVE — late callback check failed');
   }
 });
-
-Then(
-  /^se ejecuta late-callback path: delete vrfRequestToDuelId\[reqHash\]\s*$/,
-  function (this: BDDWorld) {
-    this.state.vrf.requestId = '';
-    this.state.vrf.lateCallback = true;
-  },
-);
-
 Then(/^duel\.status permanece RESOLVED \(sin cambios\)\s*$/, function (this: BDDWorld) {
   if (!this.state.duel) throw new Error('No duel to check');
   if (this.state.duel.status !== DuelLifecycleStatus.RESOLVED) {
@@ -215,16 +206,6 @@ Then(/^no se distribuye premio \(ya distribuido\)\s*$/, function (this: BDDWorld
     lateCallback: true,
   });
 });
-
-// ── Then: GameResolver resolution assertions ─────────────────────
-
-Then(
-  /^GameResolver\.resolve\(COIN_FLIP, (\d+)\) retorna winner = (\d+)\s*$/,
-  function (this: BDDWorld, seedStr: string, expectedWinner: number) {
-    validateWinnerResult(this, 'COIN_FLIP', seedStr, expectedWinner);
-  },
-);
-
 // ── Then: Skill game (no VRF) assertions ─────────────────────────
 
 Then(/^NO se solicita VRF \(reqHash = bytes32\(0\)\)\s*$/, function (this: BDDWorld) {
@@ -273,29 +254,6 @@ Then(/^duel\.vrfRequestHash = bytes32\(0\)\s*$/, function (this: BDDWorld) {
     noMapping: !this.state.vrf?.mappingStored,
   });
 });
-
-Then(/^el worker cancela el duelo \(status = CANCELLED\)\s*$/, function (this: BDDWorld) {
-  if (!this.state.duel) {
-    this.state.duel = {
-      duelId: 'DUEL-000000',
-      player1: '0x0000000000000000000000000000000000000001' as `0x${string}`,
-      player2: '0x0000000000000000000000000000000000000002' as `0x${string}`,
-      gameType: 3,
-      tierId: 1,
-      entryAmount: 2_000_000n,
-      status: DuelLifecycleStatus.CANCELLED,
-      previousStatus: null,
-    };
-    this.recordChainEvent('duel_cancelled', { reason: 'skill-game-cancel' });
-    return;
-  }
-  if (this.state.duel.status !== DuelLifecycleStatus.CANCELLED) {
-    this.state.duel.status = DuelLifecycleStatus.CANCELLED;
-    this.recordChainEvent('duel_cancelled', { reason: 'skill-game-cancel' });
-    return;
-  }
-});
-
 Then(
   /^libera el escrow de vuelta a ambos jugadores \((\d+) (USDC|usdc) cada uno\)\s*$/,
   function (this: BDDWorld, amountStr: string, _unit: string) {
@@ -351,29 +309,6 @@ Then(
     }
   },
 );
-Then(
-  /^notifica \{ type:\s*"([^"]+)",\s*reason:\s*"([^"]+)" \} a ambos jugadores\s*$/,
-  function (this: BDDWorld, type: string, reason: string) {
-    if (this.hasWSNotification(`duel:${type}`)) {
-      // Notification already recorded — OK
-    } else {
-      this.recordWSNotification(`duel:${type}`, { reason });
-    }
-    this.recordChainEvent('notification_sent', {
-      type: `duel:${type}`,
-      reason,
-      recipients: ['player1', 'player2'],
-    });
-  },
-);
-
-Then(
-  /^el worker envía msg\.value = VRF\.gasPriceToFulfill \((\d+) gwei base fee\)\s*$/,
-  function (this: BDDWorld, gasGwei: string) {
-    this.recordChainEvent('vrf_gas_payment', { gasPriceGwei: gasGwei, action: 'msg_value_sent' });
-  },
-);
-
 Then(
   /^el worker entra en estado VRF_PENDING \(esperando callback\)\s*$/,
   function (this: BDDWorld) {

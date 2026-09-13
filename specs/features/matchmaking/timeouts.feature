@@ -56,7 +56,6 @@ Feature: Timeouts de la cola de emparejamiento (C5)
   Scenario: expireStaleQueueEntries elimina entradas vencidas
     Given jugadores con entradas vencidas en TIER_1
     When se ejecuta expireStaleQueueEntries en TIER_1
-    Then las entradas vencidas son eliminadas
     And los jugadores vencidos se almacenan en stalePlayers
 
   @bdd @critical @c5 @redis

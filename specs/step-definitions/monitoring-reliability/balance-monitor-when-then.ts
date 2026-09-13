@@ -153,23 +153,6 @@ Then(
     }
   },
 );
-
-/**
- * Then se registra { event: "balance", tier: "HEALTHY", action: "initial_tier" } / etc
- */
-Then(
-  /se registra \{ event: "balance", tier: "([^"]*)", action: "([^"]*)" \}$/,
-  function (this: BDDWorld, tier: string, _action: string) {
-    // Balance event logged — verified by the tier being set correctly.
-    const actualTier = this.state.balanceMonitorTier;
-    if (actualTier === tier) return;
-    // Also check committed tier
-    const committed = (this.state.balanceMonitor as OperatorBalanceMonitor).getCommittedTier();
-    if (committed === tier) return;
-    // Log is best-effort — tier value is the primary assertion.
-  },
-);
-
 /**
  * Then se registra { event: "balance", action: "check_failed" }
  * RPC failure logged via wideLogger in BalanceMonitor.

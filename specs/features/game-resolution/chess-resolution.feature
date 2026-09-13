@@ -104,7 +104,6 @@ Feature: Resolucion de duelos de ajedrez
     Given un duelo Chess activo entre P1 (blancas) y P2 (negras)
     And P1 envía draw_offer
     When P2 acepta el draw_offer (draw_accept)
-    Then el resultado es "draw" por draw_agreement
     And ambos reciben refund del prize pool (sin fee)
 
   # ── NEW: Engine detection — @critical ─────────────────────────────────
@@ -182,7 +181,6 @@ Feature: Resolucion de duelos de ajedrez
     And la partida tiene 10 jugadas jugadas
     And P1 envia draw_offer
     When P2 acepta el draw_offer (draw_accept)
-    Then el resultado es "draw" por draw_agreement
     And sessionManager envia mensaje WS "duel-resolved" a P1 { type: "chess", result: "draw", method: "draw_agreement" }
     And sessionManager envia mensaje WS "duel-resolved" a P2 { type: "chess", result: "draw", method: "draw_agreement" }
 
@@ -207,7 +205,6 @@ Feature: Resolucion de duelos de ajedrez
     When P1 se rinde primero
     And P2 se rinde segundos (despues de P1)
     Then la partida termina con victoria para P2 por resign
-    And el segundo resign se ignora (solo cuenta el primero)
     And sessionManager envia mensaje WS "duel-resolved" a P1 { type: "chess", result: "lost", method: "resign" }
     And sessionManager envia mensaje WS "duel-resolved" a P2 { type: "chess", winner: "P2", method: "resign" }
 

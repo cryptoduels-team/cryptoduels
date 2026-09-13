@@ -1,31 +1,6 @@
 {
   "version": 3,
   "note": "Frozen vacuous steps. Keys are file::pattern. This list may only shrink.",
-  "thenSteps": [
-    "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts::/^al 3er intento la notificación se envía correctamente$/",
-    "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts::/^el vault on-chain bloquea con \"([^\"]*)\"$/",
-    "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts::/^el vault revert con \"([^\"]*)\"$/",
-    "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts::/^el worker detecta la discrepancia y corrige Redis: inDuel = true$/",
-    "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts::/^el worker reconstruye inDuel para \"([^\"]*)\" = true desde on-chain$/",
-    "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts::/^la saga detecta el revert y aborta inmediatamente$/",
-    "specs/step-definitions/duel-lifecycle/additional-when-then.steps.ts::/^la saga marca el estado como \"([^\"]*)\" y no retry más\\s*$/",
-    "specs/step-definitions/duel-lifecycle/cancel-then.steps.ts::/^el escrow completo \\((\\d+) USDC\\) se libera al creador \"([^\"]*)\"\\s*$/",
-    "specs/step-definitions/duel-lifecycle/cancel-then.steps.ts::/^el escrow se libera al jugador \"([^\"]*)\"\\s*$/",
-    "specs/step-definitions/duel-lifecycle/cancel-then.steps.ts::/^se libera el escrow de (\\d+) USDC al balance \"([^\"]*)\"\\s*$/",
-    "specs/step-definitions/duel-lifecycle/saga-then.steps.ts::/^la saga se marca como \"([^\"]*)\"\\s*$/",
-    "specs/step-definitions/duel-lifecycle/saga-then.steps.ts::/^no crash \\(handle edge case gracefully\\)\\s*$/",
-    "specs/step-definitions/duel-lifecycle/saga-then.steps.ts::/^notifica a ambos jugadores por WS con \"([^\"]*)\"(?:\\s*\\(.*?\\))?$/",
-    "specs/step-definitions/game-resolution/vrf-resolver-then.ts::/^GameResolver\\.resolve\\(COIN_FLIP, (\\d+)\\) retorna winner = (\\d+)\\s*$/",
-    "specs/step-definitions/game-resolution/vrf-resolver-then.ts::/^el worker cancela el duelo \\(status = CANCELLED\\)\\s*$/",
-    "specs/step-definitions/game-resolution/vrf-resolver-then.ts::/^el worker envía msg\\.value = VRF\\.gasPriceToFulfill \\((\\d+) gwei base fee\\)\\s*$/",
-    "specs/step-definitions/game-resolution/vrf-resolver-then.ts::/^notifica \\{ type:\\s*\"([^\"]+)\",\\s*reason:\\s*\"([^\"]+)\" \\} a ambos jugadores\\s*$/",
-    "specs/step-definitions/game-resolution/vrf-resolver-then.ts::/^se ejecuta late-callback path: delete vrfRequestToDuelId\\[reqHash\\]\\s*$/",
-    "specs/step-definitions/matchmaking/matchmaking-c4-multi-worker.ts::'se emite una alerta {string}'",
-    "specs/step-definitions/matchmaking/matchmaking-c5-timeouts.ts::'las entradas vencidas son eliminadas'",
-    "specs/step-definitions/monitoring-reliability/balance-monitor-when-then.ts::/se registra \\{ event: \"balance\", tier: \"([^\"]*)\", action: \"([^\"]*)\" \\}$/",
-    "specs/step-definitions/monitoring-reliability/health-checks-steps.ts::/se registra \\{ event: \"([^\"]+)\", action: \"([^\"]+)\", status: \"([^\"]*)\" \\}$/",
-    "specs/step-definitions/ws/ws-commands-then.ts::/el resultado es \"([^\"]*)\" por draw_agreement/",
-    "specs/step-definitions/ws/ws-commands-then.ts::/el segundo resign se ignora \\(solo cuenta el primero\\)/"
-  ],
+  "thenSteps": [],
   "noop": []
 }

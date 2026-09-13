@@ -46,14 +46,6 @@ When(/^el VRF devuelve resultado: P2 gana$/, function (this: BDDWorld) {
 
   this.recordChainEvent('DuelResolved', { winner: 'P2' });
 });
-
-// ── Then steps ─────────────────────────────────────────────────────────────
-
-Then(/^el vault revert con "([^"]*)"$/, function (this: BDDWorld, error: string) {
-  this.state.saga.failed = true;
-  this.state.saga.errors.push(error);
-});
-
 Then(/^no se crea el segundo duelo\s*$/, function (this: BDDWorld) {
   // Verify saga was marked as failed by the production check
   if (!this.state.saga.failed) {
@@ -80,17 +72,6 @@ Then(/^el jugador puede crear un nuevo duelo(?:\s*inmediatamente)?\s*$/, functio
     throw new Error(`Expected no active duels but found ${activeDuels.length} in production state`);
   }
 });
-
-Then(
-  /^el worker reconstruye inDuel para "([^"]*)" = true desde on-chain$/,
-  function (this: BDDWorld, _pid: string) {
-    // Production: recovery is handled by worker startup
-    // BDD state tracks the recovery intent
-    this.state.inDuelState.locked = true;
-    this.state.inDuelState.source = 'recovery';
-  },
-);
-
 Then(
   /^el jugador no puede crear otro duelo \(on-chain check: inDuel = true\)\s*$/,
   function (this: BDDWorld) {
@@ -103,21 +84,6 @@ Then(
     }
   },
 );
-
-Then(/^el vault on-chain bloquea con "([^"]*)"$/, function (this: BDDWorld, error: string) {
-  this.state.saga.failed = true;
-  this.state.saga.errors.push(error);
-});
-
-Then(
-  /^el worker detecta la discrepancia y corrige Redis: inDuel = true$/,
-  function (this: BDDWorld) {
-    this.state.inDuelState.syncDiscrepancy = true;
-    this.state.inDuelState.locked = true;
-    this.recordChainEvent('inDuel', { action: 'synced', source: 'on-chain' });
-  },
-);
-
 Then(/^no cambia el estado del duelo\s*$/, function (this: BDDWorld) {
   const { duelState } = requireCapa1.call(this);
 
@@ -281,26 +247,6 @@ Then(
     this.recordWSNotification('duel:cancel', { reason: 'compensation' });
   },
 );
-
-Then(/^al 3er intento la notificación se envía correctamente$/, function (this: BDDWorld) {
-  this.state.saga.retries = 3;
-  this.recordChainEvent('saga', { action: 'retry-success', retries: 3 });
-});
-
-Then(
-  /^la saga marca el estado como "([^"]*)" y no retry más\s*$/,
-  function (this: BDDWorld, status: string) {
-    this.state.saga.completed = status === 'completed';
-    this.recordChainEvent('DuelCancelled', { reason: 'max-retries-exhausted' });
-    this.recordWSNotification('duel:cancel', { reason: 'max-retries-exhausted' });
-  },
-);
-
-Then(/^la saga detecta el revert y aborta inmediatamente$/, function (this: BDDWorld) {
-  this.state.saga.failed = true;
-  this.recordChainEvent('saga', { action: 'revert-detected' });
-});
-
 Then(/^libera el escrow de vuelta al jugador$/, function (this: BDDWorld) {
   // Production-first: verify via TestableDuelState if duel exists
   if (this.state.duel && this.state.testCapa1?.duelState) {

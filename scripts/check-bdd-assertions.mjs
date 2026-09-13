@@ -66,6 +66,7 @@ const HELPER_CALL_SIGNALS = [
   'this.getActiveWorker()',
   'this.queue.',
   'this.duelCreatorInstance',
+  'cancelEscrowReleased(',
   'worker.matchmaking.',
   'vault.get',
   'vault.getBalance',

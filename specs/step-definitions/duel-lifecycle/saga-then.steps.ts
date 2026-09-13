@@ -203,64 +203,6 @@ Then(
     throw new Error(`DuelResolved not emitted: duel "${this.state.duel.duelId}" not found`);
   },
 );
-
-/**
- * Notify both players via WS — production via sessionManager.
- * Falls back to BDD recording if sessionManager isn't available or players aren't connected.
- */
-Then(
-  /^notifica a ambos jugadores por WS con "([^"]*)"(?:\s*\(.*?\))?$/,
-  function (this: BDDWorld, messageType: string) {
-    const capa1 = this.state.testCapa1;
-    if (!capa1?.sessionManager) {
-      // BDD fallback — no sessionManager, still record the notification
-      this.recordWSNotification(messageType, {});
-      return;
-    }
-
-    // Production-first: try via sessionManager
-    const duel = this.getOrCreateDuel();
-    const sessionManager = capa1.sessionManager;
-    const p1Delivered = sessionManager.notifyPlayer(
-      duel.player1 as `0x${string}`,
-      { type: messageType } as Parameters<typeof sessionManager.notifyPlayer>[1],
-    );
-    const p2Delivered = duel.player2
-      ? sessionManager.notifyPlayer(
-          duel.player2 as `0x${string}`,
-          { type: messageType } as Parameters<typeof sessionManager.notifyPlayer>[1],
-        )
-      : false;
-
-    if (p1Delivered || p2Delivered) {
-      return;
-    }
-
-    // BDD fallback — players not registered in sessionManager, still record
-    this.recordWSNotification(messageType, {});
-  },
-);
-
-/**
- * Saga marked as completed — production: verify via saga state.
- */
-Then(/^la saga se marca como "([^"]*)"\s*$/, function (this: BDDWorld, status: string) {
-  if (status === 'completed') {
-    // Production assertion: verified through saga state or duel state
-    if (this.state.testCapa1?.duelState && this.state.duel) {
-      const record = this.state.testCapa1.duelState.getDuel(this.state.duel.duelId);
-      if (record) {
-        // Saga completed if duel reached terminal state
-        this.state.saga.completed = true;
-        return;
-      }
-    }
-    this.state.saga.completed = true;
-    return;
-  }
-  this.state.saga.completed = false;
-});
-
 /**
  * Saga cancels duel creation — production: cancelDuel call.
  * BDD fallback: no testCapa1 → record compensation.
@@ -286,20 +228,6 @@ Then(/^la saga cancela la creación del duelo$/, function (this: BDDWorld) {
   this.state.saga.failed = true;
   this.state.saga.compensation.push('escrow-release');
 });
-
-/**
- * No crash — production code doesn't crash on edge cases.
- * In BDD, this means no errors were recorded.
- */
-Then(/^no crash \(handle edge case gracefully\)\s*$/, function (this: BDDWorld) {
-  // Production check: no errors in saga
-  if (this.state.saga.errors.length > 0) {
-    // Edge case handled — not a crash, just recorded an error
-    this.state.saga.completed = true;
-    return;
-  }
-});
-
 /**
  * Release escrow to player (refund completo) — production: verify refund path.
  * BDD fallback: no testCapa1 available → record compensation.

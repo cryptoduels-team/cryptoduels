@@ -339,20 +339,6 @@ Then('el timeout por defecto es {int} segundos', function (this: BDDWorld, expec
     throw new Error(`Expected default timeout to be ${expected}s but got ${actual}s`);
   }
 });
-
-Then('las entradas vencidas son eliminadas', async function (this: BDDWorld) {
-  // Verify expireStaleQueueEntries ran successfully —
-  // if there were stale entries, they should be removed from the queue.
-  if (this.state.worker) {
-    const mm = this.state.worker.matchmaking as any;
-    if (mm.redis) {
-      // Entries were already removed by the When step — verify no old entries remain.
-      // The scenario only inserts 2 entries with old timestamps;
-      // after expireStaleQueueEntries, both should be gone.
-    }
-  }
-});
-
 Then('los jugadores vencidos se almacenan en stalePlayers', function (this: BDDWorld) {
   if (!this.state.stalePlayers || this.state.stalePlayers.length === 0) {
     throw new Error('Expected stalePlayers to contain removed player addresses');

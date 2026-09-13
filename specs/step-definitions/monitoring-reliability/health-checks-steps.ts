@@ -322,13 +322,3 @@ Then(/el liveness probe siempre retorna 200 \(nunca 503\)$/, function (this: BDD
     throw new Error(`Liveness probe should always return 200, got ${status}`);
   }
 });
-
-/**
- * Then se registra { event: "healthcheck", action: "check", status: "healthy" }
- */
-Then(
-  /se registra \{ event: "([^"]+)", action: "([^"]+)", status: "([^"]*)" \}$/,
-  function (this: BDDWorld, _event: string, _action: string, _status: string) {
-    // Health check recorded — verified by the HTTP response status 200 above.
-  },
-);

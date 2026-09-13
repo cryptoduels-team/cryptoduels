@@ -11,21 +11,18 @@ Scenario: Monitor detecta balance HEALTHY (>= 5 RON)
     When se ejecuta un check
     Then el tier evaluado es "HEALTHY"
     And no se dispara callback de tier change
-    And se registra { event: "balance", tier: "HEALTHY", action: "initial_tier" }
 
   @bdd
 Scenario: Monitor detecta balance WARNING (< 5 RON)
     Given un balance monitor con operator balance = 3 RON
     When se ejecutan 2 checks consecutivos con balance = 3 RON
     Then el tier evaluado es "WARNING"
-    And se registra { event: "balance", tier: "WARNING", action: "warning" }
 
   @bdd
 Scenario: Monitor detecta balance CRITICAL (< 1 RON)
     Given un balance monitor con operator balance = 0.5 RON
     When se ejecutan 2 checks consecutivos con balance = 0.5 RON
     Then el tier evaluado es "CRITICAL"
-    And se registra { event: "balance", tier: "CRITICAL", action: "critical" }
 
   @bdd
 Scenario: Monitor detecta balance EMERGENCY (< 0.1 RON)

@@ -12,7 +12,6 @@ Feature: Health checks del sistema
     When se hace una peticion GET /healthz
     Then el servidor responde 200 OK
     And el response body es { status: "ok", state: "ready" }
-    And se registra { event: "healthcheck", action: "check", status: "healthy" }
 
   @bdd
 Scenario: Health check liveness /healthz retorna 200 incluso en draining

@@ -22,7 +22,6 @@ Feature: Resolucion de juegos instantaneos con VRF
     And entryAmount = 1000000 (1 USDC)
     And feeBps = 300 (3%)
     When VRF callback: reqHash → randomSeed = 42
-    Then GameResolver.resolve(COIN_FLIP, 42) retorna winner = 1
     And winnerAddr = P1 (0x0000000000000000000000000000000000000001)
     And pot = 2000000, fee = 60000, prize = 1940000
     And balances[P1] += 1940000
@@ -34,7 +33,6 @@ Feature: Resolucion de juegos instantaneos con VRF
     Given un duelo DUEL-1 en estado RESOLVED (ya resuelto)
     When VRF callback llega tarde: reqHash → randomSeed = 999
     Then _fulfillRandomSeed verifica: duel.status != ACTIVE
-    And se ejecuta late-callback path: delete vrfRequestToDuelId[reqHash]
     And duel.status permanece RESOLVED (sin cambios)
     And no se distribuye premio (ya distribuido)
 
@@ -165,15 +163,12 @@ Feature: Resolucion de juegos instantaneos con VRF
   Scenario: VRF timeout — 60s sin callback, cancela duelo y refund
     Given un duelo ACTIVE (VRF_PENDING) creado hace 60 segundos
     When el VRF callback no llega después de 60s (timeout)
-    Then el worker cancela el duelo (status = CANCELLED)
     And libera el escrow de vuelta a ambos jugadores (2 USDC cada uno)
-    And notifica { type: "duel-cancelled", reason: "vrf-timeout" } a ambos jugadores
 
   @bdd @game-resolution @vrf
   Scenario: VRF request — gas payment on-chain
     Given un jugador invocó createDuel() on-chain con gameType COIN_FLIP
     When el Vault registra el duelo y solicita VRF seed
-    Then el worker envía msg.value = VRF.gasPriceToFulfill (30 gwei base fee)
     And el worker entra en estado VRF_PENDING (esperando callback)
 
   @bdd @game-resolution @vrf

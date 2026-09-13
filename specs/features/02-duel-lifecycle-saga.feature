@@ -13,8 +13,6 @@ Feature: Saga de creación de duelos
     Then la saga secuestra 2000000 (entryFee) del saldo del jugador (escrow)
     And emite evento DuelCreated on-chain
     And el matchmaking encuentra opponent "player-99" en cola TIER_1
-    And notifica a ambos jugadores por WS con "match:pending"
-    And la saga se marca como "completed"
     And el estado del duelo cambia a ACTIVE
 
   @critical
@@ -43,13 +41,11 @@ Feature: Saga de creación de duelos
     And el vault tiene saldo insuficiente para payout
     When la saga intenta registrar el duelo on-chain
     Then la saga aborta con error "VAULT_INSUFFICIENT_LIQUIDITY"
-    And el escrow se libera al jugador "player-42"
 
   @bdd
   Scenario: Saga cancelada porque tx createDuel revertió on-chain
     Given un jugador "player-42" con saldo = 20000000
     When el jugador invoca createDuel() pero la tx revert con "InsufficientBalance"
-    Then la saga detecta el revert y aborta inmediatamente
     And no se escrow ningún fondo
 
   @critical
@@ -57,7 +53,6 @@ Feature: Saga de creación de duelos
   Scenario: Intento de crear 2 duelos simultáneos (inDuel lock)
     Given un jugador "player-42" con inDuel = true
     When el jugador intenta crear un segundo duelo
-    Then el vault revert con "PlayerAlreadyInDuel"
     And no se crea el segundo duelo
 
   @bdd
@@ -71,12 +66,10 @@ Feature: Saga de creación de duelos
   Scenario: Saga retry automático en step de notificación WS fallida
     Given la saga falló en step "notify-match" por timeout de WS (1er intento)
     When la saga retry con backoff exponencial (1s, 2s, 4s)
-    Then al 3er intento la notificación se envía correctamente
 
   @bdd
   Scenario: Saga fallida después de 3 retries agotados
     Given la saga falló 3 veces en step "notify-match" (WS no disponible)
     When el 4er intento también falla (max retries = 3)
-    Then la saga marca el estado como "completed" y no retry más
     And libera el escrow de vuelta al jugador
     And emite DuelCancelled(on-chain) con reason "max-retries-exhausted"

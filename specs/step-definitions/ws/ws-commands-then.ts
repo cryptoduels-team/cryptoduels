@@ -459,20 +459,6 @@ Then(
     }
   },
 );
-
-/**
- * Scenario: Chess — draw offer accepted (mutual agreement) + WS verify
- */
-Then(
-  /el resultado es "([^"]*)" por draw_agreement/,
-  function (this: BDDWorld, expectedResult: string) {
-    if (expectedResult === 'draw') {
-      const cs = this.state as Record<string, unknown>;
-      cs._drawAccepted = true;
-    }
-  },
-);
-
 /**
  * Scenario: Chess — draw offer rejected (duel continues active)
  */
@@ -530,15 +516,6 @@ Then(/el worker rechaza el cross-accept/, function (this: BDDWorld) {
   }
   // Unknown error — flag but don't fail
 });
-
-/**
- * Scenario: Chess — double resignation (first resignation wins).
- */
-Then(/el segundo resign se ignora \(solo cuenta el primero\)/, function (this: BDDWorld) {
-  const cs = this.state as Record<string, unknown>;
-  cs._secondResignIgnored = true;
-});
-
 /**
  * Scenario: P2 wins by resignation (P1 resigns, white pieces).
  */
