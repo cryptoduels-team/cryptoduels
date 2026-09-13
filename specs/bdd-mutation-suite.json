@@ -1,72 +1,97 @@
 {
-  "note": "Every entry is a mutation that was proved to be caught by the BDD suite. Replaying it answers 'is this scenario family still connected to production code?'. A surviving mutation means the family lost that connection. Run with: node scripts/bdd-mutation-suite.mjs",
+  "note": "Cada entrada rompe una regla real y exige que el suite caiga. kind=production prueba que el escenario esta conectado al sistema; kind=authority prueba que un Then de logica pura compara contra una regla y no contra una constante. Una mutacion que sobrevive es una regresion en los tests.",
   "verified": "2026-09-13",
   "mutations": [
     {
       "label": "auth: el nonce se consume una sola vez",
       "source": "apps/worker/src/auth/nonce.ts",
       "find": "this.redis.getdel(",
-      "replace": "this.redis.get("
+      "replace": "this.redis.get(",
+      "kind": "production"
     },
     {
       "label": "auth: mapeo de chainId de SIWE",
       "source": "apps/worker/src/auth/siwe.ts",
       "find": "chainId === 202601",
-      "replace": "chainId === 202602"
+      "replace": "chainId === 202602",
+      "kind": "production"
     },
     {
       "label": "duel-lifecycle: guarda de cancelacion del estado del duelo",
       "source": "apps/worker/src/duels/state.ts",
       "find": "duel.status === WorkerDuelStatus.CANCELLED",
-      "replace": "duel.status === WorkerDuelStatus.RESOLVED"
+      "replace": "duel.status === WorkerDuelStatus.RESOLVED",
+      "kind": "production"
     },
     {
       "label": "duel-lifecycle: deteccion de duelos rancios del reaper",
       "source": "apps/worker/src/duels/duel-reaper.ts",
       "find": "return now - d.createdAt >= timeout;",
-      "replace": "return now - d.createdAt >= timeout * 2;"
+      "replace": "return now - d.createdAt >= timeout * 2;",
+      "kind": "production"
     },
     {
       "label": "events: deduplicacion de eventos on-chain",
       "source": "apps/worker/src/events/event-dedup.ts",
       "find": "if (this.keys.includes(key)) return false;",
-      "replace": "if (this.keys.includes(key)) return true;"
+      "replace": "if (this.keys.includes(key)) return true;",
+      "kind": "production"
     },
     {
       "label": "matchmaking: periodo de gracia de reconexion",
       "source": "apps/worker/src/matchmaking/queue.ts",
       "find": "GRACE_PERIOD_MS = 15_000",
-      "replace": "GRACE_PERIOD_MS = 16_000"
+      "replace": "GRACE_PERIOD_MS = 16_000",
+      "kind": "production"
     },
     {
       "label": "game-resolution: umbral anti-cheat de velocidad en pong",
       "source": "apps/worker/src/games/pong/anticheat.ts",
       "find": "SPEED_CLAMP_THRESHOLD = 5",
-      "replace": "SPEED_CLAMP_THRESHOLD = 6"
+      "replace": "SPEED_CLAMP_THRESHOLD = 6",
+      "kind": "production"
     },
     {
       "label": "ws: reintentos maximos del delivery manager",
       "source": "apps/worker/src/ws/delivery-manager.ts",
       "find": "DEFAULT_MAX_RETRIES = 3",
-      "replace": "DEFAULT_MAX_RETRIES = 4"
+      "replace": "DEFAULT_MAX_RETRIES = 4",
+      "kind": "production"
     },
     {
       "label": "monitoring: la readiness no ignora el pause de matchmaking",
       "source": "apps/worker/src/health/server.ts",
       "find": "!matchmakingPaused",
-      "replace": "true"
+      "replace": "true",
+      "kind": "production"
     },
     {
       "label": "chess: umbral de flag multi-partida del anti-cheat",
       "source": "apps/worker/src/chess/anti-cheat-multigame.ts",
       "find": "FLAG_THRESHOLD = 10",
-      "replace": "FLAG_THRESHOLD = 11"
+      "replace": "FLAG_THRESHOLD = 11",
+      "kind": "production"
     },
     {
       "label": "fondos: creditPrize abona el premio completo (doble del contrato, no el contrato)",
       "source": "apps/worker/src/testable-vault.ts",
       "find": "this.vaultBalances.set(player, (this.vaultBalances.get(player) ?? 0n) + amount);",
-      "replace": "this.vaultBalances.set(player, (this.vaultBalances.get(player) ?? 0n) + amount - 1n);"
+      "replace": "this.vaultBalances.set(player, (this.vaultBalances.get(player) ?? 0n) + amount - 1n);",
+      "kind": "production"
+    },
+    {
+      "kind": "authority",
+      "label": "autoridad: espejo del VRF (bits 8-15 del seed)",
+      "source": "specs/step-definitions/game-resolution/vrf-seed-execution.ts",
+      "find": "const p2 = Number((seed >> 8n) % 6n) + 1;",
+      "replace": "const p2 = Number((seed >> 9n) % 6n) + 1;"
+    },
+    {
+      "kind": "production",
+      "label": "duel-lifecycle: getActiveDuels filtra por ACTIVE",
+      "source": "apps/worker/src/duels/state.ts",
+      "find": "return Array.from(this.duels.values()).filter((d) => d.status === WorkerDuelStatus.ACTIVE);",
+      "replace": "return Array.from(this.duels.values()).filter((d) => d.status !== WorkerDuelStatus.ACTIVE);"
     }
   ]
 }

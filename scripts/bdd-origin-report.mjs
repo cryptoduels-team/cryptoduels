@@ -176,6 +176,32 @@ console.log(
 console.log('');
 const orphans = verdicts.filter((v) => v.verdict === 'orphan');
 
+// --authorities: what the pure-logic Then steps actually compare against. These
+// steps read no world field, so the only thing keeping them honest is the function
+// they call: a contract mirror, a fee splitter, a window calculator. Listing them
+// is how the mutation manifest gets a declared entry per authority instead of one
+// per step.
+if (process.argv.includes('--authorities')) {
+  const BUILTINS =
+    /^(this|console|String|Number|BigInt|Array|Object|JSON|Math|parseInt|parseFloat|Boolean|Date|Promise|Set|Map|require|expect|assert|Error|if|for|while|switch|catch|function|return|typeof|await|new|find|filter|map|some|every|includes|join|split|slice|replace|push|toString|call|apply|bind|keys|values|length|test|match)$/;
+  const authorities = new Map();
+  for (const v of verdicts.filter((x) => x.verdict === 'pure-logic')) {
+    for (const m of v.body.matchAll(/\b([a-zA-Z_$][\w$]*(?:\.[a-zA-Z_$][\w$]*)*)\s*\(/g)) {
+      const name = m[1];
+      const last = name.split('.').pop() ?? name;
+      if (BUILTINS.test(last)) continue;
+      const key = `${v.file.replace('specs/step-definitions/', '').split('/')[0]}  ${name}`;
+      authorities.set(key, (authorities.get(key) ?? 0) + 1);
+    }
+  }
+  const rows = [...authorities.entries()].sort((a, b) => b[1] - a[1]);
+  console.log(
+    `  autoridades distintas llamadas por los ${verdicts.filter((x) => x.verdict === 'pure-logic').length} Then de logica pura: ${rows.length}`,
+  );
+  for (const [key, n] of rows.slice(0, 30)) console.log(`    ${String(n).padStart(3)}  ${key}`);
+  process.exit(0);
+}
+
 // second gate dimension: an asserting Then whose compared value has no production
 // writer is a closed loop with the test itself. Zero tolerated; this exits 1.
 if (process.argv.includes('--fail-on-orphan') && orphans.length) {

@@ -84,7 +84,21 @@ for (const [i, m] of selected.entries()) {
 const killed = results.filter((r) => r.verdict === 'killed').length;
 const survived = results.filter((r) => r.verdict === 'survived');
 const broken = results.filter((r) => r.verdict === 'INAplicable');
+const byKind = {};
+for (const r of results) {
+  const k = r.kind ?? 'production';
+  byKind[k] = byKind[k] ?? { killed: 0, total: 0 };
+  byKind[k].total++;
+  if (r.verdict === 'killed') byKind[k].killed++;
+}
 console.log(`\n  eliminados: ${killed}/${results.length}`);
+for (const [kind, v] of Object.entries(byKind)) {
+  const what =
+    kind === 'production'
+      ? 'el escenario esta conectado al sistema que corre'
+      : 'el Then compara contra una regla real, no contra una constante';
+  console.log(`    ${kind.padEnd(10)} ${v.killed}/${v.total}  (${what})`);
+}
 for (const s of survived) console.log(`  ✖ SOBREVIVIO: ${s.label}  (${s.source})`);
 for (const b of broken) console.log(`  ✖ INAPLICABLE: ${b.label}  (${b.source})`);
 

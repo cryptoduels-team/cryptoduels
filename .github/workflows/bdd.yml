@@ -79,6 +79,11 @@ jobs:
         # every scenario that executes a step requiring testCapa1 must declare @capa1
         run: node scripts/bdd-capa1-tags.mjs
 
+      - name: Authorities used by pure-logic Then steps
+        # visibility, not a gate: the list is how the mutation manifest grows from
+        # one entry per step to one entry per authority
+        run: node scripts/bdd-origin-report.mjs --authorities
+
       - name: Upload HTML report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
