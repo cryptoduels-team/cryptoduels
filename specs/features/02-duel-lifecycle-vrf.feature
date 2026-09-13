@@ -6,6 +6,7 @@ Feature: Resolución de duelos con VRF
 
   @critical
   @bdd
+  @capa1
   Scenario: VRF resolve Pong duel — player1 gana
     Given un duelo Pong activo ENTRE "player-42" (P1) Y "player-99" (P2)
     And P1 envió 10 pong messages, P2 envió 9 pong messages
@@ -18,6 +19,7 @@ Feature: Resolución de duelos con VRF
 
   @critical
   @bdd
+  @capa1
   Scenario: VRF resolve Pong duel — empate (draw)
     Given un duelo Pong activo ENTRE P1 Y P2
     And ambos enviaron el mismo número de pongs (ej: 8-8)
@@ -26,6 +28,7 @@ Feature: Resolución de duelos con VRF
     And se emite DuelResolved(on-chain) con winner = DRAW
 
   @bdd
+  @capa1
   Scenario: VRF resolve Pong duel — player2 gana
     Given un duelo Pong activo ENTRE P1 Y P2
     And P1 envió 7 pongs, P2 envió 12 pongs
@@ -35,6 +38,7 @@ Feature: Resolución de duelos con VRF
     And DuelResolved emit on-chain con winner = P2
 
   @bdd
+  @capa1
   Scenario: VRF callback llega tarde (duelo ya cancelado on-chain)
     Given un duelo DUEL-ABC en estado CANCELLED (cancelado hace 5 min)
     And el VRF callback de ese duelo llega ahora (retraso de blockchain)
@@ -49,6 +53,7 @@ Feature: Resolución de duelos con VRF
     And no crash (handle edge case gracefully)
 
   @bdd
+  @capa1
   Scenario: VRF devuelve seed máximo (uint256 max)
     Given un duelo ACTIVE DUEL-XYZ
     When el VRF devuelve seed = 115792089237316195423570985008687907853269984665640564039457584007913129639935 (max uint256 max)

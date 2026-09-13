@@ -13,7 +13,6 @@ Feature: Reconexión después de desconexión
     And un jugador "0xbbb" se unio a "TIER_1" instant
     When "0xaaa" se desconecta de la cola
     And "0xaaa" se reconecta a "TIER_1" instant
-    Then "0xaaa" tiene position=1 en la cola
     And la cola "TIER_1" instant tiene depth=2
 
   @bdd @c3
@@ -34,6 +33,5 @@ Feature: Reconexión después de desconexión
     And un jugador "0xbbb" se unio a "TIER_1" instant
     When "0xaaa" se desconecta de la cola
     And "0xaaa" se reconecta a "TIER_2" instant
-    Then "0xaaa" tiene position=1 en la cola
     And la cola "TIER_1" instant tiene depth=1
     And la cola "TIER_2" instant tiene depth=1

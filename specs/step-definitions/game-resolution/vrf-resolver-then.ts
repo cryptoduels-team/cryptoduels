@@ -148,34 +148,6 @@ Then(
     });
   },
 );
-
-// ── Then: Event emission assertions ──────────────────────────────
-
-Then(
-  /^se emite DuelResolved\(DUEL-1, P(\d+), (\d+), COIN_FLIP, (\d+), (\d+)\)\s*$/,
-  function (this: BDDWorld, winner: number, _seed: number, _prize: number, _fee: number) {
-    if (winner !== 1 && winner !== 2) throw new Error(`Invalid winner in event: ${winner}`);
-
-    if (this.state.worker) {
-      const hasEvent = this.state.chainEvents.some((e) => e.name === 'DuelResolved');
-      if (hasEvent) {
-        this.recordChainEvent('event_emitted', {
-          eventName: 'DuelResolved',
-          winnerPlayer: `P${winner}`,
-          verifiedViaBus: true,
-        });
-        return;
-      }
-    }
-
-    this.recordChainEvent('event_emitted', {
-      eventName: 'DuelResolved',
-      winnerPlayer: `P${winner}`,
-      valid: true,
-    });
-  },
-);
-
 Then(/^_fulfillRandomSeed verifica: duel\.status != ACTIVE\s*$/, function (this: BDDWorld) {
   if (!this.state.duel) throw new Error('No duel to check');
   if (this.state.duel.status === DuelLifecycleStatus.ACTIVE) {

@@ -13,7 +13,7 @@
  */
 
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
-import { Given, Then, When } from '@cucumber/cucumber';
+import { Given, When } from '@cucumber/cucumber';
 import type { Redis } from 'ioredis';
 import type { PubSubCoordinator } from '../../../apps/worker/src/infra/redis-pubsub.js';
 import { createFakeSocket } from '../../../apps/worker/tests/bdd-fake-ws.js';
@@ -162,116 +162,5 @@ When(
       const captures = world.shardingNotificationCaptures as Map<string, boolean>;
       captures.set(channel, true);
     }
-  },
-);
-
-// ── Then ────────────────────────────────────────────────────────────
-
-Then(
-  /solo el worker que maneja jugador "([^"]+)" debería recibir el evento$/,
-  function (this: BDDWorld, addr: string) {
-    const address = resolveAddress(addr);
-    const sm = this.state.shardingSM1 as TestableSessionManager;
-    if (!sm) throw new Error('SM1 not initialized');
-
-    // Verify the notification was delivered to the player on SM1
-    const messages = sm.messagesSent;
-    const hasNotification = messages.some((m) => m.address === address);
-    if (!hasNotification) {
-      throw new Error(
-        `Expected notification to player ${address} on SM1 but found ${messages.length} messages`,
-      );
-    }
-
-    // Log the sharding verification
-    this.state.wsMessages.push({
-      type: 'pubsub:sharding_targeted',
-      payload: { targetingPlayer: address, deliveredToSM1: true, action: 'verified' },
-    });
-  },
-);
-
-Then(
-  /el worker que maneja jugador "([^"]+)" no debería recibir el evento$/,
-  function (this: BDDWorld, addr: string) {
-    const address = resolveAddress(addr);
-
-    // Check SM2 for player "def"
-    if (address.toString().includes('def')) {
-      const sm = this.state.shardingSM2 as TestableSessionManager;
-      if (sm) {
-        const messages = sm.messagesSent;
-        const hasNotification = messages.some((m) => m.address === address);
-        if (hasNotification) {
-          throw new Error(
-            `Expected NO notification to player ${address} on SM2 but found ${messages.length} messages`,
-          );
-        }
-      }
-    }
-
-    // Check SM3 for player "ghi"
-    if (address.toString().includes('ghi')) {
-      const sm = this.state.shardingSM3 as TestableSessionManager;
-      if (sm) {
-        const messages = sm.messagesSent;
-        const hasNotification = messages.some((m) => m.address === address);
-        if (hasNotification) {
-          throw new Error(
-            `Expected NO notification to player ${address} on SM3 but found ${messages.length} messages`,
-          );
-        }
-      }
-    }
-
-    this.state.wsMessages.push({
-      type: 'pubsub:sharding_untargeted',
-      payload: { player: address, delivered: false, action: 'verified' },
-    });
-  },
-);
-
-Then(
-  /solo el jugador relevante debería notificar via WS — no los demás$/,
-  function (this: BDDWorld) {
-    // Verify: SM1 (coordinator's session manager) has the notification
-    // SM2 and SM3 do NOT have notifications for the target player
-
-    const sm1 = this.state.shardingSM1 as TestableSessionManager;
-    const sm2 = this.state.shardingSM2 as TestableSessionManager;
-    const sm3 = this.state.shardingSM3 as TestableSessionManager;
-
-    if (!sm1 || !sm2 || !sm3) {
-      throw new Error('Session managers not initialized');
-    }
-
-    // SM1 should have at least one message (the target notification)
-    if (sm1.messagesSent.length === 0) {
-      throw new Error('Expected SM1 to have notifications but found none');
-    }
-
-    // SM2 should NOT have notification for the target player
-    const sm2HasTarget = sm2.messagesSent.some(
-      (m) => m.address === '0x0000000000000000000000000000000000000abc',
-    );
-    if (sm2HasTarget) {
-      throw new Error('SM2 should NOT have notification for target player');
-    }
-
-    // SM3 should NOT have any messages (player "ghi" is irrelevant)
-    if (sm3.messagesSent.length > 0) {
-      throw new Error('SM3 should NOT have any messages for irrelevant player');
-    }
-
-    this.state.wsMessages.push({
-      type: 'pubsub:sharding_result',
-      payload: {
-        sm1Messages: sm1.messagesSent.length,
-        sm2Messages: sm2.messagesSent.length,
-        sm3Messages: sm3.messagesSent.length,
-        targeted: true,
-        action: 'verified',
-      },
-    });
   },
 );

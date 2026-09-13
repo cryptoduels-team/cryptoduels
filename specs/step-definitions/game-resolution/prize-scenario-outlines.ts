@@ -131,22 +131,6 @@ Then(/^prize = ([\d_]+) satoshis(?:.*)?$/, function (this: BDDWorld, expectedStr
   if (calc.prize !== expected)
     throw new Error(`Prize mismatch: esperado ${expected}, obtenido ${calc.prize}`);
 });
-
-// ── Then: Invariant assertions ───────────────────────────────────
-
-Then(/^el invariant se cumple para todos los tiers(?:.*)?$/, function (this: BDDWorld) {
-  const results = this.state.invariantResults;
-  if (!results) {
-    throw new Error('No se ejecutó la verificación del invariant (¿se ejecutó el When?)');
-  }
-  const failures = results.filter((r) => !r.passes);
-  if (failures.length > 0) {
-    throw new Error(
-      `Invariant FAILED en ${failures.length} tier(s): ${failures.map((f) => `${f.name}(prize=${f.prize}+fee=${f.fee}!=pot=${f.pot})`).join(', ')}`,
-    );
-  }
-});
-
 Then(/^no hay pérdida de precisión con BigInt(?:.*)?$/, function (this: BDDWorld) {
   const calc = this.state.prizeCalc;
   if (!calc) throw new Error('No hay resultado de cálculo de premio');

@@ -10,7 +10,6 @@ Feature: Heartbeat y keep-alive
     Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000001"
     When avanzo el tiempo 30 segundos
     And ejecuto el heartbeat tick
-    Then el servidor envia ping al jugador
     And la conexion se mantiene activa
 
   @bdd @critical

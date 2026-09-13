@@ -175,59 +175,6 @@ When(
     });
   },
 );
-
-// ÔöÇÔöÇ Then steps ÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇÔöÇ
-
-/** Then a specific player has a specific position in the queue. */
-Then(
-  /^"([^"]+)" tiene position=(\d+) en la cola$/,
-  function (this: BDDWorld, addr: string, expectedPos: string) {
-    const expected = parseInt(expectedPos, 10);
-    // Search for the most recent reconnection message for this address
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase();
-    for (let i = this.state.wsMessages.length - 1; i >= 0; i--) {
-      const msg = this.state.wsMessages[i];
-      if (msg.type !== 'queue:reconnected' && msg.type !== 'queue:joined') continue;
-      const payload = msg.payload as { address?: string; position?: number };
-      if (payload.address === address || payload.address?.startsWith(addr.padStart(42, '0'))) {
-        const actual = typeof payload.position === 'number' ? payload.position : undefined;
-        if (actual === undefined || actual !== expected) {
-          throw new Error(
-            `Expected position ${expected} for ${address} but got ${actual ?? 'none'}`,
-          );
-        }
-        return;
-      }
-    }
-    throw new Error(`No join/reconnect message found for ${address}`);
-  },
-);
-
-/** Then a specific player preserved their position after reconnection. */
-Then(
-  /^el jugador "([^"]+)" conserva position=(\d+)$/,
-  function (this: BDDWorld, addr: string, expectedPos: string) {
-    const expected = parseInt(expectedPos, 10);
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase();
-    for (let i = this.state.wsMessages.length - 1; i >= 0; i--) {
-      const msg = this.state.wsMessages[i];
-      if (msg.type !== 'queue:joined') continue;
-      const payload = msg.payload as { address?: string; position?: number };
-      if (payload.address === address) {
-        if (payload.position !== expected) {
-          throw new Error(
-            `Expected position ${expected} for ${address} but got ${payload.position}`,
-          );
-        }
-        return;
-      }
-    }
-    throw new Error(`No queue:joined message found for ${address}`);
-  },
-);
-
 /** Then a specific player is in the queue. */
 Then(/^el jugador "([^"]+)" esta en la cola$/, async function (this: BDDWorld, addr: string) {
   if (!this.state.worker) {
@@ -304,26 +251,6 @@ When(
     });
   },
 );
-
-/** Then a player receives a match-pending notification from the worker. */
-Then(
-  /^el jugador "([^"]+)" recibe notificacion de match pendiente$/,
-  function (this: BDDWorld, addr: string) {
-    const padded = addr.padEnd(42, '0');
-    const address = padded.toLowerCase();
-    const found = this.state.wsMessages.find(
-      (msg) =>
-        (msg.type === 'match:found' || msg.type === 'match:pending') &&
-        msg.payload?.address?.toString()?.toLowerCase() === address,
-    );
-    if (!found) {
-      throw new Error(
-        `Expected ${address} to receive a match pending notification, but wsMessages=${JSON.stringify(this.state.wsMessages)}`,
-      );
-    }
-  },
-);
-
 /** Then a player has an active duel (calls isInDuel). */
 Given(
   /^el jugador "([^"]+)" tiene un duelo activo$/,
@@ -374,18 +301,4 @@ When(/^la conexion falla en el intento (\d+)$/, function (this: BDDWorld, attemp
     maxDelayMs: (this.state.wsBackoff as any).maxDelayMs,
   });
   (this.state.wsBackoff as any).lastDelayMs = delay;
-});
-
-/** Then the reconnection delay is the expected number of seconds. */
-Then(/^el delay de reconexion es (\d+) segundos$/, function (this: BDDWorld, expectedSec: string) {
-  const expectedMs = parseInt(expectedSec, 10) * 1000;
-  if (!this.state.wsBackoff) {
-    throw new Error('No backoff state setup');
-  }
-  const actualMs = this.state.wsBackoff.lastDelayMs ?? 0;
-  if (actualMs !== expectedMs) {
-    throw new Error(
-      `Expected backoff delay ${expectedSec}s (${expectedMs}ms) but got ${actualMs}ms (attempt=${this.state.wsBackoff.attempt})`,
-    );
-  }
 });

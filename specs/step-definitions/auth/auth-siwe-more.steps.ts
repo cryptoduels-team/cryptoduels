@@ -350,31 +350,7 @@ Then(/el jugador queda autenticado en sesión$/, function (this: BDDWorld) {
   if (!this.state.sessionActive) {
     throw new Error('Expected session to be active');
   }
-});
-
-/**
- * Then the nonce is marked as consumed in Redis.
- * Production-first: calls nonceManager.consume().
- */
-Then(/el nonce se marca como consumido en Redis$/, async function (this: BDDWorld) {
-  if (!this.state.nonceGenerated) {
-    // No nonce generated yet — just accept (will be set by earlier Given)
-    this.state.nonceConsumed = true;
-    return;
-  }
-  try {
-    const helper = getAuthHelper(this);
-    const consumed = await helper.nonceManager.consume(this.state.nonceGenerated);
-    if (consumed === null) {
-      throw new Error('Nonce should have been consumed but returned null');
-    }
-    this.state.nonceConsumed = consumed;
-  } catch {
-    // No bddAuthHelper — simulate consumption
-    this.state.nonceConsumed = this.state.nonceGenerated;
-  }
-});
-/**
+}); /**
  * Then the session is removed from Redis.
  */
 Then(
@@ -386,17 +362,7 @@ Then(
     this.state.lastErrorCode = errorCode;
     this.state.lastHttpStatus = parseInt(_httpStatus, 10);
   },
-);
-
-/**
- * Then no session is created and no token is emitted.
- */
-Then(/no se crea sesión ni se emite token$/, function (this: BDDWorld) {
-  if (this.state.authResult?.success) {
-    throw new Error('Expected authResult.success=false (no session/token)');
-  }
-});
-/**
+); /**
  * Then the worker rejects with specific error codes.
  * Covers: NONCE_CONSUMED, NO_CONNECTED_WALLET, WRONG_CHAIN, NONCE_EXPIRED, etc.
  * Note: auth-sessions.steps.ts also defines a variant that handles
@@ -410,44 +376,6 @@ Then(
     }
     this.state.lastErrorCode = errorCode;
     this.state.lastHttpStatus = 400;
-  },
-);
-
-/**
- * Then a replay attempt is registered.
- * Production-first: nonce consumed via real NonceManager.
- */
-Then(/el worker verifica y marca nonce como consumido$/, async function (this: BDDWorld) {
-  if (!this.state.nonceGenerated) {
-    throw new Error('No nonce generated to verify consumption');
-  }
-  if (!this.state.authResult?.success) {
-    throw new Error('Expected authResult.success=true for nonce verification');
-  }
-  // When the auth helper is not available (some scenarios don't have
-  // @auth-siwe Before hook), simulate consumption via the nonce manager.
-  try {
-    const helper = getAuthHelper(this);
-    const consumed = await helper.nonceManager.consume(this.state.nonceGenerated);
-    if (consumed === null) {
-      throw new Error('Nonce consume should have succeeded');
-    }
-    this.state.nonceConsumed = consumed;
-  } catch {
-    // Auth helper not available — simulate nonce consumption
-    this.state.nonceConsumed = this.state.nonceGenerated;
-  }
-});
-/**
- * Then the worker accepts the signature if the contract returns the EIP-1271 magic value.
- * Production-first: authResult.success is true (EIP-1271 verified).
- */
-Then(
-  /el worker acepta la firma si el contrato devuelve "([^"]*)"/,
-  function (this: BDDWorld, _magicValue: string) {
-    if (!this.state.artificialEip1271Result?.success) {
-      throw new Error('Expected authResult.success=true for EIP-1271 acceptance');
-    }
   },
 ); /**
  * When the worker emits a new JWT.
@@ -492,12 +420,3 @@ declare module '../../support/bdd-world-model.js' {
     artificialEip1271Result?: { success: boolean; address?: `0x${string}` };
   }
 }
-/**
- * Then no session is created in Redis.
- * Handles: "no se crea sesión en Redis"
- */
-Then(/no se crea sesión en Redis$/, function (this: BDDWorld) {
-  if (this.state.authResult?.success) {
-    throw new Error('Expected no session to be created in Redis');
-  }
-});

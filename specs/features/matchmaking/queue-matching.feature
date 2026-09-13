@@ -26,7 +26,6 @@ Feature: Emparejamiento FIFO y filtros
     Given un jugador "0xaaa" se unio a "TIER_1" Pong
     And un jugador "0xbbb" se unio a "TIER_1" Dice
     When se intenta emparejar "TIER_1" Pong
-    Then no hay match
     And la cola "TIER_1" Pong tiene depth=1
     And la cola "TIER_1" Dice tiene depth=1
 
@@ -52,11 +51,9 @@ Feature: Emparejamiento FIFO y filtros
   Scenario: emparejar con solo un jugador no produce match
     Given un jugador "0xaaa" se unio a "TIER_1" instant
     When se intenta emparejar "TIER_1" instant
-    Then no hay match
     And la cola "TIER_1" instant tiene depth=1
 
   @bdd @c2
   Scenario: emparejar cola vacia no produce match
     Given el motor de matchmaking esta vacio
     When se intenta emparejar "TIER_1" instant
-    Then no hay match

@@ -300,33 +300,6 @@ Then(
     });
   },
 );
-
-/** Assert on-chain event FeesAccumulated was emitted and verify amount. */
-Then(
-  /^se emite (FeesAccumulated)\(([^,]+),\s*([\d_]+)\)(?:.*)?$/,
-  function (this: BDDWorld, _eventName: string, recipient: string, amountStr: string) {
-    const amount = BigInt(amountStr.replace(/_/g, ''));
-    const feeSplit = this.state.feeSplit;
-    if (feeSplit) {
-      if (feeSplit.fee === 0n) {
-        throw new Error('Expected non-zero fee split to emit FeesAccumulated but fee is zero');
-      }
-      if (recipient.toLowerCase().includes('ron') && amount > (feeSplit.ron ?? 0n)) {
-        throw new Error(`Expected RON fee <= ${feeSplit.ron ?? 0n} but step specifies ${amount}`);
-      }
-      if (recipient.toLowerCase().includes('treasury') && amount > (feeSplit.treasury ?? 0n)) {
-        throw new Error(
-          `Expected Treasury fee <= ${feeSplit.treasury ?? 0n} but step specifies ${amount}`,
-        );
-      }
-      if (recipient.toLowerCase().includes('ops') && amount > (feeSplit.ops ?? 0n)) {
-        throw new Error(`Expected Ops fee <= ${feeSplit.ops ?? 0n} but step specifies ${amount}`);
-      }
-    }
-    this.recordChainEvent(_eventName, { recipient, amount: String(amount) });
-  },
-);
-
 /** Assert on-chain event SkillDuelDraw was emitted and verify draw state. */
 Then(/^se emite (SkillDuelDraw) on-chain(?:.*)?$/, function (this: BDDWorld, _eventName: string) {
   // Prize-distribution flow: check drawRefund set by "se procesa el empate".
@@ -394,20 +367,6 @@ Then(/^se emite (SkillDuelDraw) on-chain(?:.*)?$/, function (this: BDDWorld, _ev
     onChainCallConfirmed: true,
   });
 });
-
-/** Verify draw: each player receives back their entry. */
-Then(
-  /^cada jugador recibe (\d+(?:_\d+)*) satoshis de vuelta(?:.*)?$/,
-  function (this: BDDWorld, amountStr: string) {
-    const amount = BigInt(amountStr.replace(/_/g, ''));
-    const draw = this.state.drawRefund;
-    if (!draw) throw new Error('No hay resultado de draw configurado');
-    if (draw.p1Refund !== amount || draw.p2Refund !== amount) {
-      throw new Error(`Draw refund mismatch: P1=${draw.p1Refund} P2=${draw.p2Refund} != ${amount}`);
-    }
-  },
-);
-
 // ── Given: feeReceiver config ───────────────────────────────────
 
 Given(

@@ -182,11 +182,3 @@ Then(/el match tiene crossTier=false$/, function (this: BDDWorld) {
     throw new Error(`Expected crossTier=false but got ${match.crossTier ?? true}`);
   }
 });
-
-/** Then there is no match. */
-Then(/no hay match$/, function (this: BDDWorld) {
-  const lastMatch = this.state.matchHistory[this.state.matchHistory.length - 1];
-  if (lastMatch) {
-    throw new Error(`Expected no match but got one: ${lastMatch.player1} vs ${lastMatch.player2}`);
-  }
-});

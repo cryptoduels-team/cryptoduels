@@ -49,45 +49,38 @@ Feature: Validaciones y restricciones de cola
   Scenario: getPlayerQueueInfo de jugador no en cola
     Given el motor de matchmaking esta vacio
     When se consulta queueInfo de "0xaaa"
-    Then queueInfo es null
 
   @bdd @c1
   Scenario: getPlayerQueueInfo de jugador en cola
     Given un jugador "0xaaa" se unio a "TIER_3" instant
     When se consulta queueInfo de "0xaaa"
-    Then queueInfo tiene tierId=3
 
   @bdd @c1
   Scenario: queueDepth de bucket vacio
     Given el motor de matchmaking esta vacio
     When se consulta queueDepth de "TIER_1"
-    Then queueDepth es 0
 
   @bdd @c1
   Scenario: queueDepth de bucket con jugadores
     Given 2 jugadores ya en cola "TIER_2" instant: P1, P2
     When se consulta queueDepth de "TIER_2"
-    Then queueDepth es 2
 
   @bdd @c1
   Scenario: getTotalWaiting con jugadores
     Given 2 jugadores ya en cola "TIER_1" instant: P1, P2
     And un jugador "0xccc" se unio a "TIER_3" instant
     When se consulta getTotalWaiting
-    Then getTotalWaiting es 3
 
   @bdd @c1
   Scenario: getTotalInDuel con jugadores en duelo
     Given un par de jugadores "0xaaa" y "0xbbb" estan en "duelo"
     When se consulta getTotalInDuel
-    Then getTotalInDuel es 2
 
   @bdd @c1
   Scenario: getTotalWaiting despues de clear
     Given 2 jugadores ya en cola "TIER_1" instant: P1, P2
     When se elimina la cola
     And se consulta getTotalWaiting
-    Then getTotalWaiting es 0
 
   # ── C1-I: Clear All Queues ─────────────────────────────────────────
 

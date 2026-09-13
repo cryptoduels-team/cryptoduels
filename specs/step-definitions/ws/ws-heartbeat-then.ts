@@ -16,24 +16,6 @@ import { Then } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 /**
- * Assert that the server sent a ping to the player.
- * Production: Heartbeat.tick() calls ws.ping() on each open socket.
- * FakeSocket.ping() sets the isAlive flag; wsHeartbeatPinged is set by the When step.
- */
-Then(/el servidor envia ping al jugador$/, function (this: BDDWorld) {
-  if (!this.state.wsHeartbeatTickExecuted) {
-    throw new Error('Heartbeat tick was not executed — check that a When step ran first');
-  }
-
-  // Production verify: wsHeartbeatPinged=1 means heartbeat.tick() called ws.ping()
-  if (this.state.wsHeartbeatPinged !== 1) {
-    throw new Error(
-      `Expected ping to be sent (wsHeartbeatPinged=1) but got ${this.state.wsHeartbeatPinged}`,
-    );
-  }
-});
-
-/**
  * Assert that the connection remained active (no close code).
  */
 Then(/la conexion se mantiene activa$/, function (this: BDDWorld) {

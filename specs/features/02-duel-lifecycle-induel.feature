@@ -6,6 +6,7 @@ Feature: Bloqueo inDuel (no duelos simultáneos)
 
   @critical
   @bdd
+  @capa1
   Scenario: inDuel = true bloquea createDuel
     Given un jugador "player-42" con inDuel = true (duelo activo en vault)
     When el jugador intenta createDuel() una segunda vez
@@ -13,6 +14,7 @@ Feature: Bloqueo inDuel (no duelos simultáneos)
 
   @critical
   @bdd
+  @capa1
   Scenario: inDuel se libera tras DuelResolved on-chain
     Given un jugador "player-42" con inDuel = true (duelo DUEL-ABC activo)
     And el duelo DUEL-ABC fue resuelto on-chain (DuelResolved event)
@@ -21,6 +23,7 @@ Feature: Bloqueo inDuel (no duelos simultáneos)
     And el jugador puede crear un nuevo duelo inmediatamente
 
   @bdd
+  @capa1
   Scenario: inDuel se libera tras DuelCancelled on-chain
     Given un jugador "player-42" con inDuel = true
     And el duelo fue cancelado on-chain (DuelCancelled event)
@@ -29,6 +32,7 @@ Feature: Bloqueo inDuel (no duelos simultáneos)
     And el jugador puede crear un nuevo duelo
 
   @bdd
+  @capa1
   Scenario: inDuel persiste en Redis tras crash del worker
     Given un jugador "player-42" con inDuel = true en Redis
     And el worker crash (proceso muere)
@@ -36,6 +40,7 @@ Feature: Bloqueo inDuel (no duelos simultáneos)
     And el jugador no puede crear otro duelo (on-chain check: inDuel = true)
 
   @bdd
+  @capa1
   Scenario: Sincronización de inDuel on-chain vs Redis
     Given on-chain vault dice que "player-42" inDuel = true
     But Redis tiene inDuel("player-42") = false (desincronizado)

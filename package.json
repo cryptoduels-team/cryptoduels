@@ -45,7 +45,10 @@
     "validate:skills": "node scripts/skills/validate-skills.mjs",
     "test:skills": "node --test scripts/skills/validate-skills.test.mjs .pi/skills/learn/tests/learn-migration.test.mjs",
     "test:bdd:mutation": "node scripts/bdd-mutation-probe.mjs",
-    "test:bdd:mutations": "node scripts/bdd-mutation-suite.mjs"
+    "test:bdd:mutations": "node scripts/bdd-mutation-suite.mjs",
+    "test:bdd:lcov": "node scripts/bdd-lcov.mjs",
+    "test:bdd:origins": "node scripts/bdd-origin-report.mjs",
+    "test:bdd:capa1": "node scripts/bdd-capa1-tags.mjs"
   },
   "simple-git-hooks": {
     "pre-commit": "bash scripts/hooks/pre-commit.sh",

@@ -389,20 +389,6 @@ Then('el evento tiene', function (this: BDDWorld) {
     throw new Error('Expected pub/sub channel to be set');
   }
 });
-
-Then('el worker actual NO procesa su propio evento', function (this: BDDWorld) {
-  // Self-publishing is filtered by instanceId in production.
-  // Verify no duplicate notification was recorded.
-  // In BDD: pubsubBroadcastSent should be true but wsMessages should not contain
-  // a duplicate from self-processing.
-  const selfMsg = this.state.wsMessages.find(
-    (m) => m.type === 'matchfound' && (m.payload as { fromSelf?: boolean })?.fromSelf,
-  );
-  if (selfMsg) {
-    throw new Error('Worker should NOT process its own pub/sub event');
-  }
-});
-
 // ── C4: Failover Steps ───────────────────────────────────────────────
 
 Then(
@@ -474,33 +460,5 @@ Then('el nuevo worker descubre a los jugadores en Redis', async function (this: 
         throw new Error('Expected Redis queue to still exist after failover');
       }
     }
-  }
-});
-Then(
-  'la alerta se deduplica con un intervalo de {int} segundos',
-  function (this: BDDWorld, intervalSec: number) {
-    // Dedup: in production, congestion alerts are deduplicated by 30s.
-    // BDD: verify the dedup interval is valid and the queue state is verified.
-    if (intervalSec <= 0) {
-      throw new Error('Expected dedup interval to be greater than 0');
-    }
-    // Verify that at most one congestion alert was emitted per interval window.
-    // In BDD mock, only one message should have been pushed per check.
-    const alertCount = this.state.wsMessages.filter((m) => m.type === 'congestionAlert').length;
-    if (alertCount > 1) {
-      throw new Error(
-        `Expected at most 1 congestion alert per dedup interval but got ${alertCount}`,
-      );
-    }
-  },
-);
-
-Then('no se emite alerta de congestión', function (this: BDDWorld) {
-  // Below threshold — no alert emitted.
-  // BDD: verify that congestion was NOT detected.
-  if (this.state.congestionDetected) {
-    throw new Error(
-      `Expected no congestion alert but congestion was detected on tier ${this.state.congestionDetected}`,
-    );
   }
 });

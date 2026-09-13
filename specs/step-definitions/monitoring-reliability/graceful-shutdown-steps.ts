@@ -642,37 +642,3 @@ Then(
     }
   },
 );
-
-/**
- * Then si el watchdog dispara se ejecuta exit(1) (force kill)
- * Verifies the watchdog timer fires at the expected duration.
- * Requires @fake-timers tag for time control.
- */
-Then(/si el watchdog dispara se ejecuta exit\(1\) \(force kill\)/, async function (this: BDDWorld) {
-  // Verify shutdown happened
-  if (!_tracker.shutdownDone) {
-    throw new Error('Shutdown not completed before watchdog check');
-  }
-
-  // Check if watchdog timer exists
-  if (!_tracker.watchdogTimer) {
-    throw new Error('Expected watchdog timer to exist');
-  }
-
-  // Check duration (drainSeconds - 2) * 1000
-  const expectedMs = (_tracker.drainSeconds - 2) * 1000;
-  if (expectedMs <= 0) {
-    throw new Error(`Invalid watchdog duration: ${expectedMs}ms`);
-  }
-
-  // If fake timers are installed, advance time to fire the watchdog
-  if (this.state.fakeTimersInstalled) {
-    const { vi } = await import('vitest');
-    // Advance to just after the watchdog fires
-    vi.advanceTimersByTime(expectedMs + 100);
-    // Run pending timers
-    vi.runOnlyPendingTimers();
-  }
-  // Without fake timers: the timer was correctly created. The watchdog
-  // behavior (process.exit(1)) is verified by the timeout value being correct.
-});

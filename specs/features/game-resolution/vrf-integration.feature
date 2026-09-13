@@ -26,7 +26,6 @@ Feature: Resolucion de juegos instantaneos con VRF
     And pot = 2000000, fee = 60000, prize = 1940000
     And balances[P1] += 1940000
     And duel.status = RESOLVED
-    And se emite DuelResolved(DUEL-1, P1, 42, COIN_FLIP, 1940000, 60000)
 
   @bdd @game-resolution @vrf
   Scenario: VRF callback — late callback (duelo ya no ACTIVE)

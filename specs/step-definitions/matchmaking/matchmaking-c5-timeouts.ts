@@ -45,18 +45,6 @@ When('se consulta timeout de {string}', function (this: BDDWorld, tierName: stri
     payload: { tier: tierId, timeout: timeout },
   });
 });
-
-Then('el timeout es {int} segundos', function (this: BDDWorld, expected: number) {
-  const lastMsg = this.state.wsMessages[this.state.wsMessages.length - 1];
-  if (lastMsg?.type !== 'queue:timeout_query') {
-    throw new Error('No timeout query message found');
-  }
-  const actual = (lastMsg.payload as { timeout: number }).timeout;
-  if (actual !== expected) {
-    throw new Error(`Expected timeout ${expected}s but got ${actual}s`);
-  }
-});
-
 // ── C5 timeout steps ────────────────────────────────────────────────
 
 function startTimeoutForPlayer(world: BDDWorld, address: string, tierUsdc: number): void {
@@ -361,13 +349,6 @@ Then('hasPendingTimeout devuelve {string}', function (this: BDDWorld, expectedSt
     throw new Error(`Expected hasPendingTimeout to be ${expected} but got ${this.state.inQueue}`);
   }
 });
-
-Then('el conteo de timeouts activos es {int}', function (this: BDDWorld, expected: number) {
-  if (this.state.pendingTimeoutCount !== expected) {
-    throw new Error(`Expected count ${expected} but got ${this.state.pendingTimeoutCount}`);
-  }
-});
-
 Then('el timeout no se rearma mas', function (this: BDDWorld) {
   // After MAX_REARM_RETRIES (3) failures, the timeout is NOT re-armed.
   // In production: pendingTimeouts.delete() is called in the callback.

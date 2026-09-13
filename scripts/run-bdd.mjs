@@ -6,14 +6,13 @@
 //   --shard INDEX/TOTAL  Distribute tests across CI workers (1-based)
 //   --tags EXPRESSION  Override tag filter from cucumber.json
 //   --module MODULE    Run only feature files for MODULE
-//   --lcov             Generate LCOV coverage from Cucumber JSON report
 //   --quiet            Pipe output (CI-friendly)
 //   --silent           Silence structured logger output on Windows (WORKER_LOG_LEVEL=off)
 //   --all              Alias for full run (default)
 
 import { spawnSync } from 'node:child_process';
 import { readFileSync as readFileSyncSync } from 'node:fs';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -72,52 +71,6 @@ function filterByModule(files, name) {
   );
 }
 
-async function generateLcov(jsonPath) {
-  const report = JSON.parse(await readFile(jsonPath, 'utf-8'));
-
-  const files = new Map(); // file path -> { lines: Map<line, hitCount> }
-
-  for (const feature of report.features ?? []) {
-    for (const scenario of feature.scenarios ?? []) {
-      for (const step of scenario.steps ?? []) {
-        if (step.result?.status !== 'passed') continue;
-        const match = (step.location?.file ?? '').match(/specs\/(.+)\.ts$/);
-        if (!match) continue;
-        const filePath = join(root, match[1]);
-        const line = step.location?.line;
-        if (!line) continue;
-        if (!files.has(filePath)) files.set(filePath, new Map());
-        const lines = files.get(filePath);
-        lines.set(line, (lines.get(line) ?? 0) + 1);
-      }
-    }
-  }
-
-  let lcov = '';
-  let idx = 0;
-  for (const [filePath, lines] of files) {
-    idx++;
-    lcov += `TSF:\n`;
-    lcov += `TN:${idx}\n`;
-    lcov += `SF:${filePath}\n`;
-    let hitLines = 0;
-    let totalLines = 0;
-    for (const [line, hits] of lines) {
-      totalLines = Math.max(totalLines, line);
-      lcov += `DA:${line},${hits}\n`;
-      if (hits > 0) {
-        hitLines++;
-      }
-    }
-    // NF is total number of lines, not the max line number
-    lcov += `NF:${totalLines}\n`;
-    lcov += `FNDA:${hitLines},${filePath}\n`;
-    lcov += `FN:${filePath}\n`;
-    lcov += `end_of_record\n`;
-  }
-  return lcov;
-}
-
 // ── CLI parsing ────────────────────────────────────────────────────
 
 function parseFlags(argv) {
@@ -126,7 +79,6 @@ function parseFlags(argv) {
     shard: null,
     tags: null,
     module: null,
-    lcov: false,
     quiet: false,
     silent: false,
   };
@@ -144,8 +96,6 @@ function parseFlags(argv) {
       i += 2;
     } else if (a === '--module' && argv[i + 1]) {
       flags.module = argv[i + 1].toLowerCase();
-      i += 2;
-    } else if (a === '--lcov') {
       flags.lcov = true;
       i++;
     } else if (a === '--quiet') {
@@ -326,21 +276,6 @@ async function main() {
       console.error('Report check failed:', err.message);
     }
     process.exit(1);
-  }
-
-  // 6. Post-run: LCOV
-  if (flags.lcov) {
-    const reportPath = join(root, 'reports', 'cucumber-report.json');
-    const covDir = join(root, 'reports', 'bdd-coverage');
-    try {
-      await mkdir(covDir, { recursive: true });
-      const lcov = await generateLcov(reportPath);
-      await writeFile(join(covDir, 'coverage.lcov'), lcov);
-      console.log(`LCOV report written to ${join(covDir, 'coverage.lcov')}`);
-    } catch (err) {
-      console.error('LCOV generation failed:', err.message);
-      process.exitCode = 1;
-    }
   }
 
   // 6. Post-run: parallel pass-rate check
