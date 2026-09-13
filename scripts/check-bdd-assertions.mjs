@@ -220,3 +220,48 @@ if (fresh.length) {
 }
 
 console.log('\nGate PASSED — no new vacuous steps.');
+
+// ── Origin of the truth (reported, not gated) ─────────────────────────────
+//
+// "The step compares something" is not "the step compares something the system
+// produced". A Then that only reads fields the scenario itself wrote into the world
+// verifies the test, not the code. This is printed on every run so the number
+// cannot quietly rot, but it does not block: a world field is legitimate when a
+// production call wrote it, and that cannot be decided by reading one step.
+
+const PRODUCTION_SOURCES = ['worker.', 'testCapa1', 'sessionManager'];
+const allSteps = [];
+for (const file of walk(STEP_DIR)) {
+  for (const step of stepsIn(file)) {
+    if (step.keyword !== 'Then' || !asserts(step.bodyText)) continue;
+    const reads = [
+      ...new Set([...step.bodyText.matchAll(/this\.state\.([A-Za-z0-9_]+)/g)].map((m) => m[1])),
+    ];
+    const fromProduction = PRODUCTION_SOURCES.some(
+      (s) => step.bodyText.includes(`this.state.${s}`) || step.bodyText.includes(s),
+    );
+    const worldFields = reads.filter((r) => !/^(worker|testCapa1|sessionManager)$/.test(r));
+    allSteps.push({ fromProduction, worldFields });
+  }
+}
+const asserting = allSteps.length;
+const fromProd = allSteps.filter((s) => s.fromProduction).length;
+const worldOnly = allSteps.filter((s) => !s.fromProduction && s.worldFields.length).length;
+const pure = asserting - fromProd - worldOnly;
+const pct = (n) => `${((n / Math.max(asserting, 1)) * 100).toFixed(1)}%`;
+console.log('\nOrigin of the compared value (Then steps that assert):');
+console.log(
+  `  reads production code (worker/testCapa1/sessionManager): ${fromProd}  ${pct(fromProd)}`,
+);
+console.log(
+  `  reads ONLY scenario fields (this.state.*):               ${worldOnly}  ${pct(worldOnly)}`,
+);
+console.log(`  reads neither (pure function or a literal):              ${pure}  ${pct(pure)}`);
+if (worldOnly > 0) {
+  console.log(
+    `  -> ${worldOnly} assertions can pass because the scenario wrote the value it then checks.`,
+  );
+  console.log(
+    '     Connect them to production state, or prove them by mutation (scripts/bdd-mutation-probe.mjs).',
+  );
+}
