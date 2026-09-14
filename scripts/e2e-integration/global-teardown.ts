@@ -7,12 +7,13 @@
  */
 
 import { existsSync, unlinkSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
 import { killGracefully, PID_FILE, readPids } from './lib/spawn-helpers';
 
 /* biome-ignore-all lint/suspicious/noConsole: teardown trace */
 
-const REPO_ROOT = resolve(__dirname, '..', '..');
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 export default async function globalTeardown(): Promise<void> {
   console.log('[globalTeardown] cleaning up F2-P0 stack');

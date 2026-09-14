@@ -22,14 +22,18 @@
  */
 
 import { writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { deployStack } from './lib/deploy-stack';
 import { clearPidFile, spawnDetached, waitForRpc } from './lib/spawn-helpers';
 
 /* biome-ignore-all lint/suspicious/noConsole: prepare-stack progress trace */
 
 const RPC_URL = 'http://localhost:8545';
-const REPO_ROOT = resolve(__dirname, '..', '..');
+// ESM: the root package.json declares `"type": "module"`, so tsx runs this file as
+// an ES module, where `__dirname` does not exist. Anchoring on `import.meta.url`
+// keeps the root derived from this file rather than from `process.cwd()`.
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // @security WELL-KNOWN hardhat default account #2 private key. NOT a real
 // secret — published in hardhat docs and used by every hardhat-based dev

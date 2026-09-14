@@ -15,7 +15,8 @@
  */
 
 import { readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
 
 /* biome-ignore-all lint/suspicious/noConsole: deploy progress trace */
 import {
@@ -51,9 +52,9 @@ const hardhatLocal = {
 
 type Artifact = { abi: readonly unknown[]; bytecode: Hex };
 
-// Anchor relative to THIS file so process.cwd() doesn't matter.
-// tsx (Playwright's TS loader uses esbuild + similar) shims __dirname.
-const REPO_ROOT = resolve(__dirname, '..', '..', '..');
+// ESM: __dirname is not defined (root package.json has "type": "module").
+// Derive the repo root from this file's location via import.meta.url.
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
 function loadArtifact(folder: string, name: string): Artifact {
   const root = join(REPO_ROOT, 'contracts', 'artifacts', 'contracts');

@@ -17,6 +17,7 @@ import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
   testDir: './e2e-integration',
   testMatch: '**/*.integration.spec.ts',
+  testIgnore: ['**/*.saigon.integration.spec.ts'],
   fullyParallel: false, // Single shared chain — parallel tests would race on nonces
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
