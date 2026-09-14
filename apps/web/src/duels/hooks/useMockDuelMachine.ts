@@ -16,6 +16,12 @@ interface UseMockDuelMachineArgs {
   tierAmount: string;
   /** E2E-only deterministic override for the mock 50/50 chooser assignment. */
   chooserOverride?: boolean;
+  /**
+   * E2E-only: hold the duel in its playing phase instead of auto-resolving after
+   * RESOLVE_DURATION_MS. Opt-in (the `?k=pin…` key) because the auto-resolve is
+   * real product behaviour that other scenarios depend on to reach a result.
+   */
+  pinPhase?: boolean;
 }
 
 export interface MockDuelMachineState {
@@ -80,6 +86,7 @@ export function useMockDuelMachine({
   gamePlugin,
   tierAmount,
   chooserOverride,
+  pinPhase,
 }: UseMockDuelMachineArgs): MockDuelMachineState {
   // @security MOCK ONLY: production reads chooser from the duel:choice_required WS message.
   // A provided override wins over the random draw so the E2E can exercise the
@@ -211,6 +218,7 @@ export function useMockDuelMachine({
     };
 
     if (gameId === COIN_FLIP_GAME_ID) {
+      if (pinPhase) return cleanup;
       if (!isChooser) {
         // Non-chooser: simulate opponent making a choice after a brief delay
         const opponentChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
@@ -223,6 +231,12 @@ export function useMockDuelMachine({
       }
       return cleanup;
     }
+
+    // Scenario pin (see pinPhase): the 3s auto-resolve unmounts the canvas, which
+    // races any scenario that samples the playing phase -- it does not test the
+    // resolve. Unset by default, so plain browsing and every other scenario keep
+    // the real auto-resolve.
+    if (pinPhase) return cleanup;
 
     resolveTimerRef.current = setTimeout(() => resolveDuel(gen), RESOLVE_DURATION_MS);
     return cleanup;
