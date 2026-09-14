@@ -16,7 +16,19 @@ vi.mock('@/shared/lib/env', () => ({
   assertMockMode: vi.fn(),
 }));
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { HistoryContent } from '@/history/ui/HistoryContent';
+
+// useQuery needs a provider; retry:false settles failed queries immediately so
+// tests exercise the terminal states deterministically.
+function renderHistory() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <HistoryContent />
+    </QueryClientProvider>,
+  );
+}
 
 beforeEach(() => {
   mockEnv.IS_MOCK_MODE = true;
@@ -27,20 +39,27 @@ afterEach(() => {
 });
 
 describe('HistoryContent — IS_MOCK_MODE branch', () => {
-  it('HC.1 — IS_MOCK_MODE=false: initial data.loaded=true (from initializer), returns null when duels is empty array', () => {
+  it('HC.1 — IS_MOCK_MODE=false: initial data.loaded=true (from initializer), returns null when duels is empty array', async () => {
     // !IS_MOCK_MODE → loaded=true at initial state, duels=[] → HistoryEmptyState
     mockEnv.IS_MOCK_MODE = false;
-    render(<HistoryContent />);
-    // Empty state renders heading "Historial de duelos".
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Historial de duelos' }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Sin duelos todavía' })).toBeInTheDocument();
+    renderHistory();
+    // Outside mock mode the query hits the worker API, absent in unit tests:
+    // the query settles into an error state and the page shows the visible
+    // empty state (never a blank screen).
+    await waitFor(
+      () => {
+        expect(
+          screen.getByRole('heading', { level: 1, name: 'Historial de duelos' }),
+        ).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Sin duelos todavía' })).toBeInTheDocument();
+      },
+      { timeout: 5000 },
+    );
   });
 
   it('HC.2 — IS_MOCK_MODE=true: dynamic import of mock-duels resolves, table renders', async () => {
     mockEnv.IS_MOCK_MODE = true;
-    render(<HistoryContent />);
+    renderHistory();
     // Wait for the dynamic import to resolve. The data-table renders the
     // verified-on-chain caption once duels are loaded. Timeout extended to
     // 5000ms (Vitest default testTimeout) because the default 1000ms waitFor
@@ -58,7 +77,7 @@ describe('HistoryContent — IS_MOCK_MODE branch', () => {
 
 describe('HistoryContent — integration with FilterBar', () => {
   it('HC.3 — filter "Victorias": only winning duels remain in the visible rows', async () => {
-    render(<HistoryContent />);
+    renderHistory();
     await waitFor(
       () => {
         expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
@@ -71,7 +90,7 @@ describe('HistoryContent — integration with FilterBar', () => {
   });
 
   it('HC.4 — filter "Derrotas": only losing duels remain', async () => {
-    render(<HistoryContent />);
+    renderHistory();
     await waitFor(
       () => {
         expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
@@ -85,7 +104,7 @@ describe('HistoryContent — integration with FilterBar', () => {
 
 describe('HistoryContent — Pagination integration', () => {
   it('HC.5 — Pagination nav renders when filtered.length > PAGE_SIZE', async () => {
-    render(<HistoryContent />);
+    renderHistory();
     await waitFor(
       () => {
         expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
@@ -98,7 +117,7 @@ describe('HistoryContent — Pagination integration', () => {
   });
 
   it('HC.6 — clicking "Página siguiente" updates the displayed range', async () => {
-    render(<HistoryContent />);
+    renderHistory();
     await waitFor(
       () => {
         expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
@@ -118,7 +137,7 @@ describe('HistoryContent — Pagination integration', () => {
 
 describe('HistoryContent — heading + stats', () => {
   it('HC.7 — heading and stats region render once duels load', async () => {
-    render(<HistoryContent />);
+    renderHistory();
     await waitFor(
       () => {
         expect(screen.getByText('Todos los resultados verificados on-chain')).toBeInTheDocument();
@@ -140,13 +159,13 @@ describe('HistoryContent — aria-busy on loading', () => {
     // rendered DOM, aria-busy is not applicable. This test documents the
     // current behavior and serves as a regression guard — if someone changes
     // the loading state to render a skeleton, they should add aria-busy="true".
-    const { container } = render(<HistoryContent />);
+    const { container } = renderHistory();
     expect(container.innerHTML).toBe('');
   });
 
   it('HC.9 — IS_MOCK_MODE=false: loaded container has no aria-busy after load completes', async () => {
     mockEnv.IS_MOCK_MODE = false;
-    render(<HistoryContent />);
+    renderHistory();
     await waitFor(
       () => {
         expect(

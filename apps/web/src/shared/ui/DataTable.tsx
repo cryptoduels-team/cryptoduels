@@ -55,6 +55,12 @@ export function DataTable<TData extends RowData>({
     },
     onSortingChange,
     onPaginationChange,
+    // The table is fully controlled: the parent owns pagination and passes a fresh
+    // sliced array on every render. TanStack's auto-reset would reset the page
+    // index on each "data change", re-enter onPaginationChange and pin the
+    // component in an endless update cycle that abandons the commit
+    // (measured: pagination frozen while the page still renders).
+    autoResetPageIndex: false,
   });
 
   return (

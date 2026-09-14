@@ -5,7 +5,7 @@
  * disclosure. Returns set/not-set status ONLY for NEXT_PUBLIC_* variables;
  * no actual values or operational metadata are exposed.
  */
-import { webEnv } from '@/config/env';
+import { webEnv } from '@/config/env.server';
 
 export function GET() {
   const isProd = process.env.NODE_ENV === 'production';

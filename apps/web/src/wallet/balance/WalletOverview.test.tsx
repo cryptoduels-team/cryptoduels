@@ -47,7 +47,7 @@ vi.mock('@/wallet/balance/TransactionList', () => ({
   ),
 }));
 
-import { WalletOverview } from '@/wallet/balance/WalletOverview';
+import { WalletOverviewInner } from '@/wallet/balance/WalletOverviewInner';
 
 describe('WalletOverview', () => {
   beforeEach(() => {
@@ -59,7 +59,7 @@ describe('WalletOverview', () => {
   it('WO.1 — mock mode shows static "250.00" balance regardless of hook value', () => {
     mockEnv.IS_MOCK_MODE = true;
     mockHookReturn.formatted = '999.99'; // hook would return this in real mode
-    render(<WalletOverview />);
+    render(<WalletOverviewInner />);
 
     // 250.00 appears in the BalanceCard. (Note: a "0.00" also appears in EscrowCard;
     // we assert the specific mock balance is rendered.)
@@ -69,7 +69,7 @@ describe('WalletOverview', () => {
   it('WO.2 — real mode uses hook formatted balance', () => {
     mockEnv.IS_MOCK_MODE = false;
     mockHookReturn.formatted = '42.50';
-    render(<WalletOverview />);
+    render(<WalletOverviewInner />);
 
     expect(screen.getByText('42.50')).toBeInTheDocument();
   });
@@ -77,7 +77,7 @@ describe('WalletOverview', () => {
   it('WO.3 — real mode with "0.00" hook value renders consistent zero balance', () => {
     mockEnv.IS_MOCK_MODE = false;
     mockHookReturn.formatted = '0.00';
-    render(<WalletOverview />);
+    render(<WalletOverviewInner />);
 
     // The hook now guarantees '0.00' for zero/undefined balances (formatUSDC
     // unifies the display contract across WalletOverview, EscrowCard, and
@@ -86,12 +86,12 @@ describe('WalletOverview', () => {
   });
 
   it('WO.4 — renders the EyebrowBadge "Tu billetera" label', () => {
-    render(<WalletOverview />);
+    render(<WalletOverviewInner />);
     expect(screen.getByText('Tu billetera')).toBeInTheDocument();
   });
 
   it('WO.5 — renders Balance heading h1', () => {
-    render(<WalletOverview />);
+    render(<WalletOverviewInner />);
     expect(screen.getByRole('heading', { level: 1, name: 'Balance' })).toBeInTheDocument();
   });
 
@@ -106,7 +106,7 @@ describe('WalletOverview', () => {
     // escrow + empty-state transaction stub". If product changes that decision,
     // update WalletOverview to consume useWallet().transactions AND update this
     // test. Current behavior is intentional MVP.
-    render(<WalletOverview />);
+    render(<WalletOverviewInner />);
 
     // EscrowCard is rendered (its "En escrow" label appears)
     expect(screen.getByText('En escrow')).toBeInTheDocument();

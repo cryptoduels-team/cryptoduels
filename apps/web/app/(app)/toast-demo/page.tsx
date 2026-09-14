@@ -7,6 +7,7 @@
 
 import { m } from 'motion/react';
 import { notFound } from 'next/navigation';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { toast } from '@/shared/lib/toast';
 
 interface DemoButtonProps {
@@ -39,7 +40,9 @@ function DemoButton({ onClick, variant, children }: DemoButtonProps) {
 }
 
 export default function ToastDemoPage() {
-  if (process.env.NODE_ENV !== 'development') notFound();
+  // Dev-only surface, but the E2E mock build must render it: the toast demo
+  // exercises the Sileo integration in the audited product surface.
+  if (process.env.NODE_ENV !== 'development' && !IS_MOCK_MODE) notFound();
   return (
     <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-6 bg-background p-8">
       <h1 className="font-display text-2xl font-semibold text-foreground">Toast demo</h1>

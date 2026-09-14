@@ -58,7 +58,12 @@
   --warning-muted: #451a03;
 
   /* USDC Brand */
-  --usdc: #2775ca;
+  /* WCAG AA for normal-size text on the dark surfaces: the official USDC blue
+     (#2775ca) reaches only 3.78:1 on background-surface #18181b, below the 4.5:1
+     floor, and the label is used at 11-16px across the nav, tier cards and wallet
+     cards. This is the closest lighter tint of the same hue that clears it (4.92:1),
+     so one token keeps every usage compliant instead of a parallel "bright" token. */
+  --usdc: #478ad2;
   --usdc-muted: #1a3a5c;
 
   /* Nav */

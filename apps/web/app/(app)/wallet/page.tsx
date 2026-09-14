@@ -1,6 +1,6 @@
 import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
 import type { Metadata } from 'next';
-import { webEnv } from '@/config/env';
+import { webEnv } from '@/config/env.server';
 import getQueryClient from '@/shared/lib/get-query-client';
 import { WalletOverview } from '@/wallet/balance/WalletOverview';
 

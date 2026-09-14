@@ -16,7 +16,6 @@ export function SearchButton({ disabled, onClick, label = 'Buscar oponente' }: S
       type="button"
       disabled={disabled}
       onClick={onClick}
-      aria-label="Buscar oponente"
       whileHover={{ scale: 1.02 }}
       whileTap={{ scale: 0.97 }}
       transition={spring.press}
