@@ -29,7 +29,7 @@ import {
 } from './chain-abis';
 import { getAddresses, publicClient } from './chain-helpers';
 
-const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545';
+const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://127.0.0.1:8545';
 
 const hardhatLocal = {
   id: 31337,

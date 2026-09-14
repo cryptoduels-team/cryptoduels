@@ -19,7 +19,7 @@
 import { type Address, createPublicClient, formatUnits, http, type PublicClient } from 'viem';
 import { erc20Abi, vaultBalancesAbi } from './chain-abis';
 
-const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545';
+const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://127.0.0.1:8545';
 
 const hardhatLocal = {
   id: 31337,

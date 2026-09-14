@@ -29,7 +29,7 @@ import { clearPidFile, spawnDetached, waitForRpc } from './lib/spawn-helpers';
 
 /* biome-ignore-all lint/suspicious/noConsole: prepare-stack progress trace */
 
-const RPC_URL = 'http://localhost:8545';
+const RPC_URL = 'http://127.0.0.1:8545';
 // ESM: the root package.json declares `"type": "module"`, so tsx runs this file as
 // an ES module, where `__dirname` does not exist. Anchoring on `import.meta.url`
 // keeps the root derived from this file rather than from `process.cwd()`.
@@ -47,11 +47,14 @@ async function main(): Promise<void> {
   console.log('[prepare-stack] starting F2-P0 deploy phase');
   clearPidFile();
 
-  // 1. hardhat node — `--hostname 0.0.0.0` for IPv4+IPv6 localhost (Chromium
-  // prefers ::1 on Windows). Detached + tracked in PID file so globalTeardown
+  // 1. hardhat node — bound to 127.0.0.1. An earlier `--hostname 0.0.0.0`
+  //     claimed "IPv4+IPv6 localhost", but 0.0.0.0 is IPv4-only: Node >=17
+  //     resolves localhost verbatim and can return ::1 first, so the worker and
+  //     the vrf-bot could not reach the node. Every client URL is pinned to
+  //     127.0.0.1 as well, so no name resolution takes part.
   // can kill it cleanly regardless of which process spawned it.
   console.log('[prepare-stack] spawning hardhat node...');
-  spawnDetached('hardhat-node', 'pnpm', ['exec', 'hardhat', 'node', '--hostname', '0.0.0.0'], {
+  spawnDetached('hardhat-node', 'pnpm', ['exec', 'hardhat', 'node', '--hostname', '127.0.0.1'], {
     cwd: join(REPO_ROOT, 'contracts'),
   });
   await waitForRpc(RPC_URL, 30_000);

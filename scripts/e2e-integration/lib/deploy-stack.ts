@@ -30,7 +30,7 @@ import {
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 
-const RPC_URL = 'http://localhost:8545';
+const RPC_URL = 'http://127.0.0.1:8545';
 const CHAIN_ID = 31337;
 
 // Hardhat default deterministic accounts.

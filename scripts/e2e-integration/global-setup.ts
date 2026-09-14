@@ -201,7 +201,7 @@ export default async function globalSetup(): Promise<void> {
     spawnDetached('worker', 'pnpm', ['exec', 'tsx', `--env-file=${envPath}`, 'src/index.ts'], {
       cwd: workerDir,
     });
-    await waitForHttp('http://localhost:8080/healthz', 60_000, {
+    await waitForHttp('http://127.0.0.1:8080/healthz', 60_000, {
       label: 'worker',
       // The worker's own logger tees to this path (WORKER_LOG_FILE, written by
       // prepare-stack into .env.integration and promoted into process.env above).

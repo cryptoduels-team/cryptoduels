@@ -32,7 +32,7 @@ import { VRF_BOT_SALT } from './lib/vrf-constants';
 // global-setup.ts per spawn — one path for this single VRF bot process.
 installLogTee('VRF_BOT_LOG_FILE');
 
-const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545';
+const RPC_URL = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://127.0.0.1:8545';
 const CHAIN_ID = 31337;
 const FULFILL_DELAY_MS = 200;
 
