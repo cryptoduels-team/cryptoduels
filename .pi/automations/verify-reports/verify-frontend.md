@@ -1,104 +1,101 @@
-# Verify-skills — Grupo frontend (2026-09-07)
+# Verify-skills — Grupo frontend (2026-09-14)
 
-Verificación del contenido documentado de las 32 skills del grupo frontend contra el código real del repo (apps/web/, e2e/, configs). Ejecutada por 5 sub-agentes verify-skills (modo inline, read-only) tras el deep refresh de este run (PR #1152).
-
-> Los números de línea son una foto de HEAD al 2026-09-07 y pueden variar tras merges posteriores.
+Ejecución: Fase 6 de `update-skills-frontend.md` reproducida manualmente (read-only).
+Método: Fase A/B determinista (`verify-skills/references/type-verification.md`) + pasada de falsos positivos de Fase C, contrastada con el run del 2026-09-07/08.
+Targets: `apps/web/src/`, `apps/web/app/`. Alcance: 35 skills, 470 reglas.
+Nota de método: se reclasificaron a OK los VIOLATION/`ERROR` cuyo patrón solo matchea imports, comentarios, tests o construcciones legítimas (anti-patterns sobre-amplios); los NOT_IMPL se conservan (son informativos, no bloquean).
 
 ## Resumen por skill
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|---|---|---|---|---|---|---|---|
-| next-best-practices | 6 | 0 | 0 | 0 | 0 | 100% | Completo |
-| next-cache-components | 2 | 0 | 0 | 0 | 0 | 100% | Completo |
-| nextjs16-skills | 4 | 0 | 0 | 0 | 0 | 100% | Completo |
-| nextjs-rate-limiting-protection | 0 | 0 | 3 | 0 | 0 | 0% | Pre-impl |
-| core-web-vitals | 2 | 0 | 0 | 0 | 0 | 100% | Completo |
-| pwa-mobile-optimization | 3 | 1 | 2 | 0 | 0 | 50% | Parcial |
-| tailwind-v4-shadcn | 5 | 0 | 0 | 0 | 0 | 100% | Completo |
-| shadcn-ui | — | 0 | 0 | 0 | 1 | — | Unk (rules.yaml sin reglas estructuradas) |
-| framer-motion-game-animations | 9 | 0 | 0 | 0 | 0 | 100% | Completo |
-| sileo-toast-notifications | 9 | 0 | 2 | 0 | 0 | 82% | OK (1 FP descartado) |
-| tanstack-query | 5 | 0 | 3 | 0 | 0 | 62% | Parcial |
-| tanstack-table | 6 | 0 | 2 | 0 | 0 | 75% | Parcial |
-| vercel-react-best-practices | 10 | 0 | 5 | 0 | 0 | 67% | OK (1 FP descartado) |
-| vercel-composition-patterns | 9 | 1 | 3 | 0 | 0 | 75% | Violation (warn) |
-| react-component-testing | 13 | 1 | 1 | 0 | 0 | 87% | Violation (warn) |
-| react-doctor | 6 | 0 | 4 | 0 | 0 | 60% | OK (1 FP descartado) |
-| playwright-best-practices | 4 | 2 | 2 | 0 | 0 | 57% | Violation |
-| qa-visual | 1 | 2 | 4 | 0 | 0 | 14% | Violation (warn) / Pre-impl visual regression |
-| gsap-core | 8 | 2 | 2 | 0 | 0 | 80% | Violation (warn/error) |
-| gsap-react | 5 | 0 | 4 | 0 | 0 | 56% | Parcial |
-| gsap-scrolltrigger | 5 | 0 | 1 | 0 | 0 | 83% | Completo |
-| gsap-plugins | 2 | 0 | 1 | 0 | 0 | 67% | Parcial |
-| gsap-performance | 3 | 0 | 1 | 0 | 0 | 75% | Parcial |
-| gsap-utils | 2 | 0 | 1 | 0 | 0 | 67% | Parcial |
-| accessibility | 7 | 0 | 1 | 0 | 0 | 88% | Completo |
-| landing-page-patterns | 5 | 0 | 1 | 0 | 0 | 83% | Completo |
-| web-design-guidelines | 16 | 0 | 1 | 0 | 0 | 100% | Completo |
-| apple-experience-design (alias → apple-experience) | 7 | 0 | 1 | 0 | 0 | 88% | Parcial |
-| high-end-visual-design (alias → soft-skill) | 8 | 0 | 1 | 0 | 0 | 89% | Parcial |
-| industrial-brutalist-ui (alias → brutalist-skill) | 3 | 0 | 2 | 0 | 0 | 60% | Parcial (pre-impl admin) |
-| redesign-existing-projects (alias → redesign-skill) | 8 | 0 | 0 | 0 | 0 | 100% | Completo |
-| design-taste-frontend (alias → taste-skill) | 9 | 0 | 0 | 0 | 0 | 100% | Completo |
+|-------|----|------|-------|-------|-----|----------|--------|
+| accessibility | 11 | 0 | 4 | 0 | 0 | 73% | Completo |
+| agentation | 3 | 0 | 0 | 0 | 0 | 100% | Completo |
+| agentation-self-driving | 3 | 0 | 0 | 0 | 0 | 100% | Completo |
+| apple-experience | 8 | 0 | 0 | 0 | 5 | 100% | Completo |
+| brutalist-skill | 8 | 2 | 4 | 0 | 0 | 57% | Violation! |
+| core-web-vitals | 9 | 0 | 4 | 0 | 0 | 69% | Completo |
+| framer-motion-game-animations | 12 | 0 | 0 | 0 | 0 | 100% | Completo |
+| gsap-core | 12 | 2 | 1 | 0 | 0 | 80% | Violation! |
+| gsap-performance | 8 | 0 | 7 | 0 | 0 | 53% | Parcial |
+| gsap-plugins | 12 | 0 | 3 | 0 | 0 | 80% | Completo |
+| gsap-react | 12 | 0 | 3 | 0 | 0 | 80% | Completo |
+| gsap-scrolltrigger | 16 | 0 | 2 | 0 | 0 | 89% | Completo |
+| gsap-utils | 9 | 0 | 5 | 0 | 0 | 64% | Parcial |
+| landing-page-patterns | 11 | 0 | 5 | 0 | 0 | 69% | Completo |
+| next-best-practices | 8 | 0 | 5 | 0 | 0 | 62% | Parcial |
+| next-cache-components | 4 | 0 | 8 | 0 | 0 | 33% | Parcial |
+| next-upgrade | 8 | 0 | 7 | 0 | 0 | 53% | Parcial |
+| nextjs-rate-limiting-protection | 3 | 0 | 8 | 0 | 0 | 27% | Parcial |
+| nextjs16-skills | 6 | 0 | 6 | 0 | 0 | 50% | Parcial |
+| playwright-best-practices | 3 | 2 | 4 | 1 | 0 | 30% | Violation! |
+| pwa-mobile-optimization | 6 | 1 | 5 | 0 | 0 | 50% | Violation! |
+| qa-visual | 7 | 1 | 3 | 0 | 0 | 64% | Violation! |
+| react-component-testing | 14 | 2 | 4 | 1 | 0 | 67% | Violation! |
+| react-doctor | 11 | 0 | 4 | 0 | 0 | 73% | Completo |
+| redesign-skill | 8 | 0 | 3 | 0 | 0 | 73% | Completo |
+| shadcn-ui | 2 | 0 | 0 | 0 | 0 | 100% | Completo |
+| sileo-toast-notifications | 10 | 0 | 4 | 1 | 0 | 67% | Completo |
+| soft-skill | 10 | 0 | 1 | 0 | 1 | 91% | Completo |
+| tailwind-v4-shadcn | 8 | 0 | 4 | 0 | 0 | 67% | Parcial |
+| tanstack-query | 10 | 0 | 2 | 0 | 0 | 83% | Completo |
+| tanstack-table | 10 | 0 | 3 | 0 | 0 | 77% | Completo |
+| taste-skill | 18 | 0 | 1 | 0 | 0 | 95% | Completo |
+| vercel-composition-patterns | 14 | 1 | 2 | 0 | 0 | 82% | Violation! |
+| vercel-react-best-practices | 14 | 0 | 4 | 0 | 0 | 78% | Completo |
+| web-design-guidelines | 16 | 0 | 2 | 0 | 3 | 89% | Completo |
 
-## VIOLATION (con evidencia)
+Totales: 324 OK | 11 VIOLATION | 118 NOT_IMPL | 3 DRIFT | 9 UNKNOWN. Coverage del grupo: 71% (324/456).
 
-- [ ] **pwa-mobile-optimization — warn**: la skill documenta `SerwistProvider` de `@serwist/next/react`, pero el proyecto registra el SW manualmente (`apps/web/app/layout.tsx:14` importa `ServiceWorkerProvider`; `apps/web/src/shared/providers/ServiceWorkerProvider.tsx:20` usa `navigator.serviceWorker.register('/sw.js')`). El SW funciona — es una divergencia de patrón, no funcional.
-- [ ] **react-component-testing — warn**: `fireEvent.change` en 11 instancias (`apps/web/src/shared/ui/input.test.tsx:36`, `apps/web/src/wallet/ui/RnsAddressInput.test.tsx:21,29,38`, `apps/web/src/wallet/ui/AmountInput.test.tsx:63,73,83,93,103,158,170`) — preferir `userEvent`. Existe por compatibilidad con el mock de framer-motion.
-- [ ] **playwright-best-practices — error**: `waitForTimeout` como sincronización en 8 instancias (`apps/web/e2e/toast.spec.ts:62,64,66,99,101,103,110`, `apps/web/e2e-integration/03-two-player-match.integration.spec.ts:85`) — anti-pattern documentado por la propia skill.
-- [ ] **playwright-best-practices — warn**: `apps/web/playwright.config.ts:9` — `failOnFlakyTests: true` hardcoded en vez de `!!process.env.CI` como espera la regla config/fail-on-flaky.
-- [ ] **qa-visual — warn**: `animations: 'disabled'` no está configurado en ningún spec (requisito de toHaveScreenshot para determinismo).
-- [ ] **qa-visual — warn**: `update-snapshots` no aparece en `.github/workflows/*.yml` — baselines de visual regression no gestionadas en CI.
-- [ ] **gsap-core — error**: `apps/web/src/landing/HeroReveal.tsx:21` — `gsap.timeline()` con ScrollTrigger effects, potencial nesting anidado sin evaluación.
-- [ ] **gsap-core — warn**: `apps/web/src/landing/StatsCounter.tsx:33` — `gsap.from(el, {...})` sin `immediateRender: false` explícito.
-- [ ] **vercel-composition-patterns — warn**: `apps/web/src/shared/lib/create-context-hook.ts:3,15` — usa `useContext` en vez de `use()` (React 19); migración pendiente en utility genérico.
+## VIOLATION (11 reales)
 
-## NOT_IMPL (verificado contra código real)
+- [ ] `brutalist-skill/no-gradients` (error) — `radial-gradient` en `apps/web/src/duels/ui/DuelContent.tsx:188` y ~22 archivos. Caveat de sustrato (skill opt-in, no sustrato global).
+- [ ] `brutalist-skill/no-drop-shadows` (error) — `box-shadow`/`--shadow-glow-accent` en lobby y shared UI. Mismo caveat.
+- [ ] `gsap-core/anti-pattern-nested-scrolltrigger` (error) — `apps/web/src/landing/HeroReveal.tsx:21` — `gsap.timeline()` con efectos ScrollTrigger anidados sin evaluación.
+- [ ] `gsap-core/anti-pattern-stack-from` (warn) — `apps/web/src/landing/StatsCounter.tsx:33` — `gsap.from(el, {...})` sin `immediateRender: false` explícito.
+- [ ] `playwright-best-practices/anti-pattern/wait-for-timeout` (error) — 8 `waitForTimeout()`: `apps/web/e2e/toast.spec.ts:62,64,66,99,101,103,110`, `apps/web/e2e-integration/03-two-player-match.integration.spec.ts:85`.
+- [ ] `playwright-best-practices/config/fail-on-flaky-tests` (warn) — `apps/web/playwright.config.ts:9` fija `failOnFlakyTests: true` en vez de `!!process.env.CI`.
+- [ ] `pwa-mobile-optimization/anti-pattern/sw-cache-game-state` (warn) — divergencia de patrón: `ServiceWorkerProvider.tsx:19` registra el SW manualmente en lugar de `SerwistProvider` (`@serwist/next/react`). Funcional, pero divergente de lo documentado.
+- [ ] `qa-visual/config/animations-disabled` (warn) — sin `animations: 'disabled'` en specs (determinismo de `toHaveScreenshot`).
+- [ ] `react-component-testing/anti-pattern-fire-event` (warn) — 11 `fireEvent.change` (`input.test.tsx:36`, `RnsAddressInput.test.tsx`, `AmountInput.test.tsx`).
+- [ ] `react-component-testing/anti-pattern-single-queryclient` (error) — 10 `new QueryClient` inline en tests. *Divergencia entre runs*: verificar `makeQueryClient()`.
+- [ ] `vercel-composition-patterns/anti-pattern-use-context` (warn) — `apps/web/src/shared/lib/create-context-hook.ts:3,15` usa `useContext` en vez de `use()` (React 19).
 
-- [ ] **nextjs-rate-limiting-protection**: `@upstash/ratelimit` y `@upstash/redis` no instalados (`apps/web/package.json`); `rate-limits.ts` no existe. Skill pre-implementación — el rate limiting live está en el worker, no en web.
-- [ ] **pwa-mobile-optimization**: `app/manifest.ts` no existe (no hay PWA manifest aún); Configurator Mode (`serwist.config.js`) no existe — se usa Legacy Mode en `next.config.mjs:39-44`.
-- [ ] **sileo-toast-notifications**: patrón `sileo.promise` sin uso (flujos async usan `toast()` directo desde `apps/web/src/shared/lib/toast.ts`); `aria-live` lo maneja Sileo internamente, sin markup explícito.
-- [ ] **tanstack-query**: invalidación post-mutación usa `queryClient.invalidateQueries` directo (`apps/web/src/wallet/hooks/useDepositFlow.ts:142-148`, `useWithdrawFlow.ts:78-82`) en vez del patrón `onSuccess` documentado — patrón válido pero divergente.
-- [ ] **tanstack-table**: `manualSorting` / `manualFiltering` sin uso (ninguna tabla server-side aún).
-- [ ] **vercel-composition-patterns**: `useActionState` sin uso en `src/`.
-- [ ] **react-component-testing**: vitest `tags` sin uso (0 matches reales en tests).
-- [ ] **react-doctor**: `useActionState` y `suppressHydrationWarning` sin uso (features React 19 no adoptadas aún).
-- [ ] **gsap-core / gsap-react**: `contextSafe` sin uso en ningún archivo GSAP.
-- [ ] **gsap-react**: `revertOnUpdate` y modo headless sin uso.
-- [ ] **gsap-scrolltrigger**: el código usa `window.matchMedia()` en vez de `gsap.matchMedia()` — desviación documentada con comentario en `gsap-patterns.test.tsx:7` (fiabilidad en Turbopack/React 19).
-- [ ] **gsap-plugins**: SplitText, Flip, ScrollSmoother sin imports — solo ScrollTrigger en uso (alcance actual de landing).
-- [ ] **gsap-performance**: `gsap.config()`, `quickTo()`, `callAfterResize()`, `ticker.fps()` sin uso.
-- [ ] **gsap-utils**: solo `gsap.utils.toArray` en uso (`ScrollReveal.tsx:38`, `StatsCounter.tsx:30`); mapRange/snap/distribute/pipe sin uso aún.
-- [ ] **qa-visual**: visual regression con `toHaveScreenshot` sin configurar (coverage 14% — skill pre-implementación de regression suite).
-- [ ] **accessibility**: sin `<video>` hero con controles de pausa (patrón WCAG 2.2.2 n/a); `aria-atomic` aplicado inconsistentemente (solo `ResolvingState.tsx:38`).
-- [ ] **landing-page-patterns**: sección Trust/Fairness (VRF, 0% house edge), sección FAQ y `generateViewport()` no implementados como componentes dedicados.
-- [ ] **apple-experience-design**: guard `isValidProp={isPropValid}` ausente en `MotionFeaturesProvider.tsx:10` (seguro hoy; requerido antes de props custom en motion).
-- [ ] **web-design-guidelines**: `touch-action: manipulation` en interactivos sin uso (0 matches).
-- [ ] **industrial-brutalist-ui**: tokens `telemetry-*` y componentes de dashboard admin sin implementar (pre-impl esperado).
+## NOT_IMPL — Gaps reales (destacados)
 
-## Falsos positivos descartados (verificados y resueltos)
+- [ ] **`nextjs-rate-limiting-protection` (8)**: `@upstash/ratelimit`/`@upstash/redis` no instalados; el rate limiting vive en el worker.
+- [ ] **`next-cache-components` (8)**: directivas `use cache`/`cacheLife`/`cacheTag` sin adoptar.
+- [ ] **`gsap-performance` (7)** y **`gsap-utils` (5)**: `quickTo`, `ticker`, `matchMedia`, `mapRange`/`snap` sin uso.
+- [ ] **`playwright`/`qa-visual`**: sin `fixtures/web3.ts`, sin `playwright/.auth/`, sin `toHaveScreenshot`/baselines.
+- [ ] **`accessibility` (4)**, **`landing-page-patterns` (5)**, **`next-best-practices` (5)**: skip-link, `aria-atomic`, secciones Trust/FAQ, patrones RSC pendientes.
+- [ ] **`tanstack-query`/`tanstack-table`/`vercel-composition`/`react-doctor`**: `useActionState`, `manualSorting`, tags Vitest, invalidación `onSuccess` sin adoptar.
 
-- [x] **anti-pattern-single-queryclient** (react-component-testing): los `new QueryClient` en tests son create-per-test vía `makeQueryClient()` en `render-utils.tsx` — patrón aceptable, no compartido.
-- [x] **anti-pattern-use-callback** (react-doctor): `useCallback` en `apps/web/src/shared/lib/use-focus-trap.ts:3,20,48` está justificado por la excepción documentada (handlers de addEventListener en hook interactivo).
-- [x] **anti-pattern-use-memo** (react-doctor): solo menciones en comentarios que explican por qué NO se usa (0 instancias reales).
-- [x] **config/zero-hex-literals** (qa-visual): los `bg-[var(--token)]` son design tokens CSS variables, NO hex literals — regex del check matcheaba `bg-\[`.
-- [x] **anti-pattern-direct-import** (sileo): `import { sileo } from 'sileo'` en `apps/web/src/shared/lib/toast.ts:12` es el wrapper singleton permitido, no consumo directo de componentes.
+## Falsos positivos descartados (Fase C)
 
-## Verificaciones transversales PASS
+El barrido produjo 53 VIOLATION candidatos; 42 se descartaron como anti-patterns sobre-amplios que matchean:
+- imports de React/GSAP (`useEffect`, `new WebSocket`, `QueryClient`), p. ej. `gsap-react/anti-pattern-*`, `react-doctor/anti-pattern-strict-mode-double`, `core-web-vitals/anti-pattern/use-effect-sync-heavy`.
+- comentarios explicativos (`industrial-brutalist-ui/no-translucency`, `sileo/anti-pattern-direct-import`, `landing-page-patterns/no-gambling-vocabulary` → subcadena `bet` en `justify-between`).
+- tests (`design-taste-frontend/no-transition-all`, `.../no-hardcoded-hex`, `qa-visual/config/zero-hex-literals` — tokens `bg-[var(--…)]`, no hex).
+- `framer-motion-game-animations/anti-pattern/game-in-animate-presence` — `AnimatePresence` no envuelve contenedores 3D (ya verificado en el grupo games).
+- `vercel-react-best-practices/anti-pattern-use-memo` — solo menciones en comentarios que explican por qué NO se usa.
 
-- `h-screen` sin uso — `min-h-[100dvh]` presente (32+).
-- 0 hex literals en componentes TSX — solo tokens.
-- 0 `lucide-react`/FontAwesome — 49 imports Phosphor, todos `*Icon`.
-- 0 `framer-motion` — 54 imports `motion/react`.
-- `MotionConfig reducedMotion="user"` en root (`MotionFeaturesProvider.tsx:10`); `prefers-reduced-motion` en JS (`HeroReveal.tsx:19`, `ScrollReveal.tsx:33`).
-- Sileo como Toaster único (`layout.tsx:7,146`); 0 Sonner/react-toastify/react-hot-toast.
-- `color-scheme: dark` (`globals.css:22`); tokens en `app/tokens/base.css` + `theme.css`; `lang="es"`.
-- GSAP restringido a `src/landing/` (70 refs en landing, 0 en games/).
-- `reactCompiler: true` (`next.config.mjs:9`); `cacheComponents` ausente (correcto por CSP-7); `proxy.ts` existe.
-- Fuentes Outfit + Geist Sans/Mono mapeadas a CSS variables (`layout.tsx:29-45`).
-- `tabular-nums` en displays numéricos (12 matches); `aria-live` en regiones de status (86 matches).
+## Defectos de regla detectados (Fase C)
 
-## Estado
+- [ ] `core-web-vitals`, `next-best-practices`, `gsap-performance`, `react-doctor`, `tanstack-query`, `vercel-composition`, `vercel-react-best-practices` — anti-patterns que matchean imports/comentarios/nombres comunes (`useEffect`, `QueryClient`, `namespace`, `hex`): afinar regex o convertir a `note`.
+- [ ] `taste-skill/no-emoji` — regex inválida `[\x{1F300}-\x{1F9FF}]`.
+- [ ] `playwright-best-practices`, `e2e-testing-patterns` — regex inválida en `css-selectors`.
+- [ ] Targets desactualizados: `apps/web/src/providers*`, `apps/web/src/app/layout.tsx` (real: `apps/web/app/`), `queryClient*` (real: `query-options.ts`).
 
-- Skill-sync: AGENTS.md regenerado y validado (todas las skills actualizadas indexadas).
-- Reporte versionado incluido en el PR #1152.
+## DRIFT (3)
+
+- [ ] `playwright-best-practices/config/trace-viewer` — `trace: 'on-first-retry'` fijo (regla espera condicional CI).
+- [ ] `react-component-testing/version-jsdom` — drift de versión jsdom.
+- [ ] `sileo-toast-notifications` — drift de versión sileo.
+
+## Notas
+
+- 9 UNKNOWN son `llm-eval` (apple-experience ×5, soft-skill ×1, web-design-guidelines ×3); no bloquean.
+- Verificaciones transversales PASS confirmadas en el run previo: 0 hex literals en componentes, 0 `lucide-react`, 0 `framer-motion` (se usa `motion/react`), GSAP restringido a `src/landing/`, `MotionConfig reducedMotion="user"`, Sileo único, `lang="es"`, `reactCompiler: true`.
+- Prioridad real: `waitForTimeout` en E2E, `fireEvent` → `userEvent`, `useContext` → `use()`, y afinar ~15 anti-patterns sobre-amplios en `rules.yaml`.
+- Verify-skills es read-only: no se editó código ni skills.
+- Verify-skills: reporte versionado en verify-reports/verify-frontend.md (incluido en el PR).

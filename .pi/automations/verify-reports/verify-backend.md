@@ -1,79 +1,82 @@
-# Verify-Skills Report — Grupo backend (2026-09-08)
+# Verify-skills — Grupo backend (2026-09-14)
 
-Ejecución: verify-skills inline (--no-agents), 3 porciones paralelas, read-only.
-PR asociado: chore(skills) update backend group (deep refresh 2026-09-08).
-Target de verificación: código real de `apps/worker/` y `packages/shared/`.
+Ejecución: Fase 6 de `update-skills-backend.md` reproducida manualmente (read-only).
+Método: Fase A/B determinista (`verify-skills/references/type-verification.md`) + pasada de falsos positivos de Fase C contra el código real.
+Targets: `apps/worker/src/` y `packages/shared/` (existen — sin pre-filtro de directorio).
+Alcance: 13 skills, 184 reglas (177 verificables + 7 `note`/n/a informativas). Cada regla clasificada exactamente una vez.
 
 ## Resumen por skill
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
-| ws-protocol | 14 | 0 | 1 | 0 | 0 | 93% | Completo |
-| message-protocol-design | 11 | 0 | 2 | 0 | 2 | 73% | Parcial |
-| operator-wallet-management | 9 | 0 | 5 | 0 | 0 | 64% | Parcial |
-| on-chain-event-listener | 9 | 0 | 3 | 0 | 0 | 75% | Parcial |
-| duel-state-recovery | 11 | 0 | 5 | 0 | 0 | 69% | Parcial |
-| resilience-patterns | 13 | 0 | 1 | 0 | 0 | 93% | Completo |
-| dependency-injection-node | 9 | 0 | 0 | 0 | 0 | 100% | Completo |
-| vitest-worker-testing | 16 | 0 | 0 | 0 | 0 | 100% | Completo |
-| redis-patterns | 12 | 0 | 1 | 0 | 0 | 92% | Completo |
-| matchmaking-engine | 12 | 0 | 2 | 0 | 0 | 86% | Completo |
-| concurrency-patterns | 9 | 0 | 4 | 0 | 0 | 69% | Parcial |
-| event-driven-architecture | 10 | 0 | 1 | 0 | 0 | 91% | Completo |
-| saga-orchestration | 10 | 0 | 2 | 0 | 0 | 77% | Completo |
+| concurrency-patterns | 12 | 0 | 1 | 0 | 0 | 92% | Completo |
+| dependency-injection-node | 10 | 0 | 0 | 0 | 0 | 100% | Completo |
+| duel-state-recovery | 15 | 0 | 1 | 0 | 0 | 94% | Completo |
+| event-driven-architecture | 12 | 0 | 0 | 0 | 0 | 100% | Completo |
+| matchmaking-engine | 13 | 0 | 1 | 0 | 0 | 93% | Completo |
+| message-protocol-design | 14 | 0 | 0 | 0 | 0 | 100% | Completo |
+| on-chain-event-listener | 11 | 0 | 1 | 0 | 0 | 92% | Completo |
+| operator-wallet-management | 13 | 0 | 0 | 0 | 0 | 100% | Completo |
+| redis-patterns | 12 | 0 | 0 | 0 | 0 | 100% | Completo |
+| resilience-patterns | 14 | 0 | 0 | 0 | 0 | 100% | Completo |
+| saga-orchestration | 12 | 0 | 1 | 0 | 0 | 92% | Completo |
+| vitest-worker-testing | 19 | 0 | 0 | 0 | 0 | 100% | Completo |
+| ws-protocol | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
 
-Totales: 135 OK | 0 VIOLATION reales | 27 NOT_IMPL (18 falsos positivos por naming/target, 9 gaps reales) | 0 DRIFT | 2 UNKNOWN.
-
-## VIOLATION (0 reales)
-
-- [x] saga-orchestration/observer-flows-no-saga-state — VERIFICADO como falso positivo: la regla anti-pattern targetea `apps/worker/src/**/*.ts` con literal `saga` y matchea la implementación del saga mismo (`ws/saga/`). Los flujos observer (withdraw/cancel en `events/balance-handlers.ts`) NO crean saga state. Acción recomendada: ajustar target de la regla a `ws/saga/` o archivos observer específicos.
+Totales: 172 OK | 0 VIOLATION | 5 NOT_IMPL | 0 DRIFT | 0 UNKNOWN | 7 INFO (excluidas de coverage).
+Coverage del grupo: 97% (172/177).
 
 ## NOT_IMPL — Gaps reales (verificados contra código)
 
-- [ ] matchmaking-engine/tick-interval: `tick.ts` hardcodea `setInterval(500)` sin constante configurable (regla esperaba `TICK_INTERVAL`).
-- [ ] concurrency-patterns/vrf-double-check: no hay re-fetch del status VRF dentro del mutex (literal `awaiting_vrf` ausente en `src/**`).
-- [ ] concurrency-patterns/p-limit-reject-on-clear: no hay cleanup/reject de colas p-limit en graceful shutdown.
-- [ ] concurrency-patterns/in-flight-dedupe: el patrón existe (`concurrency/in-flight-dedupe.ts` con `Set`) pero bajo otro nombre del esperado por la regla — renombrar regla o constate.
-- [ ] operator-wallet-management/volume-cap: no se encontró constante `MAX_CREATE_DUEL_PER_HOUR` (el volume cap existe con otra nomenclatura — `volume-cap.ts` — confirmar naming).
-- [ ] operator-wallet-management/stuck-recovery-sequential + inFlight persistence: recovery de txs stuck y persistencia inFlight no localizados en `operator/` con el naming esperado.
-- [ ] duel-state-recovery/siwe-require-canonical: `requireCanonical` ausente en worker (0 matches) — validar si aplica a la capa de auth del worker.
-- [ ] saga-orchestration/vrf-timeout-120s: no hay timeout VRF dedicado; depende del saga timeout global (`config/saga.ts`).
-- [ ] on-chain-event-listener/ws-api-key: la API key viaja como query param (`clients.ts:139`, `apiKey=...`), la regla espera header `X-API-Key` — decidir transporte y alinear regla/código.
+- [ ] `concurrency-patterns/p-limit-reject-on-clear` — `apps/worker/src/infra/bulkhead.ts` usa `p-limit` pero no expone `clearQueue`/drain: las tareas encoladas no se rechazan en graceful shutdown (grep `clearQueue` → 0 matches en `apps/worker/src/`).
+- [ ] `duel-state-recovery/siwe-require-canonical` — el worker verifica SIWE (`apps/worker/src/auth/siwe.ts` con `verifySiweMessage` de viem/siwe) pero sin la opción `requireCanonical: true` (grep → 0 matches en `apps/worker/src/`).
+- [ ] `matchmaking-engine/tick-interval` — `apps/worker/src/matchmaking/tick.ts:35` usa el default `intervalMs = 500` de `MatchmakingTickOptions`; es configurable por options, pero no existe una constante exportada con nombre (`TICK_INTERVAL` → 0 matches).
+- [ ] `on-chain-event-listener/ws-api-key` — la API key del RPC viaja como query param (`apps/worker/src/operator/clients.ts:134`, `apiKey=...`); la regla espera el header `X-API-Key` (`0` matches). Decidir transporte y alinear regla/código.
+- [ ] `saga-orchestration/vrf-timeout-120s` — no hay timeout VRF dedicado (`VRF_TIMEOUT` → 0 matches); depende del timeout global del saga.
 
-## NOT_IMPL — Falsos positivos (descartados tras verificación)
+## Falsos positivos descartados (Fase C)
 
-- [x] ws-protocol/generateNonce — funcionalidad presente (`nonceManager.generate()` en `server.ts:194`), naming distinto.
-- [x] message-protocol-design/request-timeout — `CLIENT_REQUEST_TIMEOUT_MS = 10_000` en `useWebSocket.ts:25`; el patrón grep no matchea `10_000`.
-- [x] message-protocol-design/checksum-addresses — gap autodocumentado en rules.yaml (normalize-address solo lowercases).
-- [x] operator-wallet-management/rbf-hard-cap — cap existe como `GAS_FEE_CAP = parseGwei('200')` (`effect-operator-resilience.ts:49`).
-- [x] operator-wallet-management/key-rotation — regla NO-GO autodocumentada (Vault no expone setOperator).
-- [x] on-chain-event-listener/checkpoint-after-batch — checkpoint vive en `infra/checkpoint-store.ts` (target de regla demasiado estrecho).
-- [x] duel-state-recovery/chunked-replay — `getChunkSize()` en `block-sweeper.ts:30` (naming distinto).
-- [x] duel-state-recovery/retry-rpc-failures — reemplazado por Effect retry (`infra/effect-retry.ts`); artefacto de la migración Effect-TS.
-- [x] duel-state-recovery/polling-interval — config `eventsPollIntervalMs` (naming distinto).
-- [x] duel-state-recovery + on-chain-event-listener/GETLOGS_BATCH_SIZE — split de getLogs implementado con otra nomenclatura (chunking 200 bloques).
-- [x] matchmaking-engine/player-lock-setnx — mutex en capa WS (`ws/commands/join-queue.ts:86`), no en `matchmaking/`.
-- [x] concurrency-patterns/operator-nonce-serialize — clase `NonceQueue` (`operator/nonce-queue.ts:40`).
-- [x] event-driven-architecture/event-names — eventos son PascalCase (`DuelCreated` etc.); el literal grep era innecesario.
-- [x] saga-orchestration/structured-logs-funds — logging estructurado via `wideLogger.operatorTx()` (`create-duel-compensate.ts:266`).
-- [x] resilience-patterns/effect-resilience-path — regla tipo `note`; `wrapWithResilience` SÍ existe y está activo (`effect-rpc-layer.ts:374`, `clients.ts:117`).
-- [x] redis-patterns/stream-trim — regla tipo `note` NO-GO: no hay Redis Streams en uso (correcto por diseño).
-- [x] ws-protocol heartbeat 4008 / fire-and-forget (UNKNOWN) — 4008 definido (`close-codes.ts:21`); la config temporal exacta requiere verificación manual.
+- [x] `concurrency-patterns/abort-signal-timeout` — matchea un comentario de test (`apps/worker/src/concurrency/abort-signal-timeout.test.ts:2`); la implementación usa `AbortController`, no `Promise.race` (`apps/worker/src/concurrency/abort-signal-timeout.ts`).
+- [x] `operator-wallet-management/estimate-before-nonce` — matchea el comentario `* Check BEFORE estimateGas in the tx lifecycle:` (`apps/worker/src/operator/volume-cap.ts:7`); el flujo real estima antes de asignar nonce.
 
-## Reglas con defecto detectado (mejoras a rules.yaml)
+## Defectos de regla detectados (Fase C)
 
-- [ ] resilience-patterns/never-pause-withdraw-cancel: anti-pattern con `expect: "withdraw"` matchea cualquier mención de la palabra (73 matches) — regla no útil para verificación automatizada; convertir a `note` o grep más específico.
-- [ ] saga-orchestration/observer-flows-no-saga-state: target demasiado amplio (matchea el propio saga) — restringir a `ws/saga/` o archivos observer.
-- [ ] concurrency-patterns: reglas tipo `note` (fencing-token-funds, ioredis-mock-deprecated) no soportadas por el verificador — excluidas del coverage.
+Todas reclasificadas OK: el comportamiento documentado existe en el código bajo otro nombre/path o el `expect` es un regex inválido.
+
+- [ ] `concurrency-patterns/operator-nonce-serialize` — `expect: "opQueue"`; la serialización vive en la clase `NonceQueue` (`apps/worker/src/operator/nonce-queue.ts`).
+- [ ] `concurrency-patterns/vrf-double-check` — `expect: "awaiting_vrf"` (snake_case); el código usa `pendingVrf`/`awaitingVrf` y `apps/worker/src/events/vrf-double-check.ts` re-consulta el estado.
+- [ ] `concurrency-patterns/in-flight-dedupe` — `expect: "inFlight"`; el patrón existe como clase `InFlightDedupe` (`apps/worker/src/concurrency/in-flight-dedupe.ts`).
+- [ ] `dependency-injection-node/constructor-injection` y `interfaces-minimal` — el target matchea 0 archivos; la inyección por constructor (`WsServerDeps`, `HandlerDeps`) existe en `apps/worker/src/ws/`.
+- [ ] `event-driven-architecture/one-handler-per-side-effect` — target matchea 0 archivos.
+- [ ] `event-driven-architecture/event-names` — `expect: "PascalCase"` es literal; no es verificable.
+- [ ] `event-driven-architecture/no-wildcard-listeners` — `expect: "'*'"` es un regex degenerado (cero o más apóstrofes) que matchea toda línea; no existe wildcard listener real.
+- [ ] `event-driven-architecture/no-circular-chains` — anti-pattern `emit` es demasiado amplio: los handlers emiten eventos de dominio por diseño (`balance-handlers.ts:31,56`, `commands/*.ts`). No hay evidencia de ciclo; la regla no puede detectarlo con grep.
+- [ ] `event-driven-architecture/node-events-builtin` — tipo `version` con `expect` sin formato `pkg@range` (`node:events` es builtin).
+- [ ] `matchmaking-engine/player-lock-setnx` — `expect: "playerMutex"`; el mutex SETNX está en la capa WS (`apps/worker/src/ws/commands/join-queue.ts`).
+- [ ] `message-protocol-design/safe-parse-not-parse` — regex inválida `.parse(` (grupo sin cerrar); el código usa `safeParse`.
+- [ ] `message-protocol-design/protocol-version-bump` — `expect: '"v":'` no matchea el campo de versión del envelope tipado.
+- [ ] `on-chain-event-listener/checkpoint-after-batch` — `expect: "saveCheckpoint"`; el checkpoint vive en `apps/worker/src/infra/checkpoint-store.ts`.
+- [ ] `on-chain-event-listener/getlogs-batch-size` — `expect: "GETLOGS_BATCH_SIZE"`; el chunking de 200 bloques existe con otra nomenclatura.
+- [ ] `operator-wallet-management/gas-floor-20gwei` — `expect: "parseGwei('20')"` con paréntesis sin escapar; el código SÍ lo usa (`apps/worker/src/operator/clients.ts:33,47`, `effect-operator-resilience.ts:48`).
+- [ ] `operator-wallet-management/volume-cap` — `expect: "MAX_CREATE_DUEL_PER_HOUR"`; existe la clase `VolumeCap` con `DEFAULT_MAX_PER_HOUR` (`apps/worker/src/operator/volume-cap.ts`).
+- [ ] `operator-wallet-management/nonce-in-flight-persist` — `expect: "inFlight"`; el contador `inflight` está en `NonceQueue`.
+- [ ] `operator-wallet-management/rbf-hard-cap` — `expect: "MAX_GAS_CAP"`; el cap existe como `GAS_FEE_CAP = parseGwei('200')` (`effect-operator-resilience.ts:49`).
+- [ ] `redis-patterns/two-clients-pubsub` — `expect: "redisSub"`; el cliente de suscripción se llama `subClient` (`apps/worker/src/infra/pubsub.ts:51`).
+- [ ] `redis-patterns/no-keys-command` — regex inválida `redis.keys(`.
+- [ ] `redis-patterns/redis-error-handler` — regex inválida `.on('error'`; el handler existe (`infra/pubsub.ts:71`).
+- [ ] `resilience-patterns/never-pause-withdraw-cancel` — `expect: "withdraw"` matchea cualquier mención (73 matches); regla no útil.
+- [ ] `saga-orchestration/structured-logs-funds` — `expect: "structuredLog"`; el logging estructurado usa `wideLogger.operatorTx()`.
+- [ ] `saga-orchestration/observer-flows-no-saga-state` — `expect` matchea el propio saga (`ws/saga/`), no solo los flujos observer.
+- [ ] `ws-protocol/origin-validation` — `expect: "ALLOWED_ORIGINS"`; el allow-list existe como `allowedOrigins` (`apps/worker/src/ws/server.ts:95`).
+- [ ] `ws-protocol/session-map` — `expect: "registerSession"`; el registro de sesiones usa otra API (`sessions`/`notifyPlayer`).
+- [ ] `ws-protocol/error-handler-first` — regex inválida `ws.on('error'`.
+- [ ] `ws-protocol/siwe-nonce-server-generated` — `expect: "generateNonce"`; el nonce se genera con `nonceManager.generate()` (`ws/server.ts`).
+- [ ] `ws-protocol/no-auth-in-query-string` — regex inválida `?token=` (`Nothing to repeat`).
 
 ## Notas
 
-- La migración Effect-TS (infra legacy circuit-breaker/retry/tx-limiter eliminada) explica varios NOT_IMPL por naming (`withRetry` → `infra/effect-retry.ts`).
-- Versiones verificadas contra package.json: vitest ^4.1.11, ioredis ^6.0.0, Stryker ^10.0.0, biome ^2.5.10 — sin DRIFT.
-- Verify-skills es read-only: no se editó código ni skills durante esta fase.
-
-## Anotaciones de revision agnostica (2026-09-11)
-
-Verificacion de cada claim contra el arbol actual (rama `chore/verify-reports-port`). Los hallazgos siguientes NO proceden y quedan marcados en lugar de arrastrarse.
-
-- [x] Claim corregido (2026-09-11): `matchmaking-engine` — «tick.ts hardcodea setInterval(500) sin constante configurable». `intervalMs = 500` es el default de la interfaz `MatchmakingTickOptions` en `apps/worker/src/matchmaking/tick.ts:35`, asi que el intervalo SI es configurable por options. El gap real se reduce a la ausencia de una constante nombrada exportada; la descripcion del mecanismo era inexacta.
+- 0 VIOLATION reales: los dos candidatos del barrido (`abort-signal-timeout`, `estimate-before-nonce`) son matches en comentarios.
+- 28 defectos de regla concentran el ruido: 5 regex inválidas (`.parse(`, `redis.keys(`, `.on('error'`, `ws.on('error'`, `?token=`) y el resto `expect` con naming distinto al real. Son mejoras pendientes de `rules.yaml`.
+- Versiones verificadas sin DRIFT: vitest `^4.1.11`, ioredis `^6.0.0`, Stryker `^10.0.0`, biome `^2.5.10`.
+- Verify-skills es read-only: no se editó código ni skills durante esta ejecución.
+- Verify-skills: reporte versionado en verify-reports/verify-backend.md (incluido en el PR).
