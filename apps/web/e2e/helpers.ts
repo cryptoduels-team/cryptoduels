@@ -1,5 +1,19 @@
 import { expect, type Page } from '@playwright/test';
 
+/**
+ * TanStack Query devtools are dev-only UI, not part of the audited product
+ * surface. react-scan and Agentation are already gated off for E2E runs via
+ * NEXT_PUBLIC_E2E (see apps/web/app/layout.tsx), so only the query devtools
+ * container needs explicit removal before an axe scan.
+ */
+export async function stripDevTooling(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.querySelectorAll('.tsqd-parent-container').forEach((el) => {
+      el.remove();
+    });
+  });
+}
+
 /** Navigate to lobby and select a game mode + tier, then click search. */
 export async function startDuel(
   page: Page,

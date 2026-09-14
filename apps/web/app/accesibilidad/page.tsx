@@ -35,7 +35,10 @@ export default function AccessibilityPage() {
               href="https://github.com/cryptoduels"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-accent hover:text-accent-hover"
+              // WCAG 1.4.1 (link-in-text-block): an inline link in a text block
+              // must not be distinguishable by colour alone. axe flags
+              // text-accent-on-body-text — the underline is the distinguisher.
+              className="text-accent underline underline-offset-2 hover:text-accent-hover"
             >
               {' '}
               nuestro GitHub{' '}

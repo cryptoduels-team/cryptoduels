@@ -1,19 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-
-/**
- * TanStack Query devtools are dev-only UI, not part of the audited product
- * surface. react-scan and Agentation are already gated off for E2E runs via
- * NEXT_PUBLIC_E2E (see apps/web/app/layout.tsx), so only the query devtools
- * container needs explicit removal here.
- */
-async function stripDevTooling(page: import('@playwright/test').Page): Promise<void> {
-  await page.evaluate(() => {
-    document.querySelectorAll('.tsqd-parent-container').forEach((el) => {
-      el.remove();
-    });
-  });
-}
+import { stripDevTooling } from './helpers';
 
 test.describe('Accessibility — landing', () => {
   test.beforeEach(async ({ page }) => {
