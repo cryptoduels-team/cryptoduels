@@ -87,6 +87,11 @@ test.describe('VRF duel flow', () => {
   });
 
   test('coin flip choice: selecting a side transitions to resolving', async ({ page }) => {
+    // Up to five fresh duel attempts, each with a 3s wait for the 50/50 chooser path:
+    // that is legitimately longer than the 30s default once navigations and page setup
+    // are counted, and under load the test timeout (not an assertion) ended the run,
+    // surfacing as "Target page, context or browser has been closed" on the next goto.
+    test.slow();
     // We need the chooser path. Try up to 5 times since it's 50/50 random.
     let foundChooser = false;
 

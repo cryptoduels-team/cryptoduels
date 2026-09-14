@@ -72,6 +72,7 @@ test.describe('Landing page', () => {
 
   test('"Cómo funciona" section is visible with 4 steps', async ({ page }) => {
     const section = page.locator('#how-it-works');
+    await section.scrollIntoViewIfNeeded();
     await expect(section).toBeVisible();
 
     await expect(page.getByRole('heading', { name: /Cómo empiezo a jugar/i })).toBeVisible();

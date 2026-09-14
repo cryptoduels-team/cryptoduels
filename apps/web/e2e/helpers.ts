@@ -8,11 +8,16 @@ export async function startDuel(
 ): Promise<void> {
   await page.goto('/lobby');
 
+  // The lobby CTA is "Conectar billetera" until the mock wallet connects:
+  // click the connect CTA on the lobby page before anything that expects
+  // the "Buscar oponente" search button.
+  await connectWallet(page);
+
   // Select game mode
   if (mode === 'chess') {
-    await page.getByRole('button', { name: /ajedrez/i }).click();
+    await page.getByRole('radio', { name: /ajedrez/i }).click();
   } else if (mode === 'pong') {
-    await page.getByRole('button', { name: /pong/i }).click();
+    await page.getByRole('radio', { name: /pong/i }).click();
   }
   // instant is default, no click needed
 
@@ -21,9 +26,9 @@ export async function startDuel(
   // chain walks the UI through an ordered state machine; each click depends
   // on the previous interaction having fully rendered. async-parallel would
   // race the clicks against the DOM and the navigation flow breaks.
-  const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
+  const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
   // react-doctor-disable-next-line react-doctor/async-parallel
-  await tierGrid.getByRole('button').nth(tierIndex).click();
+  await tierGrid.getByRole('radio').nth(tierIndex).click();
 
   // Click search
   await page.getByRole('button', { name: /buscar oponente/i }).click();

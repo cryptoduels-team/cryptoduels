@@ -16,7 +16,7 @@
  */
 
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
-import { connectWallet, waitForResult } from './helpers.js';
+import { connectWallet, waitForResult } from './helpers';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -107,10 +107,13 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
     const samples = await p1.evaluate((): Promise<number[]> => {
       return new Promise((resolve) => {
         const timings: number[] = [];
+        // The canvas was asserted visible just above, so a null here means the page
+        // changed under us. Returning an empty array turned that into "expected 10,
+        // received 0" on the assertion below, which reads as a latency failure when it
+        // is not one. Fail with the reason instead.
         const canvas = document.querySelector('canvas[aria-label="Campo de Pong"]');
         if (!canvas) {
-          resolve(timings);
-          return;
+          throw new Error('Pong canvas missing when the RTT sampler started');
         }
 
         let count = 0;
@@ -168,7 +171,7 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
       // generates the literal class name. Walk all elements.
       const all = document.querySelectorAll('[class]');
       for (const el of all) {
-        if (el.classList.contains('min-h-\\[100dvh\\]')) return true;
+        if (el.classList.contains('min-h-[100dvh]')) return true;
       }
       return false;
     });

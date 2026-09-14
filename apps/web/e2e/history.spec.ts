@@ -33,13 +33,13 @@ test.describe('History page', () => {
   });
 
   test('filter "Todos" is active by default', async ({ page }) => {
-    const filterGroup = page.getByRole('group', { name: 'Filtrar duelos' });
+    const filterGroup = page.getByRole('toolbar', { name: 'Filtrar duelos' });
     const todosBtn = filterGroup.getByRole('button', { name: 'Todos', pressed: true });
     await expect(todosBtn).toBeVisible();
   });
 
   test('filter by "Victorias" shows only wins', async ({ page }) => {
-    const filterGroup = page.getByRole('group', { name: 'Filtrar duelos' });
+    const filterGroup = page.getByRole('toolbar', { name: 'Filtrar duelos' });
     await filterGroup.getByRole('button', { name: 'Victorias' }).click();
 
     // All visible result badges should say "Victoria"
@@ -52,7 +52,7 @@ test.describe('History page', () => {
   });
 
   test('filter by "Derrotas" shows only losses', async ({ page }) => {
-    const filterGroup = page.getByRole('group', { name: 'Filtrar duelos' });
+    const filterGroup = page.getByRole('toolbar', { name: 'Filtrar duelos' });
     await filterGroup.getByRole('button', { name: 'Derrotas' }).click();
 
     // All visible result badges should say "Derrota"
@@ -65,7 +65,7 @@ test.describe('History page', () => {
   });
 
   test('filter by game type "Cara o cruz" shows only coin-flip duels', async ({ page }) => {
-    const filterGroup = page.getByRole('group', { name: 'Filtrar duelos' });
+    const filterGroup = page.getByRole('toolbar', { name: 'Filtrar duelos' });
     await filterGroup.getByRole('button', { name: 'Cara o cruz' }).click();
 
     // All visible game names should be "Coin Flip"
@@ -79,7 +79,7 @@ test.describe('History page', () => {
   });
 
   test('filter by "Lanza dados" shows only dice-roll duels', async ({ page }) => {
-    const filterGroup = page.getByRole('group', { name: 'Filtrar duelos' });
+    const filterGroup = page.getByRole('toolbar', { name: 'Filtrar duelos' });
     await filterGroup.getByRole('button', { name: 'Lanza dados' }).click();
 
     const diceRollCells = page.getByText('Dice Roll');
@@ -91,7 +91,7 @@ test.describe('History page', () => {
   });
 
   test('filter by "Mayor/menor" shows only higher-lower duels', async ({ page }) => {
-    const filterGroup = page.getByRole('group', { name: 'Filtrar duelos' });
+    const filterGroup = page.getByRole('toolbar', { name: 'Filtrar duelos' });
     await filterGroup.getByRole('button', { name: 'Mayor/menor' }).click();
 
     const hlCells = page.getByText('Higher / Lower');
@@ -143,9 +143,9 @@ test.describe('History page', () => {
 
   test('each duel row has a "Ver" link to Ronin explorer', async ({ page }) => {
     const explorerLinks = page.getByRole('link', { name: /Ver transacción en explorador/ });
-    const count = await explorerLinks.count();
-    // First page has 8 rows, each should have an explorer link
-    expect(count).toBe(8);
+    await expect(explorerLinks).toHaveCount(8);
+    // Web-first: the table loads its mock data asynchronously, so a bare count()
+    // reads the DOM before it arrives. toHaveCount retries.
 
     // First link should point to roninchain.com/tx/
     const firstHref = await explorerLinks.first().getAttribute('href');
@@ -155,7 +155,7 @@ test.describe('History page', () => {
   test('empty state shows when filter yields no results (if applicable)', async ({ page }) => {
     // Filter by "Victorias" first, then further filter by a game with no wins
     // All filters are independent, so let's check the empty message directly
-    const filterGroup = page.getByRole('group', { name: 'Filtrar duelos' });
+    const filterGroup = page.getByRole('toolbar', { name: 'Filtrar duelos' });
 
     // The mock data has wins for all game types, but switching filters resets pagination
     // Verify that switching to "Victorias" filter shows results
