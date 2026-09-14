@@ -5,8 +5,7 @@
  * 400-line file cap (AGENTS.md): render/balance/Max in `WithdrawPage.test.tsx`,
  * the state machine + guards in `WithdrawPage.flows.test.tsx`. The per-file
  * `vi.hoisted` + `vi.mock` wiring cannot be shared (Vitest hoists it per
- * module), but the pure reusable pieces — the flow factory, the sub-component
- * stubs, and the default mock values — live here to avoid duplication.
+ * module), so this wiring cannot move to the harness)
  *
  * This is intentionally NOT a `*.test.tsx` file, so Vitest does not collect it
  * as a suite (discovery glob is `src/**\/*.test.{ts,tsx}`). It is excluded from

@@ -98,7 +98,10 @@ vi.mock('@/matchmaking/data/matchmaking-data', () => ({
   getTierById: () => tierRef.current,
 }));
 
-vi.mock('@/duels/hooks/useMockDuelMachine', () => ({
+vi.mock('@/duels/hooks/useMockDuelMachine', async (importOriginal) => ({
+  // Spread the real module so exports added later (chooserOverrideFromKey) stay
+  // available to the component under test instead of breaking this suite.
+  ...(await importOriginal<typeof import('@/duels/hooks/useMockDuelMachine')>()),
   useMockDuelMachine: () => machineRef.current,
 }));
 

@@ -52,7 +52,10 @@ export function PongGameMock({
   // second click lands, and the bot plays to five points on wall-clock time, so it
   // finishes the match and the result screen removes the button under test. Both
   // are real product behaviour and stay intact for plain dev browsing of the mock.
-  const isScenario = useSearchParams().get('k') !== null;
+  // `!= null` and the optional call are the guard: outside a Next router boundary
+  // (unit tests, and any render before the router is ready) `useSearchParams()`
+  // resolves to null, and an unguarded `.get` crashed the component.
+  const isScenario = useSearchParams()?.get('k') != null;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stateRef = useRef(createInitialState());

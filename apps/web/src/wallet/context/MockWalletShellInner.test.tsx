@@ -10,25 +10,40 @@
  *  - Modal onOpenChange(false) calls closeConnectModal.
  */
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
+import { mock } from '@wagmi/connectors';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import { createConfig, http, WagmiProvider } from 'wagmi';
+import { hardhat } from 'wagmi/chains';
 
-// === Mock assertMockMode + capture ConnectWalletModal props BEFORE importing the SUT ===
-const { mockAssertMockMode, capturedModalProps } = vi.hoisted(() => ({
-  mockAssertMockMode: vi.fn(),
-  capturedModalProps: { onOpenChange: null as ((open: boolean) => void) | null },
-}));
+const testQueryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false } },
+});
+
+const testWagmiConfig = createConfig({
+  chains: [hardhat],
+  transports: { [hardhat.id]: http() },
+  ssr: true,
+  connectors: [mock({ accounts: ['0x0000000000000000000000000000000000000000'] })],
+});
+
+// === vi.hoisted + vi.mock: captured spy BEFORE vi.mock, vi.mock BEFORE import ===
+
+const { mockAssertModeRef, capturedModalProps } = vi.hoisted(() => {
+  const ref = { current: vi.fn() };
+  return {
+    mockAssertModeRef: ref,
+    capturedModalProps: { onOpenChange: null as ((open: boolean) => void) | null },
+  };
+});
 
 vi.mock('@/shared/lib/env', () => ({
-  assertMockMode: mockAssertMockMode,
+  assertMockMode: mockAssertModeRef.current,
   IS_MOCK_MODE: true,
 }));
 
-// Mock ConnectWalletModal to capture the `onOpenChange` callback so we can
-// invoke it directly with both `true` and `false` to cover BOTH branches of
-// the inline guard `(open) => { if (!open) closeConnectModal() }`. Without
-// this mock, Radix never emits onOpenChange(true) in normal UI flow (open is
-// controlled), so the `open=true` branch is unreachable from a user test.
 vi.mock('@/wallet/connect/ConnectWalletModal', () => ({
   ConnectWalletModal: ({
     open,
@@ -44,12 +59,23 @@ vi.mock('@/wallet/connect/ConnectWalletModal', () => ({
   },
 }));
 
+// Now import — vi.mock is active, so assertMockMode uses the spy.
 import { useWallet } from '@/wallet/context/MockWalletProvider';
 import { MockWalletShellInner } from '@/wallet/context/MockWalletShellInner';
 
+// Wrapper: MockWalletShellInner internally provides WagmiProvider + MockWalletProvider,
+// so we only need QueryClient for wagmi internals.
+function testWrapper({ children }: { children: ReactNode }) {
+  return (
+    <WagmiProvider config={testWagmiConfig}>
+      <QueryClientProvider client={testQueryClient}>{children}</QueryClientProvider>
+    </WagmiProvider>
+  );
+}
+
 describe('MockWalletShellInner — production-leak guard regression', () => {
   it('MWSI.1 — assertMockMode("MockWalletShellInner") is invoked at module load', () => {
-    const callArgs = mockAssertMockMode.mock.calls.map((c) => c[0]);
+    const callArgs = mockAssertModeRef.current.mock.calls.map((c) => c[0]);
     expect(callArgs).toContain('MockWalletShellInner');
   });
 });
@@ -64,9 +90,8 @@ describe('MockWalletShellInner — composition', () => {
       <MockWalletShellInner>
         <Probe />
       </MockWalletShellInner>,
+      { wrapper: testWrapper },
     );
-    // Probe rendered AND context is the disconnected initial state — proves
-    // both the children pass-through and the provider wiring.
     expect(screen.getByTestId('probe')).toHaveTextContent('no');
   });
 
@@ -75,6 +100,7 @@ describe('MockWalletShellInner — composition', () => {
       <MockWalletShellInner>
         <span>app</span>
       </MockWalletShellInner>,
+      { wrapper: testWrapper },
     );
     expect(screen.queryByTestId('mock-modal')).not.toBeInTheDocument();
   });
@@ -92,6 +118,7 @@ describe('MockWalletShellInner — composition', () => {
       <MockWalletShellInner>
         <ProbeWithOpener />
       </MockWalletShellInner>,
+      { wrapper: testWrapper },
     );
 
     act(() => {
@@ -114,14 +141,13 @@ describe('MockWalletShellInner — composition', () => {
       <MockWalletShellInner>
         <ProbeWithOpener />
       </MockWalletShellInner>,
+      { wrapper: testWrapper },
     );
     act(() => {
       screen.getByRole('button', { name: 'open' }).click();
     });
     expect(screen.getByTestId('mock-modal')).toBeInTheDocument();
 
-    // Invoke the captured onOpenChange directly with `false` — this fires
-    // the `if (!open) closeConnectModal()` branch (the close path).
     act(() => {
       capturedModalProps.onOpenChange?.(false);
     });
@@ -129,12 +155,6 @@ describe('MockWalletShellInner — composition', () => {
   });
 
   it('MWSI.6 — modal onOpenChange(true): NO-OP guard (closeConnectModal NOT called, modal stays open)', () => {
-    // Covers the truthy branch of `if (!open) closeConnectModal()`. Radix
-    // never emits onOpenChange(true) in normal UI flow (open is controlled
-    // by isConnectModalOpen), but the defensive guard handles the case
-    // anyway. Invoking the captured callback directly proves the contract:
-    // an `open=true` event is intentionally ignored so the controlled
-    // state in MockWalletProvider remains the single source of truth.
     function ProbeWithOpener() {
       const ctx = useWallet();
       return (
@@ -147,17 +167,16 @@ describe('MockWalletShellInner — composition', () => {
       <MockWalletShellInner>
         <ProbeWithOpener />
       </MockWalletShellInner>,
+      { wrapper: testWrapper },
     );
     act(() => {
       screen.getByRole('button', { name: 'open' }).click();
     });
     expect(screen.getByTestId('mock-modal')).toBeInTheDocument();
 
-    // Invoke captured onOpenChange with `true` — guard short-circuits.
     act(() => {
       capturedModalProps.onOpenChange?.(true);
     });
-    // Modal is still open because the guard did NOT call closeConnectModal.
     expect(screen.getByTestId('mock-modal')).toBeInTheDocument();
   });
 });

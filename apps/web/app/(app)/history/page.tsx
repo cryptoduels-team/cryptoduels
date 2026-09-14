@@ -16,7 +16,7 @@ export default async function HistoryPage() {
   // RESOLVED: the pagination freeze reported here was caused by (1) TanStack
   // autoResetPageIndex fighting a fully controlled table and (2) hooks placed
   // after early returns in HistoryContent — both fixed; e2e/history 12/12.
-    void queryClient.prefetchQuery({
+  void queryClient.prefetchQuery({
     queryKey: ['duels', 'history'],
     queryFn: async () => {
       const res = await fetch(`${webEnv.NEXT_PUBLIC_API_URL}/api/duels/history`);

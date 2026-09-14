@@ -17,7 +17,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockEnv } = vi.hoisted(() => ({ mockEnv: { IS_MOCK_MODE: true } }));
 
-vi.mock('@/shared/lib/env', () => ({
+vi.mock('@/shared/lib/env', async (importOriginal) => ({
+  // Spread the real module so every export it gains stays available to the
+  // component under test. Enumerating only the exports this test overrides is
+  // what let a new export (assertMockMode) break unrelated suites silently.
+  ...(await importOriginal<typeof import('@/shared/lib/env')>()),
   get IS_MOCK_MODE() {
     return mockEnv.IS_MOCK_MODE;
   },
@@ -45,7 +49,11 @@ vi.mock('next/dynamic', () => ({
 
 // Stub the WebSocketProvider as an observable identity — we only assert it
 // renders, not its internal behaviour (that's WebSocketProvider's own test).
-vi.mock('@/ws/WebSocketProvider', () => ({
+vi.mock('@/ws/WebSocketProvider', async (importOriginal) => ({
+  // Spread the real module so every export it gains stays available to the
+  // component under test. Enumerating only the exports this test overrides is
+  // what let a new export (assertMockMode) break unrelated suites silently.
+  ...(await importOriginal<typeof import('@/ws/WebSocketProvider')>()),
   WebSocketProvider: ({ children }: { children: ReactNode }) => (
     <div data-testid="ws-provider-branch">{children}</div>
   ),

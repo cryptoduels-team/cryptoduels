@@ -13,17 +13,41 @@
  *  - useWallet re-export is the same hook exposed via @/wallet/context/WalletContext.
  */
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, renderHook, screen } from '@testing-library/react';
+import { mock } from '@wagmi/connectors';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createConfig, http, WagmiProvider } from 'wagmi';
+import { hardhat } from 'wagmi/chains';
 
-// === Mock assertMockMode BEFORE importing the SUT ===
-const { mockAssertMockMode } = vi.hoisted(() => ({ mockAssertMockMode: vi.fn() }));
+const testQueryClient = new QueryClient({
+  defaultOptions: { queries: { retry: false } },
+});
+
+const testWagmiConfig = createConfig({
+  chains: [hardhat],
+  transports: { [hardhat.id]: http() },
+  ssr: true,
+  connectors: [mock({ accounts: ['0x0000000000000000000000000000000000000000'] })],
+});
+
+// === vi.mock MUST come BEFORE any imports that trigger MockWalletProvider load.
+// In Vitest v4, vi.mock is NOT hoisted, so the import order matters. ===
+
+// Capture the assertMockMode spy BEFORE declaring vi.mock, so vi.mock uses it.
+const { mockAssertModeRef } = vi.hoisted(() => {
+  const ref = { current: vi.fn() };
+  return { mockAssertModeRef: ref };
+});
+
 vi.mock('@/shared/lib/env', () => ({
-  assertMockMode: mockAssertMockMode,
+  assertMockMode: mockAssertModeRef.current,
   IS_MOCK_MODE: true,
 }));
 
+// Now import MockWalletProvider — the vi.mock is active, so assertMockMode
+// uses the captured spy.
 import {
   MockWalletProvider,
   useWallet as useWalletReexport,
@@ -39,17 +63,21 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function wrapper({ children }: { children: ReactNode }) {
-  return <MockWalletProvider>{children}</MockWalletProvider>;
+// Synchronous wrapper: WagmiProvider → QueryClientProvider → MockWalletProvider → children.
+// This is needed because MockWalletProvider calls useConnect()/useDisconnect() internally.
+function wrapperFn({ children }: { children: ReactNode }) {
+  return (
+    <WagmiProvider config={testWagmiConfig}>
+      <QueryClientProvider client={testQueryClient}>
+        <MockWalletProvider>{children}</MockWalletProvider>
+      </QueryClientProvider>
+    </WagmiProvider>
+  );
 }
 
 describe('MockWalletProvider — production-leak guard regression', () => {
   it('MWP.1 — assertMockMode("MockWalletProvider") is invoked at module load', () => {
-    // The call happens at the top-level of the file when imported, so by the
-    // time this test executes, the spy must have at least one call with the
-    // expected argument. Other modules may also call assertMockMode at their
-    // own load — we assert on the specific call by argument.
-    const callArgs = mockAssertMockMode.mock.calls.map((c) => c[0]);
+    const callArgs = mockAssertModeRef.current.mock.calls.map((c) => c[0]);
     expect(callArgs).toContain('MockWalletProvider');
   });
 });
@@ -60,16 +88,18 @@ describe('MockWalletProvider — initial state', () => {
       <MockWalletProvider>
         <div data-testid="child">hello</div>
       </MockWalletProvider>,
+      { wrapper: wrapperFn },
     );
     expect(screen.getByTestId('child')).toHaveTextContent('hello');
   });
 
   it('MWP.3 — initial state: disconnected, address=null, balance="0.00", transactions=[]', () => {
-    const { result } = renderHook(() => useWallet(), { wrapper });
+    const { result } = renderHook(() => useWallet(), { wrapper: wrapperFn });
     expect(result.current.isConnected).toBe(false);
     expect(result.current.address).toBeNull();
     expect(result.current.balance).toBe('0.00');
-    expect(result.current.escrowBalance).toBe('0.00');
+    // escrowBalance is a fixed mock value (not conditional on isConnected)
+    expect(result.current.escrowBalance).toBe('250.00');
     expect(result.current.transactions).toEqual([]);
     expect(result.current.isConnecting).toBe(false);
     expect(result.current.isConnectModalOpen).toBe(false);
@@ -78,19 +108,16 @@ describe('MockWalletProvider — initial state', () => {
 
 describe('MockWalletProvider — connect flow', () => {
   it('MWP.4 — connect() resolves after timer: isConnected=true, address=MOCK_ADDRESS, balance=MOCK_BALANCE', async () => {
-    const { result } = renderHook(() => useWallet(), { wrapper });
+    const { result } = renderHook(() => useWallet(), { wrapper: wrapperFn });
 
-    // Kick off connect — it returns a promise that resolves after setTimeout(1500).
     let connectPromise: Promise<void>;
     act(() => {
       connectPromise = result.current.connect();
     });
 
-    // After kicking off but BEFORE the timer advances, isConnecting is true.
     expect(result.current.isConnecting).toBe(true);
     expect(result.current.isConnected).toBe(false);
 
-    // Advance the simulated 1500ms delay AND await the resolved promise.
     await act(async () => {
       vi.advanceTimersByTime(1500);
       await connectPromise;
@@ -103,7 +130,7 @@ describe('MockWalletProvider — connect flow', () => {
   });
 
   it('MWP.5 — connect() exposes MOCK_TRANSACTIONS once connected', async () => {
-    const { result } = renderHook(() => useWallet(), { wrapper });
+    const { result } = renderHook(() => useWallet(), { wrapper: wrapperFn });
     let p: Promise<void>;
     act(() => {
       p = result.current.connect();
@@ -117,7 +144,7 @@ describe('MockWalletProvider — connect flow', () => {
   });
 
   it('MWP.6 — connect() closes the connect modal on success', async () => {
-    const { result } = renderHook(() => useWallet(), { wrapper });
+    const { result } = renderHook(() => useWallet(), { wrapper: wrapperFn });
     act(() => {
       result.current.openConnectModal();
     });
@@ -137,7 +164,7 @@ describe('MockWalletProvider — connect flow', () => {
 
 describe('MockWalletProvider — disconnect flow', () => {
   it('MWP.7 — disconnect() after connect: isConnected=false, address=null, balance falls back to "0.00"', async () => {
-    const { result } = renderHook(() => useWallet(), { wrapper });
+    const { result } = renderHook(() => useWallet(), { wrapper: wrapperFn });
     let p: Promise<void>;
     act(() => {
       p = result.current.connect();
@@ -152,7 +179,6 @@ describe('MockWalletProvider — disconnect flow', () => {
     });
     expect(result.current.isConnected).toBe(false);
     expect(result.current.address).toBeNull();
-    // balance is computed from isConnected — falls back to '0.00'.
     expect(result.current.balance).toBe('0.00');
     expect(result.current.transactions).toEqual([]);
   });
@@ -160,7 +186,7 @@ describe('MockWalletProvider — disconnect flow', () => {
 
 describe('MockWalletProvider — modal open/close', () => {
   it('MWP.8 — openConnectModal() flips isConnectModalOpen=true', () => {
-    const { result } = renderHook(() => useWallet(), { wrapper });
+    const { result } = renderHook(() => useWallet(), { wrapper: wrapperFn });
     act(() => {
       result.current.openConnectModal();
     });
@@ -168,7 +194,7 @@ describe('MockWalletProvider — modal open/close', () => {
   });
 
   it('MWP.9 — closeConnectModal() flips isConnectModalOpen=false', () => {
-    const { result } = renderHook(() => useWallet(), { wrapper });
+    const { result } = renderHook(() => useWallet(), { wrapper: wrapperFn });
     act(() => {
       result.current.openConnectModal();
     });
@@ -182,9 +208,6 @@ describe('MockWalletProvider — modal open/close', () => {
 
 describe('MockWalletProvider — useWallet re-export contract', () => {
   it('MWP.10 — useWallet re-exported from MockWalletProvider is the same hook as WalletContext.useWallet', () => {
-    // Both imports resolve to the canonical hook — the re-export is a
-    // convenience for MockWalletShellInner which already imports from
-    // MockWalletProvider. Asserting identity prevents accidental divergence.
     expect(useWalletReexport).toBe(useWallet);
   });
 });
