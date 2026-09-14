@@ -34,6 +34,12 @@ apps/web/next-env.d.ts
 packages/shared/src/**/*.js
 packages/shared/src/**/*.d.ts
 packages/shared/src/**/*.js.map
+# apps/web/e2e*/ compiled artifacts (*.js, *.d.ts, *.js.map) — source is .ts
+apps/web/e2e*/**/*.js
+apps/web/e2e*/**/*.d.ts
+apps/web/e2e*/**/*.js.map
+# apps/web/playwright* config twins (*.js) — source is .ts
+apps/web/playwright*.js
 
 # Stryker mutation testing
 **/.stryker-tmp/

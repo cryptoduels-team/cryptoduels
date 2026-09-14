@@ -7,6 +7,7 @@
     "moduleResolution": "bundler",
     "allowJs": true,
     "incremental": true,
+    "noEmit": true,
     "paths": {
       "@/*": ["./src/*"],
       "@cryptoduels/shared/*": ["../../packages/shared/*"]
