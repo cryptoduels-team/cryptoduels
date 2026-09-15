@@ -84,9 +84,18 @@ export async function waitForResult(page: Page): Promise<void> {
  * this helper; the conditional here is a tolerance, not a guarantee.
  */
 export async function connectWallet(page: Page): Promise<void> {
-  // Click connect button in nav — opens the ConnectWalletModal
-  const connectBtn = page.getByRole('button', { name: /conectar billetera/i });
-  if (await connectBtn.isVisible()) {
+  // Scope to the nav. While the wallet is disconnected the lobby's own primary CTA
+  // also reads "Conectar billetera" (LobbyContentInner renders
+  // `label={isConnected ? 'Buscar oponente' : 'Conectar billetera'}`), so an unscoped
+  // locator resolves to two buttons on /lobby and click() dies on strict mode. Whether
+  // it died depended on which of the two had rendered by then, which is what made
+  // lobby.spec.ts:73 flaky. `count()` instead of `isVisible()` because the latter does
+  // not enforce strict mode — it answers "is something visible" when the question the
+  // click needs answered is "is the click unambiguous".
+  const connectBtn = page
+    .getByRole('navigation', { name: /navegación principal/i })
+    .getByRole('button', { name: /conectar billetera/i });
+  if ((await connectBtn.count()) > 0) {
     // Mock-wallet connect flow: each click drives the modal one step further
     // (open → pick provider → wait for fake handshake). The awaits cannot be
     // parallelised — `Ronin Wallet` only renders after the modal opens.
