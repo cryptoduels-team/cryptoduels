@@ -91,7 +91,15 @@ jobs:
 
       - name: Show selection reason
         if: github.event_name == 'pull_request'
-        run: echo "Running ${{ steps.select.outputs.reason }}"
+        # Never interpolate selector output into `run:` with `${{ }}`. That text is
+        # substituted into the script BEFORE the shell parses it, so a path from the
+        # PR's own diff — `reason` embeds one — would be executed as shell syntax.
+        # On a `pull_request` trigger the checkout is untrusted fork code. Going through
+        # `env:` means the shell only ever sees an expanded variable, and variable
+        # expansion does not re-run command substitution.
+        env:
+          REASON: ${{ steps.select.outputs.reason }}
+        run: echo "Running $REASON"
 
       # NEXT_PUBLIC_* is inlined at build time, so the mock flags must be present HERE,
       # not only on the webServer process. Building without them produced a bundle with
@@ -109,17 +117,17 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
         working-directory: apps/web
 
-      # The money paths. A failure here fails the job. `--project=chromium` is not
-      # optional: naming spec files without it makes Playwright run every project in
-      # playwright.config.ts, so `cookie-consent` and the iPhone-14 `mobile` project run
-      # too — 92 tests instead of 4, and the mobile viewport fails these flows. Measured
-      # on the first PR run of this gate.
+      # `SPECS` goes through `env:` for the same reason as the reason above, and for one
+      # more: `allSpecs()` reads the spec directory out of the PR's own checkout, so a
+      # newly added file could carry shell syntax in its name. Unquoted `$SPECS` still
+      # word-splits into separate file arguments, which is what Playwright needs.
       - name: Run money paths (blocking)
         if: github.event_name == 'pull_request'
         working-directory: apps/web
-        run: pnpm exec playwright test --project=chromium ${{ steps.select.outputs.critical }}
         env:
           CI: 'true'
+          SPECS: ${{ steps.select.outputs.critical }}
+        run: pnpm exec playwright test --project=chromium $SPECS
 
       # Everything else the change touched. Reported, never blocking — by the design
       # recorded in `scripts/e2e-affected.mjs`. `full=true` widens this to every spec,
@@ -132,9 +140,10 @@ jobs:
         if: always() && github.event_name == 'pull_request' && steps.select.outputs.advisory != ''
         continue-on-error: true
         working-directory: apps/web
-        run: pnpm exec playwright test --project=chromium ${{ steps.select.outputs.advisory }}
         env:
           CI: 'true'
+          SPECS: ${{ steps.select.outputs.advisory }}
+        run: pnpm exec playwright test --project=chromium $SPECS
 
       # Nightly and manual dispatch keep the previous behaviour: the whole project.
       - name: Run full suite (nightly and manual)
