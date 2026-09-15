@@ -118,7 +118,23 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
         // is not one. Fail with the reason instead.
         const canvas = document.querySelector('canvas[aria-label="Campo de Pong"]');
         if (!canvas) {
-          throw new Error('Pong canvas missing when the RTT sampler started');
+          // Discriminate WHY the canvas vanished. The two candidates leave different
+          // fingerprints: if the match ENDED, the bot finished it — which only happens when
+          // the `?k=` scenario neutralisation did not apply, i.e. `isScenario` was false. If
+          // it did NOT end, the component unmounted while the game was live, which points at
+          // a re-suspend of the lazy PongGameMock (its Suspense fallback is null, so a
+          // re-suspend removes the canvas outright). Without this the only evidence is the
+          // throw itself, which cannot tell the two apart.
+          const status = document.querySelector('[role="status"]')?.textContent?.trim() ?? '(none)';
+          const buttons = [...document.querySelectorAll('button')].map((b) =>
+            (b.textContent ?? '').trim(),
+          );
+          const ended = /¡Ganaste!|Perdiste|¡Victoria!|Derrota|Empate/i.test(
+            document.body.innerText,
+          );
+          throw new Error(
+            `Pong canvas missing when the RTT sampler started — ended=${ended} status="${status}" buttons=${JSON.stringify(buttons)} at=${location.pathname}${location.search}`,
+          );
         }
 
         let count = 0;
