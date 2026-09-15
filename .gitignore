@@ -134,3 +134,7 @@ pendiente-*.md
 /tsc-report.txt
 *.feature.tmp
 *.feature.enc
+
+# Disaster-recovery backup (full git bundle, engram DB and real .env secrets).
+# Must never be committed: see backup/LEEME-RESTAURACION.txt
+backup/
