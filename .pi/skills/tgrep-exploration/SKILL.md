@@ -123,9 +123,16 @@ cp tgrep.exe ~/.pi/agent/bin/tgrep.exe
 tgrep index . --force
 ```
 
-> **Ruta de instalación**: `~/.pi/agent/bin/` es el directorio de herramientas de busqueda del agente en este equipo (ya contiene `rg.exe` y `fd.exe`) y esta en PATH. `~/.cargo/` no existe aqui, asi que la ruta historica `~/.cargo/bin/tgrep.exe` no aplica.
+> **Install path**: `~/.pi/agent/bin/` is the agent's tool directory on this workstation (it already holds `rg.exe` and `fd.exe`) and it is on `PATH`. There is no `~/.cargo/` here, so the historical `~/.cargo/bin/tgrep.exe` path does not apply.
 
-> **Caveat (v1.0.8)**: upstream `checksums.txt` omits the two `windows-msvc` assets — only darwin and linux are listed. Verify Windows binaries against GitHub's recorded per-asset digest instead. v1.0.8 verified digest: `e29165914e56bba0296d369d1d4ab4c62074711c90bcafaf8d3567f2811515c0`. (Same omission was present in v1.0.5.)
+> **Caveat (v1.0.8)**: upstream `checksums.txt` omits the two `windows-msvc` assets — only darwin and linux are listed. Verify Windows binaries against GitHub's recorded per-asset digest instead. (Same omission was present in v1.0.5.)
+>
+> That digest belongs to the **release ZIP**, not to the executable inside it — hashing `tgrep.exe` against it always reports a mismatch. The two v1.0.8 values differ, and both are needed:
+
+| Artifact | SHA-256 |
+|---|---|
+| `tgrep-v1.0.8-x86_64-pc-windows-msvc.zip` (GitHub per-asset digest) | `e29165914e56bba0296d369d1d4ab4c62074711c90bcafaf8d3567f2811515c0` |
+| `tgrep.exe` extracted from that ZIP | `27539de1adcc7d603f29e9702cbb26253d740b68debcec913dd2e6a3e0e2e60f` |
 
 ## Content Map
 
