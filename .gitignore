@@ -136,5 +136,8 @@ pendiente-*.md
 *.feature.enc
 
 # Disaster-recovery backup (full git bundle, engram DB and real .env secrets).
-# Must never be committed: see backup/LEEME-RESTAURACION.txt
-backup/
+# Must never be committed. Anchored to the repository root on purpose: an
+# unanchored `backup/` would also silently ignore any nested directory of that
+# name anywhere in the monorepo. The directory is machine-local, so the
+# LEEME-RESTAURACION.txt it points at is not in the repository.
+/backup/
