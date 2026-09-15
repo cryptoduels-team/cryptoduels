@@ -2,7 +2,7 @@
  * RED-1 — Stack orchestration test.
  *
  * Verifies that globalSetup successfully:
- *   1. Started a hardhat node on localhost:8545
+ *   1. Started a hardhat node on 127.0.0.1:8545
  *   2. Deployed CryptoDuelsVault, GameResolver, MockUSDC, MockVRFCoordinator
  *   3. Wrote the addresses into `.env.integration`
  *   4. Spawned the VRF bot
@@ -17,7 +17,7 @@ import { expect, test } from '@playwright/test';
 import { getAddresses, publicClient } from './fixtures/chain-helpers';
 
 test.describe('F2-P0 RED-1 · stack orchestration', () => {
-  test('hardhat node responds on localhost:8545', async () => {
+  test('hardhat node responds on 127.0.0.1:8545', async () => {
     const blockNumber = await publicClient.getBlockNumber();
     expect(blockNumber).toBeGreaterThanOrEqual(0n);
   });
@@ -43,7 +43,7 @@ test.describe('F2-P0 RED-1 · stack orchestration', () => {
   });
 
   test('worker health: GET /healthz returns 200', async ({ request }) => {
-    const response = await request.get('http://localhost:8080/healthz');
+    const response = await request.get('http://127.0.0.1:8080/healthz');
     expect(response.status()).toBe(200);
   });
 });

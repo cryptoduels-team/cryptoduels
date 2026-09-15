@@ -1,18 +1,22 @@
 import { expect, test } from '@playwright/test';
+import { connectWallet } from './helpers';
 
 test.describe('Lobby page', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/lobby');
+    // The CTA reads "Conectar billetera" until a wallet is connected, and only
+    // then does a missing tier disable it. Every flow in this file needs it.
+    await connectWallet(page);
   });
 
   test('loads with game cards and tier grid', async ({ page }) => {
     // Game cards visible
-    await expect(page.getByRole('button', { name: /juegos rápidos/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /ajedrez/i })).toBeVisible();
-    await expect(page.getByRole('button', { name: /pong/i })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /juegos rápidos/i })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /ajedrez/i })).toBeVisible();
+    await expect(page.getByRole('radio', { name: /pong/i })).toBeVisible();
 
     // Tier grid visible
-    await expect(page.getByRole('group', { name: /selecciona tu tarifa/i })).toBeVisible();
+    await expect(page.getByRole('radiogroup', { name: /selecciona tu tarifa/i })).toBeVisible();
   });
 
   test('default mode is instant — shows correct title and eyebrow', async ({ page }) => {
@@ -21,21 +25,21 @@ test.describe('Lobby page', () => {
   });
 
   test('clicking Ajedrez switches to chess mode', async ({ page }) => {
-    await page.getByRole('button', { name: /ajedrez/i }).click();
+    await page.getByRole('radio', { name: /ajedrez/i }).click();
 
     await expect(page.getByRole('heading', { name: 'Ajedrez', level: 1 })).toBeVisible();
     await expect(page.getByText('DUELOS DE HABILIDAD')).toBeVisible();
   });
 
   test('clicking Pong switches to pong mode', async ({ page }) => {
-    await page.getByRole('button', { name: /pong/i }).click();
+    await page.getByRole('radio', { name: /pong/i }).click();
 
     await expect(page.getByRole('heading', { name: 'Pong', level: 1 })).toBeVisible();
   });
 
   test('tier grid shows 6 tiers', async ({ page }) => {
-    const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
-    const tierButtons = tierGrid.getByRole('button');
+    const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+    const tierButtons = tierGrid.getByRole('radio');
     await expect(tierButtons).toHaveCount(6);
 
     // Verify each tier amount is visible — use exact match to avoid
@@ -55,8 +59,8 @@ test.describe('Lobby page', () => {
     await expect(searchBtn).toBeDisabled();
 
     // Click the first tier (1 USDC)
-    const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
-    await tierGrid.getByRole('button').first().click();
+    const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+    await tierGrid.getByRole('radio').first().click();
 
     await expect(searchBtn).toBeEnabled();
   });
@@ -68,10 +72,13 @@ test.describe('Lobby page', () => {
 
   test('URL param ?tier=N pre-selects the correct tier', async ({ page }) => {
     await page.goto('/lobby?tier=3');
+    // The pre-selection matters for the search CTA, which only carries the
+    // "Buscar oponente" name once the mock wallet is connected.
+    await connectWallet(page);
 
     // Tier 3 (10 USDC) should be selected — aria-pressed=true
-    const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
-    const selectedTier = tierGrid.getByRole('button', { pressed: true });
+    const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+    const selectedTier = tierGrid.getByRole('radio', { checked: true });
     await expect(selectedTier).toHaveCount(1);
     await expect(selectedTier).toContainText('10.00');
 
@@ -81,8 +88,8 @@ test.describe('Lobby page', () => {
 
   test('search navigates to /matchmaking?tier=N in instant mode', async ({ page }) => {
     // Select tier 1 (1 USDC)
-    const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
-    await tierGrid.getByRole('button').first().click();
+    const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+    await tierGrid.getByRole('radio').first().click();
 
     await page.getByRole('button', { name: /buscar oponente/i }).click();
 
@@ -90,10 +97,10 @@ test.describe('Lobby page', () => {
   });
 
   test('search navigates to /matchmaking?game=3&tier=N in chess mode', async ({ page }) => {
-    await page.getByRole('button', { name: /ajedrez/i }).click();
+    await page.getByRole('radio', { name: /ajedrez/i }).click();
 
-    const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
-    await tierGrid.getByRole('button').first().click();
+    const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+    await tierGrid.getByRole('radio').first().click();
 
     await page.getByRole('button', { name: /buscar oponente/i }).click();
 
@@ -101,10 +108,10 @@ test.describe('Lobby page', () => {
   });
 
   test('search navigates to /matchmaking?game=4&tier=N in pong mode', async ({ page }) => {
-    await page.getByRole('button', { name: /pong/i }).click();
+    await page.getByRole('radio', { name: /pong/i }).click();
 
-    const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
-    await tierGrid.getByRole('button').first().click();
+    const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
+    await tierGrid.getByRole('radio').first().click();
 
     await page.getByRole('button', { name: /buscar oponente/i }).click();
 

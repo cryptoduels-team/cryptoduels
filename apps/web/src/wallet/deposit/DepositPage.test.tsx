@@ -19,7 +19,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeFlow } from '@/wallet/deposit/__fixtures__/depositFlow';
-import { DepositPage } from '@/wallet/deposit/DepositPage';
+import { DepositPageInner } from '@/wallet/deposit/DepositPageInner';
 
 // === Mocks ===
 
@@ -35,7 +35,11 @@ vi.mock('@/wallet/hooks/useDepositFlow', async (orig) => {
   return { ...real, useDepositFlow: mockUseDepositFlow };
 });
 
-vi.mock('@/shared/lib/env', () => ({
+vi.mock('@/shared/lib/env', async (importOriginal) => ({
+  // Spread the real module so every export it gains stays available to the
+  // component under test. Enumerating only the exports this test overrides is
+  // what let a new export (assertMockMode) break unrelated suites silently.
+  ...(await importOriginal<typeof import('@/shared/lib/env')>()),
   get IS_MOCK_MODE() {
     return mockEnv.IS_MOCK_MODE;
   },
@@ -66,13 +70,13 @@ afterEach(() => {
 
 describe('DepositPage — render contract', () => {
   it('DP.1 — renders heading "Depositar USDC" + subtitle', () => {
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.getByRole('heading', { level: 1, name: 'Depositar USDC' })).toBeInTheDocument();
     expect(screen.getByText('Dos pasos: aprueba y luego deposita')).toBeInTheDocument();
   });
 
   it('DP.2 — renders back link to /wallet with aria-label', () => {
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.getByRole('link', { name: 'Volver a billetera' })).toHaveAttribute(
       'href',
       '/wallet',
@@ -80,12 +84,12 @@ describe('DepositPage — render contract', () => {
   });
 
   it('DP.3 — initial amount "50.00" rendered in the real AmountInput (aria-label="Monto en USDC")', () => {
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.getByLabelText('Monto en USDC')).toHaveValue('50.00');
   });
 
   it('DP.4 — AmountInput renders label "Cantidad" with htmlFor association to the input', () => {
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     // The real AmountInput uses <label htmlFor="amount-input"> + <input id="amount-input">.
     // Asserting via byText AND via the labelable association catches a future
     // regression that drops either side of the wiring.
@@ -102,19 +106,19 @@ describe('DepositPage — walletBalanceDisplay', () => {
   it('DP.5 — usdcBalance defined → sublabel shows formatted "X.YY USDC" (2-decimal fixed)', () => {
     // 100 USDC = 100_000_000n with 6 decimals
     mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: 100_000_000n }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.getByText('Balance billetera: 100.00 USDC')).toBeInTheDocument();
   });
 
   it('DP.6 — usdcBalance undefined → sublabel shows "--" fallback', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: undefined }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.getByText('Balance billetera: --')).toBeInTheDocument();
   });
 
   it('DP.6b — usdcBalance=0n (no funds) → sublabel "0.00 USDC" (consistent 2-decimal display)', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: 0n }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.getByText('Balance billetera: 0.00 USDC')).toBeInTheDocument();
   });
 
@@ -125,7 +129,7 @@ describe('DepositPage — walletBalanceDisplay', () => {
     // micro-USDC anyway). Consistent with the conservative-truncation contract
     // documented in shared/lib/format.ts formatUSDC JSDoc.
     mockUseDepositFlow.mockReturnValue(makeFlow({ usdcBalance: 1n }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.getByText('Balance billetera: 0.00 USDC')).toBeInTheDocument();
   });
 });
@@ -134,7 +138,7 @@ describe('DepositPage — walletBalanceDisplay', () => {
 
 describe('DepositPage — StepIndicator visualStep', () => {
   it('DP.7 — step=idle: StepIndicator currentStep=1 (only first step aria-current)', () => {
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     const indicator = screen.getByRole('list', { name: 'Pasos del depósito' });
     const items = indicator.querySelectorAll('li[aria-current="step"]');
     expect(items).toHaveLength(1);
@@ -143,7 +147,7 @@ describe('DepositPage — StepIndicator visualStep', () => {
 
   it('DP.8 — step=approving: still visualStep=1', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'approving' }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     const items = screen
       .getByRole('list', { name: 'Pasos del depósito' })
       .querySelectorAll('li[aria-current="step"]');
@@ -152,7 +156,7 @@ describe('DepositPage — StepIndicator visualStep', () => {
 
   it('DP.9 — step=depositing: visualStep=2 (second step aria-current)', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'depositing' }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     const items = screen
       .getByRole('list', { name: 'Pasos del depósito' })
       .querySelectorAll('li[aria-current="step"]');
@@ -161,7 +165,7 @@ describe('DepositPage — StepIndicator visualStep', () => {
 
   it('DP.10 — step=done: visualStep=2', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'done' }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     const items = screen
       .getByRole('list', { name: 'Pasos del depósito' })
       .querySelectorAll('li[aria-current="step"]');
@@ -173,13 +177,13 @@ describe('DepositPage — StepIndicator visualStep', () => {
 
 describe('DepositPage — inline progress badges', () => {
   it('DP.11 — !isBusy (step=idle): inline progress NOT rendered', () => {
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 
   it('DP.12 — step=approving: progress visible, "1. Aprobar" active', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'approving' }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     const status = screen.getByRole('status');
     expect(status).toHaveTextContent('1. Aprobar');
     expect(status).toHaveTextContent('2. Depositar');
@@ -190,7 +194,7 @@ describe('DepositPage — inline progress badges', () => {
     // StepBadge spans inside the inline progress (role=status), NOT the
     // StepIndicator connector which also exposes a data-state.
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'depositing' }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     const status = screen.getByRole('status');
     const badges = status.querySelectorAll('[data-state]');
     expect(badges).toHaveLength(2);
@@ -205,13 +209,13 @@ describe('DepositPage — inline progress badges', () => {
 
 describe('DepositPage — getButtonLabel state machine', () => {
   it('DP.14 — idle hasAmount: label "Aprobar 50.00 USDC"', () => {
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.getByRole('button', { name: /Aprobar 50\.00 USDC/ })).toBeInTheDocument();
   });
 
   it('DP.15 — empty amount: label "Aprobar USDC" + CTA disabled', async () => {
     const user = userEvent.setup();
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     await user.clear(screen.getByLabelText('Monto en USDC'));
     const cta = screen.getByRole('button', { name: 'Aprobar USDC' });
     expect(cta).toBeDisabled();
@@ -224,7 +228,7 @@ describe('DepositPage — getButtonLabel state machine', () => {
     // shows the busy step copy regardless of `amount` state because the
     // ternary chain checks isBusy BEFORE hasAmount.
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'approving' }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     const input = screen.getByLabelText('Monto en USDC');
     expect(input).toBeDisabled();
     // CTA label is from STEP_LABELS, independent of amount.
@@ -233,32 +237,32 @@ describe('DepositPage — getButtonLabel state machine', () => {
 
   it('DP.16 — step=approving (busy): label STEP_LABELS.approving "Confirma en billetera…"', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'approving' }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     const cta = screen.getByRole('button', { name: /Confirma en billetera/ });
     expect(cta).toHaveAttribute('aria-busy', 'true');
   });
 
   it('DP.17 — step=approve-confirming: label "Confirmando aprobación…"', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'approve-confirming' }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.getByRole('button', { name: /Confirmando aprobación/ })).toBeInTheDocument();
   });
 
   it('DP.18 — step=depositing: label "Confirma depósito…"', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'depositing' }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.getByRole('button', { name: /Confirma depósito/ })).toBeInTheDocument();
   });
 
   it('DP.19 — step=deposit-confirming: label "Confirmando depósito…"', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'deposit-confirming' }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.getByRole('button', { name: /Confirmando depósito/ })).toBeInTheDocument();
   });
 
   it('DP.20 — step=checking (busy): label STEP_LABELS.checking "Verificando..."', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'checking' }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.getByRole('button', { name: /Verificando/ })).toBeInTheDocument();
   });
 
@@ -272,7 +276,7 @@ describe('DepositPage — getButtonLabel state machine', () => {
     const user = userEvent.setup();
     const flow = makeFlow({ step: 'done' });
     mockUseDepositFlow.mockReturnValue(flow);
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     const cta = screen.getByRole('button', { name: 'Depositado' });
     expect(cta).not.toBeDisabled();
     expect(cta).toHaveAttribute('aria-busy', 'false');
@@ -286,7 +290,7 @@ describe('DepositPage — getButtonLabel state machine', () => {
     const user = userEvent.setup();
     const flow = makeFlow({ step: 'error', error: 'rpc failed' });
     mockUseDepositFlow.mockReturnValue(flow);
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     const cta = screen.getByRole('button', { name: 'Reintentar' });
     expect(cta).not.toBeDisabled();
     expect(cta).toHaveAttribute('aria-busy', 'false');
@@ -301,12 +305,12 @@ describe('DepositPage — getButtonLabel state machine', () => {
 describe('DepositPage — error banner', () => {
   it('DP.23 — depositError set: role=alert with message', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'error', error: 'Insufficient gas' }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.getByRole('alert')).toHaveTextContent('Insufficient gas');
   });
 
   it('DP.24 — depositError null: no alert rendered', () => {
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });
@@ -318,7 +322,7 @@ describe('DepositPage — wallet-disconnect guard', () => {
     const user = userEvent.setup();
     const flow = makeFlow({ address: undefined });
     mockUseDepositFlow.mockReturnValue(flow);
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     const cta = screen.getByRole('button', { name: 'Conectar billetera primero' });
     expect(cta).toBeDisabled();
     await user.click(cta);
@@ -338,7 +342,7 @@ describe('DepositPage — wallet-disconnect guard', () => {
       const user = userEvent.setup();
       const flow = makeFlow({ step, error, address: undefined });
       mockUseDepositFlow.mockReturnValue(flow);
-      render(<DepositPage />);
+      render(<DepositPageInner />);
       const cta = screen.getByRole('button', { name: label });
       expect(cta).not.toBeDisabled();
       await user.click(cta);
@@ -356,7 +360,7 @@ describe('DepositPage — IS_MOCK_MODE branch', () => {
     const flow = makeFlow();
     mockUseDepositFlow.mockReturnValue(flow);
     mockEnv.IS_MOCK_MODE = false;
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     await user.click(screen.getByRole('button', { name: /Aprobar 50\.00 USDC/ }));
     expect(flow.deposit).toHaveBeenCalledWith('50.00');
   });
@@ -366,7 +370,7 @@ describe('DepositPage — IS_MOCK_MODE branch', () => {
     const flow = makeFlow();
     mockUseDepositFlow.mockReturnValue(flow);
     mockEnv.IS_MOCK_MODE = true;
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     await user.click(screen.getByRole('button', { name: /Aprobar 50\.00 USDC/ }));
     expect(flow.deposit).not.toHaveBeenCalled();
     expect(flow.reset).not.toHaveBeenCalled();
@@ -378,14 +382,14 @@ describe('DepositPage — IS_MOCK_MODE branch', () => {
 describe('DepositPage — aria-live on status', () => {
   it('DP.29 — step=approving: status region has aria-live="polite" for screen reader announcements', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'approving' }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     const status = screen.getByRole('status');
     expect(status).toHaveAttribute('aria-live', 'polite');
   });
 
   it('DP.30 — step=approving: status region has aria-atomic="true" for complete announcements', () => {
     mockUseDepositFlow.mockReturnValue(makeFlow({ step: 'approving' }));
-    render(<DepositPage />);
+    render(<DepositPageInner />);
     const status = screen.getByRole('status');
     expect(status).toHaveAttribute('aria-atomic', 'true');
   });

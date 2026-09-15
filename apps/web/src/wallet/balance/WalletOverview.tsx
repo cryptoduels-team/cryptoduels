@@ -1,52 +1,24 @@
 'use client';
 
-import { useAccount } from 'wagmi';
-import { IS_MOCK_MODE } from '@/shared/lib/env';
-import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
-import { BalanceCard } from '@/wallet/balance/BalanceCard';
-import { EscrowCard } from '@/wallet/balance/EscrowCard';
-import { TransactionList } from '@/wallet/balance/TransactionList';
-import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
+import dynamic from 'next/dynamic';
 
 /**
- * WalletOverview — main wallet page content.
+ * Client-only boundary.
  *
- * In real mode: reads vault balance on-chain via usePlayerBalance, which
- * guarantees a "0.00"-formatted string for zero/undefined balances.
- * In mock mode: displays a static "250.00 USDC" placeholder so the page
- * is visually populated during development (mock wallet pages elsewhere
- * import balances from MockWalletProvider directly).
+ * WalletOverview reads the wallet, and those hooks require a provider that does not exist
+ * during a server render: in mock mode the wallet is replaced by a fake context,
+ * so the server pass throws WagmiProviderNotFoundError and the error boundary
+ * swallows the page — HTTP 200 with "Algo salió mal" and no content. Loading the
+ * body through this boundary keeps the hooks on the client, where the provider is
+ * mounted. The logic lives in WalletOverviewInner.
  */
+const WalletOverviewInner = dynamic(
+  () => import('./WalletOverviewInner').then((m) => m.WalletOverviewInner),
+  {
+    ssr: false,
+  },
+);
+
 export function WalletOverview() {
-  const { address } = useAccount();
-  const { formatted: balance } = usePlayerBalance(address);
-
-  // In mock mode, display static mock data. Hook guarantees '0.00' for zero/undefined.
-  const displayBalance = IS_MOCK_MODE ? '250.00' : balance;
-  const displayEscrow = '0.00';
-
-  return (
-    <div className="min-h-[100dvh] bg-background px-4 pb-16 pt-8 sm:px-6 lg:px-[60px]">
-      {/* Two-column layout */}
-      <div className="mx-auto flex max-w-[1320px] flex-col gap-10 lg:flex-row lg:items-start lg:gap-[60px]">
-        {/* Left column: balance + escrow + action buttons */}
-        <div className="flex flex-col gap-6 lg:w-[756px] lg:shrink-0">
-          <div className="flex flex-col gap-3">
-            <EyebrowBadge>Tu billetera</EyebrowBadge>
-            <h1 className="font-display text-[32px] font-semibold tracking-[-0.5px] text-foreground">
-              Balance
-            </h1>
-          </div>
-
-          <BalanceCard balance={displayBalance} />
-          <EscrowCard escrowBalance={displayEscrow} />
-        </div>
-
-        {/* Right column: transactions */}
-        <div className="min-w-0 flex-1">
-          <TransactionList transactions={[]} />
-        </div>
-      </div>
-    </div>
-  );
+  return <WalletOverviewInner />;
 }

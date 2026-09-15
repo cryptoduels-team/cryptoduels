@@ -8,7 +8,8 @@
 
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { dirname, join, resolve } from 'node:path';
 import { type Address, createPublicClient, formatUnits, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 // Relative path (not the `@cryptoduels/shared` alias) — `scripts/` is not a
@@ -27,7 +28,7 @@ import {
 
 /* biome-ignore-all lint/suspicious/noConsole: setup orchestration trace */
 
-const REPO_ROOT = resolve(__dirname, '..', '..');
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DEPLOYMENTS_DIR = join(REPO_ROOT, 'contracts', 'deployments', 'saigon');
 const ENV_OUT_PATH = join(REPO_ROOT, '.env.integration.saigon');
 const ENV_TMP_PATH = `${ENV_OUT_PATH}.tmp`;

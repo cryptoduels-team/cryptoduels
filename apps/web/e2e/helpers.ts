@@ -1,5 +1,19 @@
 import { expect, type Page } from '@playwright/test';
 
+/**
+ * TanStack Query devtools are dev-only UI, not part of the audited product
+ * surface. react-scan and Agentation are already gated off for E2E runs via
+ * NEXT_PUBLIC_E2E (see apps/web/app/layout.tsx), so only the query devtools
+ * container needs explicit removal before an axe scan.
+ */
+export async function stripDevTooling(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.querySelectorAll('.tsqd-parent-container').forEach((el) => {
+      el.remove();
+    });
+  });
+}
+
 /** Navigate to lobby and select a game mode + tier, then click search. */
 export async function startDuel(
   page: Page,
@@ -8,11 +22,16 @@ export async function startDuel(
 ): Promise<void> {
   await page.goto('/lobby');
 
+  // The lobby CTA is "Conectar billetera" until the mock wallet connects:
+  // click the connect CTA on the lobby page before anything that expects
+  // the "Buscar oponente" search button.
+  await connectWallet(page);
+
   // Select game mode
   if (mode === 'chess') {
-    await page.getByRole('button', { name: /ajedrez/i }).click();
+    await page.getByRole('radio', { name: /ajedrez/i }).click();
   } else if (mode === 'pong') {
-    await page.getByRole('button', { name: /pong/i }).click();
+    await page.getByRole('radio', { name: /pong/i }).click();
   }
   // instant is default, no click needed
 
@@ -21,9 +40,9 @@ export async function startDuel(
   // chain walks the UI through an ordered state machine; each click depends
   // on the previous interaction having fully rendered. async-parallel would
   // race the clicks against the DOM and the navigation flow breaks.
-  const tierGrid = page.getByRole('group', { name: /selecciona tu tarifa/i });
+  const tierGrid = page.getByRole('radiogroup', { name: /selecciona tu tarifa/i });
   // react-doctor-disable-next-line react-doctor/async-parallel
-  await tierGrid.getByRole('button').nth(tierIndex).click();
+  await tierGrid.getByRole('radio').nth(tierIndex).click();
 
   // Click search
   await page.getByRole('button', { name: /buscar oponente/i }).click();
@@ -38,7 +57,14 @@ export async function waitForDuel(page: Page): Promise<void> {
   await page.waitForURL('**/duel**', { timeout: 15_000 });
 }
 
-/** Wait for duel result to appear. */
+/**
+ * Wait for any duel result to appear.
+ *
+ * Synchronization only: this accepts every outcome, so it can never fail on the
+ * *value* of the result. It exists to stop the test racing the transition. Any
+ * test asserting WHICH outcome happened must call `expectResult` (or assert the
+ * text itself) afterwards, otherwise the assertion is vacuous.
+ */
 export async function waitForResult(page: Page): Promise<void> {
   // VRF games show "¡Ganaste!" or "Perdiste" in ResultState.
   // Skill games may also show "¡Victoria!" or "Derrota" in PongGame before transitioning.
@@ -47,7 +73,16 @@ export async function waitForResult(page: Page): Promise<void> {
   });
 }
 
-/** Connect the mock wallet via the floating nav. */
+/**
+ * Connect the mock wallet via the floating nav.
+ *
+ * Call contract: this is a NO-OP when the connect CTA is not currently visible.
+ * Several specs call it before navigating (or on a page whose nav has not
+ * rendered), where the correct behaviour is to do nothing — so the connected
+ * state is only asserted once the CTA was actually present. A test that REQUIRES
+ * a connected wallet must assert the connected state itself instead of relying on
+ * this helper; the conditional here is a tolerance, not a guarantee.
+ */
 export async function connectWallet(page: Page): Promise<void> {
   // Click connect button in nav — opens the ConnectWalletModal
   const connectBtn = page.getByRole('button', { name: /conectar billetera/i });

@@ -68,58 +68,30 @@ test.describe('VRF duel flow', () => {
   });
 
   test('coin flip: chooser sees choice UI with Cara and Cruz buttons', async ({ page }) => {
-    // Coin flip is game=0. The chooser state is random, so we may see
-    // either the choice UI (chooser) or the "opponent choosing" message (non-chooser).
-    // Navigate multiple times to increase odds of hitting the chooser path.
-    // If we see "Cara" button, test passes. If we see opponent message, also valid.
-    await page.goto('/duel?game=0&tier=1&k=test-choice');
+    // `?k=chooser` pins the mock 50/50 assignment (see chooserOverrideFromKey), so
+    // this test always takes the chooser path. It previously accepted EITHER the
+    // chooser UI or the opponent-waiting message, which let it pass without ever
+    // observing the UI it is named after.
+    await page.goto('/duel?game=0&tier=1&k=chooser');
 
-    // Wait for either the choice buttons OR the non-chooser message
-    const caraButton = page.getByRole('button', { name: 'Cara' });
-    const opponentChoosingText = page.getByText('Tu oponente está eligiendo lado…');
-
-    await expect(caraButton.or(opponentChoosingText)).toBeVisible({ timeout: 5_000 });
-
-    // If chooser, both buttons should be present
-    if (await caraButton.isVisible()) {
-      await expect(page.getByRole('button', { name: 'Cruz' })).toBeVisible();
-    }
+    await expect(page.getByRole('button', { name: 'Cara' })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('button', { name: 'Cruz' })).toBeVisible();
   });
 
   test('coin flip choice: selecting a side transitions to resolving', async ({ page }) => {
-    // We need the chooser path. Try up to 5 times since it's 50/50 random.
-    let foundChooser = false;
+    // `?k=chooser` pins the mock 50/50 assignment (see chooserOverrideFromKey), so
+    // this test always takes the chooser path: no retry loop, no probabilistic
+    // skip, and no catch that can swallow the transition assertion.
+    await page.goto('/duel?game=0&tier=1&k=chooser');
 
-    // Retry loop: each iteration is a fresh duel attempt because the 50/50
-    // randomness might not surface the chooser path. Iterations MUST be
-    // sequential — they share the same `page` and each `goto` resets the
-    // browser state; parallelising would tear down state mid-test.
-    for (let i = 0; i < 5; i++) {
-      // react-doctor-disable-next-line react-doctor/async-await-in-loop
-      await page.goto(`/duel?game=0&tier=1&k=test-choice-${i}`);
-      const caraButton = page.getByRole('button', { name: 'Cara' });
+    const caraButton = page.getByRole('button', { name: 'Cara' });
+    await expect(caraButton).toBeVisible({ timeout: 10_000 });
+    await caraButton.click();
 
-      try {
-        await caraButton.waitFor({ state: 'visible', timeout: 3_000 });
-        foundChooser = true;
-
-        // Click Cara
-        await caraButton.click();
-
-        // Should show post-choice confirmation or transition to resolving
-        await expect(page.getByText(/Has elegido|Resolviendo/i).first()).toBeVisible({
-          timeout: 5_000,
-        });
-
-        break;
-      } catch {
-        // Retry: chooser not available this attempt
-        console.warn(`[duel-vrf] chooser not found, attempt ${i + 1}/5`);
-      }
-    }
-
-    // If after 5 tries we never got chooser, skip gracefully
-    test.skip(!foundChooser, 'Random chooser assignment did not select player in 5 attempts');
+    // Should show post-choice confirmation or transition to resolving
+    await expect(page.getByText(/Has elegido|Resolviendo/i).first()).toBeVisible({
+      timeout: 5_000,
+    });
   });
 
   test('duel with invalid params redirects to /lobby', async ({ page }) => {

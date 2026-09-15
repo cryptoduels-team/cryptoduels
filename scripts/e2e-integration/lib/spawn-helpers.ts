@@ -197,7 +197,11 @@ export async function waitForRpc(rpcUrl: string, timeoutMs = 30_000): Promise<vo
   throw new Error(`RPC at ${rpcUrl} not ready after ${timeoutMs}ms (last: ${String(lastError)})`);
 }
 
-export async function waitForHttp(url: string, timeoutMs = 30_000): Promise<void> {
+export async function waitForHttp(
+  url: string,
+  timeoutMs = 30_000,
+  opts?: { label?: string; logPath?: string },
+): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
@@ -208,5 +212,17 @@ export async function waitForHttp(url: string, timeoutMs = 30_000): Promise<void
     }
     await new Promise((r) => setTimeout(r, 250));
   }
-  throw new Error(`HTTP at ${url} not ready after ${timeoutMs}ms`);
+  // Without this the failure reads only `HTTP at <url> not ready`, which says
+  // nothing about what the dependent process actually did. The tee written by
+  // `lib/log-tee.ts` (sidecars) and by the worker's own logger is already on
+  // disk, so the diagnostic is only a read away.
+  let detail = '';
+  if (opts?.logPath && existsSync(opts.logPath)) {
+    const lines = readFileSync(opts.logPath, 'utf8')
+      .split(/\r?\n/)
+      .filter((line) => line.length > 0);
+    const tail = lines.slice(-40);
+    detail = `\n--- ${opts.label ?? 'process'} output (${opts.logPath}, last ${tail.length} of ${lines.length} lines) ---\n${tail.join('\n')}\n--- end ---`;
+  }
+  throw new Error(`HTTP at ${url} not ready after ${timeoutMs}ms${detail}`);
 }

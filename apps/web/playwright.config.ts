@@ -5,7 +5,12 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // CI uses 2; locally this was unbounded, which on a 14-core box spawned 14 workers.
+  // These specs drive real-time game loops and two-step confirmations, so at that
+  // level of contention the browser is starved and interactions time out even
+  // though they pass at 2. Matching CI keeps local runs representative — pass
+  // --workers=N explicitly when you want speed more than fidelity.
+  workers: 2,
   failOnFlakyTests: true,
   reporter: process.env.CI
     ? [['html', { open: 'never' }], ['github']]
@@ -13,6 +18,22 @@ export default defineConfig({
 
   use: {
     baseURL: 'http://localhost:3000',
+    // The cookie banner (src/shared/ui/CookieConsent.tsx) is a fixed overlay pinned
+    // to the bottom of the viewport at z-40. It intercepts pointer events for any
+    // control near that edge, so clicks on the duel controls never land: Playwright
+    // reports "element is visible, enabled and stable" and then "subtree intercepts
+    // pointer events" until the 30s timeout, and in Pong the bot finishes the game
+    // while the test waits. Seeding the same value the app writes on "Aceptar"
+    // before any navigation means the banner never renders.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: 'http://localhost:3000',
+          localStorage: [{ name: 'cookie-consent', value: 'accepted' }],
+        },
+      ],
+    },
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
     colorScheme: 'dark',
@@ -32,7 +53,16 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: 'pnpm run dev',
+    // CI serves a production build (.github/workflows/e2e.yml builds first). Running
+    // `next dev` over a production `.next` makes PostCSS fail on the generated CSS
+    // and every page answers 500, which looks like seven unrelated test failures.
+    // Locally, dev keeps iteration instant — but never `pnpm build` before `test:e2e`.
+    // CI builds first (.github/workflows/e2e.yml) and serves that build. Locally
+    // `next dev` is the default because it recompiles per change, which is what keeps
+    // iteration fast; set PLAYWRIGHT_PROD=1 to serve a production build and measure
+    // what CI measures. Never mix the two: `next dev` over a production `.next` fails
+    // on its generated CSS and every page answers 500.
+    command: process.env.CI || process.env.PLAYWRIGHT_PROD ? 'pnpm run start' : 'pnpm run dev',
     url: 'http://localhost:3000',
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

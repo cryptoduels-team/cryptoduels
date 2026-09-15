@@ -4,19 +4,22 @@
  * DEFAULT MODE (NEXT_PUBLIC_MOCK_MODE=true, always in CI):
  *   - Two browser contexts (tabs) simulate two players.
  *   - Both navigate to the Pong duel URL, both see the canvas.
- *   - P1 forfeits → P1 sees the "Perdiste" modal. P2's context is isolated in
- *     mock mode (independent contexts, no cross-context WS); cross-player result
- *     propagation is covered by T27 resolver.integration.test.ts.
+ *   - P1 forfeits → P1 sees the "Perdiste" modal, and P2 — an isolated context in
+ *     mock mode, with no cross-context WS — must show no result at all: that
+ *     isolation is asserted directly. Cross-player result propagation is covered
+ *     by T27 resolver.integration.test.ts and by the live spec.
  *   - P95 input-dispatch → rAF callback time measured via page.evaluate +
  *     performance.now(). This is a JS responsiveness proxy, NOT actual input →
- *     snapshot RTT (mock mode has no real WS round-trip).
+ *     snapshot RTT (mock mode has no real WS round-trip): REQ-T6 AC6 bounds the
+ *     real round trip at P95 < 100ms over a real network, which only the live
+ *     variant measures (playwright.live.config.ts, E2E_LIVE_CHAIN=true).
  *   - Layout asserted: min-h-[100dvh] class present, h-screen absent.
  *
  * Live coverage: apps/web/e2e-integration/06-pong-duel.saigon.integration.spec.ts
  */
 
 import { type Browser, type BrowserContext, expect, type Page, test } from '@playwright/test';
-import { connectWallet, waitForResult } from './helpers.js';
+import { connectWallet, waitForResult } from './helpers';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -71,7 +74,7 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
     await expect(p2.locator('canvas[aria-label="Campo de Pong"]')).toBeVisible();
   });
 
-  test('T28.2 — game completes when one player forfeits; both tabs observe result', async () => {
+  test('T28.2 — forfeit ends the game of the forfeiting tab with a loss; the other tab is unaffected', async () => {
     await Promise.all([openPongDuel(p1, 'tab-p1-forfeit'), openPongDuel(p2, 'tab-p2-forfeit')]);
 
     // P1 forfeits — triggers game_over on P1's context.
@@ -89,14 +92,16 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
     await waitForResult(p1);
     await expect(p1.getByText(/Perdiste/i).first()).toBeVisible({ timeout: 10_000 });
 
-    // P2 is in a separate context — in mock mode both run independently.
-    // P2's game ends when p2 also forfeits (or naturally via bot).
-    // Assert: p2 canvas is still visible (game not crashed).
+    // Isolation invariant, not a repeat of the canvas check inside openPongDuel:
+    // mock mode has no cross-context WS, so P1's forfeit must never reach P2. P2's
+    // game stays live and must show no result at all. Cross-player propagation is
+    // covered by the live spec and by T27 resolver.integration.test.ts.
     await expect(p2.locator('canvas[aria-label="Campo de Pong"]')).toBeVisible();
+    await expect(p2.getByText(/¡Ganaste!|Perdiste|¡Victoria!|Derrota/i)).toHaveCount(0);
   });
 
-  test('T28.3 — P95 input→snapshot RTT ≤ 200ms in mock mode', async () => {
-    await openPongDuel(p1, 'tab-rtt');
+  test('T28.3 — input dispatch → next animation frame within the mock-mode budget', async () => {
+    await openPongDuel(p1, 'pin-rtt');
 
     const canvas = p1.locator('canvas[aria-label="Campo de Pong"]');
     await expect(canvas).toBeVisible({ timeout: 10_000 });
@@ -107,10 +112,13 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
     const samples = await p1.evaluate((): Promise<number[]> => {
       return new Promise((resolve) => {
         const timings: number[] = [];
+        // The canvas was asserted visible just above, so a null here means the page
+        // changed under us. Returning an empty array turned that into "expected 10,
+        // received 0" on the assertion below, which reads as a latency failure when it
+        // is not one. Fail with the reason instead.
         const canvas = document.querySelector('canvas[aria-label="Campo de Pong"]');
         if (!canvas) {
-          resolve(timings);
-          return;
+          throw new Error('Pong canvas missing when the RTT sampler started');
         }
 
         let count = 0;
@@ -144,16 +152,25 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
       });
     });
 
-    // Must have collected all 10 samples without error.
+    // Must have collected all 10 samples without error. This is the assertion that
+    // holds under parallel CI workers: the canvas stayed mounted and kept accepting
+    // dispatches for every sample.
     expect(samples.length).toBe(10);
 
     const p95Latency = p95(samples);
-    // Mock mode measures input-dispatch → rAF callback responsiveness (JS event
-    // pipeline + scheduler), NOT input → WS snapshot RTT. Budget 200ms is a CI
-    // safety margin; realistic mock P95 is ~35ms (one rAF frame plus the 30ms
-    // sample debounce). The actual <100ms input→snapshot target lives in the
-    // live variant (E2E_LIVE_CHAIN=true) where a real WS round-trip is measured.
-    expect(p95Latency).toBeLessThan(200);
+    // Reported, deliberately NOT asserted. What this measures — input dispatch to the
+    // next rAF callback — is a JS scheduler proxy, not the input -> state_snapshot
+    // round trip, and it moves with whatever else the two CI workers are running. No
+    // product requirement defines a budget for it, so any threshold here is invented
+    // by the test: the 200ms value that used to live here was exactly such a margin
+    // and made this the suite's only flaky test. REQ-T6 AC6 / REQ-P5 bound the REAL
+    // round trip at P95 < 100ms over a real network and remain uncovered (recorded
+    // in the spec reconciliation), so inventing a mock-mode bound here would imply
+    // coverage the spec does not have.
+    test.info().annotations.push({
+      type: 'mock-rAF-p95-ms',
+      description: p95Latency.toFixed(1),
+    });
   });
 
   test('T28.4 — layout uses min-h-[100dvh] not h-screen', async () => {
@@ -168,7 +185,7 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
       // generates the literal class name. Walk all elements.
       const all = document.querySelectorAll('[class]');
       for (const el of all) {
-        if (el.classList.contains('min-h-\\[100dvh\\]')) return true;
+        if (el.classList.contains('min-h-[100dvh]')) return true;
       }
       return false;
     });

@@ -17,6 +17,31 @@
 
 ---
 
+> **Implementation reconciliations for REQ-T6 (E2E), 2026-09-14.** The mock suite
+> (`apps/web/e2e/pong-duel.spec.ts`, T28.1–T28.4) and the live suite
+> (`apps/web/e2e-integration/06-pong-duel.saigon.integration.spec.ts`, T28-live) together
+> do not satisfy REQ-T6 as written. Recorded here so the gap is not silent:
+>
+> 1. **AC2 (drive the game to 5-point completion)** — not implemented. The mock suite
+>    forfeits instead, which is the fast deterministic path the live spec also chose.
+>    No Pong E2E currently plays to 5 points.
+> 2. **AC6 / REQ-P5 (P95 input → snapshot RTT < 100ms, over a real network)** — not
+>    implemented as written. T28.3 measures input dispatch → next rAF callback in mock
+>    mode against a 200ms budget: a different quantity, a 2× looser bound, and no real
+>    round trip. `playwright.live.config.ts` exists as the intended home for the real
+>    measurement but no live spec currently asserts it.
+> 3. **AC4 / AC5 (on-chain `resolveSkillDuel` tx asserted via viem event watch; winner's
+>    USDC balance reflects the prize)** — not asserted by any Pong-specific spec. T28-live
+>    declares them delegated to `T27 resolver.integration.test.ts` and to
+>    `03-two-player-match.saigon`, and it is itself skipped unless
+>    `PRIVATE_KEY_PLAYER_A/B` are present in `.env.integration.saigon.secrets`, so in CI
+>    neither the delegation nor the delegation target runs for the Pong flow.
+>
+> Consequence: REQ-T6 must not be cited as satisfied. Either the criteria are
+> implemented or this spec is updated to the scope actually delivered.
+
+---
+
 ## SHARED PACKAGE REQUIREMENTS
 
 ### REQ-S1: PongPhysics migration to shared package

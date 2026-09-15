@@ -64,7 +64,7 @@ function parseArgs(): BridgeConfig {
   let port = 8901;
   let pk: Hex | null = null;
   let pkEnv: string | null = null;
-  let rpcUrl = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://localhost:8545';
+  let rpcUrl = process.env.NEXT_PUBLIC_RPC_URL ?? 'http://127.0.0.1:8545';
   let chainId = 31337;
   // Auth token: --auth-token <hex> or BRIDGE_AUTH_TOKEN env var. Empty = no auth.
   let authToken = process.env.BRIDGE_AUTH_TOKEN ?? '';

@@ -39,7 +39,7 @@ export type WsMessageListener = (msg: ServerMessage) => void;
 // — tests and internal modules import them from there directly.
 export type { DuelResolvedPayload, MatchPhase } from '@/ws/state/game-state';
 
-interface WsContextValue {
+export interface WsContextValue {
   /** Current connection state */
   state: WsConnectionState;
   /** Send a typed message to the server. Queues if disconnected. */
@@ -86,7 +86,7 @@ interface WsContextValue {
   dispatch: (action: Action) => void;
 }
 
-const WsContext = createContext<WsContextValue | null>(null);
+export const WsContext = createContext<WsContextValue | null>(null);
 
 const wsUrl = process.env.NEXT_PUBLIC_WS_URL ?? '';
 

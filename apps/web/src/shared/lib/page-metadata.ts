@@ -1,7 +1,7 @@
 /** Factory for Next.js 16 generateMetadata with Open Graph and Twitter cards. */
 
 import type { Metadata } from 'next';
-import { webEnv } from '@/config/env';
+import { webEnv } from '@/config/env.server';
 
 const SITE_NAME = 'CryptoDuels';
 

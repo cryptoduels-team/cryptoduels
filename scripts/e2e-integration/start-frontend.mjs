@@ -81,7 +81,7 @@ const env = {
   // `localhost` matches frontend CSP `connect-src http://localhost:*`.
   // Hardhat node spawned with `--hostname 0.0.0.0` so both IPv4 and
   // IPv6-resolved localhost work.
-  NEXT_PUBLIC_RPC_URL: 'http://localhost:8545',
+  NEXT_PUBLIC_RPC_URL: 'http://127.0.0.1:8545',
   // Worker listens on PORT (default 8080) sharing WS + HTTP on the same port.
   // The LiveMatchmaking flow needs this to connect for queue:join → match:found
   // (root cause analysis: WebSocketProvider falls back to '' when unset, so

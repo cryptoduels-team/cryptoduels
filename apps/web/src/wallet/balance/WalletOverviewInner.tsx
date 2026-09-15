@@ -1,0 +1,52 @@
+'use client';
+
+import { useAccount } from 'wagmi';
+import { IS_MOCK_MODE } from '@/shared/lib/env';
+import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
+import { BalanceCard } from '@/wallet/balance/BalanceCard';
+import { EscrowCard } from '@/wallet/balance/EscrowCard';
+import { TransactionList } from '@/wallet/balance/TransactionList';
+import { MOCK_TRANSACTIONS } from '@/wallet/data/mock-transactions';
+import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
+
+/**
+ * Body of the client-only WalletOverview boundary. Mock mode has no chain to read,
+ * so the balance is a fixed placeholder rather than a vault read.
+ */
+export function WalletOverviewInner() {
+  // Mock-mode transaction history mirrors the balance placeholder above: the
+  // page has no production data path yet, so in mock mode we surface the same
+  // MOCK_TRANSACTIONS the mock wallet provider exposes.
+  const transactions = IS_MOCK_MODE ? MOCK_TRANSACTIONS : [];
+  const { address } = useAccount();
+  const { formatted: balance } = usePlayerBalance(address);
+
+  // In mock mode, display static mock data. Hook guarantees '0.00' for zero/undefined.
+  const displayBalance = IS_MOCK_MODE ? '250.00' : balance;
+  const displayEscrow = '0.00';
+
+  return (
+    <div className="min-h-[100dvh] bg-background px-4 pb-16 pt-8 sm:px-6 lg:px-[60px]">
+      {/* Two-column layout */}
+      <div className="mx-auto flex max-w-[1320px] flex-col gap-10 lg:flex-row lg:items-start lg:gap-[60px]">
+        {/* Left column: balance + escrow + action buttons */}
+        <div className="flex flex-col gap-6 lg:w-[756px] lg:shrink-0">
+          <div className="flex flex-col gap-3">
+            <EyebrowBadge>Tu billetera</EyebrowBadge>
+            <h1 className="font-display text-[32px] font-semibold tracking-[-0.5px] text-foreground">
+              Balance
+            </h1>
+          </div>
+
+          <BalanceCard balance={displayBalance} />
+          <EscrowCard escrowBalance={displayEscrow} />
+        </div>
+
+        {/* Right column: transactions */}
+        <div className="min-w-0 flex-1">
+          <TransactionList transactions={transactions} />
+        </div>
+      </div>
+    </div>
+  );
+}

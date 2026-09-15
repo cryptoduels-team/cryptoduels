@@ -10,13 +10,14 @@ import {
 import { AnimatePresence, m } from 'motion/react';
 import Link from 'next/link';
 import { useId, useState } from 'react';
-import { formatUnits } from 'viem';
+import { formatUnits, parseUnits } from 'viem';
 import { useAccount } from 'wagmi';
 import { USDC_DECIMALS } from '@/contracts/addresses';
 import { cn } from '@/shared/lib/cn';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { truncateAddress } from '@/shared/lib/format';
 import { compareUSDC, formatUSDCDisplay, isPositiveUSDC } from '@/shared/lib/usdc';
+import { useWallet } from '@/wallet/context/WalletContext';
 import { WITHDRAW_QUICK_AMOUNTS } from '@/wallet/data/transaction-types';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 import { useWithdrawFlow } from '@/wallet/hooks/useWithdrawFlow';
@@ -26,9 +27,19 @@ import { QuickAmountPills } from '@/wallet/ui/QuickAmountPills';
 export function WithdrawPage() {
   const errorId = useId();
   const { address } = useAccount();
+  const wallet = useWallet();
+  // Mock mode mounts a fake wallet instead of a chain, so there is no vault address
+  // to read and `usePlayerBalance` resolves to nothing — which left the headline,
+  // the Max button and the exceeds-balance guard with no number to work from. The
+  // shared wallet context is populated by both providers, so take the value from
+  // there when the mock wallet is the connected one rather than duplicating a
+  // literal, which would assert nothing about where the number comes from.
+  const isMockBalance = IS_MOCK_MODE && wallet.isConnected;
   // usePlayerBalance.formatted is guaranteed a string by the hook contract, so
   // no defensive `?? '0'` is needed here — the fallback lives inside the hook.
-  const { formatted: displayBalance, balance } = usePlayerBalance(address);
+  const { formatted: onChainBalance, balance: onChainBalanceRaw } = usePlayerBalance(address);
+  const displayBalance = isMockBalance ? wallet.balance : onChainBalance;
+  const balance = isMockBalance ? parseUnits(wallet.balance, USDC_DECIMALS) : onChainBalanceRaw;
   const { step, error: withdrawError, isBusy, withdraw, reset } = useWithdrawFlow();
   const [amount, setAmount] = useState('50.00');
 
@@ -37,6 +48,10 @@ export function WithdrawPage() {
   // the user can drain sub-cent dust (e.g. duel-payout fee remainders) instead
   // of leaving it stranded in the vault. formatUnits trims trailing zeros.
   const maxBalance = balance !== undefined ? formatUnits(balance, USDC_DECIMALS) : '0';
+  // Sub-cent dust survives formatUnits as extra decimals. Two decimals would round
+  // it away and strand the remainder in the vault, which is what the full-precision
+  // value exists to prevent.
+  const hasSubCentDust = (maxBalance.split('.')[1]?.length ?? 0) > 2;
   // Max is disabled until the on-chain balance loads — clicking it while
   // `balance` is undefined would set the amount to '0' and lock the withdraw
   // CTA disabled (engram bugfix/withdraw-max-during-balance-load).
@@ -46,7 +61,10 @@ export function WithdrawPage() {
   const exceedsBalance = hasAmount && compareUSDC(amount, maxBalance) > 0;
 
   function handleMax() {
-    setAmount(maxBalance);
+    // Two decimals when the balance is round, so Max matches the rest of the money
+    // surface ('50.00' default, '250.00' pills); the full value only when dust is
+    // present, which is the case the precision above is deliberately kept for.
+    setAmount(hasSubCentDust ? maxBalance : formatUSDCDisplay(maxBalance));
     // Clear stale error state when the user changes the amount via Max —
     // otherwise the alert + "Reintentar" label persist while they type a new
     // attempt, which is confusing.

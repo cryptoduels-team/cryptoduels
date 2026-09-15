@@ -1,12 +1,13 @@
 'use client';
 
 import { ShieldCheckIcon } from '@phosphor-icons/react/dist/ssr';
+import { useQuery } from '@tanstack/react-query';
 import type { PaginationState, SortingState, Updater } from '@tanstack/react-table';
-import { useEffect, useReducer } from 'react';
+import { useEffect, useMemo, useReducer } from 'react';
 import type { FilterId } from '@/history/data/types';
 import { applyFilter } from '@/history/lib/filters';
+import { fetchHistory, HISTORY_QUERY_KEY } from '@/history/lib/history-query';
 import {
-  dataReducer,
   EMPTY_DATA_STATE,
   EMPTY_TABLE_STATE,
   PAGE_SIZE,
@@ -17,37 +18,43 @@ import { FilterBar } from '@/history/ui/FilterBar';
 import { HistoryEmptyState } from '@/history/ui/HistoryEmptyState';
 import { Pagination } from '@/history/ui/Pagination';
 import { StatsRow } from '@/history/ui/StatsRow';
-import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { DataTable } from '@/shared/ui/DataTable';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 
 export function HistoryContent() {
-  const [data, dispatchData] = useReducer(dataReducer, {
-    ...EMPTY_DATA_STATE,
-    loaded: !IS_MOCK_MODE,
-  });
+  const historyQuery = useQuery({ queryKey: HISTORY_QUERY_KEY, queryFn: fetchHistory });
   const [table, dispatchTable] = useReducer(tableReducer, EMPTY_TABLE_STATE);
 
   useEffect(() => {
-    if (!IS_MOCK_MODE) return;
-    import('@/history/data/mock-duels').then((mod) => {
-      dispatchData({ type: 'LOADED', duels: mod.MOCK_DUELS, stats: mod.MOCK_HISTORY_STATS });
-    });
-  }, []);
+    if (historyQuery.isError) {
+      // Without surfacing this the page would show an empty state with no trace.
+      console.error(
+        JSON.stringify({ action: 'history:load-failed', error: String(historyQuery.error) }),
+      );
+    }
+  }, [historyQuery.isError, historyQuery.error]);
 
-  if (!data.loaded) {
+  const duels = historyQuery.data?.duels ?? EMPTY_DATA_STATE.duels;
+  const stats = historyQuery.data?.stats ?? EMPTY_DATA_STATE.stats;
+  const filtered = useMemo(
+    () => applyFilter(duels, table.activeFilter),
+    [duels, table.activeFilter],
+  );
+  const paginated = useMemo(
+    () =>
+      filtered.slice(
+        table.pagination.pageIndex * PAGE_SIZE,
+        (table.pagination.pageIndex + 1) * PAGE_SIZE,
+      ),
+    [filtered, table.pagination.pageIndex],
+  );
+  if (historyQuery.isPending) {
     return null;
   }
 
-  if (data.duels.length === 0) {
+  if (duels.length === 0) {
     return <HistoryEmptyState />;
   }
-
-  const filtered = applyFilter(data.duels, table.activeFilter);
-  const paginated = filtered.slice(
-    table.pagination.pageIndex * PAGE_SIZE,
-    (table.pagination.pageIndex + 1) * PAGE_SIZE,
-  );
 
   function handleFilterChange(filter: FilterId) {
     dispatchTable({ type: 'SET_FILTER', filter });
@@ -82,7 +89,7 @@ export function HistoryContent() {
       </div>
 
       <div className="flex justify-center">
-        <StatsRow stats={data.stats} />
+        <StatsRow stats={stats} />
       </div>
 
       <FilterBar activeFilter={table.activeFilter} onFilterChange={handleFilterChange} />

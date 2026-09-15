@@ -11,7 +11,7 @@ test.describe('Toast demo page', () => {
   });
 
   test('clicking "Success" button shows a success toast', async ({ page }) => {
-    await page.getByRole('button', { name: 'Success' }).click();
+    await page.getByRole('button', { name: 'Éxito' }).click();
 
     // Sileo toasts render with data-sileo-toast attribute
     const toast = page.locator('[data-sileo-toast]').first();
@@ -32,7 +32,7 @@ test.describe('Toast demo page', () => {
   });
 
   test('toast auto-dismisses after ~5 seconds', async ({ page }) => {
-    await page.getByRole('button', { name: 'Success' }).click();
+    await page.getByRole('button', { name: 'Éxito' }).click();
 
     const toast = page.locator('[data-sileo-toast]').first();
     await expect(toast).toBeVisible({ timeout: 3000 });
@@ -43,7 +43,7 @@ test.describe('Toast demo page', () => {
 
   test('"Borrar todo" button removes all visible toasts', async ({ page }) => {
     // Fire two toasts
-    await page.getByRole('button', { name: 'Success' }).click();
+    await page.getByRole('button', { name: 'Éxito' }).click();
     await page.getByRole('button', { name: 'Error' }).click();
 
     // Wait for at least one toast to appear
@@ -58,11 +58,11 @@ test.describe('Toast demo page', () => {
 
   test('multiple toasts can stack (up to 3)', async ({ page }) => {
     // Fire 3 different toasts with delays between each
-    await page.getByRole('button', { name: 'Success' }).click();
+    await page.getByRole('button', { name: 'Éxito' }).click();
     await page.waitForTimeout(800);
     await page.getByRole('button', { name: 'Error' }).click();
     await page.waitForTimeout(800);
-    await page.getByRole('button', { name: 'Warning' }).click();
+    await page.getByRole('button', { name: 'Aviso' }).click();
     await page.waitForTimeout(800);
 
     // Sileo renders toasts as stacked pill elements in a viewport container.
@@ -78,7 +78,7 @@ test.describe('Toast demo page', () => {
   });
 
   test('clicking "Warning" button shows a warning toast', async ({ page }) => {
-    await page.getByRole('button', { name: 'Warning' }).click();
+    await page.getByRole('button', { name: 'Aviso' }).click();
 
     const toast = page.locator('[data-sileo-toast]').first();
     await expect(toast).toBeVisible({ timeout: 3000 });
@@ -95,11 +95,11 @@ test.describe('Toast demo page', () => {
 
   test('exceeding MAX_TOASTS (3) clears older toasts before adding new one', async ({ page }) => {
     // Fire 3 toasts with delays to fill the MAX_TOASTS (3) limit
-    await page.getByRole('button', { name: 'Success' }).click();
+    await page.getByRole('button', { name: 'Éxito' }).click();
     await page.waitForTimeout(800);
     await page.getByRole('button', { name: 'Error' }).click();
     await page.waitForTimeout(800);
-    await page.getByRole('button', { name: 'Warning' }).click();
+    await page.getByRole('button', { name: 'Aviso' }).click();
     await page.waitForTimeout(800);
 
     // Verify toasts exist in DOM

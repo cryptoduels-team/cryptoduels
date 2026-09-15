@@ -76,7 +76,7 @@ vi.mock('@/matchmaking/lib/build-duel-url', () => ({
   generateRandomKeyHex: vi.fn(() => 'abcd1234'),
 }));
 
-import { MatchmakingContent } from '@/matchmaking/ui/MatchmakingContent';
+import { MatchmakingContentInner } from '@/matchmaking/ui/MatchmakingContentInner';
 
 beforeEach(() => {
   mockEnv.IS_MOCK_MODE = true;
@@ -100,7 +100,7 @@ afterEach(() => {
 describe('MatchmakingContent — tierId validation', () => {
   it('MMC.1 — tierId=null (no ?tier param): useMountEffect calls replace("/lobby"), DOM returns null', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? null : null));
-    render(<MatchmakingContent />);
+    render(<MatchmakingContentInner />);
     // useMountEffect fires synchronously after mount; replace is invoked
     // before the early return short-circuits the render.
     expect(mockRouter.replace).toHaveBeenCalledWith('/lobby');
@@ -114,7 +114,7 @@ describe('MatchmakingContent — tierId validation', () => {
 describe('MatchmakingContent — IS_MOCK_MODE=true searching phase', () => {
   it('MMC.2 — valid tier: renders MatchmakingNav + ContextPill + PlayerVsPlayer (searching) + SearchingState', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    render(<MatchmakingContent />);
+    render(<MatchmakingContentInner />);
     expect(screen.getByRole('navigation', { name: 'Navegación matchmaking' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Jugadores enfrentados' })).toBeInTheDocument();
     expect(screen.getByText('Buscando…')).toBeInTheDocument(); // opponent placeholder
@@ -125,13 +125,13 @@ describe('MatchmakingContent — IS_MOCK_MODE=true searching phase', () => {
 
   it('MMC.3 — searching phase: hideBalance=true (MatchmakingNav shows "En juego…")', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    render(<MatchmakingContent />);
+    render(<MatchmakingContentInner />);
     expect(screen.getByText('En juego…')).toBeInTheDocument();
   });
 
   it('MMC.4 — ContextPill uses default "Juego aleatorio" when no game preselected', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    render(<MatchmakingContent />);
+    render(<MatchmakingContentInner />);
     expect(screen.getByText('Juego aleatorio')).toBeInTheDocument();
   });
 });
@@ -145,7 +145,7 @@ describe('MatchmakingContent — skill game preselection', () => {
       if (key === 'game') return '3';
       return null;
     });
-    render(<MatchmakingContent />);
+    render(<MatchmakingContentInner />);
     // GAME_META[3].name should appear in the ContextPill — we look for ANY
     // game name that's not the "Juego aleatorio" fallback.
     expect(screen.queryByText('Juego aleatorio')).not.toBeInTheDocument();
@@ -155,7 +155,7 @@ describe('MatchmakingContent — skill game preselection', () => {
 describe('MatchmakingContent — phase transition (searching → found)', () => {
   it('MMC.6 — advance MOCK_SEARCH_DURATION_MS (5s): phase transitions to "found", FoundState rendered', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    render(<MatchmakingContent />);
+    render(<MatchmakingContentInner />);
     expect(screen.getByText('Buscando…')).toBeInTheDocument(); // initial state
 
     act(() => {
@@ -176,7 +176,7 @@ describe('MatchmakingContent — found phase countdown', () => {
     // node), so getByText with a regex won't match across the gap. Query
     // via the role=status aria-label which contains the full sentence.
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    render(<MatchmakingContent />);
+    render(<MatchmakingContentInner />);
 
     act(() => {
       vi.advanceTimersByTime(5_000); // → found, countdown starts at COUNTDOWN_SECONDS (3)
@@ -202,7 +202,7 @@ describe('MatchmakingContent — found phase countdown', () => {
 
   it('MMC.8 — countdown reaches 0: router.push("/duel?game=N&tier=N&k=...")', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    render(<MatchmakingContent />);
+    render(<MatchmakingContentInner />);
 
     act(() => {
       vi.advanceTimersByTime(5_000); // → found
@@ -219,7 +219,7 @@ describe('MatchmakingContent — IS_MOCK_MODE=false (live mode)', () => {
   it('MMC.9 — IS_MOCK_MODE=false: LiveMatchmakingContent (dynamic stub) rendered', () => {
     mockEnv.IS_MOCK_MODE = false;
     mockSearchParamGet.mockReturnValue('1');
-    render(<MatchmakingContent />);
+    render(<MatchmakingContentInner />);
     expect(screen.getByTestId('live-mm-stub')).toHaveTextContent('Live mode');
   });
 });
@@ -234,14 +234,14 @@ describe('MatchmakingContent — fallback paths', () => {
       isConnecting: false,
     });
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    render(<MatchmakingContent />);
+    render(<MatchmakingContentInner />);
     // Page still renders — fallback player address is used.
     expect(screen.getByRole('region', { name: 'Jugadores enfrentados' })).toBeInTheDocument();
   });
 
   it('MMC.11b — cancel button during searching phase: router.push("/lobby")', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    render(<MatchmakingContent />);
+    render(<MatchmakingContentInner />);
     // SearchingState renders a cancel button (m.button + framer-motion). Use
     // fireEvent.click per engram #1290 — userEvent fails with framer-motion mock.
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar búsqueda y volver al lobby' }));
@@ -256,7 +256,7 @@ describe('MatchmakingContent — fallback paths', () => {
       if (key === 'game') return '999';
       return null;
     });
-    render(<MatchmakingContent />);
+    render(<MatchmakingContentInner />);
     // ContextPill shows the random-game fallback (no preselection).
     expect(screen.getByText('Juego aleatorio')).toBeInTheDocument();
   });

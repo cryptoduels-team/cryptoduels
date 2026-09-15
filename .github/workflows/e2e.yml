@@ -46,8 +46,17 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
+      # NEXT_PUBLIC_* is inlined at build time, so the mock flags must be present HERE,
+      # not only on the webServer process. Building without them produced a bundle with
+      # mock mode off while every spec assumes it: measured locally as 82 failed /
+      # 33 passed in 37 minutes, versus 115 passed in 2.2 minutes with them. The
+      # webServer.env in playwright.config.ts cannot compensate — by then the client
+      # bundle already carries the build-time value.
       - name: Build web
         run: pnpm turbo build --filter=web...
+        env:
+          NEXT_PUBLIC_MOCK_MODE: 'true'
+          NEXT_PUBLIC_E2E: 'true'
 
       - name: Install chromium
         run: pnpm exec playwright install --with-deps chromium

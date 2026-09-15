@@ -21,12 +21,16 @@
  */
 
 import { ADDRESSES } from '@cryptoduels/shared/src/constants/addresses';
-import { webEnv } from '@/config/env';
+import {
+  CHAIN_ID as PUBLIC_CHAIN_ID,
+  USDC_ADDRESS as PUBLIC_USDC_ADDRESS,
+  VAULT_ADDRESS as PUBLIC_VAULT_ADDRESS,
+} from '@/config/env';
 
 // Derive from the validated module (C3 fix) — single source of truth for chain config.
-export const USDC_ADDRESS = webEnv.NEXT_PUBLIC_USDC_ADDRESS as `0x${string}`;
-export const VAULT_ADDRESS = webEnv.NEXT_PUBLIC_VAULT_ADDRESS as `0x${string}`;
-export const CHAIN_ID = webEnv.NEXT_PUBLIC_CHAIN_ID;
+export const USDC_ADDRESS = PUBLIC_USDC_ADDRESS as `0x${string}`;
+export const VAULT_ADDRESS = PUBLIC_VAULT_ADDRESS as `0x${string}`;
+export const CHAIN_ID = PUBLIC_CHAIN_ID;
 
 /** USDC uses 6 decimals on Ronin (CCIP Bridged) */
 export const USDC_DECIMALS = 6;
@@ -111,16 +115,20 @@ function chainIdToCanonical(chainId: number):
 if (typeof window !== 'undefined') {
   if (!USDC_ADDRESS) {
     console.error(
-      '[CryptoDuels] NEXT_PUBLIC_USDC_ADDRESS is not set. ' +
-        'All USDC balance reads and approvals will be disabled. ' +
-        'Set this env var in .env.local or Vercel dashboard.',
+      JSON.stringify({
+        action: 'addresses:missing-env',
+        variable: 'NEXT_PUBLIC_USDC_ADDRESS',
+        impact: 'USDC balance reads and approvals disabled',
+      }),
     );
   }
   if (!VAULT_ADDRESS) {
     console.error(
-      '[CryptoDuels] NEXT_PUBLIC_VAULT_ADDRESS is not set. ' +
-        'Vault balance reads, deposits, and withdrawals will be disabled. ' +
-        'Set this env var in .env.local or Vercel dashboard.',
+      JSON.stringify({
+        action: 'addresses:missing-env',
+        variable: 'NEXT_PUBLIC_VAULT_ADDRESS',
+        impact: 'Vault balance reads, deposits and withdrawals disabled',
+      }),
     );
   }
 

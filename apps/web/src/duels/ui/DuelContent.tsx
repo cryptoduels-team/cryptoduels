@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect } from 'react';
 import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
-import { useMockDuelMachine } from '@/duels/hooks/useMockDuelMachine';
+import { chooserOverrideFromKey, useMockDuelMachine } from '@/duels/hooks/useMockDuelMachine';
 import { phaseVariants } from '@/duels/lib/phase-variants';
 import type { DuelPhase } from '@/duels/types';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
@@ -118,6 +118,8 @@ function MockDuelContent() {
       playerAddress={playerAddress}
       balance={balance}
       onPlayAgain={() => push(`/matchmaking?game=${gameId}&tier=${tierId}`)}
+      chooserOverride={chooserOverrideFromKey(searchParams.get('k'))}
+      pinPhase={searchParams.get('k')?.startsWith('pin') ?? false}
     />
   );
 }
@@ -130,6 +132,10 @@ interface MockVrfDuelProps {
   playerAddress: `0x${string}`;
   balance: string;
   onPlayAgain: () => void;
+  /** E2E-only deterministic override for the mock 50/50 chooser assignment. */
+  chooserOverride?: boolean;
+  /** E2E-only: hold the duel in its playing phase (see pinPhase in the hook). */
+  pinPhase?: boolean;
 }
 
 /**
@@ -145,6 +151,8 @@ function MockVrfDuel({
   playerAddress,
   balance,
   onPlayAgain,
+  chooserOverride,
+  pinPhase,
 }: MockVrfDuelProps) {
   const GameIcon = getGameIcon(gameId);
   const tierAmount = tier?.amount ?? '0.00';
@@ -163,6 +171,8 @@ function MockVrfDuel({
     playerAddress,
     gamePlugin,
     tierAmount,
+    chooserOverride,
+    pinPhase,
   });
 
   useWakeLock(phase !== 'result'); // Keep screen awake during choosing/resolving/animating

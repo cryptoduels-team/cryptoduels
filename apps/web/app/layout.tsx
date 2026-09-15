@@ -5,7 +5,7 @@ import type { Viewport } from 'next';
 import { Geist, Geist_Mono, Outfit } from 'next/font/google';
 import { headers } from 'next/headers';
 import { Toaster } from 'sileo';
-import { webEnv } from '@/config/env';
+import { webEnv } from '@/config/env.server';
 import { organizationSchema, websiteSchema } from '@/shared/lib/json-ld';
 import { rootMetadata } from '@/shared/lib/site-metadata';
 import { MotionFeaturesProvider } from '@/shared/providers/MotionFeaturesProvider';

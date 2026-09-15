@@ -50,23 +50,26 @@ test.describe('Wallet overview page', () => {
 });
 
 test.describe('Wallet deposit page', () => {
-  test('loads with heading and step indicator', async ({ page }) => {
-    await page.goto('/wallet/deposit');
+  test.beforeEach(async ({ page }) => {
+    // Connect on /wallet and navigate via the link: page.goto would reset the
+    // mock wallet's React state (same rule as the withdraw describe below).
+    await page.goto('/wallet');
+    await connectWallet(page);
+    await page.getByRole('link', { name: /depositar/i }).click();
+    await page.waitForURL('**/wallet/deposit');
+  });
 
+  test('loads with heading and step indicator', async ({ page }) => {
     await expect(page.getByRole('heading', { name: 'Depositar USDC', level: 1 })).toBeVisible();
     await expect(page.getByText('Dos pasos: aprueba y luego deposita')).toBeVisible();
   });
 
   test('default amount is 50.00', async ({ page }) => {
-    await page.goto('/wallet/deposit');
-
     const amountInput = page.getByRole('textbox', { name: 'Monto en USDC' });
     await expect(amountInput).toHaveValue('50.00');
   });
 
   test('quick amount pills (10, 25, 50, 100, 250) change the input value', async ({ page }) => {
-    await page.goto('/wallet/deposit');
-
     const pillGroup = page.getByRole('group', { name: 'Montos rápidos' });
     const amountInput = page.getByRole('textbox', { name: 'Monto en USDC' });
 
@@ -92,8 +95,6 @@ test.describe('Wallet deposit page', () => {
   });
 
   test('CTA button shows "Aprobar {X} USDC" with the correct amount', async ({ page }) => {
-    await page.goto('/wallet/deposit');
-
     // Default 50.00
     const ctaBtn = page.getByRole('button', { name: /Aprobar.*USDC/ });
     await expect(ctaBtn).toBeVisible();
@@ -106,8 +107,6 @@ test.describe('Wallet deposit page', () => {
   });
 
   test('CTA button is disabled when amount is cleared', async ({ page }) => {
-    await page.goto('/wallet/deposit');
-
     const amountInput = page.getByRole('textbox', { name: 'Monto en USDC' });
     const ctaBtn = page.getByRole('button', { name: /Aprobar.*USDC/i });
 
@@ -122,17 +121,13 @@ test.describe('Wallet deposit page', () => {
   });
 
   test('shows security notes about exact approval', async ({ page }) => {
-    await page.goto('/wallet/deposit');
-
     await expect(page.getByText('Sin comisión de depósito')).toBeVisible();
     await expect(
-      page.getByText('Aprobación exacta — nunca pedimos acceso ilimitado a tu USDC'),
+      page.getByText('Aprobación exacta: nunca pedimos acceso ilimitado a tu USDC'),
     ).toBeVisible();
   });
 
   test('back link navigates to /wallet', async ({ page }) => {
-    await page.goto('/wallet/deposit');
-
     await page.getByRole('link', { name: 'Volver a billetera' }).click();
     await page.waitForURL('**/wallet');
   });
@@ -157,7 +152,7 @@ test.describe('Wallet withdraw page', () => {
     // The truncated mock address appears in both nav and destination —
     // scope to the main content area to avoid strict mode violation
     const main = page.getByRole('main');
-    await expect(main.getByText(/0x7a3F/)).toBeVisible();
+    await expect(main.getByText(/0x7a3F/i)).toBeVisible();
     await expect(main.getByText('Billetera conectada')).toBeVisible();
   });
 
@@ -215,9 +210,31 @@ test.describe('Wallet withdraw page', () => {
 
   test('shows informational notes about withdrawal', async ({ page }) => {
     await expect(
-      page.getByText('Los retiros se procesan on-chain — una sola transacción'),
+      page.getByText('Los retiros se procesan on-chain: una sola transacción'),
     ).toBeVisible();
     await expect(page.getByText('Gas pagado por tu billetera en RON')).toBeVisible();
     await expect(page.getByText(/Normalmente completa en ~6 segundos/)).toBeVisible();
+  });
+});
+
+// The disconnected half of the same gate. Every test above connects first, so
+// without this one nothing would fail if the "no wallet" branch regressed — the
+// happy path would still render its own labels and every assertion would pass.
+test.describe('Wallet — disconnected', () => {
+  test('deposit CTA is disabled and asks for a wallet when none is connected', async ({ page }) => {
+    await page.goto('/wallet/deposit');
+
+    const cta = page.getByRole('button', { name: 'Conectar billetera primero' });
+    await expect(cta).toBeVisible();
+    await expect(cta).toBeDisabled();
+  });
+
+  test('withdraw page states no wallet is connected instead of showing an address', async ({
+    page,
+  }) => {
+    await page.goto('/wallet/withdraw');
+
+    await expect(page.getByText('Sin billetera conectada')).toBeVisible();
+    await expect(page.getByRole('main').getByText(/0x7a3F/i)).toHaveCount(0);
   });
 });

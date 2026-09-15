@@ -19,7 +19,7 @@
  * Edge Runtime) and is the safe replacement.
  */
 import { type NextRequest, NextResponse } from 'next/server';
-import { webEnv } from '@/config/env';
+import { webEnv } from '@/config/env.server';
 import { buildCsp } from '@/security/csp/csp-config';
 import { STATIC_HEADERS } from '@/shared/lib/security-headers';
 

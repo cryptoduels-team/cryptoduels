@@ -19,12 +19,16 @@
 
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { killGracefully, readPids, spawnDetached, waitForHttp } from './lib/spawn-helpers';
 
 /* biome-ignore-all lint/suspicious/noConsole: setup orchestration trace */
 
-const REPO_ROOT = resolve(__dirname, '..', '..');
+// ESM: the root package.json declares `"type": "module"`, so Playwright loads this
+// file as an ES module, where `__dirname` does not exist. Deriving the root from
+// `import.meta.url` keeps the anchor on this file instead of `process.cwd()`.
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 // Operator pk = hardhat #2 (matches OPERATOR_ADDR in deploy-stack).
 const OPERATOR_PK = '0x5de4111afa1a4b94908f83103eb1f1706367c2e68ca870fc3fb9a804cdab365a';
@@ -197,7 +201,13 @@ export default async function globalSetup(): Promise<void> {
     spawnDetached('worker', 'pnpm', ['exec', 'tsx', `--env-file=${envPath}`, 'src/index.ts'], {
       cwd: workerDir,
     });
-    await waitForHttp('http://localhost:8080/healthz', 60_000);
+    await waitForHttp('http://127.0.0.1:8080/healthz', 60_000, {
+      label: 'worker',
+      // The worker's own logger tees to this path (WORKER_LOG_FILE, written by
+      // prepare-stack into .env.integration and promoted into process.env above).
+      // Passing it turns a bare timeout into a diagnosable failure.
+      logPath: process.env.WORKER_LOG_FILE,
+    });
     console.log('[globalSetup] worker ready');
 
     console.log('[globalSetup] DONE — stack ready');
