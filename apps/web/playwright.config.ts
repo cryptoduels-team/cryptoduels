@@ -5,12 +5,17 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  // CI uses 2; locally this was unbounded, which on a 14-core box spawned 14 workers.
-  // These specs drive real-time game loops and two-step confirmations, so at that
-  // level of contention the browser is starved and interactions time out even
-  // though they pass at 2. Matching CI keeps local runs representative — pass
-  // --workers=N explicitly when you want speed more than fidelity.
-  workers: 2,
+  // What starves the browser is workers per available core, not the worker count.
+  // Locally this was unbounded, which on a 14-core box spawned 14 workers; the local
+  // cap of 2 exists so a local run stays representative. On CI that cap is the problem:
+  // the runner has 2 vCPUs and `ubuntu-latest` hosts the two browsers, the Next server
+  // and the build on them. These specs drive real-time game loops and two-step
+  // confirmations, so at that level of contention interactions time out even though the
+  // app is fine. Measured 2026-09-15: nightly 34953840187 and dispatch 35022270024 both
+  // failed 2 of 126 with a DIFFERENT pair each time (duel-skill:106 + pong-duel:77, then
+  // duel-skill:106 + landing:30). A moving failing set is contention, not a defect.
+  // One worker in CI removes the starvation; pass --workers=N when you want speed.
+  workers: process.env.CI ? 1 : 2,
   failOnFlakyTests: true,
   reporter: process.env.CI
     ? [['html', { open: 'never' }], ['github']]
