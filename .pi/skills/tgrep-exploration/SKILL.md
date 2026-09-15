@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Bash
 ---
 
-> Verificado: 2026-09-10
+> Verificado: 2026-09-15 (tgrep v1.0.8 instalado y medido en este repo)
 
 # tgrep Exploration
 
@@ -21,12 +21,12 @@ allowed-tools: Read, Bash
 
 Text search with `grep`/`rg` is a linear scan of every byte, repeated on every query. tgrep builds a **trigram index** once, so a query first resolves which files *can* contain the pattern and scans only those. Add a long-lived **server** plus a **file watcher**, and repeated searches become O(index) instead of O(repo bytes).
 
-Measured in this repo (Windows, 2026-09-10, tgrep v1.0.5):
+Measured in this repo (Windows, 2026-09-15, tgrep v1.0.8):
 
 | Measurement | Result |
 |---|---|
-| `tgrep index .` | 0.166s — 1960 files, 201990 trigrams, peak 105.4 MiB |
-| Server query (with `tgrep serve .` running) | 0.022s |
+| `tgrep index .` | 3.9s — 7353 files, 251975 trigrams, peak 107.2 MiB |
+| Server query (with `tgrep serve .` running) | 0.031s |
 | Watcher | live — a created file is found instantly, a deleted file disappears |
 | Upstream benchmark (microsoft/tgrep) | up to 52x faster than ripgrep on large repos |
 
@@ -38,7 +38,7 @@ Upstream: https://github.com/microsoft/tgrep
 
 | Layer | Lifetime | Where |
 |---|---|---|
-| Install | machine-level, pinned to one release | `~/.cargo/bin/tgrep.exe` (on PATH) |
+| Install | machine-level, pinned to one release | `~/.pi/agent/bin/tgrep.exe` (on PATH, alongside `rg.exe` and `fd.exe`) |
 | Index | per repo, rebuilt on demand | `./.tgrep/` (gitignored, derived state) |
 | Server | per session — keeps the index fresh via watcher | background process, TCP JSON-RPC |
 | Query | milliseconds | client, against the server or the on-disk index |
@@ -46,7 +46,7 @@ Upstream: https://github.com/microsoft/tgrep
 ## Setup per session
 
 ```bash
-tgrep index .                                  # once per clone (0.166s in this repo)
+tgrep index .                                  # once per clone (3.9s in this repo)
 (tgrep serve . > tgrep-serve.log 2>&1 &)       # once per session — verified on Windows
 tgrep status .                                 # PID, port, indexed files
 taskkill //PID <PID> //F                       # PID from `status`, when the session ends (Windows)
@@ -118,12 +118,14 @@ Pinned release — never auto-update.
 # 1. Download the new windows-msvc release asset from github.com/microsoft/tgrep/releases
 # 2. Verify SHA-256 against the GitHub per-asset digest (see caveat below)
 # 3. Replace the binary
-cp tgrep.exe ~/.cargo/bin/tgrep.exe
+cp tgrep.exe ~/.pi/agent/bin/tgrep.exe
 # 4. Rebuild the index
 tgrep index . --force
 ```
 
-> **Caveat (v1.0.5)**: upstream `checksums.txt` omits the two `windows-msvc` assets — only darwin and linux are listed. Verify Windows binaries against GitHub's recorded per-asset digest instead. v1.0.5 verified digest: `5b6ba08ffddb5bc1b436c5c83b4f0c9e66c70a006b3853ed57daf51e7a75986c`.
+> **Ruta de instalación**: `~/.pi/agent/bin/` es el directorio de herramientas de busqueda del agente en este equipo (ya contiene `rg.exe` y `fd.exe`) y esta en PATH. `~/.cargo/` no existe aqui, asi que la ruta historica `~/.cargo/bin/tgrep.exe` no aplica.
+
+> **Caveat (v1.0.8)**: upstream `checksums.txt` omits the two `windows-msvc` assets — only darwin and linux are listed. Verify Windows binaries against GitHub's recorded per-asset digest instead. v1.0.8 verified digest: `e29165914e56bba0296d369d1d4ab4c62074711c90bcafaf8d3567f2811515c0`. (Same omission was present in v1.0.5.)
 
 ## Content Map
 
