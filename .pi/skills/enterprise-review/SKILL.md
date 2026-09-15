@@ -410,7 +410,7 @@ code-review-graph architecture --detail-level standard   # comunidades + aristas
 
 Si el diff toca un flujo crítico (resolución de duelo, depósito) → RECLASIFICAR a SUBSTANTIAL aunque sean ≤3 archivos. Blast radius >10 archivos → igual.
 
-**Nota**: los nombres de la era MCP (`detect_changes_tool`, `query_graph_tool`, `find_large_functions_tool`, `get_hub_nodes_tool`, `get_surprising_connections_tool`, …) **no existen** como subcomandos; la superficie vigente se consulta con `code-review-graph --help`.
+**Nota**: los nombres con sufijo `_tool` (`detect_changes_tool`, `query_graph_tool`, `find_large_functions_tool`, `get_hub_nodes_tool`, `get_surprising_connections_tool`, …) son la superficie **MCP** del servidor (`code-review-graph serve`), que en v2.3.8 sigue viva pero este pipeline no usa. Ninguno existe como subcomando del CLI; la superficie CLI vigente se consulta con `code-review-graph --help`.
 
 ### Gate R0
 

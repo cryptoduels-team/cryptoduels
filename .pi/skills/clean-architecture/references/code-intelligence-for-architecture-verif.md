@@ -35,7 +35,7 @@ code-review-graph query callers_of <nombre-cualificado>
 
 > **Instalación**: `code-review-graph` es un CLI **Python** (PyPI), no un paquete npm — `npx code-review-graph` no funciona. Instalar con `uv tool install code-review-graph` (o `pipx install code-review-graph`); el binario queda en PATH. Construir el grafo con `code-review-graph build`.
 >
-> **Dos capacidades sin equivalente en el CLI**: `get_surprising_connections` y `get_bridge_nodes` eran nombres de tools de la era MCP y **no existen como subcomandos**. La señal de acoplamiento equivalente sale de `architecture --detail-level standard` (aristas cross-community + warnings) y `communities --sort cohesion`.
+> **Dos capacidades que el CLI no expone**: `get_surprising_connections` (acoplamiento arquitectónico inesperado) y `get_bridge_nodes` (chokepoints por betweenness centrality) **siguen existiendo** como tools MCP del servidor (`code-review-graph serve`, v2.3.8), pero **no tienen subcomando en el CLI**. Este repo usa el CLI, así que la señal de acoplamiento sale de `architecture --detail-level standard` (aristas cross-community + warnings) y `communities --sort cohesion`. Si hiciera falta el cálculo exacto de betweenness, hay que ir a la superficie MCP.
 >
 > **Frescura**: el grafo vive en `.code-review-graph/` (gitignored, derivado). `status` avisa si se construyó en otro branch o en otra raíz; tras mover el repo o cambiar de rama, reconstruir con `code-review-graph build`.
 
