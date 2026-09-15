@@ -394,7 +394,7 @@ Si diff toca `contracts/**`, `apps/worker/src/**/auth/**`, `apps/web/src/wallet/
 
 ### Paso 0.6: Graph risk preview (code-review-graph)
 
-**Salteo seguro**: `code-review-graph` es un CLI local (Python, `uv tool install code-review-graph`). No hay servidor MCP ni allowlist enterprise de por medio: si el binario no está en PATH, saltar toda la sección del grafo y continuar al Paso 0.7 sin impacto. No confundir con las MCP allowlists de `copilot/managed-settings.json` (GA 2026-08-06, fail-closed) — esas aplican a servidores MCP, no a este CLI. [fuente: https://github.blog/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings/]
+**Salteo seguro**: `code-review-graph` es un CLI local (Python, `uv tool install code-review-graph`). Si el binario no está en PATH, saltar la sección del grafo y continuar al Paso 0.7 sin impacto.
 
 Usar los comandos del grafo estructural para enriquecer la clasificación y el contexto del review. El grafo revela riesgo estructural que el conteo de archivos no captura.
 
@@ -402,22 +402,15 @@ Usar los comandos del grafo estructural para enriquecer la clasificación y el c
 
 ```
 <!-- shared-graph-instructions: enforce-skills (Paso 7.1, 2.7, 10) — misma bloques duplicados conscientes, ver enforce-skills SKILL.md -->
-[GRAPH] code-review-graph detect-changes --brief
-[GRAPH] → Risk scores por archivo del diff + panel de ahorro de tokens
-[GRAPH] code-review-graph flows
-[GRAPH] → Flujos de ejecución críticos que toca el diff
-[GRAPH] → Si toca "duelo resolution flow" o "deposit flow"
-[GRAPH]   → RECLASIFICAR a SUBSTANTIAL (aunque sea ≤3 archivos)
-[GRAPH] code-review-graph impact --depth 1
-[GRAPH] → Blast radius cuantificado
-[GRAPH] → Si >10 archivos impactados → RECLASIFICAR a SUBSTANTIAL
-
-[GRAPH] code-review-graph architecture --detail-level standard
-[GRAPH] → Comunidades + aristas cross-community + warnings
-[GRAPH] → Si GameResolver o Vault aparecen → precaución (blast radius grande)
+code-review-graph detect-changes --brief                 # risk scores por archivo del diff
+code-review-graph flows                                  # flujos de ejecución que toca el diff
+code-review-graph impact --depth 1                       # blast radius cuantificado
+code-review-graph architecture --detail-level standard   # comunidades + aristas cross-community
 ```
 
-**Nota**: subcomandos reales del CLI: `detect-changes`, `flows`, `impact`, `query`, `communities`, `community`, `architecture`, `large-functions`, `refactor`, `dead-code`, `search`, `status`, `build`, `update`, `visualize`, `wiki`. Los nombres de la era MCP (`detect_changes_tool`, `get_impact_radius_tool`, `get_affected_flows_tool`, `get_hub_nodes_tool`, `query_graph_tool`, `get_review_context_tool`, `get_surprising_connections_tool`, `find_large_functions_tool`, `refactor_tool`, `get_knowledge_gaps_tool`) **ya no existen**: `get_hub_nodes_tool`, `get_surprising_connections_tool`, `get_review_context_tool` y `get_knowledge_gaps_tool` no tienen equivalente — la señal de acoplamiento sale de `architecture` (aristas cross-community) y `communities --sort cohesion`. Verificar la superficie vigente con `code-review-graph --help`.
+Si el diff toca un flujo crítico (resolución de duelo, depósito) → RECLASIFICAR a SUBSTANTIAL aunque sean ≤3 archivos. Blast radius >10 archivos → igual.
+
+**Nota**: los nombres de la era MCP (`detect_changes_tool`, `query_graph_tool`, `find_large_functions_tool`, `get_hub_nodes_tool`, `get_surprising_connections_tool`, …) **no existen** como subcomandos; la superficie vigente se consulta con `code-review-graph --help`.
 
 ### Gate R0
 

@@ -148,11 +148,7 @@ Consultas previas:
 2. **Web**: `site:github.com <libreria> "<error>"` si bug toca librería externa
 3. **tgrep primero, Graph solo lo estructural** (ponytail: no encender el grafo si el índice de texto ya responde):
    - Búsqueda textual de tests/usos del módulo → `tgrep -l -t ts -- "modulo" .` (skill `tgrep-exploration`; fallback rg si tgrep no está).
-   - [GRAPH] solo si la pregunta es estructural — edges reales que el texto no responde con certeza (imports dinámicos, referencias indirectas):
-   ```
-   [GRAPH] code-review-graph query tests_for <module>
-   [GRAPH] code-review-graph query importers_of <module>
-   ```
+   - Solo si la pregunta es estructural (imports dinámicos, referencias indirectas) → `code-review-graph query tests_for <module>`, `code-review-graph query importers_of <module>`.
 4. **grep.app**: patrones de uso reales si test toca API desconocida
 
 Escenarios: happy path, edge cases, error paths, concurrencia, state transitions, regression (Engram). **Property tests** (opcional): `test-driven-development/references/property-based-testing.md`.
@@ -252,9 +248,8 @@ Si hay matches → `engram timeline(id)` + aplicar antes de editar.
 Orden ponytail: primero lo barato — type-check + `tgrep` para escaneo textual de importers/usos (skill `tgrep-exploration`). El grafo entra SOLO para lo estructural que el texto no responde (impacto real, flujos críticos) o cuando la señal textual es ambigua:
 
 ```
-[GRAPH] code-review-graph impact --files <path> --depth 1
-[GRAPH] code-review-graph query importers_of <module>
-[GRAPH] code-review-graph flows
+code-review-graph impact --files <path> --depth 1
+code-review-graph flows
 ```
 Blast radius > 5 → precaución. Flow crítico (depósito/duelo/retiro) → notas en prompt.
 
@@ -378,9 +373,7 @@ Procedimiento:
 
 DELEGAR a `sdd-verify`. Verificar contra specs SDD (topic keys en Engram). Ejecutar tests. Guardar: `sdd/{change-name}/verify-report`.
 
-```
-[GRAPH] code-review-graph detect-changes --brief → risk score (salteo seguro si el CLI no está instalado)
-```
+`code-review-graph detect-changes --brief` → risk score (salteo seguro si el CLI no está instalado).
 
 **Mutation gate (MODERADO+)**: `pnpm exec stryker run` con scope del diff (Stryker `--testFiles` / vitest `--related`). Módulos financieros (wallet/duels/pagos) → score >= 80% → BLOQUEO si menor. Resto → >= 70% → WARNING (no bloquea). Timeout 5 min, solo módulos modificados; si excede el timeout → SKIPPED con tech-debt (`tech-debt/{módulo}/{slug}`). Stryker no configurado en el workspace → WARN y continuar (fail-open documentado; NUNCA inventar score). El diff no toca módulos con tests existentes → N/A.
 
