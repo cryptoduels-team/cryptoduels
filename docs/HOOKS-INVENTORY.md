@@ -186,6 +186,20 @@ Status: implemented, covered by specs and verified end-to-end (a staged
 open without the maintainer `status:approved` label that their CONTRIBUTING
 requires before a PR is opened. The Grok half of that issue remains unaddressed.
 
+The patch is a local GGA build, not a repository change, so it is kept
+re-appliable rather than as a one-off edit — an edit inside a throwaway clone is
+lost on the next reimage, which is how the first version disappeared:
+
+- `~/.local/src/gga` holds the clone, on branch `feat/pi-provider`, so the patch
+  survives a `git checkout`.
+- `~/.local/src/gga-pi-provider.mjs` re-applies it, idempotently: run it against
+  the clone, then `./install.sh`, after every GGA upgrade. It fails loudly when
+  an upstream refactor moves an anchor, rather than producing a silently
+  unpatched build.
+- The `.gga` pin also requires the model to be declared in
+  `~/.pi/agent/models.json`: an undeclared id is forwarded as a "custom model
+  id", which warns on every review and fails with a 401 when the id is not real.
+
 ## Operating notes
 
 - Reinstall git hooks: `node scripts/hooks/install-hooks.mjs` (also runs on

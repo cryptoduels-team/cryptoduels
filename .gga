@@ -20,6 +20,9 @@
 # only the assistant answer, so the STATUS line is never buried in a transcript
 # (the previous opencode provider tripped GGA's positional parser - GGA #113).
 # Drop the ":model" suffix to use whatever model Pi is configured with.
+# The pinned model must be one the provider actually declares in
+# ~/.pi/agent/models.json: an id Pi does not recognise is forwarded as a custom
+# id and prints a warning on every review. All seven NaN models are declared there.
 PROVIDER="pi:nan/qwen3.6"
 
 # File patterns to include in review (comma-separated)
