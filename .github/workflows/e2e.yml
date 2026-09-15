@@ -109,22 +109,30 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
         working-directory: apps/web
 
-      # The money paths. A failure here fails the job.
+      # The money paths. A failure here fails the job. `--project=chromium` is not
+      # optional: naming spec files without it makes Playwright run every project in
+      # playwright.config.ts, so `cookie-consent` and the iPhone-14 `mobile` project run
+      # too — 92 tests instead of 4, and the mobile viewport fails these flows. Measured
+      # on the first PR run of this gate.
       - name: Run money paths (blocking)
         if: github.event_name == 'pull_request'
         working-directory: apps/web
-        run: pnpm exec playwright test ${{ steps.select.outputs.critical }}
+        run: pnpm exec playwright test --project=chromium ${{ steps.select.outputs.critical }}
         env:
           CI: 'true'
 
       # Everything else the change touched. Reported, never blocking — by the design
       # recorded in `scripts/e2e-affected.mjs`. `full=true` widens this to every spec,
       # so a global or unmapped change still gets the whole suite reported.
+      #
+      # `always()` is load-bearing, not defensive: without it a step that failed earlier
+      # skips this one, so the advisory report would vanish exactly when the blocking
+      # tier fails and the broader picture matters most. Measured on the first PR run.
       - name: Run advisory specs (non-blocking)
-        if: github.event_name == 'pull_request' && steps.select.outputs.advisory != ''
+        if: always() && github.event_name == 'pull_request' && steps.select.outputs.advisory != ''
         continue-on-error: true
         working-directory: apps/web
-        run: pnpm exec playwright test ${{ steps.select.outputs.advisory }}
+        run: pnpm exec playwright test --project=chromium ${{ steps.select.outputs.advisory }}
         env:
           CI: 'true'
 
