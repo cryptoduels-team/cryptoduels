@@ -394,35 +394,23 @@ Si diff toca `contracts/**`, `apps/worker/src/**/auth/**`, `apps/web/src/wallet/
 
 ### Paso 0.6: Graph risk preview (code-review-graph)
 
-**Salteo seguro + MCP allowlists** (GA 2026-08-06): Enterprise owners pueden usar `allowedMcpServers` / `deniedMcpServers` en `copilot/managed-settings.json` (`copilot/` desde `.github-private`). Las políticas son fail-closed — config maldada se bloquea.
+**Salteo seguro**: `code-review-graph` es un CLI local (Python, `uv tool install code-review-graph`). Si el binario no está en PATH, saltar la sección del grafo y continuar al Paso 0.7 sin impacto.
 
-Si estamos en un entorno enterprise donde `code-review-graph` (usado en este review) no está en la allowlist, las MCP tools del grafo fallarán silenciosamente: verificar `Test-Path ".github-private/copilot/managed-settings.json"` → si existe, verificar si `code-review-graph` está en la allowlist. Si no está permitido, saltar el graph y continuar. [fuente: https://github.blog/changelog/2026-08-06-mcp-allowlists-in-enterprise-managed-settings/]
+Usar los comandos del grafo estructural para enriquecer la clasificación y el contexto del review. El grafo revela riesgo estructural que el conteo de archivos no captura.
 
-**Salteo seguro**: Si las MCP tools del server `code-review-graph` no están disponibles (enterprise no permite, o server no instalado), saltar toda la sección del grafo. Continuar al Paso 0.7 sin impacto.
-
-Usar las MCP tools del grafo estructural para enriquecer la clasificación y el contexto del review. El grafo revela riesgo estructural que el conteo de archivos no captura.
-
-**Orden ponytail (tgrep primero)**: para reconnaisance textual del diff (¿dónde aparece este símbolo?, ¿qué archivos lo mencionan?) usar `tgrep` primero — skill `tgrep-exploration`, índice pre-construido, ~0.02s. El grafo entra SOLO para lo que el texto no responde con certeza: impacto real, flujos críticos, hubs, dead code. Si tgrep falla → `rg` para texto (el grafo nunca sustituye búsqueda textual: responde otra pregunta y es más caro).
+**Orden ponytail (tgrep primero)**: para reconnaisance textual del diff (¿dónde aparece este símbolo?, ¿qué archivos lo mencionan?) usar `tgrep` primero — skill `tgrep-exploration`, índice pre-construido, ~0.02s. El grafo entra SOLO para lo que el texto no responde con certeza: impacto real, flujos críticos, acoplamiento, dead code. Si tgrep falla → `rg` para texto (el grafo nunca sustituye búsqueda textual: responde otra pregunta y es más caro).
 
 ```
 <!-- shared-graph-instructions: enforce-skills (Paso 7.1, 2.7, 10) — misma bloques duplicados conscientes, ver enforce-skills SKILL.md -->
-[GRAPH] detect_changes_tool(brief=True)
-[GRAPH] → Risk scores (0-10) por archivo del diff
-[GRAPH] → Impacto priorizado (bridge nodes tocados, hubs)
-[GRAPH] get_affected_flows_tool(changed_files=[...])
-[GRAPH] → Flujos de ejecución críticos que toca el diff
-[GRAPH] → Si toca "duelo resolution flow" o "deposit flow"
-[GRAPH]   → RECLASIFICAR a SUBSTANTIAL (aunque sea ≤3 archivos)
-[GRAPH] get_impact_radius_tool(changed_files=[...], max_depth=1)
-[GRAPH] → Blast radius cuantificado
-[GRAPH] → Si >10 archivos impactados → RECLASIFICAR a SUBSTANTIAL
-
-[GRAPH] get_hub_nodes_tool(top_n=5)
-[GRAPH] → Hubs en el camino del cambio
-[GRAPH] → Si GameResolver o Vault aparecen → precaución (blast radius grande)
+code-review-graph detect-changes --brief                 # risk scores por archivo del diff
+code-review-graph flows                                  # flujos de ejecución que toca el diff
+code-review-graph impact --depth 1                       # blast radius cuantificado
+code-review-graph architecture --detail-level standard   # comunidades + aristas cross-community
 ```
 
-**Nota**: Los MCP tools de `code-review-graph` son: `detect_changes_tool`, `get_affected_flows_tool`, `get_impact_radius_tool`, `get_hub_nodes_tool`, `query_graph_tool`, `get_review_context_tool`, `get_surprising_connections_tool`, `find_large_functions_tool`, `refactor_tool`, `get_knowledge_gaps_tool`, entre otros. Schema completo: `code-review-graph serve --help` o listar resources del server MCP.
+Si el diff toca un flujo crítico (resolución de duelo, depósito) → RECLASIFICAR a SUBSTANTIAL aunque sean ≤3 archivos. Blast radius >10 archivos → igual.
+
+**Nota**: los nombres con sufijo `_tool` (`detect_changes_tool`, `query_graph_tool`, `find_large_functions_tool`, `get_hub_nodes_tool`, `get_surprising_connections_tool`, …) son la superficie **MCP** del servidor (`code-review-graph serve`), que en v2.3.8 sigue viva pero este pipeline no usa. Ninguno existe como subcomando del CLI; la superficie CLI vigente se consulta con `code-review-graph --help`.
 
 ### Gate R0
 
@@ -485,7 +473,7 @@ gh api orgs/{owner}/copilot/code-review/settings 2>/dev/null | jq '.default_effo
 
 ### Paso 1.0: Graph context enrichment (pre-motor)
 
-Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0 Paso 0.6. Aplicar las mismas tools MCP. Pasar resultado a agents como input adicional.
+Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0 Paso 0.6. Aplicar los mismos comandos del CLI. Pasar resultado a agents como input adicional.
 
 ### Paso 1.1: Análisis con motor seleccionado (con assertion de completion)
 
@@ -617,7 +605,7 @@ Para SUBSTANTIAL en fallback, usar `code-review` inline con el diff incremental 
 
 ### Paso 2.1b: Graph coupling check
 
-Detectar acoplamientos inesperados y hubs en código tocado. Graph coupling check: mismo bloque que R0 Paso 0.6, con foco en surprising_connections y hub_nodes.
+Detectar acoplamientos inesperados y hubs en código tocado. Graph coupling check: mismo bloque que R0 Paso 0.6, con foco en `architecture` (aristas cross-community) y `communities --sort cohesion`.
 
 ### Paso 2.2: Verificar root-cause de fixes R1
 
@@ -663,7 +651,7 @@ Para SUBSTANTIAL en fallback, focalizar `code-review` inline en readability (D2)
 
 ### Paso 3.1a: Graph quality check (Polish)
 
-Métricas objetivas de calidad en archivos tocados. Graph quality check: mismo bloque que R0 Paso 0.6, con foco en find_large_functions y dead_code.
+Métricas objetivas de calidad en archivos tocados. Graph quality check: mismo bloque que R0 Paso 0.6, con foco en `large-functions --min-lines 50` y `refactor dead_code`.
 
 ### Paso 3.1b: LSP find_references (validación de renombrados y cambios de API)
 

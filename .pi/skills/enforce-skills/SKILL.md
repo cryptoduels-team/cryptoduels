@@ -148,11 +148,7 @@ Consultas previas:
 2. **Web**: `site:github.com <libreria> "<error>"` si bug toca librería externa
 3. **tgrep primero, Graph solo lo estructural** (ponytail: no encender el grafo si el índice de texto ya responde):
    - Búsqueda textual de tests/usos del módulo → `tgrep -l -t ts -- "modulo" .` (skill `tgrep-exploration`; fallback rg si tgrep no está).
-   - [GRAPH] solo si la pregunta es estructural — edges reales que el texto no responde con certeza (imports dinámicos, referencias indirectas):
-   ```
-   [GRAPH] query_graph_tool(pattern="tests_for", target=module)
-   [GRAPH] query_graph_tool(pattern="importers_of", target=module)
-   ```
+   - Solo si la pregunta es estructural (imports dinámicos, referencias indirectas) → `code-review-graph query tests_for <module>`, `code-review-graph query importers_of <module>`.
 4. **grep.app**: patrones de uso reales si test toca API desconocida
 
 Escenarios: happy path, edge cases, error paths, concurrencia, state transitions, regression (Engram). **Property tests** (opcional): `test-driven-development/references/property-based-testing.md`.
@@ -237,7 +233,7 @@ Obligatoriedad clean-code + ponytail: `Read .pi/skills/clean-code/SKILL.md` y `R
 
 ### LSP pre-edit (.ts/.tsx/.sol)
 
-Type-check del workspace (`pnpm -w turbo run type-check` o el comando del paquete tocado) como primario → `tgrep` para blast radius (importers; primera vía según skill `tgrep-exploration`) → si la señal textual no basta (imports dinámicos/indirectos), `query_graph_tool(pattern="importers_of")`. Si el runtime expone tools LSP (`lsp_diagnostics`/`lsp_find_references`), usarlas además.
+Type-check del workspace (`pnpm -w turbo run type-check` o el comando del paquete tocado) como primario → `tgrep` para blast radius (importers; primera vía según skill `tgrep-exploration`) → si la señal textual no basta (imports dinámicos/indirectos), `code-review-graph query importers_of`. Si el runtime expone tools LSP (`lsp_diagnostics`/`lsp_find_references`), usarlas además.
 
 ### Engram del módulo (antes de editar)
 
@@ -252,9 +248,8 @@ Si hay matches → `engram timeline(id)` + aplicar antes de editar.
 Orden ponytail: primero lo barato — type-check + `tgrep` para escaneo textual de importers/usos (skill `tgrep-exploration`). El grafo entra SOLO para lo estructural que el texto no responde (impacto real, flujos críticos) o cuando la señal textual es ambigua:
 
 ```
-[GRAPH] get_impact_radius_tool(changed_files=[path], max_depth=1)
-[GRAPH] query_graph_tool(pattern="importers_of", target=module)
-[GRAPH] get_affected_flows_tool(changed_files=[path])
+code-review-graph impact --files <path> --depth 1
+code-review-graph flows
 ```
 Blast radius > 5 → precaución. Flow crítico (depósito/duelo/retiro) → notas en prompt.
 
@@ -270,7 +265,7 @@ Blast radius > 5 → precaución. Flow crítico (depósito/duelo/retiro) → not
 ```
 Refactorizar P9 sin romper tests.
 Skills OBLIGATORIAS: clean-code (leer ANTES), ponytail (leer ANTES), clean-architecture (leer ANTES)
-Si code-review-graph MCP: para lo estructural que el texto no detecta — refactor_tool(dead_code) + find_large_functions_tool(50). Los smells textuales (TODO/FIXME, marcadores) se escanean antes con tgrep.
+Si el CLI `code-review-graph` está instalado: para lo estructural que el texto no detecta — `code-review-graph refactor dead_code` + `code-review-graph large-functions --min-lines 50`. Los smells textuales (TODO/FIXME, marcadores) se escanean antes con tgrep.
 Solo módulos modificados. Tests después de CADA cambio — si falla, revertir.
 ```
 
@@ -378,9 +373,7 @@ Procedimiento:
 
 DELEGAR a `sdd-verify`. Verificar contra specs SDD (topic keys en Engram). Ejecutar tests. Guardar: `sdd/{change-name}/verify-report`.
 
-```
-[GRAPH] detect_changes_tool(brief=True) → risk score (salteo seguro si MCP no disponible)
-```
+`code-review-graph detect-changes --brief` → risk score (salteo seguro si el CLI no está instalado).
 
 **Mutation gate (MODERADO+)**: `pnpm exec stryker run` con scope del diff (Stryker `--testFiles` / vitest `--related`). Módulos financieros (wallet/duels/pagos) → score >= 80% → BLOQUEO si menor. Resto → >= 70% → WARNING (no bloquea). Timeout 5 min, solo módulos modificados; si excede el timeout → SKIPPED con tech-debt (`tech-debt/{módulo}/{slug}`). Stryker no configurado en el workspace → WARN y continuar (fail-open documentado; NUNCA inventar score). El diff no toca módulos con tests existentes → N/A.
 
