@@ -47,7 +47,7 @@ por lo que el discovery funciona sin código propio.
       `mcp({tool:"huggingface_read_hf_mem"})` → SKILL.md completo en contexto.
 - [x] T3: paso externo en P2 de enforce-skills (item F) + version bump 4.1.0→4.2.0 — EVIDENCIA: grep item F + version OK
 - [x] T4: sincronizar fila de enforce-skills en AGENTS.md — EVIDENCIA: fila L22 actualizada con trigger MCP SEP-2640
-- [ ] T5: verificación (grep + narrativa P12) + commit `feat(skills)` + PR
+- [x] T5: verificación (grep + narrativa P12) + commit `feat(skills)` + PR — EVIDENCIA: commit 42392bac (+83/−5, TruffleHog 0, subject 65ch), PR #1236, verificador independiente 4/5 PASS (report completo en sesión).
 
 ## Criterios de aceptación
 
