@@ -95,11 +95,14 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 4. **Engram context**:
     - `engram context(project: "cryptoduels")` — sesiones recientes.
     - `engram search("review/{branch}/{HEAD-SHA-7}/state")` — review previo de **este HEAD exacto**.
-    - `engram search("sdd/{change-name}")` — artifacts SDD para cross-ref.
+    - `engram search("odd/{feature-name}/tasks")` — el documento ODD del feature: artefacto de intención por defecto. `engram search("sdd/{change-name}")` — artifacts SDD, solo si el usuario eligió esa lane.
     - **Stale check**: tras recuperar memorias, verificar que las rutas de archivo referenciadas existen en el codebase (`Test-Path` o `git ls-files`). Si una memoria referencia archivos que ya no existen → descartarla e imprimir `[ENGRAM] Stale memory discarded: {topic_key}`. Las memorias vectoriales pueden devolver contexto obsoleto; no actuar sobre él.
 5. **Topic key con SHA**: clave Engram **siempre incluye SHA corto** (`review/{branch}/{sha7}/...`) — el reuse de branch-name no debe colisionar.
 6. **Enforce-skills inline**: cargar reglas relevantes según archivos del diff.
-7. **SDD cross-ref**: si existen specs/design/tasks en Engram, comparar contra implementación. Discrepancias → MEDIUM o HIGH según severidad.
+7. **Cross-ref de intención**: contrastar la implementación contra el artefacto ODD (`odd/tasks/<feature-name>.md`, espejo Engram `odd/<feature-name>/tasks`) y, si existe, contra los artifacts SDD. Discrepancias → MEDIUM o HIGH según severidad.
+        - Bajo ODD el documento declara objetivo, alcance, criterios de aceptación y checks. Una tarea marcada completa **sin evidencia observada** es un finding de reliability.
+        - Tareas `failed`/`skipped`/`pending` registradas honestamente **no** son findings: es el contrato. Marcarlas como hechas sí lo es.
+        - Un finding **nunca** autoriza expandir el alcance ni aceptar trabajo: ampliar scope es decisión del director.
 8. **Gentle-AI review mode check**: ejecutar `gentle-ai review mode status --cwd .` antes de empezar.
     - RDD **opt-in** (v2.4.0): `disabled/unmanaged` = no activado, NO es bloqueo — continuar (el kill switch del usuario no está activo).
     - `enabled` = RDD activado, normal.
@@ -514,6 +517,8 @@ Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0
 
 **Fallo del native facade** (binding error, lineage corrupto, consent denegado, timeout): capturar error exacto del CLI y reportar al director. **Fallback**: `code-review` inline (4D D1-D4) para cualquier complejidad. Ver sección "Motor de review".
 
+> **Tasa medida en UN host de Pi, una sesión, un día (2026-09-16)**: 5 fallos de 5 en candidatos `high`/4R, 4 aciertos de 4 en `medium`/1 lens. **No es una propiedad del transporte 4R** — es lo observado aquí; 4R sí se completó en otros hosts y sesiones. Firma constante: `pi-empty-output`, ~65-70 s, `exit_code: 0`, `timed_out: false`, `prepared_reviewers: 0`, `host_relay.reviewers: []`. Los revisores **nunca se preparan** — el fallo está en el lanzamiento del relay, antes de que corra ningún modelo. Para un candidato `high` en este host, ir **directo al fallback 4D**: reintentar no ha cambiado el resultado ninguna vez, y cada intento cuesta ~70 s más un linaje que hay que abandonar. Es un recuento, no un diagnóstico: **no** está probado que la causa sea el 4R (grupos 4R sí se completaron en hosts/sesiones previos).
+
 **Nota**: el native facade pregunta al director solo si el CLI determina risk medium/high. Para MODERATE trivial (1-2 archivos), risk puede ser low → no pregunta. Para MODERATE que toca lógica sensible o SUBSTANTIAL, el consent es esperado. Correcto: deja que el CLI evalúe riesgo real.
 
 Tras invocación (cualquier motor): output debe contener las 4D D1-D4. Si falta alguna sección → reintentar 1 vez. Findings vacíos → check mecánico: debe haber al menos una referencia `archivo:línea` (patrón `.+:[0-9]+`), sino → fallo + reintentar.
@@ -534,14 +539,14 @@ Tras invocación (cualquier motor): output debe contener las 4D D1-D4. Si falta 
 
 Si un finding cuestiona idiomático de API, validar con grep_app en GitHub. Marcar con `[grep_app]` cuando la decisión viene reforzada por evidencia de uso real (complementa Context7).
 
-### Paso 1.2: Enforce-skills inline + SDD cross-ref + Domain model check
+### Paso 1.2: Enforce-skills inline + cross-ref de intención + Domain model check
 
 1. Parsear archivos del diff.
 2. Match contra índice `AGENTS.md`.
 3. Leer skills Core. Conflict precedent en `.pi/conflict-precedents.md` si 2+ skills concurren.
 4. **Transversales obligatorias**: cargar `clean-code` y `ponytail` como skills transversales SIEMPRE (igual que enforce-skills Paso 2C). El senior gate (Paso 3.3) ya captura el espíritu, pero cargar las skills da acceso a las reglas concretas: anti-patrones de clean-code, criterios de sobre-ingenieria de ponytail. No delegar el review sin haberlas leído.
 5. SDD check: `engram search("sdd/{change-name}/spec")` → si existe, cross-ref implementación vs specs.
-6. **Evidence-driven cross-ref (enforce-skills P11.5)**: si existe evidence checklist en Engram (`sdd/{change-name}/evidence` o `manual/evidence/{change-name}`), para cada fila: requisito con test declarado que NO existe en el diff → finding MEDIUM mínimo (HIGH si módulo financiero: wallet/duels/pagos); Status FAIL/FIXED sin fix correspondiente en el diff → finding HIGH; checklist ausente → skip (P11.5 no se ejecutó).
+6. **Evidence-driven cross-ref (enforce-skills P11.5)**: si existe evidence checklist en Engram (`odd/{feature-name}/tasks`, o `sdd/{change-name}/evidence` en la lane SDD), para cada fila: requisito con test declarado que NO existe en el diff → finding MEDIUM mínimo (HIGH si módulo financiero: wallet/duels/pagos); Status FAIL/FIXED sin fix correspondiente en el diff → finding HIGH; checklist ausente → skip (P11.5 no se ejecutó).
 7. **Domain model check**: si existe `CONTEXT.md` (o `CONTEXT-MAP.md`), verificar consistencia: naming drift → MEDIUM, glossary gap → MEDIUM. ¿Decision arquitectural sin ADR (hard-to-reverse + surprising + real trade-off)? → MEDIUM. Si no existe CONTEXT.md → skip.
 
 ### Paso 1.3: Clasificar hallazgos + filtro senior ligero

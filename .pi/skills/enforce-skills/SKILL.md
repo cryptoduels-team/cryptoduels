@@ -1,10 +1,10 @@
 ---
 name: enforce-skills
-version: "3.5.1"
-verified: 2026-08-27
+version: "4.0.0"
+verified: 2026-09-16
 description: >-
-  Pipeline unificado: carga skills + grill gate + TDD + SDD.
-  Orchestrator delega todo via el mecanismo de sub-agentes del runtime. Usar como /enforce-skills <tarea>.
+  Pipeline unificado sobre ODD (Organic Driven Development): carga skills + grill gate + TDD +
+  documento ODD. Orchestrator delega todo via el mecanismo de sub-agentes del runtime. Usar como /enforce-skills <tarea>.
 trigger: "cuando inicies una tarea multi-archivo o necesites cargar skills antes de implementar"
 scope: root
 auto_invoke:
@@ -19,6 +19,48 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, Task
 Orchestrator es COORDINATOR — delega TODO via el mecanismo de sub-agentes del runtime. NUNCA lee skills inline, NUNCA escribe código, NUNCA ejecuta tests.
 
 **Pipeline**: P0-P4 inline → P5 delegar → P6 question → P6.5-P11.5 delegar → P12-P13 inline. Termina en P13. No ejecuta enterprise-review/ship automáticamente.
+
+## Relación con el arnés: ODD es el default, este pipeline añade disciplina de proyecto
+
+Desde gentle-pi 2.7.0 el arnés impone **ODD (Organic Driven Development)** como workflow por defecto, con su propia Work Routing Ladder de 3 tiers. Este pipeline **no la sustituye: la consume**. Lee primero `assets/orchestrator.md` y `assets/orchestrator-memory.md` del paquete gentle-pi instalado.
+
+| Tier del arnés | Cuándo | Qué añade este pipeline |
+|---|---|---|
+| **1. Inline Direct** | small, mecánico, el padre tiene contexto | P1 TRIVIAL → P0-6 + P9 + P13. **Sin artefacto ODD.** |
+| **2. Simple Delegation** | trabajo acotado, el default | `gentle-ai-explore` / `-worker` / `-verify`. **Con artefacto ODD.** |
+| **3. SDD (opcional)** | **solo petición explícita del usuario** | lane formal. El arnés lo dice: *"never size, file count, or risk"*. |
+
+**Lo que ODD ya hace y este pipeline NO debe repetir** — si te encuentras reimplementándolo, es duplicación: la Work Routing Ladder, los Mandatory Delegation Triggers (4-file, multi-file write, incident, verification, long-session), el progreso del feature y su continuidad en memoria.
+
+**Lo que ODD NO hace y este pipeline sí aporta** (su razón de existir):
+
+1. El **grill gate** (P6.5) — decisiones de producto al director antes de escribir.
+2. La **regla anti-aplazamiento** (`ponytail: tueste al tocarlo`) — deuda en un archivo tocado se paga en este PR.
+3. La **carga de skills del proyecto** contra `AGENTS.md` (P0-P3).
+4. El **handoff a `enterprise-review`** y el cierre del pipeline.
+
+## El documento ODD — el artefacto
+
+Para trabajo sustancial autorizado, **uno y solo uno**:
+
+```
+odd/tasks/<feature-name>.md     <- nombre descriptivo, filename-safe, identidad reutilizada
+```
+
+Contenido: objetivo, problema, por qué, alcance, restricciones, **checklist accionable con IDs de tarea ESTABLES**, criterios de aceptación y comprobaciones, progreso, evidencia de verificación, siguiente paso, y justificación concisa de los cambios aceptados. Sin diario de decisiones exhaustivo: las correcciones rutinarias viven en sus tareas.
+
+Espejo en Engram: topic `odd/<feature-name>/tasks`, scope del proyecto. Espeja el **documento completo** y el locator repo-relativo, no un resumen.
+
+| Regla | Qué implica |
+|---|---|
+| **Un fichero** | no un plan aparte, no un topic aparte, no otro feature |
+| **IDs estables** | las tareas conservan su ID entre revisiones; reabrir una invalidada lleva razón |
+| **Evidencia honesta** | marcar solo lo observado; `failed`/`skipped`/`pending` se registran tal cual |
+| **Hallazgos ≠ alcance** | un finding no autoriza ampliar scope ni aceptar nada solo |
+| **Persistir local primero** | luego el espejo Engram; **lee ambos** — no son atómicos |
+| **Engram caído** | preserva local, marca el espejo `pending`, no bloquees trabajo seguro |
+| **Reanudar** | `mem_context` → `mem_search` por feature → `mem_get_observation`; **lee el fichero real**. Nunca infieras trabajo activo de la memoria global más reciente |
+| **El tool `todo`** | proyección de UI **opcional**, no una tercera autoridad. Limpiarlo no puede borrar el fichero ni el espejo |
 
 ## Regla de anti-aplazamiento (ponytail: tueste al tocarlo)
 
@@ -35,11 +77,13 @@ Esta regla se aplica en **P5** (Brief: si ves que el scope ignora un pre-existin
 
 ## Clasificación de complejidad (P1)
 
-- **TRIVIAL**: 1 archivo, typo/traducción/fix/CSS → P0-6 + P9 (fix directo) + P13. Sin TDD/SDD/grill.
-- **MODERADO**: 2-3 archivos, feature localizada → P0-7 + P8 + P9 + P10 + P11 + P12-13. Grill (P6.5) si `grill: needed`.
-- **SUSTANCIAL**: 4+ archivos, cross-cutting → Pipeline completo 0-13.
+- **TRIVIAL**: 1 archivo, typo/traducción/fix/CSS → P0-6 + P9 (fix directo) + P13. Sin TDD/ODD/grill.
+- **MODERADO**: 2-3 archivos, feature localizada → P0-7 + P8 + P9 + P10 + P11 + P12-13. Grill (P6.5) si `grill: needed`. Artefacto ODD.
+- **SUSTANCIAL**: 4+ archivos, cross-cutting → Pipeline completo 0-13. Artefacto ODD obligatorio desde P6.5.
 
 TDD aplica siempre MODERADO+. Skills (P0-P5) SIEMPRE.
+
+**SDD no se elige por tamaño, número de archivos ni riesgo** — eso lo dice el propio arnés. Solo entra por petición explícita del usuario o propuesta aceptada. Si dudas, la respuesta es ODD.
 
 ## Fuentes externas
 
@@ -53,7 +97,9 @@ Context7 > Web > Estándares 2026. NO activar en TRIVIAL ni skills frescas. Cita
 
 ## Paso 1: Parsear tarea
 
-Extraer: Descripción, Archivos (inferir si no se dan), Conceptos ( triggers), change-name (slug SDD).
+Extraer: Descripción, Archivos (inferir si no se dan), Conceptos ( triggers), feature-name (slug ODD: descriptivo, filename-safe).
+
+Si la tarea es **read-only** (investigar, explicar, comparar, revisar, proponer) → **no adquiere artefacto ODD** y no pide permiso de almacenamiento. Termina en la respuesta.
 
 ## Paso 2: Inventario — Match contra índice
 
@@ -87,7 +133,9 @@ Conflict check: si 2+ skills Core + existe `.pi/conflict-precedents.md` → cons
 
 ## Paso 4: Buscar contexto Engram
 
-`engram context` + `engram search` (sdd/{change-name}, review/{branch}, conceptos relevantes). Si hay resultados → `engram timeline(id)`.
+`engram context` + `engram search` (`odd/<feature-name>/tasks`, `review/{branch}`, conceptos relevantes). Si hay resultados → `engram timeline(id)`.
+
+**Reanudación**: si el feature ya existe, lee el **fichero real** `odd/tasks/<feature-name>.md` **y** la observación completa, reconcilia ambos contra requisitos/código/evidencia actuales, y continúa la siguiente tarea sin terminar. Nunca infieras trabajo activo de la memoria global más reciente; una copia ausente no autoriza sobrescribir progreso superviviente.
 
 ## Paso 5: Compilar Brief
 
@@ -99,7 +147,7 @@ Tarea: {desc P1} | Archivos: {lista P1} | Skills Core: {paths P3}
 Skills Soporte: {reglas P3} | Engram: {resultados P4} | Clasificación: {nivel}
 
 Lee skills Core. Incluye: tablas Core/Soporte, reglas obligatorias,
-anti-patrones, Engram, SDD Status, grill: needed si falta info.
+anti-patrones, Engram, estado del artefacto ODD, grill: needed si falta info.
 clean-code y ponytail SIEMPRE incluidas en el Brief como Core obligatorio, con al menos 1 regla de cada.
 
 Antes de presentar al director: aplicar filtro senior PLAN (preguntas 1, 3, 7 —
@@ -135,7 +183,7 @@ La interacción sigue estas reglas:
 
 5. **No implementar hasta shared understanding.** No escribas código hasta que el usuario haya respondido todas las preguntas del grill y estés seguro de que ambos entendéis lo mismo.
 
-6. **Output del grill** (lo guardas al final): decisiones del usuario → `sdd-explore/propose`; edge cases → `sdd-tasks`; test seams → `sdd-spec`. Pasa topic keys, no contenido inline.
+6. **Output del grill** (lo guardas al final): el artefacto ODD `odd/tasks/<feature-name>.md`. Decisiones del usuario → objetivo, alcance y restricciones; edge cases y seams de test → tareas accionables con **IDs estables** y sus checks. Los cambios aceptados actualizan intención y TODOs **preservando el trabajo completado válido**; reabrir una tarea invalidada lleva razón. Espeja el documento completo en Engram (`odd/<feature-name>/tasks`) y lee ambos writes — no son atómicos.
 
 ## Paso 7: TDD RED
 
@@ -179,9 +227,13 @@ describir comportamiento DESEADO, al menos 1 test que FALLA.
 
 `pnpm vitest run --pool=forks src/path/to/test.ts` — Si TODOS pasan → algo mal. Gate: tests DEBEN compilar.
 
-## Paso 8: SDD Pipeline (MODERADO+)
+## Paso 8: Artefacto ODD y, si se pide, pipeline SDD (MODERADO+)
 
-Saltar TRIVIAL. DELEGAR cada fase. Verificar existencia en Engram — si existe → saltar. Input del grill (P6.5): pasar referencias, NO contenido inline.
+Saltar TRIVIAL. **Por defecto: ODD.** El artefacto es `odd/tasks/<feature-name>.md` (ver «El documento ODD» arriba); el trabajo se delega por el tier 2 —`gentle-ai-explore` / `gentle-ai-worker` / `gentle-ai-verify`—, no por fases SDD.
+
+Antes de lanzar un writer, el brief necesita `## Allowed edit surfaces`: rutas/globs repo-relativos y estrechos, nunca `.`, la raíz del repo ni rutas absolutas. **El padre deriva las superficies**; al humano no se le piden rutas ni globs.
+
+**Solo si el usuario pidió SDD explícitamente**, se abre esta lane. Cuando lo haga, DELEGAR cada fase. Verificar existencia en Engram — si existe → saltar. Input del grill (P6.5): pasar referencias, NO contenido inline.
 
 ```
 Para cada fase (explore → propose → spec → design → tasks):
@@ -225,7 +277,7 @@ Rutear solo desde `proceed|blocked|complete` de settle. En P11, verificar contra
 | Nivel | Modo |
 |-------|------|
 | **TRIVIAL** | Fix directo INLINE. Sin tests previos. Salir P12/P13. |
-| **MODERADO/SUSTANCIAL** | DELEGAR a `sdd-apply` — MÍNIMO código para que tests pasen |
+| **MODERADO/SUSTANCIAL** | DELEGAR a `gentle-ai-worker` — MÍNIMO código para que tests pasen. (Lane SDD, solo si se pidió: `sdd-apply`.) |
 
 ### Deep-read antes de editar
 
@@ -260,7 +312,7 @@ Blast radius > 5 → precaución. Flow crítico (depósito/duelo/retiro) → not
 
 ## Paso 10: REFACTOR
 
-**MODERADO+.** DELEGAR a `sdd-apply` o `gentle-ai-worker`.
+**MODERADO+.** DELEGAR a `gentle-ai-worker` (o `sdd-apply` en la lane SDD).
 
 ```
 Refactorizar P9 sin romper tests.
@@ -371,7 +423,7 @@ Procedimiento:
 
 ## Paso 11: Verificar (MODERADO+)
 
-DELEGAR a `sdd-verify`. Verificar contra specs SDD (topic keys en Engram). Ejecutar tests. Guardar: `sdd/{change-name}/verify-report`.
+DELEGAR a `gentle-ai-verify`. Verificar contra el artefacto ODD (`odd/tasks/<feature-name>.md`) y ejecutar tests. Marca cada tarea **solo con evidencia observada**; `failed`/`skipped`/`pending` se registran tal cual. Espejar el documento actualizado en Engram y **leer ambos**.
 
 `code-review-graph detect-changes --brief` → risk score (salteo seguro si el CLI no está instalado).
 
@@ -403,7 +455,7 @@ Produce checklist markdown:
 |---------------------|-------------------|--------------|--------|
 | {requerimiento} | {path del test o "inspección"} | {cómo} | PASS o FIXED |
 
-Guardar en Engram: topic_key `sdd/{change-name}/evidence` (sin SDD → `manual/evidence/{change-name}`).
+Guardar en Engram: topic_key `odd/{feature-name}/tasks` (lane SDD → `sdd/{change-name}/evidence`).
 Verify readback: engram timeline tras el save — no confiar en el echo del save.
 ```
 
@@ -472,11 +524,11 @@ SUSTANCIAL → Enterprise review primero. MODERADO/TRIVIAL → Ship directo.
 | P4 Engram caído | Continuar sin contexto |
 | P6 usuario dice "no" | Replantear P1 o abortar |
 | P7.3 tests no compilan | Context7 → 2 intentos → escalar |
-| P8 sub-agente falla | 1 retry → continuar sin SDD |
+| P8 sub-agente falla | 1 retry → continuar sin artefacto ODD |
 | P8 artifact stale | Preguntar: regenerar o usar existente |
 | P9 reclasificar complejidad | TRIVIAL→MODERADO: insertar TDD. MODERADO→SUSTANCIAL: volver P7 |
 
-Fail-forward (Engram, LSP, SDD), fail-stop (tests, rama git).
+Fail-forward (Engram, LSP, ODD), fail-stop (tests, rama git).
 
 ## Reglas
 
@@ -484,8 +536,8 @@ Fail-forward (Engram, LSP, SDD), fail-stop (tests, rama git).
 
 1. Rama distinta de main (P0)
 2. Filtro senior es gate (P5 + P10)
-3. Skills SIEMPRE (clean-code + ponytail OBLIGATORIAS en TODA tarea, incluida TRIVIAL), TDD MODERADO+, SDD MODERADO+
-4. TDD antes de SDD
+3. Skills SIEMPRE (clean-code + ponytail OBLIGATORIAS en TODA tarea, incluida TRIVIAL), TDD MODERADO+, ODD MODERADO+
+4. TDD antes de ODD; SDD solo por petición explícita
 5. RED obligatorio (≥1 test falla)
 6. Brief es contrato
 7. Deep-read obligatorio al tocar Soporte
