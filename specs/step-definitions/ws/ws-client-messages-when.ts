@@ -15,7 +15,6 @@
  */
 
 import { When } from '@cucumber/cucumber';
-import type { ZodDiscriminatedUnion } from 'zod';
 import { z } from 'zod';
 import { handleChoose } from '../../../apps/worker/src/ws/commands/choose.js';
 import { handleJoinQueue } from '../../../apps/worker/src/ws/commands/join-queue.js';
@@ -29,29 +28,29 @@ import { createBddWsContext } from '../../support/bdd-ws-helpers.js';
 import { InboundMessageSchema } from '../../../packages/shared/src/schemas/ws-messages.js';
 
 /**
- * BDD-specific extension — production InboundMessageSchema + ack.
+ * BDD-specific extension of production validation — adds the test-only `ack` type.
  *
- * Production doesn't handle 'ack', but BDD scenarios send it and expect
- * no response (valid but no-op). Extending here avoids polluting the
- * production schema with test-only message types.
+ * Production does not handle 'ack', but BDD scenarios send it and expect no response
+ * (valid but no-op). It is validated separately instead of being merged into the
+ * production schema, so `InboundMessageSchema` stays the single source of truth.
+ *
+ * Why not `z.discriminatedUnion('type', [...InboundMessageSchema.options, ack])`:
+ * `options` is a private zod structure, and rebuilding the union requires the SAME zod
+ * instance that built the schema. This file resolves a different zod copy than
+ * `packages/shared` (the specs runner has no local zod, so it gets the hoisted
+ * transitive one), and zod's discriminator extractor cannot read another major's
+ * internals — it throws "A discriminator value for key `type` could not be extracted
+ * from all schema options".
  */
-let _schemaCache: ZodDiscriminatedUnion<any> | null = null;
+const AckMessageSchema = z.object({
+  type: z.literal('ack'),
+  correlationId: z.string().min(1).max(64),
+});
 
-function getClientMessageSchema(): ZodDiscriminatedUnion<any> {
-  if (_schemaCache) return _schemaCache;
-
-  const ackSchema = z.object({
-    type: z.literal('ack'),
-    correlationId: z.string().min(1).max(64),
-  });
-
-  // Extend production schema with BDD-only 'ack' type
-  _schemaCache = z.discriminatedUnion('type', [
-    ...((InboundMessageSchema as any).options as any[]),
-    ackSchema,
-  ] as any) as ZodDiscriminatedUnion<any>;
-
-  return _schemaCache!;
+/** True when `message` is a valid inbound client message (production or BDD-only `ack`). */
+function isValidClientMessage(message: unknown): boolean {
+  if (InboundMessageSchema.safeParse(message).success) return true;
+  return AckMessageSchema.safeParse(message).success;
 }
 
 /* ── Parse ───────────────────────────────────────────────────────────── */
@@ -95,9 +94,7 @@ When(/el jugador envia el mensaje ({.+})\s*$/, async function (this: BDDWorld, r
 
   // ── Step 3: Zod validation (per type) ─────────────────────────────
 
-  const schema = getClientMessageSchema();
-  const result = schema.safeParse(parsed);
-  if (!result.success) {
+  if (!isValidClientMessage(parsed)) {
     sendBddMessage(ctx, { type: 'error', payload: { code: 'INVALID_MESSAGE' } });
     this.state.wsContext = ctx as unknown as typeof this.state.wsContext;
     this.state.wsValidationResult = { valid: false, error: 'INVALID_MESSAGE' };
