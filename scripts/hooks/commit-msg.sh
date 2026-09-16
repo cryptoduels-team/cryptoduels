@@ -38,6 +38,12 @@ if ! npx --no-install commitlint --edit "$MESSAGE_FILE"; then
   echo "" >&2
   echo "Example: feat(lobby): add player matchmaking queue" >&2
   echo "Types: feat fix chore docs style refactor perf test build ci revert" >&2
-  echo "Scopes: contracts vault resolver worker ws frontend lobby games wallet shared deploy" >&2
+  # Derived from .commitlintrc.json. The hardcoded list carried 11 of the 23
+  # accepted scopes, so following this hint produced rejections for valid names.
+  # Git runs hooks with cwd at the repo root, so the relative path resolves.
+  # No hardcoded fallback on purpose: a wrong list reads authoritative, which is
+  # the entire bug. If node cannot read it, say so instead of guessing.
+  SCOPES="$(node -p 'require("./.commitlintrc.json").rules["scope-enum"][2].join(" ")' 2>/dev/null)"
+  echo "Scopes: ${SCOPES:-unknown -- see .commitlintrc.json scope-enum}" >&2
   exit 1
 fi
