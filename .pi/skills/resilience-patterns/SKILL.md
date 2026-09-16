@@ -2,7 +2,7 @@
 name: resilience-patterns
 description: >-
   Resilience and lifecycle patterns for CryptoDuels Node.js backend worker. Effect-TS
-  (4.0.0-rc.112) as production path for RPC resilience — CircuitBreaker, Schedule-based retry with
+  (4.0.0-rc.115) as production path for RPC resilience — CircuitBreaker, Schedule-based retry with
   exponential backoff, Effect.timeout, Fiber/interrupt for shutdown drain. Bulkhead isolation,
   AbortSignal timeout, RPC failover (multiple endpoints), graceful degradation strategies, health
   checks (liveness vs readiness), graceful shutdown (SIGTERM, drain WS connections, flush nonce
@@ -59,9 +59,9 @@ metadata:
 > - `references/breaker-and-backoff-detail.md` — load only para CountBreaker, persistencia de estado del breaker, o fórmulas de jitter extendidas
 > - `references/advanced-patterns.md` — load only para hedged requests, retry budget, timeout budget propagation, DLQ de WS, o VRF callback retry
 >
-> **Production path**: Effect-TS `4.0.0-rc.112` — see section 3. The references files contain legacy cockatiel patterns retained for reference.
+> **Production path**: Effect-TS `4.0.0-rc.115` — see section 3. The references files contain legacy cockatiel patterns retained for reference.
 
-> Verificado: 2026-09-08. **Effect-TS 4.0.0-rc.112** (production RPC resilience — `effect` pin in worker package.json). Cockatiel **ELIMINADO** del worker (no está en package.json) — skill lo mantiene como referencia/alternativa. ws: npm latest **v8.21.3** (Aug 2026). CVE-2026-22036 (undici) y ws DoS (tiny-fragment OOM) ya cubiertos en skill. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. ioredis v6 stable: RESP3 por defecto, `replyMapping: "resp3"`, blockingTimeout opt-in, Diagnostics Channel telemetry.
+> Verificado: 2026-09-08. **Effect-TS 4.0.0-rc.115** (production RPC resilience — `effect` pin in worker package.json). Cockatiel **ELIMINADO** del worker (no está en package.json) — skill lo mantiene como referencia/alternativa. ws: npm latest **v8.21.3** (Aug 2026). CVE-2026-22036 (undici) y ws DoS (tiny-fragment OOM) ya cubiertos en skill. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. ioredis v6 stable: RESP3 por defecto, `replyMapping: "resp3"`, blockingTimeout opt-in, Diagnostics Channel telemetry.
 
 > **viem 2.55.18 — cambios relevantes para CryptoDuels (2026-08-11):**
 > - **SIWE RFC 3339 (BREAKING)** — `verifySiweMessage` ahora exige que el campo `expirationTime` y `notBefore` del SIWE message sean strings RFC 3339 válidos (ej: `2026-08-19T10:30:00Z`). Si CryptoDuels construye manualmente el SIWE message con formato no RFC-3339 (ej: `2026-08-19 10:30:00`), `verifySiweMessage` lanzará `SIWE_EXPIRED_INVALID` → auth fallará para todos los jugadores nuevos. **Fix**: usar `new Date().toISOString()` para timestamps SIWE. Source: github.com/wevm/viem/pull/4990.
@@ -133,7 +133,7 @@ Incoming call
 
 ## 3. Effect-TS Production Path (RPC Resilience)
 
-> **Production status**: The worker migrated from hand-rolled resilience to Effect-TS `4.0.0-rc.112` for all RPC resilience (ADR 0009). Cockatiel was removed from `package.json`. The three Effect modules replace legacy `circuit-breaker.ts`, `retry.ts`, and `tx-limiter.ts`.
+> **Production status**: The worker migrated from hand-rolled resilience to Effect-TS `4.0.0-rc.115` for all RPC resilience (ADR 0009). Cockatiel was removed from `package.json`. The three Effect modules replace legacy `circuit-breaker.ts`, `retry.ts`, and `tx-limiter.ts`.
 
 **Design principle**: Plain functions + `Effect.Ref` + `Effect.Schedule` — no Layer/Service (YAGNI single consumer). Typed errors via `Data.TaggedError` for exhaustive match in saga compensation.
 

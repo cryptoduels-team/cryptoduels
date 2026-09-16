@@ -32,8 +32,9 @@ const testWagmiConfig = createConfig({
   connectors: [mock({ accounts: ['0x0000000000000000000000000000000000000000'] })],
 });
 
-// === vi.mock MUST come BEFORE any imports that trigger MockWalletProvider load.
-// In Vitest v4, vi.mock is NOT hoisted, so the import order matters. ===
+// === vi.mock is hoisted above the imports by Vitest, so the guard spy is installed
+// before MockWalletProvider evaluates its top-level assertMockMode call. The explicit
+// ordering below is kept for readability; it is not load-bearing. ===
 
 // Capture the assertMockMode spy BEFORE declaring vi.mock, so vi.mock uses it.
 const { mockAssertModeRef } = vi.hoisted(() => {

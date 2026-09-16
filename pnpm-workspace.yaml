@@ -43,13 +43,18 @@ overrides:
   "adm-zip": ">=0.6.1"
   "sharp": "0.35.4"
   "elliptic": ">=6.6.1"
-  "undici": "^7.29.0"
+  # Floor must not sit below a manifest range: an override replaces the declared
+  # specifier, so a lower floor makes an apps/web `undici@^7.29.1` bump silently inert.
+  "undici": "^7.29.1"
   "@nomicfoundation/hardhat-utils>undici": "^6.28.0"
   "lodash": ">=4.18.0"
   "defu": ">=6.1.5"
   "@walletconnect/ethereum-provider": ">=2.23.9"
   "@walletconnect/relay-auth": ">=1.1.0"
-  "vite": "^8.0.5"
+  # Overrides replace the declared specifier for every importer, so this floor must be
+  # >= the root devDependency range: a lower floor silently masks a root `vite@^8.3.0`
+  # bump and installs an older vite that the manifest forbids. 8.0.5 was the CVE fix line.
+  "vite": "^8.3.0"
   "axios": "^1.15.1"
   "hono": ">=4.13.5"
   "follow-redirects": "^1.16.0"
@@ -58,7 +63,8 @@ overrides:
   "uuid": "^14.0.0"
   "fast-uri": ">=4.1.2"
   "socket.io-parser": ">=4.2.7"
-  "ws": "^8.21.0"
+  # Same rule as undici/vite: keep the floor at the worker's declared range.
+  "ws": "^8.21.3"
   "tmp": ">=0.2.7"
   "form-data": ">=4.0.6"
   "ua-parser-js": ">=2.0.10"
@@ -69,9 +75,11 @@ overrides:
   # empty merge sources. Fix only in v5.4.1 (major — v4.x has no patch).
   # Dev-only consumer today (eslint/@eslint/eslintrc toolchain).
   "js-yaml": "^5.4.1"
-  # GHSA-2v37-7h3g-55p8: nanoid < 3.3.18 loops forever when size=0. Only needed
-  # for legacy 3.x transitive copies (root dep is nanoid 6.x).
-  "nanoid": ">=3.3.18"
+  # GHSA-2v37-7h3g-55p8 (nanoid < 3.3.18 loops forever when size=0) is fixed far below
+  # 6.x, which is what every workspace declares. The floor must match the manifest range:
+  # an override replaces the declared specifier, so leaving it at `>=3.3.18` also hid a
+  # future `nanoid@^7` bump instead of refusing it.
+  "nanoid": "^6.0.1"
   # Browserslist 1153171/1153172 (HIGH): unbounded memory growth + prototype
   # write via untrusted browserslist-stats.json. Patched in 4.28.8 (2026-08-08);
   # transitive via @serwist/* in apps/web. Build-time surface only.

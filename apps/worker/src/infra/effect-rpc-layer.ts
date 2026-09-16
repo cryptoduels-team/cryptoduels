@@ -73,8 +73,6 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 
 const cbStateMap = new WeakMap<PublicClient, Ref.Ref<CBState>>();
 
-// ── CB state helpers (delegated to shared cb-state-machine) ──────────
-
 // ── Request pipeline ─────────────────────────────────────────────────
 
 function buildRetrySchedule(maxRetries: number, baseDelayMs: number) {
@@ -220,9 +218,10 @@ function executeWithRetry(
 
 function isTimeoutCause(cause: Cause.Cause<unknown>): boolean {
   const err = Cause.squash(cause);
-  return (
-    typeof err === 'object' && err !== null && (err as { _tag?: unknown })._tag === 'TimeoutError'
-  );
+  // `Cause.isTimeoutError` checks the public TimeoutErrorTypeId brand. Duck-typing on the
+  // private `_tag` accepted any object shaped `{ _tag: 'TimeoutError' }`, which
+  // misclassified unrelated errors as RpcTimeoutError.
+  return Cause.isTimeoutError(err);
 }
 
 // ── Typed writable view (replaces `as any`) ─────────────────────────

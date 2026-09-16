@@ -296,4 +296,18 @@ describe('effect-rpc-layer — NEW behavior', () => {
     // underlying promise settles before the test ends — no async leak.
     await vi.advanceTimersByTimeAsync(60_001);
   });
+
+  it('does not misclassify a forged `_tag: "TimeoutError"` as RpcTimeoutError', async () => {
+    // The classification must use the public `Cause.isTimeoutError` brand check.
+    // Duck-typing the private `_tag` wrapped ANY object shaped
+    // { _tag: 'TimeoutError' } as RpcTimeoutError, even without the real brand.
+    const { client, originalRequest } = createMockClient();
+    const forged = Object.assign(new Error('forged tag'), { _tag: 'TimeoutError' });
+    originalRequest.mockRejectedValue(forged);
+
+    const wrapped = wrapWithResilience(client, _TIMEOUT_OPTIONS);
+    const rejection = wrapped.request({ method: 'eth_blockNumber' } as unknown as RpcRequest);
+
+    await expect(rejection).rejects.not.toBeInstanceOf(RpcTimeoutError);
+  });
 });
