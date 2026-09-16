@@ -5,9 +5,9 @@ description: >
   Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests.
 metadata:
   author: gentleman-programming
-  version: "1.7"
+  version: "1.8"
   gh_cli: ">=2.100.0"
-verified: 2026-09-08
+verified: 2026-09-16
 scope: root
 auto_invoke:
   - "Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests"
@@ -167,48 +167,67 @@ Even though we squash on merge, atomic commits help reviewers read history durin
 
 ## Code Examples
 
-### Basic PR — multi -m flags (Windows Git Bash compatible)
+### Basic PR — body via `--body-file` (Windows Git Bash compatible)
 
-Use multiple `-m` flags instead of HEREDOC. Each `-m` adds a paragraph separated by a blank line:
+> **gh ≥ 2.100: `-m` es `--milestone`.** Ya NO añade párrafos al body del PR (conflicto verificado en calle 2026-09-16). Para el body: escribe un fichero markdown y pásalo con `--body-file`. `--body "texto de una línea"` es válido para bodies cortos.
 
 ```bash
 gh pr create \
   --title "feat(vault): add USDC deposit flow" \
-  --base main \
-  -m "## Summary" \
-  -m "- Add USDC deposit accounting in DuelVault" \
-  -m "## Changes" \
-  -m "- DuelVault.deposit(): exact-amount transfer + balance update
-- New Deposited event for off-chain indexing" \
-  -m "## Test plan" \
-  -m "- [x] Unit tests in test/vault/deposit.ts
-- [x] Saigon dry-run with 1 USDC" \
-  -m "Closes #42"
+  --body-file pr-body.md
 ```
 
-> **Why not HEREDOC?** On Windows Git Bash, HEREDOC combined with `$(...)` and parentheses in the body is unreliable — the shell may fail to close the subshell or produce garbled output. Multiple `-m` flags are portable and explicit.
+Con el body en `pr-body.md`:
+
+```markdown
+## Summary
+- Add USDC deposit accounting in DuelVault
+
+## Changes
+- DuelVault.deposit(): exact-amount transfer + balance update
+- New Deposited event for off-chain indexing
+
+## Test plan
+- [x] Unit tests in test/vault/deposit.ts
+- [x] Saigon dry-run with 1 USDC
+
+Closes #42
+```
+
+> **Why not HEREDOC?** On Windows Git Bash, HEREDOC combined with `$(...)` and parentheses in the body is unreliable — the shell may fail to close the subshell or produce garbled output. A body file is portable and explicit. (`git commit -m` keeps working — the `-m` clash is only with `gh pr create`.)
 
 ### PR with many sections
+
+Body en `pr-body.md` (mismo patrón `--body-file`):
+
+```markdown
+## Summary
+- Add Higher/Lower as third instant game type
+
+## Changes
+- contracts/games/HigherLowerResolver.sol — VRF-driven resolution
+- apps/worker: new game type in matchmaking
+- apps/web/games/higher-lower: UI + animations
+
+## Test plan
+- [x] Hardhat tests including VRF callback paths
+- [x] Worker vitest covers matchmaking enqueue
+- [x] Saigon end-to-end duel verified
+
+## On-chain impact
+- New resolver, NO storage changes to existing contracts
+- Operator role granted via setResolver(...)
+
+## Risks / Rollback
+- Rollback: redeploy previous resolver address in operator config (no storage migration needed)
+
+Closes #87
+```
 
 ```bash
 gh pr create \
   --title "feat(games): add higher-lower resolver" \
-  -m "## Summary" \
-  -m "- Add Higher/Lower as third instant game type" \
-  -m "## Changes" \
-  -m "- contracts/games/HigherLowerResolver.sol — VRF-driven resolution
-- apps/worker: new game type in matchmaking
-- apps/web/games/higher-lower: UI + animations" \
-  -m "## Test plan" \
-  -m "- [x] Hardhat tests including VRF callback paths
-- [x] Worker vitest covers matchmaking enqueue
-- [x] Saigon end-to-end duel verified" \
-  -m "## On-chain impact" \
-  -m "- New resolver, NO storage changes to existing contracts
-- Operator role granted via setResolver(...)" \
-  -m "## Risks / Rollback" \
-  -m "- Rollback: redeploy previous resolver address in operator config (no storage migration needed)" \
-  -m "Closes #87"
+  --body-file pr-body.md
 ```
 
 ### Draft PR (work in progress, no review yet)
@@ -216,7 +235,7 @@ gh pr create \
 ```bash
 gh pr create --draft \
   --title "feat(ws): scaffold heartbeat protocol" \
-  -m "WIP — opening early to get feedback on the message envelope."
+  --body "WIP — opening early to get feedback on the message envelope."
 ```
 
 ### PR with reviewers, labels, assignee
@@ -224,8 +243,7 @@ gh pr create --draft \
 ```bash
 gh pr create \
   --title "fix(resolver): guard late VRF callbacks" \
-  -m "## Summary" \
-  -m "- Reject VRF callbacks that arrive after the duel is closed" \
+  --body "- Reject VRF callbacks that arrive after the duel is closed" \
   --assignee @me \
   --reviewer teammate1,teammate2 \
   --label "bug,security"
