@@ -208,4 +208,4 @@ Un agente actúa sin consultar mientras el trabajo sea reversible y el alcance e
 | `enterprise-review` marca un finding ASK-CRITICAL o ASK-HIGH | Bloqueo síncrono: la decisión es del director antes de escribir | `enterprise-review/references/auto-fix-policy.md` |
 | Duda entre un hecho y una decisión | El hecho del código se averigua; la decisión de producto se pregunta | `enforce-skills` §Paso 6.5 (item 4) |
 | Secreto, path protegido o push a `main` | Denegación dura de `hooks-guard` (no pregunta) | `docs/HOOKS-INVENTORY.md` |
-| Comando destructivo (`reset --hard`, `clean -fd`, force-push) | Diálogo ASK del host: el humano concede o deniega | `docs/HOOKS-INVENTORY.md` 
+| Comando destructivo (`reset --hard`, `clean -fd`, force-push) | Diálogo ASK del host: el humano concede o deniega | `docs/HOOKS-INVENTORY.md`
