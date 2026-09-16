@@ -1,7 +1,7 @@
 ---
 name: enterprise-review
-version: "2.5.3"
-verified: 2026-08-27
+version: "2.6.0"
+verified: 2026-09-16
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
   Discovery, Hardening, Polish. MODERATE y SUBSTANTIAL usan native facade gentle-ai
@@ -20,7 +20,6 @@ auto_invoke:
   - "review PR enterprise"
   - "validar production-ready"
   - "auditar calidad de codigo"
-allowed-tools: Read, Edit, Write, Glob, Grep, Bash, WebFetch, WebSearch, Task
 cross-references:
   - skills/qa-visual
   - skills/ship
@@ -93,9 +92,9 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
       Si hay PRs apilados → revisar cada capa individualmente siguiendo el orden del stack (de más antiguo a más nuevo). [fuente: https://github.blog/changelog/2026-07-30-stacked-pull-requests-generally-available/]
 3. **Diff base**: `git diff main...HEAD --stat`. Sin diff → PARAR.
 4. **Engram context**:
-    - `engram context(project: "cryptoduels")` — sesiones recientes.
-    - `engram search("review/{branch}/{HEAD-SHA-7}/state")` — review previo de **este HEAD exacto**.
-    - `engram search("odd/{feature-name}/tasks")` — el documento ODD del feature: artefacto de intención por defecto. `engram search("sdd/{change-name}")` — artifacts SDD, solo si el usuario eligió esa lane.
+    - `mem_context` (proyecto `cryptoduels`) — sesiones recientes.
+    - `mem_search("review/{branch}/{HEAD-SHA-7}/state")` — review previo de **este HEAD exacto**.
+    - `mem_search("odd/{feature-name}/tasks")` — el documento ODD del feature: artefacto de intención por defecto. `mem_search("sdd/{change-name}")` — artifacts SDD, solo si el usuario eligió esa lane.
     - **Stale check**: tras recuperar memorias, verificar que las rutas de archivo referenciadas existen en el codebase (`Test-Path` o `git ls-files`). Si una memoria referencia archivos que ya no existen → descartarla e imprimir `[ENGRAM] Stale memory discarded: {topic_key}`. Las memorias vectoriales pueden devolver contexto obsoleto; no actuar sobre él.
 5. **Topic key con SHA**: clave Engram **siempre incluye SHA corto** (`review/{branch}/{sha7}/...`) — el reuse de branch-name no debe colisionar.
 6. **Enforce-skills inline**: cargar reglas relevantes según archivos del diff.
@@ -104,22 +103,12 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
         - Tareas `failed`/`skipped`/`pending` registradas honestamente **no** son findings: es el contrato. Marcarlas como hechas sí lo es.
         - Un finding **nunca** autoriza expandir el alcance ni aceptar trabajo: ampliar scope es decisión del director.
 8. **Gentle-AI review mode check**: ejecutar `gentle-ai review mode status --cwd .` antes de empezar.
-    - RDD **opt-in** (v2.4.0): `disabled/unmanaged` = no activado, NO es bloqueo — continuar (el kill switch del usuario no está activo).
-    - `enabled` = RDD activado, normal.
+    - El review es un **switch independiente del usuario** (gentle-shell 3.0.0: `gentle-ai review mode enable|disable|status`). `disabled/unmanaged` = switch apagado, NO es bloqueo — continuar bajo política ordinaria del repo.
+    - `enabled` = native review gobierna el cierre: riesgo del candidato primero via `gentle_review` assess (passive/low silencioso; medium/high relaya consent y corre el plan nativo solo con grant; unavailable nunca significa low risk).
 
 ## Gentle-AI Native Integration
 
-> gentle-ai v2.5.0 **gobierna el lifecycle de review**: inmutabilidad, bounding de correcciones. **Desde rc.1:** `review finalize` fue retirado; el review se cierra y quema la lineage en el evento causal final (la última `capture-result` admitida). No hay receipt — la delivery sigue la política ordinaria del repo. `enterprise-review` orquesta rondas humanas (R0-R3) + judgment-day sobre el mismo frozen target. `gentle-ai review validate --gate <g>` sobrevive solo como verificación informativa de sintaxis/política (nunca es aprobación ni lee authority).
-
-> **Cambios v2.4.0 (compatibilidad histórica):**
-> - RDD ahora **opt-in** (antes default): `disabled/unmanaged` no es bloqueo.
-> - `--bare` removido del transport del reviewer (drop en commit f6dc2b2).
-> - Background subagents: `--opencode-background-subagents=on` (subagents en segundo plano).
-> - Clone-scoped reset: `gentle-ai review store reset --scope clone`.
-> - Non-blocking findings on approved receipts (nuevos findings no bloquean si ya hay receipt aprobado).
-> - Correction scope killswitch advisory (PR #3402).
-> - Windows execution: verificado (primer release con superficie real de ejecucion en win32).
-> - Provider contract bundle v1.0.0.
+> **Contrato vigente (CLI v2.9.1, paquete gentle-shell 3.0.0)** — el lifecycle de review es native: target congelado inmutable, máximo una corrección, cierre y quema del lineage en el evento causal final (la última `capture-result` admitida). **No hay** `review finalize` ni receipts: la delivery sigue la política ordinaria del repo. RDD es **opt-in** (`gentle-ai review mode enable|disable|status`; `disabled/unmanaged` no es bloqueo). `gentle-ai review validate --gate <g>` es verificación informativa de sintaxis/política: **nunca** es aprobación ni lee authority. `enterprise-review` orquesta las rondas humanas (R0-R3) + judgment-day sobre el mismo frozen target.
 
 ### Flujo nativo (MODERATE y SUBSTANTIAL comparten motor)
 
@@ -136,8 +125,7 @@ El CLI asigna lenses según risk tier: **0** (low/docs), **1** (medium, focus le
 **Identidad de runtime (`--agent`)**: declarar SIEMPRE el runtime en el que se ejecuta el review — `--agent <runtime>` (en Pi el valor es `pi`), `--agent claude-code` solo en Claude Code, `opencode` en OpenCode (retirado). La identidad declarada NO es una constante (fuente: `review_facade.go` — "the identity the caller itself declared, never a constant"): gobierna el binding del envelope consent/v3 y las invocaciones `declined` del propio envelope (regresión `TestNegotiatedConsentEnvelopeBindsTheDeclaredRuntimeIdentity`). Hardcodear un runtime ajeno produce envelopes con transport equivocado.
 
 **P2.1 — Consent relay**: Si el CLI devuelve un envelope de consentimiento `gentle-ai.review-integration.consent/v3`, presentarlo al director como **Lossless Blocking Prompt** sin resumir: target exacto, diff hash, evidencia de riesgo, cada choice label con consecuencias. Tras `granted` se ejecuta el START invocation **exacto** que el STATUS devolvió (incluye `--consent=relay` cuando el consentimiento es requerido — verificado en `TestNegotiatedV2FreshStatusIncludesExactConsentRelay`). `declined` = ejecutar la invocation de decline del propio envelope, scoped al candidato.
-> **Non-blocking findings (v2.4.0)**: si ya existe un receipt aprobado, los nuevos findings son informativos y NO bloquean el deploy.
-> **Closure (desde rc.1):** después de la última `capture-result` admitida (lens, refuter, validator o correction-plan), el CLI CIERRA el review y QUEMA la lineage en ese evento causal final. Verificar estado terminal con `review status` (lineage closed/burned).
+> **Closure:** después de la última `capture-result` admitida (lens, refuter, validator o correction-plan), el CLI CIERRA el review y QUEMA la lineage en ese evento causal final. Verificar estado terminal con `review status` (lineage closed/burned).
 
 **P3 — Lens agents** (review-risk / review-readability / review-reliability / review-resilience — mapeados a 4R):
 - `review-risk` → R1: seguridad, auth, fund-loss
@@ -161,8 +149,8 @@ Antes de iniciar rondas, clasificar el diff mecánicamente. Esto determina qué 
 
 | Clasificación | Criterio mecánico | Rondas mínimas | Motor de review | Adversarial |
 |---|---|---|---|---|
-| **MODERATE** | ≤3 archivos AND ningún path crítico | R1 + R3 (R0 sólo si toca `contracts/` o `apps/worker/`) | Native facade gentle-ai (CLI asigna 1 lens en medium; 4R si el diff toca señales de riesgo). Suplemento: `code-review` inline para dimensiones faltantes. Fallback: `code-review` inline (4 dim D1-D4) | No (salvo `--adversarial`) |
-| **SUBSTANTIAL** | 4+ archivos, O cualquier path crítico tocado | R0 + R1 + R2 + R3 | Native facade gentle-ai (4R si el diff toca señales de riesgo: auth/security/webhook/payments; si no, 1 lens). Suplemento `code-review` inline para dimensiones faltantes. Fallback: `code-review` inline | judgment-day (paths críticos) |
+| **MODERATE** | ≤3 archivos AND ningún path crítico | R1 + R3 (R0 sólo si toca `contracts/` o `apps/worker/`) | Native facade gentle-ai + suplemento `code-review` inline; fallback: `code-review` inline (D1-D4) | No (salvo `--adversarial`) |
+| **SUBSTANTIAL** | 4+ archivos, O cualquier path crítico tocado | R0 + R1 + R2 + R3 | Native facade gentle-ai + suplemento `code-review` inline; fallback: `code-review` inline | judgment-day (paths críticos) |
 
 **Paths críticos**: `contracts/`, `apps/worker/`, `**/auth/**`, `**/wallet/**`, `**/operator**`.
 
@@ -177,15 +165,7 @@ CRITICAL_PATHS=$(git diff main...HEAD --name-only | grep -E 'contracts/|apps/wor
 
 ## Motor de review
 
-| Complejidad | Motor | Rondas | Adversarial |
-|---|---|---|---|
-| **MODERATE** (≤3 archivos, sin paths críticos) | Native facade gentle-ai (CLI asigna lens) + suplemento `code-review` inline | R1 + R3 | No (salvo `--adversarial`) |
-| **SUBSTANTIAL** (≥4 archivos O path crítico) | Native facade gentle-ai (4R si riesgo; 1 lens si no) + suplemento `code-review` inline | R0 + R1 + R2 + R3 | judgment-day (paths críticos) |
-| **Paths críticos** | `jd-judge-a` + `jd-judge-b` + `jd-fix-agent` | R0+R1+R2+R3 + JD | Sí |
-
-**Paths críticos**: `contracts/`, `apps/worker/`, `**/auth/**`, `**/wallet/**`, `**/operator**`.
-
-**Regla de selection**: El CLI determina tier/lenses automáticamente (0/low, 1/medium, 4R/high). NUNCA se fuerzan 4R — si el CLI asigna < 4, suplementar con `code-review` inline. Sin native facade → `code-review` inline (4D D1-D4) para cualquier complejidad. Detectar disponibilidad con `gentle-ai review status --next-transition` (contrato P1 de la tabla siguiente; verificado en v2.5.0. `review capabilities` volvió a existir en v2.5.0 estable como superficie de compatibilidad con envelope `v1` — no usar como detector del contrato `v2`) (single-linier PowerShell):
+El CLI determina tier/lenses automáticamente (0/low, 1/medium, 4R/high). NUNCA se fuerzan 4R — si el CLI asigna < 4, suplementar con `code-review` inline. Sin native facade → `code-review` inline (4D D1-D4) para cualquier complejidad. Detectar disponibilidad con `gentle-ai review status --next-transition` (contrato P1; `review capabilities` es superficie de compatibilidad `v1` — no usar como detector del contrato `v2`) (single-liner PowerShell):
 ```powershell
 $g = $false; try { $c = & gentle-ai review status --cwd . --contract gentle-ai.review-integration/v2 --agent <runtime> --next-transition 2>&1 | Out-String; if ($LASTEXITCODE -eq 0 -and ($c | ConvertFrom-Json).next_transition) { $g = $true } } catch {}
 ```
@@ -203,10 +183,8 @@ Si fallo del native facade (binding, lineage corrupto, consent denegado) → err
 |-----------|----------|--------|
 | **CRITICAL** | Seguridad, fund loss, reentrancy, auth bypass, regresión introducida por ronda anterior | Fix inmediato O rollback |
 | **HIGH** | Lógica incorrecta, arquitectura rota, invariante violada | Fix en la ronda actual |
-| **MEDIUM** | Code smell, validación no-crítica faltante | Fix en ronda siguiente — **PERO si bloquea el flujo del review o se cruza con tests/refactor en curso, RESOLVER YA en la ronda actual. Nunca diferir por ser pre-existente.** |
-| **LOW** | Estilo, simplificación, mejora menor | Fix en última ronda (Polish) — mismo principio: si está en el camino, resolver ya |
-
-> Aclaración: la columna "Acción" describe el momento ideal en un flujo limpio. El principio anti-aplazamiento (sección 2 arriba) **siempre prevalece**: si un MEDIUM o LOW está en el camino del trabajo, se resuelve en la ronda actual.
+| **MEDIUM** | Code smell, validación no-crítica faltante | Fix en ronda siguiente (principio 2 prevalece: si está en el camino, resolver ya) |
+| **LOW** | Estilo, simplificación, mejora menor | Fix en última ronda (Polish) |
 
 ## Adaptive round loop
 
@@ -250,16 +228,19 @@ if ! command -v semgrep >/dev/null 2>&1; then
   SEMGREP_BIN_DIR="${SEMGREP_BIN_DIR:-$(python -m site --user-scripts 2>/dev/null)}"
   [ -n "$SEMGREP_BIN_DIR" ] && export PATH="$PATH:$SEMGREP_BIN_DIR"
 fi
-command -v semgrep >/dev/null 2>&1 || { echo "[R0] semgrep no encontrado — instalar con 'pip install semgrep' o definir SEMGREP_BIN_DIR"; exit 1; }
-export PYTHONUTF8=1
-semgrep scan --pro --config p/security-audit --config p/owasp-top-ten \
-  --include "*.ts" --include "*.tsx" --include "*.sol" --include "*.py" \
-  --include "*.mjs" --include "*.js" \
-  --exclude "node_modules" --exclude ".next" --exclude "dist" \
-  --json > /tmp/semgrep-r0.json
+if ! command -v semgrep >/dev/null 2>&1; then
+  echo "[R0] SKIP REGISTRADO: semgrep no disponible (instalar con 'pip install semgrep' o definir SEMGREP_BIN_DIR) — anotar en dashboard; nunca silencioso"
+else
+  export PYTHONUTF8=1
+  semgrep scan --pro --config p/security-audit --config p/owasp-top-ten \
+    --include "*.ts" --include "*.tsx" --include "*.sol" --include "*.py" \
+    --include "*.mjs" --include "*.js" \
+    --exclude "node_modules" --exclude ".next" --exclude "dist" \
+    --json > /tmp/semgrep-r0.json
+fi
 ```
 
-**Gate mecánico**: cuenta los findings de severidad `ERROR` — `ERRORS=$(jq '[.results[] | select(.extra.severity=="ERROR")] | length' /tmp/semgrep-r0.json)`. Si `ERRORS > 0` → **BLOQUEO** (no continuar a R1). El campo `.results[].extra.severity` (valores `ERROR`/`WARNING`/`INFO`) es el esquema JSON estable de Semgrep. Sin `jq`: abrir el JSON y contar `extra.severity == "ERROR"`.
+**Gate mecánico**: cuenta los findings de severidad `ERROR` — `ERRORS=$(jq '[.results[] | select(.extra.severity=="ERROR")] | length' /tmp/semgrep-r0.json)`. Si `ERRORS > 0` → **BLOQUEO** (no continuar a R1). El campo `.results[].extra.severity` (valores `ERROR`/`WARNING`/`INFO`) es el esquema JSON estable de Semgrep. Sin `jq`: abrir el JSON y contar `extra.severity == "ERROR"`. Si el skip fue registrado (tooling ausente) → este gate es N/A con constancia en el dashboard: `R0 security: skipped — semgrep ausente`.
 
 | Severidad Semgrep | Mapeo | Acción |
 |---|---|---|
@@ -326,66 +307,26 @@ npm view <package-name> --json 2>/dev/null | jq 'select(.dist.unverifiedPublish)
   echo "[R0] BLOQUEO: Paquete con publish no verificado — riesgo de malware"
 ```
 
+### Paso 0.3: Slither (contracts — condicional)
+
+Si el diff toca `contracts/**`:
+
 ```bash
+command -v slither >/dev/null 2>&1 || { echo "[R0] SKIP REGISTRADO: slither no disponible (instalar 'pip install slither-analyzer') — anotar en dashboard; nunca silencioso"; exit 0; }
 cd contracts && slither . --fail-high   # exit code != 0 si hay >=1 finding de severidad High
 ```
 
-**Gate mecánico**: `--fail-high` hace que Slither salga con código ≠ 0 si hay ≥1 finding HIGH → **BLOQUEO**. MEDIUM ≤ 1 con justificacion. (`slither` es un CLI de Python en el PATH — no usar `npx`.)
+**Gate mecánico**: `--fail-high` hace que Slither salga con código ≠ 0 si hay ≥1 finding HIGH → **BLOQUEO**. MEDIUM ≤ 1 con justificacion. (`slither` es un CLI de Python en el PATH — no usar `npx`.) Skip registrado (tooling ausente) o diff sin `contracts/**` → N/A en dashboard.
 
-### Paso 0.3b: GitHub Code Quality (opcional — si disponible)
+### Pasos 0.3b-0.11: Integraciones GitHub condicionales (informativas — nunca gatean)
 
-GitHub Code Quality **GA** (2026-07-20) combina CodeQL deterministico con deteccion asistida por IA para issues de mantenibilidad y confiabilidad en PRs. [fuente: https://github.blog/changelog/2026-07-20-github-code-quality-is-now-generally-available/]
+Cada una aplica SOLO si el repo tiene el producto/licencia configurado; si no, skip sin impacto. Registrar lo consultado en el dashboard.
 
-**Novedades GA** (post-preview):
-- **Org-wide dashboards**: scores de maintainability y reliability a nivel de organizacion.
-- **Code coverage metrics**: se renderizan desde test reports en formato Cobertura XML directamente en PRs.
-- **Quality gates via rulesets**: thresholds de cobertura configurables con `evaluate` mode para rollout gradual.
-- **Management APIs**: endpoints REST para habilitar repos y fetch findings.
-
-**Salteo seguro**: Si no se tiene licencia GitHub Code Quality (producto standalone de pago, $10/active committer/mes) o no se puede acceder a la API de GitHub, saltar esta seccion sin impacto.
-
-```bash
-# Verificar si GitHub Code Quality esta habilitado para este repo
-gh api repos/{owner}/{repo}/code-scanning/suites 2>/dev/null | jq '.actions[].name' | grep -q 'code-quality' && \
-  GITHUB_CODE_QUALITY_AVAILABLE=true || GITHUB_CODE_QUALITY_AVAILABLE=false
-
-if [ "$GITHUB_CODE_QUALITY_AVAILABLE" = true ]; then
-  # Ejecutar analisis de calidad de codigo sobre el diff
-  gh api repos/{owner}/{repo}/commits/HEAD/check-runs --jq '.check_runs[] | select(.name | contains("Code Quality")) | .status' 2>/dev/null | grep -q 'completed' && \
-    echo "[R0] GitHub Code Quality: analisis disponible — revisar findings"
-fi
-```
-
-**Gate opcional**: Si Code Quality devuelve findings de severidad `blocker` o `error` → reportar como HIGH. Findings `warning` o `suggestion` → reportar como MEDIUM/LOW. A diferencia de Semgrep (que es local), Code Quality corre en infraestructura de GitHub y puede detectar patrones que el scanner local no captura (ej. mantenibilidad a nivel de organizacion).
-
-**Quality gates de Code Quality**: permite definir thresholds de cobertura via rulesets. Si el repo tiene quality gates configurados, verificar que el diff no los viola. [fuente: https://docs.github.com/code-security/concepts/about-code-quality]
-
-**Code coverage from Cobertura XML**: si el repo tiene test reports en formato Cobertura XML, Code Quality los renderiza directamente en PRs como metrics de coverage. Verificar que el diff no reduce el coverage por debajo del threshold configurado.
-
-### Paso 0.3c: Code scanning autofix + AI security detections (opcional — si disponible)
-
-**Agentic Autofix** (public preview, 2026-07-10): AI agents auto-fix code scanning alerts. Asigna alerts a Copilot → explora archivos relevantes, genera fix, re-run CodeQL para validar, abre draft PR. Funciona para alerts de CodeQL y third-party scanning tools. Requiere Code Security/Advanced Security + Copilot license con cloud agent. [fuente: https://github.blog/changelog/2026-07-10-agentic-autofix-for-code-scanning-alerts-in-public-preview/]
-
-**AI Security Detections on PRs** (public preview, 2026-07-14): Detecciones de seguridad con IA para lenguajes fuera del soporte nativo de CodeQL. Findings aparecen en PRs etiquetados con `AI`. Son informativos y NO bloquean merges. [fuente: https://github.blog/changelog/2026-07-14-code-scanning-shows-ai-security-detections-on-pull-requests/]
-
-**Salteo seguro**: Si no se tiene GitHub Code Security/Advanced Security + Copilot license con cloud agent, saltar sin impacto.
-
-```bash
-# Verificar si hay alerts de code scanning pendientes
-gh api repos/{owner}/{repo}/code-scanning/alerts --jq '.[] | select(.state=="open") | .number' 2>/dev/null | \
-  read -r ALERTS_COUNT && echo "[R0] Code scanning alerts abiertos: $ALERTS_COUNT" || echo "[R0] No code scanning alerts abiertos"
-
-# Verificar AI security detections en PRs abiertos
-gh api repos/{owner}/{repo}/pulls --jq '.[] | .number' 2>/dev/null | while read -r PR_NUM; do
-  gh api repos/{owner}/{repo}/pulls/$PR_NUM/comments --jq '.[] | select(.body | contains("[AI Security]")) | .body' 2>/dev/null | \
-    head -1 | grep -q 'AI Security' && echo "[R0] AI security detection en PR #$PR_NUM"
-done
-```
-
-**Gate opcional**:
-- Si hay alerts de code scanning abiertos → reportar como HIGH (vulnerabilidad pre-existente que no se resuelve en este review pero debe registrarse).
-- Si se detectan AI security detections en PRs del diff → reportar como MEDIUM (posible vulnerabilidad en lenguaje no cubierto por CodeQL).
-- Si se tienen permisos: asignar alerts a Copilot con `gh api repos/{owner}/{repo}/code-scanning/alerts/{alert_number} -X PATCH -d '{"assignees":["copilot-swe-agent[bot]"]}'` para autofix automatizado. [fuente: https://docs.github.com/enterprise-cloud@latest/rest/code-scanning/code-scanning?apiVersion=2026-03-10#update-a-code-scanning-alert]
+- **0.3b GitHub Code Quality** (GA 2026-07, producto de pago): si está habilitado, revisar findings del PR (`blocker|error` → HIGH; `warning|suggestion` → MEDIUM/LOW) y thresholds de cobertura; detección: `gh api repos/{owner}/{repo}/code-scanning/suites`.
+- **0.3c Code scanning autofix + AI security detections** (preview; requiere Advanced Security + Copilot): alerts abiertos → reportar HIGH; AI detections en PRs → MEDIUM; autofix opcional asignando el alert a Copilot.
+- **0.9 gh CLI ≥ 2.97.0** (incluye 4 fixes de seguridad): verificar con `gh version`; menor → WARN fuerte, no bloquea (las herramientas de review son locales).
+- **0.10 Copilot Agent Skills**: si `.github/copilot-agent-skills.yaml` existe, sus findings son informativos y complementan el review local.
+- **0.11 Copilot effort levels** (Lite/Balanced; Low/Medium deprecated): si el repo usa Copilot review → MODERATE `Lite`, SUBSTANTIAL `Balanced`.
 
 ### Paso 0.4: Diff baseline para rondas incrementales
 
@@ -404,7 +345,6 @@ Usar los comandos del grafo estructural para enriquecer la clasificación y el c
 **Orden ponytail (tgrep primero)**: para reconnaisance textual del diff (¿dónde aparece este símbolo?, ¿qué archivos lo mencionan?) usar `tgrep` primero — skill `tgrep-exploration`, índice pre-construido, ~0.02s. El grafo entra SOLO para lo que el texto no responde con certeza: impacto real, flujos críticos, acoplamiento, dead code. Si tgrep falla → `rg` para texto (el grafo nunca sustituye búsqueda textual: responde otra pregunta y es más caro).
 
 ```
-<!-- shared-graph-instructions: enforce-skills (Paso 7.1, 2.7, 10) — misma bloques duplicados conscientes, ver enforce-skills SKILL.md -->
 code-review-graph detect-changes --brief                 # risk scores por archivo del diff
 code-review-graph flows                                  # flujos de ejecución que toca el diff
 code-review-graph impact --depth 1                       # blast radius cuantificado
@@ -420,53 +360,6 @@ Si el diff toca un flujo crítico (resolución de duelo, depósito) → RECLASIF
 Si CRITICAL/HIGH sin resolver tras Paso 0.1-0.3 → **NO avanzar a R1**. Escalar al usuario.
 
 **Reclasificación por grafo**: si el risk score del grafo indica alta criticidad, o si los flujos críticos afectados son >3, reclasificar SUBSTANTIAL aunque el conteo de archivos diga MODERATE. Registrar en `review/{branch}/{sha7}/R0/graph-risk`.
-
-### Paso 0.9: gh CLI version check
-
-`gh` CLI v2.97.0 (2026-07) incluye 4 fixes de seguridad CRÍTICOS. Usar una versión anterior puede producir comportamientos inseguros en las consultas de PR/commit que hace este review. [fuente: https://github.com/cli/cli/releases/tag/v2.97.0]
-
-**Gate mecánico**:
-```bash
-gh version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 | \
-  read -r GH_VER && echo "[R0] gh CLI version: $GH_VER"
-# Si la version es < 2.97.0 → WARN fuerte, pero NO bloquear (las herramientas de review son locales)
-```
-
-### Paso 0.10: Copilot Agent Skills (complemento de seguridad GGA)
-
-Copilot Code Review: Agent Skills está **GA** (2026-07-29). Las reglas GGA (security, naming, patterns de CryptoDuels) pueden codificarse como agente skills de Copilot que hacen auto-review de PRs sin intervención humana. [fuente: https://github.blog/changelog/2026-07-29-copilot-code-review-agent-skips-and-mcp-now-generally-available/]
-
-**Integración con enterprise-review**: si el repo tiene Copilot Agent Skills configuradas, ejecutarlas como capa de seguridad complementaria ANTES de R1. Los findings de Copilot Agent Skills son informativos (NO bloquean), pero pueden descubrir patrones que el review local no ve:
-
-```bash
-# Verificar si hay agent skills de Copilot configuradas
-cat .github/copilot-agent-skills.yaml 2>/dev/null && \
-  echo "[R0] Copilot Agent Skills detectadas — auto-review complementario disponible" || \
-  echo "[R0] INFO: Copilot Agent Skills no configuradas — capa de seguridad extra no disponible"
-```
-
-**Recomendacion**: para repos que mover USDC real, configurar las reglas GGA como agent skills de Copilot reduce la superficie de errores humanos en cada review. Las skills se activan automáticamente al abrir un PR.
-
-### Paso 0.11: Copilot effort levels (Code Review)
-
-**Copilot effort levels GA** (2026-08-07): Los niveles **Lite** y **Balanced** reemplazan a Low y Medium definitivamente.
-
-- **Lite**: feedback rápido para cambios triviales (docs, typos, config).
-- **Balanced**: análisis profundo con modelo de mayor razonamiento para lógica compleja, código sensible a seguridad o cambios cross-service.
-- **Org-wide defaults**: enterprise admins pueden definir un esfuerzo default que todos los repos heredan.
-- Copilot code review ya no se autopopula como reviewer cuando Code Quality se habilita (cambio 2026-08-07) [fuente: https://github.blog/changelog/2026-08-07-github-code-quality-no-longer-adds-copilot-as-a-reviewer/].
-
-**Integración con enterprise-review**: para el review automático de Copilot en PRs de CryptoDuels:
-
-- **MODERATE** → `Lite` (el review local gentle-ai + code-review inline ya cubre las dimensiones críticas).
-- **SUBSTANTIAL** → `Balanced` (el código que mueve USDC necesita análisis profundo).
-- Nunca pasar `Low`/`Medium` (deprecated) a Copilot.
-
-```bash
-# Verificar effort level del default de org (si accesible)
-gh api orgs/{owner}/copilot/code-review/settings 2>/dev/null | jq '.default_effort'
-# Opciones: "Lite", "Balanced", o null (sin default configurado)
-```
 
 ---
 
@@ -499,25 +392,23 @@ Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0
    ```
    Rutea SOLO desde el `next_transition` devuelto. No hardcodees pasos.
 
-2. Si `execute` con `operation = "review.start"`: iniciar review ejecutando el START invocation **verbatim** que el STATUS devolvió. **Para revisar un PR** (evita el error de "live edits"), el flujo nativo debe congelar un candidato estable: usa el selector que `next_transition` devuelva. Si el workspace tiene cambios sin commit que el CLI rechaza, commitearlos o usar `--base-ref origin/main --committed-only`.
+2. Si `execute` con `operation = "review.start"`: iniciar review ejecutando el START invocation **verbatim** que el STATUS devolvió (re-entrada exacta — no reconstruir el comando desde prosa ni memoria transcrita). **Para revisar un PR**, congelar un candidato estable con base committed-only:
    ```bash
    # Paso 1 (obligatorio): el base-ref se pasa al STATUS — es quien deriva el snapshot committed-only
    gentle-ai review status --cwd <repo-root> --contract gentle-ai.review-integration/v2 --agent <runtime> --projection workspace --base-ref origin/main --committed-only --next-transition
    # Paso 2: ejecutar VERBATIM el review.start que ese STATUS devuelva (incluye --target, --projection y --consent=relay cuando aplique)
    ```
-   Armar el START a mano (sin pasar antes por el STATUS con el base-ref) produce `invalid_request` (falta `--target`/`--projection`) o `stale_target_identity` (target derivado sin el scope del base-ref) — verificado empíricamente en rc.1. El argumento `--consent=relay` aparece solo cuando el STATUS lo emite (consentimiento requerido en medium/high risk) — ejecutarlo tal cual llega, ni añadirlo ni quitarlo. Si el CLI devuelve un envelope de consentimiento (medium/high risk): presentarlo al director como Lossless Blocking Prompt (traducido al español, sin resumir). `granted` = proceed; `declined` = ejecutar la invocation de decline del envelope, scoped a este candidato. En v2.5.0 el STATUS devuelve la operación de re-entrada exacta (`next_transition` con comando y argumentos tokens) lista para ejecutar verbatim — no reconstruir el comando desde prosa ni memoria transcrita.
+   Armar el START a mano (sin pasar antes por el STATUS con el base-ref) produce `invalid_request` (falta `--target`/`--projection`) o `stale_target_identity` (target derivado sin el scope del base-ref). Si el CLI devuelve un envelope de consentimiento (medium/high risk) → aplicar **P2.1 (Consent relay)** tal cual.
 
 3. **`review status`** → si `kind: collect`: ejecutar `capture-result` con los lens agents del collect input (`repository_context`, `expected-revision`, `lineage`, `target`, `lens`, `order`).
 
-   Para CADA lens: lanzar reviewer via el mecanismo de sub-agentes del runtime con prefix `GENTLE_AI_REVIEW_BINDING ` + JSON de una línea con `{lineage, target, lens, order, revision, repository_context, subject_hash}`. En Pi, el relay de gentle-pi (tools `gentle_review`/`gentle_review_capture`) es el único dueño del binding: intercepta el resultado, extrae `repository_context` y valida contra los árboles Git inmutables (base_tree, candidate_tree) — nunca reconstruirlo ni editarlo a mano. Sin este prefix exacto, NO se obtiene binding. El resultado JSON se persiste a fichero y se admite con `gentle-ai review capture-result --input <fichero>` (schema `gentle-ai.review-result-artifact/v2`; el subject_hash es PER-SLOT — cada lens lleva el suyo).
+   Para CADA lens: lanzar reviewer via el mecanismo de sub-agentes del runtime con prefix `GENTLE_AI_REVIEW_BINDING ` + JSON de una línea con `{lineage, target, lens, order, revision, repository_context, subject_hash}`. En Pi, el relay de gentle-shell (tools `gentle_review`/`gentle_review_capture`) es el único dueño del binding: intercepta el resultado, extrae `repository_context` y valida contra los árboles Git inmutables (base_tree, candidate_tree) — nunca reconstruirlo ni editarlo a mano. Sin este prefix exacto, NO se obtiene binding. El resultado JSON se persiste a fichero y se admite con `gentle-ai review capture-result --input <fichero>` (schema `gentle-ai.review-result-artifact/v2`; el subject_hash es PER-SLOT — cada lens lleva el suyo).
 
 4. Repetir `status` hasta que el CLI indique captura completa. Si asignó 1 lens → solo 1 collect.
 5. **Suplemento 4R**: si el CLI asignó < 4 lenses, suplementar con `skill("code-review")` inline sobre el mismo candidato (D1-D4). findings del suplemento se fusionan con los del native facade.
 6. Findings = resultados de `capture-result` + suplemento 4R. Sintetizar por lens.
 
 **Fallo del native facade** (binding error, lineage corrupto, consent denegado, timeout): capturar error exacto del CLI y reportar al director. **Fallback**: `code-review` inline (4D D1-D4) para cualquier complejidad. Ver sección "Motor de review".
-
-> **Tasa medida en UN host de Pi, una sesión, un día (2026-09-16)**: 5 fallos de 5 en candidatos `high`/4R, 4 aciertos de 4 en `medium`/1 lens. **No es una propiedad del transporte 4R** — es lo observado aquí; 4R sí se completó en otros hosts y sesiones. Firma constante: `pi-empty-output`, ~65-70 s, `exit_code: 0`, `timed_out: false`, `prepared_reviewers: 0`, `host_relay.reviewers: []`. Los revisores **nunca se preparan** — el fallo está en el lanzamiento del relay, antes de que corra ningún modelo. Para un candidato `high` en este host, ir **directo al fallback 4D**: reintentar no ha cambiado el resultado ninguna vez, y cada intento cuesta ~70 s más un linaje que hay que abandonar. Es un recuento, no un diagnóstico: **no** está probado que la causa sea el 4R (grupos 4R sí se completaron en hosts/sesiones previos).
 
 **Nota**: el native facade pregunta al director solo si el CLI determina risk medium/high. Para MODERATE trivial (1-2 archivos), risk puede ser low → no pregunta. Para MODERATE que toca lógica sensible o SUBSTANTIAL, el consent es esperado. Correcto: deja que el CLI evalúe riesgo real.
 
@@ -545,8 +436,8 @@ Si un finding cuestiona idiomático de API, validar con grep_app en GitHub. Marc
 2. Match contra índice `AGENTS.md`.
 3. Leer skills Core. Conflict precedent en `.pi/conflict-precedents.md` si 2+ skills concurren.
 4. **Transversales obligatorias**: cargar `clean-code` y `ponytail` como skills transversales SIEMPRE (igual que enforce-skills Paso 2C). El senior gate (Paso 3.3) ya captura el espíritu, pero cargar las skills da acceso a las reglas concretas: anti-patrones de clean-code, criterios de sobre-ingenieria de ponytail. No delegar el review sin haberlas leído.
-5. SDD check: `engram search("sdd/{change-name}/spec")` → si existe, cross-ref implementación vs specs.
-6. **Evidence-driven cross-ref (enforce-skills P11.5)**: si existe evidence checklist en Engram (`odd/{feature-name}/tasks`, o `sdd/{change-name}/evidence` en la lane SDD), para cada fila: requisito con test declarado que NO existe en el diff → finding MEDIUM mínimo (HIGH si módulo financiero: wallet/duels/pagos); Status FAIL/FIXED sin fix correspondiente en el diff → finding HIGH; checklist ausente → skip (P11.5 no se ejecutó).
+5. SDD check: `mem_search("sdd/{change-name}/spec")` → si existe, cross-ref implementación vs specs.
+6. **Evidence-driven cross-ref (enforce-skills P11 evidence check)**: si existe evidence checklist en Engram (`odd/{feature-name}/tasks`, o `sdd/{change-name}/evidence` en la lane SDD), para cada fila: requisito con test declarado que NO existe en el diff → finding MEDIUM mínimo (HIGH si módulo financiero: wallet/duels/pagos); Status FAIL/FIXED sin fix correspondiente en el diff → finding HIGH; checklist ausente → skip (el evidence check de P11 no se ejecutó).
 7. **Domain model check**: si existe `CONTEXT.md` (o `CONTEXT-MAP.md`), verificar consistencia: naming drift → MEDIUM, glossary gap → MEDIUM. ¿Decision arquitectural sin ADR (hard-to-reverse + surprising + real trade-off)? → MEDIUM. Si no existe CONTEXT.md → skip.
 
 ### Paso 1.3: Clasificar hallazgos + filtro senior ligero
@@ -771,7 +662,7 @@ Generar con skill `sprint-journal`: decisiones, hallazgos por severidad, scope d
 
 ### F.1: Verificación post-review
 
-Antes de ship: verificar quality gates y diff final en verde (tests, type-check, lint). `gentle-ai review validate --gate <g>` puede ejecutarse como verificacion informativa opcional (v2.5.0: solo sintaxis y politica, NUNCA es aprobación ni lee authority). Sin native facade → `delivery: manual` (política ordinaria del repo gobierna delivery).
+Antes de ship: verificar quality gates y diff final en verde (tests, type-check, lint). `gentle-ai review validate --gate <g>` es verificación informativa opcional: solo sintaxis y política — **nunca** aprobación ni lectura de authority. Sin native facade → `delivery: manual` (política ordinaria del repo gobierna delivery).
 
 ### F.2: Decisión interactiva post-review
 
@@ -791,58 +682,10 @@ Antes de ship: verificar quality gates y diff final en verde (tests, type-check,
 
 **Soft Gate**: confirmación humana obligatoria para ship (salvo `--auto-ship` registrado en Engram con justificación).
 
-## gentle-ai v2.4.0 — Notas de cambio (2026-08-18)
-
-- **RDD opt-in**: `gentle-ai review mode status` → `disabled/unmanaged` ya NO es bloqueo por defecto. RDD se activa explícitamente con `gentle-ai review mode enable`. Ver Pre-requisito 8, P2.1, F.1, F.2 y Reglas duras para logica de decision.
-- **--bare removido**: el transport del reviewer Claude perde el flag `--bare` (commit f6dc2b2). No usar en ninguna invocacion.
-- **Background subagents**: `--opencode-background-subagents=on` al instalar — subagents de review corren en fondo sin bloquear el thread principal.
-- **Clone-scoped reset**: `gentle-ai review store reset --scope clone` — limpia review store del clone sin afectar repos globales.
-- **Non-blocking findings**: con receipt ya aprobados, nuevos findings son informativos (no bloquean deploy).
-- **Correction killswitch**: PR #3402 — advisory de scope para correcciones.
-- **Windows execution**: verificado (primer release con superficie real de ejecucion en win32).
-- **Provider contract bundle v1.0.0**.
-- **SDD verify through native settlement**.
-
-## gentle-ai v2.5.0-rc.1 — Notas de cambio (2026-08-27)
-
-- **`review finalize` retirado**: el review se cierra y quema la lineage en el evento causal final (la última `capture-result` admitida). Ya no existe `review finalize --captured-results/--captured-evidence`.
-- **Receipts retirados**: no hay receipt, no hay "allow" como precondicion de merge. Delivery = política ordinaria del repo.
-- **`review validate --gate` informativo-only**: solo verificacion sintaxis y politica. NUNCA es aprobación ni lee authority.
-- **Envelope consent/v3**: `gentle-ai.review-integration.consent/v3` reemplaza a v2.
-- **Nuevos subcomandos**: `store-reset`, `inspect-authority`, `inspect-candidate`, `dispose-result`, `reopen-results`, `capabilities`, `opencode-transport`, `preserve-result`, `repair --preflight`, `mode <enable|disable|status> [--scope global|clone]`.
-- **SDD Research lane**: opcional tras `sdd-explore` (v2 via `/sdd-research`).
-
 ## Reglas duras
 
 - **Adaptive loop**: salir por `exit_condition`, no por número de rondas. Máx 5 rondas (tope duro, escalación si alcanza).
-- **Filtro senior continuo**: aplicarse desde R0. R3 = cierre formal (9 preguntas). Findings entran en ronda del descubrimiento.
-- **NO diferir pre-existing**: resolver en ronda actual. Excepción: ASK + Engram `tech-debt/{módulo}/{slug}`.
-- **Context7 prioritario, web complementaria**: [CT] cuando la decisión viene de doc oficial.
 - **Un commit por ronda** (audit trail). **Root cause siempre**: parche → rollback. **Max 2 intentos** de fix por finding → 3º intento = revert al estado GREEN + ASK-HIGH.
 - **Modo autónomo por defecto**: solo ASK-CRITICAL/HIGH bloquean. Flag `--interactive` → modo legacy (bloqueo en cada categoría).
-- **Topic key con SHA** `review/{branch}/{sha7}/...`. **Stacked PRs** (2026-07-30): revisar cada capa de más antiguo a más nuevo. [fuente: https://github.blog/changelog/2026-07-30-stacked-pull-requests-generally-available/]
-- **Motor**: gentle-ai native (CLI asigna 0/1/4 lenses) + suplemento code-review inline. 4R sub-agents SOLO via binding nativo (`GENTLE_AI_REVIEW_BINDING`). Fallback: code-review inline. Paths críticos → judgment-day. Sin `--bare` (removido en v2.4.0).
-- **gentle-ai validate --gate**: `gentle-ai review validate --gate <g> --cwd .` puede ejecutarse como verificacion informativa solo (v2.5.0: sintaxis y politica, NUNCA lectura de authority). Delivery sigue política ordinaria del repo.
-
-## gentle-ai v2.5.0-rc.3 — Notas de cambio (2026-08-30)
-
-- **Re-entrada exacta (fix rc.2):** el STATUS devuelve el comando EXACTO de re-entrada (`next_transition` con tokens) listo para ejecutar verbatim. rc.2 daba prosa que el propio sistema rechazaba — rc.3 lo arregla de raíz. Verificado: `review status` rc.3 emite `next_transition.collect` con `capture_operation` y argumentos exactos.
-- **Rechazos de validator:** si el validador rechaza una corrección, el intento se CIERRA completo y la evidencia del rechazo queda persistida (antes podía quedar a medio abrir y sin registro).
-- **Sin Git:** modo global funciona (y se declara honesto) fuera de repos git; workspace sin versionar recibe Git local preparado antes de la primera revisión.
-- **Windows first-class:** los 19 tests que fallaban en Windows están arreglados; la suite completa corre ahí.
-- **Comandos:** `capabilities` ya NO existe en rc.3 (delta vs rc.1); `upgrade` existe pero no acepta `--help`. `sdd-attempt acquire|settle` siguen en COMMANDS; `status|begin|finish|reset|repair` quedaron como superficies de compatibilidad/diagnóstico.
-- **No verificado en calle:** re-entrada en Pi/Codex (no aplica a OpenCode); builds publicados de gentle-pi aún no entienden el formato nuevo.
-
-## gentle-ai v2.5.0 estable — Notas de cambio (2026-09-01)
-
-- **Contrato estable consolidado** (212 commits desde 2.4.0, 3 candidatas): el ciclo de revisión de rc.3 es ahora contrato estable (ver detalles en RDD estable abajo).
-- **Delta verificado vs rc.3 (2026-09-02)**: `review capabilities` fue restaurado en v2.5.0 estable (en rc.3 no existía). Envelope `gentle-ai.review-integration.capabilities/v1.5` sobre el contrato `v1` — superficie de compatibilidad; el lifecycle `v2` se opera via `review status --next-transition`. Detector de disponibilidad en este skill usa `status`.
-- **RDD estable**: congelar candidato una vez, revisar esos bytes congelados, máximo una corrección, cierre en el último evento causal. Sin FINALIZE, sin receipt compacto, sin delivery gate posterior. Opt-in: nada revisa hasta activarlo.
-- **Registro único**: un registro por repo y lineage es dueño de todo el ciclo.
-- **Re-entrada exacta**: el review devuelve el comando exacto para volver a entrar; el orquestador corre lo que el proveedor devolvió, nunca reconstruye desde texto.
-- **Acknowledge antes de quemar**: la captura final devuelve token; solo esa invocación exacta cierra el lineage. Si el host no recibió la respuesta, el review no desaparece en silencio.
-- **SDD Research**: lane opcional de evidencia externa auditable (preguntas, fuentes, afirmaciones mapeadas, contradicciones); si se selecciona, el proposal no avanza hasta evidencia completa + decisiones confirmadas.
-- **Cross-runtime**: Claude Code, Codex, OpenCode y Pi comparten el mismo contrato. Funciona fuera de Git con bootstrap local. Suite completa verde en Windows.
-- **Temas visuales**: Gentleman y Gentleman-Cute para Claude Code y OpenCode.
-
-
+- **Topic key con SHA** `review/{branch}/{sha7}/...`.
+- **Stacked PRs**: revisar cada capa de más antiguo a más nuevo.
