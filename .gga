@@ -5,7 +5,7 @@
 # Options: claude, gemini, codex, opencode, cursor[:model], kilo[:model], kiro,
 #          pi[:model], ollama:<model>, lmstudio[:model], github:<model>, minimax[:model]
 # Examples:
-#   PROVIDER="pi:nan/qwen3.6"
+#   PROVIDER="pi:nan/qwen3.8-flash"
 #   PROVIDER="pi"
 #   PROVIDER="claude"
 #   PROVIDER="gemini"
@@ -23,10 +23,10 @@
 # The pinned model must be one the provider actually declares in
 # ~/.pi/agent/models.json: an id Pi does not recognise is forwarded as a custom
 # id and prints a warning on every review, and an id the account cannot reach
-# fails with a 401. Six of the vendor's seven NaN models are declared there;
-# `glm5.3` is deliberately absent because it is premium-only and this account has
-# no access to it.
-PROVIDER="pi:nan/qwen3.6"
+# The vendor's declared NaN models are six: deepseek-v4-flash, glm5.3-flash,
+# qwen3.8-flash, mimo-v2.5, gemma4, qwen3.6; the premium non-flash `glm5.3` is
+# not declared there.
+PROVIDER="pi:nan/qwen3.8-flash"
 
 # File patterns to include in review (comma-separated)
 # Default: * (all files)

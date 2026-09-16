@@ -110,7 +110,7 @@ fi
 # ======== GGA START ========
 # Gentleman Guardian Angel — AI code review of the staged diff, executed through
 # the provider CLI named in `.gga` (PROVIDER="<cli>[:model]", today
-# "pi:nan/qwen3.6"). A missing third-party CLI must never freeze the repository,
+# "pi:nan/qwen3.8-flash"). A missing third-party CLI must never freeze the repository,
 # so GGA runs only when its provider CLI is actually installed; otherwise it
 # skips with an actionable warning. (OpenCode was removed from this toolchain on
 # 2026-09-09, which is why this check exists at all.)
@@ -118,6 +118,11 @@ GGA_PROVIDER_CLI=""
 if [ -f .gga ]; then
   GGA_PROVIDER_CLI=$(sed -n 's/^PROVIDER="\{0,1\}\([a-z][a-z0-9]*\).*/\1/p' .gga | head -n 1)
 fi
+GGA_RULES_FILE=""
+if [ -f .gga ]; then
+  GGA_RULES_FILE=$(sed -n 's/^RULES_FILE="\{0,1\}\([^"]*\)"\{0,1\}/\1/p' .gga | head -n 1)
+fi
+GGA_RULES_FILE="${GGA_RULES_FILE:-GGA-rules.md}"
 if ! command -v gga >/dev/null 2>&1; then
   echo "GGA not installed — skipping AI review." >&2
 elif [ -z "$GGA_PROVIDER_CLI" ]; then
@@ -125,7 +130,11 @@ elif [ -z "$GGA_PROVIDER_CLI" ]; then
 elif ! command -v "$GGA_PROVIDER_CLI" >/dev/null 2>&1; then
   echo "GGA skipped: provider CLI '$GGA_PROVIDER_CLI' (.gga -> PROVIDER) is not installed." >&2
   echo "  Point .gga at an available provider (pi, codex, gemini) or review through the gentle-ai pipeline." >&2
-elif ! gga run; then
+elif [ ! -f "$GGA_RULES_FILE" ]; then
+  echo "GGA skipped: RULES_FILE '$GGA_RULES_FILE' not found (upstream gga#133 would otherwise block every commit)." >&2
+# core.quotepath=false via env (survives fresh clones): git's default escaping makes
+# non-ASCII staged filenames invisible to gga's suffix matcher.
+elif ! GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotepath GIT_CONFIG_VALUE_0=false gga run; then
   echo "GGA review blocked the commit. Fix findings before committing."
   exit 1
 fi
