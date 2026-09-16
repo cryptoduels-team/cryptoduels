@@ -15,7 +15,7 @@ auto_invoke:
 
 ## Contexto del Proyecto (CryptoDuels)
 
-Sistema BDD con Cucumber 13.2.x (latest 13.2.1) + `tsx` loader + TypeScript ~6.0.3, runnable con `pnpm test:bdd`. Living BDD source of truth is `specs/features/` + `specs/step-definitions/` (401+ implemented scenarios across auth, matchmaking, duels, events, WS).
+Sistema BDD con Cucumber 13.2.x (latest 13.2.1) + `tsx` loader + TypeScript ~6.0.3, runnable con `pnpm test:bdd`. Living BDD source of truth is `specs/features/` + `specs/step-definitions/` (352 implemented scenarios (verificado 2026-09-16) across auth, matchmaking, duels, events, WS).
 
 ### Notas de Cucumber 13.x (breaking changes y novedades)
 
