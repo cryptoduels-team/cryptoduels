@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diagramas de flujo — CryptoDuels</title>
+<style>
+:root{
+  --bg:#f8f9fb;--fg:#1a1a2e;--muted:#6b7280;--accent:#5b21b6;--accent-light:#7c3aed;
+  --accent-bg:#ede9fe;--border:#e5e7eb;--card:#fff;--mono:"SF Mono","Cascadia Code",Consolas,monospace;
+  --sans:"Inter",system-ui,-apple-system,BlinkMacSystemFont,sans-serif;
+  --ok:#059669;--warn:#d97706;--err:#dc2626;--radius:8px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--fg);line-height:1.6;max-width:960px;margin:0 auto;padding:2rem 1.5rem;font-size:15px}
+a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}
+header{border-bottom:2px solid var(--accent);padding-bottom:1rem;margin-bottom:2rem}
+.breadcrumb{font-size:.82rem;color:var(--muted);margin-bottom:.5rem}
+h1{font-size:1.65rem;font-weight:700;color:var(--accent);letter-spacing:-.02em}
+h2{font-size:1.15rem;font-weight:600;margin:1.5rem 0 .75rem}
+p{margin-bottom:1rem}
+.card-grid{display:grid;grid-template-columns:1fr;gap:.75rem}
+@media(min-width:640px){.card-grid{grid-template-columns:1fr 1fr}}
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1rem 1.25rem;display:flex;gap:.75rem;align-items:flex-start;transition:border-color .15s,box-shadow .15s}
+.card:hover{border-color:var(--accent-light);box-shadow:0 2px 8px rgba(91,33,182,.08)}
+.card-num{background:var(--accent);color:#fff;font-size:.75rem;font-weight:700;min-width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.card-title{font-weight:600;font-size:.95rem}
+.card-desc{font-size:.82rem;color:var(--muted);margin-top:.15rem}
+.note{background:#fffbeb;border:1px solid #fde68a;border-radius:var(--radius);padding:.75rem 1rem;font-size:.85rem;color:#92400e;margin:1rem 0}
+footer{border-top:1px solid var(--border);padding-top:1rem;margin-top:2rem;font-size:.82rem;color:var(--muted)}
+.footer-nav{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem}
+.footer-nav a{padding:.2rem .5rem;background:var(--accent-bg);border-radius:4px;color:var(--accent);font-size:.78rem}
+.footer-nav a:hover{text-decoration:none}
+.unverified{background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:1px 5px;font-size:.72rem;color:#92400e;font-weight:600;vertical-align:middle}
+table{width:100%;border-collapse:collapse;margin:.75rem 0;font-size:.85rem}
+th,td{border:1px solid var(--border);padding:.45rem .65rem;text-align:left}
+th{background:#f3f4f6;font-weight:600;font-size:.8rem}
+code,.mono{font-family:var(--mono);font-size:.82rem;background:#f3f4f6;padding:1px 5px;border-radius:3px}
+.sandbox .diagram{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1.25rem;margin:.75rem 0}
+.sandbox .diagram-title{font-weight:700;font-size:.9rem;color:var(--accent);margin-bottom:.75rem}
+.sandbox .actor{display:inline-block;padding:.25rem .6rem;border-radius:4px;font-weight:600;font-size:.78rem;margin:.2rem;font-family:var(--mono)}
+.actor-player{background:#dbeafe;color:#1d4ed8}
+.actor-web{background:#dcfce7;color:#15803d}
+.actor-worker{background:#fef3c7;color:#b45309}
+.actor-chain{background:#ede9fe;color:#6d28d9}
+.actor-redis{background:#ffedd5;color:#c2410c}
+.actor-vrf{background:#fce7f3;color:#be185d}
+.sandbox .box{display:inline-block;background:var(--card);border:1.5px solid var(--border);border-radius:6px;padding:.35rem .7rem;font-family:var(--mono);font-size:.78rem;margin:.2rem .15rem;text-align:center;vertical-align:top;line-height:1.4;white-space:nowrap}
+.sandbox .step{position:relative;padding-left:2.2rem}
+.sandbox .step-num{position:absolute;left:0;top:.05rem;width:1.4rem;height:1.4rem;border-radius:50%;background:var(--accent);color:#fff;font-size:.7rem;font-weight:700;display:flex;align-items:center;justify-content:center}
+.sandbox .step-label{font-weight:600;font-size:.9rem}
+.sandbox .step-detail{font-size:.82rem;color:var(--muted)}
+.arrow-down{text-align:center;font-size:1.3rem;color:var(--muted);padding:.3rem 0;line-height:1}
+.arrow-right{display:inline-block;margin:0 .3rem;color:var(--accent-light)}
+.flow-row{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:.4rem 0}
+.badge{font-size:.7rem;font-weight:600;padding:2px 6px;border-radius:4px;display:inline-block}
+.badge-ok{background:#d1fae5;color:#065f46}
+.badge-warn{background:#fef3c7;color:#92400e}
+.badge-err{background:#fee2e2;color:#991b1b}
+</style>
+</head>
+<body>
+<header>
+  <p class="breadcrumb">CryptoDuels · <a href="README.html">Diagramas de flujo</a></p>
+  <h1>Diagramas de flujo — CryptoDuels</h1>
+</header>
+<p>Diagramas de arquitectura, flujos de dinero, ciclo de duelo, matchmaking, autenticación, protocolo WebSocket, resolución de juegos, operaciones y despliegue. Cada página es <strong>autocontenida</strong> (HTML+CSS+SVG inline): no requiere CDN ni conexión a internet.</p>
+<div class="card-grid">
+  <a class="card" href="01-system-architecture.html">
+    <span class="card-num">1</span>
+    <div><div class="card-title">Arquitectura del sistema</div><div class="card-desc">Capas (Next.js, Worker, Contratos, Redis/VRF) y actores principales.</div></div>
+  </a>
+  <a class="card" href="02-money-flow.html">
+    <span class="card-num">2</span>
+    <div><div class="card-title">Flujo de dinero (USDC)</div><div class="card-desc">Depositar, crear duelo, escrow, payout y distribución de fees (20/20/60).</div></div>
+  </a>
+  <a class="card" href="03-duel-lifecycle.html">
+    <span class="card-num">3</span>
+    <div><div class="card-title">Ciclo de vida del duelo</div><div class="card-desc">Desde lobby hasta resultado: colas, emparejamiento, VRF, payout, notificación.</div></div>
+  </a>
+  <a class="card" href="04-matchmaking.html">
+    <span class="card-num">4</span>
+    <div><div class="card-title">Motor de matchmaking</div><div class="card-desc">Colas Redis por tier y gameType, pairing atómico Lua, saga con compensación.</div></div>
+  </a>
+  <a class="card" href="05-auth.html">
+    <span class="card-num">5</span>
+    <div><div class="card-title">Autenticación SIWE</div><div class="card-desc">Conectar cartera, nonce, firma, verificación, sesión JWT, WebSocket auth.</div></div>
+  </a>
+  <a class="card" href="06-ws-protocol.html">
+    <span class="card-num">6</span>
+    <div><div class="card-title">Protocolo WebSocket</div><div class="card-desc">Ciclo de conexión, heartbeat, mensajes at-least-once, reconexión con backoff.</div></div>
+  </a>
+  <a class="card" href="07-game-resolution.html">
+    <span class="card-num">7</span>
+    <div><div class="card-title">Resolución de juegos</div><div class="card-desc">Lógica on-chain de VRF (CoinFlip, Dice, HigherLower) y skill games (Chess, Pong).</div></div>
+  </a>
+  <a class="card" href="08-operations.html">
+    <span class="card-num">8</span>
+    <div><div class="card-title">Operaciones (runbooks)</div><div class="card-desc">Nonce queue, gas EIP-1559, RBF, balance monitoring, VRF stuck, mass-cancel.</div></div>
+  </a>
+  <a class="card" href="09-deploy-ci.html">
+    <span class="card-num">9</span>
+    <div><div class="card-title">Despliegue y CI</div><div class="card-desc">Topología Vercel/Railway/contratos, workflows GitHub Actions reales.</div></div>
+  </a>
+</div>
+<footer>
+  <p>Documentación generada con fines de onboarding. Fuentes: <code>docs/</code> + constituciones.</p>
+  <div class="footer-nav">
+    <a href="README.html">Índice</a>
+    <a href="01-system-architecture.html">1 · Arquitectura</a>
+    <a href="02-money-flow.html">2 · Dinero</a>
+    <a href="03-duel-lifecycle.html">3 · Ciclo</a>
+    <a href="04-matchmaking.html">4 · Matchmaking</a>
+    <a href="05-auth.html">5 · Auth</a>
+    <a href="06-ws-protocol.html">6 · WebSocket</a>
+    <a href="07-game-resolution.html">7 · Resolución</a>
+    <a href="08-operations.html">8 · Operaciones</a>
+    <a href="09-deploy-ci.html">9 · Despliegue</a>
+  </div>
+</footer>
+</body>
+</html>

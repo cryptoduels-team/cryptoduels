@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>04 · Motor de matchmaking · Diagramas CryptoDuels</title>
+<style>:root{--bg:#f8f9fb;--fg:#1a1a2e;--muted:#6b7280;--accent:#5b21b6;--accent-light:#7c3aed;--accent-bg:#ede9fe;--border:#e5e7eb;--card:#fff;--mono:"SF Mono","Cascadia Code",Consolas,monospace;--sans:"Inter",system-ui,-apple-system,BlinkMacSystemFont,sans-serif;--ok:#059669;--warn:#d97706;--err:#dc2626;--radius:8px}*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}body{font-family:var(--sans);background:var(--bg);color:var(--fg);line-height:1.6;max-width:960px;margin:0 auto;padding:2rem 1.5rem;font-size:15px}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}header{border-bottom:2px solid var(--accent);padding-bottom:1rem;margin-bottom:2rem}.breadcrumb{font-size:.82rem;color:var(--muted);margin-bottom:.5rem}h1{font-size:1.65rem;font-weight:700;color:var(--accent);letter-spacing:-.02em}h2{font-size:1.15rem;font-weight:600;margin:1.25rem 0 .6rem}p{margin-bottom:.75rem}footer{border-top:1px solid var(--border);padding-top:1rem;margin-top:2rem;font-size:.82rem;color:var(--muted)}.footer-nav{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem}.footer-nav a{padding:.2rem .5rem;background:var(--accent-bg);border-radius:4px;color:var(--accent);font-size:.78rem}.footer-nav a:hover{text-decoration:none}code,.mono{font-family:var(--mono);font-size:.82rem;background:#f3f4f6;padding:1px 5px;border-radius:3px}
+.flow-step{display:flex;gap:.5rem;align-items:flex-start;margin:.5rem 0;font-size:.85rem;line-height:1.4}
+.flow-step .num{background:var(--accent);color:#fff;width:1.3rem;height:1.3rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0;margin-top:2px}
+.flow-step .text{flex:1}
+.diagram{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1rem 1.25rem;margin:.75rem 0}
+.diagram-title{font-weight:700;font-size:.9rem;color:var(--accent);margin-bottom:.5rem}
+.arrow-down{text-align:center;font-size:1.2rem;color:var(--accent-light);padding:.15rem 0}
+.note{background:#fffbeb;border:1px solid #fde68a;border-radius:var(--radius);padding:.65rem .9rem;font-size:.83rem;color:#92400e;margin:.6rem 0}
+table{width:100%;border-collapse:collapse;margin:.6rem 0;font-size:.82rem}
+th,td{border:1px solid var(--border);padding:.4rem .55rem;text-align:left}
+th{background:#f3f4f6;font-weight:600}
+.actor-label{font-size:.78rem;font-weight:600;padding:.15rem .45rem;border-radius:4px;font-family:var(--mono);display:inline-block;margin:.2rem 0}
+.actor-player{background:#dcfce7;color:#15803d}.actor-worker{background:#fef3c7;color:#b45309}
+.actor-chain{background:#ede9fe;color:#6d28d9}
+.bucket{background:#f3f4f6;border:1px solid var(--border);border-radius:6px;padding:.4rem .7rem;margin:.3rem;display:inline-block;font-family:var(--mono);font-size:.78rem}
+.bucket-vrf{border-color:#86efac}.bucket-skill{border-color:#60a5fa}
+.inv{border-left:3px solid var(--accent);padding-left:.6rem;margin:.6rem 0;font-size:.83rem}
+.inv strong{color:var(--accent)}
+.unverified{background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:1px 5px;font-size:.72rem;color:#92400e;font-weight:600;vertical-align:middle}
+</style>
+</head>
+<body>
+<header>
+  <p class="breadcrumb"><a href="README.html">Diagramas de flujo</a> · <a href="04-matchmaking.html">Matchmaking</a></p>
+  <h1>04 · Motor de matchmaking</h1>
+</header>
+<p>Colas Redis, pairing atómico con Lua, saga con compensación on-chain. VRF usa cola compartida; skill games usan colas separadas por gameType. Fuentes: <code>MATCHMAKING-CONSTITUTION.md</code>, <code>MATCHMAKING-WS-CONSTITUTION.md</code>.</p>
+
+<h2>Encolar + Emparejar</h2>
+<div class="diagram">
+  <div class="diagram-title">queue:join → Redis ZSET → Lua pair extraction → saga → createDuel on-chain</div>
+  <div class="flow-step"><span class="num">1</span><div class="text"><span class="actor-label actor-player">Player</span> Envía <code>queue:join</code> por WS (gameType + tier). Worker valida: balance suficiente, no está ya en cola, no en otro duelo activo (<code>inDuel</code> check)</div></div>
+  <div class="flow-step"><span class="num">2</span><div class="text"><span class="actor-label actor-worker">Worker</span> <code>ZADD queue:{gameType}:{tier} {joinedAt} {playerAddress}</code> — Sorted Set ordenado por timestamp (FIFO)</div></div>
+  <div class="flow-step"><span class="num">3</span><div class="text"><span class="actor-label actor-worker">Worker</span> Matchmaking loop: <code>ZPOPMIN</code> de la cola (atómico). Si hay 2+ jugadores → par extraído</div></div>
+  <div class="flow-step"><span class="num">4</span><div class="text"><span class="actor-label actor-worker">Worker</span> Ejecuta <code>CreateDuelSaga</code>: operador firma <code>createDuel(A, B, gameType, tier)</code></div></div>
+  <div class="flow-step"><span class="num">5</span><div class="text"><span class="actor-label actor-chain">Chain</span> Vault confirma <code>createDuel()</code> → emite <code>DuelCreated</code></div></div>
+  <div class="flow-step"><span class="num">6</span><div class="text"><span class="actor-label actor-worker">Worker</span> Processor capta <code>DuelCreated</code> → envía <code>match:found</code> a ambos jugadores por WS (<strong>solo tras confirmación on-chain</strong>, propiedad #7 del matchmaking)</div></div>
+</div>
+
+<h2>Cola: VRF vs Skill</h2>
+<p>Los VRF games (CoinFlip, Dice, HigherLower) comparten una cola única por tier — el jugador no elige juego, se asigna aleatoriamente al emparejarse. Los skill games usan colas separadas por gameType:</p>
+<div>
+  <span class="bucket bucket-vrf">VRF: queue:{tier} (compartida)</span>
+  <span class="bucket bucket-skill">Skill: queue:Chess:{tier}</span>
+  <span class="bucket bucket-skill">Skill: queue:Pong:{tier}</span>
+</div>
+
+<h2>Saga con compensación</h2>
+<div class="diagram">
+  <div class="diagram-title">CreateDuelSaga: match → sign → send → confirm / compensate</div>
+  <div class="flow-step"><span class="num">1</span><div class="text"><strong>Fase 1:</strong> Extraer par de la cola Redis (atómico, <code>ZPOPMIN</code> × 2)</div></div>
+  <div class="flow-step"><span class="num">2</span><div class="text"><strong>Fase 2:</strong> Operator firma <code>createDuel(A, B, ...)</code> vía nonce queue (serializado)</div></div>
+  <div class="flow-step"><span class="num">3</span><div class="text"><strong>Fase 3:</strong> Esperar confirmación on-chain (<code>DuelCreated</code>)</div></div>
+  <div class="flow-step"><span class="num">4</span><div class="text"><strong>Éxito:</strong> Emisión de <code>match:found</code> a ambos jugadores por WS</div></div>
+  <div class="flow-step"><span class="num">5</span><div class="text"><strong>Compensación (si <code>createDuel</code> falla on-chain):</strong> re-encolar a ambos jugadores en la cola original, log <code>saga:compensated</code></div></div>
+</div>
+
+<h2>Invariantes del matchmaking</h2>
+<div class="inv"><strong>FIFO estricto:</strong> Quien llegó primero se empareja primero (ZSET por timestamp). Sin tiebreakers ocultos.</div>
+<div class="inv"><strong>Atomicidad:</strong> <code>ZPOPMIN</code> saca dos jugadores en UNA operación Redis atómica. Lua no es necesario para pop simple.</div>
+<div class="inv"><strong>Unicidad:</strong> Un jugador a lo sumo en una cola y un duelo activo. Verificado on-chain con <code>inDuel</code> mapping.</div>
+<div class="inv"><strong>Autoridad on-chain:</strong> El emparejamiento en Redis NO es definitivo. <code>createDuel()</code> on-chain es lo definitivo. El <code>match:found</code> se envía SÓLO tras <code>DuelCreated</code> confirmado.</div>
+
+<div class="note">
+  <strong>Consentimiento del bot (post-MVP):</strong> Si el sistema va a emparejar a un jugador contra un bot, debe ofrecerse primero (<code>queue:bot_offered</code>). El jugador debe aceptar explícitamente (<code>queue:bot_accepted</code>) antes de proceder. Ver <code>MATCHMAKING-CONSTITUTION.md</code> §1.8.
+</div>
+
+<footer>
+  <div class="footer-nav">
+    <a href="README.html">Índice</a>
+    <a href="01-system-architecture.html">← Arquitectura</a>
+    <a href="02-money-flow.html">← Dinero</a>
+    <a href="03-duel-lifecycle.html">← Ciclo</a>
+    <a href="05-auth.html">Auth →</a>
+    <a href="06-ws-protocol.html">WebSocket</a>
+    <a href="07-game-resolution.html">Resolución</a>
+    <a href="08-operations.html">Operaciones</a>
+    <a href="09-deploy-ci.html">Despliegue</a>
+  </div>
+</footer>
+</body>
+</html>

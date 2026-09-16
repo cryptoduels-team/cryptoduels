@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>07 · Resolución de juegos · Diagramas CryptoDuels</title>
+<style>:root{--bg:#f8f9fb;--fg:#1a1a2e;--muted:#6b7280;--accent:#5b21b6;--accent-light:#7c3aed;--accent-bg:#ede9fe;--border:#e5e7eb;--card:#fff;--mono:"SF Mono","Cascadia Code",Consolas,monospace;--sans:"Inter",system-ui,-apple-system,BlinkMacSystemFont,sans-serif;--ok:#059669;--warn:#d97706;--err:#dc2626;--radius:8px}*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}body{font-family:var(--sans);background:var(--bg);color:var(--fg);line-height:1.6;max-width:960px;margin:0 auto;padding:2rem 1.5rem;font-size:15px}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}header{border-bottom:2px solid var(--accent);padding-bottom:1rem;margin-bottom:2rem}.breadcrumb{font-size:.82rem;color:var(--muted);margin-bottom:.5rem}h1{font-size:1.65rem;font-weight:700;color:var(--accent);letter-spacing:-.02em}h2{font-size:1.15rem;font-weight:600;margin:1.25rem 0 .6rem}p{margin-bottom:.75rem}footer{border-top:1px solid var(--border);padding-top:1rem;margin-top:2rem;font-size:.82rem;color:var(--muted)}.footer-nav{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem}.footer-nav a{padding:.2rem .5rem;background:var(--accent-bg);border-radius:4px;color:var(--accent);font-size:.78rem}.footer-nav a:hover{text-decoration:none}code,.mono{font-family:var(--mono);font-size:.82rem;background:#f3f4f6;padding:1px 5px;border-radius:3px}
+.diagram{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1rem 1.25rem;margin:.75rem 0}
+.diagram-title{font-weight:700;font-size:.9rem;color:var(--accent);margin-bottom:.5rem}
+.flow-step{display:flex;gap:.5rem;align-items:flex-start;margin:.5rem 0;font-size:.85rem;line-height:1.4}
+.flow-step .num{background:var(--accent);color:#fff;width:1.3rem;height:1.3rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0;margin-top:2px}
+.flow-step .text{flex:1}
+.arrow-down{text-align:center;font-size:1.2rem;color:var(--accent-light);padding:.15rem 0}
+table{width:100%;border-collapse:collapse;margin:.6rem 0;font-size:.82rem}
+th,td{border:1px solid var(--border);padding:.4rem .55rem;text-align:left}
+th{background:#f3f4f6;font-weight:600}
+.note{background:#fffbeb;border:1px solid #fde68a;border-radius:var(--radius);padding:.65rem .9rem;font-size:.83rem;color:#92400e;margin:.6rem 0}
+.inv{border-left:3px solid var(--accent);padding-left:.6rem;margin:.6rem 0;font-size:.83rem}
+.inv strong{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <p class="breadcrumb"><a href="README.html">Diagramas de flujo</a> · <a href="07-game-resolution.html">Resolución</a></p>
+  <h1>07 · Resolución de juegos</h1>
+</header>
+<p>Dos modelos de resolución: VRF (on-chain, trustless) y skill (worker, replayHash on-chain). Fuentes: <code>GAMES.md</code>, <code>RESOLVER-CONSTITUTION.md</code>, <code>ARCHITECTURE.md</code>.</p>
+
+<h2>Juegos VRF — resolución on-chain</h2>
+<div class="diagram">
+  <div class="diagram-title">GameResolver.resolve(gameType, seed) — pure function, trustless</div>
+  <p>El VRF de Ronin genera un <code>uint256 seed</code> uniforme. El vault llama <code>gameResolver.resolve(duel.gameType, seed)</code> en el callback VRF. El resolver es <code>pure</code>, sin storage, determinista.</p>
+</div>
+
+<table>
+  <tr><th>gameType</th><th>Juego</th><th>Código on-chain (GameResolver.sol)</th></tr>
+  <tr><td><code>0</code></td><td>CoinFlip</td>
+    <td><code>winner = (seed % 2 == 0) ? player1 : player2</code></td>
+  </tr>
+  <tr><td><code>1</code></td><td>Dice</td>
+    <td><code>p1Roll = (seed % 6) + 1</code><br><code>p2Roll = ((seed >> 8) % 6) + 1</code><br>Mayor gana; empate: bit 16 del seed como tiebreaker</td>
+  </tr>
+  <tr><td><code>2</code></td><td>HigherLower</td>
+    <td><code>p1Val = (seed % 100) + 1</code><br><code>p2Val = ((seed >> 8) % 100) + 1</code><br>Mayor gana; empate: bit 16 del seed como tiebreaker</td>
+  </tr>
+</table>
+
+<h3>Invariantes del GameResolver</h3>
+<div class="inv"><strong>INV-Domain:</strong> <code>resolve(g, s) ∈ {1, 2}</code> para todo <code>g ∈ {0,1,2}</code>. Nunca devuelve 0 ni 3+.</div>
+<div class="inv"><strong>INV-Symmetry:</strong> Distribución de ganadores ≈ 50/50 (Wald 99% sobre 4000 samples ±0.04).</div>
+<div class="inv"><strong>INV-Tiebreaker:</strong> Empates en Dice y HigherLower se resuelven con bit 16 del seed: <code>(seed >> 16) % 2 == 0 → P1</code>, <code>→ P2</code>.</div>
+<div class="inv"><strong>INV-DomainGuard:</strong> <code>gameType ∉ {0,1,2}</code> → <code>revert InvalidGameType(gameType)</code>.</div>
+<div class="inv"><strong>INV-PureStateless:</strong> 0 variables de estado. <code>pure</code> keyword. <code>storage-layout: {storage:[],types:{}}</code>.</div>
+<div class="inv"><strong>INV-ModuloBiasNegligible:</strong> Bias de <code>seed % N</code> para <code>N < 256</code> y <code>seed ∈ [0, 2^256)</code> es < 10^-70 — indistinguible de uniforme.</div>
+
+<h2>Juegos Skill — resolución por worker</h2>
+<div class="diagram">
+  <div class="diagram-title">Worker determina resultado → resolveSkillDuel(duelId, winner, replayHash) on-chain</div>
+  <div class="flow-step"><span class="num">1</span><div class="text">Jugadores juegan (Chess con chess.js o Pong con loop 60Hz). El worker es la fuente de verdad.</div></div>
+  <div class="flow-step"><span class="num">2</span><div class="text">Al terminar, worker calcula <code>replayHash = hash(log de entradas + pasos)</code>.</div></div>
+  <div class="flow-step"><span class="num">3</span><div class="text">Operator firma <code>resolveSkillDuel(duelId, winner, replayHash)</code> en el Vault.</div></div>
+  <div class="flow-step"><span class="num">4</span><div class="text">Vault valida <code>require(duel.status == ACTIVE)</code>, paga prize, emite <code>SkillDuelResolved</code> (o <code>SkillDuelDraw</code> en empate).</div></div>
+</div>
+
+<p><strong>Diferencia clave:</strong> En skill games, el worker determina el resultado y publica un <code>replayHash</code> on-chain para auditar y permitir disputas <span class="unverified">UNVERIFIED</span> (post-MVP — no se encuentra documentación explícita sobre el flujo de disputas en los docs consultados).</p>
+
+<h2>Disputas (post-MVP)</h2>
+<p>El modelo de confianza es híbrido: VRF es <strong>trustless</strong> (resolución 100% on-chain), skill games son <strong>trusted</strong> (worker determina, pero <code>replayHash</code> on-chain permite auditoría). Un flujo de disputa post-MVP permitiría a un jugador impugnar un resultado skill si el <code>replayHash</code> no corresponde a su replay local.</p>
+
+<div class="note">
+  <strong>Nota sobre el sistema de plugins:</strong> Nuevos juegos se registran en <code>registry.ts</code> y se desplegan como nuevos <code>GameResolver.sol</code> (deploy-and-replace via <code>vault.setGameResolver()</code>). No requiere UUPS upgrade del Vault.
+</div>
+
+<footer>
+  <div class="footer-nav">
+    <a href="README.html">Índice</a>
+    <a href="01-system-architecture.html">← Arquitectura</a>
+    <a href="02-money-flow.html">← Dinero</a>
+    <a href="03-duel-lifecycle.html">← Ciclo</a>
+    <a href="04-matchmaking.html">← Matchmaking</a>
+    <a href="05-auth.html">← Auth</a>
+    <a href="06-ws-protocol.html">← WebSocket</a>
+    <a href="08-operations.html">Operaciones →</a>
+    <a href="09-deploy-ci.html">Despliegue</a>
+  </div>
+</footer>
+</body>
+</html>

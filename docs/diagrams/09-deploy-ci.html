@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>09 · Despliegue y CI · Diagramas CryptoDuels</title>
+<style>:root{--bg:#f8f9fb;--fg:#1a1a2e;--muted:#6b7280;--accent:#5b21b6;--accent-light:#7c3aed;--accent-bg:#ede9fe;--border:#e5e7eb;--card:#fff;--mono:"SF Mono","Cascadia Code",Consolas,monospace;--sans:"Inter",system-ui,-apple-system,BlinkMacSystemFont,sans-serif;--ok:#059669;--warn:#d97706;--err:#dc2626;--radius:8px}*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}body{font-family:var(--sans);background:var(--bg);color:var(--fg);line-height:1.6;max-width:960px;margin:0 auto;padding:2rem 1.5rem;font-size:15px}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}header{border-bottom:2px solid var(--accent);padding-bottom:1rem;margin-bottom:2rem}.breadcrumb{font-size:.82rem;color:var(--muted);margin-bottom:.5rem}h1{font-size:1.65rem;font-weight:700;color:var(--accent);letter-spacing:-.02em}h2{font-size:1.15rem;font-weight:600;margin:1.25rem 0 .6rem}h3{font-size:1rem;font-weight:600;margin:1rem 0 .5rem}p{margin-bottom:.75rem}footer{border-top:1px solid var(--border);padding-top:1rem;margin-top:2rem;font-size:.82rem;color:var(--muted)}.footer-nav{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem}.footer-nav a{padding:.2rem .5rem;background:var(--accent-bg);border-radius:4px;color:var(--accent);font-size:.78rem}.footer-nav a:hover{text-decoration:none}code,.mono{font-family:var(--mono);font-size:.82rem;background:#f3f4f6;padding:1px 5px;border-radius:3px}
+.diagram{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1rem 1.25rem;margin:.75rem 0}
+.diagram-title{font-weight:700;font-size:.9rem;color:var(--accent);margin-bottom:.5rem}
+table{width:100%;border-collapse:collapse;margin:.6rem 0;font-size:.82rem}
+th,td{border:1px solid var(--border);padding:.4rem .55rem;text-align:left}
+th{background:#f3f4f6;font-weight:600}
+.badge{font-size:.7rem;font-weight:600;padding:2px 6px;border-radius:4px;display:inline-block}
+.badge-ok{background:#d1fae5;color:#065f46}.badge-warn{background:#fef3c7;color:#92400e}.badge-err{background:#fee2e2;color:#991b1b}
+.note{background:#fffbeb;border:1px solid #fde68a;border-radius:var(--radius);padding:.65rem .9rem;font-size:.83rem;color:#92400e;margin:.6rem 0}
+.inv{border-left:3px solid var(--accent);padding-left:.6rem;margin:.6rem 0;font-size:.83rem}
+.inv strong{color:var(--accent)}
+.wf-card{background:var(--card);border:1.5px solid var(--border);border-radius:var(--radius);padding:.75rem 1rem;margin:.5rem 0}
+.wf-card h3{margin:0 0 .3rem;font-size:.9rem;color:var(--accent)}
+.wf-card p{margin:0;font-size:.82rem;color:var(--muted)}
+.wf-trigger{font-size:.72rem;font-weight:600;padding:2px 6px;border-radius:3px;background:#f3f4f6;color:var(--muted);font-family:var(--mono);display:inline-block;margin:.15rem}
+</style>
+</head>
+<body>
+<header>
+  <p class="breadcrumb"><a href="README.html">Diagramas de flujo</a> · <a href="09-deploy-ci.html">Despliegue</a></p>
+  <h1>09 · Despliegue y CI/CD</h1>
+</header>
+<p>Topología de despliegue (Vercel / Railway / contratos) y la lista REAL de workflows de GitHub Actions. Fuentes: <code>STACK.md</code>, <code>PHASES.md</code>, <code>.github/workflows/*.yml</code>.</p>
+
+<h2>Topología de despliegue</h2>
+<div class="diagram">
+  <div class="diagram-title">Infraestructura productiva</div>
+  <table>
+    <tr><th>Componente</th><th>Plataforma</th><th>Triggers</th><th>Notas</th></tr>
+    <tr><td><code>apps/web</code> (Next.js 16)</td><td>Vercel</td><td>Push a branch → preview deploy; merge a main → prod</td><td>App Router, standalone output, PWA (Serwist) en curso</td></tr>
+    <tr><td><code>apps/worker</code> (Node.js WS)</td><td>Railway</td><td>Push a branch → deploy; <code>drainingSeconds=30</code></td><td>Persistente (WS necesita keep-alive). Env sync a Railway via CI.</td></tr>
+    <tr><td>Contratos (UUPS + VRF)</td><td>Ronin Saigon (testnet) / Mainnet</td><td><code>pnpm deploy</code> (hardhat-deploy + rocketh) + sourcify verify</td><td>UUPS Proxy → <code>upgradeToAndCall()</code> via Gnosis Safe</td></tr>
+  </table>
+</div>
+
+<h2>Monorepo Turborepo</h2>
+<p><code>turbo.json</code> orquesta builds y tests por workspace con filtro de affected (incremental CI). Workspaces: <code>contracts</code>, <code>apps/web</code>, <code>apps/worker</code>, <code>packages/shared</code>.</p>
+
+<h2>Workflows GitHub Actions (reales)</h2>
+<p>Archivos reales en <code>.github/workflows/</code> (todos verificados contra el repositorio):</p>
+
+<div class="wf-card">
+  <h3><code>contracts-tests.yml</code> — Contract Tests</h3>
+  <p>Triggers: PR y push a main, cuando <code>contracts/**</code> cambia. Corre <code>hardhat test</code> (8 test files under <code>contracts/test/</code>) con Hardhat 3 nativo (<code>node:test</code>).</p>
+  <p><span class="wf-trigger">pull_request</span><span class="wf-trigger">push (main)</span></p>
+</div>
+
+<div class="wf-card">
+  <h3><code>aderyn.yml</code> — Aderyn Static Analysis</h3>
+  <p>Gate de seguridad pre-merge para contratos Solidity. Corre Cyfrin Aderyn (Rust-based, segundo opinion a Slither) con <code>--highs-only</code> para captar solo hallazgos HIGH/CRITICAL. <code>paths: contracts/**</code>.</p>
+  <p><span class="wf-trigger">pull_request (main)</span></p>
+</div>
+
+<div class="wf-card">
+  <h3><code>property-tests.yml</code> — Property Tests (Nightly + PR)</h3>
+  <p>Cron daily 03:00 UTC (property tests on-chain). También gate de PR: runner de fast-check tests de <code>worker/src/**</code> y <code>packages/shared/src/**</code> en segundos.</p>
+  <p><span class="wf-trigger">schedule (cron 0 3 * * *)</span><span class="wf-trigger">pull_request (main)</span><span class="wf-trigger">push (main)</span><span class="wf-trigger">workflow_dispatch</span></p>
+</div>
+
+<div class="wf-card">
+  <h3><code>hooks.yml</code> — Hooks Guard</h3>
+  <p>Valida que los hooks de Git estén instalados. Corre Biome + type-check + tests en <code>.pi/extensions/</code>. Falla si los hooks reportados no están en disco (postinstall).</p>
+  <p><span class="wf-trigger">pull_request</span><span class="wf-trigger">push (main)</span><span class="wf-trigger">workflow_dispatch</span></p>
+</div>
+
+<div class="wf-card">
+  <h3><code>env-sync.yml</code> — Env Sync Gate</h3>
+  <p>Garantiza que <code>.env.example</code> documenta todas las <code>process.env</code> usadas en el código. Evita deploys rotos (incident #557). Gata PRs a main.</p>
+  <p><span class="wf-trigger">pull_request (main)</span></p>
+</div>
+
+<div class="wf-card">
+  <h3><code>skills.yml</code> — Skills Layer</h3>
+  <p>Valida la capa de skills: <code>.pi/skills/</code>, <code>scripts/skills/</code>, <code>skills/</code>. Incluye validate del AGENTS.md auto-invoke tables.</p>
+  <p><span class="wf-trigger">pull_request (main)</span><span class="wf-trigger">push (main)</span><span class="wf-trigger">workflow_dispatch</span></p>
+</div>
+
+<div class="wf-card">
+  <h3><code>bdd.yml</code> — BDD Tests (Cucumber)</h3>
+  <p>Corre specs BDD en <code>specs/**</code> con Cucumber. Trigger en push a main/branches-team y PRs cuando cambian specs o worker source.</p>
+  <p><span class="wf-trigger">push (main, cryptoduels-team/**)</span><span class="wf-trigger">pull_request (main)</span></p>
+</div>
+
+<div class="wf-card">
+  <h3><code>bdd-mutation.yml</code> — BDD Mutation Suite</h3>
+  <p>Slow by design: cada entry del suite rompe una regla real y el suite debe ir rojo. Manual (workflow_dispatch) y semanal (lunes 04:00 UTC). No corre en cada PR.</p>
+  <p><span class="wf-trigger">workflow_dispatch</span><span class="wf-trigger">schedule (lunes 04:00 UTC)</span></p>
+</div>
+
+<div class="wf-card">
+  <h3><code>e2e.yml</code> — E2E (Playwright)</h3>
+  <p>Playwright tests E2E con Chromium. En PR: scope parcial (solo money paths via <code>e2e-affected.mjs</code>). En push a main: full run. No nightly. Manual dispatch como escape hatch.</p>
+  <p><span class="wf-trigger">pull_request (main)</span><span class="wf-trigger">push (main)</span><span class="wf-trigger">workflow_dispatch</span></p>
+</div>
+
+<div class="wf-card" style="border-color:#fca5a5">
+  <h3><code>type-check.yml.disabled</code> — Type Check (DESABILITADO)</h3>
+  <p>DESABILITADO intencionalmente (nombrado .disabled): minutes gratuitos de GitHub Actions (2,000/mes) no cubren el monorepo. Type-check local (<code>pnpm -w turbo run type-check</code>) basta para 1-dev + AI team. Re-activar: <code>git mv type-check.yml.disabled type-check.yml</code>.</p>
+  <p><span class="wf-trigger">desactivado (archivo .disabled)</span></p>
+</div>
+
+<h2>Despliegue de contratos (Ronin)</h2>
+<div class="diagram">
+  <div class="diagram-title">Deploy UUPS Proxy + Implementation → initialize → Sourcify verify</div>
+  <div class="flow-step"><span class="num">1</span><div class="text"><code>pnpm --filter contracts deploy --network saigon</code> (hardhat-deploy + rocketh): deploy proxy + implementation, call <code>initialize()</code></div></div>
+  <div class="flow-step"><span class="num">2</span><div class="text"><code>pnpm --filter contracts storage:check</code> — storage layout gate (fallback a baseline). Falla si hay diff UNSAFE.</div></div>
+  <div class="flow-step"><span class="num">3</span><div class="text">Sourcify verify: <code>rocketh verify</code> (Ronin Sourcify integration)</div></div>
+  <div class="flow-step"><span class="num">4</span><div class="text">Transfer ownership a Gnosis Safe: <code>grantRole(DEFAULT_ADMIN_ROLE, safeAddress)</code></div></div>
+</div>
+
+<div class="note">
+  <strong>Upgrade path:</strong> UUPS via <code>upgradeToAndCall(newImpl, data)</code> con <code>_authorizeUpgrade</code> → <code>onlyRole(DEFAULT_ADMIN_ROLE)</code> (Gnosis Safe multisig). Storage layout validado pre-deploy con baseline JSON. El <code>type-check.yml</code> está desactivado — ver arriba.
+</div>
+
+<footer>
+  <div class="footer-nav">
+    <a href="README.html">Índice</a>
+    <a href="01-system-architecture.html">← Arquitectura</a>
+    <a href="02-money-flow.html">← Dinero</a>
+    <a href="03-duel-lifecycle.html">← Ciclo</a>
+    <a href="04-matchmaking.html">← Matchmaking</a>
+    <a href="05-auth.html">← Auth</a>
+    <a href="06-ws-protocol.html">← WebSocket</a>
+    <a href="07-game-resolution.html">← Resolución</a>
+    <a href="08-operations.html">← Operaciones</a>
+  </div>
+</footer>
+</body>
+</html>

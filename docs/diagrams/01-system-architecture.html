@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>01 — Arquitectura del sistema · Diagramas CryptoDuels</title>
+<style>:root{--bg:#f8f9fb;--fg:#1a1a2e;--muted:#6b7280;--accent:#5b21b6;--accent-light:#7c3aed;--accent-bg:#ede9fe;--border:#e5e7eb;--card:#fff;--mono:"SF Mono","Cascadia Code",Consolas,monospace;--sans:"Inter",system-ui,-apple-system,BlinkMacSystemFont,sans-serif;--ok:#059669;--warn:#d97706;--err:#dc2626;--radius:8px}*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}body{font-family:var(--sans);background:var(--bg);color:var(--fg);line-height:1.6;max-width:960px;margin:0 auto;padding:2rem 1.5rem;font-size:15px}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}header{border-bottom:2px solid var(--accent);padding-bottom:1rem;margin-bottom:2rem}.breadcrumb{font-size:.82rem;color:var(--muted);margin-bottom:.5rem}h1{font-size:1.65rem;font-weight:700;color:var(--accent);letter-spacing:-.02em}p{margin-bottom:1rem}footer{border-top:1px solid var(--border);padding-top:1rem;margin-top:2rem;font-size:.82rem;color:var(--muted)}.footer-nav{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem}.footer-nav a{padding:.2rem .5rem;background:var(--accent-bg);border-radius:4px;color:var(--accent);font-size:.78rem}.footer-nav a:hover{text-decoration:none}code,.mono{font-family:var(--mono);font-size:.82rem;background:#f3f4f6;padding:1px 5px;border-radius:3px}.layer-card{background:var(--card);border:1.5px solid var(--border);border-radius:var(--radius);padding:1rem 1.25rem;margin:.6rem 0}.layer-card h3{font-size:1rem;font-weight:700;margin-bottom:.5rem;display:flex;gap:.5rem;align-items:center}.layer-card .layer-tag{font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:12px}
+.layer-nextjs{background:#dbeafe;color:#1d4ed8}.layer-worker{background:#fef3c7;color:#b45309}.layer-chain{background:#ede9fe;color:#6d28d9}.layer-cross{background:#ffedd5;color:#c2410c}
+.comp-row{display:flex;flex-wrap:wrap;gap:.4rem;margin:.35rem 0}
+.comp{background:#f3f4f6;border:1px solid var(--border);border-radius:4px;padding:.2rem .55rem;font-family:var(--mono);font-size:.78rem}
+.actor-section{display:flex;flex-wrap:wrap;gap:.5rem;margin:.5rem 0}
+.actor{padding:.2rem .6rem;border-radius:4px;font-weight:600;font-size:.78rem;font-family:var(--mono)}
+.actor-player{background:#dcfce7;color:#15803d;border:1px solid #86efac}
+.actor-operator{background:#fef3c7;color:#b45309;border:1px solid #fcd34d}
+.actor-vrf{background:#fce7f3;color:#be185d;border:1px solid #fbcfe8}
+.note{background:#fffbeb;border:1px solid #fde68a;border-radius:var(--radius);padding:.75rem 1rem;font-size:.85rem;color:#92400e;margin:1rem 0}
+</style>
+</head>
+<body>
+<header>
+  <p class="breadcrumb"><a href="README.html">Diagramas de flujo</a> · <a href="01-system-architecture.html">Arquitectura</a></p>
+  <h1>01 · Arquitectura del sistema</h1>
+</header>
+<p>Visión general de las cuatro capas del sistema y los actores que interactúan con ellas. Fuentes: <code>ARCHITECTURE.md</code>, <code>STACK.md</code>.</p>
+
+<h2>Las cuatro capas</h2>
+
+<div class="layer-card">
+  <h3><span class="layer-tag layer-nextjs">Capa 1 — Frontend</span> Next.js 16 · Vercel</h3>
+  <p>Aplicación web con App Router, React 19, Tailwind v4. Sirve la landing, lobby, salas de juego, wallet y resultados en tiempo real vía WebSocket.</p>
+  <div class="comp-row">
+    <span class="comp">App Router</span><span class="comp">React 19</span><span class="comp">Tailwind 4.2.4</span>
+    <span class="comp">Tanto Widget</span><span class="comp">Wagmi v2</span><span class="comp">viem 2.56.3</span>
+    <span class="comp">TanStack Query</span><span class="comp">Sileo (toasts)</span>
+  </div>
+</div>
+
+<div class="layer-card">
+  <h3><span class="layer-tag layer-worker">Capa 2 — Backend Worker</span> Node.js · Railway</h3>
+  <p>Motor de matchmaking, servidor WebSocket, event listener on-chain, saga orquestación, queue de operator. Comunicación en tiempo real con el frontend.</p>
+  <div class="comp-row">
+    <span class="comp">ws 8.x</span><span class="comp">ioredis</span><span class="comp">viem</span><span class="comp">effect TS</span>
+    <span class="comp">Zod schemas</span><span class="comp">p-limit</span><span class="comp">chess.js</span>
+  </div>
+</div>
+
+<div class="layer-card">
+  <h3><span class="layer-tag layer-chain">Capa 3 — Contratos</span> Ronin L2 · Hardhat · UUPS</h3>
+  <p>Custodia de USDC (CryptoDuelsVault) y resolución de VRF (GameResolver). UUPS proxy via <code>hardhat-deploy</code> + rocketh. Chain ID 2020 (mainnet), 202601 (testnet local).</p>
+  <div class="comp-row">
+    <span class="comp">CryptoDuelsVault</span><span class="comp">GameResolver</span>
+    <span class="comp">OpenZeppelin 5.6</span><span class="comp">Solidity 0.8.28</span>
+    <span class="comp">UUPS Proxy</span><span class="comp">hardhat-deploy</span>
+  </div>
+</div>
+
+<div class="layer-card">
+  <h3><span class="layer-tag layer-cross">Transversal</span> Redis + VRF</h3>
+  <p>Redis (ioredis) sostiene colas de matchmaking, sesiones WS, nonces de auth, rate limiting. El VRF de Ronin provee aleatoriedad on-chain auditable (~6s de latencia).</p>
+</div>
+
+<h2>Actores</h2>
+<div class="actor-section">
+  <span class="actor actor-player">👤 Player (wallet Ronin)</span>
+  <span class="actor actor-operator">🔑 Operator (hot wallet)</span>
+  <span class="actor actor-vrf">🎲 VRF Oracle (Ronin)</span>
+</div>
+
+<h2>Flujo de alto nivel</h2>
+<pre style="background:#1a1a2e;color:#e5e7eb;padding:1rem;border-radius:var(--radius);font-size:.78rem;overflow-x:auto;margin:.75rem 0;line-height:1.5">Player          Worker           Chain           VRF
+  │                │                │               │
+  │── deposit USDC ──────────────────────────────►│               │
+  │── WS: joinQueue ──►│                        │               │
+  │                │── match (Redis)            │               │
+  │                │── createDuel() ───────────►│               │
+  │                │                        │── requestVRF ──►│
+  │                │                        │   (~6s)         │
+  │                │                        │◄── fulfill ─────│
+  │                │                        │── resolve()     │
+  │                │                        │── credit winner │
+  │                │◄── DuelResolved ────────│               │
+  │◄── WS: result ─│                        │               │</pre>
+
+<p><strong>La historia en una frase:</strong> El jugador deposita USDC, espera en una cola de Redis, el operator firma <code>createDuel()</code> on-chain, VRF genera un seed aleatorio en ~6s, el GameResolver determina el ganador de forma determinista, y el resultado se notifica en tiempo real por WebSocket.</p>
+
+<footer>
+  <div class="footer-nav">
+    <a href="README.html">Índice</a>
+    <a href="02-money-flow.html">Dinero →</a>
+    <a href="03-duel-lifecycle.html">Ciclo</a>
+    <a href="04-matchmaking.html">Matchmaking</a>
+    <a href="05-auth.html">Auth</a>
+    <a href="06-ws-protocol.html">WebSocket</a>
+    <a href="07-game-resolution.html">Resolución</a>
+    <a href="08-operations.html">Operaciones</a>
+    <a href="09-deploy-ci.html">Despliegue</a>
+  </div>
+</footer>
+</body>
+</html>

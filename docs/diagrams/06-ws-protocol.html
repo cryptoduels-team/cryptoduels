@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>06 · Protocolo WebSocket · Diagramas CryptoDuels</title>
+<style>:root{--bg:#f8f9fb;--fg:#1a1a2e;--muted:#6b7280;--accent:#5b21b6;--accent-light:#7c3aed;--accent-bg:#ede9fe;--border:#e5e7eb;--card:#fff;--mono:"SF Mono","Cascadia Code",Consolas,monospace;--sans:"Inter",system-ui,-apple-system,BlinkMacSystemFont,sans-serif;--ok:#059669;--warn:#d97706;--err:#dc2626;--radius:8px}*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}body{font-family:var(--sans);background:var(--bg);color:var(--fg);line-height:1.6;max-width:960px;margin:0 auto;padding:2rem 1.5rem;font-size:15px}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}header{border-bottom:2px solid var(--accent);padding-bottom:1rem;margin-bottom:2rem}.breadcrumb{font-size:.82rem;color:var(--muted);margin-bottom:.5rem}h1{font-size:1.65rem;font-weight:700;color:var(--accent);letter-spacing:-.02em}h2{font-size:1.15rem;font-weight:600;margin:1.25rem 0 .6rem}p{margin-bottom:.75rem}footer{border-top:1px solid var(--border);padding-top:1rem;margin-top:2rem;font-size:.82rem;color:var(--muted)}.footer-nav{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.5rem}.footer-nav a{padding:.2rem .5rem;background:var(--accent-bg);border-radius:4px;color:var(--accent);font-size:.78rem}.footer-nav a:hover{text-decoration:none}code,.mono{font-family:var(--mono);font-size:.82rem;background:#f3f4f6;padding:1px 5px;border-radius:3px}
+.flow-step{display:flex;gap:.5rem;align-items:flex-start;margin:.5rem 0;font-size:.85rem;line-height:1.4}
+.flow-step .num{background:var(--accent);color:#fff;width:1.3rem;height:1.3rem;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.7rem;font-weight:700;flex-shrink:0;margin-top:2px}
+.flow-step .text{flex:1}
+.diagram{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:1rem 1.25rem;margin:.75rem 0}
+.diagram-title{font-weight:700;font-size:.9rem;color:var(--accent);margin-bottom:.5rem}
+.arrow-down{text-align:center;font-size:1.2rem;color:var(--accent-light);padding:.15rem 0}
+.note{background:#fffbeb;border:1px solid #fde68a;border-radius:var(--radius);padding:.65rem .9rem;font-size:.83rem;color:#92400e;margin:.6rem 0}
+table{width:100%;border-collapse:collapse;margin:.6rem 0;font-size:.82rem}
+th,td{border:1px solid var(--border);padding:.4rem .55rem;text-align:left}
+th{background:#f3f4f6;font-weight:600}
+.inv{border-left:3px solid var(--accent);padding-left:.6rem;margin:.6rem 0;font-size:.83rem}
+.inv strong{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <p class="breadcrumb"><a href="README.html">Diagramas de flujo</a> · <a href="06-ws-protocol.html">WebSocket</a></p>
+  <h1>06 · Protocolo WebSocket</h1>
+</header>
+<p>Ciclo de vida de la conexión: handshake, heartbeat, mensajes at-least-once con ACK, reconexión con backoff + decorrelated jitter. Fuentes: <code>WS-SERVER-CONSTITUTION.md</code>, <code>MATCHMAKING-WS-CONSTITUTION.md</code>.</p>
+
+<h2>Conexión → Auth → Operación → Drenado</h2>
+<div class="diagram">
+  <div class="diagram-title">Fase 1: CONNECT</div>
+  <div class="flow-step"><span class="num">1</span><div class="text">Cliente abre WebSocket a <code>wss://worker.cryptoduels.gg</code>. Server valida origin (allowlist). <code>setupConnectionHandler</code> asigna <code>authTimeout = setTimeout(45s → close)</code> y envía challenge.</div></div>
+</div>
+<div class="diagram">
+  <div class="diagram-title">Fase 2: AUTH</div>
+  <div class="flow-step"><span class="num">1</span><div class="text">Server envía <code>{type:'nonce', nonce: "0x..."}</code> al cliente recién conectado.</div></div>
+  <div class="flow-step"><span class="num">2</span><div class="text">Cliente firma mensaje SIWE y envía <code>{type:'auth', message, signature}</code>.</div></div>
+  <div class="flow-step"><span class="num">3</span><div class="text"><code>SiweVerifier.verify()</code> evalúa los 7 predicados (sin short-circuit). Si todos true → <code>SessionManager.register(address, ws)</code>.</div></div>
+  <div class="flow-step"><span class="num">4</span><div class="text">Si ya existe sesión OPEN para esta address → cierra la previa con close code <code>4002 SESSION_REPLACED</code>.</div></div>
+</div>
+<div class="diagram">
+  <div class="diagram-title">Fase 3: OPERATE</div>
+  <div class="flow-step"><span class="num">1</span><div class="text"><strong>Outbound — fire-and-forget:</strong> <code>notifyPlayer(addr, payload)</code> envía progreso sin ACK crítico (duel:resolving, balance:update). Guarda <code>readyState === OPEN</code> y <code>bufferedAmount ≤ 64KB</code>.</div></div>
+  <div class="flow-step"><span class="num">2</span><div class="text"><strong>Outbound — at-least-once (tracked):</strong> <code>DeliveryManager.trackCritical(addr, msg{correlationId})</code> para <code>match:found</code>, <code>duel:resolved</code>, <code>duel:cancelled</code>. Retry hasta <code>maxRetries</code> (default 3) cada <code>ackTimeoutMs</code> (5s). Client responde con <code>ack</code>.</div></div>
+  <div class="flow-step"><span class="num">3</span><div class="text"><strong>Inbound ACK:</strong> <code>DeliveryManager.acknowledge(correlationId)</code> cancela el timer de retry.</div></div>
+  <div class="flow-step"><span class="num">4</span><div class="text"><strong>Heartbeat:</strong> Cada <strong>30 segundos</strong>, server pingea todos los sockets. Dead → terminate+remove. Alive → ping+marcar isAlive=false.</div></div>
+  <div class="flow-step"><span class="num">5</span><div class="text"><strong>Rate limiting:</strong> Token bucket por conexión. Global: 60 msg/min. <code>queue:join</code>: 3+1/s. <code>pong:paddle_input</code>: 40+30/s (exento). 3 violaciones → close <code>4003</code>.</div></div>
+</div>
+<div class="diagram">
+  <div class="diagram-title">Fase 4: RECONNECT / DRAIN</div>
+  <div class="flow-step"><span class="num">1</span><div class="text"><strong>Reconexión:</strong> Cliente reconecta con exponential backoff + decorrelated jitter. Nueva autenticación SIWE. Mensajes offline se reintentan en la cola del frontend.</div></div>
+  <div class="flow-step"><span class="num">2</span><div class="text"><strong>Drenado (shutdown):</strong> <code>closeAll(SERVER_SHUTDOWN)</code> cierra todos los sockets OPEN, envía close code <code>4009 SERVER_SHUTDOWN</code>. <code>drainingSeconds = 30</code> (Railway). Heartbeat se detiene.</div></div>
+</div>
+
+<h2>Tipos de mensajes WS</h2>
+<table>
+  <tr><th>Tipo</th><th>Dirección</th><th>ACK</th><th>Detalle</th></tr>
+  <tr><td><code>nonce</code></td><td>Server →</td><td>No</td><td>Challenge SIWE para auth</td></tr>
+  <tr><td><code>auth</code></td><td>← Client</td><td>No</td><td>Mensaje SIWE firmado + signature</td></tr>
+  <tr><td><code>auth:success</code></td><td>Server →</td><td>No</td><td>JWT emitido, sesión activa</td></tr>
+  <tr><td><code>queue:join</code></td><td>← Client</td><td>No</td><td>Entrar a cola (gameType + tier)</td></tr>
+  <tr><td><code>queue:leave</code></td><td>← Client</td><td>No</td><td>Salir de cola</td></tr>
+  <tr><td><code>match:found</code></td><td>Server →</td><td>Sí</td><td>Duelo confirmado on-chain</td></tr>
+  <tr><td><code>duel:resolved</code></td><td>Server →</td><td>Sí</td><td>Resultado on-chain confirmado</td></tr>
+  <tr><td><code>duel:cancelled</code></td><td>Server →</td><td>Sí</td><td>Duelo cancelado on-chain</td></tr>
+  <tr><td><code>balance:update</code></td><td>Server →</td><td>No</td><td>Actualización de saldo (no crítico)</td></tr>
+  <tr><td><code>ack</code></td><td>← Client</td><td>No</td><td>Confirmación de mensaje crítico</td></tr>
+  <tr><td><code>ping</code></td><td>Server →</td><td>Sí</td><td>Heartbeat (responden browsers automáticamente)</td></tr>
+  <tr><td><code>pong</code></td><td>← Client</td><td>No</td><td>Heartbeat response (RFC 6455)</td></tr>
+</table>
+
+<h2>DeliveryManager — at-least-once</h2>
+<table>
+  <tr><th>Invariante</th><th>Detalle</th></tr>
+  <tr><td><code>INV-DeliveryAckCancelsRetry</code></td><td>ACK cancela el timer de retry + 0 retries posteriores</td></tr>
+  <tr><td><code>INV-DeliveryRetryBound</code></td><td>Intentos ≤ maxRetries (default 3). Exhaustión loguea y purga</td></tr>
+  <tr><td><code>INV-DeliveryIdempotentTrack</code></td><td>N tracks del mismo <code>correlationId</code> → 1 send + 1 pending (early-return por <code>pending.has(C)</code>)</td></tr>
+</table>
+
+<footer>
+  <div class="footer-nav">
+    <a href="README.html">Índice</a>
+    <a href="01-system-architecture.html">← Arquitectura</a>
+    <a href="02-money-flow.html">← Dinero</a>
+    <a href="03-duel-lifecycle.html">← Ciclo</a>
+    <a href="04-matchmaking.html">← Matchmaking</a>
+    <a href="05-auth.html">← Auth</a>
+    <a href="07-game-resolution.html">Resolución →</a>
+    <a href="08-operations.html">Operaciones</a>
+    <a href="09-deploy-ci.html">Despliegue</a>
+  </div>
+</footer>
+</body>
+</html>
