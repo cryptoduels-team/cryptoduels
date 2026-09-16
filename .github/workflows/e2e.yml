@@ -9,7 +9,13 @@ name: E2E (Playwright)
 # `scripts/e2e-affected.mjs` decides what a change is worth running, by the two-tier
 # director decision recorded in that file — the money paths (wallet + duel) always run
 # and are the only specs eligible to block, everything else is reported without
-# blocking. Nightly and manual dispatch keep running the full `chromium` project.
+# blocking.
+#
+# There is no nightly. Every merge that touches a path below runs the full project on
+# `main`, so a scheduled run would only repeat those same bytes on days when nothing
+# changed. It existed back when this workflow had no `pull_request` trigger and no
+# `push` one either — the only way anything ran at all. Manual dispatch keeps the
+# escape hatch for a deliberate full run; nothing here runs unprompted.
 #
 # Scope of the full runs: the `e2e` directory with the chromium project. Those specs
 # are self-contained — playwright.config.ts starts the server and the flows use mocked
@@ -45,11 +51,10 @@ on:
         description: 'Only run tests matching this pattern (empty = all)'
         required: false
         type: string
-  schedule:
-    - cron: '0 5 * * *' # daily 05:00 UTC
 
 # A PR push supersedes the previous run on the same ref instead of queueing behind it.
-# Safe for the nightly: that runs on refs/heads/main, a different group.
+# A `push` to main is a different group (`refs/heads/main`), so a merge never cancels a
+# PR run that is still going.
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: true
@@ -145,8 +150,10 @@ jobs:
           SPECS: ${{ steps.select.outputs.advisory }}
         run: pnpm exec playwright test --project=chromium $SPECS
 
-      # Nightly and manual dispatch keep the previous behaviour: the whole project.
-      - name: Run full suite (nightly and manual)
+      # Every non-PR trigger: `push` to main and manual dispatch. A push here means a
+      # merge that touched one of the paths above, so this is the full-suite signal on
+      # `main` — there is no scheduled run behind it any more.
+      - name: Run full suite (push and manual)
         if: github.event_name != 'pull_request'
         working-directory: apps/web
         run: |
