@@ -14,8 +14,8 @@
 - [x] T4 enterprise-review: collapse R0 0.3b/0.3c/0.10/0.11 to one-line informational entries; merge duplicate motor tables; single canonical consent-relay (P2.1); remove 4R telemetry note; single canonical graph block (R0 0.6) with pointers; trim Reglas duras to non-restated rules; single validate--gate caveat; de-duplicate anti-deferral in severity table; bump frontmatter verified date
 - [x] T5 enterprise-review: degrade Semgrep/Slither R0 gates to conditional-with-logged-skip (never silent)
 - [x] T6 Verification: grep for broken references (P11.5, sdd-attempt, duplicated sections), wc -l delta
-- [ ] T7 Inline review (code-review D1-D4) of the full diff
-- [ ] T8 Commit (+merge per branch state; no push)
+- [x] T7 (inline D1-D4: veredicto limpio) Inline review (code-review D1-D4) of the full diff
+- [x] T8 (commit f44b1400 + merge ff a main local, sin push) Commit (+merge per branch state; no push)
 
 ## Evidence
 
