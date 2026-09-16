@@ -5,13 +5,15 @@
 REJECT if:
 - Code or identifiers not in English
 - UI text not in Spanish (español de España, norma RAE)
-- Spanish capitalization uses title case — only first word capitalized ("Cara o cruz", not "Cara o Cruz")
-- File exceeds 400 lines for source files (`.ts`/`.tsx`/`.sol`). Auto-generated files (`.d.ts`, generated types) and test files (`.test.ts`, `.spec.ts`, `.test.tsx`, `.spec.tsx`) capped at 800 lines.
+- Spanish capitalization uses sentence case — only first word capitalized ("Cara o cruz", not "Cara o Cruz")
+- File exceeds 400 lines for source files (`.ts`/`.tsx`/`.js`/`.jsx`/`.mjs`/`.sol`). Auto-generated files (`.d.ts`, generated types) and test files (`.test.ts`, `.spec.ts`, `.test.tsx`, `.spec.tsx`) capped at 800 lines.
 - Technical layer folders (`components/`, `services/`, `utils/`, `helpers/`, `hooks/`, `lib/`) exist directly under `apps/web/src/` or `apps/worker/src/` — must be grouped by business domain (e.g., `apps/web/src/wallet/components/`, `apps/worker/src/matchmaking/services/`)
-- Speculative abstractions, layers, or files with a single use (YAGNI)
-- Comments that restate the code, or docstrings added to unchanged code
+- Speculative abstractions, layers, or files with no consumer in the same diff (YAGNI) — test files and a documented second use case in the PR description are exempt
+- Comments that duplicate what the code does (the WHAT) instead of why it exists (invariants, workarounds, security constraints), or docstrings added to unchanged code
 - TODOs, FIXMEs, or placeholder comments in committed code
 - `console.log` residual — use structured logging (`console.error` with JSON) or remove
+- Filenames containing characters outside `[A-Za-z0-9._/-]` — mojibake and derivatives are rejected: private-use codepoints (U+F000–U+F8FF, e.g. U+F03A pseudo-colon), replacement char (U+FFFD), BOM (U+FEFF), zero-width chars (U+200B–U+200F), and bidi controls (U+202A–U+202E, U+2066–U+2069)
+- Identifiers or machine-facing literals (env var names, keys, paths, config values) containing invisible/non-printable or homoglyph (non-ASCII look-alike) characters — Trojan-Source class included. Spanish UI prose is exempt (á é í ó ú ñ ü ¿ ¡ are legitimate)
 
 PREFER:
 - Editing existing files over creating new ones
@@ -50,17 +52,17 @@ PREFER:
 ## Subtractive security
 
 Eliminar > Restringir > Monitorizar (OWASP Subtractive Security Top 10). Antes de
-anadir cualquier control/servicio/dependencia/endpoint cerca de una superficie,
-preguntar si la via de ataque se puede eliminar de raiz.
+añadir cualquier control/servicio/dependencia/endpoint cerca de una superficie,
+preguntar si la vía de ataque se puede eliminar de raíz.
 
 REJECT if:
 - se eliminan candidatos con grep limitado a `src/**` (layouts root como `apps/web/app/`,
   configs, tests cuentan como consumidores)
-- se mantiene codigo muerto sin propietario, roadmap, o justificante en knip.json
-- se elimina una superficie en caminhos fondos-adjacentes sin tests que cubran la eliminacion
+- se mantiene código muerto sin propietario, roadmap, o justificante en knip.json
+- se elimina una superficie en rutas adyacentes a fondos sin tests que cubran la eliminación
 PREFER:
 - borrar rutas/deps/configs sin uso antes que endurecerlos; variables env de gateway de
-  exposicion fail-closed por defecto y documentadas
+  exposición fail-closed por defecto y documentadas
 
 ---
 
