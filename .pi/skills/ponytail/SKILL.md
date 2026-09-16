@@ -27,6 +27,16 @@ Stop at the first rung that holds:
 5. **Can it be one line?** One line.
 6. **Only then:** the minimum code that works.
 
+## The same ladder, applied to process
+
+The harness's **ODD Work Routing Ladder** is this ladder for workflow: *route work through the smallest harness that is safe.*
+
+1. **Inline Direct** — small, mechanical, you have the context.
+2. **Simple Delegation** — bounded work; one `odd/tasks/<feature>.md`, workers do the edits.
+3. **SDD** — only when the user explicitly asks. **Never because the work is big.**
+
+A phase pipeline for a one-file fix is over-engineering with extra steps. Small and read-only work acquires no durable artifact. ODD is this skill applied to process — if you find yourself adding ceremony, you have already left the ladder.
+
 ## Rules
 
 - No unrequested abstractions.
