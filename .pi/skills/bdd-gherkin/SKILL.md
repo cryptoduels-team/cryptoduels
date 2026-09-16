@@ -152,7 +152,7 @@ node scripts/run-bdd.mjs --quiet                # CI-friendly
 
 3. **PASS en CI == feature funciona**: la batería de escenarios BDD es la única fuente de verdad sobre si una funcionalidad opera correctamente. Si el CI da verde, cualquier jugador que llegue a ese flujo en la app real debe experimentar el comportamiento descrito. Si encontramos un caso donde el CI da verde pero la app real no se comporta así, es un bug en el BDD (falso positivo) y se trata con la misma prioridad que un bug de producción.
 
-4. **Cobertura exhaustiva**: los escenarios BDD deben cubrir todos los casos de uso reales del proyecto. No vale cubrir solo el happy path. El living BDD en `specs/features/` (auth, matchmaking, duels, eventos, WS) ya incluye 401+ escenarios implementados — cada dominio debe tener escenarios que cubran:
+4. **Cobertura exhaustiva**: los escenarios BDD deben cubrir todos los casos de uso reales del proyecto. No vale cubrir solo el happy path. El living BDD en `specs/features/` (auth, matchmaking, duels, eventos, WS) ya incluye 352 escenarios implementados (verificado 2026-09-16) — cada dominio debe tener escenarios que cubran:
    - Happy path (lo normal)
    - Edge cases (límites, valores extremos)
    - Error paths (lo que debe fallar y cómo)
