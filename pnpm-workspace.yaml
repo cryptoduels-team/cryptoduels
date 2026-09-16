@@ -75,9 +75,11 @@ overrides:
   # empty merge sources. Fix only in v5.4.1 (major — v4.x has no patch).
   # Dev-only consumer today (eslint/@eslint/eslintrc toolchain).
   "js-yaml": "^5.4.1"
-  # GHSA-2v37-7h3g-55p8: nanoid < 3.3.18 loops forever when size=0. Only needed
-  # for legacy 3.x transitive copies (root dep is nanoid 6.x).
-  "nanoid": ">=3.3.18"
+  # GHSA-2v37-7h3g-55p8 (nanoid < 3.3.18 loops forever when size=0) is fixed far below
+  # 6.x, which is what every workspace declares. The floor must match the manifest range:
+  # an override replaces the declared specifier, so leaving it at `>=3.3.18` also hid a
+  # future `nanoid@^7` bump instead of refusing it.
+  "nanoid": "^6.0.1"
   # Browserslist 1153171/1153172 (HIGH): unbounded memory growth + prototype
   # write via untrusted browserslist-stats.json. Patched in 4.28.8 (2026-08-08);
   # transitive via @serwist/* in apps/web. Build-time surface only.

@@ -133,7 +133,7 @@ overrides:
   esbuild: '>=0.28.1'
   '@babel/core': '>=7.29.1'
   js-yaml: ^5.4.1
-  nanoid: '>=3.3.18'
+  nanoid: ^6.0.1
   browserslist@<4.28.8: '>=4.28.8'
 
 importers:
@@ -156,7 +156,7 @@ importers:
         specifier: 5.2.0
         version: 5.2.0
       nanoid:
-        specifier: '>=3.3.18'
+        specifier: ^6.0.1
         version: 6.0.1
       simple-git-hooks:
         specifier: ^2.14.0
@@ -461,7 +461,7 @@ importers:
   packages/shared:
     dependencies:
       nanoid:
-        specifier: '>=3.3.18'
+        specifier: ^6.0.1
         version: 6.0.1
       ulidx:
         specifier: ^2.4.1
