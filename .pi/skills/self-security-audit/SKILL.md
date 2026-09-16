@@ -152,6 +152,12 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 ## Triage policy (false positives + severity)
 
+> **Certeza ≠ prioridad.** Clasifica primero con el contrato de hallazgos
+> (`references/findings-contract.md`): `confirmed` (lleva severidad) / `needs_validation` (sin
+> severidad, con el hecho exacto que falta) / `rejected` (documentado). La severidad se aplica
+> **solo** a `confirmed`; debajo está la tabla de acción por severidad. El test de admisibilidad de
+> 6 campos, las anclas de severidad y el discriminador high/medium viven en ese documento.
+
 | Tipo finding | Acción obligatoria |
 |---|---|
 | **CRITICAL** (drain, bypass auth, upgrade hijack) | BLOQUEA merge. Fix antes de PR. Test de regresión |
@@ -160,8 +166,9 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | **LOW / INFO** | Triage en batch mensual. Documentar si se descarta |
 | **False positive** | NUNCA borrar — anotar en `references/static-analysis-playbook.md` |
 
-**Cross-tool dedupe**: si Slither + Aderyn reportan lo mismo → 1 finding. Si discrepan → revisar manualmente.
+**Cross-tool dedupe**: si Slither + Aderyn reportan lo mismo → 1 finding. Si discrepan → revisar manualmente. El dedupe es por **fingerprint del root cause** (ver `references/findings-contract.md`), no por descripción.
 **Cross-tool mandatory**: mínimo 2 scanners cruzados para pre-deploy gate (2026 best practice).
+**Refutación**: ningún candidato se confirma con el razonamiento que lo encontró — un verificador fresco intenta refutarlo.
 
 ## Pre-deploy gate criteria
 
@@ -187,6 +194,10 @@ Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, N
 - [ ] CertiK AI Auditor o equivalente ejecutado, findings triageados
 
 ## Coverage targets por skill domain
+
+> Estos targets miden **herramientas** (exit code): acreditan que la herramienta corrió, no qué
+> superficie se miró. Para afirmar cobertura de código — y para poder declarar lo NO examinado —
+> usar el ledger de `references/coverage-claims.md`.
 
 | Skill domain | Target | Cómo se mide |
 |---|---|---|
@@ -440,3 +451,5 @@ Datos 2026 (publicados en investigaciones del sector):
 - `references/invariant-tests.md` — Foundry invariants, Medusa properties, Certora specs
 - `references/pre-audit-readiness.md` — Checklist pre-audit externo: code freeze, 100% branch, invariants list, scope doc
 - `references/audit-firms-2026.md` — Comparativa Cyfrin/Sherlock/OZ/ToB/Code4rena, booking queues, estrategia por budget
+- `references/findings-contract.md` — Veredictos `confirmed`/`needs_validation`/`rejected`, test de admisibilidad de 6 campos, anclas de severidad, fingerprint del root cause, refutación independiente, anti-patrones de reporte
+- `references/coverage-claims.md` — Afirmación de cobertura: unidad (surface × boundary × subsystem × attack class), estados, qué NO es evidencia de cobertura, formato mínimo
