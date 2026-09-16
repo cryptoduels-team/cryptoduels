@@ -1,29 +1,66 @@
 name: E2E (Playwright)
 
 # Playwright was configured in package.json and never executed by any workflow: 452
-# tests authored, none run in CI. This closes that gap.
+# tests authored, none run in CI. This closed that gap.
 #
-# Scope: the `e2e` directory with the chromium project. Those specs are
-# self-contained — playwright.config.ts starts `pnpm run dev` and the flows use
-# mocked wallet/transactions. The `e2e-integration` specs need a real backend
+# PR gate is scoped, not full. The suite is 126 specs and long enough that a mandatory
+# full run on every PR is a check people learn to ignore — which is why this workflow
+# deliberately stayed off `pull_request`. It no longer runs the whole suite on a PR:
+# `scripts/e2e-affected.mjs` decides what a change is worth running, by the two-tier
+# director decision recorded in that file — the money paths (wallet + duel) always run
+# and are the only specs eligible to block, everything else is reported without
+# blocking.
+#
+# There is no nightly. Every merge that touches a path below runs the full project on
+# `main`, so a scheduled run would only repeat those same bytes on days when nothing
+# changed. It existed back when this workflow had no `pull_request` trigger and no
+# `push` one either — the only way anything ran at all. Manual dispatch keeps the
+# escape hatch for a deliberate full run; nothing here runs unprompted.
+#
+# Scope of the full runs: the `e2e` directory with the chromium project. Those specs
+# are self-contained — playwright.config.ts starts the server and the flows use mocked
+# wallet/transactions. The `e2e-integration` specs need a real backend
 # (Saigon/Railway) and keep their own config, deliberately out of this job.
-#
-# Nightly and on demand, not per push: the full suite is long, and a 40-minute
-# required check on every PR teaches people to ignore it.
 
 on:
+  pull_request:
+    branches: [main]
+    # Every path that can break a browser spec, plus the workspace inputs that change
+    # what gets built. Kept identical to the `push` list below on purpose — the repo
+    # already repeats these lists per event elsewhere and a shared anchor would be a
+    # new mechanism for a file this small.
+    paths:
+      - 'apps/web/**'
+      - 'packages/shared/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - '.github/workflows/e2e.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/shared/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - '.github/workflows/e2e.yml'
   workflow_dispatch:
     inputs:
       grep:
         description: 'Only run tests matching this pattern (empty = all)'
         required: false
         type: string
-  schedule:
-    - cron: '0 5 * * *' # daily 05:00 UTC
 
+# A PR push supersedes the previous run on the same ref instead of queueing behind it.
+# A `push` to main is a different group (`refs/heads/main`), so a merge never cancels a
+# PR run that is still going.
 concurrency:
   group: e2e-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   e2e:
@@ -34,6 +71,11 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # `e2e-affected.mjs` diffs against the base branch, so the merge base has to
+          # exist in the clone. The default depth of 1 leaves `origin/main` unknown and
+          # the selector would fail rather than fall back.
+          fetch-depth: 0
 
       - name: Setup Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -45,6 +87,31 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
+
+      # Runs before the build so a selector failure costs seconds, not minutes.
+      - name: Select specs for this change
+        id: select
+        if: github.event_name == 'pull_request'
+        # `BASE_REF` goes through `env:` like the other selector values. `${{ }}` is
+        # substituted into the script before the shell parses it. `github.base_ref` is
+        # pinned to `main` by the `branches` filter above, so this is not exploitable
+        # today — but it should not be the branch filter that makes it safe when the
+        # same file already routes three other values defensively.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/e2e-affected.mjs --base "origin/$BASE_REF" >> "$GITHUB_OUTPUT"
+
+      - name: Show selection reason
+        if: github.event_name == 'pull_request'
+        # Never interpolate selector output into `run:` with `${{ }}`. That text is
+        # substituted into the script BEFORE the shell parses it, so a path from the
+        # PR's own diff — `reason` embeds one — would be executed as shell syntax.
+        # On a `pull_request` trigger the checkout is untrusted fork code. Going through
+        # `env:` means the shell only ever sees an expanded variable, and variable
+        # expansion does not re-run command substitution.
+        env:
+          REASON: ${{ steps.select.outputs.reason }}
+        run: echo "Running $REASON"
 
       # NEXT_PUBLIC_* is inlined at build time, so the mock flags must be present HERE,
       # not only on the webServer process. Building without them produced a bundle with
@@ -62,7 +129,39 @@ jobs:
         run: pnpm exec playwright install --with-deps chromium
         working-directory: apps/web
 
-      - name: Run e2e
+      # `SPECS` goes through `env:` for the same reason as the reason above, and for one
+      # more: `allSpecs()` reads the spec directory out of the PR's own checkout, so a
+      # newly added file could carry shell syntax in its name. Unquoted `$SPECS` still
+      # word-splits into separate file arguments, which is what Playwright needs.
+      - name: Run money paths (blocking)
+        if: github.event_name == 'pull_request'
+        working-directory: apps/web
+        env:
+          CI: 'true'
+          SPECS: ${{ steps.select.outputs.critical }}
+        run: pnpm exec playwright test --project=chromium $SPECS
+
+      # Everything else the change touched. Reported, never blocking — by the design
+      # recorded in `scripts/e2e-affected.mjs`. `full=true` widens this to every spec,
+      # so a global or unmapped change still gets the whole suite reported.
+      #
+      # `always()` is load-bearing, not defensive: without it a step that failed earlier
+      # skips this one, so the advisory report would vanish exactly when the blocking
+      # tier fails and the broader picture matters most. Measured on the first PR run.
+      - name: Run advisory specs (non-blocking)
+        if: always() && github.event_name == 'pull_request' && steps.select.outputs.advisory != ''
+        continue-on-error: true
+        working-directory: apps/web
+        env:
+          CI: 'true'
+          SPECS: ${{ steps.select.outputs.advisory }}
+        run: pnpm exec playwright test --project=chromium $SPECS
+
+      # Every non-PR trigger: `push` to main and manual dispatch. A push here means a
+      # merge that touched one of the paths above, so this is the full-suite signal on
+      # `main` — there is no scheduled run behind it any more.
+      - name: Run full suite (push and manual)
+        if: github.event_name != 'pull_request'
         working-directory: apps/web
         run: |
           pnpm exec playwright test --project=chromium \
