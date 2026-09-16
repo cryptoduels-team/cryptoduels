@@ -514,6 +514,8 @@ Enriquecer contexto con el grafo estructural. Graph context: mismo bloque que R0
 
 **Fallo del native facade** (binding error, lineage corrupto, consent denegado, timeout): capturar error exacto del CLI y reportar al director. **Fallback**: `code-review` inline (4D D1-D4) para cualquier complejidad. Ver sección "Motor de review".
 
+> **Tasa medida en el host de Pi (2026-09-16)**: 5 fallos de 5 en candidatos `high`/4R, 3 aciertos de 3 en `medium`/1 lens. Firma constante: `pi-empty-output`, ~65-70 s, `exit_code: 0`, `timed_out: false`, `prepared_reviewers: 0`, `host_relay.reviewers: []`. Los revisores **nunca se preparan** — el fallo está en el lanzamiento del relay, antes de que corra ningún modelo. Para un candidato `high` en este host, ir **directo al fallback 4D**: reintentar no ha cambiado el resultado ninguna vez, y cada intento cuesta ~70 s más un linaje que hay que abandonar. Es un recuento, no un diagnóstico: **no** está probado que la causa sea el 4R (grupos 4R sí se completaron en hosts/sesiones previos).
+
 **Nota**: el native facade pregunta al director solo si el CLI determina risk medium/high. Para MODERATE trivial (1-2 archivos), risk puede ser low → no pregunta. Para MODERATE que toca lógica sensible o SUBSTANTIAL, el consent es esperado. Correcto: deja que el CLI evalúe riesgo real.
 
 Tras invocación (cualquier motor): output debe contener las 4D D1-D4. Si falta alguna sección → reintentar 1 vez. Findings vacíos → check mecánico: debe haber al menos una referencia `archivo:línea` (patrón `.+:[0-9]+`), sino → fallo + reintentar.
