@@ -92,7 +92,14 @@ jobs:
       - name: Select specs for this change
         id: select
         if: github.event_name == 'pull_request'
-        run: node scripts/e2e-affected.mjs --base origin/${{ github.base_ref }} >> "$GITHUB_OUTPUT"
+        # `BASE_REF` goes through `env:` like the other selector values. `${{ }}` is
+        # substituted into the script before the shell parses it. `github.base_ref` is
+        # pinned to `main` by the `branches` filter above, so this is not exploitable
+        # today — but it should not be the branch filter that makes it safe when the
+        # same file already routes three other values defensively.
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: node scripts/e2e-affected.mjs --base "origin/$BASE_REF" >> "$GITHUB_OUTPUT"
 
       - name: Show selection reason
         if: github.event_name == 'pull_request'
