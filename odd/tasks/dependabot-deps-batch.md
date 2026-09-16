@@ -101,4 +101,53 @@ inválidos (`@vitest/coverage-v8@4.1.11(vitest@5.0.0)` y el inverso).
 
 ## Siguiente paso
 
-Commit por work-unit + PR. Los PRs #1220, #1221 y #1222 de dependabot quedan abiertos y bloqueados upstream (Stryker y el ecosistema de plugins de ESLint).
+Commit por work-unit + PR. Los PRs #1220, #1221 y #1222 de dependabot quedan abiertos y bloqueados upstream (Stryker y el ecosistema de plugins de ESLint); los tres llevan comentario con la evidencia y el criterio de re-chequeo. #1219 y #1223 quedaron cerrados automáticamente al aterrizar sus cambios en `main`.
+
+---
+
+## Cierre — rondas de `enterprise-review` y merge
+
+**PR #1228 MERGED** en `main` como `102f05637bd9ea344780ddcb3a3ee2c84ff97ba2` (2026-09-16T12:17:40Z). Commit total: **6** por work-unit.
+
+### Motor del review
+
+El facade nativo no pudo enlazar un linaje en esta sesión: `inspect` ofreció una ruta de rango comprometido que el controlador rechaza (solo acepta `ordinary|judgment-day`), `ordinary` acabó `blocked` sobre una proyección de workspace vacía, y el slot resultante `external.select_base_ref` fue rechazado por el capture (`belongs to a different session route`, `mutation_performed: false`, sin linaje creado). Se aplicó el fallback documentado por la skill: **`code-review` inline (D1–D4)**. `delivery: manual` (sin receipt nativo).
+
+### R0 — pre-flight
+
+`pnpm audit --audit-level=high` → *No known vulnerabilities* (exit 0). Sin patrones de exfiltración por `curl`/`wget` con secrets ni `pull_request_target`. `gh` 2.100.0 ≥ 2.97.0. `semgrep` no local → cubierto por CI (`semgrep-cloud-platform/scan` PASS). Grafo: risk **0.00**, 0 funciones/clases, 0 flujos.
+
+### R1 — discovery
+
+**0 findings** con confidence ≥ 80. Sin atajos añadidos; **cero líneas de lógica de producto** cambiadas en el lote. R2 no se ejecutó (R1 sin MEDIUM/HIGH).
+
+### R3 — dos items arreglados tras el ASK del director (anti-aplazamiento)
+
+| Commit | Qué | Evidencia |
+|---|---|---|
+| `3720e7de` | `fix(worker)`: clasificar timeouts de Effect con el **predicado público** `Cause.isTimeoutError` (brand `TimeoutErrorTypeId`) en vez del interno `_tag`. El duck-typing tenía un **falso positivo** real. | RED→GREEN probado: con el fix revertido fallan exactamente los 3 tests nuevos (*expected RpcTimeoutError to not be an instance of RpcTimeoutError*, etc.) y pasan los otros 61. El branch sin cobertura de `sendOperatorTransaction` ahora tiene test. |
+| `491b620e` | `chore(deps)`: alinear el floor del override de `nanoid` con el manifiesto. | La auditoría de overrides da **0 violaciones** (antes 4: vite, undici, ws, nanoid ×2). |
+
+El commit `3720e7de` incluye además el borrado de un **header de sección muerto y engañoso** en `effect-rpc-layer.ts` que el revisor GGA del hook `pre-commit` marcó (afirmaba que unos helpers "se delegan a cb-state-machine" cuando se importan).
+
+### Hallazgo de CI arreglado en causa raíz (no diferido)
+
+| Commit | Qué | Evidencia |
+|---|---|---|
+| `d932a5fb` | `fix(bdd)`: el step `When` reconstruía un discriminated union leyendo `.options` — estructura **privada** de zod — y exigía la **misma instancia** que construyó el schema. `specs/` no es un paquete del workspace, así que resolvía la copia hoisted transitiva **zod 3.25.76** mientras `packages/shared` usa **zod 4.6.5**; el extractor de discriminador de v3 no puede leer los internos de v4. Ahora se valida con `InboundMessageSchema.safeParse` (fuente única) y el `ack` de BDD por separado. | Falla reproducida localmente (`A discriminator value for key \`type\` could not be extracted from all schema options`, 38 steps). Tras el fix: **344 escenarios / 2576 steps, todos passing**; CI `BDD` y `PR Gate` PASS. |
+
+Por qué apareció tarde: `bdd.yml` solo se dispara con `specs/**` o `apps/worker/src/**`, y el lote de dependencias no tocaba ninguno. El fallo afloró al aterrizar el fix de Effect en `apps/worker/src`.
+
+### Verificación final
+
+- **Pre-merge (PR #1228)**: 14 checks, todos PASS — Aderyn, BDD, Contract Tests (con `forge test`), Env Sync, Hooks Guard, Playwright (46/46 money paths), PR Gate, Property Tests, Skills Layer, Socket, Vercel, semgrep.
+- **Post-merge (`main` @ 102f0563)**: BDD, Contracts, E2E (Playwright), Hooks Guard, Property Tests (Nightly), Skills Layer — **todos SUCCESS**. Working tree limpio y `main` local == `origin/main`.
+- **Local**: 475 shared + 2447 worker + 2314 web tests, 17+143 property, 403 + 28 contratos, 14 contratos compilados, smoke runtime de rocketh 0.21, builds de web y worker, gates de skills/hooks/env-sync/bdd/dry.
+
+### Deuda registrada (con evidencia, no silenciada)
+
+`tech-debt/testing/coverage-thresholds-unmet-on-main` (idéntico en `main`, `test:coverage` no está en CI), `tech-debt/worker/effect-timeout-tag-ducktyping` (resuelto en R3 salvo el endurecimiento del test contra el error real), `tech-debt/tooling/vitest5-stryker-incompatibility`, `tech-debt/tooling/eslint10-blocked-by-next-plugins`.
+
+### Efecto de entorno local
+
+`pnpm exec playwright install chromium` eliminó la revisión 1234 y no pudo descargar la 1243 (red bloqueada). El e2e local se ejecutó con el Chrome del sistema vía config temporal (ya eliminada). Recuperable con `pnpm exec playwright install` con conexión; CI usa su propio `playwright install`.
