@@ -171,6 +171,19 @@ describe('F2.2 — withTimeout', () => {
       expect(err).toBe('custom-error');
     }
   });
+
+  it('does not misclassify a forged `_tag: "TimeoutError"` as a real timeout', async () => {
+    // The classification must use the public `Cause.isTimeoutError` brand check.
+    // Duck-typing the private `_tag` treated ANY object shaped { _tag: 'TimeoutError' }
+    // as a real timeout and turned it into a ListenerTimeoutError.
+    const forged = Object.assign(new Error('forged tag'), { _tag: 'TimeoutError' });
+    const exit = await Effect.runPromiseExit(withTimeout(Effect.fail(forged), 5000, 'test-op'));
+
+    expect(exit._tag).toBe('Failure');
+    if (exit._tag === 'Failure') {
+      expect(Cause.squash(exit.cause)).toBe(forged);
+    }
+  });
 });
 
 // ═══════════════════════════════════════════════════════════════════

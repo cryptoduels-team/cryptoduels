@@ -18,6 +18,7 @@ import {
   isTransientOperatorError,
   OperatorDeterministicRevertError,
   OperatorSimulationError,
+  OperatorTimeoutError,
   OperatorTransientRpcError,
   sendOperatorTransaction,
   simulatePreSend,
@@ -248,6 +249,38 @@ describe('Mutation hardening: effect-operator-resilience', () => {
         }),
       );
       errorSpy.mockRestore();
+    });
+
+    it('does not misclassify a forged `_tag: "TimeoutError"` as OperatorTimeoutError', async () => {
+      // The classification must use the public `Cause.isTimeoutError` brand check.
+      // Duck-typing the private `_tag` turned ANY object shaped
+      // { _tag: 'TimeoutError' } into an OperatorTimeoutError, hiding real transient RPC
+      // failures behind a timeout classification on the fund-moving operator path.
+      vi.useFakeTimers();
+      const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => {});
+      const forged = Object.assign(new Error('forged tag'), { _tag: 'TimeoutError' });
+      const sendFn = vi.fn().mockImplementation(async () => {
+        throw forged;
+      });
+
+      const sendEffect: Effect.Effect<`0x${string}`, unknown> = Effect.tryPromise({
+        try: async () => (await sendFn()) as `0x${string}`,
+        catch: (e) => e,
+      });
+
+      const program = sendOperatorTransaction(sendEffect, 'createDuel');
+      const promise = Effect.runPromiseExit(program);
+      await vi.advanceTimersByTimeAsync(20_000);
+      const exit = await promise;
+
+      expect(exit._tag).toBe('Failure');
+      if (exit._tag === 'Failure') {
+        const err = Cause.squash(exit.cause);
+        expect(err).not.toBeInstanceOf(OperatorTimeoutError);
+        expect(err).toBeInstanceOf(OperatorTransientRpcError);
+      }
+      errorSpy.mockRestore();
+      vi.useRealTimers();
     });
   });
 });

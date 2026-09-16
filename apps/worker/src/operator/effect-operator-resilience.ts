@@ -210,11 +210,7 @@ export function sendOperatorTransaction(
           const revertData = extractRevertData(err);
           return Effect.fail(new OperatorDeterministicRevertError({ method, revertData }));
         }
-        if (
-          typeof err === 'object' &&
-          err !== null &&
-          (err as { _tag?: unknown })._tag === 'TimeoutError'
-        ) {
+        if (Cause.isTimeoutError(err)) {
           return Effect.fail(
             new OperatorTimeoutError({
               method,

@@ -102,11 +102,7 @@ export function withTimeout<T>(
     Effect.timeout(Duration.millis(timeoutMs)),
     Effect.catchCause((cause) => {
       const err = Cause.squash(cause);
-      if (
-        typeof err === 'object' &&
-        err !== null &&
-        (err as { _tag?: unknown })._tag === 'TimeoutError'
-      ) {
+      if (Cause.isTimeoutError(err)) {
         return Effect.fail(new ListenerTimeoutError({ operation: operationName, timeoutMs }));
       }
       return Effect.failCause(cause);
