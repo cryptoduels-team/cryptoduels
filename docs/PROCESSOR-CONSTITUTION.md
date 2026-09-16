@@ -1,7 +1,8 @@
 # Processor — Constitución del dominio
 
-> **Status**: Active · **Versión**: 2.2 · **Última actualización**: 2026-05-05 · **Owner**: cryptoduels-team
-> Currency: verified against codebase 2026-08-31. Desde la v2.2 el processor se modularizó: dispatch → `events/commands/{created,resolved,cancelled}.ts`, `balance-handlers.ts`, `skill-handlers.ts`, `chess-handlers.ts`, `pong-handlers.ts`. Las referencias a números de línea concretos apuntan a `processor.ts` en la revisión 2026-05-05; hoy, guíese por nombres de símbolo/módulo. Se añadió `pongGameManager` como dependencia opcional (Pong, gameType 4).
+> **Status**: Active · **Versión**: 2.2 · **Última actualización**: 2026-05-05
+> **Currency**: partially verified 2026-09-16. ✅ All named SUTs exist: processor.ts, listener.ts, types.ts, event-bus.ts, wide-logger.ts, abi.ts, delivery-manager.ts. Test files exist. ❌ Not verified: INV-X traceability and property test content not checked. · **Owner**: cryptoduels-team
+> Note (2026-08-31): desde la v2.2 el processor se modularizó: dispatch → `events/commands/{created,resolved,cancelled}.ts`, `balance-handlers.ts`, `skill-handlers.ts`, `chess-handlers.ts`, `pong-handlers.ts`. Las referencias a números de línea concretos apuntan a `processor.ts` en la revisión 2026-05-05; hoy, guíese por nombres de símbolo/módulo. Se añadió `pongGameManager` como dependencia opcional (Pong, gameType 4).
 > **Naturaleza**: invariantes permanentes del módulo que traduce eventos on-chain a estado del worker y notificaciones al jugador.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro debe respetar y por la cual se le valida.

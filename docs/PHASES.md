@@ -1,6 +1,6 @@
 # CryptoDuels — Fases de Implementación
 
-> Last updated: 2026-08-31 — Currency: verified against codebase 2026-08-31 (estados de fase vigentes; PWA en curso).
+> Last updated: 2026-09-16 — Currency: verified against codebase 2026-09-16. Checked items confirmed present in `contracts/`, `apps/worker/src/`, `apps/web/src/`. Unchecked items remain unimplemented. PWA manifest/installability still pending.
 
 ## Fase 1: Smart Contracts
 - [x] Setup Hardhat project con Solidity 0.8.28

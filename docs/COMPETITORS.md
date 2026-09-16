@@ -1,8 +1,8 @@
 # Competidores y oportunidades
 
-Estudio de mercado inicial realizado 2026-03-27, actualizado 2026-07-15.
-Fuentes: 25+ sitios web, repos, documentacion publica.
-> Currency: claims sobre CryptoDuels verificados contra codebase 2026-08-31; los datos de mercado de terceros siguen siendo snapshot 2026-03-27 y requieren re-verificacion externa antes de decisiones estrategicas.
+> **Snapshot de mercado**: 2026-03. Este documento es un registro histórico; re-verificar las fuentes externas antes de usarlo como datos vivos para decisiones estratégicas.
+>
+> Currency: verified CryptoDuels claims 2026-09-16; market data snapshot 2026-03, re-verify before strategic use.
 
 **Nota**: Datos de mercado al 2026-03-27. Volumenes, fees y modelos pueden haber
 cambiado desde la ultima revision. Verificar fuentes antes de decisiones estrategicas.

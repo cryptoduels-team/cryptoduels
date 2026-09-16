@@ -1,6 +1,7 @@
 # NonceQueue — Constitución del dominio
 
-> **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05 · **Owner**: cryptoduels-team
+> **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05
+> **Currency**: partially verified 2026-09-16. ✅ SUT exists: nonce-queue.ts (apps/worker/src/operator/nonce-queue.ts). Corregido: la referencia a `retry-manager.ts` (inexistente) → el ciclo post-broadcast RBF vive en `rbf.ts` (existente, con rbf.test.ts). ❌ Not verified: property test traceability not checked. · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del coordinador secuencial de transacciones del operator wallet.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro debe respetar y por la cual se le valida.
@@ -167,7 +168,7 @@ La cola **no testea** los siguientes items, no por pereza sino porque pertenecen
 
 | # | Pregunta adversarial | Por qué fuera de scope de NonceQueue | Dónde sí se testea |
 |---|---|---|---|
-| RBF | Replace-by-Fee, speed-up, cancel | La cola asigna nonce y broadcast inicial. Ciclo de vida post-broadcast (timeout receipt, gas bump, cancel) vive en la capa retry-manager / receipt poller | `operator-wallet-management` skill §6 + futura `apps/worker/src/operator/retry-manager.ts` |
+| RBF | Replace-by-Fee, speed-up, cancel | La cola asigna nonce y broadcast inicial. Ciclo de vida post-broadcast (timeout receipt, gas bump, cancel) vive en la capa RBF: `apps/worker/src/operator/rbf.ts` | `operator-wallet-management` skill §6 + `rbf.ts` + `rbf.test.ts` |
 | Gas | EIP-1559 priority floor, gas estimation | Out-of-scope. La cola no inspecciona gas; `execute()` callback decide gas en su capa | `operator-wallet-management` skill §4 |
 | Balance | Operator RON / VRF reserve, alertas tier | La cola no observa balance. Pausa de matchmaking en EMERGENCY se resuelve en una capa superior | `operator-wallet-management` skill §9 + `balance-monitor.ts` |
 | Volume cap | Max createDuel/hora con Redis INCR | Defensa anti-spam. La cola es agnóstica al tipo de transacción | `operator-wallet-management` skill §10 |

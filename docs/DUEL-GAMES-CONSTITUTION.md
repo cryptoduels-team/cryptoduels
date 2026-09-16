@@ -2,7 +2,7 @@
 
 Version: 1.0  ·  Status: ACTIVE  ·  Owner: web/duel + web/games/* (P4.3 grade-up)
 
-> Currency: verified against codebase 2026-08-31. Drift noted: `@sentry/nextjs`
+> Currency: verified against codebase 2026-09-16. Drift noted: `@sentry/nextjs`
 > is NOT installed in `apps/web` and `useDuelResultVerification` no longer
 > performs Sentry side effects — `onSkip` is an available-but-unwired API
 > (see comment at `apps/web/src/duels/hooks/useDuelResultVerification.ts`

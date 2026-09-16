@@ -1,6 +1,7 @@
 # Event Listener — Constitución del dominio
 
-> **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05 · **Owner**: cryptoduels-team
+> **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05
+> **Currency**: partially verified 2026-09-16. ✅ SUT exists: listener.ts (400 LoC, claimed 283). ❌ Not verified: all structural claims and property test traceability not checked. · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del subsistema de subscripción a eventos on-chain del Vault. Un solo SUT: `apps/worker/src/events/listener.ts` (283 LoC, clase `EventListener`).
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro del listener debe respetar y por la cual se le valida.

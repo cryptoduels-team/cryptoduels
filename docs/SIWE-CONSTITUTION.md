@@ -1,6 +1,7 @@
 # SiweVerifier — Constitución del dominio
 
-> **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05 · **Owner**: cryptoduels-team
+> **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05
+> **Currency**: partially verified 2026-09-16. ✅ SUTs exist: siwe.ts (206 LoC, claimed 103), nonce.ts (54 LoC, stored in Redis — GETDEL atómico, TTL 300s, fail-closed sin fallback a Map), origin-validator.ts (152 LoC ✓). All property test invariants present. Filas de razonamiento §11/§13 actualizadas a semántica Redis (antes describían Map.delete in-memory). ❌ Not verified: LoC drift in siwe.ts significant (doubled). Traceability to test files not checked. · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del verificador de identidad WS — el primer eslabón entre `wallet → handshake → sesión autenticada`.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro de auth debe respetar y por la cual se le valida.
@@ -90,7 +91,7 @@ Las propiedades no se garantizan con una sola línea. Capas redundantes que se p
 | Uniform failure (#2) | Un solo retorno de éxito (al final) y un solo retorno de fallo (al final) | El catch deja todos los flags en false → cae al return de fallo | Logger registra `auth:failed` sin distinguir reason — el log NO es canal lateral |
 | AllChecksRun (#3) | Los flags se asignan secuencialmente con `=` (no `if (...) return`) | El `await message.verify()` está SIEMPRE dentro del try, evaluado tras los checks síncronos | Tests property-based con flag tuples 2^7 = 128 combos verifican cada uno |
 | NoBypass (#4) | Un solo `if (a && b && c && d && e && f && g && address)` chequea TODOS | Test property compara contra ground-truth AND para 100 inputs aleatorios | Mutation testing target — `&&` → `\|\|` muere por strict count |
-| SingleUse (#5) | `Map.delete()` antes del check TTL — el get() recupera, delete() bloquea posteriores | TTL 5min limita ventana incluso si el delete fallara | `has()` reusa misma lógica que consume — no hay "soft-check" que pueda divergir |
+| SingleUse (#5) | `consume()` usa GETDEL — lectura y borrado atómicos en una sola operación Redis | TTL 300s acota la ventana del nonce aunque el consumidor caiga tras el GETDEL | `has()` (EXISTS) es solo diagnóstico y no participa en la autenticación — no hay "soft-check" que pueda divergir del consume |
 | TTL (#6) | Cleanup periódico cada 1 min remueve expirados del store | `consume()` borra del store ANTES de evaluar TTL → un nonce expirado se borra y devuelve `false` (idempotente, no resucitable por race) | Cleanup timer `unref()` permite shutdown sin colgar |
 | UniqueGeneration (#7) | `crypto.randomBytes(16)` — 128 bits entropy | Format `/^[0-9a-f]{32}$/` pinned por property test | Set.size === N para N hasta 1000 confirma ausencia de colisión |
 
@@ -189,7 +190,7 @@ El verifier **no testea** los siguientes items, no por pereza sino porque perten
 |---|---|---|---|
 | ECDSA recovery correctness | ¿La firma recupera la address correcta? | Lo hace `siwe` library (3.x) con `viem` underneath — ya está testeado upstream | `siwe` package tests, `viem` tests |
 | Wallet binding to session | ¿La address autenticada se persiste correctamente en la session map? | Eso lo hace `WsServer.handleUpgrade` con `SessionRegistry` | `ws-server.test.ts` (futuro P3.3) |
-| Concurrent verify() races | Dos peticiones simultáneas para el mismo nonce — ¿solo una gana? | `safeCompare` y `consume` son síncronas y consecutivas (no hay await entre ellas), por lo que el `Map.delete` dentro de consume es atómico bajo el event loop. La única ventana async es POST-consume durante `await message.verify()` (ECDSA recover) — pero el delete ya pasó, así que una segunda petición con el mismo nonce verá `consume → false` y rechazará vía INV-NoBypass | `ws-server.integration.test.ts` (futuro, valida bajo cargas reales y latency) |
+| Concurrent verify() races | Dos peticiones simultáneas para el mismo nonce — ¿solo una gana? | GETDEL es atómico del lado Redis: solo el primer consume() obtiene el valor; el segundo recibe `null` y rechaza vía INV-NoBypass. La ventana async de `await message.verify()` (ECDSA recover) es post-consume y no reintroduce el nonce | `nonce.property.test.ts`, `nonce-fail-closed.test.ts` |
 | Domain mismatch SIWE message vs config | El mensaje firma con `cryptoduels.gg` pero config tiene `vercel.app` allowlist | El verifier valida con `cfg.siweDomains.isAllowedDomain(message.domain)` — pero la wallet pudo firmar con un domain malicioso | Cubierto en INV-NoBypass + ejemplo T.4 |
 | HTTPS enforcement | ¿El uri debe ser https? | `OriginValidator.isAllowedOrigin` valida allowlist completa, incluyendo scheme | `origin-validator.test.ts` |
 | Rate limiting per address | Brute-forcing nonces | Capa upstream (rate limiter en WsServer) | Out-of-MVP, post-launch |
@@ -226,7 +227,7 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 | 5 | ChainId mismatch | `siwe.property.test.ts::INV-NoBypass` (flags.chainValid=false) + `siwe.test.ts::T.5` |
 | 6 | expirationTime vacío | `siwe.property.test.ts::INV-NoBypass` (flags.hasExpiration=false) + `siwe.test.ts::T.7` |
 | 7 | Timing oracle por response latency | `siwe.property.test.ts::INV-AllChecksRun` (mockVerify ALWAYS called when parses — no skip-on-early-fail) |
-| 8 | Race: dos peticiones mismo nonce | OUT-OF-SCOPE §10 (capa WS server, no verifier) — atomicidad del Map.delete cubre el caso single-threaded |
+| 8 | Race: dos peticiones mismo nonce | OUT-OF-SCOPE §10 (capa WS server, no verifier) — la atomicidad de GETDEL en Redis cubre el caso concurrente (no depende del event loop) |
 | 9 | Nonce expira (>5 min) | `nonce.property.test.ts::INV-TTL::any age > TTL → false uniformly` + `nonce.test.ts::consume returns false for expired` |
 
 > *Si añades una propiedad nueva (#8+) o pregunta nueva (Q10+), DEBE aparecer aquí con un test concreto antes de cerrar el PR — o aparecer en §10 como rechazo consciente con razón.*

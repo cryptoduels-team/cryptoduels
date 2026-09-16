@@ -1,6 +1,7 @@
 # Resolver — Constitución del dominio
 
-> **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05 · **Owner**: cryptoduels-team
+> **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05
+> **Currency**: partially verified 2026-09-16. ✅ SUTs exist: GameResolver.sol (stateless, 0 storage), IGameResolver.sol (interface). Invariant tests exist at contracts/test/invariants/resolver.property.test.ts. ❌ Not verified: mutation baseline claims (100% 2026-05-12) not re-checked against current Gambit output. · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del contrato árbitro de resultados.
 > **NO es** documentación del código (eso vive en `GameResolver.sol`).
 > **SÍ es** la base que cualquier upgrade o nuevo gameType debe respetar y por la cual se le valida.

@@ -1,5 +1,7 @@
 # WALLET Constitution
 
+> Currency: verified against codebase 2026-09-16.
+
 > Spec ejecutable de los 3 SUTs del dominio `web/wallet` —
 > `WalletQueryPredicates`, `WalletErrorParsers`, `AmountInputValidator`.
 > Patrón P4.2 (REWRITE-espejo de CHESS-CONSTITUTION): 8 INV-X distribuidos sobre 3 SUTs

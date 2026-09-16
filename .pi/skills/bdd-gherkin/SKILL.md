@@ -15,7 +15,7 @@ auto_invoke:
 
 ## Contexto del Proyecto (CryptoDuels)
 
-Sistema BDD con Cucumber 13.2.x (latest 13.2.1) + `tsx` loader + TypeScript ~6.0.3, runnable con `pnpm test:bdd`. Roadmap en `docs/bdd-roadmap/` (00-07, ~630 escenarios planeados); infraestructura (fase 00) completada, escenarios por dominio en progreso.
+Sistema BDD con Cucumber 13.2.x (latest 13.2.1) + `tsx` loader + TypeScript ~6.0.3, runnable con `pnpm test:bdd`. Living BDD source of truth is `specs/features/` + `specs/step-definitions/` (401+ implemented scenarios across auth, matchmaking, duels, events, WS).
 
 ### Notas de Cucumber 13.x (breaking changes y novedades)
 
@@ -152,7 +152,7 @@ node scripts/run-bdd.mjs --quiet                # CI-friendly
 
 3. **PASS en CI == feature funciona**: la batería de escenarios BDD es la única fuente de verdad sobre si una funcionalidad opera correctamente. Si el CI da verde, cualquier jugador que llegue a ese flujo en la app real debe experimentar el comportamiento descrito. Si encontramos un caso donde el CI da verde pero la app real no se comporta así, es un bug en el BDD (falso positivo) y se trata con la misma prioridad que un bug de producción.
 
-4. **Cobertura exhaustiva**: los escenarios BDD deben cubrir todos los casos de uso reales del proyecto. No vale cubrir solo el happy path. El roadmap de BDD (`docs/bdd-roadmap/`) define ~630 escenarios planeados — cada dominio (auth, matchmaking, duels, eventos, WS) debe tener escenarios que cubran:
+4. **Cobertura exhaustiva**: los escenarios BDD deben cubrir todos los casos de uso reales del proyecto. No vale cubrir solo el happy path. El living BDD en `specs/features/` (auth, matchmaking, duels, eventos, WS) ya incluye 401+ escenarios implementados — cada dominio debe tener escenarios que cubran:
    - Happy path (lo normal)
    - Edge cases (límites, valores extremos)
    - Error paths (lo que debe fallar y cómo)
@@ -303,4 +303,7 @@ Ninguna de las 43 features usa `@capa1` (0 de 352 escenarios). `testCapa1` lo as
 |---|---|---|
 | `references/gherkin-reference.md` | Referencia Gherkin + Cucumber (keywords, step arguments, tags, hooks, Expressions, parallel) | Antes de escribir features/step definitions complejos |
 | `references/rules.yaml` | Contrato verificable para `verify-skills` | Ejecutar `verify-skills` |
-| `docs/bdd-roadmap/*.md` | Checklist de escenarios por dominio (00-07) | Al planear qué escenario implementar |
+Living BDD (`specs/features/` + `specs/step-definitions/`)
+
+| `specs/features/<dominio>/<tema>.feature` | Escenario Gherkin por dominio (auth, matchmaking, duels, events, ws) | Al escribir step definitions |
+| `specs/step-definitions/<dominio>/` | Step definitions correspondientes | Al implementar la lógica de verificación |

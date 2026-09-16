@@ -1,6 +1,6 @@
 # MATCHMAKING-WS-CONSTITUTION — `web/matchmaking + web/ws` (cliente)
 
-> Currency: verified against codebase 2026-08-31 (4 SUTs paths confirmed; reducer SUT row corrected to `ws/state/game-reducer.ts`).
+> Currency: verified against codebase 2026-09-16 (4 SUTs paths confirmed; reducer SUT row corrected to `ws/state/game-reducer.ts`).
 
 > Spec ejecutable de los 4 SUTs colaborativos del cliente que orquestan el ciclo de vida de matchmaking + WebSocket. Mirror de `DUEL-GAMES-CONSTITUTION.md` (P4.3) y `WALLET-CONSTITUTION.md` (P4.2).
 

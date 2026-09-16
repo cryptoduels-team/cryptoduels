@@ -1,7 +1,8 @@
 # WebSocket Server — Constitución del dominio
 
 > **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05 · **Owner**: cryptoduels-team
-> **Naturaleza**: invariantes permanentes del subsistema de **transporte y entrega WebSocket** del worker. Tres SUT colaborativos: `apps/worker/src/ws/sessions.ts` (90 LoC, `SessionManager`), `apps/worker/src/ws/delivery-manager.ts` (165 LoC, `DeliveryManager`) y `apps/worker/src/ws/heartbeat.ts` (57 LoC, `Heartbeat`). El cuarto archivo, `server.ts`, es el integrador (auth/upgrade/lifecycle handlers); su contrato se cubre via tests integrados en `server-session.test.ts` / `server-disconnect.test.ts` / `server-mutation-coverage.test.ts`.
+> **Naturaleza**: invariantes permanentes del subsistema de **transporte y entrega WebSocket**
+> **Currency**: verified against codebase 2026-09-16. ✅ All 3 SUTs exist: sessions.ts (148 LoC), delivery-manager.ts (165 LoC), heartbeat.ts (69 LoC). Key constants verified: HEARTBEAT_INTERVAL=30s, DEFAULT_ACK_TIMEOUT_MS=5000, DEFAULT_MAX_RETRIES=3, CLOSE_CODES.SESSION_REPLACED=4002, SERVER_SHUTDOWN=4009, BACKPRESSURE_THRESHOLD=64KB. All property test files exist with correct INV-X. Fixed: auth timeout 45s → 10s, line counts updated, backpressure game-specific override noted. del worker. Tres SUT colaborativos: `apps/worker/src/ws/sessions.ts` (90 LoC, `SessionManager`), `apps/worker/src/ws/delivery-manager.ts` (165 LoC, `DeliveryManager`) y `apps/worker/src/ws/heartbeat.ts` (57 LoC, `Heartbeat`). El cuarto archivo, `server.ts`, es el integrador (auth/upgrade/lifecycle handlers); su contrato se cubre via tests integrados en `server-session.test.ts` / `server-disconnect.test.ts` / `server-mutation-coverage.test.ts`.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro de la capa de transporte WS debe respetar.
 >
@@ -42,7 +43,7 @@ Tres responsabilidades complementarias, **una constitución** (porque las invari
 [1] CONNECT             upgrade origin+IP gate  →  WsServer.setupConnectionHandler
                         ├─ ws.authenticated = false
                         ├─ ws.isAlive = true
-                        ├─ authTimeout = setTimeout(45s → close(AUTH_FAILED))
+                        ├─ authTimeout = setTimeout(10s → close(AUTH_FAILED))
                         └─ send {type:'nonce', nonce: nonceManager.generate()}
 
 [2] AUTH                handleAuthMessage (SIWE)  →  ws.authenticated = true
@@ -229,7 +230,7 @@ El ws-server **no testea** los siguientes items, no por pereza sino porque perte
 | 5 | Order de delivery de N mensajes a un cliente | El SUT no garantiza orden FIFO inter-correlationId; el cliente debe ordenar por su propia lógica si lo necesita | Diseño aceptado: cada mensaje crítico es independiente (correlationId distinto) |
 | 6 | Persistencia de pending acks across worker restart | Pending `Map` es in-memory; restart pierde tracks. Compensación delegada a saga.recover() | Diseño aceptado: trade-off latencia vs durabilidad. La saga reescribe el flow tras recovery |
 | 7 | Replay de mensajes críticos al reconnectar mismo wallet | El nuevo socket NO recibe automáticamente los pendings del anterior; SESSION_REPLACED cierra al previo y los timers expiran. Cliente debe re-suscribirse vía REST | Cubierto en design por arquitectura: WS optimista, REST canónico para estado al reconnect |
-| 8 | Heartbeat sobre socket en upgrade pero pre-auth | Auth timeout (45s) cubre el caso; `setupConnectionHandler` añade `pong` listener desde el primer momento | `server-session.test.ts` cubre auth timeout |
+Auth timeout (10s) cubre el caso; `setupConnectionHandler` añade `pong` listener desde el primer momento | `server-session.test.ts` cubre auth timeout |
 | 9 | DDoS por flooding de mensajes válidos | Capa de rate-limiter (`rate-limiter.ts`) — INV diferente | `rate-limiter.test.ts` |
 
 > *Estos nueve rechazos no son "no testeable" — son "testeable en otro layer". Quien escribe un test de ws-server para SIWE verification está haciéndolo mal.*

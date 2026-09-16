@@ -1,6 +1,7 @@
 # Schemas — Constitución del dominio
 
-> **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05 · **Owner**: cryptoduels-team
+> **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05
+> **Currency**: partially verified 2026-09-16. ✅ SUTs exist: schemas.ts (188 LoC, claimed 111), normalize-address.ts (13 LoC ✓). Test files exist. ❌ Not verified: property test traceability not checked against actual test files. · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes de la frontera de validación web↔worker. Dos sub-componentes: `ClientMessageSchema` (Zod discriminated union de mensajes inbound) y `normalizeAddress` (canonicalizador de direcciones hex).
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro de la validación de boundary debe respetar y por la cual se le valida.
