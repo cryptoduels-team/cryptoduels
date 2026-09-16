@@ -19,7 +19,7 @@ Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/
 | revisar diff multidimension | `code-review` | revisar codigo o PR de forma agnostica al agente |
 | implementar juego con elección del jugador | `commit-reveal-games` | cuando implementes juegos con elección del jugador (commit-reveal), NO para V... |
 | Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\" | `deploy-to-vercel` |  |
-| iniciar tarea compleja | `enforce-skills` | cuando inicies una tarea multi-archivo o necesites cargar skills antes de imp... |
+| iniciar tarea compleja | `enforce-skills` | cuando inicies una tarea multi-archivo, necesites cargar skills antes de implementar, o busques una skill externa para un concepto no cubierto (MCP SEP-2640)... |
 | review PR enterprise | `enterprise-review` | cuando hagas review de PR enterprise o necesites validacion production-ready |
 | Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests | `github-pr` |  |
 | specs no claras | `grill-with-docs` | cuando las specs no esten claras, antes de empezar un feature nuevo, o necesi... |
