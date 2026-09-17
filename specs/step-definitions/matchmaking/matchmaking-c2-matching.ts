@@ -1,8 +1,8 @@
 /**
- * Matchmaking C2 — Matching step definitions (FIFO, gameType filter, cross-tier).
+ * Matchmaking C2 — Matching step definitions (FIFO, gameType filter, same-tier).
  *
- * Covers: tryMatch FIFO ordering, gameType filtering, cross-tier matching
- * via tryMatchTiered, queue depth assertions after matching.
+ * Covers: tryMatch FIFO ordering, gameType filtering,
+ * queue depth assertions after matching.
  *
  * @module matchmaking-c2-matching
  */
@@ -27,7 +27,6 @@ When(/se intenta emparejar "([^"]+)" instant$/, async function (this: BDDWorld, 
       player2: match.player2,
       tierId: match.tierId,
       gameType: match.gameType,
-      crossTier: false,
     });
   }
 });
@@ -49,29 +48,6 @@ When(
         player2: match.player2,
         tierId: match.tierId,
         gameType: match.gameType,
-        crossTier: false,
-      });
-    }
-  },
-);
-
-/** Attempt tiered matching (cross-tier fallback). */
-When(
-  /se intenta emparejar tiered "([^"]+)" instant$/,
-  async function (this: BDDWorld, tierName: string) {
-    const tierId = parseInt(tierName.replace('TIER_', ''), 10);
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    const match = await this.state.worker.matchmaking.tryMatchTiered(tierId, undefined);
-    this.state.match = match;
-    if (match) {
-      this.state.matchHistory.push({
-        player1: match.player1,
-        player2: match.player2,
-        tierId: match.tierId,
-        gameType: match.gameType,
-        crossTier: match.crossTier ?? false,
       });
     }
   },
@@ -160,25 +136,3 @@ Then(
     }
   },
 );
-
-/** Then the match has crossTier=true. */
-Then(/el match tiene crossTier=true$/, function (this: BDDWorld) {
-  const match = this.state.match;
-  if (!match) {
-    throw new Error('No match — cannot verify crossTier');
-  }
-  if (match.crossTier !== true) {
-    throw new Error(`Expected crossTier=true but got ${match.crossTier ?? false}`);
-  }
-});
-
-/** Then the match has crossTier=false. */
-Then(/el match tiene crossTier=false$/, function (this: BDDWorld) {
-  const match = this.state.match;
-  if (!match) {
-    throw new Error('No match — cannot verify crossTier');
-  }
-  if (match.crossTier !== false) {
-    throw new Error(`Expected crossTier=false but got ${match.crossTier ?? true}`);
-  }
-});

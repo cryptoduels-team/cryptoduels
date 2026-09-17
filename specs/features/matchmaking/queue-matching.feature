@@ -30,22 +30,22 @@ Feature: Emparejamiento FIFO y filtros
     And la cola "TIER_1" Dice tiene depth=1
 
   @bdd @c2
-  Scenario: cross-tier empareja TIER_1 con TIER_2
+  Scenario: Players de tier diferente no se emparejan (queue-matching)
     Given un jugador "0xaaa" se unio a "TIER_1" instant
     And un jugador "0xbbb" se unio a "TIER_2" instant
-    When se intenta emparejar tiered "TIER_1" instant
-    Then el match tiene crossTier=true
-    And el match tiene player1 y player2
+    When se intenta emparejar "TIER_1" instant
+    Then el emparejamiento no se produce
+    And el jugador "0xaaa" sigue en la cola
+    And el jugador "0xbbb" sigue en la cola
 
   @bdd @c2
-  Scenario: cross-tier prioriza same-tier
+  Scenario: Same-tier prioriza sobre cross-tier (queue-matching)
     Given 2 jugadores ya en cola "TIER_1" instant: P1, P2
     And un jugador "0xccc" se unio a "TIER_2" instant
-    When se intenta emparejar tiered "TIER_1" instant
-    Then el match tiene crossTier=false
-    And el match tiene player1 y player2
+    When se intenta emparejar "TIER_1" instant
+    Then el match tiene player1 y player2
     And la cola "TIER_1" instant tiene depth=0
-    And la cola "TIER_2" instant tiene depth=1
+    And el jugador "0xccc" sigue en la cola
 
   @bdd @c2
   Scenario: emparejar con solo un jugador no produce match

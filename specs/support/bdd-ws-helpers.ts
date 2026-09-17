@@ -207,13 +207,6 @@ export function buildTestDeps(): HandlerDeps {
       return 0;
     }
 
-    async tryMatchTiered(
-      _tierId?: number,
-      _gameType?: number,
-    ): Promise<import('../../apps/worker/src/infra/interfaces.js').MatchResult | null> {
-      return null;
-    }
-
     async clear(): Promise<void> {}
   })() as unknown as MatchmakingQueue;
 
