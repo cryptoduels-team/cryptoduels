@@ -13,6 +13,7 @@
  */
 
 import { Then } from '@cucumber/cucumber';
+import type { BDDWorld } from '../../support/bdd-world-model.js';
 
 /** Assert that the session is active. */
 Then(/la sesion deberia estar activa$/, function (this: { state: Record<string, unknown> }) {
@@ -93,25 +94,22 @@ Then(/el JWT de Waypoint deberia ser valido$/, function (this: { state: Record<s
 });
 
 /** Assert vault balance equals expected USDC (BigInt variant). */
-Then(
-  /el vault balance es (\d+) USDC \(BigInt\)\s*$/,
-  function (this: { state: Record<string, unknown> }, _usdcStr: string) {
-    if (!this.state.worker) throw new Error('BDD worker not booted');
-    if (!this.state.player1) throw new Error('No player1 set');
-    const vault = this.state.worker.vault;
-    const addr = this.state.player1.address as `0x${string}`;
-    const expected = BigInt(_usdcStr) * 1_000_000n;
-    const actual = vault.getBalance(addr);
-    if (actual !== expected) {
-      throw new Error(
-        `Expected vault balance ${expected}n but got ${actual}n (expected ${_usdcStr} USDC, got ${Number(actual) / 1_000_000} USDC)`,
-      );
-    }
-  },
-);
+Then(/el vault balance es (\d+) USDC \(BigInt\)\s*$/, function (this: BDDWorld, _usdcStr: string) {
+  if (!this.state.worker) throw new Error('BDD worker not booted');
+  if (!this.state.player1) throw new Error('No player1 set');
+  const vault = this.state.worker.vault;
+  const addr = this.state.player1.address as `0x${string}`;
+  const expected = BigInt(_usdcStr) * 1_000_000n;
+  const actual = vault.getBalance(addr);
+  if (actual !== expected) {
+    throw new Error(
+      `Expected vault balance ${expected}n but got ${actual}n (expected ${_usdcStr} USDC, got ${Number(actual) / 1_000_000} USDC)`,
+    );
+  }
+});
 
 /** Assert vault balance is zero. */
-Then(/el vault balance es 0\s*$/, function (this: { state: Record<string, unknown> }) {
+Then(/el vault balance es 0\s*$/, function (this: BDDWorld) {
   if (!this.state.worker) throw new Error('BDD worker not booted');
   if (!this.state.player1) throw new Error('No player1 set');
   const vault = this.state.worker.vault;
@@ -123,17 +121,14 @@ Then(/el vault balance es 0\s*$/, function (this: { state: Record<string, unknow
 });
 
 /** Assert vault balance equals an exact raw value. */
-Then(
-  /el vault balance reflects exactly (\d+)\s*$/,
-  function (this: { state: Record<string, unknown> }, _amount: string) {
-    if (!this.state.worker) throw new Error('BDD worker not booted');
-    if (!this.state.player1) throw new Error('No player1 set');
-    const vault = this.state.worker.vault;
-    const addr = this.state.player1.address as `0x${string}`;
-    const expected = BigInt(_amount);
-    const actual = vault.getBalance(addr);
-    if (actual !== expected) {
-      throw new Error(`Expected vault balance ${expected}n but got ${actual}n`);
-    }
-  },
-);
+Then(/el vault balance reflects exactly (\d+)\s*$/, function (this: BDDWorld, _amount: string) {
+  if (!this.state.worker) throw new Error('BDD worker not booted');
+  if (!this.state.player1) throw new Error('No player1 set');
+  const vault = this.state.worker.vault;
+  const addr = this.state.player1.address as `0x${string}`;
+  const expected = BigInt(_amount);
+  const actual = vault.getBalance(addr);
+  if (actual !== expected) {
+    throw new Error(`Expected vault balance ${expected}n but got ${actual}n`);
+  }
+});

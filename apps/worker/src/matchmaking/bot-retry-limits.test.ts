@@ -21,11 +21,11 @@ import {
 import { resetDuelCircuitBreaker } from '../ws/saga/create-duel-saga.js';
 import {
   cancelAllBotTimers,
-  MAX_BOT_RETRIES,
   resetBotRecoveryState,
   resetBotRetryCounters,
   scheduleBotMatch,
 } from './bot.js';
+import { MAX_BOT_RETRIES } from './bot-constants.js';
 import { MatchmakingQueue } from './queue.js';
 
 // ── Local aliases ──────────────────────────────────────────────────────

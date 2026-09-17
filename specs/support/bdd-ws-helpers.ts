@@ -16,12 +16,16 @@ import type { Config } from '../../apps/worker/src/config.js';
 import type { DuelCreator } from '../../apps/worker/src/duels/creator.js';
 import type { DuelStateManager } from '../../apps/worker/src/duels/state.js';
 import type { TypedEventBus } from '../../apps/worker/src/infra/event-bus.js';
-import type { IMatchmakingQueue } from '../../apps/worker/src/infra/interfaces.js';
+import type {
+  DuelEntry,
+  IMatchmakingQueue,
+  PlayerEntry,
+} from '../../apps/worker/src/infra/interfaces.js';
 import type { MatchmakingQueue } from '../../apps/worker/src/matchmaking/queue.js';
 import type { HandlerDeps } from '../../apps/worker/src/ws/handlers.js';
 import type { SessionManager } from '../../apps/worker/src/ws/sessions.js';
 
-/** Fake WebSocket que captura todos los mensajes enviados. */
+/** Fake WebSocket that captures every message sent. */
 export interface FakeWs {
   messagesSent: Array<{ type: string; payload?: Record<string, unknown> }>;
   sentRaw: string[];
@@ -39,7 +43,7 @@ export interface FakeWs {
   lastAuthValidation: number;
 }
 
-/** Contexto compartido entre steps del mismo escenario. */
+/** Shared context across the steps of one scenario. */
 export interface BddWsContext {
   ws: FakeWs;
   deps: HandlerDeps;
@@ -47,8 +51,10 @@ export interface BddWsContext {
 }
 
 /** Creates vi.fn() mockers without importing vitest (avoids CJS/CommonJS errors). */
-function createMockFn(_fn?: (...args: unknown[]) => unknown): (...args: unknown[]) => unknown {
-  return ((..._args: unknown[]) => undefined) as (...args: unknown[]) => unknown;
+function createMockFn(impl?: (...args: unknown[]) => unknown): (...args: unknown[]) => unknown {
+  return ((...args: unknown[]) => (impl ? impl(...args) : undefined)) as (
+    ...args: unknown[]
+  ) => unknown;
 }
 
 /**
@@ -71,10 +77,7 @@ export function createFakeWs(address: string): FakeWs {
     lastAuthValidation: Date.now(),
     readyState: 1,
     close: createMockFn(() => {
-      Object.assign(fakeWs as unknown as Record<string, unknown>, { readyState: 3 }) as Record<
-        string,
-        unknown
-      >;
+      fakeWs.readyState = 3;
     }),
     ping: createMockFn(),
     send: ((data: string) => {
@@ -102,9 +105,9 @@ export function createFakeWs(address: string): FakeWs {
  */
 export function buildTestDeps(): HandlerDeps {
   const queue = new (class implements IMatchmakingQueue {
-    queues = new Map<string, import('../../apps/worker/src/matchmaking/queue.js').PlayerEntry[]>();
+    queues = new Map<string, PlayerEntry[]>();
     playerQueues = new Map<string, string>();
-    inDuel = new Map<string, import('../../apps/worker/src/matchmaking/queue.js').DuelEntry>();
+    inDuel = new Map<string, DuelEntry>();
     matchedPlayers = new Set<string>();
 
     async addPlayer(
