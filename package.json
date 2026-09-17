@@ -35,7 +35,7 @@
     "check:file-size": "node scripts/check-file-size.mjs",
     "check:env-sync": "node scripts/check-env-sync.mjs",
     "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts",
-    "type-check": "turbo run type-check",
+    "type-check": "turbo run type-check && tsc --noEmit -p specs/tsconfig.json",
     "type-check:hooks": "tsc --noEmit -p .pi/tsconfig.json",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

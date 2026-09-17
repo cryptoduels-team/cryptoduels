@@ -1,8 +1,8 @@
 /**
  * Matchmaking C2 — FIFO matching step definitions.
  *
- * Covers: cross-tier matching via tryMatchTiered, match result
- * assertions (player count, cross-tier flag, no-match).
+ * Covers: same-tier matching via tryMatch, match result
+ * assertions (player count, no-match, queue membership).
  *
  * Reuses from C1: "el motor de matchmaking esta vacio",
  * "un jugador X se unio a Y Z", "se intenta emparejar",
@@ -19,24 +19,20 @@ import type { BDDWorld } from '../../support/bdd-world-model.js';
 // ── When steps ─────────────────────────────────────────────────────
 
 /**
- * Attempt cross-tier matching for the specified tier.
- * Calls tryMatchTiered() which falls back to tier±1 when same-tier
- * has no pair available.
+ * Attempt same-tier matching for the specified tier.
+ * Calls tryMatch() which only matches within the same tier+gameType.
  */
-When(
-  /^se intenta emparejar cross-tier para "([^"]+)"$/,
-  async function (this: BDDWorld, tierName: string) {
-    if (!this.state.worker) {
-      throw new Error('BDD worker not booted');
-    }
-    const tierId = parseInt(tierName.replace('TIER_', ''), 10);
-    const match = await this.state.worker.matchmaking.tryMatchTiered(
-      tierId,
-      this.state.gameType as GameType | undefined,
-    );
-    this.state.match = match;
-  },
-);
+When(/^se intenta emparejar para "([^"]+)"$/, async function (this: BDDWorld, tierName: string) {
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  const tierId = parseInt(tierName.replace('TIER_', ''), 10);
+  const match = await this.state.worker.matchmaking.tryMatch(
+    tierId,
+    this.state.gameType as GameType | undefined,
+  );
+  this.state.match = match;
+});
 
 // ── Then steps ─────────────────────────────────────────────────────
 
@@ -74,19 +70,6 @@ Then(/^el emparejamiento no se produce$/, function (this: BDDWorld) {
   }
 });
 
-/**
- * Assert that the current match is cross-tier (from different tiers).
- * Reads this.state.match.crossTier synchronously — no async worker calls.
- */
-Then(/^el emparejamiento es cross-tier$/, function (this: BDDWorld) {
-  if (this.state.match == null) {
-    throw new Error('No match to verify cross-tier flag');
-  }
-  if (!this.state.match.crossTier) {
-    throw new Error('Expected cross-tier match but crossTier is false');
-  }
-});
-
 // ── C2-NEW: Additional FIFO scenarios ───────────────────────────────
 
 Then(
@@ -100,3 +83,19 @@ Then(
     this.state.match = match;
   },
 );
+
+/**
+ * Assert that a player is still in the matchmaking queue.
+ * Calls isInQueue synchronously via the worker's queue.
+ */
+Then(/^el jugador "([^"]+)" sigue en la cola$/, async function (this: BDDWorld, addr: string) {
+  if (!this.state.worker) {
+    throw new Error('BDD worker not booted');
+  }
+  const padded = addr.padEnd(42, '0');
+  const address = padded.toLowerCase() as `0x${string}`;
+  const inQueue = await this.state.worker.matchmaking.isInQueue(address);
+  if (!inQueue) {
+    throw new Error(`Expected player ${addr} to still be in the queue`);
+  }
+});

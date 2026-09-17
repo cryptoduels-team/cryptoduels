@@ -1,22 +1,25 @@
 /**
  * BDD World — Type definitions.
  *
- * Extracted from bdd-world-model.ts to stay under GGA 400-line cap.
+ * Consolidated from bdd-world-model.ts to stay under GGA 400-line cap.
  * Contains all interfaces, enums, and type aliases used by BDDWorldState.
+ * Re-exported by bdd-world-model.ts for backward compatibility.
  */
 
-// TimingAnalysis — shared package path mapping not available in specs/tsconfig scope, resolves at runtime via bundler.
-// @ts-expect-error — module resolution mismatch (specs/tsconfig uses "node", runtime bundler uses "bundler")
-import type { TimingAnalysis } from '@cryptoduels/shared/src/types/anticheat';
+import type { TimingAnalysis } from '@cryptoduels/shared/src/types/anticheat.js';
 import type { ChessGameManager } from '../../apps/worker/src/chess/game-manager.js';
 import type { ChessGameResult } from '../../apps/worker/src/chess/types.js';
-import type { DuelCreator } from '../../apps/worker/src/duels/creator.js';
-import type { IMatchmakingQueue } from '../../apps/worker/src/infra/interfaces.js';
-import type { BDDPlayer } from '../../apps/worker/tests/bdd-helpers.js';
+import type { TypedEventBus } from '../../apps/worker/src/infra/event-bus.js';
+import type { MatchResult } from '../../apps/worker/src/infra/interfaces.js';
+import type {
+  BDDPlayer,
+  BDDWorker,
+  TestableDeliveryManager,
+  TestableDuelState,
+  TestableSessionManager,
+} from '../../apps/worker/tests/bdd-helpers.js';
+import type { BDDScenarioInterface } from '../../apps/worker/tests/bdd-scenario.js';
 import type { MatchEventLog } from '../step-definitions/shared/types.js';
-
-// MatchResult is in interfaces.ts — avoid circular spec imports at the type level.
-type MatchResult = unknown;
 
 // ── Duel lifecycle status ──────────────────────────────────────────
 
@@ -95,67 +98,109 @@ export interface BDDInDuelState {
 
 export interface BDDWorldState {
   // ── Shared fields (auth-wallet, duel-matching, saga) ──────────
+  /** Primary test player (the "actor"). */
   player1: BDDPlayer | null;
+  /** Secondary player for two-player scenarios. */
   player2: BDDPlayer | null;
+  /** Wallet balance in USDC (BigInt, 6 decimals). */
   playerBalance: bigint;
+  /** Result of the last matchmaking attempt. */
   match: MatchResult | null;
+  /** Current tier for queue operations. */
   tier: number;
+  /** Current gameType for queue operations (undefined = instant bucket). */
   gameType: number | undefined;
+  /** In-memory saga tracking across steps. */
   saga: BDDSagaState;
+  /** WebSocket messages emitted during the scenario. */
   wsMessages: Array<{ type: string; payload: Record<string, unknown> }>;
+  /** Simulated on-chain events emitted during the scenario. */
   onChainEvents: Array<{ type: string; txHash: string }>;
+  /** Current duel state tracked by duel-related steps. */
   duelState: { status: string; id: string } | null;
+  /** Player status snapshot — avoids async worker calls in Then steps. */
   inQueue: boolean;
+  /** Whether the player is currently in a duel. */
   inDuel: boolean;
+  /** Queue global state — avoids async worker calls in Then steps. */
   queueEmpty: boolean;
+  /** Last addPlayer result error code (for duplicate-join / inDuel gate tests). */
   lastErrorCode: string | null;
+  /** Whether removePlayer returned true. */
   removeResult: boolean | null;
+  /** Event processing log for assertions. */
   eventLog: MatchEventLog;
-  worker: {
-    readonly matchmaking: IMatchmakingQueue;
-    readonly duelCreator: DuelCreator;
-    readonly cleanup: () => Promise<void>;
+  /** The BDD worker instance (queued or null). */
+  worker: BDDWorker | null;
+
+  // ── Capa 1 same-process services ─────────────────────────────────
+  /** Convenience access to Capa 1 testable services for lifecycle scenarios. */
+  testCapa1: {
+    duelState: TestableDuelState | null;
+    bus: TypedEventBus | null;
+    sessionManager: TestableSessionManager | null;
+    deliveryManager: TestableDeliveryManager | null;
   } | null;
+  /** Domain-level facade for BDD step definitions. */
+  scenario: BDDScenarioInterface | null;
 
   // ── Lifecycle fields (02-duel-lifecycle) ───────────────────────
+  /** Detailed duel state for lifecycle scenarios. */
   duel: BDDDetailedDuelState | null;
+  /** VRF seed and callback tracking. */
   vrf: BDDVRFState;
+  /** Cancellation state for manual cancels. */
   cancellation: BDDCancellationState;
+  /** Structured inDuel state (replaces boolean for lifecycle). */
   inDuelState: BDDInDuelState;
+  /** WS notifications for lifecycle assertions. */
   notifications: Array<{ type: string; payload: Record<string, unknown> }>;
+  /** On-chain event log for lifecycle assertions. */
   chainEvents: Array<{ name: string; data: Record<string, unknown> }>;
+  /** Redis key store for lifecycle scenarios. */
   redisKeys: Map<string, string>;
+  /** Worker replay count after restart/recovery. */
   replayCount: number;
 
   // ── C4 / C5 matchmaking extensions ─────────────────────────
+  /** Which backend is active: in-memory (default) or Redis. */
   redisBackend: 'in-memory' | 'redis';
+  /** Timeout state for C5 scenarios (single active timer). */
   timeoutState: { address: string; active: boolean; timeoutMs: number } | null;
+  /** Players removed by expireStaleQueueEntries (C5). */
   stalePlayers: string[];
+  /** Count of pending timeouts (C5 inspection). */
   pendingTimeoutCount: number;
+  /** Congestion detection: tier that triggered congestion (C4). */
+  congestionDetected: string | null;
 
   // ── Matchmaking BDD fields ──────────────────────────────────
+  /** History of matches produced by tryMatch. */
   matchHistory: Array<{
     player1: string;
     player2: string;
     tierId: number;
     gameType: number;
-    crossTier: boolean;
   }>;
+  /** Grace period state for reconnect scenarios. */
   graceState: { address: string | null; disconnected: boolean; expired: boolean };
+  /** Fake timers installed (vi.useFakeTimers). */
   fakeTimersInstalled: boolean;
+  /** WS reconnect backoff state for decorrelated jitter scenarios. */
   wsBackoff: {
     attempt: number;
     baseDelayMs: number;
     maxDelayMs: number;
     lastDelayMs: number | null;
   } | null;
+  /** Redis-backed worker (for @redis tag scenarios). */
   redisWorker: {
     readonly matchmaking: import('../../apps/worker/src/matchmaking/redis-queue.js').RedisMatchmakingQueue;
     readonly duelCreator: import('../../apps/worker/src/duels/creator.js').DuelCreator;
     readonly cleanup: () => Promise<void>;
   } | null;
 
-  // ── Auth SIWE fields ─────────────────────────────────────
+  // ── Auth SIWE fields ──────────────────────────────────────
   authResult: { success: boolean; address?: `0x${string}` } | undefined;
   verifierMessage: string | undefined;
   verifierSignature: string | undefined;
@@ -184,9 +229,12 @@ export interface BDDWorldState {
       }
     | undefined;
 
-  // ── Prize distribution fields ───────────────────────────────────
+  // ── Prize distribution fields (game-resolution) ───────────────────
+  /** Calculated prize split for a single resolution. */
   prizeCalc: { pot: bigint; fee: bigint; prize: bigint } | null;
+  /** Draw refund state (skill game draw: both players refunded, 0 fee). */
   drawRefund: { p1Refund: bigint; p2Refund: bigint; fee: bigint } | null;
+  /** Fee distribution split: RON / Treasury / Ops + remainder handling + receiver addresses. */
   feeSplit: {
     ron: bigint;
     treasury: bigint;
@@ -196,7 +244,9 @@ export interface BDDWorldState {
     feeReceiverTreasury?: bigint;
     feeReceiverOps?: bigint;
   } | null;
+  /** Override feeBps for pool-impar / pool-grande scenarios. */
   _feeBpsOverride?: number;
+  /** Invariant check results: one entry per tier with pass/fail. */
   invariantResults: Array<{
     name: string;
     pot: bigint;
@@ -206,7 +256,9 @@ export interface BDDWorldState {
   }> | null;
 
   // ── Chess game resolution fields ──────────────────────────────────
+  /** Server-authoritative chess game manager (per-scenario). */
   chessManager: ChessGameManager | null;
+  /** Active game state for the current chess scenario. */
   chessGameState: {
     duelId: bigint | null;
     whiteAddress: `0x${string}` | null;
@@ -216,8 +268,11 @@ export interface BDDWorldState {
     blackTimeMs: number;
     moveCount: number;
   };
+  /** Result of the last checkGameEnd call or null. */
   chessGameResult: ChessGameResult | null;
+  /** Outcome of applying a single move (success | error). */
   chessMoveResult: { success: boolean; error?: string; fen?: string; turn?: 'w' | 'b' } | null;
+  /** Anti-cheat timing analysis for the current game. */
   timingAnalysis: TimingAnalysis | null;
 
   // ── Pong game resolution fields ──────────────────────────────────
@@ -231,63 +286,91 @@ export interface BDDWorldState {
     _replayLog: unknown;
     _replayHash: string | null;
   } | null;
+  /** Sequence counter for Pong paddle inputs. */
+  pongPaddleSeqCounter: number;
 
-  // ── WS protocol message fields ────────────────────────────────
+  // ── WS protocol message fields (ws-protocol-messages) ────────────
+  /** Last message sent by the player (raw JSON object). */
   wsLastSentMessage: {
     type: string;
     payload?: Record<string, unknown>;
     requestId?: string;
     v?: number;
   } | null;
+  /** Last message sent by the server (raw JSON object). */
   wsLastServerMessage: {
     type: string;
     payload?: Record<string, unknown>;
     correlationId?: string;
   } | null;
+  /** Result of Zod schema validation for the last sent message. */
   wsValidationResult: { valid: boolean; error?: string; parsed?: Record<string, unknown> } | null;
+  /** Close code if the connection was closed. */
   wsCloseCode: number | null;
+  /** Close code for the previous/evicted connection (session replacement). */
+  wsPrevCloseCode: number | null;
+  /** Validation error message from the last validation attempt. */
   wsValidationError: string | null;
+  /** Track correlationId dedup for duplicate detection. */
   wsCorrelationIdHistory: Map<string, string>;
-  wsUsedRequestIds: Set<string> | null;
-
-  // ── WS rate limiting fields ──────────────────────────────────
+  /** Track used requestId values for dupe detection (duel:choose dedup). */
+  wsUsedRequestIds: Set<string>;
+  /** WS rate limit state (accepted/rejected counts). */
   wsRateLimitResult: { accepted: number; rejected: number; total: number } | null;
+  /** WS rate limit violation count. */
   wsRateLimitViolations: number | null;
+  /** WS wait seconds for rate limit scenarios. */
   wsWaitSeconds: number | null;
+  /** WS context for session/heartbeat scenarios. */
+  wsContext?: {
+    ws: {
+      messagesSent: Array<{ type: string; payload?: Record<string, unknown> }>;
+      sentRaw: string[];
+      close: (code?: number, reason?: string) => void;
+      ping: (data?: string | Buffer) => void;
+      readyState: number;
+      address?: string;
+      send: (data: string | Buffer, options?: Record<string, unknown>) => void;
+      on: (...args: unknown[]) => void;
+      removeAllListeners: (...args: unknown[]) => void;
+    };
+    deps: unknown;
+    lastError: string | null;
+  };
   /** Bus event subscribers — set by BDD hooks to capture emit() calls. */
   _busListeners?: Array<() => void>;
-
-  // ── WS heartbeat fields ──────────────────────────────────────
-  wsTimeAdvanced: number | null;
-  wsHeartbeatTickExecuted: boolean;
-  wsHeartbeatNoPong: boolean;
-  wsLatencyRecorded: boolean;
-  wsHeartbeatPinged: number;
-  wsHeartbeatTerminated: number;
-  wsHeartbeatSessions: {
-    values(): IterableIterator<unknown>;
-    get(addr: string): unknown;
-    remove(addr: string): void;
-  } | null;
-
-  // ── WS session fields ────────────────────────────────────────
-  /* Raw reference to the FakeSocket being closed in WS sessions,
-   * used as a fallback when the session manager has already removed it. */
+  /** Raw reference to the FakeSocket being closed (session replacement). */
   wsClosingSocket: { closeCode: number } | null;
-  wsAuthAttempted: boolean;
-  wsAuthSuccess: boolean;
-  wsMultiConnectionCount: number | null;
-  wsLogoutTriggered: boolean;
-  wsReconnectTriggered: boolean;
-  wsSessionEstablished: boolean;
-  wsSessionManager: {
-    onlineCount: number;
-    closeAll(code: number, reason: string): void;
-    get(addr: string): unknown;
+
+  // ── Pub/Sub broadcast fields ────────────────────────────────────
+  pubsubBroadcastSent: boolean;
+  pubsubBroadcastChannel: string;
+  pubsubBroadcastType: string;
+  pubsubBroadcastCaptures: unknown;
+
+  // ── Monitoring / reliability fields ──────────────────────────────────
+  healthServer: unknown;
+  healthServerPort: number;
+  balanceMonitor: unknown;
+  balanceMonitorTier: string | null;
+  balanceMonitorCommittedTier: string | null;
+  balanceMonitorConsecutiveAgree: number;
+  balanceMonitorLastObservedTier: string | null;
+  balanceMonitorMatchmakingPaused: boolean;
+  balanceMonitorOnTierChange: ((newTier: string, prevTier: string) => void) | null;
+  balanceMonitorRpcFailed: boolean;
+  circuitBreaker: unknown;
+  circuitBreakerState: 'CLOSED' | 'OPEN' | 'HALF_OPEN';
+  retryConfig: { maxRetries?: number; baseDelayMs?: number; maxDelayMs?: number } | null;
+  retryAttempts: number;
+  duelReaper: unknown;
+  duelReaperConfig: unknown;
+  gracefulShutdownState: {
+    isShuttingDown: boolean;
+    signal: string | null;
+    draining: boolean;
   } | null;
-  wsAuthTimeoutTriggered: boolean;
-  wsSessionsClosed: boolean;
-  wsNewSessionEstablished: boolean;
+  sagaCircuitBreaker: unknown;
 
   /** Step-internal data — BDD step definitions attach state for inter-step sharing. */
   [key: string]: unknown;

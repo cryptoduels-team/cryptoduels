@@ -84,7 +84,6 @@ When(
         player2: match.player2,
         tierId: match.tierId,
         gameType: match.gameType,
-        crossTier: false,
       });
     }
   },
@@ -107,7 +106,6 @@ When(
         player2: match.player2,
         tierId: match.tierId,
         gameType: match.gameType,
-        crossTier: false,
       });
     }
   },

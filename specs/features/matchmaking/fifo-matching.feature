@@ -29,13 +29,14 @@ Feature: Emparejamiento FIFO (C2)
     Then el emparejamiento no se produce
 
   @bdd @critical @c2
-  Scenario: Emparejamiento cross-tier (±1 tier)
+  Scenario: Players de tier diferente NO se emparejan
     Given el motor de matchmaking esta vacio
     And un jugador "0xaaa" se unio a "TIER_2" CoinFlip
     And un jugador "0xbbb" se unio a "TIER_3" CoinFlip
-    When se intenta emparejar cross-tier para "TIER_2"
-    Then el emparejamiento tiene 2 jugadores
-    And el emparejamiento es cross-tier
+    When se intenta emparejar para "TIER_2"
+    Then el emparejamiento no se produce
+    And el jugador "0xaaa" sigue en la cola
+    And el jugador "0xbbb" sigue en la cola
 
   @bdd @critical @c2
   Scenario: Prevencion de doble match (inDuel gate)
@@ -43,41 +44,42 @@ Feature: Emparejamiento FIFO (C2)
     When intento unir a "0xaaa" en "TIER_1" instant
     Then el resultado tiene errorCode="ALREADY_IN_DUEL"
 
-  # ── C2-NEW: Cross-tier with wait timeout ─────────────────────────
+  # ── C2-NEW: No cross-tier fallback (same-tier only) ────────────────
 
   @bdd @important @c2
-  Scenario: Cross-tier tras timeout de espera en tier (60s sin match)
+  Scenario: Timeout de espera en tier no genera emparejamiento cross-tier
     Given un jugador "0xaaa" se unio a "TIER_1" instant
     And un jugador "0xbbb" se unio a "TIER_2" instant
-    When se intenta emparejar cross-tier para "TIER_1"
-    Then el emparejamiento tiene 2 jugadores
-    And el emparejamiento es cross-tier
+    When se intenta emparejar para "TIER_1"
+    Then el emparejamiento no se produce
+    And el jugador "0xaaa" sigue en la cola
+    And el jugador "0xbbb" sigue en la cola
 
   @bdd @important @c2
-  Scenario: Same-tier tiene prioridad sobre cross-tier
+  Scenario: Same-tier matching funciona correctamente
     Given 2 jugadores "0xaaa" y "0xbbb" se unieron a "TIER_1" instant
     And un jugador "0xccc" se unio a "TIER_2" instant
-    When se intenta emparejar tiered "TIER_1" instant
-    Then el match tiene crossTier=false
+    When se intenta emparejar "TIER_1" instant
+    Then el match tiene player1 y player2
     And la cola "TIER_1" instant tiene depth=0
     And la cola "TIER_2" instant tiene depth=1
 
   @bdd @important @c2
-  Scenario: Cross-tier tier-1 (fallback a tier inferior)
+  Scenario: No hay fallback cross-tier a tier inferior
     Given un jugador "0xaaa" se unio a "TIER_2" instant
     And un jugador "0xbbb" se unio a "TIER_1" instant
-    When se intenta emparejar tiered "TIER_2" instant
-    Then el emparejamiento tiene 2 jugadores
-    And el emparejamiento es cross-tier
+    When se intenta emparejar para "TIER_2"
+    Then el emparejamiento no se produce
+    And el jugador "0xaaa" sigue en la cola
+    And el jugador "0xbbb" sigue en la cola
 
   @bdd @important @c2
-  Scenario: Cross-tier no cruza si hay par same-tier disponible
+  Scenario: Same-tier matching no cruza si hay par disponible
     Given un jugador "0xaaa" se unio a "TIER_1" instant
     And un jugador "0xbbb" se unio a "TIER_1" instant
     And un jugador "0xccc" se unio a "TIER_2" instant
     When se intenta emparejar "TIER_1" instant
     Then el match tiene player1 y player2
-    And el match tiene crossTier=false
     And la cola "TIER_2" instant tiene depth=1
 
   @bdd @important @c2
