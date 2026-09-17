@@ -26,9 +26,7 @@ metadata:
 Playbooks live in `docs/runbooks/`, one file per failure mode, written so a
 tired human at 3am can execute them verbatim. Money-touching incidents get a
 postmortem within 48h of resolution: start from
-`docs/runbooks/postmortem-template.md`, and read
-`docs/runbooks/postmortem-2026-08-31-vercel-preview-pnpm-cache.md` as the worked
-example of one already filled in. The folder also holds environment setup guides
+`docs/runbooks/postmortem-template.md` (the folder also holds environment setup guides
 (`qa-saigon-railway-setup.md`), which are not incident playbooks but belong next to
 the procedures they unblock.
 

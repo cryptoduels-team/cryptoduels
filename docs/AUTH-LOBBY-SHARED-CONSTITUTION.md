@@ -1,6 +1,6 @@
 # AUTH-LOBBY-SHARED-CONSTITUTION — `web/auth + web/lobby + web/shared/lib`
 
-> Currency: verified against codebase 2026-08-31 (`web/auth/` sigue solo `.gitkeep`; MOCK_TIERS 6 tiers y registry 0..4 vigentes).
+> Currency: verified against codebase 2026-09-16 (`web/auth/` sigue solo `.gitkeep`; MOCK_TIERS 6 tiers y registry 0..4 vigentes).
 
 > Spec ejecutable de los 5 SUTs colaborativos del cliente que forman la **capa fundacional compartida**: formateo de USDC, comparación string-math sin `parseFloat`, validación de URL params, randomness criptográfica y datos económicos del lobby. Mirror de `MATCHMAKING-WS-CONSTITUTION.md` (P4.4) y `DUEL-GAMES-CONSTITUTION.md` (P4.3).
 

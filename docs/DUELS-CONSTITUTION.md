@@ -1,6 +1,7 @@
 # Duels — Constitución del dominio
 
-> **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05 · **Owner**: cryptoduels-team
+> **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05
+> **Currency**: partially verified 2026-09-16. ✅ All SUTs exist: creator.ts (318 LoC, claimed 557), duel-reaper.ts (440 LoC, claimed 359), reconcile.ts (127 LoC, claimed 118), state.ts (214 LoC). Key patterns verified: SKILL_GAME_TYPES, nonceQueue.enqueue, EmergencyCancelResult, readContract. ❌ Not verified: property test file existence and INV-X traceability. · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del ciclo de vida del duelo desde `DuelCreated` on-chain hasta `resolve`/`payout`/`emergencyCancel`. Tres sub-componentes: `DuelCreator`, `DuelReaper`, `reconcileDuelState`.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro del dominio `worker/duels` debe respetar y por la cual se le valida.

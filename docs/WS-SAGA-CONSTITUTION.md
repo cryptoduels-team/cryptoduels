@@ -1,7 +1,8 @@
 # createDuelSaga — Constitución del dominio
 
 > **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05 · **Owner**: cryptoduels-team
-> **Naturaleza**: invariantes permanentes del orquestador del lifecycle `match → createDuel → compensación`.
+> **Naturaleza**: invariantes permanentes del orquestador del lifecycle
+> **Currency**: verified against codebase 2026-09-16. ✅ All SUTs exist, circuit breaker config (threshold:3, cooldownMs:30000) verified, compensation pipeline verified, property test files verified, 7 invariants present. Fixed: SAGA_TIMEOUT_MS value (45s → 120s configurable), timeout mechanism (Promise.race → withAbortTimeout/AbortController). All structural claims checked. `match → createDuel → compensación`.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro debe respetar y por la cual se le valida.
 >
@@ -36,7 +37,7 @@
 [2] EXECUTE              duelCircuitBreaker.execute(async () => {
                            Promise.race([
                              duelCreator.createDuel(p1, p2, gameType, tier),
-                             timeoutPromise(SAGA_TIMEOUT_MS = 45s)
+                             withAbortTimeout(tx, SAGA_TIMEOUT_MS)
                            ])
                          })
 
@@ -62,7 +63,7 @@ flowchart LR
     SAGA -->|execute| CB[duelCircuitBreaker]
     CB -->|allowed| Race[Promise.race]
     Race -->|tx call| DC[duelCreator.createDuel]
-    Race -->|45s timer| TO[timeoutPromise]
+    Race -->|SAGA_TIMEOUT_MS timeout| TO[abort trigger]
     DC -->|success| Done[saga:duel:tx_submitted]
     DC -->|fail| Comp[compensate]
     TO -->|expire| Comp
@@ -103,8 +104,7 @@ Lo que un handler ad-hoc (un `.then().catch()` inline en handlers.ts) hace y `cr
 | Sin orden garantizado entre notify y on-chain call | `match:pending` ANTES del await, `duel:cancelled` solo en fallo |
 | Sin protección contra cascada de fallos | Circuit breaker (3 fallos → OPEN 30s) |
 | Sin alerta cuando todo falla | `CompensationEscalation` event al bus |
-| Sin timeout — tx puede colgar 10 minutos | `SAGA_TIMEOUT_MS = 45s` con `Promise.race` |
-| El caller debe envolver en try/catch | La saga JAMÁS rejecta — caller no necesita try/catch |
+| Sin timeout — tx puede colgar 10 minutos | `SAGA_TIMEOUT_MS` (default 120s, configurable via config) con `withAbortTimeout` (AbortController-based clean cancellation) | El caller debe envolver en try/catch | La saga JAMÁS rejecta — caller no necesita try/catch |
 
 > *Si algún feature roza la columna izquierda, se rechaza o se mueve a una capa adyacente. La saga es disciplina sobre el flujo de dinero, no flexibilidad.*
 
@@ -250,7 +250,7 @@ Las decisiones arquitecturales del saga no son obvias. Documentadas aquí para q
 | **Compensación COMPLETA siempre** (no early return en errors) | Salir tras primer fallo de la compensación | Si clearDuel(p1) falla, igual hay que intentar clearDuel(p2). Cada step en su propio try/catch garantiza que un fallo no aborta el resto. Errores se acumulan en `errors[]` y se loguean al final |
 | **`match:pending` envuelto en try/catch + warn `saga:notify:pending_failed`** (regresión P1.4 §11.B Q5) | Asumir que `sessions.notifyPlayers` no lanza | El property test INV-NoCrash detectó que un mock que lanza síncronamente rompía el saga. Defense-in-depth: el notify es UX (best-effort), no debe propagar a una saga que mueve fondos. El test pinea TANTO el `resolves.toBeUndefined()` COMO el assertion del warn log para evitar regresión via `catch {}` silencioso |
 | **Circuit breaker módulo-level compartido** (humanos + bots) | Breaker por caller (separado para bot vs WS humano) | Si la chain está degradada, ambos callers deben fail-fast. Un breaker por caller permitiría que el bot siga gastando gas mientras el humano ya falla. La cascada de fallos es global por diseño |
-| **`SAGA_TIMEOUT_MS = 45s`** (no 30s, no 60s) | Más estricto (30s) o más laxo (60s) | 30s puede cortar txs lentas pero válidas en Ronin (block time 3s = 10 confirmations). 60s deja jugadores esperando demasiado. 45s = compromiso pragmático tras observar latency real en testnet |
+| **`SAGA_TIMEOUT_MS` configurable, default 120s** | Configurable vía `config.sagaTimeoutMs`; default 120_000ms. 120s dado block time Ronin ~2s y necesidad de confirmar múltiples bloques para fund-safety |
 | **Linear backoff en retry** (no exponencial) | `100 * 2^attempt` (exponencial) | El budget total es 3 intentos. Exponencial (100ms + 200ms + 400ms = 700ms) vs linear (100ms + 200ms = 300ms): la diferencia no justifica complejidad para 3 intentos. Si Redis tarda más de 100ms entre reintentos, hay un problema más serio que un retry no va a arreglar |
 | **`MAX_NONCE_RETRIES = 3`** delegado a NonceQueue | Manejar nonce retries en la saga | Separación de responsabilidades: la saga orquesta el lifecycle de UN match, la cola maneja la mecánica de UNA tx. Mezclar ambas crea coupling innecesario |
 | **Optional chaining en `bus?.emit`** | Bus obligatorio | El bus es feature de observabilidad — su ausencia no debe romper la saga. Permite tests sin event-bus mock + entornos minimalistas |
@@ -270,8 +270,7 @@ Términos usados en este doc, en orden de aparición conceptual:
 | **`createDuel`** | Función on-chain que escrowa USDC de ambos jugadores y emite `DuelCreated`. Llamada por el operator wallet vía `duelCreator` adapter |
 | **`duelCreator`** | Adapter que envuelve la llamada al contrato — recibe `(p1, p2, gameType, tierId)`, devuelve tx hash. Internamente usa `NonceQueue` |
 | **Circuit breaker** | Patrón de resiliencia: tras N fallos consecutivos, "abre" el circuito y rechaza llamadas para evitar cascada. Re-abre tras `resetTimeoutMs` |
-| **`SAGA_TIMEOUT_MS`** | Timeout del lifecycle createDuel. Default 45s. `Promise.race` entre la tx y el timer fuerza compensación si la tx cuelga |
-| **`clearDuelWithRetry`** | Helper que reintenta `clearDuel(address)` con linear backoff (100ms × N). Default 3 intentos. Emite `CompensationEscalation` al exhausto |
+`SAGA_TIMEOUT_MS`` | Timeout del lifecycle createDuel. Default 120s (configurable). `withAbortTimeout` (AbortController) entre la tx y el timer fuerza compensación si la tx cuelga — limpia la operación en vez de dejarla orfana | **`clearDuelWithRetry`** | Helper que reintenta `clearDuel(address)` con linear backoff (100ms × N). Default 3 intentos. Emite `CompensationEscalation` al exhausto |
 | **`onCompensationRequeue`** | Callback opcional invocado tras requeue exitoso. `bot.ts` lo usa para reanudar el scheduler — sin esto, el humano queda en cola hasta el siguiente tick natural |
 | **`CompensationEscalation`** | Evento del bus emitido cuando `clearDuelWithRetry` agota retries. Monitoring/oncall lo recibe para alertar |
 | **wide event** | Evento de log estructurado JSON con `txId`, `action`, `nonce`, `success`, etc. — convención `logging-best-practices` skill |

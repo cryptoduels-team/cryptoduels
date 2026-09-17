@@ -2,6 +2,7 @@
 
 > **Status**: Active · **Versión**: 2.0 · **Última actualización**: 2026-05-03 · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del módulo de emparejamiento.
+> **Currency**: partially verified 2026-09-16. ✅ All SUTs exist at stated paths: queue.ts, bot.ts, redis-queue.ts, Lua scripts (atomic-pair.lua), all test files referenced in §9/§11. Redis sorted set + Lua atomicity structure verified. ❌ Corrected: §11.A INV-Consent path (matchmaking-invariants.property.test.ts → matchmaking-invariants-isolation.property.test.ts). Removed claim of 4 it.todo markers (only comment heading exists). All property test traceability not checked.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro debe respetar y por la cual se le valida.
 >
@@ -200,7 +201,7 @@ Garantía dual: cada **propiedad** de §1 tiene un test concreto que falla si se
 | 5 | Honestidad observable | `matchmaking-invariants.property.test.ts::INV-5` (3 properties: depth exact + sum-of-buckets + duel count) |
 | 6 | Liveness | `queue-timeout.test.ts::QT.1-QT.5` + `QT.H1-H5` (re-arm + cleanup) + `bot.test.ts` (bot match path) |
 | 7 | Autoridad on-chain | **Fuera de scope queue layer** — ver §10. Garantizado por arquitectura |
-| 8 | Consentimiento del bot | `matchmaking-invariants.property.test.ts::INV-Consent` (4 `it.todo` que lockean el contrato hasta que el flujo de oferta se implemente) |
+| 8 | Consentimiento del bot | `matchmaking-invariants-isolation.property.test.ts::INV-Consent` (comment heading only — `it.todo` blocks not yet implemented; flow lock is structural) |
 
 ### 11.B — Preguntas adversariales del §6 → Test
 

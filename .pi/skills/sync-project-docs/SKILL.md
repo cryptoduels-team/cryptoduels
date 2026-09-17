@@ -42,7 +42,7 @@ document bodies except the dated currency marker.
 2. **Classify** each file into the index sections: architecture & stack,
    domain constitutions, security & compliance, ADRs (`docs/adr/`), runbooks
    (`docs/runbooks/`), templates (`docs/templates/`), planning & checklists,
-   narratives/audits (`docs/narrativas/`, `docs/desglose/`, `docs/bdd-*`).
+   narratives/audits (`docs/adr/`, `docs/runbooks/`, `docs/templates/`, `docs/diagrams/`).
 3. **Freshness verdict per file**: take the authoritative date with
    `git log -1 --format=%cs -- <path>` plus judgment — if the doc's factual
    claims are contradicted by current code, mark STALE; if checked and true,

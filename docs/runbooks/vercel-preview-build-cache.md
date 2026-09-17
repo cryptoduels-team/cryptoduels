@@ -86,4 +86,4 @@ deploys also start failing (Case A step 2), treat as SEV2 and consider the
 dashboard "Clear Build Cache" path in addition to the repo fix.
 
 - Last tested: 2026-09-01 (live incident — Vercel preview chain fully
-  recovered; see `postmortem-2026-08-31-vercel-preview-pnpm-cache.md`).
+  recovered).

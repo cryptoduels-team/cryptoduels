@@ -3,6 +3,7 @@
 > Spec ejecutable de los 4 SUTs anti-cheat + fund-safety del dominio chess —
 > `ChessGameManager`, `ChessBot`, `OrphanHandler`, `ChessResolver`.
 > Patrón P4.1 (REWRITE-espejo de INFRA-CONSTITUTION): 7 INV-X distribuidos sobre 4 SUTs.
+> Currency: partially verified 2026-09-16. ✅ Verified: all 4 SUTs exist at stated paths — game-manager.ts (376 LoC, claimed 402), bot.ts (139 LoC, claimed 140), orphan-handler.ts (159 LoC ✓), resolver.ts (153 LoC ✓), clock-ticker.ts (49 LoC, claimed 50). ❌ Not verified: property test file existence and INV-X mapping not checked against actual test files.
 > Fila P4 del TDD-ROADMAP — primer skill game (chess) con dinero real en juego.
 
 ## §1 Invariantes formales — 7 INV-X distribuidos

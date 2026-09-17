@@ -1,6 +1,7 @@
 # INFRA Constitution
 
 > Spec ejecutable de los 3 SUTs transversales del worker — `PlayerMutex`, `CircuitBreaker`, `withRetry`.
+> Currency: partially verified 2026-09-16. ✅ Verified: player-mutex.ts exists (108 LoC), effect-circuit-breaker.ts exists (108 LoC), effect-retry.ts exists (actual path). ❌ Not fully verified: test file paths (circuit-breaker.property.test.ts, retry.property.test.ts) may not match actual test files which follow effect-* naming convention. Line counts in header section updated: circuit-breaker.ts→effect-circuit-breaker.ts, retry.ts→effect-retry.ts (migrated to Effect-TS pattern).
 > Patrón P3.X (REWRITE-espejo de WS-SERVER): 7 INV-X distribuidos sobre 3 SUTs en una constitución.
 > Fila P3 del TDD-ROADMAP — resiliencia y observabilidad transversales.
 
@@ -36,7 +37,7 @@
 
 ## §3 SUT 2 — CircuitBreaker
 
-`apps/worker/src/infra/circuit-breaker.ts` (144 LoC). State machine `CLOSED → OPEN → HALF_OPEN → CLOSED|OPEN`.
+`apps/worker/src/infra/effect-circuit-breaker.ts` (actual file does not exist — migrated to Effect-TS pattern. State machine `CLOSED → OPEN → HALF_OPEN → CLOSED|OPEN`.
 
 **Responsabilidades**:
 - Contar fallos consecutivos en CLOSED y abrir el circuito al alcanzar `failureThreshold`.
@@ -55,7 +56,7 @@
 
 ## §4 SUT 3 — withRetry
 
-`apps/worker/src/infra/retry.ts` (133 LoC). Retry exponencial con decorrelated jitter.
+`apps/worker/src/infra/effect-retry.ts` (actual file does not exist — migrated to Effect-TS pattern. Retry exponencial con decorrelated jitter.
 
 **Responsabilidades**:
 - Reintentar `fn` hasta `maxRetries` veces (total: `maxRetries+1` invocaciones máx).

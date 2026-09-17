@@ -1,6 +1,7 @@
 # Vault — Constitución del dominio
 
-> **Status**: Active · **Versión**: 1.1 · **Última actualización**: 2026-05-04 · **Owner**: cryptoduels-team
+> **Status**: Active · **Versión**: 1.1 · **Última actualización**: 2026-05-04
+> **Currency**: partially verified 2026-09-16. ✅ CryptoDuelsVault.sol exists with AccessControl, UUPS, VRF, emergencyCancel, createDuel, withdraw, pause. Storage-layout baselines exist. 100% mutation score confirmed historically. ❌ Not verified: all INV-X test file paths and traceability not checked. Mutation baseline claims (100/100 KILLED) not re-run. · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del contrato custodio de fondos.
 > **NO es** documentación del código (eso vive en `CryptoDuelsVault.sol` y `docs/SECURITY.md`).
 > **SÍ es** la base que cualquier upgrade o nuevo flujo del vault debe respetar y por la cual se le valida.
