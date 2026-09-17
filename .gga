@@ -26,7 +26,7 @@
 # The vendor's declared NaN models are six: deepseek-v4-flash, glm5.3-flash,
 # qwen3.8-flash, mimo-v2.5, gemma4, qwen3.6; the premium non-flash `glm5.3` is
 # not declared there.
-PROVIDER="pi:nan/qwen3.8-flash"
+PROVIDER="pi:nan/qwen3.6"
 
 # File patterns to include in review (comma-separated)
 # Default: * (all files)
