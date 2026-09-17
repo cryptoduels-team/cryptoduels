@@ -219,12 +219,12 @@ delay_n = Duration.exponential(baseDelay).pipe(
 | File | INV-X cubiertas | it() blocks | Razón del split |
 |------|-----------------|------------:|------------------|
 | `player-mutex.property.test.ts` | INV-MutexNXSemantics, INV-MutexNullOnNonOK, INV-MutexTokenIsolation | 3 | 3 invariantes ortogonales sobre el mismo SUT, cada una con arbitrary distinto |
-| `effect-circuit-breaker.boundary.test.ts` | INV-CircuitClosedThresholdBound, INV-CircuitOpenFailFast, INV-CircuitHalfOpenProbeOutcome | 4 | INV-CircuitHalfOpenProbeOutcome SPLIT en 2 it() (success path + failure path) — branch-coverage-property-test-gap aplicado |
+| `effect-circuit-breaker.boundary.test.ts` | INV-CircuitClosedThresholdBound, INV-CircuitOpenFailFast, INV-CircuitHalfOpenProbeOutcome | 7 | Transiciones de estado verificadas por it() de integración de boundary (threshold→OPEN, fail-fast, probes HALF_OPEN) |
 | `effect-listener-resilience.test.ts` | (listener resilience — reconnect schedule, timeout wrapper, checkpoint atomicity) | — | No tiene property tests dedicados; las invariantes de listener se cubren por tests de integración |
 
 > **Nota**: No existe `retry.property.test.ts` — las tests de retry están integradas en `effect-rpc-layer.test.ts` (las tests de `wrapWithResilience` verifican retry + CB como pipeline). `effect-listener-resilience.test.ts` existe (tests de integración para listener) pero no tiene property tests formales — el listener no es un SUT de la constitución original (se añadió en F2 de ADR 0009 post-escritura de la constitución).
 
-Total (SUTs originales): 7 INV-X / 7 it() blocks + tests integradas para retry y listener.
+Total (SUTs originales): 7 INV-X / 10 it() blocks (3 player-mutex + 7 circuit-breaker) + tests integradas para retry y listener.
 
 ## §11 Traceability
 
@@ -249,8 +249,8 @@ Total (SUTs originales): 7 INV-X / 7 it() blocks + tests integradas para retry y
 | Q5 | ¿En OPEN, alguna call invoca el dependency caído? | INV-CircuitOpenFailFast |
 | Q6 | ¿Una probe HALF_OPEN incierta deja el breaker oscilando? | INV-CircuitHalfOpenProbeOutcome (split success/failure) |
 | Q7 | ¿Un fault permanente loop infinito del retry? | INV-RetryBoundedAttempts |
-| Q8 | ¿shouldRetry false pero retry sigue? | cubierto por `effect-rpc-layer.test.ts` |
-| Q9 | ¿Fiber interrupt vs sleep activo? | cubierto por `effect-rpc-layer.test.ts` (Fiber.join + fake-timer pattern) |
+| Q8 | ¿shouldRetry false pero retry sigue? | cubierto por `resilient-rpc.test.ts` (revert → throws immediately) |
+| Q9 | ¿Fiber interrupt vs sleep activo? | cubierto por `materialize-duel-from-receipt.effect-retry.test.ts` (fork/join de withEffectRetry) |
 
 ## §12 Mock leak counterexample pin (anti-pattern formalizado P3.3)
 

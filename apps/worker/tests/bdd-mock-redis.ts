@@ -3,7 +3,7 @@
  * `bdd-mock-redis-*.ts` modules into a `BDDMockRedis` instance.
  *
  * Pub/Sub hub lives in bdd-mock-redis-pubsub.ts (module-level Map shared
- * between instances).  EventEmitter helpers are in bdd-mock-redis-events.ts.
+ * between instances).  EventEmitter helpers are defined inline below (chaining).
  *
  * Pattern: factory function returning a plain object conforming to BDDMockRedis.
  */

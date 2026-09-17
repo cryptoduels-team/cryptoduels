@@ -101,11 +101,6 @@ export function cmdZrangebyscore(
   if (!zset) return [];
   const cutoff = Number(max);
   const results: string[] = [];
-  for (const [, score] of zset) {
-    if (score <= cutoff) {
-      // member is destructured as [, score] since we iterate value-only
-    }
-  }
   for (const [member, score] of zset) {
     if (score <= cutoff) results.push(member);
   }

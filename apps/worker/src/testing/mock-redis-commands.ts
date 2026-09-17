@@ -5,14 +5,7 @@
  * `mock-redis-store.ts` wraps each one in a vi.fn() spy.
  */
 
-import { createLuaCommands } from './mock-redis-lua.js';
 import type { MockRedisStore } from './mock-redis-store.js';
-
-// ── Atomic Lua-backed operations ─────────────────────────────────────
-
-export const { atomicAddPlayer, atomicPair, atomicClearDuel } = createLuaCommands(
-  {} as MockRedisStore,
-);
 
 // ── String commands ──────────────────────────────────────────────────
 
@@ -298,10 +291,4 @@ export function cmdFlushall(store: MockRedisStore): 'OK' {
   store.sets.clear();
   store.ttls.clear();
   return 'OK';
-}
-
-// ── Eval (lightweight stub matching ioredis behaviour) ──────────────
-
-export function cmdEval(_script: string, _numKeys?: string | number, ..._rest: unknown[]): unknown {
-  return null;
 }
