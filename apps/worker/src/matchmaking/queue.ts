@@ -7,7 +7,7 @@
  * Players can only be in one queue at a time (enforced by playerQueues map).
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
 import type {
   AddResult,
@@ -18,29 +18,17 @@ import type {
 } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { type CrossTierMatchContext, tryMatchTiered } from './cross-tier-match.js';
-import { pickRandomInstantGame, queueGameSuffix } from './instant-game-picker.js';
+import { pickRandomInstantGame } from './instant-game-picker.js';
+import { queueKey } from './queue-keys.js';
 
 /** How long a disconnected player holds their queue position (ms) */
 const GRACE_PERIOD_MS = 15_000;
 
-/** Entry stored during grace period after disconnect */
 interface GracePeriodEntry {
   readonly entry: PlayerEntry;
   readonly originalIndex: number;
   readonly queueKey: string;
   readonly timer: ReturnType<typeof setTimeout>;
-}
-
-// Re-export types for backward compatibility with existing imports
-export type { AddResult, DuelEntry, MatchResult, PlayerEntry };
-
-/**
- * Queue key combining tier and game type. `undefined` gameType maps to the
- * shared "instant" bucket — both players omitting gameType land in the same
- * queue and receive a random game at pair time (engram #1681).
- */
-function queueKey(tierId: number, gameType: GameType | undefined): string {
-  return `${tierId}:${queueGameSuffix(gameType)}`;
 }
 
 /**
@@ -59,17 +47,12 @@ export class MatchmakingQueue implements IMatchmakingQueue {
   /** Disconnected players holding their position during grace period */
   private readonly gracePeriod = new Map<string, GracePeriodEntry>();
 
-  /**
-   * Add a player to the matchmaking queue.
-   * Returns success with queue position, or error code on failure.
-   */
   async addPlayer(
     address: `0x${string}`,
     tierId: number,
     gameType: GameType | undefined,
   ): Promise<AddResult> {
     const addr = normalizeAddress(address);
-    // Check if player is reconnecting during grace period
     const grace = this.gracePeriod.get(addr);
     if (grace) {
       clearTimeout(grace.timer);
@@ -122,7 +105,6 @@ export class MatchmakingQueue implements IMatchmakingQueue {
       // Different tier+gameType -> fresh entry (fall through to normal add)
     }
 
-    // Check if player is already in a queue
     if (this.playerQueues.has(addr)) {
       return {
         success: false,
@@ -169,7 +151,6 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     return { success: true, position: queue.length };
   }
 
-  /** Get the queue info (tierId + gameType) for a player, or null if not in queue. */
   async getPlayerQueueInfo(
     address: `0x${string}`,
   ): Promise<{ tierId: number; gameType: GameType | undefined } | null> {
@@ -187,9 +168,9 @@ export class MatchmakingQueue implements IMatchmakingQueue {
    * Remove a player from whatever queue they're in.
    * Returns true if the player was found and removed.
    *
-   * When `disconnect` is true (default), the player enters a grace period
-   * where they can reconnect and restore their original FIFO position.
-   * When false (voluntary leave), the player is fully removed immediately.
+   * When `disconnect` is true, the player enters a grace period where they
+   * can reconnect and restore their original FIFO position. When `false`
+   * (default — voluntary leave), the player is fully removed immediately.
    */
   async removePlayer(address: `0x${string}`, disconnect = false): Promise<boolean> {
     const addr = normalizeAddress(address);
@@ -198,7 +179,6 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     // (server close handler) before calling removePlayer, to keep this
     // data module free of queue-timeout coupling.
 
-    // If player is in grace period already, cancel it
     const existingGrace = this.gracePeriod.get(addr);
     if (existingGrace) {
       clearTimeout(existingGrace.timer);
@@ -219,7 +199,6 @@ export class MatchmakingQueue implements IMatchmakingQueue {
         entry = queue[originalIndex];
         queue.splice(originalIndex, 1);
       }
-      // Clean up empty queues
       if (queue.length === 0 && key) {
         this.queues.delete(key);
       }
@@ -334,12 +313,10 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     return this.playerQueues.has(addr) || this.gracePeriod.has(addr);
   }
 
-  /** Check if a player is in a grace period after disconnect */
   async isInGracePeriod(address: `0x${string}`): Promise<boolean> {
     return this.gracePeriod.has(normalizeAddress(address));
   }
 
-  /** Check if a player is in a duel */
   async isInDuel(address: `0x${string}`): Promise<boolean> {
     return this.inDuel.has(normalizeAddress(address));
   }
@@ -356,12 +333,10 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     return this.queues.get(queueKey(tierId, gameType))?.length ?? 0;
   }
 
-  /** Total number of players across all queues */
   async getTotalWaiting(): Promise<number> {
     return this.playerQueues.size;
   }
 
-  /** Total number of players in active duels */
   async getTotalInDuel(): Promise<number> {
     return this.inDuel.size;
   }
@@ -401,5 +376,16 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     this.matchedPlayers.clear();
     // Stryker disable next-line CallExpression: log line; removal alters no behavior
     logger.info('queue:cleared');
+  }
+
+  async setInDuelForTest(
+    address: `0x${string}`,
+    tierId: number,
+    partner: `0x${string}`,
+  ): Promise<void> {
+    const addr = normalizeAddress(address);
+    this.inDuel.set(addr, { tierId, gameType: GameType.COIN_FLIP, partner });
+    this.matchedPlayers.add(addr);
+    this.playerQueues.delete(addr);
   }
 }

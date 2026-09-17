@@ -16,34 +16,30 @@ import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
-import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';
-import { buildOnReceiptSuccess } from '../ws/saga/materialize-duel-from-receipt.js';
 import {
   type BotMatchDeps,
   handleBotAlreadyInQueue,
   handleBotInDuelRetry,
+  isRetryExhausted,
 } from './bot-queue-handler.js';
 import {
   attemptBotRecovery,
   isBotDisabledByRecovery,
   resetBotRecoveryState as resetRecoveryState,
 } from './bot-recovery.js';
-import { queueGameSuffix } from './instant-game-picker.js';
+import { buildBotSagaDeps } from './bot-saga-deps.js';
+import { queueKey } from './queue-keys.js';
 import { cancelQueueTimeout } from './queue-timeout.js';
 
 /** Delay before retrying bot matchmaking after a successful recovery (ms) */
 const RECOVERY_RETRY_DELAY_MS = 1_500;
-
-/** Delay before retrying bot matchmaking when in-memory inDuel is stale (ms) */
-export const BOT_RETRY_DELAY_MS = 3_000;
 
 /** Pending bot timer per queue key — prevents duplicate bot joins */
 const pendingTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
 /** Retry counters per queue key — prevents infinite retry/reschedule loops */
 const retryCounters = new Map<string, number>();
-export const MAX_BOT_RETRIES = 5;
 
 /**
  * Cap on bot:queue_state_desync recovery cycles per (tierId, gameType).
@@ -53,34 +49,6 @@ export const MAX_BOT_RETRIES = 5;
  * forever, monopolising bot scheduling for that pairing.
  */
 const desyncRecoveryCounters = new Map<string, number>();
-export const MAX_DESYNC_RECOVERIES = 3;
-
-/** Build queue key from tier and game type (undefined → 'instant' bucket) */
-function queueKey(tierId: number, gameType: GameType | undefined): string {
-  return `${tierId}:${queueGameSuffix(gameType)}`;
-}
-
-/** Check if retry counter is exhausted, emitting event if so. Returns true if exhausted. */
-function isRetryExhausted(
-  key: string,
-  tierId: number,
-  gameType: GameType | undefined,
-  logTag: string,
-  bus?: { emit(event: string, payload: Record<string, unknown>): void },
-): boolean {
-  const currentRetries = retryCounters.get(key) ?? 0;
-  if (currentRetries >= MAX_BOT_RETRIES) {
-    logger.error(logTag, {
-      tierId,
-      gameType,
-      retries: currentRetries,
-      maxRetries: MAX_BOT_RETRIES,
-    });
-    bus?.emit('BotMatchExhausted', { tierId, gameType });
-    return true;
-  }
-  return false;
-}
 
 export type BotDeps = BotMatchDeps;
 
@@ -99,7 +67,16 @@ export function scheduleBotMatch(
   const key = queueKey(tierId, gameType);
 
   // Check retry counter — prevents infinite compensation reschedule loops
-  if (isRetryExhausted(key, tierId, gameType, 'bot:compensation_retries_exhausted', deps.bus))
+  if (
+    isRetryExhausted(
+      retryCounters,
+      key,
+      tierId,
+      gameType,
+      'bot:compensation_retries_exhausted',
+      deps.bus,
+    )
+  )
     return;
 
   // Already scheduled for this queue — skip
@@ -142,7 +119,6 @@ export function cancelAllBotTimers(): void {
   desyncRecoveryCounters.clear();
 }
 
-/** Reset retry counters — exposed for testing. */
 export function resetBotRetryCounters(): void {
   retryCounters.clear();
   desyncRecoveryCounters.clear();
@@ -157,8 +133,8 @@ export function resetBotRecoveryState(): void {
 // bot not inDuel on-chain. Failure triggers compensation (clear inDuel + requeue human).
 /**
  * Execute a bot match attempt: pre-checks, join queue, tryMatch, run createDuelSaga.
- * Exported for testability and by the bot-consent-wiring module. Idempotent per
- * (tierId, gameType) via pendingTimers and retryCounters.
+ * Idempotent per (tierId, gameType) via pendingTimers and retryCounters; invoked
+ * directly by scheduleBotMatch and via pendingTimers retries.
  */
 export async function executeBotMatch(
   tierId: number,
@@ -167,7 +143,6 @@ export async function executeBotMatch(
 ): Promise<void> {
   const botAddress = deps.config.botAddress.toLowerCase() as `0x${string}`;
 
-  // Check: queue still has someone waiting
   const depth = await deps.matchmaking.queueDepth(tierId, gameType);
   if (depth === 0) {
     logger.debug('bot:skip_empty_queue', { tierId, gameType });
@@ -202,7 +177,7 @@ export async function executeBotMatch(
       await deps.matchmaking.removePlayer(botAddress);
       // Fall through to the "bot not in queue" path so the bot is added fresh.
     } else {
-      const result = await handleBotAlreadyInQueue(
+      await handleBotAlreadyInQueue(
         botAddress,
         tierId,
         gameType,
@@ -213,10 +188,8 @@ export async function executeBotMatch(
         deps,
         scheduleBotMatch,
       );
-      if (result.action === 'retry_exhausted' || result.action === 'busy') {
-        return;
-      }
-      // 'matched' and 'desync_cleaned' paths: nothing more to do, return.
+      // All outcome paths (matched, desync_cleaned, retry_exhausted, busy)
+      // end this branch — retry scheduling is owned by the handlers.
       return;
     }
   }
@@ -225,23 +198,10 @@ export async function executeBotMatch(
   if (await deps.matchmaking.isInDuel(botAddress)) {
     // In-memory inDuel may be stale (DuelResolved event not yet processed).
     // Re-schedule a retry after event processing lag (capped at MAX_BOT_RETRIES).
-    if (
-      handleBotInDuelRetry(
-        tierId,
-        gameType,
-        retryCounters,
-        pendingTimers,
-        executeBotMatch,
-        deps,
-        queueKey,
-        isRetryExhausted,
-      )
-    )
-      return;
+    handleBotInDuelRetry(tierId, gameType, retryCounters, pendingTimers, executeBotMatch, deps);
     return;
   }
 
-  // Check: bot has sufficient vault balance
   const tier = TIERS.find((t) => t.id === tierId);
   if (!tier) {
     logger.warn('bot:invalid_tier', { tierId });
@@ -272,7 +232,6 @@ export async function executeBotMatch(
     return;
   }
 
-  // Check: bot is not inDuel on-chain
   try {
     const inDuel = (await deps.publicClient.readContract({
       address: deps.config.vaultAddress,
@@ -310,7 +269,6 @@ export async function executeBotMatch(
     return;
   }
 
-  // Join the queue as the bot
   const result = await deps.matchmaking.addPlayer(botAddress, tierId, gameType);
   if (!result.success) {
     logger.warn('bot:join_failed', {
@@ -328,14 +286,12 @@ export async function executeBotMatch(
     botAddress,
   });
 
-  // Try to match immediately
   const match = await deps.matchmaking.tryMatch(tierId, gameType);
   if (!match) {
     logger.warn('bot:no_match_after_join', { tierId, gameType });
     return;
   }
 
-  // Successful match — cancel queue timeouts for both players and reset retry counter
   cancelQueueTimeout(match.player1);
   cancelQueueTimeout(match.player2);
   retryCounters.delete(queueKey(tierId, gameType));
@@ -348,48 +304,8 @@ export async function executeBotMatch(
     gameType,
   });
 
-  // Build SagaDeps from BotDeps and delegate to createDuelSaga
-  const onReceiptSuccess = buildOnReceiptSuccess({
-    ...deps,
-    fulfillPendingVrf:
-      deps.config.testnetVrfAddress && deps.config.vrfAutoFulfillQa
-        ? (txHash: string) => deps.duelCreator.fulfillPendingVrf(txHash as `0x${string}`)
-        : undefined,
-  });
-  const sagaDeps: SagaDeps = {
-    duelCreator: deps.duelCreator,
-    matchmaking: deps.matchmaking,
-    sessions: deps.sessions,
-    bus: deps.bus,
-    config: deps.config,
-    receiptCheck: async (txHash: string) => {
-      try {
-        const receipt = await deps.publicClient.waitForTransactionReceipt({
-          hash: txHash as `0x${string}`,
-          timeout: 15_000,
-        });
-        return receipt.status === 'success'
-          ? { status: 'success' as const }
-          : { status: 'failure' as const };
-      } catch (err) {
-        // Trust-chain (Decision #3): never resolve on unknown on-chain state.
-        // A null result would be read as "not success" and the saga would
-        // compensate (requeue players) while the duel may be live on-chain.
-        logger.error('saga:receipt_check_rpc_error', { txHash });
-        throw err;
-      }
-    },
-    onCompensationRequeue: (tid: number, gt: GameType | undefined) => {
-      const rk = queueKey(tid, gt);
-      retryCounters.set(rk, (retryCounters.get(rk) ?? 0) + 1);
-      scheduleBotMatch(tid, gt, deps);
-    },
-    // Materialize the duel immediately on receipt success (no EventProcessor
-    // lag) when the bot has the needed state — same fast-path as humans.
-    // Falls back to undefined (EventProcessor catch-up + idempotency) when
-    // duelState isn't available.
-    ...(onReceiptSuccess ? { onReceiptSuccess } : {}),
-  };
+  // Single saga-wiring owner (buildBotSagaDeps) — receipt-check trust-chain (Decision #3).
+  const sagaDeps = buildBotSagaDeps(deps, retryCounters, scheduleBotMatch);
 
   // Use match.gameType (concrete) for the saga — instant-mode pairs receive
   // their resolved random game from tryMatch (engram #1681).

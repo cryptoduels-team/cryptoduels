@@ -9,56 +9,9 @@
  */
 
 import { Given, Then, When } from '@cucumber/cucumber';
-import type { IMatchmakingQueue } from './../../../apps/worker/src/infra/interfaces.js';
 import { createBDDPlayer } from '../../../apps/worker/tests/bdd-helpers.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 import { resolveGameType } from './matchmaking-shared.js';
-
-// ── BDD-only helper: put a player in inDuel state for tests ─────
-
-/**
- * Type guard for matchmaker queues that expose private inDuel/state fields.
- * Name-mangling tolerant (works with/without __ prefix).
- */
-function isTestableQueue(queue: IMatchmakingQueue): queue is IMatchmakingQueue & {
-  __inDuel?: Map<string, { tierId: number; gameType: number; partner: string }>;
-  inDuel?: Map<string, { tierId: number; gameType: number; partner: string }>;
-  __matchedPlayers?: Set<string>;
-  matchedPlayers?: Set<string>;
-  __playerQueues?: Map<string, string>;
-  playerQueues?: Map<string, string>;
-} {
-  return queue != null && typeof queue === 'object';
-}
-
-/**
- * BDD-only: manually put a player in inDuel status.
- * This is required because clearDuel(p2) also clears p1 (partner)
- * from the inDuel map. We need p1 to be inDuel but NOT in queue.
- *
- * TODO: Replace with a proper test accessor on IMatchmakingQueue.
- * Currently reads private fields via name-mangling check (brittle
- * against renames). Better: expose setInDuel(player, pair) test method.
- */
-function putInDuelForBDD(
-  queue: IMatchmakingQueue,
-  address: `0x${string}`,
-  tierId: number,
-  partner: `0x${string}`,
-): void {
-  if (!isTestableQueue(queue)) return;
-
-  // Determine field names (works with or without __ prefix)
-  const inDuelMap = queue.__inDuel ?? queue.inDuel;
-  const matchedSet = queue.__matchedPlayers ?? queue.matchedPlayers;
-  const playerQueues = queue.__playerQueues ?? queue.playerQueues;
-
-  if (inDuelMap && matchedSet && playerQueues) {
-    inDuelMap.set(address, { tierId, gameType: 0, partner });
-    matchedSet.add(address);
-    playerQueues.delete(address);
-  }
-}
 
 // ── When steps ─────────────────────────────────────────────────────
 
@@ -207,8 +160,10 @@ Given(/un jugador "([^"]+)" esta "en duelo activo"/, async function (this: BDDWo
   await this.state.worker.matchmaking.tryMatch(1, undefined);
 
   // clearDuel(p2) removes both from inDuel — rebuild p1's inDuel state
-  this.state.worker.matchmaking.clearDuel(p2);
-  putInDuelForBDD(this.state.worker.matchmaking, p1, 1, p2);
+  await this.state.worker.matchmaking.clearDuel(p2);
+  const seam = this.state.worker.matchmaking.setInDuelForTest;
+  if (!seam) throw new Error('setInDuelForTest seam unavailable in this queue implementation');
+  await seam.call(this.state.worker.matchmaking, p1, 1, p2);
 
   this.state.player1 = createBDDPlayer(addr, 'TIER_1', 0);
 });

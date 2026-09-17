@@ -82,6 +82,8 @@ export interface IMatchmakingQueue {
    * Tries to match two players in the (tierId, gameType) bucket, falling back
    * to tier+1 and tier-1 when no same-tier pair exists (cross-tier matching).
    * Returns { crossTier: true } when players come from different tiers.
+   * Divergence: the in-memory adapter implements the tier±1 fallback; the Redis
+   * adapter currently matches same-tier only (no crossTier result).
    */
   tryMatchTiered(tierId: number, gameType: GameType | undefined): Promise<MatchResult | null>;
   clearDuel(address: `0x${string}`): Promise<void>;
@@ -94,6 +96,16 @@ export interface IMatchmakingQueue {
   getTotalWaiting(): Promise<number>;
   getTotalInDuel(): Promise<number>;
   clear(): Promise<void>;
+  /**
+   * Test-only accessor: places a player in inDuel/matchedPlayers state without a queue entry.
+   *
+   * No real flow produces "in inDuel with partner while not queued" (clearDuel(p2) also clears p1),
+   * so BDD scenarios use this seam to rebuild a partial inDuel entry and exercise the
+   * ALREADY_IN_DUEL gate. Normalizes the address like every other queue method.
+   * gameType sentinel: GameType.COIN_FLIP (0). Optional: provided by impls whose state the
+   * BDD harness runs against (in-memory); call sites must guard and fail loudly if absent.
+   */
+  setInDuelForTest?(address: `0x${string}`, tierId: number, partner: `0x${string}`): Promise<void>;
 }
 
 // ── Sessions ──────────────────────────────────────────────────────────
@@ -108,15 +120,6 @@ export interface ISessionManager {
   values(): IterableIterator<AuthenticatedWebSocket>;
   entries(): IterableIterator<[`0x${string}`, AuthenticatedWebSocket]>;
   closeAll(code: number, reason: string): void;
-}
-
-// ── Nonce Queue ───────────────────────────────────────────────────────
-
-export interface INonceQueue {
-  sync(): Promise<void>;
-  enqueue(id: string, execute: (nonce: number) => Promise<`0x${string}`>): Promise<`0x${string}`>;
-  drain(timeoutMs?: number): Promise<void>;
-  readonly pendingCount: number;
 }
 
 // ── Checkpoint Store ──────────────────────────────────────────────────

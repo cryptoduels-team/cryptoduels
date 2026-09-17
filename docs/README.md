@@ -64,7 +64,7 @@ producto/operación).
 | [MATCHMAKING-CONSTITUTION.md](MATCHMAKING-CONSTITUTION.md) | worker/matchmaking | 2026-09-16 (partial) |
 | [NONCE-QUEUE-CONSTITUTION.md](NONCE-QUEUE-CONSTITUTION.md) | worker/nonce-queue | 2026-09-16 (partial) |
 | [WS-SAGA-CONSTITUTION.md](WS-SAGA-CONSTITUTION.md) | worker/ws-saga | 2026-09-16 |
-| [INFRA-CONSTITUTION.md](INFRA-CONSTITUTION.md) | worker/infra | 2026-09-16 (partial — rework pendiente) |
+| [INFRA-CONSTITUTION.md](INFRA-CONSTITUTION.md) | worker/infra | 2026-09-17 |
 | [WS-SERVER-CONSTITUTION.md](WS-SERVER-CONSTITUTION.md) | worker/ws-server | 2026-09-16 |
 | [CHESS-CONSTITUTION.md](CHESS-CONSTITUTION.md) | worker/chess | 2026-09-16 (partial) |
 | [WALLET-CONSTITUTION.md](WALLET-CONSTITUTION.md) | web/wallet | 2026-09-16 |

@@ -141,3 +141,4 @@ pendiente-*.md
 # name anywhere in the monorepo. The directory is machine-local, so the
 # LEEME-RESTAURACION.txt it points at is not in the repository.
 /backup/
+.pi/gentle-ai/

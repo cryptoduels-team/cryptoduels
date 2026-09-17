@@ -82,19 +82,5 @@ export function createLuaCommands(store: MockRedisStore) {
     },
   );
 
-  /** Idempotency check — SISMEMBER + conditional SADD with EX. */
-  const idempotencyCheck = createMockFn(
-    async (idempotencyKey: string, entryKey: string, ttlSeconds: string): Promise<number> => {
-      if (!store.sets.has(idempotencyKey)) store.sets.set(idempotencyKey, new Set());
-      const setId = store.sets.get(idempotencyKey) as Set<string>;
-      if (setId.has(entryKey)) {
-        return 0; // already processed
-      }
-      setId.add(entryKey);
-      store.ttls.set(idempotencyKey, Number(ttlSeconds));
-      return 1; // new — proceed with join
-    },
-  );
-
-  return { atomicAddPlayer, atomicPair, atomicClearDuel, idempotencyCheck };
+  return { atomicAddPlayer, atomicPair, atomicClearDuel };
 }

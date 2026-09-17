@@ -26,12 +26,8 @@
  *
  * Implements IMatchmakingQueue — same interface as the in-memory version.
  *
- * Module organisation (engram tech-debt/worker/redis-queue-file-size):
- *   - `redis-queue-keys.ts`     → key naming + TTL constants
- *   - `redis-queue-lua.ts`      → the three Lua scripts + numberOfKeys
- *   - `redis-queue-commands.ts` → `defineCommand` registration + interface
- *   - `redis-queue-grace.ts`    → GraceData shape + safe JSON parser
- *   - this file                  → orchestrator class only
+ * Module splits (tech-debt/worker/redis-queue-file-size): redis-queue-keys.ts (keys/TTL), redis-queue-lua.ts
+ * (Lua scripts), redis-queue-commands.ts (defineCommand), redis-queue-grace.ts (GraceData); this file = orchestrator.
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
@@ -56,9 +52,6 @@ import {
   DUEL_KEY_PREFIX,
   GRACE_KEY,
   GRACE_PERIOD_SECONDS,
-  IDEMPOTENCY_ENTRY_KEY,
-  IDEMPOTENCY_KEY,
-  IDEMPOTENCY_TTL_SECONDS,
   INDUEL_KEY,
   PLAYER_KEY,
   PLAYER_KEY_PREFIX,
@@ -66,9 +59,6 @@ import {
   PREFIX,
   QUEUE_KEY,
 } from './redis-queue-keys.js';
-
-// Test-only tracker reset re-export (keeps existing spec imports stable).
-export { _resetDefineCommandTracker } from './redis-queue-commands.js';
 
 /** Maximum number of players per tier+gameType queue bucket. */
 export const MAX_QUEUE_SIZE = 100;
@@ -95,33 +85,6 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
     const addr = normalizeAddress(address);
     const queueKey = QUEUE_KEY(tierId, gameType);
     let joinedAt = Date.now();
-
-    // --- Idempotency gate (PR7) ---
-    // Prevents duplicate queue joins from WS retries, network glitches,
-    // or double-clicks within the TTL window. The key is scoped to the
-    // (gameType, tierUsdc, address) tuple so the same player can join
-    // different tiers without collision.
-    // Guard: only gate if the player is NOT currently in a queue (playerKey
-    // doesn't exist). If they are in a queue, the Lua ALREADY_IN_QUEUE check
-    // below handles deduplication. If they are NOT in a queue but the
-    // idempotency entry exists, it's stale (left or matched) — clear it and
-    // let the Lua checks handle the rejoin.
-    const alreadyInQueue = (await this.redis.exists(PLAYER_KEY(addr))) === 1;
-    if (!alreadyInQueue) {
-      const idempotencyKey = IDEMPOTENCY_KEY(gameType, tierId);
-      const idempotencyEntry = IDEMPOTENCY_ENTRY_KEY(addr);
-      const idempotencyResult = await this.redis.idempotencyCheck(
-        idempotencyKey,
-        idempotencyEntry,
-        String(IDEMPOTENCY_TTL_SECONDS),
-      );
-      if (idempotencyResult === 0) {
-        // Player was seen before but is NOT currently in a queue.
-        // Stale entry (left or matched) — clear the idempotency entry by
-        // returning 1 so the Lua check below handles the rejoin.
-        logger.debug('mm:idempotency_stale', { address: addr, tierId, gameType });
-      }
-    }
 
     // Grace gameType is stored as `null` for instant; normalize both sides for comparison.
     const graceGameTypeForMatch = gameType ?? null;
@@ -370,7 +333,9 @@ export class RedisMatchmakingQueue implements IMatchmakingQueue {
    *
    * Redis implementation delegates to same-tier matching: adjacent-tier
    * pairing is coordinated at the engine seam (`tryMatchTiered` on
-   * `MatchmakingQueue`) and not duplicated per adapter.
+   * `MatchmakingQueue`) and not duplicated per adapter. Unlike the in-memory
+   * adapter, this adapter matches same-tier only (no tier±1 fallback, no
+   * crossTier result).
    */
   async tryMatchTiered(
     tierId: number,

@@ -509,50 +509,6 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
     });
 
     /**
-     * MK-RQ-21 — L111-L124 idempotency gate: the check must run exactly for
-     * players NOT currently queued, be skipped for queued players, and a
-     * stale (seen-but-not-queued) hit must log mm:idempotency_stale while
-     * still letting the rejoin through.
-     */
-    it('idempotency gate: runs for fresh joins, skips queued players, logs stale entries', async () => {
-      await clearLogs();
-      const idem = vi.spyOn(
-        redis as unknown as { idempotencyCheck: (...args: unknown[]) => Promise<number> },
-        'idempotencyCheck',
-      );
-
-      const fresh = await q.addPlayer(ADDR_A, 1, 0);
-      expect(fresh.success).toBe(true);
-      expect(idem).toHaveBeenCalledTimes(1);
-      expect(await logs('debug', 'mm:player_added')).toHaveLength(1);
-
-      // A is now queued: the exists-guard must short-circuit the check.
-      const dup = await q.addPlayer(ADDR_A, 1, 0);
-      expect(dup.success).toBe(false);
-      expect(idem).toHaveBeenCalledTimes(1);
-      // Fresh path must not log the stale-entry debug.
-      expect(await logs('debug', 'mm:idempotency_stale')).toHaveLength(0);
-    });
-
-    /**
-     * MK-RQ-22 — L120-L124 stale idempotency branch (result 0): debug
-     * recorded once, rejoin proceeds.
-     */
-    it('stale idempotency entry is logged and the rejoin still succeeds', async () => {
-      await clearLogs();
-      vi.spyOn(
-        redis as unknown as { idempotencyCheck: (...args: unknown[]) => Promise<number> },
-        'idempotencyCheck',
-      ).mockResolvedValue(0 as never);
-
-      const result = await q.addPlayer(ADDR_B, 1, 0);
-
-      expect(result.success).toBe(true);
-      expect(await logs('debug', 'mm:idempotency_stale')).toHaveLength(1);
-      vi.restoreAllMocks();
-    });
-
-    /**
      * MK-RQ-23 — L129/L141/L225/L227 instant-mode grace round trip: the
      * grace payload must survive JSON null-encoding so an identical instant
      * rejoin RESTORES (logs mm:grace_restored + mm:grace_saved).

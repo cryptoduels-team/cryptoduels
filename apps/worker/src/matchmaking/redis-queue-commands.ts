@@ -12,9 +12,7 @@
  *
  * WeakSet was chosen over a Map because we don't want the tracker to keep
  * pruned ioredis clients alive — when a test tears down its Redis instance,
- * the entry vanishes automatically and `_resetDefineCommandTracker` is the
- * explicit escape hatch for `vi.unmock`-style cleanup that needs to start
- * from a known-empty tracker.
+ * the entry vanishes automatically.
  */
 
 import type { Redis } from 'ioredis';
@@ -25,8 +23,6 @@ import {
   ATOMIC_CLEAR_DUEL_NUM_KEYS,
   ATOMIC_PAIR_LUA,
   ATOMIC_PAIR_NUM_KEYS,
-  IDEMPOTENCY_CHECK_LUA,
-  IDEMPOTENCY_CHECK_NUM_KEYS,
 } from './redis-queue-lua.js';
 
 /**
@@ -56,11 +52,9 @@ export interface RedisWithMatchmakingCommands extends Redis {
     duelKeyPrefix: string,
   ): Promise<string[]>;
   atomicClearDuel(induelKey: string, addr: string, prefix: string): Promise<number>;
-  /** Idempotency check — returns 1 if absent (proceed), 0 if present (skip). */
-  idempotencyCheck(idempotencyKey: string, entryKey: string, ttlSeconds: string): Promise<number>;
 }
 
-let commandsRegistered = new WeakSet<Redis>();
+const commandsRegistered = new WeakSet<Redis>();
 
 /**
  * Idempotent: registers the three custom commands on `redis` if not already
@@ -83,16 +77,7 @@ export function ensureCommandsRegistered(redis: Redis): RedisWithMatchmakingComm
       numberOfKeys: ATOMIC_CLEAR_DUEL_NUM_KEYS,
       lua: ATOMIC_CLEAR_DUEL_LUA,
     });
-    redis.defineCommand('idempotencyCheck', {
-      numberOfKeys: IDEMPOTENCY_CHECK_NUM_KEYS,
-      lua: IDEMPOTENCY_CHECK_LUA,
-    });
     commandsRegistered.add(redis);
   }
   return redis as RedisWithMatchmakingCommands;
-}
-
-/** Test-only — reset the registration tracker (for `vi.unmock` style cleanup). */
-export function _resetDefineCommandTracker(): void {
-  commandsRegistered = new WeakSet<Redis>();
 }

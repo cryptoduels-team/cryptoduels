@@ -1,39 +1,27 @@
 /**
  * BDD Mock Redis — factory assembling command implementations from
- * `bdd-mock-redis-commands.ts` into a `BDDMockRedis` instance.
+ * `bdd-mock-redis-*.ts` modules into a `BDDMockRedis` instance.
  *
  * Pub/Sub hub lives in bdd-mock-redis-pubsub.ts (module-level Map shared
- * between instances).  EventEmitter helpers are defined inline below; their
- * implementation params use `any` to satisfy TypeScript's contravariance
- * rules for intersection-overload types (BDDMockRedis overload check).
+ * between instances).  EventEmitter helpers are defined inline below (chaining).
  *
  * Pattern: factory function returning a plain object conforming to BDDMockRedis.
  */
 
+import { cmdAtomicAddPlayer, cmdAtomicClearDuel, cmdAtomicPair } from './bdd-mock-redis-atomic.js';
+import { cmdFlushall } from './bdd-mock-redis-flush.js';
 import {
-  cmdAtomicAddPlayer,
-  cmdAtomicClearDuel,
-  cmdAtomicPair,
-  cmdDel,
-  cmdExists,
-  cmdExpire,
-  cmdFlushall,
-  cmdGet,
-  cmdGetdel,
   cmdHdel,
   cmdHexists,
   cmdHget,
   cmdHgetall,
   cmdHset,
-  cmdIdempotencyCheck,
-  cmdIncr,
-  cmdSadd,
-  cmdScan,
-  cmdScard,
-  cmdSet,
-  cmdSismember,
-  cmdSrem,
-  cmdTtl,
+} from './bdd-mock-redis-hash-commands.js';
+import { createRealPipeline } from './bdd-mock-redis-pipeline.js';
+import { createPubSubHub } from './bdd-mock-redis-pubsub.js';
+import { cmdScan } from './bdd-mock-redis-scan.js';
+import { cmdSadd, cmdScard, cmdSismember, cmdSrem } from './bdd-mock-redis-set-commands.js';
+import {
   cmdZadd,
   cmdZcard,
   cmdZincrby,
@@ -43,16 +31,18 @@ import {
   cmdZrevrange,
   cmdZrevrank,
   cmdZscore,
-} from './bdd-mock-redis-commands.js';
-import { createPubSubHub } from './bdd-mock-redis-pubsub.js';
-
-export interface BDDMockRedisStore {
-  strings: Map<string, string>;
-  hashes: Map<string, Map<string, string>>;
-  sortedSets: Map<string, Map<string, number>>;
-  sets: Map<string, Set<string>>;
-  ttls: Map<string, number>;
-}
+} from './bdd-mock-redis-sorted-set-commands.js';
+import { type BDDMockRedisStore, createStore } from './bdd-mock-redis-store.js';
+import {
+  cmdDel,
+  cmdExists,
+  cmdExpire,
+  cmdGet,
+  cmdGetdel,
+  cmdIncr,
+  cmdSet,
+  cmdTtl,
+} from './bdd-mock-redis-string-commands.js';
 
 export interface BDDPipeline {
   exec: () => Promise<Array<[null, unknown] | [Error, null]>>;
@@ -122,100 +112,23 @@ export interface BDDMockRedis {
     duelKeyPrefix: string,
   ) => Promise<string[]>;
   atomicClearDuel: (induelKey: string, address: string, duelKeyPrefix: string) => Promise<number>;
-  idempotencyCheck: (
-    idempotencyKey: string,
-    entryKey: string,
-    ttlSeconds: string,
-  ) => Promise<number>;
   subscribe: (...channels: string[]) => Promise<number>;
   unsubscribe: (channel?: string) => Promise<number>;
   publish: (channel: string, message: string) => Promise<number>;
 }
 
-interface MockRedisOptions {
+export function createBDDMockRedis(options?: {
   initialStrings?: Record<string, string>;
   initialHashes?: Record<string, Record<string, string>>;
   initialSortedSets?: Record<string, Record<string, number>>;
   initialSets?: Record<string, string[]>;
-}
-
-export function createStore(options?: MockRedisOptions): BDDMockRedisStore {
-  return {
-    strings: new Map(Object.entries(options?.initialStrings ?? {})),
-    hashes: new Map(
-      Object.entries(options?.initialHashes ?? {}).map(([k, v]) => [k, new Map(Object.entries(v))]),
-    ),
-    sortedSets: new Map(
-      Object.entries(options?.initialSortedSets ?? {}).map(([k, v]) => [
-        k,
-        new Map(Object.entries(v)),
-      ]),
-    ),
-    sets: new Map(Object.entries(options?.initialSets ?? []).map(([k, v]) => [k, new Set(v)])),
-    ttls: new Map(),
-  };
-}
-
-function createRealPipeline(methods: Record<string, unknown>): BDDPipeline {
-  const commands: Array<{ method: string; args: unknown[] }> = [];
-  let execFn: (() => Promise<Array<[null, unknown] | [Error, null]>>) | null = null;
-
-  const pipeExec = async (): Promise<Array<[null, unknown] | [Error, null]>> => {
-    if (execFn) return execFn();
-    const results: Array<[null, unknown] | [Error, null]> = [];
-    for (const cmd of commands) {
-      const fn = methods[cmd.method] as ((...args: unknown[]) => Promise<unknown>) | undefined;
-      if (fn) {
-        try {
-          const result = await fn(...cmd.args);
-          results.push([null, result]);
-        } catch (err) {
-          results.push([err as Error, null]);
-        }
-      } else {
-        results.push([null, null]);
-      }
-    }
-    return results;
-  };
-
-  const pipe: BDDPipeline = {
-    exec: pipeExec,
-    get length() {
-      return commands.length;
-    },
-  };
-
-  return new Proxy(pipe, {
-    get(target, prop, receiver) {
-      if (prop === 'exec') return target.exec;
-      if (prop === 'length') return target.length;
-      return (...args: unknown[]) => {
-        commands.push({ method: String(prop), args });
-        return receiver;
-      };
-    },
-    set(_target, prop, value) {
-      if (prop === 'exec' && typeof value === 'function') {
-        execFn = value;
-        return true;
-      }
-      return false;
-    },
-  });
-}
-
-// ── Factory ─────────────────────────────────────────────────────────
-
-let _instanceCounter = 0;
-
-export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
+}): BDDMockRedis {
   const store = createStore(options);
   const eventHandlers = new Map<string, Array<(...args: unknown[]) => void>>();
   const instanceId = ++_instanceCounter;
   const hub = createPubSubHub();
 
-  // ── Atomic commands ──────────────────────────────────────────────
+  // ── Command wire-ups ─────────────────────────────────────────────
 
   const get = async (key: string): Promise<string | null> => cmdGet(store, key);
   const set = async (key: string, value: string, ...args: unknown[]): Promise<string> => {
@@ -271,7 +184,7 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
   const scan = async (cursor: string, ...args: unknown[]): Promise<[string, string[]]> =>
     cmdScan(store, cursor, ...args);
 
-  // ── Pub/Sub hub (module-level via bdd-mock-redis-pubsub.ts) ──────
+  // ── Pub/Sub hub ──────────────────────────────────────────────────
 
   const subscribe = async (...channels: string[]): Promise<number> =>
     hub.subscribe(instanceId, channels, (_event, channel, message) =>
@@ -286,50 +199,40 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
 
   // ── Pipeline ─────────────────────────────────────────────────────
 
-  let _pipelineNesting = 0;
-  const pipeline = (): BDDPipeline => {
-    _pipelineNesting++;
-    try {
-      return createRealPipeline({
-        get,
-        set,
-        getdel,
-        del,
-        exists,
-        incr,
-        expire,
-        ttl,
-        hget,
-        hset,
-        hgetall,
-        hdel,
-        hexists,
-        zadd,
-        zrem,
-        zcard,
-        zscore,
-        zincrby,
-        zpopmin,
-        zrevrange,
-        zrevrank,
-        zrangebyscore,
-        sadd,
-        srem,
-        sismember,
-        scard,
-        scan,
-        flushall,
-        flushdb,
-        idempotencyCheck,
-      } as unknown as Record<string, unknown>);
-    } finally {
-      _pipelineNesting--;
-    }
-  };
+  const pipeline = (): BDDPipeline =>
+    createRealPipeline({
+      get,
+      set,
+      getdel,
+      del,
+      exists,
+      incr,
+      expire,
+      ttl,
+      hget,
+      hset,
+      hgetall,
+      hdel,
+      hexists,
+      zadd,
+      zrem,
+      zcard,
+      zscore,
+      zincrby,
+      zpopmin,
+      zrevrange,
+      zrevrank,
+      zrangebyscore,
+      sadd,
+      srem,
+      sismember,
+      scard,
+      scan,
+      flushall,
+      flushdb,
+    } as unknown as Record<string, unknown>);
 
   // ── EventEmitter ─────────────────────────────────────────────────
-  // Implementation params use `any` to satisfy TypeScript's contravariance
-  // rules for intersection-overload types (BDDMockRedis interface).
 
   function on(event: string, handler: (...args: any[]) => void): BDDMockRedis {
     if (!eventHandlers.has(event)) eventHandlers.set(event, []);
@@ -431,12 +334,6 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
     duelKeyPrefix: string,
   ): Promise<number> => cmdAtomicClearDuel(store, induelKey, address, duelKeyPrefix);
 
-  const idempotencyCheck = async (
-    idempotencyKey: string,
-    entryKey: string,
-    ttlSeconds: string,
-  ): Promise<number> => cmdIdempotencyCheck(store, idempotencyKey, entryKey, Number(ttlSeconds));
-
   // ── Assemble mock ────────────────────────────────────────────────
 
   const mock: BDDMockRedis = {
@@ -482,7 +379,6 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
     atomicAddPlayer,
     atomicPair,
     atomicClearDuel,
-    idempotencyCheck,
     subscribe,
     unsubscribe,
     publish,
@@ -490,3 +386,5 @@ export function createBDDMockRedis(options?: MockRedisOptions): BDDMockRedis {
 
   return mock;
 }
+
+let _instanceCounter = 0;
