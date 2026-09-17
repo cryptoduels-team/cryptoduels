@@ -40,21 +40,16 @@ describe('DuelEntry.partner behavioral contract (#908)', () => {
     expect(storedEntry!.partner.length).toBe(42);
   });
 
-  it('partner stored for cross-tier match is also a valid 0x address', async () => {
+  it('players in different tiers never match (same-tier only)', async () => {
     const addrA = '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' as `0x${string}`;
     const addrB = '0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as `0x${string}`;
 
     await queue.addPlayer(addrA, 1, 0); // T1 instant
-    await queue.addPlayer(addrB, 2, 0); // T2 instant (cross-tier)
-    await queue.tryMatchTiered(2, 0); // T2 finds T1 fallback
+    await queue.addPlayer(addrB, 2, 0); // T2 instant
 
-    // Access the internal inDuel map to verify the partner:
-    const inDuelMap: Map<string, DuelEntry> = (queue as any).inDuel;
-    const storedEntry = inDuelMap.get(addrA);
-
-    expect(storedEntry).toBeDefined();
-    expect(storedEntry!.partner).toBe(addrB);
-    expect(storedEntry!.partner.startsWith('0x')).toBe(true);
-    expect(storedEntry!.partner.length).toBe(42);
+    const match = await queue.tryMatch(2, 0);
+    expect(match).toBeNull();
+    expect(await queue.isInQueue(addrA)).toBe(true);
+    expect(await queue.isInQueue(addrB)).toBe(true);
   });
 });

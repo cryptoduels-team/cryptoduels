@@ -633,19 +633,6 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
     });
 
     /**
-     * MK-RQ-29 — L378: tryMatchTiered delegates to the same-tier matcher.
-     */
-    it('tryMatchTiered matches same-tier pairs', async () => {
-      await q.addPlayer(ADDR_A, 1, 0);
-      await q.addPlayer(ADDR_B, 1, 0);
-
-      const match = await q.tryMatchTiered(1, 0);
-
-      expect(match).not.toBeNull();
-      expect(match!.tierId).toBe(1);
-    });
-
-    /**
      * MK-RQ-30 — L356: getTotalWaiting must skip errored and non-number
      * ZCARD results rather than poison the sum.
      */

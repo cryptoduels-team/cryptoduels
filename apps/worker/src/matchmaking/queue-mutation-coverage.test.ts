@@ -506,18 +506,6 @@ describe('MatchmakingQueue mutation coverage', () => {
 
   describe('tryMatch result contract and queue GC (L268-L282, L300)', () => {
     /**
-     * MK-Q-24 — L300 BooleanLiteral `crossTier: false` → "true".
-     * Same-tier matches must report crossTier false.
-     */
-    it('same-tier match reports crossTier false', async () => {
-      await q.addPlayer(ADDR_A, 1, 0);
-      await q.addPlayer(ADDR_B, 1, 0);
-
-      const match = await q.tryMatch(1, 0);
-      expect(match?.crossTier).toBe(false);
-    });
-
-    /**
      * MK-Q-25 — L281 ConditionalExpression → "false", its BlockStatement → "{}",
      * and L282 `this.queues.delete(key)` → ";".
      */

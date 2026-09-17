@@ -32,7 +32,6 @@ export interface MatchResult {
   /** Always concrete — instant-mode pairs receive a random game resolved by `tryMatch`. */
   readonly gameType: GameType;
   /** True when players came from different tiers (cross-tier matching). */
-  readonly crossTier?: boolean;
 }
 
 /** Duel metadata stored in the inDuel map — tracks partner for the pair invariant. */
@@ -51,7 +50,7 @@ export type AddResult =
  *
  * `gameType: GameType | undefined` on `PlayerEntry`, `DuelEntry`, and `MatchResult`
  * fields signifies instant-mode: the player's game is not known until pair time,
- * when `tryMatch` / `tryMatchTiered` assigns a random concrete game type.
+ * when `tryMatch` assigns a random concrete game type.
  * After matching, `MatchResult.gameType` is always concrete (never `undefined`).
  */
 export interface IMatchmakingQueue {
@@ -71,21 +70,6 @@ export interface IMatchmakingQueue {
   getPlayerQueueInfo(
     address: `0x${string}`,
   ): Promise<{ tierId: number; gameType: GameType | undefined } | null>;
-  /**
-   * Tries to match two players in the (tierId, gameType) bucket.
-   * @param gameType Concrete `GameType` to match against, or `undefined` for
-   *   the instant-mode bucket — when matched, the returned `MatchResult.gameType`
-   *   is a randomly resolved concrete `GameType`.
-   */
-  tryMatch(tierId: number, gameType: GameType | undefined): Promise<MatchResult | null>;
-  /**
-   * Tries to match two players in the (tierId, gameType) bucket, falling back
-   * to tier+1 and tier-1 when no same-tier pair exists (cross-tier matching).
-   * Returns { crossTier: true } when players come from different tiers.
-   * Divergence: the in-memory adapter implements the tier±1 fallback; the Redis
-   * adapter currently matches same-tier only (no crossTier result).
-   */
-  tryMatchTiered(tierId: number, gameType: GameType | undefined): Promise<MatchResult | null>;
   clearDuel(address: `0x${string}`): Promise<void>;
   isInQueue(address: `0x${string}`): Promise<boolean>;
   isInGracePeriod(address: `0x${string}`): Promise<boolean>;
@@ -106,6 +90,13 @@ export interface IMatchmakingQueue {
    * BDD harness runs against (in-memory); call sites must guard and fail loudly if absent.
    */
   setInDuelForTest?(address: `0x${string}`, tierId: number, partner: `0x${string}`): Promise<void>;
+  /**
+   * Tries to match two players in the (tierId, gameType) bucket.
+   * @param gameType Concrete `GameType` to match against, or `undefined` for
+   *   the instant-mode bucket — when matched, the returned `MatchResult.gameType`
+   *   is a randomly resolved concrete `GameType`.
+   */
+  tryMatch(tierId: number, gameType: GameType | undefined): Promise<MatchResult | null>;
 }
 
 // ── Sessions ──────────────────────────────────────────────────────────

@@ -17,7 +17,6 @@ import type {
   PlayerEntry,
 } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
-import { type CrossTierMatchContext, tryMatchTiered } from './cross-tier-match.js';
 import { pickRandomInstantGame } from './instant-game-picker.js';
 import { queueKey } from './queue-keys.js';
 
@@ -287,7 +286,6 @@ export class MatchmakingQueue implements IMatchmakingQueue {
       player2: p2.address,
       tierId,
       gameType: resolvedGameType,
-      crossTier: false,
     };
   }
 
@@ -345,24 +343,6 @@ export class MatchmakingQueue implements IMatchmakingQueue {
    * Tries to match two players, falling back to adjacent tiers when no
    * same-tier pair exists. Delegates to the shared tiered seam.
    */
-  async tryMatchTiered(
-    tierId: number,
-    gameType: GameType | undefined,
-  ): Promise<MatchResult | null> {
-    const ctx: CrossTierMatchContext = {
-      queues: this.queues,
-      playerQueues: this.playerQueues,
-      matchedPlayers: this.matchedPlayers,
-      inDuel: this.inDuel,
-    };
-    return tryMatchTiered(ctx, tierId, gameType, {
-      sameTierMatch: (t, g) => this.tryMatch(t, g),
-      queueKey,
-      pickGame: pickRandomInstantGame,
-      // Stryker disable next-line ArrowFunction: log adapter: stubbing it to no-op drops cross-tier telemetry only
-      log: (event, data) => logger.info(event, data),
-    });
-  }
 
   /** Clear all queues (used during shutdown). */
   async clear(): Promise<void> {
