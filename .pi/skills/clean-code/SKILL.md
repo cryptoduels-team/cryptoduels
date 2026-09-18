@@ -200,7 +200,7 @@ Rules specific to this project. They extend (never replace) the general principl
 
 | Rule | Detail |
 |------|--------|
-| **Max 400 lines per file** | Code files: 400 LoC. Skill documents (SKILL.md): 500 LoC (see learn/skill-creator). Meta/pipeline skills: exempt. Plain prose (.md/.mdx): not gated. |
+| **Max 400 lines per file** | Production source only: `apps/*/src/`, `packages/*/src/`, contract sources (`contracts/contracts/`). NOT gated: tests and specs (`*.test.ts`/`*.spec.ts` capped at 800), BDD files under `specs/`, test-infra (`apps/worker/tests/`, `apps/worker/src/testing/`), scripts (`contracts/scripts/`, `scripts/`), `.d.ts`/generated. Skill documents (SKILL.md): 500 LoC (see learn/skill-creator). Meta/pipeline skills: exempt. Plain prose (.md/.mdx): not gated. Rationale: the cap protects maintainability of shipped code paths; test glue, mocks and linear scripts lose readability when split. |
 | **No generic root folders** | `components/`, `services/`, `utils/` at package root are banned — put code inside its domain (`duels/`, `wallet/`, `games/`, etc.) |
 | **Screaming Architecture** | Folder name reveals business domain, not technical layer |
 
