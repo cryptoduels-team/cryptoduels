@@ -1,0 +1,4 @@
+
+# Foundry fuzz/invariant corpus: generated artifacts, keep only the placeholder
+foundry/corpus/*
+!foundry/corpus/.gitkeep
