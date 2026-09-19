@@ -192,7 +192,6 @@ export interface SagaDeps {
   readonly onReceiptSuccess?: (txHash: string) => Promise<void>;
   readonly bus?: TypedEventBus | { emit(event: string, payload: Record<string, unknown>): void };
   readonly config?: {
-    sagaTimeoutMs?: number;
     vrfTimeoutMs?: number;
   };
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;

@@ -20,6 +20,7 @@ import {
   persistInflight,
   recoverInflight,
 } from './nonce-persist.js';
+import { redactRpcUrl } from './redact-rpc.js';
 import type { VolumeCap } from './volume-cap.js';
 
 const MAX_NONCE_RETRIES = 3;
@@ -214,7 +215,7 @@ export class NonceQueue {
           await this.sync().catch((err) => {
             logger.error('nonce:sync_after_nonce_error_failed', {
               id: item.id,
-              error: String(err),
+              error: redactRpcUrl(String(err)),
             });
           });
         }

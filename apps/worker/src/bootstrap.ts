@@ -27,6 +27,7 @@ import { EventListener } from './events/listener.js';
 import { EventProcessor } from './events/processor.js';
 import { createPongBootstrap, shutdownPongBootstrap } from './games/pong/bootstrap.js';
 import { bootstrapHealthServer } from './health/bootstrap-health.js';
+import { stopAllBulkheads } from './infra/bulkhead.js';
 import { RedisCheckpointStore } from './infra/checkpoint-store.js';
 import { TypedEventBus } from './infra/event-bus.js';
 import type { ICheckpointStore, IMatchmakingQueue } from './infra/interfaces.js';
@@ -382,6 +383,11 @@ export async function main(): Promise<void> {
     compensationMonitor.stop();
     dlqMonitorCleanup?.();
     bus.removeAllListeners();
+
+    // Drain bulkheads before closing WS connections so in-flight RPC
+    // calls are rejected (not hung during WS teardown).
+    await stopAllBulkheads(10_000);
+
     if (redisEnabled) await disconnectRedis();
     wsServer.close();
     await healthServer.close();

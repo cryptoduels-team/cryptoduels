@@ -54,9 +54,18 @@ const SAIGON_CHAIN: Chain = {
   rpcUrls: { default: { http: ['https://saigon-testnet.roninchain.com/rpc'] } },
 };
 
+/** Local Hardhat chain (E2E integration). Mirrors operator/clients.ts:selectChain. */
+const HARDHAT_CHAIN: Chain = {
+  id: 31337,
+  name: 'Hardhat',
+  nativeCurrency: { name: 'ETH', symbol: 'ETH', decimals: 18 },
+  rpcUrls: { default: { http: ['http://localhost:8545'] } },
+};
+
 function resolveChain(chainId: number): Chain {
   if (chainId === 202601) return SAIGON_CHAIN;
   if (chainId === 2020) return RONIN_CHAIN;
+  if (chainId === 31337) return HARDHAT_CHAIN;
   throw new Error(`Unsupported chainId for SIWE: ${chainId}`);
 }
 

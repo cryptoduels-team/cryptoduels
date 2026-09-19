@@ -85,7 +85,7 @@ interface MakeDepsOpts {
   readonly notifyPlayers?: NotifyPlayersFn;
   readonly bus?: { emit: BusEmitFn };
   readonly onCompensationRequeue?: OnCompensationRequeueFn;
-  readonly config?: { sagaTimeoutMs?: number };
+  readonly config?: { vrfTimeoutMs?: number };
 }
 
 function makeDeps(opts: MakeDepsOpts = {}): SagaDeps {

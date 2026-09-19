@@ -49,7 +49,6 @@ export function makeHandlerDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
       botAddress: BOT,
       botMatchDelayMs: BOT_DELAY,
       maxQueueWaitMs: 60_000,
-      sagaTimeoutMs: 45_000,
       vaultAddress: VAULT,
       botPrivateKey: '',
       chainId: CHAIN_ID,

@@ -36,6 +36,7 @@ import {
   encodeFunctionData,
   formatUnits,
   http,
+  isAddress,
   parseAbi,
 } from 'viem';
 import { ronin } from '../lib/ronin.js';
@@ -89,10 +90,18 @@ async function main(): Promise<void> {
     console.error('ERROR: SAFE_ADDRESS not set in .env');
     process.exit(1);
   }
+  if (!isAddress(safeAddress)) {
+    console.error(`ERROR: SAFE_ADDRESS is not a valid address: ${safeAddress}`);
+    process.exit(1);
+  }
 
   const vaultProxy = process.env.VAULT_PROXY as Address;
   if (!vaultProxy) {
     console.error('ERROR: VAULT_PROXY not set in .env');
+    process.exit(1);
+  }
+  if (!isAddress(vaultProxy)) {
+    console.error(`ERROR: VAULT_PROXY is not a valid address: ${vaultProxy}`);
     process.exit(1);
   }
 
@@ -101,11 +110,25 @@ async function main(): Promise<void> {
     console.error('ERROR: NEW_IMPL not set in .env');
     process.exit(1);
   }
+  if (!isAddress(newImpl)) {
+    console.error(`ERROR: NEW_IMPL is not a valid address: ${newImpl}`);
+    process.exit(1);
+  }
 
   const expectedImpl = (process.env.EXPECTED_IMPL ?? '').toLowerCase() as Address;
   const dryRun = process.env.DRY_RUN === 'true';
 
   const client = createPublicClient({ chain: ronin, transport: http(rpcUrl) });
+
+  // --- Pre-flight: verify chainId is Ronin mainnet (2020) ---
+  const cid = await client.getChainId();
+  if (cid !== 2020) {
+    console.error(
+      `ERROR: chainId is ${cid}, expected 2020 (Ronin mainnet). ` +
+        'Verify RPC_URL points to Ronin mainnet.\n',
+    );
+    process.exit(1);
+  }
 
   console.log('━ Safe Upgrade — CryptoDuelsVault'.padEnd(44), '━');
   console.log(`  Safe:          ${safeAddress}`);
@@ -156,9 +179,12 @@ async function main(): Promise<void> {
       functionName: 'pendingUpgradeImpl',
     });
 
-    if (pendingImpl.toLowerCase() !== safeAddress && pendingImpl !== '0x0000000000000000000000000000000000000000') {
-      console.log(`  WARNING: pendingUpgradeImpl is ${pendingImpl}, not the Safe.`);
-      console.log('  The timelock schedule may be managed by a different account.\n');
+    if (pendingImpl.toLowerCase() !== newImpl.toLowerCase() && pendingImpl !== '0x0000000000000000000000000000000000000000') {
+      console.log(
+        `  WARNING: pendingUpgradeImpl is ${pendingImpl}. ` +
+          `Proposed NEW_IMPL is ${newImpl}. ` +
+          'If this is not the intended upgrade, cancel the pending proposal before proceeding.\n',
+      );
     }
 
     console.log(`  upgradeDelay:  ${Number(upgradeDelay)}s\n`);

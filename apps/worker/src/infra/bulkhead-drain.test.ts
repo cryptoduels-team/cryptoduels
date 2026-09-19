@@ -13,8 +13,12 @@
  * RED: `stop()` does not exist yet — bulkhead only exposes
  * `limitWithBulkhead` and `limitWithCapacity`.
  */
-import { describe, expect, it } from 'vitest';
-import { limitWithBulkhead, stopBulkhead } from './bulkhead.js';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { _resetBulkheadStopping, limitWithBulkhead, stopBulkhead } from './bulkhead.js';
+
+beforeEach(() => {
+  _resetBulkheadStopping();
+});
 
 describe('bulkhead drain (stop)', () => {
   it('stop() is a function exported from bulkhead module', () => {
@@ -74,4 +78,24 @@ describe('bulkhead drain (stop)', () => {
     // Await the returned promise — it should resolve after all queue items reject
     await expect(stopResult).resolves.toBeUndefined();
   });
+
+  it('stop() resolves after deadline even if active tasks remain', async () => {
+    // Start a long-running task
+    const held = limitWithBulkhead(
+      'rpcWrite',
+      () => new Promise<void>((resolve) => setTimeout(resolve, 200)),
+    );
+
+    // Wait a tick so the task acquires the slot
+    await Promise.resolve();
+
+    // stop with a very short deadline — the long task is still running
+    const stopResult = stopBulkhead('rpcWrite', 50);
+
+    // stop() should resolve around 50ms despite the task still running
+    await expect(stopResult).resolves.toBeUndefined();
+
+    // Wait for the held task to complete (it checks stopping only on dequeue)
+    await held.catch(() => {}); // ignore drain errors from queued items
+  }, 10_000);
 });

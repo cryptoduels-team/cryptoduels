@@ -119,14 +119,30 @@ async function main(): Promise<void> {
   const VAULT_ADDRESS: Address = getAddress(vaultRaw);
 
   const account = privateKeyToAccount(privateKey);
+
+  // --- Pre-flight: verify chainId is Ronin mainnet (2020) ---
+  const publicClient = createPublicClient({ chain: ronin, transport: http(rpcUrl) });
+  const cid = await publicClient.getChainId();
+  if (cid !== 2020) {
+    console.error(
+      `ERROR: chainId is ${cid}, expected 2020 (Ronin mainnet). ` +
+        'Verify RONIN_RPC_URL points to Ronin mainnet.\n',
+    );
+    process.exit(1);
+  }
+
+  const walletClient = createWalletClient({ account, chain: ronin, transport: http(rpcUrl) });
+
+  const dryRun = process.env.DRY_RUN === 'true';
+  if (dryRun) {
+    console.log('*** DRY RUN — no transactions will be sent ***\n');
+  }
+
   console.log(`\nDeployer: ${account.address}`);
   console.log(`Vault:    ${VAULT_ADDRESS}`);
   console.log(`Network:  Ronin mainnet (2020)\n`);
 
   // --- Pre-flight: verify allowlist ---
-  const publicClient = createPublicClient({ chain: ronin, transport: http(rpcUrl) });
-  const walletClient = createWalletClient({ account, chain: ronin, transport: http(rpcUrl) });
-
   const blockNumber = await publicClient.getBlockNumber();
   console.log(`Connected — block #${blockNumber}\n`);
 
@@ -175,20 +191,26 @@ async function main(): Promise<void> {
       `Configuring tier ${tier.tierId}: ${tier.amountUsdc} USDC, ${tier.feeBps} bps (${tier.feeBps / 100}% fee), active=true`,
     );
 
-    const hash = await walletClient.writeContract({
-      address: VAULT_ADDRESS,
-      abi: vaultAbi,
-      functionName: 'setTier',
-      args: [tier.tierId, amount, tier.feeBps, true],
-    });
+    if (dryRun) {
+      console.log(
+        `  [DRY RUN] Would send setTier(${tier.tierId}, ${amount}, ${tier.feeBps}, true)`,
+      );
+    } else {
+      const hash = await walletClient.writeContract({
+        address: VAULT_ADDRESS,
+        abi: vaultAbi,
+        functionName: 'setTier',
+        args: [tier.tierId, amount, tier.feeBps, true],
+      });
 
-    console.log(`  tx: ${hash}`);
-    const receipt = await publicClient.waitForTransactionReceipt({ hash });
-    console.log(`  status: ${receipt.status} (block #${receipt.blockNumber})\n`);
+      console.log(`  tx: ${hash}`);
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+      console.log(`  status: ${receipt.status} (block #${receipt.blockNumber})\n`);
 
-    if (receipt.status !== 'success') {
-      console.error(`  FAILED — tier ${tier.tierId} was not configured.`);
-      process.exit(1);
+      if (receipt.status !== 'success') {
+        console.error(`  FAILED — tier ${tier.tierId} was not configured.`);
+        process.exit(1);
+      }
     }
   }
 

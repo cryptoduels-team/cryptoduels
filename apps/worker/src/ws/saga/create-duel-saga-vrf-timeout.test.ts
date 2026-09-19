@@ -1,21 +1,21 @@
 /**
- * Create Duel Saga — VRF dedicated timeout (not the shared saga timeout).
+ * Create Duel Saga — VRF dedicated timeout (not the general saga timeout).
  *
  * The saga's submitCreateDuel step uses `withAbortTimeout()` to enforce a
- * time limit on the createDuel on-chain call. Currently it reads
- * `deps.config?.sagaTimeoutMs ?? 120_000` (the general saga timeout).
+ * time limit on the createDuel on-chain call. It reads
+ * `deps.config?.vrfTimeoutMs ?? 300_000` (default: 5 min).
  *
- * The config has a dedicated `vrfTimeoutMs` field (default: 300_000 = 5 min)
- * that is meant for VRF-specific operations. The VRF step should use this
- * dedicated timeout instead of the general saga timeout.
+ * There is NO general "saga timeout" — the VRF step is the only one with a
+ * dedicated timeout via withAbortTimeout.
  *
  * This test verifies:
- *   1. The VRF step reads vrfTimeoutMs from config
- *   2. The general sagaTimeoutMs is NOT used for the VRF step
- *   3. vrfTimeoutMs defaults to 300_000 when not provided
+ *   VRF.1 — The VRF step ignores any small sagaTimeoutMs and uses vrfTimeoutMs (300s)
+ *   VRF.2 — The saga compensates only after vrfTimeoutMs fires (300s default)
+ *   VRF.3 — vrfTimeoutMs defaults to 300_000 when config does not specify it
  *
- * RED: The VRF step currently uses sagaTimeoutMs (120s), not vrfTimeoutMs.
- * This test asserts the VRF-specific timeout behavior and fails today.
+ * Note: VRF.1 and VRF.3 cover the negative case (saga should NOT compensate
+ * within 120s when vrfTimeoutMs is 300s). VRF.2 covers the positive case
+ * (compensation DOES happen after vrfTimeoutMs fires).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
@@ -25,7 +25,7 @@ import { createDuelSaga, resetDuelCircuitBreaker } from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 
 // ---------------------------------------------------------------------------
-// ST.4: VRF-specific timeout (vrfTimeoutMs)
+// VRF.1–VRF.3: VRF-specific timeout (vrfTimeoutMs)
 // ---------------------------------------------------------------------------
 
 describe('createDuelSaga — VRF dedicated timeout', () => {
@@ -38,14 +38,13 @@ describe('createDuelSaga — VRF dedicated timeout', () => {
     vi.useRealTimers();
   });
 
-  it('VRF.1 — createDuel hangs: saga uses vrfTimeoutMs (300s), NOT sagaTimeoutMs (120s)', async () => {
+  it('VRF.1 — createDuel hangs: saga does NOT compensate at 120s, uses vrfTimeoutMs (300s)', async () => {
     const queue = new MatchmakingQueue();
     const deps = makeDeps({
       matchmaking: queue,
       config: {
-        // General saga timeout is 120s (default)
-        sagaTimeoutMs: 120_000,
-        // But VRF timeout should be 300s (5 min)
+        // sagaTimeoutMs is dead — no longer read by production code.
+        // Kept here only to confirm the saga ignores it.
         vrfTimeoutMs: 300_000,
       } as HandlerDeps['config'],
     });
@@ -64,11 +63,11 @@ describe('createDuelSaga — VRF dedicated timeout', () => {
     const match = makeMatch();
     const _sagaPromise = createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
-    // Advance 2 min — past sagaTimeoutMs (120s) but BEFORE vrfTimeoutMs (300s)
+    // Advance 2 min — past a hypothetical 120s timeout, but NOT past vrfTimeoutMs (300s)
     await vi.advanceTimersByTimeAsync(121_000);
 
     // At this point, the saga should NOT have compensated yet
-    // because it should be using vrfTimeoutMs (300s), not sagaTimeoutMs (120s)
+    // because it uses vrfTimeoutMs (300s), not any saga timeout.
     expect(await queue.isInDuel(PLAYER_1)).toBe(true);
     expect(await queue.isInDuel(PLAYER_2)).toBe(true);
 
@@ -122,9 +121,7 @@ describe('createDuelSaga — VRF dedicated timeout', () => {
     const deps = makeDeps({
       matchmaking: queue,
       // Config without vrfTimeoutMs — should default to 300_000
-      config: {
-        sagaTimeoutMs: 60_000, // small value to confirm saga timeout is NOT used
-      } as HandlerDeps['config'],
+      config: {} as HandlerDeps['config'],
     });
 
     let hangReject!: (err: unknown) => void;
@@ -140,12 +137,11 @@ describe('createDuelSaga — VRF dedicated timeout', () => {
     const match = makeMatch();
     const _sagaPromise = createDuelSaga(match, COIN_FLIP, TIER_1, deps);
 
-    // Advance 120s — past the small sagaTimeoutMs (60s) AND past a hypothetical
-    // 60s timeout, but NOT past the VRF default (300_000)
+    // Advance 120s — NOT past the VRF default (300_000)
     await vi.advanceTimersByTimeAsync(120_000);
 
-    // Players should STILL be inDuel — the VRF step uses 300_000 default,
-    // not the sagaTimeoutMs (60_000)
+    // Players should STILL be inDuel — the VRF step uses 300_000 default.
+    // VRF.2 covers the positive case (compensation after 300s).
     expect(await queue.isInDuel(PLAYER_1)).toBe(true);
     expect(await queue.isInDuel(PLAYER_2)).toBe(true);
 

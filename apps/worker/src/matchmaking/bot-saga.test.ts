@@ -93,7 +93,6 @@ function makeSagaBotDeps(
       botPrivateKey: '',
       chainId: CHAIN_ID,
       roninRpcUrl: RPC_URL,
-      sagaTimeoutMs: 45_000,
       ...overrides?.config,
     } as unknown as BotDeps['config'],
     bus,
@@ -201,12 +200,12 @@ describe('Bot saga integration (bot.ts -> createDuelSaga)', () => {
     );
   });
 
-  it('C1.4 -- Bot createDuel timeout (45s) triggers compensation', async () => {
+  it('C1.4 -- Bot createDuel timeout (vrfTimeoutMs) triggers compensation', async () => {
     const queue = new MatchmakingQueue();
-    // sagaTimeoutMs flows through deps.config -> sagaDeps.config in bot.ts
+    // vrfTimeoutMs flows through deps.config -> sagaDeps.config in bot.ts
     const deps = makeSagaBotDeps({ matchmaking: queue });
-    // Override sagaTimeoutMs on the already-built config
-    (deps.config as unknown as Record<string, unknown>).sagaTimeoutMs = 2_000;
+    // Override vrfTimeoutMs on the already-built config
+    (deps.config as unknown as Record<string, unknown>).vrfTimeoutMs = 2_000;
 
     // Pre-populate: human in queue
     await queue.addPlayer(PLAYER1, TIER_1, COIN_FLIP);

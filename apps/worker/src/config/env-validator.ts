@@ -8,7 +8,6 @@
 import { OriginValidator } from '../auth/origin-validator.js';
 import { logger } from '../logger.js';
 import { resolveBotEnabled } from '../matchmaking/bot-network-gate.js';
-import { validateSagaTimeout } from './saga.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -155,9 +154,6 @@ export const config = Object.freeze({
 
   /** Max wait time in queue before timeout (default: 60s) */
   maxQueueWaitMs: optionalInt('MAX_QUEUE_WAIT_MS', 60_000),
-
-  /** Saga timeout for createDuel in milliseconds -- compensates if tx hangs longer (default: 120s, VRF Ronin typically <30s) */
-  sagaTimeoutMs: validateSagaTimeout(optionalInt('SAGA_TIMEOUT_MS', 120_000)),
 
   /**
    * Redis URL -- optional. When set, enables Redis-backed matchmaking, checkpoint

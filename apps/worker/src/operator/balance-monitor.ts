@@ -20,6 +20,7 @@ import {
   buildOperatorRetrySchedule,
   DEFAULT_OPERATOR_RETRY_MAX,
 } from './effect-operator-resilience.js';
+import { redactRpcUrl } from './redact-rpc.js';
 
 // Retry budget: 3 total attempts (1 initial + 2 retries)
 const BALANCE_RETRY_MAX = DEFAULT_OPERATOR_RETRY_MAX - 1;
@@ -96,7 +97,7 @@ export class OperatorBalanceMonitor {
           Effect.sync(() => {
             // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
             logger.error('balance:rpc_retry', {
-              error: String(err),
+              error: redactRpcUrl(String(err)),
               operator: this.operatorAddress,
             });
           }),
@@ -113,7 +114,7 @@ export class OperatorBalanceMonitor {
     } catch (err) {
       // Stryker disable next-line CallExpression equivalent: logging-only — no behavioral change
       logger.error('balance:check_failed', {
-        error: err instanceof Error ? err.message : String(err),
+        error: redactRpcUrl(err instanceof Error ? err.message : String(err)),
         operator: this.operatorAddress,
       });
       // On RPC failure, return last known state without changing anything

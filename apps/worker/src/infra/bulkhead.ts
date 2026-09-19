@@ -99,9 +99,11 @@ export function limitWithCapacity<T>(
  * running tasks complete normally. Useful for graceful shutdown.
  *
  * Returns a promise that resolves once all pending tasks have been
- * rejected or the queue is empty.
+ * rejected, or after the `timeoutMs` deadline (default: 10_000ms).
+ * If the deadline is hit, the function resolves anyway and logs a
+ * warning with the remaining active/pending counts.
  */
-export function stopBulkhead(subsystem: Subsystem): Promise<void> {
+export function stopBulkhead(subsystem: Subsystem, timeoutMs: number = 10_000): Promise<void> {
   // Set the stopping flag synchronously before p-limit dequeues the next
   // task. p-limit's queue processing is synchronous and happens after the
   // current call stack empties — so by the time a queued task is dequeued,
@@ -119,9 +121,23 @@ export function stopBulkhead(subsystem: Subsystem): Promise<void> {
       resolve();
       return;
     }
+
+    // Hard deadline: if after timeoutMs tasks are still running, resolve
+    // anyway (they may be slow RPC calls, disk I/O, etc.) and warn.
+    const deadline = setTimeout(() => {
+      console.warn(`bulkhead:drain_timeout`, {
+        subsystem,
+        activeCount: limiter.activeCount,
+        pendingCount: limiter.pendingCount,
+      });
+      resolve();
+    }, timeoutMs);
+    deadline.unref();
+
     /** Recursively poll with exponential backoff (10ms → 20ms → 40ms → … → 250ms cap). */
     const poll = (delay: number): void => {
       if (limiter.activeCount === 0 && limiter.pendingCount === 0) {
+        clearTimeout(deadline);
         resolve();
         return;
       }
@@ -129,4 +145,22 @@ export function stopBulkhead(subsystem: Subsystem): Promise<void> {
     };
     poll(10);
   });
+}
+
+/**
+ * Stop (drain) all bulkheads in sequence.
+ * Used during graceful shutdown (see bootstrap.ts).
+ */
+export async function stopAllBulkheads(timeoutMs: number = 10_000): Promise<void> {
+  await stopBulkhead('rpcRead', timeoutMs);
+  await stopBulkhead('rpcWrite', timeoutMs);
+  await stopBulkhead('redis', timeoutMs);
+  await stopBulkhead('ws', timeoutMs);
+}
+
+/**
+ * Reset the bulkhead stopping state. For test isolation only.
+ */
+export function _resetBulkheadStopping(): void {
+  stopping.clear();
 }

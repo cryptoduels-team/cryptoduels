@@ -90,6 +90,16 @@ async function main(): Promise<void> {
   const publicClient = createPublicClient({ chain: ronin, transport: http(rpcUrl) });
   const walletClient = createWalletClient({ account, chain: ronin, transport: http(rpcUrl) });
 
+  // --- Pre-flight: verify chainId is Ronin mainnet (2020) ---
+  const cid = await publicClient.getChainId();
+  if (cid !== 2020) {
+    console.error(
+      `ERROR: chainId is ${cid}, expected 2020 (Ronin mainnet). ` +
+        'Verify RONIN_RPC_URL points to Ronin mainnet.\n',
+    );
+    process.exit(1);
+  }
+
   // --- Verify connectivity ---
   const blockNumber = await publicClient.getBlockNumber();
   console.log(`Connected — Ronin mainnet, block #${blockNumber}`);
