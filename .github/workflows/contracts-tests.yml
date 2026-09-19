@@ -63,6 +63,10 @@ jobs:
         run: pnpm test
         working-directory: contracts
 
+      - name: Storage layout drift gate
+        run: pnpm run storage:check
+        working-directory: contracts
+
       - name: Run invariant tests (Foundry)
         run: forge test
         working-directory: contracts

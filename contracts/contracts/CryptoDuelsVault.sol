@@ -72,7 +72,10 @@ contract CryptoDuelsVault is
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor(address _vrfCoordinator) VRFConsumer(_vrfCoordinator) { _disableInitializers(); }
 
-    /// @notice Initialize the vault proxy. Called once after deploy.
+    /// @notice Initialize the vault proxy with `safeAddress` as admin. Called once after deploy.
+    /// @dev The `_owner` parameter is the Gnosis Safe multisig (safeAddress).
+    ///      Equivalent to `__Ownable_init(safeAddress)` in OwnableUpgradeable pattern.
+    ///      No post-deploy transferOwnership needed — Safe is admin from init.
     function initialize(
         address _owner, address _operator, address _feeRON,
         address _feeTreasury, address _feeOps, address _gameResolver, address _usdc

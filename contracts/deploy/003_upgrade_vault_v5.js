@@ -1,0 +1,57 @@
+/**
+ * Post-upgrade init script for CryptoDuelsVault V5.
+ *
+ * Purpose: Call `reinitializeV5(initialFallback)` on the existing proxy after upgrading
+ * the implementation to V5 bytecode. Seeds `vrfFeeFallback` on legacy proxies where
+ * `initialize()` ran before slot 17 was added (vrfFeeFallback would be 0).
+ *
+ * On fresh deployments (002 runs first), `initialize()` already sets `vrfFeeFallback = 0.05 RON`,
+ * so `reinitializeV5` silently advances the initializer counter without emitting an event.
+ *
+ * Precondition: proxy implementation must already be upgraded to V5 bytecode via
+ * `upgradeToAndCall` before running this script (implementation must expose `reinitializeV5`).
+ *
+ * Usage:
+ *   pnpm rocketh-deploy -e saigon --tags V5Init
+ *   pnpm rocketh-deploy -e ronin  --tags V5Init
+ *
+ * The `VRF_FEE_FALLBACK_RON` env var overrides the default (0.05 RON = 5e16 wei).
+ * Example: VRF_FEE_FALLBACK_RON=0.075 pnpm rocketh-deploy -e saigon --tags V5Init
+ */
+import { parseEther } from 'viem';
+import { artifacts, deployScript } from '../rocketh/deploy.js';
+/** Default VRF fee fallback: 0.05 RON — covers Ronin Saigon real fee (~0.036 RON) + ~40% buffer. */
+const DEFAULT_FALLBACK = parseEther('0.05');
+/** [0.001, 1] RON — mirrors contract constants MIN_VRF_FEE_FALLBACK / MAX_VRF_FEE_FALLBACK. */
+const MIN_FALLBACK_RON = 0.001;
+const MAX_FALLBACK_RON = 1;
+export default deployScript(async ({ execute, get, namedAccounts }) => {
+    const { deployer } = namedAccounts;
+    // Read the existing vault deployment (must exist from 002_deploy_vault.ts).
+    const vault = get('CryptoDuelsVault');
+    // Allow operator to tune the initial fallback via env var without editing this script.
+    let initialFallback = DEFAULT_FALLBACK;
+    const envFallback = process.env.VRF_FEE_FALLBACK_RON;
+    if (envFallback) {
+        const parsed = parseFloat(envFallback);
+        if (isNaN(parsed) || parsed < MIN_FALLBACK_RON || parsed > MAX_FALLBACK_RON) {
+            throw new Error(`Invalid VRF_FEE_FALLBACK_RON="${envFallback}". Must be a number in [${MIN_FALLBACK_RON}, ${MAX_FALLBACK_RON}] RON.`);
+        }
+        initialFallback = parseEther(parsed.toString());
+    }
+    console.log(`\nV5 post-upgrade init:`);
+    console.log(`  Proxy:           ${vault.address}`);
+    console.log(`  initialFallback: ${initialFallback} wei (${Number(initialFallback) / 1e18} RON)`);
+    console.log(`  Deployer:        ${deployer}`);
+    // Call reinitializeV5 on the proxy. The rocketh execute helper resolves the
+    // account from namedAccounts[deployer] and wraps in EIP-1559 tx.
+    await execute({ address: vault.address, abi: artifacts.CryptoDuelsVault.abi }, {
+        account: deployer,
+        functionName: 'reinitializeV5',
+        args: [initialFallback],
+    });
+    console.log(`\nreinitializeV5 complete.`);
+    console.log(`  vrfFeeFallback seeded to ${Number(initialFallback) / 1e18} RON on proxy.`);
+    console.log(`  (If vrfFeeFallback was already != 0, reinitializeV5 was a no-op on value.)`);
+}, { tags: ['V5Init'], dependencies: ['CryptoDuelsVault'] });
+//# sourceMappingURL=003_upgrade_vault_v5.js.map
