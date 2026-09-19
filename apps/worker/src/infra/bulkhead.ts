@@ -119,11 +119,14 @@ export function stopBulkhead(subsystem: Subsystem): Promise<void> {
       resolve();
       return;
     }
-    const poll = setInterval(() => {
+    /** Recursively poll with exponential backoff (10ms → 20ms → 40ms → … → 250ms cap). */
+    const poll = (delay: number): void => {
       if (limiter.activeCount === 0 && limiter.pendingCount === 0) {
-        clearInterval(poll);
         resolve();
+        return;
       }
-    }, 0);
+      setTimeout(() => poll(Math.min(delay * 2, 250)), delay);
+    };
+    poll(10);
   });
 }

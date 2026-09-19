@@ -24,7 +24,9 @@ import {
   createPublicClient,
   createWalletClient,
   formatUnits,
+  getAddress,
   http,
+  isAddress,
   parseUnits,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
@@ -89,10 +91,6 @@ const TIERS = [
   { tierId: 3, amountUsdc: '25', feeBps: 300 }, // 25 USDC, 3% fee
 ] as const;
 
-// --- Mainnet contract address placeholder ---
-// This address must be set from the actual deployment artifact after deploy.
-const VAULT_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
-
 async function main(): Promise<void> {
   const rawKey = process.env.DEPLOYER_PRIVATE_KEY;
 
@@ -108,6 +106,18 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
+  const vaultRaw = process.env.VAULT_ADDRESS;
+  if (!vaultRaw) {
+    console.error('ERROR: VAULT_ADDRESS not set in .env');
+    console.error('  Set VAULT_ADDRESS=<CryptoDuelsVault proxy address> in .env');
+    process.exit(1);
+  }
+  if (!isAddress(vaultRaw)) {
+    console.error(`ERROR: VAULT_ADDRESS is not a valid Ethereum address: ${vaultRaw}`);
+    process.exit(1);
+  }
+  const VAULT_ADDRESS: Address = getAddress(vaultRaw);
+
   const account = privateKeyToAccount(privateKey);
   console.log(`\nDeployer: ${account.address}`);
   console.log(`Vault:    ${VAULT_ADDRESS}`);
@@ -119,6 +129,17 @@ async function main(): Promise<void> {
 
   const blockNumber = await publicClient.getBlockNumber();
   console.log(`Connected — block #${blockNumber}\n`);
+
+  // --- Verify vault has deployed code ---
+  const code = await publicClient.getCode({ address: VAULT_ADDRESS });
+  if (code === undefined || code === '0x') {
+    console.error(
+      `ERROR: VAULT_ADDRESS has no deployed code at ${VAULT_ADDRESS}. ` +
+        'Verify the address and network.\n',
+    );
+    process.exit(1);
+  }
+  console.log('Vault address has deployed code — confirmed contract.\n');
 
   // Verify deployer has DEFAULT_ADMIN_ROLE on the vault.
   // If using Gnosis Safe as owner, this script must be run from the Safe.

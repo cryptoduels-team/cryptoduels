@@ -6,9 +6,10 @@
  *     --network ronin
  *
  * Requires .env:
- *   DEPLOYER_PRIVATE_KEY  — deployer EOA private key
- *   MULTISIG_ADDRESS      — Gnosis Safe address to receive DEFAULT_ADMIN_ROLE
- *   RONIN_RPC_URL         — Ronin mainnet RPC (or set via --network ronin)
+ *   DEPLOYER_PRIVATE_KEY   — deployer EOA private key
+ *   MULTISIG_ADDRESS       — Gnosis Safe address to receive DEFAULT_ADMIN_ROLE
+ *   VAULT_ADDRESS          — CryptoDuelsVault proxy address
+ *   RONIN_RPC_URL          — Ronin mainnet RPC (or set via --network ronin)
  *
  * Dry-run (read-only):
  *   DRY_RUN=true npx hardhat run scripts/post-deploy/transfer-ownership.ts \
@@ -59,8 +60,24 @@ async function main(): Promise<void> {
   const multisigAddress: Address = getAddress(multisigRaw);
 
   // --- Resolve contract addresses ---
-  const vaultAddress: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
-  const gameResolverAddress: Address = '0x660fc36b4851ed888ab69beeb6c81e3e436a6a8c';
+  const vaultRaw = process.env.VAULT_ADDRESS;
+  if (!vaultRaw) {
+    console.error('ERROR: VAULT_ADDRESS not set in .env');
+    console.error('  Set VAULT_ADDRESS=<CryptoDuelsVault proxy address> in .env');
+    process.exit(1);
+  }
+  if (!isAddress(vaultRaw)) {
+    console.error(`ERROR: VAULT_ADDRESS is not a valid Ethereum address: ${vaultRaw}`);
+    process.exit(1);
+  }
+  const vaultAddress: Address = getAddress(vaultRaw);
+
+  // GameResolver address is informational only — not used in this script.
+  // Kept for logging parity with previous versions.
+  const gameResolverRaw = process.env.GAME_RESOLVER_ADDRESS;
+  const gameResolverAddress = gameResolverRaw
+    ? (isAddress(gameResolverRaw) ? getAddress(gameResolverRaw) : (gameResolverRaw as Address))
+    : undefined as Address | undefined;
 
   // --- Network ---
   const rpcUrl = process.env.RONIN_RPC_URL;
@@ -79,7 +96,10 @@ async function main(): Promise<void> {
   console.log(`Deployer: ${account.address}`);
   console.log(`Multisig: ${multisigAddress}`);
   console.log(`Vault:    ${vaultAddress}`);
-  console.log(`GameResolver: ${gameResolverAddress}\n`);
+  if (gameResolverAddress) {
+    console.log(`GameResolver: ${gameResolverAddress}`);
+  }
+  console.log('');
 
   if (dryRun) {
     console.log('*** DRY RUN — no transactions will be sent ***\n');
@@ -100,6 +120,17 @@ async function main(): Promise<void> {
   });
 
   console.log(`DEFAULT_ADMIN_ROLE: ${currentAdmin}\n`);
+
+  // --- Validation: vault must have deployed code ---
+  const vaultCode = await publicClient.getCode({ address: vaultAddress });
+  if (vaultCode === undefined || vaultCode === '0x') {
+    console.error(
+      `ERROR: VAULT_ADDRESS has no deployed code at ${vaultAddress}. ` +
+        'Verify the address and network.\n',
+    );
+    process.exit(1);
+  }
+  console.log('Vault address has deployed code — confirmed contract.\n');
 
   // --- Validation: multisig must not be a bare EOA ---
   // Check if the address has code (contract) — best-effort on EVM chains.

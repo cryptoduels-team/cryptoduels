@@ -56,7 +56,6 @@ const VAULT_ADMIN_ABI = parseAbi([
   'function upgradeDelay() external view returns (uint256)',
   'function pendingUpgradeImpl() external view returns (address)',
   'function nextScheduledUpgrade() external view returns (uint256)',
-  'function upgradeDelay() external view returns (uint256)',
 ]);
 
 // ─── Helpers ──────────────────────────────────────────────────────────────

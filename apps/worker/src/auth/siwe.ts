@@ -56,7 +56,8 @@ const SAIGON_CHAIN: Chain = {
 
 function resolveChain(chainId: number): Chain {
   if (chainId === 202601) return SAIGON_CHAIN;
-  return RONIN_CHAIN;
+  if (chainId === 2020) return RONIN_CHAIN;
+  throw new Error(`Unsupported chainId for SIWE: ${chainId}`);
 }
 
 export class SiweVerifier {
