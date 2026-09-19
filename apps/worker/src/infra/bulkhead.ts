@@ -29,6 +29,11 @@ const limiters = {
   ws: pLimit(BULKHEAD_LIMITS.ws),
 } as const;
 
+// ── Drain state ────────────────────────────────────────────────────────
+
+/** Whether each subsystem is currently draining. */
+const stopping = new Map<Subsystem, boolean>();
+
 /** Error thrown when all bulkhead slots and queue entries are full. */
 export class BulkheadRejectedError extends Error {
   readonly name = 'BulkheadRejectedError';
@@ -36,6 +41,17 @@ export class BulkheadRejectedError extends Error {
 
   constructor(subsystem: Subsystem) {
     super(`Bulkhead full for ${subsystem}`);
+    this.subsystem = subsystem;
+  }
+}
+
+/** Error thrown when the bulkhead is draining (graceful shutdown). */
+export class BulkheadDrainError extends Error {
+  readonly name = 'BulkheadDrainError';
+  readonly subsystem: Subsystem;
+
+  constructor(subsystem: Subsystem) {
+    super(`Bulkhead draining for ${subsystem}`);
     this.subsystem = subsystem;
   }
 }
@@ -50,7 +66,13 @@ export class BulkheadRejectedError extends Error {
  */
 export function limitWithBulkhead<T>(subsystem: Subsystem, fn: () => Promise<T>): Promise<T> {
   const limiter = limiters[subsystem];
-  return limiter(fn);
+
+  return limiter(() => {
+    if (stopping.get(subsystem)) {
+      throw new BulkheadDrainError(subsystem);
+    }
+    return fn();
+  });
 }
 
 /**
@@ -68,4 +90,40 @@ export function limitWithCapacity<T>(
 ): Promise<T> {
   const limiter = pLimit(capacity);
   return limiter(fn);
+}
+
+/**
+ * Stop (drain) the bulkhead for a subsystem.
+ *
+ * Rejects all enqueued tasks with a BulkheadDrainError while letting
+ * running tasks complete normally. Useful for graceful shutdown.
+ *
+ * Returns a promise that resolves once all pending tasks have been
+ * rejected or the queue is empty.
+ */
+export function stopBulkhead(subsystem: Subsystem): Promise<void> {
+  // Set the stopping flag synchronously before p-limit dequeues the next
+  // task. p-limit's queue processing is synchronous and happens after the
+  // current call stack empties — so by the time a queued task is dequeued,
+  // this flag is already true and the wrapped function throws.
+  stopping.set(subsystem, true);
+
+  // Do NOT call limiter.clearQueue(). clearQueue() removes items from the
+  // internal queue without executing them, so they never reach the abort
+  // check. p-limit naturally dequeues items one by one, each checking the
+  // stopping flag and throwing BulkheadDrainError.
+
+  return new Promise<void>((resolve) => {
+    const limiter = limiters[subsystem];
+    if (limiter.activeCount === 0 && limiter.pendingCount === 0) {
+      resolve();
+      return;
+    }
+    const poll = setInterval(() => {
+      if (limiter.activeCount === 0 && limiter.pendingCount === 0) {
+        clearInterval(poll);
+        resolve();
+      }
+    }, 0);
+  });
 }

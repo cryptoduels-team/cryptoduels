@@ -28,11 +28,13 @@ export interface MatchmakingTickOptions {
   readonly pubsubDegraded?: () => boolean;
 }
 
+export const TICK_INTERVAL = 500;
+
 const HEARTBEAT_INTERVAL_MS = 5000;
 
 export function createMatchmakingTick({
   queues,
-  intervalMs = 500,
+  intervalMs = TICK_INTERVAL,
   redis,
   sessions,
   pubsubDegraded,

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMatchmakingTick, type TickQueue } from './tick.js';
+import { createMatchmakingTick, TICK_INTERVAL, type TickQueue } from './tick.js';
 
 function createSpyQueue(gameType: number, tierUsdc: number): TickQueue {
   return {
@@ -77,5 +77,38 @@ describe('createMatchmakingTick', () => {
     vi.clearAllTimers();
     await vi.advanceTimersByTimeAsync(1000);
     expect(q.tryMatch).toHaveBeenCalledOnce();
+  });
+});
+
+// ── TICK_INTERVAL constant ───────────────────────────────────────────────
+
+describe('TICK_INTERVAL constant', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('TICK_INTERVAL is exported and is a number', () => {
+    expect(typeof TICK_INTERVAL).toBe('number');
+  });
+
+  it('TICK_INTERVAL equals 500', () => {
+    expect(TICK_INTERVAL).toBe(500);
+  });
+
+  it('default intervalMs references TICK_INTERVAL (500ms)', async () => {
+    const q = createSpyQueue(0, 1_000_000);
+    // No intervalMs passed — should default to TICK_INTERVAL (500)
+    const tick = createMatchmakingTick({ queues: [q] });
+    tick.start();
+    // At 499ms nothing should have fired
+    await vi.advanceTimersByTimeAsync(499);
+    expect(q.tryMatch).not.toHaveBeenCalled();
+    // At 500ms the first tick should fire
+    await vi.advanceTimersByTimeAsync(1);
+    expect(q.tryMatch).toHaveBeenCalledOnce();
+    tick.stop();
   });
 });
