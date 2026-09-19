@@ -7,10 +7,12 @@ import fc from 'fast-check';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   enforceOperatorGasCaps,
-  type GasParams,
+  GAS_FEE_CAP,
+  GAS_FLOOR_PRIORITY_FEE,
   isDeterministicRevert,
   isTransientOperatorError,
 } from './effect-operator-resilience.js';
+import type { GasParams } from './rbf.js';
 
 describe('effect-operator-resilience · property-based invariants', () => {
   beforeEach(() => vi.clearAllMocks());
@@ -34,12 +36,17 @@ describe('effect-operator-resilience · property-based invariants', () => {
 
         const result = enforceOperatorGasCaps(params);
 
+        // The constants themselves are pinned to the documented values so a
+        // silent change of the caps also fails here.
+        expect(GAS_FEE_CAP).toBe(200_000_000_000n);
+        expect(GAS_FLOOR_PRIORITY_FEE).toBe(20_000_000_000n);
+
         // INV: maxFeePerGas never exceeds GAS_FEE_CAP (200 gwei).
-        expect(result.maxFeePerGas).toBeLessThanOrEqual(200_000_000_000n);
+        expect(result.maxFeePerGas).toBeLessThanOrEqual(GAS_FEE_CAP);
 
         // INV: maxPriorityFeePerGas is within [GAS_FLOOR_PRIORITY_FEE, GAS_FEE_CAP].
-        expect(result.maxPriorityFeePerGas).toBeGreaterThanOrEqual(20_000_000_000n);
-        expect(result.maxPriorityFeePerGas).toBeLessThanOrEqual(200_000_000_000n);
+        expect(result.maxPriorityFeePerGas).toBeGreaterThanOrEqual(GAS_FLOOR_PRIORITY_FEE);
+        expect(result.maxPriorityFeePerGas).toBeLessThanOrEqual(GAS_FEE_CAP);
       }),
       { numRuns: 25 },
     );

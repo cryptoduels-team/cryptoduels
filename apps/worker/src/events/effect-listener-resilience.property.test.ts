@@ -71,15 +71,15 @@ describe('effect-listener-resilience · property-based invariants', () => {
         fc.array(fc.string({ minLength: 1, maxLength: 32 }), { minLength: 1, maxLength: 20 }),
         async (keys) => {
           // Create a Ref wrapping a mutable Set.
-          // The API expects Ref.Ref<ReadonlySet<string>> but Ref.makeUnsafe
-          // creates Ref<Set<string>>. Structural cast via unknown chain.
-          const seenRef = Ref.makeUnsafe(new Set<string>());
+          // The API expects Ref.Ref<ReadonlySet<string>>. makeUnsafe is generic:
+          // typing the element as the readonly view at creation keeps Ref.update
+          // sound (the underlying Set stays mutable, the Ref only ever widens it).
+          const seenRef = Ref.makeUnsafe<ReadonlySet<string>>(new Set<string>());
 
           // Track actual results for assertion.
           const results: boolean[] = [];
           for (const key of keys) {
-            // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
-            results.push(deduplicateEvent(seenRef as never, key));
+            results.push(deduplicateEvent(seenRef, key));
           }
 
           // Verify the dedup invariant: first occurrence = true, subsequent = false.

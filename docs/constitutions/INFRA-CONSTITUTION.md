@@ -443,7 +443,11 @@ delay_n = Duration.exponential(baseDelay).pipe(
 
 **Fiber/join para fake-timers**: `Effect.runFork` + `Fiber.join` aseguran que los timers internos del Schedule estén registrados ANTES de que las tests avancen el tiempo fake.
 
-## §13 Property tests breakdown
+## §13 Invariant tests breakdown (property + boundary)
+
+La sección mezcla deliberadamente dos familias: property tests (fast-check) y el test de
+boundary del circuit breaker, que cubre sus invariantes por transiciones de estado
+observables. Se listan juntos porque comparten trazabilidad a los mismos INV-X.
 
 | File | INV-X cubiertas | it() blocks | Razón del split |
 |------|-----------------|------------:|------------------|
