@@ -21,7 +21,8 @@ describe('withEffectRetry · property-based invariants', () => {
 
   // ─── INV-RetryBoundedAttempts ──────────────────────────────────────────
   //
-  // Para maxRetries = K (random ∈ [1, 5]), un Effect que siempre falla
+  // Para maxRetries = K (random ∈ [1, 10], dominio completo de la tabla §1),
+  // un Effect que siempre falla
   // (con error retryable) se ejecuta exactamente K+1 veces antes de
   // propagar RetryExhaustedError.
   //
@@ -30,7 +31,7 @@ describe('withEffectRetry · property-based invariants', () => {
 
   it('INV-RetryBoundedAttempts — K retries → exactamente K+1 invocaciones + RetryExhaustedError', async () => {
     await fc.assert(
-      fc.asyncProperty(fc.integer({ min: 1, max: 5 }), async (K) => {
+      fc.asyncProperty(fc.integer({ min: 1, max: 10 }), async (K) => {
         let counter = 0;
 
         const effect = Effect.try({
@@ -49,7 +50,8 @@ describe('withEffectRetry · property-based invariants', () => {
 
         const retryEffect = withEffectRetry(effect, opts);
 
-        // Advance past all exponential backoff delays (max ~100ms × 5 = 500ms).
+        // Advance past all exponential backoff delays (worst case K=10:
+        // ~10+20+40+80+100·6 ≈ 850ms con baseDelayMs 10, maxDelayMs 100).
         await vi.advanceTimersByTimeAsync(5_000);
 
         let caught = false;

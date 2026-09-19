@@ -61,7 +61,33 @@ describe('effect-operator-resilience · property-based invariants', () => {
   // Why it matters: inestabilidad causaría reintentos erróneos o pérdida
   // de reverts; solapamiento causaría clasificación dual y error typed wrong.
 
-  it('INV-OperatorErrorClassificationStable — estable + mutuamente excluyente', async () => {
+  it('INV-OperatorErrorClassificationStable — estable + mutuamente excluyente + positivos conocidos', async () => {
+    // Known-positive samples: without these, a classifier that always returns
+    // false would satisfy stability and exclusivity trivially.
+    const deterministicSamples = [
+      new Error('execution reverted: insufficient balance'),
+      new Error('insufficient funds for gas'),
+      new Error('call revert exception (return data)'),
+      Object.assign(new Error('revert'), { name: 'ContractFunctionExecutionError' }),
+    ];
+    const transientSamples = [
+      new Error('ECONNRESET'),
+      new Error('rate limit exceeded'),
+      new Error('nonce too low'),
+      new Error('socket hang up'),
+      new Error('-32005: capacity exceeded'),
+    ];
+
+    // INV 0: known positives classify correctly and exclusively.
+    for (const err of deterministicSamples) {
+      expect(isDeterministicRevert(err)).toBe(true);
+      expect(isTransientOperatorError(err)).toBe(false);
+    }
+    for (const err of transientSamples) {
+      expect(isTransientOperatorError(err)).toBe(true);
+      expect(isDeterministicRevert(err)).toBe(false);
+    }
+
     await fc.assert(
       fc.asyncProperty(
         fc.oneof(fc.string({ minLength: 1, maxLength: 80 }), fc.anything()),
