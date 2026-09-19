@@ -1,0 +1,677 @@
+{
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Slither",
+          "informationUri": "https://github.com/crytic/slither",
+          "version": "0.11.6",
+          "rules": [
+            {
+              "id": "1-0-locked-ether",
+              "name": "locked-ether",
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "4.0"
+              },
+              "shortDescription": {
+                "text": "Contracts that lock Ether"
+              },
+              "help": {
+                "text": "Remove the payable attribute or add a withdraw function."
+              }
+            },
+            {
+              "id": "1-1-unused-return",
+              "name": "unused-return",
+              "properties": {
+                "precision": "high",
+                "security-severity": "4.0"
+              },
+              "shortDescription": {
+                "text": "Unused return"
+              },
+              "help": {
+                "text": "Ensure that all the return values of the function calls are used."
+              }
+            },
+            {
+              "id": "2-1-missing-zero-check",
+              "name": "missing-zero-check",
+              "properties": {
+                "precision": "high",
+                "security-severity": "3.0"
+              },
+              "shortDescription": {
+                "text": "Missing zero address validation"
+              },
+              "help": {
+                "text": "Check that the address is not zero."
+              }
+            },
+            {
+              "id": "2-1-calls-loop",
+              "name": "calls-loop",
+              "properties": {
+                "precision": "high",
+                "security-severity": "3.0"
+              },
+              "shortDescription": {
+                "text": "Calls inside a loop"
+              },
+              "help": {
+                "text": "Favor [pull over push](https://consensysdiligence.github.io/smart-contract-best-practices/development-recommendations/general/external-calls/#favor-pull-over-push-for-external-calls) strategy for external calls."
+              }
+            },
+            {
+              "id": "2-1-reentrancy-benign",
+              "name": "reentrancy-benign",
+              "properties": {
+                "precision": "high",
+                "security-severity": "3.0"
+              },
+              "shortDescription": {
+                "text": "Reentrancy vulnerabilities"
+              },
+              "help": {
+                "text": "Apply the [`check-effects-interactions` pattern](http://solidity.readthedocs.io/en/v0.4.21/security-considerations.html#re-entrancy)."
+              }
+            },
+            {
+              "id": "2-1-reentrancy-events",
+              "name": "reentrancy-events",
+              "properties": {
+                "precision": "high",
+                "security-severity": "3.0"
+              },
+              "shortDescription": {
+                "text": "Reentrancy vulnerabilities"
+              },
+              "help": {
+                "text": "Apply the [`check-effects-interactions` pattern](https://docs.soliditylang.org/en/latest/security-considerations.html#re-entrancy)."
+              }
+            },
+            {
+              "id": "2-1-timestamp",
+              "name": "timestamp",
+              "properties": {
+                "precision": "high",
+                "security-severity": "3.0"
+              },
+              "shortDescription": {
+                "text": "Block timestamp"
+              },
+              "help": {
+                "text": "Avoid relying on `block.timestamp`."
+              }
+            },
+            {
+              "id": "3-0-assembly",
+              "name": "assembly",
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "0.0"
+              },
+              "shortDescription": {
+                "text": "Assembly usage"
+              },
+              "help": {
+                "text": "Do not use `evm` assembly."
+              }
+            },
+            {
+              "id": "3-1-dead-code",
+              "name": "dead-code",
+              "properties": {
+                "precision": "high",
+                "security-severity": "0.0"
+              },
+              "shortDescription": {
+                "text": "Dead-code"
+              },
+              "help": {
+                "text": "Remove unused functions."
+              }
+            },
+            {
+              "id": "3-0-low-level-calls",
+              "name": "low-level-calls",
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "0.0"
+              },
+              "shortDescription": {
+                "text": "Low-level calls"
+              },
+              "help": {
+                "text": "Avoid low-level calls. Check the call success. If the call is meant for a contract, check for code existence."
+              }
+            },
+            {
+              "id": "3-0-unindexed-event-address",
+              "name": "unindexed-event-address",
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "0.0"
+              },
+              "shortDescription": {
+                "text": "Unindexed event address parameters"
+              },
+              "help": {
+                "text": "Add the `indexed` keyword to address parameters in events to enable efficient off-chain filtering."
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "1-0-locked-ether",
+          "message": {
+            "text": "Contract locking ether found:\n\tContract MockVRFCoordinator (contracts/test/MockVRFCoordinator.sol#8-66) has payable functions:\n\t - MockVRFCoordinator.requestRandomSeed(uint256,uint256,address,address) (contracts/test/MockVRFCoordinator.sol#26-41)\n\tBut does not have a function to withdraw the ether\n",
+            "markdown": "Contract locking ether found:\n\tContract [MockVRFCoordinator](contracts/test/MockVRFCoordinator.sol#L8-L66) has payable functions:\n\t - [MockVRFCoordinator.requestRandomSeed(uint256,uint256,address,address)](contracts/test/MockVRFCoordinator.sol#L26-L41)\n\tBut does not have a function to withdraw the ether\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/MockVRFCoordinator.sol"
+                },
+                "region": {
+                  "startLine": 8,
+                  "endLine": 66
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "02c7d784b8c1a78612e3e32454e34a1117043538f0873793f16f70fd48eb37c7"
+          }
+        },
+        {
+          "ruleId": "1-0-locked-ether",
+          "message": {
+            "text": "Contract locking ether found:\n\tContract ReentrancyAttacker (contracts/test/ReentrancyAttacker.sol#22-56) has payable functions:\n\t - ReentrancyAttacker.receive() (contracts/test/ReentrancyAttacker.sol#50-56)\n\tBut does not have a function to withdraw the ether\n",
+            "markdown": "Contract locking ether found:\n\tContract [ReentrancyAttacker](contracts/test/ReentrancyAttacker.sol#L22-L56) has payable functions:\n\t - [ReentrancyAttacker.receive()](contracts/test/ReentrancyAttacker.sol#L50-L56)\n\tBut does not have a function to withdraw the ether\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/ReentrancyAttacker.sol"
+                },
+                "region": {
+                  "startLine": 22,
+                  "endLine": 56
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "ece9e8c393199d3c0b4cda69d8b61f1ac8ac89df3b73fbeb13fc6345c3d55ebb"
+          }
+        },
+        {
+          "ruleId": "1-1-unused-return",
+          "message": {
+            "text": "ReentrancyAttacker.depositToVault(uint256) (contracts/test/ReentrancyAttacker.sol#36-38) ignores return value by usdc.approve(address(vault),amount) (contracts/test/ReentrancyAttacker.sol#37-38)\n",
+            "markdown": "[ReentrancyAttacker.depositToVault(uint256)](contracts/test/ReentrancyAttacker.sol#L36-L38) ignores return value by [usdc.approve(address(vault),amount)](contracts/test/ReentrancyAttacker.sol#L37-L38)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/ReentrancyAttacker.sol"
+                },
+                "region": {
+                  "startLine": 36,
+                  "endLine": 38
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "521219bc2903cb976601c753e685a3b4913f21d427eae1a712f923eb2e153525"
+          }
+        },
+        {
+          "ruleId": "2-1-missing-zero-check",
+          "message": {
+            "text": "MockVRFCoordinator.fulfillRandomSeed(address,bytes32,uint256).consumer (contracts/test/MockVRFCoordinator.sol#49-50) lacks a zero-check on :\n\t\t- (success,reason) = consumer.call(abi.encodeWithSignature(rawFulfillRandomSeed(bytes32,uint256),reqHash,randomSeed)) (contracts/test/MockVRFCoordinator.sol#55-59)\n",
+            "markdown": "[MockVRFCoordinator.fulfillRandomSeed(address,bytes32,uint256).consumer](contracts/test/MockVRFCoordinator.sol#L49-L50) lacks a zero-check on :\n\t\t- [(success,reason) = consumer.call(abi.encodeWithSignature(rawFulfillRandomSeed(bytes32,uint256),reqHash,randomSeed))](contracts/test/MockVRFCoordinator.sol#L55-L59)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/MockVRFCoordinator.sol"
+                },
+                "region": {
+                  "startLine": 49,
+                  "endLine": 50
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "1664fa135f125d45eb79049f35dfba8815bac600516e32f8ab7cb066f8ce09bb"
+          }
+        },
+        {
+          "ruleId": "2-1-missing-zero-check",
+          "message": {
+            "text": "MinimalVRFConsumer.constructor(address)._coordinator (contracts/test/MinimalVRFConsumer.sol#19-21) lacks a zero-check on :\n\t\t- coordinator = _coordinator (contracts/test/MinimalVRFConsumer.sol#21-22)\n",
+            "markdown": "[MinimalVRFConsumer.constructor(address)._coordinator](contracts/test/MinimalVRFConsumer.sol#L19-L21) lacks a zero-check on :\n\t\t- [coordinator = _coordinator](contracts/test/MinimalVRFConsumer.sol#L21-L22)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/MinimalVRFConsumer.sol"
+                },
+                "region": {
+                  "startLine": 19,
+                  "endLine": 21
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "452dff923e7fb684ba0e63b24cbb7b49a633aaedba7066f0c5db2df9e1922af5"
+          }
+        },
+        {
+          "ruleId": "2-1-missing-zero-check",
+          "message": {
+            "text": "MinimalVRFConsumer.request(uint256,uint256,address).refundAddr (contracts/test/MinimalVRFConsumer.sol#33) lacks a zero-check on :\n\t\t- (success,result) = coordinator.call{value: msg.value}(abi.encodeWithSignature(requestRandomSeed(uint256,uint256,address,address),callbackGasLimit,gasPrice,address(this),refundAddr)) (contracts/test/MinimalVRFConsumer.sol#34-42)\n",
+            "markdown": "[MinimalVRFConsumer.request(uint256,uint256,address).refundAddr](contracts/test/MinimalVRFConsumer.sol#L33) lacks a zero-check on :\n\t\t- [(success,result) = coordinator.call{value: msg.value}(abi.encodeWithSignature(requestRandomSeed(uint256,uint256,address,address),callbackGasLimit,gasPrice,address(this),refundAddr))](contracts/test/MinimalVRFConsumer.sol#L34-L42)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/MinimalVRFConsumer.sol"
+                },
+                "region": {
+                  "startLine": 33,
+                  "endLine": 33
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "5de70a9ce43d5454e809acac5daf95866f54c7930ebb2fed4e21726c102d8e89"
+          }
+        },
+        {
+          "ruleId": "2-1-missing-zero-check",
+          "message": {
+            "text": "MockVRFCoordinator.requestRandomSeed(uint256,uint256,address,address).refundAddr (contracts/test/MockVRFCoordinator.sol#31) lacks a zero-check on :\n\t\t- lastRefundAddr = refundAddr (contracts/test/MockVRFCoordinator.sol#36)\n",
+            "markdown": "[MockVRFCoordinator.requestRandomSeed(uint256,uint256,address,address).refundAddr](contracts/test/MockVRFCoordinator.sol#L31) lacks a zero-check on :\n\t\t- [lastRefundAddr = refundAddr](contracts/test/MockVRFCoordinator.sol#L36)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/MockVRFCoordinator.sol"
+                },
+                "region": {
+                  "startLine": 31,
+                  "endLine": 31
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "98450a0b68733c9731b3784f773081777f28aba774543158e80c184b829575e8"
+          }
+        },
+        {
+          "ruleId": "2-1-missing-zero-check",
+          "message": {
+            "text": "MockVRFCoordinator.requestRandomSeed(uint256,uint256,address,address).sender (contracts/test/MockVRFCoordinator.sol#30) lacks a zero-check on :\n\t\t- lastSender = sender (contracts/test/MockVRFCoordinator.sol#35)\n",
+            "markdown": "[MockVRFCoordinator.requestRandomSeed(uint256,uint256,address,address).sender](contracts/test/MockVRFCoordinator.sol#L30) lacks a zero-check on :\n\t\t- [lastSender = sender](contracts/test/MockVRFCoordinator.sol#L35)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/MockVRFCoordinator.sol"
+                },
+                "region": {
+                  "startLine": 30,
+                  "endLine": 30
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "e8607a605fcb77352e00f7fcc400c2943f631823bef6a79b80cb373e31f82d19"
+          }
+        },
+        {
+          "ruleId": "2-1-calls-loop",
+          "message": {
+            "text": "TestnetVRFCoordinator.fulfillPending() (contracts/test/TestnetVRFCoordinator.sol#87-111) has external calls inside a loop: (ok,None) = req.consumer.call(abi.encodeWithSignature(rawFulfillRandomSeed(bytes32,uint256),req.reqHash,req.seed)) (contracts/test/TestnetVRFCoordinator.sol#95-100)\n",
+            "markdown": "[TestnetVRFCoordinator.fulfillPending()](contracts/test/TestnetVRFCoordinator.sol#L87-L111) has external calls inside a loop: [(ok,None) = req.consumer.call(abi.encodeWithSignature(rawFulfillRandomSeed(bytes32,uint256),req.reqHash,req.seed))](contracts/test/TestnetVRFCoordinator.sol#L95-L100)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/TestnetVRFCoordinator.sol"
+                },
+                "region": {
+                  "startLine": 87,
+                  "endLine": 111
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "38a389e93fefaf6d1abf196c7ae1d7e145d160d536dbda8a18433c6e9ed6c8f9"
+          }
+        },
+        {
+          "ruleId": "2-1-calls-loop",
+          "message": {
+            "text": "TestnetVRFCoordinator.fulfillPending() (contracts/test/TestnetVRFCoordinator.sol#87-111) has external calls inside a loop: (refunded,None) = req.refundAddr.call{value: req.fee}() (contracts/test/TestnetVRFCoordinator.sol#107-110)\n",
+            "markdown": "[TestnetVRFCoordinator.fulfillPending()](contracts/test/TestnetVRFCoordinator.sol#L87-L111) has external calls inside a loop: [(refunded,None) = req.refundAddr.call{value: req.fee}()](contracts/test/TestnetVRFCoordinator.sol#L107-L110)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/TestnetVRFCoordinator.sol"
+                },
+                "region": {
+                  "startLine": 87,
+                  "endLine": 111
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "d6b0e6f68502585d85692cc582467e33fe245f032a1ac3fd35964f0b4f27ba1e"
+          }
+        },
+        {
+          "ruleId": "2-1-reentrancy-benign",
+          "message": {
+            "text": "Reentrancy in ReentrancyAttacker.attackWithdraw(uint256) (contracts/test/ReentrancyAttacker.sol#42-46):\n\tExternal calls:\n\t- vault.withdraw(amount) (contracts/test/ReentrancyAttacker.sol#44-45)\n\tState variables written after the call(s):\n\t- attacking = false (contracts/test/ReentrancyAttacker.sol#45-46)\n",
+            "markdown": "Reentrancy in [ReentrancyAttacker.attackWithdraw(uint256)](contracts/test/ReentrancyAttacker.sol#L42-L46):\n\tExternal calls:\n\t- [vault.withdraw(amount)](contracts/test/ReentrancyAttacker.sol#L44-L45)\n\tState variables written after the call(s):\n\t- [attacking = false](contracts/test/ReentrancyAttacker.sol#L45-L46)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/ReentrancyAttacker.sol"
+                },
+                "region": {
+                  "startLine": 42,
+                  "endLine": 46
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "b20279a3bd7a0b8ef29a983f0b5952f998a5c58a89fc20dee2c502841df7a826"
+          }
+        },
+        {
+          "ruleId": "2-1-reentrancy-events",
+          "message": {
+            "text": "Reentrancy in TestnetVRFCoordinator.fulfillPending() (contracts/test/TestnetVRFCoordinator.sol#87-111):\n\tExternal calls:\n\t- (ok,None) = req.consumer.call(abi.encodeWithSignature(rawFulfillRandomSeed(bytes32,uint256),req.reqHash,req.seed)) (contracts/test/TestnetVRFCoordinator.sol#95-100)\n\t- (refunded,None) = req.refundAddr.call{value: req.fee}() (contracts/test/TestnetVRFCoordinator.sol#107-110)\n\tExternal calls sending eth:\n\t- (refunded,None) = req.refundAddr.call{value: req.fee}() (contracts/test/TestnetVRFCoordinator.sol#107-110)\n\tEvent emitted after the call(s):\n\t- RandomnessFulfilled(req.reqHash,req.seed) (contracts/test/TestnetVRFCoordinator.sol#103-105)\n",
+            "markdown": "Reentrancy in [TestnetVRFCoordinator.fulfillPending()](contracts/test/TestnetVRFCoordinator.sol#L87-L111):\n\tExternal calls:\n\t- [(ok,None) = req.consumer.call(abi.encodeWithSignature(rawFulfillRandomSeed(bytes32,uint256),req.reqHash,req.seed))](contracts/test/TestnetVRFCoordinator.sol#L95-L100)\n\t- [(refunded,None) = req.refundAddr.call{value: req.fee}()](contracts/test/TestnetVRFCoordinator.sol#L107-L110)\n\tExternal calls sending eth:\n\t- [(refunded,None) = req.refundAddr.call{value: req.fee}()](contracts/test/TestnetVRFCoordinator.sol#L107-L110)\n\tEvent emitted after the call(s):\n\t- [RandomnessFulfilled(req.reqHash,req.seed)](contracts/test/TestnetVRFCoordinator.sol#L103-L105)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/TestnetVRFCoordinator.sol"
+                },
+                "region": {
+                  "startLine": 87,
+                  "endLine": 111
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "0edc9c03c7eeeff6b6718e70cccbe82df2fbe00c58e96b611b77e816faa3bcfb"
+          }
+        },
+        {
+          "ruleId": "2-1-timestamp",
+          "message": {
+            "text": "TestnetVRFCoordinator.fulfillPending() (contracts/test/TestnetVRFCoordinator.sol#87-111) uses timestamp for comparisons\n\tDangerous comparisons:\n\t- i < reqs.length (contracts/test/TestnetVRFCoordinator.sol#92)\n\t- req.fee > 0 && req.refundAddr != address(0) (contracts/test/TestnetVRFCoordinator.sol#106-107)\n",
+            "markdown": "[TestnetVRFCoordinator.fulfillPending()](contracts/test/TestnetVRFCoordinator.sol#L87-L111) uses timestamp for comparisons\n\tDangerous comparisons:\n\t- [i < reqs.length](contracts/test/TestnetVRFCoordinator.sol#L92)\n\t- [req.fee > 0 && req.refundAddr != address(0)](contracts/test/TestnetVRFCoordinator.sol#L106-L107)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/TestnetVRFCoordinator.sol"
+                },
+                "region": {
+                  "startLine": 87,
+                  "endLine": 111
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "7b0ee6edf1016ba8ecfc173c9fa766e325dc31ac27551d370a7869e6a350cf4e"
+          }
+        },
+        {
+          "ruleId": "3-0-assembly",
+          "message": {
+            "text": "MockVRFCoordinator.fulfillRandomSeed(address,bytes32,uint256) (contracts/test/MockVRFCoordinator.sol#48-66) uses assembly\n\t- INLINE ASM (contracts/test/MockVRFCoordinator.sol#63-66)\n",
+            "markdown": "[MockVRFCoordinator.fulfillRandomSeed(address,bytes32,uint256)](contracts/test/MockVRFCoordinator.sol#L48-L66) uses assembly\n\t- [INLINE ASM](contracts/test/MockVRFCoordinator.sol#L63-L66)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/MockVRFCoordinator.sol"
+                },
+                "region": {
+                  "startLine": 48,
+                  "endLine": 66
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "4f4c94b70dac8e32229b4c6c3a7b01c9d6b0fce444836f78a4a6f610cfb2627a"
+          }
+        },
+        {
+          "ruleId": "3-0-assembly",
+          "message": {
+            "text": "MinimalVRFConsumer.request(uint256,uint256,address) (contracts/test/MinimalVRFConsumer.sol#29-47) uses assembly\n\t- INLINE ASM (contracts/test/MinimalVRFConsumer.sol#44-47)\n",
+            "markdown": "[MinimalVRFConsumer.request(uint256,uint256,address)](contracts/test/MinimalVRFConsumer.sol#L29-L47) uses assembly\n\t- [INLINE ASM](contracts/test/MinimalVRFConsumer.sol#L44-L47)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/MinimalVRFConsumer.sol"
+                },
+                "region": {
+                  "startLine": 29,
+                  "endLine": 47
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "5e1675e82cba0af5cb2b767a07ee27edb1cbe03cb304d237d6932da143f38d20"
+          }
+        },
+        {
+          "ruleId": "3-1-dead-code",
+          "message": {
+            "text": "VRFConsumer._requestRandomness(uint256,uint256,uint256,address,address) (contracts/vendor/VRFConsumer.sol#44-63) is never used and should be removed\n",
+            "markdown": "[VRFConsumer._requestRandomness(uint256,uint256,uint256,address,address)](contracts/vendor/VRFConsumer.sol#L44-L63) is never used and should be removed\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/vendor/VRFConsumer.sol"
+                },
+                "region": {
+                  "startLine": 44,
+                  "endLine": 63
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "7b04790d59990071c35954368b552b6176641e09b4b145623ebc879a85a3e30e"
+          }
+        },
+        {
+          "ruleId": "3-0-low-level-calls",
+          "message": {
+            "text": "Low level call in VRFConsumer._requestRandomness(uint256,uint256,uint256,address,address) (contracts/vendor/VRFConsumer.sol#44-63):\n\t- (success,result) = _vrfCoordinator.call{value: fee}(abi.encodeWithSignature(requestRandomSeed(uint256,uint256,address,address),callbackGasLimit,gasPriceToFulfill,sender,refundAddr)) (contracts/vendor/VRFConsumer.sol#53-59)\n",
+            "markdown": "Low level call in [VRFConsumer._requestRandomness(uint256,uint256,uint256,address,address)](contracts/vendor/VRFConsumer.sol#L44-L63):\n\t- [(success,result) = _vrfCoordinator.call{value: fee}(abi.encodeWithSignature(requestRandomSeed(uint256,uint256,address,address),callbackGasLimit,gasPriceToFulfill,sender,refundAddr))](contracts/vendor/VRFConsumer.sol#L53-L59)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/vendor/VRFConsumer.sol"
+                },
+                "region": {
+                  "startLine": 44,
+                  "endLine": 63
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "7d6a54f0db24cbaf88f16e32cf9062c4fbc90e0d14b3facf343e5e7d51703016"
+          }
+        },
+        {
+          "ruleId": "3-0-low-level-calls",
+          "message": {
+            "text": "Low level call in MockVRFCoordinator.fulfillRandomSeed(address,bytes32,uint256) (contracts/test/MockVRFCoordinator.sol#48-66):\n\t- (success,reason) = consumer.call(abi.encodeWithSignature(rawFulfillRandomSeed(bytes32,uint256),reqHash,randomSeed)) (contracts/test/MockVRFCoordinator.sol#55-59)\n",
+            "markdown": "Low level call in [MockVRFCoordinator.fulfillRandomSeed(address,bytes32,uint256)](contracts/test/MockVRFCoordinator.sol#L48-L66):\n\t- [(success,reason) = consumer.call(abi.encodeWithSignature(rawFulfillRandomSeed(bytes32,uint256),reqHash,randomSeed))](contracts/test/MockVRFCoordinator.sol#L55-L59)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/MockVRFCoordinator.sol"
+                },
+                "region": {
+                  "startLine": 48,
+                  "endLine": 66
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "a34a94e70b596c571ab08bda748b01ac2255695051fed4e06617e3ead17ffc07"
+          }
+        },
+        {
+          "ruleId": "3-0-low-level-calls",
+          "message": {
+            "text": "Low level call in TestnetVRFCoordinator.fulfillPending() (contracts/test/TestnetVRFCoordinator.sol#87-111):\n\t- (ok,None) = req.consumer.call(abi.encodeWithSignature(rawFulfillRandomSeed(bytes32,uint256),req.reqHash,req.seed)) (contracts/test/TestnetVRFCoordinator.sol#95-100)\n\t- (refunded,None) = req.refundAddr.call{value: req.fee}() (contracts/test/TestnetVRFCoordinator.sol#107-110)\n",
+            "markdown": "Low level call in [TestnetVRFCoordinator.fulfillPending()](contracts/test/TestnetVRFCoordinator.sol#L87-L111):\n\t- [(ok,None) = req.consumer.call(abi.encodeWithSignature(rawFulfillRandomSeed(bytes32,uint256),req.reqHash,req.seed))](contracts/test/TestnetVRFCoordinator.sol#L95-L100)\n\t- [(refunded,None) = req.refundAddr.call{value: req.fee}()](contracts/test/TestnetVRFCoordinator.sol#L107-L110)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/TestnetVRFCoordinator.sol"
+                },
+                "region": {
+                  "startLine": 87,
+                  "endLine": 111
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "de315592423f6bdbc84729ec6e02e8878cb50578b487f704ec57207bec579881"
+          }
+        },
+        {
+          "ruleId": "3-0-low-level-calls",
+          "message": {
+            "text": "Low level call in MinimalVRFConsumer.request(uint256,uint256,address) (contracts/test/MinimalVRFConsumer.sol#29-47):\n\t- (success,result) = coordinator.call{value: msg.value}(abi.encodeWithSignature(requestRandomSeed(uint256,uint256,address,address),callbackGasLimit,gasPrice,address(this),refundAddr)) (contracts/test/MinimalVRFConsumer.sol#34-42)\n",
+            "markdown": "Low level call in [MinimalVRFConsumer.request(uint256,uint256,address)](contracts/test/MinimalVRFConsumer.sol#L29-L47):\n\t- [(success,result) = coordinator.call{value: msg.value}(abi.encodeWithSignature(requestRandomSeed(uint256,uint256,address,address),callbackGasLimit,gasPrice,address(this),refundAddr))](contracts/test/MinimalVRFConsumer.sol#L34-L42)\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/MinimalVRFConsumer.sol"
+                },
+                "region": {
+                  "startLine": 29,
+                  "endLine": 47
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "e2044c478d5e62b9089911c928a8cebdc905c4f4f6642edbe7570d68eec54aff"
+          }
+        },
+        {
+          "ruleId": "3-0-unindexed-event-address",
+          "message": {
+            "text": "Event MockVRFCoordinator.RandomnessRequested(bytes32,address) (contracts/test/MockVRFCoordinator.sol#20-22) has address parameters but no indexed parameters\n",
+            "markdown": "Event [MockVRFCoordinator.RandomnessRequested(bytes32,address)](contracts/test/MockVRFCoordinator.sol#L20-L22) has address parameters but no indexed parameters\n"
+          },
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "contracts/test/MockVRFCoordinator.sol"
+                },
+                "region": {
+                  "startLine": 20,
+                  "endLine": 22
+                }
+              }
+            }
+          ],
+          "partialFingerprints": {
+            "id": "19379b66e87e07c76ff6e574e5ecfb20acb94d1550617b44ae877b8046f7bcee"
+          }
+        }
+      ]
+    }
+  ]
+}

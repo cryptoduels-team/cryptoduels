@@ -67,16 +67,30 @@ jobs:
         # npm-based compile chokes on pnpm workspace: dependencies.
         run: pip install slither-analyzer==0.11.6
 
-      - name: Slither HIGH-severity gate
-        # fail-high exits non-zero on any HIGH finding (merge blocker).
-        # Kept separate from --sarif: slither 0.11.6 silently skips output
-        # when --fail-high and --sarif are combined on a clean result.
-        run: slither . --fail-high --exclude-dependencies
+      - name: Run Slither (SARIF export)
+        # Single run: slither 0.11.6 silently drops output when --fail-high
+        # and --sarif are combined; the HIGH gate parses the SARIF below.
+        # --compile-force-framework avoids the Foundry/Hardhat ambiguity and
+        # keeps the compile identical to contracts-tests.yml.
+        run: slither . --exclude-dependencies --compile-force-framework foundry --sarif slither.sarif
         working-directory: contracts
 
-      - name: Slither SARIF export
-        run: slither . --exclude-dependencies --sarif slither.sarif
-        working-directory: contracts
+      - name: HIGH-severity gate
+        run: |
+          node -e "
+            const sarif = JSON.parse(require('fs').readFileSync('contracts/slither.sarif', 'utf8'));
+            const results = sarif.runs?.[0]?.results ?? [];
+            const highs = results.filter((r) => r.level === 'error');
+            if (highs.length > 0) {
+              for (const h of highs) {
+                const loc = h.locations?.[0]?.physicalLocation;
+                console.error('HIGH: ' + h.ruleId + ' at ' + (loc ? loc.artifactLocation.uri + ':' + loc.region.startLine : '?'));
+              }
+              console.error('CRITICAL: ' + highs.length + ' HIGH finding(s) — merge blocked');
+              process.exit(1);
+            }
+            console.log('No HIGH findings — gate passed (' + results.length + ' lower-severity results reported in SARIF)');
+          "
 
       - name: Run Slither upgradeability check
         run: slither-check-upgradeability . CryptoDuelsVault
