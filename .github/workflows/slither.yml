@@ -4,8 +4,8 @@
 #   Security NOT_IMPL item 13 — Slither pre-commit gate. Primary static analysis
 #   engine for the contract stack (reentrancy, taint, proxy upgradeability).
 #   Runs with --exclude-dependencies to filter OpenZeppelin false positives,
-#   compiles contracts, checks upgradeability, exports SARIF for
-#   GitHub Code Scanning, and blocks merges on HIGH severity findings.
+#   exports SARIF for GitHub Code Scanning, and blocks merges on HIGH
+#   severity findings.
 #
 # Trigger: pull_request and push to main, only when contracts/ change.
 
@@ -52,9 +52,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Compile contracts
-        run: pnpm hardhat compile
-        working-directory: contracts
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+        with:
+          version: v1.8.3
 
       - name: Setup Python
         uses: actions/setup-python@v5
@@ -66,8 +67,15 @@ jobs:
         # npm-based compile chokes on pnpm workspace: dependencies.
         run: pip install slither-analyzer==0.11.6
 
-      - name: Run Slither
-        run: slither . --fail-high --exclude-dependencies --sarif slither.sarif
+      - name: Slither HIGH-severity gate
+        # fail-high exits non-zero on any HIGH finding (merge blocker).
+        # Kept separate from --sarif: slither 0.11.6 silently skips output
+        # when --fail-high and --sarif are combined on a clean result.
+        run: slither . --fail-high --exclude-dependencies
+        working-directory: contracts
+
+      - name: Slither SARIF export
+        run: slither . --exclude-dependencies --sarif slither.sarif
         working-directory: contracts
 
       - name: Run Slither upgradeability check
@@ -76,6 +84,6 @@ jobs:
 
       - name: Upload SARIF
         uses: github/codeql-action/upload-sarif@v3
-        if: always()
+        if: always() && hashFiles('contracts/slither.sarif') != ''
         with:
           sarif_file: contracts/slither.sarif
