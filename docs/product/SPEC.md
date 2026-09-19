@@ -30,7 +30,7 @@ CryptoDuels es una plataforma de duelos P2P en Ronin L2 (OP Stack). Los jugadore
 | [compliance.md](../compliance.md) | Cumplimiento regulatorio (RGPD + CRA) |
 | [dependencies.md](../dependencies.md) | Inventario y admisión de dependencias |
 | [README.md](../README.md) | Descripción del proyecto, inicio rápido |
-| [diagrams/README.html](diagrams/README.html) | Diagramas de flujo (nuevo en este PR) |
+| [diagrams/README.html](../diagrams/README.html) | Diagramas de flujo (nuevo en este PR) |
 
 ---
 
