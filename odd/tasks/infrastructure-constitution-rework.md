@@ -21,8 +21,8 @@ Two registered debts, authorized by the director (2026-09-19):
 
 ## Tasks
 
-- [ ] T1 fresh native status + 3 abandons
-- [ ] T2 scout: inventory of apps/worker/src/infra code + citing tests
-- [ ] T3 writer: rewrite INFRA-CONSTITUTION.md (Spanish, current APIs, INV-X)
-- [ ] T4 verify: INV ids vs tests, links, currency marker
-- [ ] T5 commit + PR + merge
+- [x] T1 fresh native status + 3 abandons (operator_disposition, durable records)
+- [x] T2 scout: inventory of apps/worker/src/infra code + citing tests
+- [x] T3 writer: rewrite INFRA-CONSTITUTION.md (Spanish, 6 SUTs, 310 -> 577 lines)
+- [x] T4 verify: INV ids vs tests, links, currency marker — all green
+- [x] T5 PR #1244, natively approved (low tier, non_executable_only, 0 lenses), merged as squash 4c033b07
