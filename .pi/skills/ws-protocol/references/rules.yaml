@@ -26,8 +26,8 @@ rules:
 
   - id: ws-protocol/origin-validation
     type: pattern
-    target: "apps/worker/src/ws/**/*.ts"
-    expect: "ALLOWED_ORIGINS"
+    target: "apps/worker/src/ws/server.ts"
+    expect: "allowedOrigins"
     description: Upgrade handler MUST validate Origin against an explicit allow-list to prevent CSWSH
     severity: error
 
@@ -75,15 +75,15 @@ rules:
 
   - id: ws-protocol/session-map
     type: pattern
-    target: "apps/worker/src/ws/**/*.ts"
-    expect: "registerSession"
-    description: Player session map MUST implement registerSession/removeSession/notifyPlayer for 1-session-per-address enforcement
+    target: "apps/worker/src/ws/sessions.ts"
+    expect: "SessionManager"
+    description: Player session map MUST implement register/remove/notifyPlayer for 1-session-per-address enforcement
     severity: warn
 
   - id: ws-protocol/error-handler-first
     type: pattern
-    target: "apps/worker/src/ws/**/*.ts"
-    expect: "ws.on('error'"
+    target: "apps/worker/src/ws/server.ts"
+    expect: "\\.on\\('error'"
     description: Error handler MUST be registered FIRST on each socket — without it, errors crash the process
     severity: error
 
@@ -96,14 +96,14 @@ rules:
 
   - id: ws-protocol/siwe-nonce-server-generated
     type: pattern
-    target: "apps/worker/src/ws/**/*.ts"
-    expect: "generateNonce"
+    target: "apps/worker/src/ws/server.ts"
+    expect: "nonceManager\\.generate"
     description: SIWE nonce MUST be server-generated via siwe.generateNonce(), never client-side
     severity: error
 
   - id: ws-protocol/no-auth-in-query-string
     type: anti-pattern
     target: "apps/worker/src/ws/**/*.ts"
-    expect: "?token="
+    expect: "\\?token\\="
     description: Auth tokens MUST NOT be passed in WS query string — use SIWE as first post-connect message
     severity: error

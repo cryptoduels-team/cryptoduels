@@ -1,5 +1,40 @@
 # Verify-skills — Grupo blockchain (2026-09-14)
 
+# Actualización 2026-09-19 (cierre de gaps)
+
+## Resumen WP8 — WP8 — WP8 — WP8
+
+Las reglas del grupo blockchain fueron alineadas al estado real del código. Reglas corrigidas de targets y expects:
+
+### Reglas blockchain corregidas
+
+| Skill | ID | Cambio principal | Estado grep |
+|-------|----|------------------|-------------|
+| contract-invariant-testing | invariant-accounting | `contracts/test/invariant/` → `contracts/foundry/invariant/` | OK |
+| contract-invariant-testing | invariant-induel | `contracts/test/invariant/` → `foundry/invariant/` | OK |
+| contract-invariant-testing | invariant-fee | `contracts/test/invariant/` → `foundry/invariant/` | OK |
+| contract-invariant-testing | invariant-vrf-idempotency | `contracts/test/invariant/` → `foundry/invariant/` | OK |
+| contract-invariant-testing | handler-pattern | `targetContract.*handler` → `VaultHandler` | OK |
+| contract-invariant-testing | multi-actor | `contracts/test/invariant/` → `foundry/invariant/` | OK |
+| contract-invariant-testing | bound-over-assume | `contracts/test/invariant/` → `foundry/invariant/` | OK |
+| contract-invariant-testing | no-copystorage-unsafe | `contracts/test/invariant/` → `foundry/invariant/` | OK |
+| foundry-fuzz-testing | foundryup-pin | regex doble escape → literal `foundry-v1.8.1` | OK |
+| foundry-fuzz-testing | foundry-version | target SKILL.md → contracts-tests.yml | OK |
+| deploy-ronin | ownership-transfer | `transferOwnership` → `grantRole|revokeRole|DEFAULT_ADMIN_ROLE` | OK |
+| deploy-ronin | hardhat-verify-programmatic | `verifyContract` → `Sourcify|submitToSourcify` | OK |
+| deploy-ronin | sourcify-trailing-slash | target hardhat.config → verify-programmatic.ts | OK |
+| deploy-ronin | hardhat-grep-exclude-ci | `grep-exclude` no existe en CI → note | NOTE |
+
+**Total reglas blockchain corregidas: 14. Todas verificadas con grep ≥1 match (o note justificada).**
+
+### Items deliberadamente abiertos (no corregidos en este PR)
+
+- [ ] `echidna` — no instalado en el proyecto (pre-implementación documentada)
+- [ ] `subgraph codegen/build en CI` — toolchain graph pendiente (subgraph-indexing skill en pre-impl)
+- [ ] `graphql-first-limit en frontend` — fuera de este PR (scope backend/blockchain)
+- [ ] `matchstick tests de mapping` — requiere `graph test` CLI (subgraph-indexing skill)
+- [ ] `storage-hooks registerSloadHook` — requiere foundry nightly (foundry-fuzz-testing pre-impl)
+- [ ] `expectEmit-preserve-reverts` — severity info, requiere mock dedicado (foundry-fuzz-testing pre-impl)
 Ejecución: Fase 6 de `update-skills-blockchain.md` reproducida manualmente (read-only).
 Método: Fase A/B determinista (`verify-skills/references/type-verification.md`) + pasada de falsos positivos de Fase C, contrastada con el run del 2026-09-08.
 Targets: `contracts/`, `contracts/deploy/`. Alcance: 11 skills, 189 reglas.

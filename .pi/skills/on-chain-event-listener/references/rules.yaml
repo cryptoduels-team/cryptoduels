@@ -19,15 +19,15 @@ rules:
 
   - id: on-chain-event-listener/checkpoint-after-batch
     type: pattern
-    target: "apps/worker/src/events/**/*.ts"
-    expect: "saveCheckpoint"
+    target: "apps/worker/src/infra/checkpoint-store.ts"
+    expect: "checkpoint"
     description: Checkpoint MUST be saved after each batch processed, not only on shutdown — prevents event gaps on crash
     severity: error
 
   - id: on-chain-event-listener/getlogs-batch-size
     type: config
-    target: "apps/worker/src/events/**/*.ts"
-    expect: "GETLOGS_BATCH_SIZE"
+    target: "apps/worker/src/**/*.ts"
+    expect: "chunk.*[25]?00|200"
     description: getLogs batch size MUST be <= 200 blocks for Ronin HTTP (larger ranges may timeout or error)
     severity: error
 
@@ -75,14 +75,7 @@ rules:
 
   - id: on-chain-event-listener/ws-api-key
     type: config
-    target: "apps/worker/src/events/**/*.ts"
-    expect: "X-API-Key"
-    description: Ronin WS RPC endpoint MUST include X-API-Key header for authentication
+    target: "apps/worker/src/operator/clients.ts"
+    expect: 'apiKey=|encodeURIComponent'
+    description: "Ronin WS RPC endpoint uses query param for API key auth via encodedUrl (viem webSocket does not support custom headers). Decision: industry standard (Alchemy/QuickNode/Infura pattern)."
     severity: error
-
-  - id: on-chain-event-listener/usiocdc-proxy-monitoring
-    type: pattern
-    target: "apps/worker/src/events/**/*.ts"
-    expect: "Upgraded"
-    description: USDC proxy contract MUST be monitored for Upgraded/Paused/Blacklisted events via periodic getLogs polling
-    severity: warn

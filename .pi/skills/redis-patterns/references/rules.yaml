@@ -20,8 +20,8 @@ rules:
 
   - id: redis-patterns/two-clients-pubsub
     type: pattern
-    target: "apps/worker/src/**/*.ts"
-    expect: "redisSub"
+    target: "apps/worker/src/infra/pubsub.ts"
+    expect: "subClient"
     description: Pub/Sub MUST use two separate ioredis clients — one for commands, one for subscribe only
     severity: error
 
@@ -35,7 +35,7 @@ rules:
   - id: redis-patterns/no-keys-command
     type: anti-pattern
     target: "apps/worker/src/**/*.ts"
-    expect: 'redis.keys('
+    expect: "redis\\.keys\\("
     description: NEVER use KEYS * in production — use SCAN with cursor instead to avoid blocking Redis
     severity: error
 
@@ -73,8 +73,8 @@ rules:
 
   - id: redis-patterns/redis-error-handler
     type: pattern
-    target: "apps/worker/src/**/*.ts"
-    expect: ".on('error'"
+    target: "apps/worker/src/infra/pubsub.ts"
+    expect: "\\.on\\('error'"
     description: ioredis instance MUST have an error handler attached — unhandled errors crash Node.js
     severity: error
 

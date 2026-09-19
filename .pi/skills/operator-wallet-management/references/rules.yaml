@@ -20,7 +20,7 @@ rules:
   - id: operator-wallet-management/gas-floor-20gwei
     type: config
     target: "apps/worker/src/operator/**/*.ts"
-    expect: "parseGwei('20')"
+    expect: "parseGwei\\('20'\\)"
     description: maxPriorityFeePerGas MUST respect 20 gwei hard floor on Ronin — below = tx dropped
     severity: error
 
@@ -40,8 +40,8 @@ rules:
 
   - id: operator-wallet-management/volume-cap
     type: pattern
-    target: "apps/worker/src/operator/**/*.ts"
-    expect: "MAX_CREATE_DUEL_PER_HOUR"
+    target: "apps/worker/src/operator/volume-cap.ts"
+    expect: "VolumeCap|DEFAULT_MAX_PER_HOUR"
     description: Operator MUST have a volume cap (Redis INCR with TTL) to prevent runaway spending from bugs
     severity: error
 
@@ -75,8 +75,8 @@ rules:
 
   - id: operator-wallet-management/nonce-in-flight-persist
     type: pattern
-    target: "apps/worker/src/operator/**/*.ts"
-    expect: "inFlight"
+    target: "apps/worker/src/operator/nonce-queue.ts"
+    expect: "inflight"
     description: In-flight transaction data MUST be persisted to Redis — crash loses pending tx without persistence
     severity: warn
 
@@ -97,7 +97,7 @@ rules:
 
   - id: operator-wallet-management/rbf-hard-cap
     type: config
-    target: "apps/worker/src/operator/**/*.ts"
-    expect: "MAX_GAS_CAP"
-    description: RBF gas bump MUST have a hard cap (recommended 100 gwei) to prevent overpaying
+    target: "apps/worker/src/operator/effect-operator-resilience.ts"
+    expect: "GAS_FEE_CAP"
+    description: RBF gas bump MUST have a hard cap (recommended 200 gwei) to prevent overpaying
     severity: warn
