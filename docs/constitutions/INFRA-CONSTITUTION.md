@@ -1,11 +1,11 @@
 # INFRA Constitution
 
 > Spec ejecutable de los 6 SUTs transversales del worker — `PlayerMutex`, `CircuitBreaker`, `withEffectRetry`, `effect-rpc-layer`, `effect-listener-resilience`, `effect-operator-resilience`.
-> Currency: verified against codebase 2026-09-19 (rework post-ADR-0009: RPC layer, listener and operator resilience added).
-> Patrón P3.X (REWRITE-espejo de WS-SERVER): 7 INV-X distribuidos sobre 6 SUTs (3 con INV-X, 3 sin) en una constitución.
+> Currency: verified against codebase 2026-09-19 (invariant property tests added for retry, listener and operator).
+> Patrón P3.X (REWRITE-espejo de WS-SERVER): 11 INV-X distribuidos sobre 6 SUTs (5 con INV-X, 1 sin) en una constitución.
 > Fila P3 del TDD-ROADMAP — resiliencia y observabilidad transversales.
 
-## §1 Invariantes formales — 7 INV-X distribuidos
+## §1 Invariantes formales — 11 INV-X distribuidos
 
 | ID | SUT | Invariante | Por qué importa |
 |----|-----|------------|-----------------|
@@ -16,6 +16,10 @@
 | INV-CircuitOpenFailFast | CircuitBreaker (effect-circuit-breaker.ts) | En estado `'open'` (con `nextAttemptAt > now`), `run()` NUNCA invoca el Effect envuelto y siempre falla con `CircuitOpenFailure` | Esta es la razón de existir del breaker: cortar la ola de calls a un dependency caído. Si el Effect se ejecuta una sola vez en OPEN, el contrato se rompe |
 | INV-CircuitHalfOpenProbeOutcome | CircuitBreaker (effect-circuit-breaker.ts) | En estado `'half-open'`, una probe exitosa transiciona a `'closed'` y resetea `failureCount = 0`; una probe fallida transiciona de vuelta a `'open'`. La atomicidad del `Ref.modify` en HALF_OPEN garantiza que dos fibras no excedan `halfOpenMax` probes concurrentes | El probe es el único momento donde se decide la salud del dependency; la atomicidad del Ref.modify previene races donde dos probes superen el límite y se bombardee el dependency en recuperación |
 | INV-RetryBoundedAttempts | withEffectRetry (effect-retry.ts) | Para `maxRetries = K` (random ∈ [1, 10]) y un Effect que siempre falla (retryable), el Effect se ejecuta exactamente `K+1` veces (1 inicial + K reintentos) antes de propagar `RetryExhaustedError` | Sin esta cota, un fault transitorio infinito tumba el worker; con cota fuera-de-uno, el SLO se rompe en silencio |
+| INV-ListenerCheckpointMonotonic | makeCheckpointRef + advanceCheckpointAtomic (effect-listener-resilience.ts) | `advanceCheckpointAtomic` nunca retrocede el checkpoint: para cualquier secuencia de block numbers, el valor final es el máximo acumulado y el checkpoint nunca disminuye entre llamadas | Monotonía del checkpoint para manejar reorgs correctamente; un retroceso causa re-procesamiento duplicado |
+| INV-ListenerEventKeyDedup | deduplicateEvent + eventKey (effect-listener-resilience.ts) | `deduplicateEvent` + `eventKey` deduplican exactamente los pares repetidos (txHash, logIndex) y nunca rechazan pares distintos | Sin dedup, eventos se procesan dos veces (doble pago); con dedup agresivo, se pierden eventos nuevos |
+| INV-OperatorGasCapsBounded | enforceOperatorGasCaps (effect-operator-resilience.ts) | `enforceOperatorGasCaps` clampa cualquier gas input dentro de los límites: `maxFeePerGas ≤ GAS_FEE_CAP` y `maxPriorityFeePerGas ∈ [GAS_FLOOR_PRIORITY_FEE, GAS_FEE_CAP]` | Sin clamping, un cliente podría enviar gas params arbitrariamente altos (DoS) o bajos (tx no incluida) |
+| INV-OperatorErrorClassificationStable | isDeterministicRevert + isTransientOperatorError (effect-operator-resilience.ts) | Ambas funciones son estables por input (llamar dos veces da la misma respuesta) y mutuamente excluyentes (nunca ambas `true` para el mismo input) | Inestabilidad causaría reintentos erróneos o pérdida de reverts; solapamiento causaría clasificación dual y error typed wrong |
 
 ## §2 SUT 1 — PlayerMutex
 
@@ -278,7 +282,7 @@ request → checkCB → retryRequest (exponential backoff, retryable only) → r
 - No gestiona la conexión WS real — solo las operaciones de reconexión y checkpoint.
 - No se usa CB en `resilientResubscribe` (el CB de listener se usa en el polling tick, no en la reconexión).
 
-**No tiene INV-X** — no se han definido invariantes formales para este SUT. Las propiedades se prueban por tests de integración.
+**INV-X**: `INV-ListenerCheckpointMonotonic`, `INV-ListenerEventKeyDedup` — property tests dedicados en `effect-listener-resilience.property.test.ts`.
 
 ## §7 SUT 6 — effect-operator-resilience (resiliencia de operator)
 
@@ -348,7 +352,7 @@ sendEffect
 | `OperatorTimeoutError` | `method`, `timeoutMs`, `attempts` | `sendOperatorTransaction` supera el timeout |
 | `OperatorDeterministicRevertError` | `method`, `revertData` | `sendOperatorTransaction` falla con revert determinístico |
 
-**No tiene INV-X** — no se han definido invariantes formales para este SUT. Las propiedades se prueban por tests de integración.
+**INV-X**: `INV-OperatorGasCapsBounded`, `INV-OperatorErrorClassificationStable` — property tests dedicados en `effect-operator-resilience.property.test.ts`.
 
 ## §8 Cross-cutting concerns
 
@@ -378,9 +382,10 @@ sendEffect
 - **`numRuns` por property**: 20-25 (balance entre cobertura y CI time).
 - **Nuevos archivos de test** (post-ADR-0009):
   - `effect-rpc-layer.test.ts` — integration tests para pipeline de resiliencia RPC (CB + retry + timeout). No son property tests.
-  - `effect-listener-resilience.test.ts` — integration tests para listener resilience. No son property tests.
-  - `effect-operator-resilience.test.ts` — integration tests para operator resilience. No son property tests.
-  - Ninguno de los 3 define INV-X — son tests de integración que verifican comportamiento.
+  - `effect-listener-resilience.test.ts` — integration tests para listener resilience. `effect-listener-resilience.property.test.ts` — property tests (INV-ListenerCheckpointMonotonic, INV-ListenerEventKeyDedup).
+  - `effect-operator-resilience.test.ts` — integration tests para operator resilience. `effect-operator-resilience.property.test.ts` — property tests (INV-OperatorGasCapsBounded, INV-OperatorErrorClassificationStable).
+  - `effect-retry.property.test.ts` — property test dedicado (INV-RetryBoundedAttempts).
+  - Los 3 nuevos INV-X para retry, listener y operator están cubiertos por property tests dedicados.
 
 ## §10 Distributed lock semantics — PlayerMutex profundo
 
@@ -438,35 +443,40 @@ delay_n = Duration.exponential(baseDelay).pipe(
 
 **Fiber/join para fake-timers**: `Effect.runFork` + `Fiber.join` aseguran que los timers internos del Schedule estén registrados ANTES de que las tests avancen el tiempo fake.
 
-## §13 Property tests breakdown
+## §13 Invariant tests breakdown (property + boundary)
+
+La sección mezcla deliberadamente dos familias: property tests (fast-check) y el test de
+boundary del circuit breaker, que cubre sus invariantes por transiciones de estado
+observables. Se listan juntos porque comparten trazabilidad a los mismos INV-X.
 
 | File | INV-X cubiertas | it() blocks | Razón del split |
 |------|-----------------|------------:|------------------|
 | `player-mutex.property.test.ts` | INV-MutexNXSemantics, INV-MutexNullOnNonOK, INV-MutexTokenIsolation | 3 | 3 invariantes ortogonales sobre el mismo SUT, cada una con arbitrary distinto |
 | `effect-circuit-breaker.boundary.test.ts` | INV-CircuitClosedThresholdBound, INV-CircuitOpenFailFast, INV-CircuitHalfOpenProbeOutcome | 7 | Transiciones de estado verificadas por it() de integración de boundary (threshold→OPEN, fail-fast, probes HALF_OPEN) |
+| `effect-retry.property.test.ts` | INV-RetryBoundedAttempts | 1 | Una invariante de cota de attempts sobre withEffectRetry |
+| `effect-listener-resilience.property.test.ts` | INV-ListenerCheckpointMonotonic, INV-ListenerEventKeyDedup | 2 | Monotonía de checkpoint y dedup de eventos — dos propiedades ortogonales |
+| `effect-operator-resilience.property.test.ts` | INV-OperatorGasCapsBounded, INV-OperatorErrorClassificationStable | 2 | Gas clamping y estabilidad de clasificación — dos propiedades ortogonales |
 
-> **Nota**: No existe `retry.property.test.ts` — las tests de retry están integradas en `effect-rpc-layer.test.ts` (pipeline de resiliencia RPC), `effect-listener-resilience.test.ts` (schedule de reconexión), y `effect-operator-resilience.test.ts` (schedule de retry operator). Los 3 nuevos SUTs se prueban por integration tests sin invariantes formales (`INV-X`) — la cobertura es behavioral, no property.
+> **Nota**: No existen `retry.test.ts`, `listener.test.ts` ni `operator.test.ts` como property tests adicionales — los 5 INV-X nuevos (retry, listener, operator) están cubiertos por los 3 nuevos archivos de property tests listados arriba. La cobertura total es behavioral + property.
 
-Total: 7 INV-X / 10 it() blocks (3 player-mutex + 7 circuit-breaker) + tests integradas para RPC layer, listener, operator, retry, y listener.
+Total: 11 INV-X / 15 it() blocks (3 player-mutex + 7 circuit-breaker + 1 retry + 2 listener + 2 operator).
 
 ## §14 Coverage gap — INV-RetryBoundedAttempts
 
-**Estado actual**: `INV-RetryBoundedAttempts` (withEffectRetry) NO tiene test dedicado (`retry.property.test.ts`). Se ha documentado como gap en la constitución original.
+**Estado actual**: ✅ **Cerrado el 2026-09-19**. `effect-retry.property.test.ts` verifica `INV-RetryBoundedAttempts` — para `maxRetries = K` (random ∈ [1, 10]), un Effect que siempre falla se ejecuta exactamente `K+1` veces antes de propagar `RetryExhaustedError`.
 
-**Cobertura indirecta**: Las tests de `effect-rpc-layer.test.ts` verifican retry como parte del pipeline RPC (`wrapWithResilience` → `retryRequest` con `Effect.retry({ while: isRetryableError, schedule })`). Las tests de `effect-operator-resilience.test.ts` verifican retry del operator. Pero ninguna valida formalmente la cota de `K+1` ejecuciones.
-
-**Recomendación**: Si se desea cerrar este gap, se requiere un property test dedicado que verifique que `withEffectRetry` ejecuta exactamente `K+1` veces antes de propagar `RetryExhaustedError`.
+**Cobertura indirecta**: Las tests de `effect-rpc-layer.test.ts` verifican retry como parte del pipeline RPC (`wrapWithResilience` → `retryRequest` con `Effect.retry({ while: isRetryableError, schedule })`). Las tests de `effect-operator-resilience.test.ts` verifican retry del operator. Pero ninguna validaba formalmente la cota de `K+1` ejecuciones — ahora cubierto por `effect-retry.property.test.ts`.
 
 ## §15 Coverage gap — listener/operator INV-X
 
-**Estado actual**: `effect-listener-resilience.ts` y `effect-operator-resilience.ts` no tienen `INV-X` definidos. Se prueban por integration tests (behavioral).
+**Estado actual**: ✅ **Cerrado el 2026-09-19**. Se definieron y verificaron los siguientes INV-X:
 
-**Recomendación**: No se han definido porque la complejidad de estos SUTs es de pipeline (retry + CB + timeout) más que de invariantes matemáticas — pero si se requieren, se podrían definir:
+- `INV-ListenerCheckpointMonotonic` → `effect-listener-resilience.property.test.ts` (`advanceCheckpointAtomic` nunca retrocede, final = running max)
+- `INV-ListenerEventKeyDedup` → `effect-listener-resilience.property.test.ts` (`deduplicateEvent` deduplica solo pares repetidos)
+- `INV-OperatorGasCapsBounded` → `effect-operator-resilience.property.test.ts` (`enforceOperatorGasCaps` clampa dentro de [floor, cap])
+- `INV-OperatorErrorClassificationStable` → `effect-operator-resilience.property.test.ts` (`isDeterministicRevert` + `isTransientOperatorError` son estables y mutuamente excluyentes)
 
-- `INV-ListenerCheckpointMonotonic` — `advanceCheckpointAtomic` siempre avanza o mantiene el checkpoint.
-- `INV-ListenerDedupIdempotent` — `deduplicateEvent` siempre retorna `false` para un evento ya visto.
-- `INV-OperatorGasCapped` — `enforceOperatorGasCaps` siempre retorna params dentro del rango [GAS_FLOOR_PRIORITY_FEE, GAS_FEE_CAP].
-- `INV-OperatorDeterministicRevertCatch` — `sendOperatorTransaction` clasifica correctamente un revert determinístico como `OperatorDeterministicRevertError`.
+**Recomendación pendiente**: `sendOperatorTransaction` no tiene INV-X para verificar que clasifica correctamente un revert determinístico como `OperatorDeterministicRevertError` — cubierto por integration test en `effect-operator-resilience.test.ts` (behavioral).
 
 ## §16 Traceability
 
@@ -478,8 +488,9 @@ Total: 7 INV-X / 10 it() blocks (3 player-mutex + 7 circuit-breaker) + tests int
 | CircuitBreaker (Effect) | `apps/worker/src/infra/effect-circuit-breaker.boundary.test.ts` | Boundary tests (Vitest) |
 | RPC Layer (CB + Retry + Timeout) | `apps/worker/src/infra/effect-rpc-layer.test.ts` | Integration tests |
 | Logger (Effect) | `apps/worker/src/infra/effect-logger.test.ts` | Unit tests |
-| Listener Resilience | `apps/worker/src/events/effect-listener-resilience.test.ts` | Integration tests |
-| Operator Resilience | `apps/worker/src/operator/effect-operator-resilience.test.ts` | Integration tests |
+| Listener Resilience | `apps/worker/src/events/effect-listener-resilience.test.ts` (integration) + `effect-listener-resilience.property.test.ts` (property: INV-ListenerCheckpointMonotonic, INV-ListenerEventKeyDedup) | Integration + Property tests |
+| Operator Resilience | `apps/worker/src/operator/effect-operator-resilience.test.ts` (integration) + `effect-operator-resilience.property.test.ts` (property: INV-OperatorGasCapsBounded, INV-OperatorErrorClassificationStable) | Integration + Property tests |
+| withEffectRetry | `apps/worker/src/infra/effect-retry.property.test.ts` (property: INV-RetryBoundedAttempts) + `materialize-duel-from-receipt.effect-retry.test.ts` (integration) | Property + Integration tests |
 
 ### B. Q1-Q9 senior questions → tests
 
@@ -491,7 +502,7 @@ Total: 7 INV-X / 10 it() blocks (3 player-mutex + 7 circuit-breaker) + tests int
 | Q4 | ¿El breaker se abre exactamente al threshold, sin off-by-one? | INV-CircuitClosedThresholdBound |
 | Q5 | ¿En OPEN, alguna call invoca el dependency caído? | INV-CircuitOpenFailFast |
 | Q6 | ¿Una probe HALF_OPEN incierta deja el breaker oscilando? | INV-CircuitHalfOpenProbeOutcome (split success/failure) |
-| Q7 | ¿Un fault permanente loop infinito del retry? | INV-RetryBoundedAttempts (con retry.property.test.ts pendiente — gap documentado en §14) |
+| Q7 | ¿Un fault permanente loop infinito del retry? | INV-RetryBoundedAttempts (con `effect-retry.property.test.ts` — gap cerrado) |
 | Q8 | ¿shouldRetry false pero retry sigue? | cubierto por `resilient-rpc.test.ts` (revert → throws immediately) |
 | Q9 | ¿Fiber interrupt vs sleep activo? | cubierto por `materialize-duel-from-receipt.effect-retry.test.ts` (fork/join de withEffectRetry) |
 
@@ -520,7 +531,7 @@ await fc.assert(
 
 1. **Sub-pattern REWRITE-espejo (no ENRICH)** — no hay constitución previa para `worker/infra`. ENRICH (#1014) NO aplica.
 2. **6 SUTs en una constitución** — las invariantes son ortogonales pero el dominio es coherente (resiliencia transversal). Doc separado por clase generaría drift.
-3. **7 INV-X distribución 3-3-1** — PlayerMutex y CircuitBreaker tienen surface APIs más ricas; Retry tiene una invariante profunda. Los 3 nuevos SUTs (RPC layer, listener, operator) no tienen INV-X definidos — se prueban por integration tests behavioral.
+3. **11 INV-X distribución 3-3-1-2-2** — PlayerMutex y CircuitBreaker tienen surface APIs más ricas; Retry tiene una invariante profunda. Listener y operator tienen 2 INV-X cada uno (checkpoint, dedup, gas caps, classification stability). RPC layer sin INV-X propio (se testea como pipeline).
 4. **No invariante sobre jitter aleatorio** — el output es no-determinista por diseño. Cota observable está cubierta por la cota de attempts.
 5. **CircuitBreaker no-test concurrency** — el breaker no es thread-safe en JS (single-threaded event loop), pero el test de halfOpenMax con pending Promise ya cubre el caso example. Property no aporta aquí.
 6. **PlayerMutex sin Redis real en property** — mockear el SUT con un Map<key, token> sería re-implementar Redis. Las invariantes observables son sobre el contrato del cliente Redis (args + branches sobre respuestas), no sobre semantics internas de Redis.
@@ -532,6 +543,7 @@ await fc.assert(
 12. **Audit trail de fixes** — cualquier fix posterior al merge debe documentarse en Engram con `topic_key: bugfix/infra-{sut}-{descripcion}`.
 13. **Migración Effect-TS completada (ADR 0009 F1-F4)** — `circuit-breaker.ts` y `retry.ts` (bridge files) fueron eliminados. Los CBs se unificaron en `effect-circuit-breaker.ts` (saga, lowercase states) y `cb-state-machine.ts` (RPC, UPPER-CASE states). El listener resilience (F2) se añadió en `effect-listener-resilience.ts`. El operator resilience (F3) se añadió en `effect-operator-resilience.ts`. Ver ADR 0009 sección "F2-F5 Roadmap" → F1-F4 completados.
 14. **Rework post-ADR-0009 (2026-09-19)** — La constitución se reescribió para cubrir los 3 nuevos SUTs: `effect-rpc-layer.ts` (CB+retry+timeout inline, §5), `effect-listener-resilience.ts` (reconexión+checkpoint+dedup, §6), y `effect-operator-resilience.ts` (gas clamping+simulación+retry operator, §7). Se documentaron los gaps de coverage: INV-RetryBoundedAttempts sin test dedicado (§14), listener/operator sin INV-X (§15). Se agregaron los nuevos typed errors y funciones al glossary (§17).
+15. **Closure de gaps (2026-09-19)** — Se añadieron 4 INV-X nuevos y `INV-RetryBoundedAttempts` — que ya existía en §1 — recibió su test dedicado: (§4, `effect-retry.property.test.ts`), `INV-ListenerCheckpointMonotonic` y `INV-ListenerEventKeyDedup` (§6, `effect-listener-resilience.property.test.ts`), `INV-OperatorGasCapsBounded` y `INV-OperatorErrorClassificationStable` (§7, `effect-operator-resilience.property.test.ts`). Los gaps §14 y §15 ahora están cerrados. Total: 11 INV-X sobre 6 SUTs.
 
 ## §19 Glossary
 
