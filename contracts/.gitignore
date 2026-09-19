@@ -2,3 +2,7 @@
 # Foundry fuzz/invariant corpus: generated artifacts, keep only the placeholder
 foundry/corpus/*
 !foundry/corpus/.gitkeep
+
+# hardhat-deploy / rocketh deployment artifacts — must be committed for upgrades
+# and Sourcify re-verification. See: deploy-ronin skill.
+!deployments
