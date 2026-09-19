@@ -1,8 +1,8 @@
 # INFRA Constitution
 
-> Spec ejecutable de los 3 SUTs transversales del worker — `PlayerMutex`, `CircuitBreaker`, `withEffectRetry`.
-> Currency: verified against codebase 2026-09-17.
-> Patrón P3.X (REWRITE-espejo de WS-SERVER): 7 INV-X distribuidos sobre 3 SUTs en una constitución.
+> Spec ejecutable de los 6 SUTs transversales del worker — `PlayerMutex`, `CircuitBreaker`, `withEffectRetry`, `effect-rpc-layer`, `effect-listener-resilience`, `effect-operator-resilience`.
+> Currency: verified against codebase 2026-09-19 (rework post-ADR-0009: RPC layer, listener and operator resilience added).
+> Patrón P3.X (REWRITE-espejo de WS-SERVER): 7 INV-X distribuidos sobre 6 SUTs (3 con INV-X, 3 sin) en una constitución.
 > Fila P3 del TDD-ROADMAP — resiliencia y observabilidad transversales.
 
 ## §1 Invariantes formales — 7 INV-X distribuidos
@@ -136,16 +136,235 @@ El jitter usa `random()` en el rango `[0.5, 1.0]` del delay actual — decorrela
 
 **Log observability**: `effectLogWarn` de `effect-logger.ts` se usa via `Effect.tapError` para loguear cada intento fallido.
 
-**Implementación verificada**: No existe archivo de test dedicado para `withEffectRetry` — las pruebas del retry están integradas en `effect-rpc-layer.test.ts` y se prueban como parte de la pipeline de resiliencia RPC.
+**Implementación verificada**: No existe `retry.property.test.ts` dedicado — el retry se prueba en `effect-rpc-layer.test.ts` como pipeline integrado, y en `effect-listener-resilience.test.ts` / `effect-operator-resilience.test.ts` para sus contextos específicos.
 
-## §5 Cross-cutting concerns
+## §4 (continuación) — Composición del retry inline en effect-rpc-layer
 
-- **Aislamiento entre SUTs**: los 3 SUTs no se comunican entre sí (zero coupling). Ningún property test debe depender del estado de otro.
-- **Composición esperada**: `withEffectRetry` envuelve llamadas RPC a través de `effect-rpc-layer.ts`; el CB del saga (`effect-circuit-breaker.ts`) se usa directamente en sagas (ej. `create-duel-saga.ts`); el CB de RPC (`cb-state-machine.ts`) se usa en `effect-rpc-layer.ts`; el CB del listener se usa en `effect-listener-resilience.ts`.
-- **Log structured (AGENTS.md `worker.md`)**: todo log debe ser `logger.{level}(action, payload)` con `action` como string corto (`mutex:contention`, `circuit:transition`, `effect_retry:attempt_failed`).
+`effect-rpc-layer.ts` implementa su propio `buildRetrySchedule(maxRetries, baseDelayMs)` inline — el mismo patrón exponencial `Schedule.exponential(...).pipe(Schedule.upTo(...))` que `withEffectRetry`, pero usado por cada `retryRequest()` individual en el pipeline RPC. La diferencia: cada `retryRequest()` tiene su propio contador de intentos (`attemptsRef`) y el CB se dispara tras cualquier fallo no retryable también (vía `catchCause` → `refIncrementFailure`).
+
+No se usa `withEffectRetry()` en el pipeline RPC — se prefirió inline porque el CB y la cota de attempts son parte del pipeline y necesitan acceso compartido al `attemptsRef` para el error `RpcTimeoutError`.
+
+## §5 SUT 4 — effect-rpc-layer (resiliencia RPC)
+
+`apps/worker/src/infra/effect-rpc-layer.ts` — capa de resiliencia RPC para `PublicClient` de viem.
+
+**Responsabilidades**:
+- Envolver el método `request()` de `PublicClient` con pipeline de resiliencia: CB → retry → timeout.
+- Mantener un CB por `PublicClient` vía `WeakMap<PublicClient, Ref.Ref<CBState>>`.
+- Gestionar `AbortSignal` merge: fiber signal + per-call timeout controller + caller's signal.
+
+**API pública**:
+
+| Función | Firma | Descripción |
+|---------|-------|-------------|
+| `wrapWithResilience(client, opts?)` | `PublicClient, ResilientRpcOptions? → PublicClient` | Envuelve `client.request` con pipeline CB+retry+timeout. Modifica el objeto en-place (viem marca `request` como readonly en tipos). |
+| `getCircuitState(client)` | `PublicClient → CircuitState \| 'unknown'` | Lee el estado actual del CB de un cliente (auto-transiciona OPEN→HALF_OPEN si corresponde). |
+
+**Opciones** (`ResilientRpcOptions`) — todas con defaults:
+
+| Opción | Default | Descripción |
+|--------|---------|-------------|
+| `circuitBreaker.failureThreshold` | 5 | Fallos consecutivos en CLOSED → OPEN |
+| `circuitBreaker.resetTimeoutMs` | 30_000 | Cooldown antes de HALF_OPEN |
+| `circuitBreaker.halfOpenMax` | 2 | Tope de probes concurrentes (sin efecto real en RPC CB, sin probeCount) |
+| `retry.maxRetries` | 3 | Reintentos exponenciales |
+| `retry.baseDelayMs` | 200 | Delay base |
+| `retry.maxDelayMs` | 10_000 | Delay máximo con jitter |
+| `timeoutMs` | 10_000 | Timeout por intento |
+
+**Pipeline de resiliencia** (orden de ejecución por request):
+
+```
+request → checkCB → retryRequest (exponential backoff, retryable only) → refResetFailureCount (success)
+                                                              → catchCause → refIncrementFailure (on any cause)
+                                                              → wrapWithTimeout (timeoutMs)
+                                                              → controller.abort() on timeout
+```
+
+1. **CB check**: `checkCB(ref, halfOpenMax, method)` — transición auto OPEN→HALF_OPEN, rechaza si OPEN o HALF_OPEN ≥ halfOpenMax.
+2. **Retry**: `retryRequest()` envuelve `originalRequest(args, opts)` en `Effect.tryPromise({ try, catch })` con `Effect.retry({ while: isRetryableError, schedule })`. Solo reintentos para errores retryable.
+3. **CB failure**: `catchCause` → `refIncrementFailure(ref, threshold, resetTimeoutMs)` en cualquier caso (timeout, revert, network) — el CB no discrimina.
+4. **CB success**: `refResetFailureCount(ref)` tras éxito en `retryWithCB`.
+5. **Timeout**: `wrapWithTimeout()` envuelve todo con `Effect.timeout(timeoutMs)`. Si es timeout, se aborta el `AbortController` y se lanza `RpcTimeoutError`.
+6. **Defense-in-depth**: `setTimeout(() => controller.abort(), timeoutMs + 100)` — aborta incluso si la fiber interruption no llegó al transport.
+
+**Circuit breaker**: `cb-state-machine.ts` con estados `CBState = 'CLOSED' | 'OPEN' | 'HALF_OPEN'` (UPPER-CASE). Sin `probeCount` — la variante RPC no tiene concepto de probe. Usa `Ref.makeUnsafe<CBState>(CB_INITIAL_STATE)` por cliente.
+
+**Composición de módulos**:
+- CB: `cb-state-machine.ts` (shared module — states, transitions, Ref helpers)
+- Retry: inline `buildRetrySchedule()` (no se usa `withEffectRetry`)
+- Timeout: `Effect.timeout()` + `AbortController`
+- Logger: `effectLogger.info('rpc:resilience_enabled')` en `wrapWithResilience()`
+- Error classification: `isRetryableError` de `error-classification.ts`
+
+**Typed errors**:
+
+| Error | Campos | Cuándo se lanza |
+|-------|--------|-----------------|
+| `RpcTimeoutError` | `method`, `attempts`, `cause?`, `message` | `Effect.timeout()` supera `timeoutMs`. Se usa `Cause.isTimeoutError(err)` (no duck-typing) |
+| `RpcCircuitOpenError` | `method`, `attempts`, `message` | `checkCB()` rechaza si circuito OPEN o HALF_OPEN ≥ halfOpenMax |
+
+**AbortSignal merge**: `buildFetchOpts()` usa `AbortSignal.any()` para unir fiber signal, controller signal (timeout), y caller's signal (si lo pasa en opts). Si no se mergeara, el caller no podría cancelar sus propias requests.
+
+**No-responsabilidades**:
+- Este SUT no define INV-X propio. La lógica de CB está cubierta implícitamente por `cb-state-machine.ts` + `effect-circuit-breaker.boundary.test.ts`. El retry se prueba como pipeline en `effect-rpc-layer.test.ts`.
+
+## §6 SUT 5 — effect-listener-resilience (resiliencia de listener)
+
+`apps/worker/src/events/effect-listener-resilience.ts` — resiliencia Effect-based para event listeners de viem. F2 de ADR 0009.
+
+**Nota de ubicación**: El archivo vive en `events/`, no en `infra/`. Se incluye aquí por ser un SUT transversal de resiliencia.
+
+**Responsabilidades**:
+- Construir schedules de reconexión exponenciales con jitter para `resilientResubscribe()`.
+- Proveer wrappers de timeout para operaciones del listener.
+- Gestionar CB de suscripción (recuperación de RPC caída).
+- Mantener checkpoint atómico del último block procesado (handle reorgs).
+- Deduplicar eventos por `txHash:logIndex` key.
+
+**API pública**:
+
+| Función | Firma | Descripción |
+|---------|-------|-------------|
+| `buildReconnectSchedule(maxRetries, baseDelayMs, maxDelayMs)` | `number × number × number → Schedule<unknown>` | Schedule de reconexión con backoff lineal (×2) + jitter [0.5, 1.0] |
+| `withTimeout(operation, timeoutMs, operationName)` | `Effect<T> × ms × string → Effect<T, ListenerTimeoutError>` | Envuelve un Effect con timeout |
+| `checkListenerCB(ref)` | `Ref<ListenerCBState> → Effect<void, ListenerCircuitOpenError>` | Verifica que el CB no esté abierto |
+| `getListenerCBState(ref)` | `Ref<ListenerCBState> → ListenerCBState` | Lee estado CB (auto-transiciona) |
+| `recordListenerFailure(ref)` | `Ref<ListenerCBState> → void` | Registra fallo → incrementa failureCount |
+| `recordListenerSuccess(ref)` | `Ref<ListenerCBState> → void` | Registra éxito → resetea failureCount |
+| `getListenerCBState(key, options?)` | `object × opts? → Ref<ListenerCBState>` | Obtiene o crea CB state para una key |
+| `makeCheckpointRef(initial?)` | `bigint? → Ref<bigint>` | Crea checkpoint atómico |
+| `advanceCheckpointAtomic(ref, newBlock)` | `Ref<bigint> × bigint → Promise<void>` | Avanza checkpoint solo si `newBlock > current` |
+| `getCheckpoint(ref)` | `Ref<bigint> → bigint` | Lee checkpoint actual |
+| `deduplicateEvent(seenRef, key)` | `Ref<Set> × string → boolean` | true si el evento es nuevo, false si duplicado |
+| `eventKey(log)` | `Log → string` | Key = `${txHash}:${logIndex}` |
+| `handleRemovedLogs(logs, checkpoint)` | `Log[] × bigint → bigint` | Retrocede checkpoint para logs removidos (reorg) |
+| `resilientResubscribe(deps, cbRef, options?)` | `ResubscribeDeps × Ref? × opts? → Promise<(() => void) \| null>` | Reconexión con retry + error logging |
+
+**Opciones** (`ListenerResilienceOptions`):
+
+| Opción | Default | Descripción |
+|--------|---------|-------------|
+| `retry.maxRetries` | 5 | Máximo de reconexiones |
+| `retry.baseDelayMs` | 1_000 | Delay base (1s) |
+| `retry.maxDelayMs` | 30_000 | Delay máximo (30s) |
+| `timeout.pollTimeoutMs` | — | Timeout para polling |
+| `timeout.getLogsTimeoutMs` | — | Timeout para getLogs |
+| `circuitBreaker.failureThreshold` | 3 | Fallos → OPEN |
+| `circuitBreaker.resetTimeoutMs` | 30_000 | Cooldown |
+| `circuitBreaker.halfOpenMax` | 1 | Max probes concurrentes |
+| `SWEEP_TIMEOUT_MS` | 30_000 | Timeout constante para sweep |
+
+**Circuit breaker**: Mismo patrón de `cb-state-machine.ts` (UPPER-CASE: `CLOSED` / `OPEN` / `HALF_OPEN`). Estado por key via `WeakMap<object, Ref.Ref<ListenerCBState>>`. `autoTransitionHalfOpen()` verifica `state === 'OPEN' && Date.now() >= nextAttemptAt`.
+
+**Checkpoint atómico**: `advanceCheckpointAtomic()` usa `Ref.update()` para avanzar solo si `newBlock > current`. Monotonía garantizada para handle reorgs.
+
+**Dedup de eventos**: `deduplicateEvent()` verifica y agrega `txHash:logIndex` en un `Ref<Set<string>>`. Retorna `false` si ya visto.
+
+**Reorg handling**: `handleRemovedLogs()` filtra logs con `.removed === true`, extrae `blockNumber`, retrocede el checkpoint al `parentBlock` más cercano al checkpoint actual.
+
+**Typed errors**:
+
+| Error | Campos | Cuándo se lanza |
+|-------|--------|-----------------|
+| `ListenerTimeoutError` | `operation`, `timeoutMs` | `Effect.timeout()` supera el tiempo |
+| `ListenerCircuitOpenError` | `operation`, `failures` | `checkListenerCB()` rechaza OPEN |
+
+**Estados CB**: `CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN'` (UPPER-CASE, igual que `cb-state-machine.ts`).
+
+**`resilientResubscribe`**: Pipeline `Effect.try { subscribe } → Effect.tapError { onError } → Effect.retry(buildReconnectSchedule) → Effect.catch(() → null)`. El CB fail-fast se ejecuta en el tick de polling, no aquí.
+
+**No-responsabilidades**:
+- No gestiona la conexión WS real — solo las operaciones de reconexión y checkpoint.
+- No se usa CB en `resilientResubscribe` (el CB de listener se usa en el polling tick, no en la reconexión).
+
+**No tiene INV-X** — no se han definido invariantes formales para este SUT. Las propiedades se prueban por tests de integración.
+
+## §7 SUT 6 — effect-operator-resilience (resiliencia de operator)
+
+`apps/worker/src/operator/effect-operator-resilience.ts` — primitives Effect-based para resiliencia de operator wallet. F3 de ADR 0009. Mismo patrón F1 (plain functions, typed errors, Effect Schedule).
+
+**Nota crítica**: Este módulo es la *test-only seam* — combina efectos puros sin I/O. Los callers lo integran con `NonceQueue.sync()`, `VolumeCap`, `BalanceMonitor`, y `clients.ts`.
+
+**Responsabilidades**:
+- Clasificar errores como determinísticos (revert) o transitorios (RPC error)。
+- Construir schedule de retry exponencial con jitter.
+- Aplicar gas caps (floor + cap) a params de gas.
+- Simular pre-send para detectar reverts antes de enviar tx。
+- Enviar tx con retry para errores transitorios。
+
+**API pública**:
+
+| Función | Firma | Descripción |
+|---------|-------|-------------|
+| `buildOperatorRetrySchedule(maxRetries, baseDelayMs, maxDelayMs)` | `number × number × number → Schedule<unknown>` | Retry exponencial ×2 + jitter [0.5, 1.0] |
+| `enforceOperatorGasCaps(params)` | `GasParams → GasParams` | Aplica floor (20 gwei) + cap (200 gwei) |
+| `simulatePreSend(simulate, send, method, address)` | `Effect<T> × Effect→Effect<txHash> × string × address → Effect<txHash, OperatorSimulationError>` | Simula + envía, eleva revert a error typed |
+| `sendOperatorTransaction(send, method)` | `Effect<txHash> × string → Effect<txHash, OperatorTransientError>` | Send con retry transitorio + catch typed errors |
+| `isDeterministicRevert(error)` | `unknown → boolean` | `execution reverted`, `call revert exception`, `insufficient funds`, `ContractFunctionExecutionError` |
+| `isTransientOperatorError(error)` | `unknown → boolean` | `ECONNRESET`, `ETIMEDOUT`, `ECONNREFUSED`, `rate limit`, `nonce too low`, `replacement underpriced`, `-32005`, `-32009`, `timeout`, `socket hang up` |
+| `extractRevertData(err)` | `unknown → 0x...` | Extracta revert data de cadena de causas viem (hasta 5 niveles, fallback `0x08c379a0`) |
+
+**Constants**:
+
+| Constante | Valor | Descripción |
+|-----------|-------|-------------|
+| `GAS_FLOOR_PRIORITY_FEE` | 20 gwei | Precio mínimo de prioridad |
+| `GAS_FEE_CAP` | 200 gwei | Precio máximo de gas |
+| `DEFAULT_OPERATOR_RETRY_MAX` | 3 | Reintentos |
+| `DEFAULT_OPERATOR_RETRY_BASE_MS` | 500 | Delay base |
+| `DEFAULT_OPERATOR_RETRY_MAX_MS` | 10_000 | Delay máximo |
+| `DEFAULT_OPERATOR_TIMEOUT_MS` | 15_000 | Timeout por intento |
+| `FALLBACK_REVERT_DATA` | `0x08c379a0` | Error(string) selector |
+
+**Pipeline de `sendOperatorTransaction`**:
+
+```
+sendEffect
+  → Effect.retry({ while: isTransientOperatorError, schedule })
+  → catchCause → classify → fail typed error:
+    - isDeterministicRevert → OperatorDeterministicRevertError
+    - Cause.isTimeoutError → OperatorTimeoutError
+    - else → OperatorTransientRpcError
+```
+
+**Simulación pre-send** (`simulatePreSend`):
+1. Ejecuta `simulateEffect`.
+2. Si revert → captura revert data y eleva a `OperatorSimulationError` (send nunca se ejecuta).
+3. Si éxito → ejecuta `sendEffect(result)`.
+
+**No circuit breaker**: No se aplica CB porque las writes son secuenciales via `NonceQueue`. El CB no protege contra nada adicional cuando solo hay una operación a la vez.
+
+**Gas clamping** (`enforceOperatorGasCaps`):
+1. Aplica `enforceGasCaps()` de `rbf.ts` (cap de 200 gwei).
+2. Asegura que `maxPriorityFeePerGas >= GAS_FLOOR_PRIORITY_FEE` (20 gwei).
+
+**Typed errors**:
+
+| Error | Campos | Cuándo se lanza |
+|-------|--------|-----------------|
+| `OperatorSimulationError` | `method`, `revertData`, `contractAddress` | `simulatePreSend` detecta revert en la simulación |
+| `OperatorTransientRpcError` | `method`, `cause?`, `attempts` | `sendOperatorTransaction` falla con error no retryable después del retry |
+| `OperatorTimeoutError` | `method`, `timeoutMs`, `attempts` | `sendOperatorTransaction` supera el timeout |
+| `OperatorDeterministicRevertError` | `method`, `revertData` | `sendOperatorTransaction` falla con revert determinístico |
+
+**No tiene INV-X** — no se han definido invariantes formales para este SUT. Las propiedades se prueban por tests de integración.
+
+## §8 Cross-cutting concerns
+
+- **Aislamiento entre SUTs**: los 6 SUTs no se comunican entre sí (zero coupling). Ningún property test debe depender del estado de otro.
+- **Composición esperada**:
+  - `withEffectRetry` envuelve llamadas RPC en sagas (ej. `create-duel-saga.ts`).
+  - `effect-circuit-breaker.ts` (saga CB, lowercase) se usa directamente en sagas.
+  - `cb-state-machine.ts` (RPC CB, UPPER-CASE) se usa en `effect-rpc-layer.ts`.
+  - CB del listener se usa en `effect-listener-resilience.ts` (polling tick, no en `resilientResubscribe`).
+  - `effect-operator-resilience.ts` se integra con `NonceQueue.sync()`, `VolumeCap`, `BalanceMonitor`, y `clients.ts`.
+  - `effect-rpc-layer.ts` se usa para envolver `PublicClient` en los callers que necesitan resiliencia RPC.
+- **Log structured (AGENTS.md `worker.md`)**: todo log debe ser `logger.{level}(action, payload)` con `action` como string corto (`mutex:contention`, `circuit:transition`, `effect_retry:attempt_failed`, `rpc:resilience_enabled`, `operator:retry_attempt`, `listener:reconnect`).
 - **`effect-logger.ts`**: `apps/worker/src/infra/effect-logger.ts` — envuelve `logger` en `Effect.sync` lazy. Construir el Effect no invoca logger; ejecutarlo sí.
+- **CB state convention**: hay dos convenios de estado coexistiendo — `effect-circuit-breaker.ts` usa minúsculas (`closed`/`open`/`half-open`) y `cb-state-machine.ts` + `effect-listener-resilience.ts` usan UPPER-CASE (`CLOSED`/`OPEN`/`HALF_OPEN`). No confundir.
 
-## §6 Test architecture
+## §9 Test architecture
 
 - **Framework**: Vitest 4.1 con `pool: 'forks'` (AGENTS.md `worker.md`).
 - **Property library**: `fast-check` 4.7 (`fc.assert(fc.asyncProperty(...))`).
@@ -157,8 +376,13 @@ El jitter usa `random()` en el rango `[0.5, 1.0]` del delay actual — decorrela
   - arbitrary-bootstrap-collision: `addressFromSeed(n+1)` para evitar zero-address.
   - property-test-mock-leak: `(spy as Mock).mockClear()` como PRIMERA línea del property body cuando se assertea sobre `mock.calls.filter()` — el shrink converge a counterexample mínimo y acumula calls entre iteraciones.
 - **`numRuns` por property**: 20-25 (balance entre cobertura y CI time).
+- **Nuevos archivos de test** (post-ADR-0009):
+  - `effect-rpc-layer.test.ts` — integration tests para pipeline de resiliencia RPC (CB + retry + timeout). No son property tests.
+  - `effect-listener-resilience.test.ts` — integration tests para listener resilience. No son property tests.
+  - `effect-operator-resilience.test.ts` — integration tests para operator resilience. No son property tests.
+  - Ninguno de los 3 define INV-X — son tests de integración que verifican comportamiento.
 
-## §7 Distributed lock semantics — PlayerMutex profundo
+## §10 Distributed lock semantics — PlayerMutex profundo
 
 Algoritmo: `SET key token NX PX ttl` (atomic) + Lua `if GET key == token then DEL key end` (atomic compare-and-delete).
 
@@ -170,7 +394,7 @@ Algoritmo: `SET key token NX PX ttl` (atomic) + Lua `if GET key == token then DE
 
 **Compare-and-delete por qué via Lua**: es atómico server-side. Sin Lua, un GET + DEL en dos round-trips puede borrar lock de otro caller que regeneró el lock entre medias.
 
-## §8 State machine semantics — CircuitBreaker (ambos formatos de estado)
+## §11 State machine semantics — CircuitBreaker (ambos formatos de estado)
 
 Dos módulos de circuit breaker coexisten en el worker, cada uno con su convención de estado:
 
@@ -196,7 +420,7 @@ CLOSED ─────────────────► OPEN
 
 **Duplicación intencional**: El comentario de `cb-state-machine.ts` justifica la duplicación: unificarlos forzaría un módulo a llevar campos no usados y comprometería el `Ref.modify` guard en `effect-circuit-breaker.ts` (A13).
 
-## §9 Backoff + jitter semantics — withEffectRetry profundo
+## §12 Backoff + jitter semantics — withEffectRetry profundo
 
 Decorrelated jitter (AWS):
 ```
@@ -214,19 +438,37 @@ delay_n = Duration.exponential(baseDelay).pipe(
 
 **Fiber/join para fake-timers**: `Effect.runFork` + `Fiber.join` aseguran que los timers internos del Schedule estén registrados ANTES de que las tests avancen el tiempo fake.
 
-## §10 Property tests breakdown
+## §13 Property tests breakdown
 
 | File | INV-X cubiertas | it() blocks | Razón del split |
 |------|-----------------|------------:|------------------|
 | `player-mutex.property.test.ts` | INV-MutexNXSemantics, INV-MutexNullOnNonOK, INV-MutexTokenIsolation | 3 | 3 invariantes ortogonales sobre el mismo SUT, cada una con arbitrary distinto |
 | `effect-circuit-breaker.boundary.test.ts` | INV-CircuitClosedThresholdBound, INV-CircuitOpenFailFast, INV-CircuitHalfOpenProbeOutcome | 7 | Transiciones de estado verificadas por it() de integración de boundary (threshold→OPEN, fail-fast, probes HALF_OPEN) |
-| `effect-listener-resilience.test.ts` | (listener resilience — reconnect schedule, timeout wrapper, checkpoint atomicity) | — | No tiene property tests dedicados; las invariantes de listener se cubren por tests de integración |
 
-> **Nota**: No existe `retry.property.test.ts` — las tests de retry están integradas en `effect-rpc-layer.test.ts` (las tests de `wrapWithResilience` verifican retry + CB como pipeline). `effect-listener-resilience.test.ts` existe (tests de integración para listener) pero no tiene property tests formales — el listener no es un SUT de la constitución original (se añadió en F2 de ADR 0009 post-escritura de la constitución).
+> **Nota**: No existe `retry.property.test.ts` — las tests de retry están integradas en `effect-rpc-layer.test.ts` (pipeline de resiliencia RPC), `effect-listener-resilience.test.ts` (schedule de reconexión), y `effect-operator-resilience.test.ts` (schedule de retry operator). Los 3 nuevos SUTs se prueban por integration tests sin invariantes formales (`INV-X`) — la cobertura es behavioral, no property.
 
-Total (SUTs originales): 7 INV-X / 10 it() blocks (3 player-mutex + 7 circuit-breaker) + tests integradas para retry y listener.
+Total: 7 INV-X / 10 it() blocks (3 player-mutex + 7 circuit-breaker) + tests integradas para RPC layer, listener, operator, retry, y listener.
 
-## §11 Traceability
+## §14 Coverage gap — INV-RetryBoundedAttempts
+
+**Estado actual**: `INV-RetryBoundedAttempts` (withEffectRetry) NO tiene test dedicado (`retry.property.test.ts`). Se ha documentado como gap en la constitución original.
+
+**Cobertura indirecta**: Las tests de `effect-rpc-layer.test.ts` verifican retry como parte del pipeline RPC (`wrapWithResilience` → `retryRequest` con `Effect.retry({ while: isRetryableError, schedule })`). Las tests de `effect-operator-resilience.test.ts` verifican retry del operator. Pero ninguna valida formalmente la cota de `K+1` ejecuciones.
+
+**Recomendación**: Si se desea cerrar este gap, se requiere un property test dedicado que verifique que `withEffectRetry` ejecuta exactamente `K+1` veces antes de propagar `RetryExhaustedError`.
+
+## §15 Coverage gap — listener/operator INV-X
+
+**Estado actual**: `effect-listener-resilience.ts` y `effect-operator-resilience.ts` no tienen `INV-X` definidos. Se prueban por integration tests (behavioral).
+
+**Recomendación**: No se han definido porque la complejidad de estos SUTs es de pipeline (retry + CB + timeout) más que de invariantes matemáticas — pero si se requieren, se podrían definir:
+
+- `INV-ListenerCheckpointMonotonic` — `advanceCheckpointAtomic` siempre avanza o mantiene el checkpoint.
+- `INV-ListenerDedupIdempotent` — `deduplicateEvent` siempre retorna `false` para un evento ya visto.
+- `INV-OperatorGasCapped` — `enforceOperatorGasCaps` siempre retorna params dentro del rango [GAS_FLOOR_PRIORITY_FEE, GAS_FEE_CAP].
+- `INV-OperatorDeterministicRevertCatch` — `sendOperatorTransaction` clasifica correctamente un revert determinístico como `OperatorDeterministicRevertError`.
+
+## §16 Traceability
 
 ### A. Tests por SUT
 
@@ -237,6 +479,7 @@ Total (SUTs originales): 7 INV-X / 10 it() blocks (3 player-mutex + 7 circuit-br
 | RPC Layer (CB + Retry + Timeout) | `apps/worker/src/infra/effect-rpc-layer.test.ts` | Integration tests |
 | Logger (Effect) | `apps/worker/src/infra/effect-logger.test.ts` | Unit tests |
 | Listener Resilience | `apps/worker/src/events/effect-listener-resilience.test.ts` | Integration tests |
+| Operator Resilience | `apps/worker/src/operator/effect-operator-resilience.test.ts` | Integration tests |
 
 ### B. Q1-Q9 senior questions → tests
 
@@ -248,11 +491,11 @@ Total (SUTs originales): 7 INV-X / 10 it() blocks (3 player-mutex + 7 circuit-br
 | Q4 | ¿El breaker se abre exactamente al threshold, sin off-by-one? | INV-CircuitClosedThresholdBound |
 | Q5 | ¿En OPEN, alguna call invoca el dependency caído? | INV-CircuitOpenFailFast |
 | Q6 | ¿Una probe HALF_OPEN incierta deja el breaker oscilando? | INV-CircuitHalfOpenProbeOutcome (split success/failure) |
-| Q7 | ¿Un fault permanente loop infinito del retry? | INV-RetryBoundedAttempts |
+| Q7 | ¿Un fault permanente loop infinito del retry? | INV-RetryBoundedAttempts (con retry.property.test.ts pendiente — gap documentado en §14) |
 | Q8 | ¿shouldRetry false pero retry sigue? | cubierto por `resilient-rpc.test.ts` (revert → throws immediately) |
 | Q9 | ¿Fiber interrupt vs sleep activo? | cubierto por `materialize-duel-from-receipt.effect-retry.test.ts` (fork/join de withEffectRetry) |
 
-## §12 Mock leak counterexample pin (anti-pattern formalizado P3.3)
+## §17 Mock leak counterexample pin (anti-pattern formalizado P3.3)
 
 Aplicable a property tests que asserten sobre `logger.{warn,error,info}.mock.calls.filter(...)`:
 
@@ -273,11 +516,11 @@ await fc.assert(
 
 **Razón**: el shrink de `fast-check` converge a counterexample mínimo (e.g., `' '`) iterativamente. Sin `mockClear`, `logger.warn.mock.calls` acumula entre iteraciones del shrink AND entre `numRuns`, masking regressions where a single run logs zero events.
 
-## §13 Decision log
+## §18 Decision log
 
 1. **Sub-pattern REWRITE-espejo (no ENRICH)** — no hay constitución previa para `worker/infra`. ENRICH (#1014) NO aplica.
-2. **3 SUTs en una constitución** — las invariantes son ortogonales pero el dominio es coherente (resiliencia transversal). Doc separado por clase generaría drift.
-3. **7 INV-X distribución 3-3-1** — PlayerMutex y CircuitBreaker tienen surface APIs más ricas; Retry tiene una invariante profunda.
+2. **6 SUTs en una constitución** — las invariantes son ortogonales pero el dominio es coherente (resiliencia transversal). Doc separado por clase generaría drift.
+3. **7 INV-X distribución 3-3-1** — PlayerMutex y CircuitBreaker tienen surface APIs más ricas; Retry tiene una invariante profunda. Los 3 nuevos SUTs (RPC layer, listener, operator) no tienen INV-X definidos — se prueban por integration tests behavioral.
 4. **No invariante sobre jitter aleatorio** — el output es no-determinista por diseño. Cota observable está cubierta por la cota de attempts.
 5. **CircuitBreaker no-test concurrency** — el breaker no es thread-safe en JS (single-threaded event loop), pero el test de halfOpenMax con pending Promise ya cubre el caso example. Property no aporta aquí.
 6. **PlayerMutex sin Redis real en property** — mockear el SUT con un Map<key, token> sería re-implementar Redis. Las invariantes observables son sobre el contrato del cliente Redis (args + branches sobre respuestas), no sobre semantics internas de Redis.
@@ -288,8 +531,9 @@ await fc.assert(
 11. **Force-mixed arbitraries no necesario aquí** (a diferencia de heartbeat en P3.3) — los SUTs no tienen filtros que requieran cardinalidad ≥1 en cada categoría.
 12. **Audit trail de fixes** — cualquier fix posterior al merge debe documentarse en Engram con `topic_key: bugfix/infra-{sut}-{descripcion}`.
 13. **Migración Effect-TS completada (ADR 0009 F1-F4)** — `circuit-breaker.ts` y `retry.ts` (bridge files) fueron eliminados. Los CBs se unificaron en `effect-circuit-breaker.ts` (saga, lowercase states) y `cb-state-machine.ts` (RPC, UPPER-CASE states). El listener resilience (F2) se añadió en `effect-listener-resilience.ts`. El operator resilience (F3) se añadió en `effect-operator-resilience.ts`. Ver ADR 0009 sección "F2-F5 Roadmap" → F1-F4 completados.
+14. **Rework post-ADR-0009 (2026-09-19)** — La constitución se reescribió para cubrir los 3 nuevos SUTs: `effect-rpc-layer.ts` (CB+retry+timeout inline, §5), `effect-listener-resilience.ts` (reconexión+checkpoint+dedup, §6), y `effect-operator-resilience.ts` (gas clamping+simulación+retry operator, §7). Se documentaron los gaps de coverage: INV-RetryBoundedAttempts sin test dedicado (§14), listener/operator sin INV-X (§15). Se agregaron los nuevos typed errors y funciones al glossary (§17).
 
-## §14 Glossary
+## §19 Glossary
 
 - **SUT**: System Under Test — el código que el property test verifica.
 - **INV-X**: Invariante numerada (X = ID estable) — propiedad universal del SUT.
@@ -318,3 +562,17 @@ await fc.assert(
 - **Token isolation**: Propiedad de que el token usado en `release` es el mismo generado en `acquire` — sin esto, compare-and-delete falla.
 - **Mock leak**: Anti-pattern donde `mock.calls` acumula entre iteraciones de shrink/numRuns; `mockClear()` como primera línea del property body lo previene.
 - **WeakMap**: Patrón de state management para CBs (RPC layer, listener) — state por-key sin memory leaks (GC automático cuando el key se libera).
+- **OperatorSimulationError (`Data.TaggedError('OperatorSimulationError')`) lanzado por `effect-operator-resilience.ts` cuando `simulatePreSend` detecta revert en la simulación. Campos: `method`, `revertData`, `contractAddress`.
+- **OperatorTransientRpcError**: Typed error (`Data.TaggedError('OperatorTransientRpcError')`) lanzado por `effect-operator-resilience.ts` cuando el send falla con error transitorio después del retry agotado. Campos: `method`, `cause?`, `attempts`.
+- **OperatorTimeoutError**: Typed error (`Data.TaggedError('OperatorTimeoutError')`) lanzado por `effect-operator-resilience.ts` cuando el send supera el timeout. Campos: `method`, `timeoutMs`, `attempts`.
+- **OperatorDeterministicRevertError**: Typed error (`Data.TaggedError('OperatorDeterministicRevertError')`) lanzado por `effect-operator-resilience.ts` cuando el send falla con revert determinístico. Campos: `method`, `revertData`.
+- **NonceQueue**: Cola secuencial de writes para el operator wallet — garantiza que solo una tx se envíe a la vez, eliminando la necesidad de un CB para el operator.
+- **GasParams**: Interfaz que define params de gas (maxFeePerGas, maxPriorityFeePerGas, etc.) para transacciones del operator. Clampada por `enforceOperatorGasCaps()`.
+- **GAS_FLOOR_PRIORITY_FEE**: 20 gwei — precio mínimo de prioridad para txs del operator.
+- **GAS_FEE_CAP**: 200 gwei — precio máximo de gas para txs del operator.
+- **FALLBACK_REVERT_DATA**: `0x08c379a0` — Error(string) selector, fallback cuando `extractRevertData` no encuentra data en la cadena de errores viem.
+- **isDeterministicRevert**: Función de `effect-operator-resilience.ts` — clasifica errores como determinísticos (revert, insufficient funds, ContractFunctionExecutionError).
+- **isTransientOperatorError**: Función de `effect-operator-resilience.ts` — clasifica errores como transitorios (ECONNRESET, rate limit, nonce too low, etc.) pero NO reverts determinísticos.
+- **extractRevertData**: Función de `effect-operator-resilience.ts` — extrae revert data de la cadena de errores viem (hasta 5 niveles de causa, fallback `0x08c379a0`).
+- **sendOperatorTransaction**: Función principal de send del operator — envuelve sendEffect con retry transitorio y clasifica errores en typed errors.
+- **simulatePreSend**: Función de pre-send — ejecuta simulación, si revert eleva a OperatorSimulationError (send nunca se ejecuta), si éxito ejecuta send.

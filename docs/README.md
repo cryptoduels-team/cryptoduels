@@ -111,13 +111,8 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 
 ## Stale / a vigilar
 
-- constitutions/INFRA-CONSTITUTION.md: las rutas de SUTs se corrigieron
-  a la migración Effect-TS (`effect-circuit-breaker.ts`, `effect-retry.ts`), pero
-  el documento requiere un rework mayor para describir las APIs/INV-X actuales —
-  deuda registrada en Engram (tech-debt/docs/infra-constitution-effect-rework).
-- Constituciones marcadas "(partial)": verificadas contra código el 2026-09-16
-  con caveats — el detalle exacto de lo verificado y lo pendiente vive en la
-  línea `Currency:` de cada documento.
+- constitutions/INFRA-CONSTITUTION.md: rework completado 2026-09-19 — la constitución ahora cubre RPC layer (`effect-rpc-layer.ts`), listener resilience (`effect-listener-resilience.ts`), y operator resilience (`effect-operator-resilience.ts`). El único gap restante son los tests dedicados ausentes: INV-RetryBoundedAttempts no tiene test propio (documentado en §14), y listener/operator no tienen INV-X definidos (documentado en §15).
+- Constituciones marcadas "(partial)": verificadas contra código el 2026-09-16 con caveats — el detalle exacto de lo verificado y lo pendiente vive en la línea `Currency:` de cada documento.
 - product/COMPETITORS.md: snapshot de mercado 2026-03 — llevan la
   advertencia en el propio documento; re-verificar antes de decidir con ellos.
 
