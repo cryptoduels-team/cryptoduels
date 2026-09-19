@@ -97,8 +97,8 @@ rules:
   - id: foundry-fuzz-testing/foundryup-pin
     type: pattern
     target: ".github/workflows/**/*.yml"
-    expect: foundry-v1.8.1
-    description: "CI must pin foundryup --version foundry-v1.8.1 for immutable release determinism (v1.8.0+)"
+    expect: v1.8.3
+    description: "CI must pin foundryup to the immutable release tag v1.8.3 (release tags are v1.8.3-style; 'foundry-v1.8.1' does not exist upstream)"
     severity: warn
 
   - id: foundry-fuzz-testing/assume-no-revert

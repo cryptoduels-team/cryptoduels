@@ -50,6 +50,7 @@ rules:
     target: "apps/worker/src/ws/**/*.ts"
     expect: safeParse
     description: Message validation MUST use Zod safeParse — never .parse() which throws in the message handler
+    severity: warn
   - id: message-protocol-design/protocol-version-bump
     type: pattern
     target: "packages/shared/src/schemas/ws-messages.ts"
