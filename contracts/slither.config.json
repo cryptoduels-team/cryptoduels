@@ -1,0 +1,12 @@
+{
+  "filter_paths": [
+    "node_modules",
+    "out-foundry",
+    "lib"
+  ],
+  "exclude_dependencies": true,
+  "detectors_to_exclude": [
+    "solc-version",
+    "naming-convention"
+  ]
+}

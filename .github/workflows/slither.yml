@@ -1,0 +1,69 @@
+# Slither static analysis CI gate for CryptoDuels Solidity contracts.
+#
+# WHY this workflow exists:
+#   Security NOT_IMPL item 13 — Slither pre-commit gate. Primary static analysis
+#   engine for the contract stack (reentrancy, taint, proxy upgradeability).
+#   Runs with --exclude-dependencies to filter OpenZeppelin false positives,
+#   compiles contracts, checks upgradeability, exports SARIF for
+#   GitHub Code Scanning, and blocks merges on HIGH severity findings.
+#
+# Trigger: pull_request and push to main, only when contracts/ change.
+
+name: Slither
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'contracts/**'
+      - '.github/workflows/slither.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'contracts/**'
+      - '.github/workflows/slither.yml'
+
+concurrency:
+  group: slither-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  slither:
+    name: Slither (0.11.6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Run Slither
+        uses: crytic/slither-action@v0.4.2
+        with:
+          target: contracts/
+          slither-version: "0.11.6"
+          compile: true
+          fail-on: high
+          fail-on-revert: false
+          sarif: slither.sarif
+          slither-args: --exclude-dependencies
+
+      - name: Run Slither upgradeability check
+        run: |
+          cd contracts
+          npx hardhat compile
+          npx slither-check-upgradeability . CryptoDuelsVault
+
+      - name: Upload SARIF
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: contracts/slither.sarif
