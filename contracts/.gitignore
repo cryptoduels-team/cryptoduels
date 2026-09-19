@@ -6,3 +6,9 @@ foundry/corpus/*
 # hardhat-deploy / rocketh deployment artifacts — must be committed for upgrades
 # and Sourcify re-verification. See: deploy-ronin skill.
 !deployments
+
+# TypeScript compilation artifacts — never commit builds
+*.js
+*.js.map
+*.d.ts
+*.d.ts.map
