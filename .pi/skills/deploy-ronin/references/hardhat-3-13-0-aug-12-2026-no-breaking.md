@@ -178,8 +178,8 @@ Antes de mainnet, simular en Saigon:
 | `solidity-ronin/references/uups-hardhat-deploy.md` | hardhat-deploy UUPS pattern, upgrade scripts | Deploy and upgrade scripts |
 | `solidity-testing/SKILL.md` | Pre-deploy tests, coverage, gas reporting | Before any deploy |
 | `defi-security/SKILL.md` | Slither, audit checklist, security review | Before mainnet deploy |
-| `docs/RONIN.md` | Addresses, RPCs, ecosystem info | General reference |
-| `docs/ECONOMY.md` | Tier amounts, fee BPS, distribution | Configuring tiers |
+| `docs/product/RONIN.md` | Addresses, RPCs, ecosystem info | General reference |
+| `docs/product/ECONOMY.md` | Tier amounts, fee BPS, distribution | Configuring tiers |
 
 ## Deployment Log
 

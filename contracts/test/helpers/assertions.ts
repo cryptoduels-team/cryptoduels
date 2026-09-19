@@ -8,7 +8,7 @@ type Fixture = Awaited<ReturnType<typeof deployFixture>>;
  *
  *   sum(balances[]) + totalEscrow + sum(accumulatedFees[]) == USDC.balanceOf(vault)
  *
- * Es la propiedad `INV-Accounting` formalizada en `docs/VAULT-CONSTITUTION.md` §1.
+ * Es la propiedad `INV-Accounting` formalizada en `docs/constitutions/VAULT-CONSTITUTION.md` §1.
  * Si alguna vez se viola, los fondos se crean o se destruyen — ambos son
  * fallos catastróficos del custodio.
  *

@@ -444,8 +444,8 @@ On reconnect, server re-sends any pending ACK messages for the player's address.
 | `api-patterns` skill | Message types and formats (join_queue, duel_matched, etc.) | Defining handlers |
 | `state-machine-patterns` skill | Worker mirror, side effects, notifyPlayers integration | Integrating state with WS |
 | `idempotency-patterns` skill | VRF callback handler, nonce queue, mutex | Processing on-chain events |
-| `docs/SPEC.md` section 6 | Backend worker spec, in-memory queues, SIWE | General reference |
-| `docs/ARCHITECTURE.md` | Trust model, crash recovery, security rules | General reference |
+| `docs/product/SPEC.md` section 6 | Backend worker spec, in-memory queues, SIWE | General reference |
+| `docs/product/ARCHITECTURE.md` | Trust model, crash recovery, security rules | General reference |
 
 ## Security Hardening (Injection + Timing)
 

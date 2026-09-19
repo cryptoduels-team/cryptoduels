@@ -1,4 +1,4 @@
-/** Property-based invariants for EventProcessor — §1 of `docs/PROCESSOR-CONSTITUTION.md`. fast-check 4.7. 7 INV-X / 8 it(). */
+/** Property-based invariants for EventProcessor — §1 of `docs/constitutions/PROCESSOR-CONSTITUTION.md`. fast-check 4.7. 7 INV-X / 8 it(). */
 
 import fc from 'fast-check';
 import type { AbiEvent, AbiParameter, Log } from 'viem';

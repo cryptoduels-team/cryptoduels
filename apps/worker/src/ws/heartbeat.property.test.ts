@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for Heartbeat — §1 of `docs/WS-SERVER-CONSTITUTION.md`.
+ * Property-based invariants for Heartbeat — §1 of `docs/constitutions/WS-SERVER-CONSTITUTION.md`.
  * fast-check 4.7. 1 INV-X / 1 it() block (the dual-branch invariant is asserted in
  * one body because both branches are observed per tick and the SUT path is exercised
  * positionally, not exclusively — see sanity assertion below).

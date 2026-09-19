@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for `UrlParamValidators` — §4.3 of `docs/AUTH-LOBBY-SHARED-CONSTITUTION.md`.
+ * Property-based invariants for `UrlParamValidators` — §4.3 of `docs/constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md`.
  * fast-check 4.7. 3 INV-X / 3 it() blocks.
  *
  * Tests `validateGameId`, `validateTierId`, and `validateDuelId` — the
@@ -116,7 +116,7 @@ describe('UrlParamValidators · property-based invariants', () => {
   //   - the integer n iff 1 ≤ n ≤ 6
   //   - null otherwise
   //
-  // Why it matters: tiers are 1-indexed and bounded by docs/ECONOMY.md.
+  // Why it matters: tiers are 1-indexed and bounded by docs/product/ECONOMY.md.
   // A regression that swapped to `id < MIN || id > MAX` (instead of
   // `< MIN_TIER_ID || > MAX_TIER_ID` against the canonical constants)
   // would silently let tier=0 or tier=7 through, breaking the assumption

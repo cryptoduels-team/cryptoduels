@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for `useCountdown` — §6 of `docs/MATCHMAKING-WS-CONSTITUTION.md`.
+ * Property-based invariants for `useCountdown` — §6 of `docs/constitutions/MATCHMAKING-WS-CONSTITUTION.md`.
  * fast-check 4.7. 3 INV-X / 3 it() blocks.
  *
  * Adds quantitative guarantees on top of the 5 example tests in

@@ -206,7 +206,7 @@ Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, N
 | `contract-invariant-testing` | 4/4 invariantes Vault verificadas | Foundry + Medusa passing reports |
 | `solidity-testing` | ≥ 95% lines, ≥ 90% branches | `forge coverage --report summary` |
 | `defi-security` | OWASP SC 2026 1-10 verificados | `references/manual-review-checklist.md` checked |
-| `blockchain-game-security` | Full-stack threat model documentado | `docs/SECURITY.md` updated |
+| `blockchain-game-security` | Full-stack threat model documentado | `docs/product/SECURITY.md` updated |
 | `siwe-authentication` | Replay protection + nonce queue verified | Vitest passing + integration test |
 | `operator-wallet-management` | Volume caps + balance monitoring | Redis counter + Sentry alert configurada |
 | `gnosis-safe-multisig` | Owner Vault = Safe address | `vault.owner() == SAFE_ADDR` test |
@@ -249,7 +249,7 @@ Documentar activos, actores, superficie de ataque antes de tocar herramientas.
 - [ ] Actores enumerados con sus privilegios
 - [ ] STRIDE analysis por componente
 - [ ] **ASTRIDE** si hay AI agents: agrega categoría "A" — AI Agent-Specific Attacks (nueva en 2026)
-- [ ] Threat model documentado en `docs/SECURITY.md`
+- [ ] Threat model documentado en `docs/product/SECURITY.md`
 
 ### Fase 2: Análisis estático automatizado (~1h)
 
@@ -421,7 +421,7 @@ Lanzar post-MVP, antes de mainnet idealmente.
 | Pre-commit review | GGA hooks (design + convention) | Configurado |
 | Supply chain | Socket.dev | Integrado via GitHub — Suno/Shai-Hulud worm (jul 2026), jscrambler compromised (jul 2026), Fake Corepack infostealer (Jul 24), GitHub Actions → cPanel abuse (Jul 22), npm v12 install scripts OFF by default, SLSA v1.2 Build+Source Track (approved), Mini Shai-Hulud Wave 4 (provenance robada → behavioral analysis mandatory), slopsquatting de LLMs (53 targets), AI Agent phishing social engineering (UK Cyber Test), PolinRider N.K.-linked campaign (npm/PyPI) — Socket Certified Patches (Jul 27), Socket MCP (7 tools) ([socket.dev/blog/npm-12](https://socket.dev/blog/npm-12), [socket.dev/blog/suno-breach-shai-hulud-worm](https://socket.dev/blog/suno-breach-shai-hulud-worm), [socket.dev/blog/slopsquatting-targets-across-frontier-llms](https://socket.dev/blog/slopsquatting-targets-across-frontier-llms), [socket.dev/blog/ai-agent-open-source-malware](https://socket.dev/blog/ai-agent-open-source-malware), [socket.dev/blog/polinrider-north-korea-linked-supply-chain-campaign-expands](https://socket.dev/blog/polinrider-north-korea-linked-supply-chain-campaign-expands)) |
 | Security IaC | Semgrep .tofu | v1.171.0 — soporte OpenTofu para infraestructura como código |
-| Security docs | docs/SECURITY.md con invariantes y edge cases | Escrito |
+| Security docs | docs/product/SECURITY.md con invariantes y edge cases | Escrito |
 | Guard rules | 47 dangerous command patterns | Configurado |
 | Fuzz testing skill | Foundry fuzz skill documentado | Disponible |
 | Solidity conventions | UUPS, CEI, custom errors, SafeERC20, events, OZ v5.7.0 (`BlockHeader`, `SimulateCall`, RateLimiter, Create3, ERC1967Clones, Paymaster, EIP712 ShortString) | Documentados |

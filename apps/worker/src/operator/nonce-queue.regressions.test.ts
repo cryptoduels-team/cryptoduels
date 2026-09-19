@@ -4,7 +4,7 @@
  * Companion to `nonce-queue.property.test.ts` (which holds the 7 INV-X
  * property invariants). This file freezes contracts that don't fit the
  * invariant frame: spec-locking pins for past production bugs and edge-case
- * defenses called out by `docs/NONCE-QUEUE-CONSTITUTION.md` §6 Q9 and §11.B.
+ * defenses called out by `docs/constitutions/NONCE-QUEUE-CONSTITUTION.md` §6 Q9 and §11.B.
  *
  * REGRESSION #597 — `currentNonce++` POST-await. Past bug: chess event
  *                   replay on startup advanced the counter without

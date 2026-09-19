@@ -10,8 +10,8 @@ Migrating the suite to Foundry would force a parallel deploy stack we do not
 need. We therefore run invariants **in TypeScript using `fast-check`** against
 a contract deployed on the Hardhat Network. Each invariant lives in its own
 `*.test.ts` or `*.property.test.ts` file and is part of the constitution
-trace matrix (see `docs/VAULT-CONSTITUTION.md` §12 and
-`docs/RESOLVER-CONSTITUTION.md` §12 for the rationale).
+trace matrix (see `docs/constitutions/VAULT-CONSTITUTION.md` §12 and
+`docs/constitutions/RESOLVER-CONSTITUTION.md` §12 for the rationale).
 
 ## Tests (implemented)
 
@@ -25,7 +25,7 @@ trace matrix (see `docs/VAULT-CONSTITUTION.md` §12 and
 
 A storage-layout sentinel (`storage-layout.sentinel.test.ts`) lives next to
 `pnpm storage:check` and locks the slot layout — see
-`docs/VAULT-CONSTITUTION.md` §11.
+`docs/constitutions/VAULT-CONSTITUTION.md` §11.
 
 ## Mutation testing — deferred
 

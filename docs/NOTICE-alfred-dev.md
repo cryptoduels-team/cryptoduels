@@ -1,8 +1,8 @@
-# NOTICE — alfred-dev derived files
+# AVISO — archivos derivados de alfred-dev
 
-Portions of this repository's hooks, documentation templates, and skills are
-derived from [alfred-dev](https://github.com/686f6c61/alfred-dev) v0.7.0,
-Copyright (c) 686f6c61, distributed under the MIT License below.
+Porciones de este repositorio de hooks, plantillas de documentación y skills están
+derivative de [alfred-dev](https://github.com/686f6c61/alfred-dev) v0.7.0,
+Copyright (c) 686f6c61, distribuido bajo la MIT License que se indica a continuación.
 
 ## MIT License
 
@@ -28,14 +28,14 @@ SOFTWARE.
 
 ## Source
 
-- Upstream project: alfred-dev v0.7.0
-- Upstream repository: https://github.com/686f6c61/alfred-dev
-- Upstream copyright: Copyright (c) 686f6c61
+- Proyecto upstream: alfred-dev v0.7.0
+- Repositorio upstream: https://github.com/686f6c61/alfred-dev
+- Copyright upstream: Copyright (c) 686f6c61
 
-## Derived files
+## Archivos derivados
 
-| Derived file | Upstream origin |
-|---|---|
+| Archivo derivado | Origen upstream |
+|------------------|-----------------|
 | `.opencode/plugins/hooks-bridge/hooks/secrets-guard.ts` | `core/secrets.py` |
 | `docs/templates/adr.md` | `templates/adr.md` |
 | `docs/templates/test-plan.md` | `templates/test-plan.md` |

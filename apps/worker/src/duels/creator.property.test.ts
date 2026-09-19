@@ -1,6 +1,6 @@
 /**
  * Property-based invariant tests for `DuelCreator` — executable §1.1-§1.3
- * of `docs/DUELS-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
+ * of `docs/constitutions/DUELS-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
  *
  * Properties covered (creator-level):
  *   INV-NonceQueueSerialization     — every on-chain tx method enqueues ≥1 before write

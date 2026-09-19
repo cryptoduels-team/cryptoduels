@@ -1,6 +1,6 @@
 /**
  * Property-based invariant tests for `normalizeAddress` — executable §1.6-1.7
- * of `docs/SCHEMAS-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
+ * of `docs/constitutions/SCHEMAS-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
  *
  * Properties covered:
  *   INV-IdempotenceLowercase — f(f(x)) === f(x). Lowercase is a fixed point.

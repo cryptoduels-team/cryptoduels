@@ -427,7 +427,7 @@ JSON.stringify({ amount: 10n }, replacer)  // '{"amount":"10"}'
 |---------|-------------|-------------|
 | `references/rounding-strategies.md` | Comparativa de modos de redondeo con ejemplos numericos | Decidir estrategia de redondeo para fees |
 | `references/display-formatting.md` | Intl.* completo: RelativeTimeFormat, DateTimeFormat, percent, anti-patrones | Formateo avanzado mas alla de `formatUSDC` |
-| `docs/ECONOMY.md` | Tiers, fees, distribucion completa | Implementar economia del juego |
+| `docs/product/ECONOMY.md` | Tiers, fees, distribucion completa | Implementar economia del juego |
 
 ## CryptoDuels Cross-References
 

@@ -262,7 +262,7 @@ OpenZeppelin v5.6.0+ anhadio `SafeERC20.tryGetDecimals()` para obtener decimals 
 | Full handler + invariant test code | `references/invariant-examples.md` |
 | Medusa config + Halmos stateful patterns | `references/medusa-halmos.md` |
 | Hardhat test patterns | `.pi/skills/solidity-testing` |
-| Security invariant definitions | `docs/SECURITY.md` |
+| Security invariant definitions | `docs/product/SECURITY.md` |
 | Ronin VRF interface | `.pi/skills/solidity-ronin` |
 | DeFi security audit checklist | `.pi/skills/defi-security` |
 | Foundry official invariant docs | https://getfoundry.sh/forge/advanced-testing/invariant-testing/ |

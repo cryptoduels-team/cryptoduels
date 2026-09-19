@@ -253,7 +253,7 @@ Post-MVP, antes de mainnet launch. Idealmente 2-4 semanas antes de abrir a públ
 - Social engineering
 - Physical security
 - DDoS (solo si causa pérdida de fondos)
-- Issues ya documentados en `docs/SECURITY.md`
+- Issues ya documentados en `docs/product/SECURITY.md`
 
 ### Tabla de rewards
 
@@ -332,7 +332,7 @@ PASO 6: REMEDIAR (variable)
 
 PASO 7: POST-MORTEM (< 24 horas post-fix)
   - Documentar: timeline, root cause, impacto, fix
-  - Actualizar threat model (docs/SECURITY.md)
+  - Actualizar threat model (docs/product/SECURITY.md)
   - Agregar test que hubiera detectado el issue
   - Comunicar post-mortem público (si afectó usuarios)
   - engram save en engram con topic_key: bugfix/incident-{date}

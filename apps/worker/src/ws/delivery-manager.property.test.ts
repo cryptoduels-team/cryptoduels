@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for DeliveryManager — §1 of `docs/WS-SERVER-CONSTITUTION.md`.
+ * Property-based invariants for DeliveryManager — §1 of `docs/constitutions/WS-SERVER-CONSTITUTION.md`.
  * fast-check 4.7. 3 INV-X / 3 it() blocks.
  */
 

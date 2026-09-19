@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for PlayerMutex — §1 of `docs/INFRA-CONSTITUTION.md`.
+ * Property-based invariants for PlayerMutex — §1 of `docs/constitutions/INFRA-CONSTITUTION.md`.
  * fast-check 4.7. 3 INV-X / 3 it() blocks.
  */
 

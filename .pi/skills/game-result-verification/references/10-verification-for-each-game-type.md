@@ -141,8 +141,8 @@ on-chain link, "trust us" with no proof.
 
 | Reference | When to read |
 |-----------|-------------|
-| `docs/GAMES.md` | Exact seed formulas per game type |
-| `docs/SECURITY.md` §Trust Model | Backend trust boundaries |
+| `docs/product/GAMES.md` | Exact seed formulas per game type |
+| `docs/product/SECURITY.md` §Trust Model | Backend trust boundaries |
 | `apps/web/src/duels/hooks/useDuelResultVerification.ts` | Current hook implementation |
 | `apps/web/src/duels/lib/duel-log-verifier.ts` | Pure log-verification contract (skip reasons, case-insensitive cross-validation) |
 | `apps/web/src/duels/ui/DuelResultVerifier.tsx` | Production verifier UI (renders `finalized`; formats prize via `PrizeDisplay`) |

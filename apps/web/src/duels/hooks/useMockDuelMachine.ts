@@ -248,7 +248,7 @@ export function useMockDuelMachine({
 
     // @security PRODUCTION: setChoice() on-chain MUST be called BEFORE VRF request.
     // The order is: player chooses → setChoice(duelId, choice) tx → VRF request tx.
-    // Reversing this order allows choosing after seeing the seed. See docs/GAMES.md §v2.
+    // Reversing this order allows choosing after seeing the seed. See docs/product/GAMES.md §v2.
     scheduleResolve(gen, buildMockChoices(playerAddress, MOCK_OPPONENT_ADDRESS, choice));
   }
 

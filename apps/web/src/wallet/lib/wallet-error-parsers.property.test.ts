@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for WalletErrorParsers — §1 of `docs/WALLET-CONSTITUTION.md`.
+ * Property-based invariants for WalletErrorParsers — §1 of `docs/constitutions/WALLET-CONSTITUTION.md`.
  * fast-check 4.7. 2 INV-X / 2 it() blocks.
  *
  * Los 2 parsers (`parseWriteError`, `parseWithdrawError`) mapean errores de viem/wagmi

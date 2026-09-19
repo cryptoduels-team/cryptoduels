@@ -1,6 +1,6 @@
 /**
  * Property-based invariant tests — operationalizes
- * docs/MATCHMAKING-CONSTITUTION.md §1 properties #1, #2, #3.
+ * docs/constitutions/MATCHMAKING-CONSTITUTION.md §1 properties #1, #2, #3.
  *
  * INV-1 — Justicia FIFO: matched pair == oldest two in queue, in insertion order.
  *           Mutation kill: replace `queue.shift()` with `queue.pop()` in tryMatch.

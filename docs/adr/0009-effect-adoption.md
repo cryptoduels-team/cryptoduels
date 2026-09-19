@@ -4,7 +4,7 @@
 
 Accepted with constraints
 
-**Estado 2026-09-17**: F1-F4 completados — bridge files (`circuit-breaker.ts`, `retry.ts`) eliminados. El saga CB se unificó en `effect-circuit-breaker.ts` (minúsculas, con probeCount) y el RPC CB se mantiene en `cb-state-machine.ts` (UPPER-CASE, sin probeCount). F2 (listener resilience → `effect-listener-resilience.ts`) y F3 (operator resilience → `effect-operator-resilience.ts`) implementados. F4 migración de bridges completada. F5 (structured logging) se logra via `effect-logger.ts` (`Effect.sync` lazy). Ver `docs/INFRA-CONSTITUTION.md` para el estado actual.
+**Estado 2026-09-17**: F1-F4 completados — bridge files (`circuit-breaker.ts`, `retry.ts`) eliminados. El saga CB se unificó en `effect-circuit-breaker.ts` (minúsculas, con probeCount) y el RPC CB se mantiene en `cb-state-machine.ts` (UPPER-CASE, sin probeCount). F2 (listener resilience → `effect-listener-resilience.ts`) y F3 (operator resilience → `effect-operator-resilience.ts`) implementados. F4 migración de bridges completada. F5 (structured logging) se logra via `effect-logger.ts` (`Effect.sync` lazy). Ver `docs/constitutions/INFRA-CONSTITUTION.md` para el estado actual.
 
 ## Context
 

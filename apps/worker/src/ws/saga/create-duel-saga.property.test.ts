@@ -1,6 +1,6 @@
 /**
  * Property-based invariant tests for `createDuelSaga` — executable §1.1-§1.4
- * of `docs/WS-SAGA-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
+ * of `docs/constitutions/WS-SAGA-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
  *
  * Companion to `create-duel-saga.resilience.property.test.ts` (§1.5-§1.7),
  * `create-duel-saga.test.ts` (S.1-S.8 + MK-1..MK-8 example-based + mutation

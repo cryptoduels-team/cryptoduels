@@ -146,7 +146,7 @@ De los dos skill games (Chess, Pong), el ajedrez es donde la asistencia de motor
 - Grace period para desconexiones — reconexión cancela forfeit (`INV-OrphanGraceCancelOnReconnect`)
 - Ambos desconectados = DRAW (`INV-OrphanBothDisconnectedDraw`). Fondos NUNCA confiscados
 
-Ver [CHESS-CONSTITUTION.md](./CHESS-CONSTITUTION.md) para las 7 invariantes formales.
+Ver [CHESS-CONSTITUTION.md](../constitutions/CHESS-CONSTITUTION.md) para las 7 invariantes formales.
 
 ---
 
@@ -160,7 +160,7 @@ Frontera de transporte — validar origen, rate-limit, gestionar sesiones.
 - **Sessions**: 1 por address (replace con `4002`) + heartbeat 30s. Auth token NUNCA en query string
 - **Validation**: schemas Zod en boundaries. Mensajes críticos at-least-once con ACK. Backpressure >64KB → skip
 
-Ver [WS-SERVER-CONSTITUTION.md](./WS-SERVER-CONSTITUTION.md) para las 7 propiedades del transport layer.
+Ver [WS-SERVER-CONSTITUTION.md](../constitutions/WS-SERVER-CONSTITUTION.md) para las 7 propiedades del transport layer.
 
 ---
 
@@ -175,7 +175,7 @@ La operator wallet puede crear duelos on-chain — vector de mayor impacto despu
 
 Si se compromete: duelos falsos (inflando fees) pero **NO** robo de fondos (on-chain verificado). Mitigación: rotación inmediata.
 
-Ver [GGA-rules.md](../GGA-rules.md) §Seguridad para volume caps y key rotation.
+Ver [GGA-rules.md](../../GGA-rules.md) §Seguridad para volume caps y key rotation.
 
 ---
 

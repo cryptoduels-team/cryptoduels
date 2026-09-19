@@ -123,7 +123,7 @@ Do NOT migrate mid-MVP — upgrade pipelines are critical-path infrastructure, a
 7. Run full test suite: `pnpm --filter contracts test`
 8. Deploy fresh stack to Saigon (separate proxy address), run upgrade test
 9. Verify storage layout via `hardhat-storage-layout-changes` (Section 7.1 of SKILL.md)
-10. Document the migration in `docs/PHASES.md` with the cutover date and any gotchas
+10. Document the migration in `docs/product/PHASES.md` with the cutover date and any gotchas
 
 ---
 

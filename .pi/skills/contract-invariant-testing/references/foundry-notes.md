@@ -137,7 +137,7 @@ OpenZeppelin v5.6.0+ added `SafeERC20.tryGetDecimals()` as a safe pattern to get
 | Medusa config + Halmos stateful patterns | `references/medusa-halmos.md` |
 | Foundry version updates & anti-patterns | `references/foundry-notes.md` |
 | Hardhat test patterns | `.pi/skills/solidity-testing` |
-| Security invariant definitions | `docs/SECURITY.md` |
+| Security invariant definitions | `docs/product/SECURITY.md` |
 | Ronin VRF interface | `.pi/skills/solidity-ronin` |
 | DeFi security audit checklist | `.pi/skills/defi-security` |
 | Foundry official invariant docs | https://getfoundry.sh/forge/advanced-testing/invariant-testing/ |

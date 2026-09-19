@@ -1,73 +1,80 @@
-# Runbook: VRF Callback Stuck
+# Runbook: callback VRF atascado
 
-Severity: SEV2 (duels locked past fairness SLA); SEV1 if systemic (oracle
-fully down) because player funds are escrowed until cancel.
-Audience: on-call. Cancel paths are safe by design: late callbacks after a
-cancel are silent no-ops (`INV-VRFIdempotency`, `docs/SECURITY.md`).
+Severidad: SEV2 (duelos bloqueados más allá del SLA de equidad); SEV1 si es
+sistémico (oráculo completamente caído) porque los fondos de los jugadores están
+en escrow hasta la cancelación.
+Audiencia: guardia. Las vías de cancelación son seguras por diseño: los callbacks
+tardíos tras una cancelación son no-ops silenciosos (`INV-VRFIdempotency`,
+`docs/product/SECURITY.md`).
 
-## Symptom
+## Síntoma
 
-Active duel requested a random seed but no `DuelResolved` event within
-~5–10 min. Ronin L2 blocks are ~2s, so the contract's `CANCEL_DELAY` of 300
-blocks ≈ 10 minutes (SECURITY.md §"VRF no responde").
+Un duelo activo solicitó una semilla aleatoria pero no hubo evento `DuelResolved`
+dentro de ~5-10 min. Los bloques de Ronin L2 son de ~2s, por lo que el
+`CANCEL_DELAY` del contrato de 300 bloques ≈ 10 minutos (SECURITY.md §"VRF no responde").
 
-## Detection
+## Detección
 
-1. On-chain: duels with `status == ACTIVE` whose `createdBlock + 300 <
-   block.number`. The worker's recovery scan (`matchmaking/bot-recovery.ts`)
-   already surfaces these for bot duels; real-player duels rely on the
-   players calling `cancelDuel()`.
-2. RPC gas spike: fulfillment price model is
+1. On-chain: duelos con `status == ACTIVE` cuyo `createdBlock + 300 <
+   block.number`. El escaneo de recuperación del worker
+   (`matchmaking/bot-recovery.ts`) ya los expone para duelos de bots; los duelos
+   de jugadores reales dependen de que los jugadores llamen a `cancelDuel()`.
+2. Spike de gas RPC: el modelo de precio de cumplimiento es
    `gasPriceToFulfill = block.basefee + vault.vrfGasPriceOffset()`
-   (default offset 30 gwei — `duels/vrf-fee-estimator.ts`,
-   `contracts/AGENTS.md` Ronin gas rules). A basefee jump above the funded
-   gas price stalls fulfillment.
-3. Worker logs: `vrf_request` without matching `vrf_fulfill` past delay.
+   (offset por defecto de 30 gwei — `duels/vrf-fee-estimator.ts`,
+   `contracts/AGENTS.md` reglas de gas de Ronin). Un salto de basefee por encima
+   del precio de gas financiado estanca el cumplimiento.
+3. Logs del worker: `vrf_request` sin `vrf_fulfill` coincidente tras el retraso.
 
-## Diagnosis (ordered)
+## Diagnóstico (ordenado)
 
-1. Check Ronin basefee vs the fee the request funded
-   (`vrf-fee-estimator.ts` estimate is logged at request time).
-2. Check VRF coordinator liveness (Chainlink page for Ronin VRF).
-3. Count affected duels: one duel → likely per-request issue; many → gas or
-   oracle issue.
+1. Verificar la basefee de Ronin frente al fee que el request financió
+   (la estimación de `vrf-fee-estimator.ts` se registra en el momento de la
+   solicitud).
+2. Verificar la vitalidad del coordinador VRF (página de Chainlink para Ronin VRF).
+3. Contar duelos afectados: un duelo → problema probable por request; muchos →
+   problema de gas o del oráculo.
 
-## Mitigation
+## Mitigación
 
-**Case A — gas-price underfunding (most common):**
-1. Owner (multisig) raises `vrfGasPriceOffset` on the vault so *new*
-   requests carry a higher floor. Tunable — no upgrade needed.
-2. Existing stuck requests: wait for basefee to fall back under the funded
-   gas price, or proceed to Case B.
+**Caso A — subfinanciamiento de precio de gas (el más común):**
+1. El propietario (multisignatura) eleva `vrfGasPriceOffset` en la bóveda para que
+   las nuevas solicitudes lleven un piso más alto. Ajustable — no se requiere
+   actualización.
+2. Solicitaciones atascadas existentes: esperar a que la basefee baje por debajo
+   del precio de gas financiado, o proceder al Caso B.
 
-**Case B — requests will not fulfill:**
-1. Players self-serve: after `CANCEL_DELAY` each player can call
-   `cancelDuel(duelId)` — refunds both deposits, clears `inDuel`. Announce
-   this in the status channel; it is the preferred path (no trust needed).
-2. Operator-assisted: for duels the worker tracks, run the recovery path
-   (`bot-recovery.ts` cancels on the operator side after the delay).
-3. Systemic: `emergencyCancel(duelId)` (OPERATOR_ROLE) per duel — used when
-   players are inactive/bots; requires the operator wallet healthy (see
-   `operator-wallet-down.md` first if gas is dead everywhere).
+**Caso B — las solicitudes no se cumplirán:**
+1. Auto-gestión de jugadores: tras `CANCEL_DELAY` cada jugador puede llamar a
+   `cancelDuel(duelId)` — reembolsa ambos depósitos, libera `inDuel`. Anunciar
+   esto en el canal de estado: es la vía preferida (no se requiere confianza).
+2. Asistido por operador: para duelos que el worker rastrea, ejecutar la vía de
+   recuperación (`bot-recovery.ts` cancela en el lado del operador tras el delay).
+3. Sistémico: `emergencyCancel(duelId)` (OPERATOR_ROLE) por duelo — se usa cuando
+   los jugadores están inactivos/bots; requiere el wallet del operador saludable
+   (ver `operator-wallet-down.md` primero si el gas está muerto en todas partes).
 
-**Case C — oracle outage:**
-1. `pause()` the vault (blocks `createDuel`/`deposit`; `withdraw` and
-   `cancelDuel` are NEVER paused — SECURITY.md §"Alcance de pause()").
-2. Let in-flight duels age to cancel eligibility; players exit normally.
-3. Unpause only after a fulfilled test request on Saigon is confirmed.
+**Caso C — caída del oráculo:**
+1. `pause()` la bóveda (bloquea `createDuel`/`deposit`; `withdraw` y
+   `cancelDuel` NUNCA se pausan — SECURITY.md §"Alcance de pause()").
+2. Dejar que los duelos inflight envejecen hasta la elegibilidad de cancelación;
+   los jugadores salen normalmente.
+3. Despausar solo tras confirmar una solicitud cumplida de prueba en Saigon.
 
-## Verification after fix
+## Verificación tras la corrección
 
-- A fresh duel reaches `DuelResolved` end-to-end (create → request →
+- Un duelo fresco alcanza `DuelResolved` end-to-end (create → request →
   fulfill → notify).
-- No duel left `ACTIVE` past `CANCEL_DELAY` without a cancel decision.
-- If cancels happened: `INV-Accounting` spot check —
+- Ningún duelo queda `ACTIVE` más allá de `CANCEL_DELAY` sin una decisión de
+  cancelación.
+- Si hubo cancelaciones: verificación puntual de `INV-Accounting` —
   `sum(balances) + sum(activeEscrows) + sum(accumulatedFees) ==
-  USDC.balanceOf(vault)` via public read of `CryptoDuelsVault`.
+  USDC.balanceOf(vault)` mediante lectura pública de `CryptoDuelsVault`.
 
-## Escalation
+## Escalación
 
-Multisig owner for `vrfGasPriceOffset` tuning or `pause()`. Postmortem if any
-duel was cancelled (player-fairness event) — `postmortem-template.md`.
+Propietario multisignatura para el ajuste de `vrfGasPriceOffset` o `pause()`.
+Postmortem si algún duelo fue cancelado (evento de equidad para el jugador) —
+`postmortem-template.md`.
 
-- Last tested: 2026-08-31 (tabletop against Saigon duels).
+- Última prueba: 2026-08-31 (tabletop contra duelos de Saigon).

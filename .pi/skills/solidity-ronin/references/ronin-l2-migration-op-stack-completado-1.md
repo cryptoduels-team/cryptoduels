@@ -83,10 +83,10 @@ Ronin VRF es nativo (no OP Stack predeploy) — Sky Mavis lo migró con el hardf
 
 | Doc | Content |
 |-----|---------|
-| `docs/SPEC.md` | Full contract spec, functions, structs, events |
-| `docs/RONIN.md` | Ronin ecosystem, addresses, SDKs, RPC, guidelines |
-| `docs/SECURITY.md` | Invariants, edge cases, audit checklist |
-| `docs/ECONOMY.md` | Tiers, fee formula, distribution |
-| `docs/GAMES.md` | Game resolution logic, plugin system |
+| `docs/product/SPEC.md` | Full contract spec, functions, structs, events |
+| `docs/product/RONIN.md` | Ronin ecosystem, addresses, SDKs, RPC, guidelines |
+| `docs/product/SECURITY.md` | Invariants, edge cases, audit checklist |
+| `docs/product/ECONOMY.md` | Tiers, fee formula, distribution |
+| `docs/product/GAMES.md` | Game resolution logic, plugin system |
 
 **Always read the relevant doc BEFORE implementing.** Docs are the source of truth.

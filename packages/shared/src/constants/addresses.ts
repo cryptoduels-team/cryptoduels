@@ -34,7 +34,7 @@ export const ADDRESSES = Object.freeze({
     chainId: 2020,
     usdc: '0x0b7007c13325c48911f73a2dad5fa5dcbf808adc',
     vrf: '0x16a62a921e7fec5bf867ff5c805b662db757b778',
-    vault: undefined, // Pending: set after CryptoDuelsVault deploy (see docs/PHASES.md)
+    vault: undefined, // Pending: set after CryptoDuelsVault deploy (see docs/product/PHASES.md)
     gameResolver: undefined, // Pending: set after GameResolver deploy
   }),
   saigon: Object.freeze<CanonicalChainAddresses>({

@@ -123,7 +123,7 @@ function deposit(uint256 amount) external nonReentrant whenNotPaused {
 /// @notice Escrow contract for USDC deposits, duel entries, and withdrawals.
 /// @dev UUPS upgradeable proxy. Operator role submits duel creation and
 ///      resolution. VRF callback resolves randomness. Only USDC (6 dec).
-/// @custom:security See docs/SECURITY.md for invariants and threat model.
+/// @custom:security See docs/product/SECURITY.md for invariants and threat model.
 contract Vault is UUPSUpgradeable, AccessControlUpgradeable, ReentrancyGuardUpgradeable {
 ```
 

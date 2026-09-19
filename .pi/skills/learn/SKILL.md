@@ -91,8 +91,8 @@ Leer estos archivos si existen para entender el stack y dominio:
 
 ```
 Read: AGENTS.md
-Read: docs/SPEC.md (si existe, secciones relevantes)
-Read: docs/STACK.md (si existe)
+Read: docs/product/SPEC.md (si existe, secciones relevantes)
+Read: docs/product/STACK.md (si existe)
 ```
 
 Extraer: framework, librerias, blockchain, patrones de arquitectura. Esto enfoca la investigacion posterior para que sea relevante al proyecto.

@@ -10,7 +10,7 @@ import { deriveTestSeed, GameType } from './helpers/constants.js';
  * Property tests con `fast-check` viven en
  * `contracts/test/invariants/resolver.property.test.ts` y cubren las 4
  * invariantes ejecutables nombradas: INV-Domain, INV-Symmetry, INV-Tiebreaker,
- * INV-DomainGuard. Ver `docs/RESOLVER-CONSTITUTION.md` §1, §11.A.
+ * INV-DomainGuard. Ver `docs/constitutions/RESOLVER-CONSTITUTION.md` §1, §11.A.
  */
 
 describe('GameResolver (example-based)', () => {

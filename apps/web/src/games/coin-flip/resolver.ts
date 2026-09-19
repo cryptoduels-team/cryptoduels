@@ -8,7 +8,7 @@ import type { GameResult } from '../types';
  */
 // @security PARITY: This resolver MUST produce identical results to GameResolver.sol.
 // When the contract is written, add a parity test that runs both and compares outputs.
-// See docs/GAMES.md §v2 for the on-chain choice mapping.
+// See docs/product/GAMES.md §v2 for the on-chain choice mapping.
 export function interpretResult(
   seed: bigint,
   players: [string, string],

@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for DuelPrizeCalculator — §1 of `docs/DUEL-GAMES-CONSTITUTION.md`.
+ * Property-based invariants for DuelPrizeCalculator — §1 of `docs/constitutions/DUEL-GAMES-CONSTITUTION.md`.
  * fast-check 4.7. 4 INV-X / 4 it() blocks.
  *
  * `calculateDuelPrize(entryAmount, feeBps)` mirrors the on-chain Vault formula:

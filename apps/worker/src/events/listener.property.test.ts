@@ -1,6 +1,6 @@
 /**
  * Property-based invariant tests for EventListener — executable §1 of
- * `docs/LISTENER-CONSTITUTION.md`. fast-check 4.7 with shrinking.
+ * `docs/constitutions/LISTENER-CONSTITUTION.md`. fast-check 4.7 with shrinking.
  * 7 INV-X covered (see constitution §1 for full names).
  */
 

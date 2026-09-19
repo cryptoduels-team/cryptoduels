@@ -1,55 +1,51 @@
-# Compliance Matrix — CryptoDuels
+# Matriz de cumplimiento — CryptoDuels
 
-Scope: RGPD and EU Cyber Resilience Act (CRA) only. NIS2 is out of scope by
-decision: a P2P dApp gaming platform is not a NIS2 essential/important entity;
-re-assessment requires a new ADR (e.g. if the product moves into payments
-infrastructure or identity brokerage). Template:
-`docs/templates/compliance.md`. Advisory document — gaps are tracked, never
-gated by this file.
-Derived scaffolding from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md.
+Alcance: RGPD y Ley de Resiliencia Cibernética de la UE (CRA, por sus siglas en inglés *Cyber Resilience Act*) únicamente. NIS2 queda fuera de alcance por decisión: una plataforma de juegos dApp P2P no es una entidad esencial/importante según NIS2; una nueva evaluación requiere un ADR nuevo (p. ej., si el producto se integra en infraestructura de pagos o intermediación de identidad). Plantilla:
+`docs/templates/compliance.md`. Documento de carácter consultivo — las brechas se rastrean, este archivo nunca genera un bloqueo.
+Andamiaje derivado de alfred-dev v0.7.0 (MIT) — ver docs/NOTICE-alfred-dev.md.
 
-Last reviewed: 2026-08-31.
+Última revisión: 2026-08-31.
 
 ## RGPD
 
-| # | Requirement | Control in CryptoDuels | Evidence | Status |
+| # | Requisito | Control en CryptoDuels | Evidencia | Estado |
 |---|---|---|---|---|
-| R1 | Lawful basis and data minimization | Authentication stores only the wallet address (SIWE) and connection metadata; no name, email, or IP-based profiling in app data | `apps/worker/src/auth/siwe.ts`, `ws/` session handling | DONE |
-| R2 | Right of access | Per-address off-chain state is small and enumerable (Redis session/queue keys, structured logs); on-chain history is public by design | `docs/STACK.md` (Redis usage), logging conventions in `apps/worker/AGENTS.md` | PARTIAL — no formal DSAR procedure yet |
-| R3 | Right to erasure | Redis keys carry TTLs; sessions die with the connection; erasure = delete by address from Redis + log retention window. Chain history is immutable — lawful basis documented (contract performance), not contested | `docs/adr/0008-redis-fail-closed.md`, worker Redis conventions | PARTIAL — erasure runbook pending (see gap G1 below) |
-| R4 | Data protection by design | Boundary validation at every surface; logs are structured and carry wallet address + action + tx hashes only — address is pseudonymous public-key data, kept purpose-bound | `packages/shared` Zod schemas, `data-validation-patterns`, logging rules in `apps/worker/AGENTS.md` | DONE |
-| R5 | Breach notification within 72h | Incident-response severities + postmortem include an RGPD classification step | `docs/runbooks/`, skill `incident-response` | DONE (drill pending) |
-| R6 | Records of processing activities | This document's data-flow section is the working register | below | PARTIAL — one flow recorded |
+| R1 | Base jurídica y minimización de datos | La autenticación almacena solo la dirección de la billetera (SIWE) y metadatos de conexión; sin nombre, correo electrónico ni perfiles basados en IP en los datos de la aplicación | `apps/worker/src/auth/siwe.ts`, manejo de sesión `ws/` | HECHO |
+| R2 | Derecho de acceso (right of access) | El estado fuera de cadena por dirección es pequeño y enumerable (claves de sesión/cola en Redis, registros estructurados); el historial en cadena es público por diseño | `docs/product/STACK.md` (uso de Redis), convenciones de registro en `apps/worker/AGENTS.md` | PARCIAL — aún no hay procedimiento formal de DSAR |
+| R3 | Derecho de supresión (right to erasure) | Las claves de Redis tienen TTL; las sesiones mueren con la conexión; la supresión = borrar por dirección desde Redis + ventana de retención de registros. El historial de cadena es inmutable: base jurídica documentada (ejecución del contrato), no discutida | `docs/adr/0008-redis-fail-closed.md`, convenciones de Redis del worker | PARCIAL — manual de supresión pendiente (ver brecha G1 más abajo) |
+| R4 | Protección de datos desde el diseño (data protection by design) | Validación de límites en cada superficie; los registros son estructurados y contienen solo dirección de billetera + acción + hashes de tx — la dirección es dato de clave pública seudónimo, mantenida con propósito limitado | `packages/shared` esquemas Zod, `data-validation-patterns`, reglas de registro en `apps/worker/AGENTS.md` | HECHO |
+| R5 | Notificación de brecha en 72h | Las severidades de incident-response + postmortem incluyen un paso de clasificación RGPD | `docs/runbooks/`, skill `incident-response` | HECHO (drill pendiente) |
+| R6 | Registros de actividades de tratamiento | La sección de flujo de datos de este documento es el registro de trabajo | abajo | PARCIAL — un flujo registrado |
 
-### Data flow register
+### Registro de flujo de datos
 
-**SIWE login.** Address + one-time nonce + signed message →
-`apps/worker/src/auth/siwe.ts` verifies signature, domain, chainId, URI,
-expiration → session keyed by address in Redis with TTL. Purpose:
-authenticate. Basis: performance of a contract (the duel platform).
-Transfer: none to third parties (RPC provider sees only tx data submitted
-for the session). Retention: session lifetime + queue TTLs.
+**Inicio de sesión SIWE.** Dirección + nonce de un solo uso + mensaje firmado →
+`apps/worker/src/auth/siwe.ts` verifica firma, dominio, chainId, URI,
+expiración → sesión keyeada por dirección en Redis con TTL. Propósito:
+autenticar. Base jurídica: ejecución de un contrato (la plataforma de duelos).
+Transferencia: ninguna a terceros (el proveedor RPC solo ve datos de tx enviados
+para la sesión). Retención: duración de la sesión + TTL de colas.
 
-New processing activities (payments rails, KYC, marketing lists) require
-adding a flow row here **and** revisiting lawful basis before shipping.
+Nuevas actividades de procesamiento (vías de pago, KYC, listas de marketing) requieren
+agregar una fila de flujo aquí **y** revisar la base jurídica antes de publicar.
 
-## EU Cyber Resilience Act
+## Ley de Resiliencia Cibernética de la UE (Cyber Resilience Act)
 
-| # | Requirement | Control in CryptoDuels | Evidence | Status |
+| # | Requisito | Control en CryptoDuels | Evidencia | Estado |
 |---|---|---|---|---|
-| C1 | Security by design (Annex I-1) | STRIDE threat model per release, secrets guards, fail-closed policies, circuit breakers | `docs/security/threat-model.md`, hooks-bridge (retirado con OpenCode 2026-09-09, ver `docs/HOOKS-INVENTORY.md`), ADR-0008 | DONE |
-| C2 | No known exploitable vulnerabilities known at release (Annex I-2) | `pnpm audit --audit-level=moderate` per ship; dependency-watch hook flags package.json changes | `docs/PRE-MAINNET-CHECKLIST.md` A18, `hooks/dependency-watch.ts` | DONE |
-| C3 | Vulnerability handling and disclosure (Annex I-3) | Security process and contact point defined; fixes ship under conventional-commit traceability | `docs/SECURITY.md` | PARTIAL — disclosure contact needs a published address before mainnet |
-| C4 | SBOM | Generation procedure per workspace with CycloneDX; attaches to release artifacts | `docs/templates/sbom.md` | OPEN — first generation due before first release tag |
-| C5 | Incident reporting to ENISA (24h/72h/14d) | Playbooks classify actively exploited vulnerabilities as reportable inside the postmortem | `docs/runbooks/`, skill `incident-response` | DONE (drill pending) |
-| C6 | Updates over supported lifetime | Pinned stack with upgrade cadence documented; gentle-ai/hardhat/next upgrade paths covered by skills | `docs/STACK.md`, `next-upgrade` skill | DONE |
+| C1 | Seguridad por diseño (Anexo I-1) | Modelo de amenazas STRIDE por release, protecciones de secretos, políticas fail-closed, circuit breakers | `docs/security/threat-model.md`, hooks-bridge (retirado con OpenCode 2026-09-09, ver `docs/HOOKS-INVENTORY.md`), ADR-0008 | HECHO |
+| C2 | Sin vulnerabilidades explotables conocidas al release (Anexo I-2) | `pnpm audit --audit-level=moderate` por ship; hook dependency-watch marca cambios en package.json | `docs/product/PRE-MAINNET-CHECKLIST.md` A18, `hooks/dependency-watch.ts` | HECHO |
+| C3 | Manejo y divulgación de vulnerabilidades (Anexo I-3) | Proceso de seguridad y punto de contacto definidos; los fixes se publican con trazabilidad de conventional-commit | `docs/product/SECURITY.md` | PARCIAL — la divulgación de contacto necesita una dirección publicada antes del mainnet |
+| C4 | SBOM | Procedimiento de generación por workspace con CycloneDX; se adjunta a los artefactos de release | `docs/templates/sbom.md` | ABIERTO — la primera generación es previa a la primera etiqueta de release |
+| C5 | Reporte de incidentes a ENISA (24h/72h/14d) | Los playbooks clasifican las vulnerabilidades con explotación activa como reportables dentro del postmortem | `docs/runbooks/`, skill `incident-response` | HECHO (drill pendiente) |
+| C6 | Actualizaciones durante la vida útil soportada | Stack pinheado con cadencia de actualización documentada; rutas de upgrade de gentle-ai/hardhat/next cubiertas por skills | `docs/product/STACK.md`, skill `next-upgrade` | HECHO |
 
-## Verdict
+## Veredicto
 
-| Area | Verdict | Open gaps | Owner | Target |
+| Área | Veredicto | Brechas abiertas | Responsable | Objetivo |
 |---|---|---|---|---|
-| RGPD | Partial — posture strong, procedures thin | G1 DSAR/erasure procedure; R6 register completeness | owner | pre-mainnet |
-| CRA | Partial — engineering done, paperwork thin | C3 published disclosure contact; C4 first SBOM run | owner | pre-mainnet |
+| RGPD | Parcial — postura sólida, procedimientos ligeros | G1 procedimiento DSAR/supresión; R6 completitud del registro | responsable | pre-mainnet |
+| CRA | Parcial — ingeniería hecha, documentación ligera | C3 contacto de divulgación publicado; C4 primera ejecución SBOM | responsable | pre-mainnet |
 
-Gaps here feed `docs/PRE-MAINNET-CHECKLIST.md` E-group items; closing them is
-ordinary work, not a gate that this document itself applies.
+Las brechas aquí alimentan los items E-group de `docs/product/PRE-MAINNET-CHECKLIST.md`; cerrarlas es
+trabajo ordinario, no un bloqueo que este documento mismo aplique.

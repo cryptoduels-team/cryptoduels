@@ -12,7 +12,7 @@ import { GameType } from '../helpers/constants.js';
  * cientos/miles de invocaciones contra esa misma instancia. Esto sube la
  * cobertura ~200× vs el patrón fixture-per-run del vault sin coste extra.
  *
- * Invariantes ejecutables (ver `docs/RESOLVER-CONSTITUTION.md` §1):
+ * Invariantes ejecutables (ver `docs/constitutions/RESOLVER-CONSTITUTION.md` §1):
  *   - INV-Domain        — `winner ∈ {1, 2}` ∀ input válido
  *   - INV-Symmetry      — distribución empírica P(P1 win) ≈ 0.5 (±tolerance)
  *   - INV-Tiebreaker    — en empate, bit 16 del seed decide

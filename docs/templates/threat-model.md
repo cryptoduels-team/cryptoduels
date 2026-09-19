@@ -1,57 +1,58 @@
 <!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
-# Threat Model — <system or release>
+# Modelo de amenazas — <sistema o lanzamiento>
 
-<Model date, owning ADR/checklist item, and review cadence. This document is
-advisory: it produces a gap checklist, it never gates a pipeline.>
+<Fecha de modelado, ADR/elemento de checklist propietario y cadencia de revisión.
+Este documento es advisory: produce una lista de brechas, nunca bloquea un pipeline.>
 
-## Assets
+## Activos
 
-| Asset | Value | Where it lives | Confidentiality / Integrity / Availability need |
+| Activo | Valor | Dónde reside | Necesidad de Confidencialidad / Integridad / Disponibilidad |
 |---|---|---|---|
-| User USDC balances | direct money | `CryptoDuelsVault` / `GameResolver` contracts | C·I·A |
-| Player private keys | full fund control | user wallet (never server-side) | C·I |
-| SIWE identity (wallet address, sessions) | personal data (RGPD) | worker sessions, JWTs | C·I |
-| Duel state | game correctness | worker memory + Redis | I·A |
-| Operator hot wallet | pays gas for resolutions | worker signer | C·I·A |
-| Platform reputation | user trust | everything | I·A |
+| Saldos USDC del usuario | dinero directo | contratos `CryptoDuelsVault` / `GameResolver` | C·I·D |
+| Claves privadas del jugador | control total de fondos | billetera del usuario (nunca lado servidor) | C·I |
+| Identidad SIWE (dirección de billetera, sesiones) | datos personales (RGPD) | sesiones del worker, JWTs | C·I |
+| Estado del duelo | corrección del juego | memoria del worker + Redis | I·D |
+| Billetera caliente del operator | paga gas por resoluciones | signador del worker | C·I·D |
+| Reputación de la plataforma | confianza del usuario | todo | I·D |
 
-## Trust boundaries
+## Fronteras de confianza
 
-1. Browser ↔ Next.js app (HTTP, RSC payloads)
-2. Browser ↔ worker WebSocket (SIWE-authenticated messages)
-3. Worker ↔ Redis (shared state between instances)
-4. Worker ↔ Ronin RPC + operator wallet (outbound chain writes)
-5. User wallet ↔ contracts (direct on-chain calls, approvals)
-6. Frontend ↔ on-chain events (result verification path)
+1. Navegador ↔ aplicación Next.js (HTTP, payloads RSC)
+2. Navegador ↔ WebSocket del worker (mensajes autenticados con SIWE)
+3. Worker ↔ Redis (estado compartido entre instancias)
+4. Worker ↔ RPC de Ronin + billetera del operator (escrituras en cadena salientes)
+5. Billetera del usuario ↔ contratos (llamadas on-chain directas, aprobaciones)
+6. Frontend ↔ eventos on-chain (ruta de verificación de resultados)
 
-## STRIDE per surface
+## STRIDE por superficie
 
-For each boundary, list threats with the mitigation already in place or a gap.
+Para cada frontera, listar las amenazas con la mitigación ya en lugar o una brecha.
 
-| Boundary | Threat category | Threat | Mitigation (existing or PROPOSED / GAP) |
+| Frontera | Categoría de amenaza | Amenaza | Mitigación (existente o PROPUESTA / BRECHA) |
 |---|---|---|---|
-| Browser ↔ Next.js | Spoofing | forged session cookie / JWT | httpOnly+secure JWT, SIWE nonce replay protection |
-| Browser ↔ Next.js | Tampering | tampered RSC payload / form input | Zod validation at every boundary, CSP with nonce |
-| Browser ↔ Next.js | Repudiation | false deposit/withdraw claim | on-chain events as ground truth, structured audit logs |
-| Browser ↔ worker WS | Spoofing | connect as another player | SIWE signature verified server-side before any handler |
-| Browser ↔ worker WS | Tampering | message injection, CSWSH | origin allow-list, Zod discriminated-union schemas |
-| Browser ↔ worker WS | Denial of service | message flood, queue hogging | per-connection token-bucket rate limit, queue caps |
-| Browser ↔ worker WS | Elevation | unauthenticated matchmaking ops | auth state machine gates every command |
-| Worker ↔ Redis | Information disclosure | leaked session data | internal network only, no secrets cached in plaintext |
-| Worker ↔ Redis | Tampering | state divergence on outage | fail-closed policy (ADR-0008), Lua atomic ops |
-| Worker ↔ Ronin RPC | Spoofing | malicious RPC responses | event confirmation via on-chain reads, checkpointed getLogs |
-| Worker ↔ Ronin RPC | Elevation | operator key abuse | volume caps, nonce queue, key rotation runbook |
-| User ↔ contracts | Tampering | allowance over-grant | exact-amount approve flows, never unlimited |
-| User ↔ contracts | Repudiation | disputed game result | VRF commitment, `DuelResolved` event, seed verification |
-| Frontend ↔ on-chain | Information disclosure | over-exposed player data | display only address/RNS name; no off-chain PII |
+| Navegador ↔ Next.js | Suplantación | cookie de sesión / JWT forjada | JWT httpOnly+secure, protección contra replay de nonce SIWE |
+| Navegador ↔ Next.js | Suplantación | tampering en payload RSC / input de formulario | Validación Zod en cada frontera, CSP con nonce |
+| Navegador ↔ Next.js | Repudio | reclamo falso de depósito/retiro | eventos on-chain como verdad fundamental, logs de auditoría estructurados |
+| Navegador ↔ WS del worker | Suplantación | conectar como otro jugador | Firma SIWE verificada en el servidor antes de cualquier handler |
+| Navegador ↔ WS del worker | Suplantación | inyección de mensajes, CSWSH | allow-list de origen, esquemas de unión discriminada de Zod |
+| Navegador ↔ WS del worker | Denegación de servicio | inundación de mensajes, acaparamiento de cola | límite de tasa con token-bucket por conexión, topes de cola |
+| Navegador ↔ WS del worker | Elevación de privilegios | operaciones de matchmaking sin autenticar | el estado de autenticación pone puertas a cada comando |
+| Worker ↔ Redis | Divulgación de información | fuga de datos de sesión | solo red interna, sin secretos almacenados en texto plano |
+| Worker ↔ Redis | Suplantación | divergencia de estado en outage | política de cierre seguro (ADR-0008), ops atómicas Lua |
+| Worker ↔ RPC de Ronin | Suplantación | respuestas de RPC maliciosas | confirmación de eventos mediante lecturas on-chain, getLogs con checkpoint |
+| Worker ↔ RPC de Ronin | Elevación de privilegios | abuso de clave del operator | topes de volumen, cola de nonce, manual de rotación de claves |
+| Usuario ↔ contratos | Suplantación | concesión excesiva de aprobación | flujos de aprobación por monto exacto, nunca sin límite |
+| Usuario ↔ contratos | Repudio | resultado de juego disputado | compromiso VRF, evento `DuelResolved`, verificación de seed |
+| Frontend ↔ on-chain | Divulgación de información | datos de jugador sobreexpuestos | solo mostrar dirección/nombre RNS; sin PII fuera de cadena |
 
-## Known gaps and actions
+## Brechas conocidas y acciones
 
-| Gap | Severity | Owner | Target date |
+| Brecha | Severidad | Responsable | Fecha objetivo |
 |---|---|---|---|
-| <gap> | <low/med/high> | <name> | <YYYY-MM-DD> |
+| <brecha> | <baja/media/alta> | <nombre> | <AAAA-MM-DD> |
 
-## Review
+## Revisión
 
-- Modeled by: <name> — date: <YYYY-MM-DD>
-- Next review: on contract change, new game type, or major dependency bump.
+- Modelado por: <nombre> — fecha: <AAAA-MM-DD>
+- Siguiente revisión: ante cambio de contrato, nuevo tipo de juego o actualización
+  importante de dependencias.

@@ -1,6 +1,6 @@
 /**
  * Property-based invariant tests for `reconcileDuelState` — executable §1.7
- * of `docs/DUELS-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
+ * of `docs/constitutions/DUELS-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
  *
  * Property covered (reconcile-level):
  *   INV-StartupReconciliation — for arbitrary mix of on-chain statuses,

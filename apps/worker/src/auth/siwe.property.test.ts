@@ -1,6 +1,6 @@
 /**
  * Property-based invariant tests for `SiweVerifier` — executable §1.1-§1.4
- * of `docs/SIWE-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
+ * of `docs/constitutions/SIWE-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
  * Companion to `nonce.property.test.ts` (manager-level §1.5-§1.7).
  *
  * Mocks: parseSiweMessage + verifySiweMessage (viem/siwe), createPublicClient (viem).

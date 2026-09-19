@@ -1,6 +1,6 @@
 /**
  * Wire-level Redis tests — closes the wire-level gap from
- * docs/MATCHMAKING-CONSTITUTION.md by validating invariants against a
+ * docs/constitutions/MATCHMAKING-CONSTITUTION.md by validating invariants against a
  * REAL Redis instance (Memurai locally), not ioredis-mock.
  *
  * Suffix `.wire.test.ts` distinguishes this category from `.integration.test.ts`

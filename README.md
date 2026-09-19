@@ -31,21 +31,21 @@ pnpm dev
 ## Documentation
 
 - [CONTEXT.md](CONTEXT.md) — Domain terminology and glossary
-- [docs/SPEC.md](docs/SPEC.md) — Project specification and overview
-- [docs/STACK.md](docs/STACK.md) — Full tech stack and versions
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — System architecture
-- [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — Coding conventions and standards
-- [docs/ECONOMY.md](docs/ECONOMY.md) — USDC economy, fees, tier system
-- [docs/GAMES.md](docs/GAMES.md) — Game types and rules
-- [docs/SECURITY.md](docs/SECURITY.md) — Security model and threat analysis
-- [docs/PHASES.md](docs/PHASES.md) — Implementation phases and roadmap
-- [docs/RONIN.md](docs/RONIN.md) — Ronin ecosystem reference
-- [docs/COMPETITORS.md](docs/COMPETITORS.md) — Competitor analysis
+- [docs/product/SPEC.md](docs/product/SPEC.md) — Project specification and overview
+- [docs/product/STACK.md](docs/product/STACK.md) — Full tech stack and versions
+- [docs/product/ARCHITECTURE.md](docs/product/ARCHITECTURE.md) — System architecture
+- [docs/product/CONVENTIONS.md](docs/product/CONVENTIONS.md) — Coding conventions and standards
+- [docs/product/ECONOMY.md](docs/product/ECONOMY.md) — USDC economy, fees, tier system
+- [docs/product/GAMES.md](docs/product/GAMES.md) — Game types and rules
+- [docs/product/SECURITY.md](docs/product/SECURITY.md) — Security model and threat analysis
+- [docs/product/PHASES.md](docs/product/PHASES.md) — Implementation phases and roadmap
+- [docs/product/RONIN.md](docs/product/RONIN.md) — Ronin ecosystem reference
+- [docs/product/COMPETITORS.md](docs/product/COMPETITORS.md) — Competitor analysis
 - [GGA-rules.md](GGA-rules.md) — Automated code review rules (GGA)
 
 ## Contributing
 
-See [docs/CONVENTIONS.md](docs/CONVENTIONS.md) for coding standards, commit format, and project conventions.
+See [docs/product/CONVENTIONS.md](docs/product/CONVENTIONS.md) for coding standards, commit format, and project conventions.
 
 UI text is in Spanish (es-ES). Code and identifiers are in English.
 

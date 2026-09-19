@@ -1,6 +1,6 @@
 /**
  * Property tests for DuelReaper — executable §1.4-§1.6 of
- * `docs/DUELS-CONSTITUTION.md`. fast-check 4.7 with shrinking.
+ * `docs/constitutions/DUELS-CONSTITUTION.md`. fast-check 4.7 with shrinking.
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';

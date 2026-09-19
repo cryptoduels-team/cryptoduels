@@ -477,7 +477,7 @@ Escalada: dentro del timeout → `expireStaleQueueEntries` observa. Al timeout �
 
 ## 16. Bot Fallback con Consentimiento
 
-> **Fuente de verdad**: `docs/MATCHMAKING-CONSTITUTION.md` §1 propiedad #8. Esta sección es guía táctica, no decisión de diseño.
+> **Fuente de verdad**: `docs/constitutions/MATCHMAKING-CONSTITUTION.md` §1 propiedad #8. Esta sección es guía táctica, no decisión de diseño.
 
 **Invariante no negociable**: un humano NUNCA es emparejado contra un bot sin haberlo aceptado explícitamente.
 
@@ -488,7 +488,7 @@ Escalada: dentro del timeout → `expireStaleQueueEntries` observa. Al timeout �
 **Reglas clave:**
 - `BOT_ADDRESS` = EOA operator-controlled (`process.env.BOT_OPERATOR_ADDRESS`). Nunca dirección cero.
 - Lock de `BOT_ADDRESS` igual que cualquier jugador — puede estar "ocupado" en contención múltiple.
-- Verificar en `docs/SPEC.md` si el contrato requiere escrow del bot (si no, operator prefundea).
+- Verificar en `docs/product/SPEC.md` si el contrato requiere escrow del bot (si no, operator prefundea).
 - Tests: `bot.test.ts` + `matchmaking-invariants.property.test.ts::INV-Consent` (`it.todo`).
 
 Ver `references/matchmaking-examples.md` §11 para implementación completa de `offerBotMatch` + `handleBotAccepted`.

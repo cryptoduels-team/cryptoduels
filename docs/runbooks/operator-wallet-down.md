@@ -1,68 +1,71 @@
-# Runbook: Operator Wallet Down or Depleted
+# Runbook: baja o agotamiento del wallet del operador
 
-Severity: SEV2 by default; SEV1 once a resolution fund-transfer is stuck.
-Audience: whoever is paged. Executable at 3am: every step has an expected
-output.
+Severidad: SEV2 por defecto; SEV1 cuando una transferencia de fondo de resolución
+queda atascada.
+Audiencia: quien reciba la alerta. Ejecutable a las 3am: cada paso tiene un
+resultado esperado.
 
-## Impact
+## Impacto
 
-The operator wallet signs `createDuel()` and (role-gated) cancels. No RON gas
-means: no new duels, pending VRF requests unfunded, matchmaking queues grow.
-Player funds are NEVER at risk — `withdraw()` and `cancelDuel()` are
-player-side and never paused.
+El wallet del operador firma `createDuel()` y cancelaciones (con roles). Sin gas
+RON no hay: nuevos duelos, solicitudes VRF pendientes sin financiar, las colas
+de matchmaking crecen. Los fondos de los jugadores NUNCA están en riesgo —
+`withdraw()` y `cancelDuel()` son del lado del jugador y nunca se pausan.
 
-## Detection
+## Detección
 
-- `apps/worker/src/operator/balance-monitor.ts` classifies balance:
+- `apps/worker/src/operator/balance-monitor.ts` clasifica el saldo:
   `HEALTHY ≥ 5 RON` · `WARNING < 5` · `CRITICAL < 1` · `EMERGENCY < 0.1`.
-- Structured log lines with `action: operator_balance` and level warn/error.
-- Secondary: nonce queue stall (`operator/nonce-queue.ts` — serialized sends
-  stop advancing), volume-cap rejections (`operator/volume-cap.ts`, default
-  100 tx/h).
+- Líneas de registro estructuradas con `action: operator_balance` y nivel warn/error.
+- Secundaria: estancamiento de la cola de nonces (`operator/nonce-queue.ts` — los
+  envíos serializados dejan de avanzar), rechazos por volumen-cap (`operator/volume-cap.ts`, 100 tx/h por defecto).
 
-## Diagnosis (ordered)
+## Diagnóstico (ordenado)
 
-1. Is the worker up? `GET /health` on the worker (same port as WS).
-2. Which balance band is logged most recently — depleted, or signer error?
-   (A key-rotation mistake looks like "insufficient funds" but fails with an
-   address mismatch.)
-3. Any stuck pending tx? Read inflight state (`operator/nonce-persist.ts`
-   recovers it on restart via `getTransactionCount('pending')`).
-4. Is the volume cap being hit because of an incident loop (mass retries)?
-   That is a different incident — check queue congestion first
+1. ¿Está el worker encendido? `GET /health` en el worker (mismo puerto que WS).
+2. ¿En qué banda de saldo se registró lo más reciente — agotado, o error del firmante?
+   (Un error de rotación de claves se ve como "fondos insuficientes" pero falla por
+   discrepancia de dirección.)
+3. ¿Algún tx pendiente atascado? Leer el estado inflight (`operator/nonce-persist.ts`
+   lo recupera al reiniciar mediante `getTransactionCount('pending')`).
+4. ¿Se está alcanzando el volume cap por un bucle de incidente (reintentos masivos)?
+   Ese es un incidente diferente — verificar primero la congestión de la cola
    (`matchmaking/congestion.ts`).
 
-## Mitigation
+## Mitigación
 
-**Case A — balance depleted:**
-1. Top up from treasury multisig (Gnosis Safe — skill
-   `gnosis-safe-multisig`). Amount: restore > 5 RON; never route top-ups
-   through the operator itself (chicken-and-egg with gas).
-2. Expected: balance monitor returns to `HEALTHY` within its poll interval.
-3. Drainage resumes automatically — nonce queue is durable across restarts.
+**Caso A — saldo agotado:**
+1. Reponer desde la tesorería (Gnosis Safe — skill
+   `gnosis-safe-multisig`). Monto: restaurar > 5 RON; nunca enrutar las repisiones
+   a través del propio operador (paradoja del huevo y la gallina con el gas).
+2. Esperado: el monitor de saldo vuelve a `HEALTHY` dentro de su intervalo de sondeo.
+3. El drenaje se reanuda automáticamente: la cola de nonces es durable entre
+   reinicios.
 
-**Case B — stuck tx (queued behind a low-fee tx):**
-1. RBF bump per `operator/rbf.ts` (≥10% priority-fee bump, hard caps
-   100 gwei priority / 200 gwei max).
-2. If still stuck after 15 min, restart the worker — inflight recovery
-   re-syncs the nonce from chain.
+**Caso B — tx atascado (encolado detrás de un tx con fee bajo):**
+1. RBF bump por `operator/rbf.ts` (≥10% de incremento en priority-fee, tomas duras
+   de 100 gwei priority / 200 gwei max).
+2. Si sigue atascado después de 15 min, reiniciar el worker: la recuperación
+   inflight resincroniza el nonce desde la cadena.
 
-**Case C — key compromise (never assume, always ask):**
-1. Rotate signer immediately: deploy/update operator credentials off the
-   hot path; on-chain role change (`OPERATOR_ROLE` grant/revoke) goes through
-   the multisig.
-2. Treat as incident with postmortem (see `postmortem-template.md`); audit
-   logs for unexpected tx since last known-good.
+**Caso C — compromiso de clave (nunca asumir, siempre preguntar):**
+1. Rotar el firmante de inmediato: desplegar/actualizar credenciales del operador
+   fuera de la vía caliente; el cambio de rol on-chain (`OPERATOR_ROLE` grant/revoke)
+   se realiza mediante la multisignatura.
+2. Tratar como incidente con postmortem (ver `postmortem-template.md`); auditar
+   los logs para txs inesperados desde el último estado conocido como bueno.
 
-## Verification after fix
+## Verificación tras la corrección
 
-- New `createDuel()` tx confirmed with `action: operator_tx` structured log.
-- Nonce queue depth returns to 0 within one matchmaking tick.
-- Pending VRF requests start resolving (see `vrf-callback-stuck.md` B-side).
+- Nuevo tx `createDuel()` confirmado con log estructurado `action: operator_tx`.
+- La profundidad de la cola de nonces vuelve a 0 dentro de un tick de matchmaking.
+- Las solicitudes VRF pendientes comienzan a resolverse (ver `vrf-callback-stuck.md` lado B).
 
-## Escalation
+## Escalación
 
-Owner (multisig holder) for anything touching roles or treasury. If funds
-movement is anomalous, this becomes SEV1 and `mass-cancel.md` runs too.
+Propietario (titular de multisignatura) para todo lo que toque roles o tesorería.
+Si el movimiento de fondos es anómalo, esto se convierte en SEV1 y se ejecuta
+`también mass-cancel.md`.
 
-- Last tested: 2026-08-31 (tabletop — first live drill tracked in checklist E-group).
+- Última prueba: 2026-08-31 (tabletop — el primer ejercicio en vivo registrado en
+  el checklist grupo E).

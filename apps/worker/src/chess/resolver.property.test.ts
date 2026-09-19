@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for ChessResolver — §1 of `docs/CHESS-CONSTITUTION.md`.
+ * Property-based invariants for ChessResolver — §1 of `docs/constitutions/CHESS-CONSTITUTION.md`.
  * fast-check 4.7. 1 INV-X / 1 it() block.
  *
  * Nota: el feature crítico del resolver (retry exponencial + winner-index lookup) ya está

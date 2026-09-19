@@ -134,10 +134,10 @@ const limit = pLimit({ concurrency: 2, rejectOnClear: true });
 | Retry, circuit breaker on `createDuel` | `resilience-patterns` |
 | Idempotency keys for tx dedup | `idempotency-patterns` |
 | Redis data structure patterns | `redis-patterns` (if available) |
-| Tier amounts (USDC values) | `docs/ECONOMY.md` |
-| On-chain `inDuel` invariant | `docs/SPEC.md` → Vault contract |
-| Bot fallback design decisions | `docs/MATCHMAKING-CONSTITUTION.md` §1 prop. #8, §13 |
-| Latency budget & observability | `docs/MATCHMAKING-CONSTITUTION.md` §5 |
+| Tier amounts (USDC values) | `docs/product/ECONOMY.md` |
+| On-chain `inDuel` invariant | `docs/product/SPEC.md` → Vault contract |
+| Bot fallback design decisions | `docs/constitutions/MATCHMAKING-CONSTITUTION.md` §1 prop. #8, §13 |
+| Latency budget & observability | `docs/constitutions/MATCHMAKING-CONSTITUTION.md` §5 |
 | Redis pub/sub cross-worker, SLO, fail-closed | §21 §22 `docs/adr/0008-redis-fail-closed.md` |
 
 ## 21. ioredis v6 — RESP3 y Breaking Changes (2026-07-31)

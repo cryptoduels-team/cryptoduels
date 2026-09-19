@@ -43,7 +43,7 @@ checklist — it informs, it never gates.
 
 - New game type, new fund flow, new external integration, or infra move
   (RPC provider, Redis topology, wallet custody).
-- Quarterly refresh, or when `docs/PRE-MAINNET-CHECKLIST.md` security items
+- Quarterly refresh, or when `docs/product/PRE-MAINNET-CHECKLIST.md` security items
   are re-scored.
 
 ## Procedure

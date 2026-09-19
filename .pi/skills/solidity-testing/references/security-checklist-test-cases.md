@@ -2,7 +2,7 @@
 
 ## Security Checklist → Test Cases
 
-Mapeo de `docs/SECURITY.md` a test patterns:
+Mapeo de `docs/product/SECURITY.md` a test patterns:
 
 | Security Item | Test Pattern | Archivo |
 |---------------|-------------|---------|
@@ -20,7 +20,7 @@ Mapeo de `docs/SECURITY.md` a test patterns:
 | Max uint overflow | Fee calc con `type(uint256).max` → no overflow | `fees.test.ts` |
 | `_disableInitializers` | Re-llamar `initialize()` → revert | `upgrade.test.ts` |
 
-> **Checklist completo**: `docs/SECURITY.md` (17 items). **Echidna invariants**: ver `defi-security`.
+> **Checklist completo**: `docs/product/SECURITY.md` (17 items). **Echidna invariants**: ver `defi-security`.
 
 ### Invariant Helper (viem + node:assert)
 

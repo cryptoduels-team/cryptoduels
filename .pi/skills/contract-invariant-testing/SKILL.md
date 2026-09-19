@@ -43,7 +43,7 @@ Unit tests verify specific execution paths with hand-chosen inputs. Invariant te
 
 For a contract holding user funds, unit tests can prove "deposit then withdraw works correctly." Invariant tests prove "no sequence of calls, in any order, with any inputs, can ever break the accounting." That is a categorically stronger guarantee.
 
-The four formal invariants in `docs/SECURITY.md` are the primary targets for this test suite.
+The four formal invariants in `docs/product/SECURITY.md` are the primary targets for this test suite.
 
 ---
 
