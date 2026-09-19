@@ -460,4 +460,4 @@ con las mitigaciones de este doc es la opcion correcta. Considerar alternativas 
 | `ws-protocol` | Zod schema WS, parsing, autenticación SIWE |
 | `frontend-web3` | Wagmi v2, escritura on-chain, wallet connection |
 | `on-chain-event-listener` | Subscripción a eventos del resolver en el worker |
-| `docs/GAMES.md` | Game type registry, plugin interface base, future games |
+| `docs/product/GAMES.md` | Game type registry, plugin interface base, future games |

@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for `gameReducer` — §5 of `docs/MATCHMAKING-WS-CONSTITUTION.md`.
+ * Property-based invariants for `gameReducer` — §5 of `docs/constitutions/MATCHMAKING-WS-CONSTITUTION.md`.
  * fast-check 4.7. 5 INV-X / 5 it() blocks.
  *
  * Adds quantitative guarantees on top of the 36 example tests in `reducer.test.ts`.

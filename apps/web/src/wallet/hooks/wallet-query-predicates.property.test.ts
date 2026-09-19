@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for WalletQueryPredicates — §1 of `docs/WALLET-CONSTITUTION.md`.
+ * Property-based invariants for WalletQueryPredicates — §1 of `docs/constitutions/WALLET-CONSTITUTION.md`.
  * fast-check 4.7. 3 INV-X / 3 it() blocks.
  *
  * Origen del SUT: `bugfix/ronin-stale-read-after-write` (Engram #397). Los 3 predicates

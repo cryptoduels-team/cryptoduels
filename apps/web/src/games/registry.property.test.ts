@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for GameRegistry — §4 of `docs/DUEL-GAMES-CONSTITUTION.md`.
+ * Property-based invariants for GameRegistry — §4 of `docs/constitutions/DUEL-GAMES-CONSTITUTION.md`.
  * fast-check 4.7. 3 INV-X / 3 it() blocks.
  *
  * Tests the static configuration registry that maps `gameType` (uint8 from

@@ -72,7 +72,7 @@ with expected output + rollback) · Verification after fix · Escalation · Last
 
 Template: `docs/runbooks/postmortem-template.md`. Blameless, timeline-driven,
 root cause + action items with owners. Every fund-moving SEV1/SEV2 gets one;
-link it from `docs/PRE-MAINNET-CHECKLIST.md` when it exposes a gap.
+link it from `docs/product/PRE-MAINNET-CHECKLIST.md` when it exposes a gap.
 
 ## Regulatory hooks
 

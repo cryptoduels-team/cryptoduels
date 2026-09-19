@@ -287,7 +287,7 @@ gameType: z.number().int().min(0).max(3) // was .max(2)
 
 ## 10. Docs Update
 
-Add to `docs/GAMES.md` under the games list:
+Add to `docs/product/GAMES.md` under the games list:
 
 ```markdown
 ### Rock-Paper-Scissors (gameType 3)

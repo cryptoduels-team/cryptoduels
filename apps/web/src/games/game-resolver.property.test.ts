@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for GameResolverDeterminism — §2 of `docs/DUEL-GAMES-CONSTITUTION.md`.
+ * Property-based invariants for GameResolverDeterminism — §2 of `docs/constitutions/DUEL-GAMES-CONSTITUTION.md`.
  * fast-check 4.7. 3 INV-X / 4 it() blocks.
  *
  * Tests the 3 VRF-mode resolvers (`coin-flip`, `dice`, `higher-lower`) as a

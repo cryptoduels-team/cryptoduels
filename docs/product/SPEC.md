@@ -26,9 +26,9 @@ CryptoDuels is a P2P duel platform on Ronin L2 (OP Stack). Players deposit USDC,
 | [RONIN.md](RONIN.md) | Ronin ecosystem, RPC, Gas, SDKs, grants |
 | [PHASES.md](PHASES.md) | Implementation phases, roadmap, checklist |
 | [PRE-MAINNET-CHECKLIST.md](PRE-MAINNET-CHECKLIST.md) | Pre-mainnet deployment checklist |
-| [security/threat-model.md](security/threat-model.md) | STRIDE threat model |
-| [compliance.md](compliance.md) | Regulatory compliance (RGPD + CRA) |
-| [dependencies.md](dependencies.md) | Dependency inventory and admission |
+| [security/threat-model.md](../security/threat-model.md) | STRIDE threat model |
+| [compliance.md](../compliance.md) | Regulatory compliance (RGPD + CRA) |
+| [dependencies.md](../dependencies.md) | Dependency inventory and admission |
 | [README.md](../README.md) | Project overview, quick start |
 | [diagrams/README.html](diagrams/README.html) | Flow diagrams (nuevo en este PR) |
 

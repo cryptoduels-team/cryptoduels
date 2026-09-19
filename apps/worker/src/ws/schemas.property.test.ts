@@ -1,6 +1,6 @@
 /**
  * Property-based tests for ClientMessageSchema (5 of 7 INV-X — see DUELS-style
- * `docs/SCHEMAS-CONSTITUTION.md` §1.1-1.5). Remaining 2 in normalize-address.
+ * `docs/constitutions/SCHEMAS-CONSTITUTION.md` §1.1-1.5). Remaining 2 in normalize-address.
  */
 
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';

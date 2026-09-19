@@ -69,7 +69,7 @@ file: `> Superseded by ADR-NNNN.` That is the only permitted edit.
   does not perform security audits (`self-security-audit`) — those may
   *recommend* an ADR.
 - If a decision changes WS protocol, contracts, or fund flows, the ADR must
-  name which `docs/PRE-MAINNET-CHECKLIST.md` items it affects.
+  name which `docs/product/PRE-MAINNET-CHECKLIST.md` items it affects.
 
 ## Quality gate (self-check before commit)
 

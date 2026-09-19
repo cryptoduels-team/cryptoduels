@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for OrphanHandler — §1 of `docs/CHESS-CONSTITUTION.md`.
+ * Property-based invariants for OrphanHandler — §1 of `docs/constitutions/CHESS-CONSTITUTION.md`.
  * fast-check 4.7. 2 INV-X / 2 it() blocks.
  */
 

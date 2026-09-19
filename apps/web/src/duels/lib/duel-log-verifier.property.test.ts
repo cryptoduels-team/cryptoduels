@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for DuelLogVerifier — §4 of `docs/DUEL-GAMES-CONSTITUTION.md`.
+ * Property-based invariants for DuelLogVerifier — §4 of `docs/constitutions/DUEL-GAMES-CONSTITUTION.md`.
  * fast-check 4.7. 5 INV-X / 5 it() blocks.
  *
  * `extractAndVerifyDuelLog` decides whether a `DuelResolved` log agrees with

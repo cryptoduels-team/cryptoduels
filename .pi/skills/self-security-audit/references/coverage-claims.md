@@ -7,7 +7,7 @@
 > dependencia de validador.
 >
 > **Cuándo usar:** Fase 1 (al planificar el barrido), al cerrar cada fase, y antes de escribir
-> cualquier afirmación de cobertura en el reporte o en `docs/SECURITY.md`.
+> cualquier afirmación de cobertura en el reporte o en `docs/product/SECURITY.md`.
 
 ## La regla
 
@@ -82,7 +82,7 @@ Reglas de identidad:
 
 ## Formato mínimo
 
-Tabla markdown en el reporte de auditoría (o en `docs/SECURITY.md`):
+Tabla markdown en el reporte de auditoría (o en `docs/product/SECURITY.md`):
 
 ```markdown
 | Surface | Boundary | Subsystem | Attack class | Estado | Revisado | Evidencia |

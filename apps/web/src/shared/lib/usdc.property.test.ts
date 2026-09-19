@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for `USDCStringMath` — §4.2 of `docs/AUTH-LOBBY-SHARED-CONSTITUTION.md`.
+ * Property-based invariants for `USDCStringMath` — §4.2 of `docs/constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md`.
  * fast-check 4.7. 3 INV-X / 3 it() blocks.
  *
  * Tests `compareUSDC`, `isPositiveUSDC`, and `formatUSDCDisplay` — the pure

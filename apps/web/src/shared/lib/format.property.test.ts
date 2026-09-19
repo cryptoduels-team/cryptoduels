@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for `USDCFormatters` — §4.1 of `docs/AUTH-LOBBY-SHARED-CONSTITUTION.md`.
+ * Property-based invariants for `USDCFormatters` — §4.1 of `docs/constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md`.
  * fast-check 4.7. 3 INV-X / 3 it() blocks.
  *
  * Adds quantitative guarantees on top of the example tests in `format.test.ts`.

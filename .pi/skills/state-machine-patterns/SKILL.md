@@ -431,8 +431,8 @@ duel.isActive = true; duel.isResolved = true  // estado inválido: ambos true
 | Archivo | Descripción | Cuándo leer |
 |---------|-------------|-------------|
 | `references/cryptoduels-machines.md` | TypeScript completo (5 machines): types, guards, side effects, diagramas Mermaid | Implementar cualquiera de las 5 machines |
-| `docs/SPEC.md` | Spec completa de duelos y flujos | Implementar flujos de negocio |
-| `docs/GAMES.md` | Lógica de juegos (seed → resultado) | Implementar GameResolver |
+| `docs/product/SPEC.md` | Spec completa de duelos y flujos | Implementar flujos de negocio |
+| `docs/product/GAMES.md` | Lógica de juegos (seed → resultado) | Implementar GameResolver |
 | `contracts/src/CryptoDuelsVault.sol` | Implementación on-chain | Extender contrato |
 | `packages/shared/src/types/duel-state-machine.ts` | DUEL_TRANSITIONS + makeStateMachine + InvalidTransitionError (4 states) | Usar transiciones off-chain |
 | `packages/shared/src/types/duel.ts` | DuelStatus enum (4 states) + GameType enum | Referencia de estados on-chain |

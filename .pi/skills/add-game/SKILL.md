@@ -24,7 +24,7 @@ metadata:
     - "**/animation.tsx"
     - "**/constants/games.ts"
     - "**/types/duel.ts"
-    - "docs/GAMES.md"
+    - "docs/product/GAMES.md"
   bashPattern:
     - "gameType"
     - "GameResolver"
@@ -108,7 +108,7 @@ Order matters. For code patterns, see [references/layer-implementation.md](refer
 - [ ] **Step 9** — Frontend: create plugin folder `apps/web/src/games/<slug>/` with PascalCase `<Name>Animation.tsx` (VRF) or `<Name>Game.tsx` (skill) + `resolver.ts` (VRF) + `config.ts`
 - [ ] **Step 10** — Register in `apps/web/src/games/registry.ts` (and add icon to `GAME_ICONS`)
 - [ ] **Step 11** — Parity test (VRF only): Solidity ↔ TypeScript identical winners over 100+ seeds
-- [ ] **Step 12** — Update `docs/GAMES.md` with new game spec
+- [ ] **Step 12** — Update `docs/product/GAMES.md` with new game spec
 
 ---
 
@@ -255,7 +255,7 @@ Nota: `staggerChildren` y `staggerDirection` deprecated en 12.22.0 → usar `del
 | `error-handling-patterns` | viem `BaseError.walk()` | Parity test errors |
 | `zod-4` | `treeifyError`/`flattenError` | WS validation errors |
 | `defi-security` §Threat Model | VRF security, admin safety | Security review |
-| `docs/GAMES.md` | Specs, future games | Reference |
+| `docs/product/GAMES.md` | Specs, future games | Reference |
 
 ---
 

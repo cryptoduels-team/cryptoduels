@@ -179,7 +179,7 @@ npx hardhat compile
 - [ ] 4 invariantes formales tienen tests
 - [ ] Certora specs verifican solvencia
 - [ ] Fuzz testing >10K runs
-- [ ] Cada edge case de `docs/SECURITY.md` tiene test
+- [ ] Cada edge case de `docs/product/SECURITY.md` tiene test
 
 ### Vector 3: UUPS proxy upgrade
 

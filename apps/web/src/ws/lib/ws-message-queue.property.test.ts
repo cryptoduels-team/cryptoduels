@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for WsMessageQueue — §4 of `docs/MATCHMAKING-WS-CONSTITUTION.md`.
+ * Property-based invariants for WsMessageQueue — §4 of `docs/constitutions/MATCHMAKING-WS-CONSTITUTION.md`.
  * fast-check 4.7. 3 INV-X / 3 it() blocks.
  *
  * Tests the pure queue functions extracted from `useWebSocket.ts`:

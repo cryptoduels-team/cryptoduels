@@ -20,7 +20,7 @@ export function extractValues(seed: bigint): { p1Value: number; p2Value: number 
  * Each player gets a number 1-100. Higher number wins. Tie → tiebreaker from seed.
  *
  * @security PARITY: This resolver MUST produce identical results to GameResolver.sol.
- * Parity test required before mainnet — tracked in docs/PHASES.md.
+ * Parity test required before mainnet — tracked in docs/product/PHASES.md.
  */
 export function interpretResult(seed: bigint, players: [string, string]): GameResult {
   const { p1Value, p2Value } = extractValues(seed);

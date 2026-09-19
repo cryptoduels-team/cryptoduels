@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for WsBackoff — §3 of `docs/MATCHMAKING-WS-CONSTITUTION.md`.
+ * Property-based invariants for WsBackoff — §3 of `docs/constitutions/MATCHMAKING-WS-CONSTITUTION.md`.
  * fast-check 4.7. 3 INV-X / 3 it() blocks.
  *
  * Tests `backoffDelay(attempt, unitRng)` — pure function called by

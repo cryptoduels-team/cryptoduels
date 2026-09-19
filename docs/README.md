@@ -1,30 +1,52 @@
 # Documentación de CryptoDuels
 
 Índice de `docs/`. Cada archivo aparece exactamente una vez. Generado y
-verificado contra el árbol de git el 2026-09-16 (skill `sync-project-docs`,
-auditoría de la sección de documentos). Las fechas "Última verificación"
-salen de `git log -1 --format=%cs` o de la línea `Currency:` del propio
-documento — nunca inventadas.
+verificado contra el árbol de git; reorganizado físicamente el 2026-09-19
+(`product/`, `constitutions/`). Las fechas "Última verificación" salen de
+`git log -1 --format=%cs` o de la línea `Currency:` del propio documento —
+nunca inventadas.
 
-Los documentos de código viven en inglés por convención de artefactos; el
-corpus histórico de este directorio es bilingüe (español para docs de
-producto/operación).
+**Idioma**: los documentos de este árbol están en español por decisión del
+director (2026-09-19). Excepción histórica: los ADRs (`docs/adr/`) no se
+reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 
-## Núcleo del producto
+## Núcleo del producto — `docs/product/`
 
 | Documento | Cubre | Última verificación |
 |---|---|---|
-| [SPEC.md](SPEC.md) | Índice fino de la documentación del producto | 2026-09-16 |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | High-level, flujo de duelo, componentes, índice de trade-offs | 2026-09-11 |
-| [STACK.md](STACK.md) | Stack y dependencias por workspace | 2026-08-31 |
-| [ECONOMY.md](ECONOMY.md) | Tiers, fees, distribución, costes | 2026-08-31 |
-| [GAMES.md](GAMES.md) | Juegos VRF + skill, plugin system | 2026-08-31 |
-| [RONIN.md](RONIN.md) | Ecosistema Ronin (post-L2), SDKs, gas | 2026-08-31 |
-| [SECURITY.md](SECURITY.md) | Invariantes, edge cases, checklist auditoría | 2026-08-31 |
-| [CONVENTIONS.md](CONVENTIONS.md) | Convenciones de desarrollo | 2026-08-31 |
-| [PHASES.md](PHASES.md) | Fases de implementación y roadmap | 2026-09-16 |
-| [COMPETITORS.md](COMPETITORS.md) | Estudio de mercado (snapshot histórico 2026-03) | 2026-09-16 |
-| [PRE-MAINNET-CHECKLIST.md](PRE-MAINNET-CHECKLIST.md) | Gate de mainnet | 2026-08-31 |
+| [product/SPEC.md](product/SPEC.md) | Índice fino de la documentación del producto | 2026-09-16 |
+| [product/ARCHITECTURE.md](product/ARCHITECTURE.md) | High-level, flujo de duelo, componentes, índice de trade-offs | 2026-09-11 |
+| [product/STACK.md](product/STACK.md) | Stack y dependencias por workspace | 2026-08-31 |
+| [product/ECONOMY.md](product/ECONOMY.md) | Tiers, fees, distribución, costes | 2026-08-31 |
+| [product/GAMES.md](product/GAMES.md) | Juegos VRF + skill, plugin system | 2026-08-31 |
+| [product/RONIN.md](product/RONIN.md) | Ecosistema Ronin (post-L2), SDKs, gas | 2026-08-31 |
+| [product/SECURITY.md](product/SECURITY.md) | Invariantes, edge cases, checklist auditoría | 2026-08-31 |
+| [product/CONVENTIONS.md](product/CONVENTIONS.md) | Convenciones de desarrollo | 2026-08-31 |
+| [product/PHASES.md](product/PHASES.md) | Fases de implementación y roadmap | 2026-09-16 |
+| [product/COMPETITORS.md](product/COMPETITORS.md) | Estudio de mercado (snapshot histórico 2026-03) | 2026-09-16 |
+| [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | Gate de mainnet | 2026-08-31 |
+
+## Constituciones de dominio — `docs/constitutions/` (spec ejecutable + property tests)
+
+| Documento | Dominio | Última verificación |
+|---|---|---|
+| [constitutions/VAULT-CONSTITUTION.md](constitutions/VAULT-CONSTITUTION.md) | contracts/vault | 2026-09-16 (partial) |
+| [constitutions/RESOLVER-CONSTITUTION.md](constitutions/RESOLVER-CONSTITUTION.md) | contracts/resolver | 2026-09-16 (partial) |
+| [constitutions/SIWE-CONSTITUTION.md](constitutions/SIWE-CONSTITUTION.md) | worker/auth | 2026-09-16 (partial) |
+| [constitutions/SCHEMAS-CONSTITUTION.md](constitutions/SCHEMAS-CONSTITUTION.md) | shared/schemas | 2026-09-16 (partial) |
+| [constitutions/DUELS-CONSTITUTION.md](constitutions/DUELS-CONSTITUTION.md) | worker/duels | 2026-09-16 (partial) |
+| [constitutions/LISTENER-CONSTITUTION.md](constitutions/LISTENER-CONSTITUTION.md) | worker/listener | 2026-09-16 (partial) |
+| [constitutions/PROCESSOR-CONSTITUTION.md](constitutions/PROCESSOR-CONSTITUTION.md) | worker/processor | 2026-09-16 (partial) |
+| [constitutions/MATCHMAKING-CONSTITUTION.md](constitutions/MATCHMAKING-CONSTITUTION.md) | worker/matchmaking | 2026-09-16 (partial) |
+| [constitutions/NONCE-QUEUE-CONSTITUTION.md](constitutions/NONCE-QUEUE-CONSTITUTION.md) | worker/nonce-queue | 2026-09-16 (partial) |
+| [constitutions/WS-SAGA-CONSTITUTION.md](constitutions/WS-SAGA-CONSTITUTION.md) | worker/ws-saga | 2026-09-16 |
+| [constitutions/INFRA-CONSTITUTION.md](constitutions/INFRA-CONSTITUTION.md) | worker/infra | 2026-09-17 |
+| [constitutions/WS-SERVER-CONSTITUTION.md](constitutions/WS-SERVER-CONSTITUTION.md) | worker/ws-server | 2026-09-16 |
+| [constitutions/CHESS-CONSTITUTION.md](constitutions/CHESS-CONSTITUTION.md) | worker/chess | 2026-09-16 (partial) |
+| [constitutions/WALLET-CONSTITUTION.md](constitutions/WALLET-CONSTITUTION.md) | web/wallet | 2026-09-16 |
+| [constitutions/DUEL-GAMES-CONSTITUTION.md](constitutions/DUEL-GAMES-CONSTITUTION.md) | web/duel + web/games | 2026-09-16 |
+| [constitutions/MATCHMAKING-WS-CONSTITUTION.md](constitutions/MATCHMAKING-WS-CONSTITUTION.md) | web/matchmaking + web/ws cliente | 2026-09-16 |
+| [constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md](constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md) | web/auth + web/lobby + web/shared | 2026-09-16 |
 
 ## Diagramas de flujo — `docs/diagrams/` (Screaming Architecture, HTML autocontenido)
 
@@ -50,35 +72,7 @@ producto/operación).
 | [dependencies.md](dependencies.md) | Inventario y admisión de dependencias (evaluate-dependency) | 2026-08-31 |
 | [NOTICE-alfred-dev.md](NOTICE-alfred-dev.md) | Atribución MIT de archivos derivados de alfred-dev | 2026-08-31 |
 
-## Constituciones de dominio (spec ejecutable + property tests)
-
-| Documento | Dominio | Última verificación |
-|---|---|---|
-| [VAULT-CONSTITUTION.md](VAULT-CONSTITUTION.md) | contracts/vault | 2026-09-16 (partial) |
-| [RESOLVER-CONSTITUTION.md](RESOLVER-CONSTITUTION.md) | contracts/resolver | 2026-09-16 (partial) |
-| [SIWE-CONSTITUTION.md](SIWE-CONSTITUTION.md) | worker/auth | 2026-09-16 (partial) |
-| [SCHEMAS-CONSTITUTION.md](SCHEMAS-CONSTITUTION.md) | shared/schemas | 2026-09-16 (partial) |
-| [DUELS-CONSTITUTION.md](DUELS-CONSTITUTION.md) | worker/duels | 2026-09-16 (partial) |
-| [LISTENER-CONSTITUTION.md](LISTENER-CONSTITUTION.md) | worker/listener | 2026-09-16 (partial) |
-| [PROCESSOR-CONSTITUTION.md](PROCESSOR-CONSTITUTION.md) | worker/processor | 2026-09-16 (partial) |
-| [MATCHMAKING-CONSTITUTION.md](MATCHMAKING-CONSTITUTION.md) | worker/matchmaking | 2026-09-16 (partial) |
-| [NONCE-QUEUE-CONSTITUTION.md](NONCE-QUEUE-CONSTITUTION.md) | worker/nonce-queue | 2026-09-16 (partial) |
-| [WS-SAGA-CONSTITUTION.md](WS-SAGA-CONSTITUTION.md) | worker/ws-saga | 2026-09-16 |
-| [INFRA-CONSTITUTION.md](INFRA-CONSTITUTION.md) | worker/infra | 2026-09-17 |
-| [WS-SERVER-CONSTITUTION.md](WS-SERVER-CONSTITUTION.md) | worker/ws-server | 2026-09-16 |
-| [CHESS-CONSTITUTION.md](CHESS-CONSTITUTION.md) | worker/chess | 2026-09-16 (partial) |
-| [WALLET-CONSTITUTION.md](WALLET-CONSTITUTION.md) | web/wallet | 2026-09-16 |
-| [DUEL-GAMES-CONSTITUTION.md](DUEL-GAMES-CONSTITUTION.md) | web/duel + web/games | 2026-09-16 |
-| [MATCHMAKING-WS-CONSTITUTION.md](MATCHMAKING-WS-CONSTITUTION.md) | web/matchmaking + web/ws cliente | 2026-09-16 |
-| [AUTH-LOBBY-SHARED-CONSTITUTION.md](AUTH-LOBBY-SHARED-CONSTITUTION.md) | web/auth + web/lobby + web/shared | 2026-09-16 |
-
-## Hooks y tooling
-
-| Documento | Cubre | Última verificación |
-|---|---|---|
-| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | Estado actual de enforcement hooks | 2026-09-12 |
-
-## ADRs — `docs/adr/` (convención `NNNN-slug.md`)
+## ADRs — `docs/adr/` (convención `NNNN-slug.md`; históricos, no se reescriben)
 
 | Documento | Decisión | Fecha |
 |---|---|---|
@@ -99,6 +93,12 @@ producto/operación).
 | [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | Cache build de Vercel envenenada (stub pnpm) | 2026-09-16 |
 | [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | Plantilla de postmortem | 2026-08-31 |
 
+## Hooks y tooling
+
+| Documento | Cubre | Última verificación |
+|---|---|---|
+| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | Estado actual de enforcement hooks | 2026-09-12 |
+
 ## Templates — `docs/templates/`
 
 | Template | Uso | Última verificación |
@@ -111,19 +111,20 @@ producto/operación).
 
 ## Stale / a vigilar
 
-- INFRA-CONSTITUTION.md: las rutas de SUTs se corrigieron
+- constitutions/INFRA-CONSTITUTION.md: las rutas de SUTs se corrigieron
   a la migración Effect-TS (`effect-circuit-breaker.ts`, `effect-retry.ts`), pero
   el documento requiere un rework mayor para describir las APIs/INV-X actuales —
   deuda registrada en Engram (tech-debt/docs/infra-constitution-effect-rework).
 - Constituciones marcadas "(partial)": verificadas contra código el 2026-09-16
   con caveats — el detalle exacto de lo verificado y lo pendiente vive en la
   línea `Currency:` de cada documento.
-- COMPETITORS.md: snapshot de mercado 2026-03 — llevan la
+- product/COMPETITORS.md: snapshot de mercado 2026-03 — llevan la
   advertencia en el propio documento; re-verificar antes de decidir con ellos.
 
 ## Reglas del índice
 
 - Documento nuevo bajo `docs/` → añadir su fila aquí (skill `sync-project-docs`).
+  Producto → `product/`; constitución de dominio → `constitutions/`.
 - Los markers `> Currency: verified against codebase YYYY-MM-DD.` near the top
   are refreshed by the same skill or by `docs(chore)` cycles.
 - Página HTML nueva bajo `docs/diagrams/` → fila en la sección "Diagramas de

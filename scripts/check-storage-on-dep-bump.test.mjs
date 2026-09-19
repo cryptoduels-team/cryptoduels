@@ -141,7 +141,7 @@ describe('shouldCheckStorageLayout — orchestrator over staged files', () => {
   });
 
   it('returns false when no relevant files are staged', () => {
-    const staged = ['apps/web/src/games/coin-flip/resolver.ts', 'docs/PHASES.md'];
+    const staged = ['apps/web/src/games/coin-flip/resolver.ts', 'docs/product/PHASES.md'];
     const result = shouldCheckStorageLayout(staged, fakeDiff({}));
     assert.equal(result.matched, false);
   });

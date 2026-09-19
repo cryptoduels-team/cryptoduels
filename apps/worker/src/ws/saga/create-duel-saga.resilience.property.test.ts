@@ -1,6 +1,6 @@
 /**
  * Property-based resilience invariants for `createDuelSaga` — executable
- * §1.5-§1.7 of `docs/WS-SAGA-CONSTITUTION.md`. Companion to
+ * §1.5-§1.7 of `docs/constitutions/WS-SAGA-CONSTITUTION.md`. Companion to
  * `create-duel-saga.property.test.ts` (lifecycle invariants 1-4).
  *
  * Properties covered here (resilience boundaries):

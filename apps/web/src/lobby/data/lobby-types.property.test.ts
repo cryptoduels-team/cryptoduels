@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for `LobbyTierEconomics` — §4.5 of `docs/AUTH-LOBBY-SHARED-CONSTITUTION.md`.
+ * Property-based invariants for `LobbyTierEconomics` — §4.5 of `docs/constitutions/AUTH-LOBBY-SHARED-CONSTITUTION.md`.
  * 2 INV-X / 2 it() blocks.
  *
  * Adds BigInt-precise economic invariants on top of the `parseFloat` +

@@ -34,4 +34,4 @@
 | `.pi/skills/ws-protocol/SKILL.md` | Worker WebSocket server setup, SIWE auth flow, connection lifecycle |
 | `.pi/skills/siwe-authentication/SKILL.md` | SIWE token generation and validation |
 | `.pi/skills/data-validation-patterns/SKILL.md` | Zod schemas, inbound message validation |
-| `docs/SPEC.md` | Authoritative spec — matchmaking flow, duel lifecycle |
+| `docs/product/SPEC.md` | Authoritative spec — matchmaking flow, duel lifecycle |

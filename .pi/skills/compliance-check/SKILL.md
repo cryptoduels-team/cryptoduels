@@ -51,7 +51,7 @@ must cite an artifact that exists in this repo or names a real gap.
 
 1. Read the current `docs/compliance.md` (create from template if absent).
 2. For each control row, verify the cited evidence file still exists and
-   still claims what the row says (`docs/SECURITY.md`,
+   still claims what the row says (`docs/product/SECURITY.md`,
    el wiring de plugins/hooks del runtime, `.github/workflows/`,
    `docs/runbooks/`, ADR-0008).
 3. Data flows: document at least the SIWE login flow (address + signature →
@@ -63,7 +63,7 @@ must cite an artifact that exists in this repo or names a real gap.
    address) — do not invent new legal theory silently; escalate changes to a
    human with an ADR via write-adr.
 5. CRA vulnerability handling: cross-check that the disclosure contact in
-   `docs/SECURITY.md` is current and that SBOM practice (docs/templates/sbom.md)
+   `docs/product/SECURITY.md` is current and that SBOM practice (docs/templates/sbom.md)
    has an owner; reportable-event timing links to incident-response runbooks.
 6. Append the review date and reviewer to the verdict table; list open gaps
    with owners.

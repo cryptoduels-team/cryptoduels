@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for ChessBot — §1 of `docs/CHESS-CONSTITUTION.md`.
+ * Property-based invariants for ChessBot — §1 of `docs/constitutions/CHESS-CONSTITUTION.md`.
  * fast-check 4.7. 1 INV-X / 1 it() block.
  *
  * Nota: el bot usa `crypto.getRandomValues` para selección uniforme — no determinista.

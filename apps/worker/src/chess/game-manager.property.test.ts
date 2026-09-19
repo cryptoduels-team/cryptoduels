@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for ChessGameManager — §1 of `docs/CHESS-CONSTITUTION.md`.
+ * Property-based invariants for ChessGameManager — §1 of `docs/constitutions/CHESS-CONSTITUTION.md`.
  * fast-check 4.7. 3 INV-X / 4 it() blocks (INV-ClockDeductedOnMove split en 2: under + over budget).
  */
 

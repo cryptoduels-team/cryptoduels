@@ -16,7 +16,7 @@ export function extractRolls(seed: bigint): { p1Roll: number; p2Roll: number } {
  * Each player rolls 1d6. Higher number wins. Tie → tiebreaker from seed.
  *
  * @security PARITY: This resolver MUST produce identical results to GameResolver.sol.
- * When the contract is written, add a parity test. See docs/GAMES.md.
+ * When the contract is written, add a parity test. See docs/product/GAMES.md.
  */
 export function interpretResult(seed: bigint, players: [string, string]): GameResult {
   const { p1Roll, p2Roll } = extractRolls(seed);

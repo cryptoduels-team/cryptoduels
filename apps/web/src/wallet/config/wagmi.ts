@@ -160,7 +160,7 @@ function createWagmiConfig() {
   // @security Post-Skynet sunset: explicit transports are MANDATORY.
   // getDefaultConfig falls back to chain.rpcUrls.default which points to
   // Skynet (sunset) — omitting transports breaks all on-chain reads silently.
-  // Defaults are the current official public Ronin RPCs (docs/RONIN.md,
+  // Defaults are the current official public Ronin RPCs (docs/product/RONIN.md,
   // deploy-ronin skill) so a missing env var NEVER falls back to the sunset
   // Skynet endpoint. The env var overrides the default when present.
   const roninRpc = process.env.NEXT_PUBLIC_RONIN_RPC_URL ?? 'https://api.roninchain.com/rpc';

@@ -367,7 +367,7 @@ redis-cli OBJECT ENCODING matchmaking:coinflip:1000000
 
 ## 10. Bot Fallback — Implementación completa de `handleBotOffer`
 
-> Solo cargar al implementar el flujo de consentimiento de bot. Fuente de verdad: `SKILL.md` §16 + `docs/MATCHMAKING-CONSTITUTION.md` §1 propiedad #8.
+> Solo cargar al implementar el flujo de consentimiento de bot. Fuente de verdad: `SKILL.md` §16 + `docs/constitutions/MATCHMAKING-CONSTITUTION.md` §1 propiedad #8.
 
 ```typescript
 // Estado Redis del bot offer
@@ -432,7 +432,7 @@ const BOT_ADDRESS = process.env.BOT_OPERATOR_ADDRESS as string;
 **Notas de implementación:**
 - `BOT_ADDRESS` necesita mutex propio igual que cualquier jugador: `acquirePlayerLock(redis, BOT_ADDRESS)`.
 - Si hay múltiples humanos en timeout simultáneo, el bot puede estar "ocupado" (lock tomado). Serialización natural.
-- El contrato puede necesitar lógica especial si el bot no paga escrow real — verificar con `docs/SPEC.md`.
+- El contrato puede necesitar lógica especial si el bot no paga escrow real — verificar con `docs/product/SPEC.md`.
 - Tests: `bot.test.ts` (happy path + expired offer + lock contention) + `INV-Consent` `it.todo` en property tests.
 
 ---

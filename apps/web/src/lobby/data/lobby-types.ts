@@ -3,7 +3,7 @@
  *
  * These are NOT mock data — they define structural types and tier
  * configuration used by both mock and real implementations.
- * Tier amounts match docs/ECONOMY.md exactly.
+ * Tier amounts match docs/product/ECONOMY.md exactly.
  */
 
 import { GAME_META } from '@cryptoduels/shared/src/constants/games';
@@ -51,7 +51,7 @@ export const MOCK_GAMES: readonly MockGame[] = Object.freeze(
   })),
 );
 
-// Amounts and prizes match docs/ECONOMY.md exactly. IDs are 1-indexed to match packages/shared/src/constants/tiers.ts
+// Amounts and prizes match docs/product/ECONOMY.md exactly. IDs are 1-indexed to match packages/shared/src/constants/tiers.ts
 export const MOCK_TIERS: readonly MockTier[] = Object.freeze([
   { id: 1, amount: '1.00', prizePool: '1.90', fee: '0.10', feeLabel: '5% comisión', feeBps: 500 },
   { id: 2, amount: '5.00', prizePool: '9.60', fee: '0.40', feeLabel: '4% comisión', feeBps: 400 },

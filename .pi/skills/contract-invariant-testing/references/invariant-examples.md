@@ -315,7 +315,7 @@ import {VaultHandler} from "./VaultHandler.sol";
 // import {MockUSDC} from "../mocks/MockUSDC.sol";
 
 /// @title VaultInvariantTest
-/// @notice Asserts CryptoDuels' 4 formal invariants from docs/SECURITY.md
+/// @notice Asserts CryptoDuels' 4 formal invariants from docs/product/SECURITY.md
 ///         using stateful Foundry fuzzing via a handler contract.
 ///
 /// Run: forge test --match-path "test/invariant/VaultInvariantTest.t.sol" -vv

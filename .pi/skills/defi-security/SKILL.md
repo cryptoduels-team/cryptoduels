@@ -27,7 +27,7 @@ metadata:
     - "contracts/**/*.sol"
     - "**/test/**security*"
     - "**/audit*"
-    - "**/docs/SECURITY.md"
+    - "**/docs/product/SECURITY.md"
     - "**/.slither*"
   bashPattern:
     - "slither"
@@ -409,7 +409,7 @@ Circle can pause USDC globally. If paused: **degraded mode** — worker blocks n
 | [references/audit-tooling.md](references/audit-tooling.md) | Slither/Mythril/Echidna/Medusa setup, CI integration, Foundry handler pattern |
 | [references/audit-prep.md](references/audit-prep.md) | Engagement process, NatSpec templates, firm pricing, bug bounty setup |
 | [references/2025-2026-incidents.md](references/2025-2026-incidents.md) | Bybit hack details, EIP-7702 vectors, Drift post-mortem, cross-chain attacks |
-| `docs/SECURITY.md` | Invariants and known risks — share with auditors |
-| `docs/ARCHITECTURE.md` | Architecture doc — provide to auditors at kickoff |
+| `docs/product/SECURITY.md` | Invariants and known risks — share with auditors |
+| `docs/product/ARCHITECTURE.md` | Architecture doc — provide to auditors at kickoff |
 | `solidity-testing` skill | Test suite structure, loadFixture, coverage targets |
 | `gnosis-safe-multisig` skill | Setting up multisig for upgrade admin before audit |

@@ -1,5 +1,5 @@
 /**
- * Property-based invariants for AmountInputValidator — §1 of `docs/WALLET-CONSTITUTION.md`.
+ * Property-based invariants for AmountInputValidator — §1 of `docs/constitutions/WALLET-CONSTITUTION.md`.
  * fast-check 4.7. 2 INV-X / 2 it() blocks (split por branch — accepts vs rejects).
  *
  * El validator es la primera línea contra inputs maliciosos antes de `parseUnits`.

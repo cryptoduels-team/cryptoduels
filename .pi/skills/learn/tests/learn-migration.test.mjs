@@ -216,17 +216,17 @@ describe('W6 — skill-sync referenced as skill, not slash command', () => {
 });
 
 describe('W7 — Optional project files must have existence guard', () => {
-  test('docs/SPEC.md read must be guarded', () => {
+  test('docs/product/SPEC.md read must be guarded', () => {
     assert.ok(
-      skillMd.includes('docs/SPEC.md') && skillMd.match(/exist|existe|Si.*docs\/SPEC/i),
-      'docs/SPEC.md read must be conditional on file existence',
+      skillMd.includes('docs/product/SPEC.md') && skillMd.match(/exist|existe|Si.*docs\/SPEC/i),
+      'docs/product/SPEC.md read must be conditional on file existence',
     );
   });
 
-  test('docs/STACK.md read must be guarded', () => {
+  test('docs/product/STACK.md read must be guarded', () => {
     assert.ok(
-      skillMd.includes('docs/STACK.md') && skillMd.match(/exist|existe|Si.*docs\/STACK/i),
-      'docs/STACK.md read must be conditional on file existence',
+      skillMd.includes('docs/product/STACK.md') && skillMd.match(/exist|existe|Si.*docs\/STACK/i),
+      'docs/product/STACK.md read must be conditional on file existence',
     );
   });
 });

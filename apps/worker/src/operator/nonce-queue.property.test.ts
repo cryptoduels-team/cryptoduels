@@ -1,6 +1,6 @@
 /**
  * Property-based invariant tests for `NonceQueue` — executable §1 of
- * `docs/NONCE-QUEUE-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
+ * `docs/constitutions/NONCE-QUEUE-CONSTITUTION.md`. Uses `fast-check` 4.7 with shrinking.
  * Complements `nonce-queue.test.ts` (example-based) and
  * `nonce-queue-mutation-coverage.test.ts` (Stryker survivors, baseline 80.82%
  * per PR #225).

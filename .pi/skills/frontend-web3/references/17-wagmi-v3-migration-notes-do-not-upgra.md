@@ -83,6 +83,6 @@ const { open, show, hide } = useTantoModal();
 | [references/game-plugin-system.md](references/game-plugin-system.md) | GamePlugin interface, registry, interpretResult, WS client + SIWE | Game plugins, WS client |
 | `money-decimal-handling` skill | BigInt, parseUnits, formatUnits, fee math | Any USDC calculation |
 | `ws-protocol` skill | WS server-side, SIWE server verification, reconnect | Integrating WS |
-| `docs/SPEC.md` §7 | Frontend spec, pages, routing | General reference |
-| `docs/RONIN.md` | Ecosystem, addresses, SDKs | Ronin-specific config |
-| `docs/GAMES.md` | Game logic, seed-to-result | Game plugins |
+| `docs/product/SPEC.md` §7 | Frontend spec, pages, routing | General reference |
+| `docs/product/RONIN.md` | Ecosystem, addresses, SDKs | Ronin-specific config |
+| `docs/product/GAMES.md` | Game logic, seed-to-result | Game plugins |

@@ -44,7 +44,7 @@ Auditors usan esta lista para configurar herramientas de formal verification (Ha
 - [ ] Cada evento con descripción de cuándo se emite
 - [ ] Roles y privilegios documentados: Owner, Operator, VRF Coordinator
 - [ ] Glosario de términos del dominio: duel, escrow, tier, operator, inDuel
-- [ ] `docs/ARCHITECTURE.md` actualizado con diagrama de flujo de fondos
+- [ ] `docs/product/ARCHITECTURE.md` actualizado con diagrama de flujo de fondos
 
 ### 5. Scope document para el auditor
 

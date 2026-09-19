@@ -12,7 +12,7 @@ import { withDepositsFixture } from '../helpers/fixtures.js';
  *
  * Complements the example-based tests in this directory by exercising
  * combinatorics that hand-written cases miss. Targets the 4 formal invariants
- * named in `docs/VAULT-CONSTITUTION.md`:
+ * named in `docs/constitutions/VAULT-CONSTITUTION.md`:
  *   - INV-Accounting     — sum cuadra tras toda secuencia de ops
  *   - INV-FeeExactness   — fee + prize == pot exacto (sin remainder fugado)
  *   - INV-VRFIdempotency — callbacks duplicados son no-op

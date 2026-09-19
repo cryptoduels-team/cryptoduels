@@ -1,6 +1,6 @@
 /**
  * Multi-worker invariant — operationalizes
- * docs/MATCHMAKING-CONSTITUTION.md adversarial Q7 (multi-worker concurrent).
+ * docs/constitutions/MATCHMAKING-CONSTITUTION.md adversarial Q7 (multi-worker concurrent).
  *
  * INV-Q7 — Atomic pair under multi-instance Redis: when two RedisMatchmakingQueue
  * instances share a Redis backend (post-MVP horizontal scale on Railway), a
