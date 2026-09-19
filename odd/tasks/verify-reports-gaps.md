@@ -14,16 +14,16 @@ Implementar la totalidad de los gaps documentados en `.pi/automations/verify-rep
 
 ## Work packages
 - **WP1-backend (M)**: 5 NOT_IMPL worker con TDD RED→GREEN.
-  - [ ] T1.1 bulkhead drain/reject-on-clear (`apps/worker/src/infra/bulkhead.ts`)
-  - [ ] T1.2 siwe requireCanonical (`apps/worker/src/auth/siwe.ts`)
-  - [ ] T1.3 TICK_INTERVAL exportado (`apps/worker/src/matchmaking/tick.ts`)
-  - [ ] T1.4 ws-api-key transporte (`apps/worker/src/operator/clients.ts`)
-  - [ ] T1.5 VRF timeout cableado al saga (`apps/worker/src/ws/saga/create-duel-saga.ts`)
+  - [x] T1.1 bulkhead drain/reject-on-clear (`apps/worker/src/infra/bulkhead.ts`)
+  - [x] T1.2 siwe requireCanonical (`apps/worker/src/auth/siwe.ts`)
+  - [x] T1.3 TICK_INTERVAL exportado (`apps/worker/src/matchmaking/tick.ts`)
+  - [x] T1.4 (decisión: query param, regla se alinea en WP8) ws-api-key transporte (`apps/worker/src/operator/clients.ts`)
+  - [x] T1.5 VRF timeout cableado al saga (`apps/worker/src/ws/saga/create-duel-saga.ts`)
 - **WP2-contratos (M)**: VIOLATION + DRIFT.
-  - [ ] T2.1 duel[7] → destructuring (`contracts/test/vault-vrf-gas-formula.test.ts:368`)
-  - [ ] T2.2 solc_version en `contracts/foundry.toml` (0.8.28, alineado con hardhat.config.ts)
-  - [ ] T2.3 OZ ^5.6.1 → ^5.7.x + suite completa verde
-  - [ ] T2.4 regla evm-version acepta osaka (rules.yaml)
+  - [x] T2.1 duel[7] → destructuring (`contracts/test/vault-vrf-gas-formula.test.ts:368`)
+  - [x] T2.2 solc_version en `contracts/foundry.toml` (0.8.28, alineado con hardhat.config.ts)
+  - [x] T2.3 (403 hardhat + 4 forge tests verdes) OZ ^5.6.1 → ^5.7.x + suite completa verde
+  - [x] T2.4 regla evm-version acepta osaka (rules.yaml)
 - **WP3-ci-seguridad (M)**:
   - [ ] T3.1 workflow Slither + `contracts/slither.config.json` + SARIF
   - [ ] T3.2 aderyn config/ajustes si la regla lo exige
@@ -47,8 +47,8 @@ Implementar la totalidad de los gaps documentados en `.pi/automations/verify-rep
 - Verify-reports actualizados: cada item resuelto marcado con evidencia (commit/PR).
 
 ## Estado
-- [ ] WP1 — pendiente
-- [ ] WP2 — pendiente
+- [x] WP1 — completado (TDD RED 11 fallos → GREEN 68 tests, tsc/biome limpios, commit 9d0e1f47)
+- [x] WP2 — completado
 - [ ] WP3 — pendiente
 - [ ] WP4 — pendiente
 - [ ] WP5 — pendiente

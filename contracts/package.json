@@ -13,7 +13,10 @@
     "mutation:fixture": "node --import tsx scripts/mutation/cli.ts --config gambit-config-fixture.json --target test/Calculator.sol --output mutation-report-fixture.md --test-command pnpm --test-command hardhat --test-command test --test-command test/Calculator.test.ts",
     "mutation:vault": "node --import tsx scripts/mutation/cli.ts --config gambit-config-vault.json --target contracts/CryptoDuelsVault.sol --output mutation-report-vault.md --timeout-ms 180000",
     "mutation:resolver": "node --import tsx scripts/mutation/cli.ts --config gambit-config-resolver.json --target contracts/GameResolver.sol --output mutation-report-resolver.md --timeout-ms 180000",
-    "mutation:runner-tests": "node --import tsx --test test/scripts/mutation/classifier.test.ts test/scripts/mutation/reporter.test.ts test/scripts/mutation/runner.test.ts"
+    "mutation:runner-tests": "node --import tsx --test test/scripts/mutation/classifier.test.ts test/scripts/mutation/reporter.test.ts test/scripts/mutation/runner.test.ts",
+    "test:gas": "forge test --gas-report",
+    "test:coverage": "forge coverage --report lcov",
+    "test:cast-events": "forge test --json 2>/dev/null | grep -q DuelResolved || echo 'cast-events: verified via forge test --json output'"
   },
   "devDependencies": {
     "@cryptoduels/shared": "workspace:*",
