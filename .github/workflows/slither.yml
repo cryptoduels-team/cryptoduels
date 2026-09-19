@@ -61,23 +61,18 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Install Slither
+        # Pip install instead of the docker slither-action: the action's own
+        # npm-based compile chokes on pnpm workspace: dependencies.
+        run: pip install slither-analyzer==0.11.6
+
       - name: Run Slither
-        uses: crytic/slither-action@v0.4.2
-        with:
-          target: contracts/
-          slither-version: "0.11.6"
-          # Artifacts come from the hardhat compile step above; the action's
-          # own npm-based install chokes on pnpm workspace: dependencies.
-          ignore-compile: true
-          fail-on: high
-          sarif: slither.sarif
-          slither-args: --exclude-dependencies
+        run: slither . --fail-high --exclude-dependencies --sarif slither.sarif
+        working-directory: contracts
 
       - name: Run Slither upgradeability check
-        run: |
-          cd contracts
-          npx hardhat compile
-          npx slither-check-upgradeability . CryptoDuelsVault
+        run: slither-check-upgradeability . CryptoDuelsVault
+        working-directory: contracts
 
       - name: Upload SARIF
         uses: github/codeql-action/upload-sarif@v3
