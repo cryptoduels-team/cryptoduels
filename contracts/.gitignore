@@ -12,3 +12,6 @@ foundry/corpus/*
 *.js.map
 *.d.ts
 *.d.ts.map
+
+# Slither SARIF output (generated)
+slither.sarif
