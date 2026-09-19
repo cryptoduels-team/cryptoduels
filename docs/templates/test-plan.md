@@ -1,56 +1,57 @@
 <!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
-# Test Plan — <feature or release>
+# Plan de pruebas — <funcionalidad o lanzamiento>
 
-<One or two sentences: what is being tested and why now.>
+<Una o dos líneas: qué se está probando y por qué ahora.>
 
-## Scope
+## Ámbito
 
-| In scope | Out of scope |
+| Dentro del ámbito | Fuera del ámbito |
 |---|---|
-| <modules, flows, contracts> | <explicit exclusions with reason> |
+| <módulos, flujos, contratos> | <exclusiones explícitas con motivo> |
 
-## Test layers
+## Capas de prueba
 
-| Layer | Runner | Target | Command |
+| Capa | Ejecutor | Objetivo | Comando |
 |---|---|---|---|
-| Unit | Vitest 4.1 (`--pool=forks`) | worker logic, hooks-bridge, shared | `npx vitest run` in the package |
-| Contract tests | Hardhat + viem | Solidity behavior, custom errors, events | `npx hardhat test` in `contracts/` |
-| Fuzz / invariant | Foundry forge | vault accounting, fee exactness, VRF idempotency | `forge test` / `forge invariant` in `contracts/` |
-| E2E | Playwright | critical user paths (SIWE → deposit → duel) | `npx playwright test` in `apps/web` |
+| Unitarias | Vitest 4.1 (`--pool=forks`) | lógica del worker, hooks-bridge, shared | `npx vitest run` en el paquete |
+| Contratos | Hardhat + viem | comportamiento Solidity, errores personalizados, eventos | `npx hardhat test` en `contracts/` |
+| Fuzz / invariant | Foundry forge | contabilidad del vault, exactitud de fees, idempotencia de VRF | `forge test` / `forge invariant` en `contracts/` |
+| E2E | Playwright | flujos críticos del usuario (SIWE → deposit → duel) | `npx playwright test` en `apps/web` |
 
-## Entry / exit criteria
+## Criterios de entrada / salida
 
-- **Entry**: code merged to the feature branch; CI lint + tsc green.
-- **Exit**: every mapped requirement has at least one passing test; no
-  `.skip`/`.todo` without a linked issue.
+- **Entrada**: código fusionado en la rama de funcionalidad; CI lint + tsc verde.
+- **Salida**: cada requisito mapeado tiene al menos una prueba pasando; no hay
+  `.skip`/`.todo` sin un issue vinculado.
 
-## Test data and fixtures
+## Datos y fixtures de prueba
 
-- Deterministic fixtures checked into `__tests__/fixtures/` or built by
-  factories — no live production data.
-- Secret-like fixtures MUST use documented public placeholder formats only
-  (see `secrets-guard` tests); never real credentials.
-- Blockchain tests use Hardhat EDR snapshots (`loadFixture`) or a local fork;
-  Ronin mainnet is read-only and never the target of destructive tests.
+- Fixtures deterministas verificados en `__tests__/fixtures/` o construidos por
+  factories — sin datos de producción reales.
+- Los fixtures tipo secreto DEBEN usar solo formatos públicos documentados (ver
+  tests de `secrets-guard`); nunca credenciales reales.
+- Las pruebas de blockchain usan snapshots de Hardhat EDR (`loadFixture`) o un
+  fork local; Ronin mainnet es solo lectura y nunca es el objetivo de pruebas
+  destructivas.
 
-## Coverage and flake budgets
+## Cobertura y presupuestos de flaky
 
-| Metric | Budget |
+| Métrica | Presupuesto |
 |---|---|
-| Line coverage, fund-moving code (vault, matchmaking, operator) | ≥ 90% |
-| Line coverage, general code | ≥ 80% |
-| Flaky tests allowed in CI | 0 — quarantine and fix, never re-run blindly |
-| Mutation score, financial hotspots (nightly Stryker) | > 80% |
+| Cobertura de líneas, código que mueve fondos (vault, matchmaking, operator) | ≥ 90% |
+| Cobertura de líneas, código general | ≥ 80% |
+| Pruebas flaky permitidas en CI | 0 — cuarentena y corrección, nunca reejecutar a ciegas |
+| Puntuación de mutación, puntos críticos financieros (Stryker nocturno) | > 80% |
 
-## Risks and mitigations
+## Riesgos y mitigaciones
 
-| Risk | Mitigation |
+| Riesgo | Mitigación |
 |---|---|
-| <timing-dependent WS behavior> | fake timers, shared WS harness, explicit waits |
-| <RPC rate limits during integration> | batched reads, circuit-breaker mocks in unit tier |
-| <reorg behavior not covered> | replay unit tests with deterministic block fixtures |
+| <comportamiento WS dependiente del tiempo> | fake timers, shared WS harness, waits explícitos |
+| <límites de tasa de RPC durante integración> | lecturas en lote, circuit-breaker mocks en capa unitaria |
+| <comportamiento de reorg no cubierto> | reejecutar pruebas unitarias con fixtures de bloques deterministas |
 
-## Sign-off
+## Firma de aprobación
 
-- Author: <name> — date: <YYYY-MM-DD>
-- Reviewer: <name> — verdict: <approved / changes requested>
+- Autor: <nombre> — fecha: <AAAA-MM-DD>
+- Revisor: <nombre> — veredicto: <aprobado / cambios solicitados>

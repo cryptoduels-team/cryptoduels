@@ -1,63 +1,68 @@
-# Runbook: Mass Duel Cancel / Systemic Incident
+# Runbook: cancelación masiva de duelos / incidente sistémico
 
-Severity: SEV1 — many escrowed duels must unwind at once (resolver bug,
-oracle outage, economic attack, bad deploy).
-Audience: on-call + owner (multisig). This playbook is the coordinated
-version of `vrf-callback-stuck.md` Case B/C — run those first if the cause is
-not yet known.
+Severidad: SEV1 — muchos duelos en escrow deben deshacerse a la vez (bug
+del resolvedor, caída del oráculo, ataque económico, despliegue defectuoso).
+Audiencia: guardia + propietario (multisignatura). Este plan de acción es la
+versión coordinada de `vrf-callback-stuck.md` Casos B/C: ejecuta primero esos
+si la causa aún es desconocida.
 
-## Blast-radius control (do first, decide later)
+## Control del radio de impacto (hacer primero, decidir después)
 
-1. **Pause intake**: owner multisig calls `pause()` on the vault — blocks
-   `createDuel()` and `deposit()`. `withdraw()` and `cancelDuel()` keep
-   working forever (never-pause rule, SECURITY.md + contracts/AGENTS.md).
-2. **Stop the worker from feeding the queue**: matchmaking is already
-   fail-closed without Redis (ADR-0008); if the incident is worker-side,
-   let it drain connections (`drainingSeconds = 30`, Railway) rather than
-   kill -9 — the nonce queue and event checkpoint persist on graceful
-   shutdown.
-3. **Announce**: status channel message with affected duel range (block
-   window), what players should do (cancel or withdraw — both are
-   self-service), and next-update time.
+1. **Pausar la entrada**: el propietario (multisignatura) llama a `pause()` en
+   la bóveda: bloquea `createDuel()` y `deposit()`. `withdraw()` y
+   `cancelDuel()` siguen funcionando para siempre (regla de "no pausar",
+   SECURITY.md + contracts/AGENTS.md).
+2. **Detener al worker de alimentar la cola**: el matchmaking ya es
+   fail-closed sin Redis (ADR-0008); si el incidente es del lado del worker,
+   permitir que vacíe las conexiones (`drainingSeconds = 30`, Railway) en lugar
+   de usar `kill -9`: la cola de nonces y el checkpoint de eventos se persisten
+   con un shutdown graceful.
+3. **Anunciar**: mensaje en el canal de estado con el rango de duelos
+   afectados (ventana de bloques), qué deben hacer los jugadores (cancelar o
+   retirar — ambos son auto-gestionados) y la hora del próximo aviso.
 
-## Cohort identification
+## Identificación de cohortes
 
-1. Pick the incident's block window `[fromBlock, toBlock]` from the bad
-   deploy/bug timeline.
-2. Enumerate ACTIVE duels in the window: `getLogs` over `DuelCreated` minus
-   `DuelResolved`/duel-cancelled events (chunk Ronin `eth_getLogs` per
-   on-chain-event-listener limits; split blocks at mainnet 55,577,490 /
-   Saigon 45,528,550 boundaries when scanning history).
-3. Export the id list + player addresses; this list is the work queue and
-   the postmortem evidence.
+1. Seleccionar la ventana de bloques del incidente `[fromBlock, toBlock]` del
+   historial del despliegue defectuoso / bug.
+2. Enumerar duelos ACTIVE en la ventana: `getLogs` sobre `DuelCreated` menos
+   `DuelResolved` / eventos de cancelación de duelos (dividir Ronin
+   `eth_getLogs` por límites de on-chain-event-listener; separar bloques en los
+   límites del mainnet 55,577,490 / Saigon 45,528,550 al escanear historial).
+3. Exportar la lista de IDs + direcciones de jugadores: esta lista es la cola
+   de trabajo y la evidencia para el postmortem.
 
-## Unwind
+## Deshacer
 
-- **Preferred**: players cancel after `CANCEL_DELAY` (300 blocks ≈ 10 min)
-  via `cancelDuel()` — zero trust, exact-once refunds.
-- **Operator-assisted** for inactive parties: `emergencyCancel(duelId)`
-  through the operator (OPERATOR_ROLE). Respect the volume cap (default 100
-  tx/h — `operator/volume-cap.ts`): for hundreds of duels raise it
-  deliberately via config, do not bypass it, and expect queue serialization
-  via the nonce queue.
-- Idempotency: refunds key on `txHash:logIndex` (saga/idempotency pattern) —
-  a re-run after a crash cannot double-refund; verify, then re-run safely.
+- **Preferido**: los jugadores cancelan tras `CANCEL_DELAY` (300 bloques ≈ 10
+  min) mediante `cancelDuel()` — cero confianza, reembolsos exact-once.
+- **Asistido por operador** para partes inactivas: `emergencyCancel(duelId)` a
+  través del operador (OPERATOR_ROLE). Respetar el volumen máximo (100 tx/h
+  por defecto — `operator/volume-cap.ts`): para cientos de duelos, elevarlo
+  de forma deliberada mediante configuración, no omitirlo, y esperar la
+  serialización de cola mediante la cola de nonces.
+- Idempotencia: los reembolsos se identifican por `txHash:logIndex` (patrón
+  saga/idempotencia) — un re-ejecución tras un fallo no puede reembolsar dos
+  veces; verificar, y re-ejecutar de forma segura.
 
-## Verification (mandatory before unpause)
+## Verificación (obligatoria antes de despausar)
 
-1. Every cohort duel reached CANCELLED or RESOLVED — none ACTIVE.
+1. Todo duelo de la cohorte alcanzó CANCELLED o RESOLVED — ninguno ACTIVE.
 2. `INV-Accounting`: `sum(balances) + sum(activeEscrows) + sum(accumulatedFees)
-   == USDC.balanceOf(vault)` via public reads.
-3. A fresh end-to-end duel on the fixed system resolves on Saigon first.
-4. Only then: `unpause()` via multisig — no auto-unpause exists by design.
+   == USDC.balanceOf(vault)` mediante lecturas públicas.
+3. Un duelo end-to-end fresco sobre el sistema corregido se resuelve en Saigon
+   primero.
+4. Solo entonces: `unpause()` mediante multisignatura — no existe un despausado
+   automático por diseño.
 
-## Exit criteria and rollback
+## Criterios de salida y rollback
 
-- If the cause was a bad contract deploy: the UUPS upgrade path
-  (`_authorizeUpgrade` via multisig) or rollback to the previous proxy
-  implementation is an owner decision under `uups-proxy-patterns` — never
-  improvised mid-cancel.
-- Postmortem within 48h (template in this directory); link every cancelled
-  duel count and the invariant-check outputs.
+- Si la causa fue un despliegue de contrato defectuoso: la vía de actualización
+  UUPS (`_authorizeUpgrade` mediante multisignatura) o el rollback a la
+  implementación previa del proxy es una decisión del propietario bajo
+  `uups-proxy-patterns` — nunca improvisar durante la cancelación.
+- Postmortem en 48h (plantilla en este directorio); vincular cada cuenta de
+  duelos cancelados y las salidas de la verificación de invariantes.
 
-- Last tested: 2026-08-31 (tabletop — full drill scheduled pre-mainnet).
+- Última prueba: 2026-08-31 (tabletop — ejercicio completo programado antes de
+  mainnet).

@@ -1,43 +1,45 @@
 <!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
-# Compliance matrix — <scope>
+# Matriz de cumplimiento — <alcance>
 
-Scope: RGPD (EU data protection) and EU Cyber Resilience Act (CRA) only.
-NIS2 is out of scope by decision: a P2P dApp gaming platform is not an
-essential/important entity under NIS2 sectors. Last reviewed <YYYY-MM-DD>.
+Ámbito: RGPD (protección de datos de la UE) y Ley de Resiliencia Cibernética de
+la UE (CRA) exclusivamente. NIS2 está fuera de ámbito por decisión: una plataforma
+de juegos dApp P2P no es una entidad esencial/importante bajo los sectores de
+NIS2. Última revisión <AAAA-MM-DD>.
 
 ## RGPD
 
-| # | Requirement | Control in CryptoDuels | Evidence | Status |
+| # | Requisito | Control en CryptoDuels | Evidencia | Estado |
 |---|---|---|---|---|
-| R1 | Lawful basis and minimal data | Auth stores only wallet address (SIWE), no name/email; RNS names resolved on demand, not persisted | `apps/worker/src/auth/` session store | ☐ |
-| R2 | Right of access | On-chain addresses are public; off-chain session data exportable per address | worker data-access runbook | ☐ |
-| R3 | Right to erasure | JWT/session and Redis keys deletable by address; on-chain history is immutable (documented, lawful basis: contract performance) | `docs/SECURITY.md`, Redis TTLs | ☐ |
-| R4 | Data protection by design | Boundary validation, no PII in logs (structured logs carry address + action only) | hooks-bridge logging rules | ☐ |
-| R5 | Breach notification (72h) | Incident-response runbook with severity/escalation path | `docs/runbooks/` | ☐ |
-| R6 | Records of processing | This document lists processing purposes per data category | this file | ☐ |
+| R1 | Base jurídica y minimización de datos | Auth solo almacena dirección de billetera (SIWE), sin nombre/email; los nombres RNS se resuelven bajo demanda, no se persisten | `apps/worker/src/auth/` almacén de sesiones | ☐ |
+| R2 | Derecho de acceso | Las direcciones en cadena son públicas; los datos de sesión fuera de cadena exportables por dirección | manual de acceso a datos del worker | ☐ |
+| R3 | Derecho al olvido | JWT/sesión y claves de Redis eliminables por dirección; la historia en cadena es inmutable (documentado, base jurídica: ejecución del contrato) | `docs/product/SECURITY.md`, TTLs de Redis | ☐ |
+| R4 | Protección de datos desde el diseño | Validación de fronteras, sin PII en logs (los logs estructurados llevan solo dirección + acción) | reglas de logging de hooks-bridge | ☐ |
+| R5 | Notificación de brecha (72h) | Manual de respuesta a incidentes con severidad/ruta de escalación | `docs/runbooks/` | ☐ |
+| R6 | Registros de tratamiento | Este documento lista los fines de tratamiento por categoría de datos | este archivo | ☐ |
 
-Data-flow example (fill one per processing): SIWE login — address + signed
-message → worker verifies signature → session JWT (address claim) in Redis
-with TTL. Purpose: authenticate. Basis: contract performance. Retention:
-session lifetime. No third-party transfer except RPC provider (tx submission).
+Ejemplo de flujo de datos (llenar uno por tratamiento): login SIWE — dirección +
+mensaje firmado → worker verifica la firma → JWT de sesión (claim de dirección)
+en Redis con TTL. Finalidad: autenticar. Base: ejecución del contrato. Retención:
+duración de la sesión. Ninguna transferencia a terceros excepto proveedor de RPC
+(envío de transacciones).
 
-## EU Cyber Resilience Act
+## Ley de Resiliencia Cibernética de la UE
 
-| # | Requirement | Control in CryptoDuels | Evidence | Status |
+| # | Requisito | Control en CryptoDuels | Evidencia | Estado |
 |---|---|---|---|---|
-| C1 | Security by design (Annex I-1) | threat model per release, secrets guards, fail-closed policies | `docs/security/threat-model.md`, ADR-0008 | ☐ |
-| C2 | No known exploitable vulnerabilities at release (Annex I-2) | `pnpm audit` gate per ship + dependency-watch hook (PRE-MAINNET-CHECKLIST A18) | CI workflow, hooks-bridge | ☐ |
-| C3 | Vulnerability handling and disclosure (Annex I-3) | security process + disclosure point of contact | `docs/SECURITY.md` | ☐ |
-| C4 | SBOM for the product | generated per workspace, retained with releases | `docs/templates/sbom.md` output | ☐ |
-| C5 | Incident reporting to ENISA (24h/72h/14d) | incident-response playbook classifies reportable events | `docs/runbooks/` | ☐ |
-| C6 | Updates for supported lifetime | dependency upgrade cadence, documented support window | `docs/STACK.md` | ☐ |
+| C1 | Seguridad desde el diseño (Anexo I-1) | modelo de amenazas por lanzamiento, guardias de secretos, políticas de cierre seguro | `docs/security/threat-model.md`, ADR-0008 | ☐ |
+| C2 | Sin vulnerabilidades explotables conocidas en el lanzamiento (Anexo I-2) | gate `pnpm audit` por ship + hook de dependencia-watch (PRE-MAINNET-CHECKLIST A18) | workflow CI, hooks-bridge | ☐ |
+| C3 | Gestión y divulgación de vulnerabilidades (Anexo I-3) | proceso de seguridad + punto de contacto para divulgación | `docs/product/SECURITY.md` | ☐ |
+| C4 | SBOM del producto | generado por workspace, retenido con los lanzamientos | output de `docs/templates/sbom.md` | ☐ |
+| C5 | Reporte de incidentes a ENISA (24h/72h/14d) | playbook de respuesta a incidentes clasifica los eventos reportables | `docs/runbooks/` | ☐ |
+| C6 | Actualizaciones durante la vida útil soportada | cadencia de actualización de dependencias, ventana de soporte documentada | `docs/product/STACK.md` | ☐ |
 
-## Verdict
+## Veredicto
 
-| Area | Verdict | Gaps to close | Owner | Target |
+| Área | Veredicto | Brechas por cerrar | Responsable | Fecha objetivo |
 |---|---|---|---|---|
-| RGPD | <compliant / partial / gaps> | <list> | <name> | <date> |
-| CRA | <compliant / partial / gaps> | <list> | <name> | <date> |
+| RGPD | <compliant / parcial / brechas> | <lista> | <nombre> | <fecha> |
+| CRA | <compliant / parcial / brechas> | <lista> | <nombre> | <fecha> |
 
-Advisory document: gaps listed here are tracked as issues; this matrix never
-blocks a pipeline by itself.
+Documento advisory: las brechas listadas aquí se rastrean como issues; esta matriz
+nunca bloquea un pipeline por sí misma.

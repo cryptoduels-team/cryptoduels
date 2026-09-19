@@ -1,38 +1,38 @@
 <!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
-# <Declarative title of the decision>
+# <Título declarativo de la decisión>
 
-<One-line summary of what was decided.>
+<Resumen de una línea sobre lo que se decidió.>
 
-## Context
+## Contexto
 
-<What problem or constraint forced a decision? Include current state,
-stakeholders, and any numbers that make the tension concrete. Keep it
-factual — reference files, ADRs, or incidents by path.>
+<¿Qué problema o restricción obligó a tomar una decisión? Incluye el estado
+actual, los interesados y cualquier número que haga concreta la tensión. Mantén
+el tono factual — referencia archivos, ADRs o incidentes por ruta.>
 
-## Decision
+## Decisión
 
-<The decision itself, stated affirmatively ("We will ..."). Name the
-technology, pattern, or process chosen and where it applies.>
+<La decisión en sí, expresada de forma afirmativa ("Vamos a ..."). Nombra la
+tecnología, patrón o proceso elegido y dónde se aplica.>
 
-## Consequences
+## Consecuencias
 
-- **Positive**: <benefits the decision buys>
-- **Negative**: <costs, risks, or limitations accepted>
-- **Trade-off**: <what was sacrificed for what, in one sentence>
+- **Positiva**: <beneficios que obtiene la decisión>
+- **Negativa**: <costos, riesgos o limitaciones asumidos>
+- **Compensación**: <qué se sacrificó por qué, en una línea>
 
-## Alternatives Considered
+## Alternativas consideradas
 
-- **<Alternative A>**: Rejected — <reason>.
-- **<Alternative B>**: Rejected — <reason>.
-- **<Alternative C>**: Future option — <why deferred>.
+- **<Alternativa A>**: Rechazada — <motivo>.
+- **<Alternativa B>**: Rechazada — <motivo>.
+- **<Alternativa C>**: Opción futura — <por qué se pospone>.
 
 ---
 
-File conventions (mandatory):
+Convenciones de archivo (obligatorias):
 
-- Save as `docs/adr/NNNN-slug.md` — four-digit sequential number, kebab-case
-  slug (e.g. `0009-operator-wallet-rotation.md`). Never three digits.
-- H1 is the declarative title only — no "ADR-NNNN:" prefix.
-- Reference other ADRs as `ADR-NNNN` (four digits).
-- An ADR records a decision; superseding one means writing a new ADR that
-  cites the old one, not editing history in place.
+- Guardar como `docs/adr/NNNN-slug.md` — número secuencial de cuatro dígitos,
+  slug kebab-case (p. ej. `0009-operator-wallet-rotation.md`). Nunca tres dígitos.
+- H1 es solo el título declarativo — sin prefijo "ADR-NNNN:".
+- Referenciar otros ADRs como `ADR-NNNN` (cuatro dígitos).
+- Un ADR registra una decisión; sobreponer uno implica escribir un nuevo ADR que
+  cite al anterior, no editar la historia sobre la marcha.

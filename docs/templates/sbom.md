@@ -1,50 +1,52 @@
 <!-- Derived from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md -->
-# SBOM — <release or deployment>
+# SBOM — <lanzamiento o despliegue>
 
-Generated <YYYY-MM-DD> for <app/workspace @ version>. Format: CycloneDX 1.6
-(JSON). Tool: `@cyclonedx/cdxgen` or `syft`, run per workspace.
+Generado <AAAA-MM-DD> para <app/workspace @ versión>. Formato: CycloneDX 1.6
+(JSON). Herramienta: `@cyclonedx/cdxgen` o `syft`, ejecutado por workspace.
 
 ## Workspaces
 
-| Workspace | Package manager | Lockfile | SBOM artifact |
+| Workspace | Administrador de paquetes | Lockfile | Artefacto SBOM |
 |---|---|---|---|
 | `apps/web` | pnpm | `pnpm-lock.yaml` | `sbom-web.cdx.json` |
 | `apps/worker` | pnpm | `pnpm-lock.yaml` | `sbom-worker.cdx.json` |
 | `packages/shared` | pnpm | `pnpm-lock.yaml` | `sbom-shared.cdx.json` |
 | `contracts` | npm + solc | `contracts/package-lock.json` | `sbom-contracts.cdx.json` |
 
-## Generation
+## Generación
 
 ```bash
 npx -y @cyclonedx/cdxgen -o sbom-web.cdx.json apps/web
 npx -y @cyclonedx/cdxgen -o sbom-worker.cdx.json apps/worker
 ```
 
-For contracts, include compiler and toolchain components (solc, hardhat,
-forge) — supply-chain of the build matters as much as runtime deps.
+Para contratos, incluir componentes del compilador y toolchain (solc, hardhat,
+forge): la cadena de suministro de la construcción importa tanto como las
+dependencias de ejecución.
 
-## Provenance review
+## Revisión de procedencia
 
-| Check | Cadence | Evidence |
+| Verificación | Frecuencia | Evidencia |
 |---|---|---|
-| Every direct dep has a published source (registry repo field verified) | on admission + quarterly | link in `docs/dependencies.md` |
-| Lockfile integrity (no `file:`/git tarball deps outside policy) | every PR | CI dependency-watch hook |
-| Known-vulnerability scan (npm audit / OSV) | daily CI | scan report attached to PR when red |
-| License policy acceptable for this repo's posture | on admission | admission ADR |
-| Maintainer/bus-factor check on fund-adjacent deps | quarterly | notes in `docs/dependencies.md` |
+| Cada dependencia directa tiene una fuente publicada (campo de repo en el registro verificado) | Al ingreso + trimestral | enlace en `docs/dependencies.md` |
+| Integridad del lockfile (sin deps `file:`/tarball git fuera de la política) | En cada PR | hook de dependencia-watch en CI |
+| Escaneo de vulnerabilidades conocidas (npm audit / OSV) | CI diario | reporte de escaneo adjunto al PR si rojo |
+| Política de licencias aceptable para la postura de este repositorio | Al ingreso | ADR de admisión |
+| Verificación de mantenedor/bus-factor en deps adyacentes a fondos | Trimestral | notas en `docs/dependencies.md` |
 
-## Components inventory (summary)
+## Inventario de componentes (resumen)
 
-| Component | Version | License | Source | Direct/transitive | Notes |
+| Componente | Versión | Licencia | Origen | Directa/transitiva | Notas |
 |---|---|---|---|---|---|
-| <name> | <ver> | <spdx> | <registry URL> | <D/T> | <fund-adjacent? pinned?> |
+| <nombre> | <ver> | <spdx> | <URL del registro> | <D/T> | <¿adyacente a fondos? ¿versionado fijo?> |
 
-Keep the full machine-readable list in the attached `.cdx.json`; this table
-only tracks components a human reviewed or that touch funds, chain, or auth.
+Mantener la lista completa legible por máquina en el `.cdx.json` adjunto; esta
+tabla solo rastrea componentes que un humano revisó o que tocan fondos, cadena o
+autenticación.
 
-## Attestation
+## Atestación
 
-- Built by: <CI run URL or person>
-- Reviewed by: <name> — date: <YYYY-MM-DD>
-- Distribution: attach SBOM to release artifacts; retain for the CRA
-  vulnerability-handling period.
+- Construido por: <URL de ejecución de CI o persona>
+- Revisado por: <nombre> — fecha: <AAAA-MM-DD>
+- Distribución: adjuntar SBOM a los artefactos de lanzamiento; retener durante
+  el período de gestión de vulnerabilidades del CRA.

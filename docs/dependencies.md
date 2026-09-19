@@ -1,13 +1,13 @@
-# Dependencies — Admission Tracker
+# Dependencias — Registro de admisión
 
-| Package | Version | Pin | Scope | Constraints | Date |
-|---------|---------|-----|-------|-------------|------|
-| `effect` | `4.0.0-rc.115` | exact (no caret) | worker infra (F1: RPC resilience only) | isolation boundary: effect-rpc-layer.ts only; review Q3/Q4 2026 when 4.0 stable; fund-adjacent proximity: reads only, not operator wallet | 2026-09-16 |
-| `tgrep` | `1.0.5` | exact (release binary) | agent tooling (code search, machine-level) | not a workspace package: CLI on PATH at ~/.cargo/bin/tgrep.exe; manual updates; verify SHA-256 via GitHub asset digest on update (upstream checksums.txt omits Windows assets); .tgrep/ gitignored; ADR-0010 | 2026-09-10 |
+| Paquete | Versión | Pin | Alcance | Restricciones | Fecha |
+|---------|---------|-----|---------|---------------|-------|
+| `effect` | `4.0.0-rc.115` | exact (sin caret) | infra del worker (F1: resiliencia RPC solo) | límite de aislamiento: effect-rpc-layer.ts solo; revisión Q3/Q4 2026 cuando 4.0 sea estable; proximidad con fondos: solo lectura, no la billetera del operador | 2026-09-16 |
+| `tgrep` | `1.0.5` | exact (binario de release) | herramientas de agente (búsqueda de código, nivel máquina) | no es un paquete de workspace: CLI en PATH en ~/.cargo/bin/tgrep.exe; actualizaciones manuales; verificar SHA-256 vía digest del activo de GitHub en la actualización (checksums.txt del upstream omite activos de Windows); .tgrep/ gitignored; ADR-0010 | 2026-09-10 |
 
-## Security exceptions (transitive)
+## Excepciones de seguridad (transitivas)
 
-| Package | Version | Advisory | Path | Decision | Review |
-|---------|---------|----------|------|----------|--------|
-| `adm-zip` | `0.6.1` (resolved) | GHSA-vwc7-r8mq-g2x9 (moderate) | `contracts` > `hardhat@3.16.0` (+ hardhat-deploy, hardhat-viem, node-test-runner) | **RESOLVED — no exception in force**: the `adm-zip >=0.6.1` override in `pnpm-workspace.yaml` resolves 0.6.1, the first patched release. The previous text claimed no patched version existed; that was wrong. Kept as audit trail. | 2026-09-16 |
-| `tgrep` | `1.0.5` | exact (release binary) | agent tooling (code search, machine-level) | not a workspace package: CLI on PATH at ~/.cargo/bin/tgrep.exe; manual updates; verify SHA-256 via GitHub asset digest on update (upstream checksums.txt omits Windows assets); .tgrep/ gitignored; ADR-0010 | 2026-09-10 |
+| Paquete | Versión | Advisory | Camino | Decisión | Revisión |
+|---------|---------|----------|--------|----------|----------|
+| `adm-zip` | `0.6.1` (resuelto) | GHSA-vwc7-r8mq-g2x9 (moderado) | `contracts` > `hardhat@3.16.0` (+ hardhat-deploy, hardhat-viem, node-test-runner) | **RESUELTO — ninguna excepción vigente**: la sobrescritura `adm-zip >=0.6.1` en `pnpm-workspace.yaml` resuelve 0.6.1, la primera versión parcheada. El texto anterior afirmaba que no existía versión parcheada; eso era incorrecto. Se mantiene como registro de auditoría. | 2026-09-16 |
+| `tgrep` | `1.0.5` | exact (binario de release) | herramientas de agente (búsqueda de código, nivel máquina) | no es un paquete de workspace: CLI en PATH en ~/.cargo/bin/tgrep.exe; actualizaciones manuales; verificar SHA-256 vía digest del activo de GitHub en la actualización (checksums.txt del upstream omite activos de Windows); .tgrep/ gitignored; ADR-0010 | 2026-09-10 |

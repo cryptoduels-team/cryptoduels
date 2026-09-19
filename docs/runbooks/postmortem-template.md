@@ -1,60 +1,61 @@
-# Postmortem: <short incident name>
+# Postmortem: <nombre corto del incidente>
 
-Date: <YYYY-MM-DD> · Author: <name> · Reviewers: <names> · Status: DRAFT → SHIPPED
-Severity: SEV1/SEV2 · Detection: alert / user report / own observation
-Fund impact: <USDC amount or "none"> · Duel impact: <count cancelled/affected>
+Fecha: <YYYY-MM-DD> · Autor: <nombre> · Revisores: <nombres> · Estado: DRAFT → SHIPPED
+Severidad: SEV1/SEV2 · Detección: alert / reporte de usuario / propia observación
+Impacto en fondos: <monto USDC o "none"> · Impacto en duelos: <count cancelled/affected>
 
-## Summary
+## Resumen
 
-<2–4 sentences for a person who was not there. What happened, who was
-affected, how it was resolved. No blame, no euphemisms.>
+<2-4 oraciones para una persona que no estaba presente. Qué ocurrió, quién fue
+afectado, cómo se resolvió. Sin culpas, sin eufemismos.>
 
-## Impact
+## Impacto
 
-| Dimension | Number |
+| Dimensión | Número |
 |---|---|
-| Player funds locked / lost / mis-paid | <amount USDC> |
-| Duels affected | <count> |
-| Duration (start → fully mitigated) | <hh:mm> |
-| RGPD classification (personal-data breach?) | <yes → 72h duty triggered at <time> / no> |
-| CRA classification (actively exploited vuln?) | <yes → ENISA clocks started at <time> / no> |
+| Fondos de jugadores bloqueados / perdidos / mal pagados | <monto USDC> |
+| Duelos afectados | <count> |
+| Duración (inicio → completamente mitigado) | <hh:mm> |
+| Clasificación RGPD (¿vulneración de datos personales?) | <yes → deber de 72h activado en <time> / no> |
+| Clasificación CRA (¿vulnerabilidad explotada activamente?) | <yes → relojes de ENISA iniciados en <time> / no> |
 
-Classifications feed `docs/compliance.md` R5/C5. If either is "yes", the
-regulatory clock starts at detection, not at this document's creation.
+Las clasificaciones alimentan `docs/compliance.md` R5/C5. Si alguna es "yes", el
+reloj regulatorio comienza en la detección, no en la creación de este documento.
 
-## Timeline (UTC)
+## Línea de tiempo (UTC)
 
-| Time | Event | Source |
+| Hora | Evento | Fuente |
 |---|---|---|
-| <ts> | <what was observed — log line, alert, tx> | <link to log/tx hash/PR> |
+| <ts> | <qué se observó — log line, alert, tx> | <enlace a log/hash de tx/PR> |
 
-Include: first alert, first human action, mitigation applied, verification
-run, all-clear.
+Incluir: primera alerta, primera acción humana, mitigación aplicada, verificación
+ejecutada, aviso de fin.
 
-## Root cause
+## Causa raíz
 
-<The mechanism, not the moment. "Why" at least three levels deep — stop when
-the answer is a thing we could have changed. Reference code by path.>
+<El mecanismo, no el instante. "Por qué" al menos tres niveles de profundidad —
+detenerse cuando la respuesta es algo que podríamos haber cambiado. Referenciar
+el código por ruta.>
 
-## What went well / What went badly
+## Qué salió bien / Qué salió mal
 
-- ✅ <detection speed, guard that held, doc that saved the day>
-- ❌ <missing alert, stale doc, improvised action>
+- ✅ <velocidad de detección, guarda que se mantuvo, doc que salvó el día>
+- ❌ <alerta faltante, doc desactualizado, acción improvisada>
 
-## Action items
+## Acciones
 
-| # | Action | Type | Owner | Due | Linked issue/PR |
+| # | Acción | Tipo | Responsable | Plazo | Issue/PR vinculado |
 |---|---|---|---|---|---|
-| 1 | <concrete, testable change> | fix / test / doc / process | <name> | <date> | <link> |
+| 1 | <cambio concreto, verificable> | fix / test / doc / process | <nombre> | <fecha> | <enlace> |
 
-Every fund-touching incident requires at least one invariant or test action
-(`contract-invariant-testing`, hooks-bridge tests) — "be more careful" is not
-an action item.
+Todo incidente que toque fondos requiere al menos una acción de invariante o de
+pruebas (`contract-invariant-testing`, tests hooks-bridge) — "ser más cuidadosos"
+no es una acción.
 
-## Update other documents
+## Actualizar otros documentos
 
-- [ ] `docs/security/threat-model.md` — new/changed threat or gap row?
-- [ ] `docs/compliance.md` — classification/status change?
-- [ ] `docs/PRE-MAINNET-CHECKLIST.md` — gap exposed, row updated?
-- [ ] Relevant runbook updated from this event (fix stale steps while the
-      pain is fresh).
+- [ ] `docs/security/threat-model.md` — ¿nueva amenaza o fila con brecha?
+- [ ] `docs/compliance.md` — ¿cambio de clasificación/estado?
+- [ ] `docs/product/PRE-MAINNET-CHECKLIST.md` — ¿brecha expuesta, fila actualizada?
+- [ ] Runbook relevante actualizado a partir de este evento (corregir pasos
+      desactualizados mientras el dolor es reciente).

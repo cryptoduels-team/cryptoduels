@@ -1,101 +1,98 @@
-# Threat Model — CryptoDuels Platform
+# Modelo de amenazas — Plataforma CryptoDuels
 
-Modeled: 2026-08-31 · Method: STRIDE over six trust boundaries · Template:
-`docs/templates/threat-model.md` · Advisory document — gaps are tracked as
-checklist rows/issues; this file never gates a pipeline.
-Derived scaffolding from alfred-dev v0.7.0 (MIT) — see docs/NOTICE-alfred-dev.md.
+Modelado: 2026-08-31 · Método: STRIDE sobre seis límites de confianza · Plantilla:
+`docs/templates/threat-model.md` · Documento consultivo — las brechas se rastrean como
+filas de checklist/issues; este archivo nunca bloquea un pipeline.
+Andamiaje derivado de alfred-dev v0.7.0 (MIT) — ver docs/NOTICE-alfred-dev.md.
 
-## Assets
+## Activos
 
-| Asset | Value | Where it lives | CIA need |
+| Activo | Valor | Dónde reside | Necesidad CIA |
 |---|---|---|---|
-| User USDC (deposits, escrows, fees) | real money | `contracts/contracts/CryptoDuelsVault.sol` | C·I·A |
-| Player private keys | full custody | user wallet only — never server-side | C·I |
-| SIWE identity (address, session; Waypoint social-login JWT) | personal data (RGPD) | `apps/worker/src/auth/`, Redis session keys | C·I |
-| Duel state | game correctness | worker memory + Redis queues | I·A |
-| Operator hot wallet | gas for resolutions | `apps/worker/src/operator/` signer | C·I·A |
-| VRF integrity | provable fairness | `GameResolver` + Chainlink VRF coordinator | I |
-| Platform reputation | user trust | everything | I·A |
+| USDC del usuario (depósitos, fideicomisos, tarifas) | dinero real | `contracts/contracts/CryptoDuelsVault.sol` | C·I·A |
+| Claves privadas del jugador | custodia total | solo billetera del usuario — nunca en el servidor | C·I |
+| Identidad SIWE (dirección, sesión; JWT de login social Waypoint) | datos personales (RGPD) | `apps/worker/src/auth/`, claves de sesión Redis | C·I |
+| Estado del duelo | corrección del juego | memoria del worker + colas de Redis | I·A |
+| Billetera caliente del operador | gas para resoluciones | `apps/worker/src/operator/` signer | C·I·A |
+| Integridad del VRF | justicia comprobable | `GameResolver` + coordinador Chainlink VRF | I |
+| Reputación de la plataforma | confianza del usuario | todo | I·A |
 
-## Trust boundaries and STRIDE
+## Límites de confianza y STRIDE
 
-### B1 · Browser ↔ Next.js (HTTP, RSC payloads)
+### B1 · Navegador ↔ Next.js (HTTP, cargas útiles RSC)
 
-| Category | Threat | Mitigation |
+| Categoría | Amenaza | Mitigación |
 |---|---|---|
-| Spoofing | stolen/forged session | SIWE signature verified server-side per connection (`apps/worker/src/auth/siwe.ts`: nonce, domain, chainId, URI, expiration; EOA + EIP-1271); Waypoint JWT path validated separately (`auth/waypoint.ts`) |
-| Tampering | injected HTML/script via RSC or free text | CSP with per-request nonce (`apps/web/proxy.ts`); Zod validation with sanitization at every input boundary |
-| Repudiation | false "I never deposited" claim | `Deposited`/`Withdrawn` on-chain events are the ground truth; structured JSON logs with correlationId |
-| Information disclosure | token leakage via bundle/XSS | no secrets in client env; secrets-guard + output-secrets-scanner hooks keep keys out of code and logs |
-| Denial of service | request flooding | Next.js rate limiting protection (`nextjs-rate-limiting-protection` skill), Vercel edge in front |
-| Elevation | privilege via client state | server-authoritative model — client never decides money outcomes |
+| Suplantación | sesión robada/falsificada | Firma SIWE verificada en el servidor por conexión (`apps/worker/src/auth/siwe.ts`: nonce, dominio, chainId, URI, expiración; EOA + EIP-1271); ruta de JWT de Waypoint validada por separado (`auth/waypoint.ts`) |
+| Manipulación | HTML/script inyectado vía RSC o texto libre | CSP con nonce por petición (`apps/web/proxy.ts`); validación Zod con sanitización en cada límite de entrada |
+| Repudio | falsa reclamación de "nunca deposité" | Los eventos on-chain `Deposited`/`Withdrawn` son la verdad fundamental; registros JSON estructurados con correlationId |
+| Divulgación de información | filtración de tokens vía bundle/XSS | sin secretos en el env del cliente; los hooks secrets-guard + output-secrets-scanner mantienen las claves fuera del código y los registros |
+| Denegación de servicio | inundación de peticiones | Protección de rate limiting de Next.js (skill `nextjs-rate-limiting-protection`), edge de Vercel por delante |
+| Elevación | privilegio vía estado del cliente | modelo autoritativo del servidor — el cliente nunca decide resultados de dinero |
 
-### B2 · Browser ↔ worker WebSocket
+### B2 · Navegador ↔ worker WebSocket
 
-| Category | Threat | Mitigation |
+| Categoría | Amenaza | Mitigación |
 |---|---|---|
-| Spoofing | connect as another player | first-message SIWE signature verified server-side before any handler; sessions keyed by address |
-| Tampering | forged WS messages | Zod discriminated-union message schemas validated per message |
-| Repudiation | deniable queue/cancel actions | correlationId on every command, structured logs for duel create/resolve |
-| Information disclosure | reading others' duel data | per-session subscription; player sees only own duels |
-| DoS | message flood, join/leave thrash | per-connection token-bucket `apps/worker/src/ws/rate-limiter.ts`; queue caps; disconnect grace period |
-| Elevation | unauthed matchmaking ops | auth state machine gates every command handler |
-| Tampering (CSWSH) | cross-site WebSocket hijacking | strict origin allow-list `apps/worker/src/auth/origin-validator.ts` |
+| Suplantación | conectarse como otro jugador | firma SIWE del primer mensaje verificada en el servidor antes de cualquier handler; sesiones keyeadas por dirección |
+| Manipulación | mensajes WS falsificados | esquemas de mensajes con discriminated-union de Zod validados por mensaje |
+| Repudio | acciones de cola/cancelación renegables | correlationId en cada comando, registros estructurados para crear/resolver duelos |
+| Divulgación de información | lectura de datos de duelo de otros | suscripción por sesión; el jugador solo ve sus propios duelos |
+| DoS | inundación de mensajes, thrash de join/leave | token-bucket por conexión `apps/worker/src/ws/rate-limiter.ts`; límites de cola; período de gracia por desconexión |
+| Elevación | ops de matchmaking sin auth | el estado de auth genera límites en cada handler de comandos |
+| Manipulación (CSWSH) | secuestro de WebSocket entre sitios | lista de permitidos de origen estricta `apps/worker/src/auth/origin-validator.ts` |
 
 ### B3 · Worker ↔ Redis
 
-| Category | Threat | Mitigation |
+| Categoría | Amenaza | Mitigación |
 |---|---|---|
-| Tampering | split-brain double-match across instances | atomic Lua pair-extraction (`redis-queue-lua.ts`) + per-player mutex (SETNX) + on-chain `inDuel` re-check |
-| DoS | outage → inconsistent state | fail-closed policy (ADR-0008 `docs/adr/0008-redis-fail-closed.md`): matchmaking pauses, no in-memory fallback |
-| Information disclosure | leaked sessions | internal-network only, no plaintext secrets stored; session records carry the wallet address, not profile data |
-| Spoofing | cross-instance message trust | instance-aware pub/sub self-filtering, fail-closed on pub/sub loss |
+| Manipulación | doble-match por split-brain entre instancias | extracción de pares con Lua atómico (`redis-queue-lua.ts`) + mutex por jugador (SETNX) + re-verificación on-chain `inDuel` |
+| DoS | fallo de estado inconsistente | política fail-closed (ADR-0008 `docs/adr/0008-redis-fail-closed.md`): el matchmaking se pausa, sin fallback en memoria |
+| Divulgación de información | sesiones filtradas | solo red interna, sin secretos en texto plano almacenados; los registros de sesión contienen la dirección de billetera, no datos de perfil |
+| Suplantación | confianza de mensajes entre instancias | pub/sub auto-filtrado consciente de la instancia, fail-closed ante pérdida de pub/sub |
 
-### B4 · Worker ↔ Ronin RPC + operator wallet
+### B4 · Worker ↔ RPC de Ronin + billetera del operador
 
-| Category | Threat | Mitigation |
+| Categoría | Amenaza | Mitigación |
 |---|---|---|
-| Elevation | operator key theft → fund-adjacent writes | volume cap 100 tx/h (`operator/volume-cap.ts`), serialized nonce queue (`nonce-queue.ts`), balance thresholds HEALTHY≥5/CRITICAL<1/EMERGENCY<0.1 RON (`balance-monitor.ts`), key rotation runbook (`operator-wallet-management` skill) |
-| Tampering | RPC response manipulation / reorg | event confirmation via on-chain reads; checkpointed `getLogs` backfill with reorg handling (`events/listener-recovery-strategy`) |
-| DoS | RPC rate limits stall the platform | circuit breaker (`infra/circuit-breaker.ts`), retry/backoff, endpoint failover |
-| Repudiation | "backend paid wrong winner" | operator never resolves VRF games — only `createDuel`, cancel, and observation; resolution is on-chain |
-| Tampering | stuck/reverted tx | RBF bumping, 10% per EIP-1559 with hard caps (`operator/rbf.ts`) |
+| Elevación | robo de clave del operador → escrituras adyacentes a fondos | límite de volumen de 100 tx/h (`operator/volume-cap.ts`), cola de nonce serializada (`nonce-queue.ts`), umbrales de saldo HEALTHY≥5/CRITICAL<1/EMERGENCY<0.1 RON (`balance-monitor.ts`), manual de rotación de claves (skill `operator-wallet-management`) |
+| Manipulación | manipulación de respuesta RPC / reorg | confirmación de eventos vía lecturas on-chain; backfill de `getLogs` con checkpoint y manejo de reorg (`events/listener-recovery-strategy`) |
+| DoS | los límites de tasa RPC estancan la plataforma | circuit breaker (`infra/circuit-breaker.ts`), reintento/backoff, failover de endpoint |
+| Repudio | "el backend pagó al ganador equivocado" | el operador nunca resuelve juegos VRF — solo `createDuel`, cancel, y observación; la resolución es on-chain |
+| Manipulación | tx atascada/revertida | bumping de RBF, 10% por EIP-1559 con límites duros (`operator/rbf.ts`) |
 
-### B5 · User wallet ↔ contracts
+### B5 · Billetera del usuario ↔ contratos
 
-| Category | Threat | Mitigation |
+| Categoría | Amenaza | Mitigación |
 |---|---|---|
-| Tampering | unlimited-allowance drain via front-run | exact-amount approve flows, never unlimited (skill `usdc-erc20-approval-flows`); CCIP-bridged USDC has no permit path |
-| Info disclosure | over-collection | deposit needs address only; no name/email anywhere |
-| DoS | griefing via duel spam | `inDuel` lock (one active duel per player), entry-fee economics, tier limits |
-| Elevation | admin key abuse | owner is Gnosis Safe multisig; fee wallets immutable post-`initialize()`; `pause()` can never block `withdraw()`/`cancelDuel()` |
-| Repudiation | disputed outcome | VRF seed on-chain, `DuelResolved` event, seed reproducible via game plugins |
+| Manipulación | drenaje de unlimited-allowance vía front-run | flujos de approve de monto exacto, nunca ilimitado (skill `usdc-erc20-approval-flows`); USCC puenteado por CCIP no tiene ruta permit |
+| Divulgación de información | recolección excesiva | el depósito necesita solo la dirección; sin nombre/correo electrónico en ningún lado |
+| DoS | griefing vía spam de duelos | lock `inDuel` (un duelo activo por jugador), economía de la cuota de entrada, límites por tier |
+| Elevación | abuso de clave de admin | el owner es multisig Gnosis Safe; las billeteras de tarifas son inmutables post-`initialize()`; `pause()` nunca puede bloquear `withdraw()`/`cancelDuel()` |
+| Repudio | resultado disputado | semilla VRF on-chain, evento `DuelResolved`, semilla reproducible vía game plugins |
 
-### B6 · Frontend ↔ on-chain events (result verification)
+### B6 · Frontend ↔ eventos on-chain (verificación de resultado)
 
-| Category | Threat | Mitigation |
+| Categoría | Amenaza | Mitigación |
 |---|---|---|
-| Tampering | lying WS result vs chain | `game-result-verification` path: WS notification is optimistic, `DuelResolved` on-chain is authoritative; mismatch → verified-mismatch state |
-| Spoofing | fake RPC endpoint | pinned chainId 2020 (mainnet) / 202601 (Saigon) addresses per `contracts/AGENTS.md` |
-| DoS | result never arrives | polling fallback in verification hook; player can always read chain directly |
+| Manipulación | resultado de WS falso vs cadena | ruta `game-result-verification`: la notificación WS es optimista, `DuelResolved` on-chain es la autoridad; discrepancia → estado verified-mismatch |
+| Suplantación | punto de RPC falso | chainId pinheado 2020 (mainnet) / 202601 (Saigon) direcciones según `contracts/AGENTS.md` |
+| DoS | el resultado nunca llega | fallback de polling en el hook de verificación; el jugador siempre puede leer la cadena directamente |
 
-## Invariants tying it together (`docs/SECURITY.md`)
+## Invariantes que lo unen (`docs/product/SECURITY.md`)
 
-`INV-Accounting` (no fund leakage), `INV-InDuel`, `INV-VRFIdempotency` (late/
-duplicate callbacks are silent no-ops), `INV-FeeExactness` (floor division,
-remainder to winner — never lost). Covered by Hardhat + Foundry invariant
-suites; nightly property tests in `.github/workflows/property-tests.yml`.
+`INV-Accounting` (sin filtración de fondos), `INV-InDuel`, `INV-VRFIdempotency` (las callbacks tardías/duplicadas son no-ops silenciosas), `INV-FeeExactness` (división floor, remanente al ganador — nunca perdido). Cubierto por suites de invariantes de Hardhat + Foundry; tests de propiedad nocturnos en `.github/workflows/property-tests.yml`.
 
-## Known gaps
+## Brechas conocidas
 
-| # | Gap | Severity | Owner | Target |
+| # | Brecha | Severidad | Responsable | Objetivo |
 |---|---|---|---|---|
-| G1 | Skill-game resolution is trusted-worker (post-MVP dispute flow not implemented) | high (pre-MVP only) | product | before skill-game launch |
-| G2 | External audit of `CryptoDuelsVault`/`GameResolver` not yet commissioned | high | owner | pre-mainnet (checklist F-group) |
-| G3 | Playbook execution never yet rehearsed end-to-end against live Saigon outage | medium | ops | first drill — see `docs/runbooks/` |
-| G4 | CCIP-bridged USDC depeg/bridge-exploit exposure mitigated only by pause + tier monitoring | medium | owner | monitor; document TVL cap response |
+| G1 | La resolución de skill-game es de confianza (flujo de disputa post-MVP no implementado) | alta (solo pre-MVP) | producto | antes del lanzamiento de skill-game |
+| G2 | Auditoría externa de `CryptoDuelsVault`/`GameResolver` aún no comisionada | alta | responsable | pre-mainnet (checklist grupo F) |
+| G3 | Ejecución del playbook nunca ensayada de extremo a extremo ante un outage de Saigon en vivo | media | operaciones | primer drill — ver `docs/runbooks/` |
+| G4 | Exposición a depeg/exploit de puente de USDC puenteado por CCIP mitigada solo por pausa + monitoreo de tier | media | responsable | monitorear; documentar respuesta con límite TVL |
 
-## Review
+## Revisión
 
-- Next review on: contract change, new game type, new external integration,
-  or quarterly — whichever first.
+- Próxima revisión en: cambio de contrato, nuevo tipo de juego, nueva integración externa,
+  o trimestral — lo que ocurra primero.
