@@ -12,6 +12,7 @@ remappings = [
 # Osaka is a valid EVM version in solc 0.8.28+ (following prague).
 # CI compiles daily (engram daily-review #1034 flagged this; osaka accepted).
 evm_version = "osaka"
+solc_version = "0.8.28"
 verbosity = 3
 
 [invariant]

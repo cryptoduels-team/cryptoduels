@@ -83,7 +83,7 @@ rules:
   - id: foundry-fuzz-testing/evm-version
     type: config
     target: "contracts/foundry.toml"
-    expect: "evm_version.*cancun|evm_version.*prague"
+    expect: "evm_version.*osaka|evm_version.*cancun|evm_version.*prague"
     description: "EVM version must be explicitly set in foundry.toml"
     severity: warn
 

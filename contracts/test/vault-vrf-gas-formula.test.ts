@@ -365,7 +365,8 @@ describe('Vault VRF Gas Formula (L2 OP Stack post-hardfork)', () => {
         value: parseUnits('0.02', 18),
       });
       const duel = await vault.read.duels([1n]);
-      await vrfCoordinator.write.fulfillRandomSeed([proxyAddress, duel[7], 0n]);
+      const [, , , , , , , vrfRequestHash] = duel;
+      await vrfCoordinator.write.fulfillRandomSeed([proxyAddress, vrfRequestHash, 0n]);
 
       const after = await sumInternal(
         vault,
