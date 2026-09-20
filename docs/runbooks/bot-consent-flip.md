@@ -145,11 +145,11 @@ Esperado: contadores positivos y proporcionados:
 | Silence timeout rate | < 20% | > 30% → countdown muy corto, considerar 15s |
 | Balance fail rate | < 1% | > 5% → posible race grave, investigar |
 | Bot duels created | similar al pre-flip | Caída > 20% → flujo bloqueando duelos |
-| Error rate worker | == baseline | Pico → revisar Sentry |
+| Error rate worker | == baseline | Pico → revisar error tracking / logs del worker |
 
 ### T+7 días — Decisión continuar / rollback
 
-Si KPIs en banda y zero ASK-CRITICAL/HIGH en Sentry → **chain estable**. Schedule remove legacy en T+30 días.
+Si KPIs en banda y zero ASK-CRITICAL/HIGH en error tracking → **chain estable**. Schedule remove legacy en T+30 días.
 
 Si KPIs degradados → ver sección Rollback.
 
@@ -162,7 +162,7 @@ Si KPIs degradados → ver sección Rollback.
 Cualquiera de:
 - Smoke test T+5min falla
 - Spike de errores 5xx en `/healthz` worker
-- Sentry ASK-CRITICAL: fund-loss, auth bypass, mutex deadlock
+- Error tracking ASK-CRITICAL: fund-loss, auth bypass, mutex deadlock
 - Players reportan "queue stuck" en una proporción > 1%
 
 ### Comando

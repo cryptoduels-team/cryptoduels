@@ -194,7 +194,7 @@ if (state.status === 'error') {
 
 `unstable_retry()` combina `router.refresh()` + `reset()` — preferable a `reset()` cuando el error viene de RSC/data fetching (re-fetches, no solo limpia el boundary).
 
-> Implementación completa con Sentry fallback e inline typing en `references/async-context-and-react19.md`.
+> Implementación completa con error tracking fallback e inline typing en `references/async-context-and-react19.md`.
 
 ### Worker: Result type en WS handlers
 
@@ -461,7 +461,7 @@ Estandar para encadenar errores preservando el original. Reemplaza patrones lega
 
 - `new Error(msg, { cause })` cuando re-throw enriqueciendo contexto. NUNCA descartar el original.
 - `cause` acepta cualquier valor — util para payload estructurado: `cause: { code: 'NONCE_MISMATCH', expected, actual }`.
-- En logs de produccion, aplanar la cadena para Sentry/Datadog (no todos los formateadores siguen `cause` por defecto).
+- En logs de produccion, aplanar la cadena para error tracking / APM (no todos los formateadores siguen `cause` por defecto).
 - NO usar `cause` para errores de logica de negocio que ya tienen `code` propio — el code es el contrato API, `cause` es debugging.
 
 > Ver helper `flattenErrorChain` y ejemplos completos en `references/viem-error-walking.md`.
@@ -471,9 +471,9 @@ Estandar para encadenar errores preservando el original. Reemplaza patrones lega
 Dos mecanismos para captura/reporte transversal de errores en CryptoDuels:
 
 - **Worker (Node.js)**: `AsyncLocalStorage` propaga `requestId`/`playerId`/`duelId` sin pasar por argumento. Un error N capas abajo conserva el contexto del request. Reglas: solo correlation context (NO state caching ni sessions). Node 22 LTS minimum (Node 24+ usa `AsyncContextFrame`); Node 22 soporta `AsyncLocalStorage` nativo. Ver: https://nodejs.org/en/about/previous-releases (v20 EOL Mar 2026, v18 EOL Mar 2025)
-- **Frontend (React 19)**: `createRoot`/`hydrateRoot` exponen `onCaughtError`, `onUncaughtError`, `onRecoverableError`. Reportar a Sentry desde alla + combinar con `error.tsx` de Next.js 16 (boundaries para fallback UI; root callbacks como red de seguridad global). Ojo: definir los callbacks **override** los defaults — si quer\'es log dev-mode, llamarlo manual dentro del callback.
+- **Frontend (React 19)**: `createRoot`/`hydrateRoot` exponen `onCaughtError`, `onUncaughtError`, `onRecoverableError`. Reportar errores a tu sistema de error tracking desde alla + combinar con `error.tsx` de Next.js 16 (boundaries para fallback UI; root callbacks como red de seguridad global). Ojo: definir los callbacks **override** los defaults — si quer\'es log dev-mode, llamarlo manual dentro del callback.
 
-> Ver setup, helpers y ejemplos completos (incluyendo `error.tsx` con fallback de Sentry) en `references/async-context-and-react19.md`.
+> Ver setup, helpers y ejemplos completos (incluyendo `error.tsx` con fallback de error tracking) en `references/async-context-and-react19.md`.
 
 ## Material de referencia
 

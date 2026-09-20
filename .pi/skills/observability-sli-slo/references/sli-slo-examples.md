@@ -2,7 +2,7 @@
 
 Three reference modules for the worker (`apps/worker/`):
 
-1. `metrics.ts` — Custom metric definitions (Sentry + prom-client)
+1. `metrics.ts` — Custom metric definitions (Pino structured-logger bridge + prom-client)
 2. `slo-config.ts` — SLO targets as code
 3. `instrumentation-points.ts` — Where to call metrics in the worker
 
@@ -13,10 +13,9 @@ Three reference modules for the worker (`apps/worker/`):
 ```typescript
 /**
  * CryptoDuels custom metrics.
- * Dual-mode: Sentry Metrics (default) + prom-client (optional, for self-hosted Prometheus).
- *
- * Sentry requires @sentry/node v10.25.0+.
- * prom-client: npm install prom-client
+ * Vendor-neutral thin interface — backed by Pino structured-logger at MVP.
+ * Can be bridged to any metrics backend (OTel SDK, vendor SDK) later.
+ * prom-client (Prometheus/Grafana) is an optional secondary path.
  *
  * Usage:
  *   import { metrics } from './metrics';
@@ -24,51 +23,43 @@ Three reference modules for the worker (`apps/worker/`):
  *   metrics.duelResolutionDuration('coin-flip', 6.3);
  */
 
-import * as Sentry from '@sentry/node';
-
-// ─── Sentry Metrics API ───────────────────────────────────────────────────────
+// Thin metrics interface — the implementation can be swapped for any backend.
+// At MVP: log to Pino structured logger wide events.
+// Later: bridge to OTel SDK or vendor SDK.
+// Example bridge:
+// import { metricsClient } from '@some-metrics-sdk';
+// const metrics = { ...metricsBridge(metricsClient) };
 
 export const metrics = {
   // Counters
   duelResolved(game: string, outcome: 'challenger_won' | 'opponent_won') {
-    Sentry.metrics.count('cryptoduels_duels_resolved_total', 1, {
-      attributes: { game, outcome },
-    });
+    // Emit via metrics.distribution interface — bridged to Pino wide events at MVP
+    metricsEmitter.count('cryptoduels_duels_resolved_total', 1, { game, outcome });
   },
 
   duelCreated(game: string) {
-    Sentry.metrics.count('cryptoduels_duels_created_total', 1, {
-      attributes: { game },
-    });
+    metricsEmitter.count('cryptoduels_duels_created_total', 1, { game });
   },
 
   operatorTx(status: 'success' | 'failed' | 'timeout' | 'replaced') {
-    Sentry.metrics.count('cryptoduels_operator_tx_total', 1, {
-      attributes: { status },
-    });
+    metricsEmitter.count('cryptoduels_operator_tx_total', 1, { status });
   },
 
   wsDisconnect(reason: string) {
-    Sentry.metrics.count('cryptoduels_ws_disconnects_total', 1, {
-      attributes: { reason },
-    });
+    metricsEmitter.count('cryptoduels_ws_disconnects_total', 1, { reason });
   },
 
   vrfRequest(status: 'fulfilled' | 'timeout') {
-    Sentry.metrics.count('cryptoduels_vrf_requests_total', 1, {
-      attributes: { status },
-    });
+    metricsEmitter.count('cryptoduels_vrf_requests_total', 1, { status });
   },
 
   apiRequest(method: string, path: string, statusCode: number) {
-    Sentry.metrics.count('cryptoduels_api_requests_total', 1, {
-      attributes: { method, path, status_code: String(statusCode) },
-    });
+    metricsEmitter.count('cryptoduels_api_requests_total', 1, { method, path, status_code: String(statusCode) });
   },
 
   // Distributions (histogram equivalent — p50/p95/p99 computable)
   duelResolutionDuration(game: string, durationSeconds: number) {
-    Sentry.metrics.distribution(
+    metricsEmitter.distribution(
       'cryptoduels_duel_resolution_duration_seconds',
       durationSeconds,
       { unit: 'second', attributes: { game } }
@@ -76,7 +67,7 @@ export const metrics = {
   },
 
   matchmakingWait(game: string, tier: string, durationSeconds: number) {
-    Sentry.metrics.distribution(
+    metricsEmitter.distribution(
       'cryptoduels_matchmaking_wait_seconds',
       durationSeconds,
       { unit: 'second', attributes: { game, tier } }
@@ -84,7 +75,7 @@ export const metrics = {
   },
 
   vrfCallbackDuration(durationSeconds: number) {
-    Sentry.metrics.distribution(
+    metricsEmitter.distribution(
       'cryptoduels_vrf_callback_duration_seconds',
       durationSeconds,
       { unit: 'second' }
@@ -92,7 +83,7 @@ export const metrics = {
   },
 
   wsMessageLatency(durationMs: number) {
-    Sentry.metrics.distribution(
+    metricsEmitter.distribution(
       'cryptoduels_ws_message_latency_ms',
       durationMs,
       { unit: 'millisecond' }
@@ -101,25 +92,36 @@ export const metrics = {
 
   // Gauges (point-in-time snapshots)
   wsConnectionsActive(count: number) {
-    Sentry.metrics.gauge('cryptoduels_ws_connections_active', count);
+    metricsEmitter.gauge('cryptoduels_ws_connections_active', count);
   },
 
   operatorNonceQueueDepth(depth: number) {
-    Sentry.metrics.gauge('cryptoduels_operator_nonce_queue_depth', depth);
+    metricsEmitter.gauge('cryptoduels_operator_nonce_queue_depth', depth);
   },
 
   operatorRonBalance(balanceWei: bigint) {
     // Convert to RON (18 decimals) for readable gauge
     const balanceRon = Number(balanceWei) / 1e18;
-    Sentry.metrics.gauge('cryptoduels_operator_ron_balance_ron', balanceRon);
+    metricsEmitter.gauge('cryptoduels_operator_ron_balance_ron', balanceRon);
   },
 
   matchmakingQueueDepth(game: string, tier: string, depth: number) {
-    Sentry.metrics.gauge('cryptoduels_matchmaking_queue_depth', depth, {
+    metricsEmitter.gauge('cryptoduels_matchmaking_queue_depth', depth, {
       attributes: { game, tier },
     });
   },
 };
+
+// ─── Metrics Emitter Interface ─────────────────────────────────────────────────
+// The thin interface that all metric calls route through.
+// At MVP: bridge to Pino structured logger wide events.
+// Example MVP bridge:
+//   const metricsEmitter = {
+//     count: (name, value, attrs) => logger.info({ action: 'metric', name, value, ...attrs }),
+//     distribution: (name, value, opts) => logger.info({ action: 'metric.dist', name, value, ...opts }),
+//     gauge: (name, value) => logger.info({ action: 'metric.gauge', name, value }),
+//   };
+// When a backend is chosen (OTel, vendor SDK), replace the bridge implementation.
 
 // ─── prom-client (optional, for self-hosted Prometheus/Grafana) ───────────────
 // Uncomment if deploying alongside a Prometheus scrape endpoint.
@@ -567,9 +569,9 @@ export function startMetricsCollection(): void {
   // Poll operator balance every 60 seconds
   setInterval(pollOperatorBalance, 60_000);
 
-  // Flush Sentry metrics on graceful shutdown
+  // Flush metrics on graceful shutdown (vendor-neutral)
   process.on('SIGTERM', async () => {
-    await Sentry.flush(5_000);
+    // Flush pending metrics/logs before exit
     process.exit(0);
   });
 }

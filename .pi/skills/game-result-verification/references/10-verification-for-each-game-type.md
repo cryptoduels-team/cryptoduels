@@ -58,7 +58,7 @@ useEffect(() => {
 The MISMATCH state is a **high-severity security event**. It means the WebSocket reported a different winner than the on-chain result.
 
 **Required actions on MISMATCH:**
-1. `Sentry.captureMessage('Duel result mismatch: WS vs on-chain winner', { level: 'fatal', tags: { security: 'result-mismatch' }, extra: { wsWinner, chainWinner, duelId } })`
+1. `errorReport.captureMessage('Duel result mismatch: WS vs on-chain winner', { level: 'fatal', tags: { security: 'result-mismatch' }, extra: { wsWinner, chainWinner, duelId } })`
 2. UI shows the **chain result** (always authoritative) with a warning banner
 3. Never show the WS result to the player if it conflicts with the chain
 

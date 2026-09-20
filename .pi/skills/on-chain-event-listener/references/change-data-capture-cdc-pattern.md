@@ -45,7 +45,7 @@ Consumer lag is explicit: `blockLag = currentHead - lastProcessedBlock`. Alert i
 
 USDC is a proxy contract. If Circle upgrades the implementation, behavior could change (fee-on-transfer, pause semantics, blacklist rules). Monitor these low-frequency events:
 
-- **`Upgraded(address implementation)`** on the USDC proxy contract — if implementation changes, alert immediately (Sentry fatal + operator webhook).
+- **`Upgraded(address implementation)`** on the USDC proxy contract — if implementation changes, alert immediately (error tracking fatal + operator webhook).
 - **`Paused()` / `Unpaused()`** on USDC — enter/exit degraded mode (block new deposits, allow withdrawals).
 - **`Blacklisted(address indexed account)`** — detect if any deposited player is affected. If so, flag their account and prevent new duels.
 
@@ -58,7 +58,7 @@ const USDC_MONITOR_INTERVAL = 100n // blocks
 async function monitorUsdcProxy(httpClient: PublicClient, usdcAddress: Address): Promise<void> {
   const events = ['Upgraded', 'Paused', 'Unpaused', 'Blacklisted'] as const
   // Use getLogs with USDC ABI, poll every 100 blocks
-  // On Upgraded: Sentry.captureMessage('USDC implementation changed', 'fatal')
+  // On Upgraded: errorReport.captureMessage('USDC implementation changed', 'fatal')
   // On Paused: enterDegradedMode('usdc_paused')
   // On Blacklisted: flagPlayer(args.account)
 }

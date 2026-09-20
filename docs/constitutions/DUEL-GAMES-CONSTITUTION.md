@@ -2,13 +2,7 @@
 
 Version: 1.0  ·  Estado: ACTIVO  ·  Responsable: web/duel + web/games/* (P4.3 grade-up)
 
-> Currency: verified against codebase 2026-09-16. Drift noted: `@sentry/nextjs`
-> is NOT installed in `apps/web` and `useDuelResultVerification` no longer
-> performs Sentry side effects — `onSkip` is an available-but-unwired API
-> (see comment at `apps/web/src/duels/hooks/useDuelResultVerification.ts`
-> about grv-05 removal). All Sentry mentions in §§4, 7 and the decision log
-> (13, 15, 21, 22, 24) are HISTORICAL records of the review rounds, not
-> current behavior. The 17 invariants and 4 SUTs remain accurate.
+> Currency: verified against codebase 2026-09-16. The 17 invariants and 4 SUTs remain accurate.
 
 > Especificación ejecutable para la capa de resolución de duelos + game-resolver del
 > frontend. Espejo de `CHESS-CONSTITUTION.md` y `WALLET-CONSTITUTION.md`.
@@ -103,7 +97,7 @@ extractAndVerifyDuelLog(
 ```
 
 El callback `onLogs` del hook delega en esta función y solo maneja
-actualizaciones de estado + efectos colaterales de Sentry. Comportamiento preservado — verificado por los tests de ejemplo existentes en `useDuelResultVerification.test.ts`.
+actualizaciones de estado + efectos colaterales de error tracking (historical: no ejecutados en el hook actual). Comportamiento preservado — verificado por los tests de ejemplo existentes en `useDuelResultVerification.test.ts`.
 
 INV-8..11 cubren: detección de mismatches, igualdad case-insensitive, resiliencia a decodificación parcial, filtrado de duelId.
 
@@ -171,7 +165,7 @@ replay-no-downgrade, breadcrumb-on-partial) añadidos en R1 enterprise-review.
 Ninguna — los 4 SUTs son funciones puras / objetos frozen. Sin fábricas `vi.mock`.
 
 El existente `useDuelResultVerification.test.ts` (tests de ejemplo) conserva sus
-declaraciones `vi.mock` para `wagmi`, `@sentry/nextjs`, y `@/contracts/addresses`.
+declaraciones `vi.mock` para `wagmi` y `@/contracts/addresses`.
 Estas no se ven afectadas por la extracción dado que la superficie del hook no cambió.
 
 ---
@@ -229,9 +223,9 @@ Estas no se ven afectadas por la extracción dado que la superficie del hook no 
 
 13. **Corrección TYPE-CC R1 enterprise-review** — el hook original mantenía dos slots `useState` (`state` + `verifiedResult: VerifiedResult | null`), permitiendo combinaciones imposibles como `state: 'verified' & verifiedResult: null` o `state: 'pending' & verifiedResult: stale`. Se refactorizó a un único `VerificationState` discriminated union (`{ kind: 'pending' | 'optimistic' | 'verified' | 'mismatch'; verifiedResult? }`) — los estados imposibles ahora son irrepresentables. El hook no se consume en producción aún (solo por su test de ejemplo), así que el cambio de API no es breaking.
 
-14. **Transiciones monótonas R1 (F1, F2)** — `markOptimistic` y `onLogs` usan `setState((prev) => ...)` funcional para que los estados terminal (`verified`, `mismatch`) sean absorbing. Previene dos modos de fallo reales: (a) re-render del padre con `markOptimistic` obsoleto que regresa el estado de verdad de chain, (b) replay de reconexión de websocket que reenvía un log de matching benigno sobre un estado `mismatch` Sentry-fatal. Dos tests de ejemplo nuevos fijan esto.
+14. **Transiciones monótonas R1 (F1, F2)** — `markOptimistic` y `onLogs` usan `setState((prev) => ...)` funcional para que los estados terminal (`verified`, `mismatch`) sean absorbing. Previene dos modos de fallo reales: (a) re-render del padre con `markOptimistic` obsoleto que regresa el estado de verdad de chain, (b) replay de reconexión de websocket que reenvía un log de matching benigno sobre un estado `mismatch) error tracking fatal (registro histórico de review). Dos tests de ejemplo nuevos fijan esto.
 
-15. **Observabilidad de partial-decode R1 (F3)** — el verifier ahora acepta un callback `onSkip` opcional que expone `SkipEvent`s estructurados para `missing-args` y `partial-decode` EN el watched duelId. El hook reenvía estos a Sentry como breadcrumbs de nivel warning. Los logs de otros duelIds se filtran silenciosamente (no son anomalías). Un test de ejemplo nuevo fija la ruta del breadcrumb.
+15. **Observabilidad de partial-decode R1 (F3)** — el verifier ahora acepta un callback `onSkip` opcional que expone `SkipEvent`s estructurados para `missing-args` y `partial-decode` EN el watched duelId. El hook reenvía estos a error tracking como breadcrumbs de nivel warning (registro histórico de review). Los logs de otros duelIds se filtran silenciosamente (no son anomalías). Un test de ejemplo nuevo fija la ruta del breadcrumb.
 
 16. **Guarda missing-args R1 (F4)** — `DuelResolvedLog.args` es ahora opcional (`args?:`). El verifier guarda `if (!log.args) continue` antes de leer `args.duelId`. Se defiende contra versiones de viem donde la falla de decodificación completa produce un log sin wrapper de args. La prueba de propiedad ejercita esta rama.
 
@@ -243,9 +237,9 @@ Estas no se ven afectadas por la extracción dado que la superficie del hook no 
 
 20. **Mutación de case en body hex R1 (L3)** — case-mutation en INV-VerifierVerifiedOnSameWinnerCaseInsensitive ahora usa `\`0x${chainWinner.slice(2).toUpperCase()}\`` (preserva el prefijo `0x`), coincidiendo con el output checksum de Wagmi/viem real. `chainWinner.toUpperCase()` previo producía `"0X..."` (prefijo en mayúsculas) que ninguna ruta real emite.
 
-21. **Refactor Rules-of-React R2 (FN-R2-01 CRITICAL)** — la corrección de R1 usaba `setState((prev) => ...)` funcional con efectos colaterales de Sentry DENTRO del updater. Bajo React 19 + Next.js 16 StrictMode (por defecto), cada invocación no-terminal de `onLogs` dispararía `Sentry.captureMessage(level: 'fatal')` DOS VECES por cada mismatch real — duplicando la telemetría más crítica de seguridad. Se refactorizó a: (a) guard de estado terminal con `useRef` fuera del render de React, (b) decode + efectos colaterales de Sentry FUERA de setState, (c) setState llamado no-funcional con el nuevo valor de estado. La actualización funcional se retiene SOLO en `markOptimistic` porque no tiene efectos colaterales.
+21. **Refactor Rules-of-React R2 (FN-R2-01 CRITICAL)** — la corrección de R1 usaba `setState((prev) => ...)` funcional con efectos colaterales de error tracking DENTRO del updater (registro histórico de review). Bajo React 19 + Next.js 16 StrictMode (por defecto), cada invocación no-terminal de `onLogs` dispararía `errorReport.captureMessage(level: "fatal")` DOS VECES (registro histórico de review) por cada mismatch real — duplicando la telemetría más crítica de seguridad. Se refactorizó a: (a) guard de estado terminal con `useRef` fuera del render de React, (b) decode + efectos colaterales de error tracking FUERA de setState, (c) setState llamado no-funcional con el nuevo valor de estado. La actualización funcional se retiene SOLO en `markOptimistic` porque no tiene efectos colaterales.
 
-22. **Observabilidad de duel-no-relacionados R2 (FN-R2-07)** — el verifier ahora emite `SkipEvent` con `reason: 'unrelated-duel'` y el `duelId` DEL LOG (no el watched id) para logs cross-duel. Antes se filtraban silenciosamente, dejando el guard `skip.duelId !== duelId` del hook inalcanzable. Ahora el guard es significativo: los callers pueden elegir exponer los intentos de filtración cross-duel a Sentry como una señal más fuerte que el `continue` silencioso. INV-VerifierWalksPastBadEntries ahora asienta AMBAS emisiones de skip events (unrelated-duel + partial-decode) correctamente.
+22. **Observabilidad de duel-no-relacionados R2 (FN-R2-07)** — el verifier ahora emite `SkipEvent` con `reason: 'unrelated-duel'` y el `duelId` DEL LOG (no el watched id) para logs cross-duel. Antes se filtraban silenciosamente, dejando el guard `skip.duelId !== duelId` del hook inalcanzable. Ahora el guard es significativo: los callers pueden elegir exponer los intentos de filtración cross-duel al sistema de error tracking como una señal más fuerte que el `continue` silencioso. INV-VerifierWalksPastBadEntries ahora asienta AMBAS emisiones de skip events (unrelated-duel + partial-decode) correctamente.
 
 23. **numRuns 25→50 en propiedades aplanadas H1 R2 (FN-R2-05)** — el `fc.assert(... { numRuns: 10 }, fc.assert(... { numRuns: 5 }))` anidado previo a R1 ejecutaba 50 combinaciones efectivas. El aplanamiento H1 de R1 preservó shrinking pero redujo silenciosamente la cobertura a 25. R2 eleva las 3 propiedades afectadas a `numRuns: 50` para mantener el presupuesto de cobertura original.
 

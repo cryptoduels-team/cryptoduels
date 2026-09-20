@@ -313,7 +313,7 @@ Rules:
 
 ## Trace Context Propagation (optional)
 
-For distributed observability (Sentry, OpenTelemetry), add an **optional** `tc` field to the envelope. WebSocket frames have no headers, so trace context lives inside the payload.
+For distributed observability (OpenTelemetry), add an **optional** `tc` field to the envelope. WebSocket frames have no headers, so trace context lives inside the payload.
 
 ```ts
 interface Envelope<T> {
@@ -327,7 +327,7 @@ interface Envelope<T> {
 ```
 
 - **Worker**: extract `tc` on inbound, start a span with that parent. Inject the worker's outbound `tc` so frontend can correlate the response.
-- **Frontend**: inject the active Sentry/OTel span context into outbound `tc`.
+- **Frontend**: inject the active OTel span context into outbound `tc`.
 - **Sampling**: 1% of messages in production, 100% in staging — keeps overhead < 1ms per message.
 - **Privacy**: `tc` MUST NOT carry PII or correlationIds outside the trace standard. Use `cid` for app-level correlation.
 

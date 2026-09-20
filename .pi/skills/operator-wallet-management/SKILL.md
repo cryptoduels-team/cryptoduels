@@ -325,7 +325,7 @@ Operator needs RON for `createDuel` gas + VRF `msg.value`. Running out halts due
 
 ### 9.1 Tiers + Alert Routing
 
-| Tier | Operator RON | Vault RON | Sentry | Webhook | Auto-pause |
+| Tier | Operator RON | Vault RON | Error tracking | Webhook | Auto-pause |
 |---|---|---|---|---|---|
 | HEALTHY | ≥ 5 | ≥ 2 | — | — | — |
 | WARNING | < 5 | < 2 | warning | — | — |
@@ -345,7 +345,7 @@ At < 0.1 RON: set `matchmakingPaused = true`; new `JOIN_QUEUE` returns `SERVICE_
 
 `operator.ron_balance`, `vault.ron_balance`, `operator.tx_per_hour`, `operator.projected_runway_hours` (= balance / (avg_gas × tx_per_hour)), `operator.alert_tier` (0–3), `operator.matchmaking_paused` (0/1).
 
-Full implementation (thresholds eval, webhookAlert, VRF runway calc, Sentry integration): see [`references/balance-monitoring.md`](./references/balance-monitoring.md)
+Full implementation (thresholds eval, webhookAlert, VRF runway calc, error tracking integration): see [`references/balance-monitoring.md`](./references/balance-monitoring.md)
 
 ---
 
@@ -364,8 +364,8 @@ Volume caps prevent runaway operator spending if a bug causes tx spam. Without c
 
 - Key: `operator:createDuel:count` — `INCR` on each createDuel attempt
 - TTL: 3600s (1 hour), set only on first increment (`count === 1`)
-- **Hard cap**: `count > MAX` → reject tx, Sentry error, webhook alert
-- **Warning**: at 80% of cap → Sentry warning, structured log
+- **Hard cap**: `count > MAX` → reject tx, error tracking error, webhook alert
+- **Warning**: at 80% of cap → error tracking warning, structured log
 - Crash-safe: Redis persists the counter; TTL auto-resets hourly
 
 ### 10.3 Integration with Transaction Lifecycle

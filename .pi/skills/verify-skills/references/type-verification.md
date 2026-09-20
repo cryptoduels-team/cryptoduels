@@ -84,4 +84,4 @@ Para reglas semanticas que no pueden verificarse con grep:
 
 ## opt_in
 
-Reglas marcadas con `opt_in: true` solo aplican cuando el sustrato/feature que codifican ha sido adoptado por el proyecto. Si la feature no existe o no se activa para la superficie auditada, la regla se reporta como `OPT-IN` (no `NOT_IMPL` ni `VIOLATION`). Esto evita falsos positivos en reglas de estilos/estructuras opcionales (brutalist UI, Sentry, etc.) que no son obligatorios para el proyecto base.
+Reglas marcadas con `opt_in: true` solo aplican cuando el sustrato/feature que codifican ha sido adoptado por el proyecto. Si la feature no existe o no se activa para la superficie auditada, la regla se reporta como `OPT-IN` (no `NOT_IMPL` ni `VIOLATION`). Esto evita falsos positivos en reglas de estilos/estructuras opcionales (brutalist UI, error tracking, etc.) que no son obligatorios para el proyecto base.

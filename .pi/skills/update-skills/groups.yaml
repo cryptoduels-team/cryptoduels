@@ -142,7 +142,7 @@ groups:
       - performance-load-testing
       - railway-general-knowledge
       - secrets-management
-      - sentry
+      - monitoring-observability
       - turborepo-monorepo
 
   design:

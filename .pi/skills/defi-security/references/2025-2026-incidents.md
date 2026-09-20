@@ -20,7 +20,7 @@ Reference for `defi-security` skill. Load only when discussing recent hacks, EIP
 **Lessons CryptoDuels** (operator multisig Safe en Ronin):
 - **Safe proposals MUST tener expiración corta** (`<24h` en código, propuesta auto-expira)
 - **Decode obligatorio offline**: cada signer ejecuta `cast 4byte-decode` del calldata en device aislado, nunca solo confiar en Safe UI
-- **Sentry alerta**: si propuesta Safe pendiente >12h sin firmas suficientes → alerta Critical
+- **Alerta de error tracking**: si propuesta Safe pendiente >12h sin firmas suficientes → alerta Critical
 - **Two-eyes verbal**: antes de firmar, signer A llama a signer B y describe en voz alta qué espera ver en hardware. Si descripción ≠ display → ABORT
 - **No "rutinarias"**: NO existe TX rutinaria. Cada upgrade Vault, cada cambio feeBps, cada rotación operator, decode + verbal verification
 

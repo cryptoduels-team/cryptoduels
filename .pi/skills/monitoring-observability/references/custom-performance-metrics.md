@@ -19,10 +19,11 @@ performance.measure("vrf-wait-time", "vrf-request-sent", "vrf-result-received");
 const observer = new PerformanceObserver((list) => {
   for (const entry of list.getEntries()) {
     if (entry.name === "vrf-wait-time") {
-      Sentry.metrics.distribution("vrf_wait_ms", entry.duration, { unit: "millisecond" });
+      // Emit via structured logger wide event or thin metrics interface
+      metrics.distribution("vrf_wait_ms", entry.duration, { unit: "millisecond" });
     }
     if (entry.name === "ws-latency") {
-      Sentry.metrics.distribution("ws_latency_ms", entry.duration, { unit: "millisecond" });
+      metrics.distribution("ws_latency_ms", entry.duration, { unit: "millisecond" });
     }
   }
 });
@@ -38,8 +39,8 @@ if (PerformanceObserver.supportedEntryTypes?.includes("long-animation-frame")) {
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries()) {
       if (entry.duration > 100) { // only report severe jank
-        Sentry.metrics.distribution("loaf_duration_ms", entry.duration, {
-          unit: "millisecond", tags: { page: window.location.pathname },
+        metrics.distribution("loaf_duration_ms", entry.duration, {
+          unit: "millisecond", attributes: { page: window.location.pathname },
         });
       }
     }
@@ -63,9 +64,9 @@ document.addEventListener("visibilitychange", () => {
 });
 ```
 
-## Sentry Integration
+## Backing the metrics.distribution() Interface
 
-Usa `Sentry.metrics.distribution()` para custom performance data. Alert thresholds en Sentry dashboard:
+The thin `metrics.distribution()` interface used above can be backed by any metrics emitter the project adopts later (Pino structured-logger wide events, OTel metrics, or a vendor SDK). Current alert thresholds are defined in `alerting-strategy.md` and `accounting-invariant-monitoring.md`:
 - `vrf_wait_ms` p95 > 15s → P1 alert
 - `ws_latency_ms` p95 > 500ms → P2 alert
 - `loaf_duration_ms` count > 10/min → investigate animation perf

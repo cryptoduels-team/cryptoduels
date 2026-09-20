@@ -333,10 +333,10 @@ await redis.lpush('dlq:sagas', JSON.stringify({
   timestamp: new Date().toISOString(),
 }));
 await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.name, ... });
-// Alertar vía Sentry / monitoring
+// Alertar vía error tracking / monitoring
 ```
 
-**Monitorizar `dlq:sagas`:** profundidad > 0 = inconsistencia acumulándose. Alertar en Sentry y revisar manualmente.
+**Monitorizar `dlq:sagas`:** profundidad > 0 = inconsistencia acumulándose. Alertar en error tracking y revisar manualmente.
 
 **Regla:** compensación fallida → DLQ + alerta + `status: failed-needs-manual`. Nunca silenciar.
 

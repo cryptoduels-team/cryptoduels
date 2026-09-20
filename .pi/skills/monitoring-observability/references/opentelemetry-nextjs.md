@@ -1,14 +1,10 @@
 # OpenTelemetry para Next.js 16 + Worker
 
-> Cargar cuando se configure OpenTelemetry en Next.js 16 (instrumentation hook), worker Node.js, o se necesite trace-correlation cross-runtime. Para Sentry standalone, ver skill `sentry`.
+> Cargar cuando se configure OpenTelemetry en Next.js 16 (instrumentation hook), worker Node.js, o se necesite trace-correlation cross-runtime.
 
 ## Por que OpenTelemetry
 
-OTel es el estandar **vendor-neutral** para emitir telemetria (logs, metrics, traces). Permite cambiar de proveedor (Sentry → Datadog → SigNoz) sin cambiar codigo de instrumentacion.
-
-CryptoDuels lo usa **complementariamente** a Sentry:
-- **Sentry**: errores + Session Replay + alertas (UI fina, integraciones)
-- **OTel**: traces cross-service (Next.js ↔ Worker ↔ Ronin RPC) con span IDs unificados
+OTel es el estandar **vendor-neutral** para emitir telemetria (logs, metrics, traces). Permite cambiar de backend (Datadog → Axiom → SigNoz) sin cambiar codigo de instrumentacion.
 
 ## Setup Next.js 16 con `@vercel/otel`
 
@@ -27,7 +23,7 @@ export function register() {
 }
 ```
 
-`@vercel/otel` detecta runtime (Node.js vs Edge) y configura exporters apropiados. Forwards a Sentry si Sentry esta activo (auto-correlation).
+`@vercel/otel` detecta runtime (Node.js vs Edge) y configura exporters apropiados.
 
 ## Setup Worker (Node.js 20+)
 
@@ -133,7 +129,8 @@ h.enable()
 
 setInterval(() => {
   const p99Ms = h.percentile(99) / 1e6 // ns → ms
-  Sentry.metrics.distribution('nodejs_eventloop_delay_p99_ms', p99Ms)
+  // Emit via metrics interface or structured log wide event
+  logger().info({ action: 'eventloop.delay.p99', p99Ms })
   if (p99Ms > 100) logger().warn({ action: 'eventloop.saturation', p99Ms })
   h.reset()
 }, 30_000)
@@ -192,10 +189,10 @@ Decision de sampling al inicio de la request/trace. Simple, sin infraestructura 
 ```typescript
 // En NodeSDK (worker) o registerOTel (web):
 tracesSampleRate: process.env.NODE_ENV === 'production' ? 0.1 : 1.0,
-// Errors: Sentry captura 100% independientemente del OTel sample rate
+// Errors: 100% coverage from structured logs regardless of OTel sample rate
 ```
 
-Limitacion: no puedes "guardar siempre los errores" a nivel OTel puro sin tail sampling. Solucion CryptoDuels: Sentry cubre 100% de errores; OTel head-based cubre el 10% de traces normales.
+Limitacion: no puedes "guardar siempre los errores" a nivel OTel puro sin tail sampling. Para error coverage 100% en MVP: confiar en logs estructurados (Pino wide events) que registran todo. Tail sampling puede agregarse post-MVP si se necesita.
 
 ### Tail-based (post-MVP — requiere OTel Collector)
 
@@ -218,7 +215,7 @@ processors:
         probabilistic: { sampling_percentage: 10 }
 ```
 
-Para CryptoDuels MVP: head-based (10% prod) es suficiente. Escalar a tail-based si se necesita 100% de errores sin depender de Sentry.
+Para CryptoDuels MVP: head-based (10% prod) es suficiente. Escalar a tail-based post-MVP si se necesita.
 
 ---
 
@@ -265,11 +262,10 @@ Overhead: ~80 bytes por mensaje (55 bytes `traceparent` + 25 bytes `tracestate`)
 ## Backends compatibles
 
 OTLP (estandar) → cualquiera de:
-- **Sentry** (acepta OTLP, integra con su error tracking) — MVP
 - **Axiom** (free tier generoso: 500GB/mes — recomendado si se quiere vendor-agnostic barato)
 - **Honeycomb** (free tier: 20M events/mes — ideal para wide events + tail sampling)
 - **SigNoz** (open-source, self-hosted)
 - **Datadog**, **New Relic** (commercial, caros)
 - **Grafana Tempo** + **Loki** + **Mimir** (self-hosted)
 
-Para MVP de CryptoDuels: **Sentry como exporter OTLP** centraliza todo. Si se quiere vendor-agnostic desde el inicio: **Axiom** (precio) o **Honeycomb** (wide events nativos) con tiers gratuitos generosos.
+Para MVP de CryptoDuels: eleccion abierta — **Axiom** (precio) o **Honeycomb** (wide events nativos) con tiers gratuitos generosos son recomendaciones vendor-agnostic. Cuando tracing se implemente, cualquier backend OTLP compatible funciona.

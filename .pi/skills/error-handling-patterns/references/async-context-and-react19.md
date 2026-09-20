@@ -43,30 +43,30 @@ function enrichLog(level: string, msg: string, extra: Record<string, unknown>) {
 
 ## React 19 — Root error callbacks
 
-`createRoot`/`hydrateRoot` aceptan tres callbacks que React invoca antes de loggear a consola. CryptoDuels los usa para reportar a Sentry.
+`createRoot`/`hydrateRoot` aceptan tres callbacks que React invoca antes de loggear a consola. CryptoDuels los usa para reportar errores (ej: error tracking system).
 
 ```typescript
 // app/providers.tsx (cliente)
 import { createRoot } from 'react-dom/client'
-import * as Sentry from '@sentry/nextjs'
+
 
 createRoot(container, {
     // Caught por un Error Boundary (incluye ErrorBoundary de Next.js)
     onCaughtError: (error, errorInfo) => {
-        Sentry.captureException(error, {
+        errorReport.captureException(error, {
             extra: { componentStack: errorInfo.componentStack, source: 'caught' },
         })
     },
     // NO atrapado por ningun boundary — antes de React 19 iba a console.error solamente
     onUncaughtError: (error, errorInfo) => {
-        Sentry.captureException(error, {
+        errorReport.captureException(error, {
             level: 'fatal',
             extra: { componentStack: errorInfo.componentStack, source: 'uncaught' },
         })
     },
     // React auto-recupera (concurrent rendering retry exitoso)
     onRecoverableError: (error, errorInfo) => {
-        Sentry.captureMessage('react_recovered', {
+        errorReport.captureMessage('react_recovered', {
             level: 'warning',
             extra: { error: String(error), componentStack: errorInfo.componentStack },
         })
@@ -79,23 +79,23 @@ createRoot(container, {
 - Errores NO atrapados por Error Boundary: ahora reportan a `window.reportError` (antes solo `console.error`).
 - Errores atrapados: van a `console.error` (sin doble log).
 - Definir `onUncaughtError`/`onCaughtError` **override** los defaults — perdes el log dev-mode automatico. Si lo necesitas, llamar `console.error` manualmente dentro del callback.
-- En Next.js 16 App Router, `error.tsx` y `global-error.tsx` siguen siendo Error Boundaries — los root callbacks complementan, no reemplazan. Sentry recomienda ambos: boundaries para fallback UI con contexto, root callbacks como red de seguridad global.
+- En Next.js 16 App Router, `error.tsx` y `global-error.tsx` siguen siendo Error Boundaries — los root callbacks complementan, no reemplazan. El patrón genérico recomienda ambos: boundaries para fallback UI con contexto, root callbacks como red de seguridad global.
 
 **Combinacion con `error.tsx`** (Next.js 16):
 
 ```typescript
 // app/error.tsx
 'use client'
-import * as Sentry from '@sentry/nextjs'
+
 import { useEffect } from 'react'
 
 export default function Error({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
     useEffect(() => {
         try {
-            Sentry.captureException(error, { tags: { digest: error.digest } })
-        } catch (sentryError) {
-            // Fallback log — Sentry caido o ad-blocker. Vercel log drains lo capturan.
-            console.error('sentry_failed', sentryError, 'original:', error)
+            errorReport.captureException(error, { tags: { digest: error.digest } })
+        } catch (errorReportError) {
+            // Fallback: log de emergencia si el sistema de error tracking no responde.
+            console.error('telemetry_failed', errorReportError, 'original:', error)
         }
     }, [error])
 
@@ -113,7 +113,7 @@ export default function Error({ error, reset }: { error: Error & { digest?: stri
 ```typescript
 // app/error.tsx — Next.js 16.2+
 'use client'
-import * as Sentry from '@sentry/nextjs'
+
 import { useEffect } from 'react'
 
 export default function Error({
@@ -125,9 +125,9 @@ export default function Error({
 }) {
     useEffect(() => {
         try {
-            Sentry.captureException(error, { tags: { digest: error.digest } })
-        } catch (sentryError) {
-            console.error('sentry_failed', sentryError, 'original:', error)
+            errorReport.captureException(error, { tags: { digest: error.digest } })
+        } catch (errorReportError) {
+            console.error('telemetry_failed', errorReportError, 'original:', error)
         }
     }, [error])
 

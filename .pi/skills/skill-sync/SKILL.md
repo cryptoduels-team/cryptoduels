@@ -135,7 +135,7 @@ Always run this audit AFTER completing Part 1 (AGENTS.md sync).
    - Use the `scope` field from frontmatter as the primary hint
    - Name contains "test", "testing", "fuzz", "vitest" → `testing`
    - Name contains "security", "audit", "vulnerability" → `security`
-   - Name contains "deploy", "railway", "vercel", "sentry", "monitor" → `devops`
+   - Name contains "deploy", "railway", "vercel", "error-tracking", "monitor" → `devops`
    - Name contains "solidity", "contract", "uups", "proxy" → `blockchain`
    - Name contains "ws", "websocket", "redis", "match", "operator" → `backend`
    - Name contains "react", "next", "tailwind", "shadcn", "css", "pwa" → `frontend`

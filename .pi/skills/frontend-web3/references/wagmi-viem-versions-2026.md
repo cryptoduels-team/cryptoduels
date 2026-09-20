@@ -71,7 +71,7 @@ Todos los connectors son ahora **peer dependencies opcionales**. Si usas un conn
 - **Fixed silent error in `hexToNumber`** when value exceeds safe range.
 - **EIP-7702 stabilized**: Moved from `viem/experimental` to `viem` and `viem/utils`. Import directly now.
 - **`prepareTransactionRequest` preserves `nonce: 0`** (`v2.48.2`, Apr 2026): bug fix — antes, nonce 0 se descartaba. Critico para operator wallet recien creada en testnet.
-- **Security fix** (`v2.48.6`, May 2026): `basic-auth` credentials (`user:pass@`) se eliminan de URLs en mensajes de error. Si tu RPC usa basic-auth, las creds ya no leakean en Sentry/logs.
+- **Security fix** (`v2.48.6`, May 2026): `basic-auth` credentials (`user:pass@`) se eliminan de URLs en mensajes de error. Si tu RPC usa basic-auth, las creds ya no leakean en logs de error tracking.
 - **Tempo support**: `viem/tempo` entrypoint (`v2.48.0`). No relevante para Ronin. `withRelay` reemplaza `withFeePayer` (deprecated).
 - **Removed**: `walletActionsErc7715` deprecated export — use `erc7715Actions` instead.
 - **viem 2.49.0** (May 2026): publicada y ya instalada en el workspace (`^2.49.0`). Latest npm `2.49.2` (patches).

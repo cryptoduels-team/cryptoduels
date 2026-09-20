@@ -32,7 +32,6 @@ Complete, copy-paste-ready files for the CryptoDuels monorepo.
         "NEXT_PUBLIC_CHAIN_ID",
         "NEXT_PUBLIC_USDC_ADDRESS",
         "NEXT_PUBLIC_VAULT_ADDRESS",
-        "SENTRY_DSN",
         "RONIN_RPC_URL",
         "VAULT_ADDRESS",
         "USDC_ADDRESS"

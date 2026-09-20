@@ -85,7 +85,7 @@ const VERIFICATION_SIDE_EFFECTS: Record<string, (ctx: VerificationContext) => vo
 
   'optimistic_discrepancy': (ctx) => {
     // CRITICAL: alert + show chain result (always authoritative)
-    Sentry.captureMessage('GAME_RESULT_DISCREPANCY', {
+    errorReport.captureMessage('GAME_RESULT_DISCREPANCY', {
       level: 'fatal',
       extra: {
         duelId: ctx.duelId.toString(),
@@ -116,7 +116,7 @@ const VERIFICATION_SIDE_EFFECTS: Record<string, (ctx: VerificationContext) => vo
 | Anti-pattern | Correct approach |
 |---|---|
 | Showing prize from WS `optimistic` state | Gate on `verified` — chain is truth |
-| Treating `discrepancy` as user error | It's operator/infra issue — Sentry fatal |
+| Treating `discrepancy` as user error | It's operator/infra issue — error tracking fatal |
 | No timeout → user stuck forever | Always set VRF_TIMEOUT_MS (30s) |
 | Skipping `finalized` — trusting single block | Wait 3 confirmations on Ronin |
 | Comparing addresses with `===` | `.toLowerCase()` both sides |
@@ -239,7 +239,7 @@ const COMMIT_REVEAL_SIDE_EFFECTS: Record<string, (ctx: CommitRevealContext) => v
 
   'revealing_salt-lost': (ctx) => {
     // CRITICAL: salt missing — player will lose by timeout
-    Sentry.captureMessage('COMMIT_REVEAL_SALT_LOST', {
+    errorReport.captureMessage('COMMIT_REVEAL_SALT_LOST', {
       level: 'error',
       extra: { duelId: ctx.duelId },
     });

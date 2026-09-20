@@ -111,7 +111,7 @@ Reglas no negociables si pasamos a cluster:
 
 ## 14. Observability — TracingChannel (ioredis v5.11.0+)
 
-ioredis v5.11.0+ expone **TracingChannel** via Node.js `diagnostics_channel` — un mechanismo de observabilidad de zero-cost que permite a Sentry, OpenTelemetry, y otras herramientas instrumentar actividad de Redis sin monkey-patching.
+ioredis v5.11.0+ expone **TracingChannel** via Node.js `diagnostics_channel` — un mechanismo de observabilidad de zero-cost que permite a error tracking SDKs (Datadog, Honeycomb), OpenTelemetry, y otras herramientas instrumentar actividad de Redis sin monkey-patching.
 
 ### Por que TracingChannel importa para CryptoDuels
 
@@ -127,18 +127,15 @@ Matchmaking tick y duel resolution crean traces distribuidos multi-servicio: WS 
 | `ioredis:batch` (before/after) | Antes + despues de batch commands (pipeline/MULTI) | `{ commands: [{ commandName, args, ... }] }` |
 | `ioredis:connect` (before/after) | Lifecycle de conexion | `{ connectionStatus, id }` |
 
-### Integracion con Sentry (Sentry Node SDK 7.x+)
+### Integracion con error tracking (SDK genérico)
 
 ```typescript
-import * as Sentry from '@sentry/node';
-
-Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  tracesSampleRate: 1.0,
-});
-// Sentry Node SDK 7.x+ usa ioredis TracingChannel automaticamente — no necesita config adicional.
+// Tu SDK de error tracking se suscribe a TracingChannel automaticamente.
 // Cada command de Redis aparece como span hijos del trace raiz.
 ```
+
+Solo necesitas inicializar el SDK antes de crear el cliente Redis.
+
 
 ### Integracion con OpenTelemetry
 
@@ -166,7 +163,7 @@ Con TracingChannel, los spans de Redis se correlacionan con los SLOs del matchma
 
 **Pattern**: log structured events con la correlacionID del trace para debugging de latencias en produccion (Railway logs).
 
-**Source**: TracingChannel fue introduced en ioredis v5.11.0 por <https://github.com/redis/ioredis/pull/2089>. Confirmado: TracingChannel soporta instrumentacion por @sentry/node, OpenTelemetry, y custom listeners via `diagnostics_channel`. Zero-cost sin subscribers.
+**Source**: TracingChannel fue introduced en ioredis v5.11.0 por <https://github.com/redis/ioredis/pull/2089>. Confirmado: TracingChannel soporta instrumentacion por observability SDKs (ej: OTel SDKs), OpenTelemetry, y custom listeners via `diagnostics_channel`. Zero-cost sin subscribers.
 
 | File | Contents |
 |------|----------|

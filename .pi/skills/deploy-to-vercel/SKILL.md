@@ -92,11 +92,7 @@ Set in Vercel Dashboard → Settings → Environment Variables. Each variable ca
 | `NEXT_PUBLIC_RPC_URL` | Preview, Development | RPC URL para red de pruebas/local |
 | `NEXT_PUBLIC_WAYPOINT_CLIENT_ID` | Production, Preview | Ronin Waypoint client ID |
 | `NEXT_PUBLIC_WC_PROJECT_ID` | Production, Preview | WalletConnect project ID |
-| `NEXT_PUBLIC_SENTRY_DSN` | Production, Preview | Sentry error tracking DSN (client-side) |
 | `NEXT_PUBLIC_MOCK_MODE` | Development only | `true` para activar wallet mock en local |
-| `SENTRY_AUTH_TOKEN` | Production, Preview | Sentry source maps upload token (server build) |
-| `SENTRY_ORG` | Production, Preview | Sentry organization slug |
-| `SENTRY_PROJECT` | Production, Preview | Sentry project slug |
 
 **Regla Preview**: apuntar Preview al worker de Railway en Saigon (`202601`). Production a mainnet.
 

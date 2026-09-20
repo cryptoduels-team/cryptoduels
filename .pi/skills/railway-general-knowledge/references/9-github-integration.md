@@ -75,7 +75,7 @@ startCommand = "node apps/worker/dist/index.js --debug"
 
 ### Railway Agent Connectors (beta)
 
-- Connect Notion, Linear, Sentry via OAuth, or custom remote MCP server
+- Connect Notion, Linear, Servicios de error tracking via OAuth, or custom remote MCP server
 - **Reference**: https://docs.railway.com/ai/agent-connectors
 
 ### Anonymous Deploys (`dev.new`)
@@ -208,7 +208,7 @@ railway ssh                   # SSH session into running container
 | Railway dashboard | Deployment logs, build logs, history, metrics |
 | `railway logs` CLI | Live streaming in terminal |
 | `railway ssh` | Live debugging inside container |
-| Sentry | Error tracking + stack traces (integrate via `SENTRY_DSN` env var) |
+| Servicio de error tracking | Trazas y stack traces (integrate via vendor DSN env var) |
 | Datadog/Grafana | External APM (Railway has no built-in APM) |
 
 ### Log Drains — Railway NO tiene log drain nativo
@@ -217,13 +217,13 @@ Railway **NO** ofrece un log drain (forward stdout a un intake URL externo). Opc
 
 | Opcion | Pros | Cons |
 |--------|------|------|
-| **Locomotive** (template oficial Railway) | Plug-and-play, env-var driven, auto-metadata (project/service/env), modos Axiom / Sentry / SigNoz / OTel HTTP | Refresh metadata cada 10–20 min (nombres pueden quedar stale al renombrar); debe deployarse en el mismo proyecto que el servicio cuyos logs ship |
+| **Locomotive** (template oficial Railway) | Plug-and-play, env-var driven, auto-metadata (project/service/env), modos Axiom / SigNoz / OTel HTTP | Refresh metadata cada 10–20 min (nombres pueden quedar stale al renombrar); debe deployarse en el mismo proyecto que el servicio cuyos logs ship |
 | **Vector / Fluent Bit** sidecar | Maximo control, multi-destino | Ops overhead — gestionar otro contenedor |
 | **App-side** (vendor SDK / OTel) | Sin infraestructura extra | Acoplas codigo a vendor; no captura logs nativos del runtime de Railway |
 
-**Locomotive env vars clave**: `LOCOMOTIVE_ENABLE_HTTP_LOGS=true` (logs HTTP), `LOCOMOTIVE_ENABLE_DEPLOY_LOGS=true` (build/deploy logs), `LOCOMOTIVE_MODE=axiom|sentry|signoz|otel_http`, mas las credenciales del destino. Para Sentry: `X-Sentry-Auth` header con DSN. Para OTel self-hosted (SigNoz on-prem, etc.) usar `otel_http` con la URL del Collector.
+**Locomotive env vars clave**: `LOCOMOTIVE_ENABLE_HTTP_LOGS=true` (logs HTTP), `LOCOMOTIVE_ENABLE_DEPLOY_LOGS=true` (build/deploy logs), `LOCOMOTIVE_MODE=axiom|signoz|otel_http`, mas las credenciales del destino. Para integraciones de error tracking, usar los headers/env vars del proveedor. Para OTel self-hosted (SigNoz on-prem, etc.) usar `otel_http` con la URL del Collector.
 
-**CryptoDuels recomendacion**: Sentry (errors) + Locomotive a Axiom (logs estructurados de duels/withdrawals/operator tx) — los wide-events del worker deben ir a un sistema queryable, NO solo al dashboard de Railway.
+**CryptoDuels recomendacion**: Sistema de error tracking + Locomotive a Axiom (logs estructurados de duels/withdrawals/operator tx) — los wide-events del worker deben ir a un sistema queryable, NO solo al dashboard de Railway.
 
 ---
 
@@ -253,7 +253,7 @@ Tablas situacionales (debugging build/runtime/networking + lista de patrones a e
 | WebSocket auth header | Ronin RPC WS requires `X-API-Key`; set as sealed Railway env var |
 | Bind a `::` no `0.0.0.0` | Private networking dual-stack (IPv4+IPv6 nuevo / IPv6-only legacy) — bind a todas las interfaces |
 | Reliability mitigation | Worker reconstruye estado on-chain en startup (Ronin events). NO depender de Railway uptime para correctness — el worker debe ser idempotente y crash-safe |
-| Log shipping | Railway sin log drain nativo. Deployar **Locomotive** (mismo proyecto que worker) o app-side via Sentry SDK |
+| Log shipping | Railway sin log drain nativo. Deployar **Locomotive** (mismo proyecto que worker) o app-side via error tracking SDK |
 | IaC SDK migration | Config as Code sunsetting Dec 1 2026. Planear migration a IaC SDK. Ver Platform Updates §9a. |
 | Redis HA (ago 2026) | Railway ahora ofrece Redis HA (Sentinel + HAProxy) via Service → Database → Config → High Availability. Convertir service existente a cluster con failover automatico. Endpoint vars actualizadas automaticamente. Hardcoded connection strings requieren update manual. Ver §9a. |
 | Railpack devEngines (v0.38.0) | `devEngines` en package.json tiene precedencia sobre `engines` y `.nvmrc`. Si la raiz del monorepo tiene `devEngines.node` o `devEngines.pnpm`, esos valores ganan. Verificar que no haya conflictos. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.38.0] |
@@ -270,7 +270,7 @@ Tablas situacionales (debugging build/runtime/networking + lista de patrones a e
 | `apps/worker/src/health.ts` | `GET /health` endpoint for Railway health check |
 | `.railwayignore` | Files excluded from `railway up` uploads |
 | `packages/shared/` | Shared types/constants — included in `watchPatterns` |
-| Railway dashboard → Variables | Set `RONIN_RPC_URL`, `VAULT_ADDRESS`, `SENTRY_DSN`, etc. |
+| Railway dashboard → Variables | Set `RONIN_RPC_URL`, `VAULT_ADDRESS`, error tracking DSN, etc. |
 | Railway dashboard → Networking | TCP proxy config, custom domains, private networking |
 | Railway dashboard → Deployments | Rollback, build logs, deployment history |
 | `references/troubleshooting.md` | Tabla situacional de problemas + tabla de anti-patrones |

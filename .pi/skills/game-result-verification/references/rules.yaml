@@ -76,11 +76,11 @@ rules:
     description: "Cross-validate WS winner vs chain winner con toLowerCase — vive en duels/lib/duel-log-verifier.ts"
     severity: error
 
-  - id: game-result-verification/sentry-mismatch
+  - id: game-result-verification/mismatch-alert
     type: pattern
     target: "apps/web/**/*.{ts,tsx}"
-    expect: "Sentry.*mismatch|captureMessage.*mismatch|result-mismatch"
-    description: "MISMATCH debe enviar Sentry fatal alert con tags security — patron requerido AUN NO implementado en el hook (gap verificado 2026-09-01)"
+    expect: "errorReport.*mismatch|captureMessage.*mismatch|result-mismatch"
+    description: "MISMATCH debe enviar alerta de error tracking fatal con tags security — patron requerido AUN NO implementado en el hook (gap verificado 2026-09-01)"
     severity: error
 
   - id: game-result-verification/safe-blocktag

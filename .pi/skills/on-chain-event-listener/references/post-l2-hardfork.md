@@ -137,7 +137,7 @@ Sky Mavis sunsetting Skynet — confirmado en Ronin homecoming announcement. Sta
 - [ ] `.env` listo con nuevo `RONIN_RPC_URL` y `RONIN_WS_URL` post-L2 (puede cambiar el host)
 - [ ] Code path para boundary detection: `if (currentHead < L2_BOUNDARY) ...`
 - [ ] Testear backfill cross-boundary en Saigon (ya hardforked desde feb)
-- [ ] Sentry alert: si bloque 55.577.490 se acerca y worker sigue con consts pre-L2 → warn
+- [ ] Error tracking alert: si bloque 55.577.490 se acerca y worker sigue con consts pre-L2 → warn
 - [ ] Operator wallet: confirmar EIP-1559 sigue activo post-L2 (lo está — OP Stack es EIP-1559)
 
 ## Checklist Post-Hardfork (T+1h)

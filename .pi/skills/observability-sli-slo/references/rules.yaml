@@ -24,13 +24,12 @@ rules:
     description: "Histogram metrics must define meaningful buckets around expected range"
     severity: warn
 
-  - id: observability-sli-slo/config-sentry-metrics-api
-    type: config
+  - id: observability-sli-slo/config-metrics-interface
+    type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "Sentry.metrics"
-    description: "Worker metrics must use Sentry.metrics.count/distribution/gauge API"
+    expect: "metricsEmitter|metrics\\."
+    description: "Worker metrics must use the thin metrics interface (count/distribution/gauge)"
     severity: warn
-    opt_in: true
 
   - id: observability-sli-slo/convention-never-pause-slo
     type: convention
@@ -59,19 +58,3 @@ rules:
     expect: "SLO"
     description: "SLOs must be documented in a reference table with target, window, error budget"
     severity: info
-
-  - id: observability-sli-slo/config-sentry-nextjs-config-import
-    type: convention
-    target: "apps/web/next.config.*"
-    expect: "@sentry/nextjs/config"
-    description: "withSentryConfig must import from @sentry/nextjs/config (v11-compat path, available since 10.73.0)"
-    severity: warn
-    opt_in: true
-
-  - id: observability-sli-slo/config-sentry-logs-explicit
-    type: convention
-    target: "apps/worker/src/**/*.ts"
-    expect: "enableLogs"
-    description: "enableLogs defaults to true since 10.71.0 — explicitly set false if not using Sentry Logs to reduce noise"
-    severity: info
-    opt_in: true

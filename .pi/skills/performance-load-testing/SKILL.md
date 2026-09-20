@@ -73,7 +73,7 @@ Frontend (Lighthouse target):
 ¿Donde ejecutar?
   ├─ Local (desarrollo) → k6 local + Lighthouse CLI
   ├─ CI (GitHub Actions) → k6 + Lighthouse CI (en cada PR)
-  └─ Continuo (produccion) → Vercel Speed Insights + Sentry
+  └─ Continuo (produccion) → Vercel Speed Insights + error tracking
 ```
 
 ## Capa 0: Resource Performance Budgets

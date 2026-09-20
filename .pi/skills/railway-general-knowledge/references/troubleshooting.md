@@ -98,6 +98,6 @@ Converting a standalone Redis service to HA (Sentinel + HAProxy):
 | Hardcode contract addresses | Set per-environment Railway vars; reference in code |
 | Deploy from local with `railway up` in CI | Use GitHub integration for reproducible CI deploys |
 | Bind a `0.0.0.0` (legado) | Bind a `::` para soportar dual-stack y legacy IPv6-only envs |
-| Confiar solo en `railway logs` para auditoria | Shipear a Axiom/Sentry/SigNoz via Locomotive — el dashboard no es queryable a largo plazo |
+| Confiar solo en `railway logs` para auditoria | Shipear a Axiom/SigNoz via Locomotive — el dashboard no es queryable a largo plazo |
 | Asumir que Railway = uptime garantizado | Worker idempotente + on-chain state recovery; Railway tuvo incidente 20-nov-2025 que retraso deploys por queue |
 | Rely on Config as Code (deprecated) | Sunsetting Dec 1 2026. Migrar a IaC SDK antes de deadline |

@@ -208,7 +208,7 @@ Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, N
 | `defi-security` | OWASP SC 2026 1-10 verificados | `references/manual-review-checklist.md` checked |
 | `blockchain-game-security` | Full-stack threat model documentado | `docs/product/SECURITY.md` updated |
 | `siwe-authentication` | Replay protection + nonce queue verified | Vitest passing + integration test |
-| `operator-wallet-management` | Volume caps + balance monitoring | Redis counter + Sentry alert configurada |
+| `operator-wallet-management` | Volume caps + balance monitoring | Redis counter + error tracking alert configurada |
 | `gnosis-safe-multisig` | Owner Vault = Safe address | `vault.owner() == SAFE_ADDR` test |
 | `secrets-management` | TruffleHog 0 verified secrets | CI job passing |
 

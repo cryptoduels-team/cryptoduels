@@ -17,7 +17,7 @@ const WORKER_WS_ORIGIN = process.env.NEXT_PUBLIC_WS_URL
   : 'wss://ws.cryptoduels.gg';
 
 const RONIN_RPC_ORIGIN = 'https://api.roninchain.com';
-const RONIN_SENTRY = 'https://o*.ingest.sentry.io';
+// const ERROR_TRACKING_ORIGIN = "https://error-tracking.example.com"; // Solo si se adopta
 const IS_PROD = process.env.NODE_ENV === 'production';
 
 export function buildCsp(nonce: string): string {
@@ -35,8 +35,8 @@ export function buildCsp(nonce: string): string {
     "form-action 'self'",
     // No iframes — prevents clickjacking
     "frame-ancestors 'none'",
-    // Worker WS connection + Ronin RPC + Sentry
-    `connect-src 'self' ${WORKER_WS_ORIGIN} ${RONIN_RPC_ORIGIN} ${RONIN_SENTRY}`,
+    // Worker WS connection + Ronin RPC + error tracking (si se adopta)
+    `connect-src 'self' ${WORKER_WS_ORIGIN} ${RONIN_RPC_ORIGIN} /* error tracking origin si se adopta */`,
     // No plugins
     "worker-src 'self' blob:",
     // Enforce HTTPS in production
@@ -280,7 +280,7 @@ const workerEnvSchema = z.object({
   VAULT_ADDRESS: ETH_ADDRESS,
   USDC_ADDRESS: ETH_ADDRESS,
   VRF_ADDRESS: ETH_ADDRESS,
-  SENTRY_DSN: z.string().url().optional(),
+  ERROR_TRACKING_DSN: z.string().url().optional(), // Solo si se adopta error tracking
   REDIS_URL: z.string().url().optional(), // optional: falls back to in-memory limiter
 });
 
@@ -310,8 +310,8 @@ const webEnvSchema = z.object({
   NEXT_PUBLIC_CHAIN_ID: z.coerce.number().int().positive(),
   NEXT_PUBLIC_USDC_ADDRESS: ETH_ADDRESS,
   NEXT_PUBLIC_VAULT_ADDRESS: ETH_ADDRESS,
-  // SENTRY_DSN is server-only (no NEXT_PUBLIC_ prefix)
-  SENTRY_DSN: z.string().url().optional(),
+  // ERROR_TRACKING_DSN is server-only (no NEXT_PUBLIC_ prefix)
+  ERROR_TRACKING_DSN: z.string().url().optional(), // Solo si se adopta error tracking
 });
 
 const parsed = webEnvSchema.safeParse({
@@ -319,7 +319,7 @@ const parsed = webEnvSchema.safeParse({
   NEXT_PUBLIC_CHAIN_ID: process.env.NEXT_PUBLIC_CHAIN_ID,
   NEXT_PUBLIC_USDC_ADDRESS: process.env.NEXT_PUBLIC_USDC_ADDRESS,
   NEXT_PUBLIC_VAULT_ADDRESS: process.env.NEXT_PUBLIC_VAULT_ADDRESS,
-  SENTRY_DSN: process.env.SENTRY_DSN,
+  ERROR_TRACKING_DSN: process.env.ERROR_TRACKING_DSN,
 });
 
 if (!parsed.success) {
@@ -386,11 +386,11 @@ if (typeof window !== 'undefined' && window.trustedTypes?.createPolicy) {
 CSP directives (start as `Content-Security-Policy-Report-Only`):
 
 ```
-trusted-types default react react-dom dompurify sentry-replay;
+trusted-types default react react-dom dompurify; // error-replay solo si se adopta error tracking con replay capability
 require-trusted-types-for 'script';
 ```
 
-**CryptoDuels gotchas**: Sentry Replay needs its own policy (`sentry-replay`)
+**CryptoDuels gotchas**: Si se adopta error tracking con replay, necesita su propia policy (ej: `error-replay`)
 in the allow-list. GSAP SplitText may use `innerHTML` — verify in report-only
 first. Wagmi/viem are pure TS, no policy needed. DOMPurify is **not** the
 sanitizer — Trusted Types only enforces "value passed through a policy"; a

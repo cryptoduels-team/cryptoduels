@@ -120,7 +120,7 @@ Por tanto, en Saigon debes:
 | `DRAINING_SECONDS` | `30` | graceful shutdown WS |
 | `TRUST_PROXY` + `TRUSTED_PROXY_CIDRS` | `true` + tu rango | Railway está detrás de proxy; para IP cap correcta |
 | `MAX_CONNECTIONS_PER_IP` | `3` | default |
-| `SENTRY_DSN` | *(si se usa Sentry)* | |
+| `ERROR_TRACKING_DSN` (opcional) | (solo si se adopta error tracking) | |
 
 ---
 

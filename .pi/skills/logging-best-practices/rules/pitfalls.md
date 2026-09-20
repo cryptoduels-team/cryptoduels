@@ -125,7 +125,7 @@ When every callsite assembles its own structured payload inline, the log shape d
 
 - The project rule says `BigInt → string` in JSON serialization (USDC amounts, on-chain ids). A free-form `JSON.stringify({ amount: someBigInt })` throws — silently broken telemetry the day a numeric field is widened to bigint.
 - `JSON.stringify` coerces `NaN` and `Infinity` to `null`. Physics/timer crashes log non-finite values and the resulting payload erases exactly the symptom that triggered the crash.
-- Without a central helper there is no single place to add timestamp injection, log-level routing, or the eventual Sentry / observability hook.
+- Without a central helper there is no single place to add timestamp injection, log-level routing, or the eventual error tracking integration.
 
 **Incorrect (current pattern in the codebase):**
 

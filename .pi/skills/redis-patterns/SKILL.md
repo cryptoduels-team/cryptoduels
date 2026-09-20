@@ -462,7 +462,7 @@ redis-cli -a "$REDIS_PASSWORD" INFO server | grep redis_version
 # Si Railway auto-actualiza, verificar que la version no tenga los CVEs listados arriba
 ```
 
-Si se detecta version vulnerable: alertar via Sentry y escalar a Railway support inmediatamente.
+Si se detecta version vulnerable: alertar via error tracking y escalar a Railway support inmediatamente.
 
 ---
 

@@ -64,7 +64,7 @@ Manual wiring stays optimal up to ~15 services. Beyond that, consider [awilix](h
 
 ## 12. AsyncLocalStorage as Injectable Context
 
-For per-request/per-duel context propagation (correlation IDs, request-scoped logger child, traceId for Sentry), `AsyncLocalStorage` slots cleanly into the DI model — it is just another infra dep wired at the composition root. Node.js has `AsyncLocalStorage` since v13.9.0 / v12.16.0, so no version requirement beyond the current LTS.
+For per-request/per-duel context propagation (correlation IDs, request-scoped logger child, traceId for distributed tracing), `AsyncLocalStorage` slots cleanly into the DI model — it is just another infra dep wired at the composition root. Node.js has `AsyncLocalStorage` since v13.9.0 / v12.16.0, so no version requirement beyond the current LTS.
 
 ```typescript
 // types/deps.ts
@@ -120,7 +120,7 @@ In tests: pass a fresh `new AsyncLocalStorage()` (zero cost, no globals leaked b
 
 **Why injectable instead of imported singleton?** Two parallel test files importing the same module would share the store and contaminate each other. Injection keeps each test isolated.
 
-**Cross-reference:** `error-handling-patterns` and `monitoring-observability` use this same store for correlation IDs across the duel pipeline (WS receive → matchmaker → operator-sender → Sentry span).
+**Cross-reference:** `error-handling-patterns` and `monitoring-observability` use this same store for correlation IDs across the duel pipeline (WS receive → matchmaker → operator-sender).
 
 ---
 

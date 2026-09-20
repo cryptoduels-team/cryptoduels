@@ -72,7 +72,7 @@ Referenciar estas guias al:
 - `bundle-conditional-loading` - Cargar modulos grandes solo cuando se necesitan (ej: frames de animacion lazy-load). Evita SSR overhead con `typeof window !== 'undefined'`
 - `bundle-analyzable-paths` - **NUEVA (Vercel oficial 2026-04)**: preferir paths estaticamente analizables (no `import(\`./games/${id}\`)`). Critico para output tracing en Vercel y para split correcto en Turbopack
 - `bundle-dynamic-imports` - Usar next/dynamic para componentes pesados (chess board, game animations)
-- `bundle-defer-third-party` - Cargar analytics/logging despues de hidratacion (Sentry, Vercel Analytics)
+- `bundle-defer-third-party` - Cargar analytics/logging despues de hidratacion (error tracking, Vercel Analytics)
 - `bundle-conditional` - Cargar modulos solo cuando la feature esta activa
 - `bundle-preload` - Precargar en hover/focus para velocidad percibida
 
@@ -289,7 +289,7 @@ Usar para servir shell estatico desde CDN mientras contenido dinamico se resume 
 | Chess board (`react-chessboard`) | `next/dynamic` con SSR off |
 | Framer Motion game animations | `next/dynamic` con SSR off |
 | GSAP + ScrollTrigger | `next/dynamic` solo en landing |
-| Sentry | Defer post-hidratacion |
+| Error tracking | Defer post-hidratacion |
 | Vercel Analytics + Speed Insights | Defer post-hidratacion |
 | Wallet (Tanto Widget + Wagmi) | `next/dynamic` con SSR off |
 | Chart/leaderboard components | `next/dynamic` con loading skeleton |
