@@ -95,7 +95,7 @@ rules:
   - id: vercel-composition-patterns/anti-pattern-namespace-exports
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "export const"
+    expect: "export const [A-Z][a-zA-Z]+ = \\{"  
     description: "Next.js 16: namespace exports (export const Dialog = { Root, Trigger }) rompen SSR — usar named exports"
     severity: error
   - id: vercel-composition-patterns/pattern-server-client-boundary

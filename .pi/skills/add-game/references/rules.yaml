@@ -5,9 +5,9 @@
 rules:
   # --- VERSION rules ---
   - id: add-game/solidity-version
-    type: version
+    type: pattern
     target: "contracts/contracts/*.sol"
-    expect: "0.8.28"
+    expect: "pragma solidity 0\\.8\\.28"
     description: "New games from now on use the project pin 0.8.28 (solidity-ronin). Existing contracts keep 0.8.28."
     severity: error
 
@@ -19,10 +19,10 @@ rules:
     severity: error
 
   - id: add-game/evm-version-explicit
-    type: config
+    type: anti-pattern
     target: "hardhat.config.ts"
     expect: "evmVersion"
-    description: Ronin L2 uses OP Stack fork — solc compiler default is sufficient; no explicit evmVersion needed (amsterdam preset not supported by solc bundled in Hardhat 3.x)
+    description: "Ronin L2 uses OP Stack fork — solc compiler default is sufficient; no explicit evmVersion needed (amsterdam preset not supported by solc bundled in Hardhat 3.x)"
     severity: error
 
   - id: add-game/motion-version

@@ -40,9 +40,9 @@ rules:
 
   - id: clean-code/ui-spanish-RAE
     type: pattern
-    target: "apps/web/src/**/*.tsx"
-    expect: "es-ES"
-    description: "UI copy must be in Spanish (España RAE), sentence case, no title case"
+    target: "apps/web/src/**/*.{tsx,ts}"
+    expect: "es-ES|lang=\"es\""
+    description: "UI copy must be in Spanish (España RAE), sentence case, no title case — also checks lang=\"es\" in layout"
     severity: warn
 
   - id: clean-code/english-identifiers
@@ -53,9 +53,9 @@ rules:
     severity: warn
 
   - id: clean-code/no-emoji-ui
-    type: anti-pattern
+    type: llm-eval
     target: "apps/web/src/**/*.tsx"
-    expect: "[\\u{1F300}-\\u{1F9FF}]"
+    expect: "No emojis in code/markup/alt text"
     description: "No emojis in UI, code, alt text — use Phosphor icons or SVG"
     severity: warn
 

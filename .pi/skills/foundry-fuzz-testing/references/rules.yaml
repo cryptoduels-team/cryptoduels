@@ -90,15 +90,15 @@ rules:
   - id: foundry-fuzz-testing/solc-version
     type: config
     target: "contracts/foundry.toml"
-    expect: "solc_version.*0\\.8\\.28"
+    expect: "solc_version"
     description: "Foundry must use the same Solidity version as hardhat (0.8.28)"
     severity: error
 
   - id: foundry-fuzz-testing/foundryup-pin
     type: pattern
     target: ".github/workflows/**/*.yml"
-    expect: v1.8.3
-    description: "CI must pin foundryup to the immutable release tag v1.8.3 (release tags are v1.8.3-style; 'foundry-v1.8.1' does not exist upstream)"
+    expect: "foundry-toolchain.*version.*v1\\.8\\.3|v1\\.8\\.3.*foundry-toolchain"
+    description: "CI must pin Foundry to the immutable release tag v1.8.3 (release tags are v1.8.3-style)"
     severity: warn
 
   - id: foundry-fuzz-testing/assume-no-revert

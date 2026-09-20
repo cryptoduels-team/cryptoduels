@@ -27,7 +27,7 @@ rules:
   - id: next-best-practices/anti-pattern/use-effect-fetch
     type: anti-pattern
     target: "apps/web/src/**/*.{tsx,ts}"
-    expect: "useEffect.*fetch"
+    expect: "useEffect.*\\bfetch\\b|useEffect.*fetch\\("  
     description: "useEffect para data fetching — usar TanStack Query o Server Components"
     severity: error
 

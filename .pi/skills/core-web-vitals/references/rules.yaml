@@ -62,8 +62,8 @@ rules:
   - id: core-web-vitals/anti-pattern/use-effect-sync-heavy
     type: anti-pattern
     target: "apps/web/src/**/*.{tsx,ts}"
-    expect: "useEffect"
-    description: "useEffect sincrono pesado bloquea INP — usar useTransition o scheduler.yield()"
+    expect: "useEffect.*\\.(getElement|getElementById|querySelector|scrollTo|scroll|window\\.scroll|document\\.body|document\\.body\\.style|window\\.open|window\\.location\\.href)"
+    description: "useEffect con operaciones DOM pesadas bloquea INP — usar useTransition o scheduler.yield()"
     severity: warn
 
   - id: core-web-vitals/pattern/activity-hidden

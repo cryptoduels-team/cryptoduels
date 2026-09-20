@@ -69,7 +69,7 @@ rules:
   - id: tanstack-query/anti-pattern/dual-client-wagmi
     type: anti-pattern
     target: "apps/web/src/**/*.{tsx,ts}"
-    expect: "QueryClient"
+    expect: "new QueryClient.*WagmiProvider|QueryClient.*createConfig.*WagmiProvider"
     description: "NO crear QueryClient separado dentro de WagmiProvider — un único client compartido"
     severity: error
 

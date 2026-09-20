@@ -30,13 +30,13 @@ rules:
   - id: vercel-react-best-practices/anti-pattern-use-memo
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "useCallback"
+    expect: "useCallback\\(.*=>"
     description: "NO usar useCallback manualmente — React Compiler lo maneja. Excepción: callbacks pasados a addEventListener/removeEventListener donde se requiere referential equality para cleanup."
     severity: error
   - id: vercel-react-best-practices/anti-pattern-use-memo--usememo-
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "useMemo"
+    expect: "useMemo\\(.*=>"
     description: "NO usar useMemo manualmente — React Compiler lo maneja"
     severity: error
   - id: vercel-react-best-practices/anti-pattern-forward-ref
@@ -90,7 +90,7 @@ rules:
   - id: vercel-react-best-practices/anti-pattern-hex-classname
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "#[0-9a-fA-F]{3,6}"
+    expect: "className.*#[0-9a-fA-F]{3,6}|#[0-9a-fA-F]{3,6}.*className"
     description: "Cero hex literals en className — usar design system tokens"
     severity: warn
   - id: vercel-react-best-practices/config-h-screen

@@ -5,7 +5,7 @@
 rules:
   - id: analyze-new-repo/README-exists
     type: convention
-    target: "README*"
+    target: "README.md"
     expect: "README"
     description: "Repository should have a README file for orientation"
     severity: info
@@ -19,7 +19,7 @@ rules:
 
   - id: analyze-new-repo/package-json-scripts
     type: pattern
-    target: "**/package.json"
+    target: "package.json"
     expect: '"scripts"'
     description: "Monorepo should have workspace manifests (package.json scripts, turbo.json, pnpm-workspace)"
     severity: info
@@ -34,20 +34,20 @@ rules:
   - id: analyze-new-repo/ci-workflows
     type: convention
     target: ".github/workflows/*.yml"
-    expect: ".github"
+    expect: "name:"
     description: "CI workflows should exist for automated testing and deployment"
     severity: info
 
   - id: analyze-new-repo/tsconfig-exists
     type: convention
-    target: "**/tsconfig.json"
-    expect: "tsconfig"
+    target: "tsconfig.json"
+    expect: "compilerOptions"
     description: "TypeScript projects should have tsconfig.json with strict mode enabled"
     severity: info
 
   - id: analyze-new-repo/dependency-manifest
     type: convention
-    target: "**/package.json"
+    target: "package.json"
     expect: "dependencies"
     description: "Dependency manifest should list all runtime and dev dependencies"
     severity: info

@@ -85,7 +85,7 @@ rules:
 
   - id: frontend-web3/provider-tree
     type: pattern
-    target: "apps/web/**/providers.tsx"
+    target: "apps/web/src/wallet/providers/Web3Provider.tsx"
     expect: "TantoProvider"
     description: "Provider tree debe incluir TantoProvider con getDefaultConfig"
     severity: error
@@ -93,8 +93,8 @@ rules:
   - id: frontend-web3/transaction-states
     type: pattern
     target: "apps/web/**/*.{ts,tsx}"
-    expect: "useWaitForTransactionReceipt"
-    description: "Usar useWaitForTransactionReceipt para tracking de estado de transacciones"
+    expect: "useWaitForTransactionReceipt|publicClient\\.waitForTransactionReceipt"
+    description: "Usar useWaitForTransactionReceipt or publicClient.waitForTransactionReceipt para tracking de estado de transacciones"
     severity: warn
 
   - id: frontend-web3/bigint-to-string

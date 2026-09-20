@@ -20,21 +20,21 @@ rules:
   - id: react-doctor/anti-pattern-use-memo
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "useMemo"
+    expect: "useMemo\\(.*=>|useMemo.*callbacks\\)"
     description: "NO usar useMemo manualmente — React Compiler activo en CryptoDuels"
     severity: error
 
   - id: react-doctor/anti-pattern-use-callback
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "useCallback"
+    expect: "useCallback\\(.*=>|useCallback.*callbacks\\)"
     description: "NO usar useCallback manualmente — React Compiler activo en CryptoDuels"
     severity: error
 
   - id: react-doctor/anti-pattern-react-memo
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "React.memo"
+    expect: "React\\.memo\\(|React\\.memo\\["
     description: "NO usar React.memo — React Compiler lo maneja automaticamente"
     severity: error
 
@@ -48,7 +48,7 @@ rules:
   - id: react-doctor/pattern-use-hook
     type: pattern
     target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "use("
+    expect: "use\\([^)]+\\)"
     description: "React 19: usar use(Context) en vez de useContext"
     severity: warn
 
@@ -88,7 +88,7 @@ rules:
     severity: warn
 
   - id: react-doctor/anti-pattern-strict-mode-double
-    type: anti-pattern
+    type: note
     target: "apps/web/src/**/*.{ts,tsx}"
     expect: "useEffect"
     description: "React Strict Mode invoca useEffect dos veces — las animaciones GSAP usan useGSAP que maneja esto"

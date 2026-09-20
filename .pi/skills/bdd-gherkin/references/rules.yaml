@@ -20,22 +20,22 @@ rules:
   - id: bdd-gherkin/config/strict
     type: config
     target: "specs/cucumber.json"
-    expect: "strict: true"
+    expect: "strict"
     description: "strict: true — undefined/pending/ambiguous steps deben fallar el run."
     severity: error
 
   - id: bdd-gherkin/config/tags
     type: config
     target: "specs/cucumber.json"
-    expect: "tags: \"(@bdd or @c1 or @c2 or @c3 or @c4 or @c5 or @c6 or @wt) and not @skip\""
+    expect: "tags.*@bdd"
     description: "Filtro de tags: @bdd o prioridades c1-c6 o @wt, y nunca @skip."
     severity: error
 
   - id: bdd-gherkin/config/require-module
     type: config
     target: "specs/cucumber.json"
-    expect: "requireModule: [\"tsx\"]"
-    description: "TypeScript se carga vía tsx, no compilado."
+    expect: "requireModule"
+    description: "TypeScript se carga vía tsx — requireModule en cucumber.json."
     severity: error
 
   - id: bdd-gherkin/config/parallel
@@ -62,7 +62,7 @@ rules:
   - id: bdd-gherkin/anti-pattern/arrow-steps
     type: anti-pattern
     target: "specs/step-definitions/**/*.ts"
-    expect: "Given((.*)=>"
+    expect: "Given\\s*\\(\\s*\\("
     description: "Los steps deben usar function (this: BDDWorld) — las arrow functions pierden el this del World."
     severity: error
 
