@@ -33,8 +33,9 @@ export const options = {
     },
   },
   thresholds: [
-    // Connection error rate below 1 %
-    'http_req_failed{test_type:load,endpoint:matchmaking}*rate < 0.01',
+    // Check success rate above 99 % — the ws module never emits http_req_failed,
+    // so a checks-based threshold is the only way to fail this scenario.
+    "checks{endpoint:matchmaking}": ['rate>0.99'],
   ],
 };
 
@@ -74,7 +75,7 @@ export function matchmaking(): void {
       gotResponse = typeof message === 'string' && message.length > 0;
       check(message, {
         'received a server message': (msg) => typeof msg === 'string' && msg.length > 0,
-      });
+      }, { endpoint: 'matchmaking' });
     });
 
     socket.on('error', function (err) {
@@ -88,9 +89,9 @@ export function matchmaking(): void {
 
   check(response, {
     'connection established': (r) => r && r.connection !== undefined,
-  });
+  }, { endpoint: 'matchmaking' });
 
   check(null, {
     'matchmaking server responded to queue:join': () => gotResponse,
-  });
+  }, { endpoint: 'matchmaking' });
 }

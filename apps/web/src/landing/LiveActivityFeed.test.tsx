@@ -162,24 +162,40 @@ describe('LiveActivityFeed', () => {
   // --- Test (d): malformed logs do not crash the feed ---
 
   it('survives a malformed log (missing args)', () => {
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+
     render(<LiveActivityFeed />);
 
     // Fire a valid log first.
     fireEvent([makeDuelResolvedLog(1n, WINNER_1)]);
     expect(screen.getByText(/Duel #1 resuelto/)).toBeInTheDocument();
 
-    // Fire a malformed log (no args field).
+    // Fire a malformed log (args present but missing duelId → BigInt(undefined) throws).
     const malformedLog = {
+      args: {
+        winner: WINNER_1,
+        seed: 123456n,
+        gameType: 1,
+        prize: 20_000_000n,
+        fee: 400_000n,
+      },
       blockNumber: 101n,
       transactionHash: '0xtx999',
       logIndex: 0,
     };
 
-    // Should not throw.
+    // Should not throw, and should log an error from the catch block.
     fireEvent([malformedLog]);
+
+    expect(errorSpy).toHaveBeenCalledWith(
+      expect.stringMatching(/malformed log/),
+      expect.any(Error),
+    );
 
     // Previous valid entry still renders.
     expect(screen.getByText(/Duel #1 resuelto/)).toBeInTheDocument();
+
+    errorSpy.mockRestore();
   });
 
   it('survives a malformed log (non-address winner)', () => {
