@@ -43,7 +43,7 @@ Plantilla enterprise para PRs creados por el ship pipeline.
 
 ## Post-deploy signals
 
-Qué señales observar tras el deploy de ESTE cambio — obligatorio si el diff toca contracts/ o apps/worker/ (métricas/logs/alertas concretas: Sentry, SLI/SLO, invariantes de accounting), opcional en frontend. Incluye el plan de rollback específico si la señal se degrada.
+Qué señales observar tras el deploy de ESTE cambio — obligatorio si el diff toca contracts/ o apps/worker/ (métricas/logs/alertas concretas (error tracking, SLI/SLO, invariantes de accounting)), opcional en frontend. Incluye el plan de rollback específico si la señal se degrada.
 
 ---
 ```

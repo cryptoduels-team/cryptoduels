@@ -337,11 +337,11 @@ Pino 10.x auto-detecta `process.threadName` y lo inyecta en el `base` de cada lo
 - Railway parsea JSON automaticamente: `level` -> `severity`, `message` -> texto. Filtros web: `@attributeName:value`, `@duel.id:abc`, ranges sobre numericos (`@duration_ms:>500`)
 - **Critico**: cada log debe ser **single-line JSON** — multi-line stack traces se parsean como `error` por defecto (bien) pero pierde contexto si no estan dentro de un objeto
 
-### Sentry + structured logs
+### Error tracking integration
 
-- Sentry 10.46 captura `logger.error(...)` automaticamente si tienes `Sentry.init()` antes de crear el logger
-- Para wide events de errores: emitir `logger.error(wideEvent)` ademas de `Sentry.captureException(err, { extra: wideEvent })` — Sentry es para alerting, los logs son para query
-- NO duplicar Sentry breadcrumbs con cada log line — solo errores criticos. Configurar `Sentry.addIntegration(new Sentry.Integrations.Console({ levels: ['error'] }))`
+- logger.error() es capturado automaticamente por el SDK de error tracking si se inicializa antes de crear el logger, o usa `errorReport.captureException()` para eventos de error
+- Para wide events de errores: emitir `logger.error(wideEvent)` ademas de `errorReport.captureException(err, { extra: wideEvent })` — el sistema de error tracking es para alerting, los logs son para query
+- NO duplicar breadcrumbs de error tracking con cada log line — solo errores criticos. Configura integraciones de error tracking para capturar console.error de forma automatica.
 
 ### Campos mínimos obligatorios (AGENTS.md)
 
@@ -445,6 +445,6 @@ References:
 | Logging de errores — qué loguear y cómo | `error-handling-patterns` |
 | Wide events en handlers de eventos on-chain | `event-driven-architecture` |
 | Circuit breaker y retry — loguear intentos fallidos | `resilience-patterns` |
-| Structured logs para Sentry (error tracking) | `sentry` |
+| Structured logs para error tracking / APM | `monitoring-observability` |
 | Monitoring en Vercel + log drains | `monitoring-observability` |
 | Audit trail off-chain ↔ on-chain (logs cruzan con `emit Deposited/Withdrawn/DuelResolved`) | `defi-security` |

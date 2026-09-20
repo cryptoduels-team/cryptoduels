@@ -34,7 +34,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-08. Sentry v10.73.0 / v11-beta (OTel v1.44+). SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Sentry `dataCollection` privacy-compliant metrics (replaces deprecated `sendDefaultPii`), Orchestrion tracing + MongoDB/Redis auto-instrumentation, Seer Copilot handoff GA (Jun 30), Seer GitLab support GA (Jul 21), Log Pinning (Jul 21), Issue grouping mejorada (-20% duplicados), Low-Value Spans beta (Jul 8), Heatmaps Application Metrics (Jul 16), Dashboards equations (Jul 7), `@vercel/otel` OTel export (2 env vars), MongoDB Query Tracing full correlation, npm v12 `allowScripts: false` defaults. Updates 2026-Q3-late: `enableLogs` defaults `true` (10.71.0 — Sentry Logs work without opt-in; `enableLogs: false` to opt out), MCP SDK v2 stable support (10.70.0 — Sentry integration via MCP protocol), `@sentry/nextjs/config` entry point (10.73.0 — `withSentryConfig` import path for v11 compat, current path still works with deprecation warning). Updates 2026-Q4: Sentry `@sentry/node-core` deprecated (10.66.0, #22285), HTTP `http.route` attribute on routing spans (10.68.0, #22564) — habilita SLO by endpoint sin instrumentacion manual, NestJS WebSocket error capture (10.68.0, #22224 — no aplica a CryptoDuels), ioredis span dedup fix (10.67.0, #22279) — critico para queue depth metrics, OTel semantic conventions v1.43.0 (10.67.0, #22333), Autofix Browser Notifications (Aug 3), Sentinel Alerts for SLO, Dashboard QoL Improvements (Aug 10), Issue Activity Feed (Jul 28), `@sentry/node-core` removed in v11 (remove import before v11 upgrade). Updates k6 2.2.0 (Aug 10) — chromium CDP connect, log streaming, SharedArray 1GB→100MB fix.
+> Verificado: 2026-09-08. SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Orchestrion tracing + MongoDB/Redis auto-instrumentation (vendor-neutral OTel), npm v12 `allowScripts: false` defaults. Updates 2026-Q3-late: MCP SDK v2 stable support (10.70.0), `@vercel/otel` OTel export (2 env vars), MongoDB Query Tracing full correlation, npm v12 `allowScripts: false` defaults. Updates 2026-Q4: HTTP `http.route` attribute on routing spans — habilita SLO by endpoint sin instrumentacion manual, ioredis span dedup fix — critico para queue depth metrics, OTel semantic conventions v1.43.0, Dashboard QoL Improvements (Aug 10), Issue Activity Feed (Jul 28). Updates k6 2.2.0 (Aug 10) — chromium CDP connect, log streaming, SharedArray 1GB→100MB fix.
 
 # Observability: SLI/SLO Framework for CryptoDuels
 
@@ -196,88 +196,66 @@ If a single incident consumes > 20% of the 30d budget, postmortem is mandatory a
 
 ## 9. Instrumentation
 
-### Sentry Metrics (primary — no infra required)
+### Vendor-neutral Metrics Interface (recommended — no infra required)
+
+Use a thin metrics abstraction that can be backed by any emitter later (Pino structured-logger, OTel SDK, or vendor SDK):
 
 ```ts
-import * as Sentry from '@sentry/node';
+// Thin metrics interface — implementation can be swapped
+interface MetricsEmitter {
+  count(name: string, value: number, attrs?: Record<string, string>): void;
+  distribution(name: string, value: number, opts?: { unit?: string; attributes?: Record<string, string> }): void;
+  gauge(name: string, value: number): void;
+}
 
 // Counter
-Sentry.metrics.count('cryptoduels_duels_resolved_total', 1, {
-  attributes: { game: 'coin-flip', outcome: 'challenger_won' },
-});
+metrics.count('cryptoduels_duels_resolved_total', 1, { game: 'coin-flip', outcome: 'challenger_won' });
 
 // Distribution (histogram equivalent)
-Sentry.metrics.distribution('cryptoduels_duel_resolution_duration_seconds', durationSecs, {
-  unit: 'second',
-  attributes: { game: 'dice' },
+metrics.distribution('cryptoduels_duel_resolution_duration_seconds', durationSecs, {
+  unit: 'second', attributes: { game: 'dice' },
 });
 
 // Gauge
-Sentry.metrics.gauge('cryptoduels_ws_connections_active', activeCount);
-Sentry.metrics.gauge('cryptoduels_operator_ron_balance', Number(ronWei));
+metrics.gauge('cryptoduels_ws_connections_active', activeCount);
+metrics.gauge('cryptoduels_operator_ron_balance', Number(ronWei));
 ```
 
-Requirements: `@sentry/node` v10.50.0+ (NEVER `@sentry/node-core` — deprecated v10.66+, removed v11). No extra setup beyond `Sentry.init()`. v10.73.0 latest stable.
+Requirements: No external package required at MVP. Use Pino structured-logger wide events for the initial implementation. When a metrics backend is chosen, implement the `MetricsEmitter` interface to bridge.
 
-#### Privacy-compliant SLO metrics with `dataCollection` (Sentry v10.54+)
+#### Privacy-compliant SLO metrics
 
-`sendDefaultPii` is deprecated (removed in v11). Use `dataCollection` to control what auto-collected data Sentry attaches to metrics and traces — critical for SLO monitoring where IP addresses and request bodies are PII:
+For SLO monitoring where IP addresses and request bodies are PII, never attach raw user data to metrics or traces:
 
 ```ts
-Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  dataCollection: {
-    userInfo: false,          // Don't auto-capture IP from request headers
-    genAI: { inputs: false, outputs: false },
-    httpBodies: [],           // Never capture request/response bodies in SLO traces
-    httpHeaders: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
-    cookies: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
-    queryParams: { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] },
-    databaseQueryData: false,   // Don't capture SQL query parameters
-    graphQL: { inputs: false, outputs: false }, // Don't capture GraphQL payloads
-  },
-});
+// When implementing the MetricsEmitter bridge:
+// - Never include player_address, raw IPs, or request bodies as metric attributes
+// - Use bounded label sets only (game, tier, status)
+// - For trace-connected logs, inject trace_id/span_id from OTel context only
 ```
 
-- `dataCollection.userInfo` defaults to `true` when `dataCollection` is provided (Sentry v10.57+), so explicitly set `false` for privacy compliance.
-- Explicitly-set user data via `Sentry.setUser()` is always sent regardless of `dataCollection`.
-- Empty `dataCollection: {}` falls back to permissive defaults — always opt out explicitly with `dataCollection: { userInfo: false, ... }` to replicate `sendDefaultPii: false` behavior.
-- `databaseQueryData: false` (10.66.0, #22219) — prevents SQL query parameters from appearing in traces/metrics
-- `graphQL: { inputs: false, outputs: false }` (10.66.0, #22221) — prevents GraphQL payloads from being captured
-- Source: [sentry-javascript v10.57.0 — `dataCollection` replaces `sendDefaultPii`](https://github.com/getsentry/sentry-javascript/releases/tag/10.57.0)
+#### Orchestrion Tracing (OTel auto-instrumentation)
 
-#### Orchestrion Tracing (Sentry v10.62+)
+OTel auto-instrumentation (Orchestrion / @opentelemetry/auto-instrumentations) provides granular span attributes for SLO computation without manual instrumentation:
 
-Sentry v10.62+ introduces Orchestrion — diagnostics-channel based auto-instrumentation that provides granular span attributes for SLO computation without manual instrumentation:
-
-- **Node.js**: Auto-instruments Express, Koa, Hono, Redis (Redis), MongoDB (Mongoose, mongodb), PostgreSQL (pg, PostgresJs), Redis (ioredis), tedious (SQL Server), OpenAI, LangChain, LangGraph via diagnostics-channel channels.
+- **Node.js**: Auto-instruments Express, Koa, Hono, Redis (ioredis), MongoDB (mongodb), PostgreSQL (pg), tedious (SQL Server), OpenAI, LangChain via diagnostics-channel channels.
 - **AWS SDK**: Auto-instruments S3, Kinesis, DynamoDB, SecretsManager, StepFunctions, SQS, SNS, Lambda with trace propagation.
-- **Cloudflare**: Workers AI, D1, rate limiter bindings.
-- **Nuxt**: Experimental `useDiagnosticsChannelInjection` for finer-grained control.
 
-For CryptoDuels SLO monitoring, Orchestrion gives you automatic span attributes like `ATTR_*` (OpenTelemetry semantic conventions v1.43.0 stable) on every RPC call — enabling SLO computation at the span level without manual `Sentry.metrics.*` calls:
+For CryptoDuels SLO monitoring, auto-instrumentation gives you automatic span attributes like `ATTR_*` (OpenTelemetry semantic conventions v1.43.0 stable) on every RPC call — enabling SLO computation at the span level:
 
 **Notable integrations for CryptoDuels:**
-- **ioredis**: Span dedup fix (10.67.0, #22279) — offline-queued commands no longer produce duplicate spans, critical for accurate `matchmaking_queue_depth` metrics
-- **Express/Koa**: `http.route` attribute on HTTP server spans (10.68.0, #22564) — enables SLO computation by endpoint URL pattern without manual instrumentation
+- **ioredis**: Span dedup — offline-queued commands no longer produce duplicate spans, critical for accurate `matchmaking_queue_depth` metrics
+- **Express/Koa**: `http.route` attribute on HTTP server spans — enables SLO computation by endpoint URL pattern without manual instrumentation
 
 ```ts
-// No manual instrumentation needed — Sentry captures spans automatically
-// for Ronin RPC calls, Redis operations, and WS message handling
-// via Orchestrion diagnostics-channel injection.
+// Auto-instrumentation captures spans automatically
+// for Ronin RPC calls, Redis operations, and WS message handling.
 
-// Explicit trace for critical fund operations (still recommended):
-Sentry.startSpan({ name: 'createDuel', op: 'fund.operation' }, async (span) => {
-  span.setAttribute('playerId', playerId);
-  span.setAttribute('tier', tier);
-  span.setAttribute('game', gameType);
-  // ... duel creation logic
-});
+// Explicit span for critical fund operations (still recommended):
+tracer.startSpan('createDuel').setAttribute('playerId', playerId);
+// ... duel creation logic
+tracer.endSpan();
 ```
-
-- **Opt-in**: Orchestrion features require explicit opt-in per integration (e.g., `{ experimental_useDiagnosticsChannelInjection: true }` for Nuxt).
-- **Attribute naming**: Uses OpenTelemetry semantic conventions v1.43.0 (`ATTR_*` stable naming).
-- Source: [sentry-javascript v10.67.0 — Orchestrion tracing](https://github.com/getsentry/sentry-javascript/releases/tag/10.67.0)
 
 ### prom-client (if self-hosted Prometheus/Grafana)
 
@@ -345,17 +323,17 @@ Burn rate = `error_rate / (1 - SLO)`. A burn rate of 1 = budget consumed at exac
 
 > **Burn rate 2% en 1h = page inmediato** (burn rate 14.4x). **Burn rate 5% en 6h = notificar on-call** (burn rate 6x). Ambas ventanas deben dispararse simultáneamente — previene re-alertas por datos históricos del long window.
 
-### Sentinel Alerts for SLO (2026)
+### Anomaly Detection for SLO (2026)
 
-Sentry Sentinel Alerts monitorean SLOs automáticamente vía machine learning — detectan desvíos de patrón en metrics sin configuración manual de thresholds. Para CryptoDuels:
+Vendor-neutral anomaly detection monitors SLOs via machine learning — detects pattern deviations in metrics without manual threshold configuration. For CryptoDuels:
 
-| Tipo | Uso CryptoDuels | Config |
+| Type | CryptoDuels use | Config |
 |------|-----------------|--------|
-| **SLO Sentinel** | Detecta cuando burn rate aumenta automáticamente (sin threshold fijo) | Conectar directamente con dashboards de vault/invariants |
-| **Anomaly Sentinel** | Detecta outliers en duel resolution, operator tx | Monitoreo baseline adaptativo, no fijo |
-| **Threshold Sentinel** | Alertas simples (RON balance < 0.5) | Complemento a burn rate — capa mínima |
+| **SLO Anomaly** | Detects when burn rate increases automatically (no fixed threshold) | Connect directly to vault/invariant dashboards |
+| **Anomaly Detection** | Detects outliers in duel resolution, operator tx | Adaptive baseline monitoring, not fixed |
+| **Threshold Alert** | Simple alerts (RON balance < 0.5) | Complement to burn rate — minimum layer |
 
-**CryptoDuels rule:** Sentinel Alerts NO reemplazan burn-rate MWMBR (Multi-Window Multi-Buffer Rate). Sentinel es capa de detección temprana; burn rate es capa de decisión de deploy. Sentinel puede pre-alertar 2-4h antes que el burn rate detecte el violation.
+**CryptoDuels rule:** Anomaly detection does NOT replace burn-rate MWMBR (Multi-Window Multi-Buffer Rate). It is an early detection layer; burn rate is the deploy decision layer. Can pre-alert 2-4h before burn rate detects a violation.
 
 ## 11. Dashboard Design
 
@@ -375,32 +353,32 @@ Sentry Sentinel Alerts monitorean SLOs automáticamente vía machine learning �
 - Include **annotation overlays** for deploys and incidents on latency graphs.
 - Separate dashboards for: (1) executive SLO summary, (2) engineering ops detail.
 
-### Sentry Dashboard Equations — Vault Invariant Check (Jul 7+)
+### Dashboard Equations — Vault Invariant Check
 
-Dashboard Equations permite `error_rate / (1 - SLO)` directamente en dashboards sin Grafana/Prometheus. Para CryptoDuels, la ecuacion mas importante es la validacion del vault invariant:
+Dashboard equations allow `error_rate / (1 - SLO)` directly in dashboards without Grafana/Prometheus. For CryptoDuels, the most important equation is the vault invariant validation:
 
 ```
-// ecuacion SLO dashboard — vault invariant check_rate
+// SLO dashboard equation — vault invariant check_rate
 vault_check_rate = vault_invariants_passed / (vault_invariants_passed + vault_invariants_failed)
 vault_invariants_failed = error_rate(contract.vaultBalanceMismatch) 
 vault_invariants_passed = total_events - vault_invariants_failed
 ```
 
 ```ts
-// Panel de dashboard: vault invariant check rate
-// ecuacion: vault_check_rate = 1.0 - (invariant_failures / total_events)
-// Si vault_check_rate < 0.99 → CRITICAL: fondos del jugador en riesgo
+// Dashboard panel: vault invariant check rate
+// equation: vault_check_rate = 1.0 - (invariant_failures / total_events)
+// If vault_check_rate < 0.99 → CRITICAL: player funds at risk
 
-// En Sentry Dashboards, escribir directo:
-// error_rate(project:crypto, event.type:error, environment:production) / (1 - 0.9999)
-// Esto es el burn_rate del vault SLO — si > 14.4, fundear page on-call
+// In any dashboard tool, write directly:
+// error_rate(event.type:error, environment:production) / (1 - 0.9999)
+// This is the vault SLO burn_rate — if > 14.4, page on-call
 
-// ecuacion: vault_balance_drift — compara on-chain vs DB en tiempo real
+// equation: vault_balance_drift — compares on-chain vs DB in real time
 // vault_balance_drift = | on_chain_usdc_balance - db_usdc_balance | / on_chain_usdc_balance
-// Alerta si drift > 0.0001% (1 satoshi equiv — false positive risk bajo)
+// Alert if drift > 0.0001% (1 satoshi equiv — low false positive risk)
 ```
 
-**Implementacion:** Crear dashboard `vault-invariants` con panel ecuacion que computa `vault_check_rate`. Monitorear via Sentry `@sentry/nextjs` para errores on-chain event parsing que indiquen drift. Este dashboard es la linea roja — si falla, PAUSE todos los deposits y withdrawals inmediatamente.
+**Implementation:** Create dashboard `vault-invariants` with equation panel computing `vault_check_rate`. Monitor via log/metric alerts for on-chain event parsing errors indicating drift. This dashboard is the red line — if it fails, PAUSE all deposits and withdrawals immediately.
 
 ### Heatmaps — VRF & Matchmaking Wait Distribution (Jul 16+)
 
@@ -419,7 +397,7 @@ Heatmaps para Application Metrics muestran distribuciones de latencia. Para Cryp
 // Outliers > 15s: player pool bajo, ajustar tier pairing
 ```
 
-**Implementacion:** Usar `Sentry.metrics.distribution()` con buckets que capturan la distribucion completa — no solo percentiles agregados. Los heatmaps revelan multi-modal distributions (ej: VRF a 3s y a 12s = dos flujos distintos).
+**Implementation:** Use `metrics.distribution()` with buckets that capture the full distribution — not just aggregated percentiles. Heatmaps reveal multi-modal distributions (e.g., VRF at 3s and at 12s = two distinct flows).
 
 ## 12. Anti-Patterns
 
@@ -427,7 +405,7 @@ Heatmaps para Application Metrics muestran distribuciones de latencia. Para Cryp
 |-------------|---------|-----|
 | Alerting on raw error count, not rate | Low volume = false quiet; high volume = alert spam | Alert on SLO burn rate |
 | SLO on internal metric (CPU, memory) | Does not reflect user experience | SLO on user-facing latency / success rate |
-| High cardinality labels (`duel_id`, `player_address`) | Metric explosion, kills Prometheus / Sentry storage | Use bounded label sets (`game`, `tier`) |
+| High cardinality labels (`duel_id`, `player_address`) | Metric explosion, kills Prometheus / any metrics backend storage | Use bounded label sets (`game`, `tier`) |
 | Too many SLOs | Alert fatigue, unclear ownership | Max 5-7 SLOs covering critical user paths |
 | No error budget policy | Budget depleted silently, no action | Write policy before launch, enforce it |
 | Same threshold for all environments | Prod paged on staging noise | Separate alert rules per environment |
@@ -472,7 +450,7 @@ Heatmaps para Application Metrics muestran distribuciones de latencia. Para Cryp
 
 | Topic | Skill / File |
 |-------|-------------|
-| Sentry error tracking + performance | `sentry` skill |
+| Vendor-neutral metrics + error tracking | Custom metrics interface (see §9) |
 | General monitoring patterns | `monitoring-observability` skill (cross-ref Q2 2026) |
 | Core Web Vitals (frontend) | `core-web-vitals` skill |
 | Retry/circuit breaker patterns (input a saturación SLI) | `resilience-patterns` skill (cross-ref Q2 2026) |
@@ -480,10 +458,9 @@ Heatmaps para Application Metrics muestran distribuciones de latencia. Para Cryp
 | Deposit USDC approval flow (deposit completion p99 ≤ 30s) | `usdc-erc20-approval-flows` skill |
 | Operator wallet / nonce queue (operator tx SLO) | `operator-wallet-management` skill |
 | WS message latency (WS p99 ≤ 200ms) | `ws-protocol` skill |
-| Vault invariant check (dashboard equations) | §11 Dashboard Design — ecuacion vault_check_rate |
+| Vault invariant check (dashboard equations) | §11 Dashboard Design — equation vault_check_rate |
 | VRF/Matchmaking heatmaps (latency distribution) | §11 Dashboard Design — heatmaps section |
-| Sentinel Alerts for SLO | §10 Alerting Strategy — Sentinel section |
-| Sentry v11-beta migration plan | §19 — breaking changes checklist |
+| Anomaly detection for SLO | §10 Alerting Strategy — Anomaly Detection section |
 | k6 2.2.0 load testing | §20 — browser CDP + mem optimization |
 | Full metrics code examples | `references/sli-slo-examples.md` |
 | SLO targets defined as code | `references/sli-slo-examples.md` → `slo-config.ts` |
@@ -491,4 +468,4 @@ Heatmaps para Application Metrics muestran distribuciones de latencia. Para Cryp
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/16-sentry-ai-modern-features-jul-2026.md`](references/16-sentry-ai-modern-features-jul-2026.md): 16. Sentry AI & Modern Features (Jul 2026), 17. OTel Export, 18. npm v12 Security Defaults, 19. Sentry v11-beta Migration Plan, 20. k6 2.2.0 — Load Testing SLOs (Aug 10).
+El contenido de profundidad de este documento vive en [`references/sli-slo-examples.md`](references/sli-slo-examples.md): custom metrics code, SLO definitions as code, and instrumentation points.

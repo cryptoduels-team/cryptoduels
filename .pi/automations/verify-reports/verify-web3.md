@@ -27,7 +27,7 @@ Totales: 97 OK | 0 VIOLATION | 6 NOT_IMPL | 0 DRIFT | 0 UNKNOWN. Coverage del gr
 
 ## NOT_IMPL — Gaps reales (verificados contra código)
 
-- [ ] `game-result-verification/sentry-mismatch` — no hay alerta Sentry ante mismatch de resultado on-chain (`0` matches de `Sentry.*mismatch` en `apps/web/`).
+- [ ] `game-result-verification/mismatch-alert` — no hay alerta de error tracking ante mismatch de resultado on-chain (no implementado en el hook; el hook solo setea el estado `mismatch`).
 - [ ] `game-result-verification/polling-fallback` — el hook `useDuelResultVerification` no tiene fallback de polling (`getContractEvents`) para eventos perdidos por WebSocket.
 - [ ] `rns-integration/aria-label-rns` — `apps/web/src/shared/ui/PlayerName.tsx` expone `title={address}` pero ningún `aria-label` con el nombre RNS + address.
 - [ ] `ronin-waypoint-integration/redirect-uri` — sin `redirectUrl`/`redirect.*uri` en el código (diferido a post-MVP).

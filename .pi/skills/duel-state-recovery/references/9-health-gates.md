@@ -87,7 +87,7 @@ try {
 }
 ```
 
-**Alert rule**: Log `recovery_timeout` and `replay_failed` to Sentry with `level: 'fatal'`.
+**Alert rule**: Log `recovery_timeout` and `replay_failed` with `level: 'fatal'` to your error tracking system.
 ---
 
 ## 11. Recovery Playbook

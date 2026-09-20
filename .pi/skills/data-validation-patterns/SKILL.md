@@ -328,7 +328,7 @@ Zod v4 error formatting methods (2026-05-01 update):
 | `z.flattenError(error)` | `{ formErrors: string[], fieldErrors: Record<string, string[]> }` | OK (top-level helper, recommended over method form) | Flat schemas, form fields |
 | `error.flatten()` | Same as above | **Deprecated** — kept for compat, removed in next major | migrate to `z.flattenError()` |
 | `error.format()` | Nested object with `_errors` arrays | **Deprecated** — replaced by `z.treeifyError()` | migrate ASAP |
-| `error.issues` | Raw `ZodIssue[]` | Stable | Custom processing, Sentry tagging |
+| `error.issues` | Raw `ZodIssue[]` | Stable | Custom processing, error tracking integration |
 
 **WS error response pattern (preferred, v4):**
 ```typescript

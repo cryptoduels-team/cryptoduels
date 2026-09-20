@@ -95,7 +95,7 @@ Key benefits for this architecture:
 - **Loose coupling**: the on-chain listener does not know about WS or matchmaking
 - **Single responsibility**: each handler has one job
 - **Testability**: emit an event in a test, assert the side effect
-- **Extensibility**: add a new handler (e.g., analytics, Sentry breadcrumb) without touching existing code
+- **Extensibility**: add a new handler (e.g., analytics, error tracking breadcrumb) without touching existing code
 - **Crash recovery**: event sourcing lite replays on-chain events at startup to rebuild in-memory state
 - **Multi-worker awareness**: Redis pub/sub allows multiple worker instances to coordinate without shared memory
 
@@ -297,7 +297,7 @@ See full implementation in `references/eda-examples.md` → `startup-replay.ts`.
 | `BalanceChanged`     | `updateBalanceCache`           | Set new balance in cache                   |
 | `BalanceChanged`     | `notifyPlayer`                 | WS send new balance to player              |
 | `PlayerMatched`      | `submitCreateDuelTx`           | Enqueue operator tx via nonce queue        |
-| `VrfTimeout`         | `alertOperator`                | Sentry/log alert for stuck duel            |
+| `VrfTimeout`         | `alertOperator`                | structured logging alert for stuck duel            |
 | `CompensationEscalation` | `escalateToManual`         | Alert operator for manual intervention     |
 
 Keep handlers pure-ish: receive typed event, perform one side effect, no reading from other handlers' state.
@@ -406,7 +406,7 @@ The Ronin VRF coordinator calls `_fulfillRandomSeed(bytes32, uint256)` on the co
 
 Mitigation:
 - Monitor for `VRF_PENDING` duels older than a threshold (e.g., 5 minutes)
-- Alert operator via Sentry/logging
+- Alert operator via structured logging
 - Manual recovery: cancel the duel and refund both players via `cancelDuel(duelId, "VRF timeout")`
 - Set adequate gas limits on the callback — never underestimate
 

@@ -63,7 +63,7 @@ The following topics live in `references/operational-defense.md` — load it
   `pnpm audit --audit-level=high` in CI, Socket.dev, lockfile policy,
   `pnpm why` for transitive audits.
 - **`connect-src` Whitelist** — production allow-list (worker WS, Ronin
-  gateway, Sentry), dev override rules, additions checklist.
+  gateway, error tracking), dev override rules, additions checklist.
 - **DDoS Defense Stack** — Cloudflare edge, per-IP rate limiting, Railway
   auto-scaling.
 - **Operational Security (OpSec)** — key sharing/storage rules, hardware
@@ -81,7 +81,7 @@ The following topics live in `references/operational-defense.md` — load it
 | `nextjs-rate-limiting-protection` | Next.js-specific rate limiting at the edge/proxy layer |
 | `chess-anti-cheat` | Why `/chess/*` MUST stay non-cross-origin-isolated (no COEP) |
 | `ws-protocol` | Full WS server setup, heartbeat, SIWE flow |
-| `sentry` | Trusted Types policy registration for Sentry Replay |
+| `# error-tracking-ttp-policy` | Trusted Types policy para replay de error tracking (solo si se adopta) |
 
 Full code examples: `references/security-examples.md`
 

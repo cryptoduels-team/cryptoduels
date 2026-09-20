@@ -134,7 +134,6 @@ Full CryptoDuels `turbo.json`:
         "NEXT_PUBLIC_CHAIN_ID",
         "NEXT_PUBLIC_USDC_ADDRESS",
         "NEXT_PUBLIC_VAULT_ADDRESS",
-        "SENTRY_DSN",
         "RONIN_RPC_URL",
         "VAULT_ADDRESS"
       ]
@@ -326,7 +325,7 @@ For PRs, `--affected` is simpler. For push to main, use `--filter=[origin/main~1
 |----------|----------------|-----|
 | `NODE_ENV`, `CI` | `globalEnv` | Affect all tasks |
 | `NEXT_PUBLIC_*` | `tasks.build.env` | Only web build |
-| `SENTRY_DSN` | `tasks.build.env` | Only web build |
+| `ERROR_TRACKING_DSN` (opcional) | `tasks.build.env` | Only web build |
 | `OPERATOR_PRIVATE_KEY` | NOT in turbo.json | Runtime only, never in build cache |
 | `RONIN_RPC_URL` | `tasks.build.env` for worker | Worker build |
 | `VAULT_ADDRESS` | `tasks.build.env` for worker | Worker build |

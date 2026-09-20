@@ -5,8 +5,7 @@ description: >-
   classification, escalation, and executable playbooks stored in
   docs/runbooks/ (one file per failure mode) plus the postmortem template.
   Scope: operational playbooks and
-  postmortems — not Sentry/monitoring configuration (sentry,
-  monitoring-observability skills own tool setup).
+  postmortems — not error tracking / monitoring configuration (monitoring-observability skill owns tool setup).
 trigger: "cuando ocurra un incidente en producción o escribas un postmortem"
 auto_invoke:
   - "production is degraded, run the playbook"

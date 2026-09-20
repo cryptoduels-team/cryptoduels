@@ -45,7 +45,7 @@ export async function checkInvariant(vault: `0x${string}`, usdc: `0x${string}`, 
 }
 ```
 
-### Periodic Verification + Sentry Alert
+### Periodic Verification + Structured Log Alert
 
 Run every ~5 min (100 blocks on Ronin) via `setInterval` in the worker or Railway cron:
 
@@ -53,11 +53,7 @@ Run every ~5 min (100 blocks on Ronin) via `setInterval` in the worker or Railwa
 async function invariantCheckLoop() {
   const result = await checkInvariant(VAULT, USDC, knownPlayers)
   if (!result.ok) {
-    Sentry.captureMessage('INVARIANT_VIOLATION', {
-      level: 'fatal',
-      tags: { component: 'vault', check: 'accounting-invariant' },
-      extra: Object.fromEntries(Object.entries(result).map(([k, v]) => [k, String(v)])),
-    })
+    // Emit a P0 structured log event that must page on-call per alerting-strategy
     logger.fatal({ action: 'invariant.violation', ...result })
   }
 }
@@ -111,7 +107,7 @@ import { track } from '@vercel/analytics'
 track('game_selected', { gameType: 'CoinFlip', source: 'lobby' })
 track('queue_joined', { gameType: 'CoinFlip', tierId: 'tier-2', entryAmount: '5.00' })
 
-// Backend — system events (structured log, forwarded to Sentry breadcrumbs)
+// Backend — system events (structured log)
 logger.info({
   action: 'duel.resolved',
   duelId: '42',
@@ -148,16 +144,8 @@ function detectWinRateAnomaly(
 
 // On anomaly detection:
 if (detectWinRateAnomaly(player, globalStats)) {
-  Sentry.captureMessage('WIN_RATE_ANOMALY', {
-    level: 'warning',
-    tags: { component: 'analytics', detection: 'win-rate' },
-    extra: {
-      address: player.address,
-      winRate: player.winRate,
-      totalDuels: player.wins + player.losses,
-      zScore,
-    },
-  })
+  // Emit a P1 structured log event for analytics review
+  logger.warn({ action: 'analytics.win_rate_anomaly', ...result })
 }
 ```
 
@@ -195,13 +183,13 @@ Resumen de targets:
 | Animation FPS (rAF loop) | 55-60 fps | < 30 fps sustained |
 | LoAF (browser API, automatic) | < 50ms | > 100ms frames |
 
-Stack: `performance.mark/measure` + `PerformanceObserver({ buffered: true })` → `Sentry.metrics.distribution()`. En page unload usar `navigator.sendBeacon()` con `visibilitychange` (NO `beforeunload`).
+Stack: `performance.mark/measure` + `PerformanceObserver({ buffered: true })` → custom metrics interface → metricas custom (ver custom-performance-metrics). En page unload usar `navigator.sendBeacon()` con `visibilitychange` (NO `beforeunload`).
 
 ---
 
 ## OpenTelemetry (cross-service tracing)
 
-Para correlacionar el flujo completo `web → worker → Ronin RPC → callback VRF` con un solo `trace_id`, se usa **OpenTelemetry** complementariamente a Sentry. Es el estandar 2026 vendor-neutral.
+Para correlacionar el flujo completo `web → worker → Ronin RPC → callback VRF` con un solo `trace_id`, se usa **OpenTelemetry**. Es el estandar 2026 vendor-neutral para emitir telemetria (logs, metrics, traces).
 
 > **Detalle completo + snippets** (Next.js 16 instrumentation hook, `@vercel/otel`, worker SDK, semconv 1.43 `ATTR_*` naming, trace-connected logs, Node event-loop metrics, sampling strategies, Pino bridge, WS envelope): ver `references/opentelemetry-nextjs.md`.
 
@@ -211,31 +199,30 @@ Quick facts:
 - **`@opentelemetry/semantic-conventions` v1.43** usa naming `ATTR_*` (post-1.26). El antiguo `SEMATTRS_*` esta deprecated. Especificamente: `ATTR_HTTP_URL` → `ATTR_URL_FULL`, `ATTR_HTTP_METHOD` → `ATTR_HTTP_REQUEST_METHOD`. La version 1.43 mantiene `ATTR_*` estable sin cambios de naming.
 - Importar **solo** desde el entry point estable. `@opentelemetry/semantic-conventions/incubating` puede romper en minor releases
 - Trace-connected logs: inyectar `trace_id` y `span_id` del span activo en cada log line — permite correlacionar logs cross-service
-- Sentry acepta exportar OTLP, asi que OTel + Sentry coexisten sin doble instrumentacion
+- OTel acepta cualquier backend OTLP — la eleccion de backend es abierta y vendor-neutral
 - **Sampling CryptoDuels**: prod `tracesSampleRate: 0.1` (10%), dev `1.0` (100%), errors siempre 100% — head-based es suficiente para MVP (ver referencia para tail-based cuando el volumen crezca)
 - **WS trace propagation**: embed `traceparent` como campo en el envelope de cada mensaje WS (WebSocket no tiene headers por mensaje). Cross-ref `message-protocol-design` para schema del envelope.
 
 ### Next.js OTel export via `@vercel/otel` (Jun 2026 blog)
 
-Next.js 16 ya crea traces para tus requests. Con `@vercel/otel` + variables de entorno, se exportan a cualquier backend OTLP compatible. [fuente: https://blog.sentry.io/nextjs-export-traces-opentelemetry/]
+Next.js 16 ya crea traces para tus requests. Con `@vercel/otel` + variables de entorno, se exportan a cualquier backend OTLP compatible.
 
 - Setup: `npm install @vercel/otel`, luego configurar `otel_exporter_otlp_endpoint` + `otel_service_name`
 - No requiere configuracion compleja — 2 env vars + package install
 - Exporta tanto HTTP traces como DB queries si estan instrumentados
-- **Relevante para CryptoDuels**: complementar `@sentry/nextjs` con `@vercel/otel` para exportar traces a Sentry OTLP endpoint, o a otro backend (Jaeger, Honeycomb, etc.)
+- **Relevante para CryptoDuels**: exportar traces a cualquier backend OTLP compatible (Jaeger, Honeycomb, Axiom, etc.)
 
-### MongoDB Query Tracing con Sentry OTLP (Jul 2026 blog)
+### MongoDB Query Tracing (OTel generic pattern)
 
-MongoDB query tracing con Sentry + OTLP. [fuente: https://blog.sentry.io/mongodb-query-tracing-dotnet-sentry/]
+DB query tracing via OTel instrumentation — patrón genérico aplicable a cualquier base de datos.
 
-- Patrón: instrumentar DB queries via OTel instrumentation, correlacionar con errors y replays en Sentry
-- Full correlation: cada query traceable desde el error hasta el replay de la sesion del usuario
+- Patrón: instrumentar DB queries via OTel instrumentation, correlacionar con errors y traces
+- Full correlation: cada query traceable desde el error hasta el trace completo
 - **Relevante para CryptoDuels**: si se usa MongoDB (o cualquier DB) en el worker o infra, este pattern aplica
-- Los traces de DB aparecen automaticamente en el trace view de Sentry, correlacionados con errors
 
 ### MongoDB query tracing pattern (generico)
 
-Para cualquier DB en el worker (ioredis, PostgreSQL, etc.), el pattern es exactamente el mismo que MongoDB query tracing arriba: instrumentar via OTel instrumentation > correlacionar con errors > full correlation en Sentry trace view.
+Para cualquier DB en el worker (ioredis, PostgreSQL, etc.), el pattern es exactamente el mismo que MongoDB query tracing arriba: instrumentar via OTel instrumentation > correlacionar con errors > full correlation en el trace view del backend OTLP elegido.
 
 ### Load Testing con k6 (2.2.0 — Aug 2026)
 
@@ -268,12 +255,11 @@ Para verificar SLOs de latencia y error rate antes de deploy, se usa k6. Ver ski
 
 ## Checklist de Produccion (Observabilidad)
 
-- [ ] Sentry configurado (ver skill `sentry`)
 - [ ] SpeedInsights + Analytics en root layout
 - [ ] `/api/health` endpoint con verificacion BD
-- [ ] Alertas configuradas en Sentry (error spike, new issue, cron failure)
+- [ ] Alertas configuradas sobre metricas/logs (error spike, invariant violation P0)
 - [ ] Accounting invariant check running every 5 min in worker
-- [ ] `INVARIANT_VIOLATION` Sentry alert configured as P0/fatal
+- [ ] P0 structured log events configuredd as on-call alerts per alerting-strategy
 - [ ] Game analytics events emitting (game_selected, queue_joined, duel_resolved)
 - [ ] Win rate anomaly detection active (3-sigma threshold, 20+ duel minimum)
 - [ ] Wide events emitidos con `trace_id` + `requestId` en TODAS las acciones criticas (deposit/withdraw/duel.resolved/vrf.callback)
@@ -287,7 +273,7 @@ Para verificar SLOs de latencia y error rate antes de deploy, se usa k6. Ver ski
 
 | Archivo | Descripcion | Cuando leer |
 |---------|-------------|-------------|
-| `references/alerting-strategy.md` | Estrategia de alertas por severidad (P0-P3), canales, anti-fatigue | Configurar alertas en Sentry |
+| `references/alerting-strategy.md` | Estrategia de alertas por severidad (P0-P3), canales, anti-fatigue | Configurar alertas (Vercel monitors, log-based) |
 | `references/custom-performance-metrics.md` | Performance API custom marks/measures, LoAF, sendBeacon, Speed Insights config | Instrumentar timings frontend (VRF wait, WS latency) |
 | `references/opentelemetry-nextjs.md` | OTel setup Next.js 16 + worker, semconv 1.43 ATTR_*, trace-connected logs, Node event-loop metrics, sampling head/tail, Pino bridge, WS envelope traceparent | Configurar tracing cross-service, WS propagation, sampling, o migrar de SEMATTRS_* |
 
@@ -304,6 +290,5 @@ Para verificar SLOs de latencia y error rate antes de deploy, se usa k6. Ver ski
 | Autenticación SIWE — errores de sesión a monitorear | `siwe-authentication` |
 | Operator wallet — monitorear nonce queue y txs | `operator-wallet-management` |
 | On-chain events — monitorear VRF callbacks | `on-chain-event-listener` |
-| Sentry — error tracking, Session Replay, crons, GDPR | `sentry` |
 | Circuit breaker metrics, retry budget tracking | `resilience-patterns` |
 | WS message envelope con campo `traceparent` | `message-protocol-design` |

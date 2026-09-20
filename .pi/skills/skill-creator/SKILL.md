@@ -78,7 +78,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 | Type | Pattern | Examples |
 |------|---------|----------|
-| Generic | `{technology}` | `typescript-expert`, `sentry` |
+| Generic | `{technology}` | `typescript-expert`, `monitoring-observability` |
 | CryptoDuels domain | `{component}` | `solidity-ronin`, `ws-protocol` |
 | Testing | `{tech}-testing` | `solidity-testing`, `e2e-testing-patterns` |
 | Meta-skill | `{action}-{target}` | `skill-creator`, `skill-sync` |

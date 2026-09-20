@@ -67,7 +67,7 @@ try {
 }
 ```
 
-**Walking the chain** (Node 17.3+ ya log a `cause` recursivamente, pero para Sentry/log drains conviene formatearlo):
+**Walking the chain** (Node 17.3+ ya log a `cause` recursivamente, pero para error tracking y log drains conviene formatearlo):
 
 ```typescript
 function flattenErrorChain(err: unknown, depth = 0, max = 5): Array<{ name: string; message: string }> {

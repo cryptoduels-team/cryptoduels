@@ -166,7 +166,7 @@ stateDiagram-v2
 
 ## §9 — Anti-patrones detectados (para `update-skills`)
 
-1. **Side effects en pure functions extraídas** — la trampa P4.3 R1 (Sentry dentro de setState updater) tiene un eco aquí: si extraes `WsMessageQueue.flush()` y le pasas el WebSocket, ya no es pure. Mantener el side effect en el hook es la frontera correcta.
+1. **Side effects en pure functions extraídas** — la trampa P4.3 R1 (error tracking dentro de setState updater, registro histórico de review) tiene un eco aquí: si extraes `WsMessageQueue.flush()` y le pasas el WebSocket, ya no es pure. Mantener el side effect en el hook es la frontera correcta.
 2. **`fc.hexaString` removed en fast-check 4.7** — usar `fc.uint8Array().map(...)` para construir strings hex. Documentar en skill `property-based-testing`.
 3. **`fc.double({maxExcluded: true})` no garantiza estricto** — bajo floating-point puede emitir un `u` que multiplica a exactamente el máximo. Tests con cotas estrictas deben relajarse a `≤` o usar BigInt/integer arbitraries.
 4. **Property tests con `arbReachableState` > `fc.record`** — para state machines, generar estados como reducción de actions desde `INITIAL_STATE` evita falsos positivos por estados imposibles.

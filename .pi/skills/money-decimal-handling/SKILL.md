@@ -322,7 +322,7 @@ Use viem `multicall` to read all player balances and escrows from the Vault cont
 
 ### Discrepancy Handling
 
-1. Log to Sentry as `fatal` level with full context (expected vs actual, block number, timestamp)
+1. Log to error tracking as `fatal` level with full context (expected vs actual, block number, timestamp)
 2. Pause new deposits (do NOT pause withdrawals — players must always be able to exit)
 3. Alert operator via webhook (PagerDuty/Discord)
 4. Trigger manual investigation
@@ -340,7 +340,7 @@ Use viem `multicall` to read all player balances and escrows from the Vault cont
 
 Trusting off-chain state (Redis balances, WS notifications) as source of truth for fund amounts. The blockchain is always authoritative — off-chain is a cache.
 
-Cross-reference: `monitoring-observability` covers the Sentry alerting and dashboard side. This section covers the verification logic itself.
+Cross-reference: `monitoring-observability` covers the error tracking alerting and dashboard side. This section covers the verification logic itself.
 
 ## Anti-Patrones
 

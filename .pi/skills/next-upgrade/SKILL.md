@@ -22,7 +22,7 @@ Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias o
 - **Proxy**: Usamos `apps/web/proxy.ts` (NO `middleware.ts`) — ya migrado por CVE-2025-29927
 - **Bundler**: Turbopack (default desde v16, config top-level en `next.config.ts`)
 - **PWA**: Serwist 9.5 (verificar compatibilidad con nueva version)
-- **Error tracking**: Sentry (`@sentry/nextjs` 10.48+ — verificar compatibilidad)
+- **Error tracking** (opcional): se documenta cómo integrar un SDK de error tracking si se adopta; verificar compatibilidad con la version de Next.js
 - **Package manager**: pnpm OBLIGATORIO (NUNCA npm ni yarn)
 - **Node.js minimo**: 20.9+ (requisito Next.js 16+)
 - **Linter**: Biome 2.4 — NO usar codemod `next-lint-to-eslint-cli` (ver Notas CryptoDuels)
@@ -33,15 +33,14 @@ Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias o
 |---|---|---|---|
 | Next.js | 16.2.10 | 16.2.10 | 16.3.0-canary.87 |
 | React | 19.2.7 | 19.2.7 | — |
-| @sentry/nextjs | ^10.57.0 | ^10.57.0 | — |
-| serwist | ^9.5.11 | ^9.5.11 | — |
+
 | tailwindcss | 4.2.4 | 4.2.4 | — |
 
 ## Instrucciones
 
 ### 1. Detectar version actual
 
-Leer `apps/web/package.json` para identificar la version actual de Next.js y dependencias relacionadas (React, React DOM, @types/react, @sentry/nextjs, serwist, etc.).
+Leer `apps/web/package.json` para identificar la version actual de Next.js y dependencias relacionadas (React, React DOM, @types/react, serwist, etc.).
 
 ### 2. Consultar guia de migracion
 
@@ -115,7 +114,6 @@ pnpm --filter web add next@latest react@latest react-dom@latest
 pnpm --filter web add -D @types/react@latest @types/react-dom@latest
 
 # Verificar compatibilidad de dependencias criticas
-pnpm --filter web add @sentry/nextjs@latest
 pnpm --filter web add serwist@latest @serwist/next@latest
 ```
 
@@ -276,7 +274,7 @@ cd apps/web && pnpm run lint
 Verificar manualmente:
 - Flujo completo: connect wallet -> deposit -> duel -> withdraw
 - PWA: service worker registra correctamente
-- Sentry: errores se capturan
+- El error tracking se configura por separado si se adopta
 - proxy.ts: headers CSP, redirects funcionan
 - Tailwind v4: estilos no rotos (tokens custom en `globals.css`)
 - Server Fast Refresh (16.2+): HMR de Server Components funciona sin loops
@@ -284,7 +282,7 @@ Verificar manualmente:
 ### 10. Verificar dependencias del ecosystem
 
 Despues de actualizar Next.js, verificar compatibilidad de:
-- `@sentry/nextjs` — Puede necesitar version especifica para Next.js nuevo
+- El vendor de error tracking que elijas puede necesitar version especifica para la version de Next.js nueva — verificar compatibilidad
 - `serwist` / `@serwist/next` — PWA service worker
 - `@sky-mavis/tanto-widget` — Wallet connection (Ronin)
 - `wagmi` / `viem` — Web3 (verificar peer deps)

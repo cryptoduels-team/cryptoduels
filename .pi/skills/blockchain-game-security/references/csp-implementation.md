@@ -112,7 +112,7 @@ const hash = crypto.createHash('sha256').update(inlineScript).digest('base64')
 // app/api/csp-report/route.ts
 export async function POST(req: Request) {
   const body = await req.json()
-  // Log to Sentry or your structured logger
+  // Log to your structured logger
   console.error(JSON.stringify({ action: 'csp_violation', ...body['csp-report'] }))
   return new Response(null, { status: 204 })
 }

@@ -117,7 +117,7 @@ test('lobby — Core Web Vitals', async ({ page }) => {
 |---------|-------|---------|
 | PR / preview | Lighthouse + bundle check + k6 smoke (10 VUs × 30s) | pull_request |
 | Staging Railway | k6 full WS concurrent (100→1000 VUs) | nightly cron 03:00 UTC |
-| Producción | Vercel Speed Insights (campo real) + Sentry | continuo |
+| Producción | Vercel Speed Insights (campo real) + error tracking | continuo |
 
 **k6 smoke** en preview: baja carga, solo valida que el worker acepta conexiones y responde. No ejecutar full load test contra preview (Railway starter puede no aguantar 500 VUs).
 
@@ -210,7 +210,7 @@ pnpm dev // Dev server no representa produccion (no hay minificacion ni optimiza
 | Necesidad | Skill |
 |---|---|
 | CI/CD para correr k6 y Lighthouse en cada PR | `github-actions-templates` |
-| Monitoreo continuo post-deploy (Sentry, Speed Insights) | `monitoring-observability` |
+| Monitoreo continuo post-deploy (error tracking, Speed Insights) | `monitoring-observability` |
 | Resilencia bajo carga (circuit breaker, retry, timeout) | `resilience-patterns` |
 | Caching para reducir latencia detectada por k6 | `caching-strategies` |
 | Concurrencia en worker bajo carga (mutex, queue) | `concurrency-patterns` |

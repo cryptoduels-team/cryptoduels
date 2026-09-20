@@ -409,7 +409,7 @@ const msg = result.data; // typed, validated, unknown keys stripped
 Validate at process startup — fail fast before the server accepts any connection.
 Never log env var values (only key names in error output).
 
-**Vercel "sensitive" flag (post-April 2026 incident)**: Vercel disclosed in April 2026 that non-sensitive env vars were exposed in an internal breach. Always mark secrets (`OPERATOR_PRIVATE_KEY`, `SENTRY_DSN`, `REDIS_TOKEN`, wallet/contract keys) as **Sensitive** in the Vercel dashboard — sensitive vars are encrypted at rest in a separate store and were NOT exposed in the incident.
+**Vercel "sensitive" flag (post-April 2026 incident)**: Vercel disclosed in April 2026 that non-sensitive env vars were exposed in an internal breach. Always mark secrets (`OPERATOR_PRIVATE_KEY`, `ERROR_TRACKING_DSN` (si se usa), `REDIS_TOKEN`, wallet/contract keys) as **Sensitive** in the Vercel dashboard — sensitive vars are encrypted at rest in a separate store and were NOT exposed in the incident.
 
 Pattern: Zod schema with `z.string().regex()` for addresses/keys, `process.exit(1)` on failure, export typed `env` object.
 
@@ -444,7 +444,7 @@ by default; third-party libs may break — Google recommends **report-only rollo
 **CSP directives** (start as `Content-Security-Policy-Report-Only`):
 `trusted-types default react react-dom dompurify; require-trusted-types-for 'script';`
 
-**CryptoDuels gotchas**: Sentry Replay needs its own policy (`sentry-replay`)
+**CryptoDuels gotchas**: Si se adopta error tracking con replay, necesita su propia policy (ej: `error-replay`)
 in the allow-list. GSAP SplitText may use `innerHTML` — verify in report-only
 first. Wagmi/viem are pure TS, no policy needed. DOMPurify is **not** the
 sanitizer — Trusted Types only enforces "value passed through a policy"; a

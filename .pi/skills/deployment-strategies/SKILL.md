@@ -431,7 +431,7 @@ const newFeature = flag({
 - [ ] Retention policy coherente con Skew Protection max age (ver Vercel dashboard)
 - [ ] Rolling Releases configurado para cambios de riesgo medio/alto
 - [ ] Feature flags configurados si aplica (path critico: withdraw/cancel NO bloqueados)
-- [ ] Alertas de Sentry activas
+- [ ] Alertas de error tracking configuradas
 - [ ] Rollback plan: `vercel rollback`, Dashboard → Promote to Production, o API
 
 ### Worker (Railway)

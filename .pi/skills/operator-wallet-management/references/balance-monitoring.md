@@ -6,7 +6,7 @@
 
 ```typescript
 import { parseEther, formatEther } from 'viem';
-import * as Sentry from '@sentry/node';
+// Error tracking import (vendor-agnostic)
 
 const BALANCE_CHECK_INTERVAL = 60_000; // 60s
 
@@ -49,19 +49,19 @@ async function evaluateThresholds(operatorBal: bigint, vaultBal: bigint) {
   // Operator alerts
   if (opTier === 'EMERGENCY') {
     await pauseMatchmaking('EMERGENCY_LOW_RON');
-    Sentry.captureException(new Error(`EMERGENCY: operator RON ${formatEther(operatorBal)}`));
+    errorReport.captureException(new Error(`EMERGENCY: operator RON ${formatEther(operatorBal)}`));
     await webhookAlert({ tier: 'EMERGENCY', source: 'operator', balance: formatEther(operatorBal) });
   } else if (opTier === 'CRITICAL') {
-    Sentry.captureMessage(`CRITICAL: operator RON ${formatEther(operatorBal)}`, 'error');
+    errorReport.captureMessage(`CRITICAL: operator RON ${formatEther(operatorBal)}`, 'error');
     await webhookAlert({ tier: 'CRITICAL', source: 'operator', balance: formatEther(operatorBal) });
   } else if (opTier === 'WARNING') {
-    Sentry.captureMessage(`WARNING: operator RON ${formatEther(operatorBal)}`, 'warning');
+    errorReport.captureMessage(`WARNING: operator RON ${formatEther(operatorBal)}`, 'warning');
   }
 
   // Vault VRF reserve alerts (same pattern)
   if (vaultTier !== 'HEALTHY') {
     const level = vaultTier === 'EMERGENCY' ? 'fatal' : vaultTier === 'CRITICAL' ? 'error' : 'warning';
-    Sentry.captureMessage(`${vaultTier}: vault VRF reserve ${formatEther(vaultBal)}`, level);
+    errorReport.captureMessage(`${vaultTier}: vault VRF reserve ${formatEther(vaultBal)}`, level);
     if (vaultTier !== 'WARNING') {
       await webhookAlert({ tier: vaultTier, source: 'vault', balance: formatEther(vaultBal) });
     }
@@ -134,14 +134,14 @@ async function checkAndIncrementVolumeCap(): Promise<boolean> {
 
   if (count > MAX_CREATE_DUEL_PER_HOUR) {
     logger.error({ count, cap: MAX_CREATE_DUEL_PER_HOUR }, 'Volume cap exceeded');
-    Sentry.captureMessage(`Volume cap exceeded: ${count}/${MAX_CREATE_DUEL_PER_HOUR}`, 'error');
+    errorReport.captureMessage(`Volume cap exceeded: ${count}/${MAX_CREATE_DUEL_PER_HOUR}`, 'error');
     await webhookAlert({ tier: 'CRITICAL', source: 'volume-cap', balance: `${count}/${MAX_CREATE_DUEL_PER_HOUR}` });
     return false; // caller must NOT send the transaction
   }
 
   if (count === Math.ceil(MAX_CREATE_DUEL_PER_HOUR * VOLUME_CAP_WARNING_PCT)) {
     logger.warn({ count, cap: MAX_CREATE_DUEL_PER_HOUR }, 'Volume cap 80% reached');
-    Sentry.captureMessage(`Volume cap warning: ${count}/${MAX_CREATE_DUEL_PER_HOUR} (80%)`, 'warning');
+    errorReport.captureMessage(`Volume cap warning: ${count}/${MAX_CREATE_DUEL_PER_HOUR} (80%)`, 'warning');
   }
 
   metrics.gauge('operator.volume_cap_usage', count / MAX_CREATE_DUEL_PER_HOUR);

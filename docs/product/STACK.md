@@ -166,8 +166,7 @@ cryptoduels/
 | `@stryker-mutator/core` + `vitest-runner` | ^10.0.0 | Mutation testing |
 | `fast-check` | ^4.10.0 | Property-based testing |
 
-> **Planificado**: `@sentry/nextjs` — error tracking documentado en la skill `sentry`
-> pero aun no instalado ni configurado en el workspace.
+> **No planificado**: error tracking externo (Sentry y similares) fue descartado por decision del director (2026-09-20). La observabilidad de errores se cubre con logs estructurados (wide events) y alertas sobre metricas — ver skill `monitoring-observability`.
 
 ### Backend Worker (`apps/worker/`)
 

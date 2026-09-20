@@ -169,7 +169,7 @@ Turborepo 2.9 introdujo `futureFlags` para activar comportamientos de 3.0 antes 
 }
 ```
 
-**Para CryptoDuels**: NO activar todavia. El proyecto ya usa Sentry para observabilidad de runtime. OTel para build metrics seria bonito-to-have, no critico.
+**Para CryptoDuels**: NO activar todavia. El proyecto no usa Sentry. OTel para build metrics seria bonito-to-have, no critico.
 
 **Antes del 3.0 release** (TBD 2026-Q3?), revisa `futureFlags` disponibles y migra incremental.
 

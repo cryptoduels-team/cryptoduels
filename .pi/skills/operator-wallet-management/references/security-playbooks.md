@@ -49,7 +49,7 @@ Look for:
 
 ### 1.5 Post-Mortem Questions
 
-- Was the key logged accidentally (Sentry breadcrumb, console.log, structured log field)?
+- Was the key logged accidentally (error tracking breadcrumb, console.log, structured log field)?
 - Was the Railway/CI secret accessed by unauthorized party (audit trail review)?
 - Was the key in a git commit (even reverted — git history retains)?
 - Was a dev machine compromised (malware, phishing, supply chain)?

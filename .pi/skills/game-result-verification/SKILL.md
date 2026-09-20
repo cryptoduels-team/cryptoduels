@@ -144,7 +144,7 @@ The production hook now implements `FINALIZED` (grv-04); only `TIMEOUT` remains 
         └──────────────┘
 
         ┌──────────────┐
-        │   MISMATCH   │  (WS winner ≠ chain winner — Sentry fatal)
+        │   MISMATCH   │  (WS winner ≠ chain winner — error tracking fatal)
         └──────────────┘
 
         ┌──────────────┐
@@ -245,7 +245,7 @@ export function useDuelResultVerification(
 - `useWatchContractEvent` with `enabled: !!VAULT_ADDRESS && !!duelId` — disabled when no active duel
 - Log scanning and WS-vs-chain cross-validation are extracted into the pure function `extractAndVerifyDuelLog` (`apps/web/src/duels/lib/duel-log-verifier.ts`): exact `duelId` bigint match, `.toLowerCase()` winner comparison, skip-not-throw with structured `onSkip` reasons (`missing-args`, `partial-decode`, `unrelated-duel`) surfaced as JSON `console.error` (`action: 'duel_result_skip'`, GGA security-logging rule)
 - **Absorbing terminal states:** a `useRef` guard makes `verified`/`finalized`/`mismatch` monotonic — late `onLogs` replays (StrictMode double-invoke, WS reconnect, reorg) cannot silently downgrade a `mismatch` back to `verified`. State machine resets only on `duelId` change
-- Sentry fatal on mismatch is a **required pattern not yet wired** — the hook only sets the `mismatch` state; see §8 and rule `game-result-verification/sentry-mismatch`
+- Error tracking on mismatch is a **required pattern not yet wired** — the hook only sets the `mismatch` state; see §8 and rule `game-result-verification/mismatch-alert`
 - `markOptimistic()` is monotonic: effective only from `pending`
 - `FINALIZED` is implemented (grv-04): the event's `blockNumber` is compared against `useBlockNumber({ watch: true, chainId })`; pass `blockTag: 'safe'` explicitly for the post-L2 ~12s guarantee (rule `game-result-verification/safe-blocktag`)
 - sessionStorage persistence + restore with 60s TTL (grv-03), cleaned up on `verified`/`mismatch`/`finalized`
@@ -263,7 +263,7 @@ The hook supports these options — critical for Ronin:
 | `enabled` | `boolean` | `true` | `!!VAULT_ADDRESS && !!duelId` |
 | `chainId` | `number` | connected | `CHAIN_ID` (2020 or 202601) |
 | `onLogs` | `(logs, prevLogs) => void` | required | Process and cross-validate |
-| `onError` | `(error) => void` | - | Log to Sentry, trigger polling fallback |
+| `onError` | `(error) => void` | - | Log errors to error tracking, trigger polling fallback |
 | `poll` | `boolean` | WS: false, HTTP: true | Force `true` if Ronin WS unreliable |
 | `pollingInterval` | `number` | config default | Pre-L2: `4_000` (4s). Post-L2 (2026-05-12): omit and inherit client default — Ronin block ~150ms makes 4s polling miss windows. If overriding, use `500-1000` |
 | `strict` | `boolean` | `false` | `true` — reject logs that don't match ABI |
@@ -366,12 +366,12 @@ player2, gameType, tier, amount)`. Source of truth: `apps/web/src/contracts/vaul
 **Malicious WS server scenario:**
 - Backend sends fake winner → frontend shows optimistic wrong result
 - `DuelResolved` event arrives with real winner
-- Hook detects mismatch → Sentry fatal alert + correct on-chain result shown
+- Hook detects mismatch → error tracking fatal alert + correct on-chain result shown
 - User is informed; funds go to actual chain winner regardless
 
-**Sentry integration (required pattern — not wired in the hook today; grep confirms no `captureMessage`/`result-mismatch` in `apps/web/src` as of 2026-09-01; tracked by rule `game-result-verification/sentry-mismatch`):**
+**Error tracking integration (required pattern — not wired in the hook today; grep confirms no `captureMessage`/`result-mismatch` in `apps/web/src` as of 2026-09-01; tracked by rule `game-result-verification/mismatch-alert`):**
 ```typescript
-Sentry.captureMessage('Duel result mismatch: WS vs on-chain winner', {
+errorReport.captureMessage('Duel result mismatch: WS vs on-chain winner', {
   level: 'fatal',
   tags: { security: 'result-mismatch' },
   extra: { wsWinner, chainWinner: result.winner, duelId: duelId?.toString() },
@@ -396,7 +396,7 @@ Sentry.captureMessage('Duel result mismatch: WS vs on-chain winner', {
 | Using `useCallback`/`useMemo` in hook | React Compiler active — manual memoization banned |
 | Using `getLogs` without ABI types | Use `getContractEvents` for typed event fetching |
 | Not passing `chainId` to watcher | Pin `chainId: CHAIN_ID` — never rely on connected chain |
-| Ignoring `onError` on event watcher | Log to Sentry, trigger manual polling fallback |
+| Ignoring `onError` on event watcher | Log to error tracking, trigger manual polling fallback |
 | Assuming WS transport uses subscriptions | viem uses filter polling even on WS; Ronin may not support filters |
 | `DuelResolved.duelId` as bytes32 | It is `uint256` — use `bigint` comparison, not hex string |
 

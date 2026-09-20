@@ -9,67 +9,71 @@
 | **P2 — Medio** | Nuevo tipo de error, latencia > 3s | < 24 horas | Email |
 | **P3 — Bajo** | Warning, deprecation, performance degradada | Siguiente sprint | Dashboard |
 
-## Alertas Sentry Recomendadas
+## Vercel Monitors — Alertas Principales
 
-### P0: App Health
+### P0: App Health (Vercel Health Check)
 
 ```
-Alert: "Production Down"
-Condition: Number of events with tag level:fatal > 0 in 1 minute
+Monitor: "Production Down"
+Type: Cron health check
+Interval: 1 minute
+Condition: HTTP response != 200 OR timeout > 5s
 Filter: environment:production
-Action: Email all team + Slack #alerts-critical
-Frequency: Every occurrence
+Action: Page on-call via Slack #alerts-critical + SMS
 ```
 
-### P1: Error Spike
+### P1: Error Rate Spike (Log-based)
 
 ```
-Alert: "Error Rate Spike"
-Condition: Percent change of events > 300% in 5 minutes compared to 1 hour ago
+Monitor: "Error Rate Spike"
+Type: Log-based alert
+Condition: Error log volume > 300% vs 1h baseline in 5min window
+Filter: environment:production, level:>=error
+Action: Slack #alerts + Email on-call
+Rate limit: Once per 30 minutes per alert
+```
+
+### P1: Cron Job Failure (Vercel Cron Monitor)
+
+```
+Monitor: "Cron Job Failed"
+Type: Vercel Cron Check-in
+Condition: Missed check-in OR check-in failed
 Filter: environment:production
 Action: Slack #alerts + Email on-call
-Frequency: Once per 30 minutes
+Requires: Vercel Cron Jobs tab configured with check-in URLs
 ```
 
-### P1: Cron Job Failure
+### P2: New Error Pattern (Log-based)
 
 ```
-Alert: "Cron Job Failed"
-Condition: Monitor check-in missed or failed
-Filter: environment:production
-Action: Slack #alerts + Email on-call
-```
-
-Requiere `automaticVercelMonitors: true` en `withSentryConfig`.
-
-### P2: New Issue
-
-```
-Alert: "New Unhandled Error"
-Condition: A new issue is created
+Monitor: "New Unhandled Error Pattern"
+Type: Log pattern detection
+Condition: New error pattern not seen in 30-day baseline
 Filter: environment:production, level:error
-Action: Email team
-Frequency: Every new issue (deduped by Sentry)
+Action: Email team for triage
+Rate limit: Once per 24h per pattern
 ```
 
-### P2: Performance Degradation
+### P2: Performance Degradation (Vercel Speed Insights)
 
 ```
-Alert: "API Latency High"
+Monitor: "API Latency High"
+Type: Performance threshold
 Condition: P95(transaction.duration) > 3000ms in 5 minutes
 Filter: environment:production, transaction:/api/*
 Action: Slack #alerts
-Frequency: Once per hour
+Rate limit: Once per hour
 ```
 
-## Reglas para Evitar Alert Fatigue
+## Alert Fatigue Prevention Rules
 
 1. **No alertar en staging/dev** — solo `environment:production`
 2. **Rate limit**: nunca mas de 1 alerta del mismo tipo por 30 min
 3. **Auto-resolve**: si la condicion se resuelve, cerrar la alerta
 4. **Escalar gradualmente**: P2 primero → si no se resuelve en 24h → P1
 5. **Revisar weekly**: eliminar alertas que nunca se actuan
-6. **On-call rotation**: minimo 2 personas con acceso a Sentry
+6. **On-call rotation**: minimo 2 personas en el rotation
 
 ## Vercel Monitoring Complementario
 
@@ -79,19 +83,21 @@ Frequency: Once per hour
 | **Function Logs** | Stdout/stderr de API routes | Vercel → Logs tab |
 | **Edge Config** | Latencia de config reads | Vercel → Edge Config |
 | **Cron Jobs** | Ejecucion y errores de crons | Vercel → Cron Jobs tab |
+| **Speed Insights** | LCP, INP, CLS scores | Vercel → Speed Insights |
+| **Analytics** | Pageviews, visitors, events | Vercel → Analytics |
 
 ## Dashboard Mental Model
 
 ```
-Sentry (errores)          Vercel Speed Insights (performance)
-├─ Issues list            ├─ LCP, INP, CLS scores
-├─ Error trends           ├─ Pages con peor performance
-├─ Session Replay         └─ Tendencia historica
-├─ Performance traces
-└─ Cron Monitors          Vercel Analytics (trafico)
-                          ├─ Pageviews, visitors
-                          ├─ Top pages
-                          └─ Custom events (contract_created, etc)
+Vercel Speed Insights (performance)    Vercel Analytics (trafico)
+├─ LCP, INP, CLS scores              ├─ Pageviews, visitors
+├─ Pages con peor performance        ├─ Top pages
+└─ Tendencia historica                └─ Custom events (contract_created, etc)
+
+Vercel Logs (errores)                 Vercel Cron (cron jobs)
+├─ Error level logs                   ├─ Check-in status
+├─ Pattern detection                  ├─ Missed check-ins
+└─ Log-based alerting                 └─ Cron failure alerts
 ```
 
-No necesitas Grafana ni Datadog para MVP. Sentry + Vercel dan cobertura completa.
+No necesitas Grafana ni Datadog para MVP. Vercel (Speed Insights + Analytics + Cron + Logs) da cobertura completa para el MVP.

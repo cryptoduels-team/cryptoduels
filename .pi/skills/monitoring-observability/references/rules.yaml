@@ -17,14 +17,6 @@ rules:
     description: "Root layout must include Analytics for traffic tracking"
     severity: warn
 
-  - id: monitoring-observability/config-version-pkg
-    type: version
-    target: "apps/web/package.json"
-    expect: "@sentry/nextjs@^10"
-    description: "Sentry must be v10.x (stable) — v11 is alpha"
-    severity: warn
-    opt_in: true
-
   - id: monitoring-observability/config-speed-insights-version
     type: version
     target: "apps/web/package.json"
@@ -57,7 +49,7 @@ rules:
     type: config
     target: "apps/worker/src/**/*.ts"
     expect: "OTEL"
-    description: "Worker should export OTLP spans to Sentry for cross-service tracing"
+    description: "Worker should export OTLP spans to a vendor-neutral OTLP backend for cross-service tracing"
     severity: info
     opt_in: true
 
@@ -65,16 +57,8 @@ rules:
     type: anti-pattern
     target: "apps/worker/src/**/*.ts"
     expect: "console.log"
-    description: "NEVER use console.log — use structured logging (Sentry.logger or Pino)"
+    description: "NEVER use console.log — use structured logging (Pino wide events)"
     severity: error
-
-  - id: monitoring-observability/anti-full-address-tags
-    type: anti-pattern
-    target: "**/sentry*.ts"
-    expect: "player_address"
-    description: "Sentry tags must truncate wallet addresses (slice 0,6 + slice -4)"
-    severity: error
-    opt_in: true
 
   - id: monitoring-observability/config-game-analytics
     type: pattern

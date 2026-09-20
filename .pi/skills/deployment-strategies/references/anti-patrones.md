@@ -89,7 +89,7 @@ railway deploy --service worker --path apps/worker
 | Necesidad | Skill |
 |---|---|
 | CI/CD workflows | `github-actions-templates` |
-| Monitoring post-deploy (Sentry, Speed Insights) | `monitoring-observability` |
+| Monitoring post-deploy (Speed Insights, logs, alertas) | `monitoring-observability` |
 | Performance testing antes de deploy | `performance-load-testing` |
 | Resilencia post-deploy (circuit breaker, retry) | `resilience-patterns` |
 | Secrets de Vercel/Railway por entorno | `secrets-management` |

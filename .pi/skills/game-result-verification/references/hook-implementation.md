@@ -25,7 +25,7 @@ Treat the repo file as source of truth. Do NOT add `useCallback`/`useMemo`
 // terminal guard, finality, and persistence (see note above)
 'use client';
 
-import * as Sentry from '@sentry/nextjs';
+// Error tracking import is vendor-agnostic — replace with your error tracking SDK
 import { useState } from 'react';
 import { useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
@@ -67,7 +67,7 @@ export function useDuelResultVerification(
 
         if (wsWinner && result.winner.toLowerCase() !== wsWinner.toLowerCase()) {
           setState('mismatch');
-          Sentry.captureMessage('Duel result mismatch: WS vs on-chain winner', {
+          errorReport.captureMessage('Duel result mismatch: WS vs on-chain winner', {
             level: 'fatal',
             tags: { security: 'result-mismatch' },
             extra: {
@@ -182,7 +182,7 @@ setVerifiedResult(result);
 const knownWsWinner = wsWinner ?? pendingWsWinnerRef.current;
 if (knownWsWinner && result.winner.toLowerCase() !== knownWsWinner.toLowerCase()) {
   setState('mismatch');
-  // Sentry capture
+  // Error tracking capture
 } else {
   setState('verified');
 }

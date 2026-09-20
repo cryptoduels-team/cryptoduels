@@ -107,7 +107,7 @@ Los **usuarios con rol owner** pueden activar una politica a nivel team que hace
 | `RONIN_WSS_API_KEY` (WebSocket) | Suscripciones de eventos, abuso = downtime |
 | `JWT_SECRET` / `SIWE_SESSION_SECRET` | Falsificacion de sesiones autenticadas |
 | `REDIS_URL` (con auth) | Acceso a estado de matchmaking + sesiones |
-| `SENTRY_DSN` (worker) | Write-only — riesgo real: flood/DoS al proyecto Sentry, injection de eventos falsos. Sensibilidad BAJA, pero sellar evita el abuso. |
+| `ERROR_TRACKING_DSN` (opcional) | Write-only — riesgo real: flood/DoS al proveedor de error tracking, injection de eventos falsos. Sensibilidad BAJA, pero sellar evita el abuso. |
 | `WEBHOOK_SIGNING_SECRET` (si aplica) | Falsificar callbacks |
 
 > NO marcar como Sensitive: `NEXT_PUBLIC_*` (ya son publicas), `NEXT_PUBLIC_VAULT_ADDRESS` (on-chain publico), feature flags publicos.
@@ -116,7 +116,7 @@ Los **usuarios con rol owner** pueden activar una politica a nivel team que hace
 
 Si tenias env vars no-Sensitive antes del incidente:
 1. **Asume comprometidas** todas las API keys, DB credentials, signing keys, tokens
-2. **Rota inmediatamente** en el provider origen (Ronin RPC, Sentry, Redis)
+2. **Rota inmediatamente** en el provider origen (Ronin RPC, error tracking provider, Redis)
 3. **Re-crea como Sensitive** en Vercel (eliminar y volver a anadir)
 4. **Audita logs** del provider para uso anomalo
 
@@ -131,7 +131,7 @@ NEXT_PUBLIC_WS_URL=wss://ws.cryptoduels.gg
 NEXT_PUBLIC_CHAIN_ID=2020
 NEXT_PUBLIC_USDC_ADDRESS=0x0b7007c13325c48911f73a2dad5fa5dcbf808adc
 NEXT_PUBLIC_VAULT_ADDRESS=<vault-address>
-SENTRY_DSN=<sentry-dsn>
+ERROR_TRACKING_DSN=<error-tracking-dsn>  # Opcional: solo si se usa error tracking
 ```
 
 ## Railway Sealed Variables (worker — CryptoDuels)
@@ -177,7 +177,7 @@ Asi la reference resuelve sin caer en el bug de sealed-reference, y el secreto v
 - `RONIN_WSS_API_KEY` (WebSocket)
 - `JWT_SECRET` / `SIWE_SESSION_SECRET`
 - `REDIS_URL` (con auth string)
-- `SENTRY_DSN`
+- `ERROR_TRACKING_DSN` (solo si se usa error tracking)
 
 ### OPERATOR_PRIVATE_KEY — Maxima sensibilidad (CryptoDuels)
 
@@ -350,7 +350,7 @@ Si se detecta compromiso de un PAT de un usuario (o de una cuenta con acceso al 
 | `SIWE_JWT_SECRET` / `JWT_SECRET` | Railway (worker) | **30 dias** | Tokens de sesion falsificables si se filtra |
 | `RONIN_RPC_URL` (API key) | Railway (worker) | **180 dias** | API key de proveedor externo (Alchemy/Chainstack) |
 | `REDIS_URL` / `REDIS_PASSWORD` | Railway (worker) | **90 dias** | Acceso a estado del matchmaking |
-| `SENTRY_DSN` | Vercel + Railway | **Solo si expuesta** | Write-only, bajo riesgo, no rotar en ciclo |
+| `ERROR_TRACKING_DSN` (opcional) | Vercel + Railway | **Solo si configurada** | Write-only, bajo riesgo, no rotar en ciclo |
 | `NEXT_PUBLIC_*` | Vercel | Nunca | Público por diseno |
 
 > **Regla crítica**: ante cualquier exposicion sospechosa (leak en log, acceso no autorizado, supply chain incident), rotar **inmediatamente** — no esperar al ciclo.

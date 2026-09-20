@@ -55,7 +55,7 @@ In degraded mode:
 - Attempt WS reconnect every 5 minutes
 - **No events are processed** — the worker is aware it has a gap
 - On recovery, replay from `lastProcessedBlock + 1` to current head before resuming
-- Alert ops team (Sentry/PagerDuty/Discord) immediately on entering degraded mode
+- Alert ops team via error tracking / PagerDuty / Discord immediately on entering degraded mode
 
 ## Listener Metrics
 
