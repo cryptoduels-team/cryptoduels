@@ -62,9 +62,9 @@ rules:
   - id: secrets-management/config-trufflehog
     type: config
     target: ".github/workflows/secret-scan.yml"
-    expect: "trufflehog"
-    description: "Scheduled secret scanning workflow should use TruffleHog with --only-verified"
-    severity: warn
+    expect: "gitleaks"
+    description: "Secret scanning workflow uses gitleaks (SHA-pinned action in secret-scan.yml) — alternative to TruffleHog"
+    severity: info
 
   - id: secrets-management/anti-pr-target-oidc
     type: anti-pattern

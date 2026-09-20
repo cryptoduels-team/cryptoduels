@@ -12,8 +12,8 @@ rules:
 
   - id: deployment-strategies/config-skew-protection
     type: config
-    target: "apps/web/next.config.ts"
-    expect: "skew"
+    target: "vercel.toml"
+    expect: "skewProtection"
     description: "Vercel Skew Protection must be active with Rolling Releases"
     severity: warn
 

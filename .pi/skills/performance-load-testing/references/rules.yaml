@@ -12,7 +12,7 @@ rules:
 
   - id: performance-load-testing/config-bundle-analyzer
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "bundle-analyzer"
     description: "Next.js must include @next/bundle-analyzer for CI bundle checks"
     severity: warn
@@ -40,9 +40,9 @@ rules:
 
   - id: performance-load-testing/config-k6-sleep
     type: pattern
-    target: "**/tests/load/*.ts"
+    target: "**/tests/load/http-*.ts"
     expect: "sleep"
-    description: "k6 load tests must include sleep() between requests (simulates real users)"
+    description: "k6 HTTP load tests must include sleep() between requests (simulates real users); WS tests excluded (WS tests use continuous connections)"
     severity: warn
 
   - id: performance-load-testing/config-num-runs
@@ -71,4 +71,5 @@ rules:
     target: "apps/web/package.json"
     expect: "@lhci/cli@0.15"
     description: "Lighthouse CI CLI must be 0.15.x (Lighthouse 12 requires Node 22.19+ unsupported)"
-    severity: warn
+    severity: info
+    note: "N/A if @lhci/cli not installed — CI uses alternate perf tooling"

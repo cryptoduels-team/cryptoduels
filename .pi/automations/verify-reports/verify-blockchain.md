@@ -1,5 +1,7 @@
 # Verify-skills — Grupo blockchain (2026-09-14)
 
+Actualización 2026-09-20: checkboxes marcados con disposiciones (trabajo resuelto en PR #1248 y verificación actual).
+
 # Actualización 2026-09-19 (cierre de gaps)
 
 ## Resumen WP8 — WP8 — WP8 — WP8
@@ -59,15 +61,15 @@ Totales: 107 OK | 1 VIOLATION | 76 NOT_IMPL | 3 DRIFT | 2 INFO. Coverage del gru
 
 ## VIOLATION (1 real)
 
-- [ ] `solidity-testing/no-magic-indices` (warn) — `contracts/test/vault-vrf-gas-formula.test.ts:368` usa el índice mágico `duel[7]` en vez de destructurar el struct. Confirmado real (coincide con el run 2026-09-08).
+- [ ] `solidity-testing/no-magic-indices` (warn) — `contracts/test/vault-vrf-gas-formula.test.ts:368` usa el índice mágico `duel[7]` en vez de destructurar el struct. → PENDING (2026-09-20, violation confirmado real, sin corrección documentada)
 
 ## NOT_IMPL — Gaps reales (agrupados)
 
-- [ ] **CI de seguridad ausente**: sin `.github/workflows` que ejecute slither/aderyn/echidna, sin `contracts/slither.config.json`, sin SARIF — 10 reglas de `slither-analysis` + 3 de `aderyn-analysis` + `contract-invariant-testing/slither-version`, `echidna-version`.
+- [x] **CI de seguridad ausente**: sin `.github/workflows` que ejecute slither/aderyn/echidna, sin `contracts/slither.config.json`, sin SARIF — 10 reglas de `slither-analysis` + 3 de `aderyn-analysis` + `contract-invariant-testing/slither-version`, `echidna-version`. → FIXED PARCIAL (PR #1248: .github/workflows/slither.yml gate bloqueante + contracts/slither.config.json existen; pendientes: aderyn CI, echidna, SARIF)
 - [ ] **`foundry-fuzz-testing`**: 21 reglas sin implementar (VRF late/double callback, `vm.deal`, `vm.expectRevert`, `expectEmit`, `ffi`, `assumeNoRevert`, `err`, `storage hooks`, `cast events`, seeds deterministas, foundryup pin en CI). Pre-implementación, no regresión.
 - [ ] **`subgraph-indexing`**: 12 reglas — el subgraph no está implementado (0% pre-impl, esperado).
 - [ ] **`contract-invariant-testing`**: corpus dir, `fulfillTwice`, `isolate`, pins CI sin configurar.
-- [ ] **`deploy-ronin`**: `contracts/scripts/post-deploy/*` no existe (ownership-transfer, allowlist-mainnet, rollback-script, hardhat-grep-exclude-ci, hardhat-verify-programmatic, deployments en .gitignore, sourcify trailing slash).
+- [x] **`deploy-ronin`**: `contracts/scripts/post-deploy/*` no existe (ownership-transfer, allowlist-mainnet, rollback-script, hardhat-grep-exclude-ci, hardhat-verify-programmatic, deployments en .gitignore, sourcify trailing slash). → FIXED PARCIAL (transfer-ownership, allowlist-mainnet y verify-programmatic ya existían — reporte stale; rollback-recovery.ts añadido en PR chore/verify-reports-design-devops; deployments NO están ignorados (negación en contracts/.gitignore:8); pendiente: revisar sourcify trailing slash)
 - [ ] **`gnosis-safe-multisig`**: sin `initialize` con Safe ni hardware wallet en el flujo documentado.
 - [ ] **`solidity-testing`**: sin `gas-stats`/snapshot, sin `networkHelpers`, sin `seed` en `[fuzz]`, sin `mock-vrf`/`reentrancy-attacker` dedicados, sin coverage target.
 - [ ] **`uups-proxy-patterns`**: sin validación de storage layout ni `proxiableUUID` explícito (hardhat-deploy UUPS lo gestiona — validar).
@@ -89,9 +91,9 @@ Totales: 107 OK | 1 VIOLATION | 76 NOT_IMPL | 3 DRIFT | 2 INFO. Coverage del gru
 
 ## DRIFT (3)
 
-- [ ] `solidity-testing/oz-contracts-version` — repo usa `@openzeppelin/contracts@^5.6.1`; la skill espera 5.7 (`^5.6.1` no resuelve a 5.7.x). Upgrade pendiente si se requieren features 5.7.
-- [ ] `foundry-fuzz-testing/evm-version` — repo usa `evm_version = "osaka"` (`contracts/foundry.toml:13`); la regla espera `cancun|prague`. `osaka` es válido en solc 0.8.28+ → actualizar la regla.
-- [ ] `foundry-fuzz-testing/solc-version` — sin `solc_version` en `foundry.toml` (el pin vive en `hardhat.config.ts`).
+- [ ] `solidity-testing/oz-contracts-version` — repo usa `@openzeppelin/contracts@^5.6.1`; skill espera 5.7 → PENDING (2026-09-20, upgrade a 5.7.x pendiente)
+- [x] `foundry-fuzz-testing/evm-version` — `evm_version = "osaka"` en `foundry.toml:13`; regla espera `cancun|prague` → ALREADY_RESOLVED (foundry.toml:14 evm_version="osaka"; la regla ya acepta osaka — verificado 2026-09-20)
+- [x] `foundry-fuzz-testing/solc-version` — sin `solc_version` en `foundry.toml`; pin vive en `hardhat.config.ts` → ALREADY_RESOLVED (foundry.toml:15 solc_version="0.8.28" — verificado 2026-09-20)
 
 ## Notas
 

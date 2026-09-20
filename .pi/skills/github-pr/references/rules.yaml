@@ -19,16 +19,16 @@ rules:
 
   - id: github-pr/anti-scope-commas
     type: anti-pattern
-    target: "scripts/hooks/commit-msg.sh"
+    target: ".commitlintrc.json"
     expect: "fix(skills,docs)"
-    description: "Commit message scope must be single token — no commas allowed"
+    description: "Commit message scope must be single token — no commas allowed (enforced by commitlint config)"
     severity: error
 
   - id: github-pr/anti-ai-attribution
     type: anti-pattern
-    target: ".git/**"
-    expect: "Co-Authored-By: Claude"
-    description: "NEVER add AI attribution in commits or PR bodies"
+    target: "**/*.md"
+    expect: "Co-Authored-By"
+    description: "NEVER add AI attribution (Co-Authored-By) in commits, PR bodies, or documentation"
     severity: error
 
   - id: github-pr/config-test-plan

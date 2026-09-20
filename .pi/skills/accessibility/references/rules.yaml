@@ -87,7 +87,7 @@ rules:
   # --- CONFIG rules ---
   - id: accessibility/focus-visible-globals
     type: config
-    target: "apps/web/src/**/*.{tsx,ts,css}"
+    target: "apps/web/app/globals.css"
     expect: ":focus-visible"
     description: Global :focus-visible style with ring-2 and 3:1 contrast required
     severity: error
