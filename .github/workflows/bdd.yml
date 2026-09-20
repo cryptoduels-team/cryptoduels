@@ -25,10 +25,11 @@ concurrency:
   group: bdd-${{ github.ref }}
   cancel-in-progress: true
 
+# Self-hosted runner required (GitHub free tier — no hosted minutes). Register via WSL2/Ubuntu: https://docs.github.com/en/actions/hosting-your-own-runners
 jobs:
   bdd-tests:
     name: BDD (parallel + shard)
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     strategy:
       fail-fast: false
       matrix:
@@ -114,7 +115,7 @@ jobs:
 
   bdd-gate:
     name: PR Gate
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     needs: [bdd-tests]
     if: always()
 
