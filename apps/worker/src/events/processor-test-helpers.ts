@@ -121,9 +121,11 @@ export function makeBus(): TypedEventBus {
   } as unknown as TypedEventBus;
 }
 
+// Explicit return type: vitest 5's inferred vi.fn() types reference the
+// non-portable internal `Procedure` type (TS2883 under declaration emit).
 export function makePublicClient(
   vrfHash = '0x0000000000000000000000000000000000000000000000000000000000000000',
-) {
+): { readContract: ReturnType<typeof vi.fn> } {
   return {
     readContract: vi.fn().mockResolvedValue([
       PLAYER1, // player1

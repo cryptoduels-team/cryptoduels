@@ -147,6 +147,53 @@ describe('PongPhysics — checkPaddleCollision', () => {
 
     expect(checkPaddleCollision(ball, paddleY, 'left')).toBeNull();
   });
+
+  it('PP.9b — right paddle hit: bounces left with increased speed', () => {
+    const paddleY = FIELD_HEIGHT / 2;
+    const paddleFace = FIELD_WIDTH - PADDLE_MARGIN - PADDLE_WIDTH / 2;
+
+    const ball: BallState = {
+      x: paddleFace - BALL_SIZE / 2 + 1,
+      y: paddleY,
+      vx: 300,
+      vy: 0,
+      speed: 300,
+    };
+
+    const result = checkPaddleCollision(ball, paddleY, 'right');
+
+    expect(result).not.toBeNull();
+    if (result === null) throw new Error('expected non-null bounce result');
+    expect(result.vx).toBeLessThan(0);
+    expect(result.speed).toBeCloseTo(300 * SPEED_INCREMENT);
+    expect(result.x).toBe(paddleFace - BALL_SIZE / 2);
+  });
+
+  it('PP.9c — right side: returns null when ball moves away from paddle', () => {
+    const paddleY = FIELD_HEIGHT / 2;
+    const ball: BallState = {
+      x: FIELD_WIDTH - PADDLE_MARGIN,
+      y: paddleY,
+      vx: -300,
+      vy: 0,
+      speed: 300,
+    };
+
+    expect(checkPaddleCollision(ball, paddleY, 'right')).toBeNull();
+  });
+
+  it('PP.9d — left side: returns null when ball moves away (vx > 0)', () => {
+    const paddleY = FIELD_HEIGHT / 2;
+    const ball: BallState = {
+      x: PADDLE_MARGIN,
+      y: paddleY,
+      vx: 300,
+      vy: 0,
+      speed: 300,
+    };
+
+    expect(checkPaddleCollision(ball, paddleY, 'left')).toBeNull();
+  });
 });
 
 describe('PongPhysics — checkScore', () => {
@@ -160,6 +207,30 @@ describe('PongPhysics — checkScore', () => {
     };
 
     expect(checkScore(ball)).toBe('p2');
+  });
+
+  it('PP.10b — returns p1 when ball exits right boundary', () => {
+    const ball: BallState = {
+      x: FIELD_WIDTH - BALL_SIZE / 2 + 1,
+      y: FIELD_HEIGHT / 2,
+      vx: 300,
+      vy: 0,
+      speed: 300,
+    };
+
+    expect(checkScore(ball)).toBe('p1');
+  });
+
+  it('PP.10c — returns null while the ball is in play', () => {
+    const ball: BallState = {
+      x: FIELD_WIDTH / 2,
+      y: FIELD_HEIGHT / 2,
+      vx: 300,
+      vy: 0,
+      speed: 300,
+    };
+
+    expect(checkScore(ball)).toBeNull();
   });
 });
 

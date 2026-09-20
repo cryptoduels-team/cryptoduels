@@ -2,6 +2,9 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    // Vitest 5 defaults clearMocks to true, which wipes module-load mock calls
+    // (production-leak guard tests assert calls made at import time).
+    clearMocks: false,
     pool: 'forks',
     environment: 'node',
     globals: false,
