@@ -137,7 +137,7 @@ overrides:
   browserslist@<4.28.8: '>=4.28.8'
 
 patchedDependencies:
-  '@graphprotocol/graph-cli@0.98.1': d8f5d5ff3621037208b77a0304ac807695d615145f6eb8ced1425a3c45829af1
+  '@graphprotocol/graph-cli@0.98.1': d87f924802b6ecafefe707f280609499db478ceda23918dd8d508b4d257cebd6
 
 importers:
 
@@ -496,7 +496,7 @@ importers:
     devDependencies:
       '@graphprotocol/graph-cli':
         specifier: 0.98.1
-        version: 0.98.1(patch_hash=d8f5d5ff3621037208b77a0304ac807695d615145f6eb8ced1425a3c45829af1)(@types/node@22.20.2)(bufferutil@4.1.0)(supports-color@8.1.1)(typescript@6.0.3)(utf-8-validate@5.0.10)(zod@3.25.76)
+        version: 0.98.1(patch_hash=d87f924802b6ecafefe707f280609499db478ceda23918dd8d508b4d257cebd6)(@types/node@22.20.2)(bufferutil@4.1.0)(supports-color@8.1.1)(typescript@6.0.3)(utf-8-validate@5.0.10)(zod@3.25.76)
       '@graphprotocol/graph-ts':
         specifier: 0.35.0
         version: 0.35.0
@@ -10805,7 +10805,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@graphprotocol/graph-cli@0.98.1(patch_hash=d8f5d5ff3621037208b77a0304ac807695d615145f6eb8ced1425a3c45829af1)(@types/node@22.20.2)(bufferutil@4.1.0)(supports-color@8.1.1)(typescript@6.0.3)(utf-8-validate@5.0.10)(zod@3.25.76)':
+  '@graphprotocol/graph-cli@0.98.1(patch_hash=d87f924802b6ecafefe707f280609499db478ceda23918dd8d508b4d257cebd6)(@types/node@22.20.2)(bufferutil@4.1.0)(supports-color@8.1.1)(typescript@6.0.3)(utf-8-validate@5.0.10)(zod@3.25.76)':
     dependencies:
       '@float-capital/float-subgraph-uncrashable': 0.0.0-internal-testing.5
       '@oclif/core': 4.5.5
