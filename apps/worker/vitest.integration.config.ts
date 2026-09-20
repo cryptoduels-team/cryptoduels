@@ -12,6 +12,9 @@ import { defineConfig } from 'vitest/config';
 // safe to invoke even on machines without Memurai installed.
 export default defineConfig({
   test: {
+    // Vitest 5 defaults clearMocks to true, which wipes module-load mock calls
+    // (production-leak guard tests assert calls made at import time).
+    clearMocks: false,
     pool: 'forks',
     // Single-fork: tests share Memurai DB 15; concurrent forks would collide.
     // Vitest 4 moved poolOptions to top-level — `maxWorkers: 1, isolate: false`

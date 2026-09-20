@@ -50,6 +50,11 @@
       "trailingCommas": "all"
     }
   },
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
   "files": {
     "includes": [
       "apps/**/*.{ts,tsx,js,jsx}",

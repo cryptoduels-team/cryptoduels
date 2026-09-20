@@ -135,16 +135,18 @@ export const domMax = { __mock: 'motion/domMax' } as const;
 export const domAnimation = { __mock: 'motion/domAnimation' } as const;
 
 // Hooks — defensive stubs. Costless to export, prevents future test friction.
+// Explicit returns: vitest 5's inferred vi.fn() types reference the non-portable
+// internal `Procedure` type (TS2883 under declaration emit).
 export const useAnimation = () => ({
-  start: vi.fn(),
-  stop: vi.fn(),
-  set: vi.fn(),
+  start: vi.fn() as ReturnType<typeof vi.fn>,
+  stop: vi.fn() as ReturnType<typeof vi.fn>,
+  set: vi.fn() as ReturnType<typeof vi.fn>,
 });
 
 export const useMotionValue = <T,>(initial: T) => ({
   get: () => initial,
-  set: vi.fn(),
-  on: vi.fn(() => () => {}),
+  set: vi.fn() as ReturnType<typeof vi.fn>,
+  on: vi.fn(() => () => {}) as ReturnType<typeof vi.fn>,
 });
 
 export const useTransform = vi.fn(

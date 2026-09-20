@@ -22,7 +22,11 @@ export const APPROVE_TX =
 export const DEPOSIT_TX =
   '0xbbbb000000000000000000000000000000000000000000000000000000000002' as `0x${string}`;
 
-export function createMockPublicClient() {
+// Explicit return type: vitest 5's inferred vi.fn() types reference the
+// non-portable internal `Procedure` type (TS2883 under declaration emit).
+export function createMockPublicClient(): {
+  waitForTransactionReceipt: ReturnType<typeof vi.fn>;
+} {
   return {
     waitForTransactionReceipt: vi.fn(),
   };

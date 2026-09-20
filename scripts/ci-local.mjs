@@ -15,6 +15,7 @@ const stages = [
   { name: "lint",       cwd: ".",       cmd: "pnpm biome check .",                    linux: false, skipIf: null },
   { name: "web-tests",  cwd: ".",       cmd: "pnpm --filter web test:run",             linux: false, skipIf: null },
   { name: "worker-tests", cwd: ".",     cmd: "pnpm --filter worker test:run",          linux: false, skipIf: null },
+  { name: "coverage",   cwd: ".",       cmd: "pnpm -w turbo run test:coverage",        linux: false, skipIf: null },
   { name: "contracts",  cwd: "contracts", cmd: "pnpm hardhat test",                    linux: false, skipIf: null },
   { name: "forge",      cwd: "contracts", cmd: "forge test",                           linux: false, skipIf: null },
   { name: "slither",    cwd: "contracts", cmd: "slither . --fail-high --exclude-dependencies", linux: true, skipIf: null },

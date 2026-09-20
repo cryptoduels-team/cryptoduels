@@ -38,7 +38,15 @@ export function makeDuel(overrides: Partial<WorkerDuel> = {}): WorkerDuel {
   };
 }
 
-export function makeMocks() {
+// Explicit return type: vitest 5's inferred vi.fn() types reference the
+// non-portable internal `Procedure` type (TS2883 under declaration emit).
+export function makeMocks(): {
+  duelState: Record<string, ReturnType<typeof vi.fn>>;
+  creator: Record<string, ReturnType<typeof vi.fn>>;
+  matchmaking: Record<string, ReturnType<typeof vi.fn>>;
+  sessions: Record<string, ReturnType<typeof vi.fn>>;
+  publicClient: Record<string, ReturnType<typeof vi.fn>>;
+} {
   const duelState = {
     getActiveDuels: vi.fn().mockReturnValue([]),
     resolveDuel: vi.fn(),
