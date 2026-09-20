@@ -1,15 +1,15 @@
 ---
 name: enterprise-review
-version: "3.0.0"
+version: "3.1.0"
 verified: 2026-09-20
 description: >-
   Review PR enterprise en rondas adaptativas (R0 pre-flight + R1..RN until-clean):
   Discovery, Hardening, Polish. R1-R3 despachan el toolkit de 6 subagentes personales
   read-only (code-reviewer, silent-failure-hunter, pr-test-analyzer,
   type-design-analyzer, code-simplifier, comment-analyzer; model nan/qwen3.6) en
-  paralelo y sintetizan con dedupe. Sin facade nativo: la review nativa de gentle-pi
-  (3.3.0+) es propiedad del runtime — si una herramienta devuelve el comando exacto
-  de review, ejecutarlo verbatim. Paths críticos → sugerir judgment-day standalone.
+  paralelo y sintetizan con dedupe. Review independiente y propia del repo: NO invoca
+  ni gestiona la review nativa de gentle-shell — ese es un flujo aparte que el director
+  ejecuta por separado. Paths críticos → sugerir judgment-day standalone.
   Diff incremental, Semgrep Pro gate en R0, rollback protocol, AUTO-FIX con dry-run +
   ASK checkpoint, métricas objetivas, senior gate final. Usar como
   /enterprise-review [PR-number o branch].
@@ -31,7 +31,7 @@ cross-references:
 
 Las 4 dimensiones (D1-D4) están definidas en `code-review` — no duplicar aquí.
 
-Variante agnóstica de `enterprise-review`: el toolkit de 6 subagentes (v3.0) reemplaza las lentes nativas en R1-R3; MODERATE y SUBSTANTIAL usan el mismo loop adaptativo. TRIVIAL usa `code-review` inline (4 dim D1-D4). Sin dependencia de plugins ni facade nativo.
+Variante agnóstica de `enterprise-review`: el toolkit de 6 subagentes (v3.0) reemplaza las lentes nativas en R1-R3; MODERATE y SUBSTANTIAL usan el mismo loop adaptativo. TRIVIAL usa `code-review` inline (4 dim D1-D4). Sin dependencia de plugins ni de la review nativa de gentle-shell (flujo aparte).
 
 ## Mandato Enterprise
 
@@ -77,7 +77,7 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 
 1. **Branch**: `feature/`, `fix/`, `refactor/` o `chore/`. NUNCA `main`.
 2. **PR/Target detection**:
-    - Sin args → auto-discover PRs abiertos en la rama actual creados por enforce-skills:
+    - Sin args → auto-discover PRs abiertos en la rama actual:
       ```bash
       gh pr list --head $BRANCH --base main --state open --json number,title --jq '.[0].number'
       ```
@@ -93,17 +93,8 @@ Aplica especialmente al verificar findings: antes de aceptar/rechazar un finding
 4. **Engram context**:
     - `mem_context` (proyecto `cryptoduels`) — sesiones recientes.
     - `mem_search("review/{branch}/{HEAD-SHA-7}/state")` — review previo de **este HEAD exacto**.
-    - `mem_search("odd/{feature-name}/tasks")` — el documento ODD del feature: artefacto de intención por defecto. `mem_search("sdd/{change-name}")` — artifacts SDD, solo si el usuario eligió esa lane.
     - **Stale check**: tras recuperar memorias, verificar que las rutas de archivo referenciadas existen en el codebase (`Test-Path` o `git ls-files`). Si una memoria referencia archivos que ya no existen → descartarla e imprimir `[ENGRAM] Stale memory discarded: {topic_key}`. Las memorias vectoriales pueden devolver contexto obsoleto; no actuar sobre él.
 5. **Topic key con SHA**: clave Engram **siempre incluye SHA corto** (`review/{branch}/{sha7}/...`) — el reuse de branch-name no debe colisionar.
-6. **Enforce-skills inline**: cargar reglas relevantes según archivos del diff.
-7. **Cross-ref de intención**: contrastar la implementación contra el artefacto ODD (`odd/tasks/<feature-name>.md`, espejo Engram `odd/<feature-name>/tasks`) y, si existe, contra los artifacts SDD. Discrepancias → MEDIUM o HIGH según severidad.
-        - Bajo ODD el documento declara objetivo, alcance, criterios de aceptación y checks. Una tarea marcada completa **sin evidencia observada** es un finding de reliability.
-        - Tareas `failed`/`skipped`/`pending` registradas honestamente **no** son findings: es el contrato. Marcarlas como hechas sí lo es.
-        - Un finding **nunca** autoriza expandir el alcance ni aceptar trabajo: ampliar scope es decisión del director.
-8. **Review nativa (runtime-owned)**: ejecutar `gentle-ai review mode status --cwd .` antes de empezar.
-    - El review es un **switch independiente del usuario** (gentle-shell 3.0.0: `gentle-ai review mode enable|disable|status`). `disabled/unmanaged` = switch apagado, NO es bloqueo — continuar bajo política ordinaria del repo.
-    - `enabled` = review nativa del runtime puede exigir una review adicional — ver sección "## Review nativa (runtime-owned)".
 
 ## Subagentes del toolkit (v3.0)
 
@@ -126,13 +117,9 @@ Los 6 agentes del toolkit viven en `.pi/agents/` (scope del proyecto), son estri
 - **VERDICT aggregation**: el VERDICT final es la agregación de severidad máxima de todos los findings deduplicados.
 - **Output contract**: cada agente produce findings con formato unificado: severity, file:line, quoted evidence, why it matters, fix direction. Final line: `VERDICT: CLEARED` o `VERDICT: FINDINGS — X blocker(s), Y high, Z medium, W low/nit`.
 
-## Review nativa (runtime-owned)
+## Independencia del flujo nativo (gentle-shell)
 
-`enterprise-review` NO inicia ni gestiona la review nativa de gentle-ai. Con gentle-pi 3.3.0+ el runtime devuelve el comando exacto cuando corresponde revisar — si eso ocurre durante o tras las rondas, ejecutar el comando verbatim y dejar que la fachada nativa (`gentle_review` y sus capturas) gestione el ciclo.
-
-Si el runtime no exige review nativa, continuar con la política ordinaria del repo.
-
-La review nativa es propiedad del runtime de Pi, no de esta skill. `enterprise-review` se centra exclusivamente en las rondas R0-R3 con el toolkit de subagentes.
+`enterprise-review` es la primera review, propia del repo: rondas R0-R3 con el toolkit de subagentes read-only. NO invoca, inicia ni gestiona la review nativa de gentle-shell (`gentle_review` y su lifecycle). Ese es un flujo aparte, que el director ejecuta por separado cuando lo pide. Si el runtime ofrece un comando de review nativa durante el pipeline, no se sigue aquí: se anota como paso posterior independiente.
 
 ## Clasificación de Complejidad
 
@@ -304,9 +291,9 @@ Type-check sobre archivos `.ts`/`.tsx`/`.sol` del diff. Errores de tipo son find
 
 Ver sección original de v2.6.0 (Paso 1.1c) — no ha cambiado.
 
-### Paso 1.2: Enforce-skills inline + cross-ref de intención + Domain model check
+### Paso 1.2: Domain model check
 
-Cargar skills transversales (`clean-code`, `ponytail`), SDD check, evidence-driven cross-ref, domain model check. Ver sección original de v2.6.0 (Paso 1.2) — no ha cambiado.
+Cargar skills transversales (`clean-code`, `ponytail`) y domain model check. Ver sección original de v2.6.0 (Paso 1.2) — no han cambiado.
 
 ### Paso 1.3: Clasificar hallazgos + filtro senior ligero
 
@@ -457,7 +444,7 @@ Persistir en `review/{branch}/{HEAD-SHA-7}/state`.
 Estructura fija de 5 secciones antes de Fase Final (ver `references/narrative-example.md` para ejemplo completo):
 
 1. **Contexto**: qué diff se revisó, rama, complejidad, paths críticos, por qué importaba para CryptoDuels.
-2. **Cómo se abordó**: rondas ejecutadas con el equipo del toolkit (listar agents que corrieron), qué encontró cada uno (1 línea), qué fixes se aplicaron, y si el runtime exigió review nativa aparte.
+2. **Cómo se abordó**: rondas ejecutadas con el equipo del toolkit (listar agents que corrieron), qué encontró cada uno (1 línea), qué fixes se aplicaron.
 3. **Qué se arregló**: ejemplos concretos — antes vs ahora, qué findings se encontraron, qué impacto tenía.
 4. **Cómo se verificó**: tests pasando (N/N), Semgrep 0 findings, pnpm audit 0, quality gates, judgment-day APPROVED si aplica.
 5. **Fuentes consultadas**: Context7, web (URL concreto), skills cargadas.
