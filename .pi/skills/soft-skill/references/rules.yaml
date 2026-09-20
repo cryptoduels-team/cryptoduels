@@ -69,7 +69,7 @@ rules:
   - id: high-end-visual-design/phosphor-version-pin
     type: version
     target: "apps/web/package.json"
-    expect: "\"@phosphor-icons/react\": \"\\^2\\.1"
+    expect: "@phosphor-icons/react@^2.1.0"
     description: "Phosphor resuelve a 2.1.10 (>=2.1.8): exports sin sufijo Icon estan deprecados; codigo nuevo usa *Icon (https://github.com/phosphor-icons/react/releases/tag/v2.1.8)"
     severity: warn
 

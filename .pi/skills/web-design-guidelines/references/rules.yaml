@@ -117,8 +117,8 @@ rules:
   - id: web-design-guidelines/next-resolved-version
     type: version
     target: "pnpm-lock.yaml"
-    expect: "next: 16.3.3"
-    description: "apps/web resolves next@16.3.3 (spec ^16.3.2); AVIF Image Optimization requires >=16.3.4 — re-sync skill when the lockfile bumps"
+    expect: "next@^16.3.4"
+    description: "apps/web resolves next (spec ^16.3.2); AVIF Image Optimization requires >=16.3.4 — verify lockfile is >=16.3.4"
     severity: info
 
   # --- SHADCN v4.21.0 rules ---

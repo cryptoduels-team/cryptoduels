@@ -85,7 +85,7 @@ rules:
   - id: design-taste-frontend/no-emoji
     type: anti-pattern
     target: "apps/web/src/**/*.{tsx,ts}"
-    expect: '[\x{1F300}-\x{1F9FF}]'
+    expect: '[\u{1F300}-\u{1F9FF}]'
     description: Emojis banned in code/markup — use Radix, Phosphor, or SVG primitives instead. aria-hidden on decorative icons is correct a11y, not emoji usage.
     severity: warn
 

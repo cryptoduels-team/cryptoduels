@@ -5,8 +5,8 @@
 rules:
   - id: github-pr/convention-commit-format
     type: convention
-    target: "**/AGENTS.md"
-    expect: "Conventional Commits"
+    target: ".commitlintrc.json"
+    expect: "@commitlint"
     description: "PR titles must follow Conventional Commits format (type: description)"
     severity: warn
 
@@ -19,7 +19,7 @@ rules:
 
   - id: github-pr/anti-scope-commas
     type: anti-pattern
-    target: ".husky/.git-commit-msg"
+    target: "scripts/hooks/commit-msg.sh"
     expect: "fix(skills,docs)"
     description: "Commit message scope must be single token — no commas allowed"
     severity: error
@@ -47,7 +47,7 @@ rules:
 
   - id: github-pr/config-title-length
     type: pattern
-    target: ".husky/.git-commit-msg"
+    target: ".commitlintrc.json"
     expect: "72"
     description: "PR titles must be <= 72 characters for git log readability"
     severity: warn

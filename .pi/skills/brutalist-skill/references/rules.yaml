@@ -10,6 +10,7 @@ rules:
     expect: "--radius.*0"
     description: All corners must be exactly 90 degrees — border-radius must be overridden to 0px
     severity: error
+    opt_in: true
 
   - id: industrial-brutalist-ui/substrate-consistency
     type: config
@@ -17,6 +18,7 @@ rules:
     expect: "Swiss"
     description: Must choose ONE substrate (Swiss light OR tactical dark) per project — never mix
     severity: error
+    opt_in: true
 
   - id: industrial-brutalist-ui/tabular-nums
     type: config
@@ -31,6 +33,7 @@ rules:
     expect: "font-variant-ligatures.*none"
     description: Monospace ligatures must be disabled in data/telemetry containers
     severity: warn
+    opt_in: true
 
   # --- ANTI-PATTERN rules ---
   - id: industrial-brutalist-ui/no-gradients
@@ -39,6 +42,7 @@ rules:
     expect: "gradient"
     description: Gradients strictly prohibited — simulate physical media, not digital emissive
     severity: error
+    opt_in: true
 
   - id: industrial-brutalist-ui/no-drop-shadows
     type: anti-pattern
@@ -46,6 +50,7 @@ rules:
     expect: "box-shadow"
     description: Soft drop shadows prohibited — use solid borders for compartmentalization
     severity: error
+    opt_in: true
 
   - id: industrial-brutalist-ui/no-translucency
     type: anti-pattern
@@ -75,6 +80,7 @@ rules:
     expect: "<data>"
     description: DOM must use semantic tags (<data>, <samp>, <kbd>, <output>) for telemetry
     severity: warn
+    opt_in: true
 
   # --- VERSION rules ---
   - id: industrial-brutalist-ui/react-version

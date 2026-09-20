@@ -36,7 +36,7 @@ rules:
   - id: seo/no-opacity-zero-seo-content
     type: anti-pattern
     target: "apps/web/src/landing/**/*.{tsx,ts}"
-    expect: "opacity.*0"
+    expect: "opacity-0\\b"
     description: "GSAP content must not start with opacity:0 — Googlebot devalues hidden content"
     severity: error
 
@@ -64,14 +64,14 @@ rules:
   # --- PATTERN rules ---
   - id: seo/app-layout-noindex
     type: pattern
-    target: "apps/web/app/(app)/layout.tsx"
+    target: "apps/web/src/shared/lib/site-metadata.ts"
     expect: "robots"
-    description: "(app)/ layout must export robots: { index: false } for noindex propagation"
+    description: "Private routes export robots: { index: false } in site-metadata.ts for noindex propagation"
     severity: error
 
   - id: seo/json-ld-in-server-components
     type: pattern
-    target: "apps/web/app/**/*.{tsx,ts}"
+    target: "apps/web/app/layout.tsx"
     expect: "application/ld+json"
     description: Structured data must be rendered in Server Components as JSON-LD
     severity: warn
@@ -85,7 +85,7 @@ rules:
 
   - id: seo/organization-schema-sameas
     type: pattern
-    target: "apps/web/app/**/*.{tsx,ts}"
+    target: "apps/web/src/shared/lib/json-ld.ts"
     expect: "sameAs"
     description: Organization schema must include sameAs links for AI citation signals
     severity: warn

@@ -19,8 +19,8 @@ rules:
 
   - id: deployment-strategies/config-drain-seconds
     type: config
-    target: "**/railway.toml"
-    expect: "drainingSeconds"
+    target: "**/railway.json"
+    expect: '"drainingSeconds"'
     description: "Railway worker must have drainingSeconds configured"
     severity: warn
 
@@ -69,6 +69,6 @@ rules:
   - id: deployment-strategies/anti-tvl-cap-zero
     type: anti-pattern
     target: "contracts/**/*.sol"
-    expect: "setTier"
+    expect: "amount.*==.*0"
     description: "NEVER deploy with TVL cap = 0 without progressive scaling plan"
     severity: error
