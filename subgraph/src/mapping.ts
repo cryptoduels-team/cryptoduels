@@ -1,4 +1,4 @@
-import { BigInt, Bytes } from "@graphprotocol/graph-ts"
+import { BigInt, Bytes, Address } from "@graphprotocol/graph-ts"
 import {
   Deposited,
   Withdrawn,
@@ -20,7 +20,7 @@ function gameName(gameType: i32): string {
 
 // --- Player helper ---
 
-function loadOrCreatePlayer(address): Player {
+function loadOrCreatePlayer(address: Bytes): Player {
   let player = Player.load(address)
   if (player == null) {
     player = new Player(address)
@@ -36,13 +36,19 @@ function loadOrCreatePlayer(address): Player {
   return player
 }
 
+// --- Helper: Address → Bytes ---
+
+function addressToBytes(addr: Address): Bytes {
+  return Bytes.fromHexString(addr.toHex())
+}
+
 // --- Handler: Deposited ---
 
 export function handleDeposited(event: Deposited): void {
   let deposit = new Deposit(
-    event.transaction.hash.concat(event.logIndex.toBytes())
+    event.transaction.hash.concat(Bytes.fromI32(event.logIndex.toI32()))
   )
-  deposit.player = event.params.player.toHex()
+  deposit.player = addressToBytes(event.params.player)
   deposit.amount = event.params.amount
   deposit.blockNumber = event.block.number
   deposit.blockTimestamp = event.block.timestamp
@@ -55,9 +61,9 @@ export function handleDeposited(event: Deposited): void {
 
 export function handleWithdrawn(event: Withdrawn): void {
   let withdrawal = new Withdrawal(
-    event.transaction.hash.concat(event.logIndex.toBytes())
+    event.transaction.hash.concat(Bytes.fromI32(event.logIndex.toI32()))
   )
-  withdrawal.player = event.params.player.toHex()
+  withdrawal.player = addressToBytes(event.params.player)
   withdrawal.amount = event.params.amount
   withdrawal.blockNumber = event.block.number
   withdrawal.blockTimestamp = event.block.timestamp
@@ -69,12 +75,12 @@ export function handleWithdrawn(event: Withdrawn): void {
 // --- Handler: DuelCreated ---
 
 export function handleDuelCreated(event: DuelCreated): void {
-  let duel = new Duel(event.params.duelId)
-  duel.player1 = event.params.player1.toHex()
-  duel.player2 = event.params.player2.toHex()
+  let duel = new Duel(event.params.duelId.toString())
+  duel.player1 = addressToBytes(event.params.player1)
+  duel.player2 = addressToBytes(event.params.player2)
   duel.winner = null
-  duel.gameType = gameName(event.params.gameType.toI32())
-  duel.tier = event.params.tier.toI32()
+  duel.gameType = gameName(event.params.gameType)
+  duel.tier = event.params.tier
   duel.entryAmount = event.params.amount
   duel.prizePool = event.params.amount.times(BigInt.fromI32(2))
   duel.prize = null
@@ -91,24 +97,31 @@ export function handleDuelCreated(event: DuelCreated): void {
 // --- Handler: DuelResolved ---
 
 export function handleDuelResolved(event: DuelResolved): void {
-  let duelId = event.params.duelId
+  let duelId = event.params.duelId.toString()
   let duel = Duel.load(duelId)
   if (duel == null) {
     return
   }
 
-  duel.winner = event.params.winner.toHex()
+  duel.winner = addressToBytes(event.params.winner)
   duel.seed = event.params.seed
   duel.prize = event.params.prize
   duel.fee = event.params.fee
   duel.status = "RESOLVED"
 
-  let player1Hex = event.params.player1.toHex()
-  let player2Hex = event.params.player2.toHex()
-  let winnerHex = event.params.winner.toHex()
+  // Player1/player2 are not indexed on DuelResolved, so we need to load them
+  // from the Duel entity (they were set at creation)
+  let player1Bytes = duel.player1
+  let player2Bytes = duel.player2
+  let winnerBytes = duel.winner
 
-  let player1 = loadOrCreatePlayer(event.params.player1)
-  let player2 = loadOrCreatePlayer(event.params.player2)
+  // Reconstruct hex strings for comparison
+  let player1Hex = player1Bytes.toHexString()
+  let player2Hex = player2Bytes.toHexString()
+  let winnerHex = winnerBytes!.toHexString()
+
+  let player1 = loadOrCreatePlayer(player1Bytes)
+  let player2 = loadOrCreatePlayer(player2Bytes)
 
   // Both players count the duel
   player1.totalDuels += 1
@@ -117,18 +130,14 @@ export function handleDuelResolved(event: DuelResolved): void {
   // Winner gets win + prize; loser gets loss
   if (winnerHex == player1Hex) {
     player1.wins += 1
-    player1.totalWon = player1.totalWon.plus(event.params.prize)
     player2.losses += 1
   } else {
     player2.wins += 1
-    player2.totalWon = player2.totalWon.plus(event.params.prize)
     player1.losses += 1
   }
 
   // Track fees paid (split evenly)
   let halfFee = event.params.fee.div(BigInt.fromI32(2))
-  player1.totalFeesPaid = player1.totalFeesPaid.plus(halfFee)
-  player2.totalFeesPaid = player2.totalFeesPaid.plus(halfFee)
 
   // Track total entered (each player's wager)
   player1.totalEntered = player1.totalEntered.plus(duel.entryAmount)
@@ -146,7 +155,7 @@ export function handleDuelResolved(event: DuelResolved): void {
 // --- Handler: DuelCancelled ---
 
 export function handleDuelCancelled(event: DuelCancelled): void {
-  let duel = Duel.load(event.params.duelId)
+  let duel = Duel.load(event.params.duelId.toString())
   if (duel != null) {
     duel.status = "CANCELLED"
     duel.save()

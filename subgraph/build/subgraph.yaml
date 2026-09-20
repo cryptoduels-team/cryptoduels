@@ -1,0 +1,35 @@
+specVersion: 1.3.0
+schema:
+  file: schema.graphql
+dataSources:
+  - kind: ethereum
+    name: CryptoDuelsVault
+    network: ronin
+    source:
+      address: "0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e"
+      abi: CryptoDuelsVault
+      startBlock: 47760690
+    mapping:
+      kind: ethereum/events
+      apiVersion: 0.0.10
+      language: wasm/assemblyscript
+      entities:
+        - Duel
+        - Player
+        - Deposit
+        - Withdrawal
+      abis:
+        - name: CryptoDuelsVault
+          file: CryptoDuelsVault\CryptoDuelsVault.json
+      eventHandlers:
+        - event: Deposited(indexed address,uint256)
+          handler: handleDeposited
+        - event: Withdrawn(indexed address,uint256)
+          handler: handleWithdrawn
+        - event: DuelCreated(indexed uint256,indexed address,indexed address,uint8,uint8,uint256)
+          handler: handleDuelCreated
+        - event: DuelResolved(indexed uint256,indexed address,uint256,uint8,uint256,uint256)
+          handler: handleDuelResolved
+        - event: DuelCancelled(indexed uint256)
+          handler: handleDuelCancelled
+      file: CryptoDuelsVault\CryptoDuelsVault.wasm

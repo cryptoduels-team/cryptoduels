@@ -22,14 +22,14 @@ dataSources:
         - name: CryptoDuelsVault
           file: ./abis/CryptoDuelsVault.json
       eventHandlers:
-        - event: Deposited(address indexed player, uint256 amount)
+        - event: Deposited(indexed address,uint256)
           handler: handleDeposited
-        - event: Withdrawn(address indexed player, uint256 amount)
+        - event: Withdrawn(indexed address,uint256)
           handler: handleWithdrawn
-        - event: DuelCreated(uint256 indexed duelId, address indexed player1, address indexed player2, uint8 gameType, uint8 tier, uint256 amount)
+        - event: DuelCreated(indexed uint256,indexed address,indexed address,uint8,uint8,uint256)
           handler: handleDuelCreated
-        - event: DuelResolved(uint256 indexed duelId, address indexed winner, uint256 seed, uint8 gameType, uint256 prize, uint256 fee)
+        - event: DuelResolved(indexed uint256,indexed address,uint256,uint8,uint256,uint256)
           handler: handleDuelResolved
-        - event: DuelCancelled(uint256 indexed duelId)
+        - event: DuelCancelled(indexed uint256)
           handler: handleDuelCancelled
       file: ./src/mapping.ts
