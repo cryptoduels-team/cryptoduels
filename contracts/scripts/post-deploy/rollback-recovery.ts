@@ -32,16 +32,13 @@ import {
   http,
   isAddress,
   parseAbi,
-  toHex,
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { ronin } from '../lib/ronin.js';
 
-// --- ERC-1967 implementation slot ---
-const IMPLEMENTATION_SLOT = toHex(
-  0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc,
-  { size: 32 },
-);
+// --- ERC-1967 implementation slot (canonical, no numeric literal) ---
+const IMPLEMENTATION_SLOT: `0x${string}` =
+  '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
 
 function parsePrivateKey(raw: string): `0x${string}` {
   if (!/^0x[0-9a-fA-F]{64}$/.test(raw)) {
@@ -126,9 +123,18 @@ async function main(): Promise<void> {
   // Try to find the expected address from the artifact's metadata (hardhat-deploy)
   // The artifact's address field should be the implementation address for UUPS.
   const art = artifact as Record<string, string>;
-  const expectedAddress = art.address
-    ? (art.address.toLowerCase() as `0x${string}`)
-    : undefined;
+
+  if (!art.contractName || !art.contractName.includes('Vault')) {
+    console.error('ERROR: artifact does not contain "Vault" in contractName.');
+    process.exit(1);
+  }
+
+  const rawAddress = art.address;
+  if (!rawAddress || !isAddress(rawAddress)) {
+    console.error('ERROR: artifact address is missing or invalid.');
+    process.exit(1);
+  }
+  const expectedAddress = rawAddress.toLowerCase() as `0x${string}`;
 
   if (!expectedAddress) {
     console.warn('WARNING: No "address" field in artifact. Cannot determine expected implementation.');
@@ -150,7 +156,9 @@ async function main(): Promise<void> {
   console.error('✗ Implementation MISMATCH — recovery needed!');
   console.error(`  Current (proxy slot): ${currentImpl}`);
   console.error(`  Expected (artifact):  ${expectedAddress}`);
-  console.error('  Possible cause: upgrade tx reverted after admin set the new implementation\n');
+  console.error(
+    '  Likely cause: upgrade tx reverted (slot not changed), stale/wrong artifact, or partial execution.\n',
+  );
 
   if (dryRun) {
     console.log('[DRY RUN] — would prepare upgrade replay to', expectedAddress);
@@ -168,6 +176,56 @@ async function main(): Promise<void> {
   const abi = parseAbi([
     'function upgradeToAndCall(address newImplementation, bytes data)',
   ]);
+
+  // --- Preflight guards before confirmation ---
+
+  // (a) Bytecode guard: artifact address must have deployed code
+  const code = await publicClient.getCode({ address: expectedAddress });
+  if (!code || code === '0x') {
+    console.error(
+      'ERROR: artifact address has no deployed bytecode — refusing to upgrade.',
+    );
+    process.exit(1);
+  }
+
+  // (b) Role guard: account must hold DEFAULT_ADMIN_ROLE
+  const DEFAULT_ADMIN_ROLE = '0x' + '0'.repeat(64) as `0x${string}`;
+  const roleAbi = parseAbi([
+    'function hasRole(bytes32 role, address account) view returns (bool)',
+  ]);
+  const hasRole = await publicClient.readContract({
+    address: vaultAddress,
+    abi: roleAbi,
+    functionName: 'hasRole',
+    args: [DEFAULT_ADMIN_ROLE, account.address],
+  });
+  if (!hasRole) {
+    console.error(
+      'ERROR: deployer does not have DEFAULT_ADMIN_ROLE on the vault.',
+    );
+    process.exit(1);
+  }
+
+  // (c) Simulation guard: simulate the upgrade before sending
+  const upgradeAbi = parseAbi([
+    'function upgradeToAndCall(address newImplementation, bytes data)',
+  ]);
+  try {
+    await publicClient.simulateContract({
+      address: vaultAddress,
+      abi: upgradeAbi,
+      functionName: 'upgradeToAndCall',
+      args: [expectedAddress, '0x' as `0x${string}`],
+      account,
+    });
+  } catch (simErr) {
+    const reason =
+      simErr instanceof Error ? simErr.message : String(simErr);
+    console.error(
+      `ERROR: upgradeToAndCall simulation would revert — ${reason}`,
+    );
+    process.exit(1);
+  }
 
   console.log(`Target implementation: ${expectedAddress}`);
   console.log('Would call: vault.upgradeToAndCall(' + expectedAddress + ', "0x")');
