@@ -3,6 +3,11 @@
 @import "./tokens/base.css";
 @import "./tokens/theme.css";
 
+/* View Transitions API — enables navigation transitions on links with
+   transitionTypes (Next.js 16.3+). When not supported by the browser,
+   this is a harmless no-op. See: https://developer.mozilla.org/en-US/docs/Web/CSS/@view-transition */
+@view-transition { navigation: auto; }
+
 /* ─── CSS Performance — MDN modern features ─── */
 
 /* Deferred rendering for off-screen content — MDN content-visibility */
@@ -258,6 +263,20 @@ h1, h2, h3, h4, h5, h6 {
 }
 p, li, blockquote {
   text-wrap: pretty;
+}
+
+/* Screen-reader-only utility — visible on focus via :focus-visible override in layout.tsx */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border-width: 0;
 }
 
 /* biome-ignore lint/style/noDescendingSpecificity: universal reset for Tailwind border defaults */

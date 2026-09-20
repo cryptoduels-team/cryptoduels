@@ -44,3 +44,8 @@ updates:
       # See commit 44d9b80 / PR #154. Remove this entry when jsdom catches up.
       - dependency-name: "undici"
         update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "daily"

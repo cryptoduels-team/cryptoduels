@@ -65,6 +65,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       suppressHydrationWarning
     >
       <body className="min-h-[100dvh] bg-background text-foreground antialiased">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-2 focus:left-2 rounded bg-accent px-4 py-2 text-sm font-semibold text-background transition-colors hover:bg-accent-hover"
+        >
+          Saltar al contenido
+        </a>
         <WebVitals />
         {/*
           F1 — Static speculation rules: prefetch all same-origin links on hover
@@ -130,7 +136,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <MotionFeaturesProvider>
             <QueryProvider>
               <WalletShell>
-                <WsShell>{children}</WsShell>
+                <WsShell>
+                  <main id="main-content" className="min-h-0">
+                    {children}
+                  </main>
+                </WsShell>
               </WalletShell>
             </QueryProvider>
             <CommandPalette />

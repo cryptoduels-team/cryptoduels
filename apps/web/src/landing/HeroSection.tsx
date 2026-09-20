@@ -1,4 +1,9 @@
-import { LightningIcon, LockIcon, ShieldCheckIcon } from '@phosphor-icons/react/dist/ssr';
+import {
+  ArrowSquareOutIcon,
+  LightningIcon,
+  LockIcon,
+  ShieldCheckIcon,
+} from '@phosphor-icons/react/dist/ssr';
 import Link from 'next/link';
 import { ScrollToButton } from '@/landing/ScrollToButton';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
@@ -26,7 +31,20 @@ export function HeroSection() {
         <div className="grid grid-cols-1 gap-16 md:grid-cols-[55fr_45fr] md:items-center">
           {/* Left column */}
           <div className="flex flex-col gap-9">
-            <EyebrowBadge className="hero-eyebrow self-start">En vivo en Ronin</EyebrowBadge>
+            <Link
+              href="https://app.roninchain.com"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hero-eyebrow group flex cursor-pointer items-center gap-1 self-start rounded-md px-1.5 py-0.5 text-xs underline-offset-2 transition-colors hover:underline hover:underline-offset-2"
+            >
+              <EyebrowBadge className="!m-0">En vivo en Ronin</EyebrowBadge>
+              <ArrowSquareOutIcon
+                size={10}
+                weight="thin"
+                className="opacity-0 transition-opacity group-hover:opacity-70"
+                aria-hidden="true"
+              />
+            </Link>
 
             <div className="hero-headline flex flex-col gap-0.5">
               <h1
@@ -49,6 +67,7 @@ export function HeroSection() {
             <div className="hero-ctas flex flex-wrap items-center gap-4">
               <Link
                 href="/lobby"
+                transitionTypes={['slide-in']}
                 className="press-feedback group inline-flex h-14 items-center gap-3 rounded-full bg-accent px-7 font-display text-lg font-semibold text-background transition-colors duration-200 hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                 style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
               >

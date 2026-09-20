@@ -7,3 +7,7 @@ command = "npx turbo build --filter=web"
 
 [build.environment]
 NODE_VERSION = "22"
+
+# Vercel Skew Protection — prevents stale builds from being served after a deploy.
+# Mirrors vercel.json `skewProtection` top-level boolean.
+skewProtection = true
