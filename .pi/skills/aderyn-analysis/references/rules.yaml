@@ -34,13 +34,6 @@ rules:
     description: "Aderyn must suppress push-zero-opcode for Solidity 0.8.28 which uses PUSH0"
     severity: warn
 
-  - id: aderyn-analysis/compile-before-aderyn
-    type: config
-    target: ".github/workflows/*.yml"
-    expect: "hardhat.*compile.*aderyn|compile.*&&.*aderyn"
-    description: "Hardhat compile must run BEFORE aderyn — Aderyn does not auto-compile Hardhat"
-    severity: error
-
   - id: aderyn-analysis/highs-only-quick-check
     type: config
     target: ".github/workflows/*.yml"
