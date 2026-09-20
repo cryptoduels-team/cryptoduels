@@ -30,10 +30,11 @@ concurrency:
 permissions:
   contents: read
 
+# Self-hosted runner required (GitHub free tier — no hosted minutes). Register via WSL2/Ubuntu: https://docs.github.com/en/actions/hosting-your-own-runners
 jobs:
   slither:
     name: Slither (0.11.6)
-    runs-on: ubuntu-latest
+    runs-on: self-hosted
     timeout-minutes: 15
 
     steps:
@@ -65,6 +66,7 @@ jobs:
       - name: Install Slither
         # Pip install instead of the docker slither-action: the action's own
         # npm-based compile chokes on pnpm workspace: dependencies.
+        # NOTE: pip + slither-analyzer requires Linux (WSL2 OK on Windows). Self-hosted runner must be Linux.
         run: pip install slither-analyzer==0.11.6
 
       - name: Run Slither HIGH-severity gate

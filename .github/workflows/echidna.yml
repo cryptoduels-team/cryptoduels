@@ -23,10 +23,12 @@ concurrency:
 permissions:
   contents: read
 
+# Self-hosted runner required (GitHub free tier — no hosted minutes). Register via WSL2/Ubuntu: https://docs.github.com/en/actions/hosting-your-own-runners
 jobs:
   echidna-properties:
     name: Echidna v2.3.3 (Vault Properties)
-    runs-on: ubuntu-latest
+    # NOTE: echidna binary is Linux-only. Self-hosted runner must be Linux (WSL2 OK).
+    runs-on: self-hosted
     timeout-minutes: 20
 
     steps:
