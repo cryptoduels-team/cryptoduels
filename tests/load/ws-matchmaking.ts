@@ -18,6 +18,8 @@
 import { check } from 'k6';
 import ws from 'k6/ws';
 
+declare const __ENV: Record<string, string>;
+
 const wsUrl = __ENV.WS_URL ?? 'ws://localhost:3000/ws';
 
 export const options = {
@@ -44,7 +46,7 @@ export const options = {
  *   { type: 'queue:join', v: 1, payload: { tier: 1 } }
  *   tier: 1-6, gameType: 0-4 (optional)
  */
-function sendJoinMessage(socket: any): void {
+function sendJoinMessage(socket: { send(msg: string): void }): void {
   const message = JSON.stringify({
     type: 'queue:join',
     v: 1,
@@ -58,6 +60,8 @@ function sendJoinMessage(socket: any): void {
 }
 
 export function matchmaking(): void {
+  let gotResponse = false;
+
   const response = ws.connect(wsUrl, null, function (socket) {
     socket.on('open', function () {
       sendJoinMessage(socket);
@@ -67,6 +71,7 @@ export function matchmaking(): void {
       // We expect queue:position_update or queue:heartbeat at minimum.
       // The message may also be an auth:challenge if auth is required —
       // this is acceptable; the connection itself succeeded.
+      gotResponse = typeof message === 'string' && message.length > 0;
       check(message, {
         'received a server message': (msg) => typeof msg === 'string' && msg.length > 0,
       });
@@ -83,5 +88,9 @@ export function matchmaking(): void {
 
   check(response, {
     'connection established': (r) => r && r.connection !== undefined,
+  });
+
+  check(null, {
+    'matchmaking server responded to queue:join': () => gotResponse,
   });
 }

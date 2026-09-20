@@ -25,7 +25,7 @@
 
 import 'dotenv/config';
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+
 import {
   createPublicClient,
   createWalletClient,
@@ -125,8 +125,9 @@ async function main(): Promise<void> {
 
   // Try to find the expected address from the artifact's metadata (hardhat-deploy)
   // The artifact's address field should be the implementation address for UUPS.
-  const expectedAddress = (artifact as Record<string, string>).address
-    ? (artifact as Record<string, string>).address.toLowerCase() as `0x${string}`
+  const art = artifact as Record<string, string>;
+  const expectedAddress = art.address
+    ? (art.address.toLowerCase() as `0x${string}`)
     : undefined;
 
   if (!expectedAddress) {
@@ -156,50 +157,50 @@ async function main(): Promise<void> {
     process.exit(0);
   }
 
+  // --- Non-interactive guard ---
+  if (!process.stdin.isTTY) {
+    console.error('ERROR: non-interactive terminal: confirmation unavailable');
+    process.exit(1);
+  }
+
   // --- Confirm and replay ---
-  console.log('— Preparing upgrade replay —');
 
   const abi = parseAbi([
-    'function upgradeTo(address newImplementation)',
+    'function upgradeToAndCall(address newImplementation, bytes data)',
   ]);
 
   console.log(`Target implementation: ${expectedAddress}`);
-  console.log('Would call: vault.upgradeTo(' + expectedAddress + ')');
+  console.log('Would call: vault.upgradeToAndCall(' + expectedAddress + ', "0x")');
   console.log('\n⚠️  This will send a transaction to ROLLBACK the upgrade.');
   console.log('   This is a LIVE operation. Confirm below:');
 
-  const { readFileSync: _rf } = await import('node:fs');
-  // Use readline via process.stdin for confirmation
-  const stdin = process.stdin;
-
   console.log('\nType "YES RECOVERY" to proceed:');
 
-  // Simple synchronous confirmation using readline
   const confirm = await new Promise<string>((resolve) => {
-    stdin.once('data', (data) => {
+    process.stdin.once('data', (data) => {
       resolve(data.toString().trim());
     });
   });
 
   if (confirm !== 'YES RECOVERY') {
     console.log('Aborted.');
-    stdin.destroy();
+    process.stdin.destroy();
     process.exit(0);
   }
 
-  console.log('\nSending upgradeTo(...) transaction...');
+  console.log('\nSending upgradeToAndCall(...) transaction...');
   const hash = await walletClient.writeContract({
     address: vaultAddress,
     abi,
-    functionName: 'upgradeTo',
-    args: [expectedAddress],
+    functionName: 'upgradeToAndCall',
+    args: [expectedAddress, '0x'],
   });
 
   console.log(`Tx sent: ${hash}`);
 
   const receipt = await publicClient.waitForTransactionReceipt({ hash });
   if (receipt.status !== 'success') {
-    console.error('✗ FAILED — upgradeTo() tx reverted.');
+    console.error('✗ FAILED — upgradeToAndCall() tx reverted.');
     process.exit(1);
   }
 
@@ -222,7 +223,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  stdin.destroy();
+  process.stdin.destroy();
 }
 
 main().catch((err) => {

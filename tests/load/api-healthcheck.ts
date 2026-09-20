@@ -14,6 +14,8 @@
 import { check } from 'k6';
 import http from 'k6/http';
 
+declare const __ENV: Record<string, string>;
+
 const baseUrl = __ENV.BASE_URL ?? 'http://localhost:3000';
 
 export const options = {

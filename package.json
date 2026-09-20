@@ -32,6 +32,7 @@
     "test:bdd": "node scripts/run-bdd.mjs",
     "test:bdd:assertions": "node scripts/check-bdd-assertions.mjs",
     "expect": "node scripts/run-expect.mjs",
+    "check:bundle": "pnpm --filter web exec node scripts/check-bundle-size.mjs",
     "check:file-size": "node scripts/check-file-size.mjs",
     "check:env-sync": "node scripts/check-env-sync.mjs",
     "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts",

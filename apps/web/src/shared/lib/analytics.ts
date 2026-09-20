@@ -1,3 +1,9 @@
+/**
+ * Analytics events use snake_case (GA4/Vercel Analytics convention),
+ * distinct from domain events (PascalCase) and WS message types (colon-case);
+ * deposit_confirmed/withdraw_confirmed track client-side tx confirmations.
+ */
+
 import { track as vaTrack } from '@vercel/analytics';
 
 const VALID_EVENTS = [

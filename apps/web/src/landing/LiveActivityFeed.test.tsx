@@ -159,6 +159,48 @@ describe('LiveActivityFeed', () => {
     expect(screen.queryByText(/Aún no hay duelos resueltos en vivo/)).not.toBeInTheDocument();
   });
 
+  // --- Test (d): malformed logs do not crash the feed ---
+
+  it('survives a malformed log (missing args)', () => {
+    render(<LiveActivityFeed />);
+
+    // Fire a valid log first.
+    fireEvent([makeDuelResolvedLog(1n, WINNER_1)]);
+    expect(screen.getByText(/Duel #1 resuelto/)).toBeInTheDocument();
+
+    // Fire a malformed log (no args field).
+    const malformedLog = {
+      blockNumber: 101n,
+      transactionHash: '0xtx999',
+      logIndex: 0,
+    };
+
+    // Should not throw.
+    fireEvent([malformedLog]);
+
+    // Previous valid entry still renders.
+    expect(screen.getByText(/Duel #1 resuelto/)).toBeInTheDocument();
+  });
+
+  it('survives a malformed log (non-address winner)', () => {
+    render(<LiveActivityFeed />);
+
+    // Fire a valid log first.
+    fireEvent([makeDuelResolvedLog(2n, WINNER_2)]);
+    expect(screen.getByText(/Duel #2 resuelto/)).toBeInTheDocument();
+
+    // Fire a log with a non-address winner.
+    const badLog = makeDuelResolvedLog(99n, 'not-an-address' as `0x${string}`);
+
+    // Should not throw.
+    fireEvent([badLog]);
+
+    // Previous valid entry still renders (bad one skipped).
+    expect(screen.getByText(/Duel #2 resuelto/)).toBeInTheDocument();
+    // The bad log should NOT have been added.
+    expect(screen.queryByText(/Duel #99 resuelto/)).not.toBeInTheDocument();
+  });
+
   afterEach(() => {
     cleanup();
   });

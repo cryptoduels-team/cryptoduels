@@ -125,6 +125,7 @@ export function FloatingNav({
           <Link
             href="/lobby"
             className="rounded-full px-3 py-1.5 font-display text-[14px] font-medium text-text-secondary hover:text-foreground transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+            transitionTypes={['slide-in']}
           >
             Explorar duelos
           </Link>

@@ -18,12 +18,4 @@ useDefault = true
 # regex = '''[A-Z0-9]{20}'''
 # tags = ["example"]
 
-[allowlist]
-description = "Global allowlist"
-# Paths to ignore (e.g. test fixtures, generated files).
-# paths = [
-#   '''test/fixtures/''',
-#   '''__snapshots__''',
-# ]
-# Regexes that should not trigger the rule.
-# regexes = []
+# No allowlist yet — add path/regex exclusions here only for verified false positives.

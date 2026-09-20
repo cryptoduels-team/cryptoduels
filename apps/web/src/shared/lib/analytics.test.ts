@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { track: mockTrack } = vi.hoisted(() => ({ track: vi.fn() }));
 
@@ -8,8 +8,21 @@ vi.mock('@vercel/analytics', () => {
 
 import { trackEvent } from './analytics';
 
+const originalWindow = global.window;
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.resetModules();
+  // Restore jsdom's window
+  if (originalWindow && typeof global.window === 'undefined') {
+    (global as { window: typeof originalWindow }).window = originalWindow;
+  }
+});
+
+afterEach(() => {
+  if (originalWindow && typeof global.window === 'undefined') {
+    (global as { window: typeof originalWindow }).window = originalWindow;
+  }
 });
 
 describe('trackEvent', () => {
@@ -30,6 +43,17 @@ describe('trackEvent', () => {
 
   it('ignores unknown event names', () => {
     trackEvent('unknown_event_name' as never);
+
+    expect(mockTrack).not.toHaveBeenCalled();
+  });
+
+  it('does not call va.track when window is undefined (SSR)', async () => {
+    delete (global as { window?: unknown }).window;
+
+    vi.resetModules();
+    const { trackEvent: trackEventSSR } = await import('./analytics');
+
+    trackEventSSR('deposit_confirmed');
 
     expect(mockTrack).not.toHaveBeenCalled();
   });
