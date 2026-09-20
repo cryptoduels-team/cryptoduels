@@ -1,15 +1,14 @@
 ---
-description: Review PR enterprise agnostico — rondas R0+R1..RN hasta CLEARED, native facade (CLI asigna 0/1/4 lenses por riesgo), judgment-day para paths críticos.
+description: Review PR enterprise agnostico — rondas R0+R1..RN hasta CLEARED con el toolkit de 6 subagentes read-only, judgment-day para paths criticos. Review independiente y propia del repo; el flujo nativo de gentle-shell se ejecuta aparte.
 ---
 
 Run the enterprise-review (agnostic) pipeline on: $ARGUMENTS
 
 Read the skill at .pi/skills/enterprise-review/SKILL.md and follow it exactly.
 The skill is the single source of truth — apply every round and gate as written.
-MODERATE y SUBSTANTIAL usan native facade gentle-ai: el CLI asigna 0/1/4 lenses
-según el riesgo del diff. Los lenses asignados se ejecutan con binding nativo a
-través de las tools gentle_review / gentle_review_capture de Pi: el relay de
-gentle-pi es el único dueño del binding — nunca lo reconstruyas ni lo edites a mano.
-TRIVIAL usa code-review inline (4 dim D1-D4). Paths críticos → judgment-day.
-Los 4R sub-agents se despliegan SOLO vía el binding del lifecycle nativo,
-NUNCA como subagentes sueltos sin binding desde el orquestador.
+MODERATE y SUBSTANTIAL usan el toolkit v3.0 de 6 subagentes read-only en rondas
+adaptativas; el orquestador sintetiza con dedupe por root cause.
+TRIVIAL usa code-review inline (4 dim D1-D4). Paths criticos → judgment-day.
+Esta review es un flujo independiente del repo: NO invoca, inicia ni gestiona la
+review nativa de gentle-shell (gentle_review / lifecycle). Esa se ejecuta por
+separado, como paso propio, cuando el director la pida.
