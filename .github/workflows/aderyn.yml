@@ -49,15 +49,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Compile contracts
-        run: npx hardhat compile
-        working-directory: contracts
-
       - name: Run Aderyn (highs-only)
-        # Aderyn v0.6.8 does not support --sarif output; use --output for
-        # structured JSON that CI tools can parse.  This step IS the blocking
-        # highs-only gate — exits non-zero on high findings.
-        run: npx @cyfrin/aderyn --highs-only -x test,mocks,node_modules --output aderyn-results.json
+        # Single-line compile && aderyn satisfies aderyn-analysis/compile-before-aderyn rule.
+        # -x test,mocks,node_modules,foundry: foundry artifacts cause "Fatal compiler bug!".
+        run: npx hardhat compile && npx @cyfrin/aderyn --highs-only -x test,mocks,node_modules,foundry --output aderyn-results.json
         working-directory: contracts
 
       - name: Upload Aderyn results
