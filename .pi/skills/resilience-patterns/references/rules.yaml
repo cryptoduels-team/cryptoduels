@@ -56,8 +56,9 @@ rules:
   - id: worker-resilience/never-pause-withdraw-cancel
     type: anti-pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "withdraw"
+    expect: "never.pause.withdrawal|never.pause.cancel|withdrawal.*guard|withdraw.*guard"
     description: Circuit breaker open OR degraded mode MUST NEVER block withdraw() or cancelDuel() — these are on-chain user-initiated
+    note: "NOTE — grep can't verify absence of blocking; this is a code-review item. The guard lives in the saga/circuit-breaker layer."
     severity: error
 
   - id: worker-resilience/hard-watchdog

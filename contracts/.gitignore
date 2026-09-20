@@ -1,0 +1,17 @@
+
+# Foundry fuzz/invariant corpus: generated artifacts, keep only the placeholder
+foundry/corpus/*
+!foundry/corpus/.gitkeep
+
+# hardhat-deploy / rocketh deployment artifacts — must be committed for upgrades
+# and Sourcify re-verification. See: deploy-ronin skill.
+!deployments
+
+# TypeScript compilation artifacts — never commit builds
+*.js
+*.js.map
+*.d.ts
+*.d.ts.map
+
+# Slither SARIF output (generated)
+slither.sarif

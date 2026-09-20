@@ -2,6 +2,7 @@ packages:
   - "apps/*"
   - "packages/*"
   - "contracts"
+  - "subgraph"
 
 # pnpm >= 12 writes a leading self-lock YAML document at the top of
 # pnpm-lock.yaml (lockfileVersion, importer .packageManagerDependencies, and the

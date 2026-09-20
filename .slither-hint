@@ -1,0 +1,6 @@
+# Slither hints and suppression audit trail.
+#
+# --warn-unused-ignores (0.11.6+): audit this file periodically to remove
+# stale slither-disable comments from the contract sources.
+# codex detector was removed in slither 0.11.5 (PR #2853) — do not reference
+# slither-disable in new configs.

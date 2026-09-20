@@ -71,7 +71,6 @@ describe('config', () => {
         'chainId',
         'drainingSeconds',
         'maxQueueWaitMs',
-        'sagaTimeoutMs',
         'vrfTimeoutMs',
         'vrfCheckIntervalMs',
         'reaperIntervalMs',

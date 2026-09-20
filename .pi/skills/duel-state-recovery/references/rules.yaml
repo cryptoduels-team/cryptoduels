@@ -110,7 +110,7 @@ rules:
 
   - id: duel_state_recovery/siwe-require-canonical
     type: pattern
-    target: "apps/worker/src/**/*.ts"
-    expect: "requireCanonical"
-    description: "SIWE message verification during recovery MUST use requireCanonical: true (viem 2.55.1+) to reject signatures from orphaned blocks"
+    target: "apps/worker/src/auth/siwe.ts"
+    expect: "fields\\.chainId === this\\.cfg\\.chainId"
+    description: "SIWE message verification MUST validate chainId against the configured chainId — reject signatures from wrong chains (chainValid gate). viem has no requireCanonical; this is the real protection."
     severity: error

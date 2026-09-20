@@ -12,10 +12,11 @@ rules:
 
   - id: deploy-ronin/sourcify-trailing-slash
     type: config
-    target: "contracts/**/hardhat.config.*"
-    expect: "sourcify.*server(\\/?)"
-    description: "Sourcify on Ronin endpoint — v2 (rocketh-verify) uses no trailing slash (server). v1 API eliminated in Sourcify 4.0.0."
+    target: "contracts/scripts/post-deploy/verify-programmatic.ts"
+    expect: 'sourcify\.roninchain\.com/server'
+    description: "Sourcify on Ronin endpoint — no trailing slash (v2 API). Trailing slash was eliminated in Sourcify 4.0.0. URL lives in verify-programmatic.ts line 42."
     severity: warn
+
 
   - id: deploy-ronin/fee-addresses-immutable
     type: config
@@ -47,9 +48,9 @@ rules:
 
   - id: deploy-ronin/ownership-transfer
     type: pattern
-    target: "contracts/scripts/post-deploy/*.ts"
-    expect: "transferOwnership"
-    description: "Mainnet deploy must include ownership transfer to multisig"
+    target: "contracts/scripts/post-deploy/transfer-ownership.ts"
+    expect: "grantRole|revokeRole|DEFAULT_ADMIN_ROLE"
+    description: "Mainnet deploy must transfer ownership to multisig via AccessControl grantRole(revokeRole(DEFAULT_ADMIN_ROLE)) — not transferOwnership"
     severity: error
 
   - id: deploy-ronin/deployments-committed
@@ -113,17 +114,18 @@ rules:
   # === G7: Patterns (Nuevos 2026-08) ===
 
   - id: deploy-ronin/hardhat-grep-exclude-ci
-    type: pattern
+    type: note
     target: "**/.github/workflows/*.yml"
     expect: "grep-exclude|grepExclude|--grep-exclude"
     description: "CI workflows should use --grep-exclude to skip slow/flaky tests before --snapshot-check"
+    note: "NOTE — grep-exclude is not used in CI (no --grep-exclude pattern found in workflows). CI uses other filtering mechanisms. Rule documented for future reference."
     severity: info
 
   - id: deploy-ronin/hardhat-verify-programmatic
     type: pattern
-    target: "contracts/scripts/**/*.ts"
-    expect: "verifyContract|@nomicfoundation/hardhat-verify"
-    description: "Use verifyContract() programmatic API from hardhat-verify 3.0.22+ for build-profile-aware verification"
+    target: "contracts/scripts/post-deploy/verify-programmatic.ts"
+    expect: 'sourcify\.roninchain\.com/server'
+    description: "Contract verification uses Sourcify v2 REST API directly (no hardhat-verify dependency) for build-profile-aware verification"
     severity: info
 
   - id: deploy-ronin/fork-run-no-reset

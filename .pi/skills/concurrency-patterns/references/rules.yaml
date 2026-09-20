@@ -63,14 +63,14 @@ rules:
   - id: concurrency-patterns/operator-nonce-serialize
     type: pattern
     target: "apps/worker/src/operator/nonce-queue.ts"
-    expect: "opQueue"
+    expect: "NonceQueue"
     description: Operator nonce queue MUST use a serialized promise chain per operator address to prevent nonce collisions
     severity: error
 
   - id: concurrency-patterns/vrf-double-check
     type: pattern
-    target: "apps/worker/src/**/*.ts"
-    expect: "awaiting_vrf"
+    target: "apps/worker/src/events/vrf-double-check.ts"
+    expect: "VRF_PENDING_PREFIX|vrf:pending:"
     description: "VRF callback handler MUST re-fetch duel status inside the player mutex — never trust fast-path skip alone"
     severity: error
 
@@ -83,8 +83,8 @@ rules:
 
   - id: concurrency-patterns/in-flight-dedupe
     type: pattern
-    target: "apps/worker/src/**/*.ts"
-    expect: "inFlight"
+    target: "apps/worker/src/concurrency/in-flight-dedupe.ts"
+    expect: "InFlightDedupe"
     description: Duplicate WS messages MUST be deduplicated via in-flight Set before entering serializer queue
     severity: warn
 

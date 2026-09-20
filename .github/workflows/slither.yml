@@ -1,0 +1,80 @@
+# Slither static analysis CI gate for CryptoDuels Solidity contracts.
+#
+# WHY this workflow exists:
+#   Security NOT_IMPL item 13 — Slither pre-commit gate. Primary static analysis
+#   engine for the contract stack (reentrancy, taint, proxy upgradeability).
+#   Runs with --exclude-dependencies to filter OpenZeppelin false positives,
+#   exports SARIF for GitHub Code Scanning, and blocks merges on HIGH
+#   severity findings.
+#
+# Trigger: pull_request and push to main, only when contracts/ change.
+
+name: Slither
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'contracts/**'
+      - '.github/workflows/slither.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'contracts/**'
+      - '.github/workflows/slither.yml'
+
+concurrency:
+  group: slither-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  slither:
+    name: Slither (0.11.6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@a15d269cd4658e1107c09f1fabf4cbd7bd1f308a # v4.4.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
+        with:
+          version: v1.8.3
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Slither
+        # Pip install instead of the docker slither-action: the action's own
+        # npm-based compile chokes on pnpm workspace: dependencies.
+        run: pip install slither-analyzer==0.11.6
+
+      - name: Run Slither HIGH-severity gate
+        # fail-high exits non-zero on any HIGH finding (merge blocker).
+        # SARIF/Code Scanning upload deferred: slither 0.11.6 --sarif is
+        # unstable (drops output with --fail-high; crashes on the second
+        # recompile in CI).
+        run: slither . --fail-high --exclude-dependencies
+        working-directory: contracts
+
+      - name: Run Slither upgradeability check
+        run: slither-check-upgradeability . CryptoDuelsVault
+        working-directory: contracts

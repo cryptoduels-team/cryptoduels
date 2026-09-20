@@ -12,8 +12,8 @@ rules:
 
   - id: matchmaking-engine/player-lock-setnx
     type: pattern
-    target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "playerMutex"
+    target: "apps/worker/src/ws/commands/join-queue.ts"
+    expect: "playerMutex|mutex\\.acquire"
     description: Every queue join MUST use PlayerMutex.acquire() (Redis SET NX PX) before writing to prevent double-join
     severity: error
 

@@ -123,11 +123,10 @@ export function createClients(cfg: Config): Clients {
   });
 
   // WebSocket client for real-time event subscription
+  // viem's webSocket transport does not support custom headers.
+  // Industry standard for WebSocket RPC auth: query param (Alchemy/QuickNode/Infura).
   let wsPublicClient: PublicClient | null = null;
   if (cfg.roninWsUrl?.startsWith('wss://')) {
-    // viem webSocket transport doesn't support custom headers directly.
-    // For Ronin mainnet, embed the API key as a query param; on Saigon testnet
-    // no auth is required.
     let wsUrl = cfg.roninWsUrl;
     if (cfg.roninWsApiKey) {
       const separator = wsUrl.includes('?') ? '&' : '?';

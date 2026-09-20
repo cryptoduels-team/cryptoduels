@@ -29,7 +29,6 @@ const mockConfig: Config = {
   allowedOrigins: { validateOrigin: () => true, fromEnv: () => ({ validateOrigin: () => true }) },
   drainingSeconds: 30,
   maxQueueWaitMs: 60_000,
-  sagaTimeoutMs: 120_000,
   redisUrl: '',
   botEnabled: false,
   botPrivateKey: '' as const,

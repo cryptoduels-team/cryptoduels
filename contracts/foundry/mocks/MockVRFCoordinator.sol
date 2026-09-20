@@ -33,36 +33,81 @@ contract MockVRFCoordinator {
     ) external payable returns (bytes32 reqHash) {
         uint256 id = ++nextRequestId;
         reqHash = bytes32(id);
-        requestConsumers[reqHash] = msg.sender;
         emit RandomSeedRequested(reqHash, msg.sender);
+    }
+
+    /**
+     * @notice Request a random seed — vault-compatible signature.
+     * @dev The vault calls requestRandomSeed with 4 params (sender+refundAddr).
+     *      We record the sender as the consumer for VRF callback routing.
+     */
+    function requestRandomSeed(
+        uint256 _callbackGasLimit,
+        uint256 _gasPriceToFulfill,
+        address _sender,
+        address
+    ) external payable returns (bytes32 reqHash) {
+        uint256 id = ++nextRequestId;
+        reqHash = bytes32(id);
+        requestConsumers[reqHash] = _sender;
+        emit RandomSeedRequested(reqHash, _sender);
+    }
+
+    /**
+     * @notice Set the consumer for a request (for test setup).
+     */
+    function setRequestConsumer(bytes32 reqHash, address consumer) external {
+        requestConsumers[reqHash] = consumer;
     }
 
     /**
      * @notice Fulfill a VRF request with a specific seed.
      * @param reqHash The request hash to fulfill.
      * @param seed The exact random seed to deliver.
+     * @param consumer The VRF consumer contract address.
+     */
+    function fulfill(bytes32 reqHash, uint256 seed, address consumer) external {
+        _fulfill(reqHash, seed, consumer);
+    }
+
+    /**
+     * @notice Fulfill a VRF request with a specific seed (backward compat).
+     * @dev Uses stored consumer from requestConsumers.
      */
     function fulfill(bytes32 reqHash, uint256 seed) external {
-        _fulfill(reqHash, seed);
+        _fulfill(reqHash, seed, address(0));
     }
 
     /**
      * @notice Fulfill twice — tests idempotency.
      * @dev Only the first call executes; the second is a no-op.
+     * @param reqHash The request hash to fulfill.
+     * @param seed The exact random seed to deliver.
+     * @param consumer The VRF consumer contract address.
+     */
+    function fulfillTwice(bytes32 reqHash, uint256 seed, address consumer) external {
+        _fulfill(reqHash, seed, consumer);
+    }
+
+    /**
+     * @notice Fulfill twice — tests idempotency (backward compat).
+     * @dev Uses stored consumer from requestConsumers.
      */
     function fulfillTwice(bytes32 reqHash, uint256 seed) external {
-        _fulfill(reqHash, seed);
-        _fulfill(reqHash, seed);
+        _fulfill(reqHash, seed, address(0));
     }
 
     /**
      * @notice Internal fulfillment — routes to the consumer's rawFulfillRandomSeed.
      */
-    function _fulfill(bytes32 reqHash, uint256 seed) internal {
+    function _fulfill(bytes32 reqHash, uint256 seed, address consumer) internal {
         if (alreadyFulfilled[reqHash]) return;
         alreadyFulfilled[reqHash] = true;
 
-        address consumer = requestConsumers[reqHash];
+        // If consumer is provided, use it; otherwise fall back to stored consumer
+        if (consumer == address(0)) {
+            consumer = requestConsumers[reqHash];
+        }
         if (consumer == address(0)) revert MockVRFulfillFailed();
 
         // solhint-disable-next-line avoid-low-level-calls

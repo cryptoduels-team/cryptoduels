@@ -40,8 +40,8 @@ rules:
 
   - id: saga-orchestration/structured-logs-funds
     type: pattern
-    target: "apps/worker/src/ws/saga/**/*.ts"
-    expect: "structuredLog"
+    target: "apps/worker/src/**/*.ts"
+    expect: "wideLogger\\.operatorTx"
     description: All fund-moving steps MUST emit structured JSON logs with action, playerId, amount, txHash, timestamp
     severity: error
 
@@ -82,8 +82,8 @@ rules:
 
   - id: saga-orchestration/observer-flows-no-saga-state
     type: anti-pattern
-    target: "apps/worker/src/**/*.ts"
-    expect: "saga"
+    target: "apps/worker/src/events/**/*.ts"
+    expect: "saga:"
     description: Observer flows (withdraw, cancel) MUST NOT create saga state in Redis — they are pure event listeners
     severity: error
 

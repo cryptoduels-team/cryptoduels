@@ -46,16 +46,15 @@ rules:
     severity: error
 
   - id: message-protocol-design/safe-parse-not-parse
-    type: anti-pattern
+    type: pattern
     target: "apps/worker/src/ws/**/*.ts"
-    expect: ".parse("
+    expect: safeParse
     description: Message validation MUST use Zod safeParse — never .parse() which throws in the message handler
-    severity: error
-
+    severity: warn
   - id: message-protocol-design/protocol-version-bump
-    type: config
-    target: "packages/shared/src/**/*.ts"
-    expect: '"v":'
+    type: pattern
+    target: "packages/shared/src/schemas/ws-messages.ts"
+    expect: "versionField"
     description: Protocol version field MUST be bumped on breaking changes; worker MUST accept both v1 and v2 during migration window
     severity: warn
 

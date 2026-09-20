@@ -12,7 +12,14 @@ remappings = [
 # Osaka is a valid EVM version in solc 0.8.28+ (following prague).
 # CI compiles daily (engram daily-review #1034 flagged this; osaka accepted).
 evm_version = "osaka"
+solc_version = "0.8.28"
 verbosity = 3
+# FFI cheat tests are excluded from the default profile so `forge test` stays
+# green without external-command access; run them via `forge test --profile ffi`.
+skip = ["foundry/cheats/FFITests.t.sol"]
+# Foundry 1.8.0+ isolate mode: each top-level call runs in a separate EVM/tx context.
+# Default since v1.8 — makes gas snapshots and CREATE addresses more predictable.
+isolate = true
 
 [invariant]
 runs      = 500
@@ -20,6 +27,15 @@ depth     = 100
 fail_on_revert = false
 shrink_run_limit = 5000
 show_metrics = true
+corpus_dir = "foundry/corpus"  # Coverage-guided invariant replay
 
 [fuzz]
 runs = 10000
+seed = "0x1"                   # Deterministic — Foundry 1.7+ uses random seed by default
+max_test_rejects = 65536
+
+# Profile with FFI enabled (only for specific FFI tests).
+# FFI executes external scripts — keep disabled globally for CI safety.
+[profile.ffi]
+ffi = true
+skip = []

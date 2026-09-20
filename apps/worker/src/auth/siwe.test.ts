@@ -654,6 +654,33 @@ describe('SiweVerifier', () => {
     });
   });
 
+  // ── 18. verifySiweMessage called with message + signature only ──────
+  //
+  // viem 2.56.3 does not accept an extra canonical-strictness flag — the
+  // property was silently dropped by the previous TypeScript cast.
+  // Canonical validation is handled by SiweVerifier: chainId match,
+  // domain allowlist, URI allowlist, expiration/notBefore, and nonce
+  // consume-once. This test confirms the call shape has NO extra options.
+
+  it('verifySiweMessage is called with only message and signature', async () => {
+    const cfg = createMockConfig();
+    verifier = new SiweVerifier(nonceManager, cfg);
+
+    await verifier.verify(VALID_MESSAGE, VALID_SIGNATURE, VALID_NONCE);
+
+    expect(mockVerifySiweMessage).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        message: VALID_MESSAGE,
+        signature: VALID_SIGNATURE,
+      }),
+    );
+    // Extract the actual options object and assert no extra keys
+    const callArgs = mockVerifySiweMessage.mock.calls[0] as [unknown, Record<string, unknown>];
+    const optsKeys = Object.keys(callArgs[1]);
+    expect(optsKeys).toEqual(['message', 'signature']);
+  });
+
   describe('zero-address gate (L175)', () => {
     /**
      * MK-S-6 — the `address.toLowerCase() !== ZERO_ADDRESS` clause must hold

@@ -83,7 +83,7 @@ rules:
   - id: foundry-fuzz-testing/evm-version
     type: config
     target: "contracts/foundry.toml"
-    expect: "evm_version.*cancun|evm_version.*prague"
+    expect: "evm_version.*osaka|evm_version.*cancun|evm_version.*prague"
     description: "EVM version must be explicitly set in foundry.toml"
     severity: warn
 
@@ -97,8 +97,8 @@ rules:
   - id: foundry-fuzz-testing/foundryup-pin
     type: pattern
     target: ".github/workflows/**/*.yml"
-    expect: 'foundryup.*--version.*foundry-v1\\.8\\.[01]|foundryup.*--version.*v1\\.8\\.[01]'
-    description: "CI must pin foundryup --version foundry-v1.8.1 for immutable release determinism (v1.8.0+)"
+    expect: v1.8.3
+    description: "CI must pin foundryup to the immutable release tag v1.8.3 (release tags are v1.8.3-style; 'foundry-v1.8.1' does not exist upstream)"
     severity: warn
 
   - id: foundry-fuzz-testing/assume-no-revert
@@ -180,7 +180,7 @@ rules:
 
   - id: foundry-fuzz-testing/foundry-version
     type: config
-    target: ".pi/skills/foundry-fuzz-testing/SKILL.md"
-    expect: 'foundry_version: "1\\.8\\.[01]"'
+    target: ".github/workflows/contracts-tests.yml"
+    expect: foundry-v1.8.1
     description: "Skill metadata must reference Foundry v1.8.0+ stable (not nightly)"
     severity: error

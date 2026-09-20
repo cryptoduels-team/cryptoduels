@@ -108,7 +108,7 @@ function createFencingTokenStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
 }
 
 function createSubmitDuelStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
-  const SAGA_TIMEOUT_MS = deps.config?.sagaTimeoutMs ?? 120_000;
+  const VRF_TIMEOUT_MS = deps.config?.vrfTimeoutMs ?? 300_000;
   return {
     name: 'submitCreateDuel',
     // Stryker disable next-line BooleanLiteral: canRollback is step metadata — createSagaEngine never reads it
@@ -120,7 +120,7 @@ function createSubmitDuelStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
             try: () =>
               withAbortTimeout(
                 deps.duelCreator.createDuel(ctx.player1, ctx.player2, ctx.gameType, ctx.tierId),
-                SAGA_TIMEOUT_MS,
+                VRF_TIMEOUT_MS,
               ),
             catch: (e) => e,
           }),
@@ -191,7 +191,9 @@ export interface SagaDeps {
   readonly receiptCheck?: (txHash: string) => Promise<{ status: 'success' | 'failure' } | null>;
   readonly onReceiptSuccess?: (txHash: string) => Promise<void>;
   readonly bus?: TypedEventBus | { emit(event: string, payload: Record<string, unknown>): void };
-  readonly config?: { sagaTimeoutMs?: number };
+  readonly config?: {
+    vrfTimeoutMs?: number;
+  };
   readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
   readonly onRequeuedTimeout?: (
     player: `0x${string}`,

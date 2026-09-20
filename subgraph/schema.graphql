@@ -1,0 +1,60 @@
+# CryptoDuels Vault subgraph schema
+# Entities indexed from CryptoDuelsVault.sol on Ronin
+
+type Duel @entity {
+  id: BigInt!
+  player1: Player!
+  player2: Player!
+  winner: Player
+  gameType: String!
+  tier: Int!
+  entryAmount: BigInt!
+  prizePool: BigInt!
+  prize: BigInt
+  fee: BigInt
+  seed: BigInt
+  status: DuelStatus!
+  blockNumber: BigInt!
+  blockTimestamp: BigInt!
+  txHash: Bytes!
+}
+
+type Player @entity {
+  id: Bytes!
+  totalDuels: Int!
+  wins: Int!
+  losses: Int!
+  draws: Int!
+  totalEntered: BigInt!
+  totalWon: BigInt!
+  totalFeesPaid: BigInt!
+  lastDuelAt: BigInt
+  deposits: [Deposit!]! @derivedFrom(field: "player")
+  withdrawals: [Withdrawal!]! @derivedFrom(field: "player")
+  duelsAsPlayer1: [Duel!]! @derivedFrom(field: "player1")
+  duelsAsPlayer2: [Duel!]! @derivedFrom(field: "player2")
+}
+
+type Deposit @entity {
+  id: Bytes!
+  player: Player!
+  amount: BigInt!
+  blockNumber: BigInt!
+  blockTimestamp: BigInt!
+  txHash: Bytes!
+}
+
+type Withdrawal @entity {
+  id: Bytes!
+  player: Player!
+  amount: BigInt!
+  blockNumber: BigInt!
+  blockTimestamp: BigInt!
+  txHash: Bytes!
+}
+
+enum DuelStatus {
+  ACTIVE
+  RESOLVED
+  CANCELLED
+}

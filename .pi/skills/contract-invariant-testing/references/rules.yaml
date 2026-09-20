@@ -12,56 +12,56 @@ rules:
 
   - id: contract-invariant-testing/invariant-accounting
     type: pattern
-    target: "contracts/test/invariant/**/*.sol"
+    target: "contracts/foundry/invariant/AccountingInvariant.t.sol"
     expect: "invariant_accountingBalance|invariant_accounting"
     description: "Foundry invariant test suite must include invariant_accountingBalance"
     severity: error
 
   - id: contract-invariant-testing/invariant-induel
     type: pattern
-    target: "contracts/test/invariant/**/*.sol"
+    target: "contracts/foundry/invariant/InDuelConsistency.t.sol"
     expect: "invariant_inDuelConsistency|inDuel.*consistency"
     description: "Invariant test suite must include inDuel consistency check"
     severity: error
 
   - id: contract-invariant-testing/invariant-fee
     type: pattern
-    target: "contracts/test/invariant/**/*.sol"
+    target: "contracts/foundry/invariant/FeeExactness.t.sol"
     expect: "invariant_feeExactness|fee.*exactness|expectedFees"
     description: "Invariant test suite must include fee exactness check"
     severity: error
 
   - id: contract-invariant-testing/invariant-vrf-idempotency
     type: pattern
-    target: "contracts/test/invariant/**/*.sol"
+    target: "contracts/foundry/invariant/VRFIdempotency.t.sol"
     expect: "invariant_vrfIdempotency|vrf.*idempotency|duplicateResolve"
     description: "Invariant test suite must include VRF idempotency check"
     severity: error
 
   - id: contract-invariant-testing/handler-pattern
     type: pattern
-    target: "contracts/test/invariant/**/*.sol"
-    expect: "targetContract.*handler|targetContract.*Handler"
+    target: "contracts/foundry/invariant/Handler.t.sol"
+    expect: "VaultHandler|Handler.*is Test"
     description: "Invariant tests must target the Handler contract, not the Vault directly"
     severity: error
 
   - id: contract-invariant-testing/ghost-variables
     type: pattern
-    target: "contracts/test/invariant/**/*.sol"
+    target: "contracts/foundry/invariant/**/*.sol"
     expect: "ghost_totalDeposited|ghost_expectedFees|ghost_activeDuels"
     description: "Handler must use ghost variables to track expected state for invariant assertions"
     severity: error
 
   - id: contract-invariant-testing/bound-over-assume
     type: anti-pattern
-    target: "contracts/test/invariant/**/*.sol"
+    target: "contracts/foundry/invariant/**/*.sol"
     expect: "vm\\.assume\\(.*amount"
     description: "Handlers must use bound() over vm.assume() for numeric ranges to avoid wasting fuzzer budget"
     severity: warn
 
   - id: contract-invariant-testing/multi-actor
     type: pattern
-    target: "contracts/test/invariant/**/*.sol"
+    target: "contracts/foundry/invariant/Handler.t.sol"
     expect: "actors\\[\\]|makeAddr.*player|startPrank"
     description: "Handler must use multiple actor addresses (at least 5) to catch multi-player bugs"
     severity: error
@@ -110,7 +110,7 @@ rules:
 
   - id: contract-invariant-testing/no-copystorage-unsafe
     type: anti-pattern
-    target: "contracts/test/invariant/**/*.sol"
+    target: "contracts/foundry/invariant/**/*.sol"
     expect: "copyStorage|setArbitraryStorage"
     description: "copyStorage and setArbitraryStorage are marked unsafe in Foundry 1.8.1+ — use explicit ghost variables instead"
     severity: warn
