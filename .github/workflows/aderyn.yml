@@ -49,5 +49,22 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Compile contracts
+        run: npx hardhat compile
+        working-directory: contracts
+
       - name: Run Aderyn (highs-only)
-        run: npx @cyfrin/aderyn --highs-only -x test,mocks,node_modules,foundry
+        # Aderyn v0.6.8 does not support --sarif output; use --output for
+        # structured JSON that CI tools can parse.  This step IS the blocking
+        # highs-only gate — exits non-zero on high findings.
+        run: npx @cyfrin/aderyn --highs-only -x test,mocks,node_modules --output aderyn-results.json
+        working-directory: contracts
+
+      - name: Upload Aderyn results
+        # Informational artifact — the JSON report is not a SARIF file.
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aderyn-results
+          path: contracts/aderyn-results.json
+        continue-on-error: true
+        if: always()

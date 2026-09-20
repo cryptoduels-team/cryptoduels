@@ -13,5 +13,12 @@ foundry/corpus/*
 *.d.ts
 *.d.ts.map
 
-# Slither SARIF output (generated)
+# Static analysis SARIF outputs (generated)
 slither.sarif
+slither-results.sarif
+aderyn-results.json
+
+# Echidna corpus and results (generated)
+foundry/echidna-corpus/*
+!foundry/echidna-corpus/.gitkeep
+foundry/echidna-results.txt

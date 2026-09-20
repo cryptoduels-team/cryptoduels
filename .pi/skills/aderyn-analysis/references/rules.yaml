@@ -48,11 +48,11 @@ rules:
     description: "Quick pre-commit checks should use --highs-only flag for speed"
     severity: warn
 
-  - id: aderyn-analysis/sarif-output
+  - id: aderyn-analysis/json-output
     type: config
     target: ".github/workflows/*.yml"
-    expect: "sarif|\\.sarif"
-    description: "Aderyn CI step should output SARIF for GitHub Code Scanning"
+    expect: "--output.*\\.json|aderyn-results\\.json"
+    description: "Aderyn emits JSON reports (SARIF unsupported in v0.6.x)"
     severity: warn
 
   - id: aderyn-analysis/centralization-risk

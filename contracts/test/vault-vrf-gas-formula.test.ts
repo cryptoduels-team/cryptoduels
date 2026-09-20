@@ -11,6 +11,7 @@ import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVau
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../generated/artifacts/MockVRFCoordinator.js';
 import { INITIALIZE_ABI } from './helpers/fixtures.js';
+import { DUEL_FIELD as D, DuelStatus } from './helpers/constants.js';
 
 // V2 ABI subset (declared inline; mirror of regenerated artifact post-modification).
 const V2_ABI = [
@@ -365,8 +366,7 @@ describe('Vault VRF Gas Formula (L2 OP Stack post-hardfork)', () => {
         value: parseUnits('0.02', 18),
       });
       const duel = await vault.read.duels([1n]);
-      const [, , , , , , , vrfRequestHash] = duel;
-      await vrfCoordinator.write.fulfillRandomSeed([proxyAddress, vrfRequestHash, 0n]);
+      await vrfCoordinator.write.fulfillRandomSeed([proxyAddress, duel[D.vrfRequestHash], 0n]);
 
       const after = await sumInternal(
         vault,
