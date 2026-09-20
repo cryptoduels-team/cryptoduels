@@ -1,0 +1,72 @@
+diff --git a/dist/command-helpers/data-sources.js b/dist/command-helpers/data-sources.js
+index 9c5ac85ad51d6e388dee093b509165b8956ecd4e..98cb6172493db38f16906fdf755f2b3af89e76aa 100644
+--- a/dist/command-helpers/data-sources.js
++++ b/dist/command-helpers/data-sources.js
+@@ -1,5 +1,5 @@
+ import immutable from 'immutable';
+-import yaml from 'js-yaml';
++import * as yaml from 'js-yaml';
+ import { loadManifest } from '../migrations/util/load-manifest.js';
+ // Loads manifest from file path and returns all:
+ // - data sources
+diff --git a/dist/commands/test.js b/dist/commands/test.js
+index 179ec3b0b6826e215a6aad3e90dcee4042b1ab2f..91a46e2e5139e00f919e5a913e5600b2b38b60b9 100644
+--- a/dist/commands/test.js
++++ b/dist/commands/test.js
+@@ -6,7 +6,7 @@ import path from 'node:path';
+ import { pipeline } from 'node:stream/promises';
+ import { fileURLToPath } from 'node:url';
+ import { filesystem, patching, print, system } from 'gluegun';
+-import yaml from 'js-yaml';
++import * as yaml from 'js-yaml';
+ import semver from 'semver';
+ import { Args, Command, Flags } from '@oclif/core';
+ import { GRAPH_CLI_SHARED_HEADERS } from '../constants.js';
+diff --git a/dist/compiler/index.js b/dist/compiler/index.js
+index 9ccba8cf8a7da0b935f08bac8ef0fd446ad217c3..e500e194837aed5868d83a75ae8867111bbce589 100644
+--- a/dist/compiler/index.js
++++ b/dist/compiler/index.js
+@@ -3,7 +3,7 @@ import path from 'node:path';
+ import fs from 'fs-extra';
+ import * as toolbox from 'gluegun';
+ import immutable from 'immutable';
+-import yaml from 'js-yaml';
++import * as yaml from 'js-yaml';
+ import { step, withSpinner } from '../command-helpers/spinner.js';
+ import debug from '../debug.js';
+ import { applyMigrations } from '../migrations.js';
+diff --git a/dist/migrations/util/load-manifest.js b/dist/migrations/util/load-manifest.js
+index 53354317599a9a0a368831c90fe7a79bf56f4517..ba4a6ae1f265e4ead2205234ad668a85d246ca08 100644
+--- a/dist/migrations/util/load-manifest.js
++++ b/dist/migrations/util/load-manifest.js
+@@ -1,6 +1,6 @@
+ import path from 'node:path';
+ import fs from 'fs-extra';
+-import yaml from 'js-yaml';
++import * as yaml from 'js-yaml';
+ export async function loadManifest(manifestFile) {
+     if (manifestFile.match(/.js$/)) {
+         return await import(path.resolve(manifestFile));
+diff --git a/dist/utils.js b/dist/utils.js
+index 79fd26c5bf7c053267fa84db63b75817cb09e416..ec50cb63d9a8589bc993d0b9d8cc9f6d92e6eaf3 100644
+--- a/dist/utils.js
++++ b/dist/utils.js
+@@ -1,4 +1,4 @@
+-import yaml from 'js-yaml';
++import * as yaml from 'js-yaml';
+ import debug from './debug.js';
+ const utilsDebug = debug('graph-cli:utils');
+ export const createIpfsClient = (await import('kubo-rpc-client')).create;
+diff --git a/dist/validation/manifest.js b/dist/validation/manifest.js
+index 215652c523a535a1c91a1425ff9cd40fb15a78d0..d7f8248a7e813121f324a1d8c0a6b519c304dfef 100644
+--- a/dist/validation/manifest.js
++++ b/dist/validation/manifest.js
+@@ -1,7 +1,7 @@
+ import fs from 'node:fs';
+ import path from 'node:path';
+ import immutable from 'immutable';
+-import yaml from 'js-yaml';
++import * as yaml from 'js-yaml';
+ import Protocol from '../protocols/index.js';
+ const List = immutable.List;
+ const Map = immutable.Map;

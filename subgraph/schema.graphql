@@ -1,8 +1,8 @@
 # CryptoDuels Vault subgraph schema
 # Entities indexed from CryptoDuelsVault.sol on Ronin
 
-type Duel @entity {
-  id: BigInt!
+type Duel @entity(immutable: false) {
+  id: String!
   player1: Player!
   player2: Player!
   winner: Player
@@ -19,7 +19,7 @@ type Duel @entity {
   txHash: Bytes!
 }
 
-type Player @entity {
+type Player @entity(immutable: false) {
   id: Bytes!
   totalDuels: Int!
   wins: Int!
@@ -35,7 +35,7 @@ type Player @entity {
   duelsAsPlayer2: [Duel!]! @derivedFrom(field: "player2")
 }
 
-type Deposit @entity {
+type Deposit @entity(immutable: true) {
   id: Bytes!
   player: Player!
   amount: BigInt!
@@ -44,7 +44,7 @@ type Deposit @entity {
   txHash: Bytes!
 }
 
-type Withdrawal @entity {
+type Withdrawal @entity(immutable: true) {
   id: Bytes!
   player: Player!
   amount: BigInt!

@@ -1,0 +1,27 @@
+# Echidna property testing for CryptoDuels Vault.
+#
+# WHAT: Runs Echidna v2.3.3 against VaultEchidnaProperties.t.sol.
+#       Tests vault solvency, fee exactness, and status transitions
+#       across random call sequences via the property contract's
+#       external functions (deposit, withdraw, createDuel, etc.).
+#
+# HOW TO RUN LOCALLY (Docker):
+#   docker run -v $(pwd)/contracts:/contracts -w /contracts trailofbits/echidna:2.3.3 echidna /contracts --config /echidna.yaml --contract VaultEchidnaProperties
+#
+# HOW TO RUN LOCALLY (native binary):
+#   echidna contracts/ --config echidna.yaml --contract VaultEchidnaProperties
+
+testMode: property
+solcVersion: 0.8.28
+testLimit: 100000
+seqLen: 100
+shuffle: true
+
+# Corpus directory for coverage-guided mutation replay
+corpusDir: contracts/foundry/echidna-corpus
+
+# Exclude view/pure functions from property check (v2.3.3+)
+excludeViewPure: true
+
+# Enable coverage tracking
+coverage: true

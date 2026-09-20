@@ -50,4 +50,17 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run Aderyn (highs-only)
-        run: npx @cyfrin/aderyn --highs-only -x test,mocks,node_modules,foundry
+        # Aderyn 0.6.8 auto-compiles via crytic-compile / hardhat integration — do NOT
+        # pre-run `npx hardhat compile`: it crashes AST ingest with exit 101 (CI 35523730277).
+        # -x test,mocks,node_modules,foundry: foundry artifacts cause "Fatal compiler bug!".
+        run: npx @cyfrin/aderyn --highs-only -x test,mocks,node_modules,foundry --output aderyn-results.json
+        working-directory: contracts
+
+      - name: Upload Aderyn results
+        # Informational artifact — the JSON report is not a SARIF file.
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: aderyn-results
+          path: contracts/aderyn-results.json
+        continue-on-error: true
+        if: always()
