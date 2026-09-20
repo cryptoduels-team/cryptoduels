@@ -185,4 +185,16 @@ describe('loadWorkerEnv / loadWebEnv', () => {
     const data = loadWebEnv(WEB_MINIMAL);
     expect(data.NEXT_PUBLIC_CHAIN_ID).toBe(2020);
   });
+
+  it('C8 — loadWebEnv throws when process has no exit (browser-like jsdom)', () => {
+    vi.stubGlobal('process', { env: process.env });
+    expect(() => loadWebEnv(WEB_MINIMAL)).toThrow('must not run in the browser');
+    vi.unstubAllGlobals();
+  });
+
+  it('C8 — loadWebEnv throws when process is undefined (real browser)', () => {
+    vi.stubGlobal('process', undefined);
+    expect(() => loadWebEnv(WEB_MINIMAL)).toThrow('must not run in the browser');
+    vi.unstubAllGlobals();
+  });
 });

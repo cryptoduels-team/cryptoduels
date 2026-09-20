@@ -23,9 +23,9 @@ function env(name: string): string | undefined {
 }
 
 function readVersion(): string {
-  // npm/pnpm export npm_package_version when running package scripts;
-  // APP_VERSION is the explicit deploy-time override.
-  return env('npm_package_version') ?? env('APP_VERSION') ?? 'unknown';
+  // APP_VERSION is the explicit deploy-time override and wins.
+  // npm/pnpm export npm_package_version when running package scripts.
+  return env('APP_VERSION') ?? env('npm_package_version') ?? 'unknown';
 }
 
 let _ctx: EnvContext | undefined;
