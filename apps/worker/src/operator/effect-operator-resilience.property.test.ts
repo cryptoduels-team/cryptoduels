@@ -93,12 +93,19 @@ describe('effect-operator-resilience · property-based invariants', () => {
         fc.oneof(fc.string({ minLength: 1, maxLength: 80 }), fc.anything()),
         async (input) => {
           // Build an Error for classification tests (both functions check instanceof Error).
-          const err =
+          // fc.anything() can emit objects whose toString is a non-callable
+          // (e.g. {toString: 0}) — String() would throw. Serialize defensively.
+          const text =
             typeof input === 'string'
-              ? new Error(input)
-              : input instanceof Error
-                ? input
-                : new Error(String(input));
+              ? input
+              : (() => {
+                  try {
+                    return JSON.stringify(input) ?? String(input);
+                  } catch {
+                    return 'unserializable-input';
+                  }
+                })();
+          const err = input instanceof Error ? input : new Error(text);
 
           const det1 = isDeterministicRevert(err);
           const trans1 = isTransientOperatorError(err);

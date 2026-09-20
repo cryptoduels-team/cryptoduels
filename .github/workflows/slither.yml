@@ -67,37 +67,14 @@ jobs:
         # npm-based compile chokes on pnpm workspace: dependencies.
         run: pip install slither-analyzer==0.11.6
 
-      - name: Run Slither (SARIF export)
-        # Single run: slither 0.11.6 silently drops output when --fail-high
-        # and --sarif are combined; the HIGH gate parses the SARIF below.
-        # --compile-force-framework avoids the Foundry/Hardhat ambiguity and
-        # keeps the compile identical to contracts-tests.yml.
-        run: slither . --exclude-dependencies --compile-force-framework foundry --sarif slither.sarif
+      - name: Run Slither HIGH-severity gate
+        # fail-high exits non-zero on any HIGH finding (merge blocker).
+        # SARIF/Code Scanning upload deferred: slither 0.11.6 --sarif is
+        # unstable (drops output with --fail-high; crashes on the second
+        # recompile in CI).
+        run: slither . --fail-high --exclude-dependencies
         working-directory: contracts
-
-      - name: HIGH-severity gate
-        run: |
-          node -e "
-            const sarif = JSON.parse(require('fs').readFileSync('contracts/slither.sarif', 'utf8'));
-            const results = sarif.runs?.[0]?.results ?? [];
-            const highs = results.filter((r) => r.level === 'error');
-            if (highs.length > 0) {
-              for (const h of highs) {
-                const loc = h.locations?.[0]?.physicalLocation;
-                console.error('HIGH: ' + h.ruleId + ' at ' + (loc ? loc.artifactLocation.uri + ':' + loc.region.startLine : '?'));
-              }
-              console.error('CRITICAL: ' + highs.length + ' HIGH finding(s) — merge blocked');
-              process.exit(1);
-            }
-            console.log('No HIGH findings — gate passed (' + results.length + ' lower-severity results reported in SARIF)');
-          "
 
       - name: Run Slither upgradeability check
         run: slither-check-upgradeability . CryptoDuelsVault
         working-directory: contracts
-
-      - name: Upload SARIF
-        uses: github/codeql-action/upload-sarif@v3
-        if: always() && hashFiles('contracts/slither.sarif') != ''
-        with:
-          sarif_file: contracts/slither.sarif
