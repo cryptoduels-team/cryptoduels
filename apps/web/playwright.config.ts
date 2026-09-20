@@ -16,11 +16,17 @@ export default defineConfig({
   // duel-skill:106 + landing:30). A moving failing set is contention, not a defect.
   // One worker in CI removes the starvation; pass --workers=N when you want speed.
   workers: process.env.CI ? 1 : 2,
-  failOnFlakyTests: true,
+  failOnFlakyTests: !!process.env.CI,
   reporter: process.env.CI
     ? [['html', { open: 'never' }], ['github']]
     : [['html', { open: 'on-failure' }]],
 
+  expect: {
+    // Deterministic visual tests: disable CSS animations and transitions so
+    // toHaveScreenshot() snapshots are pixel-stable across runs (gsap-core
+    // anti-pattern: animating elements produce non-diffable frames).
+    toHaveScreenshot: { animations: 'disabled' },
+  },
   use: {
     baseURL: 'http://localhost:3000',
     // The cookie banner (src/shared/ui/CookieConsent.tsx) is a fixed overlay pinned
@@ -39,7 +45,7 @@ export default defineConfig({
         },
       ],
     },
-    trace: 'on-first-retry',
+    trace: process.env.CI ? 'retain-on-failure' : 'off',
     screenshot: 'only-on-failure',
     colorScheme: 'dark',
     locale: 'es-ES',

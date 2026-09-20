@@ -1,12 +1,12 @@
-import { QueryClient } from '@tanstack/react-query';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeQueryClient } from '@/shared/lib/query-client';
 import { createHydrationBoundary, createHydrationState } from './hydration-state';
 
 describe('createHydrationState', () => {
-  let queryClient: QueryClient;
+  let queryClient: ReturnType<typeof makeQueryClient>;
 
   beforeEach(() => {
-    queryClient = new QueryClient({
+    queryClient = makeQueryClient({
       defaultOptions: { queries: { retry: false } },
     });
   });
@@ -72,7 +72,7 @@ describe('createHydrationState', () => {
 
   it('awaits all prefetches before dehydrating (race condition fix)', async () => {
     const prefetchOrder: string[] = [];
-    const queryClient = new QueryClient({
+    const queryClient = makeQueryClient({
       defaultOptions: { queries: { retry: false } },
     });
 
@@ -124,7 +124,7 @@ describe('createHydrationState', () => {
 
 describe('createHydrationBoundary', () => {
   it('returns an object with state property', async () => {
-    const queryClient = new QueryClient({
+    const queryClient = makeQueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     const options = [{ queryKey: ['test'], queryFn: async () => 'data' }];
@@ -134,7 +134,7 @@ describe('createHydrationBoundary', () => {
   });
 
   it('state contains dehydrated queries', async () => {
-    const queryClient = new QueryClient({
+    const queryClient = makeQueryClient({
       defaultOptions: { queries: { retry: false } },
     });
     const options = [{ queryKey: ['duels', 'active'], queryFn: async () => 'duel1' }];
@@ -144,7 +144,7 @@ describe('createHydrationBoundary', () => {
   });
 
   it('works with empty options array', async () => {
-    const queryClient = new QueryClient({
+    const queryClient = makeQueryClient({
       defaultOptions: { queries: { retry: false } },
     });
 

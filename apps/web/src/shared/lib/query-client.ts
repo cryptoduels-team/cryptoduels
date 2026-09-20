@@ -10,8 +10,12 @@ export const DEFAULT_QUERY_OPTIONS: DefaultOptions = {
   },
 };
 
-function makeQueryClient(): QueryClient {
-  return new QueryClient({ defaultOptions: DEFAULT_QUERY_OPTIONS });
+export function makeQueryClient({
+  defaultOptions,
+}: {
+  defaultOptions?: DefaultOptions;
+} = {}): QueryClient {
+  return new QueryClient({ defaultOptions: defaultOptions ?? DEFAULT_QUERY_OPTIONS });
 }
 
 let browserQueryClient: QueryClient | undefined;

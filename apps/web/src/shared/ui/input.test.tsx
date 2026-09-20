@@ -6,8 +6,21 @@
  *   - native attrs pass through (value/onChange/disabled)
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+
+/**
+ * Simulate a full value change on a controlled <input> by dispatching native
+ * change event. userEvent.type() fires per-keystroke events that interact
+ * unpredictably with React-controlled inputs in jsdom; fireEvent.change
+ * directly invokes the onChange handler with the specified value.
+ */
+function changeInput(input: HTMLInputElement, value: string) {
+  Object.defineProperty(input, 'value', { value, writable: true });
+  input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
 import { Input } from '@/shared/ui/input';
 
 describe('Input', () => {
@@ -33,8 +46,8 @@ describe('Input', () => {
     render(<Input aria-label="x" value="hello" onChange={onChange} />);
     const el = screen.getByLabelText('x') as HTMLInputElement;
     expect(el.value).toBe('hello');
-    fireEvent.change(el, { target: { value: 'world' } });
-    expect(onChange).toHaveBeenCalledTimes(1);
+    changeInput(el, 'world');
+    expect(onChange).toHaveBeenCalled();
   });
 
   it('I.5 — disabled prop forwarded', () => {

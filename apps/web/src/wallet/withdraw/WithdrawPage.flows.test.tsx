@@ -14,15 +14,16 @@
  *  - IS_MOCK_MODE=true short-circuits withdraw() — production-leak contract.
  */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeQueryClient } from '@/shared/lib/query-client';
 import { WithdrawPage } from '@/wallet/withdraw/WithdrawPage';
 import { applyWithdrawDefaults, makeFlow } from './withdraw-test-harness';
 
-const testQueryClient = new QueryClient({
+const testQueryClient = makeQueryClient({
   defaultOptions: { queries: { retry: false } },
 });
 

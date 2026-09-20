@@ -75,15 +75,13 @@ test.describe('F2-P0 RED-3 · two-player match', () => {
             name: 'Desconectar billetera',
             exact: true,
           });
-          for (let i = 1; i <= 15; i++) {
-            // react-doctor-disable-next-line react-doctor/async-await-in-loop
-            await expect(
-              disconnectBtn,
-              `Player ${player.label}: iteration ${i}/15 — useAccount() flipped to disconnected`,
-            ).toBeVisible({ timeout: 1_000 });
-            // react-doctor-disable-next-line react-doctor/async-await-in-loop
-            await page.waitForTimeout(2_000);
-          }
+          // Explicit 30s poll (15 × 2 s checks) replaces a fixed waitForTimeout
+          // so the assertion itself drives the wait rather than a blind sleep.
+          await expect
+            .poll(async () => {
+              return (await disconnectBtn.isVisible()) ? 'visible' : 'hidden';
+            }, { timeout: 30_000 })
+            .toBe('visible');
         });
 
         await page.getByRole('textbox', { name: /monto en usdc/i }).fill('10.00');

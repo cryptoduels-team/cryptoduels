@@ -35,6 +35,7 @@ export function StatsCounter({ stats }: StatsCounterProps) {
           duration: 2,
           ease: 'power2.out',
           snap: { textContent: 1 },
+          immediateRender: false,
           scrollTrigger: {
             trigger: container,
             start: 'top 85%',

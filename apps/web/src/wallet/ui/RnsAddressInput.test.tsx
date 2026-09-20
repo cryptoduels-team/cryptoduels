@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@sky-mavis/tanto-widget', () => ({
@@ -14,29 +15,29 @@ describe('RnsAddressInput', () => {
     expect(screen.getByPlaceholderText('player.ron o 0x...')).toBeInTheDocument();
   });
 
-  it('calls onResolve with hex address on Enter', () => {
+  it('calls onResolve with hex address on Enter', async () => {
     const onResolve = vi.fn();
     render(<RnsAddressInput onResolve={onResolve} />);
     const input = screen.getByPlaceholderText('player.ron o 0x...');
-    fireEvent.change(input, { target: { value: '0x1234567890abcdef1234567890abcdef12345678' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
+    const user = userEvent.setup();
+    await user.type(input, '0x1234567890abcdef1234567890abcdef12345678{enter}');
     expect(onResolve).toHaveBeenCalledWith('0x1234567890abcdef1234567890abcdef12345678');
   });
 
-  it('shows error for invalid input', () => {
+  it('shows error for invalid input', async () => {
     render(<RnsAddressInput onResolve={vi.fn()} />);
     const input = screen.getByPlaceholderText('player.ron o 0x...');
-    fireEvent.change(input, { target: { value: 'not-valid' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
+    const user = userEvent.setup();
+    await user.type(input, 'not-valid{enter}');
     expect(screen.getByRole('alert')).toHaveTextContent('Formato no válido');
   });
 
-  it('shows resolving status for .ron names', () => {
+  it('shows resolving status for .ron names', async () => {
     vi.mocked(useRnsAddress).mockReturnValue({ data: undefined, isLoading: true } as any);
     render(<RnsAddressInput onResolve={vi.fn()} />);
     const input = screen.getByPlaceholderText('player.ron o 0x...');
-    fireEvent.change(input, { target: { value: 'vitalik.ron' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
+    const user = userEvent.setup();
+    await user.type(input, 'vitalik.ron{enter}');
     expect(screen.getByText('Resolviendo nombre RNS...')).toBeInTheDocument();
   });
 
