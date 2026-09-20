@@ -5,36 +5,36 @@
 rules:
   - id: railway-general-knowledge/config-builder
     type: config
-    target: "**/railway.toml"
-    expect: '"RAILPACK"'
+    target: "**/railway.json"
+    expect: 'RAILPACK'
     description: "Railway service must use RAILPACK builder (Nixpacks deprecated)"
     severity: error
 
   - id: railway-general-knowledge/config-healthcheck
     type: config
-    target: "**/railway.toml"
-    expect: "healthcheckPath"
+    target: "**/railway.json"
+    expect: '"healthcheckPath"'
     description: "Railway service must define healthcheckPath (e.g. /health)"
     severity: warn
 
   - id: railway-general-knowledge/config-draining
     type: config
-    target: "**/railway.toml"
-    expect: "drainingSeconds"
+    target: "**/railway.json"
+    expect: '"drainingSeconds"'
     description: "Worker service must have drainingSeconds configured (recommended: 30)"
     severity: warn
 
   - id: railway-general-knowledge/config-restart-always
     type: config
-    target: "**/railway.toml"
-    expect: "ALWAYS"
+    target: "**/railway.json"
+    expect: '"ALWAYS"'
     description: "WS worker must use restartPolicyType: ALWAYS for persistence"
     severity: error
 
   - id: railway-general-knowledge/anti-root-directory
     type: anti-pattern
-    target: "**/railway.toml"
-    expect: "rootDirectory"
+    target: "**/railway.json"
+    expect: '"rootDirectory"'
     description: "NEVER set rootDirectory in shared monorepo — Railway falls back to npm"
     severity: error
 
@@ -47,15 +47,15 @@ rules:
 
   - id: railway-general-knowledge/anti-scale-to-zero
     type: anti-pattern
-    target: "**/railway.toml"
-    expect: "sleepApplication"
+    target: "**/railway.json"
+    expect: '"sleepApplication"'
     description: "WS worker must NOT have sleepApplication = true"
     severity: error
 
   - id: railway-general-knowledge/config-watch-patterns
     type: config
-    target: "**/railway.toml"
-    expect: "watchPatterns"
+    target: "**/railway.json"
+    expect: '"watchPatterns"'
     description: "Worker service should define watchPatterns to limit rebuild scope"
     severity: warn
 
@@ -103,7 +103,7 @@ rules:
 
   - id: railway-general-knowledge/iac-migration
     type: config
-    target: "**/railway.toml"
-    expect: "railway.com/infrastructure-as-code"
+    target: "**/railway.json"
+    expect: '"railway.com/infrastructure-as-code"'
     description: "Config as Code sunsetting Dec 1 2026. Plan IaC SDK migration. Reference: https://docs.railway.com/infrastructure-as-code"
     severity: warn

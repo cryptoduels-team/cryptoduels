@@ -8,7 +8,7 @@ rules:
   - id: accessibility/axe-core-version
     type: version
     target: "apps/web/package.json"
-    expect: "\"@axe-core/playwright\": \"\\^4\\.13\\.0\""
+    expect: "@axe-core/playwright@^4.13.0"
     description: "axe_watch — axe-core/@axe-core/playwright 4.13.0 (Aug 2026). Al bump, re-verificar color-contrast en tokens oklch (umbral de luminancia 0.04045 desde axe 4.11.1, https://github.com/dequelabs/axe-core/releases/tag/v4.11.1)"
     severity: warn
 
@@ -58,7 +58,7 @@ rules:
 
   - id: accessibility/reduced-motion-motion-config
     type: pattern
-    target: "apps/web/src/providers.{tsx,ts}"
+    target: "apps/web/src/shared/providers/MotionFeaturesProvider.tsx"
     expect: "reducedMotion"
     description: MotionConfig reducedMotion="user" required site-wide for Framer Motion
     severity: error
@@ -87,7 +87,7 @@ rules:
   # --- CONFIG rules ---
   - id: accessibility/focus-visible-globals
     type: config
-    target: "apps/web/src/**/*.{tsx,ts,css}"
+    target: "apps/web/app/globals.css"
     expect: ":focus-visible"
     description: Global :focus-visible style with ring-2 and 3:1 contrast required
     severity: error

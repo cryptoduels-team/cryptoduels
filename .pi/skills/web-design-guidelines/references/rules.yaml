@@ -35,7 +35,7 @@ rules:
 
   - id: web-design-guidelines/no-ring-1
     type: anti-pattern
-    target: "apps/web/src/components/ui/**/*.{tsx,ts,css}"
+    target: "apps/web/src/shared/ui/**/*.{tsx,ts,css}"
     expect: "ring-1"
     description: shadcn focus ring must be ring-2 minimum — ring-1 fails WCAG 1.4.11
     severity: error
@@ -117,16 +117,16 @@ rules:
   - id: web-design-guidelines/next-resolved-version
     type: version
     target: "pnpm-lock.yaml"
-    expect: "next: 16.3.3"
-    description: "apps/web resolves next@16.3.3 (spec ^16.3.2); AVIF Image Optimization requires >=16.3.4 — re-sync skill when the lockfile bumps"
+    expect: "next@^16.3.4"
+    description: "apps/web resolves next ^16.3.5 (floor ^16.3.4 for AVIF Image Optimization); verify lockfile >=16.3.4"
     severity: info
 
   # --- SHADCN v4.21.0 rules ---
   - id: web-design-guidelines/shadcn-cn-package
-    type: version
-    target: "apps/web/package.json"
-    expect: "@shadcn/cn"
-    description: "shadcn v4.21.0+ provides official cn package for Tailwind v4 — consider migrating from custom cn utility (fuente: https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)"
+    type: pattern
+    target: "apps/web/src/shared/lib/cn.ts"
+    expect: "clsx.*tailwind-merge"
+    description: "shadcn v4.21.0+ provides @shadcn/cn, but repo uses custom cn via clsx+tailwind-merge (apps/web/src/shared/lib/cn.ts)"
     severity: info
 
   # --- WIG 2026-08 media & gestures rules ---

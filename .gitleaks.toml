@@ -1,0 +1,21 @@
+# Gitleaks configuration for CryptoDuels.
+# Extends the default rule set (AWS, GCP, Azure, generic secrets).
+#
+# Only secrets relevant to the project are in scope:
+# - Ronin RPC endpoints (not credentials per se, but prevent leaking)
+# - Private keys (OPERATOR_PRIVATE_KEY, etc.) — enforced by policy
+#
+# Run: gitleaks protect --source .
+# CI: .github/workflows/secret-scan.yml (SHA-pinned gitleaks/gitleaks-action)
+
+[extend]
+useDefault = true
+
+# Additional rules beyond defaults (if needed).
+# [[rules]]
+# id = "example"
+# description = "Example rule"
+# regex = '''[A-Z0-9]{20}'''
+# tags = ["example"]
+
+# No allowlist yet — add path/regex exclusions here only for verified false positives.

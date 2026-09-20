@@ -34,6 +34,6 @@ rules:
   - id: incident-response/severity-classification
     type: pattern
     target: ".pi/skills/incident-response/SKILL.md"
-    expect: "SEV1.*SEV2.*SEV3|severity.*escalation"
+    expect: 'SEV[123].*\|.*\|.*\|'
     description: "Skill must document the 3-level severity classification (SEV1 funds at risk, SEV2 core flow degraded, SEV3 cosmetic)"
     severity: error

@@ -71,7 +71,7 @@ rules:
   # --- CONFIG rules ---
   - id: redesign-existing-projects/shadcn-customized
     type: config
-    target: "apps/web/src/components/ui/**/*.{tsx,ts,css}"
+    target: "apps/web/src/shared/ui/**/*.{tsx,ts,css}"
     expect: "@theme"
     description: shadcn components must be customized — override radius, primary, ring in globals.css
     severity: error

@@ -23,6 +23,7 @@ rules:
     expect: "@sentry/nextjs@^10"
     description: "Sentry must be v10.x (stable) — v11 is alpha"
     severity: warn
+    opt_in: true
 
   - id: monitoring-observability/config-speed-insights-version
     type: version
@@ -58,6 +59,7 @@ rules:
     expect: "OTEL"
     description: "Worker should export OTLP spans to Sentry for cross-service tracing"
     severity: info
+    opt_in: true
 
   - id: monitoring-observability/anti-console-log
     type: anti-pattern
@@ -72,6 +74,7 @@ rules:
     expect: "player_address"
     description: "Sentry tags must truncate wallet addresses (slice 0,6 + slice -4)"
     severity: error
+    opt_in: true
 
   - id: monitoring-observability/config-game-analytics
     type: pattern

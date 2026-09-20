@@ -1,0 +1,97 @@
+/**
+ * Matchmaking WebSocket load test — k6.
+ *
+ * Validates that the worker accepts connections and responds correctly
+ * to a queue-join message under a modest concurrent load.
+ *
+ * Run locally:
+ *   k6 run tests/load/ws-matchmaking.ts
+ *
+ * Environment variables:
+ *   WS_URL  — WebSocket server URL (default: ws://localhost:3000/ws)
+ *
+ * This script does NOT perform SIWE auth — it connects directly and sends
+ * a queue:join message, mirroring the inbound message shape defined in
+ * packages/shared/src/schemas/ws-messages.ts (QueueJoinSchema).
+ */
+
+import { check } from 'k6';
+import ws from 'k6/ws';
+
+declare const __ENV: Record<string, string>;
+
+const wsUrl = __ENV.WS_URL ?? 'ws://localhost:3000/ws';
+
+export const options = {
+  scenarios: {
+    matchmaking: {
+      executor: 'constant-vus',
+      vus: 5,
+      duration: '30s',
+      exec: 'matchmaking',
+      tags: { test_type: 'load', endpoint: 'matchmaking' },
+    },
+  },
+  thresholds: [
+    // Check success rate above 99 % — the ws module never emits http_req_failed,
+    // so a checks-based threshold is the only way to fail this scenario.
+    "checks{endpoint:matchmaking}": ['rate>0.99'],
+  ],
+};
+
+/**
+ * Send a queue:join message (matching QueueJoinSchema) and expect either
+ * a queue:position_update or queue:heartbeat response (or timeout).
+ *
+ * Schema reference:
+ *   { type: 'queue:join', v: 1, payload: { tier: 1 } }
+ *   tier: 1-6, gameType: 0-4 (optional)
+ */
+function sendJoinMessage(socket: { send(msg: string): void }): void {
+  const message = JSON.stringify({
+    type: 'queue:join',
+    v: 1,
+    payload: {
+      tier: 1,
+      gameType: 0, // 0 = instant pool (server assigns game type)
+    },
+  });
+
+  socket.send(message);
+}
+
+export function matchmaking(): void {
+  let gotResponse = false;
+
+  const response = ws.connect(wsUrl, null, function (socket) {
+    socket.on('open', function () {
+      sendJoinMessage(socket);
+    });
+
+    socket.on('message', function (message: string) {
+      // We expect queue:position_update or queue:heartbeat at minimum.
+      // The message may also be an auth:challenge if auth is required —
+      // this is acceptable; the connection itself succeeded.
+      gotResponse = typeof message === 'string' && message.length > 0;
+      check(message, {
+        'received a server message': (msg) => typeof msg === 'string' && msg.length > 0,
+      }, { endpoint: 'matchmaking' });
+    });
+
+    socket.on('error', function (err) {
+      // Connection-level errors are captured by the http_req_failed threshold.
+    });
+
+    socket.on('close', function (closeFrame) {
+      // Normal close is expected under load.
+    });
+  });
+
+  check(response, {
+    'connection established': (r) => r && r.connection !== undefined,
+  }, { endpoint: 'matchmaking' });
+
+  check(null, {
+    'matchmaking server responded to queue:join': () => gotResponse,
+  }, { endpoint: 'matchmaking' });
+}

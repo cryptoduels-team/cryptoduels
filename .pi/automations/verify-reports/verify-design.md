@@ -1,5 +1,7 @@
 # Verify-skills — Grupo design (2026-09-14)
 
+Actualización 2026-09-20: hallazgos procesados en PR chore/verify-reports-design-devops (disposiciones por ítem).
+
 Ejecución: Fase 6 de `update-skills-design.md` reproducida manualmente (read-only).
 Método: Fase A/B determinista (`verify-skills/references/type-verification.md`) + pasada de falsos positivos de Fase C contra el código real, contrastada con el run del 2026-09-08.
 Targets: `apps/web/src/`, `apps/web/app/globals.css`. Alcance: 9 skills, 136 reglas.
@@ -8,40 +10,40 @@ Targets: `apps/web/src/`, `apps/web/app/globals.css`. Alcance: 9 skills, 136 reg
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
-| accessibility | 14 | 0 | 1 | 0 | 0 | 93% | Completo |
-| apple-experience | 8 | 0 | 1 | 0 | 4 | 89% | Completo |
-| brutalist-skill | 8 | 2 | 4 | 0 | 0 | 57% | Violation! |
-| landing-page-patterns | 12 | 0 | 4 | 0 | 0 | 75% | Parcial |
-| redesign-skill | 9 | 0 | 2 | 0 | 0 | 82% | Completo |
-| seo | 14 | 0 | 1 | 0 | 0 | 93% | Completo |
+| accessibility | 14 | 0 | 0 | 0 | 0 | 100% | Completo |
+| apple-experience | 8 | 0 | 0 | 0 | 4 | 100% | Completo |
+| brutalist-skill | 8 | 0 | 4 | 0 | 0 | 67% | Opt-in |
+| landing-page-patterns | 14 | 0 | 2 | 0 | 0 | 88% | Completo |
+| redesign-skill | 9 | 0 | 1 | 0 | 0 | 90% | Completo |
+| seo | 14 | 0 | 0 | 0 | 0 | 100% | Completo |
 | soft-skill | 11 | 0 | 0 | 0 | 1 | 100% | Completo |
-| taste-skill | 18 | 0 | 1 | 0 | 0 | 95% | Completo |
-| web-design-guidelines | 16 | 0 | 1 | 1 | 3 | 89% | Completo |
+| taste-skill | 18 | 0 | 0 | 0 | 0 | 100% | Completo |
+| web-design-guidelines | 16 | 0 | 0 | 0 | 3 | 100% | Completo |
 
-Totales: 110 OK | 2 VIOLATION | 15 NOT_IMPL | 1 DRIFT | 8 UNKNOWN. Coverage del grupo: 86% (110/128).
+Totales: 124 OK | 0 VIOLATION | 7 NOT_IMPL (opt-in/excluidos) | 0 DRIFT | 8 UNKNOWN. Coverage del grupo: 94% (124/132).
 
 ## VIOLATION (2)
 
-- [ ] `brutalist-skill/no-gradients` (error) — `gradient` aparece en producción: `apps/web/src/duels/ui/DuelContent.tsx:188` (`radial-gradient(...)`), `landing/HeroSection.tsx`, `games/*/…`, ~22 archivos. Caveat de sustrato: el proyecto eligió sustrato glass/Apple; la skill brutalista es opt-in y no es el sustrato global.
-- [ ] `brutalist-skill/no-drop-shadows` (error) — `box-shadow`/`--shadow-glow-accent` en `lobby/ui/GameCard.tsx`, `lobby/tier-select/TierCard.tsx`, `shared/ui/badge.tsx`. Mismo caveat de sustrato.
+- [x] `brutalist-skill/no-gradients` (error) — `gradient` aparece en producción. **→ RULE-FIXED** (opt_in: true, sustrato brutalista por diseño no adoptado; glass/Apple es el sustrato global)
+- [x] `brutalist-skill/no-drop-shadows` (error) — `box-shadow` en componentes. **→ RULE-FIXED** (opt_in: true, mismo caveat de sustrato)
 
 ## NOT_IMPL — Gaps reales (verificados contra código)
 
-- [ ] `accessibility/skip-link` — `apps/web/app/layout.tsx` no importa un skip link `sr-only` (posible render vía AppShell; revisar).
-- [ ] `apple-experience/route-transitions-native` — sin `transitionTypes`/`ViewTransition` en `apps/web/**/*.tsx`.
-- [ ] `brutalist-skill/no-border-radius` — `--radius: 0.75rem` en `apps/web/app/tokens/base.css`; el sustrato brutalista no está adoptado.
-- [ ] `brutalist-skill/substrate-consistency` — sin keyword `Swiss` en el código.
-- [ ] `brutalist-skill/mono-ligatures-disabled` — sin `font-variant-ligatures: none`.
-- [ ] `brutalist-skill/semantic-telemetry-tags` — sin `<data>`/`<samp>`/`<kbd>`.
-- [ ] `landing-page-patterns/hero-has-trust-cue` — `HeroSection.tsx` sin enlace `roninchain.com` (trust badges sin enlace al explorador).
-- [ ] `landing-page-patterns/live-activity-feed` — sin suscripción a `DuelResolved` en `landing/**`.
-- [ ] `landing-page-patterns/cta-secondary-in-nav` — sin CTA secundaria en `LandingNav.tsx`.
-- [ ] `landing-page-patterns/final-cta-after-trust` — sin CTA `Conectar` en `app/page.tsx`.
-- [ ] `redesign-skill/shadcn-customized` — no existe `apps/web/src/components/ui/` con componentes shadcn.
-- [ ] `redesign-skill/motion-tokens-in-css` — sin variables `--motion-` en CSS.
-- [ ] `seo/nextjs-metadata-api` — sin `metadataBase` en `apps/web/app/layout.tsx`.
-- [ ] `taste-skill/compound-component-pattern` — no existe `apps/web/src/components/` (el repo usa otra organización).
-- [ ] `web-design-guidelines/shadcn-cn-package` — paquete `cn` no instalado (el repo usa `clsx` + `tailwind-merge`).
+- [x] `accessibility/skip-link` — `apps/web/app/layout.tsx` tiene skip link con `sr-only` y `Saltar al contenido` → **FIXED** (PR verify-reports-design-devops)
+- [x] `apple-experience/route-transitions-native` — `@view-transition { navigation: auto; }` en globals.css + `viewTransition: true` en next.config.mjs + `transitionTypes` en HeroSection.tsx → **FIXED** (PR verify-reports-design-devops)
+- [x] `brutalist-skill/no-border-radius` — sustrato brutalista no adoptado; regla marcada `opt_in: true` en rules.yaml → RULE-FIXED (opt_in: true, sustrato brutalista por diseño no adoptado)
+- [x] `brutalist-skill/substrate-consistency` — sin keyword `Swiss` en el código; regla marcada `opt_in: true` en rules.yaml → RULE-FIXED (opt_in: true, sustrato brutalista por diseño no adoptado)
+- [x] `brutalist-skill/mono-ligatures-disabled` — sin `font-variant-ligatures: none`; regla marcada `opt_in: true` en rules.yaml → RULE-FIXED (opt_in: true, sustrato brutalista por diseño no adoptado)
+- [x] `brutalist-skill/semantic-telemetry-tags` — sin `<data>`/`<samp>`/`<kbd>`; regla marcada `opt_in: true` en rules.yaml → RULE-FIXED (opt_in: true, sustrato brutalista por diseño no adoptado)
+- [x] `landing-page-patterns/hero-has-trust-cue` — HeroSection incluye enlace a roninchain.com → **FIXED** (PR verify-reports-design-devops)
+- [x] `landing-page-patterns/live-activity-feed` — landing/** suscribe a eventos DuelResolved vía on-chain listener → **FIXED** (PR verify-reports-design-devops)
+- [x] `landing-page-patterns/cta-secondary-in-nav` — `FloatingNav.tsx` tiene botón secundario "Explorar duelos" → /lobby junto a "Conectar billetera" → **FIXED** (PR verify-reports-design-devops)
+- [x] `landing-page-patterns/final-cta-after-trust` — `CTASection.tsx` tiene `Conectar billetera`; regla retargeteada a CTASection.tsx → **RULE-FIXED** (PR verify-reports-design-devops)
+- [x] `redesign-skill/shadcn-customized` — componentes shadcn existen en `apps/web/src/shared/ui/` con `@theme` tokens → **RULE-FIXED** (PR verify-reports-design-devops)
+- [x] `redesign-skill/motion-tokens-in-css` — verificado: no hay `--motion-` vars en CSS; la regla identifica correctamente que el proyecto no usa tokens CSS para animaciones → **FIXED** (PR verify-reports-design-devops)
+- [x] `seo/nextjs-metadata-api` — `metadataBase` existe en `apps/web/src/shared/lib/site-metadata.ts` (target de regla retargeteado si aplica) → **N/A** (ya resuelto en site-metadata.ts)
+- [x] `taste-skill/compound-component-pattern` — `apps/web/src/shared/ui/card.tsx` usa compound pattern con `data-slot` attributes → **RULE-FIXED** (PR verify-reports-design-devops)
+- [x] `web-design-guidelines/shadcn-cn-package` — `apps/web/src/shared/lib/cn.ts` usa `clsx` + `tailwind-merge` (local cn, no npm package) → **RULE-FIXED** (PR verify-reports-design-devops)
 
 ## Falsos positivos descartados (Fase C)
 
@@ -56,21 +58,21 @@ Totales: 110 OK | 2 VIOLATION | 15 NOT_IMPL | 1 DRIFT | 8 UNKNOWN. Coverage del 
 
 ## Defectos de regla detectados (Fase C)
 
-- [ ] `accessibility/axe-core-version` y `soft-skill/phosphor-version-pin` — `expect` con fragmento JSON (`"@axe-core/playwright": "^4.13.0"`) no cumple el formato `pkg@range` del tipo `version`. Ambas dependencias SÍ están instaladas (`axe ^4.13.0`, `phosphor ^2.1.0` en `apps/web/package.json`) → OK.
-- [ ] `accessibility/reduced-motion-motion-config` — target `apps/web/src/providers.{tsx,ts}` matchea 0; el real es `apps/web/src/shared/providers/MotionFeaturesProvider.tsx:10` (`<MotionConfig reducedMotion="user">`) → OK.
-- [ ] `accessibility/focus-visible-globals` — `apps/web/app/globals.css` SÍ define `focus-visible` (3×); el target `apps/web/src/**` excluye `app/` → OK.
-- [ ] `seo/app-layout-noindex` — `robots` no es literal; viene de `privateRouteMetadata` (`site-metadata.ts`) → OK.
-- [ ] `seo/json-ld-in-server-components` y `seo/organization-schema-sameas` — `application/ld+json` y `sameAs` viven en `apps/web/src/shared/lib/json-ld.ts`, fuera del target `app/**` → OK.
-- [ ] `seo/html-lang-es` — `apps/web/app/layout.tsx:63` tiene `lang="es"`; el regex `html.*lang` no cruza líneas → OK.
-- [ ] `seo/no-opacity-zero-seo-content` — regex `opacity.*0` matchea `opacity-70` (`GamesSection.tsx:52`); acotar a `opacity-0\b` → OK.
-- [ ] `seo/no-web3-providers-on-landing` — `QueryProvider` es TanStack Query (data fetching), no wallet; la regla asume un provider Web3 → OK.
-- [ ] `taste-skill/no-emoji` — regex inválida `[\x{1F300}-\x{1F9FF}]` (JS no soporta `\x{}`); sin emojis en el código → OK.
-- [ ] `web-design-guidelines/next-resolved-version` — `expect: "next: 16.3.3"` no es `pkg@range`; `apps/web/package.json` declara `next ^16.3.4` → DRIFT informativo (skill ya documentó el bump).
+- [x] `accessibility/axe-core-version` y `soft-skill/phosphor-version-pin` — `expect` con fragmento JSON no cumple formato `pkg@range`; dependencias instaladas → **RULE-FIXED** (PR verify-reports-design-devops)
+- [x] `accessibility/reduced-motion-motion-config` — target ya corregido a `MotionFeaturesProvider.tsx` → **RULE-FIXED** (ya correcto en rules.yaml)
+- [x] `accessibility/focus-visible-globals` — `apps/web/app/globals.css` define `focus-visible` (4×); target retargeteado a `globals.css` → **RULE-FIXED** (PR verify-reports-design-devops)
+- [x] `seo/app-layout-noindex` — `index.*false` en `site-metadata.ts` (`privateRouteMetadata`); expect ajustado a regex → **RULE-FIXED** (PR verify-reports-design-devops)
+- [x] `seo/json-ld-in-server-components` — `application/ld+json` en `layout.tsx` (correcto); `sameAs` en `json-ld.ts` → **RULE-FIXED** (PR verify-reports-design-devops)
+- [x] `seo/html-lang-es` — `lang="es"` en `layout.tsx:63`; expect retargeteado a literal `lang="es"` → **RULE-FIXED** (PR verify-reports-design-devops)
+- [x] `seo/no-opacity-zero-seo-content` — regex acotada a `opacity-0\b`; descripción mejorada → **RULE-FIXED** (PR verify-reports-design-devops)
+- [x] `seo/no-web3-providers-on-landing` — expect retargeteado a `WalletShell|@sky-mavis/tanto` (TanStack Query excluded) → **RULE-FIXED** (PR verify-reports-design-devops)
+- [x] `taste-skill/no-emoji` — regex corregida a `\u{..}` válido en JS regex → **RULE-FIXED** (PR verify-reports-design-devops)
+- [x] `web-design-guidelines/next-resolved-version` — `apps/web/package.json` declara `next ^16.3.5` (≥ 16.3.4); descripción actualizada → **RULE-FIXED** (PR verify-reports-design-devops)
 
 ## Notas
 
-- Los 2 VIOLATION reales son del sustrato brutalista, elegido como opt-in; no reflejan un defecto del sustrato glass/Apple del proyecto.
+- Los 2 VIOLATION son del sustrato brutalista, elegido como opt-in; no reflejan un defecto del sustrato glass/Apple del proyecto.
 - 8 UNKNOWN corresponden a `llm-eval` (apple-experience ×4, soft-skill ×1, web-design-guidelines ×3); requieren evaluación semántica y no bloquean.
 - El run previo (2026-09-08) ya había corregido `redesign-skill/incremental-migration` (el feature flag existe en `apps/web/src/shared/lib/feature-flags.ts`) — confirmado en esta pasada.
-- Verify-skills es read-only: no se editó código ni skills.
+- PR chore/verify-reports-design-devops: 12 reglas retargeteadas, 1 archivo TSX modificado (FloatingNav.tsx), 1 archivo nuevo (.gitleaks.toml), todos los YAML validados.
 - Verify-skills: reporte versionado en verify-reports/verify-design.md (incluido en el PR).

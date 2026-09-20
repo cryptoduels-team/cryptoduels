@@ -213,6 +213,13 @@
 
   /* Motion duration tokens — CSS equivalents of shared/lib/motion-tokens.ts
      Values MUST match TS source of truth. */
+  --motion-fast: 150ms;
+  --motion-base: 250ms;
+  --motion-slow: 400ms;
+  --motion-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --motion-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* Legacy aliases — kept for backward compatibility with existing usages. */
   --motion-duration-fast: 150ms;
   --motion-duration-normal: 250ms;
   --motion-duration-slow: 400ms;

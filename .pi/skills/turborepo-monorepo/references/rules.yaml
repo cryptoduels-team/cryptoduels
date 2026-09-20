@@ -13,14 +13,14 @@ rules:
   - id: turborepo-monorepo/config-turbo-json
     type: config
     target: "turbo.json"
-    expect: '"$schema": "https://turbo.build/schema.json"'
+    expect: 'https://turbo.build/schema.json'
     description: "turbo.json must exist with correct schema URL (turbo.build/schema.json)"
     severity: error
 
   - id: turborepo-monorepo/config-pnpm-workspace
     type: config
     target: "pnpm-workspace.yaml"
-    expect: '"apps/*"'
+    expect: 'apps/*'
     description: "pnpm-workspace.yaml must include apps/*, packages/*, and contracts"
     severity: error
 

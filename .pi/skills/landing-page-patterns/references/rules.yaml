@@ -109,7 +109,7 @@ rules:
 
   - id: landing-page-patterns/final-cta-after-trust
     type: config
-    target: "apps/web/app/page.tsx"
+    target: "apps/web/src/landing/CTASection.tsx"
     expect: "Conectar"
     description: '"Conectar Wallet" CTA should appear after trust accumulation (section 8+), not in hero'
     severity: warn

@@ -36,8 +36,8 @@ rules:
   - id: seo/no-opacity-zero-seo-content
     type: anti-pattern
     target: "apps/web/src/landing/**/*.{tsx,ts}"
-    expect: "opacity.*0"
-    description: "GSAP content must not start with opacity:0 — Googlebot devalues hidden content"
+    expect: "opacity-0\\b"
+    description: "GSAP content must not start with opacity-0 — Googlebot devalues hidden content (accreted to opacity-70 etc. are fine)"
     severity: error
 
   - id: seo/no-gambling-metadata
@@ -50,7 +50,7 @@ rules:
   - id: seo/no-web3-providers-on-landing
     type: anti-pattern
     target: "apps/web/app/layout.tsx"
-    expect: "QueryProvider"
+    expect: "WalletShell|@sky-mavis/tanto"
     description: "Wallet/Web3 providers must NOT load on landing — separate (public)/ and (app)/ layouts"
     severity: error
 
@@ -64,16 +64,16 @@ rules:
   # --- PATTERN rules ---
   - id: seo/app-layout-noindex
     type: pattern
-    target: "apps/web/app/(app)/layout.tsx"
-    expect: "robots"
-    description: "(app)/ layout must export robots: { index: false } for noindex propagation"
+    target: "apps/web/src/shared/lib/site-metadata.ts"
+    expect: "index.*false"
+    description: "Private routes export robots: { index: false } in site-metadata.ts for noindex propagation"
     severity: error
 
   - id: seo/json-ld-in-server-components
     type: pattern
-    target: "apps/web/app/**/*.{tsx,ts}"
+    target: "apps/web/app/layout.tsx"
     expect: "application/ld+json"
-    description: Structured data must be rendered in Server Components as JSON-LD
+    description: Structured data must be rendered in Server Components as JSON-LD (layout.tsx renders <script type="application/ld+json"> via json-ld.ts)
     severity: warn
 
   - id: seo/single-h1-per-page
@@ -85,9 +85,9 @@ rules:
 
   - id: seo/organization-schema-sameas
     type: pattern
-    target: "apps/web/app/**/*.{tsx,ts}"
+    target: "apps/web/src/shared/lib/json-ld.ts"
     expect: "sameAs"
-    description: Organization schema must include sameAs links for AI citation signals
+    description: Organization schema must include sameAs links for AI citation signals (defined in json-ld.ts, consumed by layout.tsx)"
     severity: warn
 
   # --- CONFIG rules ---
@@ -108,6 +108,6 @@ rules:
   - id: seo/html-lang-es
     type: config
     target: "apps/web/app/layout.tsx"
-    expect: "html.*lang"
+    expect: "lang=\"es\""
     description: <html lang="es"> required for Spanish locale SEO and WCAG 3.1.1
     severity: error

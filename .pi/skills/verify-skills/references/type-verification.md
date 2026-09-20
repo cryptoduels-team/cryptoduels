@@ -81,3 +81,7 @@ Para reglas semanticas que no pueden verificarse con grep:
 **Que cuenta como "instancia"**: una funcion, metodo, o bloque de codigo que viola la regla. Si 3+ funciones independientes violan la regla → VIOLATION. Si 1-2 funciones la violan ambiguamente → UNKNOWN. Un solo archivo con 10 violaciones del mismo tipo cuenta como 1 instancia (no 10).
 
 **Regla de UNKNOWN**: UNKNOWN no es error ni warning — es "no puedo determinarlo con confianza". Esto evita falsos positivos.
+
+## opt_in
+
+Reglas marcadas con `opt_in: true` solo aplican cuando el sustrato/feature que codifican ha sido adoptado por el proyecto. Si la feature no existe o no se activa para la superficie auditada, la regla se reporta como `OPT-IN` (no `NOT_IMPL` ni `VIOLATION`). Esto evita falsos positivos en reglas de estilos/estructuras opcionales (brutalist UI, Sentry, etc.) que no son obligatorios para el proyecto base.

@@ -11,7 +11,7 @@
     "nanoid": "^6.0.1",
     "simple-git-hooks": "^2.14.0",
     "tsx": "^4.23.13",
-    "turbo": "^2.10.11",
+    "turbo": "^2.10.12",
     "typescript": "~6.0.3",
     "vite": "^8.3.0",
     "yaml": "^2.9.1"
@@ -32,6 +32,7 @@
     "test:bdd": "node scripts/run-bdd.mjs",
     "test:bdd:assertions": "node scripts/check-bdd-assertions.mjs",
     "expect": "node scripts/run-expect.mjs",
+    "check:bundle": "pnpm --filter web exec node scripts/check-bundle-size.mjs",
     "check:file-size": "node scripts/check-file-size.mjs",
     "check:env-sync": "node scripts/check-env-sync.mjs",
     "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts",
@@ -49,6 +50,8 @@
     "test:bdd:lcov": "node scripts/bdd-lcov.mjs",
     "test:bdd:origins": "node scripts/bdd-origin-report.mjs",
     "test:bdd:capa1": "node scripts/bdd-capa1-tags.mjs",
+    "test:load": "k6 run tests/load/api-healthcheck.ts",
+    "test:load:ws": "k6 run tests/load/ws-matchmaking.ts",
     "subgraph:codegen": "pnpm --filter @cryptoduels/subgraph run codegen",
     "subgraph:build": "pnpm --filter @cryptoduels/subgraph run build",
     "subgraph:deploy": "pnpm --filter @cryptoduels/subgraph run deploy"

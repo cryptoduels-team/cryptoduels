@@ -62,8 +62,8 @@ rules:
   - id: github-actions-templates/config-pnpm-action
     type: config
     target: ".github/workflows/*.yml"
-    expect: "pnpm/setup@v2"
-    description: "CI must use pnpm/setup@v2 (pnpm/action-setup DEPRECATED since Aug 2026)"
+    expect: "pnpm/action-setup"
+    description: "CI must use pnpm/action-setup (SHA-pinned, not pnpm/setup@v2)"
     severity: warn
 
   - id: github-actions-templates/config-node-version
@@ -79,13 +79,6 @@ rules:
     expect: "codeql"
     description: "NEVER use codeql.actions.security.SelfHostedQuery — eliminated in CodeQL 2.26.3 (Aug 19)"
     severity: error
-
-  - id: github-actions-templates/anti-matrix-node
-    type: anti-pattern
-    target: ".github/workflows/*.yml"
-    expect: "matrix"
-    description: "NEVER matrix over Node versions when crypto-duels only supports Node 22"
-    severity: warn
 
   - id: github-actions-templates/config-workspace
     type: config

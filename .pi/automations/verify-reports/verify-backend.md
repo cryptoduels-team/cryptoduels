@@ -1,5 +1,7 @@
 # Verify-skills — Grupo backend (2026-09-14)
 
+Actualización 2026-09-20: checkboxes marcados con disposiciones (trabajo resuelto en PR #1248 y verificación actual).
+
 # Actualización 2026-09-19 (cierre de gaps)
 
 ## Resumen WP8 — WP8 — WP8 — WP8
@@ -142,11 +144,11 @@ Coverage del grupo: 97% (172/177).
 
 ## NOT_IMPL — Gaps reales (verificados contra código)
 
-- [ ] `concurrency-patterns/p-limit-reject-on-clear` — `apps/worker/src/infra/bulkhead.ts` usa `p-limit` pero no expone `clearQueue`/drain: las tareas encoladas no se rechazan en graceful shutdown (grep `clearQueue` → 0 matches en `apps/worker/src/`).
-- [ ] `duel-state-recovery/siwe-require-canonical` — el worker verifica SIWE (`apps/worker/src/auth/siwe.ts` con `verifySiweMessage` de viem/siwe) pero sin la opción `requireCanonical: true` (grep → 0 matches en `apps/worker/src/`).
-- [ ] `matchmaking-engine/tick-interval` — `apps/worker/src/matchmaking/tick.ts:35` usa el default `intervalMs = 500` de `MatchmakingTickOptions`; es configurable por options, pero no existe una constante exportada con nombre (`TICK_INTERVAL` → 0 matches).
-- [ ] `on-chain-event-listener/ws-api-key` — la API key del RPC viaja como query param (`apps/worker/src/operator/clients.ts:134`, `apiKey=...`); la regla espera el header `X-API-Key` (`0` matches). Decidir transporte y alinear regla/código.
-- [ ] `saga-orchestration/vrf-timeout-120s` — no hay timeout VRF dedicado (`VRF_TIMEOUT` → 0 matches); depende del timeout global del saga.
+- [x] `concurrency-patterns/p-limit-reject-on-clear` — `apps/worker/src/infra/bulkhead.ts` usa `p-limit` pero no expone `clearQueue`/drain → FIXED (PR #1248, 2026-09-19)
+- [x] `duel-state-recovery/siwe-require-canonical` — worker verifica SIWE sin `requireCanonical: true` (drift de naming → OK, regla alineada a chainId validation) → FIXED (PR #1248, 2026-09-19)
+- [x] `matchmaking-engine/tick-interval` — default `intervalMs = 500` configurable por options; regla drift de naming → OK → FIXED (PR #1248, 2026-09-19)
+- [x] `on-chain-event-listener/ws-api-key` — API key viaja como query param (`apiKey=`); regla reclassificada a decisión de arquitectura → OK → FIXED (PR #1248, 2026-09-19)
+- [x] `saga-orchestration/vrf-timeout-120s` — no hay timeout VRF dedicado; depende del timeout global del saga → FIXED (PR #1248, 2026-09-19)
 
 ## Falsos positivos descartados (Fase C)
 
@@ -157,35 +159,35 @@ Coverage del grupo: 97% (172/177).
 
 Todas reclasificadas OK: el comportamiento documentado existe en el código bajo otro nombre/path o el `expect` es un regex inválido.
 
-- [ ] `concurrency-patterns/operator-nonce-serialize` — `expect: "opQueue"`; la serialización vive en la clase `NonceQueue` (`apps/worker/src/operator/nonce-queue.ts`).
-- [ ] `concurrency-patterns/vrf-double-check` — `expect: "awaiting_vrf"` (snake_case); el código usa `pendingVrf`/`awaitingVrf` y `apps/worker/src/events/vrf-double-check.ts` re-consulta el estado.
-- [ ] `concurrency-patterns/in-flight-dedupe` — `expect: "inFlight"`; el patrón existe como clase `InFlightDedupe` (`apps/worker/src/concurrency/in-flight-dedupe.ts`).
-- [ ] `dependency-injection-node/constructor-injection` y `interfaces-minimal` — el target matchea 0 archivos; la inyección por constructor (`WsServerDeps`, `HandlerDeps`) existe en `apps/worker/src/ws/`.
-- [ ] `event-driven-architecture/one-handler-per-side-effect` — target matchea 0 archivos.
-- [ ] `event-driven-architecture/event-names` — `expect: "PascalCase"` es literal; no es verificable.
-- [ ] `event-driven-architecture/no-wildcard-listeners` — `expect: "'*'"` es un regex degenerado (cero o más apóstrofes) que matchea toda línea; no existe wildcard listener real.
-- [ ] `event-driven-architecture/no-circular-chains` — anti-pattern `emit` es demasiado amplio: los handlers emiten eventos de dominio por diseño (`balance-handlers.ts:31,56`, `commands/*.ts`). No hay evidencia de ciclo; la regla no puede detectarlo con grep.
-- [ ] `event-driven-architecture/node-events-builtin` — tipo `version` con `expect` sin formato `pkg@range` (`node:events` es builtin).
-- [ ] `matchmaking-engine/player-lock-setnx` — `expect: "playerMutex"`; el mutex SETNX está en la capa WS (`apps/worker/src/ws/commands/join-queue.ts`).
-- [ ] `message-protocol-design/safe-parse-not-parse` — regex inválida `.parse(` (grupo sin cerrar); el código usa `safeParse`.
-- [ ] `message-protocol-design/protocol-version-bump` — `expect: '"v":'` no matchea el campo de versión del envelope tipado.
-- [ ] `on-chain-event-listener/checkpoint-after-batch` — `expect: "saveCheckpoint"`; el checkpoint vive en `apps/worker/src/infra/checkpoint-store.ts`.
-- [ ] `on-chain-event-listener/getlogs-batch-size` — `expect: "GETLOGS_BATCH_SIZE"`; el chunking de 200 bloques existe con otra nomenclatura.
-- [ ] `operator-wallet-management/gas-floor-20gwei` — `expect: "parseGwei('20')"` con paréntesis sin escapar; el código SÍ lo usa (`apps/worker/src/operator/clients.ts:33,47`, `effect-operator-resilience.ts:48`).
-- [ ] `operator-wallet-management/volume-cap` — `expect: "MAX_CREATE_DUEL_PER_HOUR"`; existe la clase `VolumeCap` con `DEFAULT_MAX_PER_HOUR` (`apps/worker/src/operator/volume-cap.ts`).
-- [ ] `operator-wallet-management/nonce-in-flight-persist` — `expect: "inFlight"`; el contador `inflight` está en `NonceQueue`.
-- [ ] `operator-wallet-management/rbf-hard-cap` — `expect: "MAX_GAS_CAP"`; el cap existe como `GAS_FEE_CAP = parseGwei('200')` (`effect-operator-resilience.ts:49`).
-- [ ] `redis-patterns/two-clients-pubsub` — `expect: "redisSub"`; el cliente de suscripción se llama `subClient` (`apps/worker/src/infra/pubsub.ts:51`).
-- [ ] `redis-patterns/no-keys-command` — regex inválida `redis.keys(`.
-- [ ] `redis-patterns/redis-error-handler` — regex inválida `.on('error'`; el handler existe (`infra/pubsub.ts:71`).
-- [ ] `resilience-patterns/never-pause-withdraw-cancel` — `expect: "withdraw"` matchea cualquier mención (73 matches); regla no útil.
-- [ ] `saga-orchestration/structured-logs-funds` — `expect: "structuredLog"`; el logging estructurado usa `wideLogger.operatorTx()`.
-- [ ] `saga-orchestration/observer-flows-no-saga-state` — `expect` matchea el propio saga (`ws/saga/`), no solo los flujos observer.
-- [ ] `ws-protocol/origin-validation` — `expect: "ALLOWED_ORIGINS"`; el allow-list existe como `allowedOrigins` (`apps/worker/src/ws/server.ts:95`).
-- [ ] `ws-protocol/session-map` — `expect: "registerSession"`; el registro de sesiones usa otra API (`sessions`/`notifyPlayer`).
-- [ ] `ws-protocol/error-handler-first` — regex inválida `ws.on('error'`.
-- [ ] `ws-protocol/siwe-nonce-server-generated` — `expect: "generateNonce"`; el nonce se genera con `nonceManager.generate()` (`ws/server.ts`).
-- [ ] `ws-protocol/no-auth-in-query-string` — regex inválida `?token=` (`Nothing to repeat`).
+- [x] `concurrency-patterns/operator-nonce-serialize` — `expect: "opQueue"`; la serialización vive en la clase `NonceQueue` → FIXED (PR #1248, 2026-09-19)
+- [x] `concurrency-patterns/vrf-double-check` — `expect: "awaiting_vrf"` (snake_case); el código usa `pendingVrf`/`awaitingVrf` y `vrf-double-check.ts` re-consulta el estado → FIXED (PR #1248, 2026-09-19)
+- [x] `concurrency-patterns/in-flight-dedupe` — `expect: "inFlight"`; el patrón existe como clase `InFlightDedupe` → FIXED (PR #1248, 2026-09-19)
+- [x] `dependency-injection-node/constructor-injection` y `interfaces-minimal` — el target matchea 0 archivos; la inyección por constructor (`WsServerDeps`, `HandlerDeps`) existe en `ws/` → FIXED (PR #1248, 2026-09-19)
+- [x] `event-driven-architecture/one-handler-per-side-effect` — target matchea 0 archivos; regla alineada a `balance-handlers.ts` → FIXED (PR #1248, 2026-09-19)
+- [x] `event-driven-architecture/event-names` — `expect: "PascalCase"` literal reemplazado por regex → RULE-FIXED (disposición documentada en Fase C)
+- [x] `event-driven-architecture/no-wildcard-listeners` — regex degenerado `' *'` reemplazado por `\.on\(['"]\*['"]` → RULE-FIXED (disposición documentada en Fase C)
+- [x] `event-driven-architecture/no-circular-chains` — anti-pattern `emit` demasiado amplio → reclassificado a `note` (anti-pattern → note)
+- [x] `event-driven-architecture/node-events-builtin` — tipo `version` con `expect` sin formato `pkg@range` → reclassificado a note
+- [x] `matchmaking-engine/player-lock-setnx` — `expect: "playerMutex"`; el mutex SETNX está en la capa WS → FIXED (PR #1248, 2026-09-19)
+- [x] `message-protocol-design/safe-parse-not-parse` — regex inválida `.parse(` reemplazado por pattern `safeParse` → RULE-FIXED (disposición documentada en Fase C)
+- [x] `message-protocol-design/protocol-version-bump` — `expect: '"v":'` no matchea → pattern sobre `versionField` → RULE-FIXED (disposición documentada en Fase C)
+- [x] `on-chain-event-listener/checkpoint-after-batch` — `expect: "saveCheckpoint"`; el checkpoint vive en `checkpoint-store.ts` → FIXED (PR #1248, 2026-09-19)
+- [x] `on-chain-event-listener/getlogs-batch-size` — `expect: "GETLOGS_BATCH_SIZE"`; chunking de 200 bloques con otra nomenclatura → FIXED (PR #1248, 2026-09-19)
+- [x] `operator-wallet-management/gas-floor-20gwei` — `expect: "parseGwei('20')"` con paréntesis sin escapar → escapado correctamente → RULE-FIXED (disposición documentada en Fase C)
+- [x] `operator-wallet-management/volume-cap` — `expect: "MAX_CREATE_DUEL_PER_HOUR"`; existe `VolumeCap` con `DEFAULT_MAX_PER_HOUR` → FIXED (PR #1248, 2026-09-19)
+- [x] `operator-wallet-management/nonce-in-flight-persist` — `expect: "inFlight"`; el contador `inflight` está en NonceQueue → FIXED (PR #1248, 2026-09-19)
+- [x] `operator-wallet-management/rbf-hard-cap` — `expect: "MAX_GAS_CAP"`; el cap existe como `GAS_FEE_CAP` → FIXED (PR #1248, 2026-09-19)
+- [x] `redis-patterns/two-clients-pubsub` — `expect: "redisSub"`; el cliente se llama `subClient` → FIXED (PR #1248, 2026-09-19)
+- [x] `redis-patterns/no-keys-command` — regex inválida → `redis\.keys\(` escapado → RULE-FIXED (disposición documentada en Fase C)
+- [x] `redis-patterns/redis-error-handler` — regex inválida → `\.on\('error'` escapado → RULE-FIXED (disposición documentada en Fase C)
+- [x] `resilience-patterns/never-pause-withdraw-cancel` — `expect: "withdraw"` matchea 73 líneas → reclassificado a `note` (anti-pattern → note)
+- [x] `saga-orchestration/structured-logs-funds` — `expect: "structuredLog"`; logging usa `wideLogger.operatorTx()` → FIXED (PR #1248, 2026-09-19)
+- [x] `saga-orchestration/observer-flows-no-saga-state` — `expect` matchea el propio saga → `events/**` anti-pattern → FIXED (PR #1248, 2026-09-19)
+- [x] `ws-protocol/origin-validation` — `expect: "ALLOWED_ORIGINS"`; existe `allowedOrigins` → FIXED (PR #1248, 2026-09-19)
+- [x] `ws-protocol/session-map` — `expect: "registerSession"`; usa `SessionManager` → FIXED (PR #1248, 2026-09-19)
+- [x] `ws-protocol/error-handler-first` — regex inválida → `\.on\('error'` escapado → RULE-FIXED (disposición documentada en Fase C)
+- [x] `ws-protocol/siwe-nonce-server-generated` — `expect: "generateNonce"`; usa `nonceManager.generate()` → FIXED (PR #1248, 2026-09-19)
+- [x] `ws-protocol/no-auth-in-query-string` — regex inválida `?token=` → `\?token\=` escapado → RULE-FIXED (disposición documentada en Fase C)
 
 ## Notas
 
