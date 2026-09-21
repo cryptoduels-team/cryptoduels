@@ -88,6 +88,28 @@ export const PingSchema = z.object({
   v: versionField,
 });
 
+// ─── Commit-Reveal Inbound (Client → Server) ───────────────────────
+
+export const CommitRevealSubmitSchema = z.object({
+  v: versionField,
+  type: z.literal('commit:submit'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+    /** Transaction hash of the on-chain commitChoice call. */
+    txHash: z.string().regex(/^0x[a-fA-F0-9]{64}$/, 'invalid txHash'),
+  }),
+});
+
+export const CommitRevealRevealSchema = z.object({
+  v: versionField,
+  type: z.literal('reveal:submit'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+    /** Transaction hash of the on-chain revealChoice call. */
+    txHash: z.string().regex(/^0x[a-fA-F0-9]{64}$/, 'invalid txHash'),
+  }),
+});
+
 /**
  * Discriminated union of all inbound WS messages.
  * Worker uses this for routing: the `type` field selects the schema in O(1).
@@ -99,6 +121,8 @@ export const InboundMessageSchema = z.discriminatedUnion('type', [
   DuelChooseSchema,
   DuelCancelSchema,
   PingSchema,
+  CommitRevealSubmitSchema,
+  CommitRevealRevealSchema,
 ]);
 
 export type InboundMessage = z.infer<typeof InboundMessageSchema>;
@@ -130,3 +154,60 @@ export const QueueHeartbeatSchema = z.object({
     queueDepth: z.number().int().min(0),
   }),
 });
+
+// ─── Commit-Reveal Outbound (Server → Client) ──────────────────────
+
+export const DuelCommittedSchema = z.object({
+  type: z.literal('duel:committed'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+    player: z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'invalid hex address'),
+  }),
+});
+
+export const OpponentCommittedSchema = z.object({
+  type: z.literal('opponent:committed'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+    revealDeadlineBlock: z.number().int().positive(),
+  }),
+});
+
+export const DuelRevealedSchema = z.object({
+  type: z.literal('duel:revealed'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+    player: z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'invalid hex address'),
+  }),
+});
+
+export const TimeoutClaimedSchema = z.object({
+  type: z.literal('timeout:claimed'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+    winner: z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'invalid hex address'),
+  }),
+});
+
+export const DuelCommittedResolveSchema = z.object({
+  type: z.literal('duel:committed:resolve'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+  }),
+});
+
+/**
+ * Discriminated union of all outbound (server → client) WS messages.
+ * Frontend uses this for routing: the `type` field selects the schema.
+ */
+export const OutboundMessageSchema = z.discriminatedUnion('type', [
+  QueuePositionUpdateSchema,
+  QueueHeartbeatSchema,
+  DuelCommittedSchema,
+  OpponentCommittedSchema,
+  DuelRevealedSchema,
+  TimeoutClaimedSchema,
+  DuelCommittedResolveSchema,
+]);
+
+export type OutboundMessage = z.infer<typeof OutboundMessageSchema>;

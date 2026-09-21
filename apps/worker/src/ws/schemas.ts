@@ -165,6 +165,28 @@ export const PongResignSchema = z.object({
   }),
 });
 
+// ─── Commit-Reveal (from shared/ws-messages) ────────────────────────
+
+export const CommitRevealSubmitSchema = z.object({
+  type: z.literal('commit:submit'),
+  correlationId: optionalCorrelationId,
+  payload: z.object({
+    duelId: BigIntDecimal,
+    /** Transaction hash of the on-chain commitChoice call. */
+    txHash: z.string().regex(/^0x[a-fA-F0-9]{64}$/, 'invalid txHash'),
+  }),
+});
+
+export const CommitRevealRevealSchema = z.object({
+  type: z.literal('reveal:submit'),
+  correlationId: optionalCorrelationId,
+  payload: z.object({
+    duelId: BigIntDecimal,
+    /** Transaction hash of the on-chain revealChoice call. */
+    txHash: z.string().regex(/^0x[a-fA-F0-9]{64}$/, 'invalid txHash'),
+  }),
+});
+
 /**
  * Discriminated union of all valid client messages.
  * Messages that don't match any variant are rejected.
@@ -182,6 +204,8 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   ChessDrawAcceptSchema,
   PongPaddleInputSchema,
   PongResignSchema,
+  CommitRevealSubmitSchema,
+  CommitRevealRevealSchema,
 ]);
 
 export type ValidatedClientMessage = z.infer<typeof ClientMessageSchema>;

@@ -2,9 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   AuthMessageSchema,
   BigIntDecimal,
+  CommitRevealRevealSchema,
+  CommitRevealSubmitSchema,
+  DuelCommittedSchema,
+  DuelRevealedSchema,
   InboundMessageSchema,
+  OpponentCommittedSchema,
+  OutboundMessageSchema,
   parseInboundMessage,
   QueueJoinSchema,
+  TimeoutClaimedSchema,
   WsEnvelopeSchema,
 } from './ws-messages.js';
 
@@ -141,5 +148,147 @@ describe('parseInboundMessage', () => {
   it('returns error result for invalid message', () => {
     const result = parseInboundMessage({ type: 'invalid' });
     expect(result.ok).toBe(false);
+  });
+});
+
+// ─── Commit-Reveal Inbound Schemas ──────────────────────────────────
+
+describe('CommitRevealSubmitSchema', () => {
+  it('validates a commit:submit message', () => {
+    const result = CommitRevealSubmitSchema.safeParse({
+      type: 'commit:submit',
+      payload: {
+        duelId: '1',
+        txHash: '0x' + 'ab'.repeat(32),
+      },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects invalid txHash (too short)', () => {
+    const result = CommitRevealSubmitSchema.safeParse({
+      type: 'commit:submit',
+      payload: { duelId: '1', txHash: '0xabc' },
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects missing payload', () => {
+    expect(CommitRevealSubmitSchema.safeParse({ type: 'commit:submit' }).success).toBe(false);
+  });
+});
+
+describe('CommitRevealRevealSchema', () => {
+  it('validates a reveal:submit message', () => {
+    const result = CommitRevealRevealSchema.safeParse({
+      type: 'reveal:submit',
+      payload: {
+        duelId: '42',
+        txHash: '0x' + 'cd'.repeat(32),
+      },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects invalid txHash', () => {
+    const result = CommitRevealRevealSchema.safeParse({
+      type: 'reveal:submit',
+      payload: { duelId: '42', txHash: 'invalid' },
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe('InboundMessageSchema discriminated union', () => {
+  it('accepts commit:submit', () => {
+    const result = InboundMessageSchema.safeParse({
+      type: 'commit:submit',
+      payload: { duelId: '1', txHash: '0x' + 'ff'.repeat(32) },
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.type).toBe('commit:submit');
+  });
+
+  it('accepts reveal:submit', () => {
+    const result = InboundMessageSchema.safeParse({
+      type: 'reveal:submit',
+      payload: { duelId: '2', txHash: '0x' + 'ee'.repeat(32) },
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.type).toBe('reveal:submit');
+  });
+});
+
+// ─── Commit-Reveal Outbound Schemas ─────────────────────────────────
+
+describe('DuelCommittedSchema', () => {
+  it('validates a duel:committed notification', () => {
+    const result = DuelCommittedSchema.safeParse({
+      type: 'duel:committed',
+      payload: { duelId: '1', player: '0x' + 'aa'.repeat(20) },
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects invalid player address', () => {
+    const result = DuelCommittedSchema.safeParse({
+      type: 'duel:committed',
+      payload: { duelId: '1', player: 'not-an-address' },
+    });
+    expect(result.success).toBe(false);
+  });
+});
+
+describe('OpponentCommittedSchema', () => {
+  it('validates opponent:committed', () => {
+    const result = OpponentCommittedSchema.safeParse({
+      type: 'opponent:committed',
+      payload: { duelId: '3', revealDeadlineBlock: 2000 },
+    });
+    expect(result.success).toBe(true);
+  });
+});
+
+describe('DuelRevealedSchema', () => {
+  it('validates duel:revealed', () => {
+    const result = DuelRevealedSchema.safeParse({
+      type: 'duel:revealed',
+      payload: { duelId: '4', player: '0x' + 'bb'.repeat(20) },
+    });
+    expect(result.success).toBe(true);
+  });
+});
+
+describe('TimeoutClaimedSchema', () => {
+  it('validates timeout:claimed', () => {
+    const result = TimeoutClaimedSchema.safeParse({
+      type: 'timeout:claimed',
+      payload: { duelId: '5', winner: '0x' + 'cc'.repeat(20) },
+    });
+    expect(result.success).toBe(true);
+  });
+});
+
+describe('OutboundMessageSchema discriminated union', () => {
+  it('accepts duel:committed', () => {
+    const result = OutboundMessageSchema.safeParse({
+      type: 'duel:committed',
+      payload: { duelId: '1', player: '0x' + 'dd'.repeat(20) },
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.type).toBe('duel:committed');
+  });
+
+  it('accepts timeout:claimed', () => {
+    const result = OutboundMessageSchema.safeParse({
+      type: 'timeout:claimed',
+      payload: { duelId: '2', winner: '0x' + 'ee'.repeat(20) },
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.type).toBe('timeout:claimed');
+  });
+
+  it('rejects unknown outbound type', () => {
+    expect(OutboundMessageSchema.safeParse({ type: 'unknown:type' }).success).toBe(false);
   });
 });

@@ -367,4 +367,56 @@ describe('ClientMessageSchema', () => {
       expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
     });
   });
+
+  // ─── Commit-Reveal ────────────────────────────────────────────────
+
+  describe('commit:submit', () => {
+    it('accepts valid commit:submit', () => {
+      const msg = {
+        type: 'commit:submit',
+        payload: { duelId: '1', txHash: '0x' + 'ab'.repeat(32) },
+      };
+      const result = ClientMessageSchema.safeParse(msg);
+      expect(result.success).toBe(true);
+    });
+
+    it('rejects commit:submit with invalid txHash', () => {
+      const msg = {
+        type: 'commit:submit',
+        payload: { duelId: '1', txHash: 'not-a-txHash' },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('rejects commit:submit with missing payload', () => {
+      expect(ClientMessageSchema.safeParse({ type: 'commit:submit' }).success).toBe(false);
+    });
+
+    it('rejects commit:submit with invalid txHash (too short)', () => {
+      const msg = {
+        type: 'commit:submit',
+        payload: { duelId: '1', txHash: '0xabc' },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+  });
+
+  describe('reveal:submit', () => {
+    it('accepts valid reveal:submit', () => {
+      const msg = {
+        type: 'reveal:submit',
+        payload: { duelId: '42', txHash: '0x' + 'cd'.repeat(32) },
+      };
+      const result = ClientMessageSchema.safeParse(msg);
+      expect(result.success).toBe(true);
+    });
+
+    it('rejects reveal:submit with invalid txHash', () => {
+      const msg = {
+        type: 'reveal:submit',
+        payload: { duelId: '42', txHash: 123 },
+      };
+      expect(ClientMessageSchema.safeParse(msg).success).toBe(false);
+    });
+  });
 });
