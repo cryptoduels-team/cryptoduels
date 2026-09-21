@@ -78,3 +78,13 @@ e113e2b1 → 3385d8f1 (fix R3-001 de la review nativa) → 16e41efb (fix R4-001/
   de corrección/validación nativas se bloquean de forma sistemática cuando la
   latencia STATUS→captura excede el TTL del binding (contexto de sesión
   grande). Completar slices restantes en sesiones frescas de Pi.
+
+## Review ciclo 2 (2026-09-21, continuacion)
+- Slice ef823631 (1037L, 4 lenses, risk high): risk/resilience/readability
+  admitidos; reliability genero finding R2-schema-uuid-mismatch con path
+  fuera del candidato → **ESCALADA NATIVA** (`native_stop_required`, causa
+  `unknown_causality`). Terminal: requiere inspección del maintainer o
+  desactivar RDD en este clone. Linage review-f24e1f1dab599da3 en estado
+  escalated (no quemado, no aprobado).
+- Commit de la escalada (9007a3c4) NO queda cubierto por receipt nativo;
+  su corrección se aplicó y verificó por política ordinaria.
