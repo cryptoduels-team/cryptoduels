@@ -90,7 +90,7 @@ jobs:
         continue-on-error: true
 
       - name: Upload Slither SARIF
-        uses: github/codeql-action/upload-sarif@v3 # TODO(pin-by-SHA)
+        uses: github/codeql-action/upload-sarif@v4 # TODO(pin-by-SHA)
         with:
           sarif_file: contracts/slither-results.sarif
         continue-on-error: true
