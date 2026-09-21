@@ -140,6 +140,8 @@ contract CheatcodeTests is Test {
 
     // ============ bound() vs vm.assume (anti-pattern) ============
 
+    // ============ bound() vs vm.assume (anti-pattern) ==============
+
     /**
      * @notice Demonstrates bound() usage — preferred over vm.assume for numerics.
      * @dev Satisfies contract-invariant-testing/bound-over-assume.

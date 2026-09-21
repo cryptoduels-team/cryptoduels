@@ -1,53 +1,50 @@
-import { expect, test } from '@playwright/test';
+import { test } from '@playwright/test';
+import { ErrorsPage } from './pages/errors';
 
 test.describe('404 page', () => {
-  test('navigating to nonexistent page shows 404', async ({ page }) => {
-    await page.goto('/nonexistent-page');
+  let errors: ErrorsPage;
 
-    await expect(page.getByText('404')).toBeVisible();
-    await expect(page.getByRole('heading', { name: /Página no encontrada/i })).toBeVisible();
+  test.beforeEach(async ({ page }) => {
+    errors = new ErrorsPage(page);
+    await errors.navigateTo('/nonexistent-page');
+  });
+
+  test('navigating to nonexistent page shows 404', async () => {
+    await errors.assertNotFound();
   });
 
   test('404 page has "Volver al inicio" link that navigates home', async ({ page }) => {
-    await page.goto('/nonexistent-page');
-
-    const backLink = page.getByRole('link', { name: /Volver al inicio/i });
-    await expect(backLink).toBeVisible();
-
-    await backLink.click();
+    await errors.assertBackToHomeVisible();
+    await errors.clickBackToHome();
     await page.waitForURL('/');
   });
 });
 
 test.describe('Route guards', () => {
-  test('/matchmaking without tier param redirects to /lobby', async ({ page }) => {
-    await page.goto('/matchmaking');
+  let errors: ErrorsPage;
 
-    // MatchmakingContent calls router.replace('/lobby') when tierId is null
-    await page.waitForURL('**/lobby', { timeout: 10_000 });
-    expect(page.url()).toContain('/lobby');
+  test.beforeEach(async ({ page }) => {
+    errors = new ErrorsPage(page);
   });
 
-  test('/duel without params redirects to /lobby', async ({ page }) => {
-    await page.goto('/duel');
-
-    // DuelContent calls router.replace('/lobby') when gameId or tierId is null
-    await page.waitForURL('**/lobby', { timeout: 10_000 });
-    expect(page.url()).toContain('/lobby');
+  test('/matchmaking without tier param redirects to /lobby', async () => {
+    await errors.navigateTo('/matchmaking');
+    await errors.assertRedirectedToLobby();
   });
 
-  test('/matchmaking with invalid tier redirects to /lobby', async ({ page }) => {
-    await page.goto('/matchmaking?tier=invalid');
-
-    await page.waitForURL('**/lobby', { timeout: 10_000 });
-    expect(page.url()).toContain('/lobby');
+  test('/duel without params redirects to /lobby', async () => {
+    await errors.navigateTo('/duel');
+    await errors.assertRedirectedToLobby();
   });
 
-  test('/duel with partial params redirects to /lobby', async ({ page }) => {
+  test('/matchmaking with invalid tier redirects to /lobby', async () => {
+    await errors.navigateTo('/matchmaking?tier=invalid');
+    await errors.assertRedirectedToLobby();
+  });
+
+  test('/duel with partial params redirects to /lobby', async () => {
     // Has game but no tier
-    await page.goto('/duel?game=0');
-
-    await page.waitForURL('**/lobby', { timeout: 10_000 });
-    expect(page.url()).toContain('/lobby');
+    await errors.navigateTo('/duel?game=0');
+    await errors.assertRedirectedToLobby();
   });
 });

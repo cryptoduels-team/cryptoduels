@@ -177,3 +177,50 @@ jobs:
           name: playwright-report
           path: apps/web/playwright-report
           retention-days: 14
+
+  # Visual baselines — generated in CI only, never locally (qa-visual/config/baselines-in-ci).
+  # First run: generates baselines under apps/web/e2e/__screenshots__/ on main.
+  # Every run: compares against stored baselines; uploads diff artifacts on failure.
+  visual-baselines:
+    name: Playwright visual baselines (chromium)
+    runs-on: self-hosted
+    timeout-minutes: 30
+    if: github.event_name != 'pull_request'
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38bb85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4
+
+      - run: pnpm install --no-frozen-lockfile
+
+      - name: Build web
+        run: pnpm turbo build --filter=web...
+        env:
+          NEXT_PUBLIC_MOCK_MODE: 'true'
+          NEXT_PUBLIC_E2E: 'true'
+
+      - name: Install chromium
+        run: pnpm exec playwright install --with-deps chromium
+        working-directory: apps/web
+
+      - name: Generate / update visual baselines
+        working-directory: apps/web
+        run: pnpm exec playwright test --project=chromium --grep "screenshot"
+        env:
+          CI: 'true'
+
+      - name: Upload visual diff on failure
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: visual-diff-artifacts
+          path: apps/web/test-results/
+          retention-days: 14
+
