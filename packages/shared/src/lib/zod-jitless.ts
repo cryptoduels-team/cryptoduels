@@ -13,6 +13,9 @@ import { z } from 'zod';
  *
  * Apply in the browser runtime only: the Node.js worker has no CSP and
  * keeps the JIT parsing speedup.
+ *
+ * Requires the Zod 4 config surface (`z.config({ jitless })`); guaranteed
+ * by shared's `zod: ^4.6` pin — never call this from a Zod 3-only context.
  */
 export function configureZodJitless(): void {
   z.config({ jitless: true });
