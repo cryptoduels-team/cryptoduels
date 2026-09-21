@@ -368,4 +368,16 @@ export class MatchmakingQueue implements IMatchmakingQueue {
     this.matchedPlayers.add(addr);
     this.playerQueues.delete(addr);
   }
+
+  // ── Test accessors (private field introspection) ──────────────────────
+
+  /** Internal inDuel map for test assertions on partner storage. */
+  get __testInDuel(): Map<string, DuelEntry> {
+    return this.inDuel;
+  }
+
+  /** In-flight matched players set for test assertions. */
+  get __testMatchedPlayers(): Set<string> {
+    return this.matchedPlayers;
+  }
 }

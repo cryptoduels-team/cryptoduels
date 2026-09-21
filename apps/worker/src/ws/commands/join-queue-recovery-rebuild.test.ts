@@ -28,7 +28,11 @@ function expectNotifyPlayerMessageType(
   sessions: HandlerDeps['sessions'],
   messageType: string,
 ): void {
-  const callArgs = (sessions.notifyPlayer as any).mock.calls;
+  // The mock factory uses vi.fn() — the cast exposes .mock without `as any`.
+  const notifyPlayer = sessions.notifyPlayer as {
+    mock: { calls: unknown[][] };
+  };
+  const callArgs = notifyPlayer.mock.calls;
   const found = callArgs.find((c: unknown[]) => (c[1] as { type: string })?.type === messageType);
   expect(found).toBeDefined();
 }

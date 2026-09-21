@@ -4,6 +4,7 @@
  *  desde tests. vi.resetModules() + dynamic import por test para resetear el
  *  closure module-level (`client`, `subscriber`). */
 
+import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type FakeRedis = {
@@ -56,7 +57,8 @@ vi.mock('ioredis', () => {
         return Promise.resolve(inst.pingResult);
       };
       instances.push(inst);
-      return inst as any;
+      // The mock implements the subset of ioredis.Redis that this module uses.
+      return inst as unknown as Redis;
     }),
   };
 });

@@ -6,6 +6,7 @@
 
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { WebSocket } from 'ws';
 import { PLAYER_A, PLAYER_B } from '../src/__tests__/factories/constants.js';
 import { createFakeSocket } from './bdd-fake-ws.js';
 import { SessionExistsError, TestableSessionManager } from './bdd-session-manager.js';
@@ -35,7 +36,7 @@ describe('TestableSessionManager', () => {
   // A2.1: register + get
   it('A2.1 — register() stores session, get() returns it', () => {
     const ws = createFakeSocket();
-    sessionManager.register(PLAYER_A, ws as any);
+    sessionManager.register(PLAYER_A, ws as unknown as WebSocket);
 
     expect(sessionManager.get(PLAYER_A)).toBe(ws);
   });
@@ -45,10 +46,10 @@ describe('TestableSessionManager', () => {
     const ws1 = createFakeSocket();
     const ws2 = createFakeSocket();
 
-    sessionManager.register(PLAYER_A, ws1 as any);
+    sessionManager.register(PLAYER_A, ws1 as unknown as WebSocket);
     expect(sessionManager.onlineCount).toBe(1);
 
-    sessionManager.register(PLAYER_B, ws2 as any);
+    sessionManager.register(PLAYER_B, ws2 as unknown as WebSocket);
     expect(sessionManager.onlineCount).toBe(2);
   });
 
@@ -58,20 +59,22 @@ describe('TestableSessionManager', () => {
     const oldWs = createFakeSocket();
     const newWs = createFakeSocket();
 
-    sessionManager.register(PLAYER_A, oldWs as any);
+    sessionManager.register(PLAYER_A, oldWs as unknown as WebSocket);
 
-    expect(() => sessionManager.register(PLAYER_A, newWs as any)).toThrow(SessionExistsError);
+    expect(() => sessionManager.register(PLAYER_A, newWs as unknown as WebSocket)).toThrow(
+      SessionExistsError,
+    );
   });
 
   it('A2.3b — stale closed session can be reused without error', () => {
     const oldWs = createFakeSocket();
     oldWs.close(); // closed session
 
-    sessionManager.register(PLAYER_A, oldWs as any);
+    sessionManager.register(PLAYER_A, oldWs as unknown as WebSocket);
     const newWs = createFakeSocket();
 
     // Should not throw — old session is closed
-    expect(() => sessionManager.register(PLAYER_A, newWs as any)).not.toThrow();
+    expect(() => sessionManager.register(PLAYER_A, newWs as unknown as WebSocket)).not.toThrow();
     expect(sessionManager.get(PLAYER_A)).toBe(newWs);
   });
 
@@ -79,7 +82,7 @@ describe('TestableSessionManager', () => {
 
   it('A2.4 — remove() deletes session, get() returns undefined', () => {
     const ws = createFakeSocket();
-    sessionManager.register(PLAYER_A, ws as any);
+    sessionManager.register(PLAYER_A, ws as unknown as WebSocket);
 
     sessionManager.remove(PLAYER_A);
 
@@ -91,7 +94,7 @@ describe('TestableSessionManager', () => {
 
   it('A2.5.1 — notifyPlayer() calls FakeSocket.send() with serialized message', () => {
     const ws = createFakeSocket();
-    sessionManager.register(PLAYER_A, ws as any);
+    sessionManager.register(PLAYER_A, ws as unknown as WebSocket);
 
     sessionManager.notifyPlayer(PLAYER_A, makeMsg('match:found'));
 
@@ -106,7 +109,7 @@ describe('TestableSessionManager', () => {
 
   it('A2.5.3 — notifyPlayer() tracks messagesSent audit log', () => {
     const ws = createFakeSocket();
-    sessionManager.register(PLAYER_A, ws as any);
+    sessionManager.register(PLAYER_A, ws as unknown as WebSocket);
 
     sessionManager.notifyPlayer(PLAYER_A, makeMsg('queue:joined'));
 
@@ -120,8 +123,8 @@ describe('TestableSessionManager', () => {
     const ws1 = createFakeSocket();
     const ws2 = createFakeSocket();
 
-    sessionManager.register(PLAYER_A, ws1 as any);
-    sessionManager.register(PLAYER_B, ws2 as any);
+    sessionManager.register(PLAYER_A, ws1 as unknown as WebSocket);
+    sessionManager.register(PLAYER_B, ws2 as unknown as WebSocket);
 
     sessionManager.notifyPlayers([PLAYER_A, PLAYER_B], makeMsg('broadcast'));
 
@@ -131,7 +134,7 @@ describe('TestableSessionManager', () => {
 
   it('A2.6.2 — notificationsByType counts per type', () => {
     const ws = createFakeSocket();
-    sessionManager.register(PLAYER_A, ws as any);
+    sessionManager.register(PLAYER_A, ws as unknown as WebSocket);
 
     sessionManager.notifyPlayer(PLAYER_A, makeMsg('queue:joined'));
     sessionManager.notifyPlayer(PLAYER_A, makeMsg('queue:joined'));
@@ -147,8 +150,8 @@ describe('TestableSessionManager', () => {
     const ws1 = createFakeSocket();
     const ws2 = createFakeSocket();
 
-    sessionManager.register(PLAYER_A, ws1 as any);
-    sessionManager.register(PLAYER_B, ws2 as any);
+    sessionManager.register(PLAYER_A, ws1 as unknown as WebSocket);
+    sessionManager.register(PLAYER_B, ws2 as unknown as WebSocket);
 
     const values = Array.from(sessionManager.values());
     expect(values).toHaveLength(2);
@@ -156,7 +159,7 @@ describe('TestableSessionManager', () => {
 
   it('A2.7.2 — entries() returns [address, ws] pairs', () => {
     const ws = createFakeSocket();
-    sessionManager.register(PLAYER_A, ws as any);
+    sessionManager.register(PLAYER_A, ws as unknown as WebSocket);
 
     const entries = Array.from(sessionManager.entries());
     expect(entries).toHaveLength(1);
@@ -169,8 +172,8 @@ describe('TestableSessionManager', () => {
     const ws1 = createFakeSocket();
     const ws2 = createFakeSocket();
 
-    sessionManager.register(PLAYER_A, ws1 as any);
-    sessionManager.register(PLAYER_B, ws2 as any);
+    sessionManager.register(PLAYER_A, ws1 as unknown as WebSocket);
+    sessionManager.register(PLAYER_B, ws2 as unknown as WebSocket);
 
     sessionManager.closeAll(4009, 'shutdown');
 
@@ -183,7 +186,7 @@ describe('TestableSessionManager', () => {
 
   it('A2.9 — reset() clears sessions and audit log', () => {
     const ws = createFakeSocket();
-    sessionManager.register(PLAYER_A, ws as any);
+    sessionManager.register(PLAYER_A, ws as unknown as WebSocket);
     sessionManager.notifyPlayer(PLAYER_A, makeMsg('test'));
 
     sessionManager.reset();

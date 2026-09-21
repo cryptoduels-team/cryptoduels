@@ -330,7 +330,7 @@ describe('MatchmakingQueue mutation coverage', () => {
    *  contracts that have no public projection. Same precedent as the #908
    *  partner test in queue.test.ts. */
   const internals = (queue: MatchmakingQueue) =>
-    queue as any as {
+    queue as {
       queues: Map<string, unknown[]>;
       playerQueues: Map<string, string>;
     };
@@ -415,7 +415,7 @@ describe('MatchmakingQueue mutation coverage', () => {
      * class doc) must still be rejected.
      */
     it('rejects player present only in matchedPlayers', async () => {
-      (q as any).matchedPlayers.add(ADDR_A);
+      q.__testMatchedPlayers.add(ADDR_A);
 
       const result = await q.addPlayer(ADDR_A, 1, 0);
       expect(result.success).toBe(false);
@@ -527,7 +527,7 @@ describe('MatchmakingQueue mutation coverage', () => {
       await q.addPlayer(ADDR_B, 1, 0);
       await q.tryMatch(1, 0);
 
-      const matched = (q as any).matchedPlayers as Set<string>;
+      const matched = q.__testMatchedPlayers;
       expect(matched.has(ADDR_A)).toBe(true);
       expect(matched.has(ADDR_B)).toBe(true);
     });

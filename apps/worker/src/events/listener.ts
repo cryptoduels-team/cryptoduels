@@ -375,6 +375,18 @@ export class EventListener {
     this.__rpcErrorCountdown = 0;
   }
 
+  /** Expose processLogs for dry-run test coverage (processLogs is private). */
+  // Stryker disable next-line BlockStatement: processLogs is private; only test code calls this.
+  __testProcessLogs(logs: Log[], toBlock?: bigint): Promise<void> {
+    return this.processLogs(logs, toBlock);
+  }
+
+  /** Expose lastProcessedBlock setter for tests that simulate post-replay state. */
+  // Stryker disable next-line BlockStatement: setter only used in tests.
+  set __testLastProcessedBlock(v: bigint) {
+    this.lastProcessedBlock = v;
+  }
+
   /** Set the RPC error behavior for BDD testing. */
   setRPCErrorBehavior(behaviour: 'none' | 'always' | 'countdown'): void {
     this.__rpcErrorBehaviour = behaviour;

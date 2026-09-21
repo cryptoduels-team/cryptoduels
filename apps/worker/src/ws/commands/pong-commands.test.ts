@@ -106,8 +106,7 @@ describe('Pong command handlers', () => {
     });
 
     it('PP.5 — no ws.address returns silently (defense in depth)', async () => {
-      const ws = makeWs(PLAYER_A);
-      (ws as any).address = undefined;
+      const ws = makeWs({ address: undefined });
 
       await handlePongPaddleInput(ws, { duelId: DUEL_ID, sequenceNumber: 1, paddleY: 100 }, deps);
 

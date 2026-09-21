@@ -12,6 +12,7 @@
  * these tests do not verify logging behavior (that's observable via console spies).
  */
 
+import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RedisPubSub } from './pubsub.js';
 
@@ -22,27 +23,16 @@ const CHANNEL = 'cryptoduels:mm:notifications';
 
 describe('PubSub — instance awareness and self-filtering', () => {
   let pubsub: RedisPubSub;
-  let mockPub: {
-    publish: ReturnType<typeof vi.fn>;
-    quit: ReturnType<typeof vi.fn>;
-    on: ReturnType<typeof vi.fn>;
-  };
-  let mockSub: {
-    subscribe: ReturnType<typeof vi.fn>;
-    unsubscribe: ReturnType<typeof vi.fn>;
-    on: ReturnType<typeof vi.fn>;
-    quit: ReturnType<typeof vi.fn>;
-    removeListener: ReturnType<typeof vi.fn>;
-    setMaxListeners: ReturnType<typeof vi.fn>;
-    emit: ReturnType<typeof vi.fn>;
-  };
+  let mockPub: Redis;
+  let mockSub: Redis;
 
   beforeEach(() => {
+    // Partial ioredis mock — covers only the methods RedisPubSub actually calls.
     mockPub = {
       publish: vi.fn().mockResolvedValue(1),
       quit: vi.fn().mockResolvedValue(undefined),
       on: vi.fn(),
-    };
+    } as unknown as Redis;
     mockSub = {
       subscribe: vi.fn().mockResolvedValue(undefined),
       unsubscribe: vi.fn().mockResolvedValue(undefined),
@@ -51,10 +41,10 @@ describe('PubSub — instance awareness and self-filtering', () => {
       removeListener: vi.fn(),
       setMaxListeners: vi.fn(),
       emit: vi.fn(),
-    };
+    } as unknown as Redis;
 
     // DESIRED constructor: new RedisPubSub(pub, sub, { instanceId })
-    pubsub = new RedisPubSub(mockPub as any, mockSub as any, { instanceId: INSTANCE_ID });
+    pubsub = new RedisPubSub(mockPub, mockSub, { instanceId: INSTANCE_ID });
   });
 
   afterEach(() => {
@@ -156,9 +146,11 @@ describe('PubSub — degraded mode (fail-closed)', () => {
     };
 
     // DESIRED: accept { instanceId } to enter degraded-only state when subscribe fails
-    pubsub = new RedisPubSub({ publish: vi.fn().mockResolvedValue(1) } as any, mockSub as any, {
-      instanceId: INSTANCE_ID,
-    });
+    pubsub = new RedisPubSub(
+      { publish: vi.fn().mockResolvedValue(1) } as unknown as Redis,
+      mockSub,
+      { instanceId: INSTANCE_ID },
+    );
   });
 
   afterEach(() => {

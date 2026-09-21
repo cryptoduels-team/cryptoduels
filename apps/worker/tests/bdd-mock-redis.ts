@@ -234,14 +234,14 @@ export function createBDDMockRedis(options?: {
 
   // ── EventEmitter ─────────────────────────────────────────────────
 
-  function on(event: string, handler: (...args: any[]) => void): BDDMockRedis {
+  function on(event: string, handler: (...args: unknown[]) => void): BDDMockRedis {
     if (!eventHandlers.has(event)) eventHandlers.set(event, []);
     eventHandlers.get(event)!.push(handler);
-    return mock as any;
+    return mock;
   }
 
-  function once(event: string, handler: (...args: any[]) => void): BDDMockRedis {
-    const wrapper = (...args: any[]) => {
+  function once(event: string, handler: (...args: unknown[]) => void): BDDMockRedis {
+    const wrapper = (...args: unknown[]) => {
       handler(...args);
       const h = eventHandlers.get(event);
       if (h) {
@@ -251,20 +251,20 @@ export function createBDDMockRedis(options?: {
     };
     if (!eventHandlers.has(event)) eventHandlers.set(event, []);
     eventHandlers.get(event)!.push(wrapper);
-    return mock as any;
+    return mock;
   }
 
-  function off(event: string, handler?: (...args: any[]) => void): BDDMockRedis {
+  function off(event: string, handler?: (...args: unknown[]) => void): BDDMockRedis {
     if (!handler) {
       eventHandlers.delete(event);
-      return mock as any;
+      return mock;
     }
     const h = eventHandlers.get(event);
     if (h) {
       const i = h.indexOf(handler);
       if (i >= 0) h.splice(i, 1);
     }
-    return mock as any;
+    return mock;
   }
 
   function emit(event: string, ...args: unknown[]) {
