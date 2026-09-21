@@ -106,7 +106,7 @@ Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/
 | Use when relevant: TanStack Table v9 headless data table for CryptoDuels — column definitions, sorting, filtering, pagination, virtualization, shadcn/ui integration, server-side patterns, TanStack Query coordination | `tanstack-table` |  |
 | Use when relevant: Senior UI/UX Engineer | `design-taste-frontend` |  |
 | Use when relevant: Patrones de composicion React que escalan | `vercel-composition-patterns` |  |
-| Use when relevant: Guia de optimizacion de rendimiento para React 19.2.8 y Next.js 16.3.0 basada en las directrices de Vercel Engineering | `vercel-react-best-practices` |  |
+| Use when relevant: Guia de optimizacion de rendimiento para React 19.3.0 y Next.js 16.3.5 basada en las directrices de Vercel Engineering | `vercel-react-best-practices` |  |
 | revisar UI/UX | `web-design-guidelines` | cuando revises UI, accesibilidad, UX, o compliance con Web Interface Guidelines |
 
 ### Shared (scope: shared)
@@ -131,7 +131,7 @@ Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/
 | Security audit of MCP server integration | `mcp-security` | cuando se integra, configura o audita servidores/clientes MCP |
 | Designing WebSocket message format | `message-protocol-design` | cuando se diseña o extiende el protocolo de mensajes WebSocket |
 | manejar USDC/precision decimal | `money-decimal-handling` | cuando manejes USDC, BigInt, fees, precision decimal, o formatUnits/parseUnits |
-| configurar error tracking | `monitoring-observability` | cuando configures monitoring, observabilidad, alertas, o dashboards de produc... |
+| implementar monitoring produccion | `monitoring-observability` | cuando configures monitoring, observabilidad, alertas, o dashboards de produc... |
 | Defining SLIs and SLOs for the platform | `observability-sli-slo` | cuando se definen objetivos de servicio o métricas custom |
 | configurar load tests k6 | `performance-load-testing` | cuando hagas load testing, performance budgets, bundle analysis, stress tests... |
 | auditar seguridad RAG | `rag-security` | cuando analices RAG, vector stores, embeddings, semantic search, prompt injec... |
