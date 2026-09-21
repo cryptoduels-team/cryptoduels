@@ -20,7 +20,6 @@ const nextConfig = {
       'wagmi',
       'viem',
     ],
-    viewTransition: true,
   },
   webpack: (config) => {
     // Required for WalletConnect / Waypoint / web3 libraries
