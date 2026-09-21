@@ -12,6 +12,10 @@
  * (`git rev-parse --git-path hooks`), where a normal checkout already installs
  * them. So in a worktree the hooks are already active and there is nothing to
  * write: we skip silently. In a normal checkout we delegate to the real CLI.
+ *
+ * When `.git` is absent (CI container, Docker build, exported snapshot) git
+ * hooks are a dev-checkout convenience and the installer exits 0 with a warning
+ * instead of failing the build.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -21,6 +25,14 @@ import { resolve } from 'node:path';
 const projectRoot = process.cwd();
 const gitRef = resolve(projectRoot, '.git');
 const hooksDir = resolve(gitRef, 'hooks');
+
+// CI containers, Docker builds, or exported snapshots have no `.git`.
+// Git hooks are a dev-checkout convenience and must never fail an install.
+if (!existsSync(gitRef)) {
+  console.warn('[install-hooks] No .git directory found — skipping git hooks installation.');
+  process.exit(0);
+}
+
 const isWorktree = existsSync(gitRef) && !existsSync(hooksDir);
 
 if (isWorktree) {
