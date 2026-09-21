@@ -5,7 +5,7 @@
  * Auth messages are handled separately before authentication completes.
  */
 
-import crypto from 'node:crypto';
+import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
@@ -23,7 +23,7 @@ import type { PongGameManager } from '../games/pong/game-manager.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import type { PlayerMutex } from '../infra/player-mutex.js';
-import { logger } from '../logger.js';
+import { logger, WideEvent } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { handleChessDrawAccept, handleChessDrawOffer } from './commands/chess-draw.js';
 import { handleChessMove } from './commands/chess-move.js';
@@ -159,7 +159,10 @@ export async function handleAuthMessage(
   // no active Pong game for this address.
   deps.pongManager?.handleReconnect(address, ws);
 
-  const correlationId = crypto.randomUUID();
+  // Wide event: canonical log line for auth — all context in ONE line
+  new WideEvent('auth:success').add('address', address).add('timestamp', Date.now()).info();
+
+  const correlationId = generateUlidBranded();
   sendMessage(ws, {
     type: 'auth:success',
     correlationId,

@@ -9,7 +9,7 @@
  * @security All payloads here correspond to confirmed on-chain events.
  */
 
-import crypto from 'node:crypto';
+import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
@@ -36,18 +36,18 @@ export function notifyDuelResolved(
   if (deps.deliveryManager) {
     deps.deliveryManager.trackCritical(player1, {
       type: 'duel:resolved' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload,
     });
     deps.deliveryManager.trackCritical(player2, {
       type: 'duel:resolved' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload,
     });
   } else {
     deps.sessions.notifyPlayers([player1, player2], {
       type: 'duel:resolved',
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload,
     });
   }
@@ -68,18 +68,18 @@ export function notifyDuelCancelled(
   if (deps.deliveryManager) {
     deps.deliveryManager.trackCritical(player1, {
       type: 'duel:cancelled' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload,
     });
     deps.deliveryManager.trackCritical(player2, {
       type: 'duel:cancelled' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload,
     });
   } else {
     deps.sessions.notifyPlayers([player1, player2], {
       type: 'duel:cancelled',
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload,
     });
   }

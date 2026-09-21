@@ -173,3 +173,55 @@ export const logger = {
   error: (action: string, details?: Record<string, unknown>) => emit('error', action, details),
   debug: (action: string, details?: Record<string, unknown>) => emit('debug', action, details),
 } as const;
+
+// ── Wide event builder ─────────────────────────────────────────────────
+
+/**
+ * Accumulate fields for a single structured log line.
+ *
+ * Usage:
+ *   const e = new WideEvent('fund:deposit')
+ *     .add('playerId', addr)
+ *     .add('amount', amount)
+ *     .add('txHash', hash)
+ *     .emit('info');
+ *
+ * This pattern ensures ONE line per operation (wide event / canonical log line),
+ * as mandated by logging-best-practices. The helper makes it ergonomic to
+ * build a complete event without repeating `logger.info('action', { ... })`.
+ */
+export class WideEvent {
+  private readonly fields: Record<string, unknown> = {};
+
+  constructor(private readonly action: string) {}
+
+  add(key: string, value: unknown): this {
+    this.fields[key] = value;
+    return this;
+  }
+
+  /** Emit the accumulated fields with the given log level. */
+  emit(level: LogLevel): void {
+    emit(level, this.action, this.fields);
+  }
+
+  /** Convenience: emit at debug level. */
+  debug(): void {
+    this.emit('debug');
+  }
+
+  /** Convenience: emit at info level. */
+  info(): void {
+    this.emit('info');
+  }
+
+  /** Convenience: emit at warn level. */
+  warn(): void {
+    this.emit('warn');
+  }
+
+  /** Convenience: emit at error level. */
+  error(): void {
+    this.emit('error');
+  }
+}

@@ -5,12 +5,10 @@
 
 import { Ref } from 'effect';
 import fc from 'fast-check';
-import type { Log } from 'viem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   advanceCheckpointAtomic,
   deduplicateEvent,
-  eventKey,
   getCheckpoint,
   makeCheckpointRef,
 } from './effect-listener-resilience.js';

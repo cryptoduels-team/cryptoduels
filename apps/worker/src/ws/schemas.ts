@@ -41,6 +41,7 @@ const optionalCorrelationId = z
     /^[0-9a-fA-F]{8}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{12}$/,
     'must be a valid UUID (with or without hyphens)',
   )
+  .trim()
   .min(1)
   .max(64)
   .optional();

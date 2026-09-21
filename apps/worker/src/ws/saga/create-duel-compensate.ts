@@ -15,7 +15,7 @@
  * to cancel and no cancelDuel happens here.
  */
 
-import crypto from 'node:crypto';
+import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
@@ -254,7 +254,7 @@ export async function compensate(
 
   // 3. Notify both players
   try {
-    const correlationId = crypto.randomUUID();
+    const correlationId = generateUlidBranded();
     deps.sessions.notifyPlayers([player1, player2], {
       type: 'duel:cancelled',
       correlationId,

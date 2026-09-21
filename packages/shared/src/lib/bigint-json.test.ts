@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { bigIntReplacer, bigIntReviver } from './bigint-json.js';
+import {
+  bigIntReplacer,
+  bigIntReviver,
+  jsonWithBigIntReplacer,
+  jsonWithBigIntReviver,
+  parseBigInt,
+  stringifyBigInt,
+} from './bigint-json.js';
 
 describe('bigIntReplacer', () => {
   it('BJ.1: converts bigint to decimal string', () => {
@@ -67,5 +74,73 @@ describe('bigIntReplacer + bigIntReviver round-trip', () => {
     const serialized = JSON.stringify(original, bigIntReplacer);
     const restored = JSON.parse(serialized, bigIntReviver);
     expect(restored).toEqual(original);
+  });
+});
+
+// ── jsonWithBigInt (type-marked format) ───────────────────────────────
+
+describe('jsonWithBigIntReplacer', () => {
+  it('BJ.10: converts bigint to { __bigint: "42" }', () => {
+    const serialized = JSON.stringify(42n, jsonWithBigIntReplacer);
+    expect(serialized).toBe('{"__bigint":"42"}');
+  });
+
+  it('BJ.11: leaves non-bigint values unchanged', () => {
+    expect(JSON.stringify('hello', jsonWithBigIntReplacer)).toBe('"hello"');
+    expect(JSON.stringify(42, jsonWithBigIntReplacer)).toBe('42');
+  });
+
+  it('BJ.12: handles nested objects with bigint markers', () => {
+    const obj = { duelId: 42n, name: 'alice', amount: 1_000_000n };
+    const serialized = JSON.stringify(obj, jsonWithBigIntReplacer);
+    expect(serialized).toBe(
+      '{"duelId":{"__bigint":"42"},"name":"alice","amount":{"__bigint":"1000000"}}',
+    );
+  });
+});
+
+describe('jsonWithBigIntReviver', () => {
+  it('BJ.13: reconstructs bigint from marker', () => {
+    const input = '{"__bigint":"42"}';
+    const parsed = JSON.parse(input, jsonWithBigIntReviver);
+    expect(parsed).toBe(42n);
+    expect(typeof parsed).toBe('bigint');
+  });
+
+  it('BJ.14: leaves plain strings unchanged', () => {
+    expect(JSON.parse('"hello"', jsonWithBigIntReviver)).toBe('hello');
+  });
+
+  it('BJ.15: leaves objects without marker unchanged', () => {
+    const obj = JSON.parse('{"name":"alice"}', jsonWithBigIntReviver);
+    expect(obj).toEqual({ name: 'alice' });
+  });
+});
+
+describe('stringifyBigInt / parseBigInt round-trip', () => {
+  it('BJ.16: round-trip preserves bigint values with markers', () => {
+    const original = {
+      duelId: 42n,
+      amount: 1_000_000n,
+      name: 'alice',
+      nested: { balance: 500_000n },
+    };
+    const text = stringifyBigInt(original);
+    const restored = parseBigInt(text);
+    expect(restored).toEqual(original);
+    expect(typeof (restored as Record<string, unknown>).duelId).toBe('bigint');
+    expect(
+      typeof ((restored as Record<string, unknown>).nested as Record<string, unknown>).balance,
+    ).toBe('bigint');
+  });
+
+  it('BJ.17: markers are self-documenting — can tell bigint string from plain string', () => {
+    const withBigint = stringifyBigInt({ value: 42n });
+    const plain = stringifyBigInt({ value: '42' });
+    expect(withBigint).toContain('__bigint');
+    expect(plain).not.toContain('__bigint');
+    // After parseBigInt, the bigint is restored, plain string stays string
+    expect(parseBigInt(withBigint)).toEqual({ value: 42n });
+    expect(parseBigInt(plain)).toEqual({ value: '42' });
   });
 });

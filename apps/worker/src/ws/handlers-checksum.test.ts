@@ -26,6 +26,17 @@ vi.mock('../logger.js', () => ({
     error: vi.fn(),
     debug: vi.fn(),
   },
+  WideEvent: class WideEvent {
+    constructor(public action: string) {}
+    add(_key: string, _value: unknown) {
+      return this;
+    }
+    emit(_level: 'info' | 'warn' | 'error' | 'debug' | 'off') {}
+    info() {}
+    debug() {}
+    warn() {}
+    error() {}
+  },
 }));
 
 // ── Helpers ────────────────────────────────────────────────────────────

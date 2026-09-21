@@ -26,6 +26,17 @@ vi.mock('../logger.js', () => ({
     debug: vi.fn(),
     fatal: vi.fn(),
   },
+  WideEvent: class WideEvent {
+    constructor(public action: string) {}
+    add(_key: string, _value: unknown) {
+      return this;
+    }
+    emit(_level: 'info' | 'warn' | 'error' | 'debug' | 'off') {}
+    info() {}
+    debug() {}
+    warn() {}
+    error() {}
+  },
 }));
 
 vi.mock('../matchmaking/bot.js', () => ({

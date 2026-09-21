@@ -18,7 +18,6 @@
  * verification becomes possible.
  */
 
-import crypto from 'node:crypto';
 import {
   BALL_SIZE,
   FIELD_HEIGHT,
@@ -32,6 +31,7 @@ import {
   POINTS_TO_WIN,
   SPEED_INCREMENT,
 } from '@cryptoduels/shared/src/games/pong/physics.js';
+import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
 import type { PongGameManager } from '../games/pong/game-manager.js';
 import { logger } from '../logger.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
@@ -159,7 +159,7 @@ export function startPongDuel(
 
     const p1Start = {
       type: 'pong:game_start' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: {
         ...baseStartPayload,
         side: 'left' as const,
@@ -168,7 +168,7 @@ export function startPongDuel(
     };
     const p2Start = {
       type: 'pong:game_start' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: {
         ...baseStartPayload,
         side: 'right' as const,
@@ -293,18 +293,18 @@ export function emitPongResolved(
   if (deps.deliveryManager) {
     deps.deliveryManager.trackCritical(player1, {
       type: 'pong:game_over' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: gameOverPayload,
     });
     deps.deliveryManager.trackCritical(player2, {
       type: 'pong:game_over' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: gameOverPayload,
     });
   } else {
     deps.sessions.notifyPlayers([player1, player2], {
       type: 'pong:game_over' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: gameOverPayload,
     });
   }
@@ -363,18 +363,18 @@ export function emitPongDraw(
   if (deps.deliveryManager) {
     deps.deliveryManager.trackCritical(player1, {
       type: 'pong:game_over' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: drawPayload,
     });
     deps.deliveryManager.trackCritical(player2, {
       type: 'pong:game_over' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: drawPayload,
     });
   } else {
     deps.sessions.notifyPlayers([player1, player2], {
       type: 'pong:game_over' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: drawPayload,
     });
   }

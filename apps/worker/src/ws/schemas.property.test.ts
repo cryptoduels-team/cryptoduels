@@ -123,7 +123,7 @@ function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
           duelId: duelIdArb,
           txHash: fc
             .integer({ min: 0, max: Number.MAX_SAFE_INTEGER })
-            .map((n) => ('0x' + n.toString(16).padStart(64, '0')) as `0x${string}`),
+            .map((n) => `0x${n.toString(16).padStart(64, '0')}` as `0x${string}`),
         }),
       });
     case 'pong:paddle_input':

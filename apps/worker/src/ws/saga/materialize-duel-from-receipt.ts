@@ -15,7 +15,7 @@
  * idempotency guard in handleDuelCreated prevents duplication.
  */
 
-import crypto from 'node:crypto';
+import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import { Effect } from 'effect';
 import { type PublicClient, parseEventLogs } from 'viem';
@@ -172,7 +172,7 @@ export async function materializeDuelFromReceipt(
     if (parsedDuel) {
       // A32: notifyPlayer returns boolean (never throws) — use return value.
       // Fallback: deliver match:found directly when handleDuelCreated fails.
-      const correlationId = crypto.randomUUID();
+      const correlationId = generateUlidBranded();
       const notifyFailures: string[] = [];
       for (const [player, opponent] of [
         [parsedDuel.player1, parsedDuel.player2],

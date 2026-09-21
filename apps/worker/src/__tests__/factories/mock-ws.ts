@@ -10,7 +10,6 @@
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { vi } from 'vitest';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
-import { PLAYER_A } from './constants.js';
 
 /** Options for makeWs. */
 export interface MakeWsOpts {

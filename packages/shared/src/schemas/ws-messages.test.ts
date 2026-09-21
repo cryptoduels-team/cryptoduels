@@ -159,7 +159,7 @@ describe('CommitRevealSubmitSchema', () => {
       type: 'commit:submit',
       payload: {
         duelId: '1',
-        txHash: '0x' + 'ab'.repeat(32),
+        txHash: `0x${'ab'.repeat(32)}`,
       },
     });
     expect(result.success).toBe(true);
@@ -184,7 +184,7 @@ describe('CommitRevealRevealSchema', () => {
       type: 'reveal:submit',
       payload: {
         duelId: '42',
-        txHash: '0x' + 'cd'.repeat(32),
+        txHash: `0x${'cd'.repeat(32)}`,
       },
     });
     expect(result.success).toBe(true);
@@ -203,7 +203,7 @@ describe('InboundMessageSchema discriminated union', () => {
   it('accepts commit:submit', () => {
     const result = InboundMessageSchema.safeParse({
       type: 'commit:submit',
-      payload: { duelId: '1', txHash: '0x' + 'ff'.repeat(32) },
+      payload: { duelId: '1', txHash: `0x${'ff'.repeat(32)}` },
     });
     expect(result.success).toBe(true);
     if (result.success) expect(result.data.type).toBe('commit:submit');
@@ -212,7 +212,7 @@ describe('InboundMessageSchema discriminated union', () => {
   it('accepts reveal:submit', () => {
     const result = InboundMessageSchema.safeParse({
       type: 'reveal:submit',
-      payload: { duelId: '2', txHash: '0x' + 'ee'.repeat(32) },
+      payload: { duelId: '2', txHash: `0x${'ee'.repeat(32)}` },
     });
     expect(result.success).toBe(true);
     if (result.success) expect(result.data.type).toBe('reveal:submit');
@@ -225,7 +225,7 @@ describe('DuelCommittedSchema', () => {
   it('validates a duel:committed notification', () => {
     const result = DuelCommittedSchema.safeParse({
       type: 'duel:committed',
-      payload: { duelId: '1', player: '0x' + 'aa'.repeat(20) },
+      payload: { duelId: '1', player: `0x${'aa'.repeat(20)}` },
     });
     expect(result.success).toBe(true);
   });
@@ -253,7 +253,7 @@ describe('DuelRevealedSchema', () => {
   it('validates duel:revealed', () => {
     const result = DuelRevealedSchema.safeParse({
       type: 'duel:revealed',
-      payload: { duelId: '4', player: '0x' + 'bb'.repeat(20) },
+      payload: { duelId: '4', player: `0x${'bb'.repeat(20)}` },
     });
     expect(result.success).toBe(true);
   });
@@ -263,7 +263,7 @@ describe('TimeoutClaimedSchema', () => {
   it('validates timeout:claimed', () => {
     const result = TimeoutClaimedSchema.safeParse({
       type: 'timeout:claimed',
-      payload: { duelId: '5', winner: '0x' + 'cc'.repeat(20) },
+      payload: { duelId: '5', winner: `0x${'cc'.repeat(20)}` },
     });
     expect(result.success).toBe(true);
   });
@@ -273,7 +273,7 @@ describe('OutboundMessageSchema discriminated union', () => {
   it('accepts duel:committed', () => {
     const result = OutboundMessageSchema.safeParse({
       type: 'duel:committed',
-      payload: { duelId: '1', player: '0x' + 'dd'.repeat(20) },
+      payload: { duelId: '1', player: `0x${'dd'.repeat(20)}` },
     });
     expect(result.success).toBe(true);
     if (result.success) expect(result.data.type).toBe('duel:committed');
@@ -282,7 +282,7 @@ describe('OutboundMessageSchema discriminated union', () => {
   it('accepts timeout:claimed', () => {
     const result = OutboundMessageSchema.safeParse({
       type: 'timeout:claimed',
-      payload: { duelId: '2', winner: '0x' + 'ee'.repeat(20) },
+      payload: { duelId: '2', winner: `0x${'ee'.repeat(20)}` },
     });
     expect(result.success).toBe(true);
     if (result.success) expect(result.data.type).toBe('timeout:claimed');

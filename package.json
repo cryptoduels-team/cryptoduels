@@ -42,6 +42,8 @@
     "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts",
     "type-check": "turbo run type-check && tsc --noEmit -p specs/tsconfig.json",
     "type-check:hooks": "tsc --noEmit -p .pi/tsconfig.json",
+    "test:inspect": "pnpm --filter worker run test -- --inspect-brk",
+    "bisect": "node scripts/bisect.mjs",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test:dry": "jscpd --config .jscpd.json",

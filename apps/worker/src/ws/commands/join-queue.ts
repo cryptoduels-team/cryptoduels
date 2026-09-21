@@ -6,8 +6,8 @@
  * and position-updates.ts.
  */
 
-import crypto from 'node:crypto';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
+import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
 import { DuelStatus, GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
@@ -227,7 +227,7 @@ async function doJoinQueue(
 
               const matchFound = {
                 type: 'match:found' as const,
-                correlationId: correlationId ?? crypto.randomUUID(),
+                correlationId: correlationId ?? generateUlidBranded(),
                 payload: {
                   duelId: lastDuelId.toString(),
                   opponent: duelData[0] === ws.address ? duelData[1] : duelData[0],

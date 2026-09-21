@@ -14,7 +14,7 @@
  * has already been confirmed by `EventListener`. Server cannot double-pay.
  */
 
-import crypto from 'node:crypto';
+import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
 import type { ChessGameManager } from '../chess/game-manager.js';
 import { logger } from '../logger.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
@@ -46,7 +46,7 @@ export function startChessDuel(
 
     const p1Start = {
       type: 'chess:game_start' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: {
         duelId,
         color: 'white' as const,
@@ -56,7 +56,7 @@ export function startChessDuel(
     };
     const p2Start = {
       type: 'chess:game_start' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: {
         duelId,
         color: 'black' as const,
@@ -124,18 +124,18 @@ export function emitChessResolved(
   if (deps.deliveryManager) {
     deps.deliveryManager.trackCritical(player1, {
       type: 'chess:game_over' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: gameOverPayload,
     });
     deps.deliveryManager.trackCritical(player2, {
       type: 'chess:game_over' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: gameOverPayload,
     });
   } else {
     deps.sessions.notifyPlayers([player1, player2], {
       type: 'chess:game_over',
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: gameOverPayload,
     });
   }
@@ -163,18 +163,18 @@ export function emitChessDraw(
   if (deps.deliveryManager) {
     deps.deliveryManager.trackCritical(player1, {
       type: 'chess:game_over' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: drawPayload,
     });
     deps.deliveryManager.trackCritical(player2, {
       type: 'chess:game_over' as const,
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: drawPayload,
     });
   } else {
     deps.sessions.notifyPlayers([player1, player2], {
       type: 'chess:game_over',
-      correlationId: crypto.randomUUID(),
+      correlationId: generateUlidBranded(),
       payload: drawPayload,
     });
   }

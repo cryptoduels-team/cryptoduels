@@ -9,7 +9,8 @@
     "lib": ["ES2022", "ESNext.Disposable", "ESNext"],
     "outDir": "./dist",
     "declaration": true,
-    "sourceMap": true
+    "sourceMap": true,
+    "tsBuildInfoFile": "./dist/.tsbuildinfo"
   },
   "references": [{ "path": "../../packages/shared" }],
   "include": ["src/**/*.ts", "tests/**/*.ts", "scripts/**/*.ts"],

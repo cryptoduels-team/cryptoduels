@@ -374,7 +374,7 @@ describe('ClientMessageSchema', () => {
     it('accepts valid commit:submit', () => {
       const msg = {
         type: 'commit:submit',
-        payload: { duelId: '1', txHash: '0x' + 'ab'.repeat(32) },
+        payload: { duelId: '1', txHash: `0x${'ab'.repeat(32)}` },
       };
       const result = ClientMessageSchema.safeParse(msg);
       expect(result.success).toBe(true);
@@ -405,7 +405,7 @@ describe('ClientMessageSchema', () => {
     it('accepts valid reveal:submit', () => {
       const msg = {
         type: 'reveal:submit',
-        payload: { duelId: '42', txHash: '0x' + 'cd'.repeat(32) },
+        payload: { duelId: '42', txHash: `0x${'cd'.repeat(32)}` },
       };
       const result = ClientMessageSchema.safeParse(msg);
       expect(result.success).toBe(true);
