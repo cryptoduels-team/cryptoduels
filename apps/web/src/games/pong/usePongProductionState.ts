@@ -150,6 +150,8 @@ export function usePongProductionState({
   }, [duelId, playerAddress, opponentAddress, wsCtx.subscribe]);
 
   function onPaddleTarget(targetY: number) {
+    // Stale game inputs must never be queued — the next input after reconnect supersedes them.
+    if (wsCtx.state !== 'connected') return;
     const predictor = predictorRef.current;
     if (!predictor) return;
     const seq = onLocalInput(predictor, targetY, performance.now());

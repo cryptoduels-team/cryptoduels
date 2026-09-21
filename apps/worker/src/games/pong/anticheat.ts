@@ -1,21 +1,19 @@
 /**
  * Anti-cheat validator for Pong paddle inputs (design §7).
  *
- * The validator decides one of three outcomes per `pong:paddle_input`:
- *
- *   - `accept`  — the input passes; the manager queues it (with `clampedY`).
- *   - `drop`    — the input is silently ignored; queue untouched. Logged so
- *                 ops can see the rate but no client-visible reaction.
- *   - `close`   — persistent violation pattern; the socket is closed with
- *                 code 4004 (`anticheat_violation`).
+ * The validator is **strictly non-punitive** — it decides only `accept` or
+ * `drop`; socket closure is never an outcome of this validator. Flood control
+ * is owned by the WS rate limiter (dedicated bucket for `pong:paddle_input`);
+ * fund safety is owned by disconnect-forfeit.
  *
  * Two violation classes carry rolling-window counters per player:
- *   - **Duplicate sequenceNumber** — 3 within 5 s ⇒ close.
+ *   - **Duplicate sequenceNumber** — counted and logged; drops persistently
+ *     (never closes). Duplicates after page reloads are legitimate; closing
+ *     would punish them (industry standard: drop anomalies, never disconnect).
  *     Backwards sequences are NOT counted (likely network reorder).
  *   - **Speed-clamp event** — counted and logged for ops visibility, never
- *     escalates to close. Server-side clamping already caps physical paddle
- *     speed (a far target grants zero advantage); escalation only harmed
- *     legit flick players who dispatch ~30 Hz absolute pointer targets.
+ *     escalates. Server-side clamping already caps physical paddle speed
+ *     (a far target grants zero advantage).
  *
  * Counters are kept inside the validator instance (one per `PongGameManager`),
  * keyed by `{duelId, playerSlot}`. They are pruned lazily — events older
@@ -34,12 +32,8 @@ import type { AuthenticatedWebSocket } from '../../ws/types.js';
 import type { PongGameState } from './types.js';
 
 /** Sliding-window thresholds (design §7). */
-const DUPLICATE_THRESHOLD = 3;
 const DUPLICATE_WINDOW_MS = 5_000;
 const SPEED_CLAMP_WINDOW_MS = 10_000;
-
-/** WebSocket close code for confirmed anti-cheat violations (application range RFC 6455). */
-const CLOSE_CODE_ANTICHEAT = 4004;
 
 /** Step interval at the simulation tick — used to compute the speed-clamp ceiling. */
 const FIXED_DT_MS = 1000 / 60;
@@ -56,8 +50,7 @@ interface PlayerCounters {
 
 export type ValidatorResult =
   | { kind: 'accept'; clampedY: number; sequenceNumber: number }
-  | { kind: 'drop'; reason: 'backwards' | 'duplicate' }
-  | { kind: 'close'; reason: 'duplicates' };
+  | { kind: 'drop'; reason: 'backwards' | 'duplicate' };
 
 export interface AntiCheat {
   /**
@@ -65,7 +58,11 @@ export interface AntiCheat {
    * does NOT mutate `game` — it only reads `lastProcessedSeq` and the
    * current paddle Y. The caller (manager) applies side effects.
    */
-  validateInput(game: PongGameState, input: PongInput, ws: AuthenticatedWebSocket): ValidatorResult;
+  validateInput(
+    game: PongGameState,
+    input: PongInput,
+    _ws: AuthenticatedWebSocket,
+  ): ValidatorResult;
 
   /** Drop the per-game state when a game ends — prevents Map growth over time. */
   forgetGame(duelId: bigint): void;
@@ -103,7 +100,7 @@ export function createAntiCheat(): AntiCheat {
   }
 
   return {
-    validateInput(game, input, ws) {
+    validateInput(game, input, _ws) {
       const slot = input.playerSlot;
       const currentY = slot === 1 ? game.p1Y : game.p2Y;
       const lastSeq = slot === 1 ? game.lastProcessedSeq.p1 : game.lastProcessedSeq.p2;
@@ -135,16 +132,6 @@ export function createAntiCheat(): AntiCheat {
           sequenceNumber: input.sequenceNumber,
           violationCount: count,
         });
-        if (count >= DUPLICATE_THRESHOLD) {
-          logger.error('pong:anticheat:close', {
-            duelId: game.duelId,
-            playerSlot: slot,
-            reason: 'duplicates',
-            violationCount: count,
-          });
-          ws.close(CLOSE_CODE_ANTICHEAT, 'anticheat_violation');
-          return { kind: 'close', reason: 'duplicates' };
-        }
         return { kind: 'drop', reason: 'duplicate' };
       }
 

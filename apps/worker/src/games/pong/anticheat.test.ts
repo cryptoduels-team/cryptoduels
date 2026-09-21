@@ -1,11 +1,11 @@
 /**
  * Anti-cheat validator — adversarial-input table tests per REQ-T3.
  *
- * The validator decides whether each `pong:paddle_input` is accepted,
- * silently dropped, or grounds for immediate disconnect (CLOSE 4004).
- * Tests treat the validator as a pure function (mock socket only for the
- * close-code observation), and use a rolling-window clock injection so
- * violation escalation thresholds are deterministic.
+ * The validator is strictly non-punitive: it decides `accept` or `drop` only.
+ * Socket closure is never an outcome (rate limiter owns flood control;
+ * disconnect-forfeit owns fund safety). Tests treat the validator as a pure
+ * function (mock socket only for the close-code observation), and use a
+ * rolling-window clock injection so violation thresholds are deterministic.
  */
 
 import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
@@ -130,18 +130,19 @@ describe('AntiCheat — sequence validation (REQ-AC2)', () => {
     expect(ws.close).not.toHaveBeenCalled();
   });
 
-  it('AC.S6 — three duplicates within 5 s escalate to CLOSE(4004)', () => {
+  it('AC.S6 — duplicates never close the socket; every result is drop (non-punitive)', () => {
     const ac = createAntiCheat();
     const game = makeGame({ lastProcessedSeq: { p1: 10, p2: 0 } });
     const ws = makeMockSocket();
     const dup = { playerSlot: 1 as const, sequenceNumber: 10, paddleY: 250, receivedAtNs: 0n };
 
-    ac.validateInput(game, dup, ws);
-    ac.validateInput(game, dup, ws);
-    const third = ac.validateInput(game, dup, ws);
-
-    expect(third.kind).toBe('close');
-    expect(ws.close).toHaveBeenCalledWith(4004, expect.stringContaining('anticheat'));
+    // 10 duplicates within 5 s — every result is drop, ws.close never called.
+    for (let i = 0; i < 10; i++) {
+      const r = ac.validateInput(game, dup, ws);
+      expect(r.kind).toBe('drop');
+      if (r.kind === 'drop') expect(r.reason).toBe('duplicate');
+    }
+    expect(ws.close).not.toHaveBeenCalled();
   });
 
   it("AC.S7 — duplicate counter is per-player (one player's duplicates do not close the other)", () => {

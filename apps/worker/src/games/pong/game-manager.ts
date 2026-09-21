@@ -184,7 +184,7 @@ export class PongGameManager {
   /**
    * Enqueue a paddle input after anti-cheat validation. Returns `true` if
    * the input was accepted (server will broadcast its effect next snapshot),
-   * `false` if dropped or socket closed.
+   * `false` if dropped (validator is non-punitive; never closes the socket).
    */
   handleInput(address: `0x${string}`, input: PongInput, ws: AuthenticatedWebSocket): boolean {
     const game = this.getGameByPlayer(address);
