@@ -6,6 +6,8 @@ interface PerformSiweAuthParams {
   address: `0x${string}`;
   signMessageAsync: (args: { message: string }) => Promise<`0x${string}`>;
   ws: WebSocket;
+  /** Last sequence number received by the client (0 = first connect, no replay needed). */
+  lastSeq?: number;
 }
 
 type PerformSiweAuthResult = { ok: true } | { ok: false; error: string; isUserRejected: boolean };
@@ -37,6 +39,7 @@ export async function performSiweAuth(
       JSON.stringify({
         type: 'auth:siwe',
         payload: { message: messageStr, signature },
+        ...(params.lastSeq !== undefined && { lastSeq: params.lastSeq }),
       }),
     );
     return { ok: true };

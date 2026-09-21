@@ -53,6 +53,8 @@ export function useWebSocket({
   const circuitOpenAtRef = useRef(0);
   const pendingRequestsRef = useRef<Map<string, { ts: number; resolved: boolean }>>(new Map());
   const pendingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
+  /** Monotonically increasing outbound sequence — sent as lastSeq in auth. */
+  const seqRef = useRef(0);
 
   const MAX_AUTH_FAILURES = 3;
   const CIRCUIT_OPEN_MS = 30_000;
@@ -66,6 +68,7 @@ export function useWebSocket({
         wsLog('ws:backpressure_drop', { msgType: msg.type, buffered: ws.bufferedAmount });
         return;
       }
+      seqRef.current += 1;
       ws.send(JSON.stringify(msg));
       if (msg.type === 'ack') return;
       const corrId =
@@ -190,7 +193,13 @@ export function useWebSocket({
       if (msg.type === 'nonce' || (typeof nonceValue === 'string' && !msg.type)) {
         setState('authenticating');
         const nonce = String(nonceValue);
-        const result = await performSiweAuth({ nonce, address, signMessageAsync, ws });
+        const result = await performSiweAuth({
+          nonce,
+          address,
+          signMessageAsync,
+          ws,
+          lastSeq: seqRef.current,
+        });
         if (!result.ok) {
           wsLog('ws:siwe_auth_failed', {
             error: result.error,

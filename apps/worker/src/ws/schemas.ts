@@ -53,6 +53,8 @@ export const AuthMessageSchema = z.object({
     message: z.string().min(1).max(2048),
     signature: z.string().min(1).max(256),
   }),
+  /** Last sequence number sent by the client — used for replay on reconnect. */
+  lastSeq: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
 });
 
 export const QueueJoinSchema = z.object({

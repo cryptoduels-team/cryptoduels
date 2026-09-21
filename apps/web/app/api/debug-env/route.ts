@@ -5,9 +5,34 @@
  * disclosure. Returns set/not-set status ONLY for NEXT_PUBLIC_* variables;
  * no actual values or operational metadata are exposed.
  */
-import { webEnv } from '@/config/env.server';
 
-export function GET() {
+import { headers } from 'next/headers';
+import { webEnv } from '@/config/env.server';
+import {
+  createSlidingWindowLimiter,
+  getClientIp,
+  toRateLimitedResponse,
+} from '@/shared/lib/rate-limit';
+
+/**
+ * Debug endpoint rate-limited: 3 requests per 60s per IP.
+ * Prevents abuse of debug info in development.
+ */
+const debugLimiter = createSlidingWindowLimiter(3, 60_000);
+
+export async function GET(): Promise<Response> {
+  const headersList = await headers();
+  const ip = getClientIp(headersList);
+  const result = debugLimiter.limit(ip);
+
+  if (!result.success) {
+    const [response, headersInit] = toRateLimitedResponse(result);
+    return Response.json(response.body, {
+      status: 429,
+      headers: headersInit,
+    });
+  }
+
   const isProd = process.env.NODE_ENV === 'production';
   if (isProd) {
     return new Response('Not Found', { status: 404 });

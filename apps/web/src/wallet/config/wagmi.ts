@@ -24,6 +24,33 @@ import { IS_INTEGRATION } from '@/wallet/config/is-integration';
 export { IS_INTEGRATION };
 
 /**
+ * Fiat on-ramp address prefix required by Ronin Pay.
+ *
+ * Ronin's fiat on-ramp (Pay gateway) expects wallet addresses
+ * prefixed with `ronin:` (e.g. `ronin:0xdef...123`).
+ * This constant is used by the deposit flow to build the on-ramp
+ * redirect URL.
+ *
+ * @see https://docs.roninchain.com/ronin-wallet/fiat-on-ramp
+ */
+export const RONIN_FIAT_ONRAMP_ADDRESS_PREFIX = 'ronin:';
+
+/**
+ * Default redirect URL for keyless wallet flows.
+ * Must match the URI registered in the Ronin Developer Console
+ * under Wallet & Authentication → Redirect URIs.
+ *
+ * Currently derived from window.location.origin in the config
+ * (see appMetadata.appUrl). If a custom redirect URI is required
+ * (e.g. for subdomain deployment), set
+ * `NEXT_PUBLIC_REDIRECT_URL` and import this constant.
+ */
+export const REDIRECT_URL =
+  typeof window !== 'undefined'
+    ? window.location.origin
+    : (process.env.NEXT_PUBLIC_REDIRECT_URL ?? 'https://cryptoduels.gg');
+
+/**
  * Saigon testnet with multicall3 disabled.
  *
  * After the OP Stack migration (Feb 2026), Saigon's Multicall3 contract at the
@@ -171,7 +198,8 @@ function createWagmiConfig() {
     appMetadata: {
       appName: 'CryptoDuels',
       appIcon: '/icon.svg',
-      appUrl: typeof window !== 'undefined' ? window.location.origin : 'https://cryptoduels.gg',
+      // Must match the redirect URI registered in Ronin Developer Console.
+      appUrl: REDIRECT_URL,
     },
     transports: {
       [ronin.id]: http(roninRpc),

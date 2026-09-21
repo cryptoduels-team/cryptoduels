@@ -63,6 +63,27 @@ describe('AuthMessageSchema', () => {
     expect(result.success).toBe(true);
   });
 
+  it('accepts optional lastSeq', () => {
+    const result = AuthMessageSchema.safeParse({
+      type: 'auth:siwe',
+      payload: { message: 'siwe message', signature: '0xabc' },
+      lastSeq: 42,
+    });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.lastSeq).toBe(42);
+    }
+  });
+
+  it('rejects negative lastSeq', () => {
+    const result = AuthMessageSchema.safeParse({
+      type: 'auth:siwe',
+      payload: { message: 'siwe message', signature: '0xabc' },
+      lastSeq: -1,
+    });
+    expect(result.success).toBe(false);
+  });
+
   it('rejects empty payload', () => {
     expect(AuthMessageSchema.safeParse({ type: 'auth:siwe', payload: {} }).success).toBe(false);
   });

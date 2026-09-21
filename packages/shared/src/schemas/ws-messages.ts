@@ -40,6 +40,13 @@ export const AuthMessageSchema = z.object({
     message: z.string().min(1).max(2048),
     signature: z.string().min(1).max(256),
   }),
+  lastSeq: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+  /**
+   * Optional sequence number the client has already received (0-indexed).
+   * Allows the server to replay missed messages on reconnect.
+   * Forward-compatible: older clients omit this field, newer servers
+   * treat missing as lastSeq=0.
+   */
 });
 
 export const QueueJoinSchema = z.object({

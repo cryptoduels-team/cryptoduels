@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useBlockNumber, useWatchContractEvent } from 'wagmi';
+import { useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';
 import {
@@ -9,6 +9,8 @@ import {
   extractAndVerifyDuelLog,
   type VerifiedResult,
 } from '@/duels/lib/duel-log-verifier';
+import { trackEvent } from '@/shared/lib/analytics';
+import { notify } from '@/shared/lib/notify';
 
 /**
  * Discriminated state machine for `useDuelResultVerification`.
@@ -66,6 +68,12 @@ export function useDuelResultVerification(
   // Terminal-state guard outside React render — prevents late `onLogs` from
   // regressing terminal state when StrictMode double-invokes the callback.
   const terminalRef = useRef(false);
+
+  // Polling refs — guard setState after unmount, track active polling, attempts, and client
+  const pollingRef = useRef(false);
+  const pollingTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const pollingAttemptsRef = useRef(0);
+  const clientRef = useRef<ReturnType<typeof usePublicClient>>(undefined);
 
   // Reset state machine when `duelId` changes (R3-01 cross-model fix).
   // biome-ignore lint/correctness/useExhaustiveDependencies: only `duelId` resets the machine
@@ -125,6 +133,12 @@ export function useDuelResultVerification(
     },
   });
 
+  // ── grv-06: publicClient ref for polling (avoids hook-in-callback) ────────
+  const publicClient = usePublicClient({ chainId: CHAIN_ID });
+  useEffect(() => {
+    clientRef.current = publicClient;
+  }, [publicClient]);
+
   // ── grv-04: blockTag safe for finality (post-L2: ~12s confirmation) ──────
   const { data: safeBlock } = useBlockNumber({
     watch: true,
@@ -142,6 +156,132 @@ export function useDuelResultVerification(
       if (duelId) sessionStorage.removeItem(storageKey(duelId));
     }
   }, [safeBlock, state, duelId]);
+
+  // ── grv-06: polling fallback ────────────────────────────────────────────
+  // When optimistic and no terminal event arrives, poll on-chain for DuelResolved
+  // via viem getContractEvents. Max 10 attempts at 4s intervals, starting ~3s
+  // after optimistic. Monotonic: never downgrades from verified|mismatch.
+  // Ref-based guard prevents setState after unmount/terminal.
+  useEffect(() => {
+    // If no longer optimistic, stop all polling
+    if (state.kind !== 'optimistic' || !duelId) {
+      pollingRef.current = false;
+      pollingAttemptsRef.current = 0;
+      if (pollingTimerRef.current) {
+        clearTimeout(pollingTimerRef.current);
+        pollingTimerRef.current = undefined;
+      }
+      return;
+    }
+
+    // Already polling — nothing to start
+    if (pollingRef.current) return;
+
+    // Start polling
+    pollingRef.current = true;
+    pollingAttemptsRef.current = 0;
+
+    // Start after ~3s to give useWatchContractEvent time to fire
+    const initialDelay = setTimeout(() => {
+      const poll = () => {
+        // Guard: not polling anymore or max attempts reached
+        if (!pollingRef.current || pollingAttemptsRef.current >= 10) {
+          return;
+        }
+
+        pollingAttemptsRef.current++;
+        const client = clientRef.current;
+
+        if (!client) {
+          // RPC unavailable — keep trying
+          pollingTimerRef.current = setTimeout(poll, 4_000);
+          return;
+        }
+
+        client
+          .getContractEvents({
+            address: VAULT_ADDRESS,
+            abi: vaultAbi,
+            eventName: 'DuelResolved',
+            args: { duelId },
+            fromBlock: 0n,
+          })
+          .then((outcomes) => {
+            if (!pollingRef.current) return;
+
+            for (const log of outcomes) {
+              const outcome = extractAndVerifyDuelLog([log as DuelResolvedLog], duelId, wsWinner);
+
+              if (outcome) {
+                pollingRef.current = false;
+
+                if (outcome.state === 'mismatch') {
+                  setState({
+                    kind: 'mismatch',
+                    verifiedResult: outcome.verifiedResult,
+                  });
+                } else {
+                  setState({
+                    kind: 'verified',
+                    verifiedResult: outcome.verifiedResult,
+                    blockNumber: outcome.verifiedResult.blockNumber,
+                  });
+                }
+                return;
+              }
+            }
+
+            // No match yet — schedule next poll (4s interval)
+            if (pollingRef.current && pollingAttemptsRef.current < 10) {
+              pollingTimerRef.current = setTimeout(poll, 4_000);
+            } else {
+              pollingRef.current = false;
+            }
+          })
+          .catch(() => {
+            if (!pollingRef.current) return;
+            pollingTimerRef.current = setTimeout(poll, 4_000);
+          });
+      };
+
+      poll();
+    }, 3_000);
+
+    // Cleanup: abort polling on unmount or dependency change
+    return () => {
+      pollingRef.current = false;
+      pollingAttemptsRef.current = 0;
+      clearTimeout(initialDelay);
+      if (pollingTimerRef.current) {
+        clearTimeout(pollingTimerRef.current);
+        pollingTimerRef.current = undefined;
+      }
+    };
+  }, [duelId, state, wsWinner]);
+
+  // ── grv-06: mismatch alert (once per session per duelId) ─────────────────
+  useEffect(() => {
+    if (state.kind !== 'mismatch' || !duelId) return;
+
+    const key = `mismatch-alerted:${duelId}`;
+    if (sessionStorage.getItem(key)) return; // already fired this session
+
+    sessionStorage.setItem(key, 'true');
+
+    const winner = state.kind === 'mismatch' ? state.verifiedResult.winner : undefined;
+
+    const mismatchProps = {
+      duelId: duelId.toString(),
+      ...(wsWinner && { wsWinner }),
+      ...(winner && { onChainWinner: winner }),
+    };
+    trackEvent('duel_mismatch', mismatchProps as Record<string, string | number | boolean>);
+
+    notify('Duel result mismatch', {
+      description: `On-chain result (winner: ${winner?.slice(0, 10)}…) disagrees with WS prediction. Using on-chain truth.`,
+      type: 'error',
+    });
+  }, [state, duelId, wsWinner]);
 
   // ── grv-03: sessionStorage persistence ──────────────────────────────────
   // Persist non-pending state to sessionStorage for mid-session tab-close recovery

@@ -86,8 +86,8 @@ rules:
   - id: rns-integration/aria-label-rns
     type: pattern
     target: "apps/web/src/shared/ui/PlayerName*"
-    expect: "aria-label"
-    description: "PlayerName debe incluir aria-label con nombre RNS + address para screen readers"
+    expect: "aria-label|sr-only"
+    description: "PlayerName debe exponer nombre RNS + address a screen readers (aria-label con rol apropiado o span sr-only)"
     severity: warn
 
   - id: rns-integration/chainid-required

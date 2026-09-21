@@ -31,4 +31,9 @@ export interface AuthenticatedWebSocket extends WebSocket {
   lastAuthValidation: number;
   /** Timer that periodically re-validates the SIWE session every 30 min. Cleared on close. */
   reauthTimer?: ReturnType<typeof setInterval>;
+  /** Last outbound sequence number sent by the client (from auth message lastSeq).
+   * Used for message replay on reconnect. Currently stored only — delivery is
+   * deferred to a future implementation that requires per-connection outbound buffering.
+   */
+  lastSeq?: number;
 }

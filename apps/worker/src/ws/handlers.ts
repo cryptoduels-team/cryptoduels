@@ -134,6 +134,10 @@ export async function handleAuthMessage(
   const address = normalizeAddress(authResult.address);
   ws.address = address;
   ws.lastAuthValidation = Date.now();
+  // Store lastSeq for future replay delivery (deferred: requires outbound buffer).
+  if (result.data.lastSeq !== undefined) {
+    ws.lastSeq = result.data.lastSeq;
+  }
   if (ws.authTimeout) {
     clearTimeout(ws.authTimeout);
     ws.authTimeout = undefined;
