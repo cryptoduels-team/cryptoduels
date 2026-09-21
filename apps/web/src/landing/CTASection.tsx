@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 
@@ -77,7 +76,7 @@ export function CTASection() {
           </button>
 
           <p className="text-sm text-text-dimmed">
-            Construido en Ronin · VRF verificado · Código abierto
+            Construido en Ronin · VRF verificado · código abierto
           </p>
         </div>
       </div>

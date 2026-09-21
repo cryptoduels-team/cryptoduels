@@ -35,7 +35,7 @@ describe('CTASection', () => {
   it('CTA.4 — renders the trust footer line', () => {
     render(<CTASection />);
     expect(
-      screen.getByText('Construido en Ronin · VRF verificado · Código abierto'),
+      screen.getByText('Construido en Ronin · VRF verificado · código abierto'),
     ).toBeInTheDocument();
   });
 });

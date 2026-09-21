@@ -170,7 +170,7 @@ describe('useWebSocket — error/edge paths', () => {
 
   it('UW.E2 — invalid JSON on incoming frame logs ws:invalid_json and skips', async () => {
     setWalletConnected(true);
-    const { result } = renderWsHook();
+    renderWsHook();
 
     const ws = MockWebSocket.lastInstance();
     await act(async () => {
@@ -185,7 +185,7 @@ describe('useWebSocket — error/edge paths', () => {
 
   it('UW.E3 — payload non-object (array) logs ws:invalid_payload_shape', async () => {
     setWalletConnected(true);
-    const { result } = renderWsHook();
+    renderWsHook();
 
     const ws = MockWebSocket.lastInstance();
     // JSON.parse('null') === null → typeof 'object' but === null → invalid
@@ -217,7 +217,7 @@ describe('useWebSocket — error/edge paths', () => {
   it('UW.E5 — SIWE signMessageAsync throws Error → ws:siwe_auth_failed log + close 4001', async () => {
     setWalletConnected(true);
     mockSignMessageAsync.mockRejectedValueOnce(new Error('user-rejected'));
-    const { result } = renderWsHook();
+    renderWsHook();
 
     const ws = MockWebSocket.lastInstance();
     await act(async () => {
@@ -235,7 +235,7 @@ describe('useWebSocket — error/edge paths', () => {
     setWalletConnected(true);
     // Some wallets reject with a bare string. Covers `err instanceof Error ? ... : String(err)`.
     mockSignMessageAsync.mockRejectedValueOnce('user-cancelled-popup');
-    const { result } = renderWsHook();
+    renderWsHook();
 
     const ws = MockWebSocket.lastInstance();
     await act(async () => {
@@ -279,7 +279,7 @@ describe('useWebSocket — error/edge paths', () => {
 
   it('UW.E7 — onerror dispatches ws:transport_error log + ws.close()', async () => {
     setWalletConnected(true);
-    const { result } = renderWsHook();
+    renderWsHook();
 
     const ws = MockWebSocket.lastInstance();
     await act(async () => {

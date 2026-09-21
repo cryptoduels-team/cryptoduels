@@ -40,7 +40,7 @@ const TRUST_SIGNALS = [
         <path d="M2 12l10 5 10-5" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
       </svg>
     ),
-    label: 'Código abierto',
+    label: 'código abierto',
     description: 'El contrato del vault y el frontend son de código abierto en GitHub.',
   },
   {

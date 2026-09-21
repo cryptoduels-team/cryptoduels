@@ -21,9 +21,6 @@ import { sileo } from 'sileo';
 // Constants
 // ---------------------------------------------------------------------------
 
-/** Maximum toasts stacked at once. Prevents visual overflow on small screens. */
-const MAX = 3;
-
 // ---------------------------------------------------------------------------
 // Core notification API
 // ---------------------------------------------------------------------------
