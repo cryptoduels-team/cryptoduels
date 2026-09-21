@@ -210,23 +210,26 @@ describe('AntiCheat — speed clamp (REQ-AC1)', () => {
     );
   });
 
-  it('AC.P3 — five speed-clamp events within 10 s escalate to CLOSE(4004)', () => {
+  it('AC.P3 — twenty clamped inputs within 10 s never close the socket; every result is accept', () => {
     const ac = createAntiCheat();
     const game = makeGame({ p1Y: 50, lastProcessedSeq: { p1: 0, p2: 0 } });
     const ws = makeMockSocket();
+    const maxStep = 600 * (1000 / 60 / 1000); // MAX_PADDLE_SPEED * dt
 
-    for (let i = 1; i <= 5; i++) {
+    for (let i = 1; i <= 20; i++) {
       const r = ac.validateInput(
         game,
         { playerSlot: 1, sequenceNumber: i, paddleY: 450, receivedAtNs: 0n },
         ws,
       );
-      if (i < 5) expect(r.kind).toBe('accept');
-      else {
-        expect(r.kind).toBe('close');
-        expect(ws.close).toHaveBeenCalledWith(4004, expect.stringContaining('anticheat'));
+      expect(r.kind).toBe('accept');
+      if (r.kind === 'accept') {
+        // clampedY must advance at most maxStep + 1.0 per input from currentY
+        const clampedStep = Math.abs(r.clampedY - 50);
+        expect(clampedStep).toBeLessThanOrEqual(maxStep + 1.0);
       }
     }
+    expect(ws.close).not.toHaveBeenCalled();
   });
 
   it('AC.P4 — speed-clamp counter rolls off after 10 s', () => {

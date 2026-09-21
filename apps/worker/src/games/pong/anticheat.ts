@@ -12,8 +12,10 @@
  * Two violation classes carry rolling-window counters per player:
  *   - **Duplicate sequenceNumber** — 3 within 5 s ⇒ close.
  *     Backwards sequences are NOT counted (likely network reorder).
- *   - **Speed-clamp event** — 5 within 10 s ⇒ close.
- *     The clamp itself is applied silently; persistence is what escalates.
+ *   - **Speed-clamp event** — counted and logged for ops visibility, never
+ *     escalates to close. Server-side clamping already caps physical paddle
+ *     speed (a far target grants zero advantage); escalation only harmed
+ *     legit flick players who dispatch ~30 Hz absolute pointer targets.
  *
  * Counters are kept inside the validator instance (one per `PongGameManager`),
  * keyed by `{duelId, playerSlot}`. They are pruned lazily — events older
@@ -34,7 +36,6 @@ import type { PongGameState } from './types.js';
 /** Sliding-window thresholds (design §7). */
 const DUPLICATE_THRESHOLD = 3;
 const DUPLICATE_WINDOW_MS = 5_000;
-const SPEED_CLAMP_THRESHOLD = 5;
 const SPEED_CLAMP_WINDOW_MS = 10_000;
 
 /** WebSocket close code for confirmed anti-cheat violations (application range RFC 6455). */
@@ -56,7 +57,7 @@ interface PlayerCounters {
 export type ValidatorResult =
   | { kind: 'accept'; clampedY: number; sequenceNumber: number }
   | { kind: 'drop'; reason: 'backwards' | 'duplicate' }
-  | { kind: 'close'; reason: 'duplicates' | 'speed_clamps' };
+  | { kind: 'close'; reason: 'duplicates' };
 
 export interface AntiCheat {
   /**
@@ -187,16 +188,6 @@ export function createAntiCheat(): AntiCheat {
           clampedDelta: clampedY - currentY,
           violationCount: count,
         });
-        if (count >= SPEED_CLAMP_THRESHOLD) {
-          logger.error('pong:anticheat:close', {
-            duelId: game.duelId,
-            playerSlot: slot,
-            reason: 'speed_clamps',
-            violationCount: count,
-          });
-          ws.close(CLOSE_CODE_ANTICHEAT, 'anticheat_violation');
-          return { kind: 'close', reason: 'speed_clamps' };
-        }
       }
 
       return { kind: 'accept', clampedY, sequenceNumber: input.sequenceNumber };
