@@ -1,13 +1,14 @@
 name: Deploy Worker (Railway)
 
-# Explicit CI-driven deploys to Railway. The GitHub → Railway integration
-# webhook proved unreliable (it silently skipped deploys and left production
-# 234 commits stale for days), so this workflow is the authoritative deploy
-# path for the worker service: every merge to main is deployed and the job
-# fails loudly if the build or healthcheck fails.
+# Explicit CI-driven deploys to Railway, executed on the LOCAL self-hosted
+# runner (unlimited minutes, no GitHub-hosted billing). The GitHub → Railway
+# integration webhook proved unreliable (it silently skipped deploys and left
+# production 234 commits stale for days), so this workflow is the authoritative
+# deploy path for the worker service: every merge to main is deployed and the
+# job fails loudly if the build or healthcheck fails.
 #
-# Required secret: RAILWAY_TOKEN — a Worker/Team token created at
-# https://railway.com/account/tokens and added to this repository's secrets.
+# Requires the local runner (C:\actions-runner, started at logon via the
+# Startup-folder launcher) and the RAILWAY_TOKEN repository secret.
 
 on:
   push:
@@ -17,19 +18,28 @@ concurrency:
   group: deploy-worker
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   deploy:
-    name: railway up (worker)
-    runs-on: ubuntu-latest
+    name: railway up (worker, self-hosted)
+    runs-on: [self-hosted, windows-local]
     timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install Railway CLI
-        # The npm package fetches the platform binary in its postinstall;
-        # postinstall scripts run normally on GitHub-hosted runners.
-        run: npm install -g @railway/cli@5
+      - name: Ensure Railway CLI
+        # The machine already ships railway.exe (>= 5.42.1 required for IaC).
+        # Install only when missing, so runner users without the pinned
+        # binary in PATH still work.
+        run: |
+          if ! command -v railway >/dev/null 2>&1; then
+            npm install -g @railway/cli@5
+          fi
+          railway --version
 
       - name: Deploy
         run: railway up --service worker --ci
