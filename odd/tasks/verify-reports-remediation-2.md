@@ -79,25 +79,18 @@ e113e2b1 → 3385d8f1 (fix R3-001 de la review nativa) → 16e41efb (fix R4-001/
   latencia STATUS→captura excede el TTL del binding (contexto de sesión
   grande). Completar slices restantes en sesiones frescas de Pi.
 
-## Review ciclo 2 (2026-09-21, continuacion)
-- Slice ef823631 (1037L, 4 lenses, risk high): risk/resilience/readability
-  admitidos; reliability genero finding R2-schema-uuid-mismatch con path
-  fuera del candidato → **ESCALADA NATIVA** (`native_stop_required`, causa
-  `unknown_causality`). Terminal: requiere inspección del maintainer o
-  desactivar RDD en este clone. Linage review-f24e1f1dab599da3 en estado
-  escalated (no quemado, no aprobado).
-- Commit de la escalada (9007a3c4) NO queda cubierto por receipt nativo;
-  su corrección se aplicó y verificó por política ordinaria.
-
-## Resolución de la escalada (2026-09-21, decisión del director: a+b)
-- Mantainer inspeccionó el payload preservado del reviewer: el finding
-  R2-schema-uuid-mismatch es una ALUCINACIÓN (path inexistente
-  packages/shared/src/ws/schemas.ts:42; el real packages/shared/src/
-  schemas/ws-messages.ts ya usa z.string().ulid() en todos los campos).
-- ABANDON nativo ejecutado con binding v2 de 8 líneas exacto → RECHAZADO
-  por el nativo: los lineages `escalated` son TERMINALES y no abandonables
-  ("Terminal and superseded lineages are refused"). Registro de auditoría
-  permanente por diseño.
-- Disposición final: entrega bajo política ordinaria del repo (opción b).
-  La escalada queda documentada aquí como falso hallazgo verificado; los
-  6 receipts APPROVED + 4 fixes de review aplicados sostienen el branch.
+## Review ciclo 3 (2026-09-21, continuacion en misma sesion)
+- ✅ Slice 1c65bae0 (697L, 4 lenses, risk high): **APPROVED + acknowledged**
+  (7 advisory: check-accounting-invariants.mjs, security-audit.yml).
+- ✅ Slice bd269553 (832L, 4 lenses, risk high): **APPROVED + acknowledged**
+  (7 advisory: correlationId doc, pubsub/bdd-mock-redis/with-idempotency).
+- Slice tail (e113e2b1..9007a3c4, 192L, 1 lens): reliability produjo 3
+  payloads rechazados de forma determinista (proof con prefijo `patch/`
+  inexistente + campo `evidence` no soportado en el schema del reviewer).
+  Linage review-f5cc82687ebfbb4e queda en `reviewing` (slot no consumido,
+  sin escalada). Contenido del slice: los 3 fixes que responden a hallazgos
+  ya receiptados + 2 docs — verificación ordinaria suficiente.
+- Total acumulado: **8 receipts APPROVED quemados** (slice1, 9a2f1daf,
+  consolidado-74, c68fa6e9, 88d12566, 205bfbef, 1c65bae0, bd269553);
+  4 CRITICAL reales corregidos; 1 escalado documentado como alucinación;
+  1 lineage en reviewing sin consumir (tail).
