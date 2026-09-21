@@ -104,7 +104,7 @@ cryptoduels/
 | `@rocketh/viem` | ^0.19.15 | Integracion viem |
 | `viem` | 2.56.3 | Interaccion blockchain |
 | `fast-check` | ^4.10.0 | Property-based testing |
-| `dotenv` | ^17.4.2 | Variables de entorno |
+| `dotenv` | ^18.0.0 | Variables de entorno |
 | `typescript` | ~6.0.3 | Tipado |
 
 > **Nota VRF**: `@roninchain/vrf` sigue sin instalarse como paquete — la integracion es
@@ -180,7 +180,7 @@ cryptoduels/
 | `p-limit` | ^7.3.2 | Concurrencia acotada |
 | `effect` | 4.0.0-rc.115 | Resiliencia RPC/operator (pin exacto, ADR-0009) |
 | `chess.js` | ^1.4.0 | Motor de ajedrez server-side |
-| `dotenv` | ^17.4.2 | Variables de entorno |
+| `dotenv` | ^18.0.0 | Variables de entorno |
 | `tsx` | ^4.23.13 | Ejecucion TypeScript en desarrollo |
 | `tsup` | ^8.5.1 | Bundling de produccion |
 | `vitest` | ^4.1.11 | Testing (`--pool=forks`) |
