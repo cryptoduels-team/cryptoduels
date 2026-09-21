@@ -63,6 +63,8 @@ export function quickTo(
   defaults: gsap.TweenVars,
 ): (value: number) => void {
   if (!element || !_gsap) return () => {};
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return (_gsap as any).quickTo(element, prop, defaults);
+  // _gsap is the gsap singleton; quickTo returns a setter function.
+  // Cast via unknown to preserve the return type without 'as any'.
+  type QuickToFn = (el: Element, prop: string, vars: gsap.TweenVars) => (value: number) => void;
+  return (_gsap as unknown as { quickTo: QuickToFn }).quickTo(element, prop, defaults);
 }

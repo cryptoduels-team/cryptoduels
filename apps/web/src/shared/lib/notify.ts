@@ -13,8 +13,9 @@
  *
  * NOT_IMPL gaps filled: 4 of 4
  */
-import { sileo } from 'sileo';
+
 import type { SileoOptions } from 'sileo';
+import { sileo } from 'sileo';
 
 // ---------------------------------------------------------------------------
 // Constants

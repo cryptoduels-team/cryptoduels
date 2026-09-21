@@ -33,7 +33,10 @@ describe('RnsAddressInput', () => {
   });
 
   it('shows resolving status for .ron names', async () => {
-    vi.mocked(useRnsAddress).mockReturnValue({ data: undefined, isLoading: true } as any);
+    vi.mocked(useRnsAddress).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+    } as ReturnType<typeof useRnsAddress>);
     render(<RnsAddressInput onResolve={vi.fn()} />);
     const input = screen.getByPlaceholderText('player.ron o 0x...');
     const user = userEvent.setup();

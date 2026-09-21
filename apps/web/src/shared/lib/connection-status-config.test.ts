@@ -16,12 +16,15 @@ describe('createConnectionStatusConfig', () => {
       'disconnected',
     ];
     for (const state of states) {
-      expect(config[state]).toBeDefined();
-      expect(config[state].label).toBeTypeOf('string');
-      expect(config[state].color).toBeTypeOf('string');
-      expect(config[state].pulse).toBeTypeOf('boolean');
-      expect(config[state].ariaLabel).toBeTypeOf('string');
-      expect(config[state].variant).toBeTypeOf('string');
+      expect(config[state]).toEqual(
+        expect.objectContaining({
+          label: expect.any(String),
+          color: expect.any(String),
+          pulse: expect.any(Boolean),
+          ariaLabel: expect.any(String),
+          variant: expect.any(String),
+        }),
+      );
     }
   });
 
@@ -85,8 +88,10 @@ describe('createConnectionStatusConfig', () => {
 
   it('default config is frozen — immutable', () => {
     const config = createConnectionStatusConfig();
+    // Cast to mutable record to attempt mutation (readonly type blocks at
+    // compile time; the Object.freeze guard is the runtime behavior tested).
     expect(() => {
-      (config.connected as any).label = 'Hacked';
+      (config.connected as { label: string }).label = 'Hacked';
     }).toThrow();
   });
 });

@@ -180,7 +180,7 @@ describe('HistoryContent — aria-busy on loading', () => {
     // After loading completes, the main wrapper should not have aria-busy="true"
     const heading = screen.getByRole('heading', { level: 1, name: 'Historial de duelos' });
     const wrapper = heading.closest('div')?.parentElement;
-    expect(wrapper).toBeDefined();
+    expect(wrapper).toBeTruthy();
     expect(wrapper).not.toHaveAttribute('aria-busy', 'true');
   });
 });

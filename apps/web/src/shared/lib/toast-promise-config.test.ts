@@ -8,10 +8,9 @@ import {
 describe('createToastPromiseConfig', () => {
   it('returns config with loading, success, and error keys', () => {
     const config = createToastPromiseConfig('deposit');
-    expect(config.loading).toBeDefined();
-    expect(config.loading.title).toBeTypeOf('string');
-    expect(config.success).toBeDefined();
-    expect(config.error).toBeDefined();
+    expect(config.loading).toEqual(expect.objectContaining({ title: expect.any(String) }));
+    expect(config.success).toEqual(expect.objectContaining({ title: expect.any(String) }));
+    expect(config.error).toEqual(expect.objectContaining({ title: expect.any(String) }));
   });
 
   it('uses Spanish labels for deposit operation', () => {
@@ -81,9 +80,9 @@ describe('createToastPromiseConfig', () => {
       onClick: () => {},
     };
     const config = createToastPromiseConfig('deposit', { action });
-    expect(config.action).toBeDefined();
-    expect(config.action?.label).toBe('Reintentar');
-    expect(typeof config.action?.onClick).toBe('function');
+    expect(config.action).toEqual(
+      expect.objectContaining({ label: 'Reintentar', onClick: expect.any(Function) }),
+    );
   });
 
   it('action is undefined when not provided', () => {

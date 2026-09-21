@@ -43,16 +43,21 @@ describe('GameRegistry · property-based invariants', () => {
 
     // Probe both registered slots (frozen + sealed both reject) and novel
     // keys (only frozen rejects — distinguishes from sealed-only).
+    // Cast to mutable record so the test can attempt mutation (readonly type
+    // blocks it at compile time, but the frozen guard is the runtime behavior
+    // we're verifying).
+    const mutableIcons: Record<number, unknown> = GAME_ICONS as Record<number, unknown>;
     fc.assert(
       fc.property(
         arbRegisteredGameType,
         fc.string({ minLength: 6, maxLength: 12 }),
         (registeredKey, novelKey) => {
           expect(() => {
-            (GAME_ICONS as any)[registeredKey] = null;
+            mutableIcons[registeredKey] = null;
           }).toThrow();
+          // Novel key (non-number — type mismatch, but frozen blocks anyway)
           expect(() => {
-            (GAME_ICONS as any)[novelKey] = null;
+            mutableIcons[novelKey as unknown as number] = null;
           }).toThrow();
         },
       ),
@@ -76,9 +81,8 @@ describe('GameRegistry · property-based invariants', () => {
     fc.assert(
       fc.property(arbRegisteredGameType, (gt) => {
         const plugin = getGame(gt);
-        expect(plugin).toBeDefined();
-        if (!plugin) return;
-        expect(plugin.id).toBe(gt);
+        // Registered gameTypes always return a plugin (registry is frozen)
+        expect(plugin!.id).toBe(gt);
       }),
       { numRuns: 5 },
     );
@@ -98,8 +102,8 @@ describe('GameRegistry · property-based invariants', () => {
     fc.assert(
       fc.property(arbRegisteredGameType, (gt) => {
         // Registered types: GAME_ICONS has an entry; getGameIcon returns it.
-        expect(GAME_ICONS[gt]).toBeDefined();
-        expect(getGameIcon(gt)).toBe(GAME_ICONS[gt]);
+        const icon = GAME_ICONS[gt] as (...args: unknown[]) => unknown;
+        expect(getGameIcon(gt)).toBe(icon);
       }),
       { numRuns: 5 },
     );
@@ -109,7 +113,8 @@ describe('GameRegistry · property-based invariants', () => {
     fc.assert(
       fc.property(fc.integer({ min: 100, max: 1_000 }), (unknownGt) => {
         const icon = getGameIcon(unknownGt);
-        expect(icon).toBeDefined();
+        // Fallback icon must be a function (a React component)
+        expect(typeof icon).toBe('function');
       }),
       { numRuns: 10 },
     );

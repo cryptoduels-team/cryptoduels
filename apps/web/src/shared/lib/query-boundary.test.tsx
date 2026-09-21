@@ -17,7 +17,7 @@ function createWrapper() {
 describe('QueryBoundary', () => {
   it('renders children when no error', () => {
     render(QueryBoundary({ children: 'Datos cargados' }), { wrapper: createWrapper() });
-    expect(screen.getByText('Datos cargados')).toBeDefined();
+    expect(screen.getByText('Datos cargados')).toHaveTextContent('Datos cargados');
   });
 
   it('renders children alongside fallback when fallback provided', () => {
@@ -31,7 +31,7 @@ describe('QueryBoundary', () => {
     render(QueryBoundary({ title: 'Error al cargar duelos', children: 'Datos' }), {
       wrapper: createWrapper(),
     });
-    expect(screen.getByText('Datos')).toBeDefined();
+    expect(screen.getByText('Datos')).toHaveTextContent('Datos');
   });
 
   it('exposes reset availability via data attribute', () => {

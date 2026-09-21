@@ -285,11 +285,9 @@ describe('DuelLogVerifier · property-based invariants', () => {
           //   - partial AT watchedId → reason 'partial-decode', skip.duelId = watchedId
           expect(skips).toHaveLength(2);
           const unrelated = skips.find((s) => s.reason === 'unrelated-duel');
-          expect(unrelated).toBeDefined();
           expect(unrelated?.duelId).toBe(otherId);
 
           const partialSkip = skips.find((s) => s.reason === 'partial-decode');
-          expect(partialSkip).toBeDefined();
           expect(partialSkip?.duelId).toBe(watchedId);
           expect(partialSkip?.missing).toContain('winner');
         },

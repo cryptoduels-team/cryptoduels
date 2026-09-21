@@ -1,4 +1,6 @@
+import type { MoveLogEntry } from '@cryptoduels/shared/src/types/anticheat';
 import { act, renderHook } from '@testing-library/react';
+import type { Chess } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
@@ -31,7 +33,7 @@ import { useChessBot } from './useChessBot';
 // Helpers
 // ---------------------------------------------------------------------------
 
-function createMockGame(fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1') {
+function createMockGame(fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'): Chess {
   let currentFen = fen;
   return {
     fen: vi.fn(() => currentFen),
@@ -41,16 +43,16 @@ function createMockGame(fen = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQk
       return { from: m.from, to: m.to };
     }),
     board: vi.fn(() => []),
-  };
+  } as unknown as Chess;
 }
 
 function createDefaultOptions(overrides: Record<string, unknown> = {}) {
   const game = createMockGame();
   return {
-    game: game as any,
+    game,
     gameOver: false,
     isPlayerTurn: false,
-    moveLogRef: { current: [] } as any,
+    moveLogRef: { current: [] as MoveLogEntry[] },
     onMoveApplied: vi.fn(),
     checkGameState: vi.fn(() => false),
     ...overrides,
@@ -92,7 +94,7 @@ describe('useChessBot', () => {
   it("makes bot move after delay when it's bot's turn", async () => {
     const game = createMockGame();
     let fenValue = 'fen-1';
-    game.fen.mockImplementation(() => fenValue);
+    (game.fen as unknown as ReturnType<typeof vi.fn>).mockImplementation(() => fenValue);
 
     const opts = createDefaultOptions({ isPlayerTurn: false, game });
 

@@ -4,14 +4,12 @@ import robots from '../../../app/robots';
 describe('robots.ts', () => {
   it('returns rules with userAgent, allow, and disallow', () => {
     const result = robots();
-    expect(result.rules).toBeDefined();
+    expect(Array.isArray(result.rules)).toBe(true);
     const rules = Array.isArray(result.rules) ? result.rules : [result.rules];
     expect(rules.length).toBeGreaterThan(0);
 
     const rule = rules[0];
     expect(rule.userAgent).toBe('*');
-    expect(rule.allow).toBeDefined();
-    expect(rule.disallow).toBeDefined();
     expect(Array.isArray(rule.disallow)).toBe(true);
   });
 

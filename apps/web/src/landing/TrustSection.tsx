@@ -20,11 +20,7 @@ const TRUST_SIGNALS = [
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        <path
-          d="M12 2a10 10 0 100 20 10 10 0 000-20z"
-          stroke="currentColor"
-          strokeWidth="2"
-        />
+        <path d="M12 2a10 10 0 100 20 10 10 0 000-20z" stroke="currentColor" strokeWidth="2" />
       </svg>
     ),
     label: 'VRF verificado',
@@ -45,8 +41,7 @@ const TRUST_SIGNALS = [
       </svg>
     ),
     label: 'Código abierto',
-    description:
-      'El contrato del vault y el frontend son de código abierto en GitHub.',
+    description: 'El contrato del vault y el frontend son de código abierto en GitHub.',
   },
   {
     icon: (
@@ -60,8 +55,7 @@ const TRUST_SIGNALS = [
       </svg>
     ),
     label: 'Ronin L2',
-    description:
-      'Ejecutado en Ronin — baja comisión, alta velocidad, sin gas wars.',
+    description: 'Ejecutado en Ronin — baja comisión, alta velocidad, sin gas wars.',
   },
 ];
 
@@ -85,10 +79,7 @@ const EXPLORER_LINKS = [
 
 export function TrustSection() {
   return (
-    <section
-      aria-label="Señales de confianza"
-      className="relative overflow-hidden py-20"
-    >
+    <section aria-label="Señales de confianza" className="relative overflow-hidden py-20">
       <div className="mx-auto max-w-[1400px] px-6">
         {/* Section header */}
         <div className="mb-12 text-center">
@@ -126,9 +117,7 @@ export function TrustSection() {
             <Link
               key={link.label}
               href={link.href}
-              {...(link.external
-                ? { target: '_blank', rel: 'noopener noreferrer' }
-                : {})}
+              {...(link.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
               className="inline-flex items-center gap-1.5 text-text-dimmed underline-offset-2 transition-colors hover:text-text-secondary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               {link.label}

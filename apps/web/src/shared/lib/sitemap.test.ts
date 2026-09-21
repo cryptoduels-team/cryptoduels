@@ -11,10 +11,10 @@ describe('sitemap.ts', () => {
   it('each entry has url, lastModified (Date), changeFrequency, and priority', () => {
     const result = sitemap();
     for (const entry of result) {
-      expect(entry.url).toBeDefined();
       expect(typeof entry.url).toBe('string');
+      expect(entry.url.length).toBeGreaterThan(0);
       expect(entry.lastModified).toBeInstanceOf(Date);
-      expect(entry.changeFrequency).toBeDefined();
+      expect(typeof entry.changeFrequency).toBe('string');
       expect(typeof entry.priority).toBe('number');
     }
   });
@@ -22,8 +22,7 @@ describe('sitemap.ts', () => {
   it('includes the landing page with priority 1.0', () => {
     const result = sitemap();
     const landing = result.find((e) => e.url === 'https://cryptoduels.gg');
-    expect(landing).toBeDefined();
-    expect(landing?.priority).toBe(1.0);
+    expect(landing!.priority).toBe(1.0);
   });
 
   it('each URL is a valid HTTPS URL with non-empty hostname', () => {

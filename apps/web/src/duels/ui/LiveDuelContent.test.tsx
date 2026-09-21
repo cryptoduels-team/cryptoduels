@@ -5,6 +5,8 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { OnResolvedPayload } from '@/duels/hooks/useDuelOnChainResolver.types';
+import type { GamePlugin } from '@/games/types';
 
 const {
   pushMock,
@@ -20,11 +22,15 @@ const {
 } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   replaceMock: vi.fn(),
-  walletAddressRef: { current: '0xplayer000000000000000000000000000000000a' as any },
+  walletAddressRef: {
+    current: '0xplayer000000000000000000000000000000000a' as `0x${string}` | null,
+  },
   validateGameIdMock: vi.fn((_raw: string | null) => 0 as number | null), // 0 = COIN_FLIP
   validateTierIdMock: vi.fn((_raw: string | null) => 1 as number | null),
   validateDuelIdMock: vi.fn((_raw: string | null) => 'duel-42' as string | null),
-  gamePluginRef: { current: null as any },
+  gamePluginRef: {
+    current: null as unknown as GamePlugin | null,
+  },
   cryptoRandomByteMock: vi.fn(() => 0), // even → isChooser = true
   wsContextRef: {
     current: {
@@ -37,7 +43,13 @@ const {
       send: vi.fn(),
     },
   },
-  resolverConfigRef: { current: null as any },
+  resolverConfigRef: {
+    current: null as unknown as {
+      onResolved: (payload: OnResolvedPayload) => void;
+      onTimeout?: () => void;
+      onCancelled?: () => void;
+    } | null,
+  },
 }));
 
 vi.mock('next/navigation', () => ({
@@ -99,7 +111,7 @@ vi.mock('@/matchmaking/data/matchmaking-data', () => ({
 
 vi.mock('@/duels/hooks/useDuelOnChainResolver', () => ({
   useDuelOnChainResolver: (config: unknown) => {
-    resolverConfigRef.current = config;
+    resolverConfigRef.current = config as typeof resolverConfigRef.current;
   },
 }));
 
@@ -190,18 +202,31 @@ vi.mock('@/ws/WebSocketProvider', () => ({
 
 import { LiveDuelContent } from '@/duels/ui/LiveDuelContent';
 
-function buildVrfPlugin() {
+function buildVrfPlugin(): GamePlugin {
   return {
+    id: 0,
     name: 'Coin Flip',
-    resolutionMode: 'vrf' as const,
+    description: 'Cara o cruz',
+    icon: 'CoinVertical',
+    resolutionMode: 'vrf',
     Animation: ({ result }: { result: { winnerId: string } }) => (
       <div data-testid="game-animation-stub" data-winner={result.winnerId} />
     ),
+    interpretResult: vi.fn().mockReturnValue({
+      winnerId: '0xwinner',
+      loserId: '0xloser',
+    }),
   };
 }
 
-function buildSkillPlugin() {
-  return { name: 'Chess', resolutionMode: 'skill' as const };
+function buildSkillPlugin(): GamePlugin {
+  return {
+    id: 3,
+    name: 'Chess',
+    description: 'Ajedrez',
+    icon: 'GameController',
+    resolutionMode: 'skill',
+  } as GamePlugin;
 }
 
 beforeEach(() => {
@@ -243,7 +268,7 @@ describe('LiveDuelContent — URL param guards', () => {
 
 describe('LiveDuelContent — wallet guard', () => {
   it('LDC.2 — wallet disconnected renders "Conecta tu billetera" + "Volver al lobby"', async () => {
-    walletAddressRef.current = undefined;
+    walletAddressRef.current = null;
     const user = userEvent.setup();
     render(<LiveDuelContent />);
     expect(screen.getByText(/Conecta tu billetera/i)).toBeInTheDocument();
@@ -302,7 +327,7 @@ describe('LiveDuelContent — VRF phase rendering', () => {
           txHash: '',
         },
         gameResult: {
-          winnerId: winner,
+          winnerId: winner ?? '0xplayer000000000000000000000000000000000a',
           loserId: '0xother',
           winnerDisplay: 'CARA',
           loserDisplay: 'CRUZ',

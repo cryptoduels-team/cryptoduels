@@ -73,7 +73,6 @@ describe('useBalanceInvalidation (cs-12)', () => {
 
   it('is exported as a function', async () => {
     const mod = await import('./useBalanceInvalidation.js');
-    expect(mod.useBalanceInvalidation).toBeDefined();
     expect(typeof mod.useBalanceInvalidation).toBe('function');
   });
 

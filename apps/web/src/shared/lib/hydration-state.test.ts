@@ -27,7 +27,7 @@ describe('createHydrationState', () => {
     expect(spy).toHaveBeenCalledTimes(2);
   });
 
-  it('does not await prefetchQuery (void call for streaming)', () => {
+  it('does not await prefetchQuery (void call for streaming)', async () => {
     const spy = vi.spyOn(queryClient, 'prefetchQuery');
     const options = [
       {
@@ -38,8 +38,8 @@ describe('createHydrationState', () => {
         },
       },
     ];
-    const result = createHydrationState(queryClient, options);
-    expect(result).toBeDefined();
+    const result = await createHydrationState(queryClient, options);
+    expect(result).toEqual(expect.anything());
     expect(spy).toHaveBeenCalledOnce();
   });
 

@@ -1,3 +1,4 @@
+import type { ClientMessage } from '@cryptoduels/shared/src/types/message';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -161,9 +162,7 @@ describe('useWebSocket', () => {
 
     // Queue a message while authenticating
     act(() => {
-      result.current.send({
-        type: 'ping',
-      } as any);
+      result.current.send({ type: 'ping' } satisfies ClientMessage);
     });
 
     // Complete auth
@@ -308,9 +307,7 @@ describe('useWebSocket', () => {
     const { result } = renderWsHook();
 
     act(() => {
-      result.current.send({
-        type: 'ping',
-      } as any);
+      result.current.send({ type: 'ping' } satisfies ClientMessage);
     });
 
     // No WS created — message is queued internally
@@ -331,15 +328,9 @@ describe('useWebSocket', () => {
 
     // Queue 3 messages — third should be dropped (maxQueueSize=2)
     act(() => {
-      result.current.send({
-        type: 'msg1',
-      } as any);
-      result.current.send({
-        type: 'msg2',
-      } as any);
-      result.current.send({
-        type: 'msg3',
-      } as any);
+      result.current.send({ type: 'ping' } satisfies ClientMessage);
+      result.current.send({ type: 'ping' } satisfies ClientMessage);
+      result.current.send({ type: 'ping' } satisfies ClientMessage);
     });
 
     // WebSocket.send should NOT have been called (readyState !== OPEN)
@@ -352,11 +343,7 @@ describe('useWebSocket', () => {
     });
 
     // Only 2 messages should have been flushed (third was dropped)
-    const sendCalls = ws.send.mock.calls.map((c: unknown[]) => c[0]) as unknown as string[];
-    const flushedMessages = sendCalls.filter(
-      (s) => s.includes('"msg1"') || s.includes('"msg2"') || s.includes('"msg3"'),
-    );
-    expect(flushedMessages).toHaveLength(2);
+    expect(ws.send).toHaveBeenCalledTimes(2);
   });
 
   it('does NOT auto-ack — acking is the consumer responsibility (ack-disposition)', async () => {

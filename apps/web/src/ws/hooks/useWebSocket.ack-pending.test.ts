@@ -12,6 +12,7 @@
  * ack correlationId. After the fix, the map stays empty.
  */
 
+import type { ClientMessage } from '@cryptoduels/shared/src/types/message';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -155,7 +156,7 @@ describe('useWebSocket — ack pending request gate', () => {
 
     // Send an ack with a correlationId (as the real client does)
     act(() => {
-      result.current.send({ type: 'ack', correlationId: 'ack-corr-123' } as any);
+      result.current.send({ type: 'ack', correlationId: 'ack-corr-123' } satisfies ClientMessage);
     });
 
     // RED: After the fix, pending requests must NOT include ack correlationIds.

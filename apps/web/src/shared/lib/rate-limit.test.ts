@@ -90,7 +90,7 @@ describe('createSlidingWindowLimiter', () => {
       );
 
       expect(response.status).toBe(429);
-      expect(headers['Retry-After']).toBeDefined();
+      expect(headers['Retry-After']).toBeTypeOf('string');
       expect(headers['X-RateLimit-Limit']).toBe('1');
       expect(headers['X-RateLimit-Remaining']).toBe('0');
     });
@@ -137,7 +137,7 @@ describe('toRateLimitedResponse', () => {
     const [response, headers] = toRateLimitedResponse(result);
 
     expect(response.status).toBe(429);
-    expect(headers['Retry-After']).toBeDefined();
+    expect(headers['Retry-After']).toBeTypeOf('string');
     expect(headers['Retry-After']).not.toBe('0');
     expect(headers['X-RateLimit-Limit']).toBe('5');
     expect(headers['X-RateLimit-Remaining']).toBe('0');

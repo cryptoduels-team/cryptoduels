@@ -48,8 +48,8 @@ const {
     },
   },
   isMockModeRef: { value: true },
-  gamePluginRef: { current: null as any },
-  tierRef: { current: null as any },
+  gamePluginRef: { current: null as unknown as GamePlugin | null },
+  tierRef: { current: null as unknown as { id: string; amount: string; prizePool: string } | null },
   pushMock: vi.fn(),
   replaceMock: vi.fn(),
   validateGameIdMock: vi.fn((_raw: string | null) => 0 as number | null),
@@ -169,25 +169,36 @@ vi.mock('@/shared/ui/ErrorBoundary', () => ({
 }));
 
 import { DuelContent } from '@/duels/ui/DuelContent';
+import type { GamePlugin } from '@/games/types';
 
-function buildVrfPlugin() {
+function buildVrfPlugin(): GamePlugin {
   return {
+    id: 0,
     name: 'Coin Flip',
-    resolutionMode: 'vrf' as const,
+    description: 'Cara o cruz',
+    icon: 'CoinVertical',
+    resolutionMode: 'vrf',
     Animation: ({ result }: { result: unknown }) => (
       <div
         data-testid="game-animation-stub"
         data-winner={(result as { winnerId: string }).winnerId}
       />
     ),
-  };
+    interpretResult: vi.fn().mockReturnValue({
+      winnerId: '0xwinner',
+      loserId: '0xloser',
+    }),
+  } as GamePlugin;
 }
 
-function buildSkillPlugin() {
+function buildSkillPlugin(): GamePlugin {
   return {
+    id: 3,
     name: 'Chess',
-    resolutionMode: 'skill' as const,
-  };
+    description: 'Ajedrez',
+    icon: 'GameController',
+    resolutionMode: 'skill',
+  } as GamePlugin;
 }
 
 beforeEach(() => {
@@ -331,7 +342,7 @@ describe('DuelContent — DuelContextPill + DuelNav wiring', () => {
   });
 
   it('DUC.11 — gamePlugin falsy → DuelContextPill receives default name "Coin Flip"', () => {
-    gamePluginRef.current = undefined;
+    gamePluginRef.current = null;
     render(<DuelContent />);
     expect(screen.getByTestId('context-pill-stub')).toHaveAttribute('data-game-name', 'Coin Flip');
   });

@@ -9,6 +9,7 @@ import { createContextHook } from '@/shared/lib/create-context-hook';
 describe('createContextHook', () => {
   it('exports a Provider and a useContext hook', () => {
     const { Provider, useContext } = createContextHook<string>('TestContext');
+    // Provider is a React context — useContext is the consumer hook
     expect(Provider).toBeDefined();
     expect(typeof useContext).toBe('function');
   });
