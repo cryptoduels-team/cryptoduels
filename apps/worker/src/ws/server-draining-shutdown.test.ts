@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
-import type { WebSocket } from 'ws';
+import type { AuthenticatedWebSocket } from './types.js';
 
 /* ------------------------------------------------------------------ */
 
@@ -55,9 +55,9 @@ describe('Draining shutdown — synchronous closeAll', () => {
     const { CLOSE_CODES } = await import('./close-codes.js');
     const sm = new SessionManager();
 
-    // Create mock sockets
-    const ws1 = { readyState: 1, close: vi.fn() } as unknown as WebSocket; // WebSocket.OPEN = 1
-    const ws2 = { readyState: 1, close: vi.fn() } as unknown as WebSocket;
+    // Create mock sockets (cast to AuthenticatedWebSocket so register accepts them).
+    const ws1 = { readyState: 1, close: vi.fn() } as unknown as AuthenticatedWebSocket; // WebSocket.OPEN = 1
+    const ws2 = { readyState: 1, close: vi.fn() } as unknown as AuthenticatedWebSocket;
     sm.register('0xaaa' as `0x${string}`, ws1);
     sm.register('0xbbb' as `0x${string}`, ws2);
 

@@ -204,7 +204,7 @@ export function bootBDDWorker(): BDDWorker {
       duelState.reset();
       bus.removeAllListeners();
       // Access private processedEvents Set via type cast.
-      (eventProcessor as { processedEvents?: Set<string> }).processedEvents?.clear();
+      (eventProcessor as unknown as { processedEvents?: Set<string> }).processedEvents?.clear();
       vault.reset();
       chessManager.shutdown();
       chessBot.shutdown();

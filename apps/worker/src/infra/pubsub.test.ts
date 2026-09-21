@@ -25,18 +25,22 @@ describe('PubSub — instance awareness and self-filtering', () => {
   let pubsub: RedisPubSub;
   let mockPub: Redis;
   let mockSub: Redis;
+  let mockPubOn: ReturnType<typeof vi.fn>;
+  let mockSubOn: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
     // Partial ioredis mock — covers only the methods RedisPubSub actually calls.
+    mockPubOn = vi.fn();
+    mockSubOn = vi.fn();
     mockPub = {
       publish: vi.fn().mockResolvedValue(1),
       quit: vi.fn().mockResolvedValue(undefined),
-      on: vi.fn(),
+      on: mockPubOn,
     } as unknown as Redis;
     mockSub = {
       subscribe: vi.fn().mockResolvedValue(undefined),
       unsubscribe: vi.fn().mockResolvedValue(undefined),
-      on: vi.fn(),
+      on: mockSubOn,
       quit: vi.fn().mockResolvedValue(undefined),
       removeListener: vi.fn(),
       setMaxListeners: vi.fn(),
@@ -81,7 +85,7 @@ describe('PubSub — instance awareness and self-filtering', () => {
     pubsub.subscribe(CHANNEL, handler);
 
     // Simulate receiving own message via Redis sub 'message' event
-    const messageHandler = mockSub.on.mock.calls.find(
+    const messageHandler = mockSubOn.mock.calls.find(
       (call: any[]) => call[0] === 'message',
     )?.[1] as (ch: string, raw: string) => void;
 
@@ -101,7 +105,7 @@ describe('PubSub — instance awareness and self-filtering', () => {
     const handler = vi.fn();
     pubsub.subscribe(CHANNEL, handler);
 
-    const messageHandler = mockSub.on.mock.calls.find(
+    const messageHandler = mockSubOn.mock.calls.find(
       (call: any[]) => call[0] === 'message',
     )?.[1] as (ch: string, raw: string) => void;
 
@@ -148,7 +152,7 @@ describe('PubSub — degraded mode (fail-closed)', () => {
     // DESIRED: accept { instanceId } to enter degraded-only state when subscribe fails
     pubsub = new RedisPubSub(
       { publish: vi.fn().mockResolvedValue(1) } as unknown as Redis,
-      mockSub,
+      mockSub as unknown as Redis,
       { instanceId: INSTANCE_ID },
     );
   });

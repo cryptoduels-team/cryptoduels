@@ -23,11 +23,17 @@ const mockConfig: Config = {
   vaultAddress: '0x0000000000000000000000000000000000000000' as `0x${string}`,
   usdcAddress: '0x0000000000000000000000000000000000000000' as `0x${string}`,
   vrfAddress: '0x0000000000000000000000000000000000000000' as `0x${string}`,
-  siweDomains: { validateOrigin: () => true, fromEnv: () => ({ validateOrigin: () => true }) },
+  siweDomains: {
+    validateOrigin: () => true,
+    fromEnv: () => ({ validateOrigin: () => true }),
+  } as unknown as import('../auth/origin-validator.js').OriginValidator,
   siweVerboseAuthLog: false,
   waypointClientId: undefined,
   nodeEnv: 'test',
-  allowedOrigins: { validateOrigin: () => true, fromEnv: () => ({ validateOrigin: () => true }) },
+  allowedOrigins: {
+    validateOrigin: () => true,
+    fromEnv: () => ({ validateOrigin: () => true }),
+  } as unknown as import('../auth/origin-validator.js').OriginValidator,
   drainingSeconds: 30,
   maxQueueWaitMs: 60_000,
   redisUrl: '',
@@ -54,6 +60,12 @@ const mockConfig: Config = {
   chessBotDelayMinMs: 300,
   chessBotDelayMaxMs: 800,
   chessDisconnectGraceMs: 60_000,
+  vrfEstimatorGasPriceFloorGwei: 21,
+  vrfEstimatorBufferBps: 15000,
+  vrfCallbackGasLimit: 500_000,
+  seedCourierEnabled: false,
+  mainnetVrfRpcUrl: '',
+  mainnetVrfConsumerAddress: '' as const,
 } as Config;
 
 describe('EventListener — dry-run', () => {

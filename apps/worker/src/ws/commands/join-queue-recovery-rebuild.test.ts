@@ -29,7 +29,7 @@ function expectNotifyPlayerMessageType(
   messageType: string,
 ): void {
   // The mock factory uses vi.fn() — the cast exposes .mock without `as any`.
-  const notifyPlayer = sessions.notifyPlayer as {
+  const notifyPlayer = sessions.notifyPlayer as unknown as {
     mock: { calls: unknown[][] };
   };
   const callArgs = notifyPlayer.mock.calls;

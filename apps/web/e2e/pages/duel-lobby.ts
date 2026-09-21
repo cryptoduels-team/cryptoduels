@@ -7,7 +7,7 @@
  * Follows e2e-testing-patterns/pattern/page-object-model.
  */
 
-import { type Page, type Locator, expect } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 export class DuelLobby {
   readonly page: Page;

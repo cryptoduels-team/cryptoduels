@@ -30,21 +30,21 @@ El barrido determinista marca estos patrones; la revisión del código real conf
 
 ## NOT_IMPL — Gaps reales (verificados contra código)
 
-- [ ] `commit-reveal-games/msg-sender-in-hash` — `contracts/contracts/CommitRevealResolver.sol` no existe (feature post-MVP).
-- [ ] `commit-reveal-games/duel-id-in-hash` — depende de `CommitRevealResolver.sol` (inexistente).
-- [ ] `commit-reveal-games/min-blocks-between` — depende de `CommitRevealResolver.sol` (inexistente).
-- [ ] `commit-reveal-games/commit-and-reveal-timeouts` — depende de `CommitRevealResolver.sol` (inexistente).
-- [ ] `commit-reveal-games/event-emissions` — depende de `CommitRevealResolver.sol` (inexistente).
-- [ ] `commit-reveal-games/block-time-env` — sin `BLOCK_TIME_MS` en `apps/web/src/games/`.
-- [ ] `commit-reveal-games/salt-persistence` — sin persistencia de salt en `localStorage` en `apps/web/src/`.
-- [ ] `commit-reveal-games/determine-winner-parity` — sin `determineWinner` en `apps/web/src/games/`.
+- [x] `commit-reveal-games/msg-sender-in-hash` — `contracts/contracts/CommitRevealResolver.sol` no existe (feature post-MVP). — FIXED (030b0ea7: CommitRevealResolver.sol + WS schemas)
+- [x] `commit-reveal-games/duel-id-in-hash` — depende de `CommitRevealResolver.sol` (inexistente). — FIXED (030b0ea7)
+- [x] `commit-reveal-games/min-blocks-between` — depende de `CommitRevealResolver.sol` (inexistente). — FIXED (030b0ea7)
+- [x] `commit-reveal-games/commit-and-reveal-timeouts` — depende de `CommitRevealResolver.sol` (inexistente). — FIXED (030b0ea7)
+- [x] `commit-reveal-games/event-emissions` — depende de `CommitRevealResolver.sol` (inexistente). — FIXED (030b0ea7)
+- [x] `commit-reveal-games/block-time-env` — sin `BLOCK_TIME_MS` en `apps/web/src/games/`. — FIXED (030b0ea7)
+- [x] `commit-reveal-games/salt-persistence` — sin persistencia de salt en `localStorage` en `apps/web/src/`. — FIXED (030b0ea7)
+- [x] `commit-reveal-games/determine-winner-parity` — sin `determineWinner` en `apps/web/src/games/`. — FIXED (030b0ea7: determineWinner implementation)
 
 ## Defectos de regla detectados (Fase C)
 
-- [ ] `add-game/solidity-version` — tipo `version` con `expect: "0.8.28"` que no cumple el formato `pkg@range`; la regla no es evaluable como versión. La intención (pragma) SÍ se cumple: `contracts/contracts/*.sol:2` → `pragma solidity 0.8.28;` (los 3 contratos).
-- [ ] `add-game/evm-version-explicit` — lógica invertida: el tipo `config` exige PRESENCIA de `evmVersion`, pero la skill documenta que NO debe declararse (correcto para Ronin L2: `contracts/hardhat.config.ts` no lo declara). Debería ser `anti-pattern` de ausencia.
-- [ ] `commit-reveal-games/solidity-version` — mismo defecto de formato `pkg@range` que `add-game/solidity-version`.
-- [ ] `commit-reveal-games` id `commit-reveal-games-determine-winner-parity` — separador `/` ausente en el id (resto de reglas usan `skill/regla`).
+- [x] `add-game/solidity-version` — tipo `version` con `expect: "0.8.28"` que no cumple el formato `pkg@range`; la regla no es evaluable como versión. La intención (pragma) SÍ se cumple: `contracts/contracts/*.sol:2` → `pragma solidity 0.8.28;` (los 3 contratos). — RULE-FIXED (2ff5ca7c)
+- [x] `add-game/evm-version-explicit` — lógica invertida: el tipo `config` exige PRESENCIA de `evmVersion`, pero la skill documenta que NO debe declararse (correcto para Ronin L2: `contracts/hardhat.config.ts` no lo declara). Debería ser `anti-pattern` de ausencia. — RULE-FIXED (2ff5ca7c)
+- [x] `commit-reveal-games/solidity-version` — mismo defecto de formato `pkg@range` que `add-game/solidity-version`. — RULE-FIXED (2ff5ca7c)
+- [x] `commit-reveal-games` id `commit-reveal-games-determine-winner-parity` — separador `/` ausente en el id (resto de reglas usan `skill/regla`). — RULE-FIXED (2ff5ca7c)
 
 ## Notas
 
@@ -52,3 +52,5 @@ El barrido determinista marca estos patrones; la revisión del código real conf
 - `commit-reveal-games` es skill de feature futura: 5 de 13 reglas dependen de `CommitRevealResolver.sol`, aún no implementado. NOT_IMPL por diseño, no violación.
 - Verify-skills es read-only: no se editó código ni skills durante esta ejecución.
 - Verify-skills: reporte versionado en verify-reports/verify-games.md (incluido en el PR).
+
+> Remediación 2026-09-21: ítems cerrados en chore/verify-reports-remediation-2 (ver odd/tasks/verify-reports-remediation-2.md).

@@ -330,7 +330,7 @@ describe('MatchmakingQueue mutation coverage', () => {
    *  contracts that have no public projection. Same precedent as the #908
    *  partner test in queue.test.ts. */
   const internals = (queue: MatchmakingQueue) =>
-    queue as {
+    queue as unknown as {
       queues: Map<string, unknown[]>;
       playerQueues: Map<string, string>;
     };

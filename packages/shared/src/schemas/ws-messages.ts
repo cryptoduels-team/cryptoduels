@@ -71,10 +71,11 @@ export const QueueJoinSchema = z.object({
   type: z.literal('queue:join'),
   v: versionField,
   /**
-   * Required ULID for idempotent duel creation. Same correlationId
-   * within the reconnect window yields the existing duelId.
+   * Optional ULID for idempotent duel creation. When present, the same
+   * correlationId within the reconnect window yields the existing duelId.
+   * Clients MAY omit it (the worker dedupes only when present).
    */
-  correlationId: ulidField,
+  correlationId: ulidField.optional(),
   payload: z.object({
     tier: z.number().int().min(1).max(6),
     gameType: z.number().int().min(0).max(4).optional(),

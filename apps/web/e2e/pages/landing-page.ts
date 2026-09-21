@@ -6,7 +6,7 @@
  * as a class with encapsulated locators and high-level actions.
  */
 
-import { type Page, type Locator, expect } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 export class LandingPage {
   readonly page: Page;

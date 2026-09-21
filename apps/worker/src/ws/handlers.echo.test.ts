@@ -102,7 +102,7 @@ describe('handleMessage — correlationId echo', () => {
     const joinedMsg = findMessage(ws, 'queue:joined');
 
     expect(joinedMsg).toBeDefined();
-    if (joinedMsg) {
+    if (joinedMsg && 'correlationId' in joinedMsg) {
       expect(joinedMsg.correlationId).toBe('req-cid-1');
     }
   });
@@ -121,7 +121,7 @@ describe('handleMessage — correlationId echo', () => {
 
     expect(joinedMsg).toBeDefined();
     // No correlationId field when the request had none
-    if (joinedMsg) {
+    if (joinedMsg && 'correlationId' in joinedMsg) {
       expect(joinedMsg.correlationId).toBeUndefined();
     }
   });

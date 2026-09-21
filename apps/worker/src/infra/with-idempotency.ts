@@ -8,7 +8,7 @@
  * Claim key is deleted on error so next attempt gets a clean slate.
  */
 
-interface Redis {
+export interface Redis {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, ...args: unknown[]): Promise<string | null>;
   del(key: string): Promise<number>;

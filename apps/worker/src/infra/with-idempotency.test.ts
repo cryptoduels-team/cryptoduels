@@ -3,29 +3,43 @@ import type { Redis } from './with-idempotency.js';
 import { withIdempotency } from './with-idempotency.js';
 
 /** Minimal ioredis-compatible mock for the Redis interface used by withIdempotency. */
-function createMockRedis(): Redis {
+function createMockRedis(): { redis: Redis; store: Map<string, string>; setCalls: unknown[][] } {
   const store = new Map<string, string>();
-  return {
+  const setCalls: unknown[][] = [];
+  const setSpy = vi.fn(async (key: string, value: string, ...args: unknown[]) => {
+    setCalls.push([key, value, ...args]);
+    const isNx = args.includes('NX');
+    if (isNx && store.has(key)) return null;
+    store.set(key, value);
+    return 'OK';
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any — test mock
+  const redis: Redis = {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any — test mock
     get: vi.fn(async (key: string) => store.get(key) ?? null),
-    set: vi.fn(async (key: string, value: string, ...args: unknown[]) => {
-      const isNx = args.includes('NX');
-      if (isNx && store.has(key)) return null;
-      store.set(key, value);
-      return 'OK';
-    }),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any — test mock
+    set: setSpy as unknown as (
+      key: string,
+      value: string,
+      ...args: unknown[]
+    ) => Promise<string | null>,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any — test mock
     del: vi.fn(async (key: string) => {
       store.delete(key);
       return 1;
     }),
-    _store: store,
   };
+  return { redis, store, setCalls };
 }
 
 describe('withIdempotency', () => {
   let redis: Redis;
+  let setCalls: unknown[][];
 
   beforeEach(() => {
-    redis = createMockRedis();
+    const { redis: r, setCalls: c } = createMockRedis();
+    redis = r;
+    setCalls = c;
   });
 
   it('executes handler and returns result on first call', async () => {
@@ -77,7 +91,7 @@ describe('withIdempotency', () => {
     await withIdempotency(redis, 'key1', handler, { ttlSeconds: 600 });
 
     // Second SET call stores the result with custom TTL (first SET is the claim)
-    const resultCall = redis.set.mock.calls[1];
+    const resultCall = setCalls[1];
     expect(resultCall).toEqual(['idem:key1', '"done"', 'EX', 600]);
   });
 

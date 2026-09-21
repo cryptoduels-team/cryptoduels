@@ -113,7 +113,7 @@ describe('client → server — inbound messages validate against worker schemas
     it('duel:choose CARA', () => {
       const msg = {
         type: 'duel:choose',
-        requestId: 'req-001',
+        requestId: '01HQ3Z4R5T6V7W8X9Y0ABCDEF0', // valid ULID
         payload: {
           duelId: '12345678901234567890',
           choice: 'CARA',
@@ -130,7 +130,7 @@ describe('client → server — inbound messages validate against worker schemas
     it('duel:choose CRUZ', () => {
       const msg = {
         type: 'duel:choose',
-        requestId: 'req-002',
+        requestId: '01HQ3Z4R5T6V7W8X9Y0CDEFGH1', // valid ULID
         payload: {
           duelId: '98765432109876543210',
           choice: 'CRUZ',
@@ -350,7 +350,7 @@ describe('inbound validation rejects invalid messages', () => {
   it('rejects duel:choose with invalid choice', () => {
     const result = DuelChooseSchema.safeParse({
       type: 'duel:choose',
-      requestId: 'r1',
+      requestId: '01HQ3Z4R5T6V7W8X9Y0ABCDEF0', // valid ULID
       payload: { duelId: '100', choice: 'FOO', timestamp: 1 },
     });
     expect(result.success).toBe(false);
