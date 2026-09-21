@@ -25,10 +25,11 @@ import {
   toHex,
   zeroAddress,
 } from 'viem';
+import type { GetContractReturnType } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../generated/artifacts/MockVRFCoordinator.js';
-import { INITIALIZE_ABI } from './helpers/fixtures.js';
+import { INITIALIZE_ABI, bindContract } from './helpers/fixtures.js';
 
 const EMERGENCY_TIMEOUT = 300;
 const IN_DUEL_SLOT = 10n; // confirmed from storage-layouts/CryptoDuelsVault.baseline.json
@@ -94,17 +95,17 @@ async function deployV3Fixture() {
     await viem.getWalletClients();
 
   const usdcDeployed = await viem.deployContract('MockERC20', ['USDC', 'USDC', 6]);
-  const usdc = getContract({
+  const usdc = bindContract({
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   const vrfDeployed = await viem.deployContract('MockVRFCoordinator');
-  const vrfCoordinator = getContract({
+  const vrfCoordinator = bindContract({
     abi: Artifact_MockVRFCoordinator.abi,
     address: vrfDeployed.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   const resolver = await viem.deployContract('GameResolver');
@@ -126,15 +127,15 @@ async function deployV3Fixture() {
 
   const proxy = await viem.deployContract('TestProxy', [vaultImpl.address, initData]);
 
-  const vault = getContract({
+  const vault = bindContract({
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
-  const vaultV3 = getContract({
+  const vaultV3 = bindContract({
     abi: V3_ABI,
     address: proxy.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   const MINT = parseUnits('1000', 6);

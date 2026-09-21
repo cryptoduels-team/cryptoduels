@@ -123,8 +123,8 @@ describe('verifyDeployedBytecodeWithImmutables', () => {
   });
 
   it('artifact without immutableReferences field — graceful comparison, no masking', () => {
-    // biome-ignore lint/suspicious/noExplicitAny: testing the fallback path
-    const artifact = { deployedBytecode: MOCK_CODE } as any;
+    // Explicitly omit immutableReferences to test the fallback path
+    const artifact = { deployedBytecode: MOCK_CODE } as ArtifactWithImmutables;
     const result = verifyDeployedBytecodeWithImmutables(MOCK_CODE, artifact);
     assert.equal(result.match, true);
     assert.equal(result.maskedBytes, 0);

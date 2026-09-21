@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { GetContractReturnType } from 'viem';
 import { decodeEventLog, parseUnits, zeroAddress } from 'viem';
+import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
+import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import {
   DEFAULT_ADMIN_ROLE,
   DUEL_FIELD,
@@ -890,9 +893,10 @@ describe('CryptoDuelsVault', () => {
 
   describe('accounting invariant', () => {
     /** Helper: sum(balances) + totalEscrow + sum(accumulatedFees) == USDC.balanceOf(vault) */
-    // biome-ignore lint/suspicious/noExplicitAny: Hardhat viem contract instances lack stable exported types
     async function checkInvariant(
+      // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 141+ entries
       vault: any,
+      // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 18 entries
       usdc: any,
       players: string[],
       feeReceivers: string[],

@@ -5,6 +5,7 @@ import type {
   TestClient,
   WalletClient,
 } from '@nomicfoundation/hardhat-viem/types';
+import type { Client } from 'viem';
 import { network } from 'hardhat';
 import { encodeFunctionData, getContract, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../../generated/artifacts/CryptoDuelsVault.js';
@@ -58,6 +59,31 @@ type DeployedContract = { address: `0x${string}` };
  * hardhat plugin: any breaking change to the helpers in a future hardhat-viem
  * version surfaces here at type-check time instead of at runtime.
  */
+
+/** Type for the return value of `getContract` with viem/const-typed ABI.
+ *
+ * The const-typed ABI produces a proper `GetContractReturnType` with `.read`
+ * and `.write` methods.
+ */
+export type ContractHandle<TAbi extends readonly unknown[]> = GetContractReturnType<TAbi>;
+
+/** Wrap viem's `getContract` — the only place `as any` is needed because
+ * hardhat-viem's client types don't satisfy viem's internal `KeyedClient`
+ * generic constraint (excess L2 action properties). Callers cast the result
+ * to `GetContractReturnType<typeof abi>` to get full `.read`/`.write` typing.
+ */
+export function bindContract<const Abi extends readonly unknown[]>({
+  abi,
+  address,
+  client,
+}: {
+  abi: Abi;
+  address: `0x${string}`;
+  client: { public?: unknown; wallet?: unknown } | { public: unknown; wallet?: unknown };
+}): unknown {
+  // biome-ignore lint/suspicious/noExplicitAny: viem's KeyedClient constraint incompatible with hardhat-viem client types (L2 action properties)
+  return getContract({ abi, address, client } as any);
+}
 type ViemHelpers = HardhatViemHelpers;
 
 export interface DeployFixture {
@@ -122,18 +148,18 @@ export async function deployFixture(): Promise<DeployFixture> {
 
   // Deploy mock USDC (6 decimals). Re-bind with statically-typed ABI for narrowing.
   const usdcDeployed = await viem.deployContract('MockERC20', ['USDC', 'USDC', 6]);
-  const usdc = getContract({
+  const usdc = bindContract({
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   // Deploy mock VRF coordinator. Re-bind for typing.
   const vrfCoordinatorDeployed = await viem.deployContract('MockVRFCoordinator');
-  const vrfCoordinator = getContract({
+  const vrfCoordinator = bindContract({
     abi: Artifact_MockVRFCoordinator.abi,
     address: vrfCoordinatorDeployed.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   // Deploy GameResolver
@@ -163,10 +189,10 @@ export async function deployFixture(): Promise<DeployFixture> {
   // Build vault with statically-typed ABI so reads narrow correctly (viem getContractAt
   // from hardhat-viem returns `unknown` because the ABI flows at runtime, not at type level).
   // Importing the const-typed ABI from generated artifacts gives full type narrowing.
-  const vault = getContract({
+  const vault = bindContract({
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   // Mint USDC to players

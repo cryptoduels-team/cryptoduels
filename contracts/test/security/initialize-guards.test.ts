@@ -47,7 +47,6 @@ async function expectZeroAddressRevert(paramIndex: number, paramName: string) {
   const initData = encodeFunctionData({
     abi: INITIALIZE_ABI,
     functionName: 'initialize',
-    // biome-ignore lint/suspicious/noExplicitAny: dynamic args array for initialize() overrides
     args: args as any,
   });
 
@@ -99,7 +98,6 @@ describe('Security: Initialize Zero-Address Guards', () => {
     const initData = encodeFunctionData({
       abi: INITIALIZE_ABI,
       functionName: 'initialize',
-      // biome-ignore lint/suspicious/noExplicitAny: readonly tuple requires cast for encodeFunctionData args
       args: validArgs as any,
     });
     const proxy = await viem.deployContract('TestProxy', [vaultImpl.address, initData]);
