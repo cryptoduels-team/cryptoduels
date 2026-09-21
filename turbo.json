@@ -3,7 +3,8 @@
   "globalPassThroughEnv": [
     "BDD_CUCUMBER_TIMEOUT_MS",
     "EXPECT_PORT",
-    "EXPECT_INSTRUCTION"
+    "EXPECT_INSTRUCTION",
+    "ENABLE_EXPERIMENTAL_COREPACK"
   ],
   "tasks": {
     "build": {
