@@ -125,6 +125,29 @@ describe('createSlidingWindowLimiter', () => {
       expect(() => createSlidingWindowLimiter(5, -100)).toThrow('windowMs must be > 0');
     });
   });
+
+  describe('MAX_TRACKED_KEYS cap', () => {
+    it('evicts oldest keys when more than 10 000 distinct keys are inserted', () => {
+      const { limit } = createSlidingWindowLimiter(1, 60_000);
+
+      // Insert MAX_TRACKED_KEYS (10 000) distinct keys, each used once
+      for (let i = 0; i < 10_000; i++) {
+        const r = limit(`ip:${i}`);
+        expect(r.success).toBe(true);
+        expect(r.remaining).toBe(0);
+      }
+
+      // 10 001st key forces eviction of the oldest entries.
+      // The very first key ('ip:0') should have been evicted,
+      // so a new request to it gets a fresh window and is allowed.
+      const rOverflow = limit('ip:overflow');
+      expect(rOverflow.success).toBe(true);
+
+      const rRevisit0 = limit('ip:0');
+      expect(rRevisit0.success).toBe(true);
+      expect(rRevisit0.remaining).toBe(0);
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------

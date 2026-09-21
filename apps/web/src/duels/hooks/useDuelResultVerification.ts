@@ -39,6 +39,9 @@ const OPTIMISTIC: VerificationState = { kind: 'optimistic' };
 /** sessionStorage TTL: 60 seconds. After this, stale state is discarded. */
 const SESSION_TTL_MS = 60_000;
 
+/** How many recent blocks the polling fallback scans (R4-002). */
+const POLLING_LOOKBACK_BLOCKS = 2_000n;
+
 function storageKey(duelId: bigint): string {
   return `duel:${duelId}`;
 }
@@ -199,13 +202,16 @@ export function useDuelResultVerification(
         }
 
         client
-          .getContractEvents({
-            address: VAULT_ADDRESS,
-            abi: vaultAbi,
-            eventName: 'DuelResolved',
-            args: { duelId },
-            fromBlock: 0n,
-          })
+          .getBlockNumber()
+          .then((head) =>
+            client.getContractEvents({
+              address: VAULT_ADDRESS,
+              abi: vaultAbi,
+              eventName: 'DuelResolved',
+              args: { duelId },
+              fromBlock: head > POLLING_LOOKBACK_BLOCKS ? head - POLLING_LOOKBACK_BLOCKS : 0n,
+            }),
+          )
           .then((outcomes) => {
             if (!pollingRef.current) return;
 

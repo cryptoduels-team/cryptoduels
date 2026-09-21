@@ -60,13 +60,16 @@ function makeDuelResolvedLog(duelId: bigint, winner: `0x${string}`, blockNumber 
 describe('useDuelResultVerification', () => {
   let capturedOnLogs: ((logs: unknown[]) => void) | undefined;
   let mockSafeBlock: bigint | undefined;
-  let mockClient: { getContractEvents: Mock };
+  let mockClient: { getContractEvents: Mock; getBlockNumber: Mock };
 
   beforeEach(() => {
     vi.clearAllMocks();
     capturedOnLogs = undefined;
     mockSafeBlock = undefined;
-    mockClient = { getContractEvents: vi.fn().mockResolvedValue([]) };
+    mockClient = {
+      getContractEvents: vi.fn().mockResolvedValue([]),
+      getBlockNumber: vi.fn().mockResolvedValue(1_000_000n),
+    };
 
     (useWatchContractEvent as Mock).mockImplementation(
       (config: { onLogs?: (logs: unknown[]) => void }) => {

@@ -1,17 +1,22 @@
 /**
  * Minimal in-memory sliding-window rate limiter.
  *
- * Single-instance only — suitable for development or Vercel edge
- * where a single replica serves all requests. For production
- * distributed instances, use @upstash/ratelimit with Redis.
+ * PER-INSTANCE DEFENSE-IN-DEPTH ONLY. This limiter runs per-process and
+ * cannot enforce global limits across multiple instances or replicas.
+ * Suitable for development or single-replica deployments (e.g. Vercel
+ * edge). Production multi-instance deployments MUST enforce authoritative
+ * limits at the edge/CDN, reverse-proxy, or via a shared store
+ * (e.g. @upstash/ratelimit with Redis).
  *
- * Implementation: per-key Map of { timestamp: number, count: number }
+ * Implementation: per-key Map of { windowStart: number, count: number }
  * entries. Each `limit()` call evicts expired entries, checks the
  * window count, and either increments or returns 429 with Retry-After.
  *
- * Periodic cleanup: a weak-ref sweep (every call) removes entries
- * whose window has expired and whose value is zero, preventing
- * unbounded growth.
+ * Automatic cap: after `MAX_TRACKED_KEYS` distinct keys, the oldest
+ * entries are evicted to prevent unbounded memory growth.
+ *
+ * Periodic cleanup: a sweep (every call) removes entries whose window
+ * has expired and whose count is zero, preventing unbounded growth.
  */
 
 /** Accept Next.js Headers (with .get()) or plain header object. */
@@ -76,6 +81,9 @@ export function createSlidingWindowLimiter(
   if (maxRequests <= 0) throw new Error('maxRequests must be > 0');
   if (windowMs <= 0) throw new Error('windowMs must be > 0');
 
+  /** Max tracked keys before oldest entries are evicted (memory cap). */
+  const MAX_TRACKED_KEYS = 10_000;
+
   /** Per-key rate limit entries keyed by identifier (e.g. IP). */
   const stores = new Map<string, RateLimitEntry>();
 
@@ -118,6 +126,17 @@ export function createSlidingWindowLimiter(
       // Allow + record
       count += 1;
       stores.set(key, { windowStart, count });
+
+      // Evict oldest entries when map exceeds the memory cap.
+      if (stores.size > MAX_TRACKED_KEYS) {
+        const toDelete = stores.size - MAX_TRACKED_KEYS;
+        const iterator = stores.keys();
+        for (let i = 0; i < toDelete; i++) {
+          const oldest = iterator.next();
+          if (oldest.done) break;
+          stores.delete(oldest.value);
+        }
+      }
 
       return {
         success: true,
