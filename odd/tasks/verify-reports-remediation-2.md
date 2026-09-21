@@ -88,3 +88,16 @@ e113e2b1 → 3385d8f1 (fix R3-001 de la review nativa) → 16e41efb (fix R4-001/
   escalated (no quemado, no aprobado).
 - Commit de la escalada (9007a3c4) NO queda cubierto por receipt nativo;
   su corrección se aplicó y verificó por política ordinaria.
+
+## Resolución de la escalada (2026-09-21, decisión del director: a+b)
+- Mantainer inspeccionó el payload preservado del reviewer: el finding
+  R2-schema-uuid-mismatch es una ALUCINACIÓN (path inexistente
+  packages/shared/src/ws/schemas.ts:42; el real packages/shared/src/
+  schemas/ws-messages.ts ya usa z.string().ulid() en todos los campos).
+- ABANDON nativo ejecutado con binding v2 de 8 líneas exacto → RECHAZADO
+  por el nativo: los lineages `escalated` son TERMINALES y no abandonables
+  ("Terminal and superseded lineages are refused"). Registro de auditoría
+  permanente por diseño.
+- Disposición final: entrega bajo política ordinaria del repo (opción b).
+  La escalada queda documentada aquí como falso hallazgo verificado; los
+  6 receipts APPROVED + 4 fixes de review aplicados sostienen el branch.
