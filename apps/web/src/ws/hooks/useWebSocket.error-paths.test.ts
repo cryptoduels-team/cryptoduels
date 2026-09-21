@@ -475,7 +475,7 @@ describe('useWebSocket — error/edge paths', () => {
     expect(MockWebSocket.instances.length).toBe(countBefore);
 
     // ws:closed_anticheat was emitted via the error-level path (first arg)
-    const anticheatLog = (wsLog as ReturnType<typeof vi.fn>).mock.calls.find(
+    const anticheatLog = (wsLog as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
       (call) => call[0] === 'ws:closed_anticheat',
     );
     expect(anticheatLog).toBeDefined();

@@ -9,7 +9,6 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { WebSocket } from 'ws';
 import { logger } from '../logger.js';
-import { AUTH_SESSION_LIFETIME_MS } from './auth-handlers.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { handleChessDrawAccept, handleChessDrawOffer } from './commands/chess-draw.js';
 import { handleChessMove } from './commands/chess-move.js';
@@ -22,13 +21,12 @@ import { handlePongResign } from './commands/pong-resign.js';
 import { isDuplicateWsMessage } from './dedup.js';
 import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
 import { ClientMessageSchema } from './schemas.js';
-import type { AuthenticatedWebSocket } from './types.js';
+import type { AuthenticatedWebSocket, HandlerDeps } from './types.js';
 import { formatZodErrorTree } from './zod-errors.js';
 
-// Re-export the HandlerDeps type — consumers of auth handlers need it.
-export type { HandlerDeps } from './auth-handlers.js';
 // Re-export auth handlers for consumers that need them.
 // Session re-validation threshold used by _handleMessageBody.
+import { AUTH_SESSION_LIFETIME_MS, handleAuthMessage } from './auth-handlers.js';
 export { AUTH_SESSION_LIFETIME_MS, handleAuthMessage } from './auth-handlers.js';
 
 /** Timeout in milliseconds for client requests with a correlationId. */
@@ -40,10 +38,12 @@ export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
  * instant games). The outcome is determined by VRF seed, not the player's
  * choice. No escrow, prize, or fund movement involved. See choose.ts.
  */
-const FUND_CRITICAL_TYPES = new Set<string>(['queue:join', 'chess:resign', 'pong:resign']);
 
-/** Handler dependencies. Defined in auth-handlers.ts and re-exported for consumers. */
-export type { HandlerDeps } from './auth-handlers.js';
+/** Re-export HandlerDeps for consumers of auth handlers. */
+export type { HandlerDeps } from './types.js';
+
+/** Message types that require SIWE re-validation (fund-critical actions). */
+const FUND_CRITICAL_TYPES = new Set<string>(['queue:join', 'chess:resign', 'pong:resign']);
 
 /**
  * Handle message from authenticated connection.

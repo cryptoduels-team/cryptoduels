@@ -345,7 +345,8 @@ export function useWebSocket({
     } else if (!isConnected || !address) {
       // Wallet disconnected — close WS cleanly
       wsRef.current?.close(1000, 'wallet_disconnected');
-      setState('disconnected'); clearResumeToken();
+      setState('disconnected');
+      clearResumeToken();
     }
   }, [isConnected, address, connectorClient]);
 

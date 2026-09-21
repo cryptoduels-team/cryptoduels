@@ -266,7 +266,10 @@ describe('handleAuthMessage', () => {
     expect(deps.sessions.register).toHaveBeenCalledWith(PLAYER_A, ws);
 
     // Old token was consumed (single-use via GETDEL)
-    const store = deps.resumeTokenStore as { consume: ReturnType<typeof vi.fn>; issue: ReturnType<typeof vi.fn> };
+    const store = deps.resumeTokenStore as {
+      consume: ReturnType<typeof vi.fn>;
+      issue: ReturnType<typeof vi.fn>;
+    };
     expect(store.consume).toHaveBeenCalledWith(VALID_RESUME_MSG.payload.token);
 
     // Fresh token was issued for rotation

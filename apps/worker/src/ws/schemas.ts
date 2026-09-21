@@ -61,12 +61,14 @@ export const AuthMessageSchema = z.discriminatedUnion('type', [
     correlationId: optionalCorrelationId,
     payload: SiweAuthPayloadSchema,
   }),
-  z.object({
-    v: versionField,
-    type: z.literal('auth:resume'),
-    correlationId: optionalCorrelationId,
-    payload: ResumeAuthPayloadSchema,
-  }).extend({ lastSeq: z.number().int().min(0).optional() }),
+  z
+    .object({
+      v: versionField,
+      type: z.literal('auth:resume'),
+      correlationId: optionalCorrelationId,
+      payload: ResumeAuthPayloadSchema,
+    })
+    .extend({ lastSeq: z.number().int().min(0).optional() }),
 ]);
 
 export const QueueJoinSchema = z.object({

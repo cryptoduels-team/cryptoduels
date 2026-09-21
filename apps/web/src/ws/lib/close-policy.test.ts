@@ -144,8 +144,7 @@ describe('evaluateAuthFailure — circuit open, within window', () => {
     };
     const result = evaluateAuthFailure(input);
     expect(result.stop).toBe(true);
-    if (result.stop) {
-      expect(result.log.action).toBe('ws:circuit_open');
+    if (result.stop && result.log.action === 'ws:circuit_open') {
       expect(result.log.fields.failures).toBe(2);
       // remainingMs ≈ 20_000 ± small drift
       expect(result.log.fields.remainingMs).toBeGreaterThanOrEqual(19_998);

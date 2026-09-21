@@ -7,12 +7,10 @@
 import crypto from 'node:crypto';
 import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
 import type { z } from 'zod';
-import type { SiweVerifier } from '../auth/siwe.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { sendError, sendMessage } from './handlers.js';
-import type { ResumeTokenStore } from './resume-tokens.js';
 import { AuthMessageSchema } from './schemas.js';
-import type { AuthenticatedWebSocket } from './types.js';
+import type { AuthenticatedWebSocket, HandlerDeps } from './types.js';
 
 /**
  * Session lifetime before re-validation is required (30 minutes).
@@ -154,17 +152,6 @@ async function completeAuth(
     correlationId,
     payload: { address: normalized, resumeToken },
   });
-}
-
-/** Handler dependencies required by auth message handlers. */
-export interface AuthHandlerDeps {
-  readonly redis?: import('ioredis').Redis;
-  readonly sessions: import('./sessions.js').SessionManager;
-  readonly siweVerifier: SiweVerifier;
-  readonly pongManager?: import('../games/pong/game-manager.js').PongGameManager;
-  readonly resumeTokenStore?: ResumeTokenStore;
-  /** Called after auth succeeds (e.g. to arm revalidation timer). */
-  readonly onAuthenticated?: (ws: AuthenticatedWebSocket) => void;
 }
 
 /** Re-export sendMessage for consumers that need it. */

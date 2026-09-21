@@ -1,8 +1,27 @@
 /**
- * Extended WebSocket type with authentication and lifecycle metadata.
+ * Extended WebSocket type with authentication and lifecycle metadata,
+ * and shared handler dependencies for WS message handlers.
  */
 
 import type { WebSocket } from 'ws';
+import type { FencingToken } from '../concurrency/fencing-token.js';
+import type { Config } from '../config.js';
+import type { DuelCreator } from '../duels/creator.js';
+import type { DuelStateManager } from '../duels/state.js';
+import type { ChessBot } from '../chess/bot.js';
+import type { ChessGameManager } from '../chess/game-manager.js';
+import type { PongGameManager } from '../games/pong/game-manager.js';
+import type { TypedEventBus } from '../infra/event-bus.js';
+import type { IMatchmakingQueue } from '../infra/interfaces.js';
+import type { PlayerMutex } from '../infra/player-mutex.js';
+import type { SiweVerifier } from '../auth/siwe.js';
+import type { ResumeTokenStore } from './resume-tokens.js';
+import type { SessionManager } from './sessions.js';
+import type { PublicClient } from 'viem';
+import type { Redis } from 'ioredis';
+import type { DeliveryManager } from './delivery-manager.js';
+import type { MessageSerializer } from './message-serializer.js';
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 
 export interface AuthenticatedWebSocket extends WebSocket {
   /** Player address (lowercase, set after SIWE auth) */
@@ -33,4 +52,39 @@ export interface AuthenticatedWebSocket extends WebSocket {
   lastSeq?: number;
   /** Timer that periodically re-validates the SIWE session every 30 min. Cleared on close. */
   reauthTimer?: ReturnType<typeof setInterval>;
+}
+
+/**
+ * Dependencies shared by all WS message handlers (auth + command handlers).
+ */
+export interface HandlerDeps {
+  readonly redis?: Redis;
+  readonly sessions: SessionManager;
+  readonly siweVerifier: SiweVerifier;
+  readonly matchmaking: IMatchmakingQueue;
+  readonly duelCreator: DuelCreator;
+  readonly duelState: DuelStateManager;
+  readonly config: Config;
+  readonly publicClient: PublicClient;
+  readonly bus?: TypedEventBus;
+  readonly deliveryManager?: DeliveryManager;
+  readonly playerMutex?: PlayerMutex | null;
+  readonly chessManager?: ChessGameManager;
+  readonly chessBot?: ChessBot;
+  // @security PongGameManager holds the authoritative server-side state for Pong
+  // duels — paddle inputs, replay log, and forfeit timer. Optional to keep the
+  // type narrowable for unit tests that don't exercise the Pong path.
+  readonly pongManager?: PongGameManager;
+  /** Optional message serializer for per-player ordering. */
+  readonly messageSerializer?: MessageSerializer;
+  /** Optional resume-token store for session resumption auth. */
+  readonly resumeTokenStore?: ResumeTokenStore;
+  /** Called after saga compensation re-queues players — used to reschedule bot matches */
+  readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
+  /** Optional matchmaking pause controller for autonomous queue pause/resume */
+  readonly pauseController?: import('../matchmaking/pause-controller.js').MatchmakingPauseController;
+  /** Fencing token for SIWE re-validation deduplication. */
+  readonly fencingToken?: FencingToken;
+  /** Called after SIWE auth succeeds (e.g. to arm a revalidation timer). */
+  readonly onAuthenticated?: (ws: AuthenticatedWebSocket) => void;
 }

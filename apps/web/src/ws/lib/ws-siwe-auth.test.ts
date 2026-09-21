@@ -13,7 +13,9 @@ vi.mock('@/contracts/addresses', () => ({
   CHAIN_ID: 202601,
 }));
 
-// Mock WebSocket
+// Mock WebSocket — satisfies the WebSocket interface surface used by ws-siwe-auth.
+// Cast via `as unknown as WebSocket` at the boundary to satisfy type-checking
+// without pulling in full WebSocket polyfills.
 class MockWebSocket {
   static OPEN = 1;
   sent: string[] = [];
@@ -103,6 +105,7 @@ describe('Resume token memory', () => {
 describe('performAuth', () => {
   const ADDR = '0xdef...123' as `0x${string}`;
   let ws: MockWebSocket;
+  const getWs = (): WebSocket => ws as unknown as WebSocket;
 
   beforeEach(() => {
     ws = new MockWebSocket();
@@ -119,7 +122,7 @@ describe('performAuth', () => {
       nonce: 'test-nonce',
       address: ADDR,
       signMessageAsync: mockSignMessageAsync,
-      ws,
+      ws: getWs(),
     });
 
     expect(result.ok).toBe(true);
@@ -135,7 +138,7 @@ describe('performAuth', () => {
       nonce: 'test-nonce',
       address: ADDR,
       signMessageAsync: mockSignMessageAsync,
-      ws,
+      ws: getWs(),
     });
 
     expect(result.ok).toBe(true);
@@ -151,7 +154,7 @@ describe('performAuth', () => {
       nonce: 'test-nonce',
       address: ADDR,
       signMessageAsync: mockSignMessageAsync,
-      ws,
+      ws: getWs(),
       lastSeq: 42,
     });
 
@@ -169,7 +172,7 @@ describe('performAuth', () => {
       nonce: 'test-nonce',
       address: ADDR,
       signMessageAsync: mockSignMessageAsync,
-      ws,
+      ws: getWs(),
       lastSeq: 7,
     });
 
@@ -185,7 +188,7 @@ describe('performAuth', () => {
       nonce: 'test-nonce',
       address: ADDR,
       signMessageAsync: mockSignMessageAsync,
-      ws,
+      ws: getWs(),
     });
 
     expect(result.ok).toBe(false);

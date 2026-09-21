@@ -36,9 +36,15 @@ export type AuthFailureCircuit = 'closed' | 'open' | 'half-open';
  */
 export type AuthFailureResult =
   /** Circuit is open: reject reconnect within cooldown window. */
-  | { stop: true; log: { action: 'ws:circuit_open'; fields: { failures: number; remainingMs: number } } }
+  | {
+      stop: true;
+      log: { action: 'ws:circuit_open'; fields: { failures: number; remainingMs: number } };
+    }
   /** Circuit just opened: max failures exceeded. */
-  | { stop: true; log: { action: 'ws:circuit_opened'; fields: { failures: number; openMs: number } } }
+  | {
+      stop: true;
+      log: { action: 'ws:circuit_opened'; fields: { failures: number; openMs: number } };
+    }
   /** Pass-through: non-4001 code or circuit not blocking. */
   | { stop: false; authFailures: number; halfOpen?: never }
   /** Circuit cooldown elapsed; half-open is now active. */
