@@ -18,10 +18,6 @@ concurrency:
   group: deploy-worker
   cancel-in-progress: false
 
-defaults:
-  run:
-    shell: bash
-
 jobs:
   deploy:
     name: railway up (worker, self-hosted)
@@ -31,15 +27,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Ensure Railway CLI
-        # The machine already ships railway.exe (>= 5.42.1 required for IaC).
-        # Install only when missing, so runner users without the pinned
-        # binary in PATH still work.
-        run: |
-          if ! command -v railway >/dev/null 2>&1; then
-            npm install -g @railway/cli@5
-          fi
-          railway --version
+      - name: Verify Railway CLI
+        # The runner machine ships a pinned railway.exe; if it is missing the
+        # job fails loudly here — no network-dependent package-manager fallback.
+        run: railway --version
 
       - name: Deploy
         run: railway up --service worker --ci
