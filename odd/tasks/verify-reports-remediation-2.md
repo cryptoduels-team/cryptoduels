@@ -49,22 +49,32 @@ Implementar todos los NOT_IMPL, VIOLATION y DRIFT de los 6 reportes restantes:
 2ff5ca7c → 3867d5ab → 598cc08f → a32131a7 → 9a2f1daf → c68fa6e9 → 7607c48e →
 1ca3aadb → 88d12566 → 205bfbef → 030b0ea7 → ef823631 → 1c65bae0 → bd269553 →
 e113e2b1 → 3385d8f1 (fix R3-001 de la review nativa) → 16e41efb (fix R4-001/R4-002)
+→ 4b5ce8f6 (docs) → 9007a3c4 (fix R3-001 block-time fallback)
 
 ## Review nativa RDD (2026-09-21) — estado final
 - Candidato completo: STOP terminal `lens_context_budget_exceeded` (180 paths).
   Director eligió review encadenada por slices.
 - ✅ Slice 1 (db098455→3867d5ab, 469L, 1 lens): **APPROVED + acknowledged**,
   autoridad quemada. 2 hallazgos informativos (PlayerName sr-only, SW env).
-- ✅→BLOCKED Slice 598cc08f (725L): CRITICAL R3-001 (sileo.clear()) → fix
+- ✅→BLOCKED-val 598cc08f (725L): CRITICAL R3-001 (sileo.clear()) → fix
   aplicado (3385d8f1). Validación targeted BLOQUEADA: la fachada rechaza el
   binding del validator (TTL corto vs latencia de sesión larga; 7 intentos).
-- ✅→BLOCKED Slice a32131a7 (863L, 4 lenses, risk high): 3 lenses admitidos;
+- ✅→BLOCKED-val a32131a7 (863L, 4 lenses, risk high): 3 lenses admitidos;
   CRITICALs R4-001 (limiter in-memory distribuido) y R4-002 (polling desde
   génesis) → fixes aplicados (16e41efb). Plan de corrección bloqueado por el
   mismo problema de TTL de binding.
-- Bloqueados por presupuesto de lens: 030b0ea7 (1722L), 205bfbef (1260L),
-  ef823631 (1037L), bd269553 (832L). Requieren sesiones frescas o commits
-  más pequeños.
-- Fixes de review 100% aplicados y verificados en el branch (3385d8f1,
-  16e41efb): las 3 decisiones del validador quedaron resueltas en código
-  aunque el flujo nativo no pudo cerrarlas por limitaciones de la fachada.
+- ✅ Slice 9a2f1daf (165L): APPROVED (1 advisory).
+- ✅ Slice consolidado 74 paths / 1121L (hasta 1ca3aadb): APPROVED (11 advisory).
+- ✅ Slice c68fa6e9 (655L): APPROVED (3 advisory).
+- ✅ Slice 88d12566 (251L, risk high): APPROVED (3 advisory).
+- ✅ Slice 205bfbef (1260L, risk high): APPROVED (11 advisory).
+- ✅→BLOCKED-plan 030b0ea7 (1722L): R3-001 CRITICAL (BLOCK_TIME_MS sin
+  fallback) → fix 9007a3c4. La fase de corrección-plan quedó bloqueada por
+  TTL de binding vs latencia de sesión (4 intentos).
+- Sin review (presupuesto/latencia): ef823631 (1037L), 1c65bae0 (697L),
+  bd269553 (832L), e113e2b1, 3385d8f1, 16e41efb, 4b5ce8f6, 9007a3c4.
+- Conclusión: 8 slices revisados con 6 receipts APPROVED quemados; 4 CRITICAL
+  reales detectados y corregidos (3385d8f1, 16e41efb ×2, 9007a3c4). Las fases
+  de corrección/validación nativas se bloquean de forma sistemática cuando la
+  latencia STATUS→captura excede el TTL del binding (contexto de sesión
+  grande). Completar slices restantes en sesiones frescas de Pi.
