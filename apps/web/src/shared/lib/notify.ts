@@ -6,7 +6,7 @@
  *
  * Pattern rules satisfied:
  * - sileo-toast-notifications/pattern-notify-wrapper → notify() wrapper
- * - sileo-toast-notifications/config-max-stack → MAX=3 cap, clear before emit
+ * - sileo-toast-notifications/config-max-stack → MAX=3 cap, dismiss oldest when exceeded
  * - sileo-toast-notifications/anti-pattern-direct-import → no direct 'sileo' import in domain code
  * - sileo-toast-notifications/pattern-promise-toasts → sileo.promise wrapper for async flows
  * - sileo-toast-notifications/pattern-dismiss-sticky → dismiss on reconnect
@@ -21,6 +21,12 @@ import { sileo } from 'sileo';
 // Constants
 // ---------------------------------------------------------------------------
 
+/** Maximum number of simultaneously visible toasts (stack cap). */
+const MAX_TOASTS = 3;
+
+/** FIFO queue of active toast ids — used to dismiss the oldest when full. */
+const activeToastIds: string[] = [];
+
 // ---------------------------------------------------------------------------
 // Core notification API
 // ---------------------------------------------------------------------------
@@ -28,7 +34,7 @@ import { sileo } from 'sileo';
 /**
  * Show a toast notification via Sileo.
  *
- * - Respects MAX stack limit (clears oldest if exceeded).
+ * - Stack cap: dismisses the OLDEST toast when MAX_TOASTS is reached.
  * - Wraps sileo() to allow migration to Sonner without touching domain code.
  *
  * @param title — Toast title (required)
@@ -51,15 +57,21 @@ export function notify(
     type?: SileoOptions['type'];
   },
 ) {
-  // Clear oldest to respect stack limit (sileo-toast-notifications/config-max-stack)
-  sileo.clear();
+  // Stack cap: dismiss the OLDEST toast when full — never clear() the whole
+  // stack (sequential toasts like deposit approval → success must coexist).
+  while (activeToastIds.length >= MAX_TOASTS) {
+    const oldest = activeToastIds.shift();
+    if (oldest) sileo.dismiss(oldest);
+  }
 
   const opts: SileoOptions = {
     title,
     ...options,
   };
 
-  sileo.show(opts);
+  const id = sileo.show(opts);
+  activeToastIds.push(id);
+  return id;
 }
 
 /**
