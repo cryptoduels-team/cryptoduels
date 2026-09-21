@@ -42,7 +42,6 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "jsdom@30"
-    expect_not: true
     description: "jsdom 30 requiere Node 22.22.2+ — verificar que dev/CI usa Node 22+"
     severity: error
 

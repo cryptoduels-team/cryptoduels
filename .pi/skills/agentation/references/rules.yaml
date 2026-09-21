@@ -14,7 +14,7 @@ rules:
   - id: agentation/version-up-to-date
     type: config
     target: "apps/web/package.json"
-    expect: "\"agentation\": \"\\^3\\.(0\\.[2-9]|1\\.\\d)\\.[0-9]\""
+    expect: "\"agentation\": \"\\^3\\.(0\\.[2-9]|1\\.\\d)\\.[0-9]+\""
     description: "Agentation package version should be at least 3.0.2 (latest is 3.1.1)"
     severity: warn
 
