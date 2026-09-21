@@ -14,7 +14,9 @@ export const partial = "worker";
 export default defineRailway(() => {
   const worker = service("worker", {
     source: github("cryptoduels-team/cryptoduels"),
-    build: "pnpm --filter worker build",
+    // Watch the whole repo: watch-pattern skipping silently left production
+    // 234 commits stale for days. Every main merge deploys the worker.
+    build: { buildCommand: "pnpm --filter worker build", watchPatterns: ["**"] },
     start: "node apps/worker/dist/index.js",
     healthcheck: "/healthz",
     healthcheckTimeout: 60,
