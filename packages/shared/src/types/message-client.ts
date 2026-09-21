@@ -1,0 +1,86 @@
+import type { CoinSide, GameType } from './duel.js';
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Client → Server message shapes
+// ──────────────────────────────────────────────────────────────────────────────
+
+export type ClientMessage =
+  | {
+      readonly type: 'auth:siwe';
+      readonly payload: {
+        readonly message: string;
+        readonly signature: string;
+      };
+    }
+  | {
+      /**
+       * Single-use session-resumption token. Reconnects within the TTL
+       * window use this instead of a full SIWE sign. Token is 64 hex chars
+       * (32 bytes) — hashed server-side, never logged.
+       */
+      readonly type: 'auth:resume';
+      readonly payload: { readonly token: string };
+      /** Sequence number of the last message received before disconnect. */
+      readonly lastSeq?: number;
+    }
+  | {
+      readonly type: 'queue:join';
+      /** tier must be a valid tier ID (1–6) */
+      // gameType omitted = instant games pool (server assigns randomly)
+      readonly payload: { readonly tier: number; readonly gameType?: GameType };
+    }
+  | { readonly type: 'queue:leave' }
+  // @security RATE LIMIT: Server MUST rate-limit duel:choose to 1 per duelId per player.
+  // Reject duplicates with CHOICE_INVALID error. See blockchain-game-security skill §6f.
+  | {
+      readonly type: 'duel:choose';
+      readonly requestId: string;
+      readonly payload: {
+        readonly duelId: string;
+        readonly choice: CoinSide;
+        readonly timestamp: number;
+      };
+    }
+  | {
+      readonly type: 'chess:move';
+      readonly payload: {
+        readonly duelId: string;
+        readonly move: string;
+        readonly fen: string;
+      };
+    }
+  | {
+      readonly type: 'chess:resign';
+      readonly payload: { readonly duelId: string };
+    }
+  | {
+      readonly type: 'chess:draw_offer';
+      readonly payload: { readonly duelId: string };
+    }
+  | {
+      readonly type: 'chess:draw_accept';
+      readonly payload: { readonly duelId: string };
+    }
+  | {
+      /**
+       * Client → server paddle intent.
+       * `paddleY` is the TARGET absolute Y in game units (NOT a delta).
+       * Server interpolates current Y toward target at ≤ MAX_PADDLE_SPEED·dt.
+       * Rate-limited via the dedicated `pong:paddle_input` bucket
+       * (capacity 40, refill 30/s) — design §5.3, Open Question 4.
+       */
+      readonly type: 'pong:paddle_input';
+      readonly payload: {
+        readonly duelId: string;
+        /** Monotonic uint32. Duplicates / backward seq → drop; forward gap ≤ 5 → accept. */
+        readonly sequenceNumber: number;
+        /** Target Y in game units. Server clamps to legal paddle bounds. */
+        readonly paddleY: number;
+      };
+    }
+  | {
+      readonly type: 'pong:resign';
+      readonly payload: { readonly duelId: string };
+    }
+  | { readonly type: 'ack'; readonly correlationId: string }
+  | { readonly type: 'ping' };

@@ -45,15 +45,31 @@ const optionalCorrelationId = z
   .max(64)
   .optional();
 
-export const AuthMessageSchema = z.object({
-  v: versionField,
-  type: z.literal('auth:siwe'),
-  correlationId: optionalCorrelationId,
-  payload: z.object({
-    message: z.string().min(1).max(2048),
-    signature: z.string().min(1).max(256),
-  }),
+export const SiweAuthPayloadSchema = z.object({
+  message: z.string().min(1).max(2048),
+  signature: z.string().min(1).max(256),
 });
+
+export const ResumeAuthPayloadSchema = z.object({
+  token: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+export const AuthMessageSchema = z.discriminatedUnion('type', [
+  z.object({
+    v: versionField,
+    type: z.literal('auth:siwe'),
+    correlationId: optionalCorrelationId,
+    payload: SiweAuthPayloadSchema,
+  }),
+  z
+    .object({
+      v: versionField,
+      type: z.literal('auth:resume'),
+      correlationId: optionalCorrelationId,
+      payload: ResumeAuthPayloadSchema,
+    })
+    .extend({ lastSeq: z.number().int().min(0).optional() }),
+]);
 
 export const QueueJoinSchema = z.object({
   type: z.literal('queue:join'),
