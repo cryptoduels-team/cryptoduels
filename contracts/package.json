@@ -33,7 +33,7 @@
     "@rocketh/proxy": "^0.19.28",
     "@rocketh/signer": "^0.19.15",
     "@rocketh/viem": "^0.19.15",
-    "dotenv": "^17.4.2",
+    "dotenv": "^18.0.0",
     "fast-check": "^4.10.1",
     "forge-std": "github:foundry-rs/forge-std#bf647bd6046f2f7da30d0c2bf435e5c76a780c1b",
     "hardhat": "^3.17.0",
