@@ -90,7 +90,12 @@ e113e2b1 → 3385d8f1 (fix R3-001 de la review nativa) → 16e41efb (fix R4-001/
   Linage review-f5cc82687ebfbb4e queda en `reviewing` (slot no consumido,
   sin escalada). Contenido del slice: los 3 fixes que responden a hallazgos
   ya receiptados + 2 docs — verificación ordinaria suficiente.
-- Total acumulado: **8 receipts APPROVED quemados** (slice1, 9a2f1daf,
-  consolidado-74, c68fa6e9, 88d12566, 205bfbef, 1c65bae0, bd269553);
-  4 CRITICAL reales corregidos; 1 escalado documentado como alucinación;
-  1 lineage en reviewing sin consumir (tail).
+- Total acumulado: **9 receipts APPROVED quemados** (slice1, 9a2f1daf,
+  consolidado-74, c68fa6e9, 88d12566, 205bfbef, 1c65bae0, bd269553, tail);
+  4 CRITICAL reales corregidos; 1 escalado documentado como alucinación.
+- CIERRE (2026-09-21): el tail (e113e2b1..9007a3c4, 192L) fue APROBADO en
+  el 4º intento (varianza del reviewer resolvió el formato del payload).
+  **Todos los commits del branch con cambios de código tienen receipt
+  nativo APPROVED + acknowledged.** Único lineage sin receipt: ef823631
+  (escalado por alucinación del reviewer, verificado por maintainer).
+  Branch listo para push/PR bajo política ordinaria.
