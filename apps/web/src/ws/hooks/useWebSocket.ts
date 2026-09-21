@@ -12,6 +12,7 @@ import {
   prepareFlush,
   type WsMessageQueue,
 } from '@/ws/lib/ws-message-queue';
+import { parseWsPayload } from '@/ws/lib/ws-parse-payload';
 import { performSiweAuth } from '@/ws/lib/ws-siwe-auth';
 import {
   type UseWebSocketOptions,
@@ -169,25 +170,15 @@ export function useWebSocket({
     ws.onmessage = async (event: MessageEvent<string>) => {
       if (controller.signal.aborted) return;
 
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(event.data);
-      } catch (err) {
-        wsLog('ws:invalid_json', {
-          payloadLength: typeof event.data === 'string' ? event.data.length : -1,
-          error: err instanceof Error ? err.message : String(err),
-        });
+      const parsed = parseWsPayload(event.data);
+      if (!parsed.ok) {
+        wsLog(
+          parsed.reason === 'invalid_json' ? 'ws:invalid_json' : 'ws:invalid_payload_shape',
+          parsed.log,
+        );
         return;
       }
-
-      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-        wsLog('ws:invalid_payload_shape', {
-          payloadLength: typeof event.data === 'string' ? event.data.length : -1,
-          actualType: Array.isArray(parsed) ? 'array' : typeof parsed,
-        });
-        return;
-      }
-      const msg = parsed as Record<string, unknown>;
+      const msg = parsed.msg;
 
       const nonceValue = msg.nonce;
       if (msg.type === 'nonce' || (typeof nonceValue === 'string' && !msg.type)) {
@@ -213,7 +204,7 @@ export function useWebSocket({
         return;
       }
 
-      const serverMsg = parsed as ServerMessage;
+      const serverMsg = msg as ServerMessage;
 
       // Correlation resolution: match response correlationId to pending request
       // and mark it as resolved (clearing its timeout). Prevents spurious
