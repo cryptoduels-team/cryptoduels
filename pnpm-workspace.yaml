@@ -114,3 +114,10 @@ patchedDependencies:
   "@graphprotocol/graph-cli@0.98.1": "patches/@graphprotocol__graph-cli@0.98.1.patch"
 minimumReleaseAgeExclude:
   - adm-zip@0.6.1
+
+# pnpm >=10.6 runs an implicit install before scripts when node_modules does not
+# match the lockfile. In Railway's builder that re-link crosses mount boundaries
+# and dies with EXDEV during the _pacquet-stage_ rename; railpack already
+# installs deps explicitly before the build command. Locally this setting was
+# the source of the Windows EPERM rename races on pnpm install.
+verifyDepsBeforeRun: false
