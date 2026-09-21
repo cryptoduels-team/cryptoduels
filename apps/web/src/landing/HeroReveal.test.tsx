@@ -30,7 +30,13 @@ vi.mock('gsap', () => ({
   default: {
     registerPlugin: vi.fn(),
     timeline: timelineSpy,
+    config: vi.fn(),
   },
+}));
+
+// Mock gsap-config so quickTo returns a no-op in tests.
+vi.mock('@/landing/gsap-config', () => ({
+  quickTo: vi.fn().mockReturnValue(() => {}),
 }));
 
 // Mock window.matchMedia for prefers-reduced-motion check

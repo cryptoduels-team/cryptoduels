@@ -85,14 +85,22 @@ export function LiveActivityFeed() {
   // --- Render ---
   if (events.length === 0) {
     return (
-      <div className="rounded-lg border border-[--color-border-default] bg-[--color-bg-canvas] p-4 text-center text-sm text-[--color-text-secondary]">
+      <div
+        aria-live="polite"
+        aria-atomic="false"
+        className="rounded-lg border border-[--color-border-default] bg-[--color-bg-canvas] p-4 text-center text-sm text-[--color-text-secondary]"
+      >
         Aún no hay duelos resueltos en vivo
       </div>
     );
   }
 
   return (
-    <ul className="divide-y divide-[--color-border-default] rounded-lg border border-[--color-border-default] bg-[--color-bg-canvas]">
+    <ul
+      aria-live="polite"
+      aria-atomic="false"
+      className="divide-y divide-[--color-border-default] rounded-lg border border-[--color-border-default] bg-[--color-bg-canvas]"
+    >
       {events.map((event) => (
         <li key={event.dedupeKey} className="px-4 py-3 text-sm">
           <span className="text-[--color-text-primary]">Duel #{event.id} resuelto</span>{' '}

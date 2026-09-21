@@ -65,6 +65,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       suppressHydrationWarning
     >
       <body className="min-h-[100dvh] bg-background text-foreground antialiased">
+        {/* Resource hints — core-web-vitals / vercel-react-best-practices */}
+        {/* Preconnect to Ronin RPC for faster on-chain data fetching */}
+        <link
+          rel="preconnect"
+          href={webEnv.NEXT_PUBLIC_RPC_URL ?? 'https://api.roninchain.com/rpc'}
+          crossOrigin="anonymous"
+        />
+        {/* Preconnect to Ronin Chain Explorer */}
+        <link rel="preconnect" href="https://app.roninchain.com" crossOrigin="anonymous" />
         <a
           href="#main-content"
           className="sr-only focus:not-sr-only focus:absolute focus:z-[100] focus:top-2 focus:left-2 rounded bg-accent px-4 py-2 text-sm font-semibold text-background transition-colors hover:bg-accent-hover"

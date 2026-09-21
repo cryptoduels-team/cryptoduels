@@ -10,6 +10,7 @@ import {
   stockFeatures,
   useTable,
 } from '@tanstack/react-table';
+import type { RowData } from '@tanstack/table-core';
 
 // Merge core row model feature with stockFeatures so getRowModel() works.
 // stockFeatures covers sorting, selection, pagination, filtering, pinning, etc.
@@ -18,7 +19,6 @@ import {
 // TanStack Table v9 way to add features (engram daily-review fix).
 const DATASET_FEATURES = { ...stockFeatures, ...coreRowModelsFeature } as typeof stockFeatures;
 
-import type { RowData } from '@tanstack/table-core';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table';
 
 interface DataTableProps<TData extends RowData> {
@@ -55,6 +55,11 @@ export function DataTable<TData extends RowData>({
     },
     onSortingChange,
     onPaginationChange,
+    // Server-side ready: always manual.* = true.
+    // The parent component controls pagination and sorting; the table never
+    // mutates state locally (tanstack-table/pattern/manual-sorting, manual-pagination).
+    manualSorting: true,
+    manualPagination: true,
     // The table is fully controlled: the parent owns pagination and passes a fresh
     // sliced array on every render. TanStack's auto-reset would reset the page
     // index on each "data change", re-enter onPaginationChange and pin the
