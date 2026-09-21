@@ -270,6 +270,10 @@ export function useWebSocket({
       }
 
       if (event.code === 4001) {
+        // A resume token is void after ANY auth failure — clear it before any
+        // early return so the next attempt always falls back to full SIWE.
+        clearResumeToken(address);
+
         const result = evaluateAuthFailure({
           code: event.code,
           circuit: circuitRef.current,
@@ -296,7 +300,6 @@ export function useWebSocket({
         } else {
           authFailuresRef.current = result.authFailures;
         }
-        clearResumeToken(address);
       }
 
       if (attemptsRef.current >= maxAttempts) {

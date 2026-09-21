@@ -12,10 +12,12 @@
 /**
  * Close codes that must NOT trigger a reconnect loop.
  *
- * 4002 = auth_failure — terminal after retry (handled by circuit logic)
+ * 4002 = auth_failure — terminal (bypasses circuit evaluation entirely)
  * 4003 = not_in_duel — transient, but client shouldn't auto-rejoin
  * 4004 = anticheat violation — terminal, never loop re-auth/sign-in
  * 4008 = forbidden/banned — account-level block
+ *
+ * Only 4001 (not in this set) is evaluated by the auth-failure circuit breaker.
  */
 export const NO_RETRY_CLOSE_CODES: ReadonlySet<number> = Object.freeze(
   new Set([4002, 4003, 4004, 4008]),
