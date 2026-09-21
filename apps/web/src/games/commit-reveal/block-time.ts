@@ -13,13 +13,18 @@
  *
  * @see commit-reveal-games/references/rules.yaml §block-time-env
  */
-export const BLOCK_TIME_MS = Number(process.env.NEXT_PUBLIC_BLOCK_TIME_MS ?? 200);
 
-/** Validate that BLOCK_TIME_MS is within a reasonable range. */
-if (Number.isNaN(BLOCK_TIME_MS) || BLOCK_TIME_MS <= 0 || BLOCK_TIME_MS > 10_000) {
+/** Raw value from env (may be invalid). */
+const RAW_BLOCK_TIME_MS = Number(process.env.NEXT_PUBLIC_BLOCK_TIME_MS ?? 200);
+
+/** Validated block time in ms — falls back to 200 when env is invalid. */
+export const BLOCK_TIME_MS =
+  Number.isFinite(RAW_BLOCK_TIME_MS) && RAW_BLOCK_TIME_MS > 0 && RAW_BLOCK_TIME_MS <= 10_000
+    ? RAW_BLOCK_TIME_MS
+    : 200;
+
+if (BLOCK_TIME_MS !== RAW_BLOCK_TIME_MS) {
   console.error(
-    `[commit-reveal] BLOCK_TIME_MS=${BLOCK_TIME_MS} is outside expected range (1–10000ms). Using default 200ms.`,
+    `[commit-reveal] NEXT_PUBLIC_BLOCK_TIME_MS=${String(process.env.NEXT_PUBLIC_BLOCK_TIME_MS)} is invalid — using safe default 200ms.`,
   );
-  // We don't throw — this keeps the app running even with bad env config.
-  // But the developer is alerted via the console.
 }
