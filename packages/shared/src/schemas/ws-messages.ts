@@ -20,15 +20,33 @@ export const BigIntDecimal = z
   .max(78, 'uint256 decimal string too long');
 
 /**
+ * ULID string — 26 chars, base32-encoded (Crockford), timestamp-ordered.
+ * Used for idempotency keys (correlationId, requestId) on WS messages.
+ * See zod-4 SKILL.md §z.ulid().
+ */
+const ulidField = z.string().ulid('must be a valid ULID v1').max(26);
+
+/**
  * Message version field — forward-compatible schema evolution.
  * Default: 1. Clients MAY send `v: 2` in the future for new message formats.
  */
 const versionField = z.number().int().min(1).default(1).optional();
 
-/** Base envelope — all WS messages share `type` and optional `v`. */
+/**
+ * Base envelope — all WS messages share `type` and optional `v`.
+ *
+ * @security correlationId is the idempotency key for WS message dedup
+ * (Redis SET NX with 5 min TTL). State-mutating messages MUST include it.
+ */
 export const WsEnvelopeSchema = z.object({
   type: z.string().min(1),
   v: versionField,
+  /**
+   * Client-generated ULID for deduplication. Same correlationId within
+   * the reconnect window (5 min) yields the cached result.
+   * Optional for fire-and-forget messages (ping, ack).
+   */
+  correlationId: ulidField.optional(),
 });
 
 // --- Inbound (Client → Server) ---
@@ -52,6 +70,11 @@ export const AuthMessageSchema = z.object({
 export const QueueJoinSchema = z.object({
   type: z.literal('queue:join'),
   v: versionField,
+  /**
+   * Required ULID for idempotent duel creation. Same correlationId
+   * within the reconnect window yields the existing duelId.
+   */
+  correlationId: ulidField,
   payload: z.object({
     tier: z.number().int().min(1).max(6),
     gameType: z.number().int().min(0).max(4).optional(),
@@ -67,7 +90,7 @@ export const QueueLeaveSchema = z.object({
 export const DuelChooseSchema = z.object({
   type: z.literal('duel:choose'),
   v: versionField,
-  requestId: z.string().min(1).max(64),
+  requestId: ulidField,
   payload: z.object({
     duelId: BigIntDecimal,
     choice: z.enum(['CARA', 'CRUZ']),

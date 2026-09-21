@@ -1,0 +1,40 @@
+{
+  "compiler": {
+    "solcVersion": "0.8.28",
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "outputSelection": {
+      "*": {
+        "*": ["abi", "evm.bytecode"]
+      }
+    }
+  },
+  "test": {
+    "depth": 15,
+    "runs": 256,
+    "coverage": false,
+    "fuzz": {
+      "runs": 256,
+      "seed": "0x1"
+    }
+  },
+  "targets": [
+    {
+      "name": "CryptoDuelsVault",
+      "path": "foundry/invariant/VaultEchidnaProperties.t.sol"
+    },
+    {
+      "name": "GameResolver",
+      "path": "foundry/invariant/VaultEchidnaProperties.t.sol"
+    }
+  ],
+  "assertions": {
+    "revertOnError": false,
+    "failOnRevert": false
+  },
+  "cheatCodes": {
+    "enabled": true
+  }
+}

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { InboundMessageSchema } from './ws-messages.js';
 
-const validMessage = { type: 'queue:join', payload: { tier: 1 } };
-const invalidMessage = { type: 'queue:join', payload: {} };
+const validMessage = { type: 'queue:join', correlationId: '019abcdef0123456789abcdef0', payload: { tier: 1 } };
+const invalidMessage = { type: 'queue:join', correlationId: '019abcdef0123456789abcdef0', payload: {} };
 
 describe('z.compile(InboundMessageSchema)', () => {
   it('compiled safeParse produces identical data for a valid queue:join message', () => {

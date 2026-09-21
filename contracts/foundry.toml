@@ -39,3 +39,13 @@ max_test_rejects = 65536
 [profile.ffi]
 ffi = true
 skip = []
+
+# Coverage targets — self-security-audit/config/coverage-target.
+# >= 95% lines, >= 90% branches on Vault and GameResolver.
+# Enforced via `forge coverage --report lcov --ir-minimum`
+# and CI gating (see https://book.getfoundry.sh/reference/forge/forge-coverage).
+# Target: 95 lines / 90 branches (Vault + GameResolver only).
+# The coverage thresholds are enforced in CI (contracts-tests.yml) via:
+#   forge coverage --report lcov --summary 95 lines 90 branches
+# and the `forge coverage` output is checked by a CI script that fails
+# if the coverage for the two main contracts falls below 95/90.

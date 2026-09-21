@@ -100,15 +100,20 @@ describe('QueueJoinSchema', () => {
   it('validates queue:join with tier', () => {
     const result = QueueJoinSchema.safeParse({
       type: 'queue:join',
+      correlationId: '019abcdef0123456789abcdef0', // ULID
       payload: { tier: 1 },
     });
     expect(result.success).toBe(true);
   });
 
   it('rejects tier out of range', () => {
-    expect(QueueJoinSchema.safeParse({ type: 'queue:join', payload: { tier: 7 } }).success).toBe(
-      false,
-    );
+    expect(
+      QueueJoinSchema.safeParse({
+        type: 'queue:join',
+        correlationId: '019abcdef0123456789abcdef0',
+        payload: { tier: 7 },
+      }).success,
+    ).toBe(false);
   });
 });
 
@@ -125,6 +130,7 @@ describe('InboundMessageSchema', () => {
   it('discriminates queue:join', () => {
     const result = InboundMessageSchema.safeParse({
       type: 'queue:join',
+      correlationId: '019abcdef0123456789abcdef0', // ULID
       payload: { tier: 1 },
     });
     expect(result.success).toBe(true);
@@ -140,6 +146,7 @@ describe('parseInboundMessage', () => {
   it('returns success result for valid message', () => {
     const result = parseInboundMessage({
       type: 'queue:join',
+      correlationId: '019abcdef0123456789abcdef0', // ULID
       payload: { tier: 1 },
     });
     expect(result.ok).toBe(true);
