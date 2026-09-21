@@ -63,6 +63,49 @@ describe('AuthMessageSchema', () => {
     expect(result.success).toBe(true);
   });
 
+  it('validates auth:resume message with 64-hex token', () => {
+    const result = AuthMessageSchema.safeParse({
+      type: 'auth:resume',
+      payload: { token: 'a'.repeat(64) },
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.type).toBe('auth:resume');
+  });
+
+  it('validates auth:resume with lastSeq', () => {
+    const result = AuthMessageSchema.safeParse({
+      type: 'auth:resume',
+      v: 1,
+      payload: { token: 'b'.repeat(64) },
+      lastSeq: 42,
+    });
+    expect(result.success).toBe(true);
+  });
+
+  it('rejects auth:resume with invalid token (too short)', () => {
+    const result = AuthMessageSchema.safeParse({
+      type: 'auth:resume',
+      payload: { token: 'a'.repeat(63) },
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects auth:resume with invalid token (too long)', () => {
+    const result = AuthMessageSchema.safeParse({
+      type: 'auth:resume',
+      payload: { token: 'a'.repeat(65) },
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects auth:resume with non-hex token', () => {
+    const result = AuthMessageSchema.safeParse({
+      type: 'auth:resume',
+      payload: { token: 'gg'.repeat(32) },
+    });
+    expect(result.success).toBe(false);
+  });
+
   it('rejects empty payload', () => {
     expect(AuthMessageSchema.safeParse({ type: 'auth:siwe', payload: {} }).success).toBe(false);
   });
@@ -92,6 +135,15 @@ describe('InboundMessageSchema', () => {
     });
     expect(result.success).toBe(true);
     if (result.success) expect(result.data.type).toBe('auth:siwe');
+  });
+
+  it('discriminates auth:resume', () => {
+    const result = InboundMessageSchema.safeParse({
+      type: 'auth:resume',
+      payload: { token: 'c'.repeat(64) },
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.type).toBe('auth:resume');
   });
 
   it('discriminates queue:join', () => {

@@ -1,11 +1,10 @@
 'use client';
-
 import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
+import { evaluateAuthFailure, NO_RETRY_CLOSE_CODES } from '@/ws/lib/close-policy';
 import { backoffDelay } from '@/ws/lib/ws-backoff';
 import { wsLog } from '@/ws/lib/ws-log';
-import { evaluateAuthFailure, NO_RETRY_CLOSE_CODES } from '@/ws/lib/close-policy';
 import {
   EMPTY_QUEUE,
   enqueue,
@@ -13,7 +12,7 @@ import {
   prepareFlush,
   type WsMessageQueue,
 } from '@/ws/lib/ws-message-queue';
-import { performSiweAuth } from '@/ws/lib/ws-siwe-auth';
+import { clearResumeToken, performAuth, setResumeToken } from '@/ws/lib/ws-siwe-auth';
 import {
   type UseWebSocketOptions,
   WS_KEEPALIVE_INTERVAL_MS,
@@ -189,7 +188,7 @@ export function useWebSocket({
       if (msg.type === 'nonce' || (typeof nonceValue === 'string' && !msg.type)) {
         setState('authenticating');
         const nonce = String(nonceValue);
-        const result = await performSiweAuth({ nonce, address, signMessageAsync, ws });
+        const result = await performAuth({ nonce, address, signMessageAsync, ws });
         if (!result.ok) {
           wsLog('ws:siwe_auth_failed', {
             error: result.error,
@@ -237,9 +236,10 @@ export function useWebSocket({
         attemptsRef.current = 0;
         authFailuresRef.current = 0;
         circuitRef.current = 'closed';
+        const rt = (serverMsg.payload as { resumeToken?: string })?.resumeToken;
+        rt && setResumeToken(address, rt);
         setState('connected');
         flushQueue(ws);
-        // eslint-disable-next-line react-hooks/rules-of-hooks -- Effect Event invoked from a native WS handler registered inside the connect effect (sanctioned escape hatch per React docs)
         onMessageEvent(serverMsg);
         return;
       }
@@ -250,7 +250,6 @@ export function useWebSocket({
         setState('disconnected');
         return;
       }
-      // eslint-disable-next-line react-hooks/rules-of-hooks -- Effect Event invoked from a native WS handler registered inside the connect effect (sanctioned escape hatch per React docs)
       onMessageEvent(serverMsg);
     };
 
@@ -297,6 +296,7 @@ export function useWebSocket({
         } else {
           authFailuresRef.current = result.authFailures;
         }
+        clearResumeToken(address);
       }
 
       if (attemptsRef.current >= maxAttempts) {
@@ -345,7 +345,7 @@ export function useWebSocket({
     } else if (!isConnected || !address) {
       // Wallet disconnected — close WS cleanly
       wsRef.current?.close(1000, 'wallet_disconnected');
-      setState('disconnected');
+      setState('disconnected'); clearResumeToken();
     }
   }, [isConnected, address, connectorClient]);
 

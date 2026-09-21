@@ -28,6 +28,7 @@ import { EventProcessor } from './events/processor.js';
 import { createPongBootstrap, shutdownPongBootstrap } from './games/pong/bootstrap.js';
 import { bootstrapHealthServer } from './health/bootstrap-health.js';
 import { stopAllBulkheads } from './infra/bulkhead.js';
+import { createResumeTokenStore } from './ws/resume-tokens.js';
 import { RedisCheckpointStore } from './infra/checkpoint-store.js';
 import { TypedEventBus } from './infra/event-bus.js';
 import type { ICheckpointStore, IMatchmakingQueue } from './infra/interfaces.js';
@@ -136,6 +137,9 @@ export async function main(): Promise<void> {
     checkpoint: redis ? 'redis' : 'in-memory',
     mutex: redis ? 'redis' : 'none',
   });
+
+  // ── WS resume tokens ──────────────────────────────────────────────
+  const resumeTokenStore = redis ? createResumeTokenStore(redis) : undefined;
 
   // ── Core services ─────────────────────────────────────────────────
   // D2: fail-closed — NonceManager requires Redis
@@ -269,6 +273,7 @@ export async function main(): Promise<void> {
     pauseController,
     fencingToken,
     onAuthenticated,
+    resumeTokenStore,
   });
 
   // ── Start background services ─────────────────────────────────────

@@ -2,28 +2,14 @@
  * WebSocket message handlers.
  *
  * Routes validated messages to domain handlers.
- * Auth messages are handled separately before authentication completes.
+ * Auth messages are handled in auth-handlers.ts.
  */
 
-import crypto from 'node:crypto';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message.js';
-import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
-import type { Redis } from 'ioredis';
-import type { PublicClient } from 'viem';
 import { WebSocket } from 'ws';
-import type { SiweVerifier } from '../auth/siwe.js';
-import type { ChessBot } from '../chess/bot.js';
-import type { ChessGameManager } from '../chess/game-manager.js';
-import type { FencingToken } from '../concurrency/fencing-token.js';
-import type { Config } from '../config.js';
-import type { DuelCreator } from '../duels/creator.js';
-import type { DuelStateManager } from '../duels/state.js';
-import type { PongGameManager } from '../games/pong/game-manager.js';
-import type { TypedEventBus } from '../infra/event-bus.js';
-import type { IMatchmakingQueue } from '../infra/interfaces.js';
-import type { PlayerMutex } from '../infra/player-mutex.js';
 import { logger } from '../logger.js';
+import { AUTH_SESSION_LIFETIME_MS } from './auth-handlers.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { handleChessDrawAccept, handleChessDrawOffer } from './commands/chess-draw.js';
 import { handleChessMove } from './commands/chess-move.js';
@@ -34,13 +20,16 @@ import { handleLeaveQueue } from './commands/leave-queue.js';
 import { handlePongPaddleInput } from './commands/pong-input.js';
 import { handlePongResign } from './commands/pong-resign.js';
 import { isDuplicateWsMessage } from './dedup.js';
-import type { DeliveryManager } from './delivery-manager.js';
-import type { MessageSerializer } from './message-serializer.js';
 import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
-import { AuthMessageSchema, ClientMessageSchema } from './schemas.js';
-import type { SessionManager } from './sessions.js';
+import { ClientMessageSchema } from './schemas.js';
 import type { AuthenticatedWebSocket } from './types.js';
 import { formatZodErrorTree } from './zod-errors.js';
+
+// Re-export the HandlerDeps type — consumers of auth handlers need it.
+export type { HandlerDeps } from './auth-handlers.js';
+// Re-export auth handlers for consumers that need them.
+// Session re-validation threshold used by _handleMessageBody.
+export { AUTH_SESSION_LIFETIME_MS, handleAuthMessage } from './auth-handlers.js';
 
 /** Timeout in milliseconds for client requests with a correlationId. */
 export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
@@ -53,115 +42,8 @@ export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
  */
 const FUND_CRITICAL_TYPES = new Set<string>(['queue:join', 'chess:resign', 'pong:resign']);
 
-/**
- * Session lifetime before re-validation is required (30 minutes).
- * On-demand check before fund-critical actions — not a periodic timer.
- */
-const AUTH_SESSION_LIFETIME_MS = 30 * 60 * 1000;
-
-export interface HandlerDeps {
-  readonly redis?: Redis;
-  readonly sessions: SessionManager;
-  readonly siweVerifier: SiweVerifier;
-  readonly matchmaking: IMatchmakingQueue;
-  readonly duelCreator: DuelCreator;
-  readonly duelState: DuelStateManager;
-  readonly config: Config;
-  readonly publicClient: PublicClient;
-  readonly bus?: TypedEventBus;
-  readonly deliveryManager?: DeliveryManager;
-  readonly playerMutex?: PlayerMutex | null;
-  readonly chessManager?: ChessGameManager;
-  readonly chessBot?: ChessBot;
-  // @security PongGameManager holds the authoritative server-side state for Pong
-  // duels — paddle inputs, replay log, and forfeit timer. Optional to keep the
-  // type narrowable for unit tests that don't exercise the Pong path.
-  readonly pongManager?: PongGameManager;
-  /** Optional message serializer for per-player ordering. */
-  readonly messageSerializer?: MessageSerializer;
-  /** Called after saga compensation re-queues players — used to reschedule bot matches */
-  readonly onCompensationRequeue?: (tierId: number, gameType: GameType) => void;
-  /** Optional matchmaking pause controller for autonomous queue pause/resume */
-  readonly pauseController?: import('../matchmaking/pause-controller.js').MatchmakingPauseController;
-  /** Fencing token for SIWE re-validation deduplication. */
-  readonly fencingToken?: FencingToken;
-  /** Called after SIWE auth succeeds (e.g. to arm a revalidation timer). */
-  readonly onAuthenticated?: (ws: AuthenticatedWebSocket) => void;
-}
-
-/**
- * Handle auth message from unauthenticated connection.
- * On success: register session, clear auth timeout, send auth_success.
- * On failure: close with 4001.
- */
-export async function handleAuthMessage(
-  ws: AuthenticatedWebSocket,
-  data: Buffer,
-  deps: HandlerDeps,
-): Promise<void> {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(data.toString());
-  } catch {
-    ws.close(CLOSE_CODES.AUTH_FAILED, 'Authentication failed');
-    return;
-  }
-
-  const result = AuthMessageSchema.safeParse(parsed);
-  if (!result.success) {
-    ws.close(CLOSE_CODES.AUTH_FAILED, 'Authentication failed');
-    return;
-  }
-
-  if (!ws.expectedNonce) {
-    ws.close(CLOSE_CODES.AUTH_FAILED, 'Authentication failed');
-    return;
-  }
-
-  const authResult = await deps.siweVerifier.verify(
-    result.data.payload.message,
-    result.data.payload.signature,
-    ws.expectedNonce,
-  );
-
-  if (!authResult.success || !authResult.address) {
-    ws.close(CLOSE_CODES.AUTH_FAILED, 'Authentication failed');
-    return;
-  }
-
-  // Auth successful — validate EIP-55 checksum before normalizing
-  ws.authenticated = true;
-  const address = normalizeAddress(authResult.address);
-  ws.address = address;
-  ws.lastAuthValidation = Date.now();
-  if (ws.authTimeout) {
-    clearTimeout(ws.authTimeout);
-    ws.authTimeout = undefined;
-  }
-  // Release the pre-auth IP-cap slot so users behind the same NAT can still
-  // reach the upgrade handler. The pre-auth cap exists to absorb connection
-  // flooding by anonymous peers — a verified wallet has already paid that
-  // entry cost, so it doesn't need to hold the slot for the rest of its session.
-  ws.releaseIpCapSlot?.();
-
-  // Notify server that auth succeeded (e.g. to arm reauth timer)
-  deps.onAuthenticated?.(ws);
-
-  deps.sessions.register(address, ws);
-  // @security Funds path: cancel any pending Pong forfeit timer armed by the
-  // close handler when the player dropped. Without this, a player who
-  // reconnects within the 5s grace window still auto-forfeits and loses
-  // their escrow to the opponent. handleReconnect is a no-op when there is
-  // no active Pong game for this address.
-  deps.pongManager?.handleReconnect(address, ws);
-
-  const correlationId = crypto.randomUUID();
-  sendMessage(ws, {
-    type: 'auth:success',
-    correlationId,
-    payload: { address },
-  });
-}
+/** Handler dependencies. Defined in auth-handlers.ts and re-exported for consumers. */
+export type { HandlerDeps } from './auth-handlers.js';
 
 /**
  * Handle message from authenticated connection.

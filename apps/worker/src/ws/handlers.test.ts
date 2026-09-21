@@ -234,6 +234,125 @@ describe('handleAuthMessage', () => {
     expect(releaseIpCapSlot).not.toHaveBeenCalled();
     expect(ws.close).toHaveBeenCalledWith(CLOSE_CODES.AUTH_FAILED, 'Authentication failed');
   });
+
+  // ── Resume token auth (H.6+) ───────────────────────────────────────
+
+  const VALID_RESUME_MSG = {
+    type: 'auth:resume' as const,
+    payload: { token: 'a'.repeat(64) },
+  };
+
+  function makeResumeDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
+    const mockStore = {
+      consume: vi.fn().mockResolvedValue(PLAYER_A),
+      issue: vi.fn().mockResolvedValue('b'.repeat(64)),
+    };
+    // completeAuth checks resumeTokenStore && redis before calling issue()
+    return makeAuthDeps({
+      redis: { set: vi.fn().mockResolvedValue('OK') } as never,
+      resumeTokenStore: mockStore as never,
+      ...overrides,
+    });
+  }
+
+  it('H.6: resume auth success → consumes token, registers session, sends auth:success with fresh token', async () => {
+    ws.expectedNonce = undefined; // resume does NOT require nonce
+    deps = makeResumeDeps();
+
+    await handleAuthMessage(ws, buf(VALID_RESUME_MSG), deps);
+
+    expect(ws.authenticated).toBe(true);
+    expect(ws.address).toBe(PLAYER_A);
+    expect(deps.sessions.register).toHaveBeenCalledWith(PLAYER_A, ws);
+
+    // Old token was consumed (single-use via GETDEL)
+    const store = deps.resumeTokenStore as { consume: ReturnType<typeof vi.fn>; issue: ReturnType<typeof vi.fn> };
+    expect(store.consume).toHaveBeenCalledWith(VALID_RESUME_MSG.payload.token);
+
+    // Fresh token was issued for rotation
+    expect(store.issue).toHaveBeenCalledWith(PLAYER_A);
+
+    const success = findMessageOrFail(sentMessages(ws), 'auth:success');
+    expect(success.payload.address).toBe(PLAYER_A);
+    expect(success.payload.resumeToken).toBe('b'.repeat(64));
+  });
+
+  it('H.6b: resume with unknown token → close 4001 uniform', async () => {
+    ws.expectedNonce = undefined;
+    const mockStore = { consume: vi.fn().mockResolvedValue(null) };
+    const resumeDeps = makeAuthDeps({
+      resumeTokenStore: mockStore as never,
+    });
+
+    await handleAuthMessage(ws, buf(VALID_RESUME_MSG), resumeDeps);
+
+    expect(ws.close).toHaveBeenCalledWith(CLOSE_CODES.AUTH_FAILED, 'Authentication failed');
+  });
+
+  it('H.6c: resume with consumed token (second attempt) → close 4001 uniform', async () => {
+    ws.expectedNonce = undefined;
+    let consumed = false;
+    const mockStore = {
+      consume: vi.fn().mockImplementation(async () => {
+        if (consumed) return null; // second consume → null
+        consumed = true;
+        return PLAYER_A;
+      }),
+      issue: vi.fn().mockResolvedValue('b'.repeat(64)),
+    };
+    deps = makeAuthDeps({
+      resumeTokenStore: mockStore as never,
+      redis: { set: vi.fn().mockResolvedValue('OK') } as never,
+    });
+
+    // First consume succeeds
+    await handleAuthMessage(ws, buf(VALID_RESUME_MSG), deps);
+    expect(ws.authenticated).toBe(true);
+
+    // Second attempt with same token fails
+    vi.clearAllMocks();
+    ws.expectedNonce = undefined;
+    ws.authenticated = false;
+    ws.address = undefined;
+
+    // The same message (same token) should now fail
+    await handleAuthMessage(ws, buf(VALID_RESUME_MSG), deps);
+    expect(ws.close).toHaveBeenCalledWith(CLOSE_CODES.AUTH_FAILED, 'Authentication failed');
+  });
+
+  it('H.6d: resume without resumeTokenStore → close 4001', async () => {
+    ws.expectedNonce = undefined;
+    deps = makeAuthDeps(); // no resumeTokenStore
+
+    await handleAuthMessage(ws, buf(VALID_RESUME_MSG), deps);
+
+    expect(ws.close).toHaveBeenCalledWith(CLOSE_CODES.AUTH_FAILED, 'Authentication failed');
+  });
+
+  it('H.6e: siwe path still works with resumeTokenStore present', async () => {
+    deps = makeResumeDeps();
+
+    await handleAuthMessage(ws, buf(VALID_AUTH_MSG), deps);
+
+    expect(ws.authenticated).toBe(true);
+    expect(deps.siweVerifier.verify).toHaveBeenCalled();
+
+    // Token was still issued (rotation on siwe too)
+    const store = deps.resumeTokenStore as unknown as { issue: ReturnType<typeof vi.fn> };
+    expect(store.issue).toHaveBeenCalledWith(PLAYER_A);
+    const success = findMessageOrFail(sentMessages(ws), 'auth:success');
+    expect(success.payload.resumeToken).toBe('b'.repeat(64));
+  });
+
+  it('H.6f: siwe without resumeTokenStore still works (token omitted)', async () => {
+    deps = makeAuthDeps(); // no resumeTokenStore
+
+    await handleAuthMessage(ws, buf(VALID_AUTH_MSG), deps);
+
+    expect(ws.authenticated).toBe(true);
+    const success = findMessageOrFail(sentMessages(ws), 'auth:success');
+    expect(success.payload.resumeToken).toBeUndefined();
+  });
 });
 
 describe('handleMessage', () => {

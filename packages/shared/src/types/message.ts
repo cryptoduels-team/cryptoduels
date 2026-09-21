@@ -35,6 +35,17 @@ export type ClientMessage =
       };
     }
   | {
+      /**
+       * Single-use session-resumption token. Reconnects within the TTL
+       * window use this instead of a full SIWE sign. Token is 64 hex chars
+       * (32 bytes) — hashed server-side, never logged.
+       */
+      readonly type: 'auth:resume';
+      readonly payload: { readonly token: string };
+      /** Sequence number of the last message received before disconnect. */
+      readonly lastSeq?: number;
+    }
+  | {
       readonly type: 'queue:join';
       /** tier must be a valid tier ID (1–6) */
       // gameType omitted = instant games pool (server assigns randomly)
@@ -101,7 +112,14 @@ export type ServerMessage =
   | {
       readonly type: 'auth:success';
       readonly correlationId: string;
-      readonly payload: { readonly address: `0x${string}` };
+      readonly payload: {
+        readonly address: `0x${string}`;
+        /**
+         * Single-use session-resumption token (64 hex chars).
+         * Absent when Redis is unavailable.
+         */
+        readonly resumeToken?: string;
+      };
     }
   | {
       readonly type: 'auth:error';
