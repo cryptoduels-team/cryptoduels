@@ -24,6 +24,7 @@ vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
 }));
 
+import { logger } from '../../logger.js';
 import { PongGameManager } from './game-manager.js';
 
 const DUEL_ID = 4242n;
@@ -124,3 +125,192 @@ describe('PongGameManager — RNG ownership (closes Engram #2087)', () => {
     expect(g2.state.ball).toEqual(ball1);
   });
 });
+
+// ── Task 3: Random initial serve direction ──────────────────────────────────
+
+describe('Task 3 — Random initial serve direction', () => {
+  it('PGM.6 — initial serve direction varies with different seeds', () => {
+    // Seeds 1 and 100 produce different serve directions (verified:
+    // seed 1 → left, seed 100 → right). This proves direction is
+    // RNG-derived, not the old hardcoded 'right'.
+    const m1 = makeManager();
+    m1.createGame({
+      duelId: 1n,
+      seed: 1,
+      p1Address: PLAYER_A,
+      p2Address: PLAYER_B,
+      p1Ws: null,
+      p2Ws: null,
+      startedAtNs: 0n,
+      isBot: false,
+    });
+    const g1 = m1.getGameByPlayer(PLAYER_A);
+    if (!g1) throw new Error('test setup');
+
+    const m2 = makeManager();
+    m2.createGame({
+      duelId: 2n,
+      seed: 100,
+      p1Address: PLAYER_A,
+      p2Address: PLAYER_B,
+      p1Ws: null,
+      p2Ws: null,
+      startedAtNs: 0n,
+      isBot: false,
+    });
+    const g2 = m2.getGameByPlayer(PLAYER_A);
+    if (!g2) throw new Error('test setup');
+
+    // One goes left, the other goes right.
+    expect(Math.sign(g1.state.ball.vx)).not.toEqual(Math.sign(g2.state.ball.vx));
+  });
+});
+
+// ── Task 2: Bot integration ─────────────────────────────────────────────────
+
+import { PongBot } from './bot.js';
+import { PongLoop } from './loop.js';
+
+describe('Task 2 — Bot integration', () => {
+  /**
+   * Parametrised test: bot as p1 and bot as p2. Verifies the full pipeline:
+   * bot generates input → manager queues it → stepPongGame applies it → paddle
+   * moves. Covers both slot assignments (REQ-T5 Round-2 fix).
+   *
+   * Round 4 Task 8 — convergence: asserts the paddle moves >40 units (not just
+   * one tick's 10-unit twitch) and then settles near the committed target.
+   */
+  function runBotPaddleMoveTest(botSlot: 1 | 2, startPaddle: 'p1Y' | 'p2Y') {
+    vi.useFakeTimers();
+    try {
+      const manager = makeManager();
+      const bot = new PongBot({ difficulty: 'hard' });
+      manager.setBot(bot);
+
+      // botSlot=2 → p1Ws is the real WS, p2Ws=null (original P2b mode)
+      // botSlot=1 → p1Ws=null, p2Ws is the real WS (P1b mode — Round 2 fix)
+      const game = manager.createGame({
+        duelId: 999n,
+        seed: 100,
+        p1Address: PLAYER_A,
+        p2Address: PLAYER_B,
+        p1Ws: botSlot === 1 ? null : { send: vi.fn() } as any,
+        p2Ws: botSlot === 2 ? null : { send: vi.fn() } as any,
+        startedAtNs: 0n,
+        isBot: true,
+      });
+      if (!game) throw new Error('test setup');
+
+      // Verify botSlot was set correctly
+      expect(game.state.botSlot).toBe(botSlot);
+
+      // For slot 1: override ball to travel left so the bot reaches the paddle
+      // within the 50-step budget. Seed 100 serves right, so the ball never
+      // reaches slot 1's paddle in time.
+      if (botSlot === 1) {
+        game.state.ball = { ...game.state.ball, vx: -300 };
+      }
+
+      const startY = game.state[startPaddle];
+
+      const clock = makeFakeClock();
+      const loop = new PongLoop(manager, clock.now);
+      loop.start();
+
+      for (let i = 0; i < 50; i++) {
+        clock.advanceMs(8);
+        vi.advanceTimersByTime(8);
+      }
+      loop.stop();
+
+      const after50Y = game.state[startPaddle];
+      const movement = Math.abs(after50Y - startY);
+      expect(loop.totalSteps).toBeGreaterThan(20);
+
+      // Round 4 Task 8 — convergence: >40 units proves continuous emission
+      // (one-tick 10-unit twitch is impossible).
+      expect(movement).toBeGreaterThan(40);
+
+      // Second phase: continue and verify the paddle has settled (converged).
+      // After repeated 30 Hz emissions, interpolatePaddle should hold within
+      // its 1.0-unit anti-jitter tolerance, so additional steps barely move it.
+      for (let i = 0; i < 50; i++) {
+        clock.advanceMs(8);
+        vi.advanceTimersByTime(8);
+      }
+      const after100Y = game.state[startPaddle];
+      const settleDelta = Math.abs(after100Y - after50Y);
+      // Ball hasn't bounced in this window, so the committed target is stable
+      // and the paddle has converged (tolerance ≈ 1.0 from interpolatePaddle).
+      expect(settleDelta).toBeLessThan(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  }
+
+  it('PGM.7 — bot as p2 (slot 2) paddle moves when ball travels toward it', () => {
+    runBotPaddleMoveTest(2, 'p2Y');
+  });
+
+  it('PGM.7b — bot as p1 (slot 1) paddle moves when ball travels toward it', () => {
+    runBotPaddleMoveTest(1, 'p1Y');
+  });
+
+  it('PGM.8 — feedBotInput logs pong:bot_input with duelId, slot, sequenceNumber, delta', () => {
+    vi.useFakeTimers();
+    try {
+      const manager = makeManager();
+      const bot = new PongBot({ difficulty: 'hard' });
+      manager.setBot(bot);
+
+      const game = manager.createGame({
+        duelId: 999n,
+        seed: 100,
+        p1Address: PLAYER_A,
+        p2Address: PLAYER_B,
+        p1Ws: null,
+        p2Ws: { send: vi.fn() } as any,
+        startedAtNs: 0n,
+        isBot: true,
+      });
+
+      const clock = makeFakeClock();
+      const loop = new PongLoop(manager, clock.now);
+      loop.start();
+
+      for (let i = 0; i < 50; i++) {
+        clock.advanceMs(8);
+        vi.advanceTimersByTime(8);
+      }
+      loop.stop();
+
+      // At least one pong:bot_input log must have been emitted.
+      const botInputLogs = (logger.debug as import('vitest').Mock).mock.calls?.filter(
+        (c) => c?.[0] === 'pong:bot_input',
+      );
+      expect(botInputLogs).toBeDefined();
+      expect(botInputLogs!.length).toBeGreaterThan(0);
+
+      // Each log has duelId, slot, sequenceNumber, and delta.
+      for (const call of botInputLogs!) {
+        const logObj = call[1];
+        expect(logObj).toHaveProperty('duelId', 999n);
+        expect(logObj).toHaveProperty('slot');
+        expect(logObj).toHaveProperty('sequenceNumber');
+        expect(logObj).toHaveProperty('delta');
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+function makeFakeClock(): { now: () => bigint; advanceMs: (ms: number) => void } {
+  let nowNs = 0n;
+  return {
+    now: () => nowNs,
+    advanceMs: (ms: number) => {
+      nowNs += BigInt(ms) * 1_000_000n;
+    },
+  };
+}

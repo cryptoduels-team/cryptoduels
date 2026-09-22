@@ -96,7 +96,8 @@ export class PongLoop {
     this.accumulatorNs += frameNs;
 
     while (this.accumulatorNs >= FIXED_DT_NS) {
-      this.manager.stepAllGames(FIXED_DT_NS);
+      // Pass nowNs so the manager can compute bot inputs for bot games.
+      this.manager.stepAllGames(FIXED_DT_NS, now);
       this.accumulatorNs -= FIXED_DT_NS;
       this.stepCount += 1;
     }
