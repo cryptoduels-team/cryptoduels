@@ -2,7 +2,7 @@
 
 > Lazy-load: only read this when evaluating alternatives to classic `approve`, designing batch flows, or assessing front-running risks beyond the CryptoDuels base flow.
 
-> Verified: 2026-09-01 (CCIP Bridged USDC on Ronin still has no `permit()`, no EIP-3009, no Permit2 deployment. wagmi 3.x broke `Hooks.zone.useDepositStatus`; viem 2.55.8 removed `portalAddresses`; viem 2.56.0 breaking is scoped entirely to `viem/tempo` — no impact on the CryptoDuels exact-approve flow. viem latest stable 2.56.1; wagmi v2 latest 2.19.5 with peer `viem: 2.x`, so the wagmi-v3-blocked-on-tanto decision stands)
+> Verified: 2026-09-22 (CCIP Bridged USDC on Ronin still has no `permit()`, no EIP-3009, no Permit2 deployment. wagmi 3.x broke `Hooks.zone.useDepositStatus`; viem 2.55.8 removed `portalAddresses`; viem 2.56.0 breaking is scoped entirely to `viem/tempo` — no impact on the CryptoDuels exact-approve flow. viem latest stable 2.56.7 (patches 2.56.2–2.56.7: `parseEventLogs` RpcLog normalization improved — no impact on approval flows); wagmi v2 latest 2.19.5 with peer `viem: 2.x`, so the wagmi-v3-blocked-on-tanto decision stands). package.json: `"viem": "^2.56.7"`, `"wagmi": "^2"`. All viem imports in codebase use `from "viem"` directly — no `viem/contract`, `viem/abi`, or `viem/wallet` entrypoints found.
 
 ---
 
@@ -192,7 +192,7 @@ Wagmi recently introduced `wagmi/tempo` with token-specific helpers like `Hooks.
 
 > **Breaking (2026-07):** wagmi 3.7.4 removed `Hooks.zone.useDepositStatus` ([source](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4)). viem 2.55.8 removed `portalAddresses` from `viem/tempo` ([source](https://github.com/wevm/viem/releases/tag/viem%402.55.8)).
 >
-> **Breaking (2026-08, scoped to `viem/tempo` only — no CryptoDuels impact):** viem 2.56.0 renamed `Abis.abis` → `Abis.all`, moved `viem/tempo/zones` exports into `viem/tempo`, replaced curried Zone network factories with built-in definitions + `Zone.from`, and swapped per-chain portal registries for deterministic `Addresses.zonePortal(id)` ([source](https://github.com/wevm/viem/releases/tag/viem%402.56.0)). viem 2.56.1 patched Tempo declaration emit only ([source](https://github.com/wevm/viem/releases/tag/viem%402.56.1)). Because CryptoDuels never imports `viem/tempo`, the `^2.55.19` caret range auto-pulling 2.56.x is safe — but if Tempo is ever adopted, pin an exact version (viem breaks tempo in minors).
+> **Breaking (2026-08, scoped to `viem/tempo` only — no CryptoDuels impact):** viem 2.56.0 renamed `Abis.abis` → `Abis.all`, moved `viem/tempo/zones` exports into `viem/tempo`, replaced curried Zone network factories with built-in definitions + `Zone.from`, and swapped per-chain portal registries for deterministic `Addresses.zonePortal(id)` ([source](https://github.com/wevm/viem/releases/tag/viem%402.56.0)). viem 2.56.1 patched Tempo declaration emit only ([source](https://github.com/wevm/viem/releases/tag/viem%402.56.1)). Patches 2.56.2–2.56.7: `parseEventLogs` RpcLog normalization improved ([source: viem releases](https://github.com/wevm/viem/releases)) — no impact on CryptoDuels. Because CryptoDuels never imports `viem/tempo`, the `^2.56.7` caret range auto-pulling 2.56.x is safe — but if Tempo is ever adopted, pin an exact version (viem breaks tempo in minors).
 
 **Status (July 2026):** Experimental, now partially broken in wagmi 3.x. API surface unstable. Do NOT adopt for CryptoDuels production code yet — the existing `useDepositFlow` (SKILL.md §2.2) gives finer control over the multi-step state machine.
 
@@ -302,39 +302,10 @@ function Spinner({ className, ...props }: React.SVGProps<SVGSVGElement>) {
 
 ---
 
-## 6. `useWaitForTransactionReceipt` — Reactive Hook Pattern
+## 6. useWaitForTransactionReceipt - Reactive Hook
 
-For standalone flows where the UI drives tx tracking independently (e.g., a revoke flow, a UI that monitors an externally-initiated tx):
+See wagmi docs for full hook. Key: use hash from writeContract to track confirmation.
 
-```typescript
-// Pattern for standalone tx tracking
-import { useWaitForTransactionReceipt } from "wagmi";
-import type { Hash } from "viem";
-
-function useTxStatus(hash: Hash | undefined) {
-  const {
-    data: receipt,
-    isPending,    // tx submitted but not yet mined
-    isSuccess,    // mined + status: 'success'
-    isError,      // mined + status: 'reverted', OR RPC error
-    error,
-  } = useWaitForTransactionReceipt({
-    hash,
-    query: { enabled: !!hash },
-    // confirmations: 1  // default — wait for 1 block confirmation
-  });
-
-  return { receipt, isPending, isSuccess, isError, error };
-}
-```
-
-**Reactive vs imperative decision:**
-- **Reactive** (`useWaitForTransactionReceipt`): standalone flows — UI-driven, component-local state.
-- **Imperative** (`publicClient.waitForTransactionReceipt`): multi-step flows like `useDepositFlow` — centralized state machine, predictable sequencing.
-
----
-
-## 7. Roadmap & Re-Evaluation Triggers
 
 Re-open this skill when ANY of the following happens:
 

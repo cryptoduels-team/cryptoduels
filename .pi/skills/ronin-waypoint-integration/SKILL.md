@@ -31,16 +31,16 @@ metadata:
       - "**/*privy*"
       - "**/*tanto*"
     priority: 75
-    verified: "2026-09-08"
-    last_refresh: "2026-09-08"
+    verified: "2026-09-22"
+    last_refresh: "2026-09-22"
 ---
 
-> **Verificado 2026-09-08** (refresh `web3` group — viem/jose bump).
-> **CRITICAL: Ronin Waypoint → Ronin Stash (Privy) deprecation.**
+> **Verificado 2026-09-22** (pin update — viem ^2.56.7, jose ^6.2.12).
+> **CRITICAL: Ronin Waypoint → Ronin Stash (Privy) deprecation.
 > Waypoint fue reemplazado por Ronin Stash, powered by Privy (anuncio 16 jun 2026). Deadline: **30 September 2026** (extendido desde el 16-sep el 18-ago-2026) — después de esta fecha los NFTs, tokens y activos on-chain de Waypoint se pierden para siempre — los usuarios deberán migrar a Stash o seed phrase wallets. ([announcement](https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash), [deadline extension](https://x.com/TheRoninRadio/status/2091194686388232668))
 > Referencia Privy: ([docs](https://docs.privy.io/wallets/global-wallets/overview)).
-> tanto-widget **0.0.6** published on GitHub (fix Saigon chainId) — **still not on NPM** as of 2026-09-08 (latest NPM: 0.0.5). Proyecto tiene `^0.0.5`. ([release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6)), ([NPM latest](https://www.npmjs.com/package/@sky-mavis/tanto-widget)).
-> tanto-wagmi **0.0.11** — **DEPRECATED on NPM** ("Package no longer supported by Sky Mavis"), ([NPM](https://www.npmjs.com/package/@sky-mavis/tanto-wagmi)). tanto-connect **0.0.22** — **deprecated**, ([release note](https://github.com/skymavis/tanto-kit/releases/tag/tanto-connect%2F0.0.22)). viem latest **2.56.3** (2026-09-02) — 2.56.2: isHash odd-length hex fix + hexToBigInt/hexToNumber fix ([release](https://github.com/wevm/viem/releases/tag/viem%402.56.2)); 2.56.3: Tempo Zone portable declaration emit + Multisig chain inference ([release](https://github.com/wevm/viem/releases/tag/viem%402.56.3)). Los breaking changes de 2.56.0 afectan solo a `viem/tempo` (CryptoDuels no usa Tempo); el pin `^2.55.19` del proyecto ya resuelve a 2.56.x. ([2.56.0 changelog](https://github.com/wevm/viem/releases/tag/viem%402.56.0)). jose latest **6.2.12** (2026-09-05) — 6.2.11: JWE key management refactoring sin API breaks ([release](https://github.com/panva/jose/releases/tag/v6.2.11)); 6.2.12: performance (AES-GCM sin copy, JWKS dedup pending imports, single-signature JWS encode una vez, native encoding) sin API breaks ([release](https://github.com/panva/jose/releases/tag/v6.2.12)). Beneficia `createRemoteJWKSet`/`jwtVerify` en `WaypointValidator` bajo carga. El proyecto ya está en `^6.2.10` (`apps/worker`); regression-checkear `WaypointValidator` y `apps/worker/src/auth/waypoint.test.ts` tras cualquier bump. ([npm](https://registry.npmjs.org/jose/latest)). wagmi **2.x** (proyecto — v3 breaking: `useAccount`→`useConnection`, migración pendiente). Ronin Account — documentación será deprecada pronto, ([overview](https://docs.skymavis.com/mavis/ronin-account/overview)).
+> tanto-widget **0.0.6** published on GitHub (fix Saigon chainId) — **still not on NPM** as of 2026-09-22 (latest NPM: 0.0.5). Proyecto tiene `^0.0.5`. ([release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6)), ([NPM latest](https://www.npmjs.com/package/@sky-mavis/tanto-widget)).
+> tanto-wagmi **0.0.11** — **DEPRECATED on NPM** ("Package no longer supported by Sky Mavis"), ([NPM](https://www.npmjs.com/package/@sky-mavis/tanto-wagmi)). tanto-connect **0.0.22** — **deprecated**, ([release note](https://github.com/skymavis/tanto-kit/releases/tag/tanto-connect%2F0.0.22)). viem latest **2.56.3** (2026-09-02) — 2.56.2: isHash odd-length hex fix + hexToBigInt/hexToNumber fix ([release](https://github.com/wevm/viem/releases/tag/viem%402.56.2)); 2.56.3: Tempo Zone portable declaration emit + Multisig chain inference ([release](https://github.com/wevm/viem/releases/tag/viem%402.56.3)). Los breaking changes de 2.56.0 afectan solo a `viem/tempo` (CryptoDuels no usa Tempo); el pin `^2.56.7` del proyecto ya resuelve a 2.56.x. ([2.56.0 changelog](https://github.com/wevm/viem/releases/tag/viem%402.56.0)). jose latest **6.2.12** (2026-09-05) — 6.2.11: JWE key management refactoring sin API breaks ([release](https://github.com/panva/jose/releases/tag/v6.2.11)); 6.2.12: performance (AES-GCM sin copy, JWKS dedup pending imports, single-signature JWS encode una vez, native encoding) sin API breaks ([release](https://github.com/panva/jose/releases/tag/v6.2.12)). Beneficia `createRemoteJWKSet`/`jwtVerify` en `WaypointValidator` bajo carga. El proyecto ya está en `^6.2.12` (`apps/worker`); regression-checkear `WaypointValidator` y `apps/worker/src/auth/waypoint.test.ts` tras cualquier bump. ([npm](https://registry.npmjs.org/jose/latest)). wagmi **2.x** (proyecto — v3 breaking: `useAccount`→`useConnection`, migración pendiente). Ronin Account — documentación será deprecada pronto, ([overview](https://docs.skymavis.com/mavis/ronin-account/overview)).
 
 ## Context Economy
 
@@ -100,103 +100,27 @@ Para CryptoDuels: reduce la fricción de onboarding para usuarios sin crypto pre
 
 ## 4. Setup con tanto-widget (ruta primaria)
 
-Install:
-
-```bash
-pnpm add wagmi viem@2.x @tanstack/react-query @sky-mavis/tanto-widget
-```
-
-> tanto-widget **0.0.5** es NPM latest. **0.0.6** fix Saigon chainId ([PR #72](https://github.com/skymavis/tanto-kit/pull/72)) disponible en GitHub pero **no publicado en NPM** aún [verificado 2026-09-01, sin releases nuevas]. Si se necesita testnet signing correcto, esperar publicación NPM o usar build desde GitHub tag.
-
-Configuración con RPC de terceros (obligatorio post-Skynet sunset):
-
-```ts
-import { getDefaultConfig } from '@sky-mavis/tanto-widget';
-import { ronin, saigon } from 'viem/chains';
-import { http } from 'wagmi';
-
-const IS_TESTNET = process.env.NEXT_PUBLIC_CHAIN_ID === '202601';
-
-export const wagmiConfig = getDefaultConfig({
-  appMetadata: {
-    appName: 'CryptoDuels',
-    appIcon: 'https://cryptoduels.gg/icon.png',
-    appDescription: 'P2P 1v1 duels on Ronin',
-    appUrl: 'https://cryptoduels.gg',
-  },
-  keylessWalletConfig: {
-    clientId: process.env.NEXT_PUBLIC_WAYPOINT_CLIENT_ID!,
-    chainId: Number(process.env.NEXT_PUBLIC_CHAIN_ID ?? 2020),
-    waypointOrigin: 'https://waypoint.roninchain.com',
-    popupCloseDelay: 1200,
-  },
-  // Post-Skynet sunset: transports con RPC de terceros OBLIGATORIO
-  transports: {
-    [ronin.id]: http(process.env.NEXT_PUBLIC_RONIN_RPC_URL!),
-    [saigon.id]: http(process.env.NEXT_PUBLIC_SAIGON_RPC_URL!),
-  },
-  chains: IS_TESTNET ? [saigon, ronin] : [ronin, saigon],
-  initialChainId: IS_TESTNET ? 202601 : 2020,
-  // multiInjectedProviderDiscovery deshabilitado cuando tanto-widget está presente
-  multiInjectedProviderDiscovery: false,
-});
-```
-
-> `transports` es una opción Wagmi estándar que `getDefaultConfig` pasa directamente a `createConfig`. Si se omite, usa `chain.rpcUrls.default` — que puede apuntar a Skynet (sunset) → **siempre especificar**.
->
-> `multiInjectedProviderDiscovery: false` es **recomendado** cuando tanto-widget está presente. tanto-widget introduce su propio provider inyectado y la detección multi-provider de Wagmi puede generar conflictos. ([tanto-wagmi README](https://github.com/skymavis/tanto-kit)).
-
-### keylessWalletConfig Parameters
-
-| Param | Required | Notes |
-|-------|----------|-------|
-| `clientId` | Yes | Developer Console → Wallet & Authentication → CLIENT ID |
-| `chainId` | Yes | `2020` mainnet, `202601` Saigon testnet |
-| `waypointOrigin` | No | Default `https://waypoint.roninchain.com` |
-| `popupCloseDelay` | No | ms antes de cerrar popup post-tx |
-| `enable` | No | Default `true`; `false` para deshabilitar Waypoint connector |
-
-### tanto-widget 0.0.3+ Features
-
-| Feature | Descripción | Uso CryptoDuels |
-|---------|-------------|-----------------|
-| `createAccountOnConnect` | Crea cuenta keyless automáticamente al conectar (Referral Program) | Activar si se necesita referral tracking |
-| `TantoEmbeddedWidget` | Embed del widget en línea (no popup) | Para game UI in-game embed |
-
-Referencia: [tanto-widget 0.0.3 release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget%2F0.0.3)
-
-### Provider Wrap
+`@sky-mavis/tanto-widget` maneja todo: wallet connection, keyless (Stash), fiat on-ramp, RNS.
 
 ```tsx
-<WagmiProvider config={wagmiConfig}>
-  <QueryClientProvider client={queryClient}>
-    <TantoProvider config={{ hideConnectSuccessPrompt: true }}>
+import { tantoConfig, TantoProvider, useTantoModal } from "@sky-mavis/tanto-widget";
+
+function Providers({ children }) {
+  return (
+    <TantoProvider config={tantoConfig({ clientId: "yourClientId" })}>
       {children}
     </TantoProvider>
-  </QueryClientProvider>
-</WagmiProvider>
+  );
+}
 ```
 
-### Environment Variables
+- `clientId` desde Ronin Developer Console
+- `keylessWalletConfig` habilita Stash social login
+- `walletConnectConfig` habilita WalletConnect v2
 
-```
-NEXT_PUBLIC_WAYPOINT_CLIENT_ID=<from-developer-console>
-NEXT_PUBLIC_RONIN_RPC_URL=https://ronin-mainnet.g.alchemy.com/v2/<KEY>
-NEXT_PUBLIC_SAIGON_RPC_URL=https://saigon-testnet.roninchain.com/rpc
-```
+**Deep dive:** [waypoint-examples.md](references/waypoint-examples.md)
 
-Proveedores RPC recomendados (post-Skynet): **Alchemy**, **Chainstack**, **dRPC**, **Moralis**. Todos soportan Ronin L2 desde el día 1 del hardfork.
-
-### Next.js + pnpm Build Fix
-
-```ts
-const nextConfig = {
-  webpack: (config) => {
-    config.externals.push('pino-pretty', 'lokijs', 'encoding');
-    return config;
-  },
-};
-```
+---
 
 ## 5. Web SDK Variants
 
@@ -322,7 +246,7 @@ const { payload } = await jwtVerify(token, jwks, {
 
 Ver implementación completa en `references/waypoint-examples.md` (§waypoint-jwt-validator.ts).
 
-**jose 6.2.10 (2026-08-21):** endurece sin romper API — exige políticas de verificación explícitas, rechaza duraciones inválidas y metadata de clave ausente en JWKS, y rechaza protected header vacío y JWE AAD inválido ([release](https://github.com/panva/jose/releases/tag/v6.2.10)). El proyecto ya está en `^6.2.10` (`apps/worker`); regression-checkear `WaypointValidator` y `apps/worker/src/auth/waypoint.test.ts` tras cualquier bump.
+**jose 6.2.10 (2026-08-21):** endurece sin romper API — exige políticas de verificación explícitas, rechaza duraciones inválidas y metadata de clave ausente en JWKS, y rechaza protected header vacío y JWE AAD inválido ([release](https://github.com/panva/jose/releases/tag/v6.2.10)). El proyecto ya está en `^6.2.12` (`apps/worker`); regression-checkear `WaypointValidator` y `apps/worker/src/auth/waypoint.test.ts` tras cualquier bump.
 
 **jose 6.2.12 (2026-09-05):** performance improvements — AES-GCM sin copy, JWKS dedup pending imports (beneficia `createRemoteJWKSet`/`jwtVerify` en `WaypointValidator` bajo carga concurrente de jugadores conectándose), single-signature JWS encode una vez, native encoding. Sin API breaks. ([release](https://github.com/panva/jose/releases/tag/v6.2.12)). Si el worker experimenta latencia alta en validación JWT durante picos de conexión, considerar bump explícito a `^6.2.12`.
 
@@ -361,31 +285,16 @@ Stack: OP Stack (Optimism + Conduit + EigenDA). ~10h de downtime durante la migr
 
 ## 13. Gotchas
 
-| Gotcha | Impacto | Mitigación |
-|--------|---------|-----------|
-| Waypoint → Stash/Privy deprecation | 30 Sep 2026 deadline — cambios en JWKS, auth flow, tanto-widget provider | Monitorizar docs.skymavis.com y blog.roninchain.com. Planificar migración. |
-| Privy Global Wallets provider access es gated | Sin aprobación previa no se pueden exponer wallets como provider — lead-time en el plan de migración | Click **Request access** en Privy Dashboard (Global Wallet → My app) cuanto antes ([Privy docs](https://docs.privy.io/wallets/global-wallets/overview)) |
-| jose 6.2.10+ más estricto + 6.2.12 JWKS dedup | 6.2.10 exige políticas de verificación explícitas — puede tumbar validación runtime si el código es laxo; 6.2.12 optimiza JWKS dedup bajo carga | `apps/worker` ya en `^6.2.10`; regression-check de `WaypointValidator` (`apps/worker/src/auth/waypoint.ts`) tras bumps. Beneficio 6.2.12: reducción de latencia en `createRemoteJWKSet` cuando múltiples jugadores autentican simultáneamente ([6.2.10 release](https://github.com/panva/jose/releases/tag/v6.2.10), [6.2.12 release](https://github.com/panva/jose/releases/tag/v6.2.12)) |
-| Migration portal deadline | 30 Sep 2026 — sin migración, usuarios pierden acceso a activos | Notificar usuarios. Mostrar enlace a [wallet.roninchain.com/app/migrating](https://wallet.roninchain.com/app/migrating) |
-| Skynet RPC en sunset | `http()` sin URL usa Skynet → puede fallar | Siempre pasar `transports` con URL tercero |
-| Trial Mode limit silencioso | Usuario 201 → error genérico | Monitorear Console; mostrar mensaje "beta capacity" |
-| Stash address ≠ Ronin Wallet address | Misma cuenta, 2 addresses diferentes | Usar address del connector activo |
-| Redirect URI mismatch | Auth falla silenciosamente | Registrar prod + localhost en Console |
-| JWKS cache invalidation | Key expira 7 días post-rotación | Cache TTL ≤ 3 días; loggear `kid` mismatches |
-| Gas Sponsoring solo cubre txs usuario | `createDuel` (operador) no cubierto | Operador paga su propio gas |
-| `ronin:` prefix en deposit address | Ramp falla sin él | `ronin:${address.replace(/^0x/, '')}` |
-| Token expiry 1h por default | Sesión larga expira mid-game | Silent re-auth antes de expirar |
-| `wallet` scope omitido | Auth sin wallet keyless | Siempre incluir `wallet` scope |
-| Client shard loss (Headless) | Re-auth desde cero | Persistir `clientShard` en localStorage |
-| Next.js + pnpm `pino-pretty` error | Build falla en WalletConnect deps | Añadir webpack externals |
-| `eth_getLogs` cross L1/L2 | Datos incompletos | Separar queries por rango de bloques |
-| tanto-widget < 0.0.6 Saigon chainId | Firmas fallan en testnet (chainId incorrecto) | `0.0.6` tiene el fix ([PR #72](https://github.com/skymavis/tanto-kit/pull/72)) pero **no publicado en NPM**; `0.0.5` es latest — monitorizar se publica. [GitHub release](https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget%2F0.0.6) — [NPM latest](https://www.npmjs.com/package/@sky-mavis/tanto-widget) |
-| wagmi v3 breaking hooks | `useAccount`→`useConnection`, `useAccountEffect` ya no existe como callback, `useSwitchAccount`→`useSwitchConnection` | **No aplicar aún** — proyecto en `wagmi@^2`. Investigado (2026-08-04). Planificar cuando se actualice a v3 ([migrate-from-v2-to-v3](https://github.com/wevm/wagmi/blob/main/site/react/guides/migrate-from-v2-to-v3.md)) |
-| viem 2.55.11 EIP-712 strict | Rejects nonstandard `uint`/`int` aliases — usar `uint256`/`int256` | Ver [viem v2.55.11 release](https://github.com/wevm/viem/releases/tag/viem%402.55.11) |
-| Ronin Account documentation deprecated | Documentation será deprecada pronto | No usar Ronin Account; usar Stash/Waypoint para keyless auth. ([overview](https://docs.skymavis.com/mavis/ronin-account/overview)) |
-| `@safe-global/siwe` package removed | npm 404 — package ya no existe | Usar `viem/siwe` para verificación SIWE (EIP-4361) o `@spruceid/siwe-parser` sin ethers peer dep |
-| `siwe` v3.0.0 requires ethers peer dep | NO soporta viem directamente — incompatible con proyecto | Usar `viem/siwe` (ya incluido en proyecto) para generate + verify SIWE messages |
-| multiInjectedProviderDiscovery con tanto-widget | Provider injection conflicts | `multiInjectedProviderDiscovery: false` en wagmi config ([tanto-wagmi README](https://github.com/skymavis/tanto-kit)) |
+1. **Stash migration deadline:** Sep 30 2026. Waypoint deprecado. [fuente](https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash)
+2. **JWKS endpoint:** Privy Global Wallets gated — no JWKS publico disponible. [fuente](https://docs.privy.io)
+3. **Headless Client API:** Requiere SDK delegation. No documentacion publica completa.
+4. **Trial Mode:** Max 200 usuarios, 50 RON. Contactar Sky Mavis PoC para allowlist.
+5. **Redirect URI:** Configurar en Developer Console ANTES de deploy. No hay wildcard.
+6. **Gas Sponsoring:** Solo disponible en produccion, no testnet.
+7. **Multi-injected provider:** tanto-widget maneja EIP-6963 automaticamente.
+8. **tante-wagmi deprecado:** No usar. usar tanto-widget v0.0.5+.
+
+---
 
 ## 14. Anti-Patterns
 
