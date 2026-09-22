@@ -24,6 +24,7 @@ vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
 }));
 
+import { logger } from '../../logger.js';
 import { PongGameManager } from './game-manager.js';
 
 const DUEL_ID = 4242n;
@@ -232,6 +233,54 @@ describe('Task 2 — Bot integration', () => {
 
   it('PGM.7b — bot as p1 (slot 1) paddle moves when ball travels toward it', () => {
     runBotPaddleMoveTest(1, 'p1Y');
+  });
+
+  it('PGM.8 — feedBotInput logs pong:bot_input with duelId, slot, sequenceNumber, delta', () => {
+    vi.useFakeTimers();
+    try {
+      const manager = makeManager();
+      const bot = new PongBot({ difficulty: 'hard' });
+      manager.setBot(bot);
+
+      const game = manager.createGame({
+        duelId: 999n,
+        seed: 100,
+        p1Address: PLAYER_A,
+        p2Address: PLAYER_B,
+        p1Ws: null,
+        p2Ws: { send: vi.fn() } as any,
+        startedAtNs: 0n,
+        isBot: true,
+      });
+
+      const clock = makeFakeClock();
+      const loop = new PongLoop(manager, clock.now);
+      loop.start();
+
+      for (let i = 0; i < 50; i++) {
+        clock.advanceMs(8);
+        vi.advanceTimersByTime(8);
+      }
+      loop.stop();
+
+      // At least one pong:bot_input log must have been emitted.
+      const botInputLogs = (logger.debug as import('vitest').Mock).mock.calls?.filter(
+        (c) => c?.[0] === 'pong:bot_input',
+      );
+      expect(botInputLogs).toBeDefined();
+      expect(botInputLogs!.length).toBeGreaterThan(0);
+
+      // Each log has duelId, slot, sequenceNumber, and delta.
+      for (const call of botInputLogs!) {
+        const logObj = call[1];
+        expect(logObj).toHaveProperty('duelId', 999n);
+        expect(logObj).toHaveProperty('slot');
+        expect(logObj).toHaveProperty('sequenceNumber');
+        expect(logObj).toHaveProperty('delta');
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

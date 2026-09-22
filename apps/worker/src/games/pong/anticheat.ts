@@ -6,14 +6,19 @@
  * is owned by the WS rate limiter (dedicated bucket for `pong:paddle_input`);
  * fund safety is owned by disconnect-forfeit.
  *
- * Two violation classes carry rolling-window counters per player:
+ * Speed authority: `interpolatePaddle` in `packages/shared/src/games/pong/physics.ts`
+ * is the sole speed-cap — it enforces ≤ MAX_PADDLE_SPEED (600 u/s) per tick
+ * toward any target. A per-input clamp was architecturally redundant and was
+ * removed (see `odd/tasks/pong-production-fixes.md` Round 3 Task 6): it turned
+ * the per-second speed cap into a per-input ceiling, throttling a 30 Hz client
+ * to 300 u/s effective and causing the server paddle to lag behind the client
+ * render.
+ *
+ * One violation class carries a rolling-window counter per player:
  *   - **Duplicate sequenceNumber** — counted and logged; drops persistently
  *     (never closes). Duplicates after page reloads are legitimate; closing
  *     would punish them (industry standard: drop anomalies, never disconnect).
  *     Backwards sequences are NOT counted (likely network reorder).
- *   - **Speed-clamp event** — counted and logged for ops visibility, never
- *     escalates. Server-side clamping already caps physical paddle speed
- *     (a far target grants zero advantage).
  *
  * Counters are kept inside the validator instance (one per `PongGameManager`),
  * keyed by `{duelId, playerSlot}`. They are pruned lazily — events older
@@ -25,18 +30,12 @@
  */
 
 import { SEQUENCE_GAP_TOLERANCE } from '@cryptoduels/shared/src/games/pong/constants.js';
-import { MAX_PADDLE_SPEED } from '@cryptoduels/shared/src/games/pong/physics.js';
 import type { PongInput } from '@cryptoduels/shared/src/games/pong/types.js';
 import { logger } from '../../logger.js';
-import type { AuthenticatedWebSocket } from '../../ws/types.js';
 import type { PongGameState } from './types.js';
 
 /** Sliding-window thresholds (design §7). */
 const DUPLICATE_WINDOW_MS = 5_000;
-const SPEED_CLAMP_WINDOW_MS = 10_000;
-
-/** Step interval at the simulation tick — used to compute the speed-clamp ceiling. */
-const FIXED_DT_MS = 1000 / 60;
 
 /**
  * Per-player rolling-window event log. Numbers are timestamps in ms
@@ -45,11 +44,10 @@ const FIXED_DT_MS = 1000 / 60;
  */
 interface PlayerCounters {
   duplicates: number[];
-  speedClamps: number[];
 }
 
 export type ValidatorResult =
-  | { kind: 'accept'; clampedY: number; sequenceNumber: number }
+  | { kind: 'accept'; sequenceNumber: number }
   | { kind: 'drop'; reason: 'backwards' | 'duplicate' };
 
 export interface AntiCheat {
@@ -61,7 +59,6 @@ export interface AntiCheat {
   validateInput(
     game: PongGameState,
     input: PongInput,
-    _ws: AuthenticatedWebSocket,
   ): ValidatorResult;
 
   /** Drop the per-game state when a game ends — prevents Map growth over time. */
@@ -84,7 +81,7 @@ export function createAntiCheat(): AntiCheat {
     const k = key(duelId, slot);
     let c = counters.get(k);
     if (!c) {
-      c = { duplicates: [], speedClamps: [] };
+      c = { duplicates: [] };
       counters.set(k, c);
     }
     return c;
@@ -100,7 +97,7 @@ export function createAntiCheat(): AntiCheat {
   }
 
   return {
-    validateInput(game, input, _ws) {
+    validateInput(game, input) {
       const slot = input.playerSlot;
       const currentY = slot === 1 ? game.p1Y : game.p2Y;
       const lastSeq = slot === 1 ? game.lastProcessedSeq.p1 : game.lastProcessedSeq.p2;
@@ -148,36 +145,7 @@ export function createAntiCheat(): AntiCheat {
         // Still accepted — Source-engine pattern (design §8, Open Question 3).
       }
 
-      // --- Speed-clamp validation --------------------------------------
-      const targetY = input.paddleY;
-      const maxStep = MAX_PADDLE_SPEED * (FIXED_DT_MS / 1000);
-      const requestedDelta = targetY - currentY;
-      const requestedMagnitude = Math.abs(requestedDelta);
-      let clampedY = targetY;
-      let clamped = false;
-
-      // Tolerance 1.0 — design §7. The interpolation in `physics.ts` already
-      // applies a 1-unit anti-jitter window; reproducing it here keeps the
-      // anti-cheat ceiling consistent with what the simulator will actually
-      // execute, so the logged `clampedY` matches the eventual paddle position.
-      if (requestedMagnitude > maxStep + 1.0) {
-        clampedY = currentY + Math.sign(requestedDelta) * maxStep;
-        clamped = true;
-      }
-
-      if (clamped) {
-        playerCounters.speedClamps.push(now);
-        const count = evict(playerCounters.speedClamps, SPEED_CLAMP_WINDOW_MS, now);
-        logger.warn('pong:anticheat:speed_clamp', {
-          duelId: game.duelId,
-          playerSlot: slot,
-          requestedDelta,
-          clampedDelta: clampedY - currentY,
-          violationCount: count,
-        });
-      }
-
-      return { kind: 'accept', clampedY, sequenceNumber: input.sequenceNumber };
+      return { kind: 'accept', sequenceNumber: input.sequenceNumber };
     },
 
     forgetGame(duelId) {

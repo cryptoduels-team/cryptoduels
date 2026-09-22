@@ -75,3 +75,22 @@ worker answers sendError PONG_GAME_NOT_FOUND; WebSocketProvider toasts it
 Fix: worker pong-input.ts treats missing game as benign (log, no error
 frame — fire-and-forget path); web WebSocketProvider adds
 PONG_GAME_NOT_FOUND to the benign filter.
+
+---
+
+## Round 3 (2026-09-22, duel 219 forensics)
+
+### Task 6 — Remove redundant speed-clamp from anticheat (gameplay-breaking)
+Evidence: duel 219 = five aces in 7s; `pong:anticheat:speed_clamp playerSlot=1`
+requestedDelta=213→15 decay at 30Hz. The clamp caps per INPUT (10 units),
+not per elapsed time: a 30Hz client gets 300 u/s effective (half design).
+`interpolatePaddle` (physics.ts) ALREADY enforces ≤600 u/s toward any
+target — the clamp is redundant and only shrinks the target so the server
+paddle crawls in 10-unit pulses and lags the client-rendered paddle →
+human cannot return → bot never needs to move.
+Also: two `ws.close(4004)` paths remain in anticheat.ts (lines ~144/~197)
+despite the drop-only agreement.
+Fix: delete the speed-clamp block and both 4004 close paths; keep
+duplicate/gap detection as logging; physics interpolation is the sole
+speed authority. Add `pong:bot_input` diagnostic log in feedBotInput
+(slot, seq, delta) to prove bot movement in production logs.
