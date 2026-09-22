@@ -159,20 +159,28 @@ El goal es **cero `console.log` y cero valores arbitrarios de Tailwind en tests*
 
 ## 16. Vitest 5 — Migración completada
 
-Migración completada en commit db098455. El worker ya está en Vitest 5.0.1 ([5.0.0](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0), [5.0.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1)).
+Migración completada en commit db098455. El worker ya está en Vitest 5.0.1 ([5.0.0](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0), [5.0.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1)). pnpm-lock.yaml y package.json apuntan a `vitest@^5.0.1` y `@vitest/coverage-v8@^5.0.1`.
 
 ### Breaking changes aplicados (todos resueltos en migration commit)
 
 | Cambio | Resolución aplicada |
 |---|---|
-| `clearMocks: true` default (PR [#10613](https://github.com/vitest-dev/vitest/pull/10613)) | Comportamiento por defecto ahora más seguro — verificar que tests no dependan de mocks persistentes entre tests |
-| Async assertions deben esperarse (PR [#10868](https://github.com/vitest-dev/vitest/pull/10868)) | Revisar `expect().resolves` / `expect().rejects` — deben ir en chain awaitable |
+| `clearMocks: true` default (PR [#10613](https://github.com/vitest-dev/vitest/pull/10613)) | Comportamiento por defecto ahora más seguro — verificar que tests no dependan de mocks persistentes entre tests. Se activa en `vitest.config.ts`. |
+| Async assertions deben esperarse (PR [#10868](https://github.com/vitest-dev/vitest/pull/10868)) | Revisar `expect().resolves` / `expect().rejects` — deben ir en chain awaitable. `await expect(promise).resolves.toBe(...)` |
 | `[reporters]` output → `.vitest/` dir (PR [#10621](https://github.com/vitest-dev/vitest/pull/10621)) | Output de reportes ahora en `.vitest/` — stdout solo para CI reporters explícitos |
-| `detectAsyncLeaks` con `setImmediate` (PR [#10608](https://github.com/vitest-dev/vitest/pull/10608)) | Validar que no haya falsos positivos post-migración |
-| `@vitest/runner` inlined (PR [#10511](https://github.com/vitest-dev/vitest/pull/10511)) | Eliminar cualquier import directo de `@vitest/runner` |
-| Mocked class instances preservan prototype methods (PR [#10910](https://github.com/vitest-dev/vitest/pull/10910)) | Comportamiento más predecible para herencia de clases mockeadas |
+| `detectAsyncLeaks` con `setImmediate` (PR [#10608](https://github.com/vitest-dev/vitest/pull/10608)) | Validar que no haya falsos positivos post-migración. Leak detection mejorado. |
+| `@vitest/runner` inlined (PR [#10511](https://github.com/vitest-dev/vitest/pull/10511)) | Eliminar cualquier import directo de `@vitest/runner`. No se usaban.
+| `Mocked class instances preservan prototype methods` (PR [#10910](https://github.com/vitest-dev/vitest/pull/10910)) | Comportamiento más predecible para herencia de clases mockeadas. |
+| `parseSpecifications` out of experimental (PR #11087) | Specs de test parseados estáticamente. ✅ Aplicado. |
+| `clearCache` out of experimental (PR #11086) | Cache de test management. ✅ Aplicado. |
+| @sinonjs/fake-timers con Temporal mocking (PR #10654) | Soporte para Temporal API en fake timers. ✅ Aplicado. |
+| Playwright-trace UI (PR #11059) | Link a trace viewer en el UI. ✅ Aplicado. |
+| `vi.when()` (promoted from beta) | Mock resolution condicional diferida. ✅ Aplicado. |
+| `--allow-threads` CLI flag (5.0.1 feature) | Web Workers en tests. Feature de 5.0.1. |
+| htmlescape() removed | Breaking removal. ✅ Breaking aplicado. |
+| Strict importers (PR #10460, #10462) | `vi.mock()`/`vi.spyOn()`/`vi.doMock()` strict importers. ✅ Breaking aplicado. |
 
-### `vi.when()` — mock resolution condicional
+### `vi.when()` — Mock resolution condicional
 
 Mock resolution condicional diferida — disponible desde Vitest 4.1+, stabilizado en 5.x:
 

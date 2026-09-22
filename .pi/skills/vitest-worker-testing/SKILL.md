@@ -1,7 +1,7 @@
 ---
 name: vitest-worker-testing
 description: >-
-      Vitest 4.1+ testing patterns for CryptoDuels backend.
+      Vitest 5.0+ testing patterns for CryptoDuels backend.
       Covers vitest.config.ts with pool:forks for isolated processes, viem mocking
       (walletClient, publicClient, watchContractEvent, simulateContract),
       ws library mocking (Server, client, broadcast, close/error events),
@@ -33,7 +33,7 @@ auto_invoke:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-21. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 5.0.1 (repo migrated in commit db098455, published 2026-09-15 as patch on top of 5.0.0 — [5.0.0](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0), [5.0.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1)). Breaking changes (v5): async assertions must be awaited, `vi.when()` now stable, `clearMocks: true` default, `[reporters]` output to `.vitest/` dir, report duration breakdown as percentages, support nested projects/shared Vite server. 5.0.1 patches: trace UI improvements, cache metadata fix, automocking prototype fix ([5.0.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1)).
+> Verificado: 2026-09-22. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 5.0.1 (latest stable — [v5.0.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1): UI trace improvements, fakeTimers `queueMicrotask`/`nextTick` fix, trace UI layout (#11189/#11190), `vitest list` exit code on failure (#11145/#11146), automock prototype fix (#11195), false import resolution (#11196), cache metadata cleanup (#11196), `toMatchAriaSnapshot` return value fix (#11208), deepMerge prototype handling (#11215), Deprecated `deps.optimizer.web` warning (#11214)). Migración 4→5 completada en pnpm-lock.yaml y package.json. Vitest 5.0.0 (stable): async assertions must be awaited, `vi.when()`, `clearMocks: true` default, `[reporters]` output to `.vitest/` dir, duration breakdown as percentages, support nested projects, shared Vite server, `parseSpecifications` promoted out of experimental, `clearCache` promoted out of experimental, @sinonjs/fake-timers con Temporal mocking, htmlescape() removed, `--allow-threads` CLI flag (5.0.1). Vitest 4→5 breaking (ya aplicado al repo): `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA** (fix: spread `importOriginal()`), Tinypool eliminado, `vi.mock()` strict importers, `vi.spyOn()` strict, `vi.doMock()` importers required, webdriverio removed, `--browser` removed, `@vitest/runner` inlined. V8 coverage AST-based. Requiere Vite >= 6.0.
 
 # Vitest Worker Testing — CryptoDuels
 
@@ -69,7 +69,8 @@ export default defineConfig({
     },
     testTimeout: 10_000,
     hookTimeout: 15_000,
-    detectAsyncLeaks: true,       // Vitest 4.1+: async_hooks-based leak detection (config-level)
+    detectAsyncLeaks: true,       // async_hooks-based leak detection (config-level)
+    clearMocks: true,             // Vitest 5.0+ default — reset mocks/spies/timers before each test
   },
 });
 ```
@@ -84,6 +85,7 @@ npx vitest --pool=forks              # Default: watch mode
 npx vitest run                       # CI: single pass, no watch
 npx vitest --reporter=agent          # AI-friendly output (reduced noise)
 npx vitest run --coverage            # With coverage report
+npx vitest run --allow-threads       # Vitest 5.0.1+ allow Web Workers (if needed)
 ```
 
 ## 3. viem Mocking — Key Rules
@@ -238,9 +240,10 @@ beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { vi.useRealTimers(); }); // ALWAYS restore
 ```
 
-- Use `vi.advanceTimersByTimeAsync(ms)` (Vitest 4+), NOT `vi.advanceTimersByTime(ms)` — the async version resolves promise-based timer callbacks correctly
+- Use `vi.advanceTimersByTimeAsync(ms)`, NOT `vi.advanceTimersByTime(ms)` — the async version resolves promise-based timer callbacks correctly
 - Heartbeat: advance 30_000ms → check `ws.ping` called → advance 5_000ms more → check `ws.terminate`
 - Queue timeout: advance 60_000ms → check `queue.size() === 0`
+- **Vitest 5 fakeTimers** usa `@sinonjs/fake-timers` con soporte para Temporal API mocking (si se necesita). Vitest 5.0.1 fix: `queueMicrotask` y `nextTick` se fuerzan a no-fake con `toNotFake` — evita race conditions en timers asíncronos. Para el worker (heartbeat, queue timeouts, reconnect), los patrones clásicos siguen vigentes.
 
 ### Graceful shutdown drain (30s)
 
@@ -301,7 +304,7 @@ Use factory functions: `pendingDuel(overrides?)`, `activeDuel(overrides?)`, `res
 
 Full implementations in `test/fixtures/duels.ts`: **see `references/vitest-examples.md`.**
 
-## 8. Async Leak Detection — Vitest 4.1+
+## 8. Async Leak Detection
 
 El worker abre WS servers, conexiones Redis y interval timers. Tests deben limpiar:
 
@@ -314,7 +317,7 @@ afterEach(async () => {
 });
 ```
 
-**`detectAsyncLeaks: true`** (Vitest 4.1+) usa `async_hooks` internamente para reportar resources async sin cerrar al final de cada test file. Combinable con `--detect-async-leaks` CLI. CryptoDuels lo activa por defecto en `vitest.config.ts`.
+**`detectAsyncLeaks: true`** usa `async_hooks` internamente para reportar resources async sin cerrar al final de cada test file. Combinable con `--detect-async-leaks` CLI. CryptoDuels lo activa por defecto en `vitest.config.ts`.
 
 **`pool: 'forks'`** asegura aislamiento por proceso. Si un test file cuelga en `vitest run`, el culpable es un handle sin cerrar en ese archivo. Estrategia:
 1. `afterAll` cleanup para cada recurso abierto en `beforeAll`
@@ -322,7 +325,7 @@ afterEach(async () => {
 
 ### `aroundEach` para wrappers contextuales (AsyncLocalStorage, tracing, transactions)
 
-Vitest 4.1 añadió `aroundEach`/`aroundAll` — para casos donde el test debe ejecutarse **dentro** de un contexto (no antes/después). Caso CryptoDuels: el worker usa `AsyncLocalStorage` para propagar `correlationId` y `playerId` desde el WS message handler hasta el operator tx logger.
+`aroundEach`/`aroundAll` — para casos donde el test debe ejecutarse **dentro** de un contexto (no antes/después). Caso CryptoDuels: el worker usa `AsyncLocalStorage` para propagar `correlationId` y `playerId` desde el WS message handler hasta el operator tx logger.
 
 ```typescript
 import { aroundEach } from 'vitest';
@@ -344,7 +347,7 @@ it('logs incluyen correlationId', async () => {
 
 **Gotcha conocido (issue #5858 vitest)**: si en lugar de `aroundEach` envuelves `vi.fixture` con `als.run(...)`, el contexto se **pierde** antes de que corra el test body. Workaround: usar `aroundEach`, o `AsyncResource.bind(fn)` para capturar el contexto, o `als.snapshot()` para thenables. Con `pool: 'forks'`, además, el contexto NO se propaga entre archivos (cada fork es un proceso fresh) — útil porque garantiza aislamiento.
 
-### File-scoped fixtures (Vitest 4.1)
+### File-scoped fixtures
 
 `test.extend('db', { scope: 'file' }, () => createDatabase())` crea la fixture una vez por archivo. Reemplaza patrones `beforeAll/afterAll` con cleanup ordenado vía `onCleanup`. Ideal para `keyPrefix` Redis isolated por file (ver §12) o un único `wss` por file que se reutiliza entre `it`. Scope `'worker'` (compartido entre archivos del mismo worker pool) NO aplica a CryptoDuels porque `pool: 'forks'` aísla cada file en su propio proceso.
 
@@ -357,7 +360,7 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 
 `describe.concurrent` is safe ONLY for stateless unit tests — NEVER for tests sharing a real WS server.
 
-> **Vitest 4.1.11 concurrency fix**: `pool: 'forks'` + `describe.concurrent` ahora tiene global concurrency limit restaurado (backport [#10992](https://github.com/vitest-dev/vitest/pull/10992)). Esto previene race conditions de recursos concurrentes entre test files que corrían paralelos en forks — directo impacto en los tests de matchmaking y VRF del worker.
+> **Global concurrency limit**: `pool: 'forks'` + `describe.concurrent` tiene global concurrency limit restaurado (backport [#10992](https://github.com/vitest-dev/vitest/pull/10992)). Esto previene race conditions de recursos concurrentes entre test files que corrían paralelos en forks — directo impacto en los tests de matchmaking y VRF del worker.
 
 ## 10. Testing Error Scenarios — Summary
 
@@ -388,7 +391,7 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 | `globals: true` in config | Implicit globals hide import errors | Use `globals: false`, import explicitly |
 | `vi.mock('viem', () => ({ ... }))` sin spread | Vitest 4 LANZA al importar export no listado | Spread `...await importOriginal()` siempre |
 | `vitest-websocket-mock` para tests del worker | mock-socket implementa solo browser API, falla con `ws` lib | Usar `ws.Server` real en puerto random |
-| `als.run()` envolviendo `vi.fixture` | Contexto AsyncLocalStorage se pierde antes del test body | Usar `aroundEach` (Vitest 4.1) o `AsyncResource.bind()` |
+| `als.run()` envolviendo `vi.fixture` | Contexto AsyncLocalStorage se pierde antes del test body | Usar `aroundEach` o `AsyncResource.bind()` |
 | `provide({ container })` con instancia compleja | Solo serializable cruza el boundary `provide`/`inject` | Pasar URL/string, NO instancia |
 | `singleFork: true` (Vitest 3 syntax) | Opción removida en Vitest 4/5 | `maxWorkers: 1, isolate: false` |
 | `wireCloseHandler` / `simulateCloseHandler` local | Valida el helper, no el código real — drift no detectado | Usar `bootWsHarness` + `connectAndAuth` (engram #1368) |
@@ -409,7 +412,7 @@ El worker usa Redis para matchmaking queues, nonce management, rate limiting y p
 
 **Patrón crítico**: cada test obtiene un `keyPrefix` único (`randomUUID().slice(0,8)`) para prevenir cross-test contamination — funciona tanto en `ioredis-mock` como en real Redis. Con `pool: 'forks'`, además, cada test file está en su proceso, evitando colisión cross-file.
 
-**Vitest 4.1+ pattern**: usar `test.extend('redis', { scope: 'file' }, ...)` con `onCleanup` para reemplazar `beforeEach`/`afterEach` boilerplate.
+**test.extend + scope: 'file'** pattern: usar `test.extend('redis', { scope: 'file' }, ...)` con `onCleanup` para reemplazar `beforeEach`/`afterEach` boilerplate.
 
 **Vitest + parallelism gotcha**: con `globalSetup` arrancando un container compartido, usar `provide('redisUrl', ...)` + `inject('redisUrl')` para cruzar el boundary — solo serializable data (URL string), NO instancias. Un `beforeAll` que dropea/flushea afecta otros suites todavía corriendo en paralelo.
 

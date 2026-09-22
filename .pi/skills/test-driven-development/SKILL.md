@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-08 (refresh — Biome 2.5.12 latest, `noMisplacedAssertion` fast-check `test.prop()` recognition, test linting perf boost, fast-check 4.9.0 latest, Stryker 10.0.0 stable)
+> Verificado: 2026-09-22 (fast-check 4.10.1 latest, Stryker 10.0.0 stable, mutation-testing.md refreshed)
 
 # Test-Driven Development (TDD)
 
@@ -296,11 +296,11 @@ Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strateg
 | Layer | Cuándo | Herramienta |
 |-------|--------|-------------|
 | **1 — Static** | Commit | Biome 2.5.12 (lint + nursery rules), TypeScript ~6.0.3 (type-check) |
-| **2 — Mutation** | Nightly CI | Stryker 10.0.0+ → gate **>80%** en código financiero |
-| **3 — PBT** | Nightly CI | fast-check 4.9+ → invariantes financieros |
-| **4 — Unit+Integration** | PR CI | Vitest 4.1+ → comportamiento unitario |
+| **2 — Mutation** | Nightly CI | Stryker 10.0.0 → gate **>80%** en código financiero |
+| **3 — PBT** | Nightly CI | fast-check 4.10+ → invariantes financieros |
+| **4 — Unit+Integration** | PR CI | Vitest 5.0+ → comportamiento unitario |
 | **5 — Contract** | Pre-deploy | Zod schema tests → fronteras consumer/provider |
-| **6 — E2E** | Post-merge / release | Playwright 1.62+ → flujos críticos reales |
+| **6 — E2E** | Post-merge / release | Playwright 1.63+ → flujos críticos reales |
 
 Fuente: [test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
@@ -360,9 +360,9 @@ Fonte: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://f
 
 | Layer | Runner | Lint | Mocks | Pattern |
 |---|---|---|---|---|
-| Worker | Vitest 4.1+ `pool:forks` | Biome 2.5.10 | `vi.fn()` on I/O, real queues | `createMockDeps()` |
-| Contracts | `node:test` + Hardhat 3 EDR | Biome 2.5.10 | Solidity mock contracts | `loadFixture()` 3-tier |
-| Frontend | Vitest + jsdom | Biome 2.5.10 | Almost none (pure functions) | Message builder helpers |
+| Worker | Vitest 5.0+ `pool:forks` | Biome 2.5.12 | `vi.fn()` on I/O, real queues | `createMockDeps()` |
+| Contracts | `node:test` + Hardhat 3 EDR | Biome 2.5.12 | Solidity mock contracts | `loadFixture()` 3-tier |
+| Frontend | Vitest 5.0+ + jsdom | Biome 2.5.12 | Almost none (pure functions) | Message builder helpers |
 
 Setup, fixtures, gaps por layer: ver `references/tdd-per-layer.md`.
 
@@ -400,7 +400,7 @@ GREEN+: Property test — confirma la regla general
 REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 ```
 
-**Stack actual**: `@stryker-mutator/core` **10.0.0** (2026-08-14, latest). **BREAKING**: requiere Node.js 22+ (Node 20 removido [PR#6002](https://github.com/stryker-mutator/stryker-js/pull/6002)), Babel major bumped a v8 [PR#6104](https://github.com/stryker-mutator/stryker-js/pull/6104). Vitest runner improvements: noisy warnings eliminadas [PR#6098](https://github.com/stryker-mutator/stryker-js/pull/6098). Mutant filtering experimental [PR#6010](https://github.com/stryker-mutator/stryker-js/pull/6010), `empty-expression-mutator` nuevo [PR#6012](https://github.com/stryker-mutator/stryker-js/pull/6012). Experimental TypeScript@7 support [PR#6099](https://github.com/stryker-mutator/stryker-js/pull/6099).
+**Stack actual**: `@stryker-mutator/core` **10.0.0** (2026-08-14, latest). **BREAKING**: requiere Node.js 22+ (Node 20 removido [PR#6002](https://github.com/stryker-mutator/stryker-js/pull/6002)), Babel major bumped a v8 [PR#6104](https://github.com/stryker-mutator/stryker-js/pull/6104). Vitest runner improvements: noisy warnings eliminadas [PR#6098](https://github.com/stryker-mutator/stryker-js/pull/6098). Mutant filtering experimental [PR#6010](https://github.com/stryker-mutator/stryker-js/pull/6010), `empty-expression-mutator` nuevo [PR#6012](https://github.com/stryker-mutator/stryker-js/pull/6012). Experimental TypeScript@7 support [PR#6099](https://github.com/stryker-mutator/stryker-js/pull/6099). `fast-check` **4.10.1+** (repo: `^4.10.1`, latest on npm: 4.10.2 — delta menor sobre 4.9.0, sin breaking).
 
 ## Stryker 10.0.0 changelog
 

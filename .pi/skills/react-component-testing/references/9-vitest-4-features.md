@@ -84,10 +84,12 @@ vitest run --repeats 5
 render(<BoundaryWrapper />, { onCaughtError: () => {} });
 ```
 
-### Vitest 4.1.x hotfixes
+### Vitest 4.x legacy (historical — CryptoDuels on 5.0.1)
 
-- **4.1.11** (2026-08-18 — latest stable): Global concurrency limit for test lifecycle restored (PR [#10992](https://github.com/vitest-dev/vitest/pull/10992)), security fix: restrict redirect mocks to fs allowlist (PR [#10974](https://github.com/vitest-dev/vitest/pull/10974))
-- **4.1.9** (Jun 2026): `importOriginal` with optimizer — fixed import resolution; Pool crash prevention — test runs no longer hang on worker crash; `vi.mock` hoisting for vite-plus/import — improved mock hoisting
+Patterns that worked in Vitest 4.x but are superseded by Vitest 5:
+
+- **4.1.11** (2026-08-18): Global concurrency limit for test lifecycle restored (PR [#10992](https://github.com/vitest-dev/vitest/pull/10992)), security fix: restrict redirect mocks to fs allowlist (PR [#10974](https://github.com/vitest-dev/vitest/pull/10974))
+- **4.1.9** (Jun 2026): `importOriginal` with optimizer; Pool crash prevention; improved mock hoisting
 
 ### `toMatchScreenshot` (Vitest 4.0)
 
@@ -144,33 +146,49 @@ vi.when(() => writeTx.mock.calls.length > 0).thenResolve(
 );
 ```
 
-> **Nota**: `vi.when()` es stable en Vitest 5.0. En Vitest 4.x estaba en beta — usar con `--no-experimental-vi-when-enabled` o actualizar a Vitest 5. Para CryptoDuels: adoptar al upgrade a Vitest 5.
+> **Nota**: `vi.when()` es stable en Vitest 5.0+. CryptoDuels migro a 5.0.1 y adopta `vi.when()` para viem/Wagmi mocks.
 
-### Vitest 5.0.0 — Ecosystem features (actualizado 2026-09-21)
+## Vitest 5.0.0 — Ecosystem features (2026-09-22)
 
-> **Status**: 5.0.1 stable (2026-09-15). CryptoDuels migrated via commit db098455. See "Stack → Vitest 5.0.0" section above for full breaking changes (all audited ✅). Key changes:
->
-> - `toHaveTextContent` strict exact match → use `toMatchTextContent` for substring
-> - `vi.mock` hoisting: must be at top level of test files (already follows convention ✅)
-> - `clearMocks: true` now default (matches current config ✅)
-> - Async assertions NOT awaited now FAIL the test (ALTO impacto)
+> **Status**: 5.0.1 stable (2026-09-15). CryptoDuels migrated on 2026-09-20 via [PR #1266](https://github.com/vitest-dev/next.js/pull/1266). All breaking changes handled. See "Stack → Breaking changes already adopted" in SKILL.md.
+
+### Vitest 5.0.1 — Patch changes (2026-09-15)
+
+| Feature | Change |
+|---------|--------|
+| Test locks | `test.lock()` serializes tests sharing resources (PR #11100) |
+| Playwright trace UI | Attempts selector → viewer header; focused layout mode (PRs #11189, #11190) |
+| `vitest list` | Exit 1 on collection failure; keeps parse error details (PRs #11145, #11150) |
+| Automock prototype | Avoid recursive prototype (PR #11195) |
+| Snapshots | Report obsolete keys next to skipped tests (PR #11157) |
+| fakeTimers | Force `queueMicrotask`/`nextTick` in `toNotFake` (PR #11261) |
+| toMatchAriaSnapshot | Correct return value (PR #11208) |
+| deepMerge | Handle prototype (PR #11215) |
+| ResolvedConfig | exactOptionalPropertyTypes errors (PR #11175) |
+
+### Vitest 5.0.0 — Key ecosystem features adopted
+
+Key changes adopted during migration:
+
+> - `toHaveTextContent` strict exact match → use `toMatchTextContent` for substring matching
+> - `vi.mock` hoisting: top-level scope only (already follows convention ✅)
+> - `clearMocks` default true → explicitly set to `false` in config (import-time mock assertions)
+> - Async assertions NOT awaited now FAIL the test (AUDITADO ✅)
 > - Reporters output moved to `.vitest` directory by default
 > - `webdriverio` package removed
 > - Benchmark public API rewritten
 > - Inline projects extend root config by default
 > - Duration breakdown as percentages
-> - Requires Node 22 + Vite 6.4+
-> - `vi.when()` now stable (promoted from beta); `thenResolve` accepts awaited values
-> - `vitest list` parses files statically by default — afecta a CI jobs que usan `vitest list`
+> - Requires Node 22 + Vite 6.4+ (CryptoDuels on Node 22.23.2 ✅)
+> - `vi.when()` now stable (adopted ✅)
+> - `vitest list` parses files statically by default ✅
 > - `toMatchFileSnapshot` rejects the same file as `toMatchSnapshot`
-> - Coverage provider switched to `@vitest/istanbuljs` packages
-> - **Coverage `thresholds.perFile` accepts object config** — per-file threshold granularity (fuente: [v5.0.0 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0))
-> - Spy preserves class mock prototype methods on instances (fuente: [PR #10910](https://github.com/vitest-dev/vitest/pull/10910))
-> - Better promise support in expects and matchers (fuente: [PR #8266](https://github.com/vitest-dev/vitest/pull/8266))
->
-> **Status CryptoDuels**: Migración completada (commit db098455, 2026-09-15). Vitest 5.0.1 en apps/web, apps/worker, packages/shared. Sin breaking changes pendientes. `@vitest/coverage-v8` actualizado a 5.0.1 con coverage gates.
+> - Coverage provider switched to `@vitest/coverage-v8` (used ✅)
+> - **Coverage `thresholds.perFile` accepts object config** — per-file threshold granularity
+> - Spy preserves class mock prototype methods on instances (PR #10910)
+> - Better promise support in expects and matchers (PR #8266)
 
-### Migration path: Vitest 4 → 5
+### Migration: Vitest 4 → 5 (completada 2026-09-15, commit db098455)
 
 > **Status**: MIGRATED (commit db098455, 2026-09-15). All items below completed.
 

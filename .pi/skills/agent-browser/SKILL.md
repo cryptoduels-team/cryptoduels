@@ -16,7 +16,7 @@ CLI by Vercel Labs for AI-driven browser control. 100% native Rust daemon + dire
 no Node.js, no Playwright overhead. Binary ~7 MB (was 710 MB with Node.js/Playwright).
 ~93% less context than Playwright MCP.
 
-`npm view agent-browser version` → latest is `0.37.0` (2026-09-08).
+`npm view agent-browser version` → latest is `0.38.1` (2026-09-16).
 Changelog: https://github.com/vercel-labs/agent-browser/releases
 
 ## Instalación (Windows 11 + pnpm)
@@ -263,16 +263,89 @@ agent-browser record start --fps 15        # custom frame rate (1-60)
 agent-browser record restart               # reinicia grabación en nueva toma
 agent-browser record stop                  # detiene y guarda (WebM por defecto)
 
-# El doctor reporta dependencias ffmpeg necesarias
-agent-browser doctor
+# Grabación con presentación (0.38.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.38.0
+agent-browser record start --cursor         # renderiza cursor animado + click ripple
+agent-browser record stop --contact-sheet   # genera PNG timestamped de cambios visuales
 ```
 
 Salida: WebM (default) y MP4 documentado. Usa `Page.startScreencast` para motion más suave
 y preserva wall-clock timing. Navegación durante grabación limpia refs stale, frame scope,
 y estado WebMCP igual que navegación normal.
 
+> **0.38.1**: Fixed recording cursor and mouse movement timing — cursor rendering stays
+> synchronized with page content during drags and timed mouse moves (#1869).
+> **0.37.1**: Fixed Windows headless Chrome desktop artifacts via private desktop isolation (#1498).
+
 > **CryptoDuels QA**: útil para grabar sesiones de smoke test (landing → lobby → matchmaking → duelo)
 > como evidencia visual reproducible.
+
+## Screenshot Conditional (0.38.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.38.0
+
+Skip screenshots when unchanged, saving tokens. Screenshot history is scoped per tab/mode.
+
+```bash
+# Skip save when unchanged from previous capture
+agent-browser screenshot --if-changed ./page.png
+# No output image path if unchanged
+
+# Tolerar pequeñas diferencias de píxeles (0-1)
+agent-browser screenshot --if-changed --threshold 0.05 ./page.png
+```
+
+## Snapshot Deltas (0.38.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.38.0
+
+Automatic structural diff: full baseline followed by unchanged revision or compact changes.
+
+```bash
+# First call establishes baseline
+agent-browser snapshot --delta
+# Returns full tree
+
+# Subsequent calls: unchanged or compact diff
+agent-browser snapshot --delta
+# Returns "unchanged" or structural changes only
+
+# Refresh the baseline
+agent-browser snapshot --delta --full
+```
+
+## Persistent Snapshot Refs (0.38.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.38.0
+
+Refs survive same-document DOM changes. Replaced elements and navigated pages/iframes
+invalidate refs without recycling identifiers.
+
+```bash
+agent-browser snapshot -i
+# @e1 for a div. If the div content changes (React update), @e1 still works.
+agent-browser click @e1  # survives DOM mutation, same page
+```
+
+## Human-like Pointer Movement (0.38.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.38.0
+
+Session-level input mode with reproducible curved mouse paths. Per-action `--human`
+for clicks and drags.
+
+```bash
+# Session: all future actions use human-like movement
+agent-browser open --input-mode https://cryptoduels.gg
+# Or per-action:
+agent-browser click @e1 --human
+agent-browser drag @e1 @e2 --human
+# Mouse move follows curved, human-reproducible paths
+```
+
+## Stateful Auth Vault Login (0.38.0+) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.38.0
+
+`auth login --no-navigate` fills an already-prepared login page after verifying origin.
+
+```bash
+# Open login page, let user/agent prepare it
+agent-browser open https://app.example.com/login
+agent-browser snapshot -i
+
+# Fill credentials from auth vault, origin-verified
+agent-browser auth login --no-navigate
+```
 
 ## WebMCP (0.36.0+, experimental) → https://github.com/vercel-labs/agent-browser/releases/tag/v0.36.0
 
@@ -282,6 +355,9 @@ Descubre e invoca tools que la página actual expone vía WebMCP (Model Context 
 # Habilitado por defecto para Chrome gestionado localmente
 agent-browser open https://cryptoduels.gg
 # Las respuestas de navegación anuncian WebMCP tools disponibles
+
+# 0.38.0+: WebMCP catalog updates appear in browser responses automatically
+# Catalog changes broadcast concise summaries; full schemas still opt-in
 
 # Deshabilitar si no se necesita
 agent-browser open --no-webmcp https://cryptoduels.gg

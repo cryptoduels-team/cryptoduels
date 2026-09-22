@@ -3,14 +3,16 @@ name: foundry-fuzz-testing
 description: >-
   Fuzz and invariant testing for CryptoDuels contracts using Foundry forge.
   Covers: fuzz test patterns, invariant definitions, cheatcodes (vm.prank,
-  vm.deal, vm.expectRevert, vm.assumeNoRevert, EIP-7702 sign/attachDelegation),
+  vm.deal, vm.expectRevert, vm.assumeNoRevert, EIP-7702 sign/attachDelegation,
+  Glamsterdam: gasStateUsed, getSlotNumber, rollSlot),
   Hardhat 3 native Solidity tests interop, VRF mock for testing, forge-std (SHA bf647bd6)
   cheatcodes, cast events subcommand, expectDelegateCall cheatcode, typed FFI outputs,
+  symbolic fuzzing improvements (v1.8.3), forge-lint defaults (v1.8.3),
   Hardhat 3.17.0 `noInternalOutOfGas` gas mode.
-trigger: "fuzz, invariant test, forge test, foundry test, property testing, fuzzing solidity, forge-std, expectAndMockCall, fuzz-seed, cast events, expectDelegateCall"
+trigger: "fuzz, invariant test, forge test, foundry test, property testing, fuzzing solidity, forge-std, expectAndMockCall, fuzz-seed, cast events, expectDelegateCall, gasStateUsed, getSlotNumber, rollSlot, symbolic fuzzing, noInternalOutOfGas"
 verified: 2026-09-22
-foundry_version: "1.8.1"
-foundryup_version: "v1.8.1"
+foundry_version: "1.8.3"
+foundryup_version: "v1.8.3"
 forge_std_version: "bf647bd6 (2026-08-20 nightly)"
 hardhat_version: "3.17.0"
 scope: contracts
@@ -20,7 +22,7 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-09-22** — Foundry 1.8.1 (stable). forge-std pinned a SHA bf647bd6 (equivalente a nightly ~2026-08-20): cheatcodes actualizados, stdJson key syntax. Hardhat 3.14.0+: `--tolerance` (v3.13.0), gas snapshots con BigInt (v3.14.0), fuzz counterexamples hex (v3.14.0), `--tolerance` flag para snapshot-check. Hardhat 3.17.0: new gas estimation mode `noInternalOutOfGas` (PR #8604), improved Ethers test performance via native Keccak-256, cryptography deps updated (@noble/hashes 2.x, ethereum-cryptography 3.x). Storage hooks estabilizados (PR #16286), `expectDelegateCall` (PR #16192), `forge generate` removed (PR #16242).
+> **Verificado: 2026-09-22** — Foundry **v1.8.3** (stable): security patch rustls 0.23.45 (RUSTSEC-2026-0285, v1.8.2 retirado, #16856); gas snapshot accounting actualizada para isolated tests con refunds (`startSnapshotGas`/`stopSnapshotGas` baselines pueden cambiar, #16864); symbolic follow-up mejorado con stateful branch-frontier artifacts (#16614, #16823); invariant corpus preservation fix (#16837); separated corpus paths for overloaded fuzz tests (#16307); symbolic `expectCall`/`expectRevert` alignment con concrete execution (#16579, #16668, #16735). Glamsterdam (EIP-8037 state-gas, EIP-7843 slot numbers): `gasStateUsed`, `getSlotNumber`, `rollSlot`. v1.8.3 = v1.8.1 + Glamsterdam work. Breaking: **gas snapshot totals pueden cambiar** por updated execution gas accounting. forge-std pin SHA bf647bd6: cheatcodes actualizados, stdJson key syntax, `error`→`err`, `expectAndMockCall`, `console.table`, `currentFilePath()`. Hardhat 3.17.0: gas estimation mode `noInternalOutOfGas`, improved Ethers test performance, cryptography deps update. Storage hooks estabilizados, `expectDelegateCall`, `forge generate` removed.
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa — sucesor de Echidna en maintenance mode desde 2026, fuzzer property-based para Solidity),
 > `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
@@ -55,7 +57,7 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 | Área | Novedad | Impacto en CryptoDuels |
 |------|---------|------------------------|
 | **Breaking** | **`--fuzz-seed` aleatorio** (BREAKING) | Tests deterministas fallan si no configuran seed. Ver nota CRITICAL arriba. |
-| **Breaking** | **Compilation fails on unresolved imports** | `foundryup --version v1.8.0` en CI. `copyStorage` y `setArbitraryStorage` marcados como unsafe |
+| **Breaking** | **Compilation fails on unresolved imports** | `foundryup --version foundry-v1.8.3` en CI. `copyStorage` y `setArbitraryStorage` marcados como unsafe |
 | **Feature** | **Osaka hardfork default** | Gas model actualizado. VRF mocks pueden necesitar ajuste de gas estimation. |
 | **Feature** | **Time-based invariant fuzzing** | `max_time_delay` y `max_block_delay` config para invariants basados en tiempo |
 | **Feature** | **Stateless parallel fuzzing** | Múltiples fuzzer processes corriendo en parallel — speedup de coverage |
@@ -65,9 +67,43 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 | Área | Novedad | Impacto en CryptoDuels |
 |------|---------|------------------------|
 | **Breaking** | **`forge generate` removed** (PR #16242) | `forge generate` fue deprecated en v1.x y eliminado en nightly 2026-08. Migrar a forge script para generación automática de artefactos. **Nada en CryptoDuels usa esto** — los deploy se hacen via hardhat-deploy. |
-| **Breaking** | **Compilation fails on unresolved imports** (Foundry 1.8.0+) | `foundryup --version foundry-v1.8.0` en CI es obligatorio. Los imports rotos ya no dan warning — son error de compilación. Corre `forge build` frecuentemente para detectar temprano. Ya documentado en anti-patterns row 644. |
-| **Breaking** | **Immutable releases** (PR #14496) | Releases de Foundry ya no se sobreescriben. Pin `foundryup --version foundry-v1.8.0` en CI para determinismo total. Ya documentado en best practice row 100 y anti-pattern row 643. |
+| **Breaking** | **Compilation fails on unresolved imports** (Foundry 1.8.0+) | `foundryup --version foundry-v1.8.3` en CI es obligatorio. Los imports rotos ya no dan warning — son error de compilación. Corre `forge build` frecuentemente para detectar temprano. Ya documentado en anti-patterns row 644. |
+| **Breaking** | **Immutable releases** (PR #14496) | Releases de Foundry ya no se sobreescriben. Pin `foundryup --version foundry-v1.8.3` en CI para determinismo total. Ya documentado en best practice row 100 y anti-pattern row 643. |
 | **Feature** | **Osaka hardfork default** (Foundry 1.8.0) | Gas model actualizado. VRF mocks pueden necesitar ajuste de gas estimation. CryptoDuels usa `evm_version = "prague"` ya documentado row 118. |
+
+## Foundry v1.8.3 — Delta (update 2026-09-22)
+
+> **v1.8.2 sin publicar** por RUSTSEC-2026-0285 (rustls vulnerabilidad). v1.8.3 = v1.8.1 + fixes. [Changelog completo](https://github.com/foundry-rs/foundry/compare/v1.8.1...v1.8.3)
+
+### ⚠️ Breaking: Gas Snapshot Compatibility
+
+> **`forge snapshot` totals pueden cambiar** — updated execution gas accounting significa que tests con refunding y contratos creation pueden reportar diferente gas usage entre snapshots. **Acción**: Regenerar gas baselines afectadas tras upgrade a v1.8.3.
+
+| Área | Novedad (PR) | Impacto en CryptoDuels |
+|------|-------------|------------------------|
+| **Breaking** | **Gas snapshot compatibility** (PR #16864, #16565, #16490, #16442) | Whole-test `forge snapshot` totals para tests aislados con refunds pueden cambiar. `startSnapshotGas` / `stopSnapshotGas` preservan post-refund measurements, pero los totales diffieren. **Acción**: Regenerar gas baselines post-upgrade. |
+| **Breaking** | **v1.8.2 unpublished** (RUSTSEC-2026-0285) | rustls dependency con vulnerabilidad. v1.8.3 incluye rustls 0.23.45 fix. Pin `foundryup --version foundry-v1.8.3` en CI. |
+| **Cheatcode** | **`Vm.Gas.gasStateUsed`** — EIP-8037 state-gas reporting (PR #16387, #16772) | Glamsterdam: state gas vs regular gas separados. `gasStateUsed` retorna gas consumido en state operations. **CryptoDuels**: útil si testeos con `evm_version = "amsterdam"` en el futuro. |
+| **Cheatcode** | **`vm.getSlotNumber()` + `vm.rollSlot(uint64)`** (PR #16784) | Glamsterdam: EIP-7843 block slot number. Nuevos cheatcodes para manipular slot-based block headers. **CryptoDuels**: no aplica hasta Ronin soporte Glamsterdam, pero documented para futuro. |
+| **Cheatcode** | **`preserve isolated refund snapshots`** (PR #16864) | Post-refund measurements preservadas en `startSnapshotGas` / `stopSnapshotGas`. Tests con reverting calls ahora miden correctamente el gas neto. |
+| **Cheatcode** | **Exact revert-data matching + 4-byte prefix required for partial** (PR #16428, #16446) | `expectRevert` con partial match ahora requiere exactly 4 bytes (selector). Full revert data matching still works. Complementa EVM errors de v1.8.0. |
+| **Fuzz** | **Separate corpus paths for overloaded fuzz tests** (PR #16307) | Tests con funciones overloaded ahora tienen corpus paths separados. Mejora fuzz coverage para duels con múltiples gameType overloads. **CryptoDuels**: si tenías tests con múltiples handlers en mismo contrato, cada uno ahora tiene corpus aislado. |
+| **Fuzz** | **Excluded skipped corpus inputs** (PR #16365) | Corpus inputs que fueron skipped (por `vm.skip`, `vm.assume`, etc.) ya no se reintroducen en fuzz runs. Mejora eficiencia del corpus. |
+| **Fuzz** | **Preserved useful invariant corpus entries** (PR #16837) | Corpus de invariant tests preservado correctamente sin perder entradas útiles entre runs. Mejora invariant fuzzing reproducibility. |
+| **Fuzz** | **Stateful branch-frontier artifacts + symbolic follow-up** (PR #16614, #16823) | Opt-in stateful branch-frontier artifacts para symbolic fuzzing. Concretamente confirmed branch-flipping sequences se re-introducen al corpus. Mejora fuzzing para contratos con múltiples branches. **CryptoDuels**: útil si tenías invariant tests con paths complejos de Vault/GameResolver. |
+| **Fuzz** | **Symbolic memory-backed array handling** (PR #16747, #16800, #16825, #16848) | Fixes significativos en symbolic fuzzing para arrays en memoria. Deferred call-branch retries, path limits enforcement. |**CryptoDuels**: si usabas symbolic mode, tests con array inputs pueden comportarse diferente. |
+| **Symbolic** | **Aligned expectCall/expectRevert/mockCall with concrete execution** (PR #16579, #16668, #16660, #16735, #16743) | Comportamiento symbolic de cheatcodes aligned con concrete Forge execution. Menos divergencia entre symbolic y concrete fuzzing. **CryptoDuels**: tests symbolic ahora más predecibles y consistentes con concrete. |
+| **Lint** | **Default lint selection: high, medium, low** (PR #16622) | forge-lint now includes medium severity by default. Antes solo high. Puede aparecer nuevos warnings en tests. |
+| **Lint** | **Exclude test/script dirs by default** (PR #16663) | forge-lint excluye configurados test y script directories. Solo linta source files por defecto. **CryptoDuels**: no afecta tests de contrato (no son linted). |
+| **Lint** | **Warn on block environment captures** (PR #16727) | new lint warning para tests que capturan block timestamp/number sin `vm.warp`/`vm.roll` explícito. **CryptoDuels**: si tenías tests que leen `block.timestamp` sin advance, aparece warning. |
+| **Lint** | **Report unused inline suppressions** (PR #16841) | Opt-in `--report-unused-suppressions` detecta `forge-lint-ignore` que no aplican a nada. Limpieza de dead suppressions. |
+| **Forge** | **`forge reinit`** — force-restore Git submodules (PR #16508) | Nuevo comando para forzar restaurar submódulos Git a revisiones grabadas, descartando cambios locales. Útil si submodule drift en CI. |
+| **Forge** | **`--hardfork` runtime override** (PR #16406) | Override hardfork en runtime desde CLI sin editar foundry.toml. Útil para testing rápido de diferentes hardforks. |
+| **Forge** | **`forge build -vv` shows resolved compiler settings** (PR #16337) | Debugging mejorado: ahora ves las settings de compiler que resolve foundry.toml. |
+| **Forge** | **Dynamic test linking fix for parenthesized constructor** (PR #16854) | `dynamic_test_linking = true` ya genera malformed Solidity para `(new Target){value: 1 ether}()`. Fixes en parenthesized constructor expressions. |
+| **Forge** | **Nested broadcast nonce tracking** (PR #16853) | Fixed nested broadcast nonce tracking under isolation — sender nonces advance correctamente cuando nested broadcast call no se ejecuta como tx separado. |
+| **Coverage** | **Yul branch outcomes + line attribution before branches** (PR #16835, #16836) | Coverage ahora tracks ambos Yul branch outcomes y line attribution before branch bodies. Más accurate coverage reports. |
+| **Cast** | **`cast events` with local artifacts** (PR #16408) | `cast events` ahora usa artifacts locales (ABI) para decoding. Más útil para post-deploy verification de DuelResolved events en Saigon. |
 
 ## Hardhat 3.17.0 — Delta verificado 2026-09-22
 
@@ -113,8 +149,8 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 | Foundry nightly | **`speed up bytecode verification`** (PR #15791) | Bytecode verification mas rapida — no impacta tests directamente |
 | Best practice | **`workers = "auto"`** (PR #15726) — default desde nightly 2026-07-17 | Ya documentado en foundry.toml config. Comportamiento: usa CPU cores automaticamente |
 | Best practice | **`assert_all = true`** default (PR #12587) | Ya documentado. Todas las `invariant_*` evaluadas por run |
-| Best practice | **Pin foundryup releases via immutable** | Usar `foundryup --version foundry-v1.8.1` fijo para determinismo en CI — releases son inmutables (PR #14496, v1.8.0+) |
-| Foundry nightly | **Storage hooks estabilizados** (PR #16286, merged 2026-08-20) | `registerSloadHook`, `registerSstoreHook`, `registerMappingSstoreHook` pasaron de experimental a stable. Crucial para invariant tests que necesitan leer/monitorear storage slots arbitrarios. Ejemplo: verificar accounting invariant leyendo storage del Vault via hook, no via ghost variables. **CryptoDuels**: si tenias invariant tests con storage hooks experimentales, ya no necesitan `unsafe` flag. |
+| Best practice | **Pin foundryup releases via immutable** | Usar `foundryup --version foundry-v1.8.3` fijo para determinismo en CI — releases son inmutables (PR #14496, v1.8.0+) |
+| Foundry nightly | **Storage hooks estabilizados** (PR #16286, merged 2026-08-20) | `registerSloadHook`, `registerSstoreHook`, `registerMappingSstoreHook` pasaron de experimental a stable. Crucial para invariant tests que necesitan leer/monitorear storage slots arbitrarios. Ejemplo: verificar accounting invariant leyendo storage del Vault via hook, no via ghost variables. **CryptoDuels**: si tenías invariant tests con storage hooks experimentales, ya no necesitan `unsafe` flag. |
 | Foundry nightly | **`expectDelegateCall(address,bytes)`** (PR #16192, merged 2026-08-14) | Cheatcode para testar calldata ejecutada via `DELEGATECALL`. El tracker de expectations ahora keyea calldata por scheme de llamada (CALL vs DELEGATECALL). **CryptoDuels**: util para tests de UUPS proxy — verificar que `upgradeToAndCall` se ejecuta via delegatecall al implementation. |
 | Foundry nightly | **`forge generate` removed** (PR #16242, merged 2026-08-19) | Breaking: command removed despues de deprecation period. **CryptoDuels**: no aplica (no usamos forge generate), pero si tenias scripts que lo usaban, migrar a templates manuales. |
 | Foundry nightly | **Preserve fuzz replay runs** (PR #15996, merged 2026-08-03) | Las runs de replay de fallos persistidos NO consumen runs fuzz generados — mayor cobertura en replay de bugs |
@@ -124,16 +160,13 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 
 | Área | Novedad | Impacto en CryptoDuels |
 |------|---------|------------------------|
-| **Stable** | **v1.7.1 releases son inmutables** (PR #14496) | Releases ya no se sobreescriben — pin semver para determinismo total. `foundryup --version foundry-v1.8.0` en CI. |
+| **Stable** | **v1.7.1 releases son inmutables** (PR #14496) | Releases ya no se sobreescriben — pin semver para determinismo total. `foundryup --version foundry-v1.8.3` en CI. |
 | **Cheatcode** | **`preserve reverts under expectEmit`** (PR #14619) | Tests de eventos + revert ya no pierden revert data. **Crítico para VRF mock**: si un test usa `expectEmit` + luego revierte, el revert data se preserva. |
 | **Cheatcode** | **`--fuzz-seed` efectivo en `forge coverage`** (PR #14610) | Ahora puedes pin seed en `forge coverage --fuzz-seed` para coverage reproducible. |
 | **Solc** | **Keyword warning fix para 0.8.35** (PR #14615) | La warning de `error` como keyword futura ya no aparece falsamente. Confirmado compatible. |
 | **EVM** | **Reverter-address enforcement for CREATE frames** (PR #14619) | CREATE frames respetan `reverterAddress`. Más preciso en pruebas de clone/factory patterns. |
 
 ## Foundry — Delta post-2026-07-21 (update 2026-08-18)
-
-| Área | Novedad | Impacto en CryptoDuels |
-|------|---------|------------------------|
 
 | Phase | Command | Fuzz Runs | Purpose |
 |-------|---------|-----------|---------|
@@ -452,6 +485,9 @@ PR [#832](https://github.com/foundry-rs/forge-std/pull/832) clarifica que las ke
 | `cast events` (PR #16238) | Consulta eventos on-chain desde CLI | Útil para verificar DuelResolved events en Saigon post-deploy. |
 | `ffi` typed outputs (PR #16287) | Retorna tipos tipados (uint256, bytes32) en vez de strings | Más seguro para tests que llaman scripts externos (ej. obtener address de deploy). |
 | Storage hooks (PR #16286) | Cheatcodes de storage hooks stable | No afecta CryptoDuels actualmente, pero stable para futuros tests avanzados. |
+| `Vm.Gas.gasStateUsed` (v1.8.3 / Glamsterdam, PR #16387) | EIP-8037 state-gas reporting | Retorna gas consumido en state operations. Separado de regular gas. **CryptoDuels**: solo útil con `evm_version = "amsterdam"` en el futuro. |
+| `vm.getSlotNumber()` (v1.8.3 / Glamsterdam, PR #16784) | EIP-7843 block slot number | Retorna slot number actual del bloque. **CryptoDuels**: no aplica hasta Ronin soporte Glamsterdam. |
+| `vm.rollSlot(uint64)` (v1.8.3 / Glamsterdam, PR #16784) | Avanza slot number del bloque | Manipula slot-based block headers. **CryptoDuels**: no aplica hasta Ronin soporte Glamsterdam. |
 
 > **EIP-7702 + Ronin**: Ronin mainnet **NO soporta Prague** todavía (mayo 2026).
 > Estos cheatcodes son útiles solo si CryptoDuels migra a una L2 con EIP-7702 o

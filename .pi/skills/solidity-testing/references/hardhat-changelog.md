@@ -1,6 +1,15 @@
 # Hardhat Changelog — Versiones Anteriores
 
-> **Lazy-load**: Solo leer si necesitas detalles históricos de HH ≥3.9. Para trabajo actual, HH 3.14+ es la versión de referencia.
+> **Lazy-load**: Solo leer si necesitas detalles históricos de HH ≥3.9. Para trabajo actual, HH 3.17+ es la versión de referencia.
+
+## HH 3.17.0 — Latest (Sep 2026)
+
+- **`gasEstimationMode` config option** — nuevo default `"noInternalOutOfGas"` que previene resultados engañosos de `eth_estimateGas` cuando llamadas internas se quedan sin gas. [Source](https://github.com/NomicFoundation/hardhat/pull/8501)
+- **EDR v0.20.0** upgrade. [Source](https://github.com/NomicFoundation/hardhat/pull/8594)
+- **Crypto deps major update** — `@noble/hashes` → 2, `@noble/ciphers` → 2, `ethereum-cryptography` → 3, `micro-eth-signer` → 0.19. [Source](https://github.com/NomicFoundation/hardhat/pull/8210)
+- **Improved Ethers test performance** — EDR native Keccak-256 (no JS version). [Source](https://github.com/NomicFoundation/hardhat/pull/8580)
+- **Config vars no longer leak values in error messages**. [Source](https://github.com/NomicFoundation/hardhat/pull/8596)
+- **HD key derivation error fix** — solo muestra el path derivación, no la key completa. [Source](https://github.com/NomicFoundation/hardhat/pull/8596)
 
 ## HH 3.9.1 — Breaking: `--snapshot-check` READ-ONLY
 

@@ -98,28 +98,28 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "vitest@^5.0.1"
-    description: Vitest dependency MUST be ^5.0.1 (latest stable, 2026-09-15, patch on 5.0.0) for pool:forks, detectAsyncLeaks, async assertion await requirement, vi.when(), and clearMocks default behavior
+    description: "Vitest dependency MUST be ^5.0.1 (latest stable, 2026-09-15, patch on 5.0.0) for pool:forks, detectAsyncLeaks, async assertion await requirement, vi.when(), clearMocks default, UI trace improvements, and automock prototype fix"
     severity: warn
 
   - id: vitest-worker-testing/biome-dep-version
     type: version
     target: "package.json"
     expect: "@biomejs/biome@^2.5"
-    description: Biome MUST be ^2.5.7 (monorepo root devDependency) for noTailwindArbitraryValue nursery rule and latest bugfixes
+    description: "Biome MUST be ^2.5.7 (monorepo root devDependency) for noTailwindArbitraryValue nursery rule and latest bugfixes"
     severity: warn
 
   - id: vitest-worker-testing/no-console-test
     type: config
     target: "package.json"
     expect: "@biomejs/biome"
-    description: Biome (monorepo root devDependency) enforces noConsole — tests MUST NOT use console.log; use structured JSON logging or remove (GGA rule)
+    description: "Biome (monorepo root devDependency) enforces noConsole — tests MUST NOT use console.log; use structured JSON logging or remove (GGA rule)"
     severity: error
 
   - id: vitest-worker-testing/biome-no-unused
     type: config
     target: "package.json"
     expect: "@biomejs/biome"
-    description: Biome (monorepo root devDependency) enforces noUnusedImports + noUnusedVariables — no unused imports or variables in tests
+    description: "Biome (monorepo root devDependency) enforces noUnusedImports + noUnusedVariables — no unused imports or variables in tests"
     severity: error
 
   - id: vitest-worker-testing/biome-no-forgo
@@ -133,5 +133,5 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "@stryker-mutator/core@^10.0.0"
-    description: Stryker MUST be ^10.0.0 (requires Node >=22, supports Babel 8, mutant filtering, TS 7 experimental)
+    description: "Stryker MUST be ^10.0.0 (requires Node >=22, supports Babel 8, mutant filtering, TS 7 experimental)"
     severity: warn

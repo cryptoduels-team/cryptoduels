@@ -192,7 +192,7 @@ rpc: { retry: 3, backoff: 2 }
 
 ## Foundry v1.8.x — Features Nuevas para CryptoDuels
 
-> Verificado: 2026-09-08 — Foundry v1.8.1 (latest estable). v1.8.0: isolate default, symbolic testing, mutation testing, brutalize, forge fuzz CLI, improved fuzzer.
+> Verificado: 2026-09-22 — Foundry v1.8.3 (latest estable). v1.8.3: Glamsterdam support, nested broadcast nonce fix, dynamic test linking fix, `forge reinit`. v1.8.0: isolate default, symbolic testing, mutation testing, brutalize, forge fuzz CLI, improved fuzzer. ⚠️ v1.8.2 was skipped (RUSTSEC-2026-0285 rustls).
 
 ### Breaking Changes Foundry v1.0.0 (referencia)
 
@@ -217,7 +217,7 @@ function test_revert_on_zero_withdraw() public {
 
 ## fast-check 4.x: Highlights para CryptoDuels
 
-Proyecto usa **4.9.0** (latest). Changelog: [4.7.0](https://fast-check.dev/blog/2026/04/18/whats-new-in-fast-check-4-7-0).
+Proyecto usa **4.10.2** (latest). Changelog: [4.10.x](https://github.com/dubzzz/fast-check/blob/main/docs/CHANGELOG.md). 4.9 features still valid (see below).
 
 | Versión | Feature | Relevancia |
 |---------|---------|------------|
