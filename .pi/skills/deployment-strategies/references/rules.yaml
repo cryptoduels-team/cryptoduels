@@ -72,3 +72,17 @@ rules:
     expect: "amount.*==.*0"
     description: "NEVER deploy with TVL cap = 0 without progressive scaling plan"
     severity: error
+
+  - id: deployment-strategies/anti-sourcify-v1
+    type: anti-pattern
+    target: "scripts/**/*.ts"
+    expect: "/api/v1/"
+    description: "NEVER use Sourcify API v1 endpoints — migrated to v2 in Sourcify 4.0.0"
+    severity: error
+
+  - id: deployment-strategies/anti-rocketh-reset-fork
+    type: anti-pattern
+    target: "scripts/**/*.ts"
+    expect: "\"--reset\""
+    description: "NEVER use rocketh --reset in fork mode — rejected since rocketh 0.21.0"
+    severity: error

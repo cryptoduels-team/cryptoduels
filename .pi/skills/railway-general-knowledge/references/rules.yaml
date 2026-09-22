@@ -105,5 +105,5 @@ rules:
     type: config
     target: "**/railway.json"
     expect: '"railway.com/infrastructure-as-code"'
-    description: "Config as Code sunsetting Dec 1 2026. Plan IaC SDK migration. Reference: https://docs.railway.com/infrastructure-as-code"
+    description: "Config as Code sunsetting Dec 1 2026. Plan IaC SDK migration. CryptoDuels: ya migrado a .railway/railway.ts"
     severity: warn
