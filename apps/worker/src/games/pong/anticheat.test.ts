@@ -3,14 +3,14 @@
  *
  * The validator is strictly non-punitive: it decides `accept` or `drop` only.
  * Socket closure is never an outcome (rate limiter owns flood control;
- * disconnect-forfeit owns fund safety). Tests treat the validator as a pure
- * function (mock socket only for the close-code observation), and use a
- * rolling-window clock injection so violation thresholds are deterministic.
+ * disconnect-forfeit owns fund safety). Speed authority: `interpolatePaddle`
+ * in `physics.ts` enforces ≤ MAX_PADDLE_SPEED per tick. Tests treat the
+ * validator as a pure function and use a rolling-window clock injection so
+ * violation thresholds are deterministic.
  */
 
 import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WebSocket } from 'ws';
 import type { PongGameState } from './types.js';
 
 vi.mock('../../logger.js', () => ({
@@ -19,16 +19,6 @@ vi.mock('../../logger.js', () => ({
 
 import { logger } from '../../logger.js';
 import { createAntiCheat } from './anticheat.js';
-
-// ── Helpers ──────────────────────────────────────────────────────────
-
-function makeMockSocket() {
-  return {
-    readyState: WebSocket.OPEN,
-    close: vi.fn(),
-    address: '0xa' as `0x${string}`,
-  } as unknown as import('../../ws/types.js').AuthenticatedWebSocket;
-}
 
 function makeGame(opts?: Partial<PongGameState>): PongGameState {
   return {
@@ -74,7 +64,6 @@ describe('AntiCheat — sequence validation (REQ-AC2)', () => {
     const result = ac.validateInput(
       game,
       { playerSlot: 1, sequenceNumber: 5, paddleY: 250, receivedAtNs: 0n },
-      makeMockSocket(),
     );
     expect(result.kind).toBe('accept');
   });
@@ -85,7 +74,6 @@ describe('AntiCheat — sequence validation (REQ-AC2)', () => {
     const result = ac.validateInput(
       game,
       { playerSlot: 1, sequenceNumber: 9, paddleY: 250, receivedAtNs: 0n }, // gap=5
-      makeMockSocket(),
     );
     expect(result.kind).toBe('accept');
     expect(logger.warn).not.toHaveBeenCalledWith('pong:anticheat:large_gap', expect.anything());
@@ -97,7 +85,6 @@ describe('AntiCheat — sequence validation (REQ-AC2)', () => {
     const result = ac.validateInput(
       game,
       { playerSlot: 1, sequenceNumber: 12, paddleY: 250, receivedAtNs: 0n }, // gap=8
-      makeMockSocket(),
     );
     expect(result.kind).toBe('accept');
     expect(logger.warn).toHaveBeenCalledWith(
@@ -112,7 +99,6 @@ describe('AntiCheat — sequence validation (REQ-AC2)', () => {
     const result = ac.validateInput(
       game,
       { playerSlot: 1, sequenceNumber: 7, paddleY: 250, receivedAtNs: 0n },
-      makeMockSocket(),
     );
     expect(result.kind).toBe('drop');
   });
@@ -120,63 +106,55 @@ describe('AntiCheat — sequence validation (REQ-AC2)', () => {
   it('AC.S5 — drops duplicate sequence (==lastProcessed) and counts violation', () => {
     const ac = createAntiCheat();
     const game = makeGame({ lastProcessedSeq: { p1: 10, p2: 0 } });
-    const ws = makeMockSocket();
 
     const r = ac.validateInput(
       game,
       { playerSlot: 1, sequenceNumber: 10, paddleY: 250, receivedAtNs: 0n },
-      ws,
     );
     expect(r.kind).toBe('drop');
-    expect(ws.close).not.toHaveBeenCalled();
   });
 
-  it('AC.S6 — duplicates never close the socket; every result is drop (non-punitive)', () => {
+  it('AC.S6 — duplicates always drop (non-punitive, no socket closure)', () => {
     const ac = createAntiCheat();
     const game = makeGame({ lastProcessedSeq: { p1: 10, p2: 0 } });
-    const ws = makeMockSocket();
     const dup = { playerSlot: 1 as const, sequenceNumber: 10, paddleY: 250, receivedAtNs: 0n };
 
-    // 10 duplicates within 5 s — every result is drop, ws.close never called.
+    // 10 duplicates within 5 s — every result is drop.
     for (let i = 0; i < 10; i++) {
-      const r = ac.validateInput(game, dup, ws);
+      const r = ac.validateInput(game, dup);
       expect(r.kind).toBe('drop');
       if (r.kind === 'drop') expect(r.reason).toBe('duplicate');
     }
-    expect(ws.close).not.toHaveBeenCalled();
   });
 
-  it("AC.S7 — duplicate counter is per-player (one player's duplicates do not close the other)", () => {
+  it("AC.S7 — duplicate counter is per-player (one player's duplicates do not affect the other)", () => {
     const ac = createAntiCheat();
     const game = makeGame({ lastProcessedSeq: { p1: 10, p2: 5 } });
-    const ws = makeMockSocket();
 
     // 3 duplicates from p1
     const p1dup = { playerSlot: 1 as const, sequenceNumber: 10, paddleY: 250, receivedAtNs: 0n };
-    ac.validateInput(game, p1dup, ws);
-    ac.validateInput(game, p1dup, ws);
+    ac.validateInput(game, p1dup);
+    ac.validateInput(game, p1dup);
     // p2 input must still be allowed
     const p2input = { playerSlot: 2 as const, sequenceNumber: 6, paddleY: 250, receivedAtNs: 0n };
-    expect(ac.validateInput(game, p2input, ws).kind).toBe('accept');
+    expect(ac.validateInput(game, p2input).kind).toBe('accept');
   });
 
   it('AC.S8 — duplicate counter rolls off after 5 s (sliding window)', () => {
     const ac = createAntiCheat();
     const game = makeGame({ lastProcessedSeq: { p1: 10, p2: 0 } });
-    const ws = makeMockSocket();
     const dup = { playerSlot: 1 as const, sequenceNumber: 10, paddleY: 250, receivedAtNs: 0n };
 
-    ac.validateInput(game, dup, ws);
-    ac.validateInput(game, dup, ws);
+    ac.validateInput(game, dup);
+    ac.validateInput(game, dup);
     vi.advanceTimersByTime(5_001); // older than 5 s
-    const third = ac.validateInput(game, dup, ws);
+    const third = ac.validateInput(game, dup);
 
     expect(third.kind).toBe('drop');
-    expect(ws.close).not.toHaveBeenCalled();
   });
 });
 
-describe('AntiCheat — speed clamp (REQ-AC1)', () => {
+describe('AntiCheat — no speed clamp (round 3 fix)', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
@@ -190,68 +168,51 @@ describe('AntiCheat — speed clamp (REQ-AC1)', () => {
     const game = makeGame({ p1Y: 250, lastProcessedSeq: { p1: 4, p2: 0 } });
     const result = ac.validateInput(
       game,
-      { playerSlot: 1, sequenceNumber: 5, paddleY: 254, receivedAtNs: 0n }, // 4 units < 9.6 = 600 * 0.016
-      makeMockSocket(),
+      { playerSlot: 1, sequenceNumber: 5, paddleY: 254, receivedAtNs: 0n }, // 4 units
     );
     expect(result.kind).toBe('accept');
-    expect(logger.warn).not.toHaveBeenCalledWith('pong:anticheat:speed_clamp', expect.anything());
   });
 
-  it('AC.P2 — full-field teleport claim is clamped + logged (still accepts the clamped value)', () => {
+  it('AC.P2 — full-field teleport claim is accepted unclamped (physics caps per tick)', () => {
     const ac = createAntiCheat();
     const game = makeGame({ p1Y: 50, lastProcessedSeq: { p1: 4, p2: 0 } });
     const result = ac.validateInput(
       game,
       { playerSlot: 1, sequenceNumber: 5, paddleY: 450, receivedAtNs: 0n }, // 400 units >> 9.6
-      makeMockSocket(),
     );
     expect(result.kind).toBe('accept');
-    expect(logger.warn).toHaveBeenCalledWith(
+    // No speed_clamp log — the clamp was removed (Round 3 Task 6).
+    expect(logger.warn).not.toHaveBeenCalledWith(
       'pong:anticheat:speed_clamp',
-      expect.objectContaining({ duelId: 1n, playerSlot: 1 }),
+      expect.anything(),
     );
   });
 
-  it('AC.P3 — twenty clamped inputs within 10 s never close the socket; every result is accept', () => {
+  it('AC.P3 — twenty large-target inputs are accepted unclamped (no 4004 close)', () => {
     const ac = createAntiCheat();
     const game = makeGame({ p1Y: 50, lastProcessedSeq: { p1: 0, p2: 0 } });
-    const ws = makeMockSocket();
-    const maxStep = 600 * (1000 / 60 / 1000); // MAX_PADDLE_SPEED * dt
 
     for (let i = 1; i <= 20; i++) {
       const r = ac.validateInput(
         game,
         { playerSlot: 1, sequenceNumber: i, paddleY: 450, receivedAtNs: 0n },
-        ws,
       );
       expect(r.kind).toBe('accept');
-      if (r.kind === 'accept') {
-        // clampedY must advance at most maxStep + 1.0 per input from currentY
-        const clampedStep = Math.abs(r.clampedY - 50);
-        expect(clampedStep).toBeLessThanOrEqual(maxStep + 1.0);
-      }
     }
-    expect(ws.close).not.toHaveBeenCalled();
   });
 
-  it('AC.P4 — speed-clamp counter rolls off after 10 s', () => {
+  it('AC.P4 — a target 213 units away is accepted unclamped (duel 219 regression)', () => {
+    // Reproduces the duel 219 evidence: requestedDelta=213 was clamped to 10.
+    // Post-fix: accepted with sequenceNumber 1, paddleY=213.
     const ac = createAntiCheat();
-    const game = makeGame({ p1Y: 50, lastProcessedSeq: { p1: 0, p2: 0 } });
-    const ws = makeMockSocket();
-    const cheat = (seq: number) => ({
-      playerSlot: 1 as const,
-      sequenceNumber: seq,
-      paddleY: 450,
-      receivedAtNs: 0n,
-    });
-
-    for (let i = 1; i <= 4; i++) {
-      ac.validateInput(game, cheat(i), ws);
-    }
-    vi.advanceTimersByTime(10_001);
-    const r = ac.validateInput(game, cheat(5), ws);
-    expect(r.kind).toBe('accept');
-    expect(ws.close).not.toHaveBeenCalled();
+    const game = makeGame({ p1Y: 0, lastProcessedSeq: { p1: 0, p2: 0 } });
+    const result = ac.validateInput(
+      game,
+      { playerSlot: 1, sequenceNumber: 1, paddleY: 213, receivedAtNs: 0n },
+    );
+    expect(result.kind).toBe('accept');
+    if (result.kind !== 'accept') return;
+    expect(result.sequenceNumber).toBe(1);
   });
 });
 
@@ -264,30 +225,28 @@ describe('AntiCheat — accepted payload shape', () => {
     vi.useRealTimers();
   });
 
-  it('AC.O1 — accept result includes the clamped paddleY (not the raw client target)', () => {
+  it('AC.O1 — accept result has no clampedY; only sequenceNumber (clamp removed)', () => {
     const ac = createAntiCheat();
     const game = makeGame({ p1Y: 50, lastProcessedSeq: { p1: 4, p2: 0 } });
     const result = ac.validateInput(
       game,
       { playerSlot: 1, sequenceNumber: 5, paddleY: 450, receivedAtNs: 0n },
-      makeMockSocket(),
     );
     expect(result.kind).toBe('accept');
     if (result.kind !== 'accept') return;
-    // 50 + MAX_PADDLE_SPEED * (1000/60 / 1000) = 50 + 10 = 60 (one fixed-DT step).
-    expect(result.clampedY).toBeGreaterThan(50);
-    expect(result.clampedY).toBeLessThanOrEqual(60);
+    // No clampedY field — clamp was removed (Round 3 Task 6).
+    expect('clampedY' in result).toBe(false);
+    expect(result.sequenceNumber).toBe(5);
   });
 
   it('AC.O2 — uses mulberry32 seed only via game.seed for determinism (no Math.random)', () => {
     // Smoke check — validator does NOT touch randomness.
     const ac = createAntiCheat();
     const game = makeGame({ seed: 1337 });
-    const _rng = mulberry32(game.seed); // unused; documents the contract
+    void mulberry32(game.seed); // unused; documents the contract
     const r = ac.validateInput(
       game,
       { playerSlot: 1, sequenceNumber: 1, paddleY: 250, receivedAtNs: 0n },
-      makeMockSocket(),
     );
     expect(r.kind).toBe('accept');
   });

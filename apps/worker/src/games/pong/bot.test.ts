@@ -198,7 +198,7 @@ describe('PongBot — anticheat pass-through', () => {
       close: vi.fn(),
     } as unknown as import('../../ws/types.js').AuthenticatedWebSocket;
 
-    const result = ac.validateInput(game, input!, mockSocket);
+    const result = ac.validateInput(game, input!);
     expect(result.kind).toBe('accept');
   });
 });

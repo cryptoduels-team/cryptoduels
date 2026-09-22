@@ -201,7 +201,7 @@ export class PongGameManager {
 
     const slot: 1 | 2 = address === game.state.p1Address ? 1 : 2;
     const normalised: PongInput = { ...input, playerSlot: slot };
-    const result = this.antiCheat.validateInput(game.state, normalised, ws);
+    const result = this.antiCheat.validateInput(game.state, normalised);
 
     if (result.kind !== 'accept') return false;
 
@@ -209,7 +209,7 @@ export class PongGameManager {
     queue.push({
       playerSlot: slot,
       sequenceNumber: result.sequenceNumber,
-      paddleY: result.clampedY,
+      paddleY: normalised.paddleY,
       receivedAtNs: input.receivedAtNs,
     });
     return true;
@@ -298,6 +298,17 @@ export class PongGameManager {
   private feedBotInput(game: PongGame, input: PongInput): void {
     const queue =
       input.playerSlot === 1 ? game.state.inputQueues.p1 : game.state.inputQueues.p2;
+    const currentY = input.playerSlot === 1 ? game.state.p1Y : game.state.p2Y;
+    const delta = input.paddleY - currentY;
+
+    logger.debug('pong:bot_input', {
+      duelId: game.state.duelId,
+      slot: input.playerSlot,
+      sequenceNumber: input.sequenceNumber,
+      delta,
+      targetY: input.paddleY,
+    });
+
     queue.push(input);
   }
 
