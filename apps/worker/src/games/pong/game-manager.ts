@@ -37,6 +37,7 @@ import { type AntiCheat, createAntiCheat } from './anticheat.js';
 import { broadcastPongSnapshots } from './snapshots.js';
 import { stepPongGame } from './step.js';
 import type { PongEndReason, PongGame, PongGameState } from './types.js';
+import type { PongBot } from './bot.js';
 
 export class QueueFullError extends Error {
   constructor() {
@@ -98,6 +99,7 @@ export class PongGameManager {
    */
   private readonly rngByDuel = new Map<bigint, () => number>();
   private readonly antiCheat: AntiCheat;
+  private bot: PongBot | null = null;
   private onGameEnd: GameEndHandler | null = null;
 
   constructor(opts?: { antiCheat?: AntiCheat }) {
@@ -107,6 +109,11 @@ export class PongGameManager {
   /** Wire the on-chain resolver. Called once at startup from `index.ts`. */
   setGameEndHandler(handler: GameEndHandler): void {
     this.onGameEnd = handler;
+  }
+
+  /** Wire the PongBot (bot duels only). Called from bootstrap.ts after loop creation. */
+  setBot(bot: PongBot): void {
+    this.bot = bot;
   }
 
   /** Number of active games (load gauge). */
@@ -163,7 +170,8 @@ export class PongGameManager {
     // plain serialisable data (closes Engram #2087).
     this.rngByDuel.set(opts.duelId, rng);
     // Kick off the first serve immediately so the simulation has motion.
-    state.ball = resetBall('right', rng);
+    const initialDir = rng() < 0.5 ? 'right' : 'left';
+    state.ball = resetBall(initialDir, rng);
     state.serving = false;
 
     const game: PongGame = { state, p1Ws: opts.p1Ws, p2Ws: opts.p2Ws };
@@ -260,15 +268,36 @@ export class PongGameManager {
 
   /**
    * Tick all active games by `dtNs` (fixed step from `loop.ts`).
-   * Sequence per game: drain inputs → step physics → check score → check
+   * Sequence per game: feed bot inputs → drain inputs → step physics → check score → check
    * end conditions. Mutates state in place.
    */
-  stepAllGames(dtNs: bigint): void {
+  stepAllGames(dtNs: bigint, nowNs?: bigint): void {
     const dtMs = Number(dtNs) / 1_000_000;
+    // Feed bot inputs into the queue before physics steps.
+    if (this.bot && nowNs !== undefined) {
+      for (const game of this.games.values()) {
+        if (game.state.status !== 'active') continue;
+        if (!game.state.isBot) continue;
+        const botInput = this.bot.computeInput(game.state, nowNs);
+        if (botInput) {
+          this.feedBotInput(game, botInput);
+        }
+      }
+    }
     for (const game of this.games.values()) {
       if (game.state.status !== 'active') continue;
       this.stepGame(game, dtMs);
     }
+  }
+
+  /**
+   * Feed a bot-generated input directly into the appropriate input queue.
+   * Bots are server-authoritative — no anti-cheat validation needed.
+   */
+  private feedBotInput(game: PongGame, input: PongInput): void {
+    const queue =
+      input.playerSlot === 1 ? game.state.inputQueues.p1 : game.state.inputQueues.p2;
+    queue.push(input);
   }
 
   private stepGame(game: PongGame, dtMs: number): void {
@@ -332,6 +361,7 @@ export class PongGameManager {
     this.games.delete(duelId);
     this.rngByDuel.delete(duelId);
     this.antiCheat.forgetGame(duelId);
+    this.bot?.forgetGame(duelId);
     const pending = this.forfeitTimers.get(duelId);
     if (pending) {
       clearTimeout(pending.handle);

@@ -306,4 +306,20 @@ describe('Property #9: No bot consent UI (consent removed)', () => {
     // BotOfferState must NOT be present
     expect(screen.queryAllByRole('timer', { name: /Decisión automática en/ })).toHaveLength(0);
   });
+
+  it('LM.14 — skill game (Pong, gameId=4): FoundState shows neutral copy, no VRF text', () => {
+    mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
+    mockWs.matchPhase = 'matched';
+    mockWs.activeDuelId = 'duel-ping';
+    mockWs.matchedGameType = 4; // PONG (skill game)
+    mockWs.opponent = '0xEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE';
+    render(<LiveMatchmaking />);
+
+    expect(
+      screen.getByRole('heading', { level: 2, name: '¡Oponente encontrado!' }),
+    ).toBeInTheDocument();
+    // Skill game → neutral copy, NOT VRF
+    expect(screen.getByText('Preparando duelo…')).toBeInTheDocument();
+    expect(screen.queryByText('VRF generando resultado on-chain…')).not.toBeInTheDocument();
+  });
 });

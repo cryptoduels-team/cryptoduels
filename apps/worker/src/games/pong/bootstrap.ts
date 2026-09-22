@@ -11,6 +11,7 @@ import type { DuelCreator } from '../../duels/creator.js';
 import type { DuelStateManager } from '../../duels/state.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import { logger } from '../../logger.js';
+import { PongBot } from './bot.js';
 import type { GameEndContext } from './game-manager.js';
 import { PongGameManager } from './game-manager.js';
 import { PongLoop } from './loop.js';
@@ -32,6 +33,8 @@ export interface PongBootstrapDeps {
 
 export function createPongBootstrap(deps: PongBootstrapDeps): PongBootstrap {
   const manager = new PongGameManager();
+  const bot = PongBot.fromEnv(process.env);
+  manager.setBot(bot);
   /** Bridges endGame reason to emitPongResolved/emitPongDraw on the wire path. */
   const endedGames = new Map<bigint, { reason: GameEndContext['reason'] }>();
 
