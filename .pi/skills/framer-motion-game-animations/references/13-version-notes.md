@@ -2,17 +2,30 @@
 
 ## 13. Version Notes
 
-**Latest**: **v13.2.0** (Sep 2026). CryptoDuels: `motion@^13.2.0` (13.2.0 is a feature release with no breaking changes for JS/React users).
+**Latest**: **v13.4.0** (Sep 2026). CryptoDuels: `motion@^13.4.0` (13.4.0 is a feature release with no breaking changes for JS/React users).
 **No breaking changes for CSS-in-JS-free projects** — only one targeted breaking change in 13.0 (removes `@emotion/is-prop-valid` optional dep). CryptoDuels uses Tailwind v4 → unaffected.
 Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [React Upgrade Guide](https://motion.dev/docs/react-upgrade-guide), [Changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md), [React API Docs](https://motion.dev/docs/react-motion-component)
 
-### Motion 13.2 — addEffect, Spring Perf (NEW)
+### Motion 13.4 — AnimateView for React 19.3 (NEW)
+- **`AnimateView` for React 19.3** (13.4.0) — View transitions built on React's native `ViewTransition` API. Use for game state transitions (bet panel → result reveal) as CSS-driven, compositor-only alternative to `AnimatePresence mode="wait"`. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1340)
+
+### Motion 13.3 — Performance Boost (NEW)
+- **Spring retargeting 80% faster** (13.3.0) — `springValue`/`useSpring` retargeting dramatically faster. Direct benefit for dice roll and coin flip animations.
+- **`animate` 20% faster startup** (13.3.0) — Faster animation initialization.
+- **`animate` 10% smaller** (13.3.0) — Smaller bundle size.
+- **`animate` 10% less per-frame JS** (13.3.0) — Reduced per-frame JS overhead. Critical for mobile game animations.
+- **Frame scheduling 10% faster** (13.3.0) — Faster frame scheduling.
+- **Path drawing fix** (13.3.0) — Fixed path drawing calculations in `animate`.
+
+> All 13.3.0 improvements directly benefit CryptoDuels game animations (coin flip, dice roll, spring-based transitions) on mobile devices. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1330)
+
+### Motion 13.2 — addEffect, Spring Perf
 - **`animate.addEffect()`** (13.2.0) — Register effects that let `animate` drive non-DOM subjects alongside DOM elements. Useful for canvas/WebGL game renders driven from motion timelines (e.g., syncing a Three.js coin with a motion spring). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1320)
 - **`createEffect` options** (13.2.0) — `test`, `read`, `step` options; exposes motion values via `effect.get()`. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1320)
 - **Spring performance improvement** (13.2.0) — Faster spring computations. Direct benefit for dice roll, coin flip, and all spring-based game animations on mobile. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1320)
 - **`threeEffect`** (`motion/three`) and **`vgpuEffect`** (`motion/vgpu`) — Three.js and vgpu integration effects. Not relevant for CryptoDuels (no Three.js/vgpu usage). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1320)
 
-### Motion 13.1.1 — Bug Fixes (NEW)
+### Motion 13.1.1 — Bug Fixes
 - **`window` access guard** (13.1.1) — Guard animation `window` access in non-browser runtimes (edge/SSR). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1311)
 - **`AnimatePresence` React 19 strict mode** (13.1.1) — Improved compat with React 19 strict mode double-mount. Directly relevant for CryptoDuels (React 19.2.8). Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1311)
 
