@@ -15,6 +15,7 @@ auto_invoke:
   - "testear upgrades UUPS"
   - "crear fixtures y mocks"
   - "ejecutar hardhat test"
+  - "ejecutar forge test / mutation testing"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
@@ -25,6 +26,8 @@ metadata:
     - "hardhat test"
     - "hardhat coverage"
     - "hardhat gas"
+    - "forge test"
+    - "forge snapshot"
   priority: 80
 ---
 
@@ -42,7 +45,7 @@ metadata:
 
 # Solidity Testing — CryptoDuels
 
-> Verificado: 2026-09-08 — Hardhat **3.16.0** (slang-solx plugin, fast compilation via Rust config parsing), `hardhat-node-test-runner` **3.1.0**, rocketh **0.19.9**, fast-check **4.9.0**. OZ Hardhat Upgrades **4.0.2**. OZ Contracts **5.7.0** (proxy init breaking, EIP712 ShortString). forge-std **1.16.2**. **Foundry v1.8.1**: isolate default, symbolic testing, `--mutate`, `--brutalize`, `forge fuzz` CLI, improved fuzzer. Echidna **v2.3.3**. Medusa **v1.5.1**. Changelog completo: [references/hardhat-changelog.md](references/hardhat-changelog.md). OZ test-helpers abandonado (v0.5.16, 2024-09). Assertions → node:assert + viem.
+> Verificado: 2026-09-23 — Hardhat **3.17.0** (gas estimation mode `noInternalOutOfGas`, improved Ethers test perf, cryptography deps update), `hardhat-node-test-runner` **3.1.0**, rocketh **0.21.0**, fast-check **4.10.2**. OZ Hardhat Upgrades **4.1.0**. OZ Contracts **5.7.0** (proxy init breaking, EIP712 ShortString). forge-std **1.16.2** (commit SHA `bf647bd6`). **Foundry v1.8.1**: isolate default, symbolic testing, `--mutate`, `--brutalize`, `forge fuzz` CLI, improved fuzzer. Echidna **v2.3.3**. Medusa **v1.5.1**. Changelog completo: [references/hardhat-changelog.md](references/hardhat-changelog.md). OZ test-helpers abandonado (v0.5.16, 2024-09). Assertions → node:assert + viem.
 >> **HH 3.14 Breaking**: gas snapshots usan **BigInt** ([#8488](https://github.com/NomicFoundation/hardhat/pull/8488)); counterexamples hex strings ([#8500](https://github.com/NomicFoundation/hardhat/pull/8500)); setUp() stack traces fix ([#8540](https://github.com/NomicFoundation/hardhat/pull/8540)); resolver containment ([#8514](https://github.com/NomicFoundation/hardhat/pull/8514)).
 >> **HH 3.13.0**: `--tolerance` drift % ([#8487](https://github.com/NomicFoundation/hardhat/pull/8487)); stack traces → `-vvvvv`+ ([#8454](https://github.com/NomicFoundation/hardhat/pull/8454)).
 >> **HH 3.12.0**: `--grep-exclude` ([#8442](https://github.com/NomicFoundation/hardhat/pull/8442)); stack traces fix ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
@@ -201,18 +204,18 @@ Ver sección completa [Echidna v2.3.x](#echidna-v23x--testing-invariant) más ab
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | **3.16.0** (slang-solx plugin opt-in, fast Rust config parsing; BigInt gas snapshots, hex counterexamples, resolver containment) |
+| Framework | Hardhat | **3.17.0** (slang-solx plugin opt-in, fast Rust config parsing; BigInt gas snapshots, hex counterexamples, resolver containment; gas estimation mode `noInternalOutOfGas`) |
 | Toolbox (recomendado HH3) | `@nomicfoundation/hardhat-toolbox-viem` | Latest — viem + node:test, oficial Nomic |
 | Toolbox (legacy HH2) | `@nomicfoundation/hardhat-toolbox` | Solo si sigues con ethers + Mocha |
 | Test runner | `@nomicfoundation/hardhat-node-test-runner` **3.1.0** | node:test recomendado (nativo Node, sin deps externas); peer dep HH ≥3.8.0; `--grep-exclude` support |
-| Deploy (HH3) | `hardhat-deploy` ^2.0.8 + `rocketh` **0.19.9** | ESM nativo, fixtures via `loadAndExecuteDeploymentsFromFiles` |
+| Deploy (HH3) | `hardhat-deploy` ^2.0.8 + `rocketh` **0.21.0** | ESM nativo, fixtures via `loadAndExecuteDeploymentsFromFiles` |
 | Assertions chai-style | `@nomicfoundation/hardhat-viem-assertions` | Incluye `anyValue` predicate |
-| Forge Std | **1.16.2** | Vm cheatcode updates (#872,#883); stdJson key syntax fix; NatSpec for StdUtils/StdAssertions — source: https://github.com/foundry-rs/forge-std/releases/tag/v1.16.2 |
+| Forge Std | **1.16.2** (commit SHA `bf647bd6`) | Vm cheatcode updates (#872,#883); stdJson key syntax fix; NatSpec for StdUtils/StdAssertions |
 | Network Helpers | `@nomicfoundation/hardhat-network-helpers` | Via toolbox |
-| Upgrade Testing | `@openzeppelin/hardhat-upgrades` **4.0.2** | Solo tests locales — NO usar para deploy en Ronin; peer dep HH ≥3.6.0 |
+| Upgrade Testing | `@openzeppelin/hardhat-upgrades` **4.1.0** | Solo tests locales — NO usar para deploy en Ronin; peer dep HH ≥3.6.0 |
 | Coverage | Built-in (HH3 `--coverage`) | Output `coverage/html/index.html` + `coverage/lcov.info` |
 | Gas Reporter | Built-in (HH3 `--gas-stats`) o `hardhat-gas-reporter` v2.3+ (HH2) | — |
-| Property testing | `fast-check` **4.9.0** | latest; 4.7 features still valid (see below) |
+| Property testing | `fast-check` **4.10.2** | latest; 4.7 features still valid (see below) |
 | Mutation testing | `@stryker-mutator/core` **9.6.1** + Foundry `--mutate` (v1.8.0) | ≥75% en Vault/GameResolver (GGA rules); Foundry `--mutate` para quick feedback |
 | Fuzzing (Solidity) | Foundry `forge test` **v1.8.1** | 10k runs default; symbolic (`--symbolic`), mutation (`--mutate`), brutalize (`--brutalize`) |
 | Medusa | **v1.5.1** | Cheatcodes `assertEq`/`assertGte` (paridad forge-std); [Source](https://github.com/crytic/medusa/pull/806) |
@@ -221,10 +224,11 @@ Ver sección completa [Echidna v2.3.x](#echidna-v23x--testing-invariant) más ab
 > Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` 3.1.0 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`.
 >> **HH 3.15.0**: compilación de Solidity tests más rápida (config parsing portado a Rust). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0)
 >> **HH 3.16.0**: plugin opt-in `hardhat-slang-solx` para compilation más rápida. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0)
+>> **HH 3.17.0**: gas estimation mode `noInternalOutOfGas`, improved Ethers test performance, cryptography deps update (@noble/hashes → 2, ethereum-cryptography → 3, micro-eth-signer → 0.19). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0)
 >> **HH 3.12.0 Bugfix**: stack traces vacíos en Solidity test failures con `-vvv` ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)); stack traces faltantes cuando invariant falla en check inicial ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
-> **forge-std v1.16.2**: SOLC_LATEST 0.8.35, `error`→`err`, new: `expectAndMockCall`, `console.table`, `currentFilePath()`. [Source](https://github.com/foundry-rs/forge-std/pull/854)
+> **forge-std v1.16.2** (commit SHA `bf647bd6`): SOLC_LATEST 0.8.35, `error`→`err`, new: `expectAndMockCall`, `console.table`, `currentFilePath()`. [Source](https://github.com/foundry-rs/forge-std/pull/854)
 > **hardhat-viem 2.1.4**: Load `viem` via `require` instead of dynamic import. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/%40nomicfoundation%2Fhardhat-viem%402.1.4)
-> **rocketh v0.19.9**: Latest. ESM nativo, `rocketh/config.ts`, `deployViaProxy` declarativo. [Source](https://www.npmjs.com/package/rocketh?activeTab=versions)
+> **rocketh v0.21.0**: Latest (0.21.0). ESM nativo, `rocketh/config.ts`, `deployViaProxy` declarativo. Subpackages: @rocketh/deploy 0.19.21, @rocketh/node 0.21.0, @rocketh/proxy 0.19.28, @rocketh/signer 0.19.15, @rocketh/viem 0.19.15. [Source](https://www.npmjs.com/package/rocketh?activeTab=versions)
 
 ## Test Runner: node:test vs Mocha (HH3)
 

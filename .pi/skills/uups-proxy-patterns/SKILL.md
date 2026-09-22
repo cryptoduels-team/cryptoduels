@@ -38,7 +38,7 @@ metadata:
 
 # UUPS Proxy Patterns — CryptoDuels on Ronin
 
-> Verified: 2026-09-08 (OZ v5.7.0 stable 2026-07-29 — Create3, ERC1967Clones, SimulateCall final; EIP712 ShortString ≤31 bytes via [#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631); at()→pos() deprecation in stable; Hardhat 3.16.0 — opt-in `hardhat-slang-solx` plugin ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0)); Hardhat 3.15.0 — templates to Solidity 0.8.34 + forge-std v1.16.2, faster Solidity tests ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0)); Hardhat 3.13.0 — `--tolerance` for `--snapshot-check` ([PR #8487](https://github.com/NomicFoundation/hardhat/pull/8487)), fallback configVariable values ([PR #8453](https://github.com/NomicFoundation/hardhat/pull/8453)), stack traces only at `-vvvvv`+ ([PR #8454](https://github.com/NomicFoundation/hardhat/pull/8454)); Solidity 0.8.36 — `LinearizedBaseContracts` fix: storage variable init order near storage end could revert ([release](https://github.com/ethereum/solidity/releases/tag/v0.8.36)); Solidity 0.8.35 — `ERC7201` storage namespace builtin compiler support ([blog](https://blog.soliditylang.org/2024/06/04/solidity-0.8.35-release/)); hardhat-deploy 2.0.26 / rocketh 0.21.0 — `--is-fork` replaces `HARDHAT_FORK`, `env.capturedTransactions` ([release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0)); v5.6 initialize() mandate via ERC1967ProxyUninitialized — hardhat-deploy already handles safe deploy; OZ deprecation: `-upgradeable` aliases for Initializable/UUPSUpgradeable/ReentrancyGuard removed in v6 — use canonical imports ([#5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906)); SafeERC20.tryGetDecimals() added)
+> Verified: 2026-09-08 (OZ v5.7.0 stable 2026-07-29 — Create3, ERC1967Clones, SimulateCall final; EIP712 ShortString ≤31 bytes via [#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631); at()→pos() deprecation in stable; Hardhat 3.17.0 — latest stable ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0)); Hardhat 3.16.0 — opt-in `hardhat-slang-solx` plugin ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0)); Hardhat 3.15.0 — templates to Solidity 0.8.34 + forge-std v1.16.2, faster Solidity tests ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0)); Hardhat 3.13.0 — `--tolerance` for `--snapshot-check` ([PR #8487](https://github.com/NomicFoundation/hardhat/pull/8487)), fallback configVariable values ([PR #8453](https://github.com/NomicFoundation/hardhat/pull/8453)), stack traces only at `-vvvvv`+ ([PR #8454](https://github.com/NomicFoundation/hardhat/pull/8454)); Solidity 0.8.36 — `LinearizedBaseContracts` fix: storage variable init order near storage end could revert ([release](https://github.com/ethereum/solidity/releases/tag/v0.8.36)); Solidity 0.8.35 — `ERC7201` storage namespace builtin compiler support ([blog](https://blog.soliditylang.org/2024/06/04/solidity-0.8.35-release/)); hardhat-deploy 2.0.26 / rocketh 0.21.0 — `--is-fork` replaces `HARDHAT_FORK`, `env.capturedTransactions` ([release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0)); v5.6 initialize() mandate via ERC1967ProxyUninitialized — hardhat-deploy already handles safe deploy; OZ deprecation: `-upgradeable` aliases for Initializable/UUPSUpgradeable/ReentrancyGuard removed in v6 — use canonical imports ([#5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906)); SafeERC20.tryGetDecimals() added)
 
 ## 1. Why UUPS on Ronin (CRITICAL)
 
@@ -327,15 +327,17 @@ proxy: {
 
 ### 6.1. hardhat-deploy v2 (rocketh) — status and migration
 
+> **Hardhat 3.x compatibility**: hardhat-deploy v2.x is fully ported to HH3. v1.x also works on HH3 but receives no new features. CryptoDuels stays on v1.x (rocketh kernel). When eventual migration occurs (HH3 incompatibility, Diamond need, or quiet sprint), see `references/hardhat-deploy-v2-migration.md`.
+
 `hardhat-deploy` v2 is a full rewrite riding on the **rocketh** kernel. It is fully ported to Hardhat 3 (v1 also works on HH3 but receives no new features). v2 splits into modules: `@rocketh/deploy`, `@rocketh/proxy` (UUPS via `deployViaProxy`), `@rocketh/diamond`.
 
 **CryptoDuels rule for the MVP**: stay on **v1** (the pattern documented in Section 6 above). Upgrade pipelines are critical-path infrastructure — do NOT mid-MVP migrate.
 
 **v2.0.26 / rocketh 0.21.0 note** ([release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0)): latest v2 released 2026-08-30. Key changes: fork run rejects `--reset` (ADR 0014, protects deployment records); `env.capturedTransactions` for inspecting tx details; use `--is-fork` flag instead of `HARDHAT_FORK` env var. Patch-level, no breaking changes. When CryptoDuels eventually migrates (HH3 incompatibility, Diamond need, or quiet sprint), see [`references/hardhat-deploy-v2-migration.md`](references/hardhat-deploy-v2-migration.md) for module map, import path changes (`Proxied.sol`, `namedAccounts` → `rocketh.config.ts`), `deployViaProxy` API, and a step-by-step playbook.
 
-### 6.2. Hardhat 3.13.0–3.16.0 — new features (Aug–Sep 2026)
+### 6.2. Hardhat 3.13.0–3.17.0 — new features (Aug–Sep 2026)
 
-Hardhat v3.13.0 through v3.16.0 shipped non-breaking changes relevant to CryptoDuels contract development. No action required — all features are opt-in.
+Hardhat v3.13.0 through v3.17.0 shipped non-breaking changes relevant to CryptoDuels contract development. No action required — all features are opt-in.
 
 #### HH 3.13.0 (Aug 12, 2026)
 
@@ -363,7 +365,13 @@ Hardhat v3.13.0 through v3.16.0 shipped non-breaking changes relevant to CryptoD
 
 - **Opt-in `hardhat-slang-solx` plugin**: experimental Slang-based Solidity compiler integration. Does NOT replace solc — opt-in only via plugin registration ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0)). CryptoDuels: no action needed. Monitor for future stable integration if Slang offers faster compilation or better error messages for the Solidity 0.8.28 contract set.
 
-CryptoDuels: no breaking changes across 3.13→3.16. The `--tolerance` flag can be adopted in CI gas-snapshot tests to reduce flakiness.
+CryptoDuels: no breaking changes across 3.13→3.17. The `--tolerance` flag can be adopted in CI gas-snapshot tests to reduce flakiness.
+
+#### HH 3.17.0 (latest stable)
+
+Latest stable Hardhat release. `^3.17.0` as project pin.
+
+TODO: verify 3.17.0 release notes ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0)) for new features impacting CryptoDuels contract development (storage layout tooling, EDR changes, HH3 template updates, gas snapshot behavior).
 
 ---
 
