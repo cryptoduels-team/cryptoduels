@@ -55,12 +55,6 @@ export const PIPELINE_SKILLS = new Set([
   'sync-project-docs',
   'write-adr',
   'evaluate-dependency',
-  'grill-with-docs',
-  'ponytail',
-  'ponytail-audit',
-  'ponytail-debt',
-  'ponytail-help',
-  'ponytail-review',
 ]);
 
 const SEVERITIES = new Set(['error', 'warn', 'info']);
@@ -316,16 +310,13 @@ export function validateSkills({ root = process.cwd() } = {}) {
         .split(/,|\sy\sla\s/)
         .map((s) => s.trim())
         .filter((s) => /^[a-z0-9-]+$/.test(s));
-      const missingInHeader = [...PIPELINE_SKILLS].filter(
-        (n) => !named.includes(n) && !n.startsWith('ponytail'),
-      );
+      const missingInHeader = [...PIPELINE_SKILLS].filter((n) => !named.includes(n));
       const missingInCode = named.filter((n) => !PIPELINE_SKILLS.has(n));
-      const familyOk = /familia ponytail/.test(groupsRaw);
-      if (missingInHeader.length || missingInCode.length || !familyOk)
+      if (missingInHeader.length || missingInCode.length)
         failures.push({
           check: 'pipeline-list-drift',
           location: '.pi/skills/update-skills/groups.yaml',
-          message: `header and code disagree — only in code: [${missingInHeader.join(', ')}] | only in header: [${missingInCode.join(', ')}] | ponytail family documented: ${familyOk}`,
+          message: `header and code disagree — only in code: [${missingInHeader.join(', ')}] | only in header: [${missingInCode.join(', ')}]`,
         });
     }
   }

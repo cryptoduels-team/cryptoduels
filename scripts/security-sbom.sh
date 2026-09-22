@@ -38,8 +38,7 @@ echo "Generating SBOM (CycloneDX JSON)..."
   --output spdx-json="$OUTPUT_DIR/cryptoduels-sbom-$TIMESTAMP.spdx.json" \
   --exclude-path node_modules \
   --exclude-path .next \
-  --exclude-path dist \
-  --exclude-path temp-ponytail-clone
+  --exclude-path dist
 
 echo ""
 echo "SBOM files generated:"

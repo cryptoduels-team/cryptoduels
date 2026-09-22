@@ -26,7 +26,7 @@ Project context: CryptoDuels — Web3 PvP gaming platform (Next.js 16 + React 19
 - Performance (N+1 queries, unnecessary allocations, caching strategies)
 - Security at system boundaries (input validation, no secrets, OWASP Top 10)
 - Concurrency and race conditions (per-player mutex, Redis SETNX, nonce serialization)
-- Adherence to project conventions (clean-code, ponytail principles, TS types)
+- Adherence to project conventions (clean-code principles, TS types)
 
 **Deliberately ignores:**
 - Pre-existing issues in files not touched by the diff

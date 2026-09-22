@@ -29,7 +29,7 @@ Core (lectura completa ahora):
 [READ] usdc-erc20-approval    — tier Core: libreria pinned (viem/Wagmi) + trigger directo
 
 Soporte (deep-read pendiente):
-  shadcn-ui, tailwind-v4-shadcn, next-best-practices, clean-code, ponytail
+  shadcn-ui, tailwind-v4-shadcn, next-best-practices, clean-code
 
 ━━━ Paso 4/14: Buscar contexto Engram ━━━
 [ENGRAM] engram context → 3 observaciones recientes
@@ -42,7 +42,7 @@ Soporte (deep-read pendiente):
 
 ### Skills detectadas (8 total)
 Core (leidas): frontend-web3, usdc-erc20-approval
-Soporte: shadcn-ui, tailwind-v4-shadcn, next-best-practices, clean-code, ponytail, vercel-composition-patterns
+Soporte: shadcn-ui, tailwind-v4-shadcn, next-best-practices, clean-code, vercel-composition-patterns
 
 ### Reglas obligatorias
 1. [usdc-erc20-approval] Exact approval — NEVER unlimited

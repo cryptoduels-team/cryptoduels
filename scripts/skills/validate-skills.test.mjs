@@ -44,8 +44,8 @@ const GROUPS = (groups, header = '# Indice de skills') =>
 
 /** The prose half of the pipeline rule, derived from the machine-readable half. */
 const PIPELINE_HEADER = () => {
-  const names = [...PIPELINE_SKILLS].filter((n) => !n.startsWith('ponytail'));
-  return `# Indice de skills\n# NO incluir aqui las skills de PIPELINE/PROCEDIMIENTO (${names.join(', ')} y la\n# familia ponytail).`;
+  const names = [...PIPELINE_SKILLS];
+  return `# Indice de skills\n# NO incluir aqui las skills de PIPELINE/PROCEDIMIENTO (${names.join(', ')}).`;
 };
 
 /** Builds a throwaway skill tree and returns its root. */
@@ -232,8 +232,8 @@ describe('validate-skills', () => {
   });
 
   test('reports drift between the header list and the machine-readable set', () => {
-    const names = [...PIPELINE_SKILLS].filter((n) => !n.startsWith('ponytail') && n !== 'ship');
-    const header = `# Indice de skills\n# NO incluir aqui las skills de PIPELINE/PROCEDIMIENTO (${names.join(', ')} y la\n# familia ponytail).`;
+    const names = [...PIPELINE_SKILLS].filter((n) => n !== 'ship');
+    const header = `# Indice de skills\n# NO incluir aqui las skills de PIPELINE/PROCEDIMIENTO (${names.join(', ')}).`;
     const root = base({
       '.pi/skills/update-skills/groups.yaml': GROUPS({ core: ['alpha', 'beta'] }, header),
       '.pi/skills/ship/SKILL.md': SKILL_MD('ship'),

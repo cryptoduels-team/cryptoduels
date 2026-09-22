@@ -4,8 +4,7 @@
 # grupo). Al crear una skill nueva, anadirla aqui al grupo que corresponda.
 # NO incluir aqui las skills de PIPELINE/PROCEDIMIENTO (enforce-skills, enterprise-review,
 # ship, update-skills, verify-skills, skill-sync, skill-creator, learn, sprint-journal,
-# output-skill, sync-project-docs, write-adr, evaluate-dependency, grill-with-docs y la
-# familia ponytail). No contienen conocimiento del stack: son formas de trabajar, y este
+# output-skill, sync-project-docs, write-adr, evaluate-dependency). No contienen conocimiento del stack: son formas de trabajar, y este
 # indice existe para actualizar conocimiento por lotes. Tampoco llevan rules.yaml, porque
 # no hacen afirmaciones sobre el codigo que verify-skills pueda comprobar.
 # Los nombres son DIRECTORIOS de .pi/skills/, no el campo name del frontmatter:

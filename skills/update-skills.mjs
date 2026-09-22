@@ -365,11 +365,7 @@ function readPipelineSkills() {
       .split(/,|\sy\sla\s/)
       .map((s) => s.trim())
       .filter((s) => /^[a-z0-9-]+$/.test(s));
-    const family = /familia ponytail/.test(raw)
-      ? ['ponytail', 'ponytail-audit', 'ponytail-debt', 'ponytail-help', 'ponytail-review']
-      : [];
-    const all = [...new Set([...named, ...family])];
-    return all.length ? all : PIPELINE_FALLBACK;
+    return named.length ? named : PIPELINE_FALLBACK;
   } catch {
     return PIPELINE_FALLBACK;
   }

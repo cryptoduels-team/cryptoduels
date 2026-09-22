@@ -98,7 +98,7 @@ export class ChessGameManager {
 
     // Step 1: Parse UCI move BEFORE touching the clock (e.g., "e2e4" → { from: "e2", to: "e4" })
     const parsed = this.parseUciMove(moveStr);
-    // ponytail: UCI moves are 4-5 chars; slice prevents log injection from malformed input.
+    // UCI moves are 4-5 chars; slice prevents log injection from malformed input.
     // Full moveStr is preserved in ReplayEntry.move (line 133) for debugging.
     if (!parsed) {
       throw new Error(`chess:invalid_move_format:${moveStr.slice(0, 20)}`);

@@ -5,9 +5,9 @@
  * operator write slots, Redis operations, or WS broadcasts.
  *
  * Uses p-limit (already installed) — NOT cockatiel.
- * Ponytail: p-limit is already installed, so use it.
  */
 import pLimit from 'p-limit';
+import { logger } from '../logger.js';
 
 // ── Bulkhead configuration per subsystem ───────────────────────────────
 
@@ -125,7 +125,7 @@ export function stopBulkhead(subsystem: Subsystem, timeoutMs: number = 10_000): 
     // Hard deadline: if after timeoutMs tasks are still running, resolve
     // anyway (they may be slow RPC calls, disk I/O, etc.) and warn.
     const deadline = setTimeout(() => {
-      console.warn(`bulkhead:drain_timeout`, {
+      logger.warn('bulkhead:drain_timeout', {
         subsystem,
         activeCount: limiter.activeCount,
         pendingCount: limiter.pendingCount,

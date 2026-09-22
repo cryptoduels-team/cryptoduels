@@ -18,7 +18,7 @@ primera vez.>
 que skills se cargaron y que reglas aportaron, que se consulto en Context7 (doc oficial
 de librerias), que busquedas web se hicieron (issues upstream, patrones en grep.app),
 que alternativas se consideraron y descartaron, y como se diseno e implemento la solucion.
-Si el grill gate (Paso 6.5) se ejecuto, mencionar que terminos de dominio se sharpened
+Si el Clarify gate (Paso 6.5) se ejecuto, mencionar que terminos de dominio se sharpened
 en CONTEXT.md y si se crearon ADRs. No es una lista — es un relato que el director pueda
 leer de principio a fin.>
 
