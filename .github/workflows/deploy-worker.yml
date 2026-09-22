@@ -33,7 +33,7 @@ jobs:
         run: railway --version
 
       - name: Deploy
-        run: railway up --project 624e4f1c-7038-4e5b-b556-b9cf90580315 --service worker --ci
+        run: railway up --project 624e4f1c-7038-4e5b-b556-b9cf90580315 --environment production --service worker --ci
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         timeout-minutes: 20
