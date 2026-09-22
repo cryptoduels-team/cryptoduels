@@ -230,3 +230,47 @@ rechazados** por el regex anterior (el RED).
 > `pnpm install --frozen-lockfile --config.package-import-method=copy` repara y
 > completa. La rama no trae `verifyDepsBeforeRun: false`, así que cada comando
 > `pnpm` dispara un verify-install.
+
+### Desenlace del gate nativo (commit `021af9f7`)
+
+El review del slice (`review-d1fb59a0f20f9378`, tier medium, lente
+`review-reliability`) emitió tres hallazgos: uno CRITICAL y dos aplicables.
+
+- **`R3-001` CRITICAL — no accionable (tercera instancia del defecto del lente).**
+  Su `claim` literal describe el **beneficio** del fix: *"Introduces a tolerant
+  CorrelationId validator that resolves a pre-existing blocking mismatch …
+  preventing valid inbound messages from being rejected and incorrectly
+  triggering RATE_LIMITED disconnects"*, y su propio campo `evidence` confirma
+  que el código es correcto. El gobernador lo clasificó `introduced` y exigió
+  corrección. No se puede corregir un enunciado que afirma que el código está
+  bien.
+- **`R3-002` WARNING — aplicado.** El encadenado aplicaba `.trim()` **después**
+  del `.refine()`, dejando ver al refinamiento el valor crudo; además trimmaba
+  dos veces. Ahora es `.trim().min(1).max(64).refine(shape)`.
+- **`R3-003` SUGGESTION — aplicado.** El schema público `CorrelationId` se
+  exportaba sin tests unitarios en su propio paquete: se añadió el bloque
+  `describe('CorrelationId')` en `packages/shared/src/schemas/ws-messages.test.ts`.
+
+**Ruta de corrección (orden importa, aprendido a costa de dos rechazos):** el
+plan de corrección es una **declaración previa**. Enviarlo con el candidato ya
+modificado devuelve `capture-binding-rejected` (*"does not carry one non-empty
+matching provider lineage and target token"*) porque el target congelado del
+binding ya no coincide con el candidato vivo. El orden correcto es: dejar el
+HEAD en el commit congelado (checkout detached, **no** `reset --hard`, que la
+política de seguridad del repo bloquea), declarar `correctionLines`, y recién
+entonces volver al commit corregido. `correctionLines` mide **líneas de diff de
+la corrección** (línea reemplazada = 1 borrado + 1 añadido), no el diff total
+del candidato: se declararon **50** (44 añadidas + 6 borradas) dentro de 1–105,
+y el proveedor confirmó `correction_candidate_tree` y `correction_paths`
+coincidentes con los archivos cambiados.
+
+**Veredicto: no existe.** Tras aceptar el plan, el proveedor exigió un slot
+`targeted_validation_required` y luego **rechazó dos veces su propio binding**
+(`provider_targeted_validator`, `capture-binding-rejected`: *"collectBinding is
+unknown, expired, or belongs to a different session route"*) aunque un STATUS
+fresco re-ofrecía el slot idéntico. Un validador que no puede inspeccionar los
+árboles inmutables no produce veredicto: no se envió nada más y **este commit no
+tiene receipt nativo** (quinta forma observada del defecto de sesión/relay).
+Atenuante citado por el propio proveedor en su `policy_content` congelado:
+*"Gates are informational and unmanaged; ordinary repository policy decides
+delivery."*
