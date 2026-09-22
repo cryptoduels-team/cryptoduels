@@ -176,6 +176,9 @@ describe('Task 2 — Bot integration', () => {
    * Parametrised test: bot as p1 and bot as p2. Verifies the full pipeline:
    * bot generates input → manager queues it → stepPongGame applies it → paddle
    * moves. Covers both slot assignments (REQ-T5 Round-2 fix).
+   *
+   * Round 4 Task 8 — convergence: asserts the paddle moves >40 units (not just
+   * one tick's 10-unit twitch) and then settles near the committed target.
    */
   function runBotPaddleMoveTest(botSlot: 1 | 2, startPaddle: 'p1Y' | 'p2Y') {
     vi.useFakeTimers();
@@ -220,8 +223,26 @@ describe('Task 2 — Bot integration', () => {
       }
       loop.stop();
 
+      const after50Y = game.state[startPaddle];
+      const movement = Math.abs(after50Y - startY);
       expect(loop.totalSteps).toBeGreaterThan(20);
-      expect(game.state[startPaddle]).not.toEqual(startY);
+
+      // Round 4 Task 8 — convergence: >40 units proves continuous emission
+      // (one-tick 10-unit twitch is impossible).
+      expect(movement).toBeGreaterThan(40);
+
+      // Second phase: continue and verify the paddle has settled (converged).
+      // After repeated 30 Hz emissions, interpolatePaddle should hold within
+      // its 1.0-unit anti-jitter tolerance, so additional steps barely move it.
+      for (let i = 0; i < 50; i++) {
+        clock.advanceMs(8);
+        vi.advanceTimersByTime(8);
+      }
+      const after100Y = game.state[startPaddle];
+      const settleDelta = Math.abs(after100Y - after50Y);
+      // Ball hasn't bounced in this window, so the committed target is stable
+      // and the paddle has converged (tolerance ≈ 1.0 from interpolatePaddle).
+      expect(settleDelta).toBeLessThan(3);
     } finally {
       vi.useRealTimers();
     }
