@@ -56,10 +56,7 @@ export interface AntiCheat {
    * does NOT mutate `game` — it only reads `lastProcessedSeq` and the
    * current paddle Y. The caller (manager) applies side effects.
    */
-  validateInput(
-    game: PongGameState,
-    input: PongInput,
-  ): ValidatorResult;
+  validateInput(game: PongGameState, input: PongInput): ValidatorResult;
 
   /** Drop the per-game state when a game ends — prevents Map growth over time. */
   forgetGame(duelId: bigint): void;
@@ -99,7 +96,6 @@ export function createAntiCheat(): AntiCheat {
   return {
     validateInput(game, input) {
       const slot = input.playerSlot;
-      const currentY = slot === 1 ? game.p1Y : game.p2Y;
       const lastSeq = slot === 1 ? game.lastProcessedSeq.p1 : game.lastProcessedSeq.p2;
       const now = Date.now();
       const playerCounters = get(game.duelId, slot);

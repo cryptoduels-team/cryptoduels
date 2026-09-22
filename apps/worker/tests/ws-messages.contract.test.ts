@@ -13,7 +13,9 @@
  * Rule: testing-patterns/pattern/contract-testing-zod
  */
 
+import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
 import {
+  CorrelationId,
   QueueHeartbeatSchema,
   QueuePositionUpdateSchema,
   AuthMessageSchema as SharedAuthSchema,
@@ -21,9 +23,7 @@ import {
   PingSchema as SharedPingSchema,
   QueueJoinSchema as SharedQueueJoinSchema,
   QueueLeaveSchema as SharedQueueLeaveSchema,
-  CorrelationId,
 } from '@cryptoduels/shared/src/schemas/ws-messages.js';
-import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
 import { describe, expect, it } from 'vitest';
 
 import {

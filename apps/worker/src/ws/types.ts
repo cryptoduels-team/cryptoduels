@@ -3,25 +3,25 @@
  * and shared handler dependencies for WS message handlers.
  */
 
+import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { Redis } from 'ioredis';
+import type { PublicClient } from 'viem';
 import type { WebSocket } from 'ws';
+import type { SiweVerifier } from '../auth/siwe.js';
+import type { ChessBot } from '../chess/bot.js';
+import type { ChessGameManager } from '../chess/game-manager.js';
 import type { FencingToken } from '../concurrency/fencing-token.js';
 import type { Config } from '../config.js';
 import type { DuelCreator } from '../duels/creator.js';
 import type { DuelStateManager } from '../duels/state.js';
-import type { ChessBot } from '../chess/bot.js';
-import type { ChessGameManager } from '../chess/game-manager.js';
 import type { PongGameManager } from '../games/pong/game-manager.js';
 import type { TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import type { PlayerMutex } from '../infra/player-mutex.js';
-import type { SiweVerifier } from '../auth/siwe.js';
-import type { ResumeTokenStore } from './resume-tokens.js';
-import type { SessionManager } from './sessions.js';
-import type { PublicClient } from 'viem';
-import type { Redis } from 'ioredis';
 import type { DeliveryManager } from './delivery-manager.js';
 import type { MessageSerializer } from './message-serializer.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { ResumeTokenStore } from './resume-tokens.js';
+import type { SessionManager } from './sessions.js';
 
 export interface AuthenticatedWebSocket extends WebSocket {
   /** Player address (lowercase, set after SIWE auth) */

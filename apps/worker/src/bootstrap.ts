@@ -28,7 +28,6 @@ import { EventProcessor } from './events/processor.js';
 import { createPongBootstrap, shutdownPongBootstrap } from './games/pong/bootstrap.js';
 import { bootstrapHealthServer } from './health/bootstrap-health.js';
 import { stopAllBulkheads } from './infra/bulkhead.js';
-import { createResumeTokenStore } from './ws/resume-tokens.js';
 import { RedisCheckpointStore } from './infra/checkpoint-store.js';
 import { TypedEventBus } from './infra/event-bus.js';
 import type { ICheckpointStore, IMatchmakingQueue } from './infra/interfaces.js';
@@ -50,6 +49,7 @@ import { VolumeCap } from './operator/volume-cap.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
 import { Heartbeat } from './ws/heartbeat.js';
+import { createResumeTokenStore } from './ws/resume-tokens.js';
 import { startDlqMonitor } from './ws/saga/dlq.js';
 import { WsServer } from './ws/server.js';
 import { SessionManager } from './ws/sessions.js';
@@ -232,9 +232,15 @@ export async function main(): Promise<void> {
       if (!ws.authenticated) return;
       try {
         const session = ws.address ? sessions.get(ws.address) : undefined;
-        if (!session) { ws.close(4001, 'Session expired'); return; }
+        if (!session) {
+          ws.close(4001, 'Session expired');
+          return;
+        }
         ws.lastAuthValidation = Date.now();
-        if (ws.lastAuthValidation > 0 && Date.now() - ws.lastAuthValidation > reauthIntervalMs * 2) {
+        if (
+          ws.lastAuthValidation > 0 &&
+          Date.now() - ws.lastAuthValidation > reauthIntervalMs * 2
+        ) {
           ws.close(4001, 'Session expired');
         }
       } catch (err) {
@@ -248,10 +254,24 @@ export async function main(): Promise<void> {
   };
 
   const wsServer = new WsServer(healthServer.httpServer, {
-    config, sessions, siweVerifier, matchmaking, duelCreator, duelState, nonceManager,
-    publicClient: clients.publicClient, bus, deliveryManager, playerMutex,
-    chessManager, chessBot, pongManager: pong.manager,
-    pauseController, fencingToken, onAuthenticated, resumeTokenStore,
+    config,
+    sessions,
+    siweVerifier,
+    matchmaking,
+    duelCreator,
+    duelState,
+    nonceManager,
+    publicClient: clients.publicClient,
+    bus,
+    deliveryManager,
+    playerMutex,
+    chessManager,
+    chessBot,
+    pongManager: pong.manager,
+    pauseController,
+    fencingToken,
+    onAuthenticated,
+    resumeTokenStore,
   });
 
   // ── Start background services ─────────────────────────────────────

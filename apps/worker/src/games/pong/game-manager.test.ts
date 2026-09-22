@@ -194,8 +194,8 @@ describe('Task 2 — Bot integration', () => {
         seed: 100,
         p1Address: PLAYER_A,
         p2Address: PLAYER_B,
-        p1Ws: botSlot === 1 ? null : { send: vi.fn() } as any,
-        p2Ws: botSlot === 2 ? null : { send: vi.fn() } as any,
+        p1Ws: botSlot === 1 ? null : ({ send: vi.fn() } as any),
+        p2Ws: botSlot === 2 ? null : ({ send: vi.fn() } as any),
         startedAtNs: 0n,
         isBot: true,
       });
@@ -263,7 +263,7 @@ describe('Task 2 — Bot integration', () => {
       const bot = new PongBot({ difficulty: 'hard' });
       manager.setBot(bot);
 
-      const game = manager.createGame({
+      manager.createGame({
         duelId: 999n,
         seed: 100,
         p1Address: PLAYER_A,

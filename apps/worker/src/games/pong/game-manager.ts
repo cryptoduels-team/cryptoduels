@@ -34,12 +34,12 @@ import type { PongInput } from '@cryptoduels/shared/src/games/pong/types.js';
 import { logger } from '../../logger.js';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
 import { type AntiCheat, createAntiCheat } from './anticheat.js';
+import type { PongBot } from './bot.js';
+import type { ForfeitTimer } from './disconnect.js';
 import { handleDisconnect, handleReconnect } from './disconnect.js';
 import { broadcastPongSnapshots } from './snapshots.js';
 import { stepPongGame } from './step.js';
 import type { PongEndReason, PongGame, PongGameState } from './types.js';
-import type { ForfeitTimer } from './disconnect.js';
-import type { PongBot } from './bot.js';
 
 export class QueueFullError extends Error {
   constructor() {
@@ -193,7 +193,7 @@ export class PongGameManager {
    * the input was accepted (server will broadcast its effect next snapshot),
    * `false` if dropped (validator is non-punitive; never closes the socket).
    */
-  handleInput(address: `0x${string}`, input: PongInput, ws: AuthenticatedWebSocket): boolean {
+  handleInput(address: `0x${string}`, input: PongInput, _ws: AuthenticatedWebSocket): boolean {
     const game = this.getGameByPlayer(address);
     if (game?.state.status !== 'active') return false;
 
@@ -273,8 +273,7 @@ export class PongGameManager {
    * Bots are server-authoritative — no anti-cheat validation needed.
    */
   private feedBotInput(game: PongGame, input: PongInput): void {
-    const queue =
-      input.playerSlot === 1 ? game.state.inputQueues.p1 : game.state.inputQueues.p2;
+    const queue = input.playerSlot === 1 ? game.state.inputQueues.p1 : game.state.inputQueues.p2;
     const currentY = input.playerSlot === 1 ? game.state.p1Y : game.state.p2Y;
     const delta = input.paddleY - currentY;
 
@@ -396,4 +395,3 @@ export class PongGameManager {
     this.rngByDuel.clear();
   }
 }
-

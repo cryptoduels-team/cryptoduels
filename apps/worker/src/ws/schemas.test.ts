@@ -2,8 +2,8 @@
  * Zod schema validation tests — ensuring all client message types are validated correctly.
  */
 
-import { describe, expect, it } from 'vitest';
 import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
+import { describe, expect, it } from 'vitest';
 import { ClientMessageSchema, QueueJoinSchema } from './schemas.js';
 
 describe('ClientMessageSchema', () => {
@@ -81,12 +81,20 @@ describe('ClientMessageSchema', () => {
     });
 
     it('accepts valid UUID with hyphens', () => {
-      const msg = { type: 'queue:join', correlationId: '550e8400-e29b-41d4-a716-446655440000', payload: { tier: 1 } };
+      const msg = {
+        type: 'queue:join',
+        correlationId: '550e8400-e29b-41d4-a716-446655440000',
+        payload: { tier: 1 },
+      };
       expect(QueueJoinSchema.safeParse(msg).success).toBe(true);
     });
 
     it('accepts valid UUID without hyphens (32 hex)', () => {
-      const msg = { type: 'queue:join', correlationId: '550e8400e29b41d4a716446655440000', payload: { tier: 1 } };
+      const msg = {
+        type: 'queue:join',
+        correlationId: '550e8400e29b41d4a716446655440000',
+        payload: { tier: 1 },
+      };
       expect(QueueJoinSchema.safeParse(msg).success).toBe(true);
     });
 

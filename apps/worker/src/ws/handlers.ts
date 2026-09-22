@@ -9,6 +9,8 @@ import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { WebSocket } from 'ws';
 import { logger } from '../logger.js';
+// Session re-validation threshold used by _handleMessageBody.
+import { AUTH_SESSION_LIFETIME_MS, handleAuthMessage } from './auth-handlers.js';
 import { CLOSE_CODES } from './close-codes.js';
 import { handleChessDrawAccept, handleChessDrawOffer } from './commands/chess-draw.js';
 import { handleChessMove } from './commands/chess-move.js';
@@ -24,10 +26,7 @@ import { ClientMessageSchema } from './schemas.js';
 import type { AuthenticatedWebSocket, HandlerDeps } from './types.js';
 import { formatZodErrorTree } from './zod-errors.js';
 
-// Re-export auth handlers for consumers that need them.
-// Session re-validation threshold used by _handleMessageBody.
-import { AUTH_SESSION_LIFETIME_MS, handleAuthMessage } from './auth-handlers.js';
-export { AUTH_SESSION_LIFETIME_MS, handleAuthMessage } from './auth-handlers.js';
+export { AUTH_SESSION_LIFETIME_MS, handleAuthMessage };
 
 /** Timeout in milliseconds for client requests with a correlationId. */
 export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
