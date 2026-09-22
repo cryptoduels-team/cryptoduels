@@ -40,6 +40,13 @@ player who was scored on).
 **Fix**: derive initial direction from the duel rng (random left/right).
 Update game-manager tests asserting serve behavior.
 
+## Status
+
+All three tasks implemented (2026-09-22, branch `fix/pong-production-playtest`):
+- Task 1: commit `5bcb70ee` (web FoundState game-type aware row, tests FS.5–FS.7 + LM.14)
+- Tasks 2+3: commit `64a5323f` (bot wiring bootstrap/loop/game-manager + random initial serve, tests PGM.6/PGM.7)
+- Evidence: worker 2454 tests passed, web 2363 passed, tsc clean both packages.
+
 ## Verification
 
 - `pnpm --filter worker test` (vitest, pool:forks)
