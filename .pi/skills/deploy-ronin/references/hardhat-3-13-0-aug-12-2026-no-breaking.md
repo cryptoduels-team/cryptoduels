@@ -55,6 +55,35 @@ Los templates de `hardhat init` ahora usan Solidity 0.8.34 + forge-std 1.16.2. C
 
 Optimizaciones internas en EDR aceleran la compilación de tests. Relevante para CI — builds más rápidos sin cambios de configuración.
 
+## Hardhat 3.17.0 (Sep 17, 2026)
+
+### `gasEstimationMode` default: `noInternalOutOfGas`
+
+`eth_estimateGas` ahora usa por defecto el modo `noInternalOutOfGas` ([PR #8501](https://github.com/NomicFoundation/hardhat/pull/8501)). Esto previene resultados de gas engañosos cuando llamadas internas se quedan sin gas — antes, `eth_estimateGas` podia devolver un valor bajo ignorando `require` dentro de llamadas anidadas.
+
+**Impacto para CryptoDuels**:
+- `eth_estimateGas` ahora **falla correctamente** cuando hay revert en llamadas internas
+- Si usas `estimateGas` en scripts de deploy (por ejemplo para pre-calcular gas), el behavior es ahora más estricto — se espera que los scripts manejen el revert en vez de asumir un gas value bajo
+- **No requiere cambio de configuración** — el nuevo modo es default
+
+### Improved Ethers test perf (Hardhat 3.17.0)
+
+Mejora de performance en suites de tests que usan `ethers` — EDR ahora usa Keccak-256 nativo en vez de la version pure-JS de Ethers ([PR #8580](https://github.com/NomicFoundation/hardhat/pull/8580)). Relevante para CI — builds de tests mas rapidos sin cambios de config.
+
+### Cryptography deps updated to latest major (Hardhat 3.17.0)
+
+Actualizacion de deps criptograficas a majors latest: `@noble/hashes` y `@noble/ciphers` a v2, `ethereum-cryptography` a v3, `micro-eth-signer` a v0.19 ([PR #8210](https://github.com/NomicFoundation/hardhat/pull/8210)). No afecta deploys existentes — solo internal crypto.
+
+### Other fixes (Hardhat 3.17.0)
+
+- Config vars ya no se imprimen en error messages ([PR #8596](https://github.com/NomicFoundation/hardhat/pull/8596)) — mejora security al evitar leak de env vars en stack traces
+- Error de HD key derivation ahora solo muestra la derivation path ([PR #8596](https://github.com/NomicFoundation/hardhat/pull/8596)) — UX improvement para debug de derivacion
+- EDR v0.20.0 upgrade ([PR #8594](https://github.com/NomicFoundation/hardhat/pull/8594))
+
+Ver [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0).
+
+---
+
 ## Hardhat 3.16.0 (Sep 7, 2026)
 
 ### Plugin opt-in `hardhat-slang-solx`

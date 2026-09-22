@@ -5,7 +5,7 @@ description: >-
   risks, and structural weight. Use when cloning a new repo, onboarding, or evaluating
   third-party libraries.
 trigger: "analyze repo, new repo, repo walkthrough, onboard, what does this repo do, architecture analysis, evaluate library"
-verified: 2026-08-26
+verified: 2026-09-22
 scope: root
 auto_invoke:
   - "Use when cloning a new repo, onboarding, or evaluating third-party libraries"
@@ -167,7 +167,7 @@ Adjust depth to repository size instead of pretending every repo deserves the sa
 - **Small repos:** read the main files directly and go deeper on the true control path.
 - **Medium repos:** inspect the full surface, then choose the 3-5 modules that define execution and architecture.
 - **Large repos or monorepos:** explicitly say you are sampling. Start from manifests, workspace config, root docs, CI, and top-level app/package directories before diving into internals. If a code knowledge graph or semantic search index exists, query it for community structure, bridge nodes, and hub nodes before doing file-by-file reading — this compresses hours of manual exploration into seconds.
-- **TypeScript 7.0 build speedup** (2026-08): TypeScript 7.0 native Go port gives 8-12x build speedup. When analyzing large repos with heavy TS compilation, note that `--checkers` and `--builders` flags allow parallelization tuning. For CI runners with limited resources, `--singleThreaded` flag may be needed. [Source: TS 7.0 release notes](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/)
+- **TypeScript 7.0 build speedup** (latest, documented but NOT adopted): TypeScript 7.0 native Go port gives 8-12x build speedup. Note: `--checkers`/`--builders` flags allow parallelization tuning; `--singleThreaded` for resource-limited CI. [Source: TS 7.0 release notes](https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/) — NOT adopted in CryptoDuels (repo on TS ~6.0.3; `@wagmi/cli` blocks migration).
 - If the repo is too large for full coverage, prefer breadth-first orientation plus one or two representative deep reads.
 
 ## Monorepo Strategy
@@ -199,7 +199,7 @@ When unsure, prefer a report structure like:
 - `Architectural Center of Gravity`
 - `Quality Signals and Risks`
 
-Use `references/monorepo-checklist.md` when the repo clearly has multiple packages, apps, or ownership boundaries.
+Use the Monorepo Strategy section in this file when the repo clearly has multiple packages, apps, or ownership boundaries.
 
 ## Stack-Aware Hints
 
@@ -217,7 +217,7 @@ These are hints, not a rigid language-specific playbook. Use them to improve rea
 
 ## Output Format
 
-Use the report template in `references/report-template.md` as the structure guide. Use `references/checklist.md` when you need a compact execution checklist before writing. Use `references/monorepo-checklist.md` when the repository is a clear monorepo.
+Use the report template in `references/report-template.md` as the structure guide. Use `references/checklist.md` when you need a compact execution checklist before writing. Use the Monorepo Strategy section in this file (not a separate checklist) when the repository is a clear monorepo.
 
 Your output must:
 

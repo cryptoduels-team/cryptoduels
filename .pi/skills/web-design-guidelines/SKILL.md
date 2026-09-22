@@ -13,10 +13,10 @@ metadata:
   author: vercel
   customized_by: cryptoduels-team
   argument-hint: <file-or-pattern>
-last_refresh: 2026-09-08
+last_refresh: 2026-09-22
 ---
 
-> Verificado: 2026-09-01 — WCAG 2.2 AA sigue siendo el standard legal aplicable (Recommendation Oct 2023, certificado ISO/IEC 40500:2025); 3.3.8 Accessible Authentication satisfecho por SIWE (fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). WCAG 3.0 WD 2026 — watch-only. ARIA 1.3 ED 20-08-2026 — cambios editoriales sin breaking changes (fuente: https://w3c.github.io/aria/). Tailwind 4.2.4 pinned exacto en package.json; start-/end-* deprecated → `inset-s-*`/`inset-e-*`. Next.js: proyecto resuelve next@16.3.3 (lockfile, spec ^16.3.2); 16.3.4 (31-08-2026) re-habilita AVIF (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4); `next lint` ELIMINADO, `middleware`→`proxy.ts`, `data-scroll-behavior` attribute, `size`/`First Load JS` metrics removidos. Vercel WIG: refresh 18-08-2026 anade guidelines de autoplay, media accesible, video sobre GIF animado y alternativas de gestos; el instalador curl fue removido — nuevo: `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines` (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0). shadcn v4: upstream default Base UI; CryptoDuels permanece en Radix (radix-ui ^1.6.7, apps/web/package.json).
+> Verificado: 2026-09-01 — WCAG 2.2 AA sigue siendo el standard legal aplicable (Recommendation Oct 2023, certificado ISO/IEC 40500:2025); 3.3.8 Accessible Authentication satisfecho por SIWE (fuente: https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/#338). WCAG 3.0 WD 2026 — watch-only. ARIA 1.3 ED 20-08-2026 — cambios editoriales sin breaking changes (fuente: https://w3c.github.io/aria/). Tailwind 4.3.3 — CSS nesting, `@container-size`, `scrollbar-*`/`zoom-*`/`tab-*` utilities, achromatic OKLCH fix. Logical props: `start-*`/`end-*` deprecated → `inset-s-*`/`inset-e-*`. Next.js: proyecto resuelve next@16.3.3 (lockfile, spec ^16.3.2); 16.3.4 (31-08-2026) re-habilita AVIF (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4); `next lint` ELIMINADO, `middleware`→`proxy.ts`, `data-scroll-behavior` attribute, `size`/`First Load JS` metrics removidos. Vercel WIG: refresh 18-08-2026 anade guidelines de autoplay, media accesible, video sobre GIF animado y alternativas de gestos; el instalador curl fue removido — nuevo: `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines` (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0). shadcn v4: upstream default Base UI; CryptoDuels permanece en Radix (radix-ui ^1.6.7, apps/web/package.json).
 
 ## Context Economy
 
@@ -42,7 +42,7 @@ Review files for compliance con Web Interface Guidelines (Vercel WIG + WCAG 2.2 
 | **Vercel WIG** | Living spec, agent skill (Jan 2026; refresh Accessibility & Media 18-08-2026) | Activo | Aplicar todas las reglas. El refresh anade autoplay/media/gestos y remueve el instalador curl → usar `npx skills add https://github.com/vercel-labs/agent-skills --skill web-design-guidelines`. (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0) |
 | **Apple HIG / Liquid Glass** | iOS 26 (WWDC 2025) | WWDC 2026 anadira intensity slider + dev customization | Inspiracion para web, no estandar |
 | **Material 3 Expressive** | May 2025 (Android 16, QPR1 Sep 2025) | Mostly rolled out Dec 2025 | Conceptos aplicables (motion physics, shape morphing) |
-| **Tailwind CSS** | 4.2.4 (exacto en package.json) | Stable | Behavioral changes: `m-0` generaba `calc(var(--spacing) * 0)`. Deprecated: start-/end- → usar `inset-s-*` / `inset-e-*`. Utilities 4.3+ documentadas para migration planning. (fuente: https://github.com/tailwindlabs/tailwindcss) |
+| **Tailwind CSS** | 4.3.3 (migration planning) | Stable | CSS nesting, `@container-size`, `scrollbar-*`/`zoom-*`/`tab-*` utilities, achromatic OKLCH fix. Deprecated: start-/end- → `inset-s-*` / `inset-e-*`. Utilities 4.3+ documentadas para migration planning. (fuente: https://github.com/tailwindlabs/tailwindcss) |
 | **Next.js** | 16.x (App Router, PPR) — proyecto resuelve 16.3.3 (lockfile, spec `^16.3.2`); ultimo stable 16.3.4 (31-08-2026) | Stable — breaking changes desde v15 | Ver seccion "Next.js 16 — cambios relevantes" abajo. 16.3.4 re-habilita AVIF en Image Optimization. (fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4) |
 | **shadcn/ui** | v4 — upstream default Base UI; CryptoDuels permanece en Radix (`radix-ui ^1.6.7`) | Stable | Ver seccion "shadcn v4 — upstream default Base UI (CryptoDuels: Radix)" abajo. |
 
@@ -75,6 +75,20 @@ Next.js 16 ya NO override `scroll-behavior: smooth` global durante SPA navigatio
 ```
 
 (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16#scroll-behavior-override)
+
+### GSAP 3.15.0 — `easeReverse` reemplaza `yoyoEase` (2026-09)
+
+GSAP 3.15.0 anadió `easeReverse()` como la forma estandarizada de invertir una ease. `yoyoEase` (deprecated desde 3.0, eliminado en 3.15) no debe usarse. Para animaciones que van ida y vuelta, usar `ease: "easeReverse"` en vez de `yoyo: true, yoyoEase: true`.
+
+```tsx
+// ANTES (deprecated — yoyoEase eliminado en 3.15)
+gsap.to(el, { x: 100, yoyo: true, yoyoEase: true });
+
+// DESPUÉS (correcto en 3.15+)
+gsap.to(el, { x: 100, ease: "easeReverse" });
+```
+
+**Impacto en CryptoDuels**: Si algún game animation (coin flip, dice roll) usa `yoyoEase`, migrar a `easeReverse`. Cross-ref: `gsap-core`, `framer-motion-game-animations`.
 
 ### size y First Load JS metrics removidos de next build output
 
@@ -127,6 +141,7 @@ shadcn/ui v4.21.0 anadio un paquete `cn` oficial para Tailwind v4 que reemplaza 
 - Evitar transiciones >500ms (se sienten lentas) y <100ms (imperceptibles).
 - **`transition: all` PROHIBIDO** — siempre especificar propiedades (`transition: opacity 150ms ease, transform 200ms ease`). `all` afecta propiedades inesperadas y rompe el presupuesto de animación. Cross-ref: `taste-skill`.
 - **Animation preference order**: CSS > Web Animations API > JS libs (`motion/react` v13.2.0+, GSAP). GPU-accelerated only (`transform`, `opacity`). Cross-ref: `apple-experience` para `motion/react` rebrand.
+- **Framer Motion 13.x — `skipAnimations` en `MotionConfig`**: Para `prefers-reduced-motion`, envolver la app con `<MotionConfig transition={{ duration: 0 }} skipAnimations={true}>` o usar `prefers-reduced-motion: reduce` dentro del component. Esto deshabilita toda animacion sin necesidad de verificar media query manualmente. Cross-ref: `framer-motion-game-animations`.
 - Animaciones cancelables por user input (interruptible).
 
 ### 4. Respetar prefers-reduced-motion
@@ -419,9 +434,11 @@ Patrones que el AI genera por defecto y que NUNCA deben llegar a PR. Cross-ref: 
 | Lucide icons | `import { X } from 'lucide-react'` | `import { X } from '@phosphor-icons/react'` |
 | `aria-haspopup="false"` | Atributo con valor `false` — ARIA 1.3 UAs ignoran | Eliminar o reemplazar con `aria-expanded` |
 | `nameFrom` invalido | `nameFrom="foo"` o valor no en {author,contents,children,none} | Usar solo valores normativos de ARIA 1.3 |
-| `start-*` / `end-*` | `start-0`, `end-4` (deprecated Tailwind v4.2.0) | `inset-s-0`, `inset-e-4` (shorthand Tailwind v4.3) |
+| `start-*` / `end-*` | `start-0`, `end-4` (deprecated Tailwind v4.2.0) | `inset-s-0`, `inset-e-4` (shorthand Tailwind v4.3, logical inset) |
 | `data-scroll-behavior` missing | `smooth` scroll global sin `data-scroll-behavior="smooth"` → Next.js 16 ya no override (scroll instant en navigation perdido) | Agregar `data-scroll-behavior="smooth"` al `<html>` si se desea scroll instant SPA. (fuente: https://nextjs.org/docs/app/guides/upgrading/version-16#scroll-behavior-override) |
 | GIF animado decorativo | `<img src=".../*.gif">` para demos/loops (grande, sin control motion) | `<video autoplay muted loop playsinline>` + still fallback + `prefers-reduced-motion`. (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0) |
+| Phosphor sin `Icon` suffix | `import { X } from '@phosphor-icons/react'` (deprecated v2.1.8+) | `import { XIcon } from '@phosphor-icons/react'` | (Phosphor v2.1.8+ barrel deprecation) |
+| GSAP `yoyoEase` | `yoyo: true, yoyoEase: true` (deprecated 3.0, eliminado 3.15) | `ease: "easeReverse"` (3.15+) | (GSAP 3.15.0) |
 
 ## Tailwind 4.3.x — nuevas utilities y behavioral changes (migration planning)
 
@@ -429,6 +446,7 @@ Note: El proyecto tiene Tailwind pinned en **4.2.4** (exacto, package.json). Est
 
 | Utility | Que hace | Cuando verificar | Source |
 |---------|----------|------------------|--------|
+| **CSS nesting** | `&:hover { }` inline sin PostCSS plugin (v4.3) | Reglas hover/active/focus anidadas; no requiere `@layer` extra. v4.3.0. | [Announcement](https://tailwindcss.com/blog/css-nesting) |
 | `scroll-fade` / `shimmer` | scroll fading + shimmer utilities (v4.12) | Lists de duelos con scroll infinito, skeletons. v4.12.0. | [PR #11022](https://github.com/shadcn-ui/ui/pull/11022) via [PR #19790](https://github.com/tailwindlabs/tailwindcss/pull/19790) |
 | `@container-size` | `@container-size width` activa container queries inline | Componentes responsive que usen container queries en vez de media queries | [PR #18901](https://github.com/tailwindlabs/tailwindcss/pull/18901) |
 | `scroll-*` | `scroll-m-*`, `scroll-p-*`, `scroll-smooth`, `scroll-px-*` | Scroll containers con padding/margin interno; verificar `scroll-smooth` en animaciones de scroll | [PR #20018](https://github.com/tailwindlabs/tailwindcss/pull/20018) |
@@ -440,42 +458,43 @@ Note: El proyecto tiene Tailwind pinned en **4.2.4** (exacto, package.json). Est
 | `font-features-*` | `font-feature-settings` utilities | Activar/desactivar ligaturas, swashes. v4.2.0. | [PR #19623](https://github.com/tailwindlabs/tailwindcss/pull/19623) |
 | `mbs-*` / `mbe-*` / `pbs-*` / `pbe-*` | margin/padding-block-start/end, border-block-start/end | Sizing based on block direction (RTL-aware). v4.2.0. | [PR #19601](https://github.com/tailwindlabs/tailwindcss/pull/19601) |
 
+### CSS nesting (v4.3.0 — NEW, ya disponible)
+
+Tailwind 4.3 anade soporte nativo para CSS nesting sin PostCSS plugin. Esto permite escribir reglas anidadas directamente en archivos CSS:
+
+```css
+/* ANTES (PostCSS nesting plugin requerido) */
+.btn {
+  @apply bg-blue-500 text-white;
+  &:hover { @apply bg-blue-600; }
+  &:focus { @apply ring-2 ring-blue-300; }
+}
+
+/* DESPUÉS (v4.3+ — nativo) */
+.btn {
+  @apply bg-blue-500 text-white;
+  &:hover { @apply bg-blue-600; }
+  &:focus { @apply ring-2 ring-blue-300; }
+}
+```
+
+**Impacto en CryptoDuels**: No requiere cambios de configuracion — si ya se anidan reglas en CSS, funcionaran sin plugin adicional. No romperia el estilo en builds existentes. (fuente: https://tailwindcss.com/blog/css-nesting)
+
 ### Behavioral changes (Tailwind v4.3.x)
 
 | Cambio | Antes (v4.2.4) | Ahora (v4.3.x) | Impacto |
 |--------|----------------|----------------|---------|
 | `m-0`, `p-0`, etc. | `calc(var(--spacing) * 0)` | `0` (optimized) | `calc()` eliminado en spacing de cero. No rompe pero simplifica CSS output. |
-| Achromatic en oklch | Podía producir hue shifts | No-shift in polar color spaces | Colores grises se mantienen neutros. Mejora consistencia visual. |
-| CJK fonts en Windows | `system-ui` y `ui-sans-serif` | Explicit platform fonts por `lang` | Asegura render correcto de CJK text en Windows con `lang="zh"` etc. |
-| Spacing utilities v4.3.1 | `m-1` → `calc(var(--spacing) * 1)` | `var(--spacing)` (más limpio) | Simplification del CSS output. No afecta functionality. |
+| Achromatic en oklch | Podía producir hue shifts | No-shift in polar color spaces | Colores grises se mantienen neutros. Mejora consistencia visual. | (v4.3.3)
 
-### Deprecated: `start-*` / `end-*` (v4.2.0, migracion CORREGIDA)
+### Phosphor Icons v2.1.8+ — deprecations
 
-Las utilities `start-*` y `end-*` (flex/grid positioning) estan **DEPRECATED** en Tailwind 4.2.0. La migracion correctas usa shorthand `inset-s-*` / `inset-e-*` (NO `inset-inline-*` como se documentaba antes). (fuente: Tailwind v4.2.0 deprecation, v4.3.0 canonicalization migration)
+Suffix `Icon` obligatorio. Ver `references/phosphor-icons-deprecations.md`.
 
-| Deprecated | Reemplazo correcto |
-|------------|-------------------|
-| `start-0` | `inset-s-0` |
-| `end-4` | `inset-e-4` |
-| `start-auto` | `inset-s-auto` |
-| `end-auto` | `inset-e-auto` |
-| `start-full` | `inset-s-full` |
-| `end-full` | `inset-e-full` |
+### Pre-Commit Checklist
 
-Cross-ref: `tailwind-v4-shadcn` para setup de Tailwind v4 con `@theme` inline.
-
-### Pre-Commit Checklist — Tailwind 4.3.x (migration planning)
-
-Note: Proyecto tiene Tailwind 4.2.4. Estos checks aplican cuando se actualice a 4.3+.
-
-- [ ] No se usan `start-*` / `end-*` — usar `inset-s-*` / `inset-e-*` (deprecated en v4.2.0)
-- [ ] `@container-size` solo donde se necesiten container queries (no reemplaza media queries para layout general)
-- [ ] `scroll-smooth` no se aplica a scroll containers que usan animaciones GSAP/Framer (conflicto de smooth scroll nativo)
-- [ ] `zoom-*` no se usa para efectos de hover interactivo — preferir `scale()` con Framer Motion o CSS `transform`
-- [ ] `tab-*` utilities no reemplazan la semantica ARIA de tab panels (`role="tablist"`, `role="tab"`, `aria-selected`)
-- [ ] `@variant` stacked no rompe reglas existentes de cascada (auditar si se usa en components complejos)
-- [ ] `m-0` usa `0` (canonico) — NO `calc(var(--spacing) * 0)`
+Ver `references/pre-commit-review-checklist.md`.
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/pre-commit-review-checklist.md`](references/pre-commit-review-checklist.md): Pre-Commit Review Checklist, Guidelines Source (set completo, fresh), How It Works, Usage, CryptoDuels Convention Checklist, Contexto CryptoDuels — areas criticas de review, Cross-References.
+`references/component-architecture.md`, `references/design-tokens.md`, `references/theming-architecture.md`.

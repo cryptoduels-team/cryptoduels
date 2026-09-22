@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Landing Page Patterns
 
-Conversion-focused landing page patterns for Web3 gaming. Cubre estructura, copy, jerarquia visual y CTA. Codigo en Next.js 16.3, React 19, Tailwind v4, shadcn/ui. GSAP 3.15 para scrolltelling. Framer Motion fue renombrado a `motion` (package `motion`, import `motion/react`) — solo se usa in-app, NUNCA en la landing.
+Conversion-focused landing page patterns for Web3 gaming. Cubre estructura, copy, jerarquia visual y CTA. Codigo en Next.js 16.3, React 19.3, Tailwind v4, shadcn/ui. GSAP 3.15 para scrolltelling. Framer Motion fue renombrado a `motion` (package `motion`, import `motion/react`) — solo se usa in-app, NUNCA en la landing. TanStack Query 5.103.x para data fetching server-side (cross-ref `tanstack-query` en sections con datos dinamicos).
 
 ## Page Structure -- Above the Fold
 
@@ -375,6 +375,19 @@ Para loops no-esenciales de pocos segundos (micro-demo de moneda en el hero), Sa
 ## Next.js Metadata — Streaming y Server Components
 
 Next.js 16.3 usa Server Components para metadata por defecto: `generateMetadata` y `generateViewport()` se ejecutan en paralelo con el rendering, **no bloquean** el HTML inicial (desde 15.2). Esto es critico para la landing page.
+
+**Deprecations (stable, no action needed):**
+- `experimental.edgeRuntime` eliminado → Edge runtime deprecated, `proxy.ts` usa `nodejs`.
+- `experimental.dynamicIO` y `experimental.ppr` eliminados → migrar a `cacheComponents: true`.
+- `experimental.useCache` deprecated → migra a `cacheComponents: true`.
+- `prefetchInlining` activado por defecto, `unstable_io` stabilizado.
+- `cacheComponents: true` and `partialPrefetching: true` declaradas como futuros defaults.
+
+**Turbopack:** Cache habilitado por defecto en `next dev` desde 16.3.x. La landing se beneficia de cold-start mas rapido.
+
+**React Compiler:** Estable (`reactCompiler: true`). NO `useMemo`/`useCallback` manuales — React Compiler memoiza por vos.
+
+**Best practice — `queryClient.query()`:** Para reads solo de TanStack Query desde Server Components, usar `queryClient.query()` en vez de `queryClient.fetchQuery()` — es la API oficial actualizada (5.103.x). Retorna `data` directamente, no `{ data }`.
 
 ### generateMetadata (streaming, no blocking)
 

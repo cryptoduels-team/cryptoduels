@@ -50,7 +50,7 @@ metadata:
 
 # Contract Security — CryptoDuels
 
-> **Verificado**: 2026-09-08 — Refresh Q3 2026.7 (OWASP SC Top 10:2026 confirmado via [scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/); OZ v5.7.0 stable released 29-Jul-2026: EIP712 ShortString ≤31 bytes (PR #6631), Create3 library (PR #6402), RateLimiter library (PR #6490), SimulateCall (PR #6290), ERC4337 Paymaster base (PR #6576), `.at()` deprecated → `.pos()` (PR #6494), `StorageLayoutUpgradeable` → `ProxyStorageSlot` (PR #6348), `Memory.asBytes32`/`Memory.asPointer` removed, `Memory.setFreeMemoryPointer` → `unsafeSetFreeMemoryPointer`, Governor events renamed (PR #6582), AccessManager `setAuthority` `canCall` fix (PR #6388), ERC721/ERC1155 operator(0x0) restriction (PR #6171), Defender sunset confirmed; Slither 0.11.6 latest con `reentrancy-balance` (PR #2919), `msg-value-in-nonpayable` (PR #2923); Medusa 1.5.1 con `assert*` cheatcodes (PR #806); Foundry v1.8.1: `cast events` (PR #16238), storage hooks (PR #16286), v1.8.1 patch (PR #16427); Echidna 2.3.3: `excludeViewPure`, `vm.expectRevert` family, RPC retries con exponential backoff (critico para Ronin), auto-reproducers Foundry, `assertApproxEqAbs`/`assertApproxEqRel`, dynamic args symbolic; Aderyn v0.6.8 latest).
+> **Verificado**: 2026-09-23 — Refresh Q3 2026.7 (OWASP SC Top 10:2026 confirmado via [scs.owasp.org/sctop10](https://scs.owasp.org/sctop10/); OZ v5.7.0 stable released 29-Jul-2026: EIP712 ShortString ≤31 bytes (PR #6631), Create3 library (PR #6402), RateLimiter library (PR #6490), SimulateCall (PR #6290), ERC4337 Paymaster base (PR #6576), `.at()` deprecated → `.pos()` (PR #6494), `StorageLayoutUpgradeable` → `ProxyStorageSlot` (PR #6348), `Memory.asBytes32`/`Memory.asPointer` removed, `Memory.setFreeMemoryPointer` → `unsafeSetFreeMemoryPointer`, Governor events renamed (PR #6582), AccessManager `setAuthority` `canCall` fix (PR #6388), ERC721/ERC1155 operator(0x0) restriction (PR #6171), Defender sunset confirmed; Slither 0.11.6 latest con `reentrancy-balance` (PR #2919), `msg-value-in-nonpayable` (PR #2923); Medusa 1.5.1 con `assert*` cheatcodes (PR #806); Foundry v1.8.1: `cast events` (PR #16238), storage hooks (PR #16286), v1.8.1 patch (PR #16427); Echidna 2.3.3: `excludeViewPure`, `vm.expectRevert` family, RPC retries con exponential backoff (critico para Ronin), auto-reproducers Foundry, `assertApproxEqAbs`/`assertApproxEqRel`, dynamic args symbolic; Aderyn v0.6.8 latest). TODO: verificar que no haya nuevas versiones de Slither/Echidna/Foundry post-año 2026 — ver [Slither releases](https://github.com/crytic/slither/releases), [Echidna releases](https://github.com/crytic/echidna/releases), [Foundry releases](https://github.com/foundry-rs/foundry/releases).
 > **Scope**: DeFi attack vectors, upgrade security, token security, threat model, audit tooling, and audit preparation.
 > **NO duplica**: CEI pattern, invariantes, inDuel guard, late VRF callback, fee calculation (ver `solidity-ronin`); VRF native pricing >=21 gwei (ver `deploy-ronin`); Ronin L2 hardfork 12-may-2026 (ver `deploy-ronin`); EIP-7702 cheatcodes Foundry (ver `foundry-fuzz-testing`); Slither/Aderyn/Echidna->Medusa/Halmos toolchain (ver skills hermanas).
 
@@ -161,14 +161,6 @@ uint8 decimals = IERC20(token).tryGetDecimals(); // returns uint8, safe even if 
 3. **Operator acotado**: OPERATOR_ROLE solo puede `createDuel`
 4. **VRF unico**: Solo el coordinator address (immutable) puede triggear `rawFulfillRandomSeed`
 5. **Fee caps**: `feeBps <= MAX_FEE_BPS` — hardcoded upper bound
-
-## OpenZeppelin v5.6.1 — Patch Release (Jul 21, 2026) [SUPERSeded by v5.7.0]
-
-> ⚠️ **Nota**: Esta seccion es supersedida por v5.7.0 stable (29-Jul-2026). Mantener solo como historico de vulnerabilidades.
-
-**Bug Fix**: `InteroperableAddress` overflow en funciones de parsing — misparse silencioso de direcciones interoperables grandes. ([release notes](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.6.1))
-
-**CryptoDuels impact**: LOW — no usa `InteroperableAddress`. Fix incluido en v5.7.0 stable.
 
 ## Notas de Version OZ Stacked
 

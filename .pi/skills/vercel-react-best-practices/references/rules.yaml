@@ -6,8 +6,8 @@ rules:
   - id: vercel-react-best-practices/version-react
     type: version
     target: "apps/web/package.json"
-    expect: "react@^19.2.8"
-    description: "CryptoDuels usa React 19.2.8 con React Compiler 1.0 estable"
+    expect: "react@^19.3.0"
+    description: "CryptoDuels usa React 19.3.0 con React Compiler 1.0 estable"
     severity: error
   - id: vercel-react-best-practices/version-nextjs
     type: version

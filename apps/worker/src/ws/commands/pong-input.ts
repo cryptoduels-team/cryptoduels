@@ -33,7 +33,12 @@ export async function handlePongPaddleInput(
 
   const game = deps.pongManager.getGameByPlayer(ws.address);
   if (!game) {
-    sendError(ws, 'PONG_GAME_NOT_FOUND');
+    // Game already ended/removed — benign race (30 Hz inputs, fire-and-forget).
+    logger.debug('pong:input_game_removed', {
+      action: 'pong_input_game_removed',
+      address: ws.address,
+      duelId: payload.duelId,
+    });
     return;
   }
 

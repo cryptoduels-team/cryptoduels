@@ -1,8 +1,8 @@
 'use client';
-
 import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/src/types/message';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
+import { evaluateAuthFailure, NO_RETRY_CLOSE_CODES } from '@/ws/lib/close-policy';
 import { backoffDelay } from '@/ws/lib/ws-backoff';
 import { wsLog } from '@/ws/lib/ws-log';
 import {
@@ -12,8 +12,7 @@ import {
   prepareFlush,
   type WsMessageQueue,
 } from '@/ws/lib/ws-message-queue';
-import { parseWsPayload } from '@/ws/lib/ws-parse-payload';
-import { performSiweAuth } from '@/ws/lib/ws-siwe-auth';
+import { clearResumeToken, performAuth, setResumeToken } from '@/ws/lib/ws-siwe-auth';
 import {
   type UseWebSocketOptions,
   WS_KEEPALIVE_INTERVAL_MS,
@@ -28,8 +27,7 @@ export const CLIENT_REQUEST_TIMEOUT_MS = 10_000;
 /**
  * WebSocket client with SIWE auth + auto-reconnect.
  * Flow: connect → nonce → SIWE sign → auth:success/error → backoff reconnect.
- * @security Wallet address ONLY from useAccount(). Re-auth on every reconnect.
- *           Stops on auth rejection (4001, 4002).
+ * @security Wallet address ONLY from useAccount(). Stops on auth rejection.
  */
 export function useWebSocket({
   url,
@@ -54,9 +52,6 @@ export function useWebSocket({
   const circuitOpenAtRef = useRef(0);
   const pendingRequestsRef = useRef<Map<string, { ts: number; resolved: boolean }>>(new Map());
   const pendingTimersRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
-  /** Monotonically increasing outbound sequence — sent as lastSeq in auth. */
-  const seqRef = useRef(0);
-
   const MAX_AUTH_FAILURES = 3;
   const CIRCUIT_OPEN_MS = 30_000;
 
@@ -69,7 +64,6 @@ export function useWebSocket({
         wsLog('ws:backpressure_drop', { msgType: msg.type, buffered: ws.bufferedAmount });
         return;
       }
-      seqRef.current += 1;
       ws.send(JSON.stringify(msg));
       if (msg.type === 'ack') return;
       const corrId =
@@ -170,27 +164,31 @@ export function useWebSocket({
     ws.onmessage = async (event: MessageEvent<string>) => {
       if (controller.signal.aborted) return;
 
-      const parsed = parseWsPayload(event.data);
-      if (!parsed.ok) {
-        wsLog(
-          parsed.reason === 'invalid_json' ? 'ws:invalid_json' : 'ws:invalid_payload_shape',
-          parsed.log,
-        );
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(event.data);
+      } catch (err) {
+        wsLog('ws:invalid_json', {
+          payloadLength: typeof event.data === 'string' ? event.data.length : -1,
+          error: err instanceof Error ? err.message : String(err),
+        });
         return;
       }
-      const msg = parsed.msg;
+
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        wsLog('ws:invalid_payload_shape', {
+          payloadLength: typeof event.data === 'string' ? event.data.length : -1,
+          actualType: Array.isArray(parsed) ? 'array' : typeof parsed,
+        });
+        return;
+      }
+      const msg = parsed as Record<string, unknown>;
 
       const nonceValue = msg.nonce;
       if (msg.type === 'nonce' || (typeof nonceValue === 'string' && !msg.type)) {
         setState('authenticating');
         const nonce = String(nonceValue);
-        const result = await performSiweAuth({
-          nonce,
-          address,
-          signMessageAsync,
-          ws,
-          lastSeq: seqRef.current,
-        });
+        const result = await performAuth({ nonce, address, signMessageAsync, ws });
         if (!result.ok) {
           wsLog('ws:siwe_auth_failed', {
             error: result.error,
@@ -204,7 +202,7 @@ export function useWebSocket({
         return;
       }
 
-      const serverMsg = msg as ServerMessage;
+      const serverMsg = parsed as ServerMessage;
 
       // Correlation resolution: match response correlationId to pending request
       // and mark it as resolved (clearing its timeout). Prevents spurious
@@ -238,9 +236,10 @@ export function useWebSocket({
         attemptsRef.current = 0;
         authFailuresRef.current = 0;
         circuitRef.current = 'closed';
+        const rt = (serverMsg.payload as { resumeToken?: string })?.resumeToken;
+        rt && setResumeToken(address, rt);
         setState('connected');
         flushQueue(ws);
-        // eslint-disable-next-line react-hooks/rules-of-hooks -- Effect Event invoked from a native WS handler registered inside the connect effect (sanctioned escape hatch per React docs)
         onMessageEvent(serverMsg);
         return;
       }
@@ -251,45 +250,55 @@ export function useWebSocket({
         setState('disconnected');
         return;
       }
-      // eslint-disable-next-line react-hooks/rules-of-hooks -- Effect Event invoked from a native WS handler registered inside the connect effect (sanctioned escape hatch per React docs)
       onMessageEvent(serverMsg);
     };
 
     const handleClose = (event: CloseEvent): void => {
       if (controller.signal.aborted || !mountedRef.current) return;
 
-      const noRetryCodes = new Set([4002, 4003, 4008]);
-      if (noRetryCodes.has(event.code)) {
+      // Terminal close codes — never reconnect.
+      if (NO_RETRY_CLOSE_CODES.has(event.code)) {
+        if (event.code === 4004) {
+          wsLog('ws:closed_anticheat', {
+            code: event.code,
+            reason: event.reason,
+            wasClean: event.wasClean,
+          });
+        }
         setState('disconnected');
         return;
       }
 
       if (event.code === 4001) {
-        if (circuitRef.current === 'open') {
-          const elapsed = Date.now() - circuitOpenAtRef.current;
-          if (elapsed >= CIRCUIT_OPEN_MS) {
-            circuitRef.current = 'half-open';
-            wsLog('ws:circuit_half_open', { elapsed });
-          } else {
-            wsLog('ws:circuit_open', {
-              failures: authFailuresRef.current,
-              remainingMs: CIRCUIT_OPEN_MS - elapsed,
-            });
-            setState('disconnected');
-            return;
-          }
-        }
+        // A resume token is void after ANY auth failure — clear it before any
+        // early return so the next attempt always falls back to full SIWE.
+        clearResumeToken(address);
 
-        authFailuresRef.current += 1;
-        if (authFailuresRef.current >= MAX_AUTH_FAILURES) {
-          circuitRef.current = 'open';
-          circuitOpenAtRef.current = Date.now();
-          wsLog('ws:circuit_opened', {
-            failures: authFailuresRef.current,
-            openMs: CIRCUIT_OPEN_MS,
-          });
+        const result = evaluateAuthFailure({
+          code: event.code,
+          circuit: circuitRef.current,
+          circuitOpenAt: circuitOpenAtRef.current,
+          authFailures: authFailuresRef.current,
+          maxAuthFailures: MAX_AUTH_FAILURES,
+          circuitOpenMs: CIRCUIT_OPEN_MS,
+        });
+
+        // halfOpen only present on the stop:false + open-cooldown-expired variant.
+        if ('halfOpen' in result && result.halfOpen) {
+          circuitRef.current = 'half-open';
+          const elapsed = Date.now() - circuitOpenAtRef.current;
+          wsLog('ws:circuit_half_open', { elapsed });
+        } else if (result.stop) {
+          const { action, fields } = result.log;
+          wsLog(action, fields);
           setState('disconnected');
+          if (action === 'ws:circuit_opened') {
+            circuitRef.current = 'open';
+            circuitOpenAtRef.current = Date.now();
+          }
           return;
+        } else {
+          authFailuresRef.current = result.authFailures;
         }
       }
 
@@ -299,10 +308,8 @@ export function useWebSocket({
         return;
       }
 
-      // Lifecycle event — normal reconnect after a dropped transport (e.g. the
-      // Railway edge proxy severs idle connections with code 1006). Goes to
-      // console.info (clean in devtools) instead of console.error. The code,
-      // reason, wasClean, and attempt fields remain for diagnosis.
+      // Normal reconnect after dropped transport (e.g. Railway edge proxy severs
+      // idle connections with 1006). Goes to console.info instead of error.
       wsLog.info('ws:closed_reconnecting', {
         code: event.code,
         reason: event.reason,
@@ -328,17 +335,10 @@ export function useWebSocket({
     connectRef.current = connect;
   });
 
-  // IMPORTANT: this effect intentionally has NO cleanup that closes the WS.
-  // Engram #1696 (tech-debt/integration-ws-not-connected-on-matchmaking):
-  // wagmi v2's `useConnectorClient` uses TanStack Query and does NOT guarantee
-  // referential stability of `data` across re-renders. During Next.js client
-  // navigation, the connector client object identity can change while the
-  // wallet/account is unchanged. A cleanup that closed the WS on deps change
-  // would tear down + re-handshake on every navigation, exceeding the SIWE
-  // round-trip budget (5-10s) and breaking integration timing.
-  //
-  // The follow-up effect below handles ACTUAL unmount (empty deps) — the
-  // Provider tree teardown is the only time we want to drop the WS.
+  // No cleanup that closes the WS: wagmi v2's `useConnectorClient` uses TanStack
+  // Query and does NOT guarantee referential stability across re-renders. Closing
+  // on deps change would tear down + re-handshake on every navigation, exceeding
+  // the SIWE round-trip budget (5-10s). Engram #1696.
   useEffect(() => {
     mountedRef.current = true;
 
@@ -349,12 +349,11 @@ export function useWebSocket({
       // Wallet disconnected — close WS cleanly
       wsRef.current?.close(1000, 'wallet_disconnected');
       setState('disconnected');
+      clearResumeToken();
     }
   }, [isConnected, address, connectorClient]);
 
-  // Unmount-only cleanup. Fires solely when the WebSocketProvider tree itself
-  // tears down (e.g., app shutdown, hot reload). Identity-change re-runs of
-  // the effect above must NOT close the WS — see engram #1696.
+  // Unmount-only: fires when WebSocketProvider tree tears down.
   useEffect(() => {
     return () => {
       mountedRef.current = false;

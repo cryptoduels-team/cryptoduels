@@ -318,7 +318,7 @@ Para patrones especificos del worker (pool:forks, viem mocking, ioredis-mock), v
 - [Vitest Docs](https://vitest.dev) + sec. 14 para breaking changes V5
 - [Vitest Test Context / `test.extend`](https://vitest.dev/guide/test-context)
 - [Stryker Mutation Testing](https://stryker-mutator.io) — docs para vitest-runner, config, mutation score thresholds, diff-scoped (v10.0.0)
-- [fast-check](https://github.com/dubzzz/fast-check) — property-based testing, stateful testing, generators, vitest adapter (v4.9.0)
+- [fast-check](https://github.com/dubzzz/fast-check) — property-based testing, stateful testing, generators, vitest adapter (v4.10.1)
 - [Playwright Docs](https://playwright.dev) — ver skill `e2e-testing-patterns` y `playwright-best-practices` (v1.62.1: component testing stories, AbortSignal, WebP screenshots, isolated retries)
 - [Biome Docs](https://biomejs.dev) — linter/formatter, nursery rules, JS/TS speed (~10x ESLint+Prettier) (v2.5.12 latest, project pin ^2.5.10)
 - [jsdom](https://github.com/jsdom/jsdom) — DOM environment para Vitest (v30.0.1: Node >= 22.22.2 required)
@@ -336,7 +336,7 @@ Para patrones especificos del worker (pool:forks, viem mocking, ioredis-mock), v
 | `react-component-testing` | Frontend | RTL React 19, userEvent, render Server Components | Tests de componentes (Q2) |
 | `e2e-testing-patterns` | E2E | Flujos completos connect→deposit→duel→withdraw en Saigon | Tests E2E (Q2) |
 | `playwright-best-practices` | E2E | Config, fixtures Playwright, parallelism, traces | Setup E2E (Q2) |
-| `test-driven-development` | Proceso | Ciclo red-green-refactor, Iron Law, property-based fast-check 4.9.0, mutation testing Stryker 10.0+ | TDD y propiedades (Q3) |
+| `test-driven-development` | Proceso | Ciclo red-green-refactor, Iron Law, property-based fast-check 4.10.1, mutation testing Stryker 10.0+ | TDD y propiedades (Q3) |
 | `verification-before-completion` | Proceso | Tests != runtime. Checklist pre-merge con Saigon | Antes de mergear cualquier cambio |
 | `data-validation-patterns` | Shared | Validacion de inputs USDC, BigInt, direcciones Ronin | Tests de validacion de datos |
 | `concurrency-patterns` | Worker | Tests de race conditions, mutex, nonce queue | Tests del worker concurrente |

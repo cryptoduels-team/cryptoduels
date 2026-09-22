@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
 import { findSent, makeWs, sentMessages } from '../../__tests__/factories/mock-ws.js';
+import { logger } from '../../logger.js';
 import type { HandlerDeps } from '../handlers.js';
 import { handlePongPaddleInput } from './pong-input.js';
 import { handlePongResign } from './pong-resign.js';
@@ -94,14 +95,19 @@ describe('Pong command handlers', () => {
       expect(err.payload.code).toBe('INTERNAL_ERROR');
     });
 
-    it('PP.4 — game not found sends PONG_GAME_NOT_FOUND', async () => {
+    it('PP.4 — game not found silently returns (benign race, no sendError)', async () => {
       const ws = makeWs(PLAYER_A);
       pong.pongManager.getGameByPlayer.mockReturnValue(undefined);
 
       await handlePongPaddleInput(ws, { duelId: DUEL_ID, sequenceNumber: 1, paddleY: 100 }, deps);
 
-      const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('PONG_GAME_NOT_FOUND');
+      // No error frame — game removal is benign for paddle input (30 Hz fire-and-forget)
+      const err = findSent(ws, 'error');
+      expect(err).toBeUndefined();
+      expect(logger.debug).toHaveBeenCalledWith(
+        'pong:input_game_removed',
+        expect.objectContaining({ duelId: DUEL_ID }),
+      );
       expect(pong.pongManager.handleInput).not.toHaveBeenCalled();
     });
 

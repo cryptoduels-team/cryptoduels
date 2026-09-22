@@ -148,7 +148,6 @@ describe('useWebSocket', () => {
       JSON.stringify({
         type: 'auth:siwe',
         payload: { message: 'prepared-siwe-message', signature: '0xsignature' },
-        lastSeq: 0,
       }),
     );
   });

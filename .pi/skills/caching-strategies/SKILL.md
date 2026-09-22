@@ -39,7 +39,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-26. ioredis v6.0.0 GA (2026-07-31) — RESP3 default, Node.js 20+ mínimo (CryptoDuels usa Node 20, aplica). TanStack Query v5.102.8 (última estable, patch release — array partialMatchKey optimization). viem 2.56.3 (latest stable v2, core APIs intact). Singleflight pattern confirmado. CSC (`CLIENT TRACKING`) soportado nativamente via RESP3 en ioredis v6 (sin necesidad de dos conexiones). Redis Streams como backplane multi-instancia confirmado en 2026. Redis 8.8/8.10 features: ARRAY, INCREX, compact hashes, SUNIONCARD/SDIFFCARD, stream reply caps.
+> Verificado: 2026-09-22. ioredis v6.0.0 GA (2026-07-31) — RESP3 default, Node.js 20+ mínimo (CryptoDuels usa Node 20, aplica). TanStack Query v5.103.1 (repo ^5.103.1, latest estable 5.103.2 — nuevos métodos imperativos `queryClient.query()`/`infiniteQuery()`, queryOptions return types mejorados, structural sharing fix para plain objects con `constructor` data property). viem 2.56.3 (latest stable v2, core APIs intact). Singleflight pattern confirmado. CSC (`CLIENT TRACKING`) soportado nativamente via RESP3 en ioredis v6 (sin necesidad de dos conexiones). Redis Streams como backplane multi-instancia confirmado en 2026. Redis 8.8/8.10 features: ARRAY, INCREX, compact hashes, SUNIONCARD/SDIFFCARD, stream reply caps.
 
 # Caching Strategies — CryptoDuels (Two-Layer)
 
@@ -139,7 +139,68 @@ export function usePlayerBalance(address: `0x${string}`) {
 }
 ```
 
-> TanStack Query v5.102.8 (patch release — array partialMatchKey optimization para query keys con arrays, zero breaking changes). Inmunización — query data protection from mutations (data can be marked read-only, so mutations don't invalidate). Mejores paginaciones automáticas. CryptoDuels usa TQ para on-chain reads donde las mutations on-chain (Deposited/Withdrawn/DuelResolved) ya disparan invalidación explícita via `useWatchContractEvent` — la inmunización es defense-in-depth adicional.
+> TanStack Query v5.103.1 (repo ^5.103.1, latest estable 5.103.2).
+
+### 2b.5. TQ 5.103.0 — Métodos imperativos
+
+Nuevo: `queryClient.query()` y `queryClient.infiniteQuery()` reemplazan a los deprecated `queryClient.fetchQuery()` / `queryClient.fetchInfiniteQuery()` ([#10658](https://github.com/TanStack/query/pull/10658)).
+
+```typescript
+// TQ 5.103.0+ — métodos imperativos (preferido sobre fetchQuery/fetchInfiniteQuery)
+const data = await queryClient.query({
+  queryKey: queryKeys.balance(address),
+  queryFn: () => fetchBalanceFromWorkerAPI(address),
+  staleTime: BALANCE_STALE_MS,
+});
+
+// Infinite query imperativo
+const pages = await queryClient.infiniteQuery({
+  queryKey: queryKeys.history(address),
+  queryFn: ({ pageParam }) => fetchHistory(address, pageParam),
+  initialPageParam: 0,
+  getNextPageParam: (lastPage) => lastPage.nextCursor,
+});
+```
+
+`queryClient.fetchQuery()` y `queryClient.fetchInfiniteQuery()` son **deprecated** desde 5.102.0 — seguirán funcionando pero marcan warnings. Migrar a `query()` / `infiniteQuery()` cuando se requiera fetching imperativo (server actions, RSC fetch, edge cases donde `useQuery` no aplica).
+
+### 2b.6. TQ 5.103.0 — queryOptions return types mejorados
+
+`queryOptions()` y `infiniteQueryOptions()` ahora tienen return types más precisos, facilitando el type inference cuando se comparten query keys entre hooks y fetchers imperativos ([#11224](https://github.com/TanStack/query/pull/11224)).
+
+```typescript
+// TQ 5.103.0+ — queryOptions con typing preciso para compartir entre useQuery y queryClient.query
+export const balanceOptions = (address: string) => queryOptions({
+  queryKey: queryKeys.balance(address),
+  queryFn: () => fetchBalanceFromWorkerAPI(address),
+  staleTime: BALANCE_STALE_MS,
+});
+
+// useQuery infiere automáticamente de queryOptions
+useQuery(balanceOptions(address));
+
+// queryClient.query infiere el tipo (preferido en 5.103.0+)
+const data = await queryClient.query(balanceOptions(address));
+```
+
+### 2b.7. TQ 5.103.1 — Structural sharing fix
+
+Structural sharing ahora maneja correctamente plain objects con propiedad `constructor` como dato, previniendo hash collisions entre objetos de igual estructura pero distinto prototype ([#11512](https://github.com/TanStack/query/pull/11512)). CryptoDuels usa plain objects desde viem/abi decodings — este fix previene falsos negativos de igualdad estructural que podrían causar refetch innecesarios.
+
+### 2b.8. TQ 5.103.1 — Preserve `null` en streamedQuery reducers
+
+Custom `streamedQuery` reducers ahora preservan `null` en vez de reemplazarlo con `initialValue` ([#11510](https://github.com/TanStack/query/pull/11510)). Si CryptoDuels usa `streamedQuery` (actualmente no), este fix evita comportamiento incorrecto.
+
+### 2b.9. TQ 5.102.0 — Breaking changes (no aplican a CryptoDuels)
+
+- `experimental_beforeQuery` / `experimental_afterQuery` **removidos** ([#11233](https://github.com/TanStack/query/pull/11233)).
+- Propiedad `promise` removida de query results ([#11221](https://github.com/TanStack/query/pull/11221)).
+
+**Verificación**: CryptoDuels **no usa** ninguna de estas APIs. No requiere acción.
+
+### 2b.10. TQ 5.103.0 — FocusManager / OnlineManager / TimeoutManager exports
+
+Types `FocusManager`, `OnlineManager`, `TimeoutManager` ahora exportados directamente desde `@tanstack/react-query` ([#11438](https://github.com/TanStack/query/pull/11438)). Útil si se customiza el behavior de focus/online detection en el QueryClient setup.
 
 Cross-ref: `frontend-web3` §5 para balance fetching pattern. `rns-integration` para resolución RNS.
 

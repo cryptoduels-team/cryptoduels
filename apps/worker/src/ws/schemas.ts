@@ -5,8 +5,8 @@
  * Server NEVER trusts client-sent values for amounts or outcomes.
  */
 
-import { z } from 'zod';
 import { CorrelationId } from '@cryptoduels/shared/src/schemas/ws-messages.js';
+import { z } from 'zod';
 
 /**
  * Message version field — forward-compatible schema evolution.
@@ -38,17 +38,31 @@ const BigIntDecimal = z
  */
 const optionalCorrelationId = CorrelationId.optional();
 
-export const AuthMessageSchema = z.object({
-  v: versionField,
-  type: z.literal('auth:siwe'),
-  correlationId: optionalCorrelationId,
-  payload: z.object({
-    message: z.string().min(1).max(2048),
-    signature: z.string().min(1).max(256),
-  }),
-  /** Last sequence number sent by the client — used for replay on reconnect. */
-  lastSeq: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
+export const SiweAuthPayloadSchema = z.object({
+  message: z.string().min(1).max(2048),
+  signature: z.string().min(1).max(256),
 });
+
+export const ResumeAuthPayloadSchema = z.object({
+  token: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+export const AuthMessageSchema = z.discriminatedUnion('type', [
+  z.object({
+    v: versionField,
+    type: z.literal('auth:siwe'),
+    correlationId: optionalCorrelationId,
+    payload: SiweAuthPayloadSchema,
+  }),
+  z
+    .object({
+      v: versionField,
+      type: z.literal('auth:resume'),
+      correlationId: optionalCorrelationId,
+      payload: ResumeAuthPayloadSchema,
+    })
+    .extend({ lastSeq: z.number().int().min(0).optional() }),
+]);
 
 export const QueueJoinSchema = z.object({
   type: z.literal('queue:join'),

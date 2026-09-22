@@ -34,9 +34,12 @@ import type { PongInput } from '@cryptoduels/shared/src/games/pong/types.js';
 import { logger } from '../../logger.js';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
 import { type AntiCheat, createAntiCheat } from './anticheat.js';
+import { handleDisconnect, handleReconnect } from './disconnect.js';
 import { broadcastPongSnapshots } from './snapshots.js';
 import { stepPongGame } from './step.js';
 import type { PongEndReason, PongGame, PongGameState } from './types.js';
+import type { ForfeitTimer } from './disconnect.js';
+import type { PongBot } from './bot.js';
 
 export class QueueFullError extends Error {
   constructor() {
@@ -75,17 +78,12 @@ export type GameEndHandler = (ctx: GameEndContext) => void;
  * without a reconnect, the manager auto-forfeits in favour of the present
  * opponent. P2a stores the handle; P2b wires up the actual resolve call.
  */
-interface ForfeitTimer {
-  duelId: bigint;
-  slot: 1 | 2;
-  handle: ReturnType<typeof setTimeout>;
-}
-
 export class PongGameManager {
   /** Active games keyed by `duelId`. Hot — mutated each tick. */
   private readonly games = new Map<bigint, PongGame>();
   /** Reverse index — `address → duelId`. Used by WS handlers to route inputs without a O(n) scan. */
   private readonly playerToGame = new Map<`0x${string}`, bigint>();
+
   /** Pending forfeit timers (one per disconnected player). Cleared on reconnect. */
   private readonly forfeitTimers = new Map<bigint, ForfeitTimer>();
   /**
@@ -98,6 +96,7 @@ export class PongGameManager {
    */
   private readonly rngByDuel = new Map<bigint, () => number>();
   private readonly antiCheat: AntiCheat;
+  private bot: PongBot | null = null;
   private onGameEnd: GameEndHandler | null = null;
 
   constructor(opts?: { antiCheat?: AntiCheat }) {
@@ -107,6 +106,11 @@ export class PongGameManager {
   /** Wire the on-chain resolver. Called once at startup from `index.ts`. */
   setGameEndHandler(handler: GameEndHandler): void {
     this.onGameEnd = handler;
+  }
+
+  /** Wire the PongBot (bot duels only). Called from bootstrap.ts after loop creation. */
+  setBot(bot: PongBot): void {
+    this.bot = bot;
   }
 
   /** Number of active games (load gauge). */
@@ -134,6 +138,7 @@ export class PongGameManager {
     }
 
     const rng = mulberry32(opts.seed);
+    const centre = FIELD_HEIGHT / 2; // Ball & paddle initial Y.
     // Initial state — ball waits at center; both paddles centered.
     const state: PongGameState = {
       duelId: opts.duelId,
@@ -143,13 +148,16 @@ export class PongGameManager {
       startedAtNs: opts.startedAtNs,
       isBot: opts.isBot ?? false,
       status: 'active',
-      // Centered ball; `serving=true` until first serve resolves.
-      ball: { x: 400, y: FIELD_HEIGHT / 2, vx: 0, vy: 0, speed: 300 },
-      p1Y: FIELD_HEIGHT / 2,
-      p2Y: FIELD_HEIGHT / 2,
+      ball: { x: 400, y: centre, vx: 0, vy: 0, speed: 300 },
+      p1Y: centre,
+      p2Y: centre,
+      p1TargetY: centre,
+      p2TargetY: centre,
       score: { p1: 0, p2: 0 },
-      serving: true,
+      serving: true, // until first serve resolves.
+
       timeRemainingMs: GAME_DURATION_MS,
+      botSlot: opts.isBot ? (opts.p1Ws === null ? 1 : 2) : null,
       inputQueues: { p1: [], p2: [] },
       lastProcessedSeq: { p1: 0, p2: 0 },
       replayLog: [],
@@ -157,13 +165,12 @@ export class PongGameManager {
       disconnectedSince: null,
       disconnectedSlot: null,
       lastEndReason: null,
+      suddenDeathMs: 0,
     };
-    // The PRNG itself is bound at create-time; serves draw from it. We keep
-    // the binding in `rngByDuel` rather than on `state` so the state stays
-    // plain serialisable data (closes Engram #2087).
     this.rngByDuel.set(opts.duelId, rng);
     // Kick off the first serve immediately so the simulation has motion.
-    state.ball = resetBall('right', rng);
+    const initialDir = rng() < 0.5 ? 'right' : 'left';
+    state.ball = resetBall(initialDir, rng);
     state.serving = false;
 
     const game: PongGame = { state, p1Ws: opts.p1Ws, p2Ws: opts.p2Ws };
@@ -184,7 +191,7 @@ export class PongGameManager {
   /**
    * Enqueue a paddle input after anti-cheat validation. Returns `true` if
    * the input was accepted (server will broadcast its effect next snapshot),
-   * `false` if dropped or socket closed.
+   * `false` if dropped (validator is non-punitive; never closes the socket).
    */
   handleInput(address: `0x${string}`, input: PongInput, ws: AuthenticatedWebSocket): boolean {
     const game = this.getGameByPlayer(address);
@@ -192,7 +199,7 @@ export class PongGameManager {
 
     const slot: 1 | 2 = address === game.state.p1Address ? 1 : 2;
     const normalised: PongInput = { ...input, playerSlot: slot };
-    const result = this.antiCheat.validateInput(game.state, normalised, ws);
+    const result = this.antiCheat.validateInput(game.state, normalised);
 
     if (result.kind !== 'accept') return false;
 
@@ -200,7 +207,7 @@ export class PongGameManager {
     queue.push({
       playerSlot: slot,
       sequenceNumber: result.sequenceNumber,
-      paddleY: result.clampedY,
+      paddleY: normalised.paddleY,
       receivedAtNs: input.receivedAtNs,
     });
     return true;
@@ -214,20 +221,9 @@ export class PongGameManager {
   handleDisconnect(address: `0x${string}`, nowNs: bigint): void {
     const game = this.getGameByPlayer(address);
     if (game?.state.status !== 'active') return;
-    if (game.state.isBot) return; // Bot games skip grace path (REQ-W8).
 
-    const slot: 1 | 2 = address === game.state.p1Address ? 1 : 2;
-    game.state.disconnectedSince = nowNs;
-    game.state.disconnectedSlot = slot;
-    if (slot === 1) game.p1Ws = null;
-    else game.p2Ws = null;
-
-    logger.info('pong:opponent_disconnected', {
-      duelId: game.state.duelId,
-      playerSlot: slot,
-    });
-
-    // Arm the forfeit timer — the opponent receives auto-win after grace.
+    const slot = handleDisconnect(game, address, nowNs);
+    if (slot === null) return; // Bot game — skip grace path.
     this.armForfeitTimer(game, slot);
   }
 
@@ -240,47 +236,66 @@ export class PongGameManager {
     const game = this.getGameByPlayer(address);
     if (game?.state.status !== 'active') return;
 
-    const slot: 1 | 2 = address === game.state.p1Address ? 1 : 2;
-    game.state.disconnectedSince = null;
-    game.state.disconnectedSlot = null;
-    if (slot === 1) game.p1Ws = ws;
-    else game.p2Ws = ws;
-
+    handleReconnect(game, address, ws);
     const pending = this.forfeitTimers.get(game.state.duelId);
     if (pending) {
       clearTimeout(pending.handle);
       this.forfeitTimers.delete(game.state.duelId);
     }
-
-    logger.info('pong:opponent_reconnected', {
-      duelId: game.state.duelId,
-      playerSlot: slot,
-    });
   }
 
   /**
    * Tick all active games by `dtNs` (fixed step from `loop.ts`).
-   * Sequence per game: drain inputs → step physics → check score → check
+   * Sequence per game: feed bot inputs → drain inputs → step physics → check score → check
    * end conditions. Mutates state in place.
    */
-  stepAllGames(dtNs: bigint): void {
+  stepAllGames(dtNs: bigint, nowNs?: bigint): void {
     const dtMs = Number(dtNs) / 1_000_000;
+    // Feed bot inputs into the queue before physics steps.
+    if (this.bot && nowNs !== undefined) {
+      for (const game of this.games.values()) {
+        if (game.state.status !== 'active') continue;
+        if (!game.state.isBot) continue;
+        const botInput = this.bot.computeInput(game.state, nowNs);
+        if (botInput) {
+          this.feedBotInput(game, botInput);
+        }
+      }
+    }
     for (const game of this.games.values()) {
       if (game.state.status !== 'active') continue;
       this.stepGame(game, dtMs);
     }
   }
 
+  /**
+   * Feed a bot-generated input directly into the appropriate input queue.
+   * Bots are server-authoritative — no anti-cheat validation needed.
+   */
+  private feedBotInput(game: PongGame, input: PongInput): void {
+    const queue =
+      input.playerSlot === 1 ? game.state.inputQueues.p1 : game.state.inputQueues.p2;
+    const currentY = input.playerSlot === 1 ? game.state.p1Y : game.state.p2Y;
+    const delta = input.paddleY - currentY;
+
+    logger.debug('pong:bot_input', {
+      duelId: game.state.duelId,
+      slot: input.playerSlot,
+      sequenceNumber: input.sequenceNumber,
+      delta,
+      targetY: input.paddleY,
+    });
+
+    queue.push(input);
+  }
+
   private stepGame(game: PongGame, dtMs: number): void {
     const rng = this.rngByDuel.get(game.state.duelId);
-    if (!rng) {
-      // Should be unreachable — createGame populates rngByDuel atomically
-      // with games.set. Defensive guard to surface a stale-state bug fast.
-      throw new Error(`pong: rng slot missing for duel ${game.state.duelId}`);
-    }
-    // Delegate the hot path to the pure helper. The callback only fires
-    // for `points` / `time` / `sudden_death` ends — `forfeit` / `draw`
-    // are decided outside this loop.
+    // Unreachable in practice — createGame populates rngByDuel with games.set.
+    // Kept as a fast-fail guard for stale state.
+    if (!rng) throw new Error(`pong: rng slot missing for duel ${game.state.duelId}`);
+    // Hot path delegates to the pure helper; the callback fires only for
+    // `points`/`time`/`sudden_death` — `forfeit`/`draw` end outside this loop.
     stepPongGame(game.state, dtMs, rng, (winner, reason) => {
       this.endGame(game, winner, reason);
     });
@@ -332,6 +347,7 @@ export class PongGameManager {
     this.games.delete(duelId);
     this.rngByDuel.delete(duelId);
     this.antiCheat.forgetGame(duelId);
+    this.bot?.forgetGame(duelId);
     const pending = this.forfeitTimers.get(duelId);
     if (pending) {
       clearTimeout(pending.handle);
@@ -340,21 +356,9 @@ export class PongGameManager {
   }
 
   /**
-   * Cancel every game and drain timers. Called from the graceful shutdown
-   * sequence so the worker doesn't leave dangling `setTimeout` handles when
-   * Railway sends SIGTERM.
+   * Arm the forfeit grace timer for a disconnected player. When `GRACE_PERIOD_MS`
+   * expires without a reconnect, the present opponent wins by forfeit.
    */
-  shutdown(): void {
-    for (const [duelId, _game] of this.games) {
-      const pending = this.forfeitTimers.get(duelId);
-      if (pending) clearTimeout(pending.handle);
-    }
-    this.forfeitTimers.clear();
-    this.games.clear();
-    this.playerToGame.clear();
-    this.rngByDuel.clear();
-  }
-
   private armForfeitTimer(game: PongGame, disconnectedSlot: 1 | 2): void {
     const existing = this.forfeitTimers.get(game.state.duelId);
     if (existing) clearTimeout(existing.handle);
@@ -375,4 +379,21 @@ export class PongGameManager {
       handle,
     });
   }
+
+  /**
+   * Cancel every game and drain timers. Called from the graceful shutdown
+   * sequence so the worker doesn't leave dangling `setTimeout` handles when
+   * Railway sends SIGTERM.
+   */
+  shutdown(): void {
+    for (const [duelId, _game] of this.games) {
+      const pending = this.forfeitTimers.get(duelId);
+      if (pending) clearTimeout(pending.handle);
+    }
+    this.forfeitTimers.clear();
+    this.games.clear();
+    this.playerToGame.clear();
+    this.rngByDuel.clear();
+  }
 }
+

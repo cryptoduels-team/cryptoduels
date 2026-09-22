@@ -1,0 +1,44 @@
+name: Deploy Worker (Railway)
+
+# Explicit CI-driven deploys to Railway, executed on the LOCAL self-hosted
+# runner (unlimited minutes, no GitHub-hosted billing). The GitHub → Railway
+# integration webhook proved unreliable (it silently skipped deploys and left
+# production 234 commits stale for days), so this workflow is the authoritative
+# deploy path for the worker service: every merge to main is deployed and the
+# job fails loudly if the build or healthcheck fails.
+#
+# Requires the local runner (C:\actions-runner, started at logon via the
+# Startup-folder launcher) and the RAILWAY_TOKEN repository secret.
+
+on:
+  push:
+    branches: [main]
+
+concurrency:
+  group: deploy-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: railway up (worker, self-hosted)
+    runs-on: [self-hosted, windows-local]
+    timeout-minutes: 25
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Verify Railway CLI
+        # The runner machine ships a pinned railway.exe; if it is missing the
+        # job fails loudly here — no network-dependent package-manager fallback.
+        run: railway --version
+
+      - name: Diagnose token (temporary)
+        run: |
+          railway whoami
+          if ($LASTEXITCODE -ne 0) { echo "WHOAMI_FAILED: token cannot authenticate" }
+
+      - name: Deploy
+        run: railway up --project 624e4f1c-7038-4e5b-b556-b9cf90580315 --environment production --service worker --ci
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+        timeout-minutes: 20

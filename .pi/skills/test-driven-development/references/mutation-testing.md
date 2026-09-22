@@ -1,7 +1,7 @@
 # Mutation Testing con Stryker
 
-> Verificado: 2026-08-11 (Stryker 9.6.1 — 2026-04-10, latest stable)
-> Stack CryptoDuels: Vitest 4.1.10 (worker + frontend), Hardhat 3 + node:test (contratos)
+> Verificado: 2026-09-22 (Stryker 10.0.0 stable — 2026-08-14, latest stable; fast-check 4.10.x)
+> Stack CryptoDuels: Vitest 5.0.1 (worker + frontend), Hardhat 3 + node:test (contratos)
 
 ## Overview
 
@@ -13,23 +13,36 @@
 
 **Critical:** 100% line coverage NO garantiza que los tests atrapen bugs. Stryker prueba si los tests realmente discriminan.
 
-## Versiones (2026-05)
+## Versiones (2026-09)
 
 | Pkg | Versión | Notas |
 |---|---|---|
-| `@stryker-mutator/core` | **9.6.1** (2026-04-10) | Node 20+ requerido |
-| `@stryker-mutator/vitest-runner` | matching | Para CryptoDuels (worker + frontend) |
+| `@stryker-mutator/core` | **10.0.0** (2026-08-14) | Node 22+ requerido (BREAKING) |
+| `@stryker-mutator/vitest-runner` | 10.0.0 matching | Para CryptoDuels (worker + frontend) |
 | `@stryker-mutator/jest-runner` | matching | Si usas Jest (NO en CryptoDuels) |
+| `fast-check` | **4.10.1+** | Property-based testing complementario |
 
-### Cambios recientes (2026)
+### Stryker 10.0.0 — Breaking y cambios clave
 
-- **Mutation switching** mejora performance 20-70% vs implementación previa
-- **Fix Vitest 4.1** (`9.6.1`): `vitest-runner: fix vitest runner mutant hitcount and coverage for v4.1` — crítico para CryptoDuels worker con Vitest 4.1.5
+- **Node.js 20 removido**: requiere Node.js 22+ [PR#6002](https://github.com/stryker-mutator/stryker-js/pull/6002)
+- **Babel v8**: major bump de instrumentación [PR#6104](https://github.com/stryker-mutator/stryker-js/pull/6104)
+- **`empty-expression-mutator`** nuevo: muta expresiones vacías, captura guards ausentes en async code [PR#6012](https://github.com/stryker-mutator/stryker-js/pull/6012)
+- **Mutant filtering experimental**: filtrar mutantes por categoría, tag o patrón — útil para PR gates rápidos [PR#6010](https://github.com/stryker-mutator/stryker-js/pull/6010)
+- **Experimental TypeScript@7 support** [PR#6099](https://github.com/stryker-mutator/stryker-js/pull/6099)
+- **Vitest runner improvements**: noisy warnings eliminadas [PR#6098](https://github.com/stryker-mutator/stryker-js/pull/6098)
+
+### Features conservados desde versiones menores
+
+- **Concurrency percentage-based** (conservado de v9.6.0): workers como % de CPU, no count fijo. PR [#5818](https://github.com/stryker-mutator/stryker-js/pull/5818)
+- **`--testFiles` flag** (conservado de v9.5.1): mutation testing diff-scoped — solo mutar tests que tocan archivos cambiados, reduce runtime CI en 70%+. PR [#5713](https://github.com/stryker-mutator/stryker-js/pull/5713)
+- **Vitest fixtures** (`test.extend`) soporte nativo. PR [stryker-js/#5721](https://github.com/stryker-mutator/stryker-js/pull/5721)
+- **`vitest related`** (conservado de v9.1.0): solo mutar tests relacionados con archivos cambiados — ideal para PR gates. PR [#5466](https://github.com/stryker-mutator/stryker-js/pull/5466)
+- **MSP** — Mutation Server Protocol (conservado de v9.1.0): arquitectura servidor para instrumentación eficiente. PR [#5086](https://github.com/stryker-mutator/stryker-js/pull/5086)
+- Mutation switching mejora performance 20-70% vs implementación previa
 - Soporte para extensiones `.mts` y `.cts`
 - Ignora por defecto `.next/`, `.nuxt/`, `.svelte-kit/`
 - Nuevo paquete `create-stryker` para init scaffold (`npm create stryker`)
 - Mutación de script tags en `.html` y `.vue`
-- Babel parser shipped con `@stryker-mutator/core` (más rápido)
 
 ## Setup CryptoDuels Worker
 
@@ -108,14 +121,15 @@ jobs:
       - uses: pnpm/action-setup@v3
         with: { version: 9 }
       - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: pnpm }
+        with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: cd apps/worker && pnpm exec stryker run
       - uses: actions/upload-artifact@v4
         with: { name: stryker-report, path: apps/worker/reports/mutation }
 ```
 
-> Nota: CI postponed en CryptoDuels por límites del free tier (ver memoria `project_ci_postponed.md`). Cuando se reactive, esto va.
+> Nota: Stryker 10 requiere Node 22+. Actualizar `actions/setup-node` node-version a 22.
+> CI postponed en CryptoDuels por límites del free tier (ver memoria `project_ci_postponed.md`). Cuando se reactive, esto va.
 
 ## Solidity (Gambit)
 
@@ -158,3 +172,4 @@ Detalle completo: ver skill `foundry-fuzz-testing` y `contract-invariant-testing
 - [@stryker-mutator/core npm](https://www.npmjs.com/package/@stryker-mutator/core)
 - [Stryker JS GitHub](https://github.com/stryker-mutator/stryker-js)
 - [Mutation testing with Stryker (oneuptime, 2026)](https://oneuptime.com/blog/post/2026-01-25-mutation-testing-with-stryker/view)
+- [Stryker 10.0.0 release — changelog](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.0.0)

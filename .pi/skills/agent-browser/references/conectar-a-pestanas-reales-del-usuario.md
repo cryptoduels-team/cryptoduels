@@ -363,6 +363,9 @@ playwright-cli install --skills           # instalar skills para Claude Code / C
 
 | Versión | Cambio clave |
 |---------|-------------|
+| 0.38.1+ | Recording cursor/mouse timing fix (#1869) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.38.1 |
+| 0.38.0+ | Conditional screenshots (`--if-changed`, `--threshold`), snapshot deltas (`--delta`), persistent snapshot refs, human-like pointer movement (`--input-mode`, `--human`), recording `--cursor` + `--contact-sheet`, stateful auth vault login (`--no-navigate`), WebMCP catalog updates in responses | https://github.com/vercel-labs/agent-browser/releases/tag/v0.38.0 |
+| 0.37.1+ | Windows headless Chrome desktop artifacts fix via private desktop isolation (#1498) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.37.1 |
 | 0.37.0+ | Video recording 30fps (`record start/restart`, `--fps 1-60`, WebM/MP4), WebMCP availability output, session setup inheritance for new tabs (headers, credentials, UA, locale, timezone, geolocation, routes, init scripts) | https://github.com/vercel-labs/agent-browser/releases/tag/v0.37.0 |
 | 0.36.0+ | Experimental WebMCP support — discover/invoke page tools, frame-aware selection, opt-in tool profile, generation skill | https://github.com/vercel-labs/agent-browser/releases/tag/v0.36.0 |
 | 0.35.2+ | Dashboard origin validation hardening — DNS rebinding defense, form/header smuggling, cross-origin protection, HTTPS allowlisting + token auth | https://github.com/vercel-labs/agent-browser/releases/tag/v0.35.2 |

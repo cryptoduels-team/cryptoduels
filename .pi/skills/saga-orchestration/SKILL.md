@@ -7,7 +7,7 @@ description: >-
   on-chain flows, event-driven observer flows, idempotency by eventKey (txHash:logIndex),
   JSON structured logs for fund-moving steps, outbox pattern for Redis+WS delivery,
   DLQ/stuck-saga handling, saga state persistence in Redis, and durable execution decision.
-  viem 2.56.3 (latest; 2.56.2 defensive fixes for hex odd-length and isHash), gas estimation Math.round.
+  viem 2.56.8 (latest; 2.56.2 defensive fixes for hex odd-length and isHash), gas estimation Math.round.
   Zod 4.4.3 catch handling. ioredis v6 pub/sub behavior update.
   Triggers on saga, orchestration, compensation, rollback, multi-step, distributed
   transaction, duel flow, timeout, recovery, step, deposit, withdraw.
@@ -36,7 +36,7 @@ metadata:
 
 > **Lazy-load rule**: Only read `references/saga-examples.md` when implementing the orchestrator, compensation actions, or state persistence.
 
-> Verificado: 2026-09-08. Cuatro sagas documentadas. NEVER-PAUSE rule. eventKey idempotency, JSON logs, outbox y DLQ. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows sin saga state machine. viem 2.56.3 estable (sin deprecations para APIs de saga; 2.56.2 fix defensivo hexToBigInt/hexToNumber odd-length [PR](https://github.com/wevm/viem/pull/4913) e isHash false positive [PR](https://github.com/wevm/viem/pull/5042); 2.55.11 withRetry fix, 2.55.13 expiring nonces fix). Zod 4.4.3 estable (catch handling fix, `.merge()` → `.extend()`, `z.undefined()` required). ioredis v6.0.0 estable (RESP3 default, pub/sub concurrent, stringNumbers, himport). Redis 8.10+ compact hashes para saga state con schema compartido. Redis 8.10.1 security patch — verificar con `INFO server` post-deploy.
+> Verificado: 2026-09-21. Cuatro sagas documentadas. NEVER-PAUSE rule. eventKey idempotency, JSON logs, outbox y DLQ. Industry 2026: orchestration default para flujos >4 steps con branching; observer flows sin saga state machine. viem 2.56.8 estable (2.56.4–2.56.8 todos patch-only, sin breaking changes; [2.56.8](https://github.com/wevm/viem/releases/tag/viem@2.56.8) fix declaration inference para Tempo chains — no aplica a CryptoDuels; [2.56.5–2.56.7](https://github.com/wevm/viem/releases) chain additions + linea estimateGas fix — nada saga-relevante; 2.56.2 fix defensivo hexToBigInt/hexToNumber odd-length [PR](https://github.com/wevm/viem/pull/4913) e isHash false positive [PR](https://github.com/wevm/viem/pull/5042); 2.55.11 withRetry fix, 2.55.13 expiring nonces fix). Zod 4.4.3 estable (catch handling fix, `.merge()` → `.extend()`, `z.undefined()` required). ioredis v6.0.0 estable (RESP3 default, pub/sub concurrent, stringNumbers, himport). Redis 8.10+ compact hashes para saga state con schema compartido. Redis 8.10.1 security patch — verificar con `INFO server` post-deploy.
 
 # Saga Orchestration — CryptoDuels
 
@@ -428,7 +428,7 @@ await structuredLog({ action: 'saga_compensation_failed', sagaId, step: step.nam
 |----------------|------------------|
 | `state-machine-patterns` | Duel status transitions mapean a saga steps |
 | `idempotency-patterns` | Cada step debe ser idempotente; eventKey protocol |
-| `operator-wallet-management` | createDuel y cancelDuel usan operator tx pipeline; gas estimation con `Math.round` (viem 2.56.3) para precision en fee calculation; expiring nonces fix aplica a nonce management de saga compensations |
+| `operator-wallet-management` | createDuel y cancelDuel usan operator tx pipeline; gas estimation con `Math.round` (viem 2.56.8) para precision en fee calculation; expiring nonces fix aplica a nonce management de saga compensations |
 | `concurrency-patterns` | Player mutex (lockPlayers step) |
 | `resilience-patterns` | Retry con backoff para errores transitorios antes de compensar |
 | `event-driven-architecture` | Typed event bus; observer flows usan este bus |

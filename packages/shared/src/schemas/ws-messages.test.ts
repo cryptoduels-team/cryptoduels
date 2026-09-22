@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { generateUlidBranded } from '../lib/ulid.js';
 import {
   AuthMessageSchema,
   BigIntDecimal,
@@ -15,7 +16,6 @@ import {
   TimeoutClaimedSchema,
   WsEnvelopeSchema,
 } from './ws-messages.js';
-import { generateUlidBranded } from '../lib/ulid.js';
 
 describe('BigIntDecimal', () => {
   it('accepts valid decimal integer string', () => {
@@ -109,23 +109,45 @@ describe('AuthMessageSchema', () => {
     expect(result.success).toBe(true);
   });
 
-  it('accepts optional lastSeq', () => {
+  it('validates auth:resume message with 64-hex token', () => {
     const result = AuthMessageSchema.safeParse({
-      type: 'auth:siwe',
-      payload: { message: 'siwe message', signature: '0xabc' },
+      type: 'auth:resume',
+      payload: { token: 'a'.repeat(64) },
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.type).toBe('auth:resume');
+  });
+
+  it('validates auth:resume with lastSeq', () => {
+    const result = AuthMessageSchema.safeParse({
+      type: 'auth:resume',
+      v: 1,
+      payload: { token: 'b'.repeat(64) },
       lastSeq: 42,
     });
     expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.lastSeq).toBe(42);
-    }
   });
 
-  it('rejects negative lastSeq', () => {
+  it('rejects auth:resume with invalid token (too short)', () => {
     const result = AuthMessageSchema.safeParse({
-      type: 'auth:siwe',
-      payload: { message: 'siwe message', signature: '0xabc' },
-      lastSeq: -1,
+      type: 'auth:resume',
+      payload: { token: 'a'.repeat(63) },
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects auth:resume with invalid token (too long)', () => {
+    const result = AuthMessageSchema.safeParse({
+      type: 'auth:resume',
+      payload: { token: 'a'.repeat(65) },
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejects auth:resume with non-hex token', () => {
+    const result = AuthMessageSchema.safeParse({
+      type: 'auth:resume',
+      payload: { token: 'gg'.repeat(32) },
     });
     expect(result.success).toBe(false);
   });
@@ -164,6 +186,15 @@ describe('InboundMessageSchema', () => {
     });
     expect(result.success).toBe(true);
     if (result.success) expect(result.data.type).toBe('auth:siwe');
+  });
+
+  it('discriminates auth:resume', () => {
+    const result = InboundMessageSchema.safeParse({
+      type: 'auth:resume',
+      payload: { token: 'c'.repeat(64) },
+    });
+    expect(result.success).toBe(true);
+    if (result.success) expect(result.data.type).toBe('auth:resume');
   });
 
   it('discriminates queue:join', () => {
@@ -336,5 +367,38 @@ describe('OutboundMessageSchema discriminated union', () => {
 
   it('rejects unknown outbound type', () => {
     expect(OutboundMessageSchema.safeParse({ type: 'unknown:type' }).success).toBe(false);
+  });
+});
+
+describe('CorrelationId', () => {
+  it('accepts a UUID with hyphens', () => {
+    expect(CorrelationId.parse('550e8400-e29b-41d4-a716-446655440000')).toBe(
+      '550e8400-e29b-41d4-a716-446655440000',
+    );
+  });
+
+  it('accepts a UUID without hyphens', () => {
+    expect(CorrelationId.parse('550e8400e29b41d4a716446655440000')).toBe(
+      '550e8400e29b41d4a716446655440000',
+    );
+  });
+
+  it('accepts a real ULID from generateUlidBranded()', () => {
+    const ulid = generateUlidBranded();
+    expect(CorrelationId.parse(ulid)).toBe(ulid);
+  });
+
+  it('trims whitespace and returns the trimmed value', () => {
+    const ulid = generateUlidBranded();
+    const padded = `  ${ulid}  `;
+    expect(CorrelationId.parse(padded)).toBe(ulid);
+  });
+
+  it('rejects an empty string', () => {
+    expect(CorrelationId.safeParse('').success).toBe(false);
+  });
+
+  it('rejects a string longer than 64 characters', () => {
+    expect(CorrelationId.safeParse('a'.repeat(65)).success).toBe(false);
   });
 });

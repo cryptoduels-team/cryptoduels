@@ -46,6 +46,7 @@ vi.mock('@/shared/lib/toast', () => ({
 
 // ── Imports (after mocks) ───────────────────────────────────────────────
 
+import { toast } from '@/shared/lib/toast';
 import { gameReducer } from './state/game-reducer';
 // Internal reducer types live in `state/game-state` — the provider
 // re-exports only the small surface external consumers need
@@ -216,6 +217,54 @@ describe('WebSocketProvider', () => {
     });
 
     expect(mockSend).not.toHaveBeenCalledWith({ type: 'ack', correlationId: 'cid-deferred' });
+  });
+
+  // ── 8d. Benign error codes — do NOT toast ─────────────────────────────
+
+  it('8d — CHESS_GAME_NOT_FOUND does NOT toast (benign race)', () => {
+    renderHook(() => useWsContext(), { wrapper: makeWrapper() });
+    act(() => {
+      capturedOnMessage?.({
+        type: 'error',
+        payload: { code: 'CHESS_GAME_NOT_FOUND' },
+      });
+    });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('8e — PONG_GAME_NOT_FOUND does NOT toast (benign race)', () => {
+    renderHook(() => useWsContext(), { wrapper: makeWrapper() });
+    act(() => {
+      capturedOnMessage?.({
+        type: 'error',
+        payload: { code: 'PONG_GAME_NOT_FOUND' },
+      });
+    });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('8f — other error codes DO toast with ERROR_DESCRIPTIONS', () => {
+    renderHook(() => useWsContext(), { wrapper: makeWrapper() });
+    act(() => {
+      capturedOnMessage?.({
+        type: 'error',
+        payload: { code: 'INTERNAL_ERROR' },
+      });
+    });
+    // INTERNAL_ERROR has a localized description in ERROR_DESCRIPTIONS
+    expect(toast.error).toHaveBeenCalledWith('Error', 'Error del servidor. Intenta de nuevo.');
+  });
+
+  it('8g — unknown error codes fall back to the raw code', () => {
+    renderHook(() => useWsContext(), { wrapper: makeWrapper() });
+    act(() => {
+      capturedOnMessage?.({
+        type: 'error',
+        payload: { code: 'GOLDEN_RETRIEVER_DETECTED' as any },
+      });
+    });
+    // No entry in ERROR_DESCRIPTIONS → falls back to the raw code string
+    expect(toast.error).toHaveBeenCalledWith('Error', 'GOLDEN_RETRIEVER_DETECTED');
   });
 
   it('8c — acks a chess:game_start once the client is matched for that duel', () => {

@@ -148,7 +148,7 @@ For new integrations, prefer tanto-widget + Stash over Ronin Account SDK.
 | Provider setup required | Hooks need `WagmiProvider` + `QueryClientProvider` + `TantoProvider`. |
 | Wagmi multicall bug (#4856, Nov 2025) | `useReadContracts` may serialize calls instead of batching. Check DevTools network tab if RPC load seems high. |
 | tanto-widget 0.0.6 not on npm | npm `latest` = 0.0.5; 0.0.6 is a GitHub-only release (Feb 6 2026). `TantoEmbeddedWidget` / `useTantoModal` / multi-injected discovery (labeled "0.0.6+") are unavailable via the project's `^0.0.5` pin until 0.0.6 publishes to npm. Pre-1.0 — review changelog on update. Source: https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags |
-| viem 2.56.x in-range | Latest viem is 2.56.1 (2026-08-31). The 2.56.0 breaking changes are scoped to `viem/tempo` only — no CryptoDuels impact, safe under `^2.55.19`. viem v3 is prerelease-only (`3.0.0-next.10` on `next`), do not adopt yet. Source: https://github.com/wevm/viem/releases/tag/viem%402.56.0 |
+| viem 2.56.x in-range | Latest viem is 2.56.8. The 2.56.0 breaking changes are scoped to `viem/tempo` only — no CryptoDuels impact, safe under `^2.56.7`. viem v3 is prerelease-only (`3.0.0-next.10` on `next`), do not adopt yet. Source: https://github.com/wevm/viem/releases/tag/viem%402.56.0 |
 | Ronin Waypoint deprecated | Replaced by Ronin Stash (Privy) — deadline Sep 30 2026 (extended). Migrate user assets or they are lost. |
 | Reverse node casing is exact | Batch hook: `namehash("{address_no_0x_lowercase}.addr.reverse")` — uppercase causes silent null. |
 | Blocking render on RNS | UX freezes. Show address first, swap to name when ready. |

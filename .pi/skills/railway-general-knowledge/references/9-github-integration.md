@@ -24,6 +24,9 @@ startCommand = "node apps/worker/dist/index.js --debug"
 ### Postgres en CLI (Sep 4 2026)
 
 - `railway postgres` — gestionar Postgres directamente desde CLI (crear, conectar, backups)
+- **One-click Postgres major version upgrades** (Sep 11 2026) — upgrade from dashboard without manual dump/restore or downtime planning. Railway handles the in-place migration.
+  - **CryptoDuels impact**: No aplica actualmente (Redis-backed), pero relevante si se agrega Postgres para auditoría de duels, historial on-chain, o logging de analytics.
+  - **Reference**: https://railway.com/changelog/2026-09-11-one-click-postgres-major-version-upgrades
 - **CryptoDuels impact**: Si el worker migrara de Redis a Postgres para persistencia de estado de duels, esta CLI simplifica la operacion. Actualmente Redis via ioredis es suficiente para session/cache/matchmaking.
 - **Reference**: https://railway.com/changelog/2026-09-04-postgres-in-the-railway-cli
 
@@ -53,6 +56,39 @@ startCommand = "node apps/worker/dist/index.js --debug"
 - Sessions run on dedicated VMs, accessible from terminal, web, and iOS app
 - Each session includes `railway-mcp` for agent-to-deployment workflows
 - **Reference**: https://railway.com/changelog/2026-08-20-railway-anon
+
+### Railway Sandboxes (GA — Sep 18 2026)
+
+- Sandboxes now generally available — ephemeral, pre-built dev environments from a branch or commit
+- Auto-destroyed after 24h idle or 72h max lifetime (configurable)
+- Each sandbox gets its own project, services, Redis, Postgres, domains, and variables
+- Perfect for PR-based development: `railway sandbox` spins up a full copy of the prod-like environment
+- **CryptoDuels impact**: Podria reemplazar Focused PR Environments para entornos de desarrollo aislados por feature branch. Cada sandbox es un proyecto completo con sus propios services y variables.
+- **Reference**: https://railway.com/changelog/2026-09-18-railway-sandboxes
+
+### Railway iOS / Mobile App
+
+- Railway iOS app available — deploy, view logs, manage variables, and trigger deploys from mobile
+- Also available for Android via web progressive app
+- **Reference**: https://railway.com/changelog/2026-06-19-railway-mobile-app-for-ios
+
+### Railway for iOS (May 15 2026)
+
+- Mobile deployment capability — trigger deploys, check logs, manage services from iOS
+- Full OAuth login with `railway login` session sync
+- **Reference**: https://railway.com/changelog/2026-05-15-railway-for-ios
+
+### Railway Agent CLI (May 2026)
+
+- `railway setup agent` — auto-installs the `use-railway` skill for Claude Code, Cursor, OpenCode, OpenAI Codex, Factory Droid, and GitHub Copilot, and configures the Railway MCP server
+- Idempotent — safe to re-run
+- **Reference**: https://docs.railway.com/ai/agent-setup
+
+### Chat Agent Sandbox (May 22 2026)
+
+- Railway Agent runs in an isolated sandbox — no access to your codebase, variables, or production services unless explicitly granted
+- Sandboxed agent can still deploy, read logs, and run commands — but cannot access secrets or production resources without approval
+- **Reference**: https://railway.com/changelog/2026-05-22-chat-agent-sandbox
 
 ### Edge Rules
 

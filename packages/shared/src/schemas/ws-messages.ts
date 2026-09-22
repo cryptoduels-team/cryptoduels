@@ -31,13 +31,11 @@ const ulidField = z.string().ulid('must be a valid ULID v1').max(26);
  * Tolerant correlationId validator for the inbound boundary — accepts a UUID
  * (with or without hyphens) or a ULID.
  *
- * The shared schemas prescribe a ULID for `correlationId` (`ulidField` above);
- * this validator exists because the worker's inbound gate historically demanded
- * a UUID, so legacy clients keep working while anything built from the shared
- * contract passes. Accepting a superset of the prescription is deliberate:
- * tightening the two layers to the same shape is what broke them apart before.
+ * This exists because the worker's inbound gate historically demanded a UUID
+ * while other producers emit ULIDs; accepting a superset keeps legacy clients
+ * working without tightening either layer to a shape the other rejects.
  *
- * Shape check reuses `isUlid` (single source for the ULID format) plus the
+ * The shape check reuses `isUlid` (single source for the ULID format) plus the
  * UUID pattern the worker used inline.
  */
 export const CorrelationId = z
@@ -82,21 +80,29 @@ export const WsEnvelopeSchema = z.object({
 
 // --- Inbound (Client → Server) ---
 
-export const AuthMessageSchema = z.object({
-  v: versionField,
-  type: z.literal('auth:siwe'),
-  payload: z.object({
-    message: z.string().min(1).max(2048),
-    signature: z.string().min(1).max(256),
-  }),
-  lastSeq: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
-  /**
-   * Optional sequence number the client has already received (0-indexed).
-   * Allows the server to replay missed messages on reconnect.
-   * Forward-compatible: older clients omit this field, newer servers
-   * treat missing as lastSeq=0.
-   */
+export const SiweAuthPayloadSchema = z.object({
+  message: z.string().min(1).max(2048),
+  signature: z.string().min(1).max(256),
 });
+
+export const ResumeAuthPayloadSchema = z.object({
+  token: z.string().regex(/^[0-9a-f]{64}$/),
+});
+
+export const AuthMessageSchema = z.discriminatedUnion('type', [
+  z.object({
+    v: versionField,
+    type: z.literal('auth:siwe'),
+    payload: SiweAuthPayloadSchema,
+  }),
+  z
+    .object({
+      v: versionField,
+      type: z.literal('auth:resume'),
+      payload: ResumeAuthPayloadSchema,
+    })
+    .extend({ lastSeq: z.number().int().min(0).optional() }),
+]);
 
 export const QueueJoinSchema = z.object({
   type: z.literal('queue:join'),

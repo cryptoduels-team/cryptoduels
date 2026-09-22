@@ -1,7 +1,7 @@
 # TDD por Layer en CryptoDuels
 
-> Verificado: 2026-08-11
-> Stack: Hardhat 3 + node:test (contracts), Vitest 4.1.10 (worker + frontend), Biome 2.5.7 (lint)
+> Verificado: 2026-09-22
+> Stack: Hardhat 3 + node:test (contracts), Vitest 5.0.1 (worker + frontend), Biome 2.5.12 (lint)
 
 ## Overview
 
@@ -9,9 +9,9 @@ Cada layer del stack tiene su test runner, mock pattern y fixture convention. TD
 
 | Layer | Runner | Mocks | Key Pattern |
 |---|---|---|---|
-| Worker (`apps/worker/`) | Vitest `pool:forks` | `vi.fn()` en I/O, real queues | `createMockDeps()` factory |
+| Worker (`apps/worker/`) | Vitest 5.0+ `pool:forks` | `vi.fn()` en I/O, real queues | `createMockDeps()` factory |
 | Contracts (`contracts/`) | `node:test` + Hardhat EDR | Solidity mock contracts | `loadFixture()` 3-tier chain |
-| Frontend (`apps/web/`) | Vitest + jsdom | Almost none (pure functions) | Message builder helpers |
+| Frontend (`apps/web/`) | Vitest 5.0+ + jsdom | Almost none (pure functions) | Message builder helpers |
 
 **Reglas por layer**:
 - **Worker**: real `MatchmakingQueue`/`DuelStateManager`, mock `duelCreator`/`sessions`/`publicClient`

@@ -96,7 +96,6 @@ lerna-debug.log*
 
 # Misc
 .vercel/
-.railway/
 **/*.tsbuildinfo
 .eslintcache
 .cache/

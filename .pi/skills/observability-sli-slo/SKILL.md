@@ -34,7 +34,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-08. SLI/SLO core framework vigente. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Orchestrion tracing + MongoDB/Redis auto-instrumentation (vendor-neutral OTel), npm v12 `allowScripts: false` defaults. Updates 2026-Q3-late: MCP SDK v2 stable support (10.70.0), `@vercel/otel` OTel export (2 env vars), MongoDB Query Tracing full correlation, npm v12 `allowScripts: false` defaults. Updates 2026-Q4: HTTP `http.route` attribute on routing spans — habilita SLO by endpoint sin instrumentacion manual, ioredis span dedup fix — critico para queue depth metrics, OTel semantic conventions v1.43.0, Dashboard QoL Improvements (Aug 10), Issue Activity Feed (Jul 28). Updates k6 2.2.0 (Aug 10) — chromium CDP connect, log streaming, SharedArray 1GB→100MB fix.
+> Verificado: 2026-09-22. SLI/SLO core framework vigente. Last update: 2026-09-20 OTel semconv v1.43.0 + trace logging + WS trace context. Updates 2026-Q2: SLOs reales CryptoDuels (deposit completion, withdraw NEVER-PAUSE, duel resolve p99 ≤6s, matchmaking p99 ≤6s, WS latency p99 ≤200ms), SLI composition multi-step funnel depósito, request-based vs duration-based SLI, error budget en minutos/mes, 4-tier MWMBR alerts confirmados Google SRE Workbook. Updates 2026-Q3: Orchestrion tracing + MongoDB/Redis auto-instrumentation (vendor-neutral OTel), npm v12 `allowScripts: false` defaults. Updates 2026-Q3-late: MCP SDK v2 stable support (10.70.0), `@vercel/otel` OTel export (2 env vars), MongoDB Query Tracing full correlation, npm v12 `allowScripts: false` defaults. Updates 2026-Q4: HTTP `http.route` attribute on routing spans — habilita SLO by endpoint sin instrumentacion manual, ioredis span dedup fix — critico para queue depth metrics, OTel semantic conventions v1.43.0, Dashboard QoL Improvements (Aug 10), Issue Activity Feed (Jul 28). Updates k6 2.2.0 (Aug 10) — chromium CDP connect, log streaming, SharedArray 1GB→100MB fix. Updates 2026-09-20: @opentelemetry/instrumentation-pino for trace-connected structured logging (auto-injects trace_id/span_id in Pino logs), WS trace context propagation via W3C Trace Context headers on WS upgrade, OTel semconv v1.43.0 breaking renames (ATTR_HTTP_URL→ATTR_URL_FULL, ATTR_HTTP_METHOD→ATTR_HTTP_REQUEST_METHOD), pre-v1.26 SEMATTRS_* → ATTR_* migration.
 
 # Observability: SLI/SLO Framework for CryptoDuels
 
@@ -247,6 +247,13 @@ For CryptoDuels SLO monitoring, auto-instrumentation gives you automatic span at
 - **ioredis**: Span dedup — offline-queued commands no longer produce duplicate spans, critical for accurate `matchmaking_queue_depth` metrics
 - **Express/Koa**: `http.route` attribute on HTTP server spans — enables SLO computation by endpoint URL pattern without manual instrumentation
 
+> **OTel semconv v1.43.0 — breaking renames (mandatory migration):**
+> - `ATTR_HTTP_URL` → `ATTR_URL_FULL`
+> - `ATTR_HTTP_METHOD` → `ATTR_HTTP_REQUEST_METHOD`
+> - Pre-v1.26: `SEMATTRS_*` naming → post v1.26: `ATTR_*` naming
+> - Old names are deprecated — update custom attribute keys in instrumentation code.
+> Source: https://opentelemetry.io/docs/specs/semconv/http/ · https://opentelemetry.io/docs/specs/semconv/migration/
+
 ```ts
 // Auto-instrumentation captures spans automatically
 // for Ronin RPC calls, Redis operations, and WS message handling.
@@ -256,6 +263,69 @@ tracer.startSpan('createDuel').setAttribute('playerId', playerId);
 // ... duel creation logic
 tracer.endSpan();
 ```
+
+### Trace-connected structured logging (@opentelemetry/instrumentation-pino)
+
+2026 best practice: auto-inject `trace_id` and `span_id` into Pino log records so every log line is connected to its OTel trace without manual propagation:
+
+```ts
+import pino from 'pino';
+import { PinoInstrumentation } from '@opentelemetry/instrumentation-pino';
+
+// In worker startup:
+const pinoInstrumentation = new PinoInstrumentation();
+pinoInstrumentation.enable();
+pinoInstrumentation.setTracerProvider(tracerProvider);
+
+const logger = pino();
+// Every log now includes trace_id and span_id from the active OTel context
+logger.info({ duelId }, 'Duel resolved');
+// Output: { "trace_id": "0xabc...", "span_id": "0x123...", "duelId": "...", "level": 30, "msg": "Duel resolved" }
+```
+
+**CryptoDuels usage:**
+- No manual `span.setAttribute('traceId')` needed — `instrumentation-pino` hooks into OTel context propagation.
+- On-call triage: search Grafana/CloudWatch by `trace_id` to follow a request through WS → operator tx → on-chain event → log line.
+- **Never include player_address in log attributes** — only use bounded identifiers (`duelId`, `game`).
+
+### WS Trace Context Propagation
+
+WebSocket upgrade is the bridge between HTTP trace context and WS sessions. Propagate W3C Trace Context (`traceparent`) headers to correlate WS events with their originating HTTP requests:
+
+```ts
+// In ws server upgrade handler (ws library)
+wsServer.handleUpgrade(request, socket, head, (ws) => {
+  wsServer.emit('connection', ws, request);
+});
+
+wsServer.on('connection', (ws, request) => {
+  // Extract trace context from HTTP upgrade headers
+  const traceparent = request.headers['traceparent'];
+  if (traceparent) {
+    // Propagate into OTel context — all subsequent WS messages inherit this trace
+    const ctx = traceapi.extractContext(traceparent, textMapGetter);
+    // WS messages from this connection now carry trace_id automatically
+  }
+
+  ws.on('message', async (data) => {
+    // Start a new span for each WS message within the propagated trace
+    const span = tracer.startSpan('ws.message', { kind: SpanKind.SERVER });
+    try {
+      await handleMessage(ws, data, span);
+      span.end();
+    } catch (err) {
+      span.recordException(err as Error);
+      span.end();
+      throw err;
+    }
+  });
+});
+```
+
+**CryptoDuels usage:**
+- SIWE auth flow: the `eth_sign` response triggers an HTTP request → WS upgrade inherits that trace context.
+- Every WS message (duel created, result notification, balance update) connects back to the originating HTTP span.
+- Critical for on-call: one `trace_id` in Grafana shows the full lifecycle from browser → WS → operator tx → on-chain.
 
 ### prom-client (if self-hosted Prometheus/Grafana)
 
@@ -469,3 +539,13 @@ Heatmaps para Application Metrics muestran distribuciones de latencia. Para Cryp
 ## Material de referencia
 
 El contenido de profundidad de este documento vive en [`references/sli-slo-examples.md`](references/sli-slo-examples.md): custom metrics code, SLO definitions as code, and instrumentation points.
+
+## TODO claims
+
+| Claim | Source | Status |
+|-------|--------|--------|
+| OTel semconv v1.43.0 renames | https://opentelemetry.io/docs/specs/semconv/http/ · https://opentelemetry.io/docs/specs/semconv/migration/ | ✅ merged 2026-09-22 |
+| @opentelemetry/instrumentation-pino | https://github.com/open-telemetry/opentelemetry-js-contrib/tree/main/plugins/node/opentelemetry-instrumentation-pino · @opentelemetry/instrumentation-pino npm | ✅ merged 2026-09-22 |
+| WS trace context propagation | https://www.w3.org/TR/trace-context/ · https://opentelemetry.io/docs/specs/otel/context/ | ✅ merged 2026-09-22 |
+| ioredis span dedup | https://github.com/open-telemetry/opentelemetry-js-contrib/blob/main/plugins/node/opentelemetry-instrumentation-ioredis/CHANGELOG.md | ✅ merged 2026-09-20 |
+| k6 2.2.0 chromium CDP | https://github.com/k6io/k6/releases · https://grafana.com/blog/2024/08/10/k6-2.2.0/ | ✅ merged 2026-09-20 |

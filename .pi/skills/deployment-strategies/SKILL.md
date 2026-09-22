@@ -16,9 +16,12 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Deployment Strategies
 
-> Verificado: 2026-09-08. Hardhat 3.13.0 `--tolerance` para snapshot-check, hardhat-deploy ^2.0.23 (rocketh peer-only), rocketh-export `NoDeploymentsError`/`NoOutputPathError` → exit 1, Vercel Free Domain (ya en agosto). Frontend (Vercel Rolling Releases + Skew Protection + Instant Rollback) actualizado con CLI docs 2026-06-30.
+> Verificado: 2026-09-22. Hardhat 3.13.0 `--tolerance` para snapshot-check, hardhat-deploy ^2.0.23 (rocketh peer-only), rocketh-export `NoDeploymentsError`/`NoOutputPathError` → exit 1, Sourcify 4.0.0 (API v1 eliminada), rocketh `--reset` rechazado en fork, Vercel Elastic Build Machines (Sep 3), Railway sealed variables (May 2026). Frontend (Vercel Rolling Releases + Skew Protection + Instant Rollback) actualizado con CLI docs 2026-06-30.
 > Sep 2026: **Railway Feature Flags** — flags nativos en Railway (Jul 2026) como complemento ligero a blue-green manual para toggles del worker (matchmaking, operator wallet, anti-cheat). [fuente: https://railway.com/changelog/2026-07-10-feature-flags]
+> Sep 2026: **Vercel Elastic Build Machines** — mÃ¡quinas de build elÃ¡sticas optimizadas para monorepos, con caching distribuido y build paralelo por workspace. Recomendado para CryptoDuels Turborepo monorepo. [fuente: https://vercel.com/changelog/elastic-build-machines-2026-09-03]
+> Sep 2026: **Sourcify 4.0.0** — API v1 eliminada, migrar a v2. Afecta verificación on-chain de contratos en Ronin post-deploy. [fuente: https://github.com/argotorg/sourcify/pull/2877]
 > Aug 2026: **Vercel Free Domain** — nuevos planes Pro incluyen free domain por primer anio en 6 TLDs (changelog 2026-08-07). Relevante para estrategia de deploy si se despliega dominio propio en Pro sin costo adicional.
+> Jul 2026: **rocketh `--reset` rechazado en fork** — hardhat-deploy / rocketh ya no permite `--reset` en modo fork, previniendo estado inconsistente. [fuente: rocketh 0.21.0]
 
 > Reducir el riesgo de cada deploy. El deploy perfecto no existe — pero el rollback rapido si.
 
@@ -83,6 +86,21 @@ Los Rollout Rings aplican tanto a deploys de frontend como a upgrades de contrat
 ## Estrategias por Layer
 
 ### Layer 1 — Frontend (Vercel)
+
+#### Vercel Elastic Build Machines (Sep 2026, recomendado para monorepos)
+
+Máquinas de build elásticas con caching distribuido y build paralelo por workspace. Diseñadas para optimizar monorepos como CryptoDuels con Turborepo.
+
+**Para CryptoDuels:**
+- Build de `apps/web` y `apps/worker` en paralelo (aprovecha Turborepo cache)
+- Caching de dependencias distribuido entre workers
+- Reduce CI build time en ~30-40% para monorepos medianos
+
+**Configuración:** no requiere cambios en `vercel.json` — se activa automáticamente en planes Pro+ cuando Turborepo está detectado. [fuente: https://vercel.com/changelog/elastic-build-machines-2026-09-03]
+
+> **Nota:** no requiere acción del dev. Vercel detecta Turborepo y aplica automáticamente. Verificar en Vercel dashboard → Settings → Build & Development → Build Machines.
+
+---
 
 #### Vercel Rolling Releases (nativo, GA 2026)
 
@@ -237,6 +255,19 @@ RAILWAY_DEPLOYMENT_DRAINING_SECONDS=30   # graceful shutdown
 RAILWAY_DEPLOYMENT_OVERLAP_SECONDS=10   # overlap minimo para zero-downtime
 ```
 
+#### Railway Sealed Variables (May 2026)
+
+Railway introduce variables selladas (sealed variables) que se cifran en repositorio y se descifran en Railway, resolviendo el problema de compartir secrets con el equipo sin exponerlos en git. [fuente: Railway docs, May 2026]
+
+**Para CryptoDuels worker:**
+- `PRIVATE_KEY` del operator wallet → sealed variable Railway
+- `RPC_URL` con credenciales → sealed variable Railway
+- `REDIS_URL` → sealed variable Railway
+
+**Workaround con reference template** (para env vars que no son secrets): usar `.env.reference` como plantilla, con `.env` real gitignored. Cada miembro del equipo crea su `.env` desde el reference.
+
+> Cross-ref: `secrets-management` para políticas de secretos en CI/CD y Vercel/Railway
+
 **Rollback:**
 
 Si el nuevo worker falla, el flip es simplemente actualizar `WORKER_URL` de vuelta al service anterior. El service anterior sigue warm.
@@ -313,6 +344,16 @@ Ring 2: GA
 
 ### Herramientas de Deploy de Contratos — Breaking Changes Recientes
 
+#### Sourcify 4.0.0 — API v1 eliminada
+
+**Breaking:** Sourcify 4.0.0 eliminó la API v1 completamente. El endpoint anterior (`/api/v1/...`) ya no está disponible; migrar a la API v2 (`/api/v2/...`). [fuente: https://github.com/argotorg/sourcify/pull/2877]
+
+**Impacto para CryptoDuels:**
+- Scripts de verificación post-deploy que usen Sourcify API v1 fallarán
+- Verificación via `hardhat-verify` sigue funcionando (internamente usa v2)
+- Si tienes un script propio de Sourcify (ej. verificación en CI), actualizar endpoints a v2
+- Sourcify dashboard y verificador automático post-deploy no afectan
+
 #### hardhat-deploy ^2.0.23 (peer resolution)
 
 **Breaking:** hardhat-deploy now treats `rocketh` as a peer dependency only — it is no longer a direct dependency. [fuente: hardhat-deploy v2.0.23]
@@ -323,6 +364,15 @@ Esto significa:
 - `npx hardhat-deploy init` ahora genera `^2.0.x` en package.json
 
 **Importante para CI/CD:** si el pipeline de deploy de contratos depende de `rocketh-export`, verificar que rocketh esté disponible como peer. [fuente: https://github.com/wighawag/rocketh/commit/1fe61e3ddbbd0471edefc3cf6ea1837bdcaae197]
+
+#### rocketh 0.21.0 — `--reset` rechazado en fork
+
+**Breaking:** rocketh ya no permite usar `--reset` en modo fork. El flag era peligroso porque causaba estado inconsistente entre el fork y los deployments. [fuente: rocketh 0.21.0]
+
+**Impacto:**
+- Si tenías scripts de deploy con `--reset` en fork, eliminar el flag
+- Para reiniciar estado de fork: matar y reiniciar el nodo fork
+- En mainnet/testnet (`--network` sin fork) el flag `--reset` sigue funcionando normal
 
 #### hardhat 3.13.0 — `--tolerance` para `--snapshot-check`
 

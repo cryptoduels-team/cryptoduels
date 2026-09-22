@@ -37,7 +37,7 @@ For CryptoDuels: **WebSocket is the API**. HTTP surfaces are auxiliary (health c
 3. **Next.js Route Handlers** — read queries for UI: balances, duel history, leaderboards
 4. **Server Actions** — only if forms appear in the UI (mutations triggered by a human from the Next.js UI)
 
-**WebSocket server** (`ws` 8.21.1) on the worker handles **all game actions**: matchmaking, duel state, notifications, and all fund-related operations.
+**WebSocket server** (`ws` 8.21.3) on the worker handles **all game actions**: matchmaking, duel state, notifications, and all fund-related operations.
 
 Auth: **SIWE (Sign-In With Ethereum, EIP-4361)** — wallet signature verification, NOT session-based auth.
 
@@ -71,7 +71,7 @@ Backend Worker (Node.js — Railway)
 | **CSRF** | Protected by Next.js origin check | Must implement manually |
 | **Testing** | Harder (wrap business logic) | Easier (standard Request/Response) |
 
-**Security note (May 2026):** Next.js 16.2.6 patches 12 vulnerabilities including CSP nonce XSS (CVE-2026-44581). Middleware is NOT a security boundary — auth checks must live in Route Handlers, Server Actions, and the Data Access Layer. Patch to 16.2.6+ immediately.
+**Security note (May 2026):** Next.js 16.2.6 patches 12 vulnerabilities including CSP nonce XSS (CVE-2026-44581). Middleware is NOT a security boundary — auth checks must live in Route Handlers, Server Actions, and the Data Access Layer. Current project version (16.3.5) satisfies this requirement.
 
 ### SIWE Nonce Endpoint
 

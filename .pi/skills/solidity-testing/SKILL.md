@@ -15,6 +15,7 @@ auto_invoke:
   - "testear upgrades UUPS"
   - "crear fixtures y mocks"
   - "ejecutar hardhat test"
+  - "ejecutar forge test / mutation testing"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   filePattern:
@@ -25,6 +26,8 @@ metadata:
     - "hardhat test"
     - "hardhat coverage"
     - "hardhat gas"
+    - "forge test"
+    - "forge snapshot"
   priority: 80
 ---
 
@@ -42,7 +45,7 @@ metadata:
 
 # Solidity Testing — CryptoDuels
 
-> Verificado: 2026-09-08 — Hardhat **3.16.0** (slang-solx plugin, fast compilation via Rust config parsing), `hardhat-node-test-runner` **3.1.0**, rocketh **0.19.9**, fast-check **4.9.0**. OZ Hardhat Upgrades **4.0.2**. OZ Contracts **5.7.0** (proxy init breaking, EIP712 ShortString). forge-std **1.16.2**. **Foundry v1.8.1**: isolate default, symbolic testing, `--mutate`, `--brutalize`, `forge fuzz` CLI, improved fuzzer. Echidna **v2.3.3**. Medusa **v1.5.1**. Changelog completo: [references/hardhat-changelog.md](references/hardhat-changelog.md). OZ test-helpers abandonado (v0.5.16, 2024-09). Assertions → node:assert + viem.
+> Verificado: 2026-09-22 — Hardhat **3.17.0** (gas estimation mode default, EDR v0.20.0, crypto deps v2/v3), `hardhat-node-test-runner` **3.1.0**, rocketh **0.21.0** (Node 22+), fast-check **4.10.2**. OZ Hardhat Upgrades **4.1.0**. OZ Contracts **5.7.0** (proxy init breaking, EIP712 ShortString). forge-std pin SHA bf647bd6. **Foundry v1.8.3**: Glamsterdam support, nested broadcast nonce fix, dynamic test linking fix, `forge reinit`, gas snapshot compatibility fix, symbolic follow-up improvement, invariant corpus preservation, separated corpus paths for overloaded fuzz tests, symbolic `expectCall`/`expectRevert` alignment. v1.8.3 = v1.8.1 + Glamsterdam work. r1.8.2 no publicado por RUSTSEC-2026-0285. Echidna **v2.3.3**. Medusa **v1.5.1**. Stryker **10.0.0**. Changelog completo: [references/hardhat-changelog.md](references/hardhat-changelog.md). OZ test-helpers abandonado (v0.5.16, 2024-09). Assertions → node:assert + viem.
 >> **HH 3.14 Breaking**: gas snapshots usan **BigInt** ([#8488](https://github.com/NomicFoundation/hardhat/pull/8488)); counterexamples hex strings ([#8500](https://github.com/NomicFoundation/hardhat/pull/8500)); setUp() stack traces fix ([#8540](https://github.com/NomicFoundation/hardhat/pull/8540)); resolver containment ([#8514](https://github.com/NomicFoundation/hardhat/pull/8514)).
 >> **HH 3.13.0**: `--tolerance` drift % ([#8487](https://github.com/NomicFoundation/hardhat/pull/8487)); stack traces → `-vvvvv`+ ([#8454](https://github.com/NomicFoundation/hardhat/pull/8454)).
 >> **HH 3.12.0**: `--grep-exclude` ([#8442](https://github.com/NomicFoundation/hardhat/pull/8442)); stack traces fix ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
@@ -152,7 +155,7 @@ Usar `foundryup` o GitHub releases directamente.
 
 Alternativa/complemento a Stryker sin config externa. Genera mutaciones del bytecode y verifica que tests las matan.
 
-**CryptoDuels**: complementa Stryker (`@stryker-mutator/core` 9.6.1) que ya usamos para Vault/GameResolver. `forge test --mutate` es más rápido pero menos configurable. Usar ambos: `forge test --mutate` para quick feedback, Stryker para detailed report.
+**CryptoDuels**: complementa Stryker (`@stryker-mutator/core` 10.0.0) que ya usamos para Vault/GameResolver. `forge test --mutate` es más rápido pero menos configurable. Usar ambos: `forge test --mutate` para quick feedback, Stryker para detailed report. HH 3.17.0 cambia el `gasEstimationMode` default a `"noInternalOutOfGas"` — previene resultados engañosos cuando llamadas internas se quedan sin gas. Config: `gasEstimationMode` en network config.
 
 > [PR #13091](https://github.com/foundry-rs/foundry/pull/13091)
 
@@ -180,11 +183,34 @@ Corpus seeding desde calls observados, constant folding, edge coverage sin colis
 
 > [PR #15220](https://github.com/foundry-rs/foundry/pull/15220)
 
-### Patch v1.8.1 — Regression fixes
+### Patch v1.8.3 — Security fix + Glamsterdam + bugfixes
 
-Última versión estable. Parches de regresiones de v1.8.0.
+**v1.8.2 fue skipped** (no publicado) por RUSTSEC-2026-0285 en `rustls`. Las binaries parcheadas se distribuyen como v1.8.3.
 
-> [Source](https://github.com/foundry-rs/foundry/releases)
+Novedades v1.8.3:
+- **Glamsterdam hardfork** soporte extendido (T13 support via Tempo)
+- **nested broadcast nonce fix** bajo isolation: nonces de sender avanzan correctamente cuando nested broadcast call no se ejecuta como tx separado
+- **dynamic test linking fix**: malformed Solidity para constructor expressions con parentesis `(new Target){value: 1 ether}()` y calls sin options
+- **`forge reinit`** subcommand: force-restore Git submodules a revisiones grabadas
+- **runtime `--hardfork` override** para Forge y Chisel
+- **Cast `safe` y `token` commands** añadidos
+- **Gas snapshot compatibility** — updated execution gas accounting, `startSnapshotGas`/`stopSnapshotGas` preserve post-refund measurements
+- **Invariant corpus preservation** fix (#16837)
+- **Symbolic follow-up** improvement with branch-frontier artifacts (#16614, #16823)
+
+> [v1.8.3 Release](https://github.com/foundry-rs/foundry/releases/tag/v1.8.3)
+> [PR #16853](https://github.com/foundry-rs/foundry/pull/16853) — nested broadcast nonce
+> [PR #16854](https://github.com/foundry-rs/foundry/pull/16854) — dynamic test linking
+> [PR #16508](https://github.com/foundry-rs/foundry/pull/16508) — `forge reinit`
+
+### Patch v1.8.1 — Regression fixes (historical, superseded by v1.8.3)
+
+> **SUPERSeded by v1.8.3**. Kept for reference only.
+
+- `expectRevert`: corrige revert solo para CREATE frames (antes rebotaba en call frames)
+- `expectEmit`: ahora preserva reverts correctamente
+
+> [PR #14615](https://github.com/foundry-rs/foundry/pull/14615)
 
 ### Breaking 6 (OZ 5.7.0): Proxy init mandan + EIP712 fallback removal
 
@@ -201,30 +227,32 @@ Ver sección completa [Echidna v2.3.x](#echidna-v23x--testing-invariant) más ab
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | **3.16.0** (slang-solx plugin opt-in, fast Rust config parsing; BigInt gas snapshots, hex counterexamples, resolver containment) |
+| Framework | Hardhat | **3.17.0** (gasEstimationMode default "noInternalOutOfGas", EDR v0.20.0, crypto deps @noble v2/v3, ethereum-cryptography v3; slang-solx plugin, fast Rust config parsing; BigInt gas snapshots, hex counterexamples, resolver containment) |
 | Toolbox (recomendado HH3) | `@nomicfoundation/hardhat-toolbox-viem` | Latest — viem + node:test, oficial Nomic |
 | Toolbox (legacy HH2) | `@nomicfoundation/hardhat-toolbox` | Solo si sigues con ethers + Mocha |
 | Test runner | `@nomicfoundation/hardhat-node-test-runner` **3.1.0** | node:test recomendado (nativo Node, sin deps externas); peer dep HH ≥3.8.0; `--grep-exclude` support |
-| Deploy (HH3) | `hardhat-deploy` ^2.0.8 + `rocketh` **0.19.9** | ESM nativo, fixtures via `loadAndExecuteDeploymentsFromFiles` |
-| Assertions chai-style | `@nomicfoundation/hardhat-viem-assertions` | Incluye `anyValue` predicate |
-| Forge Std | **1.16.2** | Vm cheatcode updates (#872,#883); stdJson key syntax fix; NatSpec for StdUtils/StdAssertions — source: https://github.com/foundry-rs/forge-std/releases/tag/v1.16.2 |
+| Deploy (HH3) | `hardhat-deploy` ^2.0.26 + `rocketh` **0.21.0** | ESM nativo, fixtures via `loadAndExecuteDeploymentsFromFiles`. ⚠️ rocketh 0.21.0 requiere **Node 22+** |
+| Assertions chai-style | `@nomicfoundation/hardhat-viem-assertions` **3.1.3** | Incluye `anyValue` predicate |
+| Forge Std | **bf647bd6** (commit SHA) | Vm cheatcode updates (#872,#883); stdJson key syntax fix; NatSpec for StdUtils/StdAssertions |
 | Network Helpers | `@nomicfoundation/hardhat-network-helpers` | Via toolbox |
-| Upgrade Testing | `@openzeppelin/hardhat-upgrades` **4.0.2** | Solo tests locales — NO usar para deploy en Ronin; peer dep HH ≥3.6.0 |
+| Upgrade Testing | `@openzeppelin/hardhat-upgrades` **4.1.0** | Solo tests locales — NO usar para deploy en Ronin; peer dep HH ≥3.6.0 |
 | Coverage | Built-in (HH3 `--coverage`) | Output `coverage/html/index.html` + `coverage/lcov.info` |
 | Gas Reporter | Built-in (HH3 `--gas-stats`) o `hardhat-gas-reporter` v2.3+ (HH2) | — |
-| Property testing | `fast-check` **4.9.0** | latest; 4.7 features still valid (see below) |
-| Mutation testing | `@stryker-mutator/core` **9.6.1** + Foundry `--mutate` (v1.8.0) | ≥75% en Vault/GameResolver (GGA rules); Foundry `--mutate` para quick feedback |
-| Fuzzing (Solidity) | Foundry `forge test` **v1.8.1** | 10k runs default; symbolic (`--symbolic`), mutation (`--mutate`), brutalize (`--brutalize`) |
+| Property testing | `fast-check` **4.10.2** | latest; 4.7 features still valid (see below) |
+| Mutation testing | `@stryker-mutator/core` **10.0.0** + Foundry `--mutate` (v1.8.0) | ≥75% en Vault/GameResolver (GGA rules); Foundry `--mutate` para quick feedback. Stryker 10.x: @inquirer/prompts v8, commander v14, execa v9 |
+| Fuzzing (Solidity) | Foundry `forge test` **v1.8.3** | 10k runs default; symbolic (`--symbolic`), mutation (`--mutate`), brutalize (`--brutalize`). v1.8.3: Glamsterdam, nested broadcast nonce fix, `forge reinit`, gas snapshot compatibility fix, invariant corpus preservation, symbolic follow-up improvement. r1.8.2 no publicado por RUSTSEC-2026-0285. |
 | Medusa | **v1.5.1** | Cheatcodes `assertEq`/`assertGte` (paridad forge-std); [Source](https://github.com/crytic/medusa/pull/806) |
 | Language | TypeScript (strict) | 6.0.x (6.0.3 en proyecto) |
 
 > Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` 3.1.0 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`.
+>> **HH 3.17.0**: `gasEstimationMode` default a `"noInternalOutOfGas"` (evita resultados engañosos eth_estimateGas), EDR v0.20.0, crypto deps update (@noble/hashes 2, @noble/ciphers 2, ethereum-cryptography 3). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0)
 >> **HH 3.15.0**: compilación de Solidity tests más rápida (config parsing portado a Rust). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0)
 >> **HH 3.16.0**: plugin opt-in `hardhat-slang-solx` para compilation más rápida. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0)
+>> **HH 3.17.0**: gas estimation mode `noInternalOutOfGas`, improved Ethers test performance, cryptography deps update (@noble/hashes → 2, ethereum-cryptography → 3, micro-eth-signer → 0.19). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0)
 >> **HH 3.12.0 Bugfix**: stack traces vacíos en Solidity test failures con `-vvv` ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)); stack traces faltantes cuando invariant falla en check inicial ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
-> **forge-std v1.16.2**: SOLC_LATEST 0.8.35, `error`→`err`, new: `expectAndMockCall`, `console.table`, `currentFilePath()`. [Source](https://github.com/foundry-rs/forge-std/pull/854)
+> **forge-std** (SHA `bf647bd6`): SOLC_LATEST 0.8.35, `error`→`err`, new: `expectAndMockCall`, `console.table`, `currentFilePath()`. [Source](https://github.com/foundry-rs/forge-std/pull/854)
 > **hardhat-viem 2.1.4**: Load `viem` via `require` instead of dynamic import. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/%40nomicfoundation%2Fhardhat-viem%402.1.4)
-> **rocketh v0.19.9**: Latest. ESM nativo, `rocketh/config.ts`, `deployViaProxy` declarativo. [Source](https://www.npmjs.com/package/rocketh?activeTab=versions)
+> **rocketh v0.21.0**: Latest. ESM nativo, `rocketh/config.ts`, `deployViaProxy` declarativo. ⚠️ **Requiere Node 22+**. [Source](https://www.npmjs.com/package/rocketh/v/0.21.0)
 
 ## Test Runner: node:test vs Mocha (HH3)
 
@@ -356,6 +384,7 @@ it('withdraw transfers USDC to player', async () => {
   assert.equal(await usdc.read.balanceOf([player1.account.address]) - before, parseUnits('50', 6));
 });
 ```
+
 ## Test Filtering (HH 3.12.0+)
 
 `--grep` filtra tests por nombre. `--grep-exclude` (HH 3.12.0+) aplica exclusión DESPUÉS del include.

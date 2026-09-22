@@ -29,7 +29,7 @@ metadata:
   priority: 50
 ---
 
-> Verificado: 2026-08-07. Adaptado de BountyForge v3.0.0 (Gabson0x/bountyforge) para OpenCode.
+> Verificado: 2026-09-22. Adaptado de BountyForge v3.0.0 (Gabson0x/bountyforge) para OpenCode. Actualizado con OWASP ACS (2026-09-01), OWASP GenAI Exploit Round-up Q1 2026, OWASP GenAI Memory Attack Surface.
 
 # BountyForge — Bug Bounty Hunter
 
@@ -113,6 +113,7 @@ python3 tools/threat_intel.py --program TARGET --limit 10
 | `economic-security-agent` | Flash loans, oracle manipulation |
 | `recon-agent` | Subdomains, secrets, cloud misconfig |
 | `crypto-math-agent` | Overflow, precision, signatures |
+| `ai-agent-security` | Prompt injection, tool misuse, excessive agency, memory poisoning, indirect injection (OWASP ACS + ASI01-10) |
 
 **Flexibility**: If agent finds something outside domain → probe it NOW, don't defer.
 
@@ -198,7 +199,7 @@ python3 tools/refutation.py --target TARGET --all
 | Open redirect | OAuth redirect_uri accepts domain | Auth code theft → ATO |
 | GraphQL introspection | Missing field-level auth | Mass PII exfil |
 
-See `references/h100-chains.md` for 12 proven H100 chains.
+See `references/h100-chains.md` for 12 proven H100 chains + 4 AI/Agent chains.
 
 ---
 
@@ -224,11 +225,11 @@ Below 60 → LEAD only.
 | `references/report-formatting.md` | Platform report templates |
 | `references/cvss-guide.md` | CVSS 3.1 scoring |
 | `references/supervisor.md` | Triage pipeline |
-| `references/h100-chains.md` | 12 proven H100 attack chains |
+| `references/h100-chains.md` | 12 proven H100 + AI/Agent chains |
 | `references/vuln-checklists.md` | IDOR, SSRF, XSS, SQLi checklists |
 | `references/cicd-security.md` | GitHub Actions security |
 | `references/cloud-infra.md` | Cloud/infra hunting |
-| `references/llm-ai-security.md` | OWASP ASI01-ASI10 |
+| `references/llm-ai-security.md` | OWASP ASI01-ASI10, ACS, GenAI Exploit Round-up, Memory Attack Surface |
 | `references/tool-guide.md` | Full tool documentation |
 
 ---

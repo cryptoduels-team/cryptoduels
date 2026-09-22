@@ -1,6 +1,6 @@
 # RAG Security — Checklist verificable (G1-G46)
 
-Extraido de `SKILL.md` (2026-09-08). La columna `Auto` marca las reglas que un script puede
+Extraido de `SKILL.md` (2026-09-22). La columna `Auto` marca las reglas que un script puede
 verificar; las de `Manual` requieren revision humana.
 
 
@@ -46,6 +46,9 @@ verificar; las de `Manual` requieren revision humana.
 | G38 | Mix-Up Attack prevention | ✅ | | |
 | G39 | Scope Minimization | ✅ | | |
 | G40 | Local MCP Server Compromise | ✅ | | |
+| G40a | initialize eliminado (stateless) | ✅ | | |
+| G40b | _meta obligatorio per-request | ✅ | | |
+| G40c | server/discover obligatorio | ✅ | | |
 | G41 | MCP Tasks polling auth | ✅ | | |
 | G42 | MCP Tasks cancel rate limit | ✅ | | |
 | G43 | MCP Tasks input validation | ✅ | | |

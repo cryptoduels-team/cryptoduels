@@ -460,6 +460,37 @@ describe('useWebSocket — error/edge paths', () => {
     expect(cleanupInSend).not.toMatch(/const cleanup = \(\)/);
   });
 
+  it('UW.E13 — code 4004 anticheat closes terminal, no reconnect, logs ws:closed_anticheat', async () => {
+    setWalletConnected(true);
+    const { result } = renderWsHook();
+
+    const ws = MockWebSocket.lastInstance();
+    const countBefore = MockWebSocket.instances.length;
+
+    act(() => {
+      ws.simulateClose(4004, 'anticheat_violation');
+    });
+
+    // State goes directly to disconnected — no reconnecting phase
+    expect(result.current.state).toBe('disconnected');
+
+    // No new WebSocket instance was created (no reconnection)
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(MockWebSocket.instances.length).toBe(countBefore);
+
+    // ws:closed_anticheat was emitted via the error-level path (first arg)
+    const anticheatLog = (wsLog as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
+      (call) => call[0] === 'ws:closed_anticheat',
+    );
+    expect(anticheatLog).toBeDefined();
+    expect(anticheatLog![1]).toMatchObject({
+      code: 4004,
+      reason: 'anticheat_violation',
+    });
+  });
+
   it('UW.E9 — disconnect() clears an active reconnect timer', async () => {
     setWalletConnected(true);
     const { result } = renderWsHook();

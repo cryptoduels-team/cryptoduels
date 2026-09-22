@@ -76,18 +76,32 @@ rules:
     description: "require with string messages is forbidden — detected by require-with-string detector"
     severity: error
 
-  - id: aderyn-analysis/state-change-without-event
+  - id: aderyn-analysis/state-variable-changes-without-events
     type: anti-pattern
     target: "contracts/**/*.sol"
     expect: "balances\\[|duel\\[|inDuel\\["
-    description: "State changes must emit events — detected by state-change-without-event"
+    description: "State changes must emit events — detected by state-variable-changes-without-events (renamed from state-change-without-event)"
     severity: warn
+
+  - id: aderyn-analysis/state-variable-could-be-constant
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "uint256|address|bool"
+    description: "State variables that never change should be constant — detected by state-variable-could-be-constant"
+    severity: info
+
+  - id: aderyn-analysis/state-variable-could-be-immutable
+    type: pattern
+    target: "contracts/**/*.sol"
+    expect: "uint256|address|bool"
+    description: "State variables set in constructor should be immutable — detected by state-variable-could-be-immutable"
+    severity: info
 
   - id: aderyn-analysis/version-up-to-date
     type: config
     target: ".pi/skills/aderyn-analysis/SKILL.md"
-    expect: "version_tracked.*0\\.6\\.8"
-    description: "Skill version_tracked must match latest Aderyn release"
+    expect: "version_tracked.*0\\.6\\.8.*verified.*2026-09-22"
+    description: "Skill version_tracked must match latest Aderyn release and verified date must be current"
     severity: warn
 
   - id: aderyn-analysis/mcp-server-available

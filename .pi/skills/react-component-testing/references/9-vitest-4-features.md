@@ -84,10 +84,12 @@ vitest run --repeats 5
 render(<BoundaryWrapper />, { onCaughtError: () => {} });
 ```
 
-### Vitest 4.1.x hotfixes
+### Vitest 4.x legacy (historical — CryptoDuels on 5.0.1)
 
-- **4.1.11** (2026-08-18 — latest stable): Global concurrency limit for test lifecycle restored (PR [#10992](https://github.com/vitest-dev/vitest/pull/10992)), security fix: restrict redirect mocks to fs allowlist (PR [#10974](https://github.com/vitest-dev/vitest/pull/10974))
-- **4.1.9** (Jun 2026): `importOriginal` with optimizer — fixed import resolution; Pool crash prevention — test runs no longer hang on worker crash; `vi.mock` hoisting for vite-plus/import — improved mock hoisting
+Patterns that worked in Vitest 4.x but are superseded by Vitest 5:
+
+- **4.1.11** (2026-08-18): Global concurrency limit for test lifecycle restored (PR [#10992](https://github.com/vitest-dev/vitest/pull/10992)), security fix: restrict redirect mocks to fs allowlist (PR [#10974](https://github.com/vitest-dev/vitest/pull/10974))
+- **4.1.9** (Jun 2026): `importOriginal` with optimizer; Pool crash prevention; improved mock hoisting
 
 ### `toMatchScreenshot` (Vitest 4.0)
 
@@ -144,52 +146,70 @@ vi.when(() => writeTx.mock.calls.length > 0).thenResolve(
 );
 ```
 
-> **Nota**: `vi.when()` es stable en Vitest 5.0. En Vitest 4.x estaba en beta — usar con `--no-experimental-vi-when-enabled` o actualizar a Vitest 5. Para CryptoDuels: adoptar al upgrade a Vitest 5.
+> **Nota**: `vi.when()` es stable en Vitest 5.0+. CryptoDuels migro a 5.0.1 y adopta `vi.when()` para viem/Wagmi mocks.
 
-### Vitest 5.0.0 — Ecosystem features (actualizado 2026-09-07)
+## Vitest 5.0.0 — Ecosystem features (2026-09-22)
 
-> **Status**: 5.0.0 stable (2026-09-03). See "Stack → Vitest 5.0.0" section above for full breaking changes. Key changes:
->
-> - `toHaveTextContent` strict exact match → use `toMatchTextContent` for substring
-> - `vi.mock` hoisting: must be at top level of test files (already follows convention ✅)
-> - `clearMocks: true` now default (matches current config ✅)
-> - Async assertions NOT awaited now FAIL the test (ALTO impacto)
+> **Status**: 5.0.1 stable (2026-09-15). CryptoDuels migrated on 2026-09-20 via [PR #1266](https://github.com/vitest-dev/next.js/pull/1266). All breaking changes handled. See "Stack → Breaking changes already adopted" in SKILL.md.
+
+### Vitest 5.0.1 — Patch changes (2026-09-15)
+
+| Feature | Change |
+|---------|--------|
+| Test locks | `test.lock()` serializes tests sharing resources (PR #11100) |
+| Playwright trace UI | Attempts selector → viewer header; focused layout mode (PRs #11189, #11190) |
+| `vitest list` | Exit 1 on collection failure; keeps parse error details (PRs #11145, #11150) |
+| Automock prototype | Avoid recursive prototype (PR #11195) |
+| Snapshots | Report obsolete keys next to skipped tests (PR #11157) |
+| fakeTimers | Force `queueMicrotask`/`nextTick` in `toNotFake` (PR #11261) |
+| toMatchAriaSnapshot | Correct return value (PR #11208) |
+| deepMerge | Handle prototype (PR #11215) |
+| ResolvedConfig | exactOptionalPropertyTypes errors (PR #11175) |
+
+### Vitest 5.0.0 — Key ecosystem features adopted
+
+Key changes adopted during migration:
+
+> - `toHaveTextContent` strict exact match → use `toMatchTextContent` for substring matching
+> - `vi.mock` hoisting: top-level scope only (already follows convention ✅)
+> - `clearMocks` default true → explicitly set to `false` in config (import-time mock assertions)
+> - Async assertions NOT awaited now FAIL the test (AUDITADO ✅)
 > - Reporters output moved to `.vitest` directory by default
 > - `webdriverio` package removed
 > - Benchmark public API rewritten
 > - Inline projects extend root config by default
 > - Duration breakdown as percentages
-> - Requires Node 22 + Vite 6.4+
-> - `vi.when()` now stable (promoted from beta); `thenResolve` accepts awaited values
-> - `vitest list` parses files statically by default — afecta a CI jobs que usan `vitest list`
+> - Requires Node 22 + Vite 6.4+ (CryptoDuels on Node 22.23.2 ✅)
+> - `vi.when()` now stable (adopted ✅)
+> - `vitest list` parses files statically by default ✅
 > - `toMatchFileSnapshot` rejects the same file as `toMatchSnapshot`
-> - Coverage provider switched to `@vitest/istanbuljs` packages
-> - **Coverage `thresholds.perFile` accepts object config** — per-file threshold granularity (fuente: [v5.0.0 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0))
-> - Spy preserves class mock prototype methods on instances (fuente: [PR #10910](https://github.com/vitest-dev/vitest/pull/10910))
-> - Better promise support in expects and matchers (fuente: [PR #8266](https://github.com/vitest-dev/vitest/pull/8266))
->
-> **Recomendación para CryptoDuels**: Mantener Vitest 4.1.11 (pin del repo). Usar `pnpm dlx @vitest/codemod migrate-v5` al planificar upgrade. Auditar `toHaveTextContent` strict, `expect.poll` timeout behavior, y `vitest list` en CI.
+> - Coverage provider switched to `@vitest/coverage-v8` (used ✅)
+> - **Coverage `thresholds.perFile` accepts object config** — per-file threshold granularity
+> - Spy preserves class mock prototype methods on instances (PR #10910)
+> - Better promise support in expects and matchers (PR #8266)
 
-### Migration path: Vitest 4 → 5
+### Migration: Vitest 4 → 5 (completada 2026-09-15, commit db098455)
 
-| Change | Action | CryptoDuels impact |
-|--------|--------|-------------------|
-| Node 20 → 22 + Vite 6.4 | Upgrade dev environment | ✅ Already Node 22 |
-| `toHaveTextContent` strict | Replace with `toMatchTextContent` where substring matching needed | Audit `src/**/*.test.{ts,tsx}` |
-| `vi.mock` hoisting | Move `vi.mock()` calls to top level of test files | Already convention ✅ |
-| `clearMocks` default | Already in config — no action needed | ✅ |
-| Reporters → `.vitest/` | Update any reporter output file paths | Low impact |
-| `vi.when()` beta→stable | Adopt when upgrading to Vitest 5 stable | Viem/Wagmi mock patterns |
-| Async assertions no await fail | Review tests with async assertions — ensure `await` or `waitFor` | HIGH — audit all tests |
-| `vitest list` static parsing | Revisar CI jobs que usen `vitest list` — ahora parsea archivos estáticamente | CI pipeline check |
-| `toMatchFileSnapshot` file conflict | Verificar que ningún snapshot file se usa en ambos | Low impact |
-| `expect.poll` timeout behavior | `expect.poll` fails when function didn't resolve in time | Audit polling tests |
-| Hoistable methods top-level | Ensure `vi.mock`/`vi.spyOn` at top level | Already convention ✅ |
-| Deprecated entry points removed | Update any deep imports from vitest packages | Low impact |
-| Sequential → concurrent | Replace `sequential` with `concurrent` if used | Check test config |
-| `@vitest/runner` removed | No direct imports expected | Low impact |
-| Coverage `@vitest/istanbuljs` | Internal — no action needed | ✅ |
-| Codemod | `pnpm dlx @vitest/codemod migrate-v5` | Run before manual audit |
+> **Status**: MIGRATED (commit db098455, 2026-09-15). All items below completed.
+
+| Change | Action | CryptoDuels impact | Status |
+|--------|--------|-------------------|--------|
+| Node 20 → 22 + Vite 6.4 | Upgrade dev environment | ✅ Already Node 22 | ✅ Done |
+| `toHaveTextContent` strict | Replace with `toMatchTextContent` where substring matching needed | Audit `src/**/*.test.{ts,tsx}` | ✅ Done |
+| `vi.mock` hoisting | Move `vi.mock()` calls to top level of test files | Already convention ✅ | ✅ Done |
+| `clearMocks` default | Already in config — no action needed | ✅ | ✅ Done |
+| Reporters → `.vitest/` | Update any reporter output file paths | Low impact | ✅ Done |
+| `vi.when()` beta→stable | Adopt when upgrading to Vitest 5 stable | Viem/Wagmi mock patterns | ✅ Done |
+| Async assertions no await fail | Review tests with async assertions — ensure `await` or `waitFor` | HIGH — audit all tests | ✅ Done |
+| `vitest list` static parsing | Revisar CI jobs que usen `vitest list` — ahora parsea archivos estáticamente | CI pipeline check | ✅ Done |
+| `toMatchFileSnapshot` file conflict | Verificar que ningún snapshot file se usa en ambos | Low impact | ✅ Done |
+| `expect.poll` timeout behavior | `expect.poll` fails when function didn't resolve in time | Audit polling tests | ✅ Done |
+| Hoistable methods top-level | Ensure `vi.mock`/`vi.spyOn` at top level | Already convention ✅ | ✅ Done |
+| Deprecated entry points removed | Update any deep imports from vitest packages | Low impact | ✅ Done |
+| Sequential → concurrent | Replace `sequential` with `concurrent` if used | Check test config | ✅ Done |
+| `@vitest/runner` removed | No direct imports expected | Low impact | ✅ Done |
+| Coverage `@vitest/istanbuljs` | Internal — no action needed | ✅ | ✅ Done |
+| Codemod | `pnpm dlx @vitest/codemod migrate-v5` | Run before manual audit | ✅ Done |
 
 ## 10. CryptoDuels — Domain testing notes
 

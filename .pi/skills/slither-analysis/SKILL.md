@@ -6,7 +6,7 @@ description: >-
   Ronin-specific patterns, triage of findings by severity, slither-mcp / Serena MCP
   integration, OWASP SC Top 10:2026 alignment, 0.11.6 new detectors and CLI flags.
 trigger: "slither, static analysis, security scan solidity, vulnerability scan contracts, slither-mcp"
-verified: 2026-08-26
+verified: 2026-09-22
 auto_invoke:
   - "run slither on contracts"
   - "static analysis solidity"
@@ -21,7 +21,7 @@ scope: contracts
 
 > Static analysis is the first line of defense. Run Slither early, run it often, but know what to trust and what to ignore.
 
-> **Status (verified 2026-08-11):** Slither **0.11.6** (28 jul 2026) — última versión estable. Cambios respecto a 0.11.5:
+> **Status (verified 2026-09-22):** Slither **0.11.6** (28 jul 2026) — última versión estable (confirmado en PyPI + GitHub releases, 2026-09-22). Cambios respecto a 0.11.5:
 > - Nuevo detector: **`msg-value-in-nonpayable`** (PR #2923) — detecta `msg.value` en contratos no payable
 > - **`unprotected-upgrade`** ahora acepta `onlyDelegateCall` como modifier protegido (PR #3014) — reduce FPs en delegatecall upgrade patterns
 > - **C3-linearization** printer para inheritance analysis (PR #2917)

@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-08 (refresh — Vitest 4.1.11 patch, Biome 2.5.12 latest, fast-check 4.9.0, Stryker 10.0.0, Playwright 1.62.1, jsdom 30)
+> Verificado: 2026-09-22 (Vitest 5.0.1 stable, Biome 2.5.14, fast-check 4.10.1, Stryker 10.0.0, Playwright 1.63.0, jsdom 30)
 
 # Testing Patterns
 
@@ -450,4 +450,6 @@ it('client handler accepts every shape allowed by the contract', () => {
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/12-mutation-testing-property-based-testi.md`](references/12-mutation-testing-property-based-testi.md): 12. Mutation Testing & Property-Based Testing, 13. AI-assisted test generation (con caveats), 14b. Biome Testing Lint (pin: `@biomejs/biome@^2.5.10`), 14c. Tailwind 4.3.x — Updates & Deprecations, 14d. jsdom 30 — Node.js Version Breaking Change, 14e. Mutation Testing Trends (2026), 15. Resources, Cross-References por capa.
+El contenido de profundidad de este documento vive en [`references/12-mutation-testing-property-based-testi.md`](references/12-mutation-testing-property-based-testi.md): 12. Mutation Testing & Property-Based Testing, 13. AI-assisted test generation (con caveats), 14b. Biome Testing Lint (pin: `@biomejs/biome@^2.5.14`), 14c. Tailwind 4.3.x — Updates & Deprecations, 14d. jsdom 30 — Node.js Version Breaking Change, 14e. Mutation Testing Trends (2026), 15. Resources, Cross-References por capa.
+
+Vitest config en [`references/vitest-v5-config.md`](references/vitest-v5-config.md): 12. Breaking Changes v4→v5, 13. Multi-project setup, 14. V5 stable features (vi.when, --repeats, clearMocks default), 15. Resources.

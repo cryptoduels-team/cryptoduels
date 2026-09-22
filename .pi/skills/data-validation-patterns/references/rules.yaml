@@ -83,6 +83,6 @@ rules:
   - id: data-validation-patterns/zod-prototype-pollution
     type: config
     target: "**/package.json"
-    expect: "zod.*\\^4\\.(3\\.(6|7|8|9)|4\\.[1-9]|5\\.[0-9])"
-    description: "Zod >=4.3.6 required — prototype pollution fix (CWE-1321). Never use 4.3.0-4.3.5"
+    expect: "zod.*\\^4\\.(3\\.(6|7|8|9)|4\\.[4-9]|4\\.6|[5-9]\\.[0-9])"
+    description: "Zod >=4.3.6 required — prototype pollution fix (CWE-1321). Current: 4.6.5. Never use 4.3.0-4.3.5"
     severity: error

@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-09-08** -- Foundry **v1.8.1** (ultima estable): `--isolate` es **DEFAULT** ([#15226](https://github.com/foundry-rs/foundry/pull/15226)); symbolic testing nativo `forge test --symbolic` ([#14796](https://github.com/foundry-rs/foundry/pull/14796)); mutation testing `forge test --mutate` ([#13091](https://github.com/foundry-rs/foundry/pull/13091)); `forge fuzz` CLI ([#14522](https://github.com/foundry-rs/foundry/pull/14522)); fuzzer corpus seeding + ~18-19% mas rapido ([#15220](https://github.com/foundry-rs/foundry/pull/15220)). Medusa **v1.5.1**: cheatcodes `assert*` ([PR #806](https://github.com/crytic/medusa/pull/806)); memory leak fixes ([#812](https://github.com/crytic/medusa/pull/812)). Echidna v2.3.3 mantenimiento. Halmos symbolic complementario. forge-std v1.16.2, Slither 0.11.6, Hardhat 3.12.0 sin delta. Pin `foundryup --version <tag>` en CI.
+> **Verificado: 2026-09-22** -- Foundry **v1.8.3** (ultima estable): security patch rustls 0.23.45 (RUSTSEC-2026-0285, v1.8.2 retirado, #16856); gas snapshot accounting actualizada para isolated tests con refunds (`startSnapshotGas`/`stopSnapshotGas` baselines pueden cambiar, #16864); symbolic follow-up mejorado con stateful branch-frontier artifacts (#16614, #16823); invariant corpus preservation fix (#16837); separated corpus paths for overloaded fuzz tests (#16307); symbolic `expectCall`/`expectRevert` alignment con concrete execution (#16579, #16668, #16735). v1.8.1 features mantenidas: `--isolate` DEFAULT (#15226), `--symbolic` (#14796), `--mutate` (#13091), `forge fuzz` (#14522), corpus seeding (#15220). Medusa **v1.5.1**, Echidna v2.3.3, Halmos complementario. forge-std pin en SHA bf647bd6, Slither 0.11.6, Hardhat 3.17.0 `noInternalOutOfGas` mode. Pin `foundryup --version v1.8.3` en CI.
 
 ## Context Economy
 
@@ -153,6 +153,12 @@ max_block_delay = 0       # max blocks between calls
 ```
 
 Set `fail_on_revert = true` once handler bounds all inputs. Notes: `assert_all = true` evalua todas las `invariant_*` por run (#12587), `check_interval = 2` es la sweet spot para CryptoDuels (#13133), workers `auto` usa todos los cores (#15726).
+
+### Gas Snapshot Changes in v1.8.3
+
+v1.8.3 changed gas accounting for isolated tests with refunds ([#16864](https://github.com/foundry-rs/foundry/pull/16864), [#16442](https://github.com/foundry-rs/foundry/pull/16442), [#16490](https://github.com/foundry-rs/foundry/pull/16490)). If invariant tests use `startSnapshotGas`/`stopSnapshotGas` with refunding calls, **whole-test `forge snapshot` totals may differ from v1.8.1 baselines**. Review differences before regenerating affected baselines.
+
+No change to invariant logic or assertions — only gas measurement numbers differ. Invariant `assertEq()` calls are unaffected.
 
 ### `targetContract` / `targetSelector`
 
@@ -387,14 +393,22 @@ Hardhat does NOT have native invariant testing -- use Foundry for that.
 Foundry release pipeline inmutable (#14496). Para CI:
 
 ```bash
-foundryup --version v1.8.1   # en el workflow de CI
+foundryup --version v1.8.3   # en el workflow de CI
 ```
 
 Pin la SHA del release para evitar breakage por nightly features. `foundryup` sin `--version` ok para dev-local.
 
+**Security note:** v1.8.2 was pulled due to RUSTSEC-2026-0285 (rustls vulnerability, #16856). Always pin to v1.8.3+.
+
 ### Fuzz seed determinismo en CI
 
 Foundry v1.7.1+ cambio fuzz seed a aleatorio (#13309). Reproducir failures reportados:
+
+```bash
+# Invariant corpus preservation: v1.8.3 preserves useful corpus entries (#16837)
+# Previously some corpus entries were incorrectly discarded
+corpus_dir = "cache/invariant-corpus"  # persists between runs
+```
 
 ```yaml
 - run: forge test --match-path "test/invariant/**" -vv
@@ -436,7 +450,11 @@ The VRF idempotency invariant checks that a second callback for an already-RESOL
 
 ---
 
-## 10. Ghost Variables
+### Symbolic Follow-Up Improvement (v1.8.3+)
+
+v1.8.3 added opt-in stateful branch-frontier artifacts and targeted symbolic follow-up that feeds invariant-failing sequences back into the corpus ([#16614](https://github.com/foundry-rs/foundry/pull/16614), [#16823](https://github.com/foundry-rs/foundry/pull/16823)). This improves the symbolic runner's ability to discover edge cases in invariants after initial fuzzing finds a failure.
+
+For CryptoDuels invariant tests, this means: after `forge test --symbolic` finds an invariant violation, the symbolic follow-up can refine the failing sequence and potentially discover additional edge cases in the same property. Enable with the existing `--symbolic` flag — no config change needed.
 
 Ghost variables live in the handler, not in the contract under test. They track the "expected" version of state so invariants can compare against on-chain actuals.
 
@@ -454,4 +472,4 @@ Ghost variables live in the handler, not in the contract under test. They track 
 
 ## Reference material
 
-El contenido de profundidad de este documento vive en [`references/11-guided-fuzzing.md`](references/11-guided-fuzzing.md): 11. Guided Fuzzing, 11a. Foundry v1.8.1 -- Major Updates, 11b. Hardhat 3.x Invariant Config, 11f. Slither 0.11.6 -- Solidity 0.8.35 + ERC7201, 12. Anti-Patterns, 13. Reference Map.
+El contenido de profundidad de este documento vive en [`references/11-guided-fuzzing.md`](references/11-guided-fuzzing.md): 11. Guided Fuzzing, 11a. Foundry v1.8.3 -- Updates from v1.7.1 to v1.8.3, 11b. Hardhat 3.x Invariant Config, 11f. Slither 0.11.6 -- Solidity 0.8.35 + ERC7201, 12. Anti-Patterns, 13. Reference Map.

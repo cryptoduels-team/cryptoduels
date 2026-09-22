@@ -6,6 +6,38 @@
 
 ---
 
+## 0. Foundry v1.8.3 — Updates from v1.8.1/v1.7.1
+
+Current stable: **v1.8.3** (released 2026-09-15). Full changelog: [v1.8.1...v1.8.3](https://github.com/foundry-rs/foundry/compare/v1.8.1...v1.8.3).
+
+### v1.8.3 — Breaking / High Impact
+
+**Gas snapshot compatibility** — `forge snapshot` totals for isolated tests with refunds changed ([#16864](https://github.com/foundry-rs/foundry/pull/16864)). If invariant tests use `startSnapshotGas`/`stopSnapshotGas`, review differences before regenerating baselines. Invariant assertions (`assertEq`) are unaffected.
+
+**rustls security patch** (RUSTSEC-2026-0285, [#16856](https://github.com/foundry-rs/foundry/pull/16856)) — v1.8.2 was **pulled**; always pin to v1.8.3+ in CI.
+
+### v1.8.3 — Invariant Testing Improvements
+
+- **Stateful branch-frontier artifacts** ([#16614](https://github.com/foundry-rs/foundry/pull/16614), [#16823](https://github.com/foundry-rs/foundry/pull/16823)): symbolic follow-up feeds invariant-failing sequences back into corpus. Improve edge case discovery in properties after initial failure.
+- **Invariant corpus preservation** ([#16837](https://github.com/foundry-rs/foundry/pull/16837)): bug fix — previously some useful invariant corpus entries were discarded. Corpus now persists correctly between runs.
+- **Separated corpus paths for overloaded fuzz tests** ([#16307](https://github.com/foundry-rs/foundry/pull/16307)): prevents corpus contamination between overloaded function signatures.
+- **Symbolic execution alignment** ([#16579](https://github.com/foundry-rs/foundry/pull/16579), [#16668](https://github.com/foundry-rs/foundry/pull/16668), [#16735](https://github.com/foundry-rs/foundry/pull/16735)): `expectCall`, `expectRevert`, `mockCall`, and `vm.isContext` now match concrete Forge execution in symbolic mode.
+- **Coverage fixes** ([#16835](https://github.com/foundry-rs/foundry/pull/16835), [#16836](https://github.com/foundry-rs/foundry/pull/16836)): Yul branch outcome tracking and line attribution before branch bodies now correct.
+
+### v1.8.1 Features (already documented in v1.7.1 section above)
+
+`--isolate` DEFAULT (#15226), `--symbolic` (#14796), `--mutate` (#13091), `forge fuzz` CLI (#14522), corpus seeding (#15220) — all present in v1.8.3 as documented in §1 below.
+
+### Other v1.8.x Changes (low impact for invariant testing)
+
+- `forge reinit` for submodule management (#16508)
+- Lint default changed to high/medium/low severities (#16622) — excludes test dirs by default
+- `vm.getSlotNumber()` / `vm.rollSlot()` for EIP-7843 block slots (#16784)
+- `expectSafeMemory` panic fix on short calldata (#16576)
+- Dynamic test linking fix for parenthesized constructor expressions (#16854)
+
+---
+
 ## 1. Foundry v1.7.1 — Major Updates (STABLE RELEASE) Foundry 2026-08-03 — Recent Fixes
 
 Foundry v1.7.1 is the current stable release (Immutable Release pipeline, #14496). Key changes that affect invariant testing:

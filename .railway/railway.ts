@@ -1,0 +1,68 @@
+import { defineRailway, github, preserve, project, service } from "railway/iac";
+
+// Railway Infrastructure as Code (2026 standard; replaces the deprecated
+// railway.json). Managed on every deploy: diffed against the live environment.
+//
+// SECRET HANDLING: this file never contains secret values. Every variable is
+// declared so IaC owns its presence (the plan no longer wants to destroy
+// undeclared ones), but every secret uses `preserve()` — Railway keeps the
+// real value in its encrypted variable store and this file never learns it.
+// Non-secret operational flags are literal. Rotate secrets in the Railway
+// dashboard/CLI; rotate them NOWHERE else.
+export const partial = "worker";
+
+export default defineRailway(() => {
+  const worker = service("worker", {
+    source: github("cryptoduels-team/cryptoduels"),
+    // Watch the whole repo: watch-pattern skipping silently left production
+    // 234 commits stale for days. Every main merge deploys the worker.
+    build: { buildCommand: "pnpm --filter worker build", watchPatterns: ["**"] },
+    start: "node apps/worker/dist/index.js",
+    healthcheck: "/healthz",
+    healthcheckTimeout: 60,
+    variables: {
+      // Non-secret operational flags (literal).
+      TRUST_PROXY: "true",
+      TRUSTED_PROXY_CIDRS: "10.0.0.0/8,127.0.0.1/32,::1/128",
+
+      // Secrets and environment-specific values — values live only in
+      // Railway's encrypted store; `preserve()` keeps them out of git.
+      ALLOWED_ORIGINS: preserve(),
+      BOT_ADDRESS: preserve(),
+      BOT_CONSENT_ENABLED: preserve(),
+      BOT_ENABLED: preserve(),
+      BOT_MATCH_DELAY_MS: preserve(),
+      BOT_PRIVATE_KEY: preserve(),
+      CHAIN_ID: preserve(),
+      NODE_ENV: preserve(),
+      OPERATOR_PRIVATE_KEY: preserve(),
+      RAILWAY_ENVIRONMENT: preserve(),
+      RAILWAY_ENVIRONMENT_ID: preserve(),
+      RAILWAY_ENVIRONMENT_NAME: preserve(),
+      RAILWAY_PRIVATE_DOMAIN: preserve(),
+      RAILWAY_PROJECT_ID: preserve(),
+      RAILWAY_PROJECT_NAME: preserve(),
+      RAILWAY_PUBLIC_DOMAIN: preserve(),
+      RAILWAY_SERVICE_ID: preserve(),
+      RAILWAY_SERVICE_NAME: preserve(),
+      RAILWAY_SERVICE_WORKER_URL: preserve(),
+      RAILWAY_STATIC_URL: preserve(),
+      REDIS_URL: preserve(),
+      RONIN_MAX_BLOCK_RANGE_POST_L2: preserve(),
+      RONIN_RPC_URL: preserve(),
+      SIWE_DOMAIN: preserve(),
+      SIWE_DOMAINS: preserve(),
+      TESTNET_VRF_ADDRESS: preserve(),
+      USDC_ADDRESS: preserve(),
+      VAULT_ADDRESS: preserve(),
+      VAULT_DEPLOY_BLOCK: preserve(),
+      VRF_ADDRESS: preserve(),
+      VRF_AUTO_FULFILL: preserve(),
+      VRF_AUTO_FULFILL_QA: preserve(),
+    },
+  });
+
+  return project("CryptoDuels", {
+    resources: [worker],
+  });
+});

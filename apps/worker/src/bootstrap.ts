@@ -28,6 +28,7 @@ import { EventProcessor } from './events/processor.js';
 import { createPongBootstrap, shutdownPongBootstrap } from './games/pong/bootstrap.js';
 import { bootstrapHealthServer } from './health/bootstrap-health.js';
 import { stopAllBulkheads } from './infra/bulkhead.js';
+import { createResumeTokenStore } from './ws/resume-tokens.js';
 import { RedisCheckpointStore } from './infra/checkpoint-store.js';
 import { TypedEventBus } from './infra/event-bus.js';
 import type { ICheckpointStore, IMatchmakingQueue } from './infra/interfaces.js';
@@ -137,6 +138,9 @@ export async function main(): Promise<void> {
     mutex: redis ? 'redis' : 'none',
   });
 
+  // ── WS resume tokens ──────────────────────────────────────────────
+  const resumeTokenStore = redis ? createResumeTokenStore(redis) : undefined;
+
   // ── Core services ─────────────────────────────────────────────────
   // D2: fail-closed — NonceManager requires Redis
   if (!redis) {
@@ -221,25 +225,17 @@ export async function main(): Promise<void> {
   }
 
   // ── WS server ─────────────────────────────────────────────────────
+  // Auth re-validation: every 30 min, check session is alive and < 60 min old.
   const reauthIntervalMs = 30 * 60 * 1000;
-  const onAuthenticated: NonNullable<import('./ws/server.js').WsServerDeps['onAuthenticated']> = (
-    ws,
-  ) => {
+  const onAuthenticated = (ws: import('./ws/types.js').AuthenticatedWebSocket) => {
     const reauthTimer = setInterval(async () => {
       if (!ws.authenticated) return;
       try {
-        const address = ws.address;
-        const session = address === undefined ? undefined : sessions.get(address);
-        if (!session) {
-          ws.close(4001, 'Session expired');
-          return;
-        }
+        const session = ws.address ? sessions.get(ws.address) : undefined;
+        if (!session) { ws.close(4001, 'Session expired'); return; }
         ws.lastAuthValidation = Date.now();
-        const maxAge = reauthIntervalMs * 2;
-        const now = Date.now();
-        if (ws.lastAuthValidation > 0 && now - ws.lastAuthValidation > maxAge) {
+        if (ws.lastAuthValidation > 0 && Date.now() - ws.lastAuthValidation > reauthIntervalMs * 2) {
           ws.close(4001, 'Session expired');
-          return;
         }
       } catch (err) {
         logger.error('ws:reauth_error', {
@@ -252,23 +248,10 @@ export async function main(): Promise<void> {
   };
 
   const wsServer = new WsServer(healthServer.httpServer, {
-    config,
-    sessions,
-    siweVerifier,
-    matchmaking,
-    duelCreator,
-    duelState,
-    nonceManager,
-    publicClient: clients.publicClient,
-    bus,
-    deliveryManager,
-    playerMutex,
-    chessManager,
-    chessBot,
-    pongManager: pong.manager,
-    pauseController,
-    fencingToken,
-    onAuthenticated,
+    config, sessions, siweVerifier, matchmaking, duelCreator, duelState, nonceManager,
+    publicClient: clients.publicClient, bus, deliveryManager, playerMutex,
+    chessManager, chessBot, pongManager: pong.manager,
+    pauseController, fencingToken, onAuthenticated, resumeTokenStore,
   });
 
   // ── Start background services ─────────────────────────────────────

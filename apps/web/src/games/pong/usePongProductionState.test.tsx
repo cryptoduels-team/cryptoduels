@@ -27,12 +27,25 @@ const mockDispatch = vi.fn();
 let capturedListener: WsMessageListener | null = null;
 // Mutable so individual tests can set pendingPongGameStart.
 let mockPendingPongGameStart: ReturnType<typeof makeGameStartMsg>['payload'] | null = null;
+// Mutable WS connection state — default connected; tests override.
+// Boxed so the vi.mock factory reads the live value on each call.
+const mockWsStateRef = {
+  value: 'connected' as
+    | 'connecting'
+    | 'authenticating'
+    | 'connected'
+    | 'reconnecting'
+    | 'disconnected',
+};
 
 vi.mock('@/ws/WebSocketProvider', () => ({
   useWsContext: vi.fn(() => ({
     subscribe: mockSubscribe,
     send: mockSend,
     dispatch: mockDispatch,
+    get state() {
+      return mockWsStateRef.value;
+    },
     pendingPongGameStart: mockPendingPongGameStart,
   })),
 }));
@@ -160,6 +173,7 @@ describe('usePongProductionState', () => {
     rafId = 0;
     rafCallbacks.clear();
     mockPendingPongGameStart = null;
+    mockWsStateRef.value = 'connected';
     vi.clearAllMocks();
 
     // Replace global rAF with spy versions
@@ -458,5 +472,99 @@ describe('usePongProductionState', () => {
       capturedListener?.(makeGameStartMsg('left'));
     });
     expect(mockCreatePredictor).toHaveBeenCalledTimes(1);
+  });
+
+  it('R3 — onPaddleTarget while disconnected does NOT call send', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    const { result } = renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    // Init predictor.
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    // Simulate disconnected state.
+    mockWsStateRef.value = 'disconnected';
+
+    // Calling onPaddleTarget should NOT send.
+    act(() => {
+      result.current.onPaddleTarget(300);
+    });
+
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it('R3 — onPaddleTarget while reconnecting does NOT call send', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    const { result } = renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    mockWsStateRef.value = 'reconnecting';
+
+    act(() => {
+      result.current.onPaddleTarget(300);
+    });
+
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it('R3 — onPaddleTarget while connected DOES call send', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    const { result } = renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    // mockWsStateRef.value is 'connected' (set in beforeEach).
+
+    act(() => {
+      result.current.onPaddleTarget(300);
+    });
+
+    expect(mockSend).toHaveBeenCalledTimes(1);
+    expect(mockSend).toHaveBeenCalledWith({
+      type: 'pong:paddle_input',
+      payload: expect.objectContaining({ duelId: 'duel-1', paddleY: 300 }),
+    });
   });
 });

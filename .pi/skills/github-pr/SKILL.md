@@ -149,6 +149,8 @@ Optional sections — add only when relevant:
 > The 400-LoC guideline applies to **code**. Skills, documentation, and generated files are exempt.
 > If you must ship > 800 LoC of code in one PR, add `## Exception: size` and explain why splitting is impractical.
 
+> **Native Stacked PRs (Jul 30, 2026)**: gh now ships a native stacked-PR workflow via the `gh-stack` extension. It supersedes manual `/chained-pr` for most workflows — branches are automatically linked and reviewed as a stack. Use `gh-stack` for stacked PRs; fall back to `/chained-pr` only when stack features conflict with review focus. See `references/push-rules-path-exceptions-in-rulesets-a.md` for details.
+
 ### Atomic Commits Inside the Branch
 
 ```bash
@@ -248,6 +250,13 @@ gh pr create \
   --reviewer teammate1,teammate2 \
   --label "bug,security"
 ```
+
+### Auto-merge: behavioral change (2026-03-25, BREAKING)
+
+gh CLI no longer allows enabling auto-merge until **ALL** required checks have passed.
+Previously you could enable auto-merge preemptively; now the button is disabled until every CI check is green.
+
+**Impact**: do not rely on auto-merge being available before CI passes. Wait for checks, then merge.
 
 ### Auto-fill from commits/branch (quick PRs)
 
