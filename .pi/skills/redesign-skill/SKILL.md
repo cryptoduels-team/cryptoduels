@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Upgrades existing websites and apps to premium quality"
 ---
 
-> Verificado: 2026-09-08. Tailwind v4.2.4 pinned (proyecto actual). shadcn/ui v4+ con Base UI/React Aria primitives. shadcn `cn` package migration available ([shadcn@4.20.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0), [shadcn@4.21.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)) — project still uses clsx + tailwind-merge (see migration note below). framer-motion → motion/react (Q2 2026). Google CWV thresholds unchanged (LCP 2.5s / INP 200ms / CLS 0.1) — [web.dev/articles/vitals](https://web.dev/articles/vitals), last updated 2024-10-31. Next.js v16.3.4 re-habilita AVIF en Image Optimization ([release](https://github.com/vercel/next.js/releases/tag/v16.3.4)) — proyecto en ^16.3.4. GSAP 3.15.0: `easeReverse` nuevo, `yoyoEase` deprecado ([release](https://github.com/greensock/GSAP/releases/tag/3.15.0)). Phosphor: exports sin sufijo `Icon` deprecados desde v2.1.8 → usar `*Icon` ([release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)). Motion 13.2.0 en desarrollo (unreleased) — no documentar. Conversion-abandonment stats previously cited as Google data (24% less abandonment, ~7% per 1s LCP) have no primary source — reclassified as internal heuristics. Web3 gaming 2026: AAA studios (Ubisoft, Square Enix) elevan expectations → calidad premium necesaria. Web3 design trends 2026: minimalismo sobre clutter, mobile-first, account abstraction, gradual onboarding.
+> Verificado: 2026-09-08. Tailwind v4.2.4 pinned (proyecto actual). React 19.3.0 estable. Next.js v16.3.5 — proyecto en ^16.3.5. TanStack Query 5.103.1 (major). shadcn/ui v4+ con Base UI/React Aria primitives. shadcn `cn` package migration available ([shadcn@4.20.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0), [shadcn@4.21.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)) — project still uses clsx + tailwind-merge (see migration note below). framer-motion → motion/react (Q2 2026). Google CWV thresholds unchanged (LCP 2.5s / INP 200ms / CLS 0.1) — [web.dev/articles/vitals](https://web.dev/articles/vitals), last updated 2024-10-31. Next.js v16.3.5 re-habilita AVIF en Image Optimization ([release](https://github.com/vercel/next.js/releases/tag/v16.3.5)). GSAP 3.15.0: `easeReverse` nuevo, `yoyoEase` deprecado ([release](https://github.com/greensock/GSAP/releases/tag/3.15.0)). Phosphor: exports sin sufijo `Icon` deprecados desde v2.1.8 → usar `*Icon` ([release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)). Motion 13.2.0 en desarrollo (unreleased) — no documentar. Conversion-abandonment stats previously cited as Google data (24% less abandonment, ~7% per 1s LCP) have no primary source — reclassified as internal heuristics. Web3 gaming 2026: AAA studios (Ubisoft, Square Enix) elevan expectations → calidad premium necesaria. Web3 design trends 2026: minimalismo sobre clutter, mobile-first, account abstraction, gradual onboarding.
 
 # Redesign Skill
 
@@ -171,7 +171,7 @@ shadcn@4.20.0 (2026-09-02, [release](https://github.com/shadcn-ui/ui/releases/ta
 
 - [ ] **No Core Web Vitals monitoring** — no `web-vitals` library or `useWebVitals` hook tracking LCP, INP, CLS. [Fuente: https://web.dev/articles/vitals]
 - [ ] Heavy image assets without lazy loading or `next/image` optimization
-- [ ] **Landing hero not served as AVIF** — Next.js re-enabled AVIF in Image Optimization in v16.3.4 (2026-08-31, [release](https://github.com/vercel/next.js/releases/tag/v16.3.4), PR [#97949](https://github.com/vercel/next.js/pull/97949)). CryptoDuels is on ^16.3.4 — hero images can be served as AVIF directly. For an LCP-focused hero redesign, AVIF is the concrete lever for the landing page.
+- [ ] **Landing hero not served as AVIF** — Next.js re-enabled AVIF in Image Optimization in v16.3.5. CryptoDuels is on ^16.3.5 — hero images can be served as AVIF directly. For an LCP-focused hero redesign, AVIF is the concrete lever for the landing page.
 - [ ] Large bundle size from unused icon libraries or animation dependencies
 - [ ] No service worker or PWA support for offline fallback and faster repeat visits. CryptoDuels already ships Serwist 9.5 (`apps/web`) — a redesign must not regress it.
 
@@ -191,6 +191,17 @@ shadcn@4.20.0 (2026-09-02, [release](https://github.com/shadcn-ui/ui/releases/ta
 - [ ] Touch targets < 24×24px (WCAG 2.2 SC 2.5.8) — **critical for mobile-first Web3 gaming**
 
 **Fix**: use `ring-2` minimum across all shadcn focus styles. See `accessibility` Q2 for full shadcn WCAG 2.2 AA audit results (14 components need attention).
+
+### Next.js 16.3.x Deprecations
+
+- [ ] `experimental.useCache` → migrated to `cacheComponents` (stable). The `experimental.` prefix is gone.
+- [ ] `dynamicIO` removed — static rendering is now the default; no `dynamic` flag needed.
+- [ ] `edgeRuntime` removed — Edge runtime must be configured via `next.config` output `standalone` + `middleware.ts` only. No more `export const runtime = 'edge'`.
+- [ ] `queryClient.prefetchQuery()` deprecated in favor of `queryClient.setQueryData()` / `queryClient.query()` for prefetching patterns. Prefer `queryClient.query()` to read existing cache without re-fetching.
+- [ ] Turbopack `--turbo-cache` is now the default — no flag needed.
+- [ ] React Compiler is stable — `reactCompiler` in `next.config` is permanent; no opt-in toggle.
+
+**Fix**: audit for removed `experimental.useCache` / `dynamicIO` / `edgeRuntime` patterns; migrate prefetching to `queryClient.query()`; ensure Turbopack uses default caching; confirm React Compiler is stable in config.
 
 ### Typography Debt
 
@@ -410,6 +421,7 @@ These skills are authoritative on their domains. When this skill says "cross-ref
 | `e2e-testing-patterns` | E2E coverage for critical paths before redesign PRs |
 | `shadcn-ui` | shadcn/ui v4+ (base-ui default), registry config, icon migration |
 | `web-vitals` | Core Web Vitals monitoring, INP optimization, web.dev metrics |
+| `tanstack-query` | TanStack Query 5.103.1 — `queryClient.query()` for prefetching, cache invalidation patterns |
 | `gsap-scrolltrigger` / `gsap-plugins` | Landing scrolltelling only; GSAP 3.15 `easeReverse` (`yoyoEase` deprecado) |
 
 ## Rules

@@ -4,9 +4,9 @@ description: Audit and improve web accessibility following WCAG 2.2 guidelines f
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.5"
-  stack: Next.js 16.3, React 19.2.8, Tailwind v4.2.4, shadcn/ui (Base UI v4+ / Radix fallback), motion 13
-  updated: "2026-09-01"
+  version: "2.6"
+  stack: Next.js 16.3, React 19.2.8, Tailwind v4.3.3, shadcn/ui (Base UI v4+ / Radix fallback), motion 13
+  updated: "2026-09-22"
   wcag_baseline: "WCAG 2.2 — REC 12 Dec 2024; ISO/IEC 40500:2025; ISO/IEC 40500:2026 expected late 2026"
   wcag3_watch: "WCAG 3.0 Working Draft + Explainer March 2026 (no adoptable yet — final ~2028-2030; WCAG 2 no se deprecara hasta anos despues de WCAG 3)"
   aria_watch: "WAI-ARIA 1.3 Working Draft (4 Jun 2026)"
@@ -145,9 +145,66 @@ Usar siempre `min-h-[100dvh]` para layouts full-height.
 | `motion-reduce:*` | Respeta `prefers-reduced-motion` | Animaciones de duelo |
 | `forced-colors:*` | Windows High Contrast | Tokens, bordes |
 | `forced-color-adjust` | Control forced-colors (v4.2+) | Auto-adjust de backgrounds en HC Mode |
+| `0` / `0.0` | Zero spacing (v4.3.3+) | Elimina `px-0` → `px-0` iguala a `px-0.0` en tokens |
 
 **Tailwind v4 breaking change**: `outline-none` ya NO preserva outline en forced-colors.
 Usar `outline-hidden` para ocultar el outline de forma accesible.
+
+### Tailwind v4.3.3 — features nuevas (set 2026)
+
+| Feature | Detalle | Impacto a11y |
+|---------|---------|-------------|
+| CSS nesting sin Lightning CSS | `@layer` puede contener CSS nesting nativo | Estilos focus/custom más legibles, menos CSS inline |
+| `0` spacing value | `m-0`, `p-0`, `gap-0` equivalentes sin `.0` | No afecta a11y directamente |
+| Achromatic OKLCH fix | OKLCH achromatic colors ahora bienamente renderizados | Mejora contraste perceptual en tokens |
+| **`@container-size` / `@container-type`** | `size-*` utilities (width/height) + `container-type-*` | Layout a11y: contenedores de resize no bloquean scroll |
+| **`scrollbar-*`** | `scrollbar-w-*`, `scrollbar-track-*`, `scrollbar-thumb-*` | Scrollbar accesible: no ocultar con `scrollbar-hide` en contenido largo |
+| **`zoom-*`** | `zoom-100`, `zoom-out`, `zoom-in`, `zoom-reset` | **No usar** para cambiar tamaño de texto — usar `text-*` para respetar `prefers-reduced-motion` y zoom del UA |
+| **`tab-*`** | `tab-auto`, `tab-1`, `tab-2`, `tab-4` | Control de tabulacion — útil para forms a11y con order lógico |
+
+### Tailwind v4 — logical properties (start-/end-* deprecated)
+
+Tailwind v4.3.3+ deprecates `start-*`, `end-*`, `ms-*`, `me-*`, `ps-*`, `pe-*` shorthands.
+Migrate to directional (LTR/RTL-aware) equivalents:
+
+| Deprecated | Migrate to | Impacto a11y |
+|------------|------------|-------------|
+| `start-*` | `inset-s-*` | `top`/`left` logical — required para RTL |
+| `end-*` | `inset-e-*` | `bottom`/`right` logical — required para RTL |
+| `ms-*` / `me-*` | `pbs-*` / `pbe-*` | padding start/end — required para RTL |
+| `ps-*` / `pe-*` | `pbs-*` / `pbe-*` | padding start/end — required para RTL |
+| `inline-*` | `inline-*` | inline margin/padding — logical, RTL-safe |
+| `block-*` | `block-*` | block margin/padding — logical, RTL-safe |
+
+**Importancia para a11y**: RTL locales (ar, fa, he, ps, ur) — CryptoDuels tiene `lang="ar"` en
+layouts arabs. Propiedades `start-*`/`end-*` NO se invierten automaticamente en RTL. El focus
+indicator, skip link, y modal positioning pueden quedar invertidos y fuera del viewport.
+
+**Ejemplo**: `start-4 me-2` debe reemplazarse por `inset-s-4 pbe-2`.
+
+> **Nota**: GSAP 3.15.0 introduce `easeReverse` como reemplazo oficial del deprecated
+> `yoyoEase`. Ver sección Framer Motion/GSAP abajo.
+
+### GSAP 3.15.0 — yoyoEase → easeReverse
+
+GSAP 3.15.0 deprecates `yoyoEase` timeline option. Usar `easeReverse` como funcion alternativa:
+
+```ts
+// BEFORE (deprecated)
+gsap.timeline({ yoyoEase: true })
+
+// AFTER (3.15.0+)
+gsap.timeline({ ease: "power1.inOut" }).to(...)
+// o para animaciones GSAP en React:
+useGSAP(() => {
+  const tl = gsap.timeline()
+  tl.to(el, { duration: 1, x: 100, ease: "power2.inOut" })
+    .to(el, { duration: 1, x: 0, ease: "power2.out" }) // easeReverse equiv
+}, [])
+```
+
+Para landing page GSAP en CryptoDuels, usar `gsap.matchMedia()` con `prefers-reduced-motion`
+(ya documentado arriba en la tabla de animaciones).
 
 ### shadcn/ui v4: Base UI default + Radix fallback
 
@@ -216,6 +273,23 @@ Source: [shadcn/ui v4.19.0 release](https://github.com/shadcn-ui/ui/releases/tag
 ### Phosphor Icons — reglas de uso
 
 Ver patrones completos en [A11Y-PATTERNS.md](references/A11Y-PATTERNS.md#phosphor-icons).
+
+**Phosphor Icons v2.1.8+ deprecation — usar `*Icon` suffix**:
+
+Phosphor Icons v2.1.8+ deprecates component names without the `Icon` suffix (e.g. `Search` → `SearchIcon`).
+All components now require the `Icon` suffix:
+
+```tsx
+// BEFORE (deprecated in v2.1.8+, will break in v3)
+import { Search, Trophy } from '@phosphor-icons/react'
+
+// AFTER (v2.1.8+ stable, required for v3 migration)
+import { SearchIcon, TrophyIcon } from '@phosphor-icons/react'
+```
+
+**Impacto a11y**: Los imports sin `Icon` suffix siguen funcionando temporalmente pero generan
+warnings de consola. En v3 (cuando se lance) los imports cortos seran eliminados completamente,
+lo que causaria build failures y iconos rotos (sin `aria-hidden` ni `aria-label`).
 
 Regla rápida:
 - Icono decorativo (junto a texto): `aria-hidden="true"`
@@ -289,6 +363,34 @@ Reglas:
 ## Framer Motion: accessible animations
 
 > Patrón completo: [references/A11Y-PATTERNS.md#framer-motion-reduced-motion-patterns](references/A11Y-PATTERNS.md#framer-motion-reduced-motion-patterns)
+
+**Motion 13.x — breaking changes para a11y**:
+
+| Cambio | Impacto | Migracion |
+|--------|---------|----------|
+| `@emotion/is-prop-valid` eliminado | Propiedades CSS desconocidas NO se filtran mas — pass `style={{}}` con cuidado | Usar `motion.div` para elementos HTML; `motion` solo para SVG/HTML tags conocidos |
+| `AnimatePresence` de-interleave (v13) | Child exit animations ya NO bloquean parent enter animations | Para a11y: las animaciones de salida siguen anunciadas al AT, pero el timing cambia — verificar que `role="status"` se mantenga visible durante exit |
+| `skipAnimations` en `MotionConfig` (nuevo) | Opcion para deshabilitar TODAS las animaciones sin leer `prefers-reduced-motion` | `<MotionConfig skipAnimations={isReducedMotion}>` — pattern mas robusto que solo `reducedMotion="user"` |
+
+```tsx
+// Motion 13.x pattern a11y
+import { MotionConfig, AnimatePresence } from 'motion/react'
+
+function App() {
+  const prefersReducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  return (
+    <MotionConfig
+      reducedMotion="user"
+      skipAnimations={prefersReducedMotion}
+      transition={{ duration: 0.3 }}
+    >
+      <AnimatePresence mode="wait">
+        {/* AnimatePresence mode="wait" es el default — no bloquea enter en exit */}
+      </AnimatePresence>
+    </MotionConfig>
+  )
+}
+```
 
 `MotionConfig reducedMotion="user"` deshabilita transforms, preserva opacity/color. Para control fino usar `useReducedMotion()`.
 
@@ -393,76 +495,4 @@ páginas, debe aparecer en la misma posición relativa en todas ellas.
 
 ### Robust
 
-**Live regions para estado del juego — SC 4.1.3 Status Messages (AA)**:
-
-Los mensajes de estado de duelo/matchmaking/VRF/transacciones caen bajo WCAG 2.2 SC 4.1.3: deben
-poder determinarse programáticamente vía `role` o propiedades para que el AT los anuncie sin recibir
-foco. El failure de referencia es **F103** — "Failure of Success Criterion 4.1.3 due to providing
-status messages that cannot be programmatically determined through role or properties". Fuente:
-https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html
-
-| Contexto | `aria-live` | Por qué |
-|---------|-------------|---------|
-| Matchmaking "Buscando oponente..." | `polite` | No urgente |
-| Countdown "3... 2... 1..." | `assertive` | Time-critical |
-| Resultado duelo VRF | `polite` | Importante, no interrumpe |
-| Estado transacción (depositando) | `polite` | Proceso background |
-| Error "Fondos insuficientes" | `assertive` | Atención inmediata |
-| VRF "Duelo en proceso..." | `polite` | Estado transitorio |
-
-**`aria-atomic` en live regions (buena práctica, no requisito)**: declaradlo explícito en todos los
-live regions para announcement predecible. `aria-atomic="true"` = leer whole content al cambiar,
-`false` = solo texto nuevo. (La claim de que ARIA 1.3 elimina el default no aparece en el Working
-Draft — corregido en v2.5. El propio Understanding de SC 4.1.3 recomienda `aria-atomic` para
-modificaciones parciales de texto de estado: https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)
-
-**Gotcha live region timing** (spec ARIA, sección live region announcements): user agents pueden ignorar cambios en live
-regions trigger por usuario (ej: cambio de estado tras interaccion con el elemento mismo).
-Si el status cambia como resultado de un click/drag del jugador, puede que no se anuncie.
-Solution: en live region result-trigger-interaccion, anadir delay minimo (~50ms) o usar `role="alert"`
-en lugar de `role="status"` para forzar announcement. Source: https://w3c.github.io/aria/#1939
-
-```tsx
-<div role="status" aria-live="polite" aria-atomic="true">
-  {status === 'searching' && 'Buscando oponente...'}
-  {status === 'found' && 'Oponente encontrado. Preparando duelo...'}
-  {status === 'ready' && 'Duelo listo. Comienza en 3 segundos.'}
-</div>
-```
-
----
-
-## Gaming-specific a11y patterns
-
-1. **Nunca auto-dismiss resultados** — mantener pantalla win/loss hasta que el usuario actúe
-2. **Alternativas de texto para todos los outcomes visuales** — resultado coin, número dados, carta
-3. **Anunciar transiciones de estado** — "Tu turno", "Esperando al oponente", "Duelo resuelto"
-4. **Sin time pressure en acciones non-gameplay** — firma wallet, confirmación depósito
-5. **Sound effects → equivalentes visuales** — icono flash, text label, o haptic
-6. **Chess board**: `role="application"` + `aria-label="Tablero de ajedrez"` + `role="status"` para movimientos
-7. **Game animations**: todo animado tiene `prefers-reduced-motion` fallback — nunca animar sin alternativa
-
----
-
-## Screen reader / OS test matrix (2026)
-
-| Platform | AT | Browser | Focus areas |
-|----------|----|---------|-------------|
-| Windows | NVDA 2025.x | Firefox | SPA focus management, duel result, deposit/withdraw forms |
-| Windows | JAWS 2025 | Chrome/Edge | Forms mode en deposit input |
-| iOS 26 | VoiceOver | Safari (único) | Touch gestures, Liquid Glass contrast, Accessibility Reader |
-| macOS Tahoe | VoiceOver | Safari | Rotor navigation lobby → duel → wallet |
-| Android | TalkBack | Chrome | Touch targets ≥ 44px, swipe matchmaking |
-
-**NVDA 2025**: mejoró detección de foco en SPA — NO añadir `aria-live` redundante en el mismo
-nodo donde ya hay `useEffect` focus move → NVDA hace doble anuncio.
-
-**iOS 26 Liquid Glass**: UI translúcida de Apple tiene regresiones de contraste para baja visión.
-Los tokens `bg-background-subtle` DEBEN mantener ≥ 4.5:1 incluso detrás de superficies translúcidas.
-Para resultados de juego y confirmaciones de wallet, usar fondos sólidos explícitos.
-
----
-
-## Material de referencia
-
-El contenido de profundidad de este documento vive en [`references/testing.md`](references/testing.md): Testing, Common issues por impacto, References.
+**Live regions** (SC 4.1.3 Status Messages): ver [gaming-live-regions-a11y.md](references/gaming-live-regions-a11y.md) para tabla completa, aria-atomic, timing gotchas y ejemplos para game flows.
