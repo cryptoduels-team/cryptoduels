@@ -70,9 +70,14 @@ export interface PongGameState {
   ball: BallState;
   p1Y: number;
   p2Y: number;
+  /** Persistent target Y for paddle interpolation — always the destination, even when input queue is empty. */
+  p1TargetY: number;
+  p2TargetY: number;
   score: { p1: number; p2: number };
   serving: boolean;
   timeRemainingMs: number;
+  /** Milliseconds elapsed in sudden death (overtime) since the clock hit zero with a tied score. */
+  suddenDeathMs: number;
 
   // --- Networking bookkeeping ---
   /** Pending paddle inputs from each player, ordered by arrival. Drained on each step. */

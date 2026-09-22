@@ -55,6 +55,8 @@ function makeGame(opts?: Partial<PongGameState>): PongGameState {
     },
     p1Y: FIELD_HEIGHT / 2,
     p2Y: FIELD_HEIGHT / 2,
+    p1TargetY: FIELD_HEIGHT / 2,
+    p2TargetY: FIELD_HEIGHT / 2,
     score: { p1: 0, p2: 0 },
     serving: false,
     timeRemainingMs: 60_000,
@@ -65,6 +67,7 @@ function makeGame(opts?: Partial<PongGameState>): PongGameState {
     disconnectedSince: null,
     disconnectedSlot: null,
     lastEndReason: null,
+    suddenDeathMs: 0,
     ...opts,
   };
 }

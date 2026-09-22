@@ -152,3 +152,61 @@ queue is non-empty. Fix:
   input); (b) regression — a 700 u/s / 60° ball is blockable when the player
   commands the intercept; (c) update golden/step expectations that assumed
   one-tick-per-input movement.
+
+## Round 5 — Pong production caps and sudden-death fix (2026-09-23)
+
+### Task A — bring game-manager.ts back under the 400-line production cap
+
+**Fact**: `apps/worker/src/games/pong/game-manager.ts` was 422 LoC, exceeding
+the 400-line cap for production source under `apps/*/src/`.
+
+**Fix**: Extracted the disconnect/reconnect state-mutation functions into a
+new sibling module `apps/worker/src/games/pong/disconnect.ts`. The module
+exports `handleDisconnect` and `handleReconnect` which mutate the game state
+in-place (disconnectedSince, disconnectedSlot, p1Ws/p2Ws). The forfeit timer
+(`armForfeitTimer`) stays in game-manager.ts since it owns the `setTimeout`
+and `endGame` callback (avoiding circular deps). The file was also cleaned
+of duplicate `shutdown()` method.
+
+**Evidence**: game-manager.ts reduced from **422 → 391 LoC**. The new module
+`disconnect.ts` is 69 LoC. Behaviour is identical: same public methods, same
+logging keys/fields, same timers, same ordering semantics on the money path.
+
+### Task B — fix the unreachable sudden-death cap in step.ts
+
+**Bug**: The clock-out logic in `step.ts` used `Math.max(0, timeRemainingMs - dtMs)`
+which clamped `timeRemainingMs` to ≥ 0. The second check `if (timeRemainingMs <=
+-SUDDEN_DEATH_MAX_MS)` could never be true (30_000 ms past zero is unreachable),
+so a tied game never resolved by the cap — it could only end on points, forfeit,
+or the on-chain reaper.
+
+**Fix**:
+1. Added `suddenDeathMs: number` field to `PongGameState` in `types.ts`,
+   initialised to 0 in `createGame` and every test fixture/factory.
+2. Changed the clock to allow negative values (`timeRemainingMs -= dtMs`),
+   then clamped to 0 after deciding the end branch.
+3. Tied clock-out now increments `suddenDeathMs` each tick; fires `onEnd(
+   null, 'sudden_death')` once `suddenDeathMs >= SUDDEN_DEATH_MAX_MS` (30_000 ms).
+4. Added `state.status === 'ended'` guard at top of `stepPongGame` to prevent
+   double-firing from late step calls.
+5. Added `return` after the sudden_death `onEnd` call.
+
+**Tests** (step.test.ts):
+- **S.9** — non-tied clock-out ends with `reason: 'time'` and correct winner
+- **S.10** — tied score + clock → sudden death accumulates → `onEnd(null,
+  'sudden_death')` fires exactly once
+- **S.11** — tied score just below cap → no end yet
+
+**Evidence**: full worker suite 2484 passed, 0 failed. Both `tsc --noEmit` clean
+(worker + web).
+
+### Files changed
+- `apps/worker/src/games/pong/game-manager.ts`: 422→391 LoC, extracted disconnect
+  helpers, added `suddenDeathMs: 0` init, removed duplicate `shutdown()`
+- `apps/worker/src/games/pong/disconnect.ts`: new module (69 LoC)
+- `apps/worker/src/games/pong/step.ts`: fix sudden-death cap logic, add `status`
+  guard and `return` after `onEnd`
+- `apps/worker/src/games/pong/types.ts`: add `suddenDeathMs` field
+- `apps/worker/src/games/pong/step.test.ts`: S.9/S.10/S.11 sudden-death tests
+- `apps/worker/src/games/pong/bot.test.ts`: fixture init `suddenDeathMs: 0`
+- `apps/worker/src/games/pong/anticheat.test.ts`: fixture init `suddenDeathMs: 0`

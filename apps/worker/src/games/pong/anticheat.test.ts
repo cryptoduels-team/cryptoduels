@@ -33,6 +33,8 @@ function makeGame(opts?: Partial<PongGameState>): PongGameState {
     ball: { x: 400, y: 250, vx: 300, vy: 0, speed: 300 },
     p1Y: 250,
     p2Y: 250,
+    p1TargetY: 250,
+    p2TargetY: 250,
     score: { p1: 0, p2: 0 },
     serving: false,
     timeRemainingMs: 60_000,
@@ -43,6 +45,7 @@ function makeGame(opts?: Partial<PongGameState>): PongGameState {
     disconnectedSince: null,
     disconnectedSlot: null,
     lastEndReason: null,
+    suddenDeathMs: 0,
     ...opts,
   };
 }
