@@ -125,8 +125,10 @@ Declarados porque las pruebas los cazaron, no el diseño:
 
 ## Límites declarados
 
-- **El tier de navegador no revalida redirects.** El guard valida la URL antes de navegar, pero `--dump-dom` no expone la URL final, así que un destino público que redirija a una dirección interna no se detecta. `mode="direct"` sí revalida cada salto y sigue siendo la opción para URLs no confiables. Está escrito en el código.
-- **Algunos sitios fallan con `--dump-dom`** (medido: `app.uniswap.org`, página de error de 216 bytes). Por eso el proxy sigue existiendo como último recurso.
-- **La extensión invoca `bash`**, que debe estar en el PATH. Se puede cambiar la ruta del script con `SEARXNG_SCRIPT`.
-- El código HTTP del tier de navegador es **desconocido** (0): `--dump-dom` no lo expone, así que el encabezado lo omite en vez de inventar un 200.
+> **Actualización (v3).** Los límites 1 y 3 de esta lista **quedaron resueltos** en `pi-web-access-v3`. Se conservan abajo con su estado real para que nadie lea este documento y crea que una vulnerabilidad ya cerrada sigue abierta.
+
+- ~~**El tier de navegador no revalida redirects.**~~ **RESUELTO en v3 — y era peor de lo que decía aquí.** No era una limitación teórica: se demostró explotable. Un redirect del lado del cliente (`<meta http-equiv="refresh">`) hacia `http://127.0.0.1:PUERTO/` **fugaba contenido de servicios internos** al resultado de `fetch_content`, porque la validación por salto no ve la navegación del navegador. Cerrado con un proxy local validador que inspecciona cada destino.
+- **Diagnóstico corregido.** No fallan "algunos sitios": es un **error interno de Chrome** (`client packet length exceeds 255 buffer`) que Chrome *renderiza como si fuera el documento*. `curl` obtiene 200 con 66 KB de la misma URL. Reproducible 3/3 (`app.uniswap.org`) frente a 3/3 correcto (`vercel.com`). Se probaron 6 combinaciones de flags: **ninguna lo evita**. Sigue siendo límite abierto; el proxy es el último recurso.
+- ~~**La extensión invoca `bash`**~~ **RESUELTO en v3.** Ahora se resuelve desde ubicaciones conocidas (`C:\Program Files\Git\bin\bash.exe`) con override `PI_BASH_BIN`, y si no aparece da un error accionable en vez de un fallo críptico.
+- El código HTTP del tier de navegador es **desconocido** (0): `--dump-dom` no lo expone, así que el encabezado lo omite en vez de inventar un 200. *Sigue vigente.*
 
