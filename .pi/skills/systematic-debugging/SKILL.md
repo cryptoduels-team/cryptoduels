@@ -289,7 +289,7 @@ If systematic investigation reveals issue is truly environmental, timing-depende
 
 ## Tooling: Node Inspector for CryptoDuels
 
-For Vitest 4 (worker tests, contracts, frontend) when prints/log don't isolate the bug:
+For Vitest 5.0.1 (worker tests, contracts, frontend) when prints/log don't isolate the bug:
 
 ```bash
 # Single test file, single worker, breakpoint on first line
@@ -301,12 +301,15 @@ pnpm vitest --inspect-brk --no-file-parallelism --isolate=false
 
 Then open `chrome://inspect` in Chrome (auto-discovers port 9229) or attach VSCode (`type: "node", request: "attach", port: 9229`).
 
-**Critical gotchas for Vitest 4:**
+**Critical gotchas for Vitest 5:**
+- Vitest 5 introduces the **test project system** — if your workspace uses named projects (e.g. `apps/web` and `apps/worker`), the `--inspect-brk` flag must be scoped to the project: `pnpm vitest --inspect-brk --project=worker ...`
 - Without `--no-file-parallelism`, breakpoints are unreliable (child workers don't honor `--inspect-brk`)
 - `debugger` statements inside test files are NOT honored under `--inspect-brk` (known issue) — use line breakpoints in DevTools/VSCode instead
 - For browser mode tests, use the compound launch config (Node `--inspect-brk` + Chrome `attach`); breakpoints in test code attach to the Node side, breakpoints in component code attach to the Chrome side
 
 **Turborepo monorepo gotcha:** if you run `turbo run test` the debugger flag is swallowed by Turbo's wrapper. Run Vitest directly inside the workspace: `cd apps/worker && pnpm vitest --inspect-brk ...`.
+
+**Vitest 5 → 4 migration note:** Vitest 5 changed the default for `clearMocks` from `false` to `true` ([changelog](https://github.com/vitest-dev/vitest/releases)). In CryptoDuels, `apps/worker/vitest.config.ts` explicitly sets `clearMocks: false` because production-leak guard tests assert calls made at import time. If debugging tests that break after an upgrade, verify this flag is present.
 
 ## Tooling: Pino Structured Logs (v10)
 
@@ -320,13 +323,16 @@ pnpm logs | jq 'select(.level == 50)'  # solo errores
 
 **Gotcha Pino v10**: `child()` con `AsyncLocalStorage` significa que los child loggers heredan contexto de forma asíncrona. Si debuggeas un bug de correlación entre WS messages, verificar que `correlationId` se propaga correctamente via `AsyncLocalStorage` — no via closure variable. Pino 10 con Node 22+ hace TS stripping nativo — si usas `ts-node` o `tsx` para debugging, el source map puede perderse si Pino intercepta el compilador.
 
-## Tooling: Biome v2.5.10
+## Tooling: Biome v2.5.14
 
-Biome v2.5.10 latest. `recommended` linter preset DEPRECATED → usar `preset` option. 73+ reglas nursery promoted. `concise` reporter, `--watch` mode.
+Biome v2.5.14 latest (pin en root `package.json`: `"@biomejs/biome": "^2.5.14"`). `recommended` linter preset DEPRECATED → usar `preset` option. 73+ reglas nursery promoted. `concise` reporter, `--watch` mode.
 
 ```bash
 # Debug: verificar que biome no oculta errores de lint
 pnpm biome check --verbose src/  # verbose revela reglas nursery activas
+
+# Verificar versión exacta que usa CI vs local
+pnpm biome --version
 ```
 
 **Gotcha Biome v2.5**: `noUndeclaredClasses`/`noUnusedClasses` son nuevas reglas cross-language (CSS/JSX). Si debuggeas un error de build que no aparece en CI pero sí local, verificar que la versión de Biome es la misma (CI usa `biome.json` pinning).
@@ -337,6 +343,43 @@ pnpm biome check --verbose src/  # verbose revela reglas nursery activas
 - `noUnsafeTypeAssertion` — flag de type assertions potencialmente inseguras
 - `noSvelteLegacyConst` — detecta `const` legacy pattern de Svelte
 - `--no-exit-on-watch`: en `--watch` mode, si hay errores Biome no sale del proceso — útil para CI pipeline que corre en watch mode durante debug
+
+## Tooling: Stryker Mutation Testing v10
+
+Stryker 10.0.0 + `@stryker-mutator/vitest-runner` 10.0.0 (`apps/worker/stryker.config.json`). Stryker 10 brings **diff-scoped mutation** (mutates only changed files in a PR/branch, not the full suite), **improved perTest coverageAnalysis**, and a cleaner CLI.
+
+```bash
+# Run mutation testing (full suite)
+cd apps/worker && pnpm test:mutation
+
+# Run mutation testing on changed files only (diff-scoped, Stryker 10)
+cd apps/worker && pnpm test:mutation -- --enable-diff
+```
+
+**Stryker 10 changes from 8.x:**
+- Diff-scoped mode: `--enable-diff` flag activates mutation of only changed files ([release notes](https://github.com/stryker-mutator/stryker/releases))
+- `coverageAnalysis: "perTest"` is now the default (CryptoDuels already uses this — per mutant, only executing tests that cover it)
+- `--enable-diff` requires a git merge base to determine "changed files" — must be run on a branch, not `main`
+- Reporter defaults: HTML reports are still generated, but `clear-text` and `progress` reporters are the new defaults
+
+**CryptoDuels stryker.config.json (worker):**
+- Targets 11 critical-path files (matchmaking queue, saga, reaper, nonce-queue, SIWE, WS server, etc.)
+- `thresholds.break: 100` — every non-ignored mutant must be killed
+- Excluded: `StringLiteral`, `ObjectLiteral` (logger call args — over-engineering for testnet)
+- `coverageAnalysis: perTest` — each mutant runs only against covering tests
+- Concurrency: 2 workers
+
+**Debugging mutation survivors:**
+```bash
+# See the HTML report with all survivors
+cd apps/worker && pnpm test:mutation
+# Then open: apps/worker/stryker-report/index.html
+
+# Identify survivors that are justified (e.g. logging, defensive code)
+# Add inline `// @stryker-mutator ignore` comments for legitimate survivors
+```
+
+**Gotcha Stryker 10:** The diff-scoped mode requires git state. If running in CI on a detached HEAD or shallow clone, mutation will fall back to full suite. Verify `git rev-parse --is-shallow-repository` returns `false`.
 
 ## AI-Assisted Debugging (2026)
 
@@ -453,7 +496,7 @@ These techniques are part of systematic debugging and available in this director
 - **`resilience-patterns`** - Circuit breakers, retries, timeouts para bugs de sistemas distribuidos
 - **`observability-sli-slo`** - Logs y metricas para investigar bugs en produccion
 - **`on-chain-event-listener`** - Diagnosticar bugs en callbacks VRF y eventos on-chain
-- **`vitest-worker-testing`** - Vitest 4 setup, mocking viem/Wagmi para reproducir bugs deterministicamente
+- **`vitest-worker-testing`** - Vitest 5.0.1 setup, mocking viem/Wagmi para reproducir bugs deterministicamente
 
 ## Real-World Impact
 

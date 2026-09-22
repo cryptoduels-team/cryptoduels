@@ -90,8 +90,8 @@ rules:
   - id: zod-4/zod-version-minimum
     type: config
     target: "**/package.json"
-    expect: "zod.*\\^4\\.(5|[6-9]|[1-9][0-9]+)"
-    description: "Zod >=4.5 required — compiled schemas fast path (zod/compile). Floor also covers the 4.3.6 prototype pollution fix (CWE-1321)"
+    expect: "zod.*\\^4\\.(6|[7-9]|[1-9][0-9]+)"
+    description: "Zod >=4.6 required — compiled schemas fast path (zod/compile), z.withParser() for CSP (PR #6575), z.validate() 35x perf (PR #6547). Floor also covers the 4.3.6 prototype pollution fix (CWE-1321)"
     severity: error
 
   - id: zod-4/worker-compile-import-present
@@ -100,3 +100,17 @@ rules:
     expect: "import 'zod/compile'"
     description: "Worker entry must contain 'zod/compile' — this rule checks presence only; import ORDER is defended by the rationale comment in index.ts and the post-build dist grep gate (a reorder silently loses the fast path)"
     severity: error
+
+  - id: zod-4/web-csp-no-compile
+    type: anti-pattern
+    target: "apps/web/src/**/*.ts"
+    expect: "z\\.compile\\("
+    description: "apps/web must NOT use z.compile() — uses new Function(), breaks CSP. Use z.withParser() (PR #6575) if CSP-safe compilation is needed, or rely on standard parser."
+    severity: error
+
+  - id: zod-4/validate-hot-path
+    type: pattern
+    target: "apps/worker/src/**/*.ts"
+    expect: "z\\.validate\\("
+    description: "Hot-path boolean checks (is valid? only) should use z.validate(), not safeParse().success — up to 35x faster (PR #6547). Never use z.validate() where error issues are needed."
+    severity: warn
