@@ -2,13 +2,18 @@
 
 import { AnimatePresence, m } from 'motion/react';
 import { spring } from '@/shared/lib/motion';
+import { SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
 
 interface FoundStateProps {
   countdown: number;
   gameName?: string;
+  /** Numeric game type assigned by server (or preselected). Used to pick the correct status row. */
+  gameId?: number;
 }
 
-export function FoundState({ countdown, gameName }: FoundStateProps) {
+export function FoundState({ countdown, gameName, gameId }: FoundStateProps) {
+  const isSkillGame =
+    gameId !== undefined && (SKILL_GAME_TYPES as readonly number[]).includes(gameId);
   return (
     <div className="flex flex-col items-center gap-4" role="status" aria-live="assertive">
       {/* Match found heading */}
@@ -64,7 +69,7 @@ export function FoundState({ countdown, gameName }: FoundStateProps) {
           aria-hidden="true"
         />
         <span className="font-body text-[12px] font-normal text-text-muted">
-          VRF generando resultado on-chain…
+          {isSkillGame ? 'Preparando duelo…' : 'VRF generando resultado on-chain…'}
         </span>
       </div>
     </div>
