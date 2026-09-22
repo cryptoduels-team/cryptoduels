@@ -40,10 +40,17 @@ rules:
 
   - id: systematic-debugging/vitest-inspect
     type: pattern
-    target: "**/package.json"
+    target: "**/*.test.ts"
     expect: "vitest.*--inspect"
-    description: "For complex bugs, Vitest 4 supports --inspect-brk for Node Inspector debugging"
+    description: "For complex bugs, Vitest 5.0.1 supports --inspect-brk for Node Inspector debugging"
     severity: info
+
+  - id: systematic-debugging/stryker-mutation
+    type: pattern
+    target: "**/stryker.config.json"
+    expect: "coverageAnalysis.*perTest|break.*100|thresholds"
+    description: "Mutation testing gate (Stryker 10): perTest coverageAnalysis + break threshold 100 must be configured for critical paths"
+    severity: warn
 
   - id: systematic-debugging/git-bisect
     type: pattern

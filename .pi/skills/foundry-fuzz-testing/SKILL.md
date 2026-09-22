@@ -4,14 +4,15 @@ description: >-
   Fuzz and invariant testing for CryptoDuels contracts using Foundry forge.
   Covers: fuzz test patterns, invariant definitions, cheatcodes (vm.prank,
   vm.deal, vm.expectRevert, vm.assumeNoRevert, EIP-7702 sign/attachDelegation),
-  Hardhat 3 native Solidity tests interop, VRF mock for testing, forge-std v1.16+
-  new utilities, cast events subcommand, expectDelegateCall cheatcode, typed FFI outputs.
+  Hardhat 3 native Solidity tests interop, VRF mock for testing, forge-std (SHA bf647bd6)
+  cheatcodes, cast events subcommand, expectDelegateCall cheatcode, typed FFI outputs,
+  Hardhat 3.17.0 `noInternalOutOfGas` gas mode.
 trigger: "fuzz, invariant test, forge test, foundry test, property testing, fuzzing solidity, forge-std, expectAndMockCall, fuzz-seed, cast events, expectDelegateCall"
-verified: 2026-09-08
+verified: 2026-09-22
 foundry_version: "1.8.1"
 foundryup_version: "v1.8.1"
-forge_std_version: "1.16.2"
-hardhat_version: "3.14.0"
+forge_std_version: "bf647bd6 (2026-08-20 nightly)"
+hardhat_version: "3.17.0"
 scope: contracts
 auto_invoke:
   - "Use when relevant: Fuzz and invariant testing for CryptoDuels contracts using Foundry forge"
@@ -19,7 +20,7 @@ auto_invoke:
 
 # Foundry Fuzz & Invariant Testing
 
-> **Verificado: 2026-09-08** — Foundry 1.8.1 (stable): patch de regression fixes sobre 1.8.0. Foundry 1.8.0: Osaka hardfork default, random fuzz seed por defecto (BREAKING), compilation fails on unresolved imports (BREAKING), stateless fuzzing paralelo, time-based invariant delays, forge-lint rules. forge-std v1.16.2: Vm interface cheatcodes actualizados, stdJson key syntax clarification, NatSpec additions. Hardhat 3.14.0: `--tolerance` para `--snapshot-check` (v3.13.0), gas snapshot con BigInt (v3.14.0), fuzz counterexamples hex (v3.14.0). Storage hooks estabilizados (PR #16286), `expectDelegateCall` (PR #16192), `forge generate` removed (PR #16242).
+> **Verificado: 2026-09-22** — Foundry 1.8.1 (stable). forge-std pinned a SHA bf647bd6 (equivalente a nightly ~2026-08-20): cheatcodes actualizados, stdJson key syntax. Hardhat 3.14.0+: `--tolerance` (v3.13.0), gas snapshots con BigInt (v3.14.0), fuzz counterexamples hex (v3.14.0), `--tolerance` flag para snapshot-check. Hardhat 3.17.0: new gas estimation mode `noInternalOutOfGas` (PR #8604), improved Ethers test performance via native Keccak-256, cryptography deps updated (@noble/hashes 2.x, ethereum-cryptography 3.x). Storage hooks estabilizados (PR #16286), `expectDelegateCall` (PR #16192), `forge generate` removed (PR #16242).
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa — sucesor de Echidna en maintenance mode desde 2026, fuzzer property-based para Solidity),
 > `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
@@ -68,6 +69,14 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 | **Breaking** | **Immutable releases** (PR #14496) | Releases de Foundry ya no se sobreescriben. Pin `foundryup --version foundry-v1.8.0` en CI para determinismo total. Ya documentado en best practice row 100 y anti-pattern row 643. |
 | **Feature** | **Osaka hardfork default** (Foundry 1.8.0) | Gas model actualizado. VRF mocks pueden necesitar ajuste de gas estimation. CryptoDuels usa `evm_version = "prague"` ya documentado row 118. |
 
+## Hardhat 3.17.0 — Delta verificado 2026-09-22
+
+| Área | Novedad (fuente) | Impacto en CryptoDuels |
+|------|-----------------|------------------------|
+| **Feature** | **`noInternalOutOfGas` gas estimation mode** (PR #8604) | Nuevo modo de gas estimation para `eth_estimateGas` que no inyecta `OutOfGas` revert interno. Útil para tests de gas más realistas: `hh.network.provider.send('eth_estimateGas', [{...}, {noInternalOutOfGas: true}])`. Los tests de gas en Hardhat 3.x pueden ser más precisos con este modo. |
+| **Perf** | **Improved Ethers test performance via native Keccak-256** (PR #8604) | Tests de Ethers en Hardhat corren más rápido gracias a keccak-256 nativo (vs JS polyfill). Los tests de integración en `test/*.test.ts` verán mejora de performance sin cambios de código. |
+| **Deps** | **Cryptography deps updated**: @noble/hashes 2.x, ethereum-cryptography 3.x, micro-eth-signer 0.19 (PR #8604) | Breaking transitive: los paquetes de criptografía de Hardhat usan versiones mayores. CryptoDuels usa Hardhat 3 como devDependency — si tenias tests que importan deps de criptografía directamente, verifica compatibilidad. No afecta la mayoría de tests existentes. |
+
 ## Nightly post-1.8.0 — Delta verificado 2026-08-18
 
 | Área | Novedad (PR) | Impacto en CryptoDuels |
@@ -89,11 +98,11 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 
 | Área | Novedad | Impacto en CryptoDuels |
 |------|---------|------------------------|
-| **Breaking** forge-std v1.16.2 | **"error" → "err"** — Solidity 0.8.35 reserva "error" como keyword futura. forge-std v1.16.x renombra cheatcode `error()` a `err()` (PR #854) | Si tenias tests usando `error(msg)`, cambia a `err(msg)`. Esto es compatibilidad futura con Solidity 0.8.35+ |
-| forge-std v1.16.2 | **SOLC_LATEST bumped a 0.8.35** (PR #854) | Tu `solc_version = "0.8.28"` sigue siendo correcto para CryptoDuels (pinned a 0.8.28). Pero nuevos proyectos pueden usar 0.8.35 |
-| forge-std v1.16.0 | **`expectAndMockCall`** — expect revert + mock return en una call (PR #844) | Ideal para tests de VRF mock: verificar que se llama al coordinador y mockear el retorno simultaneamente |
-| forge-std v1.16.0 | **`console.table(...)`** — tabla formateada en logs (PR #844) | Debug de arrays de addresses o amounts en tests de handlers |
-| forge-std v1.16.0 | **`currentFilePath()`** — retorna ruta del archivo de test actual (PR #844) | Useful para logs contextuales y reporting de tests |
+| **Breaking** forge-std (SHA bf647bd6) | **"error" → "err"** — Solidity 0.8.35 reserva "error" como keyword futura. forge-std renombra cheatcode `error()` a `err()` (PR #854) | Si tenias tests usando `error(msg)`, cambia a `err(msg)`. Esto es compatibilidad futura con Solidity 0.8.35+ |
+| forge-std (SHA bf647bd6) | **SOLC_LATEST bumped a 0.8.35** (PR #854) | Tu `solc_version = "0.8.28"` sigue siendo correcto para CryptoDuels (pinned a 0.8.28). Pero nuevos proyectos pueden usar 0.8.35 |
+| forge-std (SHA bf647bd6) | **`expectAndMockCall`** — expect revert + mock return en una call (PR #844) | Ideal para tests de VRF mock: verificar que se llama al coordinador y mockear el retorno simultamente |
+| forge-std (SHA bf647bd6) | **`console.table(...)`** — tabla formateada en logs (PR #844) | Debug de arrays de addresses o amounts en tests de handlers |
+| forge-std (SHA bf647bd6) | **`currentFilePath()`** — retorna ruta del archivo de test actual (PR #844) | Useful para logs contextuales y reporting de tests |
 | Foundry nightly | **`minimize broken invariant corpus`** (PR #15854, #15867) | El corpus de invariant tests se minimiza automáticamente cuando un invariant falla — shrinkeo mas rapido |
 | Foundry nightly | **`warn on bool invariant returns`** (PR #15853) | Invariant functions que retornan `bool` (en vez de `assert*`) ahora generan warning. Forzar `assert*` |
 | Foundry nightly | **`verify external factory deployments`** (PR #15863) | Verificar bytecode de contratos deployados via factory — util para verificar Vault implementacion |
@@ -137,7 +146,7 @@ Configure in `foundry.toml` (Foundry 1.8.0 — todos los params relevantes):
 
 ```toml
 [profile.default]
-solc_version = "0.8.28"          # CryptoDuels pinned solc (forge-std v1.16.2 bump SOLC_LATEST a 0.8.35, pero CryptoDuels usa 0.8.28)
+solc_version = "0.8.28"          # CryptoDuels pinned solc (forge-std bf647bd6 bump SOLC_LATEST a 0.8.35, pero CryptoDuels usa 0.8.28)
 evm_version = "prague"           # Necesario si usas EIP-7702 cheatcodes. Para Amsterdam (experimental): `solidity.settings.evmVersion = "amsterdam"` en HH3.11+
 dynamic_test_linking = true      # Foundry v1.7+ — recompila menos en cada test
 
@@ -401,9 +410,9 @@ function testUUPS_upgradeViaDelegateCall() public {
 
 **CryptoDuels use case**: Verificar que `_authorizeUpgrade` y `upgradeToAndCall` se ejecutan correctamente via delegatecall al implementation en el proxy Transparent.
 
-Forge-std v1.16.2 actualizó la interfaz `Vm` de cheatcodes para coincidir con Foundry nightly (PRs [#872](https://github.com/foundry-rs/forge-std/pull/872), [#883](https://github.com/foundry-rs/forge-std/pull/883)). **No breaking**: es una actualizacion de mantenimientomismo API. Si tus tests usan cheatcodes directamente importando `Vm.sol`, verifica que coincidan.
+Forge-std (SHA bf647bd6) actualizó la interfaz `Vm` de cheatcodes para coincidir con Foundry nightly (PRs [#872](https://github.com/foundry-rs/forge-std/pull/872), [#883](https://github.com/foundry-rs/forge-std/pull/883)). **No breaking**: es una actualización de mantenimiento, mismo API. Si tus tests usan cheatcodes directamente importando `Vm.sol`, verifica que coincidan.
 
-### stdJson key syntax clarification (forge-std v1.16.2)
+### stdJson key syntax clarification (forge-std bf647bd6)
 
 PR [#832](https://github.com/foundry-rs/forge-std/pull/832) clarifica que las keys en `stdJson` deben ser strings validos (escape de comillas dobles). No afecta CryptoDuels a menos que uses `stdJson.readXXX` directamente.
 
@@ -433,12 +442,12 @@ PR [#832](https://github.com/foundry-rs/forge-std/pull/832) clarifica que las ke
 | `vm.signAndAttachDelegation(addr, pk)` (EIP-7702) | Firma + attach en un solo paso | Atajo común |
 | `expectDelegateCall(addr, data)` (nightly 2026-08-14) | Assert calldata ejecutada via DELEGATECALL | UUPS proxy tests — verificar upgradeToAndCall |
 | `registerSloadHook(fn)` (nightly 2026-08-20) | Registrar callback para SLOAD stabilizado | Storage hooks pasaron de experimental a stable. Invariant tests leen storage arbitrario |
-| `vm.signP256(pk, digest)` (forge-std v1.10+) | Firma secp256r1 (passkeys/WebAuthn) | Útil si CryptoDuels integra WebAuthn / social recovery |
+| `vm.signP256(pk, digest)` (forge-std bf647bd6) | Firma secp256r1 (passkeys/WebAuthn) | Útil si CryptoDuels integra WebAuthn / social recovery |
 | `vm.getSelectors(addr)` (nightly 2026-07-17) | Retorna bytes4[] con todos selectors de un contrato | Debug de handlers y coverage verification |
-| `console.table(...)` (forge-std v1.16.0+) | Tabla formateada en logs de test | Debug de arrays de addresses/amounts en handlers |
-| `currentFilePath()` (forge-std v1.16.0+) | Retorna ruta del archivo de test actual | Logs contextuales y reporting de tests |
-| `expectAndMockCall(...)` (forge-std v1.16.0+) | Expect revert + mock return en una call | Ideal para VRF mock: verificar llamada y mockear retorno simultaneamente |
-| `err(msg)` (forge-std v1.16.2+) | Renamed from `error()` — Solidity 0.8.35 reserva "error" | Si tenias `error(msg)`, cambia a `err(msg)` para compatibilidad futura |
+| `console.table(...)` (forge-std bf647bd6) | Tabla formateada en logs de test | Debug de arrays de addresses/amounts en handlers |
+| `currentFilePath()` (forge-std bf647bd6) | Retorna ruta del archivo de test actual | Logs contextuales y reporting de tests |
+| `expectAndMockCall(...)` (forge-std bf647bd6) | Expect revert + mock return en una call | Ideal para VRF mock: verificar llamada y mockear retorno simultaneamente |
+| `err(msg)` (forge-std bf647bd6) | Renamed from `error()` — Solidity 0.8.35 reserva "error" | Si tenias `error(msg)`, cambia a `err(msg)` para compatibilidad futura |
 | `vm.expectDelegateCall(target, data)` (PR #16192) | Expect delegatecall a target con data específica | **Útil para UUPS proxy tests**: verificar que `_authorizeUpgrade` hace delegatecall seguro. |
 | `cast events` (PR #16238) | Consulta eventos on-chain desde CLI | Útil para verificar DuelResolved events en Saigon post-deploy. |
 | `ffi` typed outputs (PR #16287) | Retorna tipos tipados (uint256, bytes32) en vez de strings | Más seguro para tests que llaman scripts externos (ej. obtener address de deploy). |
@@ -468,7 +477,7 @@ vm.expectRevert(
 vault.withdraw(200e6);
 ```
 
-> **forge-std v1.16.2 Breaking**: `error()` cheatcode renamed to `err()`.
+> **forge-std (bf647bd6) Breaking**: `error()` cheatcode renamed to `err()`.
 > Solidity 0.8.35 reserves "error" as a future keyword. If you use
 > `error("message")` in tests, update to `err("message")`. The `expectRevert`
 > pattern above (custom error selectors) is NOT affected — only the bare

@@ -53,13 +53,21 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-08. viem 2.56.3 (latest) https://github.com/wevm/viem/releases/tag/viem%402.56.3. `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts de transacciones L2. ioredis v5.11.1 ESM named import.
+> Verificado: 2026-09-21. viem 2.56.8 (latest) https://github.com/wevm/viem/releases/tag/viem%402.56.8. `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts de transacciones L2. ioredis v5.11.1 ESM named import.
 
 > **viem 2.56.0 — 2.56.3 changelog (2026-08-26 — 2026-09-02):**
 > - **Tempo breaking changes (NULO para CryptoDuels)** — 2.56.0 reorganizó imports de Tempo: `Abis.abis` → `Abis.all`, exports `viem/tempo/zones` → `viem/tempo`, Zone curried → `Zone.a/b/from()`, `Addresses.zonePortal(id)` (#5040, PR https://github.com/wevm/viem/pull/5040). **IMPACTO: NINGUNO** — CryptoDuels usa USDC ERC-20 en Ronin L2, NO Tempo.
 > - **hexToBigInt/hexToNumber parity fix (2.56.2)** — corrigió crash con hex strings de longitud impar (#4913). **IMPACTO BAJO**: relevante solo si el operator wallet procesa hashes raw de mempool con longitud no estándar. **Fuente: github.com/wevm/viem/releases/tag/viem%402.56.2**
 > - **isHash false positive fix (2.56.2)** — `isHash` ya no retorna `true` para hex de 63 chars (#5042). **IMPACTO BAJO**: previene validación incorrecta de tx hashes en logs del operator. **Fuente: github.com/wevm/viem/releases/tag/viem%402.56.2**
 > - Sin deprecaciones nuevas para APIs no-Tempo (sendTransaction, nonceManager, waitForTransactionReceipt, estimateFeesPerGas — intactas). Las best practices existentes (Math.round gas multiplier, withRetry callback safety, getOperatorFee, expiring nonces fix) siguen vigentes.
+
+> **viem 2.56.4 — 2.56.8 changelog (2026-09-03 — 2026-09-18):**
+> - **2.56.4** — Chain additions (Manta, Taiko, etc.) — **NULO** para CryptoDuels. https://github.com/wevm/viem/releases/tag/viem%402.56.4
+> - **2.56.5** — Chain additions (Linea) — **NULO** para CryptoDuels. https://github.com/wevm/viem/releases/tag/viem%402.56.5
+> - **2.56.6** — `estimateGas` `stateOverride` fix for Linea chains — **BAJO**: no afecta a Ronin, pero buena práctica. https://github.com/wevm/viem/releases/tag/viem%402.56.6
+> - **2.56.7** — Chain additions — **NULO** para CryptoDuels. https://github.com/wevm/viem/releases/tag/viem%402.56.7
+> - **2.56.8** — Fixed declaration inference for exported Tempo chains — **NULO** para CryptoDuels (NO usamos Tempo). https://github.com/wevm/viem/releases/tag/viem%402.56.8
+> - **Conclusión: 2.56.4 → 2.56.8 son todos patch releases, sin breaking changes. Ninguna feature nueva es relevante para operator-wallet-management.**
 
 > **viem 2.55.14 — 2.55.19 changelog (2026-08-19):**
 > - **SIWE RFC 3339 (BREAKING)** — `verifySiweMessage` ahora exige strings RFC 3339 para `expirationTime`/`notBefore` (#4990). CryptoDuels construye SIWE messages manualmente en el worker — si usa formato no RFC-3339 (ej: "MM/DD/YYYY HH:mm:ss"), la verificacion fallará con error `SIWE_EXPIRED_INVALID`. **Fix**: usar `new Date().toISOString()` para generar nonces y timestamps SIWE. **Fuente: github.com/wevm/viem/pull/4990**

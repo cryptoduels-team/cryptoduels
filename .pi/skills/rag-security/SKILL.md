@@ -321,7 +321,42 @@ CryptoDuels usa 2 MCP servers que integran RAG/contexto:
 - No ejecutar MCP servers de fuentes no verificadas
 - Fuente: [MCP Security — Local MCP Server Compromise](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices.md)
 
-## MCP Tasks Extension — Attack Surface
+### Breaking Changes: MCP SEP-2575 (Stateless)
+
+El spec MCP `2026-07-28` rompe backward compatibility con SEP-2575. CryptoDuels corre
+sobre este spec (code-review-graph y engram). Impacto en seguridad:
+
+**G40a: `initialize` RPC eliminado → sin handshake de autenticación inicial**
+- Ya no existe `initialize` → el servidor no valida credenciales del cliente en
+  connect-time
+- Todo auth debe ocurrir per-request via `_meta`
+- Implicacion: G33 (token passthrough) es ahora CRITICO — sin token válido en
+  cada request, cualquier cliente puede hacer llamadas
+- Fuente: [SEP-2575: Stateless MCP](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2575-stateless-mcp.md)
+
+**G40b: `_meta` obligatorio en cada request → auth/trace context por request**
+- Cada request MCP debe llevar `_meta` con `clientId`, `traceId`, `Authorization`
+- El servidor NO puede asumir contexto de la session (no hay session)
+- CryptoDuels: validar `clientId` contra SIWE session, verificar `Authorization`
+  header en cada call antes de ejecutar tool
+- Fuente: [SEP-2575: Stateless MCP — `_meta` requirements](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2575-stateless-mcp.md)
+
+**G40c: `server/discover` obligatorio → verificar capacidades del servidor**
+- Antes de usar un tool, el cliente OBLIGAatoriamente debe hacer `server/discover`
+  para verificar que el servidor soporta la feature requerida
+- Implicacion: previene usar un tool que un servidor no fue diseñado para soportar
+  (defensa contra tool confusion)
+- CryptoDuels: code-review-graph debe exponer solo semantic-search, no arbitrary
+  file-read sin discover verification
+- Fuente: [SEP-2575: Stateless MCP — server/discover](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/seps/2575-stateless-mcp.md)
+
+**Resumen de impacto para CryptoDuels:**
+
+| Server | Impacto SEP-2575 | Mitigacion requerida |
+|--------|-----------------|----------------------|
+| code-review-graph | Semantic search sin auth previa | G33: validar token en `_meta` por cada query |
+| engram | Memory read/write sin session | G33: validar token, G25: permission-aware por `_meta.clientId` |
+| Cualquier MCP client | Discover obligatorio | G39: scope minimization + discover antes de cada tool call |
 
 G41-G46, con mitigacion y fuentes, viven en [`references/agent-surface.md`](references/agent-surface.md).
 
@@ -371,4 +406,4 @@ Las 46 reglas verificables (G1-G46) con su columna Auto/Manual viven en [`refere
 
 ---
 
-Last updated: 2026-09-08
+Last updated: 2026-09-22

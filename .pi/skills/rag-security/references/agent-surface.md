@@ -1,7 +1,8 @@
 # Superficie de ataque de extensiones MCP y de AI skills
 
-Extraido de `SKILL.md` (2026-09-08). Los identificadores G41-G46 se corresponden con el
-checklist verificable de la skill.
+Extraido de `SKILL.md` (2026-09-22). Los identificadores G40a-c cubren el break de
+MCP SEP-2575 (stateless); G41-G46 se corresponden con el checklist verificable de la
+skill.
 
 
 MCP Tasks (ext-tasks) permite operaciones asíncronas con polling. CryptoDuels

@@ -26,7 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-09-08 — Motion 13.2.0, RSC pattern, React 19, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-09-22 — Motion 13.4.0, RSC pattern, React 19.3, React Compiler 1.0 (CryptoDuels)
 
 ## Context Economy
 
@@ -72,7 +72,7 @@ metadata:
 | `propagate` | Control gesture propagation on nested motion elements |
 | `animate.addEffect()` | Register effects to drive non-DOM subjects (canvas/WebGL) |
 
-**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^13.2.0`.
+**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^13.4.0`.
 
 ```ts
 import { motion, AnimatePresence, useAnimate, stagger } from 'motion/react';
@@ -89,24 +89,15 @@ import * as motionClient from 'motion/react-client'; // RSC entrypoint for Serve
 
 ## 3.2 motion.create() — Custom Component Wrappers
 
-Wrap any React component with motion capabilities. React 19 passes `ref` as a prop (no `forwardRef`):
+Wrap React components with motion capabilities. React 19 passes `ref` as a prop (no `forwardRef`):
 
 ```tsx
 import { motion } from 'motion/react';
-
-// React 19 — ref passed as prop directly
-const MotionButton = motion.create((props) => {
-  return <button ref={props.ref} className="game-btn">{props.children}</button>;
-});
-
-// Use { type: 'svg' } for SVG custom elements
+const MotionButton = motion.create((props) => <button ref={props.ref}>{props.children}</button>);
 const MotionCircle = motion.create('circle', { type: 'svg' });
-
-// Forward motion props to child component
-const MotionCard = motion.create(CardComponent, { forwardMotionProps: true });
 ```
 
-> `motion.create()` returns a component accepting all standard motion props (`animate`, `whileHover`, `drag`, `layout` etc.). **CRITICAL**: Never call `motion.create()` inside a render function — creates new component every render, breaking animations. Must be at module scope. React 19 passes `ref` via props (no `forwardRef` needed). Source: [motion.create docs](https://motion.dev/docs/react-motion-component#custom-components)
+> **CRITICAL**: Never call inside render — creates new component each render. Must be module scope.
 
 ## 3.3 RSC Pattern — Server Components
 
@@ -154,19 +145,7 @@ Use `layout="position"` for elements that change size during animation but don't
 
 ## 3.6 Propagate Gestures — tap prevention on children
 
-Use `propagate` to prevent gesture inheritance on motion children:
-
-```tsx
-<motion.div
-  whileTap={{ scale: 0.95 }}
-  propagate={{ tap: false }}
->
-  <motion.button whileTap={{ scale: 0.95 }}>Tap here</motion.button>
-  {/* Button tap does NOT bubble to parent — each handles independently */}
-</motion.div>
-```
-
-> `propagate={{ tap: false }}` stops child motion elements from inheriting parent gesture states. Essential for nested interactive game UI where buttons should respond independently of container interactions (source: motion GitHub changelog).
+`propagate={{ tap: false }}` stops child motion elements from inheriting parent gesture states. Essential for nested interactive game UI. Source: [motion docs — propagate](https://motion.dev/docs/react-motion-component#propagate) (12.42.0+).
 
 ## 3.7 onUpdate Callback — per-frame execution
 
@@ -190,48 +169,22 @@ await animate(scope.current, { rotateY: 360 }, { duration: 1, onUpdate: (snap) =
 ```
 
 > Use `onUpdate` for real-time progress tracking (e.g., progress bars synced to animation, debug overlays, VRF suspense progress). Not needed for simple fire-and-forget animations.
+>
+> **v13.3.0**: `animate` path drawing calculations fixed — ensure arc/shape transitions render correctly during `onUpdate` callbacks. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1330)
 
-### MotionConfig advanced helpers — transformPagePoint
+### MotionConfig transformPagePoint (12.29.0+)
 
-MotionConfig supports `transformPagePoint` via built-in helpers for drag gesture coordinate correction:
-
-```tsx
-import { motion, MotionConfig, correctParentTransform, transformViewBoxPoint } from 'motion/react';
-import { useRef } from 'react';
-
-// When parent has CSS transform (scale, rotate, skew):
-const parentRef = useRef<HTMLDivElement>(null);
-<MotionConfig transformPagePoint={correctParentTransform(parentRef)}>
-  <motion.div drag />
-</MotionConfig>
-
-// When SVG has viewBox mismatch vs rendered size:
-const svgRef = useRef<SVGSVGElement>(null);
-<MotionConfig transformPagePoint={transformViewBoxPoint(svgRef)}>
-  <motion.path drag />
-</MotionConfig>
-```
-
-> `correctParentTransform` reads the computed parent transform on each pointer event — works with static and animating transforms alike. Source: [MotionConfig docs — transformPagePoint](https://motion.dev/docs/react-motion-config#transformpagepoint) (12.29.0+)
+Built-in helpers: `correctParentTransform(parentRef)` for CSS transform parents, `transformViewBoxPoint(svgRef)` for SVG viewBox mismatch. Source: [MotionConfig docs](https://motion.dev/docs/react-motion-config#transformpagepoint)
 
 ### Animation lifecycle callbacks
 
-| Callback | Fires when | Game use |
-|----------|-----------|----------|
-| `onAnimationStart` | Any animation starts (except layout) | Track suspense→result transition |
-| `onAnimationComplete` | Any animation completes (except layout) | Play sound, trigger next phase |
-| `onLayoutAnimationStart` | Layout animation starts | Coordinate layout reflow |
-| `onLayoutAnimationComplete` | Layout animation completes | Safe to interact after layout settles |
+| Callback | Game use |
+|----------|----------|
+| `onAnimationStart` | Track suspense→result transition |
+| `onAnimationComplete` | Play sound, trigger next phase |
+| `onLayoutAnimationStart/Complete` | Safe interaction after layout settles |
 
-```tsx
-<motion.div
-  animate={{ scale: 1, opacity: 1 }}
-  onAnimationStart={() => console.log('anim started')}
-  onAnimationComplete={(name) => console.log(`${name} complete`)}
-/>
-```
-
-> `onAnimationStart` and `onAnimationComplete` receive the target or variant name as argument. Layout callbacks are separate via `onLayoutAnimationStart` / `onLayoutAnimationComplete`. Source: [motion component docs — callbacks](https://motion.dev/docs/react-motion-component)
+> Layout callbacks are separate. Source: [motion component docs — callbacks](https://motion.dev/docs/react-motion-component)
 
 ## 4. 3D Transforms — Coin Flip
 
@@ -265,7 +218,9 @@ const svgRef = useRef<SVGSVGElement>(null);
 />
 ```
 
-> **v13.2.0**: Spring performance improved — faster computations benefit dice roll, coin flip, and all spring-based game animations on mobile. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1320)
+> **v13.4.0**: `AnimateView` for React 19.3 — View transitions built on React's native `ViewTransition`. Use for game state transitions (bet panel → result) without `AnimatePresence`. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1340)
+>
+> **v13.3.0**: Performance improvements — `springValue`/`useSpring` retargeting 80% faster, `animate` 20% faster startup, 10% less per-frame JS, frame scheduling 10% faster. Direct benefit for dice roll, coin flip, and all spring-based game animations on mobile. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1330)
 
 ### Spring shorthand — `spring(visualDuration, bounce)` (11.12.0+)
 
@@ -363,6 +318,8 @@ const handleResult = useCallback(async (result: DuelResult) => {
 ```
 
 > Full hook: `references/game-sequences.md` § useGameAnimation.
+>
+> **v13.4.0 (React 19.3)**: `AnimateView` now works natively with React 19.3's `ViewTransition` API. Use for game state transitions (bet panel → result reveal) as an alternative to `AnimatePresence` with `mode="wait"`. CSS-driven, compositor-only, no layout thrash. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1340)
 
 ## 9. AnimatePresence
 
@@ -374,56 +331,11 @@ const handleResult = useCallback(async (result: DuelResult) => {
 
 **Key features**: `usePresence` for custom exits, `useIsPresent` to lock interactions during exit, `usePresenceData` to receive `custom` prop data in children, `propagate` on nested motion elements (12.42.0+) for gesture isolation between game UI layers, `propagate` on AnimatePresence to forward exit animations to nested children.
 
-### propagate on nested motion elements
 
-Control gesture propagation between parent/child motion elements in game UI:
 
-```tsx
-<motion.div
-  whileTap={{ scale: 0.95 }}
-  propagate={{ tap: false }}
-  data-game-container="bet-panel"
->
-  <motion.button whileTap={{ scale: 0.9 }} data-game-action="place-bet">
-    Place Bet
-  </motion.button>
-  {/* Button tap does NOT bubble to parent — each handles independently */}
-</motion.div>
-```
 
-> `propagate={{ tap: false }}` stops child motion elements from inheriting parent gesture state `whileTap` transforms. Essential for nested interactive game screens (source: https://motion.dev/docs/react-motion-component#propagate — Motion 12.42.0+).
 
-### usePresenceData — access AnimatePresence custom prop
 
-Pass data through `AnimatePresence`'s `custom` prop to children even after they're removed from the React tree:
-
-```tsx
-<AnimatePresence custom={direction}>
-  <motion.div key={slideId} exit={{ opacity: 0 }}>
-    {usePresenceData()} // receives direction value
-  </motion.div>
-</AnimatePresence>
-```
-
-> Use `usePresenceData()` in children of `AnimatePresence` to access the `custom` prop value. Essential for game phase transitions where direction or result needs to be available during exit animations. Source: [AnimatePresence docs — access presence data](https://motion.dev/docs/react-animate-presence#access-presence-data)
-
-### AnimatePresence propagate — nested exit animations
-
-When a nested `AnimatePresence` is removed from a parent `AnimatePresence`, set `propagate` to fire children's exit animations:
-
-```tsx
-<AnimatePresence>
-  {show ? (
-    <motion.section exit={{ opacity: 0 }}>
-      <AnimatePresence propagate>
-        {children}
-      </AnimatePresence>
-    </motion.section>
-  ) : null}
-</AnimatePresence>
-```
-
-> Source: [AnimatePresence docs — propagate exit animations](https://motion.dev/docs/react-animate-presence#propagate-exit-animations)
 
 ## 10. Performance
 
@@ -435,6 +347,7 @@ When a nested `AnimatePresence` is removed from a parent `AnimatePresence`, set 
 - `LazyMotion` + `m` on mobile — ~80% bundle reduction.
 - `will-change: transform` only on elements animating every frame.
 - `MotionConfig reducedMotion="user"` — respects OS accessibility.
+- `AnimateView` (13.4.0) — prefer over `AnimatePresence` for page-like transitions on React 19.3 (CSS-driven, compositor-only).
 
 ```tsx
 <MotionConfig reducedMotion="user" skipAnimations={false}>
@@ -446,24 +359,9 @@ When a nested `AnimatePresence` is removed from a parent `AnimatePresence`, set 
 
 ### data-reduce-motion attribute
 
-For programmatic control (UI toggle, tests). CSS kills UI animations; `data-reduce-motion="false"` forces even if OS disables.
+For programmatic control. CSS kills UI animations; `data-reduce-motion="false"` forces even if OS disables.
 
-### CRITICAL: Game animations IGNORE prefers-reduced-motion
-
-Game animations are **gameplay-essential**. Check `data-reduce-motion="true"` for explicit opt-out, NOT the OS media query. Respect `prefers-reduced-motion` for UI only.
-
-```css
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; }
-  [data-game-animation] * { animation-duration: revert !important; }
-}
-```
-
-```tsx
-<div data-game-animation><CoinFlipAnimation ... /></div>  {/* NOT inside AnimatePresence */}
-```
-
-> **Known bug**: Windows "Animation effects" OFF → Chrome reports `prefers-reduced-motion: reduce` → coin flip skipped. Playwright misses it.
+> **CRITICAL**: Game animations are gameplay-essential. Check `data-reduce-motion="true"` for explicit opt-out, NOT `prefers-reduced-motion` media query. CSS: `[data-game-animation] * { animation-duration: revert !important; }`. Known bug: Windows "Animation effects" OFF → Chrome reports reduce → coin flip skipped.
 
 ## 11. Winner/Loser Feedback
 

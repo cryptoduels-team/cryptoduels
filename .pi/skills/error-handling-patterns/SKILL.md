@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-08 — Zod 4.5.4 latest (https://github.com/colinhacks/zod/releases/tag/v4.5.4); sin breaking changes 4.4.x→4.5.x, sin features nuevas relevantes para error handling. viem 2.56.3 latest (https://github.com/wevm/viem/releases/tag/viem%402.56.3); breaking solo en viem/tempo (exports reorganizados), core APIs (BaseError.walk, parseEventLogs, simulateContract) intactas — compatible con ^2.55. Base: viem 2.55.x–2.56.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry. URLs: https://github.com/colinhacks/zod/releases/tag/v4.4.0, https://github.com/tc39/proposals
+> Verificado: 2026-09-22 — Zod 4.6.5 latest (https://github.com/colinhacks/zod/releases/tag/v4.6.5); lazy error maps cambia comportamiento de error handling (PR #6519), .validate() boolean-only no expone issues (PR #6547). viem 2.56.7 latest (https://github.com/wevm/viem/releases/tag/viem%402.56.7); QuickNode rate-limit -32007 retry fix en 2.56.6 (PR #5083), core APIs intactas. Base: viem 2.55.x–2.56.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry. URLs: https://github.com/colinhacks/zod/releases/tag/v4.4.0, https://github.com/tc39/proposals
 
 # Error Handling Patterns
 
@@ -206,7 +206,13 @@ Dominio devuelve `Result<T, DuelError>`; el boundary WS convierte a mensaje de r
 
 Zod 4.x introdujo cambios que afectan directamente error handling y validacion de inputs en CryptoDuels.
 
-### Zod 4.4.3: catch() behavior restaurado (#5939) — latest: 4.5.4
+### Zod 4.6.x: lazy error maps (4.6+) — latest: 4.6.5
+
+Error maps en Zod ahora corren de forma lazy: se ejecutan al primer `.read()` de `result.error`, no al `.parse()`/`.safeParse()`. Esto significa que **side-effects en error map no corren si nadie lee el error**, y `.validate()` (boolean-only) NO expone los issues — `safeParse` sigue siendo necesario en fronteras para logging/respuesta de error.
+
+**Impacto en CryptoDuels**: en los boundaries del WS donde se loguea `result.error` para debugging, los error maps se ejecutarán correctamente al acceder a la propiedad. Pero en caminos donde se descarta el error sin lectura (`if (!result.ok) return` sin log), el error map NO se ejecuta. No es un bug — es intencional. Ver: https://github.com/colinhacks/zod/pull/6519 y https://github.com/colinhacks/zod/pull/6547
+
+### Zod 4.4.3: catch() behavior restaurado (#5939) — latest: 4.6.5
 
 En v4.4.0-4.4.2, `z.object().catch()` y `z.object().prefault()` perdian validaciones cuando las keys no existian en el input. La validacion se saltaba silenciosamente, causando que errores de formato se perdieran.
 

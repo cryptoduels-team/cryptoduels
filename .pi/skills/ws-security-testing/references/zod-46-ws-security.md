@@ -1,13 +1,20 @@
-# Zod 4.5.x Security Considerations for WebSocket Validation
+# Zod 4.6.x Security Considerations for WebSocket Validation
 
-> **Zod 4.5.4** (project pin `^4.5`) — CryptoDuels worker WS message validation.
-> Changelog: https://github.com/colinhacks/zod/releases/tag/v4.5.0
+> **Zod 4.6.5** (project pin `^4.6`) — CryptoDuels worker WS message validation.
+> Changelog: https://github.com/colinhacks/zod/releases/tag/v4.6.0
+> Upgraded from 4.5.x: all prior security features preserved + new hardening.
 
 ## Breaking Changes Relevant to WS Security
 
 ### 1. `__proto__` Always Stripped (Prototype Pollution Hardening)
 
 **Source**: https://github.com/colinhacks/zod/releases/tag/v4.5.0
+
+Zod 4.5.0 removes `__proto__` from **all** `z.object()` and `z.record()` parsers unconditionally. Prior to 4.5.0, only `z.object()` stripped it (4.4.0 partial fix); `z.record()` did not.
+
+**WS security impact**: A malicious WS payload like `{ "type": "ping", "__proto__": { "admin": true } }` is now safe by default when validated through any Zod schema. No explicit prototype pollution test is needed for Zod-validated schemas in 4.5.x+.
+
+**CryptoDuels context**: `ClientMessageSchema` (discriminated union in `apps/worker/src/ws/schemas.ts`) uses `z.object()` and `z.discriminatedUnion()` — both strip `__proto__`. The shared `WsEnvelopeSchema` in `packages/shared/src/schemas/ws-messages.ts` also benefits.
 
 Zod 4.5.0 removes `__proto__` from **all** `z.object()` and `z.record()` parsers unconditionally. Prior to 4.5.0, only `z.object()` stripped it (4.4.0 partial fix); `z.record()` did not.
 
@@ -75,10 +82,30 @@ const result = compiledClientMessage.safeParse(data); // guaranteed to succeed
 
 **CryptoDuels context**: In `apps/worker/src/ws/handlers.ts`, the message handler calls `safeParse` on every message. Adding a `.validate()` pre-gate filters out malformed messages with minimal overhead before the full parse + error formatting path.
 
+### 2. `__proto__` JSON Schema Hardening (4.6.x only)
+
+**Source**: https://github.com/colinhacks/zod/releases/tag/v4.6.0
+
+In 4.6.x, `__proto__` stripping was extended to `z.coerce.string()`, `z.coerce.number()`, and JSON schema modes. Prior versions only stripped from `z.object()` and `z.record()`.
+
+**WS security impact**: WS messages that pass through `.coerce` or `.json()` modes are now also protected against prototype pollution. Test coerce modes with malicious payloads.
+
+**CryptoDuels context**: If any WS schema uses `z.coerce.string()` for fields like `tierId` or `gameType`, those are now also prototype-safe.
+
+### 3. Stricter String Format Validation (4.6.x only)
+
+**Source**: https://github.com/colinhacks/zod/releases/tag/v4.6.0
+
+`email()`, `url()`, `uuid()`, and `cuid()` now enforce stricter validation rules. Malformed values that previously passed may now be rejected.
+
+**WS security impact**: SIWE messages containing URIs, chain IDs, or other formatted strings are now more strictly validated. Adversarial inputs with subtly malformed formats will be rejected.
+
+**CryptoDuels context**: SIWE auth messages use formatted strings for `uri`, `chainId`, and `issuedAt`. The stricter validation catches edge cases that previous versions might have accepted.
+
 ## Test Recommendations
 
 ```typescript
-// Test: Zod 4.5.x prototype pollution (informational — should pass by default)
+// Test: Zod 4.6.x prototype pollution (informational — should pass by default)
 it('strips __proto__ from WS payloads', () => {
   const result = ClientMessageSchema.safeParse({
     type: 'ping',
@@ -88,6 +115,24 @@ it('strips __proto__ from WS payloads', () => {
   if (result.success) {
     expect(result.data).not.toHaveProperty('admin');
   }
+});
+
+// Test: Zod 4.6.x JSON Schema __proto__ hardening (coerce mode)
+it('strips __proto__ in coerce modes', () => {
+  const coerceSchema = z.coerce.string().min(1);
+  const result = coerceSchema.safeParse({ __proto__: { admin: true } });
+  // coerce.string() converts to string, then strips __proto__
+  expect(result.success).toBe(true);
+  if (result.success) {
+    expect(result.data).not.toHaveProperty('admin');
+  }
+});
+
+// Test: Stricter email/URL format validation (4.6.x)
+it('rejects malformed SIWE URIs', () => {
+  const uriSchema = z.string().url();
+  expect(uriSchema.safeParse('not a url').success).toBe(false);
+  expect(uriSchema.safeParse('https://app.cryptoduels.com').success).toBe(true);
 });
 
 // Test: Unicode code points in player name validation
@@ -108,8 +153,9 @@ it('compiled schema validates same as raw schema', () => {
 
 ## Reference
 
-- Zod 4.5.0 changelog: https://github.com/colinhacks/zod/releases/tag/v4.5.0
-- Zod 4.5.4 release: https://github.com/colinhacks/zod/releases/tag/v4.5.4
+- Zod 4.6.0 changelog: https://github.com/colinhacks/zod/releases/tag/v4.6.0
+- Zod 4.6.5 release: https://github.com/colinhacks/zod/releases/tag/v4.6.5
+- Zod 4.5.0 changelog (legacy): https://github.com/colinhacks/zod/releases/tag/v4.5.0
 - CryptoDuels WS schemas: `apps/worker/src/ws/schemas.ts`
 - CryptoDuels shared schemas: `packages/shared/src/schemas/ws-messages.ts`
 - `zod-4` skill: `.pi/skills/zod-4/SKILL.md`

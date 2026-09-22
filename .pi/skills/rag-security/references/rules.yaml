@@ -298,3 +298,25 @@ rules:
     expect: "local.*MCP.*server.*compromise"
     description: "N/A: Local MCP Server Compromise (G40). CryptoDuels no instala MCP servers localmente."
     severity: info
+
+  # MCP SEP-2575 (Stateless) Breaking Changes
+  - id: rag-security/G40a
+    type: note
+    target: ".pi/**/*.{ts,json,md}"
+    expect: "MCP.*stateless.*SEP-2575.*initialize"
+    description: "Advisory: initialize RPC eliminado (SEP-2575). No hay handshake de autenticacion inicial."
+    severity: error
+
+  - id: rag-security/G40b
+    type: note
+    target: ".pi/**/*.ts"
+    expect: "_meta.*clientId.*MCP.*auth"
+    description: "Advisory: _meta obligatorio en cada request. Auth context per-request, no session."
+    severity: error
+
+  - id: rag-security/G40c
+    type: note
+    target: ".pi/**/*.ts"
+    expect: "server/discover.*MCP.*tool"
+    description: "Advisory: server/discover obligatorio. Verificar capacidades del servidor antes de tool call."
+    severity: warn
