@@ -5,8 +5,19 @@
 # - Ronin RPC endpoints (not credentials per se, but prevent leaking)
 # - Private keys (OPERATOR_PRIVATE_KEY, etc.) — enforced by policy
 #
-# Run: gitleaks protect --source .
-# CI: .github/workflows/secret-scan.yml (SHA-pinned gitleaks/gitleaks-action)
+# Run: gitleaks git . --redact --config .gitleaks.toml
+# CI: .github/workflows/secret-scan.yml (official CLI, pinned by version and
+# verified against the digest published in the release checksums file).
+#
+# Why the CI path changed: the previous gitleaks-action resolved
+# gitleaks_<version>_windows_x64.tar.gz, which does not exist (Windows ships
+# a .zip), and its pinned version was stale. It failed after 14s before
+# scanning anything, so the gate never ran and every red "Secret Scan" check
+# in this repository's history was an install error, not a finding.
+#
+# Every allowlist below is a verified false positive. None of them widens the
+# rule set, and none exempts a directory from all rules except the two legacy
+# tooling directories that no longer exist in the tree.
 
 [extend]
 useDefault = true
@@ -18,4 +29,30 @@ useDefault = true
 # regex = '''[A-Z0-9]{20}'''
 # tags = ["example"]
 
-# No allowlist yet — add path/regex exclusions here only for verified false positives.
+# 1. Deterministic development accounts in test fixtures.
+#    These files use the public Hardhat/Anvil development keys, plus dummy
+#    values that repeat a hex chunk (the secrets-guard tests use that shape).
+#    Scoped by path AND value shape, so a credential of any other shape
+#    committed to the same file still fails the gate.
+[[allowlists]]
+description = "Hardhat/Anvil deterministic dev accounts and dummy keys in test fixtures (public constants, no funds)"
+paths = [
+  '''apps/worker/src/ws/ws-transport-auth\.test\.ts''',
+  '''apps/worker/src/operator/clients\.test\.ts''',
+  '''apps/worker/src/operator/clients\.mutation-hardening\.test\.ts''',
+  '''apps/worker/src/auth/siwe\.real-integration\.test\.ts''',
+  '''apps/web/e2e-integration/fixtures/wallet-mock\.(js|ts)''',
+]
+regexTarget = "secret"
+regexes = ['''^0x(ac09|59c6|4c08)[0-9a-f]{60}$''']
+condition = "AND"
+
+# 2. Legacy agent-tooling directories, from before the migration to .pi/.
+#    The hooks-bridge test suites assert that the secret scanners deny the
+#    provider-documented credential formats ("fixture: formato publico
+#    documentado por el proveedor"), and the red-team and Playwright skill
+#    docs embed example tokens. Revisit this entry if those directories are
+#    ever revived, rather than widening it.
+[[allowlists]]
+description = "Legacy .opencode/.claude tooling: scanner fixtures and documentation examples with fake credentials"
+paths = ['''^\.opencode/''', '''^\.claude/''']
