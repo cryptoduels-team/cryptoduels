@@ -20,6 +20,8 @@ agent-browser snapshot -d <n>         # profundidad máxima n
 agent-browser snapshot -s "#selector" # scope a selector CSS
 agent-browser snapshot -i -c -d 5    # combinado
 agent-browser snapshot -i --json      # salida machine-readable
+agent-browser snapshot --delta        # baseline + diff estructural (0.38.0+)
+agent-browser snapshot --delta --full # refrescar baseline (0.38.0+)
 ```
 
 ## Interacción con Elementos
@@ -27,6 +29,7 @@ agent-browser snapshot -i --json      # salida machine-readable
 ```bash
 agent-browser click <sel>
 agent-browser click <sel> --new-tab
+agent-browser click <sel> --human      # human-like movement (0.38.0+)
 agent-browser dblclick <sel>
 agent-browser focus <sel>
 agent-browser type <sel> <text>       # type sin clear
@@ -46,6 +49,7 @@ agent-browser scroll up|down|left|right [px]
 agent-browser scroll down 500 --selector "div.content"
 agent-browser scrollintoview <sel>    # alias: scrollinto
 agent-browser drag <src> <tgt>
+agent-browser drag <src> <tgt> --human  # human-like drag (0.38.0+)
 agent-browser upload <sel> <files>
 ```
 
@@ -110,6 +114,8 @@ agent-browser wait "#spinner" --state hidden
 agent-browser screenshot [path]
 agent-browser screenshot --full [path]     # página completa
 agent-browser screenshot --annotate [path] # con refs numerados
+agent-browser screenshot --if-changed [path]    # skip si unchanged (0.38.0+)
+agent-browser screenshot --if-changed --threshold 0.05 [path]  # tolerar 5% diff (0.38.0+)
 agent-browser pdf <path>
 ```
 
@@ -221,6 +227,9 @@ agent-browser network har stop [output.har]
 agent-browser record start ./demo.webm
 agent-browser record stop
 agent-browser record restart ./take2.webm
+agent-browser record start --cursor          # cursor animado + click ripple (0.38.0+)
+agent-browser record stop --contact-sheet    # PNG timestamped de cambios visuales (0.38.0+)
+agent-browser record start --fps 15          # custom frame rate (1-60)
 ```
 
 ## Download
@@ -305,6 +314,7 @@ echo "$PASS" | agent-browser auth save myapp \
   --username user \
   --password-stdin
 agent-browser auth login myapp
+agent-browser auth login myapp --no-navigate  # fill pre-prepared page, origin-verified (0.38.0+)
 ```
 
 El LLM nunca ve las credenciales — encriptadas localmente con AES-256-GCM.
@@ -349,6 +359,8 @@ agent-browser --cdp "wss://service.com/cdp?token=..." snapshot
 | `--allowed-domains <list>` | `AGENT_BROWSER_ALLOWED_DOMAINS` | Allowlist de dominios |
 | `--action-policy <path>` | `AGENT_BROWSER_ACTION_POLICY` | Policy file JSON |
 | `--confirm-actions <list>` | `AGENT_BROWSER_CONFIRM_ACTIONS` | Categorías que requieren confirmación |
+| `--input-mode <mode>` | — | Human-like pointer movement (0.38.0+) |
+| `--human` | — | Per-action human-like click/drag (0.38.0+) |
 | `--engine <name>` | `AGENT_BROWSER_ENGINE` | `chrome` (default) o `lightpanda` |
 | `--config <path>` | `AGENT_BROWSER_CONFIG` | Config file custom |
 | `--debug` | — | Output de debug |

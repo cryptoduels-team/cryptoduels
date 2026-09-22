@@ -1,143 +1,109 @@
 ---
 name: react-component-testing
-description: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest test tags, mockThrow, aroundEach/test.extend, detect-async-leaks, --repeats, toMatchScreenshot, vi.when(), jest-dom 7.0.1 matchers, jsdom Node 22 compatibility, Vitest 5.0.0 stable (ecosystem, 15 breaking changes — repo pinned to 4.1.11), Vitest 4.1.11 (concurrency limit, security fix). Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats, toMatchScreenshot, visual regression, vi.when, delayed mock, toContainAnyBy, toContainOneBy, jsdom 30, jsdom node 22, Vitest 5 migration, toMatchTextContent.
+description: React component testing with Vitest 5.0.1 + React Testing Library for CryptoDuels Next.js 16.3 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest 5 test tags/mockThrow/aroundEach/test.extend/detect-async-leaks/Playwright traces, coverage gates (v8 provider), jest-dom 7.0.1 matchers, jest-dom 7.0.1 toMatchAriaSnapshot fix, fakeTimers queueMicrotask fix, snapshot obsolete-key reporting, jsdom 30, Next.js 16.3 RSC, motion v13. Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats, toMatchScreenshot, Playwright trace, coverage gate, jsdom 30, vi.when, delayed mock, clearMocks, toMatchAriaSnapshot, fakeTimers, snapshot obsolete, css false, property test, multiple test configs.
 scope: frontend
 auto_invoke:
-  - "Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router"
+  - "Use when relevant: React component testing with Vitest 5 + React Testing Library for CryptoDuels Next.js 16.3 App Router"
 ---
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-09-07
+> Verificado: 2026-09-22
 
 ## Stack
 
-- Vitest **4.1.11** (`pool: 'forks'`), `@testing-library/react` **v16.3.2** (latest **16.3.3** — ver matriz de compatibilidad), `@testing-library/user-event` **v14.6.1**, `@testing-library/jest-dom` **v7.0.1**
-- Environment: `jsdom` **30.0.1**, globals enabled. Requires Vite >= 6.4 and Node.js >= 22 (jsdom 30 / jest-dom 7.0 hard requirement).
+- Vitest **5.0.1** (stable, 2026-09-15), `@testing-library/react` **16.3.3**, `@testing-library/user-event` **14.6.7**, `@testing-library/jest-dom` **7.0.1**
+- Environment: `jsdom` **30.1.0**, globals enabled. Requires Node **22+** (jsdom 30 / jest-dom 7 hard requirement). CryptoDuels runs on Node 22.23.2 ✅.
+- `@vitest/coverage-v8` **5.0.1** — V8 provider (not istanbuljs).
 - Tailwind **4.2.4** (pinned), `@shadcn/ui` latest — tokens via CSS variables, zero hex literals
-- Next.js **16.3.x** App Router + RSC (proyecto en `^16.3.2`; stable actual **16.3.4**, 2026-08-31 — bugfix-only desde 16.3.0, no breaking; FlightReply optimization in React 19.2.8) (fuente: [Next v16.3.4](https://github.com/vercel/next.js/releases/tag/v16.3.4))
+- Next.js **16.3.x** App Router + RSC (stable actual **16.3.4**). Motion v13 (rebrand of framer-motion, zero React API changes).
 
-> **jsdom 30 — Node.js compatibility** (CRITICO para CryptoDuels): jsdom 30.x requiere Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). Si el worker de CryptoDuels corre sobre Node 20, **jsdom 30 es incompatible** — usar jsdom **v29.x** (ultima estable v29.7.x) como ambiente de testing. La alternativa: migrar dev/CI a Node 22.
+### Vitest 5.0.1 — Patch changes vs 5.0.0
 
-> **Vitest 5.0.0 STABLE** (2026-09-03 — latest stable): Major release con ~15 breaking changes. **CryptoDuels permanece en Vitest 4.1.11** (pin de repo). Esta sección documenta el ecosistema para cuando el upgrade se planifique. (fuente: [v5.0.0 stable release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0))
+| Feature | Impact |
+|---------|--------|
+| **Test locks** — `test.lock()` serializes tests, preventing race conditions on shared state (file-system, network, database) | New: use for tests that touch shared resources (DB, file system, network) |
+| **Playwright trace UI improvements** — trace attempts selector moved to viewer header; focused trace view layout mode (PRs [#11189](https://github.com/vitest-dev/vitest/issues/11189), [#11190](https://github.com/vitest-dev/vitest/issues/11190)) | UI polish for Playwright trace debugging |
+| **`vitest list` exits 1 on collection failure** + keeps parse error details in static collection (PRs [#11145](https://github.com/vitest-dev/vitest/issues/11145), [#11150](https://github.com/vitest-dev/vitest/issues/11150)) | Better error reporting in CI |
+| **Avoid recursive prototype in automocking** (PR [#11195](https://github.com/vitest-dev/vitest/issues/11195)) | Bug fix — prevents infinite loops in deep automock scenarios |
+| **Snapshot: report obsolete keys next to skipped tests** (PR [#11157](https://github.com/vitest-dev/vitest/issues/11157)) | Snapshot debugging: obsolete keys shown next to skipped tests |
+| **fakeTimers: force `queueMicrotask`/`nextTick` in `toNotFake`** (PR [#11261](https://github.com/vitest-dev/vitest/issues/11261)) | Bug fix — fake timers no longer hijack native microtasks |
+| **`toMatchAriaSnapshot` return value fixed** (PR [#11208](https://github.com/vitest-dev/vitest/issues/11208)) | Bug fix — matcher now correctly returns boolean |
+| **`deepMerge` prototype handling fixed** (PR [#11215](https://github.com/vitest-dev/vitest/issues/11215)) | Bug fix — prototype pollution avoided in config merging |
 
-> **Vitest 4.1.11** (2026-08-18 — repo-pinned stable; ecosistema en 5.0.0): Backports de seguridad y funcionalidad:
-> - **Global concurrency limit revived** (PR [#10992](https://github.com/vitest-dev/vitest/pull/10992)): `--max-threads` / `--min-threads` restored for test lifecycle. Affects `pool: 'forks'` concurrency control. CryptoDuels ya usa `pool: 'forks'` — este fix mejora la estabilidad de worker pools bajo carga.
-> - **Security: restrict redirect mocks to fs allowlist** (PR [#10974](https://github.com/vitest-dev/vitest/pull/10974)): `vi.mock` redirect de módulos vía `fs` ahora restringido a allowlist. Previene arbitrary file read via mock redirects. CryptoDuels no usa redirects — sin impacto.
+### Breaking changes already adopted (Vitest 5.0.0)
 
-> **Vitest 5.0.0 — Todos los breaking changes** (15+ verificados):
->
-> 1. **Require Node.js 22 + Vite 6.4** (fuente: [PR #10178](https://github.com/vitest-dev/vitest/pull/10178))
-> 2. **`toHaveTextContent` strict exact match** → usar `toMatchTextContent` para substring matching (fuente: [PR #10473](https://github.com/vitest-dev/vitest/pull/10473))
-> 3. **Async assertions NOT awaited now FAIL** (ALTO impacto) — sin `await` o `waitFor` fallan en vez de pasar silenciosamente (fuente: [PR #10868](https://github.com/vitest-dev/vitest/pull/10868))
-> 4. **`clearMocks: true` default** — ya en la config, no action needed (fuente: [PR #10613](https://github.com/vitest-dev/vitest/pull/10613))
-> 5. **Inline projects extend root config by default** — cambio de comportamiento para vitest workspace projects (fuente: [PR #10750](https://github.com/vitest-dev/vitest/pull/10750))
-> 6. **`vitest list` parses files statically by default** — afecta a CI jobs que usan `vitest list` para descubrimiento/colección de tests (fuente: [PR #11088](https://github.com/vitest-dev/vitest/pull/11088))
-> 7. **`expect.poll` fails when function didn't resolve in time** — timeout behavior change (fuente: [PR #10233](https://github.com/vitest-dev/vitest/pull/10233))
-> 8. **Hoistable methods must be top-level scope** — `vi.mock` hoisting más estricto (fuente: [PR #10460](https://github.com/vitest-dev/vitest/pull/10460))
-> 9. **Benchmark public API rewritten** (fuente: [PR #10113](https://github.com/vitest-dev/vitest/pull/10113))
-> 10. **`webdriverio` package removed** (fuente: [PR #10675](https://github.com/vitest-dev/vitest/pull/10675))
-> 11. **Remove deprecated entry points** — import paths can change (fuente: [PR #10222](https://github.com/vitest-dev/vitest/pull/10222))
-> 12. **Remove sequential test/suite options** in favor of concurrent (fuente: [PR #10198](https://github.com/vitest-dev/vitest/pull/10198))
-> 13. **`@vitest/runner` inlined** — no longer published as separate package (fuente: [PR #10511](https://github.com/vitest-dev/vitest/pull/10511))
-> 14. **Coverage provider switched to `@vitest/istanbuljs` packages** (fuente: [PR #11053](https://github.com/vitest-dev/vitest/pull/11053))
-> 15. **Reporter output defaults to `.vitest/` directory** (fuente: [PR #10232](https://github.com/vitest-dev/vitest/pull/10232))
->
-> Otros cambios:
-> - `toMatchFileSnapshot` rejects using the same file as `toMatchSnapshot` (fuente: [PR #10978](https://github.com/vitest-dev/vitest/pull/10978))
-> - `parseSpecifications` promoted out of experimental (fuente: [PR #11087](https://github.com/vitest-dev/vitest/pull/11087))
-> - `clearCache` promoted out of experimental (fuente: [PR #11086](https://github.com/vitest-dev/vitest/pull/11086))
-> - `vi.when().thenResolve()` accepts awaited values (fuente: [PR #11084](https://github.com/vitest-dev/vitest/pull/11084))
-> - UI: enlace para abrir Playwright trace (fuente: [PR #11059](https://github.com/vitest-dev/vitest/pull/11059)) y suite-level report view (fuente: [PR #11038](https://github.com/vitest-dev/vitest/pull/11038))
-> - `@sinonjs/fake-timers` actualizado con Temporal mocking (fuente: [PR #10654](https://github.com/vitest-dev/vitest/pull/10654))
-> - `--changed` mode más eficiente para ci workflows (fuente: [PR #10866](https://github.com/vitest-dev/vitest/pull/10866))
-> - Duration breakdown displayed as percentages (fuente: [PR #10820](https://github.com/vitest-dev/vitest/pull/10820))
->
-> **Recomendación para CryptoDuels**: Mantener Vitest 4.1.11. Los dos breaking más impactantes son `toHaveTextContent` strict y async assertion failures. `vi.when()` ya es stable — se puede adoptar con Vitest 5. Upgrade path: usar `pnpm dlx @vitest/codemod migrate-v5` para codemods automáticos, luego auditar `toHaveTextContent`, `expect.poll` timeout behavior, y `vitest list` en CI.
+CryptoDuels **is on Vitest 5.0.1** (migrated 2026-09-20 via [PR #1266](https://github.com/vitest-dev/next.js/pull/1266)). All 5.0.0 breaking changes were handled during migration:
 
-> **jest-dom 7.0.1 patch** (2026-08-09): Bug fix — `vitest` como optional peer dependency (resolves install warning). No API changes vs 7.0.0. Los matchers `toContainAnyByRole` y `toContainOneByRole` son iguales. (fuente: [jest-dom v7.0.1 release](https://github.com/testing-library/jest-dom/releases/tag/v7.0.1))
->
-> **jest-dom requires Node.js 22 minimum** (desde v7.0.0). CryptoDuels ya en Node 22 ✅.
+1. **Node 22 + Vite 6.4+** — CryptoDuels on Node 22 ✅
+2. **`toHaveTextContent` strict exact match** — use `toMatchTextContent` for substring matching
+3. **`vi.mock` hoisting: top-level only** — already follows convention ✅
+4. **`clearMocks: true` default** — explicitly overridden to `false` in config (see why below) ✅
+5. **`vitest list` static parsing** — adopted ✅
+6. **Reporters → `.vitest/` directory** — internal, no action needed ✅
+7. **`@vitest/runner` inlined** — no direct imports ✅
+8. **`@vitest/coverage-v8`** — new coverage provider (not istanbuljs) ✅
 
-> **jsdom 30 — Node.js requirement** (CRITICO para CryptoDuels): jsdom 30.x requiere Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). CryptoDuels ya en Node 22 ✅. No se necesitan workarounds. Source: [jsdom v30.0.0 release](https://github.com/jsdom/jsdom/releases/tag/v30.0.0)
-
-### React & Next.js
-
-- React 19.2.8 (Jul 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
-
-> **Compatibility matrix** (CRITICO para CryptoDuels):
->
-> | Package | Version actual (repo) | Ultima estable (ecosistema) | Node ≥ requirement | Match? |
-> |---------|---------------|----------------|--------------------|--------|
-> | Vitest | **4.1.11** (pinned) | **5.0.0** (2026-09-03) | 22+ (5.x) | ✅ pinned — upgrade pending |
-> | jsdom | 30.0.1 | 30.0.1 | **22.22.2+** (30.x) | ✅ |
-> | @testing-library/react | 16.3.2 | **16.3.3** | 18+ | ⚠️ upgrade candidate |
-> | @testing-library/jest-dom | 7.0.1 | 7.0.1 | 22+ (7.0+) | ✅ |
->
-> **@testing-library/react 16.3.3** (2026-08-27): evita el `act()` re-entrant al despachar eventos — reduce los warnings `act(...)` durante `userEvent` dispatch. Direct upgrade candidate (CryptoDuels sigue en 16.3.2; el rango `^16.3.2` ya resuelve 16.3.3 en instalaciones limpias). (fuente: [RTL v16.3.3 release](https://github.com/testing-library/react-testing-library/releases/tag/v16.3.3), PR [#1468](https://github.com/testing-library/react-testing-library/pull/1468))
->
-> **Si el worker de CryptoDuels corre sobre Node 20**: jsdom 30 es incompatible.
-> Dos opciones:
->
-> 1. **jsdom v29.x** (recomendado para Node 20): `pnpm add -D jsdom@^29.7`. Las APIs son equivalentes excepto `CSS.escape()`/`CSS.supports()` (no disponibles en v29). Source: [jsdom v30.0.0 release](https://github.com/jsdom/jsdom/releases/tag/v30.0.0)
-> 2. **Migrar a Node 22**: desbloquea jsdom 30 y Vitest 5. `CSS.escape()`, `CSS.supports()`, `background-position-x/y` support.
-
-> **Vitest 5.0.0 STABLE** (2026-09-03 — latest stable): pre-release phase complete. La config de CryptoDuels cumple requirements (Node 22, clearMocks: true ✅). Ver arriba la lista completa de breaking changes en la seccion Stack, incluido el de `vitest list` que afecta a CI.
-
-> React 19.2.8 (Jul 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
-
-> **React 19.2.7 form deprecation**: `FormEvent` is deprecated in favor of `SubmitEvent` for form handler types. When typing form onSubmit callbacks:
-> ```tsx
-> // ❌ Deprecated in 19.2.7
-> function MyForm({ onSubmit }: { onSubmit: (e: React.FormEvent) => void }) {}
-> // ✅ Use SubmitEvent
-> function MyForm({ onSubmit }: { onSubmit: (e: React.SubmitEvent) => void }) {}
-> ```
-> Note: this is a type deprecation only — it doesn't affect runtime behavior in tests.
-
-> **React 19.2.7 Server Actions FormData fix** (#36566): Missing `FormData` entries in Server Actions was a regression introduced in 19.2.6. Fixed in 19.2.7. When testing Server Actions that receive FormData, ensure the mock properly constructs `FormData` with all expected keys. Tests using `vi.mock('next/actions', ...)` should verify the FormData payload matches what the browser sends — the fix ensures `formData.get()` / `formData.getAll()` return correct values.
-
-> **React 19.2.8 RSC performance** (#37087): Performance improvements when decoding in React Server Components (FlightReply). This is a backend optimization for the RSC protocol — no test behavior changes, but test runs with heavy Server Component rendering may be slightly faster.
-
-> **React Compiler compliance**: Do NOT use `useMemo`, `useCallback`, or `React.memo` in test helpers or test wrappers. The compiler handles memoization automatically.
-
-> **`act` in React 19**: Import from `@testing-library/react` or `react` — NOT from `react-dom/test-utils` (deprecated). React 19 downgrades unwrapped-update warnings from `console.error` → `console.warn`. `render`, `renderHook`, and `fireEvent` are already wrapped in `act` by RTL — only use explicit `act()` for imperative state updates inside `renderHook`.
+> **`clearMocks: false`**: Vitest 5 defaults `clearMocks` to `true`, which also clears module-load mock calls (production-leak guard tests assert calls made at import time). CryptoDuels explicitly sets `clearMocks: false` to preserve import-time assertions. See [PR #10613](https://github.com/vitest-dev/vitest/pull/10613) for the default change.
 
 ## 1. Setup
 
 ### Install
 
 ```bash
-pnpm add -D vitest @testing-library/react @testing-library/user-event @testing-library/jest-dom jsdom @vitejs/plugin-react
+pnpm add -D vitest @testing-library/react @testing-library/user-event @testing-library/jest-dom @vitest/coverage-v8 jsdom @vitejs/plugin-react
 ```
 
-### `apps/web/vitest.config.ts`
+### `apps/web/vitest.config.mts`
 
 ```ts
-import { defineConfig } from 'vitest/config';
+import path from 'node:path';
 import react from '@vitejs/plugin-react';
-import tsconfigPaths from 'vite-tsconfig-paths';
-import path from 'path';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
-  plugins: [react(), tsconfigPaths()],
-  test: {
-    globals: true,
-    environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
-    pool: 'forks', // matches worker vitest convention
-    clearMocks: true,
-    restoreMocks: true,
-    include: ['src/**/*.test.{ts,tsx}'],
+  plugins: [react()],
+  resolve: {
+    tsconfigPaths: true,
     alias: {
-      'motion/react': path.resolve(__dirname, 'src/test/__mocks__/motion.tsx'),
-      'motion': path.resolve(__dirname, 'src/test/__mocks__/motion.tsx'),
+      'motion/react': path.resolve(import.meta.dirname, 'src/test/__mocks__/motion.tsx'),
+    },
+  },
+  test: {
+    clearMocks: false,           // preserve import-time mock assertions
+    environment: 'jsdom',
+    globals: true,
+    pool: 'forks',
+    setupFiles: ['./src/test/setup.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
+    exclude: ['**/*.property.test.{ts,tsx}'],
+    css: false,
+    env: { NEXT_PUBLIC_MOCK_MODE: 'true' },
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json', 'html'],
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: [
+        'node_modules/', 'dist/', '.next/',
+        '**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}',
+        '**/*.property.test.{ts,tsx}',
+        '**/*-test-harness.{ts,tsx}',
+        '**/types.ts', 'src/test/**', 'src/**/*.d.ts',
+      ],
+      thresholds: {
+        statements: 87.76,
+        branches: 83.82,
+        functions: 88.06,
+        lines: 89.38,
+      },
     },
   },
 });
 ```
 
-> **Motion mock**: The file at `src/test/__mocks__/motion.tsx` replaces the entire `motion/react` and `motion` packages in tests. It strips motion-only props (`animate`, `initial`, `variants`, etc.), renders plain DOM elements, exposes `LazyMotion`/`MotionConfig` as data-attributes, and provides hooks like `useMotionValue`/`useTransform`/`useSpring`. No separate Framer Motion mock boilerplate needed.
+> **GATE-A**: Coverage thresholds are enforced in CI. Baseline: stmts 87.76 / branches 83.82 / funcs 88.06 / lines 89.38. Floors = baseline − 2pp. Floors may only be raised by dedicated PRs, never lowered.
+
+> **Motion mock**: `src/test/__mocks__/motion.tsx` replaces `motion/react` via `resolve.alias`. Strips motion-only props, preserves `style`, exposes `LazyMotion`/`MotionConfig` as data-attributes, provides `useMotionValue`/`useTransform`/`useSpring`. No separate Framer Motion mock boilerplate needed.
 
 ### `src/test/setup.ts`
 
@@ -150,7 +116,9 @@ import '@testing-library/jest-dom';
 - Unit: `src/lobby/ui/GameCard.test.tsx` (next to component)
 - Integration: `src/wallet/__tests__/deposit-flow.test.tsx` (multi-component)
 - Shared test utils: `src/test/render-utils.tsx`
-- Mocks: `src/test/__mocks__/motion.tsx` (global motion package replacement)
+- Motion mock: `src/test/__mocks__/motion.tsx`
+- Property tests: `src/**/*.property.test.{ts,tsx}` (excluded from main config, has separate config)
+- Multi-test-config setup: `apps/web/vitest.config.mts` (unit), `apps/web/vitest.property.config.ts` (property-based), `apps/worker/vitest.config.ts` (unit), `apps/worker/vitest.integration.config.ts` (integration)
 
 ## 3. Basic Patterns
 
@@ -183,7 +151,7 @@ it('calls onClick when clicked', async () => {
 });
 ```
 
-### Async: findBy / waitFor
+### Async: findBy / waitFor / toMatchTextContent
 
 ```tsx
 // findBy = getBy + waitFor — use for elements that appear after async ops
@@ -193,6 +161,67 @@ const heading = await screen.findByRole('heading', { name: /saldo/i });
 await waitFor(() => {
   expect(screen.getByText('100.00')).toBeVisible();
 });
+
+// toMatchTextContent for substring matching (Vitest 5+)
+// toHaveTextContent requires exact match in Vitest 5
+expect(screen.getByRole('heading')).toMatchTextContent(/balance/i);
+```
+
+### Test locks (Vitest 5.0.1)
+
+For tests that touch shared resources (file system, network, database):
+
+```tsx
+test('serial test with lock', { lock: true }, async () => {
+  // ... test body
+});
+```
+
+### mockThrow (Vitest 5.0)
+
+```tsx
+const sendTx = vi.fn();
+sendTx.mockThrowOnce(new Error('User rejected'));
+```
+
+### Test tags (Vitest 5.0)
+
+```tsx
+describe('lobby', { tags: ['frontend', 'ui'] }, () => {
+  test('renders game card', { tags: ['quick'] }, () => {});
+  test('filters by tier', { tags: ['ui'] }, () => {});
+});
+
+// Run subsets
+// vitest run --tags frontend,ui
+// vitest run --tags quick
+// vitest run --exclude-tags db
+```
+
+### aroundEach / aroundAll with test.extend (Vitest 5.0)
+
+```tsx
+const test = baseTest.extend({
+  db: async ({}, { onCleanup }) => {
+    const db = await createTestDatabase();
+    onCleanup(() => db.close());
+    return db;
+  },
+});
+
+test.aroundEach(async (runTest, { db }) => {
+  await db.transaction(runTest);
+});
+```
+
+### detect-async-leaks
+
+Run with `vitest --detect-async-leaks` or `detectAsyncLeaks: true` in config. Catches promises/timers resolving after test ends — critical for WS/timer code.
+
+### --repeats CLI
+
+```bash
+vitest run --repeats 5
 ```
 
 ## 4. CryptoDuels Component Examples
@@ -307,6 +336,20 @@ await user.keyboard('{Tab}');
 expect(screen.getByRole('button', { name: /depositar/i })).toHaveFocus();
 ```
 
+### jest-dom 7.0 matchers
+
+```ts
+// Multiple element query matchers
+expect(screen.container).toContainAnyByRole(['img', 'button']);
+expect(screen.getByRole('status')).toContainOneByRole('alert');
+
+// toMatchAriaSnapshot — fixed return value in 5.0.1 (PR #11208)
+expect(element).toMatchAriaSnapshot(`
+  - button: "Connect Wallet"
+    - img
+`);
+```
+
 ## 8. Server Components & Server Actions
 
 | Layer | How to test |
@@ -323,6 +366,16 @@ expect(screen.getByRole('button', { name: /depositar/i })).toHaveFocus();
 render(<LobbyContent games={mockGames} onSelect={vi.fn()} />);
 ```
 
+### Mock next/navigation
+
+```tsx
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+  usePathname: () => '/lobby',
+  useSearchParams: () => new URLSearchParams(),
+}));
+```
+
 ## Reference material
 
-El contenido de profundidad de este documento vive en [`references/9-vitest-4-features.md`](references/9-vitest-4-features.md): 9. Vitest 4 — Features, 10. CryptoDuels — Domain testing notes, 11. Anti-Patterns.
+Contenido avanzado (secciones 9–15) en [`references/web3-rsc-testing.md`](references/web3-rsc-testing.md): Viem/Wagmi mocking, Motion, coverage gates, multi-config, RSC/testing, jsdom 30, visual regression, anti-patterns.

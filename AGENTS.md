@@ -95,7 +95,7 @@ Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/
 | Use when relevant: \"Patrones Playwright para tests E2E en CryptoDuels: autenticacion SIWE, wallet mocking, flujos USDC, Web3 UI | `playwright-best-practices` |  |
 | Setting up PWA for mobile users | `pwa-mobile-optimization` | cuando se optimiza para mobile o se configura PWA |
 | verificar UI antes de ship | `qa-visual` | cuando hagas QA visual, smoke testing, visual regression, o verificacion de U... |
-| Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router | `react-component-testing` |  |
+| Use when relevant: React component testing with Vitest 5 + React Testing Library for CryptoDuels Next.js 16.3 App Router | `react-component-testing` |  |
 | Run react-doctor scan after editing React code in apps/web to catch correctness, performance, Next.js, and architecture regressions before commit; abort if score drops below the 95/100 floor | `react-doctor` |  |
 | Use when relevant: Upgrades existing websites and apps to premium quality | `redesign-existing-projects` |  |
 | instalar componentes shadcn/ui | `shadcn-ui` | cuando instales componentes shadcn/ui, personalices temas, o elijas entre Rad... |
@@ -131,7 +131,7 @@ Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/
 | Security audit of MCP server integration | `mcp-security` | cuando se integra, configura o audita servidores/clientes MCP |
 | Designing WebSocket message format | `message-protocol-design` | cuando se diseña o extiende el protocolo de mensajes WebSocket |
 | manejar USDC/precision decimal | `money-decimal-handling` | cuando manejes USDC, BigInt, fees, precision decimal, o formatUnits/parseUnits |
-| configurar error tracking | `monitoring-observability` | cuando configures monitoring, observabilidad, alertas, o dashboards de produc... |
+| implementar monitoring produccion | `monitoring-observability` | cuando configures monitoring, observabilidad, alertas, o dashboards de produc... |
 | Defining SLIs and SLOs for the platform | `observability-sli-slo` | cuando se definen objetivos de servicio o métricas custom |
 | configurar load tests k6 | `performance-load-testing` | cuando hagas load testing, performance budgets, bundle analysis, stress tests... |
 | auditar seguridad RAG | `rag-security` | cuando analices RAG, vector stores, embeddings, semantic search, prompt injec... |

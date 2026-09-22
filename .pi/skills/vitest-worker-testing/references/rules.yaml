@@ -97,8 +97,8 @@ rules:
   - id: vitest-worker-testing/vitest-dep-version
     type: version
     target: "apps/worker/package.json"
-    expect: "vitest@^4.1.11"
-    description: Vitest dependency MUST be ^4.1.11 (latest stable, 2026-08-18) for pool:forks, detectAsyncLeaks, Chai-style assertions, global concurrency limit fix, and security redirect-mocks fix
+    expect: "vitest@^5.0.1"
+    description: Vitest dependency MUST be ^5.0.1 (latest stable) for pool:forks, detectAsyncLeaks, clearMocks default, playwright-trace UI, @sinonjs/fake-timers/Temporal, global concurrency limit fix, strict importers
     severity: warn
 
   - id: vitest-worker-testing/biome-dep-version

@@ -15,7 +15,7 @@ auto_invoke:
 
 ## Contexto del Proyecto (CryptoDuels)
 
-Sistema BDD con Cucumber 13.2.x (latest 13.2.1) + `tsx` loader + TypeScript ~6.0.3, runnable con `pnpm test:bdd`. Living BDD source of truth is `specs/features/` + `specs/step-definitions/` (352 implemented scenarios (verificado 2026-09-16) across auth, matchmaking, duels, events, WS).
+Sistema BDD con Cucumber 13.2.1 (latest npm 2026-08-04, verified 2026-09-22) + `tsx` loader + TypeScript ~6.0.3, runnable con `pnpm test:bdd`. Living BDD source of truth is `specs/features/` + `specs/step-definitions/` (352 implemented scenarios (verificado 2026-09-16) across auth, matchmaking, duels, events, WS).
 
 ### Notas de Cucumber 13.x (breaking changes y novedades)
 
@@ -26,6 +26,9 @@ Sistema BDD con Cucumber 13.2.x (latest 13.2.1) + `tsx` loader + TypeScript ~6.0
 - **`SummaryFormatter` / `ProgressFormatter` deprecatos** (v13.0.0): nueva arquitectura de formatters. Formateo en CLI sigue igual (los formatters por defecto son wrappers).
 - **`option.where`** (v13.2.0): nueva forma de aplicar hooks condicionales a nivel global con `option.where: [...]`. Ver sec 5 de gherkin-reference.md, [PR #2880](https://github.com/cucumber/cucumber-js/pull/2880).
 - **Node 20/25 removidos, Node 22/24/26 soportados**: `enum` en `specs/` ya no compila (Node 22 strip-only, ver Anti-Patrones).
+- **Error.cause chain** (v13.0.0): los errores con `.cause` se muestran en output con stack frames (ver [PR #2813](https://github.com/cucumber/cucumber-js/pull/2813)). Útil para debugging de step definitions que envuelven errores.
+- **`printAttachments` → `includeAttachments`** (v13.0.0 deprecated): si tienes `formatOptions` con `printAttachments`, cambia a `includeAttachments` (ver [PR #2708](https://github.com/cucumber/cucumber-js/pull/2708)).
+- **`FORCE_COLOR` env var** (v13.0.0): basado en la deprecación de `printAttachments`, el color de output ahora se controla vía `FORCE_COLOR`, no vía format option (ver [PR #2769](https://github.com/cucumber/cucumber-js/pull/2769)).
 
 ```
 specs/

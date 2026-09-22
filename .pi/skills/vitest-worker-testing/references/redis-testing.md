@@ -144,7 +144,7 @@ afterEach(async () => {
 });
 ```
 
-**Patrón Vitest 4.1 file-scoped fixtures** — más limpio que `beforeEach`:
+**Patrón file-scoped fixtures** — más limpio que `beforeEach`:
 
 ```typescript
 import { test as baseTest } from 'vitest';

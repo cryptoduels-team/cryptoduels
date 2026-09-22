@@ -181,6 +181,6 @@ rules:
   - id: foundry-fuzz-testing/foundry-version
     type: config
     target: ".github/workflows/contracts-tests.yml"
-    expect: foundry-v1.8.1
-    description: "Skill metadata must reference Foundry v1.8.0+ stable (not nightly)"
+    expect: foundry-v1.8.3
+    description: "Skill metadata must reference Foundry v1.8.3 stable (not nightly)"
     severity: error

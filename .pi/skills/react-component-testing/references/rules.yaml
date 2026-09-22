@@ -6,72 +6,78 @@ rules:
   - id: react-component-testing/version-vitest
     type: version
     target: "apps/web/package.json"
-    expect: "vitest@^4.1.8"
-    description: "CryptoDuels usa Vitest 4.1.11 con pool: forks"
+    expect: "vitest@^5.0.1"
+    description: "CryptoDuels usa Vitest 5.0.1 (stable) con pool: forks, coverage v8"
     severity: error
 
   - id: react-component-testing/version-testing-library
     type: version
     target: "apps/web/package.json"
-    expect: "@testing-library/react@^16.3.2"
-    description: "React Testing Library ^16.3.2 para component tests (latest 16.3.3 — evita act() re-entrant en userEvent, upgrade candidate)"
+    expect: "@testing-library/react@^16.3.3"
+    description: "React Testing Library 16.3.3 (re-entrant act() fix, PR #1468)"
     severity: error
 
   - id: react-component-testing/version-user-event
     type: version
     target: "apps/web/package.json"
-    expect: "@testing-library/user-event@^14.6"
-    description: "user-event v14.6.1 para interacciones realistas"
+    expect: "@testing-library/user-event@^14.6.7"
+    description: "user-event 14.6.7 para interacciones realistas"
     severity: warn
 
   - id: react-component-testing/version-jest-dom
     type: version
     target: "apps/web/package.json"
-    expect: "@testing-library/jest-dom@^7.0.0"
-    description: "jest-dom v7.0.0 — new toContainAnyBy*/toContainOneBy* matchers, requires Node.js 22"
+    expect: "@testing-library/jest-dom@^7.0.1"
+    description: "jest-dom 7.0.1 — toContainAnyBy*/toContainOneBy* matchers, toMatchAriaSnapshot fix (5.0.1), requires Node.js 22"
     severity: error
 
   - id: react-component-testing/version-jsdom
     type: version
     target: "apps/web/package.json"
-    expect: "jsdom@^29.7 || jsdom@^30"
-    description: "jsdom 29.x para Node 20, jsdom 30.x para Node 22+ (requiere Node 22.22.2); CSS.escape(), CSS.supports(), pixel getComputedStyle"
+    expect: "jsdom@^30.1.0"
+    description: "jsdom 30.1.0 para Node 22+ (requiere Node 22.22.2+); CryptoDuels on Node 22.23.2 OK"
     severity: warn
 
   - id: react-component-testing/version-jsdom-node-compat
     type: version
     target: "apps/web/package.json"
-    expect: "jsdom@30"
-    expect_not: true
-    description: "jsdom 30 incompatible con Node 20 — verificar que el team usa Node 22+ o downgradea a jsdom 29.x"
+    expect: "jsdom@^30"
+    description: "jsdom 30.x requiere Node 22.22.2+; CryptoDuels cumple OK"
     severity: error
 
   - id: react-component-testing/config-pool-forks
     type: config
-    target: "apps/web/vitest.config.ts"
+    target: "apps/web/vitest.config.mts"
     expect: "pool"
-    description: "vitest.config.ts debe tener pool: 'forks'"
+    description: "vitest.config.mts debe tener pool: 'forks'"
     severity: error
 
   - id: react-component-testing/config-jsdom
     type: config
-    target: "apps/web/vitest.config.ts"
+    target: "apps/web/vitest.config.mts"
     expect: "jsdom"
-    description: "vitest.config.ts debe tener environment: 'jsdom'"
+    description: "vitest.config.mts debe tener environment: 'jsdom'"
     severity: error
 
   - id: react-component-testing/config-setup
     type: config
-    target: "apps/web/vitest.config.ts"
+    target: "apps/web/vitest.config.mts"
     expect: "setupFiles"
-    description: "vitest.config.ts debe tener setupFiles apuntando a src/test/setup.ts"
+    description: "vitest.config.mts debe tener setupFiles apuntando a src/test/setup.ts"
     severity: warn
 
   - id: react-component-testing/config-motion-alias
     type: config
-    target: "apps/web/vitest.config.ts"
+    target: "apps/web/vitest.config.mts"
     expect: "motion"
-    description: "vitest.config.ts debe tener alias para motion/react → src/test/__mocks__/motion.tsx"
+    description: "vitest.config.mts debe tener alias motion/react via resolve.alias en apps/web/vitest.config.mts"
+    severity: warn
+
+  - id: react-component-testing/config-clear-mocks
+    type: config
+    target: "apps/web/vitest.config.mts"
+    expect: "clearMocks"
+    description: "vitest.config.mts debe tener clearMocks: false (Vitest 5 defaults to true, breaks import-time mock assertions)"
     severity: warn
 
   - id: react-component-testing/anti-pattern-fire-event
@@ -148,5 +154,5 @@ rules:
     type: pattern
     target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
     expect: "tags"
-    description: "Vitest 4.1+: usar test tags para ejecutar subconjuntos de tests en CI"
+    description: "Vitest 5.0+: usar test tags para ejecutar subconjuntos de tests en CI"
     severity: info
