@@ -33,13 +33,13 @@ auto_invoke:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-26. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 4.1.11 (pinned, latest stable — [v4.1.11](https://github.com/vitest-dev/vitest/releases/tag/v4.1.11): global concurrency limit revive, security fix redirect mocks fs allowlist). Vitest 4.1 (Mar 2026): Chai-style assertions, disposable `doMock`, exposed matcher types, `mockThrow`/`mockThrowOnce`, `aroundEach`/`aroundAll`, `--detect-async-leaks` (+ `detectAsyncLeaks: true` en config), `test.extend` con `scope: 'file' | 'worker'`, **Node Module Loader API** para `vi.mock`/`vi.hoisted` (requiere Node >= 22.15, sin Vite plugins/aliases/istanbul). Vitest 4.0 breaking: `poolOptions` removido (top-level), `VITEST_MAX_WORKERS` unifica `VITEST_MAX_THREADS`/`VITEST_MAX_FORKS`, `singleFork` → `maxWorkers: 1, isolate: false`, **acceder a un export no mockeado ahora LANZA en vez de devolver `undefined`** (fix: spread `importOriginal()`), Tinypool eliminado (rewrite de pools sin dependencias). V8 coverage AST-based. Requiere Vite >= 6.0. **Vitest 5.0 RC (2026-08-17)**: stable on v5 features — async assertions must be awaited, `vi.when()`, `clearMocks: true` default, `[reporters]` output to `.vitest/` dir, report duration breakdown as percentages, support nested projects, shared Vite server. NOT upgrading to v5 yet — pin 4.1.11. ([rc.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-rc.1), [rc.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0-rc.2)).
+> Verificado: 2026-09-21. **Node 20 EOL 30-abr-2026** — usar Node 22+ (LTS). Node Module Loader API requiere Node >= 22.15. Vitest 5.0.1 (repo migrated in commit db098455, published 2026-09-15 as patch on top of 5.0.0 — [5.0.0](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0), [5.0.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1)). Breaking changes (v5): async assertions must be awaited, `vi.when()` now stable, `clearMocks: true` default, `[reporters]` output to `.vitest/` dir, report duration breakdown as percentages, support nested projects/shared Vite server. 5.0.1 patches: trace UI improvements, cache metadata fix, automocking prototype fix ([5.0.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1)).
 
 # Vitest Worker Testing — CryptoDuels
 
 ## 1. Why Vitest over Jest/Mocha
 
-| Criterion | Vitest 4.1+ | Jest | Mocha |
+| Criterion | Vitest 5.0+ | Jest | Mocha |
 |---|---|---|---|
 | Native ESM | Yes | Transform required | Needs `--experimental-vm-modules` |
 | viem compatibility | Native (ESM) | Often breaks | Needs workarounds |
@@ -76,7 +76,7 @@ export default defineConfig({
 
 **`pool: 'forks'` is mandatory** — el `ws.Server` bindea puertos. Sin process isolation, los test files paralelos comparten el mismo event loop de Node.js y las instancias `ws` se filtran entre archivos. Además, `pool: 'forks'` es necesario porque varios componentes del worker usan APIs de proceso (`process.chdir`, signal handlers para graceful shutdown) que NO están disponibles en `worker_threads`. El tradeoff es ~10-20% más lento que `threads`, aceptable para el tamaño del worker.
 
-**Vitest 4 simplificación**: `singleFork: true` ahora es `maxWorkers: 1, isolate: false`. Útil para debug local de un test file específico, NUNCA en CI.
+**`singleFork: true` removido** → `maxWorkers: 1, isolate: false`. Útil para debug local de un test file específico, NUNCA en CI.
 
 Run commands:
 ```bash
@@ -99,9 +99,9 @@ Pattern:
 - Para `watchContractEvent`: capturar el callback `onLogs`, luego llamarlo para simular eventos (incluye `eventName`, `address`, `blockNumber`, `transactionHash`, `logIndex` para idempotencia)
 - Para `simulateContract`: `.mockRejectedValue(new Error('...RevertReason()'))` para probar rutas de revert
 
-### Vitest 4 breaking — `importOriginal` obligatorio si tocas `vi.mock('viem', ...)`
+### `importOriginal` obligatorio si tocas `vi.mock('viem', ...)`
 
-Cuando NECESITAS mockear el módulo (caso raro: por ejemplo para mockear `createPublicClient` factory desde wagmi-style code), Vitest 4 ahora **lanza** si accedes a un export no devuelto por la factory (antes devolvía `undefined` silenciosamente). Solución: spread `importOriginal()`:
+Cuando NECESITAS mockear el módulo (caso raro: por ejemplo para mockear `createPublicClient` factory desde wagmi-style code), Vitest lanza si accedes a un export no devuelto por la factory (antes devolvía `undefined` silenciosamente, fixeo en Vitest 4 y default en 5). Solución: spread `importOriginal()`:
 
 ```typescript
 vi.mock('viem', async (importOriginal) => {
@@ -390,7 +390,7 @@ describe.concurrent('matchmaking queue', { tag: ['unit'] }, () => { /* ... */ })
 | `vitest-websocket-mock` para tests del worker | mock-socket implementa solo browser API, falla con `ws` lib | Usar `ws.Server` real en puerto random |
 | `als.run()` envolviendo `vi.fixture` | Contexto AsyncLocalStorage se pierde antes del test body | Usar `aroundEach` (Vitest 4.1) o `AsyncResource.bind()` |
 | `provide({ container })` con instancia compleja | Solo serializable cruza el boundary `provide`/`inject` | Pasar URL/string, NO instancia |
-| `singleFork: true` (Vitest 3 syntax) | Opción removida en Vitest 4 | `maxWorkers: 1, isolate: false` |
+| `singleFork: true` (Vitest 3 syntax) | Opción removida en Vitest 4/5 | `maxWorkers: 1, isolate: false` |
 | `wireCloseHandler` / `simulateCloseHandler` local | Valida el helper, no el código real — drift no detectado | Usar `bootWsHarness` + `connectAndAuth` (engram #1368) |
 | `vi.fn()` para `sessions` en tests de close handler | Identity check `sessions.get(addr) === ws` siempre falla con stub | Pasar `SessionManager` real a `buildHarnessDeps` |
 | `await closeClient(client)` antes de assert cleanup | Cliente cerrado ≠ servidor terminó su chain `.then(.then)` | Usar `closeAndAwaitServerSide(client, serverSide)` |
@@ -471,4 +471,4 @@ Con `pool: 'forks'`, Stryker lanza un proceso por test file. Configurar `concurr
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/14-fast-check-property-based-testing.md`](references/14-fast-check-property-based-testing.md): 14. fast-check Property-Based Testing, 15. Biome — Lint & Rule Enforcement en Tests, 16. Vitest 5 — Future Migration Readiness, 17. Reference Map, 12. Anti-Pattern: Dynamic Imports Inside Tests (added 2026-08-29).
+El contenido de profundidad de este documento vive en [`references/14-fast-check-property-based-testing.md`](references/14-fast-check-property-based-testing.md): 14. fast-check Property-Based Testing, 15. Biome — Lint & Rule Enforcement en Tests, 16. Vitest 5 — Migración completada, 17. Reference Map, 12. Anti-Pattern: Dynamic Imports Inside Tests (added 2026-08-29).
