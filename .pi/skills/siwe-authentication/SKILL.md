@@ -81,7 +81,7 @@ metadata:
 |-------|-------------------|
 | `domain` | `cryptoduels.gg` |
 | `address` | EIP-55 checksummed wallet address |
-| `statement` | `"Sign in to CryptoDuels"` |
+| `statement` | `"Inicia sesión en CryptoDuels"` (ES — el texto se muestra en la ventana de firma de la wallet, por lo que es un campo visible para el usuario; la política del repositorio exige español en todo texto de UI) |
 | `uri` | `"https://cryptoduels.gg"` (HTTP API) |
 | `version` | `"1"` |
 | `chainId` | `2020` (mainnet) / `202601` (Saigon) |
@@ -97,7 +97,7 @@ Example message text:
 cryptoduels.gg wants you to sign in with your Ethereum account:
 0xABCD...1234
 
-Sign in to CryptoDuels
+Inicia sesión en CryptoDuels
 
 URI: https://cryptoduels.gg
 Version: 1

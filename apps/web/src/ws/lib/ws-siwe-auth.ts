@@ -28,7 +28,7 @@ export async function performSiweAuth(
       chainId: CHAIN_ID,
       uri: window.location.origin,
       version: '1',
-      statement: 'Sign in to CryptoDuels',
+      statement: 'Inicia sesión en CryptoDuels',
       nonce,
       expirationTime,
     });
