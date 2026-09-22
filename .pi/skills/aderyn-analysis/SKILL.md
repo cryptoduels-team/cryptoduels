@@ -6,7 +6,7 @@ description: >-
   Ronin-specific false positives, report interpretation, MCP server,
   CI Assistant GitHub Action, auditor-mode, custom detectors.
 trigger: "aderyn, cyfrin, second opinion security, centralization risk, aderyn mcp, aderyn ci, auditor mode"
-verified: 2026-08-26
+verified: 2026-09-22
 version_tracked: "0.6.8"
 scope: contracts
 auto_invoke:
@@ -20,8 +20,8 @@ Slither by using a different AST engine and detector philosophy — running both
 catches more bugs than either alone.
 
 **Current version:** v0.6.8 (January 22, 2026 — still latest).
-npm package: @cyfrin/aderyn v0.6.8 (~4.2K weekly downloads, 45K+ total).
-Stars: ~790 (Aug 2026).
+npm package: @cyfrin/aderyn v0.6.8 (~2.7K weekly, ~14.9K monthly).
+Stars: ~790+ (Sep 2026).
 License: MIT (npm) / GPL-3.0 (source code).
 
 > **Release cadence:** Cyfrin commits to new detectors monthly. Re-verify this
@@ -40,6 +40,8 @@ License: MIT (npm) / GPL-3.0 (source code).
    (no auto-detected findings), useful for structured audit checklists.
 7. **AI-assisted triage** — via MCP server, LLM agents triage findings
    intelligently instead of manually reading long reports.
+8. **JSON parsing / CI automation** — `--output report.json` produces parseable JSON
+   for automated gating without markdown parsing.
 
 ## Installation
 
@@ -143,6 +145,7 @@ exclude = ["test/", "mocks/", "node_modules/"]
 exclude = [
   "push-zero-opcode",
   "unspecific-solidity-pragma",
+  "selfdestruct-identifier",
 ]
 ```
 
@@ -164,12 +167,12 @@ https://cyfrin.gitbook.io/cyfrin-docs/project-configuration/list-of-supported-de
 Key detectors relevant to CryptoDuels:
 `arbitrary-transfer-from`, `unprotected-initializer`, `unchecked-low-level-call`,
 `selfdestruct-identifier`, `contract-locks-ether`, `function-selector-collision`,
-`incorrect-erc20-interface`, `weak-randomness`, `reentrancy-state-change`.
+`incorrect-erc20-interface`, `incorrect-erc721-interface`, `weak-randomness`.
 
 ### Low (Trust / Business Logic)
 
 Key detectors relevant to CryptoDuels:
-`centralization-risk` (essential), `state-change-without-event`,
+`centralization-risk` (essential), `state-variable-changes-without-events`,
 `require-without-string` (BLOCKER — custom errors), `deprecated-oz-functions`,
 `unsafe-erc20-functions`, `unspecific-solidity-pragma`, `push-zero-opcode`.
 
@@ -211,7 +214,7 @@ Internal refactoring and new detection capabilities:
 | Category | Why Aderyn |
 |----------|-----------|
 | Centralization risk patterns | Dedicated detector flags access-controlled admin functions |
-| Missing event emissions | `state-change-without-event` detector |
+| Missing event emissions | `state-variable-changes-without-events` detector |
 | Weak randomness | Detects `block.timestamp`, `blockhash` as randomness |
 | Unprotected initializers | Flags `initialize()` without modifier |
 | Unindexed events | Events hard to filter on-chain |
@@ -298,6 +301,7 @@ exclude = ["test/", "mocks/", "node_modules/"]
 exclude = [
   "push-zero-opcode",
   "unspecific-solidity-pragma",
+  "selfdestruct-identifier",
 ]
 ```
 
@@ -318,7 +322,7 @@ Aderyn's `centralization-risk` flags owner/operator patterns. Verify:
 |---------|-----|--------|
 | `weak-randomness` (`block.timestamp`) | CryptoDuels uses Ronin VRF | Ignore |
 | `centralization-risk` on `operator` | By design — operator IS backend | Document rationale |
-| `selfdestruct-identifier` | Ronin doesn't support selfdestruct | Suppress in `aderyn.toml` |
+| `selfdestruct-identifier` | Ronin (OP Stack L2) doesn't support selfdestruct | Suppress in `aderyn.toml` |
 
 ### Custom Detectors (Nyth Framework)
 

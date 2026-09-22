@@ -7,7 +7,7 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-   Last updated: 2026-09-08. Full CVE catalog: references/cves-2026.md.
+   Last updated: 2026-09-22. Full CVE catalog: references/cves-2026.md.
 scope: contracts
 auto_invoke:
   - "Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity)"
@@ -321,8 +321,8 @@ July 2026 batch: Server Actions DoS (CVE-2026-64641), middleware/i18n bypass (CV
 SSRF rewrites/redirects (CVE-2026-64645), SSRF custom server (CVE-2026-64649),
 cache confusion (CVE-2026-64647/64648).
 Aug 2026: 16.3.3 disabled AVIF Image Optimization due to RCE in sharp/libvips. 16.3.4 (Aug 31)
-re-enabled AVIF with the fix. CryptoDuels: on ^16.3.4 ✅. Verify lockfile resolves >= 16.3.4.
-Source: https://nextjs.org/blog/next-security-release-program, https://github.com/vercel/next.js/releases/tag/v16.3.4
+re-enabled AVIF with the fix. CryptoDuels: on ^16.3.5 ✅. Verify lockfile resolves >= 16.3.5.
+Source: https://nextjs.org/blog/next-security-release-program, https://github.com/vercel/next.js/releases/tag/v16.3.5
 
 **RULE RUN-6 — Zod `.merge()` breaking change (v4.4.0)** (WARNING)
 Zod 4.4.0+: `.merge()` throws when receiver schema has refinements. Prefer `.extend()` for schema composition.

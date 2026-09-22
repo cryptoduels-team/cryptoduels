@@ -327,9 +327,10 @@ Before committing WS security changes, verify:
 - [ ] Constant-time nonce comparison
 - [ ] Uniform auth error responses
 - [ ] Zod `safeParse` on all inbound messages (`.strip()`, not `.passthrough()`)
-- [ ] Zod 4.5.x: `__proto__` stripped by default (no explicit prototype pollution test needed)
-- [ ] Zod 4.5.x: `.min()/.max()` tests include astral/emoji characters for player names
-- [ ] Zod 4.5.x: `z.compile()` for hot-path schemas (`ClientMessageSchema`, `AuthMessageSchema`)
+- [ ] Zod 4.6.x: `__proto__` stripped by default (no explicit prototype pollution test needed)
+- [ ] Zod 4.6.x: `__proto__` hardening in `z.coerce.string()` and JSON schema modes
+- [ ] Zod 4.6.x: `.min()/.max()` tests include astral/emoji characters for player names
+- [ ] Zod 4.6.x: `z.compile()` for hot-path schemas (`ClientMessageSchema`, `AuthMessageSchema`)
 - [ ] Server authority: no trust of client tier/amount/duelId
 - [ ] Response sanitization: no client echo in errors
 - [ ] Close codes in valid range (4000-4999 custom, never 1005/1006/1015)
@@ -356,6 +357,6 @@ Before committing WS security changes, verify:
 | `vitest-worker-testing` skill | WS mocking, viem mocking, fake timers | Writing WS tests |
 | `data-validation-patterns` skill | Zod schemas, boundary validation | Message validation |
 | `zod-4` skill | `treeifyError`/`flattenError`, breaking changes | Zod migration |
-| `references/zod-45-ws-security.md` | Zod 4.5.x prototype pollution, Unicode, `z.compile()`/`z.validate()` | WS message validation perf + security |
+| `references/zod-46-ws-security.md` | Zod 4.6.x prototype pollution, Unicode, stricter formats, `z.compile()`/`z.validate()` | WS message validation perf + security |
 | `resilience-patterns` skill | Circuit breaker, graceful shutdown | Worker resilience |
 | `blockchain-game-security` skill | Full-stack security rules, CVE catalog | Security review |

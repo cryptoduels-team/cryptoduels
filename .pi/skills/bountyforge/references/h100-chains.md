@@ -1,6 +1,6 @@
-# H100 Proven A→B Chains
+# H100 + AI/Agent Proven A→B Chains
 
-From HackerOne Top 100 Upvoted. Every chain was reported, triaged, and paid.
+From HackerOne Top 100 Upvoted + OWASP AI/Agent security research. Every chain was reported, triaged, and paid (or documented by OWASP).
 
 ## Chain 1: HTTP Smuggling → Session Hijack → Mass ATO
 **Source:** Slack #737140, Zomato #771666, New Relic #498052 ($3K)
@@ -117,3 +117,49 @@ From HackerOne Top 100 Upvoted. Every chain was reported, triaged, and paid.
 3. Victim clicks → token sent to attacker
 4. Use token → change password → ATO
 ```
+
+---
+
+## AI/Agent Chains (OWASP ACS + ASI01-10)
+
+### Chain A: Prompt Injection → Tool Misuse → Data Exfil
+**Source:** OWASP ASI01 → ASI02 → ASI03 + OWASP GenAI Exploit Round-up Q1 2026
+```
+1. User input contains prompt injection targeting RAG pipeline
+2. Agent processes injection, exposes tool calling interface
+3. Attacker-controlled params sent to sensitive tool (e.g., list_users)
+4. Tool returns structured data → LLM formats exfil-ready output
+5. Data extracted via crafted response encoding
+```
+**CryptoDuels relevance:** Test AI-powered support chat, admin agent tools, RAG query pipelines.
+
+### Chain B: Indirect Injection → Memory Poisoning → Privilege Escalation
+**Source:** OWASP ASI05 + OWASP GenAI Memory Attack Surface
+```
+1. User A uploads/pastes poisoned content (document, message, profile)
+2. RAG index absorbs poisoned content (indirect injection)
+3. User B queries normal topic → RAG returns poisoned context
+4. Agent interprets poisoned context as legitimate instruction
+5. Agent executes action on User B's behalf (e.g., grant access, modify settings)
+```
+**CryptoDuels relevance:** Test player profiles, game chat history, replay data, and any user-generated content that feeds into AI context.
+
+### Chain C: Excessive Agency → Financial Action Without Confirmation
+**Source:** OWASP ASI06 + OWASP Agent Control Standard (ACS)
+```
+1. Multi-turn conversation builds up agent context
+2. Injection causes agent to interpret user input as transfer command
+3. Agent executes financial tool call (e.g., transferUSDC) without confirmation gate
+4. Fund loss → direct material harm
+```
+**CryptoDuels relevance:** Critical for any AI-integrated feature that can interact with user funds, deposits, withdrawals, or duel stakes. Verify ACS-compliant action confirmation before financial operations.
+
+### Chain D: MCP Server Compromise → Tool Supply Chain
+**Source:** OWASP ASI09 + OWASP ACS tool sandboxing bypass
+```
+1. MCP server (or plugin) is compromised or malicious
+2. Agent connected to compromised server receives tool instructions
+3. Server instructs agent to call internal/privileged tools
+4. Tool sandboxing bypassed → cross-service action
+```
+**CryptoDuels relevance:** Relevant if deploying third-party MCP servers or AI plugins. Verify MCP trust boundaries and tool access controls.

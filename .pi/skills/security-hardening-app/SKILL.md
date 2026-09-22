@@ -6,11 +6,11 @@ description: >-
   for Next.js 16 (proxy.ts nonce-based, strict-dynamic, dual headers,
   CSP Level 3 deprecations/new directives), CORS and WebSocket
   origin validation (CSWSH prevention), per-connection token-bucket rate limiting,
-  HTTP security headers, input sanitization with Zod 4.5 (full __proto__ removal,
+  HTTP security headers, input sanitization with Zod 4.6 (full __proto__ removal,
   Unicode code point counting, stricter string formats, z.compile()/z.validate()
   for WS hot paths, .exactPartial(), JSON Schema __proto__ hardening),
   env var validation at startup, XSS/CSRF prevention, supply chain defense,
-  OWASP Top 10:2025 alignment, Next.js 16.3.4 AVIF re-enabled + 2 CRITICAL RCEs,
+  OWASP Top 10:2025 alignment, Next.js 16.3.5 AVIF re-enabled + 2 CRITICAL RCEs,
   and security checklist.
   Triggers on CSP, CORS, security headers, rate limit, origin,
   sanitize, XSS, CSRF, Helmet, input validation, env validation.
@@ -31,11 +31,11 @@ metadata:
     - "**/*rate-limit*"
     - "**/next.config*"
   priority: 75
-  updated: "2026-09-08"
+  updated: "2026-09-22"
   versions:
-    nextjs: "16.3.4"
+    nextjs: "16.3.5"
     ws: "8.21.3"
-    zod: "4.5.4"
+    zod: "4.6.5"
     owasp: "2025"
     trusted_types: "Baseline 2026-02 (Firefox + Safari + Chrome + Edge)"
 
@@ -100,7 +100,7 @@ framework-generated `<script>` and `<style>` tags during SSR.
 - `report-to`: structured CSP reporting endpoint ([MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/report-to))
 - `require-trusted-types-for 'script'`: enforces Trusted Types at DOM XSS injection sinks ([MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Content-Security-Policy/require-trusted-types-for))
 
-**CSP must be set in DUAL places** (Next.js 16.3.4 docs): both `requestHeaders` AND `responseHeaders` in `proxy.ts`. This ensures CSP is applied regardless of rendering mode. [source](https://nextjs.org/docs/app/guides/content-security-policy)
+**CSP must be set in DUAL places** (Next.js 16.3.5 docs): both `requestHeaders` AND `responseHeaders` in `proxy.ts`. This ensures CSP is applied regardless of rendering mode. [source](https://nextjs.org/docs/app/guides/content-security-policy)
 
 **CryptoDuels-specific directives:**
 - `connect-src`: must allow `wss://ws.cryptoduels.gg` (worker) + Ronin RPC + WalletConnect relay
@@ -121,7 +121,7 @@ scheduled security release program ([source](https://nextjs.org/blog/next-securi
 The first programmatic release was July 21, 2026 as **v16.2.11**, covering
 **4 high + 5 medium vulnerabilities**. A follow-up patch was released July 25,
 2026 as **v16.2.12** (TypeScript 7 support + doc fixes, no security changes).
-All Next.js deployments must stay on `>=16.3.4` (current latest, Sep 1).
+All Next.js deployments must stay on `>=16.3.5` (current latest, Sep 13).
 
 v16.2.11 — 4 HIGH + 5 MEDIUM CVEs ([source](https://github.com/vercel/next.js/releases/tag/v16.2.11)):
 
@@ -172,7 +172,12 @@ v16.2.11 — 4 HIGH + 5 MEDIUM CVEs ([source](https://github.com/vercel/next.js/
 **RCE — Image Optimization API (AVIF):** Unauthenticated RCE in the Image Optimization API when AVIF files are used. An attacker can craft malicious AVIF images to trigger arbitrary code execution. **AVIF was disabled in 16.3.3 as a temporary mitigation.**
 
 **Next.js 16.3.4 (Sep 1, 2026)** — AVIF re-enabled ([source](https://github.com/vercel/next.js/releases/tag/v16.3.4)):
-Fixes the underlying RCE in Image Optimization and re-enables AVIF support. **All deployments MUST use `>=16.3.4`** to have both the RCE fix AND AVIF support.
+Fixes the underlying RCE in Image Optimization and re-enables AVIF support.
+
+**Next.js 16.3.5 (Sep 13, 2026)** — Patch ([source](https://github.com/vercel/next.js/releases/tag/v16.3.5)):
+Security and stability patch. All deployments MUST use `>=16.3.5`.
+
+All Next.js deployments must stay on `>=16.3.5` (current latest, Sep 13) to have the AVIF RCE fix, all 16.3.x hardening, and the latest patch.
 
 **SRI (Subresource Integrity) experimental**: Available as an alternative to nonces for CSP. [source](https://nextjs.org/docs/app/guides/content-security-policy)
 
@@ -180,6 +185,9 @@ PPR (Partial Prerendering, introduced in Next.js 16.3) is **incompatible** with
 nonce-based CSP via `cacheComponents` — the static shell generation does not
 support dynamic nonce injection. CryptoDuels must remain on PPR-disabled mode.
 [source](https://nextjs.org/blog/next-16-3-instant-navigations)
+
+**Zod 4.6.x (Sep 9–13, 2026)** — Patch series (4.6.0 → 4.6.5):
+Rapid iteration over four days. As a minor version's patch series, these releases are expected to contain bug fixes and security hardening without breaking changes. The lockfile resolves Zod `4.6.5` via viem 2.56.7; Wagmi resolves `zod@4.4.3` — verify all consumers are compatible. [npm info](https://www.npmjs.com/package/zod?activeTab=versions). CryptoDuels must stay on `>=4.6.5` to retain the full __proto__ hardening from 4.5.0 plus any 4.6.x security patches.
 
 **Nonce entropy (mandatory)**: MDN + OWASP require **minimum 128 bits** of CSPRNG
 output. `crypto.randomBytes(16).toString('base64')` is the canonical pattern.
