@@ -268,6 +268,17 @@ export function validateSkills({ root = process.cwd() } = {}) {
         });
         continue;
       }
+      // Detect duplicate skills within the same group.
+      const groupSeen = new Set();
+      for (const entry of entries) {
+        if (groupSeen.has(entry))
+          failures.push({
+            check: 'duplicate-skill-in-group',
+            location: `.pi/skills/update-skills/groups.yaml#${group}`,
+            message: `"${entry}" is listed twice in the "${group}" group`,
+          });
+        else groupSeen.add(entry);
+      }
       for (const entry of entries) {
         // Cross-group membership is intentional in this index (a skill can be in
         // its domain group and in a transversal one), so it is not reported.
@@ -293,6 +304,24 @@ export function validateSkills({ root = process.cwd() } = {}) {
         location: '.pi/skills/update-skills/groups.yaml',
         message: `${orphans.length} knowledge skills are in no group: ${orphans.join(', ')}`,
       });
+
+    // Detect skills listed in multiple groups (singleton ownership invariant).
+    const groupCount = new Map();
+    for (const [group, value] of Object.entries(groups)) {
+      const entries = Array.isArray(value?.skills) ? value.skills : [];
+      for (const entry of entries) {
+        if (groupCount.has(entry)) groupCount.get(entry).push(group);
+        else groupCount.set(entry, [group]);
+      }
+    }
+    for (const [skill, groupsList] of groupCount) {
+      if (groupsList.length > 1)
+        failures.push({
+          check: 'skill-in-multiple-groups',
+          location: '.pi/skills/update-skills/groups.yaml',
+          message: `"${skill}" is in ${groupsList.length} groups: ${groupsList.join(', ')}`,
+        });
+    }
 
     // Anti-drift: the machine-readable set above and the prose list in the file
     // header must name the same skills, or the two halves of the rule diverge.

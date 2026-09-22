@@ -253,6 +253,26 @@ describe('validate-skills', () => {
     assert.ok(!warnings.some((w) => w.startsWith('coverage:')));
   });
 
+  test('reports a skill listed in two groups (skill-in-multiple-groups)', () => {
+    const root = base({
+      '.pi/skills/update-skills/groups.yaml': GROUPS(
+        { core: ['alpha', 'beta'], tooling: ['alpha'] },
+        PIPELINE_HEADER(),
+      ),
+    });
+    assert.ok(checks(root).includes('skill-in-multiple-groups'));
+  });
+
+  test('reports a skill duplicated inside one group (duplicate-skill-in-group)', () => {
+    const root = base({
+      '.pi/skills/update-skills/groups.yaml': GROUPS(
+        { core: ['alpha', 'alpha', 'beta'] },
+        PIPELINE_HEADER(),
+      ),
+    });
+    assert.ok(checks(root).includes('duplicate-skill-in-group'));
+  });
+
   test('the real repository passes', () => {
     const { failures, stats } = validateSkills({ root: REPO_ROOT });
     assert.deepEqual(
