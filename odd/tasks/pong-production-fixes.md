@@ -1,0 +1,48 @@
+# Feature: Pong production fixes (VRF copy, bot wiring, serve direction)
+
+Source: user production playtest 2026-09-22. Three confirmed bugs.
+
+## Task 1 — Web: conditional VRF row in matchmaking FoundState
+
+**Bug**: `apps/web/src/matchmaking/ui/FoundState.tsx` renders
+"VRF generando resultado on-chain…" unconditionally for every matched game.
+Pong is a skill game (deterministic engine, no VRF) — VRF only applies to
+instant deterministic games (CoinFlip/Dice/HigherLower).
+
+**Fix**: make the row game-type aware. Skill games show neutral copy
+("Preparando duelo…") without VRF wording; VRF games keep the current copy.
+Game type must flow from the matchmaking state (LiveMatchmaking /
+MatchmakingContentInner already hold assigned game data) into FoundState.
+Update FoundState tests; check render sites for the prop.
+
+## Task 2 — Worker: wire PongBot into the game loop
+
+**Bug**: `apps/worker/src/games/pong/bot.ts` (`PongBot`, reaction-delay AI,
+slot 2, `computeInput(game, nowNs)`, `fromEnv(PONG_BOT_DIFFICULTY)`) is never
+instantiated by `game-manager.ts` or `loop.ts` — bot duels have a static
+paddle. Code exists, tests pass, zero integration.
+
+**Fix**: instantiate the bot (constructor injection into PongGameManager or
+PongLoop, configured via `PongBot.fromEnv`), and on each loop wake for bot
+games call `computeInput` and feed the returned `PongInput` into the game's
+input queue (same path as `queueInput` for player input). Call
+`forgetGame(duelId)` when the game is removed. Keep bot PRNG separation from
+the physics rng. Preserve existing tests; add integration coverage: bot
+paddle moves when ball travels toward slot 2.
+
+## Task 3 — Worker: random initial serve direction
+
+**Bug**: `apps/worker/src/games/pong/game-manager.ts` line ~166 hardcodes
+`resetBall('right', rng)` for the first serve — always toward the right
+side. Post-point serves in `step.ts` are already standard (toward the
+player who was scored on).
+
+**Fix**: derive initial direction from the duel rng (random left/right).
+Update game-manager tests asserting serve behavior.
+
+## Verification
+
+- `pnpm --filter worker test` (vitest, pool:forks)
+- `pnpm --filter web test` (FoundState tests)
+- Typecheck affected packages.
+- Work-unit commit per task (Conventional Commits; scopes: web, worker).
