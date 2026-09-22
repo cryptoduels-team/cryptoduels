@@ -123,6 +123,9 @@ pendiente-*.md
 # Added by code-review-graph
 .code-review-graph/
 
+# Security scan reports
+gitleaks.sarif
+
 # skill-sync backup
 .pi/skills/skill-sync/assets/.agents-backup.md
 .vercel
