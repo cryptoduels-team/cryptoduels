@@ -436,6 +436,25 @@ GitHub Actions añade 4 nuevas context properties para reusable workflows: `job.
 - Útil para logging, audit trails, y workflows que ajustan comportamiento según el caller.
 - Ejemplo: `if: job.workflow_repository != github.repository` para workflows multi-repo.
 
+## `cache-private: true` — Read-only cache para triggers no confiables (Sep 3, 2026)
+
+`actions/cache@v6` introduce `cache-private: true` para prevenir cache poisoning cuando workflows son disparados por triggers no confiables (forks, PRs externas). [fuente: https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/]
+
+**Patrón para CryptoDuels** (cuando se reactive CI con PRs desde forks):
+```yaml
+- name: Cache pnpm
+  uses: actions/cache@v6.1.0
+  with:
+    path: ~/.pnpm-store
+    key: pnpm-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+    cache-private: true   # Read-only: no escribe cache desde triggers no confiables
+```
+
+- Sin `cache-private: true`: un PR desde un fork podría escribir un cache corrupto/malicioso que los futuros builds consumirían.
+- Con `cache-private: true`: la cache se lee pero no se escribe cuando el trigger es no confiable.
+- **CryptoDuels**: el workflow de CI usa `pull_request: branches: [main]` no `pull_request_target` — los forks no tienen acceso a secrets. Pero si Dependabot crea bumps desde forks, añadir `cache-private: true` protege el cache de dependencias.
+- Alternativa: `if: github.event.pull_request.head.repo.full_name == github.repository` antes del cache step (solo cachea desde el repo principal).
+
 ## Runner version deprecations API (Sep 3, 2026)
 
 REST API `GET /actions/runners/deprecations/{version}` permite consultar deprecaciones de versiones de runner. [fuente: https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/]
@@ -454,6 +473,7 @@ REST API `GET /actions/runners/deprecations/{version}` permite consultar depreca
 | `pnpm install --frozen-lockfile` | Determinismo (default en CI pero explícito) |
 | `pnpm/setup@v2` | Successor de `pnpm/action-setup` (DEPRECATED Aug 2026) |
 | `cache: 'pnpm'` en setup-node v7+ | Cache automático de `~/.pnpm-store`. `cache-primary-key`/`cache-matched-key` outputs (preferido sobre `cache-key` legacy, v7+) |
+| `cache-private: true` en actions/cache@v6+ | Read-only cache para triggers no confiables (forks, scheduled from forks). Previene cache poisoning. [fuente: https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/] |
 | `turbo run --filter=...[origin/main]` | Solo paquetes afectados — builds incrementales |
 | `turbo.json` pipeline con `dependencies` (v2.10+) | Turborepo detecta y corre solo jobs con deps afectadas |
 | `uses: $/` para actions propios | Self-repository syntax (Jul 30) — sin checkout, runner >= v2.336.0 |
