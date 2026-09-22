@@ -301,22 +301,22 @@ rules:
 
   # MCP SEP-2575 (Stateless) Breaking Changes
   - id: rag-security/G40a
-    type: advisory
+    type: note
     target: ".pi/**/*.{ts,json,md}"
     expect: "MCP.*stateless.*SEP-2575.*initialize"
     description: "Advisory: initialize RPC eliminado (SEP-2575). No hay handshake de autenticacion inicial."
-    severity: critical
+    severity: error
 
   - id: rag-security/G40b
-    type: advisory
+    type: note
     target: ".pi/**/*.ts"
     expect: "_meta.*clientId.*MCP.*auth"
     description: "Advisory: _meta obligatorio en cada request. Auth context per-request, no session."
-    severity: critical
+    severity: error
 
   - id: rag-security/G40c
-    type: advisory
+    type: note
     target: ".pi/**/*.ts"
     expect: "server/discover.*MCP.*tool"
     description: "Advisory: server/discover obligatorio. Verificar capacidades del servidor antes de tool call."
-    severity: high
+    severity: warn
