@@ -4,9 +4,9 @@ description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadat
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.7"
-  updated: "2026-09-01"
-  stack: "Next.js 16.3.4+, App Router, Tailwind CSS 4, GSAP 3.15, ARIA 1.3, Google AI Optimization Guide (2026-07-10)"
+  version: "2.8"
+  updated: "2026-09-22"
+  stack: "Next.js 16.3.5+, React 19.3.0 (reactCompiler stable), App Router, TanStack Query 5.103.x, Tailwind CSS 4, GSAP 3.15, ARIA 1.3"
 scope: design
 auto_invoke:
   - "improve SEO"
@@ -40,6 +40,8 @@ SEO for a Web3 P2P gaming platform on Ronin. Focus on **public pages** (landing,
 ## Next.js 16 metadata API
 
 NEVER use `next/head` or `next-seo` — use the built-in Metadata API exclusively. Key patterns: `metadataBase` in root layout, `title.template`, `generateMetadata` with `ResolvingMetadata` parent, `htmlLimitedBots` for bot streaming control, React `cache()` for memoization. App screens use `robots: { index: false }` in `(app)/layout.tsx`.
+
+**Note**: `experimental.useCache` was the experimental gateway to Cache Components in early Next.js 16 betas — it was stabilized as `cacheComponents` (now default). `edgeRuntime` and `dynamicIO` are fully removed in 16.3.5; do not reference them in config.
 
 > **Full code examples** (root layout, dynamic metadata, noindex layout, streaming notes): see [references/metadata-examples.md](references/metadata-examples.md)
 
@@ -118,15 +120,19 @@ Google's official AI Optimization Guide (2026-07-10) de-emphasizes special AI cr
 
 See [references/ai-search-2026.md](references/ai-search-2026.md) for full crawler policy details.
 
-### Deprecated: `experimental.dynamicIO` (Next.js 16.3)
+### Deprecated / removed runtime configs
 
-`experimental.dynamicIO` is deprecated in Next.js 16.3.0. It previously controlled whether server components could render after hydration for metadata generation. The new default behavior (streaming metadata for bots via `htmlLimitedBots`) replaces its use case. **Action**: Remove any `experimental.dynamicIO` config from `next.config.ts`/`.js`.
+| Old config | Status | Replacement |
+|-----------|--------|-------------|
+| `experimental.useCache` | Deprecated (16.3) → removed | Use **Cache Components** (`cacheComponents: true` in `next.config`) |
+| `experimental.dynamicIO` | Removed (16.3+) | Streaming metadata is the default; use `htmlLimitedBots` for bot control |
+| `edgeRuntime` | Removed (16.3+) | Use `runtime: 'nodejs'` or omit (default). Edge runtime no longer supported. |
 
-### Version floor: Next.js 16.3.4 (security — 2026-08-31)
+**Action**: Audit `next.config.ts`/`.js` for any legacy `experimental.*` or `edgeRuntime` keys and remove them. If you need cache-aware components, set `cacheComponents: true` (stable default in 16.3.5+).
 
-Next.js 16.3.3 fixed **two unauthenticated RCEs**: Windows-hosted servers ([GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/releases/tag/v16.3.3)) and Image Optimization via AVIF ([GHSA-2xp9-vwfh-vxw4](https://github.com/vercel/next.js/releases/tag/v16.3.3)). 16.3.3 shipped with AVIF **disabled**; 16.3.4 re-enabled it with the fix ([v16.3.4 release notes](https://github.com/vercel/next.js/releases/tag/v16.3.4)).
+### Version floor: Next.js 16.3.5 (security — 2026-08-31+)
 
-**Action for CryptoDuels**: bump `next` in `apps/web/package.json` from `16.3.2` → `16.3.4+` **before** using AVIF in OG/marketing assets (Vercel hosts the image optimizer; the AVIF RCE is reachable through it). Any SEO work touching `next/image` output formats waits on this bump.
+Next.js 16.3.5 includes all fixes from 16.3.4 (AVIF RCE via [GHSA-2xp9-vwfh-vxw4](https://github.com/vercel/next.js/releases/tag/v16.3.3), Windows RCE via [GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/releases/tag/v16.3.3)) plus additional patch-level hardening. **Action for CryptoDuels**: bump `next` to `16.3.5+` in `apps/web/package.json`. Any SEO work touching `next/image` output formats is safe after this bump.
 
 ### Next.js 16+ async params in image/icon/sitemap (breaking)
 
@@ -163,6 +169,10 @@ export default async function sitemap({
   // ...
 }
 ```
+
+### Turbopack cache (production default — Next.js 16.3.5)
+
+Turbopack is the default bundler in production builds for Next.js 16.3.5+. It includes a content-hash cache that automatically invalidates on source changes. **SEO impact**: faster cold starts and incremental builds mean your sitemap and robots.ts regenerate faster during CI/CD previews. No config change needed.
 
 ### Image and video sitemaps (Next.js 16)
 
@@ -226,7 +236,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
 Next.js 16 streaming metadata improves perceived performance by rendering UI before `generateMetadata` resolves. Bots that can't execute JS (Googlebot runs JS, but Facebook/Slack don't) get blocking metadata via `htmlLimitedBots`.
 
-When **Cache Components** (`cacheComponents: true`) is enabled, `generateMetadata` follows the same rules as other components. If metadata accesses runtime data (`cookies()`, `headers()`, `params`, `searchParams`) or uncached data fetching, it defers to request time.
+Cache Components are **stable and enabled by default** in Next.js 16.3.5 (previously `cacheComponents: true` was experimental). When enabled, `generateMetadata` follows the same caching rules as other Server Components: it is memoized across requests when possible, and defers to request time when accessing runtime data (`cookies()`, `headers()`, `params`, `searchParams`) or uncached data fetching.
 
 ### DynamicMarker pattern — forced deferred metadata with static content
 
@@ -463,7 +473,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
 > **Core Web Vitals reminder**: INP became a ranking signal in March 2024 and remains the primary interaction metric in 2026. LCP threshold is still 2.5s (the "lowered to 2.0s" claim circulating in clickbait blogs is **false**). See `core-web-vitals` skill.
 
-> **Next.js 16.3+ `prefetchInlining` (Aug 2026)**: Prefetching is now enabled by default for `next/image` and `next/link`. The inlining strategy injects critical resource hints directly into the rendered HTML (no separate prefetch request). **SEO impact**: Can improve LCP by preloading images and fonts above the fold without manual `<link rel="preload">`. Verify LCP with PageSpeed Insights after enabling. Not a replacement for proper image sizing and font display strategies.
+> **Next.js 16.3.5+ `prefetchInlining`**: Prefetching is enabled by default for `next/image` and `next/link`. The inlining strategy injects critical resource hints directly into the rendered HTML (no separate prefetch request). **SEO impact**: Can improve LCP by preloading images and fonts above the fold without manual `<link rel="preload">`. Verify LCP with PageSpeed Insights after enabling. Not a replacement for proper image sizing and font display strategies.
+>
+> **TanStack Query 5.103.1 (2026-09)**: The recommended pattern for server-side prefetching shifted from `queryClient.prefetchQuery()` to `queryClient.query()` — the latter is now the single source of truth for fetching data in Server Components, with automatic dedupe across parallel components. For SEO metadata that depends on async data, prefer `queryClient.query()` to avoid double-fetching.
 
 ---
 

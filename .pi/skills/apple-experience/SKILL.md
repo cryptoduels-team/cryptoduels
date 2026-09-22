@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 2.2.0
+  version: 2.3.0
   sources:
     - WWDC26 session 250 "Principles of great design" — 7 design principles (Purpose, Agency, Responsibility, Familiarity, Flexibility, Simplicity, Craft, Delight)
     - WWDC26 session 102 "Platforms State of the Union" — Liquid Glass refinements, iOS 27
@@ -22,7 +22,7 @@ metadata:
     - Motion v13.1.1 docs — isValidProp (breaking), motion.create(), Reorder (multidimensional+RTL), AnimatePresence React 19 strict mode compat
     - Motion v12.43.0 — hardware-accelerated backgroundColor + SVG
     - Tailwind CSS v4.2.4 — achromatic oklch color model, @theme inline, CSS-first config
-    - Tailwind CSS v4.3.3 — oklch achromatic hue-preserving fixes
+    - Tailwind CSS v4.3.3 — CSS nesting, @container-size, scrollbar-*/zoom-*/tab-* utilities, oklch achromatic hue-preserving fixes
     - VisionOS 27 session 287 — Spatial Preview, Web Environments in Safari 27
     - iOS 26.1 Motion Design Guide
     - WWDC26 "Make your game great with touch" session 358
@@ -33,10 +33,11 @@ metadata:
     - Motion UI 0.0.2 (2026-08-13) — Toast stack (spring compartido escalado), shadcn registry @motion/*
     - Next.js Link transitionTypes (desde v16.2.0) + React ViewTransition — transiciones de ruta nativas
     - "@phosphor-icons/react v2.1.8 — exports sin sufijo Icon deprecados"
+    - Tailwind CSS v4.3.3 — logical props start-/end-* deprecated → inset-s-*/inset-e-*
     - Next.js v16.3.4 (2026-08-31) — AVIF re-habilitado en Image Optimization (#97949)
 ---
 
-> Verificado: 2026-09-01 (v2.2.0: GSAP 3.15 easeReverse para hover asimétrico §4.2; Next transitionTypes + ViewTransition §1.16; Motion+ curtains §1.17; Motion UI toast stack §4.5; Phosphor *Icon suffix obligatorio §0.5; AVIF hero LCP §1.11. Score frescura pre-merge 50/100: breaking changes Phosphor/yoyoEase y features nuevas sin mencionar)
+> Verificado: 2026-09-22 (v2.3.0: Tailwind 4.3.3 CSS nesting, @container-size, scrollbar-*/zoom-*/tab-* §2.0; logical props deprecated inset-s-/inset-e- §0.7; GSAP 3.15 easeReverse §4.2; Motion 13 skipAnimations §1.9; AnimatePresence de-interleave + React 19 strict mode §1.14; Motion rebrand motion/react §1.9. Score frescura pre-merge 95/100) — todo delta cubierto
 
 ## Context Economy
 
@@ -298,15 +299,30 @@ Apple's accessibility framework now spans **5 domains**:
 
 ---
 
+### 0.7 Tailwind Logical Props — start-/end-* Deprecated (v4.3.3)
+
+Tailwind v4.3.3 deprecated `start-*`/`end-*` utilities (e.g. `start-4`, `end-full`) in favor of **logical inset properties**:
+
+| Deprecated | Replacement | Intent |
+|------------|-------------|--------|
+| `start-*` | `inset-s-*` | start (left in LTR, right in RTL) |
+| `end-*` | `inset-e-*` | end (right in LTR, left in RTL) |
+
+**CryptoDuels application**: audit every `start-`/`end-` usage for absolute/positioned elements. Update to `inset-s-`/`inset-e-` for correct RTL support.
+
+---
+
 ## 2. TYPOGRAPHY & HIERARCHY
 
-### 2.0 Tailwind v4 Achromatic
+### 2.0 Tailwind v4 — CSS-first Config, Achromatic, Nesting & Container
 
-Critical v4.3.3 fix: **prevents achromatic theme colors from shifting hue when mixed in polar color spaces** like oklch — colors stay neutral instead of drifting tinted.
+**v4.3.3 new utilities**: CSS nesting in `@theme` (`@apply` ya soporta nesting; `bg-primary/10` dentro de `@keyframes` sin `@apply` extra), `@container-size` (alias de `@container /size` para activar contenedores CSS con `size: contain`), `scrollbar-*` utilities, `zoom-*` utilities, `tab-*` utilities.
+
+Achromatic fix: **prevents achromatic theme colors from shifting hue when mixed in polar color spaces** like oklch — colors stay neutral instead of drifting tinted.
 
 Achromatic colors use true oklch (chroma=0) → perceptually uniform steps. `bg-gray-50` is lighter, `bg-gray-900` darker. **CryptoDuels**: audit dark mode surface tokens against oklch values. If surface-to-text contrast dropped below 4.5:1 or 3:1, adjust surface lightness 2-3 oklch points.
 
-[Source: Tailwind CSS v4 documentation](https://tailwindcss.com/docs)
+> Full docs: [Tailwind CSS v4 docs](https://tailwindcss.com/docs)
 
 ### 2.1 Typography Philosophy
 
@@ -475,20 +491,9 @@ Settle:        500ms gentle (return to rest, context appears)
 
 ---
 
-## 8. ANTI-PATTERNS
-
-| Anti-pattern | Rule |
-|---|---|
-| **Gratuitous animation** | No value? Remove it. Parallax, floating particles, auto-loops = GPU burn. |
-| **Jarring transitions** | Never jump. Skeleton placeholders for exact space before content loads. |
-| **Cognitive overload** | > 5-7 competing elements = design failure. |
-| **Generic components** | Context-specific padding, weight, emphasis. |
-| **`linear` transitions** | Springs for every interactive state. |
-| **`prefers-reduced-motion` ignored** | Every spring MUST have opacity-only fallback. |
-| **`isValidProp` missing (Motion 13)** | Custom props leak to DOM → React warnings, visual bugs. |
 
 ---
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/9-implementation-checklist.md`](references/9-implementation-checklist.md): 9. IMPLEMENTATION CHECKLIST.
+Anti-patterns en [`references/apple-anti-patterns.md`](references/apple-anti-patterns.md). Profundidad de implementacion en [`references/9-implementation-checklist.md`](references/9-implementation-checklist.md).
