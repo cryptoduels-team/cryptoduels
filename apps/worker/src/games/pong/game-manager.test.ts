@@ -171,54 +171,67 @@ import { PongBot } from './bot.js';
 import { PongLoop } from './loop.js';
 
 describe('Task 2 — Bot integration', () => {
-  it('PGM.7 — bot can generate and feed inputs to a game', () => {
-    // Verify the full pipeline: bot generates input → manager queues it →
-    // stepPongGame applies it → paddle moves.
-    // Use a known seed and time the ball traveling toward slot 2.
+  /**
+   * Parametrised test: bot as p1 and bot as p2. Verifies the full pipeline:
+   * bot generates input → manager queues it → stepPongGame applies it → paddle
+   * moves. Covers both slot assignments (REQ-T5 Round-2 fix).
+   */
+  function runBotPaddleMoveTest(botSlot: 1 | 2, startPaddle: 'p1Y' | 'p2Y') {
     vi.useFakeTimers();
     try {
       const manager = makeManager();
       const bot = new PongBot({ difficulty: 'hard' });
       manager.setBot(bot);
+
+      // botSlot=2 → p1Ws is the real WS, p2Ws=null (original P2b mode)
+      // botSlot=1 → p1Ws=null, p2Ws is the real WS (P1b mode — Round 2 fix)
       const game = manager.createGame({
         duelId: 999n,
-        seed: 100, // serves right → toward bot
+        seed: 100,
         p1Address: PLAYER_A,
         p2Address: PLAYER_B,
-        p1Ws: null,
-        p2Ws: null,
+        p1Ws: botSlot === 1 ? null : { send: vi.fn() } as any,
+        p2Ws: botSlot === 2 ? null : { send: vi.fn() } as any,
         startedAtNs: 0n,
         isBot: true,
       });
       if (!game) throw new Error('test setup');
-      const startY = game.state.p2Y;
 
-      // After a right serve, the ball moves toward slot 2. The ball starts
-      // at x=400 with vx > 0. After ~3-4 steps (60ms = bot reaction delay
-      // for hard), the bot detects ball traveling right and generates input.
-      // The paddle interpolates from center (250) toward the target.
+      // Verify botSlot was set correctly
+      expect(game.state.botSlot).toBe(botSlot);
+
+      // For slot 1: override ball to travel left so the bot reaches the paddle
+      // within the 50-step budget. Seed 100 serves right, so the ball never
+      // reaches slot 1's paddle in time.
+      if (botSlot === 1) {
+        game.state.ball = { ...game.state.ball, vx: -300 };
+      }
+
+      const startY = game.state[startPaddle];
 
       const clock = makeFakeClock();
       const loop = new PongLoop(manager, clock.now);
       loop.start();
 
-      // Run ~50 steps — enough for initial serve, ball to travel right,
-      // bot reaction delay to expire, and paddle to begin moving.
       for (let i = 0; i < 50; i++) {
         clock.advanceMs(8);
         vi.advanceTimersByTime(8);
       }
       loop.stop();
 
-      // Verify the loop ran steps
       expect(loop.totalSteps).toBeGreaterThan(20);
-
-      // The bot paddle must have moved from center — the ball is traveling
-      // right toward slot 2 and the bot (hard: 60ms reaction) should react.
-      expect(game.state.p2Y).not.toEqual(startY);
+      expect(game.state[startPaddle]).not.toEqual(startY);
     } finally {
       vi.useRealTimers();
     }
+  }
+
+  it('PGM.7 — bot as p2 (slot 2) paddle moves when ball travels toward it', () => {
+    runBotPaddleMoveTest(2, 'p2Y');
+  });
+
+  it('PGM.7b — bot as p1 (slot 1) paddle moves when ball travels toward it', () => {
+    runBotPaddleMoveTest(1, 'p1Y');
   });
 });
 

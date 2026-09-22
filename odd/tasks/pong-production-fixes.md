@@ -53,3 +53,25 @@ All three tasks implemented (2026-09-22, branch `fix/pong-production-playtest`):
 - `pnpm --filter web test` (FoundState tests)
 - Typecheck affected packages.
 - Work-unit commit per task (Conventional Commits; scopes: web, worker).
+
+---
+
+## Round 2 (2026-09-22, production re-test)
+
+### Task 4 — Bot can occupy slot 1 (bot static in production)
+Evidence: pong:game_created duelId=218 p1=<bot wallet 0x257c..> isBot=true.
+PongBot.computeInput hardcodes slot 2 (comment admits P1b unsupported);
+production matchmaking placed the bot at p1 → its inputs went to slot 2
+(the human's queue) and the bot paddle (slot 1) never moved.
+Fix: add botSlot to PongGameState (derive at createGame: p1Ws===null → 1
+else 2); generalize computeInput + predictBallY symmetrically for slot 1
+(P1_PADDLE_X = PADDLE_MARGIN + 6 mirror, predict when vx<0, return p1Y
+when ball moving away); parametrize PGM.7 for both slots.
+
+### Task 5 — PONG_GAME_NOT_FOUND toast at game end
+Client keeps streaming 30Hz paddle inputs after server ended the game;
+worker answers sendError PONG_GAME_NOT_FOUND; WebSocketProvider toasts it
+(CHESS_GAME_NOT_FOUND already filtered for the same race).
+Fix: worker pong-input.ts treats missing game as benign (log, no error
+frame — fire-and-forget path); web WebSocketProvider adds
+PONG_GAME_NOT_FOUND to the benign filter.

@@ -39,6 +39,7 @@ function makeGame(opts?: Partial<PongGameState>): PongGameState {
     startedAtNs: 0n,
     isBot: false,
     status: 'active',
+    botSlot: null,
     ball: { x: 400, y: 250, vx: 300, vy: 0, speed: 300 },
     p1Y: 250,
     p2Y: 250,
