@@ -118,3 +118,37 @@ per-emission stays debug.
 **Task 8**: strengthen the regression test to assert CONVERGENCE — after N
 steps toward the target, `|paddleY - committedTargetY|` shrinks to ≤ a small
 tolerance (not merely "changed").
+
+---
+
+## Round 5 (2026-09-22, playtest: "the ball never detects my block")
+
+**Symptom**: user positions their paddle correctly and the ball still scores.
+
+**Diagnosis (arithmetic, not collision logic)**: `applyQueuedInput` interpolates
+toward the queued target ONLY on ticks where the queue is non-empty, moving at
+most `MAX_PADDLE_SPEED * dt` = 10 units per such tick. A 30Hz client therefore
+gets ~300 u/s of real paddle speed, while the ball can reach
+`MAX_BALL_SPEED` 700 u/s at `MAX_BOUNCE_ANGLE` 60° → 606 u/s of vertical demand.
+Blocking fast diagonal balls is therefore physically impossible server-side; the
+client renders its own paddle at the raw target (`reconcile` → last buffered
+targetY), so the user sees a block the server never had. Round 4 made the bot
+move and predict accurately, driving rallies to max speed — which is why the
+defect became user-visible now.
+
+**Task 9 — persistent paddle target (design intent)**
+`types.ts` documents "interpolates current Y toward target at ≤
+MAX_PADDLE_SPEED * dt per tick"; the implementation only does so while the
+queue is non-empty. Fix:
+- Add a persistent per-slot target to `PongGameState` (init FIELD_HEIGHT/2;
+  update in `createGame` and every fixture/factory).
+- `applyQueuedInput`: when the queue is non-empty, keep the current replay
+  semantics (log all entries, `lastProcessedSeq`, clear queue) AND set the
+  slot's persistent target to `clampPaddleY(latest.paddleY)`; then ALWAYS
+  return `interpolatePaddle(currentY, persistentTarget, dtMs)`.
+- Result: one command produces continuous pursuit at up to 600 u/s for humans
+  and bots alike; the 30Hz refresh is just target refinement.
+- Tests: (a) a far target is reached in ~distance/600 s (not 10 units per
+  input); (b) regression — a 700 u/s / 60° ball is blockable when the player
+  commands the intercept; (c) update golden/step expectations that assumed
+  one-tick-per-input movement.
