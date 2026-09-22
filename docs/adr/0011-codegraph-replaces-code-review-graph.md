@@ -29,6 +29,32 @@ Medición en este repo: `codegraph init` indexó 1854 archivos, 15.939 nodos, 65
 4. **Actualizar** todos los references en las skills listadas.
 5. **Eliminar** el índice derivado `.code-review-graph/` (174 MB, regenerable) y usar `.codegraph/` (80 MB, regenerable), con `.gitignore`, `.trufflehogignore` y los excludes de TruffleHog actualizados.
 
+## Integración en Pi — verificado contra lo que marca el upstream
+
+`codegraph` upstream prescribe tres pasos:
+
+1. Instalar la CLI (ruta principal: el instalador de la plataforma; este repo usó la ruta npm, que es la que la extensión de gentle-pi resuelve en Windows).
+2. Ejecutar `codegraph install` — lo que ellos llaman "el paso que conecta CodeGraph con tu agente" — que registra su MCP server en uno de los nueve agentes soportados (Claude Code, Cursor, Codex CLI, opencode, Hermes Agent, Gemini CLI, Antigravity IDE, Kiro, GitHub Copilot).
+3. Ejecutar `codegraph init` por proyecto.
+
+**Paso 2 no aplica.** Pi no está entre los nueve agentes soportados. La integración real es la extensión de gentle-pi `extensions/codegraph-tools.ts`, que invoca la CLI por proceso (`execFile`, sin shell) en cada operación. La ruta MCP se retiró en este repo (ver `tools/README.md`).
+
+**Pasos 1 y 3 verificados:**
+
+- Versión 1.6.0 (confirmada con `codegraph upgrade --check` como la última).
+- Binario en `PATH`.
+- `Journal: wal` en `codegraph status` (upstream advierte cuando el journal no es WAL — frecuente en unidades de red y en rutas `/mnt` de WSL2 — lo que no aplica aquí porque `Y:` es una unidad local fija).
+- Sin demonios huérfanos (`codegraph daemons` no reporta ninguno).
+- `.codegraph/` está en `.gitignore`.
+
+**Hallazgo de frescura.**
+
+En Pi no hay watcher ni daemon: el arnés expone solo `init`, `query` y `explore`, nunca `sync`. El propio contrato de verificación de upstream es que `codegraph status` muestra una sección `### Pending sync:` cuando los archivos se desalinean. Medido en este repo, `codegraph status` respondió `✓ Index is up to date` (dos veces, sin sección pending) mientras que `codegraph sync` encontró y corrigió la desalineación de inmediato — `Synced 9 changed files`, `Modified: 9 — 127 nodes in 440ms`. Tras ese sync, el índice reflejó el código actual (nodos 15.939 → 15.940, aristas 65.513 → 65.517, y `codegraph callers logger.warn` devuelve 3 callers). Por tanto, en Pi `status` solo **no garantiza** que el grafo esté actualizado; un `codegraph sync` (o `init`) manual por CLI es necesario tras cualquier edición antes de confiar en el grafo.
+
+**Mantenimiento.**
+
+Upstream ofrece `codegraph upgrade --check` para comprobar vigencia y `codegraph upgrade <version>` para fijar una versión; no ofrece fijación al instalar. La instalación actual de este repo es sin pin, lo que esta ADR ya declara como regresión: los comandos de mantenimiento son la mitigación.
+
 ## Consecuencias
 
 ### Positivas
@@ -42,7 +68,7 @@ Medición en este repo: `codegraph init` indexó 1854 archivos, 15.939 nodos, 65
 - **Pérdida de coupling violations**: `code-review-graph architecture` exponía aristas cross-community y warnings de acoplamiento entre comunidades. codegraph no tiene equivalente.
 - **Dead code pasa a ser manual**: `refactor dead_code` era un subcomando dedicado; ahora se consulta `codegraph callers <sym>` y se verifica que devuelva cero callers. Equivalente funcional, pero sin barrido dedicado.
 - **Función larga sustituida por otra métrica**: `large-functions --min-lines` contaba líneas; el sustituto es la complejidad cognitiva de Biome (`complexity/noExcessiveCognitiveComplexity`, ya activo en el preset `recommended` y con 102 diagnósticos hoy). No es la misma métrica: una función larga y plana no la dispara.
-- **Sin pin de versión**: `code-review-graph` estaba instalado con `uv tool` en una versión fija (2.3.8). `codegraph` se instaló con `npm i -g` sin pin, así que la versión puede derivar sin control; debe fijarse explícitamente (`@colbymchenry/codegraph@1.6.0`) al reinstalar o automatizar. A diferencia de tgrep, que usa un binario con digest verificable, `codegraph` no tiene verificación de integridad en la instalación.
+- **Sin pin de versión**: `code-review-graph` estaba instalado con `uv tool` en una versión fija (2.3.8). `codegraph` se instaló con `npm i -g` sin pin, así que la versión puede derivar sin control; debe fijarse explícitamente (`@colbymchenry/codegraph@1.6.0`) al reinstalar o automatizar. A diferencia de tgrep, que usa un binario con digest verificable, `codegraph` no tiene verificación de integridad en la instalación. La mitigación son los comandos upstream `codegraph upgrade --check` (comprobar versión actual) y `codegraph upgrade <version>` (fijar versión).
 
 ### Trade-off
 Se sacrifica la detección automatizada de comunidades y coupling violations (señal de alta frecuencia en code-review-graph) por una herramienta más rápida, con menor huella en disco, y nativa del arnés. La señal de Dependency Rule se mantiene vía `codegraph callers` + `codegraph impact`, pero la señal de cohesión/comunidades desaparece — se debe reportar como deuda abierta si es importante.

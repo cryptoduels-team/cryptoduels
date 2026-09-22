@@ -38,6 +38,8 @@ codegraph impact <symbol>
 > **Capacidades no expuestas**: `communities` (detección de clusters), `architecture` (aristas cross-community y warnings de acoplamiento), `detect-changes`, `refactor dead_code`, `large-functions` **no existen** en codegraph. La detección de cohesión de comunidad se perdió como capacidad — no hay equivalente. Para Screaming Architecture: `codegraph callers <símbolo>` prueba que un símbolo de dominio no tiene callers desde capas externas; `codegraph impact <símbolo>` da el radio de impacto.
 >
 > **Frescura**: el grafo vive en `.codegraph/` (gitignored, derivado). `codegraph status` avisa si el índice es stale; reconstruir con `codegraph init` tras mover el repo o cambiar de rama.
+>
+> **Nota Pi**: en Pi no hay watcher ni daemon — el arnés expone solo `init`, `query` y `explore`, nunca `sync`. `codegraph status` puede responder `✓ Index is up to date` mientras los archivos han quedado desalineados (medido: `sync` corrigió `Modified: 9 — 127 nodes` después de que `status` informara de que no había nada pendiente). Un `codegraph sync` (o `init`) manual por CLI es necesario después de cualquier edición antes de confiar en el grafo.
 
 > **Nota**: Los LLMs no reemplazan herramientas AST — las complementan. Un LLM puede ejecutar las herramientas y reportar violaciones, pero las herramientas proporcionan los datos estructurales reales (llamadas reales, tipos, herencia). Combinar ambos es la práctica recomendada por Thoughtworks Radar.
 
