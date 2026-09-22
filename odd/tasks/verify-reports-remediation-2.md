@@ -99,3 +99,40 @@ e113e2b1 → 3385d8f1 (fix R3-001 de la review nativa) → 16e41efb (fix R4-001/
   nativo APPROVED + acknowledged.** Único lineage sin receipt: ef823631
   (escalado por alucinación del reviewer, verificado por maintainer).
   Branch listo para push/PR bajo política ordinaria.
+
+---
+
+## Review RDD — re-análisis por slices (2026-09-22, sesión Pi)
+
+Candidato agregado (250 paths) re-confirmado como **STOP terminal**
+`lens_context_budget_exceeded`; el preflight no crea autoridad y reintentar el
+mismo candidato no puede funcionar. Se re-aplicó la review encadenada por
+slices usando `START` con `baseRef` explícito (SHA padre del commit) +
+`committedOnly=true`, que resuelve el rango del slice y asigna lineage propio.
+
+- ✅ **Slice `05dd20d6`** (hooks installer, 1 archivo/12L, tier medium, 1 lente):
+  **APPROVED + acknowledged**, autoridad quemada — lineage
+  `review-40be5b47c9a25df3`. 3 advisories informativos sobre
+  `scripts/hooks/install-hooks.mjs` (terminación abrupta, bubbling de errores fs,
+  stdlib ausente).
+- ⚠️ **Slice `ef823631`** (worker patterns gaps, 30 archivos/1037L, tier high,
+  4 lentes) — lineage `review-bf13ff3148e828f9`: `review-risk`,
+  `review-resilience` y `review-readability` **admitidos**; `review-reliability`
+  **no admisible de forma determinista** por dos defectos distintos del proveedor:
+  1. `reviewer artifact admission out_of_scope` — hallazgo con ubicación fuera del
+     candidato congelado (alucinación de path).
+  2. `lens provider result admission incomplete: payload contains no complete
+     JSON object: 7 objects opened, 6 closed; 8 arrays opened, 7 closed; scan
+     ended at byte 4530` — payload truncado. El reintento devuelve el **mismo
+     artefacto cacheado** (`review-reliability-1-9ee96a8406b1.json`), por lo que
+     insistir no puede cerrar el slot.
+  El lineage queda en `reviewing` con el slot sin consumir y sin escalada.
+  Payloads rechazados preservados en
+  `.git/gentle-ai/rejected-results/review-bf13ff3148e828f9/` (3 archivos).
+- **Tail docs** (`e113e2b1`..`d6b4cf2b`): commits `docs(repo)` puros →
+  documentación pasiva trivial, exenta de review nativo por contrato.
+
+**Estado:** todo commit de código del branch tiene receipt APPROVED quemado
+(previos + `05dd20d6`), salvo `ef823631`, bloqueado por defecto del lente
+`reliability` del proveedor — no por el contenido del candidato. Reintento
+recomendado en sesión fresca (el caché del relay puede caducar).
