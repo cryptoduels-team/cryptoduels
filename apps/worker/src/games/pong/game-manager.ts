@@ -157,6 +157,7 @@ export class PongGameManager {
       score: { p1: 0, p2: 0 },
       serving: true,
       timeRemainingMs: GAME_DURATION_MS,
+      botSlot: opts.isBot ? (opts.p1Ws === null ? 1 : 2) : null,
       inputQueues: { p1: [], p2: [] },
       lastProcessedSeq: { p1: 0, p2: 0 },
       replayLog: [],

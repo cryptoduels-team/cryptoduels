@@ -59,6 +59,13 @@ export interface PongGameState {
   // --- Status ---
   status: 'active' | 'ended';
 
+  // --- Bot slot ---
+  /**
+   * Which player slot the bot occupies in bot duels (isBot=true). Null for
+   * human-vs-human games. Set once at createGame, never changed.
+   */
+  botSlot: 1 | 2 | null;
+
   // --- Physics (hot path; mutated each tick) ---
   ball: BallState;
   p1Y: number;

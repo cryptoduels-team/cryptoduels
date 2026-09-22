@@ -79,16 +79,17 @@ export class PongBot {
   computeInput(game: PongGameState, currentTimeNs: bigint): PongInput | null {
     if (game.status !== 'active') return null;
 
-    // Bot always occupies player slot 2 in P2b mode. If P1b is ever needed,
-    // the prediction logic (P2_PADDLE_X, predictBallY branches) must be made symmetric first.
-    const slot = 2 as const;
+    const slot = game.botSlot ?? 2;
     const botState = this.getOrCreateBotState(game, slot);
     const currentVxSign = Math.sign(game.ball.vx);
 
     if (currentVxSign !== botState.lastBallVxSign) {
       botState.lastBallVxSign = currentVxSign;
-      if (currentVxSign > 0) {
-        const predictedY = this.predictBallY(game, botState.prng);
+      // Predict when ball travels toward the bot's paddle.
+      // Slot 2 (right edge): predict when vx > 0. Slot 1 (left edge): vx < 0.
+      const towardBot = slot === 2 ? currentVxSign > 0 : currentVxSign < 0;
+      if (towardBot) {
+        const predictedY = this.predictBallY(game, botState.prng, slot);
         const delayNs = BigInt(Math.round(this.params.reactionDelayMs * 1_000_000));
         botState.pending = {
           readyAtNs: currentTimeNs + delayNs,
@@ -137,10 +138,20 @@ export class PongBot {
     return s;
   }
 
-  private predictBallY(game: PongGameState, prng: () => number): number {
+  private predictBallY(game: PongGameState, prng: () => number, slot: 1 | 2): number {
     const { ball } = game;
-    if (ball.vx <= 0) return game.p2Y;
-    const timeToReach = (P2_PADDLE_X - ball.x) / ball.vx;
+    if (slot === 2) {
+      // P2 paddle at right edge — predicts when ball moves right (vx > 0)
+      if (ball.vx <= 0) return game.p2Y;
+      const timeToReach = (P2_PADDLE_X - ball.x) / ball.vx;
+      const rawY = ball.y + ball.vy * timeToReach;
+      const noisy = rawY + gaussianNoise(prng, this.params.noiseSigma);
+      return Math.max(PADDLE_MIN_Y, Math.min(PADDLE_MAX_Y, noisy));
+    }
+    // Slot 1 — mirror: paddle at left edge, predicts when ball moves left (vx < 0)
+    const P1_PADDLE_X = PADDLE_MARGIN + 6; // matches physics.ts paddle X for left side
+    if (ball.vx >= 0) return game.p1Y;
+    const timeToReach = (P1_PADDLE_X - ball.x) / ball.vx;
     const rawY = ball.y + ball.vy * timeToReach;
     const noisy = rawY + gaussianNoise(prng, this.params.noiseSigma);
     return Math.max(PADDLE_MIN_Y, Math.min(PADDLE_MAX_Y, noisy));

@@ -44,6 +44,7 @@ function makeGame(opts?: Partial<PongGameState>): PongGameState {
     startedAtNs: 0n,
     isBot: true,
     status: 'active',
+    botSlot: 2,
     ball: {
       // Ball heading right toward p2 (positive vx)
       x: 400,
@@ -221,6 +222,68 @@ describe('PongBot — defensive guards', () => {
     // At t=0, no pending reaction queued yet for a ball moving away
     const result = bot.computeInput(game, 0n);
     expect(result).toBeNull();
+  });
+
+  it('computeInput returns null when game has no botSlot (human-vs-human)', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame({ isBot: false, botSlot: null });
+    const result = bot.computeInput(game, BigInt(5_000 * 1_000_000));
+    // Falls back to slot 2 — existing behavior for non-bot games
+    expect(result).toBeNull();
+  });
+});
+
+// ── Slot 1 prediction (Round 2 fix) ──────────────────────────────────────────
+
+describe('PongBot — slot 1 prediction', () => {
+  function makeGameForSlot1(opts?: Partial<PongGameState>): PongGameState {
+    return makeGame({ botSlot: 1, ...opts });
+  }
+
+  it('predicts ball Y when ball travels left toward slot 1 (vx < 0)', () => {
+    const tEmit = BigInt(100 * 1_000_000); // 100ms > hard delay
+    const bot = new PongBot({ difficulty: 'hard' });
+    const game = makeGameForSlot1({
+      ball: { x: 400, y: FIELD_HEIGHT / 2, vx: -300, vy: 0, speed: 300 },
+    });
+    // Step 1: enqueue reaction at t=0 (vx<0 triggers prediction for slot 1)
+    bot.computeInput(game, 0n);
+    // Step 2: emit after delay
+    const input = bot.computeInput(game, tEmit);
+    expect(input).not.toBeNull();
+    expect(input!.playerSlot).toBe(1);
+    expect(input!.paddleY).toBeGreaterThanOrEqual(PADDLE_HEIGHT / 2);
+    expect(input!.paddleY).toBeLessThanOrEqual(FIELD_HEIGHT - PADDLE_HEIGHT / 2);
+  });
+
+  it('returns null when ball moves away from slot 1 (vx >= 0)', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGameForSlot1({
+      ball: { x: 400, y: FIELD_HEIGHT / 2, vx: 300, vy: 0, speed: 300 },
+    });
+    // Ball moving right (away from slot 1) — no prediction for slot 1
+    const result = bot.computeInput(game, 0n);
+    expect(result).toBeNull();
+  });
+
+  it('botSlot=2 still predicts for slot 2 (backwards compatibility)', () => {
+    const tEmit = BigInt(100 * 1_000_000);
+    const bot = new PongBot({ difficulty: 'hard' });
+    // Separate bot instances to avoid shared PRNG state
+    const bot1 = new PongBot({ difficulty: 'hard' });
+    const bot2 = new PongBot({ difficulty: 'hard' });
+    const game1 = makeGameForSlot1({ botSlot: 2 });
+    const game2 = makeGameForSlot1({ botSlot: 2 });
+
+    bot1.computeInput(game1, 0n);
+    bot2.computeInput(game2, 0n);
+
+    const input1 = bot1.computeInput(game1, tEmit);
+    const input2 = bot2.computeInput(game2, tEmit);
+    expect(input1).not.toBeNull();
+    expect(input2).not.toBeNull();
+    expect(input1!.playerSlot).toBe(2);
+    expect(input2!.playerSlot).toBe(2);
   });
 });
 
