@@ -1,7 +1,7 @@
 # Reglas verificables — Skill: worker-resilience
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
-# Actualizado: 2026-09-08 — Effect-TS production path (cockatiel removed)
+# Actualizado: 2026-09-21 — Effect-TS production path (cockatiel removed); rc.117 latest RC (patch-level, no worker impact)
 
 rules:
   - id: worker-resilience/circuit-breaker-on-rpc
@@ -107,6 +107,6 @@ rules:
     type: note
     target: "apps/worker/src/infra/effect-rpc-layer.ts"
     expect: "wrapWithResilience"
-    description: "RPC resilience uses Effect-TS (4.0.0-rc.112) — circuit breaker + retry + timeout via Effect.Schedule, Effect.timeout, Effect.Ref"
-    note: "Production path: Effect-TS. cockatiel removed from package.json. See effect-rpc-layer.ts, effect-circuit-breaker.ts, effect-retry.ts."
+    description: "RPC resilience uses Effect-TS (4.0.0-rc.115 project pin; rc.117 latest RC as of 2026-09-20, patch-level) — circuit breaker + retry + timeout via Effect.Schedule, Effect.timeout, Effect.Ref"
+    note: "Production path: Effect-TS. cockatiel removed from package.json. See effect-rpc-layer.ts, effect-circuit-breaker.ts, effect-retry.ts. rc.117 patch-level only (cluster-entity/NetAddress changes irrelevant to worker)."
     severity: warn
