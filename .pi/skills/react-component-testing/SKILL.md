@@ -1,6 +1,6 @@
 ---
 name: react-component-testing
-description: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest test tags, mockThrow, aroundEach/test.extend, detect-async-leaks, --repeats, toMatchScreenshot, vi.when(), jest-dom 7.0.1 matchers, jsdom Node 22 compatibility, Vitest 5.0.0 stable (ecosystem, 15 breaking changes — repo pinned to 4.1.11), Vitest 4.1.11 (concurrency limit, security fix). Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats, toMatchScreenshot, visual regression, vi.when, delayed mock, toContainAnyBy, toContainOneBy, jsdom 30, jsdom node 22, Vitest 5 migration, toMatchTextContent.
+description: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest test tags, mockThrow, aroundEach/test.extend, detect-async-leaks, --repeats, toMatchScreenshot, vi.when(), jest-dom 7.0.1 matchers, jsdom 30.1.0, Vitest 5.0.1 (all breaking changes audited — migrated 2026-09-15). Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats, toMatchScreenshot, visual regression, vi.when, delayed mock, toContainAnyBy, toContainOneBy, jsdom 30, Vitest 5, toMatchTextContent.
 scope: frontend
 auto_invoke:
   - "Use when relevant: React component testing with Vitest + React Testing Library for CryptoDuels Next.js 16.3 App Router"
@@ -8,39 +8,35 @@ auto_invoke:
 
 # React Component Testing — CryptoDuels
 
-> Verificado: 2026-09-07
+> Verificado: 2026-09-21
 
 ## Stack
 
-- Vitest **4.1.11** (`pool: 'forks'`), `@testing-library/react` **v16.3.2** (latest **16.3.3** — ver matriz de compatibilidad), `@testing-library/user-event` **v14.6.1**, `@testing-library/jest-dom` **v7.0.1**
-- Environment: `jsdom` **30.0.1**, globals enabled. Requires Vite >= 6.4 and Node.js >= 22 (jsdom 30 / jest-dom 7.0 hard requirement).
+- Vitest **5.0.1** (`pool: 'forks'`), `@testing-library/react` **v16.3.3**, `@testing-library/user-event` **v14.6.7**, `@testing-library/jest-dom` **v7.0.1**
+- Environment: `jsdom` **30.1.0**, globals enabled. Requires Vite >= 6.4 and Node.js >= 22 (jsdom 30 / jest-dom 7.0 hard requirement).
 - Tailwind **4.2.4** (pinned), `@shadcn/ui` latest — tokens via CSS variables, zero hex literals
 - Next.js **16.3.x** App Router + RSC (proyecto en `^16.3.2`; stable actual **16.3.4**, 2026-08-31 — bugfix-only desde 16.3.0, no breaking; FlightReply optimization in React 19.2.8) (fuente: [Next v16.3.4](https://github.com/vercel/next.js/releases/tag/v16.3.4))
 
-> **jsdom 30 — Node.js compatibility** (CRITICO para CryptoDuels): jsdom 30.x requiere Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). Si el worker de CryptoDuels corre sobre Node 20, **jsdom 30 es incompatible** — usar jsdom **v29.x** (ultima estable v29.7.x) como ambiente de testing. La alternativa: migrar dev/CI a Node 22.
+> **jsdom 30 — Node.js compatibility** (CRITICO para CryptoDuels): jsdom 30.x requiere Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). CryptoDuels ya en Node 22 ✅.
 
-> **Vitest 5.0.0 STABLE** (2026-09-03 — latest stable): Major release con ~15 breaking changes. **CryptoDuels permanece en Vitest 4.1.11** (pin de repo). Esta sección documenta el ecosistema para cuando el upgrade se planifique. (fuente: [v5.0.0 stable release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0))
+> **Vitest 5.0.1** (2026-09-15 — latest stable): Patch release on 5.0.0. Bug fixes: UI trace view layout (#11189/#11190), `vitest list` exit code on failure (#11145/#11146), automock prototype recursion (#11195), false import resolution (#11196), cache metadata cleanup (#11196), `toMatchAriaSnapshot` return value (#11208), fakeTimers queueMicrotask/nextTick (#11261), deepMerge prototype handling (#11215), Deprecated `deps.optimizer.web` warning (#11214). No breaking changes vs 5.0.0. (fuente: [v5.0.1 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1))
 
-> **Vitest 4.1.11** (2026-08-18 — repo-pinned stable; ecosistema en 5.0.0): Backports de seguridad y funcionalidad:
-> - **Global concurrency limit revived** (PR [#10992](https://github.com/vitest-dev/vitest/pull/10992)): `--max-threads` / `--min-threads` restored for test lifecycle. Affects `pool: 'forks'` concurrency control. CryptoDuels ya usa `pool: 'forks'` — este fix mejora la estabilidad de worker pools bajo carga.
-> - **Security: restrict redirect mocks to fs allowlist** (PR [#10974](https://github.com/vitest-dev/vitest/pull/10974)): `vi.mock` redirect de módulos vía `fs` ahora restringido a allowlist. Previene arbitrary file read via mock redirects. CryptoDuels no usa redirects — sin impacto.
-
-> **Vitest 5.0.0 — Todos los breaking changes** (15+ verificados):
+> **Vitest 5.0.0 — Todos los breaking changes** (15+ verificados, ya migrados ✅):
 >
-> 1. **Require Node.js 22 + Vite 6.4** (fuente: [PR #10178](https://github.com/vitest-dev/vitest/pull/10178))
+> 1. **Require Node.js 22 + Vite 6.4** (fuente: [PR #10178](https://github.com/vitest-dev/vitest/pull/10178)) — ✅ CryptoDuels en Node 22
 > 2. **`toHaveTextContent` strict exact match** → usar `toMatchTextContent` para substring matching (fuente: [PR #10473](https://github.com/vitest-dev/vitest/pull/10473))
 > 3. **Async assertions NOT awaited now FAIL** (ALTO impacto) — sin `await` o `waitFor` fallan en vez de pasar silenciosamente (fuente: [PR #10868](https://github.com/vitest-dev/vitest/pull/10868))
-> 4. **`clearMocks: true` default** — ya en la config, no action needed (fuente: [PR #10613](https://github.com/vitest-dev/vitest/pull/10613))
+> 4. **`clearMocks: true` default** — ya en la config ✅ (fuente: [PR #10613](https://github.com/vitest-dev/vitest/pull/10613))
 > 5. **Inline projects extend root config by default** — cambio de comportamiento para vitest workspace projects (fuente: [PR #10750](https://github.com/vitest-dev/vitest/pull/10750))
-> 6. **`vitest list` parses files statically by default** — afecta a CI jobs que usan `vitest list` para descubrimiento/colección de tests (fuente: [PR #11088](https://github.com/vitest-dev/vitest/pull/11088))
+> 6. **`vitest list` parses files statically by default** — afecta a CI jobs que usan `vitest list` (fuente: [PR #11088](https://github.com/vitest-dev/vitest/pull/11088)) — 5.0.1 agrega exit code 1 cuando falla (#11145)
 > 7. **`expect.poll` fails when function didn't resolve in time** — timeout behavior change (fuente: [PR #10233](https://github.com/vitest-dev/vitest/pull/10233))
-> 8. **Hoistable methods must be top-level scope** — `vi.mock` hoisting más estricto (fuente: [PR #10460](https://github.com/vitest-dev/vitest/pull/10460))
+> 8. **Hoistable methods must be top-level scope** — `vi.mock` hoisting más estricto (fuente: [PR #10460](https://github.com/vitest-dev/vitest/pull/10460)) — ✅ ya sigue conveniencia
 > 9. **Benchmark public API rewritten** (fuente: [PR #10113](https://github.com/vitest-dev/vitest/pull/10113))
 > 10. **`webdriverio` package removed** (fuente: [PR #10675](https://github.com/vitest-dev/vitest/pull/10675))
 > 11. **Remove deprecated entry points** — import paths can change (fuente: [PR #10222](https://github.com/vitest-dev/vitest/pull/10222))
 > 12. **Remove sequential test/suite options** in favor of concurrent (fuente: [PR #10198](https://github.com/vitest-dev/vitest/pull/10198))
 > 13. **`@vitest/runner` inlined** — no longer published as separate package (fuente: [PR #10511](https://github.com/vitest-dev/vitest/pull/10511))
-> 14. **Coverage provider switched to `@vitest/istanbuljs` packages** (fuente: [PR #11053](https://github.com/vitest-dev/vitest/pull/11053))
+> 14. **Coverage provider switched to `@vitest/istanbuljs` packages** (fuente: [PR #11053](https://github.com/vitest-dev/vitest/pull/11053)) — ✅ `@vitest/coverage-v8` actualizado a 5.0.1
 > 15. **Reporter output defaults to `.vitest/` directory** (fuente: [PR #10232](https://github.com/vitest-dev/vitest/pull/10232))
 >
 > Otros cambios:
@@ -53,13 +49,13 @@ auto_invoke:
 > - `--changed` mode más eficiente para ci workflows (fuente: [PR #10866](https://github.com/vitest-dev/vitest/pull/10866))
 > - Duration breakdown displayed as percentages (fuente: [PR #10820](https://github.com/vitest-dev/vitest/pull/10820))
 >
-> **Recomendación para CryptoDuels**: Mantener Vitest 4.1.11. Los dos breaking más impactantes son `toHaveTextContent` strict y async assertion failures. `vi.when()` ya es stable — se puede adoptar con Vitest 5. Upgrade path: usar `pnpm dlx @vitest/codemod migrate-v5` para codemods automáticos, luego auditar `toHaveTextContent`, `expect.poll` timeout behavior, y `vitest list` en CI.
+> **Status CryptoDuels**: Migración completada (commit db098455, 2026-09-15). Vitest 5.0.1 en apps/web, apps/worker, packages/shared. Sin breaking changes pendientes.
 
 > **jest-dom 7.0.1 patch** (2026-08-09): Bug fix — `vitest` como optional peer dependency (resolves install warning). No API changes vs 7.0.0. Los matchers `toContainAnyByRole` y `toContainOneByRole` son iguales. (fuente: [jest-dom v7.0.1 release](https://github.com/testing-library/jest-dom/releases/tag/v7.0.1))
 >
 > **jest-dom requires Node.js 22 minimum** (desde v7.0.0). CryptoDuels ya en Node 22 ✅.
 
-> **jsdom 30 — Node.js requirement** (CRITICO para CryptoDuels): jsdom 30.x requiere Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). CryptoDuels ya en Node 22 ✅. No se necesitan workarounds. Source: [jsdom v30.0.0 release](https://github.com/jsdom/jsdom/releases/tag/v30.0.0)
+> **jsdom 30.1.0** (latest stable, 2026-09): Patch on 30.0.0. CryptoDuels en Node 22 ✅. No se necesitan workarounds. Source: [jsdom releases](https://github.com/jsdom/jsdom/releases)
 
 ### React & Next.js
 
@@ -69,22 +65,15 @@ auto_invoke:
 >
 > | Package | Version actual (repo) | Ultima estable (ecosistema) | Node ≥ requirement | Match? |
 > |---------|---------------|----------------|--------------------|--------|
-> | Vitest | **4.1.11** (pinned) | **5.0.0** (2026-09-03) | 22+ (5.x) | ✅ pinned — upgrade pending |
-> | jsdom | 30.0.1 | 30.0.1 | **22.22.2+** (30.x) | ✅ |
-> | @testing-library/react | 16.3.2 | **16.3.3** | 18+ | ⚠️ upgrade candidate |
-> | @testing-library/jest-dom | 7.0.1 | 7.0.1 | 22+ (7.0+) | ✅ |
+> | Vitest | **5.0.1** (apps/web, apps/worker, packages/shared) | **5.0.1** | 22+ | ✅ latest |
+> | jsdom | **30.1.0** | **30.1.0** | **22.22.2+** (30.x) | ✅ latest |
+> | @testing-library/react | **16.3.3** | **16.3.3** | 18+ | ✅ latest |
+> | @testing-library/jest-dom | **7.0.1** | **7.0.1** | 22+ (7.0+) | ✅ latest |
+> | @testing-library/user-event | **14.6.7** | **14.6.7** | 18+ | ✅ latest |
 >
-> **@testing-library/react 16.3.3** (2026-08-27): evita el `act()` re-entrant al despachar eventos — reduce los warnings `act(...)` durante `userEvent` dispatch. Direct upgrade candidate (CryptoDuels sigue en 16.3.2; el rango `^16.3.2` ya resuelve 16.3.3 en instalaciones limpias). (fuente: [RTL v16.3.3 release](https://github.com/testing-library/react-testing-library/releases/tag/v16.3.3), PR [#1468](https://github.com/testing-library/react-testing-library/pull/1468))
->
-> **Si el worker de CryptoDuels corre sobre Node 20**: jsdom 30 es incompatible.
-> Dos opciones:
->
-> 1. **jsdom v29.x** (recomendado para Node 20): `pnpm add -D jsdom@^29.7`. Las APIs son equivalentes excepto `CSS.escape()`/`CSS.supports()` (no disponibles en v29). Source: [jsdom v30.0.0 release](https://github.com/jsdom/jsdom/releases/tag/v30.0.0)
-> 2. **Migrar a Node 22**: desbloquea jsdom 30 y Vitest 5. `CSS.escape()`, `CSS.supports()`, `background-position-x/y` support.
+> **@testing-library/react 16.3.3** (2026-08-27): evita el `act()` re-entrant al despachar eventos — reduce los warnings `act(...)` durante `userEvent` dispatch. CryptoDuels actualizado a 16.3.3 (fuente: [RTL v16.3.3 release](https://github.com/testing-library/react-testing-library/releases/tag/v16.3.3), PR [#1468](https://github.com/testing-library/react-testing-library/pull/1468))
 
-> **Vitest 5.0.0 STABLE** (2026-09-03 — latest stable): pre-release phase complete. La config de CryptoDuels cumple requirements (Node 22, clearMocks: true ✅). Ver arriba la lista completa de breaking changes en la seccion Stack, incluido el de `vitest list` que afecta a CI.
-
-> React 19.2.8 (Jul 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
+> **Vitest 5.0.1 STABLE** (2026-09-15 — latest stable): Patch release on 5.0.0. CryptoDuels migrated via commit db098455. All breaking changes from 5.0.0 already audited. 5.0.1 bug fixes: UI trace view (#11189/#11190), `vitest list` exit code (#11145), automock prototype recursion (#11195), import resolution (#11196), fakeTimers queueMicrotask/nextTick (#11261), deepMerge prototype (#11215). No new breaking changes. Ver arriba la lista completa de breaking changes 5.0.0.
 
 > **React 19.2.7 form deprecation**: `FormEvent` is deprecated in favor of `SubmitEvent` for form handler types. When typing form onSubmit callbacks:
 > ```tsx

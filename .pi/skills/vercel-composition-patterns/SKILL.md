@@ -9,14 +9,14 @@ description:
 license: MIT
 metadata:
   author: vercel (adaptado para CryptoDuels)
-  version: '2.7.0'
-  react: '19.2.8'
-  nextjs: '16.3.3'
+  version: '2.8.0'
+  react: '19.3.0'
+  nextjs: '16.3.5'
   react-compiler: 'babel-plugin-react-compiler 1.0'
   eslint-plugin-react-hooks: '7.1.1'
   tailwind: '4.2.4'
   ui: 'shadcn/ui'
-  last-verified: '2026-08-26'
+  last-verified: '2026-09-21'
 scope: frontend
 auto_invoke:
   - "Use when relevant: Patrones de composicion React que escalan"
@@ -36,8 +36,8 @@ de su dominio de negocio (`duels/`, `games/`, `wallet/`, `lobby/`, `auth/`),
 NO en carpetas genericas `components/`. Cada dominio es autocontenido.
 
 **Stack relevante:**
-- React 19.2.8 + React Compiler activo (`babel-plugin-react-compiler`)
-- Next.js 16.3.3 (App Router, Server Components por defecto)
+- React 19.3.0 + React Compiler activo (`babel-plugin-react-compiler`)
+- Next.js 16.3.5 (App Router, Server Components por defecto)
 - Tailwind CSS v4.2.4 + shadcn/ui customizado
 - NO usar `useMemo`/`useCallback` manualmente — el compiler optimiza
 - `use()` en vez de `useContext()`, ref como prop regular (sin `forwardRef`)

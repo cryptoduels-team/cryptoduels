@@ -1,21 +1,21 @@
 ---
 name: vercel-react-best-practices
-description: Guia de optimizacion de rendimiento para React 19.2.8 y Next.js 16.3.3 basada en las directrices de Vercel Engineering. Incluye React Compiler 1.0 (stable), Activity, useEffectEvent, cacheSignal, useOptimistic, PPR APIs, ViewTransition (Canary, unverified), React Performance Tracks. Adaptada al stack de CryptoDuels (React Compiler, Tailwind v4, shadcn/ui, Framer Motion, GSAP).
+description: Guia de optimizacion de rendimiento para React 19.3.0 y Next.js 16.3.5 basada en las directrices de Vercel Engineering. Incluye React Compiler 1.0 (stable), Activity, useEffectEvent, cacheSignal, useOptimistic, PPR APIs, React Performance Tracks. Adaptada al stack de CryptoDuels (React Compiler, Tailwind v4, shadcn/ui, Framer Motion, GSAP).
 license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
-  version: "2.9.0"
-  updated: "2026-08-26"
+  version: "2.10.0"
+  updated: "2026-09-21"
   stack:
-    react: "19.2.8"
-    nextjs: "16.3.3"
+    react: "19.3.0"
+    nextjs: "16.3.5"
     compiler: "babel-plugin-react-compiler 1.0 (estable)"
     tailwind: "4.2.4"
     ui: "shadcn/ui"
     animations: "Framer Motion 12 (game UI) + GSAP 3.15 (landing/scroll)"
 scope: frontend
 auto_invoke:
-  - "Use when relevant: Guia de optimizacion de rendimiento para React 19.2.8 y Next.js 16.3.0 basada en las directrices de Vercel Engineering"
+  - "Use when relevant: Guia de optimizacion de rendimiento para React 19.3.0 y Next.js 16.3.5 basada en las directrices de Vercel Engineering"
 ---
 
 # Vercel React Best Practices (CryptoDuels)
@@ -24,8 +24,8 @@ Guia completa de optimizacion de rendimiento para React y Next.js, mantenida por
 
 ## Stack de CryptoDuels
 
-- **React 19.2.8** con React Compiler 1.0 (`babel-plugin-react-compiler`) — NO usar `useMemo`/`useCallback` manuales
-- **Next.js 16.3.3** App Router — Server Components por defecto, `'use client'` solo cuando necesario
+- **React 19.3.0** con React Compiler 1.0 (`babel-plugin-react-compiler`) — NO usar `useMemo`/`useCallback` manuales
+- **Next.js 16.3.5** App Router — Server Components por defecto, `'use client'` solo cuando necesario
 - **Tailwind CSS v4.2.4** (pinned, sin `^`) + **shadcn/ui** customizado
 - **Framer Motion 12** para game UI (coin flip, dice, reveals)
 - **GSAP 3.15** para landing page y scroll animations (useGSAP hook)
@@ -153,7 +153,7 @@ Referenciar estas guias al:
 - `advanced-init-once` - Inicializar app una sola vez por carga
 - `advanced-use-latest` - useEffectEvent para refs de callbacks estables (React 19.2)
 
-## Contexto CryptoDuels: React 19.2 y Next.js 16.3
+## Contexto CryptoDuels: React 19.3 y Next.js 16.3
 
 ### React Compiler (CRITICO para CryptoDuels)
 
@@ -179,7 +179,7 @@ React Compiler maneja ~80% de casos automaticamente. Manual memoization sigue si
 
 **Regla general**: para nuevo codigo, NO agregar memoizacion manual. Dejar que el compiler haga su trabajo. Para codigo existente, NO remover memoizacion sin testear primero.
 
-### cacheSignal (React 19.2)
+### cacheSignal (React 19.2+)
 
 Detecta cuando el lifetime de un `cache()` ha expirado. Util en CryptoDuels para invalidar cache de datos on-chain cuando un duelo termina o un jugador cambia de tier.
 
@@ -188,7 +188,7 @@ Detecta cuando el lifetime de un `cache()` ha expirado. Util en CryptoDuels para
 - El signal se aborta automaticamente cuando el lifecycle del render termina
 - Util para cancelar requests de red costosos en RSCs que se desmontan
 
-### useEffectEvent (React 19.2)
+### useEffectEvent (React 19.2+)
 
 Reemplaza el patron `useLatest` manual.
 
@@ -208,7 +208,7 @@ Reemplaza el patron `useLatest` manual.
 - **NO llamar dentro de `try/catch`** — usar ErrorBoundary para errores de Promise
 - **En Server Components**, preferir `async/await` sobre `use()` — `use()` es para Client Components con Promises del servidor
 
-### Activity (React 19.2)
+### Activity (React 19.2+)
 
 Componente para preservar estado/DOM de UI oculta.
 
@@ -221,13 +221,11 @@ Nuevas APIs en 19.2:
 - `Activity.pre()` — pre-renderiza contenido oculto para navegacion rapida
 - `startTransition` obligatorio para que `<ViewTransition>` capture cambios de visibilidad
 
-### View Transitions API (React 19.2 → 19.3 Canary)
+### View Transitions API
 
-**Nota**: `unstable_ViewTransition` se movio a **Canary en 19.3**. No usar en produccion estable de CryptoDuels hasta que sea estable. Para transiciones de ruta/layout, usar CSS `view-transition-name` directamente o Framer Motion.
+El flag `viewTransition` fue eliminado de `next.config.mjs` (commit 82844866, 2026-09-21). No usar `unstable_ViewTransition` de React — el repo ya no lo menciona. Para transiciones de ruta/layout, usar CSS `view-transition-name` directamente o Framer Motion.
 
-**⚠️ Unverified — context7 exhaust**: no se pudo confirmar si ViewTransition paso a estable o cambio en 19.3.x (quota de context7 agotada). Dejar nota tal cual hasta verificar.
-
-### useOptimistic + useFormStatus (React 19.2 estables)
+### useOptimistic + useFormStatus (React 19.2+ estables)
 
 Para optimistic UI en Server Actions sin `useEffect` hacks:
 
@@ -243,7 +241,12 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 
 ## Notas de version
 
-### React 19.2.8 (Jul 2026) — Ultima version estable
+### Next.js 16.3.5 (Sep 2026) — Ultima version estable
+
+- Actualizacion menor — mismo modelo `cacheComponents` PPR, no breaking changes vs 16.3.x
+- `viewTransition` flag eliminado de `next.config.mjs` (commit 82844866)
+
+### React 19.3.0 (Sep 2026) — Ultima version estable
 
 - **RSC decoding performance improvement** — [PR #37087](https://github.com/facebook/react/pull/37087): 3.5x speedup en deserializacion de RSC payload. Flushes de Suspense mas rapidos. Batched Suspense boundaries for SSR — React agrupa reveals para revelar mas contenido junto. Performance tracking integrado en Chrome DevTools (panel "React") con Performance Tracks para scheduler, components, y render phases. **CryptoDuels**: beneficia los Server Components en App Router — RSC stream parsing mas rapido, mejor TTFB en SSR. No breaking.
 - `useId` prefix cambiado de `:r:` → `_r_` (19.2+) — breaking si tienes tests que dependen del prefix
@@ -256,7 +259,7 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 - **Bug fix 19.2.1** (Dec 3): RSC fixes a Server Actions (CVE-2025-55182) — [PR #35277](https://github.com/facebook/react/pull/35277)
 - **Bug fix 19.2.0**: `useDeferredValue` initial value bug fix — [PR #34376](https://github.com/facebook/react/pull/34376)
 - **Bug fix 19.2.0**: crash fix al submit forms con Client Actions — [PR #33055](https://github.com/facebook/react/pull/33055)
-- **Bug fix 19.2.10+**: FormEvent → SubmitEvent deprecation (futuro) — FormEvent heredaba de Event, no de SubmitEvent. Actualizar handlers de formulario para usar SubmitEvent cuando se necesite. **Nota**: 19.2.10+ NO publicado aun (react stable es 19.2.8, v19.3 solo canary builds). Marcar como future-only, no cambiar comportamiento actual.
+- **Bug fix 19.2.10+**: FormEvent → SubmitEvent deprecation (futuro) — FormEvent heredaba de Event, no de SubmitEvent. Actualizar handlers de formulario para usar SubmitEvent cuando se necesite. Marcar como future-only, no cambiar comportamiento actual.
 
 ### React Compiler 1.0 (estable)
 
@@ -264,7 +267,7 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 - "use no memo" como escape hatch para excluir un componente del compiler temporalmente
 - 7.1.x: validacion mejorada en `refs` y `set-state-in-effect` (detecta mas patrones problematicos), `component-hook-factories` re-agregada tras remocion accidental en 7.1.0
 
-### Next.js 16.3.3+
+### Next.js 16.3.5+
 
 - **Cached Navigations** (16.2): cachea estatico+dinamico por separado en navegaciones — require `cacheComponents`
 - **`experimental.prefetchInlining`** (16.2): bundlea segment data en una sola response (menos requests, costa duplicar layouts compartidos — evaluar trade-off)
@@ -299,16 +302,16 @@ Usar para servir shell estatico desde CDN mientras contenido dinamico se resume 
 **CVE-2025-55182 "React2Shell" — RCE critico (CVSS 10.0)**
 - Deserealizacion insegura en el protocolo Flight de React Server Components
 - Afecta React 19.0.0–19.2.0. Fix en **19.0.1 / 19.1.2 / 19.2.1**
-- CryptoDuels usa **React 19.2.8** — protegido
+- CryptoDuels usa **React 19.3.0** — protegido
 - Explotacion activa documentada (diciembre 2025): tunnelers, backdoors, crypto miners
 
 **CVE-2025-55184 / CVE-2025-67779 — DoS Server Functions (CVSS 7.5)**
 - HTTP requests crafteados a Server Functions causan infinite loop → CPU exhaustion
-- Fix en **19.2.4+** (cryptoDuels protegido con 19.2.8)
+- Fix en **19.2.4+** (cryptoDuels protegido con 19.3.0)
 
 **CVE-2025-55183 — Source Code Exposure (CVSS 5.3)**
 - Server Functions con stringified arguments exponen codigo fuente
-- Fix en **19.2.4+** (cryptoDuels protegido con 19.2.8)
+- Fix en **19.2.4+** (cryptoDuels protegido con 19.3.0)
 
 **CVE-2026-23864 — DoS Server Functions (CVSS 7.5, Jan 2026)**
 - DoS adicional en Server Functions, mitigado en **19.2.4+**
