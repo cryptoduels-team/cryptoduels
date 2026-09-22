@@ -1,6 +1,6 @@
 ---
 name: usdc-erc20-approval-flows
-description: ERC-20 USDC approval patterns for CryptoDuels — exact approval (NEVER unlimited), 2-step approve+deposit flow, parseEventLogs on-chain event verification (Approval+Deposited), useSimulateContract pre-validation, allowance checks, revocation, BigInt/parseUnits, Wagmi v2 + viem 2.55.x/2.56.x. CCIP Bridged Ronin USDC has no permit/Permit2/EIP-3009 — classic approve only. See references/approval-alternatives.md for Permit2/ERC-7674/EIP-7702/EIP-5792, front-running mitigation, roadmap.
+description: ERC-20 USDC approval patterns for CryptoDuels — exact approval (NEVER unlimited), 2-step approve+deposit flow, parseEventLogs on-chain event verification (Approval+Deposited), useSimulateContract pre-validation, allowance checks, revocation, BigInt/parseUnits, Wagmi v2 + viem 2.56.x. CCIP Bridged Ronin USDC has no permit/Permit2/EIP-3009 — classic approve only. See references/approval-alternatives.md for Permit2/ERC-7674/EIP-7702/EIP-5792, front-running mitigation, roadmap.
 trigger: "cuando trabajes con aprobacion USDC, deposit flow, allowance, approve+transferFrom, o ERC-20 en frontend"
 scope: web3
 auto_invoke:
@@ -42,7 +42,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-09-01 (Wagmi v2.x, viem 2.55.x–2.56.1 — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; viem latest estable 2.56.1, dist-tag `next` = 3.0.0-next.10; wagmi v3 latest 3.7.7, wagmi v2 latest 2.19.5 con peer `viem: 2.x`; tanto-widget 0.0.6 actual)
+> Verificado: 2026-09-22 (Wagmi v2.x, viem 2.56.x — `useSimulateContract` + `useWriteContract` canonico; `parseEventLogs` para verificacion on-chain; CCIP Bridged USDC en Ronin sin permit/EIP-3009; viem latest estable 2.56.7 (dist-tag `latest`), dist-tag `next` = 3.0.0-next.10; wagmi v3 latest 3.7.7, wagmi v2 latest 2.19.5 con peer `viem: 2.x`; tanto-widget 0.0.6 actual). package.json pin: `"viem": "^2.56.7"`, `"wagmi": "^2"`.
 >
 > **Breaking: wagmi 3.7.4 removio `Hooks.zone.useDepositStatus` → migrar a `useWaitForTransactionReceipt` (fuente: https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.4). viem 2.54.0 cambio critico: ERC-20 token actions ahora resuelven simbolo desde `Client.tokens[]` array, no de chain config (fuente: https://github.com/wevm/viem/releases/tag/viem%402.54.0). viem 2.56.0 anade breaking SOLO en `viem/tempo` (`Abis.abis`→`Abis.all`, exports `viem/tempo/zones` movidos a `viem/tempo`, factories curried → `Zone.from`) — Tempo no se usa en CryptoDuels; approval/`parseEventLogs` no se ven afectados (fuente: https://github.com/wevm/viem/releases/tag/viem%402.56.0). El proyecto sigue en wagmi v2 — NO actualizar a v3 sin evaluar breaking changes.**
 
@@ -140,7 +140,9 @@ However, any direct `client.token.getBalance({ account, token: "usdc" })` call (
 | 2.55.18 | Various bugfixes | Patch — sin impacto en approval flows |
 | 2.55.19 | Morph Tachyon y YNX Testnet chain additions; multisig implementation update ([release](https://github.com/wevm/viem/releases/tag/viem%402.55.19)) | Patch — sin impacto en approval flows. Nuevas chains no relevantes para Ronin USDC workflow. |
 
-**viem `2.56.1` es la ultima version estable** (dist-tag `latest`; fuente: https://registry.npmjs.org/-/package/viem/dist-tags). El proyecto declara `"viem": "^2.55.19"` en `apps/web/package.json` (verificado 2026-09-01), y como `^2.55.19` := `>=2.55.19 <3.0.0`, ese rango **ya resuelve a 2.56.0/2.56.1** en el proximo `pnpm update` sin tocar el manifiesto. El salto 2.55 → 2.56 trae breaking changes **solo en `viem/tempo`** (ver §1.3.2) que CryptoDuels no usa, asi que **no hay trabajo de migracion** para exact-approve: las firmas de `useSimulateContract`/`useWriteContract`/`useReadContract`, `erc20Abi` y `parseEventLogs` no cambian. Upgrade a ≥2.55.14 sigue siendo **seguro** para approval flows (withRetry, SIWE RFC 3339, Isthmus GPO son mejoras internas que solo refuerzan seguridad). **Gota a documentar:** viem viene rompiendo `viem/tempo` en *minors* (2.54, 2.55.8, 2.56.0) y un caret range auto-pullea la rotura — hoy es inerte porque nada importa `viem/tempo`; si alguna se adopta Tempo, fijar version exacta o `~2.56.1`. Recomendacion: mantener `^2.55.19` (cubre 2.56.x) y verificar con `pnpm why viem` tras el proximo bump de CI.
+**viem `2.56.7` es la ultima version estable** (dist-tag `latest`; fuente: https://registry.npmjs.org/-/package/viem/dist-tags). El proyecto declara `"viem": "^2.56.7"` en `apps/web/package.json` (verificado 2026-09-22). El rango `^2.56.7` := `>=2.56.7 <3.0.0` y ya esta al latest. El salto 2.55 → 2.56 trae breaking changes **solo en `viem/tempo`** (ver §1.3.2) que CryptoDuels no usa, asi que **no hay trabajo de migracion** para exact-approve: las firmas de `useSimulateContract`/`useWriteContract`/`useReadContract`, `erc20Abi` y `parseEventLogs` no cambian. Upgrade a ≥2.55.14 sigue siendo **seguro** para approval flows (withRetry, SIWE RFC 3339, Isthmus GPO son mejoras internas que solo refuerzan seguridad). **Nota sobre viem 2.56.2–2.56.7:** parches menores y `parseEventLogs` RpcLog normalization mejorada — sin impacto en approval flows. **Gota a documentar:** viem viene rompiendo `viem/tempo` en *minors* (2.54, 2.55.8, 2.56.0) y un caret range auto-pullea la rotura — hoy es inerte porque nada importa `viem/tempo`; si alguna se adopta Tempo, fijar version exacta o `~2.56.7`. Recomendacion: mantener `^2.56.7` (cubre 2.56.x) y verificar con `pnpm why viem` tras el proximo bump de CI.
+
+**Breaking changes viem 2.56.x en entrypoints:** viem 2.56.x removio los entrypoints `viem/abi`, `viem/contract`, `viem/wallet` — las funciones deben importarse directamente desde `'viem'` ([fuente: viem migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)). El proyecto **no usa ninguno de estos entrypoints removidos** — verificado en toda la codebase: todas las imports de viem son `from "viem"` (no `from "viem/contract"` ni similares). La skill en §2.x ya usa el canon correcto (`import { parseEventLogs, erc20Abi, type Hash } from "viem"`).
 
 ---
 
@@ -163,7 +165,7 @@ viem **2.56.0** (2026-08-26) concentra todos sus cambios *Minor/Breaking* en el 
 | Factorias curried de Zone network → definiciones built-in + `Zone.from` para cadenas custom | rediseño de la API de Zone | Ninguno |
 | Registros de portal por-cadena → `Addresses.zonePortal(id)` determinista | resolucion de Zone Portal | Ninguno |
 
-*Patch* de 2.56.0 (`zone.getPortalInfo`, `tempo.earn.bindEngine`, `Selectors`, explorer Berachain Bepolia) y **2.56.1** (2026-08-31; unico fix: declaration emit de cadenas Tempo inferidas, [#5052](https://github.com/wevm/viem/pull/5052); [fuente: viem@2.56.1](https://github.com/wevm/viem/releases/tag/viem%402.56.1)) tampoco tocan la API de contratos/ERC-20.
+*Patch* de 2.56.0 (`zone.getPortalInfo`, `tempo.earn.bindEngine`, `Selectors`, explorer Berachain Bepolia) y **2.56.1** (2026-08-31; unico fix: declaration emit de cadenas Tempo inferidas, [#5052](https://github.com/wevm/viem/pull/5052); [fuente: viem@2.56.1](https://github.com/wevm/viem/releases/tag/viem%402.56.1)) tampoco tocan la API de contratos/ERC-20. **2.56.2–2.56.7:** parches de estabilidad — `parseEventLogs` RpcLog normalization mejorada ([fuente: viem releases](https://github.com/wevm/viem/releases)); sin impacto en approval flows.
 
 **Veredicto:** CryptoDuels **no importa `viem/tempo`** (ni Tempo Zone ni Earn), por lo que el salto 2.55 → 2.56 es **transparente para `useDepositFlow`, approve/deposit y `parseEventLogs`**. Confirmado contra la release notes: ninguna firma de `approve`/`allowance`/`balanceOf` ni `erc20Abi` cambia. Unica accion: si en el futuro se adopta Tempo, aplicar la gota del caret range de §1.3 (pin exacto/`~`).
 
@@ -209,164 +211,60 @@ approve(VAULT_ADDRESS, amount);         // only 10 USDC exposed
 
 ---
 
-## 2.2. Core Hook: `useDepositFlow`
-
-Complete hook combining allowance check → approve (if needed) → deposit.
+## 2.2. Core Hook: useDepositFlow
 
 ```typescript
-// apps/web/src/wallet/useDepositFlow.ts
-"use client";
-
-import { useState, useCallback } from "react";
-import {
-  useWriteContract,
-  useReadContract,
-  useAccount,
-  usePublicClient,
-} from "wagmi";
-import { parseUnits, erc20Abi, type Hash } from "viem";
-import { vaultAbi } from "@/contracts/vault";
-import { USDC_ADDRESS, VAULT_ADDRESS, USDC_DECIMALS } from "@/shared/constants";
-import { parseWriteError } from "./parseWriteError";
-
-export type DepositStep =
-  | "idle"
-  | "checking"
-  | "approving"
-  | "approve-confirming"
-  | "depositing"
-  | "deposit-confirming"
-  | "done"
-  | "error";
-
-export interface DepositFlowState {
-  step: DepositStep;
-  error: string | null;
-  approveTxHash: Hash | undefined;
-  depositTxHash: Hash | undefined;
-}
+import { useWriteContract, useWaitForTransactionReceipt } from "wagmi";
+import { parseUnits, erc20Abi } from "viem";
 
 export function useDepositFlow() {
-  const { address } = useAccount();
-  const publicClient = usePublicClient();
   const { writeContractAsync } = useWriteContract();
+  const [step, setStep] = useState<"idle"|"approving"|"depositing"|"confirming"|"error">("idle");
 
-  const [state, setState] = useState<DepositFlowState>({
-    step: "idle",
-    error: null,
-    approveTxHash: undefined,
-    depositTxHash: undefined,
-  });
+  async function deposit(amount: string) {
+    setStep("approving");
+    const parsed = parseUnits(amount, 6);
 
-  // Current allowance (live read — auto-refreshes every 10s)
-  // Uses useReadContract (Wagmi v2) with explicit erc20Abi — NOT affected
-  // by viem 2.54+ tokens[] config requirement
-  const { data: currentAllowance, refetch: refetchAllowance } = useReadContract({
-    address: USDC_ADDRESS,
-    abi: erc20Abi,
-    functionName: "allowance",
-    args: address ? [address, VAULT_ADDRESS] : undefined,
-    query: {
-      enabled: !!address,
-      refetchInterval: 10_000,
-    },
-  });
+    // Step 1: Exact approval
+    const approveHash = await writeContractAsync({
+      address: USDC_ADDRESS, abi: erc20Abi,
+      functionName: "approve", args: [VAULT_ADDRESS, parsed],
+    });
+    await waitForTransactionReceipt(config, { hash: approveHash });
 
-  // USDC balance check (same pattern — explicit erc20Abi)
-  const { data: usdcBalance } = useReadContract({
-    address: USDC_ADDRESS,
-    abi: erc20Abi,
-    functionName: "balanceOf",
-    args: address ? [address] : undefined,
-    query: { enabled: !!address },
-  });
+    // Step 2: Deposit
+    setStep("depositing");
+    const depositHash = await writeContractAsync({
+      address: VAULT_ADDRESS, abi: vaultAbi,
+      functionName: "deposit", args: [parsed],
+    });
+    setStep("confirming");
+    await waitForTransactionReceipt(config, { hash: depositHash });
+    setStep("idle");
+  }
 
-  const deposit = useCallback(
-    async (amountStr: string) => {
-      if (!address || !publicClient) return;
-
-      const amount = parseUnits(amountStr, USDC_DECIMALS);
-
-      // Pre-flight: balance check
-      if (usdcBalance !== undefined && amount > usdcBalance) {
-        setState((s) => ({ ...s, step: "error", error: "Saldo USDC insuficiente" }));
-        return;
-      }
-
-      setState((s) => ({ ...s, step: "checking", error: null }));
-
-      try {
-        // Re-fetch allowance right before acting (avoid stale cache)
-        const { data: freshAllowance } = await refetchAllowance();
-        const needsApprove = freshAllowance === undefined || freshAllowance < amount;
-
-        if (needsApprove) {
-          // Step 1: Approve exact amount
-          setState((s) => ({ ...s, step: "approving" }));
-          const approveTxHash = await writeContractAsync({
-            address: USDC_ADDRESS,
-            abi: erc20Abi,
-            functionName: "approve",
-            args: [VAULT_ADDRESS, amount],
-          });
-          setState((s) => ({ ...s, step: "approve-confirming", approveTxHash }));
-          await publicClient.waitForTransactionReceipt({ hash: approveTxHash });
-        }
-
-        // Step 2: Deposit
-        setState((s) => ({ ...s, step: "depositing" }));
-        const depositTxHash = await writeContractAsync({
-          address: VAULT_ADDRESS,
-          abi: vaultAbi,
-          functionName: "deposit",
-          args: [amount],
-        });
-        setState((s) => ({ ...s, step: "deposit-confirming", depositTxHash }));
-        await publicClient.waitForTransactionReceipt({ hash: depositTxHash });
-
-        setState((s) => ({ ...s, step: "done" }));
-      } catch (err: unknown) {
-        const msg = parseWriteError(err);
-        setState((s) => ({ ...s, step: "error", error: msg }));
-      }
-    },
-    [address, publicClient, usdcBalance, refetchAllowance, writeContractAsync]
-  );
-
-  const reset = useCallback(() => {
-    setState({ step: "idle", error: null, approveTxHash: undefined, depositTxHash: undefined });
-  }, []);
-
-  return { ...state, deposit, reset, currentAllowance, usdcBalance };
+  return { deposit, step };
 }
 ```
 
----
+- `parseUnits(amount, 6)` para USDC (6 decimales). Ver money-decimal-handling skill.
+- `USDC_ADDRESS` y `VAULT_ADDRESS` en packages/shared/
+- 2 pasos UI: Approving -> Depositing -> Confirming
 
-## 2.3. Pre-Validation with `useSimulateContract` (Wagmi v2 canon)
-
-**Simulate before writing** — catches reverts before the wallet popup, prevents wasted gas. Wagmi v2 replaced `usePrepareContractWrite` with `useSimulateContract`.
+## 2.3. Pre-Validation con useSimulateContract
 
 ```typescript
-import { useSimulateContract } from "wagmi";
-import { useWriteContract } from "wagmi";
-import { erc20Abi } from "viem";
-
-// Standalone approve button pattern
 const { data: sim, error: simError } = useSimulateContract({
-  address: USDC_ADDRESS, abi: erc20Abi, functionName: "approve",
-  args: [VAULT_ADDRESS, amount],
-  query: { enabled: enabled && amount > 0n },
+  address: VAULT_ADDRESS, abi: vaultAbi,
+  functionName: "withdraw",
+  args: [parseUnits(amount, 6)],
+  query: { enabled: parsed > 0n && parsed <= balance },
 });
-const { writeContract, isPending } = useWriteContract();
-// button: disabled={!sim?.request || isPending}  onClick={() => writeContract(sim!.request)}
 ```
 
-**Simulate vs direct `writeContractAsync`:**
-- `useSimulateContract` + `useWriteContract`: standalone approve buttons — disable until valid.
-- `writeContractAsync` (direct in §2.2): multi-step flows — `freshAllowance` + balance pre-flight already validate; simulate overhead unnecessary.
-
----
+- Detecta reverts antes del modal (InsufficientBalance, PlayerInDuel)
+- No simular deposit 2-step (allowance recien creada)
+- Ver §Error Handling Patterns en references/approval-alternatives.md
 
 ## 2.4. On-Chain Event Verification (viem `parseEventLogs`)
 

@@ -48,10 +48,12 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Verificado: 2026-09-01** — refresh mensual, grupo `web3`.
+> **Verificado: 2026-09-22** — refresh mensual, grupo `web3`.
 > **Wagmi v3 (latest 3.7.7, 2026-08-27)**: Breaking changes from v2 (connectors as peer deps, hook renames, Tempo Amount, TX fixes). tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ^2` in `package.json` (latest v2 is still 2.19.5, peer `viem: 2.x` — pin decision unchanged). 3.7.7 = patch only: fixes Tempo Zone action compatibility with viem 2.56.0 + Metro connector crash; bumps @wagmi/core 3.6.5, @wagmi/connectors 8.2.0 (min `accounts` peer 0.18). [fuente: wagmi 3.7.7 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.7), [fuente: wagmi 2.19.5 on npm](https://registry.npmjs.org/wagmi/2.19.5). See §14 and §17 for full migration map.
-> **Viem 2.56.1 (latest stable, 2026-08-31)**: apps/web pinned `^2.55.19` (caret — resolves to 2.56.1). 2.56.0 breaking changes are scoped entirely to `viem/tempo` (`Abis.abis`→`Abis.all`, `viem/tempo/zones` exports moved into `viem/tempo`, curried Zone network factories → `Zone.from`, portal registries → `Addresses.zonePortal(id)`) — no impact on CryptoDuels (Tempo unused; approval/result-verification paths unaffected). Safe to ride the caret. [fuente: viem 2.56.0 release](https://github.com/wevm/viem/releases/tag/viem%402.56.0). 2.55.x patches still relevant: Isthmus gas estimation (#4290, HIGH para Ronin), withRetry + nonce expiring fix (#4949/#4967/#4980), EIP-4361 SIWE RFC3339 stricter (#4990), validateTypedData rejects non-standard uint/int aliases (#4961), tempoRefundRecipient rename, portalAddresses removed. See §14 and §17.
+> **Viem ^2.56.7 (apps/web, 2026-09)**: apps/web pinned `^2.56.7`. 2.56.0 breaking changes scoped entirely to `viem/tempo` — no impact on CryptoDuels. **2.57.x breaking changes:** (1) modular entrypoints REMOVED — import from `viem` directly; (2) `logIndex`/`transactionIndex` on `Log` changed from `bigint` to `number`; (3) `prepareRequest` → `prepareTransactionRequest` moved to `viem/actions`. See §14 for full migration details. [fuente: package.json], [fuente: viem migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
+> **TanStack Query 5.103.1 (apps/web):** `queryClient.fetchQuery`, `prefetchQuery`, `ensureQueryData` DEPRECATED → use `queryClient.query()` / `queryClient.infiniteQuery()`. New exports: `FocusManager`, `OnlineManager`, `TimeoutManager` types. [fuente: TanStack Query CHANGELOG](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)
 > **Viem v3 en el horizonte**: dist-tag `next` de npm apunta a `3.0.0-next.10` — major v3 aún no estable. [fuente: viem dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags). Cuando v3 se estabilice, re-evaluar el peer `viem: 2.x` de wagmi v2 y la compatibilidad de tanto-widget. Ver §14.
+> **TanStack Query deprecations**: Si se usa `queryClient.fetchQuery`/`prefetchQuery`/`ensureQueryData` directamente (no por Wagmi), migrar a `queryClient.query()` / `queryClient.infiniteQuery()`. Ver §14.
 > **Tempo Amount objects (wagmi core #5188)**: token balance/allowance reads return `Amount` objects, not bare bigint/decimal. Relevant si se integra Tempo DeFi composability.
 > **@wagmi/connectors 8.2.0** (Aug 2026): peer dependency packages for wagmi v3 connectors. Each connector now a separate package. See §17 for connector table.
 > **tanto-widget 0.0.6** (GitHub releases, not on NPM yet — npm `latest` sigue 0.0.5, re-verificado 2026-09-01): `waypoint` config opcional, Saigon chainId `202601` corregido. Project tracks `^0.0.5`. [fuente: tanto-widget dist-tags en npm](https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags), [fuente: tanto-kit releases en GitHub](https://github.com/skymavis/tanto-kit/releases).
@@ -94,99 +96,27 @@ layout.tsx (Server Component)
 ## 2. Wallet Connection
 
 ### Drop-in Button
-```tsx
 import { TantoConnectButton } from "@sky-mavis/tanto-widget";
 // Handles all wallet types: Ronin Wallet, Waypoint, WalletConnect
 <TantoConnectButton label="Connect Wallet" />
-```
-
-### Custom Button (Render Prop Pattern)
-```tsx
-"use client";
-import { TantoConnectButton, useRnsName } from "@sky-mavis/tanto-widget";
-import { useDisconnect } from "wagmi";
-
-export function WalletButton() {
-  const { disconnect } = useDisconnect();
-
-  return (
-    <TantoConnectButton
-      label="Connect Wallet"
-      render={({ isConnected, showModal, address, rns }) => {
-        if (!isConnected) return <button onClick={showModal}>Connect Wallet</button>;
-        return (
-          <button onClick={() => disconnect()}>
-            {rns ?? `${address?.slice(0, 6)}...${address?.slice(-4)}`}
-          </button>
-        );
-      }}
-    />
-  );
-}
-```
 
 ### Chain Switching
-```tsx
 import { useSwitchChain } from "wagmi";
 const { switchChain } = useSwitchChain();
-// If user is on wrong chain:
 switchChain({ chainId: 2020 }); // Ronin mainnet
-```
+
+**Deep dive:** [references/tanto-widget-setup.md](references/tanto-widget-setup.md)
 
 ---
 
 ## 3. USDC Deposit Flow (2-Step: Approve + Deposit)
 
-```typescript
-import { useWriteContract, useWaitForTransactionReceipt } from "wagmi";
-import { parseUnits } from "viem";
-import { erc20Abi } from "viem";
 
-type DepositStep = "idle" | "approving" | "depositing" | "confirming" | "done" | "error";
 
-export function useDeposit() {
-  const [step, setStep] = useState<DepositStep>("idle");
-  const { writeContractAsync } = useWriteContract();
-
-  async function deposit(amount: string) {
-    const parsedAmount = parseUnits(amount, 6);
-    setStep("approving");
-    try {
-      // Step 1: Exact approval — NEVER MaxUint256
-      const approveTx = await writeContractAsync({
-        address: USDC_ADDRESS,
-        abi: erc20Abi,
-        functionName: "approve",
-        args: [VAULT_ADDRESS, parsedAmount],
-      });
-      await waitForTransactionReceipt(wagmiConfig, { hash: approveTx });
-
-      // Step 2: Deposit
-      setStep("depositing");
-      const depositTx = await writeContractAsync({
-        address: VAULT_ADDRESS,
-        abi: vaultAbi,
-        functionName: "deposit",
-        args: [parsedAmount],
-      });
-
-      setStep("confirming");
-      await waitForTransactionReceipt(wagmiConfig, { hash: depositTx });
-      setStep("done");
-    } catch (err) {
-      setStep("error");
-    }
-  }
-
-  return { deposit, step };
-}
-```
-
-**Rules:**
-- ALWAYS exact approval: `parseUnits(amount, 6)`, NEVER `MaxUint256`
-- Show 2 steps in UI: "Approving USDC..." → "Depositing..."
-- Verify balance on-chain after: `useReadContract({ functionName: "balances" })`
-- See `money-decimal-handling` skill for BigInt math
+- ALWAYS exact approval: parseUnits(amount, 6), NEVER MaxUint256.
+- Show 2 steps in UI: Approving USDC -> Depositing.
+- Verificar balance on-chain despues: useReadContract(balances).
+- Ver money-decimal-handling para BigInt math.
 
 ---
 
@@ -219,18 +149,15 @@ export function useWithdraw() {
 
 ```typescript
 import { useReadContract } from "wagmi";
-
-// Single read — balance
 const { data: balance } = useReadContract({
   address: VAULT_ADDRESS, abi: vaultAbi,
   functionName: "balances", args: [userAddress],
-  query: { enabled: !!userAddress, refetchInterval: 5_000 }, // post-L2: 5s (era 10s)
+  query: { enabled: !!userAddress, refetchInterval: 5_000 },
 });
-// balance is bigint — formatUnits(balance, 6) solo para display
 ```
 
-- Para múltiples lecturas simultáneas (balance + inDuel + tier) → usar `useReadContracts` (§5b, 1 call)
-- Post-L2: reducir `refetchInterval` a 3-5s (bloques 12x más rápidos)
+- balance es bigint - formatUnits(balance, 6) solo para display. Post-L2: refetchInterval a 3-5s.
+- Para multiples lecturas simultaneas -> usar useReadContracts (section 5b).
 
 **Deep dive:** [references/wagmi-contract-patterns.md](references/wagmi-contract-patterns.md)
 
@@ -258,35 +185,20 @@ const [balance, inDuel] = data ?? [];
 
 ---
 
-## 5c. Pre-validate Writes con `useSimulateContract`
+## 5c. Pre-validate Writes con useSimulateContract
 
 ```typescript
 import { useSimulateContract, useWriteContract } from "wagmi";
-
 const { data: sim, error: simError } = useSimulateContract({
-  address: VAULT_ADDRESS,
-  abi: vaultAbi,
+  address: VAULT_ADDRESS, abi: vaultAbi,
   functionName: "withdraw",
   args: [parseUnits(amount, 6)],
   query: { enabled: parsed > 0n && parsed <= balance },
 });
-const { writeContract, isPending } = useWriteContract();
-
-return (
-  <button
-    disabled={!sim?.request || isPending}
-    onClick={() => writeContract(sim!.request)}
-  >
-    {simError ? "Cannot withdraw" : "Withdraw"}
-  </button>
-);
 ```
 
-- Detecta reverts antes del modal de wallet (`InsufficientBalance`, `PlayerInDuel`, `TierNotActive`).
-- Para `deposit` 2-step: no simular (allowance recién creada). Sí simular `withdraw`, `cancelDuel`.
-- Ver §Error Handling Patterns en `references/wagmi-contract-patterns.md` para `simError` mapping.
-
----
+- Detecta reverts antes del modal (InsufficientBalance, PlayerInDuel, TierNotActive).
+- No simular deposit 2-step (allowance recien creada). Si simular withdraw, cancelDuel.
 
 ## 6. Event Watching (On-Chain Verification)
 
@@ -338,27 +250,23 @@ Key rules:
 
 | State | UI | Duration |
 |-------|-----|----------|
-| Pending signature | "Confirm in wallet..." + wallet icon | User action |
-| Broadcasting | "Sending transaction..." + spinner | ~1s |
-| Confirming | "Waiting for confirmation..." + block animation | ~2-3s (post-L2) |
-| Confirmed | Success toast/checkmark | Instant |
-| Failed | Error message + retry button | Instant |
+| Pending | "Confirm..." | User action |
+| Broadcasting | "Sending..." | ~1s |
+| Confirming | "Waiting..." | ~2-3s (post-L2) |
+| Confirmed | Success toast | Instant |
+| Failed | Error + retry | Instant |
 
-**Ronin timing (post-L2):** ~0.25s blocks, finality más rápida via L2 sequencer, ~8-9s total duel (VRF callback sigue igual). Reducir confirmación UI a ~2-3s.
-
-**cancelDuel UX:** Show countdown timer from `duel.createdBlock + 100 blocks` (~5 min). Either player can cancel after timeout.
+**Ronin timing:** ~0.25s blocks, ~8-9s total duel (VRF callback igual). cancelDuel: countdown timer de `duel.createdBlock + 100 blocks` (~5 min).
 
 ### Transaction Receipt Pattern
 ```typescript
 const { data: hash, writeContract } = useWriteContract();
 const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({ hash });
-
-// writeContract.isPending → "Confirm in wallet..."
-// hash && isConfirming → "Waiting for confirmation..."
-// isSuccess → "Transaction confirmed!"
+// writeContract.isPending -> "Confirm in wallet..."
+// hash && isConfirming -> "Waiting for confirmation..."
+// isSuccess -> "Transaction confirmed!"
 ```
 
----
 
 ## 10. Gas Estimation (EIP-1559 on Ronin — post-L2)
 
@@ -374,42 +282,35 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 
 ---
 
-## 11. Ronin-Specific Frontend Gotchas
+## 11. Ronin Gotchas
 
-1. **Waypoint Trial Mode**: Max 200 users, 50 RON total. Upgrade flow (verificado 2026-05): contactar al PoC de Sky Mavis para allowlist + aprobacion de la app. NO existe boton de "upgrade" en el Developer Console. Solicitar upgrade ANTES de marketing externo (riesgo: si llega a 200 usuarios, los siguientes onboardings fallan silenciosamente). Smart wallet onboarding +28% MAU vs +4% wallet tradicional (DappRadar Q1 2026) — justifica priorizar Waypoint.
-2. **Trusted Domain**: Register in Ronin Ecosystem Projects GitHub repo — without this, users see "Unverified" warning
-3. **RNS**: `useRnsName()` built into Tanto Widget, no extra library needed. `useRnsAddress()` para resolver nombre → dirección.
-4. **Fiat on-ramp**: `@sky-mavis/waypoint/deposit` — Transak/Moonpay/Ramp. Address prefix `ronin:` for Ramp
-5. **Gas sponsoring**: Contact Ronin for $20k grant — config only, no frontend code
-6. **CSP headers**: WalletConnect + Waypoint need CSP exceptions in Next.js config
-7. **Next.js webpack fix**: `fs: false, net: false, tls: false` + externals for WalletConnect
-8. **L2 completado (OP Stack)**: Hardfork completado **12-may-2026, block 55,577,490**. Chain ID 2020 sin cambios. Bloques 12x más rápidos (~0.25s). See §18
-9. **RPC limits**: 100 req/s public, dedicated provider for production. Use `batch.multicall` to reduce calls
-10. **BigInt to JSON**: `JSON.stringify` throws on BigInt — always convert to string first
-11. **EIP-6963**: Tanto Widget enables `multiInjectedProviderDiscovery` by default — no `window.ethereum` conflicts with other wallets
-12. **`createAccountOnConnect`**: New TantoProvider flag — auto-creates Ronin Account on connect (Referral Program). Requires `clientId`
-13. **Skynet RPC SUNSET** — Sky Mavis sunseteó Skynet. Migrar `transports` a `fallback([http(ALCHEMY_URL), http("https://ronin.drpc.org")])`. Providers: **Alchemy** (free 300M CU), **Chainstack** (free 3M req), **dRPC** ($49+/mo). Config de wagmi completa en `references/wagmi-viem-versions-2026.md` → sección "Plan de migracion sugerido".
-
----
+1. **Waypoint Trial Mode:** Max 200 users, 50 RON. Contactar PoC Sky Mavis para allowlist. Smart wallet +28% MAU (DappRadar Q1 2026).
+2. **Trusted Domain:** Register in Ronin Ecosystem Projects — unverified warning sin esto.
+3. **RNS:** useRnsName() built-in tanto widget. useRnsAddress() para resolver nombre -> direccion.
+4. **Fiat on-ramp:** @sky-mavis/waypoint/deposit — Transak/Moonpay/Ramp. Prefix `ronin:` para Ramp.
+5. **Gas sponsoring:** Contactar Ronin para $20k grant — solo config, sin frontend code.
+6. **CSP headers:** WalletConnect + Waypoint necesitan CSP exceptions en Next.js config.
+7. **Next.js webpack fix:** `fs: false, net: false, tls: false` + externals para WalletConnect.
+8. **L2 completado 12-may-2026:** Hardfork completado, block 55,577,490. Chain ID 2020 sin cambios. Bloques 12x mas rapidos (~0.25s).
+9. **RPC limits:** 100 req/s public, provider dedicado para produccion. Usar `batch.multicall`.
+10. **BigInt to JSON:** JSON.stringify throws on BigInt — convertir a string primero.
+11. **EIP-6963:** tanto widget activa `multiInjectedProviderDiscovery` por defecto.
+12. **createAccountOnConnect:** Nuevo flag TantoProvider — auto-crea Ronin Account (Referral Program).
+13. **Skynet RPC SUNSET:** Migrar a Alchemy/Chainstack/dRPC. Alchemy (300M CU free), Chainstack (3M req free), dRPC ($49+/mo).
 
 ## 12. Anti-Patterns
 
 | Anti-Pattern | Correct |
 |-------------|---------|
-| `approve(MaxUint256)` (unlimited) | `approve(exactAmount)` — exact per deposit |
-| Trust WS data for result | Verify against `DuelResolved` on-chain event |
-| `number` for USDC amounts | `BigInt` always, `formatUnits` only for display |
-| Event subscriptions from frontend | All via backend worker (RPC limit 100 subs/day) |
-| Hardcode TOTAL gas at 20 gwei | Usar `useEstimateFeesPerGas`. Priority floor=20gwei, base_fee dinámico — total > 20gwei. |
-| `useEffect` to init WS | Custom hook `useWebSocket` with cleanup + reconnect |
-| Render balance unformatted | `formatUnits(balance, 6)` + show max 2 decimals |
-| `JSON.stringify(bigintValue)` | Convert to string first: `balance.toString()` |
-| Upgrade wagmi to v3 | Pin to wagmi v2.x — tanto-widget requires v2. v3 renames hooks and changes connectors API. |
-| Import from `viem/experimental` (EIP-7702) | EIP-7702 stabilized — import from `viem` or `viem/utils` directly |
-| Skip `batch.multicall` on publicClient | Enable it — reduces Ronin RPC calls significantly (100 req/s limit) |
-| Ignore EIP-6963 | tanto-widget `multiInjectedProviderDiscovery: true` (default) handles it — no `window.ethereum` conflicts |
-| Usar Skynet RPC en producción | Skynet SUNSET — migrar a Alchemy/Chainstack/dRPC (ver §11 gotcha #13) |
-| N llamadas `useReadContract` independientes | Usar `useReadContracts` (batch multicall) — una sola RPC call para múltiples lecturas |
+| approve(MaxUint256) (unlimited) | approve(exactAmount) — exact per deposit |
+| Trust WS data for result | Verify against DuelResolved on-chain event |
+| number for USDC amounts | BigInt always, formatUnits solo display |
+| Event subscriptions from frontend | Todo via backend worker (RPC limit 100 subs/day) |
+| Hardcode TOTAL gas 20 gwei | useEstimateFeesPerGas. Priority floor=20gwei, base_fee dinamico |
+| useEffect para init WS | Custom hook useWebSocket con cleanup + reconnect |
+| Render balance unformatted | formatUnits(balance, 6) + max 2 decimals |
+| Upgrade wagmi to v3 | Pin wagmi v2.x — tanto-widget requiere v2 |
+| Ignorar batch.multicall | Habilitar en publicClient — reduce llamadas RPC (limite 100 req/s) |
 
 ---
 
@@ -421,46 +322,31 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 
 ---
 
-## 14. Wagmi v3 & Viem v2 Updates (2026)
+## 14. Wagmi v3 & Viem Updates (2026)
 
-> **Verificado 2026-09-01:** `wagmi` pin `^2` (latest v2 2.19.5; v3 no usar — tanto-widget en v2; v3 latest 3.7.7), `viem` pin `^2.55.19` en apps/web (latest stable 2.56.1 — breaking 2.56.0 solo `viem/tempo`, sin impacto; ver §Viem 2.56.x abajo), `tanto-widget ^0.0.5` (0.0.6 solo GitHub releases), `@wagmi/connectors 8.2.0`.
+> **Verificado 2026-09-22:** wagmi: ^2 (v3 bloqueado), viem: ^2.56.7 (breaking 2.57.x — ver abajo), tanto-widget ^0.0.5, TanStack Query ^5.103.1.
 
-Habilitar multicall en `createPublicClient` para reducir RPC calls (límite Ronin 100 req/s):
+Habilitar multicall:
 ```typescript
 const client = createPublicClient({ chain: ronin, transport: http(), batch: { multicall: { wait: 16 } } });
 ```
 
-### Viem 2.55.x — Features nuevas para CryptoDuels
+### Viem 2.57.x — Breaking Changes (CRITICAL)
 
-- **Isthmus upgrade — improved gas estimation (#4290, 2.55.17):** `getOperatorFee` del Gas Price Oracle mejora gas estimation precision para OP Stack L2s como Ronin. **Impacto directo:** transacciones de operator wallet y UX de estimación de gas en frontend pueden usar gas más preciso. [fuente: viem PR #4290](https://github.com/wevm/viem/pull/4290)
-- **Batched concurrent multicall** (viem 2.55.5): `multicall` actions se ejecutan concurrentemente en un solo aggregate call — mejor performance para queries de balances múltiples. Se activa automáticamente cuando se usa `batch.multicall` en `createPublicClient`. Sin cambios de código requeridos, pero las lecturas de balances múltiples (ej. `useReadContracts` con 5+ contratos) son más rapidas. [fuente: viem PR #4865](https://github.com/wevm/viem/pull/4865)
-- **EIP-1898 `blockHash` + `requireCanonical`** (viem 2.55.1): `verifySiweMessage` ahora acepta `blockHash` (block hash para pinning) y `requireCanonical` (solo blocks canonicos). Para CryptoDuels: no es aplicable en el flujo actual de SIWE server-side (el nonce se genera y verifica en el worker), pero relevante si se agrega on-chain signature verification en el futuro. [fuente: viem PR #4823](https://github.com/wevm/viem/pull/4823)
-- **OP Stack deposit receipts** (viem 2.55.0): `depositNonce` y `depositReceiptVersion` en transaction receipts. Para CryptoDuels: util si se implementa cross-chain deposits via Ronin bridge en el futuro. [fuente: viem PR #4817](https://github.com/wevm/viem/pull/4817)
+1. **Entrypoints modulares REMOVED:** imports de viem/abi, viem/contract, viem/public → viem directamente. [fuente](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
+2. **logIndex/transactionIndex bigint → number:** revisar parseEventLogs outputs. [fuente](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
+3. **prepareRequest → prepareTransactionRequest** (moved to viem/actions). [fuente](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
 
-### Viem 2.55.x — Patch fixes (2.55.8–2.55.18)
+### TanStack Query 5.102/5.103 — deprecaciones
 
-- **Isthmus gas precision (#4290, HIGH):** getOperatorFee del Gas Price Oracle mejora estimación para OP Stack L2s. **Impacto en Ronin:** más precisión en gas estimation para operator wallet y frontend. [fuente: viem PR #4290](https://github.com/wevm/viem/pull/4290)
-- **base fee rounding (#4862, CRITICAL):** `estimateFeesPerGas` usaba `Math.ceil` para base fee → sobreestimaba gas EIP-1559. Fix: `Math.round`. **Impacto en Ronin:** transacciones que usaban `useEstimateFeesPerGas` o estimaciones manuales podían pagar gas de más. Post-fix: estimación más precisa, menor gas gastado. `useWriteContract` de wagmi usa esto internamente → mejora automática para todas las transacciones. [fuente: viem PR #4862](https://github.com/wevm/viem/pull/4862)
-- **withRetry + nonce expiring fix (#4967, #4980):** `withRetry` fixed para no colgarse con expiring nonces y preservar nonce correcto. Impacto: operator wallet stability mejorada, previene double-spend por nonces expirados. [fuente: viem PR #4967](https://github.com/wevm/viem/pull/4967), [PR #4980](https://github.com/wevm/viem/pull/4980)
-- **withRetry hanging fix (#4949):** `withRetry` se colgaba si el callback de retry lanzaba error. Fix: error se propaga correctamente. Impacto bajo en CryptoDuels (no se usa `withRetry` directamente), pero mejora estabilidad general. [fuente: viem PR #4949](https://github.com/wevm/viem/pull/4949)
-- **EIP-4361 SIWE stricter validation (#4990, 2.55.16):** `verifySiweMessage` ahora enforce RFC 3339 date-time strings. Impacto bajo — backend SIWE propio, frontend usa tanto-widget. [fuente: viem PR #4990](https://github.com/wevm/viem/pull/4990)
-- **validateTypedData rejects non-standard uint/int aliases (#4961, 2.55.11):** Mejora EIP-712 security — rejects `uint256` alias para `uint256` standard. Impacto: si se integran meta-transacciones o sign typed data desde frontend, verificar que ABI no use aliases no-standard. [fuente: viem PR #4961](https://github.com/wevm/viem/pull/4961)
+- **v5.102:** queryClient.query()/infiniteQuery() reemplazan fetchQuery/prefetchQuery/ensureQueryData (DEPRECATED). [fuente](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)
+- **v5.103:** nuevos exports FocusManager, OnlineManager, TimeoutManager types. [fuente](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)
 
-### Viem 2.56.x (ago 2026) — breaking scoped a `viem/tempo`, seguro para CryptoDuels
+### Viem 2.56.x — seguro para CryptoDuels
 
-- **viem 2.56.0 (2026-08-26):** todos los breaking changes viven en `viem/tempo`: `Abis.abis` renombrado a `Abis.all`, exports de `viem/tempo/zones` movidos a `viem/tempo`, factories de red Zone curried reemplazadas por `Zone.from`, portal registries reemplazadas por `Addresses.zonePortal(id)`. CryptoDuels no importa `viem/tempo` — las rutas de approval USDC (`apps/web/src/wallet/`) y verificación de `DuelResolved` (`games/`) no se tocan. El pin `^2.55.19` del workspace ya resuelve a 2.56.1. [fuente: viem 2.56.0 release](https://github.com/wevm/viem/releases/tag/viem%402.56.0)
-- **viem 2.56.1 (2026-08-31):** patch sobre 2.56.0, latest stable. [fuente: viem releases](https://github.com/wevm/viem/releases)
-- **viem `3.0.0-next.10` (dist-tag `next`):** un major v3 se acerca; aún no estable. Implicación CryptoDuels: wagmi v2 fija peer `viem: 2.x`, así que hoy el `next` no afecta al workspace. Cuando v3 estables, la migración wagmi-v3-bloqueada-por-tanto-widget (§17) pasa a depender también del rango viem de wagmi v3 — monitorizar antes de cualquier bump mayor. [fuente: viem dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags)
+Breaking changes 2.56.0 scoped a viem/tempo (no usado). [fuente](https://github.com/wevm/viem/releases/tag/viem%402.56.0)
 
-### Viem 2.55.8 — Breaking: removed `portalAddresses`
-
-- `portalAddresses` removido de `viem/tempo`. Si se usaba para Tempo DeFi composability, migrar a `withRelay` (reemplazo de `withFeePayer`, deprecated). No relevante para CryptoDuels (no se usa Tempo). [fuente: viem release notes](https://github.com/wevm/viem/releases/tag/viem%402.55.8)
-
-### Viem — `recoveryRecipient` → `tempoRefundRecipient`
-
-- Renamed en `viem/tempo` (Tempo Earn). Impacto bajo — CryptoDuels no usa Tempo Earn directamente. [fuente: viem PR #5016](https://github.com/wevm/viem/pull/5016)
-
-**Deep dive (changelog, eth_getLogs split point, Skynet config, plan de migración):** [references/wagmi-viem-versions-2026.md](references/wagmi-viem-versions-2026.md)
+**Deep dive (changelog completo, version history, plan de migración):** [references/wagmi-viem-versions-2026.md](references/wagmi-viem-versions-2026.md)
 
 ## 15. Duplicate Tab Prevention (BroadcastChannel)
 

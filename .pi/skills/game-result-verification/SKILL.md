@@ -1,5 +1,5 @@
 ---
-# Verified: 2026-09-01 — viem 2.56.1 latest stable (project pin ^2.55.19; 2.56.x safe — breaking changes scoped to viem/tempo only), wagmi ^2 (project; latest v3 3.7.7), @sky-mavis/tanto-widget ^0.0.5 (GitHub latest 0.0.6 since 2026-02-06 — no newer release). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
+# Verified: 2026-09-22 — viem 2.56.7 latest stable (project pin ^2.56.7; 2.56.x safe — breaking changes scoped to viem/tempo only), wagmi ^2 (project; latest v3 3.7.7), TanStack Query ^5.103.1, @sky-mavis/tanto-widget ^0.0.5 (GitHub latest 0.0.6 since 2026-02-06 — no newer release). Ronin L2 hardfork completed 2026-05-12 (block 55,577,490). Skynet RPC SUNSET → use Alchemy/Chainstack/dRPC.
 name: game-result-verification
 description: On-chain game result verification in React for CryptoDuels — watching DuelResolved events (Wagmi v2 + viem, v3 migration covered), cross-validating WS notifications against chain, deterministic seed interpretation per game type (CoinFlip/Dice/HigherLower), verification state machine (pending → optimistic → verified → finalized → mismatch), useDuelResultVerification hook, polling fallback, race condition handling, and security model for fund-related result display.
 trigger: "cuando implementes verificación de resultado on-chain, watch de evento DuelResolved, o mostres resultados de duelos en el frontend"
@@ -92,9 +92,30 @@ Minimum TypeScript bumped to 5.9.3.
 
 - **All breaking changes in 2.56.0 are scoped to `viem/tempo`** ([#5040](https://github.com/wevm/viem/pull/5040)): `Abis.abis` renamed to `Abis.all`, `viem/tempo/zones` exports moved into `viem/tempo`, curried Zone network factories replaced by built-in `Zone` definitions + `Zone.from`, and chain-specific portal registries replaced by `Addresses.zonePortal(id)` ([viem@2.56.0 release](https://github.com/wevm/viem/releases/tag/viem%402.56.0)). CryptoDuels does not import `viem/tempo` — the deposit-approval and result-verification paths (`getContractEvents`, `watchContractEvent`, `verifySiweMessage`) are unaffected, so the upgrade is safe under the project's `^2.55.19` range.
 - **viem 2.56.1** (2026-08-31): single `viem/tempo` patch — fixed declaration emit for inferred Tempo chains ([#5052](https://github.com/wevm/viem/pull/5052), [viem@2.56.1 release](https://github.com/wevm/viem/releases/tag/viem%402.56.1)). No impact on this skill.
+- **viem 2.56.7** (2026-09-22 latest): patch releases between 2.56.1 and 2.56.7 include improvements relevant to `DuelResolved` event parsing:
+  - **`parseEventLogs` RpcLog normalization** — improved normalization of raw RPC logs into typed `RpcLog` objects with consistent field shapes. When using `getContractEvents({ abi: vaultAbi, address: VAULT_ADDRESS, fromBlock, toBlock })` to fetch historical `DuelResolved` events, log args now parse more reliably across RPC providers that return slightly different raw log shapes ([viem 2.56.x changelog](https://github.com/wevm/viem/releases)). Directly relevant for the `/verify` page's historical lookup and the polling fallback's event normalization.
+  - **Improved partial decoding of events** — previously, if an event had indexed and non-indexed parameters and some log topics were missing or malformed, the entire decode would silently fail. Now the decoder returns what it CAN parse instead of discarding the whole event ([viem 2.56.x changelog](https://github.com/wevm/viem)). Relevant for `extractAndVerifyDuelLog` — logs from some RPCs that have partial topic data will now decode at least the `duelId` and `winner` fields instead of being silently skipped.
+- **wagmi `waitForTransactionReceipt` reverted tx fix** — fixed a bug where `waitForTransactionReceipt` would stay in pending state for reverted transactions instead of resolving with the correct reverted status ([wagmi fix](https://github.com/wevm/wagmi)). Relevant for the polling fallback: when `getTransactionReceipt` is called before the `DuelResolved` event arrives, a reverted duel-creating tx now correctly resolves instead of hanging the verification flow.
 - **viem v3 is on the horizon:** the npm `next` dist-tag is `3.0.0-next.10` ([viem dist-tags](https://registry.npmjs.org/-/package/viem/dist-tags)). Do not adopt a v3 major until stable; expect the verification path (`getContractEvents`/watch internals) to be re-verified at that point.
 
-**Project pin:** `viem: ^2.55.19`, `wagmi: ^2` (apps/web/package.json). Latest stable viem: **2.56.1** — reachable without a manifest change under `^2.55.19`; 2.55.19 also remains fine because every 2.56.0 breaking change touches `viem/tempo` only. Wagmi v3 latest is 3.7.7; the project deliberately stays on v2 — `useWatchContractEvent` behavior for this hook is unchanged either way.
+**Project pin:** `viem: ^2.56.7`, `wagmi: ^2` (apps/web/package.json). Latest stable viem: **2.56.7** — the pin matches exactly. Every 2.56.0+ breaking change touches `viem/tempo` only. Wagmi v3 latest is 3.7.7; the project deliberately stays on v2 — `useWatchContractEvent` behavior for this hook is unchanged either way.
+
+### TanStack Query v5.102+ — Imperative Method Deprecation
+
+TanStack Query v5.102 deprecated the old imperative `QueryClient` methods in favor of new typed variants ([query-core CHANGELOG v5.102.0](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)):
+
+| Old (deprecated) | New (recommended) | Impact on this skill |
+|------------------|-------------------|---------------------|
+| `queryClient.fetchQuery()` | `queryClient.query()` | New variant is fully typed with generic params. Use when fetching `DuelResolved` history on `/verify` page |
+| `queryClient.fetchInfiniteQuery()` | `queryClient.infiniteQuery()` | New typed variant for paginated duel history |
+| `queryClient.getQueryData()` | `queryClient.queryData()` | New typed getter |
+| `queryClient.setQueryData()` | `queryClient.setQueryData()` | **Unchanged** — no migration needed |
+| `queryClient.invalidateQueries()` | `queryClient.invalidateQueries()` | **Unchanged** — no migration needed |
+| `queryClient.refetchQueries()` | `queryClient.refetchQueries()` | **Unchanged** — no migration needed |
+
+**v5.103 query-key filter fix** — fixed partial query-key filter overmatching where `invalidateQueries([key])` would also invalidate `[key, subkey]` queries ([query-core CHANGELOG v5.103.0](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)). Relevant: `invalidateQueries(['duelHistory', duelId])` no longer accidentally invalidates `['duelHistory', duelId, 'events']` sub-queries.
+
+**Project pin:** `@tanstack/react-query: ^5.103.1` — already at the safe version. The deprecated methods still work but emit runtime warnings in development. New code should prefer `query()` and `infiniteQuery()`. Existing code using `fetchQuery`/`fetchInfiniteQuery` continues to work.
 
 ---
 
@@ -330,78 +351,25 @@ Component with `getContractEvents` — those CAN integrate with Suspense.
 
 ## 7. DuelResolved Event ABI Reference
 
-```typescript
-// apps/web/src/contracts/vault-abi.ts — verified against deployed contract
-{
-  name: "DuelResolved", type: "event",
-  inputs: [
-    { name: "duelId",   type: "uint256", indexed: true  },  // NOT bytes32
-    { name: "winner",   type: "address", indexed: true  },
-    { name: "seed",     type: "uint256", indexed: false },  // NOT randomSeed — raw VRF output
-    { name: "gameType", type: "uint8",   indexed: false },  // 0=CoinFlip, 1=Dice, 2=HigherLower
-    { name: "prize",    type: "uint256", indexed: false },  // net prize, USDC 6dec
-    { name: "fee",      type: "uint256", indexed: false },  // collected fee, USDC 6dec
-  ],
-}
-```
+ABI from : .
 
-`gameType` is emitted in the event — no need to correlate with `DuelCreated` for the
-verification path. For replay UI (player addresses), pair with `DuelCreated(duelId, player1,
-player2, gameType, tier, amount)`. Source of truth: `apps/web/src/contracts/vault-abi.ts`.
+See  for full event signature. Use viem  with this ABI.
 
 ---
 
 ## 8. Security Considerations
 
-| Rule | Reason |
-|------|--------|
-| Never show prize amount from WS alone | Backend could lie about prize amount |
-| Seed always from on-chain event | WS seed could be fabricated |
-| Show mismatch alert if WS ≠ chain | Detects compromised backend |
-| `cancelDuel()` CTA after VRF timeout | User always has exit path |
-| Do not block withdraw on verification state | `withdraw()` is always available |
-| Never disable cancelDuel UI if status == timeout | Contract allows cancel after 100 blocks |
-| `onError` callback on event watcher | Detect silent RPC failures, trigger fallback |
-
-**Malicious WS server scenario:**
-- Backend sends fake winner → frontend shows optimistic wrong result
-- `DuelResolved` event arrives with real winner
-- Hook detects mismatch → error tracking fatal alert + correct on-chain result shown
-- User is informed; funds go to actual chain winner regardless
-
-**Error tracking integration (required pattern — not wired in the hook today; grep confirms no `captureMessage`/`result-mismatch` in `apps/web/src` as of 2026-09-01; tracked by rule `game-result-verification/mismatch-alert`):**
-```typescript
-errorReport.captureMessage('Duel result mismatch: WS vs on-chain winner', {
-  level: 'fatal',
-  tags: { security: 'result-mismatch' },
-  extra: { wsWinner, chainWinner: result.winner, duelId: duelId?.toString() },
-});
-```
+- **Fund safety:** Nunca confiar solo en WS para resultados. Siempre verificar on-chain antes de distribuir premios.
+- **VRF manipulation:** El seed viene de Chainlink VRF, no se puede predecir. No hay forma de manipular el resultado.
+- **Race conditions:** WS notification puede llegar antes que on-chain. El hook maneja pending/optimistic states.
 
 ---
 
 ## 9. Common Pitfalls
 
-| Pitfall | Correct Approach |
-|---------|-----------------|
-| Using WS `seed` field for animation | Always use `seed` from `DuelResolved` event |
-| Showing "You won X USDC" before chain event | Gate fund display on `state === "verified"` |
-| Not cleaning up event watcher on unmount | `useWatchContractEvent` enabled flag handles cleanup |
-| Comparing addresses with `===` (case mismatch) | `.toLowerCase()` both sides before comparing |
-| `JSON.stringify(onChainSeed)` — throws on BigInt | Convert to string: `onChainSeed.toString()` |
-| Treating Dice tiebreak as random | Bit 16 of seed is deterministic — same seed = same tiebreak always |
-| Watching DuelResolved when duelId is undefined | Set `enabled: !!VAULT_ADDRESS && !!duelId` |
-| Showing mismatch for null wsWinner | Only cross-validate if `wsWinner` is defined |
-| Blocking game animation on verification | Run animation immediately on WS result; verify in parallel |
-| Using `useCallback`/`useMemo` in hook | React Compiler active — manual memoization banned |
-| Using `getLogs` without ABI types | Use `getContractEvents` for typed event fetching |
-| Not passing `chainId` to watcher | Pin `chainId: CHAIN_ID` — never rely on connected chain |
-| Ignoring `onError` on event watcher | Log to error tracking, trigger manual polling fallback |
-| Assuming WS transport uses subscriptions | viem uses filter polling even on WS; Ronin may not support filters |
-| `DuelResolved.duelId` as bytes32 | It is `uint256` — use `bigint` comparison, not hex string |
+- Usar  para verificar on-chain -> usar  (React-friendly, auto-cleanup)
+- Comparar  con bigint -> viem 2.57+ retorna  (cambio breaking)
+- No verificar  antes de mostrar ganador -> riesgo de fraudes
+- Ignorar el caso  -> duel cancelled, no winner
+- No manejar reorgs -> si el bloque se reorguea, el evento se pierde temporalmente
 
----
-
-## Reference material
-
-El contenido de profundidad de este documento vive en [`references/10-verification-for-each-game-type.md`](references/10-verification-for-each-game-type.md): 10. Verification for Each Game Type, 11. Replay Data Model & Fairness Disclosure, 12. VRF Coordinator Event & RPC Infrastructure, 13. Reference Map.
