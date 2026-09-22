@@ -4,6 +4,7 @@ import {
   BigIntDecimal,
   CommitRevealRevealSchema,
   CommitRevealSubmitSchema,
+  CorrelationId,
   DuelCommittedSchema,
   DuelRevealedSchema,
   InboundMessageSchema,
@@ -14,6 +15,7 @@ import {
   TimeoutClaimedSchema,
   WsEnvelopeSchema,
 } from './ws-messages.js';
+import { generateUlidBranded } from '../lib/ulid.js';
 
 describe('BigIntDecimal', () => {
   it('accepts valid decimal integer string', () => {
@@ -42,6 +44,43 @@ describe('BigIntDecimal', () => {
 
   it('rejects empty string', () => {
     expect(() => BigIntDecimal.parse('')).toThrow();
+  });
+});
+
+describe('CorrelationId', () => {
+  it('accepts a UUID with hyphens', () => {
+    expect(CorrelationId.parse('550e8400-e29b-41d4-a716-446655440000')).toBe(
+      '550e8400-e29b-41d4-a716-446655440000',
+    );
+  });
+
+  it('accepts a UUID without hyphens', () => {
+    expect(CorrelationId.parse('550e8400e29b41d4a716446655440000')).toBe(
+      '550e8400e29b41d4a716446655440000',
+    );
+  });
+
+  it('accepts a real ULID from generateUlidBranded()', () => {
+    const ulid = generateUlidBranded();
+    expect(CorrelationId.parse(ulid)).toBe(ulid);
+  });
+
+  it('trims whitespace and returns the trimmed value', () => {
+    const ulid = generateUlidBranded();
+    const padded = `  ${ulid}  `;
+    expect(CorrelationId.parse(padded)).toBe(ulid);
+  });
+
+  it('rejects an empty string', () => {
+    expect(CorrelationId.safeParse('').success).toBe(false);
+  });
+
+  it('rejects a string longer than 64 characters', () => {
+    expect(CorrelationId.safeParse('a'.repeat(65)).success).toBe(false);
+  });
+
+  it('rejects a junk string', () => {
+    expect(CorrelationId.safeParse('no-soy-un-id!!').success).toBe(false);
   });
 });
 

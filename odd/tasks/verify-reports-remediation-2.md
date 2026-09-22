@@ -134,5 +134,99 @@ slices usando `START` con `baseRef` explícito (SHA padre del commit) +
 
 **Estado:** todo commit de código del branch tiene receipt APPROVED quemado
 (previos + `05dd20d6`), salvo `ef823631`, bloqueado por defecto del lente
-`reliability` del proveedor — no por el contenido del candidato. Reintento
-recomendado en sesión fresca (el caché del relay puede caducar).
+`reliability` del proveedor — no por el contenido del candidato.
+
+## Reintento tras upgrade a Gentle AI 3.5.0 y fix del contrato correlationId
+
+### El reintento no cerró el lente, cambió su modo de falla
+
+Tras actualizar a `gentle-pi 3.5.0` / `gentle-ai 3.5.0`, el lineage
+`review-bf13ff3148e828f9` seguía legible (`reviewing`, slot `reliability`
+disponible). La captura autorizada volvió a fallar (`native-operation-failed`)
+y **no escribió artefacto nuevo**: los 3 payloads rechazados conservan su fecha
+original, así que no fue una repetición del caché. La reconciliación con un
+STATUS fresco reveló una escalada terminal distinta:
+
+```text
+state: escalated · action: recover · cause: unknown_causality (R3-001)
+reason_code: recovery_target_unrepresentable
+target_identity: dc30f208…  ≠  authority_target_identity: f9884a83…
+projection: current-changes · paths: []
+```
+
+El lineage está anclado al candidato congelado del slice, pero el worktree vive
+en otro commit, así que el proveedor no puede construir un target de
+recuperación representable. No se enviaron los inputs de `recover`: un sobre que
+pide valores nativos exactos es una petición de datos, nunca un permiso para
+inventarlos.
+
+Además, un START con `baseRef` explícito al padre del slice **cae en el mismo
+lineage** (el id se deriva del selector congelado, no de la sesión), así que una
+transacción "nueva" para ese candidato es imposible mientras el lineage escalado
+o cupe el slot: devuelve `atomic_start_conflict` (`mutation_outcome:
+not_started`).
+
+### R3-001 resultó sustantivo: trampa latente real, causalidad pre-existente
+
+El hallazgo que escaló no era alucinación. Texto crudo en
+`.git/gentle-ai/review-transactions/v2/review-bf13ff3148e828f9/review-state.json`:
+
+> `R3-001 | BLOCKER | apps/worker/src/ws/schemas.ts:38-44 | causal: unknown` —
+> optionalCorrelationId exige un regex UUID estricto, pero el candidato migra la
+> generación de correlationId a `generateUlidBranded()`; los ULID de 26 chars
+> Crockford base32 fallarán la validación.
+
+Cadena de evidencia que resuelve la causalidad:
+
+1. `git diff 030b0ea7 ef823631 -- apps/worker/src/ws/schemas.ts` → **+1 línea**
+   (`.trim()`); el regex UUID es **byte-idéntico a la base**. La restricción es
+   pre-existente, no la introdujo el candidato.
+2. `generateUlidBranded()` se usa sólo en el camino **saliente** del worker
+   (`events/notify-helpers.ts`, `events/chess-handlers.ts`,
+   `events/commands/created.ts`, `duels/self-heal-resolved.ts`,
+   `ws/commands/join-queue.ts`).
+3. El cliente web **no genera** correlationId (`useWebSocket.ts:68-98` sólo lo
+   propaga si el llamador lo pone).
+4. El único camino que devuelve un ULID del servidor al servidor es el eco de
+   `ack`, y `AckSchema` lo valida con `z.string().min(1).max(64)` → **pasa**. No
+   hay rotura viva.
+5. Trampa latente con modo de falla engañoso: un cliente que siga el "SHOULD
+   include correlationId" documentado en el propio archivo, usando el util del
+   repo, es rechazado en `handlers.ts:210` con `INVALID_MESSAGE`, incrementa
+   `rateLimitViolations` y termina **desconectado por `RATE_LIMITED`**
+   (causa mal atribuida).
+
+Causa raíz del hueco: el contrato **compartido**
+(`packages/shared/src/schemas/ws-messages.ts`) **prescribe ULID** para
+`correlationId` (`ulidField`, usado por el envelope y por los schemas de cancel
+/ choose, con la nota `@security: State-mutating messages MUST include it`),
+mientras el gate entrante del worker exigía forma **UUID**. Contradicción directa
+entre las dos capas del mismo repo, no una mera desprolijidad de formato.
+
+### Fix aplicado (decisión del director: opción A, fuente única)
+
+- `CorrelationId` exportado desde el contrato compartido: acepta UUID (con o sin
+  guiones) **o** ULID, reutilizando `isUlid` de `packages/shared/src/lib/ulid.ts`
+  — sin reimplementar el formato. La prescripción compartida sigue siendo ULID
+  (`ulidField`), así que el límite tolerante acepta un superconjunto.
+- El worker consume ese validador (`optionalCorrelationId =
+  CorrelationId.optional()`); el regex local quedó eliminado.
+- Sigue estricto: `''`, `>64` chars y strings basura siguen rechazados.
+- No se añadió `correlationId` a ningún schema compartido: el wire contract del
+  cliente no cambia.
+- Nota de comportamiento: los valores con espacios se **normalizan** (trim) en
+  lugar de rechazarse; la clave de dedup usa el valor ya recortado, de modo que
+  la forma con y sin padding deduplica idéntico.
+
+Verificación (ejecutada por el padre, no delegada): `schemas.test.ts` 55/55,
+contrato 29/29, shared `ws-messages` 35/35, suite worker completa 2483 passed
+(264 archivos), suite shared 558 passed (46 archivos), `tsc` worker limpio,
+`tsc` shared sólo con errores pre-existentes en `src/types/brands.test-d.ts`.
+El test que discrimina se probó contra el validador viejo: **3/3 ULIDs reales
+rechazados** por el regex anterior (el RED).
+
+> Nota de entorno: en esta rama `pnpm` falla al renombrar staging dirs sobre
+> `node_modules` (hardlinks + Defender en Windows) y daña el árbol.
+> `pnpm install --frozen-lockfile --config.package-import-method=copy` repara y
+> completa. La rama no trae `verifyDepsBeforeRun: false`, así que cada comando
+> `pnpm` dispara un verify-install.

@@ -9,6 +9,7 @@
  */
 
 import { z } from 'zod';
+import { isUlid } from '../lib/ulid.js';
 
 /**
  * BigInt decimal string — validates unsigned decimal integer (no hex, no
@@ -25,6 +26,36 @@ export const BigIntDecimal = z
  * See zod-4 SKILL.md §z.ulid().
  */
 const ulidField = z.string().ulid('must be a valid ULID v1').max(26);
+
+/**
+ * Tolerant correlationId validator for the inbound boundary — accepts a UUID
+ * (with or without hyphens) or a ULID.
+ *
+ * The shared schemas prescribe a ULID for `correlationId` (`ulidField` above);
+ * this validator exists because the worker's inbound gate historically demanded
+ * a UUID, so legacy clients keep working while anything built from the shared
+ * contract passes. Accepting a superset of the prescription is deliberate:
+ * tightening the two layers to the same shape is what broke them apart before.
+ *
+ * Shape check reuses `isUlid` (single source for the ULID format) plus the
+ * UUID pattern the worker used inline.
+ */
+export const CorrelationId = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .refine(
+    (val) => {
+      const uuidPattern =
+        /^[0-9a-fA-F]{8}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{12}$/;
+      return uuidPattern.test(val) || isUlid(val);
+    },
+    {
+      message:
+        'must be a valid UUID (with or without hyphens) or a ULID (26-char Crockford base32)',
+    },
+  );
 
 /**
  * Message version field — forward-compatible schema evolution.

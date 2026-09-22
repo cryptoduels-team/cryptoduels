@@ -3,7 +3,8 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { ClientMessageSchema } from './schemas.js';
+import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
+import { ClientMessageSchema, QueueJoinSchema } from './schemas.js';
 
 describe('ClientMessageSchema', () => {
   describe('auth:siwe', () => {
@@ -61,6 +62,47 @@ describe('ClientMessageSchema', () => {
       const msg = { type: 'queue:join', payload: { tier: 1, gameType: 5 } };
       const result = ClientMessageSchema.safeParse(msg);
       expect(result.success).toBe(false);
+    });
+  });
+
+  describe('correlationId — ULID from generateUlidBranded()', () => {
+    it('accepts a real ULID produced by generateUlidBranded()', () => {
+      const ulid = generateUlidBranded(1_700_000_000_000);
+      const msg = { type: 'queue:join', correlationId: ulid, payload: { tier: 1 } };
+      const result = QueueJoinSchema.safeParse(msg);
+      expect(result.success).toBe(true);
+    });
+
+    it('accepts ULID with surrounding whitespace (trims)', () => {
+      const ulid = generateUlidBranded(1_700_000_000_000);
+      const msg = { type: 'queue:join', correlationId: `  ${ulid}  `, payload: { tier: 1 } };
+      const result = QueueJoinSchema.safeParse(msg);
+      expect(result.success).toBe(true);
+    });
+
+    it('accepts valid UUID with hyphens', () => {
+      const msg = { type: 'queue:join', correlationId: '550e8400-e29b-41d4-a716-446655440000', payload: { tier: 1 } };
+      expect(QueueJoinSchema.safeParse(msg).success).toBe(true);
+    });
+
+    it('accepts valid UUID without hyphens (32 hex)', () => {
+      const msg = { type: 'queue:join', correlationId: '550e8400e29b41d4a716446655440000', payload: { tier: 1 } };
+      expect(QueueJoinSchema.safeParse(msg).success).toBe(true);
+    });
+
+    it('rejects empty string', () => {
+      const msg = { type: 'queue:join', correlationId: '', payload: { tier: 1 } };
+      expect(QueueJoinSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('rejects string exceeding 64 chars', () => {
+      const msg = { type: 'queue:join', correlationId: 'a'.repeat(65), payload: { tier: 1 } };
+      expect(QueueJoinSchema.safeParse(msg).success).toBe(false);
+    });
+
+    it('rejects arbitrary junk strings', () => {
+      const msg = { type: 'queue:join', correlationId: 'no-soy-un-id!!', payload: { tier: 1 } };
+      expect(QueueJoinSchema.safeParse(msg).success).toBe(false);
     });
   });
 

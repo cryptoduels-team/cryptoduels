@@ -21,7 +21,9 @@ import {
   PingSchema as SharedPingSchema,
   QueueJoinSchema as SharedQueueJoinSchema,
   QueueLeaveSchema as SharedQueueLeaveSchema,
+  CorrelationId,
 } from '@cryptoduels/shared/src/schemas/ws-messages.js';
+import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -329,6 +331,28 @@ describe('server → client — outbound notifications validate against shared s
 // ---------------------------------------------------------------------------
 // Negative validation — messages that must NOT parse
 // ---------------------------------------------------------------------------
+
+describe('correlationId accepts both UUID and ULID shapes', () => {
+  it('accepts UUID with hyphens', () => {
+    expect(CorrelationId.safeParse('550e8400-e29b-41d4-a716-446655440000').success).toBe(true);
+  });
+
+  it('accepts UUID without hyphens (32 hex chars)', () => {
+    expect(CorrelationId.safeParse('550e8400e29b41d4a716446655440000').success).toBe(true);
+  });
+
+  it('accepts ULID from generateUlidBranded()', () => {
+    const ulid = generateUlidBranded(1_700_000_000_000);
+    const result = CorrelationId.safeParse(ulid);
+    expect(result.success).toBe(true);
+  });
+
+  it('accepts ULID with surrounding whitespace (trims)', () => {
+    const ulid = generateUlidBranded(1_700_000_000_000);
+    const result = CorrelationId.safeParse(`  ${ulid}  `);
+    expect(result.success).toBe(true);
+  });
+});
 
 describe('inbound validation rejects invalid messages', () => {
   it('rejects auth:siwe with empty signature', () => {

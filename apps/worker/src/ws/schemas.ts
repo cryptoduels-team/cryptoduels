@@ -6,6 +6,7 @@
  */
 
 import { z } from 'zod';
+import { CorrelationId } from '@cryptoduels/shared/src/schemas/ws-messages.js';
 
 /**
  * Message version field — forward-compatible schema evolution.
@@ -35,16 +36,7 @@ const BigIntDecimal = z
  *
  * @see idempotency-patterns SKILL.md §WebSocket Message Dedup
  */
-const optionalCorrelationId = z
-  .string()
-  .regex(
-    /^[0-9a-fA-F]{8}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{12}$/,
-    'must be a valid UUID (with or without hyphens)',
-  )
-  .trim()
-  .min(1)
-  .max(64)
-  .optional();
+const optionalCorrelationId = CorrelationId.optional();
 
 export const AuthMessageSchema = z.object({
   v: versionField,
