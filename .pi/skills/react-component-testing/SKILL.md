@@ -1,6 +1,20 @@
 ---
 name: react-component-testing
-description: React component testing with Vitest 5.0.1 + React Testing Library for CryptoDuels Next.js 16.3 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest 5 test tags/mockThrow/aroundEach/test.extend/detect-async-leaks/Playwright traces/Playwright trace UI/coverage gates/v8 provider, jest-dom 7.0.1 matchers, toMatchAriaSnapshot fix, fakeTimers queueMicrotask fix, snapshot obsolete-key reporting, jsdom 30.1.0, motion v13, form deprecation, Server Actions FormData fix, RSC performance, mockThrow, vi.when, delayed mock, clearMocks, toMatchTextContent, visual regression, toContainAnyBy, toContainOneBy. Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats, toMatchScreenshot, Playwright trace, coverage gate, vi.when, delayed mock, clearMocks, toMatchAriaSnapshot, fakeTimers, snapshot obsolete, css false, property test, multiple test configs, toMatchTextContent, toContainAnyBy, toContainOneBy, jsdom 30, Vitest 5, FormEvent, SubmitEvent, FormData fix, RSC performance.
+description: >-
+  React component testing with Vitest 5.0.1 + RTL for CryptoDuels.
+  Covers rendering, user interactions, hook testing, TanStack Query mocking,
+  async state, accessibility, motion mocking. Vitest 5: test tags,
+  mockThrow, aroundEach, test.extend, detect-async-leaks, Playwright trace UI,
+  coverage gates, v8, clearMocks, toMatchTextContent, visual regression,
+  toContainAnyBy, toContainOneBy, vi.when, delayed mock. jest-dom 7.0.1,
+  jsdom 30.1.0, fakeTimers fix, snapshot obsolete-key reporting. React 19:
+  form deprecation, FormData fix, RSC perf. Triggers on test component,
+  render, screen, userEvent, @testing-library, hook test, QueryClientProvider,
+  fireEvent, waitFor, act, getByRole, findByText, renderHook, vi.mock motion,
+  DataTable, vitest tags, mockThrow, aroundEach, test.extend,
+  detect-async-leaks, --repeats, toMatchScreenshot, Playwright trace,
+  vi.when, toMatchTextContent, toContainAnyBy, toContainOneBy, jsdom 30,
+  FormEvent, SubmitEvent, RSC.
 scope: frontend
 auto_invoke:
   - "Use when relevant: React component testing with Vitest 5 + React Testing Library for CryptoDuels Next.js 16.3 App Router"
