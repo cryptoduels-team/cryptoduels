@@ -14,7 +14,7 @@ CryptoDuels se desarrolla con asistencia de agentes IA (Pi en produccion; Codex 
 | Preferencias del director | `AGENTS.local.md` | Gitignored |
 | Hooks (guardrails) | — | Los hooks-bridge de OpenCode se retiraron con su uninstall (2026-09-09); su cobertura vive en skills + settings |
 | Skills | `.pi/skills/*/SKILL.md` | Source unico. Cargado por Pi via `.pi/settings.json` |
-| MCPs | — | MCP retirados (incompatibles con Pi); los equivalentes viven como skills CLI (`better-icons-cli`, `code-review-graph-cli`) y CLIs de toolchain |
+| MCPs | — | MCP retirados (incompatibles con Pi); los equivalentes viven como skills CLI (`better-icons-cli`, `codegraph-cli`) y CLIs de toolchain |
 
 ### Agentes soportados
 

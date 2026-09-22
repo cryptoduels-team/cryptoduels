@@ -5,7 +5,7 @@ checklist verificable de la skill.
 
 
 MCP Tasks (ext-tasks) permite operaciones asíncronas con polling. CryptoDuels
-expone MCP servers (code-review-graph, engram) que podrían implementar Tasks.
+expone MCP servers (codegraph, engram) que podrían implementar Tasks.
 
 **G41: Polling sin autenticación es attack surface**
 - Tasks/get sin auth permite enumeración de task IDs y states
@@ -42,7 +42,7 @@ prompt injection indirecta si las skills son modificadas por un atacante.
   - Validar topic_key contra allow-list de keys conocidas
 - Fuente: [Memory is a Feature. It Is Also an Attack Surface](https://genai.owasp.org/2026/05/13/memory-is-a-feature-it-is-also-an-attack-surface/)
 
-**G46: Code-review-graph como RAG no intencionado**
-- Semantic search sobre codebase puede retornar código sensible (keys, internals)
+**G46: codegraph como RAG no intencionado**
+- Indexación local con búsqueda semántica sobre codebase puede retornar código sensible (keys, internals)
 - Mitigar: G25 (permission-aware), G8 (log every query), G30 (no ejecutar código del graph)
 - Fuente: [OWASP LLM08:2025 — Vector and Embedding Weaknesses](https://genai.owasp.org/llmrisk/llm082025-vector-and-embedding-weaknesses/)

@@ -2,7 +2,7 @@
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 # Constraint: CryptoDuels no implementa servidores MCP; los clientes MCP previos
-# (engram, code-review-graph, railway) se migraron a CLI/skills (2026-09-09).
+# (engram, codegraph, railway) se migraron a CLI/skills (2026-09-09).
 # Todas las reglas son N/A para la implementacion actual. Targets apuntan a .pi
 # (ubicacion de config del runtime actual) para detectar reintroducciones futuras.
 # Reglas CI-dependent: diferidas por decision de proyecto (no se crean GitHub Actions workflows).

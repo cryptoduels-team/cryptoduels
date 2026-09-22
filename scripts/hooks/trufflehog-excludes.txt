@@ -1,2 +1,2 @@
-(^|[\\/])(node_modules|\.next|\.turbo|\.code-review-graph|\.tgrep|coverage|dist|\.stryker-tmp|typechain-types|artifacts|cache|reports)([\\/]|$)
+(^|[\\/])(node_modules|\.next|\.turbo|\.codegraph|\.tgrep|coverage|dist|\.stryker-tmp|typechain-types|artifacts|cache|reports)([\\/]|$)
 (^|[\\/])\.git[\\/](objects|lfs)([\\/]|$)

@@ -22,7 +22,7 @@ metadata:
     - "**/mcp*"
     - "**/aderyn*"
     - "**/serena*"
-    - "**/code-review-graph*"
+    - "**/codegraph*"
   priority: 80
   updated: "2026-09-08"
   mcp_spec: "2026-07-28"
@@ -325,13 +325,13 @@ CryptoDuels usa 3 MCP servers en su toolchain de desarrollo:
 
 | Server | Propósito | Riesgo | Reglas aplicables |
 |--------|-----------|--------|-------------------|
-| `code-review-graph` | Graph analysis, impact review | Bajo (local, no network) | MCP-S1..6, MCP-H1..2 |
+| `codegraph` | Graph analysis, impact review | Bajo (local, no network) | MCP-S1..6, MCP-H1..2 |
 | `engram` | Persistent memory | Bajo (local SQLite) | MCP-S1..6, MCP-H1..2 |
 | `railway` | Cloud deployment | Alto (RPC credentials) | MCP-S1..6, MCP-A1..8, MCP-I1..3 |
 
 ### Reglas específicas por server:
 
-**code-review-graph** (local, file-system only):
+**codegraph** (local, file-system only):
 - MCP-S1: Stateless — cada request autónoma, sin session state
 - MCP-S3: `_meta` con protocolVersion y clientCapabilities
 - MCP-H1: No maneja state handles de usuarios → N/A
@@ -356,7 +356,7 @@ CryptoDuels usa 3 MCP servers en su toolchain de desarrollo:
 | # | Check | Server |
 |---|-------|--------|
 | 1 | Todos los MCP clients implementan stateless (sin initialize) | Todos |
-| 2 | `server/discover` implementado en todos los servers | code-review-graph, engram, railway |
+| 2 | `server/discover` implementado en todos los servers | codegraph, engram, railway |
 | 3 | `_meta` con protocolVersion en cada request | Todos |
 | 4 | `MCP-Protocol-Version` header en requests HTTP | railway |
 | 5 | OAuth tokens validados con audience claim | railway |

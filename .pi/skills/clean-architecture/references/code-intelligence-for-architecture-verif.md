@@ -2,42 +2,42 @@
 
 ## Code Intelligence for Architecture Verification
 
-SOLID principles and Screaming Architecture alone are not verifiable at build time without tooling. LLMs do not understand call graphs natively (Thoughtworks, "Code intelligence as agentic tooling", abr 2026 → [fuente](https://www.thoughtworks.com/radar/techniques/code-intelligence-as-agentic-tooling)); they need AST-based semantic tools. CryptoDuels uses **code-review-graph** for this — it builds a structural code knowledge graph with Tree-sitter, detects communities, cross-community edges, and coupling violations at graph level, not just regex.
+SOLID principles and Screaming Architecture alone are not verifiable at build time without tooling. LLMs do not understand call graphs natively (Thoughtworks, "Code intelligence as agentic tooling", abr 2026 → [fuente](https://www.thoughtworks.com/radar/techniques/code-intelligence-as-agentic-tooling)); they need AST-based semantic tools. CryptoDuels uses **codegraph** for this — it builds a structural code knowledge graph with Tree-sitter, cross-community edges, and coupling violations at graph level, not just regex.
 
 ### architecture-drift (RULE — enforce in PR review)
 
 Thoughtworks Radar Vol 34 ("Architecture drift reduction with LLMs", abr 2026 → [fuente](https://www.thoughtworks.com/radar/techniques/architecture-drift-reduction-with-llms)) describes combining static analysis (Spectral/ArchUnit) with LLM assistance. CryptoDuels' equivalent:
 
 | Comando | Qué verifica | Trigger |
-|-------------|---------------|---------|
-| `code-review-graph communities` | Detecta clusters de código relacionado; si un dominio se fragmenta en muchas comunidades pequeñas → Screaming Architecture se está rompiendo | pre-commit o PR |
-| `code-review-graph query callers_of <nombre-cualificado>` | Verifica que las dependencias solo apunten inward; si `duels/` tiene callers de `ws/` → violación del Dependency Rule | revisión de arquitectura |
-| `code-review-graph architecture --detail-level standard` | Expone las aristas cross-community y los warnings de acoplamiento entre comunidades | weekly review |
-| `code-review-graph communities --sort cohesion` | Ordena por cohesión; una comunidad con cohesión baja es candidata a dividirse o a ser chokepoint | refactor plan |
+|-------------|---------------|---------| 
+| `codegraph callers <nombre-cualificado>` | Verifica que las dependencias solo apunten inward; si `duels/` tiene callers de `ws/` → violación del Dependency Rule | revisión de arquitectura |
+| `codegraph impact <symbol>` | Impact radius de un símbolo (cuántas unidades afecta) | revisión de impacto |
+
+Nota: las capacidades `communities` (detección de clusters/cohesión) y `architecture` (aristas cross-community, warnings de acoplamiento) **ya no están disponibles** — codegraph no expone detección de comunidades ni detección de coupling violations. Para Screaming Architecture se usa `codegraph callers <dominio-símbolo>` para probar que un símbolo de dominio no tiene callers desde una capa externa (ej. `ws/`), y `codegraph impact <símbolo>` para el radio de impacto. La señal de cohesión de comunidad se degradó.
 
 ```bash
-# Quick architecture check pre-commit
-code-review-graph communities
-# Expected: domains map roughly 1:1 with worker domains (matchmaking, duels, operator, events, auth, ws, app)
+# Verificar que un dominio no recibe llamadas de capas externas
+codegraph callers matchmaking/JobMatcher
+# Zero callers desde ws/, operator/, events/ → Dependency Rule cumple
 ```
 
 ### LLM-Assisted Architecture Review
 
-When reviewing a PR that touches cross-domain code, run code-review-graph's impact analysis as a second opinion (complements Slither/Aderyn for contracts → [fuente](https://www.thoughtworks.com/radar/techniques/architecture-drift-reduction-with-llms)).
+When reviewing a PR that touches cross-domain code, run codegraph's impact analysis as a second opinion (complements Slither/Aderyn for contracts → [fuente](https://www.thoughtworks.com/radar/techniques/architecture-drift-reduction-with-llms)).
 
 ```bash
-# Detecta si un PR viola Screaming Architecture (crear folder técnico)
-code-review-graph detect-changes --brief
+# Verifica si un símbolo del diff tiene callers desde capas externas
+codegraph callers <nombre-cualificado>
 
-# Muestra si el diff crea dependencies que apuntran outward
-code-review-graph query callers_of <nombre-cualificado>
+# Impact radius de un símbolo
+codegraph impact <symbol>
 ```
 
-> **Instalación**: `code-review-graph` es un CLI **Python** (PyPI), no un paquete npm — `npx code-review-graph` no funciona. Instalar con `uv tool install code-review-graph` (o `pipx install code-review-graph`); el binario queda en PATH. Construir el grafo con `code-review-graph build`.
+> **Instalación**: `codegraph` es un paquete **npm** (`@colbymchenry/codegraph`, v1.6.0, MIT, https://github.com/colbymchenry/codegraph). Exponen la herramienta del arnés `codegraph` con operaciones `init` / `query` / `explore`; la CLI expone `init`, `index`, `sync`, `status`, `query`, `explore`, `context`, `node`, `files`, `callers`, `callees`, `impact`, `affected`, `unlock`, `upgrade`, `telemetry`, `install`, `uninstall`, `daemon`. Construir el grafo con `codegraph init`.
 >
-> **Dos capacidades que el CLI no expone**: `get_surprising_connections` (acoplamiento arquitectónico inesperado) y `get_bridge_nodes` (chokepoints por betweenness centrality) **siguen existiendo** como tools MCP del servidor (`code-review-graph serve`, v2.3.8), pero **no tienen subcomando en el CLI**. Este repo usa el CLI, así que la señal de acoplamiento sale de `architecture --detail-level standard` (aristas cross-community + warnings) y `communities --sort cohesion`. Si hiciera falta el cálculo exacto de betweenness, hay que ir a la superficie MCP.
+> **Capacidades no expuestas**: `communities` (detección de clusters), `architecture` (aristas cross-community y warnings de acoplamiento), `detect-changes`, `refactor dead_code`, `large-functions` **no existen** en codegraph. La detección de cohesión de comunidad se perdió como capacidad — no hay equivalente. Para Screaming Architecture: `codegraph callers <símbolo>` prueba que un símbolo de dominio no tiene callers desde capas externas; `codegraph impact <símbolo>` da el radio de impacto.
 >
-> **Frescura**: el grafo vive en `.code-review-graph/` (gitignored, derivado). `status` avisa si se construyó en otro branch o en otra raíz; tras mover el repo o cambiar de rama, reconstruir con `code-review-graph build`.
+> **Frescura**: el grafo vive en `.codegraph/` (gitignored, derivado). `codegraph status` avisa si el índice es stale; reconstruir con `codegraph init` tras mover el repo o cambiar de rama.
 
 > **Nota**: Los LLMs no reemplazan herramientas AST — las complementan. Un LLM puede ejecutar las herramientas y reportar violaciones, pero las herramientas proporcionan los datos estructurales reales (llamadas reales, tipos, herencia). Combinar ambos es la práctica recomendada por Thoughtworks Radar.
 

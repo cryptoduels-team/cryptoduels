@@ -112,7 +112,6 @@ specs/reports/
 # GGA cache
 .gga
 
-temp-ponytail-clone/
 
 # Local tracking documents (not for version control)
 pendiente-*.md
@@ -121,8 +120,8 @@ pendiente-*.md
 
 # Local AI runtime state
 .atl/
-# Added by code-review-graph
-.code-review-graph/
+# Added by codegraph
+.codegraph/
 
 # skill-sync backup
 .pi/skills/skill-sync/assets/.agents-backup.md

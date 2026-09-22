@@ -16,7 +16,7 @@ auto_invoke:
 # RAG Security — Secure Retrieval-Augmented Generation for CryptoDuels
 
 ## Trigger
-RAG, vector store, embedding, retrieval, semantic search, engram, code-review-graph, MCP, prompt injection, data poisoning, vector injection, LLM security, GenAI, OWASP GenAI, context poisoning, memory poisoning, sandbox, tool-use, tool execution, agent security, agentic AI, MCP-RAG, MCP security, token passthrough, SSRF, state handle, confused deputy, OAuth URL, stdio transport, mix-up attack, localhost redirect, scope minimization, CIMD, authorization URL, XSS, RCE, privilege escalation, proxy scenario
+RAG, vector store, embedding, retrieval, semantic search, engram, codegraph, MCP, prompt injection, data poisoning, vector injection, LLM security, GenAI, OWASP GenAI, context poisoning, memory poisoning, sandbox, tool-use, tool execution, agent security, agentic AI, MCP-RAG, MCP security, token passthrough, SSRF, state handle, confused deputy, OAuth URL, stdio transport, mix-up attack, localhost redirect, scope minimization, CIMD, authorization URL, XSS, RCE, privilege escalation, proxy scenario
 
 ## Description
 Security audit and hardening guide for Retrieval-Augmented Generation (RAG) pipelines, vector stores, and MCP-integrated AI tool use in CryptoDuels. Covers OWASP GenAI LLM Top 10:2026, MCP transport security, vector injection, prompt injection, data poisoning, and agent-level defense-in-depth.
@@ -249,8 +249,8 @@ Fuentes:
 
 CryptoDuels usa 2 MCP servers que integran RAG/contexto:
 
-### code-review-graph
-- **Función**: Code knowledge graph con semantic search sobre codebase
+### codegraph
+- **Función**: Local CLI + harness tool (npm @colbymchenry/codegraph) que construye un grafo indexado con búsqueda semántica sobre el codebase. La indexación deriva un SQLite local en `.codegraph/`.
 - **Riesgo**: Semantic search puede retornar código sensible (keys, internals)
 - **Mitigación**:
   - G25: Filtrar por permission-aware (solo chunks del repo del requester)

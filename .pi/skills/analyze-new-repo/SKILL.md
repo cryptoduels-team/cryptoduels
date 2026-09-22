@@ -119,7 +119,7 @@ Find:
 
 If commands disagree across files, call that out explicitly.
 
-**Code intelligence tools**: If the repo has a code knowledge graph, semantic search index, AST-based analysis, or call graph infrastructure (e.g., code-review-graph, similar tools), use it as a primary source — these capture structural relationships that file-by-file reading cannot. They reveal impact radius, community structure, bridge nodes, and execution flows that are invisible to surface inspection. See Thoughtworks Radar Vol 34 on "Code intelligence as agentic tooling."
+**Code intelligence tools**: If the repo has a code knowledge graph, semantic search index, AST-based analysis, or call graph infrastructure (e.g., codegraph, similar tools), use it as a primary source — these capture structural relationships that file-by-file reading cannot. They reveal impact radius, community structure, bridge nodes, and execution flows that are invisible to surface inspection. See Thoughtworks Radar Vol 34 on "Code intelligence as agentic tooling."
 
 ### 5. Read the Critical Path
 
