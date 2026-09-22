@@ -114,3 +114,19 @@ patchedDependencies:
   "@graphprotocol/graph-cli@0.98.1": "patches/@graphprotocol__graph-cli@0.98.1.patch"
 minimumReleaseAgeExclude:
   - adm-zip@0.6.1
+
+# pnpm >=10.6 runs an implicit install before scripts when node_modules does not
+# match the lockfile. In Railway's builder that re-link crosses mount boundaries
+# and dies with EXDEV during the _pacquet-stage_ rename; railpack already
+# installs deps explicitly before the build command. Locally this setting was
+# the source of the Windows EPERM rename races on pnpm install.
+#
+# Reproduced on 2026-09-22 with pnpm 12.1.0: `pnpm --filter <pkg> exec <bin>`
+# triggered the implicit install, the staging-directory rename failed with
+# `Acceso denegado` (os error 5) and 250 packages were removed without being
+# restored. Upstream fixed the underlying Windows races in 12.2.0 (retry while
+# replacing hoisted packages), 12.4.1 (filesystems refusing a hard link or
+# clone, under nodeLinker: hoisted) and 12.5.0 (concurrent installs writing the
+# workspace state file), so this setting removes the trigger while the root
+# cause needs a pnpm >= 12.4.1 toolchain.
+verifyDepsBeforeRun: false
