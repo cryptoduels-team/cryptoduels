@@ -287,6 +287,117 @@ describe('PongBot — slot 1 prediction', () => {
   });
 });
 
+// ── Round 4 Task 7: Continuous target emission ──────────────────────────────
+
+describe('PongBot — continuous target emission (Round 4, Task 7)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(logger.info).mockClear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('emits at ~30 Hz after delay: same target, incrementing sequence', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame();
+
+    // t=0 — sign change (0→1), creates pending, no emission (before delay)
+    bot.computeInput(game, 0n);
+
+    // t=200ms (>140 ms normal delay) — first emission
+    const r1 = bot.computeInput(game, BigInt(200 * 1_000_000));
+    expect(r1).not.toBeNull();
+    const targetY = r1!.paddleY;
+
+    // t=240ms (~40 ms later, >33.33 ms throttle) — second emission, same target
+    const r2 = bot.computeInput(game, BigInt(240 * 1_000_000));
+    expect(r2).not.toBeNull();
+    expect(r2!.paddleY).toBe(targetY);
+    expect(r2!.sequenceNumber).toBe(r1!.sequenceNumber + 1);
+
+    // t=280ms — third emission
+    const r3 = bot.computeInput(game, BigInt(280 * 1_000_000));
+    expect(r3).not.toBeNull();
+    expect(r3!.paddleY).toBe(targetY);
+    expect(r3!.sequenceNumber).toBe(r2!.sequenceNumber + 1);
+
+    // Between emits (220 ms < 200+33.33) — null (throttle active)
+    const rBetween = bot.computeInput(game, BigInt(220 * 1_000_000));
+    expect(rBetween).toBeNull();
+  });
+
+  it('stops emitting when ball direction flips (toward → away)', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame();
+
+    bot.computeInput(game, 0n); // enqueue
+
+    const r1 = bot.computeInput(game, BigInt(200 * 1_000_000));
+    expect(r1).not.toBeNull();
+
+    // Flip direction: ball now moves left (away from p2 slot)
+    game.ball.vx = -300;
+
+    // Should clear pending via sign-change branch, return null
+    const r2 = bot.computeInput(game, BigInt(250 * 1_000_000));
+    expect(r2).toBeNull();
+  });
+
+  it('logs INFO pong:bot_approach on first emission of each approach', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame();
+
+    bot.computeInput(game, 0n);
+
+    // First approach — should log
+    bot.computeInput(game, BigInt(200 * 1_000_000));
+
+    let calls = vi.mocked(logger.info).mock.calls;
+    expect(calls).toHaveLength(1);
+    expect(calls[0][0]).toBe('pong:bot_approach');
+    const args1 = calls[0][1] as Record<string, unknown>;
+    expect(args1.duelId).toBe(DUEL_ID);
+    expect(args1.slot).toBe(2);
+    expect(args1).toHaveProperty('targetY');
+    expect(args1).toHaveProperty('currentY');
+    expect(args1).toHaveProperty('delta');
+
+    // Second approach (same bot, different duelId)
+    const bot2 = new PongBot({ difficulty: 'normal' });
+    const game2 = makeGame({ duelId: 9999n, seed: SEED + 1 });
+    bot2.computeInput(game2, 0n);
+    bot2.computeInput(game2, BigInt(200 * 1_000_000));
+
+    calls = vi.mocked(logger.info).mock.calls;
+    expect(calls).toHaveLength(2); // one per approach
+    expect(calls[1][0]).toBe('pong:bot_approach');
+  });
+
+  it('continues incrementing sequence across approaches', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame();
+
+    // First approach: emit
+    bot.computeInput(game, 0n);
+    const r1 = bot.computeInput(game, BigInt(200 * 1_000_000));
+    expect(r1).not.toBeNull();
+    const seq1 = r1!.sequenceNumber;
+
+    // Flip direction away → clears pending
+    game.ball.vx = -300;
+    bot.computeInput(game, BigInt(250 * 1_000_000));
+
+    // Flip direction back toward bot → new approach
+    game.ball.vx = 300;
+    bot.computeInput(game, 0n); // re-queue with new sequenceNumber
+    const r2 = bot.computeInput(game, BigInt(200 * 1_000_000));
+    expect(r2).not.toBeNull();
+    expect(r2!.sequenceNumber).toBe(seq1 + 1);
+  });
+});
+
 // ── gaussianNoise golden test (Cat-C.1) ───────────────────────────────────────
 
 describe('gaussianNoise — golden value (Node 22 LTS regression guard)', () => {

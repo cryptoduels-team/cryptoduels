@@ -94,3 +94,27 @@ Fix: delete the speed-clamp block and both 4004 close paths; keep
 duplicate/gap detection as logging; physics interpolation is the sole
 speed authority. Add `pong:bot_input` diagnostic log in feedBotInput
 (slot, seq, delta) to prove bot movement in production logs.
+
+---
+
+## Round 4 (2026-09-22, duel 220 — bot still static, 5-4)
+
+**Diagnosis**: the bot emits ONE input per ball approach; `applyQueuedInput`
+only interpolates while the queue is non-empty, so the paddle advances one
+tick (≤10 units at 600 u/s) and then freezes when the queue empties. A human
+client streams absolute targets at 30Hz → continuous interpolation → visible
+pursuit. The bot looked static (10 units ≈ 2% of field height).
+PGM.7 only asserted `p2Y !== startY` — a 10-unit move passes, so the weak test
+hid the defect.
+
+**Task 7**: PongBot emits its committed target repeatedly at ~30Hz while the
+ball approaches (reaction delay elapsed, direction unchanged), incrementing
+sequenceNumber per emission and keeping the SAME targetY (predict once per
+approach — no extra PRNG draws, difficulty calibration unchanged). Clear on
+direction flip. Add an INFO `pong:bot_approach` log (first emission of each
+approach: duelId, slot, targetY, currentY, delta) for production evidence;
+per-emission stays debug.
+
+**Task 8**: strengthen the regression test to assert CONVERGENCE — after N
+steps toward the target, `|paddleY - committedTargetY|` shrinks to ≤ a small
+tolerance (not merely "changed").

@@ -28,6 +28,7 @@ interface BotGameState {
   pending: PendingReaction | null;
   lastBallVxSign: number;
   lastSeqNumber: number;
+  lastEmitNs: bigint; // Throttle emissions to ~30Hz (design §5.5)
 }
 
 interface DifficultyParams {
@@ -96,16 +97,36 @@ export class PongBot {
           targetY: predictedY,
           sequenceNumber: botState.lastSeqNumber + 1,
         };
+        botState.lastEmitNs = 0n; // Reset for the new approach
       } else {
         botState.pending = null;
       }
     }
 
     if (botState.pending && currentTimeNs >= botState.pending.readyAtNs) {
-      const { targetY, sequenceNumber } = botState.pending;
-      botState.pending = null;
-      botState.lastSeqNumber = sequenceNumber;
-      return { playerSlot: slot, sequenceNumber, paddleY: targetY, receivedAtNs: currentTimeNs };
+      const emitIntervalNs = 33_333_333n; // ~30 Hz (1/30 s in nanoseconds)
+      if (currentTimeNs - botState.lastEmitNs >= emitIntervalNs) {
+        botState.lastEmitNs = currentTimeNs;
+        const { targetY } = botState.pending;
+        const sequenceNumber = ++botState.lastSeqNumber;
+        // First emission of this approach — log for production evidence (design §5.5)
+        if (sequenceNumber === botState.pending.sequenceNumber) {
+          const currentY = slot === 1 ? game.p1Y : game.p2Y;
+          logger.info('pong:bot_approach', {
+            duelId: game.duelId,
+            slot,
+            targetY,
+            currentY,
+            delta: targetY - currentY,
+          });
+        }
+        return {
+          playerSlot: slot,
+          sequenceNumber,
+          paddleY: targetY,
+          receivedAtNs: currentTimeNs,
+        };
+      }
     }
 
     return null;
@@ -132,7 +153,7 @@ export class PongBot {
       // uncorrelated from the physics PRNG that PongGameManager owns in
       // `rngByDuel` (both are seeded by `game.seed`).
       const prng = mulberry32(game.seed + slot * 0x9e3779b1);
-      s = { prng, pending: null, lastBallVxSign: 0, lastSeqNumber: 0 };
+      s = { prng, pending: null, lastBallVxSign: 0, lastSeqNumber: 0, lastEmitNs: 0n };
       this.perGame.set(game.duelId, s);
     }
     return s;
