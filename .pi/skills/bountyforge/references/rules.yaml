@@ -30,3 +30,24 @@ rules:
     expect: "CVSS|cvss"
     description: "cvss-guide.md must exist and cover CVSS 3.1 scoring methodology"
     severity: warn
+
+  - id: bountyforge/llm-ai-security-asi-table
+    type: config
+    target: ".pi/skills/bountyforge/references/llm-ai-security.md"
+    expect: "ASI01|ASI10|Prompt injection|Tool misuse"
+    description: "llm-ai-security.md must document OWASP ASI01-ASI10 vulnerability classes"
+    severity: error
+
+  - id: bountyforge/llm-ai-security-acs
+    type: config
+    target: ".pi/skills/bountyforge/references/llm-ai-security.md"
+    expect: "Agent Control Standard|ACS|agent.*control"
+    description: "llm-ai-security.md must include OWASP ACS (Agent Control Standard) reference"
+    severity: warn
+
+  - id: bountyforge/h100-chains-ai
+    type: config
+    target: ".pi/skills/bountyforge/references/h100-chains.md"
+    expect: "AI|Agent|Prompt injection|Tool misuse"
+    description: "h100-chains.md must include AI/Agent attack chains"
+    severity: warn

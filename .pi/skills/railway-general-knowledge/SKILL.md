@@ -30,15 +30,15 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-09-08. CLI latest stable v5.49.5. Railpack 0.39.0 (latest, 2026-09-03).
+> Verificado: 2026-09-22. CLI latest stable v5.59.0. Railpack 0.39.0 (latest, 2026-09-03).
 >
 > **Railpack 0.39.0** (latest, 2026-09-03) — Fix crash TanStack Start Nitro + dependency section warning. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.39.0]
 > **Railpack 0.38.0 (BREAKING)** — pnpm se instala via Mise en vez de Corepack. `devEngines` en package.json tiene precedencia sobre `engines`, `.nvmrc` y lockfiles para resolucion de Node.js y pnpm. [fuente: https://github.com/railwayapp/railpack/releases/tag/v0.38.0]
 > **Railpack 0.37.1** — Debian 13 (trixie), GCC 14, `RAILPACK_DISABLE_CACHES` via `--env`. [PR #696](https://github.com/railwayapp/railpack/pull/696) [PR #698](https://github.com/railwayapp/railpack/pull/698) [PR #705](https://github.com/railwayapp/railpack/pull/705)
 > **Vercel v58.0.0** (latest, 2026-07-27) — breaking: `VERCEL_TOML_CONFIG_ENABLED` feature flag removido, `vercel.toml` always enabled. See Vercel Delta section.
 >
-> **Delta septiembre 2026 (Railpack 0.38–0.39, CLI 5.49.5)** — see Railpack + CLI sections below.
-> **Delta septiembre 2026 (Platform)** — Postgres CLI, MySQL HA, Feature Flags. See Platform Updates §9a.
+> **Delta septiembre 2026 (Railpack 0.38–0.39, CLI 5.49→5.59)** — see Railpack + CLI sections below.
+> **Delta septiembre 2026 (Platform)** — Postgres CLI + major version upgrades, Sandboxes GA, MySQL HA, Feature Flags. See Platform Updates §9a.
 > **Delta agosto 2026 (Railpack 0.37.x)** — see Railpack section below.
 > **Delta agosto 2026 (Platform)** — see Platform Updates section below.
 > **Delta julho 2026 (Vercel v58.0.0)** — see Vercel section below.
@@ -457,7 +457,13 @@ railway domain add example.com    # Add custom domain (then set CNAME)
 | AI Agent flags | `--service <NAME>` | Scope conversation to a service |
 | AI Agent flags | `--environment <ENV>` | Use specific environment |
 | AI Agent flags | `--json` | Output response as JSON (for scripting) |
-| Setup | `railway setup agent` | Install Railway agent skills for AI tools (Claude Code, Cursor, OpenCode, etc.) and configure MCP |
+| Setup | `railway setup agent` | Install Railway agent skills for AI tools (Claude Code, Cursor, OpenCode, OpenAI Codex, Factory Droid, GitHub Copilot) and configure MCP |
+
+### Chat Agent Sandbox (May 22 2026)
+
+- Railway Agent runs in an isolated sandbox — no access to your codebase, variables, or production services unless explicitly granted
+- Sandboxed agent can still deploy, read logs, and run commands — but cannot access secrets or production resources without approval
+- **Reference**: https://railway.com/changelog/2026-05-22-chat-agent-sandbox
 
 ### Remote MCP server (abr 2026)
 

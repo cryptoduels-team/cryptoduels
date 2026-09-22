@@ -9,6 +9,8 @@
 | Rolling Release sin Skew Protection | Activar Skew Protection siempre — un usuario puede cargar HTML v1 y golpear API v2 |
 | Skew Protection sin considerar retention policy | Retention policy limita max age de skew — configurar ambos coherentes |
 | TVL cap = 0 tras deploy de contrato | Incrementar TVL cap progresivamente; mantenerlo activo durante Ring 1 |
+| Sourcify API v1 post-Sourcify 4.0 | Migrar a API v2; `hardhat-verify` ya usa v2 internamente |
+| rocketh `--reset` en modo fork | Eliminar el flag en fork; matar y reiniciar el nodo para reiniciar estado |
 | Blue-green flip sin smoke test | Verificar healthcheck Y withdraw alcanzable antes de flip |
 | Multi-sig con 1 sola firma en mainnet | Minimo 2/3 firmas para upgrade UUPS |
 | Feature flags que nunca se limpian | Ticket de limpieza creado al mismo tiempo que el flag |
@@ -100,4 +102,4 @@ railway deploy --service worker --path apps/worker
 | Multi-sig Gnosis Safe para upgrades | `gnosis-safe-multisig` |
 | Rollback plan UI/UX | `redesign-skill` |
 
-> Verificado: 2026-09-08 — Fuentes: vercel.com/docs/rolling-releases (2026-06-30), vercel.com/docs/cli/rolling-release (2026-06-30), vercel.com/docs/instant-rollback (2026-07-07), vercel.com/docs/security/deployment-protection, vercel.com/changelog (2026-08-07), docs.railway.com/deployments, docs.railway.com/develop/healthchecks, railway.com/changelog/2026-07-10-feature-flags, docs.openzeppelin.com/contracts/5.x/api/proxy (v5.6.1), docs.skymavis.com/ronin/smart-contracts/reference/guidelines, github.com/NomicFoundation/hardhat/pull/8487 (hardhat 3.13.0), github.com/wighawag/rocketh (hardhat-deploy 2.0.23, rocketh-export)
+> Verificado: 2026-09-22 — Fuentes: vercel.com/docs/rolling-releases (2026-06-30), vercel.com/docs/cli/rolling-release (2026-06-30), vercel.com/docs/instant-rollback (2026-07-07), vercel.com/docs/security/deployment-protection, vercel.com/changelog (2026-08-07), vercel.com/changelog/elastic-build-machines-2026-09-03, docs.railway.com/deployments, docs.railway.com/develop/healthchecks, railway.com/changelog/2026-07-10-feature-flags, docs.openzeppelin.com/contracts/5.x/api/proxy (v5.6.1), docs.skymavis.com/ronin/smart-contracts/reference/guidelines, github.com/NomicFoundation/hardhat/pull/8487 (hardhat 3.13.0), github.com/argotorg/sourcify/pull/2877 (Sourcify 4.0.0), github.com/wighawag/rocketh (hardhat-deploy 2.0.23, rocketh 0.21.0, rocketh-export)

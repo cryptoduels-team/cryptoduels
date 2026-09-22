@@ -1,11 +1,15 @@
 /**
  * FoundState tests — "Opponent found" + countdown + VRF spinner. Pure
- * presentational; covers gameName branch + countdown re-render.
+ * presentational; covers gameName branch + countdown re-render + skill/VRF row.
  */
 
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { FoundState, PulseRings } from '@/matchmaking/ui/FoundState';
+
+// Game type 0 = COIN_FLIP (VRF), 4 = PONG (skill), 3 = CHESS (skill)
+const VRF_GAME_ID = 0;
+const SKILL_GAME_ID = 4;
 
 describe('FoundState — render contract', () => {
   it('FS.1 — renders "¡Oponente encontrado!" heading', () => {
@@ -40,9 +44,20 @@ describe('FoundState — render contract', () => {
     ).toBeInTheDocument();
   });
 
-  it('FS.5 — VRF row renders the on-chain status text', () => {
+  it('FS.5 — VRF game (gameId=0): renders the on-chain VRF status text', () => {
+    render(<FoundState countdown={3} gameId={VRF_GAME_ID} />);
+    expect(screen.getByText('VRF generando resultado on-chain…')).toBeInTheDocument();
+  });
+
+  it('FS.6 — no gameId (undefined): defaults to VRF copy for backwards compat', () => {
     render(<FoundState countdown={3} />);
     expect(screen.getByText('VRF generando resultado on-chain…')).toBeInTheDocument();
+  });
+
+  it('FS.7 — skill game (gameId=4/Pong): renders neutral status text, no VRF', () => {
+    render(<FoundState countdown={3} gameId={SKILL_GAME_ID} />);
+    expect(screen.getByText('Preparando duelo…')).toBeInTheDocument();
+    expect(screen.queryByText('VRF generando resultado on-chain…')).not.toBeInTheDocument();
   });
 });
 

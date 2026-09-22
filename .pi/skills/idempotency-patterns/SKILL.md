@@ -19,9 +19,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-26. Stack: Solidity 0.8.28 (Hardhat 3), Node.js worker (viem 2.55.x + ioredis 6.0.0 / Redis 8.x), frontend (viem 2.55.x), Ronin VRF nativo. Adaptado a CryptoDuels.
+> Verificado: 2026-09-22. Stack: Solidity 0.8.28 (Hardhat 3), Node.js worker (viem 2.56.x + ioredis 6.0.0 / Redis 8.x), frontend (viem 2.56.x), Ronin VRF nativo. Adaptado a CryptoDuels.
 >
-> **Refresh 2026-08-26**: ioredis actualizado a 6.0.0 (RESP3 default, ver nota abajo). Se agrega Redis 8.x stream idempotency. (Fuente: https://github.com/redis/ioredis/releases/tag/v6.0.0, https://redis.io/docs/latest/develop/whats-new/8-6)
+> **Refresh 2026-09-22**: viem actualizado de 2.55.x a 2.56.x (additive changes: chains, QuickNode retry -32007 en 2.56.6 — https://github.com/wevm/viem/pull/5083, sin impacto en patrones de idempotencia). ioredis 6.0.0 estable.
 
 # Idempotency Patterns
 
@@ -251,7 +251,7 @@ async function handleVRFCallback(requestId: string, randomSeed: bigint) {
 
 El operator envia transacciones on-chain — para evitar nonce collisions y duplicados, dos opciones:
 
-- **Opcion A (recomendada)**: viem 2.x `nonceManager` nativo (>= 2.16). Account-level, automatico, in-memory.
+- **Opcion A (recomendada)**: viem 2.56.x `nonceManager` nativo (>= 2.16). Account-level, automatico, in-memory.
 - **Opcion B**: Mutex manual con `async-mutex` cuando necesitas control total (reset on failure, instrumentacion custom).
 
 Tradeoff clave: viem nativo es in-memory; si necesitas persistencia entre restarts del worker (multi-instance), combinar con Redis INCR — ver skill `operator-wallet-management`.

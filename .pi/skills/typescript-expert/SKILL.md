@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-26. CryptoDuels usa `typescript: "~6.0"` → mantener al **`~6.0.3`** (latest patch, abr 2026). TS 6.0 stable **Mar 23, 2026**. TS 7.0 stable **08 jul 2026**, latest **7.0.2** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). **NO migrar a TS 7.0 hasta Q4 2026** — `@wagmi/cli` y `typescript-eslint` aún no soportan. Ver abajo migracion checklist.
+> Verificado: 2026-09-22. CryptoDuels usa `typescript: "~6.0"` → mantener al **`~6.0.3`** (latest patch, abr 2026). TS 6.0 stable **Mar 23, 2026**. TS 7.0 stable **08 jul 2026**, latest **7.0.2** (fuente: https://devblogs.microsoft.com/typescript/announcing-typescript-7-0/). **NO migrar a TS 7.0 hasta Q4 2026** — `@wagmi/cli` y `typescript-eslint` aún no soportan. Ver abajo migracion checklist.
 
 ## Context Economy
 

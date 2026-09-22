@@ -173,9 +173,14 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     }
 
     // Show toast for server errors so the user knows what went wrong.
-    // CHESS_GAME_NOT_FOUND is expected during timeout (server already ended
-    // the game before the client's last move arrived) — not a user error.
-    if (msg.type === 'error' && msg.payload.code !== 'CHESS_GAME_NOT_FOUND') {
+    // CHESS_GAME_NOT_FOUND / PONG_GAME_NOT_FOUND are expected races (server
+    // already ended the game before the client's last input arrived) — not a
+    // user error.
+    if (
+      msg.type === 'error' &&
+      msg.payload.code !== 'CHESS_GAME_NOT_FOUND' &&
+      msg.payload.code !== 'PONG_GAME_NOT_FOUND'
+    ) {
       const description = ERROR_DESCRIPTIONS[msg.payload.code] ?? msg.payload.code;
       toast.error('Error', description);
     }

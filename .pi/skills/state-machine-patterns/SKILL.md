@@ -15,7 +15,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-26 (XState v5.32.6 stable — v6.0.0-alpha.49 existe pero NO migrar. TypeScript 6.0 con `types: []` default — CryptoDuels usa explicito, no afecta). State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts).
+> Verificado: 2026-09-22 (XState v5.33.2 stable — v6.0.0-alpha.58 existe pero NO migrar. TypeScript 6.0 con `types: []` default — CryptoDuels usa explicito, no afecta). State machines implementadas en `packages/shared/src/types/` (duel-state-machine.ts, vrf-request-machine.ts, operator-transaction-machine.ts, player-session-machine.ts).
 
 # State Machine Patterns
 
@@ -301,8 +301,8 @@ const vrfMachine = setup({
     duelIsActive: ({ context }) => context.duelId > 0n,
   },
   actions: {
-    logFulfilled: ({ context }) => {
-      /* structured JSON log */
+    logFulfilled: ({ context, event, transitionMeta }) => {
+      /* structured JSON log — transitionMeta: { from: 'pendingCallback', to: 'fulfilled' } */
     },
   },
 }).createMachine({
@@ -345,8 +345,12 @@ actor.start()
 
 **TypeScript 6.0**: compatible con XState v5. CryptoDuels usa `"types": ["node"]` explicito y `"rootDir": "./src"` en tsconfigs, así que los defaults breaking (`types: []`, `rootDir: .`) no afectan. `[fuente](https://devblogs.microsoft.com/typescript/announcing-typescript-6-0/)`
 
-> **XState 6 alpha** (v6.0.0-alpha.49): Avanzado pero NO migrar aún. Alpha key features:
-> - **`xstate/fsm`** (`createFSM`, `createFSMActor`): FSM plana sin runtime actor completo. Relevant para wallet UI lineal o máquinas simples — alternativa ligera a `useReducer` con boilerplate mínimo. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-alpha.49)`
+**`setup()` — `meta` + `transitionMeta` (v5.33.0)**: `setup({ types: { meta, transitionMeta } })` permite tipar metadata de estado (`meta`) y de transición (`transitionMeta`) por separado. Cuando `transitionMeta` se omite, `meta` aplica a ambos. Ideal para logging granular por transición en duel lifecycle. `[fuente](https://github.com/statelyai/xstate/pull/5712)`
+
+**Widen types para evitar unsafe-argument warnings (v5.33.1)**: `AnyStateNode`, `AnyStateNodeDefinition`, `AnyTransitionDefinition` se widen para evitar warnings de argumentos inseguros. No afecta funcionalidad, solo typing. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate@5.33.1)`
+
+> **XState 6 alpha** (v6.0.0-alpha.58): Avanzado pero NO migrar aún. Alpha key features:
+> - **`xstate/fsm`** (`createFSM`, `createFSMActor`): FSM plana sin runtime actor completo. Relevant para wallet UI lineal o máquinas simples — alternativa ligera a `useReducer` con boilerplate mínimo. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-alpha.58)`
 > - **`machineVersions()`**: API para migrar snapshots entre versiones de máquina. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-alpha.40)`
 > - **`runLogic`**: Runtime operation para durable execution — cambia como hosts journal async actors. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-alpha.43)`
 > - **Guards context-typed via Zod** (`schemas`): Guards y delays ahora typed desde schemas Zod. `[fuente](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-alpha.47)`

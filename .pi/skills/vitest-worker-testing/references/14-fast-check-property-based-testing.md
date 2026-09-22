@@ -157,30 +157,32 @@ El goal es **cero `console.log` y cero valores arbitrarios de Tailwind en tests*
 
 **See `references/redis-testing.md` for Redis-specific examples.**
 
-## 16. Vitest 5 — Stable (migración completada)
+## 16. Vitest 5 — Migración completada
 
-Vitest 5.0.1 es la version actual del worker — migración completada 2026-09-22. pnpm-lock.yaml y package.json apuntan a `vitest@^5.0.1` y `@vitest/coverage-v8@^5.0.1`.
+Migración completada en commit db098455. El worker ya está en Vitest 5.0.1 ([5.0.0](https://github.com/vitest-dev/vitest/releases/tag/v5.0.0), [5.0.1](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1)). pnpm-lock.yaml y package.json apuntan a `vitest@^5.0.1` y `@vitest/coverage-v8@^5.0.1`.
 
-### Features de Vitest 5.0+ en el worker
+### Breaking changes aplicados (todos resueltos en migration commit)
 
-| Feature | Detalle | Estado |
-|---|---|---|
-| `clearMocks: true` default (PR [#10613](https://github.com/vitest-dev/vitest/pull/10613)) | Se activa en `vitest.config.ts` | ✅ Aplicado |
-| Async assertions deben esperarse (PR [#10868](https://github.com/vitest-dev/vitest/pull/10868)) | `await expect(promise).resolves.toBe(...)` | ✅ Aplicado |
-| `[reporters]` output → `.vitest/` dir (PR [#10621](https://github.com/vitest-dev/vitest/pull/10621)) | Output a `.vitest/` | ✅ Aplicado |
-| `detectAsyncLeaks` con `setImmediate` (PR [#10608](https://github.com/vitest-dev/vitest/pull/10608)) | Leak detection mejorado | ✅ Aplicado |
-| `parseSpecifications` out of experimental | Specs de test parseados estáticamente | ✅ Aplicado |
-| `clearCache` out of experimental | Cache de test management | ✅ Aplicado |
-| @sinonjs/fake-timers con Temporal mocking | Soporte para Temporal API en fake timers | ✅ Aplicado |
-| Playwright-trace UI | Link a trace viewer en el UI | ✅ Aplicado |
-| `vi.when()` | Mock resolution condicional diferida | ✅ Aplicado |
-| `--allow-threads` CLI flag | Web Workers en tests | 5.0.1 feature |
-| htmlescape() removed | Breaking removal | ✅ Breaking aplicado |
-| Strict importers | `vi.mock()`/`vi.spyOn()`/`vi.doMock()` strict | ✅ Breaking aplicado |
+| Cambio | Resolución aplicada |
+|---|---|
+| `clearMocks: true` default (PR [#10613](https://github.com/vitest-dev/vitest/pull/10613)) | Comportamiento por defecto ahora más seguro — verificar que tests no dependan de mocks persistentes entre tests. Se activa en `vitest.config.ts`. |
+| Async assertions deben esperarse (PR [#10868](https://github.com/vitest-dev/vitest/pull/10868)) | Revisar `expect().resolves` / `expect().rejects` — deben ir en chain awaitable. `await expect(promise).resolves.toBe(...)` |
+| `[reporters]` output → `.vitest/` dir (PR [#10621](https://github.com/vitest-dev/vitest/pull/10621)) | Output de reportes ahora en `.vitest/` — stdout solo para CI reporters explícitos |
+| `detectAsyncLeaks` con `setImmediate` (PR [#10608](https://github.com/vitest-dev/vitest/pull/10608)) | Validar que no haya falsos positivos post-migración. Leak detection mejorado. |
+| `@vitest/runner` inlined (PR [#10511](https://github.com/vitest-dev/vitest/pull/10511)) | Eliminar cualquier import directo de `@vitest/runner`. No se usaban.
+| `Mocked class instances preservan prototype methods` (PR [#10910](https://github.com/vitest-dev/vitest/pull/10910)) | Comportamiento más predecible para herencia de clases mockeadas. |
+| `parseSpecifications` out of experimental (PR #11087) | Specs de test parseados estáticamente. ✅ Aplicado. |
+| `clearCache` out of experimental (PR #11086) | Cache de test management. ✅ Aplicado. |
+| @sinonjs/fake-timers con Temporal mocking (PR #10654) | Soporte para Temporal API en fake timers. ✅ Aplicado. |
+| Playwright-trace UI (PR #11059) | Link a trace viewer en el UI. ✅ Aplicado. |
+| `vi.when()` (promoted from beta) | Mock resolution condicional diferida. ✅ Aplicado. |
+| `--allow-threads` CLI flag (5.0.1 feature) | Web Workers en tests. Feature de 5.0.1. |
+| htmlescape() removed | Breaking removal. ✅ Breaking aplicado. |
+| Strict importers (PR #10460, #10462) | `vi.mock()`/`vi.spyOn()`/`vi.doMock()` strict importers. ✅ Breaking aplicado. |
 
 ### `vi.when()` — Mock resolution condicional
 
-Mock resolution condicional diferida:
+Mock resolution condicional diferida — disponible desde Vitest 4.1+, stabilizado en 5.x:
 
 ```typescript
 import { vi } from 'vitest';

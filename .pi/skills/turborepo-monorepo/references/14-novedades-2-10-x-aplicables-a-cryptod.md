@@ -2,7 +2,7 @@
 
 ## 14. Novedades 2.10.x aplicables a CryptoDuels
 
-> Actualizado: 2026-08-25. Turborepo `^2.10.12` ya recomendado (actualiza `package.json`). Latest stable: **2.10.12** (Aug 25, 2026). Breaking changes: ninguno en la API. Internos: remove incremental task caching (#13773). Security fixes: js-yaml RCE (GHSA-5p4m-2wfm-xmqj), Windows PID reuse, output path traversal.
+> Actualizado: 2026-09-22. Turborepo `^2.10.13` recomendado (actualiza `package.json`). Latest stable: **2.11.2** (Sep 2026, via 2.10.13 patch series). Breaking changes: ninguno en la API. Internos: remove incremental task caching (#13773). Security fixes: js-yaml RCE (GHSA-5p4m-2wfm-xmqj), Windows PID reuse, output path traversal, tar CVE-2026-73566.
 
 ### 14.0 Deprecations y Breaking (preparar 3.0)
 
@@ -12,11 +12,10 @@
 | 14.0.2 | `turbo-ignore` **deprecated** → `turbo query affected` | Si se usa `turbo-ignore` en scripts, migrar a `turbo query affected --json`. | [PR #13376](https://github.com/vercel/turborepo/pull/13376) |
 | 14.0.3 | `daemon` option **removed** en 3.0 (deprecated en 2.x) | El daemon corre por defecto siempre en 2.x. Remover cualquier config `daemon: false` en `turbo.json` antes del upgrade a 3.0. | [PR #13538](https://github.com/vercel/turborepo/pull/13538) |
 | 14.0.4 | `globalDependencies` → `global.inputs` (future flag `globalConfiguration`) | En 3.0, `globalDependencies` sera reemplazado. Mientras tanto, usar `inputs` por-task con `$TURBO_ROOT$` (§13.2) es la via preferida. | [PR #13446](https://github.com/vercel/turborepo/pull/13446) |
-| 14.0.5 | `longSignatureKey` (future flag) | En 3.0, las signatures de cache usaran keys largas por defecto. No afecta a 2.x. | [PR #13444](https://github.com/vercel/turborepo/pull/13444) |
-| 14.0.6 | `--parallel` deprecated → `--persistent` o concurrente por defecto | CryptoDuels ya migro de `--parallel` a `--persistent` en scripts. | [Docs](https://turbo.build/docs/command-line-reference/turbo-run#--no-parallel) |
-| 14.0.7 | `--no-cache` deprecated → `--cache=false` | Si scripts CI usan `--no-cache`, migrar a `--cache=false` o `--cache local:,remote:rw`. | [Docs](https://turbo.build/docs/reference/command-line-reference#--cache) |
-| 14.0.8 | `--remote-only` deprecated → `--cache local:,remote:rw` | Migrar si se usa `--remote-only` explcitamente. | [Docs](https://turbo.build/docs/reference/command-line-reference#--cache) |
-| 14.0.9 | `--graph .png/.jpg/.pdf/.json` deprecated → .svg/.html/.mermaid/.dot | No aplica actualmente — no se usa `--graph` en CryptoDuels. | [PR #13595](https://github.com/vercel/turborepo/pull/13595) |
+| 14.0.5 | `--parallel` deprecated → `--persistent` o concurrente por defecto | CryptoDuels ya migro de `--parallel` a `--persistent` en scripts. | [Docs](https://turbo.build/docs/command-line-reference/turbo-run#--no-parallel) |
+| 14.0.6 | `--no-cache` deprecated → `--cache=false` | Si scripts CI usan `--no-cache`, migrar a `--cache=false` o `--cache local:,remote:rw`. | [Docs](https://turbo.build/docs/reference/command-line-reference#--cache) |
+| 14.0.7 | `--remote-only` deprecated → `--cache local:,remote:rw` | Migrar si se usa `--remote-only` explcitamente. | [Docs](https://turbo.build/docs/reference/command-line-reference#--cache) |
+| 14.0.8 | `--graph .png/.jpg/.pdf/.json` deprecated → .svg/.html/.mermaid/.dot | No aplica actualmente — no se usa `--graph` en CryptoDuels. | [PR #13595](https://github.com/vercel/turborepo/pull/13595) |
 
 ### 14.1 v2.10.8 — Jul 31, 2026
 
@@ -39,9 +38,8 @@
 | 14.2.8 | **Deferred input hashing** (`mode: "jit"`, `dependencyOutputs`) | [PR #13835](https://github.com/vercel/turborepo/pull/13835) | Evalua `inputs` con lazy resolution, reduciendo hash churn cuando outputs de tareas cambian frecuentemente. CryptoDuels se beneficia automaticamente sin config explicita. |
 | 14.2.9 | **Cache auto-eviction** (`cacheMaxAge`, `cacheMaxSize`) | [Docs](https://turbo.build/repo/docs/reference/command-line-reference#--cache-max-age) | `cacheMaxAge` (default 30 dias) y `cacheMaxSize` (default 5GB) gestionan auto-eviccion. No requiere config en CryptoDuels — valores default son apropiados. |
 | 14.2.10 | **`--affected` + `--filter` combinables** (interseccion) | [Docs](https://turbo.build/repo/docs/reference/command-line-reference#--filter) | `--affected` y `--filter` combinados en un solo command producen la interseccion de paquetes. Ej: `turbo run build --affected --filter=web --filter=worker`. Ver §8. |
-| 14.2.11 | **Graceful task shutdown** (SIGTERM) | [PR #13468](https://github.com/vercel/turborepo/pull/13468) | Las tasks reciben SIGTERM y pueden limpiarse gracefulmente. Relevante para `apps/worker` en Railway — confirma que `drainingSeconds=30` funciona con Turborepo 2.9.7+. |
-| 14.2.12 | **Experimental OTEL observability** | [Docs](https://turbo.build/docs/reference/observability) | OpenTelemetry experimental via `futureFlags.experimentalObservability` — envia metrics a Datadog/Prometheus. **NO activar en produccion** — feature experimental. CryptoDuels no usa observabilidad externa actualmente. |
-| 14.2.13 | **`global.inputs`** reemplaza `globalDependencies` | [PR #13446](https://github.com/vercel/turborepo/pull/13446) | Future flag `globalConfiguration` activa el nuevo formato. `global.inputs` es mas granular que `globalDependencies`. CryptoDuels deberia migrar a `inputs` por-task con `$TURBO_ROOT$` (§13.2). |
+| 14.2.11 | **Experimental OTEL observability** | [Docs](https://turbo.build/docs/reference/observability) | OpenTelemetry experimental via `futureFlags.experimentalObservability` — envia metrics a Datadog/Prometheus. **NO activar en produccion** — feature experimental. CryptoDuels no usa observabilidad externa. |
+| 14.2.12 | **`global.inputs`** reemplaza `globalDependencies` | [PR #13446](https://github.com/vercel/turborepo/pull/13446) | Future flag `globalConfiguration` activa el nuevo formato. `global.inputs` es mas granular que `globalDependencies`. CryptoDuels deberia migrar a `inputs` por-task con `$TURBO_ROOT$` (§13.2). |
 
 ### 14.3 v2.10.9 — Aug 7, 2026
 
@@ -61,7 +59,7 @@
 | # | Feature | Fuente | Impacto CryptoDuels |
 |---|---------|--------|---------------------|
 | 14.4.1 | **Security: upgrade js-yaml 4.3.1** (RCE fix GHSA-5p4m-2wfm-xmqj) | [PR #13704](https://github.com/vercel/turborepo/pull/13704) | **CRITICO** — js-yaml era vulnerable a RCE via malicious YAML. Turborepo pasa el upgrade internamente a todas las dependencias. CryptoDuels ya protegido con `^2.10.10`. |
-| 14.4.2 | `fix: Prevent Windows process cleanup PID reuse` (backport) | [PR #13695](https://github.com/vercel/turborepo/pull/13695) | Backport del fix de Windows PID reuse a 2.10.x series. CryptoDuels en Windows — ya protegido. |
+| 14.4.2 | (duplicate) Windows PID reuse fix | [PR #13695](https://github.com/vercel/turborepo/pull/13695) | DUPLICADO de §14.3.8 — ya documentado en v2.10.9. Conservado para historico. |
 | 14.4.3 | Upgrade brace-expansion a 5.0.9 | [Release v2.10.10](https://github.com/vercel/turborepo/releases/tag/v2.10.10) | Internal dependency update — mejora cobertura de patrones de glob. CryptoDuels no toca estos paths — beneficio automatico. |
 
 > Features de v2.10.10 que **NO aplican a CryptoDuels**: nub.lock file support ([PR #13699](https://github.com/vercel/turborepo/pull/13699) — formato de lockfile experimental, no usamos), Cache native uv tool tasks ([PR #13743](https://github.com/vercel/turborepo/pull/13743) — Python-only), Pytest task discovery ([PR #13720](https://github.com/vercel/turborepo/pull/13720) — Python-only). Estas features no afectan el stack pnpm/TypeScript de CryptoDuels.
@@ -79,21 +77,35 @@
 
 | # | Feature | Fuente | Impacto CryptoDuels |
 |---|---------|--------|---------------------|
-| 14.6.1 | **Run pnpm directly on Windows** | [PR #13843](https://github.com/vercel/turborepo/pull/13843) | **CRITICO** — Turbo ahora ejecuta pnpm directamente en Windows en lugar de a traves de npx. CryptoDuels se ejecuta en Windows (workstation) — este fix elimina overhead de npx resolution, reduce tiempo de inicio de tasks y evita edge cases de PATH en Windows. Beneficio de performance automatico con `^2.10.12`. |
-| 14.6.2 | **Include virtual tasks in affected query** | [PR #13805](https://github.com/vercel/turborepo/pull/13805) | Mejora la query `--affected` para incluir tasks virtuales generadas dinamicamente (ej. tasks basadas en glob de files). Si CryptoDuels alguna vez usa tasks basadas en file glob (ej. `test:all` sobre todos los tests), `--affected` ahora los detecta correctamente. Beneficio futuro. |
-| 14.6.3 | **Remove incremental task caching** (internal) | [PR #13773](https://github.com/vercel/turborepo/pull/13773) | Breaking interno — se elimino la feature experimental de incremental task caching del motor interno. **NO cambia API de turbo.json ni CLI** — la configuracion existente funciona igual. Turbo simplifica su motor de cache. CryptoDuels no requiere cambios. |
+| 14.6.1 | **Run pnpm directly on Windows** | [PR #13843](https://github.com/vercel/turborepo/pull/13843) | **CRITICO** — Turbo ejecuta pnpm directamente en Windows sin `npx`. CryptoDuels en Windows (workstation) — elimina overhead de npx resolution. Beneficio automatico con `^2.10.12`. |
+| 14.6.2 | **Include virtual tasks in affected query** | [PR #13805](https://github.com/vercel/turborepo/pull/13805) | Mejora `--affected` para tasks virtuales. Beneficio futuro si se usan tasks basadas en file glob. |
+| 14.6.3 | **Remove incremental task caching** (internal) | [PR #13773](https://github.com/vercel/turborepo/pull/13773) | Breaking interno sin impacto observable en API. CryptoDuels no requiere cambios. |
 
-**Highlight 2.10.12**: Windows pnpm execution (#14.6.1) es el cambio mas relevante para CryptoDuels — elimina el overhead de `npx turbo` en la workstation Windows. El `--affected` improvement (#14.6.2) mejora la calidad de CI incremental. La removal de incremental task caching (#14.6.3) es un breaking interno pero sin impacto observable en la API. **Actualizar a `^2.10.12` en root `package.json` es ahora la version minima recomendada.**
+**Highlight v2.10.12**: Windows pnpm execution (#14.6.1) elimina el overhead de `npx turbo` en la workstation Windows. **Actualizar a `^2.10.12` en root `package.json` era la version minima, ahora superado por `^2.10.13`.**
 
-> Features de v2.10.12 que **NO aplican a CryptoDuels**: (ninguna — las tres features tienen impacto directo o futuro en el stack CryptoDuels).
+## 14.7 v2.10.13 — Sep 14, 2026
 
-### 14.7 v2.10.11-canary.4 — Aug 16, 2026
+| # | Feature | Fuente | Impacto CryptoDuels |
+|---|---------|--------|---------------------|
+| 14.7.1 | **Massive performance improvements** (binary search, compiled matchers, dense membership, batch queries) | [Release v2.10.13](https://github.com/vercel/turborepo/releases/tag/v2.10.13) | **CRITICO** — 30+ PRs de performance: binary search, compiled matchers, dense membership, batch queries, lockfile parsing. CryptoDuels se beneficia automaticamente en cada `turbo run` command — time-to-first-task menor. Beneficio sin configuracion. |
+| 14.7.2 | **Preserve task metadata for command overrides** | [PR #13915](https://github.com/vercel/turborepo/pull/13915) | Fix: task metadata se preserva correctamente cuando se usa `command` field en workspace-level turbo.json. **Aplicable SI** — CryptoDuels usa Command Overrides (§13.3). |
+| 14.7.3 | **Bound memory usage for streamed task output** | [PR #13908](https://github.com/vercel/turborepo/pull/13908) | Prevencion de memory leaks cuando tasks generan output extenso. Proteccion automatica para Next.js builds grandes. |
+| 14.7.4 | **Add NEXT_DEPLOYMENT_ID to Next.js framework inference** | [PR #14065](https://github.com/vercel/turborepo/pull/14065) | Turbo ahora detecta y pasa `NEXT_DEPLOYMENT_ID` automaticamente en framework inference. CryptoDuels con Next.js se beneficia. |
+| 14.7.5 | **Fast-path numeric package manager versions** | [PR #13973](https://github.com/vercel/turborepo/pull/13973) | Optimizacion para parsing de versiones de package manager numericas (ej. `pnpm@12.1.0`). CryptoDuels con pnpm 12 se beneficia. |
+| 14.7.6 | **Upgrade repository to pnpm 12** | [PR #13879](https://github.com/vercel/turborepo/pull/13879) | Turborepo official upgrades su propio tooling a pnpm 12. Confirma compatibilidad con pnpm 12 — CryptoDuels ya usa pnpm 12. |
+| 14.7.7 | **Pass through LOCALAPPDATA by default** | [PR #14056](https://github.com/vercel/turborepo/pull/14056) | Windows: `LOCALAPPDATA` se pasa por defecto a los procesos de Turbo. CryptoDuels en Windows — herramientas de Node pueden depender de esta variable. |
+| 14.7.8 | **Support pnpm 6 single-package lockfiles** | [PR #13928](https://github.com/vercel/turborepo/pull/13928) | Fix backward compatibility con lockfiles antiguos de pnpm 6. CryptoDuels no usa pnpm 6 pero asegura migraciones. |
+| 14.7.9 | **Bump tar to 7.5.22** (CVE-2026-73566) | [PR #13911](https://github.com/vercel/turborepo/pull/13911) | Security fix para tar dependency. CryptoDuels protegido con `^2.10.13`. |
+
+> **Highlight v2.10.13**: La mayoria son **performance interna** — binary search, compiled matchers, dense membership, batch queries. CryptoDuels se beneficia automaticamente en cada `turbo run` sin configuracion. El fix de task metadata (§14.7.2) es el unico cambio observable directamente. **`^2.10.13` es la version minima recomendada para CryptoDuels.**
+
+### 14.8 v2.10.11-canary.4 — Aug 16, 2026
 
 | # | Feature | Fuente | Impacto CryptoDuels |
 |---|---------|--------|---------------------|
 | 14.7.1 | Canary release — internal refactors | [Release v2.10.11-canary.4](https://github.com/vercel/turborepo/releases/tag/v2.10.11-canary.4) | Release de canaries para testear cambios de 2.10.11. No es stable — CryptoDuels no debe migrar hasta release final. |
 
-**Highlight 2.10.x**: v2.10.9 es principalmente un release de performance — la reescritura del parser de lockfiles pnpm (v2.10.9 §14.3.1) es la feature mas significativa y beneficia directamente a CryptoDuels con `pnpm@12.1.0`. Semver ranges en devEngines (v2.10.9 §14.3.3) facilita migraciones futuras. El fix composable de `--affected` + `--filter` (v2.10.9 §14.3.4) confirma que la feature funciona correctamente. **v2.10.10 es un security release** — js-yaml RCE (v2.10.10 §14.4.1) motiva la actualizacion. **v2.10.11** trae fixes criticos para worktrees de Git (v2.10.11 §14.5.1) y menor cache churn (v2.10.11 §14.5.2). **v2.10.12** es la latest stable — Windows pnpm execution (v2.10.12 §14.6.1) es el beneficio de performance mas significativo para CryptoDuels en Windows. Las deprecations de §14.0 siguen vigentes para preparar 3.0.
+**Highlight 2.10.x**: v2.10.9 es principalmente un release de performance — la reescritura del parser de lockfiles pnpm (v2.10.9 §14.3.1) es la feature mas significativa y beneficia directamente a CryptoDuels con `pnpm@12.1.0`. **v2.10.10** es un security release — js-yaml RCE (v2.10.10 §14.4.1) motiva la actualizacion. **v2.10.11** trae fixes criticos para worktrees de Git (v2.10.11 §14.5.1). **v2.10.12** Windows pnpm execution (v2.10.12 §14.6.1). **v2.10.13** es la version minima recomendada — 30+ PRs de performance interna (v2.10.13 §14.7.1) que benefician a CryptoDuels automaticamente. Las deprecations de §14.0 siguen vigentes para preparar 3.0.
 
 ## 15. Anti-Patterns
 

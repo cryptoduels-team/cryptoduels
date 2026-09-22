@@ -1,6 +1,7 @@
 # Reglas verificables — Skill: agentation
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Agentation latest: 3.1.1 (npm registry: https://registry.npmjs.org/agentation, 2026-09-21)
 
 rules:
   - id: agentation/npm-package-present
@@ -10,16 +11,23 @@ rules:
     description: "Agentation npm package must be listed in apps/web dependencies or devDependencies"
     severity: error
 
+  - id: agentation/version-up-to-date
+    type: config
+    target: "apps/web/package.json"
+    expect: "\"agentation\": \"\\^3\\.(0\\.[2-9]|1\\.\\d)\\.[0-9]+\""
+    description: "Agentation package version should be at least 3.0.2 (latest is 3.1.1)"
+    severity: warn
+
   - id: agentation/import-in-layout
     type: pattern
     target: "apps/web/app/layout.tsx"
-    expect: "import.*Agentation.*from.*agentation"
+    expect: "import.*Agentation.*from.*['\"]agentation['\"]"
     description: "Agentation component must be imported from the agentation package in the root layout"
     severity: error
 
   - id: agentation/dev-only-guard
     type: pattern
     target: "apps/web/app/layout.tsx"
-    expect: "NODE_ENV.*development|process\\.env\\.NODE_ENV"
-    description: "Agentation toolbar must be conditionally rendered only in development (NODE_ENV check)"
+    expect: "(NODE_ENV.*development|devOverlaysEnabled)"
+    description: "Agentation toolbar must be conditionally rendered only in development"
     severity: warn

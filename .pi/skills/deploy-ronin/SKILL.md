@@ -39,12 +39,12 @@ metadata:
 
 # Deploy Ronin — CryptoDuels Deployment Operations
 
-> **Verificado: 2026-09-08** (refresh mensual). Sourcify v4.0.0 (API v1 eliminada, solo v2) + monitor v1.6.1. VRF fee 21 gwei mínimo. Hardhat 3.16.0 (solx plugin, faster compilation). hardhat-deploy 2.0.26 / rocketh 0.21.0 (fork --reset rejected, capturedTransactions, --is-fork). OZ v5.7.0.
+> **Verificado: 2026-09-22** (refresh mensual). Sourcify v4.0.0 (API v1 eliminada, solo v2) + monitor v1.6.1. VRF fee 21 gwei mínimo. Hardhat 3.17.0 (gas estimation mode `noInternalOutOfGas`, improved Ethers test perf, cryptography deps). hardhat-deploy 2.0.26 / rocketh 0.21.0 (fork --reset rejected, capturedTransactions, --is-fork). @rocketh/verifier 0.19.25. @nomicfoundation/hardhat-verify 3.1.0. OZ v5.7.0.
 > **Mainnet L2 hardfork: COMPLETADO** el 12 mayo 2026, block 55,577,490. Ronin ahora es Ethereum L2 (OP Stack + EigenDA). Chain ID **2020 sin cambios**.
 > **Saigon ya es L2** desde 5 feb 2026 (block 45,528,550, chain ID 202601 — el chain ID L1 anterior 2021 quedó retired).
-> **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.26 + rocketh 0.21.0 (ver `@rocketh/verifier@0.19.23`). Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
+> **hardhat-deploy v2 / rocketh**: el proyecto usa v2.0.26 + rocketh 0.21.0 (ver `@rocketh/verifier@0.19.25`). Verificación con `pnpm rocketh-verify`. Deploy con `rocketh/deploy.ts`. Ver [Sourcify con hardhat-deploy v2](#sourcify-con-hardhat-deploy-v2) abajo.
 
-> **Nota rocketh monorepo**: hardhat-deploy v2 migró al monorepo [wighawag/rocketh](https://github.com/wighawag/rocketh) con packages `@rocketh/core`, `@rocketh/viem`, `@rocketh/verifier`, `@rocketh/hardhat`. `pnpm rocketh-verify` sigue siendo el CLI oficial. Named accounts migran de `hardhat.config.ts` a `rocketh/config.ts`. Desde 2.0.20 → 2.0.26 — ver [hardhat-deploy npm](https://www.npmjs.com/package/hardhat-deploy). **BREAKING en 2.0.26**: `fork run` ahora **RECHAZA `--reset`** ([ADR 014](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0)) — previene borrado accidental de deployment records. Usar `--is-fork` en vez de `HARDHAT_FORK`. `env.capturedTransactions` guarda historial de txs por run (debug de deploys). unknown-signer prompt acepta hash re-paste.
+> **Nota rocketh monorepo**: hardhat-deploy v2 migró al monorepo [wighawag/rocketh](https://github.com/wighawag/rocketh) con packages `@rocketh/core`, `@rocketh/viem`, `@rocketh/verifier`, `@rocketh/hardhat`. `pnpm rocketh-verify` sigue siendo el CLI oficial. Named accounts migran de `hardhat.config.ts` a `rocketh/config.ts`. 2.0.26 / @rocketh/verifier 0.19.25 — ver [hardhat-deploy npm](https://www.npmjs.com/package/hardhat-deploy). **BREAKING en 2.0.26**: `fork run` ahora **RECHAZA `--reset`** ([ADR 014](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0)) — previene borrado accidental de deployment records. Usar `--is-fork` en vez de `HARDHAT_FORK`. `env.capturedTransactions` guarda historial de txs por run (debug de deploys). unknown-signer prompt acepta hash re-paste.
 
 ## Current Deployments (Saigon — actualizar tras cada deploy)
 
@@ -120,6 +120,7 @@ Run through this checklist before every deploy. Skip nothing.
 | 3 | Gas within budget | `REPORT_GAS=true npx hardhat test` |
 | 3a | Snapshot check (CI gate) | `npx hardhat test --snapshot-check` — read-only, falla si gas aumenta vs baseline ([Hardhat 3.9.1+](https://github.com/NomicFoundation/hardhat/pull/8391)). Con `--tolerance 1` permite 1% drift para fluctuaciones menores — [Hardhat 3.13.0](https://github.com/NomicFoundation/hardhat/pull/8487) |
 | 3b | grep-exclude CI filter | `npx hardhat test --grep-exclude "@slow"` — excluir tests lentos/problema en CI ([Hardhat 3.12.0](https://github.com/NomicFoundation/hardhat/pull/8442)) |
+| 3c | Gas stats deploy | `npx hardhat deploy --gas-stats` — tracking post-L2 cost ([Hardhat 3.11.0](https://github.com/NomicFoundation/hardhat/pull/8234)) |
 | 4 | Slither no high/medium | `slither .` (see `defi-security` skill) |
 | 5 | `.env` complete | All vars present, no placeholders |
 | 6 | Deployer has RON | Check balance on explorer |
@@ -412,6 +413,9 @@ npx hardhat test --snapshot-check
 
 # Local: generar baseline inicial (solo primera vez)
 npx hardhat test --snapshot
+
+# CI con tolerancia al drift (Hardhat 3.13.0+)
+npx hardhat test --snapshot-check --tolerance 1
 ```
 
 ### Gas cap configuration (Hardhat 3.11.0+)
@@ -433,6 +437,28 @@ export default defineConfig({
 
 Ver [PR #8234](https://github.com/NomicFoundation/hardhat/pull/8234).
 
+### `gasEstimationMode` — misleading gas results (Hardhat 3.17.0+)
+
+Hardhat 3.17.0 introduce un nuevo modo por defecto para `eth_estimateGas` llamado `noInternalOutOfGas` ([PR #8501](https://github.com/NomicFoundation/hardhat/pull/8501)). **Previene resultados engañosos de gas cuando llamadas internas se quedan sin gas.**
+
+En CryptoDuels, esto significa que `eth_estimateGas` ahora devolverá un error real en vez de un valor bajo que ignora fallos internos (como `require` dentro de llamadas anidadas). **No requiere cambio de configuración** — el nuevo modo es default. Si tienes tests que dependen de la old behavior (gas low), migra a validar revert directamente.
+
+Configurable por network via EDR config:
+
+```typescript
+// hardhat.config.ts — solo si necesitas cambiar el default
+export default defineConfig({
+  networks: {
+    hardhat: {
+      // Opciones: "noInternalOutOfGas" (default HH 3.17+) | "allowInternalOutOfGas"
+      gasEstimationMode: "noInternalOutOfGas",
+    },
+  },
+});
+```
+
+Ver [PR #8501](https://github.com/NomicFoundation/hardhat/pull/8501).
+
 ## Hardhat 3.12.0 Features
 
 ### `--grep-exclude` for CI
@@ -445,7 +471,7 @@ npx hardhat test --grep-exclude "@slow|@flaky|@skip"
 npx hardhat test --grep-exclude "@slow" --snapshot-check
 ```
 
-### hardhat-verify 3.0.22
+### hardhat-verify 3.1.0
 
 `verifyContract()` programmatic API with `provider: "sourcify"` and build profiles support:
 
@@ -464,8 +490,14 @@ await verifyContract({
 
 Ver [hardhat-verify docs](https://www.npmjs.com/package/@nomicfoundation/hardhat-verify).
 
+### Hardhat 3.17.0 (latest)
+
+- New gas estimation mode `noInternalOutOfGas` — more accurate gas estimation for transactions that have internal calls that might run out of gas — [release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0)
+- Improved Ethers test performance — faster test execution in Ethers-based tests
+- Cryptography dependencies update — security patch on underlying crypto libs
+
 ---
 
 ## Material de referencia
 
-El contenido de profundidad de este documento vive en [`references/hardhat-3-13-0-aug-12-2026-no-breaking.md`](references/hardhat-3-13-0-aug-12-2026-no-breaking.md): Hardhat 3.13.0 (Aug 12, 2026) — No-Breaking, Hardhat 3.15.0 (Sep 7, 2026), Hardhat 3.16.0 (Sep 7, 2026), rocketh 0.21.0 / hardhat-deploy 2.0.26 (Ago 30, 2026), Soft Launch Strategy & TDS, Rollback Strategy, Anti-Patterns, Reference Map, Deployment Log.
+El contenido de profundidad de este documento vive en [`references/hardhat-3-13-0-aug-12-2026-no-breaking.md`](references/hardhat-3-13-0-aug-12-2026-no-breaking.md): Hardhat 3.13.0 (Aug 12, 2026) — No-Breaking, Hardhat 3.15.0 (Sep 7, 2026), Hardhat 3.16.0 (Sep 7, 2026), Hardhat 3.17.0 (Sep 17, 2026), rocketh 0.21.0 / hardhat-deploy 2.0.26 (Ago 30, 2026), Soft Launch Strategy & TDS, Rollback Strategy, Anti-Patterns, Reference Map, Deployment Log.

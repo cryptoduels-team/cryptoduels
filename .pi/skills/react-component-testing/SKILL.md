@@ -1,6 +1,6 @@
 ---
 name: react-component-testing
-description: React component testing with Vitest 5.0.1 + React Testing Library for CryptoDuels Next.js 16.3 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest 5 test tags/mockThrow/aroundEach/test.extend/detect-async-leaks/Playwright traces, coverage gates (v8 provider), jest-dom 7.0.1 matchers, toMatchAriaSnapshot fix, fakeTimers queueMicrotask fix, snapshot obsolete-key reporting, jsdom 30, motion v13. Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats, toMatchScreenshot, Playwright trace, coverage gate, vi.when, delayed mock, clearMocks, toMatchAriaSnapshot, fakeTimers, snapshot obsolete, css false, property test, multiple test configs.
+description: React component testing with Vitest 5.0.1 + React Testing Library for CryptoDuels Next.js 16.3 App Router. Covers component rendering, user interactions, hook testing, TanStack Query mocking, async state, accessibility assertions, motion mocking, Vitest 5 test tags/mockThrow/aroundEach/test.extend/detect-async-leaks/Playwright traces/Playwright trace UI/coverage gates/v8 provider, jest-dom 7.0.1 matchers, toMatchAriaSnapshot fix, fakeTimers queueMicrotask fix, snapshot obsolete-key reporting, jsdom 30.1.0, motion v13, form deprecation, Server Actions FormData fix, RSC performance, mockThrow, vi.when, delayed mock, clearMocks, toMatchTextContent, visual regression, toContainAnyBy, toContainOneBy. Triggers on test component, render, screen, userEvent, @testing-library, component test, hook test, QueryClientProvider test, fireEvent, waitFor, act, getByRole, findByText, renderHook, AnimatePresence test, vi.mock motion, DataTable test, vitest tags, mockThrow, aroundEach, test.extend, detect-async-leaks, --repeats, toMatchScreenshot, Playwright trace, coverage gate, vi.when, delayed mock, clearMocks, toMatchAriaSnapshot, fakeTimers, snapshot obsolete, css false, property test, multiple test configs, toMatchTextContent, toContainAnyBy, toContainOneBy, jsdom 30, Vitest 5, FormEvent, SubmitEvent, FormData fix, RSC performance.
 scope: frontend
 auto_invoke:
   - "Use when relevant: React component testing with Vitest 5 + React Testing Library for CryptoDuels Next.js 16.3 App Router"
@@ -18,6 +18,28 @@ auto_invoke:
 - Tailwind **4.2.4** (pinned), `@shadcn/ui` latest — tokens via CSS variables, zero hex literals
 - Next.js **16.3.x** App Router + RSC (stable actual **16.3.4**). Motion v13 (rebrand of framer-motion, zero React API changes).
 
+> **jsdom 30 — Node.js compatibility** (CRITICO para CryptoDuels): jsdom 30.x requiere Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). CryptoDuels ya en Node 22 ✅.
+
+> **Vitest 5.0.1** (2026-09-15 — latest stable): Patch release on 5.0.0. Bug fixes: UI trace view (#11189/#11190), `vitest list` exit code (#11145/#11146), automock prototype recursion (#11195), false import resolution (#11196), cache metadata cleanup (#11196), `toMatchAriaSnapshot` return value (#11208), fakeTimers queueMicrotask/nextTick (#11261), deepMerge prototype handling (#11215), Deprecated `deps.optimizer.web` warning (#11214). No breaking changes vs 5.0.0. (fuente: [v5.0.1 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1))
+
+### React & Next.js
+
+- React 19.2.8 (Jul 2026) + **React Compiler 1.0 stable** — NO `useMemo`/`useCallback`/`React.memo` in tests or tested code
+
+### Compatibility Matrix
+
+> **Compatibility matrix** (CRITICO para CryptoDuels):
+>
+> | Package | Version actual (repo) | Ultima estable (ecosistema) | Node ≥ requirement | Match? |
+> |---------|---------------|----------------|--------------------|--------|
+> | Vitest | **5.0.1** (apps/web, apps/worker, packages/shared) | **5.0.1** | 22+ | ✅ latest |
+> | jsdom | **30.1.0** | **30.1.0** | **22.22.2+** (30.x) | ✅ latest |
+> | @testing-library/react | **16.3.3** | **16.3.3** | 18+ | ✅ latest |
+> | @testing-library/jest-dom | **7.0.1** | **7.0.1** | 22+ (7.0+) | ✅ latest |
+> | @testing-library/user-event | **14.6.7** | **14.6.7** | 18+ | ✅ latest |
+
+> **@testing-library/react 16.3.3** (2026-08-27): evita el `act()` re-entrant al despachar eventos — reduce los warnings `act(...)` durante `userEvent` dispatch. CryptoDuels actualizado a 16.3.3 (fuente: [RTL v16.3.3 release](https://github.com/testing-library/react-testing-library/releases/tag/v16.3.3), PR [#1468](https://github.com/testing-library/react-testing-library/pull/1468))
+
 ### Vitest 5.0.1 — Patch changes vs 5.0.0
 
 | Feature | Impact |
@@ -31,20 +53,46 @@ auto_invoke:
 | **`toMatchAriaSnapshot` return value fixed** (PR [#11208](https://github.com/vitest-dev/vitest/issues/11208)) | Bug fix — matcher now correctly returns boolean |
 | **`deepMerge` prototype handling fixed** (PR [#11215](https://github.com/vitest-dev/vitest/issues/11215)) | Bug fix — prototype pollution avoided in config merging |
 
-### Breaking changes already adopted (Vitest 5.0.0)
+### Vitest 5.0.0 — Breaking changes (all audited ✅, migrated 2026-09-15)
 
-CryptoDuels **is on Vitest 5.0.1** (migrated 2026-09-20 via [PR #1266](https://github.com/vitest-dev/next.js/pull/1266)). All 5.0.0 breaking changes were handled during migration:
+All 5.0.0 breaking changes audited and handled during migration (commit db098455):
 
-1. **Node 22 + Vite 6.4+** — CryptoDuels on Node 22 ✅
-2. **`toHaveTextContent` strict exact match** — use `toMatchTextContent` for substring matching
+1. **Node 22 + Vite 6.4+** — ✅ CryptoDuels on Node 22.23.2
+2. **`toHaveTextContent` strict exact match** → use `toMatchTextContent` for substring matching
 3. **`vi.mock` hoisting: top-level only** — already follows convention ✅
-4. **`clearMocks: true` default** — explicitly overridden to `false` in config (see why below) ✅
+4. **`clearMocks: true` default** — explicitly set to `false` in config (see below) ✅
 5. **`vitest list` static parsing** — adopted ✅
 6. **Reporters → `.vitest/` directory** — internal, no action needed ✅
 7. **`@vitest/runner` inlined** — no direct imports ✅
 8. **`@vitest/coverage-v8`** — new coverage provider (not istanbuljs) ✅
+9. **`expect.poll` fails when function didn't resolve in time** — timeout behavior change
+10. **`webdriverio` package removed**
+11. **Remove deprecated entry points** — import paths can change
+12. **Remove sequential test/suite options** in favor of concurrent
+13. **Benchmark public API rewritten**
+14. **Coverage provider switched to `@vitest/coverage-v8`** — ✅ adopted
+15. **Async assertions NOT awaited now FAIL** — audited ✅
 
 > **`clearMocks: false`**: Vitest 5 defaults `clearMocks` to `true`, which also clears module-load mock calls (production-leak guard tests assert calls made at import time). CryptoDuels explicitly sets `clearMocks: false` to preserve import-time assertions. See [PR #10613](https://github.com/vitest-dev/vitest/pull/10613) for the default change.
+
+### React 19 updates
+
+> **React 19.2.7 form deprecation**: `FormEvent` is deprecated in favor of `SubmitEvent` for form handler types. When typing form onSubmit callbacks:
+> ```tsx
+> // ❌ Deprecated in 19.2.7
+> function MyForm({ onSubmit }: { onSubmit: (e: React.FormEvent) => void }) {}
+> // ✅ Use SubmitEvent
+> function MyForm({ onSubmit }: { onSubmit: (e: React.SubmitEvent) => void }) {}
+> ```
+> Note: this is a type deprecation only — it doesn't affect runtime behavior in tests.
+
+> **React 19.2.7 Server Actions FormData fix** (#36566): Missing `FormData` entries in Server Actions was a regression introduced in 19.2.6. Fixed in 19.2.7. When testing Server Actions that receive FormData, ensure the mock properly constructs `FormData` with all expected keys. Tests using `vi.mock('next/actions', ...)` should verify the FormData payload matches what the browser sends — the fix ensures `formData.get()` / `formData.getAll()` return correct values.
+
+> **React 19.2.8 RSC performance** (#37087): Performance improvements when decoding in React Server Components (FlightReply). This is a backend optimization for the RSC protocol — no test behavior changes, but test runs with heavy Server Component rendering may be slightly faster.
+
+> **React Compiler compliance**: Do NOT use `useMemo`, `useCallback`, or `React.memo` in test helpers or test wrappers. The compiler handles memoization automatically.
+
+> **`act` in React 19**: Import from `@testing-library/react` or `react` — NOT from `react-dom/test-utils` (deprecated). React 19 downgrades unwrapped-update warnings from `console.error` → `console.warn`. `render`, `renderHook`, and `fireEvent` are already wrapped in `act` by RTL — only use explicit `act()` for imperative state updates inside `renderHook`.
 
 ## 1. Setup
 

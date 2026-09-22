@@ -43,6 +43,9 @@ export function stepPongGame(
   rng: () => number,
   onEnd: PongStepEndHandler,
 ): void {
+  // Guard: do not step an already-ended game.
+  if (state.status === 'ended') return;
+
   // 1. Drain input queues — apply latest target Y per player, log to replay.
   state.p1Y = applyQueuedInput(state, 1, dtMs);
   state.p2Y = applyQueuedInput(state, 2, dtMs);
@@ -82,17 +85,24 @@ export function stepPongGame(
   }
 
   // 5. Timer countdown + time/sudden-death end.
-  state.timeRemainingMs = Math.max(0, state.timeRemainingMs - dtMs);
+  state.timeRemainingMs -= dtMs;
   if (state.timeRemainingMs <= 0) {
     if (state.score.p1 !== state.score.p2) {
+      // Time expired with a non-tied score — award to the leader.
+      state.timeRemainingMs = 0;
       const winner: 'p1' | 'p2' = state.score.p1 > state.score.p2 ? 'p1' : 'p2';
       onEnd(winner, 'time');
       return;
     }
-    // Tied at clock-out → sudden death; cap at `SUDDEN_DEATH_MAX_MS` past zero.
-    if (state.timeRemainingMs <= -SUDDEN_DEATH_MAX_MS) {
+    // Tied at clock-out → sudden death. Track elapsed overtime so the
+    // SUDDEN_DEATH_MAX_MS cap is reachable (previously Math.max(0, …)
+    // hid the condition; see Engram #5635).
+    state.suddenDeathMs += dtMs;
+    state.timeRemainingMs = 0;
+    if (state.suddenDeathMs >= SUDDEN_DEATH_MAX_MS) {
       // Hard cap — `resolver.ts` (T17 / P2b) decides the deterministic winner.
       onEnd(null, 'sudden_death');
+      return;
     }
   }
 
@@ -105,17 +115,25 @@ export function stepPongGame(
  * anti-cheat validator already clamped each entry; here we only smooth
  * the motion across the fixed timestep.
  *
- * If the queue is empty, the paddle holds its current position (frozen
- * paddle when the player is disconnected — design §4.3).
+ * When the queue is empty the paddle persists its last target (`p1TargetY` /
+ * `p2TargetY`) and continues interpolating toward it every tick — this is the
+ * Round 5 / Task 9 fix that restores the ~600 u/s speed required to keep
+ * blocks physically possible under MAX_BALL_SPEED at 60°.
  */
 export function applyQueuedInput(state: PongGameState, slot: 1 | 2, dtMs: number): number {
-  const queue = slot === 1 ? state.inputQueues.p1 : state.inputQueues.p2;
-  if (queue.length === 0) {
-    return slot === 1 ? state.p1Y : state.p2Y;
-  }
   const currentY = slot === 1 ? state.p1Y : state.p2Y;
+  const queue = slot === 1 ? state.inputQueues.p1 : state.inputQueues.p2;
+
+  if (queue.length === 0) {
+    // Persistent target — continue interpolating toward the last accepted
+    // intent.  The target stays clamped by the physics engine, so paddles
+    // never exceed FIELD_HEIGHT even when the client sends out-of-bounds.
+    const targetY = slot === 1 ? state.p1TargetY : state.p2TargetY;
+    return interpolatePaddle(currentY, targetY, dtMs);
+  }
+
   // Latest target wins (target-Y semantics, design §5.3 — intermediate
-  // intents are idempotent under loss). The replay log keeps ALL accepted
+  // intents are idempotent under loss).  The replay log keeps ALL accepted
   // entries so the on-chain replay hash matches what the validator saw.
   const latest = queue[queue.length - 1];
   if (!latest) return currentY;
@@ -132,5 +150,7 @@ export function applyQueuedInput(state: PongGameState, slot: 1 | 2, dtMs: number
   else state.lastProcessedSeq.p2 = latest.sequenceNumber;
 
   queue.length = 0; // Clear in place.
+  if (slot === 1) state.p1TargetY = latest.paddleY;
+  else state.p2TargetY = latest.paddleY;
   return interpolatePaddle(currentY, latest.paddleY, dtMs);
 }

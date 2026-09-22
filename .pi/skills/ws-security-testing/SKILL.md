@@ -32,7 +32,7 @@ metadata:
 
 # WebSocket Security Testing — CryptoDuels
 
-> Verificado: 2026-09-08. `ws` latest: **8.21.3** (permessage-deflate hardening, fragment flood fix, `maxBufferedChunks`+`maxFragments` DoS protection). `zod` **4.5.4** (`^4.5` — `__proto__` stripped, Unicode code points, `z.compile()`/`z.validate()`). OWASP GenAI LLM Top 10:2026, MCP stateless ([SEP-2575](https://github.com/modelcontextprotocol/specification/blob/main/seps/2575-stateless-mcp.md)).
+> Verificado: 2026-09-22. `ws` latest: **8.21.3** (permessage-deflate hardening, fragment flood fix, `maxBufferedChunks`+`maxFragments` DoS protection). `zod` **4.6.5** (`^4.6` — all 4.5.x security features + JSON Schema `__proto__` hardening, stricter string format validation, `z.compile()`/`z.validate()`). `ioredis` **6.0.0** (RESP3 protocol, `ioredis-mock` deprecated). OWASP GenAI LLM Top 10:2026, MCP stateless ([SEP-2575](https://github.com/modelcontextprotocol/specification/blob/main/seps/2575-stateless-mcp.md)).
 
 ## Test Frameworks
 
@@ -44,7 +44,7 @@ metadata:
 | Fuzz | `fast-check` + vitest adapter | Message schema edge cases, property-based |
 | Mutation | Stryker (diff-scoped) | Handler resilience to malformed input |
 
-**WS mocking in Vitest**: Use `ws` library's `Server` mock or `mock-socket`. For viem RPC mocking, use `vi.mock('viem')` with `walletClient`, `publicClient`, `watchContractEvent`. See `vitest-worker-testing` skill.
+**WS mocking in Vitest**: Use `ws` library's `Server` mock. For viem RPC mocking, use `vi.mock('viem')` with `walletClient`, `publicClient`, `watchContractEvent`. For Redis mocking: `vi.fn()` factories for unit tests (see `vitest-worker-testing`); `ioredis-mock` is deprecated — use `testcontainers` for integration tests. See `vitest-worker-testing` skill.
 
 ---
 
@@ -382,17 +382,23 @@ describe("Response sanitization", () => {
 });
 ```
 
-### 3.4 Zod 4.5.x Security for WS
+### 3.4 Zod 4.6.x Security for WS
 
-> Detailed guide: `references/zod-45-ws-security.md`. Sources: [Zod 4.5.0](https://github.com/colinhacks/zod/releases/tag/v4.5.0), [Zod 4.5.4](https://github.com/colinhacks/zod/releases/tag/v4.5.4).
+> Detailed guide: `references/zod-46-ws-security.md`. Sources: [Zod 4.6.0](https://github.com/colinhacks/zod/releases/tag/v4.6.0), [Zod 4.6.5](https://github.com/colinhacks/zod/releases/tag/v4.6.5). Project pin: `^4.6`. Upgraded from 4.5.x — all prior security features preserved + new hardening.
 
 | Feature | WS Security Impact | CryptoDuels Action |
 |---------|-------------------|-------------------|
-| `__proto__` stripped | Prototype pollution safe by default in `z.object()`/`z.record()` | No explicit test needed for 4.5.x schemas |
+| `__proto__` stripped (4.5.x) | Prototype pollution safe by default in `z.object()`/`z.record()` | No explicit test needed |
+| `__proto__` JSON Schema hardening (4.6.x) | `z.coerce.string()` and JSON schema modes now also strip `__proto__` | Test WS payloads with coerce modes |
+| Stricter string formats | `email()`, `url()`, `uuid()`, `cuid()` now enforce stricter validation | Test WS auth messages with malformed SIWE URIs/dates |
 | Unicode code points | `.min()/.max()` count code points, not UTF-16 (`"🎮".length === 1`) | Test player names with astral chars in WS message validation |
 | `z.compile()` | 3-9x faster pre-compiled schemas | Compile `ClientMessageSchema`/`AuthMessageSchema` at module load |
 | `z.validate()` | 16x faster boolean pre-gate | Use before `.safeParse()` in `handlers.ts` message router |
 | `.exactPartial()` | Rejects `undefined` on optional fields | Use for WS fields where `undefined` must be treated as missing |
+
+### 3.5 Zod 4.5.x Backward Compatibility (legacy reference)
+
+> Superseded by 4.6.x but preserved for reference. Sources: [Zod 4.5.0](https://github.com/colinhacks/zod/releases/tag/v4.5.0), [Zod 4.5.4](https://github.com/colinhacks/zod/releases/tag/v4.5.4).
 
 ---
 
@@ -432,6 +438,23 @@ describe("Multi-instance rate limiting", () => {
     // Test with multiple worker processes
     // Rate limit state must be in Redis, not WeakMap
   });
+});
+```
+
+### 4.3 RESP3 Protocol Considerations (ioredis v6)
+
+ioredis v6 defaults to RESP3 protocol. When testing multi-instance rate limiting:
+
+```typescript
+// RESP3 returns objects instead of arrays — test adapters must account for this
+it("parses RESP3 rate-limit response correctly", async () => {
+  // With RESP3, Redis returns { type: 'ok' } instead of ['OK']
+  // Test that rate limiter handles both RESP2 (array) and RESP3 (object) formats
+});
+
+it("rate limit state persists across RESP3 protocol changes", async () => {
+  // Test that rate limit tokens are correctly tracked even when
+  // RESP3 changes response format between worker instances
 });
 ```
 

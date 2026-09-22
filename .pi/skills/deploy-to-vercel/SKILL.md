@@ -3,7 +3,7 @@ name: deploy-to-vercel
 description: Deploy applications and websites to Vercel. Use when the user requests deployment actions like "deploy my app", "deploy and give me the link", "push this live", or "create a preview deployment".
 metadata:
   author: vercel (adapted for CryptoDuels)
-  version: "4.4.0"
+  version: "4.4.1"
 scope: root
 auto_invoke:
   - "Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\""
@@ -17,7 +17,7 @@ Deploy the CryptoDuels frontend (`apps/web/`) to Vercel from a Turborepo monorep
 
 ## CryptoDuels Monorepo Configuration
 
-> Verificado: 2026-08-25. Deltas May 2026: (a) Next.js security release 13 advisories — upgrade a **16.2.6** obligatorio (ver sección CVEs); (b) `priority` prop de `<Image>` deprecated → usar `preload`; (c) `images.qualities` array requerido en `next.config.ts`; (d) Trusted Sources (OIDC) para bypass de protection sin secrets de larga duración; (e) `vercel firewall` CLI; (f) Fluid Compute GA — advertencia de shared module state; (g) Speed Insights integración (nueva sección).
+> Verificado: 2026-09-03. Deltas May 2026: (a) Next.js security release — upgrade a **16.2.6** obligatorio (ver sección CVEs); (b) `priority` prop de `<Image>` deprecated → usar `preload`; (c) `images.qualities` array requerido en `next.config.ts`; (d) Trusted Sources (OIDC) para bypass de protection sin secrets de larga duración; (e) `vercel firewall` CLI; (f) Fluid Compute GA — advertencia de shared module state; (g) Speed Insights integración (nueva sección).
 > Aug 2026: **Next.js August 2026 Security Release** — 2 Critical CVEs (ver sección CVEs). **Speed Insights free tier** (Aug 25). **Vercel aplicaciones protegidas** de los CVEs de Aug 2026 sin acción requerida.
 > Q2 2026: Bytecode caching Node.js 20+ (solo producción). Scale to One en Pro (warm instance hasta 14 días). Active CPU billing — solo pagás CPU activa, no I/O idle.
 > Aug 2026 (v58.4.4, 2026-07-30): **@vercel/passport** stable 1.0.0 (removido beta). **@vercel/client v18.2.3**: `.vercelignored` files no longer reintroduced via `filePathMap` en `vercel deploy --prebuilt` (seguridad — previene reintroducción de ignore-listed files). **@vercel/next@4.20.5** / **@vercel/build-utils@13.36.3**: per-function `maxConcurrency` propagation to Lambda groups — los límites de concurrencia configuranos en `vercel.toml` o `now.json` se propagan automaticamente a cada grupo Lambda generado por rutas de Next.js. **No breaking changes** para standard deploy workflow.
@@ -177,7 +177,7 @@ Vercel ofrece dos tipos de build machines en Pro/Enterprise:
 | **Elastic** (default) | 14 vCPU / 25 GB | Builds grandes, monorepos pesados |
 | **Basic** | 2 vCPU / 8 GB | Apps pequeñas, reducir costos de preview |
 
-Para CryptoDuels (`apps/web` es Next.js 16.3.4 en monorepo Turborepo): **Elastic es recomendado** dado que `turbo run build --filter=web` resuelve dependencias de `packages/shared` y necesita memoria para el cache de Turborepo. Basic puede ser útil solo si se aísla el build de `apps/web` sin cache compartido.
+Para CryptoDuels (`apps/web` es Next.js 16.3.5 en monorepo Turborepo): **Elastic es recomendado** dado que `turbo run build --filter=web` resuelve dependencias de `packages/shared` y necesita memoria para el cache de Turborepo. Basic puede ser útil solo si se aísla el build de `apps/web` sin cache compartido.
 
 > Source: [Vercel Changelog — Sep 3, 2026](https://vercel.com/changelog/basic-build-machines)
 

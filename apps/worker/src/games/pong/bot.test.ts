@@ -44,6 +44,7 @@ function makeGame(opts?: Partial<PongGameState>): PongGameState {
     startedAtNs: 0n,
     isBot: true,
     status: 'active',
+    botSlot: 2,
     ball: {
       // Ball heading right toward p2 (positive vx)
       x: 400,
@@ -54,6 +55,8 @@ function makeGame(opts?: Partial<PongGameState>): PongGameState {
     },
     p1Y: FIELD_HEIGHT / 2,
     p2Y: FIELD_HEIGHT / 2,
+    p1TargetY: FIELD_HEIGHT / 2,
+    p2TargetY: FIELD_HEIGHT / 2,
     score: { p1: 0, p2: 0 },
     serving: false,
     timeRemainingMs: 60_000,
@@ -64,6 +67,7 @@ function makeGame(opts?: Partial<PongGameState>): PongGameState {
     disconnectedSince: null,
     disconnectedSlot: null,
     lastEndReason: null,
+    suddenDeathMs: 0,
     ...opts,
   };
 }
@@ -197,7 +201,7 @@ describe('PongBot — anticheat pass-through', () => {
       close: vi.fn(),
     } as unknown as import('../../ws/types.js').AuthenticatedWebSocket;
 
-    const result = ac.validateInput(game, input!, mockSocket);
+    const result = ac.validateInput(game, input!);
     expect(result.kind).toBe('accept');
   });
 });
@@ -221,6 +225,179 @@ describe('PongBot — defensive guards', () => {
     // At t=0, no pending reaction queued yet for a ball moving away
     const result = bot.computeInput(game, 0n);
     expect(result).toBeNull();
+  });
+
+  it('computeInput returns null when game has no botSlot (human-vs-human)', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame({ isBot: false, botSlot: null });
+    const result = bot.computeInput(game, BigInt(5_000 * 1_000_000));
+    // Falls back to slot 2 — existing behavior for non-bot games
+    expect(result).toBeNull();
+  });
+});
+
+// ── Slot 1 prediction (Round 2 fix) ──────────────────────────────────────────
+
+describe('PongBot — slot 1 prediction', () => {
+  function makeGameForSlot1(opts?: Partial<PongGameState>): PongGameState {
+    return makeGame({ botSlot: 1, ...opts });
+  }
+
+  it('predicts ball Y when ball travels left toward slot 1 (vx < 0)', () => {
+    const tEmit = BigInt(100 * 1_000_000); // 100ms > hard delay
+    const bot = new PongBot({ difficulty: 'hard' });
+    const game = makeGameForSlot1({
+      ball: { x: 400, y: FIELD_HEIGHT / 2, vx: -300, vy: 0, speed: 300 },
+    });
+    // Step 1: enqueue reaction at t=0 (vx<0 triggers prediction for slot 1)
+    bot.computeInput(game, 0n);
+    // Step 2: emit after delay
+    const input = bot.computeInput(game, tEmit);
+    expect(input).not.toBeNull();
+    expect(input!.playerSlot).toBe(1);
+    expect(input!.paddleY).toBeGreaterThanOrEqual(PADDLE_HEIGHT / 2);
+    expect(input!.paddleY).toBeLessThanOrEqual(FIELD_HEIGHT - PADDLE_HEIGHT / 2);
+  });
+
+  it('returns null when ball moves away from slot 1 (vx >= 0)', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGameForSlot1({
+      ball: { x: 400, y: FIELD_HEIGHT / 2, vx: 300, vy: 0, speed: 300 },
+    });
+    // Ball moving right (away from slot 1) — no prediction for slot 1
+    const result = bot.computeInput(game, 0n);
+    expect(result).toBeNull();
+  });
+
+  it('botSlot=2 still predicts for slot 2 (backwards compatibility)', () => {
+    const tEmit = BigInt(100 * 1_000_000);
+    const bot = new PongBot({ difficulty: 'hard' });
+    // Separate bot instances to avoid shared PRNG state
+    const bot1 = new PongBot({ difficulty: 'hard' });
+    const bot2 = new PongBot({ difficulty: 'hard' });
+    const game1 = makeGameForSlot1({ botSlot: 2 });
+    const game2 = makeGameForSlot1({ botSlot: 2 });
+
+    bot1.computeInput(game1, 0n);
+    bot2.computeInput(game2, 0n);
+
+    const input1 = bot1.computeInput(game1, tEmit);
+    const input2 = bot2.computeInput(game2, tEmit);
+    expect(input1).not.toBeNull();
+    expect(input2).not.toBeNull();
+    expect(input1!.playerSlot).toBe(2);
+    expect(input2!.playerSlot).toBe(2);
+  });
+});
+
+// ── Round 4 Task 7: Continuous target emission ──────────────────────────────
+
+describe('PongBot — continuous target emission (Round 4, Task 7)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(logger.info).mockClear();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('emits at ~30 Hz after delay: same target, incrementing sequence', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame();
+
+    // t=0 — sign change (0→1), creates pending, no emission (before delay)
+    bot.computeInput(game, 0n);
+
+    // t=200ms (>140 ms normal delay) — first emission
+    const r1 = bot.computeInput(game, BigInt(200 * 1_000_000));
+    expect(r1).not.toBeNull();
+    const targetY = r1!.paddleY;
+
+    // t=240ms (~40 ms later, >33.33 ms throttle) — second emission, same target
+    const r2 = bot.computeInput(game, BigInt(240 * 1_000_000));
+    expect(r2).not.toBeNull();
+    expect(r2!.paddleY).toBe(targetY);
+    expect(r2!.sequenceNumber).toBe(r1!.sequenceNumber + 1);
+
+    // t=280ms — third emission
+    const r3 = bot.computeInput(game, BigInt(280 * 1_000_000));
+    expect(r3).not.toBeNull();
+    expect(r3!.paddleY).toBe(targetY);
+    expect(r3!.sequenceNumber).toBe(r2!.sequenceNumber + 1);
+
+    // Between emits (220 ms < 200+33.33) — null (throttle active)
+    const rBetween = bot.computeInput(game, BigInt(220 * 1_000_000));
+    expect(rBetween).toBeNull();
+  });
+
+  it('stops emitting when ball direction flips (toward → away)', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame();
+
+    bot.computeInput(game, 0n); // enqueue
+
+    const r1 = bot.computeInput(game, BigInt(200 * 1_000_000));
+    expect(r1).not.toBeNull();
+
+    // Flip direction: ball now moves left (away from p2 slot)
+    game.ball.vx = -300;
+
+    // Should clear pending via sign-change branch, return null
+    const r2 = bot.computeInput(game, BigInt(250 * 1_000_000));
+    expect(r2).toBeNull();
+  });
+
+  it('logs INFO pong:bot_approach on first emission of each approach', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame();
+
+    bot.computeInput(game, 0n);
+
+    // First approach — should log
+    bot.computeInput(game, BigInt(200 * 1_000_000));
+
+    let calls = vi.mocked(logger.info).mock.calls;
+    expect(calls).toHaveLength(1);
+    expect(calls[0][0]).toBe('pong:bot_approach');
+    const args1 = calls[0][1] as Record<string, unknown>;
+    expect(args1.duelId).toBe(DUEL_ID);
+    expect(args1.slot).toBe(2);
+    expect(args1).toHaveProperty('targetY');
+    expect(args1).toHaveProperty('currentY');
+    expect(args1).toHaveProperty('delta');
+
+    // Second approach (same bot, different duelId)
+    const bot2 = new PongBot({ difficulty: 'normal' });
+    const game2 = makeGame({ duelId: 9999n, seed: SEED + 1 });
+    bot2.computeInput(game2, 0n);
+    bot2.computeInput(game2, BigInt(200 * 1_000_000));
+
+    calls = vi.mocked(logger.info).mock.calls;
+    expect(calls).toHaveLength(2); // one per approach
+    expect(calls[1][0]).toBe('pong:bot_approach');
+  });
+
+  it('continues incrementing sequence across approaches', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame();
+
+    // First approach: emit
+    bot.computeInput(game, 0n);
+    const r1 = bot.computeInput(game, BigInt(200 * 1_000_000));
+    expect(r1).not.toBeNull();
+    const seq1 = r1!.sequenceNumber;
+
+    // Flip direction away → clears pending
+    game.ball.vx = -300;
+    bot.computeInput(game, BigInt(250 * 1_000_000));
+
+    // Flip direction back toward bot → new approach
+    game.ball.vx = 300;
+    bot.computeInput(game, 0n); // re-queue with new sequenceNumber
+    const r2 = bot.computeInput(game, BigInt(200 * 1_000_000));
+    expect(r2).not.toBeNull();
+    expect(r2!.sequenceNumber).toBe(seq1 + 1);
   });
 });
 

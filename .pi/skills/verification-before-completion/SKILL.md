@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Verification Before Completion
 
-> Verificado: 2026-08-26 (Vitest 4.1.11/5.0.0-rc.2, Biome 2.5.10, Pino 10.3.1, TypeScript 7.0.2, Hardhat 3.9.1, viem 2.55.x, Stryker 8.x — principios EVERGREEN)
+> Verificado: 2026-09-22 (Vitest ^5.0.1 GA, Biome ^2.5.14, TypeScript ~6.0.3, Hardhat ^3.17.0 + rocketh ^0.21.0, viem ^2.56.x, Stryker ^10.0.0 — principios EVERGREEN)
 
 ## Overview
 
@@ -101,7 +101,7 @@ Si un test falla: (1) fix inmediato, o (2) abrir issue y linkear en el `.skip`. 
 ```
 ❌ tsc --noEmit exits 0  →  "funciona"
 ❌ pnpm build exits 0   →  "listo para producción"
-❌ receipt.status === 1 →  "la transacción hizo lo esperado"
+❌ receipt.status === 1 →  "la transacción hizo lo esperado" · no verifica valores del evento
 
 ✅ tsc exits 0  +  tests pasan  +  output revisado  +  edge cases cubiertos
 ✅ receipt.status === 1  +  parseEventLogs confirma valores esperados
@@ -122,7 +122,7 @@ Cada capa tiene su propia secuencia obligatoria. Tests pasan ≠ capa verificada
 #### Contracts (`contracts/`)
 
 ```bash
-# 1. Tests automatizados (Hardhat 3.9.1+)
+# 1. Tests automatizados (Hardhat ^3.17.0)
 cd contracts && npx hardhat test           # solidity + nodejs
 cd contracts && npx hardhat test nodejs    # solo TS/node:test
 cd contracts && npx hardhat test solidity  # solo .t.sol
@@ -133,7 +133,7 @@ cd contracts && npx hardhat test solidity  # solo .t.sol
 #    Cross-ref: aderyn-analysis, solidity-testing
 
 # 3. Deploy en Saigon (testnet real — obligatorio antes de declarar "listo")
-cd contracts && npx hardhat run scripts/deploy.ts --network saigon
+cd contracts && npx hardhat run scripts/deploy.ts --network saigon  # rocketh ^0.21.0 handle deploy
 
 # 4. Smoke test manual: deposit/withdraw de importe pequeño en Saigon
 #    Verificar que el evento on-chain coincide con lo esperado (ver §On-chain)
@@ -144,15 +144,16 @@ cd contracts && npx hardhat run scripts/deploy.ts --network saigon
 #### Worker (`apps/worker/`)
 
 ```bash
-# 1. Tests automatizados (Vitest 4.1+ con pool=forks obligatorio)
+# 1. Tests automatizados (Vitest ^5.0.1 GA con pool=forks obligatorio)
 cd apps/worker && npx vitest run --pool=forks --reporter=agent
 
-# 2. Mutation testing (Stryker 8.x) — domain logic crítico
-#    Ranear antes de PR sobre el diff (strymek config: testRunner=vitest, mutate=src/**/*.ts)
+# 2. Mutation testing (Stryker ^10.0.0) — domain logic crítico
+#    Ranear antes de PR sobre el diff (config: testRunner=vitest, mutate=src/**/*.ts)
 #    Mutation score ≥ 80% en código de fundos (matchmaking, nonce queue, saga).
 #    Thoughtworks Radar Vol 34 (Mutating — Adopt): mutation testing como sensor de calidad.
 #    Si no pasa: NO declarar worker verificado.
 #    Nota: stryker.run puede tardar 3-10min en workspace grande; aceptable pre-PR.
+#    Stryker 10: mutation filtering por diff-scoped, fixtures, concurrent worker pools.
 
 # 3. Verificación de concurrencia: 2 clientes WS simultáneos local
 #    Conectar dos clientes en paralelo, ejecutar flujos que compartan estado
@@ -162,7 +163,7 @@ cd apps/worker && npx vitest run --pool=forks --reporter=agent
 
 **Anti-pattern**: correr solo 1 cliente WS no detecta race conditions en mutex/nonce queue.
 
-Nota Vitest 4: el reporter `agent` (alias de `minimal`) se auto-activa en entorno AI y reduce drásticamente tokens. Si no lo detecta, pasarlo explícito.
+Nota Vitest 5.0 GA: el reporter `agent` se activa con `--reporter=agent` (alias de `minimal`). Features GA: Soft Nav support, `mockThrow`, `vi.when()`, `toMatchTextContent`, `--repeats`, `detect-async-leaks` (ver vitest-worker-testing para details).
 
 #### Frontend (`apps/web/`)
 
@@ -174,22 +175,22 @@ cd apps/web && npx vitest run --reporter=agent
 pnpm dlx react-doctor@latest apps/web --score
 # Si score < 100: NO declarar frontend verificado
 
-# 3. Flujo manual completo en Saigon:
+# 3. Flujo manual completo en Saigon (rocketh ^0.21.0):
 #    connect wallet → deposit USDC → crear duelo → completar duelo → withdraw
 #    Cada paso: verificar evento on-chain + balance UI coincide con contrato
 ```
 
-**Anti-pattern**: `react-doctor` con score 85 "es suficiente" — el floor es 100, sin excepciones. Ver Vitest 4.1.11 con `--reporter=agent` para output agente optimizado. Vitest 5.0.0-rc.2 introduce `inlineProjects` que extiende root config por defecto, `vi.when()` API, y async assertion fail.
+**Anti-pattern**: `react-doctor` con score 85 "es suficiente" — el floor es 100, sin excepciones. Ver Vitest ^5.0.1 GA con `--reporter=agent` para output agente optimizado. Vitest 5 GA: `inlineProjects` extiende root config por defecto, `vi.when()` API, `mockThrow`, `toMatchTextContent`, `--repeats`, `detect-async-leaks` (ver vitest-worker-testing para details).
 
 #### Lint y Build (todos los paquetes)
 
 ```bash
-# Lint (Biome 2.5.10) -- exit code != 0 si hay errores
+# Lint (Biome ^2.5.14) -- exit code != 0 si hay errores
 pnpm exec biome check .
 pnpm exec biome ci .   # CI mode: falla en warnings (más estricto)
 pnpm exec biome check . --reporter=concise  # modo agente: output reducido (ahorra tokens)
 
-# Reglas promoted desde nursery (v2.5.x):
+# Reglas promoted desde nursery (v2.5.x → v2.5.14 stable):
 #   noUndeclaredClasses, noUnusedClasses, use-error-cause, no-unnecessary-conditions
 #   73+ reglas promovidas de nursery a stable
 #   noRestrictedDependencies: detecta deps reemplazables (e18e/replacements.fyi)
@@ -297,9 +298,9 @@ This is non-negotiable.
 | `solidity-testing` | Comandos de verificacion para contratos Hardhat | Pre-deploy verificacion |
 | `slither-analysis` | Slither static analysis — post-compilacion | Pre-deploy verificacion |
 | `aderyn-analysis` | Aderyn (Cyfrin) static analysis — complemento a Slither | Pre-deploy verificacion |
-| `e2e-testing-patterns` | Playwright 1.62 — video modes, `browser.bind()` para testing agentic con MCP | Antes de release |
+| `e2e-testing-patterns` | Playwright 1.63.x — WebP screenshots, AbortSignal, isolated retries, waitForFunction | Antes de release |
 | `systematic-debugging` | Si la verificacion falla, volver a investigar root cause | Cuando un test no pasa |
 | `vitest-worker-testing` | Real WS harness Q2 2026 — setup para 2 clientes WS simultáneos | Verificación runtime Worker |
 | `usdc-erc20-approval-flows` | §3.2: `parseEventLogs` para confirmar evento vs expected en transfers USDC | Verificación on-chain post-TX |
-| `playwright-best-practices` | v1.62: agent-browser a11y, isolated retries, waitForFunction, WebP screenshots | E2E con auth y storage |
+| `playwright-best-practices` | v1.63.x: AbortSignal, WebP screenshots, isolated retries, waitForFunction, scroll:none, test locks, aria traces | E2E con auth y storage |
 | `defi-security` | Invariant checks — `sum(balances) + sum(escrows) == USDC.balanceOf` pattern | Después de cualquier test que mueva fondos |

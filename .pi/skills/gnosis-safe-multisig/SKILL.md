@@ -35,7 +35,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> **Verificado: 2026-09-08** — protocol-kit `8.0.6` (ago 2026, [NPM](https://www.npmjs.com/package/@safe-global/protocol-kit)) / api-kit `5.0.3` (ago 2026, [NPM](https://www.npmjs.com/package/@safe-global/api-kit)) / types-kit `4.0.1` ([CHANGELOG](https://raw.githubusercontent.com/safe-global/safe-core-sdk/main/packages/protocol-kit/CHANGELOG.md)) / relay-kit `5.0.0` / testing-kit `0.3.0` / sdk-starter-kit `4.0.0`. Safe v1.5.0 released (Module Guards, repo rename a `safe-fndn/safe-smart-account`). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` MANDATORY. Ver: [v1.5.0 contracts](https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0), [safe-deployments](https://github.com/safe-global/safe-deployments/releases/tag/v1.37.62).
+> **Verificado: 2026-09-22** — protocol-kit `8.0.7` (ago 2026, [NPM](https://www.npmjs.com/package/@safe-global/protocol-kit)) / api-kit `5.0.3` (ago 2026, [NPM](https://www.npmjs.com/package/@safe-global/api-kit)) / types-kit `4.0.1` ([CHANGELOG](https://raw.githubusercontent.com/safe-global/safe-core-sdk/main/packages/protocol-kit/CHANGELOG.md)) / relay-kit `5.0.0` / testing-kit `0.3.0` / sdk-starter-kit `4.0.0`. Safe v1.5.0 released (Module Guards, repo rename a `safe-fndn/safe-smart-account`). Ronin still on v1.3.0 canonical — `safeVersion: '1.3.0'` MANDATORY. Ver: [v1.5.0 contracts](https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0), [safe-deployments `1.37.63`](https://github.com/safe-global/safe-deployments/releases/tag/v1.37.63).
 > **Ronin Guardian role migration (Jun 2026):** Guardian role moved from Conduit Multisig 1 to RoninConduitOwner eth:0xE9Ad97… (5-of-6 joint Ronin/Conduit Safe: 4 Ronin + 2 Conduit signers). ProxyAdminOwner rotated 2026-05-21. Full L2BEAT Stage 0 audit trail: https://disco.l2beat.com/ui/p/roninnetwork.
 > **UI update (May 2026):** `multisig.roninchain.com` ahora hace 301 redirect a `ronin.safe.onchainden.com` (Den-operated). Ambas URLs funcionan; la canónica es la nueva.
 > **protocol-kit v7 breaking:** `DEFAULT_SAFE_VERSION` pasó de `1.3.0` → `1.4.1`. Sin `safeVersion: '1.3.0'` explícito, el SDK predice una dirección diferente y falla en Ronin.
@@ -86,12 +86,12 @@ Safe acts as the `owner` of UUPS proxies. All privileged calls
 ## 3. SDK Setup
 
 ```bash
-pnpm add @safe-global/protocol-kit@^8.0.6 \
+pnpm add @safe-global/protocol-kit@^8.0.7 \
          @safe-global/api-kit@^5.0.3 \
          @safe-global/types-kit@^4.0.1
 ```
 
-**Versiones (Sep 2026):** protocol-kit `8.0.6` (ago 2026), api-kit `5.0.3` (ago 2026), relay-kit `5.0.0`, sdk-starter-kit `4.0.0`, types-kit `4.0.1`, testing-kit `0.3.0`.
+**Versiones (Sep 2026):** protocol-kit `8.0.7` (sep 2026), api-kit `5.0.3` (sep 2026), relay-kit `5.0.0`, sdk-starter-kit `4.0.0`, types-kit `4.0.1`, testing-kit `0.3.0`.
 
 **Breaking changes v8.x (Ronin-relevantes):**
 
@@ -352,14 +352,15 @@ Ninguno fue bug de smart contract — todo operacional. Tu auditoría Solidity N
 | Versión | Estado Ronin (Sep 2026) | Cuándo migrar |
 |---|---|---|
 | v1.3.0 | **Canonical desplegado** | Status quo (mantener) |
-| v1.4.1 | `canonical` + `zksync` — Ronin chain id `2020` NO presente en `safe-deployments` v1.37.62 | Esperar despliegue oficial Den/SAFE. NO desplegar manualmente — perderías compatibilidad con UI |
-| v1.5.0 | `canonical` en Ethereum, Arbitrum, BSC, Polygon, Optimism, Base, etc. — **NO Ronin** (`safe-deployments v1.37.62` Sep 2026 confirma: Ronin chainId 2020 ausente). v1.5.0 releases: [safe-fndn v1.5.0](https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0) | N/A para Ronin — Module Guards útil cuando llegue. **Repo renombrado**: `safe-global/safe-contracts` → `safe-fndn/safe-smart-account` ([PR #719](https://github.com/safe-fndn/safe-smart-account/issues/719)) |
+| v1.4.1 | `canonical` + `zksync` — Ronin chain id `2020` NO presente en `safe-deployments` 1.37.63 | Esperar despliegue oficial Den/SAFE. NO desplegar manualmente — perderías compatibilidad con UI |
+| v1.5.0 | `canonical` en Ethereum, Arbitrum, BSC, Polygon, Optimism, Base, etc. — **NO Ronin** (`safe-deployments 1.37.63` Sep 2026 confirma: Ronin chainId 2020 ausente). v1.5.0 releases: [safe-fndn v1.5.0](https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0) | N/A para Ronin — Module Guards útil cuando llegue. **Repo renombrado**: `safe-global/safe-contracts` → `safe-fndn/safe-smart-account` ([PR #719](https://github.com/safe-fndn/safe-smart-account/issues/719)) |
 
 **Verificación periódica** (script para `/verify-skills`):
 
 ```bash
 curl -s https://raw.githubusercontent.com/safe-global/safe-deployments/main/src/assets/v1.4.1/safe.json \
   | jq -e '.networkAddresses["2020"]' && echo "v1.4.1 LIVE on Ronin" || echo "still v1.3.0 only"
+# safe-deployments registry: https://github.com/safe-global/safe-deployments/releases (latest: 1.37.63)
 ```
 
 **Ronin L2 hardfork completado (12 mayo 2026, block #55,577,490):** ~10h downtime. Estado confirmado post-fork:
@@ -441,7 +442,7 @@ Cross-ref: `deploy-ronin` (sección hardfork), `solidity-ronin` (post-L2 EVM dif
 - Ronin Transaction Service: https://transaction.multisig.roninchain.com
 - Safe v1.3.0 contract repo: https://github.com/safe-fndn/safe-smart-account/tree/v1.3.0-libs.0
 - Safe v1.5.0 changelog (deprecations, Module Guards, repo rename): https://github.com/safe-fndn/safe-smart-account/releases/tag/v1.5.0
-- [safe-deployments registry (v1.37.62 — latest, Aug 6 2026):](https://github.com/safe-global/safe-deployments/releases/tag/v1.37.62)
+- **safe-deployments** [1.37.63 — latest, Sep 2026):](https://github.com/safe-global/safe-deployments/releases/tag/v1.37.63)
 - safe-tx-hashes-util (Cyfrin verifier): https://github.com/pcaversaccio/safe-tx-hashes-util
 - Drift hack analysis (Cyfrin): https://www.cyfrin.io/blog/drift-hack-learnings
 - Drift incident report (BlockSec): https://blocksec.com/blog/drift-protocol-incident-multisig-governance-compromise-via-durable-nonce-exploitation
