@@ -68,5 +68,5 @@
     "commit-msg": "bash scripts/hooks/commit-msg.sh",
     "post-merge": "bash scripts/hooks/post-merge.sh"
   },
-  "packageManager": "pnpm@12.1.0"
+  "packageManager": "pnpm@12.5.1"
 }
