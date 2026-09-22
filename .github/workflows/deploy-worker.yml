@@ -34,7 +34,8 @@ jobs:
 
       - name: Diagnose token (temporary)
         run: |
-          railway whoami || echo "WHOAMI_FAILED: token cannot authenticate"
+          railway whoami
+          if ($LASTEXITCODE -ne 0) { echo "WHOAMI_FAILED: token cannot authenticate" }
 
       - name: Deploy
         run: railway up --project 624e4f1c-7038-4e5b-b556-b9cf90580315 --environment production --service worker --ci
