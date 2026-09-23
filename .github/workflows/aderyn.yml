@@ -54,6 +54,18 @@ jobs:
         shell: bash
         run: |
           echo "::warning::Aderyn 0.6.8 crashes with Fatal compiler bug! ingesting this codebase ASTs (reproduced on Linux via WSL — upstream bug). No Windows binary published (darwin/linux only). Skipped, not passing. See docs/runbooks/wsl-setup.md."
+          {
+            echo ""
+            echo "## Aderyn"
+            echo ""
+            echo "**Upstream crash — skipped, not passing.**"
+            echo ""
+            echo "@cyfrin/aderyn 0.6.8 crashes with \`Fatal compiler bug!\` while ingesting this project's compiled ASTs — reproduced on Linux inside WSL 2 (so it is an upstream bug with this codebase, not a Windows limitation)."
+            echo ""
+            echo "No Windows binary is published (darwin/linux only), so the npm postinstall script rejects this platform with a non-zero exit."
+            echo ""
+            echo "**Action:** The gate is skipped, not passing. Report the upstream bug at [Cyfrin/aderyn](https://github.com/Cyfrin/aderyn) with this project's compiler artifacts. See [docs/runbooks/wsl-setup.md](../runbooks/wsl-setup.md) for WSL context."
+          } >> $GITHUB_STEP_SUMMARY
 
       - name: Checkout
         if: runner.os == 'Linux'
