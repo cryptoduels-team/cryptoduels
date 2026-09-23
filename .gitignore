@@ -124,6 +124,10 @@ pendiente-*.md
 
 # Security scan reports
 gitleaks.sarif
+# Written by scripts/security-slither-wsl.sh and the Slither workflow
+contracts/slither-results.json
+# Written by the Aderyn workflow
+contracts/aderyn-results.json
 
 # skill-sync backup
 .pi/skills/skill-sync/assets/.agents-backup.md
