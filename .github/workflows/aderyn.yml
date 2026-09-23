@@ -22,6 +22,7 @@
 # Therefore this gate is SKIPPED, not passing, on this Windows runner.
 # Remediation: enable WSL2 on the runner (`wsl --install` + a distro),
 # or add a Linux runner — but NOT `ubuntu-latest` (see above).
+# See docs/runbooks/wsl-setup.md for the installation, hardening and resource limits.
 # https://docs.github.com/en/actions/hosting-your-own-runners
 
 name: Aderyn
