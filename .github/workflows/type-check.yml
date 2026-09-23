@@ -26,9 +26,11 @@
 #   first (its `type-check` script), because the Next.js compiler generates
 #   imports that tsc needs. The baseline mechanism is retired.
 #
-# Trigger: pull_request to main only. We deliberately do NOT trigger on push
-# to main because branch protection should require this check on PRs and we
-# want a single source of truth for status. (Adding push later is trivial.)
+# Trigger: pull_request to main AND push to main.
+# Adding push protects main from drifting undetected between merges —
+# without it, a PR can pass type-check, merge cleanly, and main could
+# already be in a broken state from a subsequent untested push.
+# We run the same gate on both paths to ensure main is always clean.
 
 name: Type Check
 
@@ -37,6 +39,22 @@ on:
     branches: [main]
     # Scopes the gate to files that affect type-checking so docs-only PRs
     # do not consume runner time (the runner is single-threaded).
+    paths:
+      - 'apps/web/**'
+      - 'apps/worker/**'
+      - 'packages/shared/**'
+      - 'contracts/**'
+      - 'apps/web/tsconfig*'
+      - 'apps/worker/tsconfig*'
+      - 'packages/shared/tsconfig*'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - '.github/workflows/type-check.yml'
+  # Also run on push to main so the gate protects main from undetected drift
+  # between merges (see header comment).
+  push:
+    branches: [main]
     paths:
       - 'apps/web/**'
       - 'apps/worker/**'
