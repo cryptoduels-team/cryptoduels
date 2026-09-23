@@ -13,6 +13,7 @@ on:
       - 'pnpm-lock.yaml'
       - 'biome.json'
       - '.github/workflows/skills.yml'
+      - 'AGENTS.md'
   push:
     branches: [main]
     paths:
@@ -23,6 +24,7 @@ on:
       - 'pnpm-lock.yaml'
       - 'biome.json'
       - '.github/workflows/skills.yml'
+      - 'AGENTS.md'
   workflow_dispatch:
 
 concurrency:

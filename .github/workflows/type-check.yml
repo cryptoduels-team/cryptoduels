@@ -35,6 +35,19 @@ name: Type Check
 on:
   pull_request:
     branches: [main]
+    # Scopes the gate to files that affect type-checking so docs-only PRs
+    # do not consume runner time (the runner is single-threaded).
+    paths:
+      - 'apps/web/**'
+      - 'apps/worker/**'
+      - 'packages/shared/**'
+      - 'apps/web/tsconfig*'
+      - 'apps/worker/tsconfig*'
+      - 'packages/shared/tsconfig*'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - '.github/workflows/type-check.yml'
 
 # Cancel in-flight runs of this workflow when a new commit is pushed to the
 # same PR — type-checks are deterministic, so an older run is wasted CI time.
