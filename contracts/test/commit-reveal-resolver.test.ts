@@ -45,11 +45,6 @@ const CR_ABI = [
   { name: 'getCommitment', type: 'function', inputs: [{ name: 'duelId', type: 'uint256' }, { name: 'player', type: 'address' }], outputs: [{ name: 'commitment', type: 'bytes32' }, { name: 'choice', type: 'uint8' }, { name: 'revealed', type: 'bool' }, { name: 'commitBlock', type: 'uint256' }], stateMutability: 'view' },
 ] as const;
 
-/** Build a typed contract handle for a deployed address */
-function bind(address: `0x${string}`, client: { public: any; wallet: any }) {
-  return getContract({ abi: CR_ABI, address, client });
-}
-
 // ─── Tests ────────────────────────────────────────────────────────────
 
 describe('CommitRevealResolver', () => {
@@ -142,8 +137,8 @@ describe('CommitRevealResolver', () => {
     const grantRoleContract = getContract({ abi: grantRoleAbi, address: proxy.address, client: { public: publicClient, wallet: owner } });
     await grantRoleContract.write.grantRole([OPERATOR_ROLE, crDeployed.address]);
 
-    // Build typed cr contract handle
-    const cr = bind(crDeployed.address, { public: publicClient, wallet: owner });
+    // Build typed cr contract handle — viem.deployContract returns typed contract with write/read
+    const cr = crDeployed;
 
     return {
       testClient,
