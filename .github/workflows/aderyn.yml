@@ -10,19 +10,19 @@
 # This avoids running on frontend/worker-only PRs.
 #
 # Evidence this gate cannot run on this machine:
-#   @cyfrin/aderyn 0.6.x publishes binaries only for:
-#     aarch64-apple-darwin, aarch64-unknown-linux-gnu,
-#     x86_64-apple-darwin, x86_64-unknown-linux-gnu.
-#   No Windows asset is published — the npm postinstall script rejects
-#   this platform with a non-zero exit.
+#   @cyfrin/aderyn 0.6.8 crashes with `Fatal compiler bug!` while ingesting
+#   this project's compiled ASTs — reproduced on Linux inside WSL 2
+#   (so it is an upstream bug with this codebase, not a Windows limitation).
+#
+#   As a secondary fact, no Windows binary is published (darwin/linux only),
+#   so the npm postinstall script rejects this platform with a non-zero exit.
 #
 # Hosted runners are unavailable in this account: every historical
 # ubuntu-latest run shows runner="" and steps=0 (never started).
 #
 # Therefore this gate is SKIPPED, not passing, on this Windows runner.
-# Remediation: enable WSL2 on the runner (`wsl --install` + a distro),
-# or add a Linux runner — but NOT `ubuntu-latest` (see above).
-# See docs/runbooks/wsl-setup.md for the installation, hardening and resource limits.
+# See docs/runbooks/wsl-setup.md for the WSL setup (the distro exists and
+# Slither runs, but Aderyn still crashes upstream).
 # https://docs.github.com/en/actions/hosting-your-own-runners
 
 name: Aderyn
@@ -53,7 +53,7 @@ jobs:
         if: runner.os != 'Linux'
         shell: bash
         run: |
-          echo "::warning::Aderyn cannot run on this Windows runner (no Windows binary is published: darwin/linux only). Skipped, not passing. Remediation: enable WSL2 on the runner or add a Linux runner."
+          echo "::warning::Aderyn 0.6.8 crashes with Fatal compiler bug! ingesting this codebase ASTs (reproduced on Linux via WSL — upstream bug). No Windows binary published (darwin/linux only). Skipped, not passing. See docs/runbooks/wsl-setup.md."
 
       - name: Checkout
         if: runner.os == 'Linux'

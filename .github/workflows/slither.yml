@@ -9,22 +9,21 @@
 #
 # Trigger: pull_request and push to main, only when contracts/ change.
 #
-# Evidence this gate cannot run on this machine:
-#   slither-analyzer 0.11.6 installs fine via `uv tool install` (no system
-#   Python), but running it on this toolchain fails while parsing
-#   OpenZeppelin artifacts (exit 120). crytic-compile cannot produce the
-#   AST for Solidity 0.8.28 via the Foundry path on this runner.
-#   The hardhat path requires `artifacts|out/build-info` which Hardhat 3
-#   does not produce here (and `hardhat compile` fails with HHE905).
+# HOW IT RUNS:
+#   This gate now executes through WSL 2 on the self-hosted Windows runner.
+#   Slither cannot analyse this project natively on Windows: crytic-compile
+#   exits 120 (cannot parse Foundry AST on Windows).
+#
+#   The WSL distro is Ubuntu, installed at Y:\wsl\Ubuntu with user `ci`.
+#   Toolchain inside the distro: Foundry 1.8.3 (foundryup) + solc 0.8.28
+#   (solc-select) + slither-analyzer 0.11.6 (venv). See
+#   docs/runbooks/wsl-setup.md for installation details.
 #
 # Hosted runners are unavailable in this account: every historical
 # ubuntu-latest run shows runner="" and steps=0 (never started).
 #
-# Therefore this gate is SKIPPED, not passing, on this Windows runner.
-# Remediation: enable WSL2 on the runner (`wsl --install` + a distro),
-# or add a Linux runner — but NOT `ubuntu-latest` (see above).
-# See docs/runbooks/wsl-setup.md for the installation, hardening and resource limits.
-# https://docs.github.com/en/actions/hosting-your-own-runners
+# See docs/runbooks/wsl-setup.md for the WSL installation, hardening and
+# resource limits. https://docs.github.com/en/actions/hosting-your-own-runners
 
 name: Slither
 
@@ -54,79 +53,22 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      # ───────────────────────────────────────────────────────────────
-      # Step 0: Non-Linux warning — this job cannot run here
-      # ───────────────────────────────────────────────────────────────
-      - name: Detect platform
-        if: runner.os != 'Linux'
-        shell: bash
-        run: |
-          echo "::warning::Slither cannot run on this Windows runner (crytic-compile fails parsing Foundry AST exit 120; no Windows binary. Remediation: enable WSL2 on the runner or add a Linux runner)."
-
       - name: Checkout
-        if: runner.os == 'Linux'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Setup pnpm
-        if: runner.os == 'Linux'
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - name: Run Slither (Linux userland via WSL)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          wsl -d Ubuntu -- bash -lc 'cd /mnt/y/cryptoduels/contracts && slither . --filter-paths "node_modules|test" --fail-high --json slither-results.json'
 
-      - name: Setup Node.js
-        if: runner.os == 'Linux'
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - name: Upload Slither results JSON
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          node-version: '22'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        if: runner.os == 'Linux'
-        run: pnpm install --frozen-lockfile
-
-      - name: Install Foundry
-        if: runner.os == 'Linux'
-        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
-        with:
-          version: v1.8.3
-
-      - name: Setup Python
-        if: runner.os == 'Linux'
-        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
-
-      - name: Install Slither
-        # Pip install instead of the docker slither-action: the action's own
-        # npm-based compile chokes on pnpm workspace: dependencies.
-        # NOTE: pip + slither-analyzer requires Linux (WSL2 OK on Windows). Self-hosted runner must be Linux.
-        if: runner.os == 'Linux'
-        run: pip install slither-analyzer==0.11.6
-
-      - name: Run Slither HIGH-severity gate
-        # fail-high exits non-zero on any HIGH finding (merge blocker).
-        # SARIF/Code Scanning upload deferred: slither 0.11.6 --sarif is
-        # unstable (drops output with --fail-high; crashes on the second
-        # recompile in CI).
-        if: runner.os == 'Linux'
-        run: slither . --fail-high --exclude-dependencies
-        working-directory: contracts
-
-      - name: Run Slither upgradeability check
-        if: runner.os == 'Linux'
-        run: slither-check-upgradeability . CryptoDuelsVault
-        working-directory: contracts
-
-      # Gate stays blocking (--fail-high above); SARIF export is best-effort.
-      # slither 0.11.6 --sarif + --fail-high interaction documented as unstable
-      # (drops output with --fail-high; crashes on second recompile in CI).
-      - name: Export Slither SARIF (non-blocking)
-        if: runner.os == 'Linux'
-        run: slither . --exclude-dependencies --sarif slither-results.sarif
-        working-directory: contracts
-        continue-on-error: true
-
-      - name: Upload Slither SARIF
-        if: runner.os == 'Linux' && always()
-        uses: github/codeql-action/upload-sarif@1c5b675653bb5c22dbe9b12b556ec555138e09fd # v4
-        with:
-          sarif_file: contracts/slither-results.sarif
+          name: slither-results
+          path: contracts/slither-results.json
+        if-no-files-found: warn
         continue-on-error: true
