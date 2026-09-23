@@ -9,6 +9,9 @@ import {
   parseUnits,
 } from 'viem';
 
+// viem's tuple inference widens to `unknown` without explicit type.
+type Phase = { p1Committed: boolean; p2Committed: boolean; resolved: boolean; blocksRemaining: bigint };
+
 // ─── Helpers ──────────────────────────────────────────────────────────
 
 /** Build a commitment hash: keccak256(msg.sender, duelId, choice, salt) */
@@ -171,8 +174,8 @@ describe('CommitRevealResolver', () => {
       await cr.write.commitChoice([duelId, buildCommitment(player2.account.address, duelId, 1, salt2)], { account: player2.account });
 
       // Wait for MIN_BLOCKS (5)
-      await testClient.increaseTime({ seconds: 300n });
-      await testClient.mine({ blocks: 5n });
+      await testClient.increaseTime({ seconds: 300 });
+      await testClient.mine({ blocks: 5 });
 
       // P1 reveals Rock (0)
       await cr.write.revealChoice([duelId, 0, salt1], { account: player1.account });
@@ -180,7 +183,7 @@ describe('CommitRevealResolver', () => {
       // P2 reveals Paper (1) → auto-resolves (Paper beats Rock)
       await cr.write.revealChoice([duelId, 1, salt2], { account: player2.account });
 
-      const phase = await cr.read.getPhase([duelId]);
+      const phase = (await cr.read.getPhase([duelId])) as Phase;
       assert.ok(phase.resolved, 'Duel should be resolved');
     });
 
@@ -195,13 +198,13 @@ describe('CommitRevealResolver', () => {
       await cr.write.commitChoice([duelId, buildCommitment(player1.account.address, duelId, 1, salt1)], { account: player1.account });
       await cr.write.commitChoice([duelId, buildCommitment(player2.account.address, duelId, 2, salt2)], { account: player2.account });
 
-      await testClient.increaseTime({ seconds: 300n });
-      await testClient.mine({ blocks: 5n });
+      await testClient.increaseTime({ seconds: 300 });
+      await testClient.mine({ blocks: 5 });
 
       await cr.write.revealChoice([duelId, 1, salt1], { account: player1.account });
       await cr.write.revealChoice([duelId, 2, salt2], { account: player2.account });
 
-      const phase = await cr.read.getPhase([duelId]);
+      const phase = (await cr.read.getPhase([duelId])) as Phase;
       assert.ok(phase.resolved, 'Duel should be resolved');
     });
   });
@@ -219,8 +222,8 @@ describe('CommitRevealResolver', () => {
       await cr.write.commitChoice([duelId, buildCommitment(player1.account.address, duelId, 0, salt)], { account: player1.account });
       await cr.write.commitChoice([duelId, buildCommitment(player2.account.address, duelId, 1, wrongSalt)], { account: player2.account });
 
-      await testClient.increaseTime({ seconds: 300n });
-      await testClient.mine({ blocks: 5n });
+      await testClient.increaseTime({ seconds: 300 });
+      await testClient.mine({ blocks: 5 });
 
       // P1 reveals with wrong salt
       try {
@@ -241,8 +244,8 @@ describe('CommitRevealResolver', () => {
       await cr.write.commitChoice([duelId, hash], { account: player1.account });
       await cr.write.commitChoice([duelId, buildCommitment(player2.account.address, duelId, 1, randomSalt())], { account: player2.account });
 
-      await testClient.increaseTime({ seconds: 300n });
-      await testClient.mine({ blocks: 5n });
+      await testClient.increaseTime({ seconds: 300 });
+      await testClient.mine({ blocks: 5 });
 
       // P1 commits with choice=0 but reveals choice=2
       try {
@@ -262,8 +265,8 @@ describe('CommitRevealResolver', () => {
       await cr.write.commitChoice([duelId, buildCommitment(player1.account.address, duelId, 0, salt1)], { account: player1.account });
       await cr.write.commitChoice([duelId, buildCommitment(player2.account.address, duelId, 0, salt2)], { account: player2.account });
 
-      await testClient.increaseTime({ seconds: 300n });
-      await testClient.mine({ blocks: 5n });
+      await testClient.increaseTime({ seconds: 300 });
+      await testClient.mine({ blocks: 5 });
 
       try {
         await cr.write.revealChoice([duelId, 3, salt1], { account: player1.account }); // 3 > MAX_CHOICE
@@ -309,8 +312,8 @@ describe('CommitRevealResolver', () => {
       await cr.write.commitChoice([duelId, hash], { account: player1.account });
       await cr.write.commitChoice([duelId, buildCommitment(player2.account.address, duelId, 1, randomSalt())], { account: player2.account });
 
-      await testClient.increaseTime({ seconds: 300n });
-      await testClient.mine({ blocks: 5n });
+      await testClient.increaseTime({ seconds: 300 });
+      await testClient.mine({ blocks: 5 });
 
       // P2 tries to reveal P1's commitment (same salt and choice, but as P2)
       try {
@@ -338,8 +341,8 @@ describe('CommitRevealResolver', () => {
       // P2 commits for duelId2
       await cr.write.commitChoice([duelId2, buildCommitment(player2.account.address, duelId2, 0, randomSalt())], { account: player2.account });
 
-      await testClient.increaseTime({ seconds: 300n });
-      await testClient.mine({ blocks: 5n });
+      await testClient.increaseTime({ seconds: 300 });
+      await testClient.mine({ blocks: 5 });
 
       // P1 tries to reveal their duelId1 commitment for duelId2
       try {
@@ -382,15 +385,15 @@ describe('CommitRevealResolver', () => {
       await cr.write.commitChoice([duelId, buildCommitment(player2.account.address, duelId, 1, salt2)], { account: player2.account });
 
       // Wait for MIN_BLOCKS_BETWEEN (5 blocks)
-      await testClient.increaseTime({ seconds: 300n });
-      await testClient.mine({ blocks: 5n });
+      await testClient.increaseTime({ seconds: 300 });
+      await testClient.mine({ blocks: 5 });
 
       // P1 reveals
       await cr.write.revealChoice([duelId, 0, salt1], { account: player1.account });
       // P2 reveals → auto-resolves
       await cr.write.revealChoice([duelId, 1, salt2], { account: player2.account });
 
-      const phase = await cr.read.getPhase([duelId]);
+      const phase = (await cr.read.getPhase([duelId])) as Phase;
       assert.ok(phase.resolved, 'Duel should be resolved after valid reveal');
     });
   });
@@ -406,13 +409,13 @@ describe('CommitRevealResolver', () => {
       await cr.write.commitChoice([duelId, buildCommitment(player1.account.address, duelId, 0, salt)], { account: player1.account });
 
       // Wait for COMMIT_DEADLINE_BLOCKS (2000 blocks worth)
-      await testClient.increaseTime({ seconds: 30000n });
-      await testClient.mine({ blocks: 2000n });
+      await testClient.increaseTime({ seconds: 30000 });
+      await testClient.mine({ blocks: 2000 });
 
       // First player claims timeout
       await cr.write.claimCommitTimeout([duelId], { account: player1.account });
 
-      const phase = await cr.read.getPhase([duelId]);
+      const phase = (await cr.read.getPhase([duelId])) as Phase;
       assert.ok(phase.resolved, 'Duel should be resolved via commit timeout');
     });
   });
@@ -430,13 +433,13 @@ describe('CommitRevealResolver', () => {
       await cr.write.commitChoice([duelId, buildCommitment(player2.account.address, duelId, 1, salt2)], { account: player2.account });
 
       // Wait for full reveal deadline
-      await testClient.increaseTime({ seconds: 30000n });
-      await testClient.mine({ blocks: 2010n });
+      await testClient.increaseTime({ seconds: 30000 });
+      await testClient.mine({ blocks: 2010 });
 
       // Claim timeout — P1 (first committer, anti-griefing) wins
       await cr.write.claimTimeout([duelId], { account: player1.account });
 
-      const phase = await cr.read.getPhase([duelId]);
+      const phase = (await cr.read.getPhase([duelId])) as Phase;
       assert.ok(phase.resolved, 'Duel should be resolved via timeout claim');
     });
 
@@ -449,16 +452,16 @@ describe('CommitRevealResolver', () => {
       await cr.write.commitChoice([duelId, buildCommitment(player1.account.address, duelId, 0, salt1)], { account: player1.account });
       await cr.write.commitChoice([duelId, buildCommitment(player2.account.address, duelId, 1, salt2)], { account: player2.account });
 
-      await testClient.increaseTime({ seconds: 300n });
-      await testClient.mine({ blocks: 5n });
+      await testClient.increaseTime({ seconds: 300 });
+      await testClient.mine({ blocks: 5 });
 
       // Both reveal — auto-resolves
       await cr.write.revealChoice([duelId, 0, salt1], { account: player1.account });
       await cr.write.revealChoice([duelId, 1, salt2], { account: player2.account });
 
       // Wait for deadline
-      await testClient.increaseTime({ seconds: 30000n });
-      await testClient.mine({ blocks: 2000n });
+      await testClient.increaseTime({ seconds: 30000 });
+      await testClient.mine({ blocks: 2000 });
 
       try {
         await cr.write.claimTimeout([duelId], { account: player1.account });

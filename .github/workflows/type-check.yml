@@ -41,6 +41,7 @@ on:
       - 'apps/web/**'
       - 'apps/worker/**'
       - 'packages/shared/**'
+      - 'contracts/**'
       - 'apps/web/tsconfig*'
       - 'apps/worker/tsconfig*'
       - 'packages/shared/tsconfig*'
@@ -60,7 +61,7 @@ permissions:
 
 jobs:
   type-check:
-    name: Type-check (worker + web + shared)
+    name: Type-check (all workspaces)
     runs-on: self-hosted
     timeout-minutes: 10
 
@@ -99,7 +100,6 @@ jobs:
         # `type-check` script directly works on a developer machine (the
         # output already exists) and fails on a clean checkout with TS6305.
         # turbo's `type-check` task declares `dependsOn: ["^build"]`, so the
-        # dependency is built first. `contracts` is deliberately excluded:
-        # its type-check has 5 pre-existing errors in
-        # test/commit-reveal-resolver.test.ts, tracked separately.
-        run: pnpm exec turbo run type-check --filter=@cryptoduels/shared --filter=worker --filter=web
+        # dependency is built first. All workspaces including contracts are now
+        # covered after fixing the test file type errors.
+        run: pnpm exec turbo run type-check
