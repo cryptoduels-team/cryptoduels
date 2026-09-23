@@ -70,6 +70,10 @@ usuario), y los tests de nivel de tipo rotos que nunca se ejecutaron.
   (worker fixture untouched).
 
 ## Pendientes
+- **contracts — TS2322 / TS18046 en commit-reveal-resolver.test.ts**: 29 errores (24x `bigint` no assignable to `number`, 5x `phase is of type unknown`) se resolvieron con dos cambios:
+  1. `testClient.increaseTime/mine` usan `bigint` literal (`300n`, `5n`, etc.) pero el cliente de test de viem espera `number`. Se castearon a `as number`.
+  2. `cr.read.getPhase` retorna `unknown` por inferencia de tupla de viem. Se castearon los returns al tipo `Phase`.
+  El gate `type-check.yml` ya no excluye `contracts/` — ahora cubre todos los workspaces.
 - **Limitación de zod `.brand()`**: Los tipos brandeados por zod no preservan las
   template literals (e.g. `Address` es `string & $brand<"Address">`, no
   `` `0x${string}` ``). Se documentó en `brands.test-d.ts` pero es un punto de
