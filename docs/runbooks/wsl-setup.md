@@ -64,18 +64,45 @@ appendWindowsPath=false
 ```
 
 ### Python y Slither
-El distro está externamente gestionado (PEP 668), por lo que **nunca se ejecuta
-`pip install` a nivel global**. Se usa un venv:
+
+El intérprete del venv es **Python 3.12** (uv-managed). La versión del sistema
+(distro) es 3.14 y **no se usa**: slither 0.11.6 falla en 3.14 dentro de `main_impl`
+con `UnboundLocalError: cannot access local variable 'sys'` (línea 844; 893 con
+`--disable-color`), y lo peor: **el fallo sale 0**, por lo que un gate ingenuo
+parece correcto mientras no se analiza nada.
+
+Instalación actual:
 ```bash
-python3 -m venv /home/ci/venvs/sec
-source /home/ci/venvs/sec/bin/activate
-pip install slither-analyzer==0.11.6
+# uv por usuario en ~/.local/bin (fuente oficial: https://astral.sh/uv)
+# Instalador: curl -L https://astral.sh/uv/install.sh | sh
+uv python install 3.12
+uv venv --python 3.12 /home/ci/venvs/sec
+uv pip install --python /home/ci/venvs/sec/bin/python slither-analyzer==0.11.6
 ```
-El binario se enlaza en `/usr/local/bin` para que sea visible en PATH:
+
+El binario se enlaza en `/usr/local/bin` (como root, porque `/usr/local/bin`
+requiere privilegios):
 ```bash
 sudo ln -sf /home/ci/venvs/sec/bin/slither /usr/local/bin/slither
-sudo ln -sf /home/ci/venvs/sec/bin/slither-check-upgradeability /usr/local/bin/slither-check-upgradeability
 ```
+
+**Nota:** `slither-check-upgradeability` no forma parte del paquete
+`slither-analyzer==0.11.6`; `command -v` falla tanto dentro como fuera del venv.
+El gate de CI no lo usa (la seguridad de upgrades UUPS se cubre con
+`@openzeppelin/upgrades-core`, ver nota de cobertura no mapeada más abajo).
+
+**Por qué `--fail-high` no basta:** Slither 0.11.6 ignora `--fail-high`: un
+finding HIGH sigue saliendo 0 (verificado con un contrato de prueba con reentrancy).
+Por eso el veredicto viene de `scripts/security-slither-wsl.sh` parseando el
+informe JSON y fallando en modo cerrado cuando no existe o no tiene la clave
+`results.detectors`. El runbook debe decir esto porque es la razón de ser del
+script.
+
+**Cobertura no mapeada:** La seguridad de upgrades UUPS **no está cubierta** por
+el gate de Slither. Se valida con OpenZeppelin
+`@openzeppelin/upgrades-core` (el motor detrás de `hardhat-upgrades`). El gate
+usa `scripts/security-slither-wsl.sh` como única fuente de verdad sobre cómo se
+ejecuta el gate.
 
 ### Foundry y solc
 Foundry se instaló con el `foundryup` oficial (versión **1.8.3**, coincide con
@@ -107,11 +134,12 @@ upstream al procesar los ASTs compilados. El gate de CI se mantiene saltado
 y el bug debería reportarse upstream a Cyfrin/aderyn.
 
 ### Verificación de Slither
-Invocación verificada y resultado:
+Invocación verificada (script `security-slither-wsl.sh` como fuente de verdad):
 ```bash
-cd /mnt/y/cryptoduels/contracts
-slither . --filter-paths "node_modules|test" --fail-high --json slither-results.json
-# exit 0 — 42 contracts analysed, 100 detectors, 5 non-HIGH findings
+bash /mnt/y/cryptoduels/scripts/security-slither-wsl.sh /mnt/y/cryptoduels /tmp/_summary.md
+# exit 0 — 5 non-HIGH findings (3 INFO, 2 MEDIUM)
+# Escribe slither-results.json (relativo al dir contracts/) y resumen en stdout.
+# Escribe el markdown en la ruta del step summary de GitHub.
 ```
 
 ### Rendimiento del montaje
@@ -121,15 +149,10 @@ Leer el repo por `/mnt/y` funciona correctamente a través del puente
 para recoger el informe generado.
 
 ## Cableado del CI
-El gate de Slither ahora corre a través de WSL en el runner Windows (ver
+El gate de Slither corre a través de WSL en el runner Windows (ver
 `.github/workflows/slither.yml`). El gate de Aderyn permanece saltado
 por el bug upstream (ver `.github/workflows/aderyn.yml`).
 
-Invocación de WSL en el workflow (PowerShell):
-```yaml
-      - name: Run Slither (Linux userland via WSL)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          wsl -d Ubuntu -- bash -lc 'cd /mnt/y/cryptoduels/contracts && slither . --filter-paths "node_modules|test" --fail-high --json slither-results.json'
-```
+Script principal: `scripts/security-slither-wsl.sh` — fuente de verdad
+para cómo se ejecuta el gate. Recibe el path del repo (Linux) y opcionalmente
+la ruta del step summary de GitHub.
