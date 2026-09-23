@@ -27,8 +27,10 @@ describe('Branded types — type-level tests', () => {
       // @ts-expect-error — raw string is not a branded DuelId
       const _raw: DuelId = '0xabc';
 
-      // Type-level: confirm DuelId is not assignable to plain string.
-      // This verifies the brand is enforced by the compiler.
+      // Type-level: confirm DuelId is assignable to plain string.
+      // Zod .brand() narrows the base type (string & $brand<"DuelId">),
+      // so DuelId extends string evaluates to true — the brand is a
+      // structural intersection, not a type replacement.
       type _NoString = DuelId extends string ? false : true;
       expectTypeOf<_NoString>().toEqualTypeOf<false>();
     });
@@ -83,11 +85,15 @@ describe('Branded types — type-level tests', () => {
       const _duelId: DuelId = `0x${'ab'.repeat(32)}` as DuelId;
       const _address: Address = `0x${'ab'.repeat(20)}` as Address;
 
-      // Both are branded string types, but the brands are distinct so they
-      // are not assignable to each other. The compiler enforces this.
-      // The @ts-expect-error is no longer needed because expectTypeOf()
-      // on an actual value already reports a mismatch when the branded
-      // types differ (the check moved from a bare type param to a value).
+      // Both are branded string types with distinct brand markers.
+      // Compile-time proof: assigning one branded type to the other
+      // must fail to compile in both directions (bidirectional).
+      // @ts-expect-error — Address is not assignable to DuelId
+      const _duelIdFromAddress: DuelId = _address;
+      // @ts-expect-error — DuelId is not assignable to Address
+      const _addressFromDuelId: Address = _duelId;
+
+      // Value-based check: the actual value types also differ.
       expectTypeOf(_address).not.toMatchTypeOf<DuelId>();
     });
 

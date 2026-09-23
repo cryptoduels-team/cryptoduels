@@ -14,6 +14,10 @@
 # porque cada automatizacion de grupo corre en una sesion distinta y refresca los
 # mismos archivos: el solapamiento produce conflictos de merge entre PRs.
 # Lo verifica scripts/skills/validate-skills.mjs (skill en dos grupos, o repetida
+# dentro de un grupo, es fallo) y lo ejecuta el job "Skills Layer" de cada PR,
+# de modo que una re-introduccion de overlap falla el mismo dia en CI en lugar
+# de surfear semanas despues como conflictos de merge entre PRs.
+# Lo verifica scripts/skills/validate-skills.mjs (skill en dos grupos, o repetida
 # dentro de un grupo, es fallo).
 
 groups:

@@ -1,4 +1,4 @@
-# Security audit CI gate — pnpm audit and TruffleHog secret scan.
+# Security audit CI gate — pnpm audit, SBOM, and TruffleHog secret scan.
 #
 # WHY this workflow exists:
 #   Security NOT_IMPL gaps — vulnerability-scanner (pnpm audit, SBOM, Semgrep),
@@ -12,21 +12,22 @@
 #
 # Runner: self-hosted (this account has no hosted minutes).
 #
-# Jobs:
-#   pnpm-audit   — blocking dependency CVE scan. Runs `pnpm audit --prod
-#                  --audit-level moderate` on self-hosted. Current result:
-#                  "No known vulnerabilities found", exit 0.
-#   sbom         — informational SBOM generation (CycloneDX JSON) for
-#                  apps/web, apps/worker, and contracts. Uses the pinned
-#                  `@cyclonedx/cdxgen` package (not the non-existent `cdxgen`).
-#   semgrep      — REMOVED. No Docker, no Python/pip on the runner, and the
-#                  image tag was unpinned. The repository already has a passing
-#                  Semgrep check from `semgrep-cloud-platform/scan` which covers
-#                  this concern. Do not invent a replacement that cannot run.
-#   trufflehog   — blocking secret scan. Uses the official CLI pinned by
-#                  version and verified against the release's published SHA-256
-#                  checksum (same pattern as gitleaks in secret-scan.yml).
-#                  Scans the full history with `--results=verified`.
+# Job: single job with three steps:
+#   1. pnpm audit   — blocking dependency CVE scan. Runs `pnpm audit --prod
+#      --audit-level moderate` on self-hosted. Current result:
+#      "No known vulnerabilities found", exit 0.
+#   2. SBOM         — informational SBOM generation (CycloneDX JSON) for
+#      apps/web, apps/worker, and contracts. Uses the pinned
+#      `@cyclonedx/cdxgen` package (not the non-existent `cdxgen`).
+#   3. trufflehog   — blocking secret scan. Uses the official CLI pinned by
+#      version and verified against the release's published SHA-256
+#      checksum (same pattern as gitleaks in secret-scan.yml).
+#      Scans the full history with `--results=verified`.
+#
+# Rationale for single job: on a single serialized runner three jobs cost
+# three checkouts, three toolchain setups and three installs for one
+# logical gate. Merging saves wall-clock time by sharing the checkout and
+# dependency tree across all three gates.
 
 name: Security Audit
 
@@ -60,16 +61,25 @@ permissions:
 
 jobs:
   # ──────────────────────────────────────────────────────────────────
-  # 1. pnpm audit — dependency CVE scan (blocking)
+  # Security Audit — single job, three steps (shared setup, shared deps)
   # ──────────────────────────────────────────────────────────────────
-  pnpm-audit:
-    name: pnpm audit (CVE scan)
+  security-audit:
+    name: Security Audit
     runs-on: self-hosted
-    timeout-minutes: 10
+    timeout-minutes: 30
 
     steps:
+      # Pin all third-party actions to a full commit SHA (renovate-friendly
+      # comment carries the human-readable version). This is the OpenSSF
+      # Scorecard recommendation: tags are mutable, SHAs are not.
+      # Checkout with fetch-depth: 0 needed for TruffleHog full-history scan.
+      # pnpm install and node_modules are unaffected by the wide checkout
+      # (pnpm caches at the store level).
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
@@ -81,37 +91,21 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
+        # --frozen-lockfile is the default in CI for pnpm but we set it
+        # explicitly so the intent is unmistakable in PR review.
         run: pnpm install --frozen-lockfile
 
+      # ───────────────────────────────────────────────────────────────
+      # Step 1: pnpm audit — dependency CVE scan (blocking)
+      # ───────────────────────────────────────────────────────────────
       - name: Run pnpm audit
         # audit-level moderate: exits 1 on moderate+ vulnerabilities.
         # Blocking gate — no "non-blocking on existing noise".
         run: pnpm audit --prod --audit-level moderate
 
-  # ──────────────────────────────────────────────────────────────────
-  # 2. SBOM generation (CycloneDX JSON) — informational artifact
-  # ──────────────────────────────────────────────────────────────────
-  sbom:
-    name: SBOM generation (CycloneDX)
-    runs-on: self-hosted
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: '22'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
+      # ───────────────────────────────────────────────────────────────
+      # Step 2: SBOM generation (CycloneDX JSON) — informational artifact
+      # ───────────────────────────────────────────────────────────────
       - name: Generate SBOM (apps/web)
         run: pnpm dlx @cyclonedx/cdxgen@12.8.4 -t pnpm -o web-sbom.json --package-manager pnpm apps/web
 
@@ -133,25 +127,13 @@ jobs:
           retention-days: 90
           if-no-files-found: warn
 
-  # ──────────────────────────────────────────────────────────────────
-  # 3. TruffleHog — secret scanning (blocking)
-  # ──────────────────────────────────────────────────────────────────
-  # REMOVED: semgrep — no Docker, no Python/pip on self-hosted runner.
-  # The image tag was unpinned (against pin-by-digest standard).
-  # semgrep-cloud-platform/scan already covers Semgrep on this repo
-  # and passes on this PR. Do not invent a replacement that cannot run.
-  trufflehog:
-    name: TruffleHog (secret scan)
-    runs-on: self-hosted
-    timeout-minutes: 10
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-
+      # ───────────────────────────────────────────────────────────────
+      # Step 3: TruffleHog — secret scanning (blocking)
+      # ───────────────────────────────────────────────────────────────
+      # REMOVED: semgrep — no Docker, no Python/pip on self-hosted runner.
+      # The image tag was unpinned (against pin-by-digest standard).
+      # semgrep-cloud-platform/scan already covers Semgrep on this repo
+      # and passes on this PR. Do not invent a replacement that cannot run.
       - name: Download TruffleHog binary
         # SHA-256: 72e05f2b6759c275b0232d309ce58ec7cf0c8252c61823afe7509a20818bce30
         shell: bash

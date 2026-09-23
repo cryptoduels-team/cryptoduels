@@ -389,6 +389,8 @@ export class PongGameManager {
       const pending = this.forfeitTimers.get(duelId);
       if (pending) clearTimeout(pending.handle);
     }
+    // Tear down every per-duel collection — a long-lived manager must not
+    // retain references to finished games, and this teardown is idempotent.
     this.forfeitTimers.clear();
     this.games.clear();
     this.playerToGame.clear();
