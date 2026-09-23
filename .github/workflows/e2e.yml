@@ -93,6 +93,7 @@ jobs:
       - name: Select specs for this change
         id: select
         if: github.event_name == 'pull_request'
+        shell: bash
         # `BASE_REF` goes through `env:` like the other selector values. `${{ }}` is
         # substituted into the script before the shell parses it. `github.base_ref` is
         # pinned to `main` by the `branches` filter above, so this is not exploitable
@@ -104,6 +105,7 @@ jobs:
 
       - name: Show selection reason
         if: github.event_name == 'pull_request'
+        shell: bash
         # Never interpolate selector output into `run:` with `${{ }}`. That text is
         # substituted into the script BEFORE the shell parses it, so a path from the
         # PR's own diff — `reason` embeds one — would be executed as shell syntax.
@@ -136,6 +138,7 @@ jobs:
       # word-splits into separate file arguments, which is what Playwright needs.
       - name: Run money paths (blocking)
         if: github.event_name == 'pull_request'
+        shell: bash
         working-directory: apps/web
         env:
           CI: 'true'
@@ -151,6 +154,7 @@ jobs:
       # tier fails and the broader picture matters most. Measured on the first PR run.
       - name: Run advisory specs (non-blocking)
         if: always() && github.event_name == 'pull_request' && steps.select.outputs.advisory != ''
+        shell: bash
         continue-on-error: true
         working-directory: apps/web
         env:
@@ -163,6 +167,7 @@ jobs:
       # `main` — there is no scheduled run behind it any more.
       - name: Run full suite (push and manual)
         if: github.event_name != 'pull_request'
+        shell: bash
         working-directory: apps/web
         run: |
           pnpm exec playwright test --project=chromium \
