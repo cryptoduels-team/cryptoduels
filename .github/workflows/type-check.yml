@@ -79,17 +79,14 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # ---- The gate itself --------------------------------------------------
-      # Each workspace runs its own `type-check` script (see package.json).
-      # `apps/web`'s script runs `next typegen && tsc --noEmit` because the
-      # Next.js compiler generates type imports that tsc requires.
-      - name: Type-check apps/worker (strict)
-        working-directory: apps/worker
-        run: pnpm run type-check
-
-      - name: Type-check apps/web (strict)
-        working-directory: apps/web
-        run: pnpm run type-check
-
-      - name: Type-check packages/shared (strict)
-        working-directory: packages/shared
-        run: pnpm run type-check
+      - name: Type-check shared, worker and web (strict)
+        # Go through turbo so the workspace graph is respected: apps/worker
+        # references the composite packages/shared project, whose declaration
+        # output lives in packages/shared/dist. Running each workspace's
+        # `type-check` script directly works on a developer machine (the
+        # output already exists) and fails on a clean checkout with TS6305.
+        # turbo's `type-check` task declares `dependsOn: ["^build"]`, so the
+        # dependency is built first. `contracts` is deliberately excluded:
+        # its type-check has 5 pre-existing errors in
+        # test/commit-reveal-resolver.test.ts, tracked separately.
+        run: pnpm exec turbo run type-check --filter=@cryptoduels/shared --filter=worker --filter=web
