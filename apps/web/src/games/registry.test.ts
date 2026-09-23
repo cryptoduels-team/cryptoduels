@@ -6,10 +6,10 @@ import { GAME_ICONS, getGame, getGameIcon } from './registry';
 describe('getGame', () => {
   it('getGame(0) returns coinFlipPlugin', () => {
     const game = getGame(0);
-    expect(game).toBeDefined();
     expect(game).toBe(coinFlipPlugin);
     expect(game!.id).toBe(0);
-    expect(game!.name).toBeDefined();
+    expect(game!.name).toBeTypeOf('string');
+    expect(game!.name.length).toBeGreaterThan(0);
     expect(game!.resolutionMode).toBe('vrf');
   });
 

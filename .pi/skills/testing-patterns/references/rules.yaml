@@ -61,9 +61,9 @@ rules:
 
   - id: testing-patterns/pattern/factory-pattern
     type: pattern
-    target: "**/factories/*.ts"
-    expect: "create.*Fixture|create.*Builder"
-    description: "Factory pattern para test data: defaults realistas + override por test. Una factory por entidad de dominio."
+    target: "**/*factories*/**/*.ts"
+    expect: "make[A-Z].*\\(|build[A-Z].*\\("
+    description: "Factory pattern para test data: defaults realistas + override por test. naming make*|build* por entidad de dominio."
     severity: warn
 
   - id: testing-patterns/pattern/fake-timers

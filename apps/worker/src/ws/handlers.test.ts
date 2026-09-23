@@ -15,6 +15,17 @@ import { CLOSE_CODES } from './close-codes.js';
 
 vi.mock('../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
+  WideEvent: class WideEvent {
+    constructor(public action: string) {}
+    add(_key: string, _value: unknown) {
+      return this;
+    }
+    emit(_level: 'info' | 'warn' | 'error' | 'debug' | 'off') {}
+    info() {}
+    debug() {}
+    warn() {}
+    error() {}
+  },
 }));
 
 vi.mock('./rate-limiter.js', () => ({

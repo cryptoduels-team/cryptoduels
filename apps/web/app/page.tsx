@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { CTASection } from '@/landing/CTASection';
+import { FAQSection } from '@/landing/FAQSection';
 import { Footer } from '@/landing/Footer';
 import { GamesSection } from '@/landing/GamesSection';
 import { HeroSection } from '@/landing/HeroSection';
@@ -7,6 +8,7 @@ import { HowItWorksSection } from '@/landing/HowItWorksSection';
 import { HeroReveal, ScrollReveal } from '@/landing/LandingAnimations';
 import { LandingNav } from '@/landing/LandingNav';
 import { StatsSection } from '@/landing/StatsSection';
+import { TrustSection } from '@/landing/TrustSection';
 
 // Landing-specific metadata. Overrides the generic default in app/layout.tsx
 // with copy tuned for the home page (the most SEO-relevant route).
@@ -29,6 +31,8 @@ export default function HomePage() {
           <HowItWorksSection />
         </ScrollReveal>
         <StatsSection />
+        <TrustSection />
+        <FAQSection />
         <CTASection />
       </main>
       <Footer />

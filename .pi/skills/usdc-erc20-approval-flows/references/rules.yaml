@@ -41,10 +41,10 @@ rules:
     severity: error
 
   - id: usdc-erc20-approval-flows/no-stale-allowance
-    type: anti-pattern
+    type: pattern
     target: "apps/web/**/useDeposit*"
     expect: "refetchAllowance"
-    description: "No usar allowance sin refetch antes de writeContractAsync — stale cache race"
+    description: "Debe usar refetchAllowance() antes de writeContractAsync — evita stale cache race"
     severity: error
 
   - id: usdc-erc20-approval-flows/no-prepare-contract-write
@@ -92,7 +92,7 @@ rules:
 
   - id: usdc-erc20-approval-flows/error-parser
     type: pattern
-    target: "apps/web/**/parseWriteError*"
+    target: "apps/web/src/wallet/lib/parse-errors.ts"
     expect: "BaseError"
     description: "Usar viem BaseError.walk() para errores tipados — no string matching"
     severity: warn

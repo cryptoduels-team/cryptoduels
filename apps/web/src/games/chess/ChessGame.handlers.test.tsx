@@ -30,8 +30,8 @@ const {
       onIllegalMoveRejected: () => void;
     },
   },
-  timerHandlersRef: { current: null as any },
-  botHandlersRef: { current: null as any },
+  timerHandlersRef: { current: null as null | { onTimeout: (winner: string) => void } },
+  botHandlersRef: { current: null as null | { onMoveApplied: (...args: unknown[]) => void } },
   actionsSpy: vi.fn(),
   isMockModeRef: { value: true },
   capturedActions: {
@@ -73,14 +73,14 @@ vi.mock('@/games/chess/useChessActions', () => ({
 
 vi.mock('@/games/chess/useChessTimer', () => ({
   useChessTimer: (config: unknown) => {
-    timerHandlersRef.current = config;
+    timerHandlersRef.current = config as typeof timerHandlersRef.current;
     return { whiteTimeMs: 60_000, blackTimeMs: 45_000, syncTime: vi.fn() };
   },
 }));
 
 vi.mock('@/games/chess/useChessBot', () => ({
   useChessBot: (config: unknown) => {
-    botHandlersRef.current = config;
+    botHandlersRef.current = config as typeof botHandlersRef.current;
   },
 }));
 

@@ -17,16 +17,17 @@
  *  - Max button: disabled-while-loading, full-precision drain, error-reset.
  */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeQueryClient } from '@/shared/lib/query-client';
 import { WithdrawPage } from '@/wallet/withdraw/WithdrawPage';
 import { applyWithdrawDefaults, makeFlow } from './withdraw-test-harness';
 
-// Mock QueryClient for tests (no actual queries run in WithdrawPage).
-const testQueryClient = new QueryClient({
+// Fresh QueryClient for tests (no actual queries run in WithdrawPage).
+const testQueryClient = makeQueryClient({
   defaultOptions: { queries: { retry: false } },
 });
 

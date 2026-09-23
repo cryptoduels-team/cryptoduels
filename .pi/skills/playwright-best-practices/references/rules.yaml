@@ -20,14 +20,14 @@ rules:
   - id: playwright-best-practices/anti-pattern/css-selectors
     type: anti-pattern
     target: "**/*.spec.ts"
-    expect: "page.locator('.btn"
+    expect: "page[.]locator[.]btn"
     description: "No usar selectores CSS brittle. Priorizar getByRole (prioridad 1)."
     severity: warn
 
   - id: playwright-best-practices/config/fail-on-flaky-tests
     type: config
     target: "**/playwright.config.*"
-    expect: "failOnFlakyTests: !!process.env.CI"
+    expect: "failOnFlakyTests"
     description: "failOnFlakyTests activado en CI — bloquea merges de tests flaky."
     severity: warn
 

@@ -49,7 +49,7 @@ El filtro senior **NO** es un gate exclusivo de R3. Es una lente activa en R0, R
 
 Si la respuesta es no en cualquier ronda → finding clasificado por severidad y **resuelto en la ronda actual**, no diferido. R3 mantiene el gate de cierre formal con las 9 preguntas, pero el espíritu se aplica desde R0.
 
-### 2. Anti-aplazamiento (ponytail: tueste al tocarlo)
+### 2. Anti-aplazamiento
 
 Si en cualquier ronda detectas un bug, error, anti-patrón, validación faltante, error handling silencioso o cualquier defecto de calidad en un archivo tocado por el diff o por los fixes que aplicas durante el review:
 
@@ -248,15 +248,24 @@ Capturar `git rev-parse HEAD` como `BASELINE_SHA`. Cada ronda posterior corre el
 
 Si diff toca `contracts/**`, `apps/worker/src/**/auth/**`, `apps/web/src/wallet/**` o `**/operator**` → cargar skill `self-security-audit` para integrar en R2.
 
-### Paso 0.6: Graph risk preview (code-review-graph)
+### Paso 0.6: Graph risk preview (codegraph)
 
-Ver sección original de v2.6.0 (Paso 0.6) — no ha cambiado.
+Evaluar el impacto estructural del diff con codegraph (la herramienta nativa del repositorio, no un MCP):
+
+```bash
+codegraph affected <files...>   # tests afectados por los archivos tocados
+codegraph impact <symbol>       # radio de impacto de un simbolo
+codegraph callers <symbol>      # demostrar acoplamiento inesperado (sin callers desde capas externas)
+```
+
+No existe un "risk score" numérico con la herramienta actual de grafo. La guia es la combinacion:
+diff review + affected test set + impact radius + visual inspection del grafo.
 
 ### Gate R0
 
 Si CRITICAL/HIGH sin resolver tras Paso 0.1-0.3 → **NO avanzar a R1**. Escalar al usuario.
 
-**Reclasificación por grafo**: si el risk score del grafo indica alta criticidad, reclasificar SUBSTANTIAL aunque el conteo de archivos diga MODERATE. Registrar en `review/{branch}/{sha7}/R0/graph-risk`.
+**Reclasificación por grafo**: si el radio de impacto (codegraph impact) o los tests afectados (codegraph affected) indican alta criticidad, reclasificar SUBSTANTIAL aunque el conteo de archivos diga MODERATE. Registrar en `review/{branch}/{sha7}/R0/graph-risk`.
 
 ---
 
@@ -266,7 +275,7 @@ Si CRITICAL/HIGH sin resolver tras Paso 0.1-0.3 → **NO avanzar a R1**. Escalar
 
 ### Paso 1.0: Graph context enrichment
 
-Enriquecer contexto con el grafo estructural (mismo bloque que R0 Paso 0.6).
+Enriquecer contexto con el grafo estructural via codegraph (mismo bloque que R0 Paso 0.6).
 
 ### Paso 1.1: Lanzar THOROUGH team (todos en paralelo)
 
@@ -293,7 +302,7 @@ Ver sección original de v2.6.0 (Paso 1.1c) — no ha cambiado.
 
 ### Paso 1.2: Domain model check
 
-Cargar skills transversales (`clean-code`, `ponytail`) y domain model check. Ver sección original de v2.6.0 (Paso 1.2) — no han cambiado.
+Cargar skill transversal `clean-code` y domain model check. Ver sección original de v2.6.0 (Paso 1.2) — no han cambiado.
 
 ### Paso 1.3: Clasificar hallazgos + filtro senior ligero
 
@@ -343,7 +352,7 @@ Lanzar los 4 agentes del STANDARD team en paralelo sobre el diff incremental `gi
 
 ### Paso 2.1b: Graph coupling check
 
-Detectar acoplamientos inesperados y hubs en código tocado. Ver sección original de v2.6.0 (Paso 2.1b) — no ha cambiado.
+Detectar acoplamientos inesperados y hubs en código tocado con `codegraph callers <symbol>` para verificar que ningun simbolo del dominio recibe callers desde capas externas.
 
 ### Paso 2.2: Verificar root-cause de fixes R1
 
@@ -377,7 +386,7 @@ Lanzar el STANDARD team con foco en simplificación y polish.
 
 ### Paso 3.1a: Graph quality check (Polish)
 
-Métricas objetivas de calidad. Ver sección original de v2.6.0 (Paso 3.1a) — no ha cambiado.
+Métricas objetivas de calidad. Verificar que no se han introducido hubs o acoplamientos circulares con codegraph.
 
 ### Paso 3.1b: LSP find_references
 

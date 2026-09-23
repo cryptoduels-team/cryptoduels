@@ -11,13 +11,14 @@
  * A QueryClientProvider is needed by wagmi's internals.
  */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeQueryClient } from '@/shared/lib/query-client';
 
-// Mock QueryClient for tests (no actual queries run in WalletOverviewInner).
-const testQueryClient = new QueryClient({
+// Fresh QueryClient for tests (no actual queries run in WalletOverviewInner).
+const testQueryClient = makeQueryClient({
   defaultOptions: { queries: { retry: false } },
 });
 

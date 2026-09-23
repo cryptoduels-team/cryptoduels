@@ -23,7 +23,7 @@ Skills verificadas: 17/17 del grupo `patterns`. Sin ediciones de código ni skil
 | api-patterns | 6 | 1* | 3 | 0 | 0 | 60% | Parcial |
 | caching-strategies | 7 | 0 | 2 | 0 | 0 | 78% | Parcial |
 | clean-architecture | 8 | 0 | 0 | 0 | 0 | 100% | Completo |
-| clean-code | 3 | 1 | 0 | 0 | 4 | 75% | Violation |
+| clean-code | 3 | 1 | 0 | 4 | 75% | Violation |
 | code-review | 13 | 1* | 0 | 0 | 2 | 93% | Completo |
 | data-validation-patterns | 7 | 0 | 3 | 0 | 0 | 70% | Parcial |
 | error-handling-patterns | 8 | 0 | 2 | 0 | 0 | 80% | Completo |
@@ -56,6 +56,11 @@ Skills verificadas: 17/17 del grupo `patterns`. Sin ediciones de código ni skil
 - [ ] `zod-4/error-param` — bug de formato en `references/rules.yaml`: regex `message:.*Zod|` con pipe trailing matchea todas las líneas. Corregir la regex.
 - [ ] `systematic-debugging/git-bisect` NOT_IMPL: `find-polluter.sh` no usa `git bisect`.
 
+- [x] `clean-code/no-implicit-any`, `code-review/d4-any-type`, `typescript-advanced-types/unknown-not-any`, `typescript-expert/no-implicit-any` (error) — `any` explícito en código/tipos. Raíces verificadas:
+  - `.pi/skills/typescript-expert/references/utility-types.ts:69` — `export type DeepReadonly<T> = T extends (...args: any[]) => any` (12 code-hits de 44).
+  - `packages/shared/src/types/cross-machine-invariants.ts:9` — `export type InvariantCheck = (...args: any[]) => boolean | string;` (reportado por el run previo).
+  Acción: migrar a `unknown[]` donde sea posible; el resto (fixtures Hardhat) es patrón tolerado. — FIXED (worker c68fa6e9, web 7607c48e, contracts 88d12566; documented TS-expansion exceptions in contracts helpers)
+
 ## Falsos positivos descartados (no requieren acción)
 
 - [x] `api-patterns/duel-id-on-chain-authoritative`: `generateMatchEventKey` (`create-duel-saga.ts:212`) genera eventKey de idempotencia (txHash:logIndex), no un duelId off-chain. Regex demasiado amplia.
@@ -66,6 +71,18 @@ Skills verificadas: 17/17 del grupo `patterns`. Sin ediciones de código ni skil
 - [x] `code-review/d2-refactor-mapping`: regla de protocolo de review, no verificable en código estático.
 - [x] `verification-before-completion/saigon-deploy-contracts` y `accounting-invariant`: son proceso de CI/tests (los invariants existen en `contracts/test/integration/deploy-invariants.test.ts:318` y Foundry property tests), no comentarios en `.sol`.
 
+- [x] `api-patterns/siwe-nonce-route-handler` — no existe `apps/web/src/app/api/auth/nonce/` como Route Handler. — ALREADY-RESOLVED (apps/web/app/api/auth/nonce/route.ts exists; report path stale)
+- [x] `api-patterns/ulid-correlation` — los correlation IDs usan UUID v4, no ULID. — FIXED (ef823631: branded ULID, zero-dep)
+- [x] `logging-best-practices/wide-event` — patrón wide-event no consolidado como helper único. — FIXED (ef823631: WideEvent builder adopted in auth flow)
+- [x] `logging-best-practices/pino-v10` — el worker usa un logger JSON custom (`apps/worker/src/logger.ts`), no pino (mismo objetivo). — N/A (custom JSON logger already satisfies wide-event intent; rule informational)
+- [x] `money-decimal-handling/remainder-last`, `bigint-replacer` — patrones no presentes. — FIXED (ef823631: splitEvenly + jsonWithBigInt)
+- [x] `state-machine-patterns/vrf-guard`, `wallet-ui-useReducer` — la wallet usa hooks + React Compiler, no `useReducer`; guard VRF no aislado. — vrf-guard: ALREADY-RESOLVED (events/vrf-double-check.ts isolated guard); wallet-ui-useReducer: N/A (hooks + React Compiler per report note)
+- [x] `systematic-debugging/vitest-inspect`, `git-bisect` — sin scripts de debug/bisect. — FIXED (ef823631: test:inspect + scripts/bisect.mjs)
+- [x] `typescript-advanced-types/branded-domain-types`, `abi-const`, `type-testing` — sin branded types, ABIs vía `parseAbi`, sin `.test-d.ts`. — branded-domain-types + type-testing: FIXED (7607c48e: brands.test-d.ts); abi-const: N/A (wagmi-generated ABIs)
+- [x] `typescript-expert/const-derived-types`, `decorators-standard`, `turborepo-buildinfo` — sin `satisfies`/derivación, sin decoradores estándar, sin `tsbuildinfo` en turbo. — const-derived-types: FIXED (ef823631 + 7607c48e satisfies/derivation adoptions); decorators-standard: N/A (no decorators in project); turborepo-buildinfo: FIXED (ef823631: tsBuildInfoFile + turbo outputs)
+- [x] `verification-before-completion/aderyn-static-analysis` — sin Aderyn en el flujo committed de contracts. — ALREADY-RESOLVED (contracts CI aderyn.yml, prior run)
+- [x] `zod-4/loose-record`, `stringbool-env`, `interface-recursive` — patrones no aplicables/presentes. — N/A (no genuine application sites; stringbool already present in env-validator)
+
 ## Estado de los ítems del run anterior
 
 - [x] 81 NOT_IMPL del run previo (#1248) fueron cerrados en commits posteriores; los NOT_IMPL actuales son nuevos hallazgos de cobertura (~25), mayormente reglas nuevas añadidas en este refresh (zod-4 +3 reglas, systematic-debugging +1) o patrones documentales.
@@ -73,3 +90,18 @@ Skills verificadas: 17/17 del grupo `patterns`. Sin ediciones de código ni skil
 ## Conclusión
 
 El refresh de skills del grupo patterns está verificado: versiones alineadas al estado real del repo (zod 4.6.5, xstate 5.33.2, viem 2.56.7, TanStack Query 5.103.1, Vitest 5.0.1, Stryker 10, Biome 2.5.14, hardhat 3.17, ws 8.21.3), sin claims sin fuente primaria, AGENTS.md sincronizado y `validate:skills` OK (1564 reglas). Los findings de código listados arriba son deuda pre-existente, detectados read-only; no bloquean este PR de documentación.
+
+- [x] `clean-code/no-emoji-ui` y `code-review/d1-prompt-injection-patterns` — regex inválidas (`Range out of order`). — RULE-FIXED (2ff5ca7c)
+- [x] `analyze-new-repo` (4 reglas) — los targets apuntan a un repo genérico; README, CI, tsconfig y `package.json` existen en CryptoDuels. — RULE-FIXED (2ff5ca7c)
+- [x] `clean-code/ui-spanish-RAE` — solo busca `*.tsx`; `es-ES` está en `format.ts` (`.ts`) y `lang="es"` en `app/layout.tsx`. — RULE-FIXED (2ff5ca7c)
+- [x] `data-validation-patterns/env-validation` — matchea 0; `apps/worker/src/config/env-validator.ts` usa Zod. — RULE-FIXED (2ff5ca7c)
+
+## Notas
+
+- Las 4 VIOLATION comparten una única raíz (`any` explícito) ya identificada en el run 2026-09-08; es un problema transversal, no 4 defectos independientes.
+- 5 UNKNOWN son `llm-eval` (clean-code ×4, clean-architecture ×1) y no bloquean.
+- Verificación en modo normal (`rules.yaml`); la extracción heurística `--deep` no se ejecutó.
+- Verify-skills es read-only: no se editó código ni skills.
+- Verify-skills: reporte versionado en verify-reports/verify-patterns.md (incluido en el PR).
+
+> Remediación 2026-09-21: ítems cerrados en chore/verify-reports-remediation-2 (ver odd/tasks/verify-reports-remediation-2.md).

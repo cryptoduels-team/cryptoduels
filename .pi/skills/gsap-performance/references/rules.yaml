@@ -27,14 +27,14 @@ rules:
   - id: gsap-performance/anti-pattern-stray-tweens
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "gsap.to"
+    expect: "gsap[.]to|gsap[.]from|gsap[.]timeline"
     description: "NO crear tweens fuera de useGSAP — causan memory leaks en unmount"
     severity: error
 
   - id: gsap-performance/anti-pattern-react-compiler-assumes
     type: anti-pattern
     target: "apps/web/src/**/*.{ts,tsx}"
-    expect: "useEffect"
+    expect: "useEffect.*gsap[.]|useEffect.*timeline|useEffect.*[.]to|useEffect.*[.]from"
     description: "El React Compiler NO limpia GSAP side effects — usar useGSAP con scope siempre"
     severity: error
 

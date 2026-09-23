@@ -28,7 +28,7 @@ rules:
   - id: ronin-waypoint-integration/only-wagmi-v2
     type: version
     target: "apps/web/package.json"
-    expect: '"wagmi": "^2'
+    expect: "wagmi@^2"
     description: "Proyecto en wagmi v2 (actual). Migrar a v3 cuando se planifique — v3.breaking: useAccount→useConnection (migraciónde v2 a v3 ya investigada)"
     severity: warn
 
@@ -36,8 +36,8 @@ rules:
   - id: ronin-waypoint-integration/no-skip-transports
     type: anti-pattern
     target: "apps/web/**/*.{ts,tsx}"
-    expect: "getDefaultConfig"
-    description: "No omitir transports en getDefaultConfig — default Skynet sunset, siempre pasar URL tercero"
+    expect: "getDefaultConfig.*appMetadata"
+    description: "No omitir transports en getDefaultConfig — default Skynet sunset, siempre pasar URL tercero. Detecta llamadas sin transports:"
     severity: error
 
   - id: ronin-waypoint-integration/no-waypoint-address-equals-wallet
@@ -71,14 +71,14 @@ rules:
   # --- Pattern rules ---
   - id: ronin-waypoint-integration/keyless-config
     type: pattern
-    target: "apps/web/**/providers*"
+    target: "apps/web/src/wallet/config/wagmi.ts"
     expect: "keylessWalletConfig"
     description: "Configurar keylessWalletConfig con clientId en tanto-widget"
     severity: error
 
   - id: ronin-waypoint-integration/transports-config
     type: pattern
-    target: "apps/web/**/providers*"
+    target: "apps/web/src/wallet/config/wagmi.ts"
     expect: "transports"
     description: "Especificar transports con RPC de terceros (Alchemy/Chainstack/dRPC)"
     severity: error

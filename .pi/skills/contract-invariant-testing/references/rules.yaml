@@ -90,8 +90,8 @@ rules:
   - id: contract-invariant-testing/foundry-version-pin
     type: config
     target: ".github/workflows/*.yml"
-    expect: "foundryup.*--version.*v1\\.8|foundryup.*--version.*nightly"
-    description: "CI must pin foundryup version with --version flag (immutable release model since Foundry v1.0.0)"
+    expect: "foundry-toolchain.*v1\\.8"
+    description: "CI must pin Foundry version (foundry-toolchain action with v1.8.x)"
     severity: error
 
   - id: contract-invariant-testing/expectemit-preserve-reverts

@@ -10,15 +10,16 @@
  *  - Modal onOpenChange(false) calls closeConnectModal.
  */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import { mock } from '@wagmi/connectors';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { createConfig, http, WagmiProvider } from 'wagmi';
 import { hardhat } from 'wagmi/chains';
+import { makeQueryClient } from '@/shared/lib/query-client';
 
-const testQueryClient = new QueryClient({
+const testQueryClient = makeQueryClient({
   defaultOptions: { queries: { retry: false } },
 });
 

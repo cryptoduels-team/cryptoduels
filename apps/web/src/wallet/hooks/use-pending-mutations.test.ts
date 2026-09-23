@@ -1,7 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeQueryClient } from '@/shared/lib/query-client';
 import { usePendingMutations } from './use-pending-mutations.js';
 
 vi.mock('@tanstack/react-query', async (importOriginal) => {
@@ -15,7 +16,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
 const { useMutationState } = await import('@tanstack/react-query');
 
 function createWrapper() {
-  const queryClient = new QueryClient({
+  const queryClient = makeQueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return function Wrapper({ children }: { children: ReactNode }) {

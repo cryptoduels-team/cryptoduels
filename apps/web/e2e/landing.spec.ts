@@ -1,35 +1,30 @@
 import { expect, test } from '@playwright/test';
+import { LandingPage } from './pages/landing-page';
 
 test.describe('Landing page', () => {
+  let landing: LandingPage;
+
   test.beforeEach(async ({ page }) => {
-    await page.goto('/');
+    landing = new LandingPage(page);
+    await landing.goto();
   });
 
+  // POM demonstration: LandingPage encapsulates locators and actions.
+  // See e2e-testing-patterns/pattern/page-object-model.
   test('loads with correct title and metadata', async ({ page }) => {
-    await expect(page).toHaveTitle(/CryptoDuels/);
+    await landing.assertTitle();
     // Verify lang attribute is Spanish
     const lang = await page.locator('html').getAttribute('lang');
     expect(lang).toBe('es');
   });
 
-  test('hero section is visible with CTA', async ({ page }) => {
-    const hero = page
-      .locator('section')
-      .filter({ has: page.getByRole('heading', { name: /Duelos por USDC/i }) });
-    await expect(hero).toBeVisible();
-
-    // Main headline parts
-    await expect(page.getByText('Duelos por USDC.')).toBeVisible();
-    await expect(page.getByText('Gana al instante.')).toBeVisible();
-
-    // CTA button
-    const cta = page.getByRole('link', { name: /Empezar a jugar/i });
-    await expect(cta).toBeVisible();
+  test('hero section is visible with CTA', async () => {
+    // POM encapsulates all hero assertions.
+    await landing.assertHeroVisible();
   });
 
   test('hero CTA navigates to /lobby', async ({ page }) => {
-    const cta = page.getByRole('link', { name: /Empezar a jugar/i });
-    await cta.click();
+    await landing.clickStart();
     await page.waitForURL('**/lobby');
     expect(page.url()).toContain('/lobby');
   });

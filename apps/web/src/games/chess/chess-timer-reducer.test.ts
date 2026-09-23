@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { TimerAction } from './chess-timer-reducer';
 import {
   INITIAL_TIME_MS,
   INITIAL_TIMER_STATE,
@@ -196,7 +197,10 @@ describe('chess-timer-reducer', () => {
   });
 
   it('returns same reference for unknown actions', () => {
-    const next = timerReducer(INITIAL_TIMER_STATE, { type: 'UNKNOWN' } as any);
+    // Invalid action — cast through unknown to exercise the default case.
+    const next = timerReducer(INITIAL_TIMER_STATE, {
+      type: 'UNKNOWN',
+    } as unknown as TimerAction);
     expect(next).toBe(INITIAL_TIMER_STATE);
   });
 });

@@ -78,7 +78,7 @@ rules:
 
   - id: rns-integration/queryclient-staletime
     type: pattern
-    target: "apps/web/**/queryClient*"
+    target: "apps/web/src/shared/lib/query-options.ts"
     expect: "staleTime.*24.*hour|staleTime.*86400000"
     description: "QueryClient RNS overrides: staleTime 24h, gcTime 7d"
     severity: warn
@@ -86,8 +86,8 @@ rules:
   - id: rns-integration/aria-label-rns
     type: pattern
     target: "apps/web/src/shared/ui/PlayerName*"
-    expect: "aria-label"
-    description: "PlayerName debe incluir aria-label con nombre RNS + address para screen readers"
+    expect: "aria-label|sr-only"
+    description: "PlayerName debe exponer nombre RNS + address a screen readers (aria-label con rol apropiado o span sr-only)"
     severity: warn
 
   - id: rns-integration/chainid-required

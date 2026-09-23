@@ -10,18 +10,24 @@
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { vi } from 'vitest';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
-import { PLAYER_A } from './constants.js';
+
+/** Options for makeWs. */
+export interface MakeWsOpts {
+  /** Player address; pass `undefined` to test auth-gated paths. */
+  address?: `0x${string}`;
+}
 
 /**
- * Create a mock AuthenticatedWebSocket with message tracking.
+ * Create a fake authenticated WebSocket for tests.
  *
  * Tracks all sent messages in an internal `_sent` array accessible
  * via `sentMessages(ws)` and `findSent(ws, type)`.
  */
-export function makeWs(address: `0x${string}` = PLAYER_A): AuthenticatedWebSocket {
+export function makeWs(opts?: `0x${string}` | MakeWsOpts): AuthenticatedWebSocket {
   const sent: ServerMessage[] = [];
+  const addr = typeof opts === 'object' ? opts.address : opts;
   return {
-    address,
+    address: addr,
     authenticated: true,
     connectedAt: Date.now(),
     isAlive: true,

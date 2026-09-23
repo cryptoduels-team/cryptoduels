@@ -11,8 +11,5 @@ contracts/node_modules/
 dist/
 node_modules/
 
-# Temp directories
-temp-ponytail-clone/
-
 # Lockfiles (no secrets, just hashes)
 pnpm-lock.yaml

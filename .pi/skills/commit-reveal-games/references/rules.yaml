@@ -5,9 +5,9 @@
 rules:
   # --- VERSION rules ---
   - id: commit-reveal-games/solidity-version
-    type: version
+    type: pattern
     target: "contracts/contracts/CommitRevealResolver.sol"
-    expect: "0.8.28"
+    expect: "pragma solidity 0\\.8\\.28"
     description: Solidity 0.8.28+ required for commit-reveal contract
     severity: error
 
@@ -91,7 +91,7 @@ rules:
     description: Salt must be persisted in localStorage between commit and reveal, cleared after resolution
     severity: warn
 
-  - id: commit-reveal-games-determine-winner-parity
+  - id: commit-reveal-games/determine-winner-parity
     type: config
     target: "apps/web/src/games/**/*.{tsx,ts}"
     expect: "determineWinner"

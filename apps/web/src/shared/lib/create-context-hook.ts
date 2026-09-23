@@ -1,6 +1,6 @@
 /** Factory for typed React context + hook pairs with error boundary. */
 
-import { createContext, useContext } from 'react';
+import { createContext, use } from 'react';
 
 type ContextHookResult<T> = {
   Provider: React.Provider<T>;
@@ -12,7 +12,7 @@ export function createContextHook<T>(name: string, defaultValue?: T): ContextHoo
   context.displayName = `${name}.Provider`;
 
   function useContextHook(): T {
-    const value = useContext(context);
+    const value = use(context);
     if (value === undefined) {
       throw new Error(
         `useContext("${name}") was called outside of its <${name}.Provider>. ` +

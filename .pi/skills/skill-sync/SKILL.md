@@ -121,7 +121,7 @@ Always run this audit AFTER completing Part 1 (AGENTS.md sync).
    - **Exclude third-party skills**: directories under `vendor/` or `_shared/`
    - **Exclude MERGED skills**: skills whose SKILL.md contains "MERGED into" (case-insensitive) in the first 5 lines
    - **Exclude auto_invoke: false**: skills with `auto_invoke: false` in frontmatter
-   - **Exclude project-scope**: skills with `scope: project` (internal project management tools like grilling, domain-modeling, grill-with-docs)
+   - **Exclude project-scope**: skills with `scope: project` (internal project management tools)
 
 3. **Get skills in groups**: Parse groups.yaml and collect ALL skills from all groups (a skill can be in multiple groups — this is valid).
 

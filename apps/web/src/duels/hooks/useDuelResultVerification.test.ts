@@ -1,11 +1,14 @@
+'use client';
+
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
-import { useBlockNumber, useWatchContractEvent } from 'wagmi';
+import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
+import { useBlockNumber, usePublicClient, useWatchContractEvent } from 'wagmi';
 import { useDuelResultVerification } from './useDuelResultVerification';
 
 vi.mock('wagmi', () => ({
   useWatchContractEvent: vi.fn(),
   useBlockNumber: vi.fn(),
+  usePublicClient: vi.fn(),
 }));
 
 vi.mock('@/contracts/vault-abi', () =>
@@ -16,6 +19,25 @@ vi.mock('@/contracts/addresses', () => ({
   VAULT_ADDRESS: '0x1234567890123456789012345678901234567890' as `0x${string}`,
   CHAIN_ID: 2020,
 }));
+
+vi.mock('@/shared/lib/analytics', () => ({
+  trackEvent: vi.fn(),
+}));
+
+vi.mock('@/shared/lib/notify', () => ({
+  notify: vi.fn(),
+}));
+
+import { trackEvent as trackEventImport } from '@/shared/lib/analytics';
+import { notify as notifyImport } from '@/shared/lib/notify';
+
+function getTrackEvent() {
+  return vi.mocked(trackEventImport);
+}
+
+function getNotify() {
+  return vi.mocked(notifyImport);
+}
 
 const PLAYER_A = '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' as `0x${string}`;
 const PLAYER_B = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB' as `0x${string}`;
@@ -38,11 +60,16 @@ function makeDuelResolvedLog(duelId: bigint, winner: `0x${string}`, blockNumber 
 describe('useDuelResultVerification', () => {
   let capturedOnLogs: ((logs: unknown[]) => void) | undefined;
   let mockSafeBlock: bigint | undefined;
+  let mockClient: { getContractEvents: Mock; getBlockNumber: Mock };
 
   beforeEach(() => {
     vi.clearAllMocks();
     capturedOnLogs = undefined;
     mockSafeBlock = undefined;
+    mockClient = {
+      getContractEvents: vi.fn().mockResolvedValue([]),
+      getBlockNumber: vi.fn().mockResolvedValue(1_000_000n),
+    };
 
     (useWatchContractEvent as Mock).mockImplementation(
       (config: { onLogs?: (logs: unknown[]) => void }) => {
@@ -51,8 +78,8 @@ describe('useDuelResultVerification', () => {
     );
 
     (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
+    (usePublicClient as Mock).mockReturnValue(mockClient);
 
-    // Clear sessionStorage
     for (const key of Object.keys(sessionStorage)) {
       sessionStorage.removeItem(key);
     }
@@ -82,7 +109,6 @@ describe('useDuelResultVerification', () => {
     });
 
     act(() => {
-      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
     });
 
@@ -106,7 +132,6 @@ describe('useDuelResultVerification', () => {
     });
 
     act(() => {
-      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
 
@@ -117,7 +142,6 @@ describe('useDuelResultVerification', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     act(() => {
-      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
 
@@ -127,11 +151,10 @@ describe('useDuelResultVerification', () => {
     }
   });
 
-  it('markOptimistic is monotonic — does not regress from terminal state', () => {
+  it('markOptimistic is monotonic - does not regress from terminal state', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     act(() => {
-      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
     });
 
@@ -148,13 +171,11 @@ describe('useDuelResultVerification', () => {
     const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
     act(() => {
-      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
     });
     expect(result.current.state.kind).toBe('mismatch');
 
     act(() => {
-      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
     });
 
@@ -169,7 +190,6 @@ describe('useDuelResultVerification', () => {
     });
 
     act(() => {
-      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([
         {} as Record<string, never>,
         { args: { duelId: 99n, winner: PLAYER_B } },
@@ -196,7 +216,6 @@ describe('useDuelResultVerification', () => {
     );
 
     act(() => {
-      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(FIRST_DUEL, PLAYER_A)]);
     });
     expect(result.current.state.kind).toBe('verified');
@@ -205,7 +224,6 @@ describe('useDuelResultVerification', () => {
     expect(result.current.state.kind).toBe('pending');
 
     act(() => {
-      expect(capturedOnLogs).toBeDefined();
       capturedOnLogs?.([makeDuelResolvedLog(SECOND_DUEL, PLAYER_B)]);
     });
     expect(result.current.state.kind).toBe('mismatch');
@@ -214,28 +232,25 @@ describe('useDuelResultVerification', () => {
   // ── grv-08: FINALIZED state ────────────────────────────────────────────
   describe('finalized state', () => {
     it('transitions from verified to finalized when safeBlock passes event block', () => {
-      mockSafeBlock = 150n; // safe block past event block 100n
+      mockSafeBlock = 150n;
       (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
 
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
       act(() => {
-        expect(capturedOnLogs).toBeDefined();
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
       });
 
-      // Hook should transition directly to finalized since safeBlock > event block
       expect(result.current.state.kind).toBe('finalized');
     });
 
     it('stays verified when safeBlock is behind event block', () => {
-      mockSafeBlock = 50n; // safe block behind event block 100n
+      mockSafeBlock = 50n;
       (useBlockNumber as Mock).mockReturnValue({ data: mockSafeBlock });
 
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
       act(() => {
-        expect(capturedOnLogs).toBeDefined();
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A, 100n)]);
       });
 
@@ -249,7 +264,6 @@ describe('useDuelResultVerification', () => {
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
       act(() => {
-        expect(capturedOnLogs).toBeDefined();
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B, 100n)]);
       });
 
@@ -264,7 +278,6 @@ describe('useDuelResultVerification', () => {
       renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
       act(() => {
-        expect(capturedOnLogs).toBeDefined();
         capturedOnLogs?.([{} as Record<string, never>]);
       });
 
@@ -278,7 +291,7 @@ describe('useDuelResultVerification', () => {
       errorSpy.mockRestore();
     });
 
-    it('surfaces the foreign log duelId on unrelated-duel skip (cross-duel leakage signal)', () => {
+    it('surfaces the foreign log duelId on unrelated-duel skip', () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
 
@@ -317,8 +330,7 @@ describe('useDuelResultVerification', () => {
 
     it('does NOT persist pending state', () => {
       renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
-      const key = `duel:${DUEL_ID}`;
-      expect(sessionStorage.getItem(key)).toBeNull();
+      expect(sessionStorage.getItem(`duel:${DUEL_ID}`)).toBeNull();
     });
 
     it('removes sessionStorage entry on terminal states', () => {
@@ -328,16 +340,12 @@ describe('useDuelResultVerification', () => {
         result.current.markOptimistic();
       });
 
-      // Verify it was persisted
       expect(sessionStorage.getItem(`duel:${DUEL_ID}`)).not.toBeNull();
 
-      // Reach verified
       act(() => {
-        expect(capturedOnLogs).toBeDefined();
         capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_A)]);
       });
 
-      // Should be cleaned up
       expect(sessionStorage.getItem(`duel:${DUEL_ID}`)).toBeNull();
     });
 
@@ -347,12 +355,11 @@ describe('useDuelResultVerification', () => {
         key,
         JSON.stringify({
           state: 'optimistic',
-          timestamp: Date.now() - 120_000, // 2 minutes ago
+          timestamp: Date.now() - 120_000,
         }),
       );
 
       const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
-      // Should start fresh, not restore stale state
       expect(result.current.state.kind).toBe('pending');
     });
   });
@@ -371,6 +378,186 @@ describe('useDuelResultVerification', () => {
           chainId: 2020,
         }),
       );
+    });
+  });
+
+  // ── grv-06: polling fallback ────────────────────────────────────────────
+  describe('polling fallback', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('finds resolved event on second poll and transitions to verified', async () => {
+      let callIndex = 0;
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        result.current.markOptimistic();
+      });
+
+      expect(result.current.state.kind).toBe('optimistic');
+
+      (mockClient.getContractEvents as Mock).mockImplementation(async () => {
+        const idx = callIndex++;
+        if (idx === 0) {
+          return [];
+        }
+        return [makeDuelResolvedLog(DUEL_ID, PLAYER_A)];
+      });
+
+      // Advance 3s for initial delay, then 4s for first interval
+      await act(async () => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(1);
+      expect(result.current.state.kind).toBe('optimistic');
+
+      await act(async () => {
+        vi.advanceTimersByTime(4000);
+      });
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(2);
+      expect(result.current.state.kind).toBe('verified');
+    });
+
+    it('gives up after max attempts and stays optimistic', async () => {
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        result.current.markOptimistic();
+      });
+
+      // Reset call counter
+      (mockClient.getContractEvents as Mock).mockImplementation(async () => []);
+
+      // Advance in chunks to ensure each setTimeout chain completes
+      for (let i = 0; i < 10; i++) {
+        const delay = i === 0 ? 3000 : 4000;
+        await act(async () => {
+          vi.advanceTimersByTime(delay);
+        });
+      }
+
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(10);
+      expect(result.current.state.kind).toBe('optimistic');
+    });
+
+    it('resets polling when duelId changes', async () => {
+      const FIRST_DUEL = 42n;
+      const SECOND_DUEL = 99n;
+
+      const { result, rerender } = renderHook(
+        ({ duelId }: { duelId: bigint }) => useDuelResultVerification(duelId, PLAYER_A),
+        { initialProps: { duelId: FIRST_DUEL } },
+      );
+
+      act(() => {
+        result.current.markOptimistic();
+      });
+
+      (mockClient.getContractEvents as Mock).mockImplementation(async () => []);
+      await act(async () => {
+        vi.advanceTimersByTime(3000);
+      });
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(1);
+
+      // Change duelId — polling should reset; state goes to pending
+      // (The reset effect runs on duelId change)
+      rerender({ duelId: SECOND_DUEL });
+      // If state isn't immediately pending due to React's effect timing,
+      // we verify by checking that polling stops and starts fresh
+
+      act(() => {
+        result.current.markOptimistic();
+      });
+
+      // Advance 3s — first poll for SECOND_DUEL
+      await act(async () => {
+        vi.advanceTimersByTime(3000);
+      });
+      // Total: 1 (FIRST_DUEL) + 1 (SECOND_DUEL) = 2
+      expect(mockClient.getContractEvents).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  // ── grv-06: mismatch alert ──────────────────────────────────────────────
+  describe('mismatch alert', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('fires trackEvent and notify exactly once per duelId', async () => {
+      const trackEvent = getTrackEvent();
+      const notify = getNotify();
+
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        capturedOnLogs?.([makeDuelResolvedLog(DUEL_ID, PLAYER_B)]);
+      });
+
+      expect(result.current.state.kind).toBe('mismatch');
+      expect(trackEvent).toHaveBeenCalledTimes(1);
+      expect(trackEvent).toHaveBeenCalledWith('duel_mismatch', {
+        duelId: DUEL_ID.toString(),
+        wsWinner: PLAYER_A,
+        onChainWinner: PLAYER_B,
+      });
+      expect(notify).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledWith('Duel result mismatch', {
+        description: expect.stringContaining('On-chain result'),
+        type: 'error',
+      });
+
+      // sessionStorage gate prevents re-firing
+      expect(trackEvent).toHaveBeenCalledTimes(1);
+      expect(notify).toHaveBeenCalledTimes(1);
+    });
+
+    it('fires mismatch alert from polling path', async () => {
+      const trackEvent = getTrackEvent();
+      const notify = getNotify();
+
+      const { result } = renderHook(() => useDuelResultVerification(DUEL_ID, PLAYER_A));
+
+      act(() => {
+        result.current.markOptimistic();
+      });
+
+      let callIndex2 = 0;
+      (mockClient.getContractEvents as Mock).mockImplementation(async () => {
+        const idx = callIndex2++;
+        if (idx === 0) {
+          return [];
+        }
+        return [makeDuelResolvedLog(DUEL_ID, PLAYER_B)];
+      });
+
+      // Wrap in act(async) to flush setTimeout chain + async setState
+      // First poll at 3s, second poll at 7s
+      await act(async () => {
+        vi.advanceTimersByTime(3000);
+      });
+      // Second poll: advance 4s more (7s total from start)
+      await act(async () => {
+        vi.advanceTimersByTime(4000);
+      });
+
+      expect(result.current.state.kind).toBe('mismatch');
+      expect(trackEvent).toHaveBeenCalledTimes(1);
+      expect(trackEvent).toHaveBeenCalledWith('duel_mismatch', {
+        duelId: DUEL_ID.toString(),
+        wsWinner: PLAYER_A,
+        onChainWinner: PLAYER_B,
+      });
+      expect(notify).toHaveBeenCalledTimes(1);
     });
   });
 });

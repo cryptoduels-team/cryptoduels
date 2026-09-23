@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { network } from 'hardhat';
-import { decodeEventLog, encodeFunctionData, getAddress, getContract, parseUnits } from 'viem';
+import type { GetContractReturnType, WalletClient } from '@nomicfoundation/hardhat-viem/types';
+import { decodeEventLog, encodeFunctionData, getAddress, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_TestnetVRFCoordinator } from '../generated/artifacts/TestnetVRFCoordinator.js';
 import { DUEL_FIELD as D, DuelStatus, TIER_1 } from './helpers/constants.js';
-import { withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
+import { bindContract, withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
 
 // `D` se mantiene como alias local para no romper los 30+ usos `D.player1`,
 // `D.status`, etc. en este archivo. Apunta al `DUEL_FIELD` exportado en helpers
@@ -44,18 +45,18 @@ async function deployWithTestnetVRFFixture() {
     await viem.getWalletClients();
 
   const usdcDeployed = await viem.deployContract('MockERC20', ['USDC', 'USDC', 6]);
-  const usdc = getContract({
+  const usdc = bindContract({
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   // Deploy TestnetVRFCoordinator (owner = deployer = owner wallet by default)
   const testnetVRFDeployed = await viem.deployContract('TestnetVRFCoordinator');
-  const testnetVRF = getContract({
+  const testnetVRF = bindContract({
     abi: Artifact_TestnetVRFCoordinator.abi,
     address: testnetVRFDeployed.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   const resolver = await viem.deployContract('GameResolver');
@@ -77,10 +78,10 @@ async function deployWithTestnetVRFFixture() {
   });
 
   const proxy = await viem.deployContract('TestProxy', [vaultImpl.address, initData]);
-  const vault = getContract({
+  const vault = bindContract({
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   // Mint & approve
@@ -123,10 +124,9 @@ async function deployWithTestnetVRFFixture() {
 
 /** Helper: create a duel and return the duel struct + duelId */
 async function createAndGetDuel(
-  // biome-ignore lint/suspicious/noExplicitAny: viem contract instances have dynamic read/write APIs
+  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 141+ entries
   vault: any,
-  // biome-ignore lint/suspicious/noExplicitAny: viem wallet client with dynamic account property
-  operator: any,
+  operator: WalletClient,
   p1Addr: `0x${string}`,
   p2Addr: `0x${string}`,
   gameType = 0,

@@ -68,7 +68,7 @@ Para cada grupo en groups.yaml:
 2. **Leer groups.yaml**: `.pi/skills/update-skills/groups.yaml`
 3. **Validar grupo**: si no existe, mostrar error + tabla de grupos disponibles (como --list)
 4. **Filtrar skills existentes**: para cada skill del grupo, verificar que `.pi/skills/<nombre>/SKILL.md` existe. Skills que no existen → warning y skip.
-5. **Dedup entre grupos**: si una skill ya fue procesada en este run (otro grupo anterior), skip y notificar. Mantener un Set de skills procesadas.
+5. **Dedup entre grupos**: la invariant del registry (una skill en un grupo) lo garantiza ahora. Este skip es red de seguridad solo por si un duplicate se cuela (lo detecta `validate-skills.mjs` con `skill-in-multiple-groups`), en cuyo caso skip y reportar en el resumen del PR.
 6. **Entrevista de alcance (simplificada)**: preguntar al usuario:
    - "¿Que motiva la actualizacion del grupo?" (version bump, refresh general, bug encontrado)
    - "¿Refresh rapido o profundo?" (normal vs --deep)
@@ -476,6 +476,32 @@ node .pi/skills/skill-sync/assets/sync.mjs
 | G7 | Step 6b | Rule evolution: no perder reglas existentes. Siempre ADDITIVO, nunca borrar sin justificacion | Anadir, nunca eliminar del rules.yaml |
 | G8 | Step 8 | AGENTS.md sincronizado via skill-sync | Ejecutar skill-sync |
 | G9 | Step 7b | Score independiente (verify-skills) dentro de 10 pts del auto-reportado | Investigar discrepancia |
+
+## Gate antes del PR (obligatorio)
+
+Nunca abras un PR rojo. Antes de abrirlo, ejecuta **todas** estas verificaciones
+y espera a que pasen. Si alguna falla, repara y repite hasta que todo pase.
+
+### Verificaciones
+
+1. `node scripts/skills/validate-skills.mjs` — debe terminar con `OK — skills layer is consistent.`
+2. `pnpm test:skills` — cada test debe pasar (contar pass/fail al final).
+3. `node .pi/skills/skill-sync/assets/sync.mjs` — regenera `AGENTS.md`. Luego `node .pi/skills/skill-sync/assets/sync.mjs --check` debe decir `AGENTS.md is in sync.`
+
+Si alguna falla: no abras el PR. Repara la causa raiz y repite las verificaciones.
+
+### Reglas de redaccion
+
+- **Cita fuente, nunca memoria**: toda version o claim de pin debe venir del repo (`package.json`, `pnpm-lock.yaml`, `contracts/package.json`, los `uses:` en `.github/workflows/*.yml`, o commit SHA remoto de un repositorio oficial). Si una dependencia esta pinneada por SHA, no inventes un version release para ella.
+- **`Verificado:` es la fecha de hoy**: usa `date +%F`. Una fecha futura es un defecto.
+- **`rules.yaml` solo tipos y severidades validadas**: en la seccion `type` solo valores del spec (`config`, `anti-pattern`, `version`, `pattern`, `convention`, `llm-eval`, `n/a`, `note`, `discovery`). En `severity` solo `error`, `warn`, `info`.
+- **`description` en frontmatter max 1024 chars**: `validate-skills.mjs` lo verifica.
+
+### Reglas de scope
+
+- **Solo las skills de tu grupo**: nunca edites `AGENTS.md` a mano (regenera con skill-sync), nunca toques una skill de otro grupo, nunca edites `groups.yaml`.
+- **Una skill, un grupo**: si el registry la asigna a otro grupo, saltala y reportalo en el resumen del PR.
+- **Fail closed**: si un hecho no puede verificarse, mantén el texto existente y marcalo como pending (no inventes).
 
 ## References
 

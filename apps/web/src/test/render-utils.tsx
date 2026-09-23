@@ -1,9 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { type RenderOptions, render } from '@testing-library/react';
 import type { ReactNode } from 'react';
+import { makeQueryClient } from '@/shared/lib/query-client';
 
-function makeQueryClient() {
-  return new QueryClient({
+function makeQueryClientTest() {
+  return makeQueryClient({
     defaultOptions: {
       queries: { retry: false, gcTime: 0 },
       mutations: { retry: false },
@@ -12,7 +13,7 @@ function makeQueryClient() {
 }
 
 export function TestProviders({ children }: { children: ReactNode }) {
-  const client = makeQueryClient();
+  const client = makeQueryClientTest();
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 

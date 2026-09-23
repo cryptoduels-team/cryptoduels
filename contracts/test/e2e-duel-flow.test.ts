@@ -40,18 +40,17 @@ const INITIALIZE_ABI = [
   },
 ] as const;
 
-// biome-ignore lint/suspicious/noExplicitAny: viem hardhat-viem client.wallet needs WalletClient
-type AnyClient = { public: PublicClient; wallet: any };
+import { bindContract } from './helpers/fixtures.js';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Helpers
 // ═══════════════════════════════════════════════════════════════════════════
 
 async function deployStack(): Promise<{
-  vault: GetContractReturnType<typeof Artifact_CryptoDuelsVault.abi>;
   // biome-ignore lint/suspicious/noExplicitAny: typed via GetContractReturnType
-  usdc: GetContractReturnType<typeof Artifact_MockERC20.abi>;
-  vrfCoordinator: GetContractReturnType<typeof Artifact_MockVRFCoordinator.abi>;
+  vault: any;
+  usdc: any;
+  vrfCoordinator: any;
   publicClient: PublicClient;
   testClient: TestClient;
   owner: WalletClient;
@@ -71,20 +70,18 @@ async function deployStack(): Promise<{
 
   // Deploy mock USDC (6 decimals)
   const usdcDeployed = await viem.deployContract('MockERC20', ['USDC', 'USDC', 6]);
-  // biome-ignore lint/suspicious/noExplicitAny: viem type narrowing pattern
-  const usdc = getContract({
+  const usdc = bindContract({
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
-    client: { public: publicClient, wallet: owner } as AnyClient,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   // Deploy mock VRF coordinator
   const vrfDeployed = await viem.deployContract('MockVRFCoordinator');
-  // biome-ignore lint/suspicious/noExplicitAny: viem type narrowing pattern
-  const vrfCoordinator = getContract({
+  const vrfCoordinator = bindContract({
     abi: Artifact_MockVRFCoordinator.abi,
     address: vrfDeployed.address,
-    client: { public: publicClient, wallet: owner } as AnyClient,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   // Deploy GameResolver + Vault impl + proxy
@@ -102,18 +99,23 @@ async function deployStack(): Promise<{
   });
 
   const proxy = await viem.deployContract('TestProxy', [vaultImpl.address, initData]);
-  // biome-ignore lint/suspicious/noExplicitAny: viem type narrowing pattern
-  const vault = getContract({
+  const vault = bindContract({
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
-    client: { public: publicClient, wallet: owner } as AnyClient,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   return { vault, usdc, vrfCoordinator, publicClient, testClient, owner, operator, player1, player2, feeRON, feeTreasury, feeOps, outsider };
 }
 
 /** Setup: mint + approve + set production tier (1 USDC, 500 bps). */
-async function setupPlayers(vault: any, usdc: any, p1: WalletClient, p2: WalletClient) {
+async function setupPlayers(
+  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 141+ entries
+  vault: any,
+  usdc: any,
+  p1: WalletClient,
+  p2: WalletClient,
+) {
   const MINT = parseUnits('1000', 6);
   await usdc.write.mint([p1.account.address, MINT]);
   await usdc.write.mint([p2.account.address, MINT]);
@@ -128,20 +130,27 @@ async function setupPlayers(vault: any, usdc: any, p1: WalletClient, p2: WalletC
   });
 }
 
+/** Decoded event shape from viem's decodeEventLog discriminated union. */
+interface DecodedEvent {
+  eventName: string;
+  args?: Record<string, unknown>;
+}
+
 /** Find a decoded event from tx logs. */
 function findEvent(
   logs: readonly { data: string; topics: string[] }[],
-  // biome-ignore lint/suspicious/noExplicitAny: viem discriminated union
   eventName: string,
-  abi: readonly any[],
+  abi: readonly { anonymous?: boolean; inputs?: readonly { indexed?: boolean; name: string; type: string }[]; name?: string; type: string }[],
 ): { eventName: string; args: Record<string, unknown> } | null {
   for (const log of logs) {
     try {
-      // biome-ignore lint/suspicious/noExplicitAny: viem expects 0x${string} but logs pass string
-      const decoded = decodeEventLog({ abi, data: log.data, topics: log.topics } as any);
+      const decoded = decodeEventLog({
+        abi,
+        data: log.data as `0x${string}`,
+        topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
+      }) as DecodedEvent;
       if (decoded.eventName === eventName) {
-        // biome-ignore lint/suspicious/noExplicitAny: viem discriminated union
-        const args = (decoded as any).args ?? {};
+        const args = decoded.args ?? {};
         return { eventName: decoded.eventName, args };
       }
     } catch {
@@ -153,7 +162,9 @@ function findEvent(
 
 /** Assert: sum(balances) + escrow + fees == USDC.balanceOf(vault). */
 async function assertInvariant(
-  vault: any, usdc: any,
+  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 141+ entries
+  vault: any,
+  usdc: any,
   p1Addr: string, p2Addr: string,
   feeRonAddr: string, feeTreasuryAddr: string, feeOpsAddr: string,
 ) {
@@ -168,7 +179,13 @@ async function assertInvariant(
 }
 
 /** Create a duel (CoinFlip, tier prod) and return the tx hash. */
-async function createDuel(vault: any, operator: WalletClient, p1Addr: string, p2Addr: string) {
+async function createDuel(
+  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 141+ entries
+  vault: any,
+  operator: WalletClient,
+  p1Addr: string,
+  p2Addr: string,
+) {
   return await vault.write.createDuel([p1Addr, p2Addr, 0, TIER_PROD.id], {
     account: operator.account, value: parseUnits('0.02', 18),
   });

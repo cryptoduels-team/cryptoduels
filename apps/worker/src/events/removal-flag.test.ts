@@ -170,13 +170,13 @@ describe('removal flag', () => {
 
     // Simulate the listener having already processed up to block 65
     // (normally done via start() → checkpointStore)
-    (listener as any).lastProcessedBlock = 65n;
+    listener.__testLastProcessedBlock = 65n;
 
     const removedLog = makeMockLog(60n, { removed: true });
 
     // Route through processLogs so the removal-flag handler executes
     // (handleRemovedLog → reconcileFrom → getContractEvents)
-    await (listener as any).processLogs([removedLog]);
+    await listener.__testProcessLogs([removedLog]);
 
     // Before fix: no reconciliation triggered (checkpoint stays at 65n)
     // After fix: checkpoint regressed to parent block (59n)

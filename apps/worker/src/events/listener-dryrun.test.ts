@@ -6,12 +6,13 @@
  *   D2: Normal mode does persist checkpoint to Redis
  */
 
+import type { PublicClient } from 'viem';
 import { describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
 import type { ICheckpointStore } from '../infra/interfaces.js';
 import { EventListener } from './listener.js';
 
-/** Minimal config partial — cast to Config for EventListener ctor. */
+/** Minimal config partial — satisfies Config so the constructor accepts it. */
 const mockConfig: Config = {
   port: 8080,
   chainId: 202601,
@@ -22,11 +23,17 @@ const mockConfig: Config = {
   vaultAddress: '0x0000000000000000000000000000000000000000' as `0x${string}`,
   usdcAddress: '0x0000000000000000000000000000000000000000' as `0x${string}`,
   vrfAddress: '0x0000000000000000000000000000000000000000' as `0x${string}`,
-  siweDomains: { validateOrigin: () => true, fromEnv: () => ({ validateOrigin: () => true }) },
+  siweDomains: {
+    validateOrigin: () => true,
+    fromEnv: () => ({ validateOrigin: () => true }),
+  } as unknown as import('../auth/origin-validator.js').OriginValidator,
   siweVerboseAuthLog: false,
   waypointClientId: undefined,
   nodeEnv: 'test',
-  allowedOrigins: { validateOrigin: () => true, fromEnv: () => ({ validateOrigin: () => true }) },
+  allowedOrigins: {
+    validateOrigin: () => true,
+    fromEnv: () => ({ validateOrigin: () => true }),
+  } as unknown as import('../auth/origin-validator.js').OriginValidator,
   drainingSeconds: 30,
   maxQueueWaitMs: 60_000,
   redisUrl: '',
@@ -53,7 +60,13 @@ const mockConfig: Config = {
   chessBotDelayMinMs: 300,
   chessBotDelayMaxMs: 800,
   chessDisconnectGraceMs: 60_000,
-} as unknown as Config;
+  vrfEstimatorGasPriceFloorGwei: 21,
+  vrfEstimatorBufferBps: 15000,
+  vrfCallbackGasLimit: 500_000,
+  seedCourierEnabled: false,
+  mainnetVrfRpcUrl: '',
+  mainnetVrfConsumerAddress: '' as const,
+} as Config;
 
 describe('EventListener — dry-run', () => {
   // ── D1: Dry-run does not write Redis ────────────────────────────────
@@ -70,12 +83,12 @@ describe('EventListener — dry-run', () => {
       getBlockNumber: vi.fn().mockResolvedValue(100n),
       getBlock: vi.fn().mockResolvedValue({ number: 100n }),
       getContractEvents: vi.fn().mockResolvedValue([]),
-    } as any;
+    } as unknown as PublicClient;
 
     const listener = new EventListener(mockClient, null, mockConfig, onLogsSpy, checkpointStore);
 
     // Enable dry-run for testing
-    (listener as any).setDryRun(true);
+    listener.setDryRun(true);
 
     try {
       // Trigger replay to exercise the dry-run code path
@@ -105,18 +118,15 @@ describe('EventListener — dry-run', () => {
       getBlockNumber: vi.fn().mockResolvedValue(100n),
       getBlock: vi.fn().mockResolvedValue({ number: 100n }),
       getContractEvents: vi.fn().mockResolvedValue([]),
-    } as any;
+    } as unknown as PublicClient;
 
     const listener = new EventListener(mockClient, null, mockConfig, onLogsSpy, checkpointStore);
 
     // Enable dry-run
-    (listener as any).setDryRun(true);
+    listener.setDryRun(true);
 
-    // Set lastProcessedBlock to exercise the dry-run path
-    (listener as any).lastProcessedBlock = 0n;
-
-    // Directly call processLogs with mock logs
-    await (listener as any).processLogs([], 10n);
+    // Directly call processLogs with mock logs (public test accessor)
+    await listener.__testProcessLogs([], 10n);
 
     // setLastProcessedBlock NOT called in dry-run
     expect(setLastBlockSpy).not.toHaveBeenCalled();
@@ -138,18 +148,15 @@ describe('EventListener — dry-run', () => {
       getBlockNumber: vi.fn().mockResolvedValue(100n),
       getBlock: vi.fn().mockResolvedValue({ number: 100n }),
       getContractEvents: vi.fn().mockResolvedValue([]),
-    } as any;
+    } as unknown as PublicClient;
 
     const listener = new EventListener(mockClient, null, mockConfig, onLogsSpy, checkpointStore);
 
     // Dry-run OFF (default)
-    (listener as any).setDryRun(false);
-
-    // Set lastProcessedBlock and call processLogs
-    (listener as any).lastProcessedBlock = 50n;
+    listener.setDryRun(false);
 
     // processLogs with empty logs — still persists checkpoint
-    await (listener as any).processLogs([], 60n);
+    await listener.__testProcessLogs([], 60n);
 
     // In normal mode, checkpointStore.setLastProcessedBlock IS called
     expect(setLastBlockSpy).toHaveBeenCalledWith(60n);

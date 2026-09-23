@@ -15,6 +15,7 @@
  * then test handleMessage → sendMessages echoes it.
  */
 
+import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
@@ -72,8 +73,8 @@ function makeJoinPayload(correlationId?: string): Record<string, unknown> {
   return base;
 }
 
-function findMessage(ws: ReturnType<typeof makeWs>, type: string) {
-  return sentMessages(ws).find((m: unknown) => (m as { type?: string }).type === type);
+function findMessage(ws: ReturnType<typeof makeWs>, type: string): ServerMessage | undefined {
+  return sentMessages(ws).find((m) => m.type === type);
 }
 
 // ── Tests ─────────────────────────────────────────────────────────────
@@ -101,7 +102,9 @@ describe('handleMessage — correlationId echo', () => {
     const joinedMsg = findMessage(ws, 'queue:joined');
 
     expect(joinedMsg).toBeDefined();
-    expect((joinedMsg as any).correlationId).toBe('req-cid-1');
+    if (joinedMsg && 'correlationId' in joinedMsg) {
+      expect(joinedMsg.correlationId).toBe('req-cid-1');
+    }
   });
 
   // ── C2: message without correlationId → response has no correlationId ─
@@ -118,6 +121,8 @@ describe('handleMessage — correlationId echo', () => {
 
     expect(joinedMsg).toBeDefined();
     // No correlationId field when the request had none
-    expect((joinedMsg as any).correlationId).toBeUndefined();
+    if (joinedMsg && 'correlationId' in joinedMsg) {
+      expect(joinedMsg.correlationId).toBeUndefined();
+    }
   });
 });

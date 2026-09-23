@@ -54,4 +54,4 @@ verificar; las de `Manual` requieren revision humana.
 | G43 | MCP Tasks input validation | ✅ | | |
 | G44 | AI Skills integrity verification | ✅ | | |
 | G45 | Engram memory poisoning defense | ✅ | | |
-| G46 | Code-review-graph RAG controls | ✅ | | |
+| G46 | codegraph RAG controls | ✅ | | |

@@ -1,35 +1,36 @@
 import { encodeAbiParameters, encodeEventTopics, getAddress, type Hex, parseAbi } from 'viem';
 import { describe, expect, it } from 'vitest';
+import type { VerifyEventParams } from './verify-event.js';
 import { verifyEvent } from './verify-event.js';
+
+/** Type-accurate receipt fixture for verifyEvent tests. */
+function makeReceipt(player: Hex, amount: bigint): VerifyEventParams['receipt'] {
+  const topics = encodeEventTopics({
+    abi: parseAbi(['event Deposited(address indexed player, uint256 amount)']),
+    eventName: 'Deposited',
+    args: { player },
+  });
+  const data = encodeAbiParameters([{ name: 'amount', type: 'uint256' }], [amount]);
+  return {
+    logs: [
+      {
+        address: '0x1111111111111111111111111111111111111111',
+        topics: topics as readonly Hex[],
+        data,
+      },
+    ],
+  };
+}
 
 describe('verifyEvent', () => {
   const abi = parseAbi(['event Deposited(address indexed player, uint256 amount)']);
-
   // Use checksummed addresses
   const PLAYER = getAddress(`0x${'aa'.repeat(20)}`);
   const OTHER = getAddress(`0x${'bb'.repeat(20)}`);
 
-  function makeReceipt(player: Hex, amount: bigint) {
-    const topics = encodeEventTopics({
-      abi,
-      eventName: 'Deposited',
-      args: { player },
-    });
-    const data = encodeAbiParameters([{ name: 'amount', type: 'uint256' }], [amount]);
-    return {
-      logs: [
-        {
-          address: '0x1111111111111111111111111111111111111111' as Hex,
-          topics,
-          data,
-        },
-      ],
-    };
-  }
-
   it('returns verified event when logs match', () => {
     const result = verifyEvent({
-      receipt: makeReceipt(PLAYER, 100n) as any,
+      receipt: makeReceipt(PLAYER, 100n),
       abi,
       eventName: 'Deposited',
       expectedPlayer: PLAYER,
@@ -44,13 +45,14 @@ describe('verifyEvent', () => {
   });
 
   it('returns error when event not found in receipt', () => {
-    const result = verifyEvent({
-      receipt: { logs: [] } as any,
+    const params: VerifyEventParams = {
+      receipt: { logs: [] },
       abi,
       eventName: 'Deposited',
       expectedPlayer: PLAYER,
       expectedAmount: 100n,
-    });
+    };
+    const result = verifyEvent(params);
 
     expect(result.status).toBe('error');
     if (result.status === 'error') {
@@ -60,7 +62,7 @@ describe('verifyEvent', () => {
 
   it('returns error when player mismatch', () => {
     const result = verifyEvent({
-      receipt: makeReceipt(PLAYER, 100n) as any,
+      receipt: makeReceipt(PLAYER, 100n),
       abi,
       eventName: 'Deposited',
       expectedPlayer: OTHER,
@@ -75,7 +77,7 @@ describe('verifyEvent', () => {
 
   it('returns error when amount mismatch', () => {
     const result = verifyEvent({
-      receipt: makeReceipt(PLAYER, 100n) as any,
+      receipt: makeReceipt(PLAYER, 100n),
       abi,
       eventName: 'Deposited',
       expectedPlayer: PLAYER,
@@ -89,13 +91,14 @@ describe('verifyEvent', () => {
   });
 
   it('preserves txHash in error for debugging', () => {
-    const result = verifyEvent({
-      receipt: { logs: [], transactionHash: '0xTST' } as any,
+    const params: VerifyEventParams = {
+      receipt: { logs: [], transactionHash: '0xTST' as Hex },
       abi,
       eventName: 'Deposited',
       expectedPlayer: PLAYER,
       expectedAmount: 100n,
-    });
+    };
+    const result = verifyEvent(params);
 
     expect(result.status).toBe('error');
     if (result.status === 'error') {

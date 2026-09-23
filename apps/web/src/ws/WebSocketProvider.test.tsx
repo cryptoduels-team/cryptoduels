@@ -85,8 +85,11 @@ describe('WebSocketProvider', () => {
       wrapper: makeWrapper(),
     });
 
-    // If we got here without throwing, the provider rendered successfully
-    expect(result.current).toBeDefined();
+    // Hook returned without throwing — initial state is 'connecting'
+    expect(['connecting', 'authenticating', 'connected', 'disconnected']).toContain(
+      result.current.state,
+    );
+    expect(typeof result.current.send).toBe('function');
   });
 
   // ── 2. useWsContext throws outside provider ───────────────────────────
@@ -378,7 +381,9 @@ describe('WebSocketProvider exports', () => {
     const _phase: MatchPhase = 'idle';
     const _reducer: typeof gameReducer = gameReducer;
 
-    expect(_state).toBeDefined();
+    // State shape is correct
+    expect(_state.activeDuelId).toBeNull();
+    expect(_state.matchPhase).toBe('idle');
     expect(_phase).toBe('idle');
     expect(typeof _reducer).toBe('function');
   });

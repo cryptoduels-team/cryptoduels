@@ -23,7 +23,7 @@ Project context: CryptoDuels — Web3 PvP gaming platform (Next.js 16 + React 19
 - Readability: unclear variable/function names, long functions, convoluted control flow
 - Redundancy: duplicate logic, unused imports/variables/dead branches, verbose patterns where concise alternatives exist
 - Idiomatic code: language/framework idioms, stdlib vs custom implementations, modern features for clarity
-- Ponytail principles: minimal code, standard library first, no speculative abstractions, delete before add
+- Minimal code principles: standard library first, no speculative abstractions, delete before add
 
 **Deliberately ignores:**
 - Correct complexity that is required by the domain (fund-adjacent logic may be intentionally explicit)

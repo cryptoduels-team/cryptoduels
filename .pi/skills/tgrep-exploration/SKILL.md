@@ -30,7 +30,7 @@ Measured in this repo (Windows, 2026-09-15, tgrep v1.0.8):
 | Watcher | live — a created file is found instantly, a deleted file disappears |
 | Upstream benchmark (microsoft/tgrep) | up to 52x faster than ripgrep on large repos |
 
-Scope is deliberately narrow: tgrep is the **first path** for exploration and the only **textual** search path. Structural questions (call graph, impact radius, symbol graph) go to `code-review-graph` as the fallback/alternative — see Policy below.
+Scope is deliberately narrow: tgrep is the **first path** for exploration and the only **textual** search path. Structural questions (call graph, impact radius, symbol graph) go to `codegraph` as the fallback/alternative — see Policy below.
 
 Upstream: https://github.com/microsoft/tgrep
 
@@ -91,7 +91,7 @@ Exit codes: `0` match, `1` no match, `2` error.
 
 - **tgrep is the first path for code exploration** and the only textual search path for AI agents in this repo. It replaces ad-hoc `grep`, `rg`, and `find` for code exploration.
 - The built-in **Read** tool opens a specific file; it is not a search tool.
-- `code-review-graph` is the **fallback/alternative for structural questions only** (call graph, impact radius, dead code, symbol graph) or when the textual signal is insufficient (dynamic or indirect references). It never substitutes text search — a failed text search is a text problem, not a graph problem.
+- `codegraph` is the **fallback/alternative for structural questions only** (call graph, impact radius, dead code, symbol graph) or when the textual signal is insufficient (dynamic or indirect references). It never substitutes text search — a failed text search is a text problem, not a graph problem.
 - **Fallback**: if the `tgrep` binary is unavailable, fall back to ripgrep/grep for text and note the fallback in the answer; structural questions still go to the graph.
 - **Freshness**: when results must reflect current file contents (e.g. verifying an edit just written) and no server is running, use `tgrep --no-index` or re-run `tgrep index .`.
 - **Flag parity**: flags that change the file set (`--exclude`, `--max-filesize`, `--no-ignore`, `--no-require-git`) must match between `index` and `serve`, otherwise the index and the query disagree. Note: `serve` does not support `--hidden` at all — keep the default index and query dot-directories by explicit path.

@@ -64,10 +64,12 @@ describe('AntiCheat — sequence validation (REQ-AC2)', () => {
   it('AC.S1 — accepts the natural next sequence (lastSeq + 1)', () => {
     const ac = createAntiCheat();
     const game = makeGame({ lastProcessedSeq: { p1: 4, p2: 0 } });
-    const result = ac.validateInput(
-      game,
-      { playerSlot: 1, sequenceNumber: 5, paddleY: 250, receivedAtNs: 0n },
-    );
+    const result = ac.validateInput(game, {
+      playerSlot: 1,
+      sequenceNumber: 5,
+      paddleY: 250,
+      receivedAtNs: 0n,
+    });
     expect(result.kind).toBe('accept');
   });
 
@@ -99,10 +101,12 @@ describe('AntiCheat — sequence validation (REQ-AC2)', () => {
   it('AC.S4 — drops backwards sequence (likely reorder, no counter)', () => {
     const ac = createAntiCheat();
     const game = makeGame({ lastProcessedSeq: { p1: 10, p2: 0 } });
-    const result = ac.validateInput(
-      game,
-      { playerSlot: 1, sequenceNumber: 7, paddleY: 250, receivedAtNs: 0n },
-    );
+    const result = ac.validateInput(game, {
+      playerSlot: 1,
+      sequenceNumber: 7,
+      paddleY: 250,
+      receivedAtNs: 0n,
+    });
     expect(result.kind).toBe('drop');
   });
 
@@ -110,10 +114,12 @@ describe('AntiCheat — sequence validation (REQ-AC2)', () => {
     const ac = createAntiCheat();
     const game = makeGame({ lastProcessedSeq: { p1: 10, p2: 0 } });
 
-    const r = ac.validateInput(
-      game,
-      { playerSlot: 1, sequenceNumber: 10, paddleY: 250, receivedAtNs: 0n },
-    );
+    const r = ac.validateInput(game, {
+      playerSlot: 1,
+      sequenceNumber: 10,
+      paddleY: 250,
+      receivedAtNs: 0n,
+    });
     expect(r.kind).toBe('drop');
   });
 
@@ -185,10 +191,7 @@ describe('AntiCheat — no speed clamp (round 3 fix)', () => {
     );
     expect(result.kind).toBe('accept');
     // No speed_clamp log — the clamp was removed (Round 3 Task 6).
-    expect(logger.warn).not.toHaveBeenCalledWith(
-      'pong:anticheat:speed_clamp',
-      expect.anything(),
-    );
+    expect(logger.warn).not.toHaveBeenCalledWith('pong:anticheat:speed_clamp', expect.anything());
   });
 
   it('AC.P3 — twenty large-target inputs are accepted unclamped (no 4004 close)', () => {
@@ -196,10 +199,12 @@ describe('AntiCheat — no speed clamp (round 3 fix)', () => {
     const game = makeGame({ p1Y: 50, lastProcessedSeq: { p1: 0, p2: 0 } });
 
     for (let i = 1; i <= 20; i++) {
-      const r = ac.validateInput(
-        game,
-        { playerSlot: 1, sequenceNumber: i, paddleY: 450, receivedAtNs: 0n },
-      );
+      const r = ac.validateInput(game, {
+        playerSlot: 1,
+        sequenceNumber: i,
+        paddleY: 450,
+        receivedAtNs: 0n,
+      });
       expect(r.kind).toBe('accept');
     }
   });
@@ -209,10 +214,12 @@ describe('AntiCheat — no speed clamp (round 3 fix)', () => {
     // Post-fix: accepted with sequenceNumber 1, paddleY=213.
     const ac = createAntiCheat();
     const game = makeGame({ p1Y: 0, lastProcessedSeq: { p1: 0, p2: 0 } });
-    const result = ac.validateInput(
-      game,
-      { playerSlot: 1, sequenceNumber: 1, paddleY: 213, receivedAtNs: 0n },
-    );
+    const result = ac.validateInput(game, {
+      playerSlot: 1,
+      sequenceNumber: 1,
+      paddleY: 213,
+      receivedAtNs: 0n,
+    });
     expect(result.kind).toBe('accept');
     if (result.kind !== 'accept') return;
     expect(result.sequenceNumber).toBe(1);
@@ -231,10 +238,12 @@ describe('AntiCheat — accepted payload shape', () => {
   it('AC.O1 — accept result has no clampedY; only sequenceNumber (clamp removed)', () => {
     const ac = createAntiCheat();
     const game = makeGame({ p1Y: 50, lastProcessedSeq: { p1: 4, p2: 0 } });
-    const result = ac.validateInput(
-      game,
-      { playerSlot: 1, sequenceNumber: 5, paddleY: 450, receivedAtNs: 0n },
-    );
+    const result = ac.validateInput(game, {
+      playerSlot: 1,
+      sequenceNumber: 5,
+      paddleY: 450,
+      receivedAtNs: 0n,
+    });
     expect(result.kind).toBe('accept');
     if (result.kind !== 'accept') return;
     // No clampedY field — clamp was removed (Round 3 Task 6).
@@ -247,10 +256,12 @@ describe('AntiCheat — accepted payload shape', () => {
     const ac = createAntiCheat();
     const game = makeGame({ seed: 1337 });
     void mulberry32(game.seed); // unused; documents the contract
-    const r = ac.validateInput(
-      game,
-      { playerSlot: 1, sequenceNumber: 1, paddleY: 250, receivedAtNs: 0n },
-    );
+    const r = ac.validateInput(game, {
+      playerSlot: 1,
+      sequenceNumber: 1,
+      paddleY: 250,
+      receivedAtNs: 0n,
+    });
     expect(r.kind).toBe('accept');
   });
 });

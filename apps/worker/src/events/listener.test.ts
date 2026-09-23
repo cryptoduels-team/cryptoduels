@@ -5,7 +5,7 @@
  * Tests checkpoint advancement, polling behavior, and replay.
  */
 
-import type { Log, PublicClient } from 'viem';
+import type { Block, Log, PublicClient } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Config } from '../config.js';
 import { InMemoryCheckpointStore } from '../infra/interfaces.js';
@@ -30,6 +30,11 @@ function makeConfig(overrides?: Partial<Config>): Config {
   } as Config;
 }
 
+/** Minimal `Block` for tests — viem requires many fields but tests only need `number`. */
+function makeBlockNumber(number: bigint): Block {
+  return { number } as Block;
+}
+
 function makeMockLog(blockNumber: bigint, logIndex = 0): Log {
   return {
     address: VAULT,
@@ -49,7 +54,7 @@ function makeMockLog(blockNumber: bigint, logIndex = 0): Log {
 function makeHttpClient(opts: { blockNumber?: bigint; events?: Log[] }): PublicClient {
   return {
     getBlockNumber: vi.fn().mockResolvedValue(opts.blockNumber ?? 100n),
-    getBlock: vi.fn().mockResolvedValue({ number: opts.blockNumber ?? 100n }),
+    getBlock: vi.fn().mockResolvedValue(makeBlockNumber(opts.blockNumber ?? 100n)),
     getContractEvents: vi.fn().mockResolvedValue(opts.events ?? []),
   } as unknown as PublicClient;
 }
@@ -146,7 +151,7 @@ describe('EventListener', () => {
 
       // Now simulate block advancement
       vi.mocked(httpClient.getBlockNumber).mockResolvedValue(105n);
-      vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 105n } as any);
+      vi.mocked(httpClient.getBlock).mockResolvedValue(makeBlockNumber(105n));
 
       // Advance timer past the 3000ms test poll interval to trigger one tick.
       await vi.advanceTimersByTimeAsync(3100);
@@ -193,7 +198,7 @@ describe('EventListener', () => {
       // Simulate new blocks with events
       const newLog = makeMockLog(102n);
       vi.mocked(httpClient.getBlockNumber).mockResolvedValue(105n);
-      vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 105n } as any);
+      vi.mocked(httpClient.getBlock).mockResolvedValue(makeBlockNumber(105n));
       vi.mocked(httpClient.getContractEvents).mockResolvedValue([newLog]);
 
       await vi.advanceTimersByTimeAsync(3100);
@@ -223,7 +228,7 @@ describe('EventListener', () => {
 
       // Next tick should work normally
       vi.mocked(httpClient.getBlockNumber).mockResolvedValue(105n);
-      vi.mocked(httpClient.getBlock).mockResolvedValue({ number: 105n } as any);
+      vi.mocked(httpClient.getBlock).mockResolvedValue(makeBlockNumber(105n));
       vi.mocked(httpClient.getContractEvents).mockResolvedValue([]);
 
       await vi.advanceTimersByTimeAsync(3100);

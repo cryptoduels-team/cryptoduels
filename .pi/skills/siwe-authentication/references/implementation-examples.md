@@ -457,7 +457,7 @@ export function buildSiweMessage(params: {
   return createSiweMessage({
     domain: DOMAIN,
     address: params.address,
-    statement: "Sign in to CryptoDuels",
+    statement: "Inicia sesión en CryptoDuels",
     uri: window.location.origin,
     version: "1",
     chainId: params.chainId,

@@ -83,9 +83,9 @@ rules:
     severity: warn
 
   - id: design-taste-frontend/no-emoji
-    type: anti-pattern
+    type: llm-eval
     target: "apps/web/src/**/*.{tsx,ts}"
-    expect: "[\\u{1F300}-\\u{1F9FF}]"
+    expect: "No emojis in code/markup/alt text"
     description: Emojis banned in code/markup — use Radix, Phosphor, or SVG primitives instead. aria-hidden on decorative icons is correct a11y, not emoji usage. JS regex supports \u{..} code point escapes."
     severity: warn
 

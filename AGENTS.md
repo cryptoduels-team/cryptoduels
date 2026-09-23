@@ -22,7 +22,6 @@ Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/
 | iniciar tarea compleja | `enforce-skills` | cuando inicies una tarea multi-archivo, necesites cargar skills antes de impl... |
 | review PR enterprise | `enterprise-review` | cuando hagas review de PR enterprise o necesites validacion production-ready |
 | Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests | `github-pr` |  |
-| specs no claras | `grill-with-docs` | cuando las specs no esten claras, antes de empezar un feature nuevo, o necesi... |
 | investigar tema nuevo | `learn` | cuando investigues un tema nuevo y necesites crear una skill |
 | Use when relevant: Actualizar Next.js siguiendo guias oficiales de migracion y codemods — adaptado al monorepo CryptoDuels | `next-upgrade` |  |
 | Use when relevant: Overrides default LLM truncation behavior | `full-output-enforcement` |  |
@@ -201,7 +200,7 @@ Un agente actúa sin consultar mientras el trabajo sea reversible y el alcance e
 | Situación | Qué se hace | Regla |
 |---|---|---|
 | Piden investigar, explicar, comparar, revisar o proponer | Solo-lectura: no se escribe hasta que se autorice el cambio | Harness (system prompt, `agent-routing`) |
-| Tarea SUSTANCIAL (4+ archivos o cross-cutting) | Grill antes de implementar: una pregunta a la vez al director | `enforce-skills` §Paso 6.5 |
+| Tarea SUSTANCIAL (4+ archivos o cross-cutting) | Clarify antes de implementar: una pregunta a la vez al director | `enforce-skills` §Paso 6.5 |
 | Aparece un problema mayor que este PR en un archivo que se toca | ASK con coste estimado; si se difiere, se registra la deuda | `enforce-skills` §anti-aplazamiento |
 | `enterprise-review` aplica un AUTO-FIX-SAFE o AUTO-FIX-REVIEW | Se aplica en silencio con sanity check y audit trail en Engram: **no** interrumpe | `enterprise-review/references/auto-fix-policy.md` |
 | `enterprise-review` marca un finding ASK-CRITICAL o ASK-HIGH | Bloqueo síncrono: la decisión es del director antes de escribir | `enterprise-review/references/auto-fix-policy.md` |

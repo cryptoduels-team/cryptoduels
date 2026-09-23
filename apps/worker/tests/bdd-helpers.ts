@@ -1,4 +1,5 @@
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { Redis } from 'ioredis';
 import type { Log } from 'viem';
 import {
   createMockConfig,
@@ -202,14 +203,15 @@ export function bootBDDWorker(): BDDWorker {
       deliveryManager.reset();
       duelState.reset();
       bus.removeAllListeners();
-      (eventProcessor as any).processedEvents?.clear();
+      // Access private processedEvents Set via type cast.
+      (eventProcessor as unknown as { processedEvents?: Set<string> }).processedEvents?.clear();
       vault.reset();
       chessManager.shutdown();
       chessBot.shutdown();
       pongManager.shutdown();
       pongEndedGames.clear();
       if (eventListener) {
-        (eventListener as any).stop?.();
+        (eventListener as { stop?: () => void }).stop?.();
       }
       await matchmaking.clear();
     },
@@ -255,7 +257,7 @@ export async function bootBDDRedisWorker(): Promise<{
 }> {
   const { RedisMatchmakingQueue } = await import('../src/matchmaking/redis-queue.js');
   const redis = createBDDMockRedis();
-  const matchmaking = new RedisMatchmakingQueue(redis as any);
+  const matchmaking = new RedisMatchmakingQueue(redis as unknown as Redis);
   return {
     matchmaking,
     redis,

@@ -6,11 +6,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { network } from 'hardhat';
+import type { GetContractReturnType } from 'viem';
 import { decodeEventLog, encodeFunctionData, getContract, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../generated/artifacts/MockVRFCoordinator.js';
-import { INITIALIZE_ABI } from './helpers/fixtures.js';
+import { INITIALIZE_ABI, bindContract } from './helpers/fixtures.js';
 import { DUEL_FIELD as D, DuelStatus } from './helpers/constants.js';
 
 // V2 ABI subset (declared inline; mirror of regenerated artifact post-modification).
@@ -70,17 +71,17 @@ async function deployV2Fixture() {
     await viem.getWalletClients();
 
   const usdcDeployed = await viem.deployContract('MockERC20', ['USDC', 'USDC', 6]);
-  const usdc = getContract({
+  const usdc = bindContract({
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   const vrfCoordinatorDeployed = await viem.deployContract('MockVRFCoordinator');
-  const vrfCoordinator = getContract({
+  const vrfCoordinator = bindContract({
     abi: Artifact_MockVRFCoordinator.abi,
     address: vrfCoordinatorDeployed.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   const resolver = await viem.deployContract('GameResolver');
@@ -104,17 +105,17 @@ async function deployV2Fixture() {
   const proxy = await viem.deployContract('TestProxy', [vaultImpl.address, initData]);
 
   // V1 ABI handle (existing functions)
-  const vaultV1 = getContract({
+  const vaultV1 = bindContract({
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   // V2 ABI subset handle (new functions only) — same address, different typed view.
-  const vaultV2 = getContract({
+  const vaultV2 = bindContract({
     abi: V2_ABI,
     address: proxy.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   // Mint + approve + tier setup (mirror deployFixture)
@@ -383,9 +384,9 @@ describe('Vault VRF Gas Formula (L2 OP Stack post-hardfork)', () => {
 // ─── Invariant helper ──────────────────────────────────────────────────────
 
 async function sumInternal(
-  // biome-ignore lint/suspicious/noExplicitAny: viem contract handle
+  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 141+ entries
   vault: any,
-  // biome-ignore lint/suspicious/noExplicitAny: viem contract handle
+  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 18 entries
   usdc: any,
   vaultAddress: `0x${string}`,
   players: `0x${string}`[],

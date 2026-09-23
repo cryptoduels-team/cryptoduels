@@ -37,7 +37,7 @@ describe('TestableDeliveryManager', () => {
   // A3.1: trackCritical delegates to sessionManager.notifyPlayer
   it('A3.1 — trackCritical() calls notifyPlayer on the session manager', () => {
     const ws = createFakeSocket();
-    sessionManager.register(PLAYER_A, ws as any);
+    sessionManager.register(PLAYER_A, ws);
 
     dm.trackCritical(PLAYER_A, mkMsg('track-1'));
 
@@ -48,7 +48,7 @@ describe('TestableDeliveryManager', () => {
   // A3.2: idempotent — no double track for same correlationId
   it('A3.2 — trackCritical ignores duplicate correlationId', () => {
     const ws = createFakeSocket();
-    sessionManager.register(PLAYER_A, ws as any);
+    sessionManager.register(PLAYER_A, ws);
 
     dm.trackCritical(PLAYER_A, mkMsg('dup'));
     dm.trackCritical(PLAYER_A, mkMsg('dup'));
@@ -60,7 +60,7 @@ describe('TestableDeliveryManager', () => {
   // A3.3: acknowledge removes pending, returns true
   it('A3.3 — acknowledge() removes pending delivery, returns true', () => {
     const ws = createFakeSocket();
-    sessionManager.register(PLAYER_A, ws as any);
+    sessionManager.register(PLAYER_A, ws);
 
     dm.trackCritical(PLAYER_A, mkMsg('ack-test'));
     expect(dm.pendingCount).toBe(1);
@@ -80,7 +80,7 @@ describe('TestableDeliveryManager', () => {
   // A3.5: advanceTime re-sends overdue deliveries
   it('A3.5 — advanceTime() re-sends overdue deliveries', () => {
     const ws = createFakeSocket();
-    sessionManager.register(PLAYER_A, ws as any);
+    sessionManager.register(PLAYER_A, ws);
 
     dm.trackCritical(PLAYER_A, mkMsg('retry-1'));
     expect(dm.pendingCount).toBe(1);
@@ -95,7 +95,7 @@ describe('TestableDeliveryManager', () => {
   // A3.5b: exhaustion after maxRetries
   it('A3.5b — delivery is removed after maxRetries reached', () => {
     const ws = createFakeSocket();
-    sessionManager.register(PLAYER_A, ws as any);
+    sessionManager.register(PLAYER_A, ws);
 
     dm.trackCritical(PLAYER_A, mkMsg('exhaust-1'));
 
@@ -110,7 +110,7 @@ describe('TestableDeliveryManager', () => {
   // A3.6: getPendingDeliveries and getExhaustedDeliveries
   it('A3.6 — getPendingDeliveries returns current pending list', () => {
     const ws = createFakeSocket();
-    sessionManager.register(PLAYER_A, ws as any);
+    sessionManager.register(PLAYER_A, ws);
 
     dm.trackCritical(PLAYER_A, mkMsg('pend-1'));
     dm.trackCritical(PLAYER_A, mkMsg('pend-2'));
@@ -123,7 +123,7 @@ describe('TestableDeliveryManager', () => {
   // A3.7: reset clears everything
   it('A3.7 — reset() clears pending deliveries and audit log', () => {
     const ws = createFakeSocket();
-    sessionManager.register(PLAYER_A, ws as any);
+    sessionManager.register(PLAYER_A, ws);
 
     dm.trackCritical(PLAYER_A, mkMsg('reset-1'));
     dm.trackCritical(PLAYER_A, mkMsg('reset-2'));

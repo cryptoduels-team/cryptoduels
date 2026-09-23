@@ -29,9 +29,10 @@ describe('@/config/env is importable from client code', () => {
 
     const mod = await import('./env');
 
-    expect(mod.CHAIN_ID).toBeDefined();
-    expect(mod.VAULT_ADDRESS).toBeDefined();
-    expect(mod.MOCK_MODE).toBeDefined();
+    // Client env re-exports must be usable in the browser (no process.exit).
+    expect(typeof mod.CHAIN_ID).toBe('number');
+    expect(typeof mod.VAULT_ADDRESS).toBe('string');
+    expect(typeof mod.MOCK_MODE).toBe('boolean');
   });
 
   it('does not re-export the server-only validated env', async () => {

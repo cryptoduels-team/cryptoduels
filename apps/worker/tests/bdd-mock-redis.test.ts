@@ -10,7 +10,6 @@ describe('BDDMockRedis — pub/sub module-level hub', () => {
     it('returns 0 when no subscribers on the channel', async () => {
       const redis = createBDDMockRedis();
 
-      expect(redis.publish).toBeDefined();
       expect(typeof redis.publish).toBe('function');
 
       const result = redis.publish('channel:x', 'hello');
@@ -86,13 +85,11 @@ describe('BDDMockRedis — pub/sub module-level hub', () => {
   describe('subscribe / unsubscribe', () => {
     it('subscribe method exists and is callable', () => {
       const redis = createBDDMockRedis();
-      expect(redis.subscribe).toBeDefined();
       expect(typeof redis.subscribe).toBe('function');
     });
 
     it('unsubscribe method exists and is callable', () => {
       const redis = createBDDMockRedis();
-      expect(redis.unsubscribe).toBeDefined();
       expect(typeof redis.unsubscribe).toBe('function');
     });
 

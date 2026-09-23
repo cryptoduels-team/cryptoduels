@@ -9,6 +9,7 @@
  */
 
 import { z } from 'zod';
+import { isUlid } from '../lib/ulid.js';
 
 /**
  * BigInt decimal string — validates unsigned decimal integer (no hex, no
@@ -20,15 +21,61 @@ export const BigIntDecimal = z
   .max(78, 'uint256 decimal string too long');
 
 /**
+ * ULID string — 26 chars, base32-encoded (Crockford), timestamp-ordered.
+ * Used for idempotency keys (correlationId, requestId) on WS messages.
+ * See zod-4 SKILL.md §z.ulid().
+ */
+const ulidField = z.string().ulid('must be a valid ULID v1').max(26);
+
+/**
+ * Tolerant correlationId validator for the inbound boundary — accepts a UUID
+ * (with or without hyphens) or a ULID.
+ *
+ * This exists because the worker's inbound gate historically demanded a UUID
+ * while other producers emit ULIDs; accepting a superset keeps legacy clients
+ * working without tightening either layer to a shape the other rejects.
+ *
+ * The shape check reuses `isUlid` (single source for the ULID format) plus the
+ * UUID pattern the worker used inline.
+ */
+export const CorrelationId = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .refine(
+    (val) => {
+      const uuidPattern =
+        /^[0-9a-fA-F]{8}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{12}$/;
+      return uuidPattern.test(val) || isUlid(val);
+    },
+    {
+      message:
+        'must be a valid UUID (with or without hyphens) or a ULID (26-char Crockford base32)',
+    },
+  );
+
+/**
  * Message version field — forward-compatible schema evolution.
  * Default: 1. Clients MAY send `v: 2` in the future for new message formats.
  */
 const versionField = z.number().int().min(1).default(1).optional();
 
-/** Base envelope — all WS messages share `type` and optional `v`. */
+/**
+ * Base envelope — all WS messages share `type` and optional `v`.
+ *
+ * @security correlationId is the idempotency key for WS message dedup
+ * (Redis SET NX with 5 min TTL). State-mutating messages MUST include it.
+ */
 export const WsEnvelopeSchema = z.object({
   type: z.string().min(1),
   v: versionField,
+  /**
+   * Client-generated ULID for deduplication. Same correlationId within
+   * the reconnect window (5 min) yields the cached result.
+   * Optional for fire-and-forget messages (ping, ack).
+   */
+  correlationId: ulidField.optional(),
 });
 
 // --- Inbound (Client → Server) ---
@@ -60,6 +107,12 @@ export const AuthMessageSchema = z.discriminatedUnion('type', [
 export const QueueJoinSchema = z.object({
   type: z.literal('queue:join'),
   v: versionField,
+  /**
+   * Optional ULID for idempotent duel creation. When present, the same
+   * correlationId within the reconnect window yields the existing duelId.
+   * Clients MAY omit it (the worker dedupes only when present).
+   */
+  correlationId: ulidField.optional(),
   payload: z.object({
     tier: z.number().int().min(1).max(6),
     gameType: z.number().int().min(0).max(4).optional(),
@@ -75,7 +128,7 @@ export const QueueLeaveSchema = z.object({
 export const DuelChooseSchema = z.object({
   type: z.literal('duel:choose'),
   v: versionField,
-  requestId: z.string().min(1).max(64),
+  requestId: ulidField,
   payload: z.object({
     duelId: BigIntDecimal,
     choice: z.enum(['CARA', 'CRUZ']),
@@ -96,6 +149,28 @@ export const PingSchema = z.object({
   v: versionField,
 });
 
+// ─── Commit-Reveal Inbound (Client → Server) ───────────────────────
+
+export const CommitRevealSubmitSchema = z.object({
+  v: versionField,
+  type: z.literal('commit:submit'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+    /** Transaction hash of the on-chain commitChoice call. */
+    txHash: z.string().regex(/^0x[a-fA-F0-9]{64}$/, 'invalid txHash'),
+  }),
+});
+
+export const CommitRevealRevealSchema = z.object({
+  v: versionField,
+  type: z.literal('reveal:submit'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+    /** Transaction hash of the on-chain revealChoice call. */
+    txHash: z.string().regex(/^0x[a-fA-F0-9]{64}$/, 'invalid txHash'),
+  }),
+});
+
 /**
  * Discriminated union of all inbound WS messages.
  * Worker uses this for routing: the `type` field selects the schema in O(1).
@@ -107,6 +182,8 @@ export const InboundMessageSchema = z.discriminatedUnion('type', [
   DuelChooseSchema,
   DuelCancelSchema,
   PingSchema,
+  CommitRevealSubmitSchema,
+  CommitRevealRevealSchema,
 ]);
 
 export type InboundMessage = z.infer<typeof InboundMessageSchema>;
@@ -138,3 +215,60 @@ export const QueueHeartbeatSchema = z.object({
     queueDepth: z.number().int().min(0),
   }),
 });
+
+// ─── Commit-Reveal Outbound (Server → Client) ──────────────────────
+
+export const DuelCommittedSchema = z.object({
+  type: z.literal('duel:committed'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+    player: z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'invalid hex address'),
+  }),
+});
+
+export const OpponentCommittedSchema = z.object({
+  type: z.literal('opponent:committed'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+    revealDeadlineBlock: z.number().int().positive(),
+  }),
+});
+
+export const DuelRevealedSchema = z.object({
+  type: z.literal('duel:revealed'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+    player: z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'invalid hex address'),
+  }),
+});
+
+export const TimeoutClaimedSchema = z.object({
+  type: z.literal('timeout:claimed'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+    winner: z.string().regex(/^0x[a-fA-F0-9]{40}$/, 'invalid hex address'),
+  }),
+});
+
+export const DuelCommittedResolveSchema = z.object({
+  type: z.literal('duel:committed:resolve'),
+  payload: z.object({
+    duelId: BigIntDecimal,
+  }),
+});
+
+/**
+ * Discriminated union of all outbound (server → client) WS messages.
+ * Frontend uses this for routing: the `type` field selects the schema.
+ */
+export const OutboundMessageSchema = z.discriminatedUnion('type', [
+  QueuePositionUpdateSchema,
+  QueueHeartbeatSchema,
+  DuelCommittedSchema,
+  OpponentCommittedSchema,
+  DuelRevealedSchema,
+  TimeoutClaimedSchema,
+  DuelCommittedResolveSchema,
+]);
+
+export type OutboundMessage = z.infer<typeof OutboundMessageSchema>;

@@ -5,6 +5,7 @@
  * Server NEVER trusts client-sent values for amounts or outcomes.
  */
 
+import { CorrelationId } from '@cryptoduels/shared/src/schemas/ws-messages.js';
 import { z } from 'zod';
 
 /**
@@ -35,15 +36,7 @@ const BigIntDecimal = z
  *
  * @see idempotency-patterns SKILL.md §WebSocket Message Dedup
  */
-const optionalCorrelationId = z
-  .string()
-  .regex(
-    /^[0-9a-fA-F]{8}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{4}[-]?[0-9a-fA-F]{12}$/,
-    'must be a valid UUID (with or without hyphens)',
-  )
-  .min(1)
-  .max(64)
-  .optional();
+const optionalCorrelationId = CorrelationId.optional();
 
 export const SiweAuthPayloadSchema = z.object({
   message: z.string().min(1).max(2048),
@@ -179,6 +172,28 @@ export const PongResignSchema = z.object({
   }),
 });
 
+// ─── Commit-Reveal (from shared/ws-messages) ────────────────────────
+
+export const CommitRevealSubmitSchema = z.object({
+  type: z.literal('commit:submit'),
+  correlationId: optionalCorrelationId,
+  payload: z.object({
+    duelId: BigIntDecimal,
+    /** Transaction hash of the on-chain commitChoice call. */
+    txHash: z.string().regex(/^0x[a-fA-F0-9]{64}$/, 'invalid txHash'),
+  }),
+});
+
+export const CommitRevealRevealSchema = z.object({
+  type: z.literal('reveal:submit'),
+  correlationId: optionalCorrelationId,
+  payload: z.object({
+    duelId: BigIntDecimal,
+    /** Transaction hash of the on-chain revealChoice call. */
+    txHash: z.string().regex(/^0x[a-fA-F0-9]{64}$/, 'invalid txHash'),
+  }),
+});
+
 /**
  * Discriminated union of all valid client messages.
  * Messages that don't match any variant are rejected.
@@ -196,6 +211,8 @@ export const ClientMessageSchema = z.discriminatedUnion('type', [
   ChessDrawAcceptSchema,
   PongPaddleInputSchema,
   PongResignSchema,
+  CommitRevealSubmitSchema,
+  CommitRevealRevealSchema,
 ]);
 
 export type ValidatedClientMessage = z.infer<typeof ClientMessageSchema>;

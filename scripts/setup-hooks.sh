@@ -5,7 +5,7 @@
 HOOKS_DIR="$(git rev-parse --git-dir)/hooks"
 
 # Pre-commit chain: skip/todo policy → storage drift gate → Solhint + Aderyn → GGA
-# Third-party sections (code-review-graph, engram-graph) are preserved below.
+# Third-party sections (codegraph, engram) are preserved below.
 THIRD_PARTY_SECTIONS=""
 if [ -f "$HOOKS_DIR/pre-commit" ]; then
   THIRD_PARTY_SECTIONS=$(awk '/^# Installed by/{p=1} p' "$HOOKS_DIR/pre-commit")
@@ -111,7 +111,7 @@ gga run || exit 1
 # ======== GGA END ========
 HOOK
 
-# Re-append third-party sections (code-review-graph, engram-graph) preserved
+# Re-append third-party sections (codegraph, engram) preserved
 # from the previous hook — they are appended by their own tools and must
 # survive re-runs of this script.
 if [ -n "$THIRD_PARTY_SECTIONS" ]; then

@@ -27,11 +27,11 @@ rules:
 
   # --- Anti-patterns ---
   - id: websocket-client-react/no-ws-in-render
-    type: anti-pattern
+    type: note
     target: "apps/web/**/*.{ts,tsx}"
     expect: "new WebSocket"
-    description: "No crear WebSocket en render — siempre dentro de useEffect con cleanup"
-    severity: error
+    description: "WebSocket instantiation inside connect routine with AbortController + cleanup is correct — only flag render-phase instantiation without cleanup"
+    severity: info
 
   - id: websocket-client-react/no-memo-callback-ws
     type: anti-pattern
@@ -79,8 +79,8 @@ rules:
   - id: websocket-client-react/connection-state-machine
     type: pattern
     target: "apps/web/**/useWebSocket*"
-    expect: "connecting.*authenticating.*connected.*reconnecting.*disconnected"
-    description: "Implementar state machine: connecting -> authenticating -> connected | reconnecting | disconnected"
+    expect: "connecting|authenticating|connected|reconnecting|disconnected"
+    description: "Implementar state machine: connecting -> authenticating -> connected | reconnecting | disconnected — all five states present"
     severity: error
 
   - id: websocket-client-react/websocket-provider

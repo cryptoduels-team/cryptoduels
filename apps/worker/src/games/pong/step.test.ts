@@ -10,13 +10,10 @@
 
 import {
   BALL_SIZE,
-  FIELD_HEIGHT,
   FIELD_WIDTH,
   GAME_DURATION_MS,
-  POINTS_TO_WIN,
   SUDDEN_DEATH_MAX_MS,
 } from '@cryptoduels/shared/src/games/pong/physics.js';
-import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PongGameState } from './types.js';
 
@@ -30,11 +27,7 @@ vi.mock('../../logger.js', () => ({
   },
 }));
 
-import {
-  interpolatePaddle,
-} from '@cryptoduels/shared/src/games/pong/physics.js';
 import { applyQueuedInput, stepPongGame } from './step.js';
-import type { PongStepEndHandler } from './step.js';
 
 // -- Helpers --
 
@@ -136,7 +129,12 @@ describe('applyQueuedInput', () => {
 
   it('A.5 -- lastProcessedSeq updated to latest', () => {
     const state = makeGameState({ p1Y: 250 });
-    state.inputQueues.p1.push({ paddleY: 100, playerSlot: 1, sequenceNumber: 42, receivedAtNs: 0n });
+    state.inputQueues.p1.push({
+      paddleY: 100,
+      playerSlot: 1,
+      sequenceNumber: 42,
+      receivedAtNs: 0n,
+    });
     applyQueuedInput(state, 1, TICK_MS);
     expect(state.lastProcessedSeq.p1).toBe(42);
   });
@@ -199,7 +197,9 @@ describe('stepPongGame', () => {
     const state = makeGameState();
     const rng = () => 0.5;
     let endCalled = false;
-    stepPongGame(state, TICK_MS, rng, () => { endCalled = true; });
+    stepPongGame(state, TICK_MS, rng, () => {
+      endCalled = true;
+    });
     expect(endCalled).toBe(false);
     expect(state.ball.x).not.toBe(400);
   });
@@ -246,8 +246,18 @@ describe('stepPongGame', () => {
   it('S.6 -- step is deterministic: same inputs -> same ball state', () => {
     const stateA = makeGameState({ p1Y: 250, p2Y: 250, p1TargetY: 250, p2TargetY: 250 });
     const stateB = makeGameState({ p1Y: 250, p2Y: 250, p1TargetY: 250, p2TargetY: 250 });
-    stateA.inputQueues.p1.push({ paddleY: 150, playerSlot: 1, sequenceNumber: 1, receivedAtNs: 0n });
-    stateB.inputQueues.p1.push({ paddleY: 150, playerSlot: 1, sequenceNumber: 1, receivedAtNs: 0n });
+    stateA.inputQueues.p1.push({
+      paddleY: 150,
+      playerSlot: 1,
+      sequenceNumber: 1,
+      receivedAtNs: 0n,
+    });
+    stateB.inputQueues.p1.push({
+      paddleY: 150,
+      playerSlot: 1,
+      sequenceNumber: 1,
+      receivedAtNs: 0n,
+    });
     const rng = () => 0.5;
     stepPongGame(stateA, TICK_MS, rng, () => {});
     stepPongGame(stateB, TICK_MS, rng, () => {});
@@ -263,13 +273,17 @@ describe('stepPongGame', () => {
     // Ball at x=778: left edge=773 > paddle face=770. vx=350 > 0.
     // Collision fires on first tick.
     const state = makeGameState({
-      p1Y: 250, p1TargetY: 250,
-      p2Y: 250, p2TargetY: 250,
+      p1Y: 250,
+      p1TargetY: 250,
+      p2Y: 250,
+      p2TargetY: 250,
       ball: { x: 778, y: 250, vx: 350, vy: 0, speed: 300 },
     });
     const rng = () => 0.5;
     let scored = false;
-    stepPongGame(state, TICK_MS, rng, () => { scored = true; });
+    stepPongGame(state, TICK_MS, rng, () => {
+      scored = true;
+    });
     expect(scored).toBe(false); // collision intercepted, no goal
     expect(state.ball.vx).toBeLessThan(0); // reflected leftward (right paddle bounces ball back to center)
     expect(state.ball.speed).toBe(318); // 300 * 1.06
@@ -288,7 +302,12 @@ describe('stepPongGame', () => {
     });
     const ticks = 60; // exactly one second of fixed timesteps
     for (let i = 0; i < ticks; i++) {
-      stepPongGame(state, TICK_MS, () => 0.5, () => {});
+      stepPongGame(
+        state,
+        TICK_MS,
+        () => 0.5,
+        () => {},
+      );
     }
     const travelled = state.p1Y - 40;
     // 420 units of travel fit inside one second at 600 u/s; the old behaviour
@@ -307,7 +326,9 @@ describe('stepPongGame', () => {
     });
     const rng = () => 0.5;
     let ended: { winner: 'p1' | 'p2' | null; reason: string } | null = null;
-    stepPongGame(state, TICK_MS, rng, (w, r) => { ended = { winner: w, reason: r }; });
+    stepPongGame(state, TICK_MS, rng, (w, r) => {
+      ended = { winner: w, reason: r };
+    });
     expect(ended).toEqual({ winner: 'p1', reason: 'time' });
     expect(state.timeRemainingMs).toBe(0);
     expect(state.suddenDeathMs).toBe(0); // not reached — non-tied shortcut

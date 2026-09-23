@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react';
+import type { Chess } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // ---------------------------------------------------------------------------
@@ -17,13 +18,13 @@ import { useChessTimer } from './useChessTimer';
 // Helpers
 // ---------------------------------------------------------------------------
 
-function createMockGame() {
+function createMockGame(): Chess {
   return {
     fen: vi.fn(() => 'some-fen'),
     board: vi.fn(() => []),
     moves: vi.fn(() => []),
     move: vi.fn(),
-  } as any;
+  } as unknown as Chess;
 }
 
 // ---------------------------------------------------------------------------

@@ -27,15 +27,15 @@ rules:
   - id: e2e-testing-patterns/anti-pattern/css-selectors
     type: anti-pattern
     target: "**/*.spec.ts"
-    expect: "page.locator('.btn"
+    expect: "page[.]locator[.]btn"
     description: "No usar selectores CSS brittle en tests E2E. Priorizar getByRole > getByLabel > getByText > getByTestId."
     severity: warn
 
   - id: e2e-testing-patterns/config/playwright-config
     type: config
     target: "**/playwright.config.*"
-    expect: "testMatch: '**/*.spec.ts'"
-    description: "E2E tests usan extension .spec.ts y se almacenan en tests/e2e/."
+    expect: "testDir.*e2e"
+    description: "E2E tests usan extension .spec.ts y se almacenan en tests/e2e/ (testDir)."
     severity: warn
 
   - id: e2e-testing-patterns/config/retries-ci

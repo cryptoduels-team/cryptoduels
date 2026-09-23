@@ -17,7 +17,6 @@ describe('useScrollRestoration (RED stub)', () => {
 
   it('SR.1 — returns an object with restore and save methods', () => {
     const hook = useScrollRestoration();
-    expect(hook).toBeDefined();
     expect(hook).toHaveProperty('restore');
     expect(hook).toHaveProperty('save');
     expect(typeof hook.restore).toBe('function');

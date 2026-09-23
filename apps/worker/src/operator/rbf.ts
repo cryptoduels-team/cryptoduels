@@ -2,7 +2,7 @@
  * Replace-By-Fee (RBF) gas bumping for operator transactions.
  *
  * Pure BigInt math — zero floating point. Factor 1100/1000 to avoid float
- * precision issues (ponytail: simple > clever).
+ * precision issues (simple > clever).
  *
  * RBF minimum bump per EIP-1559: 10% on maxPriorityFeePerGas.
  * Hard caps: maxPriorityFeePerGas <= 100 gwei, maxFeePerGas <= 200 gwei.

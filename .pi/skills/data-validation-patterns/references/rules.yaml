@@ -40,9 +40,9 @@ rules:
 
   - id: data-validation-patterns/env-validation
     type: pattern
-    target: "packages/shared/src/env.ts"
-    expect: "parse\\(process\\.env\\)"
-    description: "Environment variables must be validated at boot with parse() — fail-fast"
+    target: "apps/worker/src/config/env-validator.ts"
+    expect: "z\\.object"
+    description: "Environment variables must be validated at boot with Zod schema — fail-fast"
     severity: error
 
   - id: data-validation-patterns/zod-v4-top-level-formats

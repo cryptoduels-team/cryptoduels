@@ -1,0 +1,7 @@
+# Generated Playwright auth state — ephemeral, never commit.
+# Gitignore captures all JSON so the auth-state.json written by the
+# authedContext fixture is excluded from version control.
+*.json
+# Except this README which documents the directory's purpose.
+!.gitignore
+!README.md

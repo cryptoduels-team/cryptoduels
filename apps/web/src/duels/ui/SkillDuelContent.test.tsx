@@ -23,7 +23,9 @@ const {
 } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   isMockModeRef: { value: true },
-  walletAddressRef: { current: '0xplayer000000000000000000000000000000000a' as any },
+  walletAddressRef: {
+    current: '0xplayer000000000000000000000000000000000a' as `0x${string}` | null,
+  },
   cryptoRandomByteMock: vi.fn(() => 0), // even → 'first' (white) by default
   wsContextRef: {
     current: {
@@ -42,7 +44,17 @@ const {
       subscribe: vi.fn(() => () => {}),
     },
   },
-  gameOverHandlerRef: { current: null as any },
+  gameOverHandlerRef: {
+    current: null as unknown as
+      | ((result: {
+          winnerId: string;
+          loserId: string;
+          winnerDisplay: string;
+          loserDisplay: string;
+          isTie: boolean;
+        }) => void)
+      | null,
+  },
 }));
 
 vi.mock('next/navigation', () => ({
@@ -142,13 +154,16 @@ const ChessGameStub = ({
 };
 
 const gamePlugin = {
+  id: 3,
   name: 'Chess',
+  description: 'Ajedrez',
+  icon: 'GameController',
   resolutionMode: 'skill' as const,
   GameComponent: ChessGameStub,
-};
+} satisfies Parameters<typeof SkillDuelContent>[0]['gamePlugin'];
 
 const baseProps = {
-  gamePlugin: gamePlugin as any,
+  gamePlugin,
   gameId: 4,
   tierId: 1,
 };
@@ -198,8 +213,8 @@ describe('SkillDuelContent — MOCK mode bootstrap', () => {
   it('SDC.2 — handleGameOver(winnerId=player) maps to outcome=win in ResultState', () => {
     render(<SkillDuelContent {...baseProps} />);
     act(() => {
-      gameOverHandlerRef.current({
-        winnerId: walletAddressRef.current,
+      gameOverHandlerRef.current!({
+        winnerId: walletAddressRef.current ?? '0xplayer000000000000000000000000000000000a',
         loserId: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
         winnerDisplay: 'Jaque mate',
         loserDisplay: 'Derrota',
@@ -212,8 +227,8 @@ describe('SkillDuelContent — MOCK mode bootstrap', () => {
   it('SDC.3 — handleGameOver(isTie=true) maps to outcome=draw', () => {
     render(<SkillDuelContent {...baseProps} />);
     act(() => {
-      gameOverHandlerRef.current({
-        winnerId: walletAddressRef.current,
+      gameOverHandlerRef.current!({
+        winnerId: walletAddressRef.current ?? '0xplayer000000000000000000000000000000000a',
         loserId: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
         winnerDisplay: 'Tablas',
         loserDisplay: 'Tablas',
@@ -226,9 +241,9 @@ describe('SkillDuelContent — MOCK mode bootstrap', () => {
   it('SDC.4 — handleGameOver(winnerId != player) maps to outcome=lose', () => {
     render(<SkillDuelContent {...baseProps} />);
     act(() => {
-      gameOverHandlerRef.current({
+      gameOverHandlerRef.current!({
         winnerId: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        loserId: walletAddressRef.current,
+        loserId: walletAddressRef.current ?? '0xplayer000000000000000000000000000000000a',
         winnerDisplay: 'Jaque mate',
         loserDisplay: 'Derrota',
         isTie: false,
@@ -241,7 +256,7 @@ describe('SkillDuelContent — MOCK mode bootstrap', () => {
 describe('SkillDuelContent — Production mode + sentinel guard', () => {
   it('SDC.5 — PROD mode + wallet address null renders sentinel placeholder (waiting phase)', () => {
     isMockModeRef.value = false;
-    walletAddressRef.current = undefined;
+    walletAddressRef.current = null;
     render(<SkillDuelContent {...baseProps} />);
     // phase=waiting → ChessGame NOT rendered; status text present
     expect(screen.queryByTestId('chess-game-stub')).not.toBeInTheDocument();
@@ -250,7 +265,7 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
 
   it('SDC.6 — PROD mode (chess) + sentinel address: handleGameOver logs sentinel_outcome_skipped, NO dispatch', () => {
     isMockModeRef.value = false;
-    walletAddressRef.current = undefined; // → PROD_ADDRESS_SENTINEL
+    walletAddressRef.current = null; // → PROD_ADDRESS_SENTINEL
     // Pre-seed pendingGameStart so the component (chess gameId=3) transitions to playing on mount.
     wsContextRef.current = {
       pendingGameStart: {
@@ -267,7 +282,7 @@ describe('SkillDuelContent — Production mode + sentinel guard', () => {
     render(<SkillDuelContent {...baseProps} gameId={3} />);
     // Now in playing phase — invoke handleGameOver
     act(() => {
-      gameOverHandlerRef.current?.({
+      gameOverHandlerRef.current!({
         winnerId: '0xanyone',
         loserId: '0xother',
         winnerDisplay: '',
@@ -487,8 +502,8 @@ describe('SkillDuelContent — handlePlayAgain wiring', () => {
     render(<SkillDuelContent {...baseProps} />);
     // Drive to result phase via handleGameOver
     act(() => {
-      gameOverHandlerRef.current({
-        winnerId: walletAddressRef.current,
+      gameOverHandlerRef.current!({
+        winnerId: walletAddressRef.current ?? '0xplayer000000000000000000000000000000000a',
         loserId: '0xother',
         winnerDisplay: 'win',
         loserDisplay: 'lose',
@@ -511,8 +526,8 @@ describe('SkillDuelContent — DuelNav + DuelContextPill wiring', () => {
   it('SDC.11 — DuelContextPill receives phase=result + outcome when result is ready', () => {
     render(<SkillDuelContent {...baseProps} />);
     act(() => {
-      gameOverHandlerRef.current({
-        winnerId: walletAddressRef.current,
+      gameOverHandlerRef.current!({
+        winnerId: walletAddressRef.current ?? '0xplayer000000000000000000000000000000000a',
         loserId: '0xother',
         winnerDisplay: 'win',
         loserDisplay: 'lose',

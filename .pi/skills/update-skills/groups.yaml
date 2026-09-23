@@ -4,52 +4,45 @@
 # grupo). Al crear una skill nueva, anadirla aqui al grupo que corresponda.
 # NO incluir aqui las skills de PIPELINE/PROCEDIMIENTO (enforce-skills, enterprise-review,
 # ship, update-skills, verify-skills, skill-sync, skill-creator, learn, sprint-journal,
-# output-skill, sync-project-docs, write-adr, evaluate-dependency, grill-with-docs y la
-# familia ponytail). No contienen conocimiento del stack: son formas de trabajar, y este
+# output-skill, sync-project-docs, write-adr, evaluate-dependency). No contienen conocimiento del stack: son formas de trabajar, y este
 # indice existe para actualizar conocimiento por lotes. Tampoco llevan rules.yaml, porque
 # no hacen afirmaciones sobre el codigo que verify-skills pueda comprobar.
 # Los nombres son DIRECTORIOS de .pi/skills/, no el campo name del frontmatter:
 # una skill puede llamarse apple-experience-design y vivir en apple-experience/.
+#
+# Invariante: una skill pertenece a EXACTAMENTE un grupo. Los grupos no se solapan
+# porque cada automatizacion de grupo corre en una sesion distinta y refresca los
+# mismos archivos: el solapamiento produce conflictos de merge entre PRs.
+# Lo verifica scripts/skills/validate-skills.mjs (skill en dos grupos, o repetida
+# dentro de un grupo, es fallo).
 
 groups:
   frontend:
     description: "UI, framework, CSS, componentes"
     skills:
-      - accessibility
       - agentation
       - agentation-self-driving
-      - apple-experience
-      - brutalist-skill
       - core-web-vitals
-      - framer-motion-game-animations
       - gsap-core
       - gsap-performance
       - gsap-plugins
       - gsap-react
       - gsap-scrolltrigger
       - gsap-utils
-      - landing-page-patterns
       - next-best-practices
       - next-cache-components
       - next-upgrade
       - nextjs-rate-limiting-protection
       - nextjs16-skills
-      - playwright-best-practices
       - pwa-mobile-optimization
-      - qa-visual
-      - react-component-testing
       - react-doctor
-      - redesign-skill
       - shadcn-ui
       - sileo-toast-notifications
-      - soft-skill
       - tailwind-v4-shadcn
       - tanstack-query
       - tanstack-table
-      - taste-skill
       - vercel-composition-patterns
       - vercel-react-best-practices
-      - web-design-guidelines
 
   web3:
     description: "Wallet, on-chain frontend, USDC flows"
@@ -65,15 +58,8 @@ groups:
   blockchain:
     description: "Smart contracts, deploy, audit"
     skills:
-      - aderyn-analysis
-      - contract-invariant-testing
-      - defi-security
-      - deploy-ronin
-      - foundry-fuzz-testing
       - gnosis-safe-multisig
-      - slither-analysis
       - solidity-ronin
-      - solidity-testing
       - subgraph-indexing
       - uups-proxy-patterns
 
@@ -91,7 +77,6 @@ groups:
       - redis-patterns
       - resilience-patterns
       - saga-orchestration
-      - vitest-worker-testing
       - ws-protocol
 
   testing:
@@ -142,7 +127,6 @@ groups:
       - performance-load-testing
       - railway-general-knowledge
       - secrets-management
-      - monitoring-observability
       - turborepo-monorepo
 
   design:

@@ -1,6 +1,7 @@
 import type { PaginationState, SortingState } from '@tanstack/react-table';
 import { describe, expect, it } from 'vitest';
 import type { DuelRecord, HistoryStats } from '@/history/data/types';
+import type { DataAction, TableAction } from '@/history/lib/history-reducers';
 import {
   dataReducer,
   EMPTY_DATA_STATE,
@@ -55,7 +56,10 @@ describe('dataReducer', () => {
   });
 
   it('returns same reference for unknown actions (immutability discipline)', () => {
-    const next = dataReducer(EMPTY_DATA_STATE, { type: 'UNKNOWN' } as any);
+    // Invalid action — cast through unknown to exercise the default case.
+    const next = dataReducer(EMPTY_DATA_STATE, {
+      type: 'UNKNOWN',
+    } as unknown as DataAction);
     expect(next).toBe(EMPTY_DATA_STATE);
   });
 });
@@ -121,7 +125,10 @@ describe('tableReducer', () => {
   });
 
   it('returns same reference for unknown actions', () => {
-    const next = tableReducer(EMPTY_TABLE_STATE, { type: 'UNKNOWN' } as any);
+    // Invalid action — cast through unknown to exercise the default case.
+    const next = tableReducer(EMPTY_TABLE_STATE, {
+      type: 'UNKNOWN',
+    } as unknown as TableAction);
     expect(next).toBe(EMPTY_TABLE_STATE);
   });
 });

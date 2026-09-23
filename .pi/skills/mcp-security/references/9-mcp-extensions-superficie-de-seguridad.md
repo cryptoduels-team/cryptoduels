@@ -3,7 +3,7 @@
 ## 9. MCP Extensions — Superficie de Seguridad (2026-08-30)
 
 Tres extensiones nuevas amplían la superficie de ataque de los MCP clients que CryptoDuels
-ya opera (code-review-graph, engram, railway).
+ya opera (codegraph, engram, railway).
 
 ### 9.1 MCP Tasks Extension (`io.modelcontextprotocol/tasks`)
 

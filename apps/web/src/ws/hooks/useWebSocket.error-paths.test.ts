@@ -19,6 +19,7 @@
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import type { ClientMessage } from '@cryptoduels/shared/src/types/message';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -151,7 +152,7 @@ describe('useWebSocket — error/edge paths', () => {
     ws.send.mockClear();
 
     act(() => {
-      result.current.send({ type: 'ping' } as any);
+      result.current.send({ type: 'ping' } satisfies ClientMessage);
     });
 
     expect(ws.send).not.toHaveBeenCalled();
@@ -162,7 +163,7 @@ describe('useWebSocket — error/edge paths', () => {
 
     // ACK messages bypass backpressure (regression guard)
     act(() => {
-      result.current.send({ type: 'ack', correlationId: 'x' } as any);
+      result.current.send({ type: 'ack', correlationId: 'x' } satisfies ClientMessage);
     });
     expect(ws.send).toHaveBeenCalled();
   });
@@ -216,7 +217,7 @@ describe('useWebSocket — error/edge paths', () => {
   it('UW.E5 — SIWE signMessageAsync throws Error → ws:siwe_auth_failed log + close 4001', async () => {
     setWalletConnected(true);
     mockSignMessageAsync.mockRejectedValueOnce(new Error('user-rejected'));
-    const { result } = renderWsHook();
+    renderWsHook();
 
     const ws = MockWebSocket.lastInstance();
     await act(async () => {
@@ -228,7 +229,6 @@ describe('useWebSocket — error/edge paths', () => {
       expect.objectContaining({ error: 'user-rejected', attempt: 1 }),
     );
     expect(ws.close).toHaveBeenCalledWith(4001, 'auth_failed');
-    expect(result.current).toBeDefined();
   });
 
   it('UW.E5b — SIWE rejects with non-Error (string) → log uses String(err) fallback', async () => {
@@ -257,7 +257,7 @@ describe('useWebSocket — error/edge paths', () => {
     ws.readyState = MockWebSocket.CONNECTING;
 
     act(() => {
-      result.current.send({ type: 'will-expire' } as any);
+      result.current.send({ type: 'ping' } satisfies ClientMessage);
     });
 
     // Advance past TTL
@@ -405,28 +405,34 @@ describe('useWebSocket — error/edge paths', () => {
     const { result } = renderWsHook();
 
     const ws = MockWebSocket.lastInstance();
+    // Authenticate so messages are sent (not queued)
     await act(async () => {
       ws.simulateMessage({ type: 'auth:success', correlationId: 'a' });
     });
 
-    // Send first message with correlationId 'dup-test'
+    // Send two queue:join messages with the SAME correlationId.
+    // queue:join messages go through pending-req tracking (they have
+    // correlationId field). When the second arrives with the same
+    // correlationId, the first timeout is cleaned up — only one fires.
+    //
+    // Note: the real join_queue payload shape uses { payload: { tier } }.
+    // The correlationId field is NOT part of the ClientMessage type
+    // for queue:join, but the code extracts it via duck-typing:
+    //   'correlationId' in msg ? String(msg.correlationId) : undefined
     act(() => {
-      result.current.send({
-        type: 'join_queue',
-        gameType: 'coin_flip',
-        tier: 'standard',
+      (result.current as { send: (msg: unknown) => void }).send({
+        type: 'queue:join',
+        payload: { tier: 1 },
         correlationId: 'dup-test',
-      } as any);
+      });
     });
 
-    // Send second message with SAME correlationId (client retry)
     act(() => {
-      result.current.send({
-        type: 'join_queue',
-        gameType: 'coin_flip',
-        tier: 'standard',
+      (result.current as { send: (msg: unknown) => void }).send({
+        type: 'queue:join',
+        payload: { tier: 1 },
         correlationId: 'dup-test',
-      } as any);
+      });
     });
 
     // Advance past timeout — only ONE timeout should fire (the second one)

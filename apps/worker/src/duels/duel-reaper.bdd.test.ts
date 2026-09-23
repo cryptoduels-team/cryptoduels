@@ -43,7 +43,7 @@ const _makeReaper = (overrides?: {
   } as unknown as ISessionManager;
 
   const mockClient = {
-    readContract: vi.fn() as any,
+    readContract: vi.fn() as unknown as PublicClient['readContract'],
     getBlockNumber: vi.fn(),
     waitForTransactionReceipt: vi.fn(),
   } as unknown as PublicClient;
@@ -181,9 +181,16 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
     ] as unknown as WorkerDuel[]);
 
     // First call: RPC error (malformed response)
-    (mockClient.readContract as any).mockRejectedValueOnce(new Error('RPC error'));
+    (mockClient.readContract as unknown as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new Error('RPC error'),
+    );
     // Second call at next tick: succeeds with RESOLVED
-    (mockClient.readContract as any).mockResolvedValueOnce([4, 100n, 100n, 100n]);
+    (mockClient.readContract as unknown as ReturnType<typeof vi.fn>).mockResolvedValueOnce([
+      4,
+      100n,
+      100n,
+      100n,
+    ]);
 
     // Should not throw — error isolation means the first error is caught
     await expect(reaper.tick()).resolves.toBeUndefined();
@@ -191,7 +198,6 @@ describe('BDD Duel Reaper — Stuck Duel Detection', () => {
 
   it('REAPER-08: reaper auto-transition works via start/stop', () => {
     const { reaper } = _makeReaper();
-    expect(reaper).toBeDefined();
     reaper.start();
     reaper.stop();
   });

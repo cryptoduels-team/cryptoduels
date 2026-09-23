@@ -50,6 +50,8 @@ export interface BDDPipeline {
   [method: string]: unknown;
 }
 
+type MockRedisHandler = (channel: string, message: string) => void;
+
 export interface BDDMockRedis {
   readonly _store: BDDMockRedisStore;
   get: (key: string) => Promise<string | null>;
@@ -84,12 +86,9 @@ export interface BDDMockRedis {
   disconnect: () => Promise<void>;
   flushall: () => Promise<string>;
   flushdb: () => Promise<string>;
-  on: ((event: 'message', handler: (channel: string, message: string) => void) => BDDMockRedis) &
-    ((event: string, handler: (...args: unknown[]) => void) => BDDMockRedis);
-  once: ((event: 'message', handler: (channel: string, message: string) => void) => BDDMockRedis) &
-    ((event: string, handler: (...args: unknown[]) => void) => BDDMockRedis);
-  off: ((event: 'message', handler?: (channel: string, message: string) => void) => BDDMockRedis) &
-    ((event: string, handler?: (...args: unknown[]) => void) => BDDMockRedis);
+  on: (event: string, handler: (channel: string, message: string) => void) => BDDMockRedis;
+  once: (event: string, handler: (channel: string, message: string) => void) => BDDMockRedis;
+  off: (event: string, handler?: (channel: string, message: string) => void) => BDDMockRedis;
   emit: (event: string, ...args: unknown[]) => boolean;
   pipeline: () => BDDPipeline;
   defineCommand: (_name: string, _options: { numberOfKeys: number; lua: string }) => void;
@@ -124,7 +123,7 @@ export function createBDDMockRedis(options?: {
   initialSets?: Record<string, string[]>;
 }): BDDMockRedis {
   const store = createStore(options);
-  const eventHandlers = new Map<string, Array<(...args: unknown[]) => void>>();
+  const eventHandlers = new Map<string, MockRedisHandler[]>();
   const instanceId = ++_instanceCounter;
   const hub = createPubSubHub();
 
@@ -187,8 +186,8 @@ export function createBDDMockRedis(options?: {
   // ── Pub/Sub hub ──────────────────────────────────────────────────
 
   const subscribe = async (...channels: string[]): Promise<number> =>
-    hub.subscribe(instanceId, channels, (_event, channel, message) =>
-      emit('message', channel, message),
+    hub.subscribe(instanceId, channels, (_event, ch, msg) =>
+      emit('message', ch as string, msg as string),
     );
 
   const unsubscribe = async (channel?: string): Promise<number> =>
@@ -234,15 +233,15 @@ export function createBDDMockRedis(options?: {
 
   // ── EventEmitter ─────────────────────────────────────────────────
 
-  function on(event: string, handler: (...args: any[]) => void): BDDMockRedis {
+  function on(event: string, handler: (channel: string, message: string) => void): BDDMockRedis {
     if (!eventHandlers.has(event)) eventHandlers.set(event, []);
     eventHandlers.get(event)!.push(handler);
-    return mock as any;
+    return mock;
   }
 
-  function once(event: string, handler: (...args: any[]) => void): BDDMockRedis {
-    const wrapper = (...args: any[]) => {
-      handler(...args);
+  function once(event: string, handler: (channel: string, message: string) => void): BDDMockRedis {
+    const wrapper = (channel: string, message: string) => {
+      handler(channel, message);
       const h = eventHandlers.get(event);
       if (h) {
         const i = h.indexOf(wrapper);
@@ -251,27 +250,27 @@ export function createBDDMockRedis(options?: {
     };
     if (!eventHandlers.has(event)) eventHandlers.set(event, []);
     eventHandlers.get(event)!.push(wrapper);
-    return mock as any;
+    return mock;
   }
 
-  function off(event: string, handler?: (...args: any[]) => void): BDDMockRedis {
+  function off(event: string, handler?: (channel: string, message: string) => void): BDDMockRedis {
     if (!handler) {
       eventHandlers.delete(event);
-      return mock as any;
+      return mock;
     }
     const h = eventHandlers.get(event);
     if (h) {
       const i = h.indexOf(handler);
       if (i >= 0) h.splice(i, 1);
     }
-    return mock as any;
+    return mock;
   }
 
-  function emit(event: string, ...args: unknown[]) {
+  function emit(event: string, ...args: unknown[]): boolean {
     const handlers = eventHandlers.get(event);
     if (handlers) {
       for (const h of handlers) {
-        h(...args);
+        h(args[0] as string, args[1] as string);
       }
     }
     return true;

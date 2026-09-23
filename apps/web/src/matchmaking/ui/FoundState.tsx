@@ -1,8 +1,8 @@
 'use client';
 
+import { SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, m } from 'motion/react';
 import { spring } from '@/shared/lib/motion';
-import { SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
 
 interface FoundStateProps {
   countdown: number;

@@ -266,8 +266,7 @@ describe('Security: VRF Callback Safety', () => {
 /** Find the index of the first log decoded as `eventName`, or -1 if absent. */
 function findLogIndex(
   logs: readonly { data: `0x${string}`; topics: readonly `0x${string}`[] }[],
-  // biome-ignore lint/suspicious/noExplicitAny: viem ABI types are runtime-driven
-  abi: any,
+  abi: readonly { anonymous?: boolean; inputs?: readonly { indexed?: boolean; name: string; type: string }[]; name?: string; type: string }[],
   eventName: string,
 ): number {
   for (let i = 0; i < logs.length; i++) {
@@ -277,6 +276,8 @@ function findLogIndex(
         data: logs[i].data,
         topics: logs[i].topics as [`0x${string}`, ...`0x${string}`[]],
       }) as { eventName: string };
+
+
       if (decoded.eventName === eventName) return i;
     } catch {
       // Not decodable with this ABI — skip.

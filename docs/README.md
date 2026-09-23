@@ -80,6 +80,7 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [adr/0008-redis-fail-closed.md](adr/0008-redis-fail-closed.md) | Fail-closed en caída de Redis | 2026-08-06 |
 | [adr/0009-effect-adoption.md](adr/0009-effect-adoption.md) | Adopción de effect — capa RPC resiliente | 2026-09-02 |
 | [adr/0010-tgrep-code-search.md](adr/0010-tgrep-code-search.md) | tgrep única vía de búsqueda textual de código | 2026-09-10 |
+| [adr/0011-codegraph-replaces-code-review-graph.md](adr/0011-codegraph-replaces-code-review-graph.md) | codegraph reemplaza a code-review-graph (CLI Python + daemon) | 2026-09-22 |
 
 ## Runbooks — `docs/runbooks/`
 

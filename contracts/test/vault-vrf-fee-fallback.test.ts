@@ -7,11 +7,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { network } from 'hardhat';
+import type { GetContractReturnType } from 'viem';
 import { decodeEventLog, encodeFunctionData, getContract, parseEther, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../generated/artifacts/MockVRFCoordinator.js';
-import { INITIALIZE_ABI } from './helpers/fixtures.js';
+import { INITIALIZE_ABI, bindContract } from './helpers/fixtures.js';
 
 // V5 ABI subset — declared inline to remain RED-safe (no reliance on updated artifact).
 const V5_ABI = [
@@ -71,17 +72,17 @@ async function deployBaseFixture() {
     await viem.getWalletClients();
 
   const usdcDeployed = await viem.deployContract('MockERC20', ['USDC', 'USDC', 6]);
-  const usdc = getContract({
+  const usdc = bindContract({
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   const vrfCoordinatorDeployed = await viem.deployContract('MockVRFCoordinator');
-  const vrfCoordinator = getContract({
+  const vrfCoordinator = bindContract({
     abi: Artifact_MockVRFCoordinator.abi,
     address: vrfCoordinatorDeployed.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   const resolver = await viem.deployContract('GameResolver');
@@ -104,16 +105,16 @@ async function deployBaseFixture() {
 
   const proxy = await viem.deployContract('TestProxy', [vaultImpl.address, initData]);
 
-  const vaultV1 = getContract({
+  const vaultV1 = bindContract({
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
-  const vaultV5 = getContract({
+  const vaultV5 = bindContract({
     abi: V5_ABI,
     address: proxy.address,
-    client: { public: publicClient, wallet: owner } as any,
+    client: { public: publicClient, wallet: owner },
   }) as any;
 
   return {

@@ -1,0 +1,4 @@
+# Playwright auth state — ephemeral session cookies and origins.
+# Never commit: contains authentication tokens valid only for the
+# machine / CI run that generated them.
+auth-state.json

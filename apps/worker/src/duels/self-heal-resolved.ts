@@ -16,7 +16,7 @@
  * reconciliation.
  */
 
-import crypto from 'node:crypto';
+import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
 import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
 import { type PublicClient, zeroAddress } from 'viem';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
@@ -87,7 +87,7 @@ function notifyResolved(
 ): void {
   const message: ServerMessage = {
     type: 'duel:resolved',
-    correlationId: crypto.randomUUID(),
+    correlationId: generateUlidBranded(),
     payload: {
       duelId: duelIdStr,
       seed: seed.toString(),

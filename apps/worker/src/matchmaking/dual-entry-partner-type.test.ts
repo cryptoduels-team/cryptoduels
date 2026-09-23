@@ -30,7 +30,7 @@ describe('DuelEntry.partner behavioral contract (#908)', () => {
     await queue.tryMatch(1, 0);
 
     // Access the internal inDuel map to verify the partner format:
-    const inDuelMap: Map<string, DuelEntry> = (queue as any).inDuel;
+    const inDuelMap: Map<string, DuelEntry> = queue.__testInDuel;
     const storedEntry = inDuelMap.get(addrA);
 
     // Partner must be stored as a valid Ethereum address (0x + 40 hex chars)

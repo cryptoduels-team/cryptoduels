@@ -15,6 +15,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Action } from '@/ws/state/game-state';
 
 vi.mock('@/ws/lib/ws-log', () => {
   const callable = vi.fn();
@@ -40,10 +41,13 @@ describe('gameReducer — duel:force_cancelled invalid payload', () => {
   });
 
   it('IFC.1 — missing duelId logs invalid_force_cancelled_payload and returns state untouched', () => {
-    const next = gameReducer(STATE_WITH_DUEL, {
+    // Invalid payload shape (missing duelId) — cast through unknown to test the
+    // guard path; the reducer must reject it and return state untouched.
+    const badPayload: Action = {
       type: 'WS_MESSAGE',
-      payload: { type: 'duel:force_cancelled', payload: { reason: 'timeout' } } as any,
-    });
+      payload: { type: 'duel:force_cancelled', payload: { reason: 'timeout' } } as unknown,
+    } as Action;
+    const next = gameReducer(STATE_WITH_DUEL, badPayload);
 
     expect(next).toBe(STATE_WITH_DUEL);
     expect(wsLog).toHaveBeenCalledWith(
@@ -53,13 +57,15 @@ describe('gameReducer — duel:force_cancelled invalid payload', () => {
   });
 
   it('IFC.2 — invalid reason ("unknown") logs and returns state untouched', () => {
-    const next = gameReducer(STATE_WITH_DUEL, {
+    // Invalid reason value — cast through unknown to exercise the guard path.
+    const badPayload: Action = {
       type: 'WS_MESSAGE',
       payload: {
         type: 'duel:force_cancelled',
-        payload: { duelId: 'd1', reason: 'unknown' as any },
-      },
-    });
+        payload: { duelId: 'd1', reason: 'unknown' as unknown },
+      } as unknown,
+    } as Action;
+    const next = gameReducer(STATE_WITH_DUEL, badPayload);
 
     expect(next).toBe(STATE_WITH_DUEL);
     expect(wsLog).toHaveBeenCalledWith(
@@ -85,13 +91,18 @@ describe('gameReducer — duel:force_cancelled invalid payload', () => {
   });
 
   it('IFC.4 — null payload (defensive ?? {}) logs and returns state untouched', () => {
-    const next = gameReducer(STATE_WITH_DUEL, {
+    // Pass a duel:force_cancelled message with an empty payload object.
+    // The guard destructures `msg.payload ?? {}` and finds no duelId/reason,
+    // so it logs and returns state untouched.
+    const forceCancelMsg = {
+      type: 'duel:force_cancelled',
+      payload: {},
+    };
+    const badPayload: Action = {
       type: 'WS_MESSAGE',
-      payload: {
-        type: 'duel:force_cancelled',
-        payload: null as any,
-      },
-    });
+      payload: forceCancelMsg,
+    } as Action;
+    const next = gameReducer(STATE_WITH_DUEL, badPayload);
 
     expect(next).toBe(STATE_WITH_DUEL);
     expect(wsLog).toHaveBeenCalledWith('ws:invalid_force_cancelled_payload', expect.anything());

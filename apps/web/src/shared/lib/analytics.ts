@@ -9,6 +9,7 @@ import { track as vaTrack } from '@vercel/analytics';
 const VALID_EVENTS = [
   'duel_created',
   'duel_resolved',
+  'duel_mismatch',
   'deposit_confirmed',
   'withdraw_confirmed',
 ] as const;
@@ -18,7 +19,7 @@ type ValidEvent = (typeof VALID_EVENTS)[number];
 /**
  * Track a game event with optional string/number/boolean properties.
  *
- * @param event - Allowed event name (duel_created, duel_resolved, deposit_confirmed, withdraw_confirmed)
+ * @param event - Allowed event name (duel_created, duel_resolved, duel_mismatch, deposit_confirmed, withdraw_confirmed)
  * @param properties - Optional key-value pairs (string, number, or boolean values)
  */
 export function trackEvent(

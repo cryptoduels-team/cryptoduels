@@ -23,6 +23,8 @@ const KNOWN_TYPES = [
   'chess:draw_accept',
   'pong:paddle_input',
   'pong:resign',
+  'commit:submit',
+  'reveal:submit',
 ] as const;
 
 type KnownType = (typeof KNOWN_TYPES)[number];
@@ -112,6 +114,17 @@ function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
       return fc.record({
         type: fc.constant(type),
         payload: fc.record({ duelId: duelIdArb }),
+      });
+    case 'commit:submit':
+    case 'reveal:submit':
+      return fc.record({
+        type: fc.constant(type),
+        payload: fc.record({
+          duelId: duelIdArb,
+          txHash: fc
+            .integer({ min: 0, max: Number.MAX_SAFE_INTEGER })
+            .map((n) => `0x${n.toString(16).padStart(64, '0')}` as `0x${string}`),
+        }),
       });
     case 'pong:paddle_input':
       return fc.record({

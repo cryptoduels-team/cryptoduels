@@ -56,7 +56,7 @@ function matchFound(
 }
 
 function errorMsg(code: string): ServerMessage {
-  return { type: 'error', payload: { code } } as any as ServerMessage;
+  return { type: 'error', payload: { code } } as unknown as ServerMessage;
 }
 
 function forceCancelled(

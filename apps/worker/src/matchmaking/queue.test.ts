@@ -261,7 +261,7 @@ describe('MatchmakingQueue', () => {
       await queue.tryMatch(1, 0);
 
       // Access the internal inDuel map to verify partner format:
-      const inDuel: Map<string, any> = (queue as any).inDuel;
+      const inDuel = queue.__testInDuel;
       const entry = inDuel.get(addrA);
 
       // Partner is stored as a valid Ethereum address

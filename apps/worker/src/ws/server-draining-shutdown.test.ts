@@ -7,6 +7,7 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import type { AuthenticatedWebSocket } from './types.js';
 
 /* ------------------------------------------------------------------ */
 
@@ -27,8 +28,7 @@ describe('Draining shutdown — synchronous closeAll', () => {
 
   it('SD.3 — CLOSE_CODES includes SERVER_SHUTDOWN', async () => {
     const { CLOSE_CODES } = await import('./close-codes.js');
-    expect(CLOSE_CODES).toBeDefined();
-    expect(CLOSE_CODES.SERVER_SHUTDOWN).toBeDefined();
+    expect(CLOSE_CODES.SERVER_SHUTDOWN).toBe(4009);
   });
 
   it('SD.4 — Config drainingSeconds default is 30', async () => {
@@ -55,11 +55,11 @@ describe('Draining shutdown — synchronous closeAll', () => {
     const { CLOSE_CODES } = await import('./close-codes.js');
     const sm = new SessionManager();
 
-    // Create mock sockets
-    const ws1 = { readyState: 1, close: vi.fn() }; // WebSocket.OPEN = 1
-    const ws2 = { readyState: 1, close: vi.fn() };
-    sm.register('0xaaa' as `0x${string}`, ws1 as any);
-    sm.register('0xbbb' as `0x${string}`, ws2 as any);
+    // Create mock sockets (cast to AuthenticatedWebSocket so register accepts them).
+    const ws1 = { readyState: 1, close: vi.fn() } as unknown as AuthenticatedWebSocket; // WebSocket.OPEN = 1
+    const ws2 = { readyState: 1, close: vi.fn() } as unknown as AuthenticatedWebSocket;
+    sm.register('0xaaa' as `0x${string}`, ws1);
+    sm.register('0xbbb' as `0x${string}`, ws2);
 
     sm.closeAll(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');
 

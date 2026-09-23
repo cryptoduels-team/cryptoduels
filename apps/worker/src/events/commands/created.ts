@@ -5,7 +5,7 @@
  * Responsibilities: state mutation + bus emit + WS notification + VRF tracking.
  */
 
-import crypto from 'node:crypto';
+import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
 import type { PublicClient } from 'viem';
 import type { DuelStateManager, WorkerDuelStatus } from '../../duels/state.js';
@@ -112,7 +112,7 @@ export async function handleDuelCreated(
   // Notify players — match:found is critical, route via DeliveryManager
   const matchFoundP1 = {
     type: 'match:found' as const,
-    correlationId: crypto.randomUUID(),
+    correlationId: generateUlidBranded(),
     payload: {
       duelId,
       opponent: player2,
@@ -122,7 +122,7 @@ export async function handleDuelCreated(
   };
   const matchFoundP2 = {
     type: 'match:found' as const,
-    correlationId: crypto.randomUUID(),
+    correlationId: generateUlidBranded(),
     payload: {
       duelId,
       opponent: player1,

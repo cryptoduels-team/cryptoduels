@@ -2,6 +2,9 @@
   "name": "cryptoduels",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "devDependencies": {
     "@biomejs/biome": "^2.5.14",
     "@commitlint/cli": "^21.2.2",
@@ -40,6 +43,8 @@
     "check:tier-parity": "pnpm --filter contracts exec tsx scripts/check-tier-parity.ts",
     "type-check": "turbo run type-check && tsc --noEmit -p specs/tsconfig.json",
     "type-check:hooks": "tsc --noEmit -p .pi/tsconfig.json",
+    "test:inspect": "pnpm --filter worker run test -- --inspect-brk",
+    "bisect": "node scripts/bisect.mjs",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test:dry": "jscpd --config .jscpd.json",
@@ -64,5 +69,5 @@
     "commit-msg": "bash scripts/hooks/commit-msg.sh",
     "post-merge": "bash scripts/hooks/post-merge.sh"
   },
-  "packageManager": "pnpm@12.1.0"
+  "packageManager": "pnpm@12.5.1"
 }

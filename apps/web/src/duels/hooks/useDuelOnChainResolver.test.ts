@@ -76,7 +76,7 @@ function makePlugin(gameResult?: GameResult): VrfGamePlugin {
     description: 'Cara o cruz',
     icon: 'CoinVertical',
     resolutionMode: 'vrf' as const,
-    Animation: (() => null) as any,
+    Animation: () => null,
     interpretResult: vi.fn().mockReturnValue(gameResult ?? makeGameResult()),
   };
 }

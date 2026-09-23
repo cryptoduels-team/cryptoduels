@@ -22,7 +22,6 @@ describe('FundAction enum', () => {
   it('exports a FundAction type from events domain', async () => {
     const { FundAction } = await import('../events/fund-action.js');
 
-    expect(FundAction).toBeDefined();
     // Must be an object with named keys (enum pattern), not a plain union.
     expect(typeof FundAction).toBe('object');
   });

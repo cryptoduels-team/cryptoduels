@@ -16,7 +16,6 @@ import {
   PADDLE_MARGIN,
 } from '@cryptoduels/shared/src/games/pong/physics.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WebSocket } from 'ws';
 import type { PongGameState } from './types.js';
 
 vi.mock('../../logger.js', () => ({
@@ -196,11 +195,6 @@ describe('PongBot — anticheat pass-through', () => {
     const input = bot.computeInput(game, tReady);
     expect(input).not.toBeNull();
 
-    const mockSocket = {
-      readyState: WebSocket.OPEN,
-      close: vi.fn(),
-    } as unknown as import('../../ws/types.js').AuthenticatedWebSocket;
-
     const result = ac.validateInput(game, input!);
     expect(result.kind).toBe('accept');
   });
@@ -271,7 +265,6 @@ describe('PongBot — slot 1 prediction', () => {
 
   it('botSlot=2 still predicts for slot 2 (backwards compatibility)', () => {
     const tEmit = BigInt(100 * 1_000_000);
-    const bot = new PongBot({ difficulty: 'hard' });
     // Separate bot instances to avoid shared PRNG state
     const bot1 = new PongBot({ difficulty: 'hard' });
     const bot2 = new PongBot({ difficulty: 'hard' });

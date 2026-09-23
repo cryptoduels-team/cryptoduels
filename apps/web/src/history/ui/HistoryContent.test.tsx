@@ -16,13 +16,16 @@ vi.mock('@/shared/lib/env', () => ({
   assertMockMode: vi.fn(),
 }));
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { HistoryContent } from '@/history/ui/HistoryContent';
+import { makeQueryClient } from '@/shared/lib/query-client';
 
 // useQuery needs a provider; retry:false settles failed queries immediately so
 // tests exercise the terminal states deterministically.
 function renderHistory() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = makeQueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   return render(
     <QueryClientProvider client={queryClient}>
       <HistoryContent />
@@ -177,7 +180,7 @@ describe('HistoryContent — aria-busy on loading', () => {
     // After loading completes, the main wrapper should not have aria-busy="true"
     const heading = screen.getByRole('heading', { level: 1, name: 'Historial de duelos' });
     const wrapper = heading.closest('div')?.parentElement;
-    expect(wrapper).toBeDefined();
+    expect(wrapper).toBeTruthy();
     expect(wrapper).not.toHaveAttribute('aria-busy', 'true');
   });
 });

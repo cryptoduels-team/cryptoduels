@@ -27,10 +27,17 @@ export function PlayerName({ address, className }: PlayerNameProps) {
   });
 
   // Graceful fallback: show truncated address while loading or on failure
-  const displayName = rnsName || truncateAddress(address);
+  const shortAddress = truncateAddress(address);
+  const displayName = rnsName || shortAddress;
 
   return (
     <span className={className} title={address}>
+      {rnsName && (
+        // sr-only: RNS name + truncated address for SR disambiguation
+        // (only when an RNS name exists — never duplicates the
+        // truncated-address fallback sighted users see)
+        <span className="sr-only">{`${rnsName} (${shortAddress})`}</span>
+      )}
       {isLoading && !rnsName ? (
         // R1-H1: Use Framer Motion instead of CSS animate-pulse (GGA rule D4)
         <m.span

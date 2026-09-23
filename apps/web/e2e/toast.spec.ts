@@ -57,13 +57,14 @@ test.describe('Toast demo page', () => {
   });
 
   test('multiple toasts can stack (up to 3)', async ({ page }) => {
-    // Fire 3 different toasts with delays between each
+    // Fire 3 different toasts, each preceded by a condition-based wait
+    // (the previous toast's DOM presence confirms the delay window passed).
     await page.getByRole('button', { name: 'Éxito' }).click();
-    await page.waitForTimeout(800);
+    await expect(page.locator('[data-sileo-toast]')).toBeVisible({ timeout: 3000 });
     await page.getByRole('button', { name: 'Error' }).click();
-    await page.waitForTimeout(800);
+    await expect(page.locator('[data-sileo-toast]')).toBeVisible({ timeout: 3000 });
     await page.getByRole('button', { name: 'Aviso' }).click();
-    await page.waitForTimeout(800);
+    await expect(page.locator('[data-sileo-toast]')).toBeVisible({ timeout: 3000 });
 
     // Sileo renders toasts as stacked pill elements in a viewport container.
     // In headless mode, the pill animation may collapse — verify the viewport
@@ -94,22 +95,25 @@ test.describe('Toast demo page', () => {
   });
 
   test('exceeding MAX_TOASTS (3) clears older toasts before adding new one', async ({ page }) => {
-    // Fire 3 toasts with delays to fill the MAX_TOASTS (3) limit
+    // Fire 3 toasts, each preceded by a condition-based wait.
     await page.getByRole('button', { name: 'Éxito' }).click();
-    await page.waitForTimeout(800);
+    await expect(page.locator('[data-sileo-toast]')).toBeVisible({ timeout: 3000 });
     await page.getByRole('button', { name: 'Error' }).click();
-    await page.waitForTimeout(800);
+    await expect(page.locator('[data-sileo-toast]')).toBeVisible({ timeout: 3000 });
     await page.getByRole('button', { name: 'Aviso' }).click();
-    await page.waitForTimeout(800);
+    await expect(page.locator('[data-sileo-toast]')).toBeVisible({ timeout: 3000 });
 
     // Verify toasts exist in DOM
     expect(await page.locator('[data-sileo-toast]').count()).toBeGreaterThanOrEqual(1);
 
     // Fire a 4th — guardedEmit clears all (sileo.clear), then adds the new one
     await page.getByRole('button', { name: 'Info' }).click();
-    await page.waitForTimeout(1000);
+    // Wait for the new toast to appear after the clear+add cycle.
+    await expect(page.locator('[data-sileo-title]').last()).toContainText(/Info/i, {
+      timeout: 3000,
+    });
 
-    // After clear + new toast, the new "Info" title should be the active one
+    // Final assertion confirms the Info toast is the active one.
     const lastTitle = page.locator('[data-sileo-title]').last();
     await expect(lastTitle).toContainText(/Info/i, { timeout: 5000 });
   });

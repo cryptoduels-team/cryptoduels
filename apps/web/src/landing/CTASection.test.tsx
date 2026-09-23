@@ -1,11 +1,16 @@
 /**
  * CTASection tests — marketing CTA at the bottom of the landing page.
- * Covers heading, link to /lobby with accessible text, and trust line.
+ * Covers heading, button to /lobby with accessible text, and trust line.
  */
 
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CTASection } from '@/landing/CTASection';
+
+// Mock next/navigation useRouter
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
 
 describe('CTASection', () => {
   it('CTA.1 — renders section with aria-labelledby pointing to cta-heading', () => {
@@ -21,16 +26,16 @@ describe('CTASection', () => {
     ).toBeInTheDocument();
   });
 
-  it('CTA.3 — renders the primary CTA link pointing to /lobby', () => {
+  it('CTA.3 — renders the primary CTA button pointing to /lobby', () => {
     render(<CTASection />);
-    const link = screen.getByRole('link', { name: 'Conectar billetera' });
-    expect(link).toHaveAttribute('href', '/lobby');
+    const button = screen.getByRole('button', { name: 'Conectar billetera' });
+    expect(button).toHaveAttribute('aria-busy', 'false');
   });
 
   it('CTA.4 — renders the trust footer line', () => {
     render(<CTASection />);
     expect(
-      screen.getByText('Construido en Ronin · VRF verificado · Código abierto'),
+      screen.getByText('Construido en Ronin · VRF verificado · código abierto'),
     ).toBeInTheDocument();
   });
 });

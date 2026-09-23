@@ -154,7 +154,10 @@ describe('RedisMatchmakingQueue', () => {
       const realPipeline = redis.pipeline.bind(redis);
       const pipelineSpy = vi.spyOn(redis, 'pipeline').mockImplementation(() => {
         const p = realPipeline();
-        (p as any).exec = vi.fn().mockRejectedValue(new Error('simulated pipeline failure'));
+        // Stub exec on the pipeline mock so the error path is exercised.
+        (p as unknown as { exec: ReturnType<typeof vi.fn> }).exec = vi
+          .fn()
+          .mockRejectedValue(new Error('simulated pipeline failure'));
         return p as never;
       });
 

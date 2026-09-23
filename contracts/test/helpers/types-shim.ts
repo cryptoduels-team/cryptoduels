@@ -27,5 +27,7 @@ export function toContract<const Abi extends readonly unknown[]>(contract: {
   readonly address: `0x${string}`;
   readonly abi: Abi;
 }): GetContractReturnType<Abi> {
-  return contract as any;
+  // Cast through unknown because viem's deployContract return type is {address, abi}
+  // in the contracts/ viem version (dual-viem monorepo), losing .read/.write inference.
+  return contract as unknown as GetContractReturnType<Abi>;
 }

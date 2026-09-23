@@ -5,10 +5,11 @@
  * invalidate the balance cache so the UI reflects on-chain state.
  */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { makeQueryClient } from '@/shared/lib/query-client';
 
 // Mock the vault ABI
 vi.mock('@/contracts/vault-abi', () => ({
@@ -56,7 +57,7 @@ vi.mock('@/wallet/lib/invalidate-contract', () => ({
 }));
 
 function createWrapper() {
-  const queryClient = new QueryClient({
+  const queryClient = makeQueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return function Wrapper({ children }: { children: ReactNode }) {
@@ -72,7 +73,6 @@ describe('useBalanceInvalidation (cs-12)', () => {
 
   it('is exported as a function', async () => {
     const mod = await import('./useBalanceInvalidation.js');
-    expect(mod.useBalanceInvalidation).toBeDefined();
     expect(typeof mod.useBalanceInvalidation).toBe('function');
   });
 

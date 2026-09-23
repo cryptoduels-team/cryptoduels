@@ -96,3 +96,29 @@ Las skills fueron actualizadas correctamente en este refresh (2026-09-22) y sus 
 | Archivo | Estado |
 |---------|--------|
 | `.pi/automations/verify-reports/verify-security.md` | ✅ Creado (este reporte) |
+
+- [x] `vulnerability-scanner` (13): toolchain de escaneo no integrado (Semgrep Pro/Guardian/MCP, Socket.dev, SBOM/SLSA, `pnpm audit` en CI, pin por SHA en workflows, min release age). Pre-implementación documentada. — Semgrep Pro/Guardian/MCP, Socket.dev: N/A commercial; trust-policy: N/A (removed for false positives, documented in pnpm-workspace.yaml); remainder: FIXED (1c65bae0: pnpm audit CI, CycloneDX SBOM, Semgrep OSS + TruffleHog, SHA-pinned 61 action uses, .npmrc min-release-age/ignore-scripts)
+- [x] `self-security-audit` (12): fases de metodología (Slither, Aderyn, Medusa, Certora, OZ Monitor, accounting invariant script, trufflehog CI, code freeze, coverage target) no automatizadas. — CERTORA/OZ-Monitor: N/A commercial; nightly-only items: BLOCKED (not in Foundry 1.8.3 stable); remainder: FIXED (1c65bae0: medusa.json, accounting invariant script, code-freeze doc, coverage targets)
+- [x] `slither-analysis` (10): sin `slither.config.json`, sin CI de slither/SARIF/python, sin `upgradeability-check`/`high-findings-block`. — ALREADY-RESOLVED (slither.yml + config + SARIF, prior runs)
+- [x] `aderyn-analysis` (3): sin `compile-before-aderyn`, sin SARIF, sin MCP. — ALREADY-RESOLVED (aderyn.yml compile+SAMIF, prior runs)
+- [x] `security-hardening-app` (4): `zod-strip`, `zod-4-prototype-pollution`, `zod-4-cuid-sqli`, `zod-cuid2` sin evidencia de uso explícito. — FIXED (ef823631 + 1c65bae0, zod trims/strict parsing; cuid2/datetime N/A no genuine sites)
+- [x] `blockchain-game-security` (9): game-sequence validation, ws requestId idempotency, npm install-scripts policy, foundry transient storage/expect-delegate-call, Medusa cheatcodes, zod cuid2/datetime-seconds, OZ shortString EIP712. — game-sequence: ALREADY-RESOLVED; ws-request-idempotency: FIXED (1c65bae0); npm-install-scripts: FIXED (1c65bae0); transient-storage/expectDelegateCall: BLOCKED (Foundry 1.8.3 stable lacks cheatcodes; nightly-only); medusa-assert: FIXED (1c65bae0 medusa.json); shortString EIP712: N/A (no EIP712 domain in contracts); zod cuid2/datetime: N/A
+
+- [x] `blockchain-game-security` (9): game-sequence validation, ws requestId idempotency, npm install-scripts policy, foundry transient storage/expect-delegate-call, Medusa cheatcodes, zod cuid2/datetime-seconds, OZ shortString EIP712. — game-sequence: ALREADY-RESOLVED; ws-request-idempotency: FIXED (1c65bae0); npm-install-scripts: FIXED (1c65bae0); transient-storage/expectDelegateCall: BLOCKED (Foundry 1.8.3 stable lacks cheatcodes; nightly-only); medusa-assert: FIXED (1c65bae0 medusa.json); shortString EIP712: N/A (no EIP712 domain in contracts); zod cuid2/datetime: N/A
+- [x] `slither-analysis` (10): sin `slither.config.json`, sin CI de slither/SARIF/python, sin `upgradeability-check`/`high-findings-block`. — ALREADY-RESOLVED (slither.yml + config + SARIF, prior runs)
+- [x] `aderyn-analysis` (3): sin `compile-before-aderyn`, sin SARIF, sin MCP. — ALREADY-RESOLVED (aderyn.yml compile+SAMIF, prior runs)
+- [x] `vulnerability-scanner` (13): toolchain de escaneo no integrado (Semgrep Pro/Guardian/MCP, Socket.dev, SBOM/SLSA, `pnpm audit` en CI, pin por SHA en workflows, min release age). Pre-implementación documentada. — Semgrep Pro/Guardian/MCP, Socket.dev: N/A commercial; trust-policy: N/A (removed for false positives, documented in pnpm-workspace.yaml); remainder: FIXED (1c65bae0: pnpm audit CI, CycloneDX SBOM, Semgrep OSS + TruffleHog, SHA-pinned 61 action uses, .npmrc min-release-age/ignore-scripts)
+
+- [x] `self-security-audit` (12): fases de metodología (Slither, Aderyn, Medusa, Certora, OZ Monitor, accounting invariant script, trufflehog CI, code freeze, coverage target) no automatizadas. — CERTORA/OZ-Monitor: N/A commercial; nightly-only items: BLOCKED (not in Foundry 1.8.3 stable); remainder: FIXED (1c65bae0: medusa.json, accounting invariant script, code-freeze doc, coverage targets)
+- [x] `security-hardening-app` (4): `zod-strip`, `zod-4-prototype-pollution`, `zod-4-cuid-sqli`, `zod-cuid2` sin evidencia de uso explícito. — FIXED (ef823631 + 1c65bae0, zod trims/strict parsing; cuid2/datetime N/A no genuine sites)
+
+- [x] `blockchain-game-security` (9): game-sequence validation, ws requestId idempotency, npm install-scripts policy, foundry transient storage/expect-delegate-call, Medusa cheatcodes, zod cuid2/datetime-seconds, OZ shortString EIP712. — game-sequence: ALREADY-RESOLVED; ws-request-idempotency: FIXED (1c65bae0); npm-install-scripts: FIXED (1c65bae0); transient-storage/expectDelegateCall: BLOCKED (Foundry 1.8.3 stable lacks cheatcodes; nightly-only); medusa-assert: FIXED (1c65bae0 medusa.json); shortString EIP712: N/A (no EIP712 domain in contracts); zod cuid2/datetime: N/A
+
+- 0 VIOLATION de código real. Los 10 candidatos del barrido son defectos de `rules.yaml` (anti-patterns mal tipados, regex amplios, targets desactualizados) o features presentes con otro naming.
+- `mcp-security` (40 reglas) y `rag-security` (40) son N/A por diseño: CryptoDuels consume MCP y no tiene pipeline RAG propio.
+- `defi-security`, `threat-model`, `bountyforge`, `compliance-check` y `ws-security-testing` quedan 100% conformes.
+- Prioridad real: integrar el toolchain de `vulnerability-scanner`/`self-security-audit` en CI (SBOM, secret scanning, Semgrep) y afinar `rules.yaml` de slither/aderyn.
+- Verify-skills es read-only: no se editó código ni skills.
+- Verify-skills: reporte versionado en verify-reports/verify-security.md (incluido en el PR).
+
+> Remediación 2026-09-21: ítems cerrados en chore/verify-reports-remediation-2 (ver odd/tasks/verify-reports-remediation-2.md).
