@@ -84,7 +84,9 @@ jobs:
         # usable interpreter.
         shell: powershell
         run: |
-          if ($IsWindows) {
+          # $IsWindows is not available in Windows PowerShell 5.1 (Core-only);
+          # $env:RUNNER_OS is set by the runner on every platform.
+          if ($env:RUNNER_OS -eq 'Windows') {
             $repo = wsl -d Ubuntu -- wslpath -a "$env:GITHUB_WORKSPACE"
             $summary = wsl -d Ubuntu -- wslpath -a "$env:GITHUB_STEP_SUMMARY"
             Write-Host "Resolved repo root: $repo"
