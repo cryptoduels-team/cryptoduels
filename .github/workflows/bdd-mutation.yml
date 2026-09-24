@@ -59,9 +59,14 @@ jobs:
         run: pnpm turbo build --filter=worker...
 
       - name: Mutation suite
-        shell: bash
+        # MUST use pwsh — on this self-hosted Windows runner, `shell: bash` resolves
+        # to C:\Users\chris\AppData\Local\Microsoft\WindowsApps\bash.EXE (WSL shim),
+        # which receives the runner's temp script as a Windows path (drive letter +
+        # backslashes) and fails with "No such file or directory".
+        shell: pwsh
         run: |
-          ARGS=""
-          if [ -n "${{ inputs.only }}" ]; then ARGS="$ARGS --only ${{ inputs.only }}"; fi
-          if [ -n "${{ inputs.limit }}" ]; then ARGS="$ARGS --limit ${{ inputs.limit }}"; fi
-          node scripts/bdd-mutation-suite.mjs $ARGS
+          $argsList = @()
+          if ("${{ inputs.only }}" -ne "") { $argsList += "--only", "${{ inputs.only }}" }
+          if ("${{ inputs.limit }}" -ne "") { $argsList += "--limit", "${{ inputs.limit }}" }
+          node scripts/bdd-mutation-suite.mjs @argsList
+          if ($LASTEXITCODE -ne 0) { throw "bdd-mutation-suite.mjs exited with code $LASTEXITCODE" }
