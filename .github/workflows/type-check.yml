@@ -37,7 +37,7 @@ name: Type Check
 on:
   pull_request:
     branches: [main]
-    paths: &type-check-paths
+    paths:
       - 'apps/web/**'
       - 'apps/worker/**'
       - 'packages/shared/**'
@@ -53,7 +53,19 @@ on:
   # between merges (see header comment).
   push:
     branches: [main]
-    paths: *type-check-paths
+    # Deliberately duplicated: workflow files must not rely on YAML anchors
+    paths:
+      - 'apps/web/**'
+      - 'apps/worker/**'
+      - 'packages/shared/**'
+      - 'contracts/**'
+      - 'apps/web/tsconfig*'
+      - 'apps/worker/tsconfig*'
+      - 'packages/shared/tsconfig*'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - '.github/workflows/type-check.yml'
 
 # Cancel in-flight runs of this workflow when a new commit is pushed to the
 # same PR — type-checks are deterministic, so an older run is wasted CI time.
