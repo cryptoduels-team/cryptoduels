@@ -59,11 +59,13 @@ jobs:
         run: pnpm turbo build --filter=worker...
 
       - name: Mutation suite
-        # MUST use pwsh — on this self-hosted Windows runner, `shell: bash` resolves
-        # to C:\Users\chris\AppData\Local\Microsoft\WindowsApps\bash.EXE (WSL shim),
-        # which receives the runner's temp script as a Windows path (drive letter +
-        # backslashes) and fails with "No such file or directory".
-        shell: pwsh
+        # MUST use powershell — on this self-hosted Windows runner, `shell: bash`
+        # resolves to C:\Users\chris\AppData\Local\Microsoft\WindowsApps\bash.EXE
+        # (WSL shim) which receives the runner's temp script as a Windows path
+        # (drive letter + backslashes) and fails with "No such file or directory".
+        # `shell: pwsh` is not available because PowerShell Core is not installed
+        # on this runner; only Windows PowerShell 5.1 exists.
+        shell: powershell
         run: |
           $argsList = @()
           if ("${{ inputs.only }}" -ne "") { $argsList += "--only", "${{ inputs.only }}" }

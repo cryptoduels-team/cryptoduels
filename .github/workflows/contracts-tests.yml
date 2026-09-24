@@ -73,3 +73,10 @@ jobs:
       - name: Run invariant tests (Foundry)
         run: forge test
         working-directory: contracts
+
+      # The contracts type-check imports from 'contracts/generated/artifacts/**'
+      # which is gitignored and produced by hardhat compile. It lives here (after
+      # the test/compile step) so the artifacts already exist.
+      - name: Type-check contracts (needs compiled artifacts)
+        run: pnpm --filter contracts exec tsc --noEmit
+        working-directory: contracts

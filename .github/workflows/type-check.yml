@@ -41,7 +41,11 @@ on:
       - 'apps/web/**'
       - 'apps/worker/**'
       - 'packages/shared/**'
-      - 'contracts/**'
+      # NOTE: 'contracts/**' is intentionally excluded. The contracts type-check
+      # imports from 'contracts/generated/artifacts/**' which is gitignored
+      # (produced by hardhat compile). On a clean checkout the artifacts do not
+      # exist, so tsc would fail. The contracts type-check lives in the
+      # Contracts Tests workflow after the compile step.
       - 'apps/web/tsconfig*'
       - 'apps/worker/tsconfig*'
       - 'packages/shared/tsconfig*'
@@ -58,7 +62,11 @@ on:
       - 'apps/web/**'
       - 'apps/worker/**'
       - 'packages/shared/**'
-      - 'contracts/**'
+      # NOTE: 'contracts/**' is intentionally excluded. The contracts type-check
+      # imports from 'contracts/generated/artifacts/**' which is gitignored
+      # (produced by hardhat compile). On a clean checkout the artifacts do not
+      # exist, so tsc would fail. The contracts type-check lives in the
+      # Contracts Tests workflow after the compile step.
       - 'apps/web/tsconfig*'
       - 'apps/worker/tsconfig*'
       - 'packages/shared/tsconfig*'
@@ -117,6 +125,6 @@ jobs:
         # `type-check` script directly works on a developer machine (the
         # output already exists) and fails on a clean checkout with TS6305.
         # turbo's `type-check` task declares `dependsOn: ["^build"]`, so the
-        # dependency is built first. All workspaces including contracts are now
-        # covered after fixing the test file type errors.
+        # dependency is built first. The contracts workspace type-check is
+        # handled separately in contracts-tests.yml after compilation.
         run: pnpm exec turbo run type-check

@@ -54,9 +54,12 @@ jobs:
       # (WSL shim), which mangles the Windows temp-script path handed by
       # the runner (backslashes, drive letter) and fails with
       # "No such file or directory" before the script even runs.
+      # Must NOT use shell: pwsh — PowerShell Core is not installed on
+      # this self-hosted runner; only Windows PowerShell 5.1 (powershell.exe)
+      # is available.
       - name: Detect platform
         if: runner.os != 'Linux'
-        shell: pwsh
+        shell: powershell
         run: |
           Write-Host "::warning::Aderyn 0.6.8 crashes with Fatal compiler bug! ingesting this codebase ASTs (reproduced on Linux via WSL — upstream bug). No Windows binary published (darwin/linux only). Skipped, not passing. See docs/runbooks/wsl-setup.md."
           if ($env:GITHUB_STEP_SUMMARY) {

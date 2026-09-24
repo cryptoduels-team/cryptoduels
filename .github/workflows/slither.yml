@@ -97,4 +97,3 @@ jobs:
           name: slither-results
           path: contracts/slither-results.json
         if-no-files-found: error
-        continue-on-error: true
