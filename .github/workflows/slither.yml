@@ -77,7 +77,12 @@ jobs:
           persist-credentials: false
 
       - name: Run Slither (Linux userland via WSL)
-        shell: pwsh
+        # Windows runner: shell: bash resolves to the WSL shim which mangles
+        # the runner temp script path. The alternative cross-platform PowerShell
+        # is not installed on this runner, so the step fails with
+        # 'command not found'. Windows PowerShell 5.1 is the only
+        # usable interpreter.
+        shell: powershell
         run: |
           if ($IsWindows) {
             $repo = wsl -d Ubuntu -- wslpath -a "$env:GITHUB_WORKSPACE"
@@ -86,7 +91,7 @@ jobs:
             Write-Host "Step summary: $summary"
             wsl -d Ubuntu -- bash -lc "bash $repo/scripts/security-slither-wsl.sh '$repo' '$summary'"
           } else {
-            # Linux runner — call the script directly (no WSL needed).
+            # Linux runner - call the script directly (no WSL needed).
             bash scripts/security-slither-wsl.sh "$GITHUB_WORKSPACE" "$GITHUB_STEP_SUMMARY"
           }
 
