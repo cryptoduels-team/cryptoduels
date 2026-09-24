@@ -44,9 +44,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-        # version omitted — reads from packageManager in root package.json
+      - name: Verify pnpm
+        shell: powershell
+        run: |
+          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).packageManager.Split('@')[1]
+          $actual = try { pnpm --version } catch { $null }
+          Write-Host "pnpm $actual (packageManager: $expected)"
+          if ([string]::IsNullOrWhiteSpace($actual)) {
+            Write-Warning "pnpm is not on PATH on this runner"
+            exit 1
+          }
 
       - name: Setup Node.js
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -72,4 +79,11 @@ jobs:
 
       - name: Run invariant tests (Foundry)
         run: forge test
+        working-directory: contracts
+
+      # The contracts type-check imports from 'contracts/generated/artifacts/**'
+      # which is gitignored and produced by hardhat compile. It lives here (after
+      # the test/compile step) so the artifacts already exist.
+      - name: Type-check contracts (needs compiled artifacts)
+        run: pnpm --filter contracts exec tsc --noEmit
         working-directory: contracts

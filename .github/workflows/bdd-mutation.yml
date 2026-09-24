@@ -6,6 +6,11 @@ name: BDD Mutation Suite
 #
 # Slow by design (one full suite run per mutation), so it runs on demand and weekly,
 # not on every push.
+#
+# NOTE: runs-on self-hosted Windows because GitHub-hosted runners are unavailable
+# in this account — every historical hosted run showed an empty runner and zero
+# steps. The workflow stays on-demand (workflow_dispatch) plus weekly (cron), not
+# per-PR.
 
 on:
   workflow_dispatch:
@@ -28,7 +33,9 @@ concurrency:
 jobs:
   mutations:
     name: Mutation suite
-    runs-on: ubuntu-latest
+    # Self-hosted Windows runner — GitHub-hosted runners are unavailable in this
+    # account; every historical hosted run showed an empty runner and zero steps.
+    runs-on: [self-hosted, windows-local]
     timeout-minutes: 45
 
     steps:
@@ -42,18 +49,34 @@ jobs:
         with:
           node-version: 22
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - name: Verify pnpm
+        shell: powershell
+        run: |
+          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).packageManager.Split('@')[1]
+          $actual = try { pnpm --version } catch { $null }
+          Write-Host "pnpm $actual (packageManager: $expected)"
+          if ([string]::IsNullOrWhiteSpace($actual)) {
+            Write-Warning "pnpm is not on PATH on this runner"
+            exit 1
+          }
 
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Build
         run: pnpm turbo build --filter=worker...
 
       - name: Mutation suite
+        # MUST use powershell - on this self-hosted Windows runner, `shell: bash`
+        # resolves to C:\Users\chris\AppData\Local\Microsoft\WindowsApps\bash.EXE
+        # (WSL shim) which receives the runner's temp script as a Windows path
+        # (drive letter + backslashes) and fails with "No such file or directory".
+        # `shell: pwsh` is not available because PowerShell Core is not installed
+        # on this runner; only Windows PowerShell 5.1 exists.
+        shell: powershell
         run: |
-          ARGS=""
-          if [ -n "${{ inputs.only }}" ]; then ARGS="$ARGS --only ${{ inputs.only }}"; fi
-          if [ -n "${{ inputs.limit }}" ]; then ARGS="$ARGS --limit ${{ inputs.limit }}"; fi
-          node scripts/bdd-mutation-suite.mjs $ARGS
+          $argsList = @()
+          if ("${{ inputs.only }}" -ne "") { $argsList += "--only", "${{ inputs.only }}" }
+          if ("${{ inputs.limit }}" -ne "") { $argsList += "--limit", "${{ inputs.limit }}" }
+          node scripts/bdd-mutation-suite.mjs @argsList
+          if ($LASTEXITCODE -ne 0) { throw "bdd-mutation-suite.mjs exited with code $LASTEXITCODE" }

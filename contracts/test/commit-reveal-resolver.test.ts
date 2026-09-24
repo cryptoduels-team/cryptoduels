@@ -206,8 +206,6 @@ describe('CommitRevealResolver', () => {
       await cr.write.revealChoice([duelId, 1, salt1], { account: player1.account });
       await cr.write.revealChoice([duelId, 2, salt2], { account: player2.account });
 
-      // viem's tuple return for Solidity structs infers as unknown[],
-      // so the derived type is an array not an object — cast is required.
       const phase = (await cr.read.getPhase([duelId])) as Phase;
       assert.ok(phase.resolved, 'Duel should be resolved');
     });
@@ -397,8 +395,6 @@ describe('CommitRevealResolver', () => {
       // P2 reveals → auto-resolves
       await cr.write.revealChoice([duelId, 1, salt2], { account: player2.account });
 
-      // viem's tuple return for Solidity structs infers as unknown[],
-      // so the derived type is an array not an object — cast is required.
       const phase = (await cr.read.getPhase([duelId])) as Phase;
       assert.ok(phase.resolved, 'Duel should be resolved after valid reveal');
     });
@@ -421,8 +417,6 @@ describe('CommitRevealResolver', () => {
       // First player claims timeout
       await cr.write.claimCommitTimeout([duelId], { account: player1.account });
 
-      // viem's tuple return for Solidity structs infers as unknown[],
-      // so the derived type is an array not an object — cast is required.
       const phase = (await cr.read.getPhase([duelId])) as Phase;
       assert.ok(phase.resolved, 'Duel should be resolved via commit timeout');
     });
@@ -447,8 +441,6 @@ describe('CommitRevealResolver', () => {
       // Claim timeout — P1 (first committer, anti-griefing) wins
       await cr.write.claimTimeout([duelId], { account: player1.account });
 
-      // viem's tuple return for Solidity structs infers as unknown[],
-      // so the derived type is an array not an object — cast is required.
       const phase = (await cr.read.getPhase([duelId])) as Phase;
       assert.ok(phase.resolved, 'Duel should be resolved via timeout claim');
     });

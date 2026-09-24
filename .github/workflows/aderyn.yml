@@ -49,11 +49,34 @@ jobs:
       # ───────────────────────────────────────────────────────────────
       # Step 0: Non-Linux warning — this job cannot run here
       # ───────────────────────────────────────────────────────────────
+      # Must NOT use shell: bash — on this Windows runner bash resolves
+      # to C:\Users\chris\AppData\Local\Microsoft\WindowsApps\bash.EXE
+      # (WSL shim), which mangles the Windows temp-script path handed by
+      # the runner (backslashes, drive letter) and fails with
+      # "No such file or directory" before the script even runs.
+      # Must NOT use shell: pwsh — PowerShell Core is not installed on
+      # this self-hosted runner; only Windows PowerShell 5.1 (powershell.exe)
+      # is available.
       - name: Detect platform
         if: runner.os != 'Linux'
-        shell: bash
+        shell: powershell
         run: |
-          echo "::warning::Aderyn 0.6.8 crashes with Fatal compiler bug! ingesting this codebase ASTs (reproduced on Linux via WSL — upstream bug). No Windows binary published (darwin/linux only). Skipped, not passing. See docs/runbooks/wsl-setup.md."
+          Write-Host "::warning::Aderyn 0.6.8 crashes with Fatal compiler bug! ingesting this codebase ASTs (reproduced on Linux via WSL -- upstream bug). No Windows binary published (darwin/linux only). Skipped, not passing. See docs/runbooks/wsl-setup.md."
+          if ($env:GITHUB_STEP_SUMMARY) {
+              $summary = (
+                  "",
+                  "## Aderyn",
+                  "",
+                  "**Upstream crash - skipped, not passing.**",
+                  "",
+                  "@cyfrin/aderyn 0.6.8 crashes with ``Fatal compiler bug!`` while ingesting this project's compiled ASTs - reproduced on Linux inside WSL 2 (so it is an upstream bug with this codebase, not a Windows limitation).",
+                  "",
+                  "No Windows binary is published (darwin/linux only), so the npm postinstall script rejects this platform with a non-zero exit.",
+                  "",
+                  "**Action:** The gate is skipped, not passing. Report the upstream bug at [Cyfrin/aderyn](https://github.com/Cyfrin/aderyn) with this project's compiler artifacts. See [docs/runbooks/wsl-setup.md](../runbooks/wsl-setup.md) for WSL context."
+              ) -join "`n"
+              $summary | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8
+          }
 
       - name: Checkout
         if: runner.os == 'Linux'
@@ -61,10 +84,14 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup pnpm
+      - name: Verify pnpm
         if: runner.os == 'Linux'
-        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
-        # version omitted — reads from packageManager in root package.json
+        shell: bash
+        run: |
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
 
       - name: Setup Node.js
         if: runner.os == 'Linux'
