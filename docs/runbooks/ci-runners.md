@@ -1,4 +1,4 @@
-# Runbook — Autoscale de Runners de CI (GitHub Actions)
+# Runbook — Ciclo de vida de los runners de CI (sesión, no sondeo)
 
 ## ¿Qué es un runner de GitHub Actions?
 
@@ -26,54 +26,85 @@ Cada directorio contiene:
 
 Los logs de `Runner.Listener` están en `<dir>/_diag/Runner.<fecha>.log`.
 
-## Modelo de ejecución bajo demanda
+## Modelo de ejecución por sesión (sin sondeo)
 
-### Controlador
+### Punto de entrada
 
-El script `scripts/runner-autoscale.ps1` ejecuta cada 5 minutos (vía Task Scheduler):
+El script `scripts/ci-run.ps1` es el único punto de entrada. Reemplaza al antiguo
+`scripts/runner-autoscale.ps1`.
 
-1. Consulta la API de GitHub (`gh api …actions/runs?status=queued`) para ver si hay trabajos pendientes.
-2. Si hay trabajo: inicia cualquier runner configurado que no esté corriendo.
-3. Si no hay trabajo: lee el estado `busy` de cada runner en la API de GitHub Actions y decide detenerlos solo si ningún runner está ocupado y han pasado los minutos de umbral (`-IdleMinutes`, 10 min por defecto).
-4. Registra decisiones en `$env:LOCALAPPDATA\ci-runner-autoscale\autoscale.log` (rotación a 1 MB).
+**Subcomandos disponibles:**
 
-### Intervalo y latencia
+| Subcomando | Uso |
+|---|---|
+| `start` | Arranca todos los runners configurados que no estén corriendo (ventana oculta). |
+| `stop` | Detiene los listeners y workers atribuidos a los directorios configurados. |
+| `watch` | Espera a que la cola y los runs en curso se vacíen, luego para. |
+| `run -- <cmd>` | `start` → ejecuta `<cmd>` → `watch` → `stop`. Flujo normal. |
 
-- **Sondeo cada 5 minutos**: un workflow encola → puede tardar hasta ~5 min en arrancar el runner.
-- **Parámetro `-IdleMinutes`**: por defecto 10 min de inactividad antes de apagar.
-
-### Ejecución manual
-
-Para forzar CI ahora (ej. tras un push urgente):
+**Flujo normal (CI lanzado desde esta máquina):**
 
 ```powershell
-# Ver runners registrados
-gh api "repos/cryptoduels-team/cryptoduels/actions/runners" | ConvertFrom-Json | Format-Table name, status
-
-# Ejecutar el controlador en modo dry-run (simulación: no muta state.json ni ejecuta start/stop)
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/runner-autoscale.ps1 -DryRun
-
-# Ejecutar el controlador en modo producción (start/stop real)
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/runner-autoscale.ps1
+# Ejemplo: lanzar un workflow, esperar a que termine, y apagar los runners.
+ci-run.ps1 run -- gh workflow run ci.yml -f ref=main
 ```
 
-Si se necesita el workflow en sí (ej. `bdd-mutation`), puede dispararse manualmente desde la pestaña **Actions → bdd-mutation → Run workflow**.
+**Flujo manual (CI lanzado desde otro sitio):**
 
-### Comportamiento de seguridad del autoscale
+```powershell
+# Cuando CI se lanza desde la web (merge, cron, Dependabot), no hay evento local.
+# El usuario inicia la sesión manualmente cuando le conviene.
+ci-run.ps1 start          # Arranca los runners sin ventana
+# ... espera a que los jobs terminen ...
+ci-run.ps1 stop           # O simplemente cierra la consola
+```
 
-- **Decisión `busy` basada en la API**: el controlador lee el array `.runners[]` de la API de GitHub Actions y establece `busy` si **cualquier** runner registrado tiene `busy: true`. Si la API falla o devuelve cero runners, se trata como ocupado (fail-safe: nunca se apaga en estado desconocido).
-- **Apagado real**: cuando la API indica que ningún runner está ocupado y se cumple el umbral de inactividad, el script detiene efectivamente los listeners (`Stop-Process`), conservando la atribución por PID de cada directorio (`Get-RunnerPids`).
-- **`-DryRun` es puramente simulado**: no escribe `state.json`, no inicia ni detiene procesos. Solo registra la decisión con el prefijo `[DRY-RUN]`.
-- **Procesos no atribuibles nunca se matan**: si `Get-RunnerPids` no puede atribuir un PID al directorio de un runner mediante `CommandLine` o `ExecutablePath`, registra un `WARN` y omite ese runner. Nunca se detiene un proceso que no pueda asociarse inequívocamente a un directorio configurado.
-- **Correspondencia del nombre del proceso (`Runner.Listener.exe`)**: `Get-RunnerPids` usa la consulta WQL `Name LIKE 'Runner.Listener%'` para hacer match tanto con `Runner.Listener` como con `Runner.Listener.exe`. En Windows el `ImageName` siempre incluye la extensión `.exe`; una búsqueda exacta (`Name = 'Runner.Listener'`) no encuentra ningún proceso. Se combinan `CommandLine` y `ExecutablePath` contra el directorio configurado para atribuir PIDs sin riesgo de matar otro proceso.
-- **Ventana de frescura de la cola (`-QueueFreshnessHours`)**: por defecto 6 horas. Solo se cuentan las runs encoladas cuyo `created_at` cae dentro de esa ventana. Las runs más antiguas se registran como `STALE` y se ignoran para la decisión de inicio. **Esto evita que una run zombie (ej. un `pull_request` encolado hace 11 días) mantenga los runners encendidos para siempre** — el controlador ve la cola limpia y decide apagar. El parámetro `-QueueFreshnessHours` permite ajustar la ventana.
+### ¿Por qué no hay un timer?
+
+El modelo anterior usaba una tarea programada cada cinco minutos (`runner-autoscale.ps1`).
+Se eliminó por dos razones:
+
+1. **Parpadeo en pantalla**: el Programador de tareas lanza una aplicación de
+   consola, así que aparecía una ventana cada cinco minutos. Inaceptable.
+2. **Sondeo donde hay un evento**: cuando el CI se lanza desde esta máquina,
+   **sabemos cuándo empieza**. No hace falta preguntar cada cinco minutos si hay
+   trabajo; el `watch` de `ci-run.ps1` consulta la API hasta que la cola y los
+   runs en curso se vacíen.
+
+El ciclo de vida del runner es la sesión de quien lanzó CI, no un proceso
+residente permanente.
+
+### Atribución estricta de procesos
+
+`ci-run.ps1` usa `Get-CimInstance Win32_Process -Filter "Name LIKE 'Runner.Listener%'"`
+para encontrar los listeners. El nombre de imagen en Windows incluye la extensión
+`.exe`, por lo que un filtro sin `%` no encuentra nada. Se combinan
+`CommandLine` y `ExecutablePath` contra el directorio configurado para atribuir
+PIDs. **Si no puede atribuir procesos a un directorio, registra un `WARN` y no
+mata nada.**
+
+### Runs zombies
+
+Una run encolada hace 11 días (id 34749130176) quedó en `status=queued` y no se
+puede cancelar. El `watch` la ignera si es anterior a la ventana de `-FreshnessHours`
+(default 24 horas). Se loguea como `STALE` y no bloquea la parada.
+
+## Límite conocido y honesto
+
+Si el CI se lanza **sin** pasar por esta máquina (merge en la web, cron,
+Dependabot), no hay evento local: los runs esperan en cola hasta que alguien
+ejecute `ci-run.ps1 start`. Es el precio de no tener un proceso residente, y es
+una decisión consciente.
+
+La raíz real del problema es que la cuenta no tiene runners de GitHub alojados.
+Con hosted runners o con una máquina siempre encendida, este problema desaparece.
 
 ## Postura de seguridad
 
 | Aspecto | Detalle |
 |---|---|
 | **Repo privado** | El runner solo puede ver `cryptoduels-team/cryptoduels`. |
-| **Sin secretos almacenados** | El controlador usa `gh` (ya autenticado en la máquina). No guarda tokens ni claves. |
+| **Sin secretos almacenados** | El script usa `gh` (ya autenticado en la máquina). No guarda tokens ni claves. |
 | **Ejecución de código** | El runner clona y ejecuta código del repo en esta máquina. Un workflow malicioso tendría acceso al filesystem local. |
 | **Fase 2 (JIT/ephemeral)** | Se puede migrar a runners efímeros de GitHub que se crean y destruyen por job (más seguro, pero requiere hosted runners). |
 
@@ -85,49 +116,33 @@ Si se necesita el workflow en sí (ej. `bdd-mutation`), puede dispararse manualm
 | Job `node` en ejecución | ~281 MB | variable |
 | Job `chrome` (Playwright) | ~124–177 MB | variable |
 
-Un runner ocioso cuesta menos del 0.2% de un core y ~73 MB de RAM — insignificante para un PC, pero acumulable si hay muchos runners.
+Un runner ocioso cuesta menos del 0.2% de un core y ~73 MB de RAM — insignificante
+para un PC, pero acumulable si hay muchos runners.
 
-## Deshabilitar todo
+## Comandos útiles
 
-### Detener la tarea programada
+### Ver runner en seco (dry-run)
 
 ```powershell
-# Listar tareas de autoscale
-Get-ScheduledTask | Where-Object { $_.TaskName -like '*autoscale*' }
-
-# Detener y deshabilitar
-Unregister-ScheduledTask -TaskName 'ci-runner-autoscale' -Confirm:$false
+# Simulación: no muta nada, no inicia ni detiene procesos.
+ci-run.ps1 start -DryRun
+ci-run.ps1 stop -DryRun
+ci-run.ps1 watch -DryRun -FreshnessHours 24
 ```
 
-### Quitar los runners
+### Verificar procesos corriendo
 
-En cada directorio:
-
-```cmd
-cd C:\actions-runner  :: o Y:\actions-runner-2
-run.cmd shutdown
+```powershell
+Get-CimInstance Win32_Process -Filter "Name LIKE 'Runner.Listener%'" |
+    Select-Object ProcessId, CommandLine
 ```
 
-Y eliminar las carpetas `C:\actions-runner` y `Y:\actions-runner-2`.
+### Forzar parada de todos los runners
 
-### Restaurar comportamiento anterior
-
-Si se necesita volver a tener los runners siempre encendidos:
-
-- Asegurarse de que los archivos `.cmd` en la carpeta **Inicio** del Menú Inicio de Windows sigan ejecutando `run.cmd` (el mecanismo original).
-- Desinstalar o pausar el Task Scheduler de autoscale.
-
-## Archivo de Inicio del Menú
-
-Los runners también se lanzaban desde `.cmd` en el Startup del Menú Inicio:
-
+```powershell
+ci-run.ps1 stop
+ci-run.ps1 stop -CleanWork  # también borra _work\*
 ```
-%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\
-```
-
-Esto hacía que los runners se iniciaran al login. Con el nuevo modelo de autoscale,
-**esos archivos deben eliminarse** para evitar que los runners arranquen de forma
-permanente y contradigan la política de apagado.
 
 ## bdd-mutation.yml
 
