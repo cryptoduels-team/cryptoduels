@@ -99,17 +99,28 @@ The existing comment justifies the *choice of `prevrandao` over `blockhash`*
 (`blockhash()` is unreliable post-L2 over a 256-block window) but does not address
 biasability, which is the property that matters for a paid outcome.
 
-**Severity: Medium.** It requires a block producer willing to act, and the gain is the
-pot, which is capped by tier limits, but the class of adversary is real and not
-hypothetical on an L2 with a single sequencer.
+**Severity: Medium, latent.** It requires a block producer willing to act, and the gain
+is the pot, which is capped by tier limits, but the class of adversary is real and not
+hypothetical on an L2 with a single sequencer. It is recorded as latent rather than
+open because `CommitRevealResolver` is **not in the live game catalogue**
+(`COIN_FLIP`, `DICE`, `HIGHER_LOWER`, `CHESS`): the exposure only materialises if RPS
+is activated with this source of randomness.
 
 **Additional gap found during this triage: the tie path has no test.**
 `contracts/test/commit-reveal-resolver.test.ts` covers the happy paths, wrong
 salt/choice, double commit, sender and duelId binding, reveal timing and both timeout
-paths, but no case exercises `c1 == c2`. A fund-adjacent branch with no test is where
-regressions hide.
+paths, but no case exercises `c1 == c2`. A branch that decides a payout with no test is
+where regressions hide.
 
-Follow-up work unit: `odd/tasks/commit-reveal-tiebreak-randomness.md`.
+**The governing rule, and what it means here.** CryptoDuels does not accept ties: once
+a duel starts the money is played, there is always a winner and a loser, two players
+can never be assigned the same value, and refunds or replays are not options. The
+randomness that decides an outcome must be the VRF. That rule, with the per-game state
+as measured in the code and the implementation plan, lives in
+`odd/tasks/no-ties-game-resolution.md`. It supersedes the options this section
+originally listed, two of which are prohibited (refund the stake, replay the duel).
+
+Follow-up work unit: `odd/tasks/no-ties-game-resolution.md`.
 
 ## Findings 3 and 4: dead code and a low-level call in a vendored file
 
