@@ -103,4 +103,4 @@ jobs:
         with:
           name: slither-results
           path: contracts/slither-results.json
-        if-no-files-found: error
+          if-no-files-found: error
