@@ -89,6 +89,7 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     event UpgradeScheduled(address indexed newImpl, uint256 executeAt);
     event UpgradeCancelled(address indexed previouslyScheduledImpl, uint256 cancelledAt);
     event DuelSeedStored(uint256 indexed duelId, uint256 seed);
+    event DuelSeedRequested(uint256 indexed duelId, bytes32 requestHash);
     event SkillDuelDrawDecided(uint256 indexed duelId, uint8 winner, bytes32 replayHash, uint256 seed);
 
     // ─── Admin Errors ───────────────────────────────────────────────────
@@ -107,6 +108,8 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     error UpgradeNotScheduled();
     error UpgradeDelayExceedsMax(uint256 provided, uint256 maxAllowed);
     error DrawSeedNotAvailable(uint256 duelId);
+    error DrawSeedAlreadyStored(uint256 duelId);
+    error DrawSeedAlreadyRequested(uint256 duelId);
 
     // ─── Admin Functions ────────────────────────────────────────────────
     /// @notice Configure a tier's entry amount, fee, and active status.

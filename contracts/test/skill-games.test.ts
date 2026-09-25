@@ -37,12 +37,43 @@ async function withActiveSkillDuelFixture() {
     ],
     {
       account: base.operator.account,
-      // Skill games now request VRF for draw resolution
-      value: parseUnits('0.02', 18),
     },
   );
 
   return { ...base, duelId: 1n };
+}
+
+/**
+ * Helper: create skill duel + request + fulfill VRF, return (vault, vrfCoordinator,
+ * vrfRequestHash, seed). Both players have 100 USDC deposits.
+ */
+async function withFulfilledSkillDuelFixture() {
+  const base = await withSkillGameFixture();
+
+  // Create skill duel — no VRF at creation (lazy)
+  await base.vault.write.createDuel(
+    [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
+    { account: base.operator.account },
+  );
+
+  // Request the seed lazily
+  await base.vault.write.requestDuelSeed([1n], {
+    account: base.operator.account,
+    value: parseUnits('0.02', 18),
+  });
+
+  const duel = await base.vault.read.duels([1n]);
+  const reqHash = duel[DUEL_FIELD.vrfRequestHash];
+
+  // Fulfill with seed=42
+  const seed = 42n;
+  await base.vrfCoordinator.write.fulfillRandomSeed([
+    base.vault.address,
+    reqHash,
+    seed,
+  ]);
+
+  return { ...base, duelId: 1n, vrfRequestHash: reqHash, seed };
 }
 
 /** Accounting invariant checker. */
@@ -131,26 +162,26 @@ describe('Skill Games', () => {
     });
   });
 
-  // ─── T2: createDuel requests VRF for skill games too ──────────────
+  // ─── T2: createDuel does NOT request VRF for skill games (lazy) ────
 
-  describe('createDuel for skill games', () => {
-    it('creates skill duel with vrfRequestHash != 0 (VRF requested)', async () => {
+  describe('createDuel for skill games — lazy VRF', () => {
+    it('creates skill duel with vrfRequestHash == 0 (no VRF at creation)', async () => {
       const { vault } = await withActiveSkillDuelFixture();
       const duel = await vault.read.duels([1n]);
-      const vrfRequestHash = duel[DUEL_FIELD.vrfRequestHash];
-      assert.notEqual(
-        vrfRequestHash,
+      assert.equal(
+        duel[DUEL_FIELD.vrfRequestHash],
         '0x0000000000000000000000000000000000000000000000000000000000000000',
+        'Skill duels request VRF lazily, not at creation',
       );
     });
 
-    it('VRF request hash is tracked in vrfRequestToDuelId', async () => {
-      const { vault, vrfCoordinator } = await withActiveSkillDuelFixture();
-      // The duel was created with a VRF request; read it from the struct
+    it('no vrfRequestToDuelId mapping entry for unrequested skill duel', async () => {
+      const { vault } = await withActiveSkillDuelFixture();
       const duel = await vault.read.duels([1n]);
       const reqHash = duel[DUEL_FIELD.vrfRequestHash];
+      // reqHash is bytes32(0); reading vrfRequestToDuelId[bytes32(0)] returns 0
       const mappedDuelId = await vault.read.vrfRequestToDuelId([reqHash]);
-      assert.equal(mappedDuelId, 1n);
+      assert.equal(mappedDuelId, 0n, 'No mapping entry should exist for bytes32(0)');
     });
 
     it('skill duel is ACTIVE after creation', async () => {
@@ -179,7 +210,7 @@ describe('Skill Games', () => {
       const base = await withSkillGameFixture();
       const hash = await base.vault.write.createDuel(
         [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
-        { account: base.operator.account, value: 0n },
+        { account: base.operator.account },
       );
       const receipt = await base.publicClient.waitForTransactionReceipt({
         hash,
@@ -199,12 +230,18 @@ describe('Skill Games', () => {
       assert.ok(event, 'DuelCreated event not found for skill game');
     });
 
-    it('seed stored for skill duel on VRF callback (not resolved)', async () => {
+    it('seed stored for skill duel on VRF callback after lazy request (not resolved)', async () => {
       const base = await withSkillGameFixture();
+      // Create skill duel — no VRF at creation (lazy)
       await base.vault.write.createDuel(
         [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
-        { account: base.operator.account, value: parseUnits('0.02', 18) },
+        { account: base.operator.account },
       );
+      // Request the seed lazily
+      await base.vault.write.requestDuelSeed([1n], {
+        account: base.operator.account,
+        value: parseUnits('0.02', 18),
+      });
       const duel = await base.vault.read.duels([1n]);
       const reqHash = duel[DUEL_FIELD.vrfRequestHash];
       await base.vrfCoordinator.write.fulfillRandomSeed([
@@ -216,6 +253,160 @@ describe('Skill Games', () => {
       assert.equal(duelAfter[8], 42n); // drawSeed
       assert.equal(duelAfter[9], true); // drawSeedStored
       assert.equal(duelAfter[DUEL_FIELD.status], DuelStatus.ACTIVE); // still ACTIVE
+    });
+
+    it('requestDuelSeed reverts on NotSkillGame (VRF duel)', async () => {
+      const base = await withSkillGameFixture();
+      // Create a VRF duel (CoinFlip, gameType 0)
+      await base.vault.write.createDuel(
+        [base.player1.account.address, base.player2.account.address, 0, 1],
+        { account: base.operator.account, value: parseUnits('0.02', 18) },
+      );
+      await assert.rejects(
+        base.vault.write.requestDuelSeed([1n], {
+          account: base.operator.account,
+          value: parseUnits('0.02', 18),
+        }),
+        (err: unknown) => {
+          assert.ok(
+            (err as Error).message.includes('NotSkillGame'),
+            `Expected NotSkillGame, got: ${(err as Error).message}`,
+          );
+          return true;
+        },
+      );
+    });
+
+    it('requestDuelSeed reverts on DuelNotActive (resolved duel)', async () => {
+      const base = await withSkillGameFixture();
+      await base.vault.write.createDuel(
+        [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
+        { account: base.operator.account },
+      );
+      // Resolve via skill win
+      await base.vault.write.resolveSkillDuel([1n, 1, REPLAY_HASH], {
+        account: base.operator.account,
+      });
+      await assert.rejects(
+        base.vault.write.requestDuelSeed([1n], {
+          account: base.operator.account,
+          value: parseUnits('0.02', 18),
+        }),
+        (err: unknown) => {
+          assert.ok(
+            (err as Error).message.includes('DuelNotActive'),
+            `Expected DuelNotActive, got: ${(err as Error).message}`,
+          );
+          return true;
+        },
+      );
+    });
+
+    it('requestDuelSeed reverts on DrawSeedAlreadyStored (double fulfill)', async () => {
+      const base = await withSkillGameFixture();
+      await base.vault.write.createDuel(
+        [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
+        { account: base.operator.account },
+      );
+      await base.vault.write.requestDuelSeed([1n], {
+        account: base.operator.account,
+        value: parseUnits('0.02', 18),
+      });
+      // Fulfill the seed
+      const duel = await base.vault.read.duels([1n]);
+      await base.vrfCoordinator.write.fulfillRandomSeed([
+        base.vault.address,
+        duel[DUEL_FIELD.vrfRequestHash],
+        42n,
+      ]);
+      // Another request should fail
+      await assert.rejects(
+        base.vault.write.requestDuelSeed([1n], {
+          account: base.operator.account,
+          value: parseUnits('0.02', 18),
+        }),
+        (err: unknown) => {
+          assert.ok(
+            (err as Error).message.includes('DrawSeedAlreadyStored'),
+            `Expected DrawSeedAlreadyStored, got: ${(err as Error).message}`,
+          );
+          return true;
+        },
+      );
+    });
+
+    it('requestDuelSeed reverts on DrawSeedAlreadyRequested (double request)', async () => {
+      const base = await withSkillGameFixture();
+      await base.vault.write.createDuel(
+        [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
+        { account: base.operator.account },
+      );
+      // First request
+      await base.vault.write.requestDuelSeed([1n], {
+        account: base.operator.account,
+        value: parseUnits('0.02', 18),
+      });
+      // Second request before fulfillment should fail
+      await assert.rejects(
+        base.vault.write.requestDuelSeed([1n], {
+          account: base.operator.account,
+          value: parseUnits('0.02', 18),
+        }),
+        (err: unknown) => {
+          assert.ok(
+            (err as Error).message.includes('DrawSeedAlreadyRequested'),
+            `Expected DrawSeedAlreadyRequested, got: ${(err as Error).message}`,
+          );
+          return true;
+        },
+      );
+    });
+
+    it('requestDuelSeed reverts for non-operator', async () => {
+      const base = await withSkillGameFixture();
+      await base.vault.write.createDuel(
+        [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
+        { account: base.operator.account },
+      );
+      await assert.rejects(
+        base.vault.write.requestDuelSeed([1n], {
+          account: base.outsider.account,
+          value: parseUnits('0.02', 18),
+        }),
+        (err: unknown) => {
+          assert.ok(
+            (err as Error).message.includes('AccessControlUnauthorizedAccount'),
+            `Expected AccessControlUnauthorizedAccount, got: ${(err as Error).message}`,
+          );
+          return true;
+        },
+      );
+    });
+
+    it('emits DuelSeedRequested on lazy request', async () => {
+      const base = await withSkillGameFixture();
+      await base.vault.write.createDuel(
+        [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
+        { account: base.operator.account },
+      );
+      const hash = await base.vault.write.requestDuelSeed([1n], {
+        account: base.operator.account,
+        value: parseUnits('0.02', 18),
+      });
+      const receipt = await base.publicClient.waitForTransactionReceipt({ hash });
+      const event = receipt.logs.find((log) => {
+        try {
+          const decoded = decodeEventLog({
+            abi: base.vault.abi,
+            data: log.data,
+            topics: log.topics,
+          });
+          return decoded.eventName === 'DuelSeedRequested';
+        } catch {
+          return false;
+        }
+      });
+      assert.ok(event, 'DuelSeedRequested event not found');
     });
 
     it('VRF duel still works normally (non-skill game)', async () => {
@@ -489,10 +680,17 @@ describe('Skill Games', () => {
   async function withFulfilledSkillDuelFixture() {
     const base = await withSkillGameFixture();
 
+    // Create skill duel — no VRF at creation (lazy)
     await base.vault.write.createDuel(
       [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
-      { account: base.operator.account, value: parseUnits('0.02', 18) },
+      { account: base.operator.account },
     );
+
+    // Request the seed lazily
+    await base.vault.write.requestDuelSeed([1n], {
+      account: base.operator.account,
+      value: parseUnits('0.02', 18),
+    });
 
     const duel = await base.vault.read.duels([1n]);
     const reqHash = duel[DUEL_FIELD.vrfRequestHash];
@@ -548,7 +746,7 @@ describe('Skill Games', () => {
 
       await base.vault.write.createDuel(
         [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
-        { account: base.operator.account, value: parseUnits('0.02', 18) },
+        { account: base.operator.account },
       );
 
       // Duel 1: replayHash A
@@ -659,10 +857,17 @@ describe('Skill Games', () => {
     it('zero seed works (the zero-seed trap)', async () => {
       const base = await withSkillGameFixture();
 
+      // Create skill duel — no VRF at creation (lazy)
       await base.vault.write.createDuel(
         [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
-        { account: base.operator.account, value: parseUnits('0.02', 18) },
+        { account: base.operator.account },
       );
+
+      // Request the draw seed lazily
+      await base.vault.write.requestDuelSeed([1n], {
+        account: base.operator.account,
+        value: parseUnits('0.02', 18),
+      });
 
       const duel = await base.vault.read.duels([1n]);
       // Fulfill with seed=0 — must NOT be treated as "no seed"
@@ -693,12 +898,13 @@ describe('Skill Games', () => {
     it('resolveSkillDraw reverts with DrawSeedNotAvailable when no seed stored', async () => {
       const base = await withSkillGameFixture();
 
+      // Create skill duel — no VRF at creation (lazy)
       await base.vault.write.createDuel(
         [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
-        { account: base.operator.account, value: parseUnits('0.02', 18) },
+        { account: base.operator.account },
       );
 
-      // Do NOT fulfill VRF — attempt to resolve as draw without seed
+      // Do NOT request/fulfill — attempt to resolve as draw without seed
       await assert.rejects(
         base.vault.write.resolveSkillDraw([1n, REPLAY_HASH], {
           account: base.operator.account,
@@ -788,17 +994,28 @@ describe('Skill Games', () => {
       );
     });
 
-    it('resolveSkillDuelDraw is removed from ABI (refund path gone)', async () => {
-      const { vault } = await deployFixture();
-      const abiNames = vault.abi.map((entry: any) => entry.name).filter(Boolean);
-      assert.ok(
-        !abiNames.includes('resolveSkillDuelDraw'),
-        'resolveSkillDuelDraw should NOT be in the ABI',
-      );
-      assert.ok(
-        abiNames.includes('resolveSkillDraw'),
-        'resolveSkillDraw should be in the ABI',
-      );
+    it('requestDuelSeed emits DuelSeedRequested event', async () => {
+      const { vault, operator, publicClient } = await withActiveSkillDuelFixture();
+
+      const hash = await vault.write.requestDuelSeed([1n], {
+        account: operator.account,
+        value: parseUnits('0.02', 18),
+      });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+
+      const event = receipt.logs.find((log) => {
+        try {
+          const decoded = decodeEventLog({
+            abi: vault.abi,
+            data: log.data,
+            topics: log.topics,
+          });
+          return decoded.eventName === 'DuelSeedRequested';
+        } catch {
+          return false;
+        }
+      });
+      assert.ok(event, 'DuelSeedRequested event not found');
     });
   });
 

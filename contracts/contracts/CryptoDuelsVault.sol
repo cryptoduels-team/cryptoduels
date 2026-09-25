@@ -201,9 +201,14 @@ contract CryptoDuelsVault is
         totalEscrow += amount * 2;
         uint256 duelId = ++duelCounter;
         lastActiveDuelId[p1] = duelId; lastActiveDuelId[p2] = duelId;
-        uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset; // L2 priority-floor compliance — see vrfGasPriceOffset NatSpec.
-        bytes32 reqHash = _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
-        vrfRequestToDuelId[reqHash] = duelId;
+        bytes32 reqHash;
+        if (isSkillGameType[gameType]) {
+            reqHash = bytes32(0); // skill duels request lazily, only if their rules reach a draw path
+        } else {
+            uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset; // L2 priority-floor compliance — see vrfGasPriceOffset NatSpec.
+            reqHash = _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
+            vrfRequestToDuelId[reqHash] = duelId;
+        }
         duels[duelId] = Duel({player1: p1, player2: p2, amount: amount, gameType: gameType, tier: tierId, status: DuelStatus.ACTIVE, createdBlock: block.number, vrfRequestHash: reqHash, drawSeed: 0, drawSeedStored: false});
         activeDuelCount++;
         emit DuelCreated(duelId, p1, p2, gameType, tierId, amount);
@@ -317,6 +322,26 @@ contract CryptoDuelsVault is
         emit SkillDuelDrawDecided(duelId, winner, replayHash, seed);
         if (fee > 0) _distributeFee(fee);
         activeDuelCount--;
+    }
+
+    /**
+     * @notice Request the VRF seed for a skill duel whose rules have reached a draw path.
+     * @dev Lazy by design: a skill duel asks for randomness only when its own rules cannot
+     *      decide the winner. The seed is not needed on the normal path, so requesting it at
+     *      creation would waste a VRF call per duel.
+     */
+    function requestDuelSeed(uint256 duelId) external payable onlyRole(OPERATOR_ROLE) nonReentrant {
+        Duel storage duel = duels[duelId];
+        if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
+        if (!isSkillGameType[duel.gameType]) revert NotSkillGame(duelId);
+        if (duel.drawSeedStored) revert DrawSeedAlreadyStored(duelId);
+        if (duel.vrfRequestHash != bytes32(0)) revert DrawSeedAlreadyRequested(duelId);
+
+        uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset;
+        bytes32 reqHash = _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
+        duel.vrfRequestHash = reqHash;
+        vrfRequestToDuelId[reqHash] = duelId;
+        emit DuelSeedRequested(duelId, reqHash);
     }
 
     // ─── External Seed Fallback ──────────────────────────────────────────
