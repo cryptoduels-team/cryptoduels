@@ -76,6 +76,35 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Verify pnpm
+        shell: powershell
+        run: |
+          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).packageManager.Split('@')[1]
+          $actual = try { pnpm --version } catch { $null }
+          Write-Host "pnpm $actual (packageManager: $expected)"
+          if ([string]::IsNullOrWhiteSpace($actual)) {
+            Write-Error "pnpm is not on PATH on this runner"
+            exit 1
+          }
+          if ($actual -ne $expected) {
+            Write-Error "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."
+            exit 1
+          }
+
+      - name: Setup Node.js
+        # Local self-hosted runner: pnpm store already on disk, so no pnpm cache
+        # here (archiving the store is what blew the 10-min limit elsewhere).
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        # Foundry resolves the OpenZeppelin sources through node_modules, so the
+        # checkout alone is not enough: without this step crytic-compile cannot
+        # build the AST and the gate reports "no analysis" and fails closed.
+        shell: powershell
+        run: pnpm install --frozen-lockfile
+
       - name: Run Slither (Linux userland via WSL)
         # Windows runner: shell: bash resolves to the WSL shim which mangles
         # the runner temp script path. The alternative cross-platform PowerShell
