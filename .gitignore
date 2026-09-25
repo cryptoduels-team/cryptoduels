@@ -66,6 +66,8 @@ contracts/artifacts/
 contracts/out-foundry/
 contracts/cache/
 contracts/typechain-types/
+# Foundry fuzz/invariant corpus at the repo root (contracts/ has its own .gitignore)
+/foundry/corpus/
 # Hardhat 3 / rocketh emit non-deterministic compile artifacts (function IDs, AST node ids)
 # that change with every dependency bump. ABIs under generated/abis/ stay tracked because
 # they're the stable public surface; full artifacts churn and should be regenerated locally.
