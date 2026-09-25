@@ -44,6 +44,14 @@ updates:
       # See commit 44d9b80 / PR #154. Remove this entry when jsdom catches up.
       - dependency-name: "undici"
         update-types: ["version-update:semver-major"]
+      # ESLint 10 removed context.getFilename() which eslint-plugin-react (shipped
+      # by eslint-config-next 16.3.6) still calls — measured crash:
+      # TypeError: Error while loading rule 'react/display-name':
+      #   contextOrFilename.getFilename is not a function
+      # at node_modules/eslint-plugin-react/lib/util/version.js:31
+      # Hold the major until eslint-plugin-react supports ESLint 10.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
