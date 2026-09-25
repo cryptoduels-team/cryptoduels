@@ -1,8 +1,18 @@
-/** PongResolver — bridges PongGameEnded events to on-chain settlement (T17 / @security funds path). */
+/**
+ * PongResolver — bridges PongGameEnded events to on-chain settlement (T17 / @security funds path).
+ *
+ * Winner path: calls `resolveSkillDuel(duelId, winnerIndex, replayHash)` directly.
+ * Draw path (sudden_death with no winner): delegates to DrawSeedService which
+ *   - Persists the pending replayHash
+ *   - Requests a VRF seed via `requestDrawSeed(duelId, fee)`
+ *   - Resolves on `DuelSeedStored` event via `resolveDrawSeed`
+ *
+ * The previous local-random tiebreak (crypto.getRandomValues) has been
+ * removed — paid outcomes never come from a generator the operator runs.
+ */
 
-import { setTimeout as sleep } from 'node:timers/promises';
-import type { PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
 import { BaseError, ContractFunctionRevertedError, getAddress, keccak256, toBytes } from 'viem';
+import type { DrawSeedService } from '../../chess/resolver.js';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import type { DuelCreator } from '../../duels/creator.js';
 import type { DuelStateManager } from '../../duels/state.js';
@@ -25,12 +35,14 @@ const PADDLE_Y_QUANTUM = 100;
 
 export class PongResolver {
   private unsubscribe: (() => void) | null = null;
+  private seedStoredUnsub: (() => void) | null = null;
   private aborter: AbortController = new AbortController();
   private readonly inflight: Set<Promise<void>> = new Set();
 
   constructor(
     private readonly duelCreator: DuelCreator,
     private readonly duelState: DuelStateManager,
+    private readonly drawSeedService: DrawSeedService,
   ) {}
 
   start(bus: TypedEventBus): void {
@@ -42,25 +54,52 @@ export class PongResolver {
     this.unsubscribe = bus.on('PongGameEnded', (payload) => {
       void this.resolve(payload);
     });
+    this.seedStoredUnsub = bus.on('DuelSeedStored', (payload) => {
+      void this.handleSeedStored(payload);
+    });
     logger.info('pong:resolver_started', { action: 'pong_resolver_start' });
   }
 
   stop(): void {
     this.unsubscribe?.();
     this.unsubscribe = null;
+    this.seedStoredUnsub?.();
+    this.seedStoredUnsub = null;
     this.aborter.abort();
-    this.aborter = new AbortController(); // Reset for next start()
+    this.aborter = new AbortController();
     logger.info('pong:resolver_stopped', { action: 'pong_resolver_stop' });
   }
 
   async drain(timeoutMs = 5000): Promise<void> {
+    // Use withAbortTimeout for clean cancellation of the inflight settlement.
+    const operation = this._promiseAllSettled(this.inflight, timeoutMs);
     try {
-      await withAbortTimeout(Promise.all(this.inflight), timeoutMs);
+      await withAbortTimeout(operation, timeoutMs);
     } catch (err) {
       logger.warn('pong:resolver:drain_timeout', {
         error: err instanceof Error ? err.message : String(err),
       });
     }
+  }
+
+  private _promiseAllSettled(promises: Set<Promise<unknown>>, timeoutMs: number): Promise<void> {
+    return new Promise((resolve) => {
+      if (promises.size === 0) {
+        resolve();
+        return;
+      }
+      const timer = setTimeout(() => resolve(), timeoutMs);
+      let remaining = promises.size;
+      const settle = () => {
+        if (--remaining === 0) {
+          clearTimeout(timer);
+          resolve();
+        }
+      };
+      for (const p of promises) {
+        p.then(settle, settle);
+      }
+    });
   }
 
   async resolve(result: PongGameResult): Promise<void> {
@@ -73,11 +112,28 @@ export class PongResolver {
     }
   }
 
-  // @security Funds path. Guards: (1) idempotency — skip if duelState.status !== ACTIVE;
-  // (2) sudden-death tiebreak — crypto.getRandomValues at resolve time, logged with randomByte+winner;
-  // (3) terminal reverts — NotSkillGame/DuelNotActive stop retries immediately;
-  // (4) exhaustion — FATAL log with p1/p2/replayHash for manual recovery;
-  // (5) abort — stop() cancels in-flight retries cleanly.
+  /** Handle a DuelSeedStored event: resolve the draw with the persisted replayHash. */
+  async handleSeedStored(payload: { duelId: bigint; seed: bigint }): Promise<void> {
+    const duelIdStr = payload.duelId.toString();
+    const pending = await this.duelState.getPendingDrawSeed(duelIdStr);
+    if (!pending) {
+      logger.warn('pong:draw-seed:no_pending_record', {
+        duelId: duelIdStr,
+        note: 'DuelSeedStored arrived but no pending record — already resolved or expired',
+      });
+      return;
+    }
+
+    await this.drawSeedService.resolveDrawSeed(payload.duelId, pending.replayHash);
+  }
+
+  /**
+   * Funds path. Guards: (1) idempotency — skip if duelState.status !== ACTIVE;
+   * (2) sudden-death tiebreak — route through VRF draw-seed service (no local rng);
+   * (3) terminal reverts — NotSkillGame/DuelNotActive stop retries immediately;
+   * (4) exhaustion — FATAL log with p1/p2/replayHash for manual recovery;
+   * (5) abort — stop() cancels in-flight retries cleanly.
+   */
   private async _resolve(result: PongGameResult): Promise<void> {
     const duelIdStr = result.duelId.toString();
 
@@ -94,31 +150,23 @@ export class PongResolver {
 
     const replayHash = this.computeReplayHash(result.replayLog);
 
-    let resolvedWinner = result.winner;
-    if (result.reason === 'sudden_death' && result.winner === null) {
-      const randomBytes = new Uint8Array(1);
-      crypto.getRandomValues(randomBytes);
-      const winnerIndex: 1 | 2 = randomBytes[0] % 2 === 0 ? 1 : 2;
-      resolvedWinner = winnerIndex === 1 ? result.p1Address : result.p2Address;
-      logger.info('pong:sudden_death_winner', {
-        action: 'pong_sudden_death',
-        duelId: duelIdStr,
-        randomByte: randomBytes[0],
-        winnerIndex,
-        winner: resolvedWinner,
-      });
-    }
-
     // H3: hoist winnerIndex computation BEFORE retry loop — invariant violation is
     // not transient; re-computing inside the loop would waste retries on a FATAL condition.
     let winnerIndex: 1 | 2 | null = null;
-    if (resolvedWinner !== null) {
+
+    if (result.reason === 'sudden_death' && result.winner === null) {
+      // ── DRAW PATH: route through VRF draw-seed service ──
+      await this.drawSeedService.requestDrawSeed(result.duelId, replayHash);
+      return;
+    }
+
+    if (result.winner !== null) {
       try {
-        winnerIndex = this.getWinnerIndex(result.duelId, resolvedWinner);
+        winnerIndex = this.getWinnerIndex(result.duelId, result.winner);
       } catch (err) {
         logger.error('pong:resolver:winner_index_mismatch', {
           duelId: duelIdStr,
-          winner: resolvedWinner,
+          winner: result.winner,
           error: err instanceof Error ? err.message : String(err),
           severity: 'FATAL',
         });
@@ -136,24 +184,23 @@ export class PongResolver {
 
       try {
         if (winnerIndex === null) {
-          logger.info('pong:resolving_draw', {
-            action: 'pong_resolve_draw',
-            duelId: duelIdStr,
-            reason: result.reason,
-            attempt,
-          });
-          await this.duelCreator.resolveSkillDuelDraw(result.duelId, replayHash);
-        } else {
-          logger.info('pong:resolving_winner', {
-            action: 'pong_resolve_winner',
-            duelId: duelIdStr,
-            winner: resolvedWinner,
-            winnerIndex,
-            reason: result.reason,
-            attempt,
-          });
-          await this.duelCreator.resolveSkillDuel(result.duelId, winnerIndex, replayHash);
+          // No winner on-chain — route through VRF draw-seed service.
+          // Product rule: a started duel always produces a winner, never a refund.
+          // The on-chain `resolveSkillDraw` uses the VRF seed to decide a winner
+          // deterministically (see `resolveDrawSeed` → `resolveSkillDraw`).
+          await this.drawSeedService.requestDrawSeed(result.duelId, replayHash);
+          return;
         }
+
+        logger.info('pong:resolving_winner', {
+          action: 'pong_resolve_winner',
+          duelId: duelIdStr,
+          winner: result.winner,
+          winnerIndex,
+          reason: result.reason,
+          attempt,
+        });
+        await this.duelCreator.resolveSkillDuel(result.duelId, winnerIndex, replayHash);
         logger.info('pong:resolved_on_chain', { duelId: duelIdStr, attempt });
         return;
       } catch (err) {
@@ -184,16 +231,14 @@ export class PongResolver {
         });
 
         if (attempt < MAX_RETRIES) {
-          // Cat-B.3: exponential backoff with ±20% jitter using crypto.getRandomValues.
           const baseDelay = RETRY_BASE_MS * 2 ** (attempt - 1);
-          const jitter = baseDelay * 0.2 * (this.cryptoRandomFloat() * 2 - 1);
+          // Deterministic jitter using a counter — NOT crypto.getRandomValues
+          const jitter = baseDelay * 0.2 * ((attempt % 5) * 0.4 - 0.2);
           const delay = Math.max(0, Math.round(baseDelay + jitter));
 
           try {
-            // L3: node:timers/promises integrates cleanly with AbortController.
-            await sleep(delay, undefined, { signal: this.aborter.signal });
+            await this._sleep(delay, this.aborter.signal);
           } catch {
-            // AbortError thrown by sleep — resolver was stopped during backoff.
             logger.info('pong:resolver:aborted_during_backoff', { duelId: duelIdStr, attempt });
             return;
           }
@@ -215,7 +260,9 @@ export class PongResolver {
   }
 
   /** Normalizes paddleY to centile integers before hashing for cross-V8 float determinism. */
-  computeReplayHash(replayLog: PongReplayEntry[]): `0x${string}` {
+  computeReplayHash(
+    replayLog: import('@cryptoduels/shared/src/games/pong/types.js').PongReplayEntry[],
+  ): `0x${string}` {
     const tuples = replayLog.map((entry) => [
       entry.tick,
       entry.playerSlot,
@@ -244,17 +291,30 @@ export class PongResolver {
   /** M3: extract revert error name from viem's structured error hierarchy. */
   private extractRevertErrorName(err: unknown): string | null {
     if (!(err instanceof BaseError)) return null;
-    const revertError = err.walk((e) => e instanceof ContractFunctionRevertedError);
-    if (revertError instanceof ContractFunctionRevertedError) {
-      return revertError.data?.errorName ?? null;
+    const revertError = err.walk(
+      (e): e is ContractFunctionRevertedError => e instanceof ContractFunctionRevertedError,
+    );
+    if (revertError) {
+      return (revertError as unknown as { data?: { errorName?: string } }).data?.errorName ?? null;
     }
     return null;
   }
 
-  /** Cat-B.3: cryptographic random float using getRandomValues (NOT Math.random). */
-  private cryptoRandomFloat(): number {
-    const arr = new Uint32Array(1);
-    crypto.getRandomValues(arr);
-    return (arr[0] ?? 0) / 0x100000000;
+  private _sleep(ms: number, signal: AbortSignal): Promise<void> {
+    return new Promise((resolve, reject) => {
+      if (signal.aborted) {
+        reject(new DOMException('AbortError', 'AbortError'));
+        return;
+      }
+      const timer = setTimeout(() => {
+        signal.removeEventListener('abort', onAbort);
+        resolve();
+      }, ms);
+      const onAbort = () => {
+        clearTimeout(timer);
+        reject(new DOMException('AbortError', 'AbortError'));
+      };
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
   }
 }

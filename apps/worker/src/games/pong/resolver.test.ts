@@ -33,7 +33,6 @@ const SEED = 99999;
 function mockDuelCreator() {
   return {
     resolveSkillDuel: vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`),
-    resolveSkillDuelDraw: vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`),
   };
 }
 
@@ -47,6 +46,14 @@ function mockDuelState(opts?: { status?: string; missing?: boolean }) {
         status: opts?.status ?? 'ACTIVE',
       };
   return { getDuel: vi.fn().mockReturnValue(duel) };
+}
+
+function makeDrawSeedService() {
+  return {
+    requestDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resolveDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resumePendingDraw: vi.fn().mockResolvedValue(undefined),
+  };
 }
 
 function makeResult(overrides?: Partial<PongGameResult>): PongGameResult {
@@ -74,23 +81,27 @@ describe('PongResolver — idempotency guard', () => {
   it('T17-01: status=RESOLVED → skip, no DuelCreator call', async () => {
     const creator = mockDuelCreator();
     const state = mockDuelState({ status: 'RESOLVED' });
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     await resolver.resolve(makeResult());
 
     expect(creator.resolveSkillDuel).not.toHaveBeenCalled();
-    expect(creator.resolveSkillDuelDraw).not.toHaveBeenCalled();
+    expect(svc.requestDrawSeed).not.toHaveBeenCalled();
   });
 
   it('T17-02: status=CANCELLED → skip, no DuelCreator call', async () => {
     const creator = mockDuelCreator();
     const state = mockDuelState({ status: 'CANCELLED' });
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     await resolver.resolve(makeResult());
@@ -101,9 +112,11 @@ describe('PongResolver — idempotency guard', () => {
   it('T17-01b: duel unknown (missing from state) → warn + skip, no DuelCreator call', async () => {
     const creator = mockDuelCreator();
     const state = mockDuelState({ missing: true });
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     await resolver.resolve(makeResult());
@@ -127,9 +140,11 @@ describe('PongResolver — winner and draw routing', () => {
   it('T17-03: ACTIVE + winner=PLAYER_A → resolveSkillDuel(duelId, 1, replayHash)', async () => {
     const creator = mockDuelCreator();
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     await resolver.resolve(makeResult({ winner: PLAYER_A, reason: 'points' }));
@@ -140,15 +155,17 @@ describe('PongResolver — winner and draw routing', () => {
       1,
       expect.stringMatching(/^0x[0-9a-f]{64}$/),
     );
-    expect(creator.resolveSkillDuelDraw).not.toHaveBeenCalled();
+    expect(svc.requestDrawSeed).not.toHaveBeenCalled();
   });
 
   it('T17-04: ACTIVE + winner=PLAYER_B → resolveSkillDuel(duelId, 2, replayHash)', async () => {
     const creator = mockDuelCreator();
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     await resolver.resolve(makeResult({ winner: PLAYER_B, reason: 'time' }));
@@ -156,18 +173,20 @@ describe('PongResolver — winner and draw routing', () => {
     expect(creator.resolveSkillDuel).toHaveBeenCalledWith(DUEL_ID, 2, expect.any(String));
   });
 
-  it('T17-05: ACTIVE + winner=null + reason=draw → resolveSkillDuelDraw', async () => {
+  it('T17-05: ACTIVE + winner=null + reason=draw routes to drawSeedService', async () => {
     const creator = mockDuelCreator();
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     await resolver.resolve(makeResult({ winner: null, reason: 'draw' }));
 
-    expect(creator.resolveSkillDuelDraw).toHaveBeenCalledTimes(1);
-    expect(creator.resolveSkillDuelDraw).toHaveBeenCalledWith(
+    expect(svc.requestDrawSeed).toHaveBeenCalledTimes(1);
+    expect(svc.requestDrawSeed).toHaveBeenCalledWith(
       DUEL_ID,
       expect.stringMatching(/^0x[0-9a-f]{64}$/),
     );
@@ -183,9 +202,11 @@ describe('PongResolver.computeReplayHash', () => {
   beforeEach(() => {
     const creator = mockDuelCreator();
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
   });
 
@@ -237,9 +258,11 @@ describe('PongResolver — address case normalization', () => {
         status: 'ACTIVE',
       }),
     };
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     // Send winner as uppercase variant — resolver must normalize before comparing
@@ -259,9 +282,11 @@ describe('PongResolver — idempotent start', () => {
 
     const creator = mockDuelCreator();
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
     const bus = new TypedEventBus();
 

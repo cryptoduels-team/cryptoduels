@@ -10,17 +10,18 @@
  * receives the bound PRNG and the callback so it has no implicit deps on
  * the manager instance.
  *
- * Why pull this out: at 60 Hz × `PONG_MAX_CONCURRENT_GAMES` the step is
- * called many times per second per worker; keeping it as a free function
- * lets us reason about it (and benchmark it) without the manager's `this`
- * context, and exhaustively unit-test the scoring branches without booting
- * the full manager.
+ * Physics integration:
+ *   - Normal play: `updateBall` + `checkPaddleCollision` with the default
+ *     `DEFAULT_MAX_BALL_SPEED` (700) ceiling.
+ *   - Sudden death: `updateBall(..., { maxBallSpeed: Infinity, paddles })`
+ *     activates sub-stepping so collision detection is safe when the ball
+ *     outruns the paddles (speed ceiling removed).
  */
 
+import type { PongOptions } from '@cryptoduels/shared/src/games/pong/physics.js';
 import {
   checkPaddleCollision,
   checkScore,
-  interpolatePaddle,
   POINTS_TO_WIN,
   resetBall,
   SUDDEN_DEATH_MAX_MS,
@@ -51,14 +52,33 @@ export function stepPongGame(
   state.p2Y = applyQueuedInput(state, 2, dtMs);
 
   // 2. Advance physics.
-  let ball = updateBall(state.ball, dtMs);
+  const isSuddenDeath = state.timeRemainingMs <= 0 && state.score.p1 === state.score.p2;
+
+  let ballOpts: PongOptions | undefined;
+  if (isSuddenDeath) {
+    // Sudden death: remove the speed ceiling and use sub-stepping with paddles
+    // so collision detection is safe when the ball outruns the paddles.
+    ballOpts = {
+      maxBallSpeed: Infinity,
+      paddles: [
+        { paddleY: state.p1Y, side: 'left' },
+        { paddleY: state.p2Y, side: 'right' },
+      ],
+    };
+  }
+
+  let ball = updateBall(state.ball, dtMs, ballOpts);
 
   // 3. Paddle collisions — only one paddle can hit per tick (ball travels < paddle width).
-  const left = checkPaddleCollision(ball, state.p1Y, 'left');
-  if (left) ball = left;
-  else {
-    const right = checkPaddleCollision(ball, state.p2Y, 'right');
-    if (right) ball = right;
+  // In sub-stepping mode (sudden death), paddles are checked inside updateBall,
+  // so skip the separate check.
+  if (!isSuddenDeath) {
+    const left = checkPaddleCollision(ball, state.p1Y, 'left');
+    if (left) ball = left;
+    else {
+      const right = checkPaddleCollision(ball, state.p2Y, 'right');
+      if (right) ball = right;
+    }
   }
 
   state.ball = ball;
@@ -100,7 +120,7 @@ export function stepPongGame(
     state.suddenDeathMs += dtMs;
     state.timeRemainingMs = 0;
     if (state.suddenDeathMs >= SUDDEN_DEATH_MAX_MS) {
-      // Hard cap — `resolver.ts` (T17 / P2b) decides the deterministic winner.
+      // Hard cap — the resolver routes through the VRF draw-seed flow.
       onEnd(null, 'sudden_death');
       return;
     }
@@ -153,4 +173,24 @@ export function applyQueuedInput(state: PongGameState, slot: 1 | 2, dtMs: number
   if (slot === 1) state.p1TargetY = latest.paddleY;
   else state.p2TargetY = latest.paddleY;
   return interpolatePaddle(currentY, latest.paddleY, dtMs);
+}
+
+/**
+ * Interpolate the paddle Y toward a target with a speed clamp.
+ * Re-exported from physics for the game-manager's interpolation check.
+ */
+function interpolatePaddle(currentY: number, targetY: number, dtMs: number): number {
+  const diff = targetY - currentY;
+  if (Math.abs(diff) < 1.0) return clampPaddleY(targetY);
+
+  const dt = dtMs / 1000;
+  const maxStep = 600 * dt; // MAX_PADDLE_SPEED = 600 u/s
+  const step = Math.sign(diff) * Math.min(Math.abs(diff), maxStep);
+  return clampPaddleY(currentY + step);
+}
+
+/** Clamp paddle Y to the valid field range (half-paddle margin to field height). */
+function clampPaddleY(y: number): number {
+  const halfH = 40; // PADDLE_HEIGHT / 2 = 80 / 2
+  return Math.max(halfH, Math.min(460, y)); // FIELD_HEIGHT - halfH = 500 - 40
 }

@@ -114,6 +114,12 @@ export interface DomainEvents {
     ageMs: number;
     onChainStatus: 'ACTIVE' | 'RESOLVED' | 'CANCELLED';
   };
+
+  /** On-chain DuelSeedStored event — VRF callback carrying the draw seed */
+  DuelSeedStored: {
+    duelId: bigint;
+    seed: bigint;
+  };
 }
 
 // ── Type-Safe Event Bus ───────────────────────────────────────────────

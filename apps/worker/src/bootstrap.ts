@@ -16,10 +16,12 @@ import type { Redis } from 'ioredis';
 import { NonceManager } from './auth/nonce.js';
 import { SiweVerifier } from './auth/siwe.js';
 import { bootstrapChess } from './chess/bootstrap-chess.js';
+import type { DrawSeedService } from './chess/resolver.js';
 import { ChessResolver } from './chess/resolver.js';
 import { FencingToken } from './concurrency/fencing-token.js';
 import { config } from './config.js';
 import { DuelCreator } from './duels/creator.js';
+import { DrawSeedServiceImpl } from './duels/draw-seed-service.js';
 import { DuelReaper } from './duels/duel-reaper.js';
 import { reconcileDuelState } from './duels/reconcile.js';
 import { DuelStateManager } from './duels/state.js';
@@ -157,6 +159,14 @@ export async function main(): Promise<void> {
     config,
   );
 
+  // ── Draw-seed service (shared by chess + pong) ───────────────────
+  const drawSeedService: DrawSeedService = new DrawSeedServiceImpl({
+    duelCreator,
+    duelState,
+    publicClient: clients.publicClient,
+    cfg: config,
+  });
+
   // ── Chess subsystem ───────────────────────────────────────────────
   const { chessManager, chessBot, clockTicker, orphanHandler } = bootstrapChess({
     config,
@@ -166,7 +176,7 @@ export async function main(): Promise<void> {
   });
 
   // ── Pong subsystem ────────────────────────────────────────────────
-  const pong = createPongBootstrap({ bus, duelCreator, duelState });
+  const pong = createPongBootstrap({ bus, duelCreator, duelState, drawSeedService });
 
   // ── Health server ─────────────────────────────────────────────────
   const { healthServer, pauseController } = bootstrapHealthServer({
@@ -204,15 +214,7 @@ export async function main(): Promise<void> {
 
   // ── Reconciliation ────────────────────────────────────────────────
 
-  // Resolvers start AFTER event replay to prevent nonce desync.
-  const chessResolver = new ChessResolver(duelCreator, duelState);
-  chessResolver.start(bus);
-
-  // @security The pong resolver subscribes to PongGameEnded on the bus and
-  // settles the duel on-chain via DuelCreator. Starting BEFORE replay would
-  // cause the same nonce desync as chess.
-  pong.resolver.start(bus);
-
+  // Reconstruct in-memory state from on-chain events before resolvers start.
   await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
 
   if (redis) {
@@ -223,6 +225,24 @@ export async function main(): Promise<void> {
       config.vaultAddress as `0x${string}`,
     );
   }
+
+  // Resume any pending draw-seed resolutions that survived a restart.
+  // This must happen after reconcileDuelState so the duel state is accurate.
+  if (redis) {
+    const pendingSeeds = await duelState.scanRedisPendingDrawSeeds();
+    for (const { duelId } of pendingSeeds) {
+      await drawSeedService.resumePendingDraw(duelId);
+    }
+  }
+
+  // Resolvers start AFTER event replay and recovery to prevent nonce desync.
+  const chessResolver = new ChessResolver(duelCreator, duelState, drawSeedService);
+  chessResolver.start(bus);
+
+  // @security The pong resolver subscribes to PongGameEnded on the bus and
+  // settles the duel on-chain via DuelCreator. Starting BEFORE replay would
+  // cause the same nonce desync as chess.
+  pong.resolver.start(bus);
 
   // ── WS server ─────────────────────────────────────────────────────
   // Auth re-validation: every 30 min, check session is alive and < 60 min old.

@@ -10,7 +10,7 @@ import { decodeEventLog } from 'viem';
 import type { ChessGameManager } from '../chess/game-manager.js';
 import type { DuelStateManager } from '../duels/state.js';
 import type { GameEndContext, PongGameManager } from '../games/pong/game-manager.js';
-import type { TypedEventBus } from '../infra/event-bus.js';
+import type { DomainEvents, TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
@@ -201,6 +201,9 @@ export class EventProcessor {
       case 'SkillDuelDraw':
         await this.handleSkillDuelDraw(args as unknown as SkillDuelDrawArgs, log);
         break;
+      case 'DuelSeedStored':
+        this.handleDuelSeedStored(args as unknown as DomainEvents['DuelSeedStored']);
+        break;
     }
   }
 
@@ -336,6 +339,18 @@ export class EventProcessor {
       deliveryManager: this.deliveryManager,
       pongGameManager: this.pongGameManager,
       pongEndedGames: this.pongEndedGames,
+    });
+  }
+
+  /**
+   * Processes on-chain DuelSeedStored event — VRF fulfilled for a skill draw.
+   * Emits a domain event so the chess/pong resolvers can resolve the draw.
+   */
+  private handleDuelSeedStored(payload: DomainEvents['DuelSeedStored']): void {
+    if (!this.bus) return;
+    this.bus.emit('DuelSeedStored', payload);
+    logger.info('events:seed_stored', {
+      duelId: payload.duelId.toString(),
     });
   }
 }

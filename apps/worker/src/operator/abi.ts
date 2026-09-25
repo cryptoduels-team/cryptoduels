@@ -110,11 +110,18 @@ export const vaultAbi = [
     type: 'function',
   },
   {
+    inputs: [{ name: 'duelId', type: 'uint256' }],
+    name: 'requestDuelSeed',
+    outputs: [],
+    stateMutability: 'payable',
+    type: 'function',
+  },
+  {
     inputs: [
       { name: 'duelId', type: 'uint256' },
       { name: 'replayHash', type: 'bytes32' },
     ],
-    name: 'resolveSkillDuelDraw',
+    name: 'resolveSkillDraw',
     outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',
@@ -274,6 +281,24 @@ export const vaultAbi = [
       { indexed: false, name: 'gameType', type: 'uint8' },
     ],
     name: 'SkillDuelDraw',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: 'duelId', type: 'uint256' },
+      { indexed: false, name: 'seed', type: 'uint256' },
+    ],
+    name: 'DuelSeedStored',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: 'duelId', type: 'uint256' },
+      { indexed: false, name: 'requestHash', type: 'bytes32' },
+    ],
+    name: 'DuelSeedRequested',
     type: 'event',
   },
 ] as const;
