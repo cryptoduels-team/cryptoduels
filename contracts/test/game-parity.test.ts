@@ -9,42 +9,29 @@ const P2 = '0x2222222222222222222222222222222222222222' as `0x${string}`;
 
 /**
  * Deterministic boundary seeds for parity tests.
- * Covers uint256 extremes and cases that activate every bit of the layout.
+ * Covers uint256 extremes and cases that exercise every bit path.
  */
 const BOUNDARY_SEEDS = [
   0n,                     // all bits zero
   1n,                     // first low bit set
-  2n ** 128n - 1n,        // 256-bit mask at midpoint (p2 full, p1=0, tie=0)
+  2n ** 128n - 1n,        // large midpoint value
   2n ** 256n - 1n,        // max uint256 (all bits one)
 ];
 
 /**
- * Generates 100+ deterministic seeds via bit shifting on a counter.
- * 100 iterations x 3 tiebreaker combinations per byte pair.
- * Base seed incremented by 257 to avoid bit overlap.
+ * Generate a range of deterministic seeds for mass coverage.
+ * Step 257 (prime) avoids alignment with mod-30 and mod-9900 boundaries.
  */
 function generateDeterministicSeeds(count: number): bigint[] {
   const seeds: bigint[] = [];
-  const step = 257n; // prime > 256 to avoid byte overlap
-  for (let i = 0n; i < BigInt(count); i++) {
-    const base = i * step;
-    // Distribute p1 and p2 across 0-255 to maximize coverage of mod 2, 6, 100
-    const p1Raw = Number(base % 256n);
-    const p2Raw = Number((base >> 8n) % 256n);
-    // Try both tiebreakers on seeds that generate a tie
-    const s1 = p1Raw | (p2Raw << 8) | (0 << 16);
-    const s2 = p1Raw | (p2Raw << 8) | (1 << 16);
-    seeds.push(BigInt(s1));
-    if (s1 !== s2) seeds.push(BigInt(s2));
+  for (let i = 0; i < count; i++) {
+    seeds.push(BigInt(i * 257));
   }
-  // Deduplicate and sort
   return [...new Set(seeds)].sort((a, b) => (a < b ? -1 : 1));
 }
 
 /**
  * Maps on-chain winner (1|2) to the winning player address.
- * Uses a type guard to refine `unknown` → 1 | 2 and assert INV-Domain, so an
- * unexpected on-chain value fails loudly instead of silently mapping to P2.
  */
 function playerAddress(winner: unknown): `0x${string}` {
   if (winner !== 1 && winner !== 2) {
@@ -63,7 +50,7 @@ describe('GameResolver to GamePlugin parity', () => {
   // --- Coin Flip parity ---
 
   describe('CoinFlip parity (gameType 0)', () => {
-    it('even seed -> P1, odd seed -> P2 (boundary)', async () => {
+    it('winner agrees between chain and TS (boundary seeds)', async () => {
       const { resolver } = await deploy();
       const registry = createDefaultRegistry();
 
@@ -80,35 +67,42 @@ describe('GameResolver to GamePlugin parity', () => {
       }
     });
 
-    it('seed=0 (even) -> P1', async () => {
+    it('getAssignment agrees between chain and TS (boundary seeds)', async () => {
       const { resolver } = await deploy();
       const registry = createDefaultRegistry();
-      const seed = 0n;
 
-      const onChain = await resolver.read.resolve([GameType.COIN_FLIP, seed]);
-      const tsResult = registry.resolve(GameType.COIN_FLIP, seed, P1, P2);
+      for (const seed of BOUNDARY_SEEDS) {
+        const [chainP1, chainP2] = await resolver.read.getAssignment([GameType.COIN_FLIP, seed]);
+        const [tsP1, tsP2] = registry.getAssignment(GameType.COIN_FLIP, seed);
 
-      assert.equal(onChain, 1);
-      assert.equal(tsResult, P1);
+        assert.equal(chainP1, Number(tsP1), `seed=${seed}: chain P1 value must match TS`);
+        assert.equal(chainP2, Number(tsP2), `seed=${seed}: chain P2 value must match TS`);
+        assert.notEqual(chainP1, chainP2, `seed=${seed}: chain values must be distinct`);
+        assert.notEqual(Number(tsP1), Number(tsP2), `seed=${seed}: TS values must be distinct`);
+      }
     });
 
-    it('seed=maxUint256 (odd) -> P2', async () => {
+    it('coin flip consistency: winner is always the holder of the face', async () => {
       const { resolver } = await deploy();
-      const registry = createDefaultRegistry();
-      const seed = 2n ** 256n - 1n;
 
-      const onChain = await resolver.read.resolve([GameType.COIN_FLIP, seed]);
-      const tsResult = registry.resolve(GameType.COIN_FLIP, seed, P1, P2);
+      for (const seed of BOUNDARY_SEEDS) {
+        const winner = await resolver.read.resolve([GameType.COIN_FLIP, seed]);
+        const [p1Value, p2Value] = await resolver.read.getAssignment([GameType.COIN_FLIP, seed]);
+        const face = Number(seed % 2n);
 
-      assert.equal(onChain, 2);
-      assert.equal(tsResult, P2);
+        if (Number(p1Value) === face) {
+          assert.equal(winner, 1, `seed=${seed}: P1 holds face, P1 must win`);
+        } else {
+          assert.equal(winner, 2, `seed=${seed}: P2 holds face, P2 must win`);
+        }
+      }
     });
   });
 
   // --- Dice parity ---
 
   describe('Dice parity (gameType 1)', () => {
-    it('p1 wins, p2 wins, tie+P1, tie+P2 (boundary)', async () => {
+    it('winner agrees between chain and TS (boundary seeds)', async () => {
       const { resolver } = await deploy();
       const registry = createDefaultRegistry();
 
@@ -121,30 +115,25 @@ describe('GameResolver to GamePlugin parity', () => {
       }
     });
 
-    it('known wins and ties resolve correctly', async () => {
+    it('getAssignment agrees between chain and TS (boundary seeds)', async () => {
       const { resolver } = await deploy();
       const registry = createDefaultRegistry();
 
-      // p1 > p2: seed where p1Raw=5, p2Raw=1
-      const seedWinP1 = 5 | (1 << 8);
-      const onChainP1 = await resolver.read.resolve([GameType.DICE, BigInt(seedWinP1)]);
-      const tsP1 = registry.resolve(GameType.DICE, BigInt(seedWinP1), P1, P2);
-      assert.equal(onChainP1, 1);
-      assert.equal(tsP1, P1);
+      for (const seed of BOUNDARY_SEEDS) {
+        const [chainP1, chainP2] = await resolver.read.getAssignment([GameType.DICE, seed]);
+        const [tsP1, tsP2] = registry.getAssignment(GameType.DICE, seed);
 
-      // tie + tiebreaker=0: seed=0
-      const tieSeed = 0n;
-      const onChainTie = await resolver.read.resolve([GameType.DICE, tieSeed]);
-      const tsTie = registry.resolve(GameType.DICE, tieSeed, P1, P2);
-      assert.equal(onChainTie, 1);
-      assert.equal(tsTie, P1);
+        assert.equal(chainP1, Number(tsP1), `seed=${seed}: chain P1 value must match TS`);
+        assert.equal(chainP2, Number(tsP2), `seed=${seed}: chain P2 value must match TS`);
+        assert.notEqual(chainP1, chainP2, `seed=${seed}: chain values must be distinct`);
+      }
     });
   });
 
   // --- HigherLower parity ---
 
   describe('HigherLower parity (gameType 2)', () => {
-    it('p1 wins, p2 wins, tie+P1, tie+P2 (boundary)', async () => {
+    it('winner agrees between chain and TS (boundary seeds)', async () => {
       const { resolver } = await deploy();
       const registry = createDefaultRegistry();
 
@@ -157,30 +146,25 @@ describe('GameResolver to GamePlugin parity', () => {
       }
     });
 
-    it('known wins and ties resolve correctly', async () => {
+    it('getAssignment agrees between chain and TS (boundary seeds)', async () => {
       const { resolver } = await deploy();
       const registry = createDefaultRegistry();
 
-      // p1 > p2: p1Raw=99, p2Raw=0
-      const seedWinP1 = 99 | (0 << 8);
-      const onChainP1 = await resolver.read.resolve([GameType.HIGHER_LOWER, BigInt(seedWinP1)]);
-      const tsP1 = registry.resolve(GameType.HIGHER_LOWER, BigInt(seedWinP1), P1, P2);
-      assert.equal(onChainP1, 1);
-      assert.equal(tsP1, P1);
+      for (const seed of BOUNDARY_SEEDS) {
+        const [chainP1, chainP2] = await resolver.read.getAssignment([GameType.HIGHER_LOWER, seed]);
+        const [tsP1, tsP2] = registry.getAssignment(GameType.HIGHER_LOWER, seed);
 
-      // tie: seed=0 -> p1=p2=1, tiebreaker=0 -> P1
-      const tieSeed = 0n;
-      const onChainTie = await resolver.read.resolve([GameType.HIGHER_LOWER, tieSeed]);
-      const tsTie = registry.resolve(GameType.HIGHER_LOWER, tieSeed, P1, P2);
-      assert.equal(onChainTie, 1);
-      assert.equal(tsTie, P1);
+        assert.equal(chainP1, Number(tsP1), `seed=${seed}: chain P1 value must match TS`);
+        assert.equal(chainP2, Number(tsP2), `seed=${seed}: chain P2 value must match TS`);
+        assert.notEqual(chainP1, chainP2, `seed=${seed}: chain values must be distinct`);
+      }
     });
   });
 
   // --- Mass parity test ---
 
   describe('Parity across deterministic seeds', () => {
-    const seeds = generateDeterministicSeeds(40); // ~100+ seeds after tiebreaker expansion
+    const seeds = generateDeterministicSeeds(200);
 
     it('on-chain and TS agree on all gameTypes across all seeds', async () => {
       const { resolver } = await deploy();
@@ -192,12 +176,7 @@ describe('GameResolver to GamePlugin parity', () => {
       for (const seed of seeds) {
         for (const gameType of gameTypes) {
           const onChain = await resolver.read.resolve([gameType, seed]);
-          const tsResult = registry.resolve(
-            gameType,
-            seed,
-            P1,
-            P2,
-          );
+          const tsResult = registry.resolve(gameType, seed, P1, P2);
           const expected = playerAddress(onChain);
 
           assert.equal(
@@ -206,10 +185,26 @@ describe('GameResolver to GamePlugin parity', () => {
             `parity mismatch: gameType=${gameType} seed=${seed} onChain=${onChain} ts=${tsResult} expected=${expected}`,
           );
 
-          // Verify winner is always valid
           assert.ok(
             onChain === 1 || onChain === 2,
             `winner must be 1 or 2, got ${onChain} for gameType=${gameType} seed=${seed}`,
+          );
+
+          // getAssignment parity
+          const [chainP1, chainP2] = await resolver.read.getAssignment([gameType, seed]);
+          const [tsP1, tsP2] = registry.getAssignment(gameType, seed);
+
+          assert.equal(
+            chainP1, Number(tsP1),
+            `assignment P1 mismatch: gameType=${gameType} seed=${seed}`,
+          );
+          assert.equal(
+            chainP2, Number(tsP2),
+            `assignment P2 mismatch: gameType=${gameType} seed=${seed}`,
+          );
+          assert.notEqual(
+            chainP1, chainP2,
+            `chain must be distinct: gameType=${gameType} seed=${seed}`,
           );
 
           checked++;

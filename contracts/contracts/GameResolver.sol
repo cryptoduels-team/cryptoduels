@@ -6,19 +6,16 @@ import {IGameResolver} from "./interfaces/IGameResolver.sol";
 /**
  * @title GameResolver
  * @author CryptoDuels
- * @notice Stateless game resolution — maps a VRF seed to a winner for each game type.
+ * @notice Stateless game resolution - maps a VRF seed to a winner for each game type.
  * @dev All functions are pure. No storage, no gas for SSTORE.
  *      Deploy new GameResolver and call vault.setGameResolver() to add games.
  *
- *      Bit allocation per game (non-overlapping ranges from uint256 seed):
- *        - Player 1 value: bits 0-7   (seed % N)
- *        - Player 2 value: bits 8-15  ((seed >> 8) % N)
- *        - Tiebreaker:     bit 16     ((seed >> 16) % 2)
+ *      No ties. Players always get distinct values by construction.
  *
  *      Modulo bias analysis for uint256 seed:
- *        - seed % 2:   zero bias (2 divides 2^256 exactly)
- *        - seed % 6:   bias ~ 6/2^256 ~ 5.2e-77 (negligible)
- *        - seed % 100: bias ~ 100/2^256 ~ 8.6e-76 (negligible)
+ *        - seed % 2:    zero bias (2 divides 2^256 exactly)
+ *        - seed % 30:   bias ~ 30/2^256 ~ 1.6e-74 (negligible)
+ *        - seed % 9900: bias ~ 9900/2^256 ~ 4.1e-70 (negligible)
  */
 contract GameResolver is IGameResolver {
     /// @dev Thrown when an unsupported game type is passed.
@@ -37,41 +34,91 @@ contract GameResolver is IGameResolver {
         }
     }
 
-    // ─── Game Implementations ───────────────────────────────────────────
+    /**
+     * @notice Returns the value assigned to each player (never equal).
+     * @dev Mirrors the same helpers used by resolve() so they never disagree.
+     * @param gameType The game identifier (0=CoinFlip, 1=Dice, 2=HigherLower).
+     * @param seed     The VRF random seed.
+     * @return p1Value  Player 1's assigned value.
+     * @return p2Value  Player 2's assigned value (guaranteed != p1Value).
+     */
+    function getAssignment(uint8 gameType, uint256 seed)
+        external
+        pure
+        returns (uint8 p1Value, uint8 p2Value)
+    {
+        if (gameType == 0) {
+            return _coinFlipAssignment(seed);
+        } else if (gameType == 1) {
+            return _distinctPair(seed, 6);
+        } else if (gameType == 2) {
+            return _distinctPair(seed, 100);
+        } else {
+            revert InvalidGameType(gameType);
+        }
+    }
+
+    // ---- Game Implementations -------------------------------------------
 
     /**
-     * @notice Coin Flip: seed % 2 -> 0 = Player1, 1 = Player2.
-     * @dev Zero modulo bias. No tiebreaker needed.
+     * @notice Coin Flip winner: bit 8 decides who holds the face; the holder wins.
+     * @dev Zero modulo bias for both bits used.
      */
     function _resolveCoinFlip(uint256 seed) internal pure returns (uint8) {
-        return seed % 2 == 0 ? 1 : 2;
+        return (seed >> 8) % 2 == 0 ? 1 : 2;
     }
 
     /**
-     * @notice Dice: each player rolls 1-6. Higher roll wins. Tiebreaker on equal.
-     * @dev P1 = (seed % 6) + 1, P2 = ((seed >> 8) % 6) + 1.
-     *      Tie resolved by (seed >> 16) % 2.
+     * @notice Coin Flip assignment: returns the face and each player's assigned side.
+     */
+    function _coinFlipAssignment(uint256 seed)
+        internal
+        pure
+        returns (uint8 p1Side, uint8 p2Side)
+    {
+        uint8 face = uint8(seed % 2);      // 0 = HEADS, 1 = TAILS
+        uint8 holder = uint8((seed >> 8) % 2); // 0 = player 1 holds it, 1 = player 2
+        if (holder == 0) {
+            return (face, face == 0 ? 1 : 0);
+        }
+        return (face == 0 ? 1 : 0, face);
+    }
+
+    /**
+     * @notice Generate a disjoint pair (a, b) where a != b, uniformly from options.
+     * @dev Maps seed % (options * (options - 1)) into the permutation space of
+     *      ordered pairs with distinct elements.
+     */
+    function _distinctPair(uint256 seed, uint256 options)
+        internal
+        pure
+        returns (uint8 a, uint8 b)
+    {
+        uint256 pairs = options * (options - 1);
+        uint256 n = seed % pairs;
+        uint256 first = n / (options - 1);
+        uint256 second = n % (options - 1);
+        if (second >= first) {
+            second++;
+        }
+        return (uint8(first), uint8(second));
+    }
+
+    /**
+     * @notice Dice: two distinct dice rolls, higher wins.
+     * @dev Options=6. Total pair space: 6*5=30.
      */
     function _resolveDice(uint256 seed) internal pure returns (uint8) {
-        uint256 p1 = (seed % 6) + 1;
-        uint256 p2 = ((seed >> 8) % 6) + 1;
-        if (p1 > p2) return 1;
-        if (p2 > p1) return 2;
-        // Tie: use bit 16
-        return (seed >> 16) % 2 == 0 ? 1 : 2;
+        (uint8 p1, uint8 p2) = _distinctPair(seed, 6);
+        return p1 > p2 ? 1 : 2;
     }
 
     /**
-     * @notice Higher/Lower: each player draws 1-100. Higher value wins. Tiebreaker on equal.
-     * @dev P1 = (seed % 100) + 1, P2 = ((seed >> 8) % 100) + 1.
-     *      Tie resolved by (seed >> 16) % 2.
+     * @notice Higher/Lower: two distinct values from 0-99, higher wins.
+     * @dev Options=100. Total pair space: 100*99=9900.
      */
     function _resolveHigherLower(uint256 seed) internal pure returns (uint8) {
-        uint256 p1 = (seed % 100) + 1;
-        uint256 p2 = ((seed >> 8) % 100) + 1;
-        if (p1 > p2) return 1;
-        if (p2 > p1) return 2;
-        // Tie: use bit 16
-        return (seed >> 16) % 2 == 0 ? 1 : 2;
+        (uint8 p1, uint8 p2) = _distinctPair(seed, 100);
+        return p1 > p2 ? 1 : 2;
     }
 }

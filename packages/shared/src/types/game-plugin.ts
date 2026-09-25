@@ -3,13 +3,39 @@ import { GameType } from './duel.js';
 export interface GamePlugin {
   readonly gameType: GameType;
   resolve(seed: bigint, player1: `0x${string}`, player2: `0x${string}`): `0x${string}`;
+  getAssignment(seed: bigint): [bigint, bigint]; // [p1Value, p2Value]
+}
+
+/**
+ * Construct a disjoint pair (a, b) where a != b.
+ * Mirrors GameResolver._distinctPair so the TypeScript implementation
+ * is mathematically identical to the on-chain logic.
+ */
+function distinctPair(seed: bigint, options: bigint): [bigint, bigint] {
+  const pairs = options * (options - 1n);
+  const n = seed % pairs;
+  const first = n / (options - 1n);
+  let second = n % (options - 1n);
+  if (second >= first) {
+    second += 1n;
+  }
+  return [first, second];
 }
 
 export class CoinFlipPlugin implements GamePlugin {
   readonly gameType = GameType.COIN_FLIP;
 
   resolve(seed: bigint, p1: `0x${string}`, p2: `0x${string}`): `0x${string}` {
-    return seed % 2n === 0n ? p1 : p2;
+    return (seed >> 8n) % 2n === 0n ? p1 : p2;
+  }
+
+  getAssignment(seed: bigint): [bigint, bigint] {
+    const face = seed % 2n;
+    const holder = (seed >> 8n) % 2n;
+    if (holder === 0n) {
+      return [face, face === 0n ? 1n : 0n];
+    }
+    return [face === 0n ? 1n : 0n, face];
   }
 }
 
@@ -17,10 +43,12 @@ export class DicePlugin implements GamePlugin {
   readonly gameType = GameType.DICE;
 
   resolve(seed: bigint, p1: `0x${string}`, p2: `0x${string}`): `0x${string}` {
-    const d1 = (seed % 6n) + 1n;
-    const d2 = ((seed >> 8n) % 6n) + 1n;
-    if (d1 !== d2) return d1 > d2 ? p1 : p2;
-    return (seed >> 16n) % 2n === 0n ? p1 : p2;
+    const [p1Val, p2Val] = distinctPair(seed, 6n);
+    return p1Val > p2Val ? p1 : p2;
+  }
+
+  getAssignment(seed: bigint): [bigint, bigint] {
+    return distinctPair(seed, 6n);
   }
 }
 
@@ -28,10 +56,12 @@ export class HigherLowerPlugin implements GamePlugin {
   readonly gameType = GameType.HIGHER_LOWER;
 
   resolve(seed: bigint, p1: `0x${string}`, p2: `0x${string}`): `0x${string}` {
-    const v1 = (seed % 100n) + 1n;
-    const v2 = ((seed >> 8n) % 100n) + 1n;
-    if (v1 !== v2) return v1 > v2 ? p1 : p2;
-    return (seed >> 16n) % 2n === 0n ? p1 : p2;
+    const [p1Val, p2Val] = distinctPair(seed, 100n);
+    return p1Val > p2Val ? p1 : p2;
+  }
+
+  getAssignment(seed: bigint): [bigint, bigint] {
+    return distinctPair(seed, 100n);
   }
 }
 
@@ -49,6 +79,12 @@ export class GamePluginRegistry {
     const plugin = this.plugins.get(gameType);
     if (!plugin) throw new Error(`No plugin registered for game type: ${gameType}`);
     return plugin.resolve(seed, p1, p2);
+  }
+
+  getAssignment(gameType: GameType, seed: bigint): [bigint, bigint] {
+    const plugin = this.plugins.get(gameType);
+    if (!plugin) throw new Error(`No plugin registered for game type: ${gameType}`);
+    return plugin.getAssignment(seed);
   }
 
   has(gameType: GameType): boolean {

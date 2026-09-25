@@ -1,16 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { network } from 'hardhat';
-import { deriveTestSeed, GameType } from './helpers/constants.js';
+import { GameType } from './helpers/constants.js';
 
 /**
- * Example-based tests for `GameResolver.sol`. Cobertura adversarial concreta
- * (seeds específicos, edge cases, tiebreaker forzado).
+ * Example-based tests for `GameResolver.sol`. All games use disjoint pairs
+ * by construction -- no ties exist.
  *
- * Property tests con `fast-check` viven en
- * `contracts/test/invariants/resolver.property.test.ts` y cubren las 4
- * invariantes ejecutables nombradas: INV-Domain, INV-Symmetry, INV-Tiebreaker,
- * INV-DomainGuard. Ver `docs/constitutions/RESOLVER-CONSTITUTION.md` §1, §11.A.
+ * Property tests live in `contracts/test/invariants/resolver.property.test.ts`.
+ * `contracts/test/game-parity.test.ts` keeps the contract and shared package
+ * in lockstep.
  */
 
 describe('GameResolver (example-based)', () => {
@@ -20,178 +19,184 @@ describe('GameResolver (example-based)', () => {
     return { resolver };
   }
 
-  // ─── CoinFlip ───────────────────────────────────────────────────────
+  // --- CoinFlip ------------------------------------------------------
 
   describe('CoinFlip (gameType 0)', () => {
-    it('even seed (0) -> player 1 wins', async () => {
+    it('seed=0 -> player 1 wins (bit 8 = 0)', async () => {
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([GameType.CoinFlip, 0n]);
       assert.equal(winner, 1);
     });
 
-    it('even seed (42) -> player 1 wins', async () => {
+    it('seed=42 -> player 1 wins (bit 8 = 0)', async () => {
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([GameType.CoinFlip, 42n]);
       assert.equal(winner, 1);
     });
 
-    it('odd seed (1) -> player 2 wins', async () => {
+    it('seed=1 -> player 1 wins (bit 8 = 0, changed from old tie-break)', async () => {
+      // Old code used seed % 2 (gave 2). New code uses (seed >> 8) % 2 = 0 -> 1
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([GameType.CoinFlip, 1n]);
-      assert.equal(winner, 2);
+      assert.equal(winner, 1);
     });
 
-    it('odd seed (7) -> player 2 wins', async () => {
+    it('seed=7 -> player 1 wins (bit 8 = 0, changed from old tie-break)', async () => {
+      // Old code used seed % 2 (gave 2). New code uses (seed >> 8) % 2 = 0 -> 1
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([GameType.CoinFlip, 7n]);
+      assert.equal(winner, 1);
+    });
+
+    it('seed=256 -> player 2 wins (bit 8 = 1)', async () => {
+      // (256 >> 8) = 1, 1 % 2 = 1 -> 2
+      const { resolver } = await deploy();
+      const winner = await resolver.read.resolve([GameType.CoinFlip, 256n]);
       assert.equal(winner, 2);
     });
 
-    it('large even seed -> player 1 wins', async () => {
+    it('seed=512 -> player 1 wins (bit 8 = 0)', async () => {
+      // (512 >> 8) = 2, 2 % 2 = 0 -> 1
       const { resolver } = await deploy();
-      const seed = 2n ** 255n; // even
+      const winner = await resolver.read.resolve([GameType.CoinFlip, 512n]);
+      assert.equal(winner, 1);
+    });
+
+    it('large seed (2^255) -> player 1 wins', async () => {
+      // (2^255 >> 8) % 2 = 2^247 % 2 = 0 -> 1
+      const { resolver } = await deploy();
+      const seed = 2n ** 255n;
       const winner = await resolver.read.resolve([GameType.CoinFlip, seed]);
       assert.equal(winner, 1);
     });
 
-    it('max uint256 (odd) -> player 2 wins', async () => {
+    it('max uint256 -> player 2 wins', async () => {
+      // (2^256 - 1 >> 8) = 2^248 - 1 (odd) % 2 = 1 -> 2
       const { resolver } = await deploy();
-      const maxUint = 2n ** 256n - 1n; // odd
-      const winner = await resolver.read.resolve([GameType.CoinFlip, maxUint]);
+      const seed = 2n ** 256n - 1n;
+      const winner = await resolver.read.resolve([GameType.CoinFlip, seed]);
       assert.equal(winner, 2);
+    });
+
+    it('getAssignment: winner is always the holder of the face', async () => {
+      const { resolver } = await deploy();
+      for (let s = 0n; s <= 20n; s++) {
+        const [p1Value, p2Value] = await resolver.read.getAssignment([GameType.CoinFlip, s]);
+        const winner = await resolver.read.resolve([GameType.CoinFlip, s]);
+        const face = s % 2n;
+        const holder = (s >> 8n) % 2n;
+        if (holder === 0n) {
+          assert.equal(winner, 1, `seed=${s}: holder is P1, winner must be 1`);
+          assert.equal(Number(p1Value), Number(face), `seed=${s}: P1 value must equal face ${face}`);
+        } else {
+          assert.equal(winner, 2, `seed=${s}: holder is P2, winner must be 2`);
+          assert.equal(Number(p2Value), Number(face), `seed=${s}: P2 value must equal face ${face}`);
+        }
+        assert.notEqual(Number(p1Value), Number(p2Value), `seed=${s}: values must be distinct`);
+      }
+    });
+
+    it('mass disjointness: p1Value != p2Value for 200 consecutive seeds', async () => {
+      const { resolver } = await deploy();
+      for (let s = 0n; s < 200n; s++) {
+        const [p1V, p2V] = await resolver.read.getAssignment([GameType.CoinFlip, s]);
+        assert.notEqual(Number(p1V), Number(p2V), `seed=${s}: must be distinct`);
+        const winner = await resolver.read.resolve([GameType.CoinFlip, s]);
+        assert.ok(winner === 1 || winner === 2, `seed=${s}: winner must be 1 or 2`);
+      }
     });
   });
 
-  // ─── Dice ───────────────────────────────────────────────────────────
+  // --- Dice ---------------------------------------------------------   
 
   describe('Dice (gameType 1)', () => {
-    it('p1 roll > p2 roll -> player 1 wins', async () => {
+    it('seed=0 -> distinct pair (0,1) -> player 2 wins', async () => {
+      // _distinctPair(0, 6): pairs=30, n=0, first=0, second=1 -> (0, 1)
       const { resolver } = await deploy();
-      // p1Raw=5 -> (5%6)+1=6, p2Raw=1 -> (1%6)+1=2
-      const seed = deriveTestSeed(5, 1);
-      const winner = await resolver.read.resolve([GameType.Dice, seed]);
-      assert.equal(winner, 1);
-    });
-
-    it('p2 roll > p1 roll -> player 2 wins', async () => {
-      const { resolver } = await deploy();
-      // p1Raw=0 -> (0%6)+1=1, p2Raw=5 -> (5%6)+1=6
-      const seed = deriveTestSeed(0, 5);
-      const winner = await resolver.read.resolve([GameType.Dice, seed]);
-      assert.equal(winner, 2);
-    });
-
-    it('tie with tiebreaker=0 -> player 1 wins', async () => {
-      const { resolver } = await deploy();
-      // p1Raw=3 -> (3%6)+1=4, p2Raw=3 -> (3%6)+1=4, tiebreaker (0>>16)%2=0
-      const seed = deriveTestSeed(3, 3, 0);
-      const winner = await resolver.read.resolve([GameType.Dice, seed]);
-      assert.equal(winner, 1);
-    });
-
-    it('tie with tiebreaker=1 -> player 2 wins', async () => {
-      const { resolver } = await deploy();
-      // p1Raw=3, p2Raw=3, tiebreaker bit = 1
-      const seed = deriveTestSeed(3, 3, 1);
-      const winner = await resolver.read.resolve([GameType.Dice, seed]);
-      assert.equal(winner, 2);
-    });
-
-    it('all equal rolls at max modulus -> tiebreaker decides', async () => {
-      const { resolver } = await deploy();
-      // Need p1 == p2 for dice: (seed%6) == ((seed>>8)%6)
-      // seed = 0 gives both == 0 → rolls (1,1), tiebreaker (0>>16)%2=0 → P1
-      // Already tested via seed=0 above. Use a different tie seed:
-      // If p2Raw=0, seed = p1Raw | (0 << 8) = p1Raw
-      // p1 = (p1Raw % 6)+1, p2 = (0 % 6)+1 = 1. For tie: p1Raw % 6 = 0 → p1Raw=0,6,12...
-      // Use seed = 6 | (0 << 8) | (0 << 16) = 6 → p1=(6%6)+1=1, p2=((6>>8)%6)+1=(0%6)+1=1 → tie
-      const seed = 6n; // tiebreaker: (6>>16)%2 = 0 → P1
-      const winner = await resolver.read.resolve([GameType.Dice, seed]);
-      assert.equal(winner, 1);
-    });
-
-    it('seed=0 resolves correctly', async () => {
-      const { resolver } = await deploy();
-      // p1=(0%6)+1=1, p2=((0>>8)%6)+1=1, tie, (0>>16)%2=0 -> P1
       const winner = await resolver.read.resolve([GameType.Dice, 0n]);
+      assert.equal(winner, 2);
+      const [p1V, p2V] = await resolver.read.getAssignment([GameType.Dice, 0n]);
+      assert.equal(Number(p1V), 0);
+      assert.equal(Number(p2V), 1);
+    });
+
+    it('seed=5 -> distinct pair (1,0) -> player 1 wins', async () => {
+      // _distinctPair(5, 6): pairs=30, n=5, first=1, second=0 -> (1, 0)
+      const { resolver } = await deploy();
+      const winner = await resolver.read.resolve([GameType.Dice, 5n]);
       assert.equal(winner, 1);
+      const [p1V, p2V] = await resolver.read.getAssignment([GameType.Dice, 5n]);
+      assert.equal(Number(p1V), 1);
+      assert.equal(Number(p2V), 0);
+    });
+
+    it('seed=29 -> last before wrap (5,4) -> player 1 wins', async () => {
+      // _distinctPair(29, 6): n=29, first=5, second=4 -> (5, 4)
+      const { resolver } = await deploy();
+      const winner = await resolver.read.resolve([GameType.Dice, 29n]);
+      assert.equal(winner, 1);
+      const [p1V, p2V] = await resolver.read.getAssignment([GameType.Dice, 29n]);
+      assert.equal(Number(p1V), 5);
+      assert.equal(Number(p2V), 4);
+    });
+
+    it('seed=30 -> wraps to (0,1) -> player 2 wins', async () => {
+      // _distinctPair(30, 6): n=0, first=0, second=1 -> (0, 1)
+      const { resolver } = await deploy();
+      const winner = await resolver.read.resolve([GameType.Dice, 30n]);
+      assert.equal(winner, 2);
+    });
+
+    it('mass disjointness: p1Value != p2Value for 300 consecutive seeds', async () => {
+      const { resolver } = await deploy();
+      for (let s = 0n; s < 300n; s++) {
+        const [p1V, p2V] = await resolver.read.getAssignment([GameType.Dice, s]);
+        assert.notEqual(Number(p1V), Number(p2V), `seed=${s}: distinct pair failed`);
+        const winner = await resolver.read.resolve([GameType.Dice, s]);
+        assert.ok(winner === 1 || winner === 2, `seed=${s}: winner must be 1 or 2`);
+        const expected = Number(p1V) > Number(p2V) ? 1 : 2;
+        assert.equal(winner, expected, `seed=${s}: winner must match pair`);
+      }
     });
   });
 
-  // ─── HigherLower ────────────────────────────────────────────────────
+  // --- HigherLower ---------------------------------------------------
 
   describe('HigherLower (gameType 2)', () => {
-    it('p1 value > p2 value -> player 1 wins', async () => {
+    it('seed=0 -> distinct pair (0,1) -> player 2 wins', async () => {
+      // _distinctPair(0, 100): pairs=9900, n=0, first=0, second=1 -> (0, 1)
       const { resolver } = await deploy();
-      // p1Raw=99 -> (99%100)+1=100, p2Raw=0 -> (0%100)+1=1
-      const seed = deriveTestSeed(99, 0);
-      const winner = await resolver.read.resolve([GameType.HigherLower, seed]);
-      assert.equal(winner, 1);
-    });
-
-    it('p2 value > p1 value -> player 2 wins', async () => {
-      const { resolver } = await deploy();
-      // p1Raw=0 -> 1, p2Raw=99 -> 100
-      const seed = deriveTestSeed(0, 99);
-      const winner = await resolver.read.resolve([GameType.HigherLower, seed]);
-      assert.equal(winner, 2);
-    });
-
-    it('tie with tiebreaker=0 -> player 1 wins', async () => {
-      const { resolver } = await deploy();
-      // Need (seed%100) == ((seed>>8)%100). Use seed=0 as simplest tie case:
-      // p1=(0%100)+1=1, p2=((0>>8)%100)+1=1, (0>>16)%2=0 → P1
-      // Already tested. Use seed = 100 | (0 << 8) | (0 << 16) = 100
-      // p1=(100%100)+1=1, p2=((100>>8)%100)+1=1 → tie, (100>>16)%2=0 → P1
-      const winner = await resolver.read.resolve([GameType.HigherLower, 100n]);
-      assert.equal(winner, 1);
-    });
-
-    it('tie with tiebreaker -> player 2 wins', async () => {
-      const { resolver } = await deploy();
-      // Need tie + tiebreaker bit 16 = 1.
-      // seed = 100 | (0 << 8) | (1 << 16) = 100 + 65536 = 65636
-      // p1=(65636%100)+1 = 36+1=37, p2=((65636>>8)%100)+1=(256%100)+1=56+1=57
-      // Not a tie! The full seed changes p1 value.
-      // Better: seed = 0 | (0 << 8) | (1 << 16) = 65536
-      // p1=(65536%100)+1=36+1=37, p2=((65536>>8)%100)+1=(256%100)+1=57 → not tie
-      // We need to find a seed where the math works out to a tie with bit 16 set.
-      // Brute force: seed where (seed%100)==((seed>>8)%100) and (seed>>16)%2==1
-      // seed = 0x010000 = 65536: p1=37, p2=57 → no
-      // Let's just test a known seed. For HigherLower tie with P2 winning:
-      // We need seed where (seed>>16)%2 = 1 and p1==p2
-      // seed = 0x01_00_00 doesn't work. Try algebraically:
-      // seed%100 must equal (seed>>8)%100. If seed < 256 (single byte):
-      // seed%100 == (0%100) = 0, so seed%100=0, seed in {0,100,200}
-      // seed=200: p1=(200%100)+1=1, p2=((200>>8)%100)+1=(0%100)+1=1 → TIE
-      // (200>>16)%2=0 → P1. Need bit 16 set: 200 + 65536 = 65736
-      // p1=(65736%100)+1=36+1=37, p2=((65736>>8)%100)+1=(256%100)+1=57 → no tie
-      // Bit 16 corrupts lower bits. Use 3-byte approach:
-      // We need the low 8 bits to give same % 100 as bits 8-15.
-      // Let low = X, bits8_15 = Y, bit16 = 1.
-      // seed = X + Y*256 + 65536. seed%100 = (X + Y*256 + 65536)%100
-      // (seed>>8) = Y + 256. (seed>>8)%100 = (Y+256)%100
-      // We need (X + 256*Y + 65536)%100 == (Y+256)%100
-      // 65536 mod 100 = 36. 256*Y mod 100 = (56*Y) mod 100.
-      // So: (X + 56Y + 36) mod 100 = (Y + 56) mod 100
-      // X + 55Y + 36 ≡ 56 (mod 100)
-      // X + 55Y ≡ 20 (mod 100)
-      // With Y=0: X ≡ 20, so X=20. seed = 20 + 0 + 65536 = 65556
-      // Verify: p1=(65556%100)+1=56+1=57, p2=((65556>>8)%100)+1=(256%100)+1=57 → TIE!
-      // (65556>>16)%2=1 → P2 wins!
-      const winner = await resolver.read.resolve([GameType.HigherLower, 65556n]);
-      assert.equal(winner, 2);
-    });
-
-    it('seed=0 resolves correctly', async () => {
-      const { resolver } = await deploy();
-      // p1=(0%100)+1=1, p2=((0>>8)%100)+1=1, tie, (0>>16)%2=0 -> P1
       const winner = await resolver.read.resolve([GameType.HigherLower, 0n]);
+      assert.equal(winner, 2);
+      const [p1V, p2V] = await resolver.read.getAssignment([GameType.HigherLower, 0n]);
+      assert.equal(Number(p1V), 0);
+      assert.equal(Number(p2V), 1);
+    });
+
+    it('seed=99 -> distinct pair (1,0) -> player 1 wins', async () => {
+      // _distinctPair(99, 100): pairs=9900, n=99, first=99/99=1, second=99%99=0, 0<1 -> no inc. (1, 0)
+      const { resolver } = await deploy();
+      const winner = await resolver.read.resolve([GameType.HigherLower, 99n]);
       assert.equal(winner, 1);
+      const [p1V, p2V] = await resolver.read.getAssignment([GameType.HigherLower, 99n]);
+      assert.equal(Number(p1V), 1);
+      assert.equal(Number(p2V), 0);
+    });
+
+    it('mass disjointness: p1Value != p2Value for 1000 consecutive seeds', async () => {
+      const { resolver } = await deploy();
+      for (let s = 0n; s < 1000n; s++) {
+        const [p1V, p2V] = await resolver.read.getAssignment([GameType.HigherLower, s]);
+        assert.notEqual(Number(p1V), Number(p2V), `seed=${s}: distinct pair failed`);
+        const winner = await resolver.read.resolve([GameType.HigherLower, s]);
+        assert.ok(winner === 1 || winner === 2, `seed=${s}: winner must be 1 or 2`);
+        const expected = Number(p1V) > Number(p2V) ? 1 : 2;
+        assert.equal(winner, expected, `seed=${s}: winner must match pair`);
+      }
     });
   });
 
-  // ─── Invalid Game Type ──────────────────────────────────────────────
+  // --- Invalid Game Type ---------------------------------------------
 
   describe('Invalid game type', () => {
     it('reverts with InvalidGameType for type 3', async () => {
@@ -216,9 +221,4 @@ describe('GameResolver (example-based)', () => {
       });
     });
   });
-
-  // INV-Domain ("winner ∈ {1, 2} ∀ input") está cubierto por el property test
-  // determinista y reproducible en `test/invariants/resolver.property.test.ts`
-  // (numRuns=1000, deploy-once). El bloque fuzz previo con `Math.random` +
-  // 60 deploys se eliminó: no era reproducible y duplicaba cobertura.
 });
