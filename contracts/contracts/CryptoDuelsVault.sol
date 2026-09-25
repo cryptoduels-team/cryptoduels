@@ -47,7 +47,6 @@ contract CryptoDuelsVault is
     event FeesAccumulated(address indexed receiver, uint256 amount);
     event FeesClaimed(address indexed receiver, uint256 amount);
     event SkillDuelResolved(uint256 indexed duelId, address indexed winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee);
-    event SkillDuelDraw(uint256 indexed duelId, bytes32 replayHash, uint8 gameType);
     event RonReceived(address indexed from, uint256 amount);
     event LateVrfCallback(uint256 indexed duelId, bytes32 indexed reqHash, CryptoDuelsVaultAdmin.DuelStatus status);
     event ExternalSeedFulfilled(uint256 indexed duelId, uint256 seed, address indexed operator);
@@ -202,15 +201,10 @@ contract CryptoDuelsVault is
         totalEscrow += amount * 2;
         uint256 duelId = ++duelCounter;
         lastActiveDuelId[p1] = duelId; lastActiveDuelId[p2] = duelId;
-        bytes32 reqHash;
-        if (isSkillGameType[gameType]) {
-            reqHash = bytes32(0);
-        } else {
-            uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset; // L2 priority-floor compliance — see vrfGasPriceOffset NatSpec.
-            reqHash = _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
-            vrfRequestToDuelId[reqHash] = duelId;
-        }
-        duels[duelId] = Duel({player1: p1, player2: p2, amount: amount, gameType: gameType, tier: tierId, status: DuelStatus.ACTIVE, createdBlock: block.number, vrfRequestHash: reqHash});
+        uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset; // L2 priority-floor compliance — see vrfGasPriceOffset NatSpec.
+        bytes32 reqHash = _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
+        vrfRequestToDuelId[reqHash] = duelId;
+        duels[duelId] = Duel({player1: p1, player2: p2, amount: amount, gameType: gameType, tier: tierId, status: DuelStatus.ACTIVE, createdBlock: block.number, vrfRequestHash: reqHash, drawSeed: 0, drawSeedStored: false});
         activeDuelCount++;
         emit DuelCreated(duelId, p1, p2, gameType, tierId, amount);
     }
@@ -225,6 +219,13 @@ contract CryptoDuelsVault is
                 delete vrfRequestToDuelId[reqHash];
                 emit LateVrfCallback(duelId, reqHash, duel.status);
             }
+            return;
+        }
+        if (isSkillGameType[duel.gameType]) {
+            duel.drawSeed = randomSeed;
+            duel.drawSeedStored = true;
+            emit DuelSeedStored(duelId, randomSeed);
+            delete vrfRequestToDuelId[reqHash];
             return;
         }
         _resolveDuelWithSeed(duelId, randomSeed);
@@ -252,7 +253,10 @@ contract CryptoDuelsVault is
     }
 
     // ─── Skill Game Resolution ──────────────────────────────────────────
-    /// @notice Resolve a skill-based duel with a winner determined off-chain. @security operator-only, status==ACTIVE guard, replayHash audit, tier-based fee.
+    /**
+     * @notice Resolve a skill-based duel with a winner determined off-chain.
+     *         operator-only, status==ACTIVE guard, replayHash audit, tier-based fee.
+     */
     function resolveSkillDuel(
         uint256 duelId, uint8 winner, bytes32 replayHash
     ) external onlyRole(OPERATOR_ROLE) nonReentrant {
@@ -279,35 +283,60 @@ contract CryptoDuelsVault is
         activeDuelCount--;
     }
 
-    /// @notice Resolve a skill-based duel as a draw. Returns full escrow, no fee. @security operator-only, replayHash required for audit.
-    function resolveSkillDuelDraw(uint256 duelId, bytes32 replayHash) external onlyRole(OPERATOR_ROLE) nonReentrant {
+    /**
+     * @notice Resolve a drawn skill duel. The winner is not predictable in
+     *         advance: the VRF seed is already on-chain, but the game record
+     *         only exists once the game has ended, so the decision cannot be
+     *         known before then.
+     */
+    function resolveSkillDraw(uint256 duelId, bytes32 replayHash) external onlyRole(OPERATOR_ROLE) nonReentrant {
         Duel storage duel = duels[duelId];
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotActive(duelId, duel.status);
         if (!isSkillGameType[duel.gameType]) revert NotSkillGame(duelId);
         if (replayHash == bytes32(0)) revert InvalidReplayHash();
+        if (!duel.drawSeedStored) revert DrawSeedNotAvailable(duelId);
 
+        uint256 seed = duel.drawSeed;
+        uint8 winner = uint8((uint256(keccak256(abi.encodePacked(seed, replayHash))) % 2) + 1);
+
+        duel.drawSeed = 0;
+        duel.drawSeedStored = false;
         duel.status = DuelStatus.RESOLVED;
-        balances[duel.player1] += duel.amount;
-        balances[duel.player2] += duel.amount;
-        totalEscrow -= duel.amount * 2;
+        duel.vrfRequestHash = bytes32(0); // same defensive clear as resolveSkillDuel
+
+        address winnerAddr = winner == 1 ? duel.player1 : duel.player2;
+        TierConfig memory tier = tiers[duel.tier];
+        uint256 pot = duel.amount * 2;
+        uint256 fee = (pot * tier.feeBps) / 10_000;
+        uint256 prize = pot - fee;
+
+        balances[winnerAddr] += prize;
+        totalEscrow -= pot;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
-        duel.vrfRequestHash = bytes32(0); // defensive: same as resolveSkillDuel
-        emit SkillDuelDraw(duelId, replayHash, duel.gameType);
+        emit SkillDuelDrawDecided(duelId, winner, replayHash, seed);
+        if (fee > 0) _distributeFee(fee);
         activeDuelCount--;
     }
 
     // ─── External Seed Fallback ──────────────────────────────────────────
     /// @notice Fallback VRF resolution with an externally-provided seed (e.g. mainnet coordinator).
     /// @dev Cleans vrfRequestToDuelId before resolution so a late VRF callback is a no-op
-    ///      (LateVrfCallback event, no double-resolve). Guard covers skill games (reqHash == 0).
+    ///      (LateVrfCallback event, no double-resolve). Guard covers skill games.
     function fulfillExternalSeed(uint256 duelId, uint256 seed) external onlyRole(OPERATOR_ROLE) nonReentrant {
         Duel storage duel = duels[duelId];
         if (duel.status == DuelStatus.ACTIVE) {
             bytes32 reqHash = duel.vrfRequestHash;
             if (reqHash != bytes32(0)) delete vrfRequestToDuelId[reqHash];
-            _resolveDuelWithSeed(duelId, seed);
-            emit ExternalSeedFulfilled(duelId, seed, msg.sender);
+            if (isSkillGameType[duel.gameType]) {
+                duel.drawSeed = seed;
+                duel.drawSeedStored = true;
+                emit DuelSeedStored(duelId, seed);
+                emit ExternalSeedFulfilled(duelId, seed, msg.sender);
+            } else {
+                _resolveDuelWithSeed(duelId, seed);
+                emit ExternalSeedFulfilled(duelId, seed, msg.sender);
+            }
         } else if (duel.status == DuelStatus.NONE) {
             revert ExternalSeedNotPending(duelId);
         } else {

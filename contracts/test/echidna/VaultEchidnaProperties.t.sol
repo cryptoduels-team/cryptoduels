@@ -190,7 +190,7 @@ contract VaultEchidnaProperties {
         uint256 counter = vault.duelCounter();
         uint256 foundId = 0;
         for (uint256 i = 1; i <= counter && foundId == 0; i++) {
-            (, , , , , , , bytes32 reqHash) = vault.duels(i);
+            (, , , , , , , bytes32 reqHash, , ) = vault.duels(i);
             if (reqHash != bytes32(0)) {
                 foundId = i;
             }
