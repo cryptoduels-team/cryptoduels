@@ -86,12 +86,26 @@ jobs:
         run: |
           # $IsWindows is not available in Windows PowerShell 5.1 (Core-only);
           # $env:RUNNER_OS is set by the runner on every platform.
+          #
+          # Do NOT hand a backslash path to WSL. Measured 2026-09-25:
+          # `wsl -d Ubuntu -- wslpath -a "C:\..."` loses every backslash on the
+          # way in (the shell layer eats them as escapes), so wslpath printed
+          # 'C:actions-runner_workcryptoduelscryptoduels' and returned an empty
+          # string; the step then ran "bash /scripts/..." and died with
+          # 'No such file or directory'. Convert to /mnt/<drive>/...
+          # with forward slashes here, in PowerShell, and WSL only ever sees POSIX.
+          function ConvertTo-WslPath([string]$windowsPath) {
+            $drive = $windowsPath.Substring(0, 1).ToLowerInvariant()
+            $rest = $windowsPath.Substring(2).Replace('\', '/')
+            return "/mnt/$drive$rest"
+          }
+
           if ($env:RUNNER_OS -eq 'Windows') {
-            $repo = wsl -d Ubuntu -- wslpath -a "$env:GITHUB_WORKSPACE"
-            $summary = wsl -d Ubuntu -- wslpath -a "$env:GITHUB_STEP_SUMMARY"
-            Write-Host "Resolved repo root: $repo"
-            Write-Host "Step summary: $summary"
-            wsl -d Ubuntu -- bash -lc "bash $repo/scripts/security-slither-wsl.sh '$repo' '$summary'"
+            $repo = ConvertTo-WslPath $env:GITHUB_WORKSPACE
+            $summary = ConvertTo-WslPath $env:GITHUB_STEP_SUMMARY
+            Write-Host "Repo root (WSL): $repo"
+            Write-Host "Step summary (WSL): $summary"
+            wsl -d Ubuntu -- bash -lc "bash '$repo/scripts/security-slither-wsl.sh' '$repo' '$summary'"
           } else {
             # Linux runner - call the script directly (no WSL needed).
             bash scripts/security-slither-wsl.sh "$GITHUB_WORKSPACE" "$GITHUB_STEP_SUMMARY"
