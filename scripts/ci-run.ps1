@@ -380,6 +380,7 @@ function Cmd-Watch {
 
 function Cmd-Run {
     param([string[]]$ScriptArgs)
+    $exitCode = 1
     try {
         Log "=== run ==="
         Cmd-Start
@@ -389,6 +390,8 @@ function Cmd-Run {
             $exitCode = $LASTEXITCODE
             Log "User command exited with code $exitCode"
             Cmd-Watch
+        } catch {
+            Log "ERROR: user command terminated with error: $($_.Exception.Message)"
         } finally {
             Cmd-Stop
         }
