@@ -116,9 +116,8 @@ contract CryptoDuelsVault is
 
     /// @notice One-shot V6 init: seeds `upgradeDelay=0` on legacy proxies. Timelock active-dual guard.
     function reinitializeV6() public reinitializer(6) onlyRole(DEFAULT_ADMIN_ROLE) {
-        // upgradeDelay defaults to 0 (testnet). Reinitializer is the mechanism to
-        // set it to a production value (e.g., 86400) on mainnet via setUpgradeDelay.
-        // This reinitializer is preserved for legacy proxy upgrades.
+        // Empty — version 6 marker. Consumes reinitializer(6) so an earlier
+        // reinitializer cannot be replayed on a future upgrade.
     }
 
     // ─── Player Functions ───────────────────────────────────────────────
@@ -130,8 +129,7 @@ contract CryptoDuelsVault is
         uint256 actualReceived = usdc.balanceOf(address(this)) - balanceBefore;
         balances[msg.sender] += actualReceived;
         // Revoke approval — forces explicit per-deposit approval (ERC-2).
-        // @security exact approval per-deposit prevents drainer attacks. forceApprove
-        // via SafeERC20 reverts on non-standard token failures instead of ignoring them.
+        // @security exact approval per-deposit prevents drainer attacks.
         usdc.forceApprove(msg.sender, 0);
         emit Deposited(msg.sender, actualReceived);
     }
@@ -205,7 +203,7 @@ contract CryptoDuelsVault is
         if (isSkillGameType[gameType]) {
             reqHash = bytes32(0); // skill duels request lazily, only if their rules reach a draw path
         } else {
-            uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset; // L2 priority-floor compliance — see vrfGasPriceOffset NatSpec.
+            uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset;
             reqHash = _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
             vrfRequestToDuelId[reqHash] = duelId;
         }
@@ -227,6 +225,12 @@ contract CryptoDuelsVault is
             return;
         }
         if (isSkillGameType[duel.gameType]) {
+            if (duel.drawSeedStored) {
+                // Late/duplicate VRF callback - first stored seed wins;
+                // the replayed request proves nothing new.
+                delete vrfRequestToDuelId[reqHash];
+                return;
+            }
             duel.drawSeed = randomSeed;
             duel.drawSeedStored = true;
             emit DuelSeedStored(duelId, randomSeed);
@@ -340,7 +344,14 @@ contract CryptoDuelsVault is
         if (duel.vrfRequestHash != bytes32(0)) revert DrawSeedAlreadyRequested(duelId);
 
         uint256 gasPriceToFulfill = block.basefee + vrfGasPriceOffset;
-        bytes32 reqHash = _requestRandomness(msg.value, VRF_CALLBACK_GAS_LIMIT, gasPriceToFulfill, address(this), msg.sender);
+        // Invariant: unused RON refunds to msg.sender (the payer), never the vault.
+        bytes32 reqHash = _requestRandomness(
+            msg.value,
+            VRF_CALLBACK_GAS_LIMIT,
+            gasPriceToFulfill,
+            address(this),
+            msg.sender
+        );
         duel.vrfRequestHash = reqHash;
         vrfRequestToDuelId[reqHash] = duelId;
         emit DuelSeedRequested(duelId, reqHash);
@@ -356,6 +367,8 @@ contract CryptoDuelsVault is
             bytes32 reqHash = duel.vrfRequestHash;
             if (reqHash != bytes32(0)) delete vrfRequestToDuelId[reqHash];
             if (isSkillGameType[duel.gameType]) {
+                if (duel.drawSeedStored) revert DrawSeedAlreadyStored(duelId);
+                if (duel.vrfRequestHash != bytes32(0)) revert DrawSeedAlreadyRequested(duelId);
                 duel.drawSeed = seed;
                 duel.drawSeedStored = true;
                 emit DuelSeedStored(duelId, seed);

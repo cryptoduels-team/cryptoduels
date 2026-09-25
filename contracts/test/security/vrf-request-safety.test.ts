@@ -1,8 +1,30 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { decodeEventLog, parseGwei, parseUnits, zeroHash } from 'viem';
+import { decodeEventLog, keccak256, parseGwei, parseUnits, toBytes, zeroHash } from 'viem';
 import { DUEL_FIELD, DuelStatus } from '../helpers/constants.js';
-import { withActiveDuelFixture, withDepositsFixture } from '../helpers/fixtures.js';
+import { deployFixture, withActiveDuelFixture, withDepositsFixture } from '../helpers/fixtures.js';
+
+// ─── Skill-game inline fixtures (mirrored from skill-games.test.ts) ──
+const CHESS_GAME_TYPE = 10;
+
+async function skillGameFixture() {
+  const base = await withDepositsFixture();
+  await base.vault.write.setSkillGameType([CHESS_GAME_TYPE, true], {
+    account: base.owner.account,
+  });
+  return base;
+}
+
+async function withSkillDuelFixture() {
+  const base = await skillGameFixture();
+  await base.vault.write.createDuel(
+    [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
+    { account: base.operator.account },
+  );
+  // Read back the duel to expose the vrfRequestHash
+  const duel = await base.vault.read.duels([1n]);
+  return { ...base, duelId: 1n, duel };
+}
 
 /**
  * Security: VRF _requestRandomness revert path and request state.
@@ -14,7 +36,7 @@ import { withActiveDuelFixture, withDepositsFixture } from '../helpers/fixtures.
  * - rawFulfillRandomSeed reverts with OnlyCoordinatorCanFulfill from outsider.
  * - requestDuelSeed operator-only guard, double-request/fulfill guards, event.
  * - Late VRF callback on cancelled duel is already covered in
- *   vrf-callback-safety.test.ts — we skip that here and focus on request-side.
+ *   vrf-callback-safety.test.ts - we skip that here and focus on request-side.
  */
 
 describe('Security: VRF Request Safety', () => {
@@ -30,7 +52,7 @@ describe('Security: VRF Request Safety', () => {
     assert.equal(mappedDuelId, 1n, 'vrfRequestToDuelId should map to duel 1');
   });
 
-  it('mock coordinator accepts any VRF fee — production coordinator would revert on zero msg.value', async () => {
+  it('mock coordinator accepts any VRF fee - production coordinator would revert on zero msg.value', async () => {
     // NOTE: MockVRFCoordinator does not enforce VRF fee payment.
     // In production, the Ronin VRF coordinator requires msg.value to cover the fee.
     // This test verifies the duel is created correctly despite zero payment on the mock.
@@ -57,7 +79,7 @@ describe('Security: VRF Request Safety', () => {
     // Mark gameType 10 as skill game
     await vault.write.setSkillGameType([10, true], { account: owner.account });
 
-    // Create skill game duel — no VRF needed (lazy)
+    // Create skill game duel - no VRF needed (lazy)
     await vault.write.createDuel([player1.account.address, player2.account.address, 10, 1], {
       account: operator.account,
       value: 0n,
@@ -244,7 +266,7 @@ describe('Security: VRF Request Safety', () => {
       42n,
     ]);
 
-    // After fulfillment, the seed is stored — another request should fail
+    // After fulfillment, the seed is stored - another request should fail
     await assert.rejects(
       vault.write.requestDuelSeed([1n], {
         account: operator.account,
@@ -282,6 +304,120 @@ describe('Security: VRF Request Safety', () => {
         return true;
       },
     );
+  });
+
+  // ─── fulfillExternalSeed security tests (Fix 1) ────────────────────
+
+  it('fulfillExternalSeed reverts on double skill-fulfill (DrawSeedAlreadyStored)', async () => {
+    const { vault, vrfCoordinator, operator, owner, player1, player2 } =
+      await withDepositsFixture();
+
+    // Mark game type 20 as a skill game
+    await vault.write.setSkillGameType([20, true], { account: owner.account });
+
+    // Create a skill-game duel - no VRF request yet
+    await vault.write.createDuel(
+      [player1.account.address, player2.account.address, 20, 1],
+      { account: operator.account },
+    );
+
+    // First external seed - succeeds
+    await vault.write.fulfillExternalSeed([1n, 42n], { account: operator.account });
+
+    // Second external seed on the same stored skill duel - must fail
+    await assert.rejects(
+      vault.write.fulfillExternalSeed([1n, 99n], { account: operator.account }),
+      (err: unknown) => {
+        assert.ok(
+          (err as Error).message.includes('DrawSeedAlreadyStored'),
+          `Expected DrawSeedAlreadyStored, got: ${(err as Error).message}`,
+        );
+        return true;
+      },
+    );
+  });
+
+  it('fulfillExternalSeed reverts when VRF request is outstanding (DrawSeedAlreadyRequested)', async () => {
+    const { vault, vrfCoordinator, operator, owner, player1, player2, publicClient } =
+      await withDepositsFixture();
+
+    // Mark game type 20 as a skill game
+    await vault.write.setSkillGameType([20, true], { account: owner.account });
+
+    // Create a skill-game duel
+    await vault.write.createDuel(
+      [player1.account.address, player2.account.address, 20, 1],
+      { account: operator.account },
+    );
+
+    // Operator requests VRF seed - creates an outstanding vrfRequestHash
+    await vault.write.requestDuelSeed([1n], {
+      account: operator.account,
+      value: parseUnits('0.02', 18),
+    });
+
+    const duel = await vault.read.duels([1n]);
+    assert.notEqual(
+      duel[DUEL_FIELD.vrfRequestHash],
+      zeroHash,
+      'vrfRequestHash should be set after requestDuelSeed',
+    );
+
+    // External seed attempt while VRF is pending - must fail
+    await assert.rejects(
+      vault.write.fulfillExternalSeed([1n, 42n], { account: operator.account }),
+      (err: unknown) => {
+        assert.ok(
+          (err as Error).message.includes('DrawSeedAlreadyRequested'),
+          `Expected DrawSeedAlreadyRequested, got: ${(err as Error).message}`,
+        );
+        return true;
+      },
+    );
+  });
+
+  // ─── Late/duplicate VRF callback (Fix 2) ──────────────────────────
+
+  it('duplicate VRF callback on skill duel preserves the first seed', async () => {
+    const base = await skillGameFixture();
+
+    // Create a skill-game duel
+    await base.vault.write.createDuel(
+      [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
+      { account: base.operator.account },
+    );
+
+    // Request the VRF seed (lazy request populates vrfRequestHash + mapping)
+    await base.vault.write.requestDuelSeed([1n], {
+      account: base.operator.account,
+      value: parseUnits('0.02', 18),
+    });
+
+    const duel = await base.vault.read.duels([1n]);
+    const reqHash = duel[DUEL_FIELD.vrfRequestHash];
+    assert.notEqual(reqHash, zeroHash, 'VRF hash must be set after requestDuelSeed');
+
+    // First callback - stores seed = 42
+    await base.vrfCoordinator.write.fulfillRandomSeed([
+      base.vault.address,
+      reqHash,
+      42n,
+    ]);
+
+    let duelAfterFirst = await base.vault.read.duels([1n]);
+    assert.equal(duelAfterFirst[8], 42n); // drawSeed = 42
+    assert.equal(duelAfterFirst[9], true); // drawSeedStored = true
+
+    // Second callback with a different seed - must be ignored (seed 42 preserved)
+    await base.vrfCoordinator.write.fulfillRandomSeed([
+      base.vault.address,
+      reqHash,
+      99n,
+    ]);
+
+    const duelAfterSecond = await base.vault.read.duels([1n]);
+    assert.equal(duelAfterSecond[8], 42n, 'drawSeed must still be 42 after duplicate callback');
+    assert.equal(duelAfterSecond[9], true, 'drawSeedStored must remain true');
   });
 
   it('requestDuelSeed reverts on non-active duel (DuelNotActive)', async () => {
