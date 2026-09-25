@@ -58,3 +58,24 @@ La raíz real del problema es que la cuenta no tiene runners de GitHub; con ello
 `ci-run.ps1 start` levanta los runners sin ventana; `ci-run.ps1 watch` los para
 cuando el CI termina; la tarea programada ya no existe; y el `tsc` de contratos
 vive en el job que compila.
+
+## Mejoras de higiene CI (chore/ci-hygiene)
+
+Mejoras posteriores añadidas fuera de esta tarea original:
+
+1. **Eliminación de `cache: pnpm` en `actions/setup-node`**: En todos los
+   workflows de CI se eliminó `cache: 'pnpm'` porque el runner local ya tiene
+   la tienda de pnpm en disco; archivarla añadía coste al post-setup-node que
+   superaba el límite de 10 minutos del trabajo Hooks Guard.
+2. **Verificación honesta de pnpm**: El paso `Verify pnpm` ahora falla cuando
+   la versión instalada difiere de la pin en `packageManager` de `package.json`,
+   con mensaje de cómo arreglarlo. Anteriormente solo advertía.
+3. **`ci-run.ps1`**: rotación real de logs (llamada a `RotateLog`), limpieza
+   de procesos `Runner.Worker` tras la parada, `try/finally` en `Cmd-Run` para
+   que `Cmd-Stop` siempre ejecute, y parámetro `-MaxWatchMinutes` (60 min por
+   defecto) para evitar bucles infinitos.
+4. **`dependabot.yml`**: entry `eslint` en `ignore` para major — ESLint 10
+   rompió `context.getFilename()` que `eslint-plugin-react` (via
+   `eslint-config-next`) aún llama.
+5. **Actualización del runbook** (`docs/runbooks/ci-runners.md`) y este
+   documento para reflejar los cambios.

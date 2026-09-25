@@ -49,6 +49,10 @@
     After stopping a runner, delete _work\* inside the runner directory.
     Off by default (makes subsequent jobs slower).
 
+.PARAMETER MaxWatchMinutes
+    Upper bound for watch mode (default 60 minutes). When exceeded the watch
+    gives up and stops the runners rather than waiting forever.
+
 .EXAMPLE
     Start only (session started externally):
       ci-run.ps1 start
@@ -57,6 +61,10 @@
 
     Full CI session (normal flow):
       ci-run.ps1 run -- gh workflow run ci.yml
+
+    Watch with a bound (60 minutes default):
+      ci-run.ps1 watch
+      ci-run.ps1 watch -MaxWatchMinutes 30
 #>
 [CmdletBinding()]
 param(
@@ -68,7 +76,8 @@ param(
     [int]$FreshnessHours = 24,
     [int]$PollIntervalSeconds = 20,
     [switch]$DryRun,
-    [switch]$CleanWork
+    [switch]$CleanWork,
+    [int]$MaxWatchMinutes = 60
 )
 
 # Resolve log path — use LOCALAPPDATA so the log survives TEMP cleanup
@@ -106,6 +115,15 @@ function RotateLog {
                 Remove-Item $rotated -ErrorAction SilentlyContinue
                 Rename-Item $script:logFile $rotated -ErrorAction SilentlyContinue
             }
+        }
+    } catch { }
+}
+
+function RotateLogIfNeeded {
+    try {
+        if (Test-Path $script:logFile -ErrorAction Stop) {
+            $size = (Get-Item $script:logFile).Length
+            if ($size -gt $maxLogBytes) { RotateLog }
         }
     } catch { }
 }
@@ -198,6 +216,31 @@ function Get-RunnerPids {
     }
 }
 
+function Get-WorkerPids {
+    param([string]$Dir)
+    if (-not (Test-Path "$Dir\.runner")) { return @() }
+    try {
+        $allWorkers = Get-CimInstance Win32_Process -Filter "Name LIKE 'Runner.Worker%'" -ErrorAction Stop
+        if (-not $allWorkers) { return @() }
+        $pids = @()
+        foreach ($proc in $allWorkers) {
+            $cmdLine = $proc.CommandLine -as [string]
+            if ($cmdLine -and ($cmdLine -like "*$Dir*")) {
+                $pids += [int]$proc.ProcessId
+            } else {
+                $exePath = $proc.ExecutablePath -as [string]
+                if ($exePath -and ($exePath -like "*$Dir*")) {
+                    $pids += [int]$proc.ProcessId
+                }
+            }
+        }
+        return $pids
+    } catch {
+        Log "ERROR: worker process query failed for $Dir : $($_.Exception.Message)"
+        return @()
+    }
+}
+
 function HasRunnerRunning {
     param([string]$Dir)
     $pids = Get-RunnerPids -Dir $Dir
@@ -260,12 +303,22 @@ function Stop-RunnerForDir {
         return
     }
     Stop-Runner -Pids $pids -Dir $Dir -DoCleanWork:$CleanWork
+
+    # Also stop worker processes attributed to this directory so no job process
+    # is orphaned when the listener is killed.
+    $workerPids = Get-WorkerPids -Dir $Dir
+    if ($workerPids.Count -gt 0) {
+        Stop-Runner -Pids $workerPids -Dir $Dir -DoCleanWork:$false
+    } else {
+        Log "INFO: no worker processes attributed to $Dir"
+    }
 }
 
 # ---------------------------------------------------------------------------
 # Subcommands
 # ---------------------------------------------------------------------------
 function Cmd-Start {
+    RotateLogIfNeeded
     Log "=== start ==="
     foreach ($dir in $RunnerDirs) {
         Start-Runner -Dir $dir
@@ -274,6 +327,7 @@ function Cmd-Start {
 }
 
 function Cmd-Stop {
+    RotateLogIfNeeded
     Log "=== stop ==="
     foreach ($dir in $RunnerDirs) {
         Stop-RunnerForDir -Dir $dir
@@ -282,14 +336,19 @@ function Cmd-Stop {
 }
 
 function Cmd-Watch {
-    Log "=== watch (freshness=${FreshnessHours}h, poll=${PollIntervalSeconds}s) ==="
+    Log "=== watch (freshness=${FreshnessHours}h, poll=${PollIntervalSeconds}s, max=${MaxWatchMinutes}m) ==="
     if ($DryRun) {
         Log "[DRY-RUN] Would poll queue and in-progress runs every ${PollIntervalSeconds}s"
-        Log "[DRY-RUN] Watch mode active, would stop runners when queue and in-progress are empty"
+        Log "[DRY-RUN] Watch mode active, would stop runners when queue and in-progress are empty (max ${MaxWatchMinutes} min)"
         return
     }
+    $start = Get-Date
     $hasActive = $true
     while ($hasActive) {
+        if ((New-TimeSpan $start (Get-Date)).TotalMinutes -gt $MaxWatchMinutes) {
+            Log "Watch exceeded ${MaxWatchMinutes} minutes -- giving up, stopping runners"
+            break
+        }
         $freshCount, $freshRuns = Get-QueuedRuns -FreshnessHours $FreshnessHours
         if ($null -eq $freshCount) {
             Log "API error, retrying in ${PollIntervalSeconds}s..."
@@ -321,16 +380,22 @@ function Cmd-Watch {
 
 function Cmd-Run {
     param([string[]]$ScriptArgs)
-    Log "=== run ==="
-    Cmd-Start
-    Log "Executing user command: $ScriptArgs"
-    & @ScriptArgs
-    $exitCode = $LASTEXITCODE
-    Log "User command exited with code $exitCode"
-    Cmd-Watch
-    Cmd-Stop
-    Log "=== run done (exit=$exitCode) ==="
-    exit $exitCode
+    try {
+        Log "=== run ==="
+        Cmd-Start
+        try {
+            Log "Executing user command: $ScriptArgs"
+            & @ScriptArgs
+            $exitCode = $LASTEXITCODE
+            Log "User command exited with code $exitCode"
+            Cmd-Watch
+        } finally {
+            Cmd-Stop
+        }
+    } finally {
+        Log "=== run done (exit=$exitCode) ==="
+        exit $exitCode
+    }
 }
 
 # ---------------------------------------------------------------------------
@@ -351,6 +416,7 @@ if ([string]::IsNullOrWhiteSpace($SubCommand)) {
     Write-Host "  -LogPath         Log file path (default: $env:LOCALAPPDATA\ci-runner-session\ci-run.log)"
     Write-Host "  -FreshnessHours  Stale queue window in hours (default: 24)"
     Write-Host "  -PollIntervalSeconds  Watch poll interval in seconds (default: 20)"
+    Write-Host "  -MaxWatchMinutes Watch upper bound in minutes (default: 60)"
     Write-Host "  -DryRun          Report only, change nothing"
     Write-Host "  -CleanWork       Delete _work\* after stopping"
     exit 0

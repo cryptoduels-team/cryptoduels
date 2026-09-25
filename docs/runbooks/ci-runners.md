@@ -39,7 +39,7 @@ El script `scripts/ci-run.ps1` es el único punto de entrada. Reemplaza al antig
 |---|---|
 | `start` | Arranca todos los runners configurados que no estén corriendo (ventana oculta). |
 | `stop` | Detiene los listeners y workers atribuidos a los directorios configurados. |
-| `watch` | Espera a que la cola y los runs en curso se vacíen, luego para. |
+| `watch` | Espera a que la cola y los runs en curso se vacíen, luego para (límite de 60 min por defecto). |
 | `run -- <cmd>` | `start` → ejecuta `<cmd>` → `watch` → `stop`. Flujo normal. |
 
 **Flujo normal (CI lanzado desde esta máquina):**
@@ -121,32 +121,36 @@ para un PC, pero acumulable si hay muchos runners.
 
 ## Comandos útiles
 
-### Ver runner en seco (dry-run)
+### Ver en seco (dry-run)
 
 ```powershell
 # Simulación: no muta nada, no inicia ni detiene procesos.
 ci-run.ps1 start -DryRun
 ci-run.ps1 stop -DryRun
 ci-run.ps1 watch -DryRun -FreshnessHours 24
+# Watch con límite de tiempo:
+ci-run.ps1 watch -DryRun -MaxWatchMinutes 30
 ```
 
-### Verificar procesos corriendo
+### Ver procesos corriendo
 
 ```powershell
-Get-CimInstance Win32_Process -Filter "Name LIKE 'Runner.Listener%'" |
-    Select-Object ProcessId, CommandLine
+Get-CimInstance Win32_Process -Filter "Name LIKE 'Runner.Listener%"
+Get-CimInstance Win32_Process -Filter "Name LIKE 'Runner.Worker%"
 ```
 
 ### Forzar parada de todos los runners
 
-```powershell
+```
 ci-run.ps1 stop
-ci-run.ps1 stop -CleanWork  # también borra _work\*
+ci-run.ps1 stop -CleanWork  # también borra _work*
 ```
 
-## bdd-mutation.yml
+### Límite de watch
 
-El workflow `bdd-mutation.yml` ahora ejecuta contra `[self-hosted, windows-local]`
-en lugar de `ubuntu-latest`. Esto es necesario porque los runners alojados de
-GitHub no están disponibles en esta cuenta. El workflow sigue siendo on-demand
-(`workflow_dispatch`) y semanal (`cron`), no un gate por cada PR.
+El modo watch tiene un límite de 60 minutos por defecto (`-MaxWatchMinutes`). Cuando se excede, el script loguea que ha abandonado y para los runners para no esperar indefinidamente. Se puede ajustar:
+
+```
+ci-run.ps1 watch -MaxWatchMinutes 120
+```
+
