@@ -17,19 +17,14 @@ import type { GameAnimationProps } from '@/games/types';
  * - Reveal: CSS transition on transform via FACE_ROTATIONS
  * - Framer Motion: ONLY text, glow, pulse ring (non-3D elements)
  *
- * Flow WITHOUT tie:
+ * Flow:
  *   suspense(2s) -> rolling(2s) -> reveal(1s) -> feedback(0.8s)
- *
- * Flow WITH tie:
- *   suspense(2s) -> rolling(1.5s) -> tied-reveal(1s) -> tie-text(0.5s)
- *   -> reroll-tumble(1.5s) -> reroll-reveal(1s) -> feedback(0.8s)
  *
  * The phase sequence lives in `useDicePhaseSequence`, face/text resolution in
  * `dice-faces.ts`, and the two visual layers in `DiceField` + `DiceStatusText`.
  * This component is now pure composition.
  */
 export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimationProps) {
-  // resolver.ts guarantees winnerDisplay/loserDisplay are "1"-"6"; clamp defensively.
   const rawWinner = Number(result.winnerDisplay);
   const rawLoser = Number(result.loserDisplay);
   const winnerRoll = clampFace(rawWinner);
@@ -38,25 +33,19 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
   const isPlayerWinner = result.winnerId === playerAddress;
   const myRoll = isPlayerWinner ? winnerRoll : loserRoll;
   const opponentRoll = isPlayerWinner ? loserRoll : winnerRoll;
-  const isTie = result.isTie;
-  // tiedValue is only read by consumers when phase ∈ {tied-reveal, tie-text}.
-  // When isTie=false those phases never fire, so the fallback is unreachable —
-  // we reuse winnerRoll so the value carries semantic meaning instead of a
-  // magic placeholder.
-  const tiedValue: DieFace = winnerRoll;
 
   // Game animations ALWAYS play — they are core gameplay, not decorative.
   const forceSkip =
     typeof document !== 'undefined' && document.documentElement.dataset.reduceMotion === 'true';
 
-  const phase = useDicePhaseSequence({ isTie, forceSkip, onComplete });
+  const phase = useDicePhaseSequence({ isTie: false, forceSkip, onComplete });
 
   const { myFace, opponentFace, displayMy, displayOpponent } = resolveDiceFaces({
     phase,
     myRoll,
     opponentRoll,
-    tiedValue,
-    isTie,
+    tiedValue: winnerRoll,
+    isTie: false,
     isPlayerWinner,
   });
 
@@ -84,7 +73,7 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
         phase={phase}
         displayMy={displayMy}
         displayOpponent={displayOpponent}
-        tiedValue={tiedValue}
+        tiedValue={winnerRoll}
       />
     </div>
   );

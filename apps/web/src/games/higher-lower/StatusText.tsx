@@ -3,22 +3,16 @@
 /**
  * StatusText component for Higher/Lower game animation.
  * Extracted from HigherLowerAnimation.tsx to reduce main file complexity.
+ *
+ * Normal flow: suspense → reveal-player → reveal-opponent → comparison → feedback
+ * (tie phases were removed: VRF resolvers always return isTie: false).
  */
 
 import { AnimatePresence, m } from 'motion/react';
 import { spring } from '@/shared/lib/motion';
 
-/** Animation phase enum — only used by StatusText. */
-export type HLPhase =
-  | 'suspense'
-  | 'reveal-player'
-  | 'reveal-opponent'
-  | 'tied-reveal'
-  | 'tie-text'
-  | 'reroll-scramble'
-  | 'reroll-reveal'
-  | 'comparison'
-  | 'feedback';
+/** Animation phases — every member is reachable from HigherLowerAnimation. */
+export type HLPhase = 'suspense' | 'reveal-player' | 'reveal-opponent' | 'comparison' | 'feedback';
 
 const slideIn = {
   initial: { opacity: 0, y: 8 },
@@ -37,13 +31,11 @@ export function StatusText({
   myDisplay,
   opponentDisplay,
   isPlayerWinner,
-  tiedValue,
 }: {
   phase: HLPhase;
   myDisplay: number;
   opponentDisplay: number;
   isPlayerWinner: boolean;
-  tiedValue: number;
 }) {
   return (
     <div className="h-16 flex items-center justify-center">
@@ -81,46 +73,7 @@ export function StatusText({
             Número del oponente…
           </m.p>
         )}
-        {phase === 'tied-reveal' && (
-          <m.div
-            key="tied-reveal"
-            {...scaleIn}
-            transition={spring.playful}
-            className="flex flex-col items-center gap-1"
-          >
-            <span
-              className="text-3xl font-bold tracking-wider"
-              style={displayStyle('var(--text-primary)')}
-            >
-              {tiedValue} vs {tiedValue}
-            </span>
-          </m.div>
-        )}
-        {phase === 'tie-text' && (
-          <m.p
-            key="tie-text"
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={spring.bouncy}
-            className="text-sm font-bold"
-            style={{ color: 'var(--warning)', fontFamily: 'var(--font-display)' }}
-          >
-            ¡Empate! Sacando de nuevo…
-          </m.p>
-        )}
-        {phase === 'reroll-scramble' && (
-          <m.p
-            key="reroll-scramble"
-            {...slideIn}
-            transition={{ duration: 0.2 }}
-            className="text-sm"
-            style={{ color: 'var(--text-muted)' }}
-          >
-            Desempate…
-          </m.p>
-        )}
-        {(phase === 'reroll-reveal' || phase === 'comparison') && (
+        {phase === 'comparison' && (
           <m.div
             key="reveal-final"
             {...scaleIn}

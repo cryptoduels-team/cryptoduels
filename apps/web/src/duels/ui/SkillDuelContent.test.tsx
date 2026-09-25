@@ -224,20 +224,6 @@ describe('SkillDuelContent — MOCK mode bootstrap', () => {
     expect(screen.getByTestId('result-state-stub')).toHaveAttribute('data-outcome', 'win');
   });
 
-  it('SDC.3 — handleGameOver(isTie=true) maps to outcome=draw', () => {
-    render(<SkillDuelContent {...baseProps} />);
-    act(() => {
-      gameOverHandlerRef.current!({
-        winnerId: walletAddressRef.current ?? '0xplayer000000000000000000000000000000000a',
-        loserId: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
-        winnerDisplay: 'Tablas',
-        loserDisplay: 'Tablas',
-        isTie: true,
-      });
-    });
-    expect(screen.getByTestId('result-state-stub')).toHaveAttribute('data-outcome', 'draw');
-  });
-
   it('SDC.4 — handleGameOver(winnerId != player) maps to outcome=lose', () => {
     render(<SkillDuelContent {...baseProps} />);
     act(() => {

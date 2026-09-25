@@ -1,38 +1,70 @@
+## Cierre de frontend — tie phases eliminadas
 
-## Estado del worker tras la primera pasada (no fusionable)
+`HLPhase` en `StatusText.tsx` ya no incluye `tied-reveal`, `tie-text`,
+`reroll-scramble`, `reroll-reveal`. El render solo conoce las 5 fases
+(suspense, reveal-player, reveal-opponent, comparison, feedback).
+`comparison` muestra numeros; `feedback` muestra win/lose.
+`tiedValue` prop removida (era hardcoded `0` en call site).
 
-Lo que esta rama **ya tiene** en el worker: el ABI de `requestDuelSeed` /
+`HigherLowerAnimation.tsx` ya no valida fuera de rango 1-100 (el resolver
+garantiza el rango). Tests de invalid display (HLA.15/HLA.16) eliminados.
+
+## Estado del worker
+
+Lo que esta rama tiene en el worker: el ABI de `requestDuelSeed` /
 `resolveSkillDraw` / `DuelSeedStored`, el handler del evento en `events/processor.ts`,
 el wiring de la física de Pong (techo de velocidad y sub-pasos) y la eliminación
 de `crypto.getRandomValues` del camino de resolución.
 
-Lo que **falta y por qué bloquea el merge**:
+## Estado del worker: cerrado
 
-1. **Persistencia duradera.** El registro pendiente vive en un `Map` en memoria
-   (`duels/state.ts`). Un reinicio del worker pierde la resolución y deja el duelo
-   atascado con dinero en escrow. Tiene que ir al mismo store que ya usan las sagas
-   y el seed courier, con la misma disciplina de claves y TTL.
-2. **Inyección por constructor.** El servicio se inyecta con un `let` de módulo más
-   un setter (`chess/resolver.ts`). El repo usa inyección por constructor; un estado
-   global mutable no es aceptable y además dificulta el test.
-3. **Código muerto hacia una función borrada.** `resolveSkillDuelDraw` sigue cableado
-   en `duels/creator.ts` y `duels/duel-operator.ts`. Esa función ya no existe en el
-   contrato: cualquier camino que la alcance falla en runtime. Hay que retirarla
-   junto con su entrada en el ABI y decidir explícitamente qué hace un duelo de Pong
-   con `reason: 'draw'` distinto de la muerte súbita.
-4. **Composición.** Falta inyectar el servicio en el arranque y llamar a la
-   recuperación de pendientes, para que un worker que arranca retome lo que quedó a
-   medias.
-5. **Seis tests rojos** en `resolver-abort.test.ts`, `resolver-recovery.test.ts` y
-   `resolver-resilience.test.ts`: afirman el comportamiento viejo (incluida la moneda
-   local) o prueban funciones retiradas. Se reescriben o se borran, nunca se silencian.
+Los cinco puntos que este documento listaba como bloqueantes del merge están hechos
+(commit `1c81934a` y los siguientes). Se deja constancia de cómo, porque el documento
+es la evidencia:
 
-## Criterio de cierre del worker
+1. **Persistencia duradera.** El pendiente vive en Redis
+   (`pending-draw-seed:{duelId}`, TTL 30 min) con recuperación al arranque. Un
+   reinicio del worker ya no pierde la resolución ni deja el duelo atascado.
+2. **Inyección por constructor.** Fuera el `let` de módulo y su setter: los dos
+   resolvers reciben el servicio por constructor y no queda estado global mutable.
+3. **Código muerto retirado.** `resolveSkillDuelDraw` no existe en ninguna ruta ni en
+   el ABI. Un empate llega por `SkillDuelDrawDecided` y se trata como **pago**: se
+   resuelve con el ganador que pagó la cadena, se emite `DuelResolved` y el seed real
+   viaja en `duel:resolved` en lugar de un `'0'` de relleno, que hacía el resultado
+   imposible de verificar.
+4. **Composición.** El servicio se inyecta en `bootstrap.ts` y en el bootstrap de
+   Pong, y la recuperación de pendientes se llama al arrancar.
+5. **Tests rojos reescritos, no silenciados.** Ningún test borrado ni marcado como
+   skip por este trabajo; la suite del worker queda en 2540 tests y 0 fallos.
 
-1. Ningún camino llama a funciones que no existan en el ABI desplegado; hay un test
-   que lo demuestra por grep y por flujo.
-2. La resolución pendiente sobrevive a un reinicio: test con el store real.
-3. El servicio entra por constructor y los tests no dependen de estado global.
-4. La composición arranca la recuperación y hay un test de reanudación.
-5. Los 6 tests rojos resueltos por reescritura, no por skip.
-6. `tsc`, biome y la suite del worker limpios.
+El evento se amplió además con `gameType`, `prize` y `fee`. Sin `gameType` el router
+leía el tipo de juego del estado local y caía en un `0` fabricado —cara o cruz, un
+juego que nunca empata—, lo que mandaba un pago real a la rama de tipo desconocido;
+sin el importe, el consumidor habría tenido que recalcular comisiones fuera de la
+cadena, en otro lenguaje, en un camino de dinero.
+
+## Pendiente menor: tubería muerta del empate en el frontend
+
+Queda munición de la época en que el empate existía, sin efecto sobre dinero ni
+sobre lo que se ve:
+
+- `useDicePhaseSequence` recibe `isTie: false` fijo y `DiceAnimation` pasa `tiedValue`
+  con un valor que ya nadie lee.
+- `PracticeContent` mapea `isTie: result.outcome === 'draw'` sobre un outcome que ya
+  no se produce.
+- `GameResult.isTie` sobrevive porque el ajedrez lo usa con otro significado: la
+  partida quedó tablas, que es un estado legítimo del tablero mientras el VRF decide
+  el duelo, y dos modos (práctica y duelos simulados) todavía lo leen.
+
+No bloquea el merge; se retira cuando se decida si `isTie` sigue significando algo en
+el tipo compartido.
+
+## Pendiente: destino de `fulfillExternalSeed`
+
+`fulfillExternalSeed(duelId, seed)` acepta cualquier seed que el operator
+escoja. Al decidirse un empate mediante hash(seed, gameRecord), quien controle
+este camino puede intentar seeds hasta obtener el resultado deseado (~2 intentos
+en promedio). El camino principal (coordinator genera el seed y se almacena on-chain
+una vez fulfilled) no tiene esta debilidad. Debe decidirse si se restringe
+`fulfillExternalSeed` o se elimina; no usar para resolver un empate de chess o
+muerte súbita de Pong.

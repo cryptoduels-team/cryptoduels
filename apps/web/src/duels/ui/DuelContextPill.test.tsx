@@ -1,12 +1,13 @@
 /**
  * DuelContextPill tests — context pill with phase-dependent rendering.
- * Covers all 4 branches of buildContextLabel:
+ * Covers all 3 branches of buildContextLabel:
  *   - phase !== 'result': entry amount
  *   - phase=result + outcome=win: prize amount
- *   - phase=result + outcome=draw: tablas
  *   - phase=result + outcome=lose: loss
- * + Phase-dependent body rendering (entrada vs Ganaste/Tablas/Perdiste)
+ * + Phase-dependent body rendering (entrada vs Ganaste/Perdiste)
  * + Tier badge always present
+ *
+ * Draw test removed: per-product-rule draws are impossible.
  */
 
 import { CoinVerticalIcon } from '@phosphor-icons/react/dist/ssr';
@@ -49,18 +50,7 @@ describe('DuelContextPill — result phase × outcome', () => {
     ).toBeInTheDocument();
   });
 
-  it('DCP.3 — phase=result + outcome=draw: shows "Tablas" + +0.00 + aria-label', () => {
-    render(<DuelContextPill {...baseProps} phase="result" outcome="draw" />);
-    expect(screen.getByText('Tablas')).toBeInTheDocument();
-    expect(screen.getByText('+0.00')).toBeInTheDocument();
-    expect(
-      screen.getByRole('region', {
-        name: 'Contexto del duelo: Cara o cruz, tablas, fondos devueltos',
-      }),
-    ).toBeInTheDocument();
-  });
-
-  it('DCP.4 — phase=result + outcome=lose: shows "Perdiste" + -entryAmount + aria-label', () => {
+  it('DCP.3 — phase=result + outcome=lose: shows "Perdiste" + -entryAmount + aria-label', () => {
     render(<DuelContextPill {...baseProps} phase="result" outcome="lose" />);
     expect(screen.getByText('Perdiste')).toBeInTheDocument();
     expect(screen.getByText('-5.00')).toBeInTheDocument();
@@ -71,7 +61,7 @@ describe('DuelContextPill — result phase × outcome', () => {
     ).toBeInTheDocument();
   });
 
-  it('DCP.5 — phase=result + outcome undefined: defaults to lose branch (aria-label "perdiste")', () => {
+  it('DCP.4 — phase=result + outcome undefined: defaults to lose branch (aria-label "perdiste")', () => {
     // Edge case: phase=result but outcome not provided → falls to else branch.
     render(<DuelContextPill {...baseProps} phase="result" />);
     expect(screen.getByText('Perdiste')).toBeInTheDocument();

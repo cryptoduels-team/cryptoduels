@@ -21,8 +21,8 @@ describe('ChessGameOverBadge — REASON_LABEL lookup', () => {
     ['checkmate', 'Jaque mate'],
     ['timeout', 'Tiempo agotado'],
     ['resign', 'Rendición'],
-    ['draw', 'Tablas'],
-    ['stalemate', 'Ahogado — tablas'],
+    ['draw', 'Tablas (VRF decide)'],
+    ['stalemate', 'Ahogado (VRF decide)'],
   ] as const)('CGOB.2 — reason=%s renders label "%s"', (reason, expected) => {
     render(<ChessGameOverBadge reason={reason} />);
     expect(screen.getByText(expected)).toBeInTheDocument();

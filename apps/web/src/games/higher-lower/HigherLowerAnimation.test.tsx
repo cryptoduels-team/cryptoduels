@@ -1,15 +1,12 @@
 /**
- * HigherLowerAnimation tests — 9-phase state machine, two flows.
+ * HigherLowerAnimation tests — 5-phase state machine (normal flow only).
  *
  * Normal: suspense(2s) → reveal-player(1.5s) → reveal-opponent(1.5s)
  *         → comparison(0.5s) → feedback(0.8s) ≈ 6.3s
- * Tie:    same prefix + tied-reveal(1s) + tie-text(0.5s)
- *         + reroll-scramble(1.5s) + reroll-reveal(1s) ≈ 9.8s
  *
  * Strategy:
  *   - Stub NumberVisual to observe `value` + `isRevealed` + `comparison` per side.
  *   - Drive the state machine with vi.useFakeTimers + act(advanceTimersByTime).
- *   - Cover invalid-display guards (structured console.error logs).
  *   - Cover forceSkip via document.documentElement.dataset.reduceMotion.
  */
 
@@ -198,158 +195,6 @@ describe('HigherLowerAnimation — normal flow (no tie)', () => {
       vi.advanceTimersByTime(6300);
     });
     expect(onComplete).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('HigherLowerAnimation — tie flow', () => {
-  it('HLA.9 — 4500ms in tie flow → tied-reveal: status shows "X vs X" with tiedValue', () => {
-    render(
-      <HigherLowerAnimation
-        result={result({ winnerDisplay: '55', loserDisplay: '55', isTie: true })}
-        playerAddress="0xwinner"
-        onComplete={vi.fn()}
-      />,
-    );
-    // 2000 (reveal-player) + 1500 (reveal-opponent) + 1000 (tied-reveal) = 4500
-    act(() => {
-      vi.advanceTimersByTime(4500);
-    });
-    expect(screen.getByText('55 vs 55')).toBeInTheDocument();
-  });
-
-  it('HLA.10 — tie-text phase renders "¡Empate! Sacando de nuevo…"', () => {
-    render(
-      <HigherLowerAnimation
-        result={result({ winnerDisplay: '55', loserDisplay: '55', isTie: true })}
-        playerAddress="0xwinner"
-        onComplete={vi.fn()}
-      />,
-    );
-    // up to tie-text: 2000 + 1500 + 1000 + 1000 = 5500
-    act(() => {
-      vi.advanceTimersByTime(5500);
-    });
-    expect(screen.getByText('¡Empate! Sacando de nuevo…')).toBeInTheDocument();
-  });
-
-  it('HLA.11 — reroll-scramble: both numbers hidden again', () => {
-    render(
-      <HigherLowerAnimation
-        result={result({ winnerDisplay: '55', loserDisplay: '55', isTie: true })}
-        playerAddress="0xwinner"
-        onComplete={vi.fn()}
-      />,
-    );
-    // up to reroll-scramble: 2000 + 1500 + 1000 + 1000 + 500 = 6000
-    act(() => {
-      vi.advanceTimersByTime(6000);
-    });
-    expect(screen.getByText('Desempate…')).toBeInTheDocument();
-    const [self, opponent] = bothVisuals();
-    expect(self).toHaveAttribute('data-revealed', 'false');
-    expect(opponent).toHaveAttribute('data-revealed', 'false');
-  });
-
-  it('HLA.12 — reroll-reveal with isPlayerWinner=true: 99 vs 1 displayed', () => {
-    render(
-      <HigherLowerAnimation
-        result={result({ winnerDisplay: '55', loserDisplay: '55', isTie: true })}
-        playerAddress="0xwinner"
-        onComplete={vi.fn()}
-      />,
-    );
-    // up to reroll-reveal: 6000 + 1500 = 7500
-    act(() => {
-      vi.advanceTimersByTime(7500);
-    });
-    const [self, opponent] = bothVisuals();
-    expect(self).toHaveAttribute('data-value', '99');
-    expect(opponent).toHaveAttribute('data-value', '1');
-  });
-
-  it('HLA.13 — reroll-reveal with isPlayerWinner=false: 1 vs 99 displayed', () => {
-    render(
-      <HigherLowerAnimation
-        result={result({ winnerDisplay: '55', loserDisplay: '55', isTie: true })}
-        playerAddress="0xloser"
-        onComplete={vi.fn()}
-      />,
-    );
-    act(() => {
-      vi.advanceTimersByTime(7500);
-    });
-    const [self, opponent] = bothVisuals();
-    expect(self).toHaveAttribute('data-value', '1');
-    expect(opponent).toHaveAttribute('data-value', '99');
-  });
-
-  it('HLA.14 — tie flow onComplete fires by 9800ms', () => {
-    const onComplete = vi.fn();
-    render(
-      <HigherLowerAnimation
-        result={result({ winnerDisplay: '55', loserDisplay: '55', isTie: true })}
-        playerAddress="0xwinner"
-        onComplete={onComplete}
-      />,
-    );
-    act(() => {
-      vi.advanceTimersByTime(9800);
-    });
-    expect(onComplete).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('HigherLowerAnimation — invalid display guards', () => {
-  let errorSpy: ReturnType<typeof vi.spyOn>;
-
-  beforeEach(() => {
-    errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-  });
-
-  afterEach(() => {
-    errorSpy.mockRestore();
-  });
-
-  it('HLA.15 — winnerDisplay="0" logs structured error and clamps to 50', () => {
-    render(
-      <HigherLowerAnimation
-        result={result({ winnerDisplay: '0', loserDisplay: '42' })}
-        playerAddress="0xwinner"
-        onComplete={vi.fn()}
-      />,
-    );
-    act(() => {
-      vi.advanceTimersByTime(2000);
-    });
-    const [self] = bothVisuals();
-    expect(self).toHaveAttribute('data-value', '50');
-    const payload = JSON.parse(errorSpy.mock.calls[0][0] as string);
-    expect(payload).toMatchObject({
-      action: 'HigherLowerAnimation',
-      error: 'invalid_winner_display',
-      raw: '0',
-    });
-  });
-
-  it('HLA.16 — loserDisplay="200" logs structured error and clamps to 25', () => {
-    render(
-      <HigherLowerAnimation
-        result={result({ winnerDisplay: '78', loserDisplay: '200' })}
-        playerAddress="0xwinner"
-        onComplete={vi.fn()}
-      />,
-    );
-    act(() => {
-      vi.advanceTimersByTime(3500);
-    });
-    const [, opponent] = bothVisuals();
-    expect(opponent).toHaveAttribute('data-value', '25');
-    const payload = JSON.parse(errorSpy.mock.calls[0][0] as string);
-    expect(payload).toMatchObject({
-      action: 'HigherLowerAnimation',
-      error: 'invalid_loser_display',
-      raw: '200',
-    });
   });
 });
 

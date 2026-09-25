@@ -11,7 +11,6 @@ function buildContextLabel(
 ): string {
   if (phase !== 'result') return `Contexto del duelo: ${gameName}, entrada ${entryAmount} USDC`;
   if (outcome === 'win') return `Contexto del duelo: ${gameName}, ganaste ${prizeAmount} USDC`;
-  if (outcome === 'draw') return `Contexto del duelo: ${gameName}, tablas, fondos devueltos`;
   return `Contexto del duelo: ${gameName}, perdiste ${entryAmount} USDC`;
 }
 
@@ -70,12 +69,6 @@ export function DuelContextPill({
             +{prizeAmount}
           </span>
           <span className="font-mono text-[11px] font-medium text-duel-result-win">USDC</span>
-        </div>
-      ) : outcome === 'draw' ? (
-        <div className="flex items-baseline gap-1">
-          <span className="font-body text-[13px] text-text-secondary">Tablas</span>
-          <span className="font-mono text-[13px] font-semibold text-duel-result-draw">+0.00</span>
-          <span className="font-mono text-[11px] font-medium text-duel-result-draw">USDC</span>
         </div>
       ) : (
         <div className="flex items-baseline gap-1">

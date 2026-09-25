@@ -29,7 +29,7 @@ export function DiceStatusText({
   phase,
   displayMy,
   displayOpponent,
-  tiedValue,
+  tiedValue: _tiedValue,
 }: DiceStatusTextProps) {
   return (
     <div className="h-16 flex items-center justify-center">
@@ -60,55 +60,7 @@ export function DiceStatusText({
           </m.p>
         )}
 
-        {phase === 'tied-reveal' && (
-          <m.div
-            key="tied-reveal"
-            initial={{ opacity: 0, scale: 0.6 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={spring.playful}
-            className="flex flex-col items-center gap-1"
-          >
-            <span
-              className="text-3xl font-bold tracking-wider"
-              style={{
-                fontFamily: 'var(--font-display)',
-                color: 'var(--text-primary)',
-              }}
-            >
-              {tiedValue} vs {tiedValue}
-            </span>
-          </m.div>
-        )}
-
-        {phase === 'tie-text' && (
-          <m.p
-            key="tie-text"
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={spring.bouncy}
-            className="text-sm font-bold"
-            style={{ color: 'var(--warning)', fontFamily: 'var(--font-display)' }}
-          >
-            ¡Empate! Tirando de nuevo…
-          </m.p>
-        )}
-
-        {phase === 'reroll-tumble' && (
-          <m.p
-            key="reroll-tumble"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.2 }}
-            className="text-sm text-text-muted"
-          >
-            Desempate…
-          </m.p>
-        )}
-
-        {(phase === 'reroll-reveal' || phase === 'reveal') && (
+        {phase === 'reveal' && (
           <m.div
             key="reveal"
             initial={{ opacity: 0, scale: 0.6 }}
