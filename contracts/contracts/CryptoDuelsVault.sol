@@ -55,7 +55,6 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
 
     // ─── Constants ────────────────────────────────────────────────────
     uint256 private constant CANCEL_DELAY = 300;        // 10 min @ 2s Saigon — reduces grief-cancel window during slow VRF
-    uint256 private constant VRF_CALLBACK_GAS_LIMIT = 500_000;
 
     // ─── Events (vault-specific) ────────────────────────────────────
     event Deposited(address indexed player, uint256 amount);

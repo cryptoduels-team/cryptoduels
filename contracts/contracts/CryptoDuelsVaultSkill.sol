@@ -26,8 +26,7 @@ abstract contract CryptoDuelsVaultSkill is
     bytes32 public constant OPERATOR_ROLE = keccak256("OPERATOR_ROLE");
 
     // ─── Constants ────────────────────────────────────────────────────
-    uint256 private constant CANCEL_DELAY = 300;        // 10 min @ 2s Saigon — reduces grief-cancel window during slow VRF
-    uint256 private constant VRF_CALLBACK_GAS_LIMIT = 500_000;
+    uint256 internal constant VRF_CALLBACK_GAS_LIMIT = 500_000;
 
     // ─── Events ─────────────────────────────────────────────────────────
     event DuelResolved(uint256 indexed duelId, address indexed winner, uint256 seed, uint8 gameType, uint256 prize, uint256 fee);
