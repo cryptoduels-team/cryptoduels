@@ -46,7 +46,6 @@ export function useDuelOnChainResolver({
   publicClient,
   playerAddress,
   opponentAddress,
-  playerChoice,
   gamePlugin,
   tierConfig,
   tierAmount,
@@ -62,7 +61,6 @@ export function useDuelOnChainResolver({
   const callbackDataRef = useRef<ResolveCallbackData>({
     playerAddr: playerAddress,
     opponentAddr: opponentAddress,
-    choice: playerChoice,
     plugin: gamePlugin,
     tierCfg: tierConfig,
     tierAmount,
@@ -72,12 +70,11 @@ export function useDuelOnChainResolver({
     callbackDataRef.current = {
       playerAddr: playerAddress,
       opponentAddr: opponentAddress,
-      choice: playerChoice,
       plugin: gamePlugin,
       tierCfg: tierConfig,
       tierAmount,
     };
-  }, [playerAddress, opponentAddress, playerChoice, gamePlugin, tierConfig, tierAmount]);
+  }, [playerAddress, opponentAddress, gamePlugin, tierConfig, tierAmount]);
 
   // Stable ref for onResolved to avoid re-triggering effects
   const onResolvedRef = useRef(onResolved);
@@ -128,7 +125,6 @@ export function useDuelOnChainResolver({
       const {
         playerAddr,
         opponentAddr,
-        choice,
         plugin,
         tierCfg,
         tierAmount: amount,
@@ -187,7 +183,6 @@ export function useDuelOnChainResolver({
         seed,
         playerAddr,
         opponentAddr,
-        choice,
         plugin,
         tierCfg,
         tierAmount: amount,

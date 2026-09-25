@@ -114,29 +114,68 @@ describe('practiceReducer — resolveInstantGame', () => {
     }
   });
 
-  it('PR.9 — coin-flip: seed 1n → odd → machine wins', () => {
-    // Seed 1n is odd → CRUZ wins → machine (player[1]) wins → player loses
-    // Player's side is CARA (loserDisplay), machine's side is CRUZ (winnerDisplay)
-    const state = practiceReducer(
-      { phase: 'playing', gameId: 'coin-flip' },
-      resolveInstantGame(1n),
-    );
-    expect(state.phase).toBe('result');
-    if (state.phase === 'result') {
-      expect(state.result.outcome).toBe('loss');
-      expect(state.result.playerResult).toBe('CARA');
-      expect(state.result.opponentResult).toBe('CRUZ');
+  it('PR.9 — coin-flip: outcome follows canonical assignment — (seed >> 8n) % 2n === 0n → player wins', () => {
+    // The shared CoinFlipPlugin resolves via getAssignment (face + holder) + resolve.
+    // p1 wins when (seed >> 8n) % 2n === 0n, regardless of face value.
+    // Even seeds in the 0..511 range → p1 wins; 256..511 → p2 wins.
+    const playerWins = [0n, 2n, 512n];
+    const playerLoses = [256n, 257n, 768n];
+    for (const seed of playerWins) {
+      const state = practiceReducer(
+        { phase: 'playing', gameId: 'coin-flip' },
+        resolveInstantGame(seed),
+      );
+      expect(state.phase).toBe('result');
+      if (state.phase === 'result') {
+        expect(state.result.outcome).toBe('win');
+      }
+    }
+    for (const seed of playerLoses) {
+      const state = practiceReducer(
+        { phase: 'playing', gameId: 'coin-flip' },
+        resolveInstantGame(seed),
+      );
+      expect(state.phase).toBe('result');
+      if (state.phase === 'result') {
+        expect(state.result.outcome).toBe('loss');
+      }
     }
   });
 
-  it('PR.10 — dice: seed 5n → p1Roll=6 p2Roll=1 → player wins', () => {
-    // dice: p1Roll = (seed % 6n) + 1n = 5n%6n+1n = 6; p2Roll = ((seed>>8n)%6n)+1n = 0+1 = 1
-    const state = practiceReducer({ phase: 'playing', gameId: 'dice' }, resolveInstantGame(5n));
-    expect(state.phase).toBe('result');
-    if (state.phase === 'result') {
-      expect(state.result.outcome).toBe('win');
-      expect(state.result.playerResult).toBe('6');
-      expect(state.result.opponentResult).toBe('1');
+  it('PR.10 — dice: distinctPair assigns distinct rolls 1–6; winner has higher roll', () => {
+    // The shared DicePlugin uses distinctPair(seed, 6n) to assign rolls.
+    // Both values are in range 1-6 and are always distinct (no tie possible).
+    // The player with the higher roll wins.
+    // Test seeds that produce different outcomes to verify the rule.
+    // seed 0n: pairs=30, n=0, first=0, second=1 → [0,1] → display [1,2] → p2 wins
+    // seed 5n: pairs=30, n=5, first=1, second=0 → [1,0] → display [2,1] → p1 wins
+    // seed 15n: pairs=30, n=15, first=3, second=0 → [3,0] → display [4,1] → p1 wins
+    // seed 25n: pairs=30, n=25, first=5, second=0 → [5,0] → display [6,1] → p1 wins
+    for (const [seed, expectedOutcome] of [
+      [0n, 'loss'] as const,
+      [5n, 'win'] as const,
+      [15n, 'win'] as const,
+      [25n, 'win'] as const,
+    ]) {
+      const state = practiceReducer({ phase: 'playing', gameId: 'dice' }, resolveInstantGame(seed));
+      expect(state.phase).toBe('result');
+      if (state.phase === 'result') {
+        expect(state.result.outcome).toBe(expectedOutcome);
+        // Values are always in 1..6 and distinct
+        const p1 = Number.parseInt(state.result.playerResult, 10);
+        const p2 = Number.parseInt(state.result.opponentResult, 10);
+        expect(p1).toBeGreaterThanOrEqual(1);
+        expect(p1).toBeLessThanOrEqual(6);
+        expect(p2).toBeGreaterThanOrEqual(1);
+        expect(p2).toBeLessThanOrEqual(6);
+        expect(p1).not.toBe(p2);
+        // Higher roll always wins
+        if (expectedOutcome === 'win') {
+          expect(p1).toBeGreaterThan(p2);
+        } else {
+          expect(p1).toBeLessThan(p2);
+        }
+      }
     }
   });
 

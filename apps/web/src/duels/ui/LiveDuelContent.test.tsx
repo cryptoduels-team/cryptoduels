@@ -16,7 +16,6 @@ const {
   validateTierIdMock,
   validateDuelIdMock,
   gamePluginRef,
-  cryptoRandomByteMock,
   wsContextRef,
   resolverConfigRef,
 } = vi.hoisted(() => ({
@@ -31,7 +30,6 @@ const {
   gamePluginRef: {
     current: null as unknown as GamePlugin | null,
   },
-  cryptoRandomByteMock: vi.fn(() => 0), // even → isChooser = true
   wsContextRef: {
     current: {
       opponent: '0xopponentbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb' as `0x${string}`,
@@ -80,10 +78,6 @@ vi.mock('@/contracts/addresses', () => ({ CHAIN_ID: 2021 }));
 
 vi.mock('@/wallet/context/WalletContext', () => ({
   useWallet: () => ({ address: walletAddressRef.current, balance: '50.00' }),
-}));
-
-vi.mock('@/shared/lib/random', () => ({
-  cryptoRandomByte: () => cryptoRandomByteMock(),
 }));
 
 vi.mock('@/shared/hooks/useWakeLock', () => ({ useWakeLock: vi.fn() }));
@@ -169,27 +163,6 @@ vi.mock('@/duels/ui/SkillDuelContent', () => ({
   ),
 }));
 
-vi.mock('@/games/coin-flip/CoinFlipChoice', () => ({
-  CoinFlipChoice: ({
-    isChooser,
-    onChoice,
-    onTimeout,
-  }: {
-    isChooser: boolean;
-    onChoice: (c: 'CARA' | 'CRUZ') => void;
-    onTimeout: () => void;
-  }) => (
-    <div data-testid="coin-flip-choice-stub" data-is-chooser={isChooser ? 'true' : 'false'}>
-      <button type="button" data-testid="cf-cara" onClick={() => onChoice('CARA')}>
-        cara
-      </button>
-      <button type="button" data-testid="cf-timeout" onClick={onTimeout}>
-        timeout
-      </button>
-    </div>
-  ),
-}));
-
 vi.mock('@/shared/ui/ErrorBoundary', () => ({
   default: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="error-boundary-stub">{children}</div>
@@ -235,8 +208,6 @@ beforeEach(() => {
   validateTierIdMock.mockReturnValue(1);
   validateDuelIdMock.mockReturnValue('duel-42');
   gamePluginRef.current = buildVrfPlugin();
-  cryptoRandomByteMock.mockReset();
-  cryptoRandomByteMock.mockReturnValue(0); // chooser=true, non-chooser path skipped
   pushMock.mockReset();
   replaceMock.mockReset();
   resolverConfigRef.current = null;
@@ -295,24 +266,13 @@ describe('LiveDuelContent — game routing', () => {
 });
 
 describe('LiveDuelContent — VRF phase rendering', () => {
-  it('LDC.5 — phase=choosing renders CoinFlipChoice (chooser=true via even byte)', () => {
-    // gameId=0 (COIN_FLIP) + isChooser=true → initial phase=choosing
-    cryptoRandomByteMock.mockReturnValue(0);
-    render(<LiveDuelContent />);
-    const choice = screen.getByTestId('coin-flip-choice-stub');
-    expect(choice).toHaveAttribute('data-is-chooser', 'true');
-  });
-
-  it('LDC.6 — non-chooser CoinFlip (odd byte) skips choosing → phase=resolving', () => {
-    // First call: isChooser = (byte % 2 === 0). Want false → odd byte.
-    // Second call inside useReducer init: pick CARA or CRUZ.
-    cryptoRandomByteMock.mockReturnValueOnce(1).mockReturnValueOnce(0);
+  it('LDC.5 — VRF game starts in resolving phase (no choosing)', () => {
+    // gameId=0 (COIN_FLIP) → resolving phase (no pre-VRF choice)
     render(<LiveDuelContent />);
     expect(screen.getByTestId('resolving-state-stub')).toBeInTheDocument();
-    expect(screen.queryByTestId('coin-flip-choice-stub')).not.toBeInTheDocument();
   });
 
-  it('LDC.7 — phase=animating after RESOLVED_WITH_ANIMATION → gamePlugin.Animation in ErrorBoundary', () => {
+  it('LDC.6 — phase=animating after RESOLVED_WITH_ANIMATION → gamePlugin.Animation in ErrorBoundary', () => {
     render(<LiveDuelContent />);
     const winner = walletAddressRef.current;
     act(() => {
@@ -339,7 +299,7 @@ describe('LiveDuelContent — VRF phase rendering', () => {
     expect(screen.getByTestId('game-animation-stub')).toHaveAttribute('data-winner', winner);
   });
 
-  it('LDC.8 — phase=result after RESOLVED_NO_ANIMATION → ResultState stub', () => {
+  it('LDC.7 — phase=result after RESOLVED_NO_ANIMATION → ResultState stub', () => {
     render(<LiveDuelContent />);
     act(() => {
       resolverConfigRef.current?.onResolved({
@@ -360,25 +320,7 @@ describe('LiveDuelContent — VRF phase rendering', () => {
 });
 
 describe('LiveDuelContent — handlers wiring', () => {
-  it('LDC.9 — handleChoice dispatches CHOICE_MADE + ws.send duel:choose', async () => {
-    cryptoRandomByteMock.mockReturnValue(0); // chooser=true
-    const sendSpy = vi.fn();
-    wsContextRef.current.send = sendSpy;
-    const user = userEvent.setup();
-    render(<LiveDuelContent />);
-    await user.click(screen.getByTestId('cf-cara'));
-    // After CHOICE_MADE, phase moves to resolving
-    expect(screen.getByTestId('resolving-state-stub')).toBeInTheDocument();
-    // ws.send invoked with duel:choose
-    const sendCalls = sendSpy.mock.calls.map((c) => c[0]);
-    const choose = sendCalls.find((m: { type: string }) => m?.type === 'duel:choose');
-    expect(choose).toMatchObject({
-      type: 'duel:choose',
-      payload: expect.objectContaining({ duelId: 'duel-42', choice: 'CARA' }),
-    });
-  });
-
-  it('LDC.10 — handlePlayAgain dispatches RESET_MATCH + queue:leave + push to /matchmaking', async () => {
+  it('LDC.8 — handlePlayAgain dispatches RESET_MATCH + queue:leave + push to /matchmaking', async () => {
     const dispatchSpy = vi.fn();
     const sendSpy = vi.fn();
     wsContextRef.current.dispatch = dispatchSpy;
@@ -405,7 +347,7 @@ describe('LiveDuelContent — handlers wiring', () => {
     expect(pushMock).toHaveBeenCalledWith('/matchmaking?game=0&tier=1');
   });
 
-  it('LDC.10b — onTimeout exits "Resolviendo…" → CancelledState (reason timeout)', () => {
+  it('LDC.9 — onTimeout exits "Resolviendo…" → CancelledState (reason timeout)', () => {
     render(<LiveDuelContent />);
     // The on-chain resolver must receive an onTimeout callback (wired in LiveDuelContent).
     expect(typeof resolverConfigRef.current?.onTimeout).toBe('function');
@@ -420,13 +362,13 @@ describe('LiveDuelContent — handlers wiring', () => {
 });
 
 describe('LiveDuelContent — Bot indicator + DuelNav wiring', () => {
-  it('LDC.11 — ws.isOpponentBot=true shows "Jugando contra Bot" badge', () => {
+  it('LDC.10 — ws.isOpponentBot=true shows "Jugando contra Bot" badge', () => {
     wsContextRef.current.isOpponentBot = true;
     render(<LiveDuelContent />);
     expect(screen.getByText(/Jugando contra Bot/i)).toBeInTheDocument();
   });
 
-  it('LDC.12 — phase !== "result" sets DuelNav hideBalance=true', () => {
+  it('LDC.11 — phase !== "result" sets DuelNav hideBalance=true', () => {
     render(<LiveDuelContent />);
     expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'true');
   });

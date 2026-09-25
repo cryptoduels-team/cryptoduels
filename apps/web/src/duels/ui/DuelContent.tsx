@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect } from 'react';
 import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
-import { chooserOverrideFromKey, useMockDuelMachine } from '@/duels/hooks/useMockDuelMachine';
+import { useMockDuelMachine } from '@/duels/hooks/useMockDuelMachine';
 import { phaseVariants } from '@/duels/lib/phase-variants';
 import type { DuelPhase } from '@/duels/types';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
@@ -13,7 +13,6 @@ import { DuelNav } from '@/duels/ui/DuelNav';
 import { ResolvingState } from '@/duels/ui/ResolvingState';
 import { ResultState } from '@/duels/ui/ResultState';
 import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
-import { CoinFlipChoice } from '@/games/coin-flip/CoinFlipChoice';
 // Dynamic import: mock-duel.ts has assertMockMode() at module scope — static import
 // would crash when NEXT_PUBLIC_MOCK_MODE=false.
 import { getGame, getGameIcon } from '@/games/registry';
@@ -26,7 +25,7 @@ import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 import { useWallet } from '@/wallet/context/WalletContext';
 
 function getGlowColor(phase: DuelPhase, isWin: boolean): string {
-  if (phase === 'choosing' || phase === 'resolving') return 'var(--matchmaking-glow-searching)';
+  if (phase === 'resolving') return 'var(--matchmaking-glow-searching)';
   return isWin ? 'var(--duel-glow-win)' : 'var(--duel-glow-lose)';
 }
 
@@ -118,7 +117,6 @@ function MockDuelContent() {
       playerAddress={playerAddress}
       balance={balance}
       onPlayAgain={() => push(`/matchmaking?game=${gameId}&tier=${tierId}`)}
-      chooserOverride={chooserOverrideFromKey(searchParams.get('k'))}
       pinPhase={searchParams.get('k')?.startsWith('pin') ?? false}
     />
   );
@@ -132,9 +130,7 @@ interface MockVrfDuelProps {
   playerAddress: `0x${string}`;
   balance: string;
   onPlayAgain: () => void;
-  /** E2E-only deterministic override for the mock 50/50 chooser assignment. */
-  chooserOverride?: boolean;
-  /** E2E-only: hold the duel in its playing phase (see pinPhase in the hook). */
+  /** E2E-only: hold the duel in its resolving phase (see pinPhase in the hook). */
   pinPhase?: boolean;
 }
 
@@ -151,31 +147,21 @@ function MockVrfDuel({
   playerAddress,
   balance,
   onPlayAgain,
-  chooserOverride,
   pinPhase,
 }: MockVrfDuelProps) {
   const GameIcon = getGameIcon(gameId);
   const tierAmount = tier?.amount ?? '0.00';
 
-  const {
-    phase,
-    result,
-    gameResult,
-    isChooser,
-    handleChoice,
-    handleChoiceTimeout,
-    handleAnimationComplete,
-  } = useMockDuelMachine({
+  const { phase, result, gameResult, handleAnimationComplete } = useMockDuelMachine({
     gameId,
     tierId,
     playerAddress,
     gamePlugin,
     tierAmount,
-    chooserOverride,
     pinPhase,
   });
 
-  useWakeLock(phase !== 'result'); // Keep screen awake during choosing/resolving/animating
+  useWakeLock(phase !== 'result'); // Keep screen awake during resolving/animating
 
   const isWin = result?.outcome === 'win';
   const glowColor = getGlowColor(phase, isWin);
@@ -229,24 +215,6 @@ function MockVrfDuel({
           transform-style:flat on all descendants, breaking the 3D coin flip.
         */}
         <AnimatePresence mode="wait">
-          {phase === 'choosing' && (
-            <m.div
-              key="choosing"
-              variants={phaseVariants}
-              initial="initial"
-              animate="animate"
-              exit="exit"
-              transition={{ duration: 0.3 }}
-              className="flex w-full flex-col items-center"
-            >
-              <CoinFlipChoice
-                isChooser={isChooser}
-                onChoice={handleChoice}
-                onTimeout={handleChoiceTimeout}
-              />
-            </m.div>
-          )}
-
           {phase === 'resolving' && (
             <m.div
               key="resolving"

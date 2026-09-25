@@ -5,12 +5,11 @@ import type { DuelPhase } from '@/duels/types';
 
 /**
  * Derives the background glow color for the current duel phase.
- * Resolving/choosing/cancelled phases use the searching glow;
+ * Resolving/cancelled phases use the searching glow;
  * result phases switch to win or lose color.
  */
 export function getGlowColor(phase: DuelPhase, isWin: boolean): string {
-  if (phase === 'choosing' || phase === 'resolving' || phase === 'cancelled')
-    return 'var(--matchmaking-glow-searching)';
+  if (phase === 'resolving' || phase === 'cancelled') return 'var(--matchmaking-glow-searching)';
   return isWin ? 'var(--duel-glow-win)' : 'var(--duel-glow-lose)';
 }
 

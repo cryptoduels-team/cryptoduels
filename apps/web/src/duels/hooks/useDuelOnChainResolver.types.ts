@@ -1,5 +1,4 @@
 import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
-import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
 import type { DuelPhase, DuelResult } from '@/duels/types';
 import type { GamePlugin, GameResult } from '@/games/types';
 import type { DuelResolvedPayload, MatchPhase } from '@/ws/WebSocketProvider';
@@ -21,7 +20,6 @@ export interface ResolveCallbackData {
    * incoherent `DuelResult` (winnerDisplay/loserDisplay swap).
    */
   opponentAddr: `0x${string}` | null;
-  choice: CoinSide | null;
   plugin: GamePlugin | undefined;
   tierCfg: TierConfig | undefined;
   tierAmount: string;
@@ -50,7 +48,6 @@ export interface UseDuelOnChainResolverParams {
    * to avoid building incoherent results against a zero placeholder.
    */
   opponentAddress: `0x${string}` | null;
-  playerChoice: CoinSide | null;
   gamePlugin: GamePlugin | undefined;
   tierConfig: TierConfig | undefined;
   tierAmount: string;

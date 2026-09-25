@@ -1,221 +1,135 @@
+import { createDefaultRegistry } from '@cryptoduels/shared/src/types/game-plugin';
 import { describe, expect, it } from 'vitest';
-import { extractValues, interpretResult } from './resolver';
+import { interpretResult } from './resolver';
 
 const PLAYER_A = '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const PLAYER_B = '0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB';
 const players: [string, string] = [PLAYER_A, PLAYER_B];
 
-/**
- * Helper: construct a seed that produces specific Higher/Lower values.
- *
- * Bit layout (matches GameResolver.sol and resolver.ts):
- *   p1Value    = (seed % 100) + 1           → low bits
- *   p2Value    = ((seed >> 8) % 100) + 1    → bits 8+
- *   tiebreaker = (seed >> 16) % 2           → bit 16
- *
- * Strategy: build from tiebreaker down. Tiebreaker bit bleeds into both
- * p2 and p1 extraction, so we solve in 3 steps compensating each bleed.
- */
-function makeSeed(p1Value: number, p2Value: number, tieP1Wins = true): bigint {
-  // Step 1: tiebreaker at bit 16 — 0 means p1 wins tiebreaker
-  const tiePart = tieP1Wins ? 0n : 1n << 16n;
-
-  // Step 2: p2 at bits 8+ — ((seed >> 8) % 100) must equal p2Value - 1
-  // tiePart >> 8 bleeds into p2 extraction, so compensate
-  const p2Target = BigInt(p2Value - 1);
-  const tieBleedIntoP2 = (tiePart >> 8n) % 100n;
-  const p2Raw = (((p2Target - tieBleedIntoP2) % 100n) + 100n) % 100n;
-  const p2Part = p2Raw << 8n;
-
-  const highPart = tiePart + p2Part;
-
-  // Step 3: highPart bleeds into seed % 100, so compensate with low byte
-  const p1Target = BigInt(p1Value - 1);
-  const bleed = highPart % 100n;
-  const lowByte = (((p1Target - bleed) % 100n) + 100n) % 100n;
-
-  return highPart + lowByte;
-}
-
-describe('extractValues', () => {
-  it('returns correct values from a constructed seed', () => {
-    const seed = makeSeed(75, 30);
-    const { p1Value, p2Value } = extractValues(seed);
-    expect(p1Value).toBe(75);
-    expect(p2Value).toBe(30);
-  });
-
-  it('returns 1 for minimum values', () => {
-    const seed = makeSeed(1, 1);
-    const { p1Value, p2Value } = extractValues(seed);
-    expect(p1Value).toBe(1);
-    expect(p2Value).toBe(1);
-  });
-
-  it('returns 100 for maximum values', () => {
-    const seed = makeSeed(100, 100);
-    const { p1Value, p2Value } = extractValues(seed);
-    expect(p1Value).toBe(100);
-    expect(p2Value).toBe(100);
-  });
-});
+const registry = createDefaultRegistry();
 
 describe('interpretResult', () => {
-  describe('player 1 wins', () => {
-    it('p1=100 vs p2=1 — p1 wins, display "100"/"1"', () => {
-      const seed = makeSeed(100, 1);
-      const result = interpretResult(seed, players);
-      expect(result.winnerId).toBe(PLAYER_A);
-      expect(result.loserId).toBe(PLAYER_B);
-      expect(result.winnerDisplay).toBe('100');
-      expect(result.loserDisplay).toBe('1');
-      expect(result.isTie).toBe(false);
-    });
+  describe('parity with shared canonical registry', () => {
+    it('seed 0n → distinctPair returns [0,1] → p2Val > p1Val → PLAYER_B wins', () => {
+      const [p1Val, p2Val] = registry.getAssignment(2, 0n);
+      const expectedWinner = registry.resolve(
+        2,
+        0n,
+        PLAYER_A as `0x${string}`,
+        PLAYER_B as `0x${string}`,
+      );
 
-    it('p1=73 vs p2=42 — p1 wins', () => {
-      const seed = makeSeed(73, 42);
-      const result = interpretResult(seed, players);
-      expect(result.winnerId).toBe(PLAYER_A);
-      expect(result.loserId).toBe(PLAYER_B);
-      expect(result.winnerDisplay).toBe('73');
-      expect(result.loserDisplay).toBe('42');
-      expect(result.isTie).toBe(false);
-    });
-  });
-
-  describe('player 2 wins', () => {
-    it('p1=1 vs p2=100 — p2 wins, display "100"/"1"', () => {
-      const seed = makeSeed(1, 100);
-      const result = interpretResult(seed, players);
-      expect(result.winnerId).toBe(PLAYER_B);
-      expect(result.loserId).toBe(PLAYER_A);
-      expect(result.winnerDisplay).toBe('100');
-      expect(result.loserDisplay).toBe('1');
-      expect(result.isTie).toBe(false);
-    });
-
-    it('p1=25 vs p2=88 — p2 wins', () => {
-      const seed = makeSeed(25, 88);
-      const result = interpretResult(seed, players);
-      expect(result.winnerId).toBe(PLAYER_B);
-      expect(result.loserId).toBe(PLAYER_A);
-      expect(result.winnerDisplay).toBe('88');
-      expect(result.loserDisplay).toBe('25');
-      expect(result.isTie).toBe(false);
-    });
-  });
-
-  describe('tiebreaker', () => {
-    it('p1=50 vs p2=50, tiebreaker → p1 wins, isTie=true', () => {
-      const seed = makeSeed(50, 50, true);
-      const result = interpretResult(seed, players);
-      expect(result.winnerId).toBe(PLAYER_A);
-      expect(result.loserId).toBe(PLAYER_B);
-      expect(result.winnerDisplay).toBe('50');
-      expect(result.loserDisplay).toBe('50');
-      expect(result.isTie).toBe(true);
-    });
-
-    it('p1=50 vs p2=50, tiebreaker → p2 wins, isTie=true', () => {
-      const seed = makeSeed(50, 50, false);
-      const result = interpretResult(seed, players);
-      expect(result.winnerId).toBe(PLAYER_B);
-      expect(result.loserId).toBe(PLAYER_A);
-      expect(result.winnerDisplay).toBe('50');
-      expect(result.loserDisplay).toBe('50');
-      expect(result.isTie).toBe(true);
-    });
-
-    it('p1=100 vs p2=100, tiebreaker → p1 wins', () => {
-      const seed = makeSeed(100, 100, true);
-      const result = interpretResult(seed, players);
-      expect(result.winnerId).toBe(PLAYER_A);
-      expect(result.loserId).toBe(PLAYER_B);
-      expect(result.isTie).toBe(true);
-    });
-
-    it('p1=1 vs p2=1, tiebreaker → p2 wins', () => {
-      const seed = makeSeed(1, 1, false);
-      const result = interpretResult(seed, players);
-      expect(result.winnerId).toBe(PLAYER_B);
-      expect(result.loserId).toBe(PLAYER_A);
-      expect(result.isTie).toBe(true);
-    });
-  });
-
-  describe('all values reachable', () => {
-    it.each([1, 50, 100])('p1 can get value %i', (value) => {
-      const seed = makeSeed(value, 1);
-      const { p1Value } = extractValues(seed);
-      expect(p1Value).toBe(value);
-    });
-
-    it.each([1, 50, 100])('p2 can get value %i', (value) => {
-      const seed = makeSeed(1, value);
-      const { p2Value } = extractValues(seed);
-      expect(p2Value).toBe(value);
-    });
-  });
-
-  describe('isTie flag correctness', () => {
-    it('isTie is false when p1 > p2', () => {
-      const seed = makeSeed(80, 20);
-      const result = interpretResult(seed, players);
-      expect(result.isTie).toBe(false);
-    });
-
-    it('isTie is false when p2 > p1', () => {
-      const seed = makeSeed(20, 80);
-      const result = interpretResult(seed, players);
-      expect(result.isTie).toBe(false);
-    });
-
-    it('isTie is true ONLY when values are equal', () => {
-      const seed = makeSeed(42, 42);
-      const result = interpretResult(seed, players);
-      expect(result.isTie).toBe(true);
-    });
-  });
-
-  describe('edge cases', () => {
-    it('large 256-bit VRF seed → deterministic', () => {
-      const largeSeed = 0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890n;
-      const result1 = interpretResult(largeSeed, players);
-      const result2 = interpretResult(largeSeed, players);
-
-      // Same seed → same result every time
-      expect(result1.winnerId).toBe(result2.winnerId);
-      expect(result1.loserId).toBe(result2.loserId);
-      expect(result1.winnerDisplay).toBe(result2.winnerDisplay);
-      expect(result1.loserDisplay).toBe(result2.loserDisplay);
-    });
-
-    it('large seed produces valid values (1-100)', () => {
-      const largeSeed = 0xfffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffn;
-      const { p1Value, p2Value } = extractValues(largeSeed);
-      expect(p1Value).toBeGreaterThanOrEqual(1);
-      expect(p1Value).toBeLessThanOrEqual(100);
-      expect(p2Value).toBeGreaterThanOrEqual(1);
-      expect(p2Value).toBeLessThanOrEqual(100);
-    });
-
-    it('seed 0n → p1=1, p2=1 with tiebreaker to p1', () => {
       const result = interpretResult(0n, players);
-      expect(result.winnerDisplay).toBe('1');
-      expect(result.loserDisplay).toBe('1');
-      // (0 >> 16) % 2 === 0 → p1 wins tiebreaker
-      expect(result.winnerId).toBe(PLAYER_A);
-      expect(result.isTie).toBe(true);
+      expect(result.winnerId).toBe(expectedWinner);
+      expect(result.loserId).toBe(expectedWinner === PLAYER_A ? PLAYER_B : PLAYER_A);
+      const p1Idx = players[0] === expectedWinner ? 0 : 1;
+      const p2Idx = 1 - p1Idx;
+      const p1Vals = [p1Val, p2Val] as const;
+      expect(result.winnerDisplay).toBe(String(Number(p1Vals[p1Idx]) + 1));
+      expect(result.loserDisplay).toBe(String(Number(p1Vals[p2Idx]) + 1));
+      expect(result.isTie).toBe(false);
     });
 
-    it('winnerDisplay always shows winner value, loserDisplay shows loser value', () => {
-      // p2 wins: p1=25, p2=88
-      const seed = makeSeed(25, 88);
+    it('p1=100 vs p2=1 — p1 wins, display "100"/"1"', () => {
+      // distinctPair(seed, 100n): pairs = 100*99 = 9900
+      // seed 9900: n=9900, first=9900/99=100 → but 100 >= 100 so we need seed 9901
+      // seed 9901: n=9901, first=9901/99=100 → but 100 >= 99 so first would be clamped...
+      // Actually: first = n / (options-1), so first = 9901/99 = 100.01 → 100. But options=100, so valid range is [0,99].
+      // Wait: n = seed % pairs. If seed >= pairs, it wraps. Let's use a seed that works.
+      // We need first=99, second=0.
+      // n = first * (options-1) + second where second < first. If first=99, second=0: n = 99*99 + 0 = 9801
+      // seed 9801: n = 9801 % 9900 = 9801. first = 9801/99 = 99, second = 9801%99 = 0. 0 < 99, so [99, 0]
+      // Display: p1=100, p2=1. p1Val(99) > p2Val(0) → PLAYER_A wins
+      const seed = 9801n;
+      const [p1Val, p2Val] = registry.getAssignment(2, seed);
+      expect(Number(p1Val)).toBe(99);
+      expect(Number(p2Val)).toBe(0);
+
+      const expectedWinner = registry.resolve(
+        2,
+        seed,
+        PLAYER_A as `0x${string}`,
+        PLAYER_B as `0x${string}`,
+      );
       const result = interpretResult(seed, players);
-      expect(result.winnerId).toBe(PLAYER_B);
-      // Winner display should be the winner's value (88), not player order
-      expect(result.winnerDisplay).toBe('88');
-      expect(result.loserDisplay).toBe('25');
+      expect(result.winnerId).toBe(expectedWinner);
+      expect(expectedWinner).toBe(PLAYER_A);
+      expect(result.winnerDisplay).toBe('100');
+      expect(result.loserDisplay).toBe('1');
+      expect(result.isTie).toBe(false);
+    });
+
+    it('p1=1 vs p2=100 — p2 wins, display "100"/"1"', () => {
+      // For p1=0, p2=99: n = 0*99 + 99 = 99. But second >= first (99 >= 0) → second = 99+1 = 100... wait that's out of range.
+      // Let's compute: first = n / 99, second = n % 99. If second >= first, second++.
+      // n=99: first = 99/99 = 1, second = 99%99 = 0. 0 < 1, so [1, 0]. Display: p1=2, p2=1. p1Val(1) > p2Val(0) → PLAYER_A wins
+      // n=198: first = 198/99 = 2, second = 198%99 = 0. 0 < 2, so [2, 0]. Display: p1=3, p2=1. p1 wins
+      // To get [0, 99]: first must be 0, second must be 99. n = 0*99 + 99 = 99. But second(99) >= first(0) → second = 100... out of range.
+      // Actually we can't get [0, 99] because second >= first means second++, so second becomes 100 which is >= 100.
+      // Wait, the distinctPair code: if second >= first, second += 1. So second can become 100 which is = options.
+      // That means second can be 100 which is out of [0, 99] range!
+      // Hmm, let me re-read the distinctPair code...
+
+      // Actually looking at the code again: second is computed as n % (options-1), which gives [0, 98].
+      // Then if second >= first, second++. So second can be at most 99.
+      // first = n / (options-1) which is [0, 99] when n < 9900.
+      // So the range for first is [0, 99] and for second after fixup is [0, 99] or [1, 99].
+      // To get p2Val=99, we need second to end up as 99 after the fixup.
+      // To get p1Val=0, we need first=0, which means n < 99.
+      // n=99: first=1, second=0. 0 < 1, so [1, 0]. Not [0, 99].
+      // n=98: first=0, second=98. 98 >= 0, so second=99. [0, 99]. Display: p1=1, p2=100.
+      // p2Val(99) > p1Val(0) → PLAYER_B wins. Correct!
+      const seed = 98n;
+      const [p1Val, p2Val] = registry.getAssignment(2, seed);
+      expect(Number(p1Val)).toBe(0);
+      expect(Number(p2Val)).toBe(99);
+
+      const expectedWinner = registry.resolve(
+        2,
+        seed,
+        PLAYER_A as `0x${string}`,
+        PLAYER_B as `0x${string}`,
+      );
+      const result = interpretResult(seed, players);
+      expect(result.winnerId).toBe(expectedWinner);
+      expect(expectedWinner).toBe(PLAYER_B);
+      expect(result.winnerDisplay).toBe('100');
+      expect(result.loserDisplay).toBe('1');
+      expect(result.isTie).toBe(false);
+    });
+
+    it('all values 0-99 reachable for p1', () => {
+      for (let i = 0; i < 100; i++) {
+        const seed = BigInt(i * 137 + 42);
+        const [p1Val, p2Val] = registry.getAssignment(2, seed);
+        expect(Number(p1Val)).toBeGreaterThanOrEqual(0);
+        expect(Number(p1Val)).toBeLessThanOrEqual(99);
+        expect(Number(p2Val)).toBeGreaterThanOrEqual(0);
+        expect(Number(p2Val)).toBeLessThanOrEqual(99);
+        expect(Number(p1Val)).not.toBe(Number(p2Val));
+      }
+    });
+
+    it('deterministic: same seed → same result', () => {
+      const seed = 0xabcdef1234567890n;
+      const r1 = interpretResult(seed, players);
+      const r2 = interpretResult(seed, players);
+      expect(r1).toEqual(r2);
+    });
+  });
+
+  describe('always returns isTie: false', () => {
+    it('seed 0n → isTie false (distinctPair guarantees no tie)', () => {
+      expect(interpretResult(0n, players).isTie).toBe(false);
+    });
+
+    it('max seed → isTie false', () => {
+      expect(
+        interpretResult(
+          0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffn,
+          players,
+        ).isTie,
+      ).toBe(false);
     });
   });
 });

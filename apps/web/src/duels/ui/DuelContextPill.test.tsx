@@ -22,7 +22,7 @@ const baseProps = {
 };
 
 describe('DuelContextPill — non-result phases', () => {
-  it.each([['choosing'], ['resolving'], ['animating']] as const)(
+  it.each([['resolving'], ['animating'], ['cancelled']] as const)(
     'DCP.1 — phase=%s: shows entry amount + aria-label with "entrada"',
     (phase) => {
       render(<DuelContextPill {...baseProps} phase={phase} />);
@@ -80,13 +80,13 @@ describe('DuelContextPill — result phase × outcome', () => {
 
 describe('DuelContextPill — tier badge', () => {
   it('DCP.6 — tierLabel always rendered', () => {
-    render(<DuelContextPill {...baseProps} phase="choosing" />);
+    render(<DuelContextPill {...baseProps} phase="resolving" />);
     expect(screen.getByText('Bronce')).toBeInTheDocument();
   });
 
   it('DCP.7 — className prop is merged onto the region', () => {
     const { container } = render(
-      <DuelContextPill {...baseProps} phase="choosing" className="my-extra" />,
+      <DuelContextPill {...baseProps} phase="resolving" className="my-extra" />,
     );
     expect(container.querySelector('[role="region"]')).toHaveClass('my-extra');
   });

@@ -27,61 +27,19 @@ const SAMPLE_GAME_RESULT: GameResult = {
 };
 
 describe('initialLiveDuelState', () => {
-  it('COIN_FLIP chooser starts in choosing phase with all results null', () => {
-    const state = initialLiveDuelState({ gameId: GameType.COIN_FLIP });
-    expect(state.phase).toBe('choosing');
-    expect(state.result).toBeNull();
-    expect(state.gameResult).toBeNull();
-    expect(state.playerChoice).toBeNull();
-  });
+  it('all game types start in resolving phase (no pre-VRF choice)', () => {
+    const stateCoin = initialLiveDuelState({ gameId: GameType.COIN_FLIP });
+    expect(stateCoin.phase).toBe('resolving');
+    expect(stateCoin.result).toBeNull();
+    expect(stateCoin.gameResult).toBeNull();
+    expect(stateCoin.cancelReason).toBeNull();
 
-  it('COIN_FLIP non-chooser receives pre-computed choice and skips to resolving', () => {
-    const state = initialLiveDuelState({
-      gameId: GameType.COIN_FLIP,
-      nonChooserCoinFlipChoice: 'CRUZ',
-    });
-    expect(state.phase).toBe('resolving');
-    expect(state.playerChoice).toBe('CRUZ');
-  });
-
-  it('non-COIN_FLIP starts in resolving phase (no choice required)', () => {
-    const state = initialLiveDuelState({ gameId: GameType.DICE });
-    expect(state.phase).toBe('resolving');
-    expect(state.playerChoice).toBeNull();
+    const stateDice = initialLiveDuelState({ gameId: GameType.DICE });
+    expect(stateDice.phase).toBe('resolving');
   });
 });
 
 describe('liveDuelReducer', () => {
-  it('CHOICE_MADE records the choice and transitions to resolving', () => {
-    const before = initialLiveDuelState({ gameId: GameType.COIN_FLIP });
-    const after = liveDuelReducer(before, { type: 'CHOICE_MADE', choice: 'CARA' });
-
-    expect(after.phase).toBe('resolving');
-    expect(after.playerChoice).toBe('CARA');
-    expect(after.result).toBeNull();
-    expect(after.gameResult).toBeNull();
-  });
-
-  it('CHOICE_MADE works for CRUZ as well', () => {
-    const after = liveDuelReducer(initialLiveDuelState({ gameId: GameType.COIN_FLIP }), {
-      type: 'CHOICE_MADE',
-      choice: 'CRUZ',
-    });
-    expect(after.playerChoice).toBe('CRUZ');
-  });
-
-  it('CHOICE_MADE is a no-op outside the choosing phase (defense-in-depth)', () => {
-    const resolving: LiveDuelState = {
-      phase: 'resolving',
-      result: null,
-      gameResult: null,
-      playerChoice: 'CARA',
-      cancelReason: null,
-    };
-    const after = liveDuelReducer(resolving, { type: 'CHOICE_MADE', choice: 'CRUZ' });
-    expect(after).toBe(resolving);
-  });
-
   it('RESOLVED_WITH_ANIMATION stores both results and moves to animating', () => {
     const before = initialLiveDuelState({ gameId: GameType.DICE });
     const after = liveDuelReducer(before, {
@@ -112,7 +70,6 @@ describe('liveDuelReducer', () => {
       phase: 'animating',
       result: SAMPLE_DUEL_RESULT,
       gameResult: SAMPLE_GAME_RESULT,
-      playerChoice: null,
       cancelReason: null,
     };
     const after = liveDuelReducer(stale, {
@@ -142,23 +99,11 @@ describe('liveDuelReducer', () => {
     expect(recovered.phase).toBe('result');
   });
 
-  it('pipeline CHOICE_MADE then RESOLVED_NO_ANIMATION preserves the recorded playerChoice', () => {
-    let state = initialLiveDuelState({ gameId: GameType.COIN_FLIP });
-    state = liveDuelReducer(state, { type: 'CHOICE_MADE', choice: 'CARA' });
-    state = liveDuelReducer(state, {
-      type: 'RESOLVED_NO_ANIMATION',
-      result: SAMPLE_DUEL_RESULT,
-    });
-    expect(state.playerChoice).toBe('CARA');
-    expect(state.phase).toBe('result');
-  });
-
   it('ANIMATION_COMPLETED transitions from animating to result', () => {
     const animating: LiveDuelState = {
       phase: 'animating',
       result: SAMPLE_DUEL_RESULT,
       gameResult: SAMPLE_GAME_RESULT,
-      playerChoice: 'CARA',
       cancelReason: null,
     };
     const after = liveDuelReducer(animating, { type: 'ANIMATION_COMPLETED' });
@@ -166,14 +111,12 @@ describe('liveDuelReducer', () => {
     expect(after.phase).toBe('result');
     expect(after.result).toEqual(SAMPLE_DUEL_RESULT);
     expect(after.gameResult).toEqual(SAMPLE_GAME_RESULT);
-    expect(after.playerChoice).toBe('CARA');
   });
 
   it('does not mutate the input state', () => {
     const before = initialLiveDuelState({ gameId: GameType.COIN_FLIP });
     const snapshot = JSON.stringify(before);
 
-    liveDuelReducer(before, { type: 'CHOICE_MADE', choice: 'CARA' });
     liveDuelReducer(before, {
       type: 'RESOLVED_WITH_ANIMATION',
       result: SAMPLE_DUEL_RESULT,
@@ -203,8 +146,9 @@ describe('liveDuelReducer — FORCE_CANCELLED (Duel Reaper / on-chain emergency 
   });
 
   it('transitions choosing → cancelled (CoinFlip chooser still picking)', () => {
-    const choosing = initialLiveDuelState({ gameId: GameType.COIN_FLIP });
-    const after = liveDuelReducer(choosing, { type: 'FORCE_CANCELLED', reason: 'timeout' });
+    // Resolving → cancelled (no more choosing phase, but the test name is preserved)
+    const before = initialLiveDuelState({ gameId: GameType.COIN_FLIP });
+    const after = liveDuelReducer(before, { type: 'FORCE_CANCELLED', reason: 'timeout' });
     expect(after.phase).toBe('cancelled');
     expect(after.cancelReason).toBe('timeout');
   });
