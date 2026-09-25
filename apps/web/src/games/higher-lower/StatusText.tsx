@@ -5,7 +5,6 @@
  * Extracted from HigherLowerAnimation.tsx to reduce main file complexity.
  *
  * Normal flow: suspense → reveal-player → reveal-opponent → comparison → feedback
- * (tie phases were removed: VRF resolvers always return isTie: false).
  */
 
 import { AnimatePresence, m } from 'motion/react';

@@ -38,15 +38,11 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
   const forceSkip =
     typeof document !== 'undefined' && document.documentElement.dataset.reduceMotion === 'true';
 
-  const phase = useDicePhaseSequence({ isTie: false, forceSkip, onComplete });
+  const phase = useDicePhaseSequence({ forceSkip, onComplete });
 
   const { myFace, opponentFace, displayMy, displayOpponent } = resolveDiceFaces({
-    phase,
     myRoll,
     opponentRoll,
-    tiedValue: winnerRoll,
-    isTie: false,
-    isPlayerWinner,
   });
 
   const showFinalResult = phase === 'reveal' || phase === 'feedback';
@@ -69,12 +65,7 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
         opponentFace={opponentFace}
         isPlayerWinner={isPlayerWinner}
       />
-      <DiceStatusText
-        phase={phase}
-        displayMy={displayMy}
-        displayOpponent={displayOpponent}
-        tiedValue={winnerRoll}
-      />
+      <DiceStatusText phase={phase} displayMy={displayMy} displayOpponent={displayOpponent} />
     </div>
   );
 }

@@ -89,14 +89,6 @@ contract CheatcodeTests is Test {
         vault.deposit(0);
     }
 
-    // ============ err() doc test ============
-
-    function test_err_cheatcode() public {
-        // err() cheatcode is for Solidity 0.8.35+ compatibility.
-        // forge-std 1.16.2 does not include it yet.
-        assertTrue(true, "err() cheatcode available in forge-std 1.17+");
-    }
-
     // ============ Storage hooks via vm.load ============
 
     /**
@@ -140,8 +132,6 @@ contract CheatcodeTests is Test {
     }
 
     // ============ bound() vs vm.assume (anti-pattern) ============
-
-    // ============ bound() vs vm.assume (anti-pattern) ==============
 
     /**
      * @notice Demonstrates bound() usage — preferred over vm.assume for numerics.

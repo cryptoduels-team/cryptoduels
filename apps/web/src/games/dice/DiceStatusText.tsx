@@ -9,7 +9,6 @@ interface DiceStatusTextProps {
   phase: DicePhase;
   displayMy: DieFace;
   displayOpponent: DieFace;
-  tiedValue: DieFace;
 }
 
 /**
@@ -25,12 +24,7 @@ interface DiceStatusTextProps {
  * If you reuse `DiceStatusText` outside `DiceAnimation`, wrap it in your own
  * live region.
  */
-export function DiceStatusText({
-  phase,
-  displayMy,
-  displayOpponent,
-  tiedValue: _tiedValue,
-}: DiceStatusTextProps) {
+export function DiceStatusText({ phase, displayMy, displayOpponent }: DiceStatusTextProps) {
   return (
     <div className="h-16 flex items-center justify-center">
       <AnimatePresence mode="wait">

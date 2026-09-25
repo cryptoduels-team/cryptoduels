@@ -50,19 +50,16 @@ vi.mock('@/games/dice/DiceStatusText', () => ({
     phase,
     displayMy,
     displayOpponent,
-    tiedValue,
   }: {
     phase: string;
     displayMy: number;
     displayOpponent: number;
-    tiedValue: number;
   }) => (
     <div
       data-testid="dice-status-stub"
       data-phase={phase}
       data-display-my={displayMy}
       data-display-opponent={displayOpponent}
-      data-tied-value={tiedValue}
     />
   ),
 }));
@@ -75,7 +72,6 @@ const result = (
     loserId: string;
     winnerDisplay: string;
     loserDisplay: string;
-    isTie: boolean;
   }> = {},
 ) => ({
   winnerId: '0xwinner',
@@ -163,19 +159,5 @@ describe('DiceAnimation — clampFace for invalid inputs', () => {
       />,
     );
     expect(screen.getByTestId('dice-field-stub')).toHaveAttribute('data-my-face', '1');
-  });
-});
-
-describe('DiceAnimation — tied value semantics', () => {
-  it('DA.7 — tiedValue forwarded to DiceStatusText defaults to winnerRoll', () => {
-    phaseRef.value = 'tied-reveal';
-    render(
-      <DiceAnimation
-        result={result({ winnerDisplay: '4', loserDisplay: '4', isTie: true })}
-        playerAddress="0xwinner"
-        onComplete={vi.fn()}
-      />,
-    );
-    expect(screen.getByTestId('dice-status-stub')).toHaveAttribute('data-tied-value', '4');
   });
 });
