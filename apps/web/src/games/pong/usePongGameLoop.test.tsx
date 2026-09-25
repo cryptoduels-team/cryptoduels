@@ -1,13 +1,12 @@
 /**
  * usePongGameLoop tests — rAF loop with HiDPI canvas setup, physics tick,
- * scoring, timer, sudden-death cap, and crash recovery.
+ * scoring, timer, sudden-death resolution state, and crash recovery.
  *
  * Strategy:
  *   - Stub requestAnimationFrame so we can step the loop deterministically.
  *   - Stub canvas.getContext('2d') to return a fake CanvasRenderingContext2D
  *     that records calls (we don't care about pixel output).
  *   - Mock getCanvasTokens to return stable tokens.
- *   - Mock cryptoRandomByte to make sudden-death deterministic.
  *   - Use a real PongState (not mocked) so physics interactions are realistic.
  */
 
@@ -23,9 +22,8 @@ import { render } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { tokensSpy, cryptoByteSpy, cryptoFloatSpy } = vi.hoisted(() => ({
+const { tokensSpy, cryptoFloatSpy } = vi.hoisted(() => ({
   tokensSpy: vi.fn(),
-  cryptoByteSpy: vi.fn(),
   cryptoFloatSpy: vi.fn().mockReturnValue(0.5),
 }));
 
@@ -33,7 +31,6 @@ vi.mock('@/games/shared/canvas-tokens', () => ({
   getCanvasTokens: tokensSpy,
 }));
 vi.mock('@/shared/lib/random', () => ({
-  cryptoRandomByte: cryptoByteSpy,
   cryptoRandomFloat: cryptoFloatSpy,
 }));
 
@@ -177,7 +174,6 @@ beforeEach(() => {
   perfNow = 0;
   endGameSpy.mockReset();
   drawFrameSpy.mockReset();
-  cryptoByteSpy.mockReset();
   // Stub performance.now BEFORE the loop captures it as `lastTime`.
   // Using spyOn instead of stubGlobal so we only replace the `.now` method.
   vi.spyOn(performance, 'now').mockImplementation(() => perfNow);
@@ -289,34 +285,64 @@ describe('usePongGameLoop — timer expiry', () => {
   });
 });
 
-describe('usePongGameLoop — sudden death cap', () => {
-  it('UGL.6 — timeRemainingMs < -SUDDEN_DEATH_MAX_MS: cryptoRandomByte decides winner', () => {
-    cryptoByteSpy.mockReturnValue(50); // < 128 → 'p1'
+describe('usePongGameLoop — sudden death', () => {
+  it('UGL.6 — tied at clock-out: enters sudden death, no endGame', () => {
     const h = setupGameLoop({
       initialState: {
         serving: false,
         score: { p1: 2, p2: 2 },
-        timeRemainingMs: -SUDDEN_DEATH_MAX_MS + 1,
+        timeRemainingMs: 50,
       },
     });
-    step(0);
-    step(50); // dt → timeRemainingMs crosses the threshold
-    expect(endGameSpy).toHaveBeenCalledWith('p1');
+    step(0); // establishes lastTime (dt=0)
+    step(60); // dt=50 (clamped) → timeRemainingMs = 0, still not ≤ 0
+    step(60); // dt=50 (clamped) → timeRemainingMs = -50 ≤ 0, tied → sudden death
+    // Should NOT end the game — enters resolution state instead.
+    expect(endGameSpy).not.toHaveBeenCalled();
+    expect(h.handles.stateRef.current.resolving).toBe(true);
+    expect(h.handles.stateRef.current.suddenDeathMs).toBeGreaterThan(0);
     h.unmount();
   });
 
-  it('UGL.7 — sudden death with byte >= 128 picks p2', () => {
-    cryptoByteSpy.mockReturnValue(200);
+  it('UGL.7 — sudden death physics uses maxBallSpeed: Infinity + paddles', () => {
+    // In sudden death the ball should accelerate without cap.
+    // We verify by giving a high-speed ball and confirming it doesn't get clamped.
     const h = setupGameLoop({
       initialState: {
         serving: false,
-        score: { p1: 1, p2: 1 },
-        timeRemainingMs: -SUDDEN_DEATH_MAX_MS + 1,
+        score: { p1: 3, p2: 3 },
+        timeRemainingMs: 0,
+        ball: { x: 400, y: 250, vx: 900, vy: 0, speed: 900 },
+        p1Y: 250,
+        p2Y: 250,
       },
     });
     step(0);
-    step(50);
-    expect(endGameSpy).toHaveBeenCalledWith('p2');
+    step(16); // one tick at 16ms
+    // Ball should NOT have been clamped — speed 900 > DEFAULT_MAX_BALL_SPEED(700)
+    // but sudden death uses Infinity ceiling so it stays at 900 (or accelerates).
+    expect(h.handles.stateRef.current.ball.speed).toBeGreaterThanOrEqual(900);
+    h.unmount();
+  });
+
+  it('UGL.8 — overtime cap: no endGame call, loop stops', () => {
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        score: { p1: 2, p2: 2 },
+        timeRemainingMs: 0,
+      },
+    });
+    step(0);
+    // Fast-forward through the full SUDDEN_DEATH_MAX_MS.
+    const ticksToCap = Math.ceil(SUDDEN_DEATH_MAX_MS / 50) + 1;
+    for (let i = 0; i < ticksToCap; i++) {
+      step(50);
+    }
+    // Should NOT call endGame — the game enters resolution state.
+    expect(endGameSpy).not.toHaveBeenCalled();
+    // rAF loop has stopped (no pending callbacks after cap).
+    expect(rafCallbacks).toHaveLength(0);
     h.unmount();
   });
 });

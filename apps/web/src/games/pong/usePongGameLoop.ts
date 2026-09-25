@@ -14,7 +14,14 @@ import {
 } from '@cryptoduels/shared/src/games/pong/physics';
 import { type MutableRefObject, type RefObject, useEffect } from 'react';
 import { type CanvasTokens, getCanvasTokens } from '@/games/shared/canvas-tokens';
-import { cryptoRandomByte, cryptoRandomFloat } from '@/shared/lib/random';
+import { cryptoRandomFloat } from '@/shared/lib/random';
+
+/** Spanish resolution message displayed when sudden death hits its cap.
+ *  The client has no local RNG for match outcomes — the server/VRF
+ *  decides.  This text explains the situation to the player.
+ */
+export const RESOLUTION_TEXT =
+  'El tiempo se agotó con empate. El ganador lo está decidiendo el azar verificable (VRF). El resultado aparecerá en cuanto se confirme.';
 
 /** Logical (CSS) dimensions — independent of devicePixelRatio. */
 const CANVAS_WIDTH = 800;
@@ -52,7 +59,8 @@ interface UsePongGameLoopProps {
 
 /**
  * Encapsulates the rAF game loop: HiDPI canvas setup, physics tick, paddle
- * input application, scoring, timer, sudden-death cap, and crash recovery.
+ * input application, scoring, timer, sudden-death resolution state, and crash
+ * recovery.
  *
  * Extracted from PongGame so the host component stays under the
  * `no-giant-component` threshold and the loop is easier to reason about
@@ -89,7 +97,7 @@ export function usePongGameLoop({
     const canvas: HTMLCanvasElement = maybeCanvas;
     const ctx: CanvasRenderingContext2D = maybeCtx;
 
-    // HiDPI / Retina scaling — physical resolution × dpr, logical stays 800x500
+    // HiDPI / Retina scaling — physical resolution x dpr, logical stays 800x500
     const dpr = window.devicePixelRatio || 1;
     canvas.width = CANVAS_WIDTH * dpr;
     canvas.height = CANVAS_HEIGHT * dpr;
@@ -118,7 +126,6 @@ export function usePongGameLoop({
             }
           }
         } else {
-          // Apply keyboard input (continuous key-state → smooth dt-scaled movement)
           const keys = keysDownRef.current;
           if (keys.has('arrowup') || keys.has('w')) {
             mouseYRef.current -= KEYBOARD_PADDLE_SPEED * (dt / 1000);
@@ -132,50 +139,93 @@ export function usePongGameLoop({
           s[playerPaddle] = clampPaddleY(mouseYRef.current);
           s[botPaddle] = botFnRef.current
             ? botFnRef.current(s.ball.y, s[botPaddle], dt)
-            : clampPaddleY(s.ball.y); // Fallback: track ball exactly until bot loads
+            : clampPaddleY(s.ball.y); // Fallback: track ball until bot loads
 
-          // Physics
-          s.ball = updateBall(s.ball, dt);
+          const isSuddenDeath = s.timeRemainingMs <= 0 && s.score.p1 === s.score.p2;
 
-          // Paddle collisions
-          const leftHit = checkPaddleCollision(s.ball, s.p1Y, 'left');
-          if (leftHit) s.ball = leftHit;
-          const rightHit = checkPaddleCollision(s.ball, s.p2Y, 'right');
-          if (rightHit) s.ball = rightHit;
+          if (isSuddenDeath) {
+            // Sudden death: remove the speed ceiling and use sub-stepping
+            // with paddles so collision detection is safe at high speed —
+            // identical parameters the worker uses (step.ts line ~58-66).
+            s.ball = updateBall(s.ball, dt, {
+              maxBallSpeed: Infinity,
+              paddles: [
+                { paddleY: s.p1Y, side: 'left' as const },
+                { paddleY: s.p2Y, side: 'right' as const },
+              ],
+            });
 
-          // Scoring
-          const scorer = checkScore(s.ball);
-          if (scorer) {
-            s.score[scorer]++;
-            if (s.score[scorer] >= POINTS_TO_WIN) {
-              endGame(scorer);
+            // In sub-stepping mode paddles are checked inside updateBall;
+            // the separate collision checks are skipped (step.ts line ~73-75).
+            // Scoring (goal) still applies.
+            const scorer = checkScore(s.ball);
+            if (scorer) {
+              s.score[scorer]++;
+              if (s.score[scorer] >= POINTS_TO_WIN) {
+                endGame(scorer);
+                drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+                return;
+              }
+              s.ball = resetBall(scorer === 'p1' ? 'left' : 'right', cryptoRandomFloat);
+              s.serving = true;
+            }
+
+            // Freeze the timer so it stays at 0 (worker: timeRemainingMs = 0
+            // inside sudden death).
+            s.timeRemainingMs = 0;
+
+            // Accumulate overtime.  At the cap the client enters a frozen
+            // resolution state — no local RNG, no invented winner.
+            // Consumers can read s.resolving === true and show the Spanish
+            // resolution message.
+            if (!s.resolving) {
+              s.resolving = true;
+              s.suddenDeathMs = dt;
+            } else {
+              s.suddenDeathMs = (s.suddenDeathMs ?? 0) + dt;
+            }
+
+            // Cap reached — freeze the loop in resolution state.
+            if ((s.suddenDeathMs ?? 0) >= SUDDEN_DEATH_MAX_MS) {
+              drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+              return; // stop rAF — game is in resolution state
+            }
+          } else {
+            // Normal play: default speed ceiling, separate paddle checks.
+            s.ball = updateBall(s.ball, dt);
+
+            // Paddle collisions
+            const leftHit = checkPaddleCollision(s.ball, s.p1Y, 'left');
+            if (leftHit) s.ball = leftHit;
+            const rightHit = checkPaddleCollision(s.ball, s.p2Y, 'right');
+            if (rightHit) s.ball = rightHit;
+
+            // Scoring
+            const scorer = checkScore(s.ball);
+            if (scorer) {
+              s.score[scorer]++;
+              if (s.score[scorer] >= POINTS_TO_WIN) {
+                endGame(scorer);
+                drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+                return;
+              }
+              s.ball = resetBall(scorer === 'p1' ? 'left' : 'right', cryptoRandomFloat);
+              s.serving = true;
+            }
+
+            // Timer
+            s.timeRemainingMs -= dt;
+            if (s.timeRemainingMs <= 0 && s.score.p1 !== s.score.p2) {
+              const winner = s.score.p1 > s.score.p2 ? 'p1' : 'p2';
+              endGame(winner);
               drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
               return;
             }
-            s.ball = resetBall(scorer === 'p1' ? 'left' : 'right', cryptoRandomFloat);
-            s.serving = true;
           }
 
-          // Timer
-          s.timeRemainingMs -= dt;
-          if (s.timeRemainingMs <= 0 && s.score.p1 !== s.score.p2) {
-            const winner = s.score.p1 > s.score.p2 ? 'p1' : 'p2';
-            endGame(winner);
-            drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
-            return;
-          }
-          // If tied at timeout → sudden death (game continues)
-          if (s.timeRemainingMs <= -SUDDEN_DEATH_MAX_MS) {
-            // Sudden death cap: random winner if still tied after 30s
-            const winner = cryptoRandomByte() < 128 ? 'p1' : 'p2';
-            endGame(winner);
-            drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
-            return;
-          }
+          drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+          animId = requestAnimationFrame(loop);
         }
-
-        drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
-        animId = requestAnimationFrame(loop);
       } catch (err) {
         // Log the full crash context — score, ball, paddles, dt — so a recurring
         // physics bug is debuggable. JSON.stringify silently coerces NaN/Infinity

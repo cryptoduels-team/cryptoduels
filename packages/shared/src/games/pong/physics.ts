@@ -86,6 +86,14 @@ export interface PongState {
   score: { p1: number; p2: number };
   serving: boolean;
   timeRemainingMs: number;
+  /**
+   * True while the game is frozen in resolution state (sudden-death cap
+   * reached, no local RNG — winner is decided by the server/VRF).
+   * Consumers may render a "waiting for result" message when this is true.
+   */
+  resolving?: boolean;
+  /** Milliseconds elapsed in sudden death since the clock hit zero. */
+  suddenDeathMs?: number;
 }
 
 /** A paddle description for tunnelling-safe sub-step collision checking. */
@@ -126,6 +134,8 @@ export function createInitialState(): PongState {
     score: { p1: 0, p2: 0 },
     serving: true,
     timeRemainingMs: GAME_DURATION_MS,
+    resolving: false,
+    suddenDeathMs: 0,
   };
 }
 
