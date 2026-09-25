@@ -18,16 +18,21 @@ describe('CoinFlipPlugin', () => {
     expect(plugin.gameType).toBe(GameType.COIN_FLIP);
   });
 
-  it('returns p1 when seed is even', () => {
-    expect(plugin.resolve(2n, P1, P2)).toBe(P1);
+  // No ties: bit 0 is the face, bit 8 decides who holds it, the holder wins,
+  // and the side each player was assigned must always agree with the face.
+  it('awards the win to the player holding the face that came up', () => {
+    for (const seed of [0n, 1n, 2n, 3n, 255n, 256n, 257n, 2n ** 256n - 1n]) {
+      const [p1Side, p2Side] = plugin.getAssignment(seed);
+      const face = seed % 2n;
+      const winner = plugin.resolve(seed, P1, P2);
+      expect(p1Side).not.toBe(p2Side);
+      expect(winner === P1 ? p1Side : p2Side).toBe(face);
+    }
   });
 
-  it('returns p2 when seed is odd', () => {
-    expect(plugin.resolve(3n, P1, P2)).toBe(P2);
-  });
-
-  it('returns p1 when seed is 0', () => {
-    expect(plugin.resolve(0n, P1, P2)).toBe(P1);
+  it('lets either player win, depending on who holds the face', () => {
+    const winners = new Set([0n, 1n, 256n, 257n].map((s) => plugin.resolve(s, P1, P2)));
+    expect(winners.size).toBe(2);
   });
 });
 
@@ -38,17 +43,18 @@ describe('DicePlugin', () => {
     expect(plugin.gameType).toBe(GameType.DICE);
   });
 
-  it('returns p1 when d1 > d2', () => {
-    expect(plugin.resolve(5n, P1, P2)).toBe(P1);
+  // The pair is drawn distinct, so there is no tie to break: the higher roll wins.
+  it('awards the win to the higher roll, never to an equal one', () => {
+    for (const seed of [0n, 5n, 29n, 30n, 1280n, 2n ** 256n - 1n]) {
+      const [p1Val, p2Val] = plugin.getAssignment(seed);
+      expect(p1Val).not.toBe(p2Val);
+      expect(plugin.resolve(seed, P1, P2)).toBe(p1Val > p2Val ? P1 : P2);
+    }
   });
 
-  it('returns p2 when d1 < d2', () => {
-    expect(plugin.resolve(1280n, P1, P2)).toBe(P2);
-  });
-
-  it('uses tiebreaker on tie', () => {
-    const result = plugin.resolve(0n, P1, P2);
-    expect([P1, P2]).toContain(result);
+  it('lets either player win', () => {
+    const winners = new Set([0n, 1n, 2n, 3n, 4n, 5n].map((s) => plugin.resolve(s, P1, P2)));
+    expect(winners.size).toBe(2);
   });
 });
 
@@ -59,12 +65,17 @@ describe('HigherLowerPlugin', () => {
     expect(plugin.gameType).toBe(GameType.HIGHER_LOWER);
   });
 
-  it('returns p1 when v1 > v2', () => {
-    expect(plugin.resolve(50n, P1, P2)).toBe(P1);
+  it('awards the win to the higher value, never to an equal one', () => {
+    for (const seed of [0n, 50n, 99n, 9900n, 12800n, 2n ** 256n - 1n]) {
+      const [p1Val, p2Val] = plugin.getAssignment(seed);
+      expect(p1Val).not.toBe(p2Val);
+      expect(plugin.resolve(seed, P1, P2)).toBe(p1Val > p2Val ? P1 : P2);
+    }
   });
 
-  it('returns p2 when v1 < v2', () => {
-    expect(plugin.resolve(12800n, P1, P2)).toBe(P2);
+  it('lets either player win', () => {
+    const winners = new Set([0n, 1n, 99n, 100n].map((s) => plugin.resolve(s, P1, P2)));
+    expect(winners.size).toBe(2);
   });
 });
 
@@ -104,20 +115,15 @@ describe('createDefaultRegistry', () => {
     expect(registry.has(GameType.HIGHER_LOWER)).toBe(true);
   });
 
-  it('resolves coin flip correctly', () => {
+  it('resolves every instant game without ever assigning the same value twice', () => {
     const registry = createDefaultRegistry();
-    expect(registry.resolve(GameType.COIN_FLIP, 2n, P1, P2)).toBe(P1);
-    expect(registry.resolve(GameType.COIN_FLIP, 3n, P1, P2)).toBe(P2);
-  });
-
-  it('resolves dice correctly', () => {
-    const registry = createDefaultRegistry();
-    const result = registry.resolve(GameType.DICE, 5n, P1, P2);
-    expect([P1, P2]).toContain(result);
-  });
-
-  it('resolves higher-lower correctly', () => {
-    const registry = createDefaultRegistry();
-    expect(registry.resolve(GameType.HIGHER_LOWER, 50n, P1, P2)).toBe(P1);
+    for (const gameType of [GameType.COIN_FLIP, GameType.DICE, GameType.HIGHER_LOWER]) {
+      for (const seed of [0n, 1n, 2n, 3n, 50n, 256n, 9900n, 2n ** 256n - 1n]) {
+        const [first, second] = registry.getAssignment(gameType, seed);
+        expect(first).not.toBe(second);
+        const winner = registry.resolve(gameType, seed, P1, P2);
+        expect([P1, P2]).toContain(winner);
+      }
+    }
   });
 });
