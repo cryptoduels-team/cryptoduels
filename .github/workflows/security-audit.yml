@@ -88,15 +88,20 @@ jobs:
           $actual = try { pnpm --version } catch { $null }
           Write-Host "pnpm $actual (packageManager: $expected)"
           if ([string]::IsNullOrWhiteSpace($actual)) {
-            Write-Warning "pnpm is not on PATH on this runner"
+            Write-Error "pnpm is not on PATH on this runner"
+            exit 1
+          }
+          if ($actual -ne $expected) {
+            Write-Error "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."
             exit 1
           }
 
       - name: Setup Node.js
+        # Local self-hosted runner: pnpm store already on disk, archiving adds
+        # post-setup cost that exceeded the 10-min job limit (Hooks Guard).
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
-          cache: 'pnpm'
 
       - name: Install dependencies
         # --frozen-lockfile is the default in CI for pnpm but we set it

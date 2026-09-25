@@ -56,7 +56,11 @@ jobs:
           $actual = try { pnpm --version } catch { $null }
           Write-Host "pnpm $actual (packageManager: $expected)"
           if ([string]::IsNullOrWhiteSpace($actual)) {
-            Write-Warning "pnpm is not on PATH on this runner"
+            Write-Error "pnpm is not on PATH on this runner"
+            exit 1
+          }
+          if ($actual -ne $expected) {
+            Write-Error "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."
             exit 1
           }
 
