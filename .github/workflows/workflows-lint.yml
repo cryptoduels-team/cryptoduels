@@ -1,0 +1,108 @@
+# Workflow-file lint gate.
+#
+# WHY this workflow exists:
+#   GitHub validates a workflow file against its schema and rejects the WHOLE
+#   file when a key is invalid, not just the offending step. The resulting run
+#   has no jobs, no steps and no log: it just fails in the instant, and
+#   `gh run view` says "This run likely failed because of a workflow file
+#   issue". That is how .github/workflows/slither.yml sat broken from 24 Sep:
+#   `if-no-files-found` was indented as a sibling of `with:` instead of a child,
+#   so the security gate never ran once and nothing visible said so. Because
+#   that workflow filters on `paths: contracts/**`, the failure did not even
+#   appear in pull-request checks.
+#
+#   A gate that never runs is worse than a gate that fails, because it leaves no
+#   trace. Workflows are code, so they get linted like code.
+#
+# HOW it is verified:
+#   `actionlint` implements GitHub's workflow schema and reports these errors
+#   offline. The binary is downloaded with a pinned version AND a pinned
+#   checksum, the same pattern secret-scan.yml uses for gitleaks, so the gate
+#   does not depend on what happens to be installed on a runner: that is state,
+#   not a guarantee.
+#
+#   Measured 2026-09-25 with actionlint 1.7.12 over all 16 workflows:
+#     - before the slither.yml fix: 1 error, "unexpected key
+#       \"if-no-files-found\" for step to execute action" [syntax-check]
+#     - after the fix: 0 errors
+#   The checksum below was cross-checked against the release's own
+#   actionlint_1.7.12_checksums.txt.
+#
+# Trigger: only when a workflow file itself changes, which is the whole scope.
+
+name: Workflows Lint
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workflows-lint-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  actionlint:
+    name: actionlint (1.7.12)
+    # windows-local: the pinned asset below is the windows_amd64 build. A Linux
+    # runner would need the linux_amd64 asset and its own checksum.
+    runs-on: [self-hosted, windows-local]
+    timeout-minutes: 10
+
+    env:
+      ACTIONLINT_VERSION: 1.7.12
+      # sha256 of actionlint_1.7.12_windows_amd64.zip
+      ACTIONLINT_SHA256: 6e7241b51e6817ea6a047693d8e6fed13b31819c9a0dd6c5a726e1592d22f6e9
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install actionlint (pinned version, verified checksum)
+        shell: powershell
+        run: |
+          $asset = "actionlint_$($env:ACTIONLINT_VERSION)_windows_amd64.zip"
+          $url = "https://github.com/rhysd/actionlint/releases/download/v$($env:ACTIONLINT_VERSION)/$asset"
+          $archive = Join-Path $env:RUNNER_TEMP $asset
+          Invoke-WebRequest -Uri $url -OutFile $archive -UseBasicParsing
+          $actual = (Get-FileHash -Algorithm SHA256 -Path $archive).Hash.ToLowerInvariant()
+          if ($actual -ne $env:ACTIONLINT_SHA256) {
+            throw "actionlint checksum mismatch for ${asset}: expected $($env:ACTIONLINT_SHA256), got $actual"
+          }
+          $dest = Join-Path $env:RUNNER_TEMP 'actionlint-bin'
+          New-Item -ItemType Directory -Force -Path $dest | Out-Null
+          Expand-Archive -Path $archive -DestinationPath $dest -Force
+          Add-Content -Path $env:GITHUB_PATH -Value $dest
+
+      - name: Lint every workflow (fails closed)
+        shell: powershell
+        run: |
+          actionlint -version
+          # Explicit file list on purpose, for two measured reasons:
+          #   1. PowerShell does not expand globs for native commands, so
+          #      `actionlint .github/workflows/*.yml` would pass the literal
+          #      pattern.
+          #   2. With no argument actionlint walks UP to the enclosing Git
+          #      project, so running it from a subdirectory silently lints a
+          #      different tree. Passing the files removes that ambiguity and
+          #      makes the log state exactly what was checked.
+          $files = Get-ChildItem .github/workflows -Filter *.yml | ForEach-Object { $_.FullName }
+          Write-Host "Linting $($files.Count) workflow files:"
+          $files | ForEach-Object { Write-Host "  $_" }
+          #
+          # -ignore: this repository uses custom runner labels (windows-local)
+          # that actionlint cannot resolve from the file alone. The label is not
+          # the subject of this gate; the schema is.
+          actionlint -ignore 'label ".+" is unknown' @files
+          if ($LASTEXITCODE -ne 0) {
+            throw "actionlint found workflow errors (exit $LASTEXITCODE)"
+          }
