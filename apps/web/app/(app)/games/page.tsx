@@ -16,7 +16,7 @@ export default function GamesPage() {
         <div className="rounded-xl border border-border bg-background-surface p-5">
           <dt className="font-display text-lg font-semibold text-foreground">Cara o cruz</dt>
           <dd className="mt-1 text-sm text-text-muted">
-            Cuando el duelo se crea, la verificación verificable (VRF) asigna a cada jugador su
+            Cuando el duelo se crea, la función aleatoria verificable (VRF) asigna a cada jugador su
             valor. Nadie elige nada — los valores son siempre distintos. El resultado se decide al
             instante.
           </dd>
@@ -29,7 +29,7 @@ export default function GamesPage() {
           </dd>
         </div>
         <div className="rounded-xl border border-border bg-background-surface p-5">
-          <dt className="font-display text-lg font-semibold text-foreground">Mayor / menor</dt>
+          <dt className="font-display text-lg font-semibold text-foreground">Mayor/menor</dt>
           <dd className="mt-1 text-sm text-text-muted">
             La VRF asigna un número a cada jugador. Los valores son siempre distintos. Quien tenga
             el número más alto gana.
@@ -38,8 +38,8 @@ export default function GamesPage() {
         <div className="rounded-xl border border-border bg-background-surface p-5">
           <dt className="font-display text-lg font-semibold text-foreground">Ajedrez</dt>
           <dd className="mt-1 text-sm text-text-muted">
-            Se aplican las reglas del ajedrez. Si la partida termina en tablas, la función de
-            verificación verificable (VRF) decide al ganador.
+            Se aplican las reglas del ajedrez. Si la partida termina en tablas, la función aleatoria
+            verificable (VRF) decide al ganador.
           </dd>
         </div>
         <div className="rounded-xl border border-border bg-background-surface p-5">
