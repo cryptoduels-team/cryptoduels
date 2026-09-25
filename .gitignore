@@ -30,16 +30,19 @@ lcov-report/
 # (https://nextjs.org/docs/app/api-reference/config/typescript), gitignore the file and
 # regenerate locally via `next typegen` (wired into the type-check script).
 apps/web/next-env.d.ts
-# packages/shared/src/ compiled artifacts (*.js, *.d.ts, *.js.map) — source is .ts
+# packages/shared/src/ compiled artifacts (*.js, *.d.ts, *.js.map, *.d.ts.map) — source is .ts
 packages/shared/src/**/*.js
 packages/shared/src/**/*.d.ts
 packages/shared/src/**/*.js.map
-# apps/web/e2e*/ compiled artifacts (*.js, *.d.ts, *.js.map) — source is .ts
+packages/shared/src/**/*.d.ts.map
+# apps/web/e2e*/ compiled artifacts (*.js, *.d.ts, *.js.map, *.d.ts.map) — source is .ts
 apps/web/e2e*/**/*.js
 apps/web/e2e*/**/*.d.ts
 apps/web/e2e*/**/*.js.map
-# apps/web/playwright* config twins (*.js) — source is .ts
+apps/web/e2e*/**/*.d.ts.map
+# apps/web/playwright* config twins (*.js, *.d.ts.map) — source is .ts
 apps/web/playwright*.js
+apps/web/playwright*.d.ts.map
 
 # Stryker mutation testing
 **/.stryker-tmp/

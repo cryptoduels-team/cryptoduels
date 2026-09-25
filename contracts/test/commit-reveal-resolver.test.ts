@@ -9,9 +9,6 @@ import {
   parseUnits,
 } from 'viem';
 
-// viem's tuple inference widens to `unknown` without explicit type.
-type Phase = { p1Committed: boolean; p2Committed: boolean; resolved: boolean; blocksRemaining: bigint };
-
 // ─── Helpers ──────────────────────────────────────────────────────────
 
 /** Build a commitment hash: keccak256(msg.sender, duelId, choice, salt) */
@@ -183,10 +180,8 @@ describe('CommitRevealResolver', () => {
       // P2 reveals Paper (1) → auto-resolves (Paper beats Rock)
       await cr.write.revealChoice([duelId, 1, salt2], { account: player2.account });
 
-      // viem's tuple return for Solidity structs infers as unknown[],
-      // so the derived type is an array not an object — cast is required.
-      const phase = (await cr.read.getPhase([duelId])) as Phase;
-      assert.ok(phase.resolved, 'Duel should be resolved');
+      const [, , resolved] = await cr.read.getPhase([duelId]);
+      assert.ok(resolved, 'Duel should be resolved');
     });
 
     it('P1 commits, P2 commits, P1 reveals, P2 reveals → P1 wins', async () => {
@@ -206,8 +201,8 @@ describe('CommitRevealResolver', () => {
       await cr.write.revealChoice([duelId, 1, salt1], { account: player1.account });
       await cr.write.revealChoice([duelId, 2, salt2], { account: player2.account });
 
-      const phase = (await cr.read.getPhase([duelId])) as Phase;
-      assert.ok(phase.resolved, 'Duel should be resolved');
+      const [, , resolved] = await cr.read.getPhase([duelId]);
+      assert.ok(resolved, 'Duel should be resolved');
     });
   });
 
@@ -395,8 +390,8 @@ describe('CommitRevealResolver', () => {
       // P2 reveals → auto-resolves
       await cr.write.revealChoice([duelId, 1, salt2], { account: player2.account });
 
-      const phase = (await cr.read.getPhase([duelId])) as Phase;
-      assert.ok(phase.resolved, 'Duel should be resolved after valid reveal');
+      const [, , resolved] = await cr.read.getPhase([duelId]);
+      assert.ok(resolved, 'Duel should be resolved after valid reveal');
     });
   });
 
@@ -417,8 +412,8 @@ describe('CommitRevealResolver', () => {
       // First player claims timeout
       await cr.write.claimCommitTimeout([duelId], { account: player1.account });
 
-      const phase = (await cr.read.getPhase([duelId])) as Phase;
-      assert.ok(phase.resolved, 'Duel should be resolved via commit timeout');
+      const [, , resolved] = await cr.read.getPhase([duelId]);
+      assert.ok(resolved, 'Duel should be resolved via commit timeout');
     });
   });
 
@@ -441,8 +436,8 @@ describe('CommitRevealResolver', () => {
       // Claim timeout — P1 (first committer, anti-griefing) wins
       await cr.write.claimTimeout([duelId], { account: player1.account });
 
-      const phase = (await cr.read.getPhase([duelId])) as Phase;
-      assert.ok(phase.resolved, 'Duel should be resolved via timeout claim');
+      const [, , resolved] = await cr.read.getPhase([duelId]);
+      assert.ok(resolved, 'Duel should be resolved via timeout claim');
     });
 
     it('already resolved → cannot claimTimeout', async () => {
