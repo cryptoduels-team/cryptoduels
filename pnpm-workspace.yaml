@@ -47,7 +47,15 @@ overrides:
   # Floor must not sit below a manifest range: an override replaces the declared
   # specifier, so a lower floor makes an apps/web `undici@^7.29.1` bump silently inert.
   "undici": "^7.29.1"
-  "@nomicfoundation/hardhat-utils>undici": "^6.28.0"
+  # Do NOT re-add a scoped floor for hardhat-utils. An override replaces the
+  # declared specifier, so "@nomicfoundation/hardhat-utils>undici": "^6.28.0"
+  # silently forced undici 6 onto hardhat-utils 4.2.0, which requires ^7.29.0
+  # because it calls interceptors.responseError (a v7-only API; v6 had
+  # throwOnError, removed in 7.0.0). Every solc download then threw
+  # "undici.interceptors.responseError is not a function", which Hardhat
+  # reported as HHE905 "check your internet connection". Measured 2026-09-25:
+  # hardhat-utils 4.1.7-4.1.9 declare ^6, 4.2.0+ declare ^7.29.0, and hardhat
+  # 3.17.0 depends on hardhat-utils ^4.2.0. The floor above covers every copy.
   "lodash": ">=4.18.0"
   "defu": ">=6.1.5"
   "@walletconnect/ethereum-provider": ">=2.23.9"
