@@ -3,6 +3,7 @@ pragma solidity 0.8.28;
 
 import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
 import {CryptoDuelsVault} from "../../contracts/CryptoDuelsVault.sol";
+import {CryptoDuelsVaultSkill} from "../../contracts/CryptoDuelsVaultSkill.sol";
 import {CryptoDuelsVaultAdmin} from "../../contracts/CryptoDuelsVaultAdmin.sol";
 import {MockUSDC} from "../../foundry/mocks/MockUSDC.sol";
 import {MockVRFCoordinator} from "../../foundry/mocks/MockVRFCoordinator.sol";
@@ -62,7 +63,7 @@ contract VaultEchidnaProperties {
         ERC1967Proxy proxy = new ERC1967Proxy(
             address(impl),
             abi.encodeCall(
-                CryptoDuelsVault.initialize,
+                CryptoDuelsVaultSkill.initialize,
                 (
                     deployer, deployer,
                     deployer, deployer, deployer,

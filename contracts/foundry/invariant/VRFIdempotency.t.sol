@@ -3,6 +3,7 @@ pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
 import {CryptoDuelsVault} from "../../contracts/CryptoDuelsVault.sol";
+import {CryptoDuelsVaultSkill} from "../../contracts/CryptoDuelsVaultSkill.sol";
 import {CryptoDuelsVaultAdmin} from "../../contracts/CryptoDuelsVaultAdmin.sol";
 import {MockUSDC} from "../mocks/MockUSDC.sol";
 import {MockVRFCoordinator} from "../mocks/MockVRFCoordinator.sol";
@@ -45,7 +46,7 @@ contract VRFIdempotencyTest is Test {
         CryptoDuelsVault impl = new CryptoDuelsVault(address(mockVRF));
         ERC1967Proxy proxy = new ERC1967Proxy(
             address(impl),
-            abi.encodeCall(CryptoDuelsVault.initialize, (
+            abi.encodeCall(CryptoDuelsVaultSkill.initialize, (
                 deployer, deployer,
                 deployer, deployer, deployer,
                 address(mockResolver),
@@ -92,7 +93,7 @@ contract VRFIdempotencyTest is Test {
     function invariant_vrfResolvesToResolved() public view {
         uint256 totalDuels = vault.duelCounter();
         for (uint256 i = 1; i <= totalDuels; i++) {
-            (, , , , , CryptoDuelsVaultAdmin.DuelStatus status, , bytes32 vrfRequestHash) = vault.duels(i);
+            (, , , , , CryptoDuelsVaultAdmin.DuelStatus status, , bytes32 vrfRequestHash, , ) = vault.duels(i);
             if (vrfRequestHash != bytes32(0)) {
                 // Chance duel with a VRF request — check it was resolved
                 // or that the request hash was cleared (late callback path)
