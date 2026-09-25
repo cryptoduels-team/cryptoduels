@@ -289,10 +289,12 @@ contract CryptoDuelsVault is
     }
 
     /**
-     * @notice Resolve a drawn skill duel. The winner is not predictable in
-     *         advance: the VRF seed is already on-chain, but the game record
-     *         only exists once the game has ended, so the decision cannot be
-     *         known before then.
+     * @notice Resolve a drawn skill duel — pays prize to the winner, collects
+     *         fee, and closes both players' `inDuel` flags. The winner is
+     *         determined on-chain from the stored VRF seed + the replay hash,
+     *         so neither party can predict or influence the result. The event
+     *         emits `prize` and `fee` so off-chain consumers never need to
+     *         recompute money from the tier config.
      */
     function resolveSkillDraw(uint256 duelId, bytes32 replayHash) external onlyRole(OPERATOR_ROLE) nonReentrant {
         Duel storage duel = duels[duelId];
@@ -319,7 +321,7 @@ contract CryptoDuelsVault is
         totalEscrow -= pot;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
-        emit SkillDuelDrawDecided(duelId, winner, replayHash, seed);
+        emit SkillDuelDrawDecided(duelId, winner, replayHash, seed, prize, fee);
         if (fee > 0) _distributeFee(fee);
         activeDuelCount--;
     }

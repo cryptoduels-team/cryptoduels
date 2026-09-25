@@ -839,7 +839,7 @@ describe('Skill Games', () => {
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
 
-      const event = receipt.logs.find((log) => {
+      const rawLog = receipt.logs.find((log) => {
         try {
           const decoded = decodeEventLog({
             abi: vault.abi,
@@ -851,7 +851,23 @@ describe('Skill Games', () => {
           return false;
         }
       });
-      assert.ok(event, 'SkillDuelDrawDecided event not found');
+      assert.ok(rawLog, 'SkillDuelDrawDecided event not found');
+
+      // prize and fee must match the contract-computed values
+      const tierAmount = TIER_1.amount;
+      const pot = tierAmount * 2n;
+      const fee = (pot * BigInt(TIER_1.feeBps)) / 10_000n;
+      const prize = pot - fee;
+
+      // biome-ignore lint/suspicious/noExplicitAny: decodeEventLog returns discriminated union; cast OK since we matched eventName above
+      const decoded: any = decodeEventLog({
+        abi: vault.abi,
+        data: rawLog.data,
+        topics: rawLog.topics,
+      });
+      assert.equal(decoded.eventName, 'SkillDuelDrawDecided');
+      assert.equal(decoded.args.prize, prize, 'prize must match computed value');
+      assert.equal(decoded.args.fee, fee, 'fee must match computed value');
     });
 
     it('zero seed works (the zero-seed trap)', async () => {
