@@ -1,7 +1,7 @@
 /**
  * Event processor — routes on-chain events (DuelCreated, DuelResolved,
- * DuelCancelled, Deposited, Withdrawn, SkillDuelResolved, SkillDuelDraw) to
- * domain handlers using txHash+logIndex deduplication.
+ * DuelCancelled, Deposited, Withdrawn, SkillDuelResolved, SkillDuelDrawDecided)
+ * to domain handlers using txHash+logIndex deduplication.
  */
 
 import { GameType } from '@cryptoduels/shared/src/types/duel.js';
@@ -22,13 +22,13 @@ import { handleDuelCancelled } from './commands/cancelled.js';
 import { handleDuelCreated } from './commands/created.js';
 import { handleDuelResolved } from './commands/resolved.js';
 import { startPongDuel } from './pong-handlers.js';
-import { handleSkillDuelDrawEvent, handleSkillDuelResolvedEvent } from './skill-handlers.js';
+import { handleSkillDuelDrawDecidedEvent, handleSkillDuelResolvedEvent } from './skill-handlers.js';
 import type {
   DepositedArgs,
   DuelCancelledArgs,
   DuelCreatedArgs,
   DuelResolvedArgs,
-  SkillDuelDrawArgs,
+  SkillDuelDrawDecidedArgs,
   SkillDuelResolvedArgs,
   WithdrawnArgs,
 } from './types.js';
@@ -198,8 +198,8 @@ export class EventProcessor {
       case 'SkillDuelResolved':
         await this.handleSkillDuelResolved(args as unknown as SkillDuelResolvedArgs, log);
         break;
-      case 'SkillDuelDraw':
-        await this.handleSkillDuelDraw(args as unknown as SkillDuelDrawArgs, log);
+      case 'SkillDuelDrawDecided':
+        await this.handleSkillDuelDrawDecided(args as unknown as SkillDuelDrawDecidedArgs, log);
         break;
       case 'DuelSeedStored':
         this.handleDuelSeedStored(args as unknown as DomainEvents['DuelSeedStored']);
@@ -328,10 +328,15 @@ export class EventProcessor {
     });
   }
 
-  // @security Processes on-chain SkillDuelDraw event. Escrow returned to both players.
-  private async handleSkillDuelDraw(args: SkillDuelDrawArgs, log: Log): Promise<void> {
+  // @security Processes on-chain SkillDuelDrawDecided event. Prize paid on-chain
+  // with a VRF-decided winner. gameType is self-describing in the event args
+  // so the handler works even when the worker has no local state for the duel.
+  private async handleSkillDuelDrawDecided(
+    args: SkillDuelDrawDecidedArgs,
+    log: Log,
+  ): Promise<void> {
     const gameType = toGameType(args.gameType);
-    await handleSkillDuelDrawEvent(args, log, gameType, {
+    await handleSkillDuelDrawDecidedEvent(args, log, gameType, {
       duelState: this.duelState,
       sessions: this.sessions,
       matchmaking: this.matchmaking,

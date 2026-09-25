@@ -90,7 +90,7 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     event UpgradeCancelled(address indexed previouslyScheduledImpl, uint256 cancelledAt);
     event DuelSeedStored(uint256 indexed duelId, uint256 seed);
     event DuelSeedRequested(uint256 indexed duelId, bytes32 requestHash);
-    event SkillDuelDrawDecided(uint256 indexed duelId, uint8 winner, bytes32 replayHash, uint256 seed, uint256 prize, uint256 fee);
+    event SkillDuelDrawDecided(uint256 indexed duelId, uint8 winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee, uint256 seed);
 
     // ─── Admin Errors ───────────────────────────────────────────────────
     error ZeroAddress();

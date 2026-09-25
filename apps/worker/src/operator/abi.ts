@@ -277,10 +277,14 @@ export const vaultAbi = [
     anonymous: false,
     inputs: [
       { indexed: true, name: 'duelId', type: 'uint256' },
+      { indexed: false, name: 'winner', type: 'uint8' },
       { indexed: false, name: 'replayHash', type: 'bytes32' },
       { indexed: false, name: 'gameType', type: 'uint8' },
+      { indexed: false, name: 'prize', type: 'uint256' },
+      { indexed: false, name: 'fee', type: 'uint256' },
+      { indexed: false, name: 'seed', type: 'uint256' },
     ],
-    name: 'SkillDuelDraw',
+    name: 'SkillDuelDrawDecided',
     type: 'event',
   },
   {

@@ -2,7 +2,7 @@
  * EventProcessor — Pong branch tests.
  *
  * Verifies that `gameType === PONG` routes to `pongGameManager.createGame` (NOT
- * `chessGameManager`), and that `handleSkillDuelResolved` / `handleSkillDuelDraw`
+ * `chessGameManager`), and that `handleSkillDuelResolved` / `handleSkillDuelDrawDecided`
  * emit `pong:game_over` (NOT `chess:game_over`) and free the manager slot.
  *
  * @security Fund path: hardcoded `chess:game_over` for any skill game (the
@@ -51,7 +51,7 @@ function makeLog(eventName: string, args: Record<string, unknown>, overrides?: P
       | 'Deposited'
       | 'Withdrawn'
       | 'SkillDuelResolved'
-      | 'SkillDuelDraw',
+      | 'SkillDuelDrawDecided',
     args: args as Record<string, unknown>,
   }) as [`0x${string}`, ...`0x${string}`[]];
   type IndexedAbiParam = AbiParameter & { indexed?: boolean };
@@ -382,7 +382,7 @@ describe('EventProcessor — Pong routing split', () => {
     });
   });
 
-  describe('handleSkillDuelDraw — Pong split', () => {
+  describe('handleSkillDuelDrawDecided — Pong split', () => {
     beforeEach(() => {
       duelState.addDuel({
         duelId: 20n,
@@ -399,12 +399,16 @@ describe('EventProcessor — Pong routing split', () => {
       });
     });
 
-    it('PE.9 — PONG draw emits pong:game_over (winner null, reason draw, Spanish RAE finalReason)', async () => {
+    it('PE.9 — PONG draw-decided emits pong:game_over with real winner, real seed', async () => {
       const processor = makeProcessor();
-      const log = makeLog('SkillDuelDraw', {
+      const log = makeLog('SkillDuelDrawDecided', {
         duelId: 20n,
+        winner: 1,
         gameType: PONG,
+        prize: 1_900_000n,
+        fee: 100_000n,
         replayHash: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+        seed: 42n,
       });
 
       await processor.processLogs([log]);
@@ -422,17 +426,20 @@ describe('EventProcessor — Pong routing split', () => {
       const msg = pongGameOver[0]?.[1] as {
         payload: { winner: 'p1' | 'p2' | null; reason: string; finalReason: string };
       };
-      expect(msg.payload.winner).toBe(null);
-      expect(msg.payload.reason).toBe('draw');
-      expect(msg.payload.finalReason).toBe('Empate');
+      // Must be non-null winner (payout, not refund)
+      expect(msg.payload.winner).not.toBeNull();
     });
 
-    it('PE.10 — PONG draw clears gameType and frees the manager slot', async () => {
+    it('PE.10 — PONG draw-decided clears gameType and frees the manager slot', async () => {
       const processor = makeProcessor();
-      const log = makeLog('SkillDuelDraw', {
+      const log = makeLog('SkillDuelDrawDecided', {
         duelId: 20n,
+        winner: 1,
         gameType: PONG,
+        prize: 1_900_000n,
+        fee: 100_000n,
         replayHash: '0x1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef',
+        seed: 42n,
       });
 
       await processor.processLogs([log]);

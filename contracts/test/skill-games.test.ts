@@ -10,6 +10,7 @@ import { deployFixture, withDepositsFixture } from './helpers/fixtures.js';
 // ─── Helpers ────────────────────────────────────────────────────────────
 
 const CHESS_GAME_TYPE = 10; // arbitrary skill game type
+const PONG_GAME_TYPE = 11; // arbitrary skill game type
 const REPLAY_HASH = keccak256(toBytes('replay-data-chess-game-1'));
 
 /** Deploy + configure Chess as skill game type. */
@@ -868,6 +869,65 @@ describe('Skill Games', () => {
       assert.equal(decoded.eventName, 'SkillDuelDrawDecided');
       assert.equal(decoded.args.prize, prize, 'prize must match computed value');
       assert.equal(decoded.args.fee, fee, 'fee must match computed value');
+      assert.equal(decoded.args.gameType, CHESS_GAME_TYPE, 'gameType must match the skill game');
+    });
+
+    it('emits SkillDuelDrawDecided event with gameType for Pong draw', async () => {
+      const base = await withSkillGameFixture();
+
+      // Mark game type 11 (Pong) as skill game
+      await base.vault.write.setSkillGameType([PONG_GAME_TYPE, true], {
+        account: base.owner.account,
+      });
+
+      // Create skill duel — no VRF at creation (lazy)
+      await base.vault.write.createDuel(
+        [base.player1.account.address, base.player2.account.address, PONG_GAME_TYPE, 1],
+        { account: base.operator.account },
+      );
+
+      // Request the seed lazily
+      await base.vault.write.requestDuelSeed([1n], {
+        account: base.operator.account,
+        value: parseUnits('0.02', 18),
+      });
+
+      const duel = await base.vault.read.duels([1n]);
+      const reqHash = duel[DUEL_FIELD.vrfRequestHash];
+      // Fulfill with seed=42
+      await base.vrfCoordinator.write.fulfillRandomSeed([
+        base.vault.address,
+        reqHash,
+        42n,
+      ]);
+
+      const hash = await base.vault.write.resolveSkillDraw([1n, REPLAY_HASH], {
+        account: base.operator.account,
+      });
+      const receipt = await base.publicClient.waitForTransactionReceipt({ hash });
+
+      const rawLog = receipt.logs.find((log) => {
+        try {
+          const decoded = decodeEventLog({
+            abi: base.vault.abi,
+            data: log.data,
+            topics: log.topics,
+          });
+          return decoded.eventName === 'SkillDuelDrawDecided';
+        } catch {
+          return false;
+        }
+      });
+      assert.ok(rawLog, 'SkillDuelDrawDecided event not found for Pong');
+
+      // biome-ignore lint/suspicious/noExplicitAny: decodeEventLog returns discriminated union; cast OK since we matched eventName above
+      const decoded: any = decodeEventLog({
+        abi: base.vault.abi,
+        data: rawLog.data,
+        topics: rawLog.topics,
+      });
+      assert.equal(decoded.eventName, 'SkillDuelDrawDecided');
+      assert.equal(decoded.args.gameType, PONG_GAME_TYPE, 'gameType must match the Pong skill game');
     });
 
     it('zero seed works (the zero-seed trap)', async () => {

@@ -3,8 +3,8 @@
  *
  * Round 5 guard paths: VRF tracking requires both publicClient AND vaultAddress
  * (partial-deps skip), chess game init guard (chessGameManager present/absent).
- * Skill duel fallbacks: SkillDuelResolved and SkillDuelDraw without deliveryManager
- * fall back to sessions.notifyPlayers.
+ * Skill duel fallbacks: SkillDuelResolved and SkillDuelDrawDecided without
+ * deliveryManager fall back to sessions.notifyPlayers.
  *
  * Split from the original 1787 LoC processor-mutation-coverage.test.ts (PR-B3).
  */
@@ -65,7 +65,7 @@ function makeLog(eventName: string, args: Record<string, unknown>, overrides?: P
       | 'Deposited'
       | 'Withdrawn'
       | 'SkillDuelResolved'
-      | 'SkillDuelDraw',
+      | 'SkillDuelDrawDecided',
     args: args as Record<string, unknown>,
   }) as [`0x${string}`, ...`0x${string}`[]];
 
@@ -270,9 +270,9 @@ describe('EventProcessor mutation coverage — round 5 guards + skill fallbacks'
     });
 
     /**
-     * MK-P-18 — SkillDuelDraw WITHOUT deliveryManager → fallback path.
+     * MK-P-18 — SkillDuelDrawDecided WITHOUT deliveryManager → fallback path.
      */
-    it('SkillDuelDraw without deliveryManager falls back to sessions.notifyPlayers', async () => {
+    it('SkillDuelDrawDecided without deliveryManager falls back to sessions.notifyPlayers', async () => {
       const duelState = new DuelStateManager();
       const sessions = makeSessions();
       const matchmaking = new MatchmakingQueue();
@@ -299,8 +299,16 @@ describe('EventProcessor mutation coverage — round 5 guards + skill fallbacks'
       await processor.processLogs([createdLog]);
 
       const drawLog = makeLog(
-        'SkillDuelDraw',
-        { duelId: 6n, replayHash: TX_HASH, gameType: CHESS },
+        'SkillDuelDrawDecided',
+        {
+          duelId: 6n,
+          winner: 1,
+          replayHash: TX_HASH,
+          gameType: CHESS,
+          seed: 42n,
+          prize: 1_900_000n,
+          fee: 100_000n,
+        },
         { logIndex: 1 },
       );
       await processor.processLogs([drawLog]);

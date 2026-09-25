@@ -321,7 +321,7 @@ contract CryptoDuelsVault is
         totalEscrow -= pot;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
-        emit SkillDuelDrawDecided(duelId, winner, replayHash, seed, prize, fee);
+        emit SkillDuelDrawDecided(duelId, winner, replayHash, duel.gameType, prize, fee, seed);
         if (fee > 0) _distributeFee(fee);
         activeDuelCount--;
     }

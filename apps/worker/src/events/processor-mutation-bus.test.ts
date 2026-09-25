@@ -65,7 +65,7 @@ function makeLog(eventName: string, args: Record<string, unknown>, overrides?: P
       | 'Deposited'
       | 'Withdrawn'
       | 'SkillDuelResolved'
-      | 'SkillDuelDraw',
+      | 'SkillDuelDrawDecided',
     args: args as Record<string, unknown>,
   }) as [`0x${string}`, ...`0x${string}`[]];
 
@@ -331,9 +331,9 @@ describe('EventProcessor mutation coverage — bus mechanics', () => {
     });
 
     /**
-     * MK-P-24 — kill bus?.emit + txHash for SkillDuelDraw (L603 + L606).
+     * MK-P-24 — kill bus?.emit + txHash for SkillDuelDrawDecided (L603 + L606).
      */
-    it('SkillDuelDraw emits DuelCancelled with real txHash (kills L603 + L606)', async () => {
+    it('SkillDuelDrawDecided emits DuelResolved with real seed (kills L603 + L606)', async () => {
       const ctx = createTestContext();
       const createdLog = makeLog('DuelCreated', {
         duelId: 8n,
@@ -348,16 +348,26 @@ describe('EventProcessor mutation coverage — bus mechanics', () => {
       const TX =
         '0x6666ffff6666ffff6666ffff6666ffff6666ffff6666ffff6666ffff6666ffff' as `0x${string}`;
       const drawLog = makeLog(
-        'SkillDuelDraw',
-        { duelId: 8n, replayHash: TX, gameType: CHESS },
+        'SkillDuelDrawDecided',
+        {
+          duelId: 8n,
+          winner: 1,
+          replayHash: TX,
+          gameType: CHESS,
+          seed: 42n,
+          prize: 1_900000n,
+          fee: 100000n,
+        },
         { logIndex: 1, transactionHash: TX },
       );
       await ctx.processor.processLogs([drawLog]);
 
       const emitMock = vi.mocked(ctx.bus.emit);
-      const cancelledEvent = emitMock.mock.calls.find((c) => c[0] === 'DuelCancelled');
-      const payload = cancelledEvent?.[1] as { txHash?: string } | undefined;
+      const resolvedEvent = emitMock.mock.calls.find((c) => c[0] === 'DuelResolved');
+      expect(resolvedEvent).toBeDefined();
+      const payload = resolvedEvent?.[1] as { txHash?: string; seed?: string } | undefined;
       expect(payload?.txHash).toBe(TX);
+      expect(payload?.seed).toBe('42');
     });
   });
 });

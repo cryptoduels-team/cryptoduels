@@ -41,8 +41,12 @@ export interface SkillDuelResolvedArgs {
   readonly fee: bigint;
 }
 
-export interface SkillDuelDrawArgs {
+export interface SkillDuelDrawDecidedArgs {
   readonly duelId: bigint;
+  readonly winner: number;
   readonly replayHash: `0x${string}`;
   readonly gameType: number;
+  readonly prize: bigint;
+  readonly fee: bigint;
+  readonly seed: bigint;
 }
