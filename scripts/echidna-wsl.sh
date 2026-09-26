@@ -38,6 +38,11 @@ readonly URL="https://github.com/crytic/echidna/releases/download/v${VERSION}/${
 readonly SHA256="436d26cb5af34c6c525812b857ac53f218c7f6ad07d69495ef88bc4cdc85c764"
 readonly TOOLS_DIR="${HOME}/.ci-echidna"
 readonly BIN="${TOOLS_DIR}/echidna"
+# crytic-compile is what echidna uses to compile the contract, and here it lives
+# only inside the security venv that also provides Slither. It is not on the
+# global PATH, which is why the first version of this script could not compile
+# anything and yet reported a failure as if a campaign had run.
+readonly SECURITY_VENV_BIN="${HOME}/venvs/sec/bin"
 
 # The gate runs a bounded smoke test rather than the full campaign echidna.yaml
 # asks for (testLimit 100000), because a 20-minute job cannot finish that. These
@@ -100,6 +105,13 @@ run_echidna() {
   [ -f echidna.yaml ] || die "no echidna.yaml at $repo_root -- the campaign would analyse nothing"
   [ -d contracts ] || die "no contracts/ at $repo_root -- the campaign would analyse nothing"
 
+  if [ -x "${SECURITY_VENV_BIN}/crytic-compile" ]; then
+    PATH="${SECURITY_VENV_BIN}:${PATH}"
+    export PATH
+  fi
+  command -v crytic-compile >/dev/null 2>&1 \
+    || die "crytic-compile is not on the PATH, so echidna cannot compile the contract (see docs/runbooks/wsl-setup.md)"
+
   # Target the property contract's file, not the contracts/ directory. With the
   # directory, crytic-compile selects a framework whose source paths do not
   # include test/echidna/, and echidna stops with 'Given contract
@@ -131,11 +143,11 @@ run_echidna() {
 
   case "$status" in
     0)
-      echo "verdict: pass -- the campaign ran and found no counterexample"
+      echo "verdict: pass -- echidna reported no counterexample, and its output contains no deployment failure"
       exit 0
       ;;
     1)
-      echo "verdict: fail -- the campaign found a counterexample, see echidna-results.txt" >&2
+      echo "verdict: fail -- echidna reported a failure. It returns this status both for a failing property and for an error it hit while running, so read echidna-results.txt to tell which one it was." >&2
       exit 1
       ;;
     *)
