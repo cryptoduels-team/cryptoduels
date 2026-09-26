@@ -134,9 +134,7 @@ pendiente-*.md
 gitleaks.sarif
 # Written by scripts/security-slither-wsl.sh and the Slither workflow
 contracts/slither-results.json
-# Written by the Echidna campaign (uploaded as artifact, not committed)
-echidna-results.txt
-# Written by crytic-compile on every Slither or Echidna run
+# Written by crytic-compile on every Slither run
 crytic-export/
 # Written by the Aderyn workflow
 contracts/aderyn-results.json

@@ -29,12 +29,14 @@ The following CI checks MUST pass before any deploy:
 | Contract tests | `contracts-tests.yml` | blocking |
 | Slither HIGH | `slither.yml` | blocking |
 | Aderyn HIGH | `aderyn.yml` | blocking |
-| Echidna properties | `echidna.yml` | blocking |
+
 | Secret scan | `secret-scan.yml` | blocking |
 | pnpm audit | `security-audit.yml` | blocking |
 | Semgrep OSS | `security-audit.yml` | informational |
 | BDD tests | `bdd.yml` | blocking |
 | E2E money paths | `e2e.yml` | blocking |
+
+The Echidna gate was retired: it never produced a result. See `odd/tasks/echidna-gate-never-ran.md`.
 
 ## Branch protection
 

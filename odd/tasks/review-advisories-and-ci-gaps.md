@@ -130,7 +130,7 @@ de config del runner, fuera del scope de este PR.
 - `.github/workflows/bdd-mutation.yml` — R3-001
 - `.github/workflows/contracts-tests.yml` — R3-001
 - `.github/workflows/deploy-worker.yml` — R3-001
-- `.github/workflows/echidna.yml` — R3-001
+
 - `.github/workflows/e2e.yml` — R3-001
 - `.github/workflows/env-sync.yml` — R3-001
 - `.github/workflows/hooks.yml` — R3-001

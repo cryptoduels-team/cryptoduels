@@ -103,20 +103,33 @@ Cuatro piezas no se conectan entre sí:
 La cobertura de invariantes que **sí corre** para el vault es la suite de
 Foundry bajo `contracts/foundry/invariant/`.
 
-## Decisión pendiente
+## Decisión
 
-Se presenta como opciones; ninguna se elige aquí:
+Se eligió **retirar el gate de Echidna**. El razonamiento:
 
-1. **Retirar el gate de Echidna** y dejar que el suite de invariantes de Foundry
-   sea la única cobertura de propiedades.
-2. **Portar la propiedad** a un modelo que no dependa de cheatcodes de Forge, de
-   modo que sea ejecutable bajo Echidna (o Medusa).
-3. **Dejar el gate rojo y honesto** hasta que se decida una de las dos opciones
-   anteriores.
+- La cobertura de invariantes que el gate pretendía aportar ya se ejecuta en el
+  suite de Foundry bajo `contracts/foundry/invariant/`.
+- El gate no podía volver verde sin antes arreglar el contrato de propiedades y
+  reemplazar el modelo de actores del handler (que depende de cheatcodes de
+  Forge inertes bajo Echidna); eso es un proyecto en sí mismo.
+- Un gate que no puede volver verde enseña al equipo a ignorar rojo.
 
-## Qué garantiza el script ahora
+### Qué sigue
 
-El script no puede reportar éxito cuando el contrato no se desplegó. El check
-de la traza `Deploying the contract .* failed` captura el modo de fallo que se
-midió. El gate sigue fallando, pero ahora el fallo es real y documentado, no
-inerte.
+Portar la suite de propiedades a un modelo sin cheatcodes de Forge, y dar a
+Medusa un objetivo que exista, es una tarea separada, no una carga sobre esta
+rama.
+
+### Ficheros retirados
+
+- `.github/workflows/echidna.yml`
+- `echidna.yaml`
+- `scripts/echidna-wsl.sh`
+- `contracts/test/echidna/VaultEchidnaProperties.t.sol`
+- `contracts/medusa.json`
+
+## Cobertura restante
+
+La cobertura de invariantes que corre actualmente para el vault es la suite de
+Foundry bajo `contracts/foundry/invariant/`, ejecutada por el paso
+`Run invariant tests (Foundry)` del job `Contract Tests` en `contracts-tests.yml`.
