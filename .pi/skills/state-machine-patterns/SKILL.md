@@ -456,6 +456,5 @@ duel.isActive = true; duel.isResolved = true  // estado inválido: ambos true
 | Saga para flujos multi-step | `saga-orchestration` |
 | Verification state machine (frontend) | `game-result-verification` |
 | Matchmaking queue engine (Redis, pairing) | `matchmaking-engine` |
-| Commit-reveal pattern (post-MVP) | `commit-reveal-games` |
 | USDC approve → deposit flow | `usdc-erc20-approval-flows` |
 | inDuel mapping invariant | `defi-security` |
