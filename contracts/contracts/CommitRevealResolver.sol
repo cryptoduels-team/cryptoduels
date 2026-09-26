@@ -34,6 +34,9 @@ contract CommitRevealResolver {
     /// @notice The reveal deadline block has not been reached yet.
     error RevealDeadlineNotPassed();
 
+    /// @notice The commit deadline block has not been reached yet.
+    error CommitDeadlineNotPassed();
+
     /// @notice The reveal deadline block has already passed.
     error RevealDeadlinePassed();
 
@@ -145,7 +148,6 @@ contract CommitRevealResolver {
             phase.p2Committed = true;
 
             // Both committed — start reveal deadline
-            phase.resolved = false;
         }
 
         // Store entry amount on first commit (from the Vault)
@@ -291,7 +293,7 @@ contract CommitRevealResolver {
         // Only P1 committed, P2 never joined
         Commitment storage c1 = _commitments[duelId][p1];
         uint256 commitDeadline = c1.commitBlock + COMMIT_DEADLINE_BLOCKS;
-        if (block.number <= commitDeadline) revert RevealDeadlineNotPassed();
+        if (block.number <= commitDeadline) revert CommitDeadlineNotPassed();
 
         // Committer gets refund
         _refundBoth(duelId, p1);
