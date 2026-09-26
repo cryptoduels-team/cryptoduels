@@ -182,9 +182,7 @@ The production hook now implements `FINALIZED` (grv-04); only `TIMEOUT` remains 
 Tiebreaks do not exist. The on-chain `GameResolver` uses `_distinctPair(seed, options)`
 for Dice (range 6) and HigherLower (range 100), which mathematically guarantees that both
 players receive different values. The shared TypeScript `GamePluginRegistry` mirrors this
-disjoint-pair construction (`packages/shared/src/types/game-plugin.ts`). The `GameResult`
-type carries `isTie: boolean` only for future skill games (Chess); every VRF instant game
-sets it to `false` because a tie is structurally impossible.
+disjoint-pair construction (`packages/shared/src/types/game-plugin.ts`). Every VRF instant game resolver hardcodes `isTie: false` — the `GameResult.isTie` JSDoc states it is "set to `true` only for skill games (Chess) on draws" (`apps/web/src/games/types.ts`) — but each resolver guarantees it is always `false` at runtime.
 
 Each game resolver delegates to the canonical registry and never computes a winner from
 raw seed moduli. The truth is in the resolver source files — read them when you need
@@ -199,7 +197,7 @@ the exact algorithm:
 All three resolvers return `isTie: false` (hardcoded in the return object).
 **Do not write tiebreak logic — there is nothing to break.**
 
-**Production wiring:** the shipped dispatcher is `apps/web/src/games/interpret-seed.ts` — `interpretSeed(seed, gameType, players)` delegates to each game plugin's `interpretResult` (`coin-flip/`, `dice/`, `higher-lower/`; plugin structure owned by `add-game` skill). `players: [address, address]` lets resolvers return the real winner address instead of a `1 | 2` index; the seed assigns both values, no player-choice games exist. The per-game math above must stay in parity with `GameResolver.sol` (`@security PARITY` comment in the dispatcher); the dispatcher throws on unknown `gameType`.
+**Production wiring:** the shipped dispatcher is `apps/web/src/games/interpret-seed.ts` — `interpretSeed(seed, gameType, players)` delegates to each game plugin's `interpretResult` (`coin-flip/`, `dice/`, `higher-lower/`; plugin structure owned by `add-game` skill). `players: [address, address]` lets resolvers return the real winner address instead of a `1 | 2` index; the seed assigns both values, no player-choice games exist. The per-game math in the table above must stay in parity with `GameResolver.sol` (`@security PARITY: Each delegate MUST produce identical results to GameResolver.sol` in the dispatcher); the dispatcher throws on unknown `gameType`.
 
 ---
 
