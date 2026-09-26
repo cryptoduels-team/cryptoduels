@@ -1,4 +1,4 @@
-import { GameType } from './duel.js';
+import { GameType } from './duel';
 
 export interface GamePlugin {
   readonly gameType: GameType;
