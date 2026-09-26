@@ -223,11 +223,15 @@ export function interpretHigherLower(seed: bigint): GameResult {
 }
 
 /** Dispatch by gameType number (mirrors contract gameType IDs) */
-export function interpretSeed(gameType: number, seed: bigint): GameResult {
+export function interpretSeed(
+  seed: bigint,
+  gameType: number,
+  players: [string, string],
+): GameResult {
   switch (gameType) {
-    case 0: return interpretCoinFlip(seed);
-    case 1: return interpretDice(seed);
-    case 2: return interpretHigherLower(seed);
+    case 0: return coinFlipResolve(seed, players);
+    case 1: return diceResolve(seed, players);
+    case 2: return higherLowerResolve(seed, players);
     default: throw new Error(`Unknown gameType: ${gameType}`);
   }
 }

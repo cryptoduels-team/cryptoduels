@@ -168,7 +168,6 @@ Nota: `staggerChildren` y `staggerDirection` deprecated en 12.22.0 → usar `del
 - [ ] Bit ranges no se solapan (P1 bits 0-7, P2 bits 8-15, tiebreaker bit 16+)
 - [ ] Tiebreaker bits 16+ (NUNCA 0–15)
 - [ ] `setGameResolver()` con cero duelos `ACTIVE`
-- [ ] `interpretResult` cubre `seed = 0n`
 - [ ] Parity test 100+ seeds passing
 - [ ] `interpretResult` cubre `seed = 0n` y casos edge (seed 0, overflow, modulo bias) — el seed asigna ambos valores, no hay choice
 - [ ] VRF callback: verificar `duel.status == ACTIVE` (late callbacks pueden llegar tras cancel)
