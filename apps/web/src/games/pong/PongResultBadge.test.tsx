@@ -35,7 +35,7 @@ describe('PongResultBadge', () => {
     expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
   });
 
-  it('PRB.5 — checksummed winnerId vs lowercase playerAddress: renders "¡Victoria!"', () => {
+  it('PRB.5 — checksummed vs lowercase address (case-insensitive): renders "¡Victoria!"', () => {
     render(<PongResultBadge pendingResult={result('0xPlayer')} playerAddress="0xplayer" />);
     expect(screen.getByRole('status')).toHaveTextContent('¡Victoria!');
   });

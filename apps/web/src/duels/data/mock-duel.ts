@@ -83,7 +83,8 @@ export function generateMockResultFromSeed(
   // When a game plugin resolved the result, use it directly (not the fallback pool).
   // This ensures animation and result screen show the same values.
   if (gameResult !== null) {
-    const outcome: 'win' | 'lose' = gameResult.winnerId === playerAddress ? 'win' : 'lose';
+    const outcome: 'win' | 'lose' =
+      gameResult.winnerId.toLowerCase() === playerAddress.toLowerCase() ? 'win' : 'lose';
 
     // When there is a tie (Dice/Higher-Lower), the animation shows a re-roll with
     // cosmetic values (6 vs 1 for Dice, 99 vs 1 for H/L). The result screen must
