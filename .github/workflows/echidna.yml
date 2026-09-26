@@ -27,7 +27,10 @@ permissions:
 jobs:
   echidna-properties:
     name: Echidna v2.3.3 (Vault Properties)
-    # NOTE: echidna binary is Linux-only. Self-hosted runner must be Linux (WSL2 OK).
+    # Echidna binary is Linux-only (no Windows binaries exist on the release
+    # page). This runner is Windows with WSL 2 (Ubuntu distro, user `ci`),
+    # exactly like the slither.yml gate. Exit codes propagate through
+    # `wsl --` (0→0, non-zero→non-zero) so a gate failure is visible.
     runs-on: self-hosted
     timeout-minutes: 20
 
@@ -37,23 +40,96 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Download Echidna v2.3.3
-        # Echidna v2.3.3 — see contract-invariant-testing skill §7 for changelog
-        shell: bash
+      - name: Verify pnpm
+        shell: powershell
         run: |
-          set -euo pipefail
-          curl -fsSL -o echidna.tar.gz https://github.com/crytic/echidna/releases/download/v2.3.3/echidna-2.3.3-x86_64-linux.tar.gz
-          tar -xzf echidna.tar.gz
-          chmod +x echidna
-          ./echidna --version
+          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).packageManager.Split('@')[1]
+          $actual = try { pnpm --version } catch { $null }
+          Write-Host "pnpm $actual (packageManager: $expected)"
+          if ([string]::IsNullOrWhiteSpace($actual)) {
+            Write-Error "pnpm is not on PATH on this runner"
+            exit 1
+          }
 
-      - name: Run Echidna property tests (smoke)
-        # Smoke-validated; flip to blocking after first green run on CI.
-        # Tests vault solvency, fee exactness, inDuel consistency, and escrow.
-        shell: bash
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a0c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        # Foundry resolves the OpenZeppelin sources through node_modules, so the
+        # checkout alone is not enough: without this step Echidna cannot
+        # discover the contracts and the gate reports no analysis.
+        shell: powershell
+        run: pnpm install --frozen-lockfile
+
+      - name: Download and extract Echidna v2.3.3 (Linux userland via WSL)
+        # Windows runner: `shell: bash` resolves to Git Bash which cannot
+        # execute a Linux binary (Exec format error). Using the same
+        # WSL invocation as slither.yml: PowerShell converts Windows paths
+        # to POSIX `/mnt/<drive>/...` and WSL only ever sees POSIX paths.
+        # Exit codes propagate through `wsl --` (0→0, non-zero→non-zero).
+        shell: powershell
         run: |
-          ./echidna contracts/ --config echidna.yaml --contract VaultEchidnaProperties \
-            --test-limit 10000 --seq-len 50 2>&1 | tee echidna-results.txt || true
+          # Convert a Windows path to a WSL-compatible POSIX path.
+          # Do NOT use wslpath on this runner: it loses backslashes.
+          function ConvertTo-WslPath([string]$windowsPath) {
+            $drive = $windowsPath.Substring(0, 1).ToLowerInvariant()
+            $rest = $windowsPath.Substring(2).Replace('\', '/')
+            return "/mnt/$drive$rest"
+          }
+
+          if ($env:RUNNER_OS -eq 'Windows') {
+            $repo = ConvertTo-WslPath $env:GITHUB_WORKSPACE
+            Write-Host "Repo root (WSL): $repo"
+            # Download the Linux binary and extract inside WSL so the
+            # executable gets the right ELF format and the chmod is POSIX.
+            wsl -d Ubuntu -- bash -lc "
+              set -euo pipefail && \
+              cd '$repo' && \
+              curl -fsSL -o echidna-2.3.3-x86_64-linux.tar.gz \\
+                https://github.com/crytic/echidna/releases/download/v2.3.3/echidna-2.3.3-x86_64-linux.tar.gz && \
+              tar -xzf echidna-2.3.3-x86_64-linux.tar.gz && \
+              chmod +x echidna && \
+              ./echidna --version
+            "
+          } else {
+            bash -c '
+              set -euo pipefail && \
+              curl -fsSL -o echidna.tar.gz \\
+                https://github.com/crytic/echidna/releases/download/v2.3.3/echidna-2.3.3-x86_64-linux.tar.gz && \
+              tar -xzf echidna.tar.gz && \
+              chmod +x echidna && \
+              ./echidna --version
+            '
+          }
+
+      - name: Run Echidna property tests (blocking)
+        # Tests vault solvency, fee exactness, inDuel consistency, and escrow.
+        # Exit codes propagate through `wsl --` — this step now fails the gate.
+        shell: powershell
+        run: |
+          function ConvertTo-WslPath([string]$windowsPath) {
+            $drive = $windowsPath.Substring(0, 1).ToLowerInvariant()
+            $rest = $windowsPath.Substring(2).Replace('\', '/')
+            return "/mnt/$drive$rest"
+          }
+
+          if ($env:RUNNER_OS -eq 'Windows') {
+            $repo = ConvertTo-WslPath $env:GITHUB_WORKSPACE
+            wsl -d Ubuntu -- bash -lc "
+              set -euo pipefail && \
+              cd '$repo' && \
+              ./echidna contracts/ --config echidna.yaml --contract VaultEchidnaProperties \\
+                --test-limit 10000 --seq-len 50 2>&1 | tee echidna-results.txt
+            "
+          } else {
+            bash -c '
+              set -euo pipefail && \
+              ./echidna contracts/ --config echidna.yaml --contract VaultEchidnaProperties \\
+                --test-limit 10000 --seq-len 50 2>&1 | tee echidna-results.txt
+            '
+          }
 
       - name: Upload Echidna results on failure
         if: failure()

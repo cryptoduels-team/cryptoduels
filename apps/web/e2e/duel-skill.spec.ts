@@ -99,6 +99,11 @@ test.describe('Skill duel — Pong', () => {
   test('pong forfeit button visible with text "Rendirse"', async ({ page }) => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-forfeit');
 
+    // Ensure the game component is fully mounted.
+    await expect(page.locator('canvas[aria-label="Campo de Pong"]')).toBeVisible({
+      timeout: 10_000,
+    });
+
     const forfeitBtn = page.getByText('Rendirse');
     await expect(forfeitBtn).toBeVisible({ timeout: 10_000 });
   });
@@ -108,15 +113,17 @@ test.describe('Skill duel — Pong', () => {
   }) => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-forfeit-flow');
 
+    // Ensure the game component is fully mounted before interacting.
+    // In headless Chromium the canvas from motion/react may take a frame
+    // to paint, and the forfeit button is rendered inside the game component.
+    await expect(page.locator('canvas[aria-label="Campo de Pong"]')).toBeVisible({
+      timeout: 10_000,
+    });
+
     // Step 1: Click "Rendirse" — first click arms the confirmation.
-    // Framer Motion's m.button gesture system (whileTap/whileHover) doesn't fire
-    // pointer events in headless Chrome. We need the component-level fix to make
-    // onClick fire on native click events regardless of the gesture system.
-    // The PongForfeitButton needs an onClick handler that fires on 'click' events,
-    // not solely on gesture events — see component fix needed.
-    // TODO: fix PongForfeitButton to fire onClick reliably in headless.
-    // Until then, this test correctly identifies a broken forfeit flow in headless.
-    // Using Playwright's click action (which reaches React's onClick in headed mode).
+    // The PongForfeitButton now uses a native <button> with CSS transitions
+    // instead of Framer Motion's gesture system, so onClick fires reliably
+    // in headless Chromium.
     const forfeitBtn = page.getByText('Rendirse');
     await expect(forfeitBtn).toBeVisible({ timeout: 5_000 });
     await forfeitBtn.click();
@@ -127,9 +134,8 @@ test.describe('Skill duel — Pong', () => {
     });
 
     // Step 3: Click again to confirm forfeit.
-    // force: true required because Playwright's actionability check on <m.button>
-    // considers it unstable due to Framer Motion's scale animation.
-    await page.locator('button').filter({ hasText: 'Seguro' }).click({ force: true });
+    // No force needed: the button is a native <button> with CSS transitions.
+    await page.locator('button').filter({ hasText: 'Seguro' }).click();
 
     // Wait for result in SkillDuelContent
     await waitForResult(page);
@@ -142,9 +148,14 @@ test.describe('Skill duel — Pong', () => {
   test('after forfeit, result shows "Perdiste" (player forfeited)', async ({ page }) => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-loss');
 
+    // Ensure the game component is fully mounted.
+    await expect(page.locator('canvas[aria-label="Campo de Pong"]')).toBeVisible({
+      timeout: 10_000,
+    });
+
     // Forfeit quickly — two-step confirm on the forfeit button.
-    // Framer Motion's m.button doesn't fire onClick in headless Chrome.
-    // The PongForfeitButton needs a component fix.
+    // No force needed: the PongForfeitButton uses a native <button> with CSS
+    // transitions, not Framer Motion's gesture system.
     const forfeitBtn = page.getByText('Rendirse');
     await expect(forfeitBtn).toBeVisible({ timeout: 5_000 });
     await forfeitBtn.click();
@@ -152,7 +163,7 @@ test.describe('Skill duel — Pong', () => {
     await expect(page.locator('button').filter({ hasText: 'Seguro' })).toBeVisible({
       timeout: 5_000,
     });
-    await page.locator('button').filter({ hasText: 'Seguro' }).click({ force: true });
+    await page.locator('button').filter({ hasText: 'Seguro' }).click();
 
     await waitForResult(page);
 
@@ -168,9 +179,14 @@ test.describe('Skill duel — Pong', () => {
   test('"Jugar de nuevo" works after skill game forfeit', async ({ page }) => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-replay');
 
+    // Ensure the game component is fully mounted.
+    await expect(page.locator('canvas[aria-label="Campo de Pong"]')).toBeVisible({
+      timeout: 10_000,
+    });
+
     // Forfeit: two-step confirm on the forfeit button.
-    // Framer Motion's m.button doesn't fire onClick in headless Chrome.
-    // The PongForfeitButton needs a component fix.
+    // No force needed: the PongForfeitButton uses a native <button> with CSS
+    // transitions, not Framer Motion's gesture system.
     const forfeitBtn = page.getByText('Rendirse');
     await expect(forfeitBtn).toBeVisible({ timeout: 5_000 });
     await forfeitBtn.click();
@@ -178,7 +194,7 @@ test.describe('Skill duel — Pong', () => {
     await expect(page.locator('button').filter({ hasText: 'Seguro' })).toBeVisible({
       timeout: 5_000,
     });
-    await page.locator('button').filter({ hasText: 'Seguro' }).click({ force: true });
+    await page.locator('button').filter({ hasText: 'Seguro' }).click();
 
     await waitForResult(page);
 

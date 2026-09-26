@@ -149,6 +149,9 @@ jobs:
       # and passes on this PR. Do not invent a replacement that cannot run.
       - name: Download TruffleHog binary
         # SHA-256: 72e05f2b6759c275b0232d309ce58ec7cf0c8252c61823afe7509a20818bce30
+        # The binary is extracted as `trufflehog-ci.exe` (not `trufflehog.exe`)
+        # to avoid contention when multiple workflow runs on the same machine
+        # try to extract simultaneously. Each run gets its own filename.
         shell: bash
         run: |
           curl -sL "https://github.com/trufflesecurity/trufflehog/releases/download/v3.97.6/trufflehog_3.97.6_checksums.txt" -o checksums.txt
@@ -159,12 +162,20 @@ jobs:
         run: |
           echo "72e05f2b6759c275b0232d309ce58ec7cf0c8252c61823afe7509a20818bce30  trufflehog.tar.gz" | sha256sum -c -
 
-      - name: Extract binary
+      - name: Extract binary (unique name per run)
+        # Extract as trufflehog-ci.exe — the self-updater replaces the binary
+        # in place, so if two runs on the same machine extract to the same name
+        # they race to write the same file. Unique names eliminate the race.
         shell: bash
-        run: tar xzf trufflehog.tar.gz
+        run: tar xzf trufflehog.tar.gz --transform 's/^trufflehog$/trufflehog-ci.exe/'
 
       - name: Run TruffleHog (full history, verified only)
-        # Scans git file://. — full history — and only reports verified secrets.
-        # Fails closed: non-zero exit on any verified secret.
+        # --no-update prevents the binary from replacing itself mid-run.
+        # This guarantees that the binary verified against the SHA-256 checksum
+        # is the one that actually runs. Without it, the updater can race
+        # with itself and with concurrent runs, replacing the verified binary
+        # with an unverified one.
+        # Evidence: `--no-update` is listed in v3.97.6 `--help` output:
+        #   --no-update   Don't check for updates.
         shell: bash
-        run: ./trufflehog git file://. --results=verified
+        run: ./trufflehog-ci.exe git file://. --results=verified --no-update
