@@ -65,14 +65,11 @@ jobs:
 
       - name: Download and extract Echidna v2.3.3 (Linux userland via WSL)
         # Windows runner: `shell: bash` resolves to Git Bash which cannot
-        # execute a Linux binary (Exec format error). Using the same
-        # WSL invocation as slither.yml: PowerShell converts Windows paths
-        # to POSIX `/mnt/<drive>/...` and WSL only ever sees POSIX paths.
-        # Exit codes propagate through `wsl --` (0→0, non-zero→non-zero).
+        # execute a Linux binary (Exec format error). Using WSL with a
+        # PowerShell-written script (LF line endings) so bash never sees
+        # carriage returns — the root cause of `bash: line X: \r: command not found`.
         shell: powershell
         run: |
-          # Convert a Windows path to a WSL-compatible POSIX path.
-          # Do NOT use wslpath on this runner: it loses backslashes.
           function ConvertTo-WslPath([string]$windowsPath) {
             $drive = $windowsPath.Substring(0, 1).ToLowerInvariant()
             $rest = $windowsPath.Substring(2).Replace('\', '/')
@@ -82,17 +79,20 @@ jobs:
           if ($env:RUNNER_OS -eq 'Windows') {
             $repo = ConvertTo-WslPath $env:GITHUB_WORKSPACE
             Write-Host "Repo root (WSL): $repo"
-            # Download the Linux binary and extract inside WSL so the
-            # executable gets the right ELF format and the chmod is POSIX.
-            wsl -d Ubuntu -- bash -lc "
-              set -euo pipefail && \
-              cd '$repo' && \
+            # Write the script to a temp file with Unix (LF) line endings
+            # so bash inside WSL never encounters carriage returns.
+            $script = @"
+              set -euo pipefail
+              cd '$repo'
               curl -fsSL -o echidna-2.3.3-x86_64-linux.tar.gz \\
-                https://github.com/crytic/echidna/releases/download/v2.3.3/echidna-2.3.3-x86_64-linux.tar.gz && \
-              tar -xzf echidna-2.3.3-x86_64-linux.tar.gz && \
-              chmod +x echidna && \
+                https://github.com/crytic/echidna/releases/download/v2.3.3/echidna-2.3.3-x86_64-linux.tar.gz
+              tar -xzf echidna-2.3.3-x86_64-linux.tar.gz
+              chmod +x echidna
               ./echidna --version
-            "
+            "@ -replace "`r`n", "`n"
+            $tmp = [System.IO.Path]::GetTempFileName()
+            [System.IO.File]::WriteAllLines($tmp, $script.Split([Environment]::NewLine), [System.Text.Encoding]::UTF8)
+            wsl -d Ubuntu -- sh -s < "$tmp"
           } else {
             bash -c '
               set -euo pipefail && \
@@ -117,12 +117,17 @@ jobs:
 
           if ($env:RUNNER_OS -eq 'Windows') {
             $repo = ConvertTo-WslPath $env:GITHUB_WORKSPACE
-            wsl -d Ubuntu -- bash -lc "
-              set -euo pipefail && \
-              cd '$repo' && \
+            # Write the script to a temp file with Unix (LF) line endings
+            # so bash inside WSL never encounters carriage returns.
+            $script = @"
+              set -euo pipefail
+              cd '$repo'
               ./echidna contracts/ --config echidna.yaml --contract VaultEchidnaProperties \\
                 --test-limit 10000 --seq-len 50 2>&1 | tee echidna-results.txt
-            "
+            "@ -replace "`r`n", "`n"
+            $tmp = [System.IO.Path]::GetTempFileName()
+            [System.IO.File]::WriteAllLines($tmp, $script.Split([Environment]::NewLine), [System.Text.Encoding]::UTF8)
+            wsl -d Ubuntu -- sh -s < "$tmp"
           } else {
             bash -c '
               set -euo pipefail && \

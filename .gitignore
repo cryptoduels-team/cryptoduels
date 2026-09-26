@@ -61,6 +61,9 @@ contracts/gambit_out/
 contracts/.tmp-mutation-tests/
 contracts/mutation-report*.md
 
+# Subgraph build artefacts (compiled WASM is generated, not versioned)
+subgraph/build/
+
 # Hardhat / Solidity
 contracts/artifacts/
 contracts/out-foundry/

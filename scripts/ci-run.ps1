@@ -70,7 +70,7 @@
 param(
     [string]$SubCommand,
     [string[]]$ExtraArgs,
-    [string[]]$RunnerDirs = @('C:\actions-runner', 'Y:\actions-runner-2'),
+    [string[]]$RunnerDirs = @('C:\actions-runner'),
     [string]$Repo = 'cryptoduels-team/cryptoduels',
     [string]$LogPath = '',
     [int]$FreshnessHours = 24,
@@ -414,7 +414,7 @@ if ([string]::IsNullOrWhiteSpace($SubCommand)) {
     Write-Host "  run -- command   Start, run command, watch, stop (full CI session)"
     Write-Host ""
     Write-Host "Parameters:"
-    Write-Host "  -RunnerDirs      Runner installation directories (default: C:\actions-runner, Y:\actions-runner-2)"
+    Write-Host "  -RunnerDirs      Runner installation directories (default: C:\actions-runner)"
     Write-Host "  -Repo            Owner/repo slug (default: cryptoduels-team/cryptoduels)"
     Write-Host "  -LogPath         Log file path (default: $env:LOCALAPPDATA\ci-runner-session\ci-run.log)"
     Write-Host "  -FreshnessHours  Stale queue window in hours (default: 24)"

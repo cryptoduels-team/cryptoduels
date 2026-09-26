@@ -79,3 +79,30 @@ Mejoras posteriores añadidas fuera de esta tarea original:
    `eslint-config-next`) aún llama.
 5. **Actualización del runbook** (`docs/runbooks/ci-runners.md`) y este
    documento para reflejar los cambios.
+
+## Un solo runner por conflictos de WSL
+
+**Decisión:** reducir a un único runner (`C:\actions-runner`).
+
+**Evidencia observada en una sesión:**
+
+- Ambos runners (C:\actions-runner y Y:\actions-runner-2) comparten el mismo
+  recurso que no es compartible: una distribución WSL (Ubuntu). Slither la usa
+  sola y funciona sin problemas; en cuanto el job de Echidna (también WSL) se
+  activó, ambos empezaron a fallar — ninguna tarea puede poseer la distro
+  mientras la otra está dentro.
+- TruffleHog contendía por el mismo binario en ambos runners:
+  `cannot move binary back ... "El proceso no tiene acceso al archivo porque
+  está siendo utilizado por otro proceso"`. El auto-updater ya está deshabilitado
+  para evitar la carrera, pero la causa raíz es la compartición del runner.
+- Ambos runners comparten etiquetas (`self-hosted,Windows,X64,windows-local`),
+  por lo que el programador no puede forzar un trabajo específico a un runner.
+
+**Reversibilidad:** `Y:\actions-runner-2` sigue instalado pero no se inicia.
+  Restaurar dos runners requiere editar una línea (`RunnerDirs`) en
+  `scripts/ci-run.ps1` y volver a iniciar el segundo runner.
+
+**Fichero afectado:** `scripts/ci-run.ps1` — `RunnerDirs` pasa a
+  `@('C:\actions-runner')` (antes `@('C:\actions-runner', 'Y:\actions-runner-2')`).
+  El parámetro `-RunnerDirs` sigue funcionando para quienes necesiten ambos de
+  forma explícita.
