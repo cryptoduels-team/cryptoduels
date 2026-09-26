@@ -14,10 +14,12 @@ export const GAME_ID_LIST = [
   'coin-flip',
   'dice-roll',
   'higher-lower',
+  'rock-paper-scissors',
 ] as const satisfies readonly GameId[];
 
 export const GAME_ICON_COVERAGE: Record<GameId, boolean> = {
   'coin-flip': true,
   'dice-roll': true,
   'higher-lower': true,
+  'rock-paper-scissors': true,
 };

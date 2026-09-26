@@ -18,8 +18,8 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { GAME_ICONS, getGame, getGameIcon } from './registry';
 
-// gameType range: matches GameResolver.sol uint8 (0..4 currently allocated).
-const REGISTERED_GAME_TYPES = [0, 1, 2, 3, 4] as const;
+// gameType range: matches GameResolver.sol uint8 (0..5 currently allocated).
+const REGISTERED_GAME_TYPES = [0, 1, 2, 3, 4, 5] as const;
 const arbRegisteredGameType = fc.constantFrom(...REGISTERED_GAME_TYPES);
 
 describe('GameRegistry · property-based invariants', () => {

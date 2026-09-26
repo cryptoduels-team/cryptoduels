@@ -27,6 +27,10 @@ const MOCK_RESULTS_BY_GAME: Record<number, { playerValues: string[]; opponentVal
     playerValues: ['87', '34', '65', '12', '91', '47', '73', '28'],
     opponentValues: ['42', '78', '19', '56', '83', '31', '62', '95'],
   },
+  [GameType.ROCK_PAPER_SCISSORS]: {
+    playerValues: ['Piedra', 'Papel', 'Tijera'],
+    opponentValues: ['Piedra', 'Papel', 'Tijera'],
+  },
 };
 
 function randomFrom<T>(arr: T[]): T {
