@@ -30,7 +30,9 @@ export function DiceAnimation({ result, playerAddress, onComplete }: GameAnimati
   const winnerRoll = clampFace(rawWinner);
   const loserRoll = clampFace(rawLoser);
 
-  const isPlayerWinner = result.winnerId === playerAddress;
+  // Case-insensitive compare: wallet (EIP-55) vs duel-state (lowercased).
+  // See build-duel-result.ts for the precedent.
+  const isPlayerWinner = result.winnerId.toLowerCase() === playerAddress.toLowerCase();
   const myRoll = isPlayerWinner ? winnerRoll : loserRoll;
   const opponentRoll = isPlayerWinner ? loserRoll : winnerRoll;
 

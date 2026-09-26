@@ -14,7 +14,9 @@ interface PongResultBadgeProps {
  * to decide the label.
  */
 export function PongResultBadge({ pendingResult, playerAddress }: PongResultBadgeProps) {
-  const isVictory = pendingResult?.winnerId === playerAddress;
+  // Case-insensitive compare: wallet (EIP-55) vs duel-state (lowercased).
+  // See build-duel-result.ts for the precedent.
+  const isVictory = pendingResult?.winnerId.toLowerCase() === playerAddress.toLowerCase();
 
   return (
     <m.p

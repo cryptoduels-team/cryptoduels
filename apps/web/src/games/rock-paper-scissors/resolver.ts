@@ -1,3 +1,4 @@
+import { GameType } from '@cryptoduels/shared/src/types/duel';
 import { createDefaultRegistry } from '@cryptoduels/shared/src/types/game-plugin';
 import type { GameResult } from '../types';
 
@@ -18,9 +19,9 @@ const registry = createDefaultRegistry();
  * is the single source of truth — the contract's logic is mirrored there.
  */
 export function interpretResult(seed: bigint, players: [string, string]): GameResult {
-  const [p1Val, p2Val] = registry.getAssignment(5, seed);
+  const [p1Val, p2Val] = registry.getAssignment(GameType.ROCK_PAPER_SCISSORS, seed);
   const winnerId = registry.resolve(
-    5,
+    GameType.ROCK_PAPER_SCISSORS,
     seed,
     players[0] as `0x${string}`,
     players[1] as `0x${string}`,

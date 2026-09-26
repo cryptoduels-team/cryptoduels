@@ -27,8 +27,10 @@ export function RockPaperScissorsAnimation({
   const winnerElement = result.winnerDisplay;
   const loserElement = result.loserDisplay;
 
-  // Map winner/loser to "you" and "opponent"
-  const isPlayerWinner = result.winnerId === playerAddress;
+  // Map winner/loser to "you" and "opponent" — case-insensitive compare
+  // because playerAddress comes from the wallet (EIP-55) and winnerId from
+  // the duel state (lowercased). See build-duel-result.ts for the precedent.
+  const isPlayerWinner = result.winnerId.toLowerCase() === playerAddress.toLowerCase();
   const myElement = isPlayerWinner ? winnerElement : loserElement;
   const opponentElement = isPlayerWinner ? loserElement : winnerElement;
 

@@ -230,3 +230,35 @@ describe('HigherLowerAnimation — cleanup', () => {
     expect(onComplete).not.toHaveBeenCalled();
   });
 });
+
+describe('HigherLowerAnimation — case-insensitive winnerId/playerAddress compare', () => {
+  it('HLA.19 — checksummed winnerId vs lowercase playerAddress: player wins', () => {
+    render(
+      <HigherLowerAnimation
+        result={result({ winnerDisplay: '78', loserDisplay: '42', winnerId: '0xWinner' })}
+        playerAddress="0xwinner"
+        onComplete={vi.fn()}
+      />,
+    );
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    const [self, _opponent] = bothVisuals();
+    expect(self).toHaveAttribute('data-comparison', 'winner');
+  });
+
+  it('HLA.20 — lowercase winnerId vs checksummed playerAddress: player wins', () => {
+    render(
+      <HigherLowerAnimation
+        result={result({ winnerDisplay: '78', loserDisplay: '42', winnerId: '0xwinner' })}
+        playerAddress="0xWinner"
+        onComplete={vi.fn()}
+      />,
+    );
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    const [self] = bothVisuals();
+    expect(self).toHaveAttribute('data-comparison', 'winner');
+  });
+});

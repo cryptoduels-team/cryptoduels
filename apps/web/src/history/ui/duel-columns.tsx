@@ -3,8 +3,8 @@ import {
   ArrowSquareOutIcon,
   CoinIcon,
   DiceFiveIcon,
+  HandPeaceIcon,
   QuestionIcon,
-  ScissorsIcon,
   TrendUpIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import { type ColumnDef, createColumnHelper, type stockFeatures } from '@tanstack/react-table';
@@ -17,7 +17,7 @@ const GAME_ICON_MAP: Record<GameId, Icon> = {
   'coin-flip': CoinIcon,
   'dice-roll': DiceFiveIcon,
   'higher-lower': TrendUpIcon,
-  'rock-paper-scissors': ScissorsIcon,
+  'rock-paper-scissors': HandPeaceIcon,
 };
 
 const GAME_ICON_COLOR: Record<GameId, string> = {

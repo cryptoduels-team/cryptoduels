@@ -136,6 +136,35 @@ describe('DiceAnimation — winner/loser face mapping', () => {
   });
 });
 
+describe('DiceAnimation — case-insensitive winnerId/playerAddress compare', () => {
+  it('DA.7 — checksummed winnerId vs lowercase playerAddress: player wins', () => {
+    phaseRef.value = 'reveal';
+    render(
+      <DiceAnimation
+        result={result({ winnerDisplay: '6', loserDisplay: '2', winnerId: '0xWinner' })}
+        playerAddress="0xwinner"
+        onComplete={vi.fn()}
+      />,
+    );
+    const field = screen.getByTestId('dice-field-stub');
+    expect(field).toHaveAttribute('data-player-winner', 'true');
+    expect(field).toHaveAttribute('data-my-face', '6');
+  });
+
+  it('DA.8 — lowercase winnerId vs checksummed playerAddress: player wins', () => {
+    phaseRef.value = 'reveal';
+    render(
+      <DiceAnimation
+        result={result({ winnerDisplay: '6', loserDisplay: '2', winnerId: '0xwinner' })}
+        playerAddress="0xWinner"
+        onComplete={vi.fn()}
+      />,
+    );
+    const field = screen.getByTestId('dice-field-stub');
+    expect(field).toHaveAttribute('data-player-winner', 'true');
+  });
+});
+
 describe('DiceAnimation — clampFace for invalid inputs', () => {
   it('DA.5 — winnerDisplay="0" (out of [1,6]) clamps to 1', () => {
     phaseRef.value = 'reveal';
