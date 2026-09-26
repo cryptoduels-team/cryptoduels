@@ -106,3 +106,29 @@ Mejoras posteriores añadidas fuera de esta tarea original:
   `@('C:\actions-runner')` (antes `@('C:\actions-runner', 'Y:\actions-runner-2')`).
   El parámetro `-RunnerDirs` sigue funcionando para quienes necesiten ambos de
   forma explícita.
+
+## El `stop` dejaba runners vivos fuera de su lista
+
+**Defecto, y es consecuencia directa del cambio anterior.** `Cmd-Stop` recorría
+`RunnerDirs`. Al reducir el valor predeterminado a un solo directorio, el segundo
+runner quedó fuera de esa lista y, por tanto, fuera del alcance del `stop`:
+seguía en marcha (un `Runner.Listener` lanzado en una sesión anterior) mientras
+el `stop` informaba de que había terminado. **Un `stop` que dice que paró y deja
+algo corriendo es peor que no tenerlo**, porque el operador deja de mirar. Los
+recursos que la decisión de un solo runner quería liberar seguían ocupados.
+
+**Arreglo.** `stop` pasa a cubrir todos los runners de la máquina, no solo los
+que `start` conoce. La función `Get-RunnerDirsToStop` une los directorios
+configurados con los que descubre en procesos `Runner.Listener` vivos
+(`Get-CimInstance`), validando cada uno por la presencia de `.runner` para no
+aceptar un binario homónimo. La deducción se registra en el log
+(`INFO: a runner is running outside RunnerDirs: ...`) para que un runner
+retirado pero vivo sea **visible** en lugar de silencioso. `Cmd-Stop` y el
+`finally` de `Cmd-Run` usan la misma función, así que ninguna ruta de parada
+puede volver a dejarlo atrás.
+
+**Estado de la máquina, verificado:** `CHRISTIAN-W11` `online`,
+`CHRISTIAN-W11-2` `offline`, un único `Runner.Listener` vivo. No hay servicio de
+Windows, ni tarea programada, ni entrada de arranque que pueda devolverlo a
+línea por su cuenta: ambos los lanzaba `run.cmd` desde `start`, así que la
+retirada es durable y no un estado que se pierda al reiniciar.

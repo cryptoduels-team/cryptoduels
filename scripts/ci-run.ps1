@@ -314,6 +314,37 @@ function Stop-RunnerForDir {
     }
 }
 
+function Get-RunnerDirsToStop {
+    # Stop has to reach every runner on this machine, not only the ones Start
+    # knows about. A runner left out of RunnerDirs is invisible to the old
+    # loop, so it keeps running and keeps holding the shared resources -- the
+    # WSL distro, the tool binaries -- that it was retired to release. The
+    # configured directories and any live runner are both stopped here; the
+    # discovery is logged so a retired-but-alive runner is visible, not silent.
+    $dirs = [System.Collections.Generic.List[string]]::new()
+    foreach ($dir in $RunnerDirs) { $dirs.Add($dir) }
+    try {
+        $listeners = Get-CimInstance Win32_Process -Filter "Name='Runner.Listener.exe'" -ErrorAction Stop
+    } catch {
+        Log "ERROR: runner discovery failed : $($_.Exception.Message)"
+        return $dirs.ToArray()
+    }
+    foreach ($proc in $listeners) {
+        $exePath = $proc.ExecutablePath -as [string]
+        if (-not $exePath) { continue }
+        # <root>\bin\Runner.Listener.exe, so the root is two levels up.
+        $root = Split-Path (Split-Path $exePath -Parent) -Parent
+        if (-not $root) { continue }
+        # Only trust a directory that is really a runner installation.
+        if (-not (Test-Path (Join-Path $root '.runner'))) { continue }
+        if ($dirs -notcontains $root) {
+            Log "INFO: a runner is running outside RunnerDirs: $root"
+            $dirs.Add($root)
+        }
+    }
+    return $dirs.ToArray()
+}
+
 # ---------------------------------------------------------------------------
 # Subcommands
 # ---------------------------------------------------------------------------
@@ -329,7 +360,7 @@ function Cmd-Start {
 function Cmd-Stop {
     RotateLogIfNeeded
     Log "=== stop ==="
-    foreach ($dir in $RunnerDirs) {
+    foreach ($dir in Get-RunnerDirsToStop) {
         Stop-RunnerForDir -Dir $dir
     }
     Log "=== stop done ==="
@@ -414,7 +445,9 @@ if ([string]::IsNullOrWhiteSpace($SubCommand)) {
     Write-Host "  run -- command   Start, run command, watch, stop (full CI session)"
     Write-Host ""
     Write-Host "Parameters:"
-    Write-Host "  -RunnerDirs      Runner installation directories (default: C:\actions-runner)"
+    Write-Host "  -RunnerDirs      Runner directories Start launches (default: C:\actions-runner)"
+    Write-Host "                   Stop always covers every runner running on this machine,"
+    Write-Host "                   including any directory left out of -RunnerDirs."
     Write-Host "  -Repo            Owner/repo slug (default: cryptoduels-team/cryptoduels)"
     Write-Host "  -LogPath         Log file path (default: $env:LOCALAPPDATA\ci-runner-session\ci-run.log)"
     Write-Host "  -FreshnessHours  Stale queue window in hours (default: 24)"
