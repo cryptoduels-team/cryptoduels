@@ -198,8 +198,8 @@ test.describe('Skill duel — Pong', () => {
 
     await waitForResult(page);
 
-    // Click play again (after loss it says "Intentar de nuevo")
-    const replayBtn = page.getByRole('button', { name: /intentar de nuevo/i });
+    // Click play again — ResultState always renders "Jugar de nuevo" regardless of outcome.
+    const replayBtn = page.getByRole('button', { name: /jugar de nuevo/i });
     await expect(replayBtn).toBeVisible();
     await replayBtn.click();
 

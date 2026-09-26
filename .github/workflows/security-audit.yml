@@ -149,25 +149,25 @@ jobs:
       # and passes on this PR. Do not invent a replacement that cannot run.
       - name: Download TruffleHog binary
         # SHA-256: 72e05f2b6759c275b0232d309ce58ec7cf0c8252c61823afe7509a20818bce30
-        # The binary is extracted as `trufflehog-ci.exe` (not `trufflehog.exe`)
-        # to avoid contention when multiple workflow runs on the same machine
-        # try to extract simultaneously. Each run gets its own filename.
+        # The archive root file is `trufflehog.exe` (renamed to `trufflehog-ci.exe`
+        # via --transform in the extract step to avoid contention across concurrent
+        # runs on the same machine).
         shell: bash
         run: |
           curl -sL "https://github.com/trufflesecurity/trufflehog/releases/download/v3.97.6/trufflehog_3.97.6_checksums.txt" -o checksums.txt
-          curl -sL "https://github.com/trufflesecurity/trufflehog/releases/download/v3.97.6/trufflehog_3.97.6_windows_amd64.tar.gz" -o trufflehog.tar.gz
+          curl -sL "https://github.com/trufflesecurity/trufflehog/releases/download/v3.97.6/trufflehog_3.97.6_windows_amd64.tar.gz" -o trufflehog_3.97.6_windows_amd64.tar.gz
 
       - name: Verify checksum
         shell: bash
         run: |
-          echo "72e05f2b6759c275b0232d309ce58ec7cf0c8252c61823afe7509a20818bce30  trufflehog.tar.gz" | sha256sum -c -
+          echo "72e05f2b6759c275b0232d309ce58ec7cf0c8252c61823afe7509a20818bce30  trufflehog_3.97.6_windows_amd64.tar.gz" | sha256sum -c -
 
       - name: Extract binary (unique name per run)
         # Extract as trufflehog-ci.exe — the self-updater replaces the binary
         # in place, so if two runs on the same machine extract to the same name
         # they race to write the same file. Unique names eliminate the race.
         shell: bash
-        run: tar xzf trufflehog.tar.gz --transform 's/^trufflehog$/trufflehog-ci.exe/'
+        run: tar xzf trufflehog_3.97.6_windows_amd64.tar.gz --transform 's/^trufflehog$/trufflehog-ci.exe/'
 
       - name: Run TruffleHog (full history, verified only)
         # --no-update prevents the binary from replacing itself mid-run.
