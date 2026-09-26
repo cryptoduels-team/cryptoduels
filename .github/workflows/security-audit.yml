@@ -157,10 +157,13 @@ jobs:
           set -euo pipefail
           # A transient failure must not fail a security gate, and a retry must
           # not accept a truncated file: the checksum step decides whether what
-          # arrived is what was published.
-          curl -fsSL --retry 3 --retry-delay 5 --retry-connrefused \\
-            "https://github.com/trufflesecurity/trufflehog/releases/download/v3.97.6/trufflehog_3.97.6_windows_amd64.tar.gz" \\
-            -o trufflehog_3.97.6_windows_amd64.tar.gz
+          # arrived is what was published. Keep this on one line: a trailing
+          # backslash inside a YAML block scalar is a trap, and it silently
+          # broke this step once already -- two of them do not continue the line
+          # at all, and bash -n stays quiet about it.
+          asset="trufflehog_3.97.6_windows_amd64.tar.gz"
+          url="https://github.com/trufflesecurity/trufflehog/releases/download/v3.97.6/${asset}"
+          curl -fsSL --retry 3 --retry-delay 5 --retry-connrefused "$url" -o "$asset"
 
       - name: Verify checksum
         shell: bash
