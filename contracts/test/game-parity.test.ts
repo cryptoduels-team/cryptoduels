@@ -161,6 +161,37 @@ describe('GameResolver to GamePlugin parity', () => {
     });
   });
 
+  // --- Rock-Paper-Scissors parity (gameType 5) ---
+
+  describe('Rock-Paper-Scissors parity (gameType 5)', () => {
+    it('winner agrees between chain and TS (boundary seeds)', async () => {
+      const { resolver } = await deploy();
+      const registry = createDefaultRegistry();
+
+      for (const seed of BOUNDARY_SEEDS) {
+        const onChain = await resolver.read.resolve([GameType.ROCK_PAPER_SCISSORS, seed]);
+        const tsResult = registry.resolve(GameType.ROCK_PAPER_SCISSORS, seed, P1, P2);
+        const expected = playerAddress(onChain);
+
+        assert.equal(tsResult, expected, `seed ${seed}: RPS result must match on-chain`);
+      }
+    });
+
+    it('getAssignment agrees between chain and TS (boundary seeds)', async () => {
+      const { resolver } = await deploy();
+      const registry = createDefaultRegistry();
+
+      for (const seed of BOUNDARY_SEEDS) {
+        const [chainP1, chainP2] = await resolver.read.getAssignment([GameType.ROCK_PAPER_SCISSORS, seed]);
+        const [tsP1, tsP2] = registry.getAssignment(GameType.ROCK_PAPER_SCISSORS, seed);
+
+        assert.equal(chainP1, Number(tsP1), `seed=${seed}: chain P1 value must match TS`);
+        assert.equal(chainP2, Number(tsP2), `seed=${seed}: chain P2 value must match TS`);
+        assert.notEqual(chainP1, chainP2, `seed=${seed}: chain values must be distinct`);
+      }
+    });
+  });
+
   // --- Mass parity test ---
 
   describe('Parity across deterministic seeds', () => {
@@ -170,7 +201,7 @@ describe('GameResolver to GamePlugin parity', () => {
       const { resolver } = await deploy();
       const registry = createDefaultRegistry();
 
-      const gameTypes = [GameType.COIN_FLIP, GameType.DICE, GameType.HIGHER_LOWER];
+      const gameTypes = [GameType.COIN_FLIP, GameType.DICE, GameType.HIGHER_LOWER, GameType.ROCK_PAPER_SCISSORS];
       let checked = 0;
 
       for (const seed of seeds) {

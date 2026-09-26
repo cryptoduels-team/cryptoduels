@@ -196,6 +196,59 @@ describe('GameResolver (example-based)', () => {
     });
   });
 
+  // --- Rock-Paper-Scissors (gameType 5) ------------------------------
+
+  describe('Rock-Paper-Scissors (gameType 5)', () => {
+    it('seed=0 -> _distinctPair(0,3) = (0,1) -> player 2 wins (paper beats rock)', async () => {
+      // (0-1+3)%3 = 2 != 1 => player 2 wins
+      const { resolver } = await deploy();
+      const winner = await resolver.read.resolve([5, 0n]);
+      assert.equal(winner, 2);
+      const [p1V, p2V] = await resolver.read.getAssignment([5, 0n]);
+      assert.equal(Number(p1V), 0);
+      assert.equal(Number(p2V), 1);
+    });
+
+    it('seed=3 -> _distinctPair(3,3) = (1,2) -> player 2 wins (paper vs scissors, (1+3-2)%3=2!=1)', async () => {
+      // pairs=6, n=3, first=1, second=2 => (1,2) = (paper, scissors)
+      // (1+3-2)%3 = 2, != 1 => player 2 wins
+      const { resolver } = await deploy();
+      const winner = await resolver.read.resolve([5, 3n]);
+      assert.equal(winner, 2);
+      const [p1V, p2V] = await resolver.read.getAssignment([5, 3n]);
+      assert.equal(Number(p1V), 1);
+      assert.equal(Number(p2V), 2);
+    });
+
+    it('seed=4 -> _distinctPair(4,3) = (2,0) -> player 2 wins (scissors vs rock, player 2 holds rock)', async () => {
+      // pairs=6, n=4, first=2, second=0, 0<2 no inc => (2,0) = (scissors, rock)
+      // (2+3-0)%3 = 2 != 1 => player 2 wins
+      const { resolver } = await deploy();
+      const winner = await resolver.read.resolve([5, 4n]);
+      assert.equal(winner, 2);
+    });
+
+    it('seed=5 -> _distinctPair(5,3) = (2,1) -> player 1 wins (scissors beats paper)', async () => {
+      // pairs=6, n=5, first=2, second=1, 1<2 no inc => (2,1) = (scissors, paper)
+      // (2-1+3)%3 = 1 => player 1 wins
+      const { resolver } = await deploy();
+      const winner = await resolver.read.resolve([5, 5n]);
+      assert.equal(winner, 1);
+    });
+
+    it('mass disjointness: p1Value != p2Value for 200 consecutive seeds', async () => {
+      const { resolver } = await deploy();
+      for (let s = 0n; s < 200n; s++) {
+        const [p1V, p2V] = await resolver.read.getAssignment([5, s]);
+        assert.notEqual(Number(p1V), Number(p2V), `seed=${s}: distinct pair failed`);
+        const winner = await resolver.read.resolve([5, s]);
+        assert.ok(winner === 1 || winner === 2, `seed=${s}: winner must be 1 or 2`);
+        const expected = (Number(p1V) - Number(p2V) + 3) % 3 === 1 ? 1 : 2;
+        assert.equal(winner, expected, `seed=${s}: winner must match pair`);
+      }
+    });
+  });
+
   // --- Invalid Game Type ---------------------------------------------
 
   describe('Invalid game type', () => {

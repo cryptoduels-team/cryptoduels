@@ -35,20 +35,18 @@ describe('DuelStateManager', () => {
      * Minimal ioredis-compatible mock that only exposes the methods needed
      * by `scanRedisPendingDrawSeeds`: scan, hgetall, del.
      */
-    function makeRedisMock(
-      scanResponses: Array<[number | string, string[]]>,
-    ) {
+    function makeRedisMock(scanResponses: Array<[number | string, string[]]>) {
       let scanIndex = 0;
       return {
-        scan: async (
-          _cursor: string | number,
-          ..._args: string[]
-        ): Promise<[string, string[]]> => {
+        scan: async (_cursor: string | number, ..._args: string[]): Promise<[string, string[]]> => {
           const resp = scanResponses[scanIndex++];
           return [String(resp[0]), resp[1]];
         },
-        hgetall: async (_key: string) =>
-          ({ replayHash: '0x000000000000000000000000000000000000000000000000000000000000dead' as `0x${string}`, requestedAt: String(Date.now()) }),
+        hgetall: async (_key: string) => ({
+          replayHash:
+            '0x000000000000000000000000000000000000000000000000000000000000dead' as `0x${string}`,
+          requestedAt: String(Date.now()),
+        }),
         del: async (_key: string) => 1,
       } as unknown as import('ioredis').Redis;
     }

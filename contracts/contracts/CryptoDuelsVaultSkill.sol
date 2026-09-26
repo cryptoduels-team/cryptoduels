@@ -47,7 +47,6 @@ abstract contract CryptoDuelsVaultSkill is
     error NotSkillGame(uint256 duelId);
     error InvalidReplayHash();
 
-
     // ─── Constructor ──────────────────────────────────────────────────
     /// @custom:oz-upgrades-unsafe-allow constructor
     constructor(address _vrfCoordinator) VRFConsumer(_vrfCoordinator) {}

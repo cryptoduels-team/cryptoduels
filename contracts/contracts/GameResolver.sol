@@ -29,6 +29,8 @@ contract GameResolver is IGameResolver {
             return _resolveDice(seed);
         } else if (gameType == 2) {
             return _resolveHigherLower(seed);
+        } else if (gameType == 5) {
+            return _resolveRockPaperScissors(seed);
         } else {
             revert InvalidGameType(gameType);
         }
@@ -37,7 +39,7 @@ contract GameResolver is IGameResolver {
     /**
      * @notice Returns the value assigned to each player (never equal).
      * @dev Mirrors the same helpers used by resolve() so they never disagree.
-     * @param gameType The game identifier (0=CoinFlip, 1=Dice, 2=HigherLower).
+     * @param gameType The game identifier (0=CoinFlip, 1=Dice, 2=HigherLower, 5=RPS).
      * @param seed     The VRF random seed.
      * @return p1Value  Player 1's assigned value.
      * @return p2Value  Player 2's assigned value (guaranteed != p1Value).
@@ -53,6 +55,8 @@ contract GameResolver is IGameResolver {
             return _distinctPair(seed, 6);
         } else if (gameType == 2) {
             return _distinctPair(seed, 100);
+        } else if (gameType == 5) {
+            return _rpsAssignment(seed);
         } else {
             revert InvalidGameType(gameType);
         }
@@ -120,5 +124,32 @@ contract GameResolver is IGameResolver {
     function _resolveHigherLower(uint256 seed) internal pure returns (uint8) {
         (uint8 p1, uint8 p2) = _distinctPair(seed, 100);
         return p1 > p2 ? 1 : 2;
+    }
+
+    /**
+     * @notice Rock-Paper-Scissors: two distinct elements, winner by parity rule.
+     * @dev Options=3 (rock=0, paper=1, scissors=2). Total pair space: 3*2=6.
+     *      p1 wins when (p1 - p2 + 3) % 3 == 1:
+     *        rock(0) beats scissors(2): (0-2+3)%3 = 1 -> p1 wins
+     *        scissors(2) beats paper(1): (2-1+3)%3 = 1 -> p1 wins
+     *        paper(1) beats rock(0):     (1-0+3)%3 = 1 -> p1 wins
+     * Ties are impossible because _distinctPair guarantees different values.
+     * Note: uint8 subtraction can underflow, so we add 3 before subtracting
+     * (Safe because p1+3 >= 3 > p2 when p2 in {0,1,2}).
+     */
+    function _resolveRockPaperScissors(uint256 seed) internal pure returns (uint8) {
+        (uint8 p1, uint8 p2) = _distinctPair(seed, 3);
+        return ((p1 + 3) - p2) % 3 == 1 ? 1 : 2;
+    }
+
+    /**
+     * @notice Rock-Paper-Scissors assignment: returns two distinct values from [0,2].
+     */
+    function _rpsAssignment(uint256 seed)
+        internal
+        pure
+        returns (uint8 p1Value, uint8 p2Value)
+    {
+        return _distinctPair(seed, 3);
     }
 }

@@ -294,8 +294,7 @@ export const config = Object.freeze({
   vrfEstimatorBufferBps: optionalInt('VRF_ESTIMATOR_BUFFER_BPS', 15000),
   /** Callback gas limit for VRF estimate call (default: 500000) */
   vrfCallbackGasLimit: optionalInt('VRF_CALLBACK_GAS_LIMIT', 500_000),
-
-  });
+});
 
 export type Config = typeof config;
 

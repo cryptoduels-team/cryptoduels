@@ -3,6 +3,7 @@ import { before, describe, it } from 'node:test';
 import * as fc from 'fast-check';
 import { network } from 'hardhat';
 import { GameType } from '../helpers/constants.js';
+import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
 
 /**
  * Property-based tests for GameResolver.sol invariants.
@@ -188,8 +189,12 @@ describe('GameResolver -- properties', () => {
   // --- INV-DomainGuard ----------------------------------------------------
 
   describe('INV-DomainGuard (property)', () => {
-    it('gameType in [3, 255] reverts with InvalidGameType', async () => {
-      const invalidGameTypeArb = fc.integer({ min: 3, max: 255 });
+    it('gameType outside the instant set reverts with InvalidGameType', async () => {
+      // Derive invalid set from the single source of truth: all valid instant game types.
+      // Adding a new instant game to INSTANT_GAME_TYPES auto-excludes it from this property.
+      const validInstantSet = new Set(INSTANT_GAME_TYPES);
+      const allInRange = fc.integer({ min: 3, max: 255 });
+      const invalidGameTypeArb = allInRange.filter((gt) => !validInstantSet.has(gt));
 
       await fc.assert(
         fc.asyncProperty(invalidGameTypeArb, seedArb, async (gameType, seed) => {
