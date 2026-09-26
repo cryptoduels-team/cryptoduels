@@ -306,77 +306,7 @@ describe('Security: VRF Request Safety', () => {
     );
   });
 
-  // ─── fulfillExternalSeed security tests (Fix 1) ────────────────────
-
-  it('fulfillExternalSeed reverts on double skill-fulfill (DrawSeedAlreadyStored)', async () => {
-    const { vault, vrfCoordinator, operator, owner, player1, player2 } =
-      await withDepositsFixture();
-
-    // Mark game type 20 as a skill game
-    await vault.write.setSkillGameType([20, true], { account: owner.account });
-
-    // Create a skill-game duel - no VRF request yet
-    await vault.write.createDuel(
-      [player1.account.address, player2.account.address, 20, 1],
-      { account: operator.account },
-    );
-
-    // First external seed - succeeds
-    await vault.write.fulfillExternalSeed([1n, 42n], { account: operator.account });
-
-    // Second external seed on the same stored skill duel - must fail
-    await assert.rejects(
-      vault.write.fulfillExternalSeed([1n, 99n], { account: operator.account }),
-      (err: unknown) => {
-        assert.ok(
-          (err as Error).message.includes('DrawSeedAlreadyStored'),
-          `Expected DrawSeedAlreadyStored, got: ${(err as Error).message}`,
-        );
-        return true;
-      },
-    );
-  });
-
-  it('fulfillExternalSeed reverts when VRF request is outstanding (DrawSeedAlreadyRequested)', async () => {
-    const { vault, vrfCoordinator, operator, owner, player1, player2, publicClient } =
-      await withDepositsFixture();
-
-    // Mark game type 20 as a skill game
-    await vault.write.setSkillGameType([20, true], { account: owner.account });
-
-    // Create a skill-game duel
-    await vault.write.createDuel(
-      [player1.account.address, player2.account.address, 20, 1],
-      { account: operator.account },
-    );
-
-    // Operator requests VRF seed - creates an outstanding vrfRequestHash
-    await vault.write.requestDuelSeed([1n], {
-      account: operator.account,
-      value: parseUnits('0.02', 18),
-    });
-
-    const duel = await vault.read.duels([1n]);
-    assert.notEqual(
-      duel[DUEL_FIELD.vrfRequestHash],
-      zeroHash,
-      'vrfRequestHash should be set after requestDuelSeed',
-    );
-
-    // External seed attempt while VRF is pending - must fail
-    await assert.rejects(
-      vault.write.fulfillExternalSeed([1n, 42n], { account: operator.account }),
-      (err: unknown) => {
-        assert.ok(
-          (err as Error).message.includes('DrawSeedAlreadyRequested'),
-          `Expected DrawSeedAlreadyRequested, got: ${(err as Error).message}`,
-        );
-        return true;
-      },
-    );
-  });
-
-  // ─── Late/duplicate VRF callback (Fix 2) ──────────────────────────
+// ─── Late/duplicate VRF callback (Fix 2) ──────────────────────────
 
   it('duplicate VRF callback on skill duel preserves the first seed', async () => {
     const base = await skillGameFixture();

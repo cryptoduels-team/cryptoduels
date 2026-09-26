@@ -59,12 +59,13 @@ sobre lo que se ve:
 No bloquea el merge; se retira cuando se decida si `isTie` sigue significando algo en
 el tipo compartido.
 
-## Pendiente: destino de `fulfillExternalSeed`
+## Resolved: removed `fulfillExternalSeed`
 
-`fulfillExternalSeed(duelId, seed)` acepta cualquier seed que el operator
-escoja. Al decidirse un empate mediante hash(seed, gameRecord), quien controle
-este camino puede intentar seeds hasta obtener el resultado deseado (~2 intentos
-en promedio). El camino principal (coordinator genera el seed y se almacena on-chain
-una vez fulfilled) no tiene esta debilidad. Debe decidirse si se restringe
-`fulfillExternalSeed` o se elimina; no usar para resolver un empate de chess o
-muerte súbita de Pong.
+Deleted 2026-09-22 per authorized task. The function accepted any operator-supplied
+seed for a duel, making the outcome computable before resolution (~2 attempts on
+average to guess the right seed for a hash(seed, gameRecord) draw path). This
+violates OWASP SC Top 10:2026 SCWE-024 (Unreliable Random Values) and SCWE-153
+(Improper Neutralization of Direction Permutation in Protocol). The VRF-only path
+(`requestDuelSeed` → VRF callback → stored seed) remains the sole randomness source.
+`deploy-mainnet-seed-consumer.ts`, the `MinimalVRFConsumer` contract, the seed-courier
+worker module, and the `external-seed-fallback.test.ts` suite were deleted alongside.

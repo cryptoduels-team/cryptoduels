@@ -246,18 +246,6 @@ export const vaultAbi = [
     type: 'error',
   },
   { inputs: [], name: 'InvalidReplayHash', outputs: [], type: 'error' },
-  {
-    inputs: [{ name: 'duelId', type: 'uint256' }],
-    name: 'ExternalSeedNotPending',
-    outputs: [],
-    type: 'error',
-  },
-  {
-    inputs: [{ name: 'duelId', type: 'uint256' }],
-    name: 'ExternalSeedAlreadyResolved',
-    outputs: [],
-    type: 'error',
-  },
 
   // --- Skill game events ---
   {

@@ -32,7 +32,6 @@ abstract contract CryptoDuelsVaultSkill is
     event DuelResolved(uint256 indexed duelId, address indexed winner, uint256 seed, uint8 gameType, uint256 prize, uint256 fee);
     event SkillDuelResolved(uint256 indexed duelId, address indexed winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee);
     event FeesAccumulated(address indexed receiver, uint256 amount);
-    event ExternalSeedFulfilled(uint256 indexed duelId, uint256 seed, address indexed operator);
 
     // ─── Errors ─────────────────────────────────────────────────────────
     error ZeroAmount();
@@ -47,8 +46,7 @@ abstract contract CryptoDuelsVaultSkill is
     error InvalidWinner(uint8 winner);
     error NotSkillGame(uint256 duelId);
     error InvalidReplayHash();
-    error ExternalSeedNotPending(uint256 duelId);
-    error ExternalSeedAlreadyResolved(uint256 duelId);
+
 
     // ─── Constructor ──────────────────────────────────────────────────
     /// @custom:oz-upgrades-unsafe-allow constructor
@@ -81,7 +79,7 @@ abstract contract CryptoDuelsVaultSkill is
     }
 
     // ─── VRF Resolution ─────────────────────────────────────────────────
-    /// @dev Shared resolution logic — used by both VRF callback and fulfillExternalSeed.
+    /// @dev Shared resolution logic — used by VRF callback and skill draw resolution.
     function _resolveDuelWithSeed(uint256 duelId, uint256 seed) internal {
         Duel storage duel = duels[duelId];
         uint8 winner = IGameResolver(gameResolver).resolve(duel.gameType, seed);
@@ -207,30 +205,4 @@ abstract contract CryptoDuelsVaultSkill is
         emit DuelSeedRequested(duelId, reqHash);
     }
 
-    // ─── External Seed Fallback ──────────────────────────────────────────
-    /// @notice Fallback VRF resolution with an externally-provided seed (e.g. mainnet coordinator).
-    /// @dev Cleans vrfRequestToDuelId before resolution so a late VRF callback is a no-op
-    ///      (LateVrfCallback event, no double-resolve). Guard covers skill games.
-    function fulfillExternalSeed(uint256 duelId, uint256 seed) external onlyRole(OPERATOR_ROLE) nonReentrant {
-        Duel storage duel = duels[duelId];
-        if (duel.status == DuelStatus.ACTIVE) {
-            bytes32 reqHash = duel.vrfRequestHash;
-            if (reqHash != bytes32(0)) delete vrfRequestToDuelId[reqHash];
-            if (isSkillGameType[duel.gameType]) {
-                if (duel.drawSeedStored) revert DrawSeedAlreadyStored(duelId);
-                if (duel.vrfRequestHash != bytes32(0)) revert DrawSeedAlreadyRequested(duelId);
-                duel.drawSeed = seed;
-                duel.drawSeedStored = true;
-                emit DuelSeedStored(duelId, seed);
-                emit ExternalSeedFulfilled(duelId, seed, msg.sender);
-            } else {
-                _resolveDuelWithSeed(duelId, seed);
-                emit ExternalSeedFulfilled(duelId, seed, msg.sender);
-            }
-        } else if (duel.status == DuelStatus.NONE) {
-            revert ExternalSeedNotPending(duelId);
-        } else {
-            revert ExternalSeedAlreadyResolved(duelId);
-        }
-    }
 }

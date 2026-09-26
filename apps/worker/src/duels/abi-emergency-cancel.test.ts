@@ -34,8 +34,6 @@ describe('T5 - vaultAbi contains EmergencyCancelTooEarly and full error set', ()
     'InvalidWinner',
     'NotSkillGame',
     'InvalidReplayHash',
-    'ExternalSeedNotPending',
-    'ExternalSeedAlreadyResolved',
   ] as const;
 
   for (const errorName of REQUIRED_ERRORS) {
