@@ -268,7 +268,9 @@ export class DuelStateManager {
 
     try {
       // Use SCAN (not KEYS) to find matching keys without blocking Redis.
-      let cursor = 0;
+      // The cursor is opaque and may exceed Number.MAX_SAFE_INTEGER,
+      // so keep it as a string throughout to avoid precision loss.
+      let cursor = '0';
       do {
         const result: [string, string[]] = await redis.scan(
           cursor,
@@ -277,7 +279,8 @@ export class DuelStateManager {
           'COUNT',
           100,
         );
-        cursor = Number(result[0]);
+        // Convert with String() so both numeric and string cursors resolve correctly.
+        cursor = String(result[0]);
         const keys = result[1];
 
         for (const key of keys) {
@@ -305,7 +308,7 @@ export class DuelStateManager {
             this.pendingDrawSeed.set(duelId, { replayHash, requestedAt });
           }
         }
-      } while (cursor !== 0);
+      } while (cursor !== '0');
     } catch (err) {
       logger.error('duel:state:scan_redis_failed', {
         error: err instanceof Error ? err.message : String(err),
@@ -331,7 +334,14 @@ export class DuelStateManager {
     this.pendingVrf.delete(requestId);
   }
 
-  /** Get all pending VRF request IDs associated with a duelId */
+  /**
+   * Get all pending VRF request IDs associated with a duelId.
+   *
+   * Linear scan is deliberate: pendingVrf holds only unresolved VRF requests,
+   * which is a small, self-clearing set, and the only caller is the periodic
+   * duel reaper, so a second reverse index would add state that can drift from
+   * this one for no measurable gain.
+   */
   getVrfRequestsForDuel(duelId: string): string[] {
     const results: string[] = [];
     for (const [reqId, trackedDuelId] of this.pendingVrf) {

@@ -9,9 +9,10 @@ pragma solidity 0.8.28;
  *         Implements Rock-Paper-Scissors (RPS) game logic:
  *         Rock(0) beats Scissors(2), Paper(1) beats Rock(0), Scissors(2) beats Paper(1).
  *         Winner formula: P1 wins when (c2 + 1) % 3 == c1.
- * @dev Funds flow through the Vault. This resolver resolves and calls the Vault.
- *      Timeout claims award the winner via Vault or refund both on commit timeout.
- *      Post-L2 Ronin block time ~100-200ms. Commit/reveal windows use block numbers.
+ * @dev Funds are escrowed in the Vault. This resolver resolves disputes and emits
+ *      DuelResolved, TimeoutClaimed, and CommitTimeoutRefunded events; settlement
+ *      is off-chain via the Vault's operator (which calls vault.resolveSkillDuel
+ *      with OPERATOR_ROLE). Post-L2 Ronin block time ~100-200ms.
  */
 contract CommitRevealResolver {
     // ─── Custom Errors ─────────────────────────────────────────────────
@@ -47,6 +48,9 @@ contract CommitRevealResolver {
     /// @notice Nothing to time out — game already resolved, both uncommitted,
     ///         or both committed and both revealed.
     error NothingToTimeout();
+
+    /// @notice Vault address cannot be zero.
+    error ZeroVault();
 
     // ─── Constants ─────────────────────────────────────────────────────
 
@@ -92,7 +96,7 @@ contract CommitRevealResolver {
     mapping(uint256 => DuelPhase) private _phases;
 
     /// @notice The vault contract that handles fund escrow and distribution.
-    address public immutable vault;
+    address public immutable VAULT;
 
     /// @notice Tracks which address was player1 (first committer) for each duel.
     mapping(uint256 => address) private _player1;
@@ -108,8 +112,8 @@ contract CommitRevealResolver {
     /// @notice Deploy the commit-reveal resolver.
     /// @param _vault Address of the CryptoDuelsVault contract.
     constructor(address _vault) {
-        require(_vault != address(0), "Zero vault");
-        vault = _vault;
+        if (_vault == address(0)) revert ZeroVault();
+        VAULT = _vault;
     }
 
     // ─── Phase 1: Commit ──────────────────────────────────────────────
@@ -150,11 +154,9 @@ contract CommitRevealResolver {
             // Both committed — start reveal deadline
         }
 
-        // Store entry amount on first commit (from the Vault)
-        // NOTE: The resolver reads the vault's entry amount from the duel.
-        // In practice, the worker sends this info along with the commit tx.
-        // For now, we rely on the Vault to track deposits and resolve/claimTimeout
-        // to handle fund distribution.
+        // Store entry amount on first commit (from the Vault).
+        // The Vault tracks deposits and resolves/claimTimeout handle fund distribution;
+        // the resolver itself does not interact with the Vault.
 
         emit CommitmentSubmitted(duelId, msg.sender);
 
@@ -296,7 +298,7 @@ contract CommitRevealResolver {
         if (block.number <= commitDeadline) revert CommitDeadlineNotPassed();
 
         // Committer gets refund
-        _refundBoth(duelId, p1);
+        _refundBoth(duelId);
         emit CommitTimeoutRefunded(duelId, p1);
     }
 
@@ -306,9 +308,11 @@ contract CommitRevealResolver {
      * @notice Resolve the duel after both players have revealed.
      *         Implements RPS logic: (c2 + 1) % 3 == c1 means P1 wins.
      *         Ties are broken by block.prevrandao.
+     *         Determines winner, marks the duel as resolved, emits DuelResolved.
+     *         Settlement is off-chain: the operator reads the event and calls
+     *         vault.resolveSkillDuel(duelId, winnerIdx, replayHash) with OPERATOR_ROLE.
+     *         This resolver does not call the Vault.
      * @param duelId The unique duel identifier.
-     * @dev Calls the Vault to distribute funds after determining the winner.
-     *      Uses CEI (Checks-Effects-Interactions) pattern.
      */
     function _resolve(uint256 duelId) internal {
         address p1 = _player1[duelId];
@@ -330,39 +334,18 @@ contract CommitRevealResolver {
         // Effects: mark as resolved
         _phases[duelId].resolved = true;
 
-        // Interactions: resolve through the Vault
-        _resolveDuel(duelId, winner);
-
         emit DuelResolved(duelId, winner, c1, c2);
     }
 
     /**
-     * @notice Award a timeout win to a player.
-     *         Emits DuelResolved; the Vault's operator settles payouts off-chain.
+     * @notice Award a timeout win to a player. Marks the duel resolved.
+     *         The caller emits TimeoutClaimed; the Vault's operator settles
+     *         payouts off-chain by reading that event.
      * @param duelId The unique duel identifier.
      * @param winner The winning player address.
      */
     function _awardTimeoutWin(uint256 duelId, address winner) internal {
         _phases[duelId].resolved = true;
-        // Operator settles the payout off-chain by reading DuelResolved events.
-        // No direct vault interaction needed — the vault handles payouts
-        // when it processes the event (operator calls vault.resolveSkillDuel
-        // with the winner and a replayHash derived from the event data).
-    }
-
-    /**
-     * @notice Resolve the duel by emitting a DuelResolved event.
-     *         The Vault's operator processes the event and calls
-     *         vault.resolveSkillDuel(duelId, winnerIdx, replayHash)
-     *         to distribute funds. This self-contained approach avoids
-     *         contract-to-contract call issues in test environments.
-     * @param duelId The unique duel identifier.
-     * @param winner The winning player address.
-     */
-    function _resolveDuel(uint256 duelId, address winner) internal {
-        // Mark as resolved (already done in _awardTimeoutWin for timeout cases)
-        _phases[duelId].resolved = true;
-        // Operator reads the event and settles payouts off-chain.
     }
 
     /**
@@ -370,9 +353,8 @@ contract CommitRevealResolver {
      *         The Vault's operator processes refund off-chain. Players
      *         can also withdraw manually after the timeout.
      * @param duelId The unique duel identifier.
-     * @param refundPlayer The player to refund (the one who committed).
      */
-    function _refundBoth(uint256 duelId, address refundPlayer) internal {
+    function _refundBoth(uint256 duelId) internal {
         // Mark as resolved. The Vault's operator processes refunds off-chain
         // by reading the CommitTimeoutRefunded event.
         _phases[duelId].resolved = true;
@@ -422,6 +404,7 @@ contract CommitRevealResolver {
         p1Committed = phase.p1Committed;
         p2Committed = phase.p2Committed;
         resolved = phase.resolved;
+        blocksRemaining = 0;
         if (p1Committed && p2Committed) {
             uint256 deadline = phase.commitBlock + REVEAL_DEADLINE_BLOCKS;
             blocksRemaining = deadline > block.number ? deadline - block.number : 0;
@@ -431,20 +414,34 @@ contract CommitRevealResolver {
     // ─── Events ───────────────────────────────────────────────────────
 
     /// @notice Emitted when a player commits to a choice.
+    /// @param duelId The unique duel identifier.
+    /// @param player The address of the committing player.
     event CommitmentSubmitted(uint256 indexed duelId, address indexed player);
 
     /// @notice Emitted when both players have committed and the reveal deadline starts.
+    /// @param duelId The unique duel identifier.
+    /// @param revealDeadlineBlock The block number at which the reveal deadline passes.
     event BothCommitted(uint256 indexed duelId, uint256 revealDeadlineBlock);
 
     /// @notice Emitted when a player reveals their choice.
+    /// @param duelId The unique duel identifier.
+    /// @param player The address of the revealing player.
     event ChoiceRevealed(uint256 indexed duelId, address indexed player);
 
     /// @notice Emitted when the duel is resolved and a winner is determined.
+    /// @param duelId The unique duel identifier.
+    /// @param winner The address of the winning player.
+    /// @param c1 The choice revealed by player 1 (0=Rock, 1=Paper, 2=Scissors).
+    /// @param c2 The choice revealed by player 2 (0=Rock, 1=Paper, 2=Scissors).
     event DuelResolved(uint256 indexed duelId, address indexed winner, uint8 c1, uint8 c2);
 
     /// @notice Emitted when a timeout claim awards a win to a player.
+    /// @param duelId The unique duel identifier.
+    /// @param winner The address of the winning player.
     event TimeoutClaimed(uint256 indexed duelId, address indexed winner);
 
     /// @notice Emitted when a commit timeout refunds the committing player.
+    /// @param duelId The unique duel identifier.
+    /// @param player The address of the committing player who received the refund.
     event CommitTimeoutRefunded(uint256 indexed duelId, address indexed player);
 }
