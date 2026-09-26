@@ -27,9 +27,10 @@ permissions:
 jobs:
   echidna-properties:
     name: Echidna v2.3.3 (Vault Properties)
-    # Echidna binary is Linux-only (no Windows binaries exist on the release
-    # page). This runner is Windows with WSL 2 (Ubuntu distro, user `ci`),
-    # exactly like the slither.yml gate. Exit codes propagate through
+    # This runner is Windows with WSL 2 (Ubuntu distro, user `ci`),
+    # exactly like the slither.yml gate. A Windows binary exists for v2.3.3;
+    # WSL is used deliberately, because the Solidity toolchain this campaign
+    # needs is already provisioned there. Exit codes propagate through
     # `wsl --` (0→0, non-zero→non-zero) so a gate failure is visible.
     runs-on: self-hosted
     timeout-minutes: 20
@@ -65,9 +66,12 @@ jobs:
 
       - name: Download and extract Echidna v2.3.3 (Linux userland via WSL)
         # Windows runner: `shell: bash` resolves to Git Bash which cannot
-        # execute a Linux binary (Exec format error). Using WSL with a
-        # PowerShell-written script (LF line endings) so bash never sees
-        # carriage returns — the root cause of `bash: line X: \r: command not found`.
+        # execute a Linux binary (Exec format error). The gate is a checked-in
+        # script because a multi-line payload written by this runner reaches
+        # bash carrying carriage returns. A Windows build of Echidna does exist
+        # for this version; WSL is used deliberately, because the Solidity
+        # toolchain this campaign needs is already provisioned there, exactly
+        # as the slither.yml gate does it.
         shell: powershell
         run: |
           function ConvertTo-WslPath([string]$windowsPath) {
@@ -79,34 +83,15 @@ jobs:
           if ($env:RUNNER_OS -eq 'Windows') {
             $repo = ConvertTo-WslPath $env:GITHUB_WORKSPACE
             Write-Host "Repo root (WSL): $repo"
-            # Write the script to a temp file with Unix (LF) line endings
-            # so bash inside WSL never encounters carriage returns.
-            $script = @"
-              set -euo pipefail
-              cd '$repo'
-              curl -fsSL -o echidna-2.3.3-x86_64-linux.tar.gz \\
-                https://github.com/crytic/echidna/releases/download/v2.3.3/echidna-2.3.3-x86_64-linux.tar.gz
-              tar -xzf echidna-2.3.3-x86_64-linux.tar.gz
-              chmod +x echidna
-              ./echidna --version
-            "@ -replace "`r`n", "`n"
-            $tmp = [System.IO.Path]::GetTempFileName()
-            [System.IO.File]::WriteAllLines($tmp, $script.Split([Environment]::NewLine), [System.Text.Encoding]::UTF8)
-            wsl -d Ubuntu -- sh -s < "$tmp"
+            wsl -d Ubuntu -- bash -lc "bash '$repo/scripts/echidna-wsl.sh' prepare '$repo'"
           } else {
-            bash -c '
-              set -euo pipefail && \
-              curl -fsSL -o echidna.tar.gz \\
-                https://github.com/crytic/echidna/releases/download/v2.3.3/echidna-2.3.3-x86_64-linux.tar.gz && \
-              tar -xzf echidna.tar.gz && \
-              chmod +x echidna && \
-              ./echidna --version
-            '
+            bash scripts/echidna-wsl.sh prepare "$GITHUB_WORKSPACE"
           }
 
       - name: Run Echidna property tests (blocking)
         # Tests vault solvency, fee exactness, inDuel consistency, and escrow.
-        # Exit codes propagate through `wsl --` — this step now fails the gate.
+        # The script derives the verdict and exits non-zero on a counterexample;
+        # that status propagates through `wsl --`, so this step gates.
         shell: powershell
         run: |
           function ConvertTo-WslPath([string]$windowsPath) {
@@ -117,23 +102,9 @@ jobs:
 
           if ($env:RUNNER_OS -eq 'Windows') {
             $repo = ConvertTo-WslPath $env:GITHUB_WORKSPACE
-            # Write the script to a temp file with Unix (LF) line endings
-            # so bash inside WSL never encounters carriage returns.
-            $script = @"
-              set -euo pipefail
-              cd '$repo'
-              ./echidna contracts/ --config echidna.yaml --contract VaultEchidnaProperties \\
-                --test-limit 10000 --seq-len 50 2>&1 | tee echidna-results.txt
-            "@ -replace "`r`n", "`n"
-            $tmp = [System.IO.Path]::GetTempFileName()
-            [System.IO.File]::WriteAllLines($tmp, $script.Split([Environment]::NewLine), [System.Text.Encoding]::UTF8)
-            wsl -d Ubuntu -- sh -s < "$tmp"
+            wsl -d Ubuntu -- bash -lc "bash '$repo/scripts/echidna-wsl.sh' run '$repo'"
           } else {
-            bash -c '
-              set -euo pipefail && \
-              ./echidna contracts/ --config echidna.yaml --contract VaultEchidnaProperties \\
-                --test-limit 10000 --seq-len 50 2>&1 | tee echidna-results.txt
-            '
+            bash scripts/echidna-wsl.sh run "$GITHUB_WORKSPACE"
           }
 
       - name: Upload Echidna results on failure
