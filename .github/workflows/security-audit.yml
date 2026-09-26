@@ -149,24 +149,29 @@ jobs:
       # and passes on this PR. Do not invent a replacement that cannot run.
       - name: Download TruffleHog binary
         # SHA-256: 72e05f2b6759c275b0232d309ce58ec7cf0c8252c61823afe7509a20818bce30
-        # The archive root file is `trufflehog.exe` (renamed to `trufflehog-ci.exe`
-        # in the extract step to avoid contention across concurrent runs on the
-        # same machine).
+        # The archive root file is `trufflehog.exe`, renamed to `trufflehog-ci.exe`
+        # in the extract step so the scanned binary is distinguishable from any the
+        # machine already has.
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsSL "https://github.com/trufflesecurity/trufflehog/releases/download/v3.97.6/trufflehog_3.97.6_windows_amd64.tar.gz" -o trufflehog_3.97.6_windows_amd64.tar.gz
+          # A transient failure must not fail a security gate, and a retry must
+          # not accept a truncated file: the checksum step decides whether what
+          # arrived is what was published.
+          curl -fsSL --retry 3 --retry-delay 5 --retry-connrefused \\
+            "https://github.com/trufflesecurity/trufflehog/releases/download/v3.97.6/trufflehog_3.97.6_windows_amd64.tar.gz" \\
+            -o trufflehog_3.97.6_windows_amd64.tar.gz
 
       - name: Verify checksum
         shell: bash
         run: |
           echo "72e05f2b6759c275b0232d309ce58ec7cf0c8252c61823afe7509a20818bce30  trufflehog_3.97.6_windows_amd64.tar.gz" | sha256sum -c -
 
-      - name: Extract binary (unique name per run)
-        # Extract and rename to trufflehog-ci.exe — the self-updater replaces
-        # the binary in place, so if two runs on the same machine extract to the
-        # same name they race to write the same file. Unique names eliminate the
-        # race.
+      - name: Extract binary
+        # Extract and rename to trufflehog-ci.exe. The name is fixed, not unique
+        # per run: what keeps two concurrent runs from racing to replace the same
+        # binary is `--no-update` on the run step below, which stops the
+        # self-updater from writing in place at all.
         shell: bash
         run: |
           set -euo pipefail

@@ -327,7 +327,11 @@ function Get-RunnerDirsToStop {
         $listeners = Get-CimInstance Win32_Process -Filter "Name='Runner.Listener.exe'" -ErrorAction Stop
     } catch {
         Log "ERROR: runner discovery failed : $($_.Exception.Message)"
-        return $dirs.ToArray()
+        # Return nothing, so the caller can tell "there is nothing else to stop"
+        # apart from "I could not find out what else to stop". Returning the
+        # configured list here made stop report success while a runner outside it
+        # might still have been running.
+        return $null
     }
     foreach ($proc in $listeners) {
         $exePath = $proc.ExecutablePath -as [string]
@@ -358,9 +362,26 @@ function Cmd-Start {
 }
 
 function Cmd-Stop {
+    param([switch]$Strict)
+
     RotateLogIfNeeded
     Log "=== stop ==="
-    foreach ($dir in Get-RunnerDirsToStop) {
+
+    $dirs = Get-RunnerDirsToStop
+    if ($null -eq $dirs) {
+        # Discovery failed, so this command cannot know whether anything outside
+        # RunnerDirs is still running. Stop what it does know about, then say so
+        # rather than reporting a clean stop.
+        Log "ERROR: could not enumerate every runner; stopping only the configured directories"
+        foreach ($dir in $RunnerDirs) {
+            Stop-RunnerForDir -Dir $dir
+        }
+        Log "=== stop INCOMPLETE ==="
+        if ($Strict) { exit 1 }
+        return
+    }
+
+    foreach ($dir in $dirs) {
         Stop-RunnerForDir -Dir $dir
     }
     Log "=== stop done ==="
@@ -446,8 +467,9 @@ if ([string]::IsNullOrWhiteSpace($SubCommand)) {
     Write-Host ""
     Write-Host "Parameters:"
     Write-Host "  -RunnerDirs      Runner directories Start launches (default: C:\actions-runner)"
-    Write-Host "                   Stop always covers every runner running on this machine,"
-    Write-Host "                   including any directory left out of -RunnerDirs."
+    Write-Host "                   Stop also stops every runner it can find on this machine,"
+    Write-Host "                   including directories left out of -RunnerDirs, and exits"
+    Write-Host "                   non-zero when it cannot find out what else is running."
     Write-Host "  -Repo            Owner/repo slug (default: cryptoduels-team/cryptoduels)"
     Write-Host "  -LogPath         Log file path (default: $env:LOCALAPPDATA\ci-runner-session\ci-run.log)"
     Write-Host "  -FreshnessHours  Stale queue window in hours (default: 24)"
@@ -481,7 +503,7 @@ if ($cmd -eq 'run') {
 } else {
     switch ($cmd) {
         'start' { Cmd-Start }
-        'stop' { Cmd-Stop }
+        'stop' { Cmd-Stop -Strict }
         'watch' { Cmd-Watch }
         default {
             Write-Error "Unknown subcommand: $cmd. Use: start, stop, watch, run"

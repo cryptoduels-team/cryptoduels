@@ -116,9 +116,10 @@ Se eligió **retirar el gate de Echidna**. El razonamiento:
 
 ### Qué sigue
 
-Portar la suite de propiedades a un modelo sin cheatcodes de Forge, y dar a
-Medusa un objetivo que exista, es una tarea separada, no una carga sobre esta
-rama.
+La suite de propiedades ya no existe: se retiró junto con el gate. Volver a
+tener esa cobertura exige escribirla de nuevo para un modelo sin cheatcodes de
+Forge, no portar un fichero que ya no está, y dar a Medusa un objetivo que
+exista. Es una tarea separada, no una carga sobre esta rama.
 
 ### Ficheros retirados
 

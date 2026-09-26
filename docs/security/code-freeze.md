@@ -29,7 +29,6 @@ The following CI checks MUST pass before any deploy:
 | Contract tests | `contracts-tests.yml` | blocking |
 | Slither HIGH | `slither.yml` | blocking |
 | Aderyn HIGH | `aderyn.yml` | blocking |
-
 | Secret scan | `secret-scan.yml` | blocking |
 | pnpm audit | `security-audit.yml` | blocking |
 | Semgrep OSS | `security-audit.yml` | informational |
