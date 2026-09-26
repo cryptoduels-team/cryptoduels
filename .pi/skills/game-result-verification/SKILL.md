@@ -233,7 +233,7 @@ export function interpretSeed(gameType: number, seed: bigint): GameResult {
 }
 ```
 
-**Production wiring:** the shipped dispatcher is `apps/web/src/games/interpret-seed.ts` — `interpretSeed(seed, gameType, players, choices?)` delegates to each game plugin's `interpretResult` (`coin-flip/`, `dice/`, `higher-lower/`; plugin structure owned by `add-game` skill). `players: [address, address]` lets resolvers return the real winner address instead of a `1 | 2` index, and `choices` supports commit-reveal games (see `commit-reveal-games`). The per-game math above must stay in parity with `GameResolver.sol` (`@security PARITY` comment in the dispatcher); the dispatcher throws on unknown `gameType`.
+**Production wiring:** the shipped dispatcher is `apps/web/src/games/interpret-seed.ts` — `interpretSeed(seed, gameType, players)` delegates to each game plugin's `interpretResult` (`coin-flip/`, `dice/`, `higher-lower/`; plugin structure owned by `add-game` skill). `players: [address, address]` lets resolvers return the real winner address instead of a `1 | 2` index; the seed assigns both values, no player-choice games exist. The per-game math above must stay in parity with `GameResolver.sol` (`@security PARITY` comment in the dispatcher); the dispatcher throws on unknown `gameType`.
 
 ---
 

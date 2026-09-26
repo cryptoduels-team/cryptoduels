@@ -155,4 +155,4 @@ on-chain link, "trust us" with no proof.
 | `references/hook-implementation.md` | Extended hook pattern: race conditions, polling fallback, finalized state, tab-close recovery |
 | `references/replay-fairness.md` | Replay data model details, `/verify` page spec, subgraph schema |
 | `on-chain-event-listener` skill §Finalidad | Post-L2 `safe`/`finalized` block tag model |
-| `commit-reveal-games` skill | L2 hardfork timeline + post-MVP commit-reveal alternative |
+| `commit-reveal-games` skill | RETIRED — directory deleted. No player-choice games exist; the seed assigns both values. |

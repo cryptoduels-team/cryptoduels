@@ -40,7 +40,7 @@ metadata:
 > - `references/rps-example.md` — when implementing a VRF game with bit-decoded choices (RPS-style template)
 > - `references/animation-a11y-patterns.md` — when implementing animation error boundary, Page Visibility, screen reader, color-blind feedback
 >
-> Cross-ref `commit-reveal-games` skill ONLY when player CHOICE must stay hidden until both reveal (post-MVP). For VRF-instant + pre-game choice (CoinFlip CARA/CRUZ) use the `choices` parameter in `interpretResult` — NOT commit-reveal.
+> VRF-instant games (CoinFlip, Dice, HigherLower): the VRF seed assigns both player values and determines the winner — the player never chooses. The `interpretResult` function takes `(seed, players)` only.
 
 > Verificado: 2026-09-08 (update: Hardhat 3.14/3.16, Solidity 0.8.36, OZ v5.7.0 Create3+deprecation). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
 > **Q3 2026 stack**: Next.js 16.3.4 + React 19.2.8 + Wagmi v2 + viem 2.55.19 + Tailwind 4.2.4 (pinned) + `motion` (Framer Motion rebrand, imports from `motion/react` in React code) + ws 8.21.3 + jose 6 + Zod 4.5 + chess.js 1.4 + Solidity 0.8.28 (GameResolver.sol existente) / 0.8.36+ (nuevos contracts) + Hardhat 3.14 (latest 3.16) + OpenZeppelin v5.6.1 / v5.7.0 available + rocketh 0.19 + xstate 5.32 + ioredis 6. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
@@ -81,11 +81,8 @@ metadata:
   SI → VRF-instant       (CoinFlip choice-only, Dice, Higher/Lower)
   NO ↓
 
-¿Hay choice del jugador ANTES del VRF (revelable inmediatamente)?
-  SI → VRF + choices param   (CoinFlip CARA/CRUZ — choice se manda en duel:choose, contrato no la conoce)
-
-¿Choice debe estar OCULTA del oponente hasta resolver?
-  SI → commit-reveal     (post-MVP — ver skill commit-reveal-games)
+¿El jugador elige algo ANTES de resolver?
+  NO — player-choice games were retired. The system assigns values from the VRF seed; the seed determines both values and the winner.
 
 ¿Es estrategia/reflejos en tiempo real?
   SI → SKILL             (Chess, Pong — backend autoritativo)
@@ -121,7 +118,7 @@ Code patterns y reglas detalladas viven en [references/layer-implementation.md](
 - **Layer 1C**: skill engine — server authoritative, fixed tick rate, anti-cheat, replay log
 - **Layer 2**: deploy & swap — hardhat-deploy v2, Sourcify, `setGameResolver()` con cero ACTIVE duels
 - **Layer 3**: backend — Zod schema bump, skill game message types, structured logging
-- **Layer 4**: frontend — `GamePlugin` discriminated union, naming conventions, `interpretResult` con `choices` param, registry
+- **Layer 4**: frontend — `GamePlugin` discriminated union, naming conventions, `interpretResult(seed, players)`, registry
 
 Plus: test seed derivation helper y parity test template.
 
@@ -173,7 +170,7 @@ Nota: `staggerChildren` y `staggerDirection` deprecated en 12.22.0 → usar `del
 - [ ] `setGameResolver()` con cero duelos `ACTIVE`
 - [ ] `interpretResult` cubre `seed = 0n`
 - [ ] Parity test 100+ seeds passing
-- [ ] `choices` param: lanza si mapping incompleto/inválido (worker corrupto defense)
+- [ ] `interpretResult` cubre `seed = 0n` y casos edge (seed 0, overflow, modulo bias) — el seed asigna ambos valores, no hay choice
 - [ ] VRF callback: verificar `duel.status == ACTIVE` (late callbacks pueden llegar tras cancel)
 - [ ] Escuchar evento `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — **NO** `RandomSeedFulfilled` (nombre antiguo incorrecto, fix PR #401). El worker y el frontend listener DEBEN usar el nombre correcto o el callback nunca dispara.
 - [ ] **Ronin VRF gas**: `gasPriceToFulfill = block.basefee + vrfGasPriceOffset`. Floor `maxPriorityFeePerGas` = 20 gwei (EIP-1559 post-L2). Callback gas limit recomendado = 500,000 gas (fuente: [Ronin VRF docs](https://docs.roninchain.com/developers/tools/vrf)). Fee = `service_charge` (0.01 USD en RON) + `fulfillment_gas_fee`. VRF sin subscription → `msg.value` directo. Base contract: `VRFConsumerBase` con `rawFulfillRandomSeed` + `_fulfillRandomSeed` hook. Ver [solidity-ronin](references/layer-implementation.md) para patrón de deploy.
@@ -202,7 +199,7 @@ Nota: `staggerChildren` y `staggerDirection` deprecated en 12.22.0 → usar `del
 | 5 | `setGameResolver()` con duelos ACTIVE | Lógica nueva aplica a duelos viejos | Esperar drain o cancelar |
 | 6 | Importar Phosphor desde root en RSC | Hydration mismatch / SSR breakage | `@phosphor-icons/react/dist/ssr` SIEMPRE |
 | 7 | Plugin sin `satisfies GamePlugin` (skill games) | Type mismatch silencioso | `satisfies GamePlugin` o anotación explícita |
-| 8 | `interpretResult` ignora `choices` cuando el juego permite elegir | Ganador asignado al address equivocado | Si meta lo permite, leer mapping y mapear winner por choice ganadora |
+| 8 | `interpretResult` mapea winner/loser wrong por typo en `players[]` index | Winner asignado al address equivocado | Revisar índice `players[0]` vs `players[1]` antes de devolver — la lógica del seed debe ser consistente con el contrato |
 | 9 | Skill game encolado en queue unificado | No machea (queue separada) | Añadir a `SKILL_GAME_TYPES`, NO a `INSTANT_GAME_TYPES` |
 | 10 | Hardcodear `gas` en deploy para Ronin | Tx revertida (post-12-mayo L2 hardfork) | Confiar en EIP-1559, mínimo 21 gwei VRF (cross-ref deploy-ronin) |
 | 11 | Renombrar `name`/`description` en plugin sin tocar `GAME_META` | Drift visible en UI | Plugin lee de `GAME_META[GameType.X]` — modificar shared, no plugin |
@@ -236,9 +233,9 @@ Nota: `staggerChildren` y `staggerDirection` deprecated en 12.22.0 → usar `del
 | Reference | Content | Read When |
 |-----------|---------|-----------|
 | [references/layer-implementation.md](references/layer-implementation.md) | Code patterns 4 layers + parity test | Implementing |
-| [references/rps-example.md](references/rps-example.md) | RPS-style template (VRF + bit-decoded choices) | Adding any new VRF game |
+| [references/rps-example.md](references/rps-example.md) | VRF template with bit-decoded choices (RPS example — retired game type) | Referencing the bit-decoding pattern for a new VRF game |
 | [references/animation-a11y-patterns.md](references/animation-a11y-patterns.md) | ErrorBoundary, Page Visibility, screen reader, color-blind, focus | Implementing animation o a11y |
-| `commit-reveal-games` skill | 2-phase commit/reveal (post-MVP) | Hidden choice antes de revelar |
+| `commit-reveal-games` skill | RETIRED — directory deleted. No player-choice games exist; the seed assigns both values. | — |
 | `solidity-ronin` skill | UUPS, hardhat-deploy v2, VRF native | Writing/deploying contract |
 | `solidity-testing` skill | loadFixture, fuzz, time helpers | Writing tests |
 | `frontend-web3` skill §8 | GamePlugin interface, on-chain verify | Frontend plugin |
