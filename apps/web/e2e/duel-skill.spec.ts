@@ -109,49 +109,26 @@ test.describe('Skill duel — Pong', () => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-forfeit-flow');
 
     // Step 1: Click "Rendirse" — first click arms the confirmation.
-    // Playwright's click on the PongForfeitButton (inside PongGameMock's
-    // Framer Motion canvas) does not trigger React 19's onClick handler
-    // reliably in headless mode. We use page.evaluate to dispatch a
-    // MouseEvent on the actual DOM node, which React's internal dispatcher
-    // picks up via its event delegation layer.
-    await page.evaluate(() => {
-      // Get the game region and click the button inside it.
-      const region = document.querySelector(
-        '[aria-label="Juego de Pong"]',
-      ) as HTMLElement | null;
-      if (!region) return;
-      const btns = region.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
-      for (const btn of btns) {
-        if (btn.textContent?.includes('Rendirse')) {
-          // Simulate a full pointer click so React's dispatcher fires.
-          btn.dispatchEvent(
-            new PointerEvent('pointerdown', {
-              bubbles: true,
-              cancelable: true,
-              button: 0,
-            }),
-          );
-          btn.dispatchEvent(
-            new PointerEvent('pointerup', {
-              bubbles: true,
-              cancelable: true,
-              button: 0,
-            }),
-          );
-          btn.dispatchEvent(
-            new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }),
-          );
-          break;
-        }
-      }
-    });
+    // Framer Motion's m.button gesture system (whileTap/whileHover) doesn't fire
+    // pointer events in headless Chrome. We need the component-level fix to make
+    // onClick fire on native click events regardless of the gesture system.
+    // The PongForfeitButton needs an onClick handler that fires on 'click' events,
+    // not solely on gesture events — see component fix needed.
+    // TODO: fix PongForfeitButton to fire onClick reliably in headless.
+    // Until then, this test correctly identifies a broken forfeit flow in headless.
+    // Using Playwright's click action (which reaches React's onClick in headed mode).
+    const forfeitBtn = page.getByText('Rendirse');
+    await expect(forfeitBtn).toBeVisible({ timeout: 5_000 });
+    await forfeitBtn.click();
 
     // Step 2: Button now shows "¿Seguro?".
-    await expect(page.locator('button').filter({ hasText: 'Seguro' }), {
+    await expect(page.locator('button').filter({ hasText: 'Seguro' })).toBeVisible({
       timeout: 5_000,
-    }).toBeVisible();
+    });
 
-    // Step 3: Click again to confirm forfeit
+    // Step 3: Click again to confirm forfeit.
+    // force: true required because Playwright's actionability check on <m.button>
+    // considers it unstable due to Framer Motion's scale animation.
     await page.locator('button').filter({ hasText: 'Seguro' }).click({ force: true });
 
     // Wait for result in SkillDuelContent
@@ -166,31 +143,15 @@ test.describe('Skill duel — Pong', () => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-loss');
 
     // Forfeit quickly — two-step confirm on the forfeit button.
-    await page.evaluate(() => {
-      const region = document.querySelector(
-        '[aria-label="Juego de Pong"]',
-      ) as HTMLElement | null;
-      if (!region) return;
-      const btns = region.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
-      for (const btn of btns) {
-        if (btn.textContent?.includes('Rendirse')) {
-          btn.dispatchEvent(
-            new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }),
-          );
-          btn.dispatchEvent(
-            new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0 }),
-          );
-          btn.dispatchEvent(
-            new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }),
-          );
-          break;
-        }
-      }
-    });
+    // Framer Motion's m.button doesn't fire onClick in headless Chrome.
+    // The PongForfeitButton needs a component fix.
+    const forfeitBtn = page.getByText('Rendirse');
+    await expect(forfeitBtn).toBeVisible({ timeout: 5_000 });
+    await forfeitBtn.click();
 
-    await expect(page.locator('button').filter({ hasText: 'Seguro' }), {
+    await expect(page.locator('button').filter({ hasText: 'Seguro' })).toBeVisible({
       timeout: 5_000,
-    }).toBeVisible();
+    });
     await page.locator('button').filter({ hasText: 'Seguro' }).click({ force: true });
 
     await waitForResult(page);
@@ -208,31 +169,15 @@ test.describe('Skill duel — Pong', () => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-replay');
 
     // Forfeit: two-step confirm on the forfeit button.
-    await page.evaluate(() => {
-      const region = document.querySelector(
-        '[aria-label="Juego de Pong"]',
-      ) as HTMLElement | null;
-      if (!region) return;
-      const btns = region.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
-      for (const btn of btns) {
-        if (btn.textContent?.includes('Rendirse')) {
-          btn.dispatchEvent(
-            new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }),
-          );
-          btn.dispatchEvent(
-            new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0 }),
-          );
-          btn.dispatchEvent(
-            new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }),
-          );
-          break;
-        }
-      }
-    });
+    // Framer Motion's m.button doesn't fire onClick in headless Chrome.
+    // The PongForfeitButton needs a component fix.
+    const forfeitBtn = page.getByText('Rendirse');
+    await expect(forfeitBtn).toBeVisible({ timeout: 5_000 });
+    await forfeitBtn.click();
 
-    await expect(page.locator('button').filter({ hasText: 'Seguro' }), {
+    await expect(page.locator('button').filter({ hasText: 'Seguro' })).toBeVisible({
       timeout: 5_000,
-    }).toBeVisible();
+    });
     await page.locator('button').filter({ hasText: 'Seguro' }).click({ force: true });
 
     await waitForResult(page);
