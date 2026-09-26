@@ -53,7 +53,6 @@ contract CryptoDuelsVault is CryptoDuelsVaultSkill
         // reinitializer cannot be replayed on a future upgrade.
     }
 
-    // ─── Constants ────────────────────────────────────────────────────
     uint256 private constant CANCEL_DELAY = 300;        // 10 min @ 2s Saigon — reduces grief-cancel window during slow VRF
 
     // ─── Events (vault-specific) ────────────────────────────────────

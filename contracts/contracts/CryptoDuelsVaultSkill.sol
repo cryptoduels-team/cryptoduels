@@ -74,9 +74,9 @@ abstract contract CryptoDuelsVaultSkill is
         gameResolver = _gameResolver;
         usdc = IERC20(_usdc);
         vrfGasPriceOffset = 30 gwei;
-        emergencyTimeoutBlocks = 300; // 10 min @ 2s Saigon; admin-tunable via setEmergencyTimeoutBlocks
-        vrfFeeFallback = 0.05 ether; // 0.05 RON default — covers Ronin Saigon real fee (~0.036 RON) + ~40% buffer; admin-tunable via setVrfFeeFallback
-        upgradeDelay = 0; // default 0 for testnet; admin should increase via setUpgradeDelay before mainnet
+        emergencyTimeoutBlocks = 300; // 10 min @ 2s Saigon
+        vrfFeeFallback = 0.05 ether; // covers Ronin Saigon fee + buffer
+        upgradeDelay = 0; // testnet — increase before mainnet
         _reentrancyGuardStorageSlot().getUint256Slot().value = 1; // OZ v5.6 RG constructor doesn't run in proxies
     }
 
