@@ -207,24 +207,8 @@ The actual implementation lives at `apps/web/src/duels/hooks/useDuelResultVerifi
 
 ### Current Implementation Summary
 
-```typescript
-// apps/web/src/duels/hooks/useDuelResultVerification.ts
-export type VerificationState =
-  | { kind: 'pending' }
-  | { kind: 'optimistic' }
-  | { kind: 'verified'; verifiedResult: VerifiedResult; blockNumber: bigint }
-  | { kind: 'finalized'; verifiedResult: VerifiedResult }
-  | { kind: 'mismatch'; verifiedResult: VerifiedResult };
-
-export function useDuelResultVerification(
-  duelId: bigint | undefined,
-  wsWinner: `0x${string}` | undefined,
-) {
-  // Returns { state, markOptimistic } — verifiedResult travels INSIDE the
-  // discriminated union, so 'verified'/'finalized'/'mismatch' always carry it
-  // and 'pending'/'optimistic' never do (impossible states unrepresentable).
-}
-```
+Full implementation at `apps/web/src/duels/hooks/useDuelResultVerification.ts`.
+The hook exposes a discriminated union state (`pending | optimistic | verified | finalized | mismatch`) where the `verifiedResult` payload is carried inside `verified`, `finalized`, and `mismatch` variants, making impossible states unrepresentable. State machine resets only on `duelId` change.
 
 ### Key implementation details:
 - `useWatchContractEvent` with `enabled: !!VAULT_ADDRESS && !!duelId` — disabled when no active duel
@@ -315,9 +299,7 @@ Component with `getContractEvents` — those CAN integrate with Suspense.
 
 ## 7. DuelResolved Event ABI Reference
 
-ABI from : .
-
-See  for full event signature. Use viem  with this ABI.
+Event ABI is defined in `apps/web/src/contracts/vault-abi.ts`. Use viem `getContractEvents` or `useWatchContractEvent` with the `vaultAbi` export to read `DuelResolved` events.
 
 ---
 
