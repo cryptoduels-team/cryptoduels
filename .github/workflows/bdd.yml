@@ -76,11 +76,13 @@ jobs:
         run: node scripts/bdd-origin-report.mjs --fail-on-orphan
 
       - name: Core BDD
+        shell: bash
         run: |
           mkdir -p reports
           node scripts/run-bdd.mjs
 
       - name: Shard tests (4 workers)
+        shell: bash
         run: |
           for i in 1 2 3 4; do
             echo "Shard $i/4"
@@ -122,6 +124,7 @@ jobs:
 
       - name: Verify reports exist
         if: always()
+        shell: bash
         run: |
           for f in reports/cucumber-report.html reports/cucumber-report.json reports/cucumber-results.xml; do
             test -f "$f" || { echo "::error::Missing: $f"; exit 1; }

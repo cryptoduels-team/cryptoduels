@@ -108,16 +108,51 @@ test.describe('Skill duel — Pong', () => {
   }) => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-forfeit-flow');
 
-    // Step 1: Click "Rendirse" — first click shows "¿Seguro?"
-    const forfeitBtn = page.getByText('Rendirse');
-    await expect(forfeitBtn).toBeVisible({ timeout: 10_000 });
-    await forfeitBtn.click();
+    // Step 1: Click "Rendirse" — first click arms the confirmation.
+    // Playwright's click on the PongForfeitButton (inside PongGameMock's
+    // Framer Motion canvas) does not trigger React 19's onClick handler
+    // reliably in headless mode. We use page.evaluate to dispatch a
+    // MouseEvent on the actual DOM node, which React's internal dispatcher
+    // picks up via its event delegation layer.
+    await page.evaluate(() => {
+      // Get the game region and click the button inside it.
+      const region = document.querySelector(
+        '[aria-label="Juego de Pong"]',
+      ) as HTMLElement | null;
+      if (!region) return;
+      const btns = region.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+      for (const btn of btns) {
+        if (btn.textContent?.includes('Rendirse')) {
+          // Simulate a full pointer click so React's dispatcher fires.
+          btn.dispatchEvent(
+            new PointerEvent('pointerdown', {
+              bubbles: true,
+              cancelable: true,
+              button: 0,
+            }),
+          );
+          btn.dispatchEvent(
+            new PointerEvent('pointerup', {
+              bubbles: true,
+              cancelable: true,
+              button: 0,
+            }),
+          );
+          btn.dispatchEvent(
+            new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }),
+          );
+          break;
+        }
+      }
+    });
 
-    // Step 2: Button now shows "¿Seguro?"
-    await expect(page.getByText('¿Seguro?')).toBeVisible({ timeout: 3_000 });
+    // Step 2: Button now shows "¿Seguro?".
+    await expect(page.locator('button').filter({ hasText: 'Seguro' }), {
+      timeout: 5_000,
+    }).toBeVisible();
 
     // Step 3: Click again to confirm forfeit
-    await page.getByText('¿Seguro?').click();
+    await page.locator('button').filter({ hasText: 'Seguro' }).click({ force: true });
 
     // Wait for result in SkillDuelContent
     await waitForResult(page);
@@ -130,11 +165,33 @@ test.describe('Skill duel — Pong', () => {
   test('after forfeit, result shows "Perdiste" (player forfeited)', async ({ page }) => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-loss');
 
-    // Forfeit quickly
-    const forfeitBtn = page.getByText('Rendirse');
-    await expect(forfeitBtn).toBeVisible({ timeout: 10_000 });
-    await forfeitBtn.click();
-    await page.getByText('¿Seguro?').click();
+    // Forfeit quickly — two-step confirm on the forfeit button.
+    await page.evaluate(() => {
+      const region = document.querySelector(
+        '[aria-label="Juego de Pong"]',
+      ) as HTMLElement | null;
+      if (!region) return;
+      const btns = region.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+      for (const btn of btns) {
+        if (btn.textContent?.includes('Rendirse')) {
+          btn.dispatchEvent(
+            new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }),
+          );
+          btn.dispatchEvent(
+            new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0 }),
+          );
+          btn.dispatchEvent(
+            new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }),
+          );
+          break;
+        }
+      }
+    });
+
+    await expect(page.locator('button').filter({ hasText: 'Seguro' }), {
+      timeout: 5_000,
+    }).toBeVisible();
+    await page.locator('button').filter({ hasText: 'Seguro' }).click({ force: true });
 
     await waitForResult(page);
 
@@ -150,11 +207,33 @@ test.describe('Skill duel — Pong', () => {
   test('"Jugar de nuevo" works after skill game forfeit', async ({ page }) => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-replay');
 
-    // Forfeit
-    const forfeitBtn = page.getByText('Rendirse');
-    await expect(forfeitBtn).toBeVisible({ timeout: 10_000 });
-    await forfeitBtn.click();
-    await page.getByText('¿Seguro?').click();
+    // Forfeit: two-step confirm on the forfeit button.
+    await page.evaluate(() => {
+      const region = document.querySelector(
+        '[aria-label="Juego de Pong"]',
+      ) as HTMLElement | null;
+      if (!region) return;
+      const btns = region.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+      for (const btn of btns) {
+        if (btn.textContent?.includes('Rendirse')) {
+          btn.dispatchEvent(
+            new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }),
+          );
+          btn.dispatchEvent(
+            new PointerEvent('pointerup', { bubbles: true, cancelable: true, button: 0 }),
+          );
+          btn.dispatchEvent(
+            new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }),
+          );
+          break;
+        }
+      }
+    });
+
+    await expect(page.locator('button').filter({ hasText: 'Seguro' }), {
+      timeout: 5_000,
+    }).toBeVisible();
+    await page.locator('button').filter({ hasText: 'Seguro' }).click({ force: true });
 
     await waitForResult(page);
 

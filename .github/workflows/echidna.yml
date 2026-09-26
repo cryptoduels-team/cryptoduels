@@ -39,6 +39,7 @@ jobs:
 
       - name: Download Echidna v2.3.3
         # Echidna v2.3.3 — see contract-invariant-testing skill §7 for changelog
+        shell: bash
         run: |
           set -euo pipefail
           curl -fsSL -o echidna.tar.gz https://github.com/crytic/echidna/releases/download/v2.3.3/echidna-2.3.3-x86_64-linux.tar.gz
@@ -49,6 +50,7 @@ jobs:
       - name: Run Echidna property tests (smoke)
         # Smoke-validated; flip to blocking after first green run on CI.
         # Tests vault solvency, fee exactness, inDuel consistency, and escrow.
+        shell: bash
         run: |
           ./echidna contracts/ --config echidna.yaml --contract VaultEchidnaProperties \
             --test-limit 10000 --seq-len 50 2>&1 | tee echidna-results.txt || true
