@@ -20,10 +20,10 @@ import {
 
 // Small fixture: 20 bytes of dummy opcodes. (Real bytecode is much larger;
 // structure matters more than size for these tests.)
-const MOCK_CODE = ('0x' + '60'.repeat(20)) as `0x${string}`;
+const MOCK_CODE = `0x${'60'.repeat(20)}` as `0x${string}`;
 
 function hex(body: string): `0x${string}` {
-  return ('0x' + body) as `0x${string}`;
+  return `0x${body}` as `0x${string}`;
 }
 
 function buildArtifact(opts: {
@@ -48,8 +48,8 @@ describe('verifyDeployedBytecodeWithImmutables', () => {
   it('happy path — with immutables, on-chain code has real value, artifact has zeros → masking makes them match', () => {
     // Bytes 4..7 (4 bytes) is the "immutable slot".
     // Artifact has 0x00000000 there; live code has 0xaabbccdd inlined.
-    const artifactCode = hex('60'.repeat(4) + '00000000' + '60'.repeat(12)); // 20 bytes
-    const liveCode = hex('60'.repeat(4) + 'aabbccdd' + '60'.repeat(12));
+    const artifactCode = hex(`${'60'.repeat(4)}00000000${'60'.repeat(12)}`); // 20 bytes
+    const liveCode = hex(`${'60'.repeat(4)}aabbccdd${'60'.repeat(12)}`);
 
     const artifact = buildArtifact({
       deployedBytecode: artifactCode,
@@ -61,7 +61,7 @@ describe('verifyDeployedBytecodeWithImmutables', () => {
   });
 
   it('mismatch — code differs in a non-immutable byte → match false', () => {
-    const liveCode = hex('60'.repeat(19) + 'ff'); // last byte differs
+    const liveCode = hex(`${'60'.repeat(19)}ff`); // last byte differs
     const artifact = buildArtifact({ deployedBytecode: MOCK_CODE });
     const result = verifyDeployedBytecodeWithImmutables(liveCode, artifact);
     assert.equal(result.match, false);
@@ -78,8 +78,8 @@ describe('verifyDeployedBytecodeWithImmutables', () => {
 
   it('multiple immutable references — all masked correctly', () => {
     // 2 immutable slots: bytes 2-3 and bytes 10-11.
-    const artifactCode = hex('60'.repeat(2) + '0000' + '60'.repeat(6) + '0000' + '60'.repeat(8));
-    const liveCode = hex('60'.repeat(2) + 'aabb' + '60'.repeat(6) + 'ccdd' + '60'.repeat(8));
+    const artifactCode = hex(`${'60'.repeat(2)}0000${'60'.repeat(6)}0000${'60'.repeat(8)}`);
+    const liveCode = hex(`${'60'.repeat(2)}aabb${'60'.repeat(6)}ccdd${'60'.repeat(8)}`);
     const artifact = buildArtifact({
       deployedBytecode: artifactCode,
       immutableReferences: {
@@ -94,8 +94,8 @@ describe('verifyDeployedBytecodeWithImmutables', () => {
 
   it('same astId with multiple ranges (immutable used in multiple places) — all masked', () => {
     // Same astId 5039 used at byte 2 AND byte 12 (length 2 each).
-    const artifactCode = hex('60'.repeat(2) + '0000' + '60'.repeat(8) + '0000' + '60'.repeat(6));
-    const liveCode = hex('60'.repeat(2) + 'aabb' + '60'.repeat(8) + 'aabb' + '60'.repeat(6));
+    const artifactCode = hex(`${'60'.repeat(2)}0000${'60'.repeat(8)}0000${'60'.repeat(6)}`);
+    const liveCode = hex(`${'60'.repeat(2)}aabb${'60'.repeat(8)}aabb${'60'.repeat(6)}`);
     const artifact = buildArtifact({
       deployedBytecode: artifactCode,
       immutableReferences: {
@@ -112,8 +112,8 @@ describe('verifyDeployedBytecodeWithImmutables', () => {
 
   it('mismatch outside the immutable range — match false even when immutables align', () => {
     // immutable at bytes 4-7. Codes match THERE, differ elsewhere (byte 15).
-    const artifactCode = hex('60'.repeat(4) + '00000000' + '60'.repeat(15));
-    const liveCode = hex('60'.repeat(4) + 'aabbccdd' + '60'.repeat(14) + 'ff');
+    const artifactCode = hex(`${'60'.repeat(4)}00000000${'60'.repeat(15)}`);
+    const liveCode = hex(`${'60'.repeat(4)}aabbccdd${'60'.repeat(14)}ff`);
     const artifact = buildArtifact({
       deployedBytecode: artifactCode,
       immutableReferences: { '1': [{ start: 4, length: 4 }] },

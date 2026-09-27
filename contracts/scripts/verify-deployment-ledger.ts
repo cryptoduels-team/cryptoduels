@@ -21,30 +21,20 @@ import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-import {
-  createPublicClient,
-  http,
-  keccak256,
-  toBytes,
-  toHex,
-  type Address,
-  type Hex,
-} from 'viem';
-
+import { type Address, createPublicClient, type Hex, http, keccak256, toBytes, toHex } from 'viem';
+import { saigon } from './lib/saigon.js';
 import {
   type ArtifactWithImmutables,
   verifyDeployedBytecodeWithImmutables,
 } from './lib/verify-deployed-bytecode.js';
-import { saigon } from './lib/saigon.js';
 
 const BASE = resolve(import.meta.dirname ?? '.', '.');
 
 // ── ERC-1967 implementation slot (same expression as existing upgrade scripts) ──
 
-const IMPL_SLOT: Hex = toHex(
-  BigInt(keccak256(toBytes('eip1967.proxy.implementation'))) - 1n,
-  { size: 32 },
-) as Hex;
+const IMPL_SLOT: Hex = toHex(BigInt(keccak256(toBytes('eip1967.proxy.implementation'))) - 1n, {
+  size: 32,
+}) as Hex;
 
 // ── Ledger schema (strict, no `any`, no non-null assertions) ──
 
@@ -132,7 +122,10 @@ function parseLedger(raw: string) {
   const impl = implRaw as Record<string, unknown>;
 
   const implAddress = assertAddress('ledger.implementation.address', impl.address);
-  const implRuntimeBytes = assertPositiveInt('ledger.implementation.runtimeBytes', impl.runtimeBytes);
+  const implRuntimeBytes = assertPositiveInt(
+    'ledger.implementation.runtimeBytes',
+    impl.runtimeBytes,
+  );
   const implCodeHash = assertHex32('ledger.implementation.codeHash', impl.codeHash);
 
   if (typeof impl.matchesArtifactInThisCheckout !== 'boolean') {
@@ -206,47 +199,39 @@ async function main() {
       detail: `slot → ${liveAddr}  ledger → ${implAddr}`,
     });
   }
-
-  // ── Assertion 2: live implementation code hash & length match ledger ──
-  {
-    if (implCode == null) {
-      results.push({
-        label: '2. Implementation code hash',
-        pass: false,
-        detail: `no bytecode at ${implAddr}`,
-      });
-    } else {
-      const liveHash = keccak256(implCode);
-      const hexChars = ((implCode as `0x${string}`).length - 2) / 2;
-      const hashMatch = liveHash === ledger.implementation.codeHash;
-      const lenMatch = hexChars === ledger.implementation.runtimeBytes;
-      results.push({
-        label: '2. Implementation code hash',
-        pass: hashMatch && lenMatch,
-        detail: `hash ${liveHash} === ${ledger.implementation.codeHash} ${hashMatch ? '✓' : '✗'} | ${hexChars} bytes === ${ledger.implementation.runtimeBytes} ${lenMatch ? '✓' : '✗'}`,
-      });
-    }
+  if (implCode == null) {
+    results.push({
+      label: '2. Implementation code hash',
+      pass: false,
+      detail: `no bytecode at ${implAddr}`,
+    });
+  } else {
+    const liveHash = keccak256(implCode);
+    const hexChars = ((implCode as `0x${string}`).length - 2) / 2;
+    const hashMatch = liveHash === ledger.implementation.codeHash;
+    const lenMatch = hexChars === ledger.implementation.runtimeBytes;
+    results.push({
+      label: '2. Implementation code hash',
+      pass: hashMatch && lenMatch,
+      detail: `hash ${liveHash} === ${ledger.implementation.codeHash} ${hashMatch ? '✓' : '✗'} | ${hexChars} bytes === ${ledger.implementation.runtimeBytes} ${lenMatch ? '✓' : '✗'}`,
+    });
   }
-
-  // ── Assertion 3: live proxy code hash & length match ledger ──
-  {
-    if (proxyCode == null) {
-      results.push({
-        label: '3. Proxy code hash',
-        pass: false,
-        detail: `no bytecode at ${proxyAddr}`,
-      });
-    } else {
-      const liveHash = keccak256(proxyCode);
-      const hexChars = ((proxyCode as `0x${string}`).length - 2) / 2;
-      const hashMatch = liveHash === ledger.proxy.codeHash;
-      const lenMatch = hexChars === ledger.proxy.runtimeBytes;
-      results.push({
-        label: '3. Proxy code hash',
-        pass: hashMatch && lenMatch,
-        detail: `hash ${liveHash} === ${ledger.proxy.codeHash} ${hashMatch ? '✓' : '✗'} | ${hexChars} bytes === ${ledger.proxy.runtimeBytes} ${lenMatch ? '✓' : '✗'}`,
-      });
-    }
+  if (proxyCode == null) {
+    results.push({
+      label: '3. Proxy code hash',
+      pass: false,
+      detail: `no bytecode at ${proxyAddr}`,
+    });
+  } else {
+    const liveHash = keccak256(proxyCode);
+    const hexChars = ((proxyCode as `0x${string}`).length - 2) / 2;
+    const hashMatch = liveHash === ledger.proxy.codeHash;
+    const lenMatch = hexChars === ledger.proxy.runtimeBytes;
+    results.push({
+      label: '3. Proxy code hash',
+      pass: hashMatch && lenMatch,
+      detail: `hash ${liveHash} === ${ledger.proxy.codeHash} ${hashMatch ? '✓' : '✗'} | ${hexChars} bytes === ${ledger.proxy.runtimeBytes} ${lenMatch ? '✓' : '✗'}`,
+    });
   }
 
   // ── Assertion 4: proxy artifactMatchesChain === true && deployedBytecode matches ──
@@ -309,7 +294,10 @@ async function main() {
 
   // ── Assertion 5: implementation matches artifact check ──
   {
-    const artifactPath = resolve(BASE, '../artifacts/contracts/CryptoDuelsVault.sol/CryptoDuelsVault.json');
+    const artifactPath = resolve(
+      BASE,
+      '../artifacts/contracts/CryptoDuelsVault.sol/CryptoDuelsVault.json',
+    );
     let artifactRaw = '';
     try {
       artifactRaw = readFileSync(artifactPath, 'utf8');
@@ -364,9 +352,7 @@ async function main() {
     process.exit(0);
   } else {
     const failures = results.filter((r) => !r.pass).length;
-    console.error(
-      `\nLedger mismatch: ${failures} of ${results.length} assertions failed.`,
-    );
+    console.error(`\nLedger mismatch: ${failures} of ${results.length} assertions failed.`);
     process.exit(1);
   }
 }

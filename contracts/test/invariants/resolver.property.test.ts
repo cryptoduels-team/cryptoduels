@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
+import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import * as fc from 'fast-check';
 import { network } from 'hardhat';
-import { GameType } from '../helpers/constants.js';
-import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { toAssignment } from '../helpers/assignment.js';
+import { GameType } from '../helpers/constants.js';
 
 /**
  * Property-based tests for GameResolver.sol invariants.
@@ -153,7 +153,9 @@ describe('GameResolver -- properties', () => {
     it('the face that comes up always equals the winner side', async () => {
       await fc.assert(
         fc.asyncProperty(seedArb, async (seed) => {
-          const [p1Side, p2Side] = toAssignment(await resolver.read.getAssignment([GameType.CoinFlip, seed]));
+          const [p1Side, p2Side] = toAssignment(
+            await resolver.read.getAssignment([GameType.CoinFlip, seed]),
+          );
           const winner = await resolver.read.resolve([GameType.CoinFlip, seed]);
           const face = Number(seed % 2n);
 

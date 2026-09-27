@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { WalletClient } from '@nomicfoundation/hardhat-viem/types';
 import { network } from 'hardhat';
-import type { GetContractReturnType, WalletClient } from '@nomicfoundation/hardhat-viem/types';
 import { decodeEventLog, encodeFunctionData, getAddress, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
@@ -124,7 +124,6 @@ async function deployWithTestnetVRFFixture() {
 
 /** Helper: create a duel and return the duel struct + duelId */
 async function createAndGetDuel(
-  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 141+ entries
   vault: any,
   operator: WalletClient,
   p1Addr: `0x${string}`,

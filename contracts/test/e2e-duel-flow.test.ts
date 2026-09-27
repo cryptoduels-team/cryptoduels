@@ -1,19 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import type { PublicClient, TestClient, WalletClient } from '@nomicfoundation/hardhat-viem/types';
 import { network } from 'hardhat';
-import {
-  decodeEventLog,
-  encodeFunctionData,
-  getAddress,
-  getContract,
-  parseUnits,
-} from 'viem';
-import type {
-  GetContractReturnType,
-  PublicClient,
-  TestClient,
-  WalletClient,
-} from '@nomicfoundation/hardhat-viem/types';
+import { decodeEventLog, encodeFunctionData, getAddress, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../generated/artifacts/MockVRFCoordinator.js';
@@ -47,7 +36,6 @@ import { bindContract } from './helpers/fixtures.js';
 // ===========================================================================
 
 async function deployStack(): Promise<{
-  // biome-ignore lint/suspicious/noExplicitAny: typed via GetContractReturnType
   vault: any;
   usdc: any;
   vrfCoordinator: any;
@@ -92,9 +80,13 @@ async function deployStack(): Promise<{
     abi: INITIALIZE_ABI,
     functionName: 'initialize',
     args: [
-      owner.account.address, operator.account.address,
-      feeRON.account.address, feeTreasury.account.address, feeOps.account.address,
-      resolver.address, usdc.address,
+      owner.account.address,
+      operator.account.address,
+      feeRON.account.address,
+      feeTreasury.account.address,
+      feeOps.account.address,
+      resolver.address,
+      usdc.address,
     ],
   });
 
@@ -105,17 +97,25 @@ async function deployStack(): Promise<{
     client: { public: publicClient, wallet: owner },
   }) as any;
 
-  return { vault, usdc, vrfCoordinator, publicClient, testClient, owner, operator, player1, player2, feeRON, feeTreasury, feeOps, outsider };
+  return {
+    vault,
+    usdc,
+    vrfCoordinator,
+    publicClient,
+    testClient,
+    owner,
+    operator,
+    player1,
+    player2,
+    feeRON,
+    feeTreasury,
+    feeOps,
+    outsider,
+  };
 }
 
 /** Setup: mint + approve + set production tier (1 USDC, 500 bps). */
-async function setupPlayers(
-  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 141+ entries
-  vault: any,
-  usdc: any,
-  p1: WalletClient,
-  p2: WalletClient,
-) {
+async function setupPlayers(vault: any, usdc: any, p1: WalletClient, p2: WalletClient) {
   const MINT = parseUnits('1000', 6);
   await usdc.write.mint([p1.account.address, MINT]);
   await usdc.write.mint([p2.account.address, MINT]);
@@ -140,7 +140,12 @@ interface DecodedEvent {
 function findEvent(
   logs: readonly { data: string; topics: string[] }[],
   eventName: string,
-  abi: readonly { anonymous?: boolean; inputs?: readonly { indexed?: boolean; name: string; type: string }[]; name?: string; type: string }[],
+  abi: readonly {
+    anonymous?: boolean;
+    inputs?: readonly { indexed?: boolean; name: string; type: string }[];
+    name?: string;
+    type: string;
+  }[],
 ): { eventName: string; args: Record<string, unknown> } | null {
   for (const log of logs) {
     try {
@@ -162,11 +167,13 @@ function findEvent(
 
 /** Assert: sum(balances) + escrow + fees == USDC.balanceOf(vault). */
 async function assertInvariant(
-  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 141+ entries
   vault: any,
   usdc: any,
-  p1Addr: string, p2Addr: string,
-  feeRonAddr: string, feeTreasuryAddr: string, feeOpsAddr: string,
+  p1Addr: string,
+  p2Addr: string,
+  feeRonAddr: string,
+  feeTreasuryAddr: string,
+  feeOpsAddr: string,
 ) {
   const p1Bal = await vault.read.balances([p1Addr]);
   const p2Bal = await vault.read.balances([p2Addr]);
@@ -175,19 +182,18 @@ async function assertInvariant(
   const fTreasury = await vault.read.accumulatedFees([feeTreasuryAddr]);
   const fOps = await vault.read.accumulatedFees([feeOpsAddr]);
   const vaultUsdc = await usdc.read.balanceOf([vault.address]);
-  assert.equal(p1Bal + p2Bal + escrow + fRon + fTreasury + fOps, vaultUsdc, 'ACCOUNTING INVARIANT VIOLATED');
+  assert.equal(
+    p1Bal + p2Bal + escrow + fRon + fTreasury + fOps,
+    vaultUsdc,
+    'ACCOUNTING INVARIANT VIOLATED',
+  );
 }
 
 /** Create a duel (CoinFlip, tier prod) and return the tx hash. */
-async function createDuel(
-  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 141+ entries
-  vault: any,
-  operator: WalletClient,
-  p1Addr: string,
-  p2Addr: string,
-) {
+async function createDuel(vault: any, operator: WalletClient, p1Addr: string, p2Addr: string) {
   return await vault.write.createDuel([p1Addr, p2Addr, 0, TIER_PROD.id], {
-    account: operator.account, value: parseUnits('0.02', 18),
+    account: operator.account,
+    value: parseUnits('0.02', 18),
   });
 }
 
@@ -198,8 +204,18 @@ async function createDuel(
 describe('E2E -- Full duel lifecycle (production tier: 1 USDC, 500 bps)', () => {
   it('E2E.1 -- complete on-chain duel cycle + second consecutive duel', async () => {
     // -- Phase 0: Deploy stack --
-    const { vault, usdc, vrfCoordinator, publicClient, operator, player1, player2, feeRON, feeTreasury, feeOps } =
-      await deployStack();
+    const {
+      vault,
+      usdc,
+      vrfCoordinator,
+      publicClient,
+      operator,
+      player1,
+      player2,
+      feeRON,
+      feeTreasury,
+      feeOps,
+    } = await deployStack();
     const p1Addr = player1.account.address;
     const p2Addr = player2.account.address;
 
@@ -243,7 +259,8 @@ describe('E2E -- Full duel lifecycle (production tier: 1 USDC, 500 bps)', () => 
     // DuelCreated event
     const duelCreated = findEvent(
       createReceipt.logs as { data: string; topics: string[] }[],
-      'DuelCreated', vault.abi,
+      'DuelCreated',
+      vault.abi,
     );
     assert.ok(duelCreated, 'DuelCreated event not found');
     assert.equal(duelCreated.eventName, 'DuelCreated');
@@ -255,9 +272,7 @@ describe('E2E -- Full duel lifecycle (production tier: 1 USDC, 500 bps)', () => 
     assert.equal(duelCreated.args.amount, TIER_PROD.amount);
 
     // -- Phase 5: VRF fulfillRandomSeed(seed=0) -> player1 wins --
-    await vrfCoordinator.write.fulfillRandomSeed([
-      vault.address, d1[D.vrfRequestHash], 0n,
-    ]);
+    await vrfCoordinator.write.fulfillRandomSeed([vault.address, d1[D.vrfRequestHash], 0n]);
 
     // -- Phase 6: post-resolution --
     const d1After = await vault.read.duels([1n]);
@@ -280,7 +295,7 @@ describe('E2E -- Full duel lifecycle (production tier: 1 USDC, 500 bps)', () => 
 
     // -- Phase 7: second duel (same players, same vault, no redeploy) --
     const d2Hash = await createDuel(vault, operator, p1Addr, p2Addr);
-    const d2Receipt = await publicClient.waitForTransactionReceipt({ hash: d2Hash });
+    const _d2Receipt = await publicClient.waitForTransactionReceipt({ hash: d2Hash });
     assert.equal(await vault.read.duelCounter(), 2n);
     const d2 = await vault.read.duels([2n]);
     assert.equal(d2[D.status], DuelStatus.ACTIVE);
@@ -290,7 +305,9 @@ describe('E2E -- Full duel lifecycle (production tier: 1 USDC, 500 bps)', () => 
 
     // seed=256 -> P2 wins: holder = (256 >> 8) % 2 = 1
     const d2FulfillHash = await vrfCoordinator.write.fulfillRandomSeed([
-      vault.address, d2[D.vrfRequestHash], 256n,
+      vault.address,
+      d2[D.vrfRequestHash],
+      256n,
     ]);
     const d2FulfillReceipt = await publicClient.waitForTransactionReceipt({
       hash: d2FulfillHash,
@@ -325,8 +342,13 @@ describe('E2E -- Full duel lifecycle (production tier: 1 USDC, 500 bps)', () => 
 
     // -- Phase 9: invariant post second resolution --
     await assertInvariant(
-      vault, usdc, p1Addr, p2Addr,
-      feeRON.account.address, feeTreasury.account.address, feeOps.account.address,
+      vault,
+      usdc,
+      p1Addr,
+      p2Addr,
+      feeRON.account.address,
+      feeTreasury.account.address,
+      feeOps.account.address,
     );
   });
 });
@@ -338,8 +360,19 @@ describe('E2E -- Full duel lifecycle (production tier: 1 USDC, 500 bps)', () => 
 describe('E2E -- cancelDuel', () => {
   // Single duel cancel: deposit 100 USDC, create duel, cancel -> full refund
   it('E2E.2 -- cancelDuel returns full escrow to both players (CANCELLED)', async () => {
-    const { vault, usdc, vrfCoordinator, publicClient, testClient, operator, player1, player2, feeRON, feeTreasury, feeOps } =
-      await deployStack();
+    const {
+      vault,
+      usdc,
+      vrfCoordinator: _vrfCoordinator,
+      publicClient,
+      testClient,
+      operator,
+      player1,
+      player2,
+      feeRON,
+      feeTreasury,
+      feeOps,
+    } = await deployStack();
     const p1Addr = player1.account.address;
     const p2Addr = player2.account.address;
 
@@ -386,8 +419,13 @@ describe('E2E -- cancelDuel', () => {
 
     // Invariant
     await assertInvariant(
-      vault, usdc, p1Addr, p2Addr,
-      feeRON.account.address, feeTreasury.account.address, feeOps.account.address,
+      vault,
+      usdc,
+      p1Addr,
+      p2Addr,
+      feeRON.account.address,
+      feeTreasury.account.address,
+      feeOps.account.address,
     );
 
     // DuelCancelled event

@@ -79,9 +79,7 @@ async function main() {
   const feeData = await publicClient.estimateFeesPerGas();
   const minPriorityFee = parseGwei('20');
   const maxPriorityFeePerGas =
-    feeData.maxPriorityFeePerGas > minPriorityFee
-      ? feeData.maxPriorityFeePerGas
-      : minPriorityFee;
+    feeData.maxPriorityFeePerGas > minPriorityFee ? feeData.maxPriorityFeePerGas : minPriorityFee;
 
   const timeout = (await publicClient.readContract({
     address: PROXY,

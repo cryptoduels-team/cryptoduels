@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { decodeEventLog, keccak256, parseGwei, parseUnits, toBytes, zeroHash } from 'viem';
+import { decodeEventLog, parseGwei, parseUnits, zeroHash } from 'viem';
 import { DUEL_FIELD, DuelStatus } from '../helpers/constants.js';
-import { deployFixture, withActiveDuelFixture, withDepositsFixture } from '../helpers/fixtures.js';
+import { withActiveDuelFixture, withDepositsFixture } from '../helpers/fixtures.js';
 
 // ─── Skill-game inline fixtures (mirrored from skill-games.test.ts) ──
 const CHESS_GAME_TYPE = 10;
@@ -15,7 +15,7 @@ async function skillGameFixture() {
   return base;
 }
 
-async function withSkillDuelFixture() {
+async function _withSkillDuelFixture() {
   const base = await skillGameFixture();
   await base.vault.write.createDuel(
     [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
@@ -154,8 +154,15 @@ describe('Security: VRF Request Safety', () => {
   // ─── requestDuelSeed security tests ──────────────────────────────────
 
   it('requestDuelSeed works when called by operator', async () => {
-    const { vault, owner, operator, player1, player2, publicClient, vrfCoordinator } =
-      await withDepositsFixture();
+    const {
+      vault,
+      owner,
+      operator,
+      player1,
+      player2,
+      publicClient,
+      vrfCoordinator: _vrfCoordinator,
+    } = await withDepositsFixture();
 
     await vault.write.setSkillGameType([10, true], { account: owner.account });
     await vault.write.createDuel([player1.account.address, player2.account.address, 10, 1], {
@@ -247,7 +254,8 @@ describe('Security: VRF Request Safety', () => {
   });
 
   it('requestDuelSeed reverts when seed already stored (DrawSeedAlreadyStored)', async () => {
-    const { vault, owner, operator, player1, player2, vrfCoordinator } = await withDepositsFixture();
+    const { vault, owner, operator, player1, player2, vrfCoordinator } =
+      await withDepositsFixture();
 
     await vault.write.setSkillGameType([10, true], { account: owner.account });
     await vault.write.createDuel([player1.account.address, player2.account.address, 10, 1], {
@@ -286,10 +294,10 @@ describe('Security: VRF Request Safety', () => {
     const { vault, operator, player1, player2 } = await withDepositsFixture();
 
     // gameType 0 (CoinFlip) is NOT a skill game
-    await vault.write.createDuel(
-      [player1.account.address, player2.account.address, 0, 1],
-      { account: operator.account, value: parseUnits('0.02', 18) },
-    );
+    await vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
+      account: operator.account,
+      value: parseUnits('0.02', 18),
+    });
 
     await assert.rejects(
       vault.write.requestDuelSeed([1n], {
@@ -306,7 +314,7 @@ describe('Security: VRF Request Safety', () => {
     );
   });
 
-// ─── Late/duplicate VRF callback (Fix 2) ──────────────────────────
+  // ─── Late/duplicate VRF callback (Fix 2) ──────────────────────────
 
   it('duplicate VRF callback on skill duel preserves the first seed', async () => {
     const base = await skillGameFixture();
@@ -328,22 +336,14 @@ describe('Security: VRF Request Safety', () => {
     assert.notEqual(reqHash, zeroHash, 'VRF hash must be set after requestDuelSeed');
 
     // First callback - stores seed = 42
-    await base.vrfCoordinator.write.fulfillRandomSeed([
-      base.vault.address,
-      reqHash,
-      42n,
-    ]);
+    await base.vrfCoordinator.write.fulfillRandomSeed([base.vault.address, reqHash, 42n]);
 
-    let duelAfterFirst = await base.vault.read.duels([1n]);
+    const duelAfterFirst = await base.vault.read.duels([1n]);
     assert.equal(duelAfterFirst[8], 42n); // drawSeed = 42
     assert.equal(duelAfterFirst[9], true); // drawSeedStored = true
 
     // Second callback with a different seed - must be ignored (seed 42 preserved)
-    await base.vrfCoordinator.write.fulfillRandomSeed([
-      base.vault.address,
-      reqHash,
-      99n,
-    ]);
+    await base.vrfCoordinator.write.fulfillRandomSeed([base.vault.address, reqHash, 99n]);
 
     const duelAfterSecond = await base.vault.read.duels([1n]);
     assert.equal(duelAfterSecond[8], 42n, 'drawSeed must still be 42 after duplicate callback');

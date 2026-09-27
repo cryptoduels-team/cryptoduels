@@ -22,6 +22,7 @@ import {
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { saigon } from './lib/saigon.js';
+
 // --- Constants ---
 const PROXY_ADDRESS: Address = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
 const VRF_COORDINATOR: Address = '0xa3d4f4360d55ba94938d1f2dbf19a6812cce61aa';

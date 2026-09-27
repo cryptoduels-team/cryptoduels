@@ -18,12 +18,7 @@
  */
 
 import 'dotenv/config';
-import {
-  createPublicClient,
-  createWalletClient,
-  http,
-  parseAbi,
-} from 'viem';
+import { createPublicClient, createWalletClient, http, parseAbi } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { ronin } from '../lib/ronin.js';
 

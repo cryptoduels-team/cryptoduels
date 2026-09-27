@@ -34,7 +34,6 @@ import {
   type Address,
   createPublicClient,
   encodeFunctionData,
-  formatUnits,
   http,
   isAddress,
   parseAbi,
@@ -43,8 +42,7 @@ import { ronin } from '../lib/ronin.js';
 
 // ─── ERC-1967 implementation slot ─────────────────────────────────────────
 
-const ERC1967_IMPL_SLOT =
-  '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
+const ERC1967_IMPL_SLOT = '0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc';
 
 // ─── Minimal ABIs ─────────────────────────────────────────────────────────
 
@@ -61,7 +59,7 @@ const VAULT_ADMIN_ABI = parseAbi([
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
-function hexPad(addr: Address): `0x${string}` {
+function _hexPad(addr: Address): `0x${string}` {
   return `0x${addr.slice(2).padStart(64, '0')}`;
 }
 
@@ -179,7 +177,10 @@ async function main(): Promise<void> {
       functionName: 'pendingUpgradeImpl',
     });
 
-    if (pendingImpl.toLowerCase() !== newImpl.toLowerCase() && pendingImpl !== '0x0000000000000000000000000000000000000000') {
+    if (
+      pendingImpl.toLowerCase() !== newImpl.toLowerCase() &&
+      pendingImpl !== '0x0000000000000000000000000000000000000000'
+    ) {
       console.log(
         `  WARNING: pendingUpgradeImpl is ${pendingImpl}. ` +
           `Proposed NEW_IMPL is ${newImpl}. ` +
@@ -237,7 +238,9 @@ async function main(): Promise<void> {
   // Verify: re-read after proposal (best-effort, may not exist yet)
   console.log('  ─ Post-execution verification ───────────');
   console.log('  After execution, re-run this script to verify:');
-  console.log(`    VAULT_PROXY=${vaultProxy} NEW_IMPL=${newImpl} RPC_URL=${rpcUrl} npx hardhat run scripts/safe/upgrade-vault-via-safe.ts --network ronin`);
+  console.log(
+    `    VAULT_PROXY=${vaultProxy} NEW_IMPL=${newImpl} RPC_URL=${rpcUrl} npx hardhat run scripts/safe/upgrade-vault-via-safe.ts --network ronin`,
+  );
   console.log('  The script will read the ERC-1967 slot and confirm the new impl.\n');
 }
 

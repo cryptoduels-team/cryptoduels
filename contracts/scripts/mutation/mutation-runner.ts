@@ -40,6 +40,9 @@ export interface RunMutationCampaignOptions {
   targetFile: string;
   /** Optional progress callback — called after each mutant completes. */
   onProgress?: (index: number, total: number, outcome: MutantOutcome) => void;
+  /** Optional restore override — called instead of writing the original content.
+   *  Useful in tests to simulate restore failures. */
+  restoreFn?: (filePath: string, content: string) => Promise<void>;
 }
 
 /**
@@ -89,33 +92,55 @@ export async function runMutationCampaign(opts: RunMutationCampaignOptions): Pro
   process.on('SIGINT', sigintHandler);
   process.on('SIGTERM', sigtermHandler);
 
+  let primaryErr: unknown = null;
+  let restoreErr: unknown = null;
+
   try {
     for (let i = 0; i < opts.mutants.length; i++) {
       const mutant = opts.mutants[i];
       inFlight = mutant;
-      const outcome = await runSingleMutant(mutant, opts.config, (s) => {
-        state = s;
-      });
+      const outcome = await runSingleMutant(
+        mutant,
+        opts.config,
+        (s) => {
+          state = s;
+        },
+        opts.restoreFn,
+      );
       state = 'idle';
       inFlight = null;
       outcomes.push(outcome);
       opts.onProgress?.(i, opts.mutants.length, outcome);
     }
+  } catch (err) {
+    primaryErr = err;
   } finally {
-    // Defense in depth: if the loop crashed mid-mutant, restore.
+    // Defense in depth: if the loop crashed mid-mutant (not caught by
+    // runSingleMutant), restore.  No jump statement here — restore
+    // failure is deferred to after the try/catch/finally so it can be
+    // surfaced as RESTORE_FAILED without masking a primary error that
+    // already propagated (e.g. runSingleMutant threw it).
     if (inFlight !== null && state !== 'idle') {
       try {
         await writeFileAsync(inFlight.filePath, inFlight.originalContent, 'utf8');
-      } catch (restoreErr) {
-        throw new MutationRunnerError(
-          'RESTORE_FAILED',
-          `Failed to restore ${inFlight.filePath} after a crash. Manual recovery required.`,
-          restoreErr,
-        );
+      } catch (r) {
+        restoreErr = r;
       }
     }
     process.removeListener('SIGINT', sigintHandler);
     process.removeListener('SIGTERM', sigtermHandler);
+  }
+
+  // Surface restore failure (with primary error as cause if present).
+  if (restoreErr !== null) {
+    throw new MutationRunnerError(
+      'RESTORE_FAILED',
+      `Failed to restore ${inFlight!.filePath} after a crash. Manual recovery required.`,
+      primaryErr ?? restoreErr,
+    );
+  }
+  if (primaryErr !== null) {
+    throw primaryErr;
   }
 
   const endedAt = new Date();
@@ -168,6 +193,7 @@ async function runSingleMutant(
   mutant: Mutant,
   config: RunnerConfig,
   setState: (s: RunnerState) => void,
+  restoreFn?: (filePath: string, content: string) => Promise<void>,
 ): Promise<MutantOutcome> {
   const startedAt = Date.now();
 
@@ -192,24 +218,39 @@ async function runSingleMutant(
   let exitCode: number | null = null;
   let stdout = '';
   let timedOut = false;
+  let primaryErr: unknown = null;
+  let restoreErr: unknown = null;
 
   try {
     const result = await runTestCommand(config);
     exitCode = result.exitCode;
     stdout = result.stdout;
     timedOut = result.timedOut;
+  } catch (err) {
+    primaryErr = err;
   } finally {
     // ALWAYS restore — even if runTestCommand throws unexpectedly.
+    // No jump statement in this block; restore failure is deferred to
+    // after the try/catch/finally so it can be attached as `cause` to
+    // the primary error when both are present.
     setState('restoring');
     try {
-      await writeFileAsync(mutant.filePath, mutant.originalContent, 'utf8');
-    } catch (restoreErr) {
-      throw new MutationRunnerError(
-        'RESTORE_FAILED',
-        `Failed to restore ${mutant.filePath} after mutant ${mutant.id}. Manual recovery required.`,
-        restoreErr,
-      );
+      const doRestore = restoreFn ?? writeFileAsync;
+      await doRestore(mutant.filePath, mutant.originalContent);
+    } catch (r) {
+      restoreErr = r;
     }
+  }
+
+  if (restoreErr !== null) {
+    const msg =
+      primaryErr !== null
+        ? `Failed to restore ${mutant.filePath} after mutant ${mutant.id}. Primary error: ${primaryErr instanceof Error ? primaryErr.message : String(primaryErr)}. Manual recovery required.`
+        : `Failed to restore ${mutant.filePath} after mutant ${mutant.id}. Manual recovery required.`;
+    throw new MutationRunnerError('RESTORE_FAILED', msg, primaryErr);
+  }
+  if (primaryErr !== null) {
+    throw primaryErr;
   }
 
   return classifyExitCode({

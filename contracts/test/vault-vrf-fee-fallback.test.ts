@@ -7,12 +7,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { network } from 'hardhat';
-import type { GetContractReturnType } from 'viem';
-import { decodeEventLog, encodeFunctionData, getContract, parseEther, parseUnits } from 'viem';
+import { decodeEventLog, encodeFunctionData, parseEther } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../generated/artifacts/MockVRFCoordinator.js';
-import { INITIALIZE_ABI, bindContract } from './helpers/fixtures.js';
+import { bindContract, INITIALIZE_ABI } from './helpers/fixtures.js';
 
 // V5 ABI subset — declared inline to remain RED-safe (no reliance on updated artifact).
 const V5_ABI = [
@@ -59,8 +58,8 @@ const V5_ABI = [
 ] as const;
 
 const DEFAULT_FALLBACK = parseEther('0.05'); // 0.05 RON — covers Saigon real fee (~0.036) + ~40% buffer
-const MIN_FALLBACK = parseEther('0.001'); // 0.001 RON floor
-const MAX_FALLBACK = parseEther('1'); // 1 RON ceiling
+const _MIN_FALLBACK = parseEther('0.001'); // 0.001 RON floor
+const _MAX_FALLBACK = parseEther('1'); // 1 RON ceiling
 
 // Fixture: fresh deploy (no reinitializeV5 called — caller decides).
 async function deployBaseFixture() {
@@ -176,7 +175,12 @@ describe('Vault VRF Fee Fallback (V5)', () => {
       // On a fresh deploy via initialize(), vrfFeeFallback is already set.
       // reinitializeV5 must advance the initializer counter but NOT emit VrfFeeFallbackUpdated
       // (the "if zero" guard skips the set).
-      const { vaultV5, proxyAddress, publicClient, owner } = await deployBaseFixture();
+      const {
+        vaultV5,
+        proxyAddress: _proxyAddress,
+        publicClient,
+        owner,
+      } = await deployBaseFixture();
 
       const txHash = await vaultV5.write.reinitializeV5([DEFAULT_FALLBACK], {
         account: owner.account,
@@ -367,7 +371,7 @@ describe('Vault VRF Fee Fallback (V5)', () => {
 
   describe('storage layout', () => {
     it('CFF.9 — slot 14 (vrfGasPriceOffset) unchanged after V5; slot 17 holds vrfFeeFallback', async () => {
-      const { vaultV5, vault, proxyAddress, publicClient } = await deployV5Fixture();
+      const { vaultV5, vault: _vault, proxyAddress, publicClient } = await deployV5Fixture();
 
       // Slot 14 = vrfGasPriceOffset (set to 30 gwei by initialize())
       const slot14Raw = await publicClient.getStorageAt({ address: proxyAddress, slot: '0xe' });

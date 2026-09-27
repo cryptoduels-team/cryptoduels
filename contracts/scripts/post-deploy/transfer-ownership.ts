@@ -76,8 +76,10 @@ async function main(): Promise<void> {
   // Kept for logging parity with previous versions.
   const gameResolverRaw = process.env.GAME_RESOLVER_ADDRESS;
   const gameResolverAddress = gameResolverRaw
-    ? (isAddress(gameResolverRaw) ? getAddress(gameResolverRaw) : (gameResolverRaw as Address))
-    : undefined as Address | undefined;
+    ? isAddress(gameResolverRaw)
+      ? getAddress(gameResolverRaw)
+      : (gameResolverRaw as Address)
+    : (undefined as Address | undefined);
 
   // --- Network ---
   const rpcUrl = process.env.RONIN_RPC_URL;
@@ -224,7 +226,9 @@ async function main(): Promise<void> {
 
   console.log('Ownership transfer complete.');
   console.log('  Vault DEFAULT_ADMIN_ROLE →', multisigAddress);
-  console.log('  GameResolver admin: no ownership pattern (stateless, set via vault.setGameResolver())');
+  console.log(
+    '  GameResolver admin: no ownership pattern (stateless, set via vault.setGameResolver())',
+  );
 }
 
 function addressZero(): `0x${string}` {

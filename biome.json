@@ -43,6 +43,7 @@
       }
     }
   ],
+
   "javascript": {
     "formatter": {
       "quoteStyle": "single",
@@ -58,6 +59,7 @@
   "files": {
     "includes": [
       "apps/**/*.{ts,tsx,js,jsx}",
+      "contracts/**/*.ts",
       "packages/**/*.{ts,tsx,js,jsx}",
       "specs/**/*.ts",
       "scripts/**/*.{ts,js,mjs}",
