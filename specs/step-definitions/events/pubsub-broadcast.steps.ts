@@ -14,7 +14,7 @@
  * @module pubsub-broadcast
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { Given, Then, When } from '@cucumber/cucumber';
 import type { Redis } from 'ioredis';
 import type { PubSubCoordinator } from '../../../apps/worker/src/infra/redis-pubsub.js';

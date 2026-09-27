@@ -5,7 +5,7 @@
  * manually construct players, duels, events, or WS messages.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { BDDPlayer } from '../../apps/worker/tests/bdd-helpers.js';
 import { resolveTierId } from '../../apps/worker/tests/bdd-helpers.js';
 

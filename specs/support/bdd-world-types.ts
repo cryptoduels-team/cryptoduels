@@ -6,7 +6,7 @@
  * Re-exported by bdd-world-model.ts for backward compatibility.
  */
 
-import type { TimingAnalysis } from '@cryptoduels/shared/src/types/anticheat.js';
+import type { TimingAnalysis } from '@cryptoduels/shared/types/anticheat';
 import type { ChessGameManager } from '../../apps/worker/src/chess/game-manager.js';
 import type { ChessGameResult } from '../../apps/worker/src/chess/types.js';
 import type { TypedEventBus } from '../../apps/worker/src/infra/event-bus.js';

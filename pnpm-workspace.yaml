@@ -1,4 +1,5 @@
 packages:
+  - specs
   - "apps/*"
   - "packages/*"
   - "contracts"
