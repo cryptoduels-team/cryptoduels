@@ -108,8 +108,14 @@ jobs:
           version: v1.8.3
 
       - name: Run contract tests
-        run: pnpm test
-        working-directory: contracts
+        # Go through turbo, not the workspace script directly. The suite imports
+        # @cryptoduels/shared at runtime, whose output lives in
+        # packages/shared/dist, and a clean checkout does not have it — measured:
+        # three suites failed with ERR_MODULE_NOT_FOUND on that path the first
+        # time this step's exit code reached the runner. turbo's test task
+        # declares dependsOn: ["^build"], so the dependency is built first. Same
+        # mechanism, and the same failure, as the type-check step below.
+        run: pnpm exec turbo run test --filter=./contracts
 
       - name: Storage layout drift gate
         run: pnpm run storage:check

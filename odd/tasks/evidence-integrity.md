@@ -191,3 +191,24 @@ El escaneo de CI no tiene este problema: `secret-scan.yml` usa gitleaks con
 
 Control negativo, que es la prueba de que ahora puede fallar: con `--fail` y sin
 la exclusión de `out-foundry`, trufflehog sale **183** sobre este mismo árbol.
+
+## Lo que el gate honesto destapó al primer intento
+
+Con el canal de exit codes arreglado, `Contract Tests` falló por primera vez en
+lugar de pasar en verde (job `108637049268`, run `36325385213`): **406 passing,
+3 failing**, los tres con `ERR_MODULE_NOT_FOUND` sobre
+`contracts/node_modules/@cryptoduels/shared/dist/types/...`. `packages/shared/dist`
+no existe en un checkout limpio, así que los tres suites
+(`game-parity.test.ts`, `security/self-match.test.ts`,
+`invariants/resolver.property.test.ts`) no podían importar el paquete compartido.
+
+Es la misma clase que este workflow ya había corregido para su paso de
+type-check, y el mismo mecanismo la resuelve: `turbo.json` declara `test` con
+dependsOn: ["^build"]. El paso pasa a `pnpm exec turbo run test --filter=./contracts`.
+
+Lo importante es el orden de los hechos: el paso llevaba fallando desde que el
+paquete compartido dejó de exportar fuentes, y **no se supo hasta que el código de
+salida llegó al runner**. El control negativo del propio job concluyó `success`
+(canal sano) y el paso de tests reportó
+`Process completed with exit code 1`; los pasos 9-11 quedaron `skipped` en vez de
+verdes. Un gate honesto no solo deja de mentir: dice dónde estaba el problema.
