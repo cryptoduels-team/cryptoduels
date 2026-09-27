@@ -6,10 +6,10 @@
  * and position-updates.ts.
  */
 
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
-import { DuelStatus, GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import { TIERS } from '@cryptoduels/shared/constants/tiers';
+import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
+import { DuelStatus, GameType } from '@cryptoduels/shared/types/duel';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import { logger } from '../../logger.js';
 import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';

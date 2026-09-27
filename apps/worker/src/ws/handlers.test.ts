@@ -4,7 +4,7 @@
  * Covers auth flow, message routing, rate limiting, and protocol messages.
  */
 
-import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
+import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';

@@ -8,7 +8,7 @@
  * Lua scripts, and the test helpers.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { queueGameSuffix } from './instant-game-picker.js';
 
 /** Redis key prefix shared by all matchmaking keys — follows cryptoduels:{scope}:{id} convention. */

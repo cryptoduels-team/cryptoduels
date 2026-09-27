@@ -23,14 +23,14 @@
 import {
   GRACE_PERIOD_MS,
   PONG_MAX_CONCURRENT_GAMES,
-} from '@cryptoduels/shared/src/games/pong/constants.js';
+} from '@cryptoduels/shared/games/pong/constants';
 import {
   FIELD_HEIGHT,
   GAME_DURATION_MS,
   resetBall,
-} from '@cryptoduels/shared/src/games/pong/physics.js';
-import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
-import type { PongInput } from '@cryptoduels/shared/src/games/pong/types.js';
+} from '@cryptoduels/shared/games/pong/physics';
+import { mulberry32 } from '@cryptoduels/shared/games/pong/rng';
+import type { PongInput } from '@cryptoduels/shared/games/pong/types';
 import { logger } from '../../logger.js';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
 import { type AntiCheat, createAntiCheat } from './anticheat.js';

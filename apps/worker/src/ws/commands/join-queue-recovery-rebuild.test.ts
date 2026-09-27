@@ -13,8 +13,8 @@
  * Expected code: on on-chain inDuel && !workerHasDuel → reconstruct + notify.
  */
 
-import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
-import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
+import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
+import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_A, PLAYER_B, TIER_1 } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';

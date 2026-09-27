@@ -10,7 +10,7 @@
  * RC.7: Unknown on-chain status value -> logs error, skips
  */
 
-import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
+import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import { zeroAddress } from 'viem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {

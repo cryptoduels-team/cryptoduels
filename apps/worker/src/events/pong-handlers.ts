@@ -30,8 +30,8 @@ import {
   PADDLE_WIDTH,
   POINTS_TO_WIN,
   SPEED_INCREMENT,
-} from '@cryptoduels/shared/src/games/pong/physics.js';
-import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
+} from '@cryptoduels/shared/games/pong/physics';
+import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
 import type { PongGameManager } from '../games/pong/game-manager.js';
 import { logger } from '../logger.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';

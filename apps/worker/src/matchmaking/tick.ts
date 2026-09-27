@@ -1,5 +1,5 @@
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { logger } from '../logger.js';
 import { checkCongestion } from './congestion.js';
 import { QUEUE_KEY } from './redis-queue-keys.js';

@@ -2,7 +2,7 @@ import type {
   DuelCancelledEvent,
   DuelCreatedEvent,
   DuelResolvedEvent,
-} from '@cryptoduels/shared/src/types/events.js';
+} from '@cryptoduels/shared/types/events';
 import type { Redis } from 'ioredis';
 
 const OUTBOX_STREAM = 'ws:outbox';

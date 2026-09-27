@@ -18,7 +18,7 @@
  * `create-duel-saga.ts:130-140`. The property test is the permanent pin.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {

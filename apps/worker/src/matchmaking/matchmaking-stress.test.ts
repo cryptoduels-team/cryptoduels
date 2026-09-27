@@ -10,7 +10,7 @@
  * Strategy: fail-open on RPC errors (better to queue than block everyone).
  */
 
-import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
+import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BOT,

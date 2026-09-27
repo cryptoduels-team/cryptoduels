@@ -5,7 +5,7 @@
  * split file within 400 LoC. Import from this module — do NOT duplicate.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import fc from 'fast-check';
 
 export const arbAddr = fc

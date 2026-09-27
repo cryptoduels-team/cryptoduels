@@ -3,7 +3,7 @@
  * and shared handler dependencies for WS message handlers.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import type { PublicClient } from 'viem';
 import type { WebSocket } from 'ws';

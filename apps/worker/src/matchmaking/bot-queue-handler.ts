@@ -3,7 +3,7 @@
  *
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import type { DuelCreator } from '../duels/creator.js';

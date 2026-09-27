@@ -14,7 +14,7 @@
  * achieves effectively-once semantics.
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import type { ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 

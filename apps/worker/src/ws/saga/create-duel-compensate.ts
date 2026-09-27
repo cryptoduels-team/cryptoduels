@@ -15,8 +15,8 @@
  * to cancel and no cancelDuel happens here.
  */
 
-import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { wideLogger } from '../../infra/wide-logger.js';

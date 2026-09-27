@@ -18,7 +18,7 @@
  *     outruns the paddles (speed ceiling removed).
  */
 
-import type { PongOptions } from '@cryptoduels/shared/src/games/pong/physics.js';
+import type { PongOptions } from '@cryptoduels/shared/games/pong/physics';
 import {
   checkPaddleCollision,
   checkScore,
@@ -26,7 +26,7 @@ import {
   resetBall,
   SUDDEN_DEATH_MAX_MS,
   updateBall,
-} from '@cryptoduels/shared/src/games/pong/physics.js';
+} from '@cryptoduels/shared/games/pong/physics';
 import { logger } from '../../logger.js';
 import type { PongEndReason, PongGameState } from './types.js';
 

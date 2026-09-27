@@ -7,7 +7,7 @@
  * type-safety on `payload`/`correlationId` without manual guards.
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { vi } from 'vitest';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
 
@@ -56,7 +56,7 @@ export function sentMessages(ws: AuthenticatedWebSocket): ServerMessage[] {
  *
  * Use this for ABSENCE assertions (`expect(findSent(...)).toBeUndefined()`).
  * For PRESENCE assertions, prefer `findMessageOrFail` from
- * `@cryptoduels/shared/src/testing/find-message.js` — it throws with a useful
+ * `@cryptoduels/shared/testing/find-message` — it throws with a useful
  * diagnostic and narrows to the specific variant.
  */
 export function findSent<T extends ServerMessage['type']>(

@@ -2,7 +2,7 @@
  * Duel state manager tests — tracking, resolution, cancellation.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DuelStateManager, WorkerDuelStatus } from './state.js';
 

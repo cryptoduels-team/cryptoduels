@@ -13,7 +13,7 @@ import {
   FIELD_WIDTH,
   GAME_DURATION_MS,
   SUDDEN_DEATH_MAX_MS,
-} from '@cryptoduels/shared/src/games/pong/physics.js';
+} from '@cryptoduels/shared/games/pong/physics';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PongGameState } from './types.js';
 

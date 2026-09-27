@@ -1,4 +1,4 @@
-import { err, ok, type Result } from '@cryptoduels/shared/src/types/result.js';
+import { err, ok, type Result } from '@cryptoduels/shared/types/result';
 import { type Abi, type Hex, type Log, parseEventLogs as viemParseEventLogs } from 'viem';
 
 /**

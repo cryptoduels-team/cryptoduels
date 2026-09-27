@@ -8,7 +8,7 @@
  * Only resumes when ALL reasons are cleared.
  */
 
-import type { PauseReason } from '@cryptoduels/shared/src/types/watchdog.js';
+import type { PauseReason } from '@cryptoduels/shared/types/watchdog';
 import { logger } from '../logger.js';
 
 export class MatchmakingPauseController {

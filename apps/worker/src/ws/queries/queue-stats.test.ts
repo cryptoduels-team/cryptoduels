@@ -4,7 +4,7 @@
  * Covers: correct stats aggregation and sendMessage call with proper type.
  */
 
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleQueueStats } from './queue-stats.js';
 

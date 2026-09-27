@@ -6,7 +6,7 @@
  * A2: Infrastructure — TestableSessionManager
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import type { FakeSocket } from './bdd-fake-ws.js';
 
 // ── Error types ──────────────────────────────────────────────────────────────

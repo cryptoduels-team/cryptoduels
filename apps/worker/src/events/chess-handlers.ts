@@ -15,7 +15,7 @@
  * has already been confirmed by `EventListener`. Server cannot double-pay.
  */
 
-import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
+import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
 import type { ChessGameManager } from '../chess/game-manager.js';
 import { logger } from '../logger.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';

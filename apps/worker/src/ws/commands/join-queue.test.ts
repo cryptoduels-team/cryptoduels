@@ -8,8 +8,8 @@
  * be implemented yet. Failing tests = gaps to fix.
  */
 
-import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
-import { GameType as GT, INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
+import { GameType as GT, INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CHESS,

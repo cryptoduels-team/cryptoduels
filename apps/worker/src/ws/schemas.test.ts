@@ -2,7 +2,7 @@
  * Zod schema validation tests — ensuring all client message types are validated correctly.
  */
 
-import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
+import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
 import { describe, expect, it } from 'vitest';
 import { ClientMessageSchema, QueueJoinSchema } from './schemas.js';
 

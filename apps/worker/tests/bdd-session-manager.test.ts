@@ -4,7 +4,7 @@
  * A2.1–A2.9: register, remove, notify, closeAll, reset, audit log.
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../src/__tests__/factories/constants.js';
 import { createFakeSocket } from './bdd-fake-ws.js';

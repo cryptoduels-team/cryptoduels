@@ -7,7 +7,7 @@
  * explicit logic to override CANCELLED → RESOLVED (on-chain state is authoritative).
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import { DuelStateManager } from '../../duels/state.js';

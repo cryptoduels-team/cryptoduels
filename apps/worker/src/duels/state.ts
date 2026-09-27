@@ -10,7 +10,7 @@
  * worker restarts so a draw that needs VRF resolution is not lost on deploy.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { withJitter } from '../infra/jitter.js';
 import { logger } from '../logger.js';

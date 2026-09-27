@@ -5,7 +5,7 @@
  * Server NEVER trusts client-sent values for amounts or outcomes.
  */
 
-import { CorrelationId } from '@cryptoduels/shared/src/schemas/ws-messages.js';
+import { CorrelationId } from '@cryptoduels/shared/schemas/ws-messages';
 import { z } from 'zod';
 
 /**

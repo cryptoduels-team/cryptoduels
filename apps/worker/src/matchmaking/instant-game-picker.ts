@@ -19,7 +19,7 @@
  */
 
 import crypto from 'node:crypto';
-import { type GameType, INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { type GameType, INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 
 /** Sentinel string used as queue-key suffix when gameType is undefined. */
 export const INSTANT_QUEUE_KEY_SUFFIX = 'instant';

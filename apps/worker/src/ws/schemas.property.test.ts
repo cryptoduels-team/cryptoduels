@@ -3,8 +3,8 @@
  * `docs/constitutions/SCHEMAS-CONSTITUTION.md` §1.1-1.5). Remaining 2 in normalize-address.
  */
 
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { TIERS } from '@cryptoduels/shared/constants/tiers';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { ClientMessageSchema } from './schemas.js';

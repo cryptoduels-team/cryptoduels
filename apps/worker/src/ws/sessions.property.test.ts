@@ -3,7 +3,7 @@
  * fast-check 4.7. 3 INV-X / 4 it() blocks (INV-NotifyBackpressureSafety has 2: open+ok, closed-or-backpressured).
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import fc from 'fast-check';
 import { describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
