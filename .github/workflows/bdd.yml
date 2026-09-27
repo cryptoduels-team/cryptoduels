@@ -26,6 +26,15 @@ concurrency:
   cancel-in-progress: true
 
 # Self-hosted runner required (GitHub free tier — no hosted minutes). Register via WSL2/Ubuntu: https://docs.github.com/en/actions/hosting-your-own-runners
+# Steps without an explicit `shell:` run through this. The runner's implicit
+# shell is Windows PowerShell 5.1 (no pwsh) and pnpm 12's Windows shim exits 0
+# even when pnpm fails, so a gate would report success on failure. Git Bash
+# resolves pnpm's POSIX launcher and -e -o pipefail stops at the first failure.
+# Measured; see docs/runbooks/ci-exit-code-channel.md.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   bdd-tests:
     name: BDD (parallel + shard)
