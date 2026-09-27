@@ -24,11 +24,7 @@ import {
   GRACE_PERIOD_MS,
   PONG_MAX_CONCURRENT_GAMES,
 } from '@cryptoduels/shared/games/pong/constants';
-import {
-  FIELD_HEIGHT,
-  GAME_DURATION_MS,
-  resetBall,
-} from '@cryptoduels/shared/games/pong/physics';
+import { FIELD_HEIGHT, GAME_DURATION_MS, resetBall } from '@cryptoduels/shared/games/pong/physics';
 import { mulberry32 } from '@cryptoduels/shared/games/pong/rng';
 import type { PongInput } from '@cryptoduels/shared/games/pong/types';
 import { logger } from '../../logger.js';

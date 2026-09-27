@@ -24,24 +24,17 @@
  * See: systematic-debugging SKILL.md §git-bisect
  */
 
-import { execSync } from 'child_process';
+import { execSync, spawnSync } from 'node:child_process';
+import process from 'node:process';
 import { program } from 'commander';
-import { spawnSync } from 'child_process';
-import process from 'process';
 
 const TEST_CMD = 'pnpm --filter worker run test:run';
 
 program
   .description('Git bisect convenience script for CryptoDuels')
   .command('start', 'Start a bisect session (alias for git bisect start)')
-  .command(
-    'run',
-    'Run the bisect test — executes ' + TEST_CMD,
-  )
-  .command(
-    'status',
-    'Show current bisect status',
-  )
+  .command('run', `Run the bisect test — executes ${TEST_CMD}`)
+  .command('status', 'Show current bisect status')
   .parse(process.argv);
 
 const subcommand = process.argv[2];
@@ -71,7 +64,9 @@ if (knownGood) {
   console.log('CryptoDuels git bisect helper');
   console.log('');
   console.log('Usage:');
-  console.log('  node scripts/bisect.mjs start <good-commit>   # Start bisect with known good commit');
+  console.log(
+    '  node scripts/bisect.mjs start <good-commit>   # Start bisect with known good commit',
+  );
   console.log('  node scripts/bisect.mjs run                   # Run bisect test (worker tests)');
   console.log('  node scripts/bisect.mjs status                # Show bisect status');
   console.log('  git bisect good <commit>                      # Mark a commit as good');

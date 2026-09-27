@@ -148,3 +148,11 @@ jobs:
         # dependency is built first. The contracts workspace type-check is
         # handled separately in contracts-tests.yml after compilation.
         run: pnpm exec turbo run type-check
+
+      # ---- Lint (biome, whole repository) -----------------------------------
+      - name: Lint (biome, whole repository)
+        # Nothing ran `pnpm lint` before this step existed: CI invoked biome on
+        # two narrow paths and nowhere else, so nine errors accumulated in files
+        # no gate looked at. Same class as the exit-code channel — a gate that
+        # does not run cannot fail. See odd/tasks/evidence-integrity.md.
+        run: pnpm lint

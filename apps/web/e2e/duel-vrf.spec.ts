@@ -75,7 +75,9 @@ test.describe('VRF duel flow', () => {
     await page.goto('/duel?game=0&tier=1&k=test');
 
     // 1) Show "Resolviendo…" while waiting for VRF.
-    await expect(page.getByRole('heading', { name: 'Resolviendo' })).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByRole('heading', { name: 'Resolviendo' })).toBeVisible({
+      timeout: 5_000,
+    });
 
     // 2) Wait for the result (the mock auto-resolves after ~6s total).
     await waitForResult(page);
