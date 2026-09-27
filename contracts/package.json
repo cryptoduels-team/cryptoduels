@@ -10,6 +10,7 @@
     "compile": "hardhat compile",
     "test": "hardhat test",
     "type-check": "tsc --noEmit",
+    "ledger:check": "node --import tsx scripts/verify-deployment-ledger.ts",
     "storage:check": "node --import tsx scripts/storage-layout/cli.ts --check",
     "storage:update": "node --import tsx scripts/storage-layout/cli.ts --update",
     "security:aderyn": "aderyn --highs-only -x test,mocks,node_modules",
