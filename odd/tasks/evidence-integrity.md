@@ -1,0 +1,169 @@
+# Task: Evidence integrity — gates that can fail, ledgers that match the chain
+
+## Origen
+
+Continuación de la sesión que cerró 5702/5703. Cuatro frentes abiertos, todos de
+la misma familia: **una afirmación del repositorio que no se corresponde con lo
+que ocurre de verdad**.
+
+## Hallazgo 1 — los gates de CI no pueden fallar (el grave)
+
+**Diagnóstico de la sesión anterior: equivocado.** Concluyó "la pérdida está en la
+capa de shell" y propuso `defaults: run: { shell: bash }` como *hipótesis*. La
+medición de esta sesión identifica la causa real y sube la severidad.
+
+### Dónde se pierde el código de salida (medido)
+
+| Invocación | ¿Propaga el fallo? |
+|---|---|
+| Git Bash → `pnpm` (lanzador POSIX `.../pnpm/bin/pnpm`) | **sí** (exit 1) |
+| `cmd /c pnpm ...` → `pnpm.cmd` | **no** (exit 0) |
+| PowerShell → `pnpm` (resuelve a `pnpm.cmd`) | **no** (exit 0) |
+| `PNPM_SHIM_BYPASS=1` → PowerShell | exit 1, **pero el comando no se ejecuta** (ruta obsoleta cocida en el shim) — no es un arreglo |
+
+- `pnpm.cmd` es el shim de pnpm 12: `@SETLOCAL` → `.pnpm-shim-v1.exe --shim pnpm …` → `@EXIT /B`.
+  El ejecutable devuelve 0 aunque pnpm falle.
+- El shell por defecto del runner es **Windows PowerShell 5.1** (`pwsh` no está
+  instalado — `WhichUtil` cae a `powershell`): confirmado en el código del runner
+  (`ScriptHandler.cs`, v2.337.0) y en el log (`shell: …\powershell.EXE -command ". '{0}'"`).
+- Por tanto **todo `run:` que invoque `pnpm` sin `shell:` explícito pasa en verde
+  aunque pnpm falle**. La plantilla del runner (`FixUpScriptContents`) sí añade
+  `if ((Test-Path -LiteralPath variable:\LASTEXITCODE)) { exit $LASTEXITCODE }`,
+  pero lee un `$LASTEXITCODE` que el shim ya dejó en 0: **no hay guarda posible
+  que arregle esto desde el script**.
+
+### Prueba de que ocurrió
+
+Job `108606594212` (run `36314524152`), **todos los pasos `success`**:
+
+- `Run contract tests` (`run: pnpm test`): el log imprime `404 passing`, `4 failing`,
+  `[ELIFECYCLE] Test failed.` → paso **success**.
+- `Type-check contracts` (`pnpm --filter contracts exec tsc --noEmit`): 26 errores
+  TS y `Error: ERR_PNPM_RECURSIVE_EXEC_FIRST_FAIL` → paso **success**.
+
+### Alcance
+
+Auditoría propia (`.github/workflows/`, 2026-09-27): **53 pasos invocan `pnpm`;
+49 sin `shell` explícito**, repartidos en 12 workflows. Incluye `Install
+dependencies` y `Build` de casi todos los jobs, `pnpm audit`, `pnpm exec graph
+test`, `pnpm run storage:check`, `pnpm test`.
+
+### Arreglo
+
+1. `defaults: run: { shell: bash }` a nivel de workflow en los 12 workflows con
+   pasos `pnpm`. Git Bash es lo que resuelve `shell: bash` en este runner
+   (`C:\Program Files\Git\usr\bin\bash.EXE --noprofile --norc -e -o pipefail`,
+   medido en el log del job `108623911609`) y resuelve el lanzador POSIX de pnpm,
+   no el shim roto.
+2. Control negativo permanente en `contracts-tests.yml`: una sentencia que DEBE
+   fallar y que falla el job si no falla. Sin esto, un cambio de runner vuelve a
+   convertir el gate en decorativo y nadie se entera.
+3. `docs/runbooks/ci-exit-code-channel.md` con el mecanismo, la hipótesis
+   refutada y el comando para re-verificar.
+
+### Nota sobre tres comentarios existentes
+
+`aderyn.yml:52`, `slither.yml:109` y `bdd-mutation.yml:74` afirman que en este
+runner `shell: bash` resuelve al shim de WSL (`WindowsApps\bash.EXE`) y falla.
+La medición de hoy dice otra cosa para `shell: bash` (Git Bash). No se tocan esos
+jobs: no se reproduce su contexto y su `shell: powershell` es correcto para lo que
+hacen. Queda registrado en el runbook como divergencia sin resolver.
+
+## Hallazgo 2 — el ledger de la bóveda nombra una implementación que ya no lo es
+
+Medido contra Saigon (chainId 202601):
+
+| Dato | Valor |
+|---|---|
+| Proxy `0xf46e56fd…` — slot ERC-1967 | `0x80f75706c2cae96c9bba08984108a1beeda29b35` |
+| `deployments/saigon/CryptoDuelsVault_Implementation.json` | `0x5b8b1ae7aba60e83456ee459552d2b0ad6120fe0` (V5, 2026-08-20) |
+| Código del proxy en la chain vs `CryptoDuelsVault_Proxy.json` | **coincide** (855 bytes) |
+| Funciones del artefacto actual ausentes en la impl viva | 2/67: `requestDuelSeed(uint256)`, `resolveSkillDraw(uint256,bytes32)` |
+
+Consecuencias reales:
+
+- El registro de implementación es de hace ~5 semanas y **nada lo detecta**: el
+  test `deploy-invariants.test.ts` sólo compara el proxy (`CryptoDuelsVault.json`)
+  contra `ADDRESSES`, así que un `_Implementation.json` obsoleto pasa desapercibido.
+- `scripts/manual-upgrade-v5.mjs` y `scripts/upgrade-vault.ts` llevan cocidas
+  direcciones de implementación retiradas (`0x5b8b1ae7…`, `0x5b25b34c…`) y
+  llaman `upgradeToAndCall` sin el gate `activeDuelCount == 0` que sí tienen los
+  scripts v7–v10: **ejecutarlos degrada la bóveda viva**.
+- La impl viva no tiene `requestDuelSeed`/`resolveSkillDraw`, que HEAD sí usa:
+  el rail Saigon está desalineado con el source actual. Eso exige un **upgrade
+  deploy** (clave de operador + gate), decisión del director, no un cambio de código.
+
+### Arreglo
+
+- Ledger explícito y medido (`deployments/saigon/implementation-ledger.json` + README)
+  separando "lo que está desplegado" de "el snapshot de artefacto que quedó en el repo".
+- `contracts/scripts/verify-deployment-ledger.ts`: lee el slot ERC-1967 en la chain,
+  compara con el ledger y con el artefacto compilado (immutable-aware) y **falla**
+  cuando discrepan. Es el gate que faltaba para esta clase.
+- Retirar los dos scripts de downgrade.
+
+## Hallazgo 3 — la política de code freeze promete automatización que no existe
+
+`docs/security/code-freeze.md` declara "Automated gates (CI)" con una tabla de 8
+workflows "MUST pass before any deploy". No existe ningún workflow que enforza el
+freeze, ni fan-in de gates, ni comprobación antes de un deploy. Un gate "de espera"
+en un runner único haría deadlock. Alinear el documento con lo que hay y decir en
+voz alta qué es proceso y qué es automatismo.
+
+## Hallazgo 4 — tres silencios deliberados
+
+| Sitio | Qué es | Decisión |
+|---|---|---|
+| `aderyn.yml:123` | `upload-artifact` del JSON, `if: always()` | justificado: subida best-effort; falta el comentario que lo dice |
+| `e2e.yml:173` | specs advisory no bloqueantes | justificado por diseño documentado en el propio archivo |
+| `subgraph.yml:86` | `pnpm exec graph test` | **gate muerto**: `Error: Failed to get matchstick binary: Unsupported platform: Windows_NT`. No puede pasar ni fallar; el `continue-on-error` esconde ruido, no riesgo |
+
+## Criterios de aceptación
+
+- [x] 12 workflows declaran `defaults.run.shell: bash` con el comentario del mecanismo.
+- [x] Control negativo en `contracts-tests.yml`, y su ejecución observada (verde cuando el canal funciona).
+- [x] Runbook con el mecanismo medido, la hipótesis refutada y el comando de re-verificación.
+- [x] Ledger de implementación medido + script verificador + scripts de downgrade retirados.
+- [x] `code-freeze.md` sin afirmaciones falsas de automatización.
+- [x] `continue-on-error` auditado: cada uno con motivo medido o eliminado.
+- [x] `tsc --noEmit` 0 errores en shared/worker/web/contracts; `biome check` limpio; `actionlint` limpio.
+- [x] `pnpm lint` (biome, repo completo) en verde y con gate en `type-check.yml`.
+
+## Pendiente medido, no arrastrado en silencio
+
+**`contracts/**` queda fuera del alcance de Biome.** `biome.json` incluye
+`apps/`, `packages/`, `specs/`, `scripts/`, `skills/` y `.pi/`, pero no
+`contracts/`. Medido el 2026-09-27 añadiendo `contracts/**/*.ts` de forma
+temporal al alcance: **81 errores + 83 warnings + 18 infos sobre 108 archivos**
+(`assist/source/organizeImports` 20, `noUnusedVariables` 25 + `noUnusedImports`
+28, `suppressions/unused` 15, `noUnsafeFinally` 2, y menores). No se aplica aquí:
+164 diagnósticos en un workspace que nunca se linteó son una unidad de trabajo
+propia, no un añadido de esta. La configuración se restauró y se verificó con
+`git diff biome.json` (sin cambios).
+
+**Tres comentarios de workflow afirman que `shell: bash` resuelve al shim de WSL**
+(`aderyn.yml:52`, `slither.yml:109`, `bdd-mutation.yml:74`). La medición de esta
+sesión los contradice para pasos con `shell: bash`, pero esos jobs siguen en
+`shell: powershell` porque es lo correcto para los programas que ejecutan. No se
+reescribe el comentario sin reproducir antes el contexto original.
+
+**## Hallazgo 5 — el lint del repo no estaba en ningún gate
+
+`pnpm lint` (`biome check .`) estaba en rojo sobre `main` y **ningún workflow lo
+ejecutaba**: la CI solo invocaba biome en dos rutas estrechas
+(`.pi/extensions` y `scripts/skills skills`). Medido el 2026-09-27:
+**9 errores, 5 warnings, 7 infos**, más un `deserialize` porque `biome.json`
+declaraba el schema 2.5.13 con la CLI 2.5.14 instalada. Al corregirlo por primera
+vez apareció la deuda acumulada desde siempre, porque nada la miraba.
+
+Es la misma clase que el canal de exit codes: un gate que no existe no puede
+fallar. El arreglo son los diagnósticos más un paso `pnpm lint` en el job de
+`type-check.yml` (workflow existente; la restricción del proyecto prohíbe crear
+workflows nuevos), cuyo nombre de check no se toca porque la protección de rama
+lo exige.
+
+El rail Saigon no puede correr HEAD.** La implementación viva no expone
+`requestDuelSeed` ni `resolveSkillDraw`, que HEAD sí usa. Requiere un upgrade
+deploy con la clave del operador; los datos están en `upgradeRequired` de
+`contracts/deployments/saigon/implementation-ledger.json`. Es una decisión del
+director, no un cambio de código.
