@@ -63,7 +63,7 @@ function makeLog(eventName: string, args: Record<string, unknown>, overrides?: P
       | 'Deposited'
       | 'Withdrawn'
       | 'SkillDuelResolved'
-      | 'SkillDuelDraw',
+      | 'SkillDuelDrawDecided',
     args: args as Record<string, unknown>,
   }) as [`0x${string}`, ...`0x${string}`[]];
 

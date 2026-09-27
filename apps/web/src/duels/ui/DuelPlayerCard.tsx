@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn';
 import { spring } from '@/shared/lib/motion';
 import { PlayerName } from '@/shared/ui/PlayerName';
 
-type CardVariant = 'resolving' | 'winner' | 'loser' | 'draw';
+type CardVariant = 'resolving' | 'winner' | 'loser';
 
 interface DuelPlayerCardProps {
   variant: CardVariant;
@@ -40,7 +40,7 @@ function AddressDisplay({
   );
 }
 
-function ResultBadge({ variant }: { variant: 'winner' | 'loser' | 'draw' }) {
+function ResultBadge({ variant }: { variant: 'winner' | 'loser' }) {
   if (variant === 'winner') {
     return (
       <span
@@ -56,34 +56,21 @@ function ResultBadge({ variant }: { variant: 'winner' | 'loser' | 'draw' }) {
       </span>
     );
   }
-  if (variant === 'draw') {
+  if (variant === 'loser') {
     return (
       <span
         role="status"
         className={cn(
           'rounded-full px-3 py-1',
-          'font-display text-[11px] font-semibold uppercase tracking-wider text-duel-result-draw',
-          'border border-[var(--duel-badge-draw-border)] bg-[var(--duel-badge-draw-bg)]',
+          'font-display text-[11px] font-semibold uppercase tracking-wider text-text-dimmed',
+          'border border-[var(--duel-badge-loser-border)] bg-[var(--duel-badge-loser-bg)]',
         )}
-        aria-label="Tablas"
+        aria-label="Perdedor"
       >
-        Tablas
+        Perdedor
       </span>
     );
   }
-  return (
-    <span
-      role="status"
-      className={cn(
-        'rounded-full px-3 py-1',
-        'font-display text-[11px] font-semibold uppercase tracking-wider text-text-dimmed',
-        'border border-[var(--duel-badge-loser-border)] bg-[var(--duel-badge-loser-bg)]',
-      )}
-      aria-label="Perdedor"
-    >
-      Perdedor
-    </span>
-  );
 }
 
 function ResolvingPlaceholder() {
@@ -110,17 +97,14 @@ export function DuelPlayerCard({
   resultText,
   isYou,
 }: DuelPlayerCardProps) {
-  // Border colors via style prop (CSS specificity lesson)
   const borderColor =
     variant === 'winner'
       ? 'var(--duel-card-border-winner)'
       : variant === 'loser'
         ? 'var(--duel-card-border-loser)'
-        : variant === 'draw'
-          ? 'var(--duel-card-border-draw)'
-          : isYou
-            ? 'var(--duel-card-border-resolving-player)'
-            : 'var(--duel-card-border-resolving-opponent)';
+        : isYou
+          ? 'var(--duel-card-border-resolving-player)'
+          : 'var(--duel-card-border-resolving-opponent)';
 
   const boxShadow =
     variant === 'winner'
@@ -128,8 +112,7 @@ export function DuelPlayerCard({
       : '0 1px 0 var(--inset-highlight) inset';
 
   const outerBg = 'var(--duel-card-bg)';
-  const innerBg =
-    variant === 'loser' || variant === 'draw' ? 'var(--duel-card-bg)' : 'var(--duel-card-inner-bg)';
+  const innerBg = variant === 'loser' ? 'var(--duel-card-bg)' : 'var(--duel-card-inner-bg)';
 
   const isLoser = variant === 'loser';
 
@@ -181,11 +164,7 @@ export function DuelPlayerCard({
                   'text-center font-bold leading-none',
                   // Short values (numbers 1-100): large mono. Long text (Jaque mate): smaller display.
                   resultText.length <= 3 ? 'font-mono text-[40px]' : 'font-display text-[22px]',
-                  variant === 'winner'
-                    ? 'text-duel-result-win'
-                    : variant === 'draw'
-                      ? 'text-duel-result-draw'
-                      : 'text-duel-result-lose',
+                  variant === 'winner' ? 'text-duel-result-win' : 'text-duel-result-lose',
                 )}
                 aria-label={`Resultado: ${resultText}`}
               >
@@ -199,9 +178,7 @@ export function DuelPlayerCard({
         <AddressDisplay address={address} label={label} isYou={isYou} />
 
         {/* Winner/Loser badge — shown on result variants */}
-        {(variant === 'winner' || variant === 'loser' || variant === 'draw') && (
-          <ResultBadge variant={variant} />
-        )}
+        {(variant === 'winner' || variant === 'loser') && <ResultBadge variant={variant} />}
 
         {/* Resolving status line */}
         {isResolving && (

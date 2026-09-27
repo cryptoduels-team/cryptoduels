@@ -12,6 +12,7 @@ export const GameType = {
   HIGHER_LOWER: 2,
   CHESS: 3,
   PONG: 4,
+  ROCK_PAPER_SCISSORS: 5,
 } as const;
 export type GameType = (typeof GameType)[keyof typeof GameType];
 
@@ -23,6 +24,7 @@ export const INSTANT_GAME_TYPES = Object.freeze([
   GameType.COIN_FLIP,
   GameType.DICE,
   GameType.HIGHER_LOWER,
+  GameType.ROCK_PAPER_SCISSORS,
 ] as const);
 
 /** All skill-based game types — each gets its own dedicated queue */

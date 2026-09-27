@@ -5,12 +5,14 @@ import {
   CrownIcon,
   DiceFiveIcon,
   GameControllerIcon,
+  HandPeaceIcon,
 } from '@phosphor-icons/react/dist/ssr';
 import { chessPlugin } from '@/games/chess/config';
 import { coinFlipPlugin } from '@/games/coin-flip/config';
 import { dicePlugin } from '@/games/dice/config';
 import { higherLowerPlugin } from '@/games/higher-lower/config';
 import { pongPlugin } from '@/games/pong/config';
+import { rockPaperScissorsPlugin } from '@/games/rock-paper-scissors/config';
 import type { GamePlugin } from '@/games/types';
 
 /**
@@ -26,6 +28,8 @@ export const DICE_GAME_ID = 1 as const;
 export const HIGHER_LOWER_GAME_ID = 2 as const;
 export const CHESS_GAME_ID = 3 as const;
 export const PONG_GAME_ID = 4 as const;
+/** Rock-Paper-Scissors — system-assigned instant game. */
+export const ROCK_PAPER_SCISSORS_GAME_ID = 5 as const;
 
 const REGISTRY: Readonly<Record<number, GamePlugin>> = Object.freeze({
   [COIN_FLIP_GAME_ID]: coinFlipPlugin,
@@ -33,6 +37,7 @@ const REGISTRY: Readonly<Record<number, GamePlugin>> = Object.freeze({
   [HIGHER_LOWER_GAME_ID]: higherLowerPlugin,
   [CHESS_GAME_ID]: chessPlugin,
   [PONG_GAME_ID]: pongPlugin,
+  [ROCK_PAPER_SCISSORS_GAME_ID]: rockPaperScissorsPlugin,
 });
 
 export function getGame(gameType: number): GamePlugin | undefined {
@@ -45,6 +50,7 @@ export const GAME_ICONS: Readonly<Record<number, Icon>> = Object.freeze({
   [HIGHER_LOWER_GAME_ID]: ArrowsDownUpIcon,
   [CHESS_GAME_ID]: CrownIcon,
   [PONG_GAME_ID]: GameControllerIcon,
+  [ROCK_PAPER_SCISSORS_GAME_ID]: HandPeaceIcon,
 });
 
 export function getGameIcon(gameId: number): Icon {

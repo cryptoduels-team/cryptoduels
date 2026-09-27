@@ -51,7 +51,8 @@ export interface OperatorTxEvent {
     | 'emergencyCancel'
     | 'fulfillVrf'
     | 'resolveSkillDuel'
-    | 'resolveSkillDuelDraw';
+    | 'requestDrawSeed'
+    | 'resolveDrawSeed';
   readonly nonce: number;
   readonly hash?: string;
   readonly durationMs: number;

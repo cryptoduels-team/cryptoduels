@@ -68,7 +68,8 @@ export interface GameEndContext {
 /**
  * Callback the resolver (T17 / P2b) plugs in. The manager INVOKES it when a
  * game ends; the resolver computes `replayHash` and calls the on-chain
- * `resolveSkillDuel` / `resolveSkillDuelDraw`. Lives behind a callback so
+ * `resolveSkillDuel` for winners or `drawSeedService.requestDrawSeed` for draws.
+ * Lives behind a callback so
  * P2a can ship the engine without dragging the on-chain path along.
  */
 export type GameEndHandler = (ctx: GameEndContext) => void;

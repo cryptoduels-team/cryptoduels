@@ -1,9 +1,14 @@
 # Rock-Paper-Scissors (gameType placeholder) — Complete Template
 
-> Use this as a copy-paste starting point when adding any new game.
-> RPS is NOT implemented yet — this is a reference example.
+> Use this as a copy-paste starting point when adding any new VRF game.
+> RPS is NOT implemented — this is a reference example.
 >
 > **NOTE**: gameType 3 is occupied by Chess. Use the next available ID (5+) when implementing.
+>
+> **RETIRED GAME TYPE**: The product rule is no player-choice games. RPS is included here
+> as an illustration of the VRF + bit-decoding mechanism only. A new game would use a
+> different mechanic (e.g. numeric range, card value, color). The code below works for
+> any game where two players are each assigned a value from the seed and compared.
 
 ---
 

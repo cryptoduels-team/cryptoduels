@@ -9,8 +9,8 @@ const REASON_LABEL: Record<ChessGameOverReason, string> = {
   checkmate: 'Jaque mate',
   timeout: 'Tiempo agotado',
   resign: 'Rendición',
-  draw: 'Tablas',
-  stalemate: 'Ahogado — tablas',
+  draw: 'Tablas (VRF decide)',
+  stalemate: 'Ahogado (VRF decide)',
 };
 
 interface ChessGameOverBadgeProps {

@@ -79,3 +79,56 @@ Mejoras posteriores añadidas fuera de esta tarea original:
    `eslint-config-next`) aún llama.
 5. **Actualización del runbook** (`docs/runbooks/ci-runners.md`) y este
    documento para reflejar los cambios.
+
+## Un solo runner por conflictos de WSL
+
+**Decisión:** reducir a un único runner (`C:\actions-runner`).
+
+**Evidencia observada en una sesión:**
+
+- Ambos runners (C:\actions-runner y Y:\actions-runner-2) comparten el mismo
+  recurso que no es compartible: una distribución WSL (Ubuntu). Slither la usa
+  sola y funciona sin problemas; en cuanto el job de Echidna (también WSL) se
+  activó, ambos empezaron a fallar — ninguna tarea puede poseer la distro
+  mientras la otra está dentro.
+- TruffleHog contendía por el mismo binario en ambos runners:
+  `cannot move binary back ... "El proceso no tiene acceso al archivo porque
+  está siendo utilizado por otro proceso"`. El auto-updater ya está deshabilitado
+  para evitar la carrera, pero la causa raíz es la compartición del runner.
+- Ambos runners comparten etiquetas (`self-hosted,Windows,X64,windows-local`),
+  por lo que el programador no puede forzar un trabajo específico a un runner.
+
+**Reversibilidad:** `Y:\actions-runner-2` sigue instalado pero no se inicia.
+  Restaurar dos runners requiere editar una línea (`RunnerDirs`) en
+  `scripts/ci-run.ps1` y volver a iniciar el segundo runner.
+
+**Fichero afectado:** `scripts/ci-run.ps1` — `RunnerDirs` pasa a
+  `@('C:\actions-runner')` (antes `@('C:\actions-runner', 'Y:\actions-runner-2')`).
+  El parámetro `-RunnerDirs` sigue funcionando para quienes necesiten ambos de
+  forma explícita.
+
+## El `stop` dejaba runners vivos fuera de su lista
+
+**Defecto, y es consecuencia directa del cambio anterior.** `Cmd-Stop` recorría
+`RunnerDirs`. Al reducir el valor predeterminado a un solo directorio, el segundo
+runner quedó fuera de esa lista y, por tanto, fuera del alcance del `stop`:
+seguía en marcha (un `Runner.Listener` lanzado en una sesión anterior) mientras
+el `stop` informaba de que había terminado. **Un `stop` que dice que paró y deja
+algo corriendo es peor que no tenerlo**, porque el operador deja de mirar. Los
+recursos que la decisión de un solo runner quería liberar seguían ocupados.
+
+**Arreglo.** `stop` pasa a cubrir todos los runners de la máquina, no solo los
+que `start` conoce. La función `Get-RunnerDirsToStop` une los directorios
+configurados con los que descubre en procesos `Runner.Listener` vivos
+(`Get-CimInstance`), validando cada uno por la presencia de `.runner` para no
+aceptar un binario homónimo. La deducción se registra en el log
+(`INFO: a runner is running outside RunnerDirs: ...`) para que un runner
+retirado pero vivo sea **visible** en lugar de silencioso. `Cmd-Stop` y el
+`finally` de `Cmd-Run` usan la misma función, así que ninguna ruta de parada
+puede volver a dejarlo atrás.
+
+**Estado de la máquina, verificado:** `CHRISTIAN-W11` `online`,
+`CHRISTIAN-W11-2` `offline`, un único `Runner.Listener` vivo. No hay servicio de
+Windows, ni tarea programada, ni entrada de arranque que pueda devolverlo a
+línea por su cuenta: ambos los lanzaba `run.cmd` desde `start`, así que la
+retirada es durable y no un estado que se pierda al reiniciar.

@@ -1,9 +1,11 @@
 /**
- * DuelPlayerCard — variant-driven rendering: resolving/winner/loser/draw +
+ * DuelPlayerCard — variant-driven rendering: resolving/winner/loser +
  * resultText length styling + isYou color tokens.
  *
  * Pure presentational component: framer-motion stubs come from the global
  * alias in vitest.config.ts. No mocks needed beyond what's already configured.
+ *
+ * Draw variant test removed: per-product-rule draws are impossible.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -38,32 +40,25 @@ describe('DuelPlayerCard — variant branches', () => {
     expect(article).toHaveStyle({ opacity: '0.65' });
   });
 
-  it('DPC.3 — variant=draw renders "Tablas" badge', () => {
-    render(<DuelPlayerCard {...baseProps} variant="draw" resultText="6" />);
-    expect(screen.getByLabelText('Tablas')).toBeInTheDocument();
-    expect(screen.getByText('6')).toBeInTheDocument();
-  });
-
-  it('DPC.4 — variant=resolving renders "?" placeholder + "Esperando VRF…" status', () => {
+  it('DPC.3 — variant=resolving renders "?" placeholder + "Esperando VRF…" status', () => {
     render(<DuelPlayerCard {...baseProps} variant="resolving" />);
     expect(screen.getByLabelText('Esperando resultado')).toBeInTheDocument();
     expect(screen.getByText(/Esperando VRF/i)).toBeInTheDocument();
-    // No winner/loser/draw badge in resolving variant
+    // No winner/loser badge in resolving variant
     expect(screen.queryByLabelText('Ganador')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Perdedor')).not.toBeInTheDocument();
-    expect(screen.queryByLabelText('Tablas')).not.toBeInTheDocument();
   });
 });
 
 describe('DuelPlayerCard — resultText length styling', () => {
-  it('DPC.5 — resultText ≤ 3 chars uses font-mono size class', () => {
+  it('DPC.4 — resultText ≤ 3 chars uses font-mono size class', () => {
     render(<DuelPlayerCard {...baseProps} variant="winner" resultText="78" />);
     const text = screen.getByLabelText('Resultado: 78');
     expect(text.className).toMatch(/font-mono/);
     expect(text.className).toMatch(/text-\[40px\]/);
   });
 
-  it('DPC.6 — resultText > 3 chars uses font-display smaller class', () => {
+  it('DPC.5 — resultText > 3 chars uses font-display smaller class', () => {
     render(<DuelPlayerCard {...baseProps} variant="winner" resultText="Jaque mate" />);
     const text = screen.getByLabelText('Resultado: Jaque mate');
     expect(text.className).toMatch(/font-display/);
@@ -72,7 +67,7 @@ describe('DuelPlayerCard — resultText length styling', () => {
 });
 
 describe('DuelPlayerCard — isYou color tokens', () => {
-  it('DPC.7 — isYou=true paints dot bg-accent + label text-accent', () => {
+  it('DPC.6 — isYou=true paints dot bg-accent + label text-accent', () => {
     const { container } = render(
       <DuelPlayerCard {...baseProps} isYou={true} variant="resolving" />,
     );
@@ -82,7 +77,7 @@ describe('DuelPlayerCard — isYou color tokens', () => {
     expect(label.className).toMatch(/text-accent/);
   });
 
-  it('DPC.8 — isYou=false paints dot bg-opponent-blue + label text-opponent-blue', () => {
+  it('DPC.7 — isYou=false paints dot bg-opponent-blue + label text-opponent-blue', () => {
     const { container } = render(
       <DuelPlayerCard {...baseProps} isYou={false} label="Oponente" variant="resolving" />,
     );

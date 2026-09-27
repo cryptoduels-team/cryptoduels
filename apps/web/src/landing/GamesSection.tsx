@@ -146,7 +146,7 @@ export function GamesSection() {
             align="left"
             icon={<GameControllerIcon size={22} weight="light" aria-hidden="true" />}
             title="Pong"
-            description="Reflejos contra reflejos en tiempo real. El primero en llegar a 5, gana."
+            description="Reflejos contra reflejos en tiempo real. El primero en llegar a 5, gana. Si se agota el tiempo, muerte súbita con pelota acelerada. Si tres minutos no deciden, la VRF decide al ganador."
             duration="Próximamente"
             comingSoon
           />

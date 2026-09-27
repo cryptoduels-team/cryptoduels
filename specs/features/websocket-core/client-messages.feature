@@ -92,8 +92,8 @@ Feature: Mensajes del cliente al servidor (WS)
   @bdd
   Scenario: Validacion — requestId duplicado en duel:choose
     Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000016"
-    When el jugador envia el mensaje { type: "duel:choose", requestId: "abc123", payload: { duelId: "456", choice: "CARA", timestamp: 1700000000 } }
-    And el jugador envia el mensaje { type: "duel:choose", requestId: "abc123", payload: { duelId: "789", choice: "CRUZ", timestamp: 1700000001 } }
+    When el jugador envia el mensaje { type: "duel:choose", v: 1, requestId: "01BX5ZP6ZJ0E9B1R4YMGQ0CWKP", payload: { duelId: "456", choice: "CARA", timestamp: 1700000000 } }
+    And el jugador envia el mensaje { type: "duel:choose", v: 1, requestId: "01BX5ZP6ZJ0E9B1R4YMGQ0CWKP", payload: { duelId: "456", choice: "CRUZ", timestamp: 1700000001 } }
     Then debe recibirse mensaje de error "DUPLICATE_REQUEST_ID"
 
   @bdd

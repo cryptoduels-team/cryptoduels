@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import type { DuelCreator } from '../duels/creator.js';
 import type { DuelStateManager } from '../duels/state.js';
+import type { DrawSeedService } from './resolver.js';
 import { ChessResolver } from './resolver.js';
 
 vi.mock('../logger.js', () => ({
@@ -25,17 +26,25 @@ const DUEL_ID = 1n;
 
 interface MockCreator {
   resolveSkillDuel: ReturnType<typeof vi.fn>;
-  resolveSkillDuelDraw: ReturnType<typeof vi.fn>;
+  requestDrawSeed: ReturnType<typeof vi.fn>;
+  resolveDrawSeed: ReturnType<typeof vi.fn>;
 }
 
 interface MockState {
   getDuel: ReturnType<typeof vi.fn>;
+  setPendingDrawSeed: ReturnType<typeof vi.fn>;
+  getPendingDrawSeed: ReturnType<typeof vi.fn>;
+  clearPendingDrawSeed: ReturnType<typeof vi.fn>;
+  getAllPendingDrawSeeds: ReturnType<typeof vi.fn>;
+  getActiveDuels: ReturnType<typeof vi.fn>;
+  pendingDrawSeedCount: number;
 }
 
 function makeMockCreator(): MockCreator {
   return {
     resolveSkillDuel: vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`),
-    resolveSkillDuelDraw: vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`),
+    requestDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resolveDrawSeed: vi.fn().mockResolvedValue(undefined),
   };
 }
 
@@ -47,6 +56,12 @@ function makeMockState(status: string): MockState {
       player2: PLAYER_B,
       status,
     }),
+    setPendingDrawSeed: vi.fn(),
+    getPendingDrawSeed: vi.fn().mockResolvedValue(undefined),
+    clearPendingDrawSeed: vi.fn(),
+    getAllPendingDrawSeeds: vi.fn().mockReturnValue([]),
+    getActiveDuels: vi.fn().mockReturnValue([]),
+    pendingDrawSeedCount: 0,
   };
 }
 
@@ -56,6 +71,14 @@ function asCreator(c: MockCreator): DuelCreator {
 }
 function asState(s: MockState): DuelStateManager {
   return s as unknown as DuelStateManager;
+}
+
+function mockDrawSeedService(): DrawSeedService {
+  return {
+    requestDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resolveDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resumePendingDraw: vi.fn().mockResolvedValue(undefined),
+  };
 }
 
 describe('ChessResolver · property-based invariants', () => {
@@ -70,7 +93,7 @@ describe('ChessResolver · property-based invariants', () => {
   // ─── INV-ResolverIdempotentSkipNonActive ──────────────────────────────
   //
   // Para CUALQUIER duel.status ≠ 'ACTIVE', `resolver.resolve(result)` es no-op respecto
-  // al duelCreator: ni `resolveSkillDuel` ni `resolveSkillDuelDraw` se invocan, sin
+  // al duelCreator: ni `resolveSkillDuel` ni `requestDrawSeed` se invocan, sin
   // importar si `result.winner` es address (camino win) o null (camino draw).
   //
   // Why it matters: fund safety — el listener puede re-emitir eventos durante reconexión
@@ -80,6 +103,8 @@ describe('ChessResolver · property-based invariants', () => {
   // tuviera idempotencia perfecta, se duplicaría el premio.
 
   it('INV-ResolverIdempotentSkipNonActive — duel.status ≠ ACTIVE → no-op (sin llamadas a creator)', async () => {
+    const svc = mockDrawSeedService();
+
     await fc.assert(
       fc.asyncProperty(
         // Pool exhaustivo de estados non-ACTIVE que el DuelStateManager puede reportar.
@@ -87,7 +112,7 @@ describe('ChessResolver · property-based invariants', () => {
         async (nonActiveStatus) => {
           const creator = makeMockCreator();
           const state = makeMockState(nonActiveStatus);
-          const resolver = new ChessResolver(asCreator(creator), asState(state));
+          const resolver = new ChessResolver(asCreator(creator), asState(state), svc);
 
           // Probar AMBOS caminos en el mismo property body — ningún camino debe llamar
           // al creator cuando el guard skip-non-active está activo.
@@ -114,7 +139,7 @@ describe('ChessResolver · property-based invariants', () => {
 
           // Invariant 1: ningún camino on-chain disparado por el resolver.
           expect(creator.resolveSkillDuel).not.toHaveBeenCalled();
-          expect(creator.resolveSkillDuelDraw).not.toHaveBeenCalled();
+          expect(svc.requestDrawSeed).not.toHaveBeenCalled();
         },
       ),
       { numRuns: 25 },

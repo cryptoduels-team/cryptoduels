@@ -39,6 +39,7 @@ const GAME_ICONS: Record<number, string> = {
   0: 'CoinVertical',
   1: 'DiceFive',
   2: 'ArrowsDownUp',
+  5: 'Sword',
 };
 
 export const MOCK_GAMES: readonly MockGame[] = Object.freeze(

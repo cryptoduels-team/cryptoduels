@@ -34,4 +34,14 @@ describe('PongResultBadge', () => {
     render(<PongResultBadge pendingResult={null} playerAddress="0xplayer" />);
     expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
   });
+
+  it('PRB.5 — checksummed vs lowercase address (case-insensitive): renders "¡Victoria!"', () => {
+    render(<PongResultBadge pendingResult={result('0xPlayer')} playerAddress="0xplayer" />);
+    expect(screen.getByRole('status')).toHaveTextContent('¡Victoria!');
+  });
+
+  it('PRB.6 — lowercase winnerId vs checksummed playerAddress: renders "Derrota"', () => {
+    render(<PongResultBadge pendingResult={result('0xother')} playerAddress="0xPlayer" />);
+    expect(screen.getByRole('status')).toHaveTextContent('Derrota');
+  });
 });

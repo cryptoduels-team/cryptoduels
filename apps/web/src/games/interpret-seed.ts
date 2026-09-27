@@ -17,11 +17,10 @@ export function interpretSeed(
   seed: bigint,
   gameType: number,
   players: [string, string],
-  choices?: Readonly<Record<`0x${string}`, string>>,
 ): GameResult {
   switch (gameType) {
     case COIN_FLIP:
-      return coinFlipResolve(seed, players, choices);
+      return coinFlipResolve(seed, players);
     case DICE:
       return diceResolve(seed, players);
     case HIGHER_LOWER:

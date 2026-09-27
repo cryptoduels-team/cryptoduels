@@ -9,19 +9,17 @@
  *
  * Flow:
  *   1. Read duelId, gameId, tierId from URL params
- *   2. If CoinFlip (gameId=0): show choice UI, send duel:choose
- *   3. Wait for duel:resolved from WS
- *   4. Interpret seed with game plugin, show animation
- *   5. Show result (win/lose/prize)
- *   6. Navigate to lobby or play again
+ *   2. Wait for duel:resolved from WS (no pre-VRF choice phase)
+ *   3. Interpret seed with game plugin, show animation
+ *   4. Show result (win/lose/prize)
+ *   5. Navigate to lobby or play again
  */
 
 import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
 import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
-import { type CoinSide, GameType } from '@cryptoduels/shared/src/types/duel';
 import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useReducer, useState } from 'react';
+import { Suspense, useReducer } from 'react';
 import { usePublicClient } from 'wagmi';
 import { CHAIN_ID } from '@/contracts/addresses';
 import { useDuelOnChainResolver } from '@/duels/hooks/useDuelOnChainResolver';
@@ -39,13 +37,11 @@ import { initialLiveDuelState, liveDuelReducer } from '@/duels/ui/live-duel-redu
 import { ResolvingState } from '@/duels/ui/ResolvingState';
 import { ResultState } from '@/duels/ui/ResultState';
 import { SkillDuelContent } from '@/duels/ui/SkillDuelContent';
-import { CoinFlipChoice } from '@/games/coin-flip/CoinFlipChoice';
 import { getGame, getGameIcon } from '@/games/registry';
 import { getTierById } from '@/matchmaking/data/matchmaking-data';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { useWakeLock } from '@/shared/hooks/useWakeLock';
 import { cn } from '@/shared/lib/cn';
-import { cryptoRandomByte } from '@/shared/lib/random';
 import { validateDuelId, validateGameId, validateTierId } from '@/shared/lib/validate-params';
 import ErrorBoundary from '@/shared/ui/ErrorBoundary';
 import { useWallet } from '@/wallet/context/WalletContext';
@@ -99,26 +95,8 @@ function LiveDuelContentInner() {
   // see the narrowed non-null values directly.
   const opponentAddress = ws.opponent ?? null;
 
-  const [isChooser] = useState(() => cryptoRandomByte() % 2 === 0);
-
-  // `useReducer(reducer, initArg, init)` runs `init` ONCE on mount, so the
-  // `cryptoRandomByte()` call for the non-chooser CoinFlip path is invoked
-  // exactly once — no per-render randomness, no mount-effect dispatch, no
-  // 1-frame flash of the `choosing` UI before the assigned choice lands.
-  const [state, dispatch] = useReducer(
-    liveDuelReducer,
-    { gameId, isChooser },
-    ({ gameId: id, isChooser: chooser }) => {
-      if (id === GameType.COIN_FLIP && !chooser) {
-        return initialLiveDuelState({
-          gameId: id,
-          nonChooserCoinFlipChoice: cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ',
-        });
-      }
-      return initialLiveDuelState({ gameId: id });
-    },
-  );
-  const { phase, result, gameResult, playerChoice, cancelReason } = state;
+  const [state, dispatch] = useReducer(liveDuelReducer, { gameId }, initialLiveDuelState);
+  const { phase, result, gameResult, cancelReason } = state;
 
   // Release the wake lock on both terminal phases — result and cancelled both
   // end the time-sensitive part of the duel (no reason to keep the screen on).
@@ -143,7 +121,6 @@ function LiveDuelContentInner() {
     publicClient,
     playerAddress: address,
     opponentAddress,
-    playerChoice,
     gamePlugin,
     tierConfig,
     tierAmount: tier?.amount ?? '0.00',
@@ -175,29 +152,6 @@ function LiveDuelContentInner() {
     },
     wsForceCancelledDuelId: ws.forceCancelledDuel?.duelId ?? null,
   });
-
-  function handleChoice(choice: CoinSide) {
-    dispatch({ type: 'CHOICE_MADE', choice });
-
-    // Send choice to server (cosmetic for CoinFlip — VRF determines outcome)
-    if (duelId) {
-      ws.send({
-        type: 'duel:choose',
-        requestId: crypto.randomUUID(),
-        payload: {
-          duelId,
-          choice,
-          // eslint-disable-next-line react-hooks/purity -- Date.now() read inside the event handler at dispatch time, not render output; idempotent per call
-          timestamp: Date.now(),
-        },
-      });
-    }
-  }
-
-  function handleChoiceTimeout() {
-    const randomChoice: CoinSide = cryptoRandomByte() % 2 === 0 ? 'CARA' : 'CRUZ';
-    dispatch({ type: 'CHOICE_MADE', choice: randomChoice });
-  }
 
   function handleAnimationComplete() {
     dispatch({ type: 'ANIMATION_COMPLETED' });
@@ -236,8 +190,7 @@ function LiveDuelContentInner() {
 
   // VRF (instant) games render the opponent address in `ResolvingState` and
   // `ResultState`. Block render until the WS server has emitted the opponent —
-  // showing the zero placeholder would produce incoherent results because the
-  // resolver mixes choices keyed by address with the on-chain seed mapping.
+  // showing the zero placeholder would produce incoherent results.
   if (opponentAddress === null) {
     return <LiveDuelFallback />;
   }
@@ -302,16 +255,6 @@ function LiveDuelContentInner() {
         aria-live="polite"
       >
         <AnimatePresence mode="wait">
-          {phase === 'choosing' && (
-            <m.div key="choosing" {...PHASE_PANEL_PROPS}>
-              <CoinFlipChoice
-                isChooser={isChooser}
-                onChoice={handleChoice}
-                onTimeout={handleChoiceTimeout}
-              />
-            </m.div>
-          )}
-
           {phase === 'resolving' && (
             <m.div key="resolving" {...PHASE_PANEL_PROPS}>
               <ResolvingState playerAddress={address} opponentAddress={opponentAddress} />

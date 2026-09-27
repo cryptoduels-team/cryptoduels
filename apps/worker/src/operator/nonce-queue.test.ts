@@ -256,7 +256,7 @@ describe('NonceQueue', () => {
       await expect(queue.enqueue('emergencyCancel:7', execute)).resolves.toBe('0xtxhash');
       await expect(queue.enqueue('cancelDuel:8', execute)).resolves.toBe('0xtxhash');
       await expect(queue.enqueue('resolveSkillDuel:9', execute)).resolves.toBe('0xtxhash');
-      await expect(queue.enqueue('fulfillExternalSeed:10', execute)).resolves.toBe('0xtxhash');
+      await expect(queue.enqueue('fulfillVrfSeed:10', execute)).resolves.toBe('0xtxhash');
       expect(checkAndIncrement).not.toHaveBeenCalled();
     });
   });

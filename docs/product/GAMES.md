@@ -237,7 +237,7 @@ Cada juego declara su `resolutionMode` en la configuración del plugin. Este cam
 
 | Juego | Tipo | Complejidad | Notas |
 |-------|------|-------------|-------|
-| Piedra/Papel/Tijera | Instantáneo + commit-reveal | Media | Necesita 2 fases: commit choices → reveal |
+| Piedra/Papel/Tijera | Instantáneo (VRF) | Baja | Asignado por el sistema junto con los demás juegos instantáneos; el seed VRF determina ambos elementos y el ganador sin empates posibles |
 | Trivia/Quiz | Multi-turno rápido | Media | Preguntas con timer, el que acierte más gana |
 
 Los juegos multi-turno requieren un patrón diferente: escrow sin VRF, backend gestiona turnos, sistema de disputa.

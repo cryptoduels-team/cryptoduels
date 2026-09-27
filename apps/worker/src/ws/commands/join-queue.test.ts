@@ -9,7 +9,7 @@
  */
 
 import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
-import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType as GT, INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CHESS,
@@ -155,7 +155,7 @@ describe('handleJoinQueue', () => {
     const [p1, p2, resolvedGameType, tier] =
       vi.mocked(deps.duelCreator.createDuel).mock.calls[0] ?? [];
     expect([p1, p2].sort()).toEqual([PLAYER_A, PLAYER_B].sort());
-    expect([GT.COIN_FLIP, GT.DICE, GT.HIGHER_LOWER]).toContain(resolvedGameType);
+    expect(INSTANT_GAME_TYPES).toContain(resolvedGameType);
     expect(tier).toBe(TIER_1);
 
     // Both players must receive match:pending notifying them of the same pair.

@@ -1,7 +1,7 @@
 /**
  * EventProcessor mutation coverage — specific handlers + round 5 "not found" paths.
  *
- * Handlers: Deposited, Withdrawn, SkillDuelDraw (winner=null), chess game init.
+ * Handlers: Deposited, Withdrawn, SkillDuelDrawDecided (payout), chess game init.
  * Round 5 coverage: each handler's "duel not found in state" fallback path,
  * toGameType bigint vs number, VRF tracking partial-deps paths.
  *
@@ -64,7 +64,7 @@ function makeLog(eventName: string, args: Record<string, unknown>, overrides?: P
       | 'Deposited'
       | 'Withdrawn'
       | 'SkillDuelResolved'
-      | 'SkillDuelDraw',
+      | 'SkillDuelDrawDecided',
     args: args as Record<string, unknown>,
   }) as [`0x${string}`, ...`0x${string}`[]];
 
@@ -226,15 +226,15 @@ describe('EventProcessor mutation coverage — handlers', () => {
     });
   });
 
-  // ─── L503, L510: SkillDuelDraw winner=null ──────────────────────────
+  // ─── L503, L510: SkillDuelDrawDecided payout distinction from resolved ──────────────────────────
 
-  describe('SkillDuelDraw winner=null distinction from resolved', () => {
+  describe('SkillDuelDrawDecided payout vs resolved distinction', () => {
     /**
-     * MK-P-12 — L510 EqualityOperator player1 vs player2 in draw.
-     * Draw event emits DuelCancelled (funds returned), distinct from
-     * DuelResolved which has a winner.
+     * MK-P-12 — L510 EqualityOperator player1 vs player2 in draw-decided.
+     * Draw-decided event emits DuelResolved (payout), distinct from
+     * a cancelled event which has no winner.
      */
-    it('SkillDuelDraw emits DuelCancelled (not DuelResolved) on bus', async () => {
+    it('SkillDuelDrawDecided emits DuelResolved (not DuelCancelled) on bus', async () => {
       const ctx = createTestContext();
       // Setup chess duel
       const createdLog = makeLog('DuelCreated', {
@@ -248,18 +248,26 @@ describe('EventProcessor mutation coverage — handlers', () => {
       await ctx.processor.processLogs([createdLog]);
 
       const drawLog = makeLog(
-        'SkillDuelDraw',
-        { duelId: 5n, replayHash: TX_HASH, gameType: CHESS },
+        'SkillDuelDrawDecided',
+        {
+          duelId: 5n,
+          winner: 1,
+          replayHash: TX_HASH,
+          gameType: CHESS,
+          seed: 42n,
+          prize: 1_900_000n,
+          fee: 100_000n,
+        },
         { logIndex: 1 },
       );
       await ctx.processor.processLogs([drawLog]);
 
       const emitMock = vi.mocked(ctx.bus.emit);
-      const cancelled = emitMock.mock.calls.find((c) => c[0] === 'DuelCancelled');
-      expect(cancelled).toBeDefined();
-      // No resolved event for draws (mutation may emit it incorrectly)
       const resolved = emitMock.mock.calls.find((c) => c[0] === 'DuelResolved');
-      expect(resolved).toBeUndefined();
+      expect(resolved).toBeDefined();
+      // No cancelled event for decided draw (it's a payout, not a refund)
+      const cancelled = emitMock.mock.calls.find((c) => c[0] === 'DuelCancelled');
+      expect(cancelled).toBeUndefined();
     });
   });
 
@@ -347,17 +355,21 @@ describe('EventProcessor mutation coverage — handlers', () => {
     });
   });
 
-  describe('round 5 — handleSkillDuelDraw when duel not found', () => {
+  describe('round 5 — handleSkillDuelDrawDecided when duel not found', () => {
     /**
-     * MK-P-38 — kill L599 ConditionalExpression `if (duel)` in draw.
+     * MK-P-38 — kill L599 ConditionalExpression `if (duel)` in decided draw.
      */
-    it('SkillDuelDraw for unknown duel does NOT crash', async () => {
+    it('SkillDuelDrawDecided for unknown duel does NOT crash', async () => {
       const ctx = createTestContext();
-      const drawLog = makeLog('SkillDuelDraw', {
+      const drawLog = makeLog('SkillDuelDrawDecided', {
         duelId: 996n,
+        winner: 1,
         replayHash:
           '0xbbbb00000000000000000000000000000000000000000000000000000000ffff' as `0x${string}`,
         gameType: CHESS,
+        seed: 42n,
+        prize: 1_900_000n,
+        fee: 100_000n,
       });
 
       await expect(ctx.processor.processLogs([drawLog])).resolves.toBeUndefined();

@@ -1,15 +1,16 @@
 /**
  * Unit tests for buildSkillDuelResult — pure helper that maps GameResult to DuelResult.
  *
- * TDD RED phase: this test is written BEFORE the helper exists.
  * Covers:
  *  - win (result.winnerId === playerAddress)
  *  - lose (result.winnerId !== playerAddress)
- *  - draw (result.isTie === true)
  *  - playerResult/opponentResult display mapping for each outcome
  *  - prize/entry/fee pulled from tier
  *  - '0.00' fallback when tier is undefined
  *  - txHash is always ''
+ *
+ * Draw test removed: per-product-rule every resolver returns isTie:false
+ * and a non-empty winnerId, so the draw branch is unreachable debt.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -45,22 +46,13 @@ describe('buildSkillDuelResult — outcome mapping', () => {
     expect(result.outcome).toBe('win');
   });
 
-  it('BSR.2 — lose: winnerId !== playerAddress, not tie → outcome=lose', () => {
+  it('BSR.2 — lose: winnerId !== playerAddress → outcome=lose', () => {
     const result = buildSkillDuelResult(
       makeResult({ winnerId: OPPONENT, loserId: PLAYER }),
       PLAYER,
       mockTier,
     );
     expect(result.outcome).toBe('lose');
-  });
-
-  it('BSR.3 — draw: isTie === true → outcome=draw', () => {
-    const result = buildSkillDuelResult(
-      makeResult({ isTie: true, winnerDisplay: 'Tablas', loserDisplay: 'Tablas' }),
-      PLAYER,
-      mockTier,
-    );
-    expect(result.outcome).toBe('draw');
   });
 
   it('BSR.10 — win with case-mismatched winnerId: worker sends lowercase, playerAddress is EIP-55 checksummed → outcome=win', () => {
@@ -102,23 +94,6 @@ describe('buildSkillDuelResult — display mapping (playerResult/opponentResult)
     );
     expect(result.playerResult).toBe('Derrota');
     expect(result.opponentResult).toBe('Jaque mate');
-  });
-
-  it('BSR.6 — draw: playerResult=winnerDisplay, opponentResult=loserDisplay (distinct strings pin the asymmetric mapping)', () => {
-    // A real tie still has DISTINCT displays — e.g. Dice resolves a tie via a
-    // tiebreaker, so winnerDisplay/loserDisplay differ. Identical strings would
-    // make this test tautological and miss a swapped-branch regression.
-    const result = buildSkillDuelResult(
-      makeResult({
-        isTie: true,
-        winnerDisplay: 'Gana en desempate',
-        loserDisplay: 'Pierde en desempate',
-      }),
-      PLAYER,
-      mockTier,
-    );
-    expect(result.playerResult).toBe('Gana en desempate');
-    expect(result.opponentResult).toBe('Pierde en desempate');
   });
 });
 

@@ -4,7 +4,7 @@
  * Both messages are critical (route via DeliveryManager for ack-based retry)
  * and shape-shared between VRF and skill-game paths. Extracted to avoid
  * duplicating the trackCritical / notifyPlayers fallback in three call sites
- * (handleDuelResolved + handleSkillDuelResolved + handleSkillDuelDraw).
+ * (handleDuelResolved + handleSkillDuelResolved + handleSkillDuelDrawDecided).
  *
  * @security All payloads here correspond to confirmed on-chain events.
  */

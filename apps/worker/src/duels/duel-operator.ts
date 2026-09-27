@@ -79,57 +79,6 @@ export async function resolveSkillDuel(
   }
 }
 
-export async function resolveSkillDuelDraw(
-  deps: OperatorDeps,
-  duelId: bigint,
-  replayHash: `0x${string}`,
-): Promise<`0x${string}`> {
-  const { publicClient, walletClient, nonceQueue, cfg, account } = deps;
-  const key = `resolveSkillDuelDraw:${duelId.toString()}`;
-  const startTime = Date.now();
-
-  try {
-    const txHash = await nonceQueue.enqueue(key, async (nonce) => {
-      const { request } = await publicClient.simulateContract({
-        address: cfg.vaultAddress,
-        abi: vaultAbi,
-        functionName: 'resolveSkillDuelDraw',
-        args: [duelId, replayHash],
-        account,
-        nonce,
-      });
-      const hash = await walletClient.writeContract(request);
-      logger.info('skill:draw_tx_sent', {
-        action: 'skill_draw',
-        txHash: hash,
-        duelId: duelId.toString(),
-        nonce,
-      });
-      return hash;
-    });
-
-    wideLogger.operatorTx({
-      txId: key,
-      action: 'resolveSkillDuelDraw',
-      nonce: -1,
-      hash: txHash,
-      durationMs: Date.now() - startTime,
-      success: true,
-    });
-    return txHash;
-  } catch (err) {
-    wideLogger.operatorTx({
-      txId: key,
-      action: 'resolveSkillDuelDraw',
-      nonce: -1,
-      hash: '0x',
-      durationMs: Date.now() - startTime,
-      success: false,
-    });
-    throw err;
-  }
-}
-
 /** Revert reasons that will never succeed on retry — stop immediately. */
 const PERMANENT_REVERTS = [
   'DuelNotActive',
@@ -290,4 +239,116 @@ export async function cancelDuel(deps: OperatorDeps, duelId: bigint): Promise<`0
   });
 
   return txHash;
+}
+
+// ─── Draw-seed resolution ──────────────────────────────────────────────
+
+/**
+ * Request a VRF seed for a drawn skill duel.
+ * Uses the same VRF fee estimation cascade as createDuel.
+ */
+export async function requestDrawSeed(
+  deps: OperatorDeps,
+  duelId: bigint,
+  vrfFee: bigint,
+): Promise<`0x${string}`> {
+  const { publicClient, walletClient, nonceQueue, cfg, account } = deps;
+  const key = `requestDrawSeed:${duelId.toString()}`;
+  const startTime = Date.now();
+
+  try {
+    const txHash = await nonceQueue.enqueue(key, async (nonce) => {
+      const { request } = await publicClient.simulateContract({
+        address: cfg.vaultAddress,
+        abi: vaultAbi,
+        functionName: 'requestDuelSeed',
+        args: [duelId],
+        value: vrfFee,
+        account,
+        nonce,
+      });
+      const hash = await walletClient.writeContract(request);
+      logger.info('draw-seed:request_tx_sent', {
+        action: 'draw_seed_request',
+        txHash: hash,
+        duelId: duelId.toString(),
+        nonce,
+      });
+      return hash;
+    });
+
+    wideLogger.operatorTx({
+      txId: key,
+      action: 'requestDrawSeed',
+      nonce: -1,
+      hash: txHash,
+      durationMs: Date.now() - startTime,
+      success: true,
+    });
+    return txHash;
+  } catch (err) {
+    wideLogger.operatorTx({
+      txId: key,
+      action: 'requestDrawSeed',
+      nonce: -1,
+      hash: '0x',
+      durationMs: Date.now() - startTime,
+      success: false,
+    });
+    throw err;
+  }
+}
+
+/**
+ * Resolve a drawn skill duel using the on-chain VRF seed.
+ */
+export async function resolveDrawSeed(
+  deps: OperatorDeps,
+  duelId: bigint,
+  replayHash: `0x${string}`,
+): Promise<`0x${string}`> {
+  const { publicClient, walletClient, nonceQueue, cfg, account } = deps;
+  const key = `resolveDrawSeed:${duelId.toString()}`;
+  const startTime = Date.now();
+
+  try {
+    const txHash = await nonceQueue.enqueue(key, async (nonce) => {
+      const { request } = await publicClient.simulateContract({
+        address: cfg.vaultAddress,
+        abi: vaultAbi,
+        functionName: 'resolveSkillDraw',
+        args: [duelId, replayHash],
+        account,
+        nonce,
+      });
+      const hash = await walletClient.writeContract(request);
+      logger.info('draw-seed:resolve_tx_sent', {
+        action: 'draw_seed_resolve',
+        txHash: hash,
+        duelId: duelId.toString(),
+        nonce,
+      });
+      return hash;
+    });
+
+    wideLogger.operatorTx({
+      txId: key,
+      action: 'resolveDrawSeed',
+      nonce: -1,
+      hash: txHash,
+      durationMs: Date.now() - startTime,
+      success: true,
+    });
+    return txHash;
+  } catch (err) {
+    wideLogger.operatorTx({
+      txId: key,
+      action: 'resolveDrawSeed',
+      nonce: -1,
+      hash: '0x',
+      durationMs: Date.now() - startTime,
+      success: false,
+    });
+    throw err;
+  }
 }

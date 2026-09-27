@@ -19,7 +19,7 @@ import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../generated/artifacts/MockVRFCoordinator.js';
 import { DUEL_FIELD as D, DuelStatus } from './helpers/constants.js';
 
-// ─── Production tier (NOT constants.ts drift: 5 USDC / 400bps)
+// --- Production tier (NOT constants.ts drift: 5 USDC / 400bps)
 const TIER_PROD = { id: 1, amount: 1_000_000n, feeBps: 500 };
 
 const INITIALIZE_ABI = [
@@ -42,9 +42,9 @@ const INITIALIZE_ABI = [
 
 import { bindContract } from './helpers/fixtures.js';
 
-// ═══════════════════════════════════════════════════════════════════════════
+// ===========================================================================
 // Helpers
-// ═══════════════════════════════════════════════════════════════════════════
+// ===========================================================================
 
 async function deployStack(): Promise<{
   // biome-ignore lint/suspicious/noExplicitAny: typed via GetContractReturnType
@@ -191,27 +191,27 @@ async function createDuel(
   });
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// E2E.1 — Full duel cycle + second consecutive duel
-// ═══════════════════════════════════════════════════════════════════════════
+// ===========================================================================
+// E2E.1 -- Full duel cycle + second consecutive duel
+// ===========================================================================
 
-describe('E2E — Full duel lifecycle (production tier: 1 USDC, 500 bps)', () => {
-  it('E2E.1 — complete on-chain duel cycle + second consecutive duel', async () => {
-    // ── Phase 0: Deploy stack ──
+describe('E2E -- Full duel lifecycle (production tier: 1 USDC, 500 bps)', () => {
+  it('E2E.1 -- complete on-chain duel cycle + second consecutive duel', async () => {
+    // -- Phase 0: Deploy stack --
     const { vault, usdc, vrfCoordinator, publicClient, operator, player1, player2, feeRON, feeTreasury, feeOps } =
       await deployStack();
     const p1Addr = player1.account.address;
     const p2Addr = player2.account.address;
 
-    // ── Phase 1: mint + approve + set production tier ──
+    // -- Phase 1: mint + approve + set production tier --
     await setupPlayers(vault, usdc, player1, player2);
 
-    // ── Phase 2: deposit 100 USDC to both players ──
+    // -- Phase 2: deposit 100 USDC to both players --
     const depositAmount = parseUnits('100', 6);
     await vault.write.deposit([depositAmount], { account: p1Addr });
     await vault.write.deposit([depositAmount], { account: p2Addr });
 
-    // ── Phase 3: invariant pre (sum balances + escrow + fees == vault USDC) ──
+    // -- Phase 3: invariant pre (sum balances + escrow + fees == vault USDC) --
     {
       const p1Bal = await vault.read.balances([p1Addr]);
       const p2Bal = await vault.read.balances([p2Addr]);
@@ -220,7 +220,7 @@ describe('E2E — Full duel lifecycle (production tier: 1 USDC, 500 bps)', () =>
       assert.equal(p1Bal + p2Bal + escrow, vaultUsdc, 'invariant pre deposit failed');
     }
 
-    // ── Phase 4: create first duel (CoinFlip, tier prod) ──
+    // -- Phase 4: create first duel (CoinFlip, tier prod) --
     const d1Hash = await createDuel(vault, operator, p1Addr, p2Addr);
     const createReceipt = await publicClient.waitForTransactionReceipt({ hash: d1Hash });
 
@@ -254,12 +254,12 @@ describe('E2E — Full duel lifecycle (production tier: 1 USDC, 500 bps)', () =>
     assert.equal(duelCreated.args.tier, TIER_PROD.id);
     assert.equal(duelCreated.args.amount, TIER_PROD.amount);
 
-    // ── Phase 5: VRF fulfillRandomSeed(seed=0) → player1 wins ──
+    // -- Phase 5: VRF fulfillRandomSeed(seed=0) -> player1 wins --
     await vrfCoordinator.write.fulfillRandomSeed([
       vault.address, d1[D.vrfRequestHash], 0n,
     ]);
 
-    // ── Phase 6: post-resolution ──
+    // -- Phase 6: post-resolution --
     const d1After = await vault.read.duels([1n]);
     assert.equal(d1After[D.status], DuelStatus.RESOLVED);
     assert.equal(await vault.read.inDuel([p1Addr]), false);
@@ -278,7 +278,7 @@ describe('E2E — Full duel lifecycle (production tier: 1 USDC, 500 bps)', () =>
     // VRF map cleared
     assert.equal(await vault.read.vrfRequestToDuelId([d1[D.vrfRequestHash]]), 0n);
 
-    // ── Phase 7: second duel (same players, same vault, no redeploy) ──
+    // -- Phase 7: second duel (same players, same vault, no redeploy) --
     const d2Hash = await createDuel(vault, operator, p1Addr, p2Addr);
     const d2Receipt = await publicClient.waitForTransactionReceipt({ hash: d2Hash });
     assert.equal(await vault.read.duelCounter(), 2n);
@@ -288,15 +288,15 @@ describe('E2E — Full duel lifecycle (production tier: 1 USDC, 500 bps)', () =>
     assert.equal(await vault.read.inDuel([p2Addr]), true);
     assert.equal(await vault.read.totalEscrow(), TIER_PROD.amount * 2n);
 
-    // seed=1 → odd → player2 wins (CoinFlip: even=player1, odd=player2)
+    // seed=256 -> P2 wins: holder = (256 >> 8) % 2 = 1
     const d2FulfillHash = await vrfCoordinator.write.fulfillRandomSeed([
-      vault.address, d2[D.vrfRequestHash], 1n,
+      vault.address, d2[D.vrfRequestHash], 256n,
     ]);
     const d2FulfillReceipt = await publicClient.waitForTransactionReceipt({
       hash: d2FulfillHash,
     });
 
-    // ── Phase 8: second duel resolved — player2 wins ──
+    // -- Phase 8: second duel resolved -- player2 wins --
     const d2After = await vault.read.duels([2n]);
     assert.equal(d2After[D.status], DuelStatus.RESOLVED);
     assert.equal(await vault.read.inDuel([p1Addr]), false);
@@ -309,7 +309,7 @@ describe('E2E — Full duel lifecycle (production tier: 1 USDC, 500 bps)', () =>
     assert.equal(await vault.read.balances([p1Addr]), 99_900_000n);
     assert.equal(await vault.read.balances([p2Addr]), 99_900_000n);
 
-    // accumulatedFees: 2 duels × fees
+    // accumulatedFees: 2 duels * fees
     assert.equal(await vault.read.accumulatedFees([feeOps.account.address]), 120_000n);
     assert.equal(await vault.read.accumulatedFees([feeRON.account.address]), 40_000n);
     assert.equal(await vault.read.accumulatedFees([feeTreasury.account.address]), 40_000n);
@@ -319,11 +319,11 @@ describe('E2E — Full duel lifecycle (production tier: 1 USDC, 500 bps)', () =>
     assert.ok(duelResolved, 'DuelResolved event not found');
     assert.equal(duelResolved.eventName, 'DuelResolved');
     assert.equal(getAddress(String(duelResolved.args.winner)), getAddress(p2Addr));
-    assert.equal(duelResolved.args.seed, 1n);
+    assert.equal(duelResolved.args.seed, 256n);
     assert.equal(duelResolved.args.prize, 1_900_000n);
     assert.equal(duelResolved.args.fee, 100_000n);
 
-    // ── Phase 9: invariant post second resolution ──
+    // -- Phase 9: invariant post second resolution --
     await assertInvariant(
       vault, usdc, p1Addr, p2Addr,
       feeRON.account.address, feeTreasury.account.address, feeOps.account.address,
@@ -331,13 +331,13 @@ describe('E2E — Full duel lifecycle (production tier: 1 USDC, 500 bps)', () =>
   });
 });
 
-// ═══════════════════════════════════════════════════════════════════════════
-// E2E.2 — cancelDuel returns full escrow to both players
-// ═══════════════════════════════════════════════════════════════════════════
+// ===========================================================================
+// E2E.2 -- cancelDuel returns full escrow to both players
+// ===========================================================================
 
-describe('E2E — cancelDuel', () => {
-  // Single duel cancel: deposit 100 USDC, create duel, cancel → full refund
-  it('E2E.2 — cancelDuel returns full escrow to both players (CANCELLED)', async () => {
+describe('E2E -- cancelDuel', () => {
+  // Single duel cancel: deposit 100 USDC, create duel, cancel -> full refund
+  it('E2E.2 -- cancelDuel returns full escrow to both players (CANCELLED)', async () => {
     const { vault, usdc, vrfCoordinator, publicClient, testClient, operator, player1, player2, feeRON, feeTreasury, feeOps } =
       await deployStack();
     const p1Addr = player1.account.address;

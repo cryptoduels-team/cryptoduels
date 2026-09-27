@@ -110,11 +110,18 @@ export const vaultAbi = [
     type: 'function',
   },
   {
+    inputs: [{ name: 'duelId', type: 'uint256' }],
+    name: 'requestDuelSeed',
+    outputs: [],
+    stateMutability: 'payable',
+    type: 'function',
+  },
+  {
     inputs: [
       { name: 'duelId', type: 'uint256' },
       { name: 'replayHash', type: 'bytes32' },
     ],
-    name: 'resolveSkillDuelDraw',
+    name: 'resolveSkillDraw',
     outputs: [],
     stateMutability: 'nonpayable',
     type: 'function',
@@ -239,18 +246,6 @@ export const vaultAbi = [
     type: 'error',
   },
   { inputs: [], name: 'InvalidReplayHash', outputs: [], type: 'error' },
-  {
-    inputs: [{ name: 'duelId', type: 'uint256' }],
-    name: 'ExternalSeedNotPending',
-    outputs: [],
-    type: 'error',
-  },
-  {
-    inputs: [{ name: 'duelId', type: 'uint256' }],
-    name: 'ExternalSeedAlreadyResolved',
-    outputs: [],
-    type: 'error',
-  },
 
   // --- Skill game events ---
   {
@@ -270,10 +265,32 @@ export const vaultAbi = [
     anonymous: false,
     inputs: [
       { indexed: true, name: 'duelId', type: 'uint256' },
+      { indexed: false, name: 'winner', type: 'uint8' },
       { indexed: false, name: 'replayHash', type: 'bytes32' },
       { indexed: false, name: 'gameType', type: 'uint8' },
+      { indexed: false, name: 'prize', type: 'uint256' },
+      { indexed: false, name: 'fee', type: 'uint256' },
+      { indexed: false, name: 'seed', type: 'uint256' },
     ],
-    name: 'SkillDuelDraw',
+    name: 'SkillDuelDrawDecided',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: 'duelId', type: 'uint256' },
+      { indexed: false, name: 'seed', type: 'uint256' },
+    ],
+    name: 'DuelSeedStored',
+    type: 'event',
+  },
+  {
+    anonymous: false,
+    inputs: [
+      { indexed: true, name: 'duelId', type: 'uint256' },
+      { indexed: false, name: 'requestHash', type: 'bytes32' },
+    ],
+    name: 'DuelSeedRequested',
     type: 'event',
   },
 ] as const;

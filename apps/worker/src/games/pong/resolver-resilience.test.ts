@@ -31,7 +31,6 @@ const SEED = 99999;
 function mockDuelCreator() {
   return {
     resolveSkillDuel: vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`),
-    resolveSkillDuelDraw: vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`),
   };
 }
 
@@ -45,6 +44,14 @@ function mockDuelState(opts?: { status?: string; missing?: boolean }) {
         status: opts?.status ?? 'ACTIVE',
       };
   return { getDuel: vi.fn().mockReturnValue(duel) };
+}
+
+function makeDrawSeedService() {
+  return {
+    requestDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resolveDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resumePendingDraw: vi.fn().mockResolvedValue(undefined),
+  };
 }
 
 function makeResult(overrides?: Partial<PongGameResult>): PongGameResult {
@@ -84,9 +91,11 @@ describe('PongResolver — error handling', () => {
     const creator = mockDuelCreator();
     creator.resolveSkillDuel.mockRejectedValue(makeRevertError('NotSkillGame'));
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     await resolver.resolve(makeResult({ winner: PLAYER_A }));
@@ -102,9 +111,11 @@ describe('PongResolver — error handling', () => {
     const creator = mockDuelCreator();
     creator.resolveSkillDuel.mockRejectedValue(new Error('reverted: NotSkillGame'));
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     await resolver.resolve(makeResult({ winner: PLAYER_A }));
@@ -120,9 +131,11 @@ describe('PongResolver — error handling', () => {
     const creator = mockDuelCreator();
     creator.resolveSkillDuel.mockRejectedValue(makeRevertError('DuelNotActive'));
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     await resolver.resolve(makeResult({ winner: PLAYER_A }));
@@ -142,9 +155,11 @@ describe('PongResolver — error handling', () => {
     const creator = mockDuelCreator();
     creator.resolveSkillDuel.mockRejectedValue(new Error('reverted: DuelNotActive'));
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     await resolver.resolve(makeResult({ winner: PLAYER_A }));
@@ -160,9 +175,11 @@ describe('PongResolver — error handling', () => {
     const creator = mockDuelCreator();
     creator.resolveSkillDuel.mockRejectedValue(new Error('network timeout'));
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     const resolvePromise = resolver.resolve(makeResult({ winner: PLAYER_A }));
@@ -180,9 +197,11 @@ describe('PongResolver — error handling', () => {
     const creator = mockDuelCreator();
     creator.resolveSkillDuel.mockRejectedValue(new Error('permanent failure'));
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     const p = resolver.resolve(makeResult({ winner: PLAYER_A }));
@@ -205,75 +224,99 @@ describe('PongResolver — sudden death', () => {
     vi.clearAllMocks();
   });
 
-  it('T17-14: sudden_death + winner=null → uses crypto.getRandomValues to pick winner, calls resolveSkillDuel', async () => {
+  it('T17-14: sudden_death + winner=null → delegates to drawSeedService.requestDrawSeed', async () => {
     const creator = mockDuelCreator();
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     await resolver.resolve(
       makeResult({ winner: null, reason: 'sudden_death', timeRemainingMs: 0, seed: SEED }),
     );
 
-    expect(creator.resolveSkillDuel).toHaveBeenCalledTimes(1);
-    expect(creator.resolveSkillDuelDraw).not.toHaveBeenCalled();
-    const callArgs = creator.resolveSkillDuel.mock.calls[0];
-    expect([1, 2]).toContain(callArgs?.[1]);
+    expect(svc.requestDrawSeed).toHaveBeenCalledTimes(1);
+    expect(svc.requestDrawSeed).toHaveBeenCalledWith(
+      DUEL_ID,
+      expect.stringMatching(/^0x[0-9a-f]{64}$/),
+    );
+    expect(creator.resolveSkillDuel).not.toHaveBeenCalled();
   });
 
-  it('T17-15: sudden_death non-deterministic — same seed does NOT guarantee same winner (crypto.getRandomValues drives the pick)', async () => {
-    // Inject alternating bytes: first run → p1, second run → p2, third run → p1.
-    // This proves the seed is irrelevant and only the injected random byte matters.
-    const bytes = [0x00, 0xff, 0x00]; // 0x00 → p1, 0xff → p2, 0x00 → p1
-    const expectedIndices: (1 | 2)[] = [1, 2, 1];
-    const winnerIndices: (1 | 2)[] = [];
-
-    for (let i = 0; i < 3; i++) {
-      const creator = mockDuelCreator();
-      const state = mockDuelState();
-      const resolver = new PongResolver(
-        creator as unknown as import('../../duels/creator.js').DuelCreator,
-        state as unknown as import('../../duels/state.js').DuelStateManager,
-      );
-
-      const spy = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((arr) => {
-        if (arr instanceof Uint8Array || arr instanceof Uint32Array) {
-          (arr as Uint8Array | Uint32Array).fill(0);
-          (arr as Uint8Array)[0] = bytes[i]!;
-        }
-        return arr;
-      });
-
-      await resolver.resolve(
-        makeResult({ winner: null, reason: 'sudden_death', timeRemainingMs: 0, seed: SEED }),
-      );
-
-      spy.mockRestore();
-      const callArgs = creator.resolveSkillDuel.mock.calls[0];
-      winnerIndices.push(callArgs?.[1] as 1 | 2);
-    }
-
-    expect(winnerIndices).toEqual(expectedIndices);
-  });
-
-  it('T17-16: sudden_death emits audit log pong:sudden_death_winner', async () => {
+  it('T17-15: handleSeedStored resolves draw with on-chain seed (different seed → potentially different winner)', async () => {
+    // The new draw-seed flow: handleSeedStored is called when DuelSeedStored arrives
+    // on-chain. It calls drawSeedService.resolveDrawSeed(duelId, replayHash) which
+    // ultimately resolves via the VRF seed. Different seeds can produce different winners.
     const creator = mockDuelCreator();
-    const state = mockDuelState();
+    const svc = makeDrawSeedService();
+    const state = {
+      getDuel: vi.fn().mockReturnValue({
+        duelId: DUEL_ID,
+        player1: PLAYER_A,
+        player2: PLAYER_B,
+        status: 'ACTIVE',
+      }),
+      setPendingDrawSeed: vi.fn(),
+      getPendingDrawSeed: vi.fn().mockResolvedValue(undefined),
+      clearPendingDrawSeed: vi.fn(),
+      getAllPendingDrawSeeds: vi.fn().mockReturnValue([]),
+      getActiveDuels: vi.fn().mockReturnValue([]),
+      pendingDrawSeedCount: 0,
+    };
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
+    );
+
+    // Seed A: 12345n
+    const replayHash =
+      '0xabcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890' as `0x${string}`;
+    vi.mocked(state.getPendingDrawSeed).mockResolvedValue({
+      replayHash,
+      requestedAt: Date.now(),
+    });
+
+    await resolver.handleSeedStored({ duelId: DUEL_ID, seed: 12345n });
+
+    expect(svc.resolveDrawSeed).toHaveBeenCalledWith(DUEL_ID, replayHash);
+
+    // Seed B: 99999n — different seed, same replayHash
+    // resolveDrawSeed is idempotent — calling it again is safe
+    vi.mocked(state.getPendingDrawSeed).mockResolvedValue({
+      replayHash,
+      requestedAt: Date.now(),
+    });
+
+    await resolver.handleSeedStored({ duelId: DUEL_ID, seed: 99999n });
+
+    expect(svc.resolveDrawSeed).toHaveBeenCalledTimes(2);
+  });
+
+  it('T17-16: sudden_death with winner ≠ null routes to resolveSkillDuel (not draw-seed)', async () => {
+    const creator = mockDuelCreator();
+    const state = mockDuelState();
+    const svc = makeDrawSeedService();
+    const resolver = new PongResolver(
+      creator as unknown as import('../../duels/creator.js').DuelCreator,
+      state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     await resolver.resolve(
-      makeResult({ winner: null, reason: 'sudden_death', timeRemainingMs: 0 }),
+      makeResult({ winner: PLAYER_A, reason: 'sudden_death', timeRemainingMs: 0 }),
     );
 
-    expect(vi.mocked(logger.info)).toHaveBeenCalledWith(
-      'pong:sudden_death_winner',
-      expect.objectContaining({ duelId: DUEL_ID.toString() }),
+    expect(creator.resolveSkillDuel).toHaveBeenCalledTimes(1);
+    expect(creator.resolveSkillDuel).toHaveBeenCalledWith(
+      DUEL_ID,
+      1,
+      expect.stringMatching(/^0x[0-9a-f]{64}$/),
     );
+    expect(svc.requestDrawSeed).not.toHaveBeenCalled();
   });
 });
 
@@ -290,9 +333,11 @@ describe('PongResolver — getWinnerIndex', () => {
     const ALIEN = '0xdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef' as `0x${string}`;
     const creator = mockDuelCreator();
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     await resolver.resolve(makeResult({ winner: ALIEN }));
@@ -317,9 +362,11 @@ describe('PongResolver — event bus lifecycle', () => {
   it('T17-18: start(bus) subscribes → bus.emit(PongGameEnded) triggers resolve', async () => {
     const creator = mockDuelCreator();
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
     const bus = new TypedEventBus();
     resolver.start(bus);
@@ -333,9 +380,11 @@ describe('PongResolver — event bus lifecycle', () => {
   it('T17-19: stop() unsubscribes → subsequent emits do NOT trigger resolve', async () => {
     const creator = mockDuelCreator();
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
     const bus = new TypedEventBus();
     resolver.start(bus);
@@ -350,9 +399,11 @@ describe('PongResolver — event bus lifecycle', () => {
   it('T17-20: stop() is idempotent', () => {
     const creator = mockDuelCreator();
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
     const bus = new TypedEventBus();
     resolver.start(bus);

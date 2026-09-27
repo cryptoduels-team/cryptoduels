@@ -1,15 +1,7 @@
 import { useRef, useState } from 'react';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
 
-export type DicePhase =
-  | 'suspense'
-  | 'rolling'
-  | 'tied-reveal'
-  | 'tie-text'
-  | 'reroll-tumble'
-  | 'reroll-reveal'
-  | 'reveal'
-  | 'feedback';
+export type DicePhase = 'suspense' | 'rolling' | 'reveal' | 'feedback';
 
 interface PhaseStep {
   delay: number;
@@ -25,18 +17,7 @@ const NORMAL_FLOW: PhaseStep[] = [
   { delay: 800, phase: null }, // onComplete
 ];
 
-const TIE_FLOW: PhaseStep[] = [
-  { delay: 2000, phase: 'rolling' },
-  { delay: 1500, phase: 'tied-reveal' },
-  { delay: 1000, phase: 'tie-text' },
-  { delay: 500, phase: 'reroll-tumble' },
-  { delay: 1500, phase: 'reroll-reveal' },
-  { delay: 1000, phase: 'feedback' },
-  { delay: 800, phase: null }, // onComplete
-];
-
 interface UseDicePhaseSequenceArgs {
-  isTie: boolean;
   forceSkip: boolean;
   onComplete: () => void;
 }
@@ -52,7 +33,6 @@ interface UseDicePhaseSequenceArgs {
  * single 500ms feedback flash before onComplete fires.
  */
 export function useDicePhaseSequence({
-  isTie,
   forceSkip,
   onComplete,
 }: UseDicePhaseSequenceArgs): DicePhase {
@@ -76,7 +56,7 @@ export function useDicePhaseSequence({
       return () => timers.forEach(clearTimeout);
     }
 
-    const flow = isTie ? TIE_FLOW : NORMAL_FLOW;
+    const flow = NORMAL_FLOW;
     let elapsed = 0;
     for (const step of flow) {
       elapsed += step.delay;

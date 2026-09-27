@@ -1,7 +1,13 @@
-import { ArrowsDownUpIcon, CoinVerticalIcon, DiceFiveIcon } from '@phosphor-icons/react/dist/ssr';
+import {
+  ArrowsDownUpIcon,
+  CoinVerticalIcon,
+  DiceFiveIcon,
+  HandPeaceIcon,
+} from '@phosphor-icons/react/dist/ssr';
 import { describe, expect, it } from 'vitest';
 import { coinFlipPlugin } from '@/games/coin-flip/config';
-import { GAME_ICONS, getGame, getGameIcon } from './registry';
+import { rockPaperScissorsPlugin } from '@/games/rock-paper-scissors/config';
+import { GAME_ICONS, getGame, getGameIcon, ROCK_PAPER_SCISSORS_GAME_ID } from './registry';
 
 describe('getGame', () => {
   it('getGame(0) returns coinFlipPlugin', () => {
@@ -20,6 +26,15 @@ describe('getGame', () => {
   it('getGame(-1) returns undefined', () => {
     expect(getGame(-1)).toBeUndefined();
   });
+
+  it(`getGame(${ROCK_PAPER_SCISSORS_GAME_ID}) returns rockPaperScissorsPlugin`, () => {
+    const game = getGame(ROCK_PAPER_SCISSORS_GAME_ID);
+    expect(game).toBe(rockPaperScissorsPlugin);
+    expect(game!.id).toBe(ROCK_PAPER_SCISSORS_GAME_ID);
+    expect(game!.name).toBeTypeOf('string');
+    expect(game!.name.length).toBeGreaterThan(0);
+    expect(game!.resolutionMode).toBe('vrf');
+  });
 });
 
 describe('getGameIcon', () => {
@@ -33,6 +48,10 @@ describe('getGameIcon', () => {
 
   it('getGameIcon(2) returns ArrowsDownUp', () => {
     expect(getGameIcon(2)).toBe(ArrowsDownUpIcon);
+  });
+
+  it(`getGameIcon(${ROCK_PAPER_SCISSORS_GAME_ID}) returns HandPeace`, () => {
+    expect(getGameIcon(ROCK_PAPER_SCISSORS_GAME_ID)).toBe(HandPeaceIcon);
   });
 
   it('getGameIcon(99) returns fallback icon (CoinVertical)', () => {

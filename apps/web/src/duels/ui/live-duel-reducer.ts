@@ -1,4 +1,3 @@
-import { type CoinSide, GameType } from '@cryptoduels/shared/src/types/duel';
 import type { DuelCancelReason, DuelPhase, DuelResult } from '@/duels/types';
 import type { GameResult } from '@/games/types';
 
@@ -8,49 +7,34 @@ import type { GameResult } from '@/games/types';
  * unit-testable without React.
  *
  * Scope: only the four pieces of state that transition together
- * (`phase`, `result`, `gameResult`, `playerChoice`). Random-but-immutable
- * values like `isChooser` stay outside the reducer because they never
- * change and therefore don't benefit from being grouped.
+ * (`phase`, `result`, `gameResult`, `cancelReason`).
  */
 
 export interface LiveDuelState {
   phase: DuelPhase;
   result: DuelResult | null;
   gameResult: GameResult | null;
-  playerChoice: CoinSide | null;
   /** Set when the duel is force-cancelled (Duel Reaper / on-chain emergency); null otherwise. */
   cancelReason: DuelCancelReason | null;
 }
 
 export interface InitialLiveDuelInput {
   gameId: number | null;
-  /**
-   * For non-chooser CoinFlip duels: pre-computed random choice + phase=resolving.
-   * Bundling this into the initial state avoids a mount-effect dispatch (which
-   * was triggering react-doctor `no-set-state-in-effect` + a 1-frame flash of
-   * the choosing UI before the dispatch landed).
-   */
-  nonChooserCoinFlipChoice?: CoinSide;
 }
 
-export function initialLiveDuelState(input: InitialLiveDuelInput): LiveDuelState {
-  const initialPhase =
-    input.gameId === GameType.COIN_FLIP
-      ? input.nonChooserCoinFlipChoice !== undefined
-        ? 'resolving'
-        : 'choosing'
-      : 'resolving';
+export function initialLiveDuelState(_input: InitialLiveDuelInput): LiveDuelState {
+  // All VRF games (CoinFlip, Dice, HigherLower) start directly in the
+  // resolving phase — the seed is assigned on-chain before resolution,
+  // so there is no pre-VRF choice window for the player.
   return {
-    phase: initialPhase,
+    phase: 'resolving',
     result: null,
     gameResult: null,
-    playerChoice: input.nonChooserCoinFlipChoice ?? null,
     cancelReason: null,
   };
 }
 
 export type LiveDuelAction =
-  | { type: 'CHOICE_MADE'; choice: CoinSide }
   | { type: 'RESOLVED_WITH_ANIMATION'; result: DuelResult; gameResult: GameResult }
   | { type: 'RESOLVED_NO_ANIMATION'; result: DuelResult }
   | { type: 'ANIMATION_COMPLETED' }
@@ -61,13 +45,6 @@ const TERMINAL_PHASES: ReadonlySet<DuelPhase> = new Set<DuelPhase>(['animating',
 
 export function liveDuelReducer(state: LiveDuelState, action: LiveDuelAction): LiveDuelState {
   switch (action.type) {
-    case 'CHOICE_MADE':
-      // Phase guard: a late dispatch after the duel has already advanced
-      // (resolving/animating/result) must not regress phase or overwrite a
-      // recorded choice. UI gates the CoinFlipChoice component to `choosing`
-      // already; this is defense-in-depth in case the gate ever fails.
-      if (state.phase !== 'choosing') return state;
-      return { ...state, phase: 'resolving', playerChoice: action.choice };
     case 'RESOLVED_WITH_ANIMATION':
       return {
         ...state,

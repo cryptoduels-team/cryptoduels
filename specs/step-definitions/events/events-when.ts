@@ -52,7 +52,7 @@ function makeMockLog(
       | 'Deposited'
       | 'Withdrawn'
       | 'SkillDuelResolved'
-      | 'SkillDuelDraw',
+      | 'SkillDuelDrawDecided',
     args,
   }) as [`0x${string}`, ...`0x${string}`[]];
 

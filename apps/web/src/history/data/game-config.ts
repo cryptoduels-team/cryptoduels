@@ -24,4 +24,9 @@ export const GAME_CONFIG: Record<GameId, GameConfig> = {
     iconName: 'TrendUp',
     iconColor: 'text-game-higher-lower',
   },
+  'rock-paper-scissors': {
+    name: GAME_META[GameType.ROCK_PAPER_SCISSORS].name,
+    iconName: 'HandPeace',
+    iconColor: 'text-game-rock-paper-scissors',
+  },
 };

@@ -3,6 +3,7 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
 import type { Arbitrary } from 'fast-check';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MatchmakingQueue } from './queue.js';
@@ -285,8 +286,7 @@ describe('MatchmakingQueue', () => {
 
       expect(match).not.toBeNull();
       expect(match!.gameType).toBeTypeOf('number');
-      // Must be a valid instant game type (0, 1, or 2)
-      expect([0, 1, 2]).toContain(match!.gameType);
+      expect(INSTANT_GAME_TYPES).toContain(match!.gameType);
     });
 
     it('tryMatch with undefined groups both players in the instant bucket', async () => {

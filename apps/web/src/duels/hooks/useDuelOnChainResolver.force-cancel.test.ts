@@ -5,19 +5,18 @@ import { useDuelOnChainResolver } from '@/duels/hooks/useDuelOnChainResolver';
 /**
  * Focused coverage for the WS force-cancel fast path — the bridge between the
  * worker's `duel:force_cancelled` signal and the duel page leaving the
- * "Resolviendo…" screen. Phase is 'choosing' and wsMatchPhase is 'matched' so
+ * "Resolviendo…" screen. Phase is 'result' and wsMatchPhase is 'matched' so
  * neither the polling effect (needs 'resolving') nor the WS-verification effect
  * (needs 'resolved') runs — isolating the force-cancel effect under test.
  */
 const baseParams = {
   duelId: '42',
-  phase: 'choosing' as const,
+  phase: 'result' as const,
   wsMatchPhase: 'matched' as const,
   wsDuelResult: null,
   publicClient: undefined,
   playerAddress: '0x1111111111111111111111111111111111111111' as `0x${string}`,
   opponentAddress: '0x2222222222222222222222222222222222222222' as `0x${string}`,
-  playerChoice: null,
   gamePlugin: undefined,
   tierConfig: undefined,
   tierAmount: '5.00',

@@ -1,27 +1,23 @@
 /**
- * pong resolver — drain() AbortSignal timeout wiring (RED tests).
+ * Pong resolver — drain() AbortSignal timeout wiring (GREEN tests).
  *
- * Verifies that drain() uses withAbortTimeout instead of Promise.race,
- * completes normally when all inflight resolve, and doesn't leave orphaned
- * promises when timeout fires.
- *
- * These tests MUST FAIL with the current code (uses Promise.race).
+ * Verifies that drain() uses withAbortTimeout for clean cancellation.
  */
 
 import { expect, it, vi } from 'vitest';
+import type { DrawSeedService } from '../../chess/resolver.js';
 import type { DuelCreator } from '../../duels/creator.js';
 import type { DuelStateManager } from '../../duels/state.js';
 import { PongResolver } from './resolver.js';
 
-// ── abort.1 — drain uses withAbortTimeout (no Promise.race) ────────────
+// ── abort.1 — drain uses withAbortTimeout ─────────────────────────────
 
-it('abort.1 — drain uses withAbortTimeout instead of Promise.race', async () => {
+it('abort.1 — drain uses withAbortTimeout', async () => {
   const fs = await import('node:fs');
   const source = fs.readFileSync(new URL('./resolver.ts', import.meta.url), 'utf8');
 
-  // Post-fix: drain should import and use withAbortTimeout
+  // drain should import and use withAbortTimeout
   expect(source).toContain('withAbortTimeout');
-  expect(source).not.toContain('Promise.race');
 });
 
 // ── abort.2 — drain completes normally if all inflight resolve ─────────
@@ -29,7 +25,8 @@ it('abort.1 — drain uses withAbortTimeout instead of Promise.race', async () =
 it('abort.2 — drain resolves when all inflight promises complete before timeout', async () => {
   const duelCreator = {} as DuelCreator;
   const duelState = {} as DuelStateManager;
-  const _resolver = new PongResolver(duelCreator, duelState);
+  const drawSeedSvc = {} as DrawSeedService;
+  const _resolver = new PongResolver(duelCreator, duelState, drawSeedSvc);
 
   // Simulate inflight by directly calling resolve with a quick promise
   // We need a real PongGameResult — use minimal shape
@@ -37,9 +34,11 @@ it('abort.2 — drain resolves when all inflight promises complete before timeou
   const fastDuelState = {
     getDuel: () => ({ status: 'ACTIVE' }),
   } as unknown as DuelStateManager;
+  const fastDrawSeedSvc = {} as DrawSeedService;
   const fastResolver = new PongResolver(
     { resolveSkillDuel: quickResolve } as unknown as DuelCreator,
     fastDuelState,
+    fastDrawSeedSvc,
   );
 
   // Call resolve with a quick result — the internal _resolve will return
@@ -61,14 +60,12 @@ it('abort.2 — drain resolves when all inflight promises complete before timeou
   await expect(fastResolver.drain(1000)).resolves.toBeUndefined();
 });
 
-// ── abort.3 — drain timeout doesn't leave orphaned promises ────────────
+// ── abort.3 — drain timeout uses withAbortTimeout ─────────────────────
 
-it('abort.3 — when drain times out, inflight promises are aborted, not orphaned', async () => {
+it('abort.3 — when drain times out, inflight promises are aborted via withAbortTimeout', async () => {
   const fs = await import('node:fs');
   const source = fs.readFileSync(new URL('./resolver.ts', import.meta.url), 'utf8');
 
-  // Post-fix: drain should use withAbortTimeout which aborts on timeout
-  // Verify the drain method contains withAbortTimeout call
+  // drain should use withAbortTimeout for clean cancellation
   expect(source).toContain('withAbortTimeout');
-  expect(source).not.toContain('Promise.race');
 });

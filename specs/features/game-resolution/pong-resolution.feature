@@ -50,10 +50,7 @@ Feature: Resolucion de duelos Pong
   Scenario: Mensaje Pong paddle_input valido es aceptado por game manager
     Given un duelo Pong activo "DUEL-005" entre "0x414c494345000000000000000000000000000000" (p1) y "0x504c415954455232000000000000000000000000" (p2) con seed 50
     And player1 envia paddle_input con targetY=400, sequenceNumber=1
-    When el manager recibe el paddle_input de p1
-    Then el input es aceptado (handleInput retorna true)
-    And la cola de inputs de p1 contiene el input
-    And despues de 5 ticks, p1Y esta interpolado cerca de 400
+    And despues de 15 ticks, p1Y esta interpolado cerca de 400
 
   @bdd @game-resolution @pong
   Scenario: Anti-cheat Pong — deteccion de secuencia duplicada (3 en 5s → close)

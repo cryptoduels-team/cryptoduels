@@ -2,12 +2,12 @@
  * PR-9: Tests for useMockDuelMachine — duel state machine extracted from
  * DuelContent.tsx's monolithic MockDuelContent function.
  *
- * The hook owns: phase + result + gameResult + isChooser + the resolveDuel
- * timer + every handler. The host component owns: routing, search params,
+ * The hook owns: phase + result + gameResult + the resolveDuel timer +
+ * handleAnimationComplete. The host component owns: routing, search params,
  * wallet, wake lock.
  *
  * Tests pin down the public contract: initial phase per gameId, timer-driven
- * auto-resolution for non-coin-flip games, choice → resolve → animation flow,
+ * auto-resolution for all games, resolution → animation → result flow,
  * fallback when plugin/import fails, and unmount safety.
  */
 
@@ -16,12 +16,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RESOLVE_DURATION_MS } from '@/duels/data/duel-constants';
 import type { GamePlugin, GameResult } from '@/games/types';
 import { useMockDuelMachine } from './useMockDuelMachine';
-
-// Deterministic chooser: cryptoRandomByte → 0 → 0 % 2 === 0 → isChooser=true.
-// Each test that needs the opposite path overrides the return value.
-vi.mock('@/shared/lib/random', () => ({
-  cryptoRandomByte: vi.fn(() => 0),
-}));
 
 vi.mock('@/duels/data/mock-duel', () => ({
   generateMockSeed: vi.fn(() => 1234567890n),
@@ -65,10 +59,7 @@ describe('useMockDuelMachine', () => {
   });
 
   describe('initial phase', () => {
-    it('coin flip (gameId=0) starts in "choosing" when isChooser=true', async () => {
-      const { cryptoRandomByte } = await import('@/shared/lib/random');
-      vi.mocked(cryptoRandomByte).mockReturnValueOnce(0); // even → chooser
-
+    it('coin flip (gameId=0) starts in "resolving"', () => {
       const { result } = renderHook(() =>
         useMockDuelMachine({
           gameId: 0,
@@ -79,25 +70,6 @@ describe('useMockDuelMachine', () => {
         }),
       );
 
-      expect(result.current.phase).toBe('choosing');
-      expect(result.current.isChooser).toBe(true);
-    });
-
-    it('coin flip (gameId=0) with non-chooser auto-schedules resolve', async () => {
-      const { cryptoRandomByte } = await import('@/shared/lib/random');
-      vi.mocked(cryptoRandomByte).mockReturnValueOnce(1); // odd → non-chooser
-
-      const { result } = renderHook(() =>
-        useMockDuelMachine({
-          gameId: 0,
-          tierId: 1,
-          playerAddress: PLAYER,
-          gamePlugin: undefined,
-          tierAmount: '5.00',
-        }),
-      );
-
-      expect(result.current.isChooser).toBe(false);
       expect(result.current.phase).toBe('resolving');
     });
 
@@ -116,8 +88,8 @@ describe('useMockDuelMachine', () => {
     });
   });
 
-  describe('VRF plugin flow', () => {
-    it('coin flip: handleChoice → resolving → animating after RESOLVE_DURATION_MS', async () => {
+  describe('auto-resolution', () => {
+    it('coin flip: auto-resolves to "animating" after RESOLVE_DURATION_MS with a VRF plugin', async () => {
       const interpretResult = vi.fn(
         (): GameResult => ({
           winnerId: PLAYER,
@@ -139,9 +111,6 @@ describe('useMockDuelMachine', () => {
         }),
       );
 
-      act(() => {
-        result.current.handleChoice('CARA');
-      });
       expect(result.current.phase).toBe('resolving');
 
       await act(async () => {
@@ -201,10 +170,6 @@ describe('useMockDuelMachine', () => {
           tierAmount: '5.00',
         }),
       );
-
-      act(() => {
-        result.current.handleChoice('CARA');
-      });
 
       await act(async () => {
         vi.advanceTimersByTime(RESOLVE_DURATION_MS);
@@ -267,40 +232,6 @@ describe('useMockDuelMachine', () => {
       expect(result.current.result?.entryAmount).toBe('10.00');
 
       consoleSpy.mockRestore();
-    });
-  });
-
-  describe('choice timeout', () => {
-    it('handleChoiceTimeout transitions to resolving and resolves with assigned choice', async () => {
-      const plugin = makeVrfPlugin(() => ({
-        winnerId: PLAYER,
-        loserId: '0xOPPONENT',
-        winnerDisplay: 'CARA',
-        loserDisplay: 'CRUZ',
-        isTie: false,
-      }));
-
-      const { result } = renderHook(() =>
-        useMockDuelMachine({
-          gameId: 0,
-          tierId: 1,
-          playerAddress: PLAYER,
-          gamePlugin: plugin,
-          tierAmount: '5.00',
-        }),
-      );
-
-      act(() => {
-        result.current.handleChoiceTimeout();
-      });
-      expect(result.current.phase).toBe('resolving');
-
-      await act(async () => {
-        vi.advanceTimersByTime(RESOLVE_DURATION_MS);
-        await vi.runAllTimersAsync();
-      });
-
-      expect(result.current.phase).toBe('animating');
     });
   });
 
