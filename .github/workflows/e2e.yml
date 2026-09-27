@@ -73,9 +73,12 @@ defaults:
     shell: bash
 
 jobs:
+  # The OS is declared on purpose: routing precedence only matches labels, so a job
+  # labelled `self-hosted` alone could be sent to a runner of another operating
+  # system once one joins the pool. See docs/runbooks/ci-runners.md.
   e2e:
     name: Playwright (chromium)
-    runs-on: self-hosted
+    runs-on: [self-hosted, Windows]
     timeout-minutes: 45
 
     steps:
@@ -212,7 +215,7 @@ jobs:
   # Every run: compares against stored baselines; uploads diff artifacts on failure.
   visual-baselines:
     name: Playwright visual baselines (chromium)
-    runs-on: self-hosted
+    runs-on: [self-hosted, Windows]
     timeout-minutes: 30
     if: github.event_name != 'pull_request'
 

@@ -24,9 +24,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The OS is declared on purpose: routing precedence only matches labels, so a job
+  # labelled `self-hosted` alone could be sent to a runner of another operating
+  # system once one joins the pool. See docs/runbooks/ci-runners.md.
   deploy:
     name: railway up (worker, self-hosted)
-    runs-on: [self-hosted, windows-local]
+    runs-on: [self-hosted, Windows, windows-local]
     timeout-minutes: 25
     steps:
       - name: Checkout

@@ -74,7 +74,7 @@ jobs:
   # ──────────────────────────────────────────────────────────────────
   security-audit:
     name: Security Audit
-    runs-on: self-hosted
+    runs-on: [self-hosted, Windows]
     timeout-minutes: 30
     env:
       # One source of truth for the pinned scanner: the download, the checksum and the

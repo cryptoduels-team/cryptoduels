@@ -36,9 +36,12 @@ defaults:
     shell: bash
 
 jobs:
+  # The OS is declared on purpose: routing precedence only matches labels, so a job
+  # labelled `self-hosted` alone could be sent to a runner of another operating
+  # system once one joins the pool. See docs/runbooks/ci-runners.md.
   bdd-tests:
     name: BDD (parallel + shard)
-    runs-on: self-hosted
+    runs-on: [self-hosted, Windows]
     strategy:
       fail-fast: false
       matrix:
@@ -141,7 +144,7 @@ jobs:
 
   bdd-gate:
     name: PR Gate
-    runs-on: self-hosted
+    runs-on: [self-hosted, Windows]
     needs: [bdd-tests]
     if: always()
 

@@ -40,9 +40,12 @@ defaults:
     shell: bash
 
 jobs:
+  # The OS is declared on purpose: routing precedence only matches labels, so a job
+  # labelled `self-hosted` alone could be sent to a runner of another operating
+  # system once one joins the pool. See docs/runbooks/ci-runners.md.
   subgraph:
     name: Subgraph CI
-    runs-on: self-hosted
+    runs-on: [self-hosted, Windows]
     timeout-minutes: 15
 
     steps:

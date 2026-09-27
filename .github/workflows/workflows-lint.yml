@@ -49,11 +49,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The OS is declared on purpose: routing precedence only matches labels, so a job
+  # labelled `self-hosted` alone could be sent to a runner of another operating
+  # system once one joins the pool. See docs/runbooks/ci-runners.md.
   actionlint:
     name: actionlint (1.7.12)
     # windows-local: the pinned asset below is the windows_amd64 build. A Linux
     # runner would need the linux_amd64 asset and its own checksum.
-    runs-on: [self-hosted, windows-local]
+    runs-on: [self-hosted, Windows, windows-local]
     timeout-minutes: 10
 
     env:

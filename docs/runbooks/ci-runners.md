@@ -89,6 +89,67 @@ estado compartido.
 
 **Cancelación intermedia no es gratuita.** Cancelar un job a mitad de ejecución sobre un runner persistente — el mismo estado que esta sección lista — puede dejar bindings de puertos, contenedores o estado de WSL sucios para el siguiente job en el mismo runner. Esto ya es cierto para los gates que cancelan hoy (los 11 de la fila 1); con la corrección de `cancel-in-progress` pasa a ser cierto también para los tres workflows condicionales. Es una consecuencia conocida, no un defecto nuevo. La alternativa es hacer el estado compartido concurrency-safe. El camino durable sigue siendo la vía del runner Linux efímero, no un segundo runner Windows persistente.
 
+## Creando capacidad: el runner Linux
+
+**Cada job declara ahora `Windows` en `runs-on`.** Antes de esta corrección, todos los
+jobs usaban `runs-on: self-hosted` sin operatividad del sistema. La precedencia de
+ejecución de GitHub solo coincide por etiquetas: si un job no declara `Windows`,
+puede caer en cualquier runner auto-alojado `self-hosted`, incluyendo uno de otro
+sistema operativo cuando el pool crezca. Declarar `Windows` explícitamente obliga
+a GitHub a asignar ese job solo a un runner Windows.
+
+**El runner Linux es el siguiente paso de capacidad, y vale más que un segundo
+Windows.** Dos gates reportan green hoy **sin ejecutar** — ambos fallarían si
+tuvieran un runner Linux:
+
+1. **Aderyn** — no tiene binario para Windows, y crash al ingestar los ASTs de
+   este proyecto (incluso en Linux). Es un gate escrito para correr y bloquear
+   sobre Linux.
+2. **Subgraph `graph test`** — matchstick no publica binario `Windows_NT`.
+
+Ambos están escritos para correr y bloquear en Linux. Un runner Linux los
+convierte en gates reales.
+
+> **La trampa al añadirlo:** un job etiquetado `[self-hosted, Linux]` mientras
+> no hay un runner Linux registrado **no falla rápido**: se queda en cola y
+> falla después de 24 horas, lo que bloquearía cada pull request.
+> Por eso los jobs Linux deben ser aditivos y gated, no un cambio directo de
+> `runs-on`. La forma exacta, lista para aplicar, sería un job aditivo por
+> workflow, por ejemplo:
+>
+> ```yaml
+> aderyn-linux:
+>   name: Aderyn (HIGH, Linux)
+>   if: vars.LINUX_RUNNER == 'true'
+>   runs-on: [self-hosted, Linux]
+>   timeout-minutes: 15
+>   steps:
+>     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+>     - name: Setup
+>       run: |
+>         npx @cyfrin/aderyn --highs-only -x test,mocks,node_modules,foundry
+> ```
+>
+> El operador tendría que:
+> 1. Registrar un runner Linux con los labels `self-hosted, Linux` (y opcionalmente
+>    `linux-local`).
+> 2. Crear la variable de repositorio `LINUX_RUNNER` con valor `true` para activar
+>    los gates.
+>
+> Hasta entonces, estos jobs se saltan, lo cual es honesto y no bloquea merges;
+> los jobs Windows existentes mantienen sus nombres actuales para que branch
+> protection siga intacto.
+>
+> **Qué existe hoy:** Aderyn y el subgraph `graph test` se saltan en Windows con
+> un aviso (`runner.os != 'Linux'`). No bloquean, pero reportan green sin
+> ejecutar.
+>
+> **Qué añadiría el snippet:** un job Linux idéntico en estructura que ejecuta
+> la misma verificación sobre Linux, gated por la variable de repositorio,
+> con un nombre que no choca con el job Windows existente (ej. `Aderyn (HIGH,
+> Linux)`), y que se salta automáticamente cuando `LINUX_RUNNER` no está
+> definido.
+
 ## Modelo de ejecución por sesión (sin sondeo)
 
 ### Punto de entrada
