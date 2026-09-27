@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "clean:deploy": "node scripts/clean-deploy-artifacts.mjs",
+    "deploy:saigon": "pnpm run clean:deploy && hardhat deploy --network saigon --skip-prompts",
+    "deploy:mainnet": "pnpm run clean:deploy && hardhat deploy --network mainnet --skip-prompts",
     "compile": "hardhat compile",
     "test": "hardhat test",
     "type-check": "tsc --noEmit",
