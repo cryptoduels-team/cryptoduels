@@ -105,3 +105,47 @@ jobs:
         if: runner.os == 'Linux'
         run: pnpm exec graph test
         working-directory: subgraph
+
+  # Additive Linux gate. It is gated by the repository variable LINUX_RUNNER so a
+  # runner outage can never park this job in queue for 24 hours and block every
+  # pull request: flipping the variable off is the kill switch. The shape is
+  # additive on purpose (docs/runbooks/ci-runners.md) — the Windows job above is
+  # untouched and still runs codegen and build on its own.
+  graph-test-linux:
+    name: Subgraph test (Linux, matchstick)
+    if: vars.LINUX_RUNNER == 'true'
+    runs-on: [self-hosted, Linux]
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run graph codegen
+        run: pnpm exec graph codegen
+        working-directory: subgraph
+
+      - name: Run graph build
+        run: pnpm exec graph build
+        working-directory: subgraph
+
+      # matchstick cannot follow pnpm symlinks, so the test needs a real folder.
+      - name: Install real matchstick-as folder
+        run: npm install --no-save --no-package-lock --prefix subgraph matchstick-as@0.5.0
+
+      - name: Run graph test
+        run: pnpm exec graph test
+        working-directory: subgraph
