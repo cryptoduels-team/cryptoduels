@@ -99,20 +99,25 @@ sistema operativo cuando el pool crezca. Declarar `Windows` explícitamente obli
 a GitHub a asignar ese job solo a un runner Windows.
 
 **El runner Linux es el siguiente paso de capacidad, y vale más que un segundo
-Windows.** Dos gates reportan green hoy **sin ejecutar** — ambos fallarían si
-tuvieran un runner Linux:
+Windows.** Dos gates reportan green hoy **sin ejecutar**, y no se comportan igual
+al activarlos:
 
-1. **Aderyn** — no tiene binario para Windows, y crash al ingestar los ASTs de
-   este proyecto (incluso en Linux). Es un gate escrito para correr y bloquear
-   sobre Linux. Los [docs de instalación de Aderyn](https://cyfrin.gitbook.io/cyfrin-docs/aderyn/installation)
-   lo dicen sin rodeos: *Windows users must have WSL installed*.
-2. **Subgraph `graph test`** — matchstick no publica binario `Windows_NT`. En la
-   release [v0.6.0](https://github.com/LimeChain/matchstick/releases/tag/0.6.0)
-   los assets son `binary-linux-22` y `binary-macos-11/12` (± `-m1`): ninguno
-   para Windows.
+1. **Aderyn** — no tiene binario para Windows (los
+   [docs de instalación](https://cyfrin.gitbook.io/cyfrin-docs/aderyn/installation)
+   lo dicen: *Windows users must have WSL installed*) y crash al ingestar los ASTs
+   de este proyecto **incluso en Linux**. La release [`aderyn-v0.6.8`](https://github.com/Cyfrin/aderyn/releases/latest),
+   publicada el 2026-01-22 y **la última disponible**, es precisamente la que
+   falla: no hay versión a la que subir, así que con runner Linux este gate
+   **empieza en rojo** hasta que el upstream lo arregle. Hoy se salta con aviso en
+   lugar de aprobarse en silencio.
+2. **Subgraph `graph test`** — matchstick no publica binario `Windows_NT`
+   (release [v0.6.0](https://github.com/LimeChain/matchstick/releases/tag/0.6.0):
+   assets `binary-linux-22` y `binary-macos-11/12`, ± `-m1`, ninguno para
+   Windows). En Linux se ejecuta **por primera vez**; su resultado real se
+   desconoce hasta que exista el runner y no se asume aquí.
 
-Ambos están escritos para correr y bloquear en Linux. Un runner Linux los
-convierte en gates reales.
+Ambos están escritos para correr y bloquear en Linux: con runner Linux dejan de
+reportar verde sin ejecutar. Solo el primero se sabe que empezaría rojo.
 
 > **La trampa al añadirlo:** un job etiquetado `[self-hosted, Linux]` mientras
 > no hay un runner Linux registrado **no falla rápido**: se queda en cola y
