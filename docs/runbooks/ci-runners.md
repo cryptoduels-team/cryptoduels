@@ -28,12 +28,16 @@ Los logs de `Runner.Listener` están en `<dir>/_diag/Runner.<fecha>.log`.
 
 ## Política de concurrency
 
-**Regla general:** en un pull request, una run superseded se cancela siempre. Se logra por dos mecanismos:
+**Regla:** cancelar una run superada es lo normal. Lo que varía es a quién se protege, y las
+excepciones son tres, todas nombradas en la tabla: `deploy-worker` nunca cancela (despliega),
+`bdd-mutation` nunca cancela (programado y largo), y `main` solo queda protegido en los tres
+workflows cuya condición lo excluye. Los 11 gates de la primera fila **sí** cancelan en `main`,
+con el coste aceptado que se explica más abajo.
 
 | Grupo | Workflows | `cancel-in-progress` | Group key | ¿Cancela? |
 |---|---|---|---|---|
 | 11 gates de análisis | `aderyn`, `bdd`, `contracts-tests`, `e2e`, `env-sync`, `secret-scan`, `security-audit`, `slither`, `subgraph`, `type-check`, `workflows-lint` | `true` | `-${{ github.ref }}` | **Sí, siempre** (PR y push). |
-| 3 workflows con condición | `hooks`, `property-tests`, `skills` | `${{ github.event_name == 'pull_request' }}` | `*-guard/-tests/-layer-${{ github.ref }}` | **Sí en PR, no** en push/schedule/dispatch. |
+| 3 workflows con condición | `hooks`, `property-tests`, `skills` | `${{ github.ref != 'refs/heads/main' }}` | `*-guard/-tests/-layer-${{ github.ref }}` | **Sí en PR y push de rama, no** en `main` ni schedule/dispatch. |
 | Deploy | `deploy-worker` | `false` | `deploy-worker` | **No** (nunca). |
 | Mutation | `bdd-mutation` | `false` | `bdd-mutation-${{ github.ref }}` | **No** (nunca). |
 
@@ -46,9 +50,9 @@ Los logs de `Runner.Listener` están en `<dir>/_diag/Runner.<fecha>.log`.
 
 Los 11 gates de la fila 1 usan un grupo con ref-scoped (`-${{ github.ref }}`) y `cancel-in-progress: true`. En `main`, una run de un commit superseded se cancela para liberar el runner auto-alojado (único) y dar prioridad al commit más reciente. El costo es aceptado y nombrado: `main` no retiene registro de la run del commit supersedingo.
 
-Los 3 workflows condicionales de la fila 2 **no cancelan** en `main` (`event_name != 'pull_request'`); `deploy-worker` y `bdd-mutation` nunca cancelan en ninguna rama.
+Los 3 workflows condicionales de la fila 2 **no cancelan** en `main` (`github.ref == refs/heads/main`); `deploy-worker` y `bdd-mutation` nunca cancelan en ninguna rama.
 
-Autoridad: [Control concurrency of workflows and jobs](https://docs.github.com/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs) (Source B) — las key de concurrency pueden usar `github.event_name` para diferenciar PR de push, y [best practices for self-hosted runners](https://docs.github.com/en/actions/reference/runners/self-hosted-runners) (Source C) — no cancel runs sobre la rama por defecto cuando cada commit debe completarse.
+Autoridad: [Control concurrency of workflows and jobs](https://docs.github.com/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs) (Source B) — la clave de concurrency puede leerse de una propiedad del evento o del ref (`github.ref`) para distinguir pull request, rama y `main`, y [best practices for self-hosted runners](https://docs.github.com/en/actions/reference/runners/self-hosted-runners) (Source C) — no cancelar runs sobre la rama por defecto cuando cada commit debe completarse.
 
 ## Aislamiento: lo que comparten los runners
 
@@ -74,6 +78,16 @@ Ambos comparten el **mismo conjunto de labels**: `self-hosted, Windows, X64, win
 4. **Docker** — si se usa, las imágenes y contenedores comparten el daemon del host.
 
 **Medición previa (sesión anterior):** con dos runners online compartiendo una distro de WSL Ubuntu, tres checks que funcionaban reportaron failures; reducir a un runner los puso verdes sin tocar su código.
+
+**Cancelar una run a mitad no es gratis en un runner persistente.** Matar un job en vuelo puede
+dejar sucio el mismo estado que esta sección lista — bindings de puerto, contenedores, estado de
+la distro WSL — para el siguiente job que caiga en la misma máquina. Ya era cierto para los gates
+que cancelan hoy, y lo sigue siendo para los tres que se les suman. Es una consecuencia conocida,
+no un defecto nuevo, y es una razón más para que el camino durable sea un runner efímero, no un
+segundo runner Windows persistente; la alternativa, si algún día estorba, es hacer seguro el
+estado compartido.
+
+**Cancelación intermedia no es gratuita.** Cancelar un job a mitad de ejecución sobre un runner persistente — el mismo estado que esta sección lista — puede dejar bindings de puertos, contenedores o estado de WSL sucios para el siguiente job en el mismo runner. Esto ya es cierto para los gates que cancelan hoy (los 11 de la fila 1); con la corrección de `cancel-in-progress` pasa a ser cierto también para los tres workflows condicionales. Es una consecuencia conocida, no un defecto nuevo. La alternativa es hacer el estado compartido concurrency-safe. El camino durable sigue siendo la vía del runner Linux efímero, no un segundo runner Windows persistente.
 
 ## Modelo de ejecución por sesión (sin sondeo)
 
@@ -171,7 +185,7 @@ Segunda razón: "If you want to run workflows that use Docker container actions 
 
 ### Practica pre-push
 
-Verificar localmente con el espejo del repositorio (`node scripts/ci-local.mjs`) antes de hacer push. Push una vez por unidad de trabajo: con un solo runner, un push nuevo sobre el mismo ref cancela las runs ya en vuelo y reinicia la cola.
+Verificar localmente con el espejo del repositorio (`node scripts/ci-local.mjs`) antes de hacer push. Push una vez por unidad de trabajo: con un solo runner, un push nuevo sobre el mismo ref cancela las runs ya en vuelo **para los workflows cuyo `cancel-in-progress` sea `true` o cuya condición sea `github.ref != 'refs/heads/main'`**, y reinicia la cola. Los runs sobre `main` nunca se cancelan.
 
 **Qué cubre el espejo hoy:** type-check, lint, tests web, tests worker, coverage, contracts, forge, subgraph.
 
