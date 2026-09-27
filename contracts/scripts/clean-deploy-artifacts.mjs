@@ -53,7 +53,13 @@ for (const subdir of TARGET_DIRS) {
   }
 
   for await (const filePath of walk(target)) {
-    const ext = filePath.substring(filePath.lastIndexOf('.'))
+    // A `.d.ts` file's last extension is `.ts`, which is deliberately not
+    // deletable, so matching on the last dot alone silently skipped every type
+    // declaration -- the very files the rocketh executor tried to load as
+    // scripts. Match the whole suffix instead.
+    const ext = filePath.endsWith('.d.ts')
+      ? '.d.ts'
+      : filePath.substring(filePath.lastIndexOf('.'))
     if (DELETABLE_EXTENSIONS.has(ext)) {
       await rm(filePath)
       removed.push(filePath)
