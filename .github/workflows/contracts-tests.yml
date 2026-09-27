@@ -78,6 +78,30 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Negative control for the exit-code channel. Every gate in this job that
+      # invokes pnpm depends on this property, and the property belongs to the
+      # runner, not to the workflow: pnpm 12's Windows shim (pnpm.cmd ->
+      # .pnpm-shim-v1.exe) exits 0 when pnpm fails, which turned a red suite
+      # green on run 36314524152. This step fails the job when that happens, so
+      # the failure mode is loud instead of leaving the gates decorative. It runs
+      # after the install so a missing node_modules cannot make it pass for the
+      # wrong reason, and it asserts the exact code 7 so 0 or 1 cannot slip
+      # through. See docs/runbooks/ci-exit-code-channel.md.
+      - name: Gate integrity — a failing command must fail the step
+        run: |
+          code=0
+          node -e "process.exit(7)" || code=$?
+          if [ "$code" -ne 7 ]; then
+            echo "::error::node exit code mangled by the shell: expected 7, got $code"
+            exit 1
+          fi
+          code=0
+          pnpm exec node -e "process.exit(7)" || code=$?
+          if [ "$code" -ne 7 ]; then
+            echo "::error::exit code mangled between pnpm and the shell: expected 7, got $code"
+            exit 1
+          fi
+
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
         with:

@@ -125,6 +125,8 @@ jobs:
 
       - name: Upload Aderyn results
         # Informational artifact — the JSON report is not a SARIF file.
+        # Deliberately non-blocking: the gate is the "Run Aderyn" step; losing the
+        # upload loses telemetry, not coverage of the analysis.
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: aderyn-results
