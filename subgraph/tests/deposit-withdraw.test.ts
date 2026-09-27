@@ -4,9 +4,10 @@ import {
   beforeEach,
   afterEach,
   assert,
-  newMockEvent,
+  newTypedMockEventWithParams,
 } from "matchstick-as/assembly/index"
-import { BigInt, Bytes, Address, ethereum } from "@graphprotocol/graph-ts"
+import { BigInt, Bytes, Address } from "@graphprotocol/graph-ts"
+import { ethereum } from "@graphprotocol/graph-ts"
 import { Deposited, Withdrawn } from "../generated/CryptoDuelsVault/CryptoDuelsVault"
 import { handleDeposited, handleWithdrawn } from "../src/mapping"
 import { clearStore } from "matchstick-as/assembly/index"
@@ -14,41 +15,17 @@ import { clearStore } from "matchstick-as/assembly/index"
 // --- Helpers ---
 
 function createDepositedEvent(player: Address, amount: BigInt): Deposited {
-  let event = newMockEvent()
-
-  // Deposited(address indexed player, uint256 amount)
-  // Indexed: player | Non-indexed: amount
-  const dataValues: Array<ethereum.Value> = [
-    ethereum.Value.fromUnsignedBigInt(amount),
-  ]
-  event.rawLog.data = ethereum.encode(dataValues) as Bytes
-
-  // Topics: [eventSigHash, player]
-  const topics: Array<Bytes> = new Array<Bytes>()
-  topics.push(Bytes.fromI32(0)) // placeholder for event sig hash
-  topics.push(player.toBytes()) // indexed address
-  event.rawLog.topics = topics
-
-  return changetype<Deposited>(event)
+  let params: Array<ethereum.EventParam> = new Array<ethereum.EventParam>(2)
+  params[0] = new ethereum.EventParam("player", ethereum.Value.fromAddress(player))
+  params[1] = new ethereum.EventParam("amount", ethereum.Value.fromUnsignedBigInt(amount))
+  return newTypedMockEventWithParams<Deposited>(params)
 }
 
 function createWithdrawnEvent(player: Address, amount: BigInt): Withdrawn {
-  let event = newMockEvent()
-
-  // Withdrawn(address indexed player, uint256 amount)
-  // Indexed: player | Non-indexed: amount
-  const dataValues: Array<ethereum.Value> = [
-    ethereum.Value.fromUnsignedBigInt(amount),
-  ]
-  event.rawLog.data = ethereum.encode(dataValues) as Bytes
-
-  // Topics: [eventSigHash, player]
-  const topics: Array<Bytes> = new Array<Bytes>()
-  topics.push(Bytes.fromI32(0)) // placeholder
-  topics.push(player.toBytes())
-  event.rawLog.topics = topics
-
-  return changetype<Withdrawn>(event)
+  let params: Array<ethereum.EventParam> = new Array<ethereum.EventParam>(2)
+  params[0] = new ethereum.EventParam("player", ethereum.Value.fromAddress(player))
+  params[1] = new ethereum.EventParam("amount", ethereum.Value.fromUnsignedBigInt(amount))
+  return newTypedMockEventWithParams<Withdrawn>(params)
 }
 
 // --- Tests ---

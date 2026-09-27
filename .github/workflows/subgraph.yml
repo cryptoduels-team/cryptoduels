@@ -99,7 +99,7 @@ jobs:
       # workspace, so it is gated with it.
       - name: Install real matchstick-as folder (matchstick cannot follow pnpm symlinks)
         if: runner.os == 'Linux'
-        run: npm install --no-save --no-package-lock --prefix subgraph matchstick-as@0.5.0
+        run: npm install --no-save --no-package-lock --prefix subgraph matchstick-as@0.6.0
 
       - name: Run graph test
         if: runner.os == 'Linux'
@@ -144,7 +144,7 @@ jobs:
 
       # matchstick cannot follow pnpm symlinks, so the test needs a real folder.
       - name: Install real matchstick-as folder
-        run: npm install --no-save --no-package-lock --prefix subgraph matchstick-as@0.5.0
+        run: npm install --no-save --no-package-lock --prefix subgraph matchstick-as@0.6.0
 
       - name: Run graph test
         run: pnpm exec graph test
