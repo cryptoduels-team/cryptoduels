@@ -25,9 +25,12 @@ on:
       - '.github/workflows/hooks.yml'
   workflow_dispatch:
 
+# Superseded runs on a pull request are cancelled so they stop holding the one
+# self-hosted runner; a run on main is never cancelled, because that run is the
+# record for that commit. Same rule as the other PR-triggered gates.
 concurrency:
   group: hooks-guard-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

@@ -26,6 +26,55 @@ Cada directorio contiene:
 
 Los logs de `Runner.Listener` están en `<dir>/_diag/Runner.<fecha>.log`.
 
+## Política de concurrency
+
+**Regla general:** en un pull request, una run superseded se cancela siempre. Se logra por dos mecanismos:
+
+| Grupo | Workflows | `cancel-in-progress` | Group key | ¿Cancela? |
+|---|---|---|---|---|
+| 11 gates de análisis | `aderyn`, `bdd`, `contracts-tests`, `e2e`, `env-sync`, `secret-scan`, `security-audit`, `slither`, `subgraph`, `type-check`, `workflows-lint` | `true` | `-${{ github.ref }}` | **Sí, siempre** (PR y push). |
+| 3 workflows con condición | `hooks`, `property-tests`, `skills` | `${{ github.event_name == 'pull_request' }}` | `*-guard/-tests/-layer-${{ github.ref }}` | **Sí en PR, no** en push/schedule/dispatch. |
+| Deploy | `deploy-worker` | `false` | `deploy-worker` | **No** (nunca). |
+| Mutation | `bdd-mutation` | `false` | `bdd-mutation-${{ github.ref }}` | **No** (nunca). |
+
+**Justificación de las excepciones:**
+
+- `deploy-worker` — cancelar un deploy en curso abortaría el despliegue. Debe completar.
+- `bdd-mutation` — trigger por `schedule` + `workflow_dispatch`, ejecuciones largas; no hay riesgo de suplantación por push de PR.
+
+**Comportamiento en `main` (push a rama por defecto):**
+
+Los 11 gates de la fila 1 usan un grupo con ref-scoped (`-${{ github.ref }}`) y `cancel-in-progress: true`. En `main`, una run de un commit superseded se cancela para liberar el runner auto-alojado (único) y dar prioridad al commit más reciente. El costo es aceptado y nombrado: `main` no retiene registro de la run del commit supersedingo.
+
+Los 3 workflows condicionales de la fila 2 **no cancelan** en `main` (`event_name != 'pull_request'`); `deploy-worker` y `bdd-mutation` nunca cancelan en ninguna rama.
+
+Autoridad: [Control concurrency of workflows and jobs](https://docs.github.com/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs) (Source B) — las key de concurrency pueden usar `github.event_name` para diferenciar PR de push, y [best practices for self-hosted runners](https://docs.github.com/en/actions/reference/runners/self-hosted-runners) (Source C) — no cancel runs sobre la rama por defecto cuando cada commit debe completarse.
+
+## Aislamiento: lo que comparten los runners
+
+**Medición del 2026-09-27** — se tienen dos runners auto-alojados registrados en la misma máquina:
+
+| Host | Directorio | Estado |
+|---|---|---|
+| `CHRISTIAN-W11` | `C:\actions-runner` | **corriendo** (`Runner.Listener` activo) |
+| `CHRISTIAN-W11-2` | `Y:\actions-runner-2` | **detenido** (instalado y parado a propósito) |
+
+Ambos comparten el **mismo conjunto de labels**: `self-hosted, Windows, X64, windows-local`.
+
+**Consecuencia operativa:** GitHub Routing Precedence (Source A) busca *un runner online e idle* que coincida con los labels del job. No distingue entre los dos. Si ambos están online, cualquier job puede caer en cualquiera. Con un solo runner, las runs no compiten.
+
+> "GitHub recommends implementing autoscaling with ephemeral self-hosted runners; autoscaling with persistent self-hosted runners is not recommended. In certain cases, GitHub cannot guarantee that jobs are not assigned to persistent runners while they are shut down. With ephemeral runners, this can be guaranteed because GitHub only assigns one job to a runner."
+> — [Self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners) (Source A)
+
+**Antes de arrancar el segundo runner, auditar el estado compartido y mutable:**
+
+1. **WSL Ubuntu distro** — usada por `slither`, `aderyn` y `bdd-mutation`. Con dos runners compitiendo, un job de WSL puede chocar con otro.
+2. **pnpm store** — bajo el perfil de usuario de Windows; caché compartido.
+3. **Puertos fijos** — servidor dev de Playwright, hardhat node; un port conflict entre runs simultáneas.
+4. **Docker** — si se usa, las imágenes y contenedores comparten el daemon del host.
+
+**Medición previa (sesión anterior):** con dos runners online compartiendo una distro de WSL Ubuntu, tres checks que funcionaban reportaron failures; reducir a un runner los puso verdes sin tocar su código.
+
 ## Modelo de ejecución por sesión (sin sondeo)
 
 ### Punto de entrada
@@ -99,6 +148,35 @@ una decisión consciente.
 La raíz real del problema es que la cuenta no tiene runners de GitHub alojados.
 Con hosted runners o con una máquina siempre encendida, este problema desaparece.
 
+### Precedencia de enrutamiento
+
+Según Source A ([Self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)):
+
+- Si GitHub encuentra un runner online e idle que coincide con los labels del job, se le asigna.
+- Si el runner no toma el job en **60 segundos**, el job se re-encola.
+- Si no hay runner que coincida, el job **permanece en cola** (no se falla rápido); tras **24 horas** falla.
+
+Ese es el mecanismo detrás de "los runs esperan en cola hasta que alguien inicie un runner", documentado en esta sección.
+
+### Por qué un runner Linux vale más que un segundo Windows
+
+No es solo capacidad. Dos gates reportan green **sin ejecutar** hoy — ambos fallarían si tuvieran runner:
+
+1. **Aderyn** — no tiene binario para Windows, y crash al ingestar los ASTs de este proyecto (incluso en Linux). Es un gate escrito para correr y bloquear sobre Linux.
+2. **Subgraph `graph test`** — matchstick no publica binario `Windows_NT`.
+
+Ambos están escritos para correr y bloquear en Linux. Un runner Linux los convierte en gates reales.
+
+Segunda razón: "If you want to run workflows that use Docker container actions or service containers, you must use a Linux machine and Docker must be installed." (Source A: [Self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)).
+
+### Practica pre-push
+
+Verificar localmente con el espejo del repositorio (`node scripts/ci-local.mjs`) antes de hacer push. Push una vez por unidad de trabajo: con un solo runner, un push nuevo sobre el mismo ref cancela las runs ya en vuelo y reinicia la cola.
+
+**Qué cubre el espejo hoy:** type-check, lint, tests web, tests worker, coverage, contracts, forge, subgraph.
+
+**Qué NO cubre:** storage-layout drift de contratos, tests del mutation-runner, BDD, `check:env-sync`, ni los gates de skills y hooks — estos dos últimos se registran como un job separado, no se arreglan aquí.
+
 ## Postura de seguridad
 
 | Aspecto | Detalle |
@@ -106,7 +184,7 @@ Con hosted runners o con una máquina siempre encendida, este problema desaparec
 | **Repo privado** | El runner solo puede ver `cryptoduels-team/cryptoduels`. |
 | **Sin secretos almacenados** | El script usa `gh` (ya autenticado en la máquina). No guarda tokens ni claves. |
 | **Ejecución de código** | El runner clona y ejecuta código del repo en esta máquina. Un workflow malicioso tendría acceso al filesystem local. |
-| **Fase 2 (JIT/ephemeral)** | Se puede migrar a runners efímeros de GitHub que se crean y destruyen por job (más seguro, pero requiere hosted runners). |
+| **Fase 2 (JIT/ephemeral)** | Se puede migrar a runners efímeros: los efímeros se registran con `--ephemeral` en `config.sh`, y los JIT se crean vía REST API. **No requieren hosted runners.** GitHub *recomienda* efímeros sobre persistentes: "GitHub cannot guarantee that jobs are not assigned to persistent runners while they are shut down. With ephemeral runners, this can be guaranteed because GitHub only assigns one job to a runner." (Source A: [Self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)).
 
 ## Costos medidos
 

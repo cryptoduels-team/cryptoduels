@@ -27,9 +27,12 @@ on:
       - 'AGENTS.md'
   workflow_dispatch:
 
+# Superseded runs on a pull request are cancelled so they stop holding the one
+# self-hosted runner; a run on main is never cancelled, because that run is the
+# record for that commit. Same rule as the other PR-triggered gates.
 concurrency:
   group: skills-layer-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
