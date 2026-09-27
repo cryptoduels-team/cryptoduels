@@ -150,6 +150,51 @@ convierte en gates reales.
 > Linux)`), y que se salta automáticamente cuando `LINUX_RUNNER` no está
 > definido.
 
+## Cómo aprovisionar: el runner Linux (sin recrear la colisión WSL)
+
+### La regla, con su cita
+
+**Un job activo por runner, salvo que la concurrencia se haya diseñado y validado.** Raff Technologies, en "GitHub-Hosted vs Self-Hosted Runners" (2026-04-18), lo explicita de forma inequívoca: "For predictable isolation, a simple model is one active job per VM-sized runner unless you have intentionally designed and validated multi-job concurrency." GitHub, por su parte, recomienda runners efímeros en lugar de persistentes y señala que "GitHub only assigns one job to a runner" precisamente para limitar "the exposure of any sensitive resources from previous jobs" y "the risk of a compromised runner receiving new jobs" (Source A: [Self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)).
+
+**En este repositorio la regla no es hipotética:** se midió que compartir una sola distro de WSL `Ubuntu` entre dos runners simultáneos provocó failures en tres checks que antes pasaban. Esa es la razón por la que el runner Linux debe aislarse en su propia distro, no añadirse al mismo pool que los runners Windows a ciegas.
+
+### La receta concreta para esta máquina
+
+**1. Una distro WSL2 dedicada para el runner.** No instalar el runner dentro de la distro `Ubuntu` que ya usan `slither`, `aderyn` y `bdd-mutation`; hacerlo recrearía exactamente la colisión que esta sesión midió. En su lugar, importar una distro separada — por ejemplo `UbuntuRunner` — y registrar el runner dentro de ella:
+
+La distro de este proyecto se creó con la forma que documenta `docs/runbooks/wsl-setup.md`:
+`wsl --import Ubuntu Y:\wsl\Ubuntu <ruta-a-ubuntu-rootfs.tar.gz>`. Para el runner, la misma
+forma con un **nombre distinto**, porque WSL no admite dos distros con el mismo nombre:
+
+```
+# Forma de la operación (el operador la ejecuta):
+wsl --import UbuntuRunner Y:\wsl\UbuntuRunner <ruta-a-ubuntu-rootfs.tar.gz>
+# Después, dentro de esa distro, la instalación estándar del runner de GitHub (config.sh).
+```
+
+Esto aísla el estado de WSL del runner del estado que usan los jobs Windows. No es un detalle estético: es la corrección de un collision medido.
+
+**2. Registro con los labels correctos.** Al registrar el runner (tras ejecutar `./config.sh` dentro de la distro), incluir los labels por defecto de GitHub Actions `self-hosted, Linux, X64` **más** una etiqueta local `linux-local`. La etiqueta `Linux` es la que separa: ahora que cada job Linux declara explícitamente `Linux` (y cada job Windows declara `Windows`), GitHub solo enruta jobs Linux a este runner. Sin esa etiqueta, un job mal etiquetado cruzaría a la máquina.
+
+**3. La variable `LINUX_RUNNER`.** Crear en el repositorio una variable de entorno (`Settings → Variables → Actions → New repository variable`) llamada `LINUX_RUNNER` con valor `true`. Sin esa variable, los jobs Linux quedan skippeados (`if: vars.LINUX_RUNNER == 'true'`), lo cual es honesto y no bloquea merges. Con `true`, los jobs se activan.
+
+Hasta que el operador ejecute estos tres pasos, el runner Linux no existe como entidad operativa. Este documento no afirma que esté hecho.
+
+**4. Docker dentro de la distro.** "If you want to run workflows that use Docker container actions or service containers, you must use a Linux machine and Docker must be installed" (Source A: [Self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)). Si los gates Linux o cualquier job futuro necesita service containers, Docker se instala dentro de `UbuntuRunner`, no en el host de Windows.
+
+### Obligación de mantenimiento
+
+Si se deja la actualización automática del runner activada, no se hace nada más. Si se desactiva para controlar la imagen del runner, el runner **debe actualizarse dentro de 30 días de cada nueva versión**; de lo contrario, GitHub puede dejar de asignarle jobs. Las actualizaciones de seguridad críticas pueden requerir acciones más rápidas. No es un detalle operativo menor.
+
+### Cómo dimensionarlo, honestamente
+
+No hay un benchmark de CPU que diga qué tamaño elegir. Los números que importan son dos: **tiempo de espera en cola** y **duración del job**. Aderyn y el matchstick de subgraph no son lo mismo que la carga de Pong o Playwright — el primero es un binario de análisis estático (memoria alta, CPU intermitente) y el segundo es una suite de tests (`not the same profile as Pong or Playwright load`). Medir el tiempo en cola y la duración real de estos jobs antes de elegir la imagen (micro, small, large) es lo que da la señal, no un benchmark genérico.
+
+La trampa operativa de esta receta está en la precedencia de enrutamiento, que ya se documenta
+más arriba en este mismo archivo: un job cuyos labels no casan con ningún runner **no falla
+rápido**, se queda en cola y muere a las 24 horas. Por eso las puertas Linux se activan con una
+variable y no con un `runs-on` nuevo sin runner detrás.
+
 ## Modelo de ejecución por sesión (sin sondeo)
 
 ### Punto de entrada
