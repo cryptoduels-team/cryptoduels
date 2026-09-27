@@ -145,9 +145,16 @@ jobs:
         # `type-check` script directly works on a developer machine (the
         # output already exists) and fails on a clean checkout with TS6305.
         # turbo's `type-check` task declares `dependsOn: ["^build"]`, so the
-        # dependency is built first. The contracts workspace type-check is
-        # handled separately in contracts-tests.yml after compilation.
-        run: pnpm exec turbo run type-check
+        # dependency is built first.
+        #
+        # contracts is excluded because its type-check imports
+        # contracts/generated/artifacts/**, which is gitignored and only exists
+        # after `hardhat compile`; this job never compiles, so including it fails
+        # on a clean checkout with TS2307. Measured 2026-09-27: including it
+        # produced ~20 such errors, hidden until the step's exit code reached the
+        # runner. contracts-tests.yml owns that type-check and runs it after
+        # compiling, which is what its own comment already says.
+        run: pnpm exec turbo run type-check --filter=!./contracts
 
       # ---- Lint (biome, whole repository) -----------------------------------
       - name: Lint (biome, whole repository)
