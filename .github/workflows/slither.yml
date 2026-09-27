@@ -120,11 +120,11 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run Slither (Linux userland via WSL)
-        # `shell: powershell` because the body below is Windows PowerShell: it
-        # rewrites the script path to /mnt/<drive>/... (see the note inside)
-        # before WSL ever sees it, and `$IsWindows` does not exist in 5.1.
-        # `shell: pwsh` is unavailable — PowerShell Core is not installed on
-        # this runner, so `powershell` 5.1 is the only usable interpreter.
+        # This body is Windows PowerShell: on this runner it rewrites the script
+        # path to /mnt/<drive>/... (see the note inside) before WSL ever sees it,
+        # and `$IsWindows` does not exist in 5.1. `shell: pwsh` is unavailable
+        # here: PowerShell Core is not installed. The workflow default above stays
+        # bash for every other step.
         shell: powershell
         run: |
           # $IsWindows is not available in Windows PowerShell 5.1 (Core-only);

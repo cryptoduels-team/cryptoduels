@@ -61,12 +61,10 @@ jobs:
       # ───────────────────────────────────────────────────────────────
       # Step 0: Non-Linux warning — this job cannot run here
       # ───────────────────────────────────────────────────────────────
-      # `shell: powershell` because this body is Windows PowerShell (Write-Host,
-      # $env:GITHUB_STEP_SUMMARY). `shell: pwsh` is unavailable: PowerShell Core
-      # is not installed on this runner, so `powershell` 5.1 is the only usable
-      # interpreter. Deliberate shell choice by language: repo-wide
-      # `shell: bash` is the exit-code fix and runs fine here
-      # (docs/runbooks/ci-exit-code-channel.md).
+      # This body is Windows PowerShell (Write-Host, $env:GITHUB_STEP_SUMMARY), so
+      # `shell: powershell` runs it. `shell: pwsh` is unavailable on this runner:
+      # PowerShell Core is not installed. The workflow default above stays bash for
+      # every other step; this is a language choice, not a shell restriction.
       - name: Detect platform
         if: runner.os != 'Linux'
         shell: powershell
