@@ -89,6 +89,10 @@ jobs:
       # The contracts type-check imports from 'contracts/generated/artifacts/**'
       # which is gitignored and produced by hardhat compile. It lives here (after
       # the test/compile step) so the artifacts already exist.
+      # Go through turbo, not the workspace script directly: contracts type-checks
+      # against packages/shared's declaration output in packages/shared/dist, and
+      # turbo's type-check task builds that dependency first (dependsOn: ^build).
+      # Invoking the script directly works on a developer machine, where dist
+      # already exists, and fails on a clean checkout with unresolved imports.
       - name: Type-check contracts (needs compiled artifacts)
-        run: pnpm --filter contracts exec tsc --noEmit
-        working-directory: contracts
+        run: pnpm exec turbo run type-check --filter=./contracts
