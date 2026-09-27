@@ -17,7 +17,7 @@ import {
   type PongState,
   SERVE_PAUSE_MS,
   SUDDEN_DEATH_MAX_MS,
-} from '@cryptoduels/shared/src/games/pong/physics';
+} from '@cryptoduels/shared/games/pong/physics';
 import { render } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

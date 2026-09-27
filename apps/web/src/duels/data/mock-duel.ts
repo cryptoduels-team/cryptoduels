@@ -1,4 +1,4 @@
-import { GameType } from '@cryptoduels/shared/src/types/duel';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import { MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import type { DuelResult } from '@/duels/types';
 import type { GameResult } from '@/games/types';

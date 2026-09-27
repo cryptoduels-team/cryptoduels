@@ -13,7 +13,7 @@
 // silently disable mock mode (review finding R3-001). The central `webEnv`
 // object runs full parseEnv (process.exit) at import time, which client-side
 // modules cannot use (see apps/web/src/config/env.ts for the full rationale).
-import { webEnvSchema } from '@cryptoduels/shared/src/env/env-schema';
+import { webEnvSchema } from '@cryptoduels/shared/env/env-schema';
 
 // z.stringbool() does NOT trim — Vercel injects trailing newlines via `vercel env add`,
 // so 'true\n' would silently parse as false. Trim before validation (C2 fix).

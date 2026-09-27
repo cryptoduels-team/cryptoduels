@@ -17,7 +17,7 @@
  *   `match:found` from minutes ago firing after reconnect (TTL drops).
  */
 
-import type { ClientMessage } from '@cryptoduels/shared/src/types/message';
+import type { ClientMessage } from '@cryptoduels/shared/types/message';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {

@@ -1,4 +1,4 @@
-import { clampPaddleY, MAX_PADDLE_SPEED } from '@cryptoduels/shared/src/games/pong/physics';
+import { clampPaddleY, MAX_PADDLE_SPEED } from '@cryptoduels/shared/games/pong/physics';
 import { cryptoRandomSignedFloat } from '@/shared/lib/random';
 
 /**

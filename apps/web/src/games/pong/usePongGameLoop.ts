@@ -11,7 +11,7 @@ import {
   SERVE_PAUSE_MS,
   SUDDEN_DEATH_MAX_MS,
   updateBall,
-} from '@cryptoduels/shared/src/games/pong/physics';
+} from '@cryptoduels/shared/games/pong/physics';
 import { type MutableRefObject, type RefObject, useEffect } from 'react';
 import { type CanvasTokens, getCanvasTokens } from '@/games/shared/canvas-tokens';
 import { cryptoRandomFloat } from '@/shared/lib/random';

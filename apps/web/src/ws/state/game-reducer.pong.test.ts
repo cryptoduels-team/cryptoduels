@@ -9,7 +9,7 @@
  *   - RESET_MATCH / duel:force_cancelled / CLEAR_PENDING_PONG_GAME_START clear
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { gameReducer } from '@/ws/state/game-reducer';
 import { type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';

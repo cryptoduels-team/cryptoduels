@@ -12,7 +12,7 @@
  * back-navigation arriving at the same URL after the duel resolved.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 
 const RANDOM_KEY_HEX_LENGTH = 16; // 8 bytes -> 16 hex chars
 

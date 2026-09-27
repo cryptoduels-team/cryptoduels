@@ -1,4 +1,4 @@
-import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
+import type { TierConfig } from '@cryptoduels/shared/constants/tiers';
 import type { DuelPhase, DuelResult } from '@/duels/types';
 import type { GamePlugin, GameResult } from '@/games/types';
 import type { DuelResolvedPayload, MatchPhase } from '@/ws/WebSocketProvider';

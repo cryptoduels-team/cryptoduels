@@ -1,4 +1,4 @@
-import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
+import type { TierConfig } from '@cryptoduels/shared/constants/tiers';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calculateDuelPrize } from '@/duels/lib/prize-calculator';

@@ -14,7 +14,7 @@
  * double-fire absorption with structured log.
  */
 
-import type { MoveLogEntry } from '@cryptoduels/shared/src/types/anticheat';
+import type { MoveLogEntry } from '@cryptoduels/shared/types/anticheat';
 import { act, renderHook } from '@testing-library/react';
 import { Chess } from 'chess.js';
 import { useReducer, useRef } from 'react';

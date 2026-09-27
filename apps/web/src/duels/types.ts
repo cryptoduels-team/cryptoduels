@@ -1,5 +1,5 @@
 // Duel types — import directly from shared package:
-//   import type { Duel } from '@cryptoduels/shared/src/types/duel'
+//   import type { Duel } from '@cryptoduels/shared/types/duel'
 //
 // This file holds frontend-specific duel types (UI state, animation state)
 // that don't belong in the shared package.

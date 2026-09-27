@@ -13,8 +13,8 @@
  * the hook layer (not here) to avoid coupling telemetry to the pure module.
  */
 
-import { clampPaddleY } from '@cryptoduels/shared/src/games/pong/physics';
-import type { PongStateSnapshot } from '@cryptoduels/shared/src/games/pong/types';
+import { clampPaddleY } from '@cryptoduels/shared/games/pong/physics';
+import type { PongStateSnapshot } from '@cryptoduels/shared/games/pong/types';
 
 // -- Types -------------------------------------------------------------------
 

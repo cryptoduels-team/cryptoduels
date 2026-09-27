@@ -21,7 +21,7 @@
  *   should be discrete (action, length, type, code) and never a payload spread.
  */
 
-import { getEnvContext } from '@cryptoduels/shared/src/lib/env-context';
+import { getEnvContext } from '@cryptoduels/shared/lib/env-context';
 
 type WsLogFields = Record<string, unknown>;
 

@@ -1,5 +1,5 @@
-import { GameType } from '@cryptoduels/shared/src/types/duel';
-import { createDefaultRegistry } from '@cryptoduels/shared/src/types/game-plugin';
+import { GameType } from '@cryptoduels/shared/types/duel';
+import { createDefaultRegistry } from '@cryptoduels/shared/types/game-plugin';
 import type { GameResult } from '../types';
 
 const registry = createDefaultRegistry();

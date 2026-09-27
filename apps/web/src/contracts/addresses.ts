@@ -20,7 +20,7 @@
  *   via NEXT_PUBLIC_* env vars in .env.local (dev) and Vercel (prod).
  */
 
-import { ADDRESSES } from '@cryptoduels/shared/src/constants/addresses';
+import { ADDRESSES } from '@cryptoduels/shared/constants/addresses';
 import {
   CHAIN_ID as PUBLIC_CHAIN_ID,
   USDC_ADDRESS as PUBLIC_USDC_ADDRESS,

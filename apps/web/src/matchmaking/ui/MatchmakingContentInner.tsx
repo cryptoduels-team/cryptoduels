@@ -1,7 +1,7 @@
 'use client';
 
-import { GAME_META } from '@cryptoduels/shared/src/constants/games';
-import { GameType, INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
+import { GAME_META } from '@cryptoduels/shared/constants/games';
+import { GameType, INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { AnimatePresence, m } from 'motion/react';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';

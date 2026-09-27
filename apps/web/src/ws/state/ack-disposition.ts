@@ -26,7 +26,7 @@
  *   INV-StaleAbsorbing property-test oracle.
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import type { GameState, MatchPhase } from '@/ws/state/game-state';
 
 /** Phases before the client is `matched` — a game_start here is "too early". */

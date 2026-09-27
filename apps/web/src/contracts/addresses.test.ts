@@ -126,7 +126,7 @@ describe('validateAddressConfig', () => {
 
 describe('SSOT shape (packages/shared)', () => {
   it('SSOT-1: ADDRESSES.mainnet.vault is undefined or a valid address (not empty string cast)', async () => {
-    const { ADDRESSES } = await import('@cryptoduels/shared/src/constants/addresses.js');
+    const { ADDRESSES } = await import('@cryptoduels/shared/constants/addresses');
     const v = ADDRESSES.mainnet.vault;
     // Either truly undefined (pending deploy) or a real address — never `''`.
     if (v !== undefined) {
@@ -136,7 +136,7 @@ describe('SSOT shape (packages/shared)', () => {
   });
 
   it('SSOT-2: ADDRESSES.mainnet.gameResolver is undefined or a valid address', async () => {
-    const { ADDRESSES } = await import('@cryptoduels/shared/src/constants/addresses.js');
+    const { ADDRESSES } = await import('@cryptoduels/shared/constants/addresses');
     const r = ADDRESSES.mainnet.gameResolver;
     if (r !== undefined) {
       expect(r).toMatch(/^0x[a-fA-F0-9]{40}$/);
@@ -145,7 +145,7 @@ describe('SSOT shape (packages/shared)', () => {
   });
 
   it('SSOT-3: saigon vault and gameResolver are real addresses (already deployed)', async () => {
-    const { ADDRESSES } = await import('@cryptoduels/shared/src/constants/addresses.js');
+    const { ADDRESSES } = await import('@cryptoduels/shared/constants/addresses');
     expect(ADDRESSES.saigon.vault).toMatch(/^0x[a-fA-F0-9]{40}$/);
     expect(ADDRESSES.saigon.gameResolver).toMatch(/^0x[a-fA-F0-9]{40}$/);
   });

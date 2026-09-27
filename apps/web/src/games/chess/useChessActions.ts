@@ -1,6 +1,6 @@
 'use client';
 
-import type { MoveLogEntry } from '@cryptoduels/shared/src/types/anticheat';
+import type { MoveLogEntry } from '@cryptoduels/shared/types/anticheat';
 import type { Chess } from 'chess.js';
 import type { Dispatch, MutableRefObject } from 'react';
 import { analyzeTimingAnomaly } from '@/games/chess/anticheat';

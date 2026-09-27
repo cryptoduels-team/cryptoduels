@@ -1,10 +1,10 @@
 'use client';
 
-import { GAME_META } from '@cryptoduels/shared/src/constants/games';
+import { GAME_META } from '@cryptoduels/shared/constants/games';
 // `type GameType` import is intentionally absent: assignedGameId is already
 // narrowed by validateGameId / GameState.matchedGameType, so no `as GameType`
 // cast appears below.
-import { SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel';
+import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
