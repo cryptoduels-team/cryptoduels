@@ -67,6 +67,12 @@ jobs:
     name: Security Audit
     runs-on: self-hosted
     timeout-minutes: 30
+    env:
+      # One source of truth for the pinned scanner: the download, the checksum and the
+      # extraction all read these, so a version bump cannot update one and miss another.
+      TRUFFLEHOG_VERSION: "3.97.6"
+      TRUFFLEHOG_ASSET: "trufflehog_3.97.6_windows_amd64.tar.gz"
+      TRUFFLEHOG_SHA256: "72e05f2b6759c275b0232d309ce58ec7cf0c8252c61823afe7509a20818bce30"
 
     steps:
       # Pin all third-party actions to a full commit SHA (renovate-friendly
@@ -148,7 +154,8 @@ jobs:
       # semgrep-cloud-platform/scan already covers Semgrep on this repo
       # and passes on this PR. Do not invent a replacement that cannot run.
       - name: Download TruffleHog binary
-        # SHA-256: 72e05f2b6759c275b0232d309ce58ec7cf0c8252c61823afe7509a20818bce30
+        # The version, the asset name and the hash live in this job's `env` block:
+        # one source of truth, so a bump cannot update one and miss another.
         # The archive root file is `trufflehog.exe`, renamed to `trufflehog-ci.exe`
         # in the extract step so the scanned binary is distinguishable from any the
         # machine already has.
@@ -161,14 +168,13 @@ jobs:
           # backslash inside a YAML block scalar is a trap, and it silently
           # broke this step once already -- two of them do not continue the line
           # at all, and bash -n stays quiet about it.
-          asset="trufflehog_3.97.6_windows_amd64.tar.gz"
-          url="https://github.com/trufflesecurity/trufflehog/releases/download/v3.97.6/${asset}"
-          curl -fsSL --retry 3 --retry-delay 5 --retry-connrefused "$url" -o "$asset"
+          url="https://github.com/trufflesecurity/trufflehog/releases/download/v${TRUFFLEHOG_VERSION}/${TRUFFLEHOG_ASSET}"
+          curl -fsSL --retry 3 --retry-delay 5 --retry-connrefused "$url" -o "$TRUFFLEHOG_ASSET"
 
       - name: Verify checksum
         shell: bash
         run: |
-          echo "72e05f2b6759c275b0232d309ce58ec7cf0c8252c61823afe7509a20818bce30  trufflehog_3.97.6_windows_amd64.tar.gz" | sha256sum -c -
+          echo "${TRUFFLEHOG_SHA256}  ${TRUFFLEHOG_ASSET}" | sha256sum -c -
 
       - name: Extract binary
         # Extract and rename to trufflehog-ci.exe. The name is fixed, not unique
@@ -178,10 +184,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          tar xzf trufflehog_3.97.6_windows_amd64.tar.gz
+          tar xzf "$TRUFFLEHOG_ASSET"
           if [ ! -f trufflehog.exe ]; then
             echo "::error::the archive did not contain trufflehog.exe; its members are:"
-            tar tzf trufflehog_3.97.6_windows_amd64.tar.gz | sed 's/^/  /'
+            tar tzf "$TRUFFLEHOG_ASSET" | sed 's/^/  /'
             exit 1
           fi
           mv trufflehog.exe trufflehog-ci.exe
