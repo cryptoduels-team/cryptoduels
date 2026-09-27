@@ -167,3 +167,27 @@ El rail Saigon no puede correr HEAD.** La implementación viva no expone
 deploy con la clave del operador; los datos están en `upgradeRequired` de
 `contracts/deployments/saigon/implementation-ledger.json`. Es una decisión del
 director, no un cambio de código.
+
+## Hallazgo 6 — el escaneo de secretos de pre-push no puede fallar
+
+Medido el 2026-09-27 al empujar: `trufflehog filesystem --no-update --only-verified`
+sale con código 0 aunque encuentre secretos verificados. El hook imprimió
+"TruffleHog: no verified secrets found." mientras el propio log de trufflehog
+reportaba `verified_secrets: 2`. El flag que lo hace honesto es `--fail` ("Exit
+with code 183 if results are found"), y no estaba. La guarda `if ! trufflehog`
+nunca podía dispararse.
+
+Los dos hallazgos son la clave pública de Sepolia que forge-std lleva en
+`StdChains.sol` (`b9794ad1…`), y llegan a este árbol solo por artefactos de build
+sin versionar que incrustan el código fuente compilado: `contracts/out-foundry/`
+(`.gitignore` 69) y `crytic-export/` (`.gitignore` 138). **No hay fuga**:
+`git grep` sobre HEAD no encuentra la cadena en nada versionado. Aun así el gate
+tenía que ser honesto, así que ahora lleva `--fail` y esos dos directorios entran
+en la lista de exclusiones; sin esa exclusión, un gate honesto bloquearía cada
+push por una clave pública de una dependencia.
+
+El escaneo de CI no tiene este problema: `secret-scan.yml` usa gitleaks con
+`--exit-code 1`.
+
+Control negativo, que es la prueba de que ahora puede fallar: con `--fail` y sin
+la exclusión de `out-foundry`, trufflehog sale **183** sobre este mismo árbol.
