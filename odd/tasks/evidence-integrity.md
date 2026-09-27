@@ -235,3 +235,26 @@ instant pool`: el modo instantáneo se expresa **omitiendo el campo**, y un `0`
 explícito era tratado por `join-queue.ts` como una cola concreta de cara o cruz.
 La prueba de propiedades, que derivaba su invariante del enum entero, ahora asert
 el conjunto declarado e incluye un caso negativo que fija la decisión.
+
+## Hallazgos informativos de la review de `83cd950e` (pendientes, no silenciados)
+
+La review nativa de `83cd950e` (`review-6225ebf325645a59`, tier high, 4 lentes) cerro en
+**approved** con 5 hallazgos que el proveedor declara *informativos*: ninguno abrio correccion,
+ninguno reabre la review, y no existe transicion de correccion para este candidato. Se dejan
+aqui con su ubicacion exacta para que no se pierdan:
+
+| id | lente | severidad | ubicacion | lectura preliminar |
+|---|---|---|---|---|
+| `R2-contradictory-shell-note` | readability | **WARNING** | `.github/workflows/aderyn.yml:64-70` | dice "the only usable interpreter": sobre-extiende, porque bash existe y es el default del archivo. Lo exacto es "el unico interprete que puede ejecutar este cuerpo". |
+| `R2-duplicated-shell-rationale` | readability | SUGGESTION | `.github/workflows/bdd-mutation.yml:86-93` | repite la justificacion que el bloque `defaults:` del propio archivo ya explica 50 lineas arriba. |
+| `R2-runner-specific-implicit` | readability | SUGGESTION | `.github/workflows/slither.yml:123-128` | la dependencia del runner concreto queda implicita. |
+| `R3-comment-doc-reference` | reliability | SUGGESTION | `.github/workflows/aderyn.yml:69-72` | el puntero al runbook apunta al archivo, no a la seccion. |
+| `R3-slither-comment-consistency` | reliability | SUGGESTION | `.github/workflows/slither.yml:123-127` | difiere en forma de los otros dos comentarios del mismo tipo. |
+
+**Por que no se toco el codigo ahora.** El cierre de la review solo expone ids y ubicaciones,
+no el texto del hallazgo. Editar tres comentarios a ciegas —y sobre el aviso— seria corregir sin
+saber que senalo la lente, y el proveedor declara literalmente que estos hallazgos "are separate
+later work, never as a reason to re-run review on this candidate". Siguiente unidad de trabajo,
+con su propia review: leer el texto completo del hallazgo, corregir los tres comentarios juntos
+(el "only usable interpreter" por "only interpreter that can run this body", y quitar del paso la
+justificacion que el bloque `defaults:` ya da), y nada mas.
