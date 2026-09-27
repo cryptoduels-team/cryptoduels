@@ -41,6 +41,11 @@
     "./lib/*": {
       "types": "./dist/lib/*.d.ts",
       "default": "./dist/lib/*.js"
+    },
+    "./src/env/*": "./src/env/*",
+    "./env/*": {
+      "types": "./dist/env/*.d.ts",
+      "default": "./dist/env/*.js"
     }
   },
   "scripts": {
