@@ -4,6 +4,7 @@ import * as fc from 'fast-check';
 import { network } from 'hardhat';
 import { GameType } from '../helpers/constants.js';
 import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
+import { toAssignment } from '../helpers/assignment.js';
 
 /**
  * Property-based tests for GameResolver.sol invariants.
@@ -106,7 +107,7 @@ describe('GameResolver -- properties', () => {
       const gameTypes = [GameType.CoinFlip, GameType.Dice, GameType.HigherLower];
       for (const gameType of gameTypes) {
         for (let s = 0n; s < 10000n; s++) {
-          const [p1, p2] = await resolver.read.getAssignment([gameType, s]);
+          const [p1, p2] = toAssignment(await resolver.read.getAssignment([gameType, s]));
           assert.notEqual(
             Number(p1),
             Number(p2),
@@ -128,7 +129,7 @@ describe('GameResolver -- properties', () => {
 
       await fc.assert(
         fc.asyncProperty(gameTypeArb, seedArb, async (gameType, seed) => {
-          const [p1Val, p2Val] = await resolver.read.getAssignment([gameType, seed]);
+          const [p1Val, p2Val] = toAssignment(await resolver.read.getAssignment([gameType, seed]));
           const winner = await resolver.read.resolve([gameType, seed]);
 
           if (gameType === GameType.CoinFlip) {
@@ -152,7 +153,7 @@ describe('GameResolver -- properties', () => {
     it('the face that comes up always equals the winner side', async () => {
       await fc.assert(
         fc.asyncProperty(seedArb, async (seed) => {
-          const [p1Side, p2Side] = await resolver.read.getAssignment([GameType.CoinFlip, seed]);
+          const [p1Side, p2Side] = toAssignment(await resolver.read.getAssignment([GameType.CoinFlip, seed]));
           const winner = await resolver.read.resolve([GameType.CoinFlip, seed]);
           const face = Number(seed % 2n);
 
@@ -175,9 +176,9 @@ describe('GameResolver -- properties', () => {
 
       await fc.assert(
         fc.asyncProperty(gameTypeArb, seedArb, async (gameType, seed) => {
-          const [p1a, p2a] = await resolver.read.getAssignment([gameType, seed]);
+          const [p1a, p2a] = toAssignment(await resolver.read.getAssignment([gameType, seed]));
           const w1 = await resolver.read.resolve([gameType, seed]);
-          const [p1b, p2b] = await resolver.read.getAssignment([gameType, seed]);
+          const [p1b, p2b] = toAssignment(await resolver.read.getAssignment([gameType, seed]));
           const w2 = await resolver.read.resolve([gameType, seed]);
           return p1a === p1b && p2a === p2b && w1 === w2;
         }),
@@ -192,7 +193,7 @@ describe('GameResolver -- properties', () => {
     it('gameType outside the instant set reverts with InvalidGameType', async () => {
       // Derive invalid set from the single source of truth: all valid instant game types.
       // Adding a new instant game to INSTANT_GAME_TYPES auto-excludes it from this property.
-      const validInstantSet = new Set(INSTANT_GAME_TYPES);
+      const validInstantSet: ReadonlySet<number> = new Set<number>(INSTANT_GAME_TYPES);
       const allInRange = fc.integer({ min: 3, max: 255 });
       const invalidGameTypeArb = allInRange.filter((gt) => !validInstantSet.has(gt));
 

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import { network } from 'hardhat';
 import { createDefaultRegistry } from '@cryptoduels/shared/types/game-plugin';
 import { GameType } from '@cryptoduels/shared/types/duel';
+import { toAssignment } from './helpers/assignment.js';
 
 const P1 = '0x1111111111111111111111111111111111111111' as `0x${string}`;
 const P2 = '0x2222222222222222222222222222222222222222' as `0x${string}`;
@@ -72,7 +73,7 @@ describe('GameResolver to GamePlugin parity', () => {
       const registry = createDefaultRegistry();
 
       for (const seed of BOUNDARY_SEEDS) {
-        const [chainP1, chainP2] = await resolver.read.getAssignment([GameType.COIN_FLIP, seed]);
+        const [chainP1, chainP2] = toAssignment(await resolver.read.getAssignment([GameType.COIN_FLIP, seed]));
         const [tsP1, tsP2] = registry.getAssignment(GameType.COIN_FLIP, seed);
 
         assert.equal(chainP1, Number(tsP1), `seed=${seed}: chain P1 value must match TS`);
@@ -87,7 +88,7 @@ describe('GameResolver to GamePlugin parity', () => {
 
       for (const seed of BOUNDARY_SEEDS) {
         const winner = await resolver.read.resolve([GameType.COIN_FLIP, seed]);
-        const [p1Value, p2Value] = await resolver.read.getAssignment([GameType.COIN_FLIP, seed]);
+        const [p1Value, p2Value] = toAssignment(await resolver.read.getAssignment([GameType.COIN_FLIP, seed]));
         const face = Number(seed % 2n);
 
         if (Number(p1Value) === face) {
@@ -120,7 +121,7 @@ describe('GameResolver to GamePlugin parity', () => {
       const registry = createDefaultRegistry();
 
       for (const seed of BOUNDARY_SEEDS) {
-        const [chainP1, chainP2] = await resolver.read.getAssignment([GameType.DICE, seed]);
+        const [chainP1, chainP2] = toAssignment(await resolver.read.getAssignment([GameType.DICE, seed]));
         const [tsP1, tsP2] = registry.getAssignment(GameType.DICE, seed);
 
         assert.equal(chainP1, Number(tsP1), `seed=${seed}: chain P1 value must match TS`);
@@ -151,7 +152,7 @@ describe('GameResolver to GamePlugin parity', () => {
       const registry = createDefaultRegistry();
 
       for (const seed of BOUNDARY_SEEDS) {
-        const [chainP1, chainP2] = await resolver.read.getAssignment([GameType.HIGHER_LOWER, seed]);
+        const [chainP1, chainP2] = toAssignment(await resolver.read.getAssignment([GameType.HIGHER_LOWER, seed]));
         const [tsP1, tsP2] = registry.getAssignment(GameType.HIGHER_LOWER, seed);
 
         assert.equal(chainP1, Number(tsP1), `seed=${seed}: chain P1 value must match TS`);
@@ -182,7 +183,7 @@ describe('GameResolver to GamePlugin parity', () => {
       const registry = createDefaultRegistry();
 
       for (const seed of BOUNDARY_SEEDS) {
-        const [chainP1, chainP2] = await resolver.read.getAssignment([GameType.ROCK_PAPER_SCISSORS, seed]);
+        const [chainP1, chainP2] = toAssignment(await resolver.read.getAssignment([GameType.ROCK_PAPER_SCISSORS, seed]));
         const [tsP1, tsP2] = registry.getAssignment(GameType.ROCK_PAPER_SCISSORS, seed);
 
         assert.equal(chainP1, Number(tsP1), `seed=${seed}: chain P1 value must match TS`);
@@ -222,7 +223,7 @@ describe('GameResolver to GamePlugin parity', () => {
           );
 
           // getAssignment parity
-          const [chainP1, chainP2] = await resolver.read.getAssignment([gameType, seed]);
+          const [chainP1, chainP2] = toAssignment(await resolver.read.getAssignment([gameType, seed]));
           const [tsP1, tsP2] = registry.getAssignment(gameType, seed);
 
           assert.equal(
