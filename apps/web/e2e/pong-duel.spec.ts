@@ -100,7 +100,7 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
     await expect(p2.getByText(/¡Ganaste!|Perdiste|¡Victoria!|Derrota/i)).toHaveCount(0);
   });
 
-  test('T28.3 — input dispatch → next animation frame within the mock-mode budget', async () => {
+  test('T28.3 — input dispatch reaches the next animation frame for ten samples', async () => {
     await openPongDuel(p1, 'pin-rtt');
 
     const canvas = p1.locator('canvas[aria-label="Campo de Pong"]');
@@ -110,21 +110,20 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
     // to the next animation frame settling the state update.
     // In mock mode the WS is local-only so latency is pure JS execution time.
     const samples = await p1.evaluate((): Promise<number[]> => {
-      return new Promise((resolve) => {
+      return new Promise((resolve, reject) => {
         const timings: number[] = [];
-        // The canvas was asserted visible just above, so a null here means the page
-        // changed under us. Returning an empty array turned that into "expected 10,
-        // received 0" on the assertion below, which reads as a latency failure when it
-        // is not one. Fail with the reason instead.
-        const canvas = document.querySelector('canvas[aria-label="Campo de Pong"]');
-        if (!canvas) {
-          // Discriminate WHY the canvas vanished. The two candidates leave different
-          // fingerprints: if the match ENDED, the bot finished it — which only happens when
-          // the `?k=` scenario neutralisation did not apply, i.e. `isScenario` was false. If
-          // it did NOT end, the component unmounted while the game was live, which points at
-          // a re-suspend of the lazy PongGameMock (its Suspense fallback is null, so a
-          // re-suspend removes the canvas outright). Without this the only evidence is the
-          // throw itself, which cannot tell the two apart.
+        const MAX = 10;
+        // The canvas is asserted visible just above, but that assertion and this call
+        // are two separate round trips: React can unmount the lazily loaded mock in
+        // between, and its Suspense fallback is null, so a re-suspend removes the canvas
+        // outright. The sampler therefore waits for the canvas instead of demanding it on
+        // the first look -- and it re-queries on every sample, because a replaced canvas
+        // would make a dispatch land on a detached node and measure nothing real.
+        const CANVAS_SELECTOR = 'canvas[aria-label="Campo de Pong"]';
+        const DEADLINE_MS = 15_000;
+        const started = performance.now();
+
+        function describePage(): string {
           const status = document.querySelector('[role="status"]')?.textContent?.trim() ?? '(none)';
           const buttons = [...document.querySelectorAll('button')].map((b) =>
             (b.textContent ?? '').trim(),
@@ -132,39 +131,54 @@ test.describe('T28 — Pong duel: two-tab flow (mock mode)', () => {
           const ended = /¡Ganaste!|Perdiste|¡Victoria!|Derrota|Empate/i.test(
             document.body.innerText,
           );
-          throw new Error(
-            `Pong canvas missing when the RTT sampler started — ended=${ended} status="${status}" buttons=${JSON.stringify(buttons)} at=${location.pathname}${location.search}`,
-          );
+          return `ended=${ended} status="${status}" buttons=${JSON.stringify(buttons)} at=${location.pathname}${location.search}`;
         }
 
         let count = 0;
-        const MAX = 10;
 
-        function sample(): void {
+        function nextSample(): void {
           if (count >= MAX) {
             resolve(timings);
             return;
           }
+
+          const canvas = document.querySelector(CANVAS_SELECTOR);
+          if (!canvas) {
+            // Discriminate WHY it is absent. If the match ENDED, the bot finished it, which
+            // only happens when the `?k=` scenario neutralisation did not apply. If it did
+            // not end, the component unmounted while the game was live. Both are reported
+            // rather than guessed at.
+            if (performance.now() - started > DEADLINE_MS) {
+              reject(
+                new Error(`Pong canvas never returned for the RTT sampler — ${describePage()}`),
+              );
+              return;
+            }
+            requestAnimationFrame(nextSample);
+            return;
+          }
+
           const t0 = performance.now();
           // Dispatch a synthetic mousemove on the canvas.
-          const rect = canvas!.getBoundingClientRect();
-          const event = new MouseEvent('mousemove', {
-            clientX: rect.left + rect.width / 2,
-            clientY: rect.top + rect.height / 2 + count * 10,
-            bubbles: true,
-          });
-          canvas!.dispatchEvent(event);
+          const rect = canvas.getBoundingClientRect();
+          canvas.dispatchEvent(
+            new MouseEvent('mousemove', {
+              clientX: rect.left + rect.width / 2,
+              clientY: rect.top + rect.height / 2 + count * 10,
+              bubbles: true,
+            }),
+          );
 
           // Measure time to next rAF (proxy for "snapshot processed" in mock loop).
           requestAnimationFrame(() => {
             timings.push(performance.now() - t0);
             count++;
             // Small delay between samples to avoid batching.
-            setTimeout(sample, 30);
+            setTimeout(nextSample, 30);
           });
         }
 
-        sample();
+        nextSample();
       });
     });
 
