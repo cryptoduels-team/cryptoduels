@@ -192,7 +192,7 @@ El escaneo de CI no tiene este problema: `secret-scan.yml` usa gitleaks con
 Control negativo, que es la prueba de que ahora puede fallar: con `--fail` y sin
 la exclusión de `out-foundry`, trufflehog sale **183** sobre este mismo árbol.
 
-## Lo que el gate honesto destapó al primer intento
+Lo que el gate honesto destapó al primer intento
 
 Con el canal de exit codes arreglado, `Contract Tests` falló por primera vez en
 lugar de pasar en verde (job `108637049268`, run `36325385213`): **406 passing,
@@ -212,3 +212,26 @@ salida llegó al runner**. El control negativo del propio job concluyó `success
 (canal sano) y el paso de tests reportó
 `Process completed with exit code 1`; los pasos 9-11 quedaron `skipped` en vez de
 verdes. Un gate honesto no solo deja de mentir: dice dónde estaba el problema.
+
+## Decisión de contrato aplicada: juegos rápidos no se eligen, juegos de habilidad sí
+
+Decisión del director (2026-09-27): en juegos rápidos el jugador no elige nada — los
+dos jugadores entran en un único bucket y el worker asigna el juego concreto **una
+vez por pareja, en el momento del emparejamiento, con aleatoriedad criptográfica**
+(`crypto.randomInt` sobre `INSTANT_GAME_TYPES`, ya implementado en
+`apps/worker/src/matchmaking/instant-game-picker.ts`). En juegos de habilidad el
+jugador sí elige: ajedrez o Pong, más el tier.
+
+Consecuencia: `queue:join.gameType` solo puede llevar **preselección de juego de
+habilidad**. El rango `min(0).max(4)` estaba declarado en dos sitios
+(`apps/worker/src/ws/schemas.ts`, `packages/shared/src/schemas/ws-messages.ts`) y
+un tercer validador más permisivo vivía en la capa de comando
+(`join-queue.ts`, `Object.values(GameType)` = 0..5). Ahora el conjunto permitido se
+declara una sola vez, en el paquete compartido, a partir de la constante que ya
+existía (`SKILL_GAME_TYPES`), y los tres puntos lo leen.
+
+También se corrigió un comentario del protocolo que afirmaba `gameType = 0 =
+instant pool`: el modo instantáneo se expresa **omitiendo el campo**, y un `0`
+explícito era tratado por `join-queue.ts` como una cola concreta de cara o cruz.
+La prueba de propiedades, que derivaba su invariante del enum entero, ahora asert
+el conjunto declarado e incluye un caso negativo que fija la decisión.

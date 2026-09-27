@@ -34,10 +34,12 @@ export const TIER_2 = 2;
 
 // ── Game types ───────────────────────────────────────────────────────
 
+export const CHESS: GameType = GT.CHESS;
+export const PONG: GameType = GT.PONG;
+// Instant games — no longer valid for queue:join preselection.
 export const COIN_FLIP: GameType = GT.COIN_FLIP;
 export const DICE: GameType = GT.DICE;
 export const HIGHER_LOWER: GameType = GT.HIGHER_LOWER;
-export const CHESS: GameType = GT.CHESS;
 
 // ── Network ──────────────────────────────────────────────────────────
 

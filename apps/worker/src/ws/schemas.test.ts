@@ -40,8 +40,8 @@ describe('ClientMessageSchema', () => {
       expect(result.success).toBe(true);
     });
 
-    it('accepts queue join with gameType', () => {
-      const msg = { type: 'queue:join', payload: { tier: 2, gameType: 0 } };
+    it('accepts queue join with skill gameType (CHESS=3)', () => {
+      const msg = { type: 'queue:join', payload: { tier: 2, gameType: 3 } };
       const result = ClientMessageSchema.safeParse(msg);
       expect(result.success).toBe(true);
     });
@@ -58,10 +58,12 @@ describe('ClientMessageSchema', () => {
       expect(result.success).toBe(false);
     });
 
-    it('rejects invalid gameType (5)', () => {
-      const msg = { type: 'queue:join', payload: { tier: 1, gameType: 5 } };
-      const result = ClientMessageSchema.safeParse(msg);
-      expect(result.success).toBe(false);
+    it('rejects invalid gameType (0, 1, 2, 5 — instant games)', () => {
+      for (const invalid of [0, 1, 2, 5]) {
+        const msg = { type: 'queue:join', payload: { tier: 1, gameType: invalid } };
+        const result = ClientMessageSchema.safeParse(msg);
+        expect(result.success).toBe(false);
+      }
     });
   });
 

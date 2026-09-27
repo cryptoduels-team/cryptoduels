@@ -65,7 +65,7 @@ vi.mock('./rate-limiter.js', () => {
 function makeJoinPayload(correlationId?: string): Record<string, unknown> {
   const base: Record<string, unknown> = {
     type: 'queue:join',
-    payload: { tier: TIER_1, gameType: 0 },
+    payload: { tier: TIER_1, gameType: 3 },
   };
   if (correlationId) {
     base.correlationId = correlationId;

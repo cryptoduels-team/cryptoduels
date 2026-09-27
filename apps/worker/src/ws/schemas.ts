@@ -5,7 +5,7 @@
  * Server NEVER trusts client-sent values for amounts or outcomes.
  */
 
-import { CorrelationId } from '@cryptoduels/shared/schemas/ws-messages';
+import { CorrelationId, SKILL_GAME_TYPE } from '@cryptoduels/shared/schemas/ws-messages';
 import { z } from 'zod';
 
 /**
@@ -69,7 +69,7 @@ export const QueueJoinSchema = z.object({
   correlationId: optionalCorrelationId,
   payload: z.object({
     tier: z.number().int().min(1).max(6),
-    gameType: z.number().int().min(0).max(4).optional(),
+    gameType: SKILL_GAME_TYPE.optional(),
   }),
 });
 

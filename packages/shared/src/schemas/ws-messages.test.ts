@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
 import { generateUlidBranded } from '../lib/ulid.js';
+import { GameType } from '../types/duel.js';
 import {
   AuthMessageSchema,
   BigIntDecimal,
@@ -13,6 +15,7 @@ import {
   OutboundMessageSchema,
   parseInboundMessage,
   QueueJoinSchema,
+  SKILL_GAME_TYPE,
   TimeoutClaimedSchema,
   WsEnvelopeSchema,
 } from './ws-messages.js';
@@ -400,5 +403,49 @@ describe('CorrelationId', () => {
 
   it('rejects a string longer than 64 characters', () => {
     expect(CorrelationId.safeParse('a'.repeat(65)).success).toBe(false);
+  });
+});
+
+// ─── SKILL_GAME_TYPE — literal narrowing (compile-time guard) ─────────
+
+describe('SKILL_GAME_TYPE — literal narrowing', () => {
+  // Type-level guard: the schema admits only the declared skill games.
+  // If the literal narrowing is ever lost (e.g. by reintroducing a cast),
+  // the @ts-expect-error below becomes unused and `tsc` fails.
+  type SkillGameTypeValue = z.infer<typeof SKILL_GAME_TYPE>;
+  // @ts-expect-error an instant game must not be assignable to skill preselection
+  const _acceptsChessOnly: SkillGameTypeValue = 0;
+  // @ts-expect-error an instant game must not be assignable to skill preselection
+  const _acceptsChessOnly2: SkillGameTypeValue = GameType.COIN_FLIP;
+  // CHESS and PONG must be accepted (no error)
+  const _acceptsChess: SkillGameTypeValue = GameType.CHESS;
+  const _acceptsPong: SkillGameTypeValue = GameType.PONG;
+
+  it('accepts CHESS (3) and PONG (4)', () => {
+    expect(SKILL_GAME_TYPE.parse(GameType.CHESS)).toBe(3);
+    expect(SKILL_GAME_TYPE.parse(GameType.PONG)).toBe(4);
+  });
+
+  it('rejects instant game types (0, 1, 2, 5)', () => {
+    for (const invalid of [0, 1, 2, 5]) {
+      expect(SKILL_GAME_TYPE.safeParse(invalid).success).toBe(false);
+    }
+  });
+
+  it('rejects out-of-range numbers (-1, 99)', () => {
+    expect(SKILL_GAME_TYPE.safeParse(-1).success).toBe(false);
+    expect(SKILL_GAME_TYPE.safeParse(99).success).toBe(false);
+  });
+
+  it('rejects floats (3.5)', () => {
+    expect(SKILL_GAME_TYPE.safeParse(3.5).success).toBe(false);
+  });
+
+  it('rejects strings ("3")', () => {
+    expect(SKILL_GAME_TYPE.safeParse('3' as unknown as number).success).toBe(false);
+  });
+
+  it('rejects 0 (COIN_FLIP explicitly)', () => {
+    expect(SKILL_GAME_TYPE.safeParse(0).success).toBe(false);
   });
 });

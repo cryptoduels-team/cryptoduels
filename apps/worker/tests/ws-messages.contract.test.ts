@@ -96,7 +96,7 @@ describe('client → server — inbound messages validate against worker schemas
     it('queue:join with tier + gameType', () => {
       const msg = {
         type: 'queue:join',
-        payload: { tier: 2, gameType: 0 },
+        payload: { tier: 2, gameType: 3 },
       };
       const result = QueueJoinSchema.safeParse(msg);
       expect(result.success).toBe(true);
