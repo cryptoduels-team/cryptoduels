@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { parseUnits } from 'viem';
 import { withDepositsFixture } from '../helpers/fixtures.js';
-import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 
 /**
  * Security: Self-match prevention.

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { network } from 'hardhat';
-import { createDefaultRegistry } from '@cryptoduels/shared/src/types/game-plugin.js';
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { createDefaultRegistry } from '@cryptoduels/shared/types/game-plugin';
+import { GameType } from '@cryptoduels/shared/types/duel';
 
 const P1 = '0x1111111111111111111111111111111111111111' as `0x${string}`;
 const P2 = '0x2222222222222222222222222222222222222222' as `0x${string}`;

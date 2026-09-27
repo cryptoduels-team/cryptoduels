@@ -3,7 +3,7 @@ import { before, describe, it } from 'node:test';
 import * as fc from 'fast-check';
 import { network } from 'hardhat';
 import { GameType } from '../helpers/constants.js';
-import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 
 /**
  * Property-based tests for GameResolver.sol invariants.
