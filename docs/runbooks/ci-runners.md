@@ -104,8 +104,12 @@ tuvieran un runner Linux:
 
 1. **Aderyn** — no tiene binario para Windows, y crash al ingestar los ASTs de
    este proyecto (incluso en Linux). Es un gate escrito para correr y bloquear
-   sobre Linux.
-2. **Subgraph `graph test`** — matchstick no publica binario `Windows_NT`.
+   sobre Linux. Los [docs de instalación de Aderyn](https://cyfrin.gitbook.io/cyfrin-docs/aderyn/installation)
+   lo dicen sin rodeos: *Windows users must have WSL installed*.
+2. **Subgraph `graph test`** — matchstick no publica binario `Windows_NT`. En la
+   release [v0.6.0](https://github.com/LimeChain/matchstick/releases/tag/0.6.0)
+   los assets son `binary-linux-22` y `binary-macos-11/12` (± `-m1`): ninguno
+   para Windows.
 
 Ambos están escritos para correr y bloquear en Linux. Un runner Linux los
 convierte en gates reales.
