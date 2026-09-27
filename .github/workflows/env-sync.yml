@@ -33,7 +33,7 @@ concurrency:
 permissions:
   contents: read
 
-# Self-hosted runner required (GitHub free tier — no hosted minutes). Register via WSL2/Ubuntu: https://docs.github.com/en/actions/hosting-your-own-runners
+# Self-hosted runner required (GitHub free tier — no hosted minutes). This job needs the Windows label; registering a runner: docs/runbooks/ci-runners.md
 jobs:
   # The OS is declared on purpose: routing precedence only matches labels, so a job
   # labelled `self-hosted` alone could be sent to a runner of another operating

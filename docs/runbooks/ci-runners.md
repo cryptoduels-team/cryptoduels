@@ -65,10 +65,10 @@ Autoridad: [Control concurrency of workflows and jobs](https://docs.github.com/a
 
 Ambos comparten el **mismo conjunto de labels**: `self-hosted, Windows, X64, windows-local`.
 
-**Consecuencia operativa:** GitHub Routing Precedence (Source A) busca *un runner online e idle* que coincida con los labels del job. No distingue entre los dos. Si ambos están online, cualquier job puede caer en cualquiera. Con un solo runner, las runs no compiten.
+**Consecuencia operativa:** GitHub Routing Precedence busca *un runner online e idle* que coincida con los labels del job. No distingue entre los dos. Si ambos están online, cualquier job puede caer en cualquiera. Con un solo runner, las runs no compiten.
 
 > "GitHub recommends implementing autoscaling with ephemeral self-hosted runners; autoscaling with persistent self-hosted runners is not recommended. In certain cases, GitHub cannot guarantee that jobs are not assigned to persistent runners while they are shut down. With ephemeral runners, this can be guaranteed because GitHub only assigns one job to a runner."
-> — [Self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners) (Source A)
+> — [Self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)
 
 **Antes de arrancar el segundo runner, auditar el estado compartido y mutable:**
 
@@ -154,7 +154,7 @@ convierte en gates reales.
 
 ### La regla, con su cita
 
-**Un job activo por runner, salvo que la concurrencia se haya diseñado y validado.** Raff Technologies, en "GitHub-Hosted vs Self-Hosted Runners" (2026-04-18), lo explicita de forma inequívoca: "For predictable isolation, a simple model is one active job per VM-sized runner unless you have intentionally designed and validated multi-job concurrency." GitHub, por su parte, recomienda runners efímeros en lugar de persistentes y señala que "GitHub only assigns one job to a runner" precisamente para limitar "the exposure of any sensitive resources from previous jobs" y "the risk of a compromised runner receiving new jobs" (Source A: [Self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)).
+**Un job activo por runner, salvo que la concurrencia se haya diseñado y validado.** Raff Technologies, en "GitHub-Hosted vs Self-Hosted Runners" (2026-04-18), lo explicita de forma inequívoca: "For predictable isolation, a simple model is one active job per VM-sized runner unless you have intentionally designed and validated multi-job concurrency." GitHub, por su parte, recomienda runners efímeros en lugar de persistentes y señala que "GitHub only assigns one job to a runner" precisamente para limitar "the exposure of any sensitive resources from previous jobs" y "the risk of a compromised runner receiving new jobs" (GitHub, [self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)).
 
 **En este repositorio la regla no es hipotética:** se midió que compartir una sola distro de WSL `Ubuntu` entre dos runners simultáneos provocó failures en tres checks que antes pasaban. Esa es la razón por la que el runner Linux debe aislarse en su propia distro, no añadirse al mismo pool que los runners Windows a ciegas.
 
@@ -180,7 +180,10 @@ Esto aísla el estado de WSL del runner del estado que usan los jobs Windows. No
 
 Hasta que el operador ejecute estos tres pasos, el runner Linux no existe como entidad operativa. Este documento no afirma que esté hecho.
 
-**4. Docker dentro de la distro.** "If you want to run workflows that use Docker container actions or service containers, you must use a Linux machine and Docker must be installed" (Source A: [Self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)). Si los gates Linux o cualquier job futuro necesita service containers, Docker se instala dentro de `UbuntuRunner`, no en el host de Windows.
+**4. Docker dentro de la distro.** Se instala dentro de `UbuntuRunner`, no en el
+host de Windows: los gates Linux que necesiten service containers requieren
+Linux y Docker. La cita de la restricción está en *Por qué un runner Linux vale
+más que un segundo Windows*.
 
 ### Obligación de mantenimiento
 
@@ -270,7 +273,7 @@ Con hosted runners o con una máquina siempre encendida, este problema desaparec
 
 ### Precedencia de enrutamiento
 
-Según Source A ([Self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)):
+Según los [docs de runners self-hosted de GitHub](https://docs.github.com/en/actions/reference/runners/self-hosted-runners):
 
 - Si GitHub encuentra un runner online e idle que coincide con los labels del job, se le asigna.
 - Si el runner no toma el job en **60 segundos**, el job se re-encola.
@@ -280,14 +283,10 @@ Ese es el mecanismo detrás de "los runs esperan en cola hasta que alguien inici
 
 ### Por qué un runner Linux vale más que un segundo Windows
 
-No es solo capacidad. Dos gates reportan green **sin ejecutar** hoy — ambos fallarían si tuvieran runner:
+No es solo capacidad. Los dos gates enumerados en **Creando capacidad: el runner
+Linux** reportan green **sin ejecutar** hoy, y un runner Linux los convierte en gates reales.
 
-1. **Aderyn** — no tiene binario para Windows, y crash al ingestar los ASTs de este proyecto (incluso en Linux). Es un gate escrito para correr y bloquear sobre Linux.
-2. **Subgraph `graph test`** — matchstick no publica binario `Windows_NT`.
-
-Ambos están escritos para correr y bloquear en Linux. Un runner Linux los convierte en gates reales.
-
-Segunda razón: "If you want to run workflows that use Docker container actions or service containers, you must use a Linux machine and Docker must be installed." (Source A: [Self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)).
+Segunda razón: "If you want to run workflows that use Docker container actions or service containers, you must use a Linux machine and Docker must be installed." (GitHub, [self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)).
 
 ### Practica pre-push
 
@@ -304,7 +303,7 @@ Verificar localmente con el espejo del repositorio (`node scripts/ci-local.mjs`)
 | **Repo privado** | El runner solo puede ver `cryptoduels-team/cryptoduels`. |
 | **Sin secretos almacenados** | El script usa `gh` (ya autenticado en la máquina). No guarda tokens ni claves. |
 | **Ejecución de código** | El runner clona y ejecuta código del repo en esta máquina. Un workflow malicioso tendría acceso al filesystem local. |
-| **Fase 2 (JIT/ephemeral)** | Se puede migrar a runners efímeros: los efímeros se registran con `--ephemeral` en `config.sh`, y los JIT se crean vía REST API. **No requieren hosted runners.** GitHub *recomienda* efímeros sobre persistentes: "GitHub cannot guarantee that jobs are not assigned to persistent runners while they are shut down. With ephemeral runners, this can be guaranteed because GitHub only assigns one job to a runner." (Source A: [Self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)).
+| **Fase 2 (JIT/ephemeral)** | Se puede migrar a runners efímeros: los efímeros se registran con `--ephemeral` en `config.sh`, y los JIT se crean vía REST API. **No requieren hosted runners.** GitHub *recomienda* efímeros sobre persistentes: "GitHub cannot guarantee that jobs are not assigned to persistent runners while they are shut down. With ephemeral runners, this can be guaranteed because GitHub only assigns one job to a runner." (GitHub, [self-hosted runners docs](https://docs.github.com/en/actions/reference/runners/self-hosted-runners)).
 
 ## Costos medidos
 

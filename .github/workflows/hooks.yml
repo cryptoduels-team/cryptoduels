@@ -36,7 +36,7 @@ concurrency:
 permissions:
   contents: read
 
-# Self-hosted runner required (GitHub free tier — no hosted minutes). Register via WSL2/Ubuntu: https://docs.github.com/en/actions/hosting-your-own-runners
+# Self-hosted runner required (GitHub free tier — no hosted minutes). This job needs the Windows label; registering a runner: docs/runbooks/ci-runners.md
 # Steps without an explicit `shell:` run through this. The runner's implicit
 # shell is Windows PowerShell 5.1 (no pwsh) and pnpm 12's Windows shim exits 0
 # even when pnpm fails, so a gate would report success on failure. Git Bash
