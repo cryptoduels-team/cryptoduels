@@ -54,6 +54,9 @@ export function handleDeposited(event: Deposited): void {
   deposit.blockTimestamp = event.block.timestamp
   deposit.txHash = event.transaction.hash
 
+  // The player's aggregate row exists from their first operation on the vault.
+  loadOrCreatePlayer(addressToBytes(event.params.player)).save()
+
   deposit.save()
 }
 
@@ -68,6 +71,8 @@ export function handleWithdrawn(event: Withdrawn): void {
   withdrawal.blockNumber = event.block.number
   withdrawal.blockTimestamp = event.block.timestamp
   withdrawal.txHash = event.transaction.hash
+
+  loadOrCreatePlayer(addressToBytes(event.params.player)).save()
 
   withdrawal.save()
 }
@@ -93,8 +98,8 @@ export function handleDuelCreated(event: DuelCreated): void {
 
   // Player aggregates are indexed the moment a duel names them, so the
   // leaderboard shows both participants before the duel resolves.
-  loadOrCreatePlayer(addressToBytes(event.params.player1))
-  loadOrCreatePlayer(addressToBytes(event.params.player2))
+  loadOrCreatePlayer(addressToBytes(event.params.player1)).save()
+  loadOrCreatePlayer(addressToBytes(event.params.player2)).save()
 
   duel.save()
 }

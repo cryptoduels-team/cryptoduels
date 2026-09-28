@@ -73,6 +73,9 @@ describe("handleDeposited", () => {
     handleDeposited(event1)
 
     let event2 = createDepositedEvent(player, amount2)
+    // Distinct log index: the mapping derives the Deposit id from txHash +
+    // logIndex, so two identical mocks would collide into one entity.
+    event2.logIndex = BigInt.fromI32(1)
     handleDeposited(event2)
 
     assert.entityCount("Deposit", 2)
