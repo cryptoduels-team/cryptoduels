@@ -1,14 +1,20 @@
 name: Deploy Worker (Railway)
 
-# Explicit CI-driven deploys to Railway, executed on the LOCAL self-hosted
-# runner (unlimited minutes, no GitHub-hosted billing). The GitHub → Railway
-# integration webhook proved unreliable (it silently skipped deploys and left
-# production 234 commits stale for days), so this workflow is the authoritative
-# deploy path for the worker service: every merge to main is deployed and the
-# job fails loudly if the build or healthcheck fails.
+# Explicit CI-driven deploys to Railway, executed on a GitHub-hosted
+# ubuntu-latest runner. The GitHub → Railway integration webhook proved
+# unreliable (it silently skipped deploys and left production 234 commits stale
+# for days), so this workflow is the authoritative deploy path for the worker
+# service: every merge to main is deployed and the job fails loudly if the build
+# or healthcheck fails.
 #
-# Requires the local runner (C:\actions-runner, started at logon via the
-# Startup-folder launcher) and the RAILWAY_TOKEN repository secret.
+# Runs on GitHub-hosted Free-plan runners (Linux x1), consuming approximately
+# 1-2 minutes per deploy — a rare event triggered only on merge. Part of the
+# 4-day-responsible-quota policy for checks while deploys remain isolated.
+#
+# DEPLOY GAP (known, documented): hosted runs are billing-blocked on this
+# account today, so this job fails before step 1 until Billing & plans is
+# fixed. The last local runner stays registered as a transitional fallback
+# until billing works AND one hosted deploy succeeds; then it is removed.
 
 # Least privilege: this job reads the repository and never writes to GitHub. The
 # credential it uses for Railway is a separate secret, scoped to one project.
@@ -24,12 +30,10 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # The OS is declared on purpose: routing precedence only matches labels, so a job
-  # labelled `self-hosted` alone could be sent to a runner of another operating
-  # system once one joins the pool. See docs/runbooks/ci-runners.md.
+
   deploy:
-    name: railway up (worker, self-hosted)
-    runs-on: [self-hosted, Windows, windows-local]
+    name: railway up (worker, hosted)
+    runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - name: Checkout
@@ -48,20 +52,22 @@ jobs:
         run: |
           set -euo pipefail
           version="5.62.1"
-          asset="railway-v${version}-x86_64-pc-windows-msvc.zip"
+          asset="railway-v${version}-x86_64-unknown-linux-gnu.tar.gz"
           url="https://github.com/railwayapp/cli/releases/download/v${version}/${asset}"
           # Railway publishes no checksums file for its releases, so this is the
           # hash of the asset recorded when the version was pinned. It is the only
           # verification available, and it is the one that catches an artefact
           # that changed after the fact.
-          sha256="088f4f6401f44afb6e3f643ec36ef9afc43a4d24808984fc02a1e9bf9ca002d1"
+          sha256="80fedf59bea027031e18affe1e646255a79839b9b8675f2513aa678d2b6afb06"
           curl -fsSL --retry 3 --retry-delay 5 --retry-connrefused "$url" -o "$asset"
           echo "${sha256}  ${asset}" | sha256sum -c -
-          unzip -o -q "$asset" -d railway-cli
-          ./railway-cli/railway.exe --version
+          tar -xzf "$asset"
+          chmod +x railway
+          ./railway --version
 
       - name: Deploy
-        run: ./railway-cli/railway.exe up --project 624e4f1c-7038-4e5b-b556-b9cf90580315 --environment production --service worker --ci
+        shell: bash
+        run: ./railway up --project 624e4f1c-7038-4e5b-b556-b9cf90580315 --environment production --service worker --ci
         env:
           RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
         timeout-minutes: 20

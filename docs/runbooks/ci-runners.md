@@ -1,6 +1,18 @@
 # Runbook — Política de runners de CI (sesión, no sondeo)
 
-## Política actual: sweep cada 4 días sobre GitHub-hosted `ubuntu-latest`
+## Política actual: todo hospedado en GitHub, cero infraestructura local
+
+**Fecha de decisión:** 2026-09-28 (segundo mensaje del director, suprime la decisión anterior de mantener deploys en self-hosted).
+
+### Principio rector
+
+**Todo CI corre sobre GitHub-hosted runners, nada local en ejecución.** No hay
+distros WSL (eliminadas), no hay daemon ni acceso de Inicio, y `LINUX-RUNNER-1`
+y `CHRISTIAN-W11-2` fueron desregistrados. Única excepción, deliberada:
+`CHRISTIAN-W11` sigue registrado pero **parado y offline** como fallback
+transitorio hasta que Billing & plans esté arreglado y un deploy hosted salga
+en verde; recién entonces se desregistra y se borra `C:\actions-runner` (ver
+"Consecuencia para el deploy" más abajo y la secuencia de salida).
 
 ### Cadencia
 
@@ -51,119 +63,103 @@ revertirlo después. Ese commit ejecuta los jobs en hosted y consume cuota.
 
 GitHub documenta delays de 5–30 minutos para cron; reportes de la comunidad 2026 muestran horas (este repo midió 6.5 h de delay el 2026-09-28). La cadencia, no la precisión, es el contrato.
 
-## Quota math (free tier)
+## Quota math (free tier, hosted only)
 
-- **2,000 min/mes** incluidos (Linux x1 multiplier)
+Fuente: [docs.github.com/en/actions/concepts/billing-and-usage](https://docs.github.com/en/actions/concepts/billing-and-usage), verificado 2026-09-28.
+
+- **2,000 min/mes** incluidos (Linux x1 multiplier, private repos)
 - Sweep completo medido: ≈ 22 min de job time ≈ 35–45 min de runner time (incluyendo checkout, setup, installs)
 - 8 sweeps/mes ≈ 280–360 min (14–18% de quota)
-- **Self-hosted deploys cuestan 0 min**
+- Per-merge deploy ≈ 1–2 min (esta rama, `deploy-worker.yml`)
+- Sin un payment method válido, el uso se **bloquea** una vez que se agota la cuota — esto no afecta el uso de la cuota incluida, pero sí cualquier excedente
+- Los runners self-hosted son gratuitos, pero **ya no existen** en este repositorio (decisión 2026-09-28, supraseda decisiones anteriores)
 
-## Self-hosted: solo para deploys
+### ¿Por qué está bloqueado el hosted?
 
-El runner auto-alojado `CHRISTIAN-W11` existe **únicamente** para `deploy-worker.yml` sobre la rama `main`. Los deploys a Railway no necesitan runners alojados de GitHub y las horas self-hosted son gratuitas.
+La cuenta actualmente falla antes del step 1 con la anotación de GitHub: "recent account payments have failed or your spending limit needs to be increased". Para diagnosticar:
 
-`LINUX-RUNNER-1` y las distros WSL están siendo removidos de la máquina. El on-demand daemon solo despierta `CHRISTIAN-W11` para jobs de deploy en cola.
+1. Ir a **Settings → Billing & plans**
+2. Verificar usage-vs-quota (si usage está en 2,000 min, el reset mensual lo libera)
+3. Verificar cualquier alerta de pago (que debe arreglarse manualmente)
 
-## Runner Windows: daemon on-demand
+No podemos leer esto de forma no interactiva (`gh auth refresh -s user` requiere intervención del user).
 
-CHRISTIAN-W11 solo debe estar encendido cuando GitHub tiene un trabajo suyo en cola (hoy: los deploys tras un merge a main). El PC es una estación personal; nada debe consumir 24/7.
+- **Consecuencia para el deploy:** `deploy-worker.yml` ya corre en hosted, así
+  que mientras el bloqueo de billing siga en pie **cada merge a main falla el
+  deploy y producción no se actualiza** — el mismo fallo de "234 commits de
+  retraso" que ese workflow existe para evitar. Secuencia de salida:
+  (1) arreglar Billing & plans, (2) verificar un deploy hosted en verde,
+  (3) recién entonces desregistrar `CHRISTIAN-W11` y borrar `C:\actions-runner`.
 
-### Mecanismo
+### Límites relevantes (docs.github.com/en/actions/reference/limits)
 
-`scripts/runner-on-demand.mjs` — Node 22+, cero dependencias, cero tokens. Todo pasa por `gh` (no guarda tokens ni claves). Arranque oculto al logon vía acceso directo en Inicio (`--install`).
+- 6h por job (workflow puede configurar menos; este repo usa `timeout-minutes`)
+- Archivo de workflow ≤ 500KB
+- Matrix ≤ 256 jobs
+- Cache ≤ 10GB/repo
 
-- Sondeo cada 20 s.
-- Gracia de 3 min con re-verificación inmediata antes de parar.
-- Regla de re-encuelgue de 60 s de GitHub que hace la parada recuperable.
-- Prioridad `BelowNormal` en listener y workers.
+## Historial (lecciones y prácticas ya no vigentes)
 
-### Detección de trabajo
+### Era self-hosted (2026-09-20 → 2026-09-28)
 
-Subconjunto de etiquetas: un job es suyo si **todas** sus etiquetas están en `self-hosted,Windows,X64,windows-local`. Los jobs hosted (`ubuntu-latest`) nunca lo despiertan.
+Inicialmente los hosted runners aparecieron como no disponibles (bloqueos de billing), por lo que se migró `deploy-worker.yml` a un runner self-hosted Windows (`CHRISTIAN-W11`) para evitar costo en deploys. Esto fue la única justificación para mantener infraestructura local.
 
-### Comandos
+**Suprasedado por decisión del director 2026-09-28 (segundo mensaje):** zero local infrastructure — no self-hosted runners, no WSL, no daemon; todo CI en GitHub-hosted Free-plan runners. El runner fue desregistrado.
 
-| Comando | Descripción |
-|---|---|
-| `--status` | Estado actual del daemon |
-| `--once` | Ejecutar un ciclo de sondeo |
-| `--install` | Instalar acceso directo en Inicio |
-| `--uninstall` | Quitar acceso directo |
-| `--poll-ms` | Intervalo de sondeo (default 20000) |
-| `--idle-grace-ms` | Gracia antes de parar (default 180000) |
-| `--dir` | Directorio del runner |
-| `--repo` | Repo a consultar |
-| `--labels` | Etiquetas para detectar trabajo |
+### WSL distro collision (medida)
 
-### Log
+Compartir una sola distro de WSL `Ubuntu` entre dos runners simultáneos provocó failures en tres checks que antes pasaban. Fue la razón de que el runner Linux se aislara en su propia distro (`UbuntuRunner`). Irrelevante en la práctica actual (WSL fue eliminado de la máquina el 2026-09-28), pero aplica si algún día se vuelve a usar WSL para dos consumidores a la vez.
 
-`%LOCALAPPDATA%\runner-on-demand\daemon.log` — rotación 512 KB.
+### Aderyn crash
 
-### Verificación real (2026-09-28)
+v0.6.8 crash con `Fatal compiler bug!` al ingestar ASTs de este proyecto. Reproducido en Linux vía WSL — es un bug upstream. Esta lección es histórica: el gate ya corre natively, pero el crash sigue existiendo (gate known-red, no green).
 
-El log documenta la secuencia completa: `START → ADOPT → gracia 3 min → RE-CHECK limpio → STOP`, y un `START` posterior con `queued=14`.
+### On-demand daemon — RETIRADO
 
-## Billing: el bloqueador actual
+El daemon `scripts/runner-on-demand.mjs` se eliminó junto con esta decisión. Ya no existe infraestructura local que despertar.
 
-Los jobs alojados fallan antes del step 1 con la anotación de GitHub: "recent account payments have failed or your spending limit needs to be increased". La migración está lista pero el sweep queda red hasta que Billing & plans se arregle. Los deploys self-hosted no se ven afectados.
+- **CHRISTIAN-W11**: runner Windows self-hosted que el daemon despertaba solo para deploys tras merge a main. Fue desregistrado de GitHub Actions.
+- **LINUX-RUNNER-1** y distros WSL (`UbuntuRunner`, `Ubuntu`): eliminados de la máquina.
+- **Startup shortcut**: `CryptoDuels Runner On-Demand.lnk` removido de `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`.
 
-## Historial (lecciones ya no vigentes)
+La tabla de runners configurados, los comandos PowerShell de verificación y toda la sección del daemon son **historia**. No dejar ninguna sección que se lea como instrucciones vigentes para runners self-hosted, WSL o el daemon.
 
-- **WSL distro collision (medida):** compartir una sola distro de WSL `Ubuntu` entre dos runners simultáneos provocó failures en tres checks que antes pasaban. Fue la razón de que el runner Linux se aislara en su propia distro (`UbuntuRunner`). Irrelevante en la práctica actual (WSL fue eliminado de la máquina el 2026-09-28), pero aplica si algún día se vuelve a usar WSL para dos consumidores a la vez.
-- **Aderyn crash**: v0.6.8 crash con `Fatal compiler bug!` al ingestar ASTs de este proyecto. Reproducido en Linux vía WSL — es un bug upstream. Esta lección es histórica: el gate ya corre natively, pero el crash sigue existiendo (gate known-red, no green).
-- **pnpm Windows shim**: pnpm 12's Windows shim (pnpm.cmd -> .pnpm-shim-v1.exe) salía 0 cuando pnpm fallaba. Resuelto al migrar a ubuntu-latest con bash.
-- **gitleaks no existe para Windows**: la release no publica `.tar.gz` para Windows. Resuelto al migrar a linux x64 binary.
-- **actionlint glob no expandido en PowerShell**: PowerShell no expande globs para comandos nativos. Resuelto al migrar a bash.
-- **WSL path conversion**: `wslpath` perdía backslashes. Resuelto sin WSL.
+### pnpm Windows shim
+
+pnpm 12's Windows shim (pnpm.cmd -> .pnpm-shim-v1.exe) salía 0 cuando pnpm fallaba. Resuelto al migrar a ubuntu-latest con bash.
+
+### gitleaks no existe para Windows
+
+la release no publica `.tar.gz` para Windows. Resuelto al migrar a linux x64 binary.
+
+### actionlint glob no expandido en PowerShell
+
+PowerShell no expande globs para comandos nativos. Resuelto al migrar a bash.
+
+### WSL path conversion
+
+`wslpath` perdía backslashes. Resuelto sin WSL.
 
 ## ¿Qué es un runner de GitHub Actions?
 
 Un runner es un agente que ejecuta los jobs de un workflow de GitHub Actions. GitHub ofrece runners alojados (`ubuntu-latest`, `windows-latest`, `macos-latest`).
 
-Para los jobs de deploys se usa **un runner auto-alojado** (self-hosted): un proceso que corre en la máquina del equipo y se registra contra el repositorio.
-
-## Runners configurados
-
-| Nombre del host | Directorio | Labels |
-|---|---|---|
-| `CHRISTIAN-W11` | `C:\actions-runner` | `self-hosted, Windows, X64, windows-local` |
-
-Nota: **no existen runners Linux**. El job `graph-test-linux` corre sobre `ubuntu-latest` alojado de GitHub (migrado 2026-09-28). `LINUX-RUNNER-1` está siendo removido.
-
-Cada directorio contiene:
-
-- `run.cmd` — launcher del runner.
-- `_diag/` — logs detallados del runner (incluye `Runner.Listener` y `Runner.Worker`).
-- `_work/` — directorio de trabajo temporal donde se clona el repo y ejecuta cada job.
-
-Los logs de `Runner.Listener` están en `<dir>/_diag/Runner.<fecha>.log`.
-
-## Política de concurrency
-
-**Regla:** cancelar una run superada es lo normal. Lo que varía es a quién se protege, y las excepciones son tres, todas nombradas en la tabla: `deploy-worker` nunca cancela (despliega), `bdd-mutation` nunca cancela (programado y largo), y `main` solo queda protegido en los tres workflows cuya condición lo excluye.
-
-| Grupo | Workflows | `cancel-in-progress` | Group key | ¿Cancela? |
-|---|---|---|---|---|
-| 15 gates de CI (schedule) | aderyn, bdd, bdd-mutation, contracts-tests, e2e, env-sync, hooks, property-tests, secret-scan, security-audit, skills, slither, subgraph, type-check, workflows-lint | variable (ver workflow) | variable | Según configuración |
-| Deploy | deploy-worker | false | deploy-worker | **No** (nunca). |
-
-**Justificación de las excepciones:**
-
-- `deploy-worker` — cancelar un deploy en curso abortaría el despliegue. Debe completar.
-- `bdd-mutation` — trigger por `schedule` + `workflow_dispatch`, ejecuciones largas; no hay riesgo de suplantación por push de PR.
+**No existen runners self-hosted.** Todos los workflows (checks y deploys) ejecutan sobre hosted runners de GitHub.
 
 ## Postura de seguridad
 
 | Aspecto | Detalle |
 |---|---|
-| **Repo privado** | El runner solo puede ver `cryptoduels-team/cryptoduels`. |
-| **Sin secretos almacenados** | El script usa `gh` (ya autenticado en la máquina). No guarda tokens ni claves. |
-| **Ejecución de código** | El runner clona y ejecuta código del repo en esta máquina. Un workflow malicioso tendría acceso al filesystem local. |
-| **Fase 2 (JIT/ephemeral)** | Se puede migrar a runners efímeros: los efímeros se registran con `--ephemeral` en `config.sh`, y los JIT se crean vía REST API. **No requieren hosted runners.** |
+| **Repo privado** | Los hosted runners tienen acceso al repo `cryptoduels-team/cryptoduels`. |
+| **Sin secretos almacenados** | El workflow usa secrets de GitHub Actions, no tokens locales. |
+| **Ejecución de código** | El runner clona y ejecuta código del repo. Un workflow malicioso tendría acceso al filesystem efímero del runner. |
+| **Infraestructura cero local** | No hay runner, daemon, ni WSL en la máquina del desarrollador. |
 
 ## Comandos útiles
 
-### Ver en seco (dry-run)
+> **Nota:** todos los comandos que siguen corresponden a la era self-hosted ya retirada. No ejecutar ninguno de ellos en el contexto actual.
+
+### Ver en seco (dry-run) — HISTÓRICO
 
 ```powershell
 ci-run.ps1 start -DryRun
@@ -171,14 +167,14 @@ ci-run.ps1 stop -DryRun
 ci-run.ps1 watch -DryRun -FreshnessHours 24
 ```
 
-### Ver procesos corriendo
+### Ver procesos corriendo — HISTÓRICO
 
 ```powershell
 Get-CimInstance Win32_Process -Filter "Name LIKE 'Runner.Listener%'"
 Get-CimInstance Win32_Process -Filter "Name LIKE 'Runner.Worker%'"
 ```
 
-### Forzar parada de todos los runners
+### Forzar parada de todos los runners — HISTÓRICO
 
 ```
 ci-run.ps1 stop

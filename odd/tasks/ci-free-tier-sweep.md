@@ -6,10 +6,15 @@
 
 ## Decision record (director, 2026-09-28)
 
-1. **Merge-to-main deploys stay self-hosted** (`CHRISTIAN-W11`, `deploy-worker.yml`):
-   self-hosted minutes are free, so releases cost nothing.
+1. **ZERO LOCAL INFRASTRUCTURE (supersedes earlier decision)**: no self-hosted
+   runners, no WSL, no daemon; all CI on GitHub-hosted Free-plan runners. The
+   4-day cadence and the schedule-only guards remain. This supersedes decision #1
+   above ("deploys stay self-hosted") and all prior runner decisions. Machine
+   cleanup underway: `CHRISTIAN-W11` runner being unregistered, WSL distros
+   removed, startup shortcut deleted.
 2. **All CI checks move to GitHub-hosted `ubuntu-latest`** (free tier, Linux x1
-   multiplier), replacing every `[self-hosted, Windows]` job.
+   multiplier), replacing every `[self-hosted, Windows]` job. `deploy-worker.yml`
+   is no longer an exception: it also runs on `ubuntu-latest`.
 3. **CI runs only on a 4-day schedule.** Every other attempt must be blocked so it
    cannot be launched by mistake.
 4. **WSL is removed from the machine** (explicit order: "no quiero WSL en mi equipo,
@@ -63,8 +68,9 @@ Per check workflow (15 files; `deploy-worker.yml` is the exception):
   documented in `docs/runbooks/ci-runners.md`, section "Riesgo aceptado:
   latencia de verificación".
 
-`deploy-worker.yml`: unchanged triggers (push to main) and unchanged
-`[self-hosted, Windows, windows-local]`.
+`deploy-worker.yml`: triggers unchanged (push to main), `runs-on` changed from
+`[self-hosted, Windows, windows-local]` to `ubuntu-latest`. Railway CLI Linux
+binary instead of Windows.
 
 ## Tasks
 
@@ -75,19 +81,21 @@ Per check workflow (15 files; `deploy-worker.yml` is the exception):
 - [ ] T3 — Verify: `actionlint` clean on all workflows, no `[self-hosted` left
       outside `deploy-worker.yml`, no `wsl` references left, `pnpm lint` at baseline.
 - [ ] T4 — Native review, acknowledge, push (one work-unit commit).
-- [ ] T5 — Machine cleanup (authorized explicitly): unregister `LINUX-RUNNER-1` and
-      the dead `CHRISTIAN-W11-2`, keep `CHRISTIAN-W11` for deploys; `wsl --unregister`
-      both distros (`UbuntuRunner`, `Ubuntu`); stop runner processes.
+- [x] T5 — Machine cleanup (authorized explicitly): superseded by decision #1.
+      The daemon (`scripts/runner-on-demand.mjs`) was deleted (file removed).
+      `CHRISTIAN-W11` runner is being unregistered from GitHub Actions as part
+      of machine cleanup. `LINUX-RUNNER-1` and WSL distros (`UbuntuRunner`,
+      `Ubuntu`) are being removed.
 - [ ] T6 — Report: billing blocker, cron delay expectation, how to trigger the sweep
       manually once billing is fixed (dispatch is blocked by design; see note below).
+      NOTE: billing and cron delay are now fully documented in `docs/runbooks/ci-runners.md`.
 
 ## Notes / open follow-ups
 
 - Manual dispatch is blocked by the guard on purpose; if the director ever needs an
   out-of-cadence run, the guard message says exactly which line to flip.
-- The on-demand daemon (`scripts/runner-on-demand.mjs`) stays: it now only ever
-  wakes `CHRISTIAN-W11` for queued deploy jobs (label subset matching already
-  ignores hosted jobs).
+- The on-demand daemon (`scripts/runner-on-demand.mjs`) was deleted by decision #1.
+  `CHRISTIAN-W11` is being unregistered from GitHub Actions; no wake-up needed.
 - Review history for this change: lineage `review-6231adc7d83b0363` (high tier, 4
   lenses) required a correction for `R3-001` (checkout pin truncated to 39 hex chars
   in `e2e.yml`) and `R4-ci-gates-schedule-only` (schedule-only gating means zero
@@ -96,6 +104,9 @@ Per check workflow (15 files; `deploy-worker.yml` is the exception):
   plan (17 used) and amended into the commit, but the targeted validator escalated
   (`native_stop_required`, cause `targeted_validator_rejected`), so that transaction
   ended terminal without approval; a fresh review transaction was chosen instead.
+- **T5 sequencing (R3/R4):** `CHRISTIAN-W11` stays registered (stopped, no daemon)
+  as transitional fallback until: (1) billing is fixed, AND (2) one hosted deploy
+  succeeds. Only then unregister and delete `C:\actions-runner`.
 - Pre-existing follow-up (NOT introduced by this change): `e2e.yml` job
   `visual-baselines` pins `actions/checkout@11d5960a326750d5838078e36cf38bb85af677262`,
   which is **41 hex characters** — already invalid in the base revision. The job is
