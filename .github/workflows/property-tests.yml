@@ -3,8 +3,7 @@ run-name: Property Tests — ${{ github.ref_name }}
 
 on:
   schedule:
-    # 03:00 UTC daily
-    - cron: '0 3 * * *'
+    - cron: '37 3 */4 * *'
   # Also gate PRs: the suite runs in seconds, and running it only nightly let
   # drift accumulate unseen (two separate regressions in Sep 2026).
   pull_request:
@@ -32,24 +31,23 @@ concurrency:
 permissions:
   contents: read
 
-# Self-hosted runner required (GitHub free tier — no hosted minutes). This job needs the Windows label; registering a runner: docs/runbooks/ci-runners.md
-# Steps without an explicit `shell:` run through this. The runner's implicit
-# shell is Windows PowerShell 5.1 (no pwsh) and pnpm 12's Windows shim exits 0
-# even when pnpm fails, so a gate would report success on failure. Git Bash
-# resolves pnpm's POSIX launcher and -e -o pipefail stops at the first failure.
-# Measured; see docs/runbooks/ci-exit-code-channel.md.
-defaults:
-  run:
-    shell: bash
-
 jobs:
-  # The OS is declared on purpose: routing precedence only matches labels, so a job
-  # labelled `self-hosted` alone could be sent to a runner of another operating
-  # system once one joins the pool. See docs/runbooks/ci-runners.md.
+  policy-guard:
+    name: CI policy block (schedule only)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse out-of-cadence run
+        run: |
+          echo "::error::CI runs only on the 4-day schedule (cron '*/4'). A manual run is blocked by policy. To execute out of cadence, remove the schedule-only guard on the real jobs for one commit."
+          exit 1
+
   property-tests:
     name: Property Tests
-    runs-on: [self-hosted, Windows]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
+    if: github.event_name == 'schedule'
 
     steps:
       - name: Checkout
@@ -58,23 +56,14 @@ jobs:
           persist-credentials: false
 
       - name: Verify pnpm
-        shell: powershell
         run: |
-          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).packageManager.Split('@')[1]
-          $actual = try { pnpm --version } catch { $null }
-          Write-Host "pnpm $actual (packageManager: $expected)"
-          if ([string]::IsNullOrWhiteSpace($actual)) {
-            Write-Error "pnpm is not on PATH on this runner"
-            exit 1
-          }
-          if ($actual -ne $expected) {
-            Write-Error "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."
-            exit 1
-          }
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
+          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
 
       - name: Setup Node 22
-        # Local self-hosted runner: pnpm store already on disk, archiving adds
-        # post-setup cost that exceeded the 10-min job limit (Hooks Guard).
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22

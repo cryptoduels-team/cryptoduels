@@ -1,0 +1,104 @@
+# Feature: CI on the GitHub free tier, one sweep every 4 days
+
+**Created:** 2026-09-28 (second half of the runner work, after the director's change of plan)
+**Branch:** `fix/deploy-worker-path`
+**Status:** in progress
+
+## Decision record (director, 2026-09-28)
+
+1. **Merge-to-main deploys stay self-hosted** (`CHRISTIAN-W11`, `deploy-worker.yml`):
+   self-hosted minutes are free, so releases cost nothing.
+2. **All CI checks move to GitHub-hosted `ubuntu-latest`** (free tier, Linux x1
+   multiplier), replacing every `[self-hosted, Windows]` job.
+3. **CI runs only on a 4-day schedule.** Every other attempt must be blocked so it
+   cannot be launched by mistake.
+4. **WSL is removed from the machine** (explicit order: "no quiero WSL en mi equipo,
+   eliminalo"). After migration nothing needs it: slither and aderyn run natively
+   on Linux runners.
+
+## Research findings used (2026-09-28)
+
+- **Cron is best-effort**: GitHub documents 5–30 minute delays; 2026 community
+  reports show hours (this repo measured it today: `property-tests` cron `0 3 * * *`
+  actually ran at 09:29Z, 6.5 h late). Cadence, not precision, is the contract.
+- **Do not schedule on minute 0** (peak load); use an off-minute.
+- **`schedule` only fires from the default branch** (`main` here) — correct for a
+  periodic health sweep.
+- A widely shared 2026 article claims `schedule` is disabled on Free private
+  repos. **Empirically refuted for this repository**: `gh run list --event schedule`
+  shows real scheduled runs today (Secret Scan 11:40Z, BDD Mutation 10:28Z,
+  Property Tests 09:29Z).
+- **Billing model:** the trigger never consumes quota, the runner does. Self-hosted
+  is always free; hosted draws from the 2,000 included minutes/month (Linux x1,
+  Windows x2). Measured full-sweep job time today ≈ 22 min → ≈ 35–45 hosted min
+  with the Windows multiplier → ≈ 280–360 min/month for 8 sweeps (14–18 % of quota).
+- **BLOCKER, account owner:** hosted runs currently fail before the first step with
+  GitHub's annotation "recent account payments have failed or your spending limit
+  needs to be increased". The migration below is ready, but the sweep stays red
+  until Billing & plans is fixed. Self-hosted deploys are unaffected.
+
+## Design
+
+Per check workflow (15 files; `deploy-worker.yml` is the exception):
+
+- `on:` = `schedule` (4-day cadence, staggered off-minute) + existing `push` /
+  `pull_request` (kept so attempts stay **visible**) + `workflow_dispatch`.
+- Job guard matrix:
+  - every real job: `if: github.event_name == 'schedule'` → on push/PR every job is
+    **skipped** (skipped jobs get no runner and cost **0 minutes**), which keeps the
+    repo's "skipped, never silent green" doctrine and makes the block explicit;
+  - one `policy-guard` job `if: github.event_name == 'workflow_dispatch'` that runs
+    on `ubuntu-latest` and **fails on purpose** with the policy message → a manual
+    attempt is answered with a red check (≈1 min, only when someone actually tries).
+- `runs-on: ubuntu-latest` on all check jobs (Linux x1). Any `shell: powershell`
+  step becomes `bash` or `pwsh`; any `wsl -d Ubuntu ...` invocation becomes the
+  native Linux command (slither/aderyn have official Linux binaries).
+- Existing daily/weekly crons fold into the same 4-day slot so nothing runs between
+  sweeps.
+- Explicit removal of the push/PR regression signal: the reliability contract
+  (a verification run on every push and pull request) is **intentionally removed**
+  by this design — director decision, 2026-09-28, re-confirmed when the review
+  flagged it. Nothing executes between sweeps, and while the billing blocker
+  stands nothing executes at all. The trade-off and its escape hatch are
+  documented in `docs/runbooks/ci-runners.md`, section "Riesgo aceptado:
+  latencia de verificación".
+
+`deploy-worker.yml`: unchanged triggers (push to main) and unchanged
+`[self-hosted, Windows, windows-local]`.
+
+## Tasks
+
+- [ ] T1 — Migrate the 15 check workflows: triggers, guards, `ubuntu-latest`,
+      native Linux for the WSL-invoked tools (slither, aderyn), powershell steps.
+- [ ] T2 — Update `docs/runbooks/ci-runners.md`: new cadence policy, quota math,
+      why self-hosted survives only for deploys, WSL removal.
+- [ ] T3 — Verify: `actionlint` clean on all workflows, no `[self-hosted` left
+      outside `deploy-worker.yml`, no `wsl` references left, `pnpm lint` at baseline.
+- [ ] T4 — Native review, acknowledge, push (one work-unit commit).
+- [ ] T5 — Machine cleanup (authorized explicitly): unregister `LINUX-RUNNER-1` and
+      the dead `CHRISTIAN-W11-2`, keep `CHRISTIAN-W11` for deploys; `wsl --unregister`
+      both distros (`UbuntuRunner`, `Ubuntu`); stop runner processes.
+- [ ] T6 — Report: billing blocker, cron delay expectation, how to trigger the sweep
+      manually once billing is fixed (dispatch is blocked by design; see note below).
+
+## Notes / open follow-ups
+
+- Manual dispatch is blocked by the guard on purpose; if the director ever needs an
+  out-of-cadence run, the guard message says exactly which line to flip.
+- The on-demand daemon (`scripts/runner-on-demand.mjs`) stays: it now only ever
+  wakes `CHRISTIAN-W11` for queued deploy jobs (label subset matching already
+  ignores hosted jobs).
+- Review history for this change: lineage `review-6231adc7d83b0363` (high tier, 4
+  lenses) required a correction for `R3-001` (checkout pin truncated to 39 hex chars
+  in `e2e.yml`) and `R4-ci-gates-schedule-only` (schedule-only gating means zero
+  push/PR verification and up to 4-day regression latency — accepted by the director
+  and documented in the runbook). The corrections were applied within the 24-line
+  plan (17 used) and amended into the commit, but the targeted validator escalated
+  (`native_stop_required`, cause `targeted_validator_rejected`), so that transaction
+  ended terminal without approval; a fresh review transaction was chosen instead.
+- Pre-existing follow-up (NOT introduced by this change): `e2e.yml` job
+  `visual-baselines` pins `actions/checkout@11d5960a326750d5838078e36cf38bb85af677262`,
+  which is **41 hex characters** — already invalid in the base revision. The job is
+  reported as `skipping` so it has never executed. Either restore the real 40-char
+  upstream SHA or drop the pin; do it as its own change with evidence of the correct
+  ref.

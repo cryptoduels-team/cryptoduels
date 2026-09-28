@@ -18,34 +18,24 @@
 #   The venv interpreter must be Python ≤ 3.13: 0.11.6 crashes on 3.14
 #   (`UnboundLocalError: cannot access local variable 'sys'`) and exits 0
 #   despite the traceback, so a naive gate looks green while analysing nothing.
-#   Exit codes propagate through `wsl --` (0→0, 7→7, 127→127).
+#   On ubuntu-latest, exit codes propagate natively — no wsl -- layer.
 #   Upgrade safety is NOT covered — see UUPS note above.
 #
 # Trigger: pull_request and push to main, only when contracts/ change.
 #
 # HOW IT RUNS:
-#   This gate now executes through WSL 2 on the self-hosted Windows runner.
-#   Slither cannot analyse this project natively on Windows: crytic-compile
-#   exits 120 (cannot parse Foundry AST on Windows).
+#   This gate now executes natively on ubuntu-latest. No WSL layer, no
+#   wslpath conversion needed, exit codes propagate directly.
+#   Slither runs through pip in this step (Python 3.12 on GitHub-hosted).
 #
-#   The WSL distro is Ubuntu, installed at Y:\wsl\Ubuntu with user `ci`.
-#   Toolchain inside the distro: Foundry 1.8.3 (foundryup) + solc 0.8.28
-#   (solc-select) + slither-analyzer 0.11.6 (venv). See
-#   docs/runbooks/wsl-setup.md for installation details.
-#
-#   Measured evidence: `wsl -d Ubuntu -- bash -lc 'exit <n>'` returns exit
-#   code `<n>` to Windows (0→0, 7→7, 127→127). Exit codes DO propagate
-#   through `wsl --`, so a `--fail-high` gate failure is visible in CI.
-#
-# Hosted runners are unavailable in this account: every historical
-# ubuntu-latest run shows runner="" and steps=0 (never started).
-#
-# See docs/runbooks/wsl-setup.md for the WSL installation, hardening and
-# resource limits. https://docs.github.com/en/actions/hosting-your-own-runners
+# Note: WSL has been removed from the machine. The gate now runs natively on
+# GitHub-hosted ubuntu-latest. See docs/runbooks/ci-runners.md.
 
 name: Slither
 
 on:
+  schedule:
+    - cron: '53 3 */4 * *'
   pull_request:
     branches: [main]
     paths:
@@ -64,23 +54,23 @@ concurrency:
 permissions:
   contents: read
 
-# Steps without an explicit `shell:` run through this. The runner's implicit
-# shell is Windows PowerShell 5.1 (no pwsh) and pnpm 12's Windows shim exits 0
-# even when pnpm fails, so a gate would report success on failure. Git Bash
-# resolves pnpm's POSIX launcher and -e -o pipefail stops at the first failure.
-# Measured; see docs/runbooks/ci-exit-code-channel.md.
-defaults:
-  run:
-    shell: bash
-
 jobs:
-  # The OS is declared on purpose: routing precedence only matches labels, so a job
-  # labelled `self-hosted` alone could be sent to a runner of another operating
-  # system once one joins the pool. See docs/runbooks/ci-runners.md.
+  policy-guard:
+    name: CI policy block (schedule only)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse out-of-cadence run
+        run: |
+          echo "::error::CI runs only on the 4-day schedule (cron '*/4'). A manual run is blocked by policy. To execute out of cadence, remove the schedule-only guard on the real jobs for one commit."
+          exit 1
+
   slither:
     name: Slither (0.11.6)
-    runs-on: [self-hosted, Windows]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
+    if: github.event_name == 'schedule'
 
     steps:
       - name: Checkout
@@ -89,23 +79,14 @@ jobs:
           persist-credentials: false
 
       - name: Verify pnpm
-        shell: powershell
         run: |
-          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).packageManager.Split('@')[1]
-          $actual = try { pnpm --version } catch { $null }
-          Write-Host "pnpm $actual (packageManager: $expected)"
-          if ([string]::IsNullOrWhiteSpace($actual)) {
-            Write-Error "pnpm is not on PATH on this runner"
-            exit 1
-          }
-          if ($actual -ne $expected) {
-            Write-Error "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."
-            exit 1
-          }
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
+          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
 
       - name: Setup Node.js
-        # Local self-hosted runner: pnpm store already on disk, so no pnpm cache
-        # here (archiving the store is what blew the 10-min limit elsewhere).
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
@@ -114,45 +95,12 @@ jobs:
         # Foundry resolves the OpenZeppelin sources through node_modules, so the
         # checkout alone is not enough: without this step crytic-compile cannot
         # build the AST and the gate reports "no analysis" and fails closed.
-        # bash, not the implicit shell: an install failure must fail this step
-        # (docs/runbooks/ci-exit-code-channel.md).
-        shell: bash
         run: pnpm install --frozen-lockfile
 
-      - name: Run Slither (Linux userland via WSL)
-        # This body is Windows PowerShell: on this runner it rewrites the script
-        # path to /mnt/<drive>/... (see the note inside) before WSL ever sees it,
-        # and `$IsWindows` does not exist in 5.1. `shell: pwsh` is unavailable
-        # here: PowerShell Core is not installed. The workflow default above stays
-        # bash for every other step.
-        shell: powershell
-        run: |
-          # $IsWindows is not available in Windows PowerShell 5.1 (Core-only);
-          # $env:RUNNER_OS is set by the runner on every platform.
-          #
-          # Do NOT hand a backslash path to WSL. Measured 2026-09-25:
-          # `wsl -d Ubuntu -- wslpath -a "C:\..."` loses every backslash on the
-          # way in (the shell layer eats them as escapes), so wslpath printed
-          # 'C:actions-runner_workcryptoduelscryptoduels' and returned an empty
-          # string; the step then ran "bash /scripts/..." and died with
-          # 'No such file or directory'. Convert to /mnt/<drive>/...
-          # with forward slashes here, in PowerShell, and WSL only ever sees POSIX.
-          function ConvertTo-WslPath([string]$windowsPath) {
-            $drive = $windowsPath.Substring(0, 1).ToLowerInvariant()
-            $rest = $windowsPath.Substring(2).Replace('\', '/')
-            return "/mnt/$drive$rest"
-          }
-
-          if ($env:RUNNER_OS -eq 'Windows') {
-            $repo = ConvertTo-WslPath $env:GITHUB_WORKSPACE
-            $summary = ConvertTo-WslPath $env:GITHUB_STEP_SUMMARY
-            Write-Host "Repo root (WSL): $repo"
-            Write-Host "Step summary (WSL): $summary"
-            wsl -d Ubuntu -- bash -lc "bash '$repo/scripts/security-slither-wsl.sh' '$repo' '$summary'"
-          } else {
-            # Linux runner - call the script directly (no WSL needed).
-            bash scripts/security-slither-wsl.sh "$GITHUB_WORKSPACE" "$GITHUB_STEP_SUMMARY"
-          }
+      - name: Run Slither (native Linux)
+        # Native Linux execution — no WSL layer. Exit codes propagate directly.
+        working-directory: ${{ github.workspace }}
+        run: bash scripts/security-slither-wsl.sh "$GITHUB_WORKSPACE" "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Slither results JSON
         if: always()

@@ -6,13 +6,10 @@ name: BDD Mutation Suite
 #
 # Slow by design (one full suite run per mutation), so it runs on demand and weekly,
 # not on every push.
-#
-# NOTE: runs-on self-hosted Windows because GitHub-hosted runners are unavailable
-# in this account — every historical hosted run showed an empty runner and zero
-# steps. The workflow stays on-demand (workflow_dispatch) plus weekly (cron), not
-# per-PR.
 
 on:
+  schedule:
+    - cron: '13 3 */4 * *'
   workflow_dispatch:
     inputs:
       only:
@@ -23,32 +20,28 @@ on:
         description: 'Maximum number of mutations to run (empty = all)'
         required: false
         type: string
-  schedule:
-    - cron: '0 4 * * 1' # Mondays 04:00 UTC
 
 concurrency:
   group: bdd-mutation-${{ github.ref }}
   cancel-in-progress: false
 
-# Steps without an explicit `shell:` run through this. The runner's implicit
-# shell is Windows PowerShell 5.1 (no pwsh) and pnpm 12's Windows shim exits 0
-# even when pnpm fails, so a gate would report success on failure. Git Bash
-# resolves pnpm's POSIX launcher and -e -o pipefail stops at the first failure.
-# Measured; see docs/runbooks/ci-exit-code-channel.md.
-defaults:
-  run:
-    shell: bash
-
 jobs:
-  # The OS is declared on purpose: routing precedence only matches labels, so a job
-  # labelled `self-hosted` alone could be sent to a runner of another operating
-  # system once one joins the pool. See docs/runbooks/ci-runners.md.
+  policy-guard:
+    name: CI policy block (schedule only)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse out-of-cadence run
+        run: |
+          echo "::error::CI runs only on the 4-day schedule (cron '*/4'). A manual run is blocked by policy. To execute out of cadence, remove the schedule-only guard on the real jobs for one commit."
+          exit 1
+
   mutations:
     name: Mutation suite
-    # Self-hosted Windows runner — GitHub-hosted runners are unavailable in this
-    # account; every historical hosted run showed an empty runner and zero steps.
-    runs-on: [self-hosted, Windows, windows-local]
+    runs-on: ubuntu-latest
     timeout-minutes: 45
+    if: github.event_name == 'schedule'
 
     steps:
       - name: Checkout
@@ -62,19 +55,12 @@ jobs:
           node-version: 22
 
       - name: Verify pnpm
-        shell: powershell
         run: |
-          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).packageManager.Split('@')[1]
-          $actual = try { pnpm --version } catch { $null }
-          Write-Host "pnpm $actual (packageManager: $expected)"
-          if ([string]::IsNullOrWhiteSpace($actual)) {
-            Write-Error "pnpm is not on PATH on this runner"
-            exit 1
-          }
-          if ($actual -ne $expected) {
-            Write-Error "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."
-            exit 1
-          }
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
+          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -83,14 +69,10 @@ jobs:
         run: pnpm turbo build --filter=worker...
 
       - name: Mutation suite
-        # This body is Windows PowerShell ($argsList and ${{ inputs.* }}
-        # interpolation), so `shell: powershell` runs it. `shell: pwsh` is
-        # unavailable on this runner: PowerShell Core is not installed. The
-        # workflow default above stays bash for every other step.
-        shell: powershell
         run: |
-          $argsList = @()
-          if ("${{ inputs.only }}" -ne "") { $argsList += "--only", "${{ inputs.only }}" }
-          if ("${{ inputs.limit }}" -ne "") { $argsList += "--limit", "${{ inputs.limit }}" }
-          node scripts/bdd-mutation-suite.mjs @argsList
-          if ($LASTEXITCODE -ne 0) { throw "bdd-mutation-suite.mjs exited with code $LASTEXITCODE" }
+          ARGS=()
+          if [ -n "${{ inputs.only }}" ]; then ARGS+=("--only" "${{ inputs.only }}"); fi
+          if [ -n "${{ inputs.limit }}" ]; then ARGS+=("--limit" "${{ inputs.limit }}"); fi
+          node scripts/bdd-mutation-suite.mjs "${ARGS[@]+"${ARGS[@]}"}"
+          # The previous command sets $?; we check explicitly:
+          [ $? -eq 0 ] || { echo "bdd-mutation-suite.mjs exited with code $?"; exit $?; }

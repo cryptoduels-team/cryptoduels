@@ -10,6 +10,8 @@
 name: Env Sync
 
 on:
+  schedule:
+    - cron: '29 3 */4 * *'
   pull_request:
     branches: [main]
     paths:
@@ -25,6 +27,7 @@ on:
       - 'contracts/.env.example'
       - 'scripts/check-env-sync.mjs'
       - '.github/workflows/env-sync.yml'
+  workflow_dispatch:
 
 concurrency:
   group: env-sync-${{ github.ref }}
@@ -33,15 +36,23 @@ concurrency:
 permissions:
   contents: read
 
-# Self-hosted runner required (GitHub free tier — no hosted minutes). This job needs the Windows label; registering a runner: docs/runbooks/ci-runners.md
 jobs:
-  # The OS is declared on purpose: routing precedence only matches labels, so a job
-  # labelled `self-hosted` alone could be sent to a runner of another operating
-  # system once one joins the pool. See docs/runbooks/ci-runners.md.
+  policy-guard:
+    name: CI policy block (schedule only)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse out-of-cadence run
+        run: |
+          echo "::error::CI runs only on the 4-day schedule (cron '*/4'). A manual run is blocked by policy. To execute out of cadence, remove the schedule-only guard on the real jobs for one commit."
+          exit 1
+
   env-sync:
     name: Env Sync Check
-    runs-on: [self-hosted, Windows]
+    runs-on: ubuntu-latest
     timeout-minutes: 5
+    if: github.event_name == 'schedule'
 
     steps:
       - name: Checkout
@@ -56,4 +67,3 @@ jobs:
 
       - name: Check env sync
         run: node scripts/check-env-sync.mjs
-
