@@ -124,3 +124,31 @@ binary instead of Windows.
   reported as `skipping` so it has never executed. Either restore the real 40-char
   upstream SHA or drop the pin; do it as its own change with evidence of the correct
   ref.
+- **Work-unit evidence (2026-09-28, both pushed):**
+  - `c11e74cb` "ci(repo): centralize the policy guard with the quota reasoning":
+    reusable `.github/workflows/_policy-guard.yml` called by all 15 check
+    workflows (single source of truth; message carries the quota math and the
+    runbook pointer). Review lineage `review-92dbdf0c26a63807` (high tier, 4
+    lenses) required one bounded correction — the refactor had dropped
+    `if: github.event_name == 'workflow_dispatch'` from the 15 callers, which
+    all four lenses proved would fail every run including the 4-day schedule.
+    Plan 17 lines / 16 used (15 caller gates + defense-in-depth inside the
+    guard), targeted validator approved, authority burned, pushed.
+  - `5a339c94` "ci(repo): enable corepack, pnpm cache and job timeouts": the
+    official `ubuntu-24.04` runner-image README lists Node 22 + npm but **no
+    pnpm**, so every `Verify pnpm` step would have failed on the first hosted
+    sweep with "pnpm is not on PATH". `corepack enable` now precedes the first
+    pnpm use in all 12 pnpm workflows (resolves the `packageManager` pin
+    pnpm@12.5.1 deterministically — immune to image drift), every pnpm
+    `setup-node` step caches the pnpm store (direct minute savings against the
+    2,000-min quota), and `bdd.yml` gained the `timeout-minutes` parity the
+    other workflows already had. Review lineage `review-a6121791cd309f9c`
+    (high tier, 4 lenses) approved on first pass (5 advisory findings only),
+    authority burned, pushed.
+- **Billing snapshot (2026-09-28, `GET /users/cryptoduels-team/settings/billing/usage`):**
+  Jun 506 / Jul 919 / Aug 2,742 / **Sep 2,424.5 min vs 2,000 free (121%)** —
+  hosted runs stay blocked until the Oct 1 reset. The 4-day staggered cadence
+  projects ~280-360 min/month (14-18%), i.e. the previous burn rate was 6-7x
+  what the cadence costs. GitHub emails usage alerts at 90% and 100% of the
+  included allowance (Settings → Billing → budgets/alerts) — recommended so the
+  exhaustion is never silent again.
