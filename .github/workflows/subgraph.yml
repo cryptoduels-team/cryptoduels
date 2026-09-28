@@ -106,14 +106,17 @@ jobs:
         run: pnpm exec graph test
         working-directory: subgraph
 
-  # Runs on GitHub-hosted ubuntu-latest (decision 2026-09-28). CI no longer
-  # depends on a permanently running local Linux runner. The failure mode
-  # changed from "queued 24h behind a self-hosted label" to "burns hosted
-  # minutes". The hosted-minute balance cannot be checked non-interactively
-  # (gh auth refresh -s user is needed); see docs/runbooks/ci-runners.md.
+  # Self-hosted Linux by necessity: GitHub-hosted runners are billing-blocked on
+  # this account. The 2026-09-28 attempt to move this job to ubuntu-latest never
+  # executed a step (3 s, 0 steps); GitHub's own annotation was: "The job was not
+  # started because recent account payments have failed or your spending limit
+  # needs to be increased." The LINUX_RUNNER gate stays so a runner outage can
+  # never park this job in queue for 24 hours; provisioning recipe and the
+  # billing finding: docs/runbooks/ci-runners.md.
   graph-test-linux:
     name: Subgraph test (Linux, matchstick)
-    runs-on: ubuntu-latest
+    if: vars.LINUX_RUNNER == 'true'
+    runs-on: [self-hosted, Linux]
     timeout-minutes: 15
 
     steps:
@@ -140,9 +143,6 @@ jobs:
       - name: Run graph build
         run: pnpm exec graph build
         working-directory: subgraph
-
-      - name: Install matchstick runtime dependency (libpq5)
-        run: sudo apt-get install -y --no-install-recommends libpq5
 
       # matchstick cannot follow pnpm symlinks, so the test needs a real folder.
       - name: Install real matchstick-as folder
