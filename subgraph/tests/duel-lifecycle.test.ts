@@ -99,7 +99,7 @@ describe("handleDuelCreated", () => {
     assert.fieldEquals("Duel", duelId.toString(), "tier", "1")
     assert.fieldEquals("Duel", duelId.toString(), "entryAmount", "1000000")
     assert.fieldEquals("Duel", duelId.toString(), "prizePool", "2000000")
-    assert.fieldEquals("Duel", duelId.toString(), "winner", "")
+    assert.fieldEquals("Duel", duelId.toString(), "winner", "null")
   })
 
   test("Player aggregate entities exist after DuelCreated", () => {

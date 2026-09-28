@@ -91,6 +91,11 @@ export function handleDuelCreated(event: DuelCreated): void {
   duel.blockTimestamp = event.block.timestamp
   duel.txHash = event.transaction.hash
 
+  // Player aggregates are indexed the moment a duel names them, so the
+  // leaderboard shows both participants before the duel resolves.
+  loadOrCreatePlayer(addressToBytes(event.params.player1))
+  loadOrCreatePlayer(addressToBytes(event.params.player2))
+
   duel.save()
 }
 
@@ -131,9 +136,11 @@ export function handleDuelResolved(event: DuelResolved): void {
   if (winnerHex == player1Hex) {
     player1.wins += 1
     player2.losses += 1
+    player1.totalWon = player1.totalWon.plus(event.params.prize)
   } else {
     player2.wins += 1
     player1.losses += 1
+    player2.totalWon = player2.totalWon.plus(event.params.prize)
   }
 
   // Track fees paid (split evenly)
