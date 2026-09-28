@@ -193,6 +193,37 @@ These will silently break the workflow if you're not aware of them:
 
 **Rule of thumb**: `@ref` works for interaction commands (`click`, `fill`, `type`, `hover`). For everything else (`eval`, `get`, `scrollintoview`), use CSS selectors via `querySelector` in an eval.
 
+## Agentation 3.1.x — New Features
+
+Latest stable: **3.1.2** (npm: <https://registry.npmjs.org/agentation>). No breaking changes from 3.0.x.
+
+### Iframe support (3.1.0+)
+
+Same-origin iframes now support element picking, nested frames, open shadow roots, and frame navigation. Saved single-element markers track their child document and hide while outside the frame's viewport.
+
+**Self-driving impact**: When annotating pages with iframes, the agent can select and annotate elements inside same-origin iframes using the same coordinate-click workflow. Cross-origin frames remain a security boundary — only the frame element itself is selectable, not its contents.
+
+### Keyboard shortcuts
+
+Agentation ships with global keyboard shortcuts enabled by default (`enableKeyboardShortcuts` prop). The self-driving workflow uses coordinate-based mouse events exclusively, so shortcuts won't interfere.
+
+### New programmatic props
+
+| Prop | Default | Relevance to self-driving |
+|------|---------|--------------------------|
+| `copyFormat` | `"markdown"` | Changes Copy output format; Send still receives structured markdown |
+| `identifyingAttributes` | `["data-testid", "data-test", "data-qa", "data-cy", "data-component"]` | Custom attributes for element identification; replaces defaults |
+| `enableKeyboardShortcuts` | `true` | Global shortcuts; self-driving uses mouse clicks only |
+| `portalContainer` | `document.body` | Place toolbar inside a host modal/popover boundary |
+| `useHashLocation` | `false` | Separate notes by URL hash fragment |
+| `webhookUrl` | - | Receive annotation events via HTTP webhook |
+
+### Enhanced annotation metadata
+
+Annotations now include additional fields when available: `computedStyles`, `accessibility`, `isMultiSelect`, `isFixed`, and `reactComponents` (via Agent Sync). When Agentation is connected to MCP, these enrich the structured output sent to the listening agent.
+
+Source: [npm — agentation](https://registry.npmjs.org/agentation)
+
 ## Two-Session Workflow (Full Self-Driving)
 
 With MCP connected (toolbar shows "MCP Connected"), annotations auto-send to any listening agent. This enables:

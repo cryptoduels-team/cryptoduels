@@ -1,4 +1,4 @@
-# Reglas verificables — Skill: nextjs16-skills (verificado 2026-08-31)
+# Reglas verificables — Skill: nextjs16-skills (verificado 2026-09-28)
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 
@@ -7,7 +7,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "next@^16.3.2"
-    description: "CryptoDuels usa Next.js ^16.3.2 (resuelve a 16.3.4). Último stable: 16.3.4 (2026-08-31, bugfix-only). Fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4"
+    description: "CryptoDuels usa Next.js ^16.3.2 (resuelve a 16.3.6). Último stable: 16.3.6 (2026-09-22, security fix: GHSA-vcvr-r3jv-pc5j). Fuente: https://github.com/vercel/next.js/releases/tag/v16.3.6"
     severity: error
 
   - id: nextjs16-skills/version-node

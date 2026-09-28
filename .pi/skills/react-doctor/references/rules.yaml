@@ -7,7 +7,7 @@ rules:
     type: version
     target: ".pi/skills/react-doctor/SKILL.md"
     expect: "upstream:"
-    description: "Skill react-doctor tiene version upstream (millionco/react-doctor@0.9.13) y version local (-cryptoduels.13)"
+    description: "Skill react-doctor tiene version upstream (millionco/react-doctor@0.9.14) y version local (-cryptoduels.14)"
     severity: info
 
   - id: react-doctor/config-file
@@ -134,4 +134,18 @@ rules:
     target: ".pi/skills/react-doctor/SKILL.md"
     expect: "--include-untracked"
     description: "0.7.7: nuevo flag CLI para incluir archivos no trackeados (requiere --staged o --diff)"
+    severity: info
+
+  - id: react-doctor/delta-rule-cleanup-0.9.14
+    type: discovery
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: "33 low-value rule IDs"
+    description: "0.9.14: retira 33 reglas de bajo valor y hace 26 opt-in — mejora score sin perder cobertura"
+    severity: info
+
+  - id: react-doctor/delta-use-fp-fix-0.9.14
+    type: discovery
+    target: ".pi/skills/react-doctor/SKILL.md"
+    expect: ".use() method"
+    description: "0.9.14: deja de reportar .use() locales como hooks React — directo fix para Playwright use FP"
     severity: info

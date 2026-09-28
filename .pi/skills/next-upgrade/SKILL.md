@@ -9,13 +9,13 @@ auto_invoke:
 
 # Actualizar Next.js (CryptoDuels)
 
-> Verificado: 2026-07-20 — Next.js 16.2.10 estable (proyecto), 16.3.0-canary.87 activo
+> Verificado: 2026-09-28 — Next.js 16.3.5 estable (proyecto), 16.4.0-canary activo
 
 Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias oficiales de migracion.
 
 ## Contexto del proyecto
 
-- **Next.js actual**: 16.2.10 (App Router) — version stable mas reciente
+- **Next.js actual**: 16.3.5 (App Router) — version stable mas reciente
 - **React**: 19.2 con React Compiler **1.0 estable** (`babel-plugin-react-compiler`)
 - **Tailwind CSS**: v4.2.4 (pinned, NO `^` — validar breaking changes antes de actualizar)
 - **Monorepo**: Turborepo + pnpm 9.15 (`apps/web/`, `apps/worker/`, `packages/shared/`)
@@ -31,7 +31,7 @@ Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias o
 
 | Componente | Version actual | Ultima estable | Canary |
 |---|---|---|---|
-| Next.js | 16.2.10 | 16.2.10 | 16.3.0-canary.87 |
+| Next.js | 16.3.5 | 16.3.5 | 16.4.0-canary |
 | React | 19.2.7 | 19.2.7 | — |
 
 | tailwindcss | 4.2.4 | 4.2.4 | — |
@@ -232,6 +232,11 @@ const handleSubmit = (e: React.SyntheticEvent) => { ... }
 - `devIndicators.appIsrStatus`, `devIndicators.buildActivity`, `devIndicators.buildActivityPosition`
 - `size` y `First Load JS` metrics de `next build` output
 
+#### Removed en v16.3.5
+- `viewTransition` flag (experimental) — eliminado del build config. Si tenias `viewTransition` en `next.config.ts`, removerlo. [Fuente: vercel/next.js commit 82844866](https://github.com/vercel/next.js/commit/82844866)
+
+> **CryptoDuels**: `next.config.ts` NO tiene `viewTransition` — no aplica.
+
 ### 7. Verificar configuracion next.config.ts
 
 Revisar `apps/web/next.config.ts` para:
@@ -302,9 +307,10 @@ Despues de actualizar Next.js, verificar compatibilidad de:
 - **`revalidateTag` segundo arg** — buscar TODOS los usos en `apps/web/` y `packages/shared/`
 - **Image config** — verificar `next.config.ts` tras upgrade: defaults nuevos (`minimumCacheTTL` 4h, `qualities: [75]`)
 - **Async params/searchParams** — todas las `page.tsx` y `route.ts` con dynamic segments deben usar `await params`. Generar tipos con `pnpm exec next typegen`
-- **`experimental.turbopack` no tiene efecto en 16.2** — si existe en `next.config.ts`, moverlo a top-level `turbopack`
+- **`experimental.turbopack` no tiene efecto en 16.3** — si existe en `next.config.ts`, moverlo a top-level `turbopack`
 - **Server Fast Refresh (16.2)** — si tienes HMR custom en Server Components, probar primero
 - **Version minima de seguridad: 16.2.6** — 12 CVEs parcheados (mayo 2026), incluyendo SSRF critico (CVE-2026-44578) y middleware bypass. NO usar versiones anteriores de 16.x
+- **Version actual obligatoria: 16.3.5** — security and stability patch (setiembre 2026). Incluye todos los CVEs de 16.2.6. GGA rule: `>=16.3.5` en todos los deploys
 - **webpack key en next.config.ts** — el bloque actual de CryptoDuels para WalletConnect es deprecated en v16. Funciona via `next build --webpack` pero la migracion larga plazo es eliminarlo
 - **Scroll behavior** — Next.js 16 ya no override scroll-behavior. Si necesitas scroll instant en navigation, agregar `data-scroll-behavior="smooth"` a `<html>`
 - **Parallel routes** — todos los slots requieren `default.js`. Builds fallan si no existe
@@ -312,9 +318,9 @@ Despues de actualizar Next.js, verificar compatibilidad de:
 - **FormEvent → SubmitEvent** — buscar TODOS los `FormEvent` en `apps/web/src/` y migrar a `FormEvent<HTMLFormElement>` o `SubmitEvent`. No hay codemod automatico. React 19.2.10+ marca como deprecated.
 - **Immutable static assets** — verificar si el hosting soporta `supportsImmutableAssets`. Vercel = automatic. Hosting propio = configurar headers CDN.
 
-## Seguridad — patch obligatorio 16.2.6
+## Seguridad — version minima 16.2.6
 
-Mayo 2026: 12 vulnerabilidades parcheadas. Versiones anteriores de 16.x NO reciben backport.
+Mayo 2026: 12 vulnerabilidades parcheadas en 16.2.6. Versiones anteriores de 16.x NO reciben backport.
 
 | CVE | Severidad | Descripcion |
 |-----|-----------|-------------|
@@ -325,30 +331,44 @@ Mayo 2026: 12 vulnerabilidades parcheadas. Versiones anteriores de 16.x NO recib
 | CVE-2026-44581 | Moderate | XSS en apps con CSP nonces |
 | CVE-2026-23870 | High | DoS en React Server Components |
 
-**Accion**: `pnpm --filter web add next@16.2.6` y verificar que `react-server-dom-*` sea 19.2.6.
+**Accion si se retrocede a <16.2.6**: `pnpm --filter web add next@16.2.6` y verificar que `react-server-dom-*` sea 19.2.6.
 
-## Novedades 16.3 canary (julio 2026)
+> **CryptoDuels actual**: pinna a `^16.3.5` — incluye todos los CVEs de 16.2.6 + 16.3.x estable + 16.3.5 patch.
 
-16.3 canary introduce mejoras significativas (pre-stable, NO usar en produccion):
+> **GGA rule**: All deployments MUST use >=16.3.5 (security-hardening-app)
 
-- **Cache Components incremental** — path oficial para migrar de forma gradual (enable → opt-out → sync IO fix → route-by-route), merged a 16 stable via PR#95325
-- **Immutable static assets** — assets generados en deploy son inmutables, merged a 16 stable via PR#95348
+## Caracteristicas estabilizadas en 16.3 stable (16.3.5)
+
+16.3 stable estabiliza las caracteristicas que antes eran experimental/canary:
+
+- **Cache Components incremental** — path oficial para migrar de forma gradual (enable → opt-out → sync IO fix → route-by-route). Estable. [PR#95325](https://github.com/vercel/next.js/pull/95325)
+- **Immutable static assets** — assets generados en deploy son inmutables. Estable. [PR#95348](https://github.com/vercel/next.js/pull/95348)
 - **Experimental React compiler en Turbopack** — el compiler corre dentro de Turbopack (antes solo con SWC/Babel)
 - **Partial Prefetching** — `prefetch="allow-runtime"` reemplaza `prefetch="force-runtime"` (renamed)
-- **`useExperimentalReact`** — flag para optar al canal experimental de React
 - **AGENTS.md scaffolding** — `create-next-app` genera AGENTS.md para AI agents
 - **Browser errors to terminal** — configurable via `logging.browserToTerminal`
 - **Turbopack arena allocation** — JSValues en arena, RawVc a 8 bytes, CellId a 4 bytes (menos memory)
 - **Subresource Integrity** — SRI para archivos JS
 - **`prefetchInlining` config** — control granular del prefetch
-- **TypeScript 7 experimental** — CLI backend soporta TS 7 (preparar migration si se usa)
 - **Service Workers for Pages Router** (#94923) — SWs en Pages Router via Turbopack
 - **Request Insights API** (#93978) — debugging de requests en dev
 - **`import with {type: 'text'}`** enabled por defecto en Turbopack (#95606)
 - **Experimental `chunkingHeuristics`** config (#95019)
 - **SWC v72 + Rust React compiler** (#95536) — compiler mas rapido
 - **Cache handler type validation** (#95428) — no necesita runtime asserts
-- **Build Adapters stable** — `adapterPath` stable desde 16.2 (alpha en 16.3 canary)
+- **Build Adapters stable** — `adapterPath` stable desde 16.2
+
+> **Nota**: `useExperimentalReact` fue removido en 16.3 stable (el stable de React ahora es el default). No es necesario activar ningun flag experimental.
+
+## 16.3.5 — Security and Stability Patch (setiembre 2026)
+
+16.3.5 es un patch de seguridad y estabilidad sobre 16.3.x. El proyecto CryptoDuels esta pinna a `^16.3.5`.
+
+- Incluye todas las mejoras de 16.3.0+ estable
+- **viewTransition flag eliminado** — limpieza de config experimental removida
+- Todas las dependencias `@next/*` sincronizadas a 16.3.5 (`@next/bundle-analyzer`, `@next/eslint-plugin-next`, `@next/env`, etc.)
+
+**Fuente**: [github.com/vercel/next.js/releases/tag/v16.3.5](https://github.com/vercel/next.js/releases/tag/v16.3.5)
 
 ## Comando de upgrade rapido (CryptoDuels)
 

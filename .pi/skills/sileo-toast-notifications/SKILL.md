@@ -21,12 +21,12 @@ metadata:
     - "**/*notification*"
     - "**/*sileo*"
   priority: 55
-  version: "0.2.0"
+  version: "0.1.5"
 ---
 
 # sileo-toast-notifications
 
-> Actualizado: 2026-08-26 — NPM v0.1.5 estable (sin releases nuevos). API verificada via docs oficiales (sileo.aaryan.design). Reagregado `theme` prop al Toaster (aunado post-2026-07), corregido typo `Toader`→`Toaster`, fix encoding `creci6`→`creció`, y nota ARIA assertive. Se mantuvo Sonner como alternativa preferente (shadcn official, activamente mantenida, ~400% growth en 2026).
+> Actualizado: 2026-09-28 — NPM v0.1.5 estable (sin releases nuevos). Actualizado metadata version a 0.1.5, corregido `version: 0.2.0` → `0.1.5`, documentado Toaster `theme="light"` del layout real, y alineado seccion 10 con wrapper notify.ts real (signatura `notify(title, opts)` con stack cap, no `notify.success()` por metodo). Se mantuvo Sonner como alternativa preferente (shadcn official, activamente mantenida, ~400% growth en 2026).
 
 Physics-based toast notifications for React. Spring animations + gooey SVG morphing. Launched February 2026 — v0.1.5. Peer dep: React >=18. Runtime dep: `motion ^12.34.0`.
 
@@ -49,7 +49,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="es">
       <body>
-        <Toaster position="bottom-right" roundness={16} offset={{ top: 16, right: 16 }} />
+        <Toaster
+          position="bottom-right"
+          theme="light"
+          options={{
+            fill: "#171717",
+            roundness: 16,
+            duration: 5000,
+          }}
+        />
         {children}
       </body>
     </html>
@@ -68,9 +76,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 | `options` | `Partial<SileoOptions>` | — | Defaults merged into every toast |
 | `children` | `ReactNode` | — | App content to render alongside toasts |
 | `roundness` | `number` | (via options) | Border radius in px (documented per-toast; can also set via Toaster options) |
-| `theme` | `"light" \| "dark" \| "system"` | — | Auto-sets fill based on OS color scheme; `"system"` follows OS preference |
+| `theme` | `"light" \| "dark" \| "system"` | `"system"` | Sets text color contrast relative to fill. `"light"` produces light text, `"dark"` produces dark text. CryptoDuels uses `theme="light"` because toasts use dark fill (dark backgrounds with light text). |
 
-Fuente: [sileo aaryan.design/docs/api/toaster](https://sileo.aaryan.design/docs/api/toaster)
+Fuente: [sileo aaryan.design/docs/api/toaster](https://sileo.aaryan.design/docs/api/toaster), [CryptoDuels apps/web/app/layout.tsx](C:/Users/chris/orca/workspaces/cryptoduels/auto-a-skills-frontend-run-2-20260928T2200/apps/web/app/layout.tsx)
 
 ## 2. Basic Usage
 
@@ -208,8 +216,22 @@ CryptoDuels recommendation: `bottom-right` — keeps game area unobstructed.
 
 The `fill` prop sets the SVG background. Use `"#171717"` or `"black"` for dark toasts:
 
+CryptoDuels uses dark fill with light text via `theme="light"` at the Toaster level:
+```tsx
+<Toaster
+  position="bottom-right"
+  theme="light"            // light text on dark background
+  options={{
+    fill: "#171717",        // dark toast background
+    roundness: 16,
+    duration: 5000,
+  }}
+/>
+```
+
+Per-toast override examples:
 ```ts
-sileo.success({ title: "Duel won", fill: "black", styles: { badge: "bg-white/20!" } });
+sileo.success({ title: "Duel won", fill: "#1a1a2e", styles: { badge: "bg-white/20!" } });
 sileo.warning({ title: "Maintenance", duration: null }); // sticky
 sileo.info({ title: "VRF pending", icon: <SpinnerIcon /> });
 sileo.info({ title: "Matchmaking", duration: null, autopilot: false });
@@ -276,9 +298,11 @@ Source: [sileo aaryan.design/docs/styling#css-variables](https://sileo.aaryan.de
 ```tsx
 <Toaster
   position="bottom-right"
+  theme="light"
   options={{
     fill: "#171717",
     roundness: 16,
+    duration: 5000,
     styles: {
       title: "text-white!",
       description: "text-white/75!",
@@ -330,30 +354,51 @@ Sileo uses `aria-live="polite"` on viewport sections and respects `prefers-reduc
 
 **Choose Sonner** when you need battle-tested, actively-maintained. ~400% growth in 2026, shadcn/ui standard for React 19 + shadcn.
 
-## 10. Wrapper de abstraccion (CryptoDuels)
+## 10. Wrapper `notify()` (CryptoDuels)
+
+Implementacion real en `apps/web/src/shared/lib/notify.ts`:
 
 ```ts
-// apps/web/lib/notify.ts
+// apps/web/src/shared/lib/notify.ts
 import { sileo } from "sileo";
 import type { SileoOptions } from "sileo";
 
-type N = { title: string; description?: string; duration?: number | null };
-type NBtn = N & { button: { title: string; onClick: () => void } };
+const MAX_TOASTS = 3;
+const activeToastIds: string[] = [];
 
-export const notify = {
-  success: (o: N) => sileo.success({ title: o.title, description: o.description, duration: o.duration ?? undefined }),
-  error:   (o: N) => sileo.error({ title: o.title, description: o.description, duration: o.duration ?? undefined }),
-  warning: (o: N) => sileo.warning({ title: o.title, description: o.description, duration: o.duration ?? undefined }),
-  info:    (o: N) => sileo.info({ title: o.title, description: o.description, duration: o.duration ?? undefined }),
-  action:  (o: NBtn) => sileo.action({ title: o.title, description: o.description, duration: o.duration ?? undefined, button: o.button }),
-  dismiss: (id: string) => sileo.dismiss(id),
-  clear:   (position?: string) => sileo.clear(position as never),
-  promise: <T,>(p: Promise<T> | (() => Promise<T>), msgs: { loading: N; success: N | ((v: T) => N); error: N | ((e: unknown) => N) }) =>
-    sileo.promise(p as Promise<T>, msgs as never),
-};
+export function notify(title: string, options?: Omit<SileoOptions, "title">) {
+  // Stack cap: dismiss the OLDEST toast when full.
+  while (activeToastIds.length >= MAX_TOASTS) {
+    const oldest = activeToastIds.shift();
+    if (oldest) sileo.dismiss(oldest);
+  }
+  const id = sileo.show({ title, ...options });
+  activeToastIds.push(id);
+  return id;
+}
+
+export function notifyPromise<T>(
+  loadingTitle: string,
+  fn: () => Promise<T>,
+  options?: { success: SileoOptions; error: SileoOptions },
+) {
+  return sileo.promise(fn, {
+    loading: { title: loadingTitle, type: "loading" },
+    success: options?.success ?? { title: "Completado" },
+    error:   options?.error   ?? { title: "Error" },
+  });
+}
+
+export function dismissToast(id: string) { sileo.dismiss(id); }
 ```
 
-Reglas: NUNCA importar `sileo` directamente en componentes. Solo `notify`. Permite migrar a Sonner cambiando un solo archivo.
+**Diferencias con el patron de ejemplo anterior:**
+- Firma: `notify(title, opts)` (funcion simple, no `notify.success()` por metodo)
+- Usa `sileo.show()` internamente (no los metodos shorthand `sileo.success()` etc.)
+- Stack cap MAX=3 con FIFO dismiss del mas antiguo
+- `notifyPromise()` acepta `(loadingTitle, fn, options)` — firma mas simple que `sileo.promise()` raw
+
+**Reglas:** NUNCA importar `sileo` directamente en componentes. Solo `notify`. Permite migrar a Sonner cambiando un solo archivo.
 
 ## 11. CryptoDuels — Eventos criticos
 
@@ -400,6 +445,11 @@ Reglas: NUNCA importar `sileo` directamente en componentes. Solo `notify`. Permi
 | 6 | Rich description | Sin ejemplo | Se agrega ejemplo de contenido rico con JSX | Seccion "Custom Description" existe en docs/styling (ver [sileo aaryan.design/docs/styling](https://sileo.aaryan.design/docs/styling)) |
 | 7 | roundness performance | Sin advertencia | Nota de rendimiento SVG blur | Documentado en [docs/styling#roundness](https://sileo.aaryan.design/docs/styling#roundness) |
 | 8 | ARIA live assertive | Sin mencion en section 7 | Nota de `<Toaster aria-live="assertive">` | Mejora de accesibilidad para tx confirmaciones criticas |
+| 9 | Metadata version | `0.2.0` | `0.1.5` | Package.json pinna a `^0.1.5`; skill metadata debe coincidir |
+| 10 | Toaster en layout.tsx | Ejemplo simplificado sin `theme`/`options` | Ejemplo real con `theme="light"`, `fill`, `duration` | Alineado con `apps/web/app/layout.tsx` real |
+| 11 | Wrapper notify (seccion 10) | Patron `notify.success()` con tipos N/NBtn | Firma real `notify(title, opts)` con stack cap MAX=3 | Alineado con `apps/web/src/shared/lib/notify.ts` real |
+| 12 | Fill Color (seccion 6) | Solo ejemplos per-toast | Seccion CryptoDuels `theme="light"` + per-toast examples | Documentado patron de configuracion real del layout |
+| 13 | Reglas rules.yaml | `notify.ts`, `MAX`, `src/**`, `Toaster` genérico | `notify(`, `MAX_TOASTS`, `theme="light"`, dominio especifico | Reglas verificables alineadas con implementation real |
 
 ## 14. Reference Map
 

@@ -2,8 +2,8 @@
 name: nextjs-rate-limiting-protection
 description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, GCRA leaky bucket, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
 version: "2.6"
-verificado: 2026-08-31
-next_version: "16.3.4"
+verificado: 2026-09-23
+next_version: "16.3.6"
 trigger: "cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js"
 scope: frontend
 auto_invoke:
@@ -179,6 +179,8 @@ export async function POST(request: Request) {
 > Para una implementacion in-memory educativa (no apta para produccion distribuida), ver el repo `upstash/ratelimit-js`. CryptoDuels en Vercel usa siempre Upstash + Redis — NO escribir limiters in-memory propios.
 
 ## Upstash Ratelimit Version History
+
+> `@upstash/ratelimit` no ha tenido cambios entre 16.3.4 y 16.3.6 — la tabla sigue vigente.
 
 Cada version de `@upstash/ratelimit` tiene cambios que impactan la configuracion en CryptoDuels.
 
@@ -396,11 +398,31 @@ Siempre incluir headers informativos en respuestas rate-limited:
 
 > **Body-stream DoS (Oct 2025, fixed en 15.5.5 / 16.0.0)**: Ver `references/ddos-advanced.md` para defense-in-depth completo y patrón DAL.
 
-## Next.js 16.3.4 Impacto en Rate Limiting
+## Next.js 16.3.6 Impacto en Rate Limiting
 
-Updated: 2026-08-31 (crypto-duels `next@^16.2.10` dist-tag → stable `16.3.4`)
+Updated: 2026-09-23 (crypto-duels `next@^16.3.5` dist-tag → `16.3.6` latest stable)
 
-> **16.3.4 (2026-08-31)**: follow-up de 16.3.3, solo bugfixes — re-habilita AVIF Image Optimization (#97949), fix recursión infinita en testmode passthrough fetch (#97691), fix alias `@typescript/typescript6` (#97997), fix `crossOrigin` sin set en manifests de Turbopack (#97930). Sin breaking changes en `proxy.ts`/middleware ni Route Handlers y sin CVEs nuevos tras el security release del 2026-08-25 → **sin impacto en rate limiting**. Fuente: [v16.3.4 release notes](https://github.com/vercel/next.js/releases/tag/v16.3.4)
+### 16.3.6 — Security Patch (2026-09-22)
+
+RCE en `next/og ImageResponse`. Si CryptoDuels usa `next/og` en algun endpoint (metadatos OG, preview de duelos), vulnerabilidad permite ejecucion remota via SVG/OG images maliciarios. Mitigacion: si NO se usa `next/og`, impacto nulo. Si se usa, actualizar a 16.3.6 inmediatamente.
+
+- Fuente: [GitHub Advisory GHSA-vcvr-r3jv-pc5j](https://github.com/vercel/next.js/security/advisories/GHSA-vcvr-r3jv-pc5j)
+- **CryptoDuels**: Upgrade a **16.3.6** como prioridad CRITICA. Verificar si se usa `next/og`.
+
+### 16.3.5 — Bugfixes (2026-09-11)
+
+Backports sin impacto en rate limiting:
+
+- Skip 0-byte disk LRU cache (#98185) — Sin impacto
+- Reject empty images in cache (#98186) — Sin impacto
+- Emit whole-app server NFTs (#98167) — Sin impacto
+- CSP nonce a script tags de loading (#98403) — **Relevante**: refuerza CSP, compatible con security-hardening-app
+- Fix `use cache` prerender signal (#98448) — Sin impacto
+- Fuente: [v16.3.5 release notes](https://github.com/vercel/next.js/releases/tag/v16.3.5)
+
+### 16.3.4 (2026-08-31)
+
+follow-up de 16.3.3, solo bugfixes — re-habilita AVIF Image Optimization (#97949), fix recursión infinita en testmode passthrough fetch (#97691), fix alias `@typescript/typescript6` (#97997), fix `crossOrigin` sin set en manifests de Turbopack (#97930). Sin breaking changes en `proxy.ts`/middleware ni Route Handlers y sin CVEs nuevos tras el security release del 2026-08-25 → **sin impacto en rate limiting**. Fuente: [v16.3.4 release notes](https://github.com/vercel/next.js/releases/tag/v16.3.4)
 
 Breaking / deprecations relevantes:
 
@@ -419,45 +441,18 @@ Breaking / deprecations relevantes:
 
 ### DDoS Mitigations (16.3)
 
-New in 16.3.0 — body size limits y request inspection:
-
-- **`bodySizeLimit`** en Route Handlers — nueva opcion en `RequestInit` para limitar size del body. Previene DoS de body-stream desde el handler level.
-- **`next internal post-build`** — reemplaza `next internal trace` para diagnostics de compilacion. Útil en CI para detectar errors de rate limiting en build-time.
-- **Turbopack file system cache default** — `next dev` y `next build` usan disk cache automaticamente. Sin impacto en rate limiting.
-- **MCP `get_compilation_issues`** — diagnostico pre-build. Verificar rate limiter en CI antes de deploy: `npx next-mcp get_compilation_issues`
-
-```typescript
-// Route Handler bodySizeLimit (16.3+)
-export async function POST(request: Request) {
-  // 1MB body limit en handler
-  if (request.body) {
-    const reader = request.body.getReader()
-    let totalBytes = 0
-    const maxBytes = 1 * 1024 * 1024 // 1MB
-    
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      totalBytes += value?.length ?? 0
-      if (totalBytes > maxBytes) {
-        throw new Error('Body too large')
-      }
-    }
-  }
-  // ... rest of handler
-}
-```
+Ver `references/ddos-advanced.md` para patrón `bodySizeLimit` en Route Handlers (16.3+) y defense-in-depth completo contra body-stream DoS.
 
 ### CRITICO: CVEs 16.3.3 (2026-08-25) — RCE
 
-**BLOCKER upgrade obligatorio.** Dos vulnerabilidades Criticas en 16.3.3 que afectan directamente la superficie de ataque de rate limiting y proxy.ts:
+**BLOCKER upgrade obligatorio.** Múltiples vulnerabilidades Criticas acumuladas que afectan directamente la superficie de ataque de rate limiting y proxy.ts:
 
 | CVE | Advisory | Severidad | Impacto |
 |-----|----------|-----------|---------|
 | **CVE-2026-75604** (path traversal) | [GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36) | **Critical (CVSS 9.0)** | Unauthenticated RCE en servidores Windows. Path traversal (CWE-22) en Pages/App Router sin Cache Components. `proxy.ts` en Node.js — vector de ataque directo si se despliega en Windows. |
 | **Sin CVE asignado** | [GHSA-2xp9-vwfh-vxw4](https://github.com/vercel/next.js/security/advisories/GHSA-2xp9-vwfh-vxw4) | **Critical (CVSS 9.5)** | Unauthenticated RCE en Image Optimization API via `libheif`/`sharp` con AVIF. CryptoDuels no usa AVIF — impacto mitigado. |
 
-> **CryptoDuels**: Upgrade a **16.3.3 o superior** (latest stable: **16.3.4**) como prioridad CRITICA inmediata. CVE-2026-75604 afecta Windows — Railway usa Linux, pero dev environments pueden ser Windows. `proxy.ts` + Windows RCE = superficie de ataque directa. Fuente: [GitHub Advisory GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36) + [release notes](https://github.com/vercel/next.js/releases/tag/v16.3.3)
+> **CryptoDuels**: Upgrade a **16.3.6** como prioridad CRITICA inmediata. CVE-2026-75604 afecta Windows — Railway usa Linux, pero dev environments pueden ser Windows. `proxy.ts` + Windows RCE = superficie de ataque directa. Verificar si se usa `next/og` para cerrar GHSA-vcvr-r3jv-pc5j. Fuentes: [GitHub Advisory GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36) + [GHSA-vcvr-r3jv-pc5j](https://github.com/vercel/next.js/security/advisories/GHSA-vcvr-r3jv-pc5j)
 
 ---
 

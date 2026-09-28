@@ -16,6 +16,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "gsap 3.15.0 / @gsap/react 2.1.2"
+  lastUpdated: "2026-09-28"
   filePattern:
     - "**/*animation*"
     - "**/*gsap*"
@@ -106,7 +107,22 @@ useGSAP(() => {
 |--------|---------|-------------|
 | `scope` | component root | Limits selector text to descendants of this ref/element/string |
 | `dependencies` | `[]` | Re-run when values change. `null` forces re-run every render (avoid) |
-| `revertOnUpdate` | `false` | Revert + re-run on every dep change, not just unmount — use when you want animations to revert on dependency changes, not just on unmount (fuente: https://gsap.com/resources/React) |
+| `revertOnUpdate` | `false` | Revert + re-run on every dep change, not just unmount — **strongly recommended for React 19 Compiler** to prevent stale animations when deps change (fuente: https://gsap.com/resources/React) |
+
+### React 19 Compiler pattern — always use `revertOnUpdate: true` with deps
+
+When using `dependencies` with `useGSAP`, **always set `revertOnUpdate: true`** in React 19. The Compiler's aggressive memoization can skip re-runs that `useGSAP` needs to update tweens, leaving animations stale. With `revertOnUpdate: true`, `useGSAP` reverts and re-executes the animation callback on every dep change, ensuring the animation stays in sync with React state (fuente: https://gsap.com/resources/React).
+
+```tsx
+// ✅ Safe — animations update when phase changes
+useGSAP(() => {
+  if (phase === 'active') {
+    gsap.to('.panel', { height: 'auto', opacity: 1, duration: 0.4 });
+  } else {
+    gsap.to('.panel', { height: 0, opacity: 0, duration: 0.3 });
+  }
+}, { dependencies: [phase], revertOnUpdate: true, scope: containerRef });
+```
 
 ### Cleanup function return
 
@@ -121,10 +137,14 @@ useGSAP(() => {
 
 ### `useGSAP.headless` mode
 
+Creates a context without executing any animation code — useful when you only need `contextSafe` for event-driven tweens:
+
 ```tsx
 const { context, contextSafe } = useGSAP.headless();
 const safeCallback = contextSafe(() => { gsap.to('.el', { opacity: 0 }); });
 ```
+
+> ⚠️ **Manual revert required:** context created via `headless()` does NOT auto-revert. Call `context.revert()` on unmount (fuente: https://gsap.com/resources/React).
 
 ### React Compiler compatibility (CryptoDuels)
 
@@ -312,7 +332,7 @@ SplitText v3.13 removed two breaking options. If splitting text on the landing p
 - **`position: "absolute"` removed** — SplitText no longer wraps characters with absolute positioning. Elements now flow naturally in document layout. If you relied on the old behavior, wrap the container in a positioned parent.
 - **`lineThreshold` removed** — line-breaking behavior changed; SplitText auto-splits by whitespace and flow by default.
 - **`reorder: false` default** — characters no longer reorder to match document flow visually.
-- **Auto-split responsive (3.13+)** — SplitText supports `autoSplit: true` for re-splitting on resize. To stop, call `splitText.kill()` (added in v3.14.0) (fuente: https://github.com/greensock/GSAP/releases/tag/3.14.0).
+- **Auto-split responsive (3.13+)** — SplitText supports `autoSplit: true` for re-splitting on resize. To stop, call `splitText.kill()` (added in v3.14.0). Always call `splitRef.current?.kill()` in the cleanup return to prevent memory leaks on unmount (fuente: https://github.com/greensock/GSAP/releases/tag/3.14.0).
 
 Migration example:
 
