@@ -42,6 +42,8 @@ Los triggers `push` y `pull_request` se mantienen para que los intentos fuera de
 
 Un `workflow_dispatch` activa el job `policy-guard` que termina con `exit 1` y un mensaje indicando cómo ejecutar fuera de cadencia. Costo: ~1 min de runner time, solo si alguien intenta manualmente.
 
+El guardián vive en un único workflow reutilable `.github/workflows/_policy-guard.yml` (fuente única de verdad) que todas las 15 gates invocan con `uses:`. Su mensaje de rechazo incluye la razón de cuota (2,236 min usados en septiembre 2026 sobre los 2,000 del Free plan) y enlaza a esta runbook. El workflow reutilable declara explícitamente `permissions: contents: read`. El nombre visible del job (`CI policy block (schedule only)`) se mantiene en el callable, no en los llamadores.
+
 ### Riesgo aceptado: latencia de verificación (decisión del director, 2026-09-28)
 
 Gatear todos los jobs reales a `schedule` significa que **push y pull_request no

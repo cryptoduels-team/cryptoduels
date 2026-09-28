@@ -36,15 +36,8 @@ permissions:
 
 jobs:
   policy-guard:
-    name: CI policy block (schedule only)
     if: github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Refuse out-of-cadence run
-        run: |
-          echo "::error::CI runs only on the 4-day schedule (cron '*/4'). A manual run is blocked by policy. To execute out of cadence, remove the schedule-only guard on the real jobs for one commit."
-          exit 1
+    uses: ./.github/workflows/_policy-guard.yml
 
   test:
     name: Contract Tests
