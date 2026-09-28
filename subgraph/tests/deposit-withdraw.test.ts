@@ -28,6 +28,12 @@ function createWithdrawnEvent(player: Address, amount: BigInt): Withdrawn {
   return newTypedMockEventWithParams<Withdrawn>(params)
 }
 
+// The mapping keys Deposit and Withdrawal by txHash ++ logIndex, and matchstick
+// stores a Bytes id as its hex string, which is what fieldEquals must be handed.
+function logId(event: ethereum.Event): string {
+  return event.transaction.hash.concat(Bytes.fromI32(event.logIndex.toI32())).toHexString()
+}
+
 // --- Tests ---
 
 describe("handleDeposited", () => {
@@ -53,9 +59,9 @@ describe("handleDeposited", () => {
     assert.entityCount("Player", 1)
 
     // Check Deposit entity fields
-    // id = txHash.concat(logIndex) — verify the deposit exists with correct player and amount
-    assert.fieldEquals("Deposit", "0", "player", player.toHex())
-    assert.fieldEquals("Deposit", "0", "amount", amount.toString())
+    let depositId = logId(event)
+    assert.fieldEquals("Deposit", depositId, "player", player.toHex())
+    assert.fieldEquals("Deposit", depositId, "amount", amount.toString())
 
     // Check Player created
     assert.fieldEquals("Player", player.toHex(), "totalDuels", "0")
@@ -73,16 +79,16 @@ describe("handleDeposited", () => {
     handleDeposited(event1)
 
     let event2 = createDepositedEvent(player, amount2)
-    // Distinct log index: the mapping derives the Deposit id from txHash +
-    // logIndex, so two identical mocks would collide into one entity.
-    event2.logIndex = BigInt.fromI32(1)
+    // Every mock starts at logIndex 1 (newMockEvent's default), so two identical
+    // mocks derive the same Deposit id and the second overwrites the first.
+    event2.logIndex = BigInt.fromI32(2)
     handleDeposited(event2)
 
     assert.entityCount("Deposit", 2)
 
     // Both deposits reference the same player
-    assert.fieldEquals("Deposit", "0", "player", player.toHex())
-    assert.fieldEquals("Deposit", "1", "player", player.toHex())
+    assert.fieldEquals("Deposit", logId(event1), "player", player.toHex())
+    assert.fieldEquals("Deposit", logId(event2), "player", player.toHex())
   })
 })
 
@@ -108,8 +114,9 @@ describe("handleWithdrawn", () => {
     assert.entityCount("Withdrawal", 1)
     assert.entityCount("Player", 1)
 
-    assert.fieldEquals("Withdrawal", "0", "player", player.toHex())
-    assert.fieldEquals("Withdrawal", "0", "amount", amount.toString())
+    let withdrawalId = logId(event)
+    assert.fieldEquals("Withdrawal", withdrawalId, "player", player.toHex())
+    assert.fieldEquals("Withdrawal", withdrawalId, "amount", amount.toString())
   })
 })
 
@@ -145,9 +152,11 @@ describe("deposit and withdraw flow", () => {
     assert.entityCount("Player", 1)
 
     // Verify both entities exist with correct amounts
-    assert.fieldEquals("Deposit", "0", "player", player.toHex())
-    assert.fieldEquals("Deposit", "0", "amount", depositAmount.toString())
-    assert.fieldEquals("Withdrawal", "0", "player", player.toHex())
-    assert.fieldEquals("Withdrawal", "0", "amount", withdrawAmount.toString())
+    let depId = logId(depositEvent)
+    let wdId = logId(withdrawEvent)
+    assert.fieldEquals("Deposit", depId, "player", player.toHex())
+    assert.fieldEquals("Deposit", depId, "amount", depositAmount.toString())
+    assert.fieldEquals("Withdrawal", wdId, "player", player.toHex())
+    assert.fieldEquals("Withdrawal", wdId, "amount", withdrawAmount.toString())
   })
 })
