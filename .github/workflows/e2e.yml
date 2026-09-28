@@ -87,10 +87,15 @@ jobs:
           # repository consumes git or gh credentials (audited 2026-09-23).
           persist-credentials: false
 
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
       - name: Setup Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
+          # Cache the pnpm store: every saved minute counts against the 2,000-min free quota.
+          cache: 'pnpm'
 
       - name: Verify pnpm
         run: |
@@ -196,9 +201,14 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
+          # Cache the pnpm store: every saved minute counts against the 2,000-min free quota.
+          cache: 'pnpm'
 
       - name: Verify pnpm
         run: |

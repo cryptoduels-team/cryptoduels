@@ -36,6 +36,7 @@ jobs:
   bdd-tests:
     name: BDD (parallel + shard)
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -48,10 +49,15 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
       - name: Setup Node ${{ matrix.node-version }}
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node-version }}
+          # Cache the pnpm store: every saved minute counts against the 2,000-min free quota.
+          cache: 'pnpm'
 
       - name: Verify pnpm
         run: |
@@ -130,6 +136,7 @@ jobs:
   bdd-gate:
     name: PR Gate
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [bdd-tests]
     if: always() && github.event_name == 'schedule'
 
