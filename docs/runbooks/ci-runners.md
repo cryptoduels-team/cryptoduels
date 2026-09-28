@@ -2,17 +2,15 @@
 
 ## Política actual: todo hospedado en GitHub, cero infraestructura local
 
-**Fecha de decisión:** 2026-09-28 (segundo mensaje del director, suprime la decisión anterior de mantener deploys en self-hosted).
+**Fecha de decisión:** 2026-09-28 (tercer mensaje del director: se restaura el modelo de agosto — deploys por integraciones, no por Actions).
 
 ### Principio rector
 
 **Todo CI corre sobre GitHub-hosted runners, nada local en ejecución.** No hay
 distros WSL (eliminadas), no hay daemon ni acceso de Inicio, y `LINUX-RUNNER-1`
-y `CHRISTIAN-W11-2` fueron desregistrados. Única excepción, deliberada:
-`CHRISTIAN-W11` sigue registrado pero **parado y offline** como fallback
-transitorio hasta que Billing & plans esté arreglado y un deploy hosted salga
-en verde; recién entonces se desregistra y se borra `C:\actions-runner` (ver
-"Consecuencia para el deploy" más abajo y la secuencia de salida).
+y `CHRISTIAN-W11-2` fueron desregistrados. No queda infraestructura self-hosted:
+`CHRISTIAN-W11` se desregistra y se borra `C:\actions-runner` directamente con
+este cambio; no queda fallback transitorio.
 
 ### Cadencia
 
@@ -70,7 +68,6 @@ Fuente: [docs.github.com/en/actions/concepts/billing-and-usage](https://docs.git
 - **2,000 min/mes** incluidos (Linux x1 multiplier, private repos)
 - Sweep completo medido: ≈ 22 min de job time ≈ 35–45 min de runner time (incluyendo checkout, setup, installs)
 - 8 sweeps/mes ≈ 280–360 min (14–18% de quota)
-- Per-merge deploy ≈ 1–2 min (esta rama, `deploy-worker.yml`)
 - Sin un payment method válido, el uso se **bloquea** una vez que se agota la cuota — esto no afecta el uso de la cuota incluida, pero sí cualquier excedente
 - Los runners self-hosted son gratuitos, pero **ya no existen** en este repositorio (decisión 2026-09-28, supraseda decisiones anteriores)
 
@@ -84,13 +81,6 @@ La cuenta actualmente falla antes del step 1 con la anotación de GitHub: "recen
 
 No podemos leer esto de forma no interactiva (`gh auth refresh -s user` requiere intervención del user).
 
-- **Consecuencia para el deploy:** `deploy-worker.yml` ya corre en hosted, así
-  que mientras el bloqueo de billing siga en pie **cada merge a main falla el
-  deploy y producción no se actualiza** — el mismo fallo de "234 commits de
-  retraso" que ese workflow existe para evitar. Secuencia de salida:
-  (1) arreglar Billing & plans, (2) verificar un deploy hosted en verde,
-  (3) recién entonces desregistrar `CHRISTIAN-W11` y borrar `C:\actions-runner`.
-
 ### Límites relevantes (docs.github.com/en/actions/reference/limits)
 
 - 6h por job (workflow puede configurar menos; este repo usa `timeout-minutes`)
@@ -100,11 +90,27 @@ No podemos leer esto de forma no interactiva (`gh auth refresh -s user` requiere
 
 ## Historial (lecciones y prácticas ya no vigentes)
 
-### Era self-hosted (2026-09-20 → 2026-09-28)
+#### deploy-worker.yml: workflow retirado (2026-09-22 → 2026-09-28)
 
-Inicialmente los hosted runners aparecieron como no disponibles (bloqueos de billing), por lo que se migró `deploy-worker.yml` a un runner self-hosted Windows (`CHRISTIAN-W11`) para evitar costo en deploys. Esto fue la única justificación para mantener infraestructura local.
+El workflow `deploy-worker.yml` existió del 2026-09-22 al 2026-09-28 como camino
+authoritativo de deploy para el worker service a través de GitHub Actions hosted.
+Fallo desde 2026-09-24 y fue retirado el 2026-09-28 (tercer mensaje) porque:
 
-**Suprasedado por decisión del director 2026-09-28 (segundo mensaje):** zero local infrastructure — no self-hosted runners, no WSL, no daemon; todo CI en GitHub-hosted Free-plan runners. El runner fue desregistrado.
+1. Los hosted runs están bloqueados por billing (ya no ejecuta nada).
+2. El director decide que **no debe usarse GitHub Actions para deploys**, como en
+   agosto: los deploys regresan a las integraciones (Railway → GitHub→Railway
+   integration, Vercel → integración Vercel verificada en vivo con un Preview por
+   push hoy).
+3. Esto elimina toda razón para mantener un runner self-hosted local.
+
+**Caveat:** La integración GitHub→Railway se encontró previamente no confiable en
+este proyecto (saltó deploys y dejó producción 234 commits atrasada). El director
+debe confirmar en el dashboard de Railway que **Auto-deploy está habilitado** para
+el servicio worker; no se puede verificar desde el repositorio (no existe webhook
+de repo).
+
+Deploys de Vercel funcionan normalmente por integración: hoy hay un deploy `Preview`
+por push (ej. sha `3fa8c5ca`), verificable en `https://api.github.com/repos/{repo}/deployments`.
 
 ### WSL distro collision (medida)
 

@@ -21,6 +21,17 @@
    eliminalo"). After migration nothing needs it: slither and aderyn run natively
    on Linux runners.
 
+### 2026-09-28 (tercer mensaje): deploys regresan a integraciones (modelo de agosto)
+
+- `deploy-worker.yml` se elimina. Los deploys regresan al modelo de agosto:
+  Railway → GitHub→Railway integration, Vercel → integración Vercel.
+- `CHRISTIAN-W11` se desregistra y `C:\actions-runner` se borra directamente,
+  **sin** fallback transitorio.
+- No queda ningún runner self-hosted en el repositorio.
+- **Caveat Railway:** la integración se encontró previamente no confiable (saltó
+  deploys, 234 commits atrasados). El director debe confirmar en el dashboard de
+  Railway que **Auto-deploy está habilitado** para el servicio worker.
+
 ## Research findings used (2026-09-28)
 
 - **Cron is best-effort**: GitHub documents 5–30 minute delays; 2026 community
@@ -104,9 +115,9 @@ binary instead of Windows.
   plan (17 used) and amended into the commit, but the targeted validator escalated
   (`native_stop_required`, cause `targeted_validator_rejected`), so that transaction
   ended terminal without approval; a fresh review transaction was chosen instead.
-- **T5 sequencing (R3/R4):** `CHRISTIAN-W11` stays registered (stopped, no daemon)
-  as transitional fallback until: (1) billing is fixed, AND (2) one hosted deploy
-  succeeds. Only then unregister and delete `C:\actions-runner`.
+- **T5 sequencing (R3/R4) — SUPERSeded:** `CHRISTIAN-W11` ya no necesita quedarse
+  registrado como fallback transitorio. Se desregistra y borra `C:\actions-runner`
+  directamente con este cambio (tercer mensaje, deploys regresan a integraciones).
 - Pre-existing follow-up (NOT introduced by this change): `e2e.yml` job
   `visual-baselines` pins `actions/checkout@11d5960a326750d5838078e36cf38bb85af677262`,
   which is **41 hex characters** — already invalid in the base revision. The job is
