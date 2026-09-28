@@ -16,7 +16,11 @@ export default defineRailway(() => {
     source: github("cryptoduels-team/cryptoduels"),
     // Watch the whole repo: watch-pattern skipping silently left production
     // 234 commits stale for days. Every main merge deploys the worker.
-    build: { buildCommand: "pnpm --filter worker build", watchPatterns: ["**"] },
+    // The worker bundles @cryptoduels/shared (A1 migration), whose exports
+    // resolve to ./dist/*. A plain `pnpm --filter worker build` never builds it,
+    // so a clean Railway checkout failed with 38 unresolved imports. Turbo honours
+    // the task graph (build.dependsOn ^build) and builds shared first.
+    build: { buildCommand: "pnpm turbo build --filter worker", watchPatterns: ["**"] },
     start: "node apps/worker/dist/index.js",
     healthcheck: "/healthz",
     healthcheckTimeout: 60,
