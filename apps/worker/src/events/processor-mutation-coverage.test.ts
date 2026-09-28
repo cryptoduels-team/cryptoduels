@@ -34,7 +34,7 @@ vi.mock('../infra/wide-logger.js', () => ({
   },
 }));
 
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import {
   CHESS,
   COIN_FLIP,

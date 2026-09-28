@@ -2,8 +2,8 @@
  * Matchmaking queue tests — FIFO pairing, mutual exclusion, queue management.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
+import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { Arbitrary } from 'fast-check';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MatchmakingQueue } from './queue.js';

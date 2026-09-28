@@ -14,7 +14,13 @@ import { deployFixture, INITIALIZE_ABI } from '../helpers/fixtures.js';
 
 describe('Security: Upgrade Timelock 24h (SC-8)', () => {
   it('1. scheduleUpgrade emits UpgradeScheduled(newImpl, executeAt)', async () => {
-    const { vault, vrfCoordinator, owner, viem, publicClient } = await deployFixture();
+    const {
+      vault,
+      vrfCoordinator,
+      owner,
+      viem,
+      publicClient: _publicClient,
+    } = await deployFixture();
 
     const v2Impl = await viem.deployContract('CryptoDuelsVaultV2Mock', [vrfCoordinator.address]);
 
@@ -22,12 +28,12 @@ describe('Security: Upgrade Timelock 24h (SC-8)', () => {
       account: owner.account,
     });
 
-    const receipt = await publicClient.waitForTransactionReceipt({ hash: txHash });
+    const receipt = await _publicClient.waitForTransactionReceipt({ hash: txHash });
     const logs = receipt.logs;
 
     // Must emit UpgradeScheduled(address,uint256) with proper topic
     const expectedTopic = keccak256(toBytes('UpgradeScheduled(address,uint256)'));
-    const eventFound = logs.some((log) => {
+    const eventFound = logs.some((log: { data: string; topics: string[] }) => {
       const topics = log.topics as `0x${string}`[];
       return topics[0] === expectedTopic;
     });
@@ -67,7 +73,14 @@ describe('Security: Upgrade Timelock 24h (SC-8)', () => {
   });
 
   it('3. executeUpgrade succeeds after timelock delay → implementation updated', async () => {
-    const { vault, vrfCoordinator, owner, testClient, viem, publicClient } = await deployFixture();
+    const {
+      vault,
+      vrfCoordinator,
+      owner,
+      testClient,
+      viem,
+      publicClient: _publicClient,
+    } = await deployFixture();
 
     const v2Impl = await viem.deployContract('CryptoDuelsVaultV2Mock', [vrfCoordinator.address]);
 
@@ -125,9 +138,9 @@ describe('Security: Upgrade Timelock 24h (SC-8)', () => {
   it('5. upgradeDelay configurable in initialize', async () => {
     // Deploy a custom vault that accepts upgradeDelay in initialize
     // Since current initialize doesn't accept it, deploy a V2Mock with custom initialize
-    const { viem, publicClient, owner, testClient } = await deployFixture();
+    const { viem, publicClient: _publicClient, owner: _owner, testClient } = await deployFixture();
 
-    const [testOwner, testOperator, testP1, testP2, feeRon, feeTreasury, feeOps] =
+    const [testOwner, testOperator, _testP1, _testP2, feeRon, feeTreasury, feeOps] =
       await viem.getWalletClients();
 
     const { address: vrfAddress } = await viem.deployContract('MockVRFCoordinator');

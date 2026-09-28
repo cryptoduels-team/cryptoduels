@@ -11,7 +11,7 @@
  *   the assertions readable in isolation.
  */
 
-import { FIXED_DT_NS } from '@cryptoduels/shared/src/games/pong/constants.js';
+import { FIXED_DT_NS } from '@cryptoduels/shared/games/pong/constants';
 import { vi } from 'vitest';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
 import type { PongGameManager } from './game-manager.js';

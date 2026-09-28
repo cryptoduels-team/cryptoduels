@@ -36,7 +36,7 @@ const VAULT_ABI = parseAbi([
 
 const DUEL_RESOLVED_EVENT = getAbiItem({ abi: VAULT_ABI, name: 'DuelResolved' });
 
-const MATCH_TIMEOUT_MS = 60_000;
+const _MATCH_TIMEOUT_MS = 60_000;
 const DUEL_RESOLVED_TIMEOUT_MS = 30_000;
 const POLL_INTERVAL_MS = 1_000;
 
@@ -77,7 +77,11 @@ async function main() {
   console.log(`Bot:       ${botAccount.address}`);
 
   const publicClient = createPublicClient({ chain: saigon, transport: http(rpcUrl) });
-  const walletClient = createWalletClient({ account: operatorAccount, chain: saigon, transport: http(rpcUrl) });
+  const walletClient = createWalletClient({
+    account: operatorAccount,
+    chain: saigon,
+    transport: http(rpcUrl),
+  });
 
   // Step 1: Match (simulated — in real flow, matchmaking engine pairs players)
   console.log('\n[1/4] Simulating match...');

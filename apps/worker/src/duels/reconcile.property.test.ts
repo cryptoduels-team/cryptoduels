@@ -8,7 +8,7 @@
  *     one slot does not affect reconciliation of any other slot.
  */
 
-import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
+import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import fc from 'fast-check';
 import { zeroAddress } from 'viem';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

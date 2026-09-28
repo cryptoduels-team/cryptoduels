@@ -86,8 +86,8 @@ const vaultAbi = [
 // Mainnet tier configuration — production-safe values.
 // Adjust based on the game's economy design before running on mainnet.
 const TIERS = [
-  { tierId: 1, amountUsdc: '1', feeBps: 500 },  // 1 USDC, 5% fee
-  { tierId: 2, amountUsdc: '5', feeBps: 400 },  // 5 USDC, 4% fee
+  { tierId: 1, amountUsdc: '1', feeBps: 500 }, // 1 USDC, 5% fee
+  { tierId: 2, amountUsdc: '5', feeBps: 400 }, // 5 USDC, 4% fee
   { tierId: 3, amountUsdc: '25', feeBps: 300 }, // 25 USDC, 3% fee
 ] as const;
 

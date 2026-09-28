@@ -21,8 +21,6 @@
 
 import 'dotenv/config';
 import { type Address, getAddress } from 'viem';
-import { ronin } from '../lib/ronin.js';
-import { saigon } from '../lib/saigon.js';
 
 export interface VerifyOptions {
   /** Deployed contract address */
@@ -154,7 +152,7 @@ async function submitToSourcify(options: {
   }
 
   const body = (await response.json()) as Record<string, unknown>;
-  const isVerified = (body.isVerified as boolean) || (body.status === 'ok');
+  const isVerified = (body.isVerified as boolean) || body.status === 'ok';
 
   console.log(
     `Sourcify response: isVerified=${isVerified}${body.message ? ` — ${body.message}` : ''}`,
@@ -177,11 +175,13 @@ async function main(): Promise<void> {
   // Resolve chain ID
   const chainId = process.env.CHAIN_ID
     ? parseInt(process.env.CHAIN_ID, 10)
-    : CHAIN_ID_MAP[network] ?? 2020;
+    : (CHAIN_ID_MAP[network] ?? 2020);
 
   if (!address) {
     console.error('ERROR: VERIFY_ADDRESS not set in .env');
-    console.error('  Example: VERIFY_ADDRESS=0x1234... npx hardhat run scripts/post-deploy/verify-programmatic.ts');
+    console.error(
+      '  Example: VERIFY_ADDRESS=0x1234... npx hardhat run scripts/post-deploy/verify-programmatic.ts',
+    );
     process.exit(1);
   }
 
@@ -203,9 +203,10 @@ async function main(): Promise<void> {
         throw new Error(`No artifacts in ${deploymentsDir}`);
       }
       // Use the first JSON file as a fallback artifact
-      artifact = JSON.parse(
-        readFileSync(resolve(deploymentsDir, files[0]), 'utf-8'),
-      ) as Record<string, unknown>;
+      artifact = JSON.parse(readFileSync(resolve(deploymentsDir, files[0]), 'utf-8')) as Record<
+        string,
+        unknown
+      >;
       console.log(`Loading artifact from: ${deploymentsDir}/${files[0]}`);
     } catch {
       console.error(`No deployment artifacts found in ${deploymentsDir}/`);

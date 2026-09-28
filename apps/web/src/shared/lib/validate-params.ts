@@ -1,4 +1,4 @@
-import type { GameType } from '@cryptoduels/shared/src/types/duel';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { getGame } from '@/games/registry';
 
 /** Minimum valid tier ID (tiers are 1-indexed, matching packages/shared/src/constants/tiers.ts). */

@@ -2,16 +2,20 @@ import {
   test,
   describe,
   beforeEach,
+  afterEach,
   assert,
   newMockEvent,
-  logStore,
+  newTypedMockEventWithParams,
 } from "matchstick-as/assembly/index"
-import { BigInt, Bytes, Address, ethereum } from "@graphprotocol/graph-ts"
+import { BigInt, Bytes, Address } from "@graphprotocol/graph-ts"
+import { ethereum } from "@graphprotocol/graph-ts"
 import {
   DuelCreated,
   DuelResolved,
 } from "../generated/CryptoDuelsVault/CryptoDuelsVault"
 import { handleDuelCreated, handleDuelResolved } from "../src/mapping"
+import { clearStore } from "matchstick-as/assembly/index"
+
 // --- Helpers ---
 
 function createDuelCreatedEvent(
@@ -22,35 +26,14 @@ function createDuelCreatedEvent(
   tier: i32,
   amount: BigInt
 ): DuelCreated {
-  let event = newMockEvent()
-
-  // Event signature: DuelCreated(uint256,address,address,uint8,uint8,uint256)
-  const eventSig = "DuelCreated(uint256,address,address,uint8,uint8,uint256)"
-  const eventTopicHash = Bytes.fromI32(0) // placeholder — graph-ts decodes by topic
-  // Use the event hash derived from signature
-
-  // Encode non-indexed params (uint8, uint8, uint256) in data
-  // uint8 → zero-extended to uint256, uint8 → zero-extended to uint256, uint256
-  // data offset at byte 4*32=96, but we encode directly as values
-  const dataValues: Array<ethereum.Value> = [
-    ethereum.Value.fromI32(gameType),
-    ethereum.Value.fromI32(tier),
-    ethereum.Value.fromUnsignedBigInt(amount),
-  ]
-  event.rawLog.data = ethereum.encode(dataValues) as Bytes
-
-  // Set topics: [eventSigHash, duelId, player1, player2]
-  // Index 0 = event signature, 1+ = indexed params (duelId, player1, player2)
-  const topics: Array<Bytes> = new Array<Bytes>()
-  topics.push(Bytes.fromI32(0)) // placeholder — topic hash for event sig
-  topics.push(
-    Bytes.fromUnsignedBigInt(duelId).slice(12)
-  ) // right-padded 20 bytes
-  topics.push(player1.toBytes())
-  topics.push(player2.toBytes())
-  event.rawLog.topics = topics
-
-  return changetype<DuelCreated>(event)
+  let params: Array<ethereum.EventParam> = new Array<ethereum.EventParam>(6)
+  params[0] = new ethereum.EventParam("duelId", ethereum.Value.fromUnsignedBigInt(duelId))
+  params[1] = new ethereum.EventParam("player1", ethereum.Value.fromAddress(player1))
+  params[2] = new ethereum.EventParam("player2", ethereum.Value.fromAddress(player2))
+  params[3] = new ethereum.EventParam("gameType", ethereum.Value.fromI32(gameType))
+  params[4] = new ethereum.EventParam("tier", ethereum.Value.fromI32(tier))
+  params[5] = new ethereum.EventParam("amount", ethereum.Value.fromUnsignedBigInt(amount))
+  return newTypedMockEventWithParams<DuelCreated>(params)
 }
 
 function createDuelResolvedEvent(
@@ -61,26 +44,14 @@ function createDuelResolvedEvent(
   prize: BigInt,
   fee: BigInt
 ): DuelResolved {
-  let event = newMockEvent()
-
-  // DuelResolved(uint256,address,uint256,uint8,uint256,uint256)
-  // Indexed: duelId, winner | Non-indexed: seed, gameType, prize, fee
-  const dataValues: Array<ethereum.Value> = [
-    ethereum.Value.fromUnsignedBigInt(seed),
-    ethereum.Value.fromI32(gameType),
-    ethereum.Value.fromUnsignedBigInt(prize),
-    ethereum.Value.fromUnsignedBigInt(fee),
-  ]
-  event.rawLog.data = ethereum.encode(dataValues) as Bytes
-
-  // Topics: [eventSigHash, duelId, winner]
-  const topics: Array<Bytes> = new Array<Bytes>()
-  topics.push(Bytes.fromI32(0)) // placeholder
-  topics.push(Bytes.fromUnsignedBigInt(duelId).slice(12))
-  topics.push(winner.toBytes())
-  event.rawLog.topics = topics
-
-  return changetype<DuelResolved>(event)
+  let params: Array<ethereum.EventParam> = new Array<ethereum.EventParam>(6)
+  params[0] = new ethereum.EventParam("duelId", ethereum.Value.fromUnsignedBigInt(duelId))
+  params[1] = new ethereum.EventParam("winner", ethereum.Value.fromAddress(winner))
+  params[2] = new ethereum.EventParam("seed", ethereum.Value.fromUnsignedBigInt(seed))
+  params[3] = new ethereum.EventParam("gameType", ethereum.Value.fromI32(gameType))
+  params[4] = new ethereum.EventParam("prize", ethereum.Value.fromUnsignedBigInt(prize))
+  params[5] = new ethereum.EventParam("fee", ethereum.Value.fromUnsignedBigInt(fee))
+  return newTypedMockEventWithParams<DuelResolved>(params)
 }
 
 // --- Tests ---
@@ -128,7 +99,7 @@ describe("handleDuelCreated", () => {
     assert.fieldEquals("Duel", duelId.toString(), "tier", "1")
     assert.fieldEquals("Duel", duelId.toString(), "entryAmount", "1000000")
     assert.fieldEquals("Duel", duelId.toString(), "prizePool", "2000000")
-    assert.fieldEquals("Duel", duelId.toString(), "winner", "")
+    assert.fieldEquals("Duel", duelId.toString(), "winner", "null")
   })
 
   test("Player aggregate entities exist after DuelCreated", () => {

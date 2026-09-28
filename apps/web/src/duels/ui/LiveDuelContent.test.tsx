@@ -66,11 +66,11 @@ vi.mock('wagmi', () => ({
   usePublicClient: () => ({}),
 }));
 
-vi.mock('@cryptoduels/shared/src/constants/tiers', () => ({
+vi.mock('@cryptoduels/shared/constants/tiers', () => ({
   TIERS: [{ id: 1, name: 'Nano', entryAmount: 1_000000n, feeBps: 500 }],
 }));
 
-vi.mock('@cryptoduels/shared/src/types/duel', () => ({
+vi.mock('@cryptoduels/shared/types/duel', () => ({
   GameType: { COIN_FLIP: 0, DICE: 1, HIGHER_LOWER: 2, CHESS: 3, PONG: 4 },
 }));
 

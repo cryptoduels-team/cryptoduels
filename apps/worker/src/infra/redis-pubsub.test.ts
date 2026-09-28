@@ -1,4 +1,4 @@
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISessionManager } from './interfaces.js';
 import { PubSubCoordinator, type PubSubCoordinatorDeps } from './redis-pubsub.js';

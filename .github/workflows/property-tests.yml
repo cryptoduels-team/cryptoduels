@@ -3,8 +3,7 @@ run-name: Property Tests — ${{ github.ref_name }}
 
 on:
   schedule:
-    # 03:00 UTC daily
-    - cron: '0 3 * * *'
+    - cron: '37 3 */4 * *'
   # Also gate PRs: the suite runs in seconds, and running it only nightly let
   # drift accumulate unseen (two separate regressions in Sep 2026).
   pull_request:
@@ -21,19 +20,27 @@ on:
       - '.github/workflows/property-tests.yml'
   workflow_dispatch:
 
+# A run is cancelled on every ref except main — a pull request (refs/pull/N/merge),
+# a feature-branch push, a tag — while main never cancels, because that run is the
+# record for that commit, and a scheduled run on the default branch is not cancelled
+# either (same condition: github.ref == refs/heads/main → cancel-in-progress = false).
 concurrency:
   group: property-tests-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
 
-# Self-hosted runner required (GitHub free tier — no hosted minutes). Register via WSL2/Ubuntu: https://docs.github.com/en/actions/hosting-your-own-runners
 jobs:
+  policy-guard:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/_policy-guard.yml
+
   property-tests:
     name: Property Tests
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 15
+    if: github.event_name == 'schedule'
 
     steps:
       - name: Checkout
@@ -41,27 +48,23 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
       - name: Verify pnpm
-        shell: powershell
         run: |
-          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).packageManager.Split('@')[1]
-          $actual = try { pnpm --version } catch { $null }
-          Write-Host "pnpm $actual (packageManager: $expected)"
-          if ([string]::IsNullOrWhiteSpace($actual)) {
-            Write-Error "pnpm is not on PATH on this runner"
-            exit 1
-          }
-          if ($actual -ne $expected) {
-            Write-Error "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."
-            exit 1
-          }
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
+          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
 
       - name: Setup Node 22
-        # Local self-hosted runner: pnpm store already on disk, archiving adds
-        # post-setup cost that exceeded the 10-min job limit (Hooks Guard).
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
+          # Cache the pnpm store: every saved minute counts against the 2,000-min free quota.
+          cache: 'pnpm'
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

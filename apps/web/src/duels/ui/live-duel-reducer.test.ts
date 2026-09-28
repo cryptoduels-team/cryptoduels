@@ -1,4 +1,4 @@
-import { GameType } from '@cryptoduels/shared/src/types/duel';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import { describe, expect, it } from 'vitest';
 import type { DuelResult } from '@/duels/types';
 import {

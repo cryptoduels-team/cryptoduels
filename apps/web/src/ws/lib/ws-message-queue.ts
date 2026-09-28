@@ -19,7 +19,7 @@
  *     fire after reconnect.
  */
 
-import type { ClientMessage } from '@cryptoduels/shared/src/types/message';
+import type { ClientMessage } from '@cryptoduels/shared/types/message';
 
 /**
  * One queued message with its absolute expiry timestamp.

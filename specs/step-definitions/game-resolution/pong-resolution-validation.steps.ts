@@ -14,7 +14,7 @@
  * `pong-resolution-shared.steps.ts` to avoid duplicate registration.
  */
 
-import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics.js';
+import { FIELD_HEIGHT } from '@cryptoduels/shared/games/pong/physics';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { PongGameManager } from '../../../apps/worker/src/games/pong/game-manager.js';
 import { createMockFn } from '../../../apps/worker/src/testing/mock-fn.js';

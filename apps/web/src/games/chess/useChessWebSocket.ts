@@ -1,6 +1,6 @@
 'use client';
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { useEffect, useRef } from 'react';
 import { mapChessResult } from '@/games/chess/resolver';
 import type { GameResult } from '@/games/types';

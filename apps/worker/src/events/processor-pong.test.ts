@@ -10,7 +10,7 @@
  * pins the routing split forever.
  */
 
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import {
   type AbiEvent,
   type AbiParameter,

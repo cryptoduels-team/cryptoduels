@@ -6,7 +6,7 @@
  * to separate the pure computation from React hooks.
  */
 
-import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
+import type { TierConfig } from '@cryptoduels/shared/constants/tiers';
 import { formatUnits } from 'viem';
 import { calculateDuelPrize } from '@/duels/lib/prize-calculator';
 import type { DuelResult } from '@/duels/types';

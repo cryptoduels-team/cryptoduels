@@ -16,8 +16,8 @@
  * reconciliation.
  */
 
-import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { type PublicClient, zeroAddress } from 'viem';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';

@@ -53,7 +53,7 @@ export function resolveTierId(tierName: string): number {
 /** Length of an Ethereum hex address including 0x prefix. */
 export const ETH_ADDRESS_LENGTH = 42;
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 
 export interface BDDPlayer {
   address: `0x${string}`;

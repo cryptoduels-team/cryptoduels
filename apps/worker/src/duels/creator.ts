@@ -5,7 +5,7 @@
  * VRF payment is sent via msg.value (Ronin VRF has no subscription model).
  */
 
-import { type GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { type GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { PublicClient, WalletClient } from 'viem';
 import { parseAbi } from 'viem';
 import type { Config } from '../config.js';

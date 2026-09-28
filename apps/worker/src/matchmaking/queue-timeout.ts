@@ -9,8 +9,8 @@
  * all timers to avoid blocking graceful shutdown.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import type { Redis } from 'ioredis';
 import { logger } from '../logger.js';
 import { PLAYER_KEY, QUEUE_KEY } from './redis-queue-keys.js';

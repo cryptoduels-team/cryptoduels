@@ -14,8 +14,8 @@
  * GC + 30 Hz × 20 games × deep clones would dominate CPU at this scale).
  */
 
-import type { BallState } from '@cryptoduels/shared/src/games/pong/physics.js';
-import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
+import type { BallState } from '@cryptoduels/shared/games/pong/physics';
+import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/games/pong/types';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
 
 /**

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { type Dispatch, useEffect, useRef } from 'react';
 import type { SkillDuelAction } from '@/duels/ui/skill-duel-reducer';
 import { useWsContext } from '@/ws/WebSocketProvider';

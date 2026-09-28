@@ -18,7 +18,7 @@
  *   MK-R-28  notification warn fires only for genuinely undelivered players
  */
 
-import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
+import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHESS, COIN_FLIP, PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';

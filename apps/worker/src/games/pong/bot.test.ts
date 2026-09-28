@@ -14,7 +14,7 @@ import {
   FIELD_WIDTH,
   PADDLE_HEIGHT,
   PADDLE_MARGIN,
-} from '@cryptoduels/shared/src/games/pong/physics.js';
+} from '@cryptoduels/shared/games/pong/physics';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PongGameState } from './types.js';
 
@@ -22,7 +22,7 @@ vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
 }));
 
-import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
+import { mulberry32 } from '@cryptoduels/shared/games/pong/rng';
 import { logger } from '../../logger.js';
 import { gaussianNoise, PongBot } from './bot.js';
 

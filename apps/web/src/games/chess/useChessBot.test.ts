@@ -1,4 +1,4 @@
-import type { MoveLogEntry } from '@cryptoduels/shared/src/types/anticheat';
+import type { MoveLogEntry } from '@cryptoduels/shared/types/anticheat';
 import { act, renderHook } from '@testing-library/react';
 import type { Chess } from 'chess.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

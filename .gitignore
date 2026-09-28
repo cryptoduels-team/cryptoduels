@@ -157,3 +157,6 @@ contracts/aderyn-results.json
 # LEEME-RESTAURACION.txt it points at is not in the repository.
 /backup/
 .pi/gentle-ai/
+
+# graph-cli version cache (creado por graph build / graph test)
+.latest.json

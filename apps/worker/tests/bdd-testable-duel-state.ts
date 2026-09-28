@@ -7,7 +7,7 @@
  * A4: Infrastructure — TestableDuelState (wraps production)
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { WorkerDuel } from '../src/duels/state.js';
 import { DuelStateManager, WorkerDuelStatus } from '../src/duels/state.js';
 

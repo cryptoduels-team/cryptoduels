@@ -3,7 +3,7 @@
  * Mocks publicClient.getBalance and checks the onTierChange callback.
  */
 
-import type { BalanceTier } from '@cryptoduels/shared/src/types/watchdog.js';
+import type { BalanceTier } from '@cryptoduels/shared/types/watchdog';
 import { type PublicClient, parseEther } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { logger } from '../logger.js';

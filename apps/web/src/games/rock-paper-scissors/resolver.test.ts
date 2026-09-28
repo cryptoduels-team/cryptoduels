@@ -1,4 +1,4 @@
-import { createDefaultRegistry } from '@cryptoduels/shared/src/types/game-plugin';
+import { createDefaultRegistry } from '@cryptoduels/shared/types/game-plugin';
 import { describe, expect, it } from 'vitest';
 import { interpretResult } from './resolver';
 

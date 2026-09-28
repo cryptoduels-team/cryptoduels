@@ -59,7 +59,7 @@ for (let i = startId; i <= Number(counter); i++) {
     functionName: 'duels',
     args: [BigInt(i)],
   })) as readonly [Address, Address, bigint, number, number, number, bigint, Hex];
-  const [p1, p2, amount, gameType, tier, status, createdBlock, vrfHash] = d;
+  const [_p1, _p2, amount, gameType, tier, status, createdBlock, vrfHash] = d;
   const elapsed = Number(head - createdBlock);
   const canCancel = elapsed >= Number(timeout);
   console.log(

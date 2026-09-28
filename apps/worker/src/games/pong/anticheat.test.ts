@@ -9,7 +9,7 @@
  * violation thresholds are deterministic.
  */
 
-import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
+import { mulberry32 } from '@cryptoduels/shared/games/pong/rng';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PongGameState } from './types.js';
 

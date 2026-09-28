@@ -9,8 +9,8 @@
  * settlement is authoritative.
  */
 
-import type { PongState } from '@cryptoduels/shared/src/games/pong/physics';
-import type { PongStateSnapshot } from '@cryptoduels/shared/src/games/pong/types';
+import type { PongState } from '@cryptoduels/shared/games/pong/physics';
+import type { PongStateSnapshot } from '@cryptoduels/shared/games/pong/types';
 import { type PredictorState, reconcile } from './predictor';
 
 export interface ApplySnapshotResult {

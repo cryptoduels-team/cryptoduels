@@ -15,7 +15,7 @@
  * with the same seed/prize/fee that the chain used.
  */
 
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import type { Log } from 'viem';
 import type { DuelStateManager } from '../duels/state.js';
 import type { GameEndContext, PongGameManager } from '../games/pong/game-manager.js';

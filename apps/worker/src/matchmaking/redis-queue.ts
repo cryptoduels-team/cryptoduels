@@ -30,9 +30,9 @@
  * (Lua scripts), redis-queue-commands.ts (defineCommand), redis-queue-grace.ts (GraceData); this file = orchestrator.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { ErrorCode } from '@cryptoduels/shared/src/types/message.js';
-import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
+import type { ErrorCode } from '@cryptoduels/shared/types/message';
+import { normalizeAddress } from '@cryptoduels/shared/validation/normalize-address';
 import type { Redis } from 'ioredis';
 import type { AddResult, IMatchmakingQueue, MatchResult } from '../infra/interfaces.js';
 import { logger } from '../logger.js';

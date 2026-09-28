@@ -16,12 +16,12 @@
  * `pong-resolution-shared.steps.ts` to avoid duplicate registration.
  */
 
-import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics.js';
-import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
+import { FIELD_HEIGHT } from '@cryptoduels/shared/games/pong/physics';
+import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/games/pong/types';
 import { Given, Then, When } from '@cucumber/cucumber';
+import type { DrawSeedService } from '../../../apps/worker/src/chess/resolver.js';
 import type { DuelCreator } from '../../../apps/worker/src/duels/creator.js';
 import type { DuelStateManager } from '../../../apps/worker/src/duels/state.js';
-import type { DrawSeedService } from '../../../apps/worker/src/chess/resolver.js';
 import {
   type GameEndContext,
   PongGameManager,

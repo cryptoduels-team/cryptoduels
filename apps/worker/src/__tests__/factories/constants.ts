@@ -4,8 +4,8 @@
  * Single source of truth for addresses, tiers, game types, and config values.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
+import { GameType as GT } from '@cryptoduels/shared/types/duel';
 
 // ── Player addresses ─────────────────────────────────────────────────
 
@@ -34,10 +34,12 @@ export const TIER_2 = 2;
 
 // ── Game types ───────────────────────────────────────────────────────
 
+export const CHESS: GameType = GT.CHESS;
+export const PONG: GameType = GT.PONG;
+// Instant games — no longer valid for queue:join preselection.
 export const COIN_FLIP: GameType = GT.COIN_FLIP;
 export const DICE: GameType = GT.DICE;
 export const HIGHER_LOWER: GameType = GT.HIGHER_LOWER;
-export const CHESS: GameType = GT.CHESS;
 
 // ── Network ──────────────────────────────────────────────────────────
 

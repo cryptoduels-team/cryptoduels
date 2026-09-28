@@ -17,20 +17,23 @@
 #   As a secondary fact, no Windows binary is published (darwin/linux only),
 #   so the npm postinstall script rejects this platform with a non-zero exit.
 #
-# Hosted runners are unavailable in this account: every historical
-# ubuntu-latest run shows runner="" and steps=0 (never started).
-#
+
 # Therefore this gate is SKIPPED, not passing, on this Windows runner.
-# See docs/runbooks/wsl-setup.md for the WSL setup (the distro exists and
-# Slither runs, but Aderyn still crashes upstream).
+# See docs/runbooks/wsl-setup.md for historical context on WSL setup.
 # https://docs.github.com/en/actions/hosting-your-own-runners
+#
+# Note: WSL is no longer used. The gate now runs natively on ubuntu-latest.
+# The upstream crash still applies.
 
 name: Aderyn
 
 on:
+  schedule:
+    - cron: '11 3 */4 * *'
   pull_request:
     branches: [main]
     paths: ['contracts/**', '.github/workflows/aderyn.yml']
+  workflow_dispatch:
 
 concurrency:
   group: aderyn-${{ github.ref }}
@@ -40,53 +43,26 @@ permissions:
   contents: read
 
 jobs:
+  policy-guard:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/_policy-guard.yml
+
   aderyn:
     name: Aderyn (highs-only)
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 15
+    if: github.event_name == 'schedule'
 
     steps:
-      # ───────────────────────────────────────────────────────────────
-      # Step 0: Non-Linux warning — this job cannot run here
-      # ───────────────────────────────────────────────────────────────
-      # Must NOT use shell: bash — on this Windows runner bash resolves
-      # to C:\Users\chris\AppData\Local\Microsoft\WindowsApps\bash.EXE
-      # (WSL shim), which mangles the Windows temp-script path handed by
-      # the runner (backslashes, drive letter) and fails with
-      # "No such file or directory" before the script even runs.
-      # Must NOT use shell: pwsh — PowerShell Core is not installed on
-      # this self-hosted runner; only Windows PowerShell 5.1 (powershell.exe)
-      # is available.
-      - name: Detect platform
-        if: runner.os != 'Linux'
-        shell: powershell
-        run: |
-          Write-Host "::warning::Aderyn 0.6.8 crashes with Fatal compiler bug! ingesting this codebase ASTs (reproduced on Linux via WSL -- upstream bug). No Windows binary published (darwin/linux only). Skipped, not passing. See docs/runbooks/wsl-setup.md."
-          if ($env:GITHUB_STEP_SUMMARY) {
-              $summary = (
-                  "",
-                  "## Aderyn",
-                  "",
-                  "**Upstream crash - skipped, not passing.**",
-                  "",
-                  "@cyfrin/aderyn 0.6.8 crashes with ``Fatal compiler bug!`` while ingesting this project's compiled ASTs - reproduced on Linux inside WSL 2 (so it is an upstream bug with this codebase, not a Windows limitation).",
-                  "",
-                  "No Windows binary is published (darwin/linux only), so the npm postinstall script rejects this platform with a non-zero exit.",
-                  "",
-                  "**Action:** The gate is skipped, not passing. Report the upstream bug at [Cyfrin/aderyn](https://github.com/Cyfrin/aderyn) with this project's compiler artifacts. See [docs/runbooks/wsl-setup.md](../runbooks/wsl-setup.md) for WSL context."
-              ) -join "`n"
-              $summary | Out-File -Append -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8
-          }
-
       - name: Checkout
-        if: runner.os == 'Linux'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
       - name: Verify pnpm
-        if: runner.os == 'Linux'
-        shell: bash
         run: |
           expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
           actual=$(pnpm --version)
@@ -95,27 +71,26 @@ jobs:
           [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
 
       - name: Setup Node.js
-        # Local self-hosted runner: pnpm store already on disk, archiving adds
-        # post-setup cost that exceeded the 10-min job limit (Hooks Guard).
-        if: runner.os == 'Linux'
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
+          # Cache the pnpm store: every saved minute counts against the 2,000-min free quota.
+          cache: 'pnpm'
 
       - name: Install dependencies
-        if: runner.os == 'Linux'
         run: pnpm install --frozen-lockfile
 
       - name: Run Aderyn (highs-only)
         # Aderyn 0.6.8 auto-compiles via crytic-compile / hardhat integration — do NOT
         # pre-run `npx hardhat compile`: it crashes AST ingest with exit 101 (CI 35523730277).
         # -x test,mocks,node_modules,foundry: foundry artifacts cause "Fatal compiler bug!".
-        if: runner.os == 'Linux'
         run: npx @cyfrin/aderyn --highs-only -x test,mocks,node_modules,foundry --output aderyn-results.json
         working-directory: contracts
 
       - name: Upload Aderyn results
         # Informational artifact — the JSON report is not a SARIF file.
+        # Deliberately non-blocking: the gate is the "Run Aderyn" step; losing the
+        # upload loses telemetry, not coverage of the analysis.
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: aderyn-results

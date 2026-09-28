@@ -36,7 +36,7 @@ vi.mock('../../logger.js', () => ({
   },
 }));
 
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import type { DuelCreator } from '../../duels/creator.js';

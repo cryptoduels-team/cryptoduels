@@ -1,6 +1,6 @@
 'use client';
 
-import type { PongState } from '@cryptoduels/shared/src/games/pong/physics';
+import type { PongState } from '@cryptoduels/shared/games/pong/physics';
 import { type RefObject, useEffect } from 'react';
 import { drawFrame } from '@/games/pong/drawFrame';
 import { getCanvasTokens } from '@/games/shared/canvas-tokens';

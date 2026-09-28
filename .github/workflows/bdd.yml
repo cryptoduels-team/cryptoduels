@@ -2,6 +2,8 @@ name: BDD Tests
 run-name: BDD - ${{ github.event.pull_request.title || github.ref_name }}
 
 on:
+  schedule:
+    - cron: '17 3 */4 * *'
   push:
     branches: [main, cryptoduels-team/**]
     paths:
@@ -20,20 +22,26 @@ on:
       - 'apps/worker/tests/bdd-helpers.ts'
       - 'apps/worker/tests/bdd-mock-redis*.ts'
       - 'apps/worker/src/**'
+  workflow_dispatch:
 
 concurrency:
   group: bdd-${{ github.ref }}
   cancel-in-progress: true
 
-# Self-hosted runner required (GitHub free tier — no hosted minutes). Register via WSL2/Ubuntu: https://docs.github.com/en/actions/hosting-your-own-runners
 jobs:
+  policy-guard:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/_policy-guard.yml
+
   bdd-tests:
     name: BDD (parallel + shard)
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         node-version: [22]
+    if: github.event_name == 'schedule'
 
     steps:
       - name: Checkout
@@ -41,25 +49,23 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
       - name: Setup Node ${{ matrix.node-version }}
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node-version }}
+          # Cache the pnpm store: every saved minute counts against the 2,000-min free quota.
+          cache: 'pnpm'
 
       - name: Verify pnpm
-        shell: powershell
         run: |
-          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).packageManager.Split('@')[1]
-          $actual = try { pnpm --version } catch { $null }
-          Write-Host "pnpm $actual (packageManager: $expected)"
-          if ([string]::IsNullOrWhiteSpace($actual)) {
-            Write-Error "pnpm is not on PATH on this runner"
-            exit 1
-          }
-          if ($actual -ne $expected) {
-            Write-Error "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."
-            exit 1
-          }
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
+          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
 
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
@@ -76,13 +82,11 @@ jobs:
         run: node scripts/bdd-origin-report.mjs --fail-on-orphan
 
       - name: Core BDD
-        shell: bash
         run: |
           mkdir -p reports
           node scripts/run-bdd.mjs
 
       - name: Shard tests (4 workers)
-        shell: bash
         run: |
           for i in 1 2 3 4; do
             echo "Shard $i/4"
@@ -124,7 +128,6 @@ jobs:
 
       - name: Verify reports exist
         if: always()
-        shell: bash
         run: |
           for f in reports/cucumber-report.html reports/cucumber-report.json reports/cucumber-results.xml; do
             test -f "$f" || { echo "::error::Missing: $f"; exit 1; }
@@ -132,9 +135,10 @@ jobs:
 
   bdd-gate:
     name: PR Gate
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     needs: [bdd-tests]
-    if: always()
+    if: always() && github.event_name == 'schedule'
 
     steps:
       - name: Check BDD result

@@ -6,7 +6,7 @@
  * Tier amounts match docs/product/ECONOMY.md exactly.
  */
 
-import { GAME_META } from '@cryptoduels/shared/src/constants/games';
+import { GAME_META } from '@cryptoduels/shared/constants/games';
 
 export interface MockGame {
   readonly id: number;

@@ -7,7 +7,7 @@
  * @module matchmaking-shared
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 
 /** Game name (feature text) → numeric GameType. */
 export const GAME_TYPE_MAP: Readonly<Record<string, GameType>> = Object.freeze({

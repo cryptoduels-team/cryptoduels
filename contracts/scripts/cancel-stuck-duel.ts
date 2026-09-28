@@ -9,13 +9,7 @@
  */
 
 import 'dotenv/config';
-import {
-  type Address,
-  createPublicClient,
-  createWalletClient,
-  formatUnits,
-  http,
-} from 'viem';
+import { type Address, createPublicClient, createWalletClient, formatUnits, http } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { saigon } from './lib/saigon.js';
 

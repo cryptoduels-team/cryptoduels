@@ -1,4 +1,4 @@
-import { parseEnv, webEnvSchema } from '@cryptoduels/shared/src/env/env-schema';
+import { parseEnv, webEnvSchema } from '@cryptoduels/shared/env/env-schema';
 
 /**
  * Client-safe web environment.

@@ -7,7 +7,7 @@
  * `as string` casts) catch ABI drift at runtime instead of crashing.
  */
 
-import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
+import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/types/duel';
 import type { PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import { logger } from '../logger.js';

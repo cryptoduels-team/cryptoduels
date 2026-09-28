@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { network } from 'hardhat';
+import { toAssignment } from './helpers/assignment.js';
 import { GameType } from './helpers/constants.js';
 
 /**
@@ -81,16 +82,26 @@ describe('GameResolver (example-based)', () => {
     it('getAssignment: winner is always the holder of the face', async () => {
       const { resolver } = await deploy();
       for (let s = 0n; s <= 20n; s++) {
-        const [p1Value, p2Value] = await resolver.read.getAssignment([GameType.CoinFlip, s]);
+        const [p1Value, p2Value] = toAssignment(
+          await resolver.read.getAssignment([GameType.CoinFlip, s]),
+        );
         const winner = await resolver.read.resolve([GameType.CoinFlip, s]);
         const face = s % 2n;
         const holder = (s >> 8n) % 2n;
         if (holder === 0n) {
           assert.equal(winner, 1, `seed=${s}: holder is P1, winner must be 1`);
-          assert.equal(Number(p1Value), Number(face), `seed=${s}: P1 value must equal face ${face}`);
+          assert.equal(
+            Number(p1Value),
+            Number(face),
+            `seed=${s}: P1 value must equal face ${face}`,
+          );
         } else {
           assert.equal(winner, 2, `seed=${s}: holder is P2, winner must be 2`);
-          assert.equal(Number(p2Value), Number(face), `seed=${s}: P2 value must equal face ${face}`);
+          assert.equal(
+            Number(p2Value),
+            Number(face),
+            `seed=${s}: P2 value must equal face ${face}`,
+          );
         }
         assert.notEqual(Number(p1Value), Number(p2Value), `seed=${s}: values must be distinct`);
       }
@@ -99,7 +110,7 @@ describe('GameResolver (example-based)', () => {
     it('mass disjointness: p1Value != p2Value for 200 consecutive seeds', async () => {
       const { resolver } = await deploy();
       for (let s = 0n; s < 200n; s++) {
-        const [p1V, p2V] = await resolver.read.getAssignment([GameType.CoinFlip, s]);
+        const [p1V, p2V] = toAssignment(await resolver.read.getAssignment([GameType.CoinFlip, s]));
         assert.notEqual(Number(p1V), Number(p2V), `seed=${s}: must be distinct`);
         const winner = await resolver.read.resolve([GameType.CoinFlip, s]);
         assert.ok(winner === 1 || winner === 2, `seed=${s}: winner must be 1 or 2`);
@@ -107,7 +118,7 @@ describe('GameResolver (example-based)', () => {
     });
   });
 
-  // --- Dice ---------------------------------------------------------   
+  // --- Dice ---------------------------------------------------------
 
   describe('Dice (gameType 1)', () => {
     it('seed=0 -> distinct pair (0,1) -> player 2 wins', async () => {
@@ -115,7 +126,7 @@ describe('GameResolver (example-based)', () => {
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([GameType.Dice, 0n]);
       assert.equal(winner, 2);
-      const [p1V, p2V] = await resolver.read.getAssignment([GameType.Dice, 0n]);
+      const [p1V, p2V] = toAssignment(await resolver.read.getAssignment([GameType.Dice, 0n]));
       assert.equal(Number(p1V), 0);
       assert.equal(Number(p2V), 1);
     });
@@ -125,7 +136,7 @@ describe('GameResolver (example-based)', () => {
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([GameType.Dice, 5n]);
       assert.equal(winner, 1);
-      const [p1V, p2V] = await resolver.read.getAssignment([GameType.Dice, 5n]);
+      const [p1V, p2V] = toAssignment(await resolver.read.getAssignment([GameType.Dice, 5n]));
       assert.equal(Number(p1V), 1);
       assert.equal(Number(p2V), 0);
     });
@@ -135,7 +146,7 @@ describe('GameResolver (example-based)', () => {
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([GameType.Dice, 29n]);
       assert.equal(winner, 1);
-      const [p1V, p2V] = await resolver.read.getAssignment([GameType.Dice, 29n]);
+      const [p1V, p2V] = toAssignment(await resolver.read.getAssignment([GameType.Dice, 29n]));
       assert.equal(Number(p1V), 5);
       assert.equal(Number(p2V), 4);
     });
@@ -150,7 +161,7 @@ describe('GameResolver (example-based)', () => {
     it('mass disjointness: p1Value != p2Value for 300 consecutive seeds', async () => {
       const { resolver } = await deploy();
       for (let s = 0n; s < 300n; s++) {
-        const [p1V, p2V] = await resolver.read.getAssignment([GameType.Dice, s]);
+        const [p1V, p2V] = toAssignment(await resolver.read.getAssignment([GameType.Dice, s]));
         assert.notEqual(Number(p1V), Number(p2V), `seed=${s}: distinct pair failed`);
         const winner = await resolver.read.resolve([GameType.Dice, s]);
         assert.ok(winner === 1 || winner === 2, `seed=${s}: winner must be 1 or 2`);
@@ -168,7 +179,9 @@ describe('GameResolver (example-based)', () => {
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([GameType.HigherLower, 0n]);
       assert.equal(winner, 2);
-      const [p1V, p2V] = await resolver.read.getAssignment([GameType.HigherLower, 0n]);
+      const [p1V, p2V] = toAssignment(
+        await resolver.read.getAssignment([GameType.HigherLower, 0n]),
+      );
       assert.equal(Number(p1V), 0);
       assert.equal(Number(p2V), 1);
     });
@@ -178,7 +191,9 @@ describe('GameResolver (example-based)', () => {
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([GameType.HigherLower, 99n]);
       assert.equal(winner, 1);
-      const [p1V, p2V] = await resolver.read.getAssignment([GameType.HigherLower, 99n]);
+      const [p1V, p2V] = toAssignment(
+        await resolver.read.getAssignment([GameType.HigherLower, 99n]),
+      );
       assert.equal(Number(p1V), 1);
       assert.equal(Number(p2V), 0);
     });
@@ -186,7 +201,9 @@ describe('GameResolver (example-based)', () => {
     it('mass disjointness: p1Value != p2Value for 1000 consecutive seeds', async () => {
       const { resolver } = await deploy();
       for (let s = 0n; s < 1000n; s++) {
-        const [p1V, p2V] = await resolver.read.getAssignment([GameType.HigherLower, s]);
+        const [p1V, p2V] = toAssignment(
+          await resolver.read.getAssignment([GameType.HigherLower, s]),
+        );
         assert.notEqual(Number(p1V), Number(p2V), `seed=${s}: distinct pair failed`);
         const winner = await resolver.read.resolve([GameType.HigherLower, s]);
         assert.ok(winner === 1 || winner === 2, `seed=${s}: winner must be 1 or 2`);
@@ -204,7 +221,7 @@ describe('GameResolver (example-based)', () => {
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([5, 0n]);
       assert.equal(winner, 2);
-      const [p1V, p2V] = await resolver.read.getAssignment([5, 0n]);
+      const [p1V, p2V] = toAssignment(await resolver.read.getAssignment([5, 0n]));
       assert.equal(Number(p1V), 0);
       assert.equal(Number(p2V), 1);
     });
@@ -215,7 +232,7 @@ describe('GameResolver (example-based)', () => {
       const { resolver } = await deploy();
       const winner = await resolver.read.resolve([5, 3n]);
       assert.equal(winner, 2);
-      const [p1V, p2V] = await resolver.read.getAssignment([5, 3n]);
+      const [p1V, p2V] = toAssignment(await resolver.read.getAssignment([5, 3n]));
       assert.equal(Number(p1V), 1);
       assert.equal(Number(p2V), 2);
     });
@@ -239,7 +256,7 @@ describe('GameResolver (example-based)', () => {
     it('mass disjointness: p1Value != p2Value for 200 consecutive seeds', async () => {
       const { resolver } = await deploy();
       for (let s = 0n; s < 200n; s++) {
-        const [p1V, p2V] = await resolver.read.getAssignment([5, s]);
+        const [p1V, p2V] = toAssignment(await resolver.read.getAssignment([5, s]));
         assert.notEqual(Number(p1V), Number(p2V), `seed=${s}: distinct pair failed`);
         const winner = await resolver.read.resolve([5, s]);
         assert.ok(winner === 1 || winner === 2, `seed=${s}: winner must be 1 or 2`);

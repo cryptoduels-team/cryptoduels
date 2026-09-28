@@ -1,6 +1,6 @@
 'use client';
 
-import { configureZodJitless } from '@cryptoduels/shared/src/lib/zod-jitless';
+import { configureZodJitless } from '@cryptoduels/shared/lib/zod-jitless';
 import { useEffect } from 'react';
 import { initTrustedTypes } from '@/shared/lib/trusted-types';
 

@@ -9,9 +9,9 @@
  */
 
 import 'dotenv/config';
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { TIERS } from '@cryptoduels/shared/constants/tiers';
+import type { GameType } from '@cryptoduels/shared/types/duel';
+import { INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { NonceManager } from './auth/nonce.js';
 import { SiweVerifier } from './auth/siwe.js';

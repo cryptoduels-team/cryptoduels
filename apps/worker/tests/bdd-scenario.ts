@@ -11,7 +11,7 @@
  * - Migration per domain following ADR-0007 (Auth → Deposit → Withdraw → etc.).
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { TypedEventBus } from '../src/infra/event-bus.js';
 import type { FakeSocket } from './bdd-fake-ws.js';
 import type { BDDWorker, TestableDuelState, TestableSessionManager } from './bdd-helpers.js';

@@ -1,6 +1,6 @@
 'use client';
 
-import type { PongState } from '@cryptoduels/shared/src/games/pong/physics';
+import type { PongState } from '@cryptoduels/shared/games/pong/physics';
 import {
   BALL_SIZE,
   createInitialState,
@@ -10,7 +10,7 @@ import {
   PADDLE_MARGIN,
   PADDLE_WIDTH,
   SERVE_PAUSE_MS,
-} from '@cryptoduels/shared/src/games/pong/physics';
+} from '@cryptoduels/shared/games/pong/physics';
 import { AnimatePresence } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
 import { getBotTargetY } from '@/games/pong/PongBot';

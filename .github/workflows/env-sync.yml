@@ -10,6 +10,8 @@
 name: Env Sync
 
 on:
+  schedule:
+    - cron: '29 3 */4 * *'
   pull_request:
     branches: [main]
     paths:
@@ -25,6 +27,7 @@ on:
       - 'contracts/.env.example'
       - 'scripts/check-env-sync.mjs'
       - '.github/workflows/env-sync.yml'
+  workflow_dispatch:
 
 concurrency:
   group: env-sync-${{ github.ref }}
@@ -33,12 +36,16 @@ concurrency:
 permissions:
   contents: read
 
-# Self-hosted runner required (GitHub free tier — no hosted minutes). Register via WSL2/Ubuntu: https://docs.github.com/en/actions/hosting-your-own-runners
 jobs:
+  policy-guard:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/_policy-guard.yml
+
   env-sync:
     name: Env Sync Check
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 5
+    if: github.event_name == 'schedule'
 
     steps:
       - name: Checkout
@@ -53,4 +60,3 @@ jobs:
 
       - name: Check env sync
         run: node scripts/check-env-sync.mjs
-

@@ -10,7 +10,7 @@
     "noEmit": true,
     "paths": {
       "@/*": ["./src/*"],
-      "@cryptoduels/shared/*": ["../../packages/shared/*"]
+      "@cryptoduels/shared/*": ["../../packages/shared/dist/*"]
     },
     "plugins": [{ "name": "next" }],
     "skipLibCheck": true,

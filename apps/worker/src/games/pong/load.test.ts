@@ -35,7 +35,7 @@ vi.mock('../../logger.js', () => ({
   },
 }));
 
-import { PONG_MAX_CONCURRENT_GAMES } from '@cryptoduels/shared/src/games/pong/constants.js';
+import { PONG_MAX_CONCURRENT_GAMES } from '@cryptoduels/shared/games/pong/constants';
 import { PongGameManager, QueueFullError } from './game-manager.js';
 import {
   captureHeap,

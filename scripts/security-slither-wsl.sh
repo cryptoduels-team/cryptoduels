@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Slither static-analysis gate for CryptoDuels (Linux userland: WSL or native).
+# Slither static-analysis gate for CryptoDuels (native Linux runner).
 #
-# Usage: security-slither-wsl.sh <repo-root-linux-path> [github-step-summary-path]
+# Usage: security-slither-wsl.sh <repo-root> [github-step-summary-path]
 #
 # Exit codes (fail closed — never trust the analyser's own status):
 #   0  the analysis ran and reported no HIGH finding
@@ -18,6 +18,9 @@
 #
 # The interpreter of the venv that installs Slither must be Python <= 3.13.
 # See docs/runbooks/wsl-setup.md.
+#
+# Note: this script is now called natively on ubuntu-latest (no WSL layer).
+# Exit codes propagate directly. No wslpath conversion needed.
 
 set -euo pipefail
 

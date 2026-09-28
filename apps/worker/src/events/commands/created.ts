@@ -5,8 +5,8 @@
  * Responsibilities: state mutation + bus emit + WS notification + VRF tracking.
  */
 
-import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { PublicClient } from 'viem';
 import type { DuelStateManager, WorkerDuelStatus } from '../../duels/state.js';
 import { logger } from '../../logger.js';

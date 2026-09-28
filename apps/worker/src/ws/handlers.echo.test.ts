@@ -15,7 +15,7 @@
  * then test handleMessage → sendMessages echoes it.
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
@@ -65,7 +65,7 @@ vi.mock('./rate-limiter.js', () => {
 function makeJoinPayload(correlationId?: string): Record<string, unknown> {
   const base: Record<string, unknown> = {
     type: 'queue:join',
-    payload: { tier: TIER_1, gameType: 0 },
+    payload: { tier: TIER_1, gameType: 3 },
   };
   if (correlationId) {
     base.correlationId = correlationId;

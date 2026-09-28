@@ -47,9 +47,7 @@ if (before === newOffset) {
 const feeData = await publicClient.estimateFeesPerGas();
 const minPriorityFee = parseGwei('20');
 const maxPriorityFeePerGas =
-  feeData.maxPriorityFeePerGas > minPriorityFee
-    ? feeData.maxPriorityFeePerGas
-    : minPriorityFee;
+  feeData.maxPriorityFeePerGas > minPriorityFee ? feeData.maxPriorityFeePerGas : minPriorityFee;
 const tx = await walletClient.writeContract({
   address: PROXY,
   abi: ABI,

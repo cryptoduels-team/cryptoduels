@@ -3,8 +3,8 @@
  * `docs/constitutions/SCHEMAS-CONSTITUTION.md` §1.1-1.5). Remaining 2 in normalize-address.
  */
 
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { TIERS } from '@cryptoduels/shared/constants/tiers';
+import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { ClientMessageSchema } from './schemas.js';
@@ -38,8 +38,8 @@ if (KNOWN_TYPES.length !== ClientMessageSchema.options.length) {
 // Bounds derived from shared constants (no magic numbers in the test).
 const TIER_MIN = Math.min(...TIERS.map((t) => t.id));
 const TIER_MAX = Math.max(...TIERS.map((t) => t.id));
-const GAME_TYPE_MIN = Math.min(...Object.values(GameType));
-const GAME_TYPE_MAX = Math.max(...Object.values(GameType));
+/** Skill-game preselection set — instant games are never chosen by the player. */
+const SKILL_GAME_TYPE_VALUES = SKILL_GAME_TYPES as unknown as number[];
 
 // ─── Arbitrary builders — one valid input per branch ───────────────────────
 
@@ -61,7 +61,7 @@ function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
         }),
       });
     case 'queue:join':
-      // Three branches: gameType present / explicit undefined / key omitted.
+      // Three branches: gameType present (skill only) / explicit undefined / key omitted.
       return fc.oneof(
         fc.record({
           type: fc.constant('queue:join'),
@@ -78,7 +78,7 @@ function buildValidInput(type: KnownType): fc.Arbitrary<unknown> {
           type: fc.constant('queue:join'),
           payload: fc.record({
             tier: fc.integer({ min: TIER_MIN, max: TIER_MAX }),
-            gameType: fc.integer({ min: GAME_TYPE_MIN, max: GAME_TYPE_MAX }),
+            gameType: fc.constantFrom(...SKILL_GAME_TYPE_VALUES),
           }),
         }),
       );
@@ -325,19 +325,31 @@ describe('INV-BoundaryConstraints — tier, gameType, lengths, timestamp, enum, 
     );
   });
 
-  it(`gameType ∈ [${GAME_TYPE_MIN}, ${GAME_TYPE_MAX}] inclusive when present (derived from GameType)`, () => {
+  it(`gameType ∈ skill preselection when present (z.enum(SKILL_GAME_TYPES))`, () => {
     fc.assert(
       fc.property(fc.integer({ min: -50, max: 50 }), (gameType) => {
         const result = ClientMessageSchema.safeParse({
           type: 'queue:join',
           payload: { tier: 1, gameType },
         });
-        const ok =
-          gameType >= GAME_TYPE_MIN && gameType <= GAME_TYPE_MAX && Number.isInteger(gameType);
+        const ok = SKILL_GAME_TYPE_VALUES.includes(gameType);
         expect(result.success).toBe(ok);
       }),
       { numRuns: 50 },
     );
+  });
+
+  // Pins the decision: instant games are never chosen by the player —
+  // explicit instant gameType values (0, 1, 2, 5) are rejected.
+  it('explicit instant gameType (0, 1, 2, 5) is rejected', () => {
+    const instantTypes = [0, 1, 2, 5];
+    for (const instant of instantTypes) {
+      const result = ClientMessageSchema.safeParse({
+        type: 'queue:join',
+        payload: { tier: 1, gameType: instant },
+      });
+      expect(result.success).toBe(false);
+    }
   });
 
   it('duelId.length ∈ [1, 78] inclusive (uint256 decimal max)', () => {

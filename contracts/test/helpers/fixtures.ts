@@ -5,7 +5,6 @@ import type {
   TestClient,
   WalletClient,
 } from '@nomicfoundation/hardhat-viem/types';
-import type { Client } from 'viem';
 import { network } from 'hardhat';
 import { encodeFunctionData, getContract, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../../generated/artifacts/CryptoDuelsVault.js';
@@ -81,7 +80,6 @@ export function bindContract<const Abi extends readonly unknown[]>({
   address: `0x${string}`;
   client: { public?: unknown; wallet?: unknown } | { public: unknown; wallet?: unknown };
 }): unknown {
-  // biome-ignore lint/suspicious/noExplicitAny: viem's KeyedClient constraint incompatible with hardhat-viem client types (L2 action properties)
   return getContract({ abi, address, client } as any);
 }
 type ViemHelpers = HardhatViemHelpers;

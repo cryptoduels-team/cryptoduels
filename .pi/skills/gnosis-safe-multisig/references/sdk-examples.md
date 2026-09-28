@@ -227,7 +227,7 @@ async function execute(txHash: string) {
 
 ## UUPS Upgrade Script
 
-`scripts/upgrade-vault.ts`
+`scripts/upgrade-vault-v10-vrf-stability.ts` — the current in-repo shape: pre-flight the coordinator, gate on `activeDuelCount == 0`, run `storage:check`, deploy the new implementation and call `upgradeToAndCall`.
 
 ```typescript
 import Safe from '@safe-global/protocol-kit';

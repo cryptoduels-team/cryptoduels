@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { GetContractReturnType } from 'viem';
-import { decodeEventLog, keccak256, parseUnits, toBytes, encodeAbiParameters, parseAbiParameters } from 'viem';
-import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
-import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
+import {
+  decodeEventLog,
+  encodeAbiParameters,
+  keccak256,
+  parseAbiParameters,
+  parseUnits,
+  toBytes,
+} from 'viem';
 import { DUEL_FIELD, DuelStatus, TIER_1 } from './helpers/constants.js';
 import { deployFixture, withDepositsFixture } from './helpers/fixtures.js';
 
@@ -48,7 +52,7 @@ async function withActiveSkillDuelFixture() {
  * Helper: create skill duel + request + fulfill VRF, return (vault, vrfCoordinator,
  * vrfRequestHash, seed). Both players have 100 USDC deposits.
  */
-async function withFulfilledSkillDuelFixture() {
+async function _withFulfilledSkillDuelFixture() {
   const base = await withSkillGameFixture();
 
   // Create skill duel — no VRF at creation (lazy)
@@ -68,24 +72,13 @@ async function withFulfilledSkillDuelFixture() {
 
   // Fulfill with seed=42
   const seed = 42n;
-  await base.vrfCoordinator.write.fulfillRandomSeed([
-    base.vault.address,
-    reqHash,
-    seed,
-  ]);
+  await base.vrfCoordinator.write.fulfillRandomSeed([base.vault.address, reqHash, seed]);
 
   return { ...base, duelId: 1n, vrfRequestHash: reqHash, seed };
 }
 
 /** Accounting invariant checker. */
-async function checkInvariant(
-  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 141+ entries
-  vault: any,
-  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 18 entries
-  usdc: any,
-  players: string[],
-  feeReceivers: string[],
-) {
+async function checkInvariant(vault: any, usdc: any, players: string[], feeReceivers: string[]) {
   let sumBalances = 0n;
   for (const player of players) {
     sumBalances += await vault.read.balances([player]);
@@ -245,11 +238,7 @@ describe('Skill Games', () => {
       });
       const duel = await base.vault.read.duels([1n]);
       const reqHash = duel[DUEL_FIELD.vrfRequestHash];
-      await base.vrfCoordinator.write.fulfillRandomSeed([
-        base.vault.address,
-        reqHash,
-        42n,
-      ]);
+      await base.vrfCoordinator.write.fulfillRandomSeed([base.vault.address, reqHash, 42n]);
       const duelAfter = await base.vault.read.duels([1n]);
       assert.equal(duelAfter[8], 42n); // drawSeed
       assert.equal(duelAfter[9], true); // drawSeedStored
@@ -698,11 +687,7 @@ describe('Skill Games', () => {
 
     // Fulfill with seed=42
     const seed = 42n;
-    await base.vrfCoordinator.write.fulfillRandomSeed([
-      base.vault.address,
-      reqHash,
-      seed,
-    ]);
+    await base.vrfCoordinator.write.fulfillRandomSeed([base.vault.address, reqHash, seed]);
 
     return { ...base, duelId: 1n, vrfRequestHash: reqHash, seed };
   }
@@ -725,7 +710,9 @@ describe('Skill Games', () => {
 
       // Only the winner gets prize; loser stays at 95
       // Compute expected winner from the contract formula
-      const expectedHash = keccak256(encodeAbiParameters(parseAbiParameters(['uint256', 'bytes32']), [seed, REPLAY_HASH]));
+      const expectedHash = keccak256(
+        encodeAbiParameters(parseAbiParameters(['uint256', 'bytes32']), [seed, REPLAY_HASH]),
+      );
       const expectedWinner = Number(BigInt(expectedHash) % 2n) + 1;
 
       if (expectedWinner === 1) {
@@ -756,12 +743,16 @@ describe('Skill Games', () => {
       // Compute expected winner using the same formula as the contract:
       // uint8((uint256(keccak256(abi.encodePacked(seed, replayHash))) % 2) + 1)
       // In JS: take the hash of seed||replayHash, take last byte mod 2, add 1
-      const hashAHex = keccak256(encodeAbiParameters(parseAbiParameters(['uint256', 'bytes32']), [seedA, replayA]));
+      const hashAHex = keccak256(
+        encodeAbiParameters(parseAbiParameters(['uint256', 'bytes32']), [seedA, replayA]),
+      );
       const winnerA = Number(BigInt(hashAHex) % 2n) + 1;
 
       // Duel 2: replayHash B (different from A, same seed)
       const replayB = keccak256(toBytes('replay-B'));
-      const hashBHex = keccak256(encodeAbiParameters(parseAbiParameters(['uint256', 'bytes32']), [seedA, replayB]));
+      const hashBHex = keccak256(
+        encodeAbiParameters(parseAbiParameters(['uint256', 'bytes32']), [seedA, replayB]),
+      );
       const winnerB = Number(BigInt(hashBHex) % 2n) + 1;
 
       // They must be different — proving the replayHash matters
@@ -782,8 +773,12 @@ describe('Skill Games', () => {
       assert.equal(replayHash1, replayHash2, 'Same input must yield same hash');
 
       const seed = 77n;
-      const hash1 = keccak256(encodeAbiParameters(parseAbiParameters(['uint256', 'bytes32']), [seed, replayHash1]));
-      const hash2 = keccak256(encodeAbiParameters(parseAbiParameters(['uint256', 'bytes32']), [seed, replayHash2]));
+      const hash1 = keccak256(
+        encodeAbiParameters(parseAbiParameters(['uint256', 'bytes32']), [seed, replayHash1]),
+      );
+      const hash2 = keccak256(
+        encodeAbiParameters(parseAbiParameters(['uint256', 'bytes32']), [seed, replayHash2]),
+      );
       const winner1 = Number(BigInt(hash1) % 2n) + 1;
       const winner2 = Number(BigInt(hash2) % 2n) + 1;
 
@@ -808,7 +803,7 @@ describe('Skill Games', () => {
 
       assert.ok(
         (p1Balance === parseUnits('95', 6) + prize && p2Balance === parseUnits('95', 6)) ||
-        (p2Balance === parseUnits('95', 6) + prize && p1Balance === parseUnits('95', 6)),
+          (p2Balance === parseUnits('95', 6) + prize && p1Balance === parseUnits('95', 6)),
         'Winner should get prize, loser should stay at 95',
       );
 
@@ -821,9 +816,9 @@ describe('Skill Games', () => {
 
       // Fees accumulated (same split as resolveSkillDuel)
       assert.ok(
-        await vault.read.accumulatedFees([feeRON.account.address]) > 0n ||
-        await vault.read.accumulatedFees([feeTreasury.account.address]) > 0n ||
-        await vault.read.accumulatedFees([feeOps.account.address]) > 0n,
+        (await vault.read.accumulatedFees([feeRON.account.address])) > 0n ||
+          (await vault.read.accumulatedFees([feeTreasury.account.address])) > 0n ||
+          (await vault.read.accumulatedFees([feeOps.account.address])) > 0n,
         'Fees should be accumulated',
       );
 
@@ -860,7 +855,6 @@ describe('Skill Games', () => {
       const fee = (pot * BigInt(TIER_1.feeBps)) / 10_000n;
       const prize = pot - fee;
 
-      // biome-ignore lint/suspicious/noExplicitAny: decodeEventLog returns discriminated union; cast OK since we matched eventName above
       const decoded: any = decodeEventLog({
         abi: vault.abi,
         data: rawLog.data,
@@ -895,11 +889,7 @@ describe('Skill Games', () => {
       const duel = await base.vault.read.duels([1n]);
       const reqHash = duel[DUEL_FIELD.vrfRequestHash];
       // Fulfill with seed=42
-      await base.vrfCoordinator.write.fulfillRandomSeed([
-        base.vault.address,
-        reqHash,
-        42n,
-      ]);
+      await base.vrfCoordinator.write.fulfillRandomSeed([base.vault.address, reqHash, 42n]);
 
       const hash = await base.vault.write.resolveSkillDraw([1n, REPLAY_HASH], {
         account: base.operator.account,
@@ -920,14 +910,17 @@ describe('Skill Games', () => {
       });
       assert.ok(rawLog, 'SkillDuelDrawDecided event not found for Pong');
 
-      // biome-ignore lint/suspicious/noExplicitAny: decodeEventLog returns discriminated union; cast OK since we matched eventName above
       const decoded: any = decodeEventLog({
         abi: base.vault.abi,
         data: rawLog.data,
         topics: rawLog.topics,
       });
       assert.equal(decoded.eventName, 'SkillDuelDrawDecided');
-      assert.equal(decoded.args.gameType, PONG_GAME_TYPE, 'gameType must match the Pong skill game');
+      assert.equal(
+        decoded.args.gameType,
+        PONG_GAME_TYPE,
+        'gameType must match the Pong skill game',
+      );
     });
 
     it('zero seed works (the zero-seed trap)', async () => {

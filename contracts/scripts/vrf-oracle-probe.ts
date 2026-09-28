@@ -113,12 +113,13 @@ async function main() {
   const block = await publicClient.getBlock();
   const baseFee = block.baseFeePerGas ?? parseGwei('1');
   const computedGasPrice = baseFee + VRF_GAS_PRICE_OFFSET_DEFAULT;
-  const gasPriceToFulfill =
-    computedGasPrice > GAS_PRICE_FLOOR ? computedGasPrice : GAS_PRICE_FLOOR;
+  const gasPriceToFulfill = computedGasPrice > GAS_PRICE_FLOOR ? computedGasPrice : GAS_PRICE_FLOOR;
   console.log(
     `\nGas price to fulfill: ${gasPriceToFulfill} wei (${Number(gasPriceToFulfill) / 1e9} gwei)`,
   );
-  console.log(`  baseFee: ${baseFee} wei, computed: ${computedGasPrice} wei, floor: ${GAS_PRICE_FLOOR} wei`);
+  console.log(
+    `  baseFee: ${baseFee} wei, computed: ${computedGasPrice} wei, floor: ${GAS_PRICE_FLOOR} wei`,
+  );
 
   // Transaction fees are EIP-1559 — never hardcode gasPrice (contracts/AGENTS.md).
   const MIN_PRIORITY_FEE = parseGwei('20');
@@ -170,7 +171,9 @@ async function main() {
     args: [CALLBACK_GAS_LIMIT, gasPriceToFulfill],
   });
   const requestFee = (estimatedFee * 110n) / 100n; // +10% buffer
-  console.log(`\nRequesting VRF (coordinator estimate: ${estimatedFee} wei, with buffer: ${requestFee} wei / ${Number(requestFee) / 1e18} RON)...`);
+  console.log(
+    `\nRequesting VRF (coordinator estimate: ${estimatedFee} wei, with buffer: ${requestFee} wei / ${Number(requestFee) / 1e18} RON)...`,
+  );
 
   const requestHash = await walletClient.writeContract({
     address: consumerAddress,

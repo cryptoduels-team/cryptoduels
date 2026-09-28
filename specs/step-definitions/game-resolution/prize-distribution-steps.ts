@@ -14,8 +14,8 @@
  * Scenario outline steps live in prize-scenario-outlines.ts.
  */
 
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { TIERS } from '@cryptoduels/shared/constants/tiers';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { Given, Then, When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 

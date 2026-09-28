@@ -7,6 +7,8 @@
 name: Contracts Tests
 
 on:
+  schedule:
+    - cron: '19 3 */4 * *'
   pull_request:
     branches: [main]
     paths:
@@ -23,6 +25,7 @@ on:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - '.github/workflows/contracts-tests.yml'
+  workflow_dispatch:
 
 concurrency:
   group: contracts-tests-${{ github.ref }}
@@ -31,12 +34,16 @@ concurrency:
 permissions:
   contents: read
 
-# Self-hosted runner required (GitHub free tier — no hosted minutes). Register via WSL2/Ubuntu: https://docs.github.com/en/actions/hosting-your-own-runners
 jobs:
+  policy-guard:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/_policy-guard.yml
+
   test:
     name: Contract Tests
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 15
+    if: github.event_name == 'schedule'
 
     steps:
       - name: Checkout
@@ -44,30 +51,50 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
       - name: Verify pnpm
-        shell: powershell
         run: |
-          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).packageManager.Split('@')[1]
-          $actual = try { pnpm --version } catch { $null }
-          Write-Host "pnpm $actual (packageManager: $expected)"
-          if ([string]::IsNullOrWhiteSpace($actual)) {
-            Write-Error "pnpm is not on PATH on this runner"
-            exit 1
-          }
-          if ($actual -ne $expected) {
-            Write-Error "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."
-            exit 1
-          }
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
+          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
 
       - name: Setup Node.js
-        # Local self-hosted runner: pnpm store already on disk, archiving adds
-        # post-setup cost that exceeded the 10-min job limit (Hooks Guard).
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
+          # Cache the pnpm store: every saved minute counts against the 2,000-min free quota.
+          cache: 'pnpm'
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      # Negative control for the exit-code channel. Every gate in this job that
+      # invokes pnpm depends on this property, and the property belongs to the
+      # runner, not to the workflow: pnpm 12's Windows shim (pnpm.cmd ->
+      # .pnpm-shim-v1.exe) exits 0 when pnpm fails, which turned a red suite
+      # green on run 36314524152. This step fails the job when that happens, so
+      # the failure mode is loud instead of leaving the gates decorative. It runs
+      # after the install so a missing node_modules cannot make it pass for the
+      # wrong reason, and it asserts the exact code 7 so 0 or 1 cannot slip
+      # through. See docs/runbooks/ci-exit-code-channel.md.
+      - name: Gate integrity — a failing command must fail the step
+        run: |
+          code=0
+          node -e "process.exit(7)" || code=$?
+          if [ "$code" -ne 7 ]; then
+            echo "::error::node exit code mangled by the shell: expected 7, got $code"
+            exit 1
+          fi
+          code=0
+          pnpm exec node -e "process.exit(7)" || code=$?
+          if [ "$code" -ne 7 ]; then
+            echo "::error::exit code mangled between pnpm and the shell: expected 7, got $code"
+            exit 1
+          fi
 
       - name: Install Foundry
         uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
@@ -75,8 +102,14 @@ jobs:
           version: v1.8.3
 
       - name: Run contract tests
-        run: pnpm test
-        working-directory: contracts
+        # Go through turbo, not the workspace script directly. The suite imports
+        # @cryptoduels/shared at runtime, whose output lives in
+        # packages/shared/dist, and a clean checkout does not have it — measured:
+        # three suites failed with ERR_MODULE_NOT_FOUND on that path the first
+        # time this step's exit code reached the runner. turbo's test task
+        # declares dependsOn: ["^build"], so the dependency is built first. Same
+        # mechanism, and the same failure, as the type-check step below.
+        run: pnpm exec turbo run test --filter=./contracts
 
       - name: Storage layout drift gate
         run: pnpm run storage:check
@@ -89,6 +122,10 @@ jobs:
       # The contracts type-check imports from 'contracts/generated/artifacts/**'
       # which is gitignored and produced by hardhat compile. It lives here (after
       # the test/compile step) so the artifacts already exist.
+      # Go through turbo, not the workspace script directly: contracts type-checks
+      # against packages/shared's declaration output in packages/shared/dist, and
+      # turbo's type-check task builds that dependency first (dependsOn: ^build).
+      # Invoking the script directly works on a developer machine, where dist
+      # already exists, and fails on a clean checkout with unresolved imports.
       - name: Type-check contracts (needs compiled artifacts)
-        run: pnpm --filter contracts exec tsc --noEmit
-        working-directory: contracts
+        run: pnpm exec turbo run type-check --filter=./contracts

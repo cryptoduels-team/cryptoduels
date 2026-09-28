@@ -6,7 +6,7 @@ import {
   createInitialState,
   FIELD_HEIGHT,
   SERVE_PAUSE_MS,
-} from '@cryptoduels/shared/src/games/pong/physics';
+} from '@cryptoduels/shared/games/pong/physics';
 import { AnimatePresence } from 'motion/react';
 import { useSearchParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';

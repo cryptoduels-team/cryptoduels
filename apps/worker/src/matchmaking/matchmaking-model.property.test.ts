@@ -17,7 +17,7 @@
  * https://fast-check.dev/docs/advanced/model-based-testing/
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { MatchmakingQueue } from './queue.js';

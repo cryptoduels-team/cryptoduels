@@ -19,7 +19,7 @@
  *   contract is the canonical authority — these tests pin the JS side.
  */
 
-import { createDefaultRegistry } from '@cryptoduels/shared/src/types/game-plugin';
+import { createDefaultRegistry } from '@cryptoduels/shared/types/game-plugin';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { mapChessResult } from './chess/resolver';

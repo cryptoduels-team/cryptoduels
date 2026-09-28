@@ -1,4 +1,4 @@
-import { loadWebEnv, type WebEnv } from '@cryptoduels/shared/src/env/env-schema';
+import { loadWebEnv, type WebEnv } from '@cryptoduels/shared/env/env-schema';
 
 /**
  * Validated web environment — server only.

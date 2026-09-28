@@ -13,7 +13,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COIN_FLIP, PLAYER_A, TIER_1 } from '../../__tests__/factories/constants.js';
+import { CHESS, PLAYER_A, TIER_1 } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
 import { makeWs } from '../../__tests__/factories/mock-ws.js';
 
@@ -48,7 +48,7 @@ describe('handleJoinQueue → bot wiring (fast-path deps)', () => {
     const deliveryManagerMock = { trackCritical: vi.fn() } as never;
     const deps = makeHandlerDeps({ deliveryManager: deliveryManagerMock });
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps as never);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps as never);
 
     // No immediate match → bot must be scheduled
     expect(scheduleBotMatchMock).toHaveBeenCalled();

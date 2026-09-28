@@ -15,7 +15,7 @@ describe('Item 15 — normalizeAddress in auth handlers (NA)', () => {
     const content = readFileSync(authPath, 'utf-8');
 
     expect(content).toContain('import { normalizeAddress }');
-    expect(content).toContain('@cryptoduels/shared/src/validation/normalize-address.js');
+    expect(content).toContain('@cryptoduels/shared/validation/normalize-address');
   });
 
   it('NA.2 — handleAuthMessage uses normalizeAddress (not raw toLowerCase)', () => {

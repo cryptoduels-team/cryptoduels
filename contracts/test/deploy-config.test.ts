@@ -69,10 +69,7 @@ describe('deploy/002_deploy_vault.ts — VRF coordinator config', () => {
 // phantom is only ever a diagnosis constant, never the implementation target.
 describe('scripts/upgrade-vault-v7-vrf-coordinator-fix.ts — upgrade direction guard', () => {
   const upgradeScript = readFileSync(
-    resolve(
-      import.meta.dirname ?? '.',
-      '../scripts/upgrade-vault-v7-vrf-coordinator-fix.ts',
-    ),
+    resolve(import.meta.dirname ?? '.', '../scripts/upgrade-vault-v7-vrf-coordinator-fix.ts'),
     'utf-8',
   );
 
@@ -92,7 +89,7 @@ describe('scripts/upgrade-vault-v7-vrf-coordinator-fix.ts — upgrade direction 
     );
   });
 
-it('never upgrades the proxy to the phantom implementation address', () => {
+  it('never upgrades the proxy to the phantom implementation address', () => {
     const phantom = '0xa155c6e5d0a5e6b6885a80279177dd5aea099743';
     // The upgrade executes through writeContract({functionName:'upgradeToAndCall'}),
     // not a literal 'upgradeToAndCall(' call — so a match() against the bare
@@ -139,9 +136,7 @@ it('never upgrades the proxy to the phantom implementation address', () => {
     // The deployment path (constructor args) must reference the canonical
     // coordinator constant — otherwise the immutable bytecode would bake a
     // wrong address in.
-    const deployCall = upgradeScript.match(
-      /encodeDeployData[\s\S]{0,500}?args:\s*\[([^\]]*)\]/,
-    );
+    const deployCall = upgradeScript.match(/encodeDeployData[\s\S]{0,500}?args:\s*\[([^\]]*)\]/);
     assert.ok(deployCall, 'encodeDeployData call with args must exist');
     assert.ok(
       deployCall[1].includes('VRF_COORDINATOR_CORRECT'),

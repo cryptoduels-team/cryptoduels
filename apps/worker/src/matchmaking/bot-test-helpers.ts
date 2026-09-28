@@ -4,7 +4,7 @@
  * (engram tech-debt cleanup, PR-B1).
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { vi } from 'vitest';
 import { BOT_DELAY } from '../__tests__/factories/constants.js';
 import type { BotDeps } from './bot.js';

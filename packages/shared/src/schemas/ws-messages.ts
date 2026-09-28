@@ -10,6 +10,14 @@
 
 import { z } from 'zod';
 import { isUlid } from '../lib/ulid.js';
+import { SKILL_GAME_TYPES } from '../types/duel.js';
+
+/**
+ * Skill-game preselection — accepts only CHESS (3) or PONG (4).
+ * Zod 4 `z.literal(readonlyTuple)` preserves the literal union from the
+ * constant, so `z.infer<typeof SKILL_GAME_TYPE>` is `3 | 4`.
+ */
+export const SKILL_GAME_TYPE = z.literal(SKILL_GAME_TYPES);
 
 /**
  * BigInt decimal string — validates unsigned decimal integer (no hex, no
@@ -115,8 +123,15 @@ export const QueueJoinSchema = z.object({
   correlationId: ulidField.optional(),
   payload: z.object({
     tier: z.number().int().min(1).max(6),
-    gameType: z.number().int().min(0).max(4).optional(),
-    // gameType = 0 = instant pool (server assigns game); explicit values use GameType enum
+    /**
+     * Skill-game preselection only — the player may pick a skill game (CHESS or PONG)
+     * plus a tier. Instant games are never chosen by the player: both players sit in
+     * one unified instant bucket and the worker assigns the concrete game once per
+     * pair at pair time with `crypto.randomInt` over INSTANT_GAME_TYPES
+     * (`apps/worker/src/matchmaking/instant-game-picker.ts`).
+     * The field is omitted when the player joins the instant pool.
+     */
+    gameType: SKILL_GAME_TYPE.optional(),
   }),
 });
 

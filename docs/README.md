@@ -68,6 +68,7 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | Documento | Cubre | Última verificación |
 |---|---|---|
 | [security/threat-model.md](security/threat-model.md) | STRIDE sobre las 6 trust boundaries | 2026-08-31 |
+| [security/code-freeze.md](security/code-freeze.md) | Política de code freeze y gates de CI efectivos en el runner actual | 2026-09-27 |
 | [compliance.md](compliance.md) | Matriz RGPD + CRA (NIS2 excluida) | 2026-08-31 |
 | [dependencies.md](dependencies.md) | Inventario y admisión de dependencias (evaluate-dependency) | 2026-08-31 |
 | [NOTICE-alfred-dev.md](NOTICE-alfred-dev.md) | Atribución MIT de archivos derivados de alfred-dev | 2026-08-31 |
@@ -93,6 +94,7 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | Setup QA Saigon/Railway | 2026-08-24 |
 | [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | Cache build de Vercel envenenada (stub pnpm) | 2026-09-16 |
 | [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | Plantilla de postmortem | 2026-08-31 |
+| [runbooks/ci-exit-code-channel.md](runbooks/ci-exit-code-channel.md) | Canal de exit codes en CI (gate que no puede fallar) | 2026-09-27 |
 
 ## Hooks y tooling
 

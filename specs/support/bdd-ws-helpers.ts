@@ -238,15 +238,20 @@ export function buildTestDeps(): HandlerDeps {
       roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
       roninWsUrl: '',
       roninWsApiKey: '',
-      operatorPrivateKey: '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`,
+      operatorPrivateKey:
+        '0x0000000000000000000000000000000000000000000000000000000000000000' as `0x${string}`,
       vaultAddress: '0x000000000000000000000000000000000000dead' as `0x${string}`,
       usdcAddress: '0x000000000000000000000000000000000000dead' as `0x${string}`,
       vrfAddress: '0x000000000000000000000000000000000000dead' as `0x${string}`,
-      siweDomains: { allowed: new Set() } as unknown as import('../../apps/worker/src/auth/origin-validator.js').OriginValidator,
+      siweDomains: {
+        allowed: new Set(),
+      } as unknown as import('../../apps/worker/src/auth/origin-validator.js').OriginValidator,
       siweVerboseAuthLog: false,
       waypointClientId: undefined,
       nodeEnv: 'test',
-      allowedOrigins: { allowed: new Set() } as unknown as import('../../apps/worker/src/auth/origin-validator.js').OriginValidator,
+      allowedOrigins: {
+        allowed: new Set(),
+      } as unknown as import('../../apps/worker/src/auth/origin-validator.js').OriginValidator,
       drainingSeconds: 30,
       redisUrl: '',
       botEnabled: true,

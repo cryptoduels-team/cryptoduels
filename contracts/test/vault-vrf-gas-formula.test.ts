@@ -6,13 +6,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { network } from 'hardhat';
-import type { GetContractReturnType } from 'viem';
-import { decodeEventLog, encodeFunctionData, getContract, parseUnits } from 'viem';
+import { decodeEventLog, encodeFunctionData, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../generated/artifacts/MockVRFCoordinator.js';
-import { INITIALIZE_ABI, bindContract } from './helpers/fixtures.js';
-import { DUEL_FIELD as D, DuelStatus } from './helpers/constants.js';
+import { DUEL_FIELD as D } from './helpers/constants.js';
+import { bindContract, INITIALIZE_ABI } from './helpers/fixtures.js';
 
 // V2 ABI subset (declared inline; mirror of regenerated artifact post-modification).
 const V2_ABI = [
@@ -384,9 +383,7 @@ describe('Vault VRF Gas Formula (L2 OP Stack post-hardfork)', () => {
 // ─── Invariant helper ──────────────────────────────────────────────────────
 
 async function sumInternal(
-  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 141+ entries
   vault: any,
-  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 18 entries
   usdc: any,
   vaultAddress: `0x${string}`,
   players: `0x${string}`[],

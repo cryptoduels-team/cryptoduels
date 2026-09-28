@@ -261,7 +261,7 @@ export class PongResolver {
 
   /** Normalizes paddleY to centile integers before hashing for cross-V8 float determinism. */
   computeReplayHash(
-    replayLog: import('@cryptoduels/shared/src/games/pong/types.js').PongReplayEntry[],
+    replayLog: import('@cryptoduels/shared/games/pong/types').PongReplayEntry[],
   ): `0x${string}` {
     const tuples = replayLog.map((entry) => [
       entry.tick,

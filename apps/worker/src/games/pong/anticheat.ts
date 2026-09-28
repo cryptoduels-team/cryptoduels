@@ -29,8 +29,8 @@
  * in `resolver.ts` exercises the same code path.
  */
 
-import { SEQUENCE_GAP_TOLERANCE } from '@cryptoduels/shared/src/games/pong/constants.js';
-import type { PongInput } from '@cryptoduels/shared/src/games/pong/types.js';
+import { SEQUENCE_GAP_TOLERANCE } from '@cryptoduels/shared/games/pong/constants';
+import type { PongInput } from '@cryptoduels/shared/games/pong/types';
 import { logger } from '../../logger.js';
 import type { PongGameState } from './types.js';
 

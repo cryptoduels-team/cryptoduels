@@ -15,8 +15,8 @@
  *   5. Navigate to lobby or play again
  */
 
-import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
+import type { TierConfig } from '@cryptoduels/shared/constants/tiers';
+import { TIERS } from '@cryptoduels/shared/constants/tiers';
 import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useReducer } from 'react';

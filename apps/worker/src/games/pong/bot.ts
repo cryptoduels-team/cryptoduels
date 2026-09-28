@@ -5,9 +5,9 @@ import {
   FIELD_WIDTH,
   PADDLE_HEIGHT,
   PADDLE_MARGIN,
-} from '@cryptoduels/shared/src/games/pong/physics.js';
-import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
-import type { PongInput } from '@cryptoduels/shared/src/games/pong/types.js';
+} from '@cryptoduels/shared/games/pong/physics';
+import { mulberry32 } from '@cryptoduels/shared/games/pong/rng';
+import type { PongInput } from '@cryptoduels/shared/games/pong/types';
 import { logger } from '../../logger.js';
 import type { PongGameState } from './types.js';
 

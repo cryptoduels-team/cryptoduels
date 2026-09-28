@@ -6,7 +6,7 @@
  * Pure state setup (no business logic) steps remain BDD-compatible.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { Given } from '@cucumber/cucumber';
 import { type BDDWorld, DuelLifecycleStatus } from '../../support/bdd-world-model.js';
 import { addr, getOrCreate } from './helpers.js';

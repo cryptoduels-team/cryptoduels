@@ -8,7 +8,7 @@
  *   INV-EmergencyCancelDiscriminated — known reverts → typed result; permanent NO retry
  */
 
-import { GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import fc from 'fast-check';
 import type { PublicClient, WalletClient } from 'viem';
 import { parseEther } from 'viem';
