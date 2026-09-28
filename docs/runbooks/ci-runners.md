@@ -3,13 +3,13 @@
 ## ¿Qué es un runner de GitHub Actions?
 
 Un runner es un agente que ejecuta los jobs de un workflow de GitHub Actions.
-GitHub ofrece runners alojados (`ubuntu-latest`, `windows-latest`, `macos-latest`)
-pero **este repositorio no tiene acceso a ellos**: el plan de la cuenta no incluye
-hosted runners de GitHub, y cada ejecución contra un runner alojado se queda sin
-pasos (runner vacío, cero jobs).
+GitHub ofrece runners alojados (`ubuntu-latest`, `windows-latest`, `macos-latest`).
+**El job `graph-test-linux` se ejecuta sobre `ubuntu-latest`** (decisión 2026-09-28);
+nunca requiere un runner local.
 
-Por eso se usan **runners auto-alojados** (self-hosted): procesos que corren en
-máquinas físicas propiedad del equipo y que se registran contra el repositorio.
+Para los jobs de Windows se usan **runners auto-alojados** (self-hosted): procesos
+que corren en máquinas físicas propiedad del equipo y que se registran contra el
+repositorio.
 
 ## Runners configurados
 
@@ -17,6 +17,9 @@ máquinas físicas propiedad del equipo y que se registran contra el repositorio
 |---|---|---|
 | `CHRISTIAN-W11` | `C:\actions-runner` | `self-hosted, Windows, X64, windows-local` |
 | `CHRISTIAN-W11-2` | `Y:\actions-runner-2` | `self-hosted, Windows, X64, windows-local` |
+
+Nota: **no existe ningún runner Linux**. El job `graph-test-linux` corre ahora
+sobre `ubuntu-latest` alojado de GitHub.
 
 Cada directorio contiene:
 
@@ -89,7 +92,17 @@ estado compartido.
 
 **Cancelación intermedia no es gratuita.** Cancelar un job a mitad de ejecución sobre un runner persistente — el mismo estado que esta sección lista — puede dejar bindings de puertos, contenedores o estado de WSL sucios para el siguiente job en el mismo runner. Esto ya es cierto para los gates que cancelan hoy (los 11 de la fila 1); con la corrección de `cancel-in-progress` pasa a ser cierto también para los tres workflows condicionales. Es una consecuencia conocida, no un defecto nuevo. La alternativa es hacer el estado compartido concurrency-safe. El camino durable sigue siendo la vía del runner Linux efímero, no un segundo runner Windows persistente.
 
-## Creando capacidad: el runner Linux
+## Runner Linux: retirado (2026-09-28)
+
+El job `graph-test-linux` se migró a `ubuntu-latest` el 2026-09-28. La variable de
+repositorio `LINUX_RUNNER` **ya no existe** y crearla no tiene efecto sobre el
+workflow actual. Para restaurar el comportamiento anterior, volver a `runs-on:
+[self-hosted, Linux]` en el job y registrar un runner Linux con los labels
+`self-hosted, Linux`.
+
+Las secciones siguientes conservan las lecciones que quedan vigentes.
+
+## Creando capacidad: el runner Linux (retirado, 2026-09-28)
 
 **Cada job declara ahora `Windows` en `runs-on`.** Antes de esta corrección, todos los
 jobs usaban `runs-on: self-hosted` sin operatividad del sistema. La precedencia de
@@ -159,7 +172,7 @@ reportar verde sin ejecutar. Solo el primero se sabe que empezaría rojo.
 > Linux)`), y que se salta automáticamente cuando `LINUX_RUNNER` no está
 > definido.
 
-## Cómo aprovisionar: el runner Linux (sin recrear la colisión WSL)
+## Cómo aprovisionar: el runner Linux (retirado, 2026-09-28)
 
 ### La regla, con su cita
 
@@ -270,12 +283,67 @@ Una run encolada hace 11 días (id 34749130176) quedó en `status=queued` y no s
 puede cancelar. El `watch` la ignera si es anterior a la ventana de `-FreshnessHours`
 (default 24 horas). Se loguea como `STALE` y no bloquea la parada.
 
+## Runner Windows: daemon on-demand
+
+**Por qué:** el PC es una estación de trabajo personal (gaming, multimedia). Un
+runner encendido 24/7 consume recursos innecesariamente y aumenta la superficie
+de seguridad. La solución es un daemon que encienda el runner solo cuando CI tiene
+trabajo y lo apague al terminar.
+
+**Qué hace:** `scripts/runner-on-demand.mjs` (Node 22+, cero dependencias) arranca
+al logon vía un acceso directo en la carpeta **Inicio** (Startup). Ejecuta
+PowerShell oculto (`WindowStyle Hidden`) que invoca `node runner-on-demand.mjs`.
+El daemon:
+
+- **Sondeo:** cada 20 s consulta la API de GitHub (a través de `gh`) para ver si
+  hay runs en `queued` o `in_progress` con jobs que este runner pueda aceptar.
+  La regla es la de GitHub: un job es nuestro si **todas** sus etiquetas están
+  entre las del runner (`self-hosted,Windows,X64,windows-local`), sin importar
+  mayúsculas. Medido el 2026-09-28: los jobs encolados piden `["self-hosted"]`
+  o `["self-hosted","windows-local"]`, nunca coinciden con una igualdad exacta
+  a `["self-hosted","Windows"]`.
+- **Inicio:** si hay trabajo en cola y el listener no está activo, arranca
+  `C:\actions-runner\run.cmd` oculto (`windowsHide: true`, `detached`, `stdio: ignore`).
+- **Seguimiento:** mientras haya jobs en cola o en ejecución, el daemon permanece.
+- **Parada con gracia:** tras 3 min de inactividad, realiza una segunda evaluación
+  inmediata. Solo si esa re-verificación también muestra cero jobs se detiene el
+  listener (`taskkill /F /IM Runner.Listener.exe`).
+- **Recuperación:** la regla de re-encuelgue de GitHub (60 s) hace que la parada sea
+  recuperable: si GitHub re-asigna trabajo durante la ventana de parada, el daemon
+  detecta los jobs en cola y vuelve a arrancar.
+- **Prioridad:** el listener (`Runner.Listener.exe`) y cada `Runner.Worker.exe`
+  nuevo se establecen con prioridad `BelowNormal` para no competir con la
+  sesión interactiva (gaming, vídeo).
+- **Log:** `%LOCALAPPDATA%\runner-on-demand\daemon.log` (rotación a 512 KB en
+  `daemon.log.1`).
+
+**Comandos:**
+
+| Comando | Descripción |
+|---|---|
+| `--status` | Reporte JSON sin mutaciones: listener vivo?, counts, última actividad, decisión. |
+| `--once` | Evalúa el estado de máquina una vez (puede iniciar o detener); loguea y sale. |
+| `--install` | Crea acceso directo en Startup; imprime la ruta creada. |
+| `--uninstall` | Elimina acceso directo y lock file; imprime lo removido. |
+
+Configuración por flag (sin variables de entorno): `--poll-ms`, `--idle-grace-ms`,
+`--dir`, `--repo`, `--labels`; todos opcionales y con el valor por defecto del
+script.
+
+**Modo normal:** sin argumentos → bucle de sondeo (single instance via `daemon.lock`, PID). En SIGINT/SIGTERM libera la lock.
+
 ## Límite conocido y honesto
 
 Si el CI se lanza **sin** pasar por esta máquina (merge en la web, cron,
 Dependabot), no hay evento local: los runs esperan en cola hasta que alguien
-ejecute `ci-run.ps1 start`. Es el precio de no tener un proceso residente, y es
-una decisión consciente.
+ejecute `ci-run.ps1 start` (solo para runners Windows gestionados por sesión).
+
+**Modo de fallo del daemon on-demand:** si el daemon
+`scripts/runner-on-demand.mjs` no está corriendo, los jobs de Windows con labels
+`[self-hosted, Windows]` **no fallan rápido**: se quedan en cola sin producir
+error visible hasta que alguien inicie el listener. La trampa es idéntica a la
+del runner Linux descrita más arriba: tras 24 horas el job falla. Por eso el
+daemon debe estar activo (instalado vía `--install` y corriendo).
 
 La raíz real del problema es que la cuenta no tiene runners de GitHub alojados.
 Con hosted runners o con una máquina siempre encendida, este problema desaparece.
@@ -290,7 +358,13 @@ Según los [docs de runners self-hosted de GitHub](https://docs.github.com/en/ac
 
 Ese es el mecanismo detrás de "los runs esperan en cola hasta que alguien inicie un runner", documentado en esta sección.
 
-### Por qué un runner Linux vale más que un segundo Windows
+> **Trampa general:** un job con labels `[self-hosted, <OS>]` mientras no hay un
+> runner registrado con esos labels **no falla rápido**: se queda en cola y falla
+> después de 24 horas. Esto aplica a cualquier etiqueta self-hosted (Linux,
+> Windows, etc.), no solo a Linux. Verifica siempre que el runner existe antes de
+> añadir jobs con labels self-hosted nuevos.
+
+### Por qué un runner Linux vale más que un segundo Windows (lección conservada)
 
 No es solo capacidad. Los dos gates enumerados en **Creando capacidad: el runner
 Linux** reportan green **sin ejecutar** hoy, y un runner Linux los convierte en gates reales.

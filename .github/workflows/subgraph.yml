@@ -106,15 +106,14 @@ jobs:
         run: pnpm exec graph test
         working-directory: subgraph
 
-  # Additive Linux gate. It is gated by the repository variable LINUX_RUNNER so a
-  # runner outage can never park this job in queue for 24 hours and block every
-  # pull request: flipping the variable off is the kill switch. The shape is
-  # additive on purpose (docs/runbooks/ci-runners.md) — the Windows job above is
-  # untouched and still runs codegen and build on its own.
+  # Runs on GitHub-hosted ubuntu-latest (decision 2026-09-28). CI no longer
+  # depends on a permanently running local Linux runner. The failure mode
+  # changed from "queued 24h behind a self-hosted label" to "burns hosted
+  # minutes". The hosted-minute balance cannot be checked non-interactively
+  # (gh auth refresh -s user is needed); see docs/runbooks/ci-runners.md.
   graph-test-linux:
     name: Subgraph test (Linux, matchstick)
-    if: vars.LINUX_RUNNER == 'true'
-    runs-on: [self-hosted, Linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
 
     steps:
@@ -141,6 +140,9 @@ jobs:
       - name: Run graph build
         run: pnpm exec graph build
         working-directory: subgraph
+
+      - name: Install matchstick runtime dependency (libpq5)
+        run: sudo apt-get install -y --no-install-recommends libpq5
 
       # matchstick cannot follow pnpm symlinks, so the test needs a real folder.
       - name: Install real matchstick-as folder
