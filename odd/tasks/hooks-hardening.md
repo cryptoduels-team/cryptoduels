@@ -329,6 +329,19 @@ Suite after the unit: **114 tests /0 failures**, lint0 errors, `bash -n` on all 
 manifest was already in `96936445` (the baseline), so this unit changed nothing for it — the
 discovery is recorded here instead of claiming work that was not done.
 
+**Native review of this unit:** `review-d81bb4679698a573`, tier high,4 lenses + refuter →
+**3 CRITICAL (one root cause)**: `extractAliasPackage(dep.version)` returned the version spec for
+every non-alias dependency, so `queryName`/`excName` became `"^4.0.0"` — registry queries hit a
+bogus name (fail-open via the NETWORK branch) and exception matching stopped matching, bypassing
+the freshness gate for all ordinary deps (`R3-001`, `R3-002`, `R4-alias-passthrough-gate-bypass`).
+Bounded correction (plan70 diff lines / budget160) committed as `a5165731`: the helper now returns
+`null` for non-alias specs, plus a regression test that drives `checkNewDeps` end to end.
+Targeted validator **APPROVED** the corrected candidate; acknowledged, authority burned.
+10 new advisory findings recorded below as follow-ups:
+`R2-alias-name-duplication`, `R2-full-marker-dead-guard`, `R2-null-warning-message-shape`,
+`R2-table-stray-cell`, `R3-003`, `R3-004`, `R3-005`, `R4-audit-high-drop`,
+`R4-prepush-seen-dedupe`, `R4-promiseall-unbounded`.
+
 **Recorded follow-ups** (6 advisory, all SUGGESTION, from `review-5d41e169bb7c8aed` / PR #1349):
 `R1-dependency-bump`, `R2-flag-coupling`, `R3-1`, `R3-2`, `R4-001`, `R4-002`.
 
@@ -371,7 +384,10 @@ discovery is recorded here instead of claiming work that was not done.
 - [x] Lineages disposed: `8390005498fc6afa`, `18e6cd83bb245c8c`, `d98c601d2684a87a` abandoned
   (`operator_disposition`, quarantined); `9f093e05ac868219` refused by native because it holds
   **terminal `escalated` authority** — closed by design, nothing to dispose
-- [x] Advisory backlog executed → commit `075b169c` (19 findings, see section above)
+- [x] Advisory backlog executed → commits `075b169c` + `ee015195` + `9eeb2c4c` (19 findings)
+- [x] Advisory backlog review cycle: `assess` high → independent verifier →4 lenses + refuter →
+ 3 CRITICAL found → bounded correction `a5165731` (70/160 lines) → targeted validator
+ **APPROVED + acknowledged** (lineage `review-d81bb4679698a573`, authority burned)
 
 ## Next step
 
