@@ -1,8 +1,7 @@
 # Inventario de Hooks
 
 > Fuente única de verdad para cada hook de enforcement en este repositorio.
-> Última verificación: 2026-09-12 (layer 2b verificado: el harness sí envía un guard, y su
-> configuración por defecto confirmó cada `git push`).
+> Última verificación: 2026-09-29 (layer 3: T4+T8 completados — cinco hooks, matriz fail-open/closed, mediciones, review outcomes RDD).
 
 ## Qué cuenta como un hook
 
@@ -106,15 +105,122 @@ proyecto) inspecciona cada tool call `bash` por su cuenta.
 
 ### Layer 3 — git hooks
 
-Instalados por `scripts/hooks/install-hooks.mjs` (postinstall → `simple-git-hooks`).
-Verificar con `pnpm test:hooks`.
+Cinco hooks instalados por `scripts/hooks/install-hooks.mjs` (postinstall → `simple-git-hooks`).
+El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de puntero, así que el instalador detecta que `.git/hooks` no es un directorio y sale silenciosamente con 0 (los hooks ya viven en el directorio común). En un checkout normal, delega al CLI de `simple-git-hooks` y verifica que cada hook landed en `.git/hooks`. Si falla, falla loudly. Verificar con `pnpm test:hooks`.
 
 | Hook | Chain |
 |------|-------|
-| pre-commit | PATH bootstrap → política skip/only/todo → gate de storage-drift → Solhint + Aderyn (` .sol` staged) → revisión GGA (provider: `pi`) → TruffleHog (staged, solo verificado) |
-| pre-push | PATH bootstrap → **F3-G7 file-size gate (fail-hard, differential >400 LoC)** → Semgrep → TruffleHog |
-| commit-msg | PATH bootstrap → commitlint (`.commitlintrc.json`) |
-| post-merge | PATH bootstrap → `pnpm install` cuando lockfile/package.json cambiaron |
+| pre-commit | PATH bootstrap → collect_staged → Biome staged → supply-chain freshness → .only/.skip/.todo → storage-drift → Solhint/Aderyn → GGA → TruffleHog |
+| pre-push | PATH bootstrap → F3-G7 file-size gate → type-check → Semgrep → TruffleHog (pushed range) |
+| commit-msg | PATH bootstrap → commitlint |
+| post-merge | PATH bootstrap → `pnpm install` si lockfile/package.json cambiaron |
+| post-checkout | PATH bootstrap → `pnpm install` si lockfile/package.json cambiaron en branch checkout (flag=1) |
+
+#### Chain detallada de cada hook
+
+**pre-commit** (`scripts/hooks/pre-commit.sh`):
+
+1. **PATH bootstrap** — `scripts/hooks/path-bootstrap.sh`. Fallback al registry de Windows si `node` no está en PATH.
+2. **collect_staged helper** — `scripts/hooks/collect-staged.sh`. Copia archivos staged al directorio destino preservando estructura de directorios (evita colisiones de basename en scans posteriores).
+3. **Biome staged check** — `biome check --staged` sobre archivos staged filtrados por extensión (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.json`, `.jsonc`, `.css`). Sin `eval`, el exit code de Biome decide. Warnings pasan (no es bloqueante). Si `pnpm` no está en PATH → skip + warn.
+4. **Supply-chain freshness gate** — `scripts/hooks/check-new-deps.mjs`. Bloquea commits que añaden o bump dependencies con versiones publicadas hace menos de 7 días. Exceptions file: `scripts/hooks/dependency-exceptions.txt`. Si el lockfile está staged → `pnpm audit --prod --audit-level high`.
+5. **.only/.skip/.todo policy** — `scripts/check-skip-todo-markers.mjs`. Bloquea `.only` sin remediar, `it.todo` sin marker `// TODO-SPEC:`, `test.skip(true,...)` sin marker `// BLOCKED-BY:`.
+6. **Storage-drift gate** — `scripts/check-storage-on-dep-bump.mjs`. Si el commit bupa una dependency `@openzeppelin/*`, ejecuta el storage check para detectar AST drift.
+7. **Solhint + Aderyn** — Si hay archivos `.sol` staged (`--diff-filter=ACMR`), corre `solhint` sobre staged files, luego Aderyn sobre producción contracts (`--highs-only`, custom detector check para `cryptoduels-player-single-duel` y `cryptoduels-vrf-callback-safety`). Aderyn crash → warn + skip; findings → block.
+8. **GGA review** — `gga run` (provider leído de `.gga`, hoy `pi:nan/qwen3.6`). Si GGA CLI no está instalado → skip + warn. Si provider CLI no está → skip + warn. Si RULES_FILE no existe → skip + warn. Si falla → block.
+9. **TruffleHog staged scan** — Solo si hay staged files (`--diff-filter=ACMR`). Usa `collect_staged` preservando estructura de directorios, `-x .trufflehogignore` (single exclude file). Si no hay staged → skip silencioso. Si collection falla → block. Si encuentra secreto verificado → block.
+
+**pre-push** (`scripts/hooks/pre-push.sh`):
+
+1. **PATH bootstrap** — `scripts/hooks/path-bootstrap.sh`.
+2. **F3-G7 file-size gate** — `scripts/check-file-size.mjs`. Differential: solo bloquea cuando el push mueve un archivo a través del threshold de 400 LoC. Pre-existing violators permanecen silenciosos (fail-hard).
+3. **Type-check gate** — `pnpm type-check`. Bloquea regressiones de tipo antes del push. Si `pnpm` no está en PATH → skip + warn.
+4. **Semgrep security scan** — `semgrep scan` con `p/security-audit` + `p/smart-contracts` sobre `*.ts`, `*.tsx`, `*.sol` (excluye `node_modules`, `.next`, `dist`). Crashed Semgrep → warn + continue. Semgrep findings → set `SEMGREP_BLOCK=1` (deferred block, evaluated after TruffleHog).
+5. **TruffleHog pushed range scan** — lee stdin (protocolo pre-push: `<local ref> <local sha> <remote ref> <remote sha>`). New branch (all-zeros remote sha) → full history scan. `rev-list --count` → `--since-commit=<remote_sha>` + `--max-depth=<N>` bounded scan (trufflehog recorre los **descendientes** del base, así que la base es la cabeza remota: empezar en el tip del push escanearía **cero** commits). `rev-list` failure → warn + full history scan. Empty stdin → full history scan. Single exclude file: `.trufflehogignore`.
+
+**commit-msg** (`scripts/hooks/commit-msg.sh`):
+
+1. **PATH bootstrap** — `scripts/hooks/path-bootstrap.sh`.
+2. **commitlint** — `npx --no-install commitlint --edit` sobre el mensaje de commit. Fallback: `git rev-parse --git-path COMMIT_EDITMSG` cuando `$1` está vacío. commitlint missing → warn + pass. node missing → skip + pass.
+
+**post-merge** (`scripts/hooks/post-merge.sh`):
+
+1. **PATH bootstrap** — `scripts/hooks/path-bootstrap.sh`.
+2. **`pnpm install`** — solo si `git diff-tree HEAD@{1} HEAD` detectó cambios en `pnpm-lock.yaml` o `package.json`. Post-merge debe NEVER fallar (git requirement): `|| echo WARNING`.
+
+**post-checkout** (`scripts/hooks/post-checkout.sh`):
+
+Nuevo hook (T3). Solo en branch checkout (`flag=1`). Detecta cambios en `pnpm-lock.yaml` / `package.json` vía `git diff --name-only`. Si hubo cambios → `pnpm install`. Nunca falla el hook (`|| echo WARNING`, `exit 0` al final). File checkout (`flag=0`) → skip inmediato.
+
+#### Excluido único
+
+`.trufflehogignore` es la única lista de exclusión para TruffleHog (absorbe los patrones de `scripts/hooks/trufflehog-excludes.txt`, que fue eliminado). Incluye: `node_modules`, `.next`, `dist`, `.turbo`, `pnpm-lock.yaml`, etc.
+
+#### Matriz fail-open / fail-closed
+
+| Gate | Tool/entrada no disponible | Resultado |
+|------|--------------------------|----------|
+| Biome (`pnpm` ausente) | `pnpm` no está en PATH | Skip + warn — no bloquea |
+| Supply-chain freshness | `node` ausente | Skip + warn (raro) |
+| `.only/.skip/.todo` | `node` ausente | Skip (raro) |
+| Storage-drift | `node` ausente | Skip (raro) |
+| Solhint | `solhint` no instalado | Skip + warn |
+| Aderyn (crash) | Aderyn crash (exit != 0) | Warn + skip — no bloquea |
+| Aderyn (missing) | No npx, no aderyn en PATH | Skip + warn |
+| GGA provider missing | Provider CLI ausente | Skip + warn — no bloquea |
+| GGA CLI missing | `gga` no instalado | Skip + warn |
+| GGA rules file missing | `RULES_FILE` no existe | Skip + warn |
+| GGA findings | `gga run` falla | **Block** |
+| TruffleHog missing | No `trufflehog` en PATH | Skip + warn |
+| TruffleHog finding | Secreto verificado | **Block** |
+| TruffleHog collection | `collect_staged` falla | **Block** — fail-closed |
+| TruffleHog exclude file missing | `.trufflehogignore` no existe (pre-push) | **Block** — fail-closed |
+| commitlint missing | commitlint no instalado | Warn + pass |
+| F3-G7 | `check-file-size.mjs` falla | **Block** |
+| Type-check failure | `pnpm type-check` falla | **Block** |
+| Semgrep missing | `semgrep` no instalado | Warn + continue |
+| Semgrep findings | `semgrep scan` encuentra issues | Block (deferred, after TruffleHog) |
+| Semgrep crash | `semgrep` crash (exit != 0, != 1) | Warn + continue |
+| `rev-list` failure | `git rev-list --count` falla | Warn + full history scan |
+
+#### Mediciones
+
+| Check | Resultado |
+|-------|----------|
+| `biome check --staged` (nothing staged) | 0.20 s |
+| `pnpm lint` (árbol actual) | 0.59 s, 0 errors, 16 warnings → seguro como staged gate |
+| `pnpm type-check` (turbo, warm) | ~15 s (5 tasks, FULL TURBO) |
+| TruffleHog filesystem worktree | 8.5 s |
+| TruffleHog full history git | 12.3 s |
+| TruffleHog bounded `--max-depth=10` scan | 5.6 s (≈5 s startup fijo) |
+| `pnpm audit --prod --audit-level high` | 0.57 s, network reachable |
+| Biome `noConsole` sobre repo scope | 2,298 warnings / 1,601 files → no se habilita |
+| `gitleaks` en esta máquina | no instalado → el edge gate local permanece TruffleHog |
+
+#### Archivos eliminados / añadidos
+
+**Eliminados** (T5):
+- `scripts/setup-hooks.sh` (dead entry point)
+- `.pre-commit-hooks.yaml` (dead config)
+- `.commit-msg-auto-seq.txt` (dead config)
+- `scripts/hooks/trufflehog-excludes.txt` (absorbido por `.trufflehogignore`)
+
+**Añadidos**:
+- `scripts/hooks/collect-staged.sh` (preserves nested paths)
+- `scripts/hooks/check-new-deps.mjs` (supply-chain freshness gate)
+- `scripts/hooks/check-new-deps.test.mjs` (tests para freshness gate)
+- `scripts/hooks/dependency-exceptions.txt` (lista blanca de deps)
+- `scripts/hooks/post-checkout.sh` (nuevo hook)
+
+#### Resultados de review (RDD)
+
+| Commit | Outcome | Detalle |
+|--------|---------|--------|
+| `review-72ea6717551d5d7c` | approved + acknowledged | 7 advisory findings (2 readability, 2 reliability, 3 resilience) |
+| `review-64a2f2b141fd9401` | approved + acknowledged | 17 advisory findings, all informational |
+| `review-18e6cd83bb245c8c` | correction issued → committed `43f6f17e` → **blocked** at `targeted_validation_required` | binding rejected on every capture route (validator stuck) |
+| `review-9f093e05ac868219` | escalated → `native_stop_required` (terminal) con `R1-supply-audit-dead` | root-caused y fixed en `5f667ff4` |
+| `review-d98c601d2684a87a` | in progress | reliability lens admission refusing con `binding_mismatch` |
 
 ## Plugin OpenCode retirado — disposición de cada hook
 
@@ -160,8 +266,7 @@ este repositorio las lee ahora. Dos tablas machine-local están activas: este JS
   `git rev-parse --git-path COMMIT_EDITMSG` cuando `$1` está vacío.
 - Layer 2 no intercepta comandos bash que meramente *referencian* una ruta de secret
   (`cat .env`); solo los ask-prefixes coincidentes y `read` están cubiertos.
-- Layer 3 pre-push trata Semgrep/TruffleHog faltantes como un warning, no un block
-  (fail-open por decisión: un developer sin las herramientas no queda bloqueado).
+- Layer 3 pre-push: Semgrep missing → warn + continue; Semgrep findings → deferred block after TruffleHog. TruffleHog missing → warn + continue. Si `rev-list` falla → warn + full history scan. Ver matriz fail-open/fail-closed.
 - Layer 1 guarda `bash`/`write`/`edit` solo; `read` es trabajo de layer 2.
 
 ## GGA — provider Pi (contributed, pending upstream)

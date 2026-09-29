@@ -77,8 +77,8 @@ file removal, supply-chain gate, `secret-scan.yml` header accuracy, `docs/HOOKS-
 | T6 | pre-commit: supply-chain gate — `pnpm audit --prod --audit-level high` plus a <7-days freshness check on newly added/changed dependencies, with an exceptions file; new `scripts/hooks/check-new-deps.mjs` + tests | delegated → `gentle-ai-worker` | **done** | `b336680d` + correction `43f6f17e` |
 | T2 | pre-push: stop skipping TruffleHog when Semgrep is missing/crashed, unify excludes on `.trufflehogignore`, replace the whole-worktree scan with a bounded scan of the pushed range, add the type-check gate (absorbs the advisory fixes: `ACMR`, skip empty scans, trailing newlines) | delegated → `gentle-ai-worker` + parent fix | **done** | `f2872827` |
 | T3 | post-checkout hook: `pnpm install` when the checked-out ref changes `pnpm-lock.yaml`/`package.json`; wire it in `package.json` → `simple-git-hooks` | delegated → `gentle-ai-worker` | **done** | `dfda176b` + evidence *(this commit)* |
-| T4 | Hook tests: `bash -n` over every `scripts/hooks/*.sh`, wiring assertions for the new steps, five-hook assertion, executable regression test for the pre-push skip bug | delegated → `gentle-ai-worker` | pending | |
-| T8 | `docs/HOOKS-INVENTORY.md`: new chain order, fail-open/fail-closed matrix, removed files, measurements, GGA decision | delegated → `gentle-ai-worker` | pending | |
+| T4 | Hook tests: `bash -n` over every `scripts/hooks/*.sh`, wiring assertions for the new steps, five-hook assertion, executable regression test for the pre-push skip bug | delegated → `gentle-ai-worker` | **done** | `ca25de4d` |
+| T8 | `docs/HOOKS-INVENTORY.md`: new chain order, fail-open/fail-closed matrix, removed files, measurements, GGA decision | delegated → `gentle-ai-worker` | **done** | `ca25de4d` |
 
 Order: T5 → T7 → T1 → T6 → T2 → T3 → T4 → T8. T4's assertions live with the tasks they verify
 where possible; the cross-cutting `bash -n` sweep lands in T4.
@@ -115,7 +115,7 @@ touches 2+ non-trivial files (Mandatory Delegation Trigger 2, multi-file write r
 | `pnpm audit --prod --audit-level high` |0.57 s, network reachable |
 | Biome `noConsole` over repo scope |2,298 warnings /1,601 files → not enabling |
 | `gitleaks` on this machine | not installed → local edge gate stays TruffleHog |
-| `--since-commit` + `--max-depth` semantics | verified locally: base = start commit, depth = walk bound |
+| `--since-commit` + `--max-depth` semantics | controlled probe (2-commit repo, planted secret): the scan covers the **descendants** of the base — `base=tip` →**0** chunks, `base=remote head` → the new commits. The bounded scan must therefore start at the remote head |
 
 ## Review record (RDD)
 
@@ -132,6 +132,44 @@ touches 2+ non-trivial files (Mandatory Delegation Trigger 2, multi-file write r
 | `f2872827` + `c9a557c1` (T2) | high (`process_boundary`, `shell_source`) | `gentle_review assess` base `43f6f17e`,406 lines,7 paths | lineage `review-9f093e05ac868219`,4 lenses + refuter | **TERMINAL STOP** `native_stop_required` (escalated) — see below |
 | `f2872827` + `c9a557c1` (T2) | — | independent verifier `gentle-ai-verify` | — | VERIFIED (10/10 commands, deferred-block probes both ways, exclude unification, bounded range) |
 | `5f667ff4` (audit fix) | — | parent probe + RED tests30/33/34 | — | audit reachable end-to-end (lockfile staged → runs → clean → exit0) |
+| `dfda176b` + `222eedf6` (T3) | high (`process_boundary` on `package.json`, `shell_source`) | `gentle_review assess` base `5f667ff4`,146 lines,4 paths | lineage `review-d98c601d2684a87a`,3 of4 lenses admitted | **STUCK**: `review-reliability` refused twice with `binding_mismatch` (see below) |
+| `dfda176b` + `222eedf6` (T3) | — | independent verifier `gentle-ai-verify` | — | VERIFIED (11/11 commands, five hook keys, hook installed, flag=0 and flag=1 behaviour) |
+| `ca25de4d` (T4+T8) | `unassessable` (`schema-incompatible`, no diagnostic) → treated as high | `gentle_review assess` base `222eedf6` | lineage `review-b635d950d251b49b`,4 lenses in one group | **approved + acknowledged** (authority burned),20 advisory findings, all informational |
+| `ca25de4d` (T4+T8) | — | independent verifier `gentle-ai-verify` | — | VERIFIED (3 paths,103 tests,7 scripts swept by glob, doc chains match the code,13/13 matrix rows) |
+
+### Closure state (2026-09-29 end of feature)
+
+- `gentle_review inspect` on the final target returns `stop` / `target_already_acknowledged` —
+  HEAD is fully reviewed and the horizon is terminal. Nothing further to review on this branch.
+- Open lineage **`review-18e6cd83bb245c8c`** (T6): was blocked at
+  `targeted_validation_required` with the validator binding rejected on every route; the deferred
+  retry now fails earlier with `candidate view is missing or moved`, so the lineage cannot be
+  advanced without maintainer action (inspect authority / native recover / `D`).
+- Open lineage **`review-9f093e05ac868219`** (T2): terminal stop `native_stop_required` after
+  escalation (`unknown_causality` on `R1-supply-audit-dead`, since root-caused and fixed in
+  `5f667ff4`).
+- Open lineage **`review-d98c601d2684a87a`** (T3):3/4 lenses admitted; `review-reliability` refused
+  twice with `binding_mismatch` even though the preserved payload echoes the expected
+  `subject_hash`.
+- Two Gentle AI invocations failed in ways the controller cannot satisfy (validator binding
+  rejected; reviewer result refused despite a matching subject hash). A provider-defect handoff
+  requires the director's consent before anything is reported upstream.
+
+### Second review defect: the reliability lens refuses to admit (T3 lineage)
+
+Lineage `review-d98c601d2684a87a` admitted `review-risk`, `review-resilience` and
+`review-readability` in one group run, then refused `review-reliability` with
+`pi-host-relay-transport-failure` / `submission-refused`:
+
+> reviewer artifact admission binding_mismatch: reviewer result echoed a different artifact
+> subject … re-run the lens … never resubmit the refused bytes
+
+A bound STATUS re-offered the identical slot, the lens was re-run, and it was refused the same way.
+Both preserved payloads (`.git/gentle-ai/rejected-results/review-d98c601d2684a87a/*.json`) show the
+reviewer's `subject_hash` **is** `sha256:68037d53…ea7d43` — exactly the value the binding demands —
+and `inspection.paths` matches the candidate's16 paths, so the admission's stated reason does not
+match the payload it rejected. Reviewer results are never authored by the controller, so this
+cannot be fixed from our side: two refusals, no refused bytes resubmitted, slot not consumed.
 
 ### T2 review: escalated and stopped (maintainer decision pending)
 
@@ -225,6 +263,53 @@ runtime resolution.
   "restored to committed state"). The document was re-applied from the Engram mirror; writers are
   now explicitly told the feature document is off-limits.
 
+### Final review cycle (2026-09-29, after the closure docs commit)
+
+| Step | Outcome |
+|---|---|
+| RDD reminder for the fresh target → `inspect` | offered `review.start` for target `84942aed…` (tree `2a36c3e6…` = HEAD `ff78adc8`) |
+| `assess` base `ca25de4d` committedOnly | **high** (`process_boundary`/`shell_source` on `scripts/hooks/pre-push.sh`) → independent verifier mandatory |
+| Independent verifier `gentle-ai-verify` | **VERIFIED**8/8 (exactly4 paths,105 tests, lint0, type-check, `bash -n` ×7, no `_LOCAL_REF`, only `--since-commit="$REMOTE_SHA"`, both regression tests non-vacuous) |
+| Lineage `review-8390005498fc6afa` (the one that demanded the correction) |4 lenses + refuter → **`correction_required`** with3 CRITICAL findings on `pre-push.sh` — see below |\| Bounded correction → commit `ff78adc8` | plan40 diff lines, actual44; RED→GREEN, probe0 vs2 chunks |
+| Targeted validator on that lineage | **refused3 times** (`collectBinding is unknown, expired, or belongs to different session routes`) with and without `workspaceRoot`, after a fresh STATUS re-offering the identical binding — same class as gentle-ai#4501 (occurrence already posted there, no duplicate) |
+| Lineage `review-c1abaea6c63db055` (fresh START on the corrected tree) | `assess` high → verifier **VERIFIED** →4 lenses admitted in one group → **APPROVED + acknowledged, authority burned** (20 advisory, all informational) |
+
+**The three CRITICAL findings were real and are fixed in `ff78adc8`:**
+
+1. `R2-prepush-localref-unbound` + `R3-revlist-fallback-unbound` — the push loop bound the ref to
+   the throwaway `_LOCAL_REF` while the rev-list fallback expanded `$LOCAL_REF`; under `set -u`
+   the hook aborted exactly on the path that must warn and fall back to a full-history scan.
+2. `R4-since-commit-base` — the bounded scan used `--since-commit="$LOCAL_SHA"` (push tip).
+   A controlled two-commit probe proved trufflehog walks the **descendants** of the base:
+   base=tip → **0 chunks** (silent fail-open on every push), base=remote head → the pushed commit.
+   This also corrects this document's earlier measurement row (`~5.5 s bounded scan` was empty
+   startup overhead, not coverage).
+
+### Authority inspection (2026-09-29, director-requested)
+
+| Object | Result |
+|---|---|
+| Global `inspect` | `stop` / `target_already_acknowledged` for `84942aed…` → **HEAD fully reviewed, horizon terminal** |
+| `repair` assessment | `status: unsupported`, all counts0 → no supported repair path (`complete-fix`/`validate-fix` not applicable) |
+| `review-8390005498fc6afa` | authority **readable**: `correction_required`, `correction_candidate_tree =2a36c3e6…` (= HEAD), validator slot refused3× → stuck; its content is independently approved under `review-c1abaea6c63db055` |
+| `review-18e6cd83bb245c8c` (T6) | `candidate view is missing or moved` → authority unreadable |
+| `review-9f093e05ac868219` (T2) | `candidate view is missing or moved` → authority unreadable (was terminal `native_stop_required`) |
+| `review-d98c601d2684a87a` (T3) | `candidate view is missing or moved` → authority unreadable (was reliability-lens refusal) |
+
+No native destructive operation was attempted: `abandon` needs exact persisted inputs
+(`lineage`, `expectedRevision`, `snapshotIdentity`, `capturedLensResults`, `findingsPresent`,
+`actor`, `reason`) that cannot be read for the three unreadable lineages, and `recover`/`reset`
+require explicit director authorization with provider-issued bindings. Improvising those values is
+forbidden by contract.
+
+### Advisory backlog (informational, never blocking — for a future work unit)
+
+From `review-c1abaea6c63db055` (20) plus earlier closures (7 +17): the ones worth acting on are
+`R1-freshness-range-bypass`, `R3-registry-latest-version`, `R3-scoped-exceptions` and
+`R1-manifest-path-injection` (all in `scripts/hooks/check-new-deps.mjs`), `R3-prepush-loop-stdin`
+and `R2-misleading-success-msg` (`scripts/hooks/pre-push.sh`), `R3-node-missing-blocks`
+(`scripts/hooks/pre-commit.sh`), `R2-dup-test-numbers` (`scripts/hooks/hooks.test.mjs`).
+
 ## Progress
 
 - [x] Audit delivered (4 defects,3 dead pieces, proposal) — Engram `#5745`
@@ -242,14 +327,26 @@ runtime resolution.
   `review-9f093e05ac868219` **ESCALATED → native_stop_required (terminal)**; its `R1-supply-audit-dead`
   finding was then root-caused and fixed in `5f667ff4` (audit reachable, lockfile-only changes
   audited, clean output classified correctly)
-- [ ] T3 (post-checkout), T4+T8 (shared work unit)
-- [x] T3 → `dfda176b` (post-checkout hook, five simple-git-hooks keys,103 tests)
-- [ ] T4+T8 (shared work unit): `bash -n` sweep over every hook script, wiring assertions, and
-  `docs/HOOKS-INVENTORY.md` (chain order, fail-open matrix, measurements, GGA decision, review
-  outcomes)
-- [ ] Retry the T6 validation, surface the T2 terminal stop, full check sweep + `gentle_review`
-  inspect before reporting
+- [x] T3 → `dfda176b` (post-checkout hook, five `simple-git-hooks` keys,103 tests) + evidence
+  `222eedf6`; independent verifier VERIFIED (11/11); native lineage `review-d98c601d2684a87a` has
+  **3 of4 lenses admitted and the reliability lens refused twice (`binding_mismatch`)**
+- [x] T4+T8 → `ca25de4d` (`bash -n` glob sweep over7 scripts + chain-order assertion; inventory
+  rewritten with five chains, a13-scenario fail-open/closed matrix, measurements, deleted/added
+  files) → independent verifier VERIFIED → **native review approved + acknowledged** (lineage
+  `review-b635d950d251b49b`,20 advisory)
+- [x] Closure: final sweep green (105 tests, lint0 errors, type-check, `bash -n` on all7 scripts,
+  five hooks installed, tree clean); `gentle_review inspect` → `stop /
+  target_already_acknowledged` (HEAD fully reviewed)
+- [x] Correction cycle: `review-8390005498fc6afa` demanded3 CRITICAL fixes in `pre-push.sh` →
+  committed as `ff78adc8` → its targeted validator refused3× → **fresh lineage
+  `review-c1abaea6c63db055` APPROVED + acknowledged the corrected tree**
+- [x] Authority inspection (4 lineages) recorded above;2 provider-defect occurrences posted
+  (gentle-ai#4501, #4526)
+- [x] Sprint journal saved to Engram `sprint/feat/hooks-hardening`
+- [ ] This consolidation commit + its review cycle (next step)
+- [ ] Director: push/PR under `stacked-to-main`, and the disposition of the4 lineages
 
 ## Next step
 
-Dispatch T4+T8 (tests sweep + inventory docs) to `gentle-ai-worker`.
+Commit this consolidation, run its review cycle (assess → independent verifier →4 lenses →
+acknowledge), then deliver the final report.

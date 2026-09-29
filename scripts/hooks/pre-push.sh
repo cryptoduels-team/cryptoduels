@@ -97,7 +97,7 @@ if command -v trufflehog &>/dev/null; then
   else
     # Process each ref line from stdin: <local ref> <local sha> <remote ref> <remote sha>
     SCAN_PERFORMED=0
-    while IFS=' ' read -r _LOCAL_REF LOCAL_SHA _REMOTE_REF REMOTE_SHA; do
+    while IFS=' ' read -r LOCAL_REF LOCAL_SHA _REMOTE_REF REMOTE_SHA; do
       [ -z "$LOCAL_SHA" ] && continue
       [ -z "$REMOTE_SHA" ] && continue
 
@@ -128,7 +128,11 @@ if command -v trufflehog &>/dev/null; then
       fi
 
       echo "TruffleHog: scanning $N new commit(s) for $LOCAL_REF..." >&2
-      if ! trufflehog git file://. --since-commit="$LOCAL_SHA" --max-depth="$N" --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then
+      # --since-commit is the commit to start FROM: trufflehog walks its
+      # descendants, so the base must be the remote head — starting at the
+      # push tip would scan nothing and let the pushed commits go unchecked
+      # (measured: base=tip →0 chunks, base=remote → the new commit).
+      if ! trufflehog git file://. --since-commit="$REMOTE_SHA" --max-depth="$N" --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then
         echo "TruffleHog found verified secrets. Fix them before pushing." >&2
         exit 1
       fi

@@ -38,27 +38,26 @@ test('existsSync — scripts/hooks/post-merge.sh', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  3 — bash syntax check: commit-msg.sh is valid shell               */
+/*  3 — bash -n sweep: every scripts/hooks/*.sh has valid shell syntax */
 /* ------------------------------------------------------------------ */
 
-test('bash syntax check — commit-msg.sh', () => {
-  const r = spawnSync('bash', ['-n', `${ROOT}/scripts/hooks/commit-msg.sh`], {
-    encoding: 'utf8',
-    stdio: ['inherit', 'pipe', 'pipe'],
-  });
-  assert.equal(r.status, 0, `bash -n failed: ${r.stderr ?? ''}`);
-});
-
-/* ------------------------------------------------------------------ */
-/*  4 — bash syntax check: post-merge.sh is valid shell               */
-/* ------------------------------------------------------------------ */
-
-test('bash syntax check — post-merge.sh', () => {
-  const r = spawnSync('bash', ['-n', `${ROOT}/scripts/hooks/post-merge.sh`], {
-    encoding: 'utf8',
-    stdio: ['inherit', 'pipe', 'pipe'],
-  });
-  assert.equal(r.status, 0, `bash -n failed: ${r.stderr ?? ''}`);
+test('bash -n sweep — every hook script is valid shell', () => {
+  const fs = require('node:fs');
+  const hooksDir = `${ROOT}/scripts/hooks`;
+  const all = fs.readdirSync(hooksDir).filter((f) => f.endsWith('.sh'));
+  // At least five hook scripts must exist.
+  assert.ok(
+    all.length >= 5,
+    `expected >= 5 hook scripts in scripts/hooks/, found ${all.length}: ${all.join(', ')}`,
+  );
+  // Each script must pass bash -n.
+  for (const name of all) {
+    const r = spawnSync('bash', ['-n', `${hooksDir}/${name}`], {
+      encoding: 'utf8',
+      stdio: ['inherit', 'pipe', 'pipe'],
+    });
+    assert.equal(r.status, 0, `bash -n failed for ${name}: ${r.stderr ?? r.stdout ?? ''}`);
+  }
 });
 
 /* ------------------------------------------------------------------ */
@@ -563,4 +562,75 @@ test('post-checkout.sh — wiring assertions', () => {
     (l) => /\bnpm install\b/.test(l) || /\byarn install\b/.test(l),
   );
   assert.ok(!hasNpmInstall, 'post-checkout.sh must not use npm install or yarn install');
+});
+
+/* ------------------------------------------------------------------ */
+/*  31 — pre-commit.sh header documents the full chain in order        */
+/*                                                                    */
+/*  The header must reference every major step and list them in the    */
+/*  exact execution order: PATH → collect_staged → Biome → supply-     */
+/*  chain → .only/.skip/.todo → storage-drift → Solhint/Aderyn → GGA. */
+/*  This is a loose structural check (order of section markers), not  */
+/*  a byte-exact match of the full chain line.                        */
+/* ------------------------------------------------------------------ */
+
+test('pre-commit.sh — header documents chain in order', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-commit.sh`, 'utf8');
+  // Extract the chain header line(s) — everything before "set -euo pipefail".
+  const headerLines = content
+    .split('\n')
+    .filter((l) => l.trim() !== '' && !l.includes('set -euo pipefail'));
+  const header = headerLines.join('\n');
+
+  // Each of these markers must appear in the header, in this order.
+  const markers = [
+    'PATH bootstrap',
+    'collect_staged',
+    'Biome',
+    'supply-chain',
+    '.only',
+    'storage-drift',
+    'Solhint',
+    'Aderyn',
+    'GGA',
+  ];
+  let lastIdx = -1;
+  for (const m of markers) {
+    const idx = header.search(new RegExp(m, 'i'));
+    assert.ok(idx > -1, `Header must mention "${m}"`);
+    assert.ok(idx > lastIdx, `"${m}" must appear after the previous markers`);
+    lastIdx = idx;
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/*  28 — push loop binds LOCAL_REF (set -u safe)                       */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — the push loop binds LOCAL_REF, never the throwaway _LOCAL_REF', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  assert.ok(
+    content.includes('read -r LOCAL_REF LOCAL_SHA'),
+    'the push loop must bind LOCAL_REF: the rev-list fallback expands $LOCAL_REF under set -u',
+  );
+  assert.ok(
+    !content.includes('_LOCAL_REF'),
+    'a throwaway _LOCAL_REF would leave every $LOCAL_REF expansion unbound and abort the hook',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  29 — bounded scan base is the remote head, not the push tip        */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — --since-commit starts at the remote head so the pushed range is scanned', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  assert.ok(
+    content.includes('--since-commit="$REMOTE_SHA"'),
+    'the bounded scan must start at the remote head: trufflehog scans descendants of --since-commit, so starting at the push tip scans nothing',
+  );
+  assert.ok(
+    !content.includes('--since-commit="$LOCAL_SHA"'),
+    'starting the scan at the push tip leaves the newly pushed commits unscanned (silent fail-open)',
+  );
 });
