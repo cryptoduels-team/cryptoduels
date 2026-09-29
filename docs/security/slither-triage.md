@@ -1,5 +1,15 @@
 # Slither Triage Record
 
+> **Status of this record (2026-09-29).** The run below predates PR #1324
+> ("feat: no ties, and the player never chooses", merged 2026-09-27), which
+> removed both files these findings pointed at: `contracts/CommitRevealResolver.sol`
+> and `contracts/vendor/VRFConsumer.sol`. Against current `main` all five findings
+> are moot, and so are the `prevrandao` tie-break, the missing tie test and the
+> open RPS question: the no-ties rule is implemented (disjoint assignment via
+> `GameResolver.getAssignment`, chess draws decided by VRF inside `resolveSkillDraw`,
+> RPS retired). The record below is kept verbatim as the point-in-time triage of
+> the 2026-09-25 run; the next Slither run gets its own triage.
+
 ## Why this document exists
 
 The first real Slither run in this repository's history happened on **2026-09-25**.
@@ -70,7 +80,9 @@ if (c1 == c2) {                                // line 319
    `(1+1)%3 = 2` (Scissors beats Paper). The same formula is implemented in the
    frontend at `apps/web/src/games/commit-reveal/determine-winner.ts` and covered
    there by tests including a parity property
-   (`apps/web/src/games/commit-reveal/determine-winner.test.ts`).
+   (`apps/web/src/games/commit-reveal/determine-winner.test.ts`). (Both frontend files
+   were removed with PR #1324; parity is now covered by
+   `contracts/test/game-parity.test.ts` and `packages/shared/src/types/game-plugin.test.ts`.)
 
 **Decision.** Recorded as a false positive. No `// slither-disable-next-line` was
 added: `.pi/skills/slither-analysis/SKILL.md` prescribes the inline suppression for a

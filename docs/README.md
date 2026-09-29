@@ -68,6 +68,8 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | Documento | Cubre | Última verificación |
 |---|---|---|
 | [security/threat-model.md](security/threat-model.md) | STRIDE sobre las 6 trust boundaries | 2026-08-31 |
+| [security/code-freeze.md](security/code-freeze.md) | Política de code freeze y gates de CI efectivos en el runner actual | 2026-09-27 |
+| [security/slither-triage.md](security/slither-triage.md) | Triaje del primer run de Slither (5 hallazgos) y su estado tras #1324 | 2026-09-29 |
 | [compliance.md](compliance.md) | Matriz RGPD + CRA (NIS2 excluida) | 2026-08-31 |
 | [dependencies.md](dependencies.md) | Inventario y admisión de dependencias (evaluate-dependency) | 2026-08-31 |
 | [NOTICE-alfred-dev.md](NOTICE-alfred-dev.md) | Atribución MIT de archivos derivados de alfred-dev | 2026-08-31 |
