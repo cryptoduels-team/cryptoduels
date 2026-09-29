@@ -226,13 +226,15 @@ Mostrar solo cuando `vaultBalance < selectedTierAmount` y hay dirección Stash/W
 | JWKS endpoint | `https://waypoint.roninchain.com/.well-known/jwks.json` (Viejo) → keyset Privy (Nuevo, URL sin publicar) |
 | Issuer | `https://id.skymavis.com` (Viejo) → modelo Privy (Nuevo, ver abajo) |
 | Audience | Tu Client ID del Developer Console |
-| Algorithm | EC P-256 (`"kty":"EC"`, `"crv":"P-256"`) |
+| Algorithm | **RSA** (`"kty":"RSA"`) — los keys reales devueltos por el endpoint son RSA; la documentación de ejemplo de Skymavis muestra EC P-256 pero el JWKS vivo devuelve claves RSA con kids `018fc914-2a28-72c5-800c-66a4232b7e39` y `018fc914-c950-7851-800c-a036c436d85d` ([endpoint](https://waypoint.roninchain.com/.well-known/jwks.json), [docs overview](https://docs.skymavis.com/mavis/ronin-waypoint/overview)) |
 | Key rotation | Cada 6 semanas (grace period 7 días) |
 
 ```ts
 import { createRemoteJWKSet, jwtVerify } from 'jose';
 
 // jose auto-caches keys; cooldownDuration = min interval between refreshes
+// NOTE: JWKS endpoint returns RSA keys (kty: RSA). EC P-256 in example docs
+// is inaccurate — the live endpoint uses RSA-SHA256.
 const jwks = createRemoteJWKSet(new URL('https://waypoint.roninchain.com/.well-known/jwks.json'), {
   cooldownDuration: 30_000,
 });
@@ -241,6 +243,8 @@ const { payload } = await jwtVerify(token, jwks, {
   issuer: 'https://id.skymavis.com',
   audience: clientId, // Developer Console CLIENT ID — never omit
   clockTolerance: '60s',
+  // Explicit algorithm policy — RSA keys only (not EC P-256 from example docs)
+  algorithms: ['RS256'],
 });
 ```
 
