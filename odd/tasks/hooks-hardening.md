@@ -263,6 +263,53 @@ runtime resolution.
   "restored to committed state"). The document was re-applied from the Engram mirror; writers are
   now explicitly told the feature document is off-limits.
 
+### Final review cycle (2026-09-29, after the closure docs commit)
+
+| Step | Outcome |
+|---|---|
+| RDD reminder for the fresh target → `inspect` | offered `review.start` for target `84942aed…` (tree `2a36c3e6…` = HEAD `ff78adc8`) |
+| `assess` base `ca25de4d` committedOnly | **high** (`process_boundary`/`shell_source` on `scripts/hooks/pre-push.sh`) → independent verifier mandatory |
+| Independent verifier `gentle-ai-verify` | **VERIFIED**8/8 (exactly4 paths,105 tests, lint0, type-check, `bash -n` ×7, no `_LOCAL_REF`, only `--since-commit="$REMOTE_SHA"`, both regression tests non-vacuous) |
+| Lineage `review-8390005498fc6afa` (the one that demanded the correction) |4 lenses + refuter → **`correction_required`** with3 CRITICAL findings on `pre-push.sh` — see below |\| Bounded correction → commit `ff78adc8` | plan40 diff lines, actual44; RED→GREEN, probe0 vs2 chunks |
+| Targeted validator on that lineage | **refused3 times** (`collectBinding is unknown, expired, or belongs to different session routes`) with and without `workspaceRoot`, after a fresh STATUS re-offering the identical binding — same class as gentle-ai#4501 (occurrence already posted there, no duplicate) |
+| Lineage `review-c1abaea6c63db055` (fresh START on the corrected tree) | `assess` high → verifier **VERIFIED** →4 lenses admitted in one group → **APPROVED + acknowledged, authority burned** (20 advisory, all informational) |
+
+**The three CRITICAL findings were real and are fixed in `ff78adc8`:**
+
+1. `R2-prepush-localref-unbound` + `R3-revlist-fallback-unbound` — the push loop bound the ref to
+   the throwaway `_LOCAL_REF` while the rev-list fallback expanded `$LOCAL_REF`; under `set -u`
+   the hook aborted exactly on the path that must warn and fall back to a full-history scan.
+2. `R4-since-commit-base` — the bounded scan used `--since-commit="$LOCAL_SHA"` (push tip).
+   A controlled two-commit probe proved trufflehog walks the **descendants** of the base:
+   base=tip → **0 chunks** (silent fail-open on every push), base=remote head → the pushed commit.
+   This also corrects this document's earlier measurement row (`~5.5 s bounded scan` was empty
+   startup overhead, not coverage).
+
+### Authority inspection (2026-09-29, director-requested)
+
+| Object | Result |
+|---|---|
+| Global `inspect` | `stop` / `target_already_acknowledged` for `84942aed…` → **HEAD fully reviewed, horizon terminal** |
+| `repair` assessment | `status: unsupported`, all counts0 → no supported repair path (`complete-fix`/`validate-fix` not applicable) |
+| `review-8390005498fc6afa` | authority **readable**: `correction_required`, `correction_candidate_tree =2a36c3e6…` (= HEAD), validator slot refused3× → stuck; its content is independently approved under `review-c1abaea6c63db055` |
+| `review-18e6cd83bb245c8c` (T6) | `candidate view is missing or moved` → authority unreadable |
+| `review-9f093e05ac868219` (T2) | `candidate view is missing or moved` → authority unreadable (was terminal `native_stop_required`) |
+| `review-d98c601d2684a87a` (T3) | `candidate view is missing or moved` → authority unreadable (was reliability-lens refusal) |
+
+No native destructive operation was attempted: `abandon` needs exact persisted inputs
+(`lineage`, `expectedRevision`, `snapshotIdentity`, `capturedLensResults`, `findingsPresent`,
+`actor`, `reason`) that cannot be read for the three unreadable lineages, and `recover`/`reset`
+require explicit director authorization with provider-issued bindings. Improvising those values is
+forbidden by contract.
+
+### Advisory backlog (informational, never blocking — for a future work unit)
+
+From `review-c1abaea6c63db055` (20) plus earlier closures (7 +17): the ones worth acting on are
+`R1-freshness-range-bypass`, `R3-registry-latest-version`, `R3-scoped-exceptions` and
+`R1-manifest-path-injection` (all in `scripts/hooks/check-new-deps.mjs`), `R3-prepush-loop-stdin`
+and `R2-misleading-success-msg` (`scripts/hooks/pre-push.sh`), `R3-node-missing-blocks`
+(`scripts/hooks/pre-commit.sh`), `R2-dup-test-numbers` (`scripts/hooks/hooks.test.mjs`).
+
 ## Progress
 
 - [x] Audit delivered (4 defects,3 dead pieces, proposal) — Engram `#5745`
@@ -287,12 +334,19 @@ runtime resolution.
   rewritten with five chains, a13-scenario fail-open/closed matrix, measurements, deleted/added
   files) → independent verifier VERIFIED → **native review approved + acknowledged** (lineage
   `review-b635d950d251b49b`,20 advisory)
-- [x] Closure: final sweep green (103 tests, lint0 errors, type-check, `bash -n` on all7 scripts,
-  five hooks installed, tree clean,11 commits on `feat/hooks-hardening`); `gentle_review inspect`
-  → `stop / target_already_acknowledged` (HEAD fully reviewed)
-- [ ] Director decisions: three open lineages (T6 validation + missing candidate view, T2 terminal
-  stop, T3 refusing reliability lens) and whether to hand the two provider-side refusals upstream
+- [x] Closure: final sweep green (105 tests, lint0 errors, type-check, `bash -n` on all7 scripts,
+  five hooks installed, tree clean); `gentle_review inspect` → `stop /
+  target_already_acknowledged` (HEAD fully reviewed)
+- [x] Correction cycle: `review-8390005498fc6afa` demanded3 CRITICAL fixes in `pre-push.sh` →
+  committed as `ff78adc8` → its targeted validator refused3× → **fresh lineage
+  `review-c1abaea6c63db055` APPROVED + acknowledged the corrected tree**
+- [x] Authority inspection (4 lineages) recorded above;2 provider-defect occurrences posted
+  (gentle-ai#4501, #4526)
+- [x] Sprint journal saved to Engram `sprint/feat/hooks-hardening`
+- [ ] This consolidation commit + its review cycle (next step)
+- [ ] Director: push/PR under `stacked-to-main`, and the disposition of the4 lineages
 
 ## Next step
 
-Report to the director and request the decisions above.
+Commit this consolidation, run its review cycle (assess → independent verifier →4 lenses →
+acknowledge), then deliver the final report.
