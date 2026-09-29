@@ -244,6 +244,12 @@ test('pre-commit.sh — biome check --staged gate', () => {
     content.includes('biome check --staged'),
     'pre-commit.sh must run "biome check --staged" after PATH bootstrap',
   );
+  assert.ok(
+    content.includes('--no-errors-on-unmatched'),
+    'pre-commit.sh must pass --no-errors-on-unmatched: a commit whose staged\n' +
+      '    * paths all match a Biome extension but are all ignored by biome.json\n' +
+      '    * (e.g. .deepsec/package.json) must pass, not die on "no files processed"',
+  );
 });
 
 /* ------------------------------------------------------------------ */

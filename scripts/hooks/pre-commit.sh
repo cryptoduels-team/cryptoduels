@@ -27,12 +27,16 @@ set -euo pipefail
 # === Biome staged check (fail-hard) ===
 # Filter staged files to Biome-relevant extensions; skip entirely if none match.
 # This avoids the "No files were processed" exit-1 noise and lets Biome's own
-# exit code decide the outcome when there *is* work to do.
+# exit code decide the outcome when there *is* work to do. The staged
+# pre-filter only checks extensions, so a staged path can match an extension
+# and still be ignored by biome.json (e.g. .deepsec/**): without
+# --no-errors-on-unmatched Biome exits 1 on "no files processed" and blocks a
+# perfectly clean commit.
 BIOME_EXTENSIONS=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.ts$|\.tsx$|\.js$|\.jsx$|\.mjs$|\.cjs$|\.json$|\.jsonc$|\.css$' || true)
 if [ -z "$BIOME_EXTENSIONS" ]; then
   :
 elif command -v pnpm >/dev/null 2>&1; then
-  if ! pnpm exec biome check --staged 2>&1; then
+  if ! pnpm exec biome check --staged --no-errors-on-unmatched 2>&1; then
     echo "Biome found issues. Fix before committing (run pnpm lint:fix to auto-fix)." >&2
     exit 1
   fi
