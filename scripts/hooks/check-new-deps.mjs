@@ -224,8 +224,11 @@ function readExceptionsFile(readFileFn, path) {
 function classifyAuditOutcome(input) {
   const { stdout } = input;
 
-  // Explicitly clean — pass (check before general "vulnerabilit" match)
-  if (/found\s+0\s+vulnerabilit/i.test(stdout)) {
+  // Explicitly clean — pass (check before the general "vulnerabilit" match).
+  // pnpm prints "No known vulnerabilities found" on a clean audit; the older
+  // pattern only matched "found 0 vulnerabilities" and therefore misclassified
+  // a clean audit as a finding and blocked the commit.
+  if (/no known vulnerabilities|found\s*0\s*vulnerabilit/i.test(stdout)) {
     return 'clean';
   }
   // Findings report on stdout — block
@@ -317,12 +320,15 @@ if (isMainModule(import.meta.url, process.argv[1])) {
 
   const { execSync: rawExecSync } = await import('node:child_process');
 
-  const rawPaths = rawExecSync('git diff --cached --name-only --diff-filter=ACM', {
+  const rawPaths = rawExecSync('git diff --cached --name-only --diff-filter=ACMR', {
     encoding: 'utf8',
   });
   const stagedPaths = collectStagedManifests(() => rawPaths);
 
-  if (stagedPaths.length === 0) {
+  // A lockfile-only staged change stages no package.json, but it is exactly
+  // when new transitive dependencies (and advisories) enter the tree: the
+  // audit below must still run in that case.
+  if (stagedPaths.length === 0 && !detectLockfileStaging(rawPaths.split('\n'))) {
     process.exit(0);
   }
 
@@ -355,8 +361,11 @@ if (isMainModule(import.meta.url, process.argv[1])) {
   // Check pnpm-lock.yaml for known vulnerabilities.
   // If the registry is unreachable or the command crashes we fail open.
   let runAuditFn = null;
-  const lockfilePaths = stagedPaths.filter((p) => p.endsWith('pnpm-lock.yaml'));
-  if (lockfilePaths.length > 0) {
+  // Keyed off the RAW staged list: `stagedPaths` has already been reduced to
+  // package.json entries by collectStagedManifests, so filtering it for the
+  // lockfile could never match and the audit below stayed unreachable while
+  // the header advertised it as live.
+  if (detectLockfileStaging(rawPaths.split('\n'))) {
     runAuditFn = async () => {
       const { execSync } = await import('node:child_process');
       try {

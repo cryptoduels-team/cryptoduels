@@ -497,3 +497,56 @@ test('static assert — no require( in module source', async () => {
   );
   assert.ok(!/require\(/.test(raw), 'ESM import only');
 });
+
+/* ------------------------------------------------------------------ */
+/*  28 — the audit gate must be keyed off the RAW staged list          */
+/* ------------------------------------------------------------------ */
+
+test('CLI wiring — pnpm audit runs only via detectLockfileStaging(rawPaths)', async () => {
+  const src = readFileSync(`${ROOT}/scripts/hooks/check-new-deps.mjs`, 'utf8');
+  // Regression: the filter used to run on `stagedPaths`, which collectStagedManifests
+  // already reduced to package.json entries, so it could never match and the audit
+  // advertised in the header stayed dead while a pure helper sat unused.
+  assert.ok(
+    !src.includes("stagedPaths.filter((p) => p.endsWith('pnpm-lock.yaml'))"),
+    'the lockfile check must not filter the package.json-only manifest list',
+  );
+  assert.ok(
+    /detectLockfileStaging\(\s*rawPaths/.test(src),
+    'the audit gate must call detectLockfileStaging on the raw staged list',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  29 — a lockfile-only staged change must still reach the audit       */
+/* ------------------------------------------------------------------ */
+
+test('CLI wiring — early exit does not skip a staged lockfile', async () => {
+  const src = readFileSync(`${ROOT}/scripts/hooks/check-new-deps.mjs`, 'utf8');
+  // A lockfile-only update (pnpm bumping a transitive dep) stages no
+  // package.json; the early exit must not drop the audit in that case.
+  assert.ok(
+    /if \(stagedPaths\.length === 0 &&\s*!detectLockfileStaging\(/.test(
+      src.replace(/\n\s*/g, ' '),
+    ) || src.includes('stagedPaths.length === 0 && !detectLockfileStaging('),
+    'the no-op exit must also consider a staged lockfile',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  30 — pnpm's real clean output must classify as clean               */
+/* ------------------------------------------------------------------ */
+
+test('classifyAuditOutcome — "No known vulnerabilities found" is clean, not blocked', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { classifyAuditOutcome } = m;
+  // Real pnpm output on a clean audit (observed on this machine).
+  assert.equal(
+    classifyAuditOutcome({
+      stdout: 'No known vulnerabilities found',
+      stderr: '',
+      message: 'Command succeeded',
+    }),
+    'clean',
+  );
+});
