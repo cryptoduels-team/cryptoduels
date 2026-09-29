@@ -25,7 +25,7 @@ dataSources:
       startBlock: 40000000                     # replace with actual deployment block
     mapping:
       kind: ethereum/events
-      apiVersion: 0.0.9
+      apiVersion: 0.0.10
       language: wasm/assemblyscript
       entities:
         - Duel

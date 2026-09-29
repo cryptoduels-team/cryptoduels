@@ -30,9 +30,14 @@
 | Envio v3.7.0 release (per-handler fields) | https://github.com/enviodev/hyperindex/releases/tag/v3.7.0 |
 | Envio v3.8.0 release (@internal, ClickHouse bloom) | https://github.com/enviodev/hyperindex/releases/tag/v3.8.0 |
 | Envio v3.9.0 release (PG partitions, @derivedFrom) | https://github.com/enviodev/hyperindex/releases/tag/v3.9.0 |
+| Envio v3.13.0 release (Rust RPC, EIP-2930/7702, multiprocess) | https://github.com/enviodev/hyperindex/releases/tag/v3.13.0 |
+| Envio v3.12.0 release (multi-chain --chain, progressBlockTime) | https://github.com/enviodev/hyperindex/releases/tag/v3.12.0 |
+| Envio v3.11.0 release (SVM stabilized, start block "latest") | https://github.com/enviodev/hyperindex/releases/tag/v3.11.0 |
 | Envio v3.10.0 release (ClickHouse Rust, bytes_type) | https://github.com/enviodev/hyperindex/releases/tag/v3.10.0 |
 | Graph Node v0.42.0 release (gnd, SQL interface) | https://github.com/graphprotocol/graph-node/releases/tag/v0.42.0 |
 | Graph Node v0.44.0 release (Elasticsearch flags removed) | https://github.com/graphprotocol/graph-node/releases/tag/v0.44.0 |
+| SubQuery node-core 19.3.1 (security fix: SQL injection) | https://github.com/subquery/subql/releases |
+| SubQuery CLI 6.6.3 | https://github.com/subquery/subql/releases |
 | SubQuery v3.0 FAQ (tsconfig paths) | https://github.com/subquery/documentation/blob/master/docs/indexer/miscellaneous/faq.md |
 | SubQuery Ronin | https://thechaindata.com/indexer/2020 |
 | SubQuery documentation | https://academy.subquery.network |

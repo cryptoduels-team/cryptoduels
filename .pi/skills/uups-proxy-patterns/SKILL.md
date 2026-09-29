@@ -11,7 +11,7 @@ description: >-
   Triggers on UUPS, proxy, upgrade, initialize, _authorizeUpgrade,
   UUPSUpgradeable, storage gap, ERC1967, hardhat-deploy proxy,
   upgradeToAndCall, implementation, initializer, Create3, SimulateCall,
-  ERC1967Clones, deterministic deploy, EIP712, ShortString.
+  ERC1967Clones, deterministic deploy, EIP712, ShortString, test profiles, mocha.
 trigger: "cuando se implementan contratos upgradeables o se ejecutan upgrades"
 scope: contracts
 auto_invoke:
@@ -38,7 +38,7 @@ metadata:
 
 # UUPS Proxy Patterns — CryptoDuels on Ronin
 
-> Verified: 2026-09-08 (OZ v5.7.0 stable 2026-07-29 — Create3, ERC1967Clones, SimulateCall final; EIP712 ShortString ≤31 bytes via [#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631); at()→pos() deprecation in stable; Hardhat 3.17.0 — latest stable ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0)); Hardhat 3.16.0 — opt-in `hardhat-slang-solx` plugin ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0)); Hardhat 3.15.0 — templates to Solidity 0.8.34 + forge-std v1.16.2, faster Solidity tests ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0)); Hardhat 3.13.0 — `--tolerance` for `--snapshot-check` ([PR #8487](https://github.com/NomicFoundation/hardhat/pull/8487)), fallback configVariable values ([PR #8453](https://github.com/NomicFoundation/hardhat/pull/8453)), stack traces only at `-vvvvv`+ ([PR #8454](https://github.com/NomicFoundation/hardhat/pull/8454)); Solidity 0.8.36 — `LinearizedBaseContracts` fix: storage variable init order near storage end could revert ([release](https://github.com/ethereum/solidity/releases/tag/v0.8.36)); Solidity 0.8.35 — `ERC7201` storage namespace builtin compiler support ([blog](https://blog.soliditylang.org/2024/06/04/solidity-0.8.35-release/)); hardhat-deploy 2.0.26 / rocketh 0.21.0 — `--is-fork` replaces `HARDHAT_FORK`, `env.capturedTransactions` ([release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0)); v5.6 initialize() mandate via ERC1967ProxyUninitialized — hardhat-deploy already handles safe deploy; OZ deprecation: `-upgradeable` aliases for Initializable/UUPSUpgradeable/ReentrancyGuard removed in v6 — use canonical imports ([#5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906)); SafeERC20.tryGetDecimals() added)
+> Verified: 2026-09-29 (OZ v5.7.0 — GitHub Latest release 2026-07-29 ([release](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)); Create3, ERC1967Clones, SimulateCall final; EIP712 ShortString ≤31 bytes via [#6631](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/6631); at()→pos() deprecation; ojo: en npm el dist-tag latest = 5.6.1 y 5.7.0 está bajo el tag dev — el proyecto fija ^5.7.0 (lockfile 5.7.0)); Hardhat 3.18.0 — test profiles in Solidity tests, mocha@12 ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0)); Hardhat 3.17.0 — latest stable at 2026-09-08; Hardhat 3.16.0 — opt-in `hardhat-slang-solx` plugin ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0)); Hardhat 3.15.0 — templates to Solidity 0.8.34 + forge-std v1.16.2, faster Solidity tests ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0)); Hardhat 3.13.0 — `--tolerance` for `--snapshot-check` ([PR #8487](https://github.com/NomicFoundation/hardhat/pull/8487)), fallback configVariable values ([PR #8453](https://github.com/NomicFoundation/hardhat/pull/8453)), stack traces only at `-vvvvv`+ ([PR #8454](https://github.com/NomicFoundation/hardhat/pull/8454)); Solidity 0.8.36 — `LinearizedBaseContracts` fix: storage variable init order near storage end could revert ([release](https://github.com/ethereum/solidity/releases/tag/v0.8.36)); Solidity 0.8.35 — `ERC7201` storage namespace builtin compiler support ([blog](https://blog.soliditylang.org/2024/06/04/solidity-0.8.35-release/)); hardhat-deploy 2.0.30 / rocketh 0.23.0 — chain ID validation in non-fork runs ([commit](https://github.com/wighawag/rocketh/commit/daa5edc)); hardhat-deploy 2.0.26 / rocketh 0.21.0 — `--is-fork` replaces `HARDHAT_FORK`, `env.capturedTransactions` ([release](https://github.com/wighawag/rocketh/releases/tag/rocketh%400.21.0)); v5.6 initialize() mandate via ERC1967ProxyUninitialized — hardhat-deploy already handles safe deploy; OZ deprecation: `-upgradeable` aliases for Initializable/UUPSUpgradeable/ReentrancyGuard removed in v6 — use canonical imports ([#5906](https://github.com/OpenZeppelin/openzeppelin-contracts/pull/5906)); SafeERC20.tryGetDecimals() added)
 
 ## 1. Why UUPS on Ronin (CRITICAL)
 
@@ -307,7 +307,8 @@ export default func;
 ```
 
 **`proxy` field breakdown:**
-- `proxyContract: "UUPS"` — deploys ERC1967Proxy without ProxyAdmin
+- `proxyContract: "UUPS"` — deploys ERC1967Proxy without ProxyAdmin (TransparentProxy + OZ v5 is BROKEN on Ronin)
+- **chain ID validation** (rocketh 0.23.0 / hardhat-deploy 2.0.30): non-fork runs now reject if the RPC reports a chain ID different from config, instead of just warning ([commit](https://github.com/wighawag/rocketh/commit/daa5edc)). Affects Saigon/mainnet deploys and fork testing — ensure `chainId` in `hardhat.config.ts` exactly matches the target RPC. Error messages now redact private keys (`<redacted>`) instead of leaking them ([commit](https://github.com/wighawag/rocketh/commit/f001ace)).
 - `execute.init.methodName` — called once on first deploy only
 - `execute.init.args` — passed to the initializer
 
@@ -367,11 +368,14 @@ Hardhat v3.13.0 through v3.17.0 shipped non-breaking changes relevant to CryptoD
 
 CryptoDuels: no breaking changes across 3.13→3.17. The `--tolerance` flag can be adopted in CI gas-snapshot tests to reduce flakiness.
 
-#### HH 3.17.0 (latest stable)
+#### HH 3.18.0 (latest stable — 2026-09-24)
 
-Latest stable Hardhat release. `^3.17.0` as project pin.
+Latest stable Hardhat release. `^3.18.0` as project pin. Two enhancements + bug fixes:
 
-TODO: verify 3.17.0 release notes ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0)) for new features impacting CryptoDuels contract development (storage layout tooling, EDR changes, HH3 template updates, gas snapshot behavior).
+- **Test profiles in Solidity tests**: test profiles (defined in `hardhat.config.ts`) can now be used with Solidity tests, enabling per-test-profile configurations (gas, coverage, forking) for Solidity test runs ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0), [test profiles guide](https://hardhat.org/docs/guides/testing/test-profiles)). CryptoDuels: can be adopted to run coverage vs. gas-snapshot tests under different profiles.
+- **Mocha 12 in the `hardhat --init` mocha-ethers template**: the template now scaffolds with mocha@^12.0.0 ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0), PR #8624). CryptoDuels: no action needed (usa Vitest).
+
+[Breaking] Pre-Byzantium hardforks (`chainstart`, `homestead`, `dao`, `tangerineWhistle`, `spuriousDragon`) removed from the accepted `hardfork`/`hardforkHistory` config values — EDR cannot execute them ([PR #8574](https://github.com/NomicFoundation/hardhat/pull/8574)). **No impact on CryptoDuels**: Ronin (OP Stack L2) operates post-Byzantium. Safe to upgrade.
 
 ---
 
