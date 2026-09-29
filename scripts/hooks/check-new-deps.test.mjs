@@ -251,14 +251,19 @@ test('extractAliasPackage — npm:alias@range extracts real package', async () =
   assert.equal(extractAliasPackage('npm:pkg'), 'pkg'); // no version
 });
 
-test('extractAliasPackage — non-npm spec passes through unchanged', async () => {
+test('extractAliasPackage — non-npm spec returns null (caller uses dep name)', async () => {
   const m = await import('./check-new-deps.mjs');
   const { extractAliasPackage } = m;
-  assert.equal(extractAliasPackage('4.17.21'), '4.17.21');
-  assert.equal(extractAliasPackage('^1.0.0'), '^1.0.0');
-  assert.equal(extractAliasPackage('workspace:*'), 'workspace:*');
+  // Returning the version spec here was the R3-001/R3-002/R4 regression:
+  // callers do `extractAliasPackage(dep.version) || dep.name`, so a truthy
+  // version string ("^4.0.0") hijacked both the registry query and the
+  // exception match. It must be null so the fallback picks dep.name.
+  assert.equal(extractAliasPackage('4.17.21'), null);
+  assert.equal(extractAliasPackage('^1.0.0'), null);
+  assert.equal(extractAliasPackage('workspace:*'), null);
+  assert.equal(extractAliasPackage('npm:'), null);
   assert.equal(extractAliasPackage(null), null);
-  assert.equal(extractAliasPackage(''), '');
+  assert.equal(extractAliasPackage(''), null);
 });
 
 /* ------------------------------------------------------------------ */
@@ -861,4 +866,45 @@ test('satisfiesRange — >=, >, <=, <, ^ and ~ compare correctly', async () => {
   // exact / wildcard
   assert.equal(satisfiesRange('4.17.21', '4.17.21'), true, 'exact pin must match');
   assert.equal(satisfiesRange('4.17.21', '*'), true, '* must match anything');
+});
+
+/* ------------------------------------------------------------------ */
+/*  42 — ordinary deps must be queried by NAME and keep their          */
+/*       exceptions (regression test for R3-001 / R3-002 / R4)         */
+/* ------------------------------------------------------------------ */
+
+test('checkNewDeps — ordinary dep: registry queried by name, exception still matches', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { checkNewDeps } = m;
+  const queried = [];
+  const queryFn = (name) => {
+    queried.push(name);
+    // null registryData drives the warn branch so we also exercise R3-001:
+    // a bogus query name ("^4.0.0") would have produced the same warning,
+    // so the assertion below on `queried` is the real guard.
+    return Promise.resolve({ publishedAt: null, error: null, registryData: null });
+  };
+  const staged = { dependencies: { lodash: '^4.0.0', 'left-pad': '1.0.0' } };
+  const result = await checkNewDeps({
+    stagedManifests: ['package.json'],
+    headManifests: { 'package.json': { dependencies: {} } },
+    stagedManifestsParsed: { 'package.json': staged },
+    queryRegistryFn: queryFn,
+    runAuditFn: null,
+    timeoutMs: 5000,
+    exceptions: [{ name: 'left-pad' }],
+    limitDays: 7,
+    now: Date.now(),
+  });
+
+  assert.deepEqual(
+    [...queried].sort(),
+    ['left-pad', 'lodash'],
+    'the registry must be queried with package names, never with the version spec',
+  );
+  assert.ok(
+    result.warnings.some((w) => w.includes('left-pad') && w.includes('exception')),
+    'dependency-exceptions.txt entries must keep matching ordinary packages',
+  );
+  assert.ok(!result.blocked, 'a null registry response warns, it does not block');
 });

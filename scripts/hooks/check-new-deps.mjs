@@ -259,14 +259,22 @@ function resolveSpec(spec, registryData) {
 }
 /**
  * For npm alias specs ("npm:pkg@range"), extract the real package name so the
- * exception list can match the underlying dep instead of the literal alias.
+ * registry query and the exception list use the underlying dep instead of the
+ * literal alias.
+ *
+ * Returns null for every non-alias spec. Callers write
+ * `extractAliasPackage(dep.version) || dep.name`, so returning the version
+ * string here would make "^4.0.0" hijack both the registry query and the
+ * exception match — silently bypassing the freshness gate for every ordinary
+ * dependency (findings R3-001, R3-002, R4-alias-passthrough-gate-bypass).
  *
  * @param {string} versionSpec - the version field from package.json
- * @returns {string} the effective package name to match against exceptions
+ * @returns {string|null} the underlying package name, or null when not an alias
  */
 function extractAliasPackage(versionSpec) {
-  if (!versionSpec?.startsWith('npm:')) return versionSpec;
+  if (typeof versionSpec !== 'string' || !versionSpec.startsWith('npm:')) return null;
   const afterPrefix = versionSpec.slice(4);
+  if (!afterPrefix) return null;
   // Scoped: '@scope/name@version' → '@scope/name'
   if (afterPrefix.startsWith('@')) {
     const lastAt = afterPrefix.lastIndexOf('@');
