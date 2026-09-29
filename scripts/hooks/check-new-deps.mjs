@@ -91,6 +91,10 @@ function isTooFresh(publishedAt, now, limitDays) {
 /**
  * Parse the exceptions file and return a list of { name, version? } entries.
  *
+ * For scoped packages (@scope/name@version) the version separator is the
+ * last '@' that is not at index 0 — this avoids treating '@babel/core@7.0.0'
+ * as name='@babel/core@7.0.0' with no version.
+ *
  * @param {string} content - file contents
  * @returns {{ name: string, version?: string }[]}
  */
@@ -99,18 +103,162 @@ function parseExceptions(content) {
   for (const raw of String(content ?? '').split('\n')) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
-    const atIdx = line.indexOf('@');
-    if (atIdx > 0 && !line.startsWith('@')) {
-      result.push({ name: line.substring(0, atIdx), version: line.substring(atIdx + 1) });
-    } else if (line.startsWith('@')) {
-      result.push({ name: line, version: undefined });
+
+    if (line.startsWith('@')) {
+      // Scoped package: '@scope/name' or '@scope/name@version'.
+      // Find the last '@' that is not at index 0.
+      const lastAt = line.lastIndexOf('@');
+      if (lastAt > 0 && lastAt < line.length - 1) {
+        result.push({ name: line.substring(0, lastAt), version: line.substring(lastAt + 1) });
+      } else {
+        result.push({ name: line, version: undefined });
+      }
     } else {
-      result.push({ name: line, version: undefined });
+      const atIdx = line.indexOf('@');
+      if (atIdx > 0) {
+        result.push({ name: line.substring(0, atIdx), version: line.substring(atIdx + 1) });
+      } else {
+        result.push({ name: line, version: undefined });
+      }
     }
   }
   return result;
 }
 
+/* ------------------------------------------------------------------ */
+/*  Version resolution                                                 */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Non-registry spec markers that cannot be resolved against the npm
+ * registry and must never silently pass the freshness check.
+ */
+const UNRESOLVABLE_PREFIXES = [
+  'workspace:',
+  'file:',
+  'link:',
+  'portal:',
+  'git+',
+  'github:',
+  'npm:',
+];
+const UNRESOLVABLE_SPEC = 'unresolvable-registry-spec';
+
+/**
+ * Parse a version string into a [major, minor, patch] tuple.
+ * Returns [NaN, NaN, NaN] on failure.
+ */
+function parseSemver(v) {
+  if (!v) return [NaN, NaN, NaN];
+  const clean = v.replace(/^v/, '');
+  const parts = clean.split('.').map(Number);
+  if (parts.some(Number.isNaN)) return [NaN, NaN, NaN];
+  return [parts[0] || 0, parts[1] || 0, parts[2] || 0];
+}
+
+/**
+ * Compare two semver tuples. Returns -1, 0, or 1.
+ */
+function semverCmp(a, b) {
+  for (let i = 0; i < 3; i++) {
+    if (a[i] < b[i]) return -1;
+    if (a[i] > b[i]) return 1;
+  }
+  return 0;
+}
+
+/**
+ * Check whether a resolved version satisfies a range spec.
+ * Supports: ^ ~ >= > < = * x
+ */
+function satisfiesRange(versionStr, spec) {
+  const specTrimmed = spec.trim();
+  if (specTrimmed === '*' || specTrimmed === 'x') return true;
+  if (specTrimmed === versionStr) return true;
+
+  const ver = parseSemver(versionStr);
+  if (Number.isNaN(ver[0])) return false;
+
+  // ^range
+  if (specTrimmed.startsWith('^')) {
+    const base = parseSemver(specTrimmed.slice(1));
+    if (base[0] === 0 && base[1] === 0) return ver[0] === 0 && ver[1] === 0 && ver[2] >= base[2];
+    if (base[0] === 0) return ver[0] === 0 && ver[1] >= base[1];
+    return ver[0] === base[0] && semverCmp(ver, base) >= 0;
+  }
+  // ~range
+  if (specTrimmed.startsWith('~')) {
+    const base = parseSemver(specTrimmed.slice(1));
+    return ver[0] === base[0] && ver[1] === base[1] && ver[2] >= base[2];
+  }
+  // >=
+  if (specTrimmed.startsWith('>=') && !specTrimmed.startsWith('>=')) return false;
+  if (specTrimmed.startsWith('>=')) {
+    const base = parseSemver(specTrimmed.slice(2));
+    return semverCmp(ver, base) >= 0;
+  }
+  // >
+  if (specTrimmed.startsWith('>') && !specTrimmed.startsWith('>=')) {
+    const base = parseSemver(specTrimmed.slice(1));
+    return semverCmp(ver, base) > 0;
+  }
+  // <=
+  if (specTrimmed.startsWith('<=') && !specTrimmed.startsWith('<=')) return false;
+  if (specTrimmed.startsWith('<=')) {
+    const base = parseSemver(specTrimmed.slice(2));
+    return semverCmp(ver, base) <= 0;
+  }
+  // <
+  if (specTrimmed.startsWith('<') && !specTrimmed.startsWith('<=')) {
+    const base = parseSemver(specTrimmed.slice(1));
+    return semverCmp(ver, base) < 0;
+  }
+  // =
+  if (specTrimmed.startsWith('=')) {
+    return specTrimmed.slice(1).trim() === versionStr;
+  }
+  return false;
+}
+
+/**
+ * Resolve a version spec against registry data.
+ *
+ * @param {string} spec - version string from package.json (e.g. '1.2.3', '^1.2.3', 'latest')
+ * @param {{ versions: string[], 'dist-tags': { [k: string]: string }, time: { [k: string]: string } }} registryData
+ * @returns {string} exact version string, or 'unresolvable-registry-spec'
+ */
+function resolveSpec(spec, registryData) {
+  const trimmed = spec.trim();
+
+  // Unresolvable non-registry specs
+  for (const prefix of UNRESOLVABLE_PREFIXES) {
+    if (trimmed.startsWith(prefix)) return UNRESOLVABLE_SPEC;
+  }
+
+  const { versions, 'dist-tags': distTags } = registryData;
+  if (versions.length === 0) return UNRESOLVABLE_SPEC;
+
+  // Exact pin (with or without 'v' prefix)
+  if (versions.includes(trimmed)) return trimmed;
+  const bare = trimmed.replace(/^v/, '');
+  if (versions.includes(bare)) return bare;
+
+  // Dist-tag
+  if (distTags?.[trimmed]) return distTags[trimmed];
+
+  // Range: find highest version satisfying the range
+  let best = null;
+  for (const v of versions) {
+    if (satisfiesRange(v, trimmed)) {
+      if (best === null || semverCmp(parseSemver(v), parseSemver(best)) > 0) {
+        best = v;
+      }
+    }
+  }
+  if (best) return best;
+
+  return UNRESOLVABLE_SPEC;
+}
 /**
  * Check whether a dependency matches the exception list.
  *
@@ -168,13 +316,23 @@ async function queryRegistry(packageName, timeoutMs) {
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const resp = await fetch(url, { signal: controller.signal });
     clearTimeout(timer);
-    if (!resp.ok) return { publishedAt: null, error: `HTTP ${resp.status}` };
+    if (!resp.ok) return { publishedAt: null, error: `HTTP ${resp.status}`, registryData: null };
     const json = await resp.json();
     const versionStripped = json.version || '';
     const publishedAt = json.time?.[versionStripped] || null;
-    return { publishedAt, error: null };
+    return {
+      publishedAt,
+      error: null,
+      registryData: json.time
+        ? {
+            versions: Object.keys(json.versions || {}),
+            'dist-tags': json['dist-tags'] || {},
+            time: json.time,
+          }
+        : null,
+    };
   } catch (err) {
-    return { publishedAt: null, error: err.message || String(err) };
+    return { publishedAt: null, error: err.message || String(err), registryData: null };
   }
 }
 
@@ -281,6 +439,15 @@ async function checkNewDeps(opts) {
   for (const path of stagedManifests) {
     const staged = stagedManifestsParsed[path];
     const head = headManifests[path] || {};
+    // Tolerate null/undefined manifests: unreadable or unparsable manifests
+    // are a lint/format issue, not a freshness violation.
+    if (!staged) {
+      warnings.push(`WARNING: ${path} — manifest could not be read or parsed, skipping`);
+      continue;
+    }
+    if (!head) {
+      headManifests[path] = {};
+    }
     const changed = collectChangedDependencies(staged, head);
 
     for (const dep of changed) {
@@ -291,7 +458,7 @@ async function checkNewDeps(opts) {
         continue;
       }
 
-      const { publishedAt, error } = await queryRegistryFn(dep.name, timeoutMs);
+      const { publishedAt, error, registryData } = await queryRegistryFn(dep.name, timeoutMs);
 
       if (error) {
         warnings.push(
@@ -300,7 +467,29 @@ async function checkNewDeps(opts) {
         continue;
       }
 
-      if (isTooFresh(publishedAt, now, limitDays)) {
+      // Resolve the spec against registry data to find the exact version
+      // whose publish date should be checked.  For unresolvable specs
+      // (workspace:, file:, etc.) we warn and skip — the gate never
+      // silently passes them.
+      if (registryData) {
+        const resolvedVersion = resolveSpec(dep.version, registryData);
+        if (resolvedVersion === UNRESOLVABLE_SPEC) {
+          warnings.push(
+            `WARNING: ${dep.name}@${dep.version} — ${path} (unresolvable non-registry spec, cannot verify freshness)`,
+          );
+          continue;
+        }
+        const resolvedPublishedAt = registryData.time?.[resolvedVersion] || null;
+        if (!resolvedPublishedAt) {
+          warnings.push(
+            `WARNING: ${dep.name}@${dep.version} — ${path} (time[${resolvedVersion}] missing, cannot verify freshness)`,
+          );
+        } else if (isTooFresh(resolvedPublishedAt, now, limitDays)) {
+          blocks.push(
+            `BLOCK: ${dep.name}@${dep.version} resolved to ${resolvedVersion}, published ${resolvedPublishedAt} (${path}) — versions must be ≥${limitDays} days old unless justified and added to dependency-exceptions.txt`,
+          );
+        }
+      } else if (publishedAt && isTooFresh(publishedAt, now, limitDays)) {
         blocks.push(
           `BLOCK: ${dep.name}@${dep.version} was published ${publishedAt} (${path}) — versions must be ≥${limitDays} days old unless justified and added to dependency-exceptions.txt`,
         );
@@ -317,12 +506,14 @@ async function checkNewDeps(opts) {
 
 if (isMainModule(import.meta.url, process.argv[1])) {
   const { readFileSync } = await import('node:fs');
+  const { execFileSync } = await import('node:child_process');
 
-  const { execSync: rawExecSync } = await import('node:child_process');
-
-  const rawPaths = rawExecSync('git diff --cached --name-only --diff-filter=ACMR', {
-    encoding: 'utf8',
-  });
+  // Run git diff — args array avoids shell interpolation.
+  const rawPaths = String(
+    execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR'], {
+      encoding: 'utf8',
+    }),
+  );
   const stagedPaths = collectStagedManifests(() => rawPaths);
 
   // A lockfile-only staged change stages no package.json, but it is exactly
@@ -336,22 +527,26 @@ if (isMainModule(import.meta.url, process.argv[1])) {
   const stagedManifestsParsed = {};
 
   for (const path of stagedPaths) {
-    const gitShowHead = () => {
-      try {
-        return rawExecSync(`git show HEAD:${path}`, { encoding: 'utf8' }).toString() || null;
-      } catch {
-        return null;
-      }
-    };
+    // Path injection guard (R3): reject paths with shell metacharacters.
+    // A hostile path like `a$(touch pwn)/package.json` must never reach
+    // the shell. Skip with a warning instead.
+    if (!/^[A-Za-z0-9_@./-]*package\.json$/.test(path)) {
+      console.error(`WARN: ${path} — rejected by path safety check`);
+      continue;
+    }
 
-    headManifests[path] = readHeadManifest(gitShowHead, path);
-    stagedManifestsParsed[path] = readStagedManifest((p) => {
-      try {
-        return rawExecSync(`git show :${p}`, { encoding: 'utf8' }).toString() || null;
-      } catch {
-        return null;
-      }
-    }, path);
+    try {
+      headManifests[path] = readHeadManifest(
+        () => String(execFileSync('git', ['show', `HEAD:${path}`], { encoding: 'utf8' })) || null,
+        path,
+      );
+      stagedManifestsParsed[path] = readStagedManifest(
+        (p) => String(execFileSync('git', ['show', `:${p}`], { encoding: 'utf8' })) || null,
+        path,
+      );
+    } catch (err) {
+      console.error(`WARN: could not read manifest ${path}: ${err.message}`);
+    }
   }
 
   const exceptionsContent = readExceptionsFile(readFileSync, EXCEPTION_FILE_PATH);
@@ -440,4 +635,8 @@ export {
   isTooFresh,
   matchException,
   parseExceptions,
+  parseSemver,
+  resolveSpec,
+  satisfiesRange,
+  UNRESOLVABLE_SPEC,
 };

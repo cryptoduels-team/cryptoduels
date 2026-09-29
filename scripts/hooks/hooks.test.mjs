@@ -604,7 +604,7 @@ test('pre-commit.sh — header documents chain in order', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  28 — push loop binds LOCAL_REF (set -u safe)                       */
+/*  32 — push loop binds LOCAL_REF (set -u safe)                       */
 /* ------------------------------------------------------------------ */
 
 test('pre-push.sh — the push loop binds LOCAL_REF, never the throwaway _LOCAL_REF', () => {
@@ -620,7 +620,7 @@ test('pre-push.sh — the push loop binds LOCAL_REF, never the throwaway _LOCAL_
 });
 
 /* ------------------------------------------------------------------ */
-/*  29 — bounded scan base is the remote head, not the push tip        */
+/*  33 — bounded scan base is the remote head, not the push tip        */
 /* ------------------------------------------------------------------ */
 
 test('pre-push.sh — --since-commit starts at the remote head so the pushed range is scanned', () => {
