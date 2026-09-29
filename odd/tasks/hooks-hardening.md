@@ -74,8 +74,8 @@ file removal, supply-chain gate, `secret-scan.yml` header accuracy, `docs/HOOKS-
 | T5 | Delete dead hook entry points: `scripts/setup-hooks.sh`, `.pre-commit-hooks.yaml`, `.commit-msg-auto-seq.txt` | inline (mechanical deletion) | **done** | `fdc9f110` |
 | T7 | Correct the `secret-scan.yml` header so it matches the schedule-gated CI policy | inline (comment edit) | **done** | `fdc9f110` |
 | T1 | pre-commit: preserve staged file paths in the TruffleHog copy, pass `.trufflehogignore`, add `biome check --staged` gate | delegated → `gentle-ai-worker` | **done** | `b3ca0e1a` |
-| T6 | pre-commit: supply-chain gate — `pnpm audit --prod --audit-level high` plus a <7-days freshness check on newly added/changed dependencies, with an exceptions file; new `scripts/hooks/check-new-deps.mjs` + tests | delegated → `gentle-ai-worker` | **done** | *(sha recorded in the next row)* |
-| T2 | pre-push: stop skipping TruffleHog when Semgrep is missing/crashed, unify excludes on `.trufflehogignore`, replace the whole-worktree scan with a bounded scan of the pushed range, add the type-check gate | delegated → `gentle-ai-worker` | pending | |
+| T6 | pre-commit: supply-chain gate — `pnpm audit --prod --audit-level high` plus a <7-days freshness check on newly added/changed dependencies, with an exceptions file; new `scripts/hooks/check-new-deps.mjs` + tests | delegated → `gentle-ai-worker` | **done** | `b336680d` + correction `43f6f17e` |
+| T2 | pre-push: stop skipping TruffleHog when Semgrep is missing/crashed, unify excludes on `.trufflehogignore`, replace the whole-worktree scan with a bounded scan of the pushed range, add the type-check gate (absorbs the advisory fixes: `ACMR`, skip empty scans, trailing newlines) | delegated → `gentle-ai-worker` + parent fix | **done** | `f2872827` |
 | T3 | post-checkout hook: `pnpm install` when the checked-out ref changes `pnpm-lock.yaml`/`package.json`; wire it in `package.json` → `simple-git-hooks` | delegated → `gentle-ai-worker` | pending | |
 | T4 | Hook tests: `bash -n` over every `scripts/hooks/*.sh`, wiring assertions for the new steps, five-hook assertion, executable regression test for the pre-push skip bug | delegated → `gentle-ai-worker` | pending | |
 | T8 | `docs/HOOKS-INVENTORY.md`: new chain order, fail-open/fail-closed matrix, removed files, measurements, GGA decision | delegated → `gentle-ai-worker` | pending | |
@@ -127,6 +127,41 @@ touches 2+ non-trivial files (Mandatory Delegation Trigger 2, multi-file write r
 | `b3ca0e1a` | — | independent verifier `gentle-ai-verify` | — | VERIFIED (nested-path behaviour proven, no `eval` left, exactly3 paths,57/57 tests,0 lint errors) |
 | `b3ca0e1a` + `7234d443` | high (`process_boundary`/`shell_source`) | `gentle_review assess` base `fdc9f110`,230 lines,4 paths | lineage `review-64a2f2b141fd9401`,4 lenses, approved + acknowledged (authority burned) | **approved**,17 advisory findings, all informational |
 | `b3ca0e1a` + `7234d443` | — | independent verifier `gentle-ai-verify` (range `fdc9f110..7234d443`) | — | VERIFIED (8/8 commands, exactly4 paths, no `eval`, exit-code gate, fail-closed collection) |
+| `b336680d` (T6) | high (`process_boundary` on `package.json`, `shell_source`) | `gentle_review assess` base `7234d443`,935 lines,7 paths | lineage `review-18e6cd83bb245c8c`,4 lenses → **correction_required** → bounded correction → targeted validation | **BLOCKED** at `targeted_validation_required` (see below) |
+| `b336680d` (T6) | — | independent verifier `gentle-ai-verify` | — | VERIFIED (7 paths,84 tests,26 gate tests, classifier reads `err.stdout`) |
+
+### Review blocker — targeted validator will not capture (human decision pending)
+
+The four frozen findings on the T6 candidate were all real: `require()` inside the ESM CLI
+(`R3-1`/`R4`), a lockfile filter that could never match so `pnpm audit` was dead while the header
+advertised it (`R2`/`R3-2`), and — found by the parent's probe, not by the reviewers — a
+main-module guard whose string comparison never matches on Windows
+(`file:///Y:/…` vs `file://Y:\…`), meaning **the entire gate silently never ran**.
+
+A correction plan of80 diff lines was captured, the fixes were applied and committed as
+`43f6f17e`, and the parent's end-to-end probe then exposed a fifth defect fixed in the same
+commit: `readExceptionsFile` returned a Buffer, so every `package.json` commit crashed at
+`parseExceptions` (`content.split is not a function`). Verified after the fix:89/89 tests, lint0
+errors, `--trace-exit` shows the CLI reaching its final exit line with a staged manifest.
+
+The lineage is stuck: fresh bound STATUS keeps offering the same validator `collectBinding`, and
+every capture route rejects it.
+
+| Attempt | Route | Result |
+|---|---|---|
+|1|`gentle_review_capture` with `workspaceRoot`|`capture-binding-rejected`: unknown / expired / different session route |
+|2|`gentle_review_capture` without `workspaceRoot`|same rejection |
+|3|`gentle_review_capture_group` with the same binding|same rejection |
+|4|`gentle_review_capture` with `reviewerRunAcknowledged: true`|same rejection |
+
+A fresh STATUS re-offers the identical binding each time, so it is not a stale binding on our
+side. The binding carries `--target=252f8d15…` (the correction target) while the lineage's
+current `target_identity` is `f32a9737…`, which is the most likely mismatch. Per the review
+contract: a validator that cannot run produces no verdict — **submit nothing, surface the human
+decision.**
+
+Director decision (2026-09-29): continue with T2 / T3 / T4+T8 and retry the validation at the end
+of the feature.
 
 ### Advisory findings to fold into the remaining tasks (all informational, none blocking)
 
@@ -150,6 +185,22 @@ the `-x .trufflehogignore` flag was proven functionally honoured at commit time 
 TruffleHog step ran it without an exclude-file error), but the unit test asserts wiring, not
 runtime resolution.
 
+### T2 process notes (truthful record)
+
+- **errexit trap:** the first fix still did `SEMGREP_OUTPUT=$(semgrep …)` under `set -e`, so the
+  hook died at the assignment before reading the status. Parent probes with a stub `semgrep` on
+  `PATH`: findings (exit1) → hook exited1 right after `Running Semgrep security scan...` with no
+  report and no TruffleHog; crash (exit2) → hook exited2 with no warning. Fixed with
+  `… || SEMGREP_EXIT_CODE=$?`.
+- **Scope deviation, reverted by the parent:** the writer turned Semgrep findings into
+  warn-and-continue ("all semgrep outcomes are warn-and-continue"), which would have removed the
+  block entirely. The parent kept the scan-first ordering and added a deferred
+  `SEMGREP_BLOCK` flag evaluated **after** TruffleHog: findings → report + full scan + `exit 1`;
+  crash → warning + full scan + `exit 0`.
+- **Writer reverted the parent's uncommitted document edits** (it reported the file as
+  "restored to committed state"). The document was re-applied from the Engram mirror; writers are
+  now explicitly told the feature document is off-limits.
+
 ## Progress
 
 - [x] Audit delivered (4 defects,3 dead pieces, proposal) — Engram `#5745`
@@ -160,11 +211,13 @@ runtime resolution.
 - [x] T1 → commit `b3ca0e1a` (57 hook tests, Biome gate live end-to-end: it ran and passed on the
   commit itself) → independent verification VERIFIED → native review approved (lineage
   `review-64a2f2b141fd9401`), boundary advanced to `7234d443`
-- [ ] T6 → code complete, pending work-unit commit
+- [x] T6 → code + evidence committed as `b336680d`, native review found4 blocking defects →
+  bounded correction committed as `43f6f17e`, parent probe added a5th fix; independent verifier
+  VERIFIED; **native lineage `review-18e6cd83bb245c8c` is BLOCKED awaiting targeted validation**
 - [ ] T2 (absorbs the advisory fixes above), T3, T4+T8 (shared work unit)
-- [ ] Full check sweep + `gentle_review` inspect before reporting completion
+- [ ] Retry the T6 validation at the end of the feature, then full check sweep + `gentle_review`
+  inspect before reporting
 
 ## Next step
 
-Run the T6 check sweep, commit T6 (code + this evidence), then assess/review it and dispatch T2
-(pre-push work, which also absorbs the advisory fixes).
+Commit T2 (pre-push hardening + advisory fixes + this evidence), then dispatch T3.
