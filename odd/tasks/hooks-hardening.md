@@ -76,7 +76,7 @@ file removal, supply-chain gate, `secret-scan.yml` header accuracy, `docs/HOOKS-
 | T1 | pre-commit: preserve staged file paths in the TruffleHog copy, pass `.trufflehogignore`, add `biome check --staged` gate | delegated → `gentle-ai-worker` | **done** | `b3ca0e1a` |
 | T6 | pre-commit: supply-chain gate — `pnpm audit --prod --audit-level high` plus a <7-days freshness check on newly added/changed dependencies, with an exceptions file; new `scripts/hooks/check-new-deps.mjs` + tests | delegated → `gentle-ai-worker` | **done** | `b336680d` + correction `43f6f17e` |
 | T2 | pre-push: stop skipping TruffleHog when Semgrep is missing/crashed, unify excludes on `.trufflehogignore`, replace the whole-worktree scan with a bounded scan of the pushed range, add the type-check gate (absorbs the advisory fixes: `ACMR`, skip empty scans, trailing newlines) | delegated → `gentle-ai-worker` + parent fix | **done** | `f2872827` |
-| T3 | post-checkout hook: `pnpm install` when the checked-out ref changes `pnpm-lock.yaml`/`package.json`; wire it in `package.json` → `simple-git-hooks` | delegated → `gentle-ai-worker` | pending | |
+| T3 | post-checkout hook: `pnpm install` when the checked-out ref changes `pnpm-lock.yaml`/`package.json`; wire it in `package.json` → `simple-git-hooks` | delegated → `gentle-ai-worker` | **done** | `dfda176b` + evidence *(this commit)* |
 | T4 | Hook tests: `bash -n` over every `scripts/hooks/*.sh`, wiring assertions for the new steps, five-hook assertion, executable regression test for the pre-push skip bug | delegated → `gentle-ai-worker` | pending | |
 | T8 | `docs/HOOKS-INVENTORY.md`: new chain order, fail-open/fail-closed matrix, removed files, measurements, GGA decision | delegated → `gentle-ai-worker` | pending | |
 
@@ -129,6 +129,30 @@ touches 2+ non-trivial files (Mandatory Delegation Trigger 2, multi-file write r
 | `b3ca0e1a` + `7234d443` | — | independent verifier `gentle-ai-verify` (range `fdc9f110..7234d443`) | — | VERIFIED (8/8 commands, exactly4 paths, no `eval`, exit-code gate, fail-closed collection) |
 | `b336680d` (T6) | high (`process_boundary` on `package.json`, `shell_source`) | `gentle_review assess` base `7234d443`,935 lines,7 paths | lineage `review-18e6cd83bb245c8c`,4 lenses → **correction_required** → bounded correction → targeted validation | **BLOCKED** at `targeted_validation_required` (see below) |
 | `b336680d` (T6) | — | independent verifier `gentle-ai-verify` | — | VERIFIED (7 paths,84 tests,26 gate tests, classifier reads `err.stdout`) |
+| `f2872827` + `c9a557c1` (T2) | high (`process_boundary`, `shell_source`) | `gentle_review assess` base `43f6f17e`,406 lines,7 paths | lineage `review-9f093e05ac868219`,4 lenses + refuter | **TERMINAL STOP** `native_stop_required` (escalated) — see below |
+| `f2872827` + `c9a557c1` (T2) | — | independent verifier `gentle-ai-verify` | — | VERIFIED (10/10 commands, deferred-block probes both ways, exclude unification, bounded range) |
+| `5f667ff4` (audit fix) | — | parent probe + RED tests30/33/34 | — | audit reachable end-to-end (lockfile staged → runs → clean → exit0) |
+
+### T2 review: escalated and stopped (maintainer decision pending)
+
+Lineage `review-9f093e05ac868219` ran all four lenses (results admitted), then required a
+**refuter** batch. The refuter forecast succeeded (1 model run, role `review-refuter`) but the
+acknowledged capture returned `native-operation-failed`; a bound STATUS then reported
+`state: escalated`, `action: stop`, `reason_code: **native_stop_required**`, `cause:
+unknown_causality`, finding `R1-supply-audit-dead`, refuter outcome
+`R3-since-commit-local → corroborated`.
+
+Per the continuation table, `native_stop_required` is **terminal**: the maintainer inspects
+authority/lineage (or runs `gentle-ai review mode disable --scope clone`). Nothing was
+acknowledged; delivery is untouched (it follows ordinary repository policy either way).
+
+**What the escalation was about, resolved by the parent:** `R1-supply-audit-dead` had *unknown*
+causality because the T6 correction added `detectLockfileStaging` but never called it — the audit
+branch still filtered the package.json-only list. Causality is now established (introduced by
+T6) and fixed in `5f667ff4`, together with two more defects the same probe exposed: the early
+exit skipped lockfile-only staged changes, and `classifyAuditOutcome` read pnpm's real clean
+output (`No known vulnerabilities found`) as a finding, which would have blocked every lockfile
+commit.
 
 ### Review blocker — targeted validator will not capture (human decision pending)
 
@@ -214,10 +238,18 @@ runtime resolution.
 - [x] T6 → code + evidence committed as `b336680d`, native review found4 blocking defects →
   bounded correction committed as `43f6f17e`, parent probe added a5th fix; independent verifier
   VERIFIED; **native lineage `review-18e6cd83bb245c8c` is BLOCKED awaiting targeted validation**
-- [ ] T2 (absorbs the advisory fixes above), T3, T4+T8 (shared work unit)
-- [ ] Retry the T6 validation at the end of the feature, then full check sweep + `gentle_review`
+- [x] T2 → `f2872827` + evidence `c9a557c1`; independent verifier VERIFIED; native lineage
+  `review-9f093e05ac868219` **ESCALATED → native_stop_required (terminal)**; its `R1-supply-audit-dead`
+  finding was then root-caused and fixed in `5f667ff4` (audit reachable, lockfile-only changes
+  audited, clean output classified correctly)
+- [ ] T3 (post-checkout), T4+T8 (shared work unit)
+- [x] T3 → `dfda176b` (post-checkout hook, five simple-git-hooks keys,103 tests)
+- [ ] T4+T8 (shared work unit): `bash -n` sweep over every hook script, wiring assertions, and
+  `docs/HOOKS-INVENTORY.md` (chain order, fail-open matrix, measurements, GGA decision, review
+  outcomes)
+- [ ] Retry the T6 validation, surface the T2 terminal stop, full check sweep + `gentle_review`
   inspect before reporting
 
 ## Next step
 
-Commit T2 (pre-push hardening + advisory fixes + this evidence), then dispatch T3.
+Dispatch T4+T8 (tests sweep + inventory docs) to `gentle-ai-worker`.
