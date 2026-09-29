@@ -191,25 +191,23 @@ function satisfiesRange(versionStr, spec) {
     const base = parseSemver(specTrimmed.slice(1));
     return ver[0] === base[0] && ver[1] === base[1] && ver[2] >= base[2];
   }
-  // >=
-  if (specTrimmed.startsWith('>=') && !specTrimmed.startsWith('>=')) return false;
+  // >= (check before > so "1.0.0" satisfies ">=1.0.0")
   if (specTrimmed.startsWith('>=')) {
     const base = parseSemver(specTrimmed.slice(2));
     return semverCmp(ver, base) >= 0;
   }
-  // >
-  if (specTrimmed.startsWith('>') && !specTrimmed.startsWith('>=')) {
+  // > (must come after >= so "1.0.0" does NOT satisfy ">1.0.0")
+  if (specTrimmed.startsWith('>')) {
     const base = parseSemver(specTrimmed.slice(1));
     return semverCmp(ver, base) > 0;
   }
-  // <=
-  if (specTrimmed.startsWith('<=') && !specTrimmed.startsWith('<=')) return false;
+  // <= (check before < so "1.0.0" satisfies "<=1.0.0")
   if (specTrimmed.startsWith('<=')) {
     const base = parseSemver(specTrimmed.slice(2));
     return semverCmp(ver, base) <= 0;
   }
-  // <
-  if (specTrimmed.startsWith('<') && !specTrimmed.startsWith('<=')) {
+  // < (must come after <= so "1.0.0" does NOT satisfy "<1.0.0")
+  if (specTrimmed.startsWith('<')) {
     const base = parseSemver(specTrimmed.slice(1));
     return semverCmp(ver, base) < 0;
   }
@@ -259,6 +257,38 @@ function resolveSpec(spec, registryData) {
 
   return UNRESOLVABLE_SPEC;
 }
+/**
+ * For npm alias specs ("npm:pkg@range"), extract the real package name so the
+ * registry query and the exception list use the underlying dep instead of the
+ * literal alias.
+ *
+ * Returns null for every non-alias spec. Callers write
+ * `extractAliasPackage(dep.version) || dep.name`, so returning the version
+ * string here would make "^4.0.0" hijack both the registry query and the
+ * exception match — silently bypassing the freshness gate for every ordinary
+ * dependency (findings R3-001, R3-002, R4-alias-passthrough-gate-bypass).
+ *
+ * @param {string} versionSpec - the version field from package.json
+ * @returns {string|null} the underlying package name, or null when not an alias
+ */
+function extractAliasPackage(versionSpec) {
+  if (typeof versionSpec !== 'string' || !versionSpec.startsWith('npm:')) return null;
+  const afterPrefix = versionSpec.slice(4);
+  if (!afterPrefix) return null;
+  // Scoped: '@scope/name@version' → '@scope/name'
+  if (afterPrefix.startsWith('@')) {
+    const lastAt = afterPrefix.lastIndexOf('@');
+    if (lastAt > 0 && lastAt < afterPrefix.length - 1) {
+      return afterPrefix.substring(0, lastAt);
+    }
+    return afterPrefix; // '@scope/name' with no version
+  }
+  // Unscoped: 'pkg@version' or 'pkg' with no version
+  const atIdx = afterPrefix.indexOf('@');
+  if (atIdx > 0) return afterPrefix.substring(0, atIdx);
+  return afterPrefix; // bare name with no '@version' portion
+}
+
 /**
  * Check whether a dependency matches the exception list.
  *
@@ -373,6 +403,12 @@ function readExceptionsFile(readFileFn, path) {
 /**
  * Classify the raw output of `pnpm audit --prod --audit-level high`.
  *
+ * Return values:
+ *   'blocked'  — pnpm reported vulnerabilities (stdout contains "vulnerabilit").
+ *   'clean'    — pnpm reported no vulnerabilities ("found 0" / "No known").
+ *   'unavailable' — pnpm could not run (stderr has errors, stdout is empty,
+ *                   or any other non-vulnerability output).
+ *
  * @param {object} input - the thrown child-process error object
  * @param {string} input.stdout - audit report (findings or "0 vulnerabilities")
  * @param {string} input.stderr - stderr (registry errors, ENOTFOUND etc.)
@@ -382,15 +418,18 @@ function readExceptionsFile(readFileFn, path) {
 function classifyAuditOutcome(input) {
   const { stdout } = input;
 
-  // Explicitly clean — pass (check before the general "vulnerabilit" match).
-  // pnpm prints "No known vulnerabilities found" on a clean audit; the older
-  // pattern only matched "found 0 vulnerabilities" and therefore misclassified
-  // a clean audit as a finding and blocked the commit.
+  // Explicitly clean — pass (checked BEFORE the vulnerability match so the
+  // pattern runs first and avoids false-blocks below).
+  // pnpm prints "No known vulnerabilities found" on a clean audit; older
+  // code only matched "found 0 vulnerabilities" and misclassified clean
+  // audits as findings, blocking the commit unnecessarily.
   if (/no known vulnerabilities|found\s*0\s*vulnerabilit/i.test(stdout)) {
     return 'clean';
   }
-  // Findings report on stdout — block
-  if (/vulnerabilit/i.test(stdout) || /\bhigh\b/.test(stdout)) {
+  // Vulnerabilities reported on stdout → block ("high" is already covered
+  // by the "vulnerabilit" keyword above; no need for a separate word check
+  // that could false-block on unrelated "high" occurrences).
+  if (/vulnerabilit/i.test(stdout)) {
     return 'blocked';
   }
   // Everything else (empty stdout, ERR_PNPM_*, ENOTFOUND, timeouts) — fail open
@@ -450,19 +489,33 @@ async function checkNewDeps(opts) {
     }
     const changed = collectChangedDependencies(staged, head);
 
-    for (const dep of changed) {
-      if (matchException(dep, exceptions)) {
+    // Batch-registry: query all changed deps in parallel so latency does
+    // not multiply with the number of dependencies (findings 1/12).
+    const batchResults = await Promise.all(
+      changed.map(async (d) => {
+        const aliasPackageName = extractAliasPackage(d.version);
+        const queryName = aliasPackageName || d.name;
+        return { dep: d, queryName, result: await queryRegistryFn(queryName, timeoutMs) };
+      }),
+    );
+
+    for (const { dep, queryName, result } of batchResults) {
+      // For npm alias specs, match the underlying package name against
+      // exceptions so the file can exempt the real dep even when the
+      // manifest stores the alias form ("npm:lodash@^4.0.0").
+      const excName = extractAliasPackage(dep.version) || dep.name;
+      if (matchException({ name: excName, version: dep.version }, exceptions)) {
         warnings.push(
           `WARNING: ${dep.name}@${dep.version} — ${path} (exception, review in PR description)`,
         );
         continue;
       }
 
-      const { publishedAt, error, registryData } = await queryRegistryFn(dep.name, timeoutMs);
+      const { error, registryData } = result;
 
       if (error) {
         warnings.push(
-          `NETWORK: could not reach npm registry for ${dep.name} (${error}) — allowing.`,
+          `NETWORK: could not reach npm registry for ${queryName} (${error}) — allowing.`,
         );
         continue;
       }
@@ -489,9 +542,12 @@ async function checkNewDeps(opts) {
             `BLOCK: ${dep.name}@${dep.version} resolved to ${resolvedVersion}, published ${resolvedPublishedAt} (${path}) — versions must be ≥${limitDays} days old unless justified and added to dependency-exceptions.txt`,
           );
         }
-      } else if (publishedAt && isTooFresh(publishedAt, now, limitDays)) {
-        blocks.push(
-          `BLOCK: ${dep.name}@${dep.version} was published ${publishedAt} (${path}) — versions must be ≥${limitDays} days old unless justified and added to dependency-exceptions.txt`,
+      } else {
+        // registryData is null: either fetch crashed or the response had no
+        // "time" field.  Do NOT silently pass — always warn so the operator
+        // knows freshness was not verified (findings 8/3).
+        warnings.push(
+          `WARNING: ${queryName} — registry returned no publish-time data, freshness check SKIPPED`,
         );
       }
     }
@@ -631,6 +687,7 @@ export {
   collectChangedDependencies,
   collectStagedManifests,
   detectLockfileStaging,
+  extractAliasPackage,
   isMainModule,
   isTooFresh,
   matchException,

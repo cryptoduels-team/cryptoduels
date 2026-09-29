@@ -302,13 +302,48 @@ No native destructive operation was attempted: `abandon` needs exact persisted i
 require explicit director authorization with provider-issued bindings. Improvising those values is
 forbidden by contract.
 
-### Advisory backlog (informational, never blocking — for a future work unit)
+### Advisory backlog — EXECUTED in commit `075b169c`
 
-From `review-c1abaea6c63db055` (20) plus earlier closures (7 +17): the ones worth acting on are
-`R1-freshness-range-bypass`, `R3-registry-latest-version`, `R3-scoped-exceptions` and
-`R1-manifest-path-injection` (all in `scripts/hooks/check-new-deps.mjs`), `R3-prepush-loop-stdin`
-and `R2-misleading-success-msg` (`scripts/hooks/pre-push.sh`), `R3-node-missing-blocks`
-(`scripts/hooks/pre-commit.sh`), `R2-dup-test-numbers` (`scripts/hooks/hooks.test.mjs`).
+All19 advisory findings from `review-9a7fe6deb73a2e9c` were implemented in one work unit:
+
+| Scope | Findings cleared |
+|---|---|
+| `scripts/hooks/check-new-deps.mjs` (11) | `R1-alias-freshness-bypass`, `R1-exception-self-bypass`, `R1-lockfile-only-freshness-gap`, `R2-audit-classifier-contract`, `R2-dead-head-guard`, `R2-dead-range-guards`, `R3-audit-high-word`, `R3-registry-null-silent-pass`, `R3-satisfiesrange-dead-clauses`, `R4-audit-classifier-false-block`, `R4-registry-latency-serial` |
+| `scripts/hooks/pre-commit.sh` (2) | `R2-biome-failhard-label`, `R3-staged-grep-sigpipe` |
+| `scripts/hooks/pre-push.sh` (2) | `R3-multi-ref-single-scan`, `R3-prepush-loop-stdin` |
+| `scripts/hooks/post-checkout.sh` (2) | `R3-postcheckout-zerosha`, `R4-postcheckout-install-latency` |
+| `scripts/hooks/check-new-deps.test.mjs` (1) | `R2-dup-test-nums` |
+
+**Defect the parent caught in the delegated result:** the writer captured `git diff … -z`
+output in a shell variable. Shell variables silently drop NUL bytes, so every staged path was
+glued into one bogus name and `collect_staged` would have collected nothing — a fail-open hole
+in the secret scan, far worse than the SIGPIPE finding it was fixing. Reverted to a pipe (the
+definitive consumer never SIGPIPEs) and kept the variable only for the newline-delimited
+emptiness test. Proven live by commit `075b169c` itself: TruffleHog scanned13 chunks.
+
+Also added test41 (`satisfiesRange` operators) because the dead-clause cleanup had no coverage.
+Suite after the unit: **114 tests /0 failures**, lint0 errors, `bash -n` on all shell scripts.
+
+**Independent verifier disposition:**18 of19 substantive, no gate weakened, all checks green.
+`R4-manifest-unreadable-failopen` is **stale**: the `try/catch` that warns on an unreadable
+manifest was already in `96936445` (the baseline), so this unit changed nothing for it — the
+discovery is recorded here instead of claiming work that was not done.
+
+**Native review of this unit:** `review-d81bb4679698a573`, tier high,4 lenses + refuter →
+**3 CRITICAL (one root cause)**: `extractAliasPackage(dep.version)` returned the version spec for
+every non-alias dependency, so `queryName`/`excName` became `"^4.0.0"` — registry queries hit a
+bogus name (fail-open via the NETWORK branch) and exception matching stopped matching, bypassing
+the freshness gate for all ordinary deps (`R3-001`, `R3-002`, `R4-alias-passthrough-gate-bypass`).
+Bounded correction (plan70 diff lines / budget160) committed as `a5165731`: the helper now returns
+`null` for non-alias specs, plus a regression test that drives `checkNewDeps` end to end.
+Targeted validator **APPROVED** the corrected candidate; acknowledged, authority burned.
+10 new advisory findings recorded below as follow-ups:
+`R2-alias-name-duplication`, `R2-full-marker-dead-guard`, `R2-null-warning-message-shape`,
+`R2-table-stray-cell`, `R3-003`, `R3-004`, `R3-005`, `R4-audit-high-drop`,
+`R4-prepush-seen-dedupe`, `R4-promiseall-unbounded`.
+
+**Recorded follow-ups** (6 advisory, all SUGGESTION, from `review-5d41e169bb7c8aed` / PR #1349):
+`R1-dependency-bump`, `R2-flag-coupling`, `R3-1`, `R3-2`, `R4-001`, `R4-002`.
 
 ## Progress
 
@@ -343,10 +378,18 @@ and `R2-misleading-success-msg` (`scripts/hooks/pre-push.sh`), `R3-node-missing-
 - [x] Authority inspection (4 lineages) recorded above;2 provider-defect occurrences posted
   (gentle-ai#4501, #4526)
 - [x] Sprint journal saved to Engram `sprint/feat/hooks-hardening`
-- [ ] This consolidation commit + its review cycle (next step)
-- [ ] Director: push/PR under `stacked-to-main`, and the disposition of the4 lineages
+- [x] This consolidation committed as `1d3f818f`; its review cycle closed approved
+- [x] Director: push/PR executed —7 stacked PRs `#1342`–`#1348` merged into `main`, plus `#1349`
+  (Dependabot + gate fix); all slice branches deleted
+- [x] Lineages disposed: `8390005498fc6afa`, `18e6cd83bb245c8c`, `d98c601d2684a87a` abandoned
+  (`operator_disposition`, quarantined); `9f093e05ac868219` refused by native because it holds
+  **terminal `escalated` authority** — closed by design, nothing to dispose
+- [x] Advisory backlog executed → commits `075b169c` + `ee015195` + `9eeb2c4c` (19 findings)
+- [x] Advisory backlog review cycle: `assess` high → independent verifier →4 lenses + refuter →
+ 3 CRITICAL found → bounded correction `a5165731` (70/160 lines) → targeted validator
+ **APPROVED + acknowledged** (lineage `review-d81bb4679698a573`, authority burned)
 
 ## Next step
 
-Commit this consolidation, run its review cycle (assess → independent verifier →4 lenses →
-acknowledge), then deliver the final report.
+Review cycle for `075b169c` (assess → inspect → lenses → acknowledge), then push, PR and merge,
+and finish with the repository cleanliness audit (branches, PRs, alerts, tree).

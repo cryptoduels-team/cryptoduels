@@ -196,11 +196,7 @@ test('parseExceptions — ignores comments and blank lines', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  13b — exceptions reader must not crash the CLI                    */
-/* ------------------------------------------------------------------ */
-
-/* ------------------------------------------------------------------ */
-/*  31 — scoped package exception must split on the LAST @, not the first
+/*  14 — scoped package exception: split on the LAST @, not the first
 
   Bug: indexOf('@') on '@babel/core@7.0.0' returns 0 (first @), so the
   line.startsWith('@') branch is taken and the whole '@babel/core@7.0.0'
@@ -220,6 +216,10 @@ test('parseExceptions — scoped package @babel/core@7.0.0 splits correctly', as
   assert.equal(excs[1].version, undefined);
 });
 
+/* ------------------------------------------------------------------ */
+/*  15 — accepts a Buffer (readFileSync without encoding)             */
+/* ------------------------------------------------------------------ */
+
 test('parseExceptions — accepts a Buffer (readFileSync without encoding)', async () => {
   const m = await import('./check-new-deps.mjs');
   const { parseExceptions } = m;
@@ -229,6 +229,10 @@ test('parseExceptions — accepts a Buffer (readFileSync without encoding)', asy
   assert.equal(excs[1].version, '2.1.0');
 });
 
+/* ------------------------------------------------------------------ */
+/*  16 — tolerates a missing/undefined file content                   */
+/* ------------------------------------------------------------------ */
+
 test('parseExceptions — tolerates a missing/undefined file content', async () => {
   const m = await import('./check-new-deps.mjs');
   const { parseExceptions } = m;
@@ -236,7 +240,34 @@ test('parseExceptions — tolerates a missing/undefined file content', async () 
 });
 
 /* ------------------------------------------------------------------ */
-/*  14 — staging detection: no staged package.json → empty array     */
+/*  16b — extractAliasPackage: pulls the underlying name from npm: specs */
+/* ------------------------------------------------------------------ */
+
+test('extractAliasPackage — npm:alias@range extracts real package', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { extractAliasPackage } = m;
+  assert.equal(extractAliasPackage('npm:lodash@^4.0.0'), 'lodash');
+  assert.equal(extractAliasPackage('npm:@babel/core@7.0.0'), '@babel/core');
+  assert.equal(extractAliasPackage('npm:pkg'), 'pkg'); // no version
+});
+
+test('extractAliasPackage — non-npm spec returns null (caller uses dep name)', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { extractAliasPackage } = m;
+  // Returning the version spec here was the R3-001/R3-002/R4 regression:
+  // callers do `extractAliasPackage(dep.version) || dep.name`, so a truthy
+  // version string ("^4.0.0") hijacked both the registry query and the
+  // exception match. It must be null so the fallback picks dep.name.
+  assert.equal(extractAliasPackage('4.17.21'), null);
+  assert.equal(extractAliasPackage('^1.0.0'), null);
+  assert.equal(extractAliasPackage('workspace:*'), null);
+  assert.equal(extractAliasPackage('npm:'), null);
+  assert.equal(extractAliasPackage(null), null);
+  assert.equal(extractAliasPackage(''), null);
+});
+
+/* ------------------------------------------------------------------ */
+/*  17 — staging detection: no staged package.json → empty array     */
 /* ------------------------------------------------------------------ */
 
 test('collectStagedManifests — no staged package.json → empty array', async () => {
@@ -247,7 +278,7 @@ test('collectStagedManifests — no staged package.json → empty array', async 
 });
 
 /* ------------------------------------------------------------------ */
-/*  15 — staging detection: staged package.json is picked up           */
+/*  18 — staging detection: staged package.json is picked up           */
 /* ------------------------------------------------------------------ */
 
 test('collectStagedManifests — staged package.json detected', async () => {
@@ -262,7 +293,7 @@ test('collectStagedManifests — staged package.json detected', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  16 — staging detection: unstaged manifest is NOT inspected        */
+/*  19 — staging detection: unstaged manifest is NOT inspected        */
 /* ------------------------------------------------------------------ */
 
 test('collectStagedManifests — unstaged files are excluded', async () => {
@@ -279,7 +310,7 @@ test('collectStagedManifests — unstaged files are excluded', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  17 — CLI: no staged package.json → exit 0 quickly, no network     */
+/*  20 — CLI: no staged package.json → exit 0 quickly, no network     */
 /* ------------------------------------------------------------------ */
 
 test('CLI — no staged manifests exits 0 without network', async () => {
@@ -296,7 +327,7 @@ test('CLI — no staged manifests exits 0 without network', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  18 — collectChangedDependencies: scoped package (@scope/name)     */
+/*  21 — collectChangedDependencies: scoped package (@scope/name)     */
 /* ------------------------------------------------------------------ */
 
 test('collectChangedDependencies — scoped package names work', async () => {
@@ -310,7 +341,7 @@ test('collectChangedDependencies — scoped package names work', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  20 — collectChangedDependencies: multiple deps in one manifest    */
+/*  22 — collectChangedDependencies: multiple deps in one manifest    */
 /* ------------------------------------------------------------------ */
 
 test('collectChangedDependencies — multiple new deps in one manifest', async () => {
@@ -331,7 +362,7 @@ test('collectChangedDependencies — multiple new deps in one manifest', async (
 });
 
 /* ------------------------------------------------------------------ */
-/*  21 — pnpm audit: findings → block the commit                      */
+/*  23 — pnpm audit: findings → block the commit                      */
 /*                                                                    */
 /*  This test drives the audit through the injectable `runAuditFn`     */
 /*  option so we can verify the block path without hitting the       */
@@ -367,7 +398,7 @@ test('checkNewDeps — pnpm audit findings block', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  22 — pnpm audit: clean → pass, no block                           */
+/*  24 — pnpm audit: clean → pass, no block                           */
 /* ------------------------------------------------------------------ */
 
 test('checkNewDeps — pnpm audit clean passes', async () => {
@@ -391,7 +422,7 @@ test('checkNewDeps — pnpm audit clean passes', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  23 — pnpm audit: network error → warn and pass (fail-open)        */
+/*  25 — pnpm audit: network error → warn and pass (fail-open)        */
 /* ------------------------------------------------------------------ */
 
 test('checkNewDeps — pnpm audit network error warns and passes', async () => {
@@ -419,7 +450,7 @@ test('checkNewDeps — pnpm audit network error warns and passes', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  24 — pre-commit.sh wires in pnpm audit (not just check-new-deps)  */
+/*  26 — pre-commit.sh wires in pnpm audit (not just check-new-deps)  */
 /* ------------------------------------------------------------------ */
 
 test('pre-commit.sh — supply-chain audit wiring', () => {
@@ -432,7 +463,7 @@ test('pre-commit.sh — supply-chain audit wiring', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  25 — classifyAuditOutcome: findings report → blocked              */
+/*  27 — classifyAuditOutcome: findings report → blocked              */
 /*                                                                    */
 /*  pnpm audit exits 1 and writes the report to stdout when findings  */
 /*  are found.  The classifier must recognise the report shape and   */
@@ -453,7 +484,7 @@ test('classifyAuditOutcome — findings on stdout → blocked', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  26 — classifyAuditOutcome: no vulnerabilities → clean             */
+/*  28 — classifyAuditOutcome: no vulnerabilities → clean             */
 /* ------------------------------------------------------------------ */
 
 test('classifyAuditOutcome — "found 0 vulnerabilities" → clean', async () => {
@@ -468,7 +499,7 @@ test('classifyAuditOutcome — "found 0 vulnerabilities" → clean', async () =>
 });
 
 /* ------------------------------------------------------------------ */
-/*  27 — classifyAuditOutcome: registry error → unavailable           */
+/*  29 — classifyAuditOutcome: registry error → unavailable           */
 /* ------------------------------------------------------------------ */
 
 test('classifyAuditOutcome — registry error → unavailable', async () => {
@@ -491,6 +522,9 @@ test('classifyAuditOutcome — registry error → unavailable', async () => {
 /*  New: guard + lockfile detection tests                             */
 /* ------------------------------------------------------------------ */
 
+/*  30 — isMainModule: Windows backslash matches; different file rejects */
+/* ------------------------------------------------------------------ */
+
 test('isMainModule — Windows backslash matches; different file rejects', async () => {
   const m = await import('./check-new-deps.mjs');
   const { isMainModule } = m;
@@ -505,12 +539,18 @@ test('isMainModule — Windows backslash matches; different file rejects', async
   );
 });
 
+/*  31 — detectLockfileStaging — pnpm-lock staged true; without false  */
+/* ------------------------------------------------------------------ */
+
 test('detectLockfileStaging — pnpm-lock staged true; without false', async () => {
   const m = await import('./check-new-deps.mjs');
   const { detectLockfileStaging } = m;
   assert.ok(detectLockfileStaging(['package.json', 'pnpm-lock.yaml']));
   assert.ok(!detectLockfileStaging(['package.json', 'scripts/foo.mjs']));
 });
+
+/*  32 — static assert — no require( in module source                  */
+/* ------------------------------------------------------------------ */
 
 test('static assert — no require( in module source', async () => {
   const raw = await import('node:fs').then((fs) =>
@@ -520,7 +560,7 @@ test('static assert — no require( in module source', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  28 — the audit gate must be keyed off the RAW staged list          */
+/*  33 — the audit gate must be keyed off the RAW staged list          */
 /* ------------------------------------------------------------------ */
 
 test('CLI wiring — pnpm audit runs only via detectLockfileStaging(rawPaths)', async () => {
@@ -539,7 +579,7 @@ test('CLI wiring — pnpm audit runs only via detectLockfileStaging(rawPaths)', 
 });
 
 /* ------------------------------------------------------------------ */
-/*  29 — a lockfile-only staged change must still reach the audit       */
+/*  34 — a lockfile-only staged change must still reach the audit       */
 /* ------------------------------------------------------------------ */
 
 test('CLI wiring — early exit does not skip a staged lockfile', async () => {
@@ -555,7 +595,7 @@ test('CLI wiring — early exit does not skip a staged lockfile', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  30 — pnpm's real clean output must classify as clean               */
+/*  35 — pnpm's real clean output must classify as clean               */
 /* ------------------------------------------------------------------ */
 
 test('classifyAuditOutcome — "No known vulnerabilities found" is clean, not blocked', async () => {
@@ -573,7 +613,7 @@ test('classifyAuditOutcome — "No known vulnerabilities found" is clean, not bl
 });
 
 /* ------------------------------------------------------------------ */
-/*  32 — resolveSpec: core resolution tests                          */
+/*  36 — resolveSpec: core resolution tests                          */
 
 const resolveSpecTestCases = [
   // exact pins
@@ -676,6 +716,9 @@ test('resolveSpec — core resolution', async () => {
   }
 });
 
+/*  37 — checkNewDeps integration: exact pin old version passes        */
+/* ------------------------------------------------------------------ */
+
 test('checkNewDeps — exact pin old version passes with registry data', async () => {
   const m = await import('./check-new-deps.mjs');
   const { checkNewDeps } = m;
@@ -706,7 +749,7 @@ test('checkNewDeps — exact pin old version passes with registry data', async (
 });
 
 /* ------------------------------------------------------------------ */
-/*  40 — checkNewDeps integration: ^ range resolving to old version    */
+/*  38 — checkNewDeps integration: ^ range resolving to old version    */
 
 test('checkNewDeps — ^ range resolving to old version passes', async () => {
   const m = await import('./check-new-deps.mjs');
@@ -738,7 +781,7 @@ test('checkNewDeps — ^ range resolving to old version passes', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  41 — checkNewDeps integration: workspace: → warning, no block      */
+/*  39 — checkNewDeps integration: workspace: → warning, no block      */
 
 test('checkNewDeps — workspace: spec warns but does not block', async () => {
   const m = await import('./check-new-deps.mjs');
@@ -769,7 +812,7 @@ test('checkNewDeps — workspace: spec warns but does not block', async () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  42 — checkNewDeps integration: missing time[version] → warning     */
+/*  40 — checkNewDeps integration: missing time[version] → warning     */
 
 test('checkNewDeps — missing time[version] warns but does not block', async () => {
   const m = await import('./check-new-deps.mjs');
@@ -797,4 +840,71 @@ test('checkNewDeps — missing time[version] warns but does not block', async ()
     result.warnings.some((w) => w.includes('time') || w.includes('4.17.21')),
     'checkNewDeps must warn when time[resolvedVersion] is missing',
   );
+});
+
+/* ------------------------------------------------------------------ */
+/*  41 — satisfiesRange: operators after the dead-clause cleanup        */
+
+test('satisfiesRange — >=, >, <=, <, ^ and ~ compare correctly', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { satisfiesRange } = m;
+  // >= and <= are checked before > and < so equality holds on both sides.
+  assert.equal(satisfiesRange('1.0.0', '>=1.0.0'), true, '>= must include equality');
+  assert.equal(satisfiesRange('0.9.9', '>=1.0.0'), false, '>= must reject lower');
+  assert.equal(satisfiesRange('1.0.0', '>1.0.0'), false, '> must exclude equality');
+  assert.equal(satisfiesRange('1.0.1', '>1.0.0'), true, '> must accept higher');
+  assert.equal(satisfiesRange('1.0.0', '<=1.0.0'), true, '<= must include equality');
+  assert.equal(satisfiesRange('1.0.1', '<=1.0.0'), false, '<= must reject higher');
+  assert.equal(satisfiesRange('1.0.0', '<1.0.0'), false, '< must exclude equality');
+  assert.equal(satisfiesRange('0.9.9', '<1.0.0'), true, '< must accept lower');
+  // caret / tilde
+  assert.equal(satisfiesRange('1.2.0', '^1.0.0'), true, '^ must accept same-major');
+  assert.equal(satisfiesRange('2.0.0', '^1.0.0'), false, '^ must reject next-major');
+  assert.equal(satisfiesRange('0.0.9', '^0.0.8'), true, '^0.0.x must stay on patch');
+  assert.equal(satisfiesRange('1.0.5', '~1.0.0'), true, '~ must accept same-minor');
+  assert.equal(satisfiesRange('1.1.0', '~1.0.0'), false, '~ must reject next-minor');
+  // exact / wildcard
+  assert.equal(satisfiesRange('4.17.21', '4.17.21'), true, 'exact pin must match');
+  assert.equal(satisfiesRange('4.17.21', '*'), true, '* must match anything');
+});
+
+/* ------------------------------------------------------------------ */
+/*  42 — ordinary deps must be queried by NAME and keep their          */
+/*       exceptions (regression test for R3-001 / R3-002 / R4)         */
+/* ------------------------------------------------------------------ */
+
+test('checkNewDeps — ordinary dep: registry queried by name, exception still matches', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { checkNewDeps } = m;
+  const queried = [];
+  const queryFn = (name) => {
+    queried.push(name);
+    // null registryData drives the warn branch so we also exercise R3-001:
+    // a bogus query name ("^4.0.0") would have produced the same warning,
+    // so the assertion below on `queried` is the real guard.
+    return Promise.resolve({ publishedAt: null, error: null, registryData: null });
+  };
+  const staged = { dependencies: { lodash: '^4.0.0', 'left-pad': '1.0.0' } };
+  const result = await checkNewDeps({
+    stagedManifests: ['package.json'],
+    headManifests: { 'package.json': { dependencies: {} } },
+    stagedManifestsParsed: { 'package.json': staged },
+    queryRegistryFn: queryFn,
+    runAuditFn: null,
+    timeoutMs: 5000,
+    exceptions: [{ name: 'left-pad' }],
+    limitDays: 7,
+    now: Date.now(),
+  });
+
+  assert.deepEqual(
+    [...queried].sort(),
+    ['left-pad', 'lodash'],
+    'the registry must be queried with package names, never with the version spec',
+  );
+  assert.ok(
+    result.warnings.some((w) => w.includes('left-pad') && w.includes('exception')),
+    'dependency-exceptions.txt entries must keep matching ordinary packages',
+  );
+  assert.ok(!result.blocked, 'a null registry response warns, it does not block');
 });
