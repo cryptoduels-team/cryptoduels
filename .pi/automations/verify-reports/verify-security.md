@@ -154,9 +154,9 @@ del grupo.
 - [ ] self-security-audit: `scripts/**` accounting invariant → real `test/invariants/*.test.ts`
 - [ ] slither-analysis: `high-findings-block` apunta al workflow; la lógica vive en `scripts/security-slither-wsl.sh`
 
-## Acción crítica fuera del alcance de update-skills
+## Acción crítica — resuelta como corrección de review (R1-known-vuln)
 
-- [ ] **apps/web está en next 16.3.5 con GHSA-vcvr-r3jv-pc5j (RCE en `next/og`) sin parchear** — 4 archivos usan `next/og`: `app/opengraph-image.tsx`, `app/apple-icon.tsx`, `app/icon.tsx`, `app/_constants/branding.ts`. Upgrade del lockfile a `>=16.3.6` (recomendado 16.3.7) — decisión de deploy, fuera del alcance de esta automatización
+- [x] **GHSA-vcvr-r3jv-pc5j parcheado en apps/web**: `next` actualizado de `^16.3.5` a `16.3.6` (paquete + `pnpm-lock.yaml`) — 4 archivos usan `next/og`: `app/opengraph-image.tsx`, `app/apple-icon.tsx`, `app/icon.tsx`, `app/_constants/branding.ts`. No se subió a `16.3.7` porque el `minimumReleaseAge: 1440` del repo lo rechaza (publicado 2026-09-29, corta el 2026-09-28) y no se debilita el control supply-chain; `16.3.6` (22 sep) contiene el fix y sí lo supera. Pendiente: subir a `^16.3.7` cuando cumpla 24h
 
 ## Notas del run
 
