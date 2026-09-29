@@ -127,10 +127,10 @@ test('package.json — simple-git-hooks keys', () => {
 /*  10 — every declared hook is wired (not just commit-msg/post-merge) */
 /* ------------------------------------------------------------------ */
 
-test('package.json — all four hooks are wired', () => {
+test('package.json — all five hooks are wired', () => {
   const pkg = JSON.parse(readFileSync(`${ROOT}/package.json`, 'utf8'));
   const hooks = pkg['simple-git-hooks'] || {};
-  for (const name of ['pre-commit', 'pre-push', 'commit-msg', 'post-merge']) {
+  for (const name of ['pre-commit', 'pre-push', 'commit-msg', 'post-merge', 'post-checkout']) {
     assert.equal(
       typeof hooks[name],
       'string',
@@ -214,7 +214,7 @@ test('install-hooks.mjs — installs every hook it reports as set', () => {
   });
   assert.equal(r.status, 0, `install-hooks.mjs failed: ${r.stderr ?? ''}`);
   const hooksDir = resolvedHooksDir();
-  for (const name of ['pre-commit', 'pre-push', 'commit-msg', 'post-merge']) {
+  for (const name of ['pre-commit', 'pre-push', 'commit-msg', 'post-merge', 'post-checkout']) {
     assert.equal(
       existsSync(`${hooksDir}/${name}`),
       true,
@@ -510,4 +510,57 @@ test('pre-push.sh — Semgrep findings defer the block until TruffleHog ran', ()
     finalBlock > hogIdx,
     'the Semgrep block must be evaluated after the TruffleHog section, not before it',
   );
+});
+
+/* ------------------------------------------------------------------ */
+/*  28 — post-checkout.sh file exists                                  */
+/* ------------------------------------------------------------------ */
+
+test('existsSync — scripts/hooks/post-checkout.sh', () => {
+  assert.equal(existsSync(`${ROOT}/scripts/hooks/post-checkout.sh`), true);
+});
+
+/* ------------------------------------------------------------------ */
+/*  29 — bash syntax check: post-checkout.sh is valid shell            */
+/* ------------------------------------------------------------------ */
+
+test('bash syntax check — post-checkout.sh', () => {
+  const r = spawnSync('bash', ['-n', `${ROOT}/scripts/hooks/post-checkout.sh`], {
+    encoding: 'utf8',
+    stdio: ['inherit', 'pipe', 'pipe'],
+  });
+  assert.equal(r.status, 0, `bash -n failed: ${r.stderr ?? ''}`);
+});
+
+/* ------------------------------------------------------------------ */
+/*  30 — post-checkout.sh wiring: pnpm install, flag guard, warn-continue */
+/* ------------------------------------------------------------------ */
+
+test('post-checkout.sh — wiring assertions', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/post-checkout.sh`, 'utf8');
+  // Must reference pnpm install (not npm or yarn).
+  assert.ok(
+    content.includes('pnpm install'),
+    'post-checkout.sh must run pnpm install (never npm or yarn)',
+  );
+  // Must check flag == 1 for branch checkout.
+  assert.ok(
+    content.includes('FLAG') && content.includes('"1"'),
+    'post-checkout.sh must check the flag argument for branch checkout',
+  );
+  // Must never fail the hook — warn-and-continue pattern.
+  assert.ok(
+    content.includes('||') && content.includes('exit 0'),
+    'post-checkout.sh must use warn-and-continue so install failure does not fail the hook',
+  );
+  // Must not reference npm or yarn as install command.
+  const lines = content.split('\n');
+  const codeLines = lines.filter((l) => {
+    const trimmed = l.trim();
+    return trimmed.startsWith('#') === false && trimmed !== '';
+  });
+  const hasNpmInstall = codeLines.some(
+    (l) => /\bnpm install\b/.test(l) || /\byarn install\b/.test(l),
+  );
+  assert.ok(!hasNpmInstall, 'post-checkout.sh must not use npm install or yarn install');
 });
