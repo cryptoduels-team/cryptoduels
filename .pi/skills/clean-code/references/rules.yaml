@@ -27,7 +27,7 @@ rules:
   - id: clean-code/no-implicit-any
     type: anti-pattern
     target: "**/*.ts"
-    expect: ":\\s*any[^A-Za-z]"
+    expect: ":\\s*any([^A-Za-z]|$)"
     description: "Implicit any is banned — use unknown or specific types"
     severity: error
 
@@ -71,4 +71,11 @@ rules:
     target: "**/*.test.ts"
     expect: "Bug fix commits should include a failing test that reproduces the bug"
     description: "Bug fixes must include a failing test first (red-green-refactor)"
+    severity: warn
+
+  - id: clean-code/test-title-meaningful
+    type: llm-eval
+    target: "**/*.test.ts"
+    expect: "Test titles (it/describe) should be descriptive, not 'should work' or 'test something'"
+    description: "Test titles must be meaningful and describe expected behavior (Biome useValidTestTitle)"
     severity: warn

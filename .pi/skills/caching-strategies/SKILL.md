@@ -39,7 +39,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-22. ioredis v6.0.0 GA (2026-07-31) — RESP3 default, Node.js 20+ mínimo (CryptoDuels usa Node 20, aplica). TanStack Query v5.103.1 (repo ^5.103.1, latest estable 5.103.2 — nuevos métodos imperativos `queryClient.query()`/`infiniteQuery()`, queryOptions return types mejorados, structural sharing fix para plain objects con `constructor` data property). viem 2.56.3 (latest stable v2, core APIs intact). Singleflight pattern confirmado. CSC (`CLIENT TRACKING`) soportado nativamente via RESP3 en ioredis v6 (sin necesidad de dos conexiones). Redis Streams como backplane multi-instancia confirmado en 2026. Redis 8.8/8.10 features: ARRAY, INCREX, compact hashes, SUNIONCARD/SDIFFCARD, stream reply caps.
+> Verificado: 2026-09-29. ioredis v6.0.0 GA (2026-07-31) — RESP3 default, Node.js 20+ mínimo (CryptoDuels usa Node 20, aplica). TanStack Query v5.103.1 (repo ^5.103.1, latest estable 5.104.0 — Vite 8 build infra, sin cambios funcionales para CryptoDuels; métodos imperativos `queryClient.query()`/`infiniteQuery()`, queryOptions return types mejorados, structural sharing fix para plain objects con `constructor`). viem 2.56.7 (repo pin) → latest 2.57.0 — `createClientResolver` (lazy cache typed clients across chains), `waitForTransactionReceipt` concurrent timeout fix, viem/tempo Relay handler, add Kortana chain; core APIs intact, no breaking. Singleflight pattern confirmado. CSC (`CLIENT TRACKING`) soportado nativamente via RESP3 en ioredis v6 (sin necesidad de dos conexiones). Redis Streams como backplane multi-instancia confirmado en 2026. Redis 8.8/8.10 features: ARRAY, INCREX, compact hashes, SUNIONCARD/SDIFFCARD, stream reply caps.
 
 # Caching Strategies — CryptoDuels (Two-Layer)
 
@@ -62,7 +62,7 @@ On-chain events invalidan ambas capas: `viem watchContractEvent` en el worker bo
 
 > **ioredis vs node-redis (2026-08)**: CryptoDuels usa Node 20+, asi que ioredis v6.0.0 GA **sí aplica**. v6.0.0 cambia wire protocol a RESP3 default, añade soporte nativo CSC (`CLIENT TRACKING`), nuevos commands (himport, LMOVEM, SUNIONCARD, MAXCOUNT/MAXSIZE). Para mantener RESP2 legacy: `protocol: 2`. Recomendación: **usar RESP3 default** y aprovechar CSC nativo — elimina la necesidad de Pub/Sub manual para invalidación distribuida en escenarios de baja complejidad. node-redis ya no tiene ventaja exclusiva en CSC.
 
-> Ronin stack rule: invalidación on-chain usa **viem `watchContractEvent`** (NO `contract.on(...)` de ethers.js). Ver skill `on-chain-event-listener`.
+> Ronin stack rule: invalidación on-chain usa **viem `watchContractEvent`** (NO `contract.on(...)` de ethers.js). Ver skill `on-chain-event-listener`. Para client lifecycle multi-chain (si se agrega), usar viem 2.57.0+ `createClientResolver` para caching de typed clients.
 
 ---
 
@@ -139,7 +139,7 @@ export function usePlayerBalance(address: `0x${string}`) {
 }
 ```
 
-> TanStack Query v5.103.1 (repo ^5.103.1, latest estable 5.103.2).
+> TanStack Query v5.103.1 (repo ^5.103.1, latest estable 5.104.0).
 
 ### 2b.5. TQ 5.103.0 — Métodos imperativos
 
@@ -190,6 +190,14 @@ Structural sharing ahora maneja correctamente plain objects con propiedad `const
 ### 2b.8. TQ 5.103.1 — Preserve `null` en streamedQuery reducers
 
 Custom `streamedQuery` reducers ahora preservan `null` en vez de reemplazarlo con `initialValue` ([#11510](https://github.com/TanStack/query/pull/11510)). Si CryptoDuels usa `streamedQuery` (actualmente no), este fix evita comportamiento incorrecto.
+
+### 2b.11. TQ 5.104.0 — Build con Vite 8
+
+Vite 8 como build toolchain en el monorepo de TanStack Query ([#11650](https://github.com/TanStack/query/pull/11650)). Cambio de infraestructura/ build, no hay cambios de API funcional. CryptoDuels usa Next.js 16.3.x (no Vite) — no requiere acción. Solo se menciona por completitud de versión.
+
+### 2b.12. TQ 5.103.2 — Patch release
+
+Releases de mantenimiento sin cambios API visibles en el changelog público. CryptoDuels ya en ^5.103.1, sin necesidad de upgrade forzado. Solo actualizar `pnpm update` cuando se haga upgrade global de dependencias.
 
 ### 2b.9. TQ 5.102.0 — Breaking changes (no aplican a CryptoDuels)
 
@@ -310,6 +318,10 @@ publicClient.watchContractEvent({
 Pattern: `on-chain event → redis.del(key)`. En el próximo read, cache-aside repopula desde chain.
 
 ### Reliability gotchas (Ronin + viem)
+
+> viem 2.57.0 fix: `waitForTransactionReceipt` ahora respeta sus propios timeout/confirmations/pollingInterval/retryCount por llamada concurrente en vez de heredar las opciones de la primera llamada ([#5142](https://github.com/wevm/viem/pull/5142)). CryptoDuels ya usa singleflight para evitar concurrent calls al mismo balance, pero si se usa `waitForTransactionReceipt` concurrente (ej: esperar confirmación de tx del operator wallet en paralelo), este fix evita que un timeout corto en una llamada afecte a todas las demás.
+
+> viem 2.57.0 `createClientResolver`: resuelve lazy y cachea typed clients entre chains configuradas via transport map o callback ([#5138](https://github.com/wevm/viem/pull/5138)). CryptoDuels opera solo en Ronin (una chain), asi que esta feature no es relevante directamente. Útil si se agrega multi-chain en el futuro (ej: cross-chain duels, bridges). Permite crear un solo resolver que gestiona la lifecycle de clients viem sin crear instancias duplicadas.
 
 1. **Filter regeneration loop** — `watchContractEvent` puede fallar silenciosamente con `InvalidInputRpcError`, dropping events.
 2. **WebSocket silent death** — Ronin WS puede morir sin `error`. Usar HTTP `getLogs` polling como fallback (ver `on-chain-event-listener`).

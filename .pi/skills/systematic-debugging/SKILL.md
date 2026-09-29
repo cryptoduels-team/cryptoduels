@@ -289,7 +289,7 @@ If systematic investigation reveals issue is truly environmental, timing-depende
 
 ## Tooling: Node Inspector for CryptoDuels
 
-For Vitest 5.0.1 (worker tests, contracts, frontend) when prints/log don't isolate the bug:
+For Vitest 5.0.2 (worker tests, contracts, frontend) when prints/log don't isolate the bug:
 
 ```bash
 # Single test file, single worker, breakpoint on first line
@@ -310,6 +310,8 @@ Then open `chrome://inspect` in Chrome (auto-discovers port 9229) or attach VSCo
 **Turborepo monorepo gotcha:** if you run `turbo run test` the debugger flag is swallowed by Turbo's wrapper. Run Vitest directly inside the workspace: `cd apps/worker && pnpm vitest --inspect-brk ...`.
 
 **Vitest 5 → 4 migration note:** Vitest 5 changed the default for `clearMocks` from `false` to `true` ([changelog](https://github.com/vitest-dev/vitest/releases)). In CryptoDuels, `apps/worker/vitest.config.ts` explicitly sets `clearMocks: false` because production-leak guard tests assert calls made at import time. If debugging tests that break after an upgrade, verify this flag is present.
+
+**Vitest 5.0.2 (2026-09-25):** patch release over 5.0.1. No breaking changes, no new public API. Only internal fixes and dependency bumps.
 
 ## Tooling: Pino Structured Logs (v10)
 
@@ -342,7 +344,16 @@ pnpm biome --version
 - `useTailwindShorthandClasses` — detectar clases Tailwind no abreviadas
 - `noUnsafeTypeAssertion` — flag de type assertions potencialmente inseguras
 - `noSvelteLegacyConst` — detecta `const` legacy pattern de Svelte
+- `noReturnInFinally` — prohíbe `return` dentro de `Promise.prototype.finally()` callbacks (incluyendo nested blocks/conditional branches); ignoran returns en funciones nested [Biome #9022](https://github.com/biomejs/biome/pull/9022)
+- `noSvelteAtDebugTags` — prohíbe el tag Svelte `{@debug}` [Biome #11754](https://github.com/biomejs/biome/pull/11754)
+- `useValidTestTitle` — exige títulos válidos para test cases y suites [Biome #11725](https://github.com/biomejs/biome/pull/11725)
 - `--no-exit-on-watch`: en `--watch` mode, si hay errores Biome no sale del proceso — útil para CI pipeline que corre en watch mode durante debug
+
+**Fixes relevantes (v2.5.14):**
+- `source.fixAll.biome` ya respeta `formatter.formatWithErrors`: no formatea archivos con parse errors cuando la opción está deshabilitada [Biome #11735](https://github.com/biomejs/biome/pull/11735)
+- `noFloatingPromises` ya no da false positive para overloaded functions cuyo overload seleccionado no retorna promise [Biome #10586](https://github.com/biomejs/biome/pull/10586)
+
+> **v2.5.14 changelog completo:** [raw.githubusercontent.com/biomejs/biome/refs/tags/@biomejs/biome@2.5.14/.../CHANGELOG.md](https://raw.githubusercontent.com/biomejs/biome/refs/tags/%40biomejs/biome%402.5.14/packages/@biomejs/biome/CHANGELOG.md)
 
 ## Tooling: Stryker Mutation Testing v10
 
