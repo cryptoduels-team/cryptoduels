@@ -15,7 +15,7 @@
  * in game-manager.test.ts and physics.property.test.ts.
  */
 
-import { FIXED_DT_NS, GRACE_PERIOD_MS } from '@cryptoduels/shared/src/games/pong/constants.js';
+import { FIXED_DT_NS, GRACE_PERIOD_MS } from '@cryptoduels/shared/games/pong/constants';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 
@@ -23,7 +23,7 @@ vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
 }));
 
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import type { DuelCreator } from '../../duels/creator.js';
 import { DuelStateManager, WorkerDuelStatus } from '../../duels/state.js';
 import { TypedEventBus } from '../../infra/event-bus.js';
@@ -53,7 +53,6 @@ function makeFakeClock(): { now: () => bigint; advanceMs: (ms: number) => void }
 function makeDuelCreatorMock(): DuelCreator {
   return {
     resolveSkillDuel: vi.fn().mockResolvedValue('0xtx' as `0x${string}`),
-    resolveSkillDuelDraw: vi.fn().mockResolvedValue('0xtx' as `0x${string}`),
   } as unknown as DuelCreator;
 }
 
@@ -64,6 +63,11 @@ interface PongHarness {
   duelCreator: DuelCreator;
   bus: TypedEventBus;
   duelState: DuelStateManager;
+  drawSeedSvc: {
+    requestDrawSeed: ReturnType<typeof vi.fn>;
+    resolveDrawSeed: ReturnType<typeof vi.fn>;
+    resumePendingDraw: ReturnType<typeof vi.fn>;
+  };
   clock: { now: () => bigint; advanceMs: (ms: number) => void };
   advance(ms: number): void;
   startGame(): void;
@@ -81,7 +85,12 @@ function bootPongHarness(): PongHarness {
   const bus = new TypedEventBus();
   const duelState = new DuelStateManager();
   const duelCreator = makeDuelCreatorMock();
-  const resolver = new PongResolver(duelCreator, duelState);
+  const drawSeedSvc = {
+    requestDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resolveDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resumePendingDraw: vi.fn().mockResolvedValue(undefined),
+  };
+  const resolver = new PongResolver(duelCreator, duelState, drawSeedSvc);
 
   manager.setGameEndHandler((ctx) => {
     bus.emit('PongGameEnded', {
@@ -110,6 +119,7 @@ function bootPongHarness(): PongHarness {
     duelCreator,
     bus,
     duelState,
+    drawSeedSvc,
     clock,
     advance(ms: number): void {
       clock.advanceMs(ms);
@@ -240,16 +250,7 @@ describe('Pong integration — manager → loop → resolver → DuelCreator', (
     expect(driftMs).toBeLessThanOrEqual(100);
   });
 
-  it('IT.5 — sudden_death tiebreak: resolver uses crypto.getRandomValues (not seed)', async () => {
-    // Inject a controlled byte so the winner is deterministic for this test run.
-    const spy = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation((arr) => {
-      if (arr instanceof Uint8Array || arr instanceof Uint32Array) {
-        (arr as Uint8Array | Uint32Array).fill(0);
-        (arr as Uint8Array)[0] = 0x00; // even byte → winnerIndex 1
-      }
-      return arr;
-    });
-
+  it('IT.5 — sudden_death tiebreak: resolver delegates to drawSeedService (no crypto.getRandomValues)', async () => {
     h.startGame();
     const game = h.manager.getGameByPlayer(PLAYER_A);
     if (!game) throw new Error('test setup: game not created');
@@ -257,15 +258,16 @@ describe('Pong integration — manager → loop → resolver → DuelCreator', (
     h.manager.endGame(game, null, 'sudden_death');
     await flushResolver();
 
-    spy.mockRestore();
-
-    const resolveFn = vi.mocked(h.duelCreator.resolveSkillDuel);
-    expect(resolveFn).toHaveBeenCalledTimes(1);
-    // 0x00 % 2 === 0 → winnerIndex 1
-    expect(resolveFn.mock.calls[0]?.[1]).toBe(1);
+    // The resolver delegates to drawSeedService.requestDrawSeed, NOT a local RNG.
+    expect(h.drawSeedSvc.requestDrawSeed).toHaveBeenCalledTimes(1);
+    expect(h.drawSeedSvc.requestDrawSeed).toHaveBeenCalledWith(
+      DUEL_ID,
+      expect.stringMatching(/^0x[0-9a-f]{64}$/),
+    );
+    expect(h.duelCreator.resolveSkillDuel).not.toHaveBeenCalled();
   });
 
-  it('IT.6 — winner=null + reason=draw routes to resolveSkillDuelDraw', async () => {
+  it('IT.6 — reason=draw with winner=null routes to drawSeedService.requestDrawSeed', async () => {
     h.startGame();
     const game = h.manager.getGameByPlayer(PLAYER_A);
     if (!game) throw new Error('test setup: game not created');
@@ -273,7 +275,8 @@ describe('Pong integration — manager → loop → resolver → DuelCreator', (
     h.manager.endGame(game, null, 'draw');
     await flushResolver();
 
-    expect(h.duelCreator.resolveSkillDuelDraw).toHaveBeenCalledTimes(1);
+    // A plain 'draw' without winner also uses the draw-seed service (same path as sudden_death).
+    expect(h.drawSeedSvc.requestDrawSeed).toHaveBeenCalledTimes(1);
     expect(h.duelCreator.resolveSkillDuel).not.toHaveBeenCalled();
   });
 });

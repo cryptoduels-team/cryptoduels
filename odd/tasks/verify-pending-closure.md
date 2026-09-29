@@ -38,6 +38,7 @@ Sentry remain out of scope by director decision (not documented, not touched).
       property test contract with echidna_* functions reusing existing
       invariant logic, CI job downloading echidna 2.3.3 Linux binary (rule
       expects that exact version string).
+  (El gate de Echidna fue retirado posteriormente; ver `odd/tasks/echidna-gate-never-ran.md`.)
 - [x] WP-4: Matchstick: 2-3 mapping tests (matchstick-as) + subgraph CI job
       (graph codegen, graph build, graph test).
 - [x] WP-5: sload-hook attempt on stable (compile check); expectEmit
@@ -58,6 +59,7 @@ Sentry remain out of scope by director decision (not documented, not touched).
 - **WP-1** (magic index): `no-magic-indices` fix → commit 8dbe7fed
 - **WP-2** (security CI): slither.yml (SARIF export), aderyn.yml (compile+SARIF), .gitignore sarif → commit 8dbe7fed
 - **WP-3** (echidna): echidna.yaml, VaultEchidnaProperties.t.sol (4 properties), echidna.yml CI job v2.3.3 → commit 8dbe7fed
+  (El gate de Echidna fue retirado posteriormente; ver `odd/tasks/echidna-gate-never-ran.md`.)
 - **WP-4** (matchstick + subgraph): matchstick tests (duel-lifecycle + deposit-withdraw), subgraph.yml CI (codegen/build/test), graph-cli 1.31 compat fix → commit e602d65e
 - **WP-5** (sload-hook attempt FAILED + expectEmit): compiler error on stable Foundry v1.8.3 (sintaxis de callback inline rechazada) → info-deferred; expectEmit preserve-reverts mock FIXED → commit af993191
 - **WP-6** (dispositions): verify-backend.md 5x FIXED + 1x N/A + 1x info-deferred; verify-blockchain.md 5x FIXED + 1x N/A + 1x info-deferred + 1x ALREADY_RESOLVED violation fixed + NOT_IMPL headers updated → verified

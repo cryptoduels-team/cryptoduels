@@ -1,4 +1,4 @@
-import type { MoveLogEntry } from '@cryptoduels/shared/src/types/anticheat';
+import type { MoveLogEntry } from '@cryptoduels/shared/types/anticheat';
 import type { Chess } from 'chess.js';
 import { useEffect, useRef } from 'react';
 import { IS_MOCK_MODE } from '@/shared/lib/env';

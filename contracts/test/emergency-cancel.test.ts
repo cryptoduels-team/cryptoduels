@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { GetContractReturnType } from 'viem';
 import { decodeEventLog, parseUnits } from 'viem';
-import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
-import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { DUEL_FIELD, DuelStatus } from './helpers/constants.js';
 import { withActiveDuelFixture } from './helpers/fixtures.js';
 
@@ -18,14 +15,7 @@ async function withDuelForEmergencyCancel() {
 }
 
 /** Accounting invariant checker. */
-async function checkInvariant(
-  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 141+ entries
-  vault: any,
-  // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 18 entries
-  usdc: any,
-  players: string[],
-  feeReceivers: string[],
-) {
+async function checkInvariant(vault: any, usdc: any, players: string[], feeReceivers: string[]) {
   let sumBalances = 0n;
   for (const player of players) {
     sumBalances += await vault.read.balances([player]);
@@ -295,7 +285,10 @@ describe('emergencyCancel', () => {
       }
     });
 
-    assert.ok(lateEvent, 'LateVrfCallback event must be emitted for late callback after emergencyCancel');
+    assert.ok(
+      lateEvent,
+      'LateVrfCallback event must be emitted for late callback after emergencyCancel',
+    );
 
     const decoded = decodeEventLog({
       abi: vault.abi,

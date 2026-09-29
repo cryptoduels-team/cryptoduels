@@ -1,11 +1,7 @@
 'use client';
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel';
-import type {
-  ClientMessage,
-  ErrorCode,
-  ServerMessage,
-} from '@cryptoduels/shared/src/types/message';
+import type { GameType } from '@cryptoduels/shared/types/duel';
+import type { ClientMessage, ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, use, useEffect, useReducer, useRef } from 'react';
 import { VAULT_ADDRESS } from '@/contracts/addresses';

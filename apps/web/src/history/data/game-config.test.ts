@@ -3,7 +3,7 @@ import { GAME_CONFIG } from './game-config';
 import type { GameId } from './types';
 
 /** All GameId values used in the history domain */
-const ALL_GAME_IDS: GameId[] = ['coin-flip', 'dice-roll', 'higher-lower'];
+const ALL_GAME_IDS: GameId[] = ['coin-flip', 'dice-roll', 'higher-lower', 'rock-paper-scissors'];
 
 describe('GAME_CONFIG', () => {
   it('has an entry for every GameId', () => {

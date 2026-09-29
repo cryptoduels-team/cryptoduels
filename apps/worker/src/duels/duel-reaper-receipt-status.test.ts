@@ -13,7 +13,7 @@
  *   else { log error, return false (keep duel in active set) }
  */
 
-import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
+import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
 import { makeOnChainTuple } from '../__tests__/factories/on-chain-tuple.js';

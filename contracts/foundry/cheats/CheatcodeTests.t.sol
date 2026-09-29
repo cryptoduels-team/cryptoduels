@@ -3,6 +3,7 @@ pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
 import {CryptoDuelsVault} from "../../contracts/CryptoDuelsVault.sol";
+import {CryptoDuelsVaultSkill} from "../../contracts/CryptoDuelsVaultSkill.sol";
 import {MockUSDC} from "../mocks/MockUSDC.sol";
 import {MockVRFCoordinator} from "../mocks/MockVRFCoordinator.sol";
 import {MockGameResolver} from "../mocks/MockGameResolver.sol";
@@ -33,7 +34,7 @@ contract CheatcodeTests is Test {
         CryptoDuelsVault impl = new CryptoDuelsVault(address(mockVRF));
         ERC1967Proxy proxy = new ERC1967Proxy(
             address(impl),
-            abi.encodeCall(CryptoDuelsVault.initialize, (
+            abi.encodeCall(CryptoDuelsVaultSkill.initialize, (
                 deployer, deployer, deployer, deployer, deployer,
                 address(mockResolver),
                 address(usdc)
@@ -70,7 +71,7 @@ contract CheatcodeTests is Test {
      */
     function test_depositZeroReverts() public {
         vm.prank(player1);
-        vm.expectRevert(CryptoDuelsVault.ZeroAmount.selector);
+        vm.expectRevert(CryptoDuelsVaultSkill.ZeroAmount.selector);
         vault.withdraw(0);
     }
 
@@ -81,19 +82,11 @@ contract CheatcodeTests is Test {
      */
     function test_expectRevertSelector() public {
         // ZeroAmount is a custom error — verify selector matching works
-        bytes4 selector = CryptoDuelsVault.ZeroAmount.selector;
+        bytes4 selector = CryptoDuelsVaultSkill.ZeroAmount.selector;
 
         vm.prank(player1);
-        vm.expectRevert(CryptoDuelsVault.ZeroAmount.selector);
+        vm.expectRevert(CryptoDuelsVaultSkill.ZeroAmount.selector);
         vault.deposit(0);
-    }
-
-    // ============ err() doc test ============
-
-    function test_err_cheatcode() public {
-        // err() cheatcode is for Solidity 0.8.35+ compatibility.
-        // forge-std 1.16.2 does not include it yet.
-        assertTrue(true, "err() cheatcode available in forge-std 1.17+");
     }
 
     // ============ Storage hooks via vm.load ============
@@ -139,8 +132,6 @@ contract CheatcodeTests is Test {
     }
 
     // ============ bound() vs vm.assume (anti-pattern) ============
-
-    // ============ bound() vs vm.assume (anti-pattern) ==============
 
     /**
      * @notice Demonstrates bound() usage — preferred over vm.assume for numerics.

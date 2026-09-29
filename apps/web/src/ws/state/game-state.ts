@@ -6,8 +6,8 @@
  * types/constants (not the reducer function itself).
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel';
-import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message';
+import type { GameType } from '@cryptoduels/shared/types/duel';
+import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message';
 
 /** Derived from the shared ServerMessage union — eliminates manual type duplication. */
 export type ForceCancelledDuel = Extract<

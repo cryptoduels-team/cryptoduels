@@ -12,16 +12,16 @@
  *   PH.3 — emitPongResolved with cached reason='time' → wire reason + finalReason
  *   PH.4 — emitPongResolved with cached reason='forfeit' → correct finalReason
  *   PH.5 — emitPongResolved cache miss → legacy fallback reason='points', no crash
- *   PH.7 — emitPongDraw with cached reason='draw' → wire reason + finalReason
- *   PH.8 — emitPongDraw cache miss → default fallback reason='draw'
+ *   PH.7 — emitPongDrawDecided with cached reason='draw' → wire reason + finalReason
+ *   PH.8 — emitPongDrawDecided cache miss → default fallback reason='draw'
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameEndContext } from '../games/pong/game-manager.js';
 import { PongGameManager } from '../games/pong/game-manager.js';
 import { logger } from '../logger.js';
-import { emitPongDraw, emitPongResolved } from './pong-handlers.js';
-import type { SkillDuelDrawArgs, SkillDuelResolvedArgs } from './types.js';
+import { emitPongDrawDecided, emitPongResolved } from './pong-handlers.js';
+import type { SkillDuelDrawDecidedArgs, SkillDuelResolvedArgs } from './types.js';
 
 vi.mock('../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
@@ -67,11 +67,15 @@ function makeResolvedArgs(): SkillDuelResolvedArgs {
   };
 }
 
-function makeDrawArgs(): SkillDuelDrawArgs {
+function makeDrawArgs(): SkillDuelDrawDecidedArgs {
   return {
     duelId: DUEL_ID,
+    winner: 1,
     replayHash: REPLAY_HASH,
     gameType: 2,
+    seed: 42n,
+    prize: 1000n,
+    fee: 50n,
   };
 }
 
@@ -211,16 +215,16 @@ describe('PH.5 — emitPongResolved cache miss', () => {
   });
 });
 
-// ── PH.7: emitPongDraw with cached reason='draw' ─────────────────────────────
+// ── PH.7: emitPongDrawDecided with cached reason='draw' ─────────────────────────────
 
-describe("PH.7 — emitPongDraw with cached reason='draw'", () => {
+describe("PH.7 — emitPongDrawDecided with cached reason='draw'", () => {
   it('delivers pong:game_over with reason=draw and finalReason=Empate', () => {
     const sessions = makeSessions();
     const deliveryManager = makeDeliveryManager();
     const endedGames = new Map<bigint, { reason: GameEndContext['reason'] }>();
     endedGames.set(DUEL_ID, { reason: 'draw' });
 
-    emitPongDraw(makeDrawArgs(), P1, P2, {
+    emitPongDrawDecided(makeDrawArgs(), P1, P2, P1, {
       sessions: sessions as never,
       deliveryManager: deliveryManager as never,
       endedGames,
@@ -229,23 +233,24 @@ describe("PH.7 — emitPongDraw with cached reason='draw'", () => {
     expect(deliveryManager.trackCritical).toHaveBeenCalledTimes(2);
     const [, msg] = deliveryManager.trackCritical.mock.calls[0] as [
       unknown,
-      { payload: { reason: string; finalReason: string } },
+      { payload: { reason: string; finalReason: string; winner: 'p1' | 'p2' } },
     ];
+    expect(msg.payload.winner).toBe('p1');
     expect(msg.payload.reason).toBe('draw');
     expect(msg.payload.finalReason).toBe('Empate');
   });
 });
 
-// ── PH.8: emitPongDraw cache miss → default fallback ─────────────────────────
+// ── PH.8: emitPongDrawDecided cache miss → default fallback ─────────────────────────
 
-describe('PH.8 — emitPongDraw cache miss', () => {
+describe('PH.8 — emitPongDrawDecided cache miss', () => {
   it("falls back to reason='draw' when no cache entry, no crash", () => {
     const sessions = makeSessions();
     const deliveryManager = makeDeliveryManager();
     const endedGames = new Map<bigint, { reason: GameEndContext['reason'] }>();
 
     expect(() => {
-      emitPongDraw(makeDrawArgs(), P1, P2, {
+      emitPongDrawDecided(makeDrawArgs(), P1, P2, P1, {
         sessions: sessions as never,
         deliveryManager: deliveryManager as never,
         endedGames,
@@ -331,24 +336,26 @@ describe('PH.9 — emitPongResolved audit log', () => {
 
 // ── PH.10: Audit log emitted on draw path ────────────────────────────────────
 
-describe('PH.10 — emitPongDraw audit log', () => {
-  it('logs pong_draw_emit with reasonSource=cache_hit when cache has draw', () => {
+describe('PH.10 — emitPongDrawDecided audit log', () => {
+  it('logs pong_draw_decided_emit with reasonSource=cache_hit when cache has draw', () => {
     const sessions = makeSessions();
     const deliveryManager = makeDeliveryManager();
     const endedGames = new Map<bigint, { reason: GameEndContext['reason'] }>();
     endedGames.set(DUEL_ID, { reason: 'draw' });
 
-    emitPongDraw(makeDrawArgs(), P1, P2, {
+    emitPongDrawDecided(makeDrawArgs(), P1, P2, P1, {
       sessions: sessions as never,
       deliveryManager: deliveryManager as never,
       endedGames,
     });
 
-    const entry = vi.mocked(logger.info).mock.calls.find((c) => c[0] === 'event:pong_draw_emit') as
+    const entry = vi
+      .mocked(logger.info)
+      .mock.calls.find((c) => c[0] === 'event:pong_draw_decided_emit') as
       | [string, Record<string, unknown>]
       | undefined;
     expect(entry?.[1]).toMatchObject({
-      action: 'pong_draw_emit',
+      action: 'pong_draw_decided_emit',
       duelId: DUEL_ID.toString(),
       reason: 'draw',
       reasonSource: 'cache_hit',

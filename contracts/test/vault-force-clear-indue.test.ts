@@ -18,18 +18,16 @@ import { network } from 'hardhat';
 import {
   encodeAbiParameters,
   encodeFunctionData,
-  getContract,
   keccak256,
   parseAbiParameters,
   parseUnits,
   toHex,
   zeroAddress,
 } from 'viem';
-import type { GetContractReturnType } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../generated/artifacts/MockVRFCoordinator.js';
-import { INITIALIZE_ABI, bindContract } from './helpers/fixtures.js';
+import { bindContract, INITIALIZE_ABI } from './helpers/fixtures.js';
 
 const EMERGENCY_TIMEOUT = 300;
 const IN_DUEL_SLOT = 10n; // confirmed from storage-layouts/CryptoDuelsVault.baseline.json

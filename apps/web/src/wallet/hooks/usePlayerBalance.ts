@@ -51,7 +51,8 @@ export function isPlayerBalanceQuery(
     params.functionName === 'balances' &&
     params.address === VAULT_ADDRESS &&
     Array.isArray(params.args) &&
-    (params.args as unknown[])[0] === playerAddress
+    typeof (params.args as unknown[])[0] === 'string' &&
+    ((params.args as unknown[])[0] as string).toLowerCase() === playerAddress.toLowerCase()
   );
 }
 
@@ -74,7 +75,8 @@ export function isUsdcBalanceQuery(
     params.functionName === 'balanceOf' &&
     params.address === USDC_ADDRESS &&
     Array.isArray(params.args) &&
-    (params.args as unknown[])[0] === walletAddress
+    typeof (params.args as unknown[])[0] === 'string' &&
+    ((params.args as unknown[])[0] as string).toLowerCase() === walletAddress.toLowerCase()
   );
 }
 
@@ -98,7 +100,8 @@ export function isAllowanceQuery(
   if (params.address !== USDC_ADDRESS) return false;
   if (!Array.isArray(params.args)) return false;
   const args = params.args as unknown[];
-  return args[0] === ownerAddress && args[1] === VAULT_ADDRESS;
+  if (typeof args[0] !== 'string') return false;
+  return args[0].toLowerCase() === ownerAddress.toLowerCase() && args[1] === VAULT_ADDRESS;
 }
 
 /**

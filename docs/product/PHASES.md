@@ -89,7 +89,7 @@
 ## Post-MVP (Roadmap)
 
 ### Corto plazo
-- Más juegos instantáneos (Piedra/Papel/Tijera con commit-reveal)
+- Más juegos instantáneos (Piedra/Papel/Tijera con resolución VRF)
 - Trivia/Quiz (multi-turno rápido con timer)
 - Leaderboard básico (desde eventos on-chain)
 - PWA para mobile — en curso: service worker Serwist existe (`apps/web/src/sw.ts`), manifest/installabilidad pendientes

@@ -7,6 +7,7 @@
  * step 6a') — start it AFTER the event listener completes its initial replay.
  */
 
+import type { DrawSeedService } from '../../chess/resolver.js';
 import type { DuelCreator } from '../../duels/creator.js';
 import type { DuelStateManager } from '../../duels/state.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
@@ -29,6 +30,7 @@ export interface PongBootstrapDeps {
   readonly bus: TypedEventBus;
   readonly duelCreator: DuelCreator;
   readonly duelState: DuelStateManager;
+  readonly drawSeedService: DrawSeedService;
 }
 
 export function createPongBootstrap(deps: PongBootstrapDeps): PongBootstrap {
@@ -69,7 +71,7 @@ export function createPongBootstrap(deps: PongBootstrapDeps): PongBootstrap {
   });
 
   const loop = new PongLoop(manager);
-  const resolver = new PongResolver(deps.duelCreator, deps.duelState);
+  const resolver = new PongResolver(deps.duelCreator, deps.duelState, deps.drawSeedService);
 
   return { manager, loop, resolver, endedGames };
 }

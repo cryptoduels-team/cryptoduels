@@ -34,7 +34,7 @@ vi.mock('../infra/wide-logger.js', () => ({
   },
 }));
 
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import {
   CHESS,
   COIN_FLIP,
@@ -68,7 +68,7 @@ function makeLog(eventName: string, args: Record<string, unknown>, overrides?: P
       | 'Deposited'
       | 'Withdrawn'
       | 'SkillDuelResolved'
-      | 'SkillDuelDraw',
+      | 'SkillDuelDrawDecided',
     args: args as Record<string, unknown>,
   }) as [`0x${string}`, ...`0x${string}`[]];
 

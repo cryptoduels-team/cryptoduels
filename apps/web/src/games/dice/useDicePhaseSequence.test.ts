@@ -1,11 +1,8 @@
 /**
- * PR-9: Tests for useDicePhaseSequence — pure timing machine extracted
+ * Tests for useDicePhaseSequence — pure timing machine extracted
  * from DiceAnimation. Drives the visual choreography of a dice duel.
  *
- * Two timelines are validated:
- *   - tie=false: suspense → rolling → reveal → feedback → onComplete
- *   - tie=true:  suspense → rolling → tied-reveal → tie-text → reroll-tumble
- *                → reroll-reveal → feedback → onComplete
+ * Timeline: suspense → rolling → reveal → feedback → onComplete
  *
  * Plus the reduced-motion escape (forceSkip): jump straight to 'feedback' and
  * fire onComplete after 500ms.
@@ -28,12 +25,10 @@ describe('useDicePhaseSequence', () => {
     vi.useRealTimers();
   });
 
-  describe('non-tie timeline', () => {
+  describe('timeline', () => {
     it('starts in "suspense" phase', () => {
       const onComplete = vi.fn();
-      const { result } = renderHook(() =>
-        useDicePhaseSequence({ isTie: false, forceSkip: false, onComplete }),
-      );
+      const { result } = renderHook(() => useDicePhaseSequence({ forceSkip: false, onComplete }));
 
       expect(result.current).toBe('suspense');
       expect(onComplete).not.toHaveBeenCalled();
@@ -41,9 +36,7 @@ describe('useDicePhaseSequence', () => {
 
     it('transitions through rolling → reveal → feedback at the documented timings', () => {
       const onComplete = vi.fn();
-      const { result } = renderHook(() =>
-        useDicePhaseSequence({ isTie: false, forceSkip: false, onComplete }),
-      );
+      const { result } = renderHook(() => useDicePhaseSequence({ forceSkip: false, onComplete }));
 
       act(() => {
         vi.advanceTimersByTime(2000);
@@ -69,77 +62,13 @@ describe('useDicePhaseSequence', () => {
     });
   });
 
-  describe('tie timeline', () => {
-    it('runs the full re-roll choreography ending in onComplete', () => {
-      const onComplete = vi.fn();
-      const { result } = renderHook(() =>
-        useDicePhaseSequence({ isTie: true, forceSkip: false, onComplete }),
-      );
-
-      expect(result.current).toBe('suspense');
-
-      act(() => {
-        vi.advanceTimersByTime(2000);
-      });
-      expect(result.current).toBe('rolling');
-
-      act(() => {
-        vi.advanceTimersByTime(1500);
-      });
-      expect(result.current).toBe('tied-reveal');
-
-      act(() => {
-        vi.advanceTimersByTime(1000);
-      });
-      expect(result.current).toBe('tie-text');
-
-      act(() => {
-        vi.advanceTimersByTime(500);
-      });
-      expect(result.current).toBe('reroll-tumble');
-
-      act(() => {
-        vi.advanceTimersByTime(1500);
-      });
-      expect(result.current).toBe('reroll-reveal');
-
-      act(() => {
-        vi.advanceTimersByTime(1000);
-      });
-      expect(result.current).toBe('feedback');
-
-      expect(onComplete).not.toHaveBeenCalled();
-
-      act(() => {
-        vi.advanceTimersByTime(800);
-      });
-      expect(onComplete).toHaveBeenCalledTimes(1);
-    });
-  });
-
   describe('reduced motion (forceSkip)', () => {
     it('jumps to "feedback" immediately and fires onComplete after 500ms', () => {
       const onComplete = vi.fn();
-      const { result } = renderHook(() =>
-        useDicePhaseSequence({ isTie: false, forceSkip: true, onComplete }),
-      );
+      const { result } = renderHook(() => useDicePhaseSequence({ forceSkip: true, onComplete }));
 
       expect(result.current).toBe('feedback');
       expect(onComplete).not.toHaveBeenCalled();
-
-      act(() => {
-        vi.advanceTimersByTime(500);
-      });
-      expect(onComplete).toHaveBeenCalledTimes(1);
-    });
-
-    it('respects forceSkip regardless of tie value', () => {
-      const onComplete = vi.fn();
-      const { result } = renderHook(() =>
-        useDicePhaseSequence({ isTie: true, forceSkip: true, onComplete }),
-      );
-
-      expect(result.current).toBe('feedback');
 
       act(() => {
         vi.advanceTimersByTime(500);
@@ -154,7 +83,7 @@ describe('useDicePhaseSequence', () => {
       const secondCb = vi.fn();
 
       const { rerender } = renderHook(
-        ({ onComplete }) => useDicePhaseSequence({ isTie: false, forceSkip: false, onComplete }),
+        ({ onComplete }) => useDicePhaseSequence({ forceSkip: false, onComplete }),
         { initialProps: { onComplete: firstCb } },
       );
 
@@ -180,9 +109,7 @@ describe('useDicePhaseSequence', () => {
   describe('lifetime safety', () => {
     it('unmount cancels every pending timer (no onComplete after unmount)', () => {
       const onComplete = vi.fn();
-      const { unmount } = renderHook(() =>
-        useDicePhaseSequence({ isTie: false, forceSkip: false, onComplete }),
-      );
+      const { unmount } = renderHook(() => useDicePhaseSequence({ forceSkip: false, onComplete }));
 
       act(() => {
         vi.advanceTimersByTime(1000);
@@ -202,7 +129,7 @@ describe('useDicePhaseSequence', () => {
 
       for (let i = 0; i < 10; i++) {
         const { unmount } = renderHook(() =>
-          useDicePhaseSequence({ isTie: false, forceSkip: false, onComplete }),
+          useDicePhaseSequence({ forceSkip: false, onComplete }),
         );
         unmount();
       }

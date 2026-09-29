@@ -140,7 +140,7 @@ async function main() {
     })) as Address;
     results.push({
       field: 'gameResolver',
-      pass: resolver !== ('0x' + '0'.repeat(40) as Address),
+      pass: resolver !== (`0x${'0'.repeat(40)}` as Address),
       detail: resolver,
     });
   } catch (err) {
@@ -161,7 +161,7 @@ async function main() {
       })) as Address;
       results.push({
         field: fn,
-        pass: addr !== ('0x' + '0'.repeat(40) as Address),
+        pass: addr !== (`0x${'0'.repeat(40)}` as Address),
         detail: addr,
       });
     } catch (err) {

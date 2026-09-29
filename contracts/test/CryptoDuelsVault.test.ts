@@ -1,9 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import type { GetContractReturnType } from 'viem';
 import { decodeEventLog, parseUnits, zeroAddress } from 'viem';
-import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
-import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import {
   DEFAULT_ADMIN_ROLE,
   DUEL_FIELD,
@@ -14,7 +11,7 @@ import {
 import { deployFixture, withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
 
 describe('CryptoDuelsVault', () => {
-  // ─── Initialization ─────────────────────────────────────────────────
+  // --------- Initialization ---------------------------------------------------------------------------------------------------------------------------------------------------
 
   describe('initialize', () => {
     it('sets roles correctly', async () => {
@@ -68,7 +65,7 @@ describe('CryptoDuelsVault', () => {
     });
   });
 
-  // ─── Deposit ────────────────────────────────────────────────────────
+  // --------- Deposit ------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
   describe('deposit', () => {
     it('credits player balance', async () => {
@@ -136,7 +133,7 @@ describe('CryptoDuelsVault', () => {
     });
   });
 
-  // ─── Withdraw ───────────────────────────────────────────────────────
+  // --------- Withdraw ---------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
   describe('withdraw', () => {
     it('transfers USDC to player', async () => {
@@ -204,7 +201,7 @@ describe('CryptoDuelsVault', () => {
     });
   });
 
-  // ─── createDuel ─────────────────────────────────────────────────────
+  // --------- createDuel ---------------------------------------------------------------------------------------------------------------------------------------------------------------
 
   describe('createDuel', () => {
     it('creates duel and moves funds to escrow', async () => {
@@ -306,7 +303,7 @@ describe('CryptoDuelsVault', () => {
 
     it('reverts for insufficient balance', async () => {
       const { vault, player1, player2, operator } = await deployFixture();
-      // No deposits — balances are 0
+      // No deposits -- balances are 0
       await assert.rejects(
         vault.write.createDuel([player1.account.address, player2.account.address, 0, 1], {
           account: operator.account,
@@ -319,8 +316,8 @@ describe('CryptoDuelsVault', () => {
       );
     });
 
-    // VM-1 / VM-2: discrimina QUÉ player falla. El test general (arriba) usa
-    // ambos players con balance 0 — la mutación que elimina sólo el check
+    // VM-1 / VM-2: discrimina QUE player falla. El test general (arriba) usa
+    // ambos players con balance 0 -- la mutacion que elimina solo el check
     // de p1 sobrevive porque el check de p2 sigue capturando. Estos dos
     // tests verifican que CADA check (p1 y p2) bloquea individualmente.
     // Mata mutant survivor #34 (PR pre-mainnet campaign 2026-05-12).
@@ -344,7 +341,7 @@ describe('CryptoDuelsVault', () => {
             `Expected InsufficientBalance, got: ${msg}`,
           );
           // The revert encoding includes the player address as the first arg.
-          // Verify it is p1, not p2 — confirms the p1 check is intact.
+          // Verify it is p1, not p2 -- confirms the p1 check is intact.
           assert.ok(
             msg.toLowerCase().includes(player1.account.address.toLowerCase()),
             `Expected revert to mention p1=${player1.account.address}, got: ${msg}`,
@@ -430,7 +427,7 @@ describe('CryptoDuelsVault', () => {
     });
   });
 
-  // ─── VRF Resolution ─────────────────────────────────────────────────
+  // --------- VRF Resolution ---------------------------------------------------------------------------------------------------------------------------------------------------
 
   describe('VRF resolution', () => {
     it('resolves CoinFlip: seed=0 -> player1 wins', async () => {
@@ -454,13 +451,14 @@ describe('CryptoDuelsVault', () => {
       assert.equal(p1Balance, parseUnits('95', 6) + parseUnits('9.6', 6));
     });
 
-    it('resolves CoinFlip: seed=1 -> player2 wins', async () => {
+    it('resolves CoinFlip: seed=256 -> player2 wins', async () => {
       const { vault, vrfCoordinator, player2 } = await withActiveDuelFixture();
 
       const duel = await vault.read.duels([1n]);
       const reqHash = duel[DUEL_FIELD.vrfRequestHash];
 
-      await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 1n]);
+      // seed=256: holder = (256 >> 8) % 2 = 1 -> P2 holds the face -> P2 wins
+      await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 256n]);
 
       const p2Balance = await vault.read.balances([player2.account.address]);
       assert.equal(p2Balance, parseUnits('95', 6) + parseUnits('9.6', 6));
@@ -532,7 +530,7 @@ describe('CryptoDuelsVault', () => {
     });
   });
 
-  // ─── Cancel Duel ────────────────────────────────────────────────────
+  // --------- Cancel Duel ------------------------------------------------------------------------------------------------------------------------------------------------------------
 
   describe('cancelDuel', () => {
     it('returns funds to both players after delay', async () => {
@@ -628,7 +626,7 @@ describe('CryptoDuelsVault', () => {
     });
   });
 
-  // ─── Late VRF Callback ─────────────────────────────────────────────
+  // --------- Late VRF Callback ---------------------------------------------------------------------------------------------------------------------------------------
 
   describe('late VRF callback', () => {
     it('ignores callback after cancellation (no state change)', async () => {
@@ -641,7 +639,7 @@ describe('CryptoDuelsVault', () => {
       await testClient.mine({ blocks: 301 });
       await vault.write.cancelDuel([1n], { account: player1.account });
 
-      // Late VRF callback — should be silent
+      // Late VRF callback -- should be silent
       await vrfCoordinator.write.fulfillRandomSeed([vault.address, reqHash, 42n]);
 
       // Funds should still be returned from cancellation
@@ -656,7 +654,7 @@ describe('CryptoDuelsVault', () => {
     });
   });
 
-  // ─── Fee Distribution ───────────────────────────────────────────────
+  // --------- Fee Distribution ---------------------------------------------------------------------------------------------------------------------------------------------
 
   describe('fee distribution', () => {
     it('accumulates fee 20/20/60 to three wallets', async () => {
@@ -769,14 +767,14 @@ describe('CryptoDuelsVault', () => {
       ]);
 
       // pot = 10 USDC, fee = 0.40, prize = 9.60
-      // 0.40 + 9.60 = 10.00 ✓
+      // 0.40 + 9.60 = 10.00 OK
       const p1Balance = await vault.read.balances([player1.account.address]);
       const prize = p1Balance - parseUnits('95', 6); // 95 was balance before resolution
       assert.equal(prize, parseUnits('9.6', 6));
     });
   });
 
-  // ─── Admin Functions ────────────────────────────────────────────────
+  // --------- Admin Functions ------------------------------------------------------------------------------------------------------------------------------------------------
 
   describe('admin functions', () => {
     it('setTier: configures a new tier', async () => {
@@ -889,14 +887,12 @@ describe('CryptoDuelsVault', () => {
     });
   });
 
-  // ─── Accounting Invariant ───────────────────────────────────────────
+  // --------- Accounting Invariant ---------------------------------------------------------------------------------------------------------------------------------
 
   describe('accounting invariant', () => {
     /** Helper: sum(balances) + totalEscrow + sum(accumulatedFees) == USDC.balanceOf(vault) */
     async function checkInvariant(
-      // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 141+ entries
       vault: any,
-      // biome-ignore lint/suspicious/noExplicitAny: GetContractReturnType too large for ABI with 18 entries
       usdc: any,
       players: string[],
       feeReceivers: string[],

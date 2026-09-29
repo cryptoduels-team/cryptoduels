@@ -1,4 +1,4 @@
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { queueGameSuffix } from './instant-game-picker.js';
 
 /**

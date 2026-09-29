@@ -7,7 +7,7 @@
  * and clears any that have already been resolved or cancelled.
  */
 
-import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/src/types/duel.js';
+import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/types/duel';
 import type { PublicClient } from 'viem';
 import { zeroAddress } from 'viem';
 import type { Config } from '../config.js';

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { parseUnits } from 'viem';
 import { withDepositsFixture } from '../helpers/fixtures.js';
 
@@ -51,8 +52,8 @@ describe('Security: Self-Match Prevention', () => {
       );
     }
 
-    // Try different game types
-    for (const gameType of [0, 1, 2]) {
+    // Try all instant game types
+    for (const gameType of [...INSTANT_GAME_TYPES]) {
       await assert.rejects(
         vault.write.createDuel([player1.account.address, player1.account.address, gameType, 1], {
           account: operator.account,

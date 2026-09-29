@@ -1,4 +1,4 @@
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 
 /**
  * Application-level keepalive interval. Railway's edge TCP proxy severs idle

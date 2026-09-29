@@ -6,10 +6,11 @@
  * and position-updates.ts.
  */
 
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
-import { DuelStatus, GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import { TIERS } from '@cryptoduels/shared/constants/tiers';
+import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
+import type { GameType } from '@cryptoduels/shared/types/duel';
+import { DuelStatus, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import { logger } from '../../logger.js';
 import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
@@ -22,8 +23,12 @@ import { createDuelSaga, generateMatchEventKey } from '../saga/create-duel-saga.
 import type { AuthenticatedWebSocket } from '../types.js';
 import { pushPositionToPlayer, pushPositionUpdatesToQueue } from './position-updates.js';
 
-/** Valid GameType numeric values, derived from the shared enum. */
-const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
+/**
+ * Valid skill-game values for queue:join — the only games a player may pick.
+ * Instant games are assigned by the worker at pair time; the player never
+ * chooses one, so they are excluded from this set.
+ */
+const VALID_GAME_TYPES = new Set<number>(SKILL_GAME_TYPES);
 
 /** Type guard — valid 0x-prefixed hex address string (42+ chars). */
 function isPlayerAddr(v: unknown): v is `0x${string}` {

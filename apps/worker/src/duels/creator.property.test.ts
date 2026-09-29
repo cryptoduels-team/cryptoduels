@@ -8,7 +8,7 @@
  *   INV-EmergencyCancelDiscriminated — known reverts → typed result; permanent NO retry
  */
 
-import { GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import fc from 'fast-check';
 import type { PublicClient, WalletClient } from 'viem';
 import { parseEther } from 'viem';
@@ -126,16 +126,10 @@ describe('INV-NonceQueueSerialization — every public tx method enqueues before
   // method — moves escrow). The constitution §1.1 explicitly enumerates it,
   // so the property must too. We use the success path (default mocks) so
   // emergencyCancel returns { status: 'sent' } and writeContract is called.
-  type Method =
-    | 'createDuel'
-    | 'resolveSkillDuel'
-    | 'resolveSkillDuelDraw'
-    | 'cancelDuel'
-    | 'emergencyCancel';
+  type Method = 'createDuel' | 'resolveSkillDuel' | 'cancelDuel' | 'emergencyCancel';
   const methodArb: fc.Arbitrary<Method> = fc.constantFrom(
     'createDuel',
     'resolveSkillDuel',
-    'resolveSkillDuelDraw',
     'cancelDuel',
     'emergencyCancel',
   );
@@ -153,9 +147,6 @@ describe('INV-NonceQueueSerialization — every public tx method enqueues before
             break;
           case 'resolveSkillDuel':
             await creator.resolveSkillDuel(DUEL_ID, 1, REPLAY_HASH);
-            break;
-          case 'resolveSkillDuelDraw':
-            await creator.resolveSkillDuelDraw(DUEL_ID, REPLAY_HASH);
             break;
           case 'cancelDuel':
             await creator.cancelDuel(DUEL_ID);

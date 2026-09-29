@@ -1,5 +1,4 @@
-import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
-import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
+import type { TierConfig } from '@cryptoduels/shared/constants/tiers';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { calculateDuelPrize } from '@/duels/lib/prize-calculator';
@@ -121,7 +120,6 @@ interface DefaultParamsOverrides {
   wsMatchPhase?: MatchPhase;
   wsDuelResult?: DuelResolvedPayload | null;
   publicClient?: ReturnType<typeof makeMockClient> | undefined;
-  playerChoice?: CoinSide | null;
   gamePlugin?: GamePlugin | undefined;
   tierConfig?: TierConfig | undefined;
   tierAmount?: string;
@@ -132,13 +130,12 @@ interface DefaultParamsOverrides {
 function makeDefaultParams(overrides: DefaultParamsOverrides = {}) {
   return {
     duelId: overrides.duelId ?? DUEL_ID,
-    phase: overrides.phase ?? ('choosing' as DuelPhase),
+    phase: overrides.phase ?? ('animating' as DuelPhase),
     wsMatchPhase: overrides.wsMatchPhase ?? ('idle' as MatchPhase),
     wsDuelResult: overrides.wsDuelResult ?? null,
     publicClient: overrides.publicClient ?? undefined,
     playerAddress: PLAYER,
     opponentAddress: OPPONENT,
-    playerChoice: overrides.playerChoice ?? ('CARA' as CoinSide),
     gamePlugin: overrides.gamePlugin ?? makePlugin(),
     tierConfig: overrides.tierConfig ?? TIER_CFG,
     tierAmount: overrides.tierAmount ?? '5.00',
@@ -164,10 +161,10 @@ describe('useDuelOnChainResolver', () => {
     vi.useRealTimers();
   });
 
-  // 1. No-op when phase !== resolving and no WS result
-  it('does not call onResolved when phase is choosing and no WS result', async () => {
+  // 1. No-op when phase is animating and no WS result
+  it('does not call onResolved when phase is animating and no WS result', async () => {
     const onResolved = vi.fn<OnResolvedFn>();
-    const params = makeDefaultParams({ phase: 'choosing', onResolved });
+    const params = makeDefaultParams({ phase: 'animating', onResolved });
 
     renderHook(() => useDuelOnChainResolver(params));
 
@@ -211,11 +208,7 @@ describe('useDuelOnChainResolver', () => {
       }),
     );
     expect(onResolved).toHaveBeenCalledTimes(1);
-    expect(plugin.interpretResult).toHaveBeenCalledWith(
-      SEED,
-      [PLAYER, OPPONENT],
-      expect.objectContaining({ [PLAYER]: 'CARA', [OPPONENT]: 'CRUZ' }),
-    );
+    expect(plugin.interpretResult).toHaveBeenCalledWith(SEED, [PLAYER, OPPONENT]);
 
     const payload = onResolved.mock.calls[0][0];
     expect(payload.result.outcome).toBe('win');

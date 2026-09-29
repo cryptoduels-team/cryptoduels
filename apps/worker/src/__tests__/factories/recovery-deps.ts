@@ -4,7 +4,7 @@
  * Creates mock deps for attemptBotRecovery with scenario-specific options.
  */
 
-import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
+import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import { vi } from 'vitest';
 import type { Config } from '../../config.js';
 import type { RecoveryDeps } from '../../matchmaking/bot-recovery.js';

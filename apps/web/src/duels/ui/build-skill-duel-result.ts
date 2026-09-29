@@ -12,8 +12,10 @@ import type { getTierById } from '@/matchmaking/data/matchmaking-data';
  *
  * Display mapping contract:
  *  - win:  playerResult = winnerDisplay, opponentResult = loserDisplay
- *  - draw: same as win (both sides show the same display string typically)
  *  - lose: playerResult = loserDisplay,  opponentResult = winnerDisplay
+ *
+ * Every game resolver guarantees `isTie: false` and a non-empty `winnerId`.
+ * A duel that starts always ends with a winner and a loser.
  */
 export function buildSkillDuelResult(
   result: GameResult,
@@ -23,11 +25,8 @@ export function buildSkillDuelResult(
   // Case-insensitive address compare: the worker lowercases addresses (e.g.
   // chess:game_over.winner) while playerAddress is EIP-55 checksummed. A strict
   // === inverted the result — the on-chain winner rendered "Perdiste".
-  const outcome: DuelOutcome = result.isTie
-    ? 'draw'
-    : result.winnerId.toLowerCase() === playerAddress.toLowerCase()
-      ? 'win'
-      : 'lose';
+  const outcome: DuelOutcome =
+    result.winnerId.toLowerCase() === playerAddress.toLowerCase() ? 'win' : 'lose';
 
   const playerDisplay = outcome === 'lose' ? result.loserDisplay : result.winnerDisplay;
   const opponentDisplay = outcome === 'lose' ? result.winnerDisplay : result.loserDisplay;

@@ -70,7 +70,7 @@
 param(
     [string]$SubCommand,
     [string[]]$ExtraArgs,
-    [string[]]$RunnerDirs = @('C:\actions-runner', 'Y:\actions-runner-2'),
+    [string[]]$RunnerDirs = @('C:\actions-runner'),
     [string]$Repo = 'cryptoduels-team/cryptoduels',
     [string]$LogPath = '',
     [int]$FreshnessHours = 24,
@@ -314,6 +314,41 @@ function Stop-RunnerForDir {
     }
 }
 
+function Get-RunnerDirsToStop {
+    # Stop has to reach every runner on this machine, not only the ones Start
+    # knows about. A runner left out of RunnerDirs is invisible to the old
+    # loop, so it keeps running and keeps holding the shared resources -- the
+    # WSL distro, the tool binaries -- that it was retired to release. The
+    # configured directories and any live runner are both stopped here; the
+    # discovery is logged so a retired-but-alive runner is visible, not silent.
+    $dirs = [System.Collections.Generic.List[string]]::new()
+    foreach ($dir in $RunnerDirs) { $dirs.Add($dir) }
+    try {
+        $listeners = Get-CimInstance Win32_Process -Filter "Name='Runner.Listener.exe'" -ErrorAction Stop
+    } catch {
+        Log "ERROR: runner discovery failed : $($_.Exception.Message)"
+        # Return nothing, so the caller can tell "there is nothing else to stop"
+        # apart from "I could not find out what else to stop". Returning the
+        # configured list here made stop report success while a runner outside it
+        # might still have been running.
+        return $null
+    }
+    foreach ($proc in $listeners) {
+        $exePath = $proc.ExecutablePath -as [string]
+        if (-not $exePath) { continue }
+        # <root>\bin\Runner.Listener.exe, so the root is two levels up.
+        $root = Split-Path (Split-Path $exePath -Parent) -Parent
+        if (-not $root) { continue }
+        # Only trust a directory that is really a runner installation.
+        if (-not (Test-Path (Join-Path $root '.runner'))) { continue }
+        if ($dirs -notcontains $root) {
+            Log "INFO: a runner is running outside RunnerDirs: $root"
+            $dirs.Add($root)
+        }
+    }
+    return $dirs.ToArray()
+}
+
 # ---------------------------------------------------------------------------
 # Subcommands
 # ---------------------------------------------------------------------------
@@ -327,9 +362,26 @@ function Cmd-Start {
 }
 
 function Cmd-Stop {
+    param([switch]$Strict)
+
     RotateLogIfNeeded
     Log "=== stop ==="
-    foreach ($dir in $RunnerDirs) {
+
+    $dirs = Get-RunnerDirsToStop
+    if ($null -eq $dirs) {
+        # Discovery failed, so this command cannot know whether anything outside
+        # RunnerDirs is still running. Stop what it does know about, then say so
+        # rather than reporting a clean stop.
+        Log "ERROR: could not enumerate every runner; stopping only the configured directories"
+        foreach ($dir in $RunnerDirs) {
+            Stop-RunnerForDir -Dir $dir
+        }
+        Log "=== stop INCOMPLETE ==="
+        if ($Strict) { exit 1 }
+        return
+    }
+
+    foreach ($dir in $dirs) {
         Stop-RunnerForDir -Dir $dir
     }
     Log "=== stop done ==="
@@ -414,7 +466,10 @@ if ([string]::IsNullOrWhiteSpace($SubCommand)) {
     Write-Host "  run -- command   Start, run command, watch, stop (full CI session)"
     Write-Host ""
     Write-Host "Parameters:"
-    Write-Host "  -RunnerDirs      Runner installation directories (default: C:\actions-runner, Y:\actions-runner-2)"
+    Write-Host "  -RunnerDirs      Runner directories Start launches (default: C:\actions-runner)"
+    Write-Host "                   Stop also stops every runner it can find on this machine,"
+    Write-Host "                   including directories left out of -RunnerDirs, and exits"
+    Write-Host "                   non-zero when it cannot find out what else is running."
     Write-Host "  -Repo            Owner/repo slug (default: cryptoduels-team/cryptoduels)"
     Write-Host "  -LogPath         Log file path (default: $env:LOCALAPPDATA\ci-runner-session\ci-run.log)"
     Write-Host "  -FreshnessHours  Stale queue window in hours (default: 24)"
@@ -448,7 +503,7 @@ if ($cmd -eq 'run') {
 } else {
     switch ($cmd) {
         'start' { Cmd-Start }
-        'stop' { Cmd-Stop }
+        'stop' { Cmd-Stop -Strict }
         'watch' { Cmd-Watch }
         default {
             Write-Error "Unknown subcommand: $cmd. Use: start, stop, watch, run"

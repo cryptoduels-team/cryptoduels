@@ -3,23 +3,24 @@
  * modules under the 400 LoC convention.
  *
  * Mirrors `pong-handlers.ts` shape so EventProcessor becomes a pure router:
- *   - `startChessDuel(args, p1, p2, deps)` — on DuelCreated → init chess game,
+ *   - `startChessDuel(args, p1, p2, deps)` — on DuelCreated -> init chess game,
  *     emit `chess:game_start` per player (critical, ack-based retry).
- *   - `emitChessResolved(args, p1, p2, winner, deps)` — on SkillDuelResolved →
+ *   - `emitChessResolved(args, p1, p2, winner, deps)` — on SkillDuelResolved ->
  *     emit `chess:game_over` with reason `'checkmate'`.
- *   - `emitChessDraw(args, p1, p2, deps)` — on SkillDuelDraw → emit
- *     `chess:game_over` with `winner: null, reason: 'draw'`.
+ *   - `emitChessDrawDecided(args, p1, p2, winner, deps)` — on
+ *     SkillDuelDrawDecided -> emit `chess:game_over` with the VRF-decided
+ *     winner (the draw was decided on-chain with a real seed).
  *
  * @security Money path. Every emission corresponds to an on-chain event that
  * has already been confirmed by `EventListener`. Server cannot double-pay.
  */
 
-import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
+import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
 import type { ChessGameManager } from '../chess/game-manager.js';
 import { logger } from '../logger.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
-import type { DuelCreatedArgs, SkillDuelDrawArgs, SkillDuelResolvedArgs } from './types.js';
+import type { DuelCreatedArgs, SkillDuelDrawDecidedArgs, SkillDuelResolvedArgs } from './types.js';
 
 interface ChessCreateDeps {
   readonly chessManager: ChessGameManager;
@@ -142,22 +143,24 @@ export function emitChessResolved(
 }
 
 /**
- * @security Chess draw — both players get escrow back on-chain. Emit
- * `chess:game_over` with `winner: null` so the frontend ends the game UI
- * with a draw banner.
+ * @security Chess draw decided on-chain via VRF. The VRF seed is the
+ * decision mechanism. Emit `chess:game_over` with the VRF-decided winner
+ * so the frontend shows a terminal result with a real seed.
  */
-export function emitChessDraw(
-  args: SkillDuelDrawArgs,
+export function emitChessDrawDecided(
+  args: SkillDuelDrawDecidedArgs,
   player1: `0x${string}`,
   player2: `0x${string}`,
+  winner: `0x${string}`,
   deps: ChessResolveDeps,
 ): void {
   const duelId = args.duelId.toString();
   const drawPayload = {
     duelId,
-    winner: null,
+    winner,
     reason: 'draw' as const,
     replayHash: args.replayHash,
+    seed: args.seed.toString(),
   };
 
   if (deps.deliveryManager) {

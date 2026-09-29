@@ -3,17 +3,45 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./src/index.ts",
-    "./src/constants/*": "./src/constants/*",
-    "./src/types/*": "./src/types/*",
-    "./src/schemas/*": "./src/schemas/*",
-    "./src/validation/*": "./src/validation/*",
-    "./src/testing/*": "./src/testing/*",
-    "./src/games/*": "./src/games/*",
-    "./src/lib/*": "./src/lib/*"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./constants/*": {
+      "types": "./dist/constants/*.d.ts",
+      "default": "./dist/constants/*.js"
+    },
+    "./types/*": {
+      "types": "./dist/types/*.d.ts",
+      "default": "./dist/types/*.js"
+    },
+    "./schemas/*": {
+      "types": "./dist/schemas/*.d.ts",
+      "default": "./dist/schemas/*.js"
+    },
+    "./validation/*": {
+      "types": "./dist/validation/*.d.ts",
+      "default": "./dist/validation/*.js"
+    },
+    "./testing/*": {
+      "types": "./dist/testing/*.d.ts",
+      "default": "./dist/testing/*.js"
+    },
+    "./games/*": {
+      "types": "./dist/games/*.d.ts",
+      "default": "./dist/games/*.js"
+    },
+    "./lib/*": {
+      "types": "./dist/lib/*.d.ts",
+      "default": "./dist/lib/*.js"
+    },
+    "./env/*": {
+      "types": "./dist/env/*.d.ts",
+      "default": "./dist/env/*.js"
+    }
   },
   "scripts": {
     "test": "vitest run",

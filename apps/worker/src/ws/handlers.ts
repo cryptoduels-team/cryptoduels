@@ -5,8 +5,8 @@
  * Auth messages are handled in auth-handlers.ts.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
+import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message';
 import { WebSocket } from 'ws';
 import { logger } from '../logger.js';
 // Session re-validation threshold used by _handleMessageBody.

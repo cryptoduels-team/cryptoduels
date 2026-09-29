@@ -1,0 +1,7 @@
+{
+  "name": "@cryptoduels/specs",
+  "private": true,
+  "dependencies": {
+    "@cryptoduels/shared": "workspace:*"
+  }
+}

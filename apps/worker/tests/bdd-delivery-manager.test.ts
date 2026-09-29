@@ -4,7 +4,7 @@
  * A3.1–A3.5: track, ack, advanceTime, pending/exhausted, reset.
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../src/__tests__/factories/constants.js';
 import { TestableDeliveryManager } from './bdd-delivery-manager.js';

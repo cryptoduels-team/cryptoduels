@@ -1,5 +1,5 @@
-import { GAME_META } from '@cryptoduels/shared/src/constants/games';
-import { GameType } from '@cryptoduels/shared/src/types/duel';
+import { GAME_META } from '@cryptoduels/shared/constants/games';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import type { GameId } from './types';
 
 export interface GameConfig {
@@ -23,5 +23,10 @@ export const GAME_CONFIG: Record<GameId, GameConfig> = {
     name: GAME_META[GameType.HIGHER_LOWER].name,
     iconName: 'TrendUp',
     iconColor: 'text-game-higher-lower',
+  },
+  'rock-paper-scissors': {
+    name: GAME_META[GameType.ROCK_PAPER_SCISSORS].name,
+    iconName: 'HandPeace',
+    iconColor: 'text-game-rock-paper-scissors',
   },
 };

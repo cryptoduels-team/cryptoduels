@@ -67,31 +67,49 @@ test.describe('VRF duel flow', () => {
     expect(page.url()).toContain('/matchmaking');
   });
 
-  test('coin flip: chooser sees choice UI with Cara and Cruz buttons', async ({ page }) => {
-    // `?k=chooser` pins the mock 50/50 assignment (see chooserOverrideFromKey), so
-    // this test always takes the chooser path. It previously accepted EITHER the
-    // chooser UI or the opponent-waiting message, which let it pass without ever
-    // observing the UI it is named after.
-    await page.goto('/duel?game=0&tier=1&k=chooser');
+  test('coin flip resolves without player choice', async ({ page }) => {
+    // The contract requests the seed at create time and settles in the same
+    // callback — the player never sees a choice UI.  The mock machine auto-
+    // resolves after RESOLVE_DURATION_MS, so the flow is:
+    // resolving → animating (coin flip shows assigned face) → result.
+    await page.goto('/duel?game=0&tier=1&k=test');
 
-    await expect(page.getByRole('button', { name: 'Cara' })).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByRole('button', { name: 'Cruz' })).toBeVisible();
-  });
-
-  test('coin flip choice: selecting a side transitions to resolving', async ({ page }) => {
-    // `?k=chooser` pins the mock 50/50 assignment (see chooserOverrideFromKey), so
-    // this test always takes the chooser path: no retry loop, no probabilistic
-    // skip, and no catch that can swallow the transition assertion.
-    await page.goto('/duel?game=0&tier=1&k=chooser');
-
-    const caraButton = page.getByRole('button', { name: 'Cara' });
-    await expect(caraButton).toBeVisible({ timeout: 10_000 });
-    await caraButton.click();
-
-    // Should show post-choice confirmation or transition to resolving
-    await expect(page.getByText(/Has elegido|Resolviendo/i).first()).toBeVisible({
+    // 1) Show "Resolviendo…" while waiting for VRF.
+    await expect(page.getByRole('heading', { name: 'Resolviendo' })).toBeVisible({
       timeout: 5_000,
     });
+
+    // 2) Wait for the result (the mock auto-resolves after ~6s total).
+    await waitForResult(page);
+
+    // 3) The result heading shows either outcome.
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveText(/\u00a1Ganaste!|Perdiste/);
+
+    // 4) The result cards show the assigned side — CARA or CRUZ — never a
+    //    choice UI.  Assert that neither "Cara" nor "Cruz" button exists as
+    //    a clickable element (the game-result text is a label, not a button).
+    expect(await page.getByRole('button', { name: 'Cara' }).count()).toBe(0);
+    expect(await page.getByRole('button', { name: 'Cruz' }).count()).toBe(0);
+  });
+
+  test('coin flip result shows the assigned face on both sides', async ({ page }) => {
+    // Verifies the animation + result screen display the seed-assigned sides
+    // (CARA / CRUZ) for both player and opponent — confirming there is no
+    // intermediate choice phase and the contract outcome flows through to UI.
+    await page.goto('/duel?game=0&tier=1&k=test');
+
+    // Use the shared helper (30s timeout) to reliably reach the result phase.
+    await waitForResult(page);
+
+    const heading = page.getByRole('heading', { level: 1 });
+    await expect(heading).toHaveText(/\u00a1Ganaste!|Perdiste/);
+
+    // Player and opponent cards show their result as a <span role="status">
+    // with aria-label="Resultado: <value>".  At least one card must display
+    // CARA or CRUZ.
+    const resultStatuses = page.getByRole('status', { name: /Resultado:/ });
+    await expect(resultStatuses.first()).toContainText(/CARA|CRUZ/i, { timeout: 10_000 });
   });
 
   test('duel with invalid params redirects to /lobby', async ({ page }) => {

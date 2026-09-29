@@ -3,7 +3,7 @@
  * NOT a test file — no .test. suffix so vitest does not collect it.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { AbiEvent, AbiParameter, Log } from 'viem';
 import { encodeAbiParameters, encodeEventTopics } from 'viem';
 import { vi } from 'vitest';
@@ -59,7 +59,7 @@ export function makeLog(
       | 'Deposited'
       | 'Withdrawn'
       | 'SkillDuelResolved'
-      | 'SkillDuelDraw',
+      | 'SkillDuelDrawDecided',
     args: args as Record<string, unknown>,
   }) as [`0x${string}`, ...`0x${string}`[]];
 

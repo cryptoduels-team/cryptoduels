@@ -3,7 +3,7 @@
  * NOT a test file — no .test. suffix.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { vi } from 'vitest';
 import {

@@ -5,7 +5,7 @@
  * Dual-mode pattern: production-first, BDD state for backward-compatible steps.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { Given } from '@cucumber/cucumber';
 import { createFakeSocket } from '../../../apps/worker/tests/bdd-helpers.js';
 import type { BDDWorld } from '../../support/bdd-world-model.js';

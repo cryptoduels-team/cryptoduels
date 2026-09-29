@@ -1,5 +1,5 @@
-import { FIELD_HEIGHT, PADDLE_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics';
-import type { PongStateSnapshot } from '@cryptoduels/shared/src/games/pong/types';
+import { FIELD_HEIGHT, PADDLE_HEIGHT } from '@cryptoduels/shared/games/pong/physics';
+import type { PongStateSnapshot } from '@cryptoduels/shared/games/pong/types';
 import { describe, expect, it } from 'vitest';
 import {
   createPredictor,

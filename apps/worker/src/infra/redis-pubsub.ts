@@ -14,7 +14,7 @@
  * a client in subscribe mode cannot issue regular commands).
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import type { Redis } from 'ioredis';
 import { logger } from '../logger.js';
 import type { ISessionManager } from './interfaces.js';

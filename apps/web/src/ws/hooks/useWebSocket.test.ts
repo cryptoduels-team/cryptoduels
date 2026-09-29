@@ -1,4 +1,4 @@
-import type { ClientMessage } from '@cryptoduels/shared/src/types/message';
+import type { ClientMessage } from '@cryptoduels/shared/types/message';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 

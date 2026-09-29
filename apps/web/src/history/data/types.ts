@@ -1,6 +1,13 @@
-export type GameId = 'coin-flip' | 'dice-roll' | 'higher-lower';
+export type GameId = 'coin-flip' | 'dice-roll' | 'higher-lower' | 'rock-paper-scissors';
 type DuelResult = 'won' | 'lost';
-export type FilterId = 'all' | 'wins' | 'losses' | 'coin-flip' | 'dice-roll' | 'higher-lower';
+export type FilterId =
+  | 'all'
+  | 'wins'
+  | 'losses'
+  | 'coin-flip'
+  | 'dice-roll'
+  | 'higher-lower'
+  | 'rock-paper-scissors';
 
 export interface DuelRecord {
   id: string;

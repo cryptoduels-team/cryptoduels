@@ -5,7 +5,7 @@
  * Spec IDs: C3.1–C3.5
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_A, PLAYER_B, TIER_1 } from '../../__tests__/factories/constants.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';

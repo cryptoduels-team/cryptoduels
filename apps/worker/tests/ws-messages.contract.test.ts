@@ -2,7 +2,7 @@
  * WS contract tests — schema-first validation at the WS boundary.
  *
  * Validates that sample messages the worker actually receives and emits
- * conform to the Zod schemas defined in @cryptoduels/shared/src/schemas/ws-messages.ts.
+ * conform to the Zod schemas defined in @cryptoduels/shared/schemas/ws-messages.ts.
  *
  * Two-directional:
  *   (a) Client → Server: every real message type parsed by the handlers
@@ -13,7 +13,7 @@
  * Rule: testing-patterns/pattern/contract-testing-zod
  */
 
-import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
+import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
 import {
   CorrelationId,
   QueueHeartbeatSchema,
@@ -23,7 +23,7 @@ import {
   PingSchema as SharedPingSchema,
   QueueJoinSchema as SharedQueueJoinSchema,
   QueueLeaveSchema as SharedQueueLeaveSchema,
-} from '@cryptoduels/shared/src/schemas/ws-messages.js';
+} from '@cryptoduels/shared/schemas/ws-messages';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -96,7 +96,7 @@ describe('client → server — inbound messages validate against worker schemas
     it('queue:join with tier + gameType', () => {
       const msg = {
         type: 'queue:join',
-        payload: { tier: 2, gameType: 0 },
+        payload: { tier: 2, gameType: 3 },
       };
       const result = QueueJoinSchema.safeParse(msg);
       expect(result.success).toBe(true);

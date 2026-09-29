@@ -13,10 +13,10 @@
  * Expected code: on on-chain inDuel && !workerHasDuel → reconstruct + notify.
  */
 
-import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
-import { DuelStatus } from '@cryptoduels/shared/src/types/duel.js';
+import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
+import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { COIN_FLIP, PLAYER_A, PLAYER_B, TIER_1 } from '../../__tests__/factories/constants.js';
+import { CHESS, PLAYER_A, PLAYER_B, TIER_1 } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
 import { makeWs, sentMessages } from '../../__tests__/factories/mock-ws.js';
 import { DuelStateManager } from '../../duels/state.js';
@@ -52,7 +52,7 @@ function mockDuelTuple(): unknown[] {
     PLAYER_A, // [0] player1
     PLAYER_B, // [1] player2
     1_000000n, // [2] entryAmount (1 USDC)
-    COIN_FLIP, // [3] gameType
+    CHESS, // [3] gameType
     TIER_1, // [4] tier
     DuelStatus.ACTIVE, // [5] status
     1n, // [6] createdBlock
@@ -114,7 +114,7 @@ describe('handleJoinQueue — on-chain inDuel recovery (rebuild)', () => {
       } as unknown as HandlerDeps['publicClient'],
     });
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     // ❌ NOT sendError ALREADY_IN_DUEL (this is what the OLD code does)
     const error = sentMessages(ws).find((m: unknown) => (m as { type?: string }).type === 'error');
@@ -126,7 +126,7 @@ describe('handleJoinQueue — on-chain inDuel recovery (rebuild)', () => {
         duelId: expect.any(BigInt),
         player1: PLAYER_A,
         player2: PLAYER_B,
-        gameType: COIN_FLIP,
+        gameType: CHESS,
         tierId: TIER_1,
         status: 'ACTIVE',
       }),
@@ -169,7 +169,7 @@ describe('handleJoinQueue — on-chain inDuel recovery (rebuild)', () => {
       } as unknown as HandlerDeps['publicClient'],
     });
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     // No addDuel called — nothing to reconstruct
     expect(duelState.addDuel).not.toHaveBeenCalled();
@@ -206,7 +206,7 @@ describe('handleJoinQueue — on-chain inDuel recovery (rebuild)', () => {
       } as unknown as HandlerDeps['publicClient'],
     });
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     expect(duelState.addDuel).not.toHaveBeenCalled();
 

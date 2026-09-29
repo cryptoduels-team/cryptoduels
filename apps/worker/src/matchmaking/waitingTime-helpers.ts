@@ -10,7 +10,7 @@
  * Position 4: 2 pairs ahead → 2 × tierTimeoutMs
  */
 
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
+import { TIERS } from '@cryptoduels/shared/constants/tiers';
 import { logger } from '../logger.js';
 import { getQueueTimeout } from './queue-timeout.js';
 

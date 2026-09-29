@@ -12,8 +12,8 @@
  * Requirements: USDC in Vault, NOT inDuel on-chain, valid bot address config.
  */
 
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { TIERS } from '@cryptoduels/shared/constants/tiers';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { logger } from '../logger.js';
 import { vaultAbi } from '../operator/abi.js';
 import { createDuelSaga, generateMatchEventKey } from '../ws/saga/create-duel-saga.js';

@@ -40,6 +40,8 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
         DuelStatus status;
         uint256 createdBlock;
         bytes32 vrfRequestHash;
+        uint256 drawSeed;      // VRF seed, stored for skill duels until the game ends
+        bool drawSeedStored;   // true once the callback stored the seed above
     }
 
     // ─── Storage (append-only, order matters for upgrades) ──────────────
@@ -86,6 +88,9 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     event VrfFeeFallbackUpdated(uint256 oldFallback, uint256 newFallback, address indexed admin);
     event UpgradeScheduled(address indexed newImpl, uint256 executeAt);
     event UpgradeCancelled(address indexed previouslyScheduledImpl, uint256 cancelledAt);
+    event DuelSeedStored(uint256 indexed duelId, uint256 seed);
+    event DuelSeedRequested(uint256 indexed duelId, bytes32 requestHash);
+    event SkillDuelDrawDecided(uint256 indexed duelId, uint8 winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee, uint256 seed);
 
     // ─── Admin Errors ───────────────────────────────────────────────────
     error ZeroAddress();
@@ -102,6 +107,9 @@ abstract contract CryptoDuelsVaultAdmin is AccessControlUpgradeable, PausableUpg
     error UpgradeDelayNotMet(uint256 current, uint256 required);
     error UpgradeNotScheduled();
     error UpgradeDelayExceedsMax(uint256 provided, uint256 maxAllowed);
+    error DrawSeedNotAvailable(uint256 duelId);
+    error DrawSeedAlreadyStored(uint256 duelId);
+    error DrawSeedAlreadyRequested(uint256 duelId);
 
     // ─── Admin Functions ────────────────────────────────────────────────
     /// @notice Configure a tier's entry amount, fee, and active status.

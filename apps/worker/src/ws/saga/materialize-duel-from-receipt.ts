@@ -15,8 +15,8 @@
  * idempotency guard in handleDuelCreated prevents duplication.
  */
 
-import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { Effect } from 'effect';
 import { type PublicClient, parseEventLogs } from 'viem';
 import type { DuelStateManager } from '../../duels/state.js';

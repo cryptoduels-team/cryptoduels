@@ -99,6 +99,11 @@ test.describe('Skill duel — Pong', () => {
   test('pong forfeit button visible with text "Rendirse"', async ({ page }) => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-forfeit');
 
+    // Ensure the game component is fully mounted.
+    await expect(page.locator('canvas[aria-label="Campo de Pong"]')).toBeVisible({
+      timeout: 10_000,
+    });
+
     const forfeitBtn = page.getByText('Rendirse');
     await expect(forfeitBtn).toBeVisible({ timeout: 10_000 });
   });
@@ -108,16 +113,29 @@ test.describe('Skill duel — Pong', () => {
   }) => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-forfeit-flow');
 
-    // Step 1: Click "Rendirse" — first click shows "¿Seguro?"
+    // Ensure the game component is fully mounted before interacting.
+    // In headless Chromium the canvas from motion/react may take a frame
+    // to paint, and the forfeit button is rendered inside the game component.
+    await expect(page.locator('canvas[aria-label="Campo de Pong"]')).toBeVisible({
+      timeout: 10_000,
+    });
+
+    // Step 1: Click "Rendirse" — first click arms the confirmation.
+    // The PongForfeitButton now uses a native <button> with CSS transitions
+    // instead of Framer Motion's gesture system, so onClick fires reliably
+    // in headless Chromium.
     const forfeitBtn = page.getByText('Rendirse');
-    await expect(forfeitBtn).toBeVisible({ timeout: 10_000 });
+    await expect(forfeitBtn).toBeVisible({ timeout: 5_000 });
     await forfeitBtn.click();
 
-    // Step 2: Button now shows "¿Seguro?"
-    await expect(page.getByText('¿Seguro?')).toBeVisible({ timeout: 3_000 });
+    // Step 2: Button now shows "¿Seguro?".
+    await expect(page.locator('button').filter({ hasText: 'Seguro' })).toBeVisible({
+      timeout: 5_000,
+    });
 
-    // Step 3: Click again to confirm forfeit
-    await page.getByText('¿Seguro?').click();
+    // Step 3: Click again to confirm forfeit.
+    // No force needed: the button is a native <button> with CSS transitions.
+    await page.locator('button').filter({ hasText: 'Seguro' }).click();
 
     // Wait for result in SkillDuelContent
     await waitForResult(page);
@@ -130,11 +148,22 @@ test.describe('Skill duel — Pong', () => {
   test('after forfeit, result shows "Perdiste" (player forfeited)', async ({ page }) => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-loss');
 
-    // Forfeit quickly
+    // Ensure the game component is fully mounted.
+    await expect(page.locator('canvas[aria-label="Campo de Pong"]')).toBeVisible({
+      timeout: 10_000,
+    });
+
+    // Forfeit quickly — two-step confirm on the forfeit button.
+    // No force needed: the PongForfeitButton uses a native <button> with CSS
+    // transitions, not Framer Motion's gesture system.
     const forfeitBtn = page.getByText('Rendirse');
-    await expect(forfeitBtn).toBeVisible({ timeout: 10_000 });
+    await expect(forfeitBtn).toBeVisible({ timeout: 5_000 });
     await forfeitBtn.click();
-    await page.getByText('¿Seguro?').click();
+
+    await expect(page.locator('button').filter({ hasText: 'Seguro' })).toBeVisible({
+      timeout: 5_000,
+    });
+    await page.locator('button').filter({ hasText: 'Seguro' }).click();
 
     await waitForResult(page);
 
@@ -150,16 +179,27 @@ test.describe('Skill duel — Pong', () => {
   test('"Jugar de nuevo" works after skill game forfeit', async ({ page }) => {
     await page.goto('/duel?game=4&tier=1&k=test-pong-replay');
 
-    // Forfeit
+    // Ensure the game component is fully mounted.
+    await expect(page.locator('canvas[aria-label="Campo de Pong"]')).toBeVisible({
+      timeout: 10_000,
+    });
+
+    // Forfeit: two-step confirm on the forfeit button.
+    // No force needed: the PongForfeitButton uses a native <button> with CSS
+    // transitions, not Framer Motion's gesture system.
     const forfeitBtn = page.getByText('Rendirse');
-    await expect(forfeitBtn).toBeVisible({ timeout: 10_000 });
+    await expect(forfeitBtn).toBeVisible({ timeout: 5_000 });
     await forfeitBtn.click();
-    await page.getByText('¿Seguro?').click();
+
+    await expect(page.locator('button').filter({ hasText: 'Seguro' })).toBeVisible({
+      timeout: 5_000,
+    });
+    await page.locator('button').filter({ hasText: 'Seguro' }).click();
 
     await waitForResult(page);
 
-    // Click play again (after loss it says "Intentar de nuevo")
-    const replayBtn = page.getByRole('button', { name: /intentar de nuevo/i });
+    // Click play again — ResultState always renders "Jugar de nuevo" regardless of outcome.
+    const replayBtn = page.getByRole('button', { name: /jugar de nuevo/i });
     await expect(replayBtn).toBeVisible();
     await replayBtn.click();
 

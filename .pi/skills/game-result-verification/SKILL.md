@@ -179,61 +179,25 @@ The production hook now implements `FINALIZED` (grv-04); only `TIMEOUT` remains 
 
 ## 3. Seed Interpretation Per Game Type
 
-These functions mirror the on-chain resolver exactly. Use `bigint` throughout.
+Tiebreaks do not exist. The on-chain `GameResolver` uses `_distinctPair(seed, options)`
+for Dice (range 6) and HigherLower (range 100), which mathematically guarantees that both
+players receive different values. The shared TypeScript `GamePluginRegistry` mirrors this
+disjoint-pair construction (`packages/shared/src/types/game-plugin.ts`). Every VRF instant game resolver hardcodes `isTie: false` — the `GameResult.isTie` JSDoc states it is "set to `true` only for skill games (Chess) on draws" (`apps/web/src/games/types.ts`) — but each resolver guarantees it is always `false` at runtime.
 
-```typescript
-// Illustrative per-game math — production dispatches via apps/web/src/games/interpret-seed.ts (see note below)
+Each game resolver delegates to the canonical registry and never computes a winner from
+raw seed moduli. The truth is in the resolver source files — read them when you need
+the exact algorithm:
 
-export interface GameResult {
-  winner: 1 | 2;
-  details: Record<string, unknown>;
-}
+| Game type | File | Key pattern |
+|-----------|------|-------------|
+| Coin Flip (0) | `apps/web/src/games/coin-flip/resolver.ts` | `registry.getAssignment(0, seed)` for faces; `registry.resolve(0, seed, p1, p2)` for winner |
+| Dice (1) | `apps/web/src/games/dice/resolver.ts` | `registry.getAssignment(1, seed)` → distinct pair 0-5; `registry.resolve(1, seed, p1, p2)` → higher rolls, `isTie: false` |
+| HigherLower (2) | `apps/web/src/games/higher-lower/resolver.ts` | `registry.getAssignment(2, seed)` → distinct pair 0-99; `registry.resolve(2, seed, p1, p2)` → higher value, `isTie: false` |
 
-/** CoinFlip (gameType 0): seed % 2 == 0 → player1 wins (Heads) */
-export function interpretCoinFlip(seed: bigint): GameResult {
-  const flip = seed % 2n;
-  return {
-    winner: flip === 0n ? 1 : 2,
-    details: {
-      player1Side: "HEADS",
-      player2Side: "TAILS",
-      result: flip === 0n ? "HEADS" : "TAILS",
-    },
-  };
-}
+All three resolvers return `isTie: false` (hardcoded in the return object).
+**Do not write tiebreak logic — there is nothing to break.**
 
-/** Dice (gameType 1): each player draws 1-6, higher wins; bit 16 breaks ties */
-export function interpretDice(seed: bigint): GameResult {
-  const p1Roll = Number(seed % 6n) + 1;
-  const p2Roll = Number((seed >> 8n) % 6n) + 1;
-  const tiebreak = Number((seed >> 16n) % 2n);
-  const winner: 1 | 2 =
-    p1Roll > p2Roll ? 1 : p1Roll < p2Roll ? 2 : tiebreak === 0 ? 1 : 2;
-  return { winner, details: { p1Roll, p2Roll } };
-}
-
-/** HigherLower (gameType 2): each player draws 1-100, higher wins; bit 16 breaks ties */
-export function interpretHigherLower(seed: bigint): GameResult {
-  const p1Value = Number(seed % 100n) + 1;
-  const p2Value = Number((seed >> 8n) % 100n) + 1;
-  const tiebreak = Number((seed >> 16n) % 2n);
-  const winner: 1 | 2 =
-    p1Value > p2Value ? 1 : p1Value < p2Value ? 2 : tiebreak === 0 ? 1 : 2;
-  return { winner, details: { p1Value, p2Value } };
-}
-
-/** Dispatch by gameType number (mirrors contract gameType IDs) */
-export function interpretSeed(gameType: number, seed: bigint): GameResult {
-  switch (gameType) {
-    case 0: return interpretCoinFlip(seed);
-    case 1: return interpretDice(seed);
-    case 2: return interpretHigherLower(seed);
-    default: throw new Error(`Unknown gameType: ${gameType}`);
-  }
-}
-```
-
-**Production wiring:** the shipped dispatcher is `apps/web/src/games/interpret-seed.ts` — `interpretSeed(seed, gameType, players, choices?)` delegates to each game plugin's `interpretResult` (`coin-flip/`, `dice/`, `higher-lower/`; plugin structure owned by `add-game` skill). `players: [address, address]` lets resolvers return the real winner address instead of a `1 | 2` index, and `choices` supports commit-reveal games (see `commit-reveal-games`). The per-game math above must stay in parity with `GameResolver.sol` (`@security PARITY` comment in the dispatcher); the dispatcher throws on unknown `gameType`.
+**Production wiring:** the shipped dispatcher is `apps/web/src/games/interpret-seed.ts` — `interpretSeed(seed, gameType, players)` delegates to each game plugin's `interpretResult` (`coin-flip/`, `dice/`, `higher-lower/`; plugin structure owned by `add-game` skill). `players: [address, address]` lets resolvers return the real winner address instead of a `1 | 2` index; the seed assigns both values, no player-choice games exist. The per-game math in the table above must stay in parity with `GameResolver.sol` (`@security PARITY: Each delegate MUST produce identical results to GameResolver.sol` in the dispatcher); the dispatcher throws on unknown `gameType`.
 
 ---
 
@@ -243,24 +207,8 @@ The actual implementation lives at `apps/web/src/duels/hooks/useDuelResultVerifi
 
 ### Current Implementation Summary
 
-```typescript
-// apps/web/src/duels/hooks/useDuelResultVerification.ts
-export type VerificationState =
-  | { kind: 'pending' }
-  | { kind: 'optimistic' }
-  | { kind: 'verified'; verifiedResult: VerifiedResult; blockNumber: bigint }
-  | { kind: 'finalized'; verifiedResult: VerifiedResult }
-  | { kind: 'mismatch'; verifiedResult: VerifiedResult };
-
-export function useDuelResultVerification(
-  duelId: bigint | undefined,
-  wsWinner: `0x${string}` | undefined,
-) {
-  // Returns { state, markOptimistic } — verifiedResult travels INSIDE the
-  // discriminated union, so 'verified'/'finalized'/'mismatch' always carry it
-  // and 'pending'/'optimistic' never do (impossible states unrepresentable).
-}
-```
+Full implementation at `apps/web/src/duels/hooks/useDuelResultVerification.ts`.
+The hook exposes a discriminated union state (`pending | optimistic | verified | finalized | mismatch`) where the `verifiedResult` payload is carried inside `verified`, `finalized`, and `mismatch` variants, making impossible states unrepresentable. State machine resets only on `duelId` change.
 
 ### Key implementation details:
 - `useWatchContractEvent` with `enabled: !!VAULT_ADDRESS && !!duelId` — disabled when no active duel
@@ -351,9 +299,7 @@ Component with `getContractEvents` — those CAN integrate with Suspense.
 
 ## 7. DuelResolved Event ABI Reference
 
-ABI from : .
-
-See  for full event signature. Use viem  with this ABI.
+Event ABI is defined in `apps/web/src/contracts/vault-abi.ts`. Use viem `getContractEvents` or `useWatchContractEvent` with the `vaultAbi` export to read `DuelResolved` events.
 
 ---
 

@@ -1,4 +1,4 @@
-import { GAME_META } from '@cryptoduels/shared/src/constants/games';
+import { GAME_META } from '@cryptoduels/shared/constants/games';
 import { describe, expect, it } from 'vitest';
 import { MOCK_GAMES, MOCK_TIERS } from './lobby-types';
 

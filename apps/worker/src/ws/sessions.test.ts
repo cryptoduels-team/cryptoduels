@@ -5,7 +5,7 @@
  * SS.8: Heartbeat tick (terminate dead, ping alive)
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WebSocket } from 'ws';
 import { PLAYER_A, PLAYER_B } from '../__tests__/factories/constants.js';
@@ -72,7 +72,7 @@ describe('SessionManager', () => {
     const payload = { type: 'queue:joined' as const, data: { position: 1 } };
     const result = sm.notifyPlayer(
       PLAYER_A,
-      payload as unknown as import('@cryptoduels/shared/src/types/message.js').ServerMessage,
+      payload as unknown as import('@cryptoduels/shared/types/message').ServerMessage,
     );
 
     expect(result).toBe(true);

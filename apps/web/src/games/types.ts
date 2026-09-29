@@ -3,9 +3,13 @@ import type React from 'react';
 export interface GameResult {
   winnerId: string;
   loserId: string;
-  winnerDisplay: string; // e.g. "HEADS" / "6" / "78"
-  loserDisplay: string; // e.g. "TAILS" / "3" / "42"
-  /** True when the initial rolls tied and a tiebreaker decided the winner (Dice). */
+  winnerDisplay: string; // e.g. "CARA" / "6" / "78"
+  loserDisplay: string; // e.g. "CRUZ" / "3" / "42"
+  /**
+   * Always `false` for VRF instant games (CoinFlip, Dice, HigherLower)
+   * because the contract guarantees distinct values per player.
+   * Set to `true` only for skill games (Chess) on draws.
+   */
   isTie: boolean;
 }
 
@@ -31,7 +35,7 @@ interface SkillGameProps {
 
 /**
  * Runtime plugin: combines display metadata with animation + result logic.
- * `id` corresponds to `GameMeta.id` in `@cryptoduels/shared/src/constants/games`.
+ * `id` corresponds to `GameMeta.id` in `@cryptoduels/shared/constants/games`.
  * Display fields (name, description) should mirror the shared GameMeta values.
  */
 interface GamePluginBase {
@@ -63,15 +67,8 @@ export type GamePlugin =
        *
        * @param seed    - The uint256 VRF seed emitted by `DuelResolved`.
        * @param players - Tuple of [player1Address, player2Address] from `DuelCreated`.
-       * @param choices - Optional player-to-choice map for games with pre-VRF selection (e.g. Coin Flip).
-       *                  Keys are hex addresses (`0x${string}`), values are game-specific choice strings.
-       *                  Games without choices (Dice, Higher/Lower) ignore this parameter.
        */
-      interpretResult: (
-        seed: bigint,
-        players: [string, string],
-        choices?: Readonly<Record<`0x${string}`, string>>,
-      ) => GameResult;
+      interpretResult: (seed: bigint, players: [string, string]) => GameResult;
     })
   | (GamePluginBase & {
       resolutionMode: 'skill';

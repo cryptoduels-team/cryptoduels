@@ -16,8 +16,8 @@
 import {
   PONG_BACKPRESSURE_THRESHOLD,
   SNAPSHOT_EVERY_N_TICKS,
-} from '@cryptoduels/shared/src/games/pong/constants.js';
-import type { PongStateSnapshot } from '@cryptoduels/shared/src/games/pong/types.js';
+} from '@cryptoduels/shared/games/pong/constants';
+import type { PongStateSnapshot } from '@cryptoduels/shared/games/pong/types';
 import { WebSocket } from 'ws';
 import { logger } from '../../logger.js';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';

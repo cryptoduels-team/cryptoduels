@@ -24,7 +24,7 @@
  * locking up.
  */
 
-import { FIXED_DT_NS } from '@cryptoduels/shared/src/games/pong/constants.js';
+import { FIXED_DT_NS } from '@cryptoduels/shared/games/pong/constants';
 import { logger } from '../../logger.js';
 import type { PongGameManager } from './game-manager.js';
 

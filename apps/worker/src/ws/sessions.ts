@@ -12,8 +12,8 @@
  * fires INSIDE the grace window.
  */
 
-import { PONG_BACKPRESSURE_THRESHOLD } from '@cryptoduels/shared/src/games/pong/constants.js';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import { PONG_BACKPRESSURE_THRESHOLD } from '@cryptoduels/shared/games/pong/constants';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { WebSocket } from 'ws';
 import { logger } from '../logger.js';
 import { CLOSE_CODES } from './close-codes.js';

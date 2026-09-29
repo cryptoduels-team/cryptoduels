@@ -30,16 +30,19 @@ lcov-report/
 # (https://nextjs.org/docs/app/api-reference/config/typescript), gitignore the file and
 # regenerate locally via `next typegen` (wired into the type-check script).
 apps/web/next-env.d.ts
-# packages/shared/src/ compiled artifacts (*.js, *.d.ts, *.js.map) — source is .ts
+# packages/shared/src/ compiled artifacts (*.js, *.d.ts, *.js.map, *.d.ts.map) — source is .ts
 packages/shared/src/**/*.js
 packages/shared/src/**/*.d.ts
 packages/shared/src/**/*.js.map
-# apps/web/e2e*/ compiled artifacts (*.js, *.d.ts, *.js.map) — source is .ts
+packages/shared/src/**/*.d.ts.map
+# apps/web/e2e*/ compiled artifacts (*.js, *.d.ts, *.js.map, *.d.ts.map) — source is .ts
 apps/web/e2e*/**/*.js
 apps/web/e2e*/**/*.d.ts
 apps/web/e2e*/**/*.js.map
-# apps/web/playwright* config twins (*.js) — source is .ts
+apps/web/e2e*/**/*.d.ts.map
+# apps/web/playwright* config twins (*.js, *.d.ts.map) — source is .ts
 apps/web/playwright*.js
+apps/web/playwright*.d.ts.map
 
 # Stryker mutation testing
 **/.stryker-tmp/
@@ -58,11 +61,16 @@ contracts/gambit_out/
 contracts/.tmp-mutation-tests/
 contracts/mutation-report*.md
 
+# Subgraph build artefacts (compiled WASM is generated, not versioned)
+subgraph/build/
+
 # Hardhat / Solidity
 contracts/artifacts/
 contracts/out-foundry/
 contracts/cache/
 contracts/typechain-types/
+# Foundry fuzz/invariant corpus at the repo root (contracts/ has its own .gitignore)
+/foundry/corpus/
 # Hardhat 3 / rocketh emit non-deterministic compile artifacts (function IDs, AST node ids)
 # that change with every dependency bump. ABIs under generated/abis/ stay tracked because
 # they're the stable public surface; full artifacts churn and should be regenerated locally.
@@ -126,6 +134,8 @@ pendiente-*.md
 gitleaks.sarif
 # Written by scripts/security-slither-wsl.sh and the Slither workflow
 contracts/slither-results.json
+# Written by crytic-compile on every Slither run
+crytic-export/
 # Written by the Aderyn workflow
 contracts/aderyn-results.json
 
@@ -147,3 +157,6 @@ contracts/aderyn-results.json
 # LEEME-RESTAURACION.txt it points at is not in the repository.
 /backup/
 .pi/gentle-ai/
+
+# graph-cli version cache (creado por graph build / graph test)
+.latest.json

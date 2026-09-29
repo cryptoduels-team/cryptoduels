@@ -1,4 +1,4 @@
-import { GameType } from '@cryptoduels/shared/src/types/duel';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import { MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import type { DuelResult } from '@/duels/types';
 import type { GameResult } from '@/games/types';
@@ -26,6 +26,10 @@ const MOCK_RESULTS_BY_GAME: Record<number, { playerValues: string[]; opponentVal
   [GameType.HIGHER_LOWER]: {
     playerValues: ['87', '34', '65', '12', '91', '47', '73', '28'],
     opponentValues: ['42', '78', '19', '56', '83', '31', '62', '95'],
+  },
+  [GameType.ROCK_PAPER_SCISSORS]: {
+    playerValues: ['Piedra', 'Papel', 'Tijera'],
+    opponentValues: ['Piedra', 'Papel', 'Tijera'],
   },
 };
 
@@ -79,7 +83,8 @@ export function generateMockResultFromSeed(
   // When a game plugin resolved the result, use it directly (not the fallback pool).
   // This ensures animation and result screen show the same values.
   if (gameResult !== null) {
-    const outcome: 'win' | 'lose' = gameResult.winnerId === playerAddress ? 'win' : 'lose';
+    const outcome: 'win' | 'lose' =
+      gameResult.winnerId.toLowerCase() === playerAddress.toLowerCase() ? 'win' : 'lose';
 
     // When there is a tie (Dice/Higher-Lower), the animation shows a re-roll with
     // cosmetic values (6 vs 1 for Dice, 99 vs 1 for H/L). The result screen must

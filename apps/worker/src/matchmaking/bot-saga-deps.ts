@@ -1,4 +1,4 @@
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { logger } from '../logger.js';
 import type { SagaDeps } from '../ws/saga/create-duel-saga.js';
 import { buildOnReceiptSuccess } from '../ws/saga/materialize-duel-from-receipt.js';

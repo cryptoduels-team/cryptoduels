@@ -11,8 +11,8 @@
  * - Mock implementations for unit tests
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
+import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message';
 import type { AuthenticatedWebSocket } from '../ws/types.js';
 
 // ── Matchmaking ───────────────────────────────────────────────────────

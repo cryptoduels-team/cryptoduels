@@ -4,13 +4,13 @@
  * Both messages are critical (route via DeliveryManager for ack-based retry)
  * and shape-shared between VRF and skill-game paths. Extracted to avoid
  * duplicating the trackCritical / notifyPlayers fallback in three call sites
- * (handleDuelResolved + handleSkillDuelResolved + handleSkillDuelDraw).
+ * (handleDuelResolved + handleSkillDuelResolved + handleSkillDuelDrawDecided).
  *
  * @security All payloads here correspond to confirmed on-chain events.
  */
 
-import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
 

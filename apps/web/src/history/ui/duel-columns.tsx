@@ -3,6 +3,7 @@ import {
   ArrowSquareOutIcon,
   CoinIcon,
   DiceFiveIcon,
+  HandPeaceIcon,
   QuestionIcon,
   TrendUpIcon,
 } from '@phosphor-icons/react/dist/ssr';
@@ -16,12 +17,14 @@ const GAME_ICON_MAP: Record<GameId, Icon> = {
   'coin-flip': CoinIcon,
   'dice-roll': DiceFiveIcon,
   'higher-lower': TrendUpIcon,
+  'rock-paper-scissors': HandPeaceIcon,
 };
 
 const GAME_ICON_COLOR: Record<GameId, string> = {
   'coin-flip': 'text-game-coin-flip',
   'dice-roll': 'text-game-dice-roll',
   'higher-lower': 'text-game-higher-lower',
+  'rock-paper-scissors': 'text-game-rock-paper-scissors',
 };
 
 const col = createColumnHelper<typeof stockFeatures, DuelRecord>();

@@ -1,5 +1,5 @@
 'use client';
-import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/src/types/message';
+import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/types/message';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useAccount, useConnectorClient, useSignMessage } from 'wagmi';
 import { evaluateAuthFailure, NO_RETRY_CLOSE_CODES } from '@/ws/lib/close-policy';

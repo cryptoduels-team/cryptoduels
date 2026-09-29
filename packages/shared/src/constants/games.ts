@@ -44,6 +44,13 @@ export const GAME_META: Record<GT, GameMeta> = Object.freeze({
     description: 'Reflejos contra reflejos en tiempo real.',
     durationSeconds: 120,
   },
+  [GT.ROCK_PAPER_SCISSORS]: {
+    id: GT.ROCK_PAPER_SCISSORS,
+    name: 'Piedra, papel o tijera',
+    slug: 'rock-paper-scissors',
+    description: 'El sistema asigna piedra, papel o tijera. El ganador se decide con la semilla.',
+    durationSeconds: 8,
+  },
 } as const satisfies Record<GT, GameMeta>);
 
 /** Backward-compat: derived from GAME_META — do not edit directly. */

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/src/types/message';
+import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/types/message';
 import { useCallback, useMemo, useReducer, useRef } from 'react';
 import { gameReducer } from '@/ws/state/game-reducer';
 import { INITIAL_GAME_STATE } from '@/ws/state/game-state';

@@ -10,13 +10,12 @@
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { encodeFunctionData, parseUnits } from 'viem';
-import { deployFixture, withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
+import { deployFixture, withActiveDuelFixture } from './helpers/fixtures.js';
 
 // New default seeded by reinitializeV4. Matches V4 spec.
 const DEFAULT_EMERGENCY_TIMEOUT = 300n;
 // New constant for cancelDuel (replaces old 2000). 10 min @ 2s Saigon.
-const NEW_CANCEL_DELAY = 300n;
+const _NEW_CANCEL_DELAY = 300n;
 // Storage bounds enforced by setEmergencyTimeoutBlocks.
 const MIN_TIMEOUT = 75n;
 

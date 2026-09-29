@@ -1,156 +1,190 @@
-# Runbook — Ciclo de vida de los runners de CI (sesión, no sondeo)
+# Runbook — Política de runners de CI (sesión, no sondeo)
+
+## Política actual: todo hospedado en GitHub, cero infraestructura local
+
+**Fecha de decisión:** 2026-09-28 (tercer mensaje del director: se restaura el modelo de agosto — deploys por integraciones, no por Actions).
+
+### Principio rector
+
+**Todo CI corre sobre GitHub-hosted runners, nada local en ejecución.** No hay
+distros WSL (eliminadas), no hay daemon ni acceso de Inicio, y `LINUX-RUNNER-1`
+y `CHRISTIAN-W11-2` fueron desregistrados. No queda infraestructura self-hosted:
+`CHRISTIAN-W11` se desregistra y se borra `C:\actions-runner` directamente con
+este cambio; no queda fallback transitorio.
+
+### Cadencia
+
+Todos los checks de CI se ejecutan sobre un único sweep programado cada 4 días del mes, a las 03:xx UTC en minutos escalonados (uno por workflow):
+
+| Workflow | Minuto UTC |
+|---|---|
+| type-check | 02 |
+| aderyn | 11 |
+| bdd | 13 |
+| bdd-mutation | 17 |
+| contracts-tests | 19 |
+| e2e | 23 |
+| env-sync | 29 |
+| hooks | 31 |
+| property-tests | 37 |
+| secret-scan | 41 |
+| security-audit | 43 |
+| skills | 47 |
+| slither | 53 |
+| subgraph | 59 |
+| workflows-lint | 05 |
+
+### Push / PR runs: visible como skipped
+
+Los triggers `push` y `pull_request` se mantienen para que los intentos fuera de política sean **VISIBLE como runs skipped**, nunca silent. Todos los jobs reales están gated con `if: github.event_name == 'schedule'`, por lo que un push/PR no consume runner time (los jobs skipped no asignan runner).
+
+### Manual dispatch: bloqueado por diseño
+
+Un `workflow_dispatch` activa el job `policy-guard` que termina con `exit 1` y un mensaje indicando cómo ejecutar fuera de cadencia. Costo: ~1 min de runner time, solo si alguien intenta manualmente.
+
+El guardián vive en un único workflow reutilable `.github/workflows/_policy-guard.yml` (fuente única de verdad) que todas las 15 gates invocan con `uses:`. Su mensaje de rechazo incluye la razón de cuota (2,236 min usados en septiembre 2026 sobre los 2,000 del Free plan) y enlaza a esta runbook. El workflow reutilable declara explícitamente `permissions: contents: read`. El nombre visible del job (`CI policy block (schedule only)`) se mantiene en el callable, no en los llamadores.
+
+### Riesgo aceptado: latencia de verificación (decisión del director, 2026-09-28)
+
+Gatear todos los jobs reales a `schedule` significa que **push y pull_request no
+verifican nada**: la señal de regresión pasa de minutos (en el PR) a como mucho
+un sweep cada 4 días, y el cron es best-effort — medido el 2026-09-28 con 6,5 h
+de retraso en `property-tests`. Además, mientras el bloqueo de Billing siga
+activo, **ni siquiera el sweep ejecuta**: hoy no corre ninguna verificación
+hosted. Ambos puntos son una decisión explícita del director para no quemar la
+cuota free con 16 checks en cada push, aceptando a sabiendas esa latencia.
+
+Escape hatch: si se cuela una regresión y hace falta verificar antes del sweep,
+quitar `&& github.event_name == 'schedule'` de los jobs del workflow afectado en
+un commit puntual (el `policy-guard` sigue bloqueando los dispatch manuales) y
+revertirlo después. Ese commit ejecuta los jobs en hosted y consume cuota.
+
+### Cron es best-effort
+
+GitHub documenta delays de 5–30 minutos para cron; reportes de la comunidad 2026 muestran horas (este repo midió 6.5 h de delay el 2026-09-28). La cadencia, no la precisión, es el contrato.
+
+## Quota math (free tier, hosted only)
+
+Fuente: [docs.github.com/en/actions/concepts/billing-and-usage](https://docs.github.com/en/actions/concepts/billing-and-usage), verificado 2026-09-28.
+
+- **2,000 min/mes** incluidos (Linux x1 multiplier, private repos)
+- Sweep completo medido: ≈ 22 min de job time ≈ 35–45 min de runner time (incluyendo checkout, setup, installs)
+- 8 sweeps/mes ≈ 280–360 min (14–18% de quota)
+- Sin un payment method válido, el uso se **bloquea** una vez que se agota la cuota — esto no afecta el uso de la cuota incluida, pero sí cualquier excedente
+- Los runners self-hosted son gratuitos, pero **ya no existen** en este repositorio (decisión 2026-09-28, supraseda decisiones anteriores)
+
+### ¿Por qué está bloqueado el hosted?
+
+La cuenta actualmente falla antes del step 1 con la anotación de GitHub: "recent account payments have failed or your spending limit needs to be increased". Para diagnosticar:
+
+1. Ir a **Settings → Billing & plans**
+2. Verificar usage-vs-quota (si usage está en 2,000 min, el reset mensual lo libera)
+3. Verificar cualquier alerta de pago (que debe arreglarse manualmente)
+
+No podemos leer esto de forma no interactiva (`gh auth refresh -s user` requiere intervención del user).
+
+### Límites relevantes (docs.github.com/en/actions/reference/limits)
+
+- 6h por job (workflow puede configurar menos; este repo usa `timeout-minutes`)
+- Archivo de workflow ≤ 500KB
+- Matrix ≤ 256 jobs
+- Cache ≤ 10GB/repo
+
+## Historial (lecciones y prácticas ya no vigentes)
+
+#### deploy-worker.yml: workflow retirado (2026-09-22 → 2026-09-28)
+
+El workflow `deploy-worker.yml` existió del 2026-09-22 al 2026-09-28 como camino
+authoritativo de deploy para el worker service a través de GitHub Actions hosted.
+Fallo desde 2026-09-24 y fue retirado el 2026-09-28 (tercer mensaje) porque:
+
+1. Los hosted runs están bloqueados por billing (ya no ejecuta nada).
+2. El director decide que **no debe usarse GitHub Actions para deploys**, como en
+   agosto: los deploys regresan a las integraciones (Railway → GitHub→Railway
+   integration, Vercel → integración Vercel verificada en vivo con un Preview por
+   push hoy).
+3. Esto elimina toda razón para mantener un runner self-hosted local.
+
+**Caveat:** La integración GitHub→Railway se encontró previamente no confiable en
+este proyecto (saltó deploys y dejó producción 234 commits atrasada). El director
+debe confirmar en el dashboard de Railway que **Auto-deploy está habilitado** para
+el servicio worker; no se puede verificar desde el repositorio (no existe webhook
+de repo).
+
+Deploys de Vercel funcionan normalmente por integración: hoy hay un deploy `Preview`
+por push (ej. sha `3fa8c5ca`), verificable en `https://api.github.com/repos/{repo}/deployments`.
+
+### WSL distro collision (medida)
+
+Compartir una sola distro de WSL `Ubuntu` entre dos runners simultáneos provocó failures en tres checks que antes pasaban. Fue la razón de que el runner Linux se aislara en su propia distro (`UbuntuRunner`). Irrelevante en la práctica actual (WSL fue eliminado de la máquina el 2026-09-28), pero aplica si algún día se vuelve a usar WSL para dos consumidores a la vez.
+
+### Aderyn crash
+
+v0.6.8 crash con `Fatal compiler bug!` al ingestar ASTs de este proyecto. Reproducido en Linux vía WSL — es un bug upstream. Esta lección es histórica: el gate ya corre natively, pero el crash sigue existiendo (gate known-red, no green).
+
+### On-demand daemon — RETIRADO
+
+El daemon `scripts/runner-on-demand.mjs` se eliminó junto con esta decisión. Ya no existe infraestructura local que despertar.
+
+- **CHRISTIAN-W11**: runner Windows self-hosted que el daemon despertaba solo para deploys tras merge a main. Fue desregistrado de GitHub Actions.
+- **LINUX-RUNNER-1** y distros WSL (`UbuntuRunner`, `Ubuntu`): eliminados de la máquina.
+- **Startup shortcut**: `CryptoDuels Runner On-Demand.lnk` removido de `%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup`.
+
+La tabla de runners configurados, los comandos PowerShell de verificación y toda la sección del daemon son **historia**. No dejar ninguna sección que se lea como instrucciones vigentes para runners self-hosted, WSL o el daemon.
+
+### pnpm Windows shim
+
+pnpm 12's Windows shim (pnpm.cmd -> .pnpm-shim-v1.exe) salía 0 cuando pnpm fallaba. Resuelto al migrar a ubuntu-latest con bash.
+
+### gitleaks no existe para Windows
+
+la release no publica `.tar.gz` para Windows. Resuelto al migrar a linux x64 binary.
+
+### actionlint glob no expandido en PowerShell
+
+PowerShell no expande globs para comandos nativos. Resuelto al migrar a bash.
+
+### WSL path conversion
+
+`wslpath` perdía backslashes. Resuelto sin WSL.
 
 ## ¿Qué es un runner de GitHub Actions?
 
-Un runner es un agente que ejecuta los jobs de un workflow de GitHub Actions.
-GitHub ofrece runners alojados (`ubuntu-latest`, `windows-latest`, `macos-latest`)
-pero **este repositorio no tiene acceso a ellos**: el plan de la cuenta no incluye
-hosted runners de GitHub, y cada ejecución contra un runner alojado se queda sin
-pasos (runner vacío, cero jobs).
+Un runner es un agente que ejecuta los jobs de un workflow de GitHub Actions. GitHub ofrece runners alojados (`ubuntu-latest`, `windows-latest`, `macos-latest`).
 
-Por eso se usan **runners auto-alojados** (self-hosted): procesos que corren en
-máquinas físicas propiedad del equipo y que se registran contra el repositorio.
-
-## Runners configurados
-
-| Nombre del host | Directorio | Labels |
-|---|---|---|
-| `CHRISTIAN-W11` | `C:\actions-runner` | `self-hosted, Windows, X64, windows-local` |
-| `CHRISTIAN-W11-2` | `Y:\actions-runner-2` | `self-hosted, Windows, X64, windows-local` |
-
-Cada directorio contiene:
-
-- `run.cmd` — launcher del runner.
-- `_diag/` — logs detallados del runner (incluye `Runner.Listener` y `Runner.Worker`).
-- `_work/` — directorio de trabajo temporal donde se clona el repo y ejecuta cada job.
-
-Los logs de `Runner.Listener` están en `<dir>/_diag/Runner.<fecha>.log`.
-
-## Modelo de ejecución por sesión (sin sondeo)
-
-### Punto de entrada
-
-El script `scripts/ci-run.ps1` es el único punto de entrada. Reemplaza al antiguo
-`scripts/runner-autoscale.ps1`.
-
-**Subcomandos disponibles:**
-
-| Subcomando | Uso |
-|---|---|
-| `start` | Arranca todos los runners configurados que no estén corriendo (ventana oculta). |
-| `stop` | Detiene los listeners y workers atribuidos a los directorios configurados. |
-| `watch` | Espera a que la cola y los runs en curso se vacíen, luego para (límite de 60 min por defecto). |
-| `run -- <cmd>` | `start` → ejecuta `<cmd>` → `watch` → `stop`. Flujo normal. |
-
-**Flujo normal (CI lanzado desde esta máquina):**
-
-```powershell
-# Ejemplo: lanzar un workflow, esperar a que termine, y apagar los runners.
-ci-run.ps1 run -- gh workflow run ci.yml -f ref=main
-```
-
-**Flujo manual (CI lanzado desde otro sitio):**
-
-```powershell
-# Cuando CI se lanza desde la web (merge, cron, Dependabot), no hay evento local.
-# El usuario inicia la sesión manualmente cuando le conviene.
-ci-run.ps1 start          # Arranca los runners sin ventana
-# ... espera a que los jobs terminen ...
-ci-run.ps1 stop           # O simplemente cierra la consola
-```
-
-### ¿Por qué no hay un timer?
-
-El modelo anterior usaba una tarea programada cada cinco minutos (`runner-autoscale.ps1`).
-Se eliminó por dos razones:
-
-1. **Parpadeo en pantalla**: el Programador de tareas lanza una aplicación de
-   consola, así que aparecía una ventana cada cinco minutos. Inaceptable.
-2. **Sondeo donde hay un evento**: cuando el CI se lanza desde esta máquina,
-   **sabemos cuándo empieza**. No hace falta preguntar cada cinco minutos si hay
-   trabajo; el `watch` de `ci-run.ps1` consulta la API hasta que la cola y los
-   runs en curso se vacíen.
-
-El ciclo de vida del runner es la sesión de quien lanzó CI, no un proceso
-residente permanente.
-
-### Atribución estricta de procesos
-
-`ci-run.ps1` usa `Get-CimInstance Win32_Process -Filter "Name LIKE 'Runner.Listener%'"`
-para encontrar los listeners. El nombre de imagen en Windows incluye la extensión
-`.exe`, por lo que un filtro sin `%` no encuentra nada. Se combinan
-`CommandLine` y `ExecutablePath` contra el directorio configurado para atribuir
-PIDs. **Si no puede atribuir procesos a un directorio, registra un `WARN` y no
-mata nada.**
-
-### Runs zombies
-
-Una run encolada hace 11 días (id 34749130176) quedó en `status=queued` y no se
-puede cancelar. El `watch` la ignera si es anterior a la ventana de `-FreshnessHours`
-(default 24 horas). Se loguea como `STALE` y no bloquea la parada.
-
-## Límite conocido y honesto
-
-Si el CI se lanza **sin** pasar por esta máquina (merge en la web, cron,
-Dependabot), no hay evento local: los runs esperan en cola hasta que alguien
-ejecute `ci-run.ps1 start`. Es el precio de no tener un proceso residente, y es
-una decisión consciente.
-
-La raíz real del problema es que la cuenta no tiene runners de GitHub alojados.
-Con hosted runners o con una máquina siempre encendida, este problema desaparece.
+**No existen runners self-hosted.** Todos los workflows (checks y deploys) ejecutan sobre hosted runners de GitHub.
 
 ## Postura de seguridad
 
 | Aspecto | Detalle |
 |---|---|
-| **Repo privado** | El runner solo puede ver `cryptoduels-team/cryptoduels`. |
-| **Sin secretos almacenados** | El script usa `gh` (ya autenticado en la máquina). No guarda tokens ni claves. |
-| **Ejecución de código** | El runner clona y ejecuta código del repo en esta máquina. Un workflow malicioso tendría acceso al filesystem local. |
-| **Fase 2 (JIT/ephemeral)** | Se puede migrar a runners efímeros de GitHub que se crean y destruyen por job (más seguro, pero requiere hosted runners). |
-
-## Costos medidos
-
-| Estado | Memoria residente | CPU |
-|---|---|---|
-| `Runner.Listener` idle | ~73 MB cada uno | ~0.17% de un core |
-| Job `node` en ejecución | ~281 MB | variable |
-| Job `chrome` (Playwright) | ~124–177 MB | variable |
-
-Un runner ocioso cuesta menos del 0.2% de un core y ~73 MB de RAM — insignificante
-para un PC, pero acumulable si hay muchos runners.
+| **Repo privado** | Los hosted runners tienen acceso al repo `cryptoduels-team/cryptoduels`. |
+| **Sin secretos almacenados** | El workflow usa secrets de GitHub Actions, no tokens locales. |
+| **Ejecución de código** | El runner clona y ejecuta código del repo. Un workflow malicioso tendría acceso al filesystem efímero del runner. |
+| **Infraestructura cero local** | No hay runner, daemon, ni WSL en la máquina del desarrollador. |
 
 ## Comandos útiles
 
-### Ver en seco (dry-run)
+> **Nota:** todos los comandos que siguen corresponden a la era self-hosted ya retirada. No ejecutar ninguno de ellos en el contexto actual.
+
+### Ver en seco (dry-run) — HISTÓRICO
 
 ```powershell
-# Simulación: no muta nada, no inicia ni detiene procesos.
 ci-run.ps1 start -DryRun
 ci-run.ps1 stop -DryRun
 ci-run.ps1 watch -DryRun -FreshnessHours 24
-# Watch con límite de tiempo:
-ci-run.ps1 watch -DryRun -MaxWatchMinutes 30
 ```
 
-### Ver procesos corriendo
+### Ver procesos corriendo — HISTÓRICO
 
 ```powershell
-Get-CimInstance Win32_Process -Filter "Name LIKE 'Runner.Listener%"
-Get-CimInstance Win32_Process -Filter "Name LIKE 'Runner.Worker%"
+Get-CimInstance Win32_Process -Filter "Name LIKE 'Runner.Listener%'"
+Get-CimInstance Win32_Process -Filter "Name LIKE 'Runner.Worker%'"
 ```
 
-### Forzar parada de todos los runners
+### Forzar parada de todos los runners — HISTÓRICO
 
 ```
 ci-run.ps1 stop
 ci-run.ps1 stop -CleanWork  # también borra _work*
 ```
-
-### Límite de watch
-
-El modo watch tiene un límite de 60 minutos por defecto (`-MaxWatchMinutes`). Cuando se excede, el script loguea que ha abandonado y para los runners para no esperar indefinidamente. Se puede ajustar:
-
-```
-ci-run.ps1 watch -MaxWatchMinutes 120
-```
-

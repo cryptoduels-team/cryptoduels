@@ -13,7 +13,7 @@
  *   #10 — handleChessMove: chess:move_made broadcast when clock-timeout fired (resolving status)
  */
 
-import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
+import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';

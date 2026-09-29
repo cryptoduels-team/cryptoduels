@@ -9,8 +9,8 @@
  *   bus.on('DuelResolved', (payload) => { ... });
  */
 import { EventEmitter } from 'node:events';
-import type { PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { PongReplayEntry } from '@cryptoduels/shared/games/pong/types';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { ChessEndReason, ReplayEntry } from '../chess/types.js';
 import { logger } from '../logger.js';
 
@@ -113,6 +113,12 @@ export interface DomainEvents {
     createdAt: number;
     ageMs: number;
     onChainStatus: 'ACTIVE' | 'RESOLVED' | 'CANCELLED';
+  };
+
+  /** On-chain DuelSeedStored event — VRF callback carrying the draw seed */
+  DuelSeedStored: {
+    duelId: bigint;
+    seed: bigint;
   };
 }
 

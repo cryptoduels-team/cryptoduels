@@ -13,8 +13,8 @@
  * Capa 2: BDD mock infrastructure
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import type { DomainEvents, TypedEventBus } from '../src/infra/event-bus.js';
 import { logger } from '../src/logger.js';
 import type { TestableVault } from '../src/testable-vault.js';

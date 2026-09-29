@@ -1,7 +1,7 @@
 'use client';
 
-import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers';
+import type { TierConfig } from '@cryptoduels/shared/constants/tiers';
+import { TIERS } from '@cryptoduels/shared/constants/tiers';
 import { useReadContracts } from 'wagmi';
 import { CHAIN_ID, VAULT_ADDRESS } from '@/contracts/addresses';
 import { vaultAbi } from '@/contracts/vault-abi';

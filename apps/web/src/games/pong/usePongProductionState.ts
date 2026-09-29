@@ -6,12 +6,8 @@
  * authoritative — local physics never decides funds.
  */
 
-import {
-  FIELD_HEIGHT,
-  FIELD_WIDTH,
-  type PongState,
-} from '@cryptoduels/shared/src/games/pong/physics';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
+import { FIELD_HEIGHT, FIELD_WIDTH, type PongState } from '@cryptoduels/shared/games/pong/physics';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { applySnapshot } from '@/games/pong/applySnapshot';
 import { createPredictor, onLocalInput, type PredictorState } from '@/games/pong/predictor';

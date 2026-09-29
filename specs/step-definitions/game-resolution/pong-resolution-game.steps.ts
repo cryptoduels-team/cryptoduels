@@ -16,9 +16,10 @@
  * `pong-resolution-shared.steps.ts` to avoid duplicate registration.
  */
 
-import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics.js';
-import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
+import { FIELD_HEIGHT } from '@cryptoduels/shared/games/pong/physics';
+import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/games/pong/types';
 import { Given, Then, When } from '@cucumber/cucumber';
+import type { DrawSeedService } from '../../../apps/worker/src/chess/resolver.js';
 import type { DuelCreator } from '../../../apps/worker/src/duels/creator.js';
 import type { DuelStateManager } from '../../../apps/worker/src/duels/state.js';
 import {
@@ -64,9 +65,13 @@ Given(
       ball: { x: 400, y: 250, vx: 300, vy: 0, speed: 300 },
       p1Y: 250,
       p2Y: 250,
+      p1TargetY: 250,
+      p2TargetY: 250,
       score: { p1: 0, p2: 0 },
       serving: false,
       timeRemainingMs: 60000,
+      botSlot: null,
+      suddenDeathMs: 0,
       inputQueues: { p1: [], p2: [] },
       lastProcessedSeq: { p1: 0, p2: 0 },
       replayLog: [],
@@ -367,6 +372,11 @@ When(/^se computa el replay hash via PongResolver$/, function (this: BDDWorld) {
       resolveSkillDuelDraw: async () => {},
     } as unknown as DuelCreator,
     { getDuel: () => null } as unknown as DuelStateManager,
+    {
+      requestDrawSeed: async () => {},
+      resolveDrawSeed: async () => {},
+      resumePendingDraw: async () => {},
+    } as unknown as DrawSeedService,
   );
   s._replayHash = resolver.computeReplayHash(replayLog);
 });
@@ -615,6 +625,11 @@ Then(/^hashes computados desde el mismo replay log son identicos$/, function (th
       resolveSkillDuelDraw: async () => {},
     } as unknown as DuelCreator,
     { getDuel: () => null } as unknown as DuelStateManager,
+    {
+      requestDrawSeed: async () => {},
+      resolveDrawSeed: async () => {},
+      resumePendingDraw: async () => {},
+    } as unknown as DrawSeedService,
   );
   const secondHash = resolver.computeReplayHash(replayLog);
 

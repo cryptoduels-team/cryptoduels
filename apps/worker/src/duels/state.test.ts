@@ -2,7 +2,7 @@
  * Duel state manager tests — tracking, resolution, cancellation.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { DuelStateManager, WorkerDuelStatus } from './state.js';
 
@@ -28,6 +28,53 @@ describe('DuelStateManager', () => {
 
   beforeEach(() => {
     manager = new DuelStateManager();
+  });
+
+  describe('scanRedisPendingDrawSeeds', () => {
+    /**
+     * Minimal ioredis-compatible mock that only exposes the methods needed
+     * by `scanRedisPendingDrawSeeds`: scan, hgetall, del.
+     */
+    function makeRedisMock(scanResponses: Array<[number | string, string[]]>) {
+      let scanIndex = 0;
+      return {
+        scan: async (_cursor: string | number, ..._args: string[]): Promise<[string, string[]]> => {
+          const resp = scanResponses[scanIndex++];
+          return [String(resp[0]), resp[1]];
+        },
+        hgetall: async (_key: string) => ({
+          replayHash:
+            '0x000000000000000000000000000000000000000000000000000000000000dead' as `0x${string}`,
+          requestedAt: String(Date.now()),
+        }),
+        del: async (_key: string) => 1,
+      } as unknown as import('ioredis').Redis;
+    }
+
+    it('SCAN: first call returns a non-zero cursor, second call returns "0"', async () => {
+      const redis = makeRedisMock([
+        ['1', ['pending-draw-seed:42']],
+        ['0', []],
+      ]);
+      const managerWithRedis = new DuelStateManager({ redis });
+
+      const results = await managerWithRedis.scanRedisPendingDrawSeeds();
+      expect(results).toHaveLength(1);
+      expect(results[0]!.duelId).toBe('42');
+    });
+
+    it('SCAN: loop terminates when cursor comes back as number 0', async () => {
+      // Mock that returns numeric 0 (some environments may do this).
+      const redis = makeRedisMock([
+        ['1', ['pending-draw-seed:7']],
+        [0, []],
+      ]);
+      const managerWithRedis = new DuelStateManager({ redis });
+
+      const results = await managerWithRedis.scanRedisPendingDrawSeeds();
+      expect(results).toHaveLength(1);
+      expect(results[0]!.duelId).toBe('7');
+    });
   });
 
   describe('addDuel', () => {

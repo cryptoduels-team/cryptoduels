@@ -1,5 +1,5 @@
-import { GAME_META } from '@cryptoduels/shared/src/constants/games';
-import { GameType } from '@cryptoduels/shared/src/types/duel';
+import { GAME_META } from '@cryptoduels/shared/constants/games';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import { CoinFlipAnimation } from '@/games/coin-flip/CoinFlipAnimation';
 import { interpretResult } from '@/games/coin-flip/resolver';
 import type { GamePlugin } from '@/games/types';

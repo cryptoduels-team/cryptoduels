@@ -23,6 +23,8 @@ name: E2E (Playwright)
 # (Saigon/Railway) and keep their own config, deliberately out of this job.
 
 on:
+  schedule:
+    - cron: '23 3 */4 * *'
   pull_request:
     branches: [main]
     # Every path that can break a browser spec, plus the workspace inputs that change
@@ -62,12 +64,16 @@ concurrency:
 permissions:
   contents: read
 
-# Self-hosted runner required (GitHub free tier — no hosted minutes). Register via WSL2/Ubuntu: https://docs.github.com/en/actions/hosting-your-own-runners
 jobs:
+  policy-guard:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/_policy-guard.yml
+
   e2e:
     name: Playwright (chromium)
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 45
+    if: github.event_name == 'schedule'
 
     steps:
       - name: Checkout
@@ -81,25 +87,23 @@ jobs:
           # repository consumes git or gh credentials (audited 2026-09-23).
           persist-credentials: false
 
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
       - name: Setup Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
+          # Cache the pnpm store: every saved minute counts against the 2,000-min free quota.
+          cache: 'pnpm'
 
       - name: Verify pnpm
-        shell: powershell
         run: |
-          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).packageManager.Split('@')[1]
-          $actual = try { pnpm --version } catch { $null }
-          Write-Host "pnpm $actual (packageManager: $expected)"
-          if ([string]::IsNullOrWhiteSpace($actual)) {
-            Write-Error "pnpm is not on PATH on this runner"
-            exit 1
-          }
-          if ($actual -ne $expected) {
-            Write-Error "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."
-            exit 1
-          }
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
+          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
 
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
@@ -108,25 +112,12 @@ jobs:
       - name: Select specs for this change
         id: select
         if: github.event_name == 'pull_request'
-        shell: bash
-        # `BASE_REF` goes through `env:` like the other selector values. `${{ }}` is
-        # substituted into the script before the shell parses it. `github.base_ref` is
-        # pinned to `main` by the `branches` filter above, so this is not exploitable
-        # today — but it should not be the branch filter that makes it safe when the
-        # same file already routes three other values defensively.
+        run: node scripts/e2e-affected.mjs --base "origin/$BASE_REF" >> "$GITHUB_OUTPUT"
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: node scripts/e2e-affected.mjs --base "origin/$BASE_REF" >> "$GITHUB_OUTPUT"
 
       - name: Show selection reason
         if: github.event_name == 'pull_request'
-        shell: bash
-        # Never interpolate selector output into `run:` with `${{ }}`. That text is
-        # substituted into the script BEFORE the shell parses it, so a path from the
-        # PR's own diff — `reason` embeds one — would be executed as shell syntax.
-        # On a `pull_request` trigger the checkout is untrusted fork code. Going through
-        # `env:` means the shell only ever sees an expanded variable, and variable
-        # expansion does not re-run command substitution.
         env:
           REASON: ${{ steps.select.outputs.reason }}
         run: echo "Running $REASON"
@@ -153,7 +144,6 @@ jobs:
       # word-splits into separate file arguments, which is what Playwright needs.
       - name: Run money paths (blocking)
         if: github.event_name == 'pull_request'
-        shell: bash
         working-directory: apps/web
         env:
           CI: 'true'
@@ -169,7 +159,6 @@ jobs:
       # tier fails and the broader picture matters most. Measured on the first PR run.
       - name: Run advisory specs (non-blocking)
         if: always() && github.event_name == 'pull_request' && steps.select.outputs.advisory != ''
-        shell: bash
         continue-on-error: true
         working-directory: apps/web
         env:
@@ -182,7 +171,6 @@ jobs:
       # `main` — there is no scheduled run behind it any more.
       - name: Run full suite (push and manual)
         if: github.event_name != 'pull_request'
-        shell: bash
         working-directory: apps/web
         run: |
           pnpm exec playwright test --project=chromium \
@@ -203,34 +191,32 @@ jobs:
   # Every run: compares against stored baselines; uploads diff artifacts on failure.
   visual-baselines:
     name: Playwright visual baselines (chromium)
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 30
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.event_name == 'schedule'
 
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38bb85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: 22
+          # Cache the pnpm store: every saved minute counts against the 2,000-min free quota.
+          cache: 'pnpm'
 
       - name: Verify pnpm
-        shell: powershell
         run: |
-          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).packageManager.Split('@')[1]
-          $actual = try { pnpm --version } catch { $null }
-          Write-Host "pnpm $actual (packageManager: $expected)"
-          if ([string]::IsNullOrWhiteSpace($actual)) {
-            Write-Error "pnpm is not on PATH on this runner"
-            exit 1
-          }
-          if ($actual -ne $expected) {
-            Write-Error "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."
-            exit 1
-          }
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
+          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
 
       - run: pnpm install --no-frozen-lockfile
 
@@ -257,4 +243,3 @@ jobs:
           name: visual-diff-artifacts
           path: apps/web/test-results/
           retention-days: 14
-

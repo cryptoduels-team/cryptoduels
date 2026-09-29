@@ -63,9 +63,6 @@ const mockConfig: Config = {
   vrfEstimatorGasPriceFloorGwei: 21,
   vrfEstimatorBufferBps: 15000,
   vrfCallbackGasLimit: 500_000,
-  seedCourierEnabled: false,
-  mainnetVrfRpcUrl: '',
-  mainnetVrfConsumerAddress: '' as const,
 } as Config;
 
 describe('EventListener — dry-run', () => {

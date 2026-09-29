@@ -294,17 +294,6 @@ export const config = Object.freeze({
   vrfEstimatorBufferBps: optionalInt('VRF_ESTIMATOR_BUFFER_BPS', 15000),
   /** Callback gas limit for VRF estimate call (default: 500000) */
   vrfCallbackGasLimit: optionalInt('VRF_CALLBACK_GAS_LIMIT', 500_000),
-
-  // --- Seed courier (external VRF fallback) ---
-  /** Enable the seed courier that bridges mainnet VRF seeds to Saigon duels (default: false) */
-  seedCourierEnabled: optional('SEED_COURIER_ENABLED', 'false') === 'true',
-  /** Ronin mainnet RPC URL for the seed courier to watch VRF fulfillment events */
-  mainnetVrfRpcUrl: optional('MAINNET_VRF_RPC_URL', ''),
-  /** MinimalVRFConsumer address on mainnet (set after deploy-mainnet-seed-consumer.ts). Required when seedCourierEnabled=true. */
-  mainnetVrfConsumerAddress: (() => {
-    const raw = optional('MAINNET_VRF_CONSUMER_ADDRESS', '');
-    return raw === '' ? ('' as const) : validateAddress(raw, 'MAINNET_VRF_CONSUMER_ADDRESS');
-  })(),
 });
 
 export type Config = typeof config;

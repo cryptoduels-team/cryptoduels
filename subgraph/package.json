@@ -7,7 +7,7 @@
     "build": "graph build",
     "deploy": "goldsky subgraph deploy $SUBGRAPH_NAME/$SUBGRAPH_VERSION --path .",
     "test": "pnpm run test:node && pnpm run test:graph",
-    "test:node": "node --import tsx --test tests/*.test.ts",
+    "test:node": "node --import tsx --test tests-node/*.test.ts",
     "test:graph": "graph test"
   },
   "devDependencies": {

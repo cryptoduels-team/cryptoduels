@@ -5,7 +5,6 @@ import { useRouter } from 'next/navigation';
 import { useReducer, useRef } from 'react';
 import { MOCK_OPPONENT_ADDRESS, MOCK_PLAYER_ADDRESS } from '@/duels/data/duel-constants';
 import { phaseVariants } from '@/duels/lib/phase-variants';
-import type { DuelOutcome } from '@/duels/types';
 import { buildSkillDuelResult } from '@/duels/ui/build-skill-duel-result';
 import { DuelContextPill } from '@/duels/ui/DuelContextPill';
 import { DuelNav } from '@/duels/ui/DuelNav';
@@ -33,10 +32,8 @@ import { useWsContext } from '@/ws/WebSocketProvider';
 
 const PROD_ADDRESS_SENTINEL = '0x0000000000000000000000000000000000000000' as const;
 
-function getGlowColor(phase: SkillPhase, outcome?: DuelOutcome): string {
+function getGlowColor(phase: SkillPhase): string {
   if (phase === 'waiting' || phase === 'playing') return 'var(--matchmaking-glow-searching)';
-  if (outcome === 'win') return 'var(--duel-glow-win)';
-  if (outcome === 'draw') return 'var(--duel-glow-draw)';
   return 'var(--duel-glow-lose)';
 }
 
@@ -180,7 +177,7 @@ export function SkillDuelContent({
     push(`/matchmaking?game=${gameId}&tier=${tierId}`);
   }
 
-  const glowColor = getGlowColor(phase, duelResult?.outcome);
+  const glowColor = getGlowColor(phase);
 
   return (
     <div

@@ -6,22 +6,22 @@ Feature: Mensajes del cliente al servidor (WS)
   Para interactuar con el matchmaking y los duelos
 
   @bdd @critical
-  Scenario: Unirse a la cola con tier 1 y coin flip
+  Scenario: Unirse a la cola con tier 1 y ajedrez
     Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000001"
-    When el jugador envia el mensaje { type: "queue:join", payload: { tier: 1, gameType: 0 } }
+    When el jugador envia el mensaje { type: "queue:join", payload: { tier: 1, gameType: 3 } }
     Then debe recibirse mensaje de confirmacion "queue:joined"
 
   @bdd @critical
-  Scenario: Unirse a la cola con tier 3 y dados
+  Scenario: Unirse a la cola con tier 3 y pong
     Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000002"
-    When el jugador envia el mensaje { type: "queue:join", payload: { tier: 3, gameType: 1 } }
+    When el jugador envia el mensaje { type: "queue:join", payload: { tier: 3, gameType: 4 } }
     Then debe recibirse mensaje de confirmacion "queue:joined"
 
   @bdd @critical
-  Scenario: Unirse a la cola con tier 6 y mayor o menor
+  Scenario: Rechazar la seleccion de un juego instantaneo en la cola
     Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000003"
     When el jugador envia el mensaje { type: "queue:join", payload: { tier: 6, gameType: 2 } }
-    Then debe recibirse mensaje de confirmacion "queue:joined"
+    Then debe recibirse mensaje de error "INVALID_MESSAGE"
 
   @bdd
   Scenario: Unirse a la cola sin gameType (pool instant)
@@ -92,8 +92,8 @@ Feature: Mensajes del cliente al servidor (WS)
   @bdd
   Scenario: Validacion — requestId duplicado en duel:choose
     Given un jugador autenticado con wallet "0x0000000000000000000000000000000000000016"
-    When el jugador envia el mensaje { type: "duel:choose", requestId: "abc123", payload: { duelId: "456", choice: "CARA", timestamp: 1700000000 } }
-    And el jugador envia el mensaje { type: "duel:choose", requestId: "abc123", payload: { duelId: "789", choice: "CRUZ", timestamp: 1700000001 } }
+    When el jugador envia el mensaje { type: "duel:choose", v: 1, requestId: "01BX5ZP6ZJ0E9B1R4YMGQ0CWKP", payload: { duelId: "456", choice: "CARA", timestamp: 1700000000 } }
+    And el jugador envia el mensaje { type: "duel:choose", v: 1, requestId: "01BX5ZP6ZJ0E9B1R4YMGQ0CWKP", payload: { duelId: "456", choice: "CRUZ", timestamp: 1700000001 } }
     Then debe recibirse mensaje de error "DUPLICATE_REQUEST_ID"
 
   @bdd

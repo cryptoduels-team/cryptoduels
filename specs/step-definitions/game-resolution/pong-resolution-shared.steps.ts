@@ -10,9 +10,9 @@
  * Language: Spanish (RAE).
  */
 
-import { mulberry32 } from '@cryptoduels/shared/src/games/pong/rng.js';
+import { mulberry32 } from '@cryptoduels/shared/games/pong/rng';
 
-import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/src/games/pong/types.js';
+import type { PongInput, PongReplayEntry } from '@cryptoduels/shared/games/pong/types';
 import { Before } from '@cucumber/cucumber';
 import type { PongGameManager } from '../../../apps/worker/src/games/pong/game-manager.js';
 import { stepPongGame } from '../../../apps/worker/src/games/pong/step.js';

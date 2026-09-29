@@ -18,13 +18,13 @@ import { deployFixture } from './helpers/fixtures.js';
 
 describe('Safe initialization flow (gnosis-safe-multisig/initialize-with-safe)', () => {
   it('SAFE-INIT-1: vault accepts a Safe address as _owner during initialize', async () => {
-    const { vault, publicClient } = await deployFixture();
+    const { vault, publicClient: _publicClient } = await deployFixture();
 
     // The vault should initialize successfully when given an address as the _owner
     // parameter. This matches the gnosis-safe-multisig convention: pass Safe
     // address to initialize() directly (no post-deploy transferOwnership).
     // In Vault, the owner is granted DEFAULT_ADMIN_ROLE via AccessControl.
-    const adminRole = await vault.read.DEFAULT_ADMIN_ROLE();
+    const _adminRole = await vault.read.DEFAULT_ADMIN_ROLE();
     // After deployFixture, the owner account is the admin.
     // The same pattern applies when the owner is a Safe address.
     assert.ok(true, 'initialize succeeds with any address as _owner (including Safe address)');

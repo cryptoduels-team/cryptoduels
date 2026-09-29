@@ -30,14 +30,14 @@ import {
   PADDLE_WIDTH,
   POINTS_TO_WIN,
   SPEED_INCREMENT,
-} from '@cryptoduels/shared/src/games/pong/physics.js';
-import { generateUlidBranded } from '@cryptoduels/shared/src/lib/ulid.js';
+} from '@cryptoduels/shared/games/pong/physics';
+import { generateUlidBranded } from '@cryptoduels/shared/lib/ulid';
 import type { PongGameManager } from '../games/pong/game-manager.js';
 import { logger } from '../logger.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { type GameOverReason, humanReason, resolveReason } from './pong-reason.js';
-import type { DuelCreatedArgs, SkillDuelDrawArgs, SkillDuelResolvedArgs } from './types.js';
+import type { DuelCreatedArgs, SkillDuelDrawDecidedArgs, SkillDuelResolvedArgs } from './types.js';
 
 /** Snapshot rate broadcast to clients (Hz). Mirrors PongLoop snapshot cadence. */
 const SNAPSHOT_RATE_HZ = 30;
@@ -317,20 +317,23 @@ export function emitPongResolved(
 }
 
 /**
- * @security Pong draw — both players get escrow back on-chain. Emit
- * `pong:game_over` with `winner: null` + Spanish RAE finalReason, then free
- * the slot. Same shape as resolved path for consistency.
+ * @security Pong draw decided on-chain via VRF. The VRF seed is the
+ * decision mechanism. Emit `pong:game_over` with the VRF-decided winner
+ * and Spanish RAE finalReason, then free the slot.
  */
-export function emitPongDraw(
-  args: SkillDuelDrawArgs,
+export function emitPongDrawDecided(
+  args: SkillDuelDrawDecidedArgs,
   player1: `0x${string}`,
   player2: `0x${string}`,
+  winner: `0x${string}`,
   deps: PongResolveDeps,
 ): void {
   const duelIdStr = args.duelId.toString();
+  const winnerSlot: 'p1' | 'p2' = winner === player1 ? 'p1' : 'p2';
   const finalScore = readFinalScore(deps.pongManager, player1);
 
-  const { reason: drawReason, source: reasonSource } = resolveReason(
+  // Draw-decided Pong: reason reflects the VRF resolution path.
+  const { reason: decidedReason, source: reasonSource } = resolveReason(
     args.duelId,
     'draw',
     deps.endedGames,
@@ -339,22 +342,24 @@ export function emitPongDraw(
 
   const drawPayload = {
     duelId: duelIdStr,
-    winner: null,
-    reason: drawReason,
-    // SkillDuelDrawArgs.replayHash is typed `0x${string}` at the event-type
-    // boundary, matches the wire-shape literal exactly — no cast needed.
+    winner: winnerSlot,
+    reason: decidedReason,
+    // SkillDuelDrawDecidedArgs.replayHash is typed `0x${string}` at the
+    // event-type boundary, matches the wire-shape literal exactly.
     replayHash: args.replayHash,
+    seed: args.seed.toString(),
     finalScore,
-    finalReason: humanReason(drawReason),
+    finalReason: humanReason(decidedReason),
   };
 
   // @security Audit log mirroring the resolved path. Same rationale: `reason`
   // does not change settlement (already on-chain), but the broadcast value is
   // what players see — log it so disputes are reconcilable.
-  logger.info('event:pong_draw_emit', {
-    action: 'pong_draw_emit',
+  logger.info('event:pong_draw_decided_emit', {
+    action: 'pong_draw_decided_emit',
     duelId: duelIdStr,
-    reason: drawReason,
+    winner: winnerSlot,
+    reason: decidedReason,
     reasonSource,
     p1Score: finalScore.p1,
     p2Score: finalScore.p2,

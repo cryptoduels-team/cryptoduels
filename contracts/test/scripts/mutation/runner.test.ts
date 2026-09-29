@@ -5,7 +5,11 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { generateMutants } from '../../../scripts/mutation/gambit-cli.js';
 import { runMutationCampaign } from '../../../scripts/mutation/mutation-runner.js';
-import { GambitCliError, type Mutant } from '../../../scripts/mutation/types.js';
+import {
+  GambitCliError,
+  type Mutant,
+  MutationRunnerError,
+} from '../../../scripts/mutation/types.js';
 
 /**
  * Detect Gambit availability at module load. Tests that require the real binary
@@ -217,5 +221,74 @@ describe('L2 runMutationCampaign (mutation-runner)', () => {
       ['a', 'b', 'c'],
     );
     assert.ok(calls.every((c) => c.total === 3));
+  });
+
+  it('M6 — primary error with successful restore surfaces the PRIMARY error, not RESTORE_FAILED', async () => {
+    // Using a non-existent test command → runTestCommand rejects with
+    // ENOENT → primaryErr set → restoreFn succeeds → primaryErr rethrown.
+    const mutants = [syntheticMutant('err-test', 'ERROR_CONTENT\n')];
+
+    await assert.rejects(
+      () =>
+        runMutationCampaign({
+          mutants,
+          targetFile: 'sandbox',
+          config: {
+            mutantTimeoutMs: 30_000,
+            testCommand: ['node-that-does-not-exist-xyz', '-e', 'hello'],
+            testCwd: PROJECT_ROOT,
+          },
+          restoreFn: async (_filePath: string, _content: string) => {
+            // successful restore
+          },
+        }),
+      (err) => {
+        // restoreFn succeeded → no RESTORE_FAILED → primaryErr is rethrown
+        assert.ok(
+          !(err instanceof MutationRunnerError && err.code === 'RESTORE_FAILED'),
+          'expected PRIMARY error, not RESTORE_FAILED',
+        );
+        return true;
+      },
+    );
+  });
+
+  it('M7 — failed restore surfaces RESTORE_FAILED; when there was also a primary error, cause carries it', async () => {
+    // Inject a restoreFn that throws → RESTORE_FAILED is thrown.
+    // The test command is non-existent → primaryErr set via ENOENT.
+    // RESTORE_FAILED's `cause` must carry the primary error.
+    const restoreFn = async (_filePath: string, _content: string) => {
+      throw new Error('ENOSPC — simulated restore failure');
+    };
+
+    const mutants = [syntheticMutant('err-restore', 'ERROR_CONTENT\n')];
+
+    await assert.rejects(
+      () =>
+        runMutationCampaign({
+          mutants,
+          targetFile: 'sandbox',
+          config: {
+            mutantTimeoutMs: 30_000,
+            testCommand: ['node-that-does-not-exist-xyz', '-e', 'hello'],
+            testCwd: PROJECT_ROOT,
+          },
+          restoreFn,
+        }),
+      (err) => {
+        // Restore fails → RESTORE_FAILED is thrown.
+        // There is ALSO a primary error (the ENOENT from runTestCommand).
+        // RESTORE_FAILED's `cause` must carry the primary error.
+        assert.ok(err instanceof MutationRunnerError, 'expected a MutationRunnerError');
+        assert.equal(err.code, 'RESTORE_FAILED', 'expected error code RESTORE_FAILED');
+        assert.ok(err.cause instanceof Error, 'expected cause to be an Error');
+        assert.match(
+          (err.cause as Error).message,
+          /not found/,
+          'expected cause to carry the primary ENOENT error',
+        );
+        return true;
+      },
+    );
   });
 });

@@ -238,7 +238,7 @@ async function rewriteSolcConfig(configPath: string): Promise<RewriteSolcConfigR
     });
     await writeFile(configFile, JSON.stringify(rewritten, null, 2), 'utf8');
     return { path: configFile, tmpDir };
-  } catch (err) {
+  } catch (_err) {
     // Temp config creation failed (permissions, disk full) — fall back to the
     // committed config so the campaign still runs with a surfaced solc error.
     if (tmpDir) {

@@ -8,7 +8,6 @@ process.env.SERWIST_SUPPRESS_TURBOPACK_WARNING = '1';
 const require = createRequire(import.meta.url);
 
 const nextConfig = {
-  transpilePackages: ['@cryptoduels/shared'],
   turbopack: {},
   reactCompiler: true,
   experimental: {

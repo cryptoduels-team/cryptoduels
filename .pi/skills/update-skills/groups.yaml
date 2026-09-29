@@ -151,7 +151,6 @@ groups:
     skills:
       - add-game
       - chess-anti-cheat
-      - commit-reveal-games
       - framer-motion-game-animations
 
   patterns:

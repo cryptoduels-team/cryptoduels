@@ -29,23 +29,32 @@ vi.mock('../../logger.js', () => ({
 function makeDuelCreator(): DuelCreator {
   return {
     resolveSkillDuel: vi.fn().mockResolvedValue('0xtx'),
-    resolveSkillDuelDraw: vi.fn().mockResolvedValue('0xtx'),
   } as unknown as DuelCreator;
+}
+
+function makeDrawSeedService(): import('../../chess/resolver.js').DrawSeedService {
+  return {
+    requestDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resolveDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resumePendingDraw: vi.fn().mockResolvedValue(undefined),
+  };
 }
 
 describe('Pong bootstrap — graceful shutdown ordering', () => {
   let bus: TypedEventBus;
   let duelCreator: DuelCreator;
   let duelState: DuelStateManager;
+  let drawSeedSvc: import('../../chess/resolver.js').DrawSeedService;
 
   beforeEach(() => {
     bus = new TypedEventBus();
     duelCreator = makeDuelCreator();
     duelState = new DuelStateManager();
+    drawSeedSvc = makeDrawSeedService();
   });
 
   it('BS.1 — shutdown stops the loop BEFORE unsubscribing the resolver', async () => {
-    const pong = createPongBootstrap({ bus, duelCreator, duelState });
+    const pong = createPongBootstrap({ bus, duelCreator, duelState, drawSeedService: drawSeedSvc });
     pong.loop.start();
     pong.resolver.start(bus);
 
@@ -78,7 +87,7 @@ describe('Pong bootstrap — graceful shutdown ordering', () => {
   });
 
   it('BS.2 — drain failure does NOT skip resolver.stop or manager.shutdown', async () => {
-    const pong = createPongBootstrap({ bus, duelCreator, duelState });
+    const pong = createPongBootstrap({ bus, duelCreator, duelState, drawSeedService: drawSeedSvc });
     pong.loop.start();
     pong.resolver.start(bus);
 
@@ -102,11 +111,13 @@ describe('PH.2 — setGameEndHandler callback populates endedGames cache', () =>
   let localBus: TypedEventBus;
   let localDuelCreator: DuelCreator;
   let localDuelState: DuelStateManager;
+  let localDrawSeedSvc: import('../../chess/resolver.js').DrawSeedService;
 
   beforeEach(() => {
     localBus = new TypedEventBus();
     localDuelCreator = makeDuelCreator();
     localDuelState = new DuelStateManager();
+    localDrawSeedSvc = makeDrawSeedService();
   });
 
   it('calling endGame fires the handler and stores { reason } in endedGames', () => {
@@ -114,6 +125,7 @@ describe('PH.2 — setGameEndHandler callback populates endedGames cache', () =>
       bus: localBus,
       duelCreator: localDuelCreator,
       duelState: localDuelState,
+      drawSeedService: localDrawSeedSvc,
     });
 
     // Create a game so endGame has a valid target.
@@ -141,12 +153,14 @@ describe('PH.6 — endedGames TTL cleanup after 60s', () => {
   let localBus: TypedEventBus;
   let localDuelCreator: DuelCreator;
   let localDuelState: DuelStateManager;
+  let localDrawSeedSvc: import('../../chess/resolver.js').DrawSeedService;
 
   beforeEach(() => {
     vi.useFakeTimers();
     localBus = new TypedEventBus();
     localDuelCreator = makeDuelCreator();
     localDuelState = new DuelStateManager();
+    localDrawSeedSvc = makeDrawSeedService();
   });
 
   afterEach(() => {
@@ -158,6 +172,7 @@ describe('PH.6 — endedGames TTL cleanup after 60s', () => {
       bus: localBus,
       duelCreator: localDuelCreator,
       duelState: localDuelState,
+      drawSeedService: localDrawSeedSvc,
     });
 
     const game = pong.manager.createGame({

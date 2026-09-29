@@ -21,35 +21,9 @@ no backend trust required. Animation patterns: see `framer-motion-game-animation
 If the player closes the tab during VRF verification (PENDING or OPTIMISTIC state), they must be able to return and see their result.
 
 **Persistence strategy:**
-```tsx
-// On state change → persist to sessionStorage
-useEffect(() => {
-  if (state !== 'pending') {
-    sessionStorage.setItem(`duel:${duelId}`, JSON.stringify({
-      duelId: duelId?.toString(), state, wsWinner,
-      timestamp: Date.now()
-    }));
-  }
-}, [state, duelId, wsWinner]);
+The hook persists state to `sessionStorage` keyed by `duel:${duelId}`. On state change (non-pending), it stores `{ duelId, state, wsWinner, timestamp }`. On mount, it restores from storage if the entry is <60s old and immediately queries the chain for `DuelResolved` via `getContractEvents` — the VRF may have resolved while the tab was closed. Cleanup removes the entry on `verified` or `mismatch`.
 
-// On mount → restore from sessionStorage
-useEffect(() => {
-  if (!duelId) return;
-  const saved = sessionStorage.getItem(`duel:${duelId}`);
-  if (saved) {
-    const { state: savedState, wsWinner: savedWinner, timestamp } = JSON.parse(saved);
-    if (Date.now() - timestamp < 60_000) { // 1 minute max staleness
-      // Restore and immediately query chain for DuelResolved
-    } else {
-      sessionStorage.removeItem(`duel:${duelId}`);
-    }
-  }
-}, [duelId]);
-```
-
-**On restore:** If status was PENDING or OPTIMISTIC, immediately query the chain for `DuelResolved` event via `getContractEvents` with the `duelId` filter. The VRF may have resolved while the tab was closed.
-
-**Cleanup:** Remove sessionStorage entry when status reaches VERIFIED or TIMEOUT.
+See `references/hook-implementation.md §6` for the implementation pattern.
 
 ---
 
@@ -58,7 +32,7 @@ useEffect(() => {
 The MISMATCH state is a **high-severity security event**. It means the WebSocket reported a different winner than the on-chain result.
 
 **Required actions on MISMATCH:**
-1. `errorReport.captureMessage('Duel result mismatch: WS vs on-chain winner', { level: 'fatal', tags: { security: 'result-mismatch' }, extra: { wsWinner, chainWinner, duelId } })`
+1. Error tracking must capture a fatal message with `level: 'fatal'`, `tags: { security: 'result-mismatch' }`, and extra context (`wsWinner`, `chainWinner`, `duelId`). See rule `game-result-verification/mismatch-alert` in references/rules.yaml.
 2. UI shows the **chain result** (always authoritative) with a warning banner
 3. Never show the WS result to the player if it conflicts with the chain
 
@@ -71,31 +45,12 @@ The MISMATCH state is a **high-severity security event**. It means the WebSocket
 **Post-L2 hardfork (2026-05-12)**: do NOT count raw blocks. Block times of ~150ms make
 3-block windows (≈450ms) meaningless to users AND to security (no real reorg protection).
 
-Use viem `blockTag` instead of arithmetic on block numbers:
-
-```tsx
-import { useBlockNumber } from 'wagmi';
-
-// 'safe' = ~12s post-L2 (one fast-finality epoch), suitable for fund-sensitive UI
-const { data: safeBlock } = useBlockNumber({
-  watch: true,
-  chainId: CHAIN_ID,
-  blockTag: 'safe',
-});
-
-// Capture log.blockNumber when DuelResolved arrives, then transition once safeBlock catches up
-useEffect(() => {
-  if (state !== 'verified' || !verifiedResult || !safeBlock) return;
-  if (verifiedResult.blockNumber <= safeBlock) {
-    setState('finalized');
-    sessionStorage.removeItem(`duel:${duelId}`);
-  }
-}, [safeBlock, state, verifiedResult]);
-```
+Use `useBlockNumber` with `blockTag: 'safe'` instead of arithmetic on block numbers. The hook watches the safe block and transitions once `event.blockNumber <= safeBlock`.
 
 **Display:** During VERIFIED, show "Confirmando finalidad..." (no counter). On FINALIZED,
 show a checkmark + "Finalizado". This communicates security guarantee, not arbitrary block math.
 
+See `references/hook-implementation.md §5` for the implementation pattern.
 For backend-side finality semantics, see `on-chain-event-listener` §Finalidad.
 
 ---
@@ -140,7 +95,7 @@ on-chain link, "trust us" with no proof.
 ## 13. Reference Map
 
 | Reference | When to read |
-|-----------|-------------|
+|-----------|--------------|
 | `docs/product/GAMES.md` | Exact seed formulas per game type |
 | `docs/product/SECURITY.md` §Trust Model | Backend trust boundaries |
 | `apps/web/src/duels/hooks/useDuelResultVerification.ts` | Current hook implementation |
@@ -155,4 +110,4 @@ on-chain link, "trust us" with no proof.
 | `references/hook-implementation.md` | Extended hook pattern: race conditions, polling fallback, finalized state, tab-close recovery |
 | `references/replay-fairness.md` | Replay data model details, `/verify` page spec, subgraph schema |
 | `on-chain-event-listener` skill §Finalidad | Post-L2 `safe`/`finalized` block tag model |
-| `commit-reveal-games` skill | L2 hardfork timeline + post-MVP commit-reveal alternative |
+| `commit-reveal-games` skill | RETIRED — directory deleted. No player-choice games exist; the seed assigns both values. |

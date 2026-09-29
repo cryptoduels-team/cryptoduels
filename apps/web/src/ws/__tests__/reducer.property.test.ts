@@ -18,8 +18,8 @@
  *   without an on-chain anchor — fund-display divergence.
  */
 
-import { GameType } from '@cryptoduels/shared/src/types/duel';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
+import { GameType } from '@cryptoduels/shared/types/duel';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { gameReducer } from '@/ws/state/game-reducer';

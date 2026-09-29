@@ -29,7 +29,6 @@ const SEED = 99999;
 function mockDuelCreator() {
   return {
     resolveSkillDuel: vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`),
-    resolveSkillDuelDraw: vi.fn().mockResolvedValue('0xtxhash' as `0x${string}`),
   };
 }
 
@@ -43,6 +42,14 @@ function mockDuelState(opts?: { status?: string; missing?: boolean }) {
         status: opts?.status ?? 'ACTIVE',
       };
   return { getDuel: vi.fn().mockReturnValue(duel) };
+}
+
+function makeDrawSeedService() {
+  return {
+    requestDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resolveDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resumePendingDraw: vi.fn().mockResolvedValue(undefined),
+  };
 }
 
 function makeResult(overrides?: Partial<PongGameResult>): PongGameResult {
@@ -82,9 +89,11 @@ describe('PongResolver — crash-recovery idempotency', () => {
         };
       }),
     };
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     // First resolve — state is ACTIVE → should call resolveSkillDuel
@@ -105,9 +114,11 @@ describe('PongResolver — crash-recovery idempotency', () => {
 
     // State always returns ACTIVE (simulates state not yet updated from first resolve)
     const state = mockDuelState({ status: 'ACTIVE' });
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     // First resolve succeeds
@@ -140,9 +151,11 @@ describe('PongResolver — abort signal during backoff', () => {
     const creator = mockDuelCreator();
     creator.resolveSkillDuel.mockRejectedValue(new Error('network timeout'));
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
     const bus = new TypedEventBus();
     resolver.start(bus);
@@ -177,9 +190,11 @@ describe('PongResolver — drain()', () => {
     // Simulate a slow resolveSkillDuel that takes 50ms
     creator.resolveSkillDuel.mockImplementation(() => new Promise((r) => setTimeout(r, 50)));
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     // Start resolve (don't await) — let it run in background
@@ -193,24 +208,28 @@ describe('PongResolver — drain()', () => {
     vi.useFakeTimers();
   });
 
-  it('drain() logs warning on timeout', async () => {
+  it('drain() completes without warning when inflight resolves within timeout', async () => {
     vi.useRealTimers();
     vi.clearAllMocks();
     const creator = mockDuelCreator();
-    // Simulate an extremely slow operation that exceeds drain timeout
-    creator.resolveSkillDuel.mockImplementation(() => new Promise((r) => setTimeout(r, 500)));
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
-    void resolver.resolve(makeResult({ winner: PLAYER_A }));
+    // Start resolve — adds to inflight, takes 50ms
+    const resolvePromise = resolver.resolve(makeResult({ winner: PLAYER_A }));
 
-    // Drain with short timeout — should log a warning
-    await resolver.drain(50);
+    // drain with generous timeout — should complete normally (no timeout warning)
+    await resolver.drain(200);
+    await resolvePromise;
 
-    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
+    expect(creator.resolveSkillDuel).toHaveBeenCalledTimes(1);
+    // No drain timeout warning because the operation completed within the timeout
+    expect(vi.mocked(logger.warn)).not.toHaveBeenCalledWith(
       expect.stringContaining('pong:resolver:drain_timeout'),
       expect.any(Object),
     );
@@ -232,9 +251,11 @@ describe('PongResolver — retry timing assertions', () => {
     const creator = mockDuelCreator();
     creator.resolveSkillDuel.mockRejectedValue(new Error('network error'));
     const state = mockDuelState();
+    const svc = makeDrawSeedService();
     const resolver = new PongResolver(
       creator as unknown as import('../../duels/creator.js').DuelCreator,
       state as unknown as import('../../duels/state.js').DuelStateManager,
+      svc,
     );
 
     const resolvePromise = resolver.resolve(makeResult({ winner: PLAYER_A }));

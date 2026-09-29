@@ -21,7 +21,7 @@ contract VaultHandler is Test {
     uint256 public ghost_totalDeposited;
     uint256 public ghost_totalWithdrawn;
     uint256 public ghost_expectedFees;
-    uint256 public ghost_activeEscrow;
+
 
     // Actor management
     address[] public actors;
@@ -30,11 +30,6 @@ contract VaultHandler is Test {
     // Duel tracking
     uint256 public activeDuelCount;
     mapping(uint256 => uint256) public escrowOf;
-
-    // VRF tracking
-    mapping(uint256 => bytes32) public duelToReqHash;
-
-    // No ghost tracking needed above — actor count verified at createDuel entry
 
     error NeedTwoActors();
 
@@ -131,14 +126,6 @@ contract VaultHandler is Test {
 
     function getActors() external view returns (address[] memory) {
         return actors;
-    }
-
-    function expectedAccounting() external view returns (
-        uint256 deposited,
-        uint256 withdrawn,
-        uint256 escrow
-    ) {
-        return (ghost_totalDeposited, ghost_totalWithdrawn, ghost_activeEscrow);
     }
 
     function getEscrowOf(uint256 duelId) external view returns (uint256) {

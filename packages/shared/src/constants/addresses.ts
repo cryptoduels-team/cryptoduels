@@ -42,6 +42,6 @@ export const ADDRESSES = Object.freeze({
     usdc: '0x067FBFf8990c58Ab90BaE3c97241C5d736053F77',
     vrf: '0xa60c1e07fa030e4b49eb54950adb298ab94dd312',
     vault: '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e',
-    gameResolver: '0x660fc36b4851ed888ab69beeb6c81e3e436a6a8c',
+    gameResolver: '0x2218dfc1a1b014dbe4ced913c38e837300357ef5',
   }),
 } as const);

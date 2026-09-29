@@ -10,7 +10,7 @@
  *   - WP.14  chess:game_start ack drain via deps-less useEffect (state-walk required)
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';

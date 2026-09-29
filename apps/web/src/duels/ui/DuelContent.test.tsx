@@ -141,7 +141,19 @@ vi.mock('@/duels/ui/DuelContextPill', () => ({
 }));
 
 vi.mock('@/duels/ui/ResolvingState', () => ({
-  ResolvingState: () => <div data-testid="resolving-state-stub" />,
+  ResolvingState: ({
+    playerAddress,
+    opponentAddress,
+  }: {
+    playerAddress: string;
+    opponentAddress: string;
+  }) => (
+    <div
+      data-testid="resolving-state-stub"
+      data-player={playerAddress}
+      data-opp={opponentAddress}
+    />
+  ),
 }));
 
 vi.mock('@/duels/ui/ResultState', () => ({
@@ -156,10 +168,6 @@ vi.mock('@/duels/ui/SkillDuelContent', () => ({
   SkillDuelContent: ({ gameId, tierId }: { gameId: number; tierId: number }) => (
     <div data-testid="skill-duel-stub" data-game-id={gameId} data-tier-id={tierId} />
   ),
-}));
-
-vi.mock('@/games/coin-flip/CoinFlipChoice', () => ({
-  CoinFlipChoice: () => <div data-testid="coin-flip-choice-stub" />,
 }));
 
 vi.mock('@/shared/ui/ErrorBoundary', () => ({
@@ -252,22 +260,14 @@ describe('DuelContent — game routing (skill vs vrf)', () => {
 });
 
 describe('DuelContent — phase rendering branches', () => {
-  it('DUC.4 — phase="choosing" renders CoinFlipChoice (resolving/result hidden)', () => {
-    machineRef.current.phase = 'choosing';
-    render(<DuelContent />);
-    expect(screen.getByTestId('coin-flip-choice-stub')).toBeInTheDocument();
-    expect(screen.queryByTestId('resolving-state-stub')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('result-state-stub')).not.toBeInTheDocument();
-  });
-
-  it('DUC.5 — phase="resolving" renders ResolvingState (choosing/result hidden)', () => {
+  it('DUC.4 — phase="resolving" renders ResolvingState (result hidden)', () => {
     machineRef.current.phase = 'resolving';
     render(<DuelContent />);
     expect(screen.getByTestId('resolving-state-stub')).toBeInTheDocument();
-    expect(screen.queryByTestId('coin-flip-choice-stub')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('result-state-stub')).not.toBeInTheDocument();
   });
 
-  it('DUC.6 — phase="result" + result renders ResultState; onPlayAgain pushes to /matchmaking', async () => {
+  it('DUC.5 — phase="result" + result renders ResultState; onPlayAgain pushes to /matchmaking', async () => {
     machineRef.current.phase = 'result';
     machineRef.current.result = {
       outcome: 'win',
@@ -286,7 +286,7 @@ describe('DuelContent — phase rendering branches', () => {
     expect(pushMock).toHaveBeenCalledWith('/matchmaking?game=0&tier=1');
   });
 
-  it('DUC.7 — phase="animating" + gameResult renders gamePlugin.Animation inside ErrorBoundary', () => {
+  it('DUC.6 — phase="animating" + gameResult renders gamePlugin.Animation inside ErrorBoundary', () => {
     machineRef.current.phase = 'animating';
     machineRef.current.gameResult = {
       winnerId: '0xwinner',
@@ -302,13 +302,13 @@ describe('DuelContent — phase rendering branches', () => {
 });
 
 describe('DuelContent — DuelContextPill + DuelNav wiring', () => {
-  it('DUC.8 — phase !== "result" sets DuelNav hideBalance=true', () => {
-    machineRef.current.phase = 'choosing';
+  it('DUC.7 — phase !== "result" sets DuelNav hideBalance=true', () => {
+    machineRef.current.phase = 'resolving';
     render(<DuelContent />);
     expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'true');
   });
 
-  it('DUC.9 — phase === "result" sets DuelNav hideBalance=false', () => {
+  it('DUC.8 — phase === "result" sets DuelNav hideBalance=false', () => {
     machineRef.current.phase = 'result';
     machineRef.current.result = {
       outcome: 'win',
@@ -323,7 +323,7 @@ describe('DuelContent — DuelContextPill + DuelNav wiring', () => {
     expect(screen.getByTestId('duel-nav-stub')).toHaveAttribute('data-hide-balance', 'false');
   });
 
-  it('DUC.10 — DuelContextPill receives outcome + prizeAmount when result is win', () => {
+  it('DUC.9 — DuelContextPill receives outcome + prizeAmount when result is win', () => {
     machineRef.current.phase = 'result';
     machineRef.current.result = {
       outcome: 'win',
@@ -341,7 +341,7 @@ describe('DuelContent — DuelContextPill + DuelNav wiring', () => {
     expect(pill).toHaveAttribute('data-entry', '1.00');
   });
 
-  it('DUC.11 — gamePlugin falsy → DuelContextPill receives default name "Coin Flip"', () => {
+  it('DUC.10 — gamePlugin falsy → DuelContextPill receives default name "Coin Flip"', () => {
     gamePluginRef.current = null;
     render(<DuelContent />);
     expect(screen.getByTestId('context-pill-stub')).toHaveAttribute('data-game-name', 'Coin Flip');

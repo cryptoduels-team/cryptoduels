@@ -74,7 +74,10 @@ if command -v trufflehog &>/dev/null; then
     exit 1
   fi
 
-  if ! trufflehog filesystem --no-update --only-verified -x "$TRUFFLE_EXCLUDES" "$(pwd)"; then
+  # `--fail` is load-bearing, not decoration: trufflehog exits 0 while printing
+  # verified_secrets: 2, so the `if ! trufflehog` gate below never fired on a
+  # finding. Measured 2026-09-27 — exit 183 with --fail, 0 without it.
+  if ! trufflehog filesystem --no-update --only-verified --fail -x "$TRUFFLE_EXCLUDES" "$(pwd)"; then
     echo "TruffleHog found verified secrets. Fix them before pushing." >&2
     exit 1
   fi

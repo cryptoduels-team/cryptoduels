@@ -69,7 +69,9 @@ async function main() {
 
   // VRF timeout: expected 2-3 min (120-180s)
   if (vrfTimeoutWallClock >= 120 && vrfTimeoutWallClock <= 180) {
-    console.log(`  [OK] VRF timeout wall-clock: ${vrfTimeoutWallClock.toFixed(1)}s (within 2-3 min range)`);
+    console.log(
+      `  [OK] VRF timeout wall-clock: ${vrfTimeoutWallClock.toFixed(1)}s (within 2-3 min range)`,
+    );
   } else if (vrfTimeoutWallClock >= 60 && vrfTimeoutWallClock <= 300) {
     console.warn(
       `  [WARN] VRF timeout wall-clock: ${vrfTimeoutWallClock.toFixed(1)}s (outside 2-3 min range but acceptable)`,

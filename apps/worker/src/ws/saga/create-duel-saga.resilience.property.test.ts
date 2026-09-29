@@ -14,7 +14,7 @@
  *   - Removing the bus.emit call in clearDuelWithRetry — INV-RetryEscalation
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {

@@ -14,7 +14,7 @@
  * `pong-resolution-shared.steps.ts` to avoid duplicate registration.
  */
 
-import { FIELD_HEIGHT } from '@cryptoduels/shared/src/games/pong/physics.js';
+import { FIELD_HEIGHT } from '@cryptoduels/shared/games/pong/physics';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { PongGameManager } from '../../../apps/worker/src/games/pong/game-manager.js';
 import { createMockFn } from '../../../apps/worker/src/testing/mock-fn.js';
@@ -52,9 +52,13 @@ Given(
         ball: { x: 400, y: 250, vx: 300, vy: 0, speed: 300 },
         p1Y: 250,
         p2Y: 250,
+        p1TargetY: 250,
+        p2TargetY: 250,
         score: { p1: 0, p2: 0 },
         serving: false,
         timeRemainingMs: 60000,
+        botSlot: null,
+        suddenDeathMs: 0,
         inputQueues: { p1: [], p2: [] },
         lastProcessedSeq: { p1: 0, p2: 0 },
         replayLog: [],

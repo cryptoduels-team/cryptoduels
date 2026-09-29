@@ -7,8 +7,8 @@
  * Players can only be in one queue at a time (enforced by playerQueues map).
  */
 
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
-import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
+import { GameType } from '@cryptoduels/shared/types/duel';
+import { normalizeAddress } from '@cryptoduels/shared/validation/normalize-address';
 import type {
   AddResult,
   DuelEntry,

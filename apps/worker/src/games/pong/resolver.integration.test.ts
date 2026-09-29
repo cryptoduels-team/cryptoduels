@@ -36,7 +36,7 @@ vi.mock('../../logger.js', () => ({
   },
 }));
 
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import { BaseError, ContractFunctionRevertedError } from 'viem';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import type { DuelCreator } from '../../duels/creator.js';
@@ -148,13 +148,6 @@ function makeSkillGameCreator(
       const txHash = `0x${'aa'.repeat(32)}` as `0x${string}`;
       return txHash;
     },
-
-    async resolveSkillDuelDraw(
-      _duelId: bigint,
-      _replayHash: `0x${string}`,
-    ): Promise<`0x${string}`> {
-      return `0x${'bb'.repeat(32)}` as `0x${string}`;
-    },
   } as unknown as DuelCreator;
 }
 
@@ -169,6 +162,11 @@ interface IntegrationHarness {
   bus: TypedEventBus;
   ledger: UsdcLedger;
   spyResolve: ReturnType<typeof vi.spyOn>;
+  drawSeedSvc: {
+    requestDrawSeed: ReturnType<typeof vi.fn>;
+    resolveDrawSeed: ReturnType<typeof vi.fn>;
+    resumePendingDraw: ReturnType<typeof vi.fn>;
+  };
   startGame: () => void;
   flush: () => Promise<void>;
 }
@@ -197,7 +195,12 @@ function buildHarness(opts?: { throwNotSkillGame?: boolean }): IntegrationHarnes
   const spyResolve = vi.spyOn(creator, 'resolveSkillDuel');
 
   const bus = new TypedEventBus();
-  const resolver = new PongResolver(creator, duelState);
+  const drawSeedSvc = {
+    requestDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resolveDrawSeed: vi.fn().mockResolvedValue(undefined),
+    resumePendingDraw: vi.fn().mockResolvedValue(undefined),
+  };
+  const resolver = new PongResolver(creator, duelState, drawSeedSvc);
   resolver.start(bus);
 
   const manager = new PongGameManager();
@@ -239,7 +242,7 @@ function buildHarness(opts?: { throwNotSkillGame?: boolean }): IntegrationHarnes
     await resolver.drain(2_000);
   }
 
-  return { manager, resolver, duelState, bus, ledger, spyResolve, startGame, flush };
+  return { manager, resolver, duelState, bus, ledger, spyResolve, drawSeedSvc, startGame, flush };
 }
 
 // ---------------------------------------------------------------------------

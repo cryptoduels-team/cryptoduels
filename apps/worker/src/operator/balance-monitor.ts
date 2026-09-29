@@ -12,7 +12,7 @@
  * to implement debounce without losing the transition edge.
  */
 
-import type { BalanceStatus, BalanceTier } from '@cryptoduels/shared/src/types/watchdog.js';
+import type { BalanceStatus, BalanceTier } from '@cryptoduels/shared/types/watchdog';
 import { Cause, Duration, Effect } from 'effect';
 import { type PublicClient, parseEther } from 'viem';
 import { logger } from '../logger.js';

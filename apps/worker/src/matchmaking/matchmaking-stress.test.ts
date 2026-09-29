@@ -10,16 +10,9 @@
  * Strategy: fail-open on RPC errors (better to queue than block everyone).
  */
 
-import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
+import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  BOT,
-  COIN_FLIP,
-  DICE,
-  PLAYER_A,
-  PLAYER_B,
-  TIER_1,
-} from '../__tests__/factories/constants.js';
+import { BOT, CHESS, PLAYER_A, PLAYER_B, PONG, TIER_1 } from '../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
 import { findSent, makeWs, sentMessages } from '../__tests__/factories/mock-ws.js';
 import { handleJoinQueue } from '../ws/commands/join-queue.js';
@@ -60,7 +53,7 @@ describe('S2+S7: Balance validation before queueing', () => {
     });
     const ws = makeWs(PLAYER_A);
 
-    await handleJoinQueue(ws, { tier: TIER_6, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_6, gameType: CHESS }, deps);
 
     // Must be rejected
     const error = findMessageOrFail(sentMessages(ws), 'error');
@@ -83,7 +76,7 @@ describe('S2+S7: Balance validation before queueing', () => {
     });
     const ws = makeWs(PLAYER_A);
 
-    await handleJoinQueue(ws, { tier: TIER_6, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_6, gameType: CHESS }, deps);
 
     // Player IS in queue
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(true);
@@ -106,7 +99,7 @@ describe('S2+S7: Balance validation before queueing', () => {
     });
     const ws = makeWs(PLAYER_A);
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     // Player IS in queue (fail-open)
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(true);
@@ -137,7 +130,7 @@ describe('S2+S7: Balance validation before queueing', () => {
     });
     const ws = makeWs(PLAYER_A);
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     // Must be rejected
     const error = findMessageOrFail(sentMessages(ws), 'error');
@@ -161,26 +154,26 @@ describe('S4: Double-match race guardrail', () => {
 
   it('S4.1 — Promise.all([tryMatch, tryMatch]) on queue of 2: exactly 1 match, 1 null', async () => {
     const queue = new MatchmakingQueue();
-    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
-    await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
+    await queue.addPlayer(PLAYER_B, TIER_1, CHESS);
 
     const [m1, m2] = await Promise.all([
-      queue.tryMatch(TIER_1, COIN_FLIP),
-      queue.tryMatch(TIER_1, COIN_FLIP),
+      queue.tryMatch(TIER_1, CHESS),
+      queue.tryMatch(TIER_1, CHESS),
     ]);
 
     const matches = [m1, m2].filter(Boolean);
     expect(matches).toHaveLength(1);
-    expect(await queue.queueDepth(TIER_1, COIN_FLIP)).toBe(0);
+    expect(await queue.queueDepth(TIER_1, CHESS)).toBe(0);
   });
 
   it('S4.2 — 10 concurrent tryMatch on queue of 2: exactly 1 match', async () => {
     const queue = new MatchmakingQueue();
-    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
-    await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
+    await queue.addPlayer(PLAYER_B, TIER_1, CHESS);
 
     const results = await Promise.all(
-      Array.from({ length: 10 }, () => queue.tryMatch(TIER_1, COIN_FLIP)),
+      Array.from({ length: 10 }, () => queue.tryMatch(TIER_1, CHESS)),
     );
 
     expect(results.filter(Boolean)).toHaveLength(1);
@@ -203,42 +196,42 @@ describe('S8: Grace period + bot timer collision', () => {
   it('S8.1 — player disconnects, bot timer fires during grace: bot does NOT match with disconnected player', async () => {
     // Setup: player joins queue, gets grace period disconnect
     const queue = new MatchmakingQueue();
-    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
 
     // Disconnect with grace period (player removed from queues array, stored in gracePeriod map)
     await queue.removePlayer(PLAYER_A, true);
 
     // Grace-period player is "in queue" for reconnect purposes but NOT in the queue array
     expect(await queue.isInQueue(PLAYER_A)).toBe(true);
-    expect(await queue.queueDepth(TIER_1, COIN_FLIP)).toBe(0);
+    expect(await queue.queueDepth(TIER_1, CHESS)).toBe(0);
 
     // Bot joins the queue — simulates what happens when bot timer fires
-    await queue.addPlayer(BOT, TIER_1, COIN_FLIP);
+    await queue.addPlayer(BOT, TIER_1, CHESS);
 
     // tryMatch should NOT pair bot with disconnected player
     // (grace period players are removed from queue array, only in gracePeriod map)
-    const match = await queue.tryMatch(TIER_1, COIN_FLIP);
+    const match = await queue.tryMatch(TIER_1, CHESS);
     expect(match).toBeNull(); // Bot alone in queue, disconnected player invisible
-    expect(await queue.queueDepth(TIER_1, COIN_FLIP)).toBe(1); // Bot still waiting
+    expect(await queue.queueDepth(TIER_1, CHESS)).toBe(1); // Bot still waiting
   });
 
   it('S8.2 — player reconnects after bot timer fired: bot and player are both in queue, match works', async () => {
     const queue = new MatchmakingQueue();
-    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
 
     // Player disconnects (grace)
     await queue.removePlayer(PLAYER_A, true);
 
     // Bot timer fires — bot joins queue alone, no match
-    await queue.addPlayer(BOT, TIER_1, COIN_FLIP);
-    const noMatch = await queue.tryMatch(TIER_1, COIN_FLIP);
+    await queue.addPlayer(BOT, TIER_1, CHESS);
+    const noMatch = await queue.tryMatch(TIER_1, CHESS);
     expect(noMatch).toBeNull();
 
     // Player reconnects within grace period — re-added to queue
-    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
 
     // Now both are in queue: tryMatch pairs them
-    const match = await queue.tryMatch(TIER_1, COIN_FLIP);
+    const match = await queue.tryMatch(TIER_1, CHESS);
     expect(match).not.toBeNull();
     expect(match!.player1).toBeDefined();
     expect(match!.player2).toBeDefined();
@@ -265,7 +258,7 @@ describe('S9: Mass disconnect stress', () => {
     for (let i = 0; i < 50; i++) {
       const addr = `0x${i.toString(16).padStart(40, '0')}` as `0x${string}`;
       players.push(addr);
-      await queue.addPlayer(addr, TIER_1, COIN_FLIP);
+      await queue.addPlayer(addr, TIER_1, CHESS);
     }
 
     // Disconnect all 50 with grace period
@@ -279,7 +272,7 @@ describe('S9: Mass disconnect stress', () => {
     }
 
     // Queue array is empty (all in grace period)
-    expect(await queue.queueDepth(TIER_1, COIN_FLIP)).toBe(0);
+    expect(await queue.queueDepth(TIER_1, CHESS)).toBe(0);
 
     // Advance timers past grace period (15s default)
     vi.advanceTimersByTime(16_000);
@@ -300,7 +293,7 @@ describe('S9: Mass disconnect stress', () => {
     for (let i = 0; i < 50; i++) {
       const addr = `0x${i.toString(16).padStart(40, '0')}` as `0x${string}`;
       players.push(addr);
-      await queue.addPlayer(addr, TIER_1, COIN_FLIP);
+      await queue.addPlayer(addr, TIER_1, CHESS);
     }
 
     // Disconnect all 50
@@ -310,7 +303,7 @@ describe('S9: Mass disconnect stress', () => {
 
     // Reconnect first 25 within grace period
     for (let i = 0; i < 25; i++) {
-      await queue.addPlayer(players[i]!, TIER_1, COIN_FLIP);
+      await queue.addPlayer(players[i]!, TIER_1, CHESS);
     }
 
     // Advance past grace period (clears non-reconnected ones)
@@ -325,7 +318,7 @@ describe('S9: Mass disconnect stress', () => {
     }
 
     // Queue depth = 25
-    expect(await queue.queueDepth(TIER_1, COIN_FLIP)).toBe(25);
+    expect(await queue.queueDepth(TIER_1, CHESS)).toBe(25);
   });
 });
 
@@ -365,7 +358,7 @@ describe('S10: Max queue wait timeout', () => {
     });
     const ws = makeWs(PLAYER_A);
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(true);
 
     // Bot timer fires — bot has 0 balance, returns silently
@@ -388,8 +381,8 @@ describe('S10: Max queue wait timeout', () => {
     const wsA = makeWs(PLAYER_A);
     const wsB = makeWs(PLAYER_B);
 
-    await handleJoinQueue(wsA, { tier: TIER_1, gameType: COIN_FLIP }, deps);
-    await handleJoinQueue(wsB, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(wsA, { tier: TIER_1, gameType: CHESS }, deps);
+    await handleJoinQueue(wsB, { tier: TIER_1, gameType: CHESS }, deps);
 
     // Both matched immediately
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(false);
@@ -405,7 +398,7 @@ describe('S10: Max queue wait timeout', () => {
     const deps = makeDeps();
     const ws = makeWs(PLAYER_A);
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     // Player manually leaves
     const { handleLeaveQueue } = await import('../ws/commands/leave-queue.js');
@@ -420,7 +413,7 @@ describe('S10: Max queue wait timeout', () => {
     const deps = makeDeps();
     const ws = makeWs(PLAYER_A);
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     // Simulate player leaving via direct queue manipulation (race)
     await deps.matchmaking.removePlayer(PLAYER_A);
@@ -446,21 +439,21 @@ describe('S14: Grace period re-add race window', () => {
     const queue = new MatchmakingQueue();
 
     // Player in coinflip queue
-    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
-    expect(await queue.queueDepth(TIER_1, COIN_FLIP)).toBe(1);
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
+    expect(await queue.queueDepth(TIER_1, CHESS)).toBe(1);
 
     // Disconnect (grace)
     await queue.removePlayer(PLAYER_A, true);
     expect(await queue.isInQueue(PLAYER_A)).toBe(true); // In grace
-    expect(await queue.queueDepth(TIER_1, COIN_FLIP)).toBe(0);
+    expect(await queue.queueDepth(TIER_1, CHESS)).toBe(0);
 
     // Rejoin for dice (different gameType) — grace entry for coinflip should be cleared
-    const result = await queue.addPlayer(PLAYER_A, TIER_1, DICE);
+    const result = await queue.addPlayer(PLAYER_A, TIER_1, PONG);
     expect(result.success).toBe(true);
 
     // Player should be in dice queue only
-    expect(await queue.queueDepth(TIER_1, DICE)).toBe(1);
-    expect(await queue.queueDepth(TIER_1, COIN_FLIP)).toBe(0);
+    expect(await queue.queueDepth(TIER_1, PONG)).toBe(1);
+    expect(await queue.queueDepth(TIER_1, CHESS)).toBe(0);
 
     // No duplicate entries
     expect(await queue.isInQueue(PLAYER_A)).toBe(true);
@@ -468,7 +461,7 @@ describe('S14: Grace period re-add race window', () => {
     // Advance past grace period — should have no effect (grace was cleared on rejoin)
     vi.advanceTimersByTime(16_000);
     expect(await queue.isInQueue(PLAYER_A)).toBe(true);
-    expect(await queue.queueDepth(TIER_1, DICE)).toBe(1);
+    expect(await queue.queueDepth(TIER_1, PONG)).toBe(1);
   });
 });
 
@@ -504,11 +497,11 @@ describe('GAP-D: clear() and clearDuel semantics', () => {
     // not inside the queue itself.
 
     const queue = new MatchmakingQueue();
-    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
-    await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
+    await queue.addPlayer(PLAYER_B, TIER_1, CHESS);
 
     // Match them — both are now "in duel"
-    const match = await queue.tryMatch(TIER_1, COIN_FLIP);
+    const match = await queue.tryMatch(TIER_1, CHESS);
     expect(match).not.toBeNull();
     expect(await queue.isInDuel(PLAYER_A)).toBe(true);
     expect(await queue.isInDuel(PLAYER_B)).toBe(true);
@@ -522,7 +515,7 @@ describe('GAP-D: clear() and clearDuel semantics', () => {
     expect(await queue.getTotalInDuel()).toBe(0);
 
     // Player can re-enter the queue without being flagged as ALREADY_IN_DUEL
-    const reAdd = await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
+    const reAdd = await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
     expect(reAdd.success).toBe(true);
     expect(await queue.isInQueue(PLAYER_A)).toBe(true);
   });
@@ -534,14 +527,14 @@ describe('GAP-D: clear() and clearDuel semantics', () => {
     // `{success: false, errorCode: 'ALREADY_IN_DUEL'}`.
 
     const queue = new MatchmakingQueue();
-    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
-    await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
+    await queue.addPlayer(PLAYER_B, TIER_1, CHESS);
 
-    const match = await queue.tryMatch(TIER_1, COIN_FLIP);
+    const match = await queue.tryMatch(TIER_1, CHESS);
     expect(match).not.toBeNull();
     expect(await queue.isInDuel(PLAYER_A)).toBe(true);
 
-    const reAdd = await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
+    const reAdd = await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
     expect(reAdd.success).toBe(false);
     if (!reAdd.success) {
       expect(reAdd.errorCode).toBe('ALREADY_IN_DUEL');
@@ -556,10 +549,10 @@ describe('GAP-D: clear() and clearDuel semantics', () => {
     // free to choose — the observable guarantee is "never 1".
 
     const queue = new MatchmakingQueue();
-    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
-    await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
+    await queue.addPlayer(PLAYER_B, TIER_1, CHESS);
 
-    const match = await queue.tryMatch(TIER_1, COIN_FLIP);
+    const match = await queue.tryMatch(TIER_1, CHESS);
     expect(match).not.toBeNull();
     expect(await queue.getTotalInDuel()).toBe(2);
 

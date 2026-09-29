@@ -95,6 +95,7 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [runbooks/qa-saigon-railway-setup.md](runbooks/qa-saigon-railway-setup.md) | Setup QA Saigon/Railway | 2026-08-24 |
 | [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | Cache build de Vercel envenenada (stub pnpm) | 2026-09-16 |
 | [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | Plantilla de postmortem | 2026-08-31 |
+| [runbooks/ci-exit-code-channel.md](runbooks/ci-exit-code-channel.md) | Canal de exit codes en CI (gate que no puede fallar) | 2026-09-27 |
 
 ## Hooks y tooling
 

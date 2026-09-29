@@ -2,7 +2,7 @@
  * DuelCreator unit tests — London school (all I/O mocked).
  *
  * Tests the public API of DuelCreator: createDuel, resolveSkillDuel,
- * resolveSkillDuelDraw, emergencyCancel, cancelDuel (tests 1–14).
+ * emergencyCancel, cancelDuel (tests 1–13).
  *
  * VRF lock serialization and race conditions are in creator-advanced.test.ts.
  * VRF fee cascade tests (VFF.1–VFF.4) and V4 gasPrice formula tests
@@ -310,29 +310,8 @@ describe('DuelCreator', () => {
     );
   });
 
-  // ── 13. resolveSkillDuelDraw ────────────────────────────────────────
-  it('13 — resolveSkillDuelDraw: correct args (no winner, different functionName)', async () => {
-    const { creator, publicClient, walletClient } = buildCreator();
-
-    const result = await creator.resolveSkillDuelDraw(DUEL_ID, REPLAY_HASH);
-
-    expect(result).toBe(TX_HASH);
-    expect(publicClient.simulateContract).toHaveBeenCalledWith(
-      expect.objectContaining({
-        address: VAULT_ADDRESS,
-        functionName: 'resolveSkillDuelDraw',
-        args: [DUEL_ID, REPLAY_HASH],
-        nonce: 42,
-      }),
-    );
-    expect(walletClient.writeContract).toHaveBeenCalled();
-    expect(wideLogger.operatorTx).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'resolveSkillDuelDraw', hash: TX_HASH, success: true }),
-    );
-  });
-
-  // ── 14. cancelDuel ──────────────────────────────────────────────────
-  it('14 — cancelDuel: correct args to simulateContract + writeContract', async () => {
+  // ── 13. cancelDuel ──────────────────────────────────────────────────
+  it('13 — cancelDuel: correct args to simulateContract + writeContract', async () => {
     const { creator, publicClient, walletClient } = buildCreator();
 
     const result = await creator.cancelDuel(DUEL_ID);

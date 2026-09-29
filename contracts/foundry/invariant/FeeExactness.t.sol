@@ -3,6 +3,7 @@ pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
 import {CryptoDuelsVault} from "../../contracts/CryptoDuelsVault.sol";
+import {CryptoDuelsVaultSkill} from "../../contracts/CryptoDuelsVaultSkill.sol";
 import {CryptoDuelsVaultAdmin} from "../../contracts/CryptoDuelsVaultAdmin.sol";
 import {MockUSDC} from "../mocks/MockUSDC.sol";
 import {MockVRFCoordinator} from "../mocks/MockVRFCoordinator.sol";
@@ -32,7 +33,7 @@ contract FeeExactnessTest is Test {
         CryptoDuelsVault impl = new CryptoDuelsVault(address(mockVRF));
         ERC1967Proxy proxy = new ERC1967Proxy(
             address(impl),
-            abi.encodeCall(CryptoDuelsVault.initialize, (
+            abi.encodeCall(CryptoDuelsVaultSkill.initialize, (
                 deployer, deployer,
                 deployer, deployer, deployer,
                 address(mockResolver),
@@ -70,23 +71,26 @@ contract FeeExactnessTest is Test {
     }
 
     /**
-     * @notice Fee formula correctness — verify the formula produces no rounding loss.
-     * @dev For every duel that was resolved, the fee must equal (pot * feeBps) / 10_000.
+     * @notice Fee budget invariant — accumulated fees across all receivers can never
+     *         exceed the sum of fees computed from resolved duels.  Claiming fees
+     *         zeroes a receiver's balance, so actual ≤ expected.
      */
     function invariant_feeNoOverflow() public view {
         uint256 totalDuels = vault.duelCounter();
+        uint256 expectedFees;
         for (uint256 duelId = 1; duelId <= totalDuels; duelId++) {
-            (, , uint256 amount, , uint8 tier, CryptoDuelsVaultAdmin.DuelStatus status, , ) = vault.duels(duelId);
+            (, , uint256 amount, , uint8 tier, CryptoDuelsVaultAdmin.DuelStatus status, , , , ) = vault.duels(duelId);
             if (status == CryptoDuelsVaultAdmin.DuelStatus.RESOLVED) {
                 (, uint16 feeBps, ) = vault.tiers(tier);
-                uint256 pot = amount * 2;
-                uint256 expectedFee = (pot * feeBps) / 10_000;
-                assertGt(expectedFee, 0,
-                    "INV3b: fee should be positive when feeBps > 0");
-                assertLt(expectedFee, pot,
-                    "INV3b: fee cannot exceed pot");
+                expectedFees += (amount * 2 * feeBps) / 10_000;
             }
         }
+
+        uint256 actualFees = vault.accumulatedFees(vault.feeReceiverRON())
+            + vault.accumulatedFees(vault.feeReceiverTreasury())
+            + vault.accumulatedFees(vault.feeReceiverOps());
+
+        assertLe(actualFees, expectedFees, "INV3a: accumulated fees exceeded expected");
     }
 
     function invariant_callSummary() public view {}

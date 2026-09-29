@@ -6,7 +6,7 @@
  * Tier amounts match docs/product/ECONOMY.md exactly.
  */
 
-import { GAME_META } from '@cryptoduels/shared/src/constants/games';
+import { GAME_META } from '@cryptoduels/shared/constants/games';
 
 export interface MockGame {
   readonly id: number;
@@ -39,6 +39,7 @@ const GAME_ICONS: Record<number, string> = {
   0: 'CoinVertical',
   1: 'DiceFive',
   2: 'ArrowsDownUp',
+  5: 'Sword',
 };
 
 export const MOCK_GAMES: readonly MockGame[] = Object.freeze(

@@ -10,7 +10,7 @@
  * CANCELLED → RESOLVED because on-chain state is authoritative.
  */
 
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { logger } from '../../logger.js';
 import { notifyDuelResolved } from '../notify-helpers.js';
 import type { DuelResolvedArgs } from '../types.js';

@@ -1,4 +1,4 @@
-import type { MoveLogEntry } from '@cryptoduels/shared/src/types/anticheat';
+import type { MoveLogEntry } from '@cryptoduels/shared/types/anticheat';
 import { describe, expect, it } from 'vitest';
 import { analyzeTimingAnomaly, complexityTimeCorrelation } from '@/games/chess/anticheat';
 

@@ -3,7 +3,7 @@
  * fast-check 4.7. 3 INV-X / 3 it() blocks.
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ISessionManager } from '../infra/interfaces.js';

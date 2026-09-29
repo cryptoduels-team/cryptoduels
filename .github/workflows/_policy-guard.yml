@@ -1,0 +1,23 @@
+name: CI policy guard (reusable)
+
+# Single source of truth for the "only every 4 days" block. Every check workflow
+# calls this on workflow_dispatch so an out-of-cadence attempt fails loudly with
+# the reasoning, instead of silently spending free-tier quota.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    if: github.event_name == 'workflow_dispatch'
+    name: CI policy block (schedule only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refuse out-of-cadence run
+        run: |
+          echo "::error::CI runs only every 4 days (cron '*/4' at 03:xx UTC) to stay inside the 2,000 minutes included in the Free plan: this account used 2,236 minutes in September 2026 and hosted runs were blocked until the monthly reset. A manual run is blocked by policy. Full rationale, quota math and billing notes: docs/runbooks/ci-runners.md. To run out of cadence anyway, remove the '&& github.event_name == schedule' guard from the real jobs for one commit."
+          exit 1

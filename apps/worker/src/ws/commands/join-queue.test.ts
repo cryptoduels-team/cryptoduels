@@ -8,17 +8,10 @@
  * be implemented yet. Failing tests = gaps to fix.
  */
 
-import { findMessageOrFail } from '@cryptoduels/shared/src/testing/find-message.js';
-import { GameType as GT } from '@cryptoduels/shared/src/types/duel.js';
+import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
+import { GameType as GT, INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  CHESS,
-  COIN_FLIP,
-  DICE,
-  PLAYER_A,
-  PLAYER_B,
-  TIER_1,
-} from '../../__tests__/factories/constants.js';
+import { CHESS, PLAYER_A, PLAYER_B, PONG, TIER_1 } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
 import { findSent, makeWs, sentMessages } from '../../__tests__/factories/mock-ws.js';
 import { DuelStateManager } from '../../duels/state.js';
@@ -52,7 +45,7 @@ describe('handleJoinQueue', () => {
     const ws = makeWs(PLAYER_A);
     const deps = makeDeps();
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     // Player is in queue
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(true);
@@ -60,13 +53,13 @@ describe('handleJoinQueue', () => {
     // queue:joined message sent
     const joined = findMessageOrFail(sentMessages(ws), 'queue:joined');
     expect(joined.payload.tier).toBe(TIER_1);
-    expect(joined.payload.gameType).toBe(COIN_FLIP);
+    expect(joined.payload.gameType).toBe(CHESS);
     expect(joined.payload.position).toBe(1);
 
     // MatchmakingUpdated event emitted on bus
     expect(deps.bus!.emit).toHaveBeenCalledWith(
       'MatchmakingUpdated',
-      expect.objectContaining({ tierId: TIER_1, gameType: COIN_FLIP }),
+      expect.objectContaining({ tierId: TIER_1, gameType: CHESS }),
     );
   });
 
@@ -78,15 +71,15 @@ describe('handleJoinQueue', () => {
 
     // Player A joins first
     const wsA = makeWs(PLAYER_A);
-    await handleJoinQueue(wsA, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(wsA, { tier: TIER_1, gameType: CHESS }, deps);
 
     // Player B joins — should trigger match
     const wsB = makeWs(PLAYER_B);
-    await handleJoinQueue(wsB, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(wsB, { tier: TIER_1, gameType: CHESS }, deps);
 
     // Both players should be matched and duelCreator called
     expect(deps.duelCreator.createDuel).toHaveBeenCalledOnce();
-    expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(PLAYER_A, PLAYER_B, COIN_FLIP, TIER_1);
+    expect(deps.duelCreator.createDuel).toHaveBeenCalledWith(PLAYER_A, PLAYER_B, CHESS, TIER_1);
 
     // match:pending should have been sent via sessions.notifyPlayers
     expect(deps.sessions.notifyPlayers).toHaveBeenCalledWith(
@@ -101,7 +94,7 @@ describe('handleJoinQueue', () => {
     const ws = makeWs(PLAYER_A);
     const deps = makeDeps();
 
-    await handleJoinQueue(ws, { tier: 99, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: 99, gameType: CHESS }, deps);
 
     const error = findMessageOrFail(sentMessages(ws), 'error');
     expect(error.payload.code).toBe('INVALID_TIER');
@@ -155,7 +148,7 @@ describe('handleJoinQueue', () => {
     const [p1, p2, resolvedGameType, tier] =
       vi.mocked(deps.duelCreator.createDuel).mock.calls[0] ?? [];
     expect([p1, p2].sort()).toEqual([PLAYER_A, PLAYER_B].sort());
-    expect([GT.COIN_FLIP, GT.DICE, GT.HIGHER_LOWER]).toContain(resolvedGameType);
+    expect(INSTANT_GAME_TYPES).toContain(resolvedGameType);
     expect(tier).toBe(TIER_1);
 
     // Both players must receive match:pending notifying them of the same pair.
@@ -167,33 +160,33 @@ describe('handleJoinQueue', () => {
 
   // ── G4.6: ALREADY_IN_QUEUE auto-leave ───────────────────────────────
 
-  it('G4.6 — player in queue for COIN_FLIP, joins DICE → old queue left, new queue joined', async () => {
+  it('G4.6 — player in queue for CHESS, joins PONG → old queue left, new queue joined', async () => {
     const queue = new MatchmakingQueue();
     const deps = makeDeps({ matchmaking: queue });
     const ws = makeWs(PLAYER_A);
 
-    // First join: COIN_FLIP
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    // First join: CHESS
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
     expect(await queue.isInQueue(PLAYER_A)).toBe(true);
 
-    // Second join: DICE — should auto-leave old queue
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: DICE }, deps);
+    // Second join: PONG — should auto-leave old queue
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: PONG }, deps);
 
     // Should be in queue (new one)
     expect(await queue.isInQueue(PLAYER_A)).toBe(true);
 
     // Old queue should be empty
-    expect(await queue.queueDepth(TIER_1, COIN_FLIP)).toBe(0);
+    expect(await queue.queueDepth(TIER_1, CHESS)).toBe(0);
 
     // New queue has the player
-    expect(await queue.queueDepth(TIER_1, DICE)).toBe(1);
+    expect(await queue.queueDepth(TIER_1, PONG)).toBe(1);
 
     // queue:joined sent for the new game
     const joinedMessages = sentMessages(ws).filter(
       (m: unknown) => (m as { type?: string }).type === 'queue:joined',
     );
     expect(joinedMessages.length).toBe(2);
-    expect((joinedMessages[1] as { payload: { gameType: number } }).payload.gameType).toBe(DICE);
+    expect((joinedMessages[1] as { payload: { gameType: number } }).payload.gameType).toBe(PONG);
   });
 
   // ── G4.7: ALREADY_IN_DUEL stale recovery ───────────────────────────
@@ -205,9 +198,9 @@ describe('handleJoinQueue', () => {
     const ws = makeWs(PLAYER_A);
 
     // Put player in duel state artificially
-    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
-    await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
-    await queue.tryMatch(TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
+    await queue.addPlayer(PLAYER_B, TIER_1, CHESS);
+    await queue.tryMatch(TIER_1, CHESS);
     // Now PLAYER_A is inDuel in the queue
 
     // On-chain says NOT inDuel (stale), balance is sufficient
@@ -220,7 +213,7 @@ describe('handleJoinQueue', () => {
     );
 
     // Try to join — should detect stale, clear, and re-join
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     // Player should now be in queue
     expect(await queue.isInQueue(PLAYER_A)).toBe(true);
@@ -238,9 +231,9 @@ describe('handleJoinQueue', () => {
     const ws = makeWs(PLAYER_A);
 
     // Put player in duel
-    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
-    await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
-    await queue.tryMatch(TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
+    await queue.addPlayer(PLAYER_B, TIER_1, CHESS);
+    await queue.tryMatch(TIER_1, CHESS);
 
     // On-chain confirms inDuel, balance is sufficient
     vi.mocked(deps.publicClient.readContract).mockImplementation(
@@ -251,7 +244,7 @@ describe('handleJoinQueue', () => {
       },
     );
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: DICE }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: PONG }, deps);
 
     // Should get error — player is legitimately in duel
     const error = findMessageOrFail(sentMessages(ws), 'error');
@@ -271,7 +264,7 @@ describe('handleJoinQueue', () => {
     });
     const ws = makeWs(PLAYER_A);
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     const error = findMessageOrFail(sentMessages(ws), 'error');
     expect(error.payload.code).toBe('RATE_LIMITED');
@@ -291,7 +284,7 @@ describe('handleJoinQueue', () => {
     });
     const ws = makeWs(PLAYER_A);
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     // Mutex was acquired and released
     expect(deps.playerMutex!.acquire).toHaveBeenCalledWith(PLAYER_A);
@@ -310,11 +303,11 @@ describe('handleJoinQueue', () => {
 
     // Player A joins
     const wsA = makeWs(PLAYER_A);
-    await handleJoinQueue(wsA, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(wsA, { tier: TIER_1, gameType: CHESS }, deps);
 
     // Player B joins — triggers match — but createDuel fails
     const wsB = makeWs(PLAYER_B);
-    await handleJoinQueue(wsB, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(wsB, { tier: TIER_1, gameType: CHESS }, deps);
 
     // After compensation, both should be re-queued (not stuck in duel)
     expect(await queue.isInDuel(PLAYER_A)).toBe(false);
@@ -333,10 +326,10 @@ describe('handleJoinQueue', () => {
     vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('gas estimation failed'));
 
     const wsA = makeWs(PLAYER_A);
-    await handleJoinQueue(wsA, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(wsA, { tier: TIER_1, gameType: CHESS }, deps);
 
     const wsB = makeWs(PLAYER_B);
-    await handleJoinQueue(wsB, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(wsB, { tier: TIER_1, gameType: CHESS }, deps);
 
     // Both players should receive duel:cancelled via notifyPlayers
     const cancelledCall = vi
@@ -353,11 +346,11 @@ describe('handleJoinQueue', () => {
     const deps = makeDeps({ matchmaking: queue });
     const ws = makeWs(PLAYER_A);
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     expect(deps.bus!.emit).toHaveBeenCalledWith('MatchmakingUpdated', {
       tierId: TIER_1,
-      gameType: COIN_FLIP,
+      gameType: CHESS,
       queueDepth: 1,
     });
   });
@@ -369,16 +362,16 @@ describe('handleJoinQueue', () => {
     const deps = makeDeps({ matchmaking: queue });
     const ws = makeWs(PLAYER_A);
 
-    // Join COIN_FLIP
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
-    // Switch to DICE (auto-leave)
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: DICE }, deps);
+    // Join CHESS
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
+    // Switch to PONG (auto-leave)
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: PONG }, deps);
 
-    // Should have emitted MatchmakingUpdated for the DICE queue
+    // Should have emitted MatchmakingUpdated for the PONG queue
     const emitCalls = vi.mocked(deps.bus!.emit).mock.calls;
     const diceUpdate = emitCalls.find(
       (c: unknown[]) =>
-        c[0] === 'MatchmakingUpdated' && (c[1] as { gameType?: number })?.gameType === DICE,
+        c[0] === 'MatchmakingUpdated' && (c[1] as { gameType?: number })?.gameType === PONG,
     );
     expect(diceUpdate).toBeDefined();
     expect((diceUpdate![1] as { queueDepth: number }).queueDepth).toBe(1);
@@ -394,9 +387,9 @@ describe('handleJoinQueue', () => {
     const ws = makeWs(PLAYER_A);
 
     // Put player in duel state
-    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
-    await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
-    await queue.tryMatch(TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
+    await queue.addPlayer(PLAYER_B, TIER_1, CHESS);
+    await queue.tryMatch(TIER_1, CHESS);
 
     // On-chain says NOT inDuel, balance is sufficient
     vi.mocked(deps.publicClient.readContract).mockImplementation(
@@ -407,7 +400,7 @@ describe('handleJoinQueue', () => {
       },
     );
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     // duelState.clearPlayerDuels should have been called
     expect(clearPlayerDuelsSpy).toHaveBeenCalledWith(PLAYER_A);
@@ -421,9 +414,9 @@ describe('handleJoinQueue', () => {
     const ws = makeWs(PLAYER_A);
 
     // Put player in duel state
-    await queue.addPlayer(PLAYER_A, TIER_1, COIN_FLIP);
-    await queue.addPlayer(PLAYER_B, TIER_1, COIN_FLIP);
-    await queue.tryMatch(TIER_1, COIN_FLIP);
+    await queue.addPlayer(PLAYER_A, TIER_1, CHESS);
+    await queue.addPlayer(PLAYER_B, TIER_1, CHESS);
+    await queue.tryMatch(TIER_1, CHESS);
 
     // Balance check succeeds, but inDuel check throws
     vi.mocked(deps.publicClient.readContract).mockImplementation(
@@ -434,7 +427,7 @@ describe('handleJoinQueue', () => {
       },
     );
 
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     // Should send ALREADY_IN_DUEL error (recovery failed)
     const error = findMessageOrFail(sentMessages(ws), 'error');
@@ -448,19 +441,19 @@ describe('handleJoinQueue', () => {
     const deps = makeDeps({ matchmaking: queue });
     const ws = makeWs(PLAYER_A);
 
-    // Join COIN_FLIP
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    // Join CHESS
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
     vi.mocked(deps.bus!.emit).mockClear();
 
-    // Switch to DICE (auto-leave COIN_FLIP)
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: DICE }, deps);
+    // Switch to PONG (auto-leave CHESS)
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: PONG }, deps);
 
-    // DESIRED: MatchmakingUpdated should be emitted for the OLD queue (COIN_FLIP)
+    // DESIRED: MatchmakingUpdated should be emitted for the OLD queue (CHESS)
     // showing depth = 0, so other clients can update their UI
     const emitCalls = vi.mocked(deps.bus!.emit).mock.calls;
     const oldQueueUpdate = emitCalls.find(
       (c: unknown[]) =>
-        c[0] === 'MatchmakingUpdated' && (c[1] as { gameType?: number })?.gameType === COIN_FLIP,
+        c[0] === 'MatchmakingUpdated' && (c[1] as { gameType?: number })?.gameType === CHESS,
     );
     expect(oldQueueUpdate).toBeDefined();
     expect((oldQueueUpdate![1] as { queueDepth: number }).queueDepth).toBe(0);
@@ -473,11 +466,11 @@ describe('handleJoinQueue', () => {
     const deps = makeDeps({ matchmaking: queue });
     const ws = makeWs(PLAYER_A);
 
-    // Join COIN_FLIP
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+    // Join CHESS
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
-    // Switch to DICE
-    await handleJoinQueue(ws, { tier: TIER_1, gameType: DICE }, deps);
+    // Switch to PONG
+    await handleJoinQueue(ws, { tier: TIER_1, gameType: PONG }, deps);
 
     // DESIRED: The client should receive queue:left for the old queue
     // so the UI can transition cleanly (leave old → join new)
@@ -489,7 +482,7 @@ describe('handleJoinQueue', () => {
       (m: unknown, i: number) =>
         i > 0 &&
         (m as { type?: string }).type === 'queue:joined' &&
-        (m as { payload?: { gameType?: number } }).payload?.gameType === DICE,
+        (m as { payload?: { gameType?: number } }).payload?.gameType === PONG,
     );
 
     expect(leftIdx).toBeGreaterThan(-1); // queue:left must exist
@@ -506,7 +499,7 @@ describe('handleJoinQueue', () => {
 
     // Should not throw
     await expect(
-      handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps),
+      handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps),
     ).resolves.toBeUndefined();
 
     // Nothing sent
@@ -563,7 +556,7 @@ describe('handleJoinQueue', () => {
       const ws = makeWs(PLAYER_A);
 
       // First join succeeds (puts player in queue)
-      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
       expect(await queue.isInQueue(PLAYER_A)).toBe(true);
 
       // Now mock addPlayer to return ALREADY_IN_QUEUE first, then fail on retry
@@ -589,7 +582,7 @@ describe('handleJoinQueue', () => {
       const deps2 = makeDeps({ matchmaking: stubbedQueue });
       const ws2 = makeWs(PLAYER_A);
 
-      await handleJoinQueue(ws2, { tier: TIER_1, gameType: DICE }, deps2);
+      await handleJoinQueue(ws2, { tier: TIER_1, gameType: PONG }, deps2);
 
       // Should send MATCHMAKING_ERROR (or the errorCode from the retry)
       const error = findMessageOrFail(sentMessages(ws2), 'error');
@@ -607,10 +600,10 @@ describe('handleJoinQueue', () => {
       const deps = makeDeps({ matchmaking: queue });
 
       const wsA = makeWs(PLAYER_A);
-      await handleJoinQueue(wsA, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      await handleJoinQueue(wsA, { tier: TIER_1, gameType: CHESS }, deps);
 
       const wsB = makeWs(PLAYER_B);
-      await handleJoinQueue(wsB, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      await handleJoinQueue(wsB, { tier: TIER_1, gameType: CHESS }, deps);
 
       // cancelQueueTimeout should have been called for both matched players
       expect(cancelSpy).toHaveBeenCalledWith(PLAYER_A);
@@ -628,7 +621,7 @@ describe('handleJoinQueue', () => {
       // playerMutex should be undefined (default from factory)
       expect(deps.playerMutex).toBeUndefined();
 
-      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
       // Player should be in queue — no mutex needed
       expect(await queue.isInQueue(PLAYER_A)).toBe(true);
@@ -658,7 +651,7 @@ describe('handleJoinQueue', () => {
       const ws = makeWs(PLAYER_A);
 
       // First join — succeeds (SET NX returns 'OK')
-      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
       // redis.set called with cooldown key, NX, EX, 2
       expect(redisSetSpy).toHaveBeenCalledWith(
@@ -673,7 +666,7 @@ describe('handleJoinQueue', () => {
       expect(await queue.isInQueue(PLAYER_A)).toBe(true);
 
       // Second join — cooldown active (SET NX returns null)
-      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
       // COOLDOWN_ACTIVE error sent
       const error = findMessageOrFail(sentMessages(ws), 'error');
@@ -681,7 +674,7 @@ describe('handleJoinQueue', () => {
 
       // Player NOT added again (still only 1 in queue)
       expect(await queue.isInQueue(PLAYER_A)).toBe(true);
-      expect(await queue.queueDepth(TIER_1, COIN_FLIP)).toBe(1);
+      expect(await queue.queueDepth(TIER_1, CHESS)).toBe(1);
 
       // addPlayer was NOT called (early return on cooldown)
       expect(deps.duelCreator.createDuel).not.toHaveBeenCalled();
@@ -709,19 +702,19 @@ describe('handleJoinQueue', () => {
       const ws = makeWs(PLAYER_A);
 
       // First join — sets cooldown
-      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
       expect(await queue.isInQueue(PLAYER_A)).toBe(true);
 
       // Advance past the 2s cooldown window
       await vi.advanceTimersByTimeAsync(2100);
 
       // Second join — cooldown expired, should succeed
-      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
       // Should have sent queue:joined (not error)
       const joined = findMessageOrFail(sentMessages(ws), 'queue:joined');
       expect(joined.payload.tier).toBe(TIER_1);
-      expect(joined.payload.gameType).toBe(COIN_FLIP);
+      expect(joined.payload.gameType).toBe(CHESS);
     });
 
     // ── JQ.CD.3: queue:leave clears cooldown → immediate rejoin succeeds ─
@@ -741,11 +734,11 @@ describe('handleJoinQueue', () => {
       const ws = makeWs(PLAYER_A);
 
       // First join — sets cooldown
-      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
       expect(await queue.isInQueue(PLAYER_A)).toBe(true);
 
       // Second join — cooldown active
-      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
       const error = findMessageOrFail(sentMessages(ws), 'error');
       expect(error.payload.code).toBe('COOLDOWN_ACTIVE');
 
@@ -758,7 +751,7 @@ describe('handleJoinQueue', () => {
       // Rejoin — should succeed (cooldown was cleared by leave)
       // Reset mock to simulate cooldown being cleared
       vi.mocked(deps.redis!.set).mockResolvedValue('OK');
-      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
       // queue:joined sent (not error)
       const joined = findMessageOrFail(sentMessages(ws), 'queue:joined');
@@ -784,21 +777,21 @@ describe('handleJoinQueue', () => {
 
       // First WS connection — Player A joins
       const wsA = makeWs(PLAYER_A);
-      await handleJoinQueue(wsA, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      await handleJoinQueue(wsA, { tier: TIER_1, gameType: CHESS }, deps);
       expect(await queue.isInQueue(PLAYER_A)).toBe(true);
 
       // Second WS connection — same address, different socket
       const wsB = makeWs(PLAYER_A);
 
       // Second join — same address, cooldown active (NX fails)
-      await handleJoinQueue(wsB, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      await handleJoinQueue(wsB, { tier: TIER_1, gameType: CHESS }, deps);
 
       // COOLDOWN_ACTIVE sent to second connection
       const error = findMessageOrFail(sentMessages(wsB), 'error');
       expect(error.payload.code).toBe('COOLDOWN_ACTIVE');
 
       // Player NOT added again
-      expect(await queue.queueDepth(TIER_1, COIN_FLIP)).toBe(1);
+      expect(await queue.queueDepth(TIER_1, CHESS)).toBe(1);
     });
 
     // ── JQ.CD.5: Cooldown check happens BEFORE addPlayer ───────────────
@@ -826,7 +819,7 @@ describe('handleJoinQueue', () => {
       });
       const ws = makeWs(PLAYER_A);
 
-      await handleJoinQueue(ws, { tier: TIER_1, gameType: COIN_FLIP }, deps);
+      await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
       // addPlayer was NOT called (early return on cooldown)
       expect(addPlayerCalled).toBe(false);

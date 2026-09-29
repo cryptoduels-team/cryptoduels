@@ -21,8 +21,7 @@ interface DiceFieldProps {
  */
 export function DiceField({ phase, myFace, opponentFace, isPlayerWinner }: DiceFieldProps) {
   const isSuspense = phase === 'suspense';
-  const isRerollTumble = phase === 'reroll-tumble';
-  const isRolling = isSuspense || isRerollTumble;
+  const isRolling = isSuspense;
   const showFeedback = phase === 'feedback';
 
   return (

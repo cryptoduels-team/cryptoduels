@@ -7,7 +7,7 @@
  * A3: Infrastructure — TestableDeliveryManager
  */
 
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { logger } from '../src/logger.js';
 import type { TestableSessionManager } from './bdd-session-manager.js';
 

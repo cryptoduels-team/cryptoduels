@@ -20,6 +20,7 @@ export function applyFilter(duels: readonly DuelRecord[], filter: FilterId): Due
     case 'coin-flip':
     case 'dice-roll':
     case 'higher-lower':
+    case 'rock-paper-scissors':
       return duels.filter((d) => d.gameId === filter);
   }
 }

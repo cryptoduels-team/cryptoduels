@@ -51,23 +51,8 @@ describe('DiceField — suspense phase', () => {
   });
 });
 
-describe('DiceField — reroll-tumble phase', () => {
-  it('DF.2 — dice rolling, no pulse-ring', () => {
-    const { container } = render(
-      <DiceField phase="reroll-tumble" myFace={3} opponentFace={4} isPlayerWinner={false} />,
-    );
-    const dice = screen.getAllByTestId('dice-visual-stub');
-    expect(dice[0]).toHaveAttribute('data-rolling', 'true');
-    expect(dice[1]).toHaveAttribute('data-rolling', 'true');
-    const ringCandidate = Array.from(container.querySelectorAll('div')).find((el) =>
-      (el as HTMLElement).style.border?.includes('--accent-border-translucent'),
-    );
-    expect(ringCandidate).toBeFalsy();
-  });
-});
-
 describe('DiceField — reveal phase (dice come to rest)', () => {
-  it('DF.3 — neither die is rolling', () => {
+  it('DF.2 — neither die is rolling', () => {
     render(<DiceField phase="reveal" myFace={5} opponentFace={2} isPlayerWinner={true} />);
     const dice = screen.getAllByTestId('dice-visual-stub');
     expect(dice[0]).toHaveAttribute('data-rolling', 'false');
@@ -76,7 +61,7 @@ describe('DiceField — reveal phase (dice come to rest)', () => {
 });
 
 describe('DiceField — feedback phase scaling', () => {
-  it('DF.4 — isPlayerWinner=true: self perspective scale 1.1, opponent scale 0.95 + dimmed', () => {
+  it('DF.3 — isPlayerWinner=true: self perspective scale 1.1, opponent scale 0.95 + dimmed', () => {
     const { container } = render(
       <DiceField phase="feedback" myFace={6} opponentFace={1} isPlayerWinner={true} />,
     );
@@ -93,7 +78,7 @@ describe('DiceField — feedback phase scaling', () => {
     expect(container.querySelector('[style*="dice-glow-win"]')).toBeTruthy();
   });
 
-  it('DF.5 — isPlayerWinner=false: self scale 0.95, opponent scale 1.1, NO opponent dim', () => {
+  it('DF.4 — isPlayerWinner=false: self scale 0.95, opponent scale 1.1, NO opponent dim', () => {
     render(<DiceField phase="feedback" myFace={2} opponentFace={5} isPlayerWinner={false} />);
     const dice = screen.getAllByTestId('dice-visual-stub');
     const selfWrapper = dice[0].parentElement as HTMLElement;

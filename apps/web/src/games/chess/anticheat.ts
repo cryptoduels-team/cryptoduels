@@ -1,4 +1,4 @@
-import type { MoveLogEntry, TimingAnalysis } from '@cryptoduels/shared/src/types/anticheat';
+import type { MoveLogEntry, TimingAnalysis } from '@cryptoduels/shared/types/anticheat';
 
 /**
  * Analyze timing patterns in player moves to detect engine assistance.

@@ -7,8 +7,8 @@
  * Split from the original 1331 LoC reducer.test.ts (PR-B2).
  */
 
-import { GameType } from '@cryptoduels/shared/src/types/duel';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message';
+import { GameType } from '@cryptoduels/shared/types/duel';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { describe, expect, it } from 'vitest';
 import { gameReducer } from '@/ws/state/game-reducer';
 import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';

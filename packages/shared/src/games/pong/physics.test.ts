@@ -15,6 +15,7 @@ import {
   checkScore,
   clampPaddleY,
   createInitialState,
+  DEFAULT_MAX_BALL_SPEED,
   FIELD_HEIGHT,
   FIELD_WIDTH,
   GAME_DURATION_MS,
@@ -26,6 +27,7 @@ import {
   PADDLE_WIDTH,
   resetBall,
   SPEED_INCREMENT,
+  SUDDEN_DEATH_MAX_MS,
   updateBall,
 } from './physics.js';
 
@@ -82,7 +84,9 @@ describe('PongPhysics — updateBall', () => {
     expect(result.vy).toBe(100);
   });
 
-  it('PP.6 — bounces off top wall: vy flips positive when ball.y < BALL_SIZE/2', () => {
+  it('PP.6 — bounces off top wall: vy flips positive after sub-step bounce', () => {
+    // With sub-stepping the ball hits the wall mid-tick, bounces, and
+    // continues in the remaining sub-steps so y > BALL_SIZE/2 at the end.
     const ball: BallState = {
       x: FIELD_WIDTH / 2,
       y: 2,
@@ -92,11 +96,11 @@ describe('PongPhysics — updateBall', () => {
     };
     const result = updateBall(ball, 16);
 
-    expect(result.y).toBe(BALL_SIZE / 2);
+    expect(result.y).toBeGreaterThan(BALL_SIZE / 2);
     expect(result.vy).toBeGreaterThan(0);
   });
 
-  it('PP.7 — bounces off bottom wall: vy flips negative when ball.y > FIELD_HEIGHT - BALL_SIZE/2', () => {
+  it('PP.7 — bounces off bottom wall: vy flips negative after sub-step bounce', () => {
     const ball: BallState = {
       x: FIELD_WIDTH / 2,
       y: FIELD_HEIGHT - 2,
@@ -106,7 +110,7 @@ describe('PongPhysics — updateBall', () => {
     };
     const result = updateBall(ball, 16);
 
-    expect(result.y).toBe(FIELD_HEIGHT - BALL_SIZE / 2);
+    expect(result.y).toBeLessThan(FIELD_HEIGHT - BALL_SIZE / 2);
     expect(result.vy).toBeLessThan(0);
   });
 });
@@ -194,6 +198,84 @@ describe('PongPhysics — checkPaddleCollision', () => {
 
     expect(checkPaddleCollision(ball, paddleY, 'left')).toBeNull();
   });
+
+  it('PP.T — tunnelling regression: ball passes through paddle Y-range mid-tick, caught by sub-step loop', () => {
+    // Ball starts just inside the paddle top edge (y=280 < 290 = top of range)
+    // and moves down fast enough that the final position y=291.2 is OUTSIDE
+    // the range → positional check misses it.  Sub-stepping catches the
+    // collision at the first sub-step.
+    const paddleY = FIELD_HEIGHT / 2;
+
+    const ball: BallState = {
+      x: 36,
+      y: 280,
+      vx: -500,
+      vy: 700,
+      speed: Math.sqrt(500 * 500 + 700 * 700),
+    };
+
+    // Displacement: 860 * 0.016 ≈ 13.76 → 4 sub-steps of 4 u each.
+    // Step 0: y ≈ 282.8 which is inside [210, 290] → collision detected.
+    // Final (no sub-step): y = 291.2 > 290 → missed.
+    const result = updateBall(ball, 16, {
+      paddles: [{ paddleY, side: 'left' }],
+    });
+
+    expect(result).not.toBeNull();
+    if (result === null) throw new Error('expected non-null bounce');
+    expect(result.vx).toBeGreaterThan(0);
+  });
+
+  it('PP.T2 — right paddle: same tunnelling regression scenario', () => {
+    const paddleY = FIELD_HEIGHT / 2;
+
+    const ball: BallState = {
+      x: 764,
+      y: 280,
+      vx: 500,
+      vy: 700,
+      speed: Math.sqrt(500 * 500 + 700 * 700),
+    };
+
+    // Left edge of ball at x=764 is 764-5=759. Right paddle face is at
+    // x=770.  At sub-step 0 the ball is at x≈762, ballEdge=757 still < 770,
+    // and y≈282.8 ∈ [210, 290] → collision.  Without sub-stepping the
+    // final y=291.2 > 290 → missed.
+    const result = updateBall(ball, 16, {
+      paddles: [{ paddleY, side: 'right' }],
+    });
+
+    expect(result).not.toBeNull();
+    if (result === null) throw new Error('expected non-null bounce');
+    expect(result.vx).toBeLessThan(0);
+  });
+
+  it('PP.T3 — sudden-death: collision works with speed > DEFAULT_MAX_BALL_SPEED', () => {
+    const paddleY = FIELD_HEIGHT / 2;
+
+    const ball: BallState = {
+      x: 36,
+      y: 280,
+      vx: -500,
+      vy: 700,
+      speed: 1000, // above 700 cap
+    };
+
+    // With infinite ceiling (sudden death), the ball bounces with
+    // accelerated speed, never clamped at 700.
+    const result = updateBall(ball, 16, {
+      maxBallSpeed: Infinity,
+      paddles: [{ paddleY, side: 'left' }],
+    });
+
+    expect(result).not.toBeNull();
+    if (result === null) throw new Error('expected non-null bounce');
+
+    // Speed increased by SPEED_INCREMENT, no cap applied.
+    expect(result.speed).toBeCloseTo(1000 * SPEED_INCREMENT, 5);
+    // Result exceeds the normal cap — proves sudden-death ceiling works.
+    expect(result.speed).toBeGreaterThan(DEFAULT_MAX_BALL_SPEED);
+  });
 });
 
 describe('PongPhysics — checkScore', () => {
@@ -267,8 +349,6 @@ describe('PongPhysics — interpolatePaddle (speed clamp)', () => {
   });
 
   it('PP.16 — large target jump is clamped to MAX_PADDLE_SPEED * dt', () => {
-    // Full-field teleport claim: target = 450 from current = 50, dt = 16 ms.
-    // Max step = 600 * 0.016 = 9.6 game units. Result must NOT jump 400.
     const current = 50;
     const target = 450;
     const dtMs = 16;
@@ -291,5 +371,68 @@ describe('PongPhysics — interpolatePaddle (speed clamp)', () => {
     const r2 = interpolatePaddle(max, FIELD_HEIGHT + 1000, 1000);
     expect(r1).toBeGreaterThanOrEqual(min);
     expect(r2).toBeLessThanOrEqual(max);
+  });
+});
+
+describe('PongPhysics — sub-step determinism (PP.D)', () => {
+  it('PP.D1 — same step sequence produces identical state at high speed', () => {
+    const ball1: BallState = {
+      x: FIELD_WIDTH / 2,
+      y: FIELD_HEIGHT / 2,
+      vx: 500,
+      vy: 500,
+      speed: 707,
+    };
+    const ball2: BallState = { ...ball1 };
+
+    // Run 10 ticks (16 ms each) with identical options.
+    for (let i = 0; i < 10; i++) {
+      const updated1 = updateBall(ball1, 16, { maxBallSpeed: 700 });
+      const updated2 = updateBall(ball2, 16, { maxBallSpeed: 700 });
+      expect(updated1).toEqual(updated2);
+      Object.assign(ball1, updated1);
+      Object.assign(ball2, updated2);
+    }
+  });
+
+  it('PP.D2 — same high-speed sequence with sudden-death ceiling', () => {
+    const ball1: BallState = {
+      x: FIELD_WIDTH / 2,
+      y: FIELD_HEIGHT / 2,
+      vx: 500,
+      vy: 500,
+      speed: 1500,
+    };
+    const ball2: BallState = { ...ball1 };
+
+    for (let i = 0; i < 10; i++) {
+      const updated1 = updateBall(ball1, 16, { maxBallSpeed: Infinity });
+      const updated2 = updateBall(ball2, 16, { maxBallSpeed: Infinity });
+      expect(updated1).toEqual(updated2);
+      Object.assign(ball1, updated1);
+      Object.assign(ball2, updated2);
+    }
+  });
+});
+
+describe('PongPhysics — sub-step guard (PP.G)', () => {
+  it('PP.G1 — extreme speed does not unroll the sub-step loop (bounded by MAX_SUB_STEPS)', () => {
+    const ball: BallState = {
+      x: FIELD_WIDTH / 2,
+      y: FIELD_HEIGHT / 2,
+      vx: 4000,
+      vy: 4000,
+      speed: 5657, // ≈ sqrt(4000² + 4000²)
+    };
+
+    // Disp ≈ 5657 * 0.016 ≈ 90.5 → ceil(90.5/4) = 23 sub-steps.
+    // Should complete without throwing or hanging.
+    expect(() => updateBall(ball, 16, { maxBallSpeed: Infinity })).not.toThrow();
+  });
+});
+
+describe('PongPhysics — constants (PP.C)', () => {
+  it('PP.C1 — SUDDEN_DEATH_MAX_MS is 3 minutes, not 30 seconds', () => {
+    expect(SUDDEN_DEATH_MAX_MS).toBe(180_000);
   });
 });

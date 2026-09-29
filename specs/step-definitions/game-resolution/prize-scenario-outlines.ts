@@ -12,8 +12,8 @@
  * Distribution steps live in prize-distribution-steps.ts.
  */
 
-import { calculatePrize, TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { calculatePrize, TIERS } from '@cryptoduels/shared/constants/tiers';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import { Given, Then, When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 

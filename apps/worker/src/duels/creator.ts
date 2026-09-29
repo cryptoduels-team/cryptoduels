@@ -5,7 +5,7 @@
  * VRF payment is sent via msg.value (Ronin VRF has no subscription model).
  */
 
-import { type GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/src/types/duel.js';
+import { type GameType, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { PublicClient, WalletClient } from 'viem';
 import { parseAbi } from 'viem';
 import type { Config } from '../config.js';
@@ -18,8 +18,9 @@ import {
   cancelDuel,
   type EmergencyCancelResult,
   emergencyCancel,
+  requestDrawSeed,
+  resolveDrawSeed,
   resolveSkillDuel,
-  resolveSkillDuelDraw,
 } from './duel-operator.js';
 import { estimateVrfFee } from './vrf-fee-estimator.js';
 
@@ -289,16 +290,20 @@ export class DuelCreator {
     return resolveSkillDuel(this.operatorDeps, duelId, winner, replayHash);
   }
 
-  async resolveSkillDuelDraw(duelId: bigint, replayHash: `0x${string}`): Promise<`0x${string}`> {
-    return resolveSkillDuelDraw(this.operatorDeps, duelId, replayHash);
-  }
-
   async emergencyCancel(duelId: bigint): Promise<EmergencyCancelResult> {
     return emergencyCancel(this.operatorDeps, duelId);
   }
 
   async cancelDuel(duelId: bigint): Promise<`0x${string}`> {
     return cancelDuel(this.operatorDeps, duelId);
+  }
+
+  async requestDrawSeed(duelId: bigint, vrfFee: bigint): Promise<`0x${string}`> {
+    return requestDrawSeed(this.operatorDeps, duelId, vrfFee);
+  }
+
+  async resolveDrawSeed(duelId: bigint, replayHash: `0x${string}`): Promise<`0x${string}`> {
+    return resolveDrawSeed(this.operatorDeps, duelId, replayHash);
   }
 }
 

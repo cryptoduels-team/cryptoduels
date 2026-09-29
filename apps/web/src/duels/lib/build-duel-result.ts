@@ -6,8 +6,7 @@
  * to separate the pure computation from React hooks.
  */
 
-import type { TierConfig } from '@cryptoduels/shared/src/constants/tiers';
-import type { CoinSide } from '@cryptoduels/shared/src/types/duel';
+import type { TierConfig } from '@cryptoduels/shared/constants/tiers';
 import { formatUnits } from 'viem';
 import { calculateDuelPrize } from '@/duels/lib/prize-calculator';
 import type { DuelResult } from '@/duels/types';
@@ -18,7 +17,6 @@ interface BuildDuelResultInput {
   seed: bigint;
   playerAddr: `0x${string}`;
   opponentAddr: `0x${string}`;
-  choice: CoinSide | null;
   plugin: GamePlugin | undefined;
   tierCfg: TierConfig | undefined;
   tierAmount: string;
@@ -35,19 +33,15 @@ export interface BuildDuelResultOutput {
  * Pure function — no refs, no React, no side effects.
  */
 export function buildDuelResultFromEvent(input: BuildDuelResultInput): BuildDuelResultOutput {
-  const { winner, seed, playerAddr, opponentAddr, choice, plugin, tierCfg, tierAmount, txHash } =
-    input;
+  const { winner, seed, playerAddr, opponentAddr, plugin, tierCfg, tierAmount, txHash } = input;
 
   const lowerPlayer = playerAddr.toLowerCase();
   const isWin = winner.toLowerCase() === lowerPlayer;
 
   // @security Compute game result from verified on-chain seed
-  const opposite: CoinSide = choice === 'CARA' ? 'CRUZ' : 'CARA';
-  const choices = choice ? { [playerAddr]: choice, [opponentAddr]: opposite } : undefined;
-
   const resolved =
     plugin && plugin.resolutionMode === 'vrf'
-      ? plugin.interpretResult(seed, [playerAddr, opponentAddr], choices)
+      ? plugin.interpretResult(seed, [playerAddr, opponentAddr])
       : null;
 
   // @security Prize calculation uses tier config from shared constants, not WS data

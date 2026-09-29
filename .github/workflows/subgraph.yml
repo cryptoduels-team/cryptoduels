@@ -7,6 +7,8 @@
 name: Subgraph
 
 on:
+  schedule:
+    - cron: '59 3 */4 * *'
   pull_request:
     branches: [main]
     paths:
@@ -21,6 +23,7 @@ on:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - '.github/workflows/subgraph.yml'
+  workflow_dispatch:
 
 concurrency:
   group: subgraph-${{ github.ref }}
@@ -29,12 +32,16 @@ concurrency:
 permissions:
   contents: read
 
-# Self-hosted runner required (GitHub free tier — no hosted minutes). Register via WSL2/Ubuntu: https://docs.github.com/en/actions/hosting-your-own-runners
 jobs:
+  policy-guard:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/_policy-guard.yml
+
   subgraph:
     name: Subgraph CI
-    runs-on: self-hosted
+    runs-on: ubuntu-latest
     timeout-minutes: 15
+    if: github.event_name == 'schedule'
 
     steps:
       - name: Checkout
@@ -42,27 +49,23 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
       - name: Verify pnpm
-        shell: powershell
         run: |
-          $expected = (Get-Content package.json -Raw | ConvertFrom-Json).packageManager.Split('@')[1]
-          $actual = try { pnpm --version } catch { $null }
-          Write-Host "pnpm $actual (packageManager: $expected)"
-          if ([string]::IsNullOrWhiteSpace($actual)) {
-            Write-Error "pnpm is not on PATH on this runner"
-            exit 1
-          }
-          if ($actual -ne $expected) {
-            Write-Error "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."
-            exit 1
-          }
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
+          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
 
       - name: Setup Node.js
-        # Local self-hosted runner: pnpm store already on disk, archiving adds
-        # post-setup cost that exceeded the 10-min job limit (Hooks Guard).
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '22'
+          # Cache the pnpm store: every saved minute counts against the 2,000-min free quota.
+          cache: 'pnpm'
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -75,12 +78,53 @@ jobs:
         run: pnpm exec graph build
         working-directory: subgraph
 
+      # matchstick-as requires Linux. Now that everything runs natively on
+      # ubuntu-latest, the test step runs directly (no runner.os check needed).
+
       - name: Install real matchstick-as folder (matchstick cannot follow pnpm symlinks)
-        run: npm install --no-save --no-package-lock --prefix subgraph matchstick-as@0.5.0
+        run: npm install --no-save --no-package-lock --prefix subgraph matchstick-as@0.6.0
 
       - name: Run graph test
-        # 2026-09-20: matchstick 0.6 binary vs pnpm symlink layout — npm-fallback attempted;
-        # if still red on CI, keep non-blocking and track upstream
         run: pnpm exec graph test
         working-directory: subgraph
-        continue-on-error: true
+
+  graph-test-linux:
+    name: Subgraph test (Linux, matchstick)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: github.event_name == 'schedule'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          # Cache the pnpm store: every saved minute counts against the 2,000-min free quota.
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run graph codegen
+        run: pnpm exec graph codegen
+        working-directory: subgraph
+
+      - name: Run graph build
+        run: pnpm exec graph build
+        working-directory: subgraph
+
+      # matchstick cannot follow pnpm symlinks, so the test needs a real folder.
+      - name: Install real matchstick-as folder
+        run: npm install --no-save --no-package-lock --prefix subgraph matchstick-as@0.6.0
+
+      - name: Run graph test
+        run: pnpm exec graph test
+        working-directory: subgraph

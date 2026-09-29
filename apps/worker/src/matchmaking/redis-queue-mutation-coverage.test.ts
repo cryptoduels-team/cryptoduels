@@ -11,6 +11,7 @@
  * mutations that don't depend on real Redis behavior.
  */
 
+import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMockRedis } from '../testing/mock-redis-store.js';
@@ -616,7 +617,7 @@ describe('RedisMatchmakingQueue mutation coverage', () => {
 
       expect(match).not.toBeNull();
       expect(typeof match!.gameType).toBe('number');
-      expect([0, 1, 2]).toContain(match!.gameType);
+      expect(INSTANT_GAME_TYPES).toContain(match!.gameType);
     });
 
     /**

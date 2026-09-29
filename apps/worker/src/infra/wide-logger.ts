@@ -14,7 +14,7 @@
  *
  * @see https://www.honeycomb.io/blog/how-are-structured-logs-different-from-events
  */
-import type { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import { logger } from '../logger.js';
 
 // ── Wide Event Types ──────────────────────────────────────────────────
@@ -51,7 +51,8 @@ export interface OperatorTxEvent {
     | 'emergencyCancel'
     | 'fulfillVrf'
     | 'resolveSkillDuel'
-    | 'resolveSkillDuelDraw';
+    | 'requestDrawSeed'
+    | 'resolveDrawSeed';
   readonly nonce: number;
   readonly hash?: string;
   readonly durationMs: number;

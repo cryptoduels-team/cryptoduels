@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 import {
@@ -9,8 +9,8 @@ import {
 } from '../../scripts/storage-layout/build-info.js';
 import {
   compareLayouts,
-  extractLayoutFromBuildInfo,
   type Diff,
+  extractLayoutFromBuildInfo,
   type StorageLayout,
   validateLayoutShape,
 } from '../../scripts/storage-layout/lib.js';
@@ -69,8 +69,10 @@ describe('Storage layout validation — uups-proxy-patterns/storage-layout-valid
     const result = compareLayouts(baseline, current);
 
     function diffLabel(d: Diff): string {
-      if (d.kind === 'GAP_RESIZED') return `[${d.severity}] ${d.kind}: gap resized ${d.from}→${d.to}`;
-      if (d.kind === 'TYPE_CHANGED' || d.kind === 'SLOT_MOVED') return `[${d.severity}] ${d.kind}: ${d.field} ${d.from}→${d.to}`;
+      if (d.kind === 'GAP_RESIZED')
+        return `[${d.severity}] ${d.kind}: gap resized ${d.from}→${d.to}`;
+      if (d.kind === 'TYPE_CHANGED' || d.kind === 'SLOT_MOVED')
+        return `[${d.severity}] ${d.kind}: ${d.field} ${d.from}→${d.to}`;
       return `[${d.severity}] ${d.kind}: ${d.field} (${d.reason})`;
     }
 
@@ -121,11 +123,7 @@ describe('Storage layout validation — uups-proxy-patterns/storage-layout-valid
         v2Mock as unknown as Parameters<typeof loadLatestBuildInfoFor>[0],
         { assertNotStale: false },
       );
-      v2Layout = extractLayoutFromBuildInfo(
-        v2BuildInfo,
-        v2Mock.sourceFile,
-        v2Mock.contractName,
-      );
+      v2Layout = extractLayoutFromBuildInfo(v2BuildInfo, v2Mock.sourceFile, v2Mock.contractName);
     } catch {
       // Build-info missing or stale — skip (will be caught by sentinel on CI).
       return;
@@ -137,7 +135,10 @@ describe('Storage layout validation — uups-proxy-patterns/storage-layout-valid
       // Even if V2 has safe diffs, it must not have UNSAFE diffs.
       assert.ok(
         result.safe,
-        `V2 mock storage layout has UNSAFE changes relative to V1: ${result.diffs.filter((d: Diff) => d.severity === 'UNSAFE').map((d: Diff) => (d.kind === 'GAP_RESIZED' ? 'gap' : d.field)).join(', ')}`,
+        `V2 mock storage layout has UNSAFE changes relative to V1: ${result.diffs
+          .filter((d: Diff) => d.severity === 'UNSAFE')
+          .map((d: Diff) => (d.kind === 'GAP_RESIZED' ? 'gap' : d.field))
+          .join(', ')}`,
       );
     }
   });

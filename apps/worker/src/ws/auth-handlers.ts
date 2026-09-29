@@ -5,7 +5,7 @@
  */
 
 import crypto from 'node:crypto';
-import { normalizeAddress } from '@cryptoduels/shared/src/validation/normalize-address.js';
+import { normalizeAddress } from '@cryptoduels/shared/validation/normalize-address';
 import type { z } from 'zod';
 import { CLOSE_CODES } from './close-codes.js';
 import { sendError, sendMessage } from './handlers.js';

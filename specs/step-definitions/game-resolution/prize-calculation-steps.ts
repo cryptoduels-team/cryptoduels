@@ -13,8 +13,8 @@
  * Se conecta al código real: TIERS, calculatePrize() de packages/shared.
  */
 
-import { TIERS } from '@cryptoduels/shared/src/constants/tiers.js';
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { TIERS } from '@cryptoduels/shared/constants/tiers';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import { Given, Then, When } from '@cucumber/cucumber';
 import type { BDDWorld } from '../../support/bdd-world-model.js';
 

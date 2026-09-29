@@ -1,17 +1,21 @@
 /**
- * Skill-duel event handlers — `SkillDuelResolved` and `SkillDuelDraw`.
+ * Skill-duel event handlers — `SkillDuelResolved` and `SkillDuelDrawDecided`.
  *
  * Both handlers share the same boilerplate (update DuelStateManager + clear
- * matchmaking + emit DuelResolved/DuelCancelled domain event + notify the
- * generic `duel:resolved`/`duel:cancelled` channel), then route to the
- * game-specific terminal message via `emitChess*`/`emitPong*`.
+ * matchmaking + emit DuelResolved domain event + notify the generic
+ * `duel:resolved` channel), then route to the game-specific terminal message
+ * via `emitChess*`/`emitPong*`.
  *
  * @security Funds path. Routing split per GameType is the post-PR-B critical
  * fix: pre-split a hardcoded `chess:game_over` was emitted for any skill
  * game, leaving Pong clients in a stale UI after their on-chain settlement.
+ *
+ * SkillDrawDecided is a payout, not a cancellation: the contract already
+ * paid the winner (SkillDuelDrawDecided), so the worker resolves locally
+ * with the same seed/prize/fee that the chain used.
  */
 
-import { GameType } from '@cryptoduels/shared/src/types/duel.js';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import type { Log } from 'viem';
 import type { DuelStateManager } from '../duels/state.js';
 import type { GameEndContext, PongGameManager } from '../games/pong/game-manager.js';
@@ -20,10 +24,10 @@ import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
-import { emitChessDraw, emitChessResolved } from './chess-handlers.js';
+import { emitChessDrawDecided, emitChessResolved } from './chess-handlers.js';
 import { notifyDuelResolved } from './notify-helpers.js';
-import { emitPongDraw, emitPongResolved } from './pong-handlers.js';
-import type { SkillDuelDrawArgs, SkillDuelResolvedArgs } from './types.js';
+import { emitPongDrawDecided, emitPongResolved } from './pong-handlers.js';
+import type { SkillDuelDrawDecidedArgs, SkillDuelResolvedArgs } from './types.js';
 
 export interface SkillDeps {
   readonly duelState: DuelStateManager;
@@ -123,70 +127,89 @@ export async function handleSkillDuelResolvedEvent(
 }
 
 /**
- * @security Updates local state to match on-chain draw settlement (escrow
- * returned to both players), emits the cross-game `duel:cancelled` ack, and
- * routes to the game-specific terminal message.
+ * @security SkillDuelDrawDecided is a payout — the contract already paid
+ * the winner on-chain. We resolve locally with the VRF seed, not cancel.
+ * Mirrors the resolved path: resolveDuel, clear matchmaking, emit DuelResolved,
+ * notify players, route to game-specific terminal message.
  */
-export async function handleSkillDuelDrawEvent(
-  args: SkillDuelDrawArgs,
+export async function handleSkillDuelDrawDecidedEvent(
+  args: SkillDuelDrawDecidedArgs,
   log: Log,
   gameType: GameType,
   deps: SkillDeps,
 ): Promise<void> {
   const duelId = args.duelId.toString();
-
-  logger.info('event:skill_duel_draw', {
-    action: 'skill_duel_draw',
-    duelId,
-    replayHash: args.replayHash,
-    gameType,
-    txHash: log.transactionHash,
-  });
-
+  // Derive winner address from the VRF-decided winner index (1 or 2)
   const duel = deps.duelState.getDuel(duelId);
-  // Cancel — draw = funds returned, not resolved with winner.
-  deps.duelState.cancelDuel(duelId);
-
   if (!duel) {
-    logger.warn('event:skill_duel_draw_missing_local_state', {
+    logger.warn('event:skill_duel_draw_decided_missing_local_state', {
       duelId,
+      winnerIndex: args.winner,
       gameType,
       txHash: log.transactionHash,
     });
     return;
   }
 
+  const winnerAddr = args.winner === 1 ? duel.player1 : duel.player2;
+  const loserAddr = args.winner === 1 ? duel.player2 : duel.player1;
+
+  logger.info('event:skill_duel_draw_decided', {
+    action: 'skill_duel_draw_decided',
+    duelId,
+    winner: winnerAddr,
+    loser: loserAddr,
+    replayHash: args.replayHash,
+    seed: args.seed.toString(),
+    prize: args.prize.toString(),
+    fee: args.fee.toString(),
+    gameType,
+    txHash: log.transactionHash,
+  });
+
+  // Resolve — not cancel. The on-chain VRF decided the winner.
+  deps.duelState.resolveDuel(duelId, winnerAddr, args.seed);
+
   await deps.matchmaking.clearDuel(duel.player1);
   await deps.matchmaking.clearDuel(duel.player2);
 
-  deps.bus?.emit('DuelCancelled', {
+  deps.bus?.emit('DuelResolved', {
     duelId,
-    player: duel.player1,
+    winner: winnerAddr,
+    loser: loserAddr,
+    prize: args.prize.toString(),
+    seed: args.seed.toString(),
+    gameType,
     txHash: log.transactionHash ?? '',
   });
 
-  // @security Same CRITICAL split as resolved path — chess uses
-  // chess:game_over (winner=null + reason=draw), pong uses
-  // pong:game_over with Spanish RAE finalReason 'Empate'.
-  // Else branch: defense-in-depth for future GameType drift (see resolved path).
+  // Real decimal seed from the VRF decision — client can verify.
+  notifyDuelResolved(
+    duel.player1,
+    duel.player2,
+    { duelId, seed: args.seed.toString(), winner: winnerAddr, gameType },
+    { sessions: deps.sessions, deliveryManager: deps.deliveryManager },
+  );
+
+  // @security CRITICAL split: chess and pong use DIFFERENT terminal messages.
   if (gameType === GameType.CHESS) {
-    emitChessDraw(args, duel.player1, duel.player2, {
+    emitChessDrawDecided(args, duel.player1, duel.player2, winnerAddr, {
       sessions: deps.sessions,
       deliveryManager: deps.deliveryManager,
     });
   } else if (gameType === GameType.PONG) {
-    emitPongDraw(args, duel.player1, duel.player2, {
+    emitPongDrawDecided(args, duel.player1, duel.player2, winnerAddr, {
       pongManager: deps.pongGameManager,
       sessions: deps.sessions,
       deliveryManager: deps.deliveryManager,
       endedGames: deps.pongEndedGames,
     });
   } else {
-    logger.error('event:skill_draw_unknown_game_type', {
+    logger.error('event:skill_draw_decided_unknown_game_type', {
       duelId,
       gameType,
       severity: 'FATAL',
-      note: 'on-chain draw confirmed but no terminal message emitted — add the new GameType to skill-handlers.ts',
+      note: 'on-chain draw decided but no terminal message emitted — add the new GameType to skill-handlers.ts',
     });
   }
 }

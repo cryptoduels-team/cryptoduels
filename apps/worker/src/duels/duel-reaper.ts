@@ -18,8 +18,8 @@ import {
   type GameType,
   DuelStatus as ON_CHAIN_STATUS,
   SKILL_GAME_TYPES,
-} from '@cryptoduels/shared/src/types/duel.js';
-import type { ServerMessage } from '@cryptoduels/shared/src/types/message.js';
+} from '@cryptoduels/shared/types/duel';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import type { PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
