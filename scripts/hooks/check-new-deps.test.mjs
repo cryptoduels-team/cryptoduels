@@ -196,6 +196,25 @@ test('parseExceptions — ignores comments and blank lines', async () => {
 });
 
 /* ------------------------------------------------------------------ */
+/*  13b — exceptions reader must not crash the CLI                    */
+/* ------------------------------------------------------------------ */
+
+test('parseExceptions — accepts a Buffer (readFileSync without encoding)', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { parseExceptions } = m;
+  const excs = parseExceptions(Buffer.from('# comment\nlodash\nvitest@2.1.0\n', 'utf8'));
+  assert.equal(excs.length, 2);
+  assert.equal(excs[0].name, 'lodash');
+  assert.equal(excs[1].version, '2.1.0');
+});
+
+test('parseExceptions — tolerates a missing/undefined file content', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { parseExceptions } = m;
+  assert.deepEqual(parseExceptions(undefined), []);
+});
+
+/* ------------------------------------------------------------------ */
 /*  14 — staging detection: no staged package.json → empty array     */
 /* ------------------------------------------------------------------ */
 
@@ -445,4 +464,36 @@ test('classifyAuditOutcome — registry error → unavailable', async () => {
     'unavailable',
     'classifyAuditOutcome must classify registry errors as unavailable',
   );
+});
+
+/* ------------------------------------------------------------------ */
+/*  New: guard + lockfile detection tests                             */
+/* ------------------------------------------------------------------ */
+
+test('isMainModule — Windows backslash matches; different file rejects', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { isMainModule } = m;
+  assert.ok(
+    isMainModule(
+      'file:///Y:/cryptoduels/scripts/hooks/check-new-deps.mjs',
+      'Y:\\cryptoduels\\scripts\\hooks\\check-new-deps.mjs',
+    ),
+  );
+  assert.ok(
+    !isMainModule('file:///Y:/cryptoduels/scripts/hooks/check-new-deps.mjs', 'Z:/other/file.mjs'),
+  );
+});
+
+test('detectLockfileStaging — pnpm-lock staged true; without false', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { detectLockfileStaging } = m;
+  assert.ok(detectLockfileStaging(['package.json', 'pnpm-lock.yaml']));
+  assert.ok(!detectLockfileStaging(['package.json', 'scripts/foo.mjs']));
+});
+
+test('static assert — no require( in module source', async () => {
+  const raw = await import('node:fs').then((fs) =>
+    fs.promises.readFile(new URL('./check-new-deps.mjs', import.meta.url), 'utf8'),
+  );
+  assert.ok(!/require\(/.test(raw), 'ESM import only');
 });

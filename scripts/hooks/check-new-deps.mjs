@@ -20,6 +20,8 @@
  *   - A valid vulnerability finding -> block
  */
 
+import { pathToFileURL } from 'node:url';
+
 /* ------------------------------------------------------------------ */
 /*  Pure helpers (testable without network / git)                      */
 /* ------------------------------------------------------------------ */
@@ -94,7 +96,7 @@ function isTooFresh(publishedAt, now, limitDays) {
  */
 function parseExceptions(content) {
   const result = [];
-  for (const raw of content.split('\n')) {
+  for (const raw of String(content ?? '').split('\n')) {
     const line = raw.trim();
     if (!line || line.startsWith('#')) continue;
     const atIdx = line.indexOf('@');
@@ -123,6 +125,12 @@ function matchException(dep, exceptions) {
     return true;
   }
   return false;
+}
+
+/** Compare import.meta.url against the CLI path, handling Windows */
+function isMainModule(importMetaUrl, argvPath) {
+  if (!argvPath) return false;
+  return importMetaUrl === pathToFileURL(argvPath.replace(/\\/g, '/')).href;
 }
 
 /* ------------------------------------------------------------------ */
@@ -182,11 +190,19 @@ function collectStagedManifests(gitDiffFilter) {
     .filter((p) => p.endsWith('package.json'));
 }
 
+function detectLockfileStaging(rawPaths) {
+  return (
+    rawPaths.includes('pnpm-lock.yaml') ||
+    rawPaths.includes('yarn.lock') ||
+    rawPaths.includes('package-lock.json')
+  );
+}
+
 const EXCEPTION_FILE_PATH = 'scripts/hooks/dependency-exceptions.txt';
 
 function readExceptionsFile(readFileFn, path) {
   try {
-    return readFileFn(path);
+    return readFileFn(path, 'utf8');
   } catch {
     return '';
   }
@@ -296,15 +312,15 @@ async function checkNewDeps(opts) {
 /*  CLI execution                                                      */
 /* ------------------------------------------------------------------ */
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMainModule(import.meta.url, process.argv[1])) {
   const { readFileSync } = await import('node:fs');
 
-  const gitFilter = () => {
-    const { execSync } = require('node:child_process');
-    return execSync('git diff --cached --name-only --diff-filter=ACM', { encoding: 'utf8' });
-  };
+  const { execSync: rawExecSync } = await import('node:child_process');
 
-  const stagedPaths = collectStagedManifests(gitFilter);
+  const rawPaths = rawExecSync('git diff --cached --name-only --diff-filter=ACM', {
+    encoding: 'utf8',
+  });
+  const stagedPaths = collectStagedManifests(() => rawPaths);
 
   if (stagedPaths.length === 0) {
     process.exit(0);
@@ -316,8 +332,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   for (const path of stagedPaths) {
     const gitShowHead = () => {
       try {
-        const { execSync } = require('node:child_process');
-        return execSync(`git show HEAD:${path}`, { encoding: 'utf8' }).toString() || null;
+        return rawExecSync(`git show HEAD:${path}`, { encoding: 'utf8' }).toString() || null;
       } catch {
         return null;
       }
@@ -326,8 +341,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     headManifests[path] = readHeadManifest(gitShowHead, path);
     stagedManifestsParsed[path] = readStagedManifest((p) => {
       try {
-        const { execSync } = require('node:child_process');
-        return execSync(`git show :${p}`, { encoding: 'utf8' }).toString() || null;
+        return rawExecSync(`git show :${p}`, { encoding: 'utf8' }).toString() || null;
       } catch {
         return null;
       }
@@ -412,6 +426,8 @@ export {
   classifyAuditOutcome,
   collectChangedDependencies,
   collectStagedManifests,
+  detectLockfileStaging,
+  isMainModule,
   isTooFresh,
   matchException,
   parseExceptions,
