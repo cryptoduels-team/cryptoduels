@@ -4,9 +4,9 @@ description: "SEO optimization for CryptoDuels — Next.js 16 App Router metadat
 license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
-  version: "2.8"
-  updated: "2026-09-22"
-  stack: "Next.js 16.3.5+, React 19.3.0 (reactCompiler stable), App Router, TanStack Query 5.103.x, Tailwind CSS 4, GSAP 3.15, ARIA 1.3"
+  version: "2.9"
+  updated: "2026-09-29"
+  stack: "Next.js 16.3.5+ (security-hardened), React 19.3.0 (reactCompiler stable), App Router, TanStack Query 5.104.x, web-vitals 6.2.x, Tailwind CSS 4, GSAP 3.15, ARIA 1.3"
 scope: design
 auto_invoke:
   - "improve SEO"
@@ -132,7 +132,14 @@ See [references/ai-search-2026.md](references/ai-search-2026.md) for full crawle
 
 ### Version floor: Next.js 16.3.5 (security — 2026-08-31+)
 
-Next.js 16.3.5 includes all fixes from 16.3.4 (AVIF RCE via [GHSA-2xp9-vwfh-vxw4](https://github.com/vercel/next.js/releases/tag/v16.3.3), Windows RCE via [GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/releases/tag/v16.3.3)) plus additional patch-level hardening. **Action for CryptoDuels**: bump `next` to `16.3.5+` in `apps/web/package.json`. Any SEO work touching `next/image` output formats is safe after this bump.
+Next.js 16.3.5 includes all fixes from 16.3.4 (AVIF RCE via [GHSA-2xp9-vwfh-vxw4](https://github.com/vercel/next.js/releases/tag/v16.3.3), Windows RCE via [GHSA-p293-qw3h-jr36](https://github.com/vercel/next.js/releases/tag/v16.3.3)) plus additional patch-level hardening.
+
+**Next.js 16.3.6 (2026-09-22) — CRITICAL: [GHSA-vcvr-r3jv-pc5j](https://github.com/vercel/next.js/releases/tag/v16.3.6) — Remote Code Execution in `next/og` ImageResponse.** An attacker can craft a malicious URL in an Open Graph image dynamic route to execute arbitrary code on the server. **Action for CryptoDuels**: bump `next` to `16.3.7+` immediately if `next/og` is used in any dynamic route (OG images, Twitter cards). If your site uses `generateImageResponse()` or dynamic `og/image.tsx` routes, this is a P0.
+
+- 16.3.7 (2026-09-29): backport bugfix (turbo-tasks-backend strongly consistent read hanging) — [release](https://github.com/vercel/next.js/releases)
+- Both 16.3.6 and 16.3.7 are **patch-level** (no API changes)
+
+**Action for CryptoDuels**: bump `next` to `16.3.7+` in `apps/web/package.json`. Any SEO work touching `next/image` output formats is safe after this bump.
 
 ### Next.js 16+ async params in image/icon/sitemap (breaking)
 
@@ -475,7 +482,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
 > **Next.js 16.3.5+ `prefetchInlining`**: Prefetching is enabled by default for `next/image` and `next/link`. The inlining strategy injects critical resource hints directly into the rendered HTML (no separate prefetch request). **SEO impact**: Can improve LCP by preloading images and fonts above the fold without manual `<link rel="preload">`. Verify LCP with PageSpeed Insights after enabling. Not a replacement for proper image sizing and font display strategies.
 >
-> **TanStack Query 5.103.1 (2026-09)**: The recommended pattern for server-side prefetching shifted from `queryClient.prefetchQuery()` to `queryClient.query()` — the latter is now the single source of truth for fetching data in Server Components, with automatic dedupe across parallel components. For SEO metadata that depends on async data, prefer `queryClient.query()` to avoid double-fetching.
+> **TanStack Query 5.104.x** (latest stable): The recommended pattern for server-side prefetching shifted from `queryClient.prefetchQuery()` to `queryClient.query()` — the latter is now the single source of truth for fetching data in Server Components, with automatic dedupe across parallel components. For SEO metadata that depends on async data, prefer `queryClient.query()` to avoid double-fetching. Note: 5.104.0 moved the build to Vite 8 (build-time only, no runtime API change).
 
 ---
 

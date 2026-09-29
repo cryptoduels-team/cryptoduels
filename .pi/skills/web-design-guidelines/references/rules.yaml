@@ -113,12 +113,12 @@ rules:
     description: "middleware.ts is deprecated in Next.js 16 — use proxy.ts instead"
     severity: warn
 
-  # --- VERSION rules (added 2026-09-01, next@16.3.4 AVIF delta) ---
+  # --- VERSION rules (added 2026-09-01, next@16.3.4+ AVIF delta, 2026-09-29 bump to 16.3.5) ---
   - id: web-design-guidelines/next-resolved-version
     type: version
     target: "pnpm-lock.yaml"
-    expect: "next@^16.3.4"
-    description: "apps/web resolves next ^16.3.5 (floor ^16.3.4 for AVIF Image Optimization); verify lockfile >=16.3.4"
+    expect: "next@^16.3.6"
+    description: "apps/web resolves next ^16.3.5 (floor ^16.3.6 for AVIF + RCE fix GHSA-vcvr-r3jv-pc5j); verify lockfile >=16.3.6"
     severity: info
 
   # --- SHADCN v4.21.0 rules ---

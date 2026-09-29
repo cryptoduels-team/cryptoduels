@@ -13,7 +13,14 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Landing Page Patterns
 
-Conversion-focused landing page patterns for Web3 gaming. Cubre estructura, copy, jerarquia visual y CTA. Codigo en Next.js 16.3, React 19.3, Tailwind v4, shadcn/ui. GSAP 3.15 para scrolltelling. Framer Motion fue renombrado a `motion` (package `motion`, import `motion/react`) — solo se usa in-app, NUNCA en la landing. TanStack Query 5.103.x para data fetching server-side (cross-ref `tanstack-query` en sections con datos dinamicos).
+Conversion-focused landing page patterns for Web3 gaming. Cubre estructura, copy, jerarquia visual y CTA. Codigo en Next.js 16.3.x (latest 16.3.7 — see security notes below), React 19.3, Tailwind v4, shadcn/ui. GSAP 3.15 para scrolltelling. Framer Motion (package `motion`) — solo se usa in-app, NUNCA en la landing. TanStack Query 5.104.x para data fetching server-side (cross-ref `tanstack-query` en sections con datos dinamicos). web-vitals 6.2.2.
+
+## Security Notes (2026-09-22+)
+
+**Next.js 16.3.6 (2026-09-22): GHSA-vcvr-r3jv-pc5j — Remote Code Execution via `next/og` ImageResponse.**
+If the landing uses `next/og` for OG image generation or dynamic image responses, ensure `next` is bumped to `^16.3.7` in package.json. This is a critical RCE — untrusted input to ImageResponse headers/executable payloads. See [next.js releases](https://github.com/vercel/next.js/releases/tag/v16.3.6).
+
+**web-vitals 6.2.2 (2026-09-29):** Fixes pending LoAF (Layout Animations Frame) entries that could cause memory leaks. Update from 6.2.1. See [web-vitals v6.2.2](https://github.com/GoogleChrome/web-vitals/releases/tag/v6.2.2).
 
 ## Page Structure -- Above the Fold
 
@@ -387,7 +394,7 @@ Next.js 16.3 usa Server Components para metadata por defecto: `generateMetadata`
 
 **React Compiler:** Estable (`reactCompiler: true`). NO `useMemo`/`useCallback` manuales — React Compiler memoiza por vos.
 
-**Best practice — `queryClient.query()`:** Para reads solo de TanStack Query desde Server Components, usar `queryClient.query()` en vez de `queryClient.fetchQuery()` — es la API oficial actualizada (5.103.x). Retorna `data` directamente, no `{ data }`.
+**Best practice — `queryClient.query()`:** Para reads solo de TanStack Query desde Server Components, usar `queryClient.query()` en vez de `queryClient.fetchQuery()` — es la API oficial actualizada (5.104.x). Retorna `data` directamente, no `{ data }`.
 
 ### generateMetadata (streaming, no blocking)
 

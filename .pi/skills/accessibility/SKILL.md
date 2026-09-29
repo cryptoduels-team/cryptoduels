@@ -5,8 +5,8 @@ license: MIT
 metadata:
   author: web-quality-skills (adapted for CryptoDuels)
   version: "2.6"
-  stack: Next.js 16.3, React 19.2.8, Tailwind v4.3.3, shadcn/ui (Base UI v4+ / Radix fallback), motion 13
-  updated: "2026-09-22"
+  stack: Next.js 16.3, React 19.3.0, Tailwind v4, shadcn/ui (Base UI v4+ / Radix fallback), motion 13
+  updated: "2026-09-29"
   wcag_baseline: "WCAG 2.2 — REC 12 Dec 2024; ISO/IEC 40500:2025; ISO/IEC 40500:2026 expected late 2026"
   wcag3_watch: "WCAG 3.0 Working Draft + Explainer March 2026 (no adoptable yet — final ~2028-2030; WCAG 2 no se deprecara hasta anos despues de WCAG 3)"
   aria_watch: "WAI-ARIA 1.3 Working Draft (4 Jun 2026)"
@@ -102,6 +102,16 @@ if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
 // aplicar view transition
 ```
 Source: https://react.dev/reference/react/ViewTransition
+
+### Next.js 16 — security patch 16.3.6 (CRÍTICO)
+
+**2026-09-22: GHSA-vcvr-r3jv-pc5j — RCE en `next/og ImageResponse`**.
+
+Vulnerable: todas las versiones `>= 16.0.0 < 16.3.6`. El endpoint `next/og` (Next.js Image Response, usado para OG images generadas con `next/font` y `next/og`) permite Remote Code Execution mediante una cadena de deserialización en los parámetros de la URL.
+
+**Impacto CryptoDuels**: si se usa `next/og` para generar OG images (recomendado para social sharing), **actualizar inmediatamente**. Verificar con `npx next@16.3.6` o equivalente. Source: https://github.com/vercel/next.js/releases/tag/v16.3.6
+
+**Acción a11y**: Ninguna directa, pero asegurarse de que las OG images generadas (`og:image` meta tags) sigan siendo accesibles: incluir texto alternativo visible en la imagen OG o usar `og:description` complementario.
 
 ### Next.js 16: metadata, lang, viewport
 
@@ -371,6 +381,8 @@ Reglas:
 | `@emotion/is-prop-valid` eliminado | Propiedades CSS desconocidas NO se filtran mas — pass `style={{}}` con cuidado | Usar `motion.div` para elementos HTML; `motion` solo para SVG/HTML tags conocidos |
 | `AnimatePresence` de-interleave (v13) | Child exit animations ya NO bloquean parent enter animations | Para a11y: las animaciones de salida siguen anunciadas al AT, pero el timing cambia — verificar que `role="status"` se mantenga visible durante exit |
 | `skipAnimations` en `MotionConfig` (nuevo) | Opcion para deshabilitar TODAS las animaciones sin leer `prefers-reduced-motion` | `<MotionConfig skipAnimations={isReducedMotion}>` — pattern mas robusto que solo `reducedMotion="user"` |
+| `AnimatePresence` children reentry fix (13.4.4) | Children no se pegan durante reentry — las animaciones de salida se completan antes de la entrada de nuevo hijo | Para a11y: `aria-live` regions en game results ya no se superponen al cambiar de estado. Source: https://motion.dev/changelog |
+| Suspense replay fix (13.4.3) | Animaciones suspendidas se replay correctamente cuando Suspense se resuelve | Para a11y: game result animations no se pierden si el componente se suspende (ej: espera de datos del duel result). Source: https://motion.dev/changelog |
 
 ```tsx
 // Motion 13.x pattern a11y
