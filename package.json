@@ -67,7 +67,8 @@
     "pre-commit": "bash scripts/hooks/pre-commit.sh",
     "pre-push": "bash scripts/hooks/pre-push.sh",
     "commit-msg": "bash scripts/hooks/commit-msg.sh",
-    "post-merge": "bash scripts/hooks/post-merge.sh"
+    "post-merge": "bash scripts/hooks/post-merge.sh",
+    "post-checkout": "bash scripts/hooks/post-checkout.sh"
   },
   "packageManager": "pnpm@12.5.1"
 }
