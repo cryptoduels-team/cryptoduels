@@ -612,7 +612,7 @@ if (isMainModule(import.meta.url, process.argv[1])) {
   });
 
   for (const w of result.warnings) {
-    console.log(w);
+    console.error(JSON.stringify({ type: 'warning', message: w }));
   }
   for (const b of result.blocks) {
     console.error(b);
