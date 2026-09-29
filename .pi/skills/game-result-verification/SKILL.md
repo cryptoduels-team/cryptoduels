@@ -100,6 +100,27 @@ Minimum TypeScript bumped to 5.9.3.
 
 **Project pin:** `viem: ^2.56.7`, `wagmi: ^2` (apps/web/package.json). Latest stable viem: **2.56.7** — the pin matches exactly. Every 2.56.0+ breaking change touches `viem/tempo` only. Wagmi v3 latest is 3.7.7; the project deliberately stays on v2 — `useWatchContractEvent` behavior for this hook is unchanged either way.
 
+### viem 2.57.0 — Breaking Changes (Out of Current Range)
+
+viem 2.57.0 was published 2026-09-29 — **out of the project's `^2.56.7` range** (`^` only allows patch updates within 2.56.x). Documented here for the next bump decision.
+
+Source: [viem 2.57.0 release](https://github.com/wevm/viem/releases/tag/viem%402.57.0) · [migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
+
+**Direct impact on game result verification:**
+
+- **`logIndex` / `transactionIndex` changed from `bigint` to `number`** in `Log`, `TransactionReceipt`, and all viem types. This affects:
+  - `parseEventLogs()` — return value `Log` objects now have `number` `logIndex`
+  - `getContractEvents()` — returned logs have `number` `logIndex`
+  - Manual log scanning in polling fallbacks
+  - Any code comparing `logIndex` with `BigInt(0)` or `bigint` literals
+  - **Action for bump**: replace all `bigint` comparisons on `logIndex`/`transactionIndex` with `number` comparisons. No logic change needed — `number` is a superset of the values seen (all `logIndex` values so far are < 2^53).
+
+- **Modular entrypoints removed**: `viem/abi`, `viem/contract`, `viem/public`, `viem/wallet` no longer exist — import from the main `viem` barrel only. If the skill's reference files import from subpaths, migrate to `import { ... } from 'viem'`.
+
+- **`prepareRequest` renamed to `prepareTransactionRequest`** in `viem/actions` — low impact for this skill (not used in verification path).
+
+**Recommendation for bump**: Wait until project is ready to bump from `^2.56.7` to `^2.57.x` or `2.57.x`. The `logIndex`→`number` change is safe (no overflow risk) but requires code review of every `bigint` comparison on log index fields. Modular import changes are mechanical but affect `references/` files that may use subpath imports.
+
 ### TanStack Query v5.102+ — Imperative Method Deprecation
 
 TanStack Query v5.102 deprecated the old imperative `QueryClient` methods in favor of new typed variants ([query-core CHANGELOG v5.102.0](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)):
@@ -313,9 +334,9 @@ Event ABI is defined in `apps/web/src/contracts/vault-abi.ts`. Use viem `getCont
 
 ## 9. Common Pitfalls
 
-- Usar  para verificar on-chain -> usar  (React-friendly, auto-cleanup)
-- Comparar  con bigint -> viem 2.57+ retorna  (cambio breaking)
-- No verificar  antes de mostrar ganador -> riesgo de fraudes
-- Ignorar el caso  -> duel cancelled, no winner
-- No manejar reorgs -> si el bloque se reorguea, el evento se pierde temporalmente
+- Usar `<Suspense>` para verificar on-chain → usar `useWatchContractEvent` (React-friendly, auto-cleanup)
+- Comparar `logIndex` con `bigint` → viem 2.57+ retorna `number` (cambio breaking, fuera de `^2.56.7` range por ahora)
+- No verificar `DuelResolved` on-chain antes de mostrar ganador → riesgo de fraudes
+- Ignorar el caso `TIMEOUT` → duel cancelled, no winner
+- No manejar reorgs → si el bloque se reorguea, el evento se pierde temporalmente
 

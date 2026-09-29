@@ -7,15 +7,22 @@ rules:
   - id: siwe-authentication/viem-version
     type: version
     target: "apps/worker/package.json"
-    expect: "viem@^2.55.19"
-    description: "viem debe ser ^2.55.19 — viem/siwe integrado (latest published 2.56.1; el rango ^2.55.19 ya resuelve 2.56.x)"
+    expect: "viem@^2.56.7"
+    description: "viem debe ser ^2.56.7 — viem/siwe integrado (latest published 2.57.0 — next bump candidate, outside current range; see SKILL.md for breaking changes and migration plan)"
     severity: error
 
   - id: siwe-authentication/jose-version
     type: version
     target: "apps/worker/package.json"
-    expect: "jose@^6.2.10"
-    description: "jose ^6.2.10 — zero-dep, ESM-native, auto key rotation; 6.2.10 es mas estricto (verification policies), regression-check de jwtVerify/createRemoteJWKSet"
+    expect: "jose@^6.2.12"
+    description: "jose ^6.2.12 — zero-dep, ESM-native, auto key rotation; latest stable, no breaking changes"
+    severity: warn
+
+  - id: siwe-authentication/ws-version
+    type: version
+    target: "apps/worker/package.json"
+    expect: "ws@>=8.21.3"
+    description: "ws >= 8.21.3 — current pin ^8.21.3; latest is 8.22.0 (permessage-deflate reject fix, close() invalid args fix #2337) — bump to ^8.22.0 on next ws version bump"
     severity: warn
 
   # --- Anti-patterns ---

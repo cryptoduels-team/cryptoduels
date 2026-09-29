@@ -39,7 +39,7 @@ metadata:
 
 # RNS Integration Skill
 
-> Verified: 2026-09-22 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). **Version drift fix:** npm `@sky-mavis/tanto-widget` `latest` is **0.0.5** (https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags); **0.0.6 exists only as a GitHub release (Feb 6 2026, Saigon chainId `202601` fix PR #72) and is NOT published to npm** (https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6). The project pins `@sky-mavis/tanto-widget: ^0.0.5` (apps/web/package.json), so every feature labeled "0.0.6+" below (TantoEmbeddedWidget, useTantoModal, multi-injected provider discovery) is unavailable via the npm package today. The RNS hooks (useRnsName, useRnsAddress) DO ship in the npm-published 0.0.5 (https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget). wagmi `^2` (project pin; latest v2 = 2.19.5, unchanged since last verify — https://registry.npmjs.org/package/wagmi), viem `^2.56.7` — **latest now 2.56.8**: the 2.56.0 breaking changes are scoped entirely to `viem/tempo`, unused in CryptoDuels, so a 2.56.x upgrade is safe within the existing range (https://github.com/wevm/viem/releases/tag/viem%402.56.0); viem v3 is prerelease-only (`3.0.0-next.10` on the `next` dist-tag — https://registry.npmjs.org/-/package/viem/dist-tags), not stable. TanStack Query 5.103.2+. Project hooks: useRnsNameForAddress for single resolution, useBatchRnsNames + formatRnsDisplay for batch. chainId required pattern, isLoading skeleton animation, batch return type RnsNameResult[]. Ronin Waypoint deprecated → Ronin Stash (Privy) — deadline extended to Sep 30 2026 (https://x.com/TheRoninRadio/status/2091194686388232668). Wagmi v3 connectors separated as peer deps (BREAKING, see #5214 — https://github.com/wevm/wagmi/pull/5214). RNS frontend guidelines: tier indicators, hover-to-expand truncation, combined display pattern.
+> Verified: 2026-09-22 — Contract addresses confirmed unchanged post-L2 hardfork (May 12 2026). **Version drift fix:** npm `@sky-mavis/tanto-widget` `latest` is **0.0.5** (https://registry.npmjs.org/-/package/%40sky-mavis%2Ftanto-widget/dist-tags); **0.0.6 exists only as a GitHub release (Feb 6 2026, Saigon chainId `202601` fix PR #72) and is NOT published to npm** (https://github.com/skymavis/tanto-kit/releases/tag/tanto-widget/0.0.6). The project pins `@sky-mavis/tanto-widget: ^0.0.5` (apps/web/package.json), so every feature labeled "0.0.6+" below (TantoEmbeddedWidget, useTantoModal, multi-injected provider discovery) is unavailable via the npm package today. The RNS hooks (useRnsName, useRnsAddress) DO ship in the npm-published 0.0.5 (https://docs.skymavis.com/ronin/wallet/tutorials/tanto-widget). wagmi `^2` (project pin; latest v2 = 2.19.5, unchanged since last verify — https://registry.npmjs.org/package/wagmi), viem `^2.56.7` — **latest in-range 2.56.9** (https://github.com/wevm/viem/releases); **2.57.0 (2026-09-29) has breaking changes but is OUTSIDE the project's `^2.56.7` range** (see §7 below). TanStack Query **5.104.0** (chore only, no breaking — https://github.com/TanStack/query/releases/tag/release-2026-09-26-0357). Project hooks: useRnsNameForAddress for single resolution, useBatchRnsNames + formatRnsDisplay for batch. chainId required pattern, isLoading skeleton animation, batch return type RnsNameResult[]. Ronin Waypoint deprecated → Ronin Stash (Privy) — deadline extended to Sep 30 2026 (https://x.com/TheRoninRadio/status/2091194686388232668). Wagmi v3 connectors separated as peer deps (BREAKING, see #5214 — https://github.com/wevm/wagmi/pull/5214). RNS frontend guidelines: tier indicators, hover-to-expand truncation, combined display pattern.
 
 ## 1. What is RNS
 
@@ -289,7 +289,33 @@ export function PlayerList({ players }: PlayerListProps) {
 
 > **Public Resolver address note (Aug 2026):** The project's `RNS_RESOLVER_ADDRESSES` uses `0xa4cb3a487894c9a4b52f9a464067dba5b61c574e` for both mainnet and Saigon, which differs from the address documented in Sky Mavis RNS deployments (`0xadb077d236d9e81fb24b96ae9cb8089ab9942d48`). Use the project's address. This discrepancy should be verified against the Ronin node.
 
-## 7. Input Resolution Pattern — RnsAddressInput
+## 7. viem 2.57.0 — Próximo Bump (Fuera de Range Actual)
+
+viem **2.57.0** (2026-09-29) introduce breaking changes que impactan cualquier código que dependa de entrypoints modulares o de tipos de receipt/logs. **El proyecto pinnea `viem@^2.56.7`**, por lo que este cambio queda FUERA del range actual y no requiere acción inmediata.
+
+### Breaking changes documentados
+
+1. **Entry points modulares eliminadas** (https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx):
+   - `viem/abi` → usar `viem` direct
+   - `viem/contract` → usar `viem` direct
+   - `viem/public` → usar `viem` direct
+   - `viem/wallet` → usar `viem` direct
+
+   Impacto en CryptoDuels: el código actual importa desde `viem` direct (`namehash`, `type Address`), no desde entrypoints modulares eliminadas. **Sin impacto directo**. Pero cualquier import `viem/contract` o `viem/public` externo que se añada necesitará migrar a `from 'viem'`.
+
+2. **`logIndex` / `transactionIndex` ahora `number` (no `bigint`)**:
+   - En tipos `Log` y `TransactionReceipt` de viem, `logIndex` y `transactionIndex` pasaron de `bigint` a `number`.
+   - Impacto: cualquier código que haga arithmetic con estos valores (por ej. `logIndex + 1n`) se romperá al bump a 2.57.x. En CryptoDuels, la RNS integration no usa estos campos directamente.
+
+### Decision para el bump
+
+- **NO bump a 2.57.0** mientras `package.json` tenga `viem: ^2.56.7`.
+- Cuando se haga el bump a `^2.57.x`:
+  1. Revisar todos los imports `viem/*` → cambiar a `from 'viem'`
+  2. Revisar cualquier uso de `logIndex`/`transactionIndex` → eliminar BigInt ops
+  3. Actualizar esta skill con los cambios verificados
+
+## 8. Input Resolution Pattern — RnsAddressInput
 
 For input fields where users can type a `.ron` name or a hex address. Wait until user types `.ron` TLD or 0.2-1.0s after typing stops before resolving.
 

@@ -36,7 +36,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-09-22 (viem latest published 2.56.7 — project pins `^2.56.7` exacto; jose latest 6.2.12 — AES-GCM perf + JWKS dedup, project ya está en `^6.2.12`; SIWE RFC 3339; tanto-widget 0.0.5 pin (npm latest); EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-1898 blockHash pinning; EIP-7702 no en Ronin; SIWE v3.0.0 latest; Waypoint→Stash CRITICO — deadline **2026-09-30** (extended from Sep 16 per blog EDIT Aug 18 2026); @safe-global/siwe eliminado; Privy global wallets gated ("Request access"); Wagmi 3.7.7 latest; wagmi v3 breaking changes catalogados)
+> Verificado: 2026-09-30 (viem latest 2.57.0 — **next bump**, outside current range `^2.56.7`; breaking: modular entrypoints removed, `viem/siwe` intact; patch #5132: `parseSiweMessage` fix for `resources`; jose 6.2.12 — latest, project already on `^6.2.12`; ws 8.22.0 — within `^8.21.3`; SIWE RFC 3339; tanto-widget 0.0.5 pin; EIP-4361 Final; ERC-1271 Final; ERC-6492 supported; EIP-1898 blockHash pinning; EIP-7702 not on Ronin; Waypoint→Stash CRITICAL — deadline **2026-09-30**; @safe-global/siwe removed; Privy global wallets gated ("Request access"); Wagmi 3.7.7 latest; wagmi v3 breaking cataloged)
 
 ## Context Economy
 
@@ -66,12 +66,24 @@ metadata:
 |-----|-----|---------|
 | viem/siwe | Verificacion de mensajes SIWE (backend) | ^2.56.7 |
 | jose | JWT signing/verification (session) | ^6.2.12 |
+| ws | WebSocket server (WS auth flow) | ^8.21.3 |
 | @safe-global/siwe | DEPRECATED — usar viem/siwe | N/A |
 
 **viem/siwe** es la unica lib que usamos para SIWE. Soporta EIP-4361 (message), EIP-1271 (smart wallet), EIP-6492 (pre-deployed wallets), EIP-1898 (blockHash pinning).
 
-- EIP-7702 no en Ronin (L2 propio)
-- SIWE RFC 3339 date-time (2.55.16+)
+> **⚠️ viem 2.57.0 — next bump (outside current range `^2.56.7`)**
+> Published 2026-09-29: <https://github.com/wevm/viem/releases/tag/viem%402.57.0>
+>
+> **Breaking changes (do not affect `viem/siwe` directly):**
+> - Modular entrypoints removed: `viem/abi`, `viem/contract`, `viem/public`, `viem/test`, `viem/wallet` → import from `viem` root. <https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx>
+> - Chain types renamed, `bytesToBigint` → `bytesToBigInt`, `isAddress` checksum strict by default, `maxAge` → `cacheTime` on `getBlockNumber`.
+> - `getContract` API: `publicClient`/`walletClient` → `client: { public, wallet }`.
+>
+> **SIWE-relevant patch:** #5132 — `parseSiweMessage` no longer loses/truncates `resources` when `Resources:` appears in statement, URI, Request ID, or resource. <https://github.com/wevm/viem/pull/5132>
+>
+> **Plan:** bump to `^2.57.0` in a separate PR after verifying no removed entrypoints (`viem/abi`, `viem/contract`, etc.) are used in the codebase.
+
+> **ws 8.22.0** (pub 2026-09-26, within `^8.21.3`): new `protocols` option; fix — `websocket.close()` with invalid args no longer transitions to CLOSING (#2337). No breaking. <https://github.com/websockets/ws/releases/tag/8.22.0>
 
 **jose** para JWT: version ^6.2.12 (AES-GCM perf + JWKS dedup).
 
@@ -270,14 +282,14 @@ Key rules (close codes de `apps/worker/src/ws/close-codes.ts`):
 
 Full implementation with eviction + cleanup: `references/implementation-examples.md` → `ws-auth.ts`
 
-### WS Server — Security Update (ws 8.21.3)
+### WS Server — Security Update (ws 8.22.0)
 
-ws 8.21.3 incluye security fixes relevantes para SIWE/WSS:
+ws 8.22.0 incluye security fixes relevantes para SIWE/WSS (8.21.3 → 8.22.0: #2337 close() fix).
 
 - **permessage-deflate fix:** Server now rejects offers where `client_max_window_bits < configured`. Previene race condition de fragment counter que podría causar DoS. Reference: <https://github.com/websockets/ws/commit/e97a20eaa6f2ad7969419eed732a506453251eb9>
 - **Fragment counter race condition fixed** (8.21.2/8.21.3): <https://github.com/websockets/ws/commit/18bcb11afa5ecebb7b1e33fc359acd5b7c7fcc9b>
 
-**Recomendación:** Asegurar `ws` ≥ 8.21.3 en `apps/worker/package.json` y configurar `clientMaxWindowBits` explícitamente si se usa permessage-deflate.
+**Recomendación:** Asegurar `ws` ≥ 8.22.0 en `apps/worker/package.json` (actualmente `^8.21.3` ya incluye 8.22.0) y configurar `clientMaxWindowBits` explícitamente si se usa permessage-deflate.
 
 ---
 
