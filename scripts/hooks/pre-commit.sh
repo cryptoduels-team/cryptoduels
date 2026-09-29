@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # CryptoDuels pre-commit security chain (versioned, installed by simple-git-hooks).
 #
-# Chain: PATH bootstrap → .only/.skip/.todo policy → storage-drift gate →
-# Solhint + Aderyn (staged .sol) → GGA review.
+# Chain: PATH bootstrap → collect_staged helper → Biome staged check →
+# .only/.skip/.todo policy → storage-drift gate → Solhint + Aderyn → GGA review.
 #
 # First-party file. simple-git-hooks writes the wrapper (RC source + SKIP
 # marker); this file is the full gate chain that runs inside it.
@@ -18,6 +18,26 @@ set -euo pipefail
 # === PATH bootstrap (Windows registry fallback) ===
 # shellcheck source=./path-bootstrap.sh
 . "$(dirname "$0")/path-bootstrap.sh"
+
+# === Shell helpers ===
+# shellcheck source=./collect-staged.sh
+. "$(dirname "$0")/collect-staged.sh"
+
+# === Biome staged check (fail-hard) ===
+# Filter staged files to Biome-relevant extensions; skip entirely if none match.
+# This avoids the "No files were processed" exit-1 noise and lets Biome's own
+# exit code decide the outcome when there *is* work to do.
+BIOME_EXTENSIONS=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.ts$|\.tsx$|\.js$|\.jsx$|\.mjs$|\.cjs$|\.json$|\.jsonc$|\.css$' || true)
+if [ -z "$BIOME_EXTENSIONS" ]; then
+  :
+elif command -v pnpm >/dev/null 2>&1; then
+  if ! pnpm exec biome check --staged 2>&1; then
+    echo "Biome found issues. Fix before committing (run pnpm lint:fix to auto-fix)." >&2
+    exit 1
+  fi
+else
+  echo "Biome: pnpm not found on PATH — skipping staged check." >&2
+fi
 
 # === .only / .skip / .todo policy enforce (F3-G2 / F3-G2b) ===
 # Verifies AGENTS.md `.only/.skip/.todo policy` taxonomy on staged test files.
@@ -142,19 +162,19 @@ fi
 
 # === TruffleHog: staged secret scan ===
 if command -v trufflehog &>/dev/null; then
-  STAGED_FILES=$(git diff --cached --name-only --diff-filter=ACM)
-  if [ -n "$STAGED_FILES" ]; then
-    TMPDIR_TRUFFLE=$(mktemp -d)
-    trap 'rm -rf "$TMPDIR_TRUFFLE"' EXIT
-    echo "$STAGED_FILES" | while IFS= read -r f; do
-      if [ -f "$f" ]; then
-        cp -- "$f" "$TMPDIR_TRUFFLE/"
-      fi
-    done
-    if ! trufflehog filesystem --no-update --only-verified "$TMPDIR_TRUFFLE"; then
-      echo "ERROR: TruffleHog found a verified secret in staged files." >&2
-      exit 1
-    fi
+  TMPDIR_TRUFFLE=$(mktemp -d)
+  trap 'rm -rf "$TMPDIR_TRUFFLE"' EXIT
+  # -z flag: NUL-delimited output (safe for all filenames including those with
+  # newlines, whitespace, or starting with -).  collect_staged filters
+  # `[ -f ]` internally so only real files reach the scanner.
+  # Fail closed: if collection fails we must not skip the secret scan silently.
+  if ! git diff --cached --name-only -z --diff-filter=ACM | collect_staged "$TMPDIR_TRUFFLE"; then
+    echo "ERROR: could not collect the staged files for the TruffleHog scan." >&2
+    exit 1
+  fi
+  if ! trufflehog filesystem --no-update --only-verified -x .trufflehogignore "$TMPDIR_TRUFFLE"; then
+    echo "ERROR: TruffleHog found a verified secret in staged files." >&2
+    exit 1
   fi
 else
   echo "TruffleHog not installed — skipping staged secret scan." >&2
