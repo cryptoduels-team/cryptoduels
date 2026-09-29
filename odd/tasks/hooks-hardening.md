@@ -74,7 +74,7 @@ file removal, supply-chain gate, `secret-scan.yml` header accuracy, `docs/HOOKS-
 | T5 | Delete dead hook entry points: `scripts/setup-hooks.sh`, `.pre-commit-hooks.yaml`, `.commit-msg-auto-seq.txt` | inline (mechanical deletion) | **done** | `fdc9f110` |
 | T7 | Correct the `secret-scan.yml` header so it matches the schedule-gated CI policy | inline (comment edit) | **done** | `fdc9f110` |
 | T1 | pre-commit: preserve staged file paths in the TruffleHog copy, pass `.trufflehogignore`, add `biome check --staged` gate | delegated → `gentle-ai-worker` | **done** | `b3ca0e1a` |
-| T6 | pre-commit: supply-chain gate — `pnpm audit --prod --audit-level high` plus a <7-days freshness check on newly added/changed dependencies, with an exceptions file; new `scripts/hooks/check-new-deps.mjs` + tests | delegated → `gentle-ai-worker` | pending | |
+| T6 | pre-commit: supply-chain gate — `pnpm audit --prod --audit-level high` plus a <7-days freshness check on newly added/changed dependencies, with an exceptions file; new `scripts/hooks/check-new-deps.mjs` + tests | delegated → `gentle-ai-worker` | **done** | *(sha recorded in the next row)* |
 | T2 | pre-push: stop skipping TruffleHog when Semgrep is missing/crashed, unify excludes on `.trufflehogignore`, replace the whole-worktree scan with a bounded scan of the pushed range, add the type-check gate | delegated → `gentle-ai-worker` | pending | |
 | T3 | post-checkout hook: `pnpm install` when the checked-out ref changes `pnpm-lock.yaml`/`package.json`; wire it in `package.json` → `simple-git-hooks` | delegated → `gentle-ai-worker` | pending | |
 | T4 | Hook tests: `bash -n` over every `scripts/hooks/*.sh`, wiring assertions for the new steps, five-hook assertion, executable regression test for the pre-push skip bug | delegated → `gentle-ai-worker` | pending | |
@@ -125,6 +125,24 @@ touches 2+ non-trivial files (Mandatory Delegation Trigger 2, multi-file write r
 | `fdc9f110` | — | independent verifier `gentle-ai-verify` | — | VERIFIED (8/8 commands,52/52 hook tests,0 lint errors) |
 | `b3ca0e1a` | high (`process_boundary` + `shell_source` on `scripts/hooks/collect-staged.sh`) | `gentle_review assess` base `fdc9f110`,195 lines,3 paths | see row below | see row below |
 | `b3ca0e1a` | — | independent verifier `gentle-ai-verify` | — | VERIFIED (nested-path behaviour proven, no `eval` left, exactly3 paths,57/57 tests,0 lint errors) |
+| `b3ca0e1a` + `7234d443` | high (`process_boundary`/`shell_source`) | `gentle_review assess` base `fdc9f110`,230 lines,4 paths | lineage `review-64a2f2b141fd9401`,4 lenses, approved + acknowledged (authority burned) | **approved**,17 advisory findings, all informational |
+| `b3ca0e1a` + `7234d443` | — | independent verifier `gentle-ai-verify` (range `fdc9f110..7234d443`) | — | VERIFIED (8/8 commands, exactly4 paths, no `eval`, exit-code gate, fail-closed collection) |
+
+### Advisory findings to fold into the remaining tasks (all informational, none blocking)
+
+| Finding | Where | Disposition |
+|---|---|---|
+| `--diff-filter=ACM` misses **renamed** files (`R`) in both staged scans | `pre-commit.sh` | fix in T2 (use `ACMR`) |
+| TruffleHog staged scan runs even when nothing is staged | `pre-commit.sh:171-176` | fix in T2 (guard on non-empty staged list) |
+| Missing trailing newline | `pre-commit.sh:181`, `collect-staged.sh:29` | fix in T2 |
+| Biome step fails open when `pnpm` is absent | `pre-commit.sh:30-32` | document in the T8 fail-open matrix |
+| Exclude wiring is asserted textually, not at runtime | `hooks.test.mjs:241-249` | note in T8 |
+
+### T6 process notes (truthful record)
+
+- The writer did **not** observe a RED phase for the first batch of freshness tests (it authored tests and implementation together). Compensation: parent spot-check plus a **mutation probe** (`isTooFresh` `<` → `<=`) that fails test7 and restores green on revert — proof the assertions bite.
+- **Defect found by the parent and sent back:** the first `pnpm audit` implementation classified findings by searching `execSync`'s `err.message`, which never contains the report (it lives in `err.stdout`). Real high-severity findings failed open while the suite stayed green (tautological stub tests). Fixed by extracting a pure `classifyAuditOutcome({stdout, stderr, message})` with RED tests over the three real-world shapes and a mutation probe.
+- **Regression caught by the parent:** the writer's later round lost the `test:hooks` registration of `check-new-deps.test.mjs` (package.json reverted), so `pnpm test:hooks` silently dropped the new suite (58 instead of81 tests). Restored by the parent; the registration must survive every future edit.
 
 **Known follow-ups recorded (advisory, not blocking):** `scripts/hooks/pre-commit.sh` lost its
 trailing newline during the T1 rewrite — restore it with the next shell-script work unit (T2);
@@ -140,11 +158,13 @@ runtime resolution.
 - [x] Branch `feat/hooks-hardening` created from `origin/main`
 - [x] T5 + T7 → commit `fdc9f110` → review approved, boundary advanced to `fdc9f110`
 - [x] T1 → commit `b3ca0e1a` (57 hook tests, Biome gate live end-to-end: it ran and passed on the
-  commit itself) → independent verification VERIFIED → native review pending this evidence commit
-- [ ] T6, T2, T3, T4, T8
+  commit itself) → independent verification VERIFIED → native review approved (lineage
+  `review-64a2f2b141fd9401`), boundary advanced to `7234d443`
+- [ ] T6 → code complete, pending work-unit commit
+- [ ] T2 (absorbs the advisory fixes above), T3, T4+T8 (shared work unit)
 - [ ] Full check sweep + `gentle_review` inspect before reporting completion
 
 ## Next step
 
-Assess and review the T1 work unit (`b3ca0e1a` + this evidence commit) as one candidate, then
-dispatch T6 (supply-chain gate) to `gentle-ai-worker`.
+Run the T6 check sweep, commit T6 (code + this evidence), then assess/review it and dispatch T2
+(pre-push work, which also absorbs the advisory fixes).
