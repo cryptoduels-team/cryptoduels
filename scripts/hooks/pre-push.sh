@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # CryptoDuels pre-push security chain (versioned, installed by simple-git-hooks).
 #
-# Chain: PATH bootstrap → F3-G7 file-size gate (fail-hard) → Semgrep security scan.
+# Chain: PATH bootstrap → F3-G7 file-size gate → type-check gate →
+#         Semgrep security scan → TruffleHog secret scan.
 #
 # First-party file. simple-git-hooks writes the wrapper; this is the gate body.
 #
@@ -31,59 +32,122 @@ if ! printf '%s' "$STDIN_BUF" | node scripts/check-file-size.mjs; then
   exit 1
 fi
 
+# === Type-check gate (fail-hard) ===
+# Catches type regressions before they reach the remote.
+if command -v pnpm &>/dev/null; then
+  echo "Running pnpm type-check..."
+  if ! pnpm type-check 2>&1; then
+    echo "Type-check failed. Fix type errors before pushing." >&2
+    exit 1
+  fi
+  echo "Type-check passed."
+else
+  echo "WARNING: pnpm not found on PATH — skipping type-check gate." >&2
+fi
+
 # === Semgrep security scan ===
 echo "Running Semgrep security scan..."
 export PYTHONUTF8=1
 
-if ! command -v semgrep &>/dev/null; then
+SEMGREP_EXIT_CODE=0
+SEMGREP_BLOCK=0
+if command -v semgrep &>/dev/null; then
+  SEMGREP_OUTPUT=$(semgrep scan \
+    --config p/security-audit --config p/smart-contracts \
+    --include "*.ts" --include "*.tsx" --include "*.sol" \
+    --exclude "node_modules" --exclude ".next" --exclude "dist" \
+    --quiet 2>&1) || SEMGREP_EXIT_CODE=$?
+else
   echo "Semgrep NOT INSTALLED. Install it to enable the pre-push security scan." >&2
   echo "Install: pip install semgrep" >&2
   echo "Security gate skipped — this is a WARN, not a block." >&2
-  exit 0
 fi
 
-SEMGREP_OUTPUT=$(semgrep scan \
-  --config p/security-audit --config p/smart-contracts \
-  --include "*.ts" --include "*.tsx" --include "*.sol" \
-  --exclude "node_modules" --exclude ".next" --exclude "dist" \
-  --quiet 2>&1)
-EXIT_CODE=$?
-
-if [ $EXIT_CODE -eq 1 ]; then
+if [ $SEMGREP_EXIT_CODE -eq 1 ]; then
   echo "Semgrep found security issues:"
-  echo "$SEMGREP_OUTPUT"
-  exit 1
-elif [ $EXIT_CODE -ne 0 ]; then
-  echo "WARNING: Semgrep crashed (exit $EXIT_CODE). Skipping." >&2
-  exit 0
+  echo "$SEMGREP_OUTPUT" >&2
+  # Defer the block until after TruffleHog: the secret scan must always run.
+  SEMGREP_BLOCK=1
+elif [ $SEMGREP_EXIT_CODE -ne 0 ]; then
+  echo "WARNING: Semgrep crashed (exit $SEMGREP_EXIT_CODE). Skipping." >&2
 fi
 
-echo "Semgrep: no security issues found."
+if [ $SEMGREP_EXIT_CODE -eq 0 ]; then
+  echo "Semgrep: no security issues found."
+fi
 
 # === TruffleHog: repository-wide secret scan ===
 if command -v trufflehog &>/dev/null; then
-  echo "TruffleHog: scanning worktree files for verified secrets..."
+  echo "TruffleHog: scanning for verified secrets..."
 
-  # Skip build outputs, caches and pack files: they hold no keys, and walking them
-  # made this step read ~8 GB (4m33s) on every push — exactly the kind of friction
-  # that pushes people to bypass the hooks. The patterns live in a versioned file
-  # because regex backslashes do not survive shell interpolation reliably.
-  TRUFFLE_EXCLUDES="$(dirname "$0")/trufflehog-excludes.txt"
+  # Use the versioned exclude file at the repository root.
+  TRUFFLE_EXCLUDES="$(pwd)/.trufflehogignore"
   if [ ! -f "$TRUFFLE_EXCLUDES" ]; then
     echo "TruffleHog exclude list missing at $TRUFFLE_EXCLUDES — refusing to run the scan unexcluded." >&2
     exit 1
   fi
 
-  # `--fail` is load-bearing, not decoration: trufflehog exits 0 while printing
-  # verified_secrets: 2, so the `if ! trufflehog` gate below never fired on a
-  # finding. Measured 2026-09-27 — exit 183 with --fail, 0 without it.
-  if ! trufflehog filesystem --no-update --only-verified --fail -x "$TRUFFLE_EXCLUDES" "$(pwd)"; then
-    echo "TruffleHog found verified secrets. Fix them before pushing." >&2
-    exit 1
+  if [ -z "$STDIN_BUF" ]; then
+    # No stdin: cannot determine refs — fall back to full history scan.
+    echo "TruffleHog: empty stdin, falling back to full history scan..." >&2
+    if ! trufflehog git file://. --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then
+      echo "TruffleHog found verified secrets. Fix them before pushing." >&2
+      exit 1
+    fi
+  else
+    # Process each ref line from stdin: <local ref> <local sha> <remote ref> <remote sha>
+    SCAN_PERFORMED=0
+    while IFS=' ' read -r _LOCAL_REF LOCAL_SHA _REMOTE_REF REMOTE_SHA; do
+      [ -z "$LOCAL_SHA" ] && continue
+      [ -z "$REMOTE_SHA" ] && continue
+
+      # All-zeros remote sha = new branch → full history scan.
+      if [ "$REMOTE_SHA" = "0000000000000000000000000000000000000000" ]; then
+        echo "TruffleHog: new branch ($LOCAL_SHA), scanning full history..." >&2
+        if ! trufflehog git file://. --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then
+          echo "TruffleHog found verified secrets. Fix them before pushing." >&2
+          exit 1
+        fi
+        SCAN_PERFORMED=1
+        break
+      fi
+
+      # Count commits to scan.
+      N=$(git rev-list --count "$REMOTE_SHA".."$LOCAL_SHA" 2>&1) || {
+        echo "TruffleHog: rev-list failed for $LOCAL_REF — falling back to full history scan." >&2
+        if ! trufflehog git file://. --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then
+          echo "TruffleHog found verified secrets. Fix them before pushing." >&2
+          exit 1
+        fi
+        SCAN_PERFORMED=1
+        continue
+      }
+      if [ "$N" -eq 0 ]; then
+        echo "TruffleHog: nothing new for $LOCAL_REF — skipping." >&2
+        continue
+      fi
+
+      echo "TruffleHog: scanning $N new commit(s) for $LOCAL_REF..." >&2
+      if ! trufflehog git file://. --since-commit="$LOCAL_SHA" --max-depth="$N" --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then
+        echo "TruffleHog found verified secrets. Fix them before pushing." >&2
+        exit 1
+      fi
+      SCAN_PERFORMED=1
+    done <<< "$STDIN_BUF"
+
+    if [ "$SCAN_PERFORMED" -eq 0 ]; then
+      echo "TruffleHog: no refs with new commits to scan." >&2
+    fi
   fi
+
   echo "TruffleHog: no verified secrets found."
 else
   echo "WARNING: trufflehog not installed. Install it to enable pre-push secret scanning." >&2
   echo "Install: brew install trufflehog | go install github.com/trufflesecurity/trufflehog/v3@latest" >&2
-  exit 0
+fi
+
+# Semgrep findings block the push, but only once every other scan has run.
+if [ "$SEMGREP_BLOCK" -eq 1 ]; then
+  echo "Semgrep found security issues — push blocked. Fix them before pushing." >&2
+  exit 1
 fi

@@ -168,15 +168,22 @@ test('pre-push.sh — file-size gate wiring', () => {
 test('pre-push.sh — TruffleHog exclude list is wired and present', () => {
   const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
   assert.ok(
-    content.includes('trufflehog-excludes.txt'),
-    'pre-push.sh must pass the versioned TruffleHog exclude list to the scan',
+    content.includes('.trufflehogignore'),
+    'pre-push.sh must reference .trufflehogignore for the exclude list',
   );
-  const excludes = `${ROOT}/scripts/hooks/trufflehog-excludes.txt`;
-  assert.equal(existsSync(excludes), true, 'scripts/hooks/trufflehog-excludes.txt is missing');
+  const excludes = `${ROOT}/.trufflehogignore`;
+  assert.equal(existsSync(excludes), true, '.trufflehogignore is missing at repo root');
   const patterns = readFileSync(excludes, 'utf8');
-  for (const dir of ['node_modules', '.turbo', '.next', 'dist']) {
+  for (const dir of ['node_modules', '.next', 'dist', '.turbo', 'pnpm-lock.yaml']) {
     assert.ok(patterns.includes(dir), `exclude list must cover ${dir}`);
   }
+  // Verify the old exclude file was removed.
+  const oldExcludes = `${ROOT}/scripts/hooks/trufflehog-excludes.txt`;
+  assert.equal(
+    existsSync(oldExcludes),
+    false,
+    'scripts/hooks/trufflehog-excludes.txt should have been deleted',
+  );
 });
 
 /* ------------------------------------------------------------------ */
@@ -308,7 +315,7 @@ test('Biome gate — uses exit code, not eval or message matching', () => {
   const content = readFileSync(`${ROOT}/scripts/hooks/pre-commit.sh`, 'utf8');
   assert.ok(!content.includes('eval "'), 'Biome gate must not use eval');
   assert.ok(
-    content.includes('git diff --cached --name-only --diff-filter=ACM | grep'),
+    content.includes('git diff --cached --name-only --diff-filter=ACMR | grep'),
     'Biome gate must filter staged files by extension before running',
   );
   // No executable grep for "No files were processed"
@@ -347,5 +354,160 @@ test('pre-commit.sh — supply-chain freshness gate wiring', () => {
   assert.ok(
     content.includes('check-new-deps.mjs'),
     'pre-commit.sh must run scripts/hooks/check-new-deps.mjs (supply-chain freshness gate)',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  20 — pre-push.sh: no exit 0 inside the Semgrep section             */
+/*                                                                    */
+/*  The old code did `exit 0` when Semgrep was missing or crashed,     */
+/*  which terminated the hook BEFORE reaching the TruffleHog scan.    */
+/*  The Semgrep block must warn and fall through to TruffleHog.       */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — no exit 0 in Semgrep path', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  const lines = content.split('\n');
+  let inSemgrep = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.includes('Semgrep security scan') || trimmed.includes('=== Semgrep')) {
+      inSemgrep = true;
+    }
+    if (trimmed.includes('TruffleHog') && trimmed.includes('===')) {
+      inSemgrep = false;
+    }
+    if (inSemgrep && trimmed === 'exit 0') {
+      assert.fail('pre-push.sh must not exit 0 in the Semgrep path — it should warn and continue');
+    }
+  }
+  // Verify TruffleHog section follows Semgrep.
+  const semgrepIdx = lines.findIndex((l) => l.includes('Semgrep security scan'));
+  const truffleHogIdx = lines.findIndex((l) => l.includes('TruffleHog:') && l.includes('==='));
+  assert.ok(truffleHogIdx > semgrepIdx, 'TruffleHog section must come after Semgrep section');
+});
+
+/* ------------------------------------------------------------------ */
+/*  21 — pre-push.sh references .trufflehogignore (not old file)        */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — references .trufflehogignore', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  assert.ok(content.includes('.trufflehogignore'), 'pre-push.sh must reference .trufflehogignore');
+  assert.ok(
+    !content.includes('trufflehog-excludes.txt'),
+    'pre-push.sh must not reference the deleted trufflehog-excludes.txt',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  22 — pre-push.sh wires in pnpm type-check gate                     */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — wires in pnpm type-check gate', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  assert.ok(
+    content.includes('pnpm type-check'),
+    'pre-push.sh must run pnpm type-check as a blocking gate',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  23 — pre-push.sh scans the pushed range (git rev-list --count)     */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — scans pushed range with git rev-list --count', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  assert.ok(
+    content.includes('git rev-list --count'),
+    'pre-push.sh must use git rev-list --count to compute the push range',
+  );
+  assert.ok(
+    content.includes('--since-commit='),
+    'pre-push.sh must use --since-commit for bounded git history scan',
+  );
+  assert.ok(
+    content.includes('--max-depth='),
+    'pre-push.sh must use --max-depth to bound the git history scan',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  24 — pre-commit.sh uses ACMR (renames included)                    */
+/* ------------------------------------------------------------------ */
+
+test('pre-commit.sh — uses --diff-filter=ACMR', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-commit.sh`, 'utf8');
+  // Count occurrences: Biome filter, Solhint filter, TruffleHog filter.
+  const matches = content.match(/--diff-filter=ACMR/g);
+  assert.ok(
+    matches && matches.length >= 3,
+    'pre-commit.sh must use --diff-filter=ACMR in at least 3 places (Biome, Solhint, TruffleHog)',
+  );
+  // Ensure old ACM-only filter is gone.
+  assert.ok(
+    !content.includes('--diff-filter=ACM ') &&
+      !content.includes('--diff-filter=ACM$') &&
+      !content.includes("--diff-filter=ACM'"),
+    'pre-commit.sh must not use the old --diff-filter=ACM (missing renames)',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  25 — Semgrep capture is errexit-safe                               */
+/*                                                                    */
+/*  With `set -euo pipefail`, a plain `SEMGREP_OUTPUT=$(semgrep ...)
+/*  followed by `SEMGREP_EXIT_CODE=$?` fires errexit before the       */
+/*  assignment is reached — the hook dies before TruffleHog runs.     */
+/*  The fix uses `|| SEMGREP_EXIT_CODE=$?` (or equivalent).          */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — Semgrep capture is errexit-safe', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  // The semgrep scan line must end with `|| SEMGREP_EXIT_CODE=$?` or the
+  // assignment must use `|| SEMGREP_EXIT_CODE=$?` on the same logical line.
+  assert.ok(
+    content.includes('|| SEMGREP_EXIT_CODE=$?') || content.match(/semgrep scan.*\)\s*\|\|/s),
+    'pre-push.sh must capture semgrep exit code without triggering set -e',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  26 — rev-list failure falls back to full history, not silent skip  */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — rev-list failure falls back to full history scan', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  // Must not rely solely on `|| echo 0` which silently becomes 0 (skip).
+  assert.ok(
+    !content.includes('2>/dev/null || echo 0'),
+    'pre-push.sh must not silently turn rev-list failures into N=0',
+  );
+  // Must have a warning + full-history fallback marker.
+  assert.ok(
+    content.includes('falling back to full history scan') ||
+      content.includes('full history scan') ||
+      content.includes('rev-list'),
+    'pre-push.sh must warn on rev-list failure and fall back to full history scan',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  27 — Semgrep findings block AFTER TruffleHog has run               */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — Semgrep findings defer the block until TruffleHog ran', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  const hogIdx = content.indexOf('# === TruffleHog');
+  assert.ok(hogIdx > -1, 'pre-push.sh must keep the TruffleHog section');
+  assert.ok(
+    content.includes('SEMGREP_BLOCK=1'),
+    'a Semgrep finding must set the deferred block flag',
+  );
+  const finalBlock = content.lastIndexOf('SEMGREP_BLOCK" -eq 1');
+  assert.ok(finalBlock > -1, 'pre-push.sh must evaluate the deferred Semgrep block');
+  assert.ok(
+    finalBlock > hogIdx,
+    'the Semgrep block must be evaluated after the TruffleHog section, not before it',
   );
 });

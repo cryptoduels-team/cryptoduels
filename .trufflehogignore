@@ -13,3 +13,7 @@ node_modules/
 
 # Lockfiles (no secrets, just hashes)
 pnpm-lock.yaml
+
+# Regex patterns merged from scripts/hooks/trufflehog-excludes.txt
+(^|[\\/])(node_modules|\.next|\.turbo|\.codegraph|\.tgrep|coverage|dist|\.stryker-tmp|typechain-types|artifacts|cache|reports|out-foundry|crytic-export)([\\/]|$)
+(^|[\\/])\.git[\\/](objects|lfs)([\\/]|$)

@@ -28,7 +28,7 @@ set -euo pipefail
 # Filter staged files to Biome-relevant extensions; skip entirely if none match.
 # This avoids the "No files were processed" exit-1 noise and lets Biome's own
 # exit code decide the outcome when there *is* work to do.
-BIOME_EXTENSIONS=$(git diff --cached --name-only --diff-filter=ACM | grep -E '\.ts$|\.tsx$|\.js$|\.jsx$|\.mjs$|\.cjs$|\.json$|\.jsonc$|\.css$' || true)
+BIOME_EXTENSIONS=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.ts$|\.tsx$|\.js$|\.jsx$|\.mjs$|\.cjs$|\.json$|\.jsonc$|\.css$' || true)
 if [ -z "$BIOME_EXTENSIONS" ]; then
   :
 elif command -v pnpm >/dev/null 2>&1; then
@@ -66,7 +66,7 @@ if ! node scripts/check-storage-on-dep-bump.mjs; then
 fi
 
 # === Solhint + Aderyn: staged .sol files ===
-SOL_FILES=$(git diff --cached --name-only --diff-filter=ACM -- '*.sol')
+SOL_FILES=$(git diff --cached --name-only --diff-filter=ACMR -- '*.sol')
 if [ -n "$SOL_FILES" ]; then
   echo "Solhint: checking staged .sol files..."
   # git diff emits repo-root-relative paths; solhint runs from contracts/ to
@@ -171,19 +171,24 @@ fi
 
 # === TruffleHog: staged secret scan ===
 if command -v trufflehog &>/dev/null; then
-  TMPDIR_TRUFFLE=$(mktemp -d)
-  trap 'rm -rf "$TMPDIR_TRUFFLE"' EXIT
-  # -z flag: NUL-delimited output (safe for all filenames including those with
-  # newlines, whitespace, or starting with -).  collect_staged filters
-  # `[ -f ]` internally so only real files reach the scanner.
-  # Fail closed: if collection fails we must not skip the secret scan silently.
-  if ! git diff --cached --name-only -z --diff-filter=ACM | collect_staged "$TMPDIR_TRUFFLE"; then
-    echo "ERROR: could not collect the staged files for the TruffleHog scan." >&2
-    exit 1
-  fi
-  if ! trufflehog filesystem --no-update --only-verified -x .trufflehogignore "$TMPDIR_TRUFFLE"; then
-    echo "ERROR: TruffleHog found a verified secret in staged files." >&2
-    exit 1
+  # Only scan if there are staged files matching the filter.
+  if git diff --cached --name-only --diff-filter=ACMR | grep -q .; then
+    TMPDIR_TRUFFLE=$(mktemp -d)
+    trap 'rm -rf "$TMPDIR_TRUFFLE"' EXIT
+    # -z flag: NUL-delimited output (safe for all filenames including those with
+    # newlines, whitespace, or starting with -).  collect_staged filters
+    # `[ -f ]` internally so only real files reach the scanner.
+    # Fail closed: if collection fails we must not skip the secret scan silently.
+    if ! git diff --cached --name-only -z --diff-filter=ACMR | collect_staged "$TMPDIR_TRUFFLE"; then
+      echo "ERROR: could not collect the staged files for the TruffleHog scan." >&2
+      exit 1
+    fi
+    if ! trufflehog filesystem --no-update --only-verified -x .trufflehogignore "$TMPDIR_TRUFFLE"; then
+      echo "ERROR: TruffleHog found a verified secret in staged files." >&2
+      exit 1
+    fi
+  else
+    echo "TruffleHog: no staged files to scan."
   fi
 else
   echo "TruffleHog not installed — skipping staged secret scan." >&2
