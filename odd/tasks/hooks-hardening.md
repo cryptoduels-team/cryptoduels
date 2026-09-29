@@ -308,7 +308,7 @@ All19 advisory findings from `review-9a7fe6deb73a2e9c` were implemented in one w
 
 | Scope | Findings cleared |
 |---|---|
-| `scripts/hooks/check-new-deps.mjs` (12) | `R1-alias-freshness-bypass`, `R1-exception-self-bypass`, `R1-lockfile-only-freshness-gap`, `R2-audit-classifier-contract`, `R2-dead-head-guard`, `R2-dead-range-guards`, `R3-audit-high-word`, `R3-registry-null-silent-pass`, `R3-satisfiesrange-dead-clauses`, `R4-audit-classifier-false-block`, `R4-manifest-unreadable-failopen`, `R4-registry-latency-serial` |
+| `scripts/hooks/check-new-deps.mjs` (11) | `R1-alias-freshness-bypass`, `R1-exception-self-bypass`, `R1-lockfile-only-freshness-gap`, `R2-audit-classifier-contract`, `R2-dead-head-guard`, `R2-dead-range-guards`, `R3-audit-high-word`, `R3-registry-null-silent-pass`, `R3-satisfiesrange-dead-clauses`, `R4-audit-classifier-false-block`, `R4-registry-latency-serial` |
 | `scripts/hooks/pre-commit.sh` (2) | `R2-biome-failhard-label`, `R3-staged-grep-sigpipe` |
 | `scripts/hooks/pre-push.sh` (2) | `R3-multi-ref-single-scan`, `R3-prepush-loop-stdin` |
 | `scripts/hooks/post-checkout.sh` (2) | `R3-postcheckout-zerosha`, `R4-postcheckout-install-latency` |
@@ -323,6 +323,11 @@ emptiness test. Proven live by commit `075b169c` itself: TruffleHog scanned13 ch
 
 Also added test41 (`satisfiesRange` operators) because the dead-clause cleanup had no coverage.
 Suite after the unit: **114 tests /0 failures**, lint0 errors, `bash -n` on all shell scripts.
+
+**Independent verifier disposition:**18 of19 substantive, no gate weakened, all checks green.
+`R4-manifest-unreadable-failopen` is **stale**: the `try/catch` that warns on an unreadable
+manifest was already in `96936445` (the baseline), so this unit changed nothing for it — the
+discovery is recorded here instead of claiming work that was not done.
 
 **Recorded follow-ups** (6 advisory, all SUGGESTION, from `review-5d41e169bb7c8aed` / PR #1349):
 `R1-dependency-bump`, `R2-flag-coupling`, `R3-1`, `R3-2`, `R4-001`, `R4-002`.
