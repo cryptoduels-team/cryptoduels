@@ -21,3 +21,13 @@ asked to set a project up.
 The deepsec skill is at `node_modules/deepsec/SKILL.md` (after
 `pnpm install`). The full docs ship at
 `node_modules/deepsec/dist/docs/`.
+
+## Known issue (Windows)
+
+If `deepsec --help` dies with `Cannot find package
+'...@anthropic-ai/claude-agent-sdk/index.js'`, a pnpm virtual-store link
+was left as an empty directory (Windows symlink race, pnpm 9). Recovery:
+
+    rm -rf node_modules && pnpm install
+
+Verify with `./node_modules/.bin/deepsec --version`.
