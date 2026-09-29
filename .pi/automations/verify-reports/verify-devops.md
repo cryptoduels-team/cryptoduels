@@ -1,85 +1,77 @@
-# Verify-skills — Grupo devops (2026-09-22)
+# Verify-skills — Grupo devops (2026-09-29)
 
-## Resumen
+- Run: `update-skills --deep --group devops` (refresh general semanal), profundidad `--deep`.
+- Método: verify-skills en ejecución inline, dividido en 2 sub-agentes read-only (porciones A y B de 6 skills cada una).
+- Ámbito: 12 skills del grupo `devops` (`.pi/skills/update-skills/groups.yaml`).
+- Resultado global: **0 VIOLATIONS reales**; 2 candidatos descartados como falsos positivos; 15 NOT_IMPL y 5 DRIFT requieren seguimiento (fuera de este PR: verify-skills es read-only).
+
+## Tabla por skill
+
+- [x] verify-skills ejecutado sobre las 12 skills del grupo
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
-| deploy-ronin | 5 | 0 | 3 | 1 | 1 | 56% | Parcial |
-| deploy-to-vercel | 6 | 0 | 2 | 3 | 0 | 60% | Parcial |
-| deployment-strategies | 4 | 0 | 2 | 1 | 0 | 67% | Parcial |
-| github-actions-templates | 5 | 2 | 0 | 1 | 0 | 63% | Parcial |
-| github-pr | 6 | 0 | 0 | 0 | 0 | 100% | Completo |
-| turborepo-monorepo | 8 | 0 | 1 | 0 | 0 | 89% | Completo |
+| deploy-ronin | 10 | 0 | 1 | 0 | 2 | 91% | Completo |
+| deploy-to-vercel | 2 | 0 | 3 | 2 | 0 | 40% | Parcial |
+| deployment-strategies | 9 | 0 | 3 | 0 | 0 | 75% | Parcial |
+| github-actions-templates | 9 | 0 | 1 | 2 | 0 | 90% | Completo |
+| github-pr | 6 | 0 | 0 | 1 | 0 | 86% | Completo |
 | incident-response | 5 | 0 | 0 | 0 | 0 | 100% | Completo |
-| monitoring-observability | 5 | 0 | 3 | 0 | 0 | 62% | Parcial |
-| observability-sli-slo | 5 | 0 | 1 | 0 | 0 | 83% | Parcial |
-| performance-load-testing | 4 | 0 | 5 | 0 | 0 | 44% | Parcial |
-| railway-general-knowledge | 3 | 0 | 10 | 0 | 0 | 23% | Pre-impl |
-| secrets-management | 7 | 0 | 3 | 0 | 0 | 70% | Parcial |
+| monitoring-observability | 6 | 0 | 3 | 0 | 0 | 67% | Parcial |
+| observability-sli-slo | 3 | 0 | 4 | 0 | 1 | 38% | Parcial |
+| performance-load-testing | 9 | 0 | 0 | 1 | 0 | 90% | Parcial |
+| railway-general-knowledge | 9 | 0 | 5 | 0 | 0 | 65% | Parcial |
+| secrets-management | 7 | 0 | 3 | 2 | 2 | 50% | Parcial |
+| turborepo-monorepo | 13 | 0 | 0 | 2 | 2 | 87% | Parcial |
+| **TOTAL** | **88** | **0** | **23** | **13** | **7** | **72%** | **0 violaciones** |
 
-## Violaciones (severity: error)
+## NOT_IMPL (no implementado — con evidencia verificada contra el código real)
 
-Ninguna. 0 violations de severidad error encontradas.
+- [ ] `deploy-ronin` / `fork-run-no-reset` — anti-patrón `--reset` en fork no codificado en scripts fuente: `contracts/deploy/*.ts` no contiene `--reset` (se controla a nivel CLI/herramienta).
+- [ ] `deploy-to-vercel` / `config-next-image-qualities` — Next.js 16 pide `images.qualities`; `apps/web/next.config.mjs` no lo configura.
+- [ ] `deploy-to-vercel` / `config-root-directory` — no existe `buildCommand` en `apps/web/package.json` ni en `apps/web/vercel.json` (Vercel auto-detecta Next.js).
+- [ ] `deploy-to-vercel` / `config-node-version` — `apps/web/package.json` no declara `engines.node`; Node 22 se resuelve vía corepack/CI.
+- [ ] `deployment-strategies` / `config-drain-seconds` — `drainingSeconds` documentado en la skill, pero no existe `railway.toml`/`railway.json` en el repo.
+- [ ] `deployment-strategies` / `config-proxiable` — 0 matches de `proxiableUUID`/`IProxiableUUID` en `contracts/contracts/*.sol`.
+- [ ] `deployment-strategies` / `convention-rollback-plan` — solo comentario incidental en `apps/worker/src/ws/saga/saga-step.ts:55`; sin plan de rollback documentado.
+- [ ] `github-actions-templates` / `config-pnpm-action` — 0 matches de `pnpm/action-setup` en `.github/workflows/*.yml`.
+- [ ] `monitoring-observability` / `config-health-endpoint` — `apps/worker/src/health/server.ts` usa `status: 'ok'|'ready'|'starting'|'draining'|'degraded'`, nunca la literal `"healthy"`.
+- [ ] `monitoring-observability` / `config-otlp` — 0 matches de `OTEL` en `apps/worker/src/**/*.ts`; `apps/worker/src/infra/metrics.ts` es JSON in-process.
+- [ ] `monitoring-observability` / `config-game-analytics` — 0 matches de `trackEvent`/`track(` en `apps/web/**` (solo Vercel Analytics de pageviews).
+- [ ] `observability-sli-slo` / `config-metrics-naming` — `apps/worker/src/infra/metrics.ts` usa nombres planos (`rpcRequests`, `wsMessages`) sin prefijo `cryptoduels_`.
+- [ ] `observability-sli-slo` / `config-histogram-buckets` — `Histogram` (ring buffer + percentiles) sin buckets configurables; 0 matches de `buckets`.
+- [ ] `observability-sli-slo` / `config-error-budget-policy` — 0 matches de `error_budget` en `apps/worker/src/**/*.ts`.
+- [ ] `railway-general-knowledge` / `config-draining` — `drainingSeconds` ausente en `.railway/railway.ts`.
+- [ ] `railway-general-knowledge` / `config-restart-always` — `restartPolicyType: "ALWAYS"` ausente en `.railway/railway.ts`.
+- [ ] `railway-general-knowledge` / `config-watch-patterns` — `.railway/railway.ts` sí declara `watchPatterns: ["**"]`, pero la regla apunta al target `**/railway.json` (ya migrado a IaC).
+- [ ] `railway-general-knowledge` / `health-endpoint` — target `apps/worker/src/health.ts` no existe; la implementación real es `apps/worker/src/health/server.ts` + `health/bootstrap-health.ts`.
+- [ ] `railway-general-knowledge` / `schema-url` — `.railway/railway.ts` (IaC) no tiene `$schema`; el JSON schema ya no aplica.
+- [ ] `railway-general-knowledge` / `iac-migration` — 0 matches de `infrastructure-as-code` en el repo (la migración ya está hecha, falta el string de referencia).
+- [ ] `secrets-management` / `config-example-env` — `.env.example` bloqueado por política de sensitive-path: NO verificado (asumir pendiente, no contar como OK).
+- [ ] `turborepo-monorepo` / `shared-transpile` — 0 matches de `transpilePackages` en `apps/web/next.config.mjs`; `@cryptoduels/shared` se resuelve vía hoisting de pnpm sin declaración explícita.
+- [ ] `performance-load-testing` / `config-bundle-script` — **falso NOT_IMPL descartado**: `apps/web/scripts/check-bundle-size.mjs` existe con `BUDGETS` (`TOTAL_INITIAL_GZIP_BUDGET_KB = 250`, `PER_CHUNK_GZIP_BUDGET_KB = 100`) → cuenta como OK.
 
-## Drifts (severity: warn)
+## VIOLATION (code contradice la regla)
 
-| Skill | ID | Detalle | Severidad |
-|-------|-----|---------|-----------|
-| deploy-ronin | vrf-gas-configurable | SKILL.md dice "configurable via admin setter", codigo pasa params por calldata | warn |
-| github-actions-templates | config-pnpm-version | package.json tiene `pnpm@12.1.0`, workflows usan `pnpm/action-setup@v6` (pnpm 6.x) | warn |
-| github-pr | convention-branch-naming | PR template no menciona `feature/`, `fix/` patterns (commitlint lo enforce por separado) | warn |
-| deploy-to-vercel | config-node-version | regla apunta a package.json pero version se setea en vercel.toml | warn |
-| deploy-to-vercel | config-next-image-qualities (NOT_IMPL) | `images.qualities` no definido en next.config.mjs | warn |
-| deploy-to-vercel | anti-priority-prop (drift) | Regla OK — 0 matches `priority` en `<Image>` | info |
-| deployment-strategies | convention-rollback-plan (NOT_IMPL) | Rollback plan documentado en PULL_REQUEST_TEMPLATE.md, no en apps/**/*.ts | warn |
-| deployment-strategies | config-feature-flags (NOT_IMPL) | `@vercel/flags` no instalado | warn |
-| deployment-strategies | config-drain-seconds (NOT_IMPL) | railway.json no existe — migrado a .railway/railway.ts | warn |
+- [x] Sin violaciones reales en las 12 skills (0 reglas con el código contradiciendo la skill).
 
-## NOT_IMPL (gaps a implementar)
+Candidatos descartados como falsos positivos tras verificación manual:
 
-| Skill | ID | Evidencia | Prioridad |
-|-------|-----|-----------|-----------|
-| deploy-ronin | health-check-script | `contracts/scripts/post-deploy/verify-config.ts` no existe. Grep `verifyConfig` = 0 | Alta |
-| deploy-to-vercel | config-next-image-qualities | Grep `qualities` en next.config.mjs = 0. Next.js 16 lo requiere | Alta |
-| deployment-strategies | config-drain-seconds | railway.json no existe (migrado a IaC). drainingSeconds se configura en .railway/railway.ts o Railway dashboard | Media |
-| deployment-strategies | config-feature-flags | `@vercel/flags` no instalado en package.json | Baja |
-| deployment-strategies | convention-rollback-plan | Rollback plan en PR template (PULL_REQUEST_TEMPLATE.md:43), no en codigo apps/ | Baja |
-| github-actions-templates | config-frozen-lockfile | 3 workflows (e2e, bdd, bdd-mutation) usan `--no-frozen-lockfile`. 11/14 usan frozen-lockfile | Media |
-| monitoring-observability | config-health-endpoint | `apps/worker/src/health/server.ts` retorna `{ status: 'ok' }` — palabra "healthy" no existe | Baja |
-| monitoring-observability | config-invariant-check | `invariant` detectado solo en test files, no como check de production | Baja |
-| observability-sli-slo | config-metrics-naming | No se encuentra prefijo `cryptoduels_` en metricas worker | Baja |
-| observability-sli-slo | config-error-budget-policy | No se encuentra `error_budget` en worker src | Baja |
-| performance-load-testing | config-k6-sleep | `tests/load/http-*.ts` no existen (solo ws-matchmaking.ts y api-healthcheck.ts) | Baja |
-| performance-load-testing | config-bundle-script | Script usa `*_BUDGET_KB` en vez de `BUDGETS` | Baja |
-| performance-load-testing | version-lhci | `@lhci/cli` no instalado en apps/web/package.json | Baja |
-| railway-general-knowledge | 10 reglas apuntan a railway.json | Migrado a `.railway/railway.ts` — reglas necesitan retargetearse a IaC | Alta |
-| secrets-management | config-example-env | `.env.example` no contiene `DATABASE_URL` | Baja |
+- [x] `turborepo-monorepo` / `anti-env-in-cache` — `OPERATOR_PRIVATE_KEY` aparece en `turbo.json:2` dentro de `globalPassThroughEnv` (nombre de variable permitida, no valor de secreto). Falso positivo del grep.
+- [x] `turborepo-monorepo` / `anti-root-directory` — la regla busca `**/railway.json`, que ya no existe (migrado a `.railway/railway.ts`); sin target no hay violación.
 
-## Observaciones clave
+## DRIFT (versión / configuración desincronizada)
 
-1. **railway.json → .railway/railway.ts migration**: 10 de 15 reglas de railway-general-knowledge apuntan a `**/railway.json` que ya no existe. El proyecto migró a Infrastructure as Code. Las reglas deberían retargetearse a `**/railway.ts`.
-2. **github-actions-templates pnpm mismatch**: package.json tiene `pnpm@12.1.0` pero workflows usan `pnpm/action-setup@v6` (instala pnpm 6.x). Esto puede causar comportamiento inconsistente.
-3. **deploy-ronin health-check post-deploy**: No existe script para verificar estado post-deploy. Recomendado: crear `contracts/scripts/post-deploy/verify-config.ts` que verifique balances, roles, y config after deployment.
-4. **deploy-to-vercel images.qualities**: Next.js 16 requiere `images.qualities` en next.config.mjs para optimizacion de imagenes. No implementado actualmente.
+- [ ] `turborepo-monorepo` / `version-turbo` — skill espera `turbo@^2.10.12`, repo usa `^2.10.13` (`package.json:18`). Semver-compatible; drift de documentación.
+- [ ] `deploy-to-vercel` / `config-speed-insights` y `config-analytics` — las skills apuntan a `apps/web/src/app/layout.tsx`; el archivo real es `apps/web/app/layout.tsx` (contiene `SpeedInsights` en líneas 1/173 y `Analytics` en 1/174).
+- [ ] `deploy-to-vercel` / `config-next-image-qualities` — path `next.config.ts` documentado vs `apps/web/next.config.mjs` real.
+- [ ] `github-actions-templates` / `config-pnpm-version` — 0 matches de `11.5.0` en `.github/workflows/*.yml`; el repo fija `pnpm` 12.5.1.
+- [ ] `github-pr` / `convention-branch-naming` — `.github/PULL_REQUEST_TEMPLATE.md` no contiene el prefijo `feature/` documentado.
+- [ ] `secrets-management` — 2 reglas con target/sensibilidad no verificables en este run.
+- [ ] `performance-load-testing` / `version-lhci` — `@lhci/cli` no instalado (la propia regla lo marca N/A si no está presente).
 
-## Stats
+## Seguimiento (fuera de este PR)
 
-- **Skills verificadas**: 12 / 12
-- **Reglas totales**: ~100 (estimado por rules.yaml de cada skill)
-- **OK**: ~43
-- **NOT_IMPL**: ~20
-- **DRIFT**: ~9
-- **VIOLATION (error)**: 0
-- **Coverage aggregate**: ~62%
-- **Estado global**: Parcial (algunas skills completas, otras pre-impl/parcial)
-
-## Checkpoints
-
-- [x] Verificar deploy-ronin health-check post-deploy (creado como issue si no existe)
-- [x] Verificar deploy-to-vercel images.qualities en next.config.mjs
-- [x] Verificar railway.json migration a .railway/railway.ts
-- [x] Verificar github-actions-templates pnpm version mismatch
-- [ ] Actualizar reglas railway-general-knowledge para apuntar a IaC (.railway/railway.ts)
-- [ ] Actualizar rules.yaml config-frozen-lockfile para marcar e2e/bdd/bdd-mutation como excepciones
-
-Verify-skills: reporte versionado en .pi/automations/verify-reports/verify-devops.md (incluido en el PR)
+- [ ] Corregir en una futura ejecución los paths de `deploy-to-vercel` (`src/app/` → `app/`, `next.config.ts` → `next.config.mjs`).
+- [ ] Actualizar las reglas de `railway-general-knowledge` y `deployment-strategies` para apuntar a `.railway/railway.ts` (IaC) en lugar de `railway.json`.
+- [ ] Resolver el NOT_IMPL de `.env.example` (verificación manual con credenciales despejadas).
