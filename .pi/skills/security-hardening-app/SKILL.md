@@ -34,7 +34,7 @@ metadata:
   updated: "2026-09-29"
   versions:
     nextjs: "16.3.7"
-    ws: "8.21.3"
+    ws: "8.22.0"
     zod: "4.6.5"
     owasp: "2025"
     trusted_types: "Baseline 2026-02 (Firefox + Safari + Chrome + Edge)"
@@ -220,6 +220,11 @@ CryptoDuels uses `ws 8.x` for WebSocket server/client. Security updates are crit
 **ws 8.21.1 (Jul 14, 2026)** — BUG FIXES ([source](https://github.com/websockets/ws/releases/tag/8.21.1)):
 - **Empty fragments now counted toward the limit** — prevents bypass via empty fragment frames.
 - **Default values of `maxBufferedChunks` and `maxFragments` reduced** — tighter defaults reduce blast radius of fragment-based attacks.
+
+**ws 8.22.0 (Sep 26, 2026)** — FEATURES + BUG FIXES ([source](https://github.com/websockets/ws/releases/tag/8.22.0)):
+- **New `protocols` option** — subprotocol negotiation support (RFC 6455 §1.9). Not a security change; adds functionality for WS extensions that negotiate subprotocols (e.g., STOMP, MQTT over WS). CryptoDuels does not use subprotocol negotiation.
+- **`websocket.close()` with invalid arguments no longer transitions to `CLOSING` state** — fixes #2337. Prevents state corruption from malformed close calls.
+- **No security fixes** — this is a feature + bug-fix release. The `>=8.21.3` pin remains the security minimum.
 
 **CryptoDuels action items:**
 - Ensure `ws` dependency pinned to `>=8.21.3` (minimum for permessage-deflate + DoS fixes)
