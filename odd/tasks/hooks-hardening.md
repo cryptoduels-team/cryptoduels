@@ -77,8 +77,8 @@ file removal, supply-chain gate, `secret-scan.yml` header accuracy, `docs/HOOKS-
 | T6 | pre-commit: supply-chain gate — `pnpm audit --prod --audit-level high` plus a <7-days freshness check on newly added/changed dependencies, with an exceptions file; new `scripts/hooks/check-new-deps.mjs` + tests | delegated → `gentle-ai-worker` | **done** | `b336680d` + correction `43f6f17e` |
 | T2 | pre-push: stop skipping TruffleHog when Semgrep is missing/crashed, unify excludes on `.trufflehogignore`, replace the whole-worktree scan with a bounded scan of the pushed range, add the type-check gate (absorbs the advisory fixes: `ACMR`, skip empty scans, trailing newlines) | delegated → `gentle-ai-worker` + parent fix | **done** | `f2872827` |
 | T3 | post-checkout hook: `pnpm install` when the checked-out ref changes `pnpm-lock.yaml`/`package.json`; wire it in `package.json` → `simple-git-hooks` | delegated → `gentle-ai-worker` | **done** | `dfda176b` + evidence *(this commit)* |
-| T4 | Hook tests: `bash -n` over every `scripts/hooks/*.sh`, wiring assertions for the new steps, five-hook assertion, executable regression test for the pre-push skip bug | delegated → `gentle-ai-worker` | pending | |
-| T8 | `docs/HOOKS-INVENTORY.md`: new chain order, fail-open/fail-closed matrix, removed files, measurements, GGA decision | delegated → `gentle-ai-worker` | pending | |
+| T4 | Hook tests: `bash -n` over every `scripts/hooks/*.sh`, wiring assertions for the new steps, five-hook assertion, executable regression test for the pre-push skip bug | delegated → `gentle-ai-worker` | **done** | *(sha in this commit)* |
+| T8 | `docs/HOOKS-INVENTORY.md`: new chain order, fail-open/fail-closed matrix, removed files, measurements, GGA decision | delegated → `gentle-ai-worker` | **done** | *(sha in this commit)* |
 
 Order: T5 → T7 → T1 → T6 → T2 → T3 → T4 → T8. T4's assertions live with the tasks they verify
 where possible; the cross-cutting `bash -n` sweep lands in T4.
@@ -132,6 +132,24 @@ touches 2+ non-trivial files (Mandatory Delegation Trigger 2, multi-file write r
 | `f2872827` + `c9a557c1` (T2) | high (`process_boundary`, `shell_source`) | `gentle_review assess` base `43f6f17e`,406 lines,7 paths | lineage `review-9f093e05ac868219`,4 lenses + refuter | **TERMINAL STOP** `native_stop_required` (escalated) — see below |
 | `f2872827` + `c9a557c1` (T2) | — | independent verifier `gentle-ai-verify` | — | VERIFIED (10/10 commands, deferred-block probes both ways, exclude unification, bounded range) |
 | `5f667ff4` (audit fix) | — | parent probe + RED tests30/33/34 | — | audit reachable end-to-end (lockfile staged → runs → clean → exit0) |
+| `dfda176b` + `222eedf6` (T3) | high (`process_boundary` on `package.json`, `shell_source`) | `gentle_review assess` base `5f667ff4`,146 lines,4 paths | lineage `review-d98c601d2684a87a`,3 of4 lenses admitted | **STUCK**: `review-reliability` refused twice with `binding_mismatch` (see below) |
+| `dfda176b` + `222eedf6` (T3) | — | independent verifier `gentle-ai-verify` | — | VERIFIED (11/11 commands, five hook keys, hook installed, flag=0 and flag=1 behaviour) |
+
+### Second review defect: the reliability lens refuses to admit (T3 lineage)
+
+Lineage `review-d98c601d2684a87a` admitted `review-risk`, `review-resilience` and
+`review-readability` in one group run, then refused `review-reliability` with
+`pi-host-relay-transport-failure` / `submission-refused`:
+
+> reviewer artifact admission binding_mismatch: reviewer result echoed a different artifact
+> subject … re-run the lens … never resubmit the refused bytes
+
+A bound STATUS re-offered the identical slot, the lens was re-run, and it was refused the same way.
+Both preserved payloads (`.git/gentle-ai/rejected-results/review-d98c601d2684a87a/*.json`) show the
+reviewer's `subject_hash` **is** `sha256:68037d53…ea7d43` — exactly the value the binding demands —
+and `inspection.paths` matches the candidate's16 paths, so the admission's stated reason does not
+match the payload it rejected. Reviewer results are never authored by the controller, so this
+cannot be fixed from our side: two refusals, no refused bytes resubmitted, slot not consumed.
 
 ### T2 review: escalated and stopped (maintainer decision pending)
 
@@ -242,14 +260,15 @@ runtime resolution.
   `review-9f093e05ac868219` **ESCALATED → native_stop_required (terminal)**; its `R1-supply-audit-dead`
   finding was then root-caused and fixed in `5f667ff4` (audit reachable, lockfile-only changes
   audited, clean output classified correctly)
-- [ ] T3 (post-checkout), T4+T8 (shared work unit)
-- [x] T3 → `dfda176b` (post-checkout hook, five simple-git-hooks keys,103 tests)
-- [ ] T4+T8 (shared work unit): `bash -n` sweep over every hook script, wiring assertions, and
-  `docs/HOOKS-INVENTORY.md` (chain order, fail-open matrix, measurements, GGA decision, review
-  outcomes)
-- [ ] Retry the T6 validation, surface the T2 terminal stop, full check sweep + `gentle_review`
-  inspect before reporting
+- [x] T3 → `dfda176b` (post-checkout hook, five `simple-git-hooks` keys,103 tests) + evidence
+  `222eedf6`; independent verifier VERIFIED (11/11); native lineage `review-d98c601d2684a87a` has
+  **3 of4 lenses admitted and the reliability lens refused twice (`binding_mismatch`)**
+- [x] T4+T8 → `bash -n` sweep over every hook script, chain-order assertion, and
+  `docs/HOOKS-INVENTORY.md` rewritten (five chains, fail-open/closed matrix, measurements,
+  deleted/added files, RDD review outcomes)
+- [ ] Closure: retry the T6 targeted validation, surface the T2 terminal stop and the T3 lens
+  refusal, full check sweep, `gentle_review` inspect, final report to the director
 
 ## Next step
 
-Dispatch T4+T8 (tests sweep + inventory docs) to `gentle-ai-worker`.
+Commit T4+T8, run the final check sweep, retry the T6 validation, then report.
