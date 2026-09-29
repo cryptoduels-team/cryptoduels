@@ -391,5 +391,15 @@ Targeted validator **APPROVED** the corrected candidate; acknowledged, authority
 
 ## Next step
 
-Review cycle for `075b169c` (assess → inspect → lenses → acknowledge), then push, PR and merge,
-and finish with the repository cleanliness audit (branches, PRs, alerts, tree).
+None — every task above is closed. Final state recorded at the end of this work:
+
+- `main` at `2c421f6f`: nine merged PRs (`#1342`–`#1350`), tree clean, **115 tests /0 failures**,
+  lint0 errors, `bash -n` green, five hooks installed.
+- Review authority: every lineage opened for this feature is out of authority — five approved and
+  acknowledged, three abandoned by director decision (`operator_disposition`, quarantined), one
+  (`review-9f093e05ac868219`) terminal `escalated` by native design.
+- Security: **0 open Dependabot alerts** (the12 in `.deepsec/pnpm-lock.yaml` were cleared by
+  `#1349`); TruffleHog ran on every commit and push of the feature with0 verified secrets.
+- Branches: all feature branches deleted locally and remotely; only pre-existing work-in-progress
+  branches and the `*NOBORRAR` worktree branches remain.
+- Recorded follow-ups (informational):10 advisory from `#1350` plus6 from `#1349`, listed above.
