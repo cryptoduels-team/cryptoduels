@@ -24,15 +24,15 @@ set -euo pipefail
 # shellcheck source=./collect-staged.sh
 . "$(dirname "$0")/collect-staged.sh"
 
-# === Biome staged check (fail-hard) ===
-# Filter staged files to Biome-relevant extensions; skip entirely if none match.
-# This avoids the "No files were processed" exit-1 noise and lets Biome's own
-# exit code decide the outcome when there *is* work to do. The staged
-# pre-filter only checks extensions, so a staged path can match an extension
-# and still be ignored by biome.json (e.g. .deepsec/**): without
-# --no-errors-on-unmatched Biome exits 1 on "no files processed" and blocks a
-# perfectly clean commit.
-BIOME_EXTENSIONS=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '\.ts$|\.tsx$|\.js$|\.jsx$|\.mjs$|\.cjs$|\.json$|\.jsonc$|\.css$' || true)
+# === Biome staged check ===
+# Exit code of Biome decides (not this filter).  The staged pre-filter only
+# checks extensions, so a staged path can match an extension and still be
+# ignored by biome.json (e.g. .deepsec/**): without --no-errors-on-unmatched
+# Biome exits 1 on "no files processed" and blocks a perfectly clean commit.
+
+# grep is isolated in a subshell so pipefail does not kill the hook when git
+# produces nothing (large input → SIGPIPE) or when grep finds no matches.
+BIOME_EXTENSIONS=$( (git diff --cached --name-only --diff-filter=ACMR | grep -E '\.ts$|\.tsx$|\.js$|\.jsx$|\.mjs$|\.cjs$|\.json$|\.jsonc$|\.css$') || true)
 if [ -z "$BIOME_EXTENSIONS" ]; then
   :
 elif command -v pnpm >/dev/null 2>&1; then
@@ -180,13 +180,21 @@ fi
 # === TruffleHog: staged secret scan ===
 if command -v trufflehog &>/dev/null; then
   # Only scan if there are staged files matching the filter.
-  if git diff --cached --name-only --diff-filter=ACMR | grep -q .; then
+  # grep -q used to exit after the first match and SIGPIPE git mid-stream,
+  # which under pipefail aborted the hook.  Capture the (newline-delimited)
+  # list instead: no early exit, and no NUL bytes for a shell variable to eat.
+  _STAGING=$(git diff --cached --name-only --diff-filter=ACMR 2>/dev/null || true)
+  if [ -n "$_STAGING" ]; then
     TMPDIR_TRUFFLE=$(mktemp -d)
     trap 'rm -rf "$TMPDIR_TRUFFLE"' EXIT
     # -z flag: NUL-delimited output (safe for all filenames including those with
     # newlines, whitespace, or starting with -).  collect_staged filters
     # `[ -f ]` internally so only real files reach the scanner.
     # Fail closed: if collection fails we must not skip the secret scan silently.
+    # Keep the NUL-delimited stream as a PIPE: shell variables silently drop
+    # NUL bytes, which would glue every path into one bogus name and make the
+    # scan collect nothing (fail open).  collect_staged drains stdin fully, so
+    # git never sees a SIGPIPE here.
     if ! git diff --cached --name-only -z --diff-filter=ACMR | collect_staged "$TMPDIR_TRUFFLE"; then
       echo "ERROR: could not collect the staged files for the TruffleHog scan." >&2
       exit 1

@@ -96,21 +96,37 @@ if command -v trufflehog &>/dev/null; then
     fi
   else
     # Process each ref line from stdin: <local ref> <local sha> <remote ref> <remote sha>
+    # Dedupe scan ranges so the same commit range is scanned only once
+    # (e.g. pushing a tag and a branch that share the same range — finding 15).
+    _SEEN_RANGES=""
     SCAN_PERFORMED=0
     while IFS=' ' read -r LOCAL_REF LOCAL_SHA _REMOTE_REF REMOTE_SHA; do
       [ -z "$LOCAL_SHA" ] && continue
       [ -z "$REMOTE_SHA" ] && continue
 
-      # All-zeros remote sha = new branch → full history scan.
+      # All-zeros remote sha = new branch → full history scan (once only).
       if [ "$REMOTE_SHA" = "0000000000000000000000000000000000000000" ]; then
-        echo "TruffleHog: new branch ($LOCAL_SHA), scanning full history..." >&2
-        if ! trufflehog git file://. --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then
-          echo "TruffleHog found verified secrets. Fix them before pushing." >&2
-          exit 1
+        if [ "$_SEEN_RANGES" != "*full*" ]; then
+          _SEEN_RANGES="$_SEEN_RANGES|full"
+          echo "TruffleHog: new branch ($LOCAL_SHA), scanning full history..." >&2
+          if ! trufflehog git file://. --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then
+            echo "TruffleHog found verified secrets. Fix them before pushing." >&2
+            exit 1
+          fi
+          SCAN_PERFORMED=1
         fi
-        SCAN_PERFORMED=1
         break
       fi
+
+      # Dedupe: skip if we already scanned this range.
+      _RANGE_KEY="${REMOTE_SHA}..${LOCAL_SHA}"
+      case "$_SEEN_RANGES" in
+        *"|${_RANGE_KEY}"*|"${_RANGE_KEY}|"*|"${_RANGE_KEY}")
+          echo "TruffleHog: range $_RANGE_KEY already scanned for $LOCAL_REF — skipping."
+          continue
+          ;;
+      esac
+      _SEEN_RANGES="$_SEEN_RANGES|${_RANGE_KEY}"
 
       # Count commits to scan.
       N=$(git rev-list --count "$REMOTE_SHA".."$LOCAL_SHA" 2>&1) || {

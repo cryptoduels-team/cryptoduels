@@ -29,8 +29,16 @@ if ! command -v pnpm >/dev/null 2>&1; then
   exit 0
 fi
 
+# Guard: an all-zeros previous SHA means a first checkout or new branch
+# created by `git checkout -b`; no prior tree exists to diff against
+# (finding 17).  Both-SHA-zeros also means a fresh clone where
+# node_modules is already in sync (finding 18) — skip the install.
+if [ "$PREV_SHA" = "0000000000000000000000000000000000000000" ] || \
+   [ "$NEW_SHA"  = "0000000000000000000000000000000000000000" ]; then
+  exit 0
+fi
+
 # Detect whether the two SHAs changed dependency files.
-# Tolerate an invalid or missing previous SHA (first checkout, shallow clone).
 CHANGED_FILES=$(git diff --name-only "$PREV_SHA" "$NEW_SHA" -- pnpm-lock.yaml package.json 2>/dev/null || true)
 
 if [ -z "$CHANGED_FILES" ]; then

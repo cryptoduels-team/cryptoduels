@@ -162,6 +162,7 @@ Nuevo hook (T3). Solo en branch checkout (`flag=1`). Detecta cambios en `pnpm-lo
 |------|--------------------------|----------|
 | Biome (`pnpm` ausente) | `pnpm` no está en PATH | Skip + warn — no bloquea |
 | Supply-chain freshness | `node` ausente | Skip + warn (raro) |
+| Supply-chain freshness | npm registry sin publish-time | Warn — no bloquea (findings 3/8) | |
 | `.only/.skip/.todo` | `node` ausente | Skip (raro) |
 | Storage-drift | `node` ausente | Skip (raro) |
 | Solhint | `solhint` no instalado | Skip + warn |
