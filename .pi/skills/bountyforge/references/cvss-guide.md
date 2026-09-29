@@ -1,5 +1,11 @@
 # CVSS 3.1 Scoring Guide
 
+> **Nota de vigencia — 2026-09-29**: FIRST publicó CVSS v4.0 como la especificación vigente (https://www.first.org/cvss/v4.0/specification-document). CVSS v4.0 introduce nueva métrica Security Requirements (SR), fórmula de scoring rediseñada y reorganización de metric groups.
+>
+> **Uso en práctica**: Comprueba siempre en las reglas del programa del target qué versión exige o acepta antes de puntuar; este guide cubre 3.1 por defecto. FIRST publicó CVSS v4.0 como la especificación vigente (https://www.first.org/cvss/v4.0/specification-document). **Si un programa requiere o acepta CVSS v4.0, consulta directamente la especificación oficial de FIRST**: https://www.first.org/cvss/v4.0/specification-document
+>
+> Las métricas de v4.0 no tienen equivalencia uno-a-one con 3.1 (añade métricas como AT, SR, S/U y VA/VI/VC/SC); consulta directamente la especificación oficial de FIRST: https://www.first.org/cvss/v4.0/specification-document
+
 Use this guide to compute the CVSS 3.1 vector string and base score for each finding.
 
 ## Vector Format

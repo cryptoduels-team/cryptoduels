@@ -11,7 +11,7 @@ description: >-
   for WS hot paths, .exactPartial(), JSON Schema __proto__ hardening),
   env var validation at startup, XSS/CSRF prevention, supply chain defense,
   OWASP Top 10:2025 alignment, Next.js 16.3.5 AVIF re-enabled + 2 CRITICAL RCEs,
-  and security checklist.
+  GHSA-vcvr-r3jv-pc5j RCE in next/og, and security checklist.
   Triggers on CSP, CORS, security headers, rate limit, origin,
   sanitize, XSS, CSRF, Helmet, input validation, env validation.
 trigger: "cuando se endurecen la seguridad de la aplicación web y el worker"
@@ -31,9 +31,9 @@ metadata:
     - "**/*rate-limit*"
     - "**/next.config*"
   priority: 75
-  updated: "2026-09-22"
+  updated: "2026-09-29"
   versions:
-    nextjs: "16.3.5"
+    nextjs: "16.3.7"
     ws: "8.21.3"
     zod: "4.6.5"
     owasp: "2025"
@@ -121,9 +121,9 @@ scheduled security release program ([source](https://nextjs.org/blog/next-securi
 The first programmatic release was July 21, 2026 as **v16.2.11**, covering
 **4 high + 5 medium vulnerabilities**. A follow-up patch was released July 25,
 2026 as **v16.2.12** (TypeScript 7 support + doc fixes, no security changes).
-All Next.js deployments must stay on `>=16.3.5` (current latest, Sep 13).
+All Next.js deployments must stay on `>=16.3.5` (minimum for all 16.3.x security hardening through Sep 29).
 
-v16.2.11 — 4 HIGH + 5 MEDIUM CVEs ([source](https://github.com/vercel/next.js/releases/tag/v16.2.11)):
+v16.2.11 — 4 HIGH + 5 MEDIUM CVEs (full catalog above) plus all subsequent security patches through 16.3.7 (latest, Sep 29) ([source](https://github.com/vercel/next.js/releases/tag/v16.2.11)).
 
 **HIGH:**
 
@@ -175,9 +175,15 @@ v16.2.11 — 4 HIGH + 5 MEDIUM CVEs ([source](https://github.com/vercel/next.js/
 Fixes the underlying RCE in Image Optimization and re-enables AVIF support.
 
 **Next.js 16.3.5 (Sep 13, 2026)** — Patch ([source](https://github.com/vercel/next.js/releases/tag/v16.3.5)):
-Security and stability patch. All deployments MUST use `>=16.3.5`.
+Security and stability patch.
 
-All Next.js deployments must stay on `>=16.3.5` (current latest, Sep 13) to have the AVIF RCE fix, all 16.3.x hardening, and the latest patch.
+**Next.js 16.3.6 (Sep 22, 2026) — CRITICAL SECURITY FIX** ([source](https://github.com/vercel/next.js/releases/tag/v16.3.6), [GHSA](https://github.com/vercel/next.js/security/advisories/GHSA-vcvr-r3jv-pc5j)):
+- **GHSA-vcvr-r3jv-pc5j** — Remote Code Execution in `next/og` `ImageResponse`. An attacker who controls the image content or the props passed to `ImageResponse` can execute arbitrary code on the server. **CryptoDuels impact: CRITICAL** — the project uses `next/og`'s `ImageResponse` in three files: `app/icon.tsx`, `app/apple-icon.tsx`, and `app/opengraph-image.tsx` (all generate static branding images with trusted content, but the vulnerability is on the server side and must be patched). **Upgrade to `>=16.3.6` mandatory.**
+
+**Next.js 16.3.7 (Sep 29, 2026) — BUG FIX BACKPORT** ([source](https://github.com/vercel/next.js/releases/tag/v16.3.7)):
+- Fixes `turbo-tasks-backend: fix strongly consistent read hanging`. No security changes, no breaking changes. Recommended after 16.3.6 for stability.
+
+All Next.js deployments must stay on `>=16.3.7` (latest, Sep 29) to include AVIF RCE fix, next/og RCE fix, and stability patch.
 
 **SRI (Subresource Integrity) experimental**: Available as an alternative to nonces for CSP. [source](https://nextjs.org/docs/app/guides/content-security-policy)
 
