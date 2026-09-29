@@ -337,3 +337,15 @@ test('TruffleHog — uses git diff -z for safe filename transport', () => {
     'TruffleHog must use git diff -z for NUL-delimited filename transport',
   );
 });
+
+/* ------------------------------------------------------------------ */
+/*  19 — pre-commit.sh wires in the supply-chain freshness gate       */
+/* ------------------------------------------------------------------ */
+
+test('pre-commit.sh — supply-chain freshness gate wiring', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-commit.sh`, 'utf8');
+  assert.ok(
+    content.includes('check-new-deps.mjs'),
+    'pre-commit.sh must run scripts/hooks/check-new-deps.mjs (supply-chain freshness gate)',
+  );
+});

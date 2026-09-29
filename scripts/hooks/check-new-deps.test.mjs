@@ -1,0 +1,448 @@
+/**
+ * Tests for scripts/hooks/check-new-deps.mjs — supply-chain freshness gate.
+ *
+ * All tests are pure (no network, no git) except where explicitly
+ * injecting fake data.  Run via:
+ *
+ *   node --test scripts/hooks/check-new-deps.test.mjs
+ */
+
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { test } from 'node:test';
+
+const _require = createRequire(import.meta.url);
+const ROOT = process.cwd();
+
+/* ------------------------------------------------------------------ */
+/*  1 — collectChangedDependencies: added dependency detected           */
+/* ------------------------------------------------------------------ */
+
+test('collectChangedDependencies — detects newly added dependency', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { collectChangedDependencies } = m;
+  const head = { dependencies: {}, devDependencies: {} };
+  const staged = {
+    dependencies: { lodash: '4.17.21' },
+    devDependencies: {},
+  };
+  const result = collectChangedDependencies(staged, head);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].name, 'lodash');
+  assert.equal(result[0].version, '4.17.21');
+});
+
+/* ------------------------------------------------------------------ */
+/*  2 — collectChangedDependencies: version change detected             */
+/* ------------------------------------------------------------------ */
+
+test('collectChangedDependencies — detects version change', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { collectChangedDependencies } = m;
+  const head = { dependencies: { lodash: '4.17.20' } };
+  const staged = { dependencies: { lodash: '4.17.21' } };
+  const result = collectChangedDependencies(staged, head);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].name, 'lodash');
+  assert.equal(result[0].version, '4.17.21');
+});
+
+/* ------------------------------------------------------------------ */
+/*  3 — collectChangedDependencies: identical input → nothing          */
+/* ------------------------------------------------------------------ */
+
+test('collectChangedDependencies — identical input yields nothing', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { collectChangedDependencies } = m;
+  const head = { dependencies: { lodash: '4.17.21' } };
+  const staged = { dependencies: { lodash: '4.17.21' } };
+  const result = collectChangedDependencies(staged, head);
+  assert.equal(result.length, 0);
+});
+
+/* ------------------------------------------------------------------ */
+/*  4 — collectChangedDependencies: removed dependency ignored        */
+/* ------------------------------------------------------------------ */
+
+test('collectChangedDependencies — removed dependency is ignored', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { collectChangedDependencies } = m;
+  const head = { dependencies: { lodash: '4.17.21' } };
+  const staged = { dependencies: {} };
+  const result = collectChangedDependencies(staged, head);
+  assert.equal(result.length, 0);
+});
+
+/* ------------------------------------------------------------------ */
+/*  5 — collectChangedDependencies: devDependencies also detected     */
+/* ------------------------------------------------------------------ */
+
+test('collectChangedDependencies — detects added devDependencies', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { collectChangedDependencies } = m;
+  const head = { devDependencies: {} };
+  const staged = { devDependencies: { vitest: '2.1.0' } };
+  const result = collectChangedDependencies(staged, head);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].name, 'vitest');
+});
+
+/* ------------------------------------------------------------------ */
+/*  6 — collectChangedDependencies: optionalDependencies also detected*/
+/* ------------------------------------------------------------------ */
+
+test('collectChangedDependencies — detects added optionalDependencies', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { collectChangedDependencies } = m;
+  const head = { optionalDependencies: {} };
+  const staged = { optionalDependencies: { fsevents: '2.3.3' } };
+  const result = collectChangedDependencies(staged, head);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].name, 'fsevents');
+});
+
+/* ------------------------------------------------------------------ */
+/*  7 — isTooFresh: exactly 7 days → not fresh (passes)               */
+/* ------------------------------------------------------------------ */
+
+test('isTooFresh — exactly 7 days is NOT fresh', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { isTooFresh } = m;
+  const now = Date.now();
+  const exactlySevenDaysAgo = new Date(now - 7 * 24 * 60 * 60 * 1000).toISOString();
+  assert.equal(isTooFresh(exactlySevenDaysAgo, now, 7), false);
+});
+
+/* ------------------------------------------------------------------ */
+/*  8 — isTooFresh: 6 days → fresh (blocks)                           */
+/* ------------------------------------------------------------------ */
+
+test('isTooFresh — 6 days is fresh (blocks)', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { isTooFresh } = m;
+  const now = Date.now();
+  const sixDaysAgo = new Date(now - 6 * 24 * 60 * 60 * 1000).toISOString();
+  assert.equal(isTooFresh(sixDaysAgo, now, 7), true);
+});
+
+/* ------------------------------------------------------------------ */
+/*  9 — isTooFresh: 8 days → not fresh                                */
+/* ------------------------------------------------------------------ */
+
+test('isTooFresh — 8 days is NOT fresh', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { isTooFresh } = m;
+  const now = Date.now();
+  const eightDaysAgo = new Date(now - 8 * 24 * 60 * 60 * 1000).toISOString();
+  assert.equal(isTooFresh(eightDaysAgo, now, 7), false);
+});
+
+/* ------------------------------------------------------------------ */
+/*  10 — isTooFresh: null publishedAt → not fresh                     */
+/* ------------------------------------------------------------------ */
+
+test('isTooFresh — null publishedAt is not fresh', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { isTooFresh } = m;
+  assert.equal(isTooFresh(null, Date.now(), 7), false);
+});
+
+/* ------------------------------------------------------------------ */
+/*  11 — exception matching: name matches any version                 */
+/* ------------------------------------------------------------------ */
+
+test('matchException — name matches any version', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { parseExceptions, matchException } = m;
+  const excs = parseExceptions('lodash\n');
+  assert.ok(matchException({ name: 'lodash', version: '4.17.21' }, excs));
+  assert.ok(matchException({ name: 'lodash', version: '99.0.0' }, excs));
+});
+
+/* ------------------------------------------------------------------ */
+/*  12 — exception matching: name@version only that version           */
+/* ------------------------------------------------------------------ */
+
+test('matchException — name@version only that specific version', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { parseExceptions, matchException } = m;
+  const excs = parseExceptions('lodash@4.17.21\n');
+  assert.ok(matchException({ name: 'lodash', version: '4.17.21' }, excs));
+  assert.ok(!matchException({ name: 'lodash', version: '4.17.20' }, excs));
+});
+
+/* ------------------------------------------------------------------ */
+/*  13 — exception matching: comments and blank lines ignored         */
+/* ------------------------------------------------------------------ */
+
+test('parseExceptions — ignores comments and blank lines', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { parseExceptions } = m;
+  const content = [
+    '# This is a comment',
+    '',
+    'lodash',
+    '  ',
+    '# Another comment',
+    'vitest@2.1.0',
+  ].join('\n');
+  const excs = parseExceptions(content);
+  assert.equal(excs.length, 2);
+  assert.equal(excs[0].name, 'lodash');
+  assert.equal(excs[0].version, undefined);
+  assert.equal(excs[1].name, 'vitest');
+  assert.equal(excs[1].version, '2.1.0');
+});
+
+/* ------------------------------------------------------------------ */
+/*  14 — staging detection: no staged package.json → empty array     */
+/* ------------------------------------------------------------------ */
+
+test('collectStagedManifests — no staged package.json → empty array', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { collectStagedManifests } = m;
+  const result = collectStagedManifests(() => 'scripts/hooks/check-new-deps.mjs\n');
+  assert.equal(result.length, 0);
+});
+
+/* ------------------------------------------------------------------ */
+/*  15 — staging detection: staged package.json is picked up           */
+/* ------------------------------------------------------------------ */
+
+test('collectStagedManifests — staged package.json detected', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { collectStagedManifests } = m;
+  const result = collectStagedManifests(
+    () => 'package.json\nscripts/hooks/test.mjs\npackages/shared/package.json\n',
+  );
+  assert.equal(result.length, 2);
+  assert.equal(result[0], 'package.json');
+  assert.equal(result[1], 'packages/shared/package.json');
+});
+
+/* ------------------------------------------------------------------ */
+/*  16 — staging detection: unstaged manifest is NOT inspected        */
+/* ------------------------------------------------------------------ */
+
+test('collectStagedManifests — unstaged files are excluded', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { collectStagedManifests } = m;
+  // Simulate git diff --cached output (only staged changes)
+  // An unstaged change would NOT appear here
+  const result = collectStagedManifests(() => 'package.json\n');
+  assert.equal(result.length, 1);
+  assert.ok(
+    !result.includes('unstaged/package.json'),
+    'unstaged package.json should not be in staged list',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  17 — CLI: no staged package.json → exit 0 quickly, no network     */
+/* ------------------------------------------------------------------ */
+
+test('CLI — no staged manifests exits 0 without network', async () => {
+  const { spawnSync } = await import('node:child_process');
+  // Ensure nothing package.json is staged
+  const r = spawnSync(process.execPath, [`${ROOT}/scripts/hooks/check-new-deps.mjs`], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    timeout: 5000, // should complete well within this
+  });
+  assert.equal(r.status, 0, `Expected exit 0 but got ${r.status}`);
+  // No stderr (network errors) when nothing staged
+  assert.equal(r.stderr.trim(), '', 'No stderr output expected when no manifests staged');
+});
+
+/* ------------------------------------------------------------------ */
+/*  18 — collectChangedDependencies: scoped package (@scope/name)     */
+/* ------------------------------------------------------------------ */
+
+test('collectChangedDependencies — scoped package names work', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { collectChangedDependencies } = m;
+  const head = { dependencies: {} };
+  const staged = { dependencies: { '@tanstack/react-query': '5.62.0' } };
+  const result = collectChangedDependencies(staged, head);
+  assert.equal(result.length, 1);
+  assert.equal(result[0].name, '@tanstack/react-query');
+});
+
+/* ------------------------------------------------------------------ */
+/*  20 — collectChangedDependencies: multiple deps in one manifest    */
+/* ------------------------------------------------------------------ */
+
+test('collectChangedDependencies — multiple new deps in one manifest', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { collectChangedDependencies } = m;
+  const head = { dependencies: {} };
+  const staged = {
+    dependencies: { lodash: '4.17.21', axios: '1.7.0' },
+    devDependencies: { vitest: '2.1.0' },
+  };
+  const result = collectChangedDependencies(staged, head);
+  assert.equal(result.length, 3);
+  const names = result.map((d) => d.name).sort();
+  // Just check we got all three
+  assert.ok(names.includes('lodash'));
+  assert.ok(names.includes('axios'));
+  assert.ok(names.includes('vitest'));
+});
+
+/* ------------------------------------------------------------------ */
+/*  21 — pnpm audit: findings → block the commit                      */
+/*                                                                    */
+/*  This test drives the audit through the injectable `runAuditFn`     */
+/*  option so we can verify the block path without hitting the       */
+/*  network.  It REDs until the checkNewDeps function accepts and     */
+/*  honours `runAuditFn`.                                              */
+/* ------------------------------------------------------------------ */
+
+test('checkNewDeps — pnpm audit findings block', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { checkNewDeps } = m;
+  const now = Date.now();
+  // Fake registry query always returns safe dates
+  const fakeQuery = () => Promise.resolve({ publishedAt: '2020-01-01T00:00:00.000Z', error: null });
+  // Fake audit: return a simulated vulnerability finding
+  const fakeAudit = () =>
+    Promise.resolve({
+      blocked: true,
+      warnings: ['WARNING: audit found 1 high vulnerability in lodash'],
+      blocks: [],
+    });
+  const result = await checkNewDeps({
+    stagedManifests: [],
+    headManifests: {},
+    stagedManifestsParsed: {},
+    queryRegistryFn: fakeQuery,
+    runAuditFn: fakeAudit,
+    timeoutMs: 5000,
+    exceptions: [],
+    limitDays: 7,
+    now,
+  });
+  assert.ok(result.blocked, 'checkNewDeps must block when runAuditFn returns findings');
+});
+
+/* ------------------------------------------------------------------ */
+/*  22 — pnpm audit: clean → pass, no block                           */
+/* ------------------------------------------------------------------ */
+
+test('checkNewDeps — pnpm audit clean passes', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { checkNewDeps } = m;
+  const now = Date.now();
+  const fakeQuery = () => Promise.resolve({ publishedAt: '2020-01-01T00:00:00.000Z', error: null });
+  const fakeAudit = () => Promise.resolve({ blocked: false, warnings: [], blocks: [] });
+  const result = await checkNewDeps({
+    stagedManifests: [],
+    headManifests: {},
+    stagedManifestsParsed: {},
+    queryRegistryFn: fakeQuery,
+    runAuditFn: fakeAudit,
+    timeoutMs: 5000,
+    exceptions: [],
+    limitDays: 7,
+    now,
+  });
+  assert.ok(!result.blocked, 'checkNewDeps must not block when runAuditFn is clean');
+});
+
+/* ------------------------------------------------------------------ */
+/*  23 — pnpm audit: network error → warn and pass (fail-open)        */
+/* ------------------------------------------------------------------ */
+
+test('checkNewDeps — pnpm audit network error warns and passes', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { checkNewDeps } = m;
+  const now = Date.now();
+  const fakeQuery = () => Promise.resolve({ publishedAt: '2020-01-01T00:00:00.000Z', error: null });
+  const fakeAudit = () => Promise.reject(new Error('network unreachable'));
+  const result = await checkNewDeps({
+    stagedManifests: [],
+    headManifests: {},
+    stagedManifestsParsed: {},
+    queryRegistryFn: fakeQuery,
+    runAuditFn: fakeAudit,
+    timeoutMs: 5000,
+    exceptions: [],
+    limitDays: 7,
+    now,
+  });
+  assert.ok(!result.blocked, 'checkNewDeps must not block on network error (fail-open)');
+  assert.ok(
+    result.warnings.some((w) => w.includes('NETWORK') || w.includes('audit')), // any audit warning means it was hit
+    'checkNewDeps must emit a warning when audit fails',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  24 — pre-commit.sh wires in pnpm audit (not just check-new-deps)  */
+/* ------------------------------------------------------------------ */
+
+test('pre-commit.sh — supply-chain audit wiring', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-commit.sh`, 'utf8');
+  // The check-new-deps.mjs must be sourced (already tested in test 19)
+  assert.ok(
+    content.includes('check-new-deps.mjs'),
+    'pre-commit.sh must source check-new-deps.mjs (supply-chain audit + freshness gate)',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  25 — classifyAuditOutcome: findings report → blocked              */
+/*                                                                    */
+/*  pnpm audit exits 1 and writes the report to stdout when findings  */
+/*  are found.  The classifier must recognise the report shape and   */
+/*  return 'blocked' so the gate actually blocks.                      */
+/* ------------------------------------------------------------------ */
+
+test('classifyAuditOutcome — findings on stdout → blocked', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { classifyAuditOutcome } = m;
+  // Real-world shape: exit-1 child throws, stdout has the report
+  const result = classifyAuditOutcome({
+    stdout:
+      '• Reviewer\n  • Vulnerabilities: 1 \n  • high\n\n  Dependency of   lodash\n  Path of         lodash\n\n\n  found 1 vulnerability\n',
+    stderr: '',
+    message: 'Command failed: pnpm audit --prod --audit-level high',
+  });
+  assert.equal(result, 'blocked', 'classifyAuditOutcome must classify findings report as blocked');
+});
+
+/* ------------------------------------------------------------------ */
+/*  26 — classifyAuditOutcome: no vulnerabilities → clean             */
+/* ------------------------------------------------------------------ */
+
+test('classifyAuditOutcome — "found 0 vulnerabilities" → clean', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { classifyAuditOutcome } = m;
+  const result = classifyAuditOutcome({
+    stdout: 'found 0 vulnerabilities',
+    stderr: '',
+    message: 'Command succeeded',
+  });
+  assert.equal(result, 'clean', 'classifyAuditOutcome must classify zero findings as clean');
+});
+
+/* ------------------------------------------------------------------ */
+/*  27 — classifyAuditOutcome: registry error → unavailable           */
+/* ------------------------------------------------------------------ */
+
+test('classifyAuditOutcome — registry error → unavailable', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { classifyAuditOutcome } = m;
+  const result = classifyAuditOutcome({
+    stdout: '',
+    stderr:
+      'ERR_PNPM_REGISTRY_ERR request to https://registry.npmjs.org/-/npm/v1/security/audits failed: getaddrinfo ENOTFOUND registry.npmjs.org',
+    message: 'Command failed: pnpm audit --prod --audit-level high',
+  });
+  assert.equal(
+    result,
+    'unavailable',
+    'classifyAuditOutcome must classify registry errors as unavailable',
+  );
+});

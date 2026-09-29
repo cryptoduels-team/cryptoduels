@@ -2,7 +2,8 @@
 # CryptoDuels pre-commit security chain (versioned, installed by simple-git-hooks).
 #
 # Chain: PATH bootstrap → collect_staged helper → Biome staged check →
-# .only/.skip/.todo policy → storage-drift gate → Solhint + Aderyn → GGA review.
+# supply-chain freshness gate → .only/.skip/.todo policy → storage-drift gate
+# → Solhint + Aderyn → GGA review.
 #
 # First-party file. simple-git-hooks writes the wrapper (RC source + SKIP
 # marker); this file is the full gate chain that runs inside it.
@@ -37,6 +38,14 @@ elif command -v pnpm >/dev/null 2>&1; then
   fi
 else
   echo "Biome: pnpm not found on PATH — skipping staged check." >&2
+fi
+
+# === Supply-chain freshness gate (T6) ===
+# Block commits that add or bump dependencies with versions published
+# less than 7 days ago, unless listed in dependency-exceptions.txt.
+if ! node scripts/hooks/check-new-deps.mjs; then
+  echo "Supply-chain gate: blocked — a staged dependency is too fresh. See above for details."
+  exit 1
 fi
 
 # === .only / .skip / .todo policy enforce (F3-G2 / F3-G2b) ===

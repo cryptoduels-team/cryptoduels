@@ -1,0 +1,12 @@
+# Dependency exceptions for the supply-chain freshness gate (T6).
+#
+# Each line is either:
+#   • name            — match any version of this package
+#   • name@version    — match only this exact version
+#
+# Lines starting with # are comments and are ignored.
+#
+# EXCEPTIONS MUST BE JUSTIFIED IN THE PR DESCRIPTION.
+# An exception downgrades a block to a warning. The reviewer must
+# confirm that the exception is warranted (e.g. critical CVE fix,
+# vendor-mandated bump, etc.) before approving the commit.
