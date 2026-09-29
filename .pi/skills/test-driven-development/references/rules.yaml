@@ -6,8 +6,8 @@ rules:
   - id: test-driven-development/version/fast-check
     type: version
     target: package.json
-    expect: "fast-check@^4.9.0"
-    description: "Property-based testing usa fast-check 4.9.0+. 4.9.0 latest stable. Incluye entityGraph v2 (graph-based property composition)."
+    expect: "fast-check@^4.10.1"
+    description: "Property-based testing usa fast-check 4.10.1+. 4.10.2 latest stable. Incluye entityGraph v2 (graph-based property composition)."
     severity: warn
 
   - id: test-driven-development/version/stryker
@@ -48,8 +48,8 @@ rules:
   - id: test-driven-development/version/vitest
     type: version
     target: package.json
-    expect: "vitest@^4.1.0"
-    description: "Worker usa Vitest 4.1+. Multi-project architecture, mock behavior changes, Browser Mode estable."
+    expect: "vitest@^5.0.1"
+    description: "Worker usa Vitest 5.0.1+. Multi-project architecture, detect-async-leaks (v5.0.2 fix), Browser Mode estable."
     severity: warn
 
   - id: test-driven-development/anti-pattern/llm-hallucinated-apis

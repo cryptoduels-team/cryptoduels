@@ -1,7 +1,7 @@
 # TDD por Layer en CryptoDuels
 
 > Verificado: 2026-09-22
-> Stack: Hardhat 3 + node:test (contracts), Vitest 5.0.1 (worker + frontend), Biome 2.5.12 (lint)
+> Stack: Hardhat 3 + node:test (contracts), Vitest 5.0.2 (worker + frontend), Biome 2.5.14 (lint)
 
 ## Overview
 

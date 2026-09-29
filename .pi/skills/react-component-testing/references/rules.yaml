@@ -7,7 +7,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "vitest@^5.0.1"
-    description: "CryptoDuels usa Vitest 5.0.1 (stable) con pool: forks, coverage v8"
+    description: "CryptoDuels usa Vitest ^5.0.1 (stable desde 2026-09-25, ultima estable 5.0.2) con pool: forks, coverage v8. Patch: toMatchObject asymmetric, spy stack overflow, ESM reporter, process bind, jsdom Blob Request."
     severity: error
 
   - id: react-component-testing/version-testing-library
@@ -35,14 +35,14 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "jsdom@^30.1.0"
-    description: "jsdom 30.1.0 para Node 22+ (requiere Node 22.22.2+); CSS.escape(), CSS.supports(), pixel getComputedStyle"
+    description: "jsdom ^30.1.0 para Node 22+ (requiere Node 22.22.2+); CSS.escape(), CSS.supports(), pixel getComputedStyle. Patch: Request Blob body compatibility, DOMException stack trace."
     severity: warn
 
   - id: react-component-testing/version-jsdom-node-compat
     type: version
     target: "apps/web/package.json"
-    expect: "jsdom@^30"
-    description: "jsdom 30.x requiere Node 22.22.2+; CryptoDuels cumple OK"
+    expect: "jsdom@^30.1.0"
+    description: "jsdom ^30.1.0 requiere Node 22.22.2+; CryptoDuels cumple OK"
     severity: error
 
   - id: react-component-testing/config-pool-forks

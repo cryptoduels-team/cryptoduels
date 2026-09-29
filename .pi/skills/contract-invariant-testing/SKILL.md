@@ -25,7 +25,7 @@ metadata:
   priority: 80
 ---
 
-> **Verificado: 2026-09-22** -- Foundry **v1.8.3** (ultima estable): security patch rustls 0.23.45 (RUSTSEC-2026-0285, v1.8.2 retirado, #16856); gas snapshot accounting actualizada para isolated tests con refunds (`startSnapshotGas`/`stopSnapshotGas` baselines pueden cambiar, #16864); symbolic follow-up mejorado con stateful branch-frontier artifacts (#16614, #16823); invariant corpus preservation fix (#16837); separated corpus paths for overloaded fuzz tests (#16307); symbolic `expectCall`/`expectRevert` alignment con concrete execution (#16579, #16668, #16735). v1.8.1 features mantenidas: `--isolate` DEFAULT (#15226), `--symbolic` (#14796), `--mutate` (#13091), `forge fuzz` (#14522), corpus seeding (#15220). Medusa **v1.5.1**, Echidna v2.3.3, Halmos complementario. forge-std pin en SHA bf647bd6, Slither 0.11.6, Hardhat 3.17.0 `noInternalOutOfGas` mode. Pin `foundryup --version v1.8.3` en CI.
+> **Verificado: 2026-09-29** -- Foundry **v1.8.3** (ultima estable): security patch rustls 0.23.45 (RUSTSEC-2026-0285, v1.8.2 retirado, #16856); gas snapshot accounting actualizada para isolated tests con refunds (`startSnapshotGas`/`stopSnapshotGas` baselines pueden cambiar, #16864); symbolic follow-up mejorado con stateful branch-frontier artifacts (#16614, #16823); invariant corpus preservation fix (#16837); separated corpus paths for overloaded fuzz tests (#16307); symbolic `expectCall`/`expectRevert` alignment con concrete execution (#16579, #16668, #16735). v1.8.1 features mantenidas: `--isolate` DEFAULT (#15226), `--symbolic` (#14796), `--mutate` (#13091), `forge fuzz` (#14522), corpus seeding (#15220). Medusa **v1.5.1**, Echidna v2.3.3, Halmos complementario. forge-std pin en SHA bf647bd6, Slither 0.11.6. Hardhat **3.18.0 latest (2026-09-24, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0); proyecto instala 3.17.0** — test profiles y remocion de hardforks pre-Byzantium. Pin `foundryup --version v1.8.3` en CI.
 
 ## Context Economy
 
@@ -387,6 +387,35 @@ Run invariant tests: `forge test --match-path "test/invariant/**"`
 Run alongside Hardhat: add `forge test` as a step in CI after `npx hardhat test`.
 
 Hardhat does NOT have native invariant testing -- use Foundry for that.
+
+### Hardhat 3.18.0 -- Test Profiles y Breaking Changes
+
+Hardhat **3.18.0 latest (2026-09-24, fuente: https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0)**; proyecto instala **3.17.0**.
+
+#### Solidity Test Profiles (#8590 / PR #8590)
+
+Hardhat 3.18.0 introduce **test profiles** -- permite definir configuraciones de testing que varian por entorno:
+
+```js
+// hardhat.config.js
+module.exports = {
+  solidity: {
+    version: "0.8.28",
+    settings: { ... }
+  },
+  testProfiles: {
+    default: { runners: ["hardhat"] },
+    ci: { runners: ["hardhat"], coverage: true, gasReport: true }
+  },
+  networks: { ... }
+};
+```
+
+**Impacto para invariantes:** los tests de Solidity en Hardhat podrian usar profiles distintos para dev-local vs CI (e.g. mas runs en CI, menor en dev). Para invariantes Foundry, no aplica directamente (Foundry tiene su propio `foundry.toml`), pero si hay tests Solidity en Hardhat que companion con invariantes, los profiles son utiles.
+
+#### Breaking: Hardforks pre-Byzantium removidos (#8574 / PR #8574)
+
+Hardhat 3.18.0 remueve los hardforks pre-Byzantium (`chainstart`, `homestead`, `dao`, `tangerineWhistle`, `spuriousDragon`) de `hardfork` y `hardforkHistory` porque el motor EDR no puede ejecutarlos. **Solo afecta si la config de Hardhat referencia explicitamente alguno de estos hardforks.** Para CryptoDuels (Ronin L2, post-Byzantium), no es impacto directo, pero si hay redes mock en CI que usan `hardfork: "chainstart"` o similar, se debe actualizar.
 
 ### CI determinism -- pin foundryup
 

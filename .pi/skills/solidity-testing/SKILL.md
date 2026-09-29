@@ -6,7 +6,8 @@ description: >-
   mock patterns, security test mapping, CI pipeline, property-based/fuzz testing, anti-patterns.
   Triggers on test, testing, Hardhat test, loadFixture, coverage, gas report, upgrade test,
   mock, fixture, describe, it, expect, revertedWithCustomError, emit, mine, time, snapshot,
-  CI, property-based, fuzz, .test.ts, .t.sol, hardhat-network-helpers, changeTokenBalance.
+  CI, property-based, fuzz, .test.ts, .t.sol, hardhat-network-helpers, test-profiles,
+  changeTokenBalance.
 trigger: "cuando escribas tests de Hardhat, coverage, gas reports, o tests de upgrades"
 scope: contracts
 auto_invoke:
@@ -45,7 +46,8 @@ metadata:
 
 # Solidity Testing — CryptoDuels
 
-> Verificado: 2026-09-22 — Hardhat **3.17.0** (gas estimation mode default, EDR v0.20.0, crypto deps v2/v3), `hardhat-node-test-runner` **3.1.0**, rocketh **0.21.0** (Node 22+), fast-check **4.10.2**. OZ Hardhat Upgrades **4.1.0**. OZ Contracts **5.7.0** (proxy init breaking, EIP712 ShortString). forge-std pin SHA bf647bd6. **Foundry v1.8.3**: Glamsterdam support, nested broadcast nonce fix, dynamic test linking fix, `forge reinit`, gas snapshot compatibility fix, symbolic follow-up improvement, invariant corpus preservation, separated corpus paths for overloaded fuzz tests, symbolic `expectCall`/`expectRevert` alignment. v1.8.3 = v1.8.1 + Glamsterdam work. r1.8.2 no publicado por RUSTSEC-2026-0285. Echidna **v2.3.3**. Medusa **v1.5.1**. Stryker **10.0.0**. Changelog completo: [references/hardhat-changelog.md](references/hardhat-changelog.md). OZ test-helpers abandonado (v0.5.16, 2024-09). Assertions → node:assert + viem.
+> Verificado: 2026-09-29 — Hardhat **3.18.0** (gas estimation mode default, EDR v0.22.0, Solidity test profiles, crypto deps v2/v3), `hardhat-node-test-runner` **3.1.0**, rocketh **0.21.0** (Node 22+), fast-check **4.10.2**. OZ Hardhat Upgrades **4.1.0**. OZ Contracts **5.7.0** (proxy init breaking, EIP712 ShortString). forge-std pin SHA bf647bd6. **Foundry v1.8.3**: Glamsterdam support, nested broadcast nonce fix, dynamic test linking fix, `forge reinit`, gas snapshot compatibility fix, symbolic follow-up improvement, invariant corpus preservation, separated corpus paths for overloaded fuzz tests, symbolic `expectCall`/`expectRevert` alignment. v1.8.3 = v1.8.1 + Glamsterdam work. r1.8.2 no publicado por RUSTSEC-2026-0285. Echidna **v2.3.3**. Medusa **v1.5.1**. Stryker **10.0.0**. Changelog completo: [references/hardhat-changelog.md](references/hardhat-changelog.md). OZ test-helpers abandonado (v0.5.16, 2024-09). Assertions → node:assert + viem.
+>> **HH 3.18.0**: Solidity test profiles — test settings varían por entorno (local vs CI); remoción de hardforks pre-Byzantium (chainstart, homestead, dao, tangerineWhistle, spuriousDragon) de valores aceptados de `hardfork`/`hardforkHistory` porque EDR no puede ejecutarlos; EDR v0.22.0 (mejor performance de claves secp256k1); `hardhat-mocha` template ahora con mocha@12. PRs: [#8590](https://github.com/NomicFoundation/hardhat/pull/8590), [#8574](https://github.com/NomicFoundation/hardhat/pull/8574), [#8635](https://github.com/NomicFoundation/hardhat/pull/8635), [#8595](https://github.com/NomicFoundation/hardhat/pull/8595).
 >> **HH 3.14 Breaking**: gas snapshots usan **BigInt** ([#8488](https://github.com/NomicFoundation/hardhat/pull/8488)); counterexamples hex strings ([#8500](https://github.com/NomicFoundation/hardhat/pull/8500)); setUp() stack traces fix ([#8540](https://github.com/NomicFoundation/hardhat/pull/8540)); resolver containment ([#8514](https://github.com/NomicFoundation/hardhat/pull/8514)).
 >> **HH 3.13.0**: `--tolerance` drift % ([#8487](https://github.com/NomicFoundation/hardhat/pull/8487)); stack traces → `-vvvvv`+ ([#8454](https://github.com/NomicFoundation/hardhat/pull/8454)).
 >> **HH 3.12.0**: `--grep-exclude` ([#8442](https://github.com/NomicFoundation/hardhat/pull/8442)); stack traces fix ([#8472](https://github.com/NomicFoundation/hardhat/pull/8472)).
@@ -227,7 +229,7 @@ Ver sección completa [Echidna v2.3.x](#echidna-v23x--testing-invariant) más ab
 
 | Component | Package | Version |
 |-----------|---------|---------|
-| Framework | Hardhat | **3.17.0** (gasEstimationMode default "noInternalOutOfGas", EDR v0.20.0, crypto deps @noble v2/v3, ethereum-cryptography v3; slang-solx plugin, fast Rust config parsing; BigInt gas snapshots, hex counterexamples, resolver containment) |
+| Framework | Hardhat | **3.18.0** (gasEstimationMode default "noInternalOutOfGas", EDR v0.22.0, crypto deps @noble v2/v3, ethereum-cryptography v3; Solidity test profiles, slang-solx plugin, fast Rust config parsing; BigInt gas snapshots, hex counterexamples, resolver containment; pre-Byzantium hardforks removidos) |
 | Toolbox (recomendado HH3) | `@nomicfoundation/hardhat-toolbox-viem` | Latest — viem + node:test, oficial Nomic |
 | Toolbox (legacy HH2) | `@nomicfoundation/hardhat-toolbox` | Solo si sigues con ethers + Mocha |
 | Test runner | `@nomicfoundation/hardhat-node-test-runner` **3.1.0** | node:test recomendado (nativo Node, sin deps externas); peer dep HH ≥3.8.0; `--grep-exclude` support |
@@ -245,6 +247,7 @@ Ver sección completa [Echidna v2.3.x](#echidna-v23x--testing-invariant) más ab
 | Language | TypeScript (strict) | 6.0.x (6.0.3 en proyecto) |
 
 > Stack oficial: `hardhat-toolbox-viem` + `@nomicfoundation/hardhat-node-test-runner` 3.1.0 + viem. Init: `npx hardhat --init` → "TypeScript + Node Test Runner + Viem". ESM obligatorio en `hardhat.config.ts`.
+>> **HH 3.18.0**: Solidity test profiles (test settings por entorno), remoción de hardforks pre-Byzantium, EDR v0.22.0, `hardhat-mocha` con mocha@12. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0)
 >> **HH 3.17.0**: `gasEstimationMode` default a `"noInternalOutOfGas"` (evita resultados engañosos eth_estimateGas), EDR v0.20.0, crypto deps update (@noble/hashes 2, @noble/ciphers 2, ethereum-cryptography 3). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0)
 >> **HH 3.15.0**: compilación de Solidity tests más rápida (config parsing portado a Rust). [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.15.0)
 >> **HH 3.16.0**: plugin opt-in `hardhat-slang-solx` para compilation más rápida. [Source](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.16.0)
@@ -521,3 +524,64 @@ it('withdraw is protected against reentrancy', async () => {
 ## Material de referencia
 
 El contenido de profundidad de este documento vive en [`references/security-checklist-test-cases.md`](references/security-checklist-test-cases.md): Security Checklist → Test Cases, Coverage & Gas Reporting, CI Integration para Tests, Hardhat 3: Solidity Tests & Fuzz Nativo, OpenZeppelin Contracts 5.7.0 — Breaking Changes para Testing, Echidna v2.3.x — Testing Invariant, Foundry v1.8.x — Features Nuevas para CryptoDuels, fast-check 4.x: Highlights para CryptoDuels, Slither 0.11.x — Notas de Version, Anti-Patterns, Reference Map, Gotchas — Errores Comunes en Testing.
+
+---
+
+## Hardhat 3.18.0 — Solidity Test Profiles (NUEVO)
+
+`hardhat.config.ts` puede definir **test profiles** para variar settings de compilación y test por entorno:
+
+```ts
+import { defineConfig, solcProfile } from "hardhat/config";
+
+export default defineConfig({
+  solidity: {
+    version: "0.8.28",
+    profiles: {
+      ci: solcProfile({
+        optimizer: { enabled: true, runs: 999999 },
+        testSettings: { gasReporting: false }
+      }),
+      default: solcProfile({
+        optimizer: { enabled: true, runs: 200 },
+        testSettings: { gasReporting: true }
+      })
+    }
+  },
+  testProfile: process.env.CI ? "ci" : "default"
+});
+```
+
+### CryptoDuels — CI vs Local
+
+| Entorno | Profile | Comportamiento |
+|---------|---------|----------------|
+| Local dev | `default` | Gas reporting enabled, optimizer runs=200 (build más rápida) |
+| CI (PR) | `ci` | Gas reporting disabled, optimizer runs=999999 (build optimizada) |
+| CI (push + snapshots) | `ci` | Igual, pero `--snapshot-check --tolerance 5` para drift detection |
+
+**Ejecución**:
+```bash
+# Local: usa profile default
+npx hardhat test
+
+# CI: usa profile ci
+CI=true npx hardhat test
+# o explícito:
+npx hardhat test --profile ci
+```
+
+> [PR #8590](https://github.com/NomicFoundation/hardhat/pull/8590) — Solidity test profiles
+
+## Hardhat 3.18.0 — Breaking: Pre-Byzantium Hardforks Removidos
+
+Se removieron los hardforks `chainstart`, `homestead`, `dao`, `tangerineWhistle`, `spuriousDragon` de los valores aceptados de `hardfork`/`hardforkHistory` porque EDR no puede ejecutarlos.
+
+**CryptoDuels**: no afecta. Ronin es OP Stack (post-Byzantium, hardfork `isthmus`). Cualquier red custom en `hardhat.config.ts` que referencie un hardfork pre-Byzantium debe migrar a `byzantium` o posterior.
+
+> [PR #8574](https://github.com/NomicFoundation/hardhat/pull/8574) — Remove pre-Byzantium hardforks
+
+## Hardhat 3.18.0 — Other Updates
+
+- **EDR v0.22.0**: mejor performance de claves secp256k1 (`Wallet(secretKey)`, `Wallet.createRandom`, HD derivation, `computeAddress`). [PR #8595](https://github.com/NomicFoundation/hardhat/pull/8595)
+- **hardhat-mocha template → mocha@12**. [PR #8635](https://github.com/NomicFoundation/hardhat/pull/8635)

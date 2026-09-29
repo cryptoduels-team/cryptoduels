@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-22 (Vitest 5.0.1 stable, Biome 2.5.14, fast-check 4.10.1, Stryker 10.0.0, Playwright 1.63.0, jsdom 30)
+> Verificado: 2026-09-29 (Vitest 5.0.2 stable, Biome 2.5.14, fast-check 4.10.2, Stryker 10.0.0, Playwright 1.63.0, jsdom 30)
 
 # Testing Patterns
 

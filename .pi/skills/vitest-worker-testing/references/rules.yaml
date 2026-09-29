@@ -98,7 +98,7 @@ rules:
     type: version
     target: "apps/worker/package.json"
     expect: "vitest@^5.0.1"
-    description: "Vitest dependency MUST be ^5.0.1 (latest stable, 2026-09-15, patch on 5.0.0) for pool:forks, detectAsyncLeaks, async assertion await requirement, vi.when(), clearMocks default, UI trace improvements, and automock prototype fix"
+    description: "Vitest dependency MUST be ^5.0.1 (latest stable is 5.0.2, 2026-09-25) for pool:forks, detectAsyncLeaks, async assertion await requirement, vi.when(), clearMocks default, UI trace improvements, automock prototype fix, and 5.0.2 fixes: detect-async-leaks ignores process.stdio handles (#11333), spy stack overflow fix (#11299), process bind fix (#11343)"
     severity: warn
 
   - id: vitest-worker-testing/biome-dep-version

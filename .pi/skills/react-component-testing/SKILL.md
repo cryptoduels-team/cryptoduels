@@ -1,20 +1,20 @@
 ---
 name: react-component-testing
 description: >-
-  React component testing with Vitest 5.0.1 + RTL for CryptoDuels.
+  React component testing with Vitest 5.0.2 + RTL for CryptoDuels.
   Covers rendering, user interactions, hook testing, TanStack Query mocking,
   async state, accessibility, motion mocking. Vitest 5: test tags,
   mockThrow, aroundEach, test.extend, detect-async-leaks, Playwright trace UI,
   coverage gates, v8, clearMocks, toMatchTextContent, visual regression,
   toContainAnyBy, toContainOneBy, vi.when, delayed mock. jest-dom 7.0.1,
-  jsdom 30.1.0, fakeTimers fix, snapshot obsolete-key reporting. React 19:
+  jsdom 30.1.1, fakeTimers fix, snapshot obsolete-key reporting. React 19:
   form deprecation, FormData fix, RSC perf. Triggers on test component,
   render, screen, userEvent, @testing-library, hook test, QueryClientProvider,
   fireEvent, waitFor, act, getByRole, findByText, renderHook, vi.mock motion,
   DataTable, vitest tags, mockThrow, aroundEach, test.extend,
   detect-async-leaks, --repeats, toMatchScreenshot, Playwright trace,
   vi.when, toMatchTextContent, toContainAnyBy, toContainOneBy, jsdom 30,
-  FormEvent, SubmitEvent, RSC.
+  toMatchObject asymmetric, spy stack overflow, FormEvent, SubmitEvent, RSC.
 scope: frontend
 auto_invoke:
   - "Use when relevant: React component testing with Vitest 5 + React Testing Library for CryptoDuels Next.js 16.3 App Router"
@@ -26,15 +26,19 @@ auto_invoke:
 
 ## Stack
 
-- Vitest **5.0.1** (stable, 2026-09-15), `@testing-library/react` **16.3.3**, `@testing-library/user-event` **14.6.7**, `@testing-library/jest-dom` **7.0.1**
-- Environment: `jsdom` **30.1.0**, globals enabled. Requires Node **22+** (jsdom 30 / jest-dom 7 hard requirement). CryptoDuels runs on Node 22.23.2 ✅.
-- `@vitest/coverage-v8` **5.0.1** — V8 provider (not istanbuljs).
+- Vitest **5.0.2** (stable, 2026-09-25), `@testing-library/react` **16.3.3**, `@testing-library/user-event` **14.6.7**, `@testing-library/jest-dom` **7.0.1**
+- Environment: `jsdom` **30.1.1**, globals enabled. Requires Node **22+** (jsdom 30 / jest-dom 7 hard requirement). CryptoDuels runs on Node 22.23.2 ✅.
+- `@vitest/coverage-v8` **5.0.2** — V8 provider (not istanbuljs).
 - Tailwind **4.2.4** (pinned), `@shadcn/ui` latest — tokens via CSS variables, zero hex literals
 - Next.js **16.3.x** App Router + RSC (stable actual **16.3.4**). Motion v13 (rebrand of framer-motion, zero React API changes).
 
 > **jsdom 30 — Node.js compatibility** (CRITICO para CryptoDuels): jsdom 30.x requiere Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). CryptoDuels ya en Node 22 ✅.
 
-> **Vitest 5.0.1** (2026-09-15 — latest stable): Patch release on 5.0.0. Bug fixes: UI trace view (#11189/#11190), `vitest list` exit code (#11145/#11146), automock prototype recursion (#11195), false import resolution (#11196), cache metadata cleanup (#11196), `toMatchAriaSnapshot` return value (#11208), fakeTimers queueMicrotask/nextTick (#11261), deepMerge prototype handling (#11215), Deprecated `deps.optimizer.web` warning (#11214). No breaking changes vs 5.0.0. (fuente: [v5.0.1 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1))
+> **jsdom 30.1.1** (patch, 2026-09-29): `Request` con `Blob` body en jsdom 28+ compatibility, `DOMException` stack trace fix. Minor patch — no behavior change expected. (fuente: [jsdom 30.1.1 on npm](https://registry.npmjs.org/jsdom/30.1.1))
+
+> **Vitest 5.0.2** (2026-09-25 — latest stable): Patch release on 5.0.1. Bug fixes: `expect.toMatchObject` with asymmetric matchers (#11100), spy stack overflow when spying on `Set.prototype.add` (#11299), reporter `hanging-process` uses entrypoint ESM (#11316), binds `process` when global is overwritten (#11343), jsdom `Request` with `Blob` body in jsdom 28+ (#11295). No breaking changes vs 5.0.1. (fuente: [v5.0.2 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2))
+
+> **Vitest 5.0.1** (2026-09-15): Patch release on 5.0.0. Bug fixes: UI trace view (#11189/#11190), `vitest list` exit code (#11145/#11146), automock prototype recursion (#11195), false import resolution (#11196), cache metadata cleanup (#11196), `toMatchAriaSnapshot` return value (#11208), fakeTimers queueMicrotask/nextTick (#11261), deepMerge prototype handling (#11215), Deprecated `deps.optimizer.web` warning (#11214). (fuente: [v5.0.1 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1))
 
 ### React & Next.js
 
@@ -46,13 +50,23 @@ auto_invoke:
 >
 > | Package | Version actual (repo) | Ultima estable (ecosistema) | Node ≥ requirement | Match? |
 > |---------|---------------|----------------|--------------------|--------|
-> | Vitest | **5.0.1** (apps/web, apps/worker, packages/shared) | **5.0.1** | 22+ | ✅ latest |
-> | jsdom | **30.1.0** | **30.1.0** | **22.22.2+** (30.x) | ✅ latest |
+> | Vitest | **5.0.2** (apps/web, apps/worker, packages/shared) | **5.0.2** | 22+ | ✅ latest |
+> | jsdom | **30.1.1** | **30.1.1** | **22.22.2+** (30.x) | ✅ latest |
 > | @testing-library/react | **16.3.3** | **16.3.3** | 18+ | ✅ latest |
 > | @testing-library/jest-dom | **7.0.1** | **7.0.1** | 22+ (7.0+) | ✅ latest |
 > | @testing-library/user-event | **14.6.7** | **14.6.7** | 18+ | ✅ latest |
 
 > **@testing-library/react 16.3.3** (2026-08-27): evita el `act()` re-entrant al despachar eventos — reduce los warnings `act(...)` durante `userEvent` dispatch. CryptoDuels actualizado a 16.3.3 (fuente: [RTL v16.3.3 release](https://github.com/testing-library/react-testing-library/releases/tag/v16.3.3), PR [#1468](https://github.com/testing-library/react-testing-library/pull/1468))
+
+### Vitest 5.0.2 — Patch changes vs 5.0.1
+
+| Fix | Impact | Source |
+|-----|--------|--------|
+| **`expect.toMatchObject` with asymmetric matchers** (#11100) | `expect(actual).toMatchObject({ name: expect.objectContaining(...) })` now works correctly — fixes a long-standing gap in asymmetric matcher support for `toMatchObject` | [PR #11100](https://github.com/vitest-dev/vitest/pull/11100) |
+| **Spy stack overflow on `Set.prototype.add`** (#11299) | Spying on `Set.prototype.add` (or other prototype methods) no longer causes infinite recursion — relevant for component tests that instrument Set operations | [PR #11299](https://github.com/vitest-dev/vitest/pull/11299) |
+| **Reporter `hanging-process` uses entrypoint ESM** (#11316) | The hanging-process reporter now resolves ESM entrypoints correctly — fix for ESM-first projects |
+| **Bind `process` when global is overwritten** (#11343) | When a test overwrites `globalThis.process`, Vitest binds to the real one — prevents crashes in tests that mock `process` |
+| **jsdom `Request` with `Blob` body** (#11295) | `new Request(url, { body: blob })` works in jsdom 28+ — relevant for fetch tests in component tests that mock network calls with blobs | [PR #11295](https://github.com/vitest-dev/vitest/pull/11295) |
 
 ### Vitest 5.0.1 — Patch changes vs 5.0.0
 

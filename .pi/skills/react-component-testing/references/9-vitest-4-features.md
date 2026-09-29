@@ -146,11 +146,21 @@ vi.when(() => writeTx.mock.calls.length > 0).thenResolve(
 );
 ```
 
-> **Nota**: `vi.when()` es stable en Vitest 5.0+. CryptoDuels migro a 5.0.1 y adopta `vi.when()` para viem/Wagmi mocks.
+> **Nota**: `vi.when()` es stable en Vitest 5.0+. CryptoDuels migro a 5.0.2 y adopta `vi.when()` para viem/Wagmi mocks.
 
 ## Vitest 5.0.0 — Ecosystem features (2026-09-22)
 
-> **Status**: 5.0.1 stable (2026-09-15). CryptoDuels migrated on 2026-09-20 via [PR #1266](https://github.com/vitest-dev/next.js/pull/1266). All breaking changes handled. See "Stack → Breaking changes already adopted" in SKILL.md.
+> **Status**: 5.0.2 stable (2026-09-25). CryptoDuels migrated on 2026-09-20 via [PR #1266](https://github.com/vitest-dev/next.js/pull/1266). All breaking changes handled. See "Stack → Breaking changes already adopted" in SKILL.md.
+
+### Vitest 5.0.2 — Patch changes (2026-09-25)
+
+| Fix | Impact | Source |
+|-----|--------|--------|
+| `expect.toMatchObject` con asymmetric matchers (#11100) | Fix: asymmetric matchers ahora funcionan dentro de `toMatchObject` | [PR #11100](https://github.com/vitest-dev/vitest/pull/11100) |
+| Spy stack overflow `Set.prototype.add` (#11299) | Fix: spy en prototype methods no causa recursión infinita | [PR #11299](https://github.com/vitest-dev/vitest/pull/11299) |
+| Reporter ESM entrypoint (#11316) | Fix: `hanging-process` reporter resuelve ESM correctamente | [PR #11316](https://github.com/vitest-dev/vitest/pull/11316) |
+| Bind `process` global (#11343) | Fix: Vitest usa process real si test sobreescribe `globalThis.process` | [PR #11343](https://github.com/vitest-dev/vitest/pull/11343) |
+| jsdom `Request` con `Blob` (#11295) | Fix: `new Request(url, { body: blob })` funciona en jsdom 28+ | [PR #11295](https://github.com/vitest-dev/vitest/pull/11295) |
 
 ### Vitest 5.0.1 — Patch changes (2026-09-15)
 

@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, Biome 2.5.12 test linting, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
+description: Use when implementing any feature or bugfix, before writing implementation code. Covers TDD schools, Biome 2.5.14 test linting, advanced patterns, property-based testing, mutation testing, AI-assisted TDD.
 trigger: "cuando implementes features o bugfixes, ANTES de escribir codigo"
 scope: shared
 auto_invoke:
@@ -13,7 +13,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-22 (fast-check 4.10.1 latest, Stryker 10.0.0 stable, mutation-testing.md refreshed)
+> Verificado: 2026-09-29 (Biome 2.5.14 latest, Vitest 5.0.2 latest, fast-check 4.10.2 latest, Stryker 10.0.0 stable)
 
 # Test-Driven Development (TDD)
 
@@ -295,18 +295,18 @@ Detalle de Double-Loop TDD, Transformation Priority Premise, Three GREEN Strateg
 
 | Layer | Cuándo | Herramienta |
 |-------|--------|-------------|
-| **1 — Static** | Commit | Biome 2.5.12 (lint + nursery rules), TypeScript ~6.0.3 (type-check) |
+| **1 — Static** | Commit | Biome 2.5.14 (lint + nursery rules), TypeScript ~6.0.3 (type-check) |
 | **2 — Mutation** | Nightly CI | Stryker 10.0.0 → gate **>80%** en código financiero |
-| **3 — PBT** | Nightly CI | fast-check 4.10+ → invariantes financieros |
+| **3 — PBT** | Nightly CI | fast-check 4.10.2 → invariantes financieros |
 | **4 — Unit+Integration** | PR CI | Vitest 5.0+ → comportamiento unitario |
 | **5 — Contract** | Pre-deploy | Zod schema tests → fronteras consumer/provider |
 | **6 — E2E** | Post-merge / release | Playwright 1.63+ → flujos críticos reales |
 
 Fuente: [test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
-### Test Linting con Biome 2.5.12
+### Test Linting con Biome 2.5.14
 
-Los tests son código. Deben pasar lint **antes** de pasar tests. Biome 2.5.12 (2026-09-03, latest) es el linter del stack CryptoDuels (~6.0.3 TypeScript).
+Los tests son código. Deben pasar lint **antes** de pasar tests. Biome 2.5.14 (latest) es el linter del stack CryptoDuels (~6.0.3 TypeScript).
 
 ```bash
 # Lint de tests incluidos (no solo src/)
@@ -328,7 +328,7 @@ pnpm biome check apps/worker/src/**/*.test.ts apps/web/src/**/*.test.tsx apps/we
 | `noUnusedImports` | TypeScript | Limpia imports de mocks/fakers que ya no se usan |
 | `useConsistentArrayType` | TypeScript | Consistencia en tipo de array en test fixtures |
 
-**Performance**: Biome 2.5.12 incluye test linting rules performance boost (noSkippedTests, noExportsInTest, useTestHooksInOrder, etc.) [PR#11441](https://github.com/biomejs/biome/pull/11441) + type inference optimization evitando resolucion de miembros no usados [PR#11345](https://github.com/biomejs/biome/pull/11345). Para suites grandes de tests (CryptoDuels worker ~200 tests), estas mejoras se acumulan en CI.
+**Performance**: Biome 2.5.14 continúa con las mejoras de test linting rules (noSkippedTests, noExportsInTest, useTestHooksInOrder, etc.) [PR#11441](https://github.com/biomejs/biome/pull/11441) + type inference optimization evitando resolucion de miembros no usados [PR#11345](https://github.com/biomejs/biome/pull/11345). Para suites grandes de tests (CryptoDuels worker ~200 tests), estas mejoras se acumulan en CI.
 
 **Pre-commit gate**: Biome lint DEBE pasar antes de `pnpm vitest run`. Si el linter falla con `--changed --staged`, el test no se ejecuta. Dos razones:
 1. Code review del test (los tests también son producción)
@@ -354,15 +354,15 @@ El LLM puede acelerar TDD, pero NO puede saltarse el flujo. **6 pasos formales:*
 
 > **No al "vibe coding" sin TDD**: LLM puede generar tests más rápido, pero siempre tests primero.
 
-Fonte: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
+Fuente: [fwctecnologia.com/blog/test-driven-development-tdd-guide-2026](https://fwctecnologia.com/blog/test-driven-development-tdd-guide-2026)
 
 ## TDD by Stack Layer
 
 | Layer | Runner | Lint | Mocks | Pattern |
 |---|---|---|---|---|
-| Worker | Vitest 5.0+ `pool:forks` | Biome 2.5.12 | `vi.fn()` on I/O, real queues | `createMockDeps()` |
-| Contracts | `node:test` + Hardhat 3 EDR | Biome 2.5.12 | Solidity mock contracts | `loadFixture()` 3-tier |
-| Frontend | Vitest 5.0+ + jsdom | Biome 2.5.12 | Almost none (pure functions) | Message builder helpers |
+| Worker | Vitest 5.0+ `pool:forks` | Biome 2.5.14 | `vi.fn()` on I/O, real queues | `createMockDeps()` |
+| Contracts | `node:test` + Hardhat 3 EDR | Biome 2.5.14 | Solidity mock contracts | `loadFixture()` 3-tier |
+| Frontend | Vitest 5.0+ + jsdom 30.1.0 | Biome 2.5.14 | Almost none (pure functions) | Message builder helpers |
 
 Setup, fixtures, gaps por layer: ver `references/tdd-per-layer.md`.
 
@@ -400,7 +400,7 @@ GREEN+: Property test — confirma la regla general
 REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 ```
 
-**Stack actual**: `@stryker-mutator/core` **10.0.0** (2026-08-14, latest). **BREAKING**: requiere Node.js 22+ (Node 20 removido [PR#6002](https://github.com/stryker-mutator/stryker-js/pull/6002)), Babel major bumped a v8 [PR#6104](https://github.com/stryker-mutator/stryker-js/pull/6104). Vitest runner improvements: noisy warnings eliminadas [PR#6098](https://github.com/stryker-mutator/stryker-js/pull/6098). Mutant filtering experimental [PR#6010](https://github.com/stryker-mutator/stryker-js/pull/6010), `empty-expression-mutator` nuevo [PR#6012](https://github.com/stryker-mutator/stryker-js/pull/6012). Experimental TypeScript@7 support [PR#6099](https://github.com/stryker-mutator/stryker-js/pull/6099). `fast-check` **4.10.1+** (repo: `^4.10.1`, latest on npm: 4.10.2 — delta menor sobre 4.9.0, sin breaking).
+**Stack actual**: `@stryker-mutator/core` **10.0.0** (2026-08-14, latest stable), `@fast-check/vitest` **0.4.1+**. **BREAKING** (Stryker 10): requiere Node.js 22+ (Node 20 removido [PR#6002](https://github.com/stryker-mutator/stryker-js/pull/6002)), Babel major bumped a v8 [PR#6104](https://github.com/stryker-mutator/stryker-js/pull/6104). Vitest runner improvements: noisy warnings eliminadas [PR#6098](https://github.com/stryker-mutator/stryker-js/pull/6098). Mutant filtering experimental [PR#6010](https://github.com/stryker-mutator/stryker-js/pull/6010), `empty-expression-mutator` nuevo [PR#6012](https://github.com/stryker-mutator/stryker-js/pull/6012). Experimental TypeScript@7 support [PR#6099](https://github.com/stryker-mutator/stryker-js/pull/6099). `fast-check` **4.10.2** (repo: `^4.10.1`, latest on npm: 4.10.2 — delta menor sobre 4.9.0, sin breaking).
 
 ## Stryker 10.0.0 changelog
 
@@ -435,6 +435,17 @@ REFACTOR: Property tests sobreviven al refactor si invariantes se mantienen
 | `CryptoDuelsVault.sol` | Fee arithmetic, `inDuel` guards (Gambit, no Stryker) |
 
 Setup, config, CI nightly pattern, Gambit para Solidity: ver `references/mutation-testing.md`.
+
+> Biome 2.5.14 latest — no breaking changes respecto a 2.5.12. Las rules de tests listadas arriba continúan vigentes. [npm: @biomejs/biome@2.5.14](https://registry.npmjs.org/@biomejs/biome/2.5.14)
+>
+> Vitest 5.0.2 (2026-09-25) — patch-level, sin breaking. Fixes relevantes:
+> - `detect-async-leaks`: ignora handles de `process.stdio` ([#11333](https://github.com/vitest-dev/vitest/issues/11333))
+> - `expect.toMatchObject` con asymmetric matchers ([#11100](https://github.com/vitest-dev/vitest/issues/11100))
+> - spy stack overflow con `Set.prototype.add` ([#11299](https://github.com/vitest-dev/vitest/issues/11299))
+> - reporter `hanging-process` en ESM ([#11316](https://github.com/vitest-dev/vitest/issues/11316))
+> [github.com/vitest-dev/vitest/releases/tag/v5.0.2](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2)
+>
+> fast-check 4.10.2 — delta menor sobre 4.9.0, sin breaking. [npm: fast-check@4.10.2](https://registry.npmjs.org/fast-check/4.10.2)
 
 ## Verification Checklist
 
