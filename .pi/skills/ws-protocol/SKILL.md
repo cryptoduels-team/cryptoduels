@@ -21,7 +21,7 @@ metadata:
   priority: 80
 ---
 
-> Verificado: 2026-09-08. `ws` latest: **8.21.3** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade` en upgrade event, patrón ya aplicado abajo). **8.21.3**: permessage-deflate hardening — server ahora rechaza correctamente ofertas de cliente donde `client_max_window_bits < configured clientMaxWindowBits` (CVE-related DoS via compression negotiation, commit e97a20e). **8.21.2**: compatibilidad con Node.js 22.23.2+ (fix de regression en Node 22.23.2+). **8.21.1 bugfix**: empty fragments now counted toward limit (evita DoS por frames vacíos); default values de `maxBufferedChunks` y `maxFragments` reduced (mas restrictivo por defecto). **8.21.0**: `maxBufferedChunks` (default reducido) y `maxFragments` (default reducido) — limitan fragmentos acumulados antes de ensamblar, previenen DoS por memory exhaustion (CVE-related). Opcion `closeTimeout` (desde 8.19, default 30000ms). **8.20.1 security fix**: `ws.close(reason)` con `TypedArray` como reason exponía memoria sin inicializar al peer remoto — usar siempre `string` o `Buffer`. **8.20.0**: exporta `PerMessageDeflate` class y utilidades headers. Node.js 24 LTS tiene `WebSocket` nativo estable + `WebSocketStream` (via Undici 7) pero **solo como cliente** — para servidor seguir usando `ws`. Node.js 24 tambien mejora `AbortSignal` perf y `AsyncLocalStorage` (AsyncContextFrame; bug fix critico ene-2026 ya en 24.x — ver `error-handling-patterns`). **Node.js 20 alcanzó EOL el 30-abr-2026** — migrar a Node.js 22 LTS o 24 LTS obligatorio. Refresh sep 2026: §Rate Limiting multi-instance Redis, §Graceful Shutdown Railway drainingSeconds, §Upgrade Handler x-forwarded-for. **Zod 4.5 perf** (de `zod-4`): `z.compile()` AOT 3-9× más rápido en parse (aplicable al handler de mensajes WS entrantes — compilar schemas una vez al arrancar, no per-message); `z.validate(schema, input)` boolean check 16× más rápido en inválidos; `safeParse` path de fallo 7.5× más rápido sin stack trace (https://github.com/colinhacks/zod/releases/tag/v4.5.0).
+> Verificado: 2026-09-28. `ws` latest: **8.22.0** (sin v9 release; `verifyClient` discouraged → use `noServer: true` + `handleUpgrade` en upgrade event, patrón ya aplicado abajo). **8.22.0**: feature `protocols` option en el constructor — permite definir supported protocols directamente en `new WebSocketServer({ protocols: [...] })` en vez de filtrar en `upgrade` event; bugfix: `websocket.close()` con args invalidos ya no transiciona a `CLOSING` (#2337). **8.21.3**: permessage-deflate hardening — server ahora rechaza correctamente ofertas de cliente donde `client_max_window_bits < configured clientMaxWindowBits` (CVE-related DoS via compression negotiation, commit e97a20e). **8.21.2**: compatibilidad con Node.js 22.23.2+ (fix de regression en Node 22.23.2+). **8.21.1 bugfix**: empty fragments now counted toward limit (evita DoS por frames vacíos); default values de `maxBufferedChunks` y `maxFragments` reduced (mas restrictivo por defecto). **8.21.0**: `maxBufferedChunks` (default reducido) y `maxFragments` (default reducido) — limitan fragmentos acumulados antes de ensamblar, previenen DoS por memory exhaustion (CVE-related). Opcion `closeTimeout` (desde 8.19, default 30000ms). **8.20.1 security fix**: `ws.close(reason)` con `TypedArray` como reason exponía memoria sin inicializar al peer remoto — usar siempre `string` o `Buffer`. **8.20.0**: exporta `PerMessageDeflate` class y utilidades headers. Node.js 24 LTS tiene `WebSocket` nativo estable + `WebSocketStream` (via Undici 7) pero **solo como cliente** — para servidor seguir usando `ws`. Node.js 24 tambien mejora `AbortSignal` perf y `AsyncLocalStorage` (AsyncContextFrame; bug fix critico ene-2026 ya en 24.x — ver `error-handling-patterns`). **Node.js 20 alcanzó EOL el 30-abr-2026** — migrar a Node.js 22 LTS o 24 LTS obligatorio. Refresh sep 2026: §Rate Limiting multi-instance Redis, §Graceful Shutdown Railway drainingSeconds, §Upgrade Handler x-forwarded-for. **Zod 4.5 perf** (de `zod-4`): `z.compile()` AOT 3-9× más rápido en parse (aplicable al handler de mensajes WS entrantes — compilar schemas una vez al arrancar, no per-message); `z.validate(schema, input)` boolean check 16× más rápido en inválidos; `safeParse` path de fallo 7.5× más rápido sin stack trace (https://github.com/colinhacks/zod/releases/tag/v4.5.0).
 >
 > **Hallazgos 2026-05 sin cambios en API:**
 > - **CSWSH activo en 2026** — CVE-2026-34403 (nginx-ui critical) y CVE-2026-22689 (Mailpit) confirman que `CheckOrigin` faltante o que retorna `true` sigue siendo vector #1. El upgrade handler de CryptoDuels ya valida origin contra allow-list — ver § Upgrade Handler.
@@ -92,11 +92,11 @@ const wss = new WebSocketServer({
 - `perMessageDeflate: false` — CRIME attack prevention + compression overhead exceeds savings for ~200 byte messages
 - `maxPayload: 4096` — DoS protection; game messages are ~200 bytes
 
-**ws 8.21.x**: `maxBufferedChunks` (default reducido en 8.21.1) + `maxFragments` (default reducido en 8.21.1) — proteccion DoS contra memory exhaustion por fragmentos acumulados. **8.21.1**: empty fragments now counted toward limit (evita frames vacíos acumulandose). `closeTimeout` (desde 8.19), exporta `PerMessageDeflate` + utilidades headers (8.20). Node.js 24 LTS tiene `WebSocket` + `WebSocketStream` nativos pero **solo cliente** — `ws` sigue siendo necesario para servidor.
+**ws 8.21.x-8.22.0**: `maxBufferedChunks` (default reducido en 8.21.1) + `maxFragments` (default reducido en 8.21.1) — proteccion DoS contra memory exhaustion por fragmentos acumulados. **8.21.1**: empty fragments now counted toward limit (evita frames vacíos acumulandose). **8.22.0**: nueva opcion `protocols` en el constructor de `WebSocketServer` — permite definir supported protocols directamente sin filtrar en el evento `upgrade` (ve § Sub-Protocol Versioning). `closeTimeout` (desde 8.19), exporta `PerMessageDeflate` + utilidades headers (8.20). Node.js 24 LTS tiene `WebSocket` + `WebSocketStream` nativos pero **solo cliente** — `ws` sigue siendo necesario para servidor.
 
 **Node.js 24 LTS relevante para WS workers**: `AbortSignal` creation mas rapido, `AsyncLocalStorage` con `AsyncContextFrame` (request tracing mas eficiente), `URLPattern` global (util para origin matching en upgrade handler). **Node.js 20 llegó a EOL el 30-abr-2026** — si el worker corre en 20, el upgrade a 22 LTS o 24 LTS no es opcional.
 
-**Required deps**: `ws@^8.21.3`, `viem@^2.55.0`, `zod@^4.5`
+**Required deps**: `ws@^8.22.0`, `viem@^2.55.0`, `zod@^4.5`
 **Optional deps**: `bufferutil`, `utf-8-validate` (native masking perf)
 
 ---
@@ -225,6 +225,8 @@ Sending these manually violates RFC 6455 and causes undefined behavior in browse
 ### Application Code Range
 
 Codes 4000-4999 are free for application use (RFC 6455 §7.4.2). CryptoDuels uses 4001-4009 (see table above). When adding new codes, use the next sequential value and document in this table.
+
+**ws 8.22.0 bugfix**: `websocket.close()` con argumentos invalidos (ej. reason no-string, code fuera de rango) ya no transiciona el estado a `CLOSING` (#2337, [fuente](https://github.com/websockets/ws/releases/tag/8.22.0)). Antes, pasar un code no-valid podia poner el socket en estado `CLOSING` sin cerrar realmente la conexion — ahora se queda en `OPEN` y el error se propaga. **Implicacion para CryptoDuels**: asegurar que todos los `ws.close()` usen codes validos (uint16 1000-4999) y reasons string — el bugfix evita silent failures si se pasa un valor invalido. Verificar en § Graceful Shutdown (4009), § Authentication (4001), § Player Session Map (4002).
 
 ### Client-Side Backpressure Monitoring
 
@@ -383,7 +385,34 @@ server.on("upgrade", (req, socket, head) => {
 
 CryptoDuels usa `Sec-WebSocket-Protocol` para versionar el contrato WS (independiente de la app version). Cliente lista versiones en orden de preferencia (`["cryptoduels-v2", "cryptoduels-v1"]`); servidor elige la primera soportada. Mismatch → HTTP `426 Upgrade Required` con header de versiones soportadas.
 
-**Bumpear version cuando**: cambio breaking en envelope, flow de auth (ej. SIWE → WebAuthn), o close codes con semantica diferente. **NO bumpear** para `type` de mensajes aditivos o campos opcionales en payloads.
+**ws 8.22.0 `protocols` option**: El constructor de `WebSocketServer` ahora acepta una opcion `protocols: string[]` que define los protocols soportados directamente (commit 8b918b01, [fuente](https://github.com/websockets/ws/releases/tag/8.22.0)). Para CryptoDuels, se usa como alternativa al filtrado manual en el `upgrade` event:
+
+```typescript
+const wss = new WebSocketServer({
+  noServer: true,
+  protocols: ["cryptoduels-v1"],  // ws 8.22.0 — selecciona automaticamente
+  // ... otras opts
+});
+```
+
+Con `noServer: true`, el upgrade handler debe pasar la lista de protocols soportados:
+
+```typescript
+server.on("upgrade", (req, socket, head) => {
+  const origin = req.headers.origin;
+  if (!origin || !isAllowedOrigin(origin)) {
+    socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
+    socket.destroy();
+    return;
+  }
+  // ws 8.22.0: pasar protocols[] como segundo parametro
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    wss.emit("connection", ws, req);
+  });
+});
+```
+
+La opcion `protocols` es la via preferida en ws 8.22.0+ para sub-protocol versioning — maneja la seleccion automatica segun el order que el cliente envia en `Sec-WebSocket-Protocol`, y rechaza conexiones sin matching protocol con `426 Upgrade Required`. **Bumpear version cuando**: cambio breaking en envelope, flow de auth (ej. SIWE → WebAuthn), o close codes con semantica diferente. **NO bumpear** para `type` de mensajes aditivos o campos opcionales en payloads.
 
 > Ver detalle en `references/sub-protocol-versioning.md` (patron completo cliente+servidor, reglas WHATWG strict check, ejemplo de upgrade handler).
 

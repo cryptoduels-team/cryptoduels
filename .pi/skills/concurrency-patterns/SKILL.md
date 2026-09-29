@@ -46,7 +46,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-08-11. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v6.0.0 (RESP3 default, `protocol: 2` para wire v5, `replyMapping: "legacy"` default). **p-limit v7.3.1**: `.map()` detached call fix (v7.3.1), v7.2.0 `concurrency` opt per-batch + iterables, v7.1.0 `.map()` index param. **ioredis GCRA**: rate limiting nativo. **ioredis-mock**: deprecated (unmaintained since 2023); usar testcontainers para integration tests o vi.mock para unit tests.
+> Verificado: 2026-09-28. Node.js 24 LTS: `AsyncLocalStorage` usa `AsyncContextFrame` por defecto. `AbortSignal.any()` / `AbortSignal.timeout()` estables. ioredis v6.0.0 (RESP3 default, `protocol: 2` para wire v5, `replyMapping: "legacy"` default). **p-limit v7.3.3**: `.map()` unhandled rejection fix (v7.3.3), `rejectOnClear` + options object (v7.3.2), detached `.map()` fix (v7.3.1), v7.2.0 `concurrency` opt per-batch + iterables, v7.1.0 `.map()` index param. **ioredis GCRA**: rate limiting nativo. **ioredis-mock**: deprecated (unmaintained since 2023); usar testcontainers para integration tests o vi.mock para unit tests.
 
 # Concurrency Patterns — CryptoDuels Worker
 
@@ -177,7 +177,7 @@ Per-tier Sets: `matchmaking:queue:tier:50`. Lua atomic pair-pop → `references/
 import pLimit from 'p-limit';
 
 // Max 8 concurrent operator tx submissions
-const txLimit = pLimit(8);
+const txLimit = pLimit({ concurrency: 8 });
 
 // Max 20 concurrent balance checks (lighter RPC calls)
 const readLimit = pLimit(20);
@@ -201,12 +201,12 @@ const results = await Promise.all(
 
 **Library alternatives (2026)**: `p-limit` (default), `p-map` con `stopOnError:false` para batch reads, `p-queue` para pause/resume. Tabla completa → `references/concurrency-examples.md` → `bounded-parallelism-libs.md`. Full `bounded-sender.ts` in same file.
 
-**p-limit v7.3.0 (2026)** — breaking change: requires Node.js 20+, `activeCount` now increments when tasks actually start (not when queued). New APIs:
+**p-limit v7.3.3 (2026)** — breaking change: requires Node.js 20+, `activeCount` now increments when tasks actually start (not when queued). New APIs:
 
 | API | Version | CryptoDuels use case |
 |---|---|---|
-| `rejectOnClear: true` | v7.3.0 | Graceful shutdown — pending operator tx submissions abort with `AbortError` instead of hanging |
-| `pLimit({ concurrency })` options object | v7.3.0 | Construct limiter with options — `pLimit({ concurrency: 8 })` instead of `pLimit(8)` |
+| `pLimit({ concurrency })` options object | v7.3.2 | Construct limiter with options — `pLimit({ concurrency: 8 })` preferred over `pLimit(8)` for readability |
+| `rejectOnClear: true` | v7.3.2 | Graceful shutdown — pending operator tx submissions abort with `AbortError` instead of hanging |
 | `limitFunction(fn, { concurrency })` | v6.2.0 | Per-function concurrency control — operator tx submission from any handler |
 | `.map(iterable, mapperFn, { concurrency })` | v7.2.0 | Batch processing — accepts any iterable, not just arrays; concurrent option overrides global limit for this batch |
 | `.map(iterable, mapperFn)` | v7.1.0 | Index parameter added to mapper: `(item, index) => ...` for batch position tracking |
@@ -235,14 +235,21 @@ const readResults = await readLimit.map(items, fetchBalance, { concurrency: 5 })
 
 **Graceful shutdown pattern**:
 ```typescript
+// v7.3.2+ — prefer options object syntax
 const txLimit = pLimit({ concurrency: 8, rejectOnClear: true });
 // On SIGTERM:
 txLimit.clearQueue(); // pending tasks reject with AbortError → fast shutdown
 ```
 
+**p-limit v7.3.3 (2026-09-18)**: fix for unhandled rejections in `limit.map()` when the iterable throws. Always await `.map()` directly to surface errors properly.
+
+**p-limit v7.3.2 (2026-08-31)**: fix for `limitFunction` queue clearing (was not cleared on `clearQueue()` call — #109). This affects any code calling `clearQueue()` on a limiter created via `limitFunction`.
+
 **p-limit v7.3.1 (2026-07-20)**: fix for detached `limit.map` calls — previously `limit.map()` called outside a `Promise.all()` context could lose concurrency bounds. Ensure `.map()` is awaited directly or chained on the limit instance (never stored in a variable and called later).
 
-**Claim**: `[verified]` v7.3.1 fix detached `limit.map` calls. Source: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.1>
+**Claim**: `[verified]` v7.3.3 unhandled rejection fix. Source: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.3>
+**Claim**: `[verified]` v7.3.2 `limitFunction` queue clearing fix. Source: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.2>
+**Claim**: `[verified]` v7.3.1 detached `.map()` fix. Source: <https://github.com/sindresorhus/p-limit/releases/tag/v7.3.1>
 
 ## 8. Atomic Redis Operations (Lua Scripts)
 

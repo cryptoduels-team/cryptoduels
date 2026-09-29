@@ -33,7 +33,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-08. Patrones DI sin framework siguen vigentes. TypeScript ~6.0: `strict: true` obligatorio (REQUIRE de GAGA), target ES2023, `ReturnType<typeof createX>` sin fricción en factories anidadas. Decoradores TC39 Stage 3 estables en TS 5.x sin flags — pero `Symbol.metadata` aún no está en Stage 3, por lo que la DI basada en metadatos de tipos en runtime sigue siendo territorio de librerías propietarias (`reflect-metadata`). Vitest 4.1.11+: `vi.fn()` es el pattern principal de mocking en los tests del worker (ver §8 actualizado). `vi.when()` disponible desde Vitest 4.1+ pero no usado en el códigobase todavía. ioredis 6.0.0 con legacy reply mapping por defecto (backward compatible con la API de v5, las interfaces de DI no cambian). jose ^6.2.12 no afecta las interfaces de SIWE auth (verificador inyectado). `ioredis-mock` removido — sin soporte para ioredis v6; los tests usan factories con `vi.fn()` (§8 Pattern B). **Effect 4.0.0-rc.115**: se usa en 20+ archivos del worker para RPC resilience (circuit breaker, retry, timeout) como API funcional pura (`Effect.gen`, `Effect.retry`, `Effect.Ref`). ADR 0009 decidió explícitamente NO usar Effect Layer/Context como mecanismo de DI — plain functions + WeakMap (ver `effect-circuit-breaker.ts`, `effect-rpc-layer.ts`). Effect no reemplaza el composition root manual; es una librería de efectos colaterales, no un contenedor DI. Awilix sigue siendo la opción de escape recomendada si se supera el umbral de ~15 servicios (ver §10.6). La decisión "no frameworks pesados" sigue firme para CryptoDuels.
+> Verificado: 2026-09-28. Patrones DI sin framework siguen vigentes. TypeScript ~6.0: `strict: true` obligatorio (REQUIRE de GAGA), target ES2023, `ReturnType<typeof createX>` sin fricción en factories anidadas. Decoradores TC39 Stage 3 estables en TS 5.x sin flags — pero `Symbol.metadata` aún no está en Stage 3, por lo que la DI basada en metadatos de tipos en runtime sigue siendo territorio de librerías propietarias (`reflect-metadata`). Vitest 5.0.1+: `vi.fn()` es el pattern principal de mocking en los tests del worker (ver §8 actualizado). `vi.when()` disponible desde Vitest 4.1+ pero no usado en el códigobase todavía. ioredis 6.0.0 con legacy reply mapping por defecto (backward compatible con la API de v5, las interfaces de DI no cambian). jose ^6.2.12 no afecta las interfaces de SIWE auth (verificador inyectado). `ioredis-mock` removido — sin soporte para ioredis v6; los tests usan factories con `vi.fn()` (§8 Pattern B). **Effect 4.0.0-rc.115**: se usa en 20+ archivos del worker para RPC resilience (circuit breaker, retry, timeout) como API funcional pura (`Effect.gen`, `Effect.retry`, `Effect.Ref`). ADR 0009 decidió explícitamente NO usar Effect Layer/Context como mecanismo de DI — plain functions + WeakMap (ver `effect-circuit-breaker.ts`, `effect-rpc-layer.ts`). Effect no reemplaza el composition root manual; es una librería de efectos colaterales, no un contenedor DI. Awilix sigue siendo la opción de escape recomendada si se supera el umbral de ~15 servicios (ver §10.6). La decisión "no frameworks pesados" sigue firme para CryptoDuels.
 
 # Dependency Injection — Node.js Worker (No Framework)
 
@@ -420,13 +420,13 @@ The cast pattern `as unknown as HandlerDeps['redis']` is necessary because viem 
 | `vi.fn()` + cast | Testing that specific library methods are called (e.g. `readContract`, `simulateContract`) |
 | Real implementation (in-memory) | When the "fake" IS a real class (e.g., `new MatchmakingQueue()` for in-memory mode) |
 
-### Note — `vi.when()` (Vitest 4+)
+### Note — `vi.when()` (Vitest 4.1+ / 5.x)
 
-`vi.when(fn)` allows conditional mocking — the mock only resolves when `fn` returns true. Useful for complex multi-step async flows where a mock should only activate after a certain state. Not yet used in the CryptoDuels codebase but available in Vitest 4.1+.
+`vi.when(fn)` allows conditional mocking — the mock only resolves when `fn` returns true. Useful for complex multi-step async flows where a mock should only activate after a certain state. Not yet used in the CryptoDuels codebase but available since Vitest 4.1+.
 
-### Note — `vi.fn(class {...})` (Vitest 4)
+### Note — `vi.fn(class {...})` (Vitest 4 / 5.x)
 
-Vitest 4 introduced clean class mock syntax. For DI-based services in CryptoDuels, it is largely unnecessary: services receive already-constructed mocks via their deps object, so there is no `new` call to intercept. The minimal fake-object pattern and `vi.fn()` patterns above remain the preferred approaches.
+Vitest 4 introduced clean class mock syntax; retained in 5.x. For DI-based services in CryptoDuels, it is largely unnecessary: services receive already-constructed mocks via their deps object, so there is no `new` call to intercept. The minimal fake-object pattern and `vi.fn()` patterns above remain the preferred approaches.
 
 ### Note — ioredis 6.0.0 + legacy reply mapping (2026-08)
 

@@ -2,7 +2,7 @@
 name: resilience-patterns
 description: >-
   Resilience and lifecycle patterns for CryptoDuels Node.js backend worker. Effect-TS
-  (4.0.0-rc.115 pin; rc.117 latest RC, patch-level) as production path
+  (4.0.0-rc.115 pin; rc.118 latest RC) as production path
   for RPC resilience — CircuitBreaker, Schedule-based retry with backoff,
   Effect.timeout, Fiber/interrupt for shutdown drain. Bulkhead isolation, AbortSignal timeout,
   RPC failover (multiple endpoints), graceful degradation strategies, health checks (liveness
@@ -64,9 +64,11 @@ metadata:
 > - `references/breaker-and-backoff-detail.md` — load only para CountBreaker, persistencia de estado del breaker, o fórmulas de jitter extendidas
 > - `references/advanced-patterns.md` — load only para hedged requests, retry budget, timeout budget propagation, DLQ de WS, o VRF callback retry
 >
-> **Production path**: Effect-TS `4.0.0-rc.115` (project pin) — see section 3. `rc.117` is the latest RC as of 2026-09-20 (patch-level only: cluster-entity type registration and NetAddress.toCanonical int fix — neither relevant to worker's CB/Schedule/timeout/Fiber usage). The references files contain legacy cockatiel patterns retained for reference.
+> **Production path**: Effect-TS `4.0.0-rc.115` (project pin) — see section 3. `rc.118` is the latest RC as of 2026-09-28 ([npm rc dist-tag](https://registry.npmjs.org/effect)). No known breakings for worker's CB/Schedule/timeout/Fiber usage. The references files contain legacy cockatiel patterns retained for reference.
 
-> Verificado: 2026-09-21. **Effect-TS 4.0.0-rc.115** (production RPC resilience — `effect` pin in worker package.json). `rc.117` latest RC (2026-09-20, patch-level only — cluster-entity type registration and NetAddress.toCanonical int fix; no relevant breakings or features for worker — source: [rc.117 release](https://github.com/Effect-TS/effect/releases/tag/effect@4.0.0-rc.117), [npm rc dist-tag](https://registry.npmjs.org/effect)). Cockatiel **ELIMINADO** del worker (no está en package.json) — skill lo mantiene como referencia/alternativa. ws: npm latest **v8.21.3** (Aug 2026). CVE-2026-22036 (undici) y ws DoS (tiny-fragment OOM) ya cubiertos en skill. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. ioredis v6 stable: RESP3 por defecto, `replyMapping: "resp3"`, blockingTimeout opt-in, Diagnostics Channel telemetry.
+> **Effect-TS v4 RC: CERO dependencias externas** — reemplazó NodeRedis (ioredis) por node-redis dentro de los paquetes platform de effect, reduciendo install size y attack surface. Source: [Effect v4 RC August Recap](https://www.effect.website/blog/effect-v4-rc-august-recap).
+
+> Verificado: 2026-09-28. **Effect-TS 4.0.0-rc.115** (production RPC resilience — `effect` pin in worker package.json). `rc.118` latest RC as of 2026-09-28 ([npm rc dist-tag](https://registry.npmjs.org/effect)). No known breakings for worker's CB/Schedule/timeout/Fiber usage. Cockatiel **ELIMINADO** del worker (no está en package.json) — skill lo mantiene como referencia/alternativa. ws: npm latest **v8.21.3** (Aug 2026). CVE-2026-22036 (undici) y ws DoS (tiny-fragment OOM) ya cubiertos en skill. **Skynet RPC sunset (Q1 2026)**: priority → Alchemy → Chainstack → dRPC → public. ioredis v6 stable: RESP3 por defecto, `replyMapping: "resp3"`, blockingTimeout opt-in, Diagnostics Channel telemetry.
 
 > **viem 2.55.18 — cambios relevantes para CryptoDuels (2026-08-11):**
 > - **SIWE RFC 3339 (BREAKING)** — `verifySiweMessage` ahora exige que el campo `expirationTime` y `notBefore` del SIWE message sean strings RFC 3339 válidos (ej: `2026-08-19T10:30:00Z`). Si CryptoDuels construye manualmente el SIWE message con formato no RFC-3339 (ej: `2026-08-19 10:30:00`), `verifySiweMessage` lanzará `SIWE_EXPIRED_INVALID` → auth fallará para todos los jugadores nuevos. **Fix**: usar `new Date().toISOString()` para timestamps SIWE. Source: github.com/wevm/viem/pull/4990.
@@ -183,6 +185,7 @@ Caller (saga, listener, operator)
 | `AbortSignal.any()` | Merge fiber signal + per-call controller + caller signal for transport abort | Node 22+ / viem |
 | `Pool.use` (rc.112) | Scope-free pool for connection pooling (no `Scope.provide` needed) | [PR #7402](https://github.com/Effect-TS/effect/pull/7402) |
 | `SchemaBinary` (rc.112) | Compact binary codec derived from Schema for RPC serialization | [PR #7366](https://github.com/Effect-TS/effect/pull/7366) |
+| Socket pull-based | `.reader`/`.writer` scoped streams; `Effect.retry` para reconnect; reemplaza push-based model | [Socket API](https://github.com/Effect-TS/effect/blob/main/packages/effect/src/Socket.ts) |
 
 ### effect-rpc-layer.ts — the main entry point
 
