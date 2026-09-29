@@ -71,9 +71,9 @@ file removal, supply-chain gate, `secret-scan.yml` header accuracy, `docs/HOOKS-
 
 | ID | Task | Route | Status | Evidence |
 |----|------|-------|--------|----------|
-| T5 | Delete dead hook entry points: `scripts/setup-hooks.sh`, `.pre-commit-hooks.yaml`, `.commit-msg-auto-seq.txt` | inline (mechanical deletion) | pending | |
-| T7 | Correct the `secret-scan.yml` header so it matches the schedule-gated CI policy | inline (comment edit) | pending | |
-| T1 | pre-commit: preserve staged file paths in the TruffleHog copy, pass `.trufflehogignore`, add `biome check --staged` gate | delegated → `gentle-ai-worker` | pending | |
+| T5 | Delete dead hook entry points: `scripts/setup-hooks.sh`, `.pre-commit-hooks.yaml`, `.commit-msg-auto-seq.txt` | inline (mechanical deletion) | **done** | `fdc9f110` |
+| T7 | Correct the `secret-scan.yml` header so it matches the schedule-gated CI policy | inline (comment edit) | **done** | `fdc9f110` |
+| T1 | pre-commit: preserve staged file paths in the TruffleHog copy, pass `.trufflehogignore`, add `biome check --staged` gate | delegated → `gentle-ai-worker` | **done** | `b3ca0e1a` |
 | T6 | pre-commit: supply-chain gate — `pnpm audit --prod --audit-level high` plus a <7-days freshness check on newly added/changed dependencies, with an exceptions file; new `scripts/hooks/check-new-deps.mjs` + tests | delegated → `gentle-ai-worker` | pending | |
 | T2 | pre-push: stop skipping TruffleHog when Semgrep is missing/crashed, unify excludes on `.trufflehogignore`, replace the whole-worktree scan with a bounded scan of the pushed range, add the type-check gate | delegated → `gentle-ai-worker` | pending | |
 | T3 | post-checkout hook: `pnpm install` when the checked-out ref changes `pnpm-lock.yaml`/`package.json`; wire it in `package.json` → `simple-git-hooks` | delegated → `gentle-ai-worker` | pending | |
@@ -82,6 +82,11 @@ file removal, supply-chain gate, `secret-scan.yml` header accuracy, `docs/HOOKS-
 
 Order: T5 → T7 → T1 → T6 → T2 → T3 → T4 → T8. T4's assertions live with the tasks they verify
 where possible; the cross-cutting `bash -n` sweep lands in T4.
+
+Route declaration (evidence): T5/T7 inline because they are mechanical deletions and a comment
+edit already fully understood (Work Routing Ladder §1). T1/T6/T2/T3/T4/T8 delegated because each
+touches 2+ non-trivial files (Mandatory Delegation Trigger 2, multi-file write rule) — one
+`gentle-ai-worker` at a time, foreground, no parallel writers.
 
 ## Acceptance criteria / checks
 
@@ -112,14 +117,34 @@ where possible; the cross-cutting `bash -n` sweep lands in T4.
 | `gitleaks` on this machine | not installed → local edge gate stays TruffleHog |
 | `--since-commit` + `--max-depth` semantics | verified locally: base = start commit, depth = walk bound |
 
+## Review record (RDD)
+
+| Commit | Tier | Assessment | Native review | Outcome |
+|---|---|---|---|---|
+| `fdc9f110` | high (`process_boundary` on `scripts/setup-hooks.sh`, `shell_source` on `secret-scan.yml`) | `gentle_review assess` base `f46b40c0`,384 lines,5 paths | lineage `review-72ea6717551d5d7c`,4 lenses, approved + acknowledged (authority burned) | **approved**,7 advisory findings, all informational (2 readability on this document,2 reliability,3 resilience) |
+| `fdc9f110` | — | independent verifier `gentle-ai-verify` | — | VERIFIED (8/8 commands,52/52 hook tests,0 lint errors) |
+| `b3ca0e1a` | high (`process_boundary` + `shell_source` on `scripts/hooks/collect-staged.sh`) | `gentle_review assess` base `fdc9f110`,195 lines,3 paths | see row below | see row below |
+| `b3ca0e1a` | — | independent verifier `gentle-ai-verify` | — | VERIFIED (nested-path behaviour proven, no `eval` left, exactly3 paths,57/57 tests,0 lint errors) |
+
+**Known follow-ups recorded (advisory, not blocking):** `scripts/hooks/pre-commit.sh` lost its
+trailing newline during the T1 rewrite — restore it with the next shell-script work unit (T2);
+the `-x .trufflehogignore` flag was proven functionally honoured at commit time (the commit's own
+TruffleHog step ran it without an exclude-file error), but the unit test asserts wiring, not
+runtime resolution.
+
 ## Progress
 
 - [x] Audit delivered (4 defects,3 dead pieces, proposal) — Engram `#5745`
 - [x] Director approval: phases0/1/2/4, phase3 (GGA) declined
+- [x] Chain strategy chosen: `stacked-to-main`
 - [x] Branch `feat/hooks-hardening` created from `origin/main`
-- [ ] T5, T7, T1, T6, T2, T3, T4, T8
+- [x] T5 + T7 → commit `fdc9f110` → review approved, boundary advanced to `fdc9f110`
+- [x] T1 → commit `b3ca0e1a` (57 hook tests, Biome gate live end-to-end: it ran and passed on the
+  commit itself) → independent verification VERIFIED → native review pending this evidence commit
+- [ ] T6, T2, T3, T4, T8
 - [ ] Full check sweep + `gentle_review` inspect before reporting completion
 
 ## Next step
 
-Start T5 (mechanical deletions) and T7 (comment fix), then dispatch T1 to `gentle-ai-worker`.
+Assess and review the T1 work unit (`b3ca0e1a` + this evidence commit) as one candidate, then
+dispatch T6 (supply-chain gate) to `gentle-ai-worker`.
