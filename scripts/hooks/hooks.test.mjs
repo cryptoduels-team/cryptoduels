@@ -602,3 +602,35 @@ test('pre-commit.sh — header documents chain in order', () => {
     lastIdx = idx;
   }
 });
+
+/* ------------------------------------------------------------------ */
+/*  28 — push loop binds LOCAL_REF (set -u safe)                       */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — the push loop binds LOCAL_REF, never the throwaway _LOCAL_REF', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  assert.ok(
+    content.includes('read -r LOCAL_REF LOCAL_SHA'),
+    'the push loop must bind LOCAL_REF: the rev-list fallback expands $LOCAL_REF under set -u',
+  );
+  assert.ok(
+    !content.includes('_LOCAL_REF'),
+    'a throwaway _LOCAL_REF would leave every $LOCAL_REF expansion unbound and abort the hook',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  29 — bounded scan base is the remote head, not the push tip        */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — --since-commit starts at the remote head so the pushed range is scanned', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  assert.ok(
+    content.includes('--since-commit="$REMOTE_SHA"'),
+    'the bounded scan must start at the remote head: trufflehog scans descendants of --since-commit, so starting at the push tip scans nothing',
+  );
+  assert.ok(
+    !content.includes('--since-commit="$LOCAL_SHA"'),
+    'starting the scan at the push tip leaves the newly pushed commits unscanned (silent fail-open)',
+  );
+});

@@ -115,7 +115,7 @@ touches 2+ non-trivial files (Mandatory Delegation Trigger 2, multi-file write r
 | `pnpm audit --prod --audit-level high` |0.57 s, network reachable |
 | Biome `noConsole` over repo scope |2,298 warnings /1,601 files → not enabling |
 | `gitleaks` on this machine | not installed → local edge gate stays TruffleHog |
-| `--since-commit` + `--max-depth` semantics | verified locally: base = start commit, depth = walk bound |
+| `--since-commit` + `--max-depth` semantics | controlled probe (2-commit repo, planted secret): the scan covers the **descendants** of the base — `base=tip` →**0** chunks, `base=remote head` → the new commits. The bounded scan must therefore start at the remote head |
 
 ## Review record (RDD)
 

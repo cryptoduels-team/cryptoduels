@@ -136,7 +136,7 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 2. **F3-G7 file-size gate** — `scripts/check-file-size.mjs`. Differential: solo bloquea cuando el push mueve un archivo a través del threshold de 400 LoC. Pre-existing violators permanecen silenciosos (fail-hard).
 3. **Type-check gate** — `pnpm type-check`. Bloquea regressiones de tipo antes del push. Si `pnpm` no está en PATH → skip + warn.
 4. **Semgrep security scan** — `semgrep scan` con `p/security-audit` + `p/smart-contracts` sobre `*.ts`, `*.tsx`, `*.sol` (excluye `node_modules`, `.next`, `dist`). Crashed Semgrep → warn + continue. Semgrep findings → set `SEMGREP_BLOCK=1` (deferred block, evaluated after TruffleHog).
-5. **TruffleHog pushed range scan** — lee stdin (protocolo pre-push: `<local ref> <local sha> <remote ref> <remote sha>`). New branch (all-zeros remote sha) → full history scan. `rev-list --count` → `--since-commit=<local_sha>` + `--max-depth=<N>` bounded scan. `rev-list` failure → warn + full history scan. Empty stdin → full history scan. Single exclude file: `.trufflehogignore`.
+5. **TruffleHog pushed range scan** — lee stdin (protocolo pre-push: `<local ref> <local sha> <remote ref> <remote sha>`). New branch (all-zeros remote sha) → full history scan. `rev-list --count` → `--since-commit=<remote_sha>` + `--max-depth=<N>` bounded scan (trufflehog recorre los **descendientes** del base, así que la base es la cabeza remota: empezar en el tip del push escanearía **cero** commits). `rev-list` failure → warn + full history scan. Empty stdin → full history scan. Single exclude file: `.trufflehogignore`.
 
 **commit-msg** (`scripts/hooks/commit-msg.sh`):
 
