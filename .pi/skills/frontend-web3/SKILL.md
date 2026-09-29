@@ -48,7 +48,7 @@ metadata:
 
 Wallet connection, USDC flows, on-chain reads, WS client, game plugins, and transaction UX for Ronin.
 
-> **Verificado: 2026-09-22** — refresh mensual, grupo `web3`.
+> **Verificado: 2026-09-29** — refresh ante cambios API tanto-widget y Privy on-ramp.
 > **Wagmi v3 (latest 3.7.7, 2026-08-27)**: Breaking changes from v2 (connectors as peer deps, hook renames, Tempo Amount, TX fixes). tanto-widget is still on Wagmi v2 — do NOT upgrade wagmi ahead of tanto-widget support. Pin `wagmi: ^2` in `package.json` (latest v2 is still 2.19.5, peer `viem: 2.x` — pin decision unchanged). 3.7.7 = patch only: fixes Tempo Zone action compatibility with viem 2.56.0 + Metro connector crash; bumps @wagmi/core 3.6.5, @wagmi/connectors 8.2.0 (min `accounts` peer 0.18). [fuente: wagmi 3.7.7 release](https://github.com/wevm/wagmi/releases/tag/wagmi%403.7.7), [fuente: wagmi 2.19.5 on npm](https://registry.npmjs.org/wagmi/2.19.5). See §14 and §17 for full migration map.
 > **Viem ^2.56.7 (apps/web, 2026-09)**: apps/web pinned `^2.56.7`. 2.56.0 breaking changes scoped entirely to `viem/tempo` — no impact on CryptoDuels. **2.57.x breaking changes:** (1) modular entrypoints REMOVED — import from `viem` directly; (2) `logIndex`/`transactionIndex` on `Log` changed from `bigint` to `number`; (3) `prepareRequest` → `prepareTransactionRequest` moved to `viem/actions`. See §14 for full migration details. [fuente: package.json], [fuente: viem migration guide](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)
 > **TanStack Query 5.103.1 (apps/web):** `queryClient.fetchQuery`, `prefetchQuery`, `ensureQueryData` DEPRECATED → use `queryClient.query()` / `queryClient.infiniteQuery()`. New exports: `FocusManager`, `OnlineManager`, `TimeoutManager` types. [fuente: TanStack Query CHANGELOG](https://github.com/TanStack/query/blob/main/packages/query-core/CHANGELOG.md)
@@ -76,7 +76,7 @@ layout.tsx (Server Component)
 └── Providers ('use client')
     └── WagmiProvider (config)
         └── QueryClientProvider
-            └── TantoProvider (clientId, initialChainId)
+            └── TantoProvider (config: {clientId, initialChainId, createAccountOnConnect, hideConnectSuccessPrompt}, theme: oklch custom)
                 └── {children}
 ```
 
@@ -84,7 +84,7 @@ layout.tsx (Server Component)
 - Chains: `ronin` (2020) + `saigon` (202601) from `viem/chains`
 - `keylessWalletConfig` enables Waypoint (social login)
 - `walletConnectConfig` enables WalletConnect v2
-- `multiInjectedProviderDiscovery` — EIP-6963 support (default `true`). Discovers all injected wallets without `window.ethereum` conflicts. **v3: renombrado a `providerDiscovery`** (#5128).
+- `multiInjectedProviderDiscovery` — EIP-6963 support (default `true` in `getDefaultConfig()`). Pass `{ multiInjectedProviderDiscovery: false }` to disable. **v3: renombrado a `providerDiscovery`** (#5128).
 - `createAccountOnConnect` — new TantoProvider option. Auto-creates Ronin Account on connect (for Ronin Referral Program). Requires `clientId`
 - SSR hydration: `cookieToInitialState(wagmiConfig, headers().get("cookie"))`
 - Next.js webpack fix required: `fs: false, net: false, tls: false` + externals
@@ -97,7 +97,7 @@ layout.tsx (Server Component)
 
 ### Drop-in Button
 import { TantoConnectButton } from "@sky-mavis/tanto-widget";
-// Handles all wallet types: Ronin Wallet, Waypoint, WalletConnect
+// Supported wallets: Ronin Wallet, Ronin Waypoint/Stash, WalletConnect v2, Coinbase Wallet, Safe Wallet, injected EIP-6963
 <TantoConnectButton label="Connect Wallet" />
 
 ### Chain Switching
@@ -106,6 +106,47 @@ const { switchChain } = useSwitchChain();
 switchChain({ chainId: 2020 }); // Ronin mainnet
 
 **Deep dive:** [references/tanto-widget-setup.md](references/tanto-widget-setup.md)
+
+### Embedded Wallet UI (no modal)
+
+Para integrar el connection UI directamente en la página (no como modal popup):
+
+```tsx
+import { TantoEmbeddedWidget } from "@sky-mavis/tanto-widget";
+// Renders inline wallet connection — useful for dedicated /connect pages
+<TantoEmbeddedWidget />
+```
+
+### Custom Connect Button (render prop)
+
+Para control total sobre el botón de conexión:
+
+```tsx
+import { TantoConnectButton } from "@sky-mavis/tanto-widget";
+
+<TantoConnectButton>
+  {({ isConnected, showModal, address, rns, chainId }) =>
+    isConnected ? (
+      <p>{rns || address} (chain {chainId})</p>
+    ) : (
+      <button onClick={showModal}>Connect Wallet</button>
+    )
+  }
+</TantoConnectButton>
+```
+
+[fuente: tanto-kit README](https://github.com/skymavis/tanto-kit/blob/main/packages/widget/README.md)
+
+### Programmatic Modal Control
+
+Usa el hook `useTantoModal()` para abrir/cerrar el modal programáticamente:
+
+```tsx
+import { useTantoModal } from "@sky-mavis/tanto-widget";
+const { open, show, hide } = useTantoModal();
+```
+
+`open` es boolean (¿modal abierto?), `show()` y `hide()` son funciones.
 
 ---
 
@@ -287,14 +328,14 @@ const { data: fees } = useEstimateFeesPerGas({ chainId: 2020 });
 1. **Waypoint Trial Mode:** Max 200 users, 50 RON. Contactar PoC Sky Mavis para allowlist. Smart wallet +28% MAU (DappRadar Q1 2026).
 2. **Trusted Domain:** Register in Ronin Ecosystem Projects — unverified warning sin esto.
 3. **RNS:** useRnsName() built-in tanto widget. useRnsAddress() para resolver nombre -> direccion.
-4. **Fiat on-ramp:** @sky-mavis/waypoint/deposit — Transak/Moonpay/Ramp. Prefix `ronin:` para Ramp.
+4. **Fiat on-ramp (Privy `useDepositFunds`):** `useDepositFunds()` from `@privy-io/react-auth` — opens a funding modal supporting Stripe, MoonPay, and Meld. Call `depositFunds({ destination: { asset, chain: 'eip155:2020' }, fiat: {...} })`. Fiat sources: USD, EUR, GBP, AUD, BRL (50+ with KYB). Returns `{method: 'fiat', status: 'submitted'|'confirmed'}` or `{method: 'crypto', status: 'address_shown'|'completed'}`. Crypto deposits use CAIP-2 chain identifiers. Requires authenticated session. Legacy `@sky-mavis/waypoint/deposit` (Transak/Moonpay/Ramp) — deprecated post-Stash migration.
 5. **Gas sponsoring:** Contactar Ronin para $20k grant — solo config, sin frontend code.
 6. **CSP headers:** WalletConnect + Waypoint necesitan CSP exceptions en Next.js config.
 7. **Next.js webpack fix:** `fs: false, net: false, tls: false` + externals para WalletConnect.
 8. **L2 completado 12-may-2026:** Hardfork completado, block 55,577,490. Chain ID 2020 sin cambios. Bloques 12x mas rapidos (~0.25s).
 9. **RPC limits:** 100 req/s public, provider dedicado para produccion. Usar `batch.multicall`.
 10. **BigInt to JSON:** JSON.stringify throws on BigInt — convertir a string primero.
-11. **EIP-6963:** tanto widget activa `multiInjectedProviderDiscovery` por defecto.
+11. **EIP-6963:** tanto widget activa `multiInjectedProviderDiscovery` por defecto en `getDefaultConfig()` (pasa `{ multiInjectedProviderDiscovery: false }` para desactivar).
 12. **createAccountOnConnect:** Nuevo flag TantoProvider — auto-crea Ronin Account (Referral Program).
 13. **Skynet RPC SUNSET:** Migrar a Alchemy/Chainstack/dRPC. Alchemy (300M CU free), Chainstack (3M req free), dRPC ($49+/mo).
 

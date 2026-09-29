@@ -35,7 +35,7 @@ metadata:
     last_refresh: "2026-09-29"
 ---
 
-> **Verificado 2026-09-29** (pin sync — viem ^2.56.7, jose ^6.2.12, tanto-widget ^0.0.5).
+> **Verificado 2026-09-29** (Privy Stash access-tokens ES256/issuer/audience + gas sponsorship token-gas + fiat on-ramp useDepositFunds — curl verificado).
 > **CRITICAL: Ronin Waypoint → Ronin Stash (Privy) deprecation.
 > Waypoint fue reemplazado por Ronin Stash, powered by Privy (anuncio 16 jun 2026). Deadline: **30 September 2026** (extendido desde el 16-sep el 18-ago-2026) — después de esta fecha los NFTs, tokens y activos on-chain de Waypoint se pierden para siempre — los usuarios deberán migrar a Stash o seed phrase wallets. ([announcement](https://blog.roninchain.com/p/ronin-waypoint-is-now-ronin-stash), [deadline extension](https://x.com/TheRoninRadio/status/2091194686388232668))
 > Referencia Privy: ([docs](https://docs.privy.io/wallets/global-wallets/overview)).
@@ -180,75 +180,90 @@ Trial Mode limits son **silenciosos** — el usuario 201 receive error genérico
 
 > La Redirect URI debe coincidir EXACTAMENTE con la que se pasa en `redirectUrl` del SDK. Un mismatch falla silenciosamente con error CORS-like.
 
-## 8. Gas Sponsoring
+## 8. Gas Sponsoring (Privy — Stash)
 
-Operador CryptoDuels patrocina gas para que usuarios Stash/Waypoint nunca necesiten RON.
+Privy gestiona gas sponsorship directamente en el dashboard, **no** via un flag `gas: { enabled: true }` en el provider (ese patrón no existe en Privy docs).
 
-| Tipo | Financiado por | Quién configura |
-|------|----------------|----------------|
-| Global | Ronin | Ronin (5 txs gratis por nuevo usuario) |
-| Local Studio | Studio + Ronin (50/50 o studio 100%) | Studio via Ronin template |
+| Modo | Cómo se paga | Configuración |
+|------|--------------|---------------|
+| App covers (tu app paga) | Prepaid credits o postpaid billing | Privy Dashboard → `Billing > Fee sponsorship` |
+| User pays (token gas) | Stablecoin del wallet del usuario (USDC, USDT, EURC, USDG, USDC.e) — no necesita ETH | Privy Dashboard → configurar `sponsor_options` |
 
-Flujo: Stash/Waypoint verifica elegibilidad → Local Studio → Global → usuario paga.
+Flujo de `transfer` API: `sponsor_options` → Privy verifica elegibilidad → ejecuta tx patrocinada.
 
-**Scope para CryptoDuels:** cubrir `depositUSDC()` y `withdraw()` en Vault contract.
+> Gas Sponsoring de Privy solo cubre txs firmadas por el wallet Stash del usuario. `createDuel` lo envía el operador backend — no aplica.
 
-> Gas Sponsoring solo cubre txs firmadas por el usuario Stash/Waypoint. `createDuel` lo envía el operador backend — no aplica.
+> **Gotcha**: `sponsor_options` en modo "user pays" exige que el asset esté habilitado en el dashboard para el chain específico. Error `400 — asset not configured` si no.
 
-## 9. Fiat On-Ramp
+**Referencia**: [Privy — Setting up gas sponsorship](https://docs.privy.io/wallets/gas-and-asset-management/gas/setup)
 
-```bash
-pnpm add @sky-mavis/waypoint
-```
+> **Legacy (era Waypoint)**: durante la transición existía el patrocinio de Ronin — Global (Ronin, 5 txs gratis por usuario nuevo) y Local Studio (Studio + Ronin 50/50). Verificar con Ronin si ese programa continúa bajo Stash.
 
-```ts
-import { Deposit } from '@sky-mavis/waypoint/deposit';
+## 9. Fiat On-Ramp (Privy)
 
-const deposit = new Deposit({ clientId: process.env.NEXT_PUBLIC_WAYPOINT_CLIENT_ID! });
-deposit.start({
-  walletAddress: `ronin:${address.replace(/^0x/, '')}`, // 'ronin:' prefix obligatorio
-  fiatAmount: minimumUsdc,
-  fiatCurrency: 'USD',
-  cryptoCurrencyCode: 'USDC',
-});
-```
+Privy integra fiat on-ramp via el hook `useDepositFunds` de `@privy-io/react-auth` — abre un modal que integra múltiples proveedores.
 
-Proveedores: Transak, Ramp Network, MoonPay, Onmeta.
+Proveedores disponibles: **Stripe** (Embedded Components for Crypto Onramp), **MoonPay**, **Meld** (requiere KYB para 50+ monedas). Soporte USD, EUR, AUD, BRL out-of-the-box.
 
-Mostrar solo cuando `vaultBalance < selectedTierAmount` y hay dirección Stash/Waypoint conectada.
+> **Legacy (era Waypoint)**: el deposit legacy `@sky-mavis/waypoint/deposit` (Transak/Ramp/Onmeta) es del modelo anterior a Stash/Privy. No usar en código nuevo.
+
+Mostrar solo cuando `vaultBalance < selectedTierAmount` y hay wallet Stash conectada.
+
+> **Testing**: Stripe onramp soporta `fiat.environment: 'sandbox'` para `depositFunds`. No requiere fondos reales.
+
+**Referencia**: [Privy — Deposit modal](https://docs.privy.io/wallets/funding/use-deposit-funds)
 
 ## 10. JWT Validation (Backend)
 
 > **CRITICAL**: Los JWKS de Waypoint se migran al keyset de Privy durante la transición Stash — el backend DEBE actualizarse programáticamente. En CryptoDuels la validación vive en `apps/worker/src/auth/waypoint.ts` (`WaypointValidator`) con **`jose`** (`createRemoteJWKSet` + `jwtVerify`) — NO `jwks-rsa`/`jsonwebtoken`.
 
-| Propiedad | Valor |
-|-----------|-------|
-| JWKS endpoint | `https://waypoint.roninchain.com/.well-known/jwks.json` (Viejo) → keyset Privy (Nuevo, URL sin publicar) |
-| Issuer | `https://id.skymavis.com` (Viejo) → modelo Privy (Nuevo, ver abajo) |
-| Audience | Tu Client ID del Developer Console |
-| Algorithm | **RSA** (`"kty":"RSA"`) — los keys reales devueltos por el endpoint son RSA; la documentación de ejemplo de Skymavis muestra EC P-256 pero el JWKS vivo devuelve claves RSA con kids `018fc914-2a28-72c5-800c-66a4232b7e39` y `018fc914-c950-7851-800c-a036c436d85d` ([endpoint](https://waypoint.roninchain.com/.well-known/jwks.json), [docs overview](https://docs.skymavis.com/mavis/ronin-waypoint/overview)) |
-| Key rotation | Cada 6 semanas (grace period 7 días) |
+| Propiedad | Valor (Waypoint — Viejo) | Valor (Stash/Privy — Nuevo) |
+|-----------|--------------------------|-----------------------------|  
+| JWKS endpoint | `https://waypoint.roninchain.com/.well-known/jwks.json` | No expone JWKS público (Privy Global Wallets **no** es OIDC/JWKS) |
+| Issuer | `https://id.skymavis.com` | `privy.io` |
+| Audience | Tu Client ID del Developer Console | Tu Privy App ID |
+| Algorithm | **RSA** (`RS256`) — keys reales devueltos por el endpoint ([endpoint](https://waypoint.roninchain.com/.well-known/jwks.json)) | **ES256** (ECDSA P-256 + SHA-256) — `importSPKI("...", "ES256")` con jose |
+| Key source | JWKS endpoint auto-refresh via `createRemoteJWKSet` | SPKI copy-paste del Privy Dashboard (`Configuration > App settings`) o `jwtVerificationKey` en `PrivyClient` |
+| Key rotation | Cada 6 semanas (grace period 7 días) | No aplica — key estática desde dashboard |
 
 ```ts
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createRemoteJWKSet, jwtVerify, importSPKI } from 'jose';
 
-// jose auto-caches keys; cooldownDuration = min interval between refreshes
-// NOTE: JWKS endpoint returns RSA keys (kty: RSA). EC P-256 in example docs
-// is inaccurate — the live endpoint uses RSA-SHA256.
-const jwks = createRemoteJWKSet(new URL('https://waypoint.roninchain.com/.well-known/jwks.json'), {
-  cooldownDuration: 30_000,
-});
-
-const { payload } = await jwtVerify(token, jwks, {
+// ═══════════════════════════════════════════════════════════
+// Viejo: Waypoint (RSA, JWKS remote) — apps/worker/src/auth/waypoint.ts
+// ═══════════════════════════════════════════════════════════
+const jwks = createRemoteJWKSet(
+  new URL('https://waypoint.roninchain.com/.well-known/jwks.json'),
+  { cooldownDuration: 30_000 }
+);
+const { payload: waypointPayload } = await jwtVerify(token, jwks, {
   issuer: 'https://id.skymavis.com',
-  audience: clientId, // Developer Console CLIENT ID — never omit
+  audience: clientId,       // Developer Console CLIENT ID
   clockTolerance: '60s',
-  // Explicit algorithm policy — RSA keys only (not EC P-256 from example docs)
-  algorithms: ['RS256'],
+  algorithms: ['RS256'],    // RSA keys only
 });
+
+// ═══════════════════════════════════════════════════════════
+// Nuevo: Privy Stash (ES256, SPKI/jose) — cuando se migre
+// ═══════════════════════════════════════════════════════════
+// Opción A — jose manual (recommended para backend propio):
+const verificationKey = await importSPKI(
+  process.env.PRIVY_VERIFICATION_KEY!,  // SPKI copy del Privy Dashboard
+  'ES256'
+);
+const { payload: privyPayload } = await jwtVerify(token, verificationKey, {
+  issuer: 'privy.io',
+  audience: process.env.PRIVY_APP_ID!,  // Privy App ID (no Client ID)
+  clockTolerance: '60s',
+  // ES256 es automático con importSPKI(..., 'ES256')
+});
+
+// Verificación: ver la doc oficial de Privy — https://docs.privy.io/authentication/user-authentication/access-tokens
 ```
 
 Ver implementación completa en `references/waypoint-examples.md` (§waypoint-jwt-validator.ts).
+
+> **Nota de migración**: Cuando se publique la integración server-side de Stash, revalidar el flow de `POST /auth/waypoint` contra la documentación de Privy — no asumir el swap del JWKS. El modelo de tokens Privy es un access token JWT ES256 firmado con SPKI desde el dashboard, no un JWKS remoto como Waypoint.
 
 **jose 6.2.10 (2026-08-21):** endurece sin romper API — exige políticas de verificación explícitas, rechaza duraciones inválidas y metadata de clave ausente en JWKS, y rechaza protected header vacío y JWE AAD inválido ([release](https://github.com/panva/jose/releases/tag/v6.2.10)). El proyecto ya está en `^6.2.12` (`apps/worker`); regression-checkear `WaypointValidator` y `apps/worker/src/auth/waypoint.test.ts` tras cualquier bump.
 
@@ -260,10 +275,10 @@ Ver implementación completa en `references/waypoint-examples.md` (§waypoint-jw
 
 | Auth Type | Protocol | Token | Endpoint |
 |-----------|----------|-------|----------|
-| Stash/Waypoint | OAuth/OIDC (Privy → Skymavis) | JWT ID token | `POST /auth/waypoint` |
-| Ronin Wallet | SIWE (EIP-4361) | Signed message | `POST /auth/siwe` |
+| Stash (Privy) | OAuth/OIDC | JWT access token (ES256, issuer `privy.io`) | `POST /auth/waypoint` |
+| Ronin Wallet | SIWE (EIP-4361) | Signed message (ECDSA secp256k1) | `POST /auth/siwe` |
 
-Ambos resultan en sesión backend con dirección Ronin. Usar `sub` del JWT como address Stash/Waypoint.
+Ambos resultan en sesión backend con dirección Ronin. Usar `sub` del JWT como address Stash.
 
 **Flujo completo (dual auth Waypoint + SIWE, hook `useAuthMethod`) en `references/waypoint-examples.md`.**
 

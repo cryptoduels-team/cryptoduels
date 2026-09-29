@@ -36,7 +36,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-09-30 (viem latest 2.57.0 — **next bump**, outside current range `^2.56.7`; breaking: modular entrypoints removed, `viem/siwe` intact; patch #5132: `parseSiweMessage` fix for `resources`; jose 6.2.12 — latest, project already on `^6.2.12`; ws 8.22.0 — within `^8.21.3`; SIWE RFC 3339; tanto-widget 0.0.5 pin; EIP-4361 Final; ERC-1271 Final; ERC-6492 supported; EIP-1898 blockHash pinning; EIP-7702 not on Ronin; Waypoint→Stash CRITICAL — deadline **2026-09-30**; @safe-global/siwe removed; Privy global wallets gated ("Request access"); Wagmi 3.7.7 latest; wagmi v3 breaking cataloged)
+> Verificado: 2026-09-29 (update) — viem latest 2.57.0; patch #5132 `parseSiweMessage`; jose 6.2.12; ws 8.22.0; SIWE standalone migration: `spruceid/siwe` → `signinwithethereum/siwe` (+ parser) npm `@signinwithethereum/siwe@4.2.1`; CryptoDuels usa `viem/siwe`, no migra; tanto-widget 0.0.5; EIP-4361/1271/6492/1898; EIP-7702 not on Ronin; Waypoint→Stash CRITICAL **2026-09-30**; @safe-global/siwe removed; Privy gated; Wagmi 3.7.7
 
 ## Context Economy
 
@@ -68,6 +68,23 @@ metadata:
 | jose | JWT signing/verification (session) | ^6.2.12 |
 | ws | WebSocket server (WS auth flow) | ^8.21.3 |
 | @safe-global/siwe | DEPRECATED — usar viem/siwe | N/A |
+
+> **⚠️ Ecosistema del paquete standalone `spruceid/siwe`: migración confirmada**
+>
+> El paquete standalone `siwe` (npm, latest 3.0.0, mantenedor `skgbafa`/`w4ll3`, ultimo publish 2025-01-21) corresponde al repositorio `spruceid/siwe` (archived? no, pero sin pushes desde 2025-05-30, 1122 ★).
+>
+> La comunidad SIWE migró el repositorio a una nueva organización:
+>
+> | Repo | Estado |
+> |------|--------|
+> | `spruceid/siwe` | Estancado — ultimo push 2025-05-30, sin maintainer activo |
+> | `signinwithethereum/siwe` | Activo — push 2026-09-01, homepage `siwe.xyz`, 11 ★ |
+>
+> npm: `@signinwithethereum/siwe` latest 4.2.1 (pub 2026-09-01), depende de `@signinwithethereum/siwe-parser` 4.2.1. Autor: **Ethereum Identity Foundation**. License: Apache-2.0. Peer deps: viem `^2.7.0` / ethers `^5.7.0 || ^6.13.0`.
+>
+> Nueva API (confirmada via README): `configure(await createConfig(rpcUrl))` + `SiweMessage.verify(params, opts)` → `{ success, data, error }`. README: <https://github.com/signinwithethereum/siwe/blob/main/packages/siwe/README.md>
+>
+> **CryptoDuels no depende de este paquete.** Usamos `viem/siwe` directamente (`verifySiweMessage`, `parseSiweMessage`), sin importación del standalone. La migracion del standalone no afecta a CryptoDuels.
 
 **viem/siwe** es la unica lib que usamos para SIWE. Soporta EIP-4361 (message), EIP-1271 (smart wallet), EIP-6492 (pre-deployed wallets), EIP-1898 (blockHash pinning).
 
