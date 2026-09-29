@@ -25,6 +25,9 @@ concurrency:
   group: bdd-mutation-${{ github.ref }}
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 jobs:
   policy-guard:
     if: github.event_name == 'workflow_dispatch'

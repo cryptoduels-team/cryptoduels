@@ -95,5 +95,6 @@ jobs:
         with:
           name: aderyn-results
           path: contracts/aderyn-results.json
+          retention-days: 14
         continue-on-error: true
         if: always()
