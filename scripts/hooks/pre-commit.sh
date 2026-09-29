@@ -43,9 +43,13 @@ fi
 # === Supply-chain freshness gate (T6) ===
 # Block commits that add or bump dependencies with versions published
 # less than 7 days ago, unless listed in dependency-exceptions.txt.
-if ! node scripts/hooks/check-new-deps.mjs; then
-  echo "Supply-chain gate: blocked — a staged dependency is too fresh. See above for details."
-  exit 1
+if command -v node >/dev/null 2>&1; then
+  if ! node scripts/hooks/check-new-deps.mjs; then
+    echo "Supply-chain gate: blocked — a staged dependency is too fresh. See above for details."
+    exit 1
+  fi
+else
+  echo "Supply-chain gate: node not found on PATH — skipping freshness check."
 fi
 
 # === .only / .skip / .todo policy enforce (F3-G2 / F3-G2b) ===

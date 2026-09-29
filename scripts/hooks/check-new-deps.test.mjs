@@ -199,6 +199,27 @@ test('parseExceptions — ignores comments and blank lines', async () => {
 /*  13b — exceptions reader must not crash the CLI                    */
 /* ------------------------------------------------------------------ */
 
+/* ------------------------------------------------------------------ */
+/*  31 — scoped package exception must split on the LAST @, not the first
+
+  Bug: indexOf('@') on '@babel/core@7.0.0' returns 0 (first @), so the
+  line.startsWith('@') branch is taken and the whole '@babel/core@7.0.0'
+  is stored as the name with no version — the exception never matches.
+
+  Fix: for scoped names, the separator is the last '@' that is not at index 0.
+*/
+
+test('parseExceptions — scoped package @babel/core@7.0.0 splits correctly', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { parseExceptions } = m;
+  const excs = parseExceptions('@babel/core@7.0.0\n@scope/pkg\n');
+  assert.equal(excs.length, 2);
+  assert.equal(excs[0].name, '@babel/core');
+  assert.equal(excs[0].version, '7.0.0');
+  assert.equal(excs[1].name, '@scope/pkg');
+  assert.equal(excs[1].version, undefined);
+});
+
 test('parseExceptions — accepts a Buffer (readFileSync without encoding)', async () => {
   const m = await import('./check-new-deps.mjs');
   const { parseExceptions } = m;
@@ -548,5 +569,232 @@ test('classifyAuditOutcome — "No known vulnerabilities found" is clean, not bl
       message: 'Command succeeded',
     }),
     'clean',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  32 — resolveSpec: core resolution tests                          */
+
+const resolveSpecTestCases = [
+  // exact pins
+  {
+    input: '1.2.3',
+    fixture: { versions: ['1.2.2', '1.2.3', '2.0.0'], 'dist-tags': {}, time: {} },
+    expected: '1.2.3',
+  },
+  {
+    input: 'v1.2.3',
+    fixture: { versions: ['1.2.2', '1.2.3', '2.0.0'], 'dist-tags': {}, time: {} },
+    expected: '1.2.3',
+  },
+  // caret range
+  {
+    input: '^1.2.3',
+    fixture: { versions: ['1.2.0', '1.2.3', '2.0.0'], 'dist-tags': {}, time: {} },
+    expected: '1.2.3',
+  },
+  // tilde range
+  {
+    input: '~1.2.0',
+    fixture: { versions: ['1.2.0', '1.2.5', '1.3.0'], 'dist-tags': {}, time: {} },
+    expected: '1.2.5',
+  },
+  // dist-tags
+  {
+    input: 'latest',
+    fixture: {
+      versions: ['1.0.0', '2.0.0'],
+      'dist-tags': { latest: '2.0.0', beta: '1.0.0' },
+      time: {},
+    },
+    expected: '2.0.0',
+  },
+  {
+    input: 'beta',
+    fixture: {
+      versions: ['1.0.0', '2.0.0'],
+      'dist-tags': { latest: '2.0.0', beta: '1.0.0' },
+      time: {},
+    },
+    expected: '1.0.0',
+  },
+  // non-registry specs → unresolvable
+  {
+    input: 'workspace:*',
+    fixture: { versions: ['1.0.0'], 'dist-tags': {}, time: {} },
+    expected: 'unresolvable-registry-spec',
+  },
+  {
+    input: 'file:../pkg',
+    fixture: { versions: ['1.0.0'], 'dist-tags': {}, time: {} },
+    expected: 'unresolvable-registry-spec',
+  },
+  {
+    input: 'link:../other',
+    fixture: { versions: ['1.0.0'], 'dist-tags': {}, time: {} },
+    expected: 'unresolvable-registry-spec',
+  },
+  {
+    input: 'git+https://github.com/foo/bar.git',
+    fixture: { versions: ['1.0.0'], 'dist-tags': {}, time: {} },
+    expected: 'unresolvable-registry-spec',
+  },
+  {
+    input: 'github:foo/bar',
+    fixture: { versions: ['1.0.0'], 'dist-tags': {}, time: {} },
+    expected: 'unresolvable-registry-spec',
+  },
+  {
+    input: 'npm:other@1.0.0',
+    fixture: { versions: ['1.0.0'], 'dist-tags': {}, time: {} },
+    expected: 'unresolvable-registry-spec',
+  },
+  // wildcard → highest
+  {
+    input: '*',
+    fixture: { versions: ['1.0.0', '2.0.0', '3.0.0'], 'dist-tags': {}, time: {} },
+    expected: '3.0.0',
+  },
+  {
+    input: 'x',
+    fixture: { versions: ['1.0.0', '2.0.0', '3.0.0'], 'dist-tags': {}, time: {} },
+    expected: '3.0.0',
+  },
+  // >= range
+  {
+    input: '>=2.0.0',
+    fixture: { versions: ['1.0.0', '2.0.0', '3.0.0'], 'dist-tags': {}, time: {} },
+    expected: '3.0.0',
+  },
+];
+
+test('resolveSpec — core resolution', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { resolveSpec } = m;
+  for (const tc of resolveSpecTestCases) {
+    assert.equal(resolveSpec(tc.input, tc.fixture), tc.expected, `resolveSpec(${tc.input})`);
+  }
+});
+
+test('checkNewDeps — exact pin old version passes with registry data', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { checkNewDeps } = m;
+  const now = Date.now();
+  const oldDate = new Date(now - 20 * 24 * 60 * 60 * 1000).toISOString();
+  const staged = { dependencies: { lodash: '4.17.21' } };
+  const head = { dependencies: {} };
+  const stagedParsed = { 'package.json': staged };
+  const headParsed = { 'package.json': head };
+  const registryData = {
+    versions: ['4.17.20', '4.17.21'],
+    'dist-tags': { latest: '4.17.21' },
+    time: { '4.17.20': oldDate, '4.17.21': oldDate },
+  };
+  const queryFn = () => Promise.resolve({ publishedAt: oldDate, error: null, registryData });
+  const result = await checkNewDeps({
+    stagedManifests: ['package.json'],
+    headManifests: headParsed,
+    stagedManifestsParsed: stagedParsed,
+    queryRegistryFn: queryFn,
+    runAuditFn: null,
+    timeoutMs: 5000,
+    exceptions: [],
+    limitDays: 7,
+    now,
+  });
+  assert.ok(!result.blocked, 'Old pinned version should pass');
+});
+
+/* ------------------------------------------------------------------ */
+/*  40 — checkNewDeps integration: ^ range resolving to old version    */
+
+test('checkNewDeps — ^ range resolving to old version passes', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { checkNewDeps } = m;
+  const now = Date.now();
+  const oldDate = new Date(now - 20 * 24 * 60 * 60 * 1000).toISOString();
+  const staged = { dependencies: { lodash: '^4.17.21' } };
+  const head = { dependencies: {} };
+  const stagedParsed = { 'package.json': staged };
+  const headParsed = { 'package.json': head };
+  const registryData = {
+    versions: ['4.17.20', '4.17.21'],
+    'dist-tags': { latest: '4.17.21' },
+    time: { '4.17.20': oldDate, '4.17.21': oldDate },
+  };
+  const queryFn = () => Promise.resolve({ publishedAt: oldDate, error: null, registryData });
+  const result = await checkNewDeps({
+    stagedManifests: ['package.json'],
+    headManifests: headParsed,
+    stagedManifestsParsed: stagedParsed,
+    queryRegistryFn: queryFn,
+    runAuditFn: null,
+    timeoutMs: 5000,
+    exceptions: [],
+    limitDays: 7,
+    now,
+  });
+  assert.ok(!result.blocked, '^ range resolving to old version should pass');
+});
+
+/* ------------------------------------------------------------------ */
+/*  41 — checkNewDeps integration: workspace: → warning, no block      */
+
+test('checkNewDeps — workspace: spec warns but does not block', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { checkNewDeps } = m;
+  const now = Date.now();
+  const staged = { dependencies: { 'my-pkg': 'workspace:*' } };
+  const head = { dependencies: {} };
+  const stagedParsed = { 'package.json': staged };
+  const headParsed = { 'package.json': head };
+  const registryData = { versions: [], 'dist-tags': {}, time: {} };
+  const queryFn = () => Promise.resolve({ publishedAt: null, error: null, registryData });
+  const result = await checkNewDeps({
+    stagedManifests: ['package.json'],
+    headManifests: headParsed,
+    stagedManifestsParsed: stagedParsed,
+    queryRegistryFn: queryFn,
+    runAuditFn: null,
+    timeoutMs: 5000,
+    exceptions: [],
+    limitDays: 7,
+    now,
+  });
+  assert.ok(!result.blocked, 'workspace: should not block');
+  assert.ok(
+    result.warnings.some((w) => w.includes('unresolvable') || w.includes('workspace')),
+    'checkNewDeps must emit a warning for unresolvable specs',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  42 — checkNewDeps integration: missing time[version] → warning     */
+
+test('checkNewDeps — missing time[version] warns but does not block', async () => {
+  const m = await import('./check-new-deps.mjs');
+  const { checkNewDeps } = m;
+  const now = Date.now();
+  const staged = { dependencies: { lodash: '4.17.21' } };
+  const head = { dependencies: {} };
+  const stagedParsed = { 'package.json': staged };
+  const headParsed = { 'package.json': head };
+  const registryData = { versions: ['4.17.21'], 'dist-tags': { latest: '4.17.21' }, time: {} };
+  const queryFn = () => Promise.resolve({ publishedAt: null, error: null, registryData });
+  const result = await checkNewDeps({
+    stagedManifests: ['package.json'],
+    headManifests: headParsed,
+    stagedManifestsParsed: stagedParsed,
+    queryRegistryFn: queryFn,
+    runAuditFn: null,
+    timeoutMs: 5000,
+    exceptions: [],
+    limitDays: 7,
+    now,
+  });
+  assert.ok(!result.blocked, 'missing time[version] should not block');
+  assert.ok(
+    result.warnings.some((w) => w.includes('time') || w.includes('4.17.21')),
+    'checkNewDeps must warn when time[resolvedVersion] is missing',
   );
 });
