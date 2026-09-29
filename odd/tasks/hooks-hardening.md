@@ -77,8 +77,8 @@ file removal, supply-chain gate, `secret-scan.yml` header accuracy, `docs/HOOKS-
 | T6 | pre-commit: supply-chain gate — `pnpm audit --prod --audit-level high` plus a <7-days freshness check on newly added/changed dependencies, with an exceptions file; new `scripts/hooks/check-new-deps.mjs` + tests | delegated → `gentle-ai-worker` | **done** | `b336680d` + correction `43f6f17e` |
 | T2 | pre-push: stop skipping TruffleHog when Semgrep is missing/crashed, unify excludes on `.trufflehogignore`, replace the whole-worktree scan with a bounded scan of the pushed range, add the type-check gate (absorbs the advisory fixes: `ACMR`, skip empty scans, trailing newlines) | delegated → `gentle-ai-worker` + parent fix | **done** | `f2872827` |
 | T3 | post-checkout hook: `pnpm install` when the checked-out ref changes `pnpm-lock.yaml`/`package.json`; wire it in `package.json` → `simple-git-hooks` | delegated → `gentle-ai-worker` | **done** | `dfda176b` + evidence *(this commit)* |
-| T4 | Hook tests: `bash -n` over every `scripts/hooks/*.sh`, wiring assertions for the new steps, five-hook assertion, executable regression test for the pre-push skip bug | delegated → `gentle-ai-worker` | **done** | *(sha in this commit)* |
-| T8 | `docs/HOOKS-INVENTORY.md`: new chain order, fail-open/fail-closed matrix, removed files, measurements, GGA decision | delegated → `gentle-ai-worker` | **done** | *(sha in this commit)* |
+| T4 | Hook tests: `bash -n` over every `scripts/hooks/*.sh`, wiring assertions for the new steps, five-hook assertion, executable regression test for the pre-push skip bug | delegated → `gentle-ai-worker` | **done** | `ca25de4d` |
+| T8 | `docs/HOOKS-INVENTORY.md`: new chain order, fail-open/fail-closed matrix, removed files, measurements, GGA decision | delegated → `gentle-ai-worker` | **done** | `ca25de4d` |
 
 Order: T5 → T7 → T1 → T6 → T2 → T3 → T4 → T8. T4's assertions live with the tasks they verify
 where possible; the cross-cutting `bash -n` sweep lands in T4.
@@ -134,6 +134,26 @@ touches 2+ non-trivial files (Mandatory Delegation Trigger 2, multi-file write r
 | `5f667ff4` (audit fix) | — | parent probe + RED tests30/33/34 | — | audit reachable end-to-end (lockfile staged → runs → clean → exit0) |
 | `dfda176b` + `222eedf6` (T3) | high (`process_boundary` on `package.json`, `shell_source`) | `gentle_review assess` base `5f667ff4`,146 lines,4 paths | lineage `review-d98c601d2684a87a`,3 of4 lenses admitted | **STUCK**: `review-reliability` refused twice with `binding_mismatch` (see below) |
 | `dfda176b` + `222eedf6` (T3) | — | independent verifier `gentle-ai-verify` | — | VERIFIED (11/11 commands, five hook keys, hook installed, flag=0 and flag=1 behaviour) |
+| `ca25de4d` (T4+T8) | `unassessable` (`schema-incompatible`, no diagnostic) → treated as high | `gentle_review assess` base `222eedf6` | lineage `review-b635d950d251b49b`,4 lenses in one group | **approved + acknowledged** (authority burned),20 advisory findings, all informational |
+| `ca25de4d` (T4+T8) | — | independent verifier `gentle-ai-verify` | — | VERIFIED (3 paths,103 tests,7 scripts swept by glob, doc chains match the code,13/13 matrix rows) |
+
+### Closure state (2026-09-29 end of feature)
+
+- `gentle_review inspect` on the final target returns `stop` / `target_already_acknowledged` —
+  HEAD is fully reviewed and the horizon is terminal. Nothing further to review on this branch.
+- Open lineage **`review-18e6cd83bb245c8c`** (T6): was blocked at
+  `targeted_validation_required` with the validator binding rejected on every route; the deferred
+  retry now fails earlier with `candidate view is missing or moved`, so the lineage cannot be
+  advanced without maintainer action (inspect authority / native recover / `D`).
+- Open lineage **`review-9f093e05ac868219`** (T2): terminal stop `native_stop_required` after
+  escalation (`unknown_causality` on `R1-supply-audit-dead`, since root-caused and fixed in
+  `5f667ff4`).
+- Open lineage **`review-d98c601d2684a87a`** (T3):3/4 lenses admitted; `review-reliability` refused
+  twice with `binding_mismatch` even though the preserved payload echoes the expected
+  `subject_hash`.
+- Two Gentle AI invocations failed in ways the controller cannot satisfy (validator binding
+  rejected; reviewer result refused despite a matching subject hash). A provider-defect handoff
+  requires the director's consent before anything is reported upstream.
 
 ### Second review defect: the reliability lens refuses to admit (T3 lineage)
 
@@ -263,12 +283,16 @@ runtime resolution.
 - [x] T3 → `dfda176b` (post-checkout hook, five `simple-git-hooks` keys,103 tests) + evidence
   `222eedf6`; independent verifier VERIFIED (11/11); native lineage `review-d98c601d2684a87a` has
   **3 of4 lenses admitted and the reliability lens refused twice (`binding_mismatch`)**
-- [x] T4+T8 → `bash -n` sweep over every hook script, chain-order assertion, and
-  `docs/HOOKS-INVENTORY.md` rewritten (five chains, fail-open/closed matrix, measurements,
-  deleted/added files, RDD review outcomes)
-- [ ] Closure: retry the T6 targeted validation, surface the T2 terminal stop and the T3 lens
-  refusal, full check sweep, `gentle_review` inspect, final report to the director
+- [x] T4+T8 → `ca25de4d` (`bash -n` glob sweep over7 scripts + chain-order assertion; inventory
+  rewritten with five chains, a13-scenario fail-open/closed matrix, measurements, deleted/added
+  files) → independent verifier VERIFIED → **native review approved + acknowledged** (lineage
+  `review-b635d950d251b49b`,20 advisory)
+- [x] Closure: final sweep green (103 tests, lint0 errors, type-check, `bash -n` on all7 scripts,
+  five hooks installed, tree clean,11 commits on `feat/hooks-hardening`); `gentle_review inspect`
+  → `stop / target_already_acknowledged` (HEAD fully reviewed)
+- [ ] Director decisions: three open lineages (T6 validation + missing candidate view, T2 terminal
+  stop, T3 refusing reliability lens) and whether to hand the two provider-side refusals upstream
 
 ## Next step
 
-Commit T4+T8, run the final check sweep, retry the T6 validation, then report.
+Report to the director and request the decisions above.
