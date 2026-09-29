@@ -13,6 +13,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+
 import { test } from 'node:test';
 
 const ROOT = process.cwd();
@@ -221,5 +225,115 @@ test('install-hooks.mjs — does not forward its own script path to the CLI', ()
   assert.ok(
     !content.includes('process.argv.slice(1)'),
     'install-hooks.mjs must not forward argv.slice(1): simple-git-hooks reads argv[2] as a config path',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  14 — pre-commit.sh includes biome check --staged gate             */
+/* ------------------------------------------------------------------ */
+
+test('pre-commit.sh — biome check --staged gate', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-commit.sh`, 'utf8');
+  assert.ok(
+    content.includes('biome check --staged'),
+    'pre-commit.sh must run "biome check --staged" after PATH bootstrap',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  15 — pre-commit.sh passes .trufflehogignore to TruffleHog         */
+/* ------------------------------------------------------------------ */
+
+test('pre-commit.sh — passes .trufflehogignore to TruffleHog', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-commit.sh`, 'utf8');
+  assert.ok(
+    content.includes('.trufflehogignore'),
+    'pre-commit.sh must pass .trufflehogignore to TruffleHog',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  16 — collect-staged.sh preserves nested paths                   */
+/* ------------------------------------------------------------------ */
+
+test('collect-staged.sh — preserves nested directory structure', () => {
+  const fs = require('node:fs');
+  const relA = 'scripts/hooks/a/fixed.txt';
+  const relB = 'scripts/hooks/b/fixed.txt';
+  const dest = `${ROOT}/scripts/hooks/.tmp-collect-test-dest`;
+
+  try {
+    fs.mkdirSync(`${ROOT}/scripts/hooks/a`, { recursive: true });
+    fs.mkdirSync(`${ROOT}/scripts/hooks/b`, { recursive: true });
+    fs.writeFileSync(`${ROOT}/${relA}`, 'content-a');
+    fs.writeFileSync(`${ROOT}/${relB}`, 'content-b');
+
+    const r = spawnSync(
+      'bash',
+      [
+        '-c',
+        `
+      source scripts/hooks/collect-staged.sh
+      printf '%s\\0' '${relA}' '${relB}' | collect_staged '${dest}'
+    `,
+      ],
+      {
+        cwd: ROOT,
+        encoding: 'utf8',
+        stdio: ['inherit', 'pipe', 'pipe'],
+      },
+    );
+    assert.equal(r.status, 0, `collect_staged failed: ${r.stderr ?? r.stdout ?? ''}`);
+
+    const aExists = existsSync(`${dest}/scripts/hooks/a/fixed.txt`);
+    const bExists = existsSync(`${dest}/scripts/hooks/b/fixed.txt`);
+    assert.ok(aExists, 'scripts/hooks/a/fixed.txt must exist in destination');
+    assert.ok(bExists, 'scripts/hooks/b/fixed.txt must exist in destination');
+  } finally {
+    fs.rmSync(`${ROOT}/scripts/hooks/a`, { recursive: true, force: true });
+    fs.rmSync(`${ROOT}/scripts/hooks/b`, { recursive: true, force: true });
+    fs.rmSync(dest, { recursive: true, force: true });
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/*  17 — Biome gate: decision predicate (no eval, no magic string)     */
+/*                                                                    */
+/*  Regression: the old gate used eval + matched on Biome's error     */
+/*  message text, so any file producing *only* warnings would block    */
+/*  the commit.  The gate must let Biome's own exit code decide.      */
+/* ------------------------------------------------------------------ */
+
+test('Biome gate — uses exit code, not eval or message matching', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-commit.sh`, 'utf8');
+  assert.ok(!content.includes('eval "'), 'Biome gate must not use eval');
+  assert.ok(
+    content.includes('git diff --cached --name-only --diff-filter=ACM | grep'),
+    'Biome gate must filter staged files by extension before running',
+  );
+  // No executable grep for "No files were processed"
+  const lines = content.split('\n');
+  const codeLines = lines.filter((l) => {
+    const trimmed = l.trim();
+    return trimmed.startsWith('#') === false && trimmed !== '';
+  });
+  const hasMagicStringGrep = codeLines.some(
+    (l) => l.includes('grep') && l.includes('No files were processed'),
+  );
+  assert.ok(
+    !hasMagicStringGrep,
+    'Biome gate must not grep for "No files were processed" in executable code',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  18 — TruffleHog: NUL-delimited transport (-z flag)                 */
+/* ------------------------------------------------------------------ */
+
+test('TruffleHog — uses git diff -z for safe filename transport', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-commit.sh`, 'utf8');
+  assert.ok(
+    content.includes('-z') && content.includes('git diff --cached --name-only'),
+    'TruffleHog must use git diff -z for NUL-delimited filename transport',
   );
 });
