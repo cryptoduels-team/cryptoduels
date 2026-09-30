@@ -31,6 +31,9 @@ import {
 import { chooseRecoveryStrategy, getBlockNumberSafe } from './listener-recovery-strategy.js';
 import { handleReorg } from './reorg-handler.js';
 
+/** Hard timeout for the startup replay of missed events (ms). */
+export const RECOVERY_TIMEOUT_MS = 120_000;
+
 export {
   chooseRecoveryStrategy,
   getBlockNumberSafe,
@@ -218,7 +221,7 @@ export class EventListener {
             try: () => this._replayMissedEventsInner(),
             catch: (e) => e,
           }),
-          120_000,
+          RECOVERY_TIMEOUT_MS,
           'replay-missed-events',
         ) as Effect.Effect<void, never>,
       );
@@ -276,6 +279,15 @@ export class EventListener {
       fromBlock,
       toBlock,
       strict: true,
+    });
+
+    // Deterministic ordering: sort by blockNumber asc, then logIndex asc.
+    // viem does not guarantee ordering — required for correct checkpointing.
+    logs.sort((a, b) => {
+      const bnA = a.blockNumber ?? 0n;
+      const bnB = b.blockNumber ?? 0n;
+      if (bnA !== bnB) return bnA < bnB ? -1 : 1;
+      return (a.logIndex ?? 0n) < (b.logIndex ?? 0n) ? -1 : 1;
     });
 
     // BDD tracking — count getContractEvents calls for backfill scenarios

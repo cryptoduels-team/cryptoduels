@@ -1,6 +1,9 @@
 import type { PongStateSnapshot } from '../games/pong/types.js';
 import type { CoinSide, GameType } from './duel.js';
-import type { ErrorCode } from './message.js';
+import type { WsErrorCode } from './ws-error-codes.js';
+
+/** Numeric wire format for WS error codes. */
+export type WsErrorNumber = (typeof WsErrorCode)[keyof typeof WsErrorCode];
 
 // ──────────────────────────────────────────────────────────────────────────────
 // Server → Client message shapes
@@ -23,7 +26,7 @@ export type ServerMessage =
       readonly type: 'auth:error';
       /** No correlationId — auth errors are connection-level, not request-level.
        *  Only one auth:siwe can be in-flight at a time per connection. */
-      readonly payload: { readonly code: ErrorCode; readonly reason: string };
+      readonly payload: { readonly code: WsErrorNumber; readonly reason: string };
     }
   | {
       readonly type: 'queue:joined';
@@ -220,8 +223,8 @@ export type ServerMessage =
   | {
       readonly type: 'error';
       /** No correlationId — generic error may not correlate to a specific request.
-       *  Client uses ErrorCode to determine which flow failed. */
-      readonly payload: { readonly code: ErrorCode; readonly message?: string };
+       *  Client uses WsErrorNumber (numeric wire format) to determine which flow failed. */
+      readonly payload: { readonly code: WsErrorNumber; readonly message?: string };
     }
   | {
       /** Initial Pong duel setup. Ack'd; server retries 3× at 5 s. Includes seed for mulberry32 (public — authoritative server makes prediction useless). */

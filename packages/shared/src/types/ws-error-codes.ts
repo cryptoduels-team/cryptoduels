@@ -1,0 +1,70 @@
+/**
+ * WebSocket error code registry.
+ *
+ * Standardized numeric error codes for WS `error` messages.
+ * Allocated per domain:
+ *   4000–4009  — protocol / transport errors
+ *   4010–4019  — message / request errors
+ *   4020–4029  — matchmaking / queue errors
+ *   4030–4039  — auth / session errors
+ *   4040–4049  — game / duel errors
+ *   4500       — internal server error
+ *
+ * Pattern: always use these codes in WS error envelopes.
+ * Never ad-hoc string error codes on the wire — use these instead.
+ */
+
+export const WsErrorCode = {
+  /** 4000 — Generic protocol error (malformed frame, etc.) */
+  PROTOCOL_ERROR: 4000,
+  /** 4001 — Unauthorized (invalid/expired SIWE token) */
+  UNAUTHORIZED: 4001,
+  /** 4002 — Invalid message (schema validation failure) */
+  INVALID_MESSAGE: 4002,
+  /** 4003 — Rate limited (too many messages from this client) */
+  RATE_LIMITED: 4003,
+  /** 4008 — Heartbeat timeout (no ping received within 60s) */
+  HEARTBEAT_TIMEOUT: 4008,
+  /** 4010 — Connection throttled (per-IP connection limit exceeded) */
+  CONNECTION_THROTTLED: 4010,
+  /** 4020 — Already in queue */
+  ALREADY_IN_QUEUE: 4020,
+  /** 4021 — Already in duel */
+  ALREADY_IN_DUEL: 4021,
+  /** 4022 — Not in queue */
+  NOT_IN_QUEUE: 4022,
+  /** 4030 — Auth expired (session lifetime exceeded) */
+  AUTH_EXPIRED: 4030,
+  /** 4031 — Auth failed (SIWE signature invalid) */
+  AUTH_FAILED: 4031,
+  /** 4040 — Duel not found */
+  DUEL_NOT_FOUND: 4040,
+  /** 4041 — Invalid choice */
+  CHOICE_INVALID: 4041,
+  /** 4042 — Choice timeout */
+  CHOICE_TIMEOUT: 4042,
+  /** 4500 — Internal server error (unexpected failure) */
+  INTERNAL_ERROR: 4500,
+} as const;
+
+/** All WsErrorCode values — used for validation at the WS boundary. */
+export type WsErrorCodeValue = (typeof WsErrorCode)[keyof typeof WsErrorCode];
+
+/** Map from WsErrorCode value to human-readable name. */
+export const WsErrorName: Record<WsErrorCodeValue, string> = {
+  [WsErrorCode.PROTOCOL_ERROR]: 'PROTOCOL_ERROR',
+  [WsErrorCode.UNAUTHORIZED]: 'UNAUTHORIZED',
+  [WsErrorCode.INVALID_MESSAGE]: 'INVALID_MESSAGE',
+  [WsErrorCode.RATE_LIMITED]: 'RATE_LIMITED',
+  [WsErrorCode.HEARTBEAT_TIMEOUT]: 'HEARTBEAT_TIMEOUT',
+  [WsErrorCode.CONNECTION_THROTTLED]: 'CONNECTION_THROTTLED',
+  [WsErrorCode.ALREADY_IN_QUEUE]: 'ALREADY_IN_QUEUE',
+  [WsErrorCode.ALREADY_IN_DUEL]: 'ALREADY_IN_DUEL',
+  [WsErrorCode.NOT_IN_QUEUE]: 'NOT_IN_QUEUE',
+  [WsErrorCode.AUTH_EXPIRED]: 'AUTH_EXPIRED',
+  [WsErrorCode.AUTH_FAILED]: 'AUTH_FAILED',
+  [WsErrorCode.DUEL_NOT_FOUND]: 'DUEL_NOT_FOUND',
+  [WsErrorCode.CHOICE_INVALID]: 'CHOICE_INVALID',
+  [WsErrorCode.CHOICE_TIMEOUT]: 'CHOICE_TIMEOUT',
+  [WsErrorCode.INTERNAL_ERROR]: 'INTERNAL_ERROR',
+} as const;

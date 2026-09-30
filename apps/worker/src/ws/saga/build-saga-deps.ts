@@ -7,10 +7,12 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
+import { withAbortTimeout } from '../../concurrency/abort-signal-timeout.js';
 import type { Config } from '../../config.js';
 import { logger } from '../../logger.js';
 import { cancelBotMatch, scheduleBotMatch } from '../../matchmaking/bot.js';
 import { restartQueueTimeout } from '../../matchmaking/queue-timeout.js';
+import { vaultAbi } from '../../operator/abi.js';
 import type { HandlerDeps } from '../handlers.js';
 import type { SagaDeps } from '../saga/create-duel-saga.js';
 import { buildOnReceiptSuccess } from '../saga/materialize-duel-from-receipt.js';
@@ -40,6 +42,26 @@ export function buildSagaDeps(opts: BuildSagaDepsOptions): SagaDeps {
 
   return {
     ...deps,
+    onChainDuelCheck: async (address: `0x${string}`): Promise<boolean> => {
+      try {
+        const inDuel = await withAbortTimeout(
+          deps.publicClient.readContract({
+            address: sharedDeps.config.vaultAddress as `0x${string}`,
+            abi: vaultAbi,
+            functionName: 'inDuel',
+            args: [address],
+          }),
+          3_000,
+        );
+        return Boolean(inDuel);
+      } catch {
+        logger.warn('saga:inDuel_check_failed', {
+          address,
+          note: 'continuing without on-chain check',
+        });
+        return false;
+      }
+    },
     onCompensationRequeue: (tid: number, gt: GameType | undefined) =>
       scheduleBotMatch(tid, gt, sharedDeps),
     onRequeuedTimeout: async (address) => {

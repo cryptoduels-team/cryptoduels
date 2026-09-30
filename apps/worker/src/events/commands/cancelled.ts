@@ -28,9 +28,9 @@ export interface DuelCancelledDeps {
 }
 
 export async function handleDuelCancelled(
-  args: DuelCancelledArgs,
-  ctx: DuelCancelledCtx,
-  deps: DuelCancelledDeps,
+  args: Readonly<DuelCancelledArgs>,
+  ctx: Readonly<DuelCancelledCtx>,
+  deps: Readonly<DuelCancelledDeps>,
 ): Promise<void> {
   const duelId = args.duelId.toString();
 

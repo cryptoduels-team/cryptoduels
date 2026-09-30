@@ -17,6 +17,7 @@ const mockConfig: Config = {
   port: 8080,
   chainId: 202601,
   roninRpcUrl: 'http://localhost:8545',
+  roninRpcFallbackUrls: '',
   roninWsUrl: 'ws://localhost:8545',
   roninWsApiKey: '',
   operatorPrivateKey: '0x0000000000000000000000000000000000000000000000000000000000000000',

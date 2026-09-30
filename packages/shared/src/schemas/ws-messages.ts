@@ -11,6 +11,7 @@
 import { z } from 'zod';
 import { isUlid } from '../lib/ulid.js';
 import { SKILL_GAME_TYPES } from '../types/duel.js';
+import { WsErrorCode } from '../types/ws-error-codes.js';
 
 /**
  * Skill-game preselection — accepts only CHESS (3) or PONG (4).
@@ -287,3 +288,40 @@ export const OutboundMessageSchema = z.discriminatedUnion('type', [
 ]);
 
 export type OutboundMessage = z.infer<typeof OutboundMessageSchema>;
+
+// ─── Error Message Schema ───────────────────────────────────────────
+
+/**
+ * Error message payload — standardized error code + human message.
+ * `code` MUST be one of WsErrorCode values (validated at the WS boundary).
+ */
+export const WsErrorMessagePayloadSchema = z.object({
+  code: z.union([
+    z.literal(WsErrorCode.PROTOCOL_ERROR),
+    z.literal(WsErrorCode.UNAUTHORIZED),
+    z.literal(WsErrorCode.INVALID_MESSAGE),
+    z.literal(WsErrorCode.RATE_LIMITED),
+    z.literal(WsErrorCode.HEARTBEAT_TIMEOUT),
+    z.literal(WsErrorCode.CONNECTION_THROTTLED),
+    z.literal(WsErrorCode.ALREADY_IN_QUEUE),
+    z.literal(WsErrorCode.ALREADY_IN_DUEL),
+    z.literal(WsErrorCode.NOT_IN_QUEUE),
+    z.literal(WsErrorCode.AUTH_EXPIRED),
+    z.literal(WsErrorCode.AUTH_FAILED),
+    z.literal(WsErrorCode.DUEL_NOT_FOUND),
+    z.literal(WsErrorCode.CHOICE_INVALID),
+    z.literal(WsErrorCode.CHOICE_TIMEOUT),
+    z.literal(WsErrorCode.INTERNAL_ERROR),
+  ]),
+  message: z.string().min(1).max(256),
+  cid: CorrelationId.optional(),
+});
+
+/** Full error envelope — type: 'error', v, ts, cid?, data with typed code. */
+export const WsErrorMessageSchema = z.object({
+  type: z.literal('error'),
+  v: versionField,
+  ts: z.number().int().positive().optional(),
+  correlationId: ulidField.optional(),
+  payload: WsErrorMessagePayloadSchema,
+});

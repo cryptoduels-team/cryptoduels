@@ -19,9 +19,9 @@ import type { DuelResolvedCtx, DuelResolvedDeps } from './resolved-types.js';
 export type { DuelResolvedCtx, DuelResolvedDeps } from './resolved-types.js';
 
 export async function handleDuelResolved(
-  args: DuelResolvedArgs,
-  ctx: DuelResolvedCtx,
-  deps: DuelResolvedDeps,
+  args: Readonly<DuelResolvedArgs>,
+  ctx: Readonly<DuelResolvedCtx>,
+  deps: Readonly<DuelResolvedDeps>,
 ): Promise<void> {
   const duelId = args.duelId.toString();
   const winner = args.winner.toLowerCase() as `0x${string}`;

@@ -45,10 +45,10 @@ export interface SkillDeps {
  * message (chess:game_over or pong:game_over).
  */
 export async function handleSkillDuelResolvedEvent(
-  args: SkillDuelResolvedArgs,
-  log: Log,
+  args: Readonly<SkillDuelResolvedArgs>,
+  log: Readonly<Log>,
   gameType: GameType,
-  deps: SkillDeps,
+  deps: Readonly<SkillDeps>,
 ): Promise<void> {
   const duelId = args.duelId.toString();
   const winner = args.winner.toLowerCase() as `0x${string}`;
@@ -133,10 +133,10 @@ export async function handleSkillDuelResolvedEvent(
  * notify players, route to game-specific terminal message.
  */
 export async function handleSkillDuelDrawDecidedEvent(
-  args: SkillDuelDrawDecidedArgs,
-  log: Log,
+  args: Readonly<SkillDuelDrawDecidedArgs>,
+  log: Readonly<Log>,
   gameType: GameType,
-  deps: SkillDeps,
+  deps: Readonly<SkillDeps>,
 ): Promise<void> {
   const duelId = args.duelId.toString();
   // Derive winner address from the VRF-decided winner index (1 or 2)

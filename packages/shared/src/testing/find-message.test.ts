@@ -12,7 +12,7 @@ const queueJoined: ServerMessage = {
 
 const errorMsg: ServerMessage = {
   type: 'error',
-  payload: { code: 'INVALID_TIER', message: 'bad tier' },
+  payload: { code: 4002, message: 'bad tier' },
 };
 
 const matchFound: ServerMessage = {

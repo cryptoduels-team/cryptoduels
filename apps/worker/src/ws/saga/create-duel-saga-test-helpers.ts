@@ -60,9 +60,16 @@ function createMockRedis() {
 }
 
 /** Saga tests use a simpler deps with empty config/publicClient/duelState. */
-export function makeDeps(overrides?: Partial<HandlerDeps>): HandlerDeps {
+export function makeDeps(
+  overrides?: Partial<HandlerDeps> & {
+    onChainDuelCheck?: (address: `0x${string}`) => Promise<boolean>;
+  },
+): HandlerDeps & {
+  onChainDuelCheck?: (address: `0x${string}`) => Promise<boolean>;
+} {
   const queue = new MatchmakingQueue();
   return {
+    onChainDuelCheck: overrides?.onChainDuelCheck,
     redis: createMockRedis() as unknown as Redis,
     matchmaking: overrides?.matchmaking ?? queue,
     duelCreator: {

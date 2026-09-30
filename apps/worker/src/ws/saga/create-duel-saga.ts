@@ -38,6 +38,46 @@ import type { DLQStore } from './dlq.js';
 import { DLQ_KEY, enqueueDLQ } from './dlq.js';
 import { createSagaEngine, type SagaContext, type SagaStep } from './saga-step.js';
 
+// ── On-chain inDuel pre-flight check ─────────────────────────────────
+
+function createOnChainInDuelCheckStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
+  return {
+    name: 'checkOnChainInDuel',
+    canRollback: false,
+    execute: async (ctx) => {
+      if (!deps.onChainDuelCheck) return; // best-effort, not a hard failure
+      try {
+        const player1InDuel = await deps.onChainDuelCheck(ctx.player1);
+        const player2InDuel = await deps.onChainDuelCheck(ctx.player2);
+        if (player1InDuel || player2InDuel) {
+          throw new PlayerAlreadyInDuelError(
+            player1InDuel ? ctx.player1 : ctx.player2,
+            player2InDuel ? ctx.player2 : ctx.player1,
+          );
+        }
+      } catch (err) {
+        if (err instanceof PlayerAlreadyInDuelError) throw err; // real violation
+        // RPC error or other transient: best-effort, log and proceed
+        logger.warn('saga:inDuel_check_failed', {
+          player1: ctx.player1,
+          player2: ctx.player2,
+          error: err instanceof Error ? err.message : String(err),
+          note: 'continuing without on-chain inDuel check',
+        });
+      }
+    },
+  };
+}
+
+class PlayerAlreadyInDuelError extends Error {
+  constructor(
+    public readonly inDuelPlayer: `0x${string}`,
+    public readonly otherPlayer: `0x${string}`,
+  ) {
+    super('Player already in duel');
+  }
+}
+
 // ── Circuit breaker for createDuel on-chain calls ────────────────────
 
 const duelCircuitBreaker = makeCircuitBreaker({
@@ -174,6 +214,8 @@ function createOnReceiptSuccessStep(deps: SagaDeps): SagaStep<DuelSagaContext> {
 // ── SagaDeps interface ───────────────────────────────────────────────
 
 export interface SagaDeps {
+  /** On-chain inDuel check — reads vault.inDuel(player) before createDuel tx. */
+  readonly onChainDuelCheck?: (address: `0x${string}`) => Promise<boolean>;
   readonly duelCreator: {
     createDuel(
       p1: `0x${string}`,
@@ -210,6 +252,7 @@ export interface SagaOptions {
 
 export { clearDuelWithRetry, compensate } from './create-duel-compensate.js';
 export { generateMatchEventKey, resetProcessedEventKeys } from './create-duel-saga-idempotency.js';
+export { PlayerAlreadyInDuelError };
 
 // ── Top-level saga ───────────────────────────────────────────────────
 
@@ -251,6 +294,7 @@ export async function createDuelSaga(
 
   const steps: SagaStep<DuelSagaContext>[] = [
     createNotifyPendingStep(deps),
+    createOnChainInDuelCheckStep(deps),
     createFencingTokenStep(deps),
     createSubmitDuelStep(deps),
     createOnReceiptSuccessStep(deps),

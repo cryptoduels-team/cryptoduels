@@ -33,9 +33,9 @@ export interface DuelCreatedDeps {
 const EMPTY_BYTES32 = `0x${'0'.repeat(64)}`;
 
 export async function handleDuelCreated(
-  args: DuelCreatedArgs,
-  ctx: DuelCreatedCtx,
-  deps: DuelCreatedDeps,
+  args: Readonly<DuelCreatedArgs>,
+  ctx: Readonly<DuelCreatedCtx>,
+  deps: Readonly<DuelCreatedDeps>,
 ): Promise<void> {
   const duelId = args.duelId.toString();
   const player1 = args.player1.toLowerCase() as `0x${string}`;
