@@ -1,7 +1,7 @@
-# Vitest V5 Config Reference (pin: `vitest@^5.0.1`)
+# Vitest V5 Config Reference (pin: `vitest@^5.0.2`)
 
 > Detalle completo: skill `vitest`. Aqui solo lo que afecta a la configuracion del runner para los patrones descritos en `SKILL.md`.
-> Version estable actual: **5.0.1** (2026-09-09).
+> Version estable actual: **5.0.2** (2026-09-25).
 
 ## V5 Breaking Changes (stable)
 
@@ -79,6 +79,19 @@ export default defineWorkspace([
 | `toHaveTextContent` strict | `toHaveTextContent` strict, `toMatchTextContent` como alternativa — breaking en Browser Mode |
 | `@vitest/runner` inlined | Runner integrado — menos deps, mejor performance |
 | Benchmark rewrite | `bench()` API completamente reescrita — compatible con v5, no v4 |
+
+### Patch 5.0.2 (2026-09-25)
+
+Cambios menores sin impacto en CryptoDuels:
+
+| Fix | Issue | Impacto |
+|-----|-------|--------|
+| `detect-async-leaks` ignora handles de `process.stdio` | [#11333](https://github.com/vitest-dev/vitest/issues/11333) | Falsos positivos en leaks detection que involucran stdio |
+| `expect.toMatchObject` con asymmetric matchers | [#11100](https://github.com/vitest-dev/vitest/issues/11100) | Matchers como `expect.any()` no funcionaban en nested objects |
+| Spy stack overflow con `Set.prototype.add` | [#11299](https://github.com/vitest-dev/vitest/issues/11299) | Stack overflow al spyear metodos de Set que invocan el spy recursivamente |
+| Reporter `hanging-process` en ESM | [#11316](https://github.com/vitest-dev/vitest/issues/11316) | El reporter se colgaba al finalizar tests ESM |
+| Reporter `concurrent` createReport race | [#11278](https://github.com/vitest-dev/vitest/issues/11278) | Race condition al crear reportes concurrentes |
+| jsdom `Request` con Blob body (jsdom 28+) | [#11295](https://github.com/vitest-dev/vitest/issues/11295) | Peticiones con Blob body fallaban en jsdom 28+ |
 
 ## Multi-Project Setup
 

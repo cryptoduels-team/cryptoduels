@@ -6,8 +6,8 @@ rules:
   - id: playwright-best-practices/version
     type: version
     target: package.json
-    expect: "@playwright/test@^1.62.1"
-    description: "CryptoDuels pin Playwright >= 1.62.1 (verificar compatibilidad con version de Node). NO pin con ^."
+    expect: "@playwright/test@^1.63.0"
+    description: "CryptoDuels pin Playwright >= 1.63.0 (verificar compatibilidad con version de Node). NO pin con ^."
     severity: error
 
   - id: playwright-best-practices/anti-pattern/wait-for-timeout

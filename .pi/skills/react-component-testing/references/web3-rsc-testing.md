@@ -162,7 +162,7 @@ test('debug with trace', { preserveOutput: 'always' }, async () => {
 });
 ```
 
-Vitest 5.0.1 adds trace attempts selector to viewer header and focused trace view layout mode.
+Vitest 5.0.1 adds trace attempts selector to viewer header and focused trace view layout mode. 5.0.2 adds `toMatchObject` asymmetric matcher support.
 
 ## Anti-Patterns
 

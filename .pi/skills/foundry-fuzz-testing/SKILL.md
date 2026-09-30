@@ -8,13 +8,13 @@ description: >-
   Hardhat 3 native Solidity tests interop, VRF mock for testing, forge-std (SHA bf647bd6)
   cheatcodes, cast events subcommand, expectDelegateCall cheatcode, typed FFI outputs,
   symbolic fuzzing improvements (v1.8.3), forge-lint defaults (v1.8.3),
-  Hardhat 3.17.0 `noInternalOutOfGas` gas mode.
-trigger: "fuzz, invariant test, forge test, foundry test, property testing, fuzzing solidity, forge-std, expectAndMockCall, fuzz-seed, cast events, expectDelegateCall, gasStateUsed, getSlotNumber, rollSlot, symbolic fuzzing, noInternalOutOfGas"
-verified: 2026-09-22
+  Hardhat 3.17.0 `noInternalOutOfGas` gas mode, Hardhat 3.18.0 Solidity test profiles (#8590).
+trigger: "fuzz, invariant test, forge test, foundry test, property testing, fuzzing solidity, forge-std, expectAndMockCall, fuzz-seed, cast events, expectDelegateCall, gasStateUsed, getSlotNumber, rollSlot, symbolic fuzzing, noInternalOutOfGas, hardhat solidity test profile"
+verified: 2026-09-29
 foundry_version: "1.8.3"
 foundryup_version: "v1.8.3"
 forge_std_version: "bf647bd6 (2026-08-20 nightly)"
-hardhat_version: "3.17.0"
+hardhat_version: "3.17.0 / 3.18.0 latest"
 scope: contracts
 auto_invoke:
   - "Use when relevant: Fuzz and invariant testing for CryptoDuels contracts using Foundry forge"
@@ -25,7 +25,7 @@ auto_invoke:
 > **Verificado: 2026-09-22** — Foundry **v1.8.3** (stable): security patch rustls 0.23.45 (RUSTSEC-2026-0285, v1.8.2 retirado, #16856); gas snapshot accounting actualizada para isolated tests con refunds (`startSnapshotGas`/`stopSnapshotGas` baselines pueden cambiar, #16864); symbolic follow-up mejorado con stateful branch-frontier artifacts (#16614, #16823); invariant corpus preservation fix (#16837); separated corpus paths for overloaded fuzz tests (#16307); symbolic `expectCall`/`expectRevert` alignment con concrete execution (#16579, #16668, #16735). Glamsterdam (EIP-8037 state-gas, EIP-7843 slot numbers): `gasStateUsed`, `getSlotNumber`, `rollSlot`. v1.8.3 = v1.8.1 + Glamsterdam work. Breaking: **gas snapshot totals pueden cambiar** por updated execution gas accounting. forge-std pin SHA bf647bd6: cheatcodes actualizados, stdJson key syntax, `error`→`err`, `expectAndMockCall`, `console.table`, `currentFilePath()`. Hardhat 3.17.0: gas estimation mode `noInternalOutOfGas`, improved Ethers test performance, cryptography deps update. Storage hooks estabilizados, `expectDelegateCall`, `forge generate` removed.
 > **Skill paralela**: `contract-invariant-testing` cubre invariants formales en profundidad
 > (Medusa — sucesor de Echidna en maintenance mode desde 2026, fuzzer property-based para Solidity),
-> `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz).
+> `solidity-testing` cubre Hardhat 3 + node:test estándar (no fuzz), `vitest-worker-testing` cubre tests del worker.
 
 ## ⚠️ CRITICAL: Random Fuzz Seed por Defecto (BREAKING — Foundry 1.7.1+)
 
@@ -104,6 +104,18 @@ Sin esto, **todos tus tests existentes que confían en determinismo de corpus FA
 | **Forge** | **Nested broadcast nonce tracking** (PR #16853) | Fixed nested broadcast nonce tracking under isolation — sender nonces advance correctamente cuando nested broadcast call no se ejecuta como tx separado. |
 | **Coverage** | **Yul branch outcomes + line attribution before branches** (PR #16835, #16836) | Coverage ahora tracks ambos Yul branch outcomes y line attribution before branch bodies. Más accurate coverage reports. |
 | **Cast** | **`cast events` with local artifacts** (PR #16408) | `cast events` ahora usa artifacts locales (ABI) para decoding. Más útil para post-deploy verification de DuelResolved events en Saigon. |
+
+## Hardhat 3.18.0 — Delta verificado 2026-09-29
+
+> **Source**: [Hardhat 3.18.0 release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0) (2026-09-24)
+> Proyecto instala 3.17.0; latest estable = 3.18.0.
+
+| Área | Novedad (fuente) | Impacto en CryptoDuels |
+|------|-----------------|------------------------|
+| **Feature** | **Solidity test profiles** (#8590) | Nuevo sistema de perfiles para tests Solidity — separa config de compilación por perfil de test (e.g., fast/optimized). **CryptoDuels**: útil si quieres separar fuzz rápido de test de gas/coverage en foundry.toml o HH3. |
+| **Breaking** | **Hardforks pre-Byzantium removidos** (#8574) | `hardfork` y `hardforkHistory` ya no soportan Byzantium ni anteriores. **CryptoDuels**: no afecta (Ronin post-Byzantium). Si tenías config apuntando a hardforks muy antiguos, falla en 3.18.0. |
+| **Dep** | **EDR v0.22.0** (#8635) | EVM Developer Tools upgrade. Incluye mejoras de rendimiento y correcciones internas. Transparente para tests existentes. |
+| **Dep** | **mocha@12** (#8624) | Dependencia de testing JS actualizada a mocha 12. Breaking: algunos plugins de mocha pueden necesitar update. **CryptoDuels**: los tests JS (bdd, e2e, type-check) pueden necesitar verificación tras upgrade. |
 
 ## Hardhat 3.17.0 — Delta verificado 2026-09-22
 

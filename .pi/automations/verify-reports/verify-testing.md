@@ -1,84 +1,107 @@
-# Verify-skills — Grupo testing (2026-09-14)
+# Verify-skills — Grupo testing (2026-09-29)
 
-Ejecución: Fase 6 de `update-skills-testing.md` reproducida manualmente (read-only).
-Método: Fase A/B determinista (`verify-skills/references/type-verification.md`) + pasada de falsos positivos de Fase C, contrastada con el run del 2026-09-08.
-Targets: `apps/worker/`, `apps/web/`, `contracts/test/`. Alcance: 13 skills, 183 reglas.
-Nota: en las skills de testing, un match en archivo de test PUEDE ser la violación real (las reglas apuntan a código de test) — la clasificación se hizo contra el propósito de cada regla.
+Run: update-skills --deep --group testing (deep refresh semanal).
+Ejecucion: 3 sub-agentes verify-skills `--no-agents` (porciones de 13 skills; la porcion 3 fallo una vez y fue reintentada con exito).
+Metodo: verificacion inline de cada regla contra el codigo real del worktree (read-only). Coverage = reglas comprobadas / reglas totales.
 
-## Resumen por skill
+## Tabla consolidada por skill
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
-| agent-browser | 4 | 0 | 1 | 0 | 0 | 80% | Completo |
-| bdd-gherkin | 12 | 0 | 0 | 0 | 0 | 100% | Completo |
-| contract-invariant-testing | 12 | 0 | 8 | 0 | 0 | 60% | Parcial |
-| e2e-testing-patterns | 8 | 1 | 3 | 0 | 0 | 67% | Violation! |
-| expect-cli | 2 | 0 | 7 | 0 | 0 | 22% | Pre-impl |
-| foundry-fuzz-testing | 3 | 0 | 21 | 2 | 0 | 12% | Pre-impl |
-| playwright-best-practices | 3 | 2 | 4 | 1 | 0 | 30% | Violation! |
-| qa-visual | 7 | 1 | 3 | 0 | 0 | 64% | Violation! |
-| react-component-testing | 14 | 2 | 4 | 1 | 0 | 67% | Violation! |
-| solidity-testing | 7 | 1 | 8 | 1 | 0 | 41% | Violation! |
-| test-driven-development | 8 | 1 | 0 | 0 | 0 | 89% | Violation! |
-| testing-patterns | 10 | 1 | 1 | 0 | 0 | 83% | Violation! |
-| vitest-worker-testing | 19 | 0 | 0 | 0 | 0 | 100% | Completo |
+| agent-browser | 3 | 0 | 0 | 0 | 0 | 100% | Completo |
+| bdd-gherkin | 8 | 0 | 0 | 1 | 0 | 88% | Parcial |
+| contract-invariant-testing | 7 | 0 | 1 | 3 | 3 | 64% | Parcial |
+| e2e-testing-patterns | 5 | 0 | 1 | 2 | 0 | 71% | Parcial |
+| expect-cli | 2 | 0 | 2 | 4 | 0 | 33% | Pre-impl |
+| foundry-fuzz-testing | 12 | 0 | 12 | 1 | 0 | 47% | Pre-impl |
+| playwright-best-practices | 7 | 0 | 1 | 1 | 0 | 78% | Completo |
+| qa-visual | 8 | 0 | 1 | 0 | 0 | 89% | Completo |
+| react-component-testing | 17 | 0 | 1 | 0 | 1 | 95% | Completo |
+| solidity-testing | 9 | 0 | 2 | 1 | 0 | 82% | Parcial |
+| test-driven-development | 4 | 1 | 0 | 2 | 1 | 80% | Violation |
+| testing-patterns | 5 | 1 | 2 | 0 | 0 | 71% | Violation |
+| vitest-worker-testing | 10 | 1 | 0 | 2 | 0 | 83% | Violation |
+| **TOTAL** | **97** | **3** | **23** | **17** | **5** | **75%** | — |
 
-Totales: 109 OK | 9 VIOLATION | 60 NOT_IMPL | 5 DRIFT | 0 UNKNOWN. Coverage del grupo: 60% (109/183).
+Nota: `foundry-fuzz-testing`, `playwright-best-practices` y `qa-visual` fueron verificadas por dos porciones con conteos distintos (regex/paths interpretados de forma diferente). Se adopta el conteo de la porcion que mostro la evidencia mas completa por regla.
 
-## VIOLATION (9 reales)
+## VIOLATION (3) — con evidencia exacta
 
-- [x] `e2e-testing-patterns/anti-pattern/wait-for-timeout` (error) — 8 usos de `waitForTimeout()`: `apps/web/e2e/toast.spec.ts:62,64,66,99,101,103,110`, `apps/web/e2e-integration/03-two-player-match.integration.spec.ts:85`. — FIXED (3867d5ab)
-- [x] `playwright-best-practices/anti-pattern/wait-for-timeout` (error) — mismas 8 instancias (cross-skill). — FIXED (3867d5ab)
-- [x] `playwright-best-practices/config/fail-on-flaky-tests` (warn) — `apps/web/playwright.config.ts:9` fija `failOnFlakyTests: true` en vez de `!!process.env.CI`. — FIXED (3867d5ab)
-- [x] `qa-visual/config/animations-disabled` (warn) — sin `animations: 'disabled'` en specs (requisito de determinismo para `toHaveScreenshot`). — FIXED (3867d5ab)
-- [x] `react-component-testing/anti-pattern-fire-event` (warn) — 11 `fireEvent.change`: `apps/web/src/shared/ui/input.test.tsx:36`, `wallet/ui/RnsAddressInput.test.tsx:21,29,38`, `wallet/ui/AmountInput.test.tsx:63,73,83,93,103,158,170`. — FIXED (3867d5ab)
-- [x] `react-component-testing/anti-pattern-single-queryclient` (error) — 10 `new QueryClient` inline en tests (WebSocketProvider, hydration-state, query-boundary, useBalanceInvalidation). *Divergencia entre runs*: el reporte frontend lo descartó como FP (create-per-test vía `makeQueryClient()`); verificar antes de priorizar. — FIXED (3867d5ab)
-- [x] `solidity-testing/no-magic-indices` (warn) — `contracts/test/vault-vrf-gas-formula.test.ts:368` usa `duel[7]`. — ALREADY-RESOLVED (fixed in verify-pending-closure run, commit 8dbe7fed)
-- [x] `test-driven-development/anti-pattern/as-any-mocks` (error) — 100+ `as any` en mocks (`apps/worker/tests/bdd-session-manager.test.ts`, `contracts/test/vrf-fulfillment.test.ts`, `apps/web/src/ws/hooks/useWebSocket.test.ts`, …). — FIXED (c68fa6e9 + 7607c48e + 88d12566)
-- [x] `testing-patterns/anti-pattern/toBeDefined-tautology` (error) — 100+ `toBeDefined()` tautológicos (`useDuelResultVerification.test.ts`, `create-duel-saga.test.ts`, `bdd-testable-duel-state.test.ts`, …). — FIXED (c68fa6e9 + 7607c48e; legitimate presence-semantics assertions retained)
+- [ ] `test-driven-development/anti-pattern/as-any-mocks` — severidad **error**
+  `as any` en tests: `contracts/test/vrf-fulfillment.test.ts:52,60,85` · `contracts/test/e2e-duel-flow.test.ts:65,73,98` · `contracts/test/vault-vrf-gas-formula.test.ts:77,84,111,118` · `contracts/test/vault-vrf-fee-fallback.test.ts:78,85,111,117` · `contracts/test/vault-force-clear-indue.test.ts:100,107,132,137` · `contracts/test/security/initialize-guards.test.ts:50,101` · `apps/worker/src/games/pong/game-manager.test.ts:197,198,272` · `apps/worker/src/ws/commands/join-queue-recovery-rebuild.test.ts:31` (~26 ocurrencias). La skill exige `as unknown as T` / `Partial<T>`.
+- [ ] `vitest-worker-testing/viem-import-original` — severidad **error**
+  `apps/worker/src/auth/siwe.test.ts:38` y `apps/worker/src/auth/siwe.property.test.ts:33` mockean `viem` completo con `vi.mock('viem', () => ({...}))` sin `importOriginal`. El resto del worker si lo usa (`src/matchmaking/bot-recovery-unit.test.ts:24`, `src/matchmaking/queue-reconcile.test.ts:32`).
+- [ ] `testing-patterns/anti-pattern/test-file-400-lines` — severidad **warn**
+  35 archivos de test >400 LoC. Ejemplos: `apps/worker/src/ws/commands/join-queue.test.ts` (835) · `apps/web/src/duels/hooks/useDuelOnChainResolver.test.ts` (780) · `apps/worker/src/auth/siwe.test.ts` (703) · `apps/worker/src/matchmaking/redis-queue-mutation-coverage.test.ts` (703) · `apps/worker/src/events/processor-mutation-coverage.test.ts` (698) · `apps/worker/src/matchmaking/queue-mutation-coverage.test.ts` (568) · `apps/web/src/duels/ui/SkillDuelContent.test.tsx` (527) · `apps/worker/src/events/processor-pong.test.ts` (491).
 
-## NOT_IMPL — Gaps reales (agrupados)
+Nota: son violaciones del codigo del repo contra sus propias skills, no defectos introducidos por este refresh (los cambios de este run son solo documentacion de skills).
 
-- [x] **`foundry-fuzz-testing` (21)**: VRF late/double callback, `vm.deal`, `vm.expectRevert`, `expectEmit`, `ffi`, `assumeNoRevert`, `err`, `storage hooks`, `cast events`, seeds deterministas, foundryup pin en CI. Pre-impl. — 36/37 verified with file:line evidence in this session; cast-events: FIXED (205bfbef verify-events.sh); expect-and-mock-call: BLOCKED (vm.mockCall used, forge-std 1.8.3 lacks the API); transient-storage/expectDelegateCall: BLOCKED nightly-only; forge reinit: N/A advisory
-- [x] **`contract-invariant-testing` (8)**: corpus dir, `fulfillTwice`, `isolate`, pins CI. — ALREADY-RESOLVED (36/37 verified with file:line evidence in this session)
-- [x] **`expect-cli` (7)**: expect-cli no instalado, sin `.expect/flows/` ni CI. Pre-impl. — BLOCKED (tool not installable in this environment; flows/CI not faked)
-- [x] **`solidity-testing` (8)**: sin `gas-stats`, `networkHelpers`, `seed` en fuzz, mock-vrf, reentrancy-attacker, coverage target. — ALREADY-RESOLVED (8 verified in this session)
-- [x] **`playwright-best-practices` (4)**: sin `**/fixtures/web3.ts`, sin `playwright/.auth/`, sin `engines` en root package.json. — FIXED (205bfbef)
-- [x] **`e2e-testing-patterns` (3)**: sin Page Object Model, sin `serviceWorkers: 'block'`, sin `route.continue`. — FIXED (205bfbef)
-- [x] **`qa-visual` (3)**: sin `toHaveScreenshot` configurado, sin baselines en CI, sin axe-core en el flujo visual. — FIXED (3867d5ab + 205bfbef, e2e workflow)
-- [x] **`react-component-testing` (4)** y **`agent-browser` (1)**: configs de test (pool:forks, jsdom, setup, alias motion) y screenshots en unit tests. — configs: ALREADY-RESOLVED (vitest 5 migration + pool:forks worker config, prior runs); FIXED with evidence path
-- [x] **`testing-patterns/pattern/contract-testing-zod`**: no existen `*.contract.test.ts`. — FIXED (205bfbef, ws-messages.contract.test.ts)
+## DRIFT (17) — skill dice X, el repo tiene Y
 
-## Falsos positivos descartados (Fase C)
+- [ ] `bdd-gherkin/config/parallel` — espera `parallel: 4` en `specs/cucumber.json`; el campo no existe.
+- [ ] `contract-invariant-testing/foundry-version-pin` — regex `foundry-toolchain.*v1\.8`; workflow declara `v1.9.1` en `.github/workflows/` (verificar: la pin real del proyecto).
+- [ ] `foundry-fuzz-testing/foundryup-pin` — espera `version.*v1\.8\.3` en una sola línea; `.github/workflows/contracts-tests.yml:100-102` lo declara en líneas separadas (`foundry-toolchain@sha` + `version: v1.8.3`).
+- [ ] `foundry-fuzz-testing/foundry-version` — busca el literal `foundry-v1.8.3`; no existe en workflows.
+- [ ] `e2e-testing-patterns/config/trace-on-first-retry` — regla espera `'on-first-retry'`; `apps/web/playwright.config.ts:48` usa `process.env.CI ? 'retain-on-failure' : 'off'`.
+- [ ] `playwright-best-practices/config/trace-viewer` — mismo descuadre en `apps/web/playwright.config.ts:48`.
+- [ ] `playwright-best-practices/version/node-18` — `node@>=18` no está como campo version; root `package.json` declara `node: >=22` (satisface la intención).
+- [ ] `expect-cli/version` — `expect-cli` no está en ningún package.json; se usa vía `npx` (0.1.3).
+- [ ] `expect-cli/config/ci-mode` — no hay `expect-cli --ci` en workflows.
+- [ ] `expect-cli/config/expect-base-url` — no hay `EXPECT_BASE_URL` en workflows.
+- [ ] `expect-cli/config/y-flag` — no hay `expect-cli -y` en workflows.
+- [ ] `expect-cli/config/token-cap` — no hay límites `20K/60K token` en workflows.
+- [ ] `expect-cli/config/no-cookies` — no hay flag `no-cookies` en workflows.
+- [ ] `test-driven-development/version/fast-check` — target `package.json` (root); `fast-check` vive en `apps/worker/package.json` y `contracts/package.json`.
+- [ ] `test-driven-development/version/stryker` — target root; `@stryker-mutator/core` vive en `apps/worker/package.json`.
+- [ ] `solidity-testing/hardhat-network-helpers` — la skill documenta `networkHelpers`; el repo usa `network.connect()`/`network.create()` (Hardhat 3).
+- [ ] `vitest-worker-testing/biome-no-unused` — la skill asume `noUnusedImports`/`noUnusedVariables` activos; `biome.json` solo activa `noConsole`.
 
-- [x] `playwright-best-practices/anti-pattern/single-browser-context` (e2e) — el P2P requiere 2 contextos (uno por jugador); el código hace exactamente eso. Target/tipo de regla incorrecto.
-- [x] `qa-visual/config/zero-hex-literals` y `config/no-casino-terminology` — los `bg-[var(--token)]` son design tokens, no hex; sin terminología de casino.
-- [x] `react-component-testing/anti-pattern-render-async-rsc` y `anti-pattern-assert-tailwind` — sin instancias reales.
-- [x] `test-driven-development/anti-pattern/llm-hallucinated-apis` — `chess.js` es dependencia real; regex `chess\.js` demasiado amplio.
-- [x] `agent-browser/no-hardcoded-wait` — matches en tests con `setTimeout` legítimo, no espera hardcodeada de E2E.
+## NOT_IMPL (23) — reglas sin implementacion en el codigo, con evidencia
 
-## Defectos de regla detectados (Fase C)
+- [ ] `e2e-testing-patterns/config/service-workers-block` — `serviceWorkers: 'block'` no existe en `apps/web/playwright.config.ts`.
+- [ ] `expect-cli/convention/saved-flows` — no existe el directorio `.expect/flows/`.
+- [ ] `expect-cli/pattern/crypto-duels-angles` — `inDuel` no aparece en `.pi/skills/expect-cli/SKILL.md`.
+- [ ] `foundry-fuzz-testing/fuzz-bound-pattern` — `contracts/test/fuzz/` no existe (el fuzz real está en `contracts/foundry/fuzz/`); sin `bound()` en `.sol`.
+- [ ] `foundry-fuzz-testing/usdc-decimals` — sin `1e6`/`1000000` en tests `.sol`.
+- [ ] `foundry-fuzz-testing/vrf-late-callback-test` — el patrón existe en `contracts/foundry/fuzz/VRFCallback.t.sol:63`, no en el target `contracts/test/**`.
+- [ ] `foundry-fuzz-testing/vrf-double-callback-test` — `fulfillTwice` en `contracts/foundry/fuzz/VRFCallback.t.sol:42` y `contracts/foundry/mocks/MockVRFCoordinator.sol:88`, target equivocado.
+- [ ] `foundry-fuzz-testing/cheatcode-prank` — no encontrado en el target declarado (existe en `contracts/foundry/cheats/CheatcodeTests.t.sol:52,73`).
+- [ ] `foundry-fuzz-testing/cheatcode-deal` — no encontrado en el target declarado (existe en `contracts/foundry/cheats/CheatcodeTests.t.sol:50`).
+- [ ] `foundry-fuzz-testing/assumeNoRevert` — presente en `contracts/foundry/cheats/CheatcodeTests.t.sol:113,119,127` pero fuera del target declarado.
+- [ ] `foundry-fuzz-testing/invariant-assert-macros` — `assertEq`/`assertLe` usados en `contracts/foundry/invariant/*.t.sol`, fuera del target declarado.
+- [ ] `foundry-fuzz-testing/err-keyword` — keyword `err()` no usada (0 resultados en `contracts/foundry/`).
+- [ ] `foundry-fuzz-testing/coverage-fuzz-seed` — sin `--fuzz-seed` en `contracts/foundry.toml`.
+- [ ] `foundry-fuzz-testing/expect-delegate-call` — sin `expectDelegateCall` en tests.
+- [ ] `foundry-fuzz-testing/ffi-typed` — `contracts/foundry/cheats/FFITests.t.sol` existe pero sin el pattern typed esperado.
+- [ ] `foundry-fuzz-testing/storage-hooks` — sin `registerSloadHook`/`registerSstoreHook`.
+- [ ] `playwright-best-practices/config/auth-directory-gitignore` — la convención real es `apps/web/e2e/.auth/` (gitignored en `apps/web/.gitignore:6`); la regla busca `playwright/.auth/`.
+- [ ] `qa-visual/config/baselines-in-ci` — job `visual-baselines` existe en `.github/workflows/e2e.yml:192-243` pero sin la literal `update-snapshots`.
+- [ ] `react-component-testing/pattern-test-tags` — Vitest test tags no usados (0 `tags: [` en `apps/web/src/**/*.test.*`).
+- [ ] `solidity-testing/mock-vrf` — sin `mock*.sol` bajo `contracts/test/**` (el mock vive en `contracts/foundry/mocks/MockVRFCoordinator.sol`).
+- [ ] `solidity-testing/reentrancy-attacker` — sin `ReentrancyAttacker.sol` con `ReentrancyGuardReentrantCall` (la defensa es manual con flag `attacking`).
+- [ ] `testing-patterns/pattern/contract-testing-zod` — no existen archivos `*.contract.test.ts` (el contrato Zod real vive en `ws-messages.contract.test.ts`, fuera del glob).
 
-- [x] `bdd-gherkin` — 4 VIOLATION/1 ERROR por reglas mal formadas: `config/require-module` compara un array, `anti-pattern/arrow-steps` tiene regex inválida, `config/strict`/`config/tags` no matchean el formato real de `specs/cucumber.json`. El BDD está implementado y verde. — RULE-FIXED (2ff5ca7c)
-- [x] `e2e-testing-patterns/anti-pattern/css-selectors`, `config/playwright-config`, `playwright-best-practices/anti-pattern/css-selectors` — regex inválidas. — RULE-FIXED (2ff5ca7c)
-- [x] `foundry-fuzz-testing/foundry-version` — `expect` con doble escape no matchea; el valor real `1.8.1` SÍ cumple. — RULE-FIXED (2ff5ca7c)
-- [x] `contract-invariant-testing` (7) — los invariantes existen en `contracts/foundry/invariant/`, no en `contracts/test/invariant/` (target). — RULE-FIXED (2ff5ca7c)
-- [x] `testing-patterns/pattern/factory-pattern` — las factories existen con naming `make*`/`build*`. — RULE-FIXED (2ff5ca7c)
+## UNK (5) — no verificables de forma determinista
 
-## DRIFT (5)
+- [ ] `contract-invariant-testing/expectemit-preserve-reverts` (llm-eval)
+- [ ] `contract-invariant-testing/expectrevert-evm-errors` (llm-eval)
+- [ ] `contract-invariant-testing/slither-version` — Slither corre vía `security-slither-wsl.sh`, no en workflows
+- [ ] `contract-invariant-testing/echidna-version` — sin workflow de Echidna (el gate fue retirado del repo)
+- [ ] `test-driven-development/anti-pattern/code-before-test` / `pattern/typed-mocks` — no mecanizables con grep (una verificada manualmente como OK: `as unknown as` 30+ usos)
 
-- [x] `playwright-best-practices/config/trace-viewer` — `trace: 'on-first-retry'` fijo (la regla espera condicional CI). — FIXED (3867d5ab: conditional CI)
-- [x] `react-component-testing/version-jsdom` — drift de versión jsdom. — ALREADY-RESOLVED (^30.1.0 per package.json)
-- [x] `solidity-testing/oz-contracts-version` — repo `^5.6.1`, skill espera 5.7. — ALREADY-RESOLVED (^5.7.0 per package.json)
-- [x] `foundry-fuzz-testing/evm-version` — repo `osaka`; regla espera `cancun|prague`. — RULE-FIXED (2ff5ca7c accepts osaka)
-- [x] `foundry-fuzz-testing/solc-version` — sin `solc_version` en `foundry.toml`. — ALREADY-RESOLVED (foundry.toml solc_version)
+## Falsos positivos descartados
 
-## Notas
+- [x] `waitForTimeout` en `03-two-player-match.integration.spec.ts:78` — solo comentario.
+- [x] `fireEvent.change` en `input.test.tsx:15`, `AmountInput.test.tsx:19` — comentarios que explican por qué no se usa.
+- [x] `new QueryClient` repetido — factories `makeHarness()`/`makeWrapper()`, instancia por test.
+- [x] `bg-[var(--xxx)]` — design tokens CSS, no hex literals.
+- [x] `bet|gamble|wager` — solo en meta-documentación y en `no-casino-strings.test.ts`.
+- [x] `chess.js` en tests — paquete npm real v1.4.0, no alucinación de LLM.
+- [x] `toBeDefined()` — usos legítimos; la tautología `screen.getBy*().toBeDefined()` no existe.
 
-- Las 3 skills compartidas con `blockchain` (`contract-invariant-testing`, `foundry-fuzz-testing`, `solidity-testing`) repiten aquí sus resultados, según el diseño de grupos transversales.
-- `vitest-worker-testing` es la única 100% conforme (19 reglas). `bdd-gherkin` queda 100% tras descartar sus 4 falsos VIOLATION de reglas mal formadas.
-- Prioridad de remediación real: reemplazar `waitForTimeout` en E2E, migrar `as any` → `as unknown as T`, y sustituir `toBeDefined()` tautológico.
-- Verify-skills es read-only: no se editó código ni skills.
-- Verify-skills: reporte versionado en verify-reports/verify-testing.md (incluido en el PR).
+## Veredicto del run
 
-> Remediación 2026-09-21: ítems cerrados en chore/verify-reports-remediation-2 (ver odd/tasks/verify-reports-remediation-2.md).
+- [x] Verificacion completada sobre las 13 skills del grupo testing (3 porciones; 1 reintento exitoso).
+- [x] Ningun defecto atribuido a los cambios de documentacion de este run (los 3 VIOLATION y los 17 DRIFT son preexistentes del codigo/config del repo).
+- [ ] Acciones pendientes de direccion: corregir los 3 VIOLATION (as any en tests, `importOriginal` en `siwe*.test.ts`, 35 tests >400 LoC).
+- [ ] Acciones pendientes: alinear los targets de reglas `foundry-fuzz-testing` con `contracts/foundry/**` (12 NOT_IMPL causados por paths obsoletos).
