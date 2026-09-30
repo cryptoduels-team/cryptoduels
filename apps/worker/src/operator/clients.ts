@@ -3,12 +3,17 @@
  *
  * Creates a publicClient (reads + event subscription) and a walletClient
  * (operator transactions) from environment config.
+ *
+ * RPC fallback: primary RPC URL plus optional fallback endpoints parsed from
+ * RONIN_RPC_FALLBACK_URLS (comma-separated, e.g. `https://rpc1,https://rpc2`).
+ * Uses viem's `fallback()` transport so a failed RPC is tried in order.
  */
 
 import {
   type Chain,
   createPublicClient,
   createWalletClient,
+  fallback,
   http,
   type PublicClient,
   parseGwei,
@@ -21,6 +26,14 @@ import { wrapWithResilience } from '../infra/effect-rpc-layer.js';
 import { logger } from '../logger.js';
 
 export { sendOperatorTransaction } from './effect-operator-resilience.js';
+
+/** Parse a comma-separated list of RPC URLs into an array. Returns empty array when unset. */
+export function parseRpcUrls(raw: string): string[] {
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+}
 
 /** Ronin mainnet chain definition */
 const ronin: Chain = {
@@ -35,6 +48,9 @@ const ronin: Chain = {
     default: { name: 'Ronin Explorer', url: 'https://app.roninchain.com' },
   },
 };
+
+/** Post-L2 polling interval: Ronin OP Stack block time is 100-200ms. 250ms polls every ~1 block. */
+const POLLING_INTERVAL_MS = 250;
 
 /** Saigon testnet chain definition */
 const saigon: Chain = {
@@ -97,15 +113,19 @@ export function createClients(cfg: Config): Clients {
   logger.info('operator:account', { address: operatorAccount.address });
 
   // pollingInterval controls how often waitForTransactionReceipt re-queries the
-  // RPC. Ronin's deployed L2 block time is 2s (the 100-200ms figure is a
-  // marketing target, not the live cadence), so viem's 4000ms default adds up to
-  // ~4s of receipt-detection latency per duel tx. 1000ms (~block_time/2) cuts
-  // that to ~1s without over-polling the rate-limited RPC (100 req/s; 1 req/s
-  // per in-flight tx). See operator-wallet-management § 17.
+  // RPC. Post-L2 Ronin OP Stack block time is 100-200ms. 250ms polls every
+  // ~1 block, keeping receipt-detection latency under ~250ms without over-
+  // polling the rate-limited RPC (100 req/s). See operator-wallet-management § 17.
+  const fallbackUrls = parseRpcUrls(cfg.roninRpcFallbackUrls ?? '');
+  const transport =
+    fallbackUrls.length > 0
+      ? fallback(fallbackUrls.map((url) => http(url, { timeout: 10_000 })))
+      : http(cfg.roninRpcUrl, { timeout: 10_000 });
+
   const rawPublicClient = createPublicClient({
     chain,
-    transport: http(cfg.roninRpcUrl, { timeout: 10_000 }),
-    pollingInterval: 1_000,
+    transport,
+    pollingInterval: POLLING_INTERVAL_MS,
   });
 
   // Wrap with circuit breaker + retry for transient RPC failures
@@ -116,10 +136,15 @@ export function createClients(cfg: Config): Clients {
   // prize funds. The key comes from cfg.operatorPrivateKey (env, never logged).
   // Volume caps and key-rotation are enforced at the tx-send layer
   // (operator-wallet-management § 10-11), not in this factory.
+  const walletTransport =
+    fallbackUrls.length > 0
+      ? fallback(fallbackUrls.map((url) => http(url, { timeout: 15_000 })))
+      : http(cfg.roninRpcUrl, { timeout: 15_000 });
+
   const walletClient = createWalletClient({
     chain,
     account: operatorAccount,
-    transport: http(cfg.roninRpcUrl, { timeout: 15_000 }),
+    transport: walletTransport,
   });
 
   // WebSocket client for real-time event subscription

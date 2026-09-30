@@ -75,7 +75,14 @@ export async function main(): Promise<void> {
   }
 
   // ── Nonce queue ───────────────────────────────────────────────────
-  const nonceQueue = new NonceQueue(clients.publicClient, clients.operatorAccount.address);
+  // Wired after Redis (for volume cap) but before it is connected.
+  // The walletClient is needed for stuck-tx recovery on restart.
+  const nonceQueue = new NonceQueue(
+    clients.publicClient,
+    clients.operatorAccount.address,
+    undefined,
+    clients.walletClient,
+  );
   try {
     await nonceQueue.sync();
   } catch (err) {
@@ -368,56 +375,68 @@ export async function main(): Promise<void> {
   // ── Shutdown ──────────────────────────────────────────────────────
   let isShuttingDown = false;
 
+  /** Hard-exit watchdog: force-exit if graceful shutdown hangs past drainingSeconds - 2s. */
+  const SHUTDOWN_HARD_TIMEOUT_MS = (config.drainingSeconds - 2) * 1000;
+
   async function shutdown(signal: string): Promise<void> {
     if (isShuttingDown) return;
     isShuttingDown = true;
 
     logger.info('worker:shutdown_start', { signal });
 
-    const watchdog = setTimeout(
-      () => {
-        logger.error('worker:shutdown_watchdog', { signal });
-        process.exit(1);
-      },
-      (config.drainingSeconds - 2) * 1000,
-    );
+    // Arm the hard-exit watchdog: if the graceful drain does not complete
+    // within drainingSeconds - 2s, force-kill the process.
+    const watchdog = setTimeout(() => {
+      logger.error('worker:shutdown_watchdog', {
+        signal,
+        msElapsed: SHUTDOWN_HARD_TIMEOUT_MS,
+        hint: 'Graceful shutdown did not complete; forcing exit',
+      });
+      process.exit(1);
+    }, SHUTDOWN_HARD_TIMEOUT_MS);
     watchdog.unref();
 
-    healthServer.setState('draining');
-    cancelAllBotTimers();
-    duelReaper.stop();
-    matchmakingTick?.stop();
-    balanceMonitor.stop();
-    pauseController.resume('OPERATOR_BALANCE_EMERGENCY');
-    await shutdownPongBootstrap(pong);
-    chessResolver.stop();
-    clockTicker.stop();
-    chessBot.shutdown();
-    orphanHandler.shutdown();
-    chessManager.shutdown();
+    try {
+      healthServer.setState('draining');
+      cancelAllBotTimers();
+      duelReaper.stop();
+      matchmakingTick?.stop();
+      balanceMonitor.stop();
+      pauseController.resume('OPERATOR_BALANCE_EMERGENCY');
+      await shutdownPongBootstrap(pong);
+      chessResolver.stop();
+      clockTicker.stop();
+      chessBot.shutdown();
+      orphanHandler.shutdown();
+      chessManager.shutdown();
 
-    sessions.closeAll(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');
-    heartbeat.stop();
-    clearInterval(cleanupTimer);
-    await nonceQueue.drain(20_000);
-    eventListener.stop();
-    statsBroadcaster.stop();
-    deliveryManager.clear();
-    compensationMonitor.stop();
-    dlqMonitorCleanup?.();
-    bus.removeAllListeners();
+      sessions.closeAll(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');
+      heartbeat.stop();
+      clearInterval(cleanupTimer);
+      await nonceQueue.drain(20_000);
+      eventListener.stop();
+      statsBroadcaster.stop();
+      deliveryManager.clear();
+      compensationMonitor.stop();
+      dlqMonitorCleanup?.();
+      bus.removeAllListeners();
 
-    // Drain bulkheads before closing WS connections so in-flight RPC
-    // calls are rejected (not hung during WS teardown).
-    await stopAllBulkheads(10_000);
+      // Drain bulkheads before closing WS connections so in-flight RPC
+      // calls are rejected (not hung during WS teardown).
+      await stopAllBulkheads(10_000);
 
-    if (redisEnabled) await disconnectRedis();
-    wsServer.close();
-    await healthServer.close();
-    healthServer.httpServer.closeIdleConnections();
+      if (redisEnabled) await disconnectRedis();
+      wsServer.close();
+      await healthServer.close();
+      healthServer.httpServer.closeIdleConnections();
 
-    logger.info('worker:shutdown_complete', { signal });
-    process.exit(0);
+      logger.info('worker:shutdown_complete', { signal });
+      process.exit(0);
+    } finally {
+      // Always clear the watchdog — either shutdown succeeded or it was
+      // interrupted. Prevents the timer from firing after the fact.
+      clearTimeout(watchdog);
+    }
   }
 
   process.once('SIGTERM', () => void shutdown('SIGTERM'));

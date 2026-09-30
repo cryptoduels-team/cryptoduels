@@ -161,3 +161,32 @@ describe('createClients — gas floor 20 gwei', () => {
     expect(clients.chain.id).toBe(31337);
   });
 });
+
+/** Tests for parseRpcUrls (RPC fallback URL parsing). */
+import { parseRpcUrls } from './clients.js';
+
+describe('parseRpcUrls', () => {
+  it('returns empty array for empty string', () => {
+    expect(parseRpcUrls('')).toEqual([]);
+  });
+
+  it('returns single URL for one endpoint', () => {
+    expect(parseRpcUrls('https://rpc.primary')).toEqual(['https://rpc.primary']);
+  });
+
+  it('returns multiple URLs for comma-separated list', () => {
+    expect(parseRpcUrls('https://rpc1,https://rpc2,https://rpc3')).toEqual([
+      'https://rpc1',
+      'https://rpc2',
+      'https://rpc3',
+    ]);
+  });
+
+  it('ignores whitespace in entries', () => {
+    expect(parseRpcUrls('https://rpc1 , https://rpc2')).toEqual(['https://rpc1', 'https://rpc2']);
+  });
+
+  it('ignores empty entries', () => {
+    expect(parseRpcUrls('https://rpc1,,https://rpc2')).toEqual(['https://rpc1', 'https://rpc2']);
+  });
+});
