@@ -196,9 +196,11 @@ function scanRedirect(
     const operand = token.slice(op.end, nextGtPos);
 
     // Bare-operator case: operator is at end of token or followed by another
-    // operator with empty operand between them — in that case, the target is
-    // the NEXT TOKEN from the tokens array (not from inside this token).
-    // All bare operators in this token resolve from the same next token.
+    // operator with empty operand between them — the target is the NEXT
+    // TOKEN from the tokens array (not from inside this token).
+    // Edge: adjacent bare operators (`cmd >>> pnpm-lock.yaml`) all resolve
+    // from the same next token by design; bash rejects `>>>file` as a
+    // syntax error, so a conservative block on the shared target is safe.
     const nextToken = operand === '' || operand === '|' ? tokens[tokenIndex + 1] : undefined;
 
     const resolved = resolveRedirectOperand(operand, fd, nextToken ?? '');
@@ -209,7 +211,9 @@ function scanRedirect(
   }
 
   if (paths.length === 0) return undefined;
-  return paths.map((path) => ({ path }));
+  // Dedupe (lockfile-rules §3.6 multi-bare): multiple bare ops in one token
+  // resolve from the same next token (bash rejects `>>>file`).
+  return [...new Set(paths)].map((path) => ({ path }));
 }
 
 /* ------------------------------------------------------------------ */

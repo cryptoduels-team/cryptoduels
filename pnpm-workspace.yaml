@@ -102,12 +102,17 @@ overrides:
   # `graph build` and the subgraph node tests before merging.
   "cross-spawn@>=7.0.0 <7.0.5": "^7.0.5" # GHSA-3xgq-45jj-v275 (high): ReDoS — same major
   "ejs@<3.1.10": "^3.1.10" # GHSA-ghr5-ch3p-vcr6 (moderate): pollution — same major
-  # GHSA-5j98-mcp5-4vw2 (high): glob CLI command injection. Patched ONLY in
-  # 12.0.0, so this is the set's only major bump (graph-cli ships glob 11).
-  # Riskiest override here — validated against the real graph-cli code paths.
-  "glob@>=11.0.0 <11.1.0": "^12.0.0"
-  "immutable@>=5.0.0 <5.1.5": "^5.1.5" # GHSA-v56q-mh7h-f735 (high): prototype pollution
-  "immutable@>=5.0.0-beta.1 <5.1.8": "^5.1.8" # GHSA-wf6x-7x77-mvgw + GHSA-xvcm-6775-5m9r (high): DoS
+  # GHSA-5j98-mcp5-4vw2 / CVE-2025-64756 (high): glob CLI `--cmd` command
+  # injection. Affected: `>=11.0.0 <11.1.0` (also `>=10.2.0 <10.5.0`); patched
+  # in `11.1.0` (and `10.5.0`). CLI only — `glob()` library API is NOT
+  # affected (github.com/advisories/GHSA-5j98-mcp5-4vw2).
+  # `^11.1.0` is the minimal fix inside graph-cli's own major;
+  # validated with `graph codegen` + `graph build` + subgraph node tests.
+  "glob@>=11.0.0 <11.1.0": "^11.1.0"
+  # GHSA-v56q-mh7h-f735 + GHSA-wf6x-7x77-mvgw + GHSA-xvcm-6775-5m9r (high):
+  # prototype pollution + DoS. Single union selector because overlap
+  # precedence is undocumented (pnpm.io/settings/dependency-resolution).
+  "immutable@>=5.0.0-beta.1 <5.1.8": "^5.1.8"
   "semver@>=7.0.0 <7.5.2": "^7.5.2" # GHSA-c2qf-rxjj-qqgw (high): ReDoS — same major
   "stream-json@<=3.4.0": "^3.5.0" # GHSA-528h-pc64-c93x (moderate): event-loop DoS
   "yaml@>=2.0.0 <2.8.3": "^2.8.3" # GHSA-48c2-rrv3-qjmp (moderate): stack overflow
@@ -120,13 +125,21 @@ overrides:
 # `pnpm audit` that trains everyone to ignore failures. Tracked as tech-debt
 # (Engram: tech-debt/supply-chain/decompress-graphcli). ignorePrune drops each
 # entry automatically as soon as an upstream fix lands, so the list cannot rot.
+#
+# Governance: each ignore entry follows the repo's `.audit-allowlist.json`
+# policy (expires 90 days after reviewDate → re-review by 2026-12-29). The
+# `.audit-allowlist.json` "entries" object records reason + reviewDate for
+# every ignored advisory. ESCALATION rule: if any of these GHSAs appears in a
+# `pnpm audit --prod` chain, or if graph-cli stops depending on decompress,
+# this tolerance is void — fix or drop the dependency and remove the entry.
+# `ignorePrune` additionally auto-drops entries once upstream publishes a fix.
 audit:
   ignorePrune: true
   ignore:
-    - GHSA-mp2f-45pm-3cg9 # decompress (critical): archive extraction path traversal
-    - GHSA-hrh2-vp3x-79xf # decompress (critical): symlink-chain path traversal
-    - GHSA-h39j-r5qq-r9mm # decompress (moderate): zip-slip arbitrary file write
-    - GHSA-jwp9-9v96-94mx # decompress (moderate): arbitrary hardlink creation
+    - GHSA-mp2f-45pm-3cg9 # decompress (critical): archive extraction path traversal — review 2026-09-30, by 2026-12-29
+    - GHSA-hrh2-vp3x-79xf # decompress (critical): symlink-chain path traversal — review 2026-09-30, by 2026-12-29
+    - GHSA-h39j-r5qq-r9mm # decompress (moderate): zip-slip arbitrary file write — review 2026-09-30, by 2026-12-29
+    - GHSA-jwp9-9v96-94mx # decompress (moderate): arbitrary hardlink creation — review 2026-09-30, by 2026-12-29
 
 # pnpm 11 default: reject package versions published within 24h (supply chain
 # cooldown against compromised packages). Made explicit so the policy is
