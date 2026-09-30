@@ -102,12 +102,24 @@ paths absolutos locales en `agent-browser` / `expect-cli`, y C14.
 | `b7098757` | `fix(skills): correct version claims and dead rule targets` — 51 ficheros, +175/−138, 100% `.pi/**` |
 | `b1a5d915` | `docs(skills): record follow-up fix evidence` — esta feature doc |
 | `dc8279b3` | `docs(skills): record skills refresh merge evidence` — feature doc del merge de los 10 PRs |
+| `95aa2d42` | `fix(skills): retarget dead rule paths and local absolutes` — deuda D1-D5, 7 ficheros, +34/−42 |
 
-**Entrega**: PR **#1358** `fix(skills): correct version claims and dead rule targets`.
+**Entrega**: PR **#1358** `fix(skills): correct version claims and dead rule targets` (acumulado +451/−180).
+PR **#1359** `feat(repo): add YAML issue forms` **mergeado** como `38b289c4` — los tres forms
+(`bug`, `tech-debt`, `config`) ya estan en el default branch.
 
-**Issues de deuda pendientes de abrir**: bloqueados hasta que el PR **#1359**
-(`feat(repo): add YAML issue forms`) haga merge — la skill `issue-creation` exige
-discover de los Issue Forms en el default branch antes de cualquier escritura.
+**Issues de deuda**: el usuario decidio **no abrir issues** y resolver directamente lo
+resoluble. D1-D5 aplicados en `95aa2d42`. Quedan sin resolver los dos hallazgos de
+codigo, deliberadamente:
+
+- `apps/web/src/shared/ui/DataTable.tsx` — missing `manualFiltering`. **No es bug**: no
+  existe `columnFilters` / `onColumnFiltersChange` / `globalFilter` en todo `apps/web`,
+  el filtrado lo hace la app (`applyFilter(duels, table.activeFilter)`), asi que la flag
+  seria un no-op y anadiria ruido. Sin evidencia de defecto → no se toca.
+- `apps/web/src/history/ui/HistoryContent.tsx:39,43` — dos `useMemo` con el React
+  Compiler activo (`reactCompiler: true`, `babel-plugin-react-compiler ^1.0.0`).
+  Redundantes en principio, pero es un refactor de `apps/web` que exige el gate de
+  `react-doctor` (score >= 95) + tests, y este PR no toca codigo. → cambio aparte.
 
 Ejecución: writers en serie por lote (A, B, C1, C2) + correcciones inline del orquestador.
 
