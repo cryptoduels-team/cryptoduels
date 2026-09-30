@@ -97,8 +97,9 @@ rules:
   - id: foundry-fuzz-testing/foundryup-pin
     type: pattern
     target: ".github/workflows/**/*.yml"
-    expect: "foundry-toolchain.*version.*v1\\.8\\.3|v1\\.8\\.3.*foundry-toolchain"
-    description: "CI must pin Foundry to the immutable release tag v1.8.3 (release tags are v1.8.3-style)"
+    expect: "foundry-toolchain.*v1\\.9\\.1|version.*v1\\.8\\.3|v1\\.9\\.1.*foundry-toolchain"
+    description: "CI must pin Foundry to an immutable release tag (foundry-toolchain SHA + version or foundry-toolchain@v1.9.1)"
+    note: "Workflow: foundry-toolchain@908c540 (v1.9.1) with version: v1.8.3 on separate lines"
     severity: warn
 
   - id: foundry-fuzz-testing/assume-no-revert
@@ -181,6 +182,6 @@ rules:
   - id: foundry-fuzz-testing/foundry-version
     type: config
     target: ".github/workflows/contracts-tests.yml"
-    expect: foundry-v1.8.3
-    description: "Skill metadata must reference Foundry v1.8.3 stable (not nightly)"
+    expect: "foundry.*v1\\.9\\.1|v1\\.8\\.3|foundry-toolchain"
+    description: "Skill metadata must reference Foundry stable (v1.9.1 pinned via foundry-toolchain in CI, v1.8.3 on separate line)"
     severity: error

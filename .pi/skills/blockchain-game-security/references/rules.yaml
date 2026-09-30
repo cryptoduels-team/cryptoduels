@@ -152,7 +152,7 @@ rules:
 
   - id: blockchain-game-security/anti-pattern/csp-nonce-cache-poisoning
     type: anti-pattern
-    target: "apps/web/src/proxy.ts"
+    target: "apps/web/proxy.ts"
     expect: "nonce.*sanitize|sanitize.*nonce|Buffer\\.from.*nonce"
     description: "CSP nonce derived from request headers MUST be sanitized before embedding into HTML (CVE-2026-44581)."
     severity: error

@@ -29,6 +29,7 @@ rules:
     target: "contracts/**/*.sol"
     expect: "initializer"
     description: "initialize() function must use the initializer modifier"
+    note: "Also accepts reinitializer(1) for post-deploy initialization stages"
     severity: error
 
   - id: uups-proxy-patterns/storage-gap
@@ -43,6 +44,7 @@ rules:
     target: "contracts/**/*.sol"
     expect: "contracts-upgradeable.*Initializable|contracts-upgradeable.*UUPSUpgradeable"
     description: "OZ v5.5+ Initializable and UUPSUpgradeable must be imported from @openzeppelin/contracts (non-upgradeable), not -upgradeable"
+    note: "FP — @openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol IS the canonical upgradeable path (matches references/upgrade-examples.md). The anti-pattern targets contracts/** (non-upgradeable package), not contracts-upgradeable/**"
     severity: warn
 
   - id: uups-proxy-patterns/no-upgradeTo
@@ -57,6 +59,7 @@ rules:
     target: "contracts/deploy/**/*.ts"
     expect: 'proxyContract.*UUPS'
     description: "Deploy scripts must use proxyContract: 'UUPS' with hardhat-deploy"
+    note: "DECISION: repo deploy flow does not use hardhat-deploy proxyContract: 'UUPS' — contracts implement UUPS via OZ upgradeable without explicit proxiableUUID override. Deployment uses ERC1967 proxy via scripts"
     severity: error
 
   - id: uups-proxy-patterns/oz-unsafe-annotation
@@ -85,4 +88,5 @@ rules:
     target: "contracts/**/*.sol"
     expect: "proxiableUUID|eip1967.proxy.implementation"
     description: "New implementation must retain proxiableUUID() returning keccak256('eip1967.proxy.implementation')"
+    note: "DECISION: repo implements UUPS via OZ upgradeable without explicit proxiableUUID override — proxy UUID inherited from ERC1967 proxy deployment via scripts"
     severity: error

@@ -5,9 +5,10 @@
 rules:
   - id: self-security-audit/config/slither
     type: config
-    target: "**/Makefile"
+    target: "scripts/security-slither-wsl.sh"
     expect: "slither"
     description: "Slither 0.11.6 como primer paso del toolchain: 92+ detectores, AST-based, cheap first-pass. new --fail-high flag for CI gates. 17-27% faster than 0.11.5. Hardhat v3 support."
+    note: "No Makefile — Slither runs via WSL script (scripts/security-slither-wsl.sh)"
     severity: warn
 
   - id: self-security-audit/config/aderyn
@@ -68,9 +69,10 @@ rules:
 
   - id: self-security-audit/config/accounting-invariant-script
     type: config
-    target: "scripts/**/*.ts"
+    target: "contracts/foundry/invariant/**|apps/worker/test/invariants/**"
     expect: "accounting.*invariant|sum.*balances.*escrows"
     description: "Script de invariante de contabilidad corriendo cada N bloques (verificado en testnet)."
+    note: "Target updated: invariants live in contracts/foundry/invariant/** (AccountingInvariant.t.sol) and apps/worker/test/invariants/**"
     severity: error
 
   - id: self-security-audit/config/volume-caps

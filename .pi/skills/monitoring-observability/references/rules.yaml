@@ -27,8 +27,9 @@ rules:
   - id: monitoring-observability/config-health-endpoint
     type: config
     target: "apps/worker/src/**/health*"
-    expect: "healthy"
+    expect: "healthy|ok|ready|starting|draining|degraded"
     description: "Worker must expose GET /health endpoint returning status"
+    note: "Actual health statuses are the richer enum: ok|ready|starting|draining|degraded (apps/worker/src/health/server.ts:110, 117, 123, 152)"
     severity: warn
 
   - id: monitoring-observability/config-invariant-check

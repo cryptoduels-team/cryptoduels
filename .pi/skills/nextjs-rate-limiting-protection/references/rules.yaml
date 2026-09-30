@@ -78,4 +78,5 @@ rules:
     target: "apps/web/src/**/*.{tsx,ts}"
     expect: "in-memory"
     description: "No usar limiters in-memory en producción distribuida — usar Redis/Upstash"
+    note: "DECISION — apps/web/src/shared/lib/rate-limit.ts is a deliberate minimal defense-in-depth limiter (documented in file header). proxy.ts edge rate limiting is the primary layer."
     severity: error

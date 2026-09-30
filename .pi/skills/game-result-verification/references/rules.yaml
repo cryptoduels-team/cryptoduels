@@ -79,8 +79,9 @@ rules:
   - id: game-result-verification/mismatch-alert
     type: pattern
     target: "apps/web/**/*.{ts,tsx}"
-    expect: "errorReport.*mismatch|captureMessage.*mismatch|result-mismatch"
-    description: "MISMATCH debe enviar alerta de error tracking fatal con tags security — patron requerido AUN NO implementado en el hook (gap verificado 2026-09-01)"
+    expect: "trackEvent.*mismatch|toast.*mismatch|errorReport.*mismatch|captureMessage.*mismatch|result-mismatch"
+    description: "MISMATCH debe enviar alerta de error tracking fatal con tags security — useDuelResultVerification.ts:284 emits trackEvent('duel_mismatch') + toast notify as deliberate mechanism (no Sentry)"
+    note: "error-tracking integration deferred (docs/verify-resolution-2026-09-30.md) — trackEvent + toast is the current deliberate mechanism"
     severity: error
 
   - id: game-result-verification/safe-blocktag

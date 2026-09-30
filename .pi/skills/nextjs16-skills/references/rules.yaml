@@ -40,9 +40,10 @@ rules:
 
   - id: nextjs16-skills/config/csp-only-proxy
     type: config
-    target: "apps/web/next.config.mjs"
+    target: "apps/web/proxy.ts"
     expect: "Content-Security-Policy"
     description: "CSP no debe definirse en next.config.mjs headers() cuando proxy.ts ya lo maneja"
+    note: "N/A for CSP — CSP lives in proxy.ts, not next.config.mjs"
     severity: error
 
   - id: nextjs16-skills/anti-pattern/dynamic-ssr-false-server
@@ -50,6 +51,7 @@ rules:
     target: "apps/web/src/**/*.{tsx,ts}"
     expect: "ssr: false"
     description: "dynamic({ssr: false}) no funciona en Server Components — requiere wrapper 'use client'"
+    note: "Valid in Client Components (dynamic({ssr: false}) renders on client only). Anti-pattern only applies to Server Components where it causes unexpected CSR fallback."
     severity: error
 
   - id: nextjs16-skills/pattern/async-request-apis
@@ -61,9 +63,10 @@ rules:
 
   - id: nextjs16-skills/config/headers-redirect
     type: config
-    target: "apps/web/next.config.mjs"
+    target: "apps/web/proxy.ts"
     expect: "skipProxyUrlNormalize"
     description: "skipMiddlewareUrlNormalize renombrado a skipProxyUrlNormalize en v16"
+    note: "N/A — headers config lives in proxy.ts, not next.config.mjs"
     severity: warn
 
   - id: nextjs16-skills/anti-pattern/headers-in-not-found

@@ -20,8 +20,9 @@ rules:
   - id: state-machine-patterns/exhaustive-switch
     type: pattern
     target: "**/*.ts"
-    expect: "const _exhaustive: never"
-    description: "Discriminated union switches must have exhaustive never check in default branch"
+    expect: "const _exhaustive: never|exhaustive\\(value: never\\)"
+    description: "Discriminated union switches must have exhaustive never check (inline `const _exhaustive: never` or helper function `exhaustive(value: never)` in default branch)"
+    note: "repo uses an `exhaustive(value: never)` helper function pattern (e.g. apps/worker/src/events/pong-reason.ts:61)"
     severity: warn
 
   - id: state-machine-patterns/vrf-guard

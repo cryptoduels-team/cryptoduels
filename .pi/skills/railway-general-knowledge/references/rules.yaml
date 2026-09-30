@@ -22,14 +22,14 @@ rules:
     type: config
     target: ".railway/railway.ts"
     expect: '"drainingSeconds"'
-    description: "Worker service must have drainingSeconds configured (recommended: 30). Repo uses Railway IaC (.railway/railway.ts) which replaced railway.json, so this property is not declared in version control today."
+    description: "Worker service must have drainingSeconds configured (recommended: 30). drainingSeconds and restartPolicyType now implemented in .railway/railway.ts."
     severity: warn
 
   - id: railway-general-knowledge/config-restart-always
     type: config
     target: ".railway/railway.ts"
     expect: '"ALWAYS"'
-    description: "WS worker must use restartPolicyType: ALWAYS for persistence. Repo uses Railway IaC (.railway/railway.ts) which replaced railway.json, so this property is not declared in version control today."
+    description: "WS worker must use restartPolicyType: ALWAYS for persistence. restartPolicyType implemented in .railway/railway.ts."
     severity: error
 
   - id: railway-general-knowledge/anti-root-directory
@@ -57,12 +57,12 @@ rules:
     type: config
     target: ".railway/railway.ts"
     expect: "watchPatterns"
-    description: "Worker service should define watchPatterns to limit rebuild scope"
+    description: "Worker service should define watchPatterns to limit rebuild scope. watchPatterns now declared in .railway/railway.ts."
     severity: warn
 
   - id: railway-general-knowledge/health-endpoint
     type: config
-    target: "apps/worker/src/health.ts"
+    target: "apps/worker/src/health/server.ts"
     expect: "status"
     description: "Worker must expose GET /health returning {status: 'ok'}"
     severity: warn
@@ -99,5 +99,6 @@ rules:
     type: config
     target: ".railway/railway.ts"
     expect: '"railway.com/infrastructure-as-code"'
-    description: "Config as Code sunsetting Dec 1 2026. Plan IaC SDK migration. CryptoDuels: ya migrado a .railway/railway.ts (reemplazo de railway.json)"
+    description: "Config as Code sunsetting Dec 1 2026. CryptoDuels migrated to .railway/railway.ts (IaC SDK replaces railway.json)."
+    note: "iac-migration now complete — .railway/railway.ts implements the IaC SDK"
     severity: warn

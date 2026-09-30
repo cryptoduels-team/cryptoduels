@@ -36,6 +36,7 @@ rules:
     target: "**/playwright.config.*"
     expect: "trace: process.env.CI ? 'on-first-retry'"
     description: "Trace viewer obligatorio en CI con on-first-retry."
+    note: "DECISION — repo uses trace: process.env.CI ? 'retain-on-failure' : 'off' (apps/web/playwright.config.ts:48), not 'on-first-retry'"
     severity: warn
 
   - id: playwright-best-practices/pattern/web3-fixture
@@ -47,9 +48,10 @@ rules:
 
   - id: playwright-best-practices/config/auth-directory-gitignore
     type: convention
-    target: "playwright/.auth/"
+    target: "apps/web/e2e/.auth/"
     expect: ".gitignore"
-    description: "playwright/.auth/ debe estar en .gitignore — NUNCA commitear estado de auth."
+    description: "auth directory must be gitignored — NUNCA commitear estado de auth."
+    note: "Target updated from playwright/.auth/ to apps/web/e2e/.auth/ (real gitignored auth dir)"
     severity: warn
 
   - id: playwright-best-practices/anti-pattern/barrel-import-fixtures

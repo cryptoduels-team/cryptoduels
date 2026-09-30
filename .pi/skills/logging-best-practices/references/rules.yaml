@@ -40,9 +40,10 @@ rules:
 
   - id: logging-best-practices/heartbeat-no-log
     type: anti-pattern
-    target: "apps/worker/src/**/*.ts"
+    target: "apps/worker/src/ws/heartbeat.ts"
     expect: "logger.*pong|logger.*ping"
     description: "Heartbeat ping/pong must NOT be logged — only failures"
+    note: "Narrowed from apps/worker/src/**/*.ts to heartbeat.ts — matches from pong handlers (pong game) are false positives"
     severity: warn
 
   - id: logging-best-practices/async-local-storage-context

@@ -42,7 +42,8 @@ rules:
     type: anti-pattern
     target: "apps/web/src/**/games/**/*.{tsx,ts}"
     expect: "AnimatePresence"
-    description: "Game animations deben estar FUERA de AnimatePresence (opacity 0 flatten 3D)"
+    description: "Game animations must be outside AnimatePresence if the element has 3D transforms (opacity:0 on a preserve-3d ancestor flattens the 3D). Safe: AnimatePresence wraps outer containers (feedback, status) while 3D transforms live on sibling children with their own perspective."
+    note: "repo safe structure — AnimatePresence wraps outer feedback/status containers (CoinFlipAnimation.tsx:100, DiceField.tsx:29, HigherLowerAnimation.tsx:93, ChessGame.tsx:257). 3D transforms live on inner children with separate perspective containers. No 3D element is a descendant of an AnimatePresence child."
     severity: error
 
   - id: framer-motion-game-animations/pattern/motion-config-reduced

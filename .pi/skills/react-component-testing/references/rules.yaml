@@ -155,4 +155,5 @@ rules:
     target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
     expect: "tags"
     description: "Vitest 5.0+: usar test tags para ejecutar subconjuntos de tests en CI"
+    note: "pre-impl — test tags not yet adopted"
     severity: info

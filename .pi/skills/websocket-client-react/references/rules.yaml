@@ -99,9 +99,10 @@ rules:
 
   - id: websocket-client-react/last-seq-tracking
     type: pattern
-    target: "apps/web/**/useWebSocket*"
+    target: "apps/web/**/useWebSocket*|apps/web/src/ws/lib/**"
     expect: "lastSeq"
     description: "Track lastSeqRef y enviar en auth message para server replay"
+    note: "Target widened to include ws/lib/ (lastSeq lives in ws-siwe-auth.ts:89,98,105)"
     severity: warn
 
   - id: websocket-client-react/visibility-handler

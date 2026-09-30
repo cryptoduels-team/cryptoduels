@@ -93,6 +93,7 @@ rules:
     target: "apps/worker/src/**/*.ts"
     expect: "clearQueue"
     description: "p-limit instances MUST call clearQueue on graceful shutdown to prevent pending tasks from hanging worker exit"
+    note: "DECISION: apps/worker/src/infra/bulkhead.ts:113 explicitly avoids clearQueue — 'Do NOT call limiter.clearQueue()' — to prevent tasks from being silently dropped during drain"
     severity: warn
 
   - id: concurrency-patterns/ioredis-resp3-legacy

@@ -64,6 +64,7 @@ rules:
     target: "apps/worker/stryker.config.json"
     expect: "mutation.*score.*80|stryker"
     description: "Worker domain logic must have Stryker mutation score >= 80% before PR"
+    note: "thresholds.break=100 is configured in stryker.config.json. Explicit mutation.score gate deferred (docs/verify-resolution-2026-09-30.md)."
     severity: error
 
   - id: verification-before-completion/aderyn-static-analysis

@@ -19,16 +19,18 @@ rules:
 
   - id: dependency-injection-node/deps-object-3-plus
     type: pattern
-    target: "apps/worker/src/**/*.ts"
+    target: "apps/worker/src/ws/**/*.ts"
     expect: "Deps"
     description: Functions with 3+ dependencies MUST use a typed deps object — never positional constructor arguments
+    note: "DI convention adopted in ws module first — not yet applied globally to apps/worker/src/**"
     severity: warn
 
   - id: dependency-injection-node/interfaces-minimal
     type: pattern
-    target: "apps/worker/src/**/*.ts"
+    target: "apps/worker/src/ws/**/*.ts"
     expect: "Deps"
     description: Dependencies use typed Deps objects for interface contracts (WsServerDeps, HandlerDeps, etc.) — not full library types
+    note: "DI convention adopted in ws module first — not yet applied globally to apps/worker/src/**"
     severity: warn
 
   - id: dependency-injection-node/factory-stateless

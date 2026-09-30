@@ -78,6 +78,7 @@ rules:
     target: "apps/worker/src/**/*.ts"
     expect: "safe"
     description: Recovery toBlock MUST use 'safe' block tag (not 'latest') to avoid inflated gaps from unconfirmed sequencer blocks
+    note: "DECISION: repo uses 'latest - margin' (not 'safe') because Ronin OP Stack 'safe' lags chain head by 5-6 minutes. See listener-recovery-strategy.ts:23-62"
     severity: error
 
   - id: duel_state_recovery/rpc-provider-not-skynet

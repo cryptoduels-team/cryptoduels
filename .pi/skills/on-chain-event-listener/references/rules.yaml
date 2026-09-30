@@ -64,6 +64,7 @@ rules:
     target: "apps/worker/src/events/**/*.ts"
     expect: "safe"
     description: Fund-critical events (DuelResolved payout, Withdrawn) MUST be confirmed at 'safe' block tag (~12s post-L2) before moving funds
+    note: "DECISION: repo uses 'latest - margin' (not 'safe') because Ronin OP Stack 'safe' lags chain head by 5-6 minutes. See listener-recovery-strategy.ts:23-62 and listener-safe-block-tag.test.ts"
     severity: error
 
   - id: on-chain-event-listener/deploy-block-fallback

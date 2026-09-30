@@ -85,6 +85,7 @@ rules:
     target: "contracts/**/hardhat.config.*"
     expect: "amsterdam"
     description: "EVM version must be explicitly pinned to amsterdam (Ronin L2 default since 0.8.36)"
+    note: "solc 0.8.28 does NOT support evmVersion: amsterdam (support added in later 0.8.x; 0.8.28 tops out at Prague, default cancun). Config comment documents the default. See official solidity Changelog."
     severity: error
 
   - id: solidity-ronin/pragma-pinned
@@ -99,6 +100,7 @@ rules:
     target: "contracts/**/*.sol"
     expect: "getFeeData"
     description: "Gas pricing must use provider.getFeeData() — never hardcode gas prices post-L2"
+    note: "N/A for contracts — fee management lives in the worker/operator by design; contracts cannot call getFeeData. Applicable to scripts/** only."
     severity: warn
 
   - id: solidity-ronin/foundry-err-cheatcode
