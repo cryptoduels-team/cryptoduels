@@ -177,9 +177,12 @@ export function findBlockedWritePath(filePath: string): string | undefined {
 const PROTECTED_REFS: readonly string[] = ['main', 'master'];
 
 /** Split a compound command so `cd repo && git push origin main` is caught.
- * The single-`|` alternative carries a negative lookbehind so the clobber
- * operators `>|` and `>>|` (and `n>|`) are never split away from their
- * target — `cmd >| pnpm-lock.yaml` must stay one segment to be detected. */
+ * The regex splits on newline, `&&`, `||`, `;`, and single-`|`.
+ * The single-`|` alternative carries a negative lookbehind `(?<!>)` so the
+ * clobber operators `>|` and `>>|` (and `n>|`) are never split away from
+ * their target — `cmd >| pnpm-lock.yaml` stays one segment and is detected.
+ * Note: spaced `> |` needs no special handling; bash rejects it as a
+ * syntax error so no valid command depends on keeping it whole. */
 function commandSegments(command: string): string[] {
   return command
     .split(/\r?\n|&&|\|\||;|(?<!>)\|/)

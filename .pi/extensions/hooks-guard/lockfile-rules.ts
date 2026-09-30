@@ -211,8 +211,7 @@ function scanRedirect(
   }
 
   if (paths.length === 0) return undefined;
-  // Dedupe (lockfile-rules §3.6 multi-bare): multiple bare ops in one token
-  // resolve from the same next token (bash rejects `>>>file`).
+  // Same shared target as above — check it once (see the >>> note).
   return [...new Set(paths)].map((path) => ({ path }));
 }
 

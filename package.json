@@ -30,7 +30,7 @@
     "test:coverage": "turbo run test:coverage",
     "test:e2e": "turbo run test:e2e",
     "test:file-size": "node --test scripts/check-file-size.test.mjs",
-    "test:hooks": "node --import tsx --test scripts/hooks/hooks.test.mjs scripts/hooks/check-new-deps.test.mjs .pi/extensions/hooks-guard/hooks-guard.test.ts",
+    "test:hooks": "node --import tsx --test scripts/hooks/hooks.test.mjs scripts/hooks/check-new-deps.test.mjs scripts/hooks/check-allowlist-expiry.test.mjs .pi/extensions/hooks-guard/hooks-guard.test.ts",
     "test:mutation:web": "pnpm --filter web run test:mutation",
     "test:mutation:worker": "pnpm --filter worker run test:mutation",
     "test:storage-drift": "node --test scripts/check-storage-on-dep-bump.test.mjs",

@@ -363,6 +363,18 @@ test('pre-commit.sh — supply-chain freshness gate wiring', () => {
 });
 
 /* ------------------------------------------------------------------ */
+/*  19b — pre-commit.sh wires in the audit-allowlist expiry gate      */
+/* ------------------------------------------------------------------ */
+
+test('pre-commit.sh — audit-allowlist expiry gate wiring', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-commit.sh`, 'utf8');
+  assert.ok(
+    content.includes('check-allowlist-expiry.mjs'),
+    'pre-commit.sh must run scripts/hooks/check-allowlist-expiry.mjs (audit-allowlist expiry gate)',
+  );
+});
+
+/* ------------------------------------------------------------------ */
 /*  20 — pre-push.sh: no exit 0 inside the Semgrep section             */
 /*                                                                    */
 /*  The old code did `exit 0` when Semgrep was missing or crashed,     */

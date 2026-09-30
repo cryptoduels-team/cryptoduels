@@ -1,27 +1,32 @@
 {
-  "description": "Vulnerabilidades conocidas aceptadas temporalmente. Cada entrada expira a los 90 días de reviewDate.",
+  "description": "Vulnerabilidades conocidas aceptadas temporalmente. Cada entrada tiene: reason (motivo), reviewDate (fecha de revisión, YYYY-MM-DD), expiresAt (vencimiento, reviewDate + 90 días). El pre-commit gate check-allowlist-expiry.mjs aplica esta política: bloquea si una entrada expira, no tiene expiresAt, o reviewDate es futura.",
   "_example": {
     "CVE-2026-XXXXX": {
       "reason": "transitive via vite@6, no patch upstream — tracked in GH-XXXX",
-      "reviewDate": "2026-06-25"
+      "reviewDate": "2026-06-25",
+      "expiresAt": "2026-09-23"
     }
   },
   "entries": {
     "GHSA-mp2f-45pm-3cg9": {
       "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — archive extraction path traversal; no patched version upstream",
-      "reviewDate": "2026-09-30"
+      "reviewDate": "2026-09-30",
+      "expiresAt": "2026-12-29"
     },
     "GHSA-hrh2-vp3x-79xf": {
       "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — symlink-chain path traversal; no patched version upstream",
-      "reviewDate": "2026-09-30"
+      "reviewDate": "2026-09-30",
+      "expiresAt": "2026-12-29"
     },
     "GHSA-h39j-r5qq-r9mm": {
       "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — zip-slip arbitrary file write; no patched version upstream",
-      "reviewDate": "2026-09-30"
+      "reviewDate": "2026-09-30",
+      "expiresAt": "2026-12-29"
     },
     "GHSA-jwp9-9v96-94mx": {
       "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — arbitrary hardlink creation; no patched version upstream",
-      "reviewDate": "2026-09-30"
+      "reviewDate": "2026-09-30",
+      "expiresAt": "2026-12-29"
     }
   }
 }
