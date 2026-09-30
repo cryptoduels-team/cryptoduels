@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-08 (pino v10.3.1 GA; Node 22+ native TS; AsyncLocalStorage overhead <2%; worker thread auto-detection via `process.threadName` — mejora observabilidad Railway cuando multiplos transports comparten worker; worker custom logger 4 niveles; OTel semconv ATTR_* estable)
+> Verificado: 2026-09-29 (pino v10.3.1 GA — npm latest; Node 22+ native TS; AsyncLocalStorage overhead <2%; worker thread auto-detection via `process.threadName`; worker custom logger 4 niveles; OTel semconv ATTR_* estable; pino-std-serializers v7; @pinojs/redact namespace; pino-pretty v13)
 
 # Logging Best Practices
 
@@ -139,8 +139,20 @@ Use middleware to handle wide event infrastructure (timing, status, environment,
 - JSON estructurado en produccion, pretty-print en desarrollo
 - Configurar una sola instancia en `src/lib/logger.ts` e importar en toda la app
 - Pino sigue siendo ~6x mas rapido que Winston en benchmarks 2026 (~222k ops/s vs ~36k ops/s)
-- **Pino v10 GA (mayo 2026)** dropea soporte Node.js 18 — usar Node.js 20+ (22 LTS recomendado). Native TypeScript type stripping en Node.js 22+ permite ejecutar `.ts` sin transpilar
-- Considerar Pino v10 para nuevos servicios; v9.x sigue soportada en mantenimiento
+- **Pino v10.3.1** (npm latest, publicado 2026-02-09) dropea soporte Node.js 18 — usar Node.js 20+ (22 LTS recomendado). Native TypeScript type stripping en Node.js 22+ permite ejecutar `.ts` sin transpilar. TypeScript 6.x type stripping funciona con Pino v10+.
+- **Breaking changes en v10.x:**
+  - `pino-std-serializers` → v7 (breaking): cambios en serializacion de errores, requests/responses, y errores HTTP. Migrar imports y verificar custom serializers.
+  - `pino-redact` → `@pinojs/redact` (nuevo namespace oficial): migrar `redact.paths` y opciones de redaccion al nuevo paquete.
+  - `thread-stream` → v4.0.0 (breaking): mejor manejo de hilos, menos leaks, API actualizada. Compatible con Node 20+.
+- **pino-pretty v13** (dev deps en dev): pretty-print con colores, timestamp relativo, y formateo mejorado para ambiente de desarrollo.
+- Considerar Pino v10 para nuevos servicios; v9.x sigue soportada en mantenimiento pero sin features nuevas.
+- Referencias:
+  - Pino master package.json (v10.3.1): `https://raw.githubusercontent.com/pinojs/pino/master/package.json`
+  - npm latest: `https://registry.npmjs.org/-/v1/search?text=pino&size=1`
+  - Pino docs: `https://getpino.io`
+  - pino-std-serializers: `https://github.com/pinojs/pino-std-serializers`
+  - @pinojs/redact: `https://github.com/pinojs/redact`
+  - thread-stream v4: `https://github.com/mcollina/thread-stream`
 
 ### Vercel Observability
 
@@ -291,6 +303,8 @@ const baseLogger = pino({
     // (WS, HTTP, background jobs) comparten el mismo worker. Cada thread tiene un
     // nombre unico que se inyecta automaticamente en el log base.
     // Ver: https://getpino.io/#/docs/api?id=threadname
+    // Nota: thread-stream v4.0.0 (en Pino 10.3.1) mejora el manejo de hilos y reduce
+    // leaks de memoria respecto a v3.x.
   },
   redact: {
     paths: ['*.privateKey', '*.signature', '*.password', '*.rawMessage'],

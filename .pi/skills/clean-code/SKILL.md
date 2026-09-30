@@ -12,7 +12,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-26. Principios de codigo limpio evergreen. React 19 + Compiler: anti-pattern `useMemo`/`useCallback` manual confirmado. TS 6.0 breaking changes auditados (sin JSDoc deprecation — claim falso eliminado). Vigente.
+> Verificado: 2026-09-29. Principios de codigo limpio evergreen. React 19 + Compiler: anti-pattern `useMemo`/`useCallback` manual confirmado. TS 6.0 breaking changes auditados (sin JSDoc deprecation — claim falso eliminado). Biome 2.5.14 = pin del repo, reglas nuevas `noReturnInFinally`/`noSvelteAtDebugTags`/`useValidTestTitle` registradas en rules.yaml. Vigente.
 
 # Clean Code - Pragmatic AI Coding Standards
 
@@ -219,8 +219,9 @@ Rules specific to this project. They extend (never replace) the general principl
 | **`unknown` with narrowing** | Acceptable for external data (API responses, `catch` clauses) — narrow with type guard before use |
 | **`BigInt` → `string` in JSON** | Never serialize `BigInt` directly; call `.toString()` first |
 | **Explicit type exports** | In `packages/shared/`, always `export type { Foo }` — no value exports |
-| **`import type` para tipos** | Biome 2.4 `useImportType` activo — `import type { Foo }` cuando solo se usa como tipo, evita imports en runtime |
+| **`import type` para tipos** | Biome 2.5.x `useImportType` activo — `import type { Foo }` cuando solo se usa como tipo, evita imports en runtime. Obligatorio en todo el stack (shared, worker, frontend). |
 | **JSDoc en TS 6.0** | `@param`, `@returns` NO están deprecados — ese rumor es falso (no aparece en el announcement de TS 6.0). JSDoc sigue funcionando normalmente. Usar preferiblemente type annotations inline de TypeScript siempre que sea posible para claridad, pero no por deprecacion. |
+| **Biome 2.5.x** | Pin repo = 2.5.14 (2026-09-16). Reglas nuevas: `noReturnInFinally`, `noSvelteAtDebugTags`, `useValidTestTitle`. `source.fixAll` fix de rendimiento cuadrático. No breaking changes en reglas de clean code. |
 
 ### Language rules
 

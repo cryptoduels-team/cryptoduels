@@ -1,107 +1,97 @@
-# Verify-skills — Grupo patterns (2026-09-22)
+# Verify-skills — Grupo patterns (2026-09-29)
 
-Run de verificación post deep-refresh (`update-skills --deep --group patterns`).
-Modo: `verify-skills --no-agents` inline, 3 verificadores read-only en paralelo.
-Skills verificadas: 17/17 del grupo `patterns`. Sin ediciones de código ni skills.
+Run automatizado `update-skills --deep --group patterns` (refresh semanal preventivo).
+Ejecución: `verify-skills --no-agents` en 3 porciones (sub-agentes read-only), 126+ reglas
+verificadas contra el código real del repo. Total grupo: 17 skills.
 
-## Resumen global
+Leyenda: OK = regla cumplida · NImpl = no implementada · Viol = violación · Drift = regla mal
+apuntada · Unk = llm-eval sin evaluar inline · Coverage = OK/(reglas evaluables).
 
-| Métrica | Valor |
-|---------|-------|
-| Skills verificadas | 17/17 |
-| Reglas evaluadas | ~127 |
-| OK | ~124 |
-| Violation | ~4 (1 real de código, 3 falsos positivos estructurales) |
-| NOT_IMPL | ~25 (mix de pre-implementación, regex estrechas y reglas de proceso) |
-| Cobertura promedio | ~75% |
+## Tabla consolidada
 
-## Tabla por skill
+- [ ] analyze-new-repo — 8 OK · 0 Viol · 0 NImpl · 0 Drift · 0 Unk · 100% · Completo
+- [ ] api-patterns — 6 OK · 0 Viol · 2 NImpl · 1 Drift · 0 Unk · 75% · Parcial
+- [x] caching-strategies — 10 OK · 0 Viol · 0 NImpl · 0 Drift · 0 Unk · 100% · Completo
+- [ ] clean-architecture — 9 OK · 1 Viol · 0 NImpl · 0 Drift · 0 Unk · 90% · Violation (falso positivo)
+- [ ] clean-code — 4 OK · 1 Viol · 0 NImpl · 0 Drift · 6 Unk · 80% · Violation
+- [ ] code-review — 12 OK · 2 Viol · 0 NImpl · 0 Drift · 0 Unk · 86% · Violation (1 FP)
+- [ ] data-validation-patterns — 10 OK · 1 Viol · 1 NImpl · 0 Drift · 0 Unk · 83% · Parcial
+- [x] error-handling-patterns — 10 OK · 0 Viol · 0 NImpl · 0 Drift · 0 Unk · 100% · Completo
+- [x] idempotency-patterns — 9 OK · 0 Viol · 0 NImpl · 0 Drift · 0 Unk · 100% · Completo
+- [ ] logging-best-practices — 7 OK · 0 Viol · 3 NImpl · 0 Drift · 0 Unk · 70% · Parcial
+- [ ] money-decimal-handling — 8 OK · 0 Viol · 2 NImpl · 0 Drift · 0 Unk · 80% · Parcial
+- [ ] state-machine-patterns — 8 OK · 0 Viol · 2 NImpl · 0 Drift · 0 Unk · 80% · Completo
+- [ ] systematic-debugging — 8 OK · 0 Viol · 2 NImpl · 0 Drift · 0 Unk · 80% · Completo
+- [ ] typescript-advanced-types — 8 OK · 0 Viol · 1 NImpl · 0 Drift · 0 Unk · 89% · Completo
+- [ ] typescript-expert — 8 OK · 0 Viol · 2 NImpl · 0 Drift · 0 Unk · 80% · Completo
+- [ ] verification-before-completion — 7 OK · 0 Viol · 3 NImpl · 0 Drift · 0 Unk · 70% · Parcial
+- [ ] zod-4 — 12 OK · 0 Viol · 4 NImpl · 0 Drift · 0 Unk · 75% · Parcial
 
-| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|-------|----|------|-------|-------|-----|----------|--------|
-| analyze-new-repo | 8 | 0 | 0 | 0 | 0 | 100% | Completo |
-| api-patterns | 6 | 1* | 3 | 0 | 0 | 60% | Parcial |
-| caching-strategies | 7 | 0 | 2 | 0 | 0 | 78% | Parcial |
-| clean-architecture | 8 | 0 | 0 | 0 | 0 | 100% | Completo |
-| clean-code | 3 | 1 | 0 | 4 | 75% | Violation |
-| code-review | 13 | 1* | 0 | 0 | 2 | 93% | Completo |
-| data-validation-patterns | 7 | 0 | 3 | 0 | 0 | 70% | Parcial |
-| error-handling-patterns | 8 | 0 | 2 | 0 | 0 | 80% | Completo |
-| idempotency-patterns | 7 | 0 | 1 | 0 | 0 | 87% | Completo |
-| logging-best-practices | 6 | 1 | 1 | 0 | 0 | 80% | Violation |
-| money-decimal-handling | 6 | 0 | 2 | 0 | 0 | 75% | Parcial |
-| state-machine-patterns | 5 | 1* | 3 | 0 | 0 | 56% | Parcial |
-| systematic-debugging | 8 | 1* | 1 | 0 | 0 | 80% | Parcial |
-| typescript-advanced-types | 6 | 1 | 2 | 0 | 0 | 67% | Parcial |
-| typescript-expert | 8 | 1 | 2 | 0 | 0 | 80% | Parcial |
-| verification-before-completion | 7 | 0 | 3 | 0 | 0 | 100% | Completo |
-| zod-4 | 8 | 1 | 3 | 0 | 1 | 73% | Parcial |
+## Violations (6)
 
-(*) Falso positivo estructural del verificador — ver sección de descartes.
+- [ ] **clean-architecture / domain-no-framework** — severity: error —
+  `apps/web/src/shared/lib/schedule-after-response.ts:1` (`import { after } from 'next/server'`),
+  también `apps/web/app/api/auth/nonce/route.ts:2` y `apps/web/proxy.ts:21`.
+  Análisis: el target `**/*.ts` es global y captura infraestructura (route handler, middleware,
+  lib compartida), no solo la capa de dominio → falso positivo por scope. Decisión: ajustar el
+  target de la regla a la capa de dominio.
+- [ ] **clean-code / max-file-lines** — severity: error — archivos fuente >400 líneas:
+  `apps/worker/src/duels/state.ts:449`, `apps/worker/src/duels/duel-reaper.ts:440`,
+  `apps/worker/src/bootstrap.ts:425`, `apps/worker/src/events/listener.ts:412`.
+  Además 50+ archivos de test >400 (el límite documentado para tests es 800):
+  `contracts/test/skill-games.test.ts:1172`, `contracts/test/CryptoDuelsVault.test.ts:1013`,
+  `apps/web/src/duels/hooks/useDuelOnChainResolver.test.ts:780`, `apps/web/src/ws/hooks/useWebSocket.test.ts:715`,
+  `apps/worker/src/ws/commands/join-queue.test.ts:835`.
+- [ ] **code-review / d1-base64-obfuscation** — severity: error —
+  `apps/worker/src/infra/cursor-pagination.ts:34` (`JSON.parse(atob(cursor))`).
+  Análisis: decodificación legítima de cursor paginado, no ofuscación → falso positivo;
+  el regex `atob\s*\(` no distingue uso legítimo.
+- [ ] **code-review / d2-dead-code** — severity: warn —
+  `packages/shared/src/types/brands.test-d.ts:16` ("Kept as a TODO to move game-result types...").
+  Es un TODO real en un type-level test (los otros 2 matches son `0xXXXX...` y "que TODO archivo").
+- [ ] **data-validation-patterns / zod-v4-top-level-formats** — severity: warn —
+  `packages/shared/src/env/env-schema.ts:127-129` usa `z.string().url()` en vez del top-level `z.url()`.
+- [ ] **logging-best-practices / heartbeat-no-log** — severity: warn —
+  `apps/worker/src/ws/heartbeat.ts:66` loguea `heartbeat:terminated`; los matches de
+  `logger.*pong` provienen de `apps/worker/src/ws/pong-handlers.ts:187,252,283,358` (juego Pong,
+  no heartbeat WS) → falso positivo; la regla necesita scope más preciso.
 
-## Findings de código reales (pre-existentes, no causados por este refresh)
+## NOT_IMPL (20)
 
-- [ ] `clean-code/max-file-lines` (error): `apps/worker/src/duels/duel-reaper.ts` tiene 440 líneas (límite 400). Exceso +40.
-- [ ] `logging-best-practices/fund-action-enum` (error): `FundAction` en `apps/worker/src/events/fund-action.ts:12-18` usa `withdrawal`/`duel_creation` donde la regla espera `withdraw`/`duel_create`, y falta `duel_resolve`. Evidencia: `events/balance-handlers.ts:24,49`, `duels/creator.ts:132`.
-- [ ] `typescript-advanced-types/unknown-not-any` (error): `: any` en ~20 archivos de test de contracts (`contracts/test/vrf-fulfillment.test.ts:13,20`, `e2e-duel-flow.test.ts:70,77,92,98`, etc.) y 1 en producción: `packages/shared/src/types/cross-machine-invariants.ts:22`.
-- [ ] `zod-4/top-level-formats` (warn): `z.string().url()` method-form en `packages/shared/src/env/env-schema.ts:84,85,86` — debería ser `z.url()` top-level.
-- [ ] `api-patterns` NOT_IMPL: cursors de paginación sin encoding opaco (`use-duel-history.ts`), sin ULID para correlation ids, sin enforcement server-side de max page size, endpoint SIWE nonce no existe como Route Handler (`apps/web/src/app/api/auth/nonce/`).
-- [ ] `caching-strategies/singleflight` NOT_IMPL: no hay patrón singleflight/inflight-guard para cache misses en `apps/worker/src/`.
-- [ ] `data-validation-patterns` NOT_IMPL: branded types no aplicados en `packages/shared` (grep `\.brand<` = 0; la skill zod-4/TS los documenta como patrón a usar), env validation no centralizada en `packages/shared/src/env.ts`.
-- [ ] `error-handling-patterns` NOT_IMPL: `cause` chain en errores no generalizado (solo 2 archivos), Result type no usado en domain logic.
-- [ ] `logging-best-practices` NOT_IMPL: sin redacción de signatures en logs WS; imports de logger con path relativo en vez de singleton canónico.
-- [ ] `money-decimal-handling` NOT_IMPL: patrón remainder-last no presente; `bigIntReplacer` existe pero con casing distinto al que busca la regla (falso positivo de naming).
-- [ ] `state-machine-patterns` NOT_IMPL: wallet UI usa Wagmi hooks, no `useReducer` (la skill lo describe como patrón opcional para UI lineal).
-- [ ] `zod-4` NOT_IMPL: `z.validate()` no usado aún en hot paths del worker (nuevo con 4.6, oportunidad documentada); `z.stringbool()` no usado en env.
-- [ ] `zod-4/error-param` — bug de formato en `references/rules.yaml`: regex `message:.*Zod|` con pipe trailing matchea todas las líneas. Corregir la regex.
-- [ ] `systematic-debugging/git-bisect` NOT_IMPL: `find-polluter.sh` no usa `git bisect`.
+Evidencia verificada contra código real; falsos positivos ya descartados por los verificadores.
 
-- [x] `clean-code/no-implicit-any`, `code-review/d4-any-type`, `typescript-advanced-types/unknown-not-any`, `typescript-expert/no-implicit-any` (error) — `any` explícito en código/tipos. Raíces verificadas:
-  - `.pi/skills/typescript-expert/references/utility-types.ts:69` — `export type DeepReadonly<T> = T extends (...args: any[]) => any` (12 code-hits de 44).
-  - `packages/shared/src/types/cross-machine-invariants.ts:9` — `export type InvariantCheck = (...args: any[]) => boolean | string;` (reportado por el run previo).
-  Acción: migrar a `unknown[]` donde sea posible; el resto (fixtures Hardhat) es patrón tolerado. — FIXED (worker c68fa6e9, web 7607c48e, contracts 88d12566; documented TS-expansion exceptions in contracts helpers)
+- [ ] api-patterns / cursor-pagination — sin `cursor|nextCursor|hasMore` en `apps/web/src/**` (la paginación usa page-number en `apps/web/src/history/lib/pagination-math.ts:38`)
+- [ ] api-patterns / opaque-cursors — sin Base64/opaque en la capa UI
+- [ ] data-validation-patterns / env-validation — `apps/worker/src/config/env-validator.ts` usa regex + `required()`/`optional()`, no `z.object()`
+- [ ] logging-best-practices / wide-event — `WideEvent` definido en `apps/worker/src/logger.ts:193` pero sin uso en producción (case mismatch `wideEvent`)
+- [ ] logging-best-practices / redact-signatures — sin `redact.*signature` en `apps/worker/src/`
+- [ ] logging-best-practices / pino-v10 — ningún `package.json` declara `pino` (logger wrapper propio + console)
+- [ ] money-decimal-handling / remainder-last — sin patrón `total - a - b` explícito en producción
+- [ ] money-decimal-handling / bigint-replacer — `bigIntReplacer` es interno de `apps/worker/src/logger.ts:29`, no export reutilizable
+- [ ] state-machine-patterns / exhaustive-switch — se usa `exhaustive(state: never)` en `apps/web/src/wallet/types.ts:51`, no `const _exhaustive: never`
+- [ ] state-machine-patterns / wallet-ui-useReducer — `apps/web/src/wallet/` no usa `useReducer` (Wagmi + React Query)
+- [ ] systematic-debugging / vitest-inspect — sin `--inspect` en ningún test
+- [ ] systematic-debugging / git-bisect — sin `git bisect` en ningún `.sh`
+- [ ] typescript-advanced-types / abi-const — ABIs desde artifacts JSON o `parseAbi()`, sin `as const`
+- [ ] typescript-expert / const-derived-types — `type Config = typeof config` sin `as const` en la misma línea (`apps/worker/src/config/env-validator.ts:1`)
+- [ ] verification-before-completion / stryker-mutation-score — `apps/worker/stryker.config.json` tiene `thresholds.break: 100` pero no `mutation.score` >= 80
+- [ ] verification-before-completion / aderyn-static-analysis — sin referencias a `aderyn` en `contracts/**/*.sol` (es tool de CI externa)
+- [ ] zod-4 / loose-record — sin `looseRecord|partialRecord` en el repo
+- [ ] zod-4 / stringbool-env — sin `z.stringbool()` en `packages/shared/src/env.ts`
+- [ ] zod-4 / interface-recursive — sin `z.interface(` en el repo
+- [ ] zod-4 / validate-hot-path — sin `z.validate(` en `apps/worker/src/**` (hay `z.compile` en `apps/worker/src/index.ts:1`)
 
-## Falsos positivos descartados (no requieren acción)
+## Drift (1)
 
-- [x] `api-patterns/duel-id-on-chain-authoritative`: `generateMatchEventKey` (`create-duel-saga.ts:212`) genera eventKey de idempotencia (txHash:logIndex), no un duelId off-chain. Regex demasiado amplia.
-- [x] `code-review/d4-any-type`: `any[]` en `cross-machine-invariants.ts:7` tiene `biome-ignore` explícito con justificación de contravarianza.
-- [x] `state-machine-patterns/vrf-guard` e `idempotency-patterns/vrf-idempotency`: el guard existe en `CryptoDuelsVault.sol:223-226` (`if (duel.status != DuelStatus.ACTIVE) { emit LateVrfCallback; return; }`). La regex del verificador no captura el `emit` intermedio; el patrón correcto (return silencioso, no revert) está implementado.
-- [x] `state-machine-patterns/xstate-setup-pattern`: `setup()` + `createMachine()` existe en `packages/shared/src/types/duel-actor.ts:33-36` (falso negativo del verificador).
-- [x] `systematic-debugging/genie-behavior-guard`: anti-pattern no distinguible estáticamente de assertions normales de test.
-- [x] `code-review/d2-refactor-mapping`: regla de protocolo de review, no verificable en código estático.
-- [x] `verification-before-completion/saigon-deploy-contracts` y `accounting-invariant`: son proceso de CI/tests (los invariants existen en `contracts/test/integration/deploy-invariants.test.ts:318` y Foundry property tests), no comentarios en `.sol`.
+- [ ] api-patterns / siwe-nonce-route-handler — target `apps/web/src/app/api/auth/nonce/**/*.ts` no existe; la ruta real App Router es `apps/web/app/api/auth/nonce/route.ts` (sin `src`). El comportamiento esperado (GET route handler) sí se cumple en el archivo correcto → corregir el target en `references/rules.yaml`.
 
-- [x] `api-patterns/siwe-nonce-route-handler` — no existe `apps/web/src/app/api/auth/nonce/` como Route Handler. — ALREADY-RESOLVED (apps/web/app/api/auth/nonce/route.ts exists; report path stale)
-- [x] `api-patterns/ulid-correlation` — los correlation IDs usan UUID v4, no ULID. — FIXED (ef823631: branded ULID, zero-dep)
-- [x] `logging-best-practices/wide-event` — patrón wide-event no consolidado como helper único. — FIXED (ef823631: WideEvent builder adopted in auth flow)
-- [x] `logging-best-practices/pino-v10` — el worker usa un logger JSON custom (`apps/worker/src/logger.ts`), no pino (mismo objetivo). — N/A (custom JSON logger already satisfies wide-event intent; rule informational)
-- [x] `money-decimal-handling/remainder-last`, `bigint-replacer` — patrones no presentes. — FIXED (ef823631: splitEvenly + jsonWithBigInt)
-- [x] `state-machine-patterns/vrf-guard`, `wallet-ui-useReducer` — la wallet usa hooks + React Compiler, no `useReducer`; guard VRF no aislado. — vrf-guard: ALREADY-RESOLVED (events/vrf-double-check.ts isolated guard); wallet-ui-useReducer: N/A (hooks + React Compiler per report note)
-- [x] `systematic-debugging/vitest-inspect`, `git-bisect` — sin scripts de debug/bisect. — FIXED (ef823631: test:inspect + scripts/bisect.mjs)
-- [x] `typescript-advanced-types/branded-domain-types`, `abi-const`, `type-testing` — sin branded types, ABIs vía `parseAbi`, sin `.test-d.ts`. — branded-domain-types + type-testing: FIXED (7607c48e: brands.test-d.ts); abi-const: N/A (wagmi-generated ABIs)
-- [x] `typescript-expert/const-derived-types`, `decorators-standard`, `turborepo-buildinfo` — sin `satisfies`/derivación, sin decoradores estándar, sin `tsbuildinfo` en turbo. — const-derived-types: FIXED (ef823631 + 7607c48e satisfies/derivation adoptions); decorators-standard: N/A (no decorators in project); turborepo-buildinfo: FIXED (ef823631: tsBuildInfoFile + turbo outputs)
-- [x] `verification-before-completion/aderyn-static-analysis` — sin Aderyn en el flujo committed de contracts. — ALREADY-RESOLVED (contracts CI aderyn.yml, prior run)
-- [x] `zod-4/loose-record`, `stringbool-env`, `interface-recursive` — patrones no aplicables/presentes. — N/A (no genuine application sites; stringbool already present in env-validator)
+## Unknowns (llm-eval no evaluados inline)
 
-## Estado de los ítems del run anterior
+- [ ] clean-code — `no-magic-numbers`, `english-identifiers`, `no-emoji-ui`, `semantic-html`, `bug-fix-first-test`, `test-title-meaningful` (6 reglas llm-eval requieren evaluación por agente; `--no-agents` las deja UNKNOWN)
 
-- [x] 81 NOT_IMPL del run previo (#1248) fueron cerrados en commits posteriores; los NOT_IMPL actuales son nuevos hallazgos de cobertura (~25), mayormente reglas nuevas añadidas en este refresh (zod-4 +3 reglas, systematic-debugging +1) o patrones documentales.
+## Checks de la automatización
 
-## Conclusión
-
-El refresh de skills del grupo patterns está verificado: versiones alineadas al estado real del repo (zod 4.6.5, xstate 5.33.2, viem 2.56.7, TanStack Query 5.103.1, Vitest 5.0.1, Stryker 10, Biome 2.5.14, hardhat 3.17, ws 8.21.3), sin claims sin fuente primaria, AGENTS.md sincronizado y `validate:skills` OK (1564 reglas). Los findings de código listados arriba son deuda pre-existente, detectados read-only; no bloquean este PR de documentación.
-
-- [x] `clean-code/no-emoji-ui` y `code-review/d1-prompt-injection-patterns` — regex inválidas (`Range out of order`). — RULE-FIXED (2ff5ca7c)
-- [x] `analyze-new-repo` (4 reglas) — los targets apuntan a un repo genérico; README, CI, tsconfig y `package.json` existen en CryptoDuels. — RULE-FIXED (2ff5ca7c)
-- [x] `clean-code/ui-spanish-RAE` — solo busca `*.tsx`; `es-ES` está en `format.ts` (`.ts`) y `lang="es"` en `app/layout.tsx`. — RULE-FIXED (2ff5ca7c)
-- [x] `data-validation-patterns/env-validation` — matchea 0; `apps/worker/src/config/env-validator.ts` usa Zod. — RULE-FIXED (2ff5ca7c)
-
-## Notas
-
-- Las 4 VIOLATION comparten una única raíz (`any` explícito) ya identificada en el run 2026-09-08; es un problema transversal, no 4 defectos independientes.
-- 5 UNKNOWN son `llm-eval` (clean-code ×4, clean-architecture ×1) y no bloquean.
-- Verificación en modo normal (`rules.yaml`); la extracción heurística `--deep` no se ejecutó.
-- Verify-skills es read-only: no se editó código ni skills.
-- Verify-skills: reporte versionado en verify-reports/verify-patterns.md (incluido en el PR).
-
-> Remediación 2026-09-21: ítems cerrados en chore/verify-reports-remediation-2 (ver odd/tasks/verify-reports-remediation-2.md).
+- [x] skill-sync ejecutado (`sync.mjs`) — AGENTS.md en sincronía (`--check` OK)
+- [x] `pnpm run validate:skills` — 127 skills · 114 rules.yaml · 1564 reglas · OK
+- [x] Artefactos de research descartados del worktree antes del commit
+- [ ] Fallo ambiental: `validate:skills` falló por `yaml` ausente en `node_modules`; resuelto con `pnpm install --ignore-scripts --prefer-offline`

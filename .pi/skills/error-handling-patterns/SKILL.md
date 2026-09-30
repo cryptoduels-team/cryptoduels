@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-22 — Zod 4.6.5 latest (https://github.com/colinhacks/zod/releases/tag/v4.6.5); lazy error maps cambia comportamiento de error handling (PR #6519), .validate() boolean-only no expone issues (PR #6547). viem 2.56.7 latest (https://github.com/wevm/viem/releases/tag/viem%402.56.7); QuickNode rate-limit -32007 retry fix en 2.56.6 (PR #5083), core APIs intactas. Base: viem 2.55.x–2.56.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry. URLs: https://github.com/colinhacks/zod/releases/tag/v4.4.0, https://github.com/tc39/proposals
+> Verificado: 2026-09-29 — Zod 4.6.5 latest (https://github.com/colinhacks/zod/releases/tag/v4.6.5); lazy error maps cambia comportamiento de error handling (PR #6519), .validate() boolean-only no expone issues (PR #6547). viem 2.57.0 latest (https://github.com/wevm/viem/releases/tag/viem%402.57.0); Delta: parseSiweMessage fix para `resources` truncamiento (SIWE, alto impacto CryptoDuels, PR #5132), waitForTransactionReceipt timeout concurrencia (worker, PR #5142), OP Stack dispute game L2 fix (Ronin, PR #5130), getStorageValues batch (PR #5124). No breaking changes (minor aditivo). Base: viem 2.57.x BaseError.walk, Error.cause/chain walking, AsyncLocalStorage (Node 22), React 19 root callbacks, TS 6 narrowing en catch, neverthrow safeTry, Effect-TS CircuitBreaker 4.0.0-rc.115 pin. URLs: https://github.com/colinhacks/zod/releases/tag/v4.4.0, https://github.com/tc39/proposals
 
 # Error Handling Patterns
 
@@ -116,6 +116,18 @@ Usar `BaseError.walk()` + `ContractFunctionRevertedError` para capturar custom e
 - Preservar revert original como `cause` al re-throw como worker domain error.
 
 > Ver detalle completo (codigo, comparativa con `decodeErrorResult`, `Error.cause` chain walking) en `references/viem-error-walking.md`.
+
+### viem 2.57.0 — Delta relevante para CryptoDuels (actualizado 2026-09-29)
+
+viem 2.57.0 (2026-09-29) es un minor aditivo — **sin breaking changes**. Cambios relevantes:
+
+1. **parseSiweMessage: fix para `resources` truncamiento** (PR [#5132](https://github.com/wevm/viem/pull/5132)) — corregía pérdida/truncamiento del campo `resources` cuando aparecía en `statement`/`URI`. **ALTO impacto**: CryptoDuels usa SIWE para autenticacion WS. Si algun cliente envia un SIWE message con `Resources:` en el body, este fix es critico. Ver: https://github.com/wevm/viem/pull/5132
+
+2. **waitForTransactionReceipt: timeout/isolamiento por llamada** (PR [#5142](https://github.com/wevm/viem/pull/5142)) — cada llamada ahora respeta sus propios `timeout`/`confirmations`/`pollingInterval`/`retryCount` en concurrencia. Antes, llamadas concurrentes al mismo hash heredaban las opciones de la primera. **ALTO impacto**: el worker puede hacer polls concurrentes (ej: monitor de tx del operator wallet + verificacion de resultado). Ver: https://github.com/wevm/viem/pull/5142
+
+3. **OP Stack: dispute game block exacto** (PR [#5130](https://github.com/wevm/viem/pull/5130)) — `getGame`/`getTimeToNextL2Output` tratan el dispute game en el bloque L2 exacto como cobertura. **Relevante para Ronin** (OP Stack post-hardfork). Ver: https://github.com/wevm/viem/pull/5130
+
+4. **getStorageValues: batch storage slots** (PR [#5124](https://github.com/wevm/viem/pull/5124)) — nueva accion para lectura batch de storage slots. **Uso potencial**: verificar multiples storage slots de un contrato (ej: config de tiers, balances) en una sola llamada RPC. Ver: https://github.com/wevm/viem/pull/5124
 
 ### Reglas clave
 
@@ -392,6 +404,9 @@ class CircuitBreaker {
 // Uso
 const breaker = new CircuitBreaker();
 const data = await breaker.call(() => externalApi.getData());
+```
+
+> **Nota CryptoDuels**: el proyecto usa **Effect-TS 4.0.0-rc.115** (RC pin; rc.117 latest RC, patch-level) como production path para resiliencia RPC. Su `CircuitBreaker` + `Schedule` retry con backoff + `Effect.timeout` ya implementan estos patrones en la base de codigo. Usar Effect-TS CircuitBreaker sobre el patron manual cuando se trabaja con RPC calls del worker (Ronin node, VRF oracle). Ver `.pi/skills/resilience-patterns` para el catalogo completo de patrones Effect-TS.
 ```
 
 ### Graceful Degradation
