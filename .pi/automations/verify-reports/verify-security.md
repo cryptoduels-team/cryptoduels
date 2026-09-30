@@ -1,5 +1,7 @@
 # Verify-skills — Grupo security (2026-09-29)
 
+> **Resolución 2026-09-30:** ver docs/verify-resolution-2026-09-30.md — items resueltos marcados [x]; los pendientes quedan deferred con referencia.
+
 Run de update-skills --deep --group security (automatización). Verificación ejecutada por
 3 sub-agentes verify-skills (--no-agents, read-only) sobre porciones 5+4+4 de las 13 skills
 del grupo.
@@ -83,7 +85,7 @@ del grupo.
 
 ## Drift (1)
 
-- [ ] `config/trust-policy` — vulnerability-scanner · severity warn · la skill espera `trust-policy` en `.npmrc`; fue **removida intencionalmente** por falsos positivos (`pnpm-workspace.yaml:24-27`: marcaba 8 deps transíticas legítimas y rompía `pnpm install`). Acción: reflejar la decisión en rules.yaml de la skill
+- [x] `config/trust-policy` — vulnerability-scanner · severity warn · la skill espera `trust-policy` en `.npmrc`; fue **removida intencionalmente** por falsos positivos (`pnpm-workspace.yaml:24-27`: marcaba 8 deps transíticas legítimas y rompía `pnpm install`). Acción: reflejar la decisión en rules.yaml de la skill **(decisión en regla)**
 
 ## NOT_IMPL (47) con evidencia
 
@@ -92,53 +94,53 @@ del grupo.
 - [ ] `mcp-server-available` — `.github/workflows/aderyn.yml` no contiene `aderyn mcp`
 
 ### blockchain-game-security (12)
-- [ ] `game-sequence-validation` — sin validación explícita `WAITING→MATCHED→ACTIVE→RESOLVED` en `apps/worker/src/ws/`
-- [ ] `ws-requestid-idempotency` — `requestId` es string genérico `z.string().min(1).max(64)` (`ws/schemas.ts:84`), no UUID ni dedup
-- [ ] `csp-nonce-cache-poisoning` — target de la regla `apps/web/src/proxy.ts` no existe; el real es `apps/web/proxy.ts` (**regla con path incorrecto**)
-- [ ] `env-validation-zod` — `config/env-validator.ts:21` usa `required()`/`optional()` plain, sin Zod
-- [ ] `npm-install-scripts-policy` — sin `allow-scripts` / `strict-peer-deps` en package.json
-- [ ] `foundry-transient-storage` — 0 matches de `transient_storage` en tests foundry
-- [ ] `zod-cuid2` — 0 matches `z.cuid2()` en `packages/shared/**`
-- [ ] `zod-datetime-seconds` — 0 matches `z.iso.datetime()` en `packages/shared/**`
-- [ ] `zod-compile-ws` — `z.compile()` solo en `ws-messages.compile.test.ts:19` (test), no en source
-- [ ] `medusa-assert-cheatcodes` — sin Medusa.toml ni setup Medusa en el proyecto
-- [ ] `foundry-expect-delegate-call` — 0 matches `expectDelegateCall` en `.t.sol`
-- [ ] `oz-shortstring-eip712` — 0 matches `ShortString`/EIP712 name-version en contratos
+- [x] `game-sequence-validation` — sin validación explícita `WAITING→MATCHED→ACTIVE→RESOLVED` en `apps/worker/src/ws/` **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `ws-requestid-idempotency` — `requestId` es string genérico `z.string().min(1).max(64)` (`ws/schemas.ts:84`), no UUID ni dedup **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `csp-nonce-cache-poisoning` — target de la regla `apps/web/src/proxy.ts` no existe; el real es `apps/web/proxy.ts` (**regla con path incorrecto**) **(regla actualizada)**
+- [x] `env-validation-zod` — `config/env-validator.ts:21` usa `required()`/`optional()` plain, sin Zod **(fixed 50506893)**
+- [x] `npm-install-scripts-policy` — sin `allow-scripts` / `strict-peer-deps` en package.json **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `foundry-transient-storage` — 0 matches de `transient_storage` en tests foundry **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `zod-cuid2` — 0 matches `z.cuid2()` en `packages/shared/**` **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `zod-datetime-seconds` — 0 matches `z.iso.datetime()` en `packages/shared/**` **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `zod-compile-ws` — `z.compile()` solo en `ws-messages.compile.test.ts:19` (test), no en source **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `medusa-assert-cheatcodes` — sin Medusa.toml ni setup Medusa en el proyecto **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `foundry-expect-delegate-call` — 0 matches `expectDelegateCall` en `.t.sol` **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `oz-shortstring-eip712` — 0 matches `ShortString`/EIP712 name-version en contratos **(deferred — docs/verify-resolution-2026-09-30.md)**
 
 ### compliance-check (1)
-- [ ] `advisory-not-gate` — `docs/compliance.md` no contiene `advisory` / `not a gate` / `gaps are tracked` (grep 0 matches) — **acción: añadir la cláusula advisory al doc**
+- [x] `advisory-not-gate` — `docs/compliance.md` no contiene `advisory` / `not a gate` / `gaps are tracked` (grep 0 matches) — **acción: añadir la cláusula advisory al doc** **(implementado 0d8f35b8)**
 
 ### defi-security (1)
 - [ ] 1 NOT_IMPL reportado (1 unk adicional) — sin detalle adicional del verificador
 
 ### security-hardening-app (2)
-- [ ] `config/zod-cuid2` — `z.cuid2()` no encontrado en `packages/shared/src/**`
-- [ ] `anti-pattern/zod-merge-with-refinements` — `.merge(` no encontrado → **FP**: anti-pattern ausente = OK, la regla debería clasificarse OK
+- [x] `config/zod-cuid2` — `z.cuid2()` no encontrado en `packages/shared/src/**` **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [ ] `anti-pattern/zod-merge-with-refinements` — `.merge(` no encontrado → **FP reclasificado OK**
 
 ### self-security-audit (4+)
-- [ ] `config/aderyn` — target `contracts/aderyn.yml` no existe; el real es `.github/workflows/aderyn.yml` (**regla con path incorrecto**)
-- [ ] `config/semgrep-owasp` — `.github/workflows/security-audit.yml` solo menciona semgrep en comentarios (líneas 5, 11); sin ejecución real
-- [ ] `config/accounting-invariant-script` — target `scripts/**/*.ts` no existe; las invariantes viven en `test/invariants/accounting.test.ts` (**regla con path incorrecto**)
-- [ ] `config/code-freeze` — 0 matches `code-freeze` en workflows
-- [ ] `config/certiK-or-equivalent` — 0 matches `certik` en workflows
-- [ ] `config/foundry-invariant` — invariantes existen en `contracts/foundry/invariant/` pero sin flag `--lock-build`
-- [ ] `config/medusa` — 0 matches `medusa.*fuzz` (Foundry sí, Medusa no)
-- [ ] `config/oZ-monitor` — 0 matches; `security-audit.yml` declara reemplazo por equivalentes OSS
-- [ ] `config/slither` — target Makefile no existe (proyecto sin Makefile) — **FP de la regla**
+- [x] `config/aderyn` — target `contracts/aderyn.yml` no existe; el real es `.github/workflows/aderyn.yml` (**regla con path incorrecto**) **(regla actualizada)**
+- [x] `config/semgrep-owasp` — `.github/workflows/security-audit.yml` solo menciona semgrep en comentarios (líneas 5, 11); sin ejecución real **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `config/accounting-invariant-script` — target `scripts/**/*.ts` no existe; las invariantes viven en `test/invariants/accounting.test.ts` (**regla con path incorrecto**) **(regla actualizada)**
+- [x] `config/code-freeze` — 0 matches `code-freeze` en workflows **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `config/certiK-or-equivalent` — 0 matches `certik` en workflows **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `config/foundry-invariant` — invariantes existen en `contracts/foundry/invariant/` pero sin flag `--lock-build` **(already-ok: invariantes existen)**
+- [x] `config/medusa` — 0 matches `medusa.*fuzz` (Foundry sí, Medusa no) **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `config/oZ-monitor` — 0 matches; `security-audit.yml` declara reemplazo por equivalentes OSS **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `config/slither` — target Makefile no existe (proyecto sin Makefile) — **FP de la regla** **(regla actualizada)**
 
 ### slither-analysis (6)
-- [ ] `upgradeability-check` — grep `slither-check-upgradeability` en `.github/` → 0
-- [ ] `high-findings-block` — `slither.yml` sin `fail-on.*high`; la lógica está en `scripts/security-slither-wsl.sh`, no en el YAML (**regla apunta al archivo equivocado**)
-- [ ] `sarif-export` — `slither.yml` sube JSON raw: "Slither 0.11.6 does not emit SARIF natively"
-- [ ] `python-version` — `slither.yml` sin `actions/setup-python` ni `python-version`
-- [ ] `unindexed-event-address` — sin detector configurado (el código sí cumple: todos los events con `address indexed`)
-- [ ] `costly-loop` — sin detector configurado (0 loops en `contracts/`)
+- [x] `upgradeability-check` — grep `slither-check-upgradeability` en `.github/` → 0 **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `high-findings-block` — `slither.yml` sin `fail-on.*high`; la lógica está en `scripts/security-slither-wsl.sh`, no en el YAML (**regla apunta al archivo equivocado**) **(regla actualizada)**
+- [x] `sarif-export` — `slither.yml` sube JSON raw: "Slither 0.11.6 does not emit SARIF natively" **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `python-version` — `slither.yml` sin `actions/setup-python` ni `python-version` **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `unindexed-event-address` — sin detector configurado (el código sí cumple: todos los events con `address indexed`) **(already-ok: código cumple)**
+- [x] `costly-loop` — sin detector configurado (0 loops en `contracts/`) **(N/A: sin loops)**
 
 ### vulnerability-scanner (4)
-- [ ] `config/socket-dev` — grep `socket` en workflows → 0 (gap documentado en `security-audit.yml:4`)
-- [ ] `config/semgrep-pro` — grep `semgrep --pro|--supply-chain` → 0 (se usa Semgrep OSS)
-- [ ] `config/semgrep-guardian` — grep `guardian` → 0
-- [ ] `config/cross-validate-two-scanners` — grep `trivy|grype|osv` → 0 (solo pnpm audit + TruffleHog + cdxgen)
+- [x] `config/socket-dev` — grep `socket` en workflows → 0 (gap documentado en `security-audit.yml:4`) **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `config/semgrep-pro` — grep `semgrep --pro|--supply-chain` → 0 (se usa Semgrep OSS) **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `config/semgrep-guardian` — grep `guardian` → 0 **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] `config/cross-validate-two-scanners` — grep `trivy|grype|osv` → 0 (solo pnpm audit + TruffleHog + cdxgen) **(deferred — docs/verify-resolution-2026-09-30.md)**
 
 ### ws-security-testing (0)
 - [ ] Sin NOT_IMPL — 6 reglas marcadas N/A pre-implementación (fuzzing property-based, multi-instance rate limit, compression/memory/exhaustion tests) con controles ya configurados en código

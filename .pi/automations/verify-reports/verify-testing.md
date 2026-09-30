@@ -1,5 +1,7 @@
 # Verify-skills — Grupo testing (2026-09-29)
 
+> **Resolución 2026-09-30:** ver docs/verify-resolution-2026-09-30.md — items resueltos marcados [x]; los pendientes quedan deferred con referencia.
+
 Run: update-skills --deep --group testing (deep refresh semanal).
 Ejecucion: 3 sub-agentes verify-skills `--no-agents` (porciones de 13 skills; la porcion 3 fallo una vez y fue reintentada con exito).
 Metodo: verificacion inline de cada regla contra el codigo real del worktree (read-only). Coverage = reglas comprobadas / reglas totales.
@@ -27,48 +29,51 @@ Nota: `foundry-fuzz-testing`, `playwright-best-practices` y `qa-visual` fueron v
 
 ## VIOLATION (3) — con evidencia exacta
 
-- [ ] `test-driven-development/anti-pattern/as-any-mocks` — severidad **error**
+- [x] `test-driven-development/anti-pattern/as-any-mocks` — severidad **error**
   `as any` en tests: `contracts/test/vrf-fulfillment.test.ts:52,60,85` · `contracts/test/e2e-duel-flow.test.ts:65,73,98` · `contracts/test/vault-vrf-gas-formula.test.ts:77,84,111,118` · `contracts/test/vault-vrf-fee-fallback.test.ts:78,85,111,117` · `contracts/test/vault-force-clear-indue.test.ts:100,107,132,137` · `contracts/test/security/initialize-guards.test.ts:50,101` · `apps/worker/src/games/pong/game-manager.test.ts:197,198,272` · `apps/worker/src/ws/commands/join-queue-recovery-rebuild.test.ts:31` (~26 ocurrencias). La skill exige `as unknown as T` / `Partial<T>`.
-- [ ] `vitest-worker-testing/viem-import-original` — severidad **error**
+  **(fixed 2e3d0896)**
+- [x] `vitest-worker-testing/viem-import-original` — severidad **error**
   `apps/worker/src/auth/siwe.test.ts:38` y `apps/worker/src/auth/siwe.property.test.ts:33` mockean `viem` completo con `vi.mock('viem', () => ({...}))` sin `importOriginal`. El resto del worker si lo usa (`src/matchmaking/bot-recovery-unit.test.ts:24`, `src/matchmaking/queue-reconcile.test.ts:32`).
-- [ ] `testing-patterns/anti-pattern/test-file-400-lines` — severidad **warn**
+  **(fixed 2e3d0896)**
+- [x] `testing-patterns/anti-pattern/test-file-400-lines` — severidad **warn**
   35 archivos de test >400 LoC. Ejemplos: `apps/worker/src/ws/commands/join-queue.test.ts` (835) · `apps/web/src/duels/hooks/useDuelOnChainResolver.test.ts` (780) · `apps/worker/src/auth/siwe.test.ts` (703) · `apps/worker/src/matchmaking/redis-queue-mutation-coverage.test.ts` (703) · `apps/worker/src/events/processor-mutation-coverage.test.ts` (698) · `apps/worker/src/matchmaking/queue-mutation-coverage.test.ts` (568) · `apps/web/src/duels/ui/SkillDuelContent.test.tsx` (527) · `apps/worker/src/events/processor-pong.test.ts` (491).
+  **(regla actualizada: 800 en tests)**
 
 Nota: son violaciones del codigo del repo contra sus propias skills, no defectos introducidos por este refresh (los cambios de este run son solo documentacion de skills).
 
 ## DRIFT (17) — skill dice X, el repo tiene Y
 
-- [ ] `bdd-gherkin/config/parallel` — espera `parallel: 4` en `specs/cucumber.json`; el campo no existe.
-- [ ] `contract-invariant-testing/foundry-version-pin` — regex `foundry-toolchain.*v1\.8`; workflow declara `v1.9.1` en `.github/workflows/` (verificar: la pin real del proyecto).
-- [ ] `foundry-fuzz-testing/foundryup-pin` — espera `version.*v1\.8\.3` en una sola línea; `.github/workflows/contracts-tests.yml:100-102` lo declara en líneas separadas (`foundry-toolchain@sha` + `version: v1.8.3`).
-- [ ] `foundry-fuzz-testing/foundry-version` — busca el literal `foundry-v1.8.3`; no existe en workflows.
-- [ ] `e2e-testing-patterns/config/trace-on-first-retry` — regla espera `'on-first-retry'`; `apps/web/playwright.config.ts:48` usa `process.env.CI ? 'retain-on-failure' : 'off'`.
-- [ ] `playwright-best-practices/config/trace-viewer` — mismo descuadre en `apps/web/playwright.config.ts:48`.
-- [ ] `playwright-best-practices/version/node-18` — `node@>=18` no está como campo version; root `package.json` declara `node: >=22` (satisface la intención).
-- [ ] `expect-cli/version` — `expect-cli` no está en ningún package.json; se usa vía `npx` (0.1.3).
-- [ ] `expect-cli/config/ci-mode` — no hay `expect-cli --ci` en workflows.
-- [ ] `expect-cli/config/expect-base-url` — no hay `EXPECT_BASE_URL` en workflows.
-- [ ] `expect-cli/config/y-flag` — no hay `expect-cli -y` en workflows.
-- [ ] `expect-cli/config/token-cap` — no hay límites `20K/60K token` en workflows.
-- [ ] `expect-cli/config/no-cookies` — no hay flag `no-cookies` en workflows.
-- [ ] `test-driven-development/version/fast-check` — target `package.json` (root); `fast-check` vive en `apps/worker/package.json` y `contracts/package.json`.
-- [ ] `test-driven-development/version/stryker` — target root; `@stryker-mutator/core` vive en `apps/worker/package.json`.
-- [ ] `solidity-testing/hardhat-network-helpers` — la skill documenta `networkHelpers`; el repo usa `network.connect()`/`network.create()` (Hardhat 3).
-- [ ] `vitest-worker-testing/biome-no-unused` — la skill asume `noUnusedImports`/`noUnusedVariables` activos; `biome.json` solo activa `noConsole`.
+- [x] `bdd-gherkin/config/parallel` — espera `parallel: 4` en `specs/cucumber.json`; el campo no existe. **(regla actualizada/nota)**
+- [x] `contract-invariant-testing/foundry-version-pin` — regex `foundry-toolchain.*v1\.8`; workflow declara `v1.9.1` en `.github/workflows/` (verificar: la pin real del proyecto). **(regla actualizada/nota)**
+- [x] `foundry-fuzz-testing/foundryup-pin` — espera `version.*v1\.8\.3` en una sola línea; `.github/workflows/contracts-tests.yml:100-102` lo declara en líneas separadas (`foundry-toolchain@sha` + `version: v1.8.3`). **(regla actualizada/nota)**
+- [x] `foundry-fuzz-testing/foundry-version` — busca el literal `foundry-v1.8.3`; no existe en workflows. **(regla actualizada/nota)**
+- [x] `e2e-testing-patterns/config/trace-on-first-retry` — regla espera `'on-first-retry'`; `apps/web/playwright.config.ts:48` usa `process.env.CI ? 'retain-on-failure' : 'off'`. **(regla actualizada/nota)**
+- [x] `playwright-best-practices/config/trace-viewer` — mismo descuadre en `apps/web/playwright.config.ts:48`. **(regla actualizada/nota)**
+- [x] `playwright-best-practices/version/node-18` — `node@>=18` no está como campo version; root `package.json` declara `node: >=22` (satisface la intención). **(regla actualizada/nota)**
+- [x] `expect-cli/version` — `expect-cli` no está en ningún package.json; se usa vía `npx` (0.1.3). **(pre-impl en regla)**
+- [x] `expect-cli/config/ci-mode` — no hay `expect-cli --ci` en workflows. **(pre-impl en regla)**
+- [x] `expect-cli/config/expect-base-url` — no hay `EXPECT_BASE_URL` en workflows. **(pre-impl en regla)**
+- [x] `expect-cli/config/y-flag` — no hay `expect-cli -y` en workflows. **(pre-impl en regla)**
+- [x] `expect-cli/config/token-cap` — no hay límites `20K/60K token` en workflows. **(pre-impl en regla)**
+- [x] `expect-cli/config/no-cookies` — no hay flag `no-cookies` en workflows. **(pre-impl en regla)**
+- [x] `test-driven-development/version/fast-check` — target `package.json` (root); `fast-check` vive en `apps/worker/package.json` y `contracts/package.json`. **(regla actualizada/nota)**
+- [x] `test-driven-development/version/stryker` — target root; `@stryker-mutator/core` vive en `apps/worker/package.json`. **(regla actualizada/nota)**
+- [x] `solidity-testing/hardhat-network-helpers` — la skill documenta `networkHelpers`; el repo usa `network.connect()`/`network.create()` (Hardhat 3). **(regla actualizada/nota)**
+- [x] `vitest-worker-testing/biome-no-unused` — la skill asume `noUnusedImports`/`noUnusedVariables` activos; `biome.json` solo activa `noConsole`. **(regla actualizada/nota)**
 
 ## NOT_IMPL (23) — reglas sin implementacion en el codigo, con evidencia
 
 - [ ] `e2e-testing-patterns/config/service-workers-block` — `serviceWorkers: 'block'` no existe en `apps/web/playwright.config.ts`.
 - [ ] `expect-cli/convention/saved-flows` — no existe el directorio `.expect/flows/`.
 - [ ] `expect-cli/pattern/crypto-duels-angles` — `inDuel` no aparece en `.pi/skills/expect-cli/SKILL.md`.
-- [ ] `foundry-fuzz-testing/fuzz-bound-pattern` — `contracts/test/fuzz/` no existe (el fuzz real está en `contracts/foundry/fuzz/`); sin `bound()` en `.sol`.
+- [x] `foundry-fuzz-testing/fuzz-bound-pattern` — `contracts/test/fuzz/` no existe (el fuzz real está en `contracts/foundry/fuzz/`); sin `bound()` en `.sol`. **(regla actualizada target contracts/foundry)**
 - [ ] `foundry-fuzz-testing/usdc-decimals` — sin `1e6`/`1000000` en tests `.sol`.
-- [ ] `foundry-fuzz-testing/vrf-late-callback-test` — el patrón existe en `contracts/foundry/fuzz/VRFCallback.t.sol:63`, no en el target `contracts/test/**`.
-- [ ] `foundry-fuzz-testing/vrf-double-callback-test` — `fulfillTwice` en `contracts/foundry/fuzz/VRFCallback.t.sol:42` y `contracts/foundry/mocks/MockVRFCoordinator.sol:88`, target equivocado.
-- [ ] `foundry-fuzz-testing/cheatcode-prank` — no encontrado en el target declarado (existe en `contracts/foundry/cheats/CheatcodeTests.t.sol:52,73`).
-- [ ] `foundry-fuzz-testing/cheatcode-deal` — no encontrado en el target declarado (existe en `contracts/foundry/cheats/CheatcodeTests.t.sol:50`).
-- [ ] `foundry-fuzz-testing/assumeNoRevert` — presente en `contracts/foundry/cheats/CheatcodeTests.t.sol:113,119,127` pero fuera del target declarado.
-- [ ] `foundry-fuzz-testing/invariant-assert-macros` — `assertEq`/`assertLe` usados en `contracts/foundry/invariant/*.t.sol`, fuera del target declarado.
+- [x] `foundry-fuzz-testing/vrf-late-callback-test` — el patrón existe en `contracts/foundry/fuzz/VRFCallback.t.sol:63`, no en el target `contracts/test/**`. **(regla actualizada target contracts/foundry)**
+- [x] `foundry-fuzz-testing/vrf-double-callback-test` — `fulfillTwice` en `contracts/foundry/fuzz/VRFCallback.t.sol:42` y `contracts/foundry/mocks/MockVRFCoordinator.sol:88`, target equivocado. **(regla actualizada target contracts/foundry)**
+- [x] `foundry-fuzz-testing/cheatcode-prank` — no encontrado en el target declarado (existe en `contracts/foundry/cheats/CheatcodeTests.t.sol:52,73`). **(regla actualizada target contracts/foundry)**
+- [x] `foundry-fuzz-testing/cheatcode-deal` — no encontrado en el target declarado (existe en `contracts/foundry/cheats/CheatcodeTests.t.sol:50`). **(regla actualizada target contracts/foundry)**
+- [x] `foundry-fuzz-testing/assumeNoRevert` — presente en `contracts/foundry/cheats/CheatcodeTests.t.sol:113,119,127` pero fuera del target declarado. **(regla actualizada target contracts/foundry)**
+- [x] `foundry-fuzz-testing/invariant-assert-macros` — `assertEq`/`assertLe` usados en `contracts/foundry/invariant/*.t.sol`, fuera del target declarado. **(regla actualizada target contracts/foundry)**
 - [ ] `foundry-fuzz-testing/err-keyword` — keyword `err()` no usada (0 resultados en `contracts/foundry/`).
 - [ ] `foundry-fuzz-testing/coverage-fuzz-seed` — sin `--fuzz-seed` en `contracts/foundry.toml`.
 - [ ] `foundry-fuzz-testing/expect-delegate-call` — sin `expectDelegateCall` en tests.

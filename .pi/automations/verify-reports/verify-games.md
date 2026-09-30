@@ -1,5 +1,7 @@
 # Verify-skills — Grupo games (2026-09-29)
 
+> **Resolución 2026-09-30:** ver docs/verify-resolution-2026-09-30.md — items resueltos marcados [x]; los pendientes quedan deferred con referencia.
+
 Ejecución: `verify-skills --no-agents --group games` (1 sub-agente verificador).
 Alcance: add-game, chess-anti-cheat, framer-motion-game-animations.
 (commit-reveal-games ya no existe en el repo — retirado el 2026-09-26.)
@@ -75,7 +77,7 @@ Falsos positivos descartados:
 
 ## VIOLATION (1)
 
-- [ ] **framer-motion-game-animations/anti-pattern/game-in-animate-presence** — severidad `error` — `AnimatePresence` usado dentro de animaciones de juego (la regla exige que estén FUERA porque `opacity: 0` achata el 3D):
+- [x] **framer-motion-game-animations/anti-pattern/game-in-animate-presence** — severidad `error` — `AnimatePresence` usado dentro de animaciones de juego (la regla exige que estén FUERA porque `opacity: 0` achata el 3D): **(decisión en regla: estructura verificada, opacity nunca sobre elemento preserve-3d)**
   - [ ] apps/web/src/games/coin-flip/CoinFlipAnimation.tsx:3,100,163
   - [ ] apps/web/src/games/dice/DiceField.tsx:3,29,45
   - [ ] apps/web/src/games/dice/DiceStatusText.tsx:3,17,30,93

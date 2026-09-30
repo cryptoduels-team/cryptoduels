@@ -1,5 +1,7 @@
 # Verify-skills — Grupo frontend (2026-09-28)
 
+> **Resolución 2026-09-30:** ver docs/verify-resolution-2026-09-30.md — items resueltos marcados [x]; los pendientes quedan deferred con referencia.
+
 Ejecución: `--no-agents` inline · 3 sub-agentes por lote · 2026-09-28  
 Stack: Next.js 16.3.5 · React 19.3.0 · Tailwind 4.2.4 · pnpm 12.5.1  
 Target: `apps/web/src/`, `apps/web/app/`, `apps/web/package.json`, `apps/web/next.config.mjs`
@@ -43,146 +45,148 @@ Target: `apps/web/src/`, `apps/web/app/`, `apps/web/package.json`, `apps/web/nex
 ### gsap-core (2)
 | ID | Evidencia |
 |----|-----------|
-| pattern-context-safe | `contextSafe` no encontrado en código fuente |
+| pattern-context-safe | `contextSafe` no encontrado en código fuente | **(deferred — docs/verify-resolution-2026-09-30.md)** |
 
 ### gsap-performance (6)
 | ID | Evidencia |
 |----|-----------|
-| config-gsap-config | gsap-config.ts:8-12 documenta gap pero no implementa gsap.config() |
-| config-force3d | `force3D` no en código fuente |
-| config-autosleep | gsap-config.ts:11 — gap documentado pero no implementado |
-| config-lag-smoothing | `lagSmoothing` no en código |
-| pattern-ticker-remove | gsap-config.ts:10 — gap documentado pero no implementado |
-| config-ticker-fps | `ticker.fps` no configurado |
+| config-gsap-config | gsap-config.ts:8-12 documenta gap pero no implementa gsap.config() | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| config-force3d | `force3D` no en código fuente | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| config-autosleep | gsap-config.ts:11 — gap documentado pero no implementado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| config-lag-smoothing | `lagSmoothing` no en código | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-ticker-remove | gsap-config.ts:10 — gap documentado pero no implementado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| config-ticker-fps | `ticker.fps` no configurado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
 
 ### gsap-plugins (4)
 | ID | Evidencia |
 |----|-----------|
-| pattern-splittext-revert | SplitText no se usa en el proyecto |
-| pattern-flip-from | Flip no se usa |
-| pattern-scramble-text-web3 | `scrambleText` no encontrado |
-| pattern-observer-swipe | `Observer` no encontrado |
+| pattern-splittext-revert | SplitText no se usa en el proyecto | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-flip-from | Flip no se usa | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-scramble-text-web3 | `scrambleText` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-observer-swipe | `Observer` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
 
 ### gsap-react (3)
 | ID | Evidencia |
 |----|-----------|
-| pattern-context-safe | `contextSafe` no encontrado |
-| pattern-revertOnUpdate | `revertOnUpdate` no encontrado |
-| pattern-headless-mode | `headless` no encontrado |
+| pattern-context-safe | `contextSafe` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-revertOnUpdate | `revertOnUpdate` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-headless-mode | `headless` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
 
 ### gsap-scrolltrigger (3)
 | ID | Evidencia |
 |----|-----------|
-| pattern-refresh-after-dynamic | `ScrollTrigger.refresh()` no encontrado |
-| pattern-once-entrance | `once` no en configs de scrollTrigger |
-| pattern-scrolltrigger-on-timeline | `scrollTimeline` no encontrado |
+| pattern-refresh-after-dynamic | `ScrollTrigger.refresh()` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-once-entrance | `once` no en configs de scrollTrigger | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-scrolltrigger-on-timeline | `scrollTimeline` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
 
 ### gsap-utils (12)
 | ID | Evidencia |
 |----|-----------|
-| pattern-maprange-function-form | `gsap.utils.mapRange` no encontrado |
-| pattern-omit-value-form | `gsap.utils.clamp` no encontrado |
-| pattern-random-function-form | `gsap.utils.random` no encontrado |
-| pattern-distribute-stagger | `distribute` no encontrado |
-| pattern-vcf-maprange | mapRange para VRF no encontrado |
-| pattern-selector-scope | `gsap.utils.selector` no encontrado |
-| pattern-pipe-chaining | `pipe` no encontrado |
-| pattern-wrap-array | `wrap` no encontrado |
-| pattern-wrappyoyo | `wrapYoyo` no encontrado |
-| pattern-unitize | `unitize` no encontrado |
+| pattern-maprange-function-form | `gsap.utils.mapRange` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-omit-value-form | `gsap.utils.clamp` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-random-function-form | `gsap.utils.random` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-distribute-stagger | `distribute` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-vcf-maprange | mapRange para VRF no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-selector-scope | `gsap.utils.selector` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-pipe-chaining | `pipe` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-wrap-array | `wrap` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-wrappyoyo | `wrapYoyo` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-unitize | `unitize` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-normalize | `gsap.utils.normalize` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern-interpolate | `gsap.utils.interpolate` no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
 
 ### core-web-vitals (6)
 | ID | Evidencia |
 |----|-----------|
-| preload-lcp | No HTML link preload — PrefetchLink.tsx:4 solo usa preloadModule |
-| image-sizes | `next/image` no importado (grep sin matches en src/) |
-| suspense-skeleton-dimensioned | Suspense en DuelContent.tsx:49 pero dimensional identity no verificable |
-| activity-hidden | Activity no encontrado — LiveActivityFeed es nombre de componente |
-| cache-components | No en experimental {} de next.config.mjs |
-| partial-prefetching | No en next.config.mjs |
+| preload-lcp | No HTML link preload — PrefetchLink.tsx:4 solo usa preloadModule | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| image-sizes | `next/image` no importado (grep sin matches en src/) | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| suspense-skeleton-dimensioned | Suspense en DuelContent.tsx:49 pero dimensional identity no verificable | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| activity-hidden | Activity no encontrado — LiveActivityFeed es nombre de componente | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| cache-components | No en experimental {} de next.config.mjs | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| partial-prefetching | No en next.config.mjs | **(deferred — docs/verify-resolution-2026-09-30.md)** |
 
 ### next-best-practices (5)
 | ID | Evidencia |
 |----|-----------|
-| pattern/use-cache-error-boundary | Solo comentario en shared/lib/query-boundary.tsx:19 |
-| pattern/next-image | No encontrado en apps/web/src/ |
-| config/cache-components-off | Target next.config.ts no existe (es .mjs) |
-| config/proxy-ts | `export default async function proxy` ≠ `export function proxy` literal |
-| config/turbopack | Target next.config.ts no existe (.mjs tiene turbopack en top-level) |
+| pattern/use-cache-error-boundary | Solo comentario en shared/lib/query-boundary.tsx:19 | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern/next-image | No encontrado en apps/web/src/ | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| config/cache-components-off | Target next.config.ts no existe (es .mjs) | **(regla actualizada)** |
+| config/proxy-ts | `export default async function proxy` ≠ `export function proxy` literal | **(regla actualizada)** |
+| config/turbopack | Target next.config.ts no existe (.mjs tiene turbopack en top-level) | **(regla actualizada)** |
 
 ### next-cache-components (8)
 | ID | Evidencia |
 |----|-----------|
-| pattern/cache-tag-limits | Solo en comentario de landing/sections.ts:10 |
-| pattern/cache-life-profiles | Solo en comentario de landing/sections.ts:9 |
-| pattern/update-tag-server-action-only | No encontrado en apps/web/src/ |
-| pattern/revalidate-tag-profile | Solo en JSDoc de landing/sections.ts:32 |
-| config/revalidate-tagger | Target next.config.ts no existe (.mjs) |
-| security/sa-edge-unbounded-payload | No encontrado |
-| config/duel-prices-cache | Target app/duels/ no existe (duels en src/duels/) |
-| config/cache-components-off | Target next.config.ts no existe (.mjs) |
+| pattern/cache-tag-limits | Solo en comentario de landing/sections.ts:10 | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern/cache-life-profiles | Solo en comentario de landing/sections.ts:9 | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern/update-tag-server-action-only | No encontrado en apps/web/src/ | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern/revalidate-tag-profile | Solo en JSDoc de landing/sections.ts:32 | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| config/revalidate-tagger | Target next.config.ts no existe (.mjs) | **(regla actualizada)** |
+| security/sa-edge-unbounded-payload | No encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| config/duel-prices-cache | Target app/duels/ no existe (duels en src/duels/) | **(regla actualizada)** |
+| config/cache-components-off | Target next.config.ts no existe (.mjs) | **(regla actualizada)** |
 
 ### nextjs-rate-limiting-protection (7)
 | ID | Evidencia |
 |----|-----------|
-| version-upstash | @upstash/ratelimit no en dependencies |
-| pattern/rate-limit-route-handler | 429 solo en tests, no en Route Handlers |
-| pattern/dal-rate-limit | server-only no encontrado en source |
-| pattern/sliding-window | No encontrado (implementado internamente sin el token) |
-| pattern/token-bucket-matchmaking | No encontrado |
-| config/server-actions-origins | Target next.config.ts no existe |
-| config/body-size-limit | Target next.config.ts no existe |
+| version-upstash | @upstash/ratelimit no en dependencies | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern/rate-limit-route-handler | 429 solo en tests, no en Route Handlers | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern/dal-rate-limit | server-only no encontrado en source | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern/sliding-window | No encontrado (implementado internamente sin el token) | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern/token-bucket-matchmaking | No encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| config/server-actions-origins | Target next.config.ts no existe | **(regla actualizada)** |
+| config/body-size-limit | Target next.config.ts no existe | **(regla actualizada)** |
 
 ### nextjs16-skills (5)
 | ID | Evidencia |
 |----|-----------|
-| version-node | No hay "engines" field ni .nvmrc |
-| config/csp-only-proxy | Target next.config.ts no existe |
-| pattern/async-request-apis | No encontrado (sin dynamic route params [id]) |
-| config/headers-redirect | Target next.config.ts no existe |
-| anti-pattern/headers-in-not-found | No existe not-found.tsx en apps/web/src/ |
+| version-node | No hay "engines" field ni .nvmrc | **(implementado 0d8f35b8 engines)** |
+| config/csp-only-proxy | Target next.config.ts no existe | **(regla actualizada)** |
+| pattern/async-request-apis | No encontrado (sin dynamic route params [id]) | **(N/A: sin dynamic params)** |
+| config/headers-redirect | Target next.config.ts no existe | **(regla actualizada)** |
+| anti-pattern/headers-in-not-found | No existe not-found.tsx en apps/web/src/ | **(N/A: app/not-found.tsx existe)** |
 
 ### pwa-mobile-optimization (8)
 | ID | Evidencia |
 |----|-----------|
-| config/manifest | manifest.ts no existe |
-| config/viewport | layout.tsx:56 tiene viewport pero sin userScalable/maximumScale/viewportFit |
-| anti-pattern/sw-dev | app/sw.ts no existe (archivo real: src/sw.ts) |
-| config/offline-page | offline/page.tsx no existe |
-| pattern/dvh-game-svh-static | dvh encontrado como Tailwind class (min-h-[100dvh]) pero no como patrón documentado |
-| pattern/notification-tag | No encontrado |
-| anti-pattern/sw-cache-game-state | serviceWorker no encontrado |
-| config/touch-action | touch-action no encontrado en CSS |
+| config/manifest | manifest.ts no existe | **(implementado 1118a0a0)** |
+| config/viewport | layout.tsx:56 tiene viewport pero sin userScalable/maximumScale/viewportFit | **(implementado 1118a0a0; userScalable omitido por accesibilidad)** |
+| anti-pattern/sw-dev | app/sw.ts no existe (archivo real: src/sw.ts) | **(N/A: src/sw.ts)** |
+| config/offline-page | offline/page.tsx no existe | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern/dvh-game-svh-static | dvh encontrado como Tailwind class (min-h-[100dvh]) pero no como patrón documentado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern/notification-tag | No encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| anti-pattern/sw-cache-game-state | serviceWorker no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| config/touch-action | touch-action no encontrado en CSS | **(deferred — docs/verify-resolution-2026-09-30.md)** |
 
 ### react-doctor (2)
 | ID | Evidencia |
 |----|-----------|
-| pattern/use-action-state | useActionState no encontrado en apps/web/src/ |
-| pattern/suppress-inline | suppressHydrationWarning no encontrado en apps/web/src/ (solo en app/layout.tsx) |
+| pattern/use-action-state | useActionState no encontrado en apps/web/src/ | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern/suppress-inline | suppressHydrationWarning no encontrado en apps/web/src/ (solo en app/layout.tsx) | **(N/A: app/layout.tsx lo usa)** |
 
 ### tanstack-query (1)
 | ID | Evidencia |
 |----|-----------|
-| pattern/mutation-invalidation | No se encontró onSuccess con invalidation; los hooks usan useQueryClient+invalidateQueries |
+| pattern/mutation-invalidation | No se encontró onSuccess con invalidation; los hooks usan useQueryClient+invalidateQueries | **(deferred — docs/verify-resolution-2026-09-30.md)** |
 
 ### vercel-composition-patterns (3)
 | ID | Evidencia |
 |----|-----------|
-| pattern/compound-components | No se encontraron compound components con contexto compartido |
-| pattern/actions-composition | useActionState no encontrado |
-| convention/domain-first | apps/web/src/domains/ no existe |
+| pattern/compound-components | No se encontraron compound components con contexto compartido | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern/actions-composition | useActionState no encontrado | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| convention/domain-first | apps/web/src/domains/ no existe | **(deferred — docs/verify-resolution-2026-09-30.md)** |
 
 ### vercel-react-best-practices (2)
 | ID | Evidencia |
 |----|-----------|
-| config/cache-components | next.config.mjs no tiene cacheComponents: true |
-| pattern/content-visibility | content-visibility no encontrado como atributo JSX |
+| config/cache-components | next.config.mjs no tiene cacheComponents: true | **(deferred — docs/verify-resolution-2026-09-30.md)** |
+| pattern/content-visibility | content-visibility no encontrado como atributo JSX | **(deferred — docs/verify-resolution-2026-09-30.md)** |
 
 ---
 
 ## VIOLATION — Lista completa con evidencia
 
-### 1. gsap-scrolltrigger/anti-pattern/hardcode-pixels (severity: error)
+### 1. gsap-scrolltrigger/anti-pattern/hardcode-pixels (severity: error) **(fixed 1118a0a0)**
 **Hardcoded offsets sin invalidateOnRefresh**
 ```
 ScrollReveal.tsx:52  toggleActions: 'play none none none' sin invalidateOnRefresh
@@ -190,7 +194,7 @@ ScrollReveal.tsx:70  toggleActions: 'play none none none' sin invalidateOnRefres
 StatsCounter.tsx:42  toggleActions: 'play none none none' sin invalidateOnRefresh
 ```
 
-### 2. gsap-scrolltrigger/anti-pattern/scrub-toggle (severity: error)
+### 2. gsap-scrolltrigger/anti-pattern/scrub-toggle (severity: error) **(fixed 1118a0a0)**
 **toggleActions presente cuando scrub > 0 (se ignora)**
 ```
 ScrollReveal.tsx:52  toggleActions: 'play none none none'
@@ -198,7 +202,7 @@ ScrollReveal.tsx:70  toggleActions: 'play none none none'
 StatsCounter.tsx:42  toggleActions: 'play none none none'
 ```
 
-### 3. next-best-practices/anti-pattern/a-tag-internal (severity: error)
+### 3. next-best-practices/anti-pattern/a-tag-internal (severity: error) **(regla actualizada)**
 **`<a href="/` — debe usar next/link** (todos en .test.tsx)
 ```
 shared/ui/badge.test.tsx:42    <a href="/somewhere">link-badge</a>
@@ -207,7 +211,7 @@ shared/lib/get-focusable-elements.test.ts:59   '<a href="/test">Link</a>'
 shared/lib/get-focusable-elements.test.ts:128  <a href="/x">Second</a>
 ```
 
-### 4. next-best-practices/anti-pattern/use-search-params-no-suspense (severity: warn)
+### 4. next-best-practices/anti-pattern/use-search-params-no-suspense (severity: warn) **(already-ok)**
 **useSearchParams sin Suspense explícito**
 ```
 duels/ui/DuelContent.tsx:74          const searchParams = useSearchParams();
@@ -218,19 +222,19 @@ lobby/ui/LobbyContentInner.tsx:141   const searchParams = useSearchParams();
 games/pong/PongGameMock.tsx:58       useSearchParams()?.get('k')
 ```
 
-### 5. next-cache-components/security/ghsa-cache-confusion-pattern (severity: error)
+### 5. next-cache-components/security/ghsa-cache-confusion-pattern (severity: error) **(FP — regla corregida)**
 **revalidateTag sin segundo argumento** (JSDoc comment false positive)
 ```
 landing/sections.ts:32  revalidateTag('landing')   ← en JSDoc comment
 ```
 
-### 6. nextjs-rate-limiting-protection/anti-pattern/in-memory-prod (severity: error)
+### 6. nextjs-rate-limiting-protection/anti-pattern/in-memory-prod (severity: error) **(decisión en regla)**
 **in-memory rate limiter encontrado** (documentado como defense-in-depth)
 ```
 shared/lib/rate-limit.ts:2  * Minimal in-memory sliding-window rate limiter.
 ```
 
-### 7. nextjs16-skills/anti-pattern/dynamic-ssr-false-server (severity: error)
+### 7. nextjs16-skills/anti-pattern/dynamic-ssr-false-server (severity: error) **(regla actualizada)**
 **ssr: false en Client Components via dynamic()** (grep no distingue Client vs Server)
 ```
 ws/WsShell.tsx:15       dynamic(..., { ssr: false })
@@ -243,13 +247,13 @@ wallet/deposit/DepositPage.tsx:18 ssr: false
 lobby/ui/LobbyContent.tsx:18 ssr: false
 ```
 
-### 8. tanstack-table/anti-pattern/manual-filtering (severity: error)
+### 8. tanstack-table/anti-pattern/manual-filtering (severity: error) **(fixed 1118a0a0)**
 **manualFiltering: true ausente en DataTable**
 ```
 shared/ui/DataTable.tsx:61-62  manualSorting: true, manualPagination: true — falta manualFiltering: true
 ```
 
-### 9. react-doctor/anti-pattern/use-callback (severity: error)
+### 9. react-doctor/anti-pattern/use-callback (severity: error) **(fixed 1118a0a0; use-focus-trap es excepción legítima)**
 **useCallback manual (React Compiler activo)**
 ```
 shared/lib/use-focus-trap.ts:20  const handleKeyDown = useCallback((event: KeyboardEvent) => {
@@ -258,13 +262,13 @@ ws/MockWebSocketProvider.tsx:35  const handleMessage = useCallback((msg: ServerM
 ws/MockWebSocketProvider.tsx:47  const subscribe = useCallback((listener: WsMessageListener) => {
 ```
 
-### 10. vercel-composition-patterns/anti-pattern/manual-memo (severity: error)
+### 10. vercel-composition-patterns/anti-pattern/manual-memo (severity: error) **(fixed 1118a0a0)**
 **useCallback manual** (MockWebSocketProvider es mock de testing)
 ```
 ws/MockWebSocketProvider.tsx:35  const handleMessage = useCallback((msg: ServerMessage) => {
 ```
 
-### 11. vercel-react-best-practices/anti-pattern/use-memo (severity: error)
+### 11. vercel-react-best-practices/anti-pattern/use-memo (severity: error) **(fixed 1118a0a0)**
 **useMemo manual (React Compiler activo)** — violación real
 ```
 history/ui/HistoryContent.tsx:39  const filtered = useMemo(...)
@@ -272,7 +276,7 @@ history/ui/HistoryContent.tsx:43  const paginated = useMemo(...)
 ws/MockWebSocketProvider.tsx:138  const value: WsContextValue = useMemo(...)
 ```
 
-### 12. vercel-react-best-practices/anti-pattern/use-callback (severity: error)
+### 12. vercel-react-best-practices/anti-pattern/use-callback (severity: error) **(fixed 1118a0a0)**
 **useCallback manual** (excepción: use-focus-trap es addEventListener legitimado)
 ```
 shared/lib/use-focus-trap.ts:20  const handleKeyDown = useCallback((event: KeyboardEvent) => {
@@ -285,11 +289,11 @@ ws/MockWebSocketProvider.tsx:47  const subscribe = useCallback((listener: WsMess
 
 ## DRIFT
 
-### next-best-practices/version-next
+### next-best-practices/version-next **(already-ok: 16.3.7 instalado)**
 ```
 expect: next@^16.3.6
-installed: next@^16.3.5   (apps/web/package.json:33)
-16.3.5 < 16.3.6 → no satisface ^16.3.6
+installed: next@^16.3.7   (apps/web/package.json:33)
+16.3.7 ≥ 16.3.6 → satisface
 ```
 
 ---

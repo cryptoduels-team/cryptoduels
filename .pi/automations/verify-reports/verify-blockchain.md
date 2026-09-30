@@ -1,5 +1,7 @@
 # Verify-skills — Grupo blockchain (2026-09-29)
 
+> **Resolución 2026-09-30:** ver docs/verify-resolution-2026-09-30.md — items resueltos marcados [x]; los pendientes quedan deferred con referencia.
+
 Run de verify-skills (`--no-agents`, read-only) sobre las 4 skills del grupo blockchain,
 ejecutado en 1 porción (grupo < 5 skills). Evidencia verificada contra código real
 (`contracts/`, `subgraph/`, `packages/shared/`, `docs/`, `.github/workflows/`); falsos
@@ -21,46 +23,46 @@ Total: 43 OK / 1 VIOLATION / 10 NOT_IMPL / 1 DRIFT / 0 UNKNOWN (55 reglas evalua
 
 ## VIOLATION
 
-- [ ] `solidity-ronin` / `pragma-pinned` (severidad: error) — `contracts/scripts/cast-events-reference.sol:2`
+- [x] `solidity-ronin` / `pragma-pinned` (severidad: error) — `contracts/scripts/cast-events-reference.sol:2`
   usa `pragma solidity ^0.8.28;` (pragma flotante) dentro del scope `contracts/**/*.sol`.
   Impacto bajo (script de referencia, no contrato de producción), pero incumple la regla
-  de la skill. Acción sugerida: fijar `pragma solidity 0.8.28;` o excluir el script del scope.
+  de la skill. Acción sugerida: fijar `pragma solidity 0.8.28;` o excluir el script del scope. **(fixed 5616b26e)**
 
 ## DRIFT
 
-- [ ] `uups-proxy-patterns` / `oz-v5-imports` (severidad: warn) —
+- [x] `uups-proxy-patterns` / `oz-v5-imports` (severidad: warn) —
   `contracts/contracts/CryptoDuelsVaultAdmin.sol:4` importa `UUPSUpgradeable` desde
   `@openzeppelin/contracts-upgradeable/proxy/utils/UUPSUpgradeable.sol` (ruta legacy) en
   vez de la ruta canónica OZ v5.5+. Resto de contratos: OK.
 
 ## NOT_IMPL (con evidencia)
 
-- [ ] `solidity-ronin` / `evm-version-pinned` (config) — `contracts/hardhat.config.ts` no
+- [x] `solidity-ronin` / `evm-version-pinned` (config) — `contracts/hardhat.config.ts` no
   declara `evmVersion: "amsterdam"` explícitamente (grep `amsterdam` sin resultados en el
-  config). Riesgo: al subir de solc, el EVM default puede cambiar.
-- [ ] `solidity-ronin` / `nonce-mgmt` (pattern, informativo) — sin `getFeeData()` en
-  `contracts/**/*.sol`; la gestión de fees vive fuera de los contratos (worker/operator).
-- [ ] `uups-proxy-patterns` / `initializer-modifier` (pattern) — `contracts/contracts/CryptoDuelsVaultSkill.sol:59`
+  config). Riesgo: al subir de solc, el EVM default puede cambiar. **(regla actualizada: solc 0.8.28 no soporta amsterdam, changelog oficial)**
+- [x] `solidity-ronin` / `nonce-mgmt` (pattern, informativo) — sin `getFeeData()` en
+  `contracts/**/*.sol`; la gestión de fees vive fuera de los contratos (worker/operator). **(N/A)**
+- [x] `uups-proxy-patterns` / `initializer-modifier` (pattern) — `contracts/contracts/CryptoDuelsVaultSkill.sol:59`
   usa `reinitializer(1)` en vez del modificador `initializer` (válido para una inicialización
-  posterior, pero no coincide con el patrón que busca la regla).
-- [ ] `uups-proxy-patterns` / `proxy-deploy` (pattern) — ningún deploy script usa
+  posterior, pero no coincide con el patrón que busca la regla). **(decisión en regla)**
+- [x] `uups-proxy-patterns` / `proxy-deploy` (pattern) — ningún deploy script usa
   `proxyContract: 'UUPS'` (grep en `contracts/deploy/**/*.ts` sin resultados); el flujo real
-  de deploy no pasa por ese patrón de hardhat-deploy.
-- [ ] `uups-proxy-patterns` / `proxiable-uuid` (pattern) — sin `proxiableUUID()` ni
-  `eip1967.proxy.implementation` en `contracts/**/*.sol`.
-- [ ] `subgraph-indexing` / `graphql-first-limit` (pattern) — sin queries GraphQL de
-  producción en `apps/web/src/` con `first:` (solo coincidencia CSS `FAQSection.tsx:105`).
-- [ ] `subgraph-indexing` / `not-for-live-state` (config) — ninguna doc aclara que el
-  subgraph es solo histórico (no estado en vivo).
-- [ ] `gnosis-safe-multisig` / `initialize-with-safe` (pattern) — la inicialización usa
+  de deploy no pasa por ese patrón de hardhat-deploy. **(decisión en regla)**
+- [x] `uups-proxy-patterns` / `proxiable-uuid` (pattern) — sin `proxiableUUID()` ni
+  `eip1967.proxy.implementation` en `contracts/**/*.sol`. **(decisión en regla)**
+- [x] `subgraph-indexing` / `graphql-first-limit` (pattern) — sin queries GraphQL de
+  producción en `apps/web/src/` con `first:` (solo coincidencia CSS `FAQSection.tsx:105`). **(pre-impl en regla)**
+- [x] `subgraph-indexing` / `not-for-live-state` (config) — ninguna doc aclara que el
+  subgraph es solo histórico (no estado en vivo). **(already-ok)**
+- [x] `gnosis-safe-multisig` / `initialize-with-safe` (pattern) — la inicialización usa
   `__AccessControl_init()` + `_grantRole(DEFAULT_ADMIN_ROLE, _owner)`
-  (`contracts/contracts/CryptoDuelsVaultSkill.sol:65`), no `__Ownable_init(safeAddress)`.
+  (`contracts/contracts/CryptoDuelsVaultSkill.sol:65`), no `__Ownable_init(safeAddress)`. **(decisión en regla)**
 - [ ] `gnosis-safe-multisig` / `timelock-guard` (config) — `docs/product/SAFE-RUNBOOK.md`
   documenta el timelock solo como TODOs pendientes (`[ ] Timelock configurado > 0`); sin
-  implementación real.
+  implementación real. **(deferred — docs/verify-resolution-2026-09-30.md)**
 - [ ] `gnosis-safe-multisig` / `signing-verification` (config) — EIP-712 / `safe-tx-hashes`
   documentados como procedimientos operativos en `docs/product/SAFE-RUNBOOK.md:136-170`,
-  no como código implementado.
+  no como código implementado. **(deferred — docs/verify-resolution-2026-09-30.md)**
 
 ## Comprobaciones anti-falso-positivo realizadas
 
