@@ -3,6 +3,7 @@ name: monitoring-observability
 description: Monitoring y observabilidad para Next.js en produccion con Vercel Analytics, Speed Insights, logs estructurados, alertas, accounting invariant monitoring, y game analytics. Use when setting up performance monitoring, Core Web Vitals, alerting, production dashboards, log aggregation, fund safety checks, or game event analytics. Triggers on error-tracking, monitoring, observability, Core-Web-Vitals, alerting, performance-dashboard, tracing, Speed-Insights, production-health, invariant, accounting, game-analytics, win-rate, sybil, anomaly-detection.
 trigger: "cuando configures monitoring, observabilidad, alertas, o dashboards de produccion"
 scope: shared
+verified: 2026-09-29
 auto_invoke:
   - "implementar monitoring produccion"
   - "crear alertas/dashboards"
@@ -31,7 +32,7 @@ Stack de observabilidad para el proyecto en Vercel + Railway:
 | Analytics | **Vercel Analytics** | Incluido |
 | Logs | **Vercel Logs / Railway stdout** + logger estructurado (Pino) | Incluido |
 | Uptime | **Vercel Checks** o BetterUptime free | Gratis |
-| Tracing cross-service | **OpenTelemetry** (`@vercel/otel`) → backend OTLP | Gratis |
+| Tracing cross-service | **OpenTelemetry** (`@vercel/otel` 2.1.3 (latest, no instalado aun en el repo)) → backend OTLP | Gratis |
 
 No usamos Datadog/Grafana/Prometheus para MVP. Vercel + OTel + logs estructurados cubren el 95%.
 
@@ -70,7 +71,7 @@ Patrones que aplican a CryptoDuels (complementan el patron wide events):
 |---|---|---|
 | Logs | Wide events Pino JSON → Railway/Vercel stdout | Implementado |
 | Metricas | Vercel Speed Insights + Analytics | Setup basico |
-| Traces | OTel cross-service | Pendiente config |
+| Traces | OTel cross-service | Pendiente config (ver `references/opentelemetry-nextjs.md`) |
 
 ---
 
@@ -142,7 +143,7 @@ Dashboard: Vercel → proyecto → Speed Insights tab.
 
 ## Vercel Analytics — Trafico
 
-> **v2.0.0** (2026-03): Resilient intake — misma mejora que Speed Insights. Sin cookies, datos anonimizados. Licencia: MIT.
+> **v2.0.1** (latest stable, 2026-09-29): parche sobre v2.0.0 (resilient intake, sin cookies, datos anonimizados, licencia MIT). Fuente: https://registry.npmjs.org/@vercel/analytics/latest. `apps/web` fija `^2.0.1`. Las 2.1.x/2.3.x publicadas en npm son SOLO canary — no usarlas en producción. La mayoria de releases v2.x posteriores son canary: no prometer features 2.1+ en esta skill.
 
 ```bash
 pnpm --filter web add @vercel/analytics@latest

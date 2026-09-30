@@ -2,13 +2,13 @@
 
 name: performance-load-testing
 description: Performance y load testing con k6 para API y WebSocket (worker CryptoDuels), Lighthouse CI para Core Web Vitals, bundle analysis con @next/bundle-analyzer, y Playwright para medir Web Vitals. Patrones para CI integration, thresholds, y performance budgets. Incluye escenarios específicos CryptoDuels — WS concurrent, matchmaking queue, message flood, reconnect storm, Chromium CDP bridge con Playwright. Use when setting up load tests, measuring API performance, establishing performance budgets, or monitoring bundle size. Triggers on load-test, k6, performance-budget, Lighthouse-CI, bundle-analyzer, stress-test, throughput, latency-p99, Core-Web-Vitals, concurrent-users, WebSocket-load-test, matchmaking-load, shared-array-memory, chromium-cdp.
-verified: 2026-08-18
+verified: 2026-09-29
 versions:
   k6: "2.2.0"
   k6-patch: "1.8.1"
   lhci-cli: "0.15.1"
   lighthouse: "12.6.1"
-  web-vitals: "5.3.0"
+  web-vitals: "6.2.2"
   k6-operator: "1.0.0"
 trigger: "cuando hagas load testing, performance budgets, bundle analysis, stress tests, o WS load testing del worker"
 scope: shared
@@ -32,7 +32,9 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Performance & Load Testing
 
-> Verificado: 2026-08-18. **k6 2.2.0** (2026-08-10): chromium.connectOverCDP(), log streaming cloud runs, SharedArray no longer deep-freezes JS primitives (~1GB→~100MB memory), frozen __ENV, merge-run-tags, handleSummaryTimeout configurable, WebSocket bufferedAmount/Deadlock fixes. No breaking changes. **k6 1.8.1** (2026-08-12, patch v1.x): **cloud secret source revert** (#6274) — crítica para scripts con secret-source config; **HTTP/2 negotiation fix** (#6275) under Go 1.27; security updates (grpc, x/net, x/text, crypto, otel, klauspost/compress). **k6 2.1.0** (2026-07, estable): feature-flag system (`--features`, `K6_FEATURES`), experimental native histograms, `k6 cloud test list`, browser proxy, `--vus` shortcut, config 0o600. **k6 2.0.0**: `go.k6.io/k6/v2` import, HTTP API no default, easyjson→std json, `externally-controlled` removed. **k6 1.7.1**: CVE-2026-33186 fixed (grpc). **k6 1.7.0**: automatic subcommand resolution (no xk6 needed), `K6_SECRET_SOURCE` env var. **k6 2.0.0 breaking**: planned changes tracked at github.com/grafana/k6/issues/5062 — wait before migrating. **OTel HTTP Basic Auth** para k6 export. **k6 cloud test list** command (complements `k6 cloud project list`). **Subcommand discovery** con `k6 x` (self-describing binary).
+> Verificado: 2026-09-29. **web-vitals 6.2.2** (2026-09-14, latest stable v6): Soft Nav metrics support, CrUX integration, `scheduler.yield()` support. No breaking changes from 6.0.0 — thresholds and API shapes preserved. [CHANGELOG](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/CHANGELOG.md).
+
+**k6 2.2.0** (2026-08-10): chromium.connectOverCDP(), log streaming cloud runs, SharedArray no longer deep-freezes JS primitives (~1GB→~100MB memory), frozen __ENV, merge-run-tags, handleSummaryTimeout configurable, WebSocket bufferedAmount/Deadlock fixes. No breaking changes. **k6 1.8.1** (2026-08-12, patch v1.x): **cloud secret source revert** (#6274) — crítica para scripts con secret-source config; **HTTP/2 negotiation fix** (#6275) under Go 1.27; security updates (grpc, x/net, x/text, crypto, otel, klauspost/compress). **k6 2.1.0** (2026-07, estable): feature-flag system (`--features`, `K6_FEATURES`), experimental native histograms, `k6 cloud test list`, browser proxy, `--vus` shortcut, config 0o600. **k6 2.0.0**: `go.k6.io/k6/v2` import, HTTP API no default, easyjson→std json, `externally-controlled` removed. **k6 1.7.1**: CVE-2026-33186 fixed (grpc). **k6 1.7.0**: automatic subcommand resolution (no xk6 needed), `K6_SECRET_SOURCE` env var. **k6 2.0.0 breaking**: planned changes tracked at github.com/grafana/k6/issues/5062 — wait before migrating. **OTel HTTP Basic Auth** para k6 export. **k6 cloud test list** command (complements `k6 cloud project list`). **Subcommand discovery** con `k6 x` (self-describing binary).
 
 ## Contexto CryptoDuels
 
@@ -383,13 +385,15 @@ Si tu pipeline CI usa `k6 cloud run --local-execution` con secret-source persona
 
 ## Capa 2: Lighthouse CI (lhci 0.15.1, Lighthouse 12.6.1) — Core Web Vitals
 
+> **Nota web-vitals v6**: La librería `web-vitals` (para instrumentación en runtime) está en 6.2.2 con soporte para Soft Navigation metrics (CrUX v2). Lighthouse CLI (herramienta separada, `lighthouse` 13.5.0) usa sus propias mediciones LCP/INP/CLS. No confundir: `web-vitals` 6.x → instrumentación frontend; `lighthouse` → CLI de auditoría. LHCI 0.15.x usa Lighthouse 12.x (compatible con Node 22+), no 13.x (requiere Node 22.19+).
+
 ### Setup
 
 ```bash
 pnpm add -D -w @lhci/cli@0.15.1
 ```
 
-> Nota: Lighthouse 13 ya existe pero requiere Node 22.19+ y aún no soportado por `@lhci/cli`. Mantener `0.15.1` (con Lighthouse 12.6.1) hasta que LHCI publique la versión compatible. PWA category fue removida en Lighthouse 12 (mayo 2024) — no añadirla a asserts. LHCI v0.15.0: wizard default branch cambió a `main`, viewer origin puede configurarse desde CLI args (`--viewerOrigin`).
+> **Nota web-vitals v6 → Lighthouse**: `web-vitals` 6.2.2 es la librería de instrumentación frontend (Soft Nav, CrUX). `lighthouse` 13.5.0 es el CLI de auditoría (separado, `@lhci/cli` usa su propia versión). LHCI 0.15.x empaqueta Lighthouse 12.x, compatible con Node 22+. Lighthouse 13+ requiere Node 22.19+ y aún no tiene LHCI peer-compatible — mantener `0.15.1` hasta nueva versión de LHCI. PWA category removida en Lighthouse 12 (mayo 2024) — no añadirla a asserts. LHCI v0.15.0: wizard default branch cambió a `main`, viewer origin configurable con `--viewerOrigin`.
 
 ### Configuracion
 
