@@ -78,7 +78,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 | `roundness` | `number` | (via options) | Border radius in px (documented per-toast; can also set via Toaster options) |
 | `theme` | `"light" \| "dark" \| "system"` | `"system"` | Sets text color contrast relative to fill. `"light"` produces light text, `"dark"` produces dark text. CryptoDuels uses `theme="light"` because toasts use dark fill (dark backgrounds with light text). |
 
-Fuente: [sileo aaryan.design/docs/api/toaster](https://sileo.aaryan.design/docs/api/toaster), [CryptoDuels apps/web/app/layout.tsx](C:/Users/chris/orca/workspaces/cryptoduels/auto-a-skills-frontend-run-2-20260928T2200/apps/web/app/layout.tsx)
+Fuente: [sileo aaryan.design/docs/api/toaster](https://sileo.aaryan.design/docs/api/toaster) · Ejemplo real en el repo: `apps/web/app/layout.tsx` (path relativo a la raiz)
 
 ## 2. Basic Usage
 
