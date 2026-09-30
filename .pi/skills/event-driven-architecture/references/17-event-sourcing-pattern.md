@@ -255,6 +255,27 @@ ioredis v6.0.0 brings RESP3 native support, which changes pub/sub semantics:
 
 **Current state**: The codebase (`src/infra/redis-pubsub.ts`, `src/infra/redis.ts`) uses separate subscriber/publisher Redis clients. This is the proven stable pattern even on RESP3. Migration to single-client is an optimization opportunity but not required for correctness.
 
+### Redis 8.6 Stream Idempotency (relevant for outbox)
+
+Redis 8.6 introduced stream idempotency — `XADD` validates entry IDs natively, rejecting duplicates automatically. For the outbox pattern (§15 of `eda-evolution.md`), this means you can derive a deterministic entry ID from the source event key (`txHash:logIndex` or `correlationId`) and let Redis 8.6+ enforce at-most-once dedup without custom logic:
+
+```typescript
+// Outbox with stream idempotency (Redis 8.6+)
+const entryId = `${dedupKey}`; // e.g. "txHash:logIndex" or "correlationId"
+await redis.xadd('events:duel-resolved', entryId,
+  'payload', JSON.stringify(e),
+  'correlationId', eventCtx.getStore()?.correlationId ?? '',
+);
+// Redis 8.6+ rejects duplicate entryIds automatically → at-most-once guarantee
+```
+
+- **Impact on outbox (§15):** strengthens the "at-least-once → effectively-exactly-once" guarantee — no custom dedup `Set` needed
+- **Impact on event sourcing (§17):** simplifies checkpoint dedup — re-playing from a checkpoint won't re-process entries that already exist in the stream
+- **Impact on pub/sub:** no change — pub/sub remains lossy by design; idempotency only affects streams (the outbox layer)
+- **Compatibility:** requires Redis 8.6+. If deploying to older Redis, fall back to the custom dedup pattern already in use (dedup key = `txHash:logIndex` stored in a `Set` or Redis key)
+
+Source: https://redis.io/docs/latest/develop/whats-new/
+
 ### ioredis v6 Migration Notes for Pub/Sub
 
 | Area | v5 (RESP2) | v6 (RESP3) |

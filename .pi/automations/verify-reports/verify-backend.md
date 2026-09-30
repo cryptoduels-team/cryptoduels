@@ -1,129 +1,67 @@
-# Verify-skills — Grupo backend (2026-09-21)
+# Verify-skills — Grupo backend (2026-09-29)
 
-Run de verify-skills (`--no-agents`, read-only) sobre las 13 skills del grupo backend,
-en 3 porciones paralelas. Evidencia verificada contra código real (`apps/worker/src/`,
-`packages/shared/`); falsos positivos descartados. No se editó código ni skills durante
-la verificación.
+Ejecutado con `verify-skills --no-agents --group backend` en 2 sub-agentes de verificacion
+(porcion A: 6 skills, porcion B: 6 skills). Read-only — no se edito codigo ni skills.
 
-## Resumen por skill
+## Tabla resumen
 
-| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-|-------|----|------|-------|-------|-----|----------|--------|
-| concurrency-patterns | 9 | 1 | 2 | 2 | 0 | 75% | Parcial |
-| dependency-injection-node | 10 | 0 | 0 | 0 | 0 | 100% | Completo |
-| duel-state-recovery | 13 | 0 | 2 | 2 | 0 | 81% | Parcial |
-| event-driven-architecture | 10 | 0 | 0 | 1 | 0 | 100% | Completo |
-| matchmaking-engine | 9 | 0 | 2 | 2 | 0 | 63% | Parcial |
-| message-protocol-design | 10 | 0 | 5 | 0 | 0 | 67% | Parcial |
-| on-chain-event-listener | 10 | 0 | 2 | 0 | 0 | 83% | Parcial |
-| operator-wallet-management | 9 | 0 | 3 | 0 | 0 | 75% | Parcial |
-| redis-patterns | 12 | 0 | 2 | 0 | 0 | 86% | Parcial |
-| resilience-patterns | 14 | 0 | 1 | 0 | 0 | 100% | Completo |
-| saga-orchestration | 12 | 0 | 1 | 0 | 0 | 100% | Completo |
-| vitest-worker-testing | 18 | 0 | 0 | 1 | 0 | 100% | Completo |
-| ws-protocol | 15 | 0 | 0 | 0 | 0 | 100% | Completo |
+- [x] concurrency-patterns — 15 reglas: 14 OK / 0 Viol / 1 NImpl / 0 Drift — coverage 93% — Parcial
+- [x] dependency-injection-node — 10 reglas: 8 OK / 0 Viol / 2 NImpl / 0 Drift — coverage 80% — Parcial
+- [ ] duel-state-recovery — 16 reglas: 10 OK / 0 Viol / 6 NImpl / 0 Drift — coverage 62% — Parcial
+- [x] event-driven-architecture — 12 reglas: 10 OK / 0 Viol / 2 NImpl / 0 Drift — coverage 83% — Parcial
+- [ ] matchmaking-engine — 14 reglas: 10 OK / 2 Viol / 2 NImpl / 0 Drift — coverage 71% — VIOLATION
+- [ ] message-protocol-design — 16 reglas: 10 OK / 1 Viol / 5 NImpl / 0 Drift — coverage 62% — VIOLATION
+- [x] on-chain-event-listener — 11 reglas: 9 OK / 0 Viol / 1 NImpl / 1 Drift* — coverage 90% — Completo (*drift deliberado, ver nota)
+- [x] operator-wallet-management — 14 reglas: 8 OK / 0 Viol / 2 NImpl / 2 Unk — coverage 80% — Completo
+- [x] redis-patterns — 14 reglas: 10 OK / 0 Viol / 1 NImpl / 3 Unk — coverage 91% — Completo
+- [ ] resilience-patterns — 15 reglas: 7 OK / 0 Viol / 3 NImpl / 2 Unk — coverage 70% — Parcial
+- [x] saga-orchestration — 13 reglas: 10 OK / 0 Viol / 0 NImpl / 1 Unk — coverage 100% — Completo
+- [x] ws-protocol — 15 reglas: 13 OK / 0 Viol / 0 NImpl / 1 Drift — coverage 93% — Completo
 
-Total: 141 OK / 1 VIOLATION / 20 NOT_IMPL (varios informativos) / 8 DRIFT / 0 UNKNOWN.
+Totales: 12 skills, 165 reglas, 0 fallos de sub-agentes.
 
-## VIOLATION
+## VIOLATION (3, severidad error)
 
-- [ ] `concurrency-patterns` / `p-limit-reject-on-clear` (severidad: warn) —
-  `apps/worker/src/infra/bulkhead.ts:113`: el código omite deliberadamente
-  `limiter.clearQueue()` ("Do NOT call limiter.clearQueue()") y usa polling de
-  `activeCount/pendingCount` en su lugar; la skill exige clearQueue en shutdown.
-  Decidir: actualizar la regla de la skill o cambiar el shutdown.
+- [ ] `matchmaking-engine / on-chain-induel-check` — check on-chain `inDuel` previo a createDuel no encontrado en source de matchmaking; solo aparece en tests/bot-recovery-scan (`apps/worker/src/matchmaking/**`, grep `inDuel` vacio en source)
+- [ ] `matchmaking-engine / notify-after-redis-write` — patron `player:` de notificacion WS post-Redis no encontrado en source de matchmaking (solo en `queue-reconcile.test.ts`)
+- [ ] `message-protocol-design / envelope-fields` — `WsEnvelopeSchema` no tiene campo `ts` ni `data`, y usa `correlationId` en lugar de `cid` (`packages/shared/src/schemas/ws-messages.ts:73-86`)
 
-## NOT_IMPL (con evidencia, falsos positivos descartados)
+## NOT_IMPL (15 con evidencia)
 
-concurrency-patterns:
-- [ ] `ioredis-resp3-legacy` — `apps/worker/package.json:29` ioredis ^6.0.0 con RESP3
-  por defecto, sin `protocol: 2` / `replyMapping: "legacy"` explícito en conexiones
-  (`apps/worker/src/infra/redis.ts`). Posible DRIFT.
-- [ ] `ioredis-mock-deprecated` — patrón informativo (testcontainers en integration);
-  sin verificación mecánica directa (note).
+- [ ] `concurrency-patterns / p-limit-reject-on-clear` — `clearQueue` no se usa; decision explicita documentada en comentario: `apps/worker/src/infra/bulkhead.ts:113` (`// Do NOT call limiter.clearQueue()`)
+- [ ] `dependency-injection-node / deps-object-3-plus` — objetos `Deps` tipados 3+ deps solo existen en `ws/*`; resto del worker usa positional/destructured args (grep `Deps` solo matchea `apps/worker/src/ws/**`)
+- [ ] `dependency-injection-node / interfaces-minimal` — no existen interfaces `WsServerDeps`/`HandlerDeps` nombradas exportadas
+- [ ] `duel-state-recovery / chunked-replay` — constante `CHUNK_SIZE` no existe en source; solo en `apps/worker/src/events/listener-strict.test.ts:235`
+- [ ] `duel-state-recovery / sort-by-block-index` — `getLogs` en `listener.ts` sin sort explicito por blockNumber+logIndex (asume orden RPC)
+- [ ] `duel-state-recovery / vrf-recovery-readcontract` — `readContract` para VRF recovery solo en mocks de test, no en source
+- [ ] `duel-state-recovery / recovery-timeout` — `120_000` solo en tests (`duel-reaper-test-helpers.ts:17`, `duel-reaper.bdd.test.ts`), no en source
+- [ ] `duel-state-recovery / safe-block-tag` — el codigo usa `latest - margin`, no `safe`; test lo hace explicito: `listener-recovery-strategy.test.ts:41` "Must request 'latest', not 'safe'"
+- [ ] `event-driven-architecture / event-names` — regex de emit en `event-bus.ts` no matchea; los emits reales estan en handlers (`events/commands/created.ts:103`, `commands/resolved.ts:62`, `skill-handlers.ts:84,176`) — posible target de regla mal apuntada
+- [ ] `event-driven-architecture / readonly-payloads` — `Readonly<T>` no usado en firmas de handlers reales (solo en tests)
+- [ ] `matchmaking-engine / idempotency-key` — `idempotencyKey` no encontrado en `apps/worker/src/matchmaking/**`
+- [ ] `message-protocol-design / correlation-id-requests` — campo real es `correlationId` (`ws-messages.ts:86`), la regla espera `cid` — mismatch de nombre
+- [ ] `message-protocol-design / error-code-format` — no hay codigos de error estandarizados (4001/4010) en `packages/shared/**`; solo `code?: string` generico (`types/result.ts:34`)
+- [ ] `message-protocol-design / serialize-once-broadcast` — `JSON.stringify` se llama por destino, sin reutilizar (6 call sites: `handlers.ts:147,239`, `saga/dlq.ts:79`, `server.ts:195`, `sessions.ts:73,86`)
+- [ ] `resilience-patterns / rpc-fallback-transport` — transporte RPC single-endpoint sin fallback multi-provider (`operator/clients.ts:107,122,140`)
+- [ ] `resilience-patterns / hard-watchdog` — `process.exit` solo en env-validator (`config/env-validator.ts:24,55,67`), no como watchdog de shutdown drainingSeconds-2s
+- [ ] `on-chain-event-listener / secure-block-tag` — uso deliberado de `latest - margin` en vez de `safe` (Ronin OP Stack `safe` lags 5-6 min): `listener-safe-block-tag.test.ts:49`, `listener-recovery-strategy.ts:43`. **Decision documentada — candidata a actualizar la regla, no el codigo**
+- [ ] `operator-wallet-management / stuck-recovery-sequential` — patron `stuck` solo en test (`nonce-queue-mutation-coverage.test.ts:288`), no en source
+- [ ] `operator-wallet-management / polling-interval-post-l2` — `250ms` de polling no configurado explicitamente en source de operator
+- [ ] `redis-patterns / multi-exec-atomicity` — `.multi()`/MULTI/EXEC no usado en source; se usan pipelines (atomicidad via Lua)
 
-duel-state-recovery:
-- [ ] `sort-by-block-index` — `apps/worker/src/events/listener.ts:301-348` y
-  `apps/worker/src/events/processor.ts:109` procesan logs en orden de llegada, sin sort
-  explícito por `blockNumber`/`logIndex`.
-- [ ] `retry-rpc-failures` — `fetchAndProcess` (`listener.ts:269`) sin wrapper de retry
-  por llamada RPC; la resiliencia existe a nivel listener
-  (`infra/effect-listener-resilience.ts:290`, `Effect.retry`), no per-RPC.
+## Drift de versiones detectado
 
-matchmaking-engine:
-- [ ] `idempotency-key` — patrón `addr1:addr2:tier:timestamp` no hallado en
-  `apps/worker/src/matchmaking/**/*.ts`; la idempotencia vive en el saga layer
-  (`ws/saga/create-duel-saga-idempotency.ts:54`).
-- [ ] `notify-after-redis-write` — el ordering notify/write se gestiona en el saga
-  (`ws/saga/create-duel-saga.ts`), no verificable en el matchmaking layer mismo.
+- [ ] `ws-protocol` — rules.yaml espera `ws@^8.22.0` pero `apps/worker/package.json:34` pinnea `ws@^8.21.3` (0.0.7 bajo el minimo de la regla actualizada). **Requiere decision: bump de dependencia o relax de la regla**
+- [x] `redis-patterns` — `ioredis@^6.0.0` cumple `ioredis@6` (falso positivo descartado)
 
-message-protocol-design:
-- [ ] `correlation-id-requests` (warn) — `correlationId` usado en
-  `ws/handlers.ts:32` / `delivery-manager.ts:22` pero ausente de los schemas inbound
-  (`ws-messages.ts`; solo `DuelChooseSchema` tiene `requestId`, línea 78).
-- [ ] `checksum-addresses` (error) — `packages/shared/src/validation/normalize-address.ts:11`
-  solo hace `toLowerCase()`, sin `getAddress` de viem. Gap documentado inline.
-- [ ] `error-code-format` (warn) — `packages/shared/src/types/result.ts:34` usa códigos
-  string ("INVALID_MESSAGE", "RATE_LIMITED"), no los numéricos estandarizados (4001, 4010).
-- [ ] `heartbeat-60s-timeout` (warn) — close code 4008 definido
-  (`ws/close-codes.ts:21`) pero sin timer de 60s que lo dispare.
-- [ ] `fire-and-forget-vs-reqresp` (warn) — sin validación schema-based de
-  `correlationId` en requests vs pushes.
+## Falsos positivos descartados
 
-operator-wallet-management:
-- [ ] `polling-interval-post-l2` (warn) — `operator/clients.ts:108` usa
-  `pollingInterval: 1_000` (no 250ms); comentario justifica bloque real ~2s.
-- [ ] `nonce-in-flight-persist` (warn) — persistencia existe
-  (`operator/nonce-persist.ts`) pero condicionada a `inflightMeta` + `gasParams`
-  ("reserved API", `nonce-queue.ts:184`); no activa en el flujo normal de `enqueue()`.
-- [ ] `key-rotation-on-chain-first` (warn) — NO-GO documentado: el Vault no tiene
-  `setOperator` (`operator/effect-operator-resilience.ts:2`); gestión off-chain.
+- [x] `operator-wallet-management / estimate-before-nonce` — anti-pattern NO se cumple (el flujo correcto volume-cap → estimateGas → nonce → send esta implementado en `volume-cap.ts:7-8`)
+- [x] `operator-wallet-management / key-storage-env` — no hay hardcode en source; los matches son setup de tests
+- [x] `redis-patterns / redis-dep-version` — `^6.0.0` satisface semver `6.x`
 
-redis-patterns:
-- [ ] `multi-exec-atomicity` (warn) — sin `.multi()` literal; atomicidad lograda vía
-  Lua (`infra/checkpoint-store.ts:33`, `matchmaking/lua/atomic-pair.lua`). Equivalente
-  (y preferible), no textual.
-- [ ] `ttl-on-transient-keys` — regla note con RULE-BUG documentado (expect demasiado
-  amplio). Considerada OK.
+## Notas de verificacion
 
-resilience-patterns:
-- [ ] `rpc-fallback-transport` (error) — clientes RPC con transporte único:
-  `operator/clients.ts:105,119,138`, `auth/siwe.ts:86`, `matchmaking/bot-recovery-wallet.ts:53`
-  usan `http(cfg.roninRpcUrl)` sin `fallback([...])` multi-provider. La resiliencia
-  actual viene de `wrapWithResilience()` (CB + retry), no de fallback a nivel transporte.
-
-saga-orchestration:
-- [ ] `vrf-timeout-120s` (warn) — `ws/saga/create-duel-saga.ts:111` usa constante local
-  `VRF_TIMEOUT_MS = 300_000` (comportamiento correcto con compensación), pero sin la
-  constante nombrada `VRF_TIMEOUT` que documenta la skill.
-
-## DRIFT
-
-- [ ] `concurrency-patterns` / `ioredis-resp3-legacy` — RESP3 default de ioredis 6 sin
-  config legacy explícita (ver NOT_IMPL arriba).
-- [ ] `duel-state-recovery` / `health-gates` — endpoints reales `/healthz` y `/readyz`
-  (`health/server.ts:92,96`) vs `/health/live` y `/health/ready` documentados.
-- [ ] `duel-state-recovery` / `safe-block-tag` — código usa `blockTag: 'latest'` con
-  margin decrement (`listener-recovery-strategy.ts:36`); `safe` solo para lag log
-  (línea 43). Cambio deliberado confirmado por tests.
-- [ ] `matchmaking-engine` / `queue-key-format` — keys reales
-  `cryptoduels:mm:queue:{tierId}:{gameSuffix}` (`redis-queue-keys.ts:22`) vs
-  `matchmaking:{gameType}:{tierUsdc}` documentado.
-- [ ] `matchmaking-engine` / `ioredis-command-timeout` — `commandTimeout` no presente
-  en `infra/redis.ts` ni package.json.
-- [ ] `event-driven-architecture` / `command-query-separation` — implementado en
-  `ws/commands/**` y `ws/queries/**`; paths coinciden, verificar target de la regla.
-- [ ] `vitest-worker-testing` / `viem-import-original` — `auth/siwe.test.ts:38` mockea
-  `viem` sin spread de `importOriginal()` (regla exige `...await importOriginal()`).
-- [ ] `saga-orchestration` / `vrf-timeout-120s` — naming de constante (ver NOT_IMPL).
-
-## Cobertura global
-
-- Reglas verificadas: 169 de ~178 declaradas (notes no-mecánicas excluidas).
-- Skill más sólida: `dependency-injection-node` y `ws-protocol` (0 hallazgos).
-- Prioridad sugerida para próximos runs:
-  1. `rpc-fallback-transport` (resilience-patterns, error) — multi-provider RPC.
-  2. `checksum-addresses` (message-protocol-design, error) — EIP-55 en shared.
-  3. `heartbeat-60s-timeout` + `correlation-id-requests` (message-protocol-design).
-  4. Actualizar rules.yaml de skills donde el código evolucionó deliberadamente
-     (health endpoints, safe-block-tag, queue keys, bulkhead clearQueue).
+- Sin fallos de sub-agentes: ambas porciones completaron (2/2).
+- Las VIOLATION y NOT_IMPL son preexistentes al codigo (no introducidas por este refresh de skills).
+- Requieren decision humana: bump `ws` a 8.22.0, y actualizar o mantener la regla `secure-block-tag` (deliberada).

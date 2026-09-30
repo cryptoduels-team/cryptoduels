@@ -28,7 +28,7 @@ rules:
     type: config
     target: "apps/worker/src/**/*.ts"
     expect: "chunk.*[25]?00|200"
-    description: getLogs batch size MUST be <= 200 blocks for Ronin HTTP (larger ranges may timeout or error)
+    description: "getLogs batch size MUST respect Ronin limits: <=200n pre-L2 (sidechain), <=2000n post-L2 (OP Stack paid RPC); larger ranges may timeout or error"
     severity: error
 
   - id: on-chain-event-listener/reconnect-with-replay
