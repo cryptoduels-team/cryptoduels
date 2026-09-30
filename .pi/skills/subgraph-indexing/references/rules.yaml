@@ -10,6 +10,13 @@ rules:
     description: "Subgraph manifest must use specVersion 1.3.0"
     severity: error
 
+  - id: subgraph-indexing/api-version
+    type: config
+    target: "subgraph/subgraph.yaml|packages/subgraph/subgraph.yaml"
+    expect: "apiVersion.*0\\.0\\.10"
+    description: "Subgraph manifest must use apiVersion 0.0.10 (Graph Node >=v0.45.0)"
+    severity: error
+
   - id: subgraph-indexing/network-name
     type: config
     target: "subgraph/subgraph.yaml|packages/subgraph/subgraph.yaml"
