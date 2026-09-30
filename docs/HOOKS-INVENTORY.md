@@ -45,15 +45,17 @@ El markdown está exento de los escaneos de content (docs cita formatos de key l
 único escritor legítimo es `pnpm install`. La detección en bash, ahora en
 `hooks-guard/lockfile-rules.ts`, es gramaticalmente precisa por Bash Manual §3.6
 (fd-dup vs. both-streams, `>&word`), GNU sed 4.10 §2.2 (`-Ei`, `-iE`, `-fix`)
-y perlrun (`-spi.orig`, `-n0e`), con tokens conscientes de comillas.
-No pretende parsear shell completo (un `node -e "fs.writeFileSync(...)"`
-no se detecta). Las limitaciones actuales: wrappers (`xargs tee`), backslash
-escapes dentro de comillas, switches de perl tras el archivo de programa no
-se detectan, y expansiones de variables o command substitution (`$VAR`, `$(...)`)
-en el objetivo no se resuelven. La red de seguridad real para eso es layer 3 + CI: el lockfile
-pasa por `pnpm install --frozen-lockfile` en todos los workflows, y `pre-push`
-cubre el file-size gate. La capa de conocimiento (regla en `AGENTS.md`) y
-`.gitattributes` (`linguist-generated`, diffs plegados en PR) completan el paquete.
+y perlrun (`-spi.orig`, `-n0e`), con tokens conscientes de comillas y separación
+por cualquier whitespace (espacio, tab). No pretende parsear shell completo (un
+`node -e "fs.writeFileSync(...)"` no se detecta). Las limitaciones actuales:
+wrappers (`xargs tee`), backslash escapes dentro de comillas, switches de perl
+tras el archivo de programa no se detectan, y expansiones de variables o command
+substitution (`$VAR`, `$(...)`) en el objetivo no se resuelven. Esta capa bash es
+una heurística y NO constituye una seguridad perimetral — la red de seguridad
+real es layer 3 + CI: el lockfile pasa por `pnpm install --frozen-lockfile` en
+todos los workflows, y `pre-push` cubre el file-size gate. La capa de
+conocimiento (regla en `AGENTS.md`) y `.gitattributes` (`linguist-generated`,
+diffs plegados en PR) completan el paquete.
 
 ### Layer 2 — tabla de permisos (extensión global)
 

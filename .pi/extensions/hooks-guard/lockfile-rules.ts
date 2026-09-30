@@ -25,6 +25,9 @@
  *     in index.ts can reuse them (single source of truth).
  */
 
+const HEX_CHAR_RE = /^[0-9a-fA-F]$/;
+const OCTAL_CHAR_RE = /^[0-9]$/;
+
 /* ------------------------------------------------------------------ */
 /*  Lockfile basename matching                                         */
 /* ------------------------------------------------------------------ */
@@ -46,28 +49,23 @@ export function isGeneratedLockfilePath(filePath: string): boolean {
 /* ------------------------------------------------------------------ */
 
 /**
- * Split a segment at unquoted whitespace.  Double and single quotes toggle
- * state; quoted regions yield a single token containing internal spaces.
- * Backslash escapes inside quotes are intentionally NOT handled — documented
- * limitation.  Quotes are preserved in the token text (stripped later by the
- * caller).
+ * Split at unquoted whitespace (space, tab, etc.).  Quotes toggle state;
+ * unclosed quote at end-of-string → trailing token emitted as-is.
  */
 function tokenize(segment: string): string[] {
   const tokens: string[] = [];
   let cur = '';
   let inDouble = false;
   let inSingle = false;
-  const chars = segment.split('');
 
-  for (let i = 0; i < chars.length; i += 1) {
-    const ch = chars[i];
+  for (const ch of segment) {
     if (ch === '"' && !inSingle) {
       inDouble = !inDouble;
       cur += ch;
     } else if (ch === "'" && !inDouble) {
       inSingle = !inSingle;
       cur += ch;
-    } else if (ch === ' ' && !inDouble && !inSingle) {
+    } else if (/\s/.test(ch) && !inDouble && !inSingle) {
       if (cur.length > 0) {
         tokens.push(cur);
         cur = '';
@@ -137,8 +135,9 @@ function resolveRedirectOperand(
  *   second `>` → operand `b` (rest of token).
  *
  * Uses the token index (`tokenIndex`) to resolve bare-operator targets
- * (`>` with no inline path) from the tokens array — avoids `indexOf` which
- * returns the first match and is wrong for duplicate tokens.
+ * (`>` with no inline path) from the tokens array — the next token in the
+ * stream is always `tokens[tokenIndex + 1]`, regardless of how many `>`
+ * operators are inside the current token.
  */
 function scanRedirect(
   token: string,
@@ -185,7 +184,6 @@ function scanRedirect(
   // operand (from operator end to next unquoted `>` or end of token).
   // Classify per §3.6 and collect path candidates.
   const paths: string[] = [];
-  let nextGtPos: number = ops[0].end; // start with the first op's end
 
   for (let j = 0; j < ops.length; j += 1) {
     const op = ops[j];
@@ -194,13 +192,14 @@ function scanRedirect(
 
     // Operand: from operator end to the start of the next unquoted `>`
     // (for intermediate operators) or end of token (for the last one).
-    nextGtPos = j + 1 < ops.length ? ops[j + 1].start : token.length;
+    const nextGtPos = j + 1 < ops.length ? ops[j + 1].start : token.length;
     const operand = token.slice(op.end, nextGtPos);
 
     // Bare-operator case: operator is at end of token or followed by another
     // operator with empty operand between them — in that case, the target is
     // the NEXT TOKEN from the tokens array (not from inside this token).
-    const nextToken = operand === '' || operand === '|' ? tokens[tokenIndex + j + 1] : undefined;
+    // All bare operators in this token resolve from the same next token.
+    const nextToken = operand === '' || operand === '|' ? tokens[tokenIndex + 1] : undefined;
 
     const resolved = resolveRedirectOperand(operand, fd, nextToken ?? '');
 
@@ -210,7 +209,7 @@ function scanRedirect(
   }
 
   if (paths.length === 0) return undefined;
-  return paths.map((p) => ({ path: p }));
+  return paths.map((path) => ({ path }));
 }
 
 /* ------------------------------------------------------------------ */
@@ -224,14 +223,15 @@ interface SwitchGrammar {
   longInPlace: boolean;
 }
 
-export const SED_GRAMMAR: SwitchGrammar = {
+// Module-private by design — no external file imports these (grep-verified).
+const SED_GRAMMAR: SwitchGrammar = {
   requiredArg: new Set(['e', 'f']),
   stringArg: new Set(),
   numericArg: new Set(['l']),
   longInPlace: true,
 };
 
-export const PERL_GRAMMAR: SwitchGrammar = {
+const PERL_GRAMMAR: SwitchGrammar = {
   requiredArg: new Set(['e', 'E', 'I', 'M', 'm', 'F']),
   stringArg: new Set(['d', 'x', 'V', 'C', 'D']),
   numericArg: new Set(['0', 'l']),
@@ -252,7 +252,7 @@ export const PERL_GRAMMAR: SwitchGrammar = {
  *         -i's extension consumes the rest.
  *         -0 takes octal digits or x+hex; -l takes octal digits (cluster continues).
  */
-export function hasInPlaceSwitch(tokens: readonly string[], grammar: SwitchGrammar): boolean {
+function hasInPlaceSwitch(tokens: readonly string[], grammar: SwitchGrammar): boolean {
   for (let ti = 1; ti < tokens.length; ti += 1) {
     const token = tokens[ti];
     if (token === '--') return false; // end of options
@@ -278,12 +278,12 @@ export function hasInPlaceSwitch(tokens: readonly string[], grammar: SwitchGramm
         if (ch === '0' && nextCh === 'x') {
           // hex: -0x1FF
           let h = pos + 2;
-          while (h < body.length && /^[0-9a-fA-F]$/.test(body[h])) h += 1;
+          while (h < body.length && HEX_CHAR_RE.test(body[h])) h += 1;
           pos = h;
         } else {
           // octal digits
           let n = pos + 1;
-          while (n < body.length && /^[0-9]$/.test(body[n])) n += 1;
+          while (n < body.length && OCTAL_CHAR_RE.test(body[n])) n += 1;
           pos = n;
         }
         continue; // keep scanning
@@ -313,18 +313,31 @@ export function hasInPlaceSwitch(tokens: readonly string[], grammar: SwitchGramm
   return false;
 }
 
+/** Extract basename: strip quotes, split on / or \, take last segment. */
+function pathBasename(value: string): string {
+  return (
+    value
+      .replace(/^["']+|["']+$/g, '')
+      .split(/[\\/]/)
+      .at(-1) ?? ''
+  );
+}
+
 /* ------------------------------------------------------------------ */
 /*  Public API                                                         */
 /* ------------------------------------------------------------------ */
 
+// Shared reason for all lockfile shell-mutation blocks.
+const LOCKFILE_MUTATION_REASON =
+  'hand-editing a lockfile from the shell is blocked — lockfiles are generated, run `pnpm install`';
+
 /**
- * Returns the block reason when a segment mutates a generated lockfile, or
- * undefined when clean.  Heuristic on purpose: an arbitrary
- * `node -e fs.writeFileSync` is not parsed.
+ * Heuristic shell mutation guard — NOT a security boundary.  Expected bypasses:
+ * `node -e fs.writeFileSync`, wrappers, variable expansion, command subst.
+ * The actual safety boundary is the pre-commit chain + CI `pnpm install
+ * --frozen-lockfile`.  Returns the block reason on mutation, or undefined.
  *
- * Bash §3.6: fd duplication vs. both-streams are properly distinguished.
- * GNU sed 4.10 §2.2: -Ei, -iE, -fix are grammar-precise.
- * perlrun: -spi.orig, -n0e, -Ilib follow official switch clustering.
+ * Bash §3.6 fd-dup/both-streams, GNU sed -Ei/-iE/-fix, perlrun -spi.orig.
  */
 export function findLockfileMutation(segment: string): string | undefined {
   const tokens = tokenize(segment);
@@ -335,14 +348,8 @@ export function findLockfileMutation(segment: string): string | undefined {
     const redirects = scanRedirect(tokens[i], tokens, i);
     if (redirects !== undefined) {
       for (const redirect of redirects) {
-        const path = redirect.path;
-        const basename =
-          path
-            .replace(/^["']+|["']+$/g, '')
-            .split(/[\\/]/)
-            .at(-1) ?? '';
-        if (LOCKFILE_BASENAME.test(basename)) {
-          return 'hand-editing a lockfile from the shell is blocked — lockfiles are generated, run `pnpm install`';
+        if (LOCKFILE_BASENAME.test(pathBasename(redirect.path))) {
+          return LOCKFILE_MUTATION_REASON;
         }
       }
     }
@@ -350,20 +357,13 @@ export function findLockfileMutation(segment: string): string | undefined {
 
   // Positionals (arguments not starting with -)
   const positionals = tokens.slice(1).filter((t) => !t.startsWith('-'));
-  const isLockfile = (t: string): boolean => {
-    const base =
-      t
-        .replace(/^["']+|["']+$/g, '')
-        .split(/[\\/]/)
-        .at(-1) ?? '';
-    return LOCKFILE_BASENAME.test(base);
-  };
+  const isLockfile = (t: string): boolean => LOCKFILE_BASENAME.test(pathBasename(t));
 
   // Dispatch by binary
   switch (binary) {
     case 'tee':
       if (positionals.some(isLockfile)) {
-        return 'hand-editing a lockfile from the shell is blocked — lockfiles are generated, run `pnpm install`';
+        return LOCKFILE_MUTATION_REASON;
       }
       break;
 
@@ -373,7 +373,7 @@ export function findLockfileMutation(segment: string): string | undefined {
         hasInPlaceSwitch(tokens, binary === 'sed' ? SED_GRAMMAR : PERL_GRAMMAR) &&
         positionals.some(isLockfile)
       ) {
-        return 'hand-editing a lockfile from the shell is blocked — lockfiles are generated, run `pnpm install`';
+        return LOCKFILE_MUTATION_REASON;
       }
       break;
 
@@ -381,7 +381,7 @@ export function findLockfileMutation(segment: string): string | undefined {
     case 'mv': {
       const last = positionals.at(-1);
       if (last !== undefined && isLockfile(last)) {
-        return 'hand-editing a lockfile from the shell is blocked — lockfiles are generated, run `pnpm install`';
+        return LOCKFILE_MUTATION_REASON;
       }
       break;
     }

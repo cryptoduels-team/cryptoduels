@@ -33,24 +33,17 @@ El CI gatea solo `--prod` (ya verde desde #1352); este trabajo deja también
 
 ## Tareas
 
-- [ ] D1 — `pnpm audit --fix=update` (quirúrgico) + re-audit; verificar diff
-      del lockfile acotado; si algo queda, `--fix=override` con selector de
-      rango; freshness gate de 7 días → `dependency-exceptions.txt` si aplica.
-- [ ] D2 — `.deepsec`: intentar `pnpm update brace-expansion` en su
-      workspace (raíz de la causa de los fallos de Dependabot Updates).
-- [ ] D3 — PR #1353 (fast-uri en `.deepsec`): revisar diff + checks, merge.
-- [ ] D4 — Ronda 3 de advisories en `lockfile-rules.ts` (TDD donde cambia
-      comportamiento): tokenizer whitespace/tab (R4-tokenize-tab WARNING),
-      índice de target bare (R2-suspect + R4-bareop), dead init de
-      `nextGtPos` (R2-dead-nextgt-init), mensaje de block duplicado ×4
-      (R2-duplicate-mutation-message), extracción de basename duplicada
-      (R2-duplicated-basename-extraction), regex por iteración +
-      pass de fiabilidad en `hasInPlaceSwitch` (R3-001/002/005),
-      nota de fixture (R2-fixture-path-note), nota de "no es boundary de
-      seguridad" (R1-bypass-heuristic), verificación de `packageManager` pin
-      en head del lockfile (R3-006 → verificado sin acción).
-- [ ] D5 — Verificación completa (test:hooks, biome, tsc, type-check,
-      audits) + commits work-unit.
+- [x] D1 — `pnpm audit --fix=update` intentado (refrescó tooling ajeno
+      turbo/railway <7d → revertido); vía mínima `pnpm update fast-uri -r`
+      + `pnpm audit --fix=override` (8 selectores con rango) + `audit.ignore`
+      para los 4 decompress sin fix. Audit total exit 0.
+- [x] D2 — `.deepsec`: `pnpm update brace-expansion` en su workspace →
+      5.0.9→5.0.12, 4 líneas, audit exit 0 (causa raíz de los fallos de
+      Dependabot Updates resuelta).
+- [x] D3 — PR #1353 MERGED (`8f5e0810`, bump group fast-uri + hono + jose…).
+- [x] D4 — Ronda 3: los 14 advisories resueltos (TDD rojo observado en
+      tokenizer-tab y bare-target-index).
+- [x] D5 — Verificación + commits work-unit.
 - [ ] D6 — Review nativa del nuevo candidato.
 - [ ] D7 — Push + PR follow-up + merge + V1-V5.
 
@@ -61,3 +54,4 @@ El CI gatea solo `--prod` (ya verde desde #1352); este trabajo deja también
 | D1 | `f93779b6` fix(deps): clear the dev audit with scoped overrides | audit total exit 0 (4 ignorados reportados aparte) · audit --prod exit 0 · frozen-lockfile OK · graph codegen/build OK · subgraph tests 5/5 · todas las versiones >7d |
 | D2 + D3 | `8f5e0810` (merge PR #1353) + commit de brace-expansion .deepsec | audit .deepsec exit 0 · diff 4 líneas |
 | D3 | PR #1353 MERGED (bump group: fast-uri + hono + jose + …) | checks verdes: Socket ✓ semgrep ✓ Vercel ✓, sin review requerida |
+| D4 | (pendiente en este commit) | 138/138 tests (RED previo en R4-tab + R2-bareop) · biome 0 · tsc clean · 391+352 LoC · verificación independiente ALL PASS (14/14 findings) |
