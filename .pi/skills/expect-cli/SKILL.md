@@ -139,7 +139,7 @@ Then confirm installation succeeded by re-running `expect-cli --version`. Do not
 ## Runtime notes (expect-cli 0.1.3, verified 2026-08-29, Windows)
 
 - Flow flags live under the `tui` subcommand in 0.1.3: `expect-cli tui -m "<instruction>" -a <runtime-agent> -y -u <url> --browser-mode headless --timeout <ms>` (root-level `-m` is rejected).
-- `-a <runtime-agent>` requires the NATIVE CLI binary of the active runtime on PATH: npm `.cmd/.ps1` shims hit expect-cli's hardcoded 10s version-check timeout (Node 22 blocks .cmd spawn). Permanent fix applied 2026-08-29: user PATH includes `C:\Users\chris\AppData\Roaming\npm\node_modules\opencode-ai\bin`.
+- `-a <runtime-agent>` requires the NATIVE CLI binary of the active runtime on PATH: npm `.cmd/.ps1` shims hit expect-cli's hardcoded 10s version-check timeout (Node 22 blocks .cmd spawn). Permanent fix applied 2026-08-29: user PATH includes `%APPDATA%\npm\node_modules\opencode-ai\bin`.
 - Agent list also includes `pi`. No persistent agent pin exists in 0.1.3 — ALWAYS pass `-a <runtime-agent>` (auto-detect picks claude when claude/codex/gemini are on PATH).
 - OpenCode must be authenticated (`opencode auth list` non-empty) and support `opencode acp`.
 - `expect-cli init` sets up the Expect MCP server — do NOT run it when MCP integration is not wanted.

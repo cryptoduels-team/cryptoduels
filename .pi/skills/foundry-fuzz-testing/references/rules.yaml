@@ -19,21 +19,21 @@ rules:
 
   - id: foundry-fuzz-testing/fuzz-bound-pattern
     type: pattern
-    target: "contracts/test/fuzz/**/*.sol"
+    target: "contracts/foundry/fuzz/**/*.sol"
     expect: "bound\\("
     description: "Fuzz tests must use bound() for numeric ranges instead of vm.assume()"
     severity: error
 
   - id: foundry-fuzz-testing/usdc-decimals
     type: pattern
-    target: "contracts/test/fuzz/**/*.sol"
+    target: "contracts/foundry/fuzz/**/*.sol"
     expect: "1e6|1000000|USDC.*decimal"
     description: "USDC tests must use 6-decimal amounts, not 18-decimal (masks overflow bugs)"
     severity: error
 
   - id: foundry-fuzz-testing/vrf-mock
     type: pattern
-    target: "contracts/test/mocks/MockVRFCoordinator.sol"
+    target: "contracts/foundry/mocks/MockVRFCoordinator.sol"
     expect: "fulfillDeterministic|fulfillWithSeed|rawFulfillRandomSeed"
     description: "MockVRFCoordinator must provide deterministic fulfillment helpers"
     severity: error
