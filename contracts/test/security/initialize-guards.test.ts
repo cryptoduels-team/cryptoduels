@@ -47,7 +47,7 @@ async function expectZeroAddressRevert(paramIndex: number, paramName: string) {
   const initData = encodeFunctionData({
     abi: INITIALIZE_ABI,
     functionName: 'initialize',
-    args: args as any,
+    args: [...args] as const,
   });
 
   await assert.rejects(
@@ -98,7 +98,7 @@ describe('Security: Initialize Zero-Address Guards', () => {
     const initData = encodeFunctionData({
       abi: INITIALIZE_ABI,
       functionName: 'initialize',
-      args: validArgs as any,
+      args: validArgs,
     });
     const proxy = await viem.deployContract('TestProxy', [vaultImpl.address, initData]);
     const vault = await viem.getContractAt('CryptoDuelsVault', proxy.address);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { PublicClient, TestClient, WalletClient } from '@nomicfoundation/hardhat-viem/types';
 import { network } from 'hardhat';
-import { decodeEventLog, encodeFunctionData, getAddress, parseUnits } from 'viem';
+import { type Contract, decodeEventLog, encodeFunctionData, getAddress, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../generated/artifacts/MockVRFCoordinator.js';
@@ -62,7 +62,7 @@ async function deployStack(): Promise<{
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
     client: { public: publicClient, wallet: owner },
-  }) as any;
+  }) as unknown as Contract<typeof Artifact_MockERC20.abi>;
 
   // Deploy mock VRF coordinator
   const vrfDeployed = await viem.deployContract('MockVRFCoordinator');
@@ -70,7 +70,7 @@ async function deployStack(): Promise<{
     abi: Artifact_MockVRFCoordinator.abi,
     address: vrfDeployed.address,
     client: { public: publicClient, wallet: owner },
-  }) as any;
+  }) as unknown as Contract<typeof Artifact_MockVRFCoordinator.abi>;
 
   // Deploy GameResolver + Vault impl + proxy
   const resolver = await viem.deployContract('GameResolver');
@@ -95,7 +95,7 @@ async function deployStack(): Promise<{
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
     client: { public: publicClient, wallet: owner },
-  }) as any;
+  }) as unknown as Contract<typeof Artifact_CryptoDuelsVault.abi>;
 
   return {
     vault,

@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { network } from 'hardhat';
 import {
+  type Contract,
   encodeAbiParameters,
   encodeFunctionData,
   keccak256,
@@ -97,14 +98,14 @@ async function deployV3Fixture() {
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
     client: { public: publicClient, wallet: owner },
-  }) as any;
+  }) as unknown as Contract<typeof Artifact_MockERC20.abi>;
 
   const vrfDeployed = await viem.deployContract('MockVRFCoordinator');
   const vrfCoordinator = bindContract({
     abi: Artifact_MockVRFCoordinator.abi,
     address: vrfDeployed.address,
     client: { public: publicClient, wallet: owner },
-  }) as any;
+  }) as unknown as Contract<typeof Artifact_MockVRFCoordinator.abi>;
 
   const resolver = await viem.deployContract('GameResolver');
   const vaultImpl = await viem.deployContract('CryptoDuelsVault', [vrfDeployed.address]);
@@ -129,12 +130,12 @@ async function deployV3Fixture() {
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
     client: { public: publicClient, wallet: owner },
-  }) as any;
+  }) as unknown as Contract<typeof Artifact_CryptoDuelsVault.abi>;
   const vaultV3 = bindContract({
     abi: V3_ABI,
     address: proxy.address,
     client: { public: publicClient, wallet: owner },
-  }) as any;
+  }) as unknown as Contract<typeof V3_ABI>;
 
   const MINT = parseUnits('1000', 6);
   await usdc.write.mint([player1.account.address, MINT]);

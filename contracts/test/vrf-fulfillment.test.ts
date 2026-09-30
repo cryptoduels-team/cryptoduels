@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { WalletClient } from '@nomicfoundation/hardhat-viem/types';
 import { network } from 'hardhat';
-import { decodeEventLog, encodeFunctionData, getAddress, parseUnits } from 'viem';
+import { type Contract, decodeEventLog, encodeFunctionData, getAddress, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_TestnetVRFCoordinator } from '../generated/artifacts/TestnetVRFCoordinator.js';
@@ -49,7 +49,7 @@ async function deployWithTestnetVRFFixture() {
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
     client: { public: publicClient, wallet: owner },
-  }) as any;
+  }) as unknown as Contract<typeof Artifact_MockERC20.abi>;
 
   // Deploy TestnetVRFCoordinator (owner = deployer = owner wallet by default)
   const testnetVRFDeployed = await viem.deployContract('TestnetVRFCoordinator');
@@ -57,7 +57,7 @@ async function deployWithTestnetVRFFixture() {
     abi: Artifact_TestnetVRFCoordinator.abi,
     address: testnetVRFDeployed.address,
     client: { public: publicClient, wallet: owner },
-  }) as any;
+  }) as unknown as Contract<typeof Artifact_TestnetVRFCoordinator.abi>;
 
   const resolver = await viem.deployContract('GameResolver');
 
@@ -82,7 +82,7 @@ async function deployWithTestnetVRFFixture() {
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
     client: { public: publicClient, wallet: owner },
-  }) as any;
+  }) as unknown as Contract<typeof Artifact_CryptoDuelsVault.abi>;
 
   // Mint & approve
   const MINT_AMOUNT = parseUnits('1000', 6);
