@@ -1,6 +1,7 @@
 # lockfile-edit-guard — bloquear la edición manual de pnpm-lock.yaml
 
-> Estado: **in_progress** (tareas T1-T6 completadas y verificadas; T7 commit)
+> Estado: **done** — rama `feat/lockfile-edit-guard`, commit `5a697877`
+> (cadena pre-commit completa: GGA review ✓, TruffleHog 0 secretos)
 > Creado: 2026-09-30
 > Trigger: los agentes editan lockfiles a mano como si fueran texto normal
 > (hilo viral 27-sep-2026: "opus 5.5 todavía editando pnpm-lock.yaml a mano").
@@ -66,10 +67,11 @@ Fuentes consultadas (2026-09-30):
 - [x] T6 — verificación: `pnpm test:hooks` **120/120 pass**,
       `biome check .pi/extensions` clean, `type-check:hooks` (tsc) clean,
       `index.ts` 399/400 LoC (gate pre-push sin cruzar umbral).
-- [ ] T7 — work-unit commit en feature branch (main es default).
+- [x] T7 — work-unit commit en feature branch `feat/lockfile-edit-guard`
+      (main era la rama default; no se hizo push — decisión del usuario).
 
 ## Evidencia
 
 | Tarea | Commit | Checks |
 |-------|--------|--------|
-| T1-T6 | (pendiente) | test:hooks 120/120; biome clean; tsc clean; git check-attr OK |
+| T1-T7 | `5a697877` feat(hooks): block hand edits of generated lockfiles | test:hooks 120/120; biome clean; tsc clean; git check-attr OK; pre-commit chain (GGA ✓, TruffleHog 0) |
