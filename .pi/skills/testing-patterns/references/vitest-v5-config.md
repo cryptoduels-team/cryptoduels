@@ -1,13 +1,13 @@
-# Vitest V5 Config Reference (pin: `vitest@^5.0.2`)
+# Vitest V5 Config Reference (pin: `vitest@^5.0.1`)
 
 > Detalle completo: skill `vitest`. Aqui solo lo que afecta a la configuracion del runner para los patrones descritos en `SKILL.md`.
-> Version estable actual: **5.0.2** (2026-09-25).
+> Versión estable actual: **5.0.3** (2026-09-30). CryptoDuels instala **5.0.1** (`^5.0.1` en package.json, resuelto en pnpm-lock.yaml).
 
 ## V5 Breaking Changes (stable)
 
 | Removed / Changed | Replacement |
 |--------------------|-------------|
-| `vitest@^4.x` | `vitest@^5.x` — migration guide below |
+| `vitest@^4.x` | `vitest@^5.x` — migration guide below (CryptoDuels pin `^5.0.1`) |
 | `vi.restoreAllMocks()` no restaura `vi.fn()` | Solo restaura `vi.spyOn()` — usar `clearMocks: true` (default v5) |
 | `vi.fn().mock.invocationCallOrder` starts at 0 | Starts at **1** (aligned with Jest) — breaking fix from v4 |
 | `clearMocks: false` (default) | `clearMocks: true` (default v5) — reduce boilerplate |

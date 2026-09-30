@@ -7,8 +7,8 @@ rules:
   - id: add-game/solidity-version
     type: pattern
     target: "contracts/contracts/*.sol"
-    expect: "pragma solidity 0\\.8\\.(28|37)"
-    description: "Existing GameResolver.sol keeps 0.8.28. New game contracts use 0.8.37+ (latest stable)."
+    expect: "pragma solidity 0\\.8\\.28"
+    description: "The configured solc is 0.8.28 — every contract must match it until the Hardhat solidity config is bumped; 0.8.37 is the latest compiler but is not configured."
     severity: error
 
   - id: add-game/hardhat-version

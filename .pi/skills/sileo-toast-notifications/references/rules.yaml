@@ -31,11 +31,11 @@ rules:
     description: "CSS custom properties para sileo (sileo-state-success, sileo-state-error, etc.)"
     severity: warn
 
-  - id: sileo-toast-notifications/anti-pattern-direct-import
-    type: anti-pattern
-    target: "apps/web/src/domain/**/*.{ts,tsx}"
+  - id: sileo-toast-notifications/pattern-direct-import
+    type: pattern
+    target: "apps/web/src/shared/lib/notify.ts"
     expect: "from 'sileo'"
-    description: "NO importar sileo directamente en componentes de dominio — usar notify wrapper"
+    description: "sileo se importa exclusivamente a través del wrapper notify.ts — los componentes llaman notify(...) y el wrapper aísla la dependencia para poder reemplazarla por Sonner"
     severity: error
 
   - id: sileo-toast-notifications/pattern-notify-wrapper

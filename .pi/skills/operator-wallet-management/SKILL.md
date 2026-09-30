@@ -53,7 +53,7 @@ metadata:
 >
 > Reading all sub-files eagerly wastes context tokens and degrades response quality.
 
-> Verificado: 2026-09-29. viem 2.56.9 (latest) https://github.com/wevm/viem/releases/tag/viem%402.56.9. `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts de transacciones L2. ioredis v5.11.1 ESM named import.
+> Verificado: 2026-09-29. viem 2.56.9 is the last of the 2.56.x line (2026-09-24); npm dist-tag latest is 2.57.1 (2026-09-29); this repo resolves 2.56.7 via pnpm-lock.yaml. https://github.com/wevm/viem/releases/tag/viem%402.56.9. `createNonceManager({ source: jsonRpc() })` API estable; `nonceManager` default exportado desde `viem/accounts`. `prepareTransactionRequest` admite `nonceManager` explícito (preferible cuando se mezclan firmas paralelas y secuenciales). Nuevo en 2.55: OP Stack transaction receipts incluyen `depositNonce` y `depositReceiptVersion` — relevante para parsear receipts de transacciones L2. ioredis v5.11.1 ESM named import.
 
 > **viem 2.56.0 — 2.56.3 changelog (2026-08-26 — 2026-09-02):**
 > - **Tempo breaking changes (NULO para CryptoDuels)** — 2.56.0 reorganizó imports de Tempo: `Abis.abis` → `Abis.all`, exports `viem/tempo/zones` → `viem/tempo`, Zone curried → `Zone.a/b/from()`, `Addresses.zonePortal(id)` (#5040, PR https://github.com/wevm/viem/pull/5040). **IMPACTO: NINGUNO** — CryptoDuels usa USDC ERC-20 en Ronin L2, NO Tempo.

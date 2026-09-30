@@ -107,6 +107,6 @@ rules:
     type: note
     target: "apps/worker/src/infra/effect-rpc-layer.ts"
     expect: "wrapWithResilience"
-    description: "RPC resilience uses Effect-TS (4.0.0-rc.115 project pin; rc.117 latest RC as of 2026-09-20, patch-level) — circuit breaker + retry + timeout via Effect.Schedule, Effect.timeout, Effect.Ref"
+    description: "RPC resilience uses Effect-TS (4.0.0-rc.115 project pin; rc.118 latest RC, patch-level) — circuit breaker + retry + timeout via Effect.Schedule, Effect.timeout, Effect.Ref"
     note: "Production path: Effect-TS. cockatiel removed from package.json. See effect-rpc-layer.ts, effect-circuit-breaker.ts, effect-retry.ts. rc.118 latest RC (no known breakings for worker); zero-deps core, Socket API pull-based (not used by worker)."
     severity: warn

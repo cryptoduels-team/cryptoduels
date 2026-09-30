@@ -8,7 +8,7 @@ auto_invoke:
 
 # Cache Components (Next.js 16.3+)
 
-> Verificado: 2026-09-28 contra Next.js 16.3.5 (latest stable, Sep 13 2026 — security and stability patch, all deployments MUST use >=16.3.5). Pin `^16.3.5` del proyecto. 16.3.5 no introduce breaking changes respecto a 16.3.4. 16.3.3 fue security release — 2 Critical CVEs: RCE on Windows, RCE via AVIF image opt. PPR no cambia constraint CSP-7 (#89754 sigue open).
+> Verificado: 2026-09-30 contra Next.js 16.3.8 (latest published, npm dist-tag latest 2026-09-30). Pin del proyecto: `^16.3.7` (resuelto en pnpm-lock.yaml como 16.3.7). 16.3.7 = 2026-09-29 (bugfix backports, sin breaking changes). 16.3.6 = 2026-09-22 (security fix: GHSA-vcvr-r3jv-pc5j). 16.3.5 = 2026-09-11 (bugfix-only). 16.3.3 fue security release — 2 Critical CVEs: RCE on Windows, RCE via AVIF image opt. PPR no cambia constraint CSP-7 (#89754 sigue open).
 > Canary watch-list (16.4.0, aún NO stable — no tratar como disponible): opción Cache Components en create-next-app ([#97695](https://github.com/vercel/next.js/pull/97695), canary.10), cache keys más granulares para `use cache` ([#95233](https://github.com/vercel/next.js/pull/95233), canary.11), `durableUseCacheEntries` expuesto en workStore ([#97926](https://github.com/vercel/next.js/pull/97926), canary.10), fixes de `navigation()` en prospective prerenders PPF ([#98000](https://github.com/vercel/next.js/pull/98000), canary.11). Sin promoción de Cache Components a stable entre 2026-08-26 y 2026-09-28; fuente: https://github.com/vercel/next.js/releases
 > Actualizaciones recientes: release estable 16.3 (Jun 25, 2026), `partialPrefetching` stable (no experimental), `instant` route config, `validationLevel` config, `exposeTestingApiInProductionBuild` e2e testing, `Link prefetch={true}` per-link, `PageProps` type, Navigation Inspector estable, `@next/playwright` instant() estable, `blocking-*` insights, `cacheComponents` stable, `catchError()` custom error boundaries, `next/root-params`, Better ISR, `experimental.useOffline`, Rust-based React Compiler (34% cold / 46% warm faster), immutable static assets, TS 7 type checking, Turbopack build cache.
 
@@ -57,8 +57,8 @@ Otra variante de cache confusion.
 DoS por consumo de memoria con Server Actions en Edge.
 **Mitigación**: usar Node.js runtime para Server Actions. NO configurar `runtime: 'edge'` en Server Action route handlers. Patch en 16.3.3+.
 
-### 16.3.5 Security & Stability Patch
-Security and stability patch — all deployments MUST use >=16.3.5 ([release notes](https://github.com/vercel/next.js/releases/tag/v16.3.5)). Eliminación de experimental `viewTransition` flag (cleanup de config). No breaking changes respecto a 16.3.4.
+### 16.3.7 Bugfix Backports (2026-09-29)
+Bugfix backports — all deployments should use >=16.3.7 ([release notes](https://github.com/vercel/next.js/releases/tag/v16.3.7)). No breaking changes respecto a 16.3.6.
 
 ### CVEs adicionales
 GHSA-mg66-mrh9-m8jx (High, DoS), GHSA-wfc6-r584-vfw7 (Moderate, cache poisoning), GHSA-ffhc-5mcf-pf4q (Moderate, XSS via CSP nonces).

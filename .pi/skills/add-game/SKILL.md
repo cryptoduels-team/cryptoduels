@@ -43,7 +43,7 @@ metadata:
 > VRF-instant games (CoinFlip, Dice, HigherLower): the VRF seed assigns both player values and determines the winner — the player never chooses. The `interpretResult` function takes `(seed, players)` only.
 
 > Verificado: 2026-09-29 (updates: Next.js 16.3.6, Hardhat 3.18, Solidity 0.8.37, OZ v5.7.0). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
-> **Q3 2026 stack**: Next.js 16.3.5 + React 19.3.0 + Wagmi v2 + viem 2.56.7 + Tailwind 4.2.4 (pinned) + `motion` (Framer Motion rebrand, imports from `motion/react` in React code) + ws 8.21.3 + jose 6 + Zod 4.6 + chess.js 1.4 + Solidity 0.8.28 (GameResolver.sol existente) / 0.8.37+ (nuevos contracts) + Hardhat 3.18 (latest) + OpenZeppelin v5.7.0 + rocketh 0.19 + xstate 5.33 + ioredis 6. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
+> **Q3 2026 stack**: Next.js 16.3.7 + React 19.3.0 + Wagmi v2 + viem 2.56.7 + Tailwind 4.2.4 (pinned) + `motion` (Framer Motion rebrand, imports from `motion/react` in React code) + ws 8.21.3 + jose 6 + Zod 4.6 + chess.js 1.4 + Solidity 0.8.28 (all contracts; hardhat.config.ts pins single compiler) + Hardhat 3.18 (latest) + OpenZeppelin v5.7.0 + rocketh 0.19 + xstate 5.33 + ioredis 6. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
 
 # Add Game — End-to-End Guide
 
@@ -277,7 +277,7 @@ When deploying a proxy via `ERC1967Proxy` constructor with initialization data, 
 | `contracts-upgradeable` alias removido en OZ v6 | Media — CryptoDuels importa desde `contracts-upgradeable`. En OZ v6, import directo desde `contracts/` | Marcar para migración OZ v6 |
 | Minimum pragma 0.8.24 en múltiples contracts | CryptoDuels ya en 0.8.36+ ✅ | Sin acción |
 
-## 9C. Hardhat — Project 3.14, Latest 3.18
+## 9C. Hardhat — Project 3.17, Latest 3.18
 
 Source: [Hardhat releases](https://github.com/NomicFoundation/hardhat/releases).
 
@@ -295,7 +295,7 @@ Source: [Hardhat releases](https://github.com/NomicFoundation/hardhat/releases).
 ## 9D. Solidity Compiler — GameResolver vs New Contracts
 
 - **Existing GameResolver.sol**: `pragma solidity 0.8.28` (keep as-is — existing contract, verificado en codebase)
-- **New game contracts going forward**: `pragma solidity 0.8.37` (pin to latest stable)
+- **New game contracts**: `pragma solidity 0.8.28` — must match `solidity.version` in `hardhat.config.ts`; upgrading to 0.8.37 first requires bumping that config (single compiler, no multi-compiler array) and validating the whole suite. 0.8.37 is the latest compiler with security fixes but is not yet configured.
 - Ronin L2 post-hardfork (2026-05-12) usa EVM compatible OP Stack, compatible con ambas versiones.
 
 Source: [Solidity 0.8.37 release](https://github.com/ethereum/solidity/releases/tag/v0.8.37).

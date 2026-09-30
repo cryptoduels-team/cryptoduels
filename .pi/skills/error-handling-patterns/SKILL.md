@@ -119,7 +119,7 @@ Usar `BaseError.walk()` + `ContractFunctionRevertedError` para capturar custom e
 
 ### viem 2.57.0 — Delta relevante para CryptoDuels (actualizado 2026-09-29)
 
-viem 2.57.0 (2026-09-29) es un minor aditivo — **sin breaking changes**. Cambios relevantes:
+viem 2.57.0 (2026-09-29) introduce breaking changes (modular entrypoints REMOVED, `logIndex`/`transactionIndex` bigint→number). **Sin breaking changes relevantes para error handling.** Cambios relevantes:
 
 1. **parseSiweMessage: fix para `resources` truncamiento** (PR [#5132](https://github.com/wevm/viem/pull/5132)) — corregía pérdida/truncamiento del campo `resources` cuando aparecía en `statement`/`URI`. **ALTO impacto**: CryptoDuels usa SIWE para autenticacion WS. Si algun cliente envia un SIWE message con `Resources:` en el body, este fix es critico. Ver: https://github.com/wevm/viem/pull/5132
 
@@ -128,6 +128,8 @@ viem 2.57.0 (2026-09-29) es un minor aditivo — **sin breaking changes**. Cambi
 3. **OP Stack: dispute game block exacto** (PR [#5130](https://github.com/wevm/viem/pull/5130)) — `getGame`/`getTimeToNextL2Output` tratan el dispute game en el bloque L2 exacto como cobertura. **Relevante para Ronin** (OP Stack post-hardfork). Ver: https://github.com/wevm/viem/pull/5130
 
 4. **getStorageValues: batch storage slots** (PR [#5124](https://github.com/wevm/viem/pull/5124)) — nueva accion para lectura batch de storage slots. **Uso potencial**: verificar multiples storage slots de un contrato (ej: config de tiers, balances) en una sola llamada RPC. Ver: https://github.com/wevm/viem/pull/5124
+
+> Para la lista completa de breaking changes en 2.57.x (modular entrypoints REMOVED, `logIndex`/`transactionIndex` bigint→number): ver skill `frontend-web3` §14 y skill `usdc-erc20-approval-flows`.
 
 ### Reglas clave
 

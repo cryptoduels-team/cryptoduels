@@ -6,15 +6,15 @@ deep refresh 2026-09-29 (commit `d81e242b`, PR #1337). Dividido en 2 sub-agentes
 
 ## Tabla resumen
 
-- [x] | accessibility | 15 reglas | OK 15 | Viol 0 | NImpl 0 | Drift 0 | Unk 0 | Coverage 100% | Completo |
-- [x] | apple-experience | 13 reglas | OK 4 | Viol 0 | NImpl 1 | Drift 0 | Unk 8 | Coverage 33% | Parcial |
-- [x] | brutalist-skill | 15 reglas | OK 3 | Viol 0 | NImpl 1 | Drift 10 | Unk 0 | Coverage 23% | Opt-in no activado |
-- [x] | landing-page-patterns | 15 reglas | OK 13 | Viol 0 | NImpl 2 | Drift 0 | Unk 0 | Coverage 87% | Completo |
-- [x] | redesign-skill | 12 reglas | OK 7 | Viol 0 | NImpl 3 | Drift 2 | Unk 0 | Coverage 70% | Parcial |
-- [x] | seo | 15 reglas | OK 10 | Viol 3 | NImpl 2 | Drift 1 | Unk 0 | Coverage 67% | Violation |
-- [x] | soft-skill | 11 reglas | OK 8 | Viol 0 | NImpl 1 | Drift 1 | Unk 1 | Coverage 80% | Parcial |
-- [x] | taste-skill | 15 reglas | OK 16 | Viol 0 | NImpl 0 | Drift 0 | Unk 0 | Coverage 100% | Completo |
-- [x] | web-design-guidelines | 12 reglas | OK 9 | Viol 1 | NImpl 4 | Drift 1 | Unk 3 | Coverage 60% | Violation (ver notas) |
+| accessibility | 15 reglas | OK 15 | Viol 0 | NImpl 0 | Drift 0 | Unk 0 | Coverage 100% | Completo |
+| apple-experience | 13 reglas | OK 4 | Viol 0 | NImpl 1 | Drift 0 | Unk 8 | Coverage 33% | Parcial |
+| brutalist-skill | 15 reglas | OK 3 | Viol 0 | NImpl 1 | Drift 10 | Unk 0 | Coverage 23% | Opt-in no activado |
+| landing-page-patterns | 15 reglas | OK 13 | Viol 0 | NImpl 2 | Drift 0 | Unk 0 | Coverage 87% | Completo |
+| redesign-skill | 12 reglas | OK 7 | Viol 0 | NImpl 3 | Drift 2 | Unk 0 | Coverage 70% | Parcial |
+| seo | 15 reglas | OK 10 | Viol 3 | NImpl 2 | Drift 1 | Unk 0 | Coverage 67% | Violation |
+| soft-skill | 11 reglas | OK 8 | Viol 0 | NImpl 1 | Drift 1 | Unk 1 | Coverage 80% | Parcial |
+| taste-skill | 15 reglas | OK 16 | Viol 0 | NImpl 0 | Drift 0 | Unk 0 | Coverage 100% | Completo |
+| web-design-guidelines | 12 reglas | OK 9 | Viol 1 | NImpl 4 | Drift 1 | Unk 3 | Coverage 60% | Violation (ver notas) |
 
 Totales: **0 VIOLATION reales confirmadas de código de producción en 8 de 9 skills**,
 5 NOT_IMPL reales (resto falsos positivos), 0 DRIFT real.

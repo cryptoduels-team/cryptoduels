@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-28. Proyecto CryptoDuels usa `next@^16.3.2` (resuelve a 16.3.6). Stable: **v16.3.6** (2026-09-22). Canary: 16.4.0+ (post-16.3.6 stable).
+> Verificado: 2026-09-30. Proyecto CryptoDuels usa `next@^16.3.7` (resuelve a 16.3.7). npm latest: **v16.3.8** (2026-09-30). Canary: 16.4.0+ (post-16.3.8 stable).
 
 ## Context Economy
 
@@ -26,7 +26,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Docs: https://nextjs.org/docs
 - Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
 - Release notes/blog: https://nextjs.org/blog/next-16
-- Current stable: **v16.3.6** (CryptoDuels: `next@^16.3.2` — resuelve a 16.3.6; bugfix-only, Sep 22 2026)
+- Current stable: **v16.3.8** (CryptoDuels: `next@^16.3.7` — resuelve a 16.3.7)
 - Changelog en vivo: https://next-changelog.vercel.app/
 - GitHub releases: https://github.com/vercel/next.js/releases
 - 16.1 blog: https://nextjs.org/blog/next-16-1
@@ -40,7 +40,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - 16.3.3 release: https://github.com/vercel/next.js/releases/tag/v16.3.3
 - 16.3.4 release: https://github.com/vercel/next.js/releases/tag/v16.3.4
 - 16.3.5 release: https://github.com/vercel/next.js/releases/tag/v16.3.5
-- 16.3.6 release: https://github.com/vercel/next.js/releases/tag/v16.3.6
+- 16.3.7 release: https://github.com/vercel/next.js/releases/tag/v16.3.7
+- 16.3.8 release: https://github.com/vercel/next.js/releases/tag/v16.3.8
 - MCP docs: https://nextjs.org/docs/app/guides/mcp
 - llms.txt: https://nextjs.org/docs/llms.txt
 
@@ -112,7 +113,7 @@ Security patch covering 9+ CVEs (CVSS 4.4–8.3). **BLOCKER upgrade para CryptoD
 
 > **CryptoDuels**: Upgrade a **16.3.6** como prioridad inmediata (16.3.6 es seguro y estable, cubre todos los CVEs). `proxy.ts` afectado por bypass. Tambien actualizar `react-server-dom-*` a `19.2.x`.
 
-### 16.3.0 (2026-08-03 — STABLE, CRITICO) → Actual stable: **16.3.6** (Sep 22 2026)
+### 16.3.0 (2026-08-03 — STABLE, CRITICO) → Actual stable: **16.3.8** (Sep 30 2026)
 
 **Security patches + breaking changes + new defaults.** Upgraded from canary.87-90 preview.
 
@@ -266,7 +267,7 @@ Bugfix-only backports. **Sin breaking changes, sin CVEs.**
 
 ---
 
-### 16.3.6 (Sep 22 2026 — STABLE, actual)
+### 16.3.6 (Sep 22 2026 — STABLE, security fix)
 
 **Security fix** — Remote Code Execution en `next/og` ImageResponse.
 
@@ -279,9 +280,23 @@ Bugfix-only backports. **Sin breaking changes, sin CVEs.**
 
 ---
 
+### 16.3.7 (Sep 29 2026 — STABLE, bugfix backports)
+
+Bugfix backports sin breaking changes ni nuevos CVEs. Supercede 16.3.6.
+> Fuente: https://github.com/vercel/next.js/releases/tag/v16.3.7
+
+---
+
+### 16.3.8 (Sep 30 2026 — STABLE, npm latest)
+
+Latest published version (npm dist-tag: latest). Supersede 16.3.7.
+> Fuente: https://github.com/vercel/next.js/releases/tag/v16.3.8
+
+---
+
 ### Canary Ahead — Historial pre-stable
 
-> **OBSOLETO**: 16.3.x stable ya publicado (actual: **16.3.6**). Todo el historial de canaries pre-stable移ó a `references/next-16-3.md`.
+> **OBSOLETO**: 16.3.x stable ya publicado (actual: **16.3.8**). Todo el historial de canaries pre-stable pasó a `references/next-16-3.md`.
 
 ## React 19.2.x Updates
 

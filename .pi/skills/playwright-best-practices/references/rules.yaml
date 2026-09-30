@@ -5,7 +5,7 @@
 rules:
   - id: playwright-best-practices/version
     type: version
-    target: package.json
+    target: "apps/web/package.json"
     expect: "@playwright/test@^1.63.0"
     description: "CryptoDuels pin Playwright >= 1.63.0 (verificar compatibilidad con version de Node). NO pin con ^."
     severity: error

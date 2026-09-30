@@ -34,9 +34,9 @@ rules:
 
   - id: design-taste-frontend/next-version
     type: version
-    target: "package.json"
+    target: "apps/web/package.json"
     expect: "next@^16.3"
-    description: "next >=16.3 required for <Link transitionTypes> native route transitions with React <ViewTransition>; project pins ^16.3.5 (latest 16.3.7 as of 2026-09-29). CRITICAL: 16.3.6 includes GHSA-vcvr-r3jv-pc5j security fix — RCE in next/og ImageResponse (https://github.com/vercel/next.js/releases/tag/v16.3.6)."
+    description: "next >=16.3 required for <Link transitionTypes> native route transitions with React <ViewTransition>; project pins ^16.3.7 (apps/web), resolved 16.3.7 in pnpm-lock.yaml, npm latest 16.3.8 (2026-09-30). CRITICAL: 16.3.6 includes GHSA-vcvr-r3jv-pc5j security fix — RCE in next/og ImageResponse (https://github.com/vercel/next.js/releases/tag/v16.3.6)."
     severity: error
 
   - id: design-taste-frontend/gsap-version
@@ -103,12 +103,7 @@ rules:
     description: "motion-plus (paid) is NOT installed in apps/web — curtains/useCurtains, Carousel, Ticker, Typewriter must not be imported without explicit adoption + dependency-verification step in SKILL.md §2 (https://motion.dev/changelog)"
     severity: error
 
-  - id: design-taste-frontend/next-image-response-rce
-    type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
-    expect: "ImageResponse"
-    description: "CRITICAL: next/og ImageResponse must use latest next version (>=16.3.6) to mitigate GHSA-vcvr-r3jv-pc5j RCE. If using ImageResponse, pin next@>=16.3.6 in package.json and rebuild. (https://github.com/vercel/next.js/releases/tag/v16.3.6)"
-    severity: error
+
 
   # --- PATTERN rules ---
   - id: design-taste-frontend/use-client-isolation

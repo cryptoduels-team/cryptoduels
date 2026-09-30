@@ -203,6 +203,8 @@ Flujo de `transfer` API: `sponsor_options` → Privy verifica elegibilidad → e
 
 Privy integra fiat on-ramp via el hook `useDepositFunds` de `@privy-io/react-auth` — abre un modal que integra múltiples proveedores.
 
+> **⚠️ `@privy-io/react-auth` NO es una dependencia de este proyecto hoy.** Debe añadirse manualmente (`pnpm add @privy-io/react-auth`) antes de que cualquier código aquí compile. Esta es orientación forward-looking para la migración Stash/Privy.
+
 Proveedores disponibles: **Stripe** (Embedded Components for Crypto Onramp), **MoonPay**, **Meld** (requiere KYB para 50+ monedas). Soporte USD, EUR, AUD, BRL out-of-the-box.
 
 > **Legacy (era Waypoint)**: el deposit legacy `@sky-mavis/waypoint/deposit` (Transak/Ramp/Onmeta) es del modelo anterior a Stash/Privy. No usar en código nuevo.

@@ -321,10 +321,9 @@ July 2026 batch: Server Actions DoS (CVE-2026-64641), middleware/i18n bypass (CV
 SSRF rewrites/redirects (CVE-2026-64645), SSRF custom server (CVE-2026-64649),
 cache confusion (CVE-2026-64647/64648).
 Aug 2026: 16.3.3 disabled AVIF Image Optimization due to RCE in sharp/libvips. 16.3.4 (Aug 31)
-re-enabled AVIF with the fix. CryptoDuels: on ^16.3.5 ✅. Verify lockfile resolves >= 16.3.6.
+re-enabled AVIF with the fix. CryptoDuels: on ^16.3.7 ✅. Verify lockfile resolves >= 16.3.6.
 Sep 22, 2026: 16.3.6 patches GHSA-vcvr-r3jv-pc5j — Remote Code Execution in `next/og` ImageResponse.
-CryptoDuels IS affected: `apps/web/app/opengraph-image.tsx`, `app/apple-icon.tsx`, `app/icon.tsx`, `app/_constants/branding.ts`
-all import `ImageResponse` from `next/og` for OpenGraph/share metadata. UPGRADE to >= 16.3.6 immediately.
+CryptoDuels IS affected: `apps/web/app/opengraph-image.tsx`, `app/apple-icon.tsx`, `app/icon.tsx` (3 files that import `ImageResponse` from `next/og`; `app/_constants/branding.ts` references it only in a comment). UPGRADE to >= 16.3.6 immediately.
 Sep 29, 2026: 16.3.7 backport of bug fixes only, no security changes.
 CryptoDuels target: >= 16.3.6 (minimum security patch). Verify lockfile on each monthly release date.
 Source: https://nextjs.org/blog/next-security-release-program,

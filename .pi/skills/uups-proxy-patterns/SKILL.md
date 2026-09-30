@@ -370,7 +370,7 @@ CryptoDuels: no breaking changes across 3.13→3.17. The `--tolerance` flag can 
 
 #### HH 3.18.0 (latest stable — 2026-09-24)
 
-Latest stable Hardhat release. `^3.18.0` as project pin. Two enhancements + bug fixes:
+Latest stable Hardhat release (project pins `^3.17.0`; lockfile 3.17.0). Two enhancements + bug fixes:
 
 - **Test profiles in Solidity tests**: test profiles (defined in `hardhat.config.ts`) can now be used with Solidity tests, enabling per-test-profile configurations (gas, coverage, forking) for Solidity test runs ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0), [test profiles guide](https://hardhat.org/docs/guides/testing/test-profiles)). CryptoDuels: can be adopted to run coverage vs. gas-snapshot tests under different profiles.
 - **Mocha 12 in the `hardhat --init` mocha-ethers template**: the template now scaffolds with mocha@^12.0.0 ([release](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0), PR #8624). CryptoDuels: no action needed (usa Vitest).

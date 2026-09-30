@@ -146,7 +146,7 @@ vi.when(() => writeTx.mock.calls.length > 0).thenResolve(
 );
 ```
 
-> **Nota**: `vi.when()` es stable en Vitest 5.0+. CryptoDuels migro a 5.0.2 y adopta `vi.when()` para viem/Wagmi mocks.
+> **Nota**: `vi.when()` es stable en Vitest 5.0+. CryptoDuels instala 5.0.1 y adopta `vi.when()` para viem/Wagmi mocks.
 
 ## Vitest 5.0.0 — Ecosystem features (2026-09-22)
 

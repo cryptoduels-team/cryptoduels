@@ -5,7 +5,7 @@
 rules:
   - id: next-cache-components/config/cache-components-off
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "cacheComponents: true"
     description: "cacheComponents debe estar DESHABILITADO en CryptoDuels (nonce CSP incompatible con PPR)"
     severity: error
@@ -61,7 +61,7 @@ rules:
 
   - id: next-cache-components/config/revalidate-tagger
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "revalidateTag"
     description: "Buscar usos de revalidateTag con un solo argumento (deprecado en v16)"
     severity: error

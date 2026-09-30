@@ -54,14 +54,14 @@ rules:
 
   - id: nextjs-rate-limiting-protection/config/server-actions-origins
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "allowedOrigins"
     description: "serverActions.allowedOrigins para CSRF guard detras de CDN multi-capas (GHSA-955p-x3mx-jcvp)"
     severity: warn
 
   - id: nextjs-rate-limiting-protection/config/body-size-limit
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "bodySizeLimit"
     description: "Configurar serverActions.bodySizeLimit para prevenir DoS por body inflado"
     severity: warn
