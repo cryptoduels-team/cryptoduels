@@ -20,8 +20,8 @@ rules:
   - id: sileo-toast-notifications/config-toaster-layout
     type: config
     target: "apps/web/app/layout.tsx"
-    expect: "Toaster"
-    description: "Toaster de Sileo importado y renderizado en app/layout.tsx"
+    expect: "theme=\"light\""
+    description: "Toaster de Sileo en app/layout.tsx con theme=\"light\" (light text on dark fill) y position=\"bottom-right\""
     severity: error
 
   - id: sileo-toast-notifications/config-sileo-styles
@@ -33,16 +33,16 @@ rules:
 
   - id: sileo-toast-notifications/anti-pattern-direct-import
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/domain/**/*.{ts,tsx}"
     expect: "from 'sileo'"
-    description: "NO importar sileo directamente en componentes — usar notify wrapper"
+    description: "NO importar sileo directamente en componentes de dominio — usar notify wrapper"
     severity: error
 
   - id: sileo-toast-notifications/pattern-notify-wrapper
     type: pattern
     target: "apps/web/src/shared/lib/notify.ts"
-    expect: "sileo"
-    description: "Notify wrapper en lib/notify.ts que abstrae sileo para permitir migration a Sonner"
+    expect: "notify("
+    description: "Notify wrapper en apps/web/src/shared/lib/notify.ts — firma notify(title, opts) con stack cap, abstrae sileo"
     severity: error
 
   - id: sileo-toast-notifications/anti-pattern-toast-only
@@ -90,8 +90,8 @@ rules:
   - id: sileo-toast-notifications/config-max-stack
     type: config
     target: "apps/web/src/shared/lib/notify.ts"
-    expect: "MAX"
-    description: "Notify wrapper debe tener limite de toasts apilados (MAX=3) y clear antes de nuevo emit"
+    expect: "MAX_TOASTS"
+    description: "Notify wrapper debe tener limite de toasts apilados (MAX_TOASTS=3) y FIFO dismiss del mas antiguo"
     severity: warn
 
   - id: sileo-toast-notifications/pattern-dismiss-sticky

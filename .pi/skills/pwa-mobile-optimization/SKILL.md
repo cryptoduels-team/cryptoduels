@@ -131,7 +131,7 @@ The `serviceworker` manifest hint is the only one that matters technically — i
 
 > **Serwist 9.5.12** (2026-07-22): bumped TypeScript to 7.0 (Go compiler). Monthly maintenance patch — no API changes. Source: [serwist/serwist#361](https://github.com/serwist/serwist/pull/361)
 >
-> **Serwist 10**: Preview releases exist (10.0.0-preview.x) but no stable release as of Jul 2026. Will require `SerwistProvider` wrapper (already current practice). Monitor for stable.
+> **Serwist 10**: Preview 10.0.0-preview.14 available — no stable release as of Sep 2026. Will require `SerwistProvider` wrapper (already current practice). Monitor for stable.
 
 ```bash
 pnpm add -D @serwist/next serwist @serwist/cli esbuild concurrently
@@ -331,6 +331,7 @@ Move to RN when: push notifications (iOS < 16.4), native Ronin Wallet deep links
 | Gotcha | Detail |
 |--------|--------|
 | iOS push | Only for home screen installs on iOS 16.4+ |
+| Ronin Waypoint → Ronin Stash (Privy) | Waypoint deprecated; Ronin Stash by Sep 30 2026. tanto-widget v0.0.5+ bundles Ronin Stash support.
 | SW path | `public/sw.js` (Serwist-generated) controls all routes under its scope |
 | Manifest caching | Browsers cache aggressively — test in incognito |
 | `standalone` | Hides URL bar — implement in-app navigation |
@@ -477,4 +478,4 @@ npx web-push generate-vapid-keys
 
 > **Serwist 9.5.12** (2026-07-22): bumped TypeScript to 7.0 (Go compiler). Monthly maintenance patch — no API changes. Source: [serwist/serwist#361](https://github.com/serwist/serwist/pull/361)
 >
-> Verificado: 2026-08-26 — Serwist 9.5.12 (latest stable), Serwist 10 preview releases exist (10.0.0-preview.x), Configurator Mode preferred (bundler-agnostic, accurate SSG precaching), SerwistProvider from @serwist/next/react, `/// <reference lib="webworker">` required in sw.ts, PWA metadata recommended in layout.tsx, Svsh/dvh Baseline 95%, iOS 26 default web app mode, Ronin Waypoint RN SDK v0.2.x, Next.js 16.3+ manifest route unchanged, TypeScript 7.0 Go compiler bump (no API changes), Manifest Hints standard (screenshots, categories, serviceworker, maskable icons), Push Notifications full cycle (Push API + VAPID subscription → server storage → server send), Web Push Protocol (VAPID auth, encryption with p256dh/auth keys, FCM endpoint).
+> Verificado: 2026-09-28 — Serwist 9.5.12 (latest stable), Serwist 10 preview releases exist (10.0.0-preview.14), Configurator Mode preferred (bundler-agnostic, accurate SSG precaching), SerwistProvider from @serwist/next/react, `/// <reference lib="webworker">` required in sw.ts, PWA metadata recommended in layout.tsx, dvh/svh Baseline 95%+, iOS 26 default web app mode, Ronin Stash (Privy) Waypoint→Stash migration deadline Sep 30 2026, Next.js 16.3+ manifest route unchanged, Manifest Hints standard (screenshots, categories, serviceworker, maskable icons), Push Notifications full cycle (Push API + VAPID subscription → server storage → server send), Web Push Protocol (VAPID auth, encryption with p256dh/auth keys, FCM endpoint).

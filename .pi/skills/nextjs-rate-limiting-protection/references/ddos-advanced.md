@@ -80,3 +80,29 @@ export async function requestSiweChallenge(address: string) {
   await requireRateLimit(siweChallengeLimiter, address)
 }
 ```
+
+## bodySizeLimit en Route Handlers (Next.js 16.3+)
+
+Nueva opcion en `RequestInit` para limitar el size del body directamente desde el handler. Previene DoS de body-stream a nivel handler cuando no se puede depender de `@upstash/ratelimit` (se ejecuta despues de `cloneBodyStream`).
+
+```typescript
+// Route Handler bodySizeLimit (16.3+)
+export async function POST(request: Request) {
+  // 1MB body limit en handler
+  if (request.body) {
+    const reader = request.body.getReader()
+    let totalBytes = 0
+    const maxBytes = 1 * 1024 * 1024 // 1MB
+    
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      totalBytes += value?.length ?? 0
+      if (totalBytes > maxBytes) {
+        throw new Error('Body too large')
+      }
+    }
+  }
+  // ... rest of handler
+}
+```

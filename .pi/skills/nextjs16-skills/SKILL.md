@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-08-31. Proyecto CryptoDuels usa `next@^16.3.2` (resuelve a 16.3.4). Stable: **v16.3.4** (2026-08-31). Canary: v16.4.0-canary.11 (Aug 28 2026).
+> Verificado: 2026-09-28. Proyecto CryptoDuels usa `next@^16.3.2` (resuelve a 16.3.6). Stable: **v16.3.6** (2026-09-22). Canary: 16.4.0+ (post-16.3.6 stable).
 
 ## Context Economy
 
@@ -26,7 +26,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - Docs: https://nextjs.org/docs
 - Upgrade guide (v16): https://nextjs.org/docs/app/guides/upgrading/version-16
 - Release notes/blog: https://nextjs.org/blog/next-16
-- Current stable: **v16.3.4** (CryptoDuels: `next@^16.3.2` — resuelve a 16.3.4; bugfix-only, Aug 31 2026)
+- Current stable: **v16.3.6** (CryptoDuels: `next@^16.3.2` — resuelve a 16.3.6; bugfix-only, Sep 22 2026)
 - Changelog en vivo: https://next-changelog.vercel.app/
 - GitHub releases: https://github.com/vercel/next.js/releases
 - 16.1 blog: https://nextjs.org/blog/next-16-1
@@ -39,6 +39,8 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 - 16.3.2 release: https://github.com/vercel/next.js/releases/tag/v16.3.2
 - 16.3.3 release: https://github.com/vercel/next.js/releases/tag/v16.3.3
 - 16.3.4 release: https://github.com/vercel/next.js/releases/tag/v16.3.4
+- 16.3.5 release: https://github.com/vercel/next.js/releases/tag/v16.3.5
+- 16.3.6 release: https://github.com/vercel/next.js/releases/tag/v16.3.6
 - MCP docs: https://nextjs.org/docs/app/guides/mcp
 - llms.txt: https://nextjs.org/docs/llms.txt
 
@@ -49,7 +51,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 npx @next/codemod@canary upgrade latest
 
 # Manual upgrade (CryptoDuels usa pnpm)
-pnpm add next@^16.3.4 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
+pnpm add next@^16.3.6 react@latest react-dom@latest react-server-dom-turbopack@19.2.x
 
 # New project
 npx create-next-app@latest
@@ -59,7 +61,7 @@ Codemod covers (high-level): moves Turbopack config, migrates `next lint` → ES
 
 TypeScript: also upgrade `@types/react` and `@types/react-dom`.
 
-## Version History (16.2.x)
+## Version History (16.2.x → 16.3.x)
 
 ### 16.2.5 → 16.2.6 (Mayo 2026 — coordinated security release)
 
@@ -108,25 +110,9 @@ Security patch covering 9+ CVEs (CVSS 4.4–8.3). **BLOCKER upgrade para CryptoD
 - **GHSA-q8wf-6r8g-63ch** (Moderate): DoS en Image Optimization API via SVGs (ya parcheado en 16.2.6).
 - **TypeScript 7 SIGSEGV fix** (backport, #95831): `next build` crash con SIGSEGV/SIGABRT cuando `typescript@7` — opt-in experimental `experimental.useTypeScriptCli`.
 
-> **CryptoDuels**: Upgrade a **16.3.4** como prioridad planificada (16.3.4 es seguro y estable, cubre todos los CVEs). `proxy.ts` afectado por bypass. Tambien actualizar `react-server-dom-*` a `19.2.x`.
+> **CryptoDuels**: Upgrade a **16.3.6** como prioridad inmediata (16.3.6 es seguro y estable, cubre todos los CVEs). `proxy.ts` afectado por bypass. Tambien actualizar `react-server-dom-*` a `19.2.x`.
 
-### 16.3.0-canary.87–90 (Julio 2026 — preview, OBSOLETO)
-
-#### 16.3.0-canary.87 (Jul 13 2026 — preview.6)
-- Release de preview.6 con Instant Navigations. Ver `references/next-16-3.md` para detalle.
-
-#### 16.3.0-canary.88–89–90 (Julio 2026)
-- Fixes de Instant Navigation: Partial Prefetching shell validation (#95151), URL data handling (#95365), unifica flags con `appShells` (#95415).
-- Turbopack arena allocation: JSValues en arena, RawVc a 8 bytes (#95614).
-- Rust React Compiler en Turbopack: SWC v72 + Rust React compiler, 20-50% builds más rápidos (#95536).
-- `serverComponentsHmrCancellation` — nueva flag experimental para controlar HMR cancellation en server components (#95462).
-- `revalidateTag` con `{ expire: 0 }` para route handlers — invalidación inmediata (#95760).
-
-### TypeScript 7 Support (16.2.12 backport)
-
-`next build` crash con SIGSEGV/SIGABRT cuando `typescript@7`. Fix backported a 16.2.12 con opt-in experimental `experimental.useTypeScriptCli` (#95831).
-
-### 16.3.0 (2026-08-03 — STABLE, CRITICO) → Actual stable: **16.3.4** (Aug 31 2026)
+### 16.3.0 (2026-08-03 — STABLE, CRITICO) → Actual stable: **16.3.6** (Sep 22 2026)
 
 **Security patches + breaking changes + new defaults.** Upgraded from canary.87-90 preview.
 
@@ -163,7 +149,7 @@ CVE-2025-13465 patched via vendored lodash update to 4.17.23 (#91558). CryptoDue
 
 #### CryptoDuels Risk Assessment
 
-**Recomendado upgradear a 16.3.4** (security + features + stable). 16.3.4 cubre todos los CVEs de la rama 16.3.x. Los breaking changes principales:
+**Recomendado upgradear a 16.3.6** (security + features + stable). 16.3.6 cubre todos los CVEs de la rama 16.3.x. Los breaking changes principales:
 
 - `cacheComponents: true` → ya en config (skill actual). Sin break.
 - `prefetchInlining` → si no configurado explicitamente, 16.3.0 lo activa por defecto.
@@ -171,7 +157,7 @@ CVE-2025-13465 patched via vendored lodash update to 4.17.23 (#91558). CryptoDue
 - `moduleResolution` → revisar tsconfig si usa `"node"` → migrar a `"bundler"`.
 - `proxy.ts` edge runtime → CryptoDuels usa `nodejs` (sin break).
 - `next internal trace` → `next internal post-build` reemplaza pero coexiste.
-- **Prioridad:** upgrade a **16.3.4** como prioridad planificada (16.3.4 es seguro, estable y cubre todos los CVEs de la rama). 16.2.12 es seguro pero ya hay releases intermedios (16.3.0, 16.3.1, 16.3.2, 16.3.3, 16.3.4).
+- **Prioridad:** upgrade a **16.3.6** como prioridad inmediata (16.3.6 es seguro, estable y cubre todos los CVEs de la rama). 16.3.4 es seguro pero ya hay releases intermedios (16.3.5, 16.3.6 con security fix critical).
 
 #### Config Updates (16.3.0)
 
@@ -187,7 +173,7 @@ const nextConfig = {
 }
 ```
 
-### 16.3.1 (2026-08-13 — STABLE, OBSOLETO por 16.3.4)
+### 16.3.1 (2026-08-13 — STABLE, OBSOLETO por 16.3.6)
 
 Bug-fix release sobre 16.3.0. **Sin breaking changes.**
 
@@ -247,11 +233,11 @@ Fuente: https://github.com/vercel/next.js/security/advisories/GHSA-2xp9-vwfh-vxw
 
 #### CryptoDuels Risk Assessment
 
-**Upgrade obligatorio** — aunque Windows RCE no afecta (Linux/Vercel), el AVIF RCE sí es superficie de riesgo potencial. 16.3.3+ parchea ambos CVEs; la stable actual es **16.3.4**.
+**Upgrade obligatorio** — aunque Windows RCE no afecta (Linux/Vercel), el AVIF RCE sí es superficie de riesgo potencial. 16.3.3+ parchea ambos CVEs; la stable actual es **16.3.6**.
 
 ---
 
-### 16.3.4 (Aug 31 2026 — STABLE, actual)
+### 16.3.4 (Aug 31 2026 — STABLE, OBSOLETO por 16.3.6)
 
 Bugfix-only. **Sin breaking changes, sin nuevos CVEs** (ninguna advisory desde el security release 2026-08-25).
 
@@ -260,86 +246,42 @@ Bugfix-only. **Sin breaking changes, sin nuevos CVEs** (ninguna advisory desde e
 - **Fix build-error por alias `@typescript/typescript6`** (#97997) — relevante con TS ~6.0.3 del proyecto. Fuente: https://github.com/vercel/next.js/pull/97997
 - **Fix `crossOrigin` unset en manifests de Turbopack** (#97930). Fuente: https://github.com/vercel/next.js/pull/97930
 
-> **CryptoDuels**: `next@^16.3.2` ya resuelve a 16.3.4. Upgrade sin break.
-> Informativo: 15.5.25 (misma fecha) re-habilita AVIF en la línea 15.x LTS (#97954): https://github.com/vercel/next.js/releases/tag/v15.5.25 — no aplica, proyecto en 16.x.
+> **CryptoDuels**: `next@^16.3.2` ya resuelve a 16.3.6 (supersede 16.3.4). Upgrade sin break.
 
 ---
 
-### Canary Ahead — 16.4.0-canary (AFTER 16.3.4 stable)
+### 16.3.5 (Sep 11 2026 — STABLE, OBSOLETO por 16.3.6)
 
-### 16.4.0-canary.10–11 (Aug 28 2026) — preview, NO promoted a stable
-- **Pages Router: soporte React 18 deprecado** (#97689, canary.10) — preview de 16.4.0, aun NO en stable. CryptoDuels: App Router + React 19.2.8 → sin impacto. Fuente: https://github.com/vercel/next.js/pull/97689
-- **Opcion Cache Components en create-next-app** (#97695). Fuente: https://github.com/vercel/next.js/pull/97695
-- **Granular use-cache keys** (#95233, canary.11). Fuente: https://github.com/vercel/next.js/pull/95233
+Bugfix-only backports. **Sin breaking changes, sin CVEs.**
 
-### 16.4.0-canary.8 (Aug 25 2026)
-- Turbopack resolution through chained symlinks fix (#97825).
-- feat(turbopack): resolve `/`-rooted imports from project directory (#97799).
-- Turbopack: correctly trace through TypeScript `__importStar` (#97697).
+- **next/image: Skip 0-byte entries when initializing disk LRU cache** (#98185)
+- **next/image: Reject empty images when reading/writing to the disk cache** (#98186)
+- **Emit whole-app server NFTs when `output: 'standalone'` with adapter** (#98167)
+- **Add CSP nonce to script tags of loading and template files** (#98403)
+  CryptoDuels: mejora la integridad del CSP nonce en archivos de loading/template.
+- **Fix `use cache` prerender signal retention** (#98448)
+  CryptoDuels: afecta cache components con PPR — las signals de prerender se mantienen correctamente.
 
-### 16.4.0-canary.7 (Aug 25 2026)
-- Fix ISR misses with backslashes in segments on Windows (#97876).
-- **[next/image]: disable avif image optimization** (#97875) — mitigación del CVE-2026-66478 AVIF RCE.
-- Upgrade React from `eafeac09` to `bd6ea412` (2026-08-24).
-
-### 16.4.0-canary.6 (Aug 24 2026)
-- Record fallback cache lifetime for blocking PPR routes (#97821, reverted in canary.7).
-- Fix metadata prefetch cache key for search params (#97729).
-- Improve file existence error handling in realpath_with_links (#97717).
-
-### 16.4.0-canary.5 (Aug 24 2026)
-- Document catchError for the Pages Router (#97748).
-- Turbopack: emit/collect (#96631).
-
-### 16.4.0-canary.4 (Aug 24 2026)
-- [turbopack] defer NFT module content hashes (#97773).
-- Turn off the adapter route collapses by default (#97774).
-- Serve a run of fallback shells from one route entry (#97738).
-
-### 16.4.0-canary.3 (Aug 23 2026)
-- [devtools] Fix indicator dragging on touch screens (#97723).
-
-### 16.4.0-canary.2 (Aug 22 2026)
-- introduce an options struct for constructing backend storage (#97284).
-
-### 16.4.0-canary.1 (Aug 21 2026)
-- docs: fix parallelRouteKey parameter name in useSelectedLayoutSegment(s) (#97710).
-- Turbopack: Avoid cloning paths in fs watcher (#97655).
-- Remove generated error codes (#97687).
-- [PPF] Instant validation for unstable_navigation() (#97309).
-- Turbopack: trace graceful-fs calls (#97694).
-- Add a Turbopack error for missing root layouts (#97639).
-- Improve Partial Prefetching adoption checks (#97637).
-- [PPF] unstable_prefetch() (#97622).
-- fix(turbopack): give eager `import.meta.glob` values the ESM namespace (#96559).
+> **CryptoDuels**: Bugfix seguro. **Upgrade recomendado** (mejora image cache y CSP nonce handling). Sin break.
 
 ---
 
-### 16.3.1-canary.8 (Aug 7 2026 — Turbopack defaults cambian) ⚠️ OBSOLETO
+### 16.3.6 (Sep 22 2026 — STABLE, actual)
 
-> **OBSOLETO**: Superado por 16.3.3+ y 16.4.0-canary. Se mantiene como referencia historica.
+**Security fix** — Remote Code Execution en `next/og` ImageResponse.
 
-**Estable 16.3.3 NO incluye estos cambios.** Eran canary-only (16.3.1-canary.8+).
+- **GHSA-vcvr-r3jv-pc5j**: Remote Code Execution in `next/og` ImageResponse (Critical)
+  Malformed content-type headers en ImageResponse permitían RCE.
+  CryptoDuels: **superficie de riesgo** — si se usa `next/og` (generateImageMetadata, image generation) en el frontend, esto aplica directamente.
+  Fuente: https://github.com/vercel/next.js/security/advisories/GHSA-vcvr-r3jv-pc5j
 
-- **CJS tree shaking habilitado por defecto** en Turbopack (#96779).
-  Antes era opt-in vía `turbopackTreeShaking: true`. El flag fue renombrado a `turbopackModuleFragments` y default `false` en stable. Canary.8 → `true` por defecto.
-- **Shared runtime habilitado por defecto** en Turbopack (#96778).
-  Los chunks compartido entre routes ahora se comparten por defecto (antes opt-in). Reduce duplicate code en dev builds.
-- **CJS tree shaking + shared runtime = ambos defaults en canary.8+.**
-  **CryptoDuels**: ambos NO activados en stable 16.3.0. Upgrade a canary.8 o siguiente stable cuando esten maduros. Sin break en stable 16.3.0.
-- `experimental.serverMinification` + expand `turbopackMinify` (#96578).
-- Upgrade a SWC v75 (#96702).
-- DiskWatcher fixes: polling bugs, mocked DiskFileSystem (#96440, #96353).
-
-### 16.3.1-canary.9 (Aug 8 2026)
-- Turbopack deadlock fix en `scope_and_block` (#95695). No afecta stable.
-- Follow re-exports para side-effect free async modules (#95993).
-- `next build` reemplaza `turbopack-build-events` trace span (#96746).
-
-### 16.3.1-canary.10 (Aug 10 2026)
-- Constants con valores que referencian otros → tratados como unsafe (#96190). Turbopack only.
+> **CryptoDuels**: **Upgrade obligatorio** — security fix critical. Actualizar `next` a `^16.3.6` inmediatamente si se usa `next/og` o cualquier ImageResponse.
 
 ---
+
+### Canary Ahead — Historial pre-stable
+
+> **OBSOLETO**: 16.3.x stable ya publicado (actual: **16.3.6**). Todo el historial de canaries pre-stable移ó a `references/next-16-3.md`.
 
 ## React 19.2.x Updates
 

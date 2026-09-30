@@ -15,6 +15,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "3.15.0"
+  last_updated: "2026-09-28"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -336,6 +337,7 @@ GSAP 3.15 añadió ~30 helper functions *standalone* (no en `gsap.utils`). Se im
 
 | Helper | Docs | Uso en CryptoDuels |
 |--------|------|-------------------|
+| `easeBy` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/easeBy) | Aplica ease a incrementos de valor — hover states en landing page, oscilación sutil de elementos |
 | `seamlessLoop` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/seamlessLoop) | Infinite scrolling banners, horizontal slider de logos sin costura (landing page) |
 | `stopOverscroll` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/stopOverscroll) | Previene bounce de scroll en iOS Safari en landing mobile |
 | `LottieScrollTrigger` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/LottieScrollTrigger) | Anima archivos Lottie atados a scroll-progress en landing page |
@@ -352,7 +354,16 @@ GSAP 3.15 añadió ~30 helper functions *standalone* (no en `gsap.utils`). Se im
 
 ```javascript
 // Import desde gsap/helpers (3.15+)
-import { seamlessLoop, stopOverscroll, trackDirection, formatNumber } from "gsap/helpers";
+import { easeBy, seamlessLoop, stopOverscroll, trackDirection, formatNumber } from "gsap/helpers";
+
+// hover oscilation con ease (landing page) — easeBy aplica ease a un incremento fijo
+gsap.to(".floating-element", {
+  y: 5,
+  duration: 1,
+  ease: easeBy("sine.inOut"),
+  repeat: -1,
+  yoyo: true
+});
 
 // infinite scroll banner (landing page)
 seamlessLoop(".banner-item", { amount: "auto", x: "100%" }, (items) => {

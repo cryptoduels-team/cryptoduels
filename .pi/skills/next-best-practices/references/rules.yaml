@@ -6,8 +6,8 @@ rules:
   - id: next-best-practices/version-next
     type: version
     target: "apps/web/package.json"
-    expect: "next@^16.2"
-    description: "CryptoDuels usa Next.js 16.2.x (mínimo 16.2.6 por 12 CVEs)"
+    expect: "next@^16.3.6"
+    description: "CryptoDuels usa Next.js 16.3.6 (obligatorio por GHSA-vcvr-r3jv-pc5j RCE en next/og, minimo ^16.3.6)"
     severity: error
 
   - id: next-best-practices/version-react

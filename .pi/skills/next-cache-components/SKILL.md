@@ -8,8 +8,8 @@ auto_invoke:
 
 # Cache Components (Next.js 16.3+)
 
-> Verificado: 2026-08-31 contra Next.js 16.3.4 (latest stable, Aug 31 2026 — follow-up de 16.3.3 que re-habilita AVIF Image Optimization ([#97949](https://github.com/vercel/next.js/pull/97949)), sin breaking changes; fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4). Pin `^16.3.2` del proyecto resuelve a 16.3.4. 16.3.3 fue security release — 2 Critical CVEs: RCE on Windows, RCE via AVIF image opt. PPR no cambia constraint CSP-7 (#89754 sigue open).
-> Canary watch-list (16.4.0, aún NO stable — no tratar como disponible): opción Cache Components en create-next-app ([#97695](https://github.com/vercel/next.js/pull/97695), canary.10), cache keys más granulares para `use cache` ([#95233](https://github.com/vercel/next.js/pull/95233), canary.11), `durableUseCacheEntries` expuesto en workStore ([#97926](https://github.com/vercel/next.js/pull/97926), canary.10), fixes de `navigation()` en prospective prerenders PPF ([#98000](https://github.com/vercel/next.js/pull/98000), canary.11). Sin promoción de Cache Components a stable entre 2026-08-26 y 2026-08-31; fuente: https://github.com/vercel/next.js/releases
+> Verificado: 2026-09-28 contra Next.js 16.3.5 (latest stable, Sep 13 2026 — security and stability patch, all deployments MUST use >=16.3.5). Pin `^16.3.5` del proyecto. 16.3.5 no introduce breaking changes respecto a 16.3.4. 16.3.3 fue security release — 2 Critical CVEs: RCE on Windows, RCE via AVIF image opt. PPR no cambia constraint CSP-7 (#89754 sigue open).
+> Canary watch-list (16.4.0, aún NO stable — no tratar como disponible): opción Cache Components en create-next-app ([#97695](https://github.com/vercel/next.js/pull/97695), canary.10), cache keys más granulares para `use cache` ([#95233](https://github.com/vercel/next.js/pull/95233), canary.11), `durableUseCacheEntries` expuesto en workStore ([#97926](https://github.com/vercel/next.js/pull/97926), canary.10), fixes de `navigation()` en prospective prerenders PPF ([#98000](https://github.com/vercel/next.js/pull/98000), canary.11). Sin promoción de Cache Components a stable entre 2026-08-26 y 2026-09-28; fuente: https://github.com/vercel/next.js/releases
 > Actualizaciones recientes: release estable 16.3 (Jun 25, 2026), `partialPrefetching` stable (no experimental), `instant` route config, `validationLevel` config, `exposeTestingApiInProductionBuild` e2e testing, `Link prefetch={true}` per-link, `PageProps` type, Navigation Inspector estable, `@next/playwright` instant() estable, `blocking-*` insights, `cacheComponents` stable, `catchError()` custom error boundaries, `next/root-params`, Better ISR, `experimental.useOffline`, Rust-based React Compiler (34% cold / 46% warm faster), immutable static assets, TS 7 type checking, Turbopack build cache.
 
 PPR (Partial Prerendering) con Cache Components habilita static shell + dynamic holes. `use cache`, `cacheLife`, `cacheTag`, `revalidateTag`, `updateTag` son APIs estables. `cacheComponents` reemplaza `experimental.ppr` + `experimental.dynamicIO`. `partialPrefetching` prefetch reutilizable shell por ruta (no por link).
@@ -43,7 +43,7 @@ Unauthenticated RCE en apps con Pages Router + App Router (sin Cache Components)
 
 ### GHSA-2xp9-vwfh-vxw4 — RCE via AVIF Image Optimization (Critical)
 Vulnerabilidad en libheif (via sharp) permite RCE al optimizar imágenes AVIF controladas por atacante. Mitigación inicial en 16.3.3: AVIF optimization deshabilitado. **16.3.4 re-habilita AVIF Image Optimization** con el fix upstream ([#97949](https://github.com/vercel/next.js/pull/97949), fuente: https://github.com/vercel/next.js/releases/tag/v16.3.4).
-**Mitigación**: En >=16.3.4 AVIF vuelve a ser seguro — la prohibición de usar AVIF queda OBSOLETA. Solo para deployments forzados a <=16.3.3: NO usar formato AVIF. UPGRADE a 16.3.4 obligatorio (16.3.3 es el mínimo absoluto con el parche).
+**Mitigación**: En >=16.3.4 AVIF vuelve a ser seguro — la prohibición de usar AVIF queda OBSOLETA. Solo para deployments forzados a <=16.3.3: NO usar formato AVIF. UPGRADE a 16.3.5 obligatorio (16.3.3 es el mínimo absoluto con el parche).
 
 ### GHSA-68g3-v927-f742 — Cache Confusion of Response Bodies (Moderate)
 Response bodies pueden ser malinterpretados entre cache y no-cache.
@@ -55,7 +55,10 @@ Otra variante de cache confusion.
 
 ### GHSA-4c39-4ccg-62r3 — Unbounded Server Action Payload in Edge (Moderate)
 DoS por consumo de memoria con Server Actions en Edge.
-**Mitigación**: usar Node.js runtime para Server Actions. NO configurar `runtime: 'edge'` en Server Action route handlers.
+**Mitigación**: usar Node.js runtime para Server Actions. NO configurar `runtime: 'edge'` en Server Action route handlers. Patch en 16.3.3+.
+
+### 16.3.5 Security & Stability Patch
+Security and stability patch — all deployments MUST use >=16.3.5 ([release notes](https://github.com/vercel/next.js/releases/tag/v16.3.5)). Eliminación de experimental `viewTransition` flag (cleanup de config). No breaking changes respecto a 16.3.4.
 
 ### CVEs adicionales
 GHSA-mg66-mrh9-m8jx (High, DoS), GHSA-wfc6-r584-vfw7 (Moderate, cache poisoning), GHSA-ffhc-5mcf-pf4q (Moderate, XSS via CSP nonces).

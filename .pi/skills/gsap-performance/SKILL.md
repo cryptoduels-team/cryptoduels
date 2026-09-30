@@ -16,7 +16,7 @@ auto_invoke:
   - "quickTo mouse"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
-  version: "GSAP 3.15.0 / @gsap/react 2.1.2 / React 19.2.8 / Next.js 16.3.3"
+  version: "GSAP 3.15.0 / @gsap/react 2.1.2 / React 19.3.0 / Next.js 16.3.5"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
@@ -100,6 +100,8 @@ gsap.ticker.remove(onTick); // MUST remove on cleanup — leaks otherwise
 
 ### `gsap.ticker.fps()` — Cap frame rate
 
+Still valid in GSAP 3.15 (no deprecation notice). Caps the internal RAF loop:
+
 ```typescript
 gsap.ticker.fps(30); // lower CPU/GPU load on weak devices
 ```
@@ -115,6 +117,20 @@ gsap.ticker.lagSmoothing(500, 33);
 // DISABLE when using smooth-scroll libraries (Lenis, Locomotive)
 gsap.ticker.lagSmoothing(0);
 ```
+
+### Cleanup with `signal` (modern pattern)
+
+`gsap.ticker.add()` accepts a third `signal` (AbortSignal) parameter. Use an `AbortController` for declarative cleanup:
+
+```typescript
+const controller = new AbortController();
+gsap.ticker.add(onTick, 0, controller.signal);
+
+// Cleanup:
+controller.abort();
+```
+
+This avoids manual `gsap.ticker.remove(fn)` calls and works well with React's `useGSAP` pattern.
 
 ### Tick while tab is hidden (optional)
 
@@ -206,6 +222,9 @@ document.querySelector("#container").addEventListener("mousemove", (e) => {
 GSAP ships a built-in debounced resize handler for expensive post-resize calculations (e.g. reflowing ScrollTrigger instances, measuring layout):
 
 ```javascript
+// `@gsap/utils` package (GSAP 3.14+) — `npx gsap --install utils`
+import { callAfterResize } from "@gsap/utils";
+
 // Returns a function, callable at most once per resize event
 const handler = gsap.callAfterResize(() => {
   // expensive reflow — debounced, runs once after user stops resizing
