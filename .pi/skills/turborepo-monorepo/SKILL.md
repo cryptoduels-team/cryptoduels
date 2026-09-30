@@ -88,7 +88,7 @@ packages:
 {
   "name": "cryptoduels",
   "private": true,
-  "packageManager": "pnpm@12.1.0",
+  "packageManager": "pnpm@12.5.1",
   "scripts": {
     "build": "turbo run build",
     "test": "turbo run test",
@@ -504,8 +504,8 @@ jobs:
 
 | # | Feature | Fuente | Impacto CryptoDuels |
 |---|---------|--------|---------------------|
-| 14.2.1 | **Performance: massive pnpm lockfile rewrite** | [PRs #13648–#13643](https://github.com/vercel/turborepo/pulls?utf8=✓&q=is%3Apr+label%3Alockfile) | **CRITICO** — Reescritura completa del parser de lockfiles pnpm. CryptoDuels con `pnpm@12.1.0` se beneficia directamente. Beneficio automatico con `^2.10.9`. |
-| 14.2.2 | **`devEngines.packageManager.version` acepta semver ranges** | [PR #13623](https://github.com/vercel/turborepo/pull/13623) | `turbo.json` acepta semver ranges como `"^12.1.0"` en `devEngines.packageManager.version`. CryptoDuels con `pnpm@12.1.0` exacto — ranges permitidos en migraciones futuras. |
+| 14.2.1 | **Performance: massive pnpm lockfile rewrite** | [PRs #13648–#13643](https://github.com/vercel/turborepo/pulls?utf8=✓&q=is%3Apr+label%3Alockfile) | **CRITICO** — Reescritura completa del parser de lockfiles pnpm. CryptoDuels con `pnpm@12.5.1` se beneficia directamente. Beneficio automatico con `^2.10.9`. |
+| 14.2.2 | **`devEngines.packageManager.version` acepta semver ranges** | [PR #13623](https://github.com/vercel/turborepo/pull/13623) | `turbo.json` acepta semver ranges como `"^12.1.0"` en `devEngines.packageManager.version`. CryptoDuels con `pnpm@12.5.1` exacto — ranges permitidos en migraciones futuras. |
 | 14.2.3 | **`--affected` + `--filter` composable (interseccion)** | [PR #13656](https://github.com/vercel/turborepo/pull/13656) | Fix que asegura la interseccion correcta de paquetes. **Aplicable directo** — mejora CI incremental de CryptoDuels. |
 | 14.2.4 | **Worktree cache path isolation** | [PR #13657](https://github.com/vercel/turborepo/pull/13657) | Documentacion explicita del aislamiento de cache por worktree. CryptoDuels con Git worktrees via Orca CLI — los caches se aíslan correctamente. Beneficio automatico. |
 | 14.2.5 | `fix: Prevent Windows process cleanup PID reuse` | [PR #13695](https://github.com/vercel/turborepo/pull/13695) | Security fix para Windows. CryptoDuels en Windows — ya protegido con `^2.10.9`. |
@@ -539,7 +539,7 @@ jobs:
 | 14.6.2 | **Preserve task metadata for command overrides** | [PR #13915](https://github.com/vercel/turborepo/pull/13915) | Fix: task metadata se preserva con `command` field en workspace-level turbo.json. **Aplicable SI** — CryptoDuels usa Command Overrides (§13.3). |
 | 14.6.3 | **Bound memory usage for streamed task output** | [PR #13908](https://github.com/vercel/turborepo/pull/13908) | Prevencion de memory leaks en tasks con output extenso. Proteccion automatica para builds grandes de Next.js. |
 | 14.6.4 | **Add NEXT_DEPLOYMENT_ID to Next.js framework inference** | [PR #14065](https://github.com/vercel/turborepo/pull/14065) | Turbo detecta y pasa `NEXT_DEPLOYMENT_ID` automaticamente. CryptoDuels con Next.js se beneficia de la deteccion correcta. |
-| 14.6.5 | **Fast-path numeric package manager versions** | [PR #13973](https://github.com/vercel/turborepo/pull/13973) | Optimizacion para parsing de versiones numericas (ej. `pnpm@12.1.0`). CryptoDuels con pnpm 12 se beneficia. |
+| 14.6.5 | **Fast-path numeric package manager versions** | [PR #13973](https://github.com/vercel/turborepo/pull/13973) | Optimizacion para parsing de versiones numericas (ej. `pnpm@12.5.1`). CryptoDuels con pnpm 12 se beneficia. |
 | 14.6.6 | **Upgrade repository to pnpm 12** | [PR #13879](https://github.com/vercel/turborepo/pull/13879) | Confirma compatibilidad total con pnpm 12 — CryptoDuels ya usa pnpm 12 sin problemas. |
 | 14.6.7 | **Pass through LOCALAPPDATA by default** | [PR #14056](https://github.com/vercel/turborepo/pull/14056) | Windows: `LOCALAPPDATA` se pasa por defecto. CryptoDuels en Windows — herramientas de Node pueden depender de esta variable. Beneficio automatico. |
 | 14.6.8 | **Support pnpm 6 single-package lockfiles** | [PR #13928](https://github.com/vercel/turborepo/pull/13928) | Fix backward compatibility con lockfiles antiguos. CryptoDuels no usa pnpm 6 pero asegura migraciones. |

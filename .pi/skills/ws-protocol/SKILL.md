@@ -96,7 +96,7 @@ const wss = new WebSocketServer({
 
 **Node.js 24 LTS relevante para WS workers**: `AbortSignal` creation mas rapido, `AsyncLocalStorage` con `AsyncContextFrame` (request tracing mas eficiente), `URLPattern` global (util para origin matching en upgrade handler). **Node.js 20 llegó a EOL el 30-abr-2026** — si el worker corre en 20, el upgrade a 22 LTS o 24 LTS no es opcional.
 
-**Required deps**: `ws@^8.22.0`, `viem@^2.55.0`, `zod@^4.5`
+**Required deps**: `ws@^8.21.3`, `viem@^2.55.0`, `zod@^4.5`
 **Optional deps**: `bufferutil`, `utf-8-validate` (native masking perf)
 
 ---

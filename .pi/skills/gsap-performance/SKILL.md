@@ -16,7 +16,7 @@ auto_invoke:
   - "quickTo mouse"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
-  version: "GSAP 3.15.0 / @gsap/react 2.1.2 / React 19.3.0 / Next.js 16.3.5"
+  version: "GSAP 3.15.0 / @gsap/react 2.1.2 / React 19.3.0 / Next.js 16.3.7"
   filePattern:
     - "**/gsap*"
     - "**/animation*"

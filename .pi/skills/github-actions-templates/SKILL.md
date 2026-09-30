@@ -16,7 +16,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # GitHub Actions Templates
 
-Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (pnpm 9.15/+ / 11.5.0+ + Turborepo ^2.10.5 + Biome ^2.5.4 + Vitest 4.1 + TypeScript ~6.0.3 + Hardhat 3 + Vercel + Railway).
+Production-ready GitHub Actions workflow patterns para el monorepo CryptoDuels (pnpm 12.5.1 + Turborepo ^2.10.5 + Biome ^2.5.4 + Vitest 4.1 + TypeScript ~6.0.3 + Hardhat 3 + Vercel + Railway).
 
 > Verificado: 2026-09-08. Latest: checkout@v7.0.1, setup-node@v7.0.0, upload-artifact@v7, download-artifact@v8.0.1, cache@v6.1.0, codeql-action@v4.37.9, pnpm/setup (successor of legacy pnpm/action-setup). Runner: ubuntu-latest = Ubuntu 24.04 (>v2.335.0). **Sep 2026**: `vulnerability-alerts: read` permission para GITHUB_TOKEN (Sep 3) — read-only Dependabot alerts sin scopes amplios, `job.workflow_ref`/`job.workflow_sha`/`job.workflow_repository`/`job.workflow_file_path` context properties para reusable workflows (Sep 3), REST API runner version deprecations `GET /actions/runners/deprecations/{version}` (Sep 3), download-artifact@v8.0.1 CJK artifact names support (Sep 5), codeql-action@v4.37.9 CodeQL Bundle 2.26.4 patches acumulados desde Aug 3 (Sep 5), `cache-private: true` para caches read-only en triggers no confiables como forks (Sep 3). [fuente: https://github.blog/changelog/2026-09-03-github-actions-early-september-2026-updates/]. **CRITICAL DEADLINE: Oct 1, 2026** — Actions retention expansion: checks, workflow runs y statuses pasan a seguir retention de artifacts/logs (default 90 días; antes 400+). Public repos capped a 90 días. Revisar retention setting del repo ANTES de Oct 1 si se necesita historial > 90 días. [fuente: https://github.blog/changelog/2026-08-27-actions-retention-will-cover-checks-workflow-runs-and-statuses/]. **Aug 2026**: pnpm/setup GA, CodeQL 2.26.3 SelfHostedQuery BREAKING, Code Quality billing path separation, Copilot Code Review effort levels GA, Dependabot branch name customization, CodeQL Action v4.37.5. **Jul 2026**: self-repository syntax `$/`, npm publish-time malware scanning, GH Actions holds malicious workflows, Dependabot alerts across ecosystems, npm bypass-2FA restrictions, Actions steps parallel execution, Dependabot package cooldown, Agentic autofix, Code scanning AI detections, GitHub Code Quality GA, npm install-time security. **H2 2026**: workflow lockfile, native egress firewall L7, scoped secrets, workflow execution protections, Actions Data Stream.
 
@@ -97,10 +97,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7.0.1
 
-      - name: Setup pnpm
-        uses: pnpm/setup@v2
-        with:
-          version: 11.5.0   # Match `packageManager` en root package.json
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
 
       - name: Setup Node.js
         uses: actions/setup-node@v7.0.0
@@ -128,7 +126,7 @@ jobs:
 2. `concurrency` + `cancel-in-progress` (ahorra minutes en pushes seguidos)
 3. `permissions: contents: read` explícito (least privilege)
 4. `timeout-minutes` por job (nunca jobs infinitos)
-5. pnpm 9.15.0-12.1.0+ con cache nativo de `actions/setup-node@v7+`
+5. pnpm 12.5.1 con cache nativo de `actions/setup-node@v7+`
 6. Node 22 LTS (o 24 tras cuajar post-cuaternario)
 7. `--frozen-lockfile` explícito (default en CI pero claridad ante todo)
 8. `working-directory` por job en lugar de prefix `cd ...` en `run`

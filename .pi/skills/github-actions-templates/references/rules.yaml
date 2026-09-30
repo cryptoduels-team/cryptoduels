@@ -55,15 +55,15 @@ rules:
   - id: github-actions-templates/config-pnpm-version
     type: config
     target: ".github/workflows/*.yml"
-    expect: "11.5.0"
-    description: "CI must use pnpm 11.5.0 to match root packageManager"
+    expect: "12.5.1"
+    description: "CI must use pnpm 12.5.1 to match root packageManager"
     severity: warn
 
   - id: github-actions-templates/config-pnpm-action
     type: config
     target: ".github/workflows/*.yml"
-    expect: "pnpm/action-setup"
-    description: "CI must use pnpm/action-setup (SHA-pinned, not pnpm/setup@v2)"
+    expect: "corepack enable"
+    description: "CI bootstraps pnpm via 'corepack enable' so the packageManager field pins it, then uses actions/setup-node@v7 with cache: 'pnpm'. No workflow uses pnpm/action-setup or pnpm/setup."
     severity: warn
 
   - id: github-actions-templates/config-node-version

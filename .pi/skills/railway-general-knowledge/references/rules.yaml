@@ -1,39 +1,40 @@
 # Reglas verificables — Skill: railway-general-knowledge
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
+# Config source: .railway/railway.ts (IaC) — replaces deprecated railway.json
 
 rules:
   - id: railway-general-knowledge/config-builder
     type: config
-    target: "**/railway.json"
-    expect: 'RAILPACK'
-    description: "Railway service must use RAILPACK builder (Nixpacks deprecated)"
+    target: ".railway/railway.ts"
+    expect: "buildCommand"
+    description: "Railway service build command is declared in the IaC service block (not via RAILPACK builder in railway.json)"
     severity: error
 
   - id: railway-general-knowledge/config-healthcheck
     type: config
-    target: "**/railway.json"
-    expect: '"healthcheckPath"'
-    description: "Railway service must define healthcheckPath (e.g. /health)"
+    target: ".railway/railway.ts"
+    expect: "healthcheck"
+    description: "Railway service must define healthcheck (e.g. /health)"
     severity: warn
 
   - id: railway-general-knowledge/config-draining
     type: config
-    target: "**/railway.json"
+    target: ".railway/railway.ts"
     expect: '"drainingSeconds"'
-    description: "Worker service must have drainingSeconds configured (recommended: 30)"
+    description: "Worker service must have drainingSeconds configured (recommended: 30). Repo uses Railway IaC (.railway/railway.ts) which replaced railway.json, so this property is not declared in version control today."
     severity: warn
 
   - id: railway-general-knowledge/config-restart-always
     type: config
-    target: "**/railway.json"
+    target: ".railway/railway.ts"
     expect: '"ALWAYS"'
-    description: "WS worker must use restartPolicyType: ALWAYS for persistence"
+    description: "WS worker must use restartPolicyType: ALWAYS for persistence. Repo uses Railway IaC (.railway/railway.ts) which replaced railway.json, so this property is not declared in version control today."
     severity: error
 
   - id: railway-general-knowledge/anti-root-directory
     type: anti-pattern
-    target: "**/railway.json"
+    target: ".railway/railway.ts"
     expect: '"rootDirectory"'
     description: "NEVER set rootDirectory in shared monorepo — Railway falls back to npm"
     severity: error
@@ -47,15 +48,15 @@ rules:
 
   - id: railway-general-knowledge/anti-scale-to-zero
     type: anti-pattern
-    target: "**/railway.json"
+    target: ".railway/railway.ts"
     expect: '"sleepApplication"'
     description: "WS worker must NOT have sleepApplication = true"
     severity: error
 
   - id: railway-general-knowledge/config-watch-patterns
     type: config
-    target: "**/railway.json"
-    expect: '"watchPatterns"'
+    target: ".railway/railway.ts"
+    expect: "watchPatterns"
     description: "Worker service should define watchPatterns to limit rebuild scope"
     severity: warn
 
@@ -87,13 +88,6 @@ rules:
     description: "Worker must bind to :: (all interfaces) for dual-stack private networking"
     severity: warn
 
-  - id: railway-general-knowledge/schema-url
-    type: config
-    target: "**/railway.json"
-    expect: "railway.com/railway.schema.json"
-    description: "railway.json must include $schema pointing to Railway schema URL"
-    severity: info
-
   - id: railway-general-knowledge/anti-permessage-deflate
     type: anti-pattern
     target: "apps/worker/src/**/*.ts"
@@ -103,7 +97,7 @@ rules:
 
   - id: railway-general-knowledge/iac-migration
     type: config
-    target: "**/railway.json"
+    target: ".railway/railway.ts"
     expect: '"railway.com/infrastructure-as-code"'
-    description: "Config as Code sunsetting Dec 1 2026. Plan IaC SDK migration. CryptoDuels: ya migrado a .railway/railway.ts"
+    description: "Config as Code sunsetting Dec 1 2026. Plan IaC SDK migration. CryptoDuels: ya migrado a .railway/railway.ts (reemplazo de railway.json)"
     severity: warn

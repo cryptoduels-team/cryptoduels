@@ -6,8 +6,8 @@ rules:
   - id: next-best-practices/version-next
     type: version
     target: "apps/web/package.json"
-    expect: "next@^16.3.6"
-    description: "CryptoDuels usa Next.js 16.3.6 (obligatorio por GHSA-vcvr-r3jv-pc5j RCE en next/og, minimo ^16.3.6)"
+    expect: "next@^16.3.7"
+    description: "CryptoDuels declara next: ^16.3.7, resuelto 16.3.7 en pnpm-lock.yaml, npm latest 16.3.8. >=16.3.6 obligatorio por GHSA-vcvr-r3jv-pc5j (RCE en next/og)."
     severity: error
 
   - id: next-best-practices/version-react
@@ -61,16 +61,16 @@ rules:
 
   - id: next-best-practices/config/cache-components-off
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "cacheComponents: true"
     description: "cacheComponents debe estar DESHABILITADO en CryptoDuels (nonce CSP incompatible con PPR)"
     severity: error
 
   - id: next-best-practices/config/react-compiler
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "reactCompiler"
-    description: "React Compiler debe estar habilitado en next.config.ts"
+    description: "React Compiler debe estar habilitado en next.config.mjs"
     severity: error
 
   - id: next-best-practices/config/proxy-ts
@@ -89,7 +89,7 @@ rules:
 
   - id: next-best-practices/config/turbopack
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "turbopack"
     description: "Turbopack config debe estar en top-level (no experimental.turbopack) en v16"
     severity: warn

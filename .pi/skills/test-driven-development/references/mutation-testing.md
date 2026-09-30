@@ -1,7 +1,7 @@
 # Mutation Testing con Stryker
 
-> Verificado: 2026-09-29 (Stryker 10.0.0 stable — 2026-08-14, latest stable; fast-check 4.10.2 latest; Biome 2.5.14 latest; Vitest 5.0.2 latest)
-> Stack CryptoDuels: Vitest 5.0.2 (worker + frontend), Hardhat 3 + node:test (contratos)
+> Verificado: 2026-09-29 (Stryker 10.0.0 stable — 2026-08-14, latest stable; fast-check 4.10.2 latest; Biome 2.5.14 latest; Vitest 5.0.3 latest)
+> Stack CryptoDuels: Vitest 5.0.1 (resuelto en pnpm-lock.yaml; última estable npm 5.0.3) (worker + frontend), Hardhat 3 + node:test (contratos)
 
 ## Overview
 
@@ -20,7 +20,7 @@
 | `@stryker-mutator/core` | **10.0.0** (2026-08-14) | Node 22+ requerido (BREAKING) |
 | `@stryker-mutator/vitest-runner` | 10.0.0 matching | Para CryptoDuels (worker + frontend) |
 | `@stryker-mutator/jest-runner` | matching | Si usas Jest (NO en CryptoDuels) |
-| `fast-check` | **4.10.2** | Property-based testing complementario |
+| `fast-check` | **4.10.1** (resuelto; última estable npm 4.10.2) | Property-based testing complementario |
 
 ### Stryker 10.0.0 — Breaking y cambios clave
 

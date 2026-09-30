@@ -14,8 +14,8 @@ rules:
   - id: next-upgrade/version-latest
     type: version
     target: "apps/web/package.json"
-    expect: "next@^16.3.5"
-    description: "Última versión estable: 16.3.5 (setiembre 2026)"
+    expect: "next@^16.3.7"
+    description: "Pin del proyecto: ^16.3.7, resuelto 16.3.7 en pnpm-lock.yaml. Última versión publicada: 16.3.8 (2026-09-30)"
     severity: warn
 
   - id: next-upgrade/config/proxy-exists
@@ -55,7 +55,7 @@ rules:
 
   - id: next-upgrade/config/turbopack-level
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "experimental.turbopack"
     description: "experimental.turbopack no tiene efecto en 16.2 — mover a top-level turbopack"
     severity: warn
@@ -69,21 +69,21 @@ rules:
 
   - id: next-upgrade/config/image-domains
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "domains"
     description: "images.domains deprecated — migrar a images.remotePatterns"
     severity: warn
 
   - id: next-upgrade/config/react-compiler
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "reactCompiler: true"
     description: "React Compiler 1.0 estable — debe estar habilitado"
     severity: error
 
   - id: next-upgrade/config/cache-components
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "cacheComponents"
     description: "experimental.dynamicIO y experimental.ppr eliminados — usar cacheComponents"
     severity: warn

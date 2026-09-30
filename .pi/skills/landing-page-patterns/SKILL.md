@@ -20,7 +20,7 @@ Conversion-focused landing page patterns for Web3 gaming. Cubre estructura, copy
 **Next.js 16.3.6 (2026-09-22): GHSA-vcvr-r3jv-pc5j — Remote Code Execution via `next/og` ImageResponse.**
 If the landing uses `next/og` for OG image generation or dynamic image responses, ensure `next` is bumped to `^16.3.7` in package.json. This is a critical RCE — untrusted input to ImageResponse headers/executable payloads. See [next.js releases](https://github.com/vercel/next.js/releases/tag/v16.3.6).
 
-**web-vitals 6.2.2 (2026-09-29):** Fixes pending LoAF (Layout Animations Frame) entries that could cause memory leaks. Update from 6.2.1. See [web-vitals v6.2.2](https://github.com/GoogleChrome/web-vitals/releases/tag/v6.2.2).
+**web-vitals 6.2.2 (2026-09-14):** Fixes pending LoAF (Layout Animations Frame) entries that could cause memory leaks. Update from 6.2.1. See [web-vitals v6.2.2](https://github.com/GoogleChrome/web-vitals/releases/tag/v6.2.2).
 
 ## Page Structure -- Above the Fold
 

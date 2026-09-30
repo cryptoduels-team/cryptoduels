@@ -3,7 +3,7 @@ name: nextjs-rate-limiting-protection
 description: Advanced Next.js 16+ API rate limiting with sliding window algorithms, token bucket patterns, GCRA leaky bucket, per-user/IP throttling, and DDoS mitigation. Use when implementing subscription-based rate limiting, protecting serverless APIs, or preventing abuse with tiered limits and proxy.ts integration.
 version: "2.6"
 verificado: 2026-09-23
-next_version: "16.3.6"
+next_version: "16.3.8"
 trigger: "cuando implementes rate limiting, proteccion API, DDoS, o throttling en Next.js"
 scope: frontend
 auto_invoke:
@@ -398,9 +398,17 @@ Siempre incluir headers informativos en respuestas rate-limited:
 
 > **Body-stream DoS (Oct 2025, fixed en 15.5.5 / 16.0.0)**: Ver `references/ddos-advanced.md` para defense-in-depth completo y patrón DAL.
 
-## Next.js 16.3.6 Impacto en Rate Limiting
+## Next.js 16.3.x Impacto en Rate Limiting
 
-Updated: 2026-09-23 (crypto-duels `next@^16.3.5` dist-tag → `16.3.6` latest stable)
+Updated: 2026-09-30 (crypto-duels `next@^16.3.7` → resuelto 16.3.7, npm latest **16.3.8**) — all releases are bugfix-only, no impact on rate limiting.
+
+### 16.3.8 — Latest Published (2026-09-30)
+
+Latest published version (npm dist-tag: latest). Bugfix-only, sin impacto en rate limiting.
+
+### 16.3.7 — Bugfix Backports (2026-09-29)
+
+Bugfix backports, sin impacto en rate limiting. Supercede 16.3.6.
 
 ### 16.3.6 — Security Patch (2026-09-22)
 

@@ -1,7 +1,7 @@
 # Property-Based Testing con fast-check
 
 > Verificado: 2026-09-29 (fast-check 4.10.2 — latest on npm, delta menor sobre 4.9)
-> Stack CryptoDuels: Vitest 5.0.2 + `@fast-check/vitest`
+> Stack CryptoDuels: Vitest 5.0.1 (resuelto en pnpm-lock.yaml; última estable npm 5.0.3) + `@fast-check/vitest`
 
 ## Overview
 
@@ -19,7 +19,7 @@ REFACTOR: Property tests sobreviven al refactor si los invariantes se mantienen
 
 | Pkg | Versión actual | Cambios relevantes |
 |---|---|---|
-| `fast-check` | **4.10.2** (2026-08+, latest npm) | Delta menor sobre 4.9.0 — sin breaking changes documentados |
+| `fast-check` | **4.10.1** (resuelto; última estable npm 4.10.2) | Delta menor sobre 4.9.0 — sin breaking changes documentados |
 | `fast-check` | **4.9.0** (2026-07-08) | `entityGraph` shrinkable, `chainUntil` arbitrary, `stringMatching` equiprobable fix, performance en `fc.integer`/`record`/`dictionary`/`webPath`/`webUrl`/`stringMatching` |
 | `fast-check` | **4.8.0** (2026-05-11) | `chainUntil` — arbitrary para chaining iterativo en loops |
 | `fast-check` | **4.7.0** (2026-04-18) | Unicode property escapes en `stringMatching`, `fc.json()` reversible |

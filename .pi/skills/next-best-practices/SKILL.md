@@ -11,7 +11,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-28. Proyecto CryptoDuels usa `next@^16.3.2` → resuelve a stable **16.3.6** (2026-09-22, CRITICAL RCE fix — GHSA-vcvr-r3jv-pc5j). Precedente: **16.3.5** (2026-09-22, security/stability patch + `viewTransition` flag removed, 5 backports), **16.3.4** (2026-08-31, bugfix-only; re-habilita AVIF Optimization #97949), **16.3.3** (2026-08-25, security release). Canary: **16.4.0-canary.x** (previews no estables — no presentar como disponible). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack memory eviction, root params, import.meta.glob stable. 16.3.1 trae: optimistic routing fix (#97325), headers() live view restore (#97311), back-before-hydration (#97321), literal exports in 'use cache' (#97312), HMR dynamic imports from layouts (#97317), Turbopack shared runtime fix (#96653). 16.3.3 parcha dos Critical CVEs (RCE Windows, AVIF RCE). Ver `nextjs16-skills` §Version History para detalle completo.
+> Verificado: 2026-09-30. Proyecto CryptoDuels usa `next@^16.3.7` → resuelto en pnpm-lock.yaml **16.3.7** (npm latest **16.3.8**, 2026-09-30). Precedente: **16.3.7** (2026-09-29, bugfix backports, sin breaking changes), **16.3.6** (2026-09-22, security fix — GHSA-vcvr-r3jv-pc5j CRITICAL RCE en next/og), **16.3.5** (2026-09-11, bugfix-only), **16.3.4** (2026-08-31, bugfix-only; re-habilita AVIF Optimization #97949), **16.3.3** (2026-08-25, security release). Canary: **16.4.0-canary.x** (previews no estables — no presentar como disponible). 16.3 introduce Instant Navigation, Partial Prefetching, Turbopack memory eviction, root params, import.meta.glob stable. 16.3.1 trae: optimistic routing fix (#97325), headers() live view restore (#97311), back-before-hydration (#97321), literal exports in 'use cache' (#97312), HMR dynamic imports from layouts (#97317), Turbopack shared runtime fix (#96653). 16.3.3 parcha dos Critical CVEs (RCE Windows, AVIF RCE). Ver `nextjs16-skills` §Version History para detalle completo.
 
 ## Context Economy
 
@@ -407,15 +407,17 @@ async headers() {
 
 > Fuentes: https://nextjs.org/blog/august-2026-security-release, https://github.com/vercel/next.js/security/advisories/GHSA-p293-qw3h-jr36, https://github.com/vercel/next.js/security/advisories/GHSA-2xp9-vwfh-vxw4
 
-**16.3.5** (2026-09-22 — SECURITY/STABILITY PATCH): 5 backports para estabilidad y seguridad. **Breaking change:** `viewTransition` flag eliminado de config (commit 82844866). Si tenias `experimental.viewTransition` en `next.config.ts`, eliminarlo. Backports: infinite recursion en testmode passthrough-fetch (#97691), build-error fix alias `@typescript/typescript6` (#97997), `crossOrigin` sin set en Turbopack manifests (#97930), y otros fixes de estabilidad.  
-> Fuente: https://github.com/vercel/next.js/releases/tag/v16.3.5
+**16.3.7** (2026-09-29 — bugfix backports): Backports de estabilidad sin breaking changes.  
+> Fuente: https://github.com/vercel/next.js/releases/tag/v16.3.7
 
-**16.3.6** (2026-09-22 — CRITICAL RCE FIX, latest stable): Parchea **GHSA-vcvr-r3jv-pc5j** — RCE en `next/og ImageResponse`. **Upgrade OBLIGATORIO para CryptoDuels si usas `next/og` para generar imagenes OG dinamicas via `ImageResponse`.** Este es el security release mas critico desde 16.3.3. No hay breaking changes.  
+**16.3.6** (2026-09-22 — CRITICAL RCE FIX): Parchea **GHSA-vcvr-r3jv-pc5j** — RCE en `next/og ImageResponse`. **Upgrade OBLIGATORIO para CryptoDuels si usas `next/og` para generar imagenes OG dinamicas via `ImageResponse`.** Este es el security release mas critico desde 16.3.3. No hay breaking changes.  
 > Fuente: https://github.com/vercel/next.js/security/advisories/GHSA-vcvr-r3jv-pc5j  
 > Fuente: https://github.com/vercel/next.js/releases/tag/v16.3.6
 
 > **Canary 16.4.0 (previews, NO estable)**: Pages Router React 18 deprecated en 16.4.0-canary.10 (#97689), opcion Cache Components en create-next-app (#97695), granular use-cache keys (#95233), PPR navigation() fixes (#98000). Cache Components NO promovido a stable entre 2026-08-26 y 2026-09-28. `viewTransition` flag eliminado definitivamente en 16.3.5 — no reintegrado en canary.
 > Fuente: https://github.com/vercel/next.js/releases
+
+> **Actual stable**: **16.3.8** (2026-09-30, npm latest). Ver https://github.com/vercel/next.js/releases/tag/v16.3.8
 
 > **Full CVE catalog**: ver skill `nextjs16-skills` §Version History.
 

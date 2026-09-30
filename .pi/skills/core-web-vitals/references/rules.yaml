@@ -75,21 +75,21 @@ rules:
 
   - id: core-web-vitals/config/react-compiler
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "reactCompiler"
     description: "React Compiler habilitado — memoizacion automatica granular reduce INP"
     severity: error
 
   - id: core-web-vitals/config/cache-components
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "cacheComponents"
     description: "Cache Components habilitado — static shell mejora TTFB/LCP y habilita Partial Prefetching"
     severity: warn
 
   - id: core-web-vitals/config/partial-prefetching
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "partialPrefetching"
     description: "Partial Prefetching (Next.js 16.3) — prefetchs shell reusable por ruta, no por enlace. Mejora navegacion CWV"
     severity: info

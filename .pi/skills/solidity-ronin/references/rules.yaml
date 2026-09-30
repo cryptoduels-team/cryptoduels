@@ -21,7 +21,7 @@ rules:
     type: anti-pattern
     target: "contracts/**/hardhat.config.*"
     expect: "@openzeppelin/hardhat-upgrades"
-    description: "@openzeppelin/hardhat-upgrades uses TransparentProxy internally — must use hardhat-deploy (Hardhat ^3.18.0, hardhat-deploy 2.0.30+)"
+    description: "@openzeppelin/hardhat-upgrades uses TransparentProxy internally — must use hardhat-deploy (Hardhat ^3.17.0 project pin; 3.18.0 latest, hardhat-deploy 2.0.30+)"
     severity: error
 
   - id: solidity-ronin/custom-errors

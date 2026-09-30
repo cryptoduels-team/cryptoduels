@@ -26,7 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-09-29 — Motion 13.4.5, RSC pattern, React 19.3, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-09-29 — Motion 13.4.6, RSC pattern, React 19.3, React Compiler 1.0 (CryptoDuels)
 
 ## Context Economy
 
@@ -72,7 +72,7 @@ metadata:
 | `propagate` | Control gesture propagation on nested motion elements |
 | `animate.addEffect()` | Register effects to drive non-DOM subjects (canvas/WebGL) |
 
-**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^13.4.0` (latest 13.4.5).
+**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^13.4.0` (latest 13.4.6).
 
 ```ts
 import { motion, AnimatePresence, useAnimate, stagger } from 'motion/react';

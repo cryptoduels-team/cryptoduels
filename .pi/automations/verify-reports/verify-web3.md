@@ -6,14 +6,14 @@ worktree `auto-a-skills-web3-run-3-20260929T1540`.
 
 ## Tabla resumen
 
-- [x] | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
-- [x] | frontend-web3 | 13 | 0 | 0 | 0 | 0 | 100% | Completo |
-- [x] | rns-integration | 10 | 0 | 0 | 0 | 0 | 100% | Completo |
-- [x] | ronin-waypoint-integration | 9 | 0 | 0 | 0 | 0 | 100% | Completo |
-- [x] | siwe-authentication | 11 | 0 | 0 | 0 | 0 | 100% | Completo (tras fix de regla ws-version) |
-- [x] | usdc-erc20-approval-flows | 16 | 0 | 0 | 0 | 0 | 100% | Completo |
-- [x] | game-result-verification | 11 | 0 | 2 | 0 | 0 | 85% | Completo con NOT_IMPL |
-- [x] | websocket-client-react | 15 | 0 | 1 | 0 | 0 | 94% | Completo con NOT_IMPL |
+| Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
+| frontend-web3 | 13 | 0 | 0 | 0 | 0 | 100% | Completo |
+| rns-integration | 10 | 0 | 0 | 0 | 0 | 100% | Completo |
+| ronin-waypoint-integration | 9 | 0 | 0 | 0 | 0 | 100% | Completo |
+| siwe-authentication | 11 | 0 | 0 | 0 | 0 | 100% | Completo (tras fix de regla ws-version) |
+| usdc-erc20-approval-flows | 16 | 0 | 0 | 0 | 0 | 100% | Completo |
+| game-result-verification | 11 | 0 | 2 | 0 | 0 | 85% | Completo con NOT_IMPL |
+| websocket-client-react | 15 | 0 | 1 | 0 | 0 | 94% | Completo con NOT_IMPL |
 
 Totales: 85 reglas OK, 0 VIOLATION, 3 NOT_IMPL, 0 DRIFT (1 detectado y corregido en esta run).
 

@@ -422,7 +422,7 @@ DevToolsActivePort websocket path sobre HTTP discovery (más fiable en Windows).
 El usuario ejecuta esto en **PowerShell** (no Git Bash):
 
 ```powershell
-Start-Process "C:\Program Files\Google\Chrome\Application\chrome.exe" -ArgumentList "--remote-debugging-port=9222","--remote-allow-origins=*","--user-data-dir=C:\Users\chris\AppData\Local\Google\Chrome\User Data\agent-browser-debug","http://localhost:3000"
+Start-Process "C:\Program Files\Google\Chrome\Application\chrome.exe" -ArgumentList "--remote-debugging-port=9222","--remote-allow-origins=*","--user-data-dir=%LOCALAPPDATA%\Google\Chrome\User Data\agent-browser-debug","http://localhost:3000"
 ```
 
 Esto abre una instancia de Chrome separada (perfil dedicado, no toca el Chrome normal)

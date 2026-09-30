@@ -217,9 +217,9 @@ export function WebVitals() {
 }
 ```
 
-### web-vitals library v6 (analytics custom) — pin 6.2.2
+### web-vitals library v6 (analytics custom) — versión objetivo 6.2.2 (no instalada)
 ```typescript
-// Version pin: web-vitals 6.2.2 (latest stable, 2026-09-14) — sin breaking changes desde v6.0.0
+// Versión objetivo del ecosistema: web-vitals 6.2.2 (latest stable, 2026-09-14) — sin breaking changes desde v6.0.0 — no es dependencia del proyecto
 // Fuente: https://github.com/GoogleChrome/web-vitals/releases/tag/v6.2.2 + CHANGELOG.md (main)
 // 6.2.2 (2026-09-14): cap pending LoAFs para evitar memory leak (PR #796)
 // 6.2.1 (2026-08-26): fix negative inputDelay en INP attribution (PR #789)
@@ -279,15 +279,29 @@ onLCP(m => analytics(m, {reportSoftNavs: true}), {reportSoftNavs: true})
 
 ## Next.js 16 — Cambios Relevantes
 
-### Actualidad: 16.3.6 latest stable (2026-09, bugfix-only)
-- Linea estable actual: **16.3.6**. 16.3.4 (2026-08-31) re-habilito AVIF (#97949), fix testmode fetch (#97691), fix TS alias (#97997), fix Turbopack crossOrigin (#97930). 16.3.5 y 16.3.6 son release de seguimiento (bugfix-only).
-- CryptoDuels: pinned `^16.3.2` → resuelve a **16.3.6**. Sin cambios de config respecto a 16.3.0.
+### Actualidad: 16.3.8 latest stable (2026-09-30, bugfix-only)
+- Linea estable actual: **16.3.8**. 16.3.7 (2026-09-29) y 16.3.6 (2026-09-22, security fix: GHSA-vcvr-r3jv-pc5j) son releases de seguimiento (bugfix-only). 16.3.4 (2026-08-31) re-habilito AVIF (#97949), fix testmode fetch (#97691), fix TS alias (#97997), fix Turbopack crossOrigin (#97930).
+- CryptoDuels: pinned `^16.3.7` → resuelto en pnpm-lock.yaml **16.3.7** (npm latest 16.3.8). Sin cambios de config respecto a 16.3.0.
 - [v16.3.4 release](https://github.com/vercel/next.js/releases/tag/v16.3.4)
 
+### 16.3.5 (2026-09-11, bugfix-only)
+- Release de seguimiento, bugfix-only. Sin CVEs nuevos.
+- [v16.3.5 release](https://github.com/vercel/next.js/releases/tag/v16.3.5)
+
+### 16.3.6 (2026-09-22, security fix)
+- Security fix: GHSA-vcvr-r3jv-pc5j (RCE en next/og ImageResponse).
+- [v16.3.6 release](https://github.com/vercel/next.js/releases/tag/v16.3.6)
+
+### 16.3.7 (2026-09-29, bugfix backports)
+- Bugfix backports. Supercede 16.3.6.
+- [v16.3.7 release](https://github.com/vercel/next.js/releases/tag/v16.3.7)
+
+### 16.3.8 (2026-09-30, latest published)
+- npm latest. Supersede 16.3.7.
+- [v16.3.8 release](https://github.com/vercel/next.js/releases/tag/v16.3.8)
+
 ### Actualidad anterior: 16.3.4 (2026-08-31, bugfix-only)
-- Release de seguimiento de 16.3.3: re-habilita **AVIF Image Optimization** ([#97949](https://github.com/vercel/next.js/pull/97949)), fix recursion infinita en testmode passthrough fetch ([#97691](https://github.com/vercel/next.js/pull/97691)), fix alias `@typescript/typescript6` en build ([#97997](https://github.com/vercel/next.js/pull/97997)), fix `crossOrigin` sin set en manifests Turbopack ([#97930](https://github.com/vercel/next.js/pull/97930)).
 - Release de seguimiento de 16.3.3: re-habilita **AVIF Image Optimization** ([#97949](https://github.com/vercel/next.js/pull/97949)), fix recursion infinita en testmode passthrough fetch ([#97691](https://github.com/vercel/next.js/pull/97691)), fix alias `@typescript/typescript6` en build ([#97997](https://github.com/vercel/next.js/pull/97997)), fix `crossOrigin` sin set en manifests Turbopack ([#97930](https://github.com/vercel/next.js/pull/97930)). [v16.3.4 release](https://github.com/vercel/next.js/releases/tag/v16.3.4)
-- CryptoDuels: pinned `^16.3.2` → resuelve a **16.3.4** (2026-08-31). Sin cambios de config respecto a 16.3.0.
 
 ### 16.2 Estable (marzo 2026) — CWV
 - **~50% faster rendering** en server — mejora TTFB y LCP directo
@@ -337,4 +351,4 @@ export default nextConfig
 - INP señal primaria → ya lo era desde marzo 2024
 - CWV tightening a 0.05 para CLS → mencionado pero sin timeline
 
-> Verificado: 2026-09-28 — web-vitals **6.2.2** (Soft Nav support, bfcache INP, RequestIdleCallback cap, reportSoftNavs, navigationURL, includeProcessedEventEntries=false by default; fixes post-6.0.0: LCP attribution buffer 6.1.0 #776, interaction count scoping 6.1.1 #783, spurious CLS=0 post-bfcache 6.2.0 #786, negative inputDelay INP attribution 6.2.1 #789, LoAF memory leak cap 6.2.2 #796), Google thresholds estables (LCP≤2.5s/4.0s INP≤200ms/500ms CLS≤0.1/0.25), CrUX data, Next.js **16.3.6** latest stable (bugfix-only, 16.3.4 fue base con AVIF #97949), render 16.2 +50%/Turbopack Server Fast Refresh/SRI, Next.js 16.3 estable (Partial Prefetching, Instant Navigations, Memory Eviction), React 19.3.0, scheduler.yield() Chrome 129+ (Chrome/Edge/FF 142+), web.dev/top-cwv actualizado, fetchpriority high (LCP 35% detectable), LoAF/INP attribution, iframe INP cross-thread warning (web.dev/optimize-inp). Fuentes version: web-vitals [releases/v6.2.2](https://github.com/GoogleChrome/web-vitals/releases/tag/v6.2.2) + [CHANGELOG](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/CHANGELOG.md); Next.js [releases/tag/v16.3.4](https://github.com/vercel/next.js/releases/tag/v16.3.4). web.dev/vitals last update 2024-10-31 (stable metrics), web.dev/optimize-inp last update 2025-09-02, web.dev/defining-thresholds last update 2025-05-07, web.dev/optimize-lcp last update 2025-03-31.
+> Verificado: 2026-09-30 — web-vitals **6.2.2** (Soft Nav support, bfcache INP, RequestIdleCallback cap, reportSoftNavs, navigationURL, includeProcessedEventEntries=false by default; fixes post-6.0.0: LCP attribution buffer 6.1.0 #776, interaction count scoping 6.1.1 #783, spurious CLS=0 post-bfcache 6.2.0 #786, negative inputDelay INP attribution 6.2.1 #789, LoAF memory leak cap 6.2.2 #796), Google thresholds estables (LCP≤2.5s/4.0s INP≤200ms/500ms CLS≤0.1/0.25), CrUX data, Next.js **16.3.8** latest stable (npm latest, 2026-09-30; bugfix-only, 16.3.7 resuelto en pnpm-lock.yaml), render 16.2 +50%/Turbopack Server Fast Refresh/SRI, Next.js 16.3 estable (Partial Prefetching, Instant Navigations, Memory Eviction), React 19.3.0, scheduler.yield() Chrome 129+ (Chrome/Edge/FF 142+), web.dev/top-cwv actualizado, fetchpriority high (LCP 35% detectable), LoAF/INP attribution, iframe INP cross-thread warning (web.dev/optimize-inp). Fuentes version: web-vitals [releases/v6.2.2](https://github.com/GoogleChrome/web-vitals/releases/tag/v6.2.2) + [CHANGELOG](https://raw.githubusercontent.com/GoogleChrome/web-vitals/main/CHANGELOG.md); Next.js [releases/tag/v16.3.4](https://github.com/vercel/next.js/releases/tag/v16.3.4). web.dev/vitals last update 2024-10-31 (stable metrics), web.dev/optimize-inp last update 2025-09-02, web.dev/defining-thresholds last update 2025-05-07, web.dev/optimize-lcp last update 2025-03-31.

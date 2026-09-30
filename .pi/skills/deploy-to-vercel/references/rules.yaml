@@ -19,9 +19,9 @@ rules:
 
   - id: deploy-to-vercel/config-next-image-qualities
     type: config
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "qualities"
-    description: "next.config.ts must define images.qualities array (Next.js 16 requirement)"
+    description: "next.config.mjs must define images.qualities array (Next.js 16 requirement)"
     severity: error
 
   - id: deploy-to-vercel/anti-priority-prop
@@ -47,7 +47,7 @@ rules:
 
   - id: deploy-to-vercel/anti-cache-components-nonce
     type: anti-pattern
-    target: "apps/web/next.config.ts"
+    target: "apps/web/next.config.mjs"
     expect: "cacheComponents"
     description: "NEVER enable cacheComponents with nonce-based CSP (incompatible)"
     severity: error

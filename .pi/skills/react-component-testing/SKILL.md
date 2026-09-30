@@ -34,9 +34,9 @@ auto_invoke:
 
 > **jsdom 30 — Node.js compatibility** (CRITICO para CryptoDuels): jsdom 30.x requiere Node **>= 22.22.2** (`^22.22.2 || >=26.0.0`). CryptoDuels ya en Node 22 ✅.
 
-> **jsdom 30.1.1** (patch, 2026-09-29): `Request` con `Blob` body en jsdom 28+ compatibility, `DOMException` stack trace fix. Minor patch — no behavior change expected. (fuente: [jsdom 30.1.1 on npm](https://registry.npmjs.org/jsdom/30.1.1))
+> **jsdom 30.1.1** (patch, 2026-09-29): `Request` con `Blob` body en jsdom 28+ compatibility, `DOMException` stack trace fix. Minor patch — no behavior change expected. (fuente: [jsdom 30.1.1 on npm](https://registry.npmjs.org/jsdom/30.1.1)). CryptoDuels installs 30.1.0.
 
-> **Vitest 5.0.2** (2026-09-25 — latest stable): Patch release on 5.0.1. Bug fixes: `expect.toMatchObject` with asymmetric matchers (#11100), spy stack overflow when spying on `Set.prototype.add` (#11299), reporter `hanging-process` uses entrypoint ESM (#11316), binds `process` when global is overwritten (#11343), jsdom `Request` with `Blob` body in jsdom 28+ (#11295). No breaking changes vs 5.0.1. (fuente: [v5.0.2 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2))
+> **Vitest 5.0.2** (2026-09-25): Patch release on 5.0.1. Bug fixes: `expect.toMatchObject` with asymmetric matchers (#11100), spy stack overflow when spying on `Set.prototype.add` (#11299), reporter `hanging-process` uses entrypoint ESM (#11316), binds `process` when global is overwritten (#11343), jsdom `Request` with `Blob` body in jsdom 28+ (#11295). No breaking changes vs 5.0.1. CryptoDuels installs 5.0.1. (fuente: [v5.0.2 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.2))
 
 > **Vitest 5.0.1** (2026-09-15): Patch release on 5.0.0. Bug fixes: UI trace view (#11189/#11190), `vitest list` exit code (#11145/#11146), automock prototype recursion (#11195), false import resolution (#11196), cache metadata cleanup (#11196), `toMatchAriaSnapshot` return value (#11208), fakeTimers queueMicrotask/nextTick (#11261), deepMerge prototype handling (#11215), Deprecated `deps.optimizer.web` warning (#11214). (fuente: [v5.0.1 release](https://github.com/vitest-dev/vitest/releases/tag/v5.0.1))
 
@@ -50,8 +50,8 @@ auto_invoke:
 >
 > | Package | Version actual (repo) | Ultima estable (ecosistema) | Node ≥ requirement | Match? |
 > |---------|---------------|----------------|--------------------|--------|
-> | Vitest | **5.0.2** (apps/web, apps/worker, packages/shared) | **5.0.2** | 22+ | ✅ latest |
-> | jsdom | **30.1.1** | **30.1.1** | **22.22.2+** (30.x) | ✅ latest |
+> | Vitest | **5.0.1** (apps/web, apps/worker, packages/shared) | **5.0.3** | 22+ | ✅ sin breaking delta |
+> | jsdom | **30.1.0** | **30.1.1** | **22.22.2+** (30.x) | ✅ sin breaking delta |
 > | @testing-library/react | **16.3.3** | **16.3.3** | 18+ | ✅ latest |
 > | @testing-library/jest-dom | **7.0.1** | **7.0.1** | 22+ (7.0+) | ✅ latest |
 > | @testing-library/user-event | **14.6.7** | **14.6.7** | 18+ | ✅ latest |
