@@ -1,0 +1,71 @@
+name: Bug report
+description: Something in the code, contracts, or infrastructure is broken.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search open **and** closed issues first — a duplicate costs everyone time.
+        Security vulnerabilities do not go here; follow the private process in
+        `docs/product/SECURITY.md`.
+
+  - type: input
+    id: summary
+    attributes:
+      label: What broke
+      description: One sentence. A developer should understand the issue from the title alone.
+      placeholder: Matchmaking queue accepts a second join for the same duel
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: Expected vs actual
+      description: What you expected, and what happened instead.
+      placeholder: |
+        Expected: the second join is rejected with QUEUE_ALREADY_JOINED.
+        Actual: two duels are created for one wallet.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: Minimal, numbered, copy-pasteable. Name the network, wallet and game where relevant.
+      render: shell
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Logs, transaction hash, screenshot or console output. Attach files after creation with `gh issue comment <n> --attach <file>`.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Pick the closest one.
+      options:
+        - contracts / on-chain
+        - worker / websocket / redis
+        - web / lobby / games UI
+        - wallet / USDC flows
+        - CI / tooling / hooks
+        - other
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched open and closed issues for a duplicate
+          required: true
+        - label: This is not a security vulnerability (those go through docs/product/SECURITY.md)
+          required: true
