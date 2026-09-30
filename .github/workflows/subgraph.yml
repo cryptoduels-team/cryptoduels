@@ -1,6 +1,8 @@
 # Subgraph CI gate for CryptoDuels — codegen, build, and test.
 #
-# Trigger: pull_request and push to main, only when subgraph files change.
+# Trigger: 4-day cron schedule (protects the 2,000-min GitHub-hosted quota);
+# push/PR exist only to show a visible SKIPPED check at zero cost.
+# Every real job is gated to `github.event_name == 'schedule'`.
 # Runs graph codegen, graph build, and graph test (matchstick-as 0.5.0)
 # on Ubuntu to ensure the matchstick binary runs correctly.
 

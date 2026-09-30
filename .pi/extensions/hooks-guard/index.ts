@@ -176,10 +176,13 @@ export function findBlockedWritePath(filePath: string): string | undefined {
 
 const PROTECTED_REFS: readonly string[] = ['main', 'master'];
 
-/** Split a compound command so `cd repo && git push origin main` is caught. */
+/** Split a compound command so `cd repo && git push origin main` is caught.
+ * The single-`|` alternative carries a negative lookbehind so the clobber
+ * operators `>|` and `>>|` (and `n>|`) are never split away from their
+ * target — `cmd >| pnpm-lock.yaml` must stay one segment to be detected. */
 function commandSegments(command: string): string[] {
   return command
-    .split(/\r?\n|&&|\|\||;|\|/)
+    .split(/\r?\n|&&|\|\||;|(?<!>)\|/)
     .map((segment) => segment.trim())
     .filter((segment) => segment.length > 0);
 }

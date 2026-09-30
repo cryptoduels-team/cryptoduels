@@ -6,5 +6,22 @@
       "reviewDate": "2026-06-25"
     }
   },
-  "entries": {}
+  "entries": {
+    "GHSA-mp2f-45pm-3cg9": {
+      "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — archive extraction path traversal; no patched version upstream",
+      "reviewDate": "2026-09-30"
+    },
+    "GHSA-hrh2-vp3x-79xf": {
+      "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — symlink-chain path traversal; no patched version upstream",
+      "reviewDate": "2026-09-30"
+    },
+    "GHSA-h39j-r5qq-r9mm": {
+      "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — zip-slip arbitrary file write; no patched version upstream",
+      "reviewDate": "2026-09-30"
+    },
+    "GHSA-jwp9-9v96-94mx": {
+      "reason": "dev-only chain `subgraph > @graphprotocol/graph-cli > decompress` — arbitrary hardlink creation; no patched version upstream",
+      "reviewDate": "2026-09-30"
+    }
+  }
 }

@@ -306,24 +306,36 @@ describe('findBlockedCommand', () => {
     assert.equal(findBlockedCommand('pnpm vitest run'), undefined);
   });
 
-  // ---- R4-tokenize-tab: tokenizer must split on ANY whitespace, not just space ----
-  test('R4-tab: sed with tabs on lockfile is blocked', () => {
+  // ---- tokenizer splits on ANY whitespace (tabs included), not just spaces ----
+  test('tab-separated sed command on a lockfile is blocked', () => {
     // Tab-separated tokens; if tokenizer only splits on space, this becomes
     // one giant token and never dispatches. Must be BLOCKED.
     assert.notEqual(findBlockedCommand("sed\t-i\t's/a/b/'\tpnpm-lock.yaml"), undefined);
   });
 
-  test('R4-tab regression: git with tabs on lockfile stays allowed', () => {
+  test('tab-separated git reader on a lockfile stays allowed', () => {
     // Reading a lockfile with tab separators must stay allowed.
     assert.equal(findBlockedCommand('git\tdiff\tpnpm-lock.yaml'), undefined);
   });
 
-  // ---- R2-suspect-bare-target-index: bare operator next-token resolution ----
-  test('R2-bareop: empty operand after second >> resolves from next token', () => {
+  // ---- bare operator with no inline target resolves from the next token ----
+  test('bare operator after an earlier operator resolves from the next token', () => {
     // `cmd a>b>> pnpm-lock.yaml` — the bare >> has no inline target;
     // the original code used tokens[tokenIndex + j + 1] which for j=1
     // resolves to undefined instead of the actual next token.
     assert.notEqual(findBlockedCommand('cmd a>b>> pnpm-lock.yaml'), undefined);
+  });
+
+  test('force-clobber >| on a lockfile is blocked', () => {
+    // `cmd >| pnpm-lock.yaml` — force-clobber `>|` operator consumes `|`,
+    // bare target = next token (pnpm-lock.yaml). Must be BLOCKED.
+    assert.notEqual(findBlockedCommand('cmd >| pnpm-lock.yaml'), undefined);
+  });
+
+  test('append-clobber >>| on a lockfile is blocked', () => {
+    // `cmd >>| pnpm-lock.yaml` — append-clobber operand is exactly `|`,
+    // which dispatches through the same bare-target path as `>|`.
+    assert.notEqual(findBlockedCommand('cmd >>| pnpm-lock.yaml'), undefined);
   });
 });
 
