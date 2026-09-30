@@ -5,6 +5,7 @@
  * @tanstack/react-query. We mock both to test the provider shell in isolation.
  */
 
+import type { WsErrorNumber } from '@cryptoduels/shared/types/message-server';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
@@ -46,6 +47,7 @@ vi.mock('@/shared/lib/toast', () => ({
 
 // ── Imports (after mocks) ───────────────────────────────────────────────
 
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { toast } from '@/shared/lib/toast';
 import { gameReducer } from './state/game-reducer';
 // Internal reducer types live in `state/game-state` — the provider
@@ -226,7 +228,7 @@ describe('WebSocketProvider', () => {
     act(() => {
       capturedOnMessage?.({
         type: 'error',
-        payload: { code: 'CHESS_GAME_NOT_FOUND' },
+        payload: { code: WsErrorCode.DUEL_NOT_FOUND },
       });
     });
     expect(toast.error).not.toHaveBeenCalled();
@@ -237,7 +239,7 @@ describe('WebSocketProvider', () => {
     act(() => {
       capturedOnMessage?.({
         type: 'error',
-        payload: { code: 'PONG_GAME_NOT_FOUND' },
+        payload: { code: WsErrorCode.DUEL_NOT_FOUND },
       });
     });
     expect(toast.error).not.toHaveBeenCalled();
@@ -248,7 +250,7 @@ describe('WebSocketProvider', () => {
     act(() => {
       capturedOnMessage?.({
         type: 'error',
-        payload: { code: 'INTERNAL_ERROR' },
+        payload: { code: WsErrorCode.INTERNAL_ERROR },
       });
     });
     // INTERNAL_ERROR has a localized description in ERROR_DESCRIPTIONS
@@ -260,11 +262,11 @@ describe('WebSocketProvider', () => {
     act(() => {
       capturedOnMessage?.({
         type: 'error',
-        payload: { code: 'GOLDEN_RETRIEVER_DETECTED' as any },
+        payload: { code: 9999 as WsErrorNumber },
       });
     });
     // No entry in ERROR_DESCRIPTIONS → falls back to the raw code string
-    expect(toast.error).toHaveBeenCalledWith('Error', 'GOLDEN_RETRIEVER_DETECTED');
+    expect(toast.error).toHaveBeenCalledWith('Error', '9999');
   });
 
   it('8c — acks a chess:game_start once the client is matched for that duel', () => {
