@@ -100,6 +100,14 @@ paths absolutos locales en `agent-browser` / `expect-cli`, y C14.
 | Commit | Contenido |
 |---|---|
 | `b7098757` | `fix(skills): correct version claims and dead rule targets` — 51 ficheros, +175/−138, 100% `.pi/**` |
+| `b1a5d915` | `docs(skills): record follow-up fix evidence` — esta feature doc |
+| `dc8279b3` | `docs(skills): record skills refresh merge evidence` — feature doc del merge de los 10 PRs |
+
+**Entrega**: PR **#1358** `fix(skills): correct version claims and dead rule targets`.
+
+**Issues de deuda pendientes de abrir**: bloqueados hasta que el PR **#1359**
+(`feat(repo): add YAML issue forms`) haga merge — la skill `issue-creation` exige
+discover de los Issue Forms en el default branch antes de cualquier escritura.
 
 Ejecución: writers en serie por lote (A, B, C1, C2) + correcciones inline del orquestador.
 
