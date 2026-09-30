@@ -127,7 +127,7 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 
 | Hook | Chain |
 |------|-------|
-| pre-commit | PATH bootstrap → collect_staged → Biome staged → supply-chain freshness → .only/.skip/.todo → storage-drift → Solhint/Aderyn → GGA → TruffleHog |
+| pre-commit | PATH bootstrap → collect_staged → Biome staged → audit-allowlist expiry → supply-chain freshness → .only/.skip/.todo → storage-drift → Solhint/Aderyn → GGA → TruffleHog |
 | pre-push | PATH bootstrap → F3-G7 file-size gate → type-check → Semgrep → TruffleHog (pushed range) |
 | commit-msg | PATH bootstrap → commitlint |
 | post-merge | PATH bootstrap → `pnpm install` si lockfile/package.json cambiaron |
@@ -141,11 +141,12 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 2. **collect_staged helper** — `scripts/hooks/collect-staged.sh`. Copia archivos staged al directorio destino preservando estructura de directorios (evita colisiones de basename en scans posteriores).
 3. **Biome staged check** — `biome check --staged` sobre archivos staged filtrados por extensión (`.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.json`, `.jsonc`, `.css`). Sin `eval`, el exit code de Biome decide. Warnings pasan (no es bloqueante). Si `pnpm` no está en PATH → skip + warn.
 4. **Supply-chain freshness gate** — `scripts/hooks/check-new-deps.mjs`. Bloquea commits que añaden o bump dependencies con versiones publicadas hace menos de 7 días. Exceptions file: `scripts/hooks/dependency-exceptions.txt`. Si el lockfile está staged → `pnpm audit --prod --audit-level high`.
-5. **.only/.skip/.todo policy** — `scripts/check-skip-todo-markers.mjs`. Bloquea `.only` sin remediar, `it.todo` sin marker `// TODO-SPEC:`, `test.skip(true,...)` sin marker `// BLOCKED-BY:`.
-6. **Storage-drift gate** — `scripts/check-storage-on-dep-bump.mjs`. Si el commit bupa una dependency `@openzeppelin/*`, ejecuta el storage check para detectar AST drift.
-7. **Solhint + Aderyn** — Si hay archivos `.sol` staged (`--diff-filter=ACMR`), corre `solhint` sobre staged files, luego Aderyn sobre producción contracts (`--highs-only`, custom detector check para `cryptoduels-player-single-duel` y `cryptoduels-vrf-callback-safety`). Aderyn crash → warn + skip; findings → block.
-8. **GGA review** — `gga run` (provider leído de `.gga`, hoy `pi:nan/qwen3.6`). Si GGA CLI no está instalado → skip + warn. Si provider CLI no está → skip + warn. Si RULES_FILE no existe → skip + warn. Si falla → block.
-9. **TruffleHog staged scan** — Solo si hay staged files (`--diff-filter=ACMR`). Usa `collect_staged` preservando estructura de directorios, `-x .trufflehogignore` (single exclude file). Si no hay staged → skip silencioso. Si collection falla → block. Si encuentra secreto verificado → block.
+5. **Audit-allowlist expiry gate** — `scripts/hooks/check-allowlist-expiry.mjs`. Bloquea si: `expiresAt` ausente/inválido o vencido (`expiresAt < hoy`, con "hoy" = fecha UTC canónica); `reviewDate` ausente/inválida o futura (clock drift); un GHSA listado en `audit.ignore` (pnpm-workspace.yaml) sin entrada en `.audit-allowlist.json`; o una entrada huérfana en la allowlist que ya no está en `audit.ignore`. Fail-closed también si `.audit-allowlist.json` o `pnpm-workspace.yaml` no se pueden leer (archivos trackeados: ausencia = estado roto). Si `node` no está en PATH → skip + warn. Fundamento de política: ENISA *Secure by Design and Default Playbook* ("Risk Acceptance & Exceptions policy") y CISA *Defense in Depth* ("documenting any exceptions to security policy").
+6. **.only/.skip/.todo policy** — `scripts/check-skip-todo-markers.mjs`. Bloquea `.only` sin remediar, `it.todo` sin marker `// TODO-SPEC:`, `test.skip(true,...)` sin marker `// BLOCKED-BY:`.
+7. **Storage-drift gate** — `scripts/check-storage-on-dep-bump.mjs`. Si el commit bupa una dependency `@openzeppelin/*`, ejecuta el storage check para detectar AST drift.
+8. **Solhint + Aderyn** — Si hay archivos `.sol` staged (`--diff-filter=ACMR`), corre `solhint` sobre staged files, luego Aderyn sobre producción contracts (`--highs-only`, custom detector check para `cryptoduels-player-single-duel` y `cryptoduels-vrf-callback-safety`). Aderyn crash → warn + skip; findings → block.
+9. **GGA review** — `gga run` (provider leído de `.gga`, hoy `pi:nan/qwen3.6`). Si GGA CLI no está instalado → skip + warn. Si provider CLI no está → skip + warn. Si RULES_FILE no existe → skip + warn. Si falla → block.
+10. **TruffleHog staged scan** — Solo si hay staged files (`--diff-filter=ACMR`). Usa `collect_staged` preservando estructura de directorios, `-x .trufflehogignore` (single exclude file). Si no hay staged → skip silencioso. Si collection falla → block. Si encuentra secreto verificado → block.
 
 **pre-push** (`scripts/hooks/pre-push.sh`):
 
@@ -227,6 +228,8 @@ Nuevo hook (T3). Solo en branch checkout (`flag=1`). Detecta cambios en `pnpm-lo
 - `scripts/hooks/collect-staged.sh` (preserves nested paths)
 - `scripts/hooks/check-new-deps.mjs` (supply-chain freshness gate)
 - `scripts/hooks/check-new-deps.test.mjs` (tests para freshness gate)
+- `scripts/hooks/check-allowlist-expiry.mjs` (audit-allowlist expiry gate)
+- `scripts/hooks/check-allowlist-expiry.test.mjs` (tests para expiry gate)
 - `scripts/hooks/dependency-exceptions.txt` (lista blanca de deps)
 - `scripts/hooks/post-checkout.sh` (nuevo hook)
 

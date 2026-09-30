@@ -2,7 +2,8 @@
 # CryptoDuels pre-commit security chain (versioned, installed by simple-git-hooks).
 #
 # Chain: PATH bootstrap → collect_staged helper → Biome staged check →
-# supply-chain freshness gate → .only/.skip/.todo policy → storage-drift gate
+# supply-chain freshness gate → audit-allowlist expiry gate →
+# .only/.skip/.todo policy → storage-drift gate
 # → Solhint + Aderyn → GGA review.
 #
 # First-party file. simple-git-hooks writes the wrapper (RC source + SKIP
@@ -54,6 +55,20 @@ if command -v node >/dev/null 2>&1; then
   fi
 else
   echo "Supply-chain gate: node not found on PATH — skipping freshness check."
+fi
+
+# === Audit-allowlist expiry gate (R4-policy-as-code) ===
+# Block commits where security-allowlist entries violate policy:
+#   expired expiresAt, missing expiresAt, future-dated reviewDate,
+#   GHSA in audit.ignore without allowlist entry, orphan allowlist entry.
+# Fail-closed: missing allowlist file = block.
+if command -v node >/dev/null 2>&1; then
+  if ! node scripts/hooks/check-allowlist-expiry.mjs; then
+    echo "Audit-allowlist expiry gate: blocked — a security-allowlist entry violates policy. See above for details."
+    exit 1
+  fi
+else
+  echo "Audit-allowlist expiry gate: node not found on PATH — skipping expiry check."
 fi
 
 # === .only / .skip / .todo policy enforce (F3-G2 / F3-G2b) ===

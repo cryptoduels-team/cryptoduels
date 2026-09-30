@@ -329,13 +329,17 @@ describe('findBlockedCommand', () => {
   test('force-clobber >| on a lockfile is blocked', () => {
     // `cmd >| pnpm-lock.yaml` — force-clobber `>|` operator consumes `|`,
     // bare target = next token (pnpm-lock.yaml). Must be BLOCKED.
-    assert.notEqual(findBlockedCommand('cmd >| pnpm-lock.yaml'), undefined);
+    const result = findBlockedCommand('cmd >| pnpm-lock.yaml');
+    assert.notEqual(result, undefined);
+    assert.ok(typeof result === 'string' && /pnpm install/.test(result));
   });
 
   test('append-clobber >>| on a lockfile is blocked', () => {
     // `cmd >>| pnpm-lock.yaml` — append-clobber operand is exactly `|`,
     // which dispatches through the same bare-target path as `>|`.
-    assert.notEqual(findBlockedCommand('cmd >>| pnpm-lock.yaml'), undefined);
+    const result = findBlockedCommand('cmd >>| pnpm-lock.yaml');
+    assert.notEqual(result, undefined);
+    assert.ok(typeof result === 'string' && /pnpm install/.test(result));
   });
 });
 

@@ -108,6 +108,7 @@ overrides:
   # affected (github.com/advisories/GHSA-5j98-mcp5-4vw2).
   # `^11.1.0` is the minimal fix inside graph-cli's own major;
   # validated with `graph codegen` + `graph build` + subgraph node tests.
+  "glob@>=10.2.0 <10.5.0": "^10.5.0" # GHSA-5j98-mcp5-4vw2 / CVE-2025-64756 second affected range (patched 10.5.0); preventive — no consumer resolves glob 10.2–10.4 today, keeping the override set aligned with the advisory's full affected matrix
   "glob@>=11.0.0 <11.1.0": "^11.1.0"
   # GHSA-v56q-mh7h-f735 + GHSA-wf6x-7x77-mvgw + GHSA-xvcm-6775-5m9r (high):
   # prototype pollution + DoS. Single union selector because overlap
@@ -126,13 +127,11 @@ overrides:
 # (Engram: tech-debt/supply-chain/decompress-graphcli). ignorePrune drops each
 # entry automatically as soon as an upstream fix lands, so the list cannot rot.
 #
-# Governance: each ignore entry follows the repo's `.audit-allowlist.json`
-# policy (expires 90 days after reviewDate → re-review by 2026-12-29). The
-# `.audit-allowlist.json` "entries" object records reason + reviewDate for
-# every ignored advisory. ESCALATION rule: if any of these GHSAs appears in a
-# `pnpm audit --prod` chain, or if graph-cli stops depending on decompress,
-# this tolerance is void — fix or drop the dependency and remove the entry.
-# `ignorePrune` additionally auto-drops entries once upstream publishes a fix.
+# POLICY: each ignore follows .audit-allowlist.json (expires 90d after
+# reviewDate → re-review by 2026-12-29, enforced by the pre-commit expiry gate).
+# ESCALATION: prod-chain appearance or graph-cli dropping decompress voids
+# this tolerance — fix, drop the dep, and remove the entry.
+# AUTOCLEAN: ignorePrune drops entries once upstream publishes a fix.
 audit:
   ignorePrune: true
   ignore:
