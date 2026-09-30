@@ -1,0 +1,81 @@
+name: Tech debt
+description: Known, evidenced debt that should be scheduled — dead rule targets, stale claims, missing checks.
+title: "[Tech debt]: "
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this only for debt that is **already known and evidenced** — cite the
+        file and line. Bugs belong in `Bug report`; security issues go through
+        `docs/product/SECURITY.md`.
+
+  - type: input
+    id: summary
+    attributes:
+      label: What is the debt
+      description: One sentence. Someone scanning the backlog should get it from the title alone.
+      placeholder: Ten verify-skills rules target the non-existent **/railway.json
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Exact file:line, rule id, or the command output that proves it. Evidence is what makes this schedulable rather than a guess.
+      placeholder: |
+        grep -rn 'target:.*railway.json' .pi/skills/*/references/rules.yaml
+        -> 9 matches; the file was migrated to .railway/railway.ts
+    validations:
+      required: true
+
+  - type: textarea
+    id: impact
+    attributes:
+      label: Impact
+      description: What it costs today. For verification rules, say whether the rule reports a false OK, a false violation, or never runs.
+      placeholder: Rules report OK without evaluating, so drift goes unnoticed.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposed
+    attributes:
+      label: Proposed fix
+      description: The smallest change that closes it. Optional if you only want it triaged.
+
+  - type: dropdown
+    id: category
+    attributes:
+      label: Category
+      options:
+        - Dead rule target (path does not exist)
+        - Stale or wrong version claim
+        - Missing or skipped check
+        - Documentation accuracy
+        - Tooling / hooks / CI
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: priority
+    attributes:
+      label: Priority
+      options:
+        - Low — cosmetic or already mitigated
+        - Medium — silent wrong output, no code impact
+        - High — hides a real defect or blocks a workflow
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: preflight
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched open and closed issues for a duplicate
+          required: true
+        - label: I attached evidence (file:line or command output), not just an opinion
+          required: true
