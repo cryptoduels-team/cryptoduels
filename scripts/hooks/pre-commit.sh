@@ -68,7 +68,7 @@ if command -v node >/dev/null 2>&1; then
     exit 1
   fi
 else
-  echo "Audit-allowlist expiry gate: node not found on PATH — skipping expiry check."
+  echo "WARN: Audit-allowlist expiry gate — node not found on PATH. The allowlist policy is NOT being enforced on this commit. Fix PATH via scripts/hooks/path-bootstrap.sh and retry."
 fi
 
 # === .only / .skip / .todo policy enforce (F3-G2 / F3-G2b) ===
