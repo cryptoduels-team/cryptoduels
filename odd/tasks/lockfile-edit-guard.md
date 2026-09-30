@@ -135,6 +135,26 @@ con TDD (rojo observado en los 3):
 3. `resolveRedirectOperand` no comprobaba dígitos en `>&word` (§3.6.8 fd-dup)
    → `>&1` se clasificaba como path.
 
+### Ship (2026-09-30) — audit pre-existente resuelto en el PR
+
+- Gate de review propio del repo (enterprise-review/Engram): sin estado →
+  el director eligió **skip-review** (anotado en PR body); la review nativa
+  (gentle/RDD) aprobó el candidato dos veces con receipts quemados.
+- `pnpm audit --prod --audit-level moderate` (job programado de
+  `security-audit.yml`) estaba **ROJO en main desde 2026-09-29**:
+  `brace-expansion@5.0.9` (GHSA-qhr7-859c-m2p7, GHSA-6j4f-j2g-mc7p,
+  GHSA-q2hr-2g5m-vwhr). Pre-existente, sin relación con el diff del guard.
+- Fix **en rango** (el padre minimatch declara `^5.0.x`; no hizo falta
+  override de major): `pnpm update brace-expansion -r` → 5.0.9→5.0.12 y
+  1.1.18→1.1.21 (ambas publicadas 2026-09-14, 15.5d > freshness gate de 7d).
+- Evidencia: prod audit **exit 0** ("No known vulnerabilities found");
+  `pnpm test:hooks` 135/135; `turbo type-check` 5/5;
+  `pnpm --filter web build` OK (serwist es la cadena afectada);
+  diff del lockfile = 8 líneas, `lockfileVersion 9.0` intacto,
+  `packageManager pnpm@12.5.1` = versión de CI.
+- Deuda restante: 15 vulns **solo dev** (pre-existentes; el CI gatea
+  `--prod` únicamente). Documentada en el cuerpo del PR como excepción.
+
 ### Evidencia ronda 2
 
 | Paso | Evidencia |
