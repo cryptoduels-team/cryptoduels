@@ -2,9 +2,25 @@
 
 ## 13. Version Notes
 
-**Latest**: **v13.4.0** (Sep 2026). CryptoDuels: `motion@^13.4.0` (13.4.0 is a feature release with no breaking changes for JS/React users).
-**No breaking changes for CSS-in-JS-free projects** — only one targeted breaking change in 13.0 (removes `@emotion/is-prop-valid` optional dep). CryptoDuels uses Tailwind v4 → unaffected.
+**Latest**: **v13.4.5** (Sep 2026). CryptoDuels: `motion@^13.4.0` (13.4.5 es un train de 5 patches: 13.4.1→13.4.5, todos bugfix/perf, SIN breaking changes).
+**No breaking changes para proyectos sin CSS-in-JS** — solo una breaking change en 13.0 (removes `@emotion/is-prop-valid` optional dep). CryptoDuels usa Tailwind v4 → unaffected.
 Sources: [Upgrade Guide](https://motion.dev/docs/upgrade-guide), [React Upgrade Guide](https://motion.dev/docs/react-upgrade-guide), [Changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md), [React API Docs](https://motion.dev/docs/react-motion-component)
+
+### Motion 13.4.5 — Layout & AnimatePresence Fixes
+- **`layout` con hijo relativo salta cuando padre interrumpe animacion** (13.4.5) — Si el padre detiene la animacion de layout, el hijo relativo salta al estado final sin transicion. Evita que la moneda de CryptoDuels se quede pegada si el padre cancela su animacion durante VRF. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1345)
+- **`AnimatePresence` no descarta child anadido mientras otro exit esta en curso** (13.4.5) — Protege fases bet→suspense→resultado donde se monta un child nuevo mientras otro sale. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1345)
+
+### Motion 13.4.4 — AnimatePresence Reentry Fix
+- **`AnimatePresence` — children no se quedan pegados durante reentry** (13.4.4) — Fix para re-entry de children. Evita que fases bet→suspense→resultado→feedback se queden atascadas. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1344)
+
+### Motion 13.4.3 — Suspense Memoization Fix
+- **Animaciones `<motion>` no se reproducen al revelar contenido memoizado desde `Suspense`** (13.4.3) — CryptoDuels usa Suspense para coordinacion VRF. Este fix evita animaciones duplicadas al revelar el resultado despues de suspender el suspense loop. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1343)
+
+### Motion 13.4.2 — Easing Tolerance
+- **Nombres de easing no reconocidos ya no lanzan error** (13.4.2) — Tolerancia a typos en config de easing sin crash. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1342)
+
+### Motion 13.4.1 — CSS Variables en SVG
+- **Escrituras de variables CSS en SVGs aplican al atributo `style`** (13.4.1) — Fix para SVGs con CSS variables animadas. Beneficia dados y monedas SVG de CryptoDuels. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1341)
 
 ### Motion 13.4 — AnimateView for React 19.3 (NEW)
 - **`AnimateView` for React 19.3** (13.4.0) — View transitions built on React's native `ViewTransition` API. Use for game state transitions (bet panel → result reveal) as CSS-driven, compositor-only alternative to `AnimatePresence mode="wait"`. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1340)

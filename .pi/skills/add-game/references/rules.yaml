@@ -7,8 +7,8 @@ rules:
   - id: add-game/solidity-version
     type: pattern
     target: "contracts/contracts/*.sol"
-    expect: "pragma solidity 0\\.8\\.28"
-    description: "New games from now on use the project pin 0.8.28 (solidity-ronin). Existing contracts keep 0.8.28."
+    expect: "pragma solidity 0\\.8\\.(28|37)"
+    description: "Existing GameResolver.sol keeps 0.8.28. New game contracts use 0.8.37+ (latest stable)."
     severity: error
 
   - id: add-game/hardhat-version

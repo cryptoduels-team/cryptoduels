@@ -42,8 +42,8 @@ metadata:
 >
 > VRF-instant games (CoinFlip, Dice, HigherLower): the VRF seed assigns both player values and determines the winner — the player never chooses. The `interpretResult` function takes `(seed, players)` only.
 
-> Verificado: 2026-09-08 (update: Hardhat 3.14/3.16, Solidity 0.8.36, OZ v5.7.0 Create3+deprecation). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
-> **Q3 2026 stack**: Next.js 16.3.4 + React 19.2.8 + Wagmi v2 + viem 2.55.19 + Tailwind 4.2.4 (pinned) + `motion` (Framer Motion rebrand, imports from `motion/react` in React code) + ws 8.21.3 + jose 6 + Zod 4.5 + chess.js 1.4 + Solidity 0.8.28 (GameResolver.sol existente) / 0.8.36+ (nuevos contracts) + Hardhat 3.14 (latest 3.16) + OpenZeppelin v5.6.1 / v5.7.0 available + rocketh 0.19 + xstate 5.32 + ioredis 6. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
+> Verificado: 2026-09-29 (updates: Next.js 16.3.6, Hardhat 3.18, Solidity 0.8.37, OZ v5.7.0). Patrones alineados con codebase real: GamePlugin discriminated union (vrf | skill), GAME_META single source of truth, registry con `Object.freeze` + `getGame()`. Sin dependencias externas versionadas — guia interna CryptoDuels.
+> **Q3 2026 stack**: Next.js 16.3.5 + React 19.3.0 + Wagmi v2 + viem 2.56.7 + Tailwind 4.2.4 (pinned) + `motion` (Framer Motion rebrand, imports from `motion/react` in React code) + ws 8.21.3 + jose 6 + Zod 4.6 + chess.js 1.4 + Solidity 0.8.28 (GameResolver.sol existente) / 0.8.37+ (nuevos contracts) + Hardhat 3.18 (latest) + OpenZeppelin v5.7.0 + rocketh 0.19 + xstate 5.33 + ioredis 6. VRF event correcto: `RandomnessFulfilled(bytes32 indexed reqHash, uint256 indexed randomSeed)` — ver §6. Cross-refs Q3: `state-machine-patterns`, `apple-experience`, `accessibility`, `solidity-ronin`.
 
 # Add Game — End-to-End Guide
 
@@ -277,7 +277,7 @@ When deploying a proxy via `ERC1967Proxy` constructor with initialization data, 
 | `contracts-upgradeable` alias removido en OZ v6 | Media — CryptoDuels importa desde `contracts-upgradeable`. En OZ v6, import directo desde `contracts/` | Marcar para migración OZ v6 |
 | Minimum pragma 0.8.24 en múltiples contracts | CryptoDuels ya en 0.8.36+ ✅ | Sin acción |
 
-## 9C. Hardhat — Project 3.14, Latest 3.16
+## 9C. Hardhat — Project 3.14, Latest 3.18
 
 Source: [Hardhat releases](https://github.com/NomicFoundation/hardhat/releases).
 
@@ -286,16 +286,19 @@ Source: [Hardhat releases](https://github.com/NomicFoundation/hardhat/releases).
 | 3.12.0 | `--grep-exclude` flag for negative test filtering | Bajo — útil para tests que excluyen suites específicas | Oportunista: `npx hardhat test --grep-exclude "slow"` |
 | 3.12.0 | `--grep` regex improvements | Bajo — mejor soporte regex en filter | Sin acción |
 | 3.15.0 | Faster Solidity test compilation (Rust-based inline parsing) | Medio — acelera parity tests y fuzz runs | Sin acción; beneficio automático al actualizar |
-| 3.15.0 | Templates suben a Solidity 0.8.34 + forge-std 1.16.2 | Bajo — CryptoDuels ya pin 0.8.28 para GameResolver | Sin acción; nuevos contracts pueden usar 0.8.36+ |
+| 3.15.0 | Templates suben a Solidity 0.8.34 + forge-std 1.16.2 | Bajo — CryptoDuels ya pin 0.8.28 para GameResolver | Sin acción; nuevos contracts pueden usar 0.8.37+ |
 | 3.16.0 | Plugin `hardhat-slang-solx` (compilador alternativo experimental, opt-in) | Bajo — experimental, no afecta build por defecto | Monitorear; no usar en producción aún |
+| 3.17.0 | `gasEstimationMode` (default `"noInternalOutOfGas"`) — evita estimaciones de gas engañosas en llamadas internas durante tests | Alto — previene tests que pasan con gas incorrecto en llamadas internas (EIP-1559 post-L2 Ronin) | Aplicar en hardhat.config.ts si aún no; ver [release notes](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.17.0) y [PR #8501](https://github.com/NomicFoundation/hardhat/pull/8501) |
+| 3.18.0 | Test profiles — ajustes distintos para local vs CI en tests Solidity | Medio — útil para parity tests rápidos en local vs exhaustivos en CI | Oportunista; ver [release notes](https://github.com/NomicFoundation/hardhat/releases/tag/hardhat%403.18.0) y [PR #8590](https://github.com/NomicFoundation/hardhat/pull/8590) |
+| 3.18.0 | Elimina hardforks pre-Byzantium (`chainstart`, `homestead`, `dao`...) del `hardfork`/`hardforkHistory` | Sin impacto — Ronin/OP Stack usa Byzantium+ | Sin acción; ver [PR #8574](https://github.com/NomicFoundation/hardhat/pull/8574) |
 
 ## 9D. Solidity Compiler — GameResolver vs New Contracts
 
 - **Existing GameResolver.sol**: `pragma solidity 0.8.28` (keep as-is — existing contract, verificado en codebase)
-- **New game contracts going forward**: `pragma solidity 0.8.36` (pin to latest stable)
+- **New game contracts going forward**: `pragma solidity 0.8.37` (pin to latest stable)
 - Ronin L2 post-hardfork (2026-05-12) usa EVM compatible OP Stack, compatible con ambas versiones.
 
-Source: [Solidity 0.8.36 release](https://github.com/ethereum/solidity/releases/tag/v0.8.36).
+Source: [Solidity 0.8.37 release](https://github.com/ethereum/solidity/releases/tag/v0.8.37).
 
 | Cambio | Impacto CryptoDuels | Acción |
 |--------|-------------------|--------|
@@ -304,7 +307,7 @@ Source: [Solidity 0.8.36 release](https://github.com/ethereum/solidity/releases/
 | 0.8.36: experimental `amsterdam` EVM | Soporte Experimental — hardhat 3.16.x lo soporta via plugin opt-in | Sin accion; monitorear stable |
 | 0.8.36: EOF backend eliminado | Sin impacto — CryptoDuels no usa EOF | Sin acción |
 
-**OZ v5.7.x (stable):** Breaking: `ERC1967Proxy` mandate initialization during construction — verificar deploy scripts de CryptoDuels. No breaking changes para UUPS — `ERC1967Proxy` mandate init NO afecta a CryptoDuels (usamos hardhat-deploy que maneja init). CryptoDuels puede usar v5.7.x sin problemas tras verificar deploy scripts. Nuevas utilidades: `Create3` (deterministic deploys), `RateLimiter` (token bucket). Deprecation: `at()` → `pos()` en Checkpoints/EnumerableSet (no afecta CryptoDuels actualmente).
+**OZ v5.7.x (stable):** Breaking: `ERC1967Proxy` mandate initialization during construction — verificar deploy scripts de CryptoDuels. No breaking changes para UUPS — `ERC1967Proxy` mandate init NO afecta a CryptoDuels (usamos hardhat-deploy que maneja init). CryptoDuels puede usar v5.7.x sin problemas tras verificar deploy scripts. Nuevas utilidades: `Create3` (deterministic deploys), `RateLimiter` (token bucket). Deprecation: `at()` → `pos()` en Checkpoints/EnumerableSet (no afecta CryptoDuels actualmente). Minimum pragma 0.8.24 ya cumple CryptoDuels (0.8.28/0.8.37+).
 
 ---
 

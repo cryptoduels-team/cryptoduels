@@ -26,7 +26,7 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-09-22 — Motion 13.4.0, RSC pattern, React 19.3, React Compiler 1.0 (CryptoDuels)
+> Verificado: 2026-09-29 — Motion 13.4.5, RSC pattern, React 19.3, React Compiler 1.0 (CryptoDuels)
 
 ## Context Economy
 
@@ -72,7 +72,7 @@ metadata:
 | `propagate` | Control gesture propagation on nested motion elements |
 | `animate.addEffect()` | Register effects to drive non-DOM subjects (canvas/WebGL) |
 
-**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^13.4.0`.
+**Package**: `motion` (independent since mid-2025, fork from Framer). Import from `motion/react`. `framer-motion` still works (same library). CryptoDuels: `motion@^13.4.0` (latest 13.4.5).
 
 ```ts
 import { motion, AnimatePresence, useAnimate, stagger } from 'motion/react';
@@ -318,6 +318,16 @@ const handleResult = useCallback(async (result: DuelResult) => {
 ```
 
 > Full hook: `references/game-sequences.md` § useGameAnimation.
+>
+> **v13.4.5**: `layout` con hijo relativo salta cuando el padre interrumpe la animacion de layout. `AnimatePresence` ya no descarta un child anadido mientras otro exit esta en curso → protege fases bet→suspense→resultado. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1345)
+>
+> **v13.4.4**: `AnimatePresence` — los children no se quedan pegados durante reentry → fases bet→suspense→resultado→feedback sin glitches. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1344)
+>
+> **v13.4.3**: Animaciones `<motion>` ya no se reproducen al revelar contenido memoizado desde `Suspense` → CryptoDuels usa Suspense para VRF, este fix evita animaciones duplicadas en suspense→result. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1343)
+>
+> **v13.4.2**: Nombres de easing no reconocidos ya no lanzan error → tolerancia a typos en config. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1342)
+>
+> **v13.4.1**: Escrituras de variables CSS en SVGs aplican al atributo `style` → dados y monedas SVG renderizan correctamente. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1341)
 >
 > **v13.4.0 (React 19.3)**: `AnimateView` now works natively with React 19.3's `ViewTransition` API. Use for game state transitions (bet panel → result reveal) as an alternative to `AnimatePresence` with `mode="wait"`. CSS-driven, compositor-only, no layout thrash. Source: [changelog](https://github.com/motiondivision/motion/blob/main/CHANGELOG.md#1340)
 
