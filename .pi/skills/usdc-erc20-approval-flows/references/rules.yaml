@@ -15,7 +15,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "viem@^2.56.7"
-    description: "viem debe ser ^2.56.7 — parseEventLogs requiere v2.55+. Latest estable en rango: 2.56.x; viem 2.57.0 (2026-09-29) OUTSIDE ^2.56.7, tiene breaking changes (logIndex→number, entrypoints) — ver §1.5 de la skill. El caret ^2.56.7 protege contra v3."
+    description: "viem debe ser ^2.56.7 — parseEventLogs requiere v2.55+. Latest estable en rango: 2.56.x; viem 2.57.0 (2026-09-29) SÍ está incluido en ^2.56.7 (caret >=2.56.7 <3.0.0); el proyecto resuelve 2.56.7 solo por pnpm-lock.yaml + --frozen-lockfile; 2.57.x tiene breaking changes (logIndex→number, entrypoints) — ver §1.5 de la skill. El caret ^2.56.7 protege contra v3."
     severity: error
 
   # --- Anti-patterns ---

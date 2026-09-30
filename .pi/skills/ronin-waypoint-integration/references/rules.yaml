@@ -15,7 +15,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "viem@^2.56.7"
-    description: "viem ^2.56.7 (apps/web + packages/shared) — 2.57.0 introduce BREAKING entrypoint rejections (viem/abi, viem/contract, viem/public, viem/wallet); no usar 2.57.x aún si se usan estos imports. 2.56.8+9 dentro del range. transports config para RPC post-Skynet, viem/chains ronin y saigon"
+    description: "viem ^2.56.7 (apps/web + packages/shared) — 2.57.0 introduce BREAKING entrypoint rejections (viem/abi, viem/contract, viem/public, viem/wallet); ^2.56.7 SÍ incluye 2.57.x por caret; el proyecto resuelve 2.56.7 por lockfile + --frozen-lockfile, no usar 2.57.x aún si se usan estos imports. 2.56.8+9 dentro del range. transports config para RPC post-Skynet, viem/chains ronin y saigon"
     severity: error
 
   - id: ronin-waypoint-integration/jose-version

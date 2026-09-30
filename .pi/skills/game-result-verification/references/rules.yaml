@@ -8,7 +8,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "viem@^2.56.7"
-    description: "viem ^2.56.7 — getContractEvents typing requerido; 2.56.x seguro (breaking changes solo en viem/tempo). 2.57.0 fuera de range: logIndex/transactionIndex bigint→number"
+    description: "viem ^2.56.7 — getContractEvents typing requerido; 2.56.x seguro (breaking changes solo en viem/tempo). 2.57.0 SÍ incluido en ^2.56.7 (caret): logIndex/transactionIndex bigint→number; el proyecto fija 2.56.7 por lockfile + --frozen-lockfile"
     severity: error
 
   - id: game-result-verification/wagmi-version

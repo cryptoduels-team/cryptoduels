@@ -14,8 +14,8 @@ rules:
   - id: websocket-client-react/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.55.19"
-    description: "viem ^2.55.19 — SIWE RFC 3339 fix; 2.56.x compatible (breaking solo en viem/tempo, cero viem/siwe)"
+    expect: "viem@^2.56.7"
+    description: "viem ^2.56.7 — SIWE RFC 3339 fix; 2.56.x seguro (breaking solo en viem/tempo, cero viem/siwe). 2.57.x queda DENTRO del caret y solo el lockfile lo fija en 2.56.7: un pnpm update traeria los breaking de 2.57 (entrypoints modulares, logIndex bigint->number)"
     severity: error
 
   - id: websocket-client-react/zod-version

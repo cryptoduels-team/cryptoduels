@@ -88,7 +88,7 @@ metadata:
 
 **viem/siwe** es la unica lib que usamos para SIWE. Soporta EIP-4361 (message), EIP-1271 (smart wallet), EIP-6492 (pre-deployed wallets), EIP-1898 (blockHash pinning).
 
-> **⚠️ viem 2.57.0 — next bump (outside current range `^2.56.7`)**
+> **⚠️ viem 2.57.0/2.57.1 — next bump (DENTRO del rango `^2.56.7`; el lockfile es lo que hoy fija 2.56.7)**
 > Published 2026-09-29: <https://github.com/wevm/viem/releases/tag/viem%402.57.0>
 >
 > **Breaking changes (do not affect `viem/siwe` directly):**
