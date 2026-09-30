@@ -52,6 +52,8 @@ export interface PiExtensionApi {
 /*  secrets-guard — content written through write/edit                 */
 /* ------------------------------------------------------------------ */
 
+import { findLockfileMutation, isGeneratedLockfilePath } from './lockfile-rules.ts';
+
 interface ContentRule {
   pattern: RegExp;
   label: string;
@@ -127,14 +129,6 @@ const ENV_BASENAME = /^(?:\.env(?:\..+)?|.+\.env)$/i;
 /** Documented templates are committed on purpose (env-sync CI keeps them current). */
 const ENV_TEMPLATE_BASENAME = /^\.env\.(?:example|sample|template)$/i;
 
-/**
- * Lockfiles are generated artifacts: their only legitimate writer is the
- * package manager itself (`pnpm install`), never a hand edit. Basename match
- * at any depth, so nested lockfiles (.deepsec/pnpm-lock.yaml) are covered too.
- */
-const LOCKFILE_BASENAME =
-  /^(?:pnpm-lock\.ya?ml|package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|bun\.lockb?)$/i;
-
 /** Normalize any path shape (absolute Windows included) to `/`-joined segments. */
 function pathSegments(filePath: string): string[] {
   return filePath
@@ -158,7 +152,7 @@ export function findBlockedWritePath(filePath: string): string | undefined {
   if (ENV_BASENAME.test(basename) && !ENV_TEMPLATE_BASENAME.test(basename)) {
     return 'environment files hold secrets (*.env, .env*)';
   }
-  if (LOCKFILE_BASENAME.test(basename)) {
+  if (isGeneratedLockfilePath(filePath)) {
     return 'generated lockfile — edit package.json and run `pnpm install` instead';
   }
   if (segments.includes('node_modules')) return 'generated dependencies (node_modules)';
@@ -199,54 +193,13 @@ function targetsProtectedRef(arg: string): boolean {
   return PROTECTED_REFS.includes(ref);
 }
 
-const LOCKFILE_SHELL_MUTATION =
-  'hand-editing a lockfile from the shell is blocked — lockfiles are generated, run `pnpm install`';
-
-/** Last path component of a shell token, with quoting stripped. */
-function tokenBasename(token: string): string {
-  const clean = token.replace(/^["']+|["']+$/g, '');
-  return clean.split(/[\\/]/).at(-1) ?? '';
-}
-
-/** Flags that make sed/perl rewrite the file in place (`-i`, `-i.bak`, `-pi`, `--in-place`). */
-function hasInPlaceFlag(tokens: readonly string[]): boolean {
-  return tokens.some(
-    (token) => /^--in-place(?:=|$)/.test(token) || /^-[a-z]*i[a-z.]*$/.test(token),
-  );
-}
-
 /**
  * Detects shell-side lockfile mutation: redirection into it, an in-place
  * editor (`sed -i`, `perl -pi`), `tee`, or a `cp`/`mv` whose destination is
  * the lockfile. Readers (`git diff`, `grep`, `pnpm install`) stay untouched.
+ * Grammar-precise per Bash Manual §3.6, GNU sed 4.10 §2.2, perlrun (Perl 5.44).
  * Heuristic by design: an arbitrary `node -e fs.writeFileSync` is not parsed.
  */
-function findLockfileMutation(segment: string): string | undefined {
-  const tokens = segment.split(/\s+/);
-  const binary = tokenBasename(tokens[0] ?? '').toLowerCase();
-
-  for (let i = 0; i < tokens.length; i += 1) {
-    const redirect = /(\d*)>{1,2}(.*)$/.exec(tokens[i] ?? '');
-    if (redirect === null) continue;
-    const inlineTarget = (redirect[2] ?? '').replace(/^["']+|["']+$/g, '');
-    const target = inlineTarget.length > 0 ? inlineTarget : (tokens[i + 1] ?? '');
-    if (LOCKFILE_BASENAME.test(tokenBasename(target))) return LOCKFILE_SHELL_MUTATION;
-  }
-
-  const positionals = tokens.slice(1).filter((token) => !token.startsWith('-'));
-  const isLockfile = (token: string | undefined): boolean =>
-    token !== undefined && LOCKFILE_BASENAME.test(tokenBasename(token));
-
-  if (binary === 'tee' && positionals.some(isLockfile)) return LOCKFILE_SHELL_MUTATION;
-  if (binary === 'sed' || binary === 'perl') {
-    if (hasInPlaceFlag(tokens) && positionals.some(isLockfile)) return LOCKFILE_SHELL_MUTATION;
-  }
-  if ((binary === 'cp' || binary === 'mv') && isLockfile(positionals.at(-1))) {
-    return LOCKFILE_SHELL_MUTATION;
-  }
-  return undefined;
-}
-
 function inspectSegment(segment: string): string | undefined {
   const tokens = segment.split(/\s+/);
   const binary = tokens[0];

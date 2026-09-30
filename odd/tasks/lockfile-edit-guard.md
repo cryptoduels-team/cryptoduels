@@ -75,3 +75,72 @@ Fuentes consultadas (2026-09-30):
 | Tarea | Commit | Checks |
 |-------|--------|--------|
 | T1-T7 | `5a697877` feat(hooks): block hand edits of generated lockfiles | test:hooks 120/120; biome clean; tsc clean; git check-attr OK; pre-commit chain (GGA ✓, TruffleHog 0) |
+| T7-doc | `2c06794f` docs(hooks): record evidence | — |
+
+## Ronda 2 — advisory findings de la review nativa (2026-09-30)
+
+Review `review-e1ceb325fbeda2d7` → APPROVED con 4 hallazgos informativos.
+Se resuelven siguiendo la misma metodología: fuente primaria primero.
+
+### Fuentes consultadas (ronda 2)
+
+- **Bash Reference Manual §3.6 Redirections** (gnu.org/software/bash/manual,
+  HTTP 200): `[n]>[|]word`, `[n]>>word`, `&>word`, `&>>word`;
+  `[n]>&word` = fd dup solo si word es dígito/`-`; caso especial
+  **`>&word` sin n y word no numérico = stdout+stderr al archivo**;
+  redirecciones procesadas en orden, en cualquier punto del comando.
+- **GNU sed manual 4.10 §2.2 Command-Line Options** (HTTP 200):
+  `-i[SUFFIX]` / `--in-place[=SUFFIX]`; `-e`/`-f` consumen argumento
+  requerido; trampa documentada: `sed -Ei` = `-E -i` (in-place), pero
+  `sed -iE` = `--in-place=E` (suffix E). `-i` no debe seguirse de cortos.
+- **perlrun (perldoc, Perl 5.44, HTTP 200)**: `-i[extension]`; "a
+  single-character switch may be clustered" (`-spi.orig`); switches con
+  argumento requerido (`-e`,`-E`,`-I`,`-M`,`-m`,`-F`) vs numéricos
+  (`-0`,`-l`) con "other switches may precede or follow the digits"
+  (ejemplo oficial `perl -n0e unlink`).
+- **Pi extensions docs** (del propio harness): "Pi loads direct TypeScript
+  files and subdirectories containing an `index.ts`" + "Use a directory for
+  a multi-file implementation" → split en `hooks-guard/lockfile-rules.ts`
+  es la forma oficial y respeta el gate de 400 LoC (index.ts estaba 399/400).
+
+### Tareas ronda 2
+
+- [x] R2-1 — Tests TDD primero (rojo observado): adyacencia `2>&1>lockfile`,
+      `sed -Ei`/`sed -iE` (ejemplos del manual), FP de comillas
+      (`echo "… > lockfile"`), FP de gramática (`sed -fix`), lectoras
+      (`perl -e`, `perl -lne`, `sed -n`, `perl -Ilib`).
+- [x] R2-2 — Nuevo módulo `hooks-guard/lockfile-rules.ts`: tokenizador
+      quote-aware + escaneo de redirecciones con gramática bash §3.6
+      + cluster switch sed/perl con gramática por binario.
+- [x] R2-3 — `index.ts` importa el módulo: 399 → 352 LoC; módulo 391 LoC.
+- [x] R2-4 — Fix date-consistency: cabecera HOOKS-INVENTORY a un solo
+      evento + fila `docs/README.md` 2026-09-12 → 2026-09-30 (convención:
+      fecha = `git log -1 --format=%cs`, nunca inventada).
+- [x] R2-5 — Verificación completa + commit work-unit.
+- [ ] R2-6 — Review nativa del nuevo candidato.
+- [ ] R2-7 — Push + PR + merge a main (autorizado explícitamente).
+
+### Ronda 2b — defectos hallados en review parental (mismo día)
+
+La primera verificación independiente FALLÓ (faltaban asserts `sed -Ei`/
+`sed -iE`) y la lectura del código encontró 3 defectos reales, corregidos
+con TDD (rojo observado en los 3):
+
+1. `hasInPlaceSwitch`: el case de argumento adjunto hacía `return false`
+   global en vez de `break` por token → `sed -efix -i … lockfile` no se
+   detectaba.
+2. `scanRedirect` clasificaba solo el ÚLTIMO operador `>` de un token y
+   resolvía el siguiente token con `tokens.indexOf` (equivocado con tokens
+   duplicados) → `cmd > /dev/null > pnpm-lock.yaml` no se detectaba.
+3. `resolveRedirectOperand` no comprobaba dígitos en `>&word` (§3.6.8 fd-dup)
+   → `>&1` se clasificaba como path.
+
+### Evidencia ronda 2
+
+| Paso | Evidencia |
+|------|-----------|
+| RED (ronda 2) | 4 subtests fallan: adyacencia `2>&1>`, comillas, `sed -fix`, `>&lockfile` |
+| RED (ronda 2b) | 3 fallan: `sed -efix -i`, doble redirect con espacio, doble redirect en un token |
+| GREEN final | `pnpm test:hooks` **135/135**; `biome check .pi/extensions` 0 errores; `type-check:hooks` limpio; LoC 352 + 391 (<400) |
+| Verificación independiente | `gentle-ai-verify` → **PASS** (12/12 aserciones con dirección correcta, typo `esapes`→`escapes`, limitación `$(...)` en docs) |
+| Archivos | `hooks-guard/lockfile-rules.ts` (nuevo), `hooks-guard/index.ts`, `hooks-guard/hooks-guard.test.ts`, `docs/HOOKS-INVENTORY.md`, `docs/README.md` |

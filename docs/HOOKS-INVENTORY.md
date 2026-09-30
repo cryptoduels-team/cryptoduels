@@ -2,8 +2,7 @@
 
 > Fuente única de verdad para cada hook de enforcement en este repositorio.
 > Última verificación: 2026-09-30 (layer 1: lockfile-edit-guard — bloqueo de edición manual
-> de lockfiles; verificación previa 2026-09-29 con layer 3 T4+T8 completados — cinco hooks,
-> matriz fail-open/closed, mediciones, review outcomes RDD).
+> de lockfiles).
 
 ## Qué cuenta como un hook
 
@@ -43,14 +42,18 @@ se bloquea en lugar de permitirse.
 El markdown está exento de los escaneos de content (docs cita formatos de key legítimamente).
 
 **lockfile-edit-guard (2026-09-30).** Un lockfile es un artefacto generado: su
-único escritor legítimo es `pnpm install`. La detección en bash es un
-heurístico sobre tokens de cada segmento de comando — cubre redirección,
-editores in-place, `tee` y `cp`/`mv`, pero no pretende parsear shell completo
-(un `node -e "fs.writeFileSync(...)"` no se detecta). La red de seguridad real
-para eso es layer 3 + CI: el lockfile pasa por `pnpm install --frozen-lockfile`
-en todos los workflows, y `pre-push` cubre el file-size gate. La capa de
-conocimiento (regla en `AGENTS.md`) y `.gitattributes`
-(`linguist-generated`, diffs plegados en PR) completan el paquete.
+único escritor legítimo es `pnpm install`. La detección en bash, ahora en
+`hooks-guard/lockfile-rules.ts`, es gramaticalmente precisa por Bash Manual §3.6
+(fd-dup vs. both-streams, `>&word`), GNU sed 4.10 §2.2 (`-Ei`, `-iE`, `-fix`)
+y perlrun (`-spi.orig`, `-n0e`), con tokens conscientes de comillas.
+No pretende parsear shell completo (un `node -e "fs.writeFileSync(...)"`
+no se detecta). Las limitaciones actuales: wrappers (`xargs tee`), backslash
+escapes dentro de comillas, switches de perl tras el archivo de programa no
+se detectan, y expansiones de variables o command substitution (`$VAR`, `$(...)`)
+en el objetivo no se resuelven. La red de seguridad real para eso es layer 3 + CI: el lockfile
+pasa por `pnpm install --frozen-lockfile` en todos los workflows, y `pre-push`
+cubre el file-size gate. La capa de conocimiento (regla en `AGENTS.md`) y
+`.gitattributes` (`linguist-generated`, diffs plegados en PR) completan el paquete.
 
 ### Layer 2 — tabla de permisos (extensión global)
 

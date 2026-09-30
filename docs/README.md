@@ -101,7 +101,7 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 
 | Documento | Cubre | Última verificación |
 |---|---|---|
-| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | Estado actual de enforcement hooks | 2026-09-12 |
+| [HOOKS-INVENTORY.md](HOOKS-INVENTORY.md) | Estado actual de enforcement hooks | 2026-09-30 |
 
 ## Templates — `docs/templates/`
 
