@@ -94,6 +94,39 @@ overrides:
   # write via untrusted browserslist-stats.json. Patched in 4.28.8 (2026-08-08);
   # transitive via @serwist/* in apps/web. Build-time surface only.
   "browserslist@<4.28.8": ">=4.28.8"
+  # Dev-only audit overrides (2026-09-30, added by `pnpm audit --fix=override`).
+  # Every entry lives under devDependencies > @graphprotocol/graph-cli (subgraph
+  # tooling) and every selector is range-scoped to the vulnerable versions, so
+  # unaffected consumers keep their own resolution (charpeni.com 2026-08-06,
+  # "Surgical Transitive Updates with pnpm"). Verified with `graph codegen`,
+  # `graph build` and the subgraph node tests before merging.
+  "cross-spawn@>=7.0.0 <7.0.5": "^7.0.5" # GHSA-3xgq-45jj-v275 (high): ReDoS — same major
+  "ejs@<3.1.10": "^3.1.10" # GHSA-ghr5-ch3p-vcr6 (moderate): pollution — same major
+  # GHSA-5j98-mcp5-4vw2 (high): glob CLI command injection. Patched ONLY in
+  # 12.0.0, so this is the set's only major bump (graph-cli ships glob 11).
+  # Riskiest override here — validated against the real graph-cli code paths.
+  "glob@>=11.0.0 <11.1.0": "^12.0.0"
+  "immutable@>=5.0.0 <5.1.5": "^5.1.5" # GHSA-v56q-mh7h-f735 (high): prototype pollution
+  "immutable@>=5.0.0-beta.1 <5.1.8": "^5.1.8" # GHSA-wf6x-7x77-mvgw + GHSA-xvcm-6775-5m9r (high): DoS
+  "semver@>=7.0.0 <7.5.2": "^7.5.2" # GHSA-c2qf-rxjj-qqgw (high): ReDoS — same major
+  "stream-json@<=3.4.0": "^3.5.0" # GHSA-528h-pc64-c93x (moderate): event-loop DoS
+  "yaml@>=2.0.0 <2.8.3": "^2.8.3" # GHSA-48c2-rrv3-qjmp (moderate): stack overflow
+
+# Audit policy (pnpm.io/cli/audit, `audit:` section since pnpm 11.16).
+# The scheduled security-audit CI job gates `--prod --audit-level moderate`
+# (green since #1352). These four GHSAs are DEV-ONLY — graph-cli's decompress
+# chain — with patched_versions = none upstream: they cannot be overridden into
+# existence. Tolerated explicitly instead of leaving a permanent red
+# `pnpm audit` that trains everyone to ignore failures. Tracked as tech-debt
+# (Engram: tech-debt/supply-chain/decompress-graphcli). ignorePrune drops each
+# entry automatically as soon as an upstream fix lands, so the list cannot rot.
+audit:
+  ignorePrune: true
+  ignore:
+    - GHSA-mp2f-45pm-3cg9 # decompress (critical): archive extraction path traversal
+    - GHSA-hrh2-vp3x-79xf # decompress (critical): symlink-chain path traversal
+    - GHSA-h39j-r5qq-r9mm # decompress (moderate): zip-slip arbitrary file write
+    - GHSA-jwp9-9v96-94mx # decompress (moderate): arbitrary hardlink creation
 
 # pnpm 11 default: reject package versions published within 24h (supply chain
 # cooldown against compromised packages). Made explicit so the policy is
