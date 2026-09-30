@@ -7,7 +7,7 @@ description: >
   adding WS message handlers, changing CSP/headers config, touching approval flows,
   implementing commit-reveal schemes, or hardening any fund-adjacent path.
   Complements defi-security (contract-level) with web + gaming + protocol layers.
-   Last updated: 2026-09-22. Full CVE catalog: references/cves-2026.md.
+   Last updated: 2026-09-29. Full CVE catalog: references/cves-2026.md.
 scope: contracts
 auto_invoke:
   - "Use when relevant: GGA security rules for CryptoDuels — full-stack (Next.js + WebSocket + Solidity)"
@@ -321,8 +321,16 @@ July 2026 batch: Server Actions DoS (CVE-2026-64641), middleware/i18n bypass (CV
 SSRF rewrites/redirects (CVE-2026-64645), SSRF custom server (CVE-2026-64649),
 cache confusion (CVE-2026-64647/64648).
 Aug 2026: 16.3.3 disabled AVIF Image Optimization due to RCE in sharp/libvips. 16.3.4 (Aug 31)
-re-enabled AVIF with the fix. CryptoDuels: on ^16.3.5 ✅. Verify lockfile resolves >= 16.3.5.
-Source: https://nextjs.org/blog/next-security-release-program, https://github.com/vercel/next.js/releases/tag/v16.3.5
+re-enabled AVIF with the fix. CryptoDuels: on ^16.3.5 ✅. Verify lockfile resolves >= 16.3.6.
+Sep 22, 2026: 16.3.6 patches GHSA-vcvr-r3jv-pc5j — Remote Code Execution in `next/og` ImageResponse.
+CryptoDuels IS affected: `apps/web/app/opengraph-image.tsx`, `app/apple-icon.tsx`, `app/icon.tsx`, `app/_constants/branding.ts`
+all import `ImageResponse` from `next/og` for OpenGraph/share metadata. UPGRADE to >= 16.3.6 immediately.
+Sep 29, 2026: 16.3.7 backport of bug fixes only, no security changes.
+CryptoDuels target: >= 16.3.6 (minimum security patch). Verify lockfile on each monthly release date.
+Source: https://nextjs.org/blog/next-security-release-program,
+https://github.com/vercel/next.js/security/advisories/GHSA-vcvr-r3jv-pc5j,
+https://github.com/vercel/next.js/releases/tag/v16.3.6,
+https://github.com/vercel/next.js/releases/tag/v16.3.7
 
 **RULE RUN-6 — Zod `.merge()` breaking change (v4.4.0)** (WARNING)
 Zod 4.4.0+: `.merge()` throws when receiver schema has refinements. Prefer `.extend()` for schema composition.

@@ -1,124 +1,166 @@
-# Verify-skills — Grupo security (2026-09-22)
+# Verify-skills — Grupo security (2026-09-29)
+
+Run de update-skills --deep --group security (automatización). Verificación ejecutada por
+3 sub-agentes verify-skills (--no-agents, read-only) sobre porciones 5+4+4 de las 13 skills
+del grupo.
 
 ## Resumen ejecutivo
 
 | Métrica | Valor |
 |---------|-------|
-| Total skills verificadas | 13 |
-| Total reglas verificadas | 268 (excluyendo SKIPs N/A) |
-| OK | 99 |
-| VIOLATION | 0 reales (4 falsas alertas corregidas) |
-| NOT_IMPL | 42 (incluyendo falsos negativos por target/rango/idioma) |
-| Drift | 0 reales |
-| Coverage promedio | 68% (excluyendo N/A) |
-| Estado grupo | **Aprobado** — sin violaciones, sin drift |
+| Skills del grupo | 13 |
+| **Actualizadas en este run** | **4** (security-hardening-app, blockchain-game-security, vulnerability-scanner, bountyforge) |
+| SKIP por idempotencia | 9 (modificadas ≤7 días sin delta posterior que las afectara) |
+| VIOLATION reales | 0 (4 alertas descartadas como falso positivo) |
+| Drift | 1 (warn, decisión de producto documentada) |
+| NOT_IMPL | 47 (gaps de CI/pre-implementación, ver lista) |
+| Estado grupo | **Aprobado** — sin violaciones reales; drift de versiones corregido |
 
-## Tabla por skill
+### Delta de research verificado (fuentes primarias, verificado por el orquestador)
 
-| Skill | Reglas | OK | Viol | NImpl | Drift | Coverage | Estado |
-|-------|--------|----|------|-------|-------|----------|--------|
-| aderyn-analysis | 15 | 13 | 0 | 2 | 0 | 87% | Parcial (2 pre-impl) |
-| blockchain-game-security | 34 | 20 | 0 | 6+ | 0 | 59% | Parcial (múltiples falsos negativos por target) |
-| bountyforge | 7 | 7 | 0 | 0 | 0 | 100% | Completo ✅ |
-| compliance-check | 5 | 4 | 0 | 1 | 0 | 80% | Parcial (idioma: regex inglés en docs español) |
-| defi-security (contract-security) | 16 | 14 | 0 | 1 | 0 | 88% | Parcial (1 falso negativo regex) |
-| mcp-security | 38 | 0 | 0 | 0 | 0 | N/A | 38 N/A (solo clientes) |
-| rag-security | 40 | 0 | 0 | 0 | 0 | N/A | 40 N/A (sin pipeline RAG propio) |
-| security-hardening-app | 28 | 10 | 4 | 8 | 1 | 42% | Parcial (4 falsas alertas) |
-| self-security-audit | 13 | 4 | 0 | 8 | 0 | 31% | Pre-impl (reglas CI no aplicables) |
-| slither-analysis | 22 | 14 | 0 | 5 | 1 | 67% | Parcial (ruta grep errónea en 1 regla) |
-| threat-model | 4 | 2 | 0 | 2 | 0 | 50% | Pre-impl (idioma español) |
-| vulnerability-scanner | 20 | 2 | 0 | 18 | 0 | 10% | Pre-impl (CI no implementado) |
-| ws-security-testing | 21 | 15 | 0 | 0 | 0 | 100% | Completo ✅ |
+| Librería | Última estable (fuente) | Acción |
+|---|---|---|
+| Slither | 0.11.6 — sigue "Latest" (https://github.com/crytic/slither) | Sin cambios |
+| Aderyn | 0.6.8 (22 ene) — Latest (https://github.com/Cyfrin/aderyn/releases) | Sin cambios |
+| OpenZeppelin | 5.7.0 (29 jul) — Latest; breaking changes ya documentados (https://github.com/OpenZeppelin/openzeppelin-contracts/releases) | Sin cambios |
+| Zod | 4.6.5 — Latest (https://github.com/colinhacks/zod/releases/tag/v4.6.5) | Sin cambios |
+| MCP spec | 2026-07-28 — Latest (https://github.com/modelcontextprotocol/modelcontextprotocol/releases/tag/2026-07-28) | Sin cambios |
+| **Next.js** | **16.3.6 (22 sep): fix GHSA-vcvr-r3jv-pc5j RCE en next/og ImageResponse (https://github.com/vercel/next.js/releases/tag/v16.3.6); 16.3.7 (29 sep) bugfix backport (https://github.com/vercel/next.js/releases/tag/v16.3.7)** | **Actualizadas 2 skills** |
+| **Semgrep** | **1.178.0 (23 sep) (https://github.com/semgrep/semgrep/releases/tag/v1.178.0)** vs 1.177.0 en skill | **Actualizada 1 skill** |
+| **CVSS** | **v4.0 especificación vigente de FIRST (https://www.first.org/cvss/v4.0/specification-document)** vs guide en 3.1 | **Actualizada 1 skill** |
 
-## Falsas alertas identificadas (4 violaciones corregidas)
+> Research por sub-agentes (Context7 + WebSearch): NETWORK_FAIL en los 4 Family Researchers
+> y sus reintentos. La verificación externa se completó después desde el orquestador con
+> fetch directo de fuentes primarias (resultados en la tabla anterior).
 
-| Skill | Regla | Evidencia real | Por qué es false |
-|-------|-------|---------------|-----------------|
-| security-hardening-app | anti-pattern/unsafe-eval-production | `'unsafe-eval'` solo en dev (`isProd ? '' : ...`) | No hay unsafe-eval en producción |
-| security-hardening-app | anti-pattern/dangerouslySetInnerHTML | grep no encontró matches | No presente en el código |
-| security-hardening-app | anti-pattern/middleware-tsx | `middleware.ts` no existe, se usa `proxy.ts` | Implementación correcta con proxy.ts |
-| security-hardening-app | anti-pattern/helmet-worker | `helmet` no en worker package.json | No presente |
+### Skills actualizadas — scores (rubrica objetiva, pre→post)
 
-## Falsos negativos NOT_IMPL (target/regex/idioma)
+| Skill | Estado | Score pre | Score post | Highlights |
+|-------|--------|-----------|-----------|------------|
+| security-hardening-app | Actualizada | 75/100 (FAIL: versión) | 100/100 | Sección GHSA-vcvr-r3jv-pc5j (16.3.6) con impacto real en apps/web (4 archivos con `next/og`), 16.3.7 backport, `updated: 2026-09-29` |
+| blockchain-game-security | Actualizada | 75/100 (FAIL: versión) | 100/100 | RULE RUN-5 ampliada con GHSA + 4 archivos afectados; rules.yaml `nextjs-version` target >= 16.3.6 |
+| vulnerability-scanner | Actualizada | 75/100 (FAIL: versión) | 100/100 | Semgrep v1.178.0 (23 sep) en árbol de releases y footer "Verificado: 2026-09-29" |
+| bountyforge | Actualizada | 75/100 (FAIL: estándar) | 100/100 | Nota de vigencia CVSS v4.0 en cvss-guide.md con URL FIRST; Phase 4 scoring 3.1/v4.0 según programa |
+| aderyn-analysis | SKIP (idempotencia) | — | — | Modificada 22-sep; 0.6.8 sigue latest |
+| compliance-check | SKIP (idempotencia) | — | — | Modificada 19-sep; RGPD/CRA sin cambios verificables |
+| defi-security | SKIP (idempotencia) | — | — | Modificada 22-sep; OZ 5.7.0 sigue latest |
+| mcp-security | SKIP (idempotencia) | — | — | Modificada 22-sep; spec 2026-07-28 sigue latest |
+| rag-security | SKIP (idempotencia) | — | — | Modificada 22-sep; sin novedades OWASP confirmables |
+| self-security-audit | SKIP (idempotencia) | — | — | Modificada 20-sep |
+| slither-analysis | SKIP (idempotencia) | — | — | Modificada 22-sep; 0.11.6 sigue latest |
+| threat-model | SKIP (idempotencia) | — | — | Modificada 19-sep |
+| ws-security-testing | SKIP (idempotencia) | — | — | Modificada 22-sep |
 
-| Skill | Regla | Causa | Feature real |
-|-------|-------|-------|-------------|
-| blockchain-game-security | config/hsts | Target `apps/web/src/security/*.ts` vs ruta real `apps/web/src/shared/lib/security-headers.ts` | HSTS implementado ✅ |
-| blockchain-game-security | config/uups-onlyOwner | Regex `onlyOwner` vs `onlyRole(DEFAULT_ADMIN_ROLE)` | AccessControl implementado ✅ |
-| blockchain-game-security | config/game-sequence-validation | Regex literal vs enum `DuelStatus` on-chain | Secuencia on-chain ✅ |
-| compliance-check | advisory-not-gate | Regex inglés vs docs en español | Documento consultivo implementado ✅ |
-| defi-security | oz-v560-proxy-init | Regex `deployUpgrades` vs `deployViaProxy` | Proxy init implementado ✅ |
-| threat-model | trust-boundaries | Regex `boundar` vs "límites de confianza" | Boundaries documentados ✅ |
+> Las 4 actualizaciones fueron content-only (descripciones/secciones de conocimiento): la
+> única regla con cambio en rules.yaml es `nextjs-version` (solo `description`; el `expect`
+> regex no cambió), por lo que los resultados de verificación de abajo siguen vigentes.
 
-## Hallazgos reales de NOT_IMPL
+## Tabla por skill (verify-skills)
 
-### security-hardening-app (8 reales)
-- `config/zod-strip`: `.strip()` no usado en worker input validation
-- `config/trusted-types`: `trusted-types` string pero sin `createPolicy()`
-- `anti-pattern/chess-coep`: COEP `Credentialless` global sin exclusión path-specific
-- `config/zod-cuid2`: `z.cuid2()` no implementado (se usa `z.cuid()`)
-- `config/proxy-not-auth-boundary`: Path del rule incorrecto (`src/proxy.ts` vs `proxy.ts`)
-- `config/x-xss-protection-zero`: Header no configurado explícitamente
-- 2 más: rutas incorrectas de archivos
+| Skill | OK | Viol | NImpl | Drift | N/A | Coverage | Estado |
+|-------|----|------|-------|-------|-----|----------|--------|
+| aderyn-analysis | 9 | 1* | 2 | 0 | 0 | 75% | Viol (*FP) |
+| blockchain-game-security | 22 | 0* | 12 | 0 | 0 | 65% | Parcial |
+| bountyforge | 7 | 0 | 0 | 0 | 0 | 100% | Completo |
+| compliance-check | 4 | 0 | 1 | 0 | 0 | 80% | Completo |
+| defi-security (contract-security) | 14 | 1* | 1 | 0 | 1 | 93% | Parcial |
+| mcp-security | 0 | 0 | 0 | 0 | 39 | N/A | N/A (sin servidor MCP en el repo) |
+| rag-security | 0 | 0 | 0 | 0 | 37 | N/A | N/A (sin pipeline RAG; 3 note) |
+| security-hardening-app | 14 | 0 | 2 | 0 | 1 | 87% | OK |
+| self-security-audit | 5 | 0 | 4 | 0 | 1 | 56% | Parcial |
+| slither-analysis | 10 | 0 | 6 | 0 | 0 | 62% | Parcial |
+| threat-model | 4 | 0 | 0 | 0 | 0 | 100% | Completo |
+| vulnerability-scanner | 11 | 0 | 4 | 1 | 0 | 65% | Parcial |
+| ws-security-testing | 13 | 0 | 0 | 0 | 6 | 57% | Parcial |
 
-### self-security-audit (8 reales — todas pre-impl)
-- `config/slither`: No hay Makefile (toolchain vía CI)
-- `config/foundry-invariant`: Invariantes en `.test.ts` (Hardhat), no `.t.sol`
-- `config/medusa`: Medusa no configurado
-- `config/trufflehog-ci`, `config/semgrep-owasp`, `config/code-freeze`: No en CI (constraint de proyecto: no crear nuevos workflows)
-- `config/coverage-target`: No coverage targets en foundry.toml
-- `config/accounting-invariant-script`: No script de monitor on-chain
-- `config/certiK-or-equivalent`, `config/oZ-monitor`: No en CI
+\* Las 4 VIOLATION detectadas fueron descartadas como falso positivo por el verificador (ver sección VIOLATION).
 
-### vulnerability-scanner (18 reales — pre-impl)
-- 13 reglas CI-dependent: pnpm-audit, socket.dev, semgrep, SHA pinning, SBOM, cross-validate scanners, etc.
-- 5 reglas config: min-release-age, pnpm-allow-builds, trust-policy (removed), persistence-daemon-check
+## VIOLATION (4 detectadas — 0 reales)
 
-### threat-model (2 reales)
-- `trust-boundaries`: Idioma español vs regex inglés
-- `template-exists`: Limitación de tooling (config type no soporta regex en bare-value)
+- [x] `require-with-string` — aderyn-analysis / defi-security · `contracts/foundry/invariant/VRFIdempotency.t.sol:102` · severidad error · **FP**: es archivo de test Foundry, no contrato de producción (la regla no distingue test vs source)
+- [x] `unsafe-eval-production` — blockchain-game-security · `apps/web/src/security/csp/csp-config.ts:38` · severidad error · **FP**: condicionado a `isProd ? '' : " 'unsafe-eval'"` — solo dev
+- [x] `ws-origin-validation` — blockchain-game-security · `apps/worker/src/ws/server.ts:37` (`noServer: true`) · severidad error · **FP**: `noServer` es necesario para la validación manual de origin en el upgrade handler; `allowedOrigins.isAllowedOrigin(origin)` en `server.ts:117`
 
-### blockchain-game-security (6+ reales)
-- `config/ws-rate-limit`: No per-(playerId, messageType) token-bucket con code 1008 en WS
-- `config/ws-requestid-idempotency`: requestId string genérico, no UUID
-- `config/npm-install-scripts-policy`: No verificado en pnpm-lock.yaml
-- `config/foundry-transient-storage`, `config/zod-cuid2`, `config/zod-datetime-seconds`, `config/foundry-expect-delegate-call`, `config/oz-shortstring-eip712`: Features no implementadas (pre-impl)
+## Drift (1)
 
-## Veredicto
+- [ ] `config/trust-policy` — vulnerability-scanner · severity warn · la skill espera `trust-policy` en `.npmrc`; fue **removida intencionalmente** por falsos positivos (`pnpm-workspace.yaml:24-27`: marcaba 8 deps transíticas legítimas y rompía `pnpm install`). Acción: reflejar la decisión en rules.yaml de la skill
 
-**El grupo security está APROBADO.** No hay violaciones reales. Las 4 alertas de violación en security-hardening-app fueron falsas alertas corregidas. La mayoría de NOT_IMPL son pre-implementation (reglas CI/infra que no pueden implementarse por constraint del proyecto: "no se crean GitHub Actions workflows").
+## NOT_IMPL (47) con evidencia
 
-Las skills fueron actualizadas correctamente en este refresh (2026-09-22) y sus reglas rules.yaml son consistentes con el contenido actualizado.
+### aderyn-analysis (2)
+- [ ] `version-up-to-date` — regex exige `version_tracked` y `verified` en la misma línea; frontmatter YAML los pone en líneas separadas (`.pi/skills/aderyn-analysis/SKILL.md:9-10` — falsa alerta de la regla, no de la skill)
+- [ ] `mcp-server-available` — `.github/workflows/aderyn.yml` no contiene `aderyn mcp`
 
-## Archivos verificados
+### blockchain-game-security (12)
+- [ ] `game-sequence-validation` — sin validación explícita `WAITING→MATCHED→ACTIVE→RESOLVED` en `apps/worker/src/ws/`
+- [ ] `ws-requestid-idempotency` — `requestId` es string genérico `z.string().min(1).max(64)` (`ws/schemas.ts:84`), no UUID ni dedup
+- [ ] `csp-nonce-cache-poisoning` — target de la regla `apps/web/src/proxy.ts` no existe; el real es `apps/web/proxy.ts` (**regla con path incorrecto**)
+- [ ] `env-validation-zod` — `config/env-validator.ts:21` usa `required()`/`optional()` plain, sin Zod
+- [ ] `npm-install-scripts-policy` — sin `allow-scripts` / `strict-peer-deps` en package.json
+- [ ] `foundry-transient-storage` — 0 matches de `transient_storage` en tests foundry
+- [ ] `zod-cuid2` — 0 matches `z.cuid2()` en `packages/shared/**`
+- [ ] `zod-datetime-seconds` — 0 matches `z.iso.datetime()` en `packages/shared/**`
+- [ ] `zod-compile-ws` — `z.compile()` solo en `ws-messages.compile.test.ts:19` (test), no en source
+- [ ] `medusa-assert-cheatcodes` — sin Medusa.toml ni setup Medusa en el proyecto
+- [ ] `foundry-expect-delegate-call` — 0 matches `expectDelegateCall` en `.t.sol`
+- [ ] `oz-shortstring-eip712` — 0 matches `ShortString`/EIP712 name-version en contratos
 
-| Archivo | Estado |
-|---------|--------|
-| `.pi/automations/verify-reports/verify-security.md` | ✅ Creado (este reporte) |
+### compliance-check (1)
+- [ ] `advisory-not-gate` — `docs/compliance.md` no contiene `advisory` / `not a gate` / `gaps are tracked` (grep 0 matches) — **acción: añadir la cláusula advisory al doc**
 
-- [x] `vulnerability-scanner` (13): toolchain de escaneo no integrado (Semgrep Pro/Guardian/MCP, Socket.dev, SBOM/SLSA, `pnpm audit` en CI, pin por SHA en workflows, min release age). Pre-implementación documentada. — Semgrep Pro/Guardian/MCP, Socket.dev: N/A commercial; trust-policy: N/A (removed for false positives, documented in pnpm-workspace.yaml); remainder: FIXED (1c65bae0: pnpm audit CI, CycloneDX SBOM, Semgrep OSS + TruffleHog, SHA-pinned 61 action uses, .npmrc min-release-age/ignore-scripts)
-- [x] `self-security-audit` (12): fases de metodología (Slither, Aderyn, Medusa, Certora, OZ Monitor, accounting invariant script, trufflehog CI, code freeze, coverage target) no automatizadas. — CERTORA/OZ-Monitor: N/A commercial; nightly-only items: BLOCKED (not in Foundry 1.8.3 stable); remainder: FIXED (1c65bae0: medusa.json, accounting invariant script, code-freeze doc, coverage targets)
-- [x] `slither-analysis` (10): sin `slither.config.json`, sin CI de slither/SARIF/python, sin `upgradeability-check`/`high-findings-block`. — ALREADY-RESOLVED (slither.yml + config + SARIF, prior runs)
-- [x] `aderyn-analysis` (3): sin `compile-before-aderyn`, sin SARIF, sin MCP. — ALREADY-RESOLVED (aderyn.yml compile+SAMIF, prior runs)
-- [x] `security-hardening-app` (4): `zod-strip`, `zod-4-prototype-pollution`, `zod-4-cuid-sqli`, `zod-cuid2` sin evidencia de uso explícito. — FIXED (ef823631 + 1c65bae0, zod trims/strict parsing; cuid2/datetime N/A no genuine sites)
-- [x] `blockchain-game-security` (9): game-sequence validation, ws requestId idempotency, npm install-scripts policy, foundry transient storage/expect-delegate-call, Medusa cheatcodes, zod cuid2/datetime-seconds, OZ shortString EIP712. — game-sequence: ALREADY-RESOLVED; ws-request-idempotency: FIXED (1c65bae0); npm-install-scripts: FIXED (1c65bae0); transient-storage/expectDelegateCall: BLOCKED (Foundry 1.8.3 stable lacks cheatcodes; nightly-only); medusa-assert: FIXED (1c65bae0 medusa.json); shortString EIP712: N/A (no EIP712 domain in contracts); zod cuid2/datetime: N/A
+### defi-security (1)
+- [ ] 1 NOT_IMPL reportado (1 unk adicional) — sin detalle adicional del verificador
 
-- [x] `blockchain-game-security` (9): game-sequence validation, ws requestId idempotency, npm install-scripts policy, foundry transient storage/expect-delegate-call, Medusa cheatcodes, zod cuid2/datetime-seconds, OZ shortString EIP712. — game-sequence: ALREADY-RESOLVED; ws-request-idempotency: FIXED (1c65bae0); npm-install-scripts: FIXED (1c65bae0); transient-storage/expectDelegateCall: BLOCKED (Foundry 1.8.3 stable lacks cheatcodes; nightly-only); medusa-assert: FIXED (1c65bae0 medusa.json); shortString EIP712: N/A (no EIP712 domain in contracts); zod cuid2/datetime: N/A
-- [x] `slither-analysis` (10): sin `slither.config.json`, sin CI de slither/SARIF/python, sin `upgradeability-check`/`high-findings-block`. — ALREADY-RESOLVED (slither.yml + config + SARIF, prior runs)
-- [x] `aderyn-analysis` (3): sin `compile-before-aderyn`, sin SARIF, sin MCP. — ALREADY-RESOLVED (aderyn.yml compile+SAMIF, prior runs)
-- [x] `vulnerability-scanner` (13): toolchain de escaneo no integrado (Semgrep Pro/Guardian/MCP, Socket.dev, SBOM/SLSA, `pnpm audit` en CI, pin por SHA en workflows, min release age). Pre-implementación documentada. — Semgrep Pro/Guardian/MCP, Socket.dev: N/A commercial; trust-policy: N/A (removed for false positives, documented in pnpm-workspace.yaml); remainder: FIXED (1c65bae0: pnpm audit CI, CycloneDX SBOM, Semgrep OSS + TruffleHog, SHA-pinned 61 action uses, .npmrc min-release-age/ignore-scripts)
+### security-hardening-app (2)
+- [ ] `config/zod-cuid2` — `z.cuid2()` no encontrado en `packages/shared/src/**`
+- [ ] `anti-pattern/zod-merge-with-refinements` — `.merge(` no encontrado → **FP**: anti-pattern ausente = OK, la regla debería clasificarse OK
 
-- [x] `self-security-audit` (12): fases de metodología (Slither, Aderyn, Medusa, Certora, OZ Monitor, accounting invariant script, trufflehog CI, code freeze, coverage target) no automatizadas. — CERTORA/OZ-Monitor: N/A commercial; nightly-only items: BLOCKED (not in Foundry 1.8.3 stable); remainder: FIXED (1c65bae0: medusa.json, accounting invariant script, code-freeze doc, coverage targets)
-- [x] `security-hardening-app` (4): `zod-strip`, `zod-4-prototype-pollution`, `zod-4-cuid-sqli`, `zod-cuid2` sin evidencia de uso explícito. — FIXED (ef823631 + 1c65bae0, zod trims/strict parsing; cuid2/datetime N/A no genuine sites)
+### self-security-audit (4+)
+- [ ] `config/aderyn` — target `contracts/aderyn.yml` no existe; el real es `.github/workflows/aderyn.yml` (**regla con path incorrecto**)
+- [ ] `config/semgrep-owasp` — `.github/workflows/security-audit.yml` solo menciona semgrep en comentarios (líneas 5, 11); sin ejecución real
+- [ ] `config/accounting-invariant-script` — target `scripts/**/*.ts` no existe; las invariantes viven en `test/invariants/accounting.test.ts` (**regla con path incorrecto**)
+- [ ] `config/code-freeze` — 0 matches `code-freeze` en workflows
+- [ ] `config/certiK-or-equivalent` — 0 matches `certik` en workflows
+- [ ] `config/foundry-invariant` — invariantes existen en `contracts/foundry/invariant/` pero sin flag `--lock-build`
+- [ ] `config/medusa` — 0 matches `medusa.*fuzz` (Foundry sí, Medusa no)
+- [ ] `config/oZ-monitor` — 0 matches; `security-audit.yml` declara reemplazo por equivalentes OSS
+- [ ] `config/slither` — target Makefile no existe (proyecto sin Makefile) — **FP de la regla**
 
-- [x] `blockchain-game-security` (9): game-sequence validation, ws requestId idempotency, npm install-scripts policy, foundry transient storage/expect-delegate-call, Medusa cheatcodes, zod cuid2/datetime-seconds, OZ shortString EIP712. — game-sequence: ALREADY-RESOLVED; ws-request-idempotency: FIXED (1c65bae0); npm-install-scripts: FIXED (1c65bae0); transient-storage/expectDelegateCall: BLOCKED (Foundry 1.8.3 stable lacks cheatcodes; nightly-only); medusa-assert: FIXED (1c65bae0 medusa.json); shortString EIP712: N/A (no EIP712 domain in contracts); zod cuid2/datetime: N/A
+### slither-analysis (6)
+- [ ] `upgradeability-check` — grep `slither-check-upgradeability` en `.github/` → 0
+- [ ] `high-findings-block` — `slither.yml` sin `fail-on.*high`; la lógica está en `scripts/security-slither-wsl.sh`, no en el YAML (**regla apunta al archivo equivocado**)
+- [ ] `sarif-export` — `slither.yml` sube JSON raw: "Slither 0.11.6 does not emit SARIF natively"
+- [ ] `python-version` — `slither.yml` sin `actions/setup-python` ni `python-version`
+- [ ] `unindexed-event-address` — sin detector configurado (el código sí cumple: todos los events con `address indexed`)
+- [ ] `costly-loop` — sin detector configurado (0 loops en `contracts/`)
 
-- 0 VIOLATION de código real. Los 10 candidatos del barrido son defectos de `rules.yaml` (anti-patterns mal tipados, regex amplios, targets desactualizados) o features presentes con otro naming.
-- `mcp-security` (40 reglas) y `rag-security` (40) son N/A por diseño: CryptoDuels consume MCP y no tiene pipeline RAG propio.
-- `defi-security`, `threat-model`, `bountyforge`, `compliance-check` y `ws-security-testing` quedan 100% conformes.
-- Prioridad real: integrar el toolchain de `vulnerability-scanner`/`self-security-audit` en CI (SBOM, secret scanning, Semgrep) y afinar `rules.yaml` de slither/aderyn.
-- Verify-skills es read-only: no se editó código ni skills.
-- Verify-skills: reporte versionado en verify-reports/verify-security.md (incluido en el PR).
+### vulnerability-scanner (4)
+- [ ] `config/socket-dev` — grep `socket` en workflows → 0 (gap documentado en `security-audit.yml:4`)
+- [ ] `config/semgrep-pro` — grep `semgrep --pro|--supply-chain` → 0 (se usa Semgrep OSS)
+- [ ] `config/semgrep-guardian` — grep `guardian` → 0
+- [ ] `config/cross-validate-two-scanners` — grep `trivy|grype|osv` → 0 (solo pnpm audit + TruffleHog + cdxgen)
 
-> Remediación 2026-09-21: ítems cerrados en chore/verify-reports-remediation-2 (ver odd/tasks/verify-reports-remediation-2.md).
+### ws-security-testing (0)
+- [ ] Sin NOT_IMPL — 6 reglas marcadas N/A pre-implementación (fuzzing property-based, multi-instance rate limit, compression/memory/exhaustion tests) con controles ya configurados en código
+
+### N/A por diseño
+- [ ] mcp-security: 39 reglas N/A — el repo no implementa servidores MCP (migración a CLI/skills 2026-09-09)
+- [ ] rag-security: 37 reglas N/A + 3 note — sin pipeline RAG propio (codegraph = grafo local/SQLite; Engram = FTS5)
+
+## Follow-ups detectados (reglas con target/path incorrecto)
+
+- [ ] blockchain-game-security / security-hardening-app: `apps/web/src/proxy.ts` → real `apps/web/proxy.ts`
+- [ ] self-security-audit: `contracts/aderyn.yml` → real `.github/workflows/aderyn.yml`
+- [ ] self-security-audit: `scripts/**` accounting invariant → real `test/invariants/*.test.ts`
+- [ ] slither-analysis: `high-findings-block` apunta al workflow; la lógica vive en `scripts/security-slither-wsl.sh`
+
+## Acción crítica — resuelta como corrección de review (R1-known-vuln)
+
+- [x] **GHSA-vcvr-r3jv-pc5j parcheado en apps/web**: `next` actualizado de `^16.3.5` a `16.3.6` (paquete + `pnpm-lock.yaml`) — 4 archivos usan `next/og`: `app/opengraph-image.tsx`, `app/apple-icon.tsx`, `app/icon.tsx`, `app/_constants/branding.ts`. No se subió a `16.3.7` porque el `minimumReleaseAge: 1440` del repo lo rechaza (publicado 2026-09-29, corta el 2026-09-28) y no se debilita el control supply-chain; `16.3.6` (22 sep) contiene el fix y sí lo supera. Pendiente: subir a `^16.3.7` cuando cumpla 24h
+
+## Notas del run
+
+- [x] Research externo (Context7 + WebSearch) por sub-agentes: NETWORK_FAIL ×4 familias + reintentos; completado desde el orquestador con fetch directo a fuentes primarias (tabla de delta arriba)
+- [x] `skill-sync` (`sync.mjs` + `--check`): OK
+- [x] `pnpm run validate:skills`: OK — 127 skills, 114 rules.yaml, 1563 rules
+- [x] Verify-skills (3 sub-agentes, read-only): 0 violaciones reales; resultados vigentes tras las 4 actualizaciones content-only

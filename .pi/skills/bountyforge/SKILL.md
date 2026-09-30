@@ -122,7 +122,7 @@ python3 tools/threat_intel.py --program TARGET --limit 10
 1. Collect all findings → structured list
 2. Deduplicate by (Target | location | bug-class)
 3. Run 4-gate evaluation: Refutation → Reachability → Trigger → Impact
-4. CVSS 3.1 scoring
+4. CVSS scoring (3.1 by default; v4.0 if the program requires it — see references/cvss-guide.md)
 5. Run kill chain builder: `python3 tools/kill_chain.py --target T`
 
 ### Phase 5 — Report
