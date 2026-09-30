@@ -1,6 +1,6 @@
 # SIWE Advanced Standards — EIP-7702, ERC-1271, ERC-6492, ERC-7715/7710
 
-> Verificado: 2026-05-01
+> Verificado: 2026-09-30 (no version changes since last check)
 
 Standards adyacentes a SIWE que afectan signature verification, smart wallet support, and delegated permissions. Carga este archivo cuando audites smart wallet support, integres Safe/Waypoint, o evalúes session keys.
 

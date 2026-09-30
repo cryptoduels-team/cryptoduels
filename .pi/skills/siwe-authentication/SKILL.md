@@ -36,7 +36,7 @@ metadata:
   priority: 85
 ---
 
-> Verificado: 2026-09-22 (viem latest published 2.56.7 — project pins `^2.56.7` exacto; jose latest 6.2.12 — AES-GCM perf + JWKS dedup, project ya está en `^6.2.12`; SIWE RFC 3339; tanto-widget 0.0.5 pin (npm latest); EIP-4361 Final; ERC-1271 Final; ERC-6492 soportado; EIP-1898 blockHash pinning; EIP-7702 no en Ronin; SIWE v3.0.0 latest; Waypoint→Stash CRITICO — deadline **2026-09-30** (extended from Sep 16 per blog EDIT Aug 18 2026); @safe-global/siwe eliminado; Privy global wallets gated ("Request access"); Wagmi 3.7.7 latest; wagmi v3 breaking changes catalogados)
+> Verificado: 2026-09-29 (update) — viem latest 2.57.0; patch #5132 `parseSiweMessage`; jose 6.2.12; ws 8.22.0; SIWE standalone migration: `spruceid/siwe` → `signinwithethereum/siwe` (+ parser) npm `@signinwithethereum/siwe@4.2.1`; CryptoDuels usa `viem/siwe`, no migra; tanto-widget 0.0.5; EIP-4361/1271/6492/1898; EIP-7702 not on Ronin; Waypoint→Stash CRITICAL **2026-09-30**; @safe-global/siwe removed; Privy gated; Wagmi 3.7.7
 
 ## Context Economy
 
@@ -66,12 +66,41 @@ metadata:
 |-----|-----|---------|
 | viem/siwe | Verificacion de mensajes SIWE (backend) | ^2.56.7 |
 | jose | JWT signing/verification (session) | ^6.2.12 |
+| ws | WebSocket server (WS auth flow) | ^8.21.3 |
 | @safe-global/siwe | DEPRECATED — usar viem/siwe | N/A |
+
+> **⚠️ Ecosistema del paquete standalone `spruceid/siwe`: migración confirmada**
+>
+> El paquete standalone `siwe` (npm, latest 3.0.0, mantenedor `skgbafa`/`w4ll3`, ultimo publish 2025-01-21) corresponde al repositorio `spruceid/siwe` (archived? no, pero sin pushes desde 2025-05-30, 1122 ★).
+>
+> La comunidad SIWE migró el repositorio a una nueva organización:
+>
+> | Repo | Estado |
+> |------|--------|
+> | `spruceid/siwe` | Estancado — ultimo push 2025-05-30, sin maintainer activo |
+> | `signinwithethereum/siwe` | Activo — push 2026-09-01, homepage `siwe.xyz`, 11 ★ |
+>
+> npm: `@signinwithethereum/siwe` latest 4.2.1 (pub 2026-09-01), depende de `@signinwithethereum/siwe-parser` 4.2.1. Autor: **Ethereum Identity Foundation**. License: Apache-2.0. Peer deps: viem `^2.7.0` / ethers `^5.7.0 || ^6.13.0`.
+>
+> Nueva API (confirmada via README): `configure(await createConfig(rpcUrl))` + `SiweMessage.verify(params, opts)` → `{ success, data, error }`. README: <https://github.com/signinwithethereum/siwe/blob/main/packages/siwe/README.md>
+>
+> **CryptoDuels no depende de este paquete.** Usamos `viem/siwe` directamente (`verifySiweMessage`, `parseSiweMessage`), sin importación del standalone. La migracion del standalone no afecta a CryptoDuels.
 
 **viem/siwe** es la unica lib que usamos para SIWE. Soporta EIP-4361 (message), EIP-1271 (smart wallet), EIP-6492 (pre-deployed wallets), EIP-1898 (blockHash pinning).
 
-- EIP-7702 no en Ronin (L2 propio)
-- SIWE RFC 3339 date-time (2.55.16+)
+> **⚠️ viem 2.57.0/2.57.1 — next bump (DENTRO del rango `^2.56.7`; el lockfile es lo que hoy fija 2.56.7)**
+> Published 2026-09-29: <https://github.com/wevm/viem/releases/tag/viem%402.57.0>
+>
+> **Breaking changes (do not affect `viem/siwe` directly):**
+> - Modular entrypoints removed: `viem/abi`, `viem/contract`, `viem/public`, `viem/test`, `viem/wallet` → import from `viem` root. <https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx>
+> - Chain types renamed, `bytesToBigint` → `bytesToBigInt`, `isAddress` checksum strict by default, `maxAge` → `cacheTime` on `getBlockNumber`.
+> - `getContract` API: `publicClient`/`walletClient` → `client: { public, wallet }`.
+>
+> **SIWE-relevant patch:** #5132 — `parseSiweMessage` no longer loses/truncates `resources` when `Resources:` appears in statement, URI, Request ID, or resource. <https://github.com/wevm/viem/pull/5132>
+>
+> **Plan:** bump to `^2.57.0` in a separate PR after verifying no removed entrypoints (`viem/abi`, `viem/contract`, etc.) are used in the codebase.
+
+> **ws 8.22.0** (pub 2026-09-26, within `^8.21.3`): new `protocols` option; fix — `websocket.close()` with invalid args no longer transitions to CLOSING (#2337). No breaking. <https://github.com/websockets/ws/releases/tag/8.22.0>
 
 **jose** para JWT: version ^6.2.12 (AES-GCM perf + JWKS dedup).
 
@@ -270,14 +299,14 @@ Key rules (close codes de `apps/worker/src/ws/close-codes.ts`):
 
 Full implementation with eviction + cleanup: `references/implementation-examples.md` → `ws-auth.ts`
 
-### WS Server — Security Update (ws 8.21.3)
+### WS Server — Security Update (ws 8.22.0)
 
-ws 8.21.3 incluye security fixes relevantes para SIWE/WSS:
+ws 8.22.0 incluye security fixes relevantes para SIWE/WSS (8.21.3 → 8.22.0: #2337 close() fix).
 
 - **permessage-deflate fix:** Server now rejects offers where `client_max_window_bits < configured`. Previene race condition de fragment counter que podría causar DoS. Reference: <https://github.com/websockets/ws/commit/e97a20eaa6f2ad7969419eed732a506453251eb9>
 - **Fragment counter race condition fixed** (8.21.2/8.21.3): <https://github.com/websockets/ws/commit/18bcb11afa5ecebb7b1e33fc359acd5b7c7fcc9b>
 
-**Recomendación:** Asegurar `ws` ≥ 8.21.3 en `apps/worker/package.json` y configurar `clientMaxWindowBits` explícitamente si se usa permessage-deflate.
+**Recomendación:** Asegurar `ws` ≥ 8.22.0 en `apps/worker/package.json` (actualmente `^8.21.3` ya incluye 8.22.0) y configurar `clientMaxWindowBits` explícitamente si se usa permessage-deflate.
 
 ---
 

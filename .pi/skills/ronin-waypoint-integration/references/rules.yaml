@@ -14,15 +14,15 @@ rules:
   - id: ronin-waypoint-integration/viem-version
     type: version
     target: "apps/web/package.json"
-    expect: "viem@^2.55.19"
-    description: "viem ^2.55.19 (pin real del monorepo) — latest publicado 2.56.3; 2.56.2: isHash odd-length hex fix + hexToBigInt fix; 2.56.3: Tempo Zone + Multisig chain inference. Breaking 2.56.0 acotado a viem/tempo (no afecta a CryptoDuels). transports config para RPC post-Skynet, viem/chains ronin y saigon"
+    expect: "viem@^2.56.7"
+    description: "viem ^2.56.7 (apps/web + packages/shared) — 2.57.0 introduce BREAKING entrypoint rejections (viem/abi, viem/contract, viem/public, viem/wallet); ^2.56.7 SÍ incluye 2.57.x por caret; el proyecto resuelve 2.56.7 por lockfile + --frozen-lockfile, no usar 2.57.x aún si se usan estos imports. 2.56.8+9 dentro del range. transports config para RPC post-Skynet, viem/chains ronin y saigon"
     severity: error
 
   - id: ronin-waypoint-integration/jose-version
     type: version
     target: "apps/worker/package.json"
-    expect: "jose@^6.2.10"
-    description: "jose ^6.2.10 (pin) — latest 6.2.12 (JWKS dedup + AES-GCM perf, sin API breaks). Validacion JWT en apps/worker/src/auth/waypoint.ts; 6.2.10 endurece politicas de verificacion, 6.2.12 optimiza createRemoteJWKSet bajo carga. Regression-check WaypointValidator tras bumps"
+    expect: "jose@^6.2.12"
+    description: "jose ^6.2.12 (pin real) — latest 6.2.12 (JWKS dedup + AES-GCM perf, sin API breaks). Validacion JWT en apps/worker/src/auth/waypoint.ts; 6.2.10 endurece politicas de verificacion, 6.2.12 optimiza createRemoteJWKSet bajo carga. Regression-check WaypointValidator tras bumps"
     severity: error
 
   - id: ronin-waypoint-integration/only-wagmi-v2

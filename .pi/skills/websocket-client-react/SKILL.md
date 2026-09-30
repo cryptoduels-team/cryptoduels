@@ -36,11 +36,21 @@ metadata:
   priority: 75
 ---
 
-> Verificado: 2026-09-22 — React 19.3+ (useEffectEvent estable, Activity API, useSyncExternalStore tearing-safe en transitions, Performance Tracks), ws 8.21.3 (permessage-deflate validation, fragment counter fix), viem 2.56.7 (breaking solo en `viem/tempo` — cero impacto en `viem/siwe`), zod 4.5.4 (`z.compile`/`z.validate` para validación WS — con caveat CSP en producción), wagmi latest (migration path desde 2.x), TanStack Query 5.103.2 (5.103 partialMatchKey overmatch fix). **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
+> Verificado: 2026-09-29 — React 19.3.0 (useEffectEvent estable, Activity API, useSyncExternalStore tearing-safe en transitions, Performance Tracks, ViewTransition estable, Fragment Refs, `browser()` API, Trusted Types, fix useEffectEvent+forwardRef), ws 8.21.3 (permessage-deflate validation, fragment counter fix), viem 2.56.7 (2.57.1 en dist-tag `latest`, SÍ incluido en ^2.56.7 por caret; el proyecto resuelve 2.56.7 solo por lockfile — breaking en `viem/tempo` para 2.56.x, zero impacto en `viem/siwe`), zod 4.6.x (`z.compile`/`z.validate` para validación WS — con caveat CSP en producción), wagmi latest (migration path desde 2.x), TanStack Query 5.103.1. **Worker scope**: este WS apunta al worker en Railway (process.env.NEXT_PUBLIC_WS_URL), NO a un RPC blockchain — el sunset de Skynet/endpoints de Ronin NO afecta al WS del worker.
 
 ## 0. Versions & Last Update
 
-> **Verificado 2026-09-22:** ws 8.21.3 (Node server), React 19.3+ (hooks: useEffectEvent, useSyncExternalStore, Activity), viem 2.56.7, TanStack Query 5.103.1.
+> **Verificado 2026-09-29:** ws 8.21.3 (Node server, `protocols` option en 8.22.0 dentro de `^8.21.3` range, [ws 8.22.0](https://github.com/websockets/ws/releases/tag/8.22.0)), React 19.3.0 (hooks: useEffectEvent, useSyncExternalStore, Activity, ViewTransition estable, Fragment Refs, `browser()` API, Trusted Types, [React 19.3.0 CHANGELOG](https://github.com/facebook/react/blob/main/CHANGELOG.md)), viem 2.56.7 (2.57.1 en dist-tag `latest`; el caret `^2.56.7` SÍ incluye 2.57.x — el proyecto resuelve 2.56.7 solo por lockfile + `--frozen-lockfile`; breaking changes 2.57: entrypoints modulares eliminados, `logIndex`/`transactionIndex` bigint→number, [viem 2.57 migration](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)), zod 4.6.x (4.6.5 latest [zod 4.6.5](https://github.com/colinhacks/zod/releases/tag/v4.6.5); 4.6 introdujo `__proto__` hardening, `Unicode code point counting`, stricter formats), TanStack Query 5.103.1 (5.104.0 solo chore, [TanStack query 5.104.0](https://github.com/TanStack/query/releases/tag/release-2026-09-26-0357)).
+
+### Deltas desde verificación previa
+
+| Package | Antes | Ahora | Breaking? |
+|---------|-------|-------|-----------|
+| ws | 8.21.3 | 8.21.3 (8.22.0 en `^` range) | No — `protocols` option, fix close args ([ws 8.22.0](https://github.com/websockets/ws/releases/tag/8.22.0)) |
+| React | 19.3+ | 19.3.0 estable | No — features nuevas: [ViewTransition estable](https://github.com/facebook/react/blob/main/CHANGELOG.md), Fragment Refs, `browser()` API, Trusted Types |
+| viem | 2.56.7 | 2.56.7 (2.57.1 en dist-tag `latest`; SÍ incluido en caret `^2.56.7`) | Sí dentro de range (caret): modularized entrypoints, `logIndex`/`transactionIndex` bigint→number ([viem 2.57](https://github.com/wevm/viem/blob/main/site/pages/docs/migration-guide.mdx)); el proyecto fija 2.56.7 por `pnpm-lock.yaml` + `--frozen-lockfile` |
+| zod | 4.5.4 | 4.6.x (proyecto: `^4.6`) | No — 4.6.x patch-level hardening ([zod 4.6.5](https://github.com/colinhacks/zod/releases/tag/v4.6.5)) |
+| TanStack Query | 5.103.1 | 5.103.1 (5.104.0 chore) | No — chore only ([TanStack query 5.104.0](https://github.com/TanStack/query/releases/tag/release-2026-09-26-0357)) |
 
 ## 1. Connection State Diagram
 
@@ -175,6 +185,21 @@ Browsers throttle timers in background tabs, but **WebSockets and WebRTC are EXE
 
 **Defaults:** `maxAttempts=10`, `circuitOpenMs=60_000`, `visibilityDelayMs=5_000`. Tuning checklist, interaction matrix, mobile considerations → `references/visibility-circuit.md`.
 
+### React 19.3 `browser()` API
+
+El `browser()` guard de React 19.3 simplifica el check de entorno del cliente sin necesidad de try/catch o `typeof window`:
+
+```typescript
+import { browser } from 'react';
+
+if (browser()) {
+  // browser-only code — no SSR leak
+  const channel = new BroadcastChannel('cryptoduels-tabs');
+}
+```
+
+Útil en `WebSocketProvider` para envolver BroadcastChannel creation sin check manual. Ver [React 19.3 CHANGELOG](https://github.com/facebook/react/blob/main/CHANGELOG.md).
+
 ---
 
 ## 8. useSyncExternalStore + AbortSignal (summary)
@@ -293,9 +318,9 @@ function DuelLayout({ children, gameType }) {
 }
 ```
 
-### Activity + ViewTransition (experimental)
+### Activity + ViewTransition (estable en 19.3)
 
-React 19.2 also ships `<ViewTransition>` (Canary) which works with Activity for exit/enter animations while preserving state:
+React 19.3.0 hizo `<ViewTransition>` estable (ya no Canary). Funciona con Activity para animaciones exit/enter preservando estado:
 
 ```tsx
 <Activity mode={visible ? "visible" : "hidden"}>

@@ -1,5 +1,7 @@
 # SIWE Authentication — Implementation Examples
 
+> Verificado: 2026-09-30
+
 All examples use TypeScript strict mode, `viem/siwe`, `ioredis`, `jose`, and `ws`. **NEVER `jsonwebtoken`** — the skill's own security rule (`no-hs256-none`, severity error) and `apps/worker/package.json` (jose only) forbid it; signing/verification here uses `jose`'s `SignJWT`/`jwtVerify` (<https://github.com/panva/jose>).
 
 ---
@@ -180,8 +182,7 @@ export async function issueAccessToken(
 }
 
 export async function verifyAccessToken(token: string): Promise<AccessTokenPayload> {
-  // jose rejects alg:none outright; pin the accepted algorithm list (jose 6.2.10
-  // enforces explicit verification policies — https://github.com/panva/jose/releases/tag/v6.2.10)
+  // jose rejects alg:none outright; pin the accepted algorithm list (jose 6.2.12 — enforces explicit verification policies — https://github.com/panva/jose/releases/tag/v6.2.12)
   const { payload } = await jwtVerify(token, secretKey, {
     algorithms: ["HS256"],
   });
@@ -386,7 +387,7 @@ export function attachAuth(
 
 Waypoint JWT validation via JWKS endpoint using `jose` (preferred over `jwks-rsa` + `jsonwebtoken`).
 
-**LEGACY ONLY** — este verificador aplica a `id_token`s de Ronin Waypoint hasta el deadline **2026-09-30** (ver CRITICAL en SKILL.md). No escribir codigo nuevo contra estos endpoints. Para Ronin Stash (Privy) NO reutilizar este patron: el modelo documentado de Global Wallets es un provider OAuth en subdominio aislado que emite **custom access tokens** (direcciones como "cross-app linked accounts") — no un JWKS/issuer OIDC publico. Validar con `@privy-io/server-auth` hasta que Privy documente una URL JWKS. Referencia: <https://docs.privy.io/wallets/global-wallets/overview>. Nota jose 6.2.10: `createRemoteJWKSet` ahora exige metadata de verificacion de claves y rechaza remote durations invalidos — regression-check tras el patch (<https://github.com/panva/jose/releases/tag/v6.2.10>).
+**LEGACY ONLY** — este verificador aplica a `id_token`s de Ronin Waypoint hasta el deadline **2026-09-30** (ver CRITICAL en SKILL.md). No escribir codigo nuevo contra estos endpoints. Para Ronin Stash (Privy) NO reutilizar este patron: el modelo documentado de Global Wallets es un provider OAuth en subdominio aislado que emite **custom access tokens** (direcciones como "cross-app linked accounts") — no un JWKS/issuer OIDC publico. Validar con `@privy-io/server-auth` hasta que Privy documente una URL JWKS. Referencia: <https://docs.privy.io/wallets/global-wallets/overview>. Nota jose 6.2.12: `createRemoteJWKSet` exige metadata de verificacion de claves y rechaza remote durations invalidos — patch hardening. Source: <https://github.com/panva/jose/releases/tag/v6.2.12>.
 
 `createRemoteJWKSet` caches JWKS automatically and re-fetches only on `kid` mismatch.
 `cooldownDuration` prevents hammering the endpoint during key rotation.
