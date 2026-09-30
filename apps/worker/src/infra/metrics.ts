@@ -28,12 +28,18 @@ class Counter {
 
   increment(labels: Record<string, string> = {}, delta = 1): void {
     if (delta < 0) throw new RangeError('Counter delta must be non-negative');
-    const key = this.labelKey(labels);
+    // Prefix all label keys with the project namespace for consistency
+    // with the observability-sli-slo convention (cryptoduels_ prefix).
+    const prefixedLabels: Record<string, string> = {};
+    for (const [k, v] of Object.entries(labels)) {
+      prefixedLabels[`cryptoduels_${k}`] = v;
+    }
+    const key = this.labelKey(prefixedLabels);
     const entry = this.entries.get(key);
     if (entry) {
       entry.value += delta;
     } else {
-      this.entries.set(key, { value: delta, labels });
+      this.entries.set(key, { value: delta, labels: prefixedLabels });
     }
   }
 

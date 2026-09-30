@@ -124,9 +124,9 @@ const webEnvSchema = z.object({
   NEXT_PUBLIC_VAULT_ADDRESS: z.string().default(''),
 
   // RPC — C11: validate URL format to match worker's z.url() for RONIN_RPC_URL
-  NEXT_PUBLIC_RPC_URL: z.string().url().default('http://localhost:8545'),
-  NEXT_PUBLIC_RONIN_RPC_URL: z.string().url().default('https://api.roninchain.com/rpc'),
-  NEXT_PUBLIC_SAIGON_RPC_URL: z.string().url().default('https://saigon-testnet.roninchain.com/rpc'),
+  NEXT_PUBLIC_RPC_URL: z.url().default('http://localhost:8545'),
+  NEXT_PUBLIC_RONIN_RPC_URL: z.url().default('https://api.roninchain.com/rpc'),
+  NEXT_PUBLIC_SAIGON_RPC_URL: z.url().default('https://saigon-testnet.roninchain.com/rpc'),
 
   // WebSocket
   NEXT_PUBLIC_WS_URL: z.string().default('wss://ws.cryptoduels.gg'),

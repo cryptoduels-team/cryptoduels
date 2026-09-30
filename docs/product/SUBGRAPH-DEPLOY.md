@@ -3,7 +3,7 @@
 ## Arquitectura
 
 El subgraph indexa 4 eventos del contrato `CryptoDuelsVault` en Ronin para queries
-analytics:
+analytics. Es solo histórico (analytics), nunca estado en vivo:
 
 | Feature | Eventos indexados |
 |---------|-------------------|
