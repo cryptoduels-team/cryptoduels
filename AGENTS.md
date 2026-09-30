@@ -192,6 +192,18 @@ Cada zona tiene su propio AGENTS.md con reglas + tabla de skills específica:
 
 Cargados nativamente por Pi (AGENTS.md anidados por zona).
 
+## Archivos generados (nunca editar a mano)
+
+| Archivo | Regla |
+|---------|-------|
+| `pnpm-lock.yaml`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `bun.lock[b]` | Son **generados**: su único escritor legítimo es el package manager. Cambiar dependencias = editar `package.json` / `pnpm-workspace.yaml` y ejecutar `pnpm install`. Un conflicto de merge en el lockfile se resuelve con `pnpm install` + commit, nunca a mano (doc oficial pnpm). |
+| `subgraph/generated/**`, `contracts/artifacts/**`, `.next/**`, `dist/**`, `node_modules/**` | Regenerados por sus herramientas (`graph codegen`, `hardhat compile`, build). No commitear ediciones hechas a mano. |
+
+Enforcement (no es solo conocimiento): `hooks-guard` bloquea `write`/`edit` sobre
+lockfiles y su mutación vía shell (`>`, `sed -i`, `tee`, `cp`/`mv` destino); CI
+valida con `pnpm install --frozen-lockfile`; `.gitattributes` los marca
+`linguist-generated`. Detalle: `docs/HOOKS-INVENTORY.md`.
+
 ## Cuándo detenerse y preguntar al humano
 
 Un agente actúa sin consultar mientras el trabajo sea reversible y el alcance esté autorizado. Estas son las excepciones:

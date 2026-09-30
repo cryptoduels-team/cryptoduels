@@ -52,6 +52,8 @@ export interface PiExtensionApi {
 /*  secrets-guard — content written through write/edit                 */
 /* ------------------------------------------------------------------ */
 
+import { findLockfileMutation, isGeneratedLockfilePath } from './lockfile-rules.ts';
+
 interface ContentRule {
   pattern: RegExp;
   label: string;
@@ -150,6 +152,9 @@ export function findBlockedWritePath(filePath: string): string | undefined {
   if (ENV_BASENAME.test(basename) && !ENV_TEMPLATE_BASENAME.test(basename)) {
     return 'environment files hold secrets (*.env, .env*)';
   }
+  if (isGeneratedLockfilePath(filePath)) {
+    return 'generated lockfile — edit package.json and run `pnpm install` instead';
+  }
   if (segments.includes('node_modules')) return 'generated dependencies (node_modules)';
   if (segments.includes('.next')) return 'build output (.next)';
   if (segments.includes('dist')) return 'build output (dist)';
@@ -188,9 +193,18 @@ function targetsProtectedRef(arg: string): boolean {
   return PROTECTED_REFS.includes(ref);
 }
 
+/**
+ * Detects shell-side lockfile mutation: redirection into it, an in-place
+ * editor (`sed -i`, `perl -pi`), `tee`, or a `cp`/`mv` whose destination is
+ * the lockfile. Readers (`git diff`, `grep`, `pnpm install`) stay untouched.
+ * Grammar-precise per Bash Manual §3.6, GNU sed 4.10 §2.2, perlrun (Perl 5.44).
+ * Heuristic by design: an arbitrary `node -e fs.writeFileSync` is not parsed.
+ */
 function inspectSegment(segment: string): string | undefined {
   const tokens = segment.split(/\s+/);
   const binary = tokens[0];
+  const lockfileMutation = findLockfileMutation(segment);
+  if (lockfileMutation !== undefined) return lockfileMutation;
   if (binary === 'npm' || binary === 'yarn') {
     return `${binary} is blocked in this repository — use pnpm instead`;
   }

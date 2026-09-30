@@ -132,6 +132,18 @@ describe('findBlockedWritePath', () => {
     assert.notEqual(findBlockedWritePath('contracts/cache/x.json'), undefined);
   });
 
+  test('lockfiles are generated and never hand-edited (any depth)', () => {
+    assert.notEqual(findBlockedWritePath('pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedWritePath('Y:/cryptoduels/pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedWritePath('.deepsec/pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedWritePath('apps/web/package-lock.json'), undefined);
+    assert.notEqual(findBlockedWritePath('yarn.lock'), undefined);
+    // pnpm's own config and the package manifests stay writable.
+    assert.equal(findBlockedWritePath('pnpm-workspace.yaml'), undefined);
+    assert.equal(findBlockedWritePath('apps/worker/package.json'), undefined);
+    assert.equal(findBlockedWritePath('docs/pnpm-lockfile-guide.md'), undefined);
+  });
+
   test('ordinary source files are allowed', () => {
     assert.equal(findBlockedWritePath('apps/worker/src/index.ts'), undefined);
     assert.equal(findBlockedWritePath('.pi/extensions/hooks-guard.ts'), undefined);
@@ -178,6 +190,113 @@ describe('findBlockedCommand', () => {
     assert.notEqual(findBlockedCommand('npm run build'), undefined);
     assert.equal(findBlockedCommand('pnpm install'), undefined);
     assert.equal(findBlockedCommand('npx @cyfrin/aderyn --highs-only'), undefined);
+  });
+
+  test('shell mutations of a lockfile are blocked', () => {
+    assert.notEqual(findBlockedCommand('echo "version: 9" > pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedCommand('cat fix.yaml >>pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedCommand('sed -i s/a/b/ pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedCommand('sed -i.bak s/a/b/ pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedCommand('perl -pi -e "s/a/b/" pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedCommand('cat fix.yaml | tee pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedCommand('cp /tmp/x.yaml pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedCommand('mv /tmp/x.yaml package-lock.json'), undefined);
+    assert.notEqual(findBlockedCommand('cd repo && node x.js > pnpm-lock.yaml 2>&1'), undefined);
+    // Perlrun official example: -spi.orig is in-place with backup suffix.
+    assert.notEqual(findBlockedCommand("perl -spi.orig -e 's/bar/baz/' pnpm-lock.yaml"), undefined);
+    // fd-duplication: 2> is a real redirect to file (not fd dup).
+    assert.notEqual(findBlockedCommand('node x.js 2>pnpm-lock.yaml'), undefined);
+    // Bash §3.6.4: >&word without n redirects both streams when word is not digits/dash.
+    assert.notEqual(findBlockedCommand('cmd >&pnpm-lock.yaml'), undefined);
+  });
+
+  test('adjacent fd-dup + redirect to lockfile (2>&1>file) is blocked', () => {
+    // Bash §3.6: first >&1 dup fd1→fd2, then >file redirects stdout to file.
+    // Leftmost match of old regex consumed 2>&1> as operator, leaving &1>file
+    // which never matched → this was RED.
+    assert.notEqual(findBlockedCommand('node x.js 2>&1>pnpm-lock.yaml'), undefined);
+  });
+
+  test('both-streams append (&>>) to lockfile is blocked', () => {
+    // Bash §3.6: &>>file redirects both streams (append). This was RED.
+    assert.notEqual(findBlockedCommand('cmd &>>pnpm-lock.yaml'), undefined);
+  });
+
+  test('quoted > inside argument is text, not a redirect', () => {
+    // The > inside double-quotes is a literal character; should NOT block.
+    assert.equal(findBlockedCommand('echo "done > pnpm-lock.yaml"'), undefined);
+  });
+
+  test('sed -fix is -f ix (read), not in-place', () => {
+    // sed grammar: -f requires an argument, so -fix → -f ix (script file ix), NOT -i.
+    // This was RED (false positive).
+    assert.equal(findBlockedCommand('sed -fix pnpm-lock.yaml'), undefined);
+  });
+
+  test('reading or regenerating a lockfile stays allowed', () => {
+    assert.equal(findBlockedCommand('pnpm install'), undefined);
+    assert.equal(findBlockedCommand('pnpm install --frozen-lockfile'), undefined);
+    assert.equal(findBlockedCommand('git add pnpm-lock.yaml'), undefined);
+    assert.equal(findBlockedCommand('git diff --stat pnpm-lock.yaml'), undefined);
+    assert.equal(findBlockedCommand('grep -n integrity pnpm-lock.yaml'), undefined);
+    assert.equal(findBlockedCommand('pnpm install > install.log 2>&1'), undefined);
+    assert.equal(findBlockedCommand('cp pnpm-lock.yaml /tmp/backup'), undefined);
+  });
+
+  test('sed -n 1,5p (read-only) stays allowed', () => {
+    assert.equal(findBlockedCommand("sed -n '1,5p' pnpm-lock.yaml"), undefined);
+  });
+
+  test('perl -lne (cluster = -l -n -e, reads stdin) stays allowed', () => {
+    // perlrun: -l optional numeric, cluster continues; -n; -e needs next token.
+    assert.equal(findBlockedCommand("perl -lne 's/x/y/' pnpm-lock.yaml"), undefined);
+  });
+
+  test('perl -Ilib -pe (I takes next token, -pe in-place but no file arg) allowed', () => {
+    // -I lib consumed; -p -e code → no file arg for perl, just stdin pipe.
+    assert.equal(findBlockedCommand("perl -Ilib -pe 's/x/y/' pnpm-lock.yaml"), undefined);
+  });
+
+  test('perl -e only (no -i) stays allowed', () => {
+    assert.equal(findBlockedCommand("perl -e 'print' pnpm-lock.yaml"), undefined);
+  });
+
+  test('sed -efix -i — requiredArg ATTACHED branch bug fix', () => {
+    // sed grammar: -e requires an argument (rest of token), then -i is standalone.
+    // Bug: hasInPlaceSwitch requiredArg ATTACHED returned false immediately,
+    // aborting the entire scan so -i was never reached.
+    assert.notEqual(findBlockedCommand("sed -efix -i 's/a/b/' pnpm-lock.yaml"), undefined);
+  });
+
+  test('two redirects to different targets in one segment', () => {
+    // `cmd > /dev/null > pnpm-lock.yaml`: both > operators open files.
+    // Bug: scanRedirect evaluated only the LAST > and used indexOf to find
+    // the next-token index, which is wrong for duplicate tokens.
+    assert.notEqual(findBlockedCommand('cmd > /dev/null > pnpm-lock.yaml'), undefined);
+  });
+
+  test('two operators inside one token', () => {
+    // `cmd >pnpm-lock.yaml>/dev/null`: first > truncates the lockfile.
+    // Bug: only the last operator of a token was classified.
+    assert.notEqual(findBlockedCommand('cmd >pnpm-lock.yaml>/dev/null'), undefined);
+  });
+
+  test('regression: sed -Ei (clustered -E -i) blocks', () => {
+    assert.notEqual(findBlockedCommand("sed -Ei 's/a/b/' pnpm-lock.yaml"), undefined);
+  });
+
+  test('regression: sed -iE (in-place with suffix E) blocks', () => {
+    assert.notEqual(findBlockedCommand("sed -iE 's/a/b/' pnpm-lock.yaml"), undefined);
+  });
+
+  test('plain fd-dup 2>&1 is not a file write', () => {
+    // Bash §3.6: >&word where word is digits → fd dup, not a path.
+    assert.equal(findBlockedCommand('node x.js 2>&1'), undefined);
+  });
+
+  test('fd-dup with non-digit target is a bash error — no write', () => {
+    // Bash §3.6.4/§3.6.8: >&nonDigits is a syntax error, no write happens.
+    assert.equal(findBlockedCommand('node x.js 2>&pnpm-lock.yaml'), undefined);
   });
 
   test('unrelated commands are allowed', () => {
@@ -262,6 +381,31 @@ describe('extension wiring', () => {
     const { handlers, ctx } = harness();
     const result = await handlers[0]?.(
       { toolName: 'write', input: { path: '.env', content: 'A=1' } },
+      ctx,
+    );
+    assert.equal(result?.block, true);
+  });
+
+  test('blocks a hand edit of the lockfile', async () => {
+    const { handlers, ctx } = harness();
+    const result = await handlers[0]?.(
+      {
+        toolName: 'edit',
+        input: {
+          path: 'pnpm-lock.yaml',
+          edits: [{ oldText: 'version: 9', newText: 'version: 10' }],
+        },
+      },
+      ctx,
+    );
+    assert.equal(result?.block, true);
+    assert.match(result?.reason ?? '', /pnpm install/);
+  });
+
+  test('blocks a shell redirection into the lockfile', async () => {
+    const { handlers, ctx } = harness();
+    const result = await handlers[0]?.(
+      { toolName: 'bash', input: { command: 'echo hacked > pnpm-lock.yaml' } },
       ctx,
     );
     assert.equal(result?.block, true);
