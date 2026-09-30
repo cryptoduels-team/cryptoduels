@@ -3,7 +3,7 @@
 import { ShieldCheckIcon } from '@phosphor-icons/react/dist/ssr';
 import { useQuery } from '@tanstack/react-query';
 import type { PaginationState, SortingState, Updater } from '@tanstack/react-table';
-import { useEffect, useMemo, useReducer } from 'react';
+import { useEffect, useReducer } from 'react';
 import type { FilterId } from '@/history/data/types';
 import { applyFilter } from '@/history/lib/filters';
 import { fetchHistory, HISTORY_QUERY_KEY } from '@/history/lib/history-query';
@@ -36,17 +36,10 @@ export function HistoryContent() {
 
   const duels = historyQuery.data?.duels ?? EMPTY_DATA_STATE.duels;
   const stats = historyQuery.data?.stats ?? EMPTY_DATA_STATE.stats;
-  const filtered = useMemo(
-    () => applyFilter(duels, table.activeFilter),
-    [duels, table.activeFilter],
-  );
-  const paginated = useMemo(
-    () =>
-      filtered.slice(
-        table.pagination.pageIndex * PAGE_SIZE,
-        (table.pagination.pageIndex + 1) * PAGE_SIZE,
-      ),
-    [filtered, table.pagination.pageIndex],
+  const filtered = applyFilter(duels, table.activeFilter);
+  const paginated = filtered.slice(
+    table.pagination.pageIndex * PAGE_SIZE,
+    (table.pagination.pageIndex + 1) * PAGE_SIZE,
   );
   if (historyQuery.isPending) {
     return null;

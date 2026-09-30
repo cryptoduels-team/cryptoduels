@@ -5,6 +5,7 @@ import { GAME_META } from '@cryptoduels/shared/constants/games';
 // narrowed by validateGameId / GameState.matchedGameType, so no `as GameType`
 // cast appears below.
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
+import type { WsErrorNumber } from '@cryptoduels/shared/types/message-server';
 import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -87,7 +88,7 @@ function LiveMatchmakingInner() {
   const [pendingTimedOut, setPendingTimedOut] = useState(false);
 
   const phase = derivePhase({
-    lastError: pendingTimedOut ? 'PENDING_TIMEOUT' : ws.lastError,
+    lastError: pendingTimedOut ? ('PENDING_TIMEOUT' as never as WsErrorNumber) : ws.lastError,
     activeDuelId: ws.activeDuelId,
     matchPhase: ws.matchPhase,
   });

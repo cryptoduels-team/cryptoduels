@@ -10,6 +10,7 @@
 
 import { GameType } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { wsLog } from '@/ws/lib/ws-log';
 import { type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
@@ -79,12 +80,12 @@ describe('tracedGameReducer', () => {
   it('includes the error code for error messages (and uses .info since it is not a guard-discard)', () => {
     tracedGameReducer(
       { ...INITIAL_GAME_STATE, matchPhase: 'searching' },
-      wsMsg({ type: 'error', payload: { code: 'QUEUE_FULL' } } as ServerMessage),
+      wsMsg({ type: 'error', payload: { code: WsErrorCode.RATE_LIMITED } } as ServerMessage),
     );
     // 'error' from 'searching' resets to 'idle' (not a guard-discard) — info severity.
     expect(wsLogMock.info).toHaveBeenCalledWith(
       'match:transition',
-      expect.objectContaining({ msg: 'error', code: 'QUEUE_FULL' }),
+      expect.objectContaining({ msg: 'error', code: WsErrorCode.RATE_LIMITED }),
     );
   });
 

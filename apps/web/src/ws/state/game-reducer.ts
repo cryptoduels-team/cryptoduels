@@ -24,6 +24,7 @@
  * (AGENTS.md 400-line compliance split).
  */
 
+import type { WsErrorNumber } from '@cryptoduels/shared/types/message-server';
 import { wsLog } from '@/ws/lib/ws-log';
 import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
 

@@ -10,6 +10,7 @@
 
 import { GameType } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { describe, expect, it } from 'vitest';
 import { gameReducer } from '@/ws/state/game-reducer';
 import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
@@ -137,7 +138,7 @@ describe('WS Game Reducer — edge cases (sync transitions)', () => {
     });
 
     it('R.19 -- queue:joined after error clears lastError', () => {
-      const prev: GameState = { ...INITIAL_GAME_STATE, lastError: 'QUEUE_FULL' };
+      const prev: GameState = { ...INITIAL_GAME_STATE, lastError: WsErrorCode.RATE_LIMITED };
       const next = gameReducer(prev, wsMsg(queueJoined()));
 
       expect(next.lastError).toBeNull();

@@ -20,6 +20,7 @@
 
 import { GameType } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { gameReducer } from '@/ws/state/game-reducer';
@@ -59,13 +60,14 @@ const arbSeed = fc.bigInt({ min: 0n, max: 1_000_000n }).map((n) => String(n));
 // so INV-MonotonicMatchPhase actually exercises every reachable action — the
 // reducer handles all three and INV-MonotonicMatchPhase claims to cover them.
 const arbErrorCode = fc.constantFrom(
-  'QUEUE_FULL' as const,
-  'ALREADY_IN_QUEUE' as const,
-  'ALREADY_IN_DUEL' as const,
-  'INVALID_TIER' as const,
-  'INSUFFICIENT_BALANCE' as const,
-  'RATE_LIMITED' as const,
-  'INTERNAL_ERROR' as const,
+  WsErrorCode.ALREADY_IN_QUEUE,
+  WsErrorCode.ALREADY_IN_DUEL,
+  WsErrorCode.CHOICE_INVALID,
+  WsErrorCode.CHOICE_TIMEOUT,
+  WsErrorCode.DUEL_NOT_FOUND,
+  WsErrorCode.INTERNAL_ERROR,
+  WsErrorCode.INVALID_MESSAGE,
+  WsErrorCode.RATE_LIMITED,
 );
 const arbForceCancelReason = fc.constantFrom('timeout' as const, 'emergency' as const);
 
@@ -388,12 +390,12 @@ describe('gameReducer · property-based invariants', () => {
   it('RESET_MATCH clears lastError so a stale error does not leak into the next attempt', () => {
     // Regression test for R2 finding HIGH-1: derivePhase() in LiveMatchmaking
     // maps any non-null lastError to 'error'. If RESET_MATCH did not clear it,
-    // re-entering matchmaking after a transient error (RATE_LIMITED, QUEUE_FULL,
-    // etc.) would freeze the user on the previous attempt's error UI.
+    // re-entering matchmaking after a transient error (RATE_LIMITED, etc.)
+    // would freeze the user on the previous attempt's error UI.
     const stateWithError: GameState = {
       ...INITIAL_GAME_STATE,
       matchPhase: 'searching',
-      lastError: 'RATE_LIMITED',
+      lastError: WsErrorCode.RATE_LIMITED,
     };
 
     const next = gameReducer(stateWithError, { type: 'RESET_MATCH' });

@@ -10,6 +10,10 @@ const require = createRequire(import.meta.url);
 const nextConfig = {
   turbopack: {},
   reactCompiler: true,
+  // transpilePackages for workspace TS packages that ship dist/
+  // but Next.js still needs to resolve the source mapping.
+  transpilePackages: ['@cryptoduels/shared'],
+
   experimental: {
     optimizePackageImports: [
       '@phosphor-icons/react',

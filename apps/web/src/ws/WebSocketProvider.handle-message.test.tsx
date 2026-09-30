@@ -11,6 +11,7 @@
  */
 
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import { createElement, type ReactNode } from 'react';
@@ -164,26 +165,36 @@ describe('WebSocketProvider — handleMessage flow', () => {
   it('WP.10 — server "error" with known code → toast.error uses description', () => {
     renderHook(() => useWsContext(), { wrapper: makeWrapper() });
     act(() =>
-      capturedOnMessage?.({ type: 'error', payload: { code: 'INVALID_TIER' } } as ServerMessage),
+      capturedOnMessage?.({
+        type: 'error',
+        payload: { code: WsErrorCode.CHOICE_INVALID },
+      } as ServerMessage),
     );
-    expect(toast.error).toHaveBeenCalledWith('Error', ERROR_DESCRIPTIONS.INVALID_TIER);
+    expect(toast.error).toHaveBeenCalledWith(
+      'Error',
+      ERROR_DESCRIPTIONS[WsErrorCode.CHOICE_INVALID],
+    );
   });
 
   it('WP.10b — error code missing from ERROR_DESCRIPTIONS falls back to raw code', () => {
     renderHook(() => useWsContext(), { wrapper: makeWrapper() });
-    // ILLEGAL_MOVE is NOT in ERROR_DESCRIPTIONS — exercises the `?? code` fallback.
+    // HEARTBEAT_TIMEOUT is NOT in ERROR_DESCRIPTIONS — exercises the `?? code` fallback.
     act(() =>
-      capturedOnMessage?.({ type: 'error', payload: { code: 'ILLEGAL_MOVE' } } as ServerMessage),
+      capturedOnMessage?.({
+        type: 'error',
+        payload: { code: WsErrorCode.HEARTBEAT_TIMEOUT },
+      } as ServerMessage),
     );
-    expect(toast.error).toHaveBeenCalledWith('Error', 'ILLEGAL_MOVE');
+    // The fallback converts the numeric code to a string for display.
+    expect(toast.error).toHaveBeenCalledWith('Error', String(WsErrorCode.HEARTBEAT_TIMEOUT));
   });
 
-  it('WP.11 — CHESS_GAME_NOT_FOUND error does NOT trigger toast (expected during chess timeout)', () => {
+  it('WP.11 — DUEL_NOT_FOUND error does NOT trigger toast (expected during chess timeout)', () => {
     renderHook(() => useWsContext(), { wrapper: makeWrapper() });
     act(() =>
       capturedOnMessage?.({
         type: 'error',
-        payload: { code: 'CHESS_GAME_NOT_FOUND' },
+        payload: { code: WsErrorCode.DUEL_NOT_FOUND },
       } as ServerMessage),
     );
     expect(toast.error).not.toHaveBeenCalled();

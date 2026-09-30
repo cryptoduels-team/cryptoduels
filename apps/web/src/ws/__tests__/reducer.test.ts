@@ -10,6 +10,7 @@
 
 import { GameType } from '@cryptoduels/shared/types/duel';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { describe, expect, it } from 'vitest';
 import { gameReducer } from '@/ws/state/game-reducer';
 import { type Action, type GameState, INITIAL_GAME_STATE } from '@/ws/state/game-state';
@@ -125,7 +126,7 @@ describe('WS Game Reducer', () => {
           winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
           gameType: 0,
         },
-        lastError: 'INTERNAL_ERROR',
+        lastError: WsErrorCode.INTERNAL_ERROR,
       };
       const next = gameReducer(
         prev,
@@ -368,7 +369,7 @@ describe('WS Game Reducer', () => {
           winner: '0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
           gameType: 0,
         },
-        lastError: 'INTERNAL_ERROR',
+        lastError: WsErrorCode.INTERNAL_ERROR,
       };
       const next = gameReducer(prev, { type: 'RESET' });
       expect(next).toEqual(INITIAL_GAME_STATE);

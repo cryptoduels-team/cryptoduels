@@ -7,7 +7,9 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
-import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message';
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
+import type { WsErrorNumber } from '@cryptoduels/shared/types/message-server';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 
 /** Derived from the shared ServerMessage union — eliminates manual type duplication. */
 export type ForceCancelledDuel = Extract<
@@ -52,7 +54,7 @@ export interface GameState {
   readonly matchedTierId: number | null;
   readonly matchPhase: MatchPhase;
   readonly duelResult: DuelResolvedPayload | null;
-  readonly lastError: ErrorCode | null;
+  readonly lastError: WsErrorNumber | null;
   /** Buffered chess:game_start for race condition — message may arrive before SkillDuelContent mounts */
   readonly pendingGameStart: PendingGameStart | null;
   /** Duel Reaper force-cancelled a stuck duel — triggers StuckDuelBanner */
@@ -98,16 +100,18 @@ export const INITIAL_GAME_STATE: GameState = Object.freeze({
 });
 
 /** Human-readable descriptions for server error codes. */
-export const ERROR_DESCRIPTIONS: Readonly<Partial<Record<ErrorCode, string>>> = Object.freeze({
-  QUEUE_FULL: 'La cola está llena. Intenta de nuevo en unos segundos.',
-  ALREADY_IN_QUEUE: 'Ya estás en la cola de emparejamiento.',
-  ALREADY_IN_DUEL: 'Ya tienes un duelo activo.',
-  INVALID_TIER: 'Tier no válido. Vuelve al lobby y selecciona otro.',
-  INSUFFICIENT_BALANCE: 'Saldo insuficiente para esta tarifa de entrada.',
-  RATE_LIMITED: 'Demasiadas peticiones. Espera un momento.',
-  COOLDOWN_ACTIVE: 'Tienes un enfriamiento activo. Espera un momento antes de volver a unirte.',
-  INTERNAL_ERROR: 'Error del servidor. Intenta de nuevo.',
-});
+export const ERROR_DESCRIPTIONS: Readonly<Partial<Record<WsErrorNumber, string>>> = Object.freeze({
+  [WsErrorCode.ALREADY_IN_QUEUE]: 'Ya estás en la cola de emparejamiento.',
+  [WsErrorCode.ALREADY_IN_DUEL]: 'Ya tienes un duelo activo.',
+  [WsErrorCode.INVALID_MESSAGE]: 'Mensaje inválido.',
+  [WsErrorCode.RATE_LIMITED]: 'Demasiadas peticiones. Espera un momento.',
+  [WsErrorCode.CHOICE_INVALID]: 'Elección inválida.',
+  [WsErrorCode.CHOICE_TIMEOUT]: 'Tiempo de elección agotado.',
+  [WsErrorCode.AUTH_EXPIRED]: 'Sesión expirada.',
+  [WsErrorCode.AUTH_FAILED]: 'Autenticación fallida.',
+  [WsErrorCode.INTERNAL_ERROR]: 'Error del servidor. Intenta de nuevo.',
+  [WsErrorCode.DUEL_NOT_FOUND]: 'Duelo no encontrado.',
+} as const);
 
 export type Action =
   | { type: 'WS_MESSAGE'; payload: ServerMessage }

@@ -12,6 +12,7 @@
  *   4. searching — default (searching / idle / null or any other value)
  */
 
+import type { WsErrorNumber } from '@cryptoduels/shared/types/message-server';
 import type { MatchPhase } from '@/ws/state/game-state';
 
 export type Phase = 'searching' | 'matching' | 'found' | 'error';
@@ -19,7 +20,7 @@ export type Phase = 'searching' | 'matching' | 'found' | 'error';
 const POST_MATCH_PHASES: ReadonlyArray<MatchPhase> = ['matched', 'resolving', 'resolved'];
 
 export interface DerivePhaseInput {
-  readonly lastError: string | null;
+  readonly lastError: WsErrorNumber | null;
   readonly activeDuelId: string | null;
   readonly matchPhase: MatchPhase;
 }

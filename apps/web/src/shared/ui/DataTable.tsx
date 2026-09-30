@@ -56,10 +56,11 @@ export function DataTable<TData extends RowData>({
     onSortingChange,
     onPaginationChange,
     // Server-side ready: always manual.* = true.
-    // The parent component controls pagination and sorting; the table never
-    // mutates state locally (tanstack-table/pattern/manual-sorting, manual-pagination).
+    // The parent component controls pagination, sorting, and filtering; the table
+    // never mutates state locally (tanstack-table/pattern/manual-*)
     manualSorting: true,
     manualPagination: true,
+    manualFiltering: true,
     // The table is fully controlled: the parent owns pagination and passes a fresh
     // sliced array on every render. TanStack's auto-reset would reset the page
     // index on each "data change", re-enter onPaginationChange and pin the
