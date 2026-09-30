@@ -6,7 +6,7 @@ auto_invoke:
   - "Use when relevant: Upgrades existing websites and apps to premium quality"
 ---
 
-> Verificado: 2026-09-08. Tailwind v4.2.4 pinned (proyecto actual). React 19.3.0 estable. Next.js v16.3.5 — proyecto en ^16.3.5. TanStack Query 5.103.1 (major). shadcn/ui v4+ con Base UI/React Aria primitives. shadcn `cn` package migration available ([shadcn@4.20.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0), [shadcn@4.21.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)) — project still uses clsx + tailwind-merge (see migration note below). framer-motion → motion/react (Q2 2026). Google CWV thresholds unchanged (LCP 2.5s / INP 200ms / CLS 0.1) — [web.dev/articles/vitals](https://web.dev/articles/vitals), last updated 2024-10-31. Next.js v16.3.5 re-habilita AVIF en Image Optimization ([release](https://github.com/vercel/next.js/releases/tag/v16.3.5)). GSAP 3.15.0: `easeReverse` nuevo, `yoyoEase` deprecado ([release](https://github.com/greensock/GSAP/releases/tag/3.15.0)). Phosphor: exports sin sufijo `Icon` deprecados desde v2.1.8 → usar `*Icon` ([release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)). Motion 13.2.0 en desarrollo (unreleased) — no documentar. Conversion-abandonment stats previously cited as Google data (24% less abandonment, ~7% per 1s LCP) have no primary source — reclassified as internal heuristics. Web3 gaming 2026: AAA studios (Ubisoft, Square Enix) elevan expectations → calidad premium necesaria. Web3 design trends 2026: minimalismo sobre clutter, mobile-first, account abstraction, gradual onboarding.
+> Verificado: 2026-09-29. Tailwind v4.2.4 pinned (proyecto actual). React 19.3.0 estable (latest). Next.js ^16.3.5 — latest stable 16.3.7 (see security note below). TanStack Query ^5.103.1 — latest 5.104.0. shadcn/ui v4+ con Base UI/React Aria primitives. shadcn `cn` package migration available ([shadcn@4.20.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0), [shadcn@4.21.0](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)) — project still uses clsx + tailwind-merge (see migration note below). framer-motion → motion/react (Q2 2026). Google CWV thresholds unchanged (LCP 2.5s / INP 200ms / CLS 0.1) — [web.dev/articles/vitals](https://web.dev/articles/vitals), last updated 2024-10-31. Next.js v16.3.5 re-habilita AVIF en Image Optimization ([release](https://github.com/vercel/next.js/releases/tag/v16.3.5)). GSAP 3.15.0: `easeReverse` nuevo, `yoyoEase` deprecado ([release](https://github.com/greensock/GSAP/releases/tag/3.15.0)). Phosphor: exports sin sufijo `Icon` deprecados desde v2.1.8 → usar `*Icon` ([release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)). motion 13.4.x stable (13.4.6 latest): AnimateView, scroll optimizations, ScrollTimeline JS callbacks removed, AnimatePresence reentry fix — see delta below. Conversion-abandonment stats previously cited as Google data (24% less abandonment, ~7% per 1s LCP) have no primary source — reclassified as internal heuristics. Web3 gaming 2026: AAA studios (Ubisoft, Square Enix) elevan expectations → calidad premium necesaria. Web3 design trends 2026: minimalismo sobre clutter, mobile-first, account abstraction, gradual onboarding.
 
 # Redesign Skill
 
@@ -138,6 +138,29 @@ Run this checklist before starting any redesign surface. Each item maps to a deb
 
 shadcn@4.20.0 (2026-09-02, [release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.20.0)) introduces `npx shadcn migrate cn` — replaces `clsx` + `tailwind-merge` with the `cn` package for Tailwind v4. shadcn@4.21.0 (2026-09-04, [release](https://github.com/shadcn-ui/ui/releases/tag/shadcn%404.21.0)) generates `export { cn } from "cn"` in lib/utils. CryptoDuels currently uses `clsx` ^2.1.0 + `tailwind-merge` ^3.6.0 in `apps/web/`. This migration is optional and should be evaluated during a redesign surface if it reduces bundle size or simplifies the utility chain. Not a blocker — the current setup works fine with Tailwind 4.2.4.
 
+### Package Delta (2026-09-29 refresh)
+
+| Package | Project pin | Latest stable | Delta | Relevant for CryptoDuels |
+|---------|-------------|---------------|-------|--------------------------|
+| `motion` (framer-motion) | — (resolved via workspace) | 13.4.6 | 13.4.0→13.4.6 stable | See breaking changes note below |
+| `next` | ^16.3.5 | 16.3.7 | 16.3.5→16.3.7 + security patch | RCE fix GHSA-vcvr-r3jv-pc5j |
+| `@tanstack/react-query` | ^5.103.1 | 5.104.0 | 5.103.1→5.104.0 | Minor bump, no breaking |
+| `tailwindcss` | 4.2.4 | 4.3.3 | pinned, not latest | v4.2.4 stable, v4.3.x utilities may differ |
+| `react` | ^19.3.0 | 19.3.0 | same | Stable |
+| `gsap` | ^3.15.0 | 3.15.0 | same | Stable |
+| `@phosphor-icons/react` | 2.1.10 | 2.1.10 | same | Stable |
+| `shadcn/ui` | 4.21.0 | 4.21.0 | same | Stable |
+
+**Motion 13.4.x — Breaking/Notable changes**:
+- **13.4.4**: scroll 44% smaller, useScroll 33% smaller, scroll callbacks 50% faster. **ScrollTimeline support removed for JS callbacks** (previously experimental, no migration needed if not already using it). [Source: https://motion.dev/changelog]
+- **13.4.4**: `useDragControls` fix, drag `pointerend` fix, spring invalid values fix, **AnimatePresence children no longer stick during reentry** (fixes ghost rendering on fast unmount/remount). [Source: https://motion.dev/changelog]
+- **13.4.3**: `<motion />` replays animations when Suspense reveals memoized content. [Source: https://motion.dev/changelog]
+- **13.4.2**: Reorder fix; **unknown easing names no longer throw** (silent degradation). [Source: https://motion.dev/changelog]
+- **13.4.1**: `animate` — CSS variable writes on SVGs now apply to the `style` attribute. [Source: https://motion.dev/changelog]
+- **13.4.0**: **`AnimateView`** — View Transitions for React 19.3 on React's ViewTransition API. This is a new component bridging CSS View Transitions to React 19.3's transition API. Relevant for page transitions in redesign. [Source: https://motion.dev/changelog]
+
+For CryptoDuels game animations (CoinFlip, Dice, HigherLower), the AnimatePresence fix and spring fixes are the most relevant. `AnimateView` may be useful for landing page → game page transitions.
+
 ### Motion Debt
 
 - [ ] `transition: all` or `transition-all` Tailwind class — always a performance hazard (triggers layout recalculation on every property change)
@@ -192,7 +215,7 @@ shadcn@4.20.0 (2026-09-02, [release](https://github.com/shadcn-ui/ui/releases/ta
 
 **Fix**: use `ring-2` minimum across all shadcn focus styles. See `accessibility` Q2 for full shadcn WCAG 2.2 AA audit results (14 components need attention).
 
-### Next.js 16.3.x Deprecations
+### Next.js 16.3.x Deprecations & Security
 
 - [ ] `experimental.useCache` → migrated to `cacheComponents` (stable). The `experimental.` prefix is gone.
 - [ ] `dynamicIO` removed — static rendering is now the default; no `dynamic` flag needed.
@@ -200,6 +223,7 @@ shadcn@4.20.0 (2026-09-02, [release](https://github.com/shadcn-ui/ui/releases/ta
 - [ ] `queryClient.prefetchQuery()` deprecated in favor of `queryClient.setQueryData()` / `queryClient.query()` for prefetching patterns. Prefer `queryClient.query()` to read existing cache without re-fetching.
 - [ ] Turbopack `--turbo-cache` is now the default — no flag needed.
 - [ ] React Compiler is stable — `reactCompiler` in `next.config` is permanent; no opt-in toggle.
+- [ ] **SECURITY**: Next.js ≤ 16.3.5 vulnerable to RCE in `next/og ImageResponse` (GHSA-vcvr-r3jv-pc5j). Fix in 16.3.6 ([release](https://github.com/vercel/next.js/releases/tag/v16.3.6)). Upgrade to ^16.3.6 or later immediately.
 
 **Fix**: audit for removed `experimental.useCache` / `dynamicIO` / `edgeRuntime` patterns; migrate prefetching to `queryClient.query()`; ensure Turbopack uses default caching; confirm React Compiler is stable in config.
 
@@ -421,7 +445,7 @@ These skills are authoritative on their domains. When this skill says "cross-ref
 | `e2e-testing-patterns` | E2E coverage for critical paths before redesign PRs |
 | `shadcn-ui` | shadcn/ui v4+ (base-ui default), registry config, icon migration |
 | `web-vitals` | Core Web Vitals monitoring, INP optimization, web.dev metrics |
-| `tanstack-query` | TanStack Query 5.103.1 — `queryClient.query()` for prefetching, cache invalidation patterns |
+| `tanstack-query` | TanStack Query ^5.103.1 (latest 5.104.0) — `queryClient.query()` for prefetching, cache invalidation patterns |
 | `gsap-scrolltrigger` / `gsap-plugins` | Landing scrolltelling only; GSAP 3.15 `easeReverse` (`yoyoEase` deprecado) |
 
 ## Rules

@@ -1,7 +1,7 @@
 # On-page SEO Checklist
 
 ## Critical
-- [ ] `next` >= 16.3.4 in apps/web (unauthenticated RCE fixes; required before any AVIF OG/marketing asset)
+- [ ] `next` >= 16.3.7 in apps/web (unauthenticated RCE fixes; 16.3.6 fixed RCE in next/og GHSA-vcvr-r3jv-pc5j; required before any AVIF OG/marketing asset)
 - [ ] metadataBase set in root layout
 - [ ] title.template configured: %s | CryptoDuels
 - [ ] Every public page has unique title + description

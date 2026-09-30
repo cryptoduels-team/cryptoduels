@@ -1,6 +1,6 @@
 ---
 name: apple-experience-design
-description: Deep Apple design philosophy applied to web development. Covers motion physics, typography hierarchy, information density, micro-interactions, color/material, Liquid Glass (material system + transparency slider), WWDC26 7 design principles, spatial computing, psychological UX, SF Symbols 7 / icon dynamic properties, Apple Accessibility 2026 (5 domains, Assistive Access, Voice Control), native route transitions (Next transitionTypes / ViewTransition), GSAP 3.15 easeReverse, and Phosphor *Icon convention.
+description: Deep Apple design philosophy applied to web development. Covers motion physics, typography hierarchy, information density, micro-interactions, color/material, Liquid Glass (material system + transparency slider), WWDC26 7 design principles, spatial computing, psychological UX, SF Symbols 7 / icon dynamic properties, Apple Accessibility 2026 (5 domains, Assistive Access, Voice Control), native route transitions (Next transitionTypes / ViewTransition), GSAP 3.15 easeReverse, AnimateView (React 19.3 + ViewTransition), and Phosphor *Icon convention.
 trigger: "cuando diseñes UI premium, animaciones con física o spring, micro-interacciones satisfactorias, o componentes que necesiten sentirse satisfactorios al usar"
 scope: frontend
 auto_invoke:
@@ -13,13 +13,13 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 2.3.0
+  version: 2.4.0
   sources:
     - WWDC26 session 250 "Principles of great design" — 7 design principles (Purpose, Agency, Responsibility, Familiarity, Flexibility, Simplicity, Craft, Delight)
     - WWDC26 session 102 "Platforms State of the Union" — Liquid Glass refinements, iOS 27
     - Apple Human Interface Guidelines — Design Principles page (added WWDC26)
     - Apple Developer — Liquid Glass Technology Overview (WWDC26 refinements)
-    - Motion v13.1.1 docs — isValidProp (breaking), motion.create(), Reorder (multidimensional+RTL), AnimatePresence React 19 strict mode compat
+    - Motion v13.4.6 docs — AnimateView (React 19.3 + ViewTransition), isValidProp (breaking), motion.create(), Reorder (multidimensional+RTL), AnimatePresence React 19 strict mode compat, scroll performance, CSS variable SVG writes
     - Motion v12.43.0 — hardware-accelerated backgroundColor + SVG
     - Tailwind CSS v4.2.4 — achromatic oklch color model, @theme inline, CSS-first config
     - Tailwind CSS v4.3.3 — CSS nesting, @container-size, scrollbar-*/zoom-*/tab-* utilities, oklch achromatic hue-preserving fixes
@@ -32,12 +32,14 @@ metadata:
     - Motion+ 2.12.0 (2026-06-09) — curtains / useCurtains reveal transitions (paid motion-plus package)
     - Motion UI 0.0.2 (2026-08-13) — Toast stack (spring compartido escalado), shadcn registry @motion/*
     - Next.js Link transitionTypes (desde v16.2.0) + React ViewTransition — transiciones de ruta nativas
-    - "@phosphor-icons/react v2.1.8 — exports sin sufijo Icon deprecados"
+    - "@phosphor-icons/react v2.1.10 — exports sin sufijo Icon deprecados"
     - Tailwind CSS v4.3.3 — logical props start-/end-* deprecated → inset-s-*/inset-e-*
+    - Next.js v16.3.6 (2026-09-22) — security fix GHSA-vcvr-r3jv-pc5j RCE en next/og ImageResponse
+    - Next.js v16.3.7 (2026-09-29) — latest
     - Next.js v16.3.4 (2026-08-31) — AVIF re-habilitado en Image Optimization (#97949)
 ---
 
-> Verificado: 2026-09-22 (v2.3.0: Tailwind 4.3.3 CSS nesting, @container-size, scrollbar-*/zoom-*/tab-* §2.0; logical props deprecated inset-s-/inset-e- §0.7; GSAP 3.15 easeReverse §4.2; Motion 13 skipAnimations §1.9; AnimatePresence de-interleave + React 19 strict mode §1.14; Motion rebrand motion/react §1.9. Score frescura pre-merge 95/100) — todo delta cubierto
+> Verificado: 2026-09-29 (v2.4.0: Motion 13.1.1→13.4.6 AnimateView §1.11; scroll perf §1.9.2; CSS var SVG §1.9.2; Reorder dragConstraints §1.9.3; AnimatePresence 13.1.1 §1.14; Next 16.3.4→16.3.7 §1.11; Phosphor 2.1.8→2.1.10 §0.5; web-vitals 6.2.1→6.2.2. Score frescura pre-merge 50/100 — delta aplicado)
 
 ## Context Economy
 
@@ -146,7 +148,31 @@ function AppProvider({ children }: { children: React.ReactNode }) {
 
 Options: `"user"` (respect OS), `"always"` (debug), `"never"` (default).
 
-#### 1.9.1 Custom Props — `isValidProp` (Motion v13.0.0 BREAKING)
+#### 1.9.1 Scroll Performance (Motion v13.4.4)
+
+Scroll callbacks 50% más rápidos, `useScroll` 33% más pequeño, scroll 44% más pequeño en bundle. **Eliminado ScrollTimeline support para JS callbacks** (no afectaba a CryptoDuels, ya usábamos `useScroll`). Fuente: [Motion changelog](https://motion.dev/changelog).
+
+**CryptoDuels application**: landing page con GSAP ScrollTrigger no se ve afectada (GSAP, no Motion); in-game UI usa `useAnimate`/`AnimatePresence`. El bundle gana ~30-50 KB. No requiere cambios de código.
+
+#### 1.9.2 CSS Variable Writes on SVGs (Motion v13.4.1)
+
+`animate` — CSS variable writes on SVGs now apply to the style attribute instead of custom attributes.
+
+**CryptoDuels application**: si se usa CSS variables dentro de SVGs animados (`style={{ '--custom-var': value }}`), ahora funcionan correctamente sin attributes residuales.
+
+#### 1.9.3 Reorder dragConstraints Fix (Motion v13.4.2)
+
+Reorder no escala en origen 0 con `dragConstraints`. Los nombres de easing no reconocidos ya no lanzan error (mejor DX).
+
+**CryptoDuels application**: si se usa `Reorder` con `dragConstraints` y posiciones relativas, el efecto no escala incorrectamente al origen 0.
+
+#### 1.9.4 Suspense Animation Replay (Motion v13.4.3)
+
+`<motion />` replaya animaciones cuando Suspense revela contenido memoizado.
+
+**CryptoDuels application**: si un componente de juego se carga en Suspense y luego se revela, las animaciones se reproducen correctamente en vez de quedarse mudas.
+
+#### 1.9.5 Custom Props — `isValidProp` (Motion v13.0.0 BREAKING)
 
 Motion 13 removed `@emotion/is-prop-valid`. Must configure explicitly in MotionConfig:
 
@@ -172,7 +198,7 @@ Web rules: NEVER glass on glass (max 2 stacked), text always on solid layer.
 
 > Full CSS: [references/liquid-glass.md](references/liquid-glass.md)
 
-### 1.11 animateView() — Scroll-Driven (Motion v13)
+### 1.11 animateView() — Scroll-Driven (Motion v13.4.0+)
 
 ```tsx
 import { animateView } from "motion"; // NOT "motion/react"
@@ -189,9 +215,15 @@ animateView(view => {
 });
 ```
 
+`animateView` se importa de `"motion"` (NO `"motion/react"`) — construido sobre **React 19.3 ViewTransition API** para transiciones scroll-driven entre secciones. Fuente: [Motion changelog](https://motion.dev/changelog).
+
 For landing-page scrolltellings and game-list reveals. In-game UI: stick to `useAnimate`/`AnimatePresence`.
 
 **Hero LCP (landing)**: Next.js v16.3.4 (2026-08-31) re-habilitó AVIF en Image Optimization — servir la imagen hero del landing vía `next/image` con AVIF para mejorar LCP. Fuente: [Next.js v16.3.4 release](https://github.com/vercel/next.js/releases/tag/v16.3.4) (#97949).
+
+**Next.js security**: v16.3.6 (2026-09-22) incluye un fix crítico de RCE en `next/og ImageResponse` (GHSA-vcvr-r3jv-pc5j). Actualizar inmediatamente si se usa `ImageResponse` para generar imágenes OG. Fuente: [Next.js v16.3.6 release](https://github.com/vercel/next.js/releases/tag/v16.3.6).
+
+Latest: Next.js 16.3.7 (2026-09-29). Fuente: [Next.js releases](https://github.com/vercel/next.js/releases).
 
 ### 1.12 motion.create() — React 19 Component Wrapper (v13.x)
 
@@ -217,9 +249,9 @@ import { Reorder } from "motion/react";
 
 New in 13.1.0: multidimensional reordering, auto-axis-detection, RTL support.
 
-### 1.14 AnimatePresence — React 19 Strict Mode (Motion v13.1.1)
+### 1.14 AnimatePresence — React 19 Strict Mode (Motion v13.1.1 / v13.4.x)
 
-Fixed: exiting children no longer interleave with entering children. `propagate` mode works correctly. Nodes are marked safe to remove properly.
+Fixed: exiting children no longer interleave with entering children. `propagate` mode works correctly. Nodes are marked safe to remove properly. **v13.4.x**: reentry behavior fixed — children no longer get stuck on reentry (v13.4.4 changelog).
 
 ### 1.15 SSR Safety — Window Guard (Motion v13.1.1)
 
@@ -255,7 +287,7 @@ Fuente: [Next.js `<Link>` API reference](https://nextjs.org/docs/app/api-referen
 
 ## 0.5 SF SYMBOLS 7 & ICON DYNAMIC PROPERTIES
 
-[Source: Apple Developer — SF Symbols 7](https://developer.apple.com/sf-symbols/)
+[Source: Apple Developer — SF Symbols 7](https://developer.apple.com/sf-symbols/) · [phosphor-icons v2.1.10](https://github.com/phosphor-icons/react/releases)
 
 SF Symbols 7 introduces **dynamic icon properties** (Icon Composer beta): icons that adapt color, weight, and style to their context. For web development:
 
@@ -268,7 +300,7 @@ SF Symbols 7 introduces **dynamic icon properties** (Icon Composer beta): icons 
 - Never hardcode icon color — use CSS `color` inheritance so they follow accent rules
 - Icon sizing: match to typographic scale (16px body, 20px section, 24px hero)
 - Prefer outline/variable-weight icons over solid for flexibility
-- **BREAKING (v2.1.8+)**: exports sin sufijo están deprecados — importar siempre con sufijo `Icon` (`import { TrophyIcon, ArrowRightIcon } from "@phosphor-icons/react"`). Fuente: [phosphor-icons/react v2.1.8 release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8)
+- **BREAKING (v2.1.8+)**: exports sin sufijo están deprecados — importar siempre con sufijo `Icon` (`import { TrophyIcon, ArrowRightIcon } from "@phosphor-icons/react"`). Lockfile resuelve `@phosphor-icons/react v2.1.10`. Fuente: [phosphor-icons/react v2.1.8 release](https://github.com/phosphor-icons/react/releases/tag/v2.1.8) · [v2.1.10](https://registry.npmjs.org/@phosphor-icons/react/latest)
 
 ---
 
