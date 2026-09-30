@@ -1,7 +1,9 @@
 # Inventario de Hooks
 
 > Fuente única de verdad para cada hook de enforcement en este repositorio.
-> Última verificación: 2026-09-29 (layer 3: T4+T8 completados — cinco hooks, matriz fail-open/closed, mediciones, review outcomes RDD).
+> Última verificación: 2026-09-30 (layer 1: lockfile-edit-guard — bloqueo de edición manual
+> de lockfiles; verificación previa 2026-09-29 con layer 3 T4+T8 completados — cinco hooks,
+> matriz fail-open/closed, mediciones, review outcomes RDD).
 
 ## Qué cuenta como un hook
 
@@ -31,14 +33,24 @@ y el único con un hard file-size gate.
 | Guard | Aplica a | Acción | Bloquea / avisa sobre |
 |-------|----------|--------|----------------------|
 | secrets-guard | `write`, `edit` (content) | block | private keys, tokens AWS/GitHub/provider, bloques PEM, JWTs, strings de conexión con credenciales, webhooks Slack/Discord, passwords hardcodeadas, `eval` dinámico, `innerHTML` inseguro |
-| file-guard | `write`, `edit` (path) | block | `*.env` / `.env*`, private keys y keystores, `solcInputs`, `node_modules`, `.next`, `dist`, `contracts/artifacts`, `contracts/cache` |
-| git-conventions-guard | `bash` | block | `git push` sobre `main`/`master` (cualquier forma, incluyendo chained commands), `npm`/`yarn` (usar pnpm) |
+| file-guard | `write`, `edit` (path) | block | `*.env` / `.env*`, private keys y keystores, `solcInputs`, `node_modules`, `.next`, `dist`, `contracts/artifacts`, `contracts/cache`, **lockfiles generados** (`pnpm-lock.yaml`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `bun.lock[b]`, a cualquier profundidad) |
+| git-conventions-guard | `bash` | block | `git push` sobre `main`/`master` (cualquier forma, incluyendo chained commands), `npm`/`yarn` (usar pnpm), **mutación de lockfile vía shell** (redirección `>`/`>>`, `sed -i`/`perl -pi`, `tee`, destino de `cp`/`mv`) — lector (`git diff`, `grep`, `pnpm install`) sigue permitido |
 | code-hygiene | `write`, `edit` (content) | warn | `console.log`, `debugger`, `forwardRef`, `TODO` sin issue ref, archivo cruzando 400 líneas |
 
 Ambos guards de seguridad **fallan closed**: si el propio guard lanza, la tool call
 se bloquea en lugar de permitirse.
 
 El markdown está exento de los escaneos de content (docs cita formatos de key legítimamente).
+
+**lockfile-edit-guard (2026-09-30).** Un lockfile es un artefacto generado: su
+único escritor legítimo es `pnpm install`. La detección en bash es un
+heurístico sobre tokens de cada segmento de comando — cubre redirección,
+editores in-place, `tee` y `cp`/`mv`, pero no pretende parsear shell completo
+(un `node -e "fs.writeFileSync(...)"` no se detecta). La red de seguridad real
+para eso es layer 3 + CI: el lockfile pasa por `pnpm install --frozen-lockfile`
+en todos los workflows, y `pre-push` cubre el file-size gate. La capa de
+conocimiento (regla en `AGENTS.md`) y `.gitattributes`
+(`linguist-generated`, diffs plegados en PR) completan el paquete.
 
 ### Layer 2 — tabla de permisos (extensión global)
 

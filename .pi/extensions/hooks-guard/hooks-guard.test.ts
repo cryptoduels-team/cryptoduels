@@ -132,6 +132,18 @@ describe('findBlockedWritePath', () => {
     assert.notEqual(findBlockedWritePath('contracts/cache/x.json'), undefined);
   });
 
+  test('lockfiles are generated and never hand-edited (any depth)', () => {
+    assert.notEqual(findBlockedWritePath('pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedWritePath('Y:/cryptoduels/pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedWritePath('.deepsec/pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedWritePath('apps/web/package-lock.json'), undefined);
+    assert.notEqual(findBlockedWritePath('yarn.lock'), undefined);
+    // pnpm's own config and the package manifests stay writable.
+    assert.equal(findBlockedWritePath('pnpm-workspace.yaml'), undefined);
+    assert.equal(findBlockedWritePath('apps/worker/package.json'), undefined);
+    assert.equal(findBlockedWritePath('docs/pnpm-lockfile-guide.md'), undefined);
+  });
+
   test('ordinary source files are allowed', () => {
     assert.equal(findBlockedWritePath('apps/worker/src/index.ts'), undefined);
     assert.equal(findBlockedWritePath('.pi/extensions/hooks-guard.ts'), undefined);
@@ -178,6 +190,28 @@ describe('findBlockedCommand', () => {
     assert.notEqual(findBlockedCommand('npm run build'), undefined);
     assert.equal(findBlockedCommand('pnpm install'), undefined);
     assert.equal(findBlockedCommand('npx @cyfrin/aderyn --highs-only'), undefined);
+  });
+
+  test('shell mutations of a lockfile are blocked', () => {
+    assert.notEqual(findBlockedCommand('echo "version: 9" > pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedCommand('cat fix.yaml >>pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedCommand('sed -i s/a/b/ pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedCommand('sed -i.bak s/a/b/ pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedCommand('perl -pi -e "s/a/b/" pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedCommand('cat fix.yaml | tee pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedCommand('cp /tmp/x.yaml pnpm-lock.yaml'), undefined);
+    assert.notEqual(findBlockedCommand('mv /tmp/x.yaml package-lock.json'), undefined);
+    assert.notEqual(findBlockedCommand('cd repo && node x.js > pnpm-lock.yaml 2>&1'), undefined);
+  });
+
+  test('reading or regenerating a lockfile stays allowed', () => {
+    assert.equal(findBlockedCommand('pnpm install'), undefined);
+    assert.equal(findBlockedCommand('pnpm install --frozen-lockfile'), undefined);
+    assert.equal(findBlockedCommand('git add pnpm-lock.yaml'), undefined);
+    assert.equal(findBlockedCommand('git diff --stat pnpm-lock.yaml'), undefined);
+    assert.equal(findBlockedCommand('grep -n integrity pnpm-lock.yaml'), undefined);
+    assert.equal(findBlockedCommand('pnpm install > install.log 2>&1'), undefined);
+    assert.equal(findBlockedCommand('cp pnpm-lock.yaml /tmp/backup'), undefined);
   });
 
   test('unrelated commands are allowed', () => {
@@ -262,6 +296,31 @@ describe('extension wiring', () => {
     const { handlers, ctx } = harness();
     const result = await handlers[0]?.(
       { toolName: 'write', input: { path: '.env', content: 'A=1' } },
+      ctx,
+    );
+    assert.equal(result?.block, true);
+  });
+
+  test('blocks a hand edit of the lockfile', async () => {
+    const { handlers, ctx } = harness();
+    const result = await handlers[0]?.(
+      {
+        toolName: 'edit',
+        input: {
+          path: 'pnpm-lock.yaml',
+          edits: [{ oldText: 'version: 9', newText: 'version: 10' }],
+        },
+      },
+      ctx,
+    );
+    assert.equal(result?.block, true);
+    assert.match(result?.reason ?? '', /pnpm install/);
+  });
+
+  test('blocks a shell redirection into the lockfile', async () => {
+    const { handlers, ctx } = harness();
+    const result = await handlers[0]?.(
+      { toolName: 'bash', input: { command: 'echo hacked > pnpm-lock.yaml' } },
       ctx,
     );
     assert.equal(result?.block, true);

@@ -32,3 +32,15 @@
 # for every file and which makes LF-sensitive tooling (sync.mjs, tsc baselines)
 # compare bytes that differ only in line endings.
 * text=auto eol=lf
+
+# Lockfiles are generated artifacts — `pnpm install` is their only writer, and
+# hand edits are blocked by hooks-guard (file-guard + shell mutations). Mark
+# them linguist-generated so PR diffs collapse instead of dumping thousands of
+# resolution lines nobody reviews (GitHub Docs: "Customizing how changed files
+# appear on GitHub"). Patterns without a slash match at every directory level.
+pnpm-lock.yaml    linguist-generated=true
+package-lock.json linguist-generated=true
+npm-shrinkwrap.json linguist-generated=true
+yarn.lock         linguist-generated=true
+bun.lock          linguist-generated=true
+bun.lockb         linguist-generated=true
