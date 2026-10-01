@@ -27,12 +27,16 @@ errors). Preserves the SEO route-group improvement.
 - [x] T1: Regression test that reproduces the SSR failure (render landing tree without provider) — red before the fix (7 failing tests).
 - [x] T2: Implement tolerant wallet consumption (`useWalletOptional`) in `StickyFloatingNav`; `FloatingNav` renders a "Jugar ahora" link to /lobby instead of a dead connect button when there is no provider.
 - [x] T3: Verification: web suite 290 files / 2346 tests passed, type-check OK, biome clean, prod build OK, `next start` smoke GET `/` = 200 with zero server errors.
+- [ ] T4 (advisory R3-use-context-hook, WalletContext.ts:50-52): read context with `useContext` — canonical hook for unconditional reads per react.dev/reference/react/useContext; `use(context)` is reserved for conditional reads.
+- [ ] T5 (advisory R3-balance-default, StickyFloatingNav.tsx:14-17): drop fabricated fallbacks (`balance ?? '0.00'`, fabricated `null` address); derive FloatingNav props directly from the optional wallet so absence is never masked.
+- [ ] T6: Push, PR and merge (director-authorized 2026-10-01).
 
 ## Evidence
 
 - Reproduction: local prod build + start, 2026-10-01 — GET `/` = 500, `useWallet must be used inside WalletShell` during SSR.
 - Fix verification: GET `/` = 200; server log clean; nav renders provider-less CTA ("Jugar ahora") while in-app nav keeps the connect modal.
-- Commits: 68bf24b5 fix(web): tolerate missing wallet provider on the landing nav
+- Native review: lineage review-f480ab2c11eaf163 APPROVED, authority burned (receipt 518ea2e4…, store d97416aa); 2 non-blocking advisories folded into T4/T5.
+- Commits: 68bf24b5 fix(web): tolerate missing wallet provider on the landing nav; 143b6d72 docs(repo): record the landing-wallet-ssr fix commit evidence
 
 ## Non-goals
 
