@@ -276,3 +276,16 @@ describe('WideEvent / WideEventFields', () => {
     spy.mockRestore();
   });
 });
+
+describe('logger — bigint serialization (review R4-001)', () => {
+  it('does not throw when details contain BigInt values', () => {
+    expect(() =>
+      logger.info('test:bigint', { duelId: 123n, startedAtNs: 456n, nested: { id: 789n } }),
+    ).not.toThrow();
+  });
+
+  it('stringifies BigInt with an n suffix', () => {
+    const out = redactDeep({ amount: 1000000n }) as { amount: string };
+    expect(out.amount).toBe('1000000n');
+  });
+});

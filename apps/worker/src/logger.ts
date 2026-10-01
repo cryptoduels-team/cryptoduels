@@ -102,7 +102,11 @@ const _seenCycleGuard = new WeakSet<object>();
 
 /**
  * Walk a plain value, cloning objects/arrays and redacting sensitive keys.
- * Non-serialisable values (functions, symbols, BigInt) are kept as-is.
+ * BigInt values are stringified with an `n` suffix ("123n") so JSON
+ * serialization never throws at the call site — review finding R4-001 caught
+ * the pino migration dropping the old bigIntReplacer and turning bigint log
+ * details (startedAtNs, numeric ids) into process-crashing throws.
+ * Functions and symbols are kept as-is.
  * Depth cap: 8 (inclusive of the root call).
  * Cycle guard: module-level WeakSet shared across calls.
  */
@@ -111,6 +115,7 @@ export function redactDeep(value: unknown, _depth: number = 0): unknown {
   if (_depth >= MAX_DEPTH) return value;
 
   if (value === null || value === undefined) return value;
+  if (typeof value === 'bigint') return `${value}n`;
   if (typeof value !== 'object') return value;
 
   const ref = value as object;
