@@ -19,8 +19,7 @@ describe('metrics', () => {
 
       const entries = metrics.rpcRequests.toJSON();
       const entry = entries.find(
-        (e) =>
-          e.labels.cryptoduels_method === 'test_increment' && e.labels.cryptoduels_status === 'ok',
+        (e) => e.labels.method === 'test_increment' && e.labels.status === 'ok',
       );
       expect(entry).toBeDefined();
       expect(entry?.value).toBe(5); // 1 + 1 + 3

@@ -8,6 +8,10 @@ export interface GracefulShutdownInput {
   exit?: (code: number) => void;
 }
 
+/** Minimum watchdog timeout in ms — prevents a zero/negative value from
+ * arming an immediate force-exit before any drain step runs. */
+export const MIN_SHUTDOWN_TIMEOUT_MS = 1_000;
+
 export interface ShutdownHandlerInput {
   timeoutMs: number;
   steps: () => Promise<void>;
@@ -49,14 +53,25 @@ export function createShutdownHandler(
 export async function runGracefulShutdown(input: GracefulShutdownInput): Promise<void> {
   const exit = input.exit ?? ((code: number) => process.exit(code));
 
+  // Clamp to a positive floor — a zero/negative timeout fires the watchdog
+  // immediately and force-exits before any drain step runs.
+  const timeoutMs = Math.max(input.timeoutMs, MIN_SHUTDOWN_TIMEOUT_MS);
+  if (timeoutMs !== input.timeoutMs) {
+    logger.warn('worker:shutdown_timeout_clamped', {
+      rawTimeoutMs: input.timeoutMs,
+      clampedTo: timeoutMs,
+      hint: 'Non-positive shutdown timeout was clamped. Review the caller.',
+    });
+  }
+
   const watchdog = setTimeout(() => {
     logger.error('worker:shutdown_watchdog', {
       signal: input.signal,
-      msElapsed: input.timeoutMs,
+      msElapsed: timeoutMs,
       hint: 'Graceful shutdown did not complete; forcing exit',
     });
     exit(1);
-  }, input.timeoutMs);
+  }, timeoutMs);
   watchdog.unref();
 
   try {

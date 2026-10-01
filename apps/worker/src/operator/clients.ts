@@ -65,8 +65,9 @@ const ronin: Chain = {
   },
 };
 
-/** Post-L2 polling interval: Ronin OP Stack block time is 100-200ms. 250ms polls every ~1 block. */
-const POLLING_INTERVAL_MS = 250;
+/** Default post-L2 polling interval: Ronin OP Stack block time is 100-200ms.
+ * 250ms polls every ~1 block. Made configurable via RONIN_POLLING_INTERVAL_MS. */
+const DEFAULT_POLLING_INTERVAL_MS = 250;
 
 /** Saigon testnet chain definition */
 const saigon: Chain = {
@@ -141,7 +142,7 @@ export function createClients(cfg: Config): Clients {
   const rawPublicClient = createPublicClient({
     chain,
     transport,
-    pollingInterval: POLLING_INTERVAL_MS,
+    pollingInterval: cfg.roninPollingIntervalMs ?? DEFAULT_POLLING_INTERVAL_MS,
   });
 
   // Wrap with circuit breaker + retry for transient RPC failures

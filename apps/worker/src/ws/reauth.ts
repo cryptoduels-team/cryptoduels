@@ -29,10 +29,16 @@ export function createReauthHandler(
           ws.close(4001, 'Session expired');
           return;
         }
-        ws.lastAuthValidation = Date.now();
-        if (ws.lastAuthValidation > 0 && Date.now() - ws.lastAuthValidation > intervalMs * 2) {
+        // Check staleness using the PREVIOUS validation timestamp, THEN refresh.
+        // The old code set `lastAuthValidation = Date.now()` before checking,
+        // which always made the staleness check compare against itself (always 0 delta).
+        const stale =
+          ws.lastAuthValidation > 0 && Date.now() - ws.lastAuthValidation > intervalMs * 2;
+        if (stale) {
           ws.close(4001, 'Session expired');
+          return;
         }
+        ws.lastAuthValidation = Date.now();
       } catch (err) {
         logger.error('ws:reauth_error', {
           playerId: ws.address,

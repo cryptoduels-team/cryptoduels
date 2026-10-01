@@ -204,6 +204,14 @@ describe('config.ts — env loading and validation', () => {
 
       expect(config.eventsPollIntervalMs).toBe(5000);
     });
+
+    it('CFG-20 rejects precision-losing integers (above Number.MAX_SAFE_INTEGER)', async () => {
+      setValidEnv();
+      // 2^53 + 1 — Number() parses it but loses precision, so it must be rejected.
+      process.env.PORT = '9007199254740993';
+
+      await expect(import('./config.js')).rejects.toThrow('PROCESS_EXIT');
+    });
   });
 
   describe('bot configuration — IIFE branches', () => {

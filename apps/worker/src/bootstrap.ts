@@ -226,6 +226,24 @@ export async function main(): Promise<void> {
   // Reconstruct in-memory state from on-chain events before resolvers start.
   await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
 
+  // Recover stuck transactions from in-flight state. Best-effort: failure
+  // does not abort boot — the stuck txs will be caught by the reaper later.
+  try {
+    const cancelled = await nonceQueue.recoverStuckTransactions();
+    logger.info('nonce:stuck_recovery', {
+      cancelled,
+      hint:
+        cancelled > 0
+          ? 'Cancelled stuck nonce gaps on startup; operator should verify.'
+          : 'No stuck transactions found.',
+    });
+  } catch (err) {
+    logger.error('nonce:stuck_recovery_failed', {
+      error: err instanceof Error ? err.message : String(err),
+      hint: 'Stuck-tx recovery failed; the reaper will catch stuck txs later.',
+    });
+  }
+
   if (redis) {
     await reconcileQueues(
       matchmaking,

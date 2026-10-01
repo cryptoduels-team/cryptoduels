@@ -37,6 +37,20 @@ export function optional(name: string, fallback: string): string {
   return raw.trim().replace(/^['"]|['"]$/g, '');
 }
 
+/**
+ * Parse a cleaned env value as a safe integer.
+ * Rejects NaN, non-integers, and values that lose precision (Number.isSafeInteger).
+ * Returns the parsed integer or calls process.exit(1) with a structured error.
+ */
+export function parseSafeInt(value: string): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || !Number.isInteger(n) || !Number.isSafeInteger(n)) {
+    logger.error('config:invalid_safe_int', { value });
+    process.exit(1);
+  }
+  return n;
+}
+
 // ---------------------------------------------------------------------------
 // Validators
 // ---------------------------------------------------------------------------
@@ -72,23 +86,19 @@ export function validateAddress(value: string, name: string): `0x${string}` {
 }
 
 /**
- * Read an optional env var and parse it as a finite integer.
- * Falls back to the provided default. Logs and exits if the value is present but not a valid number.
+ * Read an optional env var and parse it as a safe integer.
+ * Falls back to the provided default. Logs and exits if the value is present but not a valid safe integer.
  */
 export function optionalInt(name: string, fallback: number): number {
   const raw = process.env[name];
   if (raw === undefined) return fallback;
   const cleaned = raw.trim().replace(/^['"]|['"]$/g, '');
-  const num = Number(cleaned);
-  if (!Number.isFinite(num)) {
-    logger.error('config:invalid_int', { variable: name, value: cleaned });
-    process.exit(1);
-  }
-  return num;
+  if (cleaned === '') return fallback;
+  return parseSafeInt(cleaned);
 }
 
 /**
- * Read an optional env var and parse it as a strictly positive integer (>= 1).
+ * Read an optional env var and parse it as a strictly positive safe integer (>= 1).
  * Refuses 0, negative numbers, NaN, and empty strings — values that would
  * silently brick the running service (e.g. cap=0 -> reject every connection).
  */
@@ -96,12 +106,13 @@ export function optionalPositiveInt(name: string, fallback: number): number {
   const raw = process.env[name];
   if (raw === undefined) return fallback;
   const cleaned = raw.trim().replace(/^['"]|['"]$/g, '');
-  const num = Number(cleaned);
-  if (!Number.isFinite(num) || !Number.isInteger(num) || num < 1) {
+  if (cleaned === '') return fallback;
+  const n = parseSafeInt(cleaned);
+  if (n < 1) {
     logger.error('config:invalid_positive_int', { variable: name, value: cleaned });
     process.exit(1);
   }
-  return num;
+  return n;
 }
 
 // ---------------------------------------------------------------------------
@@ -113,20 +124,14 @@ const stripOptionalQuotes = z.coerce
   .string()
   .transform((s: string) => s.trim().replace(/^['"]|['"]$/g, ''));
 
-/** Integer field: strip quotes, coerce to int, validate, apply default. */
+/** Integer field: strip quotes, coerce to safe int, validate, apply default. */
 const intField = (def: number): z.ZodType<number> =>
   z.coerce
     .string()
     .transform((s) => {
       const cleaned = s.trim().replace(/^['"]|['"]$/g, '');
       if (cleaned === '') return def;
-      const n = Number(cleaned);
-      if (!Number.isFinite(n) || !Number.isInteger(n)) {
-        throw Object.assign(new Error(`Expected integer, got "${cleaned}"`), {
-          issues: [{ code: 'invalid_type', expected: 'integer', received: 'nan', path: [] }],
-        });
-      }
-      return n;
+      return parseSafeInt(cleaned);
     })
     .default(def);
 
@@ -137,8 +142,8 @@ const intFieldMin = (def: number, min: number): z.ZodType<number> =>
     .transform((s) => {
       const cleaned = s.trim().replace(/^['"]|['"]$/g, '');
       if (cleaned === '') return def;
-      const n = Number(cleaned);
-      if (!Number.isFinite(n) || !Number.isInteger(n) || n < min) {
+      const n = parseSafeInt(cleaned);
+      if (n < min) {
         throw Object.assign(new Error(`Expected int >= ${min}, got "${cleaned}"`), {
           issues: [{ code: 'too_small', minimum: min, type: 'integer', path: [] }],
         });
@@ -201,6 +206,9 @@ const envSchema = z.object({
   VAULT_DEPLOY_BLOCK: intField(0),
   VRF_TIMEOUT_MS: intField(300000),
   VRF_CHECK_INTERVAL_MS: intField(60000),
+
+  // RPC polling
+  RONIN_POLLING_INTERVAL_MS: intFieldMin(50, 250),
 
   // Event listener
   EVENTS_POLL_INTERVAL_MS: intField(2000),
@@ -365,6 +373,9 @@ function buildConfig() {
     /** Interval between VRF timeout checks in milliseconds (default: 1 min) */
     vrfCheckIntervalMs: raw.VRF_CHECK_INTERVAL_MS,
 
+    // Polling interval for the public client (default: 250ms).
+    roninPollingIntervalMs: raw.RONIN_POLLING_INTERVAL_MS,
+
     /**
      * Polling interval for the on-chain event listener HTTP fallback (default: 2000ms).
      * Active only when the WebSocket primary is down -- one poll per Ronin L2 block.
@@ -448,7 +459,13 @@ function buildConfig() {
   });
 }
 
-export const config = buildConfig();
+export const config = buildConfig() as Omit<
+  ReturnType<typeof buildConfig>,
+  'roninPollingIntervalMs'
+> & {
+  /** Polling interval for the public client (default: 250ms). */
+  readonly roninPollingIntervalMs?: number;
+};
 
 export type Config = typeof config;
 

@@ -10,6 +10,12 @@ import { Cause, Duration, Effect } from 'effect';
 import type { Redis } from 'ioredis';
 import type { PublicClient, WalletClient } from 'viem';
 import { logger } from '../logger.js';
+
+/** Gas for a simple self-send cancel tx. A native transfer to self always
+ * costs exactly 21,000 gas — no `estimateGas` needed (no calldata, no contract).
+ * Source: Ethereum Yellow Paper, §104 (base cost of a transaction). */
+const CANCEL_TX_GAS = 21_000n;
+
 import {
   buildOperatorRetrySchedule,
   DEFAULT_OPERATOR_RETRY_MAX,
@@ -337,7 +343,8 @@ export class NonceQueue {
    * and bumped gas to clear a stuck nonce gap.
    */
   private async sendCancelTx(nonce: number): Promise<`0x${string}`> {
-    if (!this.walletClient) {
+    const walletClient = this.walletClient;
+    if (!walletClient) {
       throw new Error('stuck recovery requires walletClient');
     }
     const { sendOperatorTransaction, enforceOperatorGasCaps } = await import(
@@ -356,8 +363,8 @@ export class NonceQueue {
       sendOperatorTransaction(
         Effect.tryPromise({
           try: async () => {
-            // Simplest cancel: self-send 0 value, 21000 gas (native transfer)
-            return await this.walletClient!.sendTransaction({
+            // Native transfer to self: exactly 21k gas (no calldata needed).
+            return await walletClient.sendTransaction({
               chain: this.publicClient.chain,
               account: this.operatorAddress,
               to: this.operatorAddress,
@@ -365,7 +372,7 @@ export class NonceQueue {
               nonce,
               maxFeePerGas: clamped.maxFeePerGas,
               maxPriorityFeePerGas: clamped.maxPriorityFeePerGas,
-              gas: 21_000n,
+              gas: CANCEL_TX_GAS,
             });
           },
           catch: (e) => e,
