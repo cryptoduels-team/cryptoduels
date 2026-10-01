@@ -186,12 +186,28 @@ minimumReleaseAgeExclude:
 # workspace state file), so this setting removes the trigger while the root
 # cause needs a pnpm >= 12.4.1 toolchain.
 verifyDepsBeforeRun: false
+
+# Lifecycle scripts run ONLY for these packages (pnpm >= 10 semantics). Keep this
+# list minimal: everything not listed is denied, and the pre-commit gate
+# (check-build-scripts-allowlist.mjs) blocks new dependencies that ship
+# install/postinstall scripts without an entry here.
+# @reown/appkit ships a postinstall but does not compile native code — denied
+# deliberately to keep the wallet SDK's install hook off the supply-chain
+# surface (review finding R1-pnpm-allowbuilds-key).
+onlyBuiltDependencies:
+  - '@parcel/watcher'
+  - bufferutil
+  - esbuild
+  - keccak
+  - simple-git-hooks
+  - unrs-resolver
+  - utf-8-validate
 allowBuilds:
-  '@parcel/watcher': true
-  '@reown/appkit': true
-  bufferutil: true
-  esbuild: true
-  keccak: true
-  simple-git-hooks: true
-  unrs-resolver: true
-  utf-8-validate: true
+  '@parcel/watcher': set this to true or false
+  '@reown/appkit': set this to true or false
+  bufferutil: set this to true or false
+  esbuild: set this to true or false
+  keccak: set this to true or false
+  simple-git-hooks: set this to true or false
+  unrs-resolver: set this to true or false
+  utf-8-validate: set this to true or false

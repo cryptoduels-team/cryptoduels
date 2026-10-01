@@ -24,7 +24,11 @@ Pino is configured with:
 - `redact` paths covering OWASP-sensitive fields: `*.privateKey`, `*.signature`, `*.password`, `*.rawMessage`, `authorization`, `siweNonce`.
 - Redaction via pino's native `fast-redact` (no-mutation guarantee, same as the custom `redactDeep`).
 
-Pino's `redact` option handles redaction at the pino serialization layer. The custom `redactDeep` export is removed to avoid double-redaction — the pino `redact` config is authoritative. Tests that imported `redactDeep` directly are migrated to test pino's `redact` configuration via mock assertions.
+Pino's `redact` option handles exact-path redaction at the pino serialization layer.
+The custom `redactDeep` export is KEPT as the mandatory boundary layer for compound key
+names and nested structures: pino v10 slow-redact bare keys match only top-level paths
+(review finding R1-pino-redact-depth), so nested sensitive keys rely on redactDeep's
+substring suffix matching. The two layers use the same censor and overlap idempotently.
 
 ## Consequences
 
