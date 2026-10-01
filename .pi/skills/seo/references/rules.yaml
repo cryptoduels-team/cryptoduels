@@ -21,8 +21,8 @@ rules:
   - id: seo/nextjs-security-floor
     type: version
     target: "apps/web/package.json"
-    expect: "next@^16.3.7"
-    description: "Minimum Next.js version is 16.3.7 — 16.3.3 fixed unauthenticated RCEs (GHSA-p293-qw3h-jr36 Windows, GHSA-2xp9-vwfh-vxw4 AVIF image optimization); 16.3.6 fixed RCE in next/og ImageResponse (GHSA-vcvr-r3jv-pc5j). Required before any OG image or image optimization assets"
+    expect: "next@^16.3.8"
+    description: "Minimum Next.js version is 16.3.8 — 16.3.3 fixed unauthenticated RCEs (GHSA-p293-qw3h-jr36 Windows, GHSA-2xp9-vwfh-vxw4 AVIF); 16.3.6 fixed RCE in next/og ImageResponse (GHSA-vcvr-r3jv-pc5j); 16.3.8 patches 7 advisories disclosed 2026-09-30 (GHSA-cjq9-62q9-8jv4 high SSRF in the image optimizer; GHSA-4jqv-mc3x-m676, GHSA-mcj8-r9mp-w47p, GHSA-f87g-xv8r-7p7x, GHSA-h694-7cp9-m8p3, GHSA-3w37-wq28-93x7, GHSA-39w2-rjm5-chcv). Required before any OG image or image optimization assets"
     severity: warn
 
   # --- ANTI-PATTERN rules ---

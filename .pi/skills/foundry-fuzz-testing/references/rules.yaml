@@ -97,9 +97,9 @@ rules:
   - id: foundry-fuzz-testing/foundryup-pin
     type: pattern
     target: ".github/workflows/**/*.yml"
-    expect: "foundry-toolchain.*v1\\.9\\.1|version.*v1\\.8\\.3|v1\\.9\\.1.*foundry-toolchain"
-    description: "CI must pin Foundry to an immutable release tag (foundry-toolchain SHA + version or foundry-toolchain@v1.9.1)"
-    note: "Workflow: foundry-toolchain@908c540 (v1.9.1) with version: v1.8.3 on separate lines"
+    expect: "foundry-toolchain@[0-9a-f]{40}|version:\\s*v1\\.8\\.3"
+    description: "CI must pin Foundry to an immutable release (40-char foundry-toolchain SHA) and pin the installed foundryup version"
+    note: "Workflow lines: foundry-toolchain@908c540… (# v1.9.1) and version: v1.8.3"
     severity: warn
 
   - id: foundry-fuzz-testing/assume-no-revert
@@ -182,6 +182,6 @@ rules:
   - id: foundry-fuzz-testing/foundry-version
     type: config
     target: ".github/workflows/contracts-tests.yml"
-    expect: "foundry.*v1\\.9\\.1|v1\\.8\\.3|foundry-toolchain"
-    description: "Skill metadata must reference Foundry stable (v1.9.1 pinned via foundry-toolchain in CI, v1.8.3 on separate line)"
+    expect: "foundry-toolchain|version:\\s*v1\\.8\\.3"
+    description: "CI must reference Foundry explicitly: foundry-toolchain action with a pinned SHA (v1.9.1) and the foundryup version input (v1.8.3)"
     severity: error

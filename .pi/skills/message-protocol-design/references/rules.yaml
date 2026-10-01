@@ -22,7 +22,7 @@ rules:
     type: pattern
     target: "apps/worker/src/ws/**/*.ts"
     expect: "correlationId"
-    description: All client requests MUST include a ULID/UUID v4 correlationId — server echoes it in the response
+    description: All client requests MUST include a ULID correlationId (tolerant validator in packages/shared/src/schemas/ws-messages.ts) — the server echoes it in the response
     severity: warn
 
   - id: message-protocol-design/request-timeout

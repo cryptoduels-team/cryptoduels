@@ -117,8 +117,8 @@ rules:
   - id: web-design-guidelines/next-resolved-version
     type: version
     target: "apps/web/package.json"
-    expect: "next@^16.3.7"
-    description: "apps/web resolves next ^16.3.7 (resolved 16.3.7 in pnpm-lock.yaml, npm latest 16.3.8 2026-09-30). CRITICAL: 16.3.6 includes GHSA-vcvr-r3jv-pc5j security fix — RCE in next/og ImageResponse (https://github.com/vercel/next.js/releases/tag/v16.3.6)."
+    expect: "next@^16.3.8"
+    description: "apps/web resolves next ^16.3.8 (16.3.8 in pnpm-lock.yaml). CRITICAL: 16.3.6 fixed GHSA-vcvr-r3jv-pc5j (RCE in next/og ImageResponse); 16.3.8 (2026-09-30) patches 7 advisories incl. GHSA-cjq9-62q9-8jv4 (high, image optimizer SSRF)."
     severity: info
 
   # --- SHADCN v4.21.0 rules ---

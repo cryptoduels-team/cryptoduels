@@ -82,8 +82,7 @@ rules:
 
   - id: matchmaking-engine/idempotency-key
     type: pattern
-    target: "apps/worker/src/matchmaking/**/*.ts"
-    target_extra: "apps/worker/src/ws/saga/create-duel-saga-idempotency.ts"
+    target: "apps/worker/src/ws/saga/create-duel-saga-idempotency.ts"
     expect: "idempotencyKey|generateMatchEventKey|isAlreadyProcessed"
     description: createDuel operator tx MUST include idempotency key (addr1:addr2:tier:timestamp) to prevent duplicate submissions. Implemented in ws/saga (generateMatchEventKey + isAlreadyProcessed/markProcessed Redis dedupe), consumed by the matchmaking saga path
     severity: error

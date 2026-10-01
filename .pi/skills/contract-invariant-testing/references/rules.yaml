@@ -91,8 +91,8 @@ rules:
     type: config
     target: ".github/workflows/*.yml"
     expect: "foundry-toolchain.*v1\\.9"
-    description: "CI must pin Foundry version (foundry-toolchain action with v1.9.x)"
-    note: "Workflow pins v1.9.1 (foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09)"
+    description: "CI must pin Foundry via the foundry-toolchain action SHA and declare the foundryup version explicitly"
+    note: "Workflow: foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 (# v1.9.1) and version: v1.8.3 — both pinned"
     severity: error
 
   - id: contract-invariant-testing/expectemit-preserve-reverts

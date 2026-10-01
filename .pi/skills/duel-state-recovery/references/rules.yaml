@@ -10,106 +10,106 @@ rules:
     description: Last processed block checkpoint MUST be persisted in Redis with a defined key pattern
     severity: error
 
-  - id: duel_state_recovery/chunked-replay
+  - id: duel-state-recovery/chunked-replay
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "CHUNK_SIZE"
     description: On-chain event replay MUST use chunked getLogs (200 blocks pre-L2, 500 blocks post-L2) to avoid RPC errors
     severity: error
 
-  - id: duel_state_recovery/hardfork-split
+  - id: duel-state-recovery/hardfork-split
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "HARDFORK_BLOCK"
     description: Backfill spanning the L1↔L2 hardfork boundary MUST split into pre-fork and post-fork queries with different chunk sizes
     severity: error
 
-  - id: duel_state_recovery/sort-by-block-index
+  - id: duel-state-recovery/sort-by-block-index
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "blockNumber"
     description: Replayed events MUST be sorted by blockNumber + logIndex before state reconstruction to prevent resolved-before-created errors
     severity: error
 
-  - id: duel_state_recovery/vrf-recovery-readcontract
+  - id: duel-state-recovery/vrf-recovery-readcontract
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "readContract"
     description: VRF callback recovery MUST use readContract getDuel to detect in-flight VRF requests — batch in groups of 20
     severity: warn
 
-  - id: duel_state_recovery/queue-reconciliation
+  - id: duel-state-recovery/queue-reconciliation
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "reconcileQueues"
     description: On startup, matchmaking queues MUST be reconciled against on-chain duel state to remove players who are in active duels
     severity: error
 
-  - id: duel_state_recovery/incremental-vs-full
+  - id: duel-state-recovery/incremental-vs-full
     type: config
     target: "apps/worker/src/events/listener.ts"
     expect: "INCREMENTAL_THRESHOLD_SECONDS"
     description: Recovery strategy MUST use time-based threshold (INCREMENTAL_THRESHOLD_SECONDS = 1800s post-L2) for incremental vs full — not block-count based
     severity: warn
 
-  - id: duel_state_recovery/health-gates
+  - id: duel-state-recovery/health-gates
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "/health"
     description: Worker MUST serve /health/live (always 200) and /health/ready (503 during recovery) — reject WS until ready
     severity: error
 
-  - id: duel_state_recovery/recovery-timeout
+  - id: duel-state-recovery/recovery-timeout
     type: config
     target: "apps/worker/src/**/*.ts"
     expect: "120_000"
     description: Recovery MUST have a hard timeout (120s) — if exceeded, exit and let Railway retry
     severity: error
 
-  - id: duel_state_recovery/noncesync-after-replay
+  - id: duel-state-recovery/noncesync-after-replay
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "getTransactionCount"
     description: Operator nonce MUST be synced from chain after event replay — stale nonce breaks all operator tx
     severity: error
 
-  - id: duel_state_recovery/safe-block-tag
+  - id: duel-state-recovery/safe-block-tag
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "safe"
     description: Recovery toBlock MUST use 'safe' block tag (not 'latest') to avoid inflated gaps from unconfirmed sequencer blocks
     note: "DECISION: repo uses 'latest - margin' (not 'safe') because Ronin OP Stack 'safe' lags chain head by 5-6 minutes. See listener-recovery-strategy.ts:23-62"
-    severity: error
+    severity: info
 
-  - id: duel_state_recovery/rpc-provider-not-skynet
+  - id: duel-state-recovery/rpc-provider-not-skynet
     type: anti-pattern
     target: "apps/worker/src/**/*.ts"
     expect: "skynet"
     description: MUST NOT use Skynet RPC — it is sunset. Use Chainstack, dRPC, Alchemy, or QuickNode with Ronin L2 support
     severity: error
 
-  - id: duel_state_recovery/getlogs-strict-mode
+  - id: duel-state-recovery/getlogs-strict-mode
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "strict"
     description: "getLogs calls in recovery MUST use strict: true to prevent silent data corruption from non-conforming logs"
     severity: error
 
-  - id: duel_state_recovery/retry-rpc-failures
+  - id: duel-state-recovery/retry-rpc-failures
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: "withRetry"
     description: RPC calls during recovery MUST be wrapped in retry with exponential backoff before declaring fatal
     severity: error
 
-  - id: duel_state_recovery/blocking-timeout
+  - id: duel-state-recovery/blocking-timeout
     type: config
     target: "apps/worker/src/**/*.ts"
     expect: "blockingTimeout"
     description: Redis client MUST have blockingTimeout set to prevent zombie XREAD/XAUTOCLAIM calls
     severity: warn
 
-  - id: duel_state_recovery/siwe-require-canonical
+  - id: duel-state-recovery/siwe-require-canonical
     type: pattern
     target: "apps/worker/src/auth/siwe.ts"
     expect: "fields\\.chainId === this\\.cfg\\.chainId"

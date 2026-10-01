@@ -39,7 +39,7 @@ metadata:
 >
 > Refresh 2026-05 (segunda iteración — deep): añadida sección "Schema Validation at the Boundary" con patrón `z.discriminatedUnion` + `safeParse`, boundary-validation principle, y `maxPayload` DoS enforcement. Zod schemas en `references/protocol-catalog.md`. Principios evergreen sin cambios.
 >
-> Refresh 2026-07 (deep): ws 8.21.0 DoS defense (`maxBufferedChunks`/`maxFragments`), `ws.terminate()` para heartbeat, `z.uuid()` para cid, BigInt replacer crash warning, nuevos anti-patterns.
+> Refresh 2026-07 (deep): ws 8.21.0 DoS defense (`maxBufferedChunks`/`maxFragments`), `ws.terminate()` para heartbeat, `z.uuid()` para correlationId (hoy: ULID tolerante), BigInt replacer crash warning, nuevos anti-patterns.
 
 # WebSocket Message Protocol Design
 
@@ -50,10 +50,10 @@ CryptoDuels uses **JSON over WSS** for all frontend ↔ worker communication. No
 ```
 Client                          Worker
   │──── JSON text frame ────────▶│
-  │     { type, v, ts, cid?, data }
+  │     { type, v, ts, correlationId?, data }
   │                               │ parse → route by type → handler
   │◀─── JSON text frame ─────────│
-  │     { type, v, ts, cid?, data }
+  │     { type, v, ts, correlationId?, data }
 ```
 
 **Why JSON over binary (MessagePack/Protobuf):** CryptoDuels messages are small (< 4KB), low-frequency (human-paced duels), and need human-readable debugging. JSON adds < 1ms overhead per message — irrelevant at this scale. Binary formats add schema complexity without measurable benefit.
@@ -67,7 +67,7 @@ interface Envelope<T = unknown> {
   type: string;   // discriminator — routes to handler
   v: 1;           // protocol version integer (bump on breaking change)
   ts: number;     // Unix ms timestamp (Date.now()) — set by sender
-  cid?: string;   // correlationId — UUID v4, present on requests and their responses
+  correlationId?: string;   // ULID — present on requests and their responses
   data: T;        // payload — shape varies by type
 }
 ```
@@ -77,7 +77,7 @@ interface Envelope<T = unknown> {
 | `type` | `string` | Yes | Message type identifier (snake_case) |
 | `v` | `number` | Yes | Protocol version. Currently `1` |
 | `ts` | `number` | Yes | Unix timestamp in milliseconds |
-| `cid` | `string` | No | Correlation ID (UUID). Present for request/response pairs |
+| `correlationId` | `string` | No | ULID correlation id. Present for request/response pairs |
 | `data` | `object` | Yes | Payload. `{}` for empty messages |
 
 ## Message Catalog — Inbound (Client → Server)
@@ -106,7 +106,7 @@ interface Envelope<T = unknown> {
 | `duel_result` | `{ duelId: string, winner: string, loser: string, prize: string, fee: string, seed: string, gameOutcome: GameOutcome }` | VRF fulfilled, duel resolved |
 | `duel_cancelled` | `{ duelId: string, reason: string }` | Duel cancelled (timeout, error) |
 | `balance_updated` | `{ balance: string }` | Player vault balance changed |
-| `error` | `{ code: number, message: string, cid?: string }` | Error (generic or in response to request) |
+| `error` | `{ code: number, message: string, correlationId?: string }` | Error (generic or in response to request) |
 | `pong` | `{}` | Response to client `ping` |
 
 `entryAmount`, `prize`, `fee`, `balance`: always `string` (USDC in 6-decimal raw units as string — see Serialization Rules).
@@ -115,26 +115,26 @@ Full TypeScript types and factory functions: see `references/protocol-catalog.md
 
 ## Request/Response Pattern
 
-Client sends a message with `cid` set to a UUID v4. Server echoes the same `cid` in its response. Client matches response to pending request via the `cid` map.
+Client sends a message with `correlationId` set to a ULID. Server echoes the same `correlationId` in its response. Client matches response to pending request via the `correlationId` map.
 
 ```
 Client                           Worker
   │─── { type:"join_queue",        │
-  │      cid:"abc-123", ... } ────▶│
+  │      correlationId:"abc-123", ... } ────▶│
   │                                 │ process...
   │◀─── { type:"queued",           │
-  │       cid:"abc-123", ... } ────│
+  │       correlationId:"abc-123", ... } ────│
 ```
 
 Rules:
 - Client sets a **10-second timeout** per request. No response → reject promise → show error.
-- Server **always** echoes `cid` on direct responses. Never on unsolicited push events.
-- `error` message includes `cid` when it is responding to a specific request.
+- Server **always** echoes `correlationId` on direct responses. Never on unsolicited push events.
+- `error` message includes `correlationId` when it is responding to a specific request.
 - Implementation: `references/protocol-catalog.md` → `CorrelationManager`.
 
 ### Pipelining (parallel requests)
 
-WebSocket is full-duplex — do NOT serialize HTTP-style. Multiple in-flight requests with distinct `cid`s are explicitly supported and should be the default for independent operations.
+WebSocket is full-duplex — do NOT serialize HTTP-style. Multiple in-flight requests with distinct `correlationId`s are explicitly supported and should be the default for independent operations.
 
 ```ts
 // GOOD — fire in parallel, await all
@@ -150,15 +150,15 @@ await ws.request('join_queue', { ... });
 await ws.request('get_balance', {});
 ```
 
-`CorrelationManager` MUST handle out-of-order responses — never assume FIFO. The `cid` is the only ground truth for matching response → request. Per-player request cap (10 in-flight) prevents queue exhaustion.
+`CorrelationManager` MUST handle out-of-order responses — never assume FIFO. The `correlationId` is the only ground truth for matching response → request. Per-player request cap (10 in-flight) prevents queue exhaustion.
 
 ## Fire-and-Forget vs Request/Response
 
 | Pattern | Messages |
 |---------|----------|
-| **Request/Response** (client sends `cid`) | `auth`, `join_queue`, `leave_queue`, `ping` |
-| **Server push** (no `cid`, unsolicited) | `matched`, `duel_created`, `duel_pending_vrf`, `duel_result`, `duel_cancelled`, `balance_updated` |
-| **Response only** (server echoes `cid`) | `auth_ok`, `queued`, `queue_left`, `pong`, `error` (when replying to request) |
+| **Request/Response** (client sends `correlationId`) | `auth`, `join_queue`, `leave_queue`, `ping` |
+| **Server push** (no `correlationId`, unsolicited) | `matched`, `duel_created`, `duel_pending_vrf`, `duel_result`, `duel_cancelled`, `balance_updated` |
+| **Response only** (server echoes `correlationId`) | `auth_ok`, `queued`, `queue_left`, `pong`, `error` (when replying to request) |
 
 Server-initiated events are always fire-and-forget. The client must handle them via event listeners, not awaited promises.
 
@@ -201,7 +201,7 @@ Borrowed from schema-registry vocabulary. CryptoDuels target: **`FULL` compatibi
 
 ```typescript
 // error message data shape
-{ code: number; message: string; cid?: string }
+{ code: number; message: string; correlationId?: string }
 ```
 
 | Code | Name | Description |
@@ -218,7 +218,7 @@ Borrowed from schema-registry vocabulary. CryptoDuels target: **`FULL` compatibi
 | `5000` | `internal_error` | Unexpected server error |
 | `5001` | `rpc_unavailable` | Ronin RPC unreachable — cannot submit or read tx |
 
-Error `cid` is populated when the error is a direct response to a client request with a `cid`.
+Error `correlationId` is populated when the error is a direct response to a client request with a `correlationId`.
 
 ## JSON Serialization Rules
 
@@ -320,7 +320,7 @@ interface Envelope<T> {
   type: string;
   v: 1;
   ts: number;
-  cid?: string;
+  correlationId?: string;
   tc?: { traceparent: string; tracestate?: string }; // W3C trace-context
   data: T;
 }
@@ -329,7 +329,7 @@ interface Envelope<T> {
 - **Worker**: extract `tc` on inbound, start a span with that parent. Inject the worker's outbound `tc` so frontend can correlate the response.
 - **Frontend**: inject the active OTel span context into outbound `tc`.
 - **Sampling**: 1% of messages in production, 100% in staging — keeps overhead < 1ms per message.
-- **Privacy**: `tc` MUST NOT carry PII or correlationIds outside the trace standard. Use `cid` for app-level correlation.
+- **Privacy**: `tc` MUST NOT carry PII or correlationIds outside the trace standard. Use `correlationId` for app-level correlation.
 
 ## Performance: Serialize Once, Send Many
 
@@ -442,7 +442,7 @@ ws.on('message', (raw: Buffer) => {
 Rules:
 - `safeParse`, NEVER `parse` — do not throw in the message handler.
 - Use `z.compile()` at module scope for AOT optimization — the schema is static, the messages are dynamic.
-- Extract `cid` from raw (unvalidated) for the error response — lets the client correlate the failure.
+- Extract `correlationId` from raw (unvalidated) for the error response — lets the client correlate the failure.
 - Close the connection only on unrecoverable violations (malformed JSON, version mismatch `4010`). Schema errors on valid JSON are recoverable.
 
 ### Standardized error envelope
@@ -451,10 +451,10 @@ All validation errors flow through the same envelope. No ad-hoc error shapes.
 
 ```typescript
 // Error envelope — always this shape on the wire:
-{ type: 'error', v: 1, ts: number, cid?: string, data: { code: number; message: string; cid?: string } }
+{ type: 'error', v: 1, ts: number, correlationId?: string, data: { code: number; message: string; correlationId?: string } }
 ```
 
-Use `createErrorMessage(code, message, cid?)` from `message-factory.ts`. The inner `data.cid` is for the client's `CorrelationManager`; the outer envelope `cid` mirrors the request pairing.
+Use `createErrorMessage(code, message, cid?)` from `message-factory.ts`. The inner `data.cid` is for the client's `CorrelationManager`; the outer envelope `correlationId` mirrors the request pairing.
 
 ### Brand types (optional — high-value boundaries)
 

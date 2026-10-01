@@ -80,9 +80,9 @@ rules:
     type: pattern
     target: "apps/web/**/*.{ts,tsx}"
     expect: "trackEvent.*mismatch|toast.*mismatch|errorReport.*mismatch|captureMessage.*mismatch|result-mismatch"
-    description: "MISMATCH debe enviar alerta de error tracking fatal con tags security — useDuelResultVerification.ts:284 emits trackEvent('duel_mismatch') + toast notify as deliberate mechanism (no Sentry)"
+    description: "Result mismatch MUST raise a fatal alert: error tracking, or the current deliberate mechanism (trackEvent('duel_mismatch') + toast in useDuelResultVerification.ts:284)"
     note: "error-tracking integration deferred (docs/verify-resolution-2026-09-30.md) — trackEvent + toast is the current deliberate mechanism"
-    severity: error
+    severity: info
 
   - id: game-result-verification/safe-blocktag
     type: pattern

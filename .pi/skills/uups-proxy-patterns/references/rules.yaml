@@ -60,7 +60,7 @@ rules:
     expect: 'proxyContract.*UUPS'
     description: "Deploy scripts must use proxyContract: 'UUPS' with hardhat-deploy"
     note: "DECISION: repo deploy flow does not use hardhat-deploy proxyContract: 'UUPS' — contracts implement UUPS via OZ upgradeable without explicit proxiableUUID override. Deployment uses ERC1967 proxy via scripts"
-    severity: error
+    severity: info
 
   - id: uups-proxy-patterns/oz-unsafe-annotation
     type: pattern
