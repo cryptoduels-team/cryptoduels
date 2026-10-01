@@ -78,7 +78,8 @@ vi.mock('./rate-limiter.js', () => ({
 import * as _loggerMod from '../logger.js';
 
 vi.mock('./request-id-registry.js', () => ({
-  claimRequestId: vi.fn(),
+  claimForReplay: vi.fn(),
+  storeOutcome: vi.fn(),
 }));
 
 vi.mock('./commands/join-queue.js', () => ({
@@ -108,13 +109,14 @@ vi.mock('./commands/chess-draw.js', () => ({
 
 // ── Imports (after mocks) ────────────────────────────────────────────
 
+import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { handleChessMove } from './commands/chess-move.js';
 import { handleChoose } from './commands/choose.js';
 import { handleJoinQueue } from './commands/join-queue.js';
 import type { HandlerDeps } from './handlers.js';
 import { handleAuthMessage, handleMessage, sendError, sendMessage } from './handlers.js';
 import { checkRateLimit } from './rate-limiter.js';
-import { claimRequestId } from './request-id-registry.js';
+import { claimForReplay, storeOutcome } from './request-id-registry.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────
@@ -597,7 +599,7 @@ describe('handleMessage', () => {
   // ── IR: requestId dedup in dispatch path ─────────────────────────────
 
   it('IR.1: duplicate requestId from same player sends DUPLICATE_REQUEST_ID and skips handler', async () => {
-    vi.mocked(claimRequestId).mockResolvedValue(false);
+    vi.mocked(claimForReplay).mockResolvedValue({ kind: 'inFlight' });
 
     await handleMessage(
       ws,
@@ -625,7 +627,7 @@ describe('handleMessage', () => {
   });
 
   it('IR.2: first-time requestId passes claim and handler runs', async () => {
-    vi.mocked(claimRequestId).mockResolvedValue(true);
+    vi.mocked(claimForReplay).mockResolvedValue({ kind: 'first' });
     Object.defineProperty(deps.config, 'wsRequestIdReplayWindowMs', { value: 300_000 });
 
     await handleMessage(
@@ -638,25 +640,33 @@ describe('handleMessage', () => {
       deps,
     );
 
-    expect(claimRequestId).toHaveBeenCalledWith(
+    expect(claimForReplay).toHaveBeenCalledWith(
       deps.redis,
       'req-first',
       `player:${PLAYER_A}`,
       300_000,
     );
     expect(handleChoose).toHaveBeenCalledTimes(1);
+    // Outcome stored for first execution
+    expect(storeOutcome).toHaveBeenCalledWith(
+      deps.redis,
+      'req-first',
+      `player:${PLAYER_A}`,
+      300_000,
+      expect.any(Array),
+    );
   });
 
   it('IR.3: messages without requestId skip the registry', async () => {
     await handleMessage(ws, buf({ type: 'ping' }), deps);
 
-    expect(claimRequestId).not.toHaveBeenCalled();
+    expect(claimForReplay).not.toHaveBeenCalled();
     const pong = findSent(ws, 'pong');
     expect(pong).toBeDefined();
   });
 
   it('IR.4: claims use the config windowMs value', async () => {
-    vi.mocked(claimRequestId).mockResolvedValue(true);
+    vi.mocked(claimForReplay).mockResolvedValue({ kind: 'first' });
     (deps.config as unknown as { wsRequestIdReplayWindowMs: number }).wsRequestIdReplayWindowMs =
       60_000;
 
@@ -670,12 +680,65 @@ describe('handleMessage', () => {
       deps,
     );
 
-    expect(claimRequestId).toHaveBeenCalledWith(
+    expect(claimForReplay).toHaveBeenCalledWith(
       deps.redis,
       'req-window',
       `player:${PLAYER_A}`,
       60_000,
     );
+  });
+
+  it('IR.5: replay sends stored messages instead of running the handler', async () => {
+    const storedMessages: ServerMessage[] = [{ type: 'pong' }];
+    vi.mocked(claimForReplay).mockResolvedValue({
+      kind: 'replay',
+      outcome: { ts: 12345, messages: storedMessages },
+    });
+
+    await handleMessage(
+      ws,
+      buf({
+        type: 'duel:choose',
+        requestId: 'req-replay',
+        payload: { duelId: '42', choice: 'CARA', timestamp: Date.now() },
+      }),
+      deps,
+    );
+
+    // Handler was NOT called
+    expect(handleChoose).not.toHaveBeenCalled();
+    // Stored messages were replayed
+    expect(sentMessages(ws)).toEqual(storedMessages);
+    // Outcome NOT stored for replay
+    expect(storeOutcome).not.toHaveBeenCalled();
+  });
+
+  it('IR.6: inFlight duplicate sends DUPLICATE_REQUEST_ID and skips handler', async () => {
+    vi.mocked(claimForReplay).mockResolvedValue({ kind: 'inFlight' });
+
+    await handleMessage(
+      ws,
+      buf({
+        type: 'duel:choose',
+        requestId: 'req-inflight',
+        payload: { duelId: '42', choice: 'CARA', timestamp: Date.now() },
+      }),
+      deps,
+    );
+
+    const err = findMessageOrFail(sentMessages(ws), 'error');
+    expect(err.payload.code).toBe(WsErrorCode.INVALID_MESSAGE);
+    expect(handleChoose).not.toHaveBeenCalled();
+
+    // Wide-event assertion
+    const we = (_loggerMod as any).__wideEventInstance;
+    expect(we?.action).toBe('ws:command');
+    expect(we?.fields.event).toBe('ws:command');
+    expect(we?.fields.requestId).toBe('req-inflight');
+    expect(we?.fields.playerId).toBe(PLAYER_A);
+    expect(we?.fields.command).toBe('duel:choose');
+    expect(we?.fields.outcome).toBe('rejected');
+    expect(we?.fields.errorCode).toBe('DUPLICATE_REQUEST_ID');
   });
 
   // ── W1: Wide events (canonical log lines) ────────────────────────────
