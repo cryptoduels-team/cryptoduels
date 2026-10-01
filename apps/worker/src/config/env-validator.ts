@@ -208,7 +208,7 @@ const envSchema = z.object({
   VRF_CHECK_INTERVAL_MS: intField(60000),
 
   // RPC polling
-  RONIN_POLLING_INTERVAL_MS: intFieldMin(50, 250),
+  RONIN_POLLING_INTERVAL_MS: intFieldMin(250, 50),
 
   // Event listener
   EVENTS_POLL_INTERVAL_MS: intField(2000),

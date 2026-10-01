@@ -17,7 +17,7 @@ import { parseGwei } from 'viem';
 import { nonceManager } from 'viem/accounts';
 import { describe, expect, it } from 'vitest';
 import type { Config } from '../config.js';
-import { createClients } from './clients.js';
+import { createClients, DEFAULT_POLLING_INTERVAL_MS, resolvePollingIntervalMs } from './clients.js';
 
 function buildConfig(chainId: number): Config {
   return {
@@ -144,16 +144,10 @@ describe('createClients — WS API key as header', () => {
 // ---------------------------------------------------------------------------
 
 describe('createClients — RONIN_POLLING_INTERVAL_MS', () => {
-  it('uses the default 250ms when RONIN_POLLING_INTERVAL_MS is not set', () => {
-    // The chain object is returned in clients.chain — pollingInterval is
-    // internal to viem. We verify via the config field that defaults to 250.
-    const cfg = buildConfig(2020);
-    // cfg.roninPollingIntervalMs is not set in buildConfig; we check the
-    // config object's field defaults. The clients factory reads from config.
-    // buildConfig doesn't populate roninPollingIntervalMs, but that's fine
-    // — the factory will fall back to DEFAULT_POLLING_INTERVAL_MS.
-    // For now, we verify the config interface has the field.
-    expect(() => cfg.roninPollingIntervalMs).not.toThrow();
+  it('defaults to 250ms and lets an explicit config value win', () => {
+    expect(DEFAULT_POLLING_INTERVAL_MS).toBe(250);
+    expect(resolvePollingIntervalMs({})).toBe(250);
+    expect(resolvePollingIntervalMs({ roninPollingIntervalMs: 500 })).toBe(500);
   });
 });
 
