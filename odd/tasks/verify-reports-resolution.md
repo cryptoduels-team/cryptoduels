@@ -83,3 +83,11 @@ Resolve all DRIFT, VIOLATION, and NOT_IMPL findings from `.pi/automations/verify
 - Batch E: 0d8f35b8 (E1-E6 + compliance)
 - Batch F: 5263c5c0 (50 reglas) + event-names/idempotency-key/initialize-with-safe inline
 - Batch G: fef431cb (resolution log + reportes marcados); commits verificados: worker/shared/web tsc 0 errores; 263 tests ws web en verde; validate:skills OK
+
+## Native review (RDD)
+
+- [x] Slices 1-6 revisados aprobados y reconocidos (worktrees ligados; el candidato completo
+  excedía el presupuesto de lenses).
+- [x] Slice 2 escaló 2 veces; findings corregidos: `47f23a4f` (watchdog de shutdown) y
+  `48f21c8f` (heuristic VRF + orden del fallback RPC).
+- [x] `165b4281` documenta el outcome y corrige las notas de tracking señaladas por el reviewer.
