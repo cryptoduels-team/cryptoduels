@@ -113,3 +113,25 @@ checked off only after its outcome and checks were observed.
 | W1.2 | `45b99da4` | NOT-APPLICABLE with evidence: pagination is client-internal (TanStack Table paginationState + useReducer); no page/limit/cursor crosses client→server (no worker history endpoint). Re-open when a server list endpoint exists. Source: Microsoft Learn — Data API builder `$after` keyset pagination (learn.microsoft.com, verified 200). |
 | W1.5 | `cbe4909a` | tsc 0 · vitest src/ws+src/logger+src/duels: 92 files, 849 passed (parent-verified; worker's "2 pre-existing failures" claim did not reproduce). Typed transition table + `InvalidDuelTransitionError` + pure `canTransition`; state.ts resolve/cancel route through the machine; reaper/reconcile paths in scope; property tests (100 random walks, BFS connectivity, all legal/illegal pairs). Deliberate: hand-written table, NOT XState (5 states; dependency admission not opened; XState v5 docs as reference if >~8 states). |
 | Follow-up (advisory) | — | `R3-burned-request-id-on-handler-failure` (from review-0c900c48628338b3): store the original outcome and replay it to duplicates instead of returning DUPLICATE_REQUEST_ID. Registered as post-Wave-1 improvement. |
+
+## Review receipts
+
+- W1.1 slice: `review-0c900c48628338b3` — approved + acknowledged (bd2e967b).
+- Wave slice `review-f10df84b09f7caf3` → correction_required (R3-pending-resolve-throws,
+  CRITICAL, deterministic). Correction applied in `70b50399` (guard resolve/cancel with
+  canTransition, warn-and-return restored). The plan-capture slot kept rejecting the
+  binding after the tree moved, so the corrected candidate was re-submitted fresh.
+- Full-branch candidate (base main `46e3fb83`, 20 files, includes the correction):
+  `review-5c5c9afc6514c08e` — **approved + acknowledged**, authority burned. The CRITICAL
+  is gone from the receipt.
+
+### Post-wave follow-ups (informational, never a re-review reason)
+
+1. `R3-requestid-burned-on-failure` — store the original outcome and replay it to
+   duplicates instead of returning DUPLICATE_REQUEST_ID (also flagged in W1.1's slice).
+2. `R3-depth-cap-raw-leak` / `R3-cyclic-guard-cross-call` — logger redaction: values past
+   the depth cap and the cyclic-guard sentinel can pass through unredacted.
+3. `R3-depth-test-vacuous` — depth-cap test asserts too little.
+4. `R3-statusToNumber-undefined-fallthrough` — make statusToNumber total or exhaustive.
+5. `R3-wide-event-missing-error-path` — wide event does not cover the error path in
+   handlers.
