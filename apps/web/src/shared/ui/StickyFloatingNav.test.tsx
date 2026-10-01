@@ -14,7 +14,7 @@ const { mockUseWallet, capturedProps } = vi.hoisted(() => ({
 }));
 
 vi.mock('@/wallet/context/WalletContext', () => ({
-  useWallet: mockUseWallet,
+  useWalletOptional: mockUseWallet,
 }));
 
 vi.mock('@/shared/hooks/useRoutePrefetch', () => ({

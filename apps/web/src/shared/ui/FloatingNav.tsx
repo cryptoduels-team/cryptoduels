@@ -130,21 +130,38 @@ export function FloatingNav({
             Explorar duelos
           </Link>
 
-          <m.button
-            type="button"
-            onClick={onConnectClick}
-            whileHover={{ scale: 1.03 }}
-            whileTap={{ scale: 0.97 }}
-            transition={spring.press}
-            className={cn(
-              'rounded-full h-9 px-5 py-1.5',
-              'font-display text-[14px] font-semibold text-background',
-              'bg-accent hover:bg-accent-hover transition-colors',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-            )}
-          >
-            Conectar billetera
-          </m.button>
+          {onConnectClick ? (
+            <m.button
+              type="button"
+              onClick={onConnectClick}
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.97 }}
+              transition={spring.press}
+              className={cn(
+                'rounded-full h-9 px-5 py-1.5',
+                'font-display text-[14px] font-semibold text-background',
+                'bg-accent hover:bg-accent-hover transition-colors',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+              )}
+            >
+              Conectar billetera
+            </m.button>
+          ) : (
+            /* No wallet provider above this nav (landing route group, SEO):
+               a connect button would be a dead no-op. Navigate to the app
+               where WalletShell initializes the wallet instead. */
+            <Link
+              href="/lobby"
+              className={cn(
+                'rounded-full h-9 px-5 py-1.5 inline-flex items-center',
+                'font-display text-[14px] font-semibold text-background',
+                'bg-accent hover:bg-accent-hover transition-colors',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+              )}
+            >
+              Jugar ahora
+            </Link>
+          )}
         </div>
       )}
     </nav>

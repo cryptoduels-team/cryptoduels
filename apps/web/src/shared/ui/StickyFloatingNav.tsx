@@ -2,10 +2,18 @@
 
 import { useRoutePrefetch } from '@/shared/hooks/useRoutePrefetch';
 import { FloatingNav } from '@/shared/ui/FloatingNav';
-import { useWallet } from '@/wallet/context/WalletContext';
+import { useWalletOptional } from '@/wallet/context/WalletContext';
 
 export function StickyFloatingNav() {
-  const { isConnected, address, balance, openConnectModal, disconnect } = useWallet();
+  // Provider-optional by design: inside the (app) route group WalletShell
+  // supplies real wallet state; on the landing (no web3 providers, SEO) the
+  // nav degrades to a navigation-only CTA instead of a dead connect button.
+  const wallet = useWalletOptional();
+  const isConnected = wallet?.isConnected ?? false;
+  const address = wallet?.address ?? null;
+  const balance = wallet?.balance ?? '0.00';
+  const openConnectModal = wallet?.openConnectModal;
+  const disconnect = wallet?.disconnect;
   useRoutePrefetch();
 
   return (

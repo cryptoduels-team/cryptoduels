@@ -35,3 +35,18 @@ export function useWallet(): WalletContextValue {
   }
   return ctx;
 }
+
+/**
+ * Provider-optional wallet reader.
+ *
+ * Returns the context value when a WalletShell provider is present, or `null`
+ * when the component renders outside one (e.g. the landing page, which is
+ * deliberately mounted without wallet providers for SEO — see the route-group
+ * layout split). Callers must degrade: no no-op connect buttons, no throws.
+ *
+ * Prefer the strict `useWallet()` for components that legitimately require the
+ * provider (duels, lobby, withdraw) — it keeps the loud programming-error guard.
+ */
+export function useWalletOptional(): WalletContextValue | null {
+  return use(WalletContext);
+}

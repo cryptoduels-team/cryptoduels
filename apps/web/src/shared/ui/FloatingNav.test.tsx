@@ -147,8 +147,26 @@ describe('FloatingNav — authenticated variant', () => {
   });
 
   it('FN.13 — authenticated MISSING balance: falls through to public branch (Conectar)', () => {
-    render(<FloatingNav variant="authenticated" address="0xabc" />);
+    render(<FloatingNav variant="authenticated" address="0xabc" onConnectClick={() => {}} />);
     // When balance is undefined the conditional falls to the public branch.
     expect(screen.getByRole('button', { name: 'Conectar billetera' })).toBeInTheDocument();
+  });
+});
+
+describe('FloatingNav — public variant without onConnectClick (no wallet provider)', () => {
+  // Regression 2026-10-01: on the landing there is no WalletShell (SEO route
+  // groups), so a click handler for the connect modal does not exist. The CTA
+  // must become a navigation link instead of a dead button.
+  it('FN.14 — no onConnectClick: renders "Jugar ahora" link to /lobby, no connect button', () => {
+    render(<FloatingNav variant="public" />);
+    expect(screen.queryByRole('button', { name: 'Conectar billetera' })).toBeNull();
+    const cta = screen.getByRole('link', { name: 'Jugar ahora' });
+    expect(cta).toHaveAttribute('href', '/lobby');
+  });
+
+  it('FN.15 — with onConnectClick: keeps the connect button, no CTA link', () => {
+    render(<FloatingNav variant="public" onConnectClick={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Conectar billetera' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Jugar ahora' })).toBeNull();
   });
 });
