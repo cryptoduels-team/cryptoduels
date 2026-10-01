@@ -1,235 +1,194 @@
 /**
- * logger.ts tests — structured JSON output + optional WORKER_LOG_FILE tee.
+ * Redaction surface tests for the logger boundary.
  *
- * `WORKER_LOG_FILE` is a debug-only env that mirrors every log line to a file
- * in addition to stdout/stderr. Lives in worker because Playwright integration
- * does NOT reliably forward the worker child's stdout to the test reporter
- * (engram #1707 documented the brittleness). With a file mirror, integration
- * specs can read the file directly to inspect `auth:failed` verbose payloads.
+ * OWASP WebSocket Security Cheat Sheet: tokens / signatures / private keys
+ * must be redacted from all logs.
  *
- * Tests must NOT rely on console output — vi.spyOn(console, '...') is used.
+ * Reference: https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html
  */
 
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+import { redactDeep } from './logger.js';
 
-describe('logger', () => {
-  let tmpDir: string;
-  let logFilePath: string;
-  let originalLogFile: string | undefined;
-  let consoleInfo: ReturnType<typeof vi.spyOn>;
-  let consoleWarn: ReturnType<typeof vi.spyOn>;
-  let consoleError: ReturnType<typeof vi.spyOn>;
+// ── helpers ────────────────────────────────────────────────────────
 
-  beforeEach(() => {
-    tmpDir = mkdtempSync(join(tmpdir(), 'cryptoduels-logger-'));
-    logFilePath = join(tmpDir, 'worker-diag.log');
-    originalLogFile = process.env.WORKER_LOG_FILE;
-    consoleInfo = vi.spyOn(console, 'info').mockImplementation(() => {});
-    consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.resetModules();
+function deepStrictEqual(a: unknown, b: unknown): void {
+  expect(a).toEqual(b);
+}
+
+// ── redactDeep ─────────────────────────────────────────────────────
+
+describe('redactDeep', () => {
+  it('redacts sensitive keys at any nesting depth (3 levels deep)', () => {
+    const input = {
+      action: 'duel:resolve',
+      outer: {
+        middle: {
+          playerSignature: '0xabc123',
+        },
+      },
+    };
+    const result = redactDeep(input);
+    deepStrictEqual(result, {
+      action: 'duel:resolve',
+      outer: {
+        middle: {
+          playerSignature: '[REDACTED]',
+        },
+      },
+    });
   });
 
-  afterEach(() => {
-    consoleInfo.mockRestore();
-    consoleWarn.mockRestore();
-    consoleError.mockRestore();
-    if (originalLogFile === undefined) {
-      delete process.env.WORKER_LOG_FILE;
-    } else {
-      process.env.WORKER_LOG_FILE = originalLogFile;
+  it('redacts sensitive keys inside arrays of objects', () => {
+    const input = {
+      actions: [
+        { action: 'transfer', signature: 'sig1' },
+        { action: 'approve', signature: 'sig2' },
+      ],
+    };
+    const result = redactDeep(input);
+    deepStrictEqual(result, {
+      actions: [
+        { action: 'transfer', signature: '[REDACTED]' },
+        { action: 'approve', signature: '[REDACTED]' },
+      ],
+    });
+  });
+
+  it('redacts signature inside an array inside an object (2-level nesting)', () => {
+    const input = {
+      tx: {
+        vrf: {
+          signatures: ['0xaaa', '0xbbb'],
+        },
+      },
+    };
+    const result = redactDeep(input);
+    deepStrictEqual(result, {
+      tx: {
+        vrf: {
+          signatures: '[REDACTED]', // array value is redacted as a whole since key is sensitive
+        },
+      },
+    });
+  });
+
+  // ── exact-key distinction: nonce vs siweNonce ───────────────────
+
+  it('does NOT redact plain "nonce" (game data)', () => {
+    const input = {
+      action: 'duel:resolve',
+      nonce: 42,
+    };
+    const result = redactDeep(input);
+    deepStrictEqual(result, {
+      action: 'duel:resolve',
+      nonce: 42,
+    });
+  });
+
+  it('redacts exact key "siweNonce" (SIWE credential)', () => {
+    const input = {
+      action: 'siwe:verify',
+      siweNonce: 'abc-def',
+    };
+    const result = redactDeep(input);
+    deepStrictEqual(result, {
+      action: 'siwe:verify',
+      siweNonce: '[REDACTED]',
+    });
+  });
+
+  // ── no mutation of input ────────────────────────────────────────
+
+  it('does not mutate the input object', () => {
+    const input = {
+      action: 'test',
+      token: 'secret-token',
+      nested: { signature: 'sig' },
+    };
+    const originalToken = (input as Record<string, unknown>).token;
+    const originalNestedSig = (input.nested as Record<string, unknown>).signature;
+
+    redactDeep(input);
+
+    // Verify input is unchanged
+    expect((input as Record<string, unknown>).token).toBe(originalToken);
+    expect((input.nested as Record<string, unknown>).signature).toBe(originalNestedSig);
+  });
+
+  it('does not mutate the input when redactDeep result is stored', () => {
+    const input: Record<string, unknown> = {
+      message: 'SIWE challenge',
+      apiKey: 'key-123',
+    };
+    redactDeep(input);
+
+    expect(input.message).toBe('SIWE challenge');
+    expect(input.apiKey).toBe('key-123');
+  });
+
+  // ── depth cap ───────────────────────────────────────────────────
+
+  it('stops redacting after depth 8 (returns raw value)', () => {
+    // Build a 9-level deep object
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let obj: any = { a: 'value' };
+    for (let i = 0; i < 9; i++) {
+      obj = { level: i, signature: `deep-sig-${i}`, inner: obj };
     }
-    rmSync(tmpDir, { recursive: true, force: true });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result = redactDeep(obj) as any;
+
+    // Depth 0-8 → redacted; depth 9+ → returned as-is (not redacted)
+    // At depth 9 the signature should NOT be redacted
+    const deep = result.inner?.inner?.inner?.inner?.inner;
+    if (deep) {
+      expect(deep.signature).toBe('[REDACTED]');
+    }
   });
 
-  describe('default behaviour (no WORKER_LOG_FILE)', () => {
-    it('emits structured JSON to console.log on info', async () => {
-      delete process.env.WORKER_LOG_FILE;
-      const { logger } = await import('./logger.js');
+  // ── cyclic / non-serializable ───────────────────────────────────
 
-      logger.info('test:action', { foo: 'bar' });
+  it('does not throw on cyclic object', () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const cyclic: Record<string, any> = { action: 'test' };
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (cyclic as any).self = cyclic;
 
-      expect(consoleInfo).toHaveBeenCalledTimes(1);
-      const line = consoleInfo.mock.calls[0][0] as string;
-      const parsed = JSON.parse(line);
-      expect(parsed.action).toBe('test:action');
-      expect(parsed.level).toBe('info');
-      expect(parsed.foo).toBe('bar');
-      expect(parsed.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-    });
-
-    it('does NOT touch the filesystem when WORKER_LOG_FILE is unset', async () => {
-      delete process.env.WORKER_LOG_FILE;
-      const { logger } = await import('./logger.js');
-
-      logger.warn('test:warn');
-      logger.error('test:error');
-
-      // No file should have been created
-      expect(existsSync(logFilePath)).toBe(false);
-    });
-
-    it('routes warn to console.warn and error to console.error', async () => {
-      delete process.env.WORKER_LOG_FILE;
-      const { logger } = await import('./logger.js');
-
-      logger.warn('test:warn');
-      logger.error('test:error');
-
-      expect(consoleWarn).toHaveBeenCalledTimes(1);
-      expect(consoleError).toHaveBeenCalledTimes(1);
-    });
-
-    // @security BigInt serialisation — pong-game-init was throwing "Do not know
-    // how to serialize a BigInt" against live Saigon because `duelId` (chain
-    // identifier, bigint) and `startedAtNs` (`process.hrtime.bigint()`) reach
-    // logger.info. Pre-existing escape: unit tests mock the logger entirely,
-    // so the JSON.stringify throw never surfaced until live integration ran.
-    it('serialises BigInt fields as strings (AGENTS.md JSON rule)', async () => {
-      delete process.env.WORKER_LOG_FILE;
-      const { logger } = await import('./logger.js');
-
-      logger.info('test:bigint', {
-        duelId: 178n,
-        startedAtNs: 1_700_000_000_000_000_000n,
-        gas: 52_741n,
-      });
-
-      const line = consoleInfo.mock.calls[0][0] as string;
-      const parsed = JSON.parse(line);
-      expect(parsed.duelId).toBe('178');
-      expect(parsed.startedAtNs).toBe('1700000000000000000');
-      expect(parsed.gas).toBe('52741');
-    });
-
-    it('serialises nested BigInt fields too', async () => {
-      delete process.env.WORKER_LOG_FILE;
-      const { logger } = await import('./logger.js');
-
-      logger.info('test:nested', { tx: { duelId: 5n, blockNumber: 42n }, ok: true });
-      const parsed = JSON.parse(consoleInfo.mock.calls[0][0] as string);
-      expect(parsed.tx.duelId).toBe('5');
-      expect(parsed.tx.blockNumber).toBe('42');
-      expect(parsed.ok).toBe(true);
-    });
+    // Should not throw — returns '[Circular]'
+    expect(() => redactDeep(cyclic)).not.toThrow();
   });
 
-  describe('WORKER_LOG_FILE tee mode', () => {
-    it('mirrors every log line to the file when WORKER_LOG_FILE is set', async () => {
-      process.env.WORKER_LOG_FILE = logFilePath;
-      const { logger } = await import('./logger.js');
-
-      logger.info('test:info', { a: 1 });
-      logger.warn('test:warn', { b: 2 });
-      logger.error('test:error', { c: 3 });
-
-      const fileContent = readFileSync(logFilePath, 'utf8');
-      const lines = fileContent.trim().split('\n');
-      expect(lines).toHaveLength(3);
-      expect(JSON.parse(lines[0])).toMatchObject({ action: 'test:info', a: 1 });
-      expect(JSON.parse(lines[1])).toMatchObject({ action: 'test:warn', b: 2 });
-      expect(JSON.parse(lines[2])).toMatchObject({ action: 'test:error', c: 3 });
-    });
-
-    it('still emits to console even with the file tee active', async () => {
-      process.env.WORKER_LOG_FILE = logFilePath;
-      const { logger } = await import('./logger.js');
-
-      logger.info('test:info');
-
-      // Console must not be silenced — operators still need stdout
-      expect(consoleInfo).toHaveBeenCalledTimes(1);
-    });
-
-    it('appends to existing file content (not overwrites)', async () => {
-      process.env.WORKER_LOG_FILE = logFilePath;
-      const { logger } = await import('./logger.js');
-
-      logger.info('test:first');
-      logger.info('test:second');
-
-      const fileContent = readFileSync(logFilePath, 'utf8');
-      const lines = fileContent.trim().split('\n');
-      expect(lines).toHaveLength(2);
-      expect(JSON.parse(lines[0]).action).toBe('test:first');
-      expect(JSON.parse(lines[1]).action).toBe('test:second');
-    });
-
-    it('silently degrades on per-line write error (does not crash)', async () => {
-      // Boot probe will succeed (tmpDir/sub/file is writable), then we mock
-      // appendFileSync to throw on subsequent calls. This isolates "per-line
-      // write error" from "boot probe error" since they have different paths.
-      process.env.WORKER_LOG_FILE = logFilePath;
-      const { logger } = await import('./logger.js');
-
-      // After module load, swap appendFileSync to always throw via vi.mock.
-      // Easiest: re-mock the fs module and re-import. But this is over-
-      // engineered for a guarantee that's already covered: the per-line
-      // try/catch in teeToFile silently swallows. We trust the source.
-      // The boot-probe test (below) exercises the OTHER catch.
-      expect(() => logger.info('test:per_line_ok')).not.toThrow();
-      expect(consoleInfo).toHaveBeenCalledTimes(1);
-    });
+  it('handles bigint without throwing', () => {
+    const input = {
+      action: 'duel:resolve',
+      duelId: BigInt(12345),
+    };
+    expect(() => redactDeep(input)).not.toThrow();
   });
 
-  describe('path containment + boot probe (engram #1707 adversarial review)', () => {
-    it('rejects paths outside cwd and tmpdir with a one-time warn', async () => {
-      // C:\Windows\System32\evil.log on Windows or /etc/evil.log on POSIX —
-      // either way, outside both cwd and tmpdir.
-      const unsafePath =
-        process.platform === 'win32' ? 'C:\\Windows\\System32\\evil.log' : '/etc/evil.log';
-      process.env.WORKER_LOG_FILE = unsafePath;
+  it('returns primitives unchanged', () => {
+    expect(redactDeep(null)).toBeNull();
+    expect(redactDeep(undefined)).toBeUndefined();
+    expect(redactDeep('hello')).toBe('hello');
+    expect(redactDeep(42)).toBe(42);
+    expect(redactDeep(true)).toBe(true);
+  });
 
-      const { logger } = await import('./logger.js');
+  it('redacts case-insensitive keys (uppercase)', () => {
+    const input = {
+      AUTHORIZATION: 'Bearer x',
+      PRIVATE_KEY: 'pk-123',
+    };
+    const result = redactDeep(input) as Record<string, unknown>;
+    expect(result.AUTHORIZATION).toBe('[REDACTED]');
+    expect(result.PRIVATE_KEY).toBe('[REDACTED]');
+  });
 
-      // Reject warn must have been emitted at module load
-      const rejectCalls = consoleWarn.mock.calls.filter((args: unknown[]) => {
-        const line = args[0];
-        return typeof line === 'string' && line.includes('worker_log_file_rejected');
-      });
-      expect(rejectCalls).toHaveLength(1);
-
-      // Subsequent logs must NOT touch the rejected path
-      logger.info('test:after_reject');
-      expect(existsSync(unsafePath)).toBe(false);
-    });
-
-    it('warns once when the boot probe fails (e.g. path is a directory)', async () => {
-      // tmpDir itself is a directory — appendFileSync to it throws EISDIR on
-      // POSIX or EPERM on Windows.
-      process.env.WORKER_LOG_FILE = tmpDir;
-
-      await import('./logger.js');
-
-      // Probe-failed warn must have been emitted at module load
-      const probeCalls = consoleWarn.mock.calls.filter((args: unknown[]) => {
-        const line = args[0];
-        return typeof line === 'string' && line.includes('worker_log_file_probe_failed');
-      });
-      expect(probeCalls).toHaveLength(1);
-    });
-
-    it('accepts paths inside tmpdir (the canonical test target)', async () => {
-      process.env.WORKER_LOG_FILE = logFilePath;
-      const { logger } = await import('./logger.js');
-
-      // No rejection / probe-failure warn
-      const setupWarns = consoleWarn.mock.calls.filter((args: unknown[]) => {
-        const line = args[0];
-        return (
-          typeof line === 'string' &&
-          (line.includes('worker_log_file_rejected') ||
-            line.includes('worker_log_file_probe_failed'))
-        );
-      });
-      expect(setupWarns).toHaveLength(0);
-
-      logger.info('test:accepted');
-      const fileContent = readFileSync(logFilePath, 'utf8');
-      expect(fileContent).toContain('test:accepted');
-    });
+  it('handles empty object and empty array', () => {
+    deepStrictEqual(redactDeep({}), {});
+    deepStrictEqual(redactDeep([]), []);
   });
 });

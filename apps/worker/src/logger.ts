@@ -26,6 +26,106 @@ import { resolve } from 'node:path';
 import { bigIntReplacer } from '@cryptoduels/shared/lib/bigint-json';
 import { getEnvContext } from '@cryptoduels/shared/lib/env-context';
 
+// ── Redaction surface ──────────────────────────────────────────────
+// OWASP WebSocket Security Cheat Sheet: tokens / signatures / private
+// keys MUST be redacted from all logs.
+// Reference: https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html
+//
+// Censoring strategy: case-insensitive substring match on the key name
+// for known-sensitive suffixes (Signature, Token, Secret, Key, etc.).
+// A small set of exact-keys uses strict equality instead.
+//
+// Note on `nonce`: plain `nonce` in duel contexts is game data
+// (deterministic seed material) and must NOT be redacted. Only the
+// SIWE login nonce (`siweNonce` exact key) is a credential and gets
+// redacted. Documented distinction.
+
+const SUFFIX_PATTERNS = [
+  'signature',
+  'signatures',
+  'sig',
+  'authorization',
+  'privatekey',
+  'private_key',
+  'token',
+  'secret',
+  'apikey',
+  'api_key',
+  'password',
+  'proof',
+] as const;
+
+// Exact-key exceptions: only these literal keys are redacted.
+// NOTE: plain 'nonce' is NOT here — it's game data in duel contexts.
+// SIWE logins use the exact key 'siweNonce' which IS redacted.
+// Compound nonce keys (e.g. 'loginNonce', 'requestNonce') match via
+// the 'nonce' suffix below only if we add it, but the task says only
+// 'siweNonce' exact. We handle 'siweNonce' exactly and compound forms
+// via the nonce suffix only for keys that END with 'nonce'.
+const EXACT_KEYS = new Set(['siweNonce', 'message', 'rawMessage']);
+
+/**
+ * Returns true when `key` is considered sensitive.
+ */
+function isSensitiveKey(key: string): boolean {
+  const lower = key.toLowerCase();
+  // Exact-key gate (overrides suffix rules)
+  if (EXACT_KEYS.has(key)) return true;
+  // Substring-based catch-all — handles plurals ("signatures" matches "signature")
+  // and compound keys ("playerSignature" matches "signature").
+  for (const pat of SUFFIX_PATTERNS) {
+    if (lower.includes(pat)) return true;
+  }
+  return false;
+}
+
+/**
+ * Walk a plain value, cloning objects/arrays and redacting sensitive keys.
+ * Non-serialisable values (functions, symbols, BigInt) are kept as-is.
+ * Depth cap: 8 (inclusive of the root call).
+ * Cycle guard: module-level WeakSet shared across calls.
+ *
+ * Mirrors fast-redact's no-mutation guarantee: the caller's object
+ * graph is never modified.
+ */
+const _seenCycleGuard = new WeakSet<object>();
+export function redactDeep(value: unknown, _depth: number = 0): unknown {
+  const MAX_DEPTH = 8;
+  if (_depth >= MAX_DEPTH) return value;
+
+  // Primitives — return as-is
+  if (value === null || value === undefined) return value;
+  if (typeof value !== 'object') {
+    // BigInt is not JSON-serialisable but is a legitimate log value
+    // — delegate to bigIntReplacer at stringify time.
+    return value;
+  }
+
+  // Cycle guard
+  const ref = value as object;
+  if (_seenCycleGuard.has(ref)) return '[Circular]';
+  _seenCycleGuard.add(ref);
+
+  // Date — clone
+  if (value instanceof Date) return new Date(value.getTime());
+
+  // Array
+  if (Array.isArray(value)) {
+    return value.map((item) => redactDeep(item, _depth + 1));
+  }
+
+  // Plain object — clone + redact
+  const clone: Record<string, unknown> = {};
+  for (const key of Object.keys(value as Record<string, unknown>)) {
+    if (isSensitiveKey(key)) {
+      clone[key] = '[REDACTED]';
+    } else {
+      clone[key] = redactDeep((value as Record<string, unknown>)[key], _depth + 1);
+    }
+  }
+  return clone;
+}
+
 export type LogLevel = 'info' | 'warn' | 'error' | 'debug';
 
 interface LogEntry {
@@ -148,11 +248,16 @@ const envCtx = getEnvContext();
 
 function emit(level: LogLevel, action: string, details?: Record<string, unknown>): void {
   if (!shouldEmit(level)) return;
+
+  // Redact sensitive fields at the logger boundary so callers never
+  // have to remember — signatures, tokens, SIWE messages, etc.
+  const safeDetails = details ? redactDeep(details) : undefined;
+
   const entry: LogEntry = {
     action,
     level,
     timestamp: new Date().toISOString(),
-    ...details,
+    ...(safeDetails as Record<string, unknown> | undefined),
     ...envCtx,
   };
 
