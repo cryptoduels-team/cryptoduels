@@ -56,7 +56,12 @@ checked off only after its outcome and checks were observed.
   but is unused (`case mismatch`). Acceptance: the canonical log line is emitted once per
   unit of work with the correlation id, and at least the WS message path and the duel
   saga adopt it; documented field set.
-- [ ] W1.5 **Explicit duel state machine** — `WAITING→MATCHED→ACTIVE→RESOLVED` is
+- [x] W1.5 **Explicit duel state machine** — hand-written transition table with guards;
+  invalid transitions throw `InvalidDuelTransitionError`; `DuelStatus` on-chain values
+  stay the source of truth; reaper/reconcile/created paths go through the machine.
+  Acceptance: transitions declared in `apps/worker/src/duels/duel-state-machine.ts` with
+  `transition()` + `canTransition()` API; guards for CANCELLED→RESOLVED override;
+  every existing status mutation now routes through the machine.
   implicit in `apps/worker/src/ws/` and `duels/`. Acceptance: transitions are declared in
   one typed table with guards; invalid transitions throw a typed error instead of being
   silently ignored; the existing `DuelStatus` on-chain values stay the source of truth;
