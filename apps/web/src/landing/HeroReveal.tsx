@@ -1,14 +1,40 @@
 'use client';
 
 import { useGSAP } from '@gsap/react';
+/**
+ * HeroReveal — GSAP scrolltelling wrapper for the hero section.
+ *
+ * On mount, creates a timeline that reveals 6 hero elements with staggered
+ * slide-up + fade-in, and wires a pointer-reactive mouse follower to the
+ * hero visual (quickTo).
+ *
+ * SplitText (gsap-plugins): on first paint, splits the headline into
+ * <span class="hero-char"> characters and animates them in with stagger.
+ * Respects prefers-reduced-motion (skips SplitText, uses duration: 0).
+ *
+ * @see https://gsap.com/docs/v3/Plugins/SplitText/
+ * @see gsap-core/gsap-context
+ * @see gsap-performance/pattern-quickTo
+ */
 import gsap from 'gsap';
 import type { MouseEvent, ReactNode } from 'react';
 import { useRef } from 'react';
-import { quickTo } from '@/landing/gsap-config';
+import { getSplitText, quickTo } from '@/landing/gsap-config';
 
 export interface HeroRevealProps {
   children: ReactNode;
 }
+
+// ─── SplitText types (mirrors gsap/SplitText runtime) ─────────────────
+
+interface SplitTextInstance {
+  chars: HTMLElement[];
+  words?: HTMLElement[];
+  lines?: HTMLElement[];
+  revert: () => void;
+}
+
+// ─── Main component ──────────────────────────────────────────────────
 
 export function HeroReveal({ children }: HeroRevealProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -18,33 +44,60 @@ export function HeroReveal({ children }: HeroRevealProps) {
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const duration = prefersReduced ? 0 : 1.0;
 
-      // quickTo: pointer-reactive hero visual (mouse follower)
-      // Uses gsap.quickTo for frame-rate-throttled rotation — faster than
-      // gsap.to() per mousemove event.
+      // ── SplitText — character entrance for the hero headline ─────
+      let split: SplitTextInstance | null = null;
+      if (!prefersReduced) {
+        const splitCtor = getSplitText();
+        if (splitCtor) {
+          // Use containerRef.current scoped to the wrapper; falls back to
+          // document for SSR-safe testing where the ref may not be set yet.
+          const scope = containerRef.current ?? document;
+          const headlineEl = scope.querySelector<HTMLElement>(
+            '.hero-headline h1, .hero-headline span[style]',
+          );
+          if (headlineEl && splitCtor instanceof Function) {
+            split = new (
+              splitCtor as new (
+                target: string | HTMLElement,
+                vars?: { type?: string; charsClass?: string },
+              ) => { chars: HTMLElement[]; revert: () => void }
+            )(headlineEl, {
+              type: 'chars',
+              charsClass: 'hero-char',
+            });
+            // Animate characters in with stagger (transform only).
+            gsap.from(split.chars, {
+              y: 60,
+              autoAlpha: 0,
+              stagger: 0.02,
+              duration: 0.6,
+              ease: 'power3.out',
+            });
+          }
+        }
+      }
+
+      // ── Mouse follower (quickTo) ────────────────────────────────
       const visualRef = containerRef.current?.querySelector<HTMLElement>('.hero-visual');
-      const rotateToX = quickTo(visualRef as Element | null, 'rotateY', {
+      const rotateToX = quickTo(visualRef ?? null, 'rotateY', {
         duration: 0.5,
         ease: 'expo.out',
       });
 
-      // Mouse follower handlers — defined inline inside useGSAP so they
-      // capture the latest rotateToX reference (scope: containerRef ensures
-      // GSAP re-runs on ref changes).
+      // ── Mouse listeners ─────────────────────────────────────────
       const onMouseMove = (e: MouseEvent) => {
         const rect = containerRef.current?.getBoundingClientRect();
         if (!rect) return;
-        const x = (e.clientX - rect.left) / rect.width - 0.5; // -0.5 to 0.5
-        rotateToX(x * 20); // ±10° rotation
+        const x = (e.clientX - rect.left) / rect.width - 0.5;
+        rotateToX(x * 20);
       };
 
       const onMouseLeave = () => {
         rotateToX(0);
       };
 
+      // ── Timeline: sequential hero reveal ────────────────────────
       const tl = gsap.timeline({ defaults: { ease: 'expo.out', duration } });
-
-      // Use autoAlpha (not opacity) — sets visibility:hidden at 0,
-      // preventing invisible elements from blocking pointer interactions.
       tl.fromTo('.hero-eyebrow', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 })
         .fromTo('.hero-headline', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.5')
         .fromTo('.hero-subheadline', { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.4')
@@ -57,18 +110,16 @@ export function HeroReveal({ children }: HeroRevealProps) {
           '-=0.6',
         );
 
+      // ── Wire & cleanup ──────────────────────────────────────────
       containerRef.current?.addEventListener('mousemove', onMouseMove as unknown as EventListener, {
         passive: true,
       });
       containerRef.current?.addEventListener(
         'mouseleave',
         onMouseLeave as unknown as EventListener,
-        {
-          passive: true,
-        },
+        { passive: true },
       );
 
-      // Cleanup: remove listeners on unmount (gsap-performance/pattern-ticker-remove)
       return () => {
         containerRef.current?.removeEventListener(
           'mousemove',
@@ -78,6 +129,7 @@ export function HeroReveal({ children }: HeroRevealProps) {
           'mouseleave',
           onMouseLeave as unknown as EventListener,
         );
+        split?.revert();
       };
     },
     { scope: containerRef },

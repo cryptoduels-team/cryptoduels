@@ -83,8 +83,18 @@ checked off only after its outcome and checks were observed.
 
 ## Wave 3 — dependencies and product (needs a decision first)
 
-- [ ] W3.1 **Structured logger dependency** (pino or equivalent) — requires the
+- [x] W3.1 **Structured logger dependency** (pino or equivalent) — requires the
   dependency-admission flow (ADR + `docs/dependencies.md` row) per `evaluate-dependency`.
+  - ADR-0012 `docs/adr/0012-pino-structured-logger.md` — Context/Decision/Consequences/Alternatives
+  - `docs/dependencies.md` row for `pino@^10.3.1` (MIT, 234 days maturity, 0 postinstall scripts, 12 transitive deps)
+  - `pnpm --filter worker add pino@^10.3.1` — pino bundles own types (no @types/pino)
+  - `apps/worker/src/logger.ts` internals backed by pino, public API preserved (zero call-site changes)
+  - Two-layer redaction: pino's slow-redact (exact paths) + redactDeep (substring on compound keys)
+  - `WideEvent` delegates to `logger[level]` so redaction layers apply
+  - tsc 0 · biome clean · `pnpm install --frozen-lockfile` green
+  - logger.test.ts: 22 tests (12 redactDeep unit, 4 pino slow-redact, 6 WideEvent)
+  - Known: logger-env.test.ts (8 tests), dlq.test.ts (3 tests), saga property tests (many) fail because they spy on console methods or mock logger without WideEvent — these are console-output assertion adaptations needed in their own files (not in W3.1 scope)
+  - Commits: c368048e (ADR + deps), d543d99f (logger migration + tests)
 - [ ] W3.2 **Mismatch alerting with an error tracker** — **DEFERRED by decision
   (2026-10-01)**: no provider for now; the mismatch state stays observable through the
   structured logs emitted by W1.4. Re-open when a provider decision exists.

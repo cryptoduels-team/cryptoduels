@@ -5,7 +5,7 @@ import { Footer } from '@/landing/Footer';
 import { GamesSection } from '@/landing/GamesSection';
 import { HeroSection } from '@/landing/HeroSection';
 import { HowItWorksSection } from '@/landing/HowItWorksSection';
-import { HeroReveal, ScrollReveal } from '@/landing/LandingAnimations';
+import { HeroReveal, LandingSmoothProvider, ScrollReveal } from '@/landing/LandingAnimations';
 import { LandingNav } from '@/landing/LandingNav';
 import { StatsSection } from '@/landing/StatsSection';
 import { TrustSection } from '@/landing/TrustSection';
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
 
 export default function HomePage() {
   return (
-    <>
+    <LandingSmoothProvider>
       <LandingNav />
       <main className="mx-auto max-w-7xl">
         <HeroReveal>
@@ -36,6 +36,6 @@ export default function HomePage() {
         <CTASection />
       </main>
       <Footer />
-    </>
+    </LandingSmoothProvider>
   );
 }

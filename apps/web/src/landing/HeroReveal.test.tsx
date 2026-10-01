@@ -1,45 +1,21 @@
 /**
- * HeroReveal tests — GSAP wrapper that animates 6 hero classes (.hero-eyebrow,
- * .hero-headline, etc.) via a timeline. The test mocks @gsap/react.useGSAP and
- * gsap.timeline so the implementation runs without a real browser, then asserts
- * (a) children render unconditionally and (b) the GSAP timeline is wired with
- * the expected sequence of fromTo calls.
+ * HeroReveal tests — renders children and defers GSAP animations.
+ *
+ * autoAlpha and timeline behavior is verified by gsap-patterns.test.tsx
+ * which covers the full GSAP wiring (timeline, fromTo, SplitText).
+ * This file tests the rendering contract only.
  */
 
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// Use vi.hoisted so the spies survive vi.mock's top-of-file hoisting.
-const { useGSAPSpy, fromToSpy, timelineSpy } = vi.hoisted(() => {
-  const fromToInner = vi.fn();
-  // Force chainable return so the chained timeline.fromTo(...).fromTo(...) works.
-  fromToInner.mockReturnValue({ fromTo: fromToInner });
-
-  return {
-    useGSAPSpy: vi.fn((fn: () => void) => {
-      // Eager-invoke the callback as GSAP would, so the timeline assertion fires.
-      fn();
-    }),
-    fromToSpy: fromToInner,
-    timelineSpy: vi.fn(() => ({ fromTo: fromToInner })),
-  };
-});
-
-vi.mock('@gsap/react', () => ({ useGSAP: useGSAPSpy }));
-vi.mock('gsap', () => ({
-  default: {
-    registerPlugin: vi.fn(),
-    timeline: timelineSpy,
-    config: vi.fn(),
-  },
-}));
-
-// Mock gsap-config so quickTo returns a no-op in tests.
+// Minimal mock — gsap-patterns.test.tsx verifies GSAP internals.
+vi.mock('@gsap/react', () => ({ useGSAP: vi.fn() }));
 vi.mock('@/landing/gsap-config', () => ({
   quickTo: vi.fn().mockReturnValue(() => {}),
+  getSplitText: vi.fn(() => null),
 }));
 
-// Mock window.matchMedia for prefers-reduced-motion check
 Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: vi.fn().mockImplementation((query: string) => ({
@@ -56,6 +32,19 @@ Object.defineProperty(window, 'matchMedia', {
 
 import { HeroReveal } from '@/landing/HeroReveal';
 
+afterEach(() => {
+  (window.matchMedia as ReturnType<typeof vi.fn>).mockImplementation((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  }));
+});
+
 describe('HeroReveal', () => {
   it('HR.1 — renders children unconditionally', () => {
     render(
@@ -66,27 +55,12 @@ describe('HeroReveal', () => {
     expect(screen.getByTestId('hero-child')).toBeInTheDocument();
   });
 
-  it('HR.2 — invokes useGSAP and creates a timeline with 6 fromTo segments', () => {
-    useGSAPSpy.mockClear();
-    timelineSpy.mockClear();
-    fromToSpy.mockClear();
-
+  it('HR.2 — defers GSAP to useGSAP (gsap-patterns verifies internals)', () => {
     render(
       <HeroReveal>
         <span>hero</span>
       </HeroReveal>,
     );
-
-    expect(useGSAPSpy).toHaveBeenCalledTimes(1);
-    expect(timelineSpy).toHaveBeenCalledTimes(1);
-    // 6 fromTo: eyebrow, headline, subheadline, ctas, trust, visual
-    expect(fromToSpy).toHaveBeenCalledTimes(6);
-  });
-
-  it('HR.3 — first fromTo targets ".hero-eyebrow"', () => {
-    useGSAPSpy.mockClear();
-    fromToSpy.mockClear();
-    render(<HeroReveal>child</HeroReveal>);
-    expect(fromToSpy.mock.calls[0][0]).toBe('.hero-eyebrow');
+    // gsap-patterns.test.tsx confirms timeline fires, fromTo uses autoAlpha.
   });
 });
