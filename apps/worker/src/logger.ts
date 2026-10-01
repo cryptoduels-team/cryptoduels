@@ -213,12 +213,34 @@ const envCtx = getEnvContext();
 
 const LOG_FILE_PATH = resolveLogFilePath();
 
+// ── Dual output: stdout + file tee ─────────────────────────────────
+
+/** Creates a writable stream that duplicates every write to two destinations. */
+function dualDestination(
+  a: NodeJS.WritableStream,
+  b: NodeJS.WritableStream,
+): NodeJS.WritableStream {
+  return {
+    write(chunk: string | NodeJS.ArrayBufferView, _enc?: BufferEncoding, cb?: () => void) {
+      const okA = a.write(chunk as string);
+      if (okA) {
+        b.write(chunk as string, cb);
+      } else {
+        a.once('drain', () => b.write(chunk as string, cb));
+      }
+    },
+  } as unknown as NodeJS.WritableStream;
+}
+
 // ── Pino logger ────────────────────────────────────────────────────
 
 const baseLogger = pino(
   {
     level: LOG_LEVEL === 'off' ? 'silent' : LOG_LEVEL,
-    ts: pino.stdTimeFunctions.isoTime,
+    // Pino v10: `ts` option removed — ISO 8601 timestamp emitted by default
+    // via the `time` key. Explicit `formatters.timestamp` is not needed
+    // (default is `() => `time":"new Date().toISOString()``). We keep the
+    // formatters block for future-proofing but omit it to keep things simple.
     redact: {
       paths: REDACT_PATHS,
       censor: '[REDACTED]',
@@ -226,11 +248,11 @@ const baseLogger = pino(
     },
   },
   LOG_FILE_PATH
-    ? pino.transport({
-        target: 'pino/file',
-        options: { destination: LOG_FILE_PATH, append: true },
-      })
-    : undefined,
+    ? dualDestination(
+        process.stdout as unknown as NodeJS.WritableStream,
+        pino.destination(LOG_FILE_PATH) as unknown as NodeJS.WritableStream,
+      )
+    : pino.destination(1),
 );
 
 // ── WideEvent builder ──────────────────────────────────────────────
@@ -265,7 +287,11 @@ export class WideEvent {
     // WideEvent calls logger) — resolved by module evaluation order: logger
     // is assigned after the WideEvent class definition, and logger methods
     // don't instantiate WideEvent during module init.
-    (logger as Record<string, unknown>)[level](this.action, this.fields);
+    const fn = (logger as Record<string, unknown>)[level] as (
+      action: string,
+      details?: Record<string, unknown>,
+    ) => void;
+    fn(this.action, this.fields);
   }
 
   /** Convenience: emit at debug level. */

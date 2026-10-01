@@ -41,7 +41,7 @@ describe('redactDeep — compound key matching', () => {
       },
     };
     const result = redactDeep(input);
-    const vrf = (result as Record<string, unknown>).tx?.vrf as Record<string, unknown>;
+    const vrf = (result as { tx?: { vrf?: unknown } }).tx?.vrf as Record<string, unknown>;
     expect(vrf.signatures).toBe('[REDACTED]');
   });
 

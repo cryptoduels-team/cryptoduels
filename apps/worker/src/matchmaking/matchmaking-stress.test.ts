@@ -18,6 +18,36 @@ import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
 import { findSent, makeWs, sentMessages } from '../__tests__/factories/mock-ws.js';
 import { handleJoinQueue } from '../ws/commands/join-queue.js';
 import type { HandlerDeps } from '../ws/handlers.js';
+
+vi.mock('../logger.js', () => ({
+  logger: {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+  },
+  WideEvent: class {
+    private fields: Record<string, unknown> = {};
+    add(key: string, value: unknown) {
+      this.fields[key] = value;
+      return this;
+    }
+    emit(_level: string) {}
+    debug() {
+      this.emit('debug');
+    }
+    info() {
+      this.emit('info');
+    }
+    warn() {
+      this.emit('warn');
+    }
+    error() {
+      this.emit('error');
+    }
+  },
+}));
+
 import { cancelAllBotTimers, resetBotRecoveryState } from './bot.js';
 import { MatchmakingQueue } from './queue.js';
 import { cancelAllQueueTimeouts } from './queue-timeout.js';
@@ -89,7 +119,6 @@ describe('S2+S7: Balance validation before queueing', () => {
   });
 
   it('S7.3 — balance check RPC error: fail-open, player admitted with warning', async () => {
-    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const deps = makeDeps({
       publicClient: {
         readContract: vi.fn().mockImplementation(({ functionName }: { functionName: string }) => {
@@ -109,14 +138,12 @@ describe('S2+S7: Balance validation before queueing', () => {
     // queue:joined sent
     findMessageOrFail(sentMessages(ws), 'queue:joined');
 
-    // Warning logged (structured logger outputs via console.warn)
-    expect(warnSpy).toHaveBeenCalled();
-    const warnCall = warnSpy.mock.calls.find(
-      (c) => typeof c[0] === 'string' && c[0].includes('balance_check_failed'),
+    // Warning logged (mocked logger)
+    const { logger } = await import('../logger.js');
+    const warnCall = (logger as any).warn.mock.calls.find(
+      (c: any) => typeof c[0] === 'string' && c[0].includes('balance_check'),
     );
     expect(warnCall).toBeDefined();
-
-    warnSpy.mockRestore();
   });
 
   it('S7.4 — balance check for tier 1 (1 USDC): player with 500000n (0.5 USDC) rejected', async () => {

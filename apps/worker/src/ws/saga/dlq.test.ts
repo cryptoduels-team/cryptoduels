@@ -12,6 +12,39 @@ import {
   startDlqMonitor,
 } from './dlq.js';
 
+// ── Mock logger (captures calls for assertion) ───────────────────────
+
+const loggerMock = vi.hoisted(() => ({
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  debug: vi.fn(),
+}));
+
+vi.mock('../../logger.js', () => ({
+  logger: loggerMock,
+  WideEvent: class {
+    private fields: Record<string, unknown> = {};
+    add(key: string, value: unknown) {
+      this.fields[key] = value;
+      return this;
+    }
+    emit(_level: string) {}
+    debug() {
+      this.emit('debug');
+    }
+    info() {
+      this.emit('info');
+    }
+    warn() {
+      this.emit('warn');
+    }
+    error() {
+      this.emit('error');
+    }
+  },
+}));
+
 // ── Helpers ───────────────────────────────────────────────────────────
 
 /** Build a minimal DLQStore mock for testing. */
@@ -35,6 +68,7 @@ function makeMockStore() {
 describe('DLQ module', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.clearAllMocks();
   });
 
   afterAll(() => {
@@ -114,13 +148,14 @@ describe('DLQ module', () => {
       const { store } = makeMockStore();
       await enqueueDLQ(store, 'saga-1', 'error', 'step', {});
 
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       startDlqMonitor(store);
 
       await vi.advanceTimersByTimeAsync(DLQ_MONITOR_INTERVAL_MS);
 
-      expect(warnSpy).toHaveBeenCalled();
-      warnSpy.mockRestore();
+      expect(loggerMock.warn).toHaveBeenCalledWith(
+        'saga:dlq:has_entries',
+        expect.objectContaining({ depth: 1 }),
+      );
     });
 
     it('depth > DLQ_ERROR_DEPTH triggers error log', async () => {
@@ -130,13 +165,14 @@ describe('DLQ module', () => {
         await enqueueDLQ(store, `saga-${i}`, 'error', 'step', {});
       }
 
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       startDlqMonitor(store);
 
       await vi.advanceTimersByTimeAsync(DLQ_MONITOR_INTERVAL_MS);
 
-      expect(errorSpy).toHaveBeenCalled();
-      errorSpy.mockRestore();
+      expect(loggerMock.error).toHaveBeenCalledWith(
+        'saga:dlq:high_depth',
+        expect.objectContaining({ depth: 5 }),
+      );
     });
 
     it('depth > DLQ_FATAL_DEPTH triggers fatal log', async () => {
@@ -146,28 +182,25 @@ describe('DLQ module', () => {
         await enqueueDLQ(store, `saga-${i}`, 'error', 'step', {});
       }
 
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       startDlqMonitor(store);
 
       await vi.advanceTimersByTimeAsync(DLQ_MONITOR_INTERVAL_MS);
 
-      expect(errorSpy).toHaveBeenCalled();
-      errorSpy.mockRestore();
+      expect(loggerMock.error).toHaveBeenCalledWith(
+        'saga:dlq:critical_depth',
+        expect.objectContaining({ depth: 15 }),
+      );
     });
 
     it('empty DLQ (depth === 0) does not log', async () => {
       const { store } = makeMockStore();
 
-      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       startDlqMonitor(store);
 
       await vi.advanceTimersByTimeAsync(DLQ_MONITOR_INTERVAL_MS);
 
-      expect(warnSpy).not.toHaveBeenCalled();
-      expect(errorSpy).not.toHaveBeenCalled();
-      warnSpy.mockRestore();
-      errorSpy.mockRestore();
+      expect(loggerMock.warn).not.toHaveBeenCalled();
+      expect(loggerMock.error).not.toHaveBeenCalled();
     });
   });
 });

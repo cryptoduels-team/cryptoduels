@@ -30,6 +30,29 @@ import { MatchmakingQueue } from './queue.js';
 
 // Mock logger + wideLogger to capture log calls
 vi.mock('../logger.js', () => ({
+  WideEvent: class WideEvent {
+    private fields: Record<string, unknown> = {};
+    constructor(private readonly action: string) {}
+    add(key: string, value: unknown) {
+      this.fields[key] = value;
+      return this;
+    }
+    emit(_level: string) {
+      /* no-op mock */
+    }
+    debug() {
+      this.emit('debug');
+    }
+    info() {
+      this.emit('info');
+    }
+    warn() {
+      this.emit('warn');
+    }
+    error() {
+      this.emit('error');
+    }
+  },
   logger: {
     info: vi.fn(),
     warn: vi.fn(),
