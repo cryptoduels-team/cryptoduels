@@ -73,7 +73,7 @@ jobs:
     env:
       # Single source for the smoke server port: next start and every curl
       # read it, so a port change is one edit, not four scattered ones inside
-      # multi-line run blocks (R2-port-duplication).
+      # multi-line run blocks.
       SMOKE_PORT: '3111'
 
     steps:
@@ -131,10 +131,15 @@ jobs:
       - name: Start production server
         working-directory: apps/web
         run: |
+          # -H 127.0.0.1 binds the server to loopback only. Default next start
+          # listens on all interfaces, which briefly exposes the app to the
+          # network on a shared hosted runner (nextjs.org CLI docs: -H or
+          # --hostname). The gate only ever talks to it over loopback.
+          #
           # setsid gives the server its own process group led by this PID, so
           # the cleanup step can terminate the whole tree (next spawns render
           # workers) with one signal instead of orphaning children.
-          setsid pnpm exec next start -p "$SMOKE_PORT" > /tmp/next-smoke.log 2>&1 &
+          setsid pnpm exec next start -H 127.0.0.1 -p "$SMOKE_PORT" > /tmp/next-smoke.log 2>&1 &
           echo $! > /tmp/next-smoke.pid
 
       # The gate itself. One curl is the boot wait: --retry-connrefused
@@ -157,28 +162,50 @@ jobs:
 
           # Single failure path: every check reports through fail(), so the
           # next start log is always attached to the annotated error and no
-          # check can quietly skip it (R3-001/R4-001 failure-block dedup).
+          # check can quietly skip it.
           fail() {
             echo "::error title=Smoke failed::$1"
             echo "--- next start log ---"
-            cat /tmp/next-smoke.log
+            # The log may not exist if the server never booted; that absence
+            # must not turn the diagnostic path into a second failure.
+            cat /tmp/next-smoke.log 2>/dev/null || echo "(no next start log found)"
             exit 1
           }
 
+          # Boot wait: --retry-connrefused re-issues the request (1s apart,
+          # up to 60 tries) while the socket refuses connections; the first
+          # real HTTP response ends the wait. --max-time bounds each attempt
+          # (a connected-but-silent server would otherwise hang past the
+          # retries) and --retry-max-time bounds the whole boot window.
           code=$(curl -s --retry 60 --retry-delay 1 --retry-connrefused \
+            --max-time 10 --retry-max-time 90 \
             -o /tmp/landing.html -w '%{http_code}' "http://127.0.0.1:$SMOKE_PORT/" || true)
           echo "GET / -> $code"
           if [ "$code" != "200" ]; then
             fail "Landing GET / answered $code (expected 200)."
           fi
+          if [ ! -s /tmp/landing.html ]; then
+            fail "Landing body is missing or empty."
+          fi
+          # Two error signatures: the Next.js internal error document marker
+          # and the human error-boundary copy the app renders when the
+          # render tree throws (a 200-but-broken render can carry either).
           if grep -q "__next_error__" /tmp/landing.html; then
             fail "Landing answered 200 but the body is a Next.js error document."
+          fi
+          if grep -q "Algo salió mal" /tmp/landing.html; then
+            fail "Landing answered 200 but the body contains the error-boundary copy."
           fi
           if ! grep -q "CryptoDuels" /tmp/landing.html; then
             fail "Landing HTML does not contain expected brand content."
           fi
-          for route in /privacy /terms; do
-            c=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$SMOKE_PORT$route")
+          # Control routes on the same root layout: they stayed 200 during
+          # the regression this gate exists for, which is what scoped the
+          # failure to the landing tree. Add future control routes to this
+          # list, not as new blocks.
+          control_routes="/privacy /terms"
+          for route in $control_routes; do
+            c=$(curl -s --max-time 10 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$SMOKE_PORT$route")
             echo "GET $route -> $c"
             if [ "$c" != "200" ]; then
               fail "Control route $route answered $c (expected 200)."
