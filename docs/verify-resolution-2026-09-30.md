@@ -136,3 +136,92 @@ Los dos escalados del slice 2 produjeron findings reales, corregidos en la rama:
 - skills: 11 advisories de precisión de reglas (regex foundry, notas duplicadas, etc.).
 
 Los advisories quedan como trabajo separado; ninguna review se re-ejecuta por ellos.
+
+## Fase 2 — advisories del review + diferidas accionables (2026-10-01)
+
+Rama `chore/verify-reports-resolution-20260930`. Estándares 2026, documentación oficial
+priorizada (fuentes al final).
+
+### Advisories del review nativo — cerrados
+
+| Advisory | Resolución |
+|---|---|
+| `R3-shutdown-negative-timeout` | Guarda `MIN_SHUTDOWN_TIMEOUT_MS` (1s) + warning estructurado; test de timeout no positivo |
+| `R3-reauth-dead-age-check` | La antigüedad se evalúa **antes** de refrescar `lastAuthValidation` (la rama era código muerto); test de sesión stale |
+| `R3-int-strictness` | Un único `parseSafeInt` compartido por las dos rutas; rechaza enteros que pierden precisión (`Number.isSafeInteger`) |
+| `R3-poll-budget` | `RONIN_POLLING_INTERVAL_MS` configurable (default 250ms) vía el schema de env |
+| `R3-stuck-cancel-gas` | Sin `!` no-null; gas de cancelación como constante nombrada y documentada (self-send = 21k, no requiere `estimateGas`) |
+| `R3-stuck-recovery-unwired` | `recoverStuckTransactions()` se invoca en el arranque (best-effort, log estructurado, no aborta el boot) |
+| `R2/R3/R4-metrics-label-rename` | El prefijo `cryptoduels_` ya no se aplica a las **etiquetas**; las etiquetas quedan estables (práctica estándar tipo OTEL/Prometheus) |
+| `R3-pong-not-found-toast-regression` + `R3-error-descriptions-dropped` | Códigos granulares `CHESS_GAME_NOT_FOUND` (4043) y `PONG_GAME_NOT_FOUND` (4044); solo esos se silencian en el toast, `DUEL_NOT_FOUND` vuelve a avisar, y `ERROR_DESCRIPTIONS` los cubre |
+| `R3-chess-illegal-move-code` | `ILLEGAL_MOVE` mapea a `CHOICE_INVALID` (4041), la ruta del cliente que estaba muerta |
+| `R3-mock-context-identity` | Value del mock estable **sin** `useMemo` manual (React Compiler activo en el repo) |
+| `R3-pending-timeout-type-holes` | Centinela `PENDING_TIMEOUT_CODE` tipado; eliminado `as never as WsErrorNumber` |
+| `R3-dt10-non-assertion` | DT.10 verifica el contrato real de `manualFiltering` |
+| 13 advisories de reglas (foundry, matchmaking, block-tag, mismatch-alert, clearQueue, expect-cli, duel-state id, `cid`) | Reglas de precisión corregidas; las reglas "decididas" pasan a `severity: info` (no fallan verificación) y `target_extra` (campo no soportado) se sustituyó por `target` válido |
+
+### Diferidas accionables — resueltas
+
+- **`ws` 8.22.0**: **diferido por el gate de madurez**. El repo exige dependencias de ≥7 días
+  (scripts/hooks/check-new-deps.mjs) y 8.22.0 (publicada 2026-09-26) no es un release de
+  seguridad, así que no se fuerza una excepción: el rango declarado (`^8.21.3`) la admitirá en la
+  próxima ventana de dependencias. El lockfile queda en 8.21.3.
+- **Biome `noUnusedImports` / `noUnusedVariables`**: activados a `warn` (no bloquean CI, señalan deuda).
+- **Offline page PWA**: `apps/web/app/~offline/page.tsx` + `fallbacks` en `src/sw.ts` +
+  `additionalPrecacheEntries` en `next.config.mjs` (patrón oficial de `@serwist/next`).
+- **Stryker**: los umbrales ya están calibrados (`high: 80`, `low: 60`, `break: 100`, con
+  `coverageAnalysis: perTest`); el gate efectivo es `break: 100`. No requiere cambio.
+- **`ReentrancyAttacker.sol`**: **N/A con evidencia**. El vault paga con un ERC-20 sin callbacks
+  (USDC), por lo que no existe vector de reentrada nativo; `contracts/test/security/reentrancy.test.ts`
+  documenta y prueba el caso (withdraw con balance insuficiente) y los guardas `nonReentrant` + CEI.
+- **Split de archivos >400 líneas**: `state.ts` 449→393, `duel-reaper.ts` 440→347,
+  `events/listener.ts` 424→389 (extracciones cohesivas, 175 tests en verde). `bootstrap.ts` ya se
+  había reducido a 394 en la fase 1.
+
+### Extra de seguridad (2026-09-30, posterior al run)
+
+`next` 16.3.7 → **16.3.8**: siete advisories divulgados el 2026-09-30 están parcheados en 16.3.8
+(uno alto: SSRF del optimizador de imágenes, `GHSA-cjq9-62q9-8jv4`; cinco medios incl.
+`GHSA-4jqv-mc3x-m676`, `GHSA-mcj8-r9mp-w47p`, `GHSA-f87g-xv8r-7p7x`, `GHSA-h694-7cp9-m8p3`,
+`GHSA-3w37-wq28-93x7`; uno bajo `GHSA-39w2-rjm5-chcv`). Se aplicó con excepciones **exactas y auditables** en los dos gates:
+`minimumReleaseAgeExclude` (pnpm, 1440 min) y `scripts/hooks/dependency-exceptions.txt` (el gate
+propio de 7 días, con fecha de retirada 2026-10-07). Precedente de excepción: `adm-zip@0.6.1`. La exposición real era baja (la variante alta requiere
+`images.remotePatterns` atacable y los medios requieren SSG/ISR con catch-all o Cache Components).
+
+### Diferidas que siguen requiriendo decisión de producto (racional 2026)
+
+1. **Error tracking (Sentry o equivalente)** — RGPD: requiere DPA, scrubbing y base jurídica;
+   alternativa OSS self-hosted (GlitchTip) con el mismo coste operativo. Decisión de privacidad.
+2. **OpenTelemetry** — en Node, traces y metrics están **Stable** y logs en Development (estado
+   oficial); el bloqueo es de coste/back-end (spans en Railway), no de madurez del SDK.
+3. **Game analytics** — producto: definir eventos y métricas de juego antes de instrumentar.
+4. **SLO/error budget como código** — requiere fijar SLIs/SLOs de producto (skill
+   `observability-sli-slo`).
+5. **Histogram buckets configurables** — solo aportan al exportar a OTEL (ver 2).
+6. **`cacheComponents: true` (Next 16)** — migración mayor (PPR, `use cache`, `cacheTag`); el
+   aviso 2026-09-30 (`GHSA-h694-7cp9-m8p3`, `GHSA-3w37-wq28-93x7`) refuerza hacerla sobre 16.3.8+.
+7. **`next/image` + `images.qualities`** — auditar assets; la variante alta del 2026-09-30
+   (SSRF del optimizador) exige revisar `images.remotePatterns` al adoptarlo.
+8. **Timelock del Safe** — gobernanza (umbral y delay); el vault ya expone `scheduleUpgrade` con
+   delay, y OZ v5 ofrece `TimelockController`/`GovernorTimelockControl` como camino estándar.
+9. **Tooling ampliado (Medusa/Echidna/Semgrep Pro/Socket/trivy)**: coste de CI por run; el
+   toolchain actual (Foundry invariant + Slither + Aderyn + pnpm audit + TruffleHog + cdxgen) es
+   el acordado.
+
+### Fuentes oficiales usadas
+
+- `@serwist/next` — patrón de fallback offline y `additionalPrecacheEntries`:
+  https://serwist.pages.dev/docs/next/getting-started
+- Next.js — `cacheComponents` (versión de referencia 16.3.8):
+  https://nextjs.org/docs/app/api-reference/config/next-config-js/cacheComponents
+- OpenTelemetry JS — estado de traces/metrics/logs:
+  https://opentelemetry.io/docs/languages/js/
+- OpenZeppelin Contracts 5.x — Governance / TimelockController:
+  https://docs.openzeppelin.com/contracts/5.x/api/governance
+- StrykerJS — `thresholds`:
+  https://stryker-mutator.io/docs/stryker-js/configuration/
+- Zod 4 — funciones de formato top-level (`z.url()`): https://zod.dev/v4/changelog
+  (verificado en runtime con zod 4.6.5)
+- Next.js 16.3.8 — aviso de seguridad del 2026-09-30 (7 advisories):
+  https://www.netlify.com/changelog/2026-09-30-nextjs-react-security-vulnerabilities/
+- `ws` 8.22.0: https://www.npmjs.com/package/ws
