@@ -70,6 +70,11 @@ jobs:
     name: Prod build + SSR 200 (landing + control route)
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # Single source for the smoke server port: next start and every curl
+      # read it, so a port change is one edit, not four scattered ones inside
+      # multi-line run blocks (R2-port-duplication).
+      SMOKE_PORT: '3111'
 
     steps:
       # Pin all third-party actions to a full commit SHA (renovate-friendly
@@ -97,6 +102,10 @@ jobs:
       - name: Verify pnpm
         run: |
           expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          # Guard the expected value too: if packageManager were missing or
+          # malformed, the empty-vs-actual comparison below would fail with a
+          # cryptic message instead of naming the real cause.
+          [ -n "$expected" ] || { echo "packageManager field missing or malformed in package.json"; exit 1; }
           actual=$(pnpm --version)
           echo "pnpm $actual (packageManager: $expected)"
           [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
@@ -114,67 +123,87 @@ jobs:
       - name: Build web (production fidelity)
         run: pnpm turbo build --filter=web...
 
-      # Boot the production server and keep its log on disk: if any check
-      # below fails, the failure step dumps the log — for an SSR throw that
-      # log carries the exact stack (that is how 1118a0a0's regression
-      # presented locally, and how CI should present it too).
+      # Boot the production server and keep its log on disk: the assertion
+      # step dumps this log on any failure and the always() cleanup step
+      # flushes it too — for an SSR throw the log carries the exact stack
+      # (that is how 1118a0a0's regression presented locally, and how CI
+      # should present it too).
       - name: Start production server
         working-directory: apps/web
         run: |
-          pnpm exec next start -p 3111 > /tmp/next-smoke.log 2>&1 &
+          # setsid gives the server its own process group led by this PID, so
+          # the cleanup step can terminate the whole tree (next spawns render
+          # workers) with one signal instead of orphaning children.
+          setsid pnpm exec next start -p "$SMOKE_PORT" > /tmp/next-smoke.log 2>&1 &
           echo $! > /tmp/next-smoke.pid
 
-      # The gate itself. Poll until the socket answers (any status) so a
-      # slow boot never flaks, then assert:
+      # The gate itself. One curl is the boot wait: --retry-connrefused
+      # re-issues the request (1s apart, up to 60 tries) while the socket
+      # refuses connections, and the first real HTTP response — whatever its
+      # status — ends the wait, so a fast failure reports its real code
+      # instead of timing out (curl.se/docs/manpage.html, --retry-connrefused).
+      # Then assert:
       #   1. GET /        = 200 — the landing (the route that regressed).
       #   2. Landing body renders brand content and is not a Next.js error
       #      document (id="__next_error__"), so a 200-but-broken render
       #      cannot sneak through either.
-      #   3. GET /privacy = 200 — control route on the same root layout;
-      #      it stayed 200 during the regression, which is what scoped the
-      #      failure to the landing tree in the first place.
+      #   3. GET /privacy and /terms = 200 — control routes on the same root
+      #      layout; they stayed 200 during the regression, which is what
+      #      scoped the failure to the landing tree in the first place. Add
+      #      future control routes to the loop below, not as new blocks.
       - name: Smoke assertions
-        working-directory: apps/web
         run: |
           set -euo pipefail
-          code="000"
-          for i in $(seq 1 60); do
-            code=$(curl -s -o /tmp/landing.html -w '%{http_code}' http://127.0.0.1:3111/ || true)
-            [ "$code" != "000" ] && break
-            sleep 1
-          done
-          echo "GET / -> $code"
-          if [ "$code" != "200" ]; then
-            echo "::error title=Smoke failed::Landing GET / answered $code (expected 200). Server log follows."
+
+          # Single failure path: every check reports through fail(), so the
+          # next start log is always attached to the annotated error and no
+          # check can quietly skip it (R3-001/R4-001 failure-block dedup).
+          fail() {
+            echo "::error title=Smoke failed::$1"
+            echo "--- next start log ---"
             cat /tmp/next-smoke.log
             exit 1
+          }
+
+          code=$(curl -s --retry 60 --retry-delay 1 --retry-connrefused \
+            -o /tmp/landing.html -w '%{http_code}' "http://127.0.0.1:$SMOKE_PORT/" || true)
+          echo "GET / -> $code"
+          if [ "$code" != "200" ]; then
+            fail "Landing GET / answered $code (expected 200)."
           fi
           if grep -q "__next_error__" /tmp/landing.html; then
-            echo "::error title=Smoke failed::Landing answered 200 but the body is a Next.js error document."
-            exit 1
+            fail "Landing answered 200 but the body is a Next.js error document."
           fi
           if ! grep -q "CryptoDuels" /tmp/landing.html; then
-            echo "::error title=Smoke failed::Landing HTML does not contain expected brand content."
-            exit 1
+            fail "Landing HTML does not contain expected brand content."
           fi
           for route in /privacy /terms; do
-            c=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3111$route")
+            c=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:$SMOKE_PORT$route")
             echo "GET $route -> $c"
             if [ "$c" != "200" ]; then
-              echo "::error title=Smoke failed::Control route $route answered $c (expected 200). Server log follows."
-              cat /tmp/next-smoke.log
-              exit 1
+              fail "Control route $route answered $c (expected 200)."
             fi
           done
           echo "Smoke checks passed."
 
       # Flush the server log into the job output even when the gate passed,
-      # so the boot trace is always one click away, then stop the server.
+      # so the boot trace is always one click away, then stop the whole
+      # server process group (setsid above made the recorded PID the group
+      # leader) — SIGTERM first, bounded wait, SIGKILL only if it ignores it.
       - name: Server log and cleanup
         if: always()
-        working-directory: apps/web
         run: |
           cat /tmp/next-smoke.log || true
-          if [ -f /tmp/next-smoke.pid ]; then
-            kill "$(cat /tmp/next-smoke.pid)" 2>/dev/null || true
+          pid=$(cat /tmp/next-smoke.pid 2>/dev/null || true)
+          if [ -n "$pid" ] && kill -- "-$pid" 2>/dev/null; then
+            for _ in $(seq 1 10); do
+              kill -0 "$pid" 2>/dev/null || break
+              sleep 0.5
+            done
+            if kill -0 "$pid" 2>/dev/null; then
+              kill -9 -- "-$pid" 2>/dev/null || true
+            fi
+            echo "next start (pid $pid) stopped."
+          else
+            echo "next start already exited or pid was not recorded."
           fi
