@@ -28,8 +28,12 @@ import {
   SWEEP_TIMEOUT_MS,
   withTimeout,
 } from './effect-listener-resilience.js';
+import { replayMissedEvents } from './event-replay.js';
+import { simulateRpcError } from './listener-bdd.js';
 import { chooseRecoveryStrategy, getBlockNumberSafe } from './listener-recovery-strategy.js';
+import { sortLogs } from './log-utils.js';
 import { handleReorg } from './reorg-handler.js';
+import { startWsSubscription } from './ws-manager.js';
 
 /** Hard timeout for the startup replay of missed events (ms). */
 export const RECOVERY_TIMEOUT_MS = 120_000;
@@ -84,38 +88,20 @@ export class EventListener {
     }
 
     // Replay missed events since last checkpoint
-    await this.replayMissedEvents();
+    await replayMissedEvents(() => this._replayMissedEventsInner(), 120_000);
 
     // Start real-time subscription
     if (this.wsClient) {
-      const unwatch = this.startWsSubscription();
+      const unwatch = startWsSubscription(
+        this.wsClient,
+        this.cfg.vaultAddress,
+        (logs) => void this.processLogs(logs as unknown as Log[]),
+        () => this.switchToPolling(),
+      );
+      this.unwatch = unwatch;
       if (!unwatch) this.startPolling();
     } else {
       this.startPolling();
-    }
-  }
-
-  /** Subscribe to contract events via WebSocket. Returns unwatch handle or null. */
-  private startWsSubscription(): (() => void) | null {
-    if (!this.wsClient) return null;
-    try {
-      const unwatch = this.wsClient.watchContractEvent({
-        address: this.cfg.vaultAddress,
-        abi: vaultAbi,
-        onLogs: (logs) => void this.processLogs(logs as unknown as Log[]),
-        onError: (error) => {
-          logger.error('events:ws_error', { error: error.message });
-          this.switchToPolling();
-        },
-      });
-      this.unwatch = unwatch;
-      logger.info('events:ws_subscribed', { address: this.cfg.vaultAddress });
-      return unwatch;
-    } catch (err) {
-      logger.error('events:ws_subscribe_failed', {
-        error: err instanceof Error ? err.message : String(err),
-      });
-      return null;
     }
   }
 
@@ -185,8 +171,13 @@ export class EventListener {
 
     void resilientResubscribe(
       {
-        subscribe: () => {
-          const u = this.startWsSubscription();
+        subscribe: (): (() => void) => {
+          const u = startWsSubscription(
+            this.wsClient as PublicClient,
+            this.cfg.vaultAddress,
+            (logs) => void this.processLogs(logs as unknown as Log[]),
+            (_errorMsg) => this.switchToPolling(),
+          );
           if (!u) throw new Error('ws_subscribe_returned_null');
           return u;
         },
@@ -212,26 +203,7 @@ export class EventListener {
     });
   }
 
-  /** Replay events from last processed block to current block */
-  private async replayMissedEvents(): Promise<void> {
-    try {
-      await Effect.runPromise(
-        withTimeout(
-          Effect.tryPromise({
-            try: () => this._replayMissedEventsInner(),
-            catch: (e) => e,
-          }),
-          RECOVERY_TIMEOUT_MS,
-          'replay-missed-events',
-        ) as Effect.Effect<void, never>,
-      );
-    } catch (err) {
-      logger.error('events:replay_failed_continue_polling', {
-        error: err instanceof Error ? err.message : String(err),
-      });
-    }
-  }
-
+  /** Replay the inner scan loop — used by replayMissedEvents(). */
   private async _replayMissedEventsInner(): Promise<void> {
     if (this.lastProcessedBlock === 0n) {
       const deployBlock = BigInt(this.cfg.vaultDeployBlock ?? 0);
@@ -283,27 +255,20 @@ export class EventListener {
 
     // Deterministic ordering: sort by blockNumber asc, then logIndex asc.
     // viem does not guarantee ordering — required for correct checkpointing.
-    logs.sort((a, b) => {
-      const bnA = a.blockNumber ?? 0n;
-      const bnB = b.blockNumber ?? 0n;
-      if (bnA !== bnB) return bnA < bnB ? -1 : 1;
-      return (a.logIndex ?? 0n) < (b.logIndex ?? 0n) ? -1 : 1;
-    });
+    sortLogs(logs);
 
     // BDD tracking — count getContractEvents calls for backfill scenarios
     this.__getLogsCallCount += 1;
 
-    if (isPolling) {
-      if (this.__rpcErrorBehaviour === 'always') {
-        throw new Error('Rate limit exceeded');
-      }
-      // Stryker disable next-line ConditionalExpression: equivalent — entering this branch with non-countdown behavior always finds countdown 0 and throws nothing; the skip variant is killed by the countdown recovery test
-      if (this.__rpcErrorBehaviour === 'countdown') {
-        if (this.__rpcErrorCountdown > 0) {
-          this.__rpcErrorCountdown -= 1;
-          throw new Error('Rate limit exceeded');
-        }
-      }
+    // BDD RPC error simulation
+    const rpcResult = simulateRpcError(
+      isPolling,
+      this.__rpcErrorBehaviour,
+      this.__rpcErrorCountdown,
+    );
+    this.__rpcErrorCountdown = rpcResult.newCountdown;
+    if (rpcResult.shouldThrow) {
+      throw new Error('Rate limit exceeded');
     }
 
     // Bridge cast — viem decoded-log → Log[] friction.
@@ -393,12 +358,6 @@ export class EventListener {
     return this.processLogs(logs, toBlock);
   }
 
-  /** Expose lastProcessedBlock setter for tests that simulate post-replay state. */
-  // Stryker disable next-line BlockStatement: setter only used in tests.
-  set __testLastProcessedBlock(v: bigint) {
-    this.lastProcessedBlock = v;
-  }
-
   /** Set the RPC error behavior for BDD testing. */
   setRPCErrorBehavior(behaviour: 'none' | 'always' | 'countdown'): void {
     this.__rpcErrorBehaviour = behaviour;
@@ -406,6 +365,12 @@ export class EventListener {
     if (behaviour === 'countdown') {
       this.__rpcErrorCountdown = 1;
     }
+  }
+
+  /** Expose lastProcessedBlock setter for tests that simulate post-replay state. */
+  // Stryker disable next-line BlockStatement: setter only used in tests.
+  set __testLastProcessedBlock(v: bigint) {
+    this.lastProcessedBlock = v;
   }
 
   stop(): void {
