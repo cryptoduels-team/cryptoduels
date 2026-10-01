@@ -16,6 +16,7 @@
  * current (unpatched) code — that is the RED gate.
  */
 
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A } from '../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
@@ -129,7 +130,8 @@ describe('Finding A — auth:siwe skips rate-limit for authenticated clients', (
     await handleMessage(ws, buf(AUTH_SIWE_MSG), deps);
 
     const err = findSent(ws, 'error');
-    expect(err?.payload.code).toBe('ALREADY_AUTHENTICATED');
+    // ALREADY_AUTHENTICATED → AUTH_FAILED on the wire (4031)
+    expect(err?.payload.code).toBe(WsErrorCode.AUTH_FAILED);
   });
 });
 
@@ -228,6 +230,6 @@ describe('Finding B2 — Zod-invalid messages bypass rate-limit', () => {
     await handleMessage(ws, buf(zodInvalid), deps);
 
     const err = findSent(ws, 'error');
-    expect(err?.payload.code).toBe('INVALID_MESSAGE');
+    expect(err?.payload.code).toBe(WsErrorCode.INVALID_MESSAGE);
   });
 });

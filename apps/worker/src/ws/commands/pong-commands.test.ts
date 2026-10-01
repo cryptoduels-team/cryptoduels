@@ -7,6 +7,7 @@
  */
 
 import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
@@ -92,7 +93,7 @@ describe('Pong command handlers', () => {
       );
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('INTERNAL_ERROR');
+      expect(err.payload.code).toBe(WsErrorCode.INTERNAL_ERROR);
     });
 
     it('PP.4 — game not found silently returns (benign race, no sendError)', async () => {
@@ -149,7 +150,7 @@ describe('Pong command handlers', () => {
       await handlePongResign(ws, { duelId: DUEL_ID }, depsNoPong);
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('INTERNAL_ERROR');
+      expect(err.payload.code).toBe(WsErrorCode.INTERNAL_ERROR);
     });
 
     it('PR.4 — game not found sends PONG_GAME_NOT_FOUND', async () => {
@@ -159,7 +160,7 @@ describe('Pong command handlers', () => {
       await handlePongResign(ws, { duelId: DUEL_ID }, deps);
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('PONG_GAME_NOT_FOUND');
+      expect(err.payload.code).toBe(WsErrorCode.PONG_GAME_NOT_FOUND);
       expect(pong.pongManager.endGame).not.toHaveBeenCalled();
     });
   });

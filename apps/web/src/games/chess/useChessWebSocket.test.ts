@@ -1,3 +1,4 @@
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -199,7 +200,7 @@ describe('useChessWebSocket', () => {
     act(() => {
       mockSubscribeCallback!({
         type: 'error',
-        payload: { code: 'ILLEGAL_MOVE', message: 'Invalid move' },
+        payload: { code: WsErrorCode.CHOICE_INVALID, message: 'Invalid move' },
       });
     });
 

@@ -5,6 +5,7 @@
  */
 
 import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, TIER_1 } from '../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
@@ -384,14 +385,15 @@ describe('handleMessage', () => {
     await handleMessage(ws, rawBuf('not-json{{{'), deps);
 
     const err = findMessageOrFail(sentMessages(ws), 'error');
-    expect(err.payload.code).toBe('INVALID_JSON');
+    // INVALID_JSON maps to WsErrorCode.PROTOCOL_ERROR (wire code 4000)
+    expect(err.payload.code).toBe(WsErrorCode.PROTOCOL_ERROR);
   });
 
   it('H.7: sends INVALID_MESSAGE error on invalid schema', async () => {
     await handleMessage(ws, buf({ type: 'nonexistent:type' }), deps);
 
     const err = findMessageOrFail(sentMessages(ws), 'error');
-    expect(err.payload.code).toBe('INVALID_MESSAGE');
+    expect(err.payload.code).toBe(WsErrorCode.INVALID_MESSAGE);
   });
 
   it('H.8: increments rateLimitViolations and sends RATE_LIMITED on rate limit violation', async () => {
@@ -402,7 +404,7 @@ describe('handleMessage', () => {
 
     expect(ws.rateLimitViolations).toBe(1);
     const err = findMessageOrFail(sentMessages(ws), 'error');
-    expect(err.payload.code).toBe('RATE_LIMITED');
+    expect(err.payload.code).toBe(WsErrorCode.RATE_LIMITED);
   });
 
   it('H.9: closes with RATE_LIMITED when MAX_VIOLATIONS reached', async () => {
@@ -458,7 +460,8 @@ describe('handleMessage', () => {
     await handleMessage(ws, buf(VALID_AUTH_MSG), deps);
 
     const err = findMessageOrFail(sentMessages(ws), 'error');
-    expect(err.payload.code).toBe('ALREADY_AUTHENTICATED');
+    // ALREADY_AUTHENTICATED collapses to WsErrorCode.AUTH_FAILED (wire code 4031)
+    expect(err.payload.code).toBe(WsErrorCode.AUTH_FAILED);
   });
 
   // H.15 removed: The default branch in handleMessage's switch is unreachable
@@ -558,6 +561,7 @@ describe('sendMessage / sendError', () => {
     sendError(ws, 'INVALID_JSON');
 
     const err = findSent(ws, 'error');
-    expect(err).toEqual({ type: 'error', payload: { code: 'INVALID_JSON' } });
+    // INVALID_JSON maps to WsErrorCode.PROTOCOL_ERROR (wire code 4000)
+    expect(err).toEqual({ type: 'error', payload: { code: WsErrorCode.PROTOCOL_ERROR } });
   });
 });

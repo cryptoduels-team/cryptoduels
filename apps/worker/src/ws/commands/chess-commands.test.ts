@@ -6,6 +6,7 @@
  */
 
 import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOT, PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
@@ -115,7 +116,8 @@ describe('Chess command handlers', () => {
       handleChessMove(ws, { duelId: DUEL_ID, move: 'Qx99', fen: FEN_START }, deps);
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('ILLEGAL_MOVE');
+      // ILLEGAL_MOVE collapses to WsErrorCode.CHOICE_INVALID (wire code 4041)
+      expect(err.payload.code).toBe(WsErrorCode.CHOICE_INVALID);
       expect(deps.sessions.notifyPlayers).not.toHaveBeenCalled();
     });
 
@@ -129,7 +131,8 @@ describe('Chess command handlers', () => {
       handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, deps);
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('NOT_YOUR_TURN');
+      // NOT_YOUR_TURN collapses to WsErrorCode.INVALID_MESSAGE (wire code 4002)
+      expect(err.payload.code).toBe(WsErrorCode.INVALID_MESSAGE);
     });
 
     // CM.4: Game not found — sendError CHESS_GAME_NOT_FOUND
@@ -142,7 +145,7 @@ describe('Chess command handlers', () => {
       handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, deps);
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
+      expect(err.payload.code).toBe(WsErrorCode.CHESS_GAME_NOT_FOUND);
     });
 
     // CM.5: Bot game — chessBot.scheduleMove called when bot has no session
@@ -186,7 +189,7 @@ describe('Chess command handlers', () => {
       handleChessMove(ws, { duelId: DUEL_ID, move: MOVE, fen: FEN_START }, depsNoChess);
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('INTERNAL_ERROR');
+      expect(err.payload.code).toBe(WsErrorCode.INTERNAL_ERROR);
     });
   });
 
@@ -215,7 +218,7 @@ describe('Chess command handlers', () => {
       handleChessResign(ws, { duelId: DUEL_ID }, deps);
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
+      expect(err.payload.code).toBe(WsErrorCode.CHESS_GAME_NOT_FOUND);
     });
 
     // DR.1: No chessManager on resign — INTERNAL_ERROR
@@ -226,7 +229,7 @@ describe('Chess command handlers', () => {
       handleChessResign(ws, { duelId: DUEL_ID }, depsNoChess);
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('INTERNAL_ERROR');
+      expect(err.payload.code).toBe(WsErrorCode.INTERNAL_ERROR);
     });
 
     // DR.2: Unhandled error on resign — INTERNAL_ERROR (logger.warn path)
@@ -239,7 +242,7 @@ describe('Chess command handlers', () => {
       handleChessResign(ws, { duelId: DUEL_ID }, deps);
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('INTERNAL_ERROR');
+      expect(err.payload.code).toBe(WsErrorCode.INTERNAL_ERROR);
     });
   });
 
@@ -296,7 +299,8 @@ describe('Chess command handlers', () => {
       handleChessDrawAccept(ws, { duelId: DUEL_ID }, deps);
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('ILLEGAL_MOVE');
+      // ILLEGAL_MOVE collapses to WsErrorCode.CHOICE_INVALID (wire code 4041)
+      expect(err.payload.code).toBe(WsErrorCode.CHOICE_INVALID);
     });
 
     // DA.1: No chessManager on drawAccept — INTERNAL_ERROR
@@ -307,7 +311,7 @@ describe('Chess command handlers', () => {
       handleChessDrawAccept(ws, { duelId: DUEL_ID }, depsNoChess);
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('INTERNAL_ERROR');
+      expect(err.payload.code).toBe(WsErrorCode.INTERNAL_ERROR);
     });
 
     // DA.2: Game not found on drawAccept — CHESS_GAME_NOT_FOUND
@@ -320,7 +324,7 @@ describe('Chess command handlers', () => {
       handleChessDrawAccept(ws, { duelId: DUEL_ID }, deps);
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
+      expect(err.payload.code).toBe(WsErrorCode.CHESS_GAME_NOT_FOUND);
     });
 
     // DA.3: Unhandled error on drawAccept — INTERNAL_ERROR (logger.warn path)
@@ -333,7 +337,7 @@ describe('Chess command handlers', () => {
       handleChessDrawAccept(ws, { duelId: DUEL_ID }, deps);
 
       const err = findMessageOrFail(sentMessages(ws), 'error');
-      expect(err.payload.code).toBe('INTERNAL_ERROR');
+      expect(err.payload.code).toBe(WsErrorCode.INTERNAL_ERROR);
     });
   });
 }); // Chess command handlers

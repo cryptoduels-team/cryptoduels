@@ -14,6 +14,7 @@
  */
 
 import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
@@ -108,7 +109,7 @@ describe('deepsec UX — BigInt non-numeric duelId (findings #7 #9 #11)', () => 
 
     // MUST have sent CHESS_GAME_NOT_FOUND to the caller
     const err = findMessageOrFail(sentMessages(ws), 'error');
-    expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
+    expect(err.payload.code).toBe(WsErrorCode.CHESS_GAME_NOT_FOUND);
 
     // Manager MUST NOT have been invoked with an invalid duelId
     expect(chess.chessManager.applyMove).not.toHaveBeenCalled();
@@ -121,7 +122,7 @@ describe('deepsec UX — BigInt non-numeric duelId (findings #7 #9 #11)', () => 
     expect(() => handleChessDrawOffer(ws, { duelId: NON_NUMERIC_DUEL_ID }, deps)).not.toThrow();
 
     const err = findMessageOrFail(sentMessages(ws), 'error');
-    expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
+    expect(err.payload.code).toBe(WsErrorCode.CHESS_GAME_NOT_FOUND);
 
     expect(chess.chessManager.handleDrawOffer).not.toHaveBeenCalled();
   });
@@ -133,7 +134,7 @@ describe('deepsec UX — BigInt non-numeric duelId (findings #7 #9 #11)', () => 
     expect(() => handleChessDrawAccept(ws, { duelId: NON_NUMERIC_DUEL_ID }, deps)).not.toThrow();
 
     const err = findMessageOrFail(sentMessages(ws), 'error');
-    expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
+    expect(err.payload.code).toBe(WsErrorCode.CHESS_GAME_NOT_FOUND);
 
     expect(chess.chessManager.handleDrawAccept).not.toHaveBeenCalled();
   });
@@ -145,7 +146,7 @@ describe('deepsec UX — BigInt non-numeric duelId (findings #7 #9 #11)', () => 
     expect(() => handleChessResign(ws, { duelId: NON_NUMERIC_DUEL_ID }, deps)).not.toThrow();
 
     const err = findMessageOrFail(sentMessages(ws), 'error');
-    expect(err.payload.code).toBe('CHESS_GAME_NOT_FOUND');
+    expect(err.payload.code).toBe(WsErrorCode.CHESS_GAME_NOT_FOUND);
 
     expect(chess.chessManager.handleResign).not.toHaveBeenCalled();
   });

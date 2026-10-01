@@ -33,6 +33,10 @@ export const WsErrorCode = {
   ALREADY_IN_DUEL: 4021,
   /** 4022 — Not in queue */
   NOT_IN_QUEUE: 4022,
+  /** 4023 — Queue full (tier capacity reached) */
+  QUEUE_FULL: 4023,
+  /** 4024 — Insufficient balance for the requested tier */
+  INSUFFICIENT_BALANCE: 4024,
   /** 4030 — Auth expired (session lifetime exceeded) */
   AUTH_EXPIRED: 4030,
   /** 4031 — Auth failed (SIWE signature invalid) */
@@ -65,6 +69,8 @@ export const WsErrorName: Record<WsErrorCodeValue, string> = {
   [WsErrorCode.ALREADY_IN_QUEUE]: 'ALREADY_IN_QUEUE',
   [WsErrorCode.ALREADY_IN_DUEL]: 'ALREADY_IN_DUEL',
   [WsErrorCode.NOT_IN_QUEUE]: 'NOT_IN_QUEUE',
+  [WsErrorCode.QUEUE_FULL]: 'QUEUE_FULL',
+  [WsErrorCode.INSUFFICIENT_BALANCE]: 'INSUFFICIENT_BALANCE',
   [WsErrorCode.AUTH_EXPIRED]: 'AUTH_EXPIRED',
   [WsErrorCode.AUTH_FAILED]: 'AUTH_FAILED',
   [WsErrorCode.DUEL_NOT_FOUND]: 'DUEL_NOT_FOUND',

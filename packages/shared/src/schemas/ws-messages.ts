@@ -306,6 +306,8 @@ export const WsErrorMessagePayloadSchema = z.object({
     z.literal(WsErrorCode.ALREADY_IN_QUEUE),
     z.literal(WsErrorCode.ALREADY_IN_DUEL),
     z.literal(WsErrorCode.NOT_IN_QUEUE),
+    z.literal(WsErrorCode.QUEUE_FULL),
+    z.literal(WsErrorCode.INSUFFICIENT_BALANCE),
     z.literal(WsErrorCode.AUTH_EXPIRED),
     z.literal(WsErrorCode.AUTH_FAILED),
     z.literal(WsErrorCode.DUEL_NOT_FOUND),
