@@ -88,7 +88,7 @@ export class EventListener {
     }
 
     // Replay missed events since last checkpoint
-    await replayMissedEvents(() => this._replayMissedEventsInner(), 120_000);
+    await replayMissedEvents(() => this._replayMissedEventsInner(), RECOVERY_TIMEOUT_MS);
 
     // Start real-time subscription
     if (this.wsClient) {

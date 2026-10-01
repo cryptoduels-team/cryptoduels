@@ -176,6 +176,20 @@ describe('WebSocketProvider — handleMessage flow', () => {
     );
   });
 
+  it('WP.10c — INSUFFICIENT_BALANCE (4024) uses its own description, not RATE_LIMITED', () => {
+    renderHook(() => useWsContext(), { wrapper: makeWrapper() });
+    act(() =>
+      capturedOnMessage?.({
+        type: 'error',
+        payload: { code: WsErrorCode.INSUFFICIENT_BALANCE },
+      } as ServerMessage),
+    );
+    expect(toast.error).toHaveBeenCalledWith(
+      'Error',
+      ERROR_DESCRIPTIONS[WsErrorCode.INSUFFICIENT_BALANCE],
+    );
+  });
+
   it('WP.10b — error code missing from ERROR_DESCRIPTIONS falls back to raw code', () => {
     renderHook(() => useWsContext(), { wrapper: makeWrapper() });
     // HEARTBEAT_TIMEOUT is NOT in ERROR_DESCRIPTIONS — exercises the `?? code` fallback.

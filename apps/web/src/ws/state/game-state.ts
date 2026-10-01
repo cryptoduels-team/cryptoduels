@@ -107,6 +107,7 @@ export const ERROR_DESCRIPTIONS: Readonly<Partial<Record<WsErrorNumber, string>>
   [WsErrorCode.RATE_LIMITED]: 'Demasiadas peticiones. Espera un momento.',
   [WsErrorCode.QUEUE_FULL]: 'La cola está llena. Intenta de nuevo en unos segundos.',
   [WsErrorCode.INSUFFICIENT_BALANCE]: 'Saldo insuficiente para entrar a este duelo.',
+  [WsErrorCode.COOLDOWN_ACTIVE]: 'Espera un momento antes de volver a entrar en la cola.',
   [WsErrorCode.CHOICE_INVALID]: 'Elección inválida.',
   [WsErrorCode.CHOICE_TIMEOUT]: 'Tiempo de elección agotado.',
   [WsErrorCode.AUTH_EXPIRED]: 'Sesión expirada.',

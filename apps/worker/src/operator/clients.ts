@@ -69,7 +69,13 @@ const ronin: Chain = {
  * 250ms polls every ~1 block. Made configurable via RONIN_POLLING_INTERVAL_MS. */
 export const DEFAULT_POLLING_INTERVAL_MS = 250;
 
-/** Polling interval for the public client: explicit config wins, else the 250ms default. */
+/**
+ * Polling interval for the public client: explicit config wins, else the 250ms default.
+ *
+ * The `??` fallback is unreachable: env-schema.ts applies `.default(250)` via
+ * `intFieldMin({ fallback: 250, min: 50 })`, so `raw.RONIN_POLLING_INTERVAL_MS`
+ * is always a number. The guard is preserved for defensive completeness.
+ */
 export function resolvePollingIntervalMs(cfg: Pick<Config, 'roninPollingIntervalMs'>): number {
   return cfg.roninPollingIntervalMs ?? DEFAULT_POLLING_INTERVAL_MS;
 }

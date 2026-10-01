@@ -671,9 +671,8 @@ describe('handleJoinQueue', () => {
       // Second join — cooldown active (SET NX returns null)
       await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
-      // COOLDOWN_ACTIVE collapses to WsErrorCode.RATE_LIMITED (wire code 4003)
       const error = findMessageOrFail(sentMessages(ws), 'error');
-      expect(error.payload.code).toBe(WsErrorCode.RATE_LIMITED);
+      expect(error.payload.code).toBe(WsErrorCode.COOLDOWN_ACTIVE);
 
       // Player NOT added again (still only 1 in queue)
       expect(await queue.isInQueue(PLAYER_A)).toBe(true);
@@ -742,9 +741,8 @@ describe('handleJoinQueue', () => {
 
       // Second join — cooldown active
       await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
-      // COOLDOWN_ACTIVE collapses to WsErrorCode.RATE_LIMITED (wire code 4003)
       const error = findMessageOrFail(sentMessages(ws), 'error');
-      expect(error.payload.code).toBe(WsErrorCode.RATE_LIMITED);
+      expect(error.payload.code).toBe(WsErrorCode.COOLDOWN_ACTIVE);
 
       // Leave queue — should clear cooldown
       await handleLeaveQueue(ws, deps);
@@ -790,9 +788,8 @@ describe('handleJoinQueue', () => {
       // Second join — same address, cooldown active (NX fails)
       await handleJoinQueue(wsB, { tier: TIER_1, gameType: CHESS }, deps);
 
-      // COOLDOWN_ACTIVE collapses to WsErrorCode.RATE_LIMITED (wire code 4003)
       const error = findMessageOrFail(sentMessages(wsB), 'error');
-      expect(error.payload.code).toBe(WsErrorCode.RATE_LIMITED);
+      expect(error.payload.code).toBe(WsErrorCode.COOLDOWN_ACTIVE);
 
       // Player NOT added again
       expect(await queue.queueDepth(TIER_1, CHESS)).toBe(1);
@@ -831,9 +828,8 @@ describe('handleJoinQueue', () => {
       // Player NOT in queue
       expect(await queue.isInQueue(PLAYER_A)).toBe(false);
 
-      // COOLDOWN_ACTIVE collapses to WsErrorCode.RATE_LIMITED (wire code 4003)
       const error = findMessageOrFail(sentMessages(ws), 'error');
-      expect(error.payload.code).toBe(WsErrorCode.RATE_LIMITED);
+      expect(error.payload.code).toBe(WsErrorCode.COOLDOWN_ACTIVE);
     });
   });
 });
