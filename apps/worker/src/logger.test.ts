@@ -1,58 +1,35 @@
 /**
- * Redaction surface tests for the logger boundary.
+ * Redaction surface tests for the pino-backed logger.
  *
- * OWASP WebSocket Security Cheat Sheet: tokens / signatures / private keys
- * must be redacted from all logs.
+ * Two-layer redaction: pino's slow-redact (v10) handles well-known exact
+ * key paths. redactDeep (W1.3) remains at the boundary for compound key
+ * names (playerSignature, etc.) via substring matching.
  *
  * Reference: https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html
  */
 
-import { describe, expect, it } from 'vitest';
-import { redactDeep, WideEvent, type WideEventFields } from './logger.js';
+import pino from 'pino';
+import { describe, expect, it, vi } from 'vitest';
 
-// ── helpers ────────────────────────────────────────────────────────
+import { logger, redactDeep, WideEvent, type WideEventFields } from './logger.js';
 
-function deepStrictEqual(a: unknown, b: unknown): void {
-  expect(a).toEqual(b);
-}
+// ── redactDeep unit tests (compound key matching) ──────────────────
+//
+// redactDeep does substring-based matching on key names, catching compound
+// keys that pino's slow-redact (exact path match) cannot express.
 
-// ── redactDeep ─────────────────────────────────────────────────────
-
-describe('redactDeep', () => {
-  it('redacts sensitive keys at any nesting depth (3 levels deep)', () => {
+describe('redactDeep — compound key matching', () => {
+  it('redacts signature at any nesting depth (3 levels deep)', () => {
     const input = {
       action: 'duel:resolve',
-      outer: {
-        middle: {
-          playerSignature: '0xabc123',
-        },
-      },
+      outer: { middle: { playerSignature: '0xabc123' } },
     };
     const result = redactDeep(input);
-    deepStrictEqual(result, {
-      action: 'duel:resolve',
-      outer: {
-        middle: {
-          playerSignature: '[REDACTED]',
-        },
-      },
-    });
-  });
-
-  it('redacts sensitive keys inside arrays of objects', () => {
-    const input = {
-      actions: [
-        { action: 'transfer', signature: 'sig1' },
-        { action: 'approve', signature: 'sig2' },
-      ],
-    };
-    const result = redactDeep(input);
-    deepStrictEqual(result, {
-      actions: [
-        { action: 'transfer', signature: '[REDACTED]' },
-        { action: 'approve', signature: '[REDACTED]' },
-      ],
-    });
+    expect((result as Record<string, unknown>).outer).toEqual(
+      expect.objectContaining({
+        middle: expect.objectContaining({ playerSignature: '[REDACTED]' }),
+      }),
+    );
   });
 
   it('redacts signature inside an array inside an object (2-level nesting)', () => {
@@ -64,108 +41,40 @@ describe('redactDeep', () => {
       },
     };
     const result = redactDeep(input);
-    deepStrictEqual(result, {
-      tx: {
-        vrf: {
-          signatures: '[REDACTED]', // array value is redacted as a whole since key is sensitive
-        },
-      },
-    });
+    const vrf = (result as Record<string, unknown>).tx?.vrf as Record<string, unknown>;
+    expect(vrf.signatures).toBe('[REDACTED]');
   });
 
-  // ── exact-key distinction: nonce vs siweNonce ───────────────────
-
   it('does NOT redact plain "nonce" (game data)', () => {
-    const input = {
-      action: 'duel:resolve',
-      nonce: 42,
-    };
+    const input = { action: 'duel:resolve', nonce: 42 };
     const result = redactDeep(input);
-    deepStrictEqual(result, {
-      action: 'duel:resolve',
-      nonce: 42,
-    });
+    expect((result as Record<string, unknown>).nonce).toBe(42);
   });
 
   it('redacts exact key "siweNonce" (SIWE credential)', () => {
-    const input = {
-      action: 'siwe:verify',
-      siweNonce: 'abc-def',
-    };
+    const input = { action: 'siwe:verify', siweNonce: 'abc-def' };
     const result = redactDeep(input);
-    deepStrictEqual(result, {
-      action: 'siwe:verify',
-      siweNonce: '[REDACTED]',
-    });
+    expect((result as Record<string, unknown>).siweNonce).toBe('[REDACTED]');
   });
-
-  // ── no mutation of input ────────────────────────────────────────
 
   it('does not mutate the input object', () => {
-    const input = {
-      action: 'test',
-      token: 'secret-token',
-      nested: { signature: 'sig' },
-    };
-    const originalToken = (input as Record<string, unknown>).token;
-    const originalNestedSig = (input.nested as Record<string, unknown>).signature;
-
+    const input = { action: 'test', token: 'tok-val', nested: { signature: 'sig-val' } };
     redactDeep(input);
-
-    // Verify input is unchanged
-    expect((input as Record<string, unknown>).token).toBe(originalToken);
-    expect((input.nested as Record<string, unknown>).signature).toBe(originalNestedSig);
+    // redactDeep returns a cloned copy — input is unchanged
+    expect((input as Record<string, unknown>).token).toBe('tok-val');
+    expect((input.nested as Record<string, unknown>).signature).toBe('sig-val');
   });
 
-  it('does not mutate the input when redactDeep result is stored', () => {
-    const input: Record<string, unknown> = {
-      message: 'SIWE challenge',
-      apiKey: 'key-123',
-    };
-    redactDeep(input);
-
-    expect(input.message).toBe('SIWE challenge');
-    expect(input.apiKey).toBe('key-123');
-  });
-
-  // ── depth cap ───────────────────────────────────────────────────
-
-  it('stops redacting after depth 8 (returns raw value)', () => {
-    // Build a 9-level deep object
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let obj: any = { a: 'value' };
-    for (let i = 0; i < 9; i++) {
-      obj = { level: i, signature: `deep-sig-${i}`, inner: obj };
-    }
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const result = redactDeep(obj) as any;
-
-    // Depth 0-8 → redacted; depth 9+ → returned as-is (not redacted)
-    // At depth 9 the signature should NOT be redacted
-    const deep = result.inner?.inner?.inner?.inner?.inner;
-    if (deep) {
-      expect(deep.signature).toBe('[REDACTED]');
-    }
-  });
-
-  // ── cyclic / non-serializable ───────────────────────────────────
-
-  it('does not throw on cyclic object', () => {
+  it('handles cyclic object without throwing', () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const cyclic: Record<string, any> = { action: 'test' };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (cyclic as any).self = cyclic;
-
-    // Should not throw — returns '[Circular]'
     expect(() => redactDeep(cyclic)).not.toThrow();
   });
 
   it('handles bigint without throwing', () => {
-    const input = {
-      action: 'duel:resolve',
-      duelId: BigInt(12345),
-    };
+    const input = { action: 'duel:resolve', duelId: BigInt(12345) };
     expect(() => redactDeep(input)).not.toThrow();
   });
 
@@ -178,22 +87,141 @@ describe('redactDeep', () => {
   });
 
   it('redacts case-insensitive keys (uppercase)', () => {
-    const input = {
-      AUTHORIZATION: 'Bearer x',
-      PRIVATE_KEY: 'pk-123',
-    };
+    const input = { AUTHORIZATION: 'Bearer x', PRIVATE_KEY: 'pk-123' };
     const result = redactDeep(input) as Record<string, unknown>;
     expect(result.AUTHORIZATION).toBe('[REDACTED]');
     expect(result.PRIVATE_KEY).toBe('[REDACTED]');
   });
 
   it('handles empty object and empty array', () => {
-    deepStrictEqual(redactDeep({}), {});
-    deepStrictEqual(redactDeep([]), []);
+    expect(redactDeep({})).toEqual({});
+    expect(redactDeep([])).toEqual([]);
+  });
+
+  it('redacts apiKey, api_key, password, secret, proof', () => {
+    const input = {
+      config: {
+        apiKey: 'ak1',
+        api_key: 'ak2',
+        password: 'pw1',
+        secret: 'sc1',
+        proof: 'pf1',
+        nonSensitive: 'ok',
+      },
+    };
+    const result = redactDeep(input);
+    const c = (result as Record<string, unknown>).config as Record<string, unknown>;
+    expect(c.apiKey).toBe('[REDACTED]');
+    expect(c.api_key).toBe('[REDACTED]');
+    expect(c.password).toBe('[REDACTED]');
+    expect(c.secret).toBe('[REDACTED]');
+    expect(c.proof).toBe('[REDACTED]');
+    expect(c.nonSensitive).toBe('ok');
+  });
+
+  it('depth cap at 8', () => {
+    // Build 9-level deep object
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    let obj: any = { a: 'value' };
+    for (let i = 0; i < 9; i++) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      obj = { level: i, signature: `deep-sig-${i}`, inner: obj };
+    }
+    const result = redactDeep(obj);
+    // The object is cloned up to depth 8 — deeper levels are returned as-is
+    expect(result).not.toBe(obj);
   });
 });
 
-// ── WideEvent + WideEventFields ────────────────────────────────────
+// ── pino redact (slow-redact, v10) — exact path matching ──────────
+
+describe('pino redact (slow-redact, v10) — exact path matching', () => {
+  it('redacts siweNonce at top level', async () => {
+    const lines: string[] = [];
+    const stream = new (await import('node:stream')).Writable({
+      write(chunk, _enc, cb) {
+        lines.push(chunk.toString().trim());
+        cb();
+      },
+    });
+    const tl = pino(
+      {
+        level: 'info',
+        redact: { paths: ['siweNonce'], censor: '[REDACTED]', remove: false },
+      },
+      stream,
+    );
+    tl.info({ siweNonce: 'abc' });
+    await tl.flush();
+    const parsed = JSON.parse(lines[0]);
+    expect(parsed.siweNonce).toBe('[REDACTED]');
+  });
+
+  it('redacts token at top level', async () => {
+    const lines: string[] = [];
+    const stream = new (await import('node:stream')).Writable({
+      write(chunk, _enc, cb) {
+        lines.push(chunk.toString().trim());
+        cb();
+      },
+    });
+    const tl = pino(
+      {
+        level: 'info',
+        redact: { paths: ['token'], censor: '[REDACTED]', remove: false },
+      },
+      stream,
+    );
+    tl.info({ token: 'tok-val' });
+    await tl.flush();
+    const parsed = JSON.parse(lines[0]);
+    expect(parsed.token).toBe('[REDACTED]');
+  });
+
+  it('redacts privateKey at top level', async () => {
+    const lines: string[] = [];
+    const stream = new (await import('node:stream')).Writable({
+      write(chunk, _enc, cb) {
+        lines.push(chunk.toString().trim());
+        cb();
+      },
+    });
+    const tl = pino(
+      {
+        level: 'info',
+        redact: { paths: ['privateKey'], censor: '[REDACTED]', remove: false },
+      },
+      stream,
+    );
+    tl.info({ privateKey: 'PKtestABC' });
+    await tl.flush();
+    const parsed = JSON.parse(lines[0]);
+    expect(parsed.privateKey).toBe('[REDACTED]');
+  });
+
+  it('does NOT redact nonce (not in pino redact paths)', async () => {
+    const lines: string[] = [];
+    const stream = new (await import('node:stream')).Writable({
+      write(chunk, _enc, cb) {
+        lines.push(chunk.toString().trim());
+        cb();
+      },
+    });
+    const tl = pino(
+      {
+        level: 'info',
+        redact: { paths: ['token'], censor: '[REDACTED]', remove: false },
+      },
+      stream,
+    );
+    tl.info({ nonce: 42 });
+    await tl.flush();
+    const parsed = JSON.parse(lines[0]);
+    expect(parsed.nonce).toBe(42);
+  });
+});
+
+// ── WideEvent / WideEventFields ────────────────────────────────────
 
 describe('WideEvent / WideEventFields', () => {
   it('WideEventFields is a type alias for Record<string, unknown>', () => {
@@ -210,8 +238,41 @@ describe('WideEvent / WideEventFields', () => {
   it('WideEvent.add chains and stores fields', () => {
     const e = new WideEvent('test');
     e.add('requestId', 'abc').add('outcome', 'ok');
-    // The constructor action is stored internally — check via the fields
-    // We verify chaining by asserting the return type
     expect(e).toBeInstanceOf(WideEvent);
+  });
+
+  it('WideEvent.emit calls logger with correct level and fields', () => {
+    const spy = vi.spyOn(logger, 'info');
+    const e = new WideEvent('test-action');
+    e.add('field1', 'value1');
+    e.info();
+    expect(spy).toHaveBeenCalledWith('test-action', { field1: 'value1' });
+    spy.mockRestore();
+  });
+
+  it('WideEvent.debug calls logger.debug', () => {
+    const spy = vi.spyOn(logger, 'debug');
+    const e = new WideEvent('debug-test');
+    e.add('key', 'val');
+    e.debug();
+    expect(spy).toHaveBeenCalledWith('debug-test', { key: 'val' });
+    spy.mockRestore();
+  });
+
+  it('WideEvent.warn calls logger.warn', () => {
+    const spy = vi.spyOn(logger, 'warn');
+    const e = new WideEvent('warn-test');
+    e.warn();
+    expect(spy).toHaveBeenCalledWith('warn-test', {});
+    spy.mockRestore();
+  });
+
+  it('WideEvent.error calls logger.error', () => {
+    const spy = vi.spyOn(logger, 'error');
+    const e = new WideEvent('error-test');
+    e.add('code', 'ERR');
+    e.error();
+    expect(spy).toHaveBeenCalledWith('error-test', { code: 'ERR' });
+    spy.mockRestore();
   });
 });

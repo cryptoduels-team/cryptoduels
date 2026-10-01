@@ -1,5 +1,5 @@
 /**
- * Structured JSON logger.
+ * Structured JSON logger backed by pino.
  *
  * Format: { action, timestamp, ...context }
  * All critical operations (deposits, withdrawals, duel creation/resolution,
@@ -18,27 +18,56 @@
  *     full, permission denied), the tee is disabled and the operator is
  *     warned once. Silent never-writing is worse than visible failure.
  *   - Default OFF in production. The env is set only by `.env.integration`.
+ *
+ * Redaction strategy (ADR-0012):
+ *   Two-layer redaction: pino's `redact` option handles well-known exact key
+ *   paths (siweNonce, token, apiKey) at the serialization layer. The
+ *   `redactDeep` function (W1.3) remains exported at the logger boundary as a
+ *   second pass — it uses substring-based matching on compound key names
+ *   (playerSignature, outerMessageSignature, etc.) that pino's path-based
+ *   redaction cannot express. Both layers use the same `[REDACTED]` censor,
+ *   so overlapping redaction is idempotent. Tests import redactDeep
+ *   independently for unit coverage (slow-redact only does exact path match).
  */
 
 import { appendFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
-import { bigIntReplacer } from '@cryptoduels/shared/lib/bigint-json';
 import { getEnvContext } from '@cryptoduels/shared/lib/env-context';
+import pino from 'pino';
 
-// ── Redaction surface ──────────────────────────────────────────────
+// ── Redaction config (pino's slow-redact, v10) ─────────────────────
+//
+// slow-redact uses exact path matching (not substring). Well-known paths:
+//   siweNonce (exact), token, apiKey, api_key, password, secret, proof,
+//   authorization, privateKey, private_key, signature, signatures, sig,
+//   message, rawMessage
+//
+// Compound key names (playerSignature, wsSignature, etc.) are caught by
+// the redactDeep boundary layer (see below).
+
+const REDACT_PATHS = [
+  'siweNonce',
+  'token',
+  'apiKey',
+  'api_key',
+  'password',
+  'secret',
+  'proof',
+  'authorization',
+  'privateKey',
+  'private_key',
+  'signature',
+  'signatures',
+  'sig',
+  'message',
+  'rawMessage',
+];
+
+// ── Sensitive-key suffix patterns (for redactDeep boundary layer) ──
 // OWASP WebSocket Security Cheat Sheet: tokens / signatures / private
 // keys MUST be redacted from all logs.
 // Reference: https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html
-//
-// Censoring strategy: case-insensitive substring match on the key name
-// for known-sensitive suffixes (Signature, Token, Secret, Key, etc.).
-// A small set of exact-keys uses strict equality instead.
-//
-// Note on `nonce`: plain `nonce` in duel contexts is game data
-// (deterministic seed material) and must NOT be redacted. Only the
-// SIWE login nonce (`siweNonce` exact key) is a credential and gets
-// redacted. Documented distinction.
 
 const SUFFIX_PATTERNS = [
   'signature',
@@ -55,13 +84,6 @@ const SUFFIX_PATTERNS = [
   'proof',
 ] as const;
 
-// Exact-key exceptions: only these literal keys are redacted.
-// NOTE: plain 'nonce' is NOT here — it's game data in duel contexts.
-// SIWE logins use the exact key 'siweNonce' which IS redacted.
-// Compound nonce keys (e.g. 'loginNonce', 'requestNonce') match via
-// the 'nonce' suffix below only if we add it, but the task says only
-// 'siweNonce' exact. We handle 'siweNonce' exactly and compound forms
-// via the nonce suffix only for keys that END with 'nonce'.
 const EXACT_KEYS = new Set(['siweNonce', 'message', 'rawMessage']);
 
 /**
@@ -69,52 +91,38 @@ const EXACT_KEYS = new Set(['siweNonce', 'message', 'rawMessage']);
  */
 function isSensitiveKey(key: string): boolean {
   const lower = key.toLowerCase();
-  // Exact-key gate (overrides suffix rules)
   if (EXACT_KEYS.has(key)) return true;
-  // Substring-based catch-all — handles plurals ("signatures" matches "signature")
-  // and compound keys ("playerSignature" matches "signature").
   for (const pat of SUFFIX_PATTERNS) {
     if (lower.includes(pat)) return true;
   }
   return false;
 }
 
+const _seenCycleGuard = new WeakSet<object>();
+
 /**
  * Walk a plain value, cloning objects/arrays and redacting sensitive keys.
  * Non-serialisable values (functions, symbols, BigInt) are kept as-is.
  * Depth cap: 8 (inclusive of the root call).
  * Cycle guard: module-level WeakSet shared across calls.
- *
- * Mirrors fast-redact's no-mutation guarantee: the caller's object
- * graph is never modified.
  */
-const _seenCycleGuard = new WeakSet<object>();
 export function redactDeep(value: unknown, _depth: number = 0): unknown {
   const MAX_DEPTH = 8;
   if (_depth >= MAX_DEPTH) return value;
 
-  // Primitives — return as-is
   if (value === null || value === undefined) return value;
-  if (typeof value !== 'object') {
-    // BigInt is not JSON-serialisable but is a legitimate log value
-    // — delegate to bigIntReplacer at stringify time.
-    return value;
-  }
+  if (typeof value !== 'object') return value;
 
-  // Cycle guard
   const ref = value as object;
   if (_seenCycleGuard.has(ref)) return '[Circular]';
   _seenCycleGuard.add(ref);
 
-  // Date — clone
   if (value instanceof Date) return new Date(value.getTime());
 
-  // Array
   if (Array.isArray(value)) {
     return value.map((item) => redactDeep(item, _depth + 1));
   }
 
-  // Plain object — clone + redact
   const clone: Record<string, unknown> = {};
   for (const key of Object.keys(value as Record<string, unknown>)) {
     if (isSensitiveKey(key)) {
@@ -126,14 +134,14 @@ export function redactDeep(value: unknown, _depth: number = 0): unknown {
   return clone;
 }
 
-export type LogLevel = 'info' | 'warn' | 'error' | 'debug';
+// ── Log level ──────────────────────────────────────────────────────
 
-interface LogEntry {
-  readonly action: string;
-  readonly level: LogLevel;
-  readonly timestamp: string;
-  readonly [key: string]: unknown;
-}
+const LOG_LEVEL = (process.env.WORKER_LOG_LEVEL?.toLowerCase() ?? 'info') as
+  | 'info'
+  | 'warn'
+  | 'error'
+  | 'debug'
+  | 'off';
 
 const PATH_SEP = process.platform === 'win32' ? '\\' : '/';
 
@@ -147,8 +155,6 @@ function isInsideRoot(target: string, root: string): boolean {
  * Resolve and validate `WORKER_LOG_FILE`. Returns the absolute path if the
  * env is set, resolves inside an allowed root (cwd or tmpdir), AND a probe
  * write succeeds. Returns undefined otherwise (with a one-time warn).
- *
- * Runs once at module load. Env changes mid-process don't retarget the tee.
  */
 function resolveLogFilePath(): string | undefined {
   const raw = process.env.WORKER_LOG_FILE?.trim();
@@ -170,9 +176,6 @@ function resolveLogFilePath(): string | undefined {
     return undefined;
   }
 
-  // Stat-based probe: catches the "path is a directory" case that
-  // `appendFileSync('', 'utf8')` silently no-ops on Windows. Combine with
-  // a write probe to catch permission errors and read-only filesystems.
   try {
     const stats = statSync(resolved, { throwIfNoEntry: false });
     if (stats?.isDirectory()) {
@@ -186,9 +189,6 @@ function resolveLogFilePath(): string | undefined {
       );
       return undefined;
     }
-    // File doesn't exist yet (stats undefined) OR is a regular file — both
-    // are OK; appendFileSync will create or extend. The write probe below
-    // catches permission denied, read-only mount, etc.
     appendFileSync(resolved, '', 'utf8');
   } catch (err) {
     console.warn(
@@ -205,81 +205,35 @@ function resolveLogFilePath(): string | undefined {
   return resolved;
 }
 
-const LOG_FILE_PATH = resolveLogFilePath();
-
-/**
- * Resolve `WORKER_LOG_LEVEL` env var. Supports: info, warn, error, debug, off.
- * Defaults to 'info' (all levels). When 'off', all logging is suppressed.
- */
-const LOG_LEVEL = (process.env.WORKER_LOG_LEVEL?.toLowerCase() ?? 'info') as LogLevel | 'off';
-
-function shouldEmit(level: LogLevel): boolean {
-  if (LOG_LEVEL === 'off') return false;
-  const levels: LogLevel[] = ['debug', 'info', 'warn', 'error'];
-  return levels.indexOf(level) >= levels.indexOf(LOG_LEVEL);
-}
-
-function teeToFile(line: string): void {
-  if (!LOG_FILE_PATH) return;
-  try {
-    appendFileSync(LOG_FILE_PATH, `${line}\n`, 'utf8');
-  } catch {
-    // Silently degrade per-line — the probe at boot already validated the
-    // path, so a runtime failure here is transient (disk full mid-run, etc.)
-    // and we never crash the worker over a diagnostic file.
-  }
-}
-
-// ── Environment context (read-once, frozen) ──────────────────────────
+// ── Environment context (read-once, frozen) ────────────────────────
 
 const envCtx = getEnvContext();
 
-/**
- * JSON.stringify cannot serialise `bigint` natively — it throws
- * "Do not know how to serialize a BigInt". CryptoDuels routinely logs
- * `duelId` (bigint, on-chain identifier), `startedAtNs` (bigint via
- * `process.hrtime.bigint()`), gas units, and balances. Pre-existing escapes
- * from unit tests because Vitest mocks `logger` and skips this serialiser.
- * Live Saigon E2E surfaces the throw — the pong-game-init flow has been
- * hitting this and silently rolling back since P2. AGENTS.md mandates
- * "BigInt → string in JSON serialization". Centralised here so every
- * `logger.info / warn / error / debug` is safe regardless of caller.
- */
+// ── File tee path (resolved before logger init) ────────────────────
 
-function emit(level: LogLevel, action: string, details?: Record<string, unknown>): void {
-  if (!shouldEmit(level)) return;
+const LOG_FILE_PATH = resolveLogFilePath();
 
-  // Redact sensitive fields at the logger boundary so callers never
-  // have to remember — signatures, tokens, SIWE messages, etc.
-  const safeDetails = details ? redactDeep(details) : undefined;
+// ── Pino logger ────────────────────────────────────────────────────
 
-  const entry: LogEntry = {
-    action,
-    level,
-    timestamp: new Date().toISOString(),
-    ...(safeDetails as Record<string, unknown> | undefined),
-    ...envCtx,
-  };
+const baseLogger = pino(
+  {
+    level: LOG_LEVEL === 'off' ? 'silent' : LOG_LEVEL,
+    ts: pino.stdTimeFunctions.isoTime,
+    redact: {
+      paths: REDACT_PATHS,
+      censor: '[REDACTED]',
+      remove: false,
+    },
+  },
+  LOG_FILE_PATH
+    ? pino.transport({
+        target: 'pino/file',
+        options: { destination: LOG_FILE_PATH, append: true },
+      })
+    : undefined,
+);
 
-  const line = JSON.stringify(entry, bigIntReplacer);
-  if (level === 'error') {
-    console.error(line);
-  } else if (level === 'warn') {
-    console.warn(line);
-  } else {
-    console.info(line);
-  }
-  teeToFile(line);
-}
-
-export const logger = {
-  info: (action: string, details?: Record<string, unknown>) => emit('info', action, details),
-  warn: (action: string, details?: Record<string, unknown>) => emit('warn', action, details),
-  error: (action: string, details?: Record<string, unknown>) => emit('error', action, details),
-  debug: (action: string, details?: Record<string, unknown>) => emit('debug', action, details),
-} as const;
-
-// ── Wide event builder ─────────────────────────────────────────────────
+// ── WideEvent builder ──────────────────────────────────────────────
 
 /**
  * Accumulate fields for a single structured log line.
@@ -292,8 +246,7 @@ export const logger = {
  *     .emit('info');
  *
  * This pattern ensures ONE line per operation (wide event / canonical log line),
- * as mandated by logging-best-practices. The helper makes it ergonomic to
- * build a complete event without repeating `logger.info('action', { ... })`.
+ * as mandated by logging-best-practices.
  */
 export class WideEvent {
   private readonly fields: Record<string, unknown> = {};
@@ -307,7 +260,12 @@ export class WideEvent {
 
   /** Emit the accumulated fields with the given log level. */
   emit(level: LogLevel): void {
-    emit(level, this.action, this.fields);
+    // Delegate to logger[level] so redaction layers apply.
+    // Note: this creates a circular reference (logger calls emit via WideEvent,
+    // WideEvent calls logger) — resolved by module evaluation order: logger
+    // is assigned after the WideEvent class definition, and logger methods
+    // don't instantiate WideEvent during module init.
+    (logger as Record<string, unknown>)[level](this.action, this.fields);
   }
 
   /** Convenience: emit at debug level. */
@@ -331,6 +289,10 @@ export class WideEvent {
   }
 }
 
+// ── Public API ─────────────────────────────────────────────────────
+
+export type LogLevel = 'info' | 'warn' | 'error' | 'debug';
+
 /**
  * Structured fields for a wide event (canonical log line).
  *
@@ -348,9 +310,49 @@ export class WideEvent {
  * | errorCode   | string         | ⬚        | "DUPLICATE_REQUEST_ID"               |
  *
  * @remarks
- * Redaction is applied automatically at the logger boundary via `redactDeep`.
- * Only `playerId` (wallet address) is exposed — no PII beyond that convention.
- * `latencyMs` and `duelId` are bigint-safe — the logger serialises them via
- * `bigIntReplacer` before `JSON.stringify`.
+ * Redaction is applied at the logger boundary via two layers:
+ * (1) pino's native `redact` for well-known exact key paths, and
+ * (2) `redactDeep` for compound key names via substring matching.
  */
 export type WideEventFields = Record<string, unknown>;
+
+/**
+ * Structured logger instance.
+ *
+ * Function signature matches the previous hand-rolled logger:
+ *   logger.info(action, details?)
+ *   logger.warn(action, details?)
+ *   logger.error(action, details?)
+ *   logger.debug(action, details?)
+ *
+ * Uses pino's child-logger pattern with env context baked in.
+ * redactDeep is applied at the boundary for compound key names
+ * that pino's slow-redact (exact path match) cannot express.
+ */
+export const logger: {
+  info: (action: string, details?: Record<string, unknown>) => void;
+  warn: (action: string, details?: Record<string, unknown>) => void;
+  error: (action: string, details?: Record<string, unknown>) => void;
+  debug: (action: string, details?: Record<string, unknown>) => void;
+} = {
+  info: (action: string, details?: Record<string, unknown>) => {
+    if (LOG_LEVEL === 'off') return;
+    const safe = details ? redactDeep(details) : undefined;
+    baseLogger.child({ ...envCtx, action }).info(safe);
+  },
+  warn: (action: string, details?: Record<string, unknown>) => {
+    if (LOG_LEVEL === 'off') return;
+    const safe = details ? redactDeep(details) : undefined;
+    baseLogger.child({ ...envCtx, action }).warn(safe);
+  },
+  error: (action: string, details?: Record<string, unknown>) => {
+    if (LOG_LEVEL === 'off') return;
+    const safe = details ? redactDeep(details) : undefined;
+    baseLogger.child({ ...envCtx, action }).error(safe);
+  },
+  debug: (action: string, details?: Record<string, unknown>) => {
+    if (LOG_LEVEL === 'off') return;
+    const safe = details ? redactDeep(details) : undefined;
+    baseLogger.child({ ...envCtx, action }).debug(safe);
+  },
+};
