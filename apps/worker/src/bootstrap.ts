@@ -48,9 +48,11 @@ import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
 import { createClients } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { VolumeCap } from './operator/volume-cap.js';
+import { createShutdownHandler } from './shutdown.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
 import { Heartbeat } from './ws/heartbeat.js';
+import { createReauthHandler } from './ws/reauth.js';
 import { createResumeTokenStore } from './ws/resume-tokens.js';
 import { startDlqMonitor } from './ws/saga/dlq.js';
 import { WsServer } from './ws/server.js';
@@ -252,33 +254,7 @@ export async function main(): Promise<void> {
   pong.resolver.start(bus);
 
   // ── WS server ─────────────────────────────────────────────────────
-  // Auth re-validation: every 30 min, check session is alive and < 60 min old.
-  const reauthIntervalMs = 30 * 60 * 1000;
-  const onAuthenticated = (ws: import('./ws/types.js').AuthenticatedWebSocket) => {
-    const reauthTimer = setInterval(async () => {
-      if (!ws.authenticated) return;
-      try {
-        const session = ws.address ? sessions.get(ws.address) : undefined;
-        if (!session) {
-          ws.close(4001, 'Session expired');
-          return;
-        }
-        ws.lastAuthValidation = Date.now();
-        if (
-          ws.lastAuthValidation > 0 &&
-          Date.now() - ws.lastAuthValidation > reauthIntervalMs * 2
-        ) {
-          ws.close(4001, 'Session expired');
-        }
-      } catch (err) {
-        logger.error('ws:reauth_error', {
-          playerId: ws.address,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }, reauthIntervalMs);
-    ws.reauthTimer = reauthTimer;
-  };
+  const onAuthenticated = createReauthHandler({ sessions });
 
   const wsServer = new WsServer(healthServer.httpServer, {
     config,
@@ -373,30 +349,11 @@ export async function main(): Promise<void> {
   cleanupTimer.unref();
 
   // ── Shutdown ──────────────────────────────────────────────────────
-  let isShuttingDown = false;
-
-  /** Hard-exit watchdog: force-exit if graceful shutdown hangs past drainingSeconds - 2s. */
-  const SHUTDOWN_HARD_TIMEOUT_MS = (config.drainingSeconds - 2) * 1000;
-
-  async function shutdown(signal: string): Promise<void> {
-    if (isShuttingDown) return;
-    isShuttingDown = true;
-
-    logger.info('worker:shutdown_start', { signal });
-
-    // Arm the hard-exit watchdog: if the graceful drain does not complete
-    // within drainingSeconds - 2s, force-kill the process.
-    const watchdog = setTimeout(() => {
-      logger.error('worker:shutdown_watchdog', {
-        signal,
-        msElapsed: SHUTDOWN_HARD_TIMEOUT_MS,
-        hint: 'Graceful shutdown did not complete; forcing exit',
-      });
-      process.exit(1);
-    }, SHUTDOWN_HARD_TIMEOUT_MS);
-    watchdog.unref();
-
-    try {
+  // Hard-exit watchdog: force-exit if graceful shutdown hangs past drainingSeconds - 2s.
+  const shutdown = createShutdownHandler({
+    timeoutMs: (config.drainingSeconds - 2) * 1000,
+    onStart: (signal) => logger.info('worker:shutdown_start', { signal }),
+    steps: async () => {
       healthServer.setState('draining');
       cancelAllBotTimers();
       duelReaper.stop();
@@ -429,15 +386,8 @@ export async function main(): Promise<void> {
       wsServer.close();
       await healthServer.close();
       healthServer.httpServer.closeIdleConnections();
-
-      logger.info('worker:shutdown_complete', { signal });
-      process.exit(0);
-    } finally {
-      // Always clear the watchdog — either shutdown succeeded or it was
-      // interrupted. Prevents the timer from firing after the fact.
-      clearTimeout(watchdog);
-    }
-  }
+    },
+  });
 
   process.once('SIGTERM', () => void shutdown('SIGTERM'));
   process.once('SIGINT', () => void shutdown('SIGINT'));
