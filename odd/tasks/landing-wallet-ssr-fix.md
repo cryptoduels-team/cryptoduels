@@ -32,7 +32,7 @@ errors). Preserves the SEO route-group improvement.
 
 - Reproduction: local prod build + start, 2026-10-01 — GET `/` = 500, `useWallet must be used inside WalletShell` during SSR.
 - Fix verification: GET `/` = 200; server log clean; nav renders provider-less CTA ("Jugar ahora") while in-app nav keeps the connect modal.
-- Commits: (pending)
+- Commits: 68bf24b5 fix(web): tolerate missing wallet provider on the landing nav
 
 ## Non-goals
 
