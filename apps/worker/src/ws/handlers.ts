@@ -23,7 +23,7 @@ import { handlePongPaddleInput } from './commands/pong-input.js';
 import { handlePongResign } from './commands/pong-resign.js';
 import { isDuplicateWsMessage } from './dedup.js';
 import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
-import { claimRequestId } from './request-id-registry.js';
+import { claimForReplay, storeOutcome } from './request-id-registry.js';
 import { ClientMessageSchema } from './schemas.js';
 import type { AuthenticatedWebSocket, HandlerDeps } from './types.js';
 import { formatZodErrorTree } from './zod-errors.js';
@@ -140,16 +140,27 @@ async function _handleMessageBody(
     }
   }
 
-  // Request-id dedup — reject duplicate requestId from same player.
-  // Scoped to player address to prevent cross-player false collisions.
+  // ── Request-id dedup with outcome replay ─────────────────────────
+  // Stripe-style idempotent requests: the first request's result is
+  // returned regardless of how many times the key is replayed.
+  // See https://docs.stripe.com/api/idempotent_requests
+  //
+  // States:
+  //   first  → execute handler, capture messages, store outcome
+  //   replay → re-send stored messages (handler NOT executed)
+  //   inFlight → claim exists but no outcome yet → DUPLICATE_REQUEST_ID
+  let replayPayloads: ServerMessage[] | undefined;
   if ('requestId' in msg && msg.requestId && ws.address && deps.redis) {
-    const won = await claimRequestId(
+    const claimResult = await claimForReplay(
       deps.redis,
       msg.requestId,
       `player:${ws.address}`,
       deps.config.wsRequestIdReplayWindowMs,
     );
-    if (!won) {
+
+    if (claimResult.kind === 'replay') {
+      replayPayloads = claimResult.outcome.messages;
+    } else if (claimResult.kind === 'inFlight') {
       new WideEvent('ws:command')
         .add('event', 'ws:command')
         .add('requestId', msg.requestId)
@@ -162,15 +173,23 @@ async function _handleMessageBody(
         address: ws.address,
         requestId: msg.requestId,
         type: msg.type,
+        state: 'inFlight',
       });
       sendError(ws, 'DUPLICATE_REQUEST_ID');
       return;
     }
+    // 'first' → replayPayloads stays undefined, handler will run
   }
 
-  // Timeout for request-response patterns with correlationId.
-  // If the handler does not complete within CLIENT_REQUEST_TIMEOUT_MS,
-  // send an error response carrying the original correlationId.
+  // ── Replay: send stored messages, skip handler ───────────────────
+  if (replayPayloads && replayPayloads.length > 0) {
+    for (const m of replayPayloads) {
+      sendMessage(ws, m);
+    }
+    return;
+  }
+
+  // ── Timeout for request-response patterns ────────────────────────
   const correlationId = 'correlationId' in msg ? msg.correlationId : undefined;
 
   const sendTimeoutError = (): void => {
@@ -190,71 +209,107 @@ async function _handleMessageBody(
     }
   }
 
-  // Route to command/query handlers (CQRS pattern)
-  switch (msg.type) {
-    // --- Commands (mutate state) ---
-    case 'queue:join':
-      await handleJoinQueue(
-        ws,
-        {
-          tier: (msg.payload as { tier: number }).tier,
-          gameType: (msg.payload as { gameType?: GameType }).gameType,
-          correlationId: 'correlationId' in msg ? msg.correlationId : undefined,
-        } as { tier: number; gameType?: GameType; correlationId?: string },
-        deps,
+  // ── Capture handler output ───────────────────────────────────────
+  // Intercept ws.send to collect every message the handler sends.
+  // After handler completion, store the outcome in Redis.
+  const sent: ServerMessage[] = [];
+  const _origSend = ws.send.bind(ws);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  // biome-ignore lint/suspicious/noExplicitAny: ws.send type is opaque
+  ws.send = ((data: any): void => {
+    try {
+      const parsedMsg = JSON.parse(typeof data === 'string' ? data : String(data));
+      sent.push(parsedMsg as ServerMessage);
+    } catch {
+      // Not JSON — ignore (should not happen with sendMessage usage)
+    }
+    _origSend(data);
+  }) as WebSocket['send'];
+
+  try {
+    // ── Route to command/query handlers (CQRS pattern) ─────────────
+    switch (msg.type) {
+      // --- Commands (mutate state) ---
+      case 'queue:join':
+        await handleJoinQueue(
+          ws,
+          {
+            tier: (msg.payload as { tier: number }).tier,
+            gameType: (msg.payload as { gameType?: GameType }).gameType,
+            correlationId: 'correlationId' in msg ? msg.correlationId : undefined,
+          } as { tier: number; gameType?: GameType; correlationId?: string },
+          deps,
+        );
+        break;
+      case 'queue:leave':
+        await handleLeaveQueue(ws, deps);
+        break;
+      case 'duel:choose':
+        handleChoose(ws, {
+          ...(msg.payload as { duelId: string; choice: string }),
+          requestId: 'requestId' in msg ? (msg as { requestId: string }).requestId : undefined,
+        });
+        break;
+
+      // --- Chess commands ---
+      case 'chess:move':
+        await handleChessMove(
+          ws,
+          msg.payload as { duelId: string; move: string; fen: string },
+          deps,
+        );
+        break;
+      case 'chess:resign':
+        await handleChessResign(ws, msg.payload as { duelId: string }, deps);
+        break;
+      case 'chess:draw_offer':
+        await handleChessDrawOffer(ws, msg.payload as { duelId: string }, deps);
+        break;
+      case 'chess:draw_accept':
+        await handleChessDrawAccept(ws, msg.payload as { duelId: string }, deps);
+        break;
+
+      // --- Pong commands ---
+      case 'pong:paddle_input':
+        await handlePongPaddleInput(ws, msg.payload, deps);
+        break;
+      case 'pong:resign':
+        await handlePongResign(ws, msg.payload as { duelId: string }, deps);
+        break;
+
+      // --- Protocol messages ---
+      case 'ack':
+        // Acknowledge critical message — delivery manager + log
+        if (deps.deliveryManager && correlationId) {
+          deps.deliveryManager.acknowledge(correlationId);
+        }
+        logger.debug('ws:ack', { address: ws.address, correlationId: msg.correlationId });
+        break;
+      case 'ping':
+        sendMessage(ws, { type: 'pong' });
+        break;
+      case 'auth:siwe':
+        sendError(ws, 'ALREADY_AUTHENTICATED');
+        break;
+      default:
+        sendError(ws, 'UNKNOWN_MESSAGE_TYPE');
+    }
+
+    // ── Store outcome for future replays (first execution only) ────
+    if ('requestId' in msg && msg.requestId && replayPayloads === undefined && deps.redis) {
+      await storeOutcome(
+        deps.redis,
+        msg.requestId,
+        // biome-ignore lint/style/noNonNullAssertion: ws.address guaranteed by guard above
+        `player:${ws.address!}`,
+        deps.config.wsRequestIdReplayWindowMs,
+        sent,
       );
-      break;
-    case 'queue:leave':
-      await handleLeaveQueue(ws, deps);
-      break;
-    case 'duel:choose':
-      handleChoose(ws, {
-        ...(msg.payload as { duelId: string; choice: string }),
-        requestId: 'requestId' in msg ? (msg as { requestId: string }).requestId : undefined,
-      });
-      break;
-
-    // --- Chess commands ---
-    case 'chess:move':
-      await handleChessMove(ws, msg.payload as { duelId: string; move: string; fen: string }, deps);
-      break;
-    case 'chess:resign':
-      await handleChessResign(ws, msg.payload as { duelId: string }, deps);
-      break;
-    case 'chess:draw_offer':
-      await handleChessDrawOffer(ws, msg.payload as { duelId: string }, deps);
-      break;
-    case 'chess:draw_accept':
-      await handleChessDrawAccept(ws, msg.payload as { duelId: string }, deps);
-      break;
-
-    // --- Pong commands ---
-    case 'pong:paddle_input':
-      await handlePongPaddleInput(ws, msg.payload, deps);
-      break;
-    case 'pong:resign':
-      await handlePongResign(ws, msg.payload as { duelId: string }, deps);
-      break;
-
-    // --- Protocol messages ---
-    case 'ack':
-      // Acknowledge critical message — delivery manager + log
-      if (deps.deliveryManager && correlationId) {
-        deps.deliveryManager.acknowledge(correlationId);
-      }
-      logger.debug('ws:ack', { address: ws.address, correlationId: msg.correlationId });
-      break;
-    case 'ping':
-      sendMessage(ws, { type: 'pong' });
-      break;
-    case 'auth:siwe':
-      sendError(ws, 'ALREADY_AUTHENTICATED');
-      break;
-    default:
-      sendError(ws, 'UNKNOWN_MESSAGE_TYPE');
+    }
+  } finally {
+    ws.send = _origSend;
+    if (timeoutId !== undefined) clearTimeout(timeoutId);
   }
-
-  if (timeoutId !== undefined) clearTimeout(timeoutId);
 
   // ── Wide event (canonical log line) ─────────────────────────────
   new WideEvent('ws:command')
