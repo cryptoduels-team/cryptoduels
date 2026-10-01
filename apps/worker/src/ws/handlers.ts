@@ -23,6 +23,7 @@ import { handlePongPaddleInput } from './commands/pong-input.js';
 import { handlePongResign } from './commands/pong-resign.js';
 import { isDuplicateWsMessage } from './dedup.js';
 import { checkRateLimit, MAX_VIOLATIONS } from './rate-limiter.js';
+import { claimRequestId } from './request-id-registry.js';
 import { ClientMessageSchema } from './schemas.js';
 import type { AuthenticatedWebSocket, HandlerDeps } from './types.js';
 import { formatZodErrorTree } from './zod-errors.js';
@@ -135,6 +136,26 @@ async function _handleMessageBody(
       });
       sendError(ws, 'AUTH_EXPIRED');
       ws.close(CLOSE_CODES.AUTH_EXPIRED, 'Session expired - re-auth required');
+      return;
+    }
+  }
+
+  // Request-id dedup — reject duplicate requestId from same player.
+  // Scoped to player address to prevent cross-player false collisions.
+  if ('requestId' in msg && msg.requestId && ws.address && deps.redis) {
+    const won = await claimRequestId(
+      deps.redis,
+      msg.requestId,
+      `player:${ws.address}`,
+      deps.config.wsRequestIdReplayWindowMs,
+    );
+    if (!won) {
+      logger.warn('ws:duplicate_request_id', {
+        address: ws.address,
+        requestId: msg.requestId,
+        type: msg.type,
+      });
+      sendError(ws, 'DUPLICATE_REQUEST_ID');
       return;
     }
   }

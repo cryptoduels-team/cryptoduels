@@ -298,6 +298,13 @@ function buildConfig() {
     vrfEstimatorBufferBps: raw.VRF_ESTIMATOR_BUFFER_BPS,
     /** Callback gas limit for VRF estimate call (default: 500000) */
     vrfCallbackGasLimit: raw.VRF_CALLBACK_GAS_LIMIT,
+
+    /**
+     * WS request-id replay window in milliseconds.
+     * Controls the dedup window for requestId-based idempotency.
+     * Default 300000 (5 min), minimum 1000 (1 s).
+     */
+    wsRequestIdReplayWindowMs: raw.WS_REQUEST_ID_REPLAY_WINDOW_MS,
   });
 }
 

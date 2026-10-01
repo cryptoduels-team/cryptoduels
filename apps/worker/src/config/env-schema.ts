@@ -159,4 +159,7 @@ export const envSchema = z.object({
   VRF_ESTIMATOR_GAS_PRICE_FLOOR_GWEI: intField(21),
   VRF_ESTIMATOR_BUFFER_BPS: intField(15_000),
   VRF_CALLBACK_GAS_LIMIT: intField(500_000),
+
+  // WS request-id replay window (dedup window in ms — 5 min default, 1 s min)
+  WS_REQUEST_ID_REPLAY_WINDOW_MS: intFieldMin({ fallback: 300_000, min: 1_000 }),
 });

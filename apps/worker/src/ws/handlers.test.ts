@@ -34,6 +34,10 @@ vi.mock('./rate-limiter.js', () => ({
   MAX_VIOLATIONS: 3,
 }));
 
+vi.mock('./request-id-registry.js', () => ({
+  claimRequestId: vi.fn(),
+}));
+
 vi.mock('./commands/join-queue.js', () => ({
   handleJoinQueue: vi.fn(),
 }));
@@ -62,10 +66,12 @@ vi.mock('./commands/chess-draw.js', () => ({
 // ── Imports (after mocks) ────────────────────────────────────────────
 
 import { handleChessMove } from './commands/chess-move.js';
+import { handleChoose } from './commands/choose.js';
 import { handleJoinQueue } from './commands/join-queue.js';
 import type { HandlerDeps } from './handlers.js';
 import { handleAuthMessage, handleMessage, sendError, sendMessage } from './handlers.js';
 import { checkRateLimit } from './rate-limiter.js';
+import { claimRequestId } from './request-id-registry.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
 // ── Helpers ──────────────────────────────────────────────────────────
@@ -542,6 +548,80 @@ describe('handleMessage', () => {
       // Connection stays open — the caller decides what to do with the error
       expect(ws.readyState).toBe(1); // OPEN
     });
+  });
+
+  // ── IR: requestId dedup in dispatch path ─────────────────────────────
+
+  it('IR.1: duplicate requestId from same player sends DUPLICATE_REQUEST_ID and skips handler', async () => {
+    vi.mocked(claimRequestId).mockResolvedValue(false);
+
+    await handleMessage(
+      ws,
+      buf({
+        type: 'duel:choose',
+        requestId: 'req-dup',
+        payload: { duelId: '42', choice: 'CARA', timestamp: Date.now() },
+      }),
+      deps,
+    );
+
+    const err = findMessageOrFail(sentMessages(ws), 'error');
+    expect(err.payload.code).toBe(WsErrorCode.INVALID_MESSAGE);
+    expect(handleChoose).not.toHaveBeenCalled();
+  });
+
+  it('IR.2: first-time requestId passes claim and handler runs', async () => {
+    vi.mocked(claimRequestId).mockResolvedValue(true);
+    Object.defineProperty(deps.config, 'wsRequestIdReplayWindowMs', { value: 300_000 });
+
+    await handleMessage(
+      ws,
+      buf({
+        type: 'duel:choose',
+        requestId: 'req-first',
+        payload: { duelId: '42', choice: 'CARA', timestamp: Date.now() },
+      }),
+      deps,
+    );
+
+    expect(claimRequestId).toHaveBeenCalledWith(
+      deps.redis,
+      'req-first',
+      `player:${PLAYER_A}`,
+      300_000,
+    );
+    expect(handleChoose).toHaveBeenCalledTimes(1);
+  });
+
+  it('IR.3: messages without requestId skip the registry', async () => {
+    await handleMessage(ws, buf({ type: 'ping' }), deps);
+
+    expect(claimRequestId).not.toHaveBeenCalled();
+    const pong = findSent(ws, 'pong');
+    expect(pong).toBeDefined();
+  });
+
+  it('IR.4: claims use the config windowMs value', async () => {
+    vi.mocked(claimRequestId).mockResolvedValue(true);
+    (deps.config as unknown as { wsRequestIdReplayWindowMs: number }).wsRequestIdReplayWindowMs =
+      60_000;
+
+    await handleMessage(
+      ws,
+      buf({
+        type: 'duel:choose',
+        requestId: 'req-window',
+        payload: { duelId: '42', choice: 'CARA', timestamp: Date.now() },
+      }),
+      deps,
+    );
+
+    expect(claimRequestId).toHaveBeenCalledWith(
+      deps.redis,
+      'req-window',
+      `player:${PLAYER_A}`,
+      60_000,
+    );
   });
 });
 
