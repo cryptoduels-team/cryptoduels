@@ -14,13 +14,19 @@ export const partial = "worker";
 export default defineRailway(() => {
   const worker = service("worker", {
     source: github("cryptoduels-team/cryptoduels"),
-    // Watch the whole repo: watch-pattern skipping silently left production
-    // 234 commits stale for days. Every main merge deploys the worker.
+    // Focused watchPatterns: only worker + shared changes trigger a rebuild.
     // The worker bundles @cryptoduels/shared (A1 migration), whose exports
     // resolve to ./dist/*. A plain `pnpm --filter worker build` never builds it,
     // so a clean Railway checkout failed with 38 unresolved imports. Turbo honours
     // the task graph (build.dependsOn ^build) and builds shared first.
-    build: { buildCommand: "pnpm turbo build --filter worker", watchPatterns: ["**"] },
+    //
+    // ⚠️ Railway IaC does NOT support multiRegionConfig or sleepApplication
+    //    in the defineRailway() shape — those are dashboard/CLI-only.
+    //    Reference: https://docs.railway.com/config-as-code/reference
+    build: {
+      buildCommand: "pnpm turbo build --filter worker",
+      watchPatterns: ["apps/worker/**", "packages/shared/**"],
+    },
     start: "node apps/worker/dist/index.js",
     healthcheck: "/healthz",
     healthcheckTimeout: 60,

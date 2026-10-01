@@ -64,6 +64,7 @@ const mockConfig: Config = {
   vrfEstimatorGasPriceFloorGwei: 21,
   vrfEstimatorBufferBps: 15000,
   vrfCallbackGasLimit: 500_000,
+  wsRequestIdReplayWindowMs: 300_000,
 } as Config;
 
 describe('EventListener — dry-run', () => {

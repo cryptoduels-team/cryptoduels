@@ -19,6 +19,8 @@ import type { Mock } from 'vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { COIN_FLIP, PLAYER_1, PLAYER_2, TIER_1 } from '../../__tests__/factories/constants.js';
 import type { IMatchmakingQueue } from '../../infra/interfaces.js';
+// Import mocked logger for wide-event assertions
+import * as _sagaLoggerMod from '../../logger.js';
 import { MatchmakingQueue } from '../../matchmaking/queue.js';
 import {
   createDuelSaga,
@@ -27,11 +29,66 @@ import {
 } from './create-duel-saga.js';
 import { makeDeps, makeMatch } from './create-duel-saga-test-helpers.js';
 
+// ── Wide-event mock (shared across saga tests) ──────────────────────────
+
+let _sagaWideEvent: { action: string; fields: Record<string, unknown>; level: string } | undefined;
+
+vi.mock('../../logger.js', () => {
+  const loggerMock = {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+  };
+
+  class WideEvent {
+    public fields: Record<string, unknown> = {};
+
+    constructor(public action: string) {
+      _sagaWideEvent = { action: this.action, fields: this.fields, level: '' };
+    }
+
+    add(key: string, value: unknown): this {
+      this.fields[key] = value;
+      return this;
+    }
+
+    emit(level: string): void {
+      if (_sagaWideEvent) _sagaWideEvent.level = level;
+    }
+
+    info(): void {
+      this.emit('info');
+    }
+    debug(): void {
+      this.emit('debug');
+    }
+    warn(): void {
+      this.emit('warn');
+    }
+    error(): void {
+      this.emit('error');
+    }
+  }
+
+  return {
+    logger: loggerMock,
+    WideEvent,
+    get __sagaWideEvent() {
+      return _sagaWideEvent;
+    },
+    __resetSagasWideEvent: () => {
+      _sagaWideEvent = undefined;
+    },
+  };
+});
+
 // ── Tests ─────────────────────────────────────────────────────────────
 
 describe('createDuelSaga', () => {
   // Reset circuit breaker and idempotency set before each test
   beforeEach(() => {
+    (_sagaLoggerMod as any).__resetSagasWideEvent?.();
     resetDuelCircuitBreaker();
     resetProcessedEventKeys();
   });
@@ -327,6 +384,86 @@ describe('createDuelSaga', () => {
 
       // No eventKey → no dedup → both execute
       expect(deps.duelCreator.createDuel).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('Wide events (canonical log lines)', () => {
+    it('SW.1 — success emits wide event with outcome "ok" and duelId', async () => {
+      const deps = makeDeps();
+      const match = makeMatch();
+
+      vi.mocked(deps.duelCreator.createDuel).mockResolvedValue('0xdeadbeef');
+
+      await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
+
+      const we = (_sagaLoggerMod as any).__sagaWideEvent;
+      expect(we?.action).toBe('saga:duel:create');
+      expect(we?.fields.event).toBe('saga:duel:create');
+      expect(we?.fields.playerId).toBe(PLAYER_1);
+      expect(we?.fields.duelId).toBe('0xdeadbeef');
+      expect(we?.fields.gameType).toBe(COIN_FLIP);
+      expect(we?.fields.tierId).toBe(TIER_1);
+      expect(we?.fields.outcome).toBe('ok');
+      expect(we?.level).toBe('info');
+    });
+
+    it('SW.2 — failure emits wide event with outcome "error"', async () => {
+      const deps = makeDeps();
+      const match = makeMatch();
+
+      vi.mocked(deps.duelCreator.createDuel).mockRejectedValue(new Error('tx reverted'));
+
+      await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
+
+      const we = (_sagaLoggerMod as any).__sagaWideEvent;
+      expect(we?.action).toBe('saga:duel:create');
+      expect(we?.fields.outcome).toBe('error');
+      expect(we?.fields.errorCode).toBe('tx reverted');
+      expect(we?.level).toBe('error');
+    });
+
+    it('SW.3 — dedup emits wide event with outcome "rejected"', async () => {
+      const deps = makeDeps();
+      const match = makeMatch();
+      const eventKey = '0xaaa:dedup-test';
+
+      // First call establishes the eventKey
+      await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
+
+      (_sagaLoggerMod as any).__resetSagasWideEvent?.();
+
+      // Second call with same eventKey → deduped
+      await createDuelSaga(match, COIN_FLIP, TIER_1, deps, { eventKey });
+
+      const we = (_sagaLoggerMod as any).__sagaWideEvent;
+      expect(we?.action).toBe('saga:duel:create');
+      expect(we?.fields.outcome).toBe('rejected');
+      expect(we?.fields.errorCode).toBe('DUPLICATE_EVENT_KEY');
+      expect(we?.fields.event).toBe('saga:duel:create');
+    });
+
+    it('SW.4: wide event field set matches documented table (exact keys)', async () => {
+      const deps = makeDeps();
+      const match = makeMatch();
+
+      await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
+
+      const we = (_sagaLoggerMod as any).__sagaWideEvent;
+      const fieldKeys = new Set(Object.keys(we?.fields ?? {}));
+      // Only documented fields are allowed
+      const allowed = new Set([
+        'event',
+        'playerId',
+        'duelId',
+        'gameType',
+        'tierId',
+        'outcome',
+        'errorCode',
+        'latencyMs',
+      ]);
+      for (const key of fieldKeys) {
+        expect(allowed.has(key)).toBe(true);
+      }
     });
   });
 });

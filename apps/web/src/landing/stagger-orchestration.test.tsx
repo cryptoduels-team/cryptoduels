@@ -39,10 +39,16 @@ vi.mock('gsap', async () => {
       registerPlugin: vi.fn(),
       utils: actual.default.utils,
       fromTo: fromToSpy,
+      from: vi.fn(),
     },
   };
 });
 vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
+
+vi.mock('@/landing/gsap-config', () => ({
+  getSplitText: vi.fn(() => null),
+  quickTo: vi.fn().mockReturnValue(() => {}),
+}));
 
 import { GamesSection } from '@/landing/GamesSection';
 

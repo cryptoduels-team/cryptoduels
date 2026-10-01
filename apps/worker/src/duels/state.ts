@@ -11,11 +11,25 @@
  */
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
+import { DuelStatus } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { withJitter } from '../infra/jitter.js';
 import { logger } from '../logger.js';
 import { drawSeedKey, PENDING_DRAW_TTL_SECONDS } from './duel-draw-seed-key.js';
 import { scanRedisPendingDrawSeeds as _scanRedisPendingDrawSeeds } from './duel-draw-seed-recovery.js';
+import { canTransition, transition } from './duel-state-machine.js';
+
+/** Convert WorkerDuelStatus string to its on-chain numeric value. */
+function statusToNumber(status: WorkerDuelStatus): DuelStatus {
+  switch (status) {
+    case 'ACTIVE':
+      return DuelStatus.ACTIVE;
+    case 'RESOLVED':
+      return DuelStatus.RESOLVED;
+    case 'CANCELLED':
+      return DuelStatus.CANCELLED;
+  }
+}
 
 export const WorkerDuelStatus = {
   /** Waiting for VRF callback */
@@ -96,17 +110,23 @@ export class DuelStateManager {
       logger.warn('duel:resolve_unknown', { duelId });
       return;
     }
-    if (duel.status === WorkerDuelStatus.CANCELLED) {
-      // VRF callback arrived after timeout cancellation — on-chain state is authoritative.
-      // Allow the resolution to override the in-memory timeout cancellation.
-      logger.warn('duel:resolve_overriding_cancelled', {
-        duelId,
-        note: 'Late VRF callback overriding timeout cancellation — on-chain resolution is authoritative',
-      });
-    } else if (duel.status !== WorkerDuelStatus.ACTIVE) {
+    // Idempotent: resolving an already-resolved duel is a no-op.
+    if (duel.status === WorkerDuelStatus.RESOLVED) return;
+
+    // On-chain truth prevails: allow ACTIVE→RESOLVED and CANCELLED→RESOLVED
+    // (late VRF callback overriding a local timeout cancellation). Any other
+    // current state — notably a duel still PENDING when a late callback
+    // arrives — keeps the graceful warn-and-return: the machine rejects the
+    // move and the event handler must not crash on it.
+    const fromNum = statusToNumber(duel.status);
+    const forceResolve = duel.status === 'CANCELLED';
+    const ctx = forceResolve ? { forceResolve: true } : undefined;
+    if (fromNum === undefined || !canTransition(fromNum, DuelStatus.RESOLVED, ctx)) {
       logger.warn('duel:resolve_not_active', { duelId, status: duel.status });
       return;
     }
+    transition(fromNum, DuelStatus.RESOLVED, ctx);
+
     this.duels.set(duelId, {
       ...duel,
       status: WorkerDuelStatus.RESOLVED,
@@ -114,6 +134,12 @@ export class DuelStateManager {
       seed,
       resolvedAt: Date.now(),
     });
+    if (duel.status === WorkerDuelStatus.CANCELLED) {
+      logger.warn('duel:resolve_overriding_cancelled', {
+        duelId,
+        note: 'Late VRF callback overriding timeout cancellation — on-chain resolution is authoritative',
+      });
+    }
     logger.info('duel:resolved', { duelId, winner, gameType: duel.gameType });
   }
 
@@ -124,6 +150,16 @@ export class DuelStateManager {
       logger.warn('duel:cancel_unknown', { duelId });
       return;
     }
+    // Same graceful contract as resolve: cancelling a duel that is not in a
+    // cancellable state (PENDING race, already resolved) warns and returns —
+    // the machine rejects the move, the caller must not get a throw.
+    const fromNum = statusToNumber(duel.status);
+    if (fromNum === undefined || !canTransition(fromNum, DuelStatus.CANCELLED)) {
+      logger.warn('duel:cancel_not_active', { duelId, status: duel.status });
+      return;
+    }
+    transition(fromNum, DuelStatus.CANCELLED, undefined, 'cancel');
+
     this.duels.set(duelId, {
       ...duel,
       status: WorkerDuelStatus.CANCELLED,

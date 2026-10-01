@@ -28,14 +28,12 @@ import type { AuthenticatedWebSocket } from './types.js';
 
 // ── Mocks (logger only — rate-limiter intentionally NOT mocked) ───────
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
+vi.mock('./request-id-registry.js', () => ({
+  claimRequestId: vi.fn(),
+}));
+
+vi.mock('./dedup.js', () => ({
+  isDuplicateWsMessage: vi.fn(),
 }));
 
 // Domain command handlers — not under test here, just need them to not throw.

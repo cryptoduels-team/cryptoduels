@@ -11,6 +11,37 @@ import { NonceQueue } from './nonce-queue.js';
 
 const OPERATOR = '0x0000000000000000000000000000000000000001' as `0x${string}`;
 
+const loggerMock = vi.hoisted(() => ({
+  info: vi.fn(),
+  warn: vi.fn(),
+  error: vi.fn(),
+  debug: vi.fn(),
+}));
+
+vi.mock('../logger.js', () => ({
+  logger: loggerMock,
+  WideEvent: class {
+    private fields: Record<string, unknown> = {};
+    add(key: string, value: unknown) {
+      this.fields[key] = value;
+      return this;
+    }
+    emit(_level: string) {}
+    debug() {
+      this.emit('debug');
+    }
+    info() {
+      this.emit('info');
+    }
+    warn() {
+      this.emit('warn');
+    }
+    error() {
+      this.emit('error');
+    }
+  },
+}));
+
 function createMockPublicClient(txCount: number = 5) {
   return {
     getTransactionCount: vi.fn().mockResolvedValue(txCount),
@@ -111,8 +142,6 @@ describe('D3 — structured logging on sync errors', () => {
     const client = createMockPublicClient();
     client.getTransactionCount = vi.fn().mockRejectedValue(new Error('RPC timeout'));
 
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
-
     const queue = new NonceQueue(client, OPERATOR);
 
     const syncPromise = queue.sync();
@@ -126,14 +155,13 @@ describe('D3 — structured logging on sync errors', () => {
     }
 
     // GREEN: should call logger.error with structured JSON
-    expect(consoleErrorSpy).toHaveBeenCalled();
+    expect(loggerMock.error).toHaveBeenCalled();
 
-    consoleErrorSpy.mockRestore();
+    vi.clearAllMocks();
   });
 
   it('logs structured JSON on retry failure in processNext', async () => {
     const client = createMockPublicClient(5);
-    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const queue = new NonceQueue(client, OPERATOR);
     const preSyncPromise = queue.sync();
@@ -157,8 +185,8 @@ describe('D3 — structured logging on sync errors', () => {
     }
 
     // GREEN: should log structured error when sync() fails during retry
-    expect(consoleErrorSpy).toHaveBeenCalled();
+    expect(loggerMock.error).toHaveBeenCalled();
 
-    consoleErrorSpy.mockRestore();
+    vi.clearAllMocks();
   });
 });

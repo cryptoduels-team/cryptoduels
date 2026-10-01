@@ -12,5 +12,6 @@
  * The children always render immediately.
  */
 export { HeroReveal } from '@/landing/HeroReveal';
+export { LandingSmoothProvider } from '@/landing/LandingSmoothProvider';
 export { ScrollReveal } from '@/landing/ScrollReveal';
 export { StatsCounter } from '@/landing/StatsCounter';

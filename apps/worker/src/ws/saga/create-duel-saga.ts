@@ -23,7 +23,7 @@ import { DuelTxHashError } from '../../duels/creator.js';
 import { makeCircuitBreaker } from '../../infra/effect-circuit-breaker.js';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
-import { logger } from '../../logger.js';
+import { logger, WideEvent } from '../../logger.js';
 import {
   checkReceiptBeforeCompensate,
   compensate as sagaCompensate,
@@ -264,6 +264,7 @@ export async function createDuelSaga(
   options?: Readonly<SagaOptions>,
 ): Promise<void> {
   const { player1, player2 } = match;
+  const _wideStart = Date.now();
 
   // Idempotency check
   if (options?.eventKey) {
@@ -271,6 +272,15 @@ export async function createDuelSaga(
       if (await isAlreadyProcessed(options.eventKey, deps.redis)) {
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.info('saga:duel:dedup', { eventKey: options.eventKey, player1, player2 });
+        new WideEvent('saga:duel:create')
+          .add('event', 'saga:duel:create')
+          .add('playerId', player1)
+          .add('gameType', gameType)
+          .add('tierId', tierId)
+          .add('outcome', 'rejected')
+          .add('errorCode', 'DUPLICATE_EVENT_KEY')
+          .add('latencyMs', Date.now() - _wideStart)
+          .info();
         return;
       }
       await markProcessed(options.eventKey, deps.redis);
@@ -283,6 +293,15 @@ export async function createDuelSaga(
       if (await isAlreadyProcessed(options.eventKey)) {
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.info('saga:duel:dedup_fallback', { eventKey: options.eventKey, player1, player2 });
+        new WideEvent('saga:duel:create')
+          .add('event', 'saga:duel:create')
+          .add('playerId', player1)
+          .add('gameType', gameType)
+          .add('tierId', tierId)
+          .add('outcome', 'rejected')
+          .add('errorCode', 'DUPLICATE_EVENT_KEY')
+          .add('latencyMs', Date.now() - _wideStart)
+          .info();
         return;
       }
       await markProcessed(options.eventKey);
@@ -315,6 +334,15 @@ export async function createDuelSaga(
 
   try {
     await createSagaEngine(steps, ctx);
+    new WideEvent('saga:duel:create')
+      .add('event', 'saga:duel:create')
+      .add('playerId', player1)
+      .add('duelId', ctx.txHash?.toString())
+      .add('gameType', gameType)
+      .add('tierId', tierId)
+      .add('outcome', 'ok')
+      .add('latencyMs', Date.now() - _wideStart)
+      .info();
     return; // Success — all steps completed
   } catch (err) {
     ctx.error = err instanceof Error ? err.message : String(err);
@@ -355,6 +383,15 @@ export async function createDuelSaga(
 
   // Trust-chain: check receipt before compensating
   if (txHash && (await checkReceiptBeforeCompensate(txHash, player1, player2, deps))) {
+    new WideEvent('saga:duel:create')
+      .add('event', 'saga:duel:create')
+      .add('playerId', player1)
+      .add('duelId', txHash.toString())
+      .add('gameType', gameType)
+      .add('tierId', tierId)
+      .add('outcome', 'ok')
+      .add('latencyMs', Date.now() - _wideStart)
+      .info();
     return;
   }
 
@@ -403,6 +440,16 @@ export async function createDuelSaga(
     }
 
     // Sentry fatal would be emitted here in production
+    new WideEvent('saga:duel:create')
+      .add('event', 'saga:duel:create')
+      .add('playerId', player1)
+      .add('duelId', txHash?.toString())
+      .add('gameType', gameType)
+      .add('tierId', tierId)
+      .add('outcome', 'error')
+      .add('errorCode', ctx.error ?? 'irreversible_boundary_failure')
+      .add('latencyMs', Date.now() - _wideStart)
+      .error();
     return; // Do NOT compensate
   }
 
@@ -432,4 +479,16 @@ export async function createDuelSaga(
       /* best-effort — bus errors must not propagate */
     }
   }
+
+  // ── Wide event (canonical log line) ─────────────────────────────
+  new WideEvent('saga:duel:create')
+    .add('event', 'saga:duel:create')
+    .add('playerId', player1)
+    .add('duelId', ctx.txHash?.toString())
+    .add('gameType', gameType)
+    .add('tierId', tierId)
+    .add('outcome', 'error')
+    .add('errorCode', ctx.error ?? 'compensation_failed')
+    .add('latencyMs', Date.now() - _wideStart)
+    .error();
 }

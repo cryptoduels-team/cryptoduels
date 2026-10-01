@@ -238,6 +238,8 @@ export function buildTestDeps(): HandlerDeps {
       roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
       // No fallback endpoints in the BDD stub: buildRpcUrls keeps the primary only.
       roninRpcFallbackUrls: '',
+      // W1.1 dedup window: match the worker default.
+      wsRequestIdReplayWindowMs: 300000,
       roninWsUrl: '',
       roninWsApiKey: '',
       operatorPrivateKey:

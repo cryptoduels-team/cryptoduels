@@ -122,6 +122,29 @@ describe('config.ts — env loading and validation', () => {
 
       await expect(import('./config.js')).rejects.toThrow('PROCESS_EXIT');
     });
+
+    // CFG-23/24 pin the WS_REQUEST_ID_REPLAY_WINDOW_MS contract (idem dedup window).
+    it('CFG-23 defaults WS_REQUEST_ID_REPLAY_WINDOW_MS to 300000ms when unset', async () => {
+      setValidEnv();
+
+      const { config } = await import('./config.js');
+
+      expect(config.wsRequestIdReplayWindowMs).toBe(300_000);
+    });
+
+    it('CFG-24 honours an explicit WS_REQUEST_ID_REPLAY_WINDOW_MS and rejects values below 1000ms', async () => {
+      setValidEnv();
+      process.env.WS_REQUEST_ID_REPLAY_WINDOW_MS = '60000';
+
+      const { config } = await import('./config.js');
+      expect(config.wsRequestIdReplayWindowMs).toBe(60_000);
+
+      // Same module cache is reset per test; a below-floor value must abort boot.
+      vi.resetModules();
+      process.env.WS_REQUEST_ID_REPLAY_WINDOW_MS = '999';
+
+      await expect(import('./config.js')).rejects.toThrow('PROCESS_EXIT');
+    });
   });
 
   describe('required() / optional() — whitespace and quote stripping', () => {

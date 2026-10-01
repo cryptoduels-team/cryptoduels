@@ -81,6 +81,15 @@ export const QueueLeaveSchema = z.object({
 export const DuelChooseSchema = z.object({
   type: z.literal('duel:choose'),
   correlationId: optionalCorrelationId,
+  /**
+   * Client-generated requestId for deduplication.
+   *
+   * The worker deduplicates by playerId:requestId via Redis SET NX PX.
+   * Recommended client id: UUIDv7 (RFC 9562, May 2024) for time-sortable
+   * identifiers. Accepts opaque strings up to 64 chars.
+   *
+   * @see https://www.rfc-editor.org/rfc/rfc9562.html
+   */
   requestId: z.string().min(1).max(64),
   payload: z.object({
     duelId: BigIntDecimal,

@@ -13,6 +13,9 @@
  * - gsap-utils/pattern-quickTo: exported quickTo() wrapper
  * - gsap-react/pattern-plugin-registration: registerPlugin at module level
  * - gsap-plugins/config-plugin-registration: registerPlugin call present
+ * - gsap-plugins/config-splitText-registration: SplitText registered at module level
+ * - gsap-plugins/config-scrollSmoother-registration: ScrollSmoother registered at module level
+ * - gsap-scrolltrigger/config-scrollSmoother: ScrollSmoother.create usage
  */
 'use client';
 
@@ -39,6 +42,47 @@ async function _init() {
 
 // Init eagerly on import (async, doesn't block).
 _init();
+
+// ---------------------------------------------------------------------------
+// Lazy SplitText & ScrollSmoother init (plugin subpaths access DOM)
+// ---------------------------------------------------------------------------
+
+let _splitText: unknown = null;
+let _scrollSmoother: unknown = null;
+
+async function _initPlugins() {
+  if (_splitText && _scrollSmoother) return;
+  try {
+    const [{ SplitText }, { ScrollSmoother }] = await Promise.all([
+      import('gsap/SplitText'),
+      import('gsap/ScrollSmoother'),
+    ]);
+    _splitText = SplitText;
+    _scrollSmoother = ScrollSmoother;
+  } catch {
+    // Silent — plugins not available (SSR or test)
+  }
+}
+
+_initPlugins();
+
+// ---------------------------------------------------------------------------
+// Public plugin references — consumed by components (always wrapped in useGSAP)
+// ---------------------------------------------------------------------------
+
+/** Exposed SplitText constructor for use inside useGSAP callbacks.
+ * Returns null in SSR/test where the plugin failed to load.
+ */
+export function getSplitText(): unknown {
+  return _splitText;
+}
+
+/** Exposed ScrollSmoother constructor for use inside useGSAP callbacks.
+ * Returns null in SSR/test where the plugin failed to load.
+ */
+export function getScrollSmoother(): unknown {
+  return _scrollSmoother;
+}
 
 // ---------------------------------------------------------------------------
 // quickTo: pointer-reactive element rotation

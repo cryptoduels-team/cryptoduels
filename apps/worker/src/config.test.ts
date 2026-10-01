@@ -87,6 +87,7 @@ describe('config', () => {
         'vrfEstimatorGasPriceFloorGwei',
         'vrfEstimatorBufferBps',
         'vrfCallbackGasLimit',
+        'wsRequestIdReplayWindowMs',
       ] as const;
 
       for (const field of numericFields) {
