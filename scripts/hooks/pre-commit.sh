@@ -70,6 +70,17 @@ else
   echo "Supply-chain gate: node not found on PATH — skipping build-scripts allowlist check."
 fi
 
+# === Railway IaC drift guard ───
+# Asserts that .railway/railway.ts invariants hold before committing.
+if command -v node >/dev/null 2>&1; then
+  if ! node scripts/check-railway-iac.mjs; then
+    echo "Railway IaC guard: blocked — invariant violation in .railway/railway.ts. See above for details."
+    exit 1
+  fi
+else
+  echo "Railway IaC guard: node not found on PATH — skipping." >&2
+fi
+
 # === Audit-allowlist expiry gate (R4-policy-as-code) ===
 # Block commits where security-allowlist entries violate policy:
 #   expired expiresAt, missing expiresAt, future-dated reviewDate,

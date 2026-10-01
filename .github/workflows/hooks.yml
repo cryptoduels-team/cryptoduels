@@ -84,5 +84,8 @@ jobs:
       - name: Type-check guard code
         run: pnpm run type-check:hooks
 
+      - name: Railway IaC drift guard
+        run: node scripts/check-railway-iac.mjs
+
       - name: Hook tests (git hooks + Pi guards)
         run: pnpm run test:hooks
