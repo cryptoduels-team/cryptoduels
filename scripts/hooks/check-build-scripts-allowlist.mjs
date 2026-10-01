@@ -1,13 +1,13 @@
 /**
  * Supply-chain gate: block commits that add or bump dependencies with
  * install/postinstall lifecycle scripts unless they are listed in
- * `pnpm-workspace.yaml > onlyBuiltDependencies` (pnpm 10.6+ / 12+).
+ * `pnpm-workspace.yaml > allowBuilds` (pnpm 10.6+ / 12+).
  *
  * Exit 0 = allow, exit 1 = block (lifecycle script without allowlist entry).
  *
  * Designed for testability:
  *   - collectChangedDependencies(staged, head)  -> pure
- *   - parseOnlyBuiltDependencies(content)       -> pure
+ *   - parseAllowBuilds(content)       -> pure
  *   - queryRegistry(packageName, timeoutMs)     -> injectable
  *
  * Fail-open: network unreachable -> warn, allow (same as check-new-deps).
@@ -68,33 +68,24 @@ function collectChangedDependencies(staged, head) {
 }
 
 /**
- * Parse the onlyBuiltDependencies section from pnpm-workspace.yaml content.
+ * Parse the allowBuilds map from pnpm-workspace.yaml content (pnpm 12 setting; keys set to true are approved).
  * Supports both inline (`key: [a, b, c]`) and multi-line array format.
  */
-function parseOnlyBuiltDependencies(content) {
+function parseAllowBuilds(content) {
   const text = String(content ?? '');
 
-  // Multi-line array: onlyBuiltDependencies: [...]
-  // or: onlyBuiltDependencies:  (followed by `- item` lines)
-  // First try multi-line block format
-  const blockMatch = text.match(/onlyBuiltDependencies\s*:\s*\n([\s\S]*?)(?=\n[a-zA-Z]|$)/);
+  // pnpm 12 map form:
+  //   allowBuilds:
+  //     'pkg': true
+  // Approved packages are the keys whose value is `true`.
+  const blockMatch = text.match(/allowBuilds\s*:\s*\n([\s\S]*?)(?=\n[a-zA-Z]|$)/);
   if (blockMatch) {
-    const block = blockMatch[1];
     const items = [];
-    for (const line of block.split('\n')) {
-      const m = line.trim().match(/^-\s*['"]?([^'"]+)['"]?/);
+    for (const line of blockMatch[1].split('\n')) {
+      const m = line.trim().match(/^['"]?([^'":]+)['"]?\s*:\s*true/);
       if (m) items.push(m[1]);
     }
     if (items.length > 0) return items;
-  }
-
-  // Inline array: onlyBuiltDependencies: [item1, item2]
-  const inlineMatch = text.match(/onlyBuiltDependencies\s*:\s*\[([^\]]+)\]/);
-  if (inlineMatch) {
-    return inlineMatch[1]
-      .split(',')
-      .map((s) => s.trim().replace(/['"]/g, ''))
-      .filter(Boolean);
   }
 
   return [];
@@ -255,11 +246,11 @@ async function checkBuildScriptsAllowlist(opts) {
       // Has install script — check against allowlist
       if (onlyBuiltDeps.includes(queryName)) {
         warnings.push(
-          `WARNING: ${dep.name}@${dep.version} — ${path} (has install script, already in onlyBuiltDependencies allowlist)`,
+          `WARNING: ${dep.name}@${dep.version} — ${path} (has install script, already in allowBuilds allowlist)`,
         );
       } else {
         blocks.push(
-          `BLOCK: ${dep.name}@${dep.version} has install/postinstall script but is NOT in onlyBuiltDependencies (pnpm-workspace.yaml). Add it to the allowlist before committing.`,
+          `BLOCK: ${dep.name}@${dep.version} has install/postinstall script but is NOT in allowBuilds (pnpm-workspace.yaml). Add it to the allowlist before committing.`,
         );
       }
     }
@@ -320,14 +311,12 @@ if (isMainModule(import.meta.url, process.argv[1])) {
     }
   }
 
-  // Parse onlyBuiltDependencies from pnpm-workspace.yaml
+  // Parse allowBuilds from pnpm-workspace.yaml
   const workspaceContent = readPnpmWorkspace(readFileSync, 'pnpm-workspace.yaml');
-  const onlyBuiltDeps = parseOnlyBuiltDependencies(workspaceContent);
+  const onlyBuiltDeps = parseAllowBuilds(workspaceContent);
 
   if (onlyBuiltDeps.length === 0) {
-    console.error(
-      'WARN: onlyBuiltDependencies not found in pnpm-workspace.yaml — allowlist check skipped',
-    );
+    console.error('WARN: allowBuilds not found in pnpm-workspace.yaml — allowlist check skipped');
     process.exit(0);
   }
 
@@ -359,6 +348,6 @@ export {
   collectChangedDependencies,
   extractAliasPackage,
   isMainModule,
-  parseOnlyBuiltDependencies,
+  parseAllowBuilds,
   queryRegistry,
 };
