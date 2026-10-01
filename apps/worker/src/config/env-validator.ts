@@ -1,17 +1,26 @@
 /**
  * Environment configuration — validated at startup using Zod.
  *
- * The Zod schema mirrors the exact validation rules of the previous hand-rolled
- * validators (required, optional, validatePrivateKey, validateAddress, optionalInt,
- * optionalPositiveInt) so behavior is preserved verbatim.
+ * The Zod schema is defined in env-schema.ts and mirrors the exact validation
+ * rules of the hand-rolled validators (required, optional, validatePrivateKey,
+ * validateAddress, optionalInt, optionalPositiveInt) so behaviour is preserved
+ * verbatim.
  *
- * STARTUP AUDITS are kept at module level (run after config is built), exactly as before.
+ * STARTUP AUDITS are kept at module level (run after config is built), exactly
+ * as before.
  */
 
-import { z } from 'zod';
+import type { z } from 'zod';
 import { OriginValidator } from '../auth/origin-validator.js';
 import { logger } from '../logger.js';
 import { resolveBotEnabled } from '../matchmaking/bot-network-gate.js';
+import { envSchema, parseSafeInt } from './env-schema.js';
+
+// ---------------------------------------------------------------------------
+// Re-export parseSafeInt for callers that need per-var access
+// ---------------------------------------------------------------------------
+
+export { parseSafeInt };
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -35,20 +44,6 @@ export function optional(name: string, fallback: string): string {
   const raw = process.env[name];
   if (raw === undefined) return fallback;
   return raw.trim().replace(/^['"]|['"]$/g, '');
-}
-
-/**
- * Parse a cleaned env value as a safe integer.
- * Rejects NaN, non-integers, and values that lose precision (Number.isSafeInteger).
- * Returns the parsed integer or calls process.exit(1) with a structured error.
- */
-export function parseSafeInt(value: string): number {
-  const n = Number(value);
-  if (!Number.isFinite(n) || !Number.isInteger(n) || !Number.isSafeInteger(n)) {
-    logger.error('config:invalid_safe_int', { value });
-    process.exit(1);
-  }
-  return n;
 }
 
 // ---------------------------------------------------------------------------
@@ -87,7 +82,8 @@ export function validateAddress(value: string, name: string): `0x${string}` {
 
 /**
  * Read an optional env var and parse it as a safe integer.
- * Falls back to the provided default. Logs and exits if the value is present but not a valid safe integer.
+ * Falls back to the provided default. Logs and exits if the value is present
+ * but not a valid safe integer.
  */
 export function optionalInt(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -98,9 +94,10 @@ export function optionalInt(name: string, fallback: number): number {
 }
 
 /**
- * Read an optional env var and parse it as a strictly positive safe integer (>= 1).
- * Refuses 0, negative numbers, NaN, and empty strings — values that would
- * silently brick the running service (e.g. cap=0 -> reject every connection).
+ * Read an optional env var and parse it as a strictly positive safe integer
+ * (>= 1). Refuses 0, negative numbers, NaN, and empty strings — values that
+ * would silently brick the running service (e.g. cap=0 → reject every
+ * connection).
  */
 export function optionalPositiveInt(name: string, fallback: number): number {
   const raw = process.env[name];
@@ -116,133 +113,13 @@ export function optionalPositiveInt(name: string, fallback: number): number {
 }
 
 // ---------------------------------------------------------------------------
-// Zod 4 schema — mirrors all hand-rolled validators above
-// ---------------------------------------------------------------------------
-
-/** Strip quotes from a value that might be undefined (missing env var). */
-const stripOptionalQuotes = z.coerce
-  .string()
-  .transform((s: string) => s.trim().replace(/^['"]|['"]$/g, ''));
-
-/** Integer field: strip quotes, coerce to safe int, validate, apply default. */
-const intField = (def: number): z.ZodType<number> =>
-  z.coerce
-    .string()
-    .transform((s) => {
-      const cleaned = s.trim().replace(/^['"]|['"]$/g, '');
-      if (cleaned === '') return def;
-      return parseSafeInt(cleaned);
-    })
-    .default(def);
-
-/** Integer field with min constraint. */
-const intFieldMin = (def: number, min: number): z.ZodType<number> =>
-  z.coerce
-    .string()
-    .transform((s) => {
-      const cleaned = s.trim().replace(/^['"]|['"]$/g, '');
-      if (cleaned === '') return def;
-      const n = parseSafeInt(cleaned);
-      if (n < min) {
-        throw Object.assign(new Error(`Expected int >= ${min}, got "${cleaned}"`), {
-          issues: [{ code: 'too_small', minimum: min, type: 'integer', path: [] }],
-        });
-      }
-      return n;
-    })
-    .default(def);
-
-const envSchema = z.object({
-  // Integer fields
-  PORT: intField(8080),
-  CHAIN_ID: intField(202601),
-
-  // Required string fields (guaranteed present by pre-check)
-  RONIN_RPC_URL: stripOptionalQuotes,
-  /** Comma-separated RPC fallback URLs (e.g. `https://rpc2,https://rpc3`). Primary is always RONIN_RPC_URL. */
-  RONIN_RPC_FALLBACK_URLS: stripOptionalQuotes.default(''),
-  RONIN_WS_URL: stripOptionalQuotes.default(''),
-  RONIN_WS_API_KEY: stripOptionalQuotes.default(''),
-
-  // Operator wallet — validated by validatePrivateKey()
-  OPERATOR_PRIVATE_KEY: stripOptionalQuotes,
-
-  // Contract addresses — validated by validateAddress()
-  VAULT_ADDRESS: stripOptionalQuotes,
-  USDC_ADDRESS: stripOptionalQuotes,
-  VRF_ADDRESS: stripOptionalQuotes,
-
-  // SIWE
-  SIWE_DOMAINS: stripOptionalQuotes.default('cryptoduels.gg,*.vercel.app'),
-  SIWE_DOMAIN: stripOptionalQuotes.default(''),
-  SIWE_VERBOSE_AUTH_LOG: stripOptionalQuotes.default('false'),
-  WAYPOINT_CLIENT_ID: stripOptionalQuotes.optional(),
-  NODE_ENV: stripOptionalQuotes.default('development'),
-
-  // Origins
-  ALLOWED_ORIGINS: stripOptionalQuotes.default(
-    'https://cryptoduels.gg,https://www.cryptoduels.gg,https://*.vercel.app,http://localhost:3000',
-  ),
-
-  // Limits
-  DRAINING_SECONDS: intField(30),
-  MAX_QUEUE_WAIT_MS: intField(60_000),
-  MAX_CONNECTIONS_PER_IP: intFieldMin(3, 1),
-
-  // Redis
-  REDIS_URL: stripOptionalQuotes.default(''),
-
-  // Bot
-  BOT_ENABLED: stripOptionalQuotes.default('false'),
-  BOT_PRIVATE_KEY: stripOptionalQuotes.default(''),
-  BOT_ADDRESS: stripOptionalQuotes.default(''),
-  BOT_MATCH_DELAY_MS: intField(5000),
-
-  // VRF
-  TESTNET_VRF_ADDRESS: stripOptionalQuotes.default(''),
-  VRF_AUTO_FULFILL_QA: stripOptionalQuotes.default('false'),
-
-  // VRF timeout monitor
-  VAULT_DEPLOY_BLOCK: intField(0),
-  VRF_TIMEOUT_MS: intField(300000),
-  VRF_CHECK_INTERVAL_MS: intField(60000),
-
-  // RPC polling
-  RONIN_POLLING_INTERVAL_MS: intFieldMin(250, 50),
-
-  // Event listener
-  EVENTS_POLL_INTERVAL_MS: intField(2000),
-
-  // Duel Reaper
-  REAPER_INTERVAL_MS: intField(30_000),
-  REAPER_INSTANT_TIMEOUT_MS: intField(90_000),
-  REAPER_SKILL_TIMEOUT_MS: intField(150_000),
-  REAPER_EMERGENCY_TIMEOUT_BLOCKS: intField(300),
-  REAPER_VRF_TIMEOUT_BLOCKS: intField(20),
-
-  // Chess
-  TRUST_PROXY: stripOptionalQuotes.default('false'),
-  TRUSTED_PROXY_CIDRS: stripOptionalQuotes.default(''),
-  CHESS_TIME_LIMIT_MS: intField(60_000),
-  CHESS_MAX_CONCURRENT_GAMES: intField(100),
-  CHESS_BOT_DELAY_MIN_MS: intField(300),
-  CHESS_BOT_DELAY_MAX_MS: intField(800),
-  CHESS_DISCONNECT_GRACE_MS: intField(60_000),
-
-  // VRF fee estimator
-  VRF_ESTIMATOR_GAS_PRICE_FLOOR_GWEI: intField(21),
-  VRF_ESTIMATOR_BUFFER_BPS: intField(15_000),
-  VRF_CALLBACK_GAS_LIMIT: intField(500_000),
-});
-
-// ---------------------------------------------------------------------------
 // Config object — frozen after construction
 // ---------------------------------------------------------------------------
 
 /**
  * Parse environment variables against the Zod schema and build the config object.
- * All validation is done by the Zod schema; helpers above remain for callers that need
- * per-var access (e.g., startup audits that read raw env).
+ * All validation is done by the Zod schema; helpers above remain for callers
+ * that need per-var access (e.g., startup audits that read raw env).
  */
 function buildConfig() {
   // Validate required fields exist in process.env before Zod parsing.
@@ -294,12 +171,9 @@ function buildConfig() {
     siweDomains: OriginValidator.fromEnv(
       optional('SIWE_DOMAINS', optional('SIWE_DOMAIN', 'cryptoduels.gg,*.vercel.app')),
     ),
-    /**
-     * Integration debugging flag. When `true` AND `nodeEnv !== 'production'`, the
-     * SIWE verifier logs per-check booleans on auth failure to expose which gate
-     * rejected the message (engram #1707). In production the flag is IGNORED --
-     * uniform `auth:failed` log is always preserved to defeat timing oracles.
-     * Default `false`. Set to `true` only in `.env.integration`.
+    /** Integration debugging flag. When true AND nodeEnv !== production, logs
+     * per-check auth failure details (engram #1707). Ignored in production.
+     * Default false. Set only in .env.integration.
      */
     siweVerboseAuthLog: raw.SIWE_VERBOSE_AUTH_LOG === 'true',
     /** Waypoint Client ID from Developer Console. Undefined = Waypoint auth disabled. */
@@ -320,20 +194,11 @@ function buildConfig() {
     /** Max wait time in queue before timeout (default: 60s) */
     maxQueueWaitMs: raw.MAX_QUEUE_WAIT_MS,
 
-    /**
-     * Redis URL -- optional. When set, enables Redis-backed matchmaking, checkpoint
-     * persistence, player mutex, and pub/sub coordination for multi-instance deploys.
-     * When empty, all state stays in-process memory (single-instance mode).
-     * Railway injects this automatically when a Redis plugin is added.
-     */
+    /** Redis URL -- optional; enables Redis-backed matchmaking, checkpoint, mutex, pub/sub */
     redisUrl: raw.REDIS_URL,
 
     // --- Bot configuration ---
-    /**
-     * Enable transparent bot opponent for testnet.
-     * Effective value is gated by resolveBotEnabled -- always false on mainnet
-     * regardless of BOT_ENABLED env var. See matchmaking/bot-network-gate.ts.
-     */
+    /** Bot opponent for testnet — gated by resolveBotEnabled (always false on mainnet) */
     botEnabled: resolveBotEnabled(raw.BOT_ENABLED === 'true', raw.CHAIN_ID),
     /** Bot wallet private key (testnet only) */
     botPrivateKey:
@@ -378,17 +243,8 @@ function buildConfig() {
 
     /**
      * Polling interval for the on-chain event listener HTTP fallback (default: 2000ms).
-     * Active only when the WebSocket primary is down -- one poll per Ronin L2 block.
-     *
-     * Calibrated to the MEASURED block time: Ronin L2 produces a block every ~2s
-     * (mainnet RPC sampled 2026-05-28; CryptoDuelsVault constants and
-     * recover-stuck-duel.ts independently confirm ~2s on Saigon). The OP Stack
-     * "100-200ms" figure was a migration proposal, never the production cadence.
-     *
-     * Polling faster than the block cadence only burns the shared HTTP RPC budget
-     * (~140k req/day): at 2000ms a sustained fallback is ~65k/day; the prior 250ms
-     * was ~8 polls/block (budget risk). Lower via EVENTS_POLL_INTERVAL_MS only if
-     * ops want tighter fallback latency and have RPC headroom.
+     * Ronin L2 block cadence: ~2s. At 2000ms a sustained fallback is ~65k/day
+     * (budget: 140k/day). Prior 250ms was ~8 polls/block — budget risk.
      */
     eventsPollIntervalMs: raw.EVENTS_POLL_INTERVAL_MS,
 
@@ -405,23 +261,15 @@ function buildConfig() {
     reaperVrfTimeoutBlocks: raw.REAPER_VRF_TIMEOUT_BLOCKS,
 
     // --- Chess game configuration ---
-    /**
-     * When `true`, the worker reads `X-Forwarded-For` from upstream proxies for
-     * IP-based rate limiting -- but ONLY if the immediate TCP peer is listed in
-     * `TRUSTED_PROXY_CIDRS`. When `false` (default), `socket.remoteAddress` is
-     * used directly. The WsServer constructor emits a structured warn when this
-     * is false and a deployment env var (RAILWAY_*, RENDER, FLY_APP_NAME, VERCEL,
-     * etc.) is detected.
+    /** When true, reads X-Forwarded-For from upstream proxies for IP-based
+     * rate limiting — only if the immediate TCP peer is in TRUSTED_PROXY_CIDRS.
+     * Emits a structured warn when false + deployment env var detected.
      */
     trustProxy: raw.TRUST_PROXY === 'true',
 
     /**
-     * Comma-separated list of trusted-proxy CIDR ranges (e.g.
-     * `10.0.0.0/8,172.16.0.0/12,127.0.0.1/32`). Consumed by `extractClientIp`
-     * to decide whether the immediate TCP peer is a proxy whose XFF can be
-     * trusted. Empty by default -- when `trustProxy=true` is set without any
-     * CIDRs, the helper falls back to `socket.remoteAddress` (see startup audit
-     * `ws:trust_proxy_no_cidrs_configured` below).
+     * Trusted-proxy CIDR ranges consumed by `extractClientIp` to decide whether
+     * the immediate TCP peer's XFF can be trusted. Empty by default.
      */
     trustedProxyCidrs: Object.freeze(
       raw.TRUSTED_PROXY_CIDRS.split(',')
@@ -429,13 +277,7 @@ function buildConfig() {
         .filter((entry) => entry.length > 0),
     ) as readonly string[],
 
-    /**
-     * Max concurrent WebSocket connections from a single client IP. Capped at
-     * the upgrade-handler to absorb cheap DoS attempts. Raise via env when NAT
-     * collision becomes a problem in production (tracked separately --
-     * tech-debt/ws/per-ip-cap-nat-collision). Must be >= 1 -- values of 0 or
-     * below would reject every connection and silently brick the worker.
-     */
+    /** Max concurrent WebSocket connections from a single client IP. Must be >= 1 */
     maxConnectionsPerIp: raw.MAX_CONNECTIONS_PER_IP,
 
     /** Time limit per player in milliseconds (default: 1 min bullet) */
@@ -493,7 +335,7 @@ if (optional('BOT_ENABLED', 'false') === 'true' && !config.botEnabled) {
  * is a misconfiguration: the helper safely falls back to `socket.remoteAddress`
  * but the operator clearly intended to trust XFF. Logging this at startup
  * surfaces the gap before traffic arrives, mirroring the `bot:disabled_by_network_gate`
- * audit pattern above. No behavior change -- the WARN is the contract.
+ * audit pattern above. No behaviour change -- the WARN is the contract.
  */
 if (config.trustProxy && config.trustedProxyCidrs.length === 0) {
   logger.warn('ws:trust_proxy_no_cidrs_configured', {
@@ -525,7 +367,7 @@ if (config.trustProxy && config.trustedProxyCidrs.length === 0) {
  * the `SiweVerifier` already refuses to emit verbose details because of its
  * `nodeEnv !== 'production'` guard. This audit log makes that refusal visible
  * at startup so operators see the misconfig in the boot logs and can fix the
- * upstream env before a real incident. Cheap defense-in-depth, no behavior change
+ * upstream env before a real incident. Cheap defense-in-depth, no behaviour change
  * (defaults to false, so the production happy path is silent).
  */
 if (config.nodeEnv === 'production' && config.siweVerboseAuthLog) {
@@ -542,7 +384,7 @@ if (config.nodeEnv === 'production' && config.siweVerboseAuthLog) {
  * (`vrfAutoFulfillQa`, default false) already prevents the broken call,
  * but the worker should say so at startup instead of silently skipping it.
  * Mirrors the `bot:disabled_by_network_gate` and `config:siwe_verbose_in_prod_ignored`
- * audit pattern -- the WARN is the contract, no behavior change.
+ * audit pattern -- the WARN is the contract, no behaviour change.
  */
 if (config.testnetVrfAddress) {
   logger.warn('config:testnet_vrf_address_set', {

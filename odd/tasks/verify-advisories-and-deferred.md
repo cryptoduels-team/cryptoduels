@@ -39,7 +39,7 @@ Evidencia: commits de la fase 2 en la rama chore/verify-reports-resolution-20260
 
 ## Diferidas accionables (sin decisión de producto)
 
-- [x] D1 `ws` 8.21.3 → 8.22.0 (release actual; minimumReleaseAge cumplido)
+- [ ] D1 `ws` 8.21.3 → 8.22.0 — **diferido**: 8.22.0 no es un release de seguridad y el gate de madurez de 7 días lo bloquea; el rango declarado (`^8.21.3`) la admitirá en la próxima ventana de dependencias (ver docs/verify-resolution-2026-09-30.md)
 - [x] D2 Biome `noUnusedImports` / `noUnusedVariables` a nivel warn
 - [x] D3 `ReentrancyAttacker.sol` + test de reentrada
 - [x] D4 Offline page PWA + wiring Serwist (si la API oficial lo soporta)
