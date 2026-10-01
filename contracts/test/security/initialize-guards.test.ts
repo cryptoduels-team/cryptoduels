@@ -41,13 +41,22 @@ async function expectZeroAddressRevert(paramIndex: number, paramName: string) {
   const { viem, vaultImpl, validArgs } = await deployUninitializedProxy();
 
   // Override one parameter with zero address
-  const args = [...validArgs] as `0x${string}`[];
+  type InitArgs = [
+    `0x${string}`,
+    `0x${string}`,
+    `0x${string}`,
+    `0x${string}`,
+    `0x${string}`,
+    `0x${string}`,
+    `0x${string}`,
+  ];
+  const args: InitArgs = [...validArgs];
   args[paramIndex] = zeroAddress;
 
   const initData = encodeFunctionData({
     abi: INITIALIZE_ABI,
     functionName: 'initialize',
-    args: [...args] as const,
+    args: args,
   });
 
   await assert.rejects(

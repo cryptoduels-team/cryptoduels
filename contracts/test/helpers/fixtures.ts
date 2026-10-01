@@ -59,17 +59,25 @@ type DeployedContract = { address: `0x${string}` };
  * version surfaces here at type-check time instead of at runtime.
  */
 
-/** Type for the return value of `getContract` with viem/const-typed ABI.
+/**
+ * Structural handle for a contract bound with {@link bindContract}.
  *
- * The const-typed ABI produces a proper `GetContractReturnType` with `.read`
- * and `.write` methods.
+ * viem 2.56 no longer exports a `Contract` type and the helper deliberately
+ * erases the ABI (it accepts untyped clients), so the read/write surfaces
+ * cannot be inferred. Declared once here rather than re-shimmed per test file.
+ * The index signatures stay loose (`unknown[]` args would force a cast at
+ * every call site); this is test scaffolding, never production code.
  */
-export type ContractHandle<TAbi extends readonly unknown[]> = GetContractReturnType<TAbi>;
+export type BoundContract = {
+  address: `0x${string}`;
+  read: Record<string, (...args: any[]) => any>;
+  write: Record<string, (...args: any[]) => any>;
+};
 
 /** Wrap viem's `getContract` — the only place `as any` is needed because
  * hardhat-viem's client types don't satisfy viem's internal `KeyedClient`
- * generic constraint (excess L2 action properties). Callers cast the result
- * to `GetContractReturnType<typeof abi>` to get full `.read`/`.write` typing.
+ * generic constraint (excess L2 action properties). Callers cast the result to
+ * `BoundContract` to get the loose `.read`/`.write` surfaces.
  */
 export function bindContract<const Abi extends readonly unknown[]>({
   abi,

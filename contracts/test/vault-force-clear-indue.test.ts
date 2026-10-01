@@ -16,7 +16,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { network } from 'hardhat';
 import {
-  type Contract,
   encodeAbiParameters,
   encodeFunctionData,
   keccak256,
@@ -26,9 +25,10 @@ import {
   zeroAddress,
 } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
+
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../generated/artifacts/MockVRFCoordinator.js';
-import { bindContract, INITIALIZE_ABI } from './helpers/fixtures.js';
+import { type BoundContract, bindContract, INITIALIZE_ABI } from './helpers/fixtures.js';
 
 const EMERGENCY_TIMEOUT = 300;
 const IN_DUEL_SLOT = 10n; // confirmed from storage-layouts/CryptoDuelsVault.baseline.json
@@ -98,14 +98,14 @@ async function deployV3Fixture() {
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
     client: { public: publicClient, wallet: owner },
-  }) as unknown as Contract<typeof Artifact_MockERC20.abi>;
+  }) as unknown as BoundContract;
 
   const vrfDeployed = await viem.deployContract('MockVRFCoordinator');
   const vrfCoordinator = bindContract({
     abi: Artifact_MockVRFCoordinator.abi,
     address: vrfDeployed.address,
     client: { public: publicClient, wallet: owner },
-  }) as unknown as Contract<typeof Artifact_MockVRFCoordinator.abi>;
+  }) as unknown as BoundContract;
 
   const resolver = await viem.deployContract('GameResolver');
   const vaultImpl = await viem.deployContract('CryptoDuelsVault', [vrfDeployed.address]);
@@ -130,12 +130,12 @@ async function deployV3Fixture() {
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
     client: { public: publicClient, wallet: owner },
-  }) as unknown as Contract<typeof Artifact_CryptoDuelsVault.abi>;
+  }) as unknown as BoundContract;
   const vaultV3 = bindContract({
     abi: V3_ABI,
     address: proxy.address,
     client: { public: publicClient, wallet: owner },
-  }) as unknown as Contract<typeof V3_ABI>;
+  }) as unknown as BoundContract;
 
   const MINT = parseUnits('1000', 6);
   await usdc.write.mint([player1.account.address, MINT]);

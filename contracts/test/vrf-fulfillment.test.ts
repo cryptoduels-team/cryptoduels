@@ -2,12 +2,18 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import type { WalletClient } from '@nomicfoundation/hardhat-viem/types';
 import { network } from 'hardhat';
-import { type Contract, decodeEventLog, encodeFunctionData, getAddress, parseUnits } from 'viem';
+import { decodeEventLog, encodeFunctionData, getAddress, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
+
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_TestnetVRFCoordinator } from '../generated/artifacts/TestnetVRFCoordinator.js';
 import { DUEL_FIELD as D, DuelStatus, TIER_1 } from './helpers/constants.js';
-import { bindContract, withActiveDuelFixture, withDepositsFixture } from './helpers/fixtures.js';
+import {
+  type BoundContract,
+  bindContract,
+  withActiveDuelFixture,
+  withDepositsFixture,
+} from './helpers/fixtures.js';
 
 // `D` se mantiene como alias local para no romper los 30+ usos `D.player1`,
 // `D.status`, etc. en este archivo. Apunta al `DUEL_FIELD` exportado en helpers
@@ -49,7 +55,7 @@ async function deployWithTestnetVRFFixture() {
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
     client: { public: publicClient, wallet: owner },
-  }) as unknown as Contract<typeof Artifact_MockERC20.abi>;
+  }) as unknown as BoundContract;
 
   // Deploy TestnetVRFCoordinator (owner = deployer = owner wallet by default)
   const testnetVRFDeployed = await viem.deployContract('TestnetVRFCoordinator');
@@ -57,7 +63,7 @@ async function deployWithTestnetVRFFixture() {
     abi: Artifact_TestnetVRFCoordinator.abi,
     address: testnetVRFDeployed.address,
     client: { public: publicClient, wallet: owner },
-  }) as unknown as Contract<typeof Artifact_TestnetVRFCoordinator.abi>;
+  }) as unknown as BoundContract;
 
   const resolver = await viem.deployContract('GameResolver');
 
@@ -82,7 +88,7 @@ async function deployWithTestnetVRFFixture() {
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
     client: { public: publicClient, wallet: owner },
-  }) as unknown as Contract<typeof Artifact_CryptoDuelsVault.abi>;
+  }) as unknown as BoundContract;
 
   // Mint & approve
   const MINT_AMOUNT = parseUnits('1000', 6);

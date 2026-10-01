@@ -236,6 +236,8 @@ export function buildTestDeps(): HandlerDeps {
       port: 8080,
       chainId: 202601,
       roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
+      // No fallback endpoints in the BDD stub: buildRpcUrls keeps the primary only.
+      roninRpcFallbackUrls: '',
       roninWsUrl: '',
       roninWsApiKey: '',
       operatorPrivateKey:
