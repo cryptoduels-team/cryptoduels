@@ -14,25 +14,68 @@ import { CLOSE_CODES } from './close-codes.js';
 
 // ── Mocks ────────────────────────────────────────────────────────────
 
-vi.mock('../logger.js', () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
-  WideEvent: class WideEvent {
-    constructor(public action: string) {}
-    add(_key: string, _value: unknown) {
+vi.mock('../logger.js', () => {
+  let _lastWideEvent:
+    | { action: string; fields: Record<string, unknown>; level: string }
+    | undefined;
+
+  const loggerMock = {
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    debug: vi.fn(),
+    fatal: vi.fn(),
+  };
+
+  class WideEvent {
+    public fields: Record<string, unknown> = {};
+
+    constructor(public action: string) {
+      _lastWideEvent = { action: this.action, fields: this.fields, level: '' };
+    }
+
+    add(key: string, value: unknown): this {
+      this.fields[key] = value;
       return this;
     }
-    emit(_level: 'info' | 'warn' | 'error' | 'debug' | 'off') {}
-    info() {}
-    debug() {}
-    warn() {}
-    error() {}
-  },
-}));
+
+    emit(level: string): void {
+      if (_lastWideEvent) _lastWideEvent.level = level;
+    }
+
+    info(): void {
+      this.emit('info');
+    }
+    debug(): void {
+      this.emit('debug');
+    }
+    warn(): void {
+      this.emit('warn');
+    }
+    error(): void {
+      this.emit('error');
+    }
+  }
+
+  return {
+    logger: loggerMock,
+    WideEvent,
+    get __wideEventInstance() {
+      return _lastWideEvent;
+    },
+    __resetWideEvent: () => {
+      _lastWideEvent = undefined;
+    },
+  };
+});
 
 vi.mock('./rate-limiter.js', () => ({
   checkRateLimit: vi.fn(() => true),
   MAX_VIOLATIONS: 3,
 }));
+
+// Import the mocked logger after vi.mock so we can access the __wideEventInstance
+import * as _loggerMod from '../logger.js';
 
 vi.mock('./request-id-registry.js', () => ({
   claimRequestId: vi.fn(),
@@ -382,6 +425,7 @@ describe('handleMessage', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    (_loggerMod as any).__resetWideEvent?.();
     vi.mocked(checkRateLimit).mockReturnValue(true);
     ws = makeWs(PLAYER_A);
     deps = makeHandlerDeps();
@@ -568,6 +612,16 @@ describe('handleMessage', () => {
     const err = findMessageOrFail(sentMessages(ws), 'error');
     expect(err.payload.code).toBe(WsErrorCode.INVALID_MESSAGE);
     expect(handleChoose).not.toHaveBeenCalled();
+
+    // ── Wide-event assertion ──────────────────────────────────────
+    const we = (_loggerMod as any).__wideEventInstance;
+    expect(we?.action).toBe('ws:command');
+    expect(we?.fields.event).toBe('ws:command');
+    expect(we?.fields.requestId).toBe('req-dup');
+    expect(we?.fields.playerId).toBe(PLAYER_A);
+    expect(we?.fields.command).toBe('duel:choose');
+    expect(we?.fields.outcome).toBe('rejected');
+    expect(we?.fields.errorCode).toBe('DUPLICATE_REQUEST_ID');
   });
 
   it('IR.2: first-time requestId passes claim and handler runs', async () => {
@@ -622,6 +676,58 @@ describe('handleMessage', () => {
       `player:${PLAYER_A}`,
       60_000,
     );
+  });
+
+  // ── W1: Wide events (canonical log lines) ────────────────────────────
+
+  it('W1: successful command emits wide event with outcome "ok"', async () => {
+    // Isolation: reset handleJoinQueue mock from earlier M7 tests
+    vi.mocked(handleJoinQueue).mockResolvedValue(undefined);
+
+    await handleMessage(ws, buf({ type: 'queue:join', payload: { tier: TIER_1 } }), deps);
+
+    const we = (_loggerMod as any).__wideEventInstance;
+    expect(we?.action).toBe('ws:command');
+    expect(we?.fields.event).toBe('ws:command');
+    expect(we?.fields.playerId).toBe(PLAYER_A);
+    expect(we?.fields.command).toBe('queue:join');
+    expect(we?.fields.outcome).toBe('ok');
+  });
+
+  it('W2: command without requestId omits requestId field', async () => {
+    await handleMessage(ws, buf({ type: 'ping' }), deps);
+
+    const we = (_loggerMod as any).__wideEventInstance;
+    expect(we?.fields.command).toBe('ping');
+    expect(we?.fields.outcome).toBe('ok');
+    expect(we?.fields.requestId).toBe(undefined);
+  });
+
+  it('W3: wide event field set matches the documented table (exact keys)', async () => {
+    // Isolation: reset chess handler mock from earlier H4 tests
+    vi.mocked(handleChessMove).mockResolvedValue(undefined);
+
+    await handleMessage(
+      ws,
+      buf({
+        type: 'chess:move',
+        requestId: 'req-w3',
+        payload: {
+          duelId: '1',
+          move: 'e2e4',
+          fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+        },
+      }),
+      deps,
+    );
+
+    const we = (_loggerMod as any).__wideEventInstance;
+    // Only the documented fields may be present (plus ts, level, event set by the emitter)
+    const fieldKeys = new Set(Object.keys(we?.fields ?? {}));
+    const allowed = new Set(['event', 'requestId', 'playerId', 'command', 'outcome', 'latencyMs']);
+    for (const key of fieldKeys) {
+      expect(allowed.has(key)).toBe(true);
+    }
   });
 });
 

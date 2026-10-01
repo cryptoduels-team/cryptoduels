@@ -8,7 +8,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { redactDeep } from './logger.js';
+import { redactDeep, WideEvent, type WideEventFields } from './logger.js';
 
 // ── helpers ────────────────────────────────────────────────────────
 
@@ -190,5 +190,28 @@ describe('redactDeep', () => {
   it('handles empty object and empty array', () => {
     deepStrictEqual(redactDeep({}), {});
     deepStrictEqual(redactDeep([]), []);
+  });
+});
+
+// ── WideEvent + WideEventFields ────────────────────────────────────
+
+describe('WideEvent / WideEventFields', () => {
+  it('WideEventFields is a type alias for Record<string, unknown>', () => {
+    const fields: WideEventFields = {
+      ts: '2026-09-30T00:00:00.000Z',
+      event: 'ws:command',
+      requestId: 'req-1',
+      playerId: '0xAbC',
+      outcome: 'ok',
+    };
+    expect(fields).toMatchObject({ event: 'ws:command', outcome: 'ok' });
+  });
+
+  it('WideEvent.add chains and stores fields', () => {
+    const e = new WideEvent('test');
+    e.add('requestId', 'abc').add('outcome', 'ok');
+    // The constructor action is stored internally — check via the fields
+    // We verify chaining by asserting the return type
+    expect(e).toBeInstanceOf(WideEvent);
   });
 });

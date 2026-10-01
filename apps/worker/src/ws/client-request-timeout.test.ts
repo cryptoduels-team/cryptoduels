@@ -16,15 +16,39 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as handlersModule from './handlers.js';
 import type { AuthenticatedWebSocket } from './types.js';
 
-vi.mock('../logger.js', () => ({
-  logger: {
-    info: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    debug: vi.fn(),
-    fatal: vi.fn(),
-  },
+// ── Mocks ────────────────────────────────────────────────────────────
+
+vi.mock('./request-id-registry.js', () => ({
+  claimRequestId: vi.fn(),
 }));
+
+vi.mock('./dedup.js', () => ({
+  isDuplicateWsMessage: vi.fn(),
+}));
+
+vi.mock('./saga/create-duel-saga.js', () => ({
+  createDuelSaga: vi.fn(),
+}));
+
+vi.mock('./saga/create-duel-saga-idempotency.js', () => ({
+  generateMatchEventKey: vi.fn(),
+}));
+
+vi.mock('./close-codes.js', () => ({
+  CLOSE_CODES: { RATE_LIMITED: 4200 },
+}));
+
+vi.mock('./commands/join-queue.js', () => ({ handleJoinQueue: vi.fn() }));
+vi.mock('./commands/leave-queue.js', () => ({ handleLeaveQueue: vi.fn() }));
+vi.mock('./commands/choose.js', () => ({ handleChoose: vi.fn() }));
+vi.mock('./commands/chess-move.js', () => ({ handleChessMove: vi.fn() }));
+vi.mock('./commands/chess-resign.js', () => ({ handleChessResign: vi.fn() }));
+vi.mock('./commands/chess-draw.js', () => ({
+  handleChessDrawOffer: vi.fn(),
+  handleChessDrawAccept: vi.fn(),
+}));
+vi.mock('./commands/pong-input.js', () => ({ handlePongPaddleInput: vi.fn() }));
+vi.mock('./commands/pong-resign.js', () => ({ handlePongResign: vi.fn() }));
 
 vi.mock('../matchmaking/bot.js', () => ({
   cancelBotMatch: vi.fn(),

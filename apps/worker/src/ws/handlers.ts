@@ -9,7 +9,7 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message';
 import { WsErrorCode, type WsErrorCodeValue } from '@cryptoduels/shared/types/ws-error-codes';
 import { WebSocket } from 'ws';
-import { logger } from '../logger.js';
+import { logger, WideEvent } from '../logger.js';
 // Session re-validation threshold used by _handleMessageBody.
 import { AUTH_SESSION_LIFETIME_MS, handleAuthMessage } from './auth-handlers.js';
 import { CLOSE_CODES } from './close-codes.js';
@@ -150,6 +150,14 @@ async function _handleMessageBody(
       deps.config.wsRequestIdReplayWindowMs,
     );
     if (!won) {
+      new WideEvent('ws:command')
+        .add('event', 'ws:command')
+        .add('requestId', msg.requestId)
+        .add('playerId', ws.address)
+        .add('command', msg.type)
+        .add('outcome', 'rejected')
+        .add('errorCode', 'DUPLICATE_REQUEST_ID')
+        .warn();
       logger.warn('ws:duplicate_request_id', {
         address: ws.address,
         requestId: msg.requestId,
@@ -247,6 +255,15 @@ async function _handleMessageBody(
   }
 
   if (timeoutId !== undefined) clearTimeout(timeoutId);
+
+  // ── Wide event (canonical log line) ─────────────────────────────
+  new WideEvent('ws:command')
+    .add('event', 'ws:command')
+    .add('playerId', ws.address)
+    .add('command', msg.type)
+    .add('requestId', 'requestId' in msg ? msg.requestId : undefined)
+    .add('outcome', 'ok')
+    .info();
 }
 
 // Handlers extracted to CQRS commands:

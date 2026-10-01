@@ -330,3 +330,27 @@ export class WideEvent {
     this.emit('error');
   }
 }
+
+/**
+ * Structured fields for a wide event (canonical log line).
+ *
+ * | Field       | Type           | Required | Example                              |
+ * |-------------|----------------|----------|--------------------------------------|
+ * | ts          | string         | ✅       | "2026-09-30T12:00:00.000Z"            |
+ * | level       | string         | ✅       | "info" | "warn" | "error" | "debug"  |
+ * | event       | string         | ✅       | "ws:command" | "saga:duel:create"            |
+ * | requestId   | string         | ⬚        | "req-abc123"                          |
+ * | playerId    | string         | ⬚        | "0xABCDEF...123456" (wallet address) |
+ * | duelId      | string\|number | ⬚        | 42 or "42"                            |
+ * | command     | string         | ⬚        | "queue:join" | "chess:move"           |
+ * | latencyMs   | number         | ⬚        | 42                                    |
+ * | outcome     | string         | ⬚        | "ok" | "error" | "rejected"          |
+ * | errorCode   | string         | ⬚        | "DUPLICATE_REQUEST_ID"               |
+ *
+ * @remarks
+ * Redaction is applied automatically at the logger boundary via `redactDeep`.
+ * Only `playerId` (wallet address) is exposed — no PII beyond that convention.
+ * `latencyMs` and `duelId` are bigint-safe — the logger serialises them via
+ * `bigIntReplacer` before `JSON.stringify`.
+ */
+export type WideEventFields = Record<string, unknown>;

@@ -18,7 +18,7 @@ checked off only after its outcome and checks were observed.
   number. Acceptance: cursor is opaque (signed/encoded keyset, not an offset the client
   can forge), stable under inserts, bounded by a max page size; UI keeps working; no
   base64-of-offset obfuscation.
-- [ ] W1.3 **Signature redaction in logs** — `apps/worker/src/logger.ts` has no redaction
+- [x] W1.3 **Signature redaction in logs** — `apps/worker/src/logger.ts` has no redaction
   path. Acceptance: signature-like fields (`signature`, `sig`, `message`, `authorization`,
   private keys) are redacted at the logger boundary, not at call sites; a test proves a
   nested/array payload cannot leak a signature.
@@ -71,4 +71,4 @@ checked off only after its outcome and checks were observed.
 
 | Task | Commit | Checks |
 | ---- | ------ | ------ |
-| W1.1 | `bd2e967b` | `tsc --noEmit`: 0 errors; `npx vitest run src/ws src/config.branches.test.ts` (exclude stryker-tmp + apps/web/ws): 80 test files, 703 tests (touched files re-run: 69 passed); `npx biome check --write`: clean. Sources: Redis Docs — redis.io/docs/latest/commands/set/ (SET NX/PX atomic since 2.6.12; SETNX deprecated); RFC Editor — RFC 9562, May 2024, obsoletes RFC 4122 (UUIDv7 recommended id shape). |
+| W1.3 | `706019e2` | `tsc --noEmit`: 0 errors; `npx vitest run src/logger` + `npx vitest run src/ws src/duels`: 89 test files, 804 tests (783 ws/duels + 21 logger); `npx biome check --write`: clean. Sources: OWASP WebSocket Security Cheat Sheet — https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html; pino redaction docs — https://github.com/pinojs/pino/blob/main/docs/redaction.md. |
