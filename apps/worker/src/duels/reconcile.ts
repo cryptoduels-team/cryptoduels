@@ -48,72 +48,7 @@ export async function reconcileDuelState(
     return;
   }
 
-  // VRF recovery: for each ACTIVE duel with a non-zero vrfRequestHash,
-  // read the VRF coordinator contract to check if the request was already
-  // fulfilled (event was missed). The VRF Coordinator v2 stores a uint256
-  // `fee` field — a positive value means the request was fulfilled.
-  const vrfAddress = config.vrfAddress as `0x${string}` | undefined;
-  if (vrfAddress) {
-    const vrfAbi = [
-      {
-        inputs: [{ internalType: 'bytes32', name: 'requestHash', type: 'bytes32' }],
-        name: 'requests',
-        outputs: [
-          { internalType: 'address', name: 'requester', type: 'address' },
-          { internalType: 'address', name: 'callbackAddress', type: 'address' },
-          { internalType: 'bytes4', name: 'callbackFunctionId', type: 'bytes4' },
-          { internalType: 'uint256', name: 'fee', type: 'uint256' },
-          { internalType: 'bytes', name: 'data', type: 'bytes' },
-        ],
-        stateMutability: 'view',
-        type: 'function',
-      },
-    ] as const;
-    for (const duel of activeDuels) {
-      const duelId = duel.duelId.toString();
-      try {
-        const onChainDuel = await publicClient.readContract({
-          address: config.vaultAddress as `0x${string}`,
-          abi: vaultAbi,
-          functionName: 'duels',
-          args: [duel.duelId],
-        });
-        const tuple = onChainDuel as readonly unknown[];
-        if (!Array.isArray(tuple) || tuple.length < DUEL_FIELD.VRF_REQUEST_HASH + 1) continue;
-        const vrfHash = tuple[DUEL_FIELD.VRF_REQUEST_HASH] as `0x${string}`;
-        if (vrfHash === `0x${'0'.repeat(64)}`) continue;
-
-        // Read VRF coordinator to check if fulfilled.
-        // Stryker disable next-line CallExpression: log line; removal alters no behavior
-        logger.info('reconcile:vrf_check', { duelId, vrfHash: `${vrfHash.slice(0, 18)}...` });
-        const result = await publicClient
-          .readContract({
-            address: vrfAddress,
-            abi: vrfAbi,
-            functionName: 'requests',
-            args: [vrfHash],
-          })
-          .catch(() => null);
-        if (result && Array.isArray(result)) {
-          const fields = result as unknown[];
-          if (fields.length >= 5) {
-            const fee = (fields[3] as bigint) ?? 0n;
-            if (fee > 0n) {
-              // VRF already fulfilled — treat as resolved.
-              logger.info('reconcile:vrf_fulfilled_heal', {
-                duelId,
-                reason: 'vrf_coordinator_shows_fulfilled',
-              });
-              duelState.resolveDuel(duelId, zeroAddress, 0n);
-            }
-          }
-        }
-      } catch {
-        // VRF check is best-effort — a failure here does not block reconciliation
-      }
-    }
-  }
-
+  // VRF recovery: for each ACTIVE duel, read the vault's authoritative
   logger.info('reconcile:start', { activeDuelCount: activeDuels.length });
   let staleCount = 0;
   let errorCount = 0;
@@ -141,6 +76,21 @@ export async function reconcileDuelState(
         );
       }
       const onChainStatus = Number(tuple[DUEL_FIELD.STATUS]);
+
+      // Authoritative VRF signal: skill duels stay ACTIVE on-chain after the
+      // callback stores the seed, so a missed DuelSeedStored event leaves the
+      // local state unaware. Never fabricate a resolution from a guess (a VRF
+      // request's `fee` is set at request time, not at fulfilment) — surface it
+      // so the pending-draw resume path settles the duel.
+      if (
+        tuple.length >= DUEL_FIELD.DRAW_SEED_STORED + 1 &&
+        tuple[DUEL_FIELD.DRAW_SEED_STORED] === true
+      ) {
+        logger.warn('reconcile:vrf_seed_on_chain', {
+          duelId,
+          note: 'Seed stored on-chain; resume pending draw if the duel is still active',
+        });
+      }
 
       if (onChainStatus === ON_CHAIN_STATUS.PENDING) {
         // PENDING = duel slot not initialized on-chain — unexpected for a tracked duel

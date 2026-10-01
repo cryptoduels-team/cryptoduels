@@ -35,6 +35,22 @@ export function parseRpcUrls(raw: string): string[] {
     .filter((s) => s.length > 0);
 }
 
+/**
+ * Ordered, de-duplicated RPC endpoints: the primary URL always comes first so
+ * configuring fallbacks never silently drops it.
+ */
+export function buildRpcUrls(primary: string, fallbacksRaw: string): string[] {
+  const seen = new Set<string>();
+  const urls: string[] = [];
+  for (const url of [primary, ...parseRpcUrls(fallbacksRaw)]) {
+    const trimmed = url.trim();
+    if (trimmed.length === 0 || seen.has(trimmed)) continue;
+    seen.add(trimmed);
+    urls.push(trimmed);
+  }
+  return urls;
+}
+
 /** Ronin mainnet chain definition */
 const ronin: Chain = {
   id: 2020,
@@ -116,10 +132,10 @@ export function createClients(cfg: Config): Clients {
   // RPC. Post-L2 Ronin OP Stack block time is 100-200ms. 250ms polls every
   // ~1 block, keeping receipt-detection latency under ~250ms without over-
   // polling the rate-limited RPC (100 req/s). See operator-wallet-management § 17.
-  const fallbackUrls = parseRpcUrls(cfg.roninRpcFallbackUrls ?? '');
+  const rpcUrls = buildRpcUrls(cfg.roninRpcUrl, cfg.roninRpcFallbackUrls ?? '');
   const transport =
-    fallbackUrls.length > 0
-      ? fallback(fallbackUrls.map((url) => http(url, { timeout: 10_000 })))
+    rpcUrls.length > 1
+      ? fallback(rpcUrls.map((url) => http(url, { timeout: 10_000 })))
       : http(cfg.roninRpcUrl, { timeout: 10_000 });
 
   const rawPublicClient = createPublicClient({
@@ -137,8 +153,8 @@ export function createClients(cfg: Config): Clients {
   // Volume caps and key-rotation are enforced at the tx-send layer
   // (operator-wallet-management § 10-11), not in this factory.
   const walletTransport =
-    fallbackUrls.length > 0
-      ? fallback(fallbackUrls.map((url) => http(url, { timeout: 15_000 })))
+    rpcUrls.length > 1
+      ? fallback(rpcUrls.map((url) => http(url, { timeout: 15_000 })))
       : http(cfg.roninRpcUrl, { timeout: 15_000 });
 
   const walletClient = createWalletClient({

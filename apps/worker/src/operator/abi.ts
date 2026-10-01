@@ -20,6 +20,8 @@ export const DUEL_FIELD = {
   STATUS: 5,
   CREATED_BLOCK: 6,
   VRF_REQUEST_HASH: 7,
+  DRAW_SEED: 8,
+  DRAW_SEED_STORED: 9,
 } as const;
 
 export const vaultAbi = [

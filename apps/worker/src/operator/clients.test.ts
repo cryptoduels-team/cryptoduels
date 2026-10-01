@@ -162,8 +162,35 @@ describe('createClients — gas floor 20 gwei', () => {
   });
 });
 
-/** Tests for parseRpcUrls (RPC fallback URL parsing). */
-import { parseRpcUrls } from './clients.js';
+/** Tests for parseRpcUrls / buildRpcUrls (RPC fallback URL parsing). */
+import { buildRpcUrls, parseRpcUrls } from './clients.js';
+
+describe('buildRpcUrls', () => {
+  it('always keeps the primary endpoint first', () => {
+    expect(buildRpcUrls('https://primary', 'https://backup')).toEqual([
+      'https://primary',
+      'https://backup',
+    ]);
+  });
+
+  it('returns only the primary when no fallbacks are configured', () => {
+    expect(buildRpcUrls('https://primary', '')).toEqual(['https://primary']);
+  });
+
+  it('de-duplicates the primary when it is also listed as a fallback', () => {
+    expect(buildRpcUrls('https://primary', 'https://primary,https://backup')).toEqual([
+      'https://primary',
+      'https://backup',
+    ]);
+  });
+
+  it('ignores empty entries and surrounding whitespace', () => {
+    expect(buildRpcUrls('https://primary', ' , https://backup , ')).toEqual([
+      'https://primary',
+      'https://backup',
+    ]);
+  });
+});
 
 describe('parseRpcUrls', () => {
   it('returns empty array for empty string', () => {
