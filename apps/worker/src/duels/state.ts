@@ -17,7 +17,7 @@ import { withJitter } from '../infra/jitter.js';
 import { logger } from '../logger.js';
 import { drawSeedKey, PENDING_DRAW_TTL_SECONDS } from './duel-draw-seed-key.js';
 import { scanRedisPendingDrawSeeds as _scanRedisPendingDrawSeeds } from './duel-draw-seed-recovery.js';
-import { transition } from './duel-state-machine.js';
+import { canTransition, transition } from './duel-state-machine.js';
 
 /** Convert WorkerDuelStatus string to its on-chain numeric value. */
 function statusToNumber(status: WorkerDuelStatus): DuelStatus {
@@ -114,13 +114,18 @@ export class DuelStateManager {
     if (duel.status === WorkerDuelStatus.RESOLVED) return;
 
     // On-chain truth prevails: allow ACTIVE→RESOLVED and CANCELLED→RESOLVED
-    // (late VRF callback overriding a local timeout cancellation).
+    // (late VRF callback overriding a local timeout cancellation). Any other
+    // current state — notably a duel still PENDING when a late callback
+    // arrives — keeps the graceful warn-and-return: the machine rejects the
+    // move and the event handler must not crash on it.
     const fromNum = statusToNumber(duel.status);
-    transition(
-      fromNum,
-      DuelStatus.RESOLVED,
-      duel.status === 'CANCELLED' ? { forceResolve: true } : undefined,
-    );
+    const forceResolve = duel.status === 'CANCELLED';
+    const ctx = forceResolve ? { forceResolve: true } : undefined;
+    if (fromNum === undefined || !canTransition(fromNum, DuelStatus.RESOLVED, ctx)) {
+      logger.warn('duel:resolve_not_active', { duelId, status: duel.status });
+      return;
+    }
+    transition(fromNum, DuelStatus.RESOLVED, ctx);
 
     this.duels.set(duelId, {
       ...duel,
@@ -145,8 +150,14 @@ export class DuelStateManager {
       logger.warn('duel:cancel_unknown', { duelId });
       return;
     }
-    // Enforce transition through the state machine (throws on illegal transitions).
+    // Same graceful contract as resolve: cancelling a duel that is not in a
+    // cancellable state (PENDING race, already resolved) warns and returns —
+    // the machine rejects the move, the caller must not get a throw.
     const fromNum = statusToNumber(duel.status);
+    if (fromNum === undefined || !canTransition(fromNum, DuelStatus.CANCELLED)) {
+      logger.warn('duel:cancel_not_active', { duelId, status: duel.status });
+      return;
+    }
     transition(fromNum, DuelStatus.CANCELLED, undefined, 'cancel');
 
     this.duels.set(duelId, {
