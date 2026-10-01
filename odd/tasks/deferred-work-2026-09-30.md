@@ -145,3 +145,27 @@ checked off only after its outcome and checks were observed.
 4. `R3-statusToNumber-undefined-fallthrough` — make statusToNumber total or exhaustive.
 5. `R3-wide-event-missing-error-path` — wide event does not cover the error path in
    handlers.
+
+## Native inspection results (2026-10-01, lineage review-d9edaf9535de4ef9)
+
+Extracted from the native state (`.git/gentle-ai/review-transactions/v2/<lineage>/review-state.json`,
+`state.admitted_role_results[*].value.result.findings`) after the terminal stop:
+
+- **R4-001 (CRITICAL, resilience) — REAL, FIXED** (`cdfd0524`, PR #1363): the pino
+  migration dropped `bigIntReplacer`; bigint log details could throw at the call site.
+  `redactDeep` now stringifies BigInt (`123n`) in the same boundary walk; tests pin it.
+- **R1-pnpm-allowbuilds-key / R1-hook-allowlist-parse — the finding was wrong.** pnpm 12's
+  lifecycle-script setting IS `allowBuilds` (map) — the reviewer applied pnpm 10 semantics
+  (`onlyBuiltDependencies` no longer exists, verified against https://pnpm.io/settings).
+  Renaming it per the finding broke Vercel's install (ERR_PNPM_IGNORED_BUILDS). Reverted in
+  `82bf4258` (PR #1364); the real half of the finding (the gate parsing a key pnpm never
+  read) is fixed — the gate now parses the `allowBuilds` map.
+- **R1-adr-contradiction (SUGGESTION) — FIXED** in PR #1363: ADR-0012 documents the
+  two-layer redaction strategy accurately now.
+- **R1-pino-redact-depth (WARNING) — ACCEPTED, documented** in ADR-0012: pino slow-redact
+  covers exact top-level paths; compound/nested keys rely on `redactDeep` suffix matching.
+- **R1-requestid-burned-on-failure (WARNING)** — remains a registered follow-up.
+
+Incident note: the finding-driven rename was itself the production incident. Standard
+applied: every "setting does not exist" claim must be checked against the INSTALLED
+major's settings reference before touching config.
