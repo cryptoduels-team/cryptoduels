@@ -57,7 +57,7 @@ Totales: **0 VIOLATION reales confirmadas de código de producción en 8 de 9 sk
 - [x] `industrial-brutalist-ui/no-border-radius` — NOT_IMPL real: sin `--radius.*0`;
   la skill es `opt_in` y el estilo brutalista no está aplicado en CryptoDuels.
 - [x] `redesign-existing-projects/shadcn-customized` — **regla actualizada**
-- [x] `redesign-existing-projects/incremental-migration` — NOT_IMPL real: sin feature flags. **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [ ] `redesign-existing-projects/incremental-migration` — NOT_IMPL real: sin feature flags. **(deferred — docs/verify-resolution-2026-09-30.md)**
 - [ ] NOT_IMPL restantes por `llm-eval` (no ejecutables con `--no-agents`, 7 reglas):
   `high-end-visual-design/semantic-headings`, `design-taste-frontend/use-client-isolation`,
   `web-design-guidelines/{delayed-feedback, middleware-deprecated, video-over-gif}`,

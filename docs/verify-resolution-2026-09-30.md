@@ -98,3 +98,41 @@ verificados como already-ok / falso positivo.
   `evmVersion: "amsterdam"` con solc 0.8.28 rompería la compilación; la regla
   `evm-version-pinned` se corrigió con esa restricción.
 - Next.js 16.3.6/16.3.7 (GHSA-vcvr-r3jv-pc5j, RCE en next/og): 16.3.7 ya instalado.
+
+## Native review outcome (RDD, 2026-10-01)
+
+El candidato completo (12 commits, ~140 archivos) excedió el presupuesto de contexto de los
+reviewers (`lens_context_budget_exceeded`), así que se revisó como una secuencia encadenada
+de slices en worktrees ligados, cada uno con su propia transacción:
+
+| Slice | Alcance | Resultado |
+|---|---|---|
+| 1 | worker core (inDuel pre-flight, WsErrorNumber, Readonly) | approved + acknowledged (74e9dbe4) |
+| 2 | env Zod + recovery/resilience/operator | escalado 2× por causalidad desconocida → corregido → approved + acknowledged |
+| 3 | web (DataTable, memo, GSAP, SEO, PWA, error-code migration) | approved + acknowledged (1118a0a0) |
+| 4 | contracts/tests/quick wins | approved + acknowledged (5616b26e..0d8f35b8) |
+| 5 | reglas de skills (50 archivos) | approved + acknowledged (5263c5c0) |
+| 6 | docs, reportes marcados, fixture, regla final | approved + acknowledged (fef431cb..4b3f9e22) |
+
+Los dos escalados del slice 2 produjeron findings reales, corregidos en la rama:
+
+- `R3-shutdown-watchdog-cleared-on-error` → `47f23a4f` (el watchdog se desarmaba en `finally`
+  aunque un paso del drain fallara).
+- `R3-vrf-fee-heuristic` (corroborado) + `R3-fallback-transport-drops-primary` → `48f21c8f`
+  (el heuristic `fee > 0` marcaba como resuelto un duelo pendiente; y configurar fallbacks
+  descartaba el RPC primario).
+
+### Advisories no bloqueantes (trabajo posterior, nunca motivo de re-review)
+
+- worker: `R3-poll-budget`, `R3-stuck-cancel-gas`, `R3-stuck-recovery-unwired`,
+  `R3-shutdown-negative-timeout`, `R3-int-strictness`, `R3-reauth-dead-age-check`
+  (rama muerta preexistente en el chequeo de antigüedad de re-auth).
+- web: `R3-pong-not-found-toast-regression` y `R3-error-descriptions-dropped`
+  (la migración a `WsErrorNumber` unificó los códigos CHESS/PONG en `DUEL_NOT_FOUND`),
+  `R3-mock-context-identity`, `R3-pending-timeout-type-holes`, `R3-chess-illegal-move-code`.
+- métricas/env: `R2/R3/R4-metrics-label-rename` (el prefijo `cryptoduels_` se aplicó a las
+  etiquetas; revisar dashboards externos antes de exponerlas), `R3-zod-url-api`,
+  `R3-draining-watchdog-comment`.
+- skills: 11 advisories de precisión de reglas (regex foundry, notas duplicadas, etc.).
+
+Los advisories quedan como trabajo separado; ninguna review se re-ejecuta por ellos.
