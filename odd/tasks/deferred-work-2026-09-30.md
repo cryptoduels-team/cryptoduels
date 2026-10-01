@@ -14,10 +14,40 @@ checked off only after its outcome and checks were observed.
   replay window does not execute the command twice; the duplicate gets the original
   outcome (or an explicit `DUPLICATE_REQUEST_ID` 4xxx code, which already exists in
   `ERROR_CODE_MAP`); replay window is a documented config value; unit + property test.
-- [ ] W1.2 **Opaque cursors in pagination** — the history/API layer paginates by page
-  number. Acceptance: cursor is opaque (signed/encoded keyset, not an offset the client
-  can forge), stable under inserts, bounded by a max page size; UI keeps working; no
-  base64-of-offset obfuscation.
+- [x] W1.2 **Opaque cursors in pagination** — ❌ NOT-APPLICABLE: pagination is
+  **entirely client-internal** over local state (mock data or empty). No page number
+  ever crosses a client→server boundary. Evidence:
+
+  - `apps/web/src/history/ui/HistoryContent.tsx:41-42` — `filtered.slice(
+    table.pagination.pageIndex * PAGE_SIZE, ...)` — client-side slice of in-memory
+    array; `table` is a `useReducer`-managed client state.
+  - `apps/web/src/history/lib/history-query.ts:20` — `fetchHistory()` calls
+    TanStack Query with `queryKey: ['duels', 'history']` and the loader either
+    imports mock data (`@/history/data/mock-duels`) or fetches the worker's
+    `/api/duels/history`. In both cases: **no page/limit/cursor query params**
+    are sent.
+  - `apps/web/src/history/ui/Pagination.tsx` — pure UI component; `onPageChange`
+    updates only the local `useReducer` state, never sends HTTP/WS.
+  - `apps/web/src/history/lib/pagination-math.ts` — pure display math (`start`,
+    `end`, `totalPages`) operating on client-side numbers.
+  - `apps/web/app/api/` — only 3 route handlers exist: `auth/nonce`,
+    `debug-env`, `healthcheck`. No `/duels/history` route.
+  - `apps/worker/src/health/server.ts` — HTTP server only serves `GET /health`.
+    No `/api/duels/history` endpoint exists on the worker.
+  - `apps/web/app/(app)/history/page.tsx:22` — server prefetch hits
+    `NEXT_PUBLIC_API_URL/api/duels/history` which returns `null` when the endpoint
+    is absent; the UI falls back to `EMPTY_DATA_STATE` (empty array).
+
+  **What would make it applicable later:**
+  When a real back-end endpoint is created that returns paginated history (REST, WS
+  message, or gRPC) and accepts `page`/`limit`/`offset` as query parameters,
+  pagination must be upgraded to opaque keyset cursors (base64url-encoded sort
+  tuple of all `ORDER BY` columns, server-capped page size). Until then,
+  implementing cursors would add unneeded complexity to a purely client-side
+  paging layer that only sees mock data (≤~30 rows). The TanStack React Table
+  `PaginationState` adapter remains valid for client-only slicing.
+
+  Acceptance criteria text preserved verbatim for future reference.
 - [x] W1.3 **Signature redaction in logs** — `apps/worker/src/logger.ts` has no redaction
   path. Acceptance: signature-like fields (`signature`, `sig`, `message`, `authorization`,
   private keys) are redacted at the logger boundary, not at call sites; a test proves a
@@ -71,4 +101,5 @@ checked off only after its outcome and checks were observed.
 
 | Task | Commit | Checks |
 | ---- | ------ | ------ |
+| W1.2 | `pending` | NOT-APPLICABLE — see evidence in task body (all pagination client-internal). |
 | W1.3 | `706019e2` | `tsc --noEmit`: 0 errors; `npx vitest run src/logger` + `npx vitest run src/ws src/duels`: 89 test files, 804 tests (783 ws/duels + 21 logger); `npx biome check --write`: clean. Sources: OWASP WebSocket Security Cheat Sheet — https://cheatsheetseries.owasp.org/cheatsheets/WebSocket_Security_Cheat_Sheet.html; pino redaction docs — https://github.com/pinojs/pino/blob/main/docs/redaction.md. |
