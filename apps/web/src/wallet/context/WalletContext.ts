@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, use } from 'react';
+import { createContext, useContext } from 'react';
 
 /**
  * Unified wallet context — shared between mock and real providers.
@@ -27,11 +27,29 @@ export interface WalletContextValue {
 export const WalletContext = createContext<WalletContextValue | null>(null);
 
 export function useWallet(): WalletContextValue {
-  const ctx = use(WalletContext);
+  const ctx = useContext(WalletContext);
   if (!ctx) {
     throw new Error(
       'useWallet must be used inside WalletShell (MockWalletProvider or Web3Provider)',
     );
   }
   return ctx;
+}
+
+/**
+ * Provider-optional wallet reader.
+ *
+ * Returns the context value when a WalletShell provider is present, or `null`
+ * when the component renders outside one (e.g. the landing page, which is
+ * deliberately mounted without wallet providers for SEO — see the route-group
+ * layout split). Callers must degrade: no no-op connect buttons, no throws.
+ *
+ * Prefer the strict `useWallet()` for components that legitimately require the
+ * provider (duels, lobby, withdraw) — it keeps the loud programming-error guard.
+ */
+export function useWalletOptional(): WalletContextValue | null {
+  // useContext — the canonical hook for unconditional context reads
+  // (react.dev/reference/react/useContext). use(context) is reserved for
+  // conditional reads; this hook always reads.
+  return useContext(WalletContext);
 }
