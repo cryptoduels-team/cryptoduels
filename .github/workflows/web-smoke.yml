@@ -1,0 +1,180 @@
+# Web smoke gate: production build + `next start` + GET `/` = 200.
+#
+# WHY this workflow exists:
+#   PR #1367 context — commit 1118a0a0 moved WalletShell/WsShell out of the
+#   root layout into the (app)/(matchmaking) route groups, and the landing
+#   (`app/page.tsx`) still rendered a component calling `useWallet()`. The
+#   production build succeeded, every unit test passed (component tests mock
+#   the wallet module), and `next build` did not catch it either because `/`
+#   is a dynamic route that prerender never executes. Vercel then served
+#   HTTP 500 on cryptoduels.vercel.app. This workflow is the net for that
+#   exact failure class: build the web app the way production does, boot
+#   `next start`, and assert the landing and a control route answer 200 with
+#   real content — a plain HTTP check, deliberately not Playwright, because
+#   the regression surfaced as a status code before any browser assertion
+#   could run.
+#
+# Build fidelity:
+#   No NEXT_PUBLIC_* flags are injected here. The e2e workflow builds with
+#   mock flags because its specs assume them; this build mirrors shipping
+#   output (env defaults from packages/shared, like a Vercel build without
+#   project env). Mock-flag inlining would test a bundle production never
+#   ships.
+#
+# Cost note (free tier, ~2,000 min/month): one job ≈ 4 min, path-filtered
+# to changes that can affect the web build. If minutes ever get tight, this
+# is the first gate to move to schedule-only — but the PR gate is what
+# catches the regression before deploy, which is its whole point.
+#
+# Trigger: pull_request to main AND push to main (same reasoning as
+# type-check.yml: the gate on main catches drift between merges).
+# Advisory only: branch protection rules are unavailable on the current
+# plan, so like type-check.yml this check is advisory unless promoted.
+
+name: Web Smoke
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/web/**'
+      - 'packages/shared/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - '.github/workflows/web-smoke.yml'
+  push:
+    branches: [main]
+    # Deliberately duplicated: workflow files must not rely on YAML anchors
+    paths:
+      - 'apps/web/**'
+      - 'packages/shared/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'turbo.json'
+      - '.github/workflows/web-smoke.yml'
+  workflow_dispatch:
+
+# A PR push supersedes the previous run on the same ref instead of queueing
+# behind it; a push to main is a different group, so a merge never cancels a
+# PR run still in flight.
+concurrency:
+  group: web-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: Prod build + SSR 200 (landing + control route)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      # Pin all third-party actions to a full commit SHA (renovate-friendly
+      # comment carries the human-readable version). This is the OpenSSF
+      # Scorecard recommendation: tags are mutable, SHAs are not.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The workflow never consumes git or gh credentials (same audit
+          # baseline as e2e.yml, 2026-09-23).
+          persist-credentials: false
+
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          # No .nvmrc or engines.node in this repo; pin to a current LTS.
+          # Matches local development on Node 22 LTS.
+          node-version: '22'
+          # Cache the pnpm store: every saved minute counts against the 2,000-min free quota.
+          cache: 'pnpm'
+
+      - name: Verify pnpm
+        run: |
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
+          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
+
+      - name: Install dependencies
+        # --frozen-lockfile is the default in CI for pnpm but we set it
+        # explicitly so the intent is unmistakable in PR review.
+        run: pnpm install --frozen-lockfile
+
+      # Production-faithful build: no NEXT_PUBLIC_* overrides (see header).
+      # turbo builds packages/shared first (^build), which a bare `next
+      # build` on a clean checkout would miss (TS6305 on the declaration
+      # output).
+      - name: Build web (production fidelity)
+        run: pnpm turbo build --filter=web...
+
+      # Boot the production server and keep its log on disk: if any check
+      # below fails, the failure step dumps the log — for an SSR throw that
+      # log carries the exact stack (that is how 1118a0a0's regression
+      # presented locally, and how CI should present it too).
+      - name: Start production server
+        working-directory: apps/web
+        run: |
+          pnpm exec next start -p 3111 > /tmp/next-smoke.log 2>&1 &
+          echo $! > /tmp/next-smoke.pid
+
+      # The gate itself. Poll until the socket answers (any status) so a
+      # slow boot never flaks, then assert:
+      #   1. GET /        = 200 — the landing (the route that regressed).
+      #   2. Landing body renders brand content and is not a Next.js error
+      #      document (id="__next_error__"), so a 200-but-broken render
+      #      cannot sneak through either.
+      #   3. GET /privacy = 200 — control route on the same root layout;
+      #      it stayed 200 during the regression, which is what scoped the
+      #      failure to the landing tree in the first place.
+      - name: Smoke assertions
+        working-directory: apps/web
+        run: |
+          set -euo pipefail
+          code="000"
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /tmp/landing.html -w '%{http_code}' http://127.0.0.1:3111/ || true)
+            [ "$code" != "000" ] && break
+            sleep 1
+          done
+          echo "GET / -> $code"
+          if [ "$code" != "200" ]; then
+            echo "::error title=Smoke failed::Landing GET / answered $code (expected 200). Server log follows."
+            cat /tmp/next-smoke.log
+            exit 1
+          fi
+          if grep -q "__next_error__" /tmp/landing.html; then
+            echo "::error title=Smoke failed::Landing answered 200 but the body is a Next.js error document."
+            exit 1
+          fi
+          if ! grep -q "CryptoDuels" /tmp/landing.html; then
+            echo "::error title=Smoke failed::Landing HTML does not contain expected brand content."
+            exit 1
+          fi
+          for route in /privacy /terms; do
+            c=$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:3111$route")
+            echo "GET $route -> $c"
+            if [ "$c" != "200" ]; then
+              echo "::error title=Smoke failed::Control route $route answered $c (expected 200). Server log follows."
+              cat /tmp/next-smoke.log
+              exit 1
+            fi
+          done
+          echo "Smoke checks passed."
+
+      # Flush the server log into the job output even when the gate passed,
+      # so the boot trace is always one click away, then stop the server.
+      - name: Server log and cleanup
+        if: always()
+        working-directory: apps/web
+        run: |
+          cat /tmp/next-smoke.log || true
+          if [ -f /tmp/next-smoke.pid ]; then
+            kill "$(cat /tmp/next-smoke.pid)" 2>/dev/null || true
+          fi
