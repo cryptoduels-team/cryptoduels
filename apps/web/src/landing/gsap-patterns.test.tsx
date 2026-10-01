@@ -36,11 +36,17 @@ vi.mock('gsap', () => ({
     registerPlugin: vi.fn(),
     timeline: timelineSpy,
     fromTo: fromToInner,
+    from: vi.fn(),
     utils: { toArray: toArraySpy },
   },
 }));
 
 vi.mock('gsap/ScrollTrigger', () => ({ ScrollTrigger: {} }));
+
+vi.mock('@/landing/gsap-config', () => ({
+  getSplitText: vi.fn(() => null),
+  quickTo: vi.fn().mockReturnValue(() => {}),
+}));
 
 // Mock window.matchMedia for prefers-reduced-motion check
 Object.defineProperty(window, 'matchMedia', {
