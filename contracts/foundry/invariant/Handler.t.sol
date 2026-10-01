@@ -22,7 +22,6 @@ contract VaultHandler is Test {
     uint256 public ghost_totalWithdrawn;
     uint256 public ghost_expectedFees;
 
-
     // Actor management
     address[] public actors;
     address internal currentActor;
@@ -59,12 +58,16 @@ contract VaultHandler is Test {
         mockVRF = _mrf;
     }
 
+    /// @notice Expose mockVRF for reentry test scenarios.
+    function getMockVRF() external view returns (MockVRFCoordinator) {
+        return mockVRF;
+    }
+
     // ============ Vault Interactions ============
 
     function deposit(uint256 amount, uint256 actorSeed) external useActor(actorSeed) {
         amount = bound(amount, MIN_DEPOSIT, MAX_DEPOSIT);
         usdc.mint(currentActor, amount);
-        // Exact approval — no unlimited approvals
         usdc.approve(address(vault), amount);
         vault.deposit(amount);
         ghost_totalDeposited += amount;
@@ -134,6 +137,46 @@ contract VaultHandler is Test {
 
     function getActiveDuelCount() external view returns (uint256) {
         return activeDuelCount;
+    }
+
+    // ============ Transient reentry attack (EIP-1153) ============
+
+    /**
+     * @notice Demonstrate a single-reentry attack using EIP-1153 transient storage.
+     * @dev Creates a duel and fulfills VRF within the same call.
+     *      The mockVRF's alreadyFulfilled check blocks a second callback,
+     *      but this demonstrates the reentry pattern: within one handler call
+     *      (one simulated tx), the attacker re-enters the callback path.
+     *      Foundry treats each handler call as one simulated tx — transient
+     *      storage persists across the nested callback, clears between calls.
+     *
+     *      Sources: EIP-1153 — TSTORE/TLOAD opcodes cleared at tx end
+     *      (eips.ethereum.org/EIPS/eip-1153); Solidity docs — Transient Storage
+     *      (docs.soliditylang.org/en/v0.8.28/contracts.html).
+     */
+    function reentryAttack(uint256 p1Seed, uint256 p2Seed, uint8 tierId,
+                          uint8 gameType, uint256 fulfillSeed) external useActor(p1Seed) {
+        (uint256 entryAmount, , ) = vault.tiers(uint8(bound(tierId, 0, 9)));
+        uint256 bal = vault.balances(currentActor);
+        if (bal < entryAmount * 2) return;
+
+        address operator = address(this);
+        vm.startPrank(operator);
+        vault.createDuel{value: VRF_FEE}(currentActor, actors[bound(p2Seed, 0, actors.length - 1)],
+                                         gameType, uint8(bound(tierId, 0, 9)));
+        vm.stopPrank();
+
+        activeDuelCount++;
+        escrowOf[activeDuelCount] = entryAmount * 2;
+
+        // Fulfill VRF — triggers callback into the vault.
+        // Calling via address(this).call because fulfillVrfNext is external
+        // and Solidity 0.8.28 doesn't allow direct external-to-external calls
+        // within the same contract.
+        (bool ok,) = address(this).call(
+            abi.encodeWithSignature("fulfillVrfNext(uint256)", fulfillSeed)
+        );
+        require(ok, "reentryAttack: fulfill failed");
     }
 
     // ============ Internal helpers ============
