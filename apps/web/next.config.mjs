@@ -44,9 +44,21 @@ let configWithSerwist = nextConfig;
 if (!process.env.VERCEL) {
   try {
     const withSerwist = require('@serwist/next').default;
+    // Official @serwist/next offline pattern: precache the fallback page with a
+    // build revision (git SHA, so a changed offline page is re-fetched). A stale
+    // revision is safe; a git failure must not disable the whole service worker.
+    let revision = 'offline-1';
+    try {
+      revision =
+        process.env.VERCEL_GIT_COMMIT_SHA ??
+        require('node:child_process').execSync('git rev-parse HEAD', { encoding: 'utf-8' }).trim();
+    } catch {
+      // keep the static fallback revision
+    }
     configWithSerwist = withSerwist({
       swSrc: 'src/sw.ts',
       swDest: 'public/sw.js',
+      additionalPrecacheEntries: [{ url: '/~offline', revision }],
       disable: process.env.NODE_ENV === 'development',
     })(nextConfig);
   } catch {
