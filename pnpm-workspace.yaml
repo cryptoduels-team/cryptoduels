@@ -147,23 +147,10 @@ audit:
 # once the version ages past the cooldown.
 minimumReleaseAge: 1440
 
-# pnpm 11 blocks dependency build scripts by default (strictDepBuilds). Only
-# native-binary deps the project actually needs compiled are allowed; JS-only
-# postinstalls (appkit version-check, hardhat-deploy notice) stay denied to keep
-# the supply-chain surface minimal.
-allowBuilds:
-  '@parcel/watcher': true # native fs watcher (turbo/vite dev)
-  '@reown/appkit': false
-  '@sentry/cli': false
-  bufferutil: true # native ws frame buffer (worker is WS-heavy)
-  esbuild: true # platform binary — build (vite/tsup) fails without it
-  hardhat-deploy: false # node ./dist/postinstall.js — notice, non-native
-  keccak: true # native keccak256 (ethers/web3 on-chain hashing)
-  msgpackr-extract: false # optional native accelerator of msgpackr — pure-JS fallback suffices
-  sharp: true # native libvips (next/image optimization)
-  simple-git-hooks: true
-  unrs-resolver: true
-  utf-8-validate: true # native ws UTF-8 validation (worker WS)
+# pnpm 10.6+ (and 12) run dependency lifecycle scripts ONLY for packages
+# explicitly listed here (onlyBuiltDependencies). Everything else is denied.
+# Determined empirically: scanned node_modules for install/postinstall scripts
+# among the actual runtime dependencies used by this monorepo.
 patchedDependencies:
   "@graphprotocol/graph-cli@0.98.1": "patches/@graphprotocol__graph-cli@0.98.1.patch"
 minimumReleaseAgeExclude:
@@ -199,3 +186,12 @@ minimumReleaseAgeExclude:
 # workspace state file), so this setting removes the trigger while the root
 # cause needs a pnpm >= 12.4.1 toolchain.
 verifyDepsBeforeRun: false
+allowBuilds:
+  '@parcel/watcher': true
+  '@reown/appkit': true
+  bufferutil: true
+  esbuild: true
+  keccak: true
+  simple-git-hooks: true
+  unrs-resolver: true
+  utf-8-validate: true

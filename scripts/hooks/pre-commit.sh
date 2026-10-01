@@ -57,6 +57,19 @@ else
   echo "Supply-chain gate: node not found on PATH — skipping freshness check."
 fi
 
+# === Build-scripts allowlist gate (T6b) ===
+# Block commits that add or bump dependencies with install/postinstall
+# lifecycle scripts unless listed in onlyBuiltDependencies (pnpm 10.6+ / 12+).
+# References: https://pnpm.io/settings | https://pnpm.io/10.x/cli/approve-builds
+if command -v node >/dev/null 2>&1; then
+  if ! node scripts/hooks/check-build-scripts-allowlist.mjs; then
+    echo "Supply-chain gate: blocked — a staged dependency has lifecycle scripts but is NOT in onlyBuiltDependencies. See above for details."
+    exit 1
+  fi
+else
+  echo "Supply-chain gate: node not found on PATH — skipping build-scripts allowlist check."
+fi
+
 # === Audit-allowlist expiry gate (R4-policy-as-code) ===
 # Block commits where security-allowlist entries violate policy:
 #   expired expiresAt, missing expiresAt, future-dated reviewDate,
