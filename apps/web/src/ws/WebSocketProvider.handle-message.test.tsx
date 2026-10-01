@@ -189,7 +189,29 @@ describe('WebSocketProvider — handleMessage flow', () => {
     expect(toast.error).toHaveBeenCalledWith('Error', String(WsErrorCode.HEARTBEAT_TIMEOUT));
   });
 
-  it('WP.11 — DUEL_NOT_FOUND error does NOT trigger toast (expected during chess timeout)', () => {
+  it('WP.11 — CHESS_GAME_NOT_FOUND does NOT trigger toast (expected during chess timeout)', () => {
+    renderHook(() => useWsContext(), { wrapper: makeWrapper() });
+    act(() =>
+      capturedOnMessage?.({
+        type: 'error',
+        payload: { code: WsErrorCode.CHESS_GAME_NOT_FOUND },
+      } as ServerMessage),
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('WP.11b — PONG_GAME_NOT_FOUND does NOT trigger toast (expected during pong timeout)', () => {
+    renderHook(() => useWsContext(), { wrapper: makeWrapper() });
+    act(() =>
+      capturedOnMessage?.({
+        type: 'error',
+        payload: { code: WsErrorCode.PONG_GAME_NOT_FOUND },
+      } as ServerMessage),
+    );
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('WP.11c — DUEL_NOT_FOUND DOES trigger toast (generic, not benign)', () => {
     renderHook(() => useWsContext(), { wrapper: makeWrapper() });
     act(() =>
       capturedOnMessage?.({
@@ -197,7 +219,7 @@ describe('WebSocketProvider — handleMessage flow', () => {
         payload: { code: WsErrorCode.DUEL_NOT_FOUND },
       } as ServerMessage),
     );
-    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith('Error', 'Duelo no encontrado.');
   });
 
   it('WP.12 — duel:resolved invalidates vault balances predicate + duels.all', () => {

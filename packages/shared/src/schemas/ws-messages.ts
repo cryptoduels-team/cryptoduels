@@ -309,6 +309,8 @@ export const WsErrorMessagePayloadSchema = z.object({
     z.literal(WsErrorCode.AUTH_EXPIRED),
     z.literal(WsErrorCode.AUTH_FAILED),
     z.literal(WsErrorCode.DUEL_NOT_FOUND),
+    z.literal(WsErrorCode.CHESS_GAME_NOT_FOUND),
+    z.literal(WsErrorCode.PONG_GAME_NOT_FOUND),
     z.literal(WsErrorCode.CHOICE_INVALID),
     z.literal(WsErrorCode.CHOICE_TIMEOUT),
     z.literal(WsErrorCode.INTERNAL_ERROR),

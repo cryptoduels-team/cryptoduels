@@ -37,8 +37,12 @@ export const WsErrorCode = {
   AUTH_EXPIRED: 4030,
   /** 4031 — Auth failed (SIWE signature invalid) */
   AUTH_FAILED: 4031,
-  /** 4040 — Duel not found */
+  /** 4040 — Duel not found (generic — covers resolved races in any game) */
   DUEL_NOT_FOUND: 4040,
+  /** 4043 — Chess game not found (benign race: server ended game before client's last move) */
+  CHESS_GAME_NOT_FOUND: 4043,
+  /** 4044 — Pong game not found (benign race: server ended game before client's last input) */
+  PONG_GAME_NOT_FOUND: 4044,
   /** 4041 — Invalid choice */
   CHOICE_INVALID: 4041,
   /** 4042 — Choice timeout */
@@ -64,6 +68,8 @@ export const WsErrorName: Record<WsErrorCodeValue, string> = {
   [WsErrorCode.AUTH_EXPIRED]: 'AUTH_EXPIRED',
   [WsErrorCode.AUTH_FAILED]: 'AUTH_FAILED',
   [WsErrorCode.DUEL_NOT_FOUND]: 'DUEL_NOT_FOUND',
+  [WsErrorCode.CHESS_GAME_NOT_FOUND]: 'CHESS_GAME_NOT_FOUND',
+  [WsErrorCode.PONG_GAME_NOT_FOUND]: 'PONG_GAME_NOT_FOUND',
   [WsErrorCode.CHOICE_INVALID]: 'CHOICE_INVALID',
   [WsErrorCode.CHOICE_TIMEOUT]: 'CHOICE_TIMEOUT',
   [WsErrorCode.INTERNAL_ERROR]: 'INTERNAL_ERROR',

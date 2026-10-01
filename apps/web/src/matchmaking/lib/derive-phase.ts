@@ -17,10 +17,15 @@ import type { MatchPhase } from '@/ws/state/game-state';
 
 export type Phase = 'searching' | 'matching' | 'found' | 'error';
 
+/** Client-only sentinel: the pending-async-creation timed out.
+ * Not a WsErrorNumber — it is never sent by the server and only exists
+ * in the LiveMatchmaking timeout guard (no wire format, no shared contract). */
+export const PENDING_TIMEOUT_CODE = 'PENDING_TIMEOUT' as const;
+
 const POST_MATCH_PHASES: ReadonlyArray<MatchPhase> = ['matched', 'resolving', 'resolved'];
 
 export interface DerivePhaseInput {
-  readonly lastError: WsErrorNumber | null;
+  readonly lastError: WsErrorNumber | typeof PENDING_TIMEOUT_CODE | null;
   readonly activeDuelId: string | null;
   readonly matchPhase: MatchPhase;
 }

@@ -51,6 +51,19 @@ export function MockWebSocketProvider({ children }: { children: React.ReactNode 
     };
   }
 
+  // Context value: the React Compiler memoizes this object, so its identity only
+  // changes when `gameState` does (stable closures: send, subscribe, dispatch).
+  // No manual useMemo — repo standard with the compiler enabled.
+  const value: WsContextValue = {
+    state: 'connected',
+    send,
+    disconnect: () => {},
+    subscribe,
+    clearForceCancelled: () => dispatch({ type: 'CLEAR_FORCE_CANCELLED' }),
+    dispatch,
+    ...gameState,
+  };
+
   function send(msg: ClientMessage) {
     switch (msg.type) {
       case 'queue:join': {
@@ -131,16 +144,6 @@ export function MockWebSocketProvider({ children }: { children: React.ReactNode 
         break;
     }
   }
-
-  const value: WsContextValue = {
-    state: 'connected',
-    send,
-    disconnect: () => {},
-    subscribe,
-    clearForceCancelled: () => dispatch({ type: 'CLEAR_FORCE_CANCELLED' }),
-    dispatch,
-    ...gameState,
-  };
 
   return <WsContext.Provider value={value}>{children}</WsContext.Provider>;
 }

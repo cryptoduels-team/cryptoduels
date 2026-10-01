@@ -173,8 +173,12 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     // Show toast for server errors so the user knows what went wrong.
     // CHESS_GAME_NOT_FOUND / PONG_GAME_NOT_FOUND are expected races (server
     // already ended the game before the client's last input arrived) — not a
-    // user error.
-    if (msg.type === 'error' && msg.payload.code !== WsErrorCode.DUEL_NOT_FOUND) {
+    // user error. DUEL_NOT_FOUND (4040) is generic and SHOULD toast.
+    if (
+      msg.type === 'error' &&
+      msg.payload.code !== WsErrorCode.CHESS_GAME_NOT_FOUND &&
+      msg.payload.code !== WsErrorCode.PONG_GAME_NOT_FOUND
+    ) {
       const description =
         ERROR_DESCRIPTIONS[msg.payload.code as keyof typeof ERROR_DESCRIPTIONS] ??
         String(msg.payload.code);

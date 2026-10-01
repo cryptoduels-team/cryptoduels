@@ -5,7 +5,6 @@ import { GAME_META } from '@cryptoduels/shared/constants/games';
 // narrowed by validateGameId / GameState.matchedGameType, so no `as GameType`
 // cast appears below.
 import { SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
-import type { WsErrorNumber } from '@cryptoduels/shared/types/message-server';
 import { AnimatePresence, m } from 'motion/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
@@ -14,7 +13,7 @@ import { COUNTDOWN_SECONDS, getTierById } from '@/matchmaking/data/matchmaking-d
 import { useCountdown } from '@/matchmaking/hooks/useCountdown';
 import { useElapsedTimer } from '@/matchmaking/hooks/useElapsedTimer';
 import { buildDuelUrl, generateRandomKeyHex } from '@/matchmaking/lib/build-duel-url';
-import { derivePhase } from '@/matchmaking/lib/derive-phase';
+import { derivePhase, PENDING_TIMEOUT_CODE } from '@/matchmaking/lib/derive-phase';
 import { shouldRejoinQueue } from '@/matchmaking/lib/should-rejoin-queue';
 import { FoundState } from '@/matchmaking/ui/FoundState';
 import { MatchingState } from '@/matchmaking/ui/MatchingState';
@@ -88,7 +87,7 @@ function LiveMatchmakingInner() {
   const [pendingTimedOut, setPendingTimedOut] = useState(false);
 
   const phase = derivePhase({
-    lastError: pendingTimedOut ? ('PENDING_TIMEOUT' as never as WsErrorNumber) : ws.lastError,
+    lastError: pendingTimedOut ? PENDING_TIMEOUT_CODE : ws.lastError,
     activeDuelId: ws.activeDuelId,
     matchPhase: ws.matchPhase,
   });

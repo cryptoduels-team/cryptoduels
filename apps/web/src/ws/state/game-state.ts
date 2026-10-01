@@ -111,6 +111,8 @@ export const ERROR_DESCRIPTIONS: Readonly<Partial<Record<WsErrorNumber, string>>
   [WsErrorCode.AUTH_FAILED]: 'Autenticación fallida.',
   [WsErrorCode.INTERNAL_ERROR]: 'Error del servidor. Intenta de nuevo.',
   [WsErrorCode.DUEL_NOT_FOUND]: 'Duelo no encontrado.',
+  [WsErrorCode.CHESS_GAME_NOT_FOUND]: 'Partida de ajedrez no encontrada.',
+  [WsErrorCode.PONG_GAME_NOT_FOUND]: 'Partida de ping-pong no encontrada.',
 } as const);
 
 export type Action =

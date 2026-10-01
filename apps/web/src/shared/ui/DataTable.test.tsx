@@ -123,16 +123,20 @@ describe('DataTable — controlled pagination state', () => {
 });
 
 describe('DataTable — server-side patterns', () => {
-  it('DT.10 — manualSorting, manualPagination, manualFiltering all true', () => {
-    // Verify the manual-* flags are enabled so the table never performs
-    // client-side sorting, pagination, or filtering (server-driven data).
-    const { container } = render(
-      <DataTable<Row> columns={SIMPLE_COLUMNS} data={[{ id: 1, label: 'x' }]} />,
-    );
-    // No assertion on the table instance itself — we rely on the fact that
-    // the test renders without error, confirming the manual-* flags are valid
-    // and the table is constructed with server-side mode.
-    expect(container.querySelector('section[aria-label]')).toBeInTheDocument();
+  it('DT.10 — manualFiltering: renders all rows without local filtering', () => {
+    // DataTable hardcodes manualFiltering: true — the table never filters rows
+    // client-side. The parent must filter the data array before passing it to
+    // the table, so every row in `data` is always rendered.
+    const rows = [
+      { id: 1, label: 'alpha' },
+      { id: 2, label: 'beta' },
+      { id: 3, label: 'gamma' },
+    ];
+    render(<DataTable<Row> columns={SIMPLE_COLUMNS} data={rows} />);
+    // All rows rendered — table does NOT filter locally (manualFiltering=true).
+    expect(screen.getByText('alpha')).toBeInTheDocument();
+    expect(screen.getByText('beta')).toBeInTheDocument();
+    expect(screen.getByText('gamma')).toBeInTheDocument();
   });
 });
 

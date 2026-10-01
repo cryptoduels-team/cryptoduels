@@ -228,7 +228,7 @@ describe('WebSocketProvider', () => {
     act(() => {
       capturedOnMessage?.({
         type: 'error',
-        payload: { code: WsErrorCode.DUEL_NOT_FOUND },
+        payload: { code: WsErrorCode.CHESS_GAME_NOT_FOUND },
       });
     });
     expect(toast.error).not.toHaveBeenCalled();
@@ -239,13 +239,24 @@ describe('WebSocketProvider', () => {
     act(() => {
       capturedOnMessage?.({
         type: 'error',
-        payload: { code: WsErrorCode.DUEL_NOT_FOUND },
+        payload: { code: WsErrorCode.PONG_GAME_NOT_FOUND },
       });
     });
     expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it('8f — other error codes DO toast with ERROR_DESCRIPTIONS', () => {
+  it('8f — DUEL_NOT_FOUND DOES toast with its description (generic, not benign)', () => {
+    renderHook(() => useWsContext(), { wrapper: makeWrapper() });
+    act(() => {
+      capturedOnMessage?.({
+        type: 'error',
+        payload: { code: WsErrorCode.DUEL_NOT_FOUND },
+      });
+    });
+    expect(toast.error).toHaveBeenCalledWith('Error', 'Duelo no encontrado.');
+  });
+
+  it('8g — other error codes DO toast with ERROR_DESCRIPTIONS', () => {
     renderHook(() => useWsContext(), { wrapper: makeWrapper() });
     act(() => {
       capturedOnMessage?.({
@@ -257,7 +268,7 @@ describe('WebSocketProvider', () => {
     expect(toast.error).toHaveBeenCalledWith('Error', 'Error del servidor. Intenta de nuevo.');
   });
 
-  it('8g — unknown error codes fall back to the raw code', () => {
+  it('8h — unknown error codes fall back to the raw code', () => {
     renderHook(() => useWsContext(), { wrapper: makeWrapper() });
     act(() => {
       capturedOnMessage?.({
