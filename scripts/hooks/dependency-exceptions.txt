@@ -1,8 +1,14 @@
 # Dependency maturity exceptions (7-day gate, scripts/hooks/check-new-deps.mjs).
 #
-# One entry per line, exact version (never a range). Every entry MUST carry the
-# justification on the same line or the line right above it, and should be
-# removed once the version clears the maturity window.
+# One entry per line, matched against the DECLARED SPECIFIER from package.json
+# (scripts/hooks/check-new-deps.mjs compares dep.version, which is the range), so
+# entries use the specifier form, e.g. `next@^16.3.8`. Exact-version entries
+# (`pkg@1.2.3`) are also valid and match only that declared version. Every entry
+# MUST carry the justification on the same line or the line right above it, and
+# should be removed once the version clears the maturity window.
+#
+# Note: pnpm's own gate (minimumReleaseAge in pnpm-workspace.yaml, 1440 minutes)
+# is configured separately in `minimumReleaseAgeExclude` and pins exact versions.
 #
 # next@16.3.8 (published 2026-09-30T16:07Z) — security release patching seven
 # advisories disclosed 2026-09-30: GHSA-cjq9-62q9-8jv4 (high, SSRF in the image

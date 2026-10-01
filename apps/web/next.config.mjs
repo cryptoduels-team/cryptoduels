@@ -49,9 +49,14 @@ if (!process.env.VERCEL) {
     // revision is safe; a git failure must not disable the whole service worker.
     let revision = 'offline-1';
     try {
-      revision =
-        process.env.VERCEL_GIT_COMMIT_SHA ??
-        require('node:child_process').execSync('git rev-parse HEAD', { encoding: 'utf-8' }).trim();
+      const envSha = (process.env.VERCEL_GIT_COMMIT_SHA ?? '').trim();
+      const resolvedSha =
+        envSha.length > 0
+          ? envSha
+          : require('node:child_process')
+              .execSync('git rev-parse HEAD', { encoding: 'utf-8' })
+              .trim();
+      if (resolvedSha.length > 0) revision = resolvedSha;
     } catch {
       // keep the static fallback revision
     }
