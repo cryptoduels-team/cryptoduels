@@ -1,7 +1,9 @@
 'use client';
 
 import type { GameType } from '@cryptoduels/shared/types/duel';
-import type { ClientMessage, ErrorCode, ServerMessage } from '@cryptoduels/shared/types/message';
+import type { ClientMessage, ServerMessage } from '@cryptoduels/shared/types/message';
+import type { WsErrorNumber } from '@cryptoduels/shared/types/message-server';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, use, useEffect, useReducer, useRef } from 'react';
 import { VAULT_ADDRESS } from '@/contracts/addresses';
@@ -67,7 +69,7 @@ export interface WsContextValue {
   /** Duel result data from duel:resolved */
   duelResult: DuelResolvedPayload | null;
   /** Last error code from server, null when cleared */
-  lastError: ErrorCode | null;
+  lastError: WsErrorNumber | null;
   /** Buffered chess:game_start payload — survives navigation from matchmaking to /duel */
   pendingGameStart: PendingGameStart | null;
   /** Duel Reaper force-cancelled a stuck duel — show banner to player */
@@ -171,13 +173,15 @@ export function WebSocketProvider({ children }: WebSocketProviderProps) {
     // Show toast for server errors so the user knows what went wrong.
     // CHESS_GAME_NOT_FOUND / PONG_GAME_NOT_FOUND are expected races (server
     // already ended the game before the client's last input arrived) — not a
-    // user error.
+    // user error. DUEL_NOT_FOUND (4040) is generic and SHOULD toast.
     if (
       msg.type === 'error' &&
-      msg.payload.code !== 'CHESS_GAME_NOT_FOUND' &&
-      msg.payload.code !== 'PONG_GAME_NOT_FOUND'
+      msg.payload.code !== WsErrorCode.CHESS_GAME_NOT_FOUND &&
+      msg.payload.code !== WsErrorCode.PONG_GAME_NOT_FOUND
     ) {
-      const description = ERROR_DESCRIPTIONS[msg.payload.code] ?? msg.payload.code;
+      const description =
+        ERROR_DESCRIPTIONS[msg.payload.code as keyof typeof ERROR_DESCRIPTIONS] ??
+        String(msg.payload.code);
       toast.error('Error', description);
     }
 

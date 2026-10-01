@@ -81,6 +81,7 @@ rules:
     expect: "base64[+-_\\s]*decode|atob\\s*\\(|eval\\s*\\(\\s*[a-zA-Z0-9+/=]+"
     description: "base64 obfuscation in agent-exposed files is a toxicSkills red flag — CRITICAL"
     severity: error
+    note: "Exception: cursor-pagination.ts:34 legitimate cursor decode (not obfuscation)"
 
   - id: code-review/d1-curl-shell-exec
     type: anti-pattern

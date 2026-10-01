@@ -8,8 +8,14 @@
 
 import { Cause, Duration, Effect } from 'effect';
 import type { Redis } from 'ioredis';
-import type { PublicClient } from 'viem';
+import type { PublicClient, WalletClient } from 'viem';
 import { logger } from '../logger.js';
+
+/** Gas for a simple self-send cancel tx. A native transfer to self always
+ * costs exactly 21,000 gas — no `estimateGas` needed (no calldata, no contract).
+ * Source: Ethereum Yellow Paper, §104 (base cost of a transaction). */
+const CANCEL_TX_GAS = 21_000n;
+
 import {
   buildOperatorRetrySchedule,
   DEFAULT_OPERATOR_RETRY_MAX,
@@ -54,6 +60,7 @@ export class NonceQueue {
     private readonly publicClient: PublicClient,
     private readonly operatorAddress: `0x${string}`,
     private readonly redis?: Redis,
+    private readonly walletClient?: WalletClient,
   ) {}
 
   /**
@@ -270,5 +277,111 @@ export class NonceQueue {
   async confirm(nonce: number): Promise<void> {
     if (!this.redis) return;
     await clearInflight(this.redis, nonce);
+  }
+
+  /**
+   * Sequential stuck-transaction recovery.
+   *
+   * When a crash leaves pending transactions in the mempool, the chain nonce
+   * will be behind the local nonce. This method recovers by submitting cancel
+   * transactions (self-send with zero value) for every missing nonce, one at a
+   * time in ascending order, so the chain advances past the stuck gap.
+   *
+   * Returns the number of cancel transactions submitted.
+   */
+  async recoverStuckTransactions(): Promise<number> {
+    const recovered = await this.recovery();
+    if (recovered.size === 0) return 0;
+
+    // Sync from chain to get the true pending nonce
+    await this.sync();
+    const chainNonce = this.currentNonce;
+
+    // Collect all submitted nonces and find gaps
+    const recoveredNonces = Array.from(recovered.keys()).sort((a, b) => a - b);
+    let lastNonce = 0;
+
+    // Skip nonces already processed on-chain
+    for (const nonce of recoveredNonces) {
+      if (nonce < chainNonce) continue;
+      lastNonce = nonce;
+    }
+
+    // For each missing nonce between chainNonce and lastRecovered,
+    // submit a cancel tx (0-value self-send) to clear the gap.
+    // Process sequentially: fix N before N+1.
+    let cancelled = 0;
+    for (let nonce = chainNonce; nonce <= lastNonce; nonce++) {
+      if (recoveredNonces.includes(nonce)) {
+        // This nonce is tracked in Redis — it's in-flight, not stuck.
+        continue;
+      }
+      // Missing nonce: submit cancel tx
+      const cancelHash = await this.sendCancelTx(nonce);
+      logger.info('nonce:stuck_cancelled', {
+        operator: this.operatorAddress,
+        nonce,
+        cancelHash,
+      });
+      cancelled++;
+    }
+
+    if (cancelled > 0) {
+      logger.info('nonce:stuck_recovery_complete', {
+        operator: this.operatorAddress,
+        chainNonce,
+        recoveredNonces: recoveredNonces.length,
+        cancelled,
+      });
+    }
+
+    return cancelled;
+  }
+
+  /**
+   * Send a cancel transaction for the given nonce: self-send with zero value
+   * and bumped gas to clear a stuck nonce gap.
+   */
+  private async sendCancelTx(nonce: number): Promise<`0x${string}`> {
+    const walletClient = this.walletClient;
+    if (!walletClient) {
+      throw new Error('stuck recovery requires walletClient');
+    }
+    const { sendOperatorTransaction, enforceOperatorGasCaps } = await import(
+      './effect-operator-resilience.js'
+    );
+
+    // Estimate current gas fees
+    const gasParams = await this.publicClient.estimateFeesPerGas();
+    // Clamp to operator caps via shared enforcement
+    const clamped = enforceOperatorGasCaps({
+      maxPriorityFeePerGas: gasParams.maxPriorityFeePerGas,
+      maxFeePerGas: gasParams.maxFeePerGas,
+    });
+
+    return Effect.runPromise(
+      sendOperatorTransaction(
+        Effect.tryPromise({
+          try: async () => {
+            // Native transfer to self: exactly 21k gas (no calldata needed).
+            return await walletClient.sendTransaction({
+              chain: this.publicClient.chain,
+              account: this.operatorAddress,
+              to: this.operatorAddress,
+              value: 0n,
+              nonce,
+              maxFeePerGas: clamped.maxFeePerGas,
+              maxPriorityFeePerGas: clamped.maxPriorityFeePerGas,
+              gas: CANCEL_TX_GAS,
+            });
+          },
+          catch: (e) => e,
+        }),
+        'stuck-cancel-tx',
+      ),
+    ).then((result) => {
+      if (typeof result === 'string') return result as `0x${string}`;
+      throw new Error(`sendOperatorTransaction failed: ${result}`);
+    });
   }
 }

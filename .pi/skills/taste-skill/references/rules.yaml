@@ -36,7 +36,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "next@^16.3"
-    description: "next >=16.3 required for <Link transitionTypes> native route transitions with React <ViewTransition>; project pins ^16.3.7 (apps/web), resolved 16.3.7 in pnpm-lock.yaml, npm latest 16.3.8 (2026-09-30). CRITICAL: 16.3.6 includes GHSA-vcvr-r3jv-pc5j security fix — RCE in next/og ImageResponse (https://github.com/vercel/next.js/releases/tag/v16.3.6)."
+    description: "next >=16.3 required for <Link transitionTypes> native route transitions with React <ViewTransition>; project pins ^16.3.8 (apps/web), resolved 16.3.8 in pnpm-lock.yaml. CRITICAL: 16.3.6 includes GHSA-vcvr-r3jv-pc5j security fix — RCE in next/og ImageResponse (https://github.com/vercel/next.js/releases/tag/v16.3.6)."
     severity: error
 
   - id: design-taste-frontend/gsap-version

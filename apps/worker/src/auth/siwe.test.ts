@@ -35,10 +35,14 @@ vi.mock('viem/siwe', () => ({
   verifySiweMessage: mockVerifySiweMessage,
 }));
 
-vi.mock('viem', () => ({
-  createPublicClient: vi.fn(() => ({})),
-  http: vi.fn(() => ({})),
-}));
+vi.mock('viem', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('viem')>();
+  return {
+    ...actual,
+    createPublicClient: vi.fn(() => ({})),
+    http: vi.fn(() => ({})),
+  };
+});
 
 vi.mock('../logger.js', () => ({
   logger: loggerMock,

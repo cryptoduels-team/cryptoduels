@@ -10,6 +10,10 @@ const require = createRequire(import.meta.url);
 const nextConfig = {
   turbopack: {},
   reactCompiler: true,
+  // transpilePackages for workspace TS packages that ship dist/
+  // but Next.js still needs to resolve the source mapping.
+  transpilePackages: ['@cryptoduels/shared'],
+
   experimental: {
     optimizePackageImports: [
       '@phosphor-icons/react',
@@ -40,9 +44,26 @@ let configWithSerwist = nextConfig;
 if (!process.env.VERCEL) {
   try {
     const withSerwist = require('@serwist/next').default;
+    // Official @serwist/next offline pattern: precache the fallback page with a
+    // build revision (git SHA, so a changed offline page is re-fetched). A stale
+    // revision is safe; a git failure must not disable the whole service worker.
+    let revision = 'offline-1';
+    try {
+      const envSha = (process.env.VERCEL_GIT_COMMIT_SHA ?? '').trim();
+      const resolvedSha =
+        envSha.length > 0
+          ? envSha
+          : require('node:child_process')
+              .execSync('git rev-parse HEAD', { encoding: 'utf-8' })
+              .trim();
+      if (resolvedSha.length > 0) revision = resolvedSha;
+    } catch {
+      // keep the static fallback revision
+    }
     configWithSerwist = withSerwist({
       swSrc: 'src/sw.ts',
       swDest: 'public/sw.js',
+      additionalPrecacheEntries: [{ url: '/~offline', revision }],
       disable: process.env.NODE_ENV === 'development',
     })(nextConfig);
   } catch {

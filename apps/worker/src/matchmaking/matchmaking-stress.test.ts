@@ -11,6 +11,7 @@
  */
 
 import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BOT, CHESS, PLAYER_A, PLAYER_B, PONG, TIER_1 } from '../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../__tests__/factories/handler-deps.js';
@@ -56,8 +57,9 @@ describe('S2+S7: Balance validation before queueing', () => {
     await handleJoinQueue(ws, { tier: TIER_6, gameType: CHESS }, deps);
 
     // Must be rejected
+    // INSUFFICIENT_BALANCE has its own wire code (4024)
     const error = findMessageOrFail(sentMessages(ws), 'error');
-    expect(error.payload.code).toBe('INSUFFICIENT_BALANCE');
+    expect(error.payload.code).toBe(WsErrorCode.INSUFFICIENT_BALANCE);
 
     // Must NOT be in queue
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(false);
@@ -133,8 +135,9 @@ describe('S2+S7: Balance validation before queueing', () => {
     await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     // Must be rejected
+    // INSUFFICIENT_BALANCE has its own wire code (4024)
     const error = findMessageOrFail(sentMessages(ws), 'error');
-    expect(error.payload.code).toBe('INSUFFICIENT_BALANCE');
+    expect(error.payload.code).toBe(WsErrorCode.INSUFFICIENT_BALANCE);
 
     // Must NOT be in queue
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(false);

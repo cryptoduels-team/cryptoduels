@@ -1,23 +1,20 @@
-# Dependency exceptions for the supply-chain freshness gate (T6).
+# Dependency maturity exceptions (7-day gate, scripts/hooks/check-new-deps.mjs).
 #
-# Each line is either:
-#   • name            — match any version of this package
-#   • name@version    — match only this exact version
+# One entry per line, matched against the DECLARED SPECIFIER from package.json
+# (scripts/hooks/check-new-deps.mjs compares dep.version, which is the range), so
+# entries use the specifier form, e.g. `next@^16.3.8`. Exact-version entries
+# (`pkg@1.2.3`) are also valid and match only that declared version. Every entry
+# MUST carry the justification on the same line or the line right above it, and
+# should be removed once the version clears the maturity window.
 #
-# Lines starting with # are comments and are ignored.
+# Note: pnpm's own gate (minimumReleaseAge in pnpm-workspace.yaml, 1440 minutes)
+# is configured separately in `minimumReleaseAgeExclude` and pins exact versions.
 #
-# EXCEPTIONS MUST BE JUSTIFIED IN THE PR DESCRIPTION.
-# An exception downgrades a block to a warning. The reviewer must
-# confirm that the exception is warranted (e.g. critical CVE fix,
-# vendor-mandated bump, etc.) before approving the commit.
-
-# next@^16.3.7 — CRITICAL advisory against next@16.3.5 (patched floor 16.3.6).
-# next is a direct dependency of apps/web, so the security bump raised the
-# manifest floor to ^16.3.7; the freshness gate resolves that range against
-# the registry and today it reaches 16.3.8 (published 2026-09-30T16:07Z, the
-# same day as this adoption). Defense in depth around that fresh reachable
-# version: the lockfile pins 16.3.7 (published 2026-09-29, ~1.3 days old),
-# CI installs use --frozen-lockfile, and pnpm's own min-release-age=1440
-# refuses 16.3.8 until it ages. Adopting the fix for a CRITICAL advisory
-# outweighs the 7-day aging window — justified in PR #1357.
-next@^16.3.7
+# next@16.3.8 (published 2026-09-30T16:07Z) — security release patching seven
+# advisories disclosed 2026-09-30: GHSA-cjq9-62q9-8jv4 (high, SSRF in the image
+# optimizer), GHSA-4jqv-mc3x-m676, GHSA-mcj8-r9mp-w47p, GHSA-f87g-xv8r-7p7x,
+# GHSA-h694-7cp9-m8p3, GHSA-3w37-wq28-93x7, GHSA-39w2-rjm5-chcv. Remove this
+# entry after 2026-10-07 (7 days from publication).
+# Matched against the declared specifier (the gate compares dep.version, which is the
+# package.json range), hence the caret form.
+next@^16.3.8

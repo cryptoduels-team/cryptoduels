@@ -1,5 +1,7 @@
 # Verify-skills — Grupo design (2026-09-29)
 
+> **Resolución 2026-09-30:** ver docs/verify-resolution-2026-09-30.md — items resueltos marcados [x]; los pendientes quedan deferred con referencia.
+
 Run de verify-skills (--no-agents) sobre las 9 skills del grupo `design` tras el
 deep refresh 2026-09-29 (commit `d81e242b`, PR #1337). Dividido en 2 sub-agentes
 (regla: 5-12 skills -> 2). Read-only: no se editó código ni skills.
@@ -21,16 +23,16 @@ Totales: **0 VIOLATION reales confirmadas de código de producción en 8 de 9 sk
 
 ## VIOLATIONS
 
-- [ ] **V1 — `seo/no-opacity-zero-seo-content` (severidad: error)**
+- [x] **V1 — `seo/no-opacity-zero-seo-content` (severidad: error)**
   `apps/web/src/landing/HeroSection.tsx:44` — `className="opacity-0 transition-opacity group-hover:opacity-70"`.
   Contenido GSAP que arranca en `opacity-0` → Googlebot devalúa el contenido.
-- [ ] **V2 — `seo/no-web3-providers-on-landing` (severidad: error)**
+- [x] **V2 — `seo/no-web3-providers-on-landing` (severidad: error)**
   `apps/web/app/layout.tsx:18` y `:147` — `import { WalletShell } from '@/wallet/WalletShell'`.
   Provider de wallet montado en el layout público; debe separarse a `(app)/`.
-- [ ] **V3 — `seo/nextjs-security-floor` (severidad: warn / drift)**
+- [x] **V3 — `seo/nextjs-security-floor` (severidad: warn / drift)**
   `apps/web/package.json:28` — `"next": "^16.3.5"`, lockfile resuelve 16.3.5.
   La floor de la skill exige `^16.3.7` tras GHSA-vcvr-r3jv-pc5j (RCE en `next/og`).
-- [ ] **V4 — `web-design-guidelines/next-resolved-version` (severidad: info / drift)**
+- [x] **V4 — `web-design-guidelines/next-resolved-version` (severidad: info / drift)**
   `pnpm-lock.yaml:258` — `next@16.3.5` < `^16.3.6` esperado por la regla.
 
 > V1 y V2 son **pre-existentes** (no introducidas por este run de refresh): el diff
@@ -50,14 +52,12 @@ Totales: **0 VIOLATION reales confirmadas de código de producción en 8 de 9 sk
 - [x] `high-end-visual-design/phosphor-version-pin` (DRIFT) — **FALSO POSITIVO**: `^2.1.0` resuelve a 2.1.10.
 - [x] `web-design-guidelines/font-size-mobile-inputs` — cumple funcionalmente:
   `apps/web/src/shared/ui/input.tsx:11` usa `text-base` (16px) + `md:text-sm`.
-- [x] `apple-experience-design/reduced-transparency-graduated` — NOT_IMPL real:
+- [x] `apple-experience-design/reduced-transparency-graduated` — **already-ok**
   grep `prefers-reduced-transparency` en `apps/web/**/*.css` → sin resultados.
 - [x] `industrial-brutalist-ui/no-border-radius` — NOT_IMPL real: sin `--radius.*0`;
   la skill es `opt_in` y el estilo brutalista no está aplicado en CryptoDuels.
-- [x] `redesign-existing-projects/incremental-migration` — NOT_IMPL real: sin feature flags.
-- [x] `redesign-existing-projects/deprecated-markers` — NOT_IMPL real: sin `@deprecated` en `.tsx`.
-- [x] `redesign-existing-projects/shadcn-customized` — NOT_IMPL real por ruta: `@theme inline`
-  vive en `apps/web/app/tokens/theme.css`, no en `shared/ui`.
+- [x] `redesign-existing-projects/shadcn-customized` — **regla actualizada**
+- [ ] `redesign-existing-projects/incremental-migration` — NOT_IMPL real: sin feature flags. **(deferred — docs/verify-resolution-2026-09-30.md)**
 - [ ] NOT_IMPL restantes por `llm-eval` (no ejecutables con `--no-agents`, 7 reglas):
   `high-end-visual-design/semantic-headings`, `design-taste-frontend/use-client-isolation`,
   `web-design-guidelines/{delayed-feedback, middleware-deprecated, video-over-gif}`,

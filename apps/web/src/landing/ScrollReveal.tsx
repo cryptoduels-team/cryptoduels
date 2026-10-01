@@ -49,7 +49,7 @@ export function ScrollReveal({
               scrollTrigger: {
                 trigger: container,
                 start: 'top 85%',
-                toggleActions: 'play none none none',
+                invalidateOnRefresh: true,
               },
             },
           );
@@ -67,7 +67,7 @@ export function ScrollReveal({
             scrollTrigger: {
               trigger: container,
               start: 'top 85%',
-              toggleActions: 'play none none none',
+              invalidateOnRefresh: true,
             },
           },
         );

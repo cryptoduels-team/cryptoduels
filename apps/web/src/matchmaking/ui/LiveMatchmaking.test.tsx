@@ -13,6 +13,8 @@
  *   - handleCancel: dispatch RESET_MATCH + send queue:leave + push('/lobby')
  */
 
+import type { WsErrorNumber } from '@cryptoduels/shared/types/message-server';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -44,7 +46,7 @@ const { mockRouter, mockUseWallet, mockSearchParamGet, mockWs } = vi.hoisted(() 
     matchedGameType: null as number | null,
     opponent: null as string | null,
     isOpponentBot: false,
-    lastError: null as string | null,
+    lastError: null as WsErrorNumber | null,
     send: vi.fn(),
     dispatch: vi.fn(),
   },
@@ -189,7 +191,7 @@ describe('LiveMatchmaking — phase derivation', () => {
 
   it('LM.9 — ws.lastError="QUEUE_FULL": phase=error → human-readable error message + "Volver al lobby"', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    mockWs.lastError = 'QUEUE_FULL';
+    mockWs.lastError = WsErrorCode.QUEUE_FULL;
     render(<LiveMatchmaking />);
     expect(
       screen.getByText('La cola está llena. Intenta de nuevo en unos segundos.'),
@@ -199,7 +201,7 @@ describe('LiveMatchmaking — phase derivation', () => {
 
   it('LM.10 — ws.lastError set BUT unknown error code: fallback generic message', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    mockWs.lastError = 'NOT_A_REAL_CODE';
+    mockWs.lastError = 9999 as WsErrorNumber;
     render(<LiveMatchmaking />);
     expect(
       screen.getByText('No se pudo emparejar. Vuelve al lobby e intenta de nuevo.'),
@@ -208,7 +210,7 @@ describe('LiveMatchmaking — phase derivation', () => {
 
   it('LM.11 — error path: "Volver al lobby" button click → push("/lobby")', () => {
     mockSearchParamGet.mockImplementation((key) => (key === 'tier' ? '1' : null));
-    mockWs.lastError = 'INTERNAL_ERROR';
+    mockWs.lastError = WsErrorCode.INTERNAL_ERROR;
     render(<LiveMatchmaking />);
     fireEvent.click(screen.getByRole('button', { name: 'Volver al lobby' }));
     expect(mockRouter.push).toHaveBeenCalledWith('/lobby');

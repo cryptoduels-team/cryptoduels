@@ -8,20 +8,25 @@
  * Tests DP.1-DP.10 must stay green after every future refactor of LiveMatchmaking.
  */
 
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { describe, expect, it } from 'vitest';
-import { derivePhase } from './derive-phase';
+import { derivePhase, PENDING_TIMEOUT_CODE } from './derive-phase';
 
 describe('derivePhase — phase derivation', () => {
   it('DP.1 — lastError set: returns "error" regardless of matchPhase', () => {
     expect(
-      derivePhase({ lastError: 'INTERNAL_ERROR', activeDuelId: null, matchPhase: 'searching' }),
+      derivePhase({
+        lastError: WsErrorCode.INTERNAL_ERROR,
+        activeDuelId: null,
+        matchPhase: 'searching',
+      }),
     ).toBe('error');
   });
 
   it('DP.2 — activeDuelId present with lastError: activeDuelId wins (not stale error)', () => {
     expect(
       derivePhase({
-        lastError: 'QUEUE_FULL',
+        lastError: WsErrorCode.RATE_LIMITED,
         activeDuelId: 'duel-123',
         matchPhase: 'matched',
       }),
@@ -84,7 +89,7 @@ describe('derivePhase — phase derivation', () => {
     // error must NOT render "No se pudo emparejar" — the duel exists on-chain.
     expect(
       derivePhase({
-        lastError: 'PENDING_TIMEOUT',
+        lastError: PENDING_TIMEOUT_CODE,
         activeDuelId: 'duel-42',
         matchPhase: 'matched',
       }),
@@ -95,7 +100,7 @@ describe('derivePhase — phase derivation', () => {
     // Without match:found (activeDuelId null), pending-timeout is a real error.
     expect(
       derivePhase({
-        lastError: 'PENDING_TIMEOUT',
+        lastError: PENDING_TIMEOUT_CODE,
         activeDuelId: null,
         matchPhase: 'pending',
       }),
@@ -108,7 +113,7 @@ describe('derivePhase — phase derivation', () => {
     // surfaces instead.
     expect(
       derivePhase({
-        lastError: 'PENDING_TIMEOUT',
+        lastError: PENDING_TIMEOUT_CODE,
         activeDuelId: '',
         matchPhase: 'matched',
       }),

@@ -20,8 +20,8 @@ rules:
   - id: event-driven-architecture/event-names
     type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "emit\\([\x27\x22](DuelCreated|DuelResolved|BalanceChanged|DuelCancelled)"
-    description: Domain event names MUST use PascalCase identifiers matching TypeScript interface keys (e.g. DuelCreated, DuelResolved, BalanceChanged) — not namespaced strings
+    expect: "emit\\??\\(\\s*[\x27\x22](DuelCreated|DuelResolved|BalanceChanged|DuelCancelled)"
+    description: Domain event names MUST use PascalCase identifiers matching TypeScript interface keys (e.g. DuelCreated, DuelResolved, BalanceChanged) — not namespaced strings. Optional chaining (deps.bus?.emit) is accepted — real emits live in events/commands/* and skill-handlers
     severity: error
 
   - id: event-driven-architecture/bigint-to-string

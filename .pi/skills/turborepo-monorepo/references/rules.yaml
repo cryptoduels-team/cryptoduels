@@ -6,8 +6,8 @@ rules:
   - id: turborepo-monorepo/version-turbo
     type: version
     target: "**/package.json"
-    expect: "turbo@^2.10.12"
-    description: "Root package.json must pin Turborepo ^2.10.12"
+    expect: "turbo@^2.10.13"
+    description: "Root package.json must pin Turborepo ^2.10.13"
     severity: error
 
   - id: turborepo-monorepo/config-turbo-json

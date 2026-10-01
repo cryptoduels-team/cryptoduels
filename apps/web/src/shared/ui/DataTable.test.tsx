@@ -122,6 +122,24 @@ describe('DataTable — controlled pagination state', () => {
   });
 });
 
+describe('DataTable — server-side patterns', () => {
+  it('DT.10 — manualFiltering: renders all rows without local filtering', () => {
+    // DataTable hardcodes manualFiltering: true — the table never filters rows
+    // client-side. The parent must filter the data array before passing it to
+    // the table, so every row in `data` is always rendered.
+    const rows = [
+      { id: 1, label: 'alpha' },
+      { id: 2, label: 'beta' },
+      { id: 3, label: 'gamma' },
+    ];
+    render(<DataTable<Row> columns={SIMPLE_COLUMNS} data={rows} />);
+    // All rows rendered — table does NOT filter locally (manualFiltering=true).
+    expect(screen.getByText('alpha')).toBeInTheDocument();
+    expect(screen.getByText('beta')).toBeInTheDocument();
+    expect(screen.getByText('gamma')).toBeInTheDocument();
+  });
+});
+
 describe('DataTable — header isPlaceholder branch', () => {
   // TanStack Table renders `null` instead of the header when isPlaceholder is
   // true — happens on the "left" sub-cells of a grouped column. We exercise

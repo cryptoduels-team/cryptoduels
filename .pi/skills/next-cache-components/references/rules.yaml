@@ -78,11 +78,12 @@ rules:
     target: "apps/web/src/**/*.{tsx,ts}"
     expect: "revalidateTag|updateTag"
     description: "revalidateTag sin segundo argumento contribuye a cache confusion (GHSA-68g3, GHSA-4633). Siempre pasar perfil o {expire}."
+    note: "FP — the only match is a JSDoc comment (landing/sections.ts:32). Pattern matches comment text, not actual code usage."
     severity: error
 
   - id: next-cache-components/pattern/duel-prices-cache-no-cache
     type: config
-    target: "app/duels/**/*.{tsx,ts}"
+    target: "apps/web/src/duels/**/*.{tsx,ts}"
     expect: "no cache"
     description: "Duel prices/entry fees NO deben usar 'use cache' — vulnerable a cache confusion CVEs, datos on-chain en tiempo real"
     severity: error

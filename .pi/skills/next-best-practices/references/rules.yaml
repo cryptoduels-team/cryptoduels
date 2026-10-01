@@ -6,8 +6,8 @@ rules:
   - id: next-best-practices/version-next
     type: version
     target: "apps/web/package.json"
-    expect: "next@^16.3.7"
-    description: "CryptoDuels declara next: ^16.3.7, resuelto 16.3.7 en pnpm-lock.yaml, npm latest 16.3.8. >=16.3.6 obligatorio por GHSA-vcvr-r3jv-pc5j (RCE en next/og)."
+    expect: "next@^16.3.8"
+    description: "CryptoDuels declares next: ^16.3.8 (resolved 16.3.8 in pnpm-lock.yaml). >=16.3.6 mandatory per GHSA-vcvr-r3jv-pc5j (RCE in next/og); 16.3.8 patches 7 advisories disclosed 2026-09-30 (GHSA-cjq9-62q9-8jv4 high SSRF in the image optimizer; GHSA-4jqv-mc3x-m676, GHSA-mcj8-r9mp-w47p, GHSA-f87g-xv8r-7p7x, GHSA-h694-7cp9-m8p3, GHSA-3w37-wq28-93x7, GHSA-39w2-rjm5-chcv)."
     severity: error
 
   - id: next-best-practices/version-react
@@ -22,6 +22,7 @@ rules:
     target: "apps/web/src/**/*.{tsx,ts}"
     expect: "<a href=\"/[a-z]"
     description: "Usar <a href> para rutas internas causa full reload — debe usar next/link"
+    note: "Excluding test files (the 4 matches are *.test.* files)"
     severity: error
 
   - id: next-best-practices/anti-pattern/use-effect-fetch

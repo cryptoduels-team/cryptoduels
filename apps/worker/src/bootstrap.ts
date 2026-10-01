@@ -48,9 +48,11 @@ import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
 import { createClients } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { VolumeCap } from './operator/volume-cap.js';
+import { createShutdownHandler } from './shutdown.js';
 import { CLOSE_CODES } from './ws/close-codes.js';
 import { DeliveryManager } from './ws/delivery-manager.js';
 import { Heartbeat } from './ws/heartbeat.js';
+import { createReauthHandler } from './ws/reauth.js';
 import { createResumeTokenStore } from './ws/resume-tokens.js';
 import { startDlqMonitor } from './ws/saga/dlq.js';
 import { WsServer } from './ws/server.js';
@@ -75,7 +77,14 @@ export async function main(): Promise<void> {
   }
 
   // ── Nonce queue ───────────────────────────────────────────────────
-  const nonceQueue = new NonceQueue(clients.publicClient, clients.operatorAccount.address);
+  // Wired after Redis (for volume cap) but before it is connected.
+  // The walletClient is needed for stuck-tx recovery on restart.
+  const nonceQueue = new NonceQueue(
+    clients.publicClient,
+    clients.operatorAccount.address,
+    undefined,
+    clients.walletClient,
+  );
   try {
     await nonceQueue.sync();
   } catch (err) {
@@ -217,6 +226,24 @@ export async function main(): Promise<void> {
   // Reconstruct in-memory state from on-chain events before resolvers start.
   await reconcileDuelState(duelState, matchmaking, clients.publicClient, config);
 
+  // Recover stuck transactions from in-flight state. Best-effort: failure
+  // does not abort boot — the stuck txs will be caught by the reaper later.
+  try {
+    const cancelled = await nonceQueue.recoverStuckTransactions();
+    logger.info('nonce:stuck_recovery', {
+      cancelled,
+      hint:
+        cancelled > 0
+          ? 'Cancelled stuck nonce gaps on startup; operator should verify.'
+          : 'No stuck transactions found.',
+    });
+  } catch (err) {
+    logger.error('nonce:stuck_recovery_failed', {
+      error: err instanceof Error ? err.message : String(err),
+      hint: 'Stuck-tx recovery failed; the reaper will catch stuck txs later.',
+    });
+  }
+
   if (redis) {
     await reconcileQueues(
       matchmaking,
@@ -245,33 +272,7 @@ export async function main(): Promise<void> {
   pong.resolver.start(bus);
 
   // ── WS server ─────────────────────────────────────────────────────
-  // Auth re-validation: every 30 min, check session is alive and < 60 min old.
-  const reauthIntervalMs = 30 * 60 * 1000;
-  const onAuthenticated = (ws: import('./ws/types.js').AuthenticatedWebSocket) => {
-    const reauthTimer = setInterval(async () => {
-      if (!ws.authenticated) return;
-      try {
-        const session = ws.address ? sessions.get(ws.address) : undefined;
-        if (!session) {
-          ws.close(4001, 'Session expired');
-          return;
-        }
-        ws.lastAuthValidation = Date.now();
-        if (
-          ws.lastAuthValidation > 0 &&
-          Date.now() - ws.lastAuthValidation > reauthIntervalMs * 2
-        ) {
-          ws.close(4001, 'Session expired');
-        }
-      } catch (err) {
-        logger.error('ws:reauth_error', {
-          playerId: ws.address,
-          error: err instanceof Error ? err.message : String(err),
-        });
-      }
-    }, reauthIntervalMs);
-    ws.reauthTimer = reauthTimer;
-  };
+  const onAuthenticated = createReauthHandler({ sessions });
 
   const wsServer = new WsServer(healthServer.httpServer, {
     config,
@@ -366,59 +367,45 @@ export async function main(): Promise<void> {
   cleanupTimer.unref();
 
   // ── Shutdown ──────────────────────────────────────────────────────
-  let isShuttingDown = false;
+  // Hard-exit watchdog: force-exit if graceful shutdown hangs past drainingSeconds - 2s.
+  const shutdown = createShutdownHandler({
+    timeoutMs: (config.drainingSeconds - 2) * 1000,
+    onStart: (signal) => logger.info('worker:shutdown_start', { signal }),
+    steps: async () => {
+      healthServer.setState('draining');
+      cancelAllBotTimers();
+      duelReaper.stop();
+      matchmakingTick?.stop();
+      balanceMonitor.stop();
+      pauseController.resume('OPERATOR_BALANCE_EMERGENCY');
+      await shutdownPongBootstrap(pong);
+      chessResolver.stop();
+      clockTicker.stop();
+      chessBot.shutdown();
+      orphanHandler.shutdown();
+      chessManager.shutdown();
 
-  async function shutdown(signal: string): Promise<void> {
-    if (isShuttingDown) return;
-    isShuttingDown = true;
+      sessions.closeAll(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');
+      heartbeat.stop();
+      clearInterval(cleanupTimer);
+      await nonceQueue.drain(20_000);
+      eventListener.stop();
+      statsBroadcaster.stop();
+      deliveryManager.clear();
+      compensationMonitor.stop();
+      dlqMonitorCleanup?.();
+      bus.removeAllListeners();
 
-    logger.info('worker:shutdown_start', { signal });
+      // Drain bulkheads before closing WS connections so in-flight RPC
+      // calls are rejected (not hung during WS teardown).
+      await stopAllBulkheads(10_000);
 
-    const watchdog = setTimeout(
-      () => {
-        logger.error('worker:shutdown_watchdog', { signal });
-        process.exit(1);
-      },
-      (config.drainingSeconds - 2) * 1000,
-    );
-    watchdog.unref();
-
-    healthServer.setState('draining');
-    cancelAllBotTimers();
-    duelReaper.stop();
-    matchmakingTick?.stop();
-    balanceMonitor.stop();
-    pauseController.resume('OPERATOR_BALANCE_EMERGENCY');
-    await shutdownPongBootstrap(pong);
-    chessResolver.stop();
-    clockTicker.stop();
-    chessBot.shutdown();
-    orphanHandler.shutdown();
-    chessManager.shutdown();
-
-    sessions.closeAll(CLOSE_CODES.SERVER_SHUTDOWN, 'Server shutting down');
-    heartbeat.stop();
-    clearInterval(cleanupTimer);
-    await nonceQueue.drain(20_000);
-    eventListener.stop();
-    statsBroadcaster.stop();
-    deliveryManager.clear();
-    compensationMonitor.stop();
-    dlqMonitorCleanup?.();
-    bus.removeAllListeners();
-
-    // Drain bulkheads before closing WS connections so in-flight RPC
-    // calls are rejected (not hung during WS teardown).
-    await stopAllBulkheads(10_000);
-
-    if (redisEnabled) await disconnectRedis();
-    wsServer.close();
-    await healthServer.close();
-    healthServer.httpServer.closeIdleConnections();
-
-    logger.info('worker:shutdown_complete', { signal });
-    process.exit(0);
-  }
+      if (redisEnabled) await disconnectRedis();
+      wsServer.close();
+      await healthServer.close();
+      healthServer.httpServer.closeIdleConnections();
+    },
+  });
 
   process.once('SIGTERM', () => void shutdown('SIGTERM'));
   process.once('SIGINT', () => void shutdown('SIGINT'));

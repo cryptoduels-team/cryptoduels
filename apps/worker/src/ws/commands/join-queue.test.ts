@@ -10,6 +10,7 @@
 
 import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
 import { GameType as GT, INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHESS, PLAYER_A, PLAYER_B, PONG, TIER_1 } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
@@ -97,7 +98,8 @@ describe('handleJoinQueue', () => {
     await handleJoinQueue(ws, { tier: 99, gameType: CHESS }, deps);
 
     const error = findMessageOrFail(sentMessages(ws), 'error');
-    expect(error.payload.code).toBe('INVALID_TIER');
+    // INVALID_TIER collapses to WsErrorCode.INVALID_MESSAGE (wire code 4002)
+    expect(error.payload.code).toBe(WsErrorCode.INVALID_MESSAGE);
 
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(false);
   });
@@ -111,7 +113,7 @@ describe('handleJoinQueue', () => {
     await handleJoinQueue(ws, { tier: TIER_1, gameType: 99 }, deps);
 
     const error = findMessageOrFail(sentMessages(ws), 'error');
-    expect(error.payload.code).toBe('CHOICE_INVALID');
+    expect(error.payload.code).toBe(WsErrorCode.CHOICE_INVALID);
 
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(false);
   });
@@ -248,7 +250,7 @@ describe('handleJoinQueue', () => {
 
     // Should get error — player is legitimately in duel
     const error = findMessageOrFail(sentMessages(ws), 'error');
-    expect(error.payload.code).toBe('ALREADY_IN_DUEL');
+    expect(error.payload.code).toBe(WsErrorCode.ALREADY_IN_DUEL);
 
     // Player should NOT be in queue
     expect(await queue.isInQueue(PLAYER_A)).toBe(false);
@@ -267,7 +269,7 @@ describe('handleJoinQueue', () => {
     await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
     const error = findMessageOrFail(sentMessages(ws), 'error');
-    expect(error.payload.code).toBe('RATE_LIMITED');
+    expect(error.payload.code).toBe(WsErrorCode.RATE_LIMITED);
 
     // Player NOT in queue
     expect(await deps.matchmaking.isInQueue(PLAYER_A)).toBe(false);
@@ -431,7 +433,7 @@ describe('handleJoinQueue', () => {
 
     // Should send ALREADY_IN_DUEL error (recovery failed)
     const error = findMessageOrFail(sentMessages(ws), 'error');
-    expect(error.payload.code).toBe('ALREADY_IN_DUEL');
+    expect(error.payload.code).toBe(WsErrorCode.ALREADY_IN_DUEL);
   });
 
   // ── G4.16: Auto-leave emits MatchmakingUpdated for OLD queue (RED) ──
@@ -587,7 +589,8 @@ describe('handleJoinQueue', () => {
       // Should send MATCHMAKING_ERROR (or the errorCode from the retry)
       const error = findMessageOrFail(sentMessages(ws2), 'error');
       // The handler uses: result.errorCode ?? 'MATCHMAKING_ERROR'
-      expect(error.payload.code).toBe('QUEUE_FULL');
+      // QUEUE_FULL has its own wire code (4023) — distinct from ALREADY_IN_QUEUE (4020)
+      expect(error.payload.code).toBe(WsErrorCode.QUEUE_FULL);
     });
 
     // ── JQ.4: cancelQueueTimeout called for BOTH players on match ─────
@@ -668,9 +671,8 @@ describe('handleJoinQueue', () => {
       // Second join — cooldown active (SET NX returns null)
       await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
 
-      // COOLDOWN_ACTIVE error sent
       const error = findMessageOrFail(sentMessages(ws), 'error');
-      expect(error.payload.code).toBe('COOLDOWN_ACTIVE');
+      expect(error.payload.code).toBe(WsErrorCode.COOLDOWN_ACTIVE);
 
       // Player NOT added again (still only 1 in queue)
       expect(await queue.isInQueue(PLAYER_A)).toBe(true);
@@ -740,7 +742,7 @@ describe('handleJoinQueue', () => {
       // Second join — cooldown active
       await handleJoinQueue(ws, { tier: TIER_1, gameType: CHESS }, deps);
       const error = findMessageOrFail(sentMessages(ws), 'error');
-      expect(error.payload.code).toBe('COOLDOWN_ACTIVE');
+      expect(error.payload.code).toBe(WsErrorCode.COOLDOWN_ACTIVE);
 
       // Leave queue — should clear cooldown
       await handleLeaveQueue(ws, deps);
@@ -786,9 +788,8 @@ describe('handleJoinQueue', () => {
       // Second join — same address, cooldown active (NX fails)
       await handleJoinQueue(wsB, { tier: TIER_1, gameType: CHESS }, deps);
 
-      // COOLDOWN_ACTIVE sent to second connection
       const error = findMessageOrFail(sentMessages(wsB), 'error');
-      expect(error.payload.code).toBe('COOLDOWN_ACTIVE');
+      expect(error.payload.code).toBe(WsErrorCode.COOLDOWN_ACTIVE);
 
       // Player NOT added again
       expect(await queue.queueDepth(TIER_1, CHESS)).toBe(1);
@@ -827,9 +828,8 @@ describe('handleJoinQueue', () => {
       // Player NOT in queue
       expect(await queue.isInQueue(PLAYER_A)).toBe(false);
 
-      // COOLDOWN_ACTIVE error sent
       const error = findMessageOrFail(sentMessages(ws), 'error');
-      expect(error.payload.code).toBe('COOLDOWN_ACTIVE');
+      expect(error.payload.code).toBe(WsErrorCode.COOLDOWN_ACTIVE);
     });
   });
 });

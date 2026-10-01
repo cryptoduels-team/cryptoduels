@@ -19,6 +19,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
+import type { AuthenticatedWebSocket } from '../../ws/types.js';
 
 vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
@@ -194,8 +195,26 @@ describe('Task 2 — Bot integration', () => {
         seed: 100,
         p1Address: PLAYER_A,
         p2Address: PLAYER_B,
-        p1Ws: botSlot === 1 ? null : ({ send: vi.fn() } as any),
-        p2Ws: botSlot === 2 ? null : ({ send: vi.fn() } as any),
+        p1Ws:
+          botSlot === 1
+            ? null
+            : ({
+                send: vi.fn(),
+                authenticated: false,
+                connectedAt: 0,
+                isAlive: true,
+                rateLimitViolations: 0,
+              } as unknown as AuthenticatedWebSocket),
+        p2Ws:
+          botSlot === 2
+            ? null
+            : ({
+                send: vi.fn(),
+                authenticated: false,
+                connectedAt: 0,
+                isAlive: true,
+                rateLimitViolations: 0,
+              } as unknown as AuthenticatedWebSocket),
         startedAtNs: 0n,
         isBot: true,
       });
@@ -269,7 +288,13 @@ describe('Task 2 — Bot integration', () => {
         p1Address: PLAYER_A,
         p2Address: PLAYER_B,
         p1Ws: null,
-        p2Ws: { send: vi.fn() } as any,
+        p2Ws: {
+          send: vi.fn(),
+          authenticated: false,
+          connectedAt: 0,
+          isAlive: true,
+          rateLimitViolations: 0,
+        } as unknown as AuthenticatedWebSocket,
         startedAtNs: 0n,
         isBot: true,
       });

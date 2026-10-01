@@ -2,7 +2,7 @@
 # Formato: v1
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 # axe_watch: axe-core / @axe-core/playwright 4.13.0 (Aug 2026) — https://github.com/dequelabs/axe-core/releases/tag/v4.13.0
-# security: next 16.3.6 — RCE GHSA-vcvr-r3jv-pc5j (2026-09-22), upgrade to >=16.3.6
+# security: next — RCE GHSA-vcvr-r3jv-pc5j (16.3.6) + 7 advisories 2026-09-30 (16.3.8), upgrade to >=16.3.8
 # motion: 13.4.x — AnimatePresence reentry fix (13.4.4), Suspense replay fix (13.4.3), https://motion.dev/changelog
 
 rules:

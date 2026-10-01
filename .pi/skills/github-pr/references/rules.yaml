@@ -13,8 +13,8 @@ rules:
   - id: github-pr/convention-branch-naming
     type: convention
     target: ".github/PULL_REQUEST_TEMPLATE.md"
-    expect: "feature/"
-    description: "Branch names must follow feature/ fix/ refactor/ chore/ pattern"
+    expect: "feat/|fix/|chore/|refactor/"
+    description: "Branch names must follow Conventional-Commit-style prefixes (feat/, fix/, chore/, refactor/) — not feature/"
     severity: warn
 
   - id: github-pr/anti-scope-commas

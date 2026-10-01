@@ -15,8 +15,6 @@ import { TrustedTypesProvider } from '@/shared/providers/TrustedTypesProvider';
 import { CommandPalette } from '@/shared/ui/CommandPalette';
 import { CookieConsent } from '@/shared/ui/CookieConsent';
 import { WebVitals } from '@/shared/ui/WebVitals';
-import { WalletShell } from '@/wallet/WalletShell';
-import { WsShell } from '@/ws/WsShell';
 import 'sileo/styles.css';
 import { BRAND_DARK } from './_constants/branding';
 import './globals.css';
@@ -47,6 +45,7 @@ const geistMono = Geist_Mono({
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
   // `themeColor` ships in the rendered HTML <meta> tag, where CSS custom
   // properties like `var(--background)` don't resolve. Sourced from
   // `_constants/branding.ts` to mirror `--background` in `tokens/base.css`.
@@ -144,15 +143,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <TrustedTypesProvider>
           <MotionFeaturesProvider>
             <QueryProvider>
-              <WalletShell>
-                <WsShell>
-                  <main id="main-content" className="min-h-0">
-                    {children}
-                  </main>
-                </WsShell>
-              </WalletShell>
+              <main id="main-content" className="min-h-0">
+                {children}
+              </main>
+              <CommandPalette />
             </QueryProvider>
-            <CommandPalette />
           </MotionFeaturesProvider>
         </TrustedTypesProvider>
         {/* Agentation pollutes E2E accessibility scans with third-party DOM that

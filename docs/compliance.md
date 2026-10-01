@@ -1,7 +1,7 @@
 # Matriz de cumplimiento — CryptoDuels
 
 Alcance: RGPD y Ley de Resiliencia Cibernética de la UE (CRA, por sus siglas en inglés *Cyber Resilience Act*) únicamente. NIS2 queda fuera de alcance por decisión: una plataforma de juegos dApp P2P no es una entidad esencial/importante según NIS2; una nueva evaluación requiere un ADR nuevo (p. ej., si el producto se integra en infraestructura de pagos o intermediación de identidad). Plantilla:
-`docs/templates/compliance.md`. Documento de carácter consultivo — las brechas se rastrean, este archivo nunca genera un bloqueo.
+`docs/templates/compliance.md`. Documento de carácter consultivo (advisory) — las brechas (gaps) se rastrean y este archivo nunca genera un bloqueo (not a release gate).
 Andamiaje derivado de alfred-dev v0.7.0 (MIT) — ver docs/NOTICE-alfred-dev.md.
 
 Última revisión: 2026-08-31.

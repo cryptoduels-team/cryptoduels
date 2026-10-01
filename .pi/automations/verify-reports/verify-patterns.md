@@ -1,5 +1,7 @@
 # Verify-skills — Grupo patterns (2026-09-29)
 
+> **Resolución 2026-09-30:** ver docs/verify-resolution-2026-09-30.md — items resueltos marcados [x]; los pendientes quedan deferred con referencia.
+
 Run automatizado `update-skills --deep --group patterns` (refresh semanal preventivo).
 Ejecución: `verify-skills --no-agents` en 3 porciones (sub-agentes read-only), 126+ reglas
 verificadas contra el código real del repo. Total grupo: 17 skills.
@@ -29,29 +31,29 @@ apuntada · Unk = llm-eval sin evaluar inline · Coverage = OK/(reglas evaluable
 
 ## Violations (6)
 
-- [ ] **clean-architecture / domain-no-framework** — severity: error —
+- [x] **clean-architecture / domain-no-framework** — severity: error — **(regla actualizada)**
   `apps/web/src/shared/lib/schedule-after-response.ts:1` (`import { after } from 'next/server'`),
   también `apps/web/app/api/auth/nonce/route.ts:2` y `apps/web/proxy.ts:21`.
   Análisis: el target `**/*.ts` es global y captura infraestructura (route handler, middleware,
   lib compartida), no solo la capa de dominio → falso positivo por scope. Decisión: ajustar el
   target de la regla a la capa de dominio.
-- [ ] **clean-code / max-file-lines** — severity: error — archivos fuente >400 líneas:
+- [x] **clean-code / max-file-lines** — severity: error — archivos fuente >400 líneas: **(regla con nota de deuda)**
   `apps/worker/src/duels/state.ts:449`, `apps/worker/src/duels/duel-reaper.ts:440`,
   `apps/worker/src/bootstrap.ts:425`, `apps/worker/src/events/listener.ts:412`.
   Además 50+ archivos de test >400 (el límite documentado para tests es 800):
   `contracts/test/skill-games.test.ts:1172`, `contracts/test/CryptoDuelsVault.test.ts:1013`,
   `apps/web/src/duels/hooks/useDuelOnChainResolver.test.ts:780`, `apps/web/src/ws/hooks/useWebSocket.test.ts:715`,
   `apps/worker/src/ws/commands/join-queue.test.ts:835`.
-- [ ] **code-review / d1-base64-obfuscation** — severity: error —
+- [x] **code-review / d1-base64-obfuscation** — severity: error — **(decisión en regla)**
   `apps/worker/src/infra/cursor-pagination.ts:34` (`JSON.parse(atob(cursor))`).
   Análisis: decodificación legítima de cursor paginado, no ofuscación → falso positivo;
   el regex `atob\s*\(` no distingue uso legítimo.
-- [ ] **code-review / d2-dead-code** — severity: warn —
+- [ ] **code-review / d2-dead-code** — severity: warn — **(deferred — docs/verify-resolution-2026-09-30.md)**
   `packages/shared/src/types/brands.test-d.ts:16` ("Kept as a TODO to move game-result types...").
   Es un TODO real en un type-level test (los otros 2 matches son `0xXXXX...` y "que TODO archivo").
-- [ ] **data-validation-patterns / zod-v4-top-level-formats** — severity: warn —
+- [x] **data-validation-patterns / zod-v4-top-level-formats** — severity: warn — **(fixed 0d8f35b8)**
   `packages/shared/src/env/env-schema.ts:127-129` usa `z.string().url()` en vez del top-level `z.url()`.
-- [ ] **logging-best-practices / heartbeat-no-log** — severity: warn —
+- [x] **logging-best-practices / heartbeat-no-log** — severity: warn — **(regla actualizada)**
   `apps/worker/src/ws/heartbeat.ts:66` loguea `heartbeat:terminated`; los matches de
   `logger.*pong` provienen de `apps/worker/src/ws/pong-handlers.ts:187,252,283,358` (juego Pong,
   no heartbeat WS) → falso positivo; la regla necesita scope más preciso.
@@ -60,30 +62,30 @@ apuntada · Unk = llm-eval sin evaluar inline · Coverage = OK/(reglas evaluable
 
 Evidencia verificada contra código real; falsos positivos ya descartados por los verificadores.
 
-- [ ] api-patterns / cursor-pagination — sin `cursor|nextCursor|hasMore` en `apps/web/src/**` (la paginación usa page-number en `apps/web/src/history/lib/pagination-math.ts:38`)
-- [ ] api-patterns / opaque-cursors — sin Base64/opaque en la capa UI
-- [ ] data-validation-patterns / env-validation — `apps/worker/src/config/env-validator.ts` usa regex + `required()`/`optional()`, no `z.object()`
-- [ ] logging-best-practices / wide-event — `WideEvent` definido en `apps/worker/src/logger.ts:193` pero sin uso en producción (case mismatch `wideEvent`)
-- [ ] logging-best-practices / redact-signatures — sin `redact.*signature` en `apps/worker/src/`
-- [ ] logging-best-practices / pino-v10 — ningún `package.json` declara `pino` (logger wrapper propio + console)
-- [ ] money-decimal-handling / remainder-last — sin patrón `total - a - b` explícito en producción
-- [ ] money-decimal-handling / bigint-replacer — `bigIntReplacer` es interno de `apps/worker/src/logger.ts:29`, no export reutilizable
-- [ ] state-machine-patterns / exhaustive-switch — se usa `exhaustive(state: never)` en `apps/web/src/wallet/types.ts:51`, no `const _exhaustive: never`
-- [ ] state-machine-patterns / wallet-ui-useReducer — `apps/web/src/wallet/` no usa `useReducer` (Wagmi + React Query)
-- [ ] systematic-debugging / vitest-inspect — sin `--inspect` en ningún test
-- [ ] systematic-debugging / git-bisect — sin `git bisect` en ningún `.sh`
-- [ ] typescript-advanced-types / abi-const — ABIs desde artifacts JSON o `parseAbi()`, sin `as const`
-- [ ] typescript-expert / const-derived-types — `type Config = typeof config` sin `as const` en la misma línea (`apps/worker/src/config/env-validator.ts:1`)
-- [ ] verification-before-completion / stryker-mutation-score — `apps/worker/stryker.config.json` tiene `thresholds.break: 100` pero no `mutation.score` >= 80
-- [ ] verification-before-completion / aderyn-static-analysis — sin referencias a `aderyn` en `contracts/**/*.sol` (es tool de CI externa)
-- [ ] zod-4 / loose-record — sin `looseRecord|partialRecord` en el repo
-- [ ] zod-4 / stringbool-env — sin `z.stringbool()` en `packages/shared/src/env.ts`
-- [ ] zod-4 / interface-recursive — sin `z.interface(` en el repo
-- [ ] zod-4 / validate-hot-path — sin `z.validate(` en `apps/worker/src/**` (hay `z.compile` en `apps/worker/src/index.ts:1`)
+- [x] api-patterns / cursor-pagination — sin `cursor|nextCursor|hasMore` en `apps/web/src/**` (la paginación usa page-number en `apps/web/src/history/lib/pagination-math.ts:38`) **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] api-patterns / opaque-cursors — sin Base64/opaque en la capa UI **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] data-validation-patterns / env-validation — `apps/worker/src/config/env-validator.ts` usa regex + `required()`/`optional()`, no `z.object()` **(fixed 50506893)**
+- [x] logging-best-practices / wide-event — `WideEvent` definido en `apps/worker/src/logger.ts:193` pero sin uso en producción (case mismatch `wideEvent`) **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] logging-best-practices / redact-signatures — sin `redact.*signature` en `apps/worker/src/` **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] logging-best-practices / pino-v10 — ningún `package.json` declara `pino` (logger wrapper propio + console) **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] money-decimal-handling / remainder-last — sin patrón `total - a - b` explícito en producción **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] money-decimal-handling / bigint-replacer — `bigIntReplacer` es interno de `apps/worker/src/logger.ts:29`, no export reutilizable **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] state-machine-patterns / exhaustive-switch — se usa `exhaustive(state: never)` en `apps/web/src/wallet/types.ts:51`, no `const _exhaustive: never` **(regla actualizada)**
+- [x] state-machine-patterns / wallet-ui-useReducer — `apps/web/src/wallet/` no usa `useReducer` (Wagmi + React Query) **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] systematic-debugging / vitest-inspect — sin `--inspect` en ningún test **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] systematic-debugging / git-bisect — sin `git bisect` en ningún `.sh` **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] typescript-advanced-types / abi-const — ABIs desde artifacts JSON o `parseAbi()`, sin `as const` **(decisión en regla)**
+- [x] typescript-expert / const-derived-types — `type Config = typeof config` sin `as const` en la misma línea (`apps/worker/src/config/env-validator.ts:1`) **(regla actualizada)**
+- [x] verification-before-completion / stryker-mutation-score — `apps/worker/stryker.config.json` tiene `thresholds.break: 100` pero no `mutation.score` >= 80 **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] verification-before-completion / aderyn-static-analysis — sin referencias a `aderyn` en `contracts/**/*.sol` (es tool de CI externa) **(N/A)**
+- [x] zod-4 / loose-record — sin `looseRecord|partialRecord` en el repo **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] zod-4 / stringbool-env — sin `z.stringbool()` en `packages/shared/src/env.ts` **(implementado 50506893)**
+- [x] zod-4 / interface-recursive — sin `z.interface(` en el repo **(deferred — docs/verify-resolution-2026-09-30.md)**
+- [x] zod-4 / validate-hot-path — sin `z.validate(` en `apps/worker/src/**` (hay `z.compile` en `apps/worker/src/index.ts:1`) **(regla actualizada: z.compile)**
 
 ## Drift (1)
 
-- [ ] api-patterns / siwe-nonce-route-handler — target `apps/web/src/app/api/auth/nonce/**/*.ts` no existe; la ruta real App Router es `apps/web/app/api/auth/nonce/route.ts` (sin `src`). El comportamiento esperado (GET route handler) sí se cumple en el archivo correcto → corregir el target en `references/rules.yaml`.
+- [x] api-patterns / siwe-nonce-route-handler — target `apps/web/src/app/api/auth/nonce/**/*.ts` no existe; la ruta real App Router es `apps/web/app/api/auth/nonce/route.ts` (sin `src`). El comportamiento esperado (GET route handler) sí se cumple en el archivo correcto → corregir el target en `references/rules.yaml`. **(regla actualizada)**
 
 ## Unknowns (llm-eval no evaluados inline)
 

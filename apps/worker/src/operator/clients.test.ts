@@ -17,7 +17,7 @@ import { parseGwei } from 'viem';
 import { nonceManager } from 'viem/accounts';
 import { describe, expect, it } from 'vitest';
 import type { Config } from '../config.js';
-import { createClients } from './clients.js';
+import { createClients, DEFAULT_POLLING_INTERVAL_MS, resolvePollingIntervalMs } from './clients.js';
 
 function buildConfig(chainId: number): Config {
   return {
@@ -139,6 +139,18 @@ describe('createClients — WS API key as header', () => {
 // Gas floor — Ronin chain must enforce 20 gwei defaultPriorityFee (spec-03 R1)
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// RONIN_POLLING_INTERVAL_MS — configurable (A4)
+// ---------------------------------------------------------------------------
+
+describe('createClients — RONIN_POLLING_INTERVAL_MS', () => {
+  it('defaults to 250ms and lets an explicit config value win', () => {
+    expect(DEFAULT_POLLING_INTERVAL_MS).toBe(250);
+    expect(resolvePollingIntervalMs({})).toBe(250);
+    expect(resolvePollingIntervalMs({ roninPollingIntervalMs: 500 })).toBe(500);
+  });
+});
+
 describe('createClients — gas floor 20 gwei', () => {
   it('ronin chain def sets fees.defaultPriorityFee to parseGwei("20")', () => {
     const clients = createClients(buildConfig(2020));
@@ -159,5 +171,61 @@ describe('createClients — gas floor 20 gwei', () => {
     const clients = createClients(buildConfig(31337));
     // Hardhat can use its own gas model — no floor required for local dev
     expect(clients.chain.id).toBe(31337);
+  });
+});
+
+/** Tests for parseRpcUrls / buildRpcUrls (RPC fallback URL parsing). */
+import { buildRpcUrls, parseRpcUrls } from './clients.js';
+
+describe('buildRpcUrls', () => {
+  it('always keeps the primary endpoint first', () => {
+    expect(buildRpcUrls('https://primary', 'https://backup')).toEqual([
+      'https://primary',
+      'https://backup',
+    ]);
+  });
+
+  it('returns only the primary when no fallbacks are configured', () => {
+    expect(buildRpcUrls('https://primary', '')).toEqual(['https://primary']);
+  });
+
+  it('de-duplicates the primary when it is also listed as a fallback', () => {
+    expect(buildRpcUrls('https://primary', 'https://primary,https://backup')).toEqual([
+      'https://primary',
+      'https://backup',
+    ]);
+  });
+
+  it('ignores empty entries and surrounding whitespace', () => {
+    expect(buildRpcUrls('https://primary', ' , https://backup , ')).toEqual([
+      'https://primary',
+      'https://backup',
+    ]);
+  });
+});
+
+describe('parseRpcUrls', () => {
+  it('returns empty array for empty string', () => {
+    expect(parseRpcUrls('')).toEqual([]);
+  });
+
+  it('returns single URL for one endpoint', () => {
+    expect(parseRpcUrls('https://rpc.primary')).toEqual(['https://rpc.primary']);
+  });
+
+  it('returns multiple URLs for comma-separated list', () => {
+    expect(parseRpcUrls('https://rpc1,https://rpc2,https://rpc3')).toEqual([
+      'https://rpc1',
+      'https://rpc2',
+      'https://rpc3',
+    ]);
+  });
+
+  it('ignores whitespace in entries', () => {
+    expect(parseRpcUrls('https://rpc1 , https://rpc2')).toEqual(['https://rpc1', 'https://rpc2']);
+  });
+
+  it('ignores empty entries', () => {
+    expect(parseRpcUrls('https://rpc1,,https://rpc2')).toEqual(['https://rpc1', 'https://rpc2']);
   });
 });

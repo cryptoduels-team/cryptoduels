@@ -48,6 +48,7 @@ export async function reconcileDuelState(
     return;
   }
 
+  // VRF recovery: for each ACTIVE duel, read the vault's authoritative
   logger.info('reconcile:start', { activeDuelCount: activeDuels.length });
   let staleCount = 0;
   let errorCount = 0;
@@ -75,6 +76,21 @@ export async function reconcileDuelState(
         );
       }
       const onChainStatus = Number(tuple[DUEL_FIELD.STATUS]);
+
+      // Authoritative VRF signal: skill duels stay ACTIVE on-chain after the
+      // callback stores the seed, so a missed DuelSeedStored event leaves the
+      // local state unaware. Never fabricate a resolution from a guess (a VRF
+      // request's `fee` is set at request time, not at fulfilment) — surface it
+      // so the pending-draw resume path settles the duel.
+      if (
+        tuple.length >= DUEL_FIELD.DRAW_SEED_STORED + 1 &&
+        tuple[DUEL_FIELD.DRAW_SEED_STORED] === true
+      ) {
+        logger.warn('reconcile:vrf_seed_on_chain', {
+          duelId,
+          note: 'Seed stored on-chain; resume pending draw if the duel is still active',
+        });
+      }
 
       if (onChainStatus === ON_CHAIN_STATUS.PENDING) {
         // PENDING = duel slot not initialized on-chain — unexpected for a tracked duel

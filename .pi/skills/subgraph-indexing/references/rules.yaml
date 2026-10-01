@@ -78,6 +78,7 @@ rules:
     target: "apps/web/**/*.ts|apps/web/**/*.tsx"
     expect: "first:|first:"
     description: "All GraphQL queries must include 'first' limit — default 100 per field"
+    note: "pre-impl: no production GraphQL consumers yet (subgraph pre-consumption). Applies when apps/web consumes the subgraph"
     severity: error
 
   - id: subgraph-indexing/not-for-live-state
@@ -85,6 +86,7 @@ rules:
     target: "docs/**/*.md|packages/subgraph/**/*.md"
     expect: "not.*real-time|not.*live|event.*listener.*live|evm-event-listener"
     description: "Documentation must clarify subgraph is for historical queries only, not live duel state"
+    note: "RESOLVED — docs/product/SUBGRAPH-DEPLOY.md states the subgraph is historical-only"
     severity: warn
 
   - id: subgraph-indexing/assemblyscript-null-check

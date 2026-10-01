@@ -1,0 +1,162 @@
+/**
+ * Zod 4 schema that mirrors all hand-rolled validators in env-validator.ts.
+ *
+ * This module owns the schema layer only (envSchema, intField, intFieldMin,
+ * stripOptionalQuotes, parseSafeInt).  The validators, config assembly and
+ * startup audits remain in env-validator.ts.
+ *
+ * parseSafeInt is defined here because intField / intFieldMin call it;
+ * env-validator.ts imports it back, so it is available for callers that need
+ * per-var access (the original required / optionalInt pattern).
+ */
+
+import { z } from 'zod';
+import { logger } from '../logger.js';
+
+// ---------------------------------------------------------------------------
+// Helpers (used by both Zod transforms and hand-rolled validators)
+// ---------------------------------------------------------------------------
+
+/**
+ * Parse a cleaned env value as a safe integer.
+ * Rejects NaN, non-integers, and values that lose precision (Number.isSafeInteger).
+ * Returns the parsed integer or calls process.exit(1) with a structured error.
+ */
+export function parseSafeInt(value: string): number {
+  const n = Number(value);
+  if (!Number.isFinite(n) || !Number.isInteger(n) || !Number.isSafeInteger(n)) {
+    logger.error('config:invalid_safe_int', { value });
+    process.exit(1);
+  }
+  return n;
+}
+
+// ---------------------------------------------------------------------------
+// Schema helpers
+// ---------------------------------------------------------------------------
+
+/** Strip quotes from a value that might be undefined (missing env var). */
+const stripOptionalQuotes = z.coerce
+  .string()
+  .transform((s: string) => s.trim().replace(/^['"]|['"]$/g, ''));
+
+/** Integer field: strip quotes, coerce to safe int, validate, apply default. */
+const intField = (def: number): z.ZodType<number> =>
+  z.coerce
+    .string()
+    .transform((s) => {
+      const cleaned = s.trim().replace(/^['"]|['"]$/g, '');
+      if (cleaned === '') return def;
+      return parseSafeInt(cleaned);
+    })
+    .default(def);
+
+/**
+ * Integer field with a minimum bound.
+ *
+ * Named object parameters on purpose: a positional `(def, min)` pair is trivially
+ * swappable, and a reviewer/refuter cannot prove which number is which without a
+ * test that pins the behaviour (see config.branches.test.ts CFG-21/CFG-22).
+ */
+const intFieldMin = ({ fallback, min }: { fallback: number; min: number }): z.ZodType<number> =>
+  z.coerce
+    .string()
+    .transform((s) => {
+      const cleaned = s.trim().replace(/^['"]|['"]$/g, '');
+      if (cleaned === '') return fallback;
+      const n = parseSafeInt(cleaned);
+      if (n < min) {
+        throw Object.assign(new Error(`Expected int >= ${min}, got "${cleaned}"`), {
+          issues: [{ code: 'too_small', minimum: min, type: 'integer', path: [] }],
+        });
+      }
+      return n;
+    })
+    .default(fallback);
+
+// ---------------------------------------------------------------------------
+// Top-level schema
+// ---------------------------------------------------------------------------
+
+export const envSchema = z.object({
+  // Integer fields
+  PORT: intField(8080),
+  CHAIN_ID: intField(202601),
+
+  // Required string fields (guaranteed present by pre-check)
+  RONIN_RPC_URL: stripOptionalQuotes,
+  /** Comma-separated RPC fallback URLs (e.g. `https://rpc2,https://rpc3`). Primary is always RONIN_RPC_URL. */
+  RONIN_RPC_FALLBACK_URLS: stripOptionalQuotes.default(''),
+  RONIN_WS_URL: stripOptionalQuotes.default(''),
+  RONIN_WS_API_KEY: stripOptionalQuotes.default(''),
+
+  // Operator wallet — validated by validatePrivateKey()
+  OPERATOR_PRIVATE_KEY: stripOptionalQuotes,
+
+  // Contract addresses — validated by validateAddress()
+  VAULT_ADDRESS: stripOptionalQuotes,
+  USDC_ADDRESS: stripOptionalQuotes,
+  VRF_ADDRESS: stripOptionalQuotes,
+
+  // SIWE
+  SIWE_DOMAINS: stripOptionalQuotes.default('cryptoduels.gg,*.vercel.app'),
+  SIWE_DOMAIN: stripOptionalQuotes.default(''),
+  SIWE_VERBOSE_AUTH_LOG: stripOptionalQuotes.default('false'),
+  WAYPOINT_CLIENT_ID: stripOptionalQuotes.optional(),
+  NODE_ENV: stripOptionalQuotes.default('development'),
+
+  // Origins
+  ALLOWED_ORIGINS: stripOptionalQuotes.default(
+    'https://cryptoduels.gg,https://www.cryptoduels.gg,https://*.vercel.app,http://localhost:3000',
+  ),
+
+  // Limits
+  DRAINING_SECONDS: intField(30),
+  MAX_QUEUE_WAIT_MS: intField(60_000),
+  MAX_CONNECTIONS_PER_IP: intFieldMin({ fallback: 3, min: 1 }),
+
+  // Redis
+  REDIS_URL: stripOptionalQuotes.default(''),
+
+  // Bot
+  BOT_ENABLED: stripOptionalQuotes.default('false'),
+  BOT_PRIVATE_KEY: stripOptionalQuotes.default(''),
+  BOT_ADDRESS: stripOptionalQuotes.default(''),
+  BOT_MATCH_DELAY_MS: intField(5000),
+
+  // VRF
+  TESTNET_VRF_ADDRESS: stripOptionalQuotes.default(''),
+  VRF_AUTO_FULFILL_QA: stripOptionalQuotes.default('false'),
+
+  // VRF timeout monitor
+  VAULT_DEPLOY_BLOCK: intField(0),
+  VRF_TIMEOUT_MS: intField(300000),
+  VRF_CHECK_INTERVAL_MS: intField(60000),
+
+  // RPC polling
+  RONIN_POLLING_INTERVAL_MS: intFieldMin({ fallback: 250, min: 50 }),
+
+  // Event listener
+  EVENTS_POLL_INTERVAL_MS: intField(2000),
+
+  // Duel Reaper
+  REAPER_INTERVAL_MS: intField(30_000),
+  REAPER_INSTANT_TIMEOUT_MS: intField(90_000),
+  REAPER_SKILL_TIMEOUT_MS: intField(150_000),
+  REAPER_EMERGENCY_TIMEOUT_BLOCKS: intField(300),
+  REAPER_VRF_TIMEOUT_BLOCKS: intField(20),
+
+  // Chess
+  TRUST_PROXY: stripOptionalQuotes.default('false'),
+  TRUSTED_PROXY_CIDRS: stripOptionalQuotes.default(''),
+  CHESS_TIME_LIMIT_MS: intField(60_000),
+  CHESS_MAX_CONCURRENT_GAMES: intField(100),
+  CHESS_BOT_DELAY_MIN_MS: intField(300),
+  CHESS_BOT_DELAY_MAX_MS: intField(800),
+  CHESS_DISCONNECT_GRACE_MS: intField(60_000),
+
+  // VRF fee estimator
+  VRF_ESTIMATOR_GAS_PRICE_FLOOR_GWEI: intField(21),
+  VRF_ESTIMATOR_BUFFER_BPS: intField(15_000),
+  VRF_CALLBACK_GAS_LIMIT: intField(500_000),
+});

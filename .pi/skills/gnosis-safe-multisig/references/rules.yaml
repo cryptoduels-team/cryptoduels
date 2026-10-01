@@ -28,7 +28,7 @@ rules:
     type: pattern
     target: "contracts/**/*.sol"
     expect: "initialize.*safeAddress|__Ownable_init.*safeAddress|__Ownable_init\\(owner\\)"
-    description: "Vault initialize should pass Safe address directly — avoid post-deploy transferOwnership"
+    description: "Vault initialize should pass Safe address directly — avoid post-deploy transferOwnership. Decision: vault uses AccessControl (\_grantRole(DEFAULT_ADMIN_ROLE, owner)) instead of Ownable — Safe is granted DEFAULT_ADMIN_ROLE operationally; see docs/verify-resolution-2026-09-30.md"
     severity: warn
 
   - id: gnosis-safe-multisig/threshold-minimum

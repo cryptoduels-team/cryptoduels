@@ -39,7 +39,7 @@ export function StatsCounter({ stats }: StatsCounterProps) {
           scrollTrigger: {
             trigger: container,
             start: 'top 85%',
-            toggleActions: 'play none none none',
+            invalidateOnRefresh: true,
           },
         });
       });

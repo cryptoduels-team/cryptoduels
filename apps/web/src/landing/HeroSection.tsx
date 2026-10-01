@@ -41,7 +41,7 @@ export function HeroSection() {
               <ArrowSquareOutIcon
                 size={10}
                 weight="thin"
-                className="opacity-0 transition-opacity group-hover:opacity-70"
+                className="transition-opacity group-hover:opacity-70"
                 aria-hidden="true"
               />
             </Link>

@@ -5,8 +5,11 @@
  * Both pre- and post-L2 chunks use 200, tunable via RONIN_MAX_BLOCK_RANGE_*.
  */
 
-export const CHUNK_PRE_L2 = Number(process.env.RONIN_MAX_BLOCK_RANGE_PRE_L2 ?? '200');
-export const CHUNK_POST_L2 = Number(process.env.RONIN_MAX_BLOCK_RANGE_POST_L2 ?? '200');
+/** Default chunk size for eth_getLogs. Overridable via env for tuning. */
+export const CHUNK_SIZE = Number(process.env.RONIN_MAX_BLOCK_RANGE ?? '200');
+
+export const CHUNK_PRE_L2 = Number(process.env.RONIN_MAX_BLOCK_RANGE_PRE_L2 ?? CHUNK_SIZE);
+export const CHUNK_POST_L2 = Number(process.env.RONIN_MAX_BLOCK_RANGE_POST_L2 ?? CHUNK_SIZE);
 
 // Ronin L2 hardfork block — pre-L2 (single-block) vs post-L2 (OP Stack)
 // have different eth_getLogs performance characteristics.

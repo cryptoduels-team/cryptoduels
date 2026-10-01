@@ -47,9 +47,10 @@ rules:
 
   - id: solidity-testing/mock-vrf
     type: pattern
-    target: "contracts/test/**/mock*.sol"
+    target: "contracts/foundry/mocks/**"
     expect: "MockVRFCoordinator"
     description: "Tests must use MockVRFCoordinator for deterministic VRF fulfillment"
+    note: "Target updated from contracts/test/**/mock*.sol to contracts/foundry/mocks/** (MockVRFCoordinator.sol lives in foundry/mocks/)"
     severity: error
 
   - id: solidity-testing/reentrancy-attacker
@@ -91,7 +92,8 @@ rules:
     type: pattern
     target: "contracts/test/**/*.ts"
     expect: "networkHelpers"
-    description: "HH3 tests must use networkHelpers from network.connect(), not direct imports"
+    description: "HH3 tests must use networkHelpers from network.connect()/network.create(), not direct imports"
+    note: "Repo uses Hardhat 3 network.connect()/network.create() API — not HH2 helpers"
     severity: error
 
   - id: solidity-testing/foundry-fuzz-seed

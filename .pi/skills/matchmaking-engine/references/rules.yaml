@@ -83,8 +83,15 @@ rules:
   - id: matchmaking-engine/idempotency-key
     type: pattern
     target: "apps/worker/src/matchmaking/**/*.ts"
-    expect: "idempotencyKey"
-    description: createDuel operator tx MUST include idempotency key (addr1:addr2:tier:timestamp) to prevent duplicate submissions
+    expect: "generateMatchEventKey|createDuelSaga.*eventKey"
+    description: createDuel operator tx MUST include an idempotency key (addr1:addr2:tier:timestamp) to prevent duplicate submissions. The matchmaking/bot paths generate it via generateMatchEventKey and pass it to createDuelSaga
+    severity: error
+
+  - id: matchmaking-engine/idempotency-key-impl
+    type: pattern
+    target: "apps/worker/src/ws/saga/create-duel-saga-idempotency.ts"
+    expect: "isAlreadyProcessed|markProcessed|generateMatchEventKey"
+    description: Idempotency key implementation and Redis dedupe (isAlreadyProcessed/markProcessed) that the matchmaking path relies on
     severity: error
 
   - id: matchmaking-engine/notify-after-redis-write

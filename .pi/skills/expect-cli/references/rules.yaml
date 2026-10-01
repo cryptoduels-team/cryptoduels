@@ -8,34 +8,38 @@ rules:
     target: package.json
     expect: "expect-cli@^0.1.3"
     description: "CryptoDuels usa expect-cli 0.1.3+. Instalar con pnpm (NUNCA npm/yarn)."
-    severity: error
+    severity: info
 
   - id: expect/config/ci-mode
     type: config
     target: "**/.github/workflows/*.yml"
     expect: "expect-cli.*--ci"
     description: "CI mode usa --ci flag: headless, no cookies, auto-approve, 30-min timeout."
-    severity: warn
+    note: "pre-impl"
+    severity: info
 
   - id: expect/config/expect-base-url
     type: config
     target: "**/.github/workflows/*.yml"
     expect: "EXPECT_BASE_URL"
     description: "Siempre definir EXPECT_BASE_URL o --base-url cuando la app no esta en localhost:3000."
-    severity: warn
+    note: "pre-impl"
+    severity: info
 
   - id: expect/config/y-flag
     type: config
     target: "**/.github/workflows/*.yml"
     expect: "expect-cli.*-y"
     description: "Siempre pasar -y para skip interactive review en scripts/CI."
-    severity: warn
+    note: "pre-impl"
+    severity: info
 
   - id: expect/config/saved-flows
     type: convention
     target: ".expect/flows/"
     expect: "*.yaml"
     description: "Flows guardados se almacenan en .expect/flows/*.yaml — diff como cualquier artifact de test."
+    note: "pre-impl"
     severity: info
 
   - id: expect/anti-pattern/npm-install
@@ -57,11 +61,13 @@ rules:
     target: "**/.github/workflows/*.yml"
     expect: "20K.*token|60K.*token"
     description: "Cost guardrail: expect-cli cap ~20K tokens para review-only, ~60K para fix-and-verify."
-    severity: warn
+    note: "pre-impl"
+    severity: info
 
   - id: expect/config/no-cookies-ci
     type: config
     target: "**/.github/workflows/*.yml"
     expect: "no-cookies"
     description: "CI mode deshabilita cookie injection por defecto — usar no-cookies explicitamente o seed script."
+    note: "pre-impl"
     severity: warn

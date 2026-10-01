@@ -6,8 +6,8 @@ rules:
   - id: nextjs16-skills/version-next
     type: version
     target: "apps/web/package.json"
-    expect: "next@^16.3.7"
-    description: "CryptoDuels declara next: ^16.3.7, resuelto 16.3.7 en pnpm-lock.yaml, npm latest 16.3.8 (2026-09-30). >=16.3.6 obligatorio por GHSA-vcvr-r3jv-pc5j (RCE en next/og)."
+    expect: "next@^16.3.8"
+    description: "CryptoDuels declara next: ^16.3.8, resuelto 16.3.8 en pnpm-lock.yaml. >=16.3.6 obligatorio por GHSA-vcvr-r3jv-pc5j (RCE en next/og); 16.3.8 patches 7 advisories disclosed 2026-09-30 (GHSA-cjq9-62q9-8jv4 high SSRF in the image optimizer; GHSA-4jqv-mc3x-m676, GHSA-mcj8-r9mp-w47p, GHSA-f87g-xv8r-7p7x, GHSA-h694-7cp9-m8p3, GHSA-3w37-wq28-93x7, GHSA-39w2-rjm5-chcv)."
     severity: error
 
   - id: nextjs16-skills/version-node
@@ -40,9 +40,10 @@ rules:
 
   - id: nextjs16-skills/config/csp-only-proxy
     type: config
-    target: "apps/web/next.config.mjs"
+    target: "apps/web/proxy.ts"
     expect: "Content-Security-Policy"
     description: "CSP no debe definirse en next.config.mjs headers() cuando proxy.ts ya lo maneja"
+    note: "N/A for CSP — CSP lives in proxy.ts, not next.config.mjs"
     severity: error
 
   - id: nextjs16-skills/anti-pattern/dynamic-ssr-false-server
@@ -50,6 +51,7 @@ rules:
     target: "apps/web/src/**/*.{tsx,ts}"
     expect: "ssr: false"
     description: "dynamic({ssr: false}) no funciona en Server Components — requiere wrapper 'use client'"
+    note: "Valid in Client Components (dynamic({ssr: false}) renders on client only). Anti-pattern only applies to Server Components where it causes unexpected CSR fallback."
     severity: error
 
   - id: nextjs16-skills/pattern/async-request-apis
@@ -61,9 +63,10 @@ rules:
 
   - id: nextjs16-skills/config/headers-redirect
     type: config
-    target: "apps/web/next.config.mjs"
+    target: "apps/web/proxy.ts"
     expect: "skipProxyUrlNormalize"
     description: "skipMiddlewareUrlNormalize renombrado a skipProxyUrlNormalize en v16"
+    note: "N/A — headers config lives in proxy.ts, not next.config.mjs"
     severity: warn
 
   - id: nextjs16-skills/anti-pattern/headers-in-not-found

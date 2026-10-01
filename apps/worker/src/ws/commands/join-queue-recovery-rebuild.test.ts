@@ -15,6 +15,7 @@
 
 import { findMessageOrFail } from '@cryptoduels/shared/testing/find-message';
 import { DuelStatus } from '@cryptoduels/shared/types/duel';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHESS, PLAYER_A, PLAYER_B, TIER_1 } from '../../__tests__/factories/constants.js';
 import { makeHandlerDeps } from '../../__tests__/factories/handler-deps.js';
@@ -176,7 +177,7 @@ describe('handleJoinQueue — on-chain inDuel recovery (rebuild)', () => {
 
     // Error sent — cannot resolve, tell client
     const error = findMessageOrFail(sentMessages(ws), 'error');
-    expect(error.payload.code).toBe('ALREADY_IN_DUEL');
+    expect(error.payload.code).toBe(WsErrorCode.ALREADY_IN_DUEL);
   });
 
   // ── B3: on-chain check throws → error preserved ────────────────────
@@ -211,6 +212,6 @@ describe('handleJoinQueue — on-chain inDuel recovery (rebuild)', () => {
     expect(duelState.addDuel).not.toHaveBeenCalled();
 
     const error = findMessageOrFail(sentMessages(ws), 'error');
-    expect(error.payload.code).toBe('ALREADY_IN_DUEL');
+    expect(error.payload.code).toBe(WsErrorCode.ALREADY_IN_DUEL);
   });
 });

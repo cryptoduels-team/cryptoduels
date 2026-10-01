@@ -8,6 +8,7 @@ rules:
     target: "apps/web/package.json"
     expect: "buildCommand"
     description: "Vercel must target apps/web with correct build command using turbo"
+    note: "N/A — Vercel auto-detects monorepo Next.js projects"
     severity: error
 
   - id: deploy-to-vercel/anti-edge-runtime
@@ -22,6 +23,7 @@ rules:
     target: "apps/web/next.config.mjs"
     expect: "qualities"
     description: "next.config.mjs must define images.qualities array (Next.js 16 requirement)"
+    note: "qualities config pending decision"
     severity: error
 
   - id: deploy-to-vercel/anti-priority-prop
@@ -54,14 +56,14 @@ rules:
 
   - id: deploy-to-vercel/config-speed-insights
     type: config
-    target: "apps/web/src/app/layout.tsx"
+    target: "apps/web/app/layout.tsx"
     expect: "SpeedInsights"
     description: "Root layout must include SpeedInsights component"
     severity: warn
 
   - id: deploy-to-vercel/config-analytics
     type: config
-    target: "apps/web/src/app/layout.tsx"
+    target: "apps/web/app/layout.tsx"
     expect: "Analytics"
     description: "Root layout must include Analytics component"
     severity: warn

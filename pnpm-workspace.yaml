@@ -168,6 +168,21 @@ patchedDependencies:
   "@graphprotocol/graph-cli@0.98.1": "patches/@graphprotocol__graph-cli@0.98.1.patch"
 minimumReleaseAgeExclude:
   - adm-zip@0.6.1
+  # Security fast-track: Next.js 16.3.8 patches 7 advisories disclosed 2026-09-30
+  # (GHSA-cjq9-62q9-8jv4 high SSRF in the image optimizer, GHSA-4jqv-mc3x-m676,
+  # GHSA-mcj8-r9mp-w47p, GHSA-f87g-xv8r-7p7x, GHSA-h694-7cp9-m8p3,
+  # GHSA-3w37-wq28-93x7, GHSA-39w2-rjm5-chcv). Exact version only; remove once
+  # 16.3.8 clears the 1440-minute maturity window.
+  - next@16.3.8
+  - '@next/env@16.3.8'
+  - '@next/swc-darwin-arm64@16.3.8'
+  - '@next/swc-darwin-x64@16.3.8'
+  - '@next/swc-linux-arm64-gnu@16.3.8'
+  - '@next/swc-linux-arm64-musl@16.3.8'
+  - '@next/swc-linux-x64-gnu@16.3.8'
+  - '@next/swc-linux-x64-musl@16.3.8'
+  - '@next/swc-win32-arm64-msvc@16.3.8'
+  - '@next/swc-win32-x64-msvc@16.3.8'
 
 # pnpm >=10.6 runs an implicit install before scripts when node_modules does not
 # match the lockfile. In Railway's builder that re-link crosses mount boundaries

@@ -120,6 +120,7 @@ rules:
     target: "package.json"
     expect: "@biomejs/biome"
     description: "Biome (monorepo root devDependency) enforces noUnusedImports + noUnusedVariables — no unused imports or variables in tests"
+    note: "biome.json enables only noConsole deliberately. noUnusedImports adoption tracked (not yet enforced)."
     severity: error
 
   - id: vitest-worker-testing/biome-no-forgo

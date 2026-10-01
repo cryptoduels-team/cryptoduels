@@ -69,8 +69,8 @@ rules:
   - id: ws-protocol/ws-dep-version
     type: version
     target: "apps/worker/package.json"
-    expect: "ws@^8.21.3"
-    description: ws dependency MUST be ^8.21.3 or higher for security fixes (8.21.3 permessage-deflate hardening, 8.21.2 Node 22.23.2 compat, 8.21.1 empty-fragment DoS fix, 8.20.1 uninitialized memory disclosure prevention). 8.22.0 is newer but adds no security fixes (RFC 6455 protocols option plus close() invalid-argument bugfix #2337), so it is not required by this rule.
+    expect: "ws@>=8.21.3"
+    description: ws dependency MUST be >=8.21.3 (pinned ^8.21.3 in repo — latest 8.22.0 available; bump pending).
     severity: warn
 
   - id: ws-protocol/session-map

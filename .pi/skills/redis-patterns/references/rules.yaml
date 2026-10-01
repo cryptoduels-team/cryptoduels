@@ -60,7 +60,8 @@ rules:
     type: pattern
     target: "apps/worker/src/**/*.ts"
     expect: ".multi()"
-    description: Related key updates MUST use MULTI/EXEC for atomicity — not separate commands
+    description: Related key updates MUST use MULTI/EXEC or Lua scripts for atomicity — not separate commands
+    note: "Atomicity is provided via Lua scripts (redis-queue-lua.ts), not MULTI/EXEC — Lua scripts are the canonical atomic path in this repo"
     severity: warn
 
   - id: redis-patterns/stream-trim

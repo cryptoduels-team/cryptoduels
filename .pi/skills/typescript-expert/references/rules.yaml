@@ -41,8 +41,9 @@ rules:
   - id: typescript-expert/const-derived-types
     type: pattern
     target: "**/*.ts"
-    expect: "as const.*typeof"
+    expect: "as const.*typeof|as const.*\\n.*typeof"
     description: "Types should be derived from const objects (single source of truth), not maintained separately"
+    note: "Relaxed to match multiline patterns — `as const` and `typeof` may be on different lines"
     severity: warn
 
   - id: typescript-expert/decorators-standard

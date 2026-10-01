@@ -1,5 +1,7 @@
 # Verify-skills — Grupo web3 (2026-09-29)
 
+> **Resolución 2026-09-30:** ver docs/verify-resolution-2026-09-30.md — items resueltos marcados [x]; los pendientes quedan deferred con referencia.
+
 Ejecutado con verify-skills en modo inline (`--no-agents`), 2 sub-agentes de
 verificación (4 skills + 3 skills), read-only. Repo: CryptoDuels monorepo,
 worktree `auto-a-skills-web3-run-3-20260929T1540`.
@@ -19,14 +21,14 @@ Totales: 85 reglas OK, 0 VIOLATION, 3 NOT_IMPL, 0 DRIFT (1 detectado y corregido
 
 ## NOT_IMPL (depurados de falsos positivos)
 
-- [ ] `game-result-verification / mismatch-alert` — la regla espera
+- [x] `game-result-verification / mismatch-alert` — **(regla actualizada; error-tracking deferred en doc)** — la regla espera
   `errorReport.*mismatch|captureMessage.*mismatch|result-mismatch`; el código emite
   `trackEvent('duel_mismatch', ...)` (analytics) + `notify('Duel result mismatch')`
   (toast), pero no usa una librería de error tracking (Sentry/captureMessage).
   Evidencia: `apps/web/src/duels/hooks/useDuelResultVerification.ts:284`.
   Decisión pendiente: alinear la regla con el mecanismo real (trackEvent/notify) o
   incorporar error tracking para mismatches de resultado.
-- [ ] `websocket-client-react / last-seq-tracking` — la regla apunta a
+- [x] `websocket-client-react / last-seq-tracking` — **(regla actualizada)** — la regla apunta a
   `apps/web/**/useWebSocket*` y `lastSeq` no aparece ahí; sí existe en
   `apps/web/src/ws/lib/ws-siwe-auth.ts:89,98,105`. Evidencia: grep 0 matches en el
   target. Decisión pendiente: ampliar el target de la regla o mover el tracking de

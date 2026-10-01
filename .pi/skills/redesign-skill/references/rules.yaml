@@ -71,9 +71,10 @@ rules:
   # --- CONFIG rules ---
   - id: redesign-existing-projects/shadcn-customized
     type: config
-    target: "apps/web/src/shared/ui/**/*.{tsx,ts,css}"
+    target: "apps/web/app/tokens/theme.css"
     expect: "@theme"
-    description: shadcn components must be customized — override radius, primary, ring in globals.css
+    description: shadcn components must be customized via @theme inline in theme.css
+    note: "Target updated from apps/web/src/shared/ui/**/*.{tsx,ts,css} to apps/web/app/tokens/theme.css (where @theme inline lives)"
     severity: error
 
   - id: redesign-existing-projects/motion-tokens-in-css

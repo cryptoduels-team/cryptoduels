@@ -1,6 +1,7 @@
 'use client';
 
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
+import { WsErrorCode } from '@cryptoduels/shared/types/ws-error-codes';
 import { useEffect, useRef } from 'react';
 import { mapChessResult } from '@/games/chess/resolver';
 import type { GameResult } from '@/games/types';
@@ -92,12 +93,12 @@ export function useChessWebSocket({
         }
 
         case 'error': {
-          if (msg.payload.code === 'ILLEGAL_MOVE') {
+          if (msg.payload.code === WsErrorCode.CHOICE_INVALID) {
             onIllegalMoveRejected();
           }
-          // CHESS_GAME_NOT_FOUND is expected during timeout — the server already
-          // ended the game, so any in-flight move will get this error. Silently
-          // ignore it; chess:game_over handles the actual end-of-game flow.
+          // DUEL_NOT_FOUND (4040) is expected during timeout — the server
+          // already ended the game, so any in-flight move will get this error.
+          // Silently ignore it; chess:game_over handles the actual end-of-game flow.
           break;
         }
       }

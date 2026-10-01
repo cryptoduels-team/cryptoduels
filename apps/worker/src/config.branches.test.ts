@@ -97,6 +97,31 @@ describe('config.ts — env loading and validation', () => {
 
       await expect(import('./config.js')).rejects.toThrow('PROCESS_EXIT');
     });
+
+    // CFG-21/22 pin the RONIN_POLLING_INTERVAL_MS contract so the fallback/min
+    // argument order can never regress silently (review finding
+    // R3-env-poll-interval-arg-swap, refuter inconclusive).
+    it('CFG-21 defaults RONIN_POLLING_INTERVAL_MS to 250ms when unset', async () => {
+      setValidEnv();
+
+      const { config } = await import('./config.js');
+
+      expect(config.roninPollingIntervalMs).toBe(250);
+    });
+
+    it('CFG-22 honours an explicit RONIN_POLLING_INTERVAL_MS and rejects values below the 50ms floor', async () => {
+      setValidEnv();
+      process.env.RONIN_POLLING_INTERVAL_MS = '100';
+
+      const { config } = await import('./config.js');
+      expect(config.roninPollingIntervalMs).toBe(100);
+
+      // Same module cache is reset per test; a below-floor value must abort boot.
+      vi.resetModules();
+      process.env.RONIN_POLLING_INTERVAL_MS = '49';
+
+      await expect(import('./config.js')).rejects.toThrow('PROCESS_EXIT');
+    });
   });
 
   describe('required() / optional() — whitespace and quote stripping', () => {
@@ -203,6 +228,14 @@ describe('config.ts — env loading and validation', () => {
       const { config } = await import('./config.js');
 
       expect(config.eventsPollIntervalMs).toBe(5000);
+    });
+
+    it('CFG-20 rejects precision-losing integers (above Number.MAX_SAFE_INTEGER)', async () => {
+      setValidEnv();
+      // 2^53 + 1 — Number() parses it but loses precision, so it must be rejected.
+      process.env.PORT = '9007199254740993';
+
+      await expect(import('./config.js')).rejects.toThrow('PROCESS_EXIT');
     });
   });
 

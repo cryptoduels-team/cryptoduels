@@ -14,31 +14,17 @@
  * - Matchmaking state cleanup
  */
 
-import {
-  type GameType,
-  DuelStatus as ON_CHAIN_STATUS,
-  SKILL_GAME_TYPES,
-} from '@cryptoduels/shared/types/duel';
-import type { ServerMessage } from '@cryptoduels/shared/types/message';
+import { DuelStatus as ON_CHAIN_STATUS } from '@cryptoduels/shared/types/duel';
 import type { PublicClient } from 'viem';
 import type { Config } from '../config.js';
 import type { IMatchmakingQueue, ISessionManager } from '../infra/interfaces.js';
 import { logger } from '../logger.js';
 import { DUEL_FIELD, vaultAbi } from '../operator/abi.js';
 import type { DuelCreator, EmergencyCancelResult } from './creator.js';
+import { EMPTY_BYTES32, isSkillGameType, validateReaperConfig } from './duel-reaper-config.js';
+import { clearMatchmaking as _clearMatchmaking, reapDuel as _reapDuel } from './duel-reaper-ops.js';
 import { selfHealResolvedDuel } from './self-heal-resolved.js';
 import type { DuelStateManager, WorkerDuel } from './state.js';
-
-/** Zeroed bytes32 value — indicates VRF was never requested. */
-const EMPTY_BYTES32 = `0x${'0'.repeat(64)}`;
-
-/** Set of skill game type IDs for fast lookup. */
-// shared const is readonly GameType[]; Set needs number[]
-const SKILL_TYPES_SET = new Set<number>(SKILL_GAME_TYPES as readonly number[]);
-
-function isSkillGameType(gameType: GameType): boolean {
-  return SKILL_TYPES_SET.has(gameType);
-}
 
 export class DuelReaper {
   private interval: ReturnType<typeof setInterval> | null = null;
@@ -60,30 +46,7 @@ export class DuelReaper {
       | 'vaultAddress'
     >,
   ) {
-    this.validateConfig();
-  }
-
-  /** Validate reaper config at startup — fail fast on bad values. */
-  private validateConfig(): void {
-    const {
-      reaperIntervalMs,
-      reaperInstantTimeoutMs,
-      reaperSkillTimeoutMs,
-      reaperEmergencyTimeoutBlocks,
-      reaperVrfTimeoutBlocks,
-    } = this.config;
-    if (reaperIntervalMs <= 0) throw new Error('reaperIntervalMs must be positive');
-    if (reaperInstantTimeoutMs <= 0) throw new Error('reaperInstantTimeoutMs must be positive');
-    if (reaperSkillTimeoutMs <= 0) throw new Error('reaperSkillTimeoutMs must be positive');
-    if (reaperEmergencyTimeoutBlocks <= 0)
-      throw new Error('reaperEmergencyTimeoutBlocks must be positive');
-    if (reaperVrfTimeoutBlocks <= 0) throw new Error('reaperVrfTimeoutBlocks must be positive');
-    if (reaperIntervalMs >= reaperInstantTimeoutMs) {
-      logger.warn('reaper:config_warn', {
-        action: 'duel:reaper_config_warn',
-        msg: 'reaperIntervalMs >= reaperInstantTimeoutMs — reaper may not detect instant game timeouts promptly',
-      });
-    }
+    validateReaperConfig(this.config);
   }
 
   /** Start the periodic reaper scan. Idempotent. */
@@ -232,7 +195,7 @@ export class DuelReaper {
         ageMs,
       });
       this.duelState.cancelDuel(duelIdStr);
-      await this.clearMatchmaking(duel.player1, duel.player2, duelIdStr);
+      await _clearMatchmaking(this.matchmaking, duel.player1, duel.player2, duelIdStr);
       return true;
     }
 
@@ -344,7 +307,14 @@ export class DuelReaper {
         action: 'duel:reaper_self_heal',
         duelId: duelIdStr,
       });
-      await this.reapDuel(duel, duelIdStr, 'emergency');
+      await _reapDuel(
+        this.duelState,
+        this.matchmaking,
+        this.sessions,
+        duel,
+        duelIdStr,
+        'emergency',
+      );
       return true;
     }
 
@@ -371,70 +341,7 @@ export class DuelReaper {
     }
 
     // NOW safe to update in-memory state
-    await this.reapDuel(duel, duelIdStr, 'emergency');
+    await _reapDuel(this.duelState, this.matchmaking, this.sessions, duel, duelIdStr, 'emergency');
     return true;
-  }
-
-  /** Cancel in-memory state, clear VRF tracking, notify players, and clean matchmaking. */
-  private async reapDuel(
-    duel: WorkerDuel,
-    duelIdStr: string,
-    reason: 'timeout' | 'emergency',
-  ): Promise<void> {
-    this.duelState.cancelDuel(duelIdStr);
-    this.clearVrfTracking(duelIdStr);
-    this.notifyPlayers(duel, duelIdStr, reason);
-    await this.clearMatchmaking(duel.player1, duel.player2, duelIdStr);
-  }
-
-  /** Remove all VRF request tracking entries for a duel. */
-  private clearVrfTracking(duelId: string): void {
-    const vrfRequests = this.duelState.getVrfRequestsForDuel(duelId);
-    for (const reqId of vrfRequests) {
-      this.duelState.clearVrfRequest(reqId);
-    }
-  }
-
-  /** Send force_cancelled notification to both players. */
-  // Fire-and-forget notification — no correlationId by design (same pattern as
-  // duel:choice_made, match:found). Undelivered messages logged as warning;
-  // reconnecting players self-heal via matchmaking state check, not replay.
-  private notifyPlayers(duel: WorkerDuel, duelId: string, reason: 'timeout' | 'emergency'): void {
-    const message: ServerMessage = {
-      type: 'duel:force_cancelled',
-      payload: {
-        duelId,
-        reason,
-      },
-    };
-    const p1 = this.sessions.notifyPlayer(duel.player1, message);
-    const p2 = this.sessions.notifyPlayer(duel.player2, message);
-    if (!p1 || !p2) {
-      logger.warn('reaper:notification_undelivered', {
-        duelId,
-        player1Delivered: p1,
-        player2Delivered: p2,
-      });
-    }
-  }
-
-  /** Clear matchmaking inDuel state for both players. */
-  private async clearMatchmaking(
-    player1: `0x${string}`,
-    player2: `0x${string}`,
-    duelId: string,
-  ): Promise<void> {
-    const results = await Promise.allSettled([
-      this.matchmaking.clearDuel(player1),
-      this.matchmaking.clearDuel(player2),
-    ]);
-    for (const r of results) {
-      if (r.status === 'rejected') {
-        logger.error('reaper:clear_matchmaking_failed', {
-          duelId,
-          error: r.reason instanceof Error ? r.reason.message : String(r.reason),
-        });
-      }
-    }
   }
 }

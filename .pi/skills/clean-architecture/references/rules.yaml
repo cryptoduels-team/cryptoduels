@@ -33,9 +33,10 @@ rules:
 
   - id: clean-architecture/domain-no-framework
     type: anti-pattern
-    target: "**/*.ts"
+    target: "packages/shared/src/**/*.ts|apps/worker/src/duels/**/*.ts|apps/worker/src/events/**/*.ts|apps/worker/src/matchmaking/**/*.ts"
     expect: "import.*from 'next/server'"
     description: "Domain layer must never import framework (NextResponse, etc.)"
+    note: "Narrowed from **/*.ts — domain layer lives in packages/shared/src/** and worker domain modules (duels/, events/, matchmaking/). Route handlers/middleware are not domain."
     severity: error
 
   - id: clean-architecture/domain-no-infra

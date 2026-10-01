@@ -24,6 +24,13 @@ export default defineRailway(() => {
     start: "node apps/worker/dist/index.js",
     healthcheck: "/healthz",
     healthcheckTimeout: 60,
+    // Graceful shutdown: drain WS connections + nonce flush before restart.
+    // Mirrors config.drainingSeconds default of 30s in apps/worker/src/bootstrap.ts.
+    // Hard-exit watchdog at drainingSeconds - 2s (28s) ensures progress.
+    deploy: {
+      drainingSeconds: 30,
+      restartPolicyType: "ALWAYS",
+    },
     variables: {
       // Non-secret operational flags (literal).
       TRUST_PROXY: "true",

@@ -29,9 +29,10 @@ rules:
 
   - id: slither-analysis/high-findings-block
     type: config
-    target: ".github/workflows/*.yml"
+    target: "scripts/security-slither-wsl.sh"
     expect: "fail-on.*high|fail_on.*high"
     description: "CI Slither step must fail on high severity findings"
+    note: "Logic lives in scripts/security-slither-wsl.sh (not a GitHub Action)"
     severity: error
 
   - id: slither-analysis/sarif-export
@@ -39,6 +40,7 @@ rules:
     target: ".github/workflows/*.yml"
     expect: "sarif"
     description: "Slither CI step should export SARIF for GitHub Code Scanning"
+    note: "Slither 0.11.6 emits JSON not SARIF — this rule is N/A (no SARIF output path)"
     severity: warn
 
   - id: slither-analysis/python-version
@@ -46,6 +48,7 @@ rules:
     target: ".github/workflows/*.yml"
     expect: "python.*(3\\.1[0-9]|3\\.1[0-9]\\.|3\\.\\d+)"
     description: "Slither requires Python 3.10+ — CI must use compatible version"
+    note: "Slither runs via WSL script (scripts/security-slither-wsl.sh), not setup-python"
     severity: warn
 
   - id: slither-analysis/no-inline-suppress-mass

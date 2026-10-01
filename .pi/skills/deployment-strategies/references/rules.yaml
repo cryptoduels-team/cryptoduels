@@ -19,9 +19,10 @@ rules:
 
   - id: deployment-strategies/config-drain-seconds
     type: config
-    target: "**/railway.json"
+    target: ".railway/railway.ts"
     expect: '"drainingSeconds"'
     description: "Railway worker must have drainingSeconds configured"
+    note: "Target updated from **/railway.json to .railway/railway.ts (IaC replaces deprecated railway.json)"
     severity: warn
 
   - id: deployment-strategies/anti-upgrade-without-saigon
@@ -57,6 +58,7 @@ rules:
     target: "contracts/**/*.sol"
     expect: "proxiableUUID"
     description: "UUPS contract must implement proxiableUUID for upgradeability"
+    note: "DECISION: repo implements UUPS via OZ upgradeable without explicit proxiableUUID override. Proxy UUID inherited from ERC1967 proxy deployment via scripts (same as uups-proxy-patterns/#9)"
     severity: error
 
   - id: deployment-strategies/convention-rollback-plan

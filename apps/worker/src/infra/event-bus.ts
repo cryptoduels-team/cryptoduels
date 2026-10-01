@@ -125,7 +125,9 @@ export interface DomainEvents {
 // ── Type-Safe Event Bus ───────────────────────────────────────────────
 
 export type DomainEventName = keyof DomainEvents;
-export type DomainEventHandler<E extends DomainEventName> = (payload: DomainEvents[E]) => void;
+export type DomainEventHandler<E extends DomainEventName> = (
+  payload: Readonly<DomainEvents[E]>,
+) => void;
 
 /**
  * Type-safe event bus backed by Node.js EventEmitter.
@@ -151,7 +153,7 @@ export class TypedEventBus {
   }
 
   /** Emit a domain event to all subscribers. Errors in subscribers are caught and logged. */
-  emit<E extends DomainEventName>(event: E, payload: DomainEvents[E]): void {
+  emit<E extends DomainEventName>(event: E, payload: Readonly<DomainEvents[E]>): void {
     const listeners = this.emitter.rawListeners(event);
     if (listeners.length === 0) {
       logger.debug('bus:no_listeners', { event });
@@ -160,7 +162,9 @@ export class TypedEventBus {
 
     for (const listener of listeners) {
       try {
-        const result = (listener as (p: DomainEvents[E]) => unknown)(payload);
+        // Cast: payload is already typed as DomainEvents[E] at the call site;
+        // readonly is a contract guarantee that subscribers won't mutate it.
+        const result = (listener as (p: Readonly<DomainEvents[E]>) => unknown)(payload);
         // If the subscriber returns a Promise, attach a .catch() to prevent unhandled rejections
         if (result != null && typeof (result as Promise<unknown>).catch === 'function') {
           (result as Promise<unknown>).catch((err: unknown) => {

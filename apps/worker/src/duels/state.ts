@@ -14,6 +14,8 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { withJitter } from '../infra/jitter.js';
 import { logger } from '../logger.js';
+import { drawSeedKey, PENDING_DRAW_TTL_SECONDS } from './duel-draw-seed-key.js';
+import { scanRedisPendingDrawSeeds as _scanRedisPendingDrawSeeds } from './duel-draw-seed-recovery.js';
 
 export const WorkerDuelStatus = {
   /** Waiting for VRF callback */
@@ -47,17 +49,7 @@ export interface PendingDrawSeed {
   readonly requestedAt: number;
 }
 
-/**
- * Key pattern for pending draw-seed records in Redis.
- * `pending-draw-seed:{duelId}` with TTL matching the in-memory TTL.
- * Key prefix `cryptoduels:` is managed by the Redis client config.
- */
-function drawSeedKey(duelId: string): string {
-  return `pending-draw-seed:${duelId}`;
-}
-
-/** TTL for pending draw-seed records in Redis (30 min). */
-const PENDING_DRAW_TTL_SECONDS = 30 * 60;
+// drawSeedKey and PENDING_DRAW_TTL_SECONDS are imported from duel-draw-seed-key.js
 
 export interface DuelStateManagerDeps {
   /** Optional Redis client — if provided, pending draw-seed records are persisted. */
@@ -264,59 +256,11 @@ export class DuelStateManager {
     const { redis } = this.deps ?? {};
     if (!redis) return [];
 
-    const results: Array<{ duelId: string; replayHash: `0x${string}`; requestedAt: number }> = [];
-
-    try {
-      // Use SCAN (not KEYS) to find matching keys without blocking Redis.
-      // The cursor is opaque and may exceed Number.MAX_SAFE_INTEGER,
-      // so keep it as a string throughout to avoid precision loss.
-      let cursor = '0';
-      do {
-        const result: [string, string[]] = await redis.scan(
-          cursor,
-          'MATCH',
-          'pending-draw-seed:*',
-          'COUNT',
-          100,
-        );
-        // Convert with String() so both numeric and string cursors resolve correctly.
-        cursor = String(result[0]);
-        const keys = result[1];
-
-        for (const key of keys) {
-          const duelId = key.replace('pending-draw-seed:', '');
-          if (!duelId) continue;
-
-          const data = await redis.hgetall(key);
-          if (data?.replayHash && data.requestedAt) {
-            const replayHash = data.replayHash as `0x${string}`;
-            const requestedAt = Number(data.requestedAt);
-
-            // Skip expired entries — already covered by TTL, but explicit check
-            if (Date.now() - requestedAt > DuelStateManager.PENDING_DRAW_TTL_MS) {
-              logger.info('duel:state:draw_seed_expired_on_scan', {
-                duelId,
-                ageMs: Date.now() - requestedAt,
-                note: 'Skipped expired draw-seed during recovery scan',
-              });
-              await redis.del(key).catch(() => {});
-              continue;
-            }
-
-            results.push({ duelId, replayHash, requestedAt });
-            // Populate in-memory cache
-            this.pendingDrawSeed.set(duelId, { replayHash, requestedAt });
-          }
-        }
-      } while (cursor !== '0');
-    } catch (err) {
-      logger.error('duel:state:scan_redis_failed', {
-        error: err instanceof Error ? err.message : String(err),
-        note: 'Recovery scan failed — pending draw-seeds will be missed on restart',
-      });
-    }
-
-    return results;
+    return _scanRedisPendingDrawSeeds(
+      redis,
+      DuelStateManager.PENDING_DRAW_TTL_MS,
+      this.pendingDrawSeed,
+    );
   }
 
   /** Get the number of pending draw-seed records (for monitoring). */

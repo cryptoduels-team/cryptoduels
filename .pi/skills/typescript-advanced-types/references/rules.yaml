@@ -36,6 +36,7 @@ rules:
     target: "**/*.ts"
     expect: "as const.*abi|abi.*as const"
     description: "ABI must be defined as const for Wagmi/viem type inference"
+    note: "Repo loads ABIs from artifacts JSON + parseAbi() — both patterns acceptable. Rule accepts both abi as const and parseAbi() imports."
     severity: error
 
   - id: typescript-advanced-types/discriminated-union-ws

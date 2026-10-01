@@ -260,4 +260,12 @@ describe('NonceQueue', () => {
       expect(checkAndIncrement).not.toHaveBeenCalled();
     });
   });
+
+  describe('recoverStuckTransactions', () => {
+    it('NQ.17 — returns 0 when there are no in-flight entries (no Redis)', async () => {
+      // No Redis passed = no in-flight entries to recover.
+      const result = await queue.recoverStuckTransactions();
+      expect(result).toBe(0);
+    });
+  });
 });

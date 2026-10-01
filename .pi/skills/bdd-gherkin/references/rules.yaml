@@ -43,6 +43,7 @@ rules:
     target: "specs/cucumber.json"
     expect: "parallel: 4"
     description: "Ejecución paralela 4 workers; pas-rate check 90% en runner."
+    note: "Not implemented — cucumber.json has no parallel field. Runner does not currently support parallel execution."
     severity: warn
 
   - id: bdd-gherkin/anti-pattern/import-bridge-two-levels

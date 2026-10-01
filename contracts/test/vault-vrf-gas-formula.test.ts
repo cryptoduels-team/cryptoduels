@@ -8,10 +8,11 @@ import { describe, it } from 'node:test';
 import { network } from 'hardhat';
 import { decodeEventLog, encodeFunctionData, parseUnits } from 'viem';
 import { Artifact_CryptoDuelsVault } from '../generated/artifacts/CryptoDuelsVault.js';
+
 import { Artifact_MockERC20 } from '../generated/artifacts/MockERC20.js';
 import { Artifact_MockVRFCoordinator } from '../generated/artifacts/MockVRFCoordinator.js';
 import { DUEL_FIELD as D } from './helpers/constants.js';
-import { bindContract, INITIALIZE_ABI } from './helpers/fixtures.js';
+import { type BoundContract, bindContract, INITIALIZE_ABI } from './helpers/fixtures.js';
 
 // V2 ABI subset (declared inline; mirror of regenerated artifact post-modification).
 const V2_ABI = [
@@ -74,14 +75,14 @@ async function deployV2Fixture() {
     abi: Artifact_MockERC20.abi,
     address: usdcDeployed.address,
     client: { public: publicClient, wallet: owner },
-  }) as any;
+  }) as unknown as BoundContract;
 
   const vrfCoordinatorDeployed = await viem.deployContract('MockVRFCoordinator');
   const vrfCoordinator = bindContract({
     abi: Artifact_MockVRFCoordinator.abi,
     address: vrfCoordinatorDeployed.address,
     client: { public: publicClient, wallet: owner },
-  }) as any;
+  }) as unknown as BoundContract;
 
   const resolver = await viem.deployContract('GameResolver');
 
@@ -108,14 +109,14 @@ async function deployV2Fixture() {
     abi: Artifact_CryptoDuelsVault.abi,
     address: proxy.address,
     client: { public: publicClient, wallet: owner },
-  }) as any;
+  }) as unknown as BoundContract;
 
   // V2 ABI subset handle (new functions only) — same address, different typed view.
   const vaultV2 = bindContract({
     abi: V2_ABI,
     address: proxy.address,
     client: { public: publicClient, wallet: owner },
-  }) as any;
+  }) as unknown as BoundContract;
 
   // Mint + approve + tier setup (mirror deployFixture)
   const MINT = parseUnits('1000', 6);

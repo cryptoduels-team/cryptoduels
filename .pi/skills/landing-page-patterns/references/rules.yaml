@@ -3,7 +3,7 @@
 # Mantenido por update-skills / learn. Consumido por verify-skills.
 # Target paths updated 2026-07-11: (marketing)/** → src/landing/** (project structure)
 # Rules synced 2026-09-01: WIG commit 51af38a (2026-08-18) — anti-pattern GIF, reduced-motion loops
-# Versions updated 2026-09-29: next latest 16.3.7 (security fix 16.3.6 GHSA-vcvr-r3jv-pc5j),
+# Versions updated 2026-10-01: next 16.3.8 (security fixes 2026-09-30: GHSA-cjq9-62q9-8jv4 + 6 more; 16.3.6 GHSA-vcvr-r3jv-pc5j),
 #   tanstack 5.104.0, web-vitals 6.2.2 (LoAF leak fix)
 
 rules:

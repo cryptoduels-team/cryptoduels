@@ -7,7 +7,8 @@ rules:
     type: pattern
     target: "apps/worker/src/ws/**/*.ts"
     expect: "type"
-    description: "Every WS message MUST use the standard envelope: { type, v, ts, cid?, data }"
+    description: "Every WS message MUST use the standard envelope: { type, v, timestamp, correlationId?, data }"
+    note: "Updated field names: correlationId (not cid), timestamp (not ts) — matches packages/shared/src/schemas/ws-messages.ts"
     severity: error
 
   - id: message-protocol-design/bigint-to-string
@@ -20,8 +21,8 @@ rules:
   - id: message-protocol-design/correlation-id-requests
     type: pattern
     target: "apps/worker/src/ws/**/*.ts"
-    expect: "cid"
-    description: All client requests MUST include a UUID v4 correlationId (cid) — server echoes it in the response
+    expect: "correlationId"
+    description: All client requests MUST include a ULID correlationId (tolerant validator in packages/shared/src/schemas/ws-messages.ts) — the server echoes it in the response
     severity: warn
 
   - id: message-protocol-design/request-timeout

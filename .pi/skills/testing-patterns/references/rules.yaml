@@ -77,7 +77,8 @@ rules:
     type: anti-pattern
     target: "**/*.test.ts"
     expect: "archivo de test > 400 LoC"
-    description: "Archivo de test > 400 LoC — dividir por comportamiento o extraer factories/fixtures compartidas."
+    description: "Archivo de test > 800 LoC — dividir por comportamiento o extraer factories/fixtures compartidas."
+    note: "Aligned with clean-code/max-file-lines (800 for test files). 400 was too restrictive."
     severity: warn
 
   - id: testing-patterns/pattern/contract-testing-zod

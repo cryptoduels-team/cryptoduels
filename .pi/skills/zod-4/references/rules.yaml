@@ -50,6 +50,7 @@ rules:
     target: "**/*.ts"
     expect: "looseRecord|partialRecord"
     description: "For optional-key records, prefer z.looseRecord() in Zod v4 (replaces v3 z.partialRecord())"
+    note: "pre-impl"
     severity: info
 
   - id: zod-4/stringbool-env
@@ -57,6 +58,7 @@ rules:
     target: "packages/shared/src/env.ts"
     expect: "stringbool"
     description: "Environment boolean vars must use z.stringbool(), not z.coerce.boolean()"
+    note: "Already implemented — z.stringbool() used in packages/shared/src/env/env-schema.ts (SIWE_VERBOSE_AUTH_LOG, BOT_ENABLED, VRF_AUTO_FULFILL_QA, TRUST_PROXY, RUN_LOAD)"
     severity: warn
 
   - id: zod-4/overwrite-normalization
@@ -71,6 +73,7 @@ rules:
     target: "**/*.ts"
     expect: "z\\.interface\\("
     description: "Recursive types in Zod v4 should use z.interface() instead of z.lazy()"
+    note: "pre-impl"
     severity: info
 
   - id: zod-4/safeParse-boundary
@@ -111,6 +114,6 @@ rules:
   - id: zod-4/validate-hot-path
     type: pattern
     target: "apps/worker/src/**/*.ts"
-    expect: "z\\.validate\\("
-    description: "Hot-path boolean checks (is valid? only) should use z.validate(), not safeParse().success — up to 35x faster (PR #6547). Never use z.validate() where error issues are needed."
+    expect: "z\\.validate\\(|zod/compile"
+    description: "Hot-path boolean checks should use z.validate(), not safeParse().success — up to 35x faster. z.compile() precompilation (apps/worker/src/index.ts:12) is the primary hot-path mechanism."
     severity: warn
