@@ -70,9 +70,14 @@ async function _loadGsap(): Promise<void> {
     // silent catch made a failed chunk fetch indistinguishable from a slow
     // network (review advisory R3-silentcatch).
     _initPromise = null;
+    // Structured single-line JSON (repo logging convention) — the diagnostic
+    // must remain machine-parsable in production consoles.
     console.warn(
-      '[gsap-config] GSAP load/registration failed; next initGsap() call will retry.',
-      error,
+      JSON.stringify({
+        action: 'gsap_config_load_failed',
+        error: error instanceof Error ? error.message : String(error),
+        note: 'next initGsap call will retry',
+      }),
     );
   }
 }
@@ -148,7 +153,10 @@ export function quickTo(
     initialValue !== undefined && Number.isFinite(initialValue) ? initialValue : null;
   return (value: number) => {
     if (!Number.isFinite(value) || value === last) return;
-    last = value;
     setter(value);
+    // Track only after the setter succeeded: a throwing GSAP setter must not
+    // desynchronize the tracker from the element (review advisory
+    // R3-quickto-last-before-setter).
+    last = value;
   };
 }

@@ -120,25 +120,22 @@ export function HeroReveal({ children }: HeroRevealProps) {
           '-=0.6',
         );
 
-      // ── Wire & cleanup ──────────────────────────────────────────
-      containerRef.current?.addEventListener('mousemove', onMouseMove as unknown as EventListener, {
+      // ── Wire & cleanup ──────────────────────────────────────
+      // Capture the container NOW: on unmount React detaches refs before
+      // running passive cleanups, so containerRef.current is already null at
+      // cleanup time and the optional-chained form was a silent no-op
+      // (review advisory R3-heroreveal-cleanup-contract).
+      const container = containerRef.current;
+      container?.addEventListener('mousemove', onMouseMove as unknown as EventListener, {
         passive: true,
       });
-      containerRef.current?.addEventListener(
-        'mouseleave',
-        onMouseLeave as unknown as EventListener,
-        { passive: true },
-      );
+      container?.addEventListener('mouseleave', onMouseLeave as unknown as EventListener, {
+        passive: true,
+      });
 
       return () => {
-        containerRef.current?.removeEventListener(
-          'mousemove',
-          onMouseMove as unknown as EventListener,
-        );
-        containerRef.current?.removeEventListener(
-          'mouseleave',
-          onMouseLeave as unknown as EventListener,
-        );
+        container?.removeEventListener('mousemove', onMouseMove as unknown as EventListener);
+        container?.removeEventListener('mouseleave', onMouseLeave as unknown as EventListener);
         split?.revert();
       };
     },

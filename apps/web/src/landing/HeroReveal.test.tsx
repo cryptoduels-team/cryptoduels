@@ -95,4 +95,19 @@ describe('HeroReveal', () => {
       0,
     );
   });
+
+  it('HR.4 — cleanup runs on unmount (mock forwards the function cleanup)', () => {
+    // Review advisory R3-heroreveal-cleanup-contract: the mock forwards
+    // function cleanups from the useGSAP callback; assert the cleanup path
+    // is actually exercised — listeners are removed on unmount.
+    const removeSpy = vi.spyOn(EventTarget.prototype, 'removeEventListener');
+    const { unmount } = render(
+      <HeroReveal>
+        <div className="hero-visual" />
+      </HeroReveal>,
+    );
+    unmount();
+    expect(removeSpy).toHaveBeenCalled();
+    removeSpy.mockRestore();
+  });
 });
