@@ -26,45 +26,66 @@
 let _gsap: typeof import('gsap').default | null = null;
 let _useGSAP: typeof import('@gsap/react').useGSAP | null = null;
 
-async function _init() {
-  if (_gsap && _useGSAP) return;
+// ---------------------------------------------------------------------------
+// Unified lazy load + OFFICIAL plugin registration
+// ---------------------------------------------------------------------------
+// Production crash 2026-10-02: gsap/ScrollSmoother was dynamically imported
+// but never registered with core — ScrollSmoother.create() threw
+// "TypeError: p is not a function" behind the landing error boundary, and
+// GSAP warned "Please gsap.registerPlugin(ScrollSmoother)" on every visit.
+//
+// GSAP official requirement: every plugin must be registered with core BEFORE
+// use. Registration therefore happens here, after ALL imports resolve —
+// importing a plugin without registering it is a crash, not a degradation.
+// ---------------------------------------------------------------------------
+
+let _splitText: typeof import('gsap/SplitText').SplitText | null = null;
+let _scrollSmoother: typeof import('gsap/ScrollSmoother').ScrollSmoother | null = null;
+let _initPromise: Promise<void> | null = null;
+
+async function _loadGsap(): Promise<void> {
+  if (_gsap && _useGSAP && _splitText && _scrollSmoother) return;
   try {
-    const [{ default: gsapModule }, { useGSAP: useGSAPModule }] = await Promise.all([
+    const [core, react, split, smoother] = await Promise.all([
       import('gsap'),
       import('@gsap/react'),
-    ]);
-    _gsap = gsapModule;
-    _useGSAP = useGSAPModule;
-  } catch {
-    // Silent — gsap not available (SSR or test)
-  }
-}
-
-// Init eagerly on import (async, doesn't block).
-_init();
-
-// ---------------------------------------------------------------------------
-// Lazy SplitText & ScrollSmoother init (plugin subpaths access DOM)
-// ---------------------------------------------------------------------------
-
-let _splitText: unknown = null;
-let _scrollSmoother: unknown = null;
-
-async function _initPlugins() {
-  if (_splitText && _scrollSmoother) return;
-  try {
-    const [{ SplitText }, { ScrollSmoother }] = await Promise.all([
       import('gsap/SplitText'),
       import('gsap/ScrollSmoother'),
     ]);
-    _splitText = SplitText;
-    _scrollSmoother = ScrollSmoother;
-  } catch {
-    // Silent — plugins not available (SSR or test)
+    const gsapCore = core.default;
+    // Register BEFORE exposing anything: if registration throws, the getters
+    // stay null. Exposing loaded-but-unregistered plugins would let consumers
+    // run them — the exact production crash class this module fixes
+    // (review advisory R3-regfail).
+    gsapCore.registerPlugin(react.useGSAP, split.SplitText, smoother.ScrollSmoother);
+    _gsap = gsapCore;
+    _useGSAP = react.useGSAP;
+    _splitText = split.SplitText;
+    _scrollSmoother = smoother.ScrollSmoother;
+  } catch (error) {
+    // Allow a later retry: drop the cached promise so the next initGsap()
+    // re-attempts the load. A transient chunk-fetch or registration failure
+    // must not disable GSAP for the whole session (review advisory R3-noretry).
+    // The warning keeps a permanently-smoothless landing diagnosable — the
+    // silent catch made a failed chunk fetch indistinguishable from a slow
+    // network (review advisory R3-silentcatch).
+    _initPromise = null;
+    console.warn(
+      '[gsap-config] GSAP load/registration failed; next initGsap() call will retry.',
+      error,
+    );
   }
 }
 
-_initPlugins();
+/** Idempotent eager load. Awaiting it is optional; eager invocation at module
+ * eval keeps the current behavior of starting the fetch as early as possible.
+ */
+export function initGsap(): Promise<void> {
+  _initPromise ??= _loadGsap();
+  return _initPromise;
+}
+
+initGsap();
 
 // ---------------------------------------------------------------------------
 // Public plugin references — consumed by components (always wrapped in useGSAP)

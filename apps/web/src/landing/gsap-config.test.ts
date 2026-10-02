@@ -1,0 +1,103 @@
+/**
+ * gsap-config tests — lazy GSAP/plugin loading and official registration.
+ *
+ * Production crash 2026-10-02: gsap/ScrollSmoother was dynamically imported
+ * but NEVER registered with core — ScrollSmoother.create() threw
+ * "TypeError: p is not a function" and GSAP warned
+ * "Please gsap.registerPlugin(ScrollSmoother)" on every landing visit.
+ *
+ * Contract (GSAP official requirement): every dynamically loaded plugin must
+ * be registered with core BEFORE use, registration must happen only after all
+ * imports resolve, nothing is exposed until registration succeeds (a loaded
+ * but unregistered plugin is a crash, not a degradation), and a failed load
+ * must be retryable instead of disabling GSAP for the session.
+ */
+
+import { describe, expect, it, vi } from 'vitest';
+
+// Shared failure switch: lets tests force a registration failure on a FRESH
+// module instance (after vi.resetModules the factory re-runs and reads this).
+const gsapState = vi.hoisted(() => ({ failRegister: false }));
+
+vi.mock('gsap', () => ({
+  default: {
+    registerPlugin: vi.fn(() => {
+      if (gsapState.failRegister) throw new Error('registration failed');
+    }),
+    config: vi.fn(),
+  },
+}));
+
+vi.mock('@gsap/react', () => ({
+  useGSAP: { id: 'useGSAP' },
+}));
+
+vi.mock('gsap/SplitText', () => ({
+  SplitText: { id: 'SplitText' },
+}));
+
+vi.mock('gsap/ScrollSmoother', () => ({
+  ScrollSmoother: { id: 'ScrollSmoother' },
+}));
+
+import { useGSAP } from '@gsap/react';
+import gsap from 'gsap';
+import { ScrollSmoother } from 'gsap/ScrollSmoother';
+import { SplitText } from 'gsap/SplitText';
+import { getScrollSmoother, getSplitText, initGsap } from '@/landing/gsap-config';
+
+describe('gsap-config — lazy load + official plugin registration', () => {
+  it('GC.1 — registers useGSAP, SplitText and ScrollSmoother with core after load', async () => {
+    await initGsap();
+
+    expect(getScrollSmoother()).not.toBeNull();
+    expect(getSplitText()).not.toBeNull();
+    expect(gsap.registerPlugin).toHaveBeenCalledWith(useGSAP, SplitText, ScrollSmoother);
+  });
+
+  it('GC.2 — initGsap is idempotent: plugins still present, registration not duplicated by re-await', async () => {
+    await initGsap();
+    const callsAfterFirst = vi.mocked(gsap.registerPlugin).mock.calls.length;
+
+    await initGsap();
+
+    expect(getScrollSmoother()).not.toBeNull();
+    expect(vi.mocked(gsap.registerPlugin).mock.calls.length).toBe(callsAfterFirst);
+  });
+
+  it('GC.3 — cold start: getters are null before any load and populated after', async () => {
+    // Review advisory R3-weaknulltest: the cold-start null state must be
+    // asserted on a FRESH module instance, not after other tests loaded it.
+    vi.resetModules();
+    gsapState.failRegister = false;
+
+    const fresh = await import('@/landing/gsap-config');
+    expect(fresh.getScrollSmoother()).toBeNull();
+    expect(fresh.getSplitText()).toBeNull();
+
+    await fresh.initGsap();
+    expect(fresh.getScrollSmoother()).not.toBeNull();
+    expect(fresh.getSplitText()).not.toBeNull();
+  });
+
+  it('GC.4 — failed registration exposes nothing and the next initGsap retries', async () => {
+    // Review advisories R3-regfail (WARNING) + R3-noretry: if registerPlugin
+    // throws, loaded-but-unregistered plugins must NOT become visible (that
+    // is the production crash class), and the cached promise must not pin
+    // that failure for the whole session — a later initGsap retries.
+    vi.resetModules();
+    gsapState.failRegister = true;
+
+    const fresh = await import('@/landing/gsap-config');
+    await fresh.initGsap();
+
+    expect(fresh.getScrollSmoother()).toBeNull();
+    expect(fresh.getSplitText()).toBeNull();
+
+    gsapState.failRegister = false;
+    await fresh.initGsap();
+
+    expect(fresh.getScrollSmoother()).not.toBeNull();
+    expect(fresh.getSplitText()).not.toBeNull();
+  });
+});
