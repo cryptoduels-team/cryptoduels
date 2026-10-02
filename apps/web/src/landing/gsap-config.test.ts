@@ -25,6 +25,7 @@ vi.mock('gsap', () => ({
       if (gsapState.failRegister) throw new Error('registration failed');
     }),
     config: vi.fn(),
+    quickTo: vi.fn(() => vi.fn()),
   },
 }));
 
@@ -44,7 +45,7 @@ import { useGSAP } from '@gsap/react';
 import gsap from 'gsap';
 import { ScrollSmoother } from 'gsap/ScrollSmoother';
 import { SplitText } from 'gsap/SplitText';
-import { getScrollSmoother, getSplitText, initGsap } from '@/landing/gsap-config';
+import { getScrollSmoother, getSplitText, initGsap, quickTo } from '@/landing/gsap-config';
 
 describe('gsap-config — lazy load + official plugin registration', () => {
   it('GC.1 — registers useGSAP, SplitText and ScrollSmoother with core after load', async () => {
@@ -99,5 +100,61 @@ describe('gsap-config — lazy load + official plugin registration', () => {
 
     expect(fresh.getScrollSmoother()).not.toBeNull();
     expect(fresh.getSplitText()).not.toBeNull();
+  });
+
+  it('GC.5 — quickTo skips same-value calls (GSAP resetTo warning spam)', async () => {
+    // Production: 94 "rotateY not eligible for reset" warnings — quickTo
+    // called with an unchanged value re-enters resetTo, which cannot match
+    // the compound-transform PropTween and warns every call. The wrapper
+    // must forward only value changes and seed with initialValue.
+    await initGsap();
+    const element = document.createElement('div');
+    const setter = vi.fn((_value: number) => {});
+    vi.mocked(gsap.quickTo)
+      .mockClear()
+      .mockReturnValue(setter as never);
+
+    const rotate = quickTo(element, 'rotationY', { duration: 0.5 }, 0);
+
+    rotate(0); // same as seed — skipped, setter never created a call
+    rotate(0); // still skipped
+    expect(setter).not.toHaveBeenCalled();
+
+    rotate(15); // change — forwarded
+    expect(setter).toHaveBeenCalledTimes(1);
+    expect(setter).toHaveBeenCalledWith(15);
+
+    rotate(15); // no change — skipped
+    expect(setter).toHaveBeenCalledTimes(1);
+
+    rotate(0); // back to seed — forwarded (real change from 15)
+    expect(setter).toHaveBeenCalledTimes(2);
+
+    // Review advisory R3-dedup-no-type-guard: non-finite values never equal
+    // any tracked last and must not reach the setter.
+    rotate(Number.NaN);
+    rotate(Number.POSITIVE_INFINITY);
+    expect(setter).toHaveBeenCalledTimes(2);
+  });
+
+  it('GC.7 — non-finite initialValue seed is rejected (first no-op still skipped)', async () => {
+    // Review advisory R3-quickto-seed-unvalidated: a non-finite seed would
+    // silently disable the first same-value skip. The seed must fall back to
+    // null (first call forwards) — symmetric with the value path.
+    await initGsap();
+    const element = document.createElement('div');
+    const setter = vi.fn((_value: number) => {});
+    vi.mocked(gsap.quickTo)
+      .mockClear()
+      .mockReturnValue(setter as never);
+
+    const rotate = quickTo(element, 'rotationY', { duration: 0.5 }, Number.NaN);
+
+    rotate(0); // unseeded: the first call forwards (documented asymmetry fix)
+    expect(setter).toHaveBeenCalledTimes(1);
+    expect(setter).toHaveBeenCalledWith(0);
+
+    rotate(0); // now tracked — skipped
+    expect(setter).toHaveBeenCalledTimes(1);
   });
 });

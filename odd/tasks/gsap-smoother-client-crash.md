@@ -56,7 +56,26 @@ hydration) and component tests mock `getScrollSmoother()` as always-resolved.
       an audited record after the reviewer deterministically emitted invalid
       JSON (hallucinated `.replace?""...` inside a path array) — rejected
       twice at admission with byte-identical payloads.
-- [x] T5: Push, PR, merge.
+- [x] T5: Push, PR, merge (PR #1369, fe7ffc2b).
+
+## Addendum — second report (2026-10-02, same session): matchmaking + 94 warnings
+
+- **Matchmaking stuck on "Esperando al oponente...":** Railway worker logs
+  showed the duel WAS matched (queue:join ok + bot join + operator createDuel
+  tx sent), but the event poller was dead — drpc free plan rejected every
+  eth_getLogs ("ranges over 10000 blocks are not supported on free plan")
+  and getTransactionByHash ("Unknown block"). The multi-endpoint failover
+  already existed in code (buildRpcUrls + viem fallback) but
+  RONIN_RPC_FALLBACK_URLS was never set in Railway. Fix: set
+  RONIN_RPC_FALLBACK_URLS=https://saigon-testnet.roninchain.com/rpc
+  (operator config, no code). Post-redeploy: polling_error gone, chain safe
+  head advancing, lag ~109 blocks and falling.
+- **94 GSAP warnings:** quickTo("rotateY") + resetTo — CSSPlugin normalizes
+  the alias into the compound transform, so EVERY resetTo missed its
+  PropTween and warned. Fix: canonical "rotationY" + same-value skip in the
+  quickTo wrapper + initialValue seed (GC.5). Verified in browser: 8
+  value-changing moves → 0 warnings, 0 errors.
+- Commits: (this branch)
 
 ## Evidence
 
@@ -64,8 +83,18 @@ hydration) and component tests mock `getScrollSmoother()` as always-resolved.
 - Vercel findings (same session): failed production build at 19:57 local
   (`ERR_PNPM_IGNORED_BUILDS`, transient, fixed by f6d18aed); current
   production deployment runtime logs clean (0 errors, 0 4xx/5xx).
-- Native review lineages: review-3cc708224a7bf4c0 (approved, burned);
-  review-02f399abc6be45b2 (approved, burned); review-97e441e24c7b7c85
-  (abandoned — reviewer emitted malformed JSON twice, byte-identical,
-  preserved at .git/gentle-ai/rejected-results/review-97e441e24c7b7c85/).
-- Commits: 73cf4290, 721fd919, 5cad144e.
+- Native review lineages: review-3cc708224a7bf4c0 (approved, burned; 4
+  advisories applied in 721fd919); review-02f399abc6be45b2 (approved,
+  burned; 3 advisories applied in 5cad144e); review-8e8a35c41a468a1a
+  (approved, burned; 2 advisories applied in 18142761);
+  review-97e441e24c7b7c85 (abandoned — reviewer emitted malformed JSON
+  twice, byte-identical, preserved at
+  .git/gentle-ai/rejected-results/review-97e441e24c7b7c85/);
+  review-dec34e5772401556 (approved, burned; 3 diagnostic-polish
+  SUGGESTIONS explicitly triaged — R3-json-warn-drops-stack,
+  R3-quickto-tracker-staleness, R3-hr4-spy-breadth — none affect the
+  incident or behavior; the advisory loop reached its asymptote with
+  meta-observations about prior fixes, recorded here instead of
+  spawning further rounds).
+- Commits: 73cf4290, 721fd919, 5cad144e (PR #1369, fe7ffc2b) + this
+  branch: 92e090ae, 61bb7451, 18142761, 3485fdea.

@@ -70,9 +70,14 @@ async function _loadGsap(): Promise<void> {
     // silent catch made a failed chunk fetch indistinguishable from a slow
     // network (review advisory R3-silentcatch).
     _initPromise = null;
+    // Structured single-line JSON (repo logging convention) — the diagnostic
+    // must remain machine-parsable in production consoles.
     console.warn(
-      '[gsap-config] GSAP load/registration failed; next initGsap() call will retry.',
-      error,
+      JSON.stringify({
+        action: 'gsap_config_load_failed',
+        error: error instanceof Error ? error.message : String(error),
+        note: 'next initGsap call will retry',
+      }),
     );
   }
 }
@@ -126,10 +131,32 @@ export function quickTo(
   element: Element | null,
   prop: string,
   defaults: gsap.TweenVars,
+  initialValue?: number,
 ): (value: number) => void {
   if (!element || !_gsap) return () => {};
   // _gsap is the gsap singleton; quickTo returns a setter function.
   // Cast via unknown to preserve the return type without 'as any'.
   type QuickToFn = (el: Element, prop: string, vars: gsap.TweenVars) => (value: number) => void;
-  return (_gsap as unknown as { quickTo: QuickToFn }).quickTo(element, prop, defaults);
+  const setter = (_gsap as unknown as { quickTo: QuickToFn }).quickTo(element, prop, defaults);
+  // GSAP's resetTo warns "<prop> not eligible for reset. Try splitting into
+  // individual properties" every time the requested value equals the tween's
+  // current end value (no PropTween created) — a constant-x mouse move
+  // produced 94 console warnings in production. Skip no-op updates; the
+  // optional initialValue seeds the tracker with the element's starting
+  // value so even the first no-op call is skipped.
+  // Review advisory R3-dedup-no-type-guard: NaN never equals any last value,
+  // so it would be forwarded on every call. Non-finite targets are invalid
+  // for GSAP tweens — skip them alongside same-value calls.
+  // Review advisory R3-quickto-seed-unvalidated: a non-finite seed would
+  // silently disable the first same-value skip; reject it instead.
+  let last: number | null =
+    initialValue !== undefined && Number.isFinite(initialValue) ? initialValue : null;
+  return (value: number) => {
+    if (!Number.isFinite(value) || value === last) return;
+    setter(value);
+    // Track only after the setter succeeded: a throwing GSAP setter must not
+    // desynchronize the tracker from the element (review advisory
+    // R3-quickto-last-before-setter).
+    last = value;
+  };
 }

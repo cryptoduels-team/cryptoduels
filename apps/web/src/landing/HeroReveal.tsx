@@ -79,10 +79,20 @@ export function HeroReveal({ children }: HeroRevealProps) {
 
       // ── Mouse follower (quickTo) ────────────────────────────────
       const visualRef = containerRef.current?.querySelector<HTMLElement>('.hero-visual');
-      const rotateToX = quickTo(visualRef ?? null, 'rotateY', {
-        duration: 0.5,
-        ease: 'expo.out',
-      });
+      // "rotationY" is the canonical GSAP transform property name. Passing the
+      // alias "rotateY" made every resetTo() miss its PropTween (CSSPlugin
+      // normalizes the alias into the compound transform) and warn "rotateY
+      // not eligible for reset" on EVERY call — 94 warnings in production.
+      // The seed 0 skips the first no-op call.
+      const rotateToX = quickTo(
+        visualRef ?? null,
+        'rotationY',
+        {
+          duration: 0.5,
+          ease: 'expo.out',
+        },
+        0,
+      );
 
       // ── Mouse listeners ─────────────────────────────────────────
       const onMouseMove = (e: MouseEvent) => {
@@ -110,25 +120,22 @@ export function HeroReveal({ children }: HeroRevealProps) {
           '-=0.6',
         );
 
-      // ── Wire & cleanup ──────────────────────────────────────────
-      containerRef.current?.addEventListener('mousemove', onMouseMove as unknown as EventListener, {
+      // ── Wire & cleanup ──────────────────────────────────────
+      // Capture the container NOW: on unmount React detaches refs before
+      // running passive cleanups, so containerRef.current is already null at
+      // cleanup time and the optional-chained form was a silent no-op
+      // (review advisory R3-heroreveal-cleanup-contract).
+      const container = containerRef.current;
+      container?.addEventListener('mousemove', onMouseMove as unknown as EventListener, {
         passive: true,
       });
-      containerRef.current?.addEventListener(
-        'mouseleave',
-        onMouseLeave as unknown as EventListener,
-        { passive: true },
-      );
+      container?.addEventListener('mouseleave', onMouseLeave as unknown as EventListener, {
+        passive: true,
+      });
 
       return () => {
-        containerRef.current?.removeEventListener(
-          'mousemove',
-          onMouseMove as unknown as EventListener,
-        );
-        containerRef.current?.removeEventListener(
-          'mouseleave',
-          onMouseLeave as unknown as EventListener,
-        );
+        container?.removeEventListener('mousemove', onMouseMove as unknown as EventListener);
+        container?.removeEventListener('mouseleave', onMouseLeave as unknown as EventListener);
         split?.revert();
       };
     },
