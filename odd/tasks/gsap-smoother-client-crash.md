@@ -83,8 +83,18 @@ hydration) and component tests mock `getScrollSmoother()` as always-resolved.
 - Vercel findings (same session): failed production build at 19:57 local
   (`ERR_PNPM_IGNORED_BUILDS`, transient, fixed by f6d18aed); current
   production deployment runtime logs clean (0 errors, 0 4xx/5xx).
-- Native review lineages: review-3cc708224a7bf4c0 (approved, burned);
-  review-02f399abc6be45b2 (approved, burned); review-97e441e24c7b7c85
-  (abandoned — reviewer emitted malformed JSON twice, byte-identical,
-  preserved at .git/gentle-ai/rejected-results/review-97e441e24c7b7c85/).
-- Commits: 73cf4290, 721fd919, 5cad144e.
+- Native review lineages: review-3cc708224a7bf4c0 (approved, burned; 4
+  advisories applied in 721fd919); review-02f399abc6be45b2 (approved,
+  burned; 3 advisories applied in 5cad144e); review-8e8a35c41a468a1a
+  (approved, burned; 2 advisories applied in 18142761);
+  review-97e441e24c7b7c85 (abandoned — reviewer emitted malformed JSON
+  twice, byte-identical, preserved at
+  .git/gentle-ai/rejected-results/review-97e441e24c7b7c85/);
+  review-dec34e5772401556 (approved, burned; 3 diagnostic-polish
+  SUGGESTIONS explicitly triaged — R3-json-warn-drops-stack,
+  R3-quickto-tracker-staleness, R3-hr4-spy-breadth — none affect the
+  incident or behavior; the advisory loop reached its asymptote with
+  meta-observations about prior fixes, recorded here instead of
+  spawning further rounds).
+- Commits: 73cf4290, 721fd919, 5cad144e (PR #1369, fe7ffc2b) + this
+  branch: 92e090ae, 61bb7451, 18142761, 3485fdea.
