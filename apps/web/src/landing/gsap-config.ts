@@ -62,11 +62,18 @@ async function _loadGsap(): Promise<void> {
     _useGSAP = react.useGSAP;
     _splitText = split.SplitText;
     _scrollSmoother = smoother.ScrollSmoother;
-  } catch {
+  } catch (error) {
     // Allow a later retry: drop the cached promise so the next initGsap()
     // re-attempts the load. A transient chunk-fetch or registration failure
     // must not disable GSAP for the whole session (review advisory R3-noretry).
+    // The warning keeps a permanently-smoothless landing diagnosable — the
+    // silent catch made a failed chunk fetch indistinguishable from a slow
+    // network (review advisory R3-silentcatch).
     _initPromise = null;
+    console.warn(
+      '[gsap-config] GSAP load/registration failed; next initGsap() call will retry.',
+      error,
+    );
   }
 }
 

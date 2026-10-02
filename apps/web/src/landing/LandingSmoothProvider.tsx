@@ -52,17 +52,30 @@ export function LandingSmoothProvider({ children }: LandingSmoothProviderProps) 
   useEffect(() => {
     if (smoother) return;
     let active = true;
-    void initGsap().then(() => {
-      if (active) {
+    // Bounded retry loop (review advisory R3-retrygap): if the first load
+    // fails, gsap-config resets its cached promise but nobody re-calls it on
+    // a single-mount session — without this loop smooth scrolling would stay
+    // disabled until a remount.
+    const maxAttempts = 3;
+    (async () => {
+      for (let attempt = 1; active && attempt <= maxAttempts; attempt++) {
+        await initGsap();
         const loaded = getScrollSmoother();
-        // Wrap in a functional update: useState's basicStateReducer CALLS any
-        // function-shaped dispatch with the previous state, so dispatching
-        // the raw ScrollSmoother class invoked its constructor without `new`
-        // and crashed the landing (production incident 2026-10-02). The
-        // wrapper makes React store the value as-is.
-        setSmoother(() => loaded);
+        if (!active) return;
+        if (loaded) {
+          // Wrap in a functional update: useState's basicStateReducer CALLS
+          // any function-shaped dispatch with the previous state, so
+          // dispatching the raw ScrollSmoother class invoked its constructor
+          // without `new` and crashed the landing (production incident
+          // 2026-10-02). The wrapper makes React store the value as-is.
+          setSmoother(() => loaded);
+          return;
+        }
+        if (attempt < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+        }
       }
-    });
+    })();
     return () => {
       active = false;
     };

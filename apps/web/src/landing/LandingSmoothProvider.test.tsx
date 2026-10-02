@@ -191,4 +191,31 @@ describe('LandingSmoothProvider', () => {
       expect.objectContaining({ smoothTouch: false }),
     );
   });
+
+  it('LS.6 — retries initGsap on failure and smooth scrolling still arrives (user-visible retry)', async () => {
+    // Review advisories R3-retrygap (WARNING) + R3-unmockedretry: a failed
+    // first load must not leave the session permanently smoothless. The
+    // provider retries initGsap (bounded loop) instead of waiting for a
+    // remount — the user-visible path, not just the config-level contract.
+    mockGetScrollSmoother.mockReturnValue(null);
+    mockInitGsap.mockImplementation(() => {
+      if (mockInitGsap.mock.calls.length >= 2) {
+        const fakeSmootherClass = function fakeSmootherCtor() {};
+        Object.assign(fakeSmootherClass, { create: mockScrollSmootherModule.create });
+        mockGetScrollSmoother.mockReturnValue(fakeSmootherClass);
+      }
+      return Promise.resolve();
+    });
+
+    render(
+      <LandingSmoothProvider>
+        <p>child</p>
+      </LandingSmoothProvider>,
+    );
+
+    await waitFor(() => expect(mockScrollSmootherModule.create).toHaveBeenCalledTimes(1), {
+      timeout: 3000,
+    });
+    expect(mockInitGsap.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
 });
