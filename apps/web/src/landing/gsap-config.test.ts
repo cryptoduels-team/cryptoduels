@@ -136,4 +136,25 @@ describe('gsap-config — lazy load + official plugin registration', () => {
     rotate(Number.POSITIVE_INFINITY);
     expect(setter).toHaveBeenCalledTimes(2);
   });
+
+  it('GC.7 — non-finite initialValue seed is rejected (first no-op still skipped)', async () => {
+    // Review advisory R3-quickto-seed-unvalidated: a non-finite seed would
+    // silently disable the first same-value skip. The seed must fall back to
+    // null (first call forwards) — symmetric with the value path.
+    await initGsap();
+    const element = document.createElement('div');
+    const setter = vi.fn((_value: number) => {});
+    vi.mocked(gsap.quickTo)
+      .mockClear()
+      .mockReturnValue(setter as never);
+
+    const rotate = quickTo(element, 'rotationY', { duration: 0.5 }, Number.NaN);
+
+    rotate(0); // unseeded: the first call forwards (documented asymmetry fix)
+    expect(setter).toHaveBeenCalledTimes(1);
+    expect(setter).toHaveBeenCalledWith(0);
+
+    rotate(0); // now tracked — skipped
+    expect(setter).toHaveBeenCalledTimes(1);
+  });
 });

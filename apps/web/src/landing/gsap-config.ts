@@ -142,7 +142,10 @@ export function quickTo(
   // Review advisory R3-dedup-no-type-guard: NaN never equals any last value,
   // so it would be forwarded on every call. Non-finite targets are invalid
   // for GSAP tweens — skip them alongside same-value calls.
-  let last: number | null = initialValue ?? null;
+  // Review advisory R3-quickto-seed-unvalidated: a non-finite seed would
+  // silently disable the first same-value skip; reject it instead.
+  let last: number | null =
+    initialValue !== undefined && Number.isFinite(initialValue) ? initialValue : null;
   return (value: number) => {
     if (!Number.isFinite(value) || value === last) return;
     last = value;
