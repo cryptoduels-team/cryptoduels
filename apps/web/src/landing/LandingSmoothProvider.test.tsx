@@ -18,6 +18,10 @@ const mockScrollSmootherModule = vi.hoisted(() => ({
   create: vi.fn().mockReturnValue({ scrollTo: vi.fn(), position: vi.fn() }),
 }));
 
+// Overridable per-test: null simulates the dynamic chunk not having resolved
+// yet when useGSAP runs (first visit, cold cache) — the production crash.
+const mockGetScrollSmoother = vi.hoisted(() => vi.fn((): unknown => null));
+
 // ─── Shared mocks ────────────────────────────────────────────────────
 
 vi.mock('gsap', () => ({
@@ -38,7 +42,7 @@ vi.mock('gsap/ScrollTrigger', () => ({
 
 vi.mock('@/landing/gsap-config', () => ({
   getSplitText: vi.fn(() => null),
-  getScrollSmoother: () => mockScrollSmootherModule,
+  getScrollSmoother: mockGetScrollSmoother,
   quickTo: vi.fn().mockReturnValue(() => {}),
 }));
 
@@ -72,6 +76,8 @@ import { LandingSmoothProvider } from '@/landing/LandingSmoothProvider';
 describe('LandingSmoothProvider', () => {
   beforeEach(() => {
     mockScrollSmootherModule.create.mockClear();
+    // Default: plugin chunk resolved (normal repeat-visit path).
+    mockGetScrollSmoother.mockReturnValue(mockScrollSmootherModule);
   });
 
   it('LS.1 — renders children inside smooth-wrapper/Content divs', () => {
@@ -119,6 +125,25 @@ describe('LandingSmoothProvider', () => {
         <p>child</p>
       </LandingSmoothProvider>,
     );
+    expect(mockScrollSmootherModule.create).not.toHaveBeenCalled();
+  });
+
+  it('LS.4 — does not throw when the plugin chunk has not resolved yet (null)', () => {
+    // Production crash 2026-10-02: on a cold first visit the dynamic import
+    // of gsap/ScrollSmoother resolves AFTER useGSAP runs; getScrollSmoother()
+    // returns null and the unguarded .create call took the whole landing
+    // behind the global error boundary while SSR still answered 200.
+    // Contract: the smoother is progressive enhancement — skip, never crash.
+    mockGetScrollSmoother.mockReturnValue(null);
+
+    expect(() =>
+      render(
+        <LandingSmoothProvider>
+          <p data-testid="child">hero content</p>
+        </LandingSmoothProvider>,
+      ),
+    ).not.toThrow();
+    expect(screen.getByTestId('child')).toBeInTheDocument();
     expect(mockScrollSmootherModule.create).not.toHaveBeenCalled();
   });
 });

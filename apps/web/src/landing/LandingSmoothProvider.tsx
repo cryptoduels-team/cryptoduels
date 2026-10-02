@@ -50,6 +50,11 @@ export function LandingSmoothProvider({ children }: LandingSmoothProviderProps) 
       if (prefersReduced) return;
 
       const ScrollSmoother = getScrollSmoother();
+      // Progressive enhancement: on a cold first visit the dynamic plugin
+      // chunk resolves AFTER this hook runs (race — production crash
+      // 2026-10-02). Skipping is safe; the next mount gets the smoother.
+      // Never crash the whole landing over a cosmetic effect.
+      if (!ScrollSmoother) return;
       // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
       (ScrollSmoother as ScrollSmootherConstructor).create({
         wrapper: '#smooth-wrapper',
