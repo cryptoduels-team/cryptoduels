@@ -79,10 +79,20 @@ export function HeroReveal({ children }: HeroRevealProps) {
 
       // ── Mouse follower (quickTo) ────────────────────────────────
       const visualRef = containerRef.current?.querySelector<HTMLElement>('.hero-visual');
-      const rotateToX = quickTo(visualRef ?? null, 'rotateY', {
-        duration: 0.5,
-        ease: 'expo.out',
-      });
+      // "rotationY" is the canonical GSAP transform property name. Passing the
+      // alias "rotateY" made every resetTo() miss its PropTween (CSSPlugin
+      // normalizes the alias into the compound transform) and warn "rotateY
+      // not eligible for reset" on EVERY call — 94 warnings in production.
+      // The seed 0 skips the first no-op call.
+      const rotateToX = quickTo(
+        visualRef ?? null,
+        'rotationY',
+        {
+          duration: 0.5,
+          ease: 'expo.out',
+        },
+        0,
+      );
 
       // ── Mouse listeners ─────────────────────────────────────────
       const onMouseMove = (e: MouseEvent) => {

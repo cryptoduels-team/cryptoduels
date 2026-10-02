@@ -126,10 +126,23 @@ export function quickTo(
   element: Element | null,
   prop: string,
   defaults: gsap.TweenVars,
+  initialValue?: number,
 ): (value: number) => void {
   if (!element || !_gsap) return () => {};
   // _gsap is the gsap singleton; quickTo returns a setter function.
   // Cast via unknown to preserve the return type without 'as any'.
   type QuickToFn = (el: Element, prop: string, vars: gsap.TweenVars) => (value: number) => void;
-  return (_gsap as unknown as { quickTo: QuickToFn }).quickTo(element, prop, defaults);
+  const setter = (_gsap as unknown as { quickTo: QuickToFn }).quickTo(element, prop, defaults);
+  // GSAP's resetTo warns "<prop> not eligible for reset. Try splitting into
+  // individual properties" every time the requested value equals the tween's
+  // current end value (no PropTween created) — a constant-x mouse move
+  // produced 94 console warnings in production. Skip no-op updates; the
+  // optional initialValue seeds the tracker with the element's starting
+  // value so even the first no-op call is skipped.
+  let last: number | null = initialValue ?? null;
+  return (value: number) => {
+    if (value === last) return;
+    last = value;
+    setter(value);
+  };
 }

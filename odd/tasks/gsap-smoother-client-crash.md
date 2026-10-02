@@ -56,7 +56,26 @@ hydration) and component tests mock `getScrollSmoother()` as always-resolved.
       an audited record after the reviewer deterministically emitted invalid
       JSON (hallucinated `.replace?""...` inside a path array) — rejected
       twice at admission with byte-identical payloads.
-- [x] T5: Push, PR, merge.
+- [x] T5: Push, PR, merge (PR #1369, fe7ffc2b).
+
+## Addendum — second report (2026-10-02, same session): matchmaking + 94 warnings
+
+- **Matchmaking stuck on "Esperando al oponente...":** Railway worker logs
+  showed the duel WAS matched (queue:join ok + bot join + operator createDuel
+  tx sent), but the event poller was dead — drpc free plan rejected every
+  eth_getLogs ("ranges over 10000 blocks are not supported on free plan")
+  and getTransactionByHash ("Unknown block"). The multi-endpoint failover
+  already existed in code (buildRpcUrls + viem fallback) but
+  RONIN_RPC_FALLBACK_URLS was never set in Railway. Fix: set
+  RONIN_RPC_FALLBACK_URLS=https://saigon-testnet.roninchain.com/rpc
+  (operator config, no code). Post-redeploy: polling_error gone, chain safe
+  head advancing, lag ~109 blocks and falling.
+- **94 GSAP warnings:** quickTo("rotateY") + resetTo — CSSPlugin normalizes
+  the alias into the compound transform, so EVERY resetTo missed its
+  PropTween and warned. Fix: canonical "rotationY" + same-value skip in the
+  quickTo wrapper + initialValue seed (GC.5). Verified in browser: 8
+  value-changing moves → 0 warnings, 0 errors.
+- Commits: (this branch)
 
 ## Evidence
 
