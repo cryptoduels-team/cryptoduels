@@ -23,7 +23,8 @@ import { useGSAP } from '@gsap/react';
  */
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { getScrollSmoother } from '@/landing/gsap-config';
+import { useEffect, useState } from 'react';
+import { getScrollSmoother, initGsap } from '@/landing/gsap-config';
 
 interface ScrollSmootherConstructor {
   create: (config: {
@@ -42,6 +43,31 @@ export interface LandingSmoothProviderProps {
 }
 
 export function LandingSmoothProvider({ children }: LandingSmoothProviderProps) {
+  // Chunk-load state: null until gsap-config resolves ScrollSmoother. When the
+  // late import lands, this state bump re-runs the useGSAP effect — without
+  // it, a single-mount SPA session where the first run raced the chunk would
+  // never get smooth scrolling (review advisory R3-skipnomount).
+  const [smoother, setSmoother] = useState<unknown>(() => getScrollSmoother());
+
+  useEffect(() => {
+    if (smoother) return;
+    let active = true;
+    void initGsap().then(() => {
+      if (active) {
+        const loaded = getScrollSmoother();
+        // Wrap in a functional update: useState's basicStateReducer CALLS any
+        // function-shaped dispatch with the previous state, so dispatching
+        // the raw ScrollSmoother class invoked its constructor without `new`
+        // and crashed the landing (production incident 2026-10-02). The
+        // wrapper makes React store the value as-is.
+        setSmoother(() => loaded);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [smoother]);
+
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useGSAP(
     () => {
@@ -49,14 +75,13 @@ export function LandingSmoothProvider({ children }: LandingSmoothProviderProps) 
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       if (prefersReduced) return;
 
-      const ScrollSmoother = getScrollSmoother();
-      // Progressive enhancement: on a cold first visit the dynamic plugin
-      // chunk resolves AFTER this hook runs (race — production crash
-      // 2026-10-02). Skipping is safe; the next mount gets the smoother.
-      // Never crash the whole landing over a cosmetic effect.
-      if (!ScrollSmoother) return;
+      // Progressive enhancement: while the plugin chunk has not resolved,
+      // skip — the state bump above re-runs this effect once it lands. Never
+      // crash the whole landing over a cosmetic effect (production crash
+      // 2026-10-02: unguarded null .create behind the error boundary).
+      if (!smoother) return;
       // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access, @typescript-eslint/no-unsafe-call
-      (ScrollSmoother as ScrollSmootherConstructor).create({
+      (smoother as ScrollSmootherConstructor).create({
         wrapper: '#smooth-wrapper',
         content: '#smooth-content',
         smooth: 1.2,
@@ -64,7 +89,7 @@ export function LandingSmoothProvider({ children }: LandingSmoothProviderProps) 
         smoothTouch: false,
       });
     },
-    { revertOnUpdate: true },
+    { dependencies: [smoother], revertOnUpdate: true },
   );
 
   return (

@@ -52,13 +52,21 @@ async function _loadGsap(): Promise<void> {
       import('gsap/SplitText'),
       import('gsap/ScrollSmoother'),
     ]);
-    _gsap = core.default;
+    const gsapCore = core.default;
+    // Register BEFORE exposing anything: if registration throws, the getters
+    // stay null. Exposing loaded-but-unregistered plugins would let consumers
+    // run them — the exact production crash class this module fixes
+    // (review advisory R3-regfail).
+    gsapCore.registerPlugin(react.useGSAP, split.SplitText, smoother.ScrollSmoother);
+    _gsap = gsapCore;
     _useGSAP = react.useGSAP;
     _splitText = split.SplitText;
     _scrollSmoother = smoother.ScrollSmoother;
-    _gsap.registerPlugin(_useGSAP, _splitText, _scrollSmoother);
   } catch {
-    // Silent — gsap/plugins not available (SSR or tests); consumers degrade.
+    // Allow a later retry: drop the cached promise so the next initGsap()
+    // re-attempts the load. A transient chunk-fetch or registration failure
+    // must not disable GSAP for the whole session (review advisory R3-noretry).
+    _initPromise = null;
   }
 }
 

@@ -7,17 +7,23 @@
  * "Please gsap.registerPlugin(ScrollSmoother)" on every landing visit.
  *
  * Contract (GSAP official requirement): every dynamically loaded plugin must
- * be registered with core BEFORE use, and registration must happen only after
- * all imports resolve (a plugin imported but unregistered is a crash, not a
- * degradation).
+ * be registered with core BEFORE use, registration must happen only after all
+ * imports resolve, nothing is exposed until registration succeeds (a loaded
+ * but unregistered plugin is a crash, not a degradation), and a failed load
+ * must be retryable instead of disabling GSAP for the session.
  */
 
-import { renderHook, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+
+// Shared failure switch: lets tests force a registration failure on a FRESH
+// module instance (after vi.resetModules the factory re-runs and reads this).
+const gsapState = vi.hoisted(() => ({ failRegister: false }));
 
 vi.mock('gsap', () => ({
   default: {
-    registerPlugin: vi.fn(),
+    registerPlugin: vi.fn(() => {
+      if (gsapState.failRegister) throw new Error('registration failed');
+    }),
     config: vi.fn(),
   },
 }));
@@ -59,13 +65,39 @@ describe('gsap-config — lazy load + official plugin registration', () => {
     expect(vi.mocked(gsap.registerPlugin).mock.calls.length).toBe(callsAfterFirst);
   });
 
-  it('GC.3 — getters are null-safe before load completes (SSR/test degradation)', async () => {
-    // A fresh module evaluation would start with nulls; here we assert the
-    // getters never throw regardless of load state.
-    expect(() => {
-      renderHook(() => getSplitText());
-      renderHook(() => getScrollSmoother());
-    }).not.toThrow();
-    await waitFor(() => expect(getScrollSmoother()).not.toBeNull());
+  it('GC.3 — cold start: getters are null before any load and populated after', async () => {
+    // Review advisory R3-weaknulltest: the cold-start null state must be
+    // asserted on a FRESH module instance, not after other tests loaded it.
+    vi.resetModules();
+    gsapState.failRegister = false;
+
+    const fresh = await import('@/landing/gsap-config');
+    expect(fresh.getScrollSmoother()).toBeNull();
+    expect(fresh.getSplitText()).toBeNull();
+
+    await fresh.initGsap();
+    expect(fresh.getScrollSmoother()).not.toBeNull();
+    expect(fresh.getSplitText()).not.toBeNull();
+  });
+
+  it('GC.4 — failed registration exposes nothing and the next initGsap retries', async () => {
+    // Review advisories R3-regfail (WARNING) + R3-noretry: if registerPlugin
+    // throws, loaded-but-unregistered plugins must NOT become visible (that
+    // is the production crash class), and the cached promise must not pin
+    // that failure for the whole session — a later initGsap retries.
+    vi.resetModules();
+    gsapState.failRegister = true;
+
+    const fresh = await import('@/landing/gsap-config');
+    await fresh.initGsap();
+
+    expect(fresh.getScrollSmoother()).toBeNull();
+    expect(fresh.getSplitText()).toBeNull();
+
+    gsapState.failRegister = false;
+    await fresh.initGsap();
+
+    expect(fresh.getScrollSmoother()).not.toBeNull();
+    expect(fresh.getSplitText()).not.toBeNull();
   });
 });
