@@ -139,9 +139,12 @@ export function quickTo(
   // produced 94 console warnings in production. Skip no-op updates; the
   // optional initialValue seeds the tracker with the element's starting
   // value so even the first no-op call is skipped.
+  // Review advisory R3-dedup-no-type-guard: NaN never equals any last value,
+  // so it would be forwarded on every call. Non-finite targets are invalid
+  // for GSAP tweens — skip them alongside same-value calls.
   let last: number | null = initialValue ?? null;
   return (value: number) => {
-    if (value === last) return;
+    if (!Number.isFinite(value) || value === last) return;
     last = value;
     setter(value);
   };

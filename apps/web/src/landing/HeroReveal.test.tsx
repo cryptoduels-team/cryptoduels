@@ -6,13 +6,26 @@
  * This file tests the rendering contract only.
  */
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Minimal mock — gsap-patterns.test.tsx verifies GSAP internals.
-vi.mock('@gsap/react', () => ({ useGSAP: vi.fn() }));
+const mockQuickTo = vi.hoisted(() => vi.fn(() => () => {}));
+vi.mock('@gsap/react', async () => {
+  const { useEffect } = await import('react');
+  return {
+    // Execute after mount so containerRef is populated (mirrors real timing);
+    // HR.3 depends on the callback actually running.
+    useGSAP: vi.fn((fn: () => (() => void) | undefined) => {
+      useEffect(() => {
+        const cleanup = fn();
+        return typeof cleanup === 'function' ? cleanup : undefined;
+      });
+    }),
+  };
+});
 vi.mock('@/landing/gsap-config', () => ({
-  quickTo: vi.fn().mockReturnValue(() => {}),
+  quickTo: mockQuickTo,
   getSplitText: vi.fn(() => null),
 }));
 
@@ -62,5 +75,24 @@ describe('HeroReveal', () => {
       </HeroReveal>,
     );
     // gsap-patterns.test.tsx confirms timeline fires, fromTo uses autoAlpha.
+  });
+
+  it('HR.3 — quickTo uses the canonical rotationY alias with seed 0', async () => {
+    // Review advisory R3-heroreveal-untested-alias: reverting to the raw
+    // "rotateY" alias re-introduces the production warning spam (every
+    // resetTo misses the compound-transform PropTween). Pin the contract at
+    // the component level: canonical property name + initial value seed.
+    render(
+      <HeroReveal>
+        <div className="hero-visual" />
+      </HeroReveal>,
+    );
+    await waitFor(() => expect(mockQuickTo).toHaveBeenCalled());
+    expect(mockQuickTo).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      'rotationY',
+      expect.objectContaining({ duration: 0.5, ease: 'expo.out' }),
+      0,
+    );
   });
 });

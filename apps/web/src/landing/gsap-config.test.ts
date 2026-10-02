@@ -129,5 +129,11 @@ describe('gsap-config — lazy load + official plugin registration', () => {
 
     rotate(0); // back to seed — forwarded (real change from 15)
     expect(setter).toHaveBeenCalledTimes(2);
+
+    // Review advisory R3-dedup-no-type-guard: non-finite values never equal
+    // any tracked last and must not reach the setter.
+    rotate(Number.NaN);
+    rotate(Number.POSITIVE_INFINITY);
+    expect(setter).toHaveBeenCalledTimes(2);
   });
 });
