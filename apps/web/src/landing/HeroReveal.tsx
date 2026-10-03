@@ -130,6 +130,7 @@ export function HeroReveal({ children }: HeroRevealProps) {
       const splitCtor = getSplitText();
       // gsapReady implies the config resolved and the ctor is the typed
       // mirror (the loader guarantees the shape once registration succeeds).
+      // The null check is runtime defense-in-depth, not a type need.
       if (!splitCtor) return;
 
       // Use containerRef.current scoped to the wrapper; falls back to
@@ -159,6 +160,8 @@ export function HeroReveal({ children }: HeroRevealProps) {
         split.revert();
       };
     },
+    // revertOnUpdate: on the gsapReady flip, revert the previous context
+    // (split instance / listeners) before re-running — prevents double-wire.
     { scope: containerRef, dependencies: [gsapReady], revertOnUpdate: true },
   );
 
@@ -211,6 +214,7 @@ export function HeroReveal({ children }: HeroRevealProps) {
         container?.removeEventListener('mouseleave', onMouseLeave as unknown as EventListener);
       };
     },
+    // revertOnUpdate: same flip semantics as the split effect above.
     { scope: containerRef, dependencies: [gsapReady], revertOnUpdate: true },
   );
 

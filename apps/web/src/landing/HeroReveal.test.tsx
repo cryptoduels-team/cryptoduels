@@ -257,6 +257,23 @@ describe('HeroReveal', () => {
     expect(createSpy).not.toHaveBeenCalled();
   });
 
+  it('HR.10 — missing .hero-visual: follower wires with null element, no crash', () => {
+    // R3 review: quickTo(null) is a defensive no-op in gsap-config. Pin the
+    // component contract: a missing visual element must not throw and must
+    // still wire the (no-op) follower with the canonical contract.
+    splitCtorState.ctor = Object.assign(vi.fn(), {
+      create: vi.fn(() => ({ chars: [], revert: vi.fn() })),
+    });
+    render(
+      <HeroReveal>
+        <div className="hero-headline">
+          <h1>Duelos por USDC.</h1>
+        </div>
+      </HeroReveal>,
+    );
+    expect(mockQuickTo).toHaveBeenCalledWith(null, 'rotationY', expect.anything(), 0);
+  });
+
   it('HR.4 — cleanup runs on unmount (mock forwards the function cleanup)', () => {
     // Review advisory R3-heroreveal-cleanup-contract: the mock forwards
     // function cleanups from the useGSAP callback; assert the cleanup path

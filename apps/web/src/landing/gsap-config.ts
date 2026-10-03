@@ -206,8 +206,11 @@ export function getScrollSmoother(): unknown {
  *
  * Usage inside useGSAP:
  * ```ts
- * const rotateTo = quickTo(el, 'rotateY', { duration: 0.5, ease: 'expo.out' })
+ * const rotateTo = quickTo(el, 'rotationY', { duration: 0.5, ease: 'expo.out' }, 0)
  * ```
+ * Use the canonical compound-transform property name ('rotationY', not the
+ * 'rotateY' alias — see the production warning note in HeroReveal) and seed
+ * the initialValue so the first same-value call is skipped.
  */
 export function quickTo(
   element: Element | null,
