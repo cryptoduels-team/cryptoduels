@@ -1,0 +1,279 @@
+/**
+ * Integration tests — production netcode reconciliation continuity (R4).
+ *
+ * Unlike usePongProductionState.test.tsx (London-school, predictor mocked),
+ * these run the REAL predictor, applySnapshot, and interpolation modules and
+ * simulate a full input → server-glide → snapshot loop. They pin the visual
+ * contract of the production report "paddle moves in jerks": reconciling a
+ * 30 Hz snapshot stream must NEVER snap the rendered paddle back to the
+ * (RTT-lagged) server position — the divergence is carried as a decaying
+ * offset (Gaffer on Games, smooth correction).
+ *
+ * Server model: glides the paddle at MAX_PADDLE_SPEED (600 u/s) from the
+ * moment the input would arrive (100 ms network delay), snapshotting every
+ * 33 ms. Client renders one frame per 16 ms.
+ */
+
+import { PADDLE_HEIGHT } from '@cryptoduels/shared/games/pong/physics';
+import type { PongStateSnapshot } from '@cryptoduels/shared/games/pong/types';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { WsMessageListener } from '@/ws/WebSocketProvider';
+
+const mockSend = vi.fn();
+
+vi.mock('@/ws/WebSocketProvider', () => ({
+  useWsContext: vi.fn(() => ({
+    subscribe: vi.fn((listener: WsMessageListener) => {
+      capturedListener = listener;
+      return () => {
+        capturedListener = null;
+      };
+    }),
+    send: mockSend,
+    dispatch: vi.fn(),
+    state: 'connected',
+    pendingPongGameStart: null,
+  })),
+}));
+
+vi.mock('@/games/shared/canvas-tokens', () => ({
+  getCanvasTokens: vi.fn(() => ({
+    background: '#000',
+    backgroundSubtle: '#111',
+    surfaceElevated: '#222',
+    foreground: '#fff',
+    accent: '#f00',
+    danger: '#f00',
+    textDimmed: '#888',
+    textSecondary: '#999',
+    borderSubtle: '#333',
+    backgroundElevated: '#444',
+    backgroundSurface: '#555',
+  })),
+}));
+
+vi.mock('@/games/pong/drawFrame', () => ({
+  drawFrame: vi.fn(),
+}));
+
+let capturedListener: WsMessageListener | null = null;
+
+// rAF stubs (same one-shot semantics as the unit-test harness)
+let rafId = 0;
+const rafCallbacks = new Map<number, FrameRequestCallback>();
+
+beforeEach(() => {
+  rafId = 0;
+  rafCallbacks.clear();
+  capturedListener = null;
+  mockSend.mockClear();
+  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
+    rafCallbacks.set(++rafId, cb);
+    return rafId;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+    rafCallbacks.delete(id);
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+async function lastDrawnState(): Promise<
+  import('@cryptoduels/shared/games/pong/physics').PongState | undefined
+> {
+  const { drawFrame } = await import('@/games/pong/drawFrame');
+  return vi.mocked(drawFrame).mock.calls.at(-1)?.[3];
+}
+
+function driveFrame(now: number): void {
+  const entry = [...rafCallbacks.entries()].at(-1);
+  if (!entry) throw new Error('no rAF callback scheduled');
+  rafCallbacks.delete(entry[0]);
+  entry[1](now);
+}
+
+function makeCanvasStub(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  vi.spyOn(canvas, 'getContext').mockReturnValue({
+    setTransform: () => {},
+    scale: () => {},
+  } as unknown as CanvasRenderingContext2D);
+  return canvas;
+}
+
+function makeGameStart() {
+  return makeGameStartMsg('left');
+}
+
+/** Full game_start message factory (matches the WS schema). */
+function makeGameStartMsg(side: 'left' | 'right' = 'left') {
+  return {
+    type: 'pong:game_start' as const,
+    correlationId: 'corr-start',
+    payload: {
+      duelId: 'duel-1',
+      side,
+      opponentAddress: '0xopponent' as `0x${string}`,
+      seed: 42,
+      fieldDimensions: { width: 800 as const, height: 500 as const },
+      paddleConfig: { width: 12, height: 80, margin: 24, maxSpeed: 600 },
+      ballConfig: { size: 10, initialSpeed: 300, maxSpeed: 700, speedIncrement: 1.06 },
+      pointsToWin: 5 as const,
+      gameDurationMs: 60_000 as const,
+      snapshotRateHz: 30 as const,
+      serverTimeMs: Date.now(),
+    },
+  };
+}
+
+/** Server snapshot: p1 glides at 600 u/s from 250 toward 450, starting at
+ *  SERVER_START_MS (input travel delay). Ball parked at center. */
+function makeServerSnapshot(tick: number, elapsedMs: number): PongStateSnapshot {
+  const SERVER_START_MS = 100;
+  const raw =
+    elapsedMs <= SERVER_START_MS
+      ? 250
+      : Math.min(450, 250 + 600 * ((elapsedMs - SERVER_START_MS) / 1000));
+  return {
+    duelId: 'duel-1',
+    tick,
+    lastProcessedSequenceNumber: { p1: 1, p2: 0 },
+    ball: { x: 400, y: 250, vx: 0, vy: 0 },
+    p1Y: raw,
+    p2Y: 250,
+    score: { p1: 0, p2: 0 },
+    timeRemainingMs: 60_000,
+    serving: false,
+  };
+}
+
+describe('production reconcile continuity (integration, real predictor)', () => {
+  it('IT-R.1 — glide render never snaps back to the lagged server position', async () => {
+    const { usePongProductionState } = await import('./usePongProductionState');
+    const canvasRef = { current: makeCanvasStub() };
+    const keysDownRef = { current: new Set<string>() };
+    const onGameOver = vi.fn();
+
+    const { result } = renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        keysDownRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    const nowSpy = vi.spyOn(performance, 'now');
+    let now = 1000;
+    nowSpy.mockReturnValue(now);
+
+    act(() => {
+      capturedListener?.(makeGameStart());
+    });
+
+    // Player flicks the mouse to the bottom at t=0 (client clock).
+    act(() => {
+      result.current.onPaddleTarget(450);
+    });
+
+    // Drive 1.5 s: snapshots every 33 ms (server clock), render every 16 ms.
+    let tick = 1;
+    let nextSnapshotAt = 0;
+    const drawn: number[] = [];
+    for (let elapsed = 0; elapsed <= 1500; elapsed += 16) {
+      now = 1000 + elapsed;
+      nowSpy.mockReturnValue(now);
+      if (elapsed >= nextSnapshotAt) {
+        const snap = makeServerSnapshot(tick++, elapsed);
+        act(() => {
+          capturedListener?.({ type: 'pong:state_snapshot', payload: snap });
+        });
+        nextSnapshotAt += 33;
+      }
+      driveFrame(now);
+      drawn.push((await lastDrawnState())?.p1Y ?? -1);
+    }
+
+    nowSpy.mockRestore();
+
+    // 1. The rendered paddle must reach the flick target.
+    expect(drawn.at(-1)).toBeGreaterThan(430);
+
+    // 2. THE REGRESSION PIN: no rendered frame may jump backwards toward the
+    //    RTT-lagged server position while gliding (the old hard-anchor
+    //    reconcile produced 30 Hz sawtooth back-jumps of tens of units).
+    let maxBackJump = 0;
+    for (let i = 1; i < drawn.length; i++) {
+      const backJump = drawn[i - 1]! - drawn[i]!;
+      if (backJump > maxBackJump) maxBackJump = backJump;
+    }
+    // Only tiny numerical/decay wiggle allowed — not a snapshot snap.
+    expect(maxBackJump).toBeLessThan(1);
+
+    // 3. The paddle must never render below the last authoritative base by
+    //    more than the clamp margin (it leads, never falls behind oddly).
+    expect(drawn.every((y) => y >= 250 - PADDLE_HEIGHT / 2)).toBe(true);
+  });
+
+  it('IT-R.2 — render converges onto the authoritative position after settle', async () => {
+    const { usePongProductionState } = await import('./usePongProductionState');
+    const canvasRef = { current: makeCanvasStub() };
+    const keysDownRef = { current: new Set<string>() };
+    const onGameOver = vi.fn();
+
+    const { result } = renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        keysDownRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    const nowSpy = vi.spyOn(performance, 'now');
+    let now = 2000;
+    nowSpy.mockReturnValue(now);
+
+    act(() => {
+      capturedListener?.(makeGameStart());
+    });
+    act(() => {
+      result.current.onPaddleTarget(450);
+    });
+
+    let tick = 1;
+    let nextSnapshotAt = 0;
+    let finalDrawn = -1;
+    let serverFinal = -1;
+    for (let elapsed = 0; elapsed <= 2000; elapsed += 16) {
+      now = 2000 + elapsed;
+      nowSpy.mockReturnValue(now);
+      if (elapsed >= nextSnapshotAt) {
+        const snap = makeServerSnapshot(tick++, elapsed);
+        serverFinal = snap.p1Y;
+        act(() => {
+          capturedListener?.({ type: 'pong:state_snapshot', payload: snap });
+        });
+        nextSnapshotAt += 33;
+      }
+      driveFrame(now);
+      finalDrawn = (await lastDrawnState())?.p1Y ?? -1;
+    }
+
+    nowSpy.mockRestore();
+
+    // Server reached its target; the decaying offset has settled (~5 tau).
+    expect(serverFinal).toBe(450);
+    expect(Math.abs(finalDrawn - serverFinal)).toBeLessThan(5);
+  });
+});

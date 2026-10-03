@@ -49,6 +49,7 @@ export function PongGameProduction({
 
   const { mouseYRef, onPaddleTarget, onResign } = usePongProductionState({
     canvasRef,
+    keysDownRef,
     duelId,
     playerAddress,
     opponentAddress,

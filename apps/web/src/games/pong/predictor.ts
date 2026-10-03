@@ -13,7 +13,11 @@
  * the hook layer (not here) to avoid coupling telemetry to the pure module.
  */
 
-import { clampPaddleY, interpolatePaddle } from '@cryptoduels/shared/games/pong/physics';
+import {
+  clampPaddleY,
+  interpolatePaddle,
+  PADDLE_HEIGHT,
+} from '@cryptoduels/shared/games/pong/physics';
 import type { PongStateSnapshot } from '@cryptoduels/shared/games/pong/types';
 
 // -- Types -------------------------------------------------------------------
@@ -47,6 +51,19 @@ export interface PredictorState {
 // -- Constants ---------------------------------------------------------------
 
 export const RING_CAPACITY = 64;
+
+/**
+ * Divergence beyond which reconcile hard-anchors the predicted base to the
+ * authoritative server position. Below this threshold the divergence is
+ * legitimate prediction lead (one RTT × MAX_PADDLE_SPEED ≈ 60–120 u) and
+ * self-heals: both server and prediction glide toward the same clamped
+ * target at the same speed, so the error closes on its own. Re-anchoring
+ * inside that window resets the glide to the RTT-lagged server position at
+ * every 30 Hz snapshot — the sawtooth "paddle moves in jerks" production
+ * report (Gaffer on Games: snap only on large discontinuity, otherwise keep
+ * the predicted trajectory running).
+ */
+export const RECONCILE_SNAP_THRESHOLD = PADDLE_HEIGHT * 1.5;
 
 // -- Factory -----------------------------------------------------------------
 
@@ -107,14 +124,14 @@ export function integrateLocalPaddle(state: PredictorState, dtMs: number): numbe
  * Reconcile local prediction to a server snapshot.
  *
  * 1. Derives `ackSeq` from `snapshot.lastProcessedSequenceNumber[p1|p2]`.
- * 2. Drops all buffer entries with seq <= ackSeq (server has processed them).
- * 3. ANCHORS `localPaddleY` to the server's authoritative paddle Y. The
- *    unacked latest intent stays as the glide target: the next
- *    `integrateLocalPaddle` frames replay the server's own glide toward it
- *    (same clamp), so the prediction converges with what the server will
- *    broadcast instead of outrunning it.
+ * 3. ANCHORS `localPaddleY` to the server position ONLY when the divergence
+ *    exceeds `RECONCILE_SNAP_THRESHOLD` (genuine desync). Within the
+ *    threshold the divergence is prediction lead that self-heals via the
+ *    shared glide, and the predicted trajectory keeps running untouched —
+ *    per-snapshot hard anchoring produced the "paddle moves in jerks"
+ *    production report (Gaffer on Games: snap only on large discontinuity).
  *
- * Returns the new `localPaddleY`.
+ * Returns the render position (the predicted base).
  */
 export function reconcile(
   state: PredictorState,
@@ -134,11 +151,15 @@ export function reconcile(
     state.buffer.shift();
   }
 
-  // Authoritative anchor: the server position is the truth at snapshot time.
-  // With unacked inputs the per-frame glide toward `lastTargetY` replays the
-  // remaining server-side movement (target-Y semantics need no input replay).
+  // Authoritative anchor: only on genuine desync. Within the threshold the
+  // divergence is RTT prediction lead — the shared glide toward the same
+  // clamped target closes it, and snapping here would drag the visual paddle
+  // back to the lagged server position 30 times per second (production
+  // report: "el movimiento va a tirones").
   const serverY = mySide === 'left' ? snapshot.p1Y : snapshot.p2Y;
-  state.localPaddleY = serverY;
+  if (Math.abs(state.localPaddleY - serverY) > RECONCILE_SNAP_THRESHOLD) {
+    state.localPaddleY = serverY;
+  }
 
   return state.localPaddleY;
 }
