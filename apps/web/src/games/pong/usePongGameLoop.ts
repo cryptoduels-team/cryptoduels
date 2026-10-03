@@ -1,17 +1,13 @@
 'use client';
 
 import {
-  checkPaddleCollision,
-  checkScore,
   clampPaddleY,
   FIELD_HEIGHT,
-  POINTS_TO_WIN,
   type PongState,
   resetBall,
   SERVE_PAUSE_MS,
-  SUDDEN_DEATH_MAX_MS,
-  updateBall,
 } from '@cryptoduels/shared/games/pong/physics';
+import { advancePongTick } from '@cryptoduels/shared/games/pong/tick';
 import { type MutableRefObject, type RefObject, useEffect } from 'react';
 import { type CanvasTokens, getCanvasTokens } from '@/games/shared/canvas-tokens';
 import { cryptoRandomFloat } from '@/shared/lib/random';
@@ -82,6 +78,10 @@ export function usePongGameLoop({
   // closed: there is no way for the loop to address the same paddle twice).
   const playerPaddle = playerSide === 'first' ? 'p1Y' : 'p2Y';
   const botPaddle = playerSide === 'first' ? 'p2Y' : 'p1Y';
+  // Forfeit-style fallbacks (crash recovery, shared-tick invariant) award the
+  // OPPONENT — derived from playerSide, not from the bot-paddle key, so the
+  // forfeit semantics stay correct even if the bot is ever removed.
+  const opponentSide = playerSide === 'first' ? 'p2' : 'p1';
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: endGame closes over refs and is stable across renders — adding it would restart the rAF loop on every render
   useEffect(() => {
@@ -121,111 +121,87 @@ export function usePongGameLoop({
             s.serving = false;
             serveTimerRef.current = SERVE_PAUSE_MS;
             if (needsServe) {
+              // MOCK-mode initial serve: fixed direction toward p2. Production
+              // is unaffected — the server owns the initial ball state and
+              // the client only renders snapshots there.
               s.ball = resetBall('right', cryptoRandomFloat);
               needsServe = false;
             }
           }
-        } else {
-          const keys = keysDownRef.current;
-          if (keys.has('arrowup') || keys.has('w')) {
-            mouseYRef.current -= KEYBOARD_PADDLE_SPEED * (dt / 1000);
-          }
-          if (keys.has('arrowdown') || keys.has('s')) {
-            mouseYRef.current += KEYBOARD_PADDLE_SPEED * (dt / 1000);
-          }
-          mouseYRef.current = Math.max(0, Math.min(FIELD_HEIGHT, mouseYRef.current));
-
-          // Update paddles
-          s[playerPaddle] = clampPaddleY(mouseYRef.current);
-          s[botPaddle] = botFnRef.current
-            ? botFnRef.current(s.ball.y, s[botPaddle], dt)
-            : clampPaddleY(s.ball.y); // Fallback: track ball until bot loads
-
-          const isSuddenDeath = s.timeRemainingMs <= 0 && s.score.p1 === s.score.p2;
-
-          if (isSuddenDeath) {
-            // Sudden death: remove the speed ceiling and use sub-stepping
-            // with paddles so collision detection is safe at high speed —
-            // identical parameters the worker uses (step.ts line ~58-66).
-            s.ball = updateBall(s.ball, dt, {
-              maxBallSpeed: Infinity,
-              paddles: [
-                { paddleY: s.p1Y, side: 'left' as const },
-                { paddleY: s.p2Y, side: 'right' as const },
-              ],
-            });
-
-            // In sub-stepping mode paddles are checked inside updateBall;
-            // the separate collision checks are skipped (step.ts line ~73-75).
-            // Scoring (goal) still applies.
-            const scorer = checkScore(s.ball);
-            if (scorer) {
-              s.score[scorer]++;
-              if (s.score[scorer] >= POINTS_TO_WIN) {
-                endGame(scorer);
-                drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
-                return;
-              }
-              s.ball = resetBall(scorer === 'p1' ? 'left' : 'right', cryptoRandomFloat);
-              s.serving = true;
-            }
-
-            // Freeze the timer so it stays at 0 (worker: timeRemainingMs = 0
-            // inside sudden death).
-            s.timeRemainingMs = 0;
-
-            // Accumulate overtime.  At the cap the client enters a frozen
-            // resolution state — no local RNG, no invented winner.
-            // Consumers can read s.resolving === true and show the Spanish
-            // resolution message.
-            if (!s.resolving) {
-              s.resolving = true;
-              s.suddenDeathMs = dt;
-            } else {
-              s.suddenDeathMs = (s.suddenDeathMs ?? 0) + dt;
-            }
-
-            // Cap reached — freeze the loop in resolution state.
-            if ((s.suddenDeathMs ?? 0) >= SUDDEN_DEATH_MAX_MS) {
-              drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
-              return; // stop rAF — game is in resolution state
-            }
-          } else {
-            // Normal play: default speed ceiling, separate paddle checks.
-            s.ball = updateBall(s.ball, dt);
-
-            // Paddle collisions
-            const leftHit = checkPaddleCollision(s.ball, s.p1Y, 'left');
-            if (leftHit) s.ball = leftHit;
-            const rightHit = checkPaddleCollision(s.ball, s.p2Y, 'right');
-            if (rightHit) s.ball = rightHit;
-
-            // Scoring
-            const scorer = checkScore(s.ball);
-            if (scorer) {
-              s.score[scorer]++;
-              if (s.score[scorer] >= POINTS_TO_WIN) {
-                endGame(scorer);
-                drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
-                return;
-              }
-              s.ball = resetBall(scorer === 'p1' ? 'left' : 'right', cryptoRandomFloat);
-              s.serving = true;
-            }
-
-            // Timer
-            s.timeRemainingMs -= dt;
-            if (s.timeRemainingMs <= 0 && s.score.p1 !== s.score.p2) {
-              const winner = s.score.p1 > s.score.p2 ? 'p1' : 'p2';
-              endGame(winner);
-              drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
-              return;
-            }
-          }
-
-          drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+          // CRITICAL: the serving branch MUST reschedule the rAF callback.
+          // requestAnimationFrame fires the callback exactly once — a branch
+          // that does not re-arm it kills the game loop until something else
+          // schedules a frame.
           animId = requestAnimationFrame(loop);
+          return;
         }
+        // Normal play / sudden death:
+        const keys = keysDownRef.current;
+        if (keys.has('arrowup') || keys.has('w')) {
+          mouseYRef.current -= KEYBOARD_PADDLE_SPEED * (dt / 1000);
+        }
+        if (keys.has('arrowdown') || keys.has('s')) {
+          mouseYRef.current += KEYBOARD_PADDLE_SPEED * (dt / 1000);
+        }
+        mouseYRef.current = Math.max(0, Math.min(FIELD_HEIGHT, mouseYRef.current));
+
+        // Update paddles
+        s[playerPaddle] = clampPaddleY(mouseYRef.current);
+        s[botPaddle] = botFnRef.current
+          ? botFnRef.current(s.ball.y, s[botPaddle], dt)
+          : clampPaddleY(s.ball.y); // Fallback: track ball until bot loads
+
+        // Shared tick — the SAME function the authoritative worker runs
+        // (packages/shared tick.ts): swept sub-step physics, scoring with
+        // re-serve toward the scored-on player, clock, sudden death. The
+        // client cannot drift from the server's simulation.
+        const result = advancePongTick(s, dt, cryptoRandomFloat);
+        if (result.scored) {
+          // The score reset supersedes the initial needsServe ball — clear
+          // the flag so the serve-expiry branch cannot overwrite this ball
+          // with a fixed 'right' serve (UGL.S4 regression).
+          needsServe = false;
+        }
+
+        // Sudden-death display state: from clock-out with a tied score the
+        // winner is undecided (VRF decides at the cap) — consumers render
+        // the Spanish resolution message while resolving is true.
+        if (!s.resolving && s.timeRemainingMs <= 0 && s.score.p1 === s.score.p2) {
+          s.resolving = true;
+        }
+
+        if (result.ended) {
+          if (result.ended.reason === 'sudden_death') {
+            // Cap reached — freeze the loop in resolution state. No local
+            // RNG, no invented winner: the server/VRF decides.
+            drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+            return; // stop rAF
+          }
+          // `points` / `time` / `golden_goal` — authoritative-worker semantics
+          // (the ball is already reset by the shared tick before the win
+          // fires).
+          const { winner } = result.ended;
+          if (winner === null) {
+            // Unreachable by construction: every non-sudden-death reason
+            // carries a winner. A broken shared-tick invariant must not leave
+            // the game hung without a result — mirror the crash-recovery
+            // forfeit path (mock mode: the "opponent" is local; production is
+            // server-authoritative, so this never decides funds).
+            console.error(
+              JSON.stringify({ action: 'pong:tick_invariant', reason: result.ended.reason }),
+            );
+            const botWinner = opponentSide;
+            endGame(botWinner);
+            drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+            return; // stop rAF
+          }
+          endGame(winner);
+          drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+          return; // stop rAF
+        }
+
+        drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+        animId = requestAnimationFrame(loop);
       } catch (err) {
         // Log the full crash context — score, ball, paddles, dt — so a recurring
         // physics bug is debuggable. JSON.stringify silently coerces NaN/Infinity
@@ -260,7 +236,7 @@ export function usePongGameLoop({
         // server ack handshake) is tracked separately in engram tech-debt
         // (`tech-debt/pong-production-crash-handling`) and must land before
         // pong is enabled in live mode.
-        const botWinner = botPaddle === 'p2Y' ? 'p2' : 'p1';
+        const botWinner = opponentSide;
         endGame(botWinner);
         return;
       }

@@ -386,10 +386,10 @@ describe('stepPongGame', () => {
     expect(state.suddenDeathMs).toBeLessThan(SUDDEN_DEATH_MAX_MS);
   });
 
-  it('S.12 — physics params match the renderer: checkPaddleCollision used separately in normal play', () => {
-    // Normal play: the step calls updateBall without paddles, then checkPaddleCollision separately.
-    // This is verified by the existing S.7 / S.8 collision tests.
-    // The key assertion: in non-sudden-death, the ball collides correctly.
+  it('S.12 — normal-play ball bounces via swept sub-step collision', () => {
+    // Normal play: updateBall is called with paddles; the swept sub-step loop
+    // inside tryBouncePaddle intercepts the ball at the paddle face, so the
+    // goal is not scored.
     const state = makeGameState({
       p1Y: 250,
       p1TargetY: 250,
@@ -404,5 +404,27 @@ describe('stepPongGame', () => {
     });
     expect(scored).toBe(false); // collision intercepted, no goal
     expect(state.ball.vx).toBeLessThan(0); // reflected leftward
+  });
+
+  it('S.13 — corner crossing mid-tick bounces (tunnelling regression, normal play)', () => {
+    // Ball approaches the left paddle diagonally at MAX speed. Its center is
+    // inside the paddle Y range when it crosses the paddle face plane, but a
+    // single end-of-tick position check sees the center outside the range
+    // (y 208 < 210) and lets the ball pass through. The swept sub-step check
+    // must catch it.
+    const state = makeGameState({
+      p1Y: 250,
+      p1TargetY: 250,
+      p2Y: 250,
+      p2TargetY: 250,
+      ball: { x: 39, y: 215, vx: -560, vy: -420, speed: 700 },
+    });
+    const rng = () => 0.5;
+    let scored = false;
+    stepPongGame(state, TICK_MS, rng, () => {
+      scored = true;
+    });
+    expect(scored).toBe(false);
+    expect(state.ball.vx).toBeGreaterThan(0); // bounced back to the right
   });
 });

@@ -492,3 +492,71 @@ describe('PongBot.fromEnv', () => {
     );
   });
 });
+
+describe('PongBot — re-prediction (freeze regression)', () => {
+  it('re-predicts after a re-serve with unchanged vx sign (bot miss → frozen bot regression)', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    // Ball heading right toward p2 (slot 2), near the bottom of the field.
+    const game = makeGame({
+      ball: { x: 400, y: 450, vx: 300, vy: 0, speed: 300 },
+    });
+
+    // Approach 1: reaction at t=0, first emission at t=200ms.
+    bot.computeInput(game, 0n);
+    const first = bot.computeInput(game, BigInt(200 * 1_000_000));
+    expect(first).not.toBeNull();
+    // Prediction tracks the ball near y=450 (clamped to paddle range top 460).
+    expect(first!.paddleY).toBeGreaterThan(FIELD_HEIGHT / 2);
+
+    // Bot missed → point → re-serve. Ball resets to center height but keeps
+    // the SAME vx sign (+300, toward the bot). This is the freeze scenario:
+    // sign-based triggers never fire again.
+    game.ball = { x: 400, y: 50, vx: 300, vy: 0, speed: 300 };
+
+    // t=500ms — bot must re-predict and emit a target near the NEW ball Y.
+    // Tolerance is one full paddle height: gaussian noise (σ ≈ 25 for normal)
+    // can legitimately push the target that far; the frozen-bot regression
+    // emitted a stale target ~375-410 units away.
+    const second = bot.computeInput(game, BigInt(500 * 1_000_000));
+    expect(second).not.toBeNull();
+    expect(Math.abs(second!.paddleY - 50)).toBeLessThanOrEqual(PADDLE_HEIGHT);
+  });
+
+  it('keeps the same target while the ball is static (no jitter between emissions)', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame();
+
+    bot.computeInput(game, 0n);
+    const r1 = bot.computeInput(game, BigInt(200 * 1_000_000));
+    expect(r1).not.toBeNull();
+
+    // Re-predict throttle elapsed but ball did NOT move → target unchanged.
+    const r2 = bot.computeInput(game, BigInt(400 * 1_000_000));
+    expect(r2).not.toBeNull();
+    expect(r2!.paddleY).toBe(r1!.paddleY);
+  });
+});
+
+describe('PongBot — aim error reuse across re-predictions (R3-bot-noise-redraw)', () => {
+  it('same geometry returns the same target: the aim error is drawn once per approach', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame(); // ball at y=250 heading right
+
+    bot.computeInput(game, 0n); // approach start: aim error drawn
+    const r1 = bot.computeInput(game, BigInt(200 * 1_000_000));
+    expect(r1).not.toBeNull();
+    const t1 = r1!.paddleY;
+
+    // Mid-approach the ball's geometry changes (e.g. wall bounce).
+    game.ball = { x: 500, y: 100, vx: 300, vy: 0, speed: 300 };
+    const r2 = bot.computeInput(game, BigInt(400 * 1_000_000));
+    expect(r2).not.toBeNull();
+
+    // The geometry returns to the original: the target must return to t1.
+    // With a fresh noise draw per re-prediction this fails (t3 drifts).
+    game.ball = { x: 400, y: 250, vx: 300, vy: 0, speed: 300 };
+    const r3 = bot.computeInput(game, BigInt(600 * 1_000_000));
+    expect(r3).not.toBeNull();
+    expect(r3!.paddleY).toBe(t1);
+  });
+});

@@ -1,6 +1,6 @@
 /**
  * Snapshot broadcast helpers — extracted from `game-manager.ts` so the
- * manager stays under the 400 LoC convention.
+ * manager stays under the enforced 400-line cap.
  *
  * The broadcast layer is a pure transform: take a `PongGame`, produce a
  * wire-safe `PongStateSnapshot`, and ship it to each participant if their

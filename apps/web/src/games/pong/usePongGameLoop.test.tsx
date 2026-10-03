@@ -13,6 +13,7 @@
 import {
   createInitialState,
   FIELD_HEIGHT,
+  FIELD_WIDTH,
   POINTS_TO_WIN,
   type PongState,
   SERVE_PAUSE_MS,
@@ -35,6 +36,15 @@ vi.mock('@/shared/lib/random', () => ({
 }));
 
 import { usePongGameLoop } from '@/games/pong/usePongGameLoop';
+
+// Delegating mock: real tick by default; UGL.SD4 overrides the return value
+// to exercise the unreachable winner-null invariant branch.
+const advancePongTickSpy = vi.hoisted(() => vi.fn());
+vi.mock('@cryptoduels/shared/games/pong/tick', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@cryptoduels/shared/games/pong/tick')>();
+  advancePongTickSpy.mockImplementation(actual.advancePongTick);
+  return { ...actual, advancePongTick: advancePongTickSpy };
+});
 
 interface HostHandles {
   canvas: HTMLCanvasElement;
@@ -251,7 +261,7 @@ describe('usePongGameLoop — scoring path', () => {
         serving: false,
         score: { p1: POINTS_TO_WIN - 1, p2: 0 },
         // Ball at right edge with y=50; bot paddle parked at y=450 (far away)
-        // so checkPaddleCollision('right') returns null and checkScore fires 'p1'.
+        // so the swept paddle check returns null and checkScore fires 'p1'.
         ball: { x: 799, y: 50, vx: 200, vy: 0, speed: 200 },
         p2Y: 450,
       },
@@ -387,6 +397,170 @@ describe('usePongGameLoop — paddle assignment per playerSide', () => {
     step(16);
     // botFn called means bot was applied to the opposite paddle (p1Y here)
     expect(botFn).toHaveBeenCalled();
+    h.unmount();
+  });
+});
+
+describe('usePongGameLoop — serving state (rAF liveness)', () => {
+  it('UGL.S1 — keeps scheduling frames while serving (loop must not die at serve)', () => {
+    const h = setupGameLoop(); // createInitialState → serving=true
+    step(0); // establish lastTime
+    step(16); // serving branch — timer decrements, not expired
+    expect(h.handles.stateRef.current.serving).toBe(true);
+    expect(rafCallbacks.length).toBeGreaterThanOrEqual(1);
+    h.unmount();
+  });
+
+  it('UGL.S2 — serve completes and normal play resumes', () => {
+    const h = setupGameLoop();
+    step(0);
+    // Advance past SERVE_PAUSE_MS in frame-sized chunks.
+    for (let t = 0; t < SERVE_PAUSE_MS + 64; t += 16) step(16);
+    expect(h.handles.stateRef.current.serving).toBe(false);
+    // Ball was reset and is moving (vx ±300 with rng 0.5).
+    expect(Math.abs(h.handles.stateRef.current.ball.vx)).toBeGreaterThan(0);
+    h.unmount();
+  });
+});
+
+describe('usePongGameLoop — re-serve direction (worker parity)', () => {
+  it('UGL.S3 — re-serves toward the scored-on player (p1 scores → ball travels right)', () => {
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        ball: { x: 796, y: 250, vx: 300, vy: 0, speed: 300 },
+        score: { p1: 0, p2: 0 },
+        timeRemainingMs: 60_000,
+      },
+    });
+    step(0);
+    step(16); // ball exits right → p1 scores → re-serve
+    expect(h.handles.stateRef.current.score.p1).toBe(1);
+    expect(h.handles.stateRef.current.serving).toBe(true);
+    // Finish the serve pause.
+    for (let t = 0; t < SERVE_PAUSE_MS + 64; t += 16) step(16);
+    // Worker parity (step.ts): serve toward the scored-on player → vx > 0.
+    expect(h.handles.stateRef.current.ball.vx).toBeGreaterThan(0);
+    h.unmount();
+  });
+});
+
+describe('usePongGameLoop — re-serve direction (worker parity, p2 side)', () => {
+  it('UGL.S4 — re-serves toward the scored-on player (p2 scores → ball travels left)', () => {
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        ball: { x: 4, y: 400, vx: -300, vy: 0, speed: 300 },
+        p1Y: 100, // p1 out of position — ball reaches the left goal
+        score: { p1: 0, p2: 3 },
+        timeRemainingMs: 60_000,
+      },
+    });
+    step(0);
+    step(16); // ball exits left → p2 scores → re-serve toward p1 (left)
+    expect(h.handles.stateRef.current.score.p2).toBe(4);
+    expect(h.handles.stateRef.current.serving).toBe(true);
+    // Explicit non-overwrite proof: the ball is the score resetBall result
+    // (centered), not the needsServe initial 'right' serve. Asserted right
+    // after the score — after the serve pause the ball has already moved.
+    expect(h.handles.stateRef.current.ball.x).toBeCloseTo(FIELD_WIDTH / 2);
+    expect(h.handles.stateRef.current.ball.y).toBeCloseTo(FIELD_HEIGHT / 2);
+    for (let t = 0; t < SERVE_PAUSE_MS + 64; t += 16) step(16);
+    // Worker parity (step.ts): scorer p2 → towards 'left' → vx < 0.
+    expect(h.handles.stateRef.current.ball.vx).toBeLessThan(0);
+    h.unmount();
+  });
+});
+
+describe('usePongGameLoop — sudden death display / resolution (R3-client-sd-coverage)', () => {
+  it('UGL.SD1 — clock-out with tied score enters resolution state, loop stays alive', () => {
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        timeRemainingMs: 16, // expires on the first physics tick
+        score: { p1: 2, p2: 2 },
+        ball: { x: 400, y: 250, vx: 300, vy: 0, speed: 300 },
+      },
+    });
+    step(0);
+    step(16); // clock hits 0 with a tie → sudden death
+    // ~2 seconds of sudden death with the ball bouncing between paddles.
+    for (let t = 0; t < 2000; t += 16) step(16);
+    expect(h.handles.stateRef.current.resolving).toBe(true);
+    expect(h.handles.stateRef.current.timeRemainingMs).toBe(0);
+    expect(endGameSpy).not.toHaveBeenCalled();
+    // The rAF loop is still alive — sudden death plays until a goal or cap.
+    expect(rafCallbacks.length).toBeGreaterThanOrEqual(1);
+    h.unmount();
+  });
+
+  it('UGL.SD2 — golden goal during sudden death ends the game on the same tick', () => {
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        timeRemainingMs: 16,
+        score: { p1: 2, p2: 2 },
+        ball: { x: 400, y: 250, vx: 300, vy: 0, speed: 300 },
+      },
+    });
+    step(0);
+    step(16); // clock out → sudden death
+    // Put the ball one tick from p1's golden goal.
+    h.handles.stateRef.current.ball = { x: 796, y: 250, vx: 300, vy: 0, speed: 300 };
+    step(16); // goal → sudden-victory end, same tick
+    expect(h.handles.stateRef.current.score).toEqual({ p1: 3, p2: 2 });
+    expect(endGameSpy).toHaveBeenCalledTimes(1);
+    expect(endGameSpy).toHaveBeenCalledWith('p1');
+    // The loop stopped — no frame scheduled after the win.
+    expect(rafCallbacks.length).toBe(0);
+    h.unmount();
+  });
+
+  it('UGL.SD3 — sudden-death cap freezes the loop without a local winner', () => {
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        timeRemainingMs: 0,
+        suddenDeathMs: SUDDEN_DEATH_MAX_MS - 8,
+        score: { p1: 1, p2: 1 },
+        ball: { x: 400, y: 250, vx: 300, vy: 0, speed: 300 },
+      },
+    });
+    step(0);
+    step(16); // overtime exceeds the cap → frozen resolution state
+    expect(h.handles.stateRef.current.resolving).toBe(true);
+    // No local RNG invented a winner — the client never calls endGame here.
+    expect(endGameSpy).not.toHaveBeenCalled();
+    // Loop stopped in the resolution state.
+    expect(rafCallbacks.length).toBe(0);
+    h.unmount();
+  });
+});
+
+describe('usePongGameLoop — shared-tick invariant guard (R3-client-invariant-stop)', () => {
+  it('UGL.SD4 — a winner-null end never hangs the game: crash-recovery forfeit fires', async () => {
+    const { advancePongTick } = await import('@cryptoduels/shared/games/pong/tick');
+    vi.mocked(advancePongTick).mockImplementationOnce(() => ({
+      scored: null,
+      ended: { winner: null, reason: 'points' },
+    }));
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        ball: { x: 796, y: 250, vx: 300, vy: 0, speed: 300 },
+        timeRemainingMs: 60_000,
+      },
+    });
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    step(0);
+    step(16); // tick returns the impossible winner-null end
+    // The invariant is logged, the loop stops, and the game does NOT hang:
+    // the crash-recovery forfeit path produces a result.
+    expect(errSpy.mock.calls.some((c) => String(c[0]).includes('pong:tick_invariant'))).toBe(true);
+    errSpy.mockRestore();
+    expect(endGameSpy).toHaveBeenCalledTimes(1);
+    expect(endGameSpy).toHaveBeenCalledWith('p2'); // bot-side forfeit fallback
+    expect(rafCallbacks.length).toBe(0);
     h.unmount();
   });
 });

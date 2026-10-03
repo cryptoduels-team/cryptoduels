@@ -1,6 +1,6 @@
 /**
  * Per-tick game step — the hot path extracted from `game-manager.ts` so the
- * manager file stays under the 400 LoC convention.
+ * manager file stays under the enforced 400-line cap.
  *
  * `stepPongGame` is a pure function modulo the state mutation it performs
  * in place: it drains the input queues, advances physics, applies paddle
@@ -11,22 +11,21 @@
  * the manager instance.
  *
  * Physics integration:
- *   - Normal play: `updateBall` + `checkPaddleCollision` with the default
- *     `DEFAULT_MAX_BALL_SPEED` (700) ceiling.
- *   - Sudden death: `updateBall(..., { maxBallSpeed: Infinity, paddles })`
- *     activates sub-stepping so collision detection is safe when the ball
- *     outruns the paddles (speed ceiling removed).
+ *   - All modes (normal play and sudden death): the shared
+ *     `advancePongTick` (packages/shared tick.ts) runs the swept sub-step
+ *     collision, scoring, clock and sudden-death bookkeeping.
+ *
+ * Serve-pause parity (accepted design): the worker does NOT gate physics on
+ * `serving` — after a score the re-served ball flies immediately and the
+ * flag is informational (snapshot/UI). The 800 ms serve pause is a client
+ * presentation concern owned by the mock loop (`usePongGameLoop`); in
+ * production the client renders server snapshots, so no pause exists on
+ * the wire path. Documented here so the asymmetry is not mistaken for a
+ * drift bug (R3-parity-serve-pause).
  */
 
-import type { PongOptions } from '@cryptoduels/shared/games/pong/physics';
-import {
-  checkPaddleCollision,
-  checkScore,
-  POINTS_TO_WIN,
-  resetBall,
-  SUDDEN_DEATH_MAX_MS,
-  updateBall,
-} from '@cryptoduels/shared/games/pong/physics';
+import { interpolatePaddle } from '@cryptoduels/shared/games/pong/physics';
+import { advancePongTick } from '@cryptoduels/shared/games/pong/tick';
 import { logger } from '../../logger.js';
 import type { PongEndReason, PongGameState } from './types.js';
 
@@ -51,79 +50,25 @@ export function stepPongGame(
   state.p1Y = applyQueuedInput(state, 1, dtMs);
   state.p2Y = applyQueuedInput(state, 2, dtMs);
 
-  // 2. Advance physics.
-  const isSuddenDeath = state.timeRemainingMs <= 0 && state.score.p1 === state.score.p2;
+  // 2. Shared tick: swept sub-step physics (paddle checks inside every
+  // sub-step), scoring with re-serve, clock, sudden-death bookkeeping.
+  // Identical to the client's tick — byte-identical contract.
+  const result = advancePongTick(state, dtMs, rng);
 
-  let ballOpts: PongOptions | undefined;
-  if (isSuddenDeath) {
-    // Sudden death: remove the speed ceiling and use sub-stepping with paddles
-    // so collision detection is safe when the ball outruns the paddles.
-    ballOpts = {
-      maxBallSpeed: Infinity,
-      paddles: [
-        { paddleY: state.p1Y, side: 'left' },
-        { paddleY: state.p2Y, side: 'right' },
-      ],
-    };
-  }
-
-  let ball = updateBall(state.ball, dtMs, ballOpts);
-
-  // 3. Paddle collisions — only one paddle can hit per tick (ball travels < paddle width).
-  // In sub-stepping mode (sudden death), paddles are checked inside updateBall,
-  // so skip the separate check.
-  if (!isSuddenDeath) {
-    const left = checkPaddleCollision(ball, state.p1Y, 'left');
-    if (left) ball = left;
-    else {
-      const right = checkPaddleCollision(ball, state.p2Y, 'right');
-      if (right) ball = right;
-    }
-  }
-
-  state.ball = ball;
-
-  // 4. Scoring.
-  const scorer = checkScore(ball);
-  if (scorer) {
-    state.score[scorer] += 1;
-    // Re-serve toward the player who was just scored on.
-    const towards: 'left' | 'right' = scorer === 'p1' ? 'right' : 'left';
-    state.ball = resetBall(towards, rng);
-    state.serving = true;
+  // 3. Point log (worker-only evidence stream).
+  if (result.scored) {
     logger.info('pong:point_scored', {
       duelId: state.duelId,
-      scorer,
+      scorer: result.scored,
       score: state.score,
     });
-
-    // First-to-N win check.
-    if (state.score[scorer] >= POINTS_TO_WIN) {
-      onEnd(scorer, 'points');
-      return;
-    }
   }
 
-  // 5. Timer countdown + time/sudden-death end.
-  state.timeRemainingMs -= dtMs;
-  if (state.timeRemainingMs <= 0) {
-    if (state.score.p1 !== state.score.p2) {
-      // Time expired with a non-tied score — award to the leader.
-      state.timeRemainingMs = 0;
-      const winner: 'p1' | 'p2' = state.score.p1 > state.score.p2 ? 'p1' : 'p2';
-      onEnd(winner, 'time');
-      return;
-    }
-    // Tied at clock-out → sudden death. Track elapsed overtime so the
-    // SUDDEN_DEATH_MAX_MS cap is reachable (previously Math.max(0, …)
-    // hid the condition; see Engram #5635).
-    state.suddenDeathMs += dtMs;
-    state.timeRemainingMs = 0;
-    if (state.suddenDeathMs >= SUDDEN_DEATH_MAX_MS) {
-      // Hard cap — the resolver routes through the VRF draw-seed flow.
-      onEnd(null, 'sudden_death');
-      return;
-    }
+  // 4. End signalling — `points` / `time` / `sudden_death`. The manager
+  // handles `forfeit` / `draw` outside this loop.
+  if (result.ended) {
+    onEnd(result.ended.winner, result.ended.reason);
+    return;
   }
 
   state.tick += 1;
@@ -136,9 +81,9 @@ export function stepPongGame(
  * the motion across the fixed timestep.
  *
  * When the queue is empty the paddle persists its last target (`p1TargetY` /
- * `p2TargetY`) and continues interpolating toward it every tick — this is the
- * Round 5 / Task 9 fix that restores the ~600 u/s speed required to keep
- * blocks physically possible under MAX_BALL_SPEED at 60°.
+ * `p2TargetY`) and continues interpolating toward it every tick — the
+ * persistent target keeps the ~600 u/s speed required to keep blocks
+ * physically possible under MAX_BALL_SPEED at 60°.
  */
 export function applyQueuedInput(state: PongGameState, slot: 1 | 2, dtMs: number): number {
   const currentY = slot === 1 ? state.p1Y : state.p2Y;
@@ -173,24 +118,4 @@ export function applyQueuedInput(state: PongGameState, slot: 1 | 2, dtMs: number
   if (slot === 1) state.p1TargetY = latest.paddleY;
   else state.p2TargetY = latest.paddleY;
   return interpolatePaddle(currentY, latest.paddleY, dtMs);
-}
-
-/**
- * Interpolate the paddle Y toward a target with a speed clamp.
- * Re-exported from physics for the game-manager's interpolation check.
- */
-function interpolatePaddle(currentY: number, targetY: number, dtMs: number): number {
-  const diff = targetY - currentY;
-  if (Math.abs(diff) < 1.0) return clampPaddleY(targetY);
-
-  const dt = dtMs / 1000;
-  const maxStep = 600 * dt; // MAX_PADDLE_SPEED = 600 u/s
-  const step = Math.sign(diff) * Math.min(Math.abs(diff), maxStep);
-  return clampPaddleY(currentY + step);
-}
-
-/** Clamp paddle Y to the valid field range (half-paddle margin to field height). */
-function clampPaddleY(y: number): number {
-  const halfH = 40; // PADDLE_HEIGHT / 2 = 80 / 2
-  return Math.max(halfH, Math.min(460, y)); // FIELD_HEIGHT - halfH = 500 - 40
 }

@@ -14,16 +14,13 @@
  * The snapshot we send on the wire IS a fresh allocation, but the internal
  * state is mutated.
  *
- * Wiring (T18 / P2b): WS handlers will route `pong:paddle_input` to
+ * Wiring: WS handlers route `pong:paddle_input` to
  * `handleInput`, on-close to `handleDisconnect`, and the on-chain resolver
- * (T17 / P2b) consumes `endGame`. P2a lands the engine without the wiring
- * so production exposure is zero until P2b ships.
+ * consumes `endGame`. The callback seam keeps the engine decoupled from
+ * the on-chain path (testability and separation of concerns).
  */
 
-import {
-  GRACE_PERIOD_MS,
-  PONG_MAX_CONCURRENT_GAMES,
-} from '@cryptoduels/shared/games/pong/constants';
+import { PONG_MAX_CONCURRENT_GAMES } from '@cryptoduels/shared/games/pong/constants';
 import { FIELD_HEIGHT, GAME_DURATION_MS, resetBall } from '@cryptoduels/shared/games/pong/physics';
 import { mulberry32 } from '@cryptoduels/shared/games/pong/rng';
 import type { PongInput } from '@cryptoduels/shared/games/pong/types';
@@ -32,7 +29,7 @@ import type { AuthenticatedWebSocket } from '../../ws/types.js';
 import { type AntiCheat, createAntiCheat } from './anticheat.js';
 import type { PongBot } from './bot.js';
 import type { ForfeitTimer } from './disconnect.js';
-import { handleDisconnect, handleReconnect } from './disconnect.js';
+import { armForfeitTimer, handleDisconnect, handleReconnect } from './disconnect.js';
 import { broadcastPongSnapshots } from './snapshots.js';
 import { stepPongGame } from './step.js';
 import type { PongEndReason, PongGame, PongGameState } from './types.js';
@@ -62,7 +59,7 @@ export interface GameEndContext {
 }
 
 /**
- * Callback the resolver (T17 / P2b) plugs in. The manager INVOKES it when a
+ * Callback the resolver plugs in. The manager INVOKES it when a
  * game ends; the resolver computes `replayHash` and calls the on-chain
  * `resolveSkillDuel` for winners or `drawSeedService.requestDrawSeed` for draws.
  * Lives behind a callback so
@@ -73,7 +70,7 @@ export type GameEndHandler = (ctx: GameEndContext) => void;
 /**
  * Single `setTimeout` handle per disconnected player — when grace expires
  * without a reconnect, the manager auto-forfeits in favour of the present
- * opponent. P2a stores the handle; P2b wires up the actual resolve call.
+ * opponent. The manager stores the handle; the resolver wires the resolve call.
  */
 export class PongGameManager {
   /** Active games keyed by `duelId`. Hot — mutated each tick. */
@@ -115,7 +112,7 @@ export class PongGameManager {
     return this.games.size;
   }
 
-  /** Read-only lookup helper for WS handlers (T18). */
+  /** Read-only lookup helper for WS handlers. */
   getGameByPlayer(address: `0x${string}`): PongGame | undefined {
     const duelId = this.playerToGame.get(address);
     if (duelId === undefined) return undefined;
@@ -213,7 +210,7 @@ export class PongGameManager {
   /**
    * Mark a player as disconnected — paddle freezes, ball continues, banner
    * broadcasts to the opponent, and a grace timer arms the forfeit path.
-   * Called by the WS close handler (T18 / P2b).
+   * Called by the WS close handler.
    */
   handleDisconnect(address: `0x${string}`, nowNs: bigint): void {
     const game = this.getGameByPlayer(address);
@@ -221,7 +218,12 @@ export class PongGameManager {
 
     const slot = handleDisconnect(game, address, nowNs);
     if (slot === null) return; // Bot game — skip grace path.
-    this.armForfeitTimer(game, slot);
+    armForfeitTimer({
+      timers: this.forfeitTimers,
+      game,
+      disconnectedSlot: slot,
+      endGame: this.endGame.bind(this),
+    });
   }
 
   /**
@@ -287,20 +289,42 @@ export class PongGameManager {
 
   private stepGame(game: PongGame, dtMs: number): void {
     const rng = this.rngByDuel.get(game.state.duelId);
-    // Unreachable in practice — createGame populates rngByDuel with games.set.
-    // Kept as a fast-fail guard for stale state.
+    // Invariant: rngByDuel is set in createGame alongside games.set —
+    // unreachable unless a refactor breaks that pairing.
     if (!rng) throw new Error(`pong: rng slot missing for duel ${game.state.duelId}`);
     // Hot path delegates to the pure helper; the callback fires only for
     // `points`/`time`/`sudden_death` — `forfeit`/`draw` end outside this loop.
-    stepPongGame(game.state, dtMs, rng, (winner, reason) => {
-      this.endGame(game, winner, reason);
-    });
+    try {
+      stepPongGame(game.state, dtMs, rng, (winner, reason) => {
+        this.endGame(game, winner, reason);
+      });
+    } catch (err) {
+      // Per-game fault isolation: a throw here (e.g. the resetBall rng
+      // RangeError) runs inside the 125 Hz setInterval callback — without
+      // this catch it would escape as an uncaught exception and kill the
+      // loop for EVERY concurrent duel, leaving on-chain settlements
+      // unresolved. Fail THIS game closed: `draw` with a null winner routes
+      // the settlement through the VRF draw-seed flow (verifiable, no local
+      // RNG decides funds) instead of leaving the duel stuck forever.
+      logger.error('pong:step_failed', {
+        duelId: game.state.duelId,
+        error: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? (err.stack ?? 'no_stack') : undefined,
+      });
+      // Double-end guard: if the step already terminated the game via its
+      // onEnd callback before throwing, `endGame`'s idempotency check would
+      // swallow this call — keep the fail-closed intent explicit and only
+      // end games that are still live.
+      if (game.state.status === 'active') {
+        this.endGame(game, null, 'draw');
+      }
+    }
   }
 
   /**
    * Emit `pong:state_snapshot` to both participants of every active game
    * whose tick is on the broadcast cadence. Delegates to `snapshots.ts`
-   * (extracted to keep this file under the 400 LoC convention); the helper
+   * (extracted to keep this file under the enforced 400-line cap); the helper
    * applies the active-status gate, cadence gate, OPEN check, and the
    * backpressure budget before each `ws.send`.
    */
@@ -309,7 +333,7 @@ export class PongGameManager {
   }
 
   /**
-   * Mark the game ended and invoke the resolver callback (T17 / P2b).
+   * Mark the game ended and invoke the resolver callback.
    * The manager itself never calls on-chain — that boundary lives in the
    * callback so this module stays free of operator / RPC concerns.
    */
@@ -349,31 +373,6 @@ export class PongGameManager {
       clearTimeout(pending.handle);
       this.forfeitTimers.delete(duelId);
     }
-  }
-
-  /**
-   * Arm the forfeit grace timer for a disconnected player. When `GRACE_PERIOD_MS`
-   * expires without a reconnect, the present opponent wins by forfeit.
-   */
-  private armForfeitTimer(game: PongGame, disconnectedSlot: 1 | 2): void {
-    const existing = this.forfeitTimers.get(game.state.duelId);
-    if (existing) clearTimeout(existing.handle);
-    const handle = setTimeout(() => {
-      this.forfeitTimers.delete(game.state.duelId);
-      if (game.state.status !== 'active') return; // Resolved before grace expired.
-      const winner: 'p1' | 'p2' = disconnectedSlot === 1 ? 'p2' : 'p1';
-      logger.info('pong:forfeit_triggered', {
-        duelId: game.state.duelId,
-        forfeitedSlot: disconnectedSlot,
-        winner,
-      });
-      this.endGame(game, winner, 'forfeit');
-    }, GRACE_PERIOD_MS);
-    this.forfeitTimers.set(game.state.duelId, {
-      duelId: game.state.duelId,
-      slot: disconnectedSlot,
-      handle,
-    });
   }
 
   /**
