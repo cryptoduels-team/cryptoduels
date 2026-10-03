@@ -146,6 +146,38 @@ describe('HeroReveal', () => {
     expect(vars.charsClass).toBe('hero-char');
   });
 
+  it('HR.7 — retry exhaustion logs the structured diagnostic (hero_gsap_unavailable)', async () => {
+    // R3 review: when the lazy plugin never arrives, the char entrance stays
+    // off for this mount — that degradation must be observable, not silent.
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      render(
+        <HeroReveal>
+          <div className="hero-headline">
+            <h1>Duelos por USDC.</h1>
+          </div>
+        </HeroReveal>,
+      );
+      // Attempts 1-3 run immediately + 250ms + 500ms backoffs; the loop then
+      // logs the structured diagnostic exactly once.
+      await waitFor(
+        () => {
+          const calls = warnSpy.mock.calls.map((c) => String(c[0]));
+          expect(calls.some((c) => c.includes('hero_gsap_unavailable'))).toBe(true);
+        },
+        { timeout: 3000 },
+      );
+      const payload = JSON.parse(
+        warnSpy.mock.calls
+          .map((c) => String(c[0]))
+          .find((c) => c.includes('hero_gsap_unavailable'))!,
+      );
+      expect(payload.attempts).toBe(3);
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
   it('HR.4 — cleanup runs on unmount (mock forwards the function cleanup)', () => {
     // Review advisory R3-heroreveal-cleanup-contract: the mock forwards
     // function cleanups from the useGSAP callback; assert the cleanup path
