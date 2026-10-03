@@ -528,8 +528,11 @@ describe('PongPhysics — determinism with paddles (PP.D3)', () => {
 describe('PongPhysics — resetBall rng guard (PP.R)', () => {
   it('PP.R1 — throws RangeError on non-finite rng output (fail fast, no NaN propagation)', () => {
     expect(() => resetBall('right', () => Number.NaN)).toThrow(RangeError);
+    expect(() => resetBall('left', () => Number.NaN)).toThrow(RangeError);
     expect(() => resetBall('right', () => 1)).toThrow(RangeError);
+    expect(() => resetBall('left', () => 1)).toThrow(RangeError);
     expect(() => resetBall('right', () => -0.5)).toThrow(RangeError);
+    expect(() => resetBall('left', () => -0.5)).toThrow(RangeError);
   });
 });
 

@@ -42,6 +42,9 @@ export const PADDLE_HEIGHT = 80;
 export const PADDLE_MARGIN = 24;
 export const BALL_SIZE = 10;
 export const INITIAL_BALL_SPEED = 300; // game units per second
+/** Default speed ceiling for `updateBall`/`checkPaddleCollision` when
+ *  `opts.maxBallSpeed` is omitted. Pass `Infinity` (sudden death) explicitly —
+ *  never rely on this default outside normal play. */
 export const DEFAULT_MAX_BALL_SPEED = 700;
 export const SPEED_INCREMENT = 1.06; // +6% per paddle hit
 const MAX_BOUNCE_ANGLE = Math.PI / 3; // 60 degrees

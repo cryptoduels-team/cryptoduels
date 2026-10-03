@@ -13,8 +13,9 @@
  * Grace period and forfeit timer arming: `game-manager.ts::armForfeitTimer`.
  */
 
+import { GRACE_PERIOD_MS } from '@cryptoduels/shared/games/pong/constants';
 import { logger } from '../../logger.js';
-import type { PongGame } from './types.js';
+import type { PongEndReason, PongGame } from './types.js';
 
 /** Single `setTimeout` handle per disconnected player. */
 export interface ForfeitTimer {
@@ -84,4 +85,45 @@ export function handleReconnect(
   });
 
   return slot;
+}
+
+/**
+ * Arm the forfeit grace timer for a disconnected player. When
+ * `GRACE_PERIOD_MS` elapses without a reconnect, the disconnected slot
+ * forfeits and the opponent wins.
+ *
+ * Moved here from `game-manager.ts` (400 LoC convention) — the manager owns
+ * the timers map and passes it in, so ownership stays explicit and there is
+ * no circular dependency.
+ *
+ * @param args.timers — the manager-owned forfeit timer map (mutated in place).
+ * @param args.game — the active game whose player disconnected.
+ * @param args.disconnectedSlot — slot that dropped (`1` | `2`).
+ * @param args.endGame — manager end-game callback (fires the resolver path).
+ */
+export function armForfeitTimer(args: {
+  timers: Map<bigint, ForfeitTimer>;
+  game: PongGame;
+  disconnectedSlot: 1 | 2;
+  endGame: (game: PongGame, winner: 'p1' | 'p2', reason: PongEndReason) => void;
+}): void {
+  const { timers, game, disconnectedSlot, endGame } = args;
+  const existing = timers.get(game.state.duelId);
+  if (existing) clearTimeout(existing.handle);
+  const handle = setTimeout(() => {
+    timers.delete(game.state.duelId);
+    if (game.state.status !== 'active') return; // Resolved before grace expired.
+    const winner: 'p1' | 'p2' = disconnectedSlot === 1 ? 'p2' : 'p1';
+    logger.info('pong:forfeit_triggered', {
+      duelId: game.state.duelId,
+      forfeitedSlot: disconnectedSlot,
+      winner,
+    });
+    endGame(game, winner, 'forfeit');
+  }, GRACE_PERIOD_MS);
+  timers.set(game.state.duelId, {
+    duelId: game.state.duelId,
+    slot: disconnectedSlot,
+    handle,
+  });
 }

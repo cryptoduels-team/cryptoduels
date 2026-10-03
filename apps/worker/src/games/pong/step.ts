@@ -21,7 +21,6 @@
 import type { PongOptions } from '@cryptoduels/shared/games/pong/physics';
 import {
   checkScore,
-  clampPaddleY,
   interpolatePaddle,
   POINTS_TO_WIN,
   resetBall,
@@ -52,7 +51,7 @@ export function stepPongGame(
   state.p1Y = applyQueuedInput(state, 1, dtMs);
   state.p2Y = applyQueuedInput(state, 2, dtMs);
 
-  // 2. Advance physics.
+  // 2. Advance physics (swept sub-step collision includes paddle checks).
   const isSuddenDeath = state.timeRemainingMs <= 0 && state.score.p1 === state.score.p2;
 
   let ballOpts: PongOptions;
@@ -82,7 +81,7 @@ export function stepPongGame(
 
   state.ball = ball;
 
-  // 4. Scoring.
+  // 3. Scoring.
   const scorer = checkScore(ball);
   if (scorer) {
     state.score[scorer] += 1;
@@ -103,7 +102,7 @@ export function stepPongGame(
     }
   }
 
-  // 5. Timer countdown + time/sudden-death end.
+  // 4. Timer countdown + time/sudden-death end.
   state.timeRemainingMs -= dtMs;
   if (state.timeRemainingMs <= 0) {
     if (state.score.p1 !== state.score.p2) {
@@ -135,9 +134,9 @@ export function stepPongGame(
  * the motion across the fixed timestep.
  *
  * When the queue is empty the paddle persists its last target (`p1TargetY` /
- * `p2TargetY`) and continues interpolating toward it every tick — this is the
- * Round 5 / Task 9 fix that restores the ~600 u/s speed required to keep
- * blocks physically possible under MAX_BALL_SPEED at 60°.
+ * `p2TargetY`) and continues interpolating toward it every tick — the
+ * persistent target keeps the ~600 u/s speed required to keep blocks
+ * physically possible under MAX_BALL_SPEED at 60°.
  */
 export function applyQueuedInput(state: PongGameState, slot: 1 | 2, dtMs: number): number {
   const currentY = slot === 1 ? state.p1Y : state.p2Y;

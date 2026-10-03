@@ -17,9 +17,11 @@
  * that previously hid behind the non-enumerable trick.
  */
 
+import { FIELD_WIDTH } from '@cryptoduels/shared/games/pong/physics';
 import { describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
+import type { PongGame } from './types.js';
 
 vi.mock('../../logger.js', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), fatal: vi.fn() },
@@ -339,3 +341,74 @@ function makeFakeClock(): { now: () => bigint; advanceMs: (ms: number) => void }
     },
   };
 }
+
+describe('PongGameManager — per-game fault isolation', () => {
+  const P1 = '0xcccc' as `0x${string}`;
+  const P2 = '0xdddd' as `0x${string}`;
+
+  function createGame(
+    manager: PongGameManager,
+    duelId: bigint,
+    a: `0x${string}`,
+    b: `0x${string}`,
+  ) {
+    return manager.createGame({
+      duelId,
+      seed: 99,
+      p1Address: a,
+      p2Address: b,
+      p1Ws: null,
+      p2Ws: null,
+      startedAtNs: 0n,
+      isBot: false,
+    });
+  }
+
+  it('PGM.4 — a throw inside one game ends only that game (draw) and the loop keeps stepping others', () => {
+    const manager = makeManager();
+    const onGameEnd = vi.fn();
+    manager.setGameEndHandler(onGameEnd);
+    createGame(manager, 1n, PLAYER_A, PLAYER_B);
+    createGame(manager, 2n, P1, P2);
+
+    // Corrupt duel 2's rng slot so its next step throws (simulates the
+    // resetBall RangeError path). White-box access mirrors PGM.3.
+    const internals = manager as unknown as {
+      rngByDuel: Map<bigint, () => number>;
+      games: Map<bigint, PongGame>;
+    };
+    internals.rngByDuel.set(2n, () => {
+      throw new RangeError('rng must return a finite value in [0, 1)');
+    });
+    // The rng is only consumed on a score (resetBall) — put duel 2's ball one
+    // tick away from the goal line so the corrupted rng is reached.
+    internals.games.get(2n)!.state.ball = {
+      x: FIELD_WIDTH - 2,
+      y: 250,
+      vx: 400,
+      vy: 0,
+      speed: 400,
+    };
+
+    expect(() => manager.stepAllGames(16_666_667n, 0n)).not.toThrow();
+
+    // Duel 2 ended fail-closed via the verifiable draw path (VRF draw-seed).
+    const ended = vi.mocked(logger.error).mock.calls.find((c) => c[0] === 'pong:step_failed');
+    expect(ended).toBeDefined();
+    expect(onGameEnd).toHaveBeenCalledWith(
+      expect.objectContaining({ winner: null, reason: 'draw' }),
+    );
+    const g2 = internals.games.get(2n);
+    expect(g2?.state.status).toBe('ended');
+
+    // Duel 1 is untouched and still active.
+    const g1 = internals.games.get(1n);
+    expect(g1?.state.status).toBe('active');
+    expect(g1?.state.tick).toBeGreaterThan(0);
+
+    // Loop keeps stepping duel 1 on subsequent ticks.
+    manager.stepAllGames(16_666_667n, 16_666_667n);
+    const tickAfter = internals.games.get(1n)?.state.tick ?? 0;
+    expect(tickAfter).toBeGreaterThan(1);
+  });
+});

@@ -453,6 +453,9 @@ describe('usePongGameLoop — re-serve direction (worker parity, p2 side)', () =
     for (let t = 0; t < SERVE_PAUSE_MS + 64; t += 16) step(16);
     // Worker parity (step.ts): scorer p2 → towards 'left' → vx < 0.
     expect(h.handles.stateRef.current.ball.vx).toBeLessThan(0);
+    // Explicit non-overwrite proof: the ball is the score resetBall result
+    // (centered), not the needsServe initial 'right' serve.
+    expect(h.handles.stateRef.current.ball.y).toBeCloseTo(FIELD_HEIGHT / 2);
     h.unmount();
   });
 });

@@ -20,10 +20,7 @@
  * so production exposure is zero until P2b ships.
  */
 
-import {
-  GRACE_PERIOD_MS,
-  PONG_MAX_CONCURRENT_GAMES,
-} from '@cryptoduels/shared/games/pong/constants';
+import { PONG_MAX_CONCURRENT_GAMES } from '@cryptoduels/shared/games/pong/constants';
 import { FIELD_HEIGHT, GAME_DURATION_MS, resetBall } from '@cryptoduels/shared/games/pong/physics';
 import { mulberry32 } from '@cryptoduels/shared/games/pong/rng';
 import type { PongInput } from '@cryptoduels/shared/games/pong/types';
@@ -32,7 +29,7 @@ import type { AuthenticatedWebSocket } from '../../ws/types.js';
 import { type AntiCheat, createAntiCheat } from './anticheat.js';
 import type { PongBot } from './bot.js';
 import type { ForfeitTimer } from './disconnect.js';
-import { handleDisconnect, handleReconnect } from './disconnect.js';
+import { armForfeitTimer, handleDisconnect, handleReconnect } from './disconnect.js';
 import { broadcastPongSnapshots } from './snapshots.js';
 import { stepPongGame } from './step.js';
 import type { PongEndReason, PongGame, PongGameState } from './types.js';
@@ -221,7 +218,12 @@ export class PongGameManager {
 
     const slot = handleDisconnect(game, address, nowNs);
     if (slot === null) return; // Bot game — skip grace path.
-    this.armForfeitTimer(game, slot);
+    armForfeitTimer({
+      timers: this.forfeitTimers,
+      game,
+      disconnectedSlot: slot,
+      endGame: (g, winner, reason) => this.endGame(g, winner, reason),
+    });
   }
 
   /**
@@ -292,9 +294,25 @@ export class PongGameManager {
     if (!rng) throw new Error(`pong: rng slot missing for duel ${game.state.duelId}`);
     // Hot path delegates to the pure helper; the callback fires only for
     // `points`/`time`/`sudden_death` — `forfeit`/`draw` end outside this loop.
-    stepPongGame(game.state, dtMs, rng, (winner, reason) => {
-      this.endGame(game, winner, reason);
-    });
+    try {
+      stepPongGame(game.state, dtMs, rng, (winner, reason) => {
+        this.endGame(game, winner, reason);
+      });
+    } catch (err) {
+      // Per-game fault isolation: a throw here (e.g. the resetBall rng
+      // RangeError) runs inside the 125 Hz setInterval callback — without
+      // this catch it would escape as an uncaught exception and kill the
+      // loop for EVERY concurrent duel, leaving on-chain settlements
+      // unresolved. Fail THIS game closed: `draw` with a null winner routes
+      // the settlement through the VRF draw-seed flow (verifiable, no local
+      // RNG decides funds) instead of leaving the duel stuck forever.
+      logger.error('pong:step_failed', {
+        duelId: game.state.duelId,
+        error: err instanceof Error ? err.message : String(err),
+        stack: err instanceof Error ? (err.stack ?? 'no_stack') : undefined,
+      });
+      this.endGame(game, null, 'draw');
+    }
   }
 
   /**
@@ -349,31 +367,6 @@ export class PongGameManager {
       clearTimeout(pending.handle);
       this.forfeitTimers.delete(duelId);
     }
-  }
-
-  /**
-   * Arm the forfeit grace timer for a disconnected player. When `GRACE_PERIOD_MS`
-   * expires without a reconnect, the present opponent wins by forfeit.
-   */
-  private armForfeitTimer(game: PongGame, disconnectedSlot: 1 | 2): void {
-    const existing = this.forfeitTimers.get(game.state.duelId);
-    if (existing) clearTimeout(existing.handle);
-    const handle = setTimeout(() => {
-      this.forfeitTimers.delete(game.state.duelId);
-      if (game.state.status !== 'active') return; // Resolved before grace expired.
-      const winner: 'p1' | 'p2' = disconnectedSlot === 1 ? 'p2' : 'p1';
-      logger.info('pong:forfeit_triggered', {
-        duelId: game.state.duelId,
-        forfeitedSlot: disconnectedSlot,
-        winner,
-      });
-      this.endGame(game, winner, 'forfeit');
-    }, GRACE_PERIOD_MS);
-    this.forfeitTimers.set(game.state.duelId, {
-      duelId: game.state.duelId,
-      slot: disconnectedSlot,
-      handle,
-    });
   }
 
   /**
