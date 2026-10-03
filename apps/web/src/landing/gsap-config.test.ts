@@ -102,6 +102,44 @@ describe('gsap-config — lazy load + official plugin registration', () => {
     }
   });
 
+  it('GC.9 — fonts.ready rejection logs the structured diagnostic (defensive path)', async () => {
+    // R3 review gap: the rejection handler is production observability for an
+    // engine-level anomaly — without a test, a regression that drops the
+    // handler would leave F5 misalignment undiagnosable. Spec says fonts.ready
+    // only resolves; this pins the defensive branch anyway.
+    vi.resetModules();
+    gsapState.failRegister = false;
+    vi.mocked(ScrollTrigger.refresh).mockClear();
+
+    let rejectReady!: (reason: unknown) => void;
+    const ready = new Promise<void>((_resolve, reject) => {
+      rejectReady = reject;
+    });
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { ready },
+    });
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      const fresh = await import('@/landing/gsap-config');
+      await fresh.initGsap();
+      rejectReady(new Error('engine anomaly'));
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      const payload = JSON.parse(String(warnSpy.mock.calls[0][0]));
+      expect(payload.action).toBe('fonts_ready_refresh_failed');
+      expect(payload.error).toBe('engine anomaly');
+      // The refresh must NOT fire on the rejection path.
+      expect(vi.mocked(ScrollTrigger.refresh)).not.toHaveBeenCalled();
+    } finally {
+      warnSpy.mockRestore();
+      Object.defineProperty(document, 'fonts', { configurable: true, value: undefined });
+    }
+  });
+
   it('GC.7 — environments without document.fonts still load GSAP cleanly', async () => {
     vi.resetModules();
     gsapState.failRegister = false;

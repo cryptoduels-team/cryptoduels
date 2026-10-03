@@ -6,7 +6,8 @@
  * This file tests the rendering contract only.
  */
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import gsap from 'gsap';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Minimal mock — gsap-patterns.test.tsx verifies GSAP internals.
@@ -50,6 +51,9 @@ Object.defineProperty(window, 'matchMedia', {
 import { HeroReveal } from '@/landing/HeroReveal';
 
 afterEach(() => {
+  // Defensive DOM isolation: RTL auto-cleanup is not guaranteed without vitest
+  // globals; explicit cleanup keeps leaked nodes from confusing getBy queries.
+  cleanup();
   (window.matchMedia as ReturnType<typeof vi.fn>).mockImplementation((query: string) => ({
     matches: false,
     media: query,
@@ -149,12 +153,24 @@ describe('HeroReveal', () => {
       expect(vars.charsClass).toBe('hero-char');
       expect(typeof vars.onSplit).toBe('function');
 
-      // onSplit must build the reveal tween against the split chars.
-      const tween = vars.onSplit?.({ chars: fakeInstance.chars } as Parameters<
-        NonNullable<typeof vars.onSplit>
-      >[0]);
+      // onSplit must build the reveal tween against the split chars — real
+      // gsap runs in this file (vi.mock is file-scoped), so spy on from() and
+      // pin the char-entrance parameters, not just a truthy return.
+      const fromSpy = vi.spyOn(gsap, 'from');
+      const tween = vars.onSplit?.({ chars: fakeInstance.chars });
+      expect(fromSpy).toHaveBeenCalledWith(
+        fakeInstance.chars,
+        expect.objectContaining({
+          y: 60,
+          autoAlpha: 0,
+          stagger: 0.02,
+          duration: 0.6,
+          ease: 'power3.out',
+        }),
+      );
       expect(tween).toBeTruthy();
       expect(typeof (tween as { revert?: unknown }).revert).toBe('function');
+      fromSpy.mockRestore();
     } finally {
       // Never leak the fake constructor into HR.1-HR.4 (file runs top-down,
       // but the reset also protects future test reordering).

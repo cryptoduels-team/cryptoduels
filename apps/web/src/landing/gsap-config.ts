@@ -75,20 +75,19 @@ function scheduleFontsReadyRefresh(): void {
   // MDN/spec: fonts.ready only resolves. The rejection handler is defensive
   // (engine-level anomalies) and keeps the module's structured-log contract:
   // a silent failure here would leave F5 animations misaligned with no
-  // diagnosable trace.
-  void ready.then(
-    () => {
+  // diagnosable trace. Covered by GC.9.
+  void ready
+    .then(() => {
       _scrollTrigger?.refresh();
-    },
-    (error: unknown) => {
+    })
+    .catch((error: unknown) => {
       console.warn(
         JSON.stringify({
           action: 'fonts_ready_refresh_failed',
           error: error instanceof Error ? error.message : String(error),
         }),
       );
-    },
-  );
+    });
 }
 
 async function _loadGsap(): Promise<void> {
