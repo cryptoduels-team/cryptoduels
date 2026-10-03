@@ -18,15 +18,8 @@
  *     Sudden death additionally removes the speed ceiling.
  */
 
-import type { PongOptions } from '@cryptoduels/shared/games/pong/physics';
-import {
-  checkScore,
-  interpolatePaddle,
-  POINTS_TO_WIN,
-  resetBall,
-  SUDDEN_DEATH_MAX_MS,
-  updateBall,
-} from '@cryptoduels/shared/games/pong/physics';
+import { interpolatePaddle } from '@cryptoduels/shared/games/pong/physics';
+import { advancePongTick } from '@cryptoduels/shared/games/pong/tick';
 import { logger } from '../../logger.js';
 import type { PongEndReason, PongGameState } from './types.js';
 
@@ -51,77 +44,25 @@ export function stepPongGame(
   state.p1Y = applyQueuedInput(state, 1, dtMs);
   state.p2Y = applyQueuedInput(state, 2, dtMs);
 
-  // 2. Advance physics (swept sub-step collision includes paddle checks).
-  const isSuddenDeath = state.timeRemainingMs <= 0 && state.score.p1 === state.score.p2;
+  // 2. Shared tick: swept sub-step physics (paddle checks inside every
+  // sub-step), scoring with re-serve, clock, sudden-death bookkeeping.
+  // Identical to the client's tick — byte-identical contract.
+  const result = advancePongTick(state, dtMs, rng);
 
-  let ballOpts: PongOptions;
-  if (isSuddenDeath) {
-    // Sudden death: remove the speed ceiling so the ball can accelerate
-    // without cap; the swept sub-step collision check stays active.
-    ballOpts = {
-      maxBallSpeed: Infinity,
-      paddles: [
-        { paddleY: state.p1Y, side: 'left' },
-        { paddleY: state.p2Y, side: 'right' },
-      ],
-    };
-  } else {
-    // Normal play: default speed ceiling, same swept paddle collision —
-    // paddles MUST be checked inside the sub-step loop, otherwise a ball
-    // that crosses a paddle face or corner mid-tick tunnels through.
-    ballOpts = {
-      paddles: [
-        { paddleY: state.p1Y, side: 'left' },
-        { paddleY: state.p2Y, side: 'right' },
-      ],
-    };
-  }
-
-  const ball = updateBall(state.ball, dtMs, ballOpts);
-
-  state.ball = ball;
-
-  // 3. Scoring.
-  const scorer = checkScore(ball);
-  if (scorer) {
-    state.score[scorer] += 1;
-    // Re-serve toward the player who was just scored on.
-    const towards: 'left' | 'right' = scorer === 'p1' ? 'right' : 'left';
-    state.ball = resetBall(towards, rng);
-    state.serving = true;
+  // 3. Point log (worker-only evidence stream).
+  if (result.scored) {
     logger.info('pong:point_scored', {
       duelId: state.duelId,
-      scorer,
+      scorer: result.scored,
       score: state.score,
     });
-
-    // First-to-N win check.
-    if (state.score[scorer] >= POINTS_TO_WIN) {
-      onEnd(scorer, 'points');
-      return;
-    }
   }
 
-  // 4. Timer countdown + time/sudden-death end.
-  state.timeRemainingMs -= dtMs;
-  if (state.timeRemainingMs <= 0) {
-    if (state.score.p1 !== state.score.p2) {
-      // Time expired with a non-tied score — award to the leader.
-      state.timeRemainingMs = 0;
-      const winner: 'p1' | 'p2' = state.score.p1 > state.score.p2 ? 'p1' : 'p2';
-      onEnd(winner, 'time');
-      return;
-    }
-    // Tied at clock-out → sudden death. Track elapsed overtime so the
-    // SUDDEN_DEATH_MAX_MS cap is reachable (previously Math.max(0, …)
-    // hid the condition; see Engram #5635).
-    state.suddenDeathMs += dtMs;
-    state.timeRemainingMs = 0;
-    if (state.suddenDeathMs >= SUDDEN_DEATH_MAX_MS) {
-      // Hard cap — the resolver routes through the VRF draw-seed flow.
-      onEnd(null, 'sudden_death');
-      return;
-    }
+  // 4. End signalling — `points` / `time` / `sudden_death`. The manager
+  // handles `forfeit` / `draw` outside this loop.
+  if (result.ended) {
+    onEnd(result.ended.winner, result.ended.reason);
+    return;
   }
 
   state.tick += 1;
