@@ -110,6 +110,12 @@ export function advancePongTick(
   }
 
   // Clock countdown + time/sudden-death end.
+  // NOTE (accepted design): on a scoring tick the early return above skips
+  // the clock decrement, so the clock effectively pauses during that tick
+  // (≤ POINTS_TO_WIN ticks of drift per match, authoritative-worker
+  // semantics). Reordering clock-before-score would ripple through the
+  // pinned sudden-death tests for a negligible drift — see ADR-0013 for the
+  // related scaling decision.
   state.timeRemainingMs -= dtMs;
   if (state.timeRemainingMs <= 0) {
     if (state.score.p1 !== state.score.p2) {

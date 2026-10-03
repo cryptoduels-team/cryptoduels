@@ -11,11 +11,17 @@
  * the manager instance.
  *
  * Physics integration:
- *   - All modes (normal play and sudden death): `updateBall` with `paddles`
- *     activates the swept sub-step collision check, so a ball that crosses a
- *     paddle face or corner mid-tick can never pass through (continuous
- *     collision detection; MDN 2D breakout tutorial "player paddle" step).
- *     Sudden death additionally removes the speed ceiling.
+ *   - All modes (normal play and sudden death): the shared
+ *     `advancePongTick` (packages/shared tick.ts) runs the swept sub-step
+ *     collision, scoring, clock and sudden-death bookkeeping.
+ *
+ * Serve-pause parity (accepted design): the worker does NOT gate physics on
+ * `serving` — after a score the re-served ball flies immediately and the
+ * flag is informational (snapshot/UI). The 800 ms serve pause is a client
+ * presentation concern owned by the mock loop (`usePongGameLoop`); in
+ * production the client renders server snapshots, so no pause exists on
+ * the wire path. Documented here so the asymmetry is not mistaken for a
+ * drift bug (R3-parity-serve-pause).
  */
 
 import { interpolatePaddle } from '@cryptoduels/shared/games/pong/physics';

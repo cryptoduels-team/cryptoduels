@@ -136,6 +136,12 @@ export class PongBot {
         const delayNs = BigInt(Math.round(this.params.reactionDelayMs * 1_000_000));
         // Approach start: draw the aim error ONCE (gaussianNoise always
         // consumes exactly 2 prng draws, preserving PRNG stream alignment).
+        // PRNG stream contract: this prng is BOT-INTERNAL (independent from
+        // the physics rngByDuel and the replay hash), seeded per game+slot.
+        // Consumption happens at exactly one point — approach start — so a
+        // code change that adds/removes consumption shifts the bot's noise
+        // sequence but never crosses the physics/replay determinism
+        // boundary.
         const aimError = gaussianNoise(botState.prng, this.params.noiseSigma);
         const reflected = this.reflectRawY(this.trajectoryRawY(game, slot));
         const targetY = Number.isFinite(reflected)
