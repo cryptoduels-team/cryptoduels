@@ -68,12 +68,18 @@ const mockCreatePredictor = vi.fn((initialY: number) => ({
   evictionCount: 0,
 }));
 const mockGetLocalPaddleY = vi.fn((state) => state.localPaddleY);
+const mockIntegrateLocalPaddle = vi.fn((state: { localPaddleY: number }, _dtMs: number) => {
+  // Mirrors the real contract: the glide itself is verified in predictor.test;
+  // here the mock returns the current position so assertions stay explicit.
+  return state.localPaddleY;
+});
 
 vi.mock('@/games/pong/predictor', () => ({
   createPredictor: mockCreatePredictor,
   onLocalInput: mockOnLocalInput,
   reconcile: mockReconcile,
   getLocalPaddleY: mockGetLocalPaddleY,
+  integrateLocalPaddle: mockIntegrateLocalPaddle,
   RING_CAPACITY: 64,
 }));
 
@@ -108,7 +114,46 @@ const cancelAnimationFrameSpy = vi.fn();
 
 const FIELD_HEIGHT_VALUE = 500;
 
-function makeSnapshot(tick: number, p1Y = 250, p2Y = 250) {
+/** Read the state the rAF loop passed to the (mocked) drawFrame. */
+async function lastDrawnState(): Promise<
+  import('@cryptoduels/shared/games/pong/physics').PongState | undefined
+> {
+  const { drawFrame } = await import('@/games/pong/drawFrame');
+  const calls = vi.mocked(drawFrame).mock.calls;
+  return calls.at(-1)?.[3];
+}
+
+/** Drive one rAF frame at `now` (timestamps share the performance.now clock). */
+function driveFrame(now: number): void {
+  const cb = [...rafCallbacks.values()].at(-1);
+  if (!cb) throw new Error('no rAF callback scheduled');
+  // One-shot semantics: the fired entry leaves the pending set before the
+  // callback body re-schedules itself.
+  const entry = [...rafCallbacks.entries()].find(([, c]) => c === cb);
+  if (entry) rafCallbacks.delete(entry[0]);
+  cb(now);
+}
+
+/** Canvas stub so usePongRafLoop's draw path runs. */
+function makeCanvasStub(): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
+  vi.spyOn(canvas, 'getContext').mockReturnValue({
+    setTransform: () => {},
+    scale: () => {},
+  } as unknown as CanvasRenderingContext2D);
+  return canvas;
+}
+
+function makeSnapshot(
+  tick: number,
+  p1Y = 250,
+  p2Y = 250,
+  overrides?: Partial<{
+    serving: boolean;
+    score: { p1: number; p2: number };
+    ball: { x: number; y: number; vx: number; vy: number };
+  }>,
+) {
   return {
     duelId: 'duel-1',
     tick,
@@ -119,6 +164,7 @@ function makeSnapshot(tick: number, p1Y = 250, p2Y = 250) {
     score: { p1: 0, p2: 0 },
     timeRemainingMs: 60_000,
     serving: false,
+    ...overrides,
   };
 }
 
@@ -182,7 +228,12 @@ describe('usePongProductionState', () => {
       rafCallbacks.set(id, cb);
       return id;
     });
-    vi.stubGlobal('cancelAnimationFrame', cancelAnimationFrameSpy);
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+      cancelAnimationFrameSpy(id);
+      rafCallbacks.delete(id);
+    });
+    // driveFrame removes fired callbacks: rAF callbacks are one-shot, so a
+    // fired entry is no longer pending (keeps live-loop counts accurate).
   });
 
   afterEach(() => {
@@ -535,6 +586,64 @@ describe('usePongProductionState', () => {
     expect(mockSend).not.toHaveBeenCalled();
   });
 
+  it('R3 — onPaddleTarget in intermediate WS states (connecting/authenticating) does NOT send', async () => {
+    // R2 review: the guard is wsCtx.state !== 'connected'; cover the full
+    // state machine, not only disconnected/reconnecting.
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    const { result } = renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    for (const state of ['connecting', 'authenticating'] as const) {
+      mockWsStateRef.value = state;
+      act(() => {
+        result.current.onPaddleTarget(300);
+      });
+    }
+
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
+  it('R3 — onPaddleTarget before game_start (null predictor) does NOT send or crash', async () => {
+    // R2 review: a paddle input can arrive before pong:game_start initialises
+    // the predictor — the guard must silently drop it.
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: null };
+    const onGameOver = vi.fn();
+
+    const { result } = renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    expect(mockWsStateRef.value).toBe('connected');
+    act(() => {
+      result.current.onPaddleTarget(300);
+    });
+
+    expect(mockSend).not.toHaveBeenCalled();
+  });
+
   it('R3 — onPaddleTarget while connected DOES call send', async () => {
     const usePongProductionState = await importHook();
     const canvasRef = { current: null };
@@ -566,5 +675,343 @@ describe('usePongProductionState', () => {
       type: 'pong:paddle_input',
       payload: expect.objectContaining({ duelId: 'duel-1', paddleY: 300 }),
     });
+  });
+
+  // ─── Netcode visual parity (production report: ball passes through paddle) ──
+
+  it('NP.1 — per-frame paddle integration runs before draw (server-glide parity)', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    mockIntegrateLocalPaddle.mockClear();
+    driveFrame(performance.now()); // first frame: dt=0 (clock priming), no integration
+    driveFrame(performance.now() + 16); // second frame: dt=16 → integration
+
+    expect(mockIntegrateLocalPaddle).toHaveBeenCalledTimes(1);
+    const [, dt] = mockIntegrateLocalPaddle.mock.calls[0]!;
+    expect(dt).toBeGreaterThanOrEqual(0);
+  });
+
+  it('NP.2 — ball is rendered interpolated one snapshot behind (no 30 Hz jumps)', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    const t0 = performance.now();
+    // Two snapshots one 33 ms interval apart, ball moving +300 u/s in x.
+    // The arrival clock (performance.now at message time) is scripted so the
+    // interpolation interval is deterministic.
+    const nowSpy = vi.spyOn(performance, 'now');
+    nowSpy.mockReturnValue(t0);
+    act(() => {
+      capturedListener?.({
+        type: 'pong:state_snapshot',
+        payload: makeSnapshot(2, 250, 250, { ball: { x: 100, y: 0, vx: 300, vy: 0 } }),
+      });
+    });
+    nowSpy.mockReturnValue(t0 + 33);
+    act(() => {
+      capturedListener?.({
+        type: 'pong:state_snapshot',
+        payload: makeSnapshot(4, 250, 250, { ball: { x: 110, y: 0, vx: 300, vy: 0 } }),
+      });
+    });
+    nowSpy.mockRestore();
+
+    // Halfway into the next interval → alpha 0.5 → x = 105.
+    driveFrame(t0 + 33 + 16.5);
+    const drawn = await lastDrawnState();
+    expect(drawn?.ball.x).toBeCloseTo(105, 1);
+
+    // Alpha clamps at 1 on a stalled stream — never extrapolates past curr.
+    driveFrame(t0 + 33 + 200);
+    const stalled = await lastDrawnState();
+    expect(stalled?.ball.x).toBe(110);
+  });
+
+  it('NP.3 — serving overlay lasts 800 ms client-side (worker never clears the flag)', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    const t0 = performance.now();
+    // Baseline: playing, no goal yet.
+    act(() => {
+      capturedListener?.({ type: 'pong:state_snapshot', payload: makeSnapshot(2) });
+    });
+
+    // A goal: serving=true with a score change.
+    act(() => {
+      capturedListener?.({
+        type: 'pong:state_snapshot',
+        payload: makeSnapshot(4, 250, 250, { serving: true, score: { p1: 0, p2: 1 } }),
+      });
+    });
+
+    driveFrame(t0 + 100);
+    expect((await lastDrawnState())?.serving).toBe(true);
+
+    // After 800 ms the overlay must clear — the raw flag stays true forever.
+    driveFrame(t0 + 900);
+    expect((await lastDrawnState())?.serving).toBe(false);
+  });
+
+  it('NP.4 — consecutive snapshots with serving=true do not re-arm the overlay forever', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    const t0 = performance.now();
+    act(() => {
+      capturedListener?.({
+        type: 'pong:state_snapshot',
+        payload: makeSnapshot(2, 250, 250, { serving: true, score: { p1: 0, p2: 1 } }),
+      });
+    });
+
+    // More snapshots with the SAME score and serving=true (the stuck flag).
+    for (let i = 0; i < 30; i++) {
+      const tick = 4 + i;
+      act(() => {
+        capturedListener?.({
+          type: 'pong:state_snapshot',
+          payload: makeSnapshot(tick, 250, 250, { serving: true, score: { p1: 0, p2: 1 } }),
+        });
+      });
+    }
+
+    driveFrame(t0 + 900);
+    expect((await lastDrawnState())?.serving).toBe(false);
+  });
+
+  it('NP.5 — exactly ONE live rAF loop (R1 regression: double loop double-drew the canvas)', async () => {
+    // R1 CRITICAL fix: the hook used to call usePongRafLoop twice (a legacy
+    // render-only call plus the new onFrame call) — two rAF loops drawing the
+    // same canvas every frame. The merged single call must leave exactly one
+    // live rAF callback scheduled.
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    // R2 review: single loop already at mount (enabled=false, draw-only).
+    expect(rafCallbacks.size).toBe(1);
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    driveFrame(performance.now());
+    // R2 review: the fired frame must actually have drawn.
+    const { drawFrame } = await import('@/games/pong/drawFrame');
+    expect(vi.mocked(drawFrame).mock.calls.length).toBeGreaterThanOrEqual(1);
+    // R2 review: the loop must survive and re-schedule a second frame.
+    driveFrame(performance.now() + 16);
+    expect(rafCallbacks.size).toBe(1);
+  });
+
+  it('NP.7 — ball stays at center until the first snapshot (interpolateBall null path)', async () => {
+    // R3 review: between game_start and the first state_snapshot the
+    // interpolator has no samples — the ball must hold its initial center
+    // position without crashing (and without rendering stale coordinates).
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    driveFrame(performance.now());
+    driveFrame(performance.now() + 16);
+    const drawn = await lastDrawnState();
+    expect(drawn?.ball.x).toBe(400); // FIELD_WIDTH / 2
+    expect(drawn?.ball.y).toBe(250); // FIELD_HEIGHT / 2
+  });
+
+  it('NP.8 — composite rAF frame: interpolation + serving overlay + paddle glide together', async () => {
+    // R3 review: the onFrame body composes three mutations per frame. Pin
+    // that they compose correctly — mid-serving, the drawn ball is still the
+    // interpolated position (not clobbered by the overlay logic).
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    const t0 = performance.now();
+    const nowSpy = vi.spyOn(performance, 'now');
+    nowSpy.mockReturnValue(t0);
+    act(() => {
+      capturedListener?.({
+        type: 'pong:state_snapshot',
+        payload: makeSnapshot(2, 250, 250, {
+          serving: true,
+          score: { p1: 0, p2: 1 },
+          ball: { x: 100, y: 0, vx: 300, vy: 0 },
+        }),
+      });
+    });
+    nowSpy.mockReturnValue(t0 + 33);
+    act(() => {
+      capturedListener?.({
+        type: 'pong:state_snapshot',
+        payload: makeSnapshot(4, 250, 250, {
+          serving: true,
+          score: { p1: 0, p2: 1 },
+          ball: { x: 110, y: 0, vx: 300, vy: 0 },
+        }),
+      });
+    });
+    nowSpy.mockRestore();
+
+    // Mid-interval frame while the overlay is active: serving AND
+    // interpolated ball must both hold.
+    driveFrame(t0 + 33 + 16.5);
+    const drawn = await lastDrawnState();
+    expect(drawn?.ball.x).toBeCloseTo(105, 1);
+    expect(drawn?.serving).toBe(true);
+  });
+
+  it('NP.6 — back-to-back goals within 800 ms re-arm the overlay (score-change path)', async () => {
+    // R2 review: NP.4 covers same-score snapshots (no re-arm); this covers
+    // the other arm condition — a SECOND goal while the overlay is active.
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    const t0 = performance.now();
+    // First goal at t0: overlay armed until t0+800.
+    act(() => {
+      capturedListener?.({
+        type: 'pong:state_snapshot',
+        payload: makeSnapshot(2, 250, 250, { serving: true, score: { p1: 0, p2: 1 } }),
+      });
+    });
+    // Second goal at t0+600 (before expiry): overlay must extend to t0+1400.
+    const nowSpy = vi.spyOn(performance, 'now').mockReturnValue(t0 + 600);
+    act(() => {
+      capturedListener?.({
+        type: 'pong:state_snapshot',
+        payload: makeSnapshot(4, 250, 250, { serving: true, score: { p1: 0, p2: 2 } }),
+      });
+    });
+    nowSpy.mockRestore();
+
+    driveFrame(t0 + 900); // past the FIRST deadline, inside the extension
+    expect((await lastDrawnState())?.serving).toBe(true);
+
+    driveFrame(t0 + 1500); // past the extended deadline
+    expect((await lastDrawnState())?.serving).toBe(false);
   });
 });

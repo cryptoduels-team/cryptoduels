@@ -33,10 +33,12 @@ describe('Footer — brand block', () => {
 });
 
 describe('Footer — nav links', () => {
-  it('FT.3 — renders internal links to /lobby and /docs', () => {
+  it('FT.3 — renders internal link to /lobby; no dead /docs link (route does not exist)', () => {
     render(<Footer />);
     expect(screen.getByRole('link', { name: 'Juegos' })).toHaveAttribute('href', '/lobby');
-    expect(screen.getByRole('link', { name: 'Documentación' })).toHaveAttribute('href', '/docs');
+    // Regression: the footer used to link /docs, a route that has never existed
+    // — every landing visit prefetched it and logged a 404 in production.
+    expect(screen.queryByRole('link', { name: 'Documentación' })).not.toBeInTheDocument();
   });
 
   it('FT.4 — renders external links to GitHub and Twitter with rel="noopener noreferrer"', () => {

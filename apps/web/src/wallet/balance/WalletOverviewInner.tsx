@@ -1,12 +1,13 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { useAccount } from 'wagmi';
 import { IS_MOCK_MODE } from '@/shared/lib/env';
 import { EyebrowBadge } from '@/shared/ui/EyebrowBadge';
 import { BalanceCard } from '@/wallet/balance/BalanceCard';
 import { EscrowCard } from '@/wallet/balance/EscrowCard';
 import { TransactionList } from '@/wallet/balance/TransactionList';
-import { MOCK_TRANSACTIONS } from '@/wallet/data/mock-transactions';
+import type { Transaction } from '@/wallet/data/transaction-types';
 import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 
 /**
@@ -16,8 +17,38 @@ import { usePlayerBalance } from '@/wallet/hooks/usePlayerBalance';
 export function WalletOverviewInner() {
   // Mock-mode transaction history mirrors the balance placeholder above: the
   // page has no production data path yet, so in mock mode we surface the same
-  // MOCK_TRANSACTIONS the mock wallet provider exposes.
-  const transactions = IS_MOCK_MODE ? MOCK_TRANSACTIONS : [];
+  // transactions the mock wallet provider exposes.
+  //
+  // @security LAZY import: mock-transactions runs assertMockMode() at module
+  // scope, so a STATIC import would evaluate the guard inside the production
+  // bundle and throw on every wallet page load (production console report).
+  // The dynamic import keeps the module out of the prod chunk graph entirely
+  // — the guard only evaluates when mock mode actually requests it.
+  const [mockTransactions, setMockTransactions] = useState<Transaction[]>([]);
+  useEffect(() => {
+    if (!IS_MOCK_MODE) return;
+    let active = true;
+    void import('@/wallet/data/mock-transactions')
+      .then((mod) => {
+        if (active) setMockTransactions(mod.MOCK_TRANSACTIONS);
+      })
+      // R1 review: a failed chunk load must not surface an unhandled
+      // rejection — mock-mode tx history is cosmetic, the empty list is the
+      // safe degradation. R2 review: keep a structured diagnostic so the
+      // failure is debuggable (repo logging convention).
+      .catch((err: unknown) => {
+        console.warn(
+          JSON.stringify({
+            action: 'mock-transactions:load_failed',
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const transactions = IS_MOCK_MODE ? mockTransactions : [];
   const { address } = useAccount();
   const { formatted: balance } = usePlayerBalance(address);
 

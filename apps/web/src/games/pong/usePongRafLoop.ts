@@ -1,7 +1,7 @@
 'use client';
 
 import type { PongState } from '@cryptoduels/shared/games/pong/physics';
-import { type RefObject, useEffect } from 'react';
+import { type RefObject, useEffect, useRef } from 'react';
 import { drawFrame } from '@/games/pong/drawFrame';
 import { getCanvasTokens } from '@/games/shared/canvas-tokens';
 
@@ -13,6 +13,14 @@ interface UsePongRafLoopArgs {
   stateRef: RefObject<PongState>;
   /** Skip rendering until the first `pong:game_start` flips this true. */
   enabled: boolean;
+  /**
+   * Per-frame state advance (paddle prediction glide, ball interpolation,
+   * serving overlay timer), invoked before draw when `enabled`. Receives
+   * (dtMs, nowMs) — nowMs shares the performance.now clock so samples taken
+   * at message-arrival time are comparable. Kept in a ref internally so the
+   * rAF loop never restarts when the callback identity changes per render.
+   */
+  onFrame?: (dtMs: number, nowMs: number) => void;
 }
 
 /**
@@ -21,7 +29,17 @@ interface UsePongRafLoopArgs {
  * `scale()` is never accumulated (matters when the window moves between
  * monitors with different pixel densities).
  */
-export function usePongRafLoop({ canvasRef, stateRef, enabled }: UsePongRafLoopArgs): void {
+export function usePongRafLoop({
+  canvasRef,
+  stateRef,
+  enabled,
+  onFrame,
+}: UsePongRafLoopArgs): void {
+  // Ref-mirror: the rAF effect captures this once; per-render closures stay
+  // fresh without restarting the loop.
+  const onFrameRef = useRef(onFrame);
+  onFrameRef.current = onFrame;
+
   useEffect(() => {
     // Local-per-run flags: a remount/enable-flip never sees stale state from
     // the previous run, and the queued `loop()` from the previous run respects
@@ -32,10 +50,18 @@ export function usePongRafLoop({ canvasRef, stateRef, enabled }: UsePongRafLoopA
     // exhaustive-deps lint (React 19 + react.review) without suppressions.
     let cancelled = false;
     let rafId = 0;
+    let lastTime: number | null = null;
     const tokens = getCanvasTokens();
 
-    function loop() {
+    function loop(now: number) {
       if (cancelled) return;
+      // Per-frame state advance. dt is clamped like the mock loop (50 ms) so a
+      // background-tab pause cannot teleport the predicted paddle.
+      if (enabled) {
+        const dt = lastTime === null ? 0 : Math.min(now - lastTime, 50);
+        lastTime = now;
+        onFrameRef.current?.(dt, now);
+      }
       const canvas = canvasRef.current;
       if (canvas && enabled) {
         const ctx = canvas.getContext('2d');

@@ -12,7 +12,7 @@
  */
 
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeQueryClient } from '@/shared/lib/query-client';
@@ -117,19 +117,23 @@ describe('WalletOverview', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Balance' })).toBeInTheDocument();
   });
 
-  it('WO.6 — composes BalanceCard + EscrowCard + TransactionList (mock mode shows 8 txs, production shows empty state)', () => {
-    // Architectural decision (R3 cross-model HIGH 92%): WalletOverviewInner.tsx:46
-    // passes MOCK_TRANSACTIONS when IS_MOCK_MODE (mock mode surfaces 8 mock txs so
-    // developers see activity during local dev). Production mode passes [] (empty
-    // state with "Ver todo el historial" link to /history).
+  it('WO.6 — composes BalanceCard + EscrowCard + TransactionList (mock mode shows 8 txs, production shows empty state)', async () => {
+    // Architectural decision (R3 cross-model HIGH 92%): WalletOverviewInner passes
+    // the mock transactions when IS_MOCK_MODE (8 mock txs so developers see
+    // activity during local dev). Production mode passes [] (empty state with
+    // "Ver todo el historial" link to /history).
+    //
+    // Security note (production console fix): the mock module carries an
+    // assertMockMode() module-scope guard, so it MUST be loaded lazily via
+    // dynamic import — the transactions arrive one microtask after mount.
     render(<WalletOverviewInner />, { wrapper: testWrapper });
 
     // EscrowCard is rendered (its "En escrow" label appears)
     expect(screen.getByText('En escrow')).toBeInTheDocument();
 
-    // TransactionList stub receives MOCK_TRANSACTIONS (8 items) in mock mode
-    const txList = screen.getByTestId('tx-list');
-    expect(txList).toBeInTheDocument();
-    expect(txList).toHaveAttribute('data-tx-count', '8');
+    // TransactionList stub receives the lazily-loaded mock txs (8 items)
+    await waitFor(() =>
+      expect(screen.getByTestId('tx-list')).toHaveAttribute('data-tx-count', '8'),
+    );
   });
 });

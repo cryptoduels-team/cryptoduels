@@ -134,7 +134,7 @@ export function FAQSection() {
           <p className="mb-4 text-sm text-text-dimmed">
             ¿Tienes más preguntas?{' '}
             <Link
-              href="/docs"
+              href="https://github.com/cryptoduels"
               className="text-accent underline-offset-2 transition-colors hover:text-accent-hover hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               Lee la documentación completa

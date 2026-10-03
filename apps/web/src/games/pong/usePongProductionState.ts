@@ -6,11 +6,27 @@
  * authoritative — local physics never decides funds.
  */
 
-import { FIELD_HEIGHT, FIELD_WIDTH, type PongState } from '@cryptoduels/shared/games/pong/physics';
+import {
+  FIELD_HEIGHT,
+  FIELD_WIDTH,
+  type PongState,
+  SERVE_PAUSE_MS,
+} from '@cryptoduels/shared/games/pong/physics';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { applySnapshot } from '@/games/pong/applySnapshot';
-import { createPredictor, onLocalInput, type PredictorState } from '@/games/pong/predictor';
+import {
+  type BallInterpolator,
+  createBallInterpolator,
+  interpolateBall,
+  pushSample,
+} from '@/games/pong/interpolation';
+import {
+  createPredictor,
+  integrateLocalPaddle,
+  onLocalInput,
+  type PredictorState,
+} from '@/games/pong/predictor';
 import { usePongRafLoop } from '@/games/pong/usePongRafLoop';
 import type { GameResult } from '@/games/types';
 import { useMountEffect } from '@/shared/hooks/useMountEffect';
@@ -47,6 +63,20 @@ export function usePongProductionState({
   const lastTickRef = useRef<number>(-1);
   const gameOverFiredRef = useRef<boolean>(false);
 
+  // ── Netcode visual parity (production report: ball passes through paddle) ──
+  // Ball entity interpolation (Gaffer on Games): render one 30 Hz snapshot
+  // interval behind, lerping between the last two samples — raw positions
+  // jump ~23 units per snapshot at max speed, wider than a paddle.
+  const ballInterpolatorRef = useRef<BallInterpolator>(createBallInterpolator());
+  // Serving overlay: the worker sets serving=false once at game creation and
+  // then only ever sets serving=true on a score — it never flips back to
+  // false (immediate re-serve is accepted design), so the raw flag would
+  // stick "Sirviendo..." for the rest of the match. The client owns the
+  // overlay duration: 800 ms from the first snapshot showing the goal.
+  const servingUntilRef = useRef<number>(-1);
+  const prevServingRef = useRef<boolean>(false);
+  const prevScoreRef = useRef<{ p1: number; p2: number } | null>(null);
+
   const stateRef = useRef<PongState>({
     ball: { x: FIELD_WIDTH / 2, y: FIELD_HEIGHT / 2, vx: 0, vy: 0, speed: 300 },
     p1Y: FIELD_HEIGHT / 2,
@@ -79,8 +109,6 @@ export function usePongProductionState({
     setHasGameStart(true);
     wsCtx.dispatch({ type: 'CLEAR_PENDING_PONG_GAME_START' });
   });
-
-  usePongRafLoop({ canvasRef, stateRef, enabled: hasGameStart });
 
   useEffect(() => {
     const listener: WsMessageListener = (msg: ServerMessage) => {
@@ -116,6 +144,31 @@ export function usePongProductionState({
         if (!applied) return;
         stateRef.current = applied.state;
         lastTickRef.current = applied.nextTick;
+
+        // Ball sample for entity interpolation (arrival clock = performance.now,
+        // the same origin rAF timestamps use).
+        pushSample(ballInterpolatorRef.current, {
+          x: snap.ball.x,
+          y: snap.ball.y,
+          vx: snap.ball.vx,
+          vy: snap.ball.vy,
+          tick: snap.tick,
+          recvTimeMs: performance.now(),
+        });
+
+        // Serving overlay: arm on the serving false→true flip OR on a score
+        // change while the stuck flag is true (every goal re-serves but the
+        // worker never clears the flag, so flip detection alone would miss
+        // points 2..N).
+        const scoreChanged =
+          prevScoreRef.current === null ||
+          prevScoreRef.current.p1 !== snap.score.p1 ||
+          prevScoreRef.current.p2 !== snap.score.p2;
+        if (snap.serving && (!prevServingRef.current || scoreChanged)) {
+          servingUntilRef.current = performance.now() + SERVE_PAUSE_MS;
+        }
+        prevServingRef.current = snap.serving;
+        prevScoreRef.current = { ...snap.score };
         return;
       }
 
@@ -160,6 +213,32 @@ export function usePongProductionState({
   function onResign() {
     wsCtx.send({ type: 'pong:resign', payload: { duelId } });
   }
+
+  // Per-frame state advance: predicted paddle glide (same interpolatePaddle
+  // clamp the server runs — the visual paddle can no longer outrun the
+  // physical one), interpolated ball render position, serving overlay expiry.
+  // R1 fix (CRITICAL): this MUST be the single rAF loop — a second call would
+  // run two rAF loops drawing the same canvas (double draw per frame).
+  usePongRafLoop({
+    canvasRef,
+    stateRef,
+    enabled: hasGameStart,
+    onFrame: (dtMs, nowMs) => {
+      const state = stateRef.current;
+      const predictor = predictorRef.current;
+      if (predictor && dtMs > 0) {
+        // mySideRef is authoritative here (game_start may arrive post-render).
+        const paddleKey = mySideRef.current === 'left' ? ('p1Y' as const) : ('p2Y' as const);
+        state[paddleKey] = integrateLocalPaddle(predictor, dtMs);
+      }
+      const ball = interpolateBall(ballInterpolatorRef.current, nowMs);
+      if (ball) {
+        state.ball.x = ball.x;
+        state.ball.y = ball.y;
+      }
+      state.serving = nowMs < servingUntilRef.current;
+    },
+  });
 
   return { mouseYRef, onPaddleTarget, onResign };
 }

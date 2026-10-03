@@ -13,7 +13,7 @@
  * the hook layer (not here) to avoid coupling telemetry to the pure module.
  */
 
-import { clampPaddleY } from '@cryptoduels/shared/games/pong/physics';
+import { clampPaddleY, interpolatePaddle } from '@cryptoduels/shared/games/pong/physics';
 import type { PongStateSnapshot } from '@cryptoduels/shared/games/pong/types';
 
 // -- Types -------------------------------------------------------------------
@@ -30,6 +30,10 @@ export interface PredictorState {
   snapshot: PongStateSnapshot | null;
   /** Local paddle position derived from predicted inputs replayed atop snapshot. */
   localPaddleY: number;
+  /** Latest local intent (clamped). The glide target for integrateLocalPaddle.
+   *  Kept even after the input is acked: the server keeps gliding toward its
+   *  persistent target, and so must the prediction (target-Y semantics). */
+  lastTargetY: number;
   /** Last server-acked sequence number for this player. */
   lastAckedSeq: number;
   /** Monotonic local sequence counter. Never decreases. */
@@ -47,9 +51,11 @@ export const RING_CAPACITY = 64;
 // -- Factory -----------------------------------------------------------------
 
 export function createPredictor(initialLocalPaddleY: number): PredictorState {
+  const clamped = clampPaddleY(initialLocalPaddleY);
   return {
     snapshot: null,
-    localPaddleY: initialLocalPaddleY,
+    localPaddleY: clamped,
+    lastTargetY: clamped,
     lastAckedSeq: 0,
     nextSeq: 0,
     buffer: [],
@@ -63,8 +69,13 @@ export function createPredictor(initialLocalPaddleY: number): PredictorState {
  * Stamp a local paddle intent. Returns the assigned sequence number so the
  * caller can ship `pong:paddle_input { sequenceNumber, paddleY: targetY }`.
  *
- * Applies the input immediately to `localPaddleY` for same-frame visual
- * feedback (no wait for server echo).
+ * Does NOT move `localPaddleY` — the server glides the paddle at
+ * `MAX_PADDLE_SPEED` via `interpolatePaddle`, and an instant visual teleport
+ * would place the paddle where the physical one is not yet (the ball then
+ * visibly passes through it — production report). Prediction must run the
+ * SAME simulation as the server: the glide happens per frame in
+ * `integrateLocalPaddle` (Gaffer on Games, prediction = authoritative sim
+ * replayed ahead of confirmation).
  */
 export function onLocalInput(state: PredictorState, targetY: number, nowMs: number): number {
   const seq = ++state.nextSeq;
@@ -76,8 +87,18 @@ export function onLocalInput(state: PredictorState, targetY: number, nowMs: numb
   }
 
   state.buffer.push({ seq, targetY: clamped, clientTimeMs: nowMs });
-  state.localPaddleY = clamped;
+  state.lastTargetY = clamped;
   return seq;
+}
+
+/**
+ * Advance the predicted paddle one frame toward the latest intent using the
+ * exact server interpolation (`interpolatePaddle`, same speed clamp).
+ * Call once per rAF frame before drawing. Idempotent at the target.
+ */
+export function integrateLocalPaddle(state: PredictorState, dtMs: number): number {
+  state.localPaddleY = interpolatePaddle(state.localPaddleY, state.lastTargetY, dtMs);
+  return state.localPaddleY;
 }
 
 // -- Reconciliation ----------------------------------------------------------
@@ -87,10 +108,11 @@ export function onLocalInput(state: PredictorState, targetY: number, nowMs: numb
  *
  * 1. Derives `ackSeq` from `snapshot.lastProcessedSequenceNumber[p1|p2]`.
  * 2. Drops all buffer entries with seq <= ackSeq (server has processed them).
- * 3. Recomputes `localPaddleY`:
- *    - If buffer is empty: adopts the server's authoritative paddle Y.
- *    - Otherwise: uses the last remaining entry's targetY (latest intent wins
- *      under target-Y semantics).
+ * 3. ANCHORS `localPaddleY` to the server's authoritative paddle Y. The
+ *    unacked latest intent stays as the glide target: the next
+ *    `integrateLocalPaddle` frames replay the server's own glide toward it
+ *    (same clamp), so the prediction converges with what the server will
+ *    broadcast instead of outrunning it.
  *
  * Returns the new `localPaddleY`.
  */
@@ -112,14 +134,11 @@ export function reconcile(
     state.buffer.shift();
   }
 
+  // Authoritative anchor: the server position is the truth at snapshot time.
+  // With unacked inputs the per-frame glide toward `lastTargetY` replays the
+  // remaining server-side movement (target-Y semantics need no input replay).
   const serverY = mySide === 'left' ? snapshot.p1Y : snapshot.p2Y;
-
-  if (state.buffer.length === 0) {
-    state.localPaddleY = serverY;
-  } else {
-    // Latest unacked input wins — no time integration needed (target-Y semantics).
-    state.localPaddleY = clampPaddleY(state.buffer[state.buffer.length - 1]?.targetY);
-  }
+  state.localPaddleY = serverY;
 
   return state.localPaddleY;
 }

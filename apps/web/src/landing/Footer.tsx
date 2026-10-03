@@ -34,17 +34,9 @@ export function Footer() {
             </li>
             <li>
               <Link
-                href="/docs"
-                className="text-[13px] text-text-dimmed transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
-              >
-                Documentación
-              </Link>
-            </li>
-            <li>
-              <Link
                 href="/privacy"
                 className="text-[13px] text-text-dimmed transition-colors duration-150 hover:text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                style={{ transitionTimingFunction: 'cubic-bezier(0.25, 0.46, 0.45, 0.94)' }}
               >
                 Privacidad
               </Link>
