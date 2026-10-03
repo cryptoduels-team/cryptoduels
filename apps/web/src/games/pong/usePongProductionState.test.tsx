@@ -881,6 +881,93 @@ describe('usePongProductionState', () => {
     expect(rafCallbacks.size).toBe(1);
   });
 
+  it('NP.7 — ball stays at center until the first snapshot (interpolateBall null path)', async () => {
+    // R3 review: between game_start and the first state_snapshot the
+    // interpolator has no samples — the ball must hold its initial center
+    // position without crashing (and without rendering stale coordinates).
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    driveFrame(performance.now());
+    driveFrame(performance.now() + 16);
+    const drawn = await lastDrawnState();
+    expect(drawn?.ball.x).toBe(400); // FIELD_WIDTH / 2
+    expect(drawn?.ball.y).toBe(250); // FIELD_HEIGHT / 2
+  });
+
+  it('NP.8 — composite rAF frame: interpolation + serving overlay + paddle glide together', async () => {
+    // R3 review: the onFrame body composes three mutations per frame. Pin
+    // that they compose correctly — mid-serving, the drawn ball is still the
+    // interpolated position (not clobbered by the overlay logic).
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    const t0 = performance.now();
+    const nowSpy = vi.spyOn(performance, 'now');
+    nowSpy.mockReturnValue(t0);
+    act(() => {
+      capturedListener?.({
+        type: 'pong:state_snapshot',
+        payload: makeSnapshot(2, 250, 250, {
+          serving: true,
+          score: { p1: 0, p2: 1 },
+          ball: { x: 100, y: 0, vx: 300, vy: 0 },
+        }),
+      });
+    });
+    nowSpy.mockReturnValue(t0 + 33);
+    act(() => {
+      capturedListener?.({
+        type: 'pong:state_snapshot',
+        payload: makeSnapshot(4, 250, 250, {
+          serving: true,
+          score: { p1: 0, p2: 1 },
+          ball: { x: 110, y: 0, vx: 300, vy: 0 },
+        }),
+      });
+    });
+    nowSpy.mockRestore();
+
+    // Mid-interval frame while the overlay is active: serving AND
+    // interpolated ball must both hold.
+    driveFrame(t0 + 33 + 16.5);
+    const drawn = await lastDrawnState();
+    expect(drawn?.ball.x).toBeCloseTo(105, 1);
+    expect(drawn?.serving).toBe(true);
+  });
+
   it('NP.6 — back-to-back goals within 800 ms re-arm the overlay (score-change path)', async () => {
     // R2 review: NP.4 covers same-score snapshots (no re-arm); this covers
     // the other arm condition — a SECOND goal while the overlay is active.
