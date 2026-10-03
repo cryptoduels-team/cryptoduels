@@ -436,3 +436,37 @@ describe('PongPhysics — constants (PP.C)', () => {
     expect(SUDDEN_DEATH_MAX_MS).toBe(180_000);
   });
 });
+
+describe('PongPhysics — edge-accurate paddle hitbox (PP.H)', () => {
+  // Paddle p1Y=250, halfH=40 → center range [210, 290]. Ball radius 5 →
+  // edge-overlap range [205, 295].
+  const PADDLE_Y = 250;
+
+  it('PP.H1 — ball center above paddle range but edge overlapping still bounces', () => {
+    const ball: BallState = { x: 34, y: 206, vx: -300, vy: 0, speed: 300 };
+    const hit = checkPaddleCollision(ball, PADDLE_Y, 'left');
+    expect(hit).not.toBeNull();
+  });
+
+  it('PP.H2 — ball center below paddle range but edge overlapping still bounces', () => {
+    const ball: BallState = { x: 34, y: 294, vx: -300, vy: 0, speed: 300 };
+    const hit = checkPaddleCollision(ball, PADDLE_Y, 'left');
+    expect(hit).not.toBeNull();
+  });
+
+  it('PP.H3 — ball edge outside paddle range does not bounce (no phantom hitbox)', () => {
+    const above: BallState = { x: 34, y: 204, vx: -300, vy: 0, speed: 300 };
+    const below: BallState = { x: 34, y: 296, vx: -300, vy: 0, speed: 300 };
+    expect(checkPaddleCollision(above, PADDLE_Y, 'left')).toBeNull();
+    expect(checkPaddleCollision(below, PADDLE_Y, 'left')).toBeNull();
+  });
+
+  it('PP.H4 — bounce offset clamped to [-1, 1]: angle never exceeds MAX_BOUNCE_ANGLE', () => {
+    const ball: BallState = { x: 34, y: 206, vx: -300, vy: 0, speed: 300 };
+    const hit = checkPaddleCollision(ball, PADDLE_Y, 'left');
+    expect(hit).not.toBeNull();
+    const newSpeed = Math.min(300 * SPEED_INCREMENT, DEFAULT_MAX_BALL_SPEED);
+    expect(Math.abs(hit!.vx)).toBeCloseTo(newSpeed * Math.cos(Math.PI / 3), 6);
+    expect(Math.abs(hit!.vy)).toBeCloseTo(newSpeed * Math.sin(Math.PI / 3), 6);
+  });
+});

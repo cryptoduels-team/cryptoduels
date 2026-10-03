@@ -11,16 +11,15 @@
  * the manager instance.
  *
  * Physics integration:
- *   - Normal play: `updateBall` + `checkPaddleCollision` with the default
- *     `DEFAULT_MAX_BALL_SPEED` (700) ceiling.
- *   - Sudden death: `updateBall(..., { maxBallSpeed: Infinity, paddles })`
- *     activates sub-stepping so collision detection is safe when the ball
- *     outruns the paddles (speed ceiling removed).
+ *   - All modes (normal play and sudden death): `updateBall` with `paddles`
+ *     activates the swept sub-step collision check, so a ball that crosses a
+ *     paddle face or corner mid-tick can never pass through (continuous
+ *     collision detection; MDN 2D breakout tutorial "player paddle" step).
+ *     Sudden death additionally removes the speed ceiling.
  */
 
 import type { PongOptions } from '@cryptoduels/shared/games/pong/physics';
 import {
-  checkPaddleCollision,
   checkScore,
   POINTS_TO_WIN,
   resetBall,
@@ -54,10 +53,10 @@ export function stepPongGame(
   // 2. Advance physics.
   const isSuddenDeath = state.timeRemainingMs <= 0 && state.score.p1 === state.score.p2;
 
-  let ballOpts: PongOptions | undefined;
+  let ballOpts: PongOptions;
   if (isSuddenDeath) {
-    // Sudden death: remove the speed ceiling and use sub-stepping with paddles
-    // so collision detection is safe when the ball outruns the paddles.
+    // Sudden death: remove the speed ceiling so the ball can accelerate
+    // without cap; the swept sub-step collision check stays active.
     ballOpts = {
       maxBallSpeed: Infinity,
       paddles: [
@@ -65,21 +64,19 @@ export function stepPongGame(
         { paddleY: state.p2Y, side: 'right' },
       ],
     };
+  } else {
+    // Normal play: default speed ceiling, same swept paddle collision —
+    // paddles MUST be checked inside the sub-step loop, otherwise a ball
+    // that crosses a paddle face or corner mid-tick tunnels through.
+    ballOpts = {
+      paddles: [
+        { paddleY: state.p1Y, side: 'left' },
+        { paddleY: state.p2Y, side: 'right' },
+      ],
+    };
   }
 
-  let ball = updateBall(state.ball, dtMs, ballOpts);
-
-  // 3. Paddle collisions — only one paddle can hit per tick (ball travels < paddle width).
-  // In sub-stepping mode (sudden death), paddles are checked inside updateBall,
-  // so skip the separate check.
-  if (!isSuddenDeath) {
-    const left = checkPaddleCollision(ball, state.p1Y, 'left');
-    if (left) ball = left;
-    else {
-      const right = checkPaddleCollision(ball, state.p2Y, 'right');
-      if (right) ball = right;
-    }
-  }
+  const ball = updateBall(state.ball, dtMs, ballOpts);
 
   state.ball = ball;
 

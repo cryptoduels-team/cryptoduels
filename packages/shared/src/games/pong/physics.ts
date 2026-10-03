@@ -192,11 +192,22 @@ function tryBouncePaddle(
   if (side === 'left' && (vx > 0 || ballEdge > paddleFace)) return null;
   if (side === 'right' && (vx < 0 || ballEdge < paddleFace)) return null;
 
-  // Y overlap.
-  if (y < paddleY - halfH || y > paddleY + halfH) return null;
+  // Ball fully past the paddle's back edge — it is in the goal zone and must
+  // score, not bounce (keeps `checkScore` reachable behind a missed paddle).
+  if (side === 'left' && x < paddleX - halfW) return null;
+  if (side === 'right' && x > paddleX + halfW) return null;
 
-  // Collision — calculate bounce.
-  const offset = (y - paddleY) / halfH; // -1 to 1
+  // Y overlap — compare ball EDGES, not center, against the paddle extent so
+  // a ball that visually touches the paddle tip cannot pass through it
+  // (see MDN 2D collision detection, circle-vs-rect overlap). Touching edges
+  // (zero overlap) do not bounce.
+  if (y + BALL_SIZE / 2 <= paddleY - halfH || y - BALL_SIZE / 2 >= paddleY + halfH) return null;
+
+  // Collision — calculate bounce. The raw offset can slightly exceed [-1, 1]
+  // on edge hits (ball center up to half a ball outside the paddle extent);
+  // clamp so the bounce angle never exceeds MAX_BOUNCE_ANGLE.
+  const rawOffset = (y - paddleY) / halfH; // roughly -1 to 1
+  const offset = Math.max(-1, Math.min(1, rawOffset));
   const angle = offset * MAX_BOUNCE_ANGLE;
   const newSpeed = Math.min(spd * SPEED_INCREMENT, speedCeiling);
   const dir = side === 'left' ? 1 : -1;
@@ -230,6 +241,19 @@ export function updateBall(ball: BallState, dtMs: number, opts?: PongOptions): B
     disp <= 0 ? 1 : Math.max(1, Math.min(Math.ceil(disp / maxStepSize), maxSubSteps));
 
   const subDt = dt / nSubSteps;
+
+  // When the sub-step cap binds (extreme sudden-death speeds), scale the
+  // velocity so each sub-step still moves at most `maxStepSize`. Otherwise
+  // the swept paddle check could be skipped between sub-steps and the ball
+  // would tunnel through a paddle. Normal play never hits this: the speed
+  // ceiling (700) keeps displacement far below maxSubSteps × maxStepSize.
+  const subDisp = disp * (subDt / dt);
+  if (subDisp > maxStepSize) {
+    const scale = maxStepSize / subDisp;
+    vx *= scale;
+    vy *= scale;
+    spd *= scale;
+  }
 
   for (let s = 0; s < nSubSteps; s++) {
     x += vx * subDt;
