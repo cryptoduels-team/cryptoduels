@@ -299,7 +299,7 @@ export type ServerMessage =
       readonly payload: {
         readonly duelId: string;
         readonly winner: 'p1' | 'p2' | null;
-        readonly reason: 'points' | 'time' | 'forfeit' | 'sudden_death' | 'draw';
+        readonly reason: 'points' | 'time' | 'forfeit' | 'sudden_death' | 'golden_goal' | 'draw';
         /** 0x-prefixed 32-byte hex of `keccak256(JSON.stringify(replayLog))`. */
         readonly replayHash: `0x${string}`;
         readonly finalScore: { readonly p1: number; readonly p2: number };

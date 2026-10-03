@@ -37,6 +37,15 @@ vi.mock('@/shared/lib/random', () => ({
 
 import { usePongGameLoop } from '@/games/pong/usePongGameLoop';
 
+// Delegating mock: real tick by default; UGL.SD4 overrides the return value
+// to exercise the unreachable winner-null invariant branch.
+const advancePongTickSpy = vi.hoisted(() => vi.fn());
+vi.mock('@cryptoduels/shared/games/pong/tick', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@cryptoduels/shared/games/pong/tick')>();
+  advancePongTickSpy.mockImplementation(actual.advancePongTick);
+  return { ...actual, advancePongTick: advancePongTickSpy };
+});
+
 interface HostHandles {
   canvas: HTMLCanvasElement;
   stateRef: { current: PongState };
@@ -523,6 +532,34 @@ describe('usePongGameLoop — sudden death display / resolution (R3-client-sd-co
     // No local RNG invented a winner — the client never calls endGame here.
     expect(endGameSpy).not.toHaveBeenCalled();
     // Loop stopped in the resolution state.
+    expect(rafCallbacks.length).toBe(0);
+    h.unmount();
+  });
+});
+
+describe('usePongGameLoop — shared-tick invariant guard (R3-client-invariant-stop)', () => {
+  it('UGL.SD4 — a winner-null end never hangs the game: crash-recovery forfeit fires', async () => {
+    const { advancePongTick } = await import('@cryptoduels/shared/games/pong/tick');
+    vi.mocked(advancePongTick).mockImplementationOnce(() => ({
+      scored: null,
+      ended: { winner: null, reason: 'points' },
+    }));
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        ball: { x: 796, y: 250, vx: 300, vy: 0, speed: 300 },
+        timeRemainingMs: 60_000,
+      },
+    });
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    step(0);
+    step(16); // tick returns the impossible winner-null end
+    // The invariant is logged, the loop stops, and the game does NOT hang:
+    // the crash-recovery forfeit path produces a result.
+    expect(errSpy.mock.calls.some((c) => String(c[0]).includes('pong:tick_invariant'))).toBe(true);
+    errSpy.mockRestore();
+    expect(endGameSpy).toHaveBeenCalledTimes(1);
+    expect(endGameSpy).toHaveBeenCalledWith('p2'); // bot-side forfeit fallback
     expect(rafCallbacks.length).toBe(0);
     h.unmount();
   });

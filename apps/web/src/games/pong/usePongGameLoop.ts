@@ -173,15 +173,23 @@ export function usePongGameLoop({
             drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
             return; // stop rAF
           }
-          // `points` / `time` — authoritative-worker semantics (the ball is
-          // already reset by the shared tick before the win fires).
+          // `points` / `time` / `golden_goal` — authoritative-worker semantics
+          // (the ball is already reset by the shared tick before the win
+          // fires).
           const { winner } = result.ended;
           if (winner === null) {
-            // Unreachable: `time` and `points` always carry a winner.
+            // Unreachable by construction: every non-sudden-death reason
+            // carries a winner. A broken shared-tick invariant must not leave
+            // the game hung without a result — mirror the crash-recovery
+            // forfeit path (mock mode: the "opponent" is local; production is
+            // server-authoritative, so this never decides funds).
             console.error(
               JSON.stringify({ action: 'pong:tick_invariant', reason: result.ended.reason }),
             );
-            return; // stop rAF — do not call endGame with an unknown winner
+            const botWinner = botPaddle === 'p2Y' ? 'p2' : 'p1';
+            endGame(botWinner);
+            drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+            return; // stop rAF
           }
           endGame(winner);
           drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);

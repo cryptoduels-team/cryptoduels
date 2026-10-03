@@ -33,19 +33,20 @@ describe('advancePongTick — sudden death (golden goal)', () => {
     const state = makeSdState({ ball: { x: 796, y: 250, vx: 300, vy: 0, speed: 300 } });
     const result = advancePongTick(state, TICK_MS, rng);
     expect(result.scored).toBe('p1');
-    expect(result.ended).toEqual({ winner: 'p1', reason: 'points' });
+    expect(result.ended).toEqual({ winner: 'p1', reason: 'golden_goal' });
     expect(state.score).toEqual({ p1: 3, p2: 2 });
     // Re-serve toward the scored-on player happened before the end fired.
     expect(state.serving).toBe(true);
     expect(state.ball.x).toBe(400);
   });
 
-  it('PP.GG.2 — a sudden-death goal reaching POINTS_TO_WIN still ends with points', () => {
+  it('PP.GG.2 — a sudden-death goal reaching POINTS_TO_WIN is a regulation win (points)', () => {
     const state = makeSdState({
       score: { p1: 4, p2: 4 },
       ball: { x: 796, y: 250, vx: 300, vy: 0, speed: 300 },
     });
     const result = advancePongTick(state, TICK_MS, rng);
+    // The first-to-N win check runs BEFORE the golden-goal check.
     expect(result.ended).toEqual({ winner: 'p1', reason: 'points' });
     expect(state.score).toEqual({ p1: 5, p2: 4 });
   });

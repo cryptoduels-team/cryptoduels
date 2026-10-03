@@ -23,6 +23,9 @@ interface PendingReaction {
   sequenceNumber: number;
   /** True once the first emission of this approach has been logged. */
   logged: boolean;
+  /** Aim error (game units) drawn ONCE per approach — re-predictions reuse
+   *  it so the target tracks geometry smoothly without fresh noise. */
+  aimError: number;
 }
 
 interface BotGameState {
@@ -118,18 +121,34 @@ export class PongBot {
       currentTimeNs - botState.lastPredictNs >= REPREDICT_INTERVAL_NS;
 
     if (!botState.pending || (ballMovedSincePredict && repredictThrottleElapsed)) {
-      const predictedY = this.predictBallY(game, botState.prng, slot);
       if (botState.pending) {
-        // Re-prediction mid-approach: update the target, keep the reaction
-        // gate (the bot has already "reacted" to this approach).
-        botState.pending.targetY = predictedY;
+        // Re-prediction mid-approach: recompute the GEOMETRY only and reuse
+        // the aim error drawn at approach start. The target tracks the ball
+        // smoothly instead of jittering with a fresh noise draw on every
+        // re-prediction, and the difficulty sigma keeps its calibrated
+        // per-approach meaning. A non-finite trajectory keeps the previous
+        // target — no redraw, no NaN propagation.
+        const reflected = this.reflectRawY(this.trajectoryRawY(game, slot));
+        if (Number.isFinite(reflected)) {
+          botState.pending.targetY = this.clampAim(reflected + botState.pending.aimError);
+        }
       } else {
         const delayNs = BigInt(Math.round(this.params.reactionDelayMs * 1_000_000));
+        // Approach start: draw the aim error ONCE (gaussianNoise always
+        // consumes exactly 2 prng draws, preserving PRNG stream alignment).
+        const aimError = gaussianNoise(botState.prng, this.params.noiseSigma);
+        const reflected = this.reflectRawY(this.trajectoryRawY(game, slot));
+        const targetY = Number.isFinite(reflected)
+          ? this.clampAim(reflected + aimError)
+          : slot === 1
+            ? game.p1Y
+            : game.p2Y;
         botState.pending = {
           readyAtNs: currentTimeNs + delayNs,
-          targetY: predictedY,
+          targetY,
           sequenceNumber: botState.lastSeqNumber + 1,
           logged: false,
+          aimError,
         };
         botState.lastEmitNs = 0n; // Reset for the new approach
       }
@@ -205,39 +224,27 @@ export class PongBot {
     return s;
   }
 
-  private predictBallY(game: PongGameState, prng: () => number, slot: 1 | 2): number {
+  /** Raw trajectory Y at the slot's paddle plane. NaN when the ball is not
+   *  moving toward that paddle. */
+  private trajectoryRawY(game: PongGameState, slot: 1 | 2): number {
     const { ball } = game;
-    let paddleX: number;
-    let fallbackY: number;
-    if (slot === 2) {
-      // P2 paddle at right edge — predicts when ball moves right (vx > 0)
-      paddleX = P2_PADDLE_X;
-      fallbackY = game.p2Y;
-    } else {
-      // Slot 1 — mirror: paddle at left edge, predicts when ball moves left (vx < 0)
-      paddleX = PADDLE_MARGIN + 6; // matches physics.ts paddle X for left side
-      fallbackY = game.p1Y;
-    }
+    // Paddle X centers match physics.ts paddle faces (± 6 u inset).
+    const paddleX = slot === 2 ? P2_PADDLE_X : PADDLE_MARGIN + 6;
     const movingToward = slot === 2 ? ball.vx > 0 : ball.vx < 0;
-    if (!movingToward) return fallbackY;
-    const timeToReach = (paddleX - ball.x) / ball.vx;
-    return this.reflectAndClamp(ball.y + ball.vy * timeToReach, prng);
+    if (!movingToward) return Number.NaN;
+    return ball.y + ball.vy * ((paddleX - ball.x) / ball.vx);
   }
 
-  /** Fold a raw trajectory Y into the field with wall-bounce reflection, add
-   *  Gaussian noise, and clamp to the paddle range. */
-  private reflectAndClamp(rawY: number, prng: () => number): number {
+  /** Fold a raw trajectory Y into the field with wall-bounce reflection. */
+  private reflectRawY(rawY: number): number {
     const period = 2 * FIELD_HEIGHT;
     let m = rawY % period;
     if (m < 0) m += period;
-    const reflected = m <= FIELD_HEIGHT ? m : period - m;
-    // gaussianNoise always consumes exactly 2 prng draws — even on the
-    // non-finite fallback below — so PRNG stream alignment is preserved.
-    const noisy = reflected + gaussianNoise(prng, this.params.noiseSigma);
-    // Defensive: a non-finite trajectory (future physics drift) must never
-    // reach the paddle target — NaN survives Math.min/max and would corrupt
-    // every downstream collision comparison.
-    if (!Number.isFinite(noisy)) return (PADDLE_MIN_Y + PADDLE_MAX_Y) / 2;
-    return Math.max(PADDLE_MIN_Y, Math.min(PADDLE_MAX_Y, noisy));
+    return m <= FIELD_HEIGHT ? m : period - m;
+  }
+
+  /** Clamp an aim target to the valid paddle range. */
+  private clampAim(y: number): number {
+    return Math.max(PADDLE_MIN_Y, Math.min(PADDLE_MAX_Y, y));
   }
 }

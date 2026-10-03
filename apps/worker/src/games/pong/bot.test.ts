@@ -536,3 +536,27 @@ describe('PongBot — re-prediction (freeze regression)', () => {
     expect(r2!.paddleY).toBe(r1!.paddleY);
   });
 });
+
+describe('PongBot — aim error reuse across re-predictions (R3-bot-noise-redraw)', () => {
+  it('same geometry returns the same target: the aim error is drawn once per approach', () => {
+    const bot = new PongBot({ difficulty: 'normal' });
+    const game = makeGame(); // ball at y=250 heading right
+
+    bot.computeInput(game, 0n); // approach start: aim error drawn
+    const r1 = bot.computeInput(game, BigInt(200 * 1_000_000));
+    expect(r1).not.toBeNull();
+    const t1 = r1!.paddleY;
+
+    // Mid-approach the ball's geometry changes (e.g. wall bounce).
+    game.ball = { x: 500, y: 100, vx: 300, vy: 0, speed: 300 };
+    const r2 = bot.computeInput(game, BigInt(400 * 1_000_000));
+    expect(r2).not.toBeNull();
+
+    // The geometry returns to the original: the target must return to t1.
+    // With a fresh noise draw per re-prediction this fails (t3 drifts).
+    game.ball = { x: 400, y: 250, vx: 300, vy: 0, speed: 300 };
+    const r3 = bot.computeInput(game, BigInt(600 * 1_000_000));
+    expect(r3).not.toBeNull();
+    expect(r3!.paddleY).toBe(t1);
+  });
+});

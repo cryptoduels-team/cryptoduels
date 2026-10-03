@@ -32,7 +32,7 @@ import type { AuthenticatedWebSocket } from '../../ws/types.js';
  * Extracted from `game-manager.ts` so that `step.ts` and `game-manager.ts`
  * share the same literal source without importing each other.
  */
-export type PongEndReason = 'points' | 'time' | 'forfeit' | 'sudden_death' | 'draw';
+export type PongEndReason = 'points' | 'time' | 'forfeit' | 'sudden_death' | 'golden_goal' | 'draw';
 
 /**
  * Full server-side state for a single Pong duel.

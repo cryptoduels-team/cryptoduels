@@ -89,7 +89,7 @@ export interface DomainEvents {
   PongGameEnded: {
     duelId: bigint;
     winner: `0x${string}` | null;
-    reason: 'points' | 'time' | 'forfeit' | 'sudden_death' | 'draw';
+    reason: 'points' | 'time' | 'forfeit' | 'sudden_death' | 'golden_goal' | 'draw';
     replayLog: PongReplayEntry[];
     seed: number;
     timeRemainingMs: number;

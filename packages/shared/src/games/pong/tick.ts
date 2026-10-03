@@ -27,7 +27,7 @@ import {
   updateBall,
 } from './physics.js';
 
-export type PongTickEndReason = 'points' | 'time' | 'sudden_death';
+export type PongTickEndReason = 'points' | 'time' | 'sudden_death' | 'golden_goal';
 
 /** The slice of game state this tick reads and mutates. */
 export interface PongTickState {
@@ -99,8 +99,11 @@ export function advancePongTick(
     // semantics — the game ends immediately when a goal is scored).
     // Without this, a sudden-death goal would leave the game alive for one
     // more tick and end through the 'time' path with a stale resolution UI.
+    // The dedicated 'golden_goal' reason (instead of 'points') keeps
+    // sudden-death wins distinguishable from regulation wins in the audit
+    // log and the resolver's finalReason display.
     if (state.timeRemainingMs <= 0) {
-      return { scored: scorer, ended: { winner: scorer, reason: 'points' } };
+      return { scored: scorer, ended: { winner: scorer, reason: 'golden_goal' } };
     }
 
     return { scored: scorer, ended: null };

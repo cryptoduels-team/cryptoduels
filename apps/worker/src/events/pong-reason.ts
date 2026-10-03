@@ -55,6 +55,8 @@ export function humanReason(reason: GameOverReason): string {
       return 'Oponente abandonó';
     case 'sudden_death':
       return 'Muerte súbita';
+    case 'golden_goal':
+      return 'Gol de oro';
     case 'draw':
       return 'Empate';
     default: {
