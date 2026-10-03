@@ -251,7 +251,7 @@ describe('usePongGameLoop — scoring path', () => {
         serving: false,
         score: { p1: POINTS_TO_WIN - 1, p2: 0 },
         // Ball at right edge with y=50; bot paddle parked at y=450 (far away)
-        // so checkPaddleCollision('right') returns null and checkScore fires 'p1'.
+        // so the swept paddle check returns null and checkScore fires 'p1'.
         ball: { x: 799, y: 50, vx: 200, vy: 0, speed: 200 },
         p2Y: 450,
       },
@@ -431,6 +431,28 @@ describe('usePongGameLoop — re-serve direction (worker parity)', () => {
     for (let t = 0; t < SERVE_PAUSE_MS + 64; t += 16) step(16);
     // Worker parity (step.ts): serve toward the scored-on player → vx > 0.
     expect(h.handles.stateRef.current.ball.vx).toBeGreaterThan(0);
+    h.unmount();
+  });
+});
+
+describe('usePongGameLoop — re-serve direction (worker parity, p2 side)', () => {
+  it('UGL.S4 — re-serves toward the scored-on player (p2 scores → ball travels left)', () => {
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        ball: { x: 4, y: 400, vx: -300, vy: 0, speed: 300 },
+        p1Y: 100, // p1 out of position — ball reaches the left goal
+        score: { p1: 0, p2: 3 },
+        timeRemainingMs: 60_000,
+      },
+    });
+    step(0);
+    step(16); // ball exits left → p2 scores → re-serve toward p1 (left)
+    expect(h.handles.stateRef.current.score.p2).toBe(4);
+    expect(h.handles.stateRef.current.serving).toBe(true);
+    for (let t = 0; t < SERVE_PAUSE_MS + 64; t += 16) step(16);
+    // Worker parity (step.ts): scorer p2 → towards 'left' → vx < 0.
+    expect(h.handles.stateRef.current.ball.vx).toBeLessThan(0);
     h.unmount();
   });
 });

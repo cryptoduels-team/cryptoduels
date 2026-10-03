@@ -21,6 +21,8 @@
 import type { PongOptions } from '@cryptoduels/shared/games/pong/physics';
 import {
   checkScore,
+  clampPaddleY,
+  interpolatePaddle,
   POINTS_TO_WIN,
   resetBall,
   SUDDEN_DEATH_MAX_MS,
@@ -170,24 +172,4 @@ export function applyQueuedInput(state: PongGameState, slot: 1 | 2, dtMs: number
   if (slot === 1) state.p1TargetY = latest.paddleY;
   else state.p2TargetY = latest.paddleY;
   return interpolatePaddle(currentY, latest.paddleY, dtMs);
-}
-
-/**
- * Interpolate the paddle Y toward a target with a speed clamp.
- * Re-exported from physics for the game-manager's interpolation check.
- */
-function interpolatePaddle(currentY: number, targetY: number, dtMs: number): number {
-  const diff = targetY - currentY;
-  if (Math.abs(diff) < 1.0) return clampPaddleY(targetY);
-
-  const dt = dtMs / 1000;
-  const maxStep = 600 * dt; // MAX_PADDLE_SPEED = 600 u/s
-  const step = Math.sign(diff) * Math.min(Math.abs(diff), maxStep);
-  return clampPaddleY(currentY + step);
-}
-
-/** Clamp paddle Y to the valid field range (half-paddle margin to field height). */
-function clampPaddleY(y: number): number {
-  const halfH = 40; // PADDLE_HEIGHT / 2 = 80 / 2
-  return Math.max(halfH, Math.min(460, y)); // FIELD_HEIGHT - halfH = 500 - 40
 }

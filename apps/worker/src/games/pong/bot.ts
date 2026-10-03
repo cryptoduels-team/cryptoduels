@@ -231,7 +231,13 @@ export class PongBot {
     let m = rawY % period;
     if (m < 0) m += period;
     const reflected = m <= FIELD_HEIGHT ? m : period - m;
+    // gaussianNoise always consumes exactly 2 prng draws — even on the
+    // non-finite fallback below — so PRNG stream alignment is preserved.
     const noisy = reflected + gaussianNoise(prng, this.params.noiseSigma);
+    // Defensive: a non-finite trajectory (future physics drift) must never
+    // reach the paddle target — NaN survives Math.min/max and would corrupt
+    // every downstream collision comparison.
+    if (!Number.isFinite(noisy)) return (PADDLE_MIN_Y + PADDLE_MAX_Y) / 2;
     return Math.max(PADDLE_MIN_Y, Math.min(PADDLE_MAX_Y, noisy));
   }
 }

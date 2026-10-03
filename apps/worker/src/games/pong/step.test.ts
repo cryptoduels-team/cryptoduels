@@ -386,10 +386,10 @@ describe('stepPongGame', () => {
     expect(state.suddenDeathMs).toBeLessThan(SUDDEN_DEATH_MAX_MS);
   });
 
-  it('S.12 — physics params match the renderer: checkPaddleCollision used separately in normal play', () => {
-    // Normal play: the step calls updateBall without paddles, then checkPaddleCollision separately.
-    // This is verified by the existing S.7 / S.8 collision tests.
-    // The key assertion: in non-sudden-death, the ball collides correctly.
+  it('S.12 — normal-play ball bounces via swept sub-step collision', () => {
+    // Normal play: updateBall is called with paddles; the swept sub-step loop
+    // inside tryBouncePaddle intercepts the ball at the paddle face, so the
+    // goal is not scored.
     const state = makeGameState({
       p1Y: 250,
       p1TargetY: 250,

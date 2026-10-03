@@ -470,3 +470,87 @@ describe('PongPhysics — edge-accurate paddle hitbox (PP.H)', () => {
     expect(Math.abs(hit!.vy)).toBeCloseTo(newSpeed * Math.sin(Math.PI / 3), 6);
   });
 });
+
+describe('PongPhysics — sub-step velocity scaling (PP.V)', () => {
+  it('PP.V1 — capped sub-steps bound per-tick displacement and preserve direction', () => {
+    // dt=16ms, speed 60000 → disp 960. maxSubSteps=2 → subDt=8ms →
+    // subDisp=480 > 4 → scale=4/480. Total movement = 2 sub-steps × 4u = 8u.
+    const ball: BallState = { x: 400, y: 250, vx: 60000, vy: 0, speed: 60000 };
+    const out = updateBall(ball, 16, { maxSubSteps: 2 });
+    expect(out.x).toBeCloseTo(408, 6);
+    expect(out.y).toBe(250);
+    expect(out.vx).toBeCloseTo(500, 6); // 60000 × (4/480)
+    expect(out.speed).toBeCloseTo(500, 6);
+  });
+
+  it('PP.V2 — default cap: extreme sudden-death speed stays bounded and finite', () => {
+    // disp = 60000 × 0.016 = 960 → 200 sub-steps (cap), each ≤ 4u → total
+    // path ≤ 800u with two wall bounces. Speed scales to 60000 × (4/4.8).
+    const ball: BallState = { x: 400, y: 250, vx: 0, vy: 60000, speed: 60000 };
+    const out = updateBall(ball, 16);
+    expect(out.x).toBe(400);
+    expect(out.y).toBeGreaterThanOrEqual(BALL_SIZE / 2);
+    expect(out.y).toBeLessThanOrEqual(FIELD_HEIGHT - BALL_SIZE / 2);
+    expect(Number.isFinite(out.y)).toBe(true);
+    expect(Number.isFinite(out.vy)).toBe(true);
+    expect(out.speed).toBeCloseTo(50000, 6);
+  });
+});
+
+describe('PongPhysics — determinism with paddles (PP.D3)', () => {
+  it('PP.D3 — identical state + paddles sequences stay bitwise identical (worker/client parity)', () => {
+    const a: BallState = { x: 700, y: 250, vx: -500, vy: 260, speed: 560 };
+    const b: BallState = { ...a };
+    const dt = 1000 / 60;
+    for (let i = 0; i < 600; i++) {
+      // Paddle positions oscillate deterministically (same for both sides).
+      const p1Y = 250 + 120 * Math.sin(i / 17);
+      const p2Y = 250 + 120 * Math.cos(i / 23);
+      const opts = {
+        paddles: [
+          { paddleY: p1Y, side: 'left' as const },
+          { paddleY: p2Y, side: 'right' as const },
+        ],
+      };
+      const nextA = updateBall(a, dt, opts);
+      const nextB = updateBall(b, dt, opts);
+      expect(nextA.x).toBe(nextB.x);
+      expect(nextA.y).toBe(nextB.y);
+      expect(nextA.vx).toBe(nextB.vx);
+      expect(nextA.vy).toBe(nextB.vy);
+      expect(nextA.speed).toBe(nextB.speed);
+      Object.assign(a, nextA);
+      Object.assign(b, nextB);
+    }
+  });
+});
+
+describe('PongPhysics — resetBall rng guard (PP.R)', () => {
+  it('PP.R1 — throws RangeError on non-finite rng output (fail fast, no NaN propagation)', () => {
+    expect(() => resetBall('right', () => Number.NaN)).toThrow(RangeError);
+    expect(() => resetBall('right', () => 1)).toThrow(RangeError);
+    expect(() => resetBall('right', () => -0.5)).toThrow(RangeError);
+  });
+});
+
+describe('PongPhysics — right-paddle edge hitbox mirror (PP.H5-H7)', () => {
+  const PADDLE_Y = 250;
+  const RIGHT_X = FIELD_WIDTH - PADDLE_MARGIN - PADDLE_WIDTH / 2 + BALL_SIZE / 2 - 1;
+
+  it('PP.H5 — ball center above paddle range but edge overlapping still bounces', () => {
+    const ball: BallState = { x: RIGHT_X, y: 206, vx: 300, vy: 0, speed: 300 };
+    expect(checkPaddleCollision(ball, PADDLE_Y, 'right')).not.toBeNull();
+  });
+
+  it('PP.H6 — ball center below paddle range but edge overlapping still bounces', () => {
+    const ball: BallState = { x: RIGHT_X, y: 294, vx: 300, vy: 0, speed: 300 };
+    expect(checkPaddleCollision(ball, PADDLE_Y, 'right')).not.toBeNull();
+  });
+
+  it('PP.H7 — ball edge outside paddle range does not bounce (no phantom hitbox)', () => {
+    const above: BallState = { x: RIGHT_X, y: 204, vx: 300, vy: 0, speed: 300 };
+    const below: BallState = { x: RIGHT_X, y: 296, vx: 300, vy: 0, speed: 300 };
+    expect(checkPaddleCollision(above, PADDLE_Y, 'right')).toBeNull();
+    expect(checkPaddleCollision(below, PADDLE_Y, 'right')).toBeNull();
+  });
+});

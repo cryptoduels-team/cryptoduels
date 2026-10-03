@@ -26,10 +26,11 @@
  * the paddle width (12 u), the ball cannot skip from one side of the face to
  * the other between checks — a collision is never silently missed.
  *
- * When `paddles` is omitted the existing `checkPaddleCollision` surface
- * remains callable for callers that still step separately; however, only
- * wall collisions will be tunnelling-safe in that mode.  The `step.ts`
- * consumer must pass the paddle array to activate full tunnelling safety.
+ * When `paddles` is omitted, paddle collision is NOT checked (only wall
+ * collisions remain tunnelling-safe). All production callers (`step.ts`,
+ * client loop) pass the paddle array to activate full swept collision;
+ * omitting it is only useful for focused unit tests via
+ * `checkPaddleCollision`.
  */
 
 /* ----------------------------- Constants --------------------------------- */
@@ -179,7 +180,7 @@ function tryBouncePaddle(
   paddleY: number,
   side: 'left' | 'right',
   speedCeiling: number,
-): { x: number; y: number; vx: number; vy: number; speed: number } | null {
+): BallState | null {
   const paddleX = side === 'left' ? PADDLE_MARGIN : FIELD_WIDTH - PADDLE_MARGIN;
   const halfH = PADDLE_HEIGHT / 2;
   const halfW = PADDLE_WIDTH / 2;
@@ -245,8 +246,14 @@ export function updateBall(ball: BallState, dtMs: number, opts?: PongOptions): B
   // When the sub-step cap binds (extreme sudden-death speeds), scale the
   // velocity so each sub-step still moves at most `maxStepSize`. Otherwise
   // the swept paddle check could be skipped between sub-steps and the ball
-  // would tunnel through a paddle. Normal play never hits this: the speed
-  // ceiling (700) keeps displacement far below maxSubSteps × maxStepSize.
+  // would tunnel through a paddle.
+  //
+  // This is a safety guard, not an active simulation regime: it binds only
+  // when speed > maxSubSteps × maxStepSize / dt (≈ 48,000 u/s at 60 Hz —
+  // the normal-play ceiling is 700 and sudden death only approaches this
+  // after ~1 minute of uninterrupted acceleration). Scaling preserves the
+  // velocity direction (vx:vy ratio) and bounds per-tick displacement to
+  // maxSubSteps × maxStepSize (800 u = one field span).
   const subDisp = disp * (subDt / dt);
   if (subDisp > maxStepSize) {
     const scale = maxStepSize / subDisp;
@@ -302,7 +309,7 @@ export function checkPaddleCollision(
 ): BallState | null {
   const speedCeiling = opts?.maxBallSpeed ?? DEFAULT_MAX_BALL_SPEED;
   const bounced = tryBouncePaddle(ball.x, ball.y, ball.vx, ball.speed, paddleY, side, speedCeiling);
-  return bounced ? { ...bounced, speed: bounced.speed } : null;
+  return bounced;
 }
 
 export function checkScore(ball: BallState): 'p1' | 'p2' | null {
@@ -322,8 +329,15 @@ export function checkScore(ball: BallState): 'p1' | 'p2' | null {
  * import that broke cross-package portability.
  */
 export function resetBall(serveTowards: 'left' | 'right', rng: () => number): BallState {
+  const r = rng();
+  // Fail fast on a malformed random source: a NaN or out-of-range draw would
+  // otherwise propagate NaN through vx/vy and silently corrupt every
+  // downstream physics comparison (NaN comparisons are always false).
+  if (!Number.isFinite(r) || r < 0 || r >= 1) {
+    throw new RangeError(`resetBall: rng must return a finite value in [0, 1), got ${r}`);
+  }
   const dir = serveTowards === 'left' ? -1 : 1;
-  const angleVar = (rng() * 2 - 1) * SERVE_ANGLE_RANGE;
+  const angleVar = (r * 2 - 1) * SERVE_ANGLE_RANGE;
 
   return {
     x: FIELD_WIDTH / 2,

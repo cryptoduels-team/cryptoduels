@@ -104,6 +104,32 @@ export function usePongGameLoop({
 
     const s = stateRef.current;
     const tokens = getCanvasTokens();
+
+    /**
+     * Score check + point award + re-serve, shared by the sudden-death and
+     * normal-play branches (the blocks were byte-identical; a single helper
+     * keeps them from drifting apart). Returns true when the game ended.
+     */
+    const handleScore = (): boolean => {
+      const scorer = checkScore(s.ball);
+      if (!scorer) return false;
+      s.score[scorer]++;
+      if (s.score[scorer] >= POINTS_TO_WIN) {
+        // Ball is intentionally NOT reset on the winning point (game ends;
+        // the worker resets before onEnd but the value is never read).
+        endGame(scorer);
+        return true;
+      }
+      // Worker parity (step.ts): re-serve toward the scored-on player.
+      // The score reset supersedes the initial needsServe ball — clear the
+      // flag so the serve-expiry branch cannot overwrite this ball with a
+      // fixed 'right' serve when a point lands before the first serve
+      // completes.
+      s.ball = resetBall(scorer === 'p1' ? 'right' : 'left', cryptoRandomFloat);
+      s.serving = true;
+      needsServe = false;
+      return false;
+    };
     let lastTime = performance.now();
     let animId: number;
 
@@ -120,6 +146,9 @@ export function usePongGameLoop({
             s.serving = false;
             serveTimerRef.current = SERVE_PAUSE_MS;
             if (needsServe) {
+              // MOCK-mode initial serve: fixed direction toward p2. Production
+              // is unaffected — the server owns the initial ball state and
+              // the client only renders snapshots there.
               s.ball = resetBall('right', cryptoRandomFloat);
               needsServe = false;
             }
@@ -164,20 +193,13 @@ export function usePongGameLoop({
           // In sub-stepping mode paddles are checked inside updateBall;
           // the separate collision checks are skipped (step.ts line ~73-75).
           // Scoring (goal) still applies.
-          const scorer = checkScore(s.ball);
-          if (scorer) {
-            s.score[scorer]++;
-            if (s.score[scorer] >= POINTS_TO_WIN) {
-              endGame(scorer);
-              drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
-              return;
-            }
-            s.ball = resetBall(scorer === 'p1' ? 'right' : 'left', cryptoRandomFloat);
-            s.serving = true;
+          if (handleScore()) {
+            drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+            return;
           }
 
-          // Freeze the timer so it stays at 0 (worker: timeRemainingMs = 0
-          // inside sudden death).
+          // Freeze the timer so it stays at 0 (the worker clamps
+          // timeRemainingMs to 0 inside sudden death too — step.ts).
           s.timeRemainingMs = 0;
 
           // Accumulate overtime.  At the cap the client enters a frozen
@@ -209,16 +231,9 @@ export function usePongGameLoop({
           });
 
           // Scoring
-          const scorer = checkScore(s.ball);
-          if (scorer) {
-            s.score[scorer]++;
-            if (s.score[scorer] >= POINTS_TO_WIN) {
-              endGame(scorer);
-              drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
-              return;
-            }
-            s.ball = resetBall(scorer === 'p1' ? 'right' : 'left', cryptoRandomFloat);
-            s.serving = true;
+          if (handleScore()) {
+            drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
+            return;
           }
 
           // Timer
