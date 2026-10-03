@@ -78,6 +78,10 @@ export function usePongGameLoop({
   // closed: there is no way for the loop to address the same paddle twice).
   const playerPaddle = playerSide === 'first' ? 'p1Y' : 'p2Y';
   const botPaddle = playerSide === 'first' ? 'p2Y' : 'p1Y';
+  // Forfeit-style fallbacks (crash recovery, shared-tick invariant) award the
+  // OPPONENT — derived from playerSide, not from the bot-paddle key, so the
+  // forfeit semantics stay correct even if the bot is ever removed.
+  const opponentSide = playerSide === 'first' ? 'p2' : 'p1';
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: endGame closes over refs and is stable across renders — adding it would restart the rAF loop on every render
   useEffect(() => {
@@ -186,7 +190,7 @@ export function usePongGameLoop({
             console.error(
               JSON.stringify({ action: 'pong:tick_invariant', reason: result.ended.reason }),
             );
-            const botWinner = botPaddle === 'p2Y' ? 'p2' : 'p1';
+            const botWinner = opponentSide;
             endGame(botWinner);
             drawFrame(ctx, CANVAS_WIDTH, CANVAS_HEIGHT, s, tokens);
             return; // stop rAF
@@ -232,7 +236,7 @@ export function usePongGameLoop({
         // server ack handshake) is tracked separately in engram tech-debt
         // (`tech-debt/pong-production-crash-handling`) and must land before
         // pong is enabled in live mode.
-        const botWinner = botPaddle === 'p2Y' ? 'p2' : 'p1';
+        const botWinner = opponentSide;
         endGame(botWinner);
         return;
       }

@@ -27,7 +27,19 @@ import type { AuthenticatedWebSocket } from '../../ws/types.js';
  *   - `sudden_death`  — clock expired tied AND `SUDDEN_DEATH_MAX_MS` elapsed
  *                       past zero with the tie unresolved (resolver picks the
  *                       deterministic winner from `crypto.getRandomValues`).
+ *   - `golden_goal`   — sudden-death goal broke the tie (next-goal-wins;
+ *                       see ADR-0013).
  *   - `draw`          — bookkeeping for explicit draw resolutions.
+ *
+ * Consumer registry — every switch/union over this type MUST be updated
+ * when a variant is added (the compiler only catches exhaustive switches):
+ *   - worker: `resolver.ts` (winner routing), `pong-reason.ts humanReason`
+ *     (exhaustive switch → Spanish finalReason), `infra/event-bus.ts`
+ *     (PongGameEnded payload), `games/pong/step.ts` (onEnd pass-through).
+ *   - shared: `games/pong/tick.ts` (PongTickEndReason),
+ *     `types/message-server.ts` (pong:game_over wire payload).
+ *   - client: `usePongGameLoop.ts` (sudden_death freeze vs endGame).
+ *   - subgraph: no Pong tracking yet — audit before adding it.
  *
  * Extracted from `game-manager.ts` so that `step.ts` and `game-manager.ts`
  * share the same literal source without importing each other.
