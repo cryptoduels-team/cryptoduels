@@ -73,7 +73,20 @@ export function HeroReveal({ children }: HeroRevealProps) {
     const maxAttempts = 3;
     (async () => {
       for (let attempt = 1; active && attempt <= maxAttempts; attempt++) {
-        await initGsap();
+        // initGsap resolves on its own handled-failure path; the catch keeps
+        // an unexpected rejection from becoming an unhandled promise
+        // rejection inside this fire-and-forget loop.
+        try {
+          await initGsap();
+        } catch (error) {
+          console.warn(
+            JSON.stringify({
+              action: 'hero_gsap_retry_failed',
+              attempt,
+              error: error instanceof Error ? error.message : String(error),
+            }),
+          );
+        }
         if (!active) return;
         if (getSplitText() !== null) {
           setGsapReady(true);
@@ -82,6 +95,18 @@ export function HeroReveal({ children }: HeroRevealProps) {
         if (attempt < maxAttempts) {
           await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
         }
+      }
+      // Retry exhausted without the plugin: the char entrance stays off for
+      // this mount. Make the degradation diagnosable instead of silent —
+      // this is the exact failure class the readiness gate exists for.
+      if (active) {
+        console.warn(
+          JSON.stringify({
+            action: 'hero_gsap_unavailable',
+            attempts: maxAttempts,
+            note: 'hero char entrance disabled for this mount',
+          }),
+        );
       }
     })();
     return () => {
