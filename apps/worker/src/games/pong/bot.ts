@@ -21,6 +21,8 @@ interface PendingReaction {
   readyAtNs: bigint;
   targetY: number;
   sequenceNumber: number;
+  /** True once the first emission of this approach has been logged. */
+  logged: boolean;
 }
 
 interface BotGameState {
@@ -29,6 +31,10 @@ interface BotGameState {
   lastBallVxSign: number;
   lastSeqNumber: number;
   lastEmitNs: bigint; // Throttle emissions to ~30Hz (design §5.5)
+  /** Ball position at the last prediction — re-predict only when it moved. */
+  lastPredictX: number;
+  lastPredictY: number;
+  lastPredictNs: bigint;
 }
 
 interface DifficultyParams {
@@ -47,6 +53,14 @@ const PADDLE_MIN_Y = PADDLE_HEIGHT / 2;
 const PADDLE_MAX_Y = FIELD_HEIGHT - PADDLE_HEIGHT / 2;
 const P2_PADDLE_X = FIELD_WIDTH - PADDLE_MARGIN - 6;
 const VALID_DIFFICULTIES: BotDifficulty[] = ['easy', 'normal', 'hard'];
+
+/** Re-predict at most every 100 ms while the ball is approaching. Keeps the
+ *  bot reactive to wall bounces and re-serves without jittering the target
+ *  when the ball state is static between ticks. */
+const REPREDICT_INTERVAL_NS = 100_000_000n;
+/** Minimum ball displacement (game units) since the last prediction before
+ *  a re-prediction is worth a fresh noise draw. */
+const REPREDICT_MIN_DELTA = 1;
 
 /**
  * Box-Muller Gaussian noise. Always consumes exactly 2 prng() calls regardless
@@ -83,47 +97,70 @@ export class PongBot {
     const slot = game.botSlot ?? 2;
     const botState = this.getOrCreateBotState(game, slot);
     const currentVxSign = Math.sign(game.ball.vx);
+    const towardBot = slot === 2 ? currentVxSign > 0 : currentVxSign < 0;
 
-    if (currentVxSign !== botState.lastBallVxSign) {
-      botState.lastBallVxSign = currentVxSign;
-      // Predict when ball travels toward the bot's paddle.
-      // Slot 2 (right edge): predict when vx > 0. Slot 1 (left edge): vx < 0.
-      const towardBot = slot === 2 ? currentVxSign > 0 : currentVxSign < 0;
-      if (towardBot) {
-        const predictedY = this.predictBallY(game, botState.prng, slot);
+    if (!towardBot) {
+      if (currentVxSign !== botState.lastBallVxSign) {
+        botState.lastBallVxSign = currentVxSign;
+      }
+      botState.pending = null;
+      return null;
+    }
+
+    // Ball is approaching: predict on approach start, then re-predict on a
+    // throttled cadence whenever the ball actually moved. Sign changes alone
+    // are NOT sufficient — a re-serve after a miss keeps the same vx sign
+    // and would otherwise freeze the bot for the rest of the game.
+    const ballMovedSincePredict =
+      Math.abs(game.ball.x - botState.lastPredictX) > REPREDICT_MIN_DELTA ||
+      Math.abs(game.ball.y - botState.lastPredictY) > REPREDICT_MIN_DELTA;
+    const repredictThrottleElapsed =
+      currentTimeNs - botState.lastPredictNs >= REPREDICT_INTERVAL_NS;
+
+    if (!botState.pending || (ballMovedSincePredict && repredictThrottleElapsed)) {
+      const predictedY = this.predictBallY(game, botState.prng, slot);
+      if (botState.pending) {
+        // Re-prediction mid-approach: update the target, keep the reaction
+        // gate (the bot has already "reacted" to this approach).
+        botState.pending.targetY = predictedY;
+      } else {
         const delayNs = BigInt(Math.round(this.params.reactionDelayMs * 1_000_000));
         botState.pending = {
           readyAtNs: currentTimeNs + delayNs,
           targetY: predictedY,
           sequenceNumber: botState.lastSeqNumber + 1,
+          logged: false,
         };
         botState.lastEmitNs = 0n; // Reset for the new approach
-      } else {
-        botState.pending = null;
       }
+      botState.lastPredictX = game.ball.x;
+      botState.lastPredictY = game.ball.y;
+      botState.lastPredictNs = currentTimeNs;
     }
+    botState.lastBallVxSign = currentVxSign;
 
     if (botState.pending && currentTimeNs >= botState.pending.readyAtNs) {
       const emitIntervalNs = 33_333_333n; // ~30 Hz (1/30 s in nanoseconds)
       if (currentTimeNs - botState.lastEmitNs >= emitIntervalNs) {
         botState.lastEmitNs = currentTimeNs;
-        const { targetY } = botState.pending;
+        const pending = botState.pending;
         const sequenceNumber = ++botState.lastSeqNumber;
         // First emission of this approach — log for production evidence (design §5.5)
-        if (sequenceNumber === botState.pending.sequenceNumber) {
+        if (!pending.logged) {
+          pending.logged = true;
           const currentY = slot === 1 ? game.p1Y : game.p2Y;
           logger.info('pong:bot_approach', {
             duelId: game.duelId,
             slot,
-            targetY,
+            targetY: pending.targetY,
             currentY,
-            delta: targetY - currentY,
+            delta: pending.targetY - currentY,
           });
         }
         return {
           playerSlot: slot,
           sequenceNumber,
-          paddleY: targetY,
+          paddleY: pending.targetY,
           receivedAtNs: currentTimeNs,
         };
       }
@@ -153,7 +190,16 @@ export class PongBot {
       // uncorrelated from the physics PRNG that PongGameManager owns in
       // `rngByDuel` (both are seeded by `game.seed`).
       const prng = mulberry32(game.seed + slot * 0x9e3779b1);
-      s = { prng, pending: null, lastBallVxSign: 0, lastSeqNumber: 0, lastEmitNs: 0n };
+      s = {
+        prng,
+        pending: null,
+        lastBallVxSign: 0,
+        lastSeqNumber: 0,
+        lastEmitNs: 0n,
+        lastPredictX: 0,
+        lastPredictY: 0,
+        lastPredictNs: 0n,
+      };
       this.perGame.set(game.duelId, s);
     }
     return s;
@@ -161,20 +207,31 @@ export class PongBot {
 
   private predictBallY(game: PongGameState, prng: () => number, slot: 1 | 2): number {
     const { ball } = game;
+    let paddleX: number;
+    let fallbackY: number;
     if (slot === 2) {
       // P2 paddle at right edge — predicts when ball moves right (vx > 0)
-      if (ball.vx <= 0) return game.p2Y;
-      const timeToReach = (P2_PADDLE_X - ball.x) / ball.vx;
-      const rawY = ball.y + ball.vy * timeToReach;
-      const noisy = rawY + gaussianNoise(prng, this.params.noiseSigma);
-      return Math.max(PADDLE_MIN_Y, Math.min(PADDLE_MAX_Y, noisy));
+      paddleX = P2_PADDLE_X;
+      fallbackY = game.p2Y;
+    } else {
+      // Slot 1 — mirror: paddle at left edge, predicts when ball moves left (vx < 0)
+      paddleX = PADDLE_MARGIN + 6; // matches physics.ts paddle X for left side
+      fallbackY = game.p1Y;
     }
-    // Slot 1 — mirror: paddle at left edge, predicts when ball moves left (vx < 0)
-    const P1_PADDLE_X = PADDLE_MARGIN + 6; // matches physics.ts paddle X for left side
-    if (ball.vx >= 0) return game.p1Y;
-    const timeToReach = (P1_PADDLE_X - ball.x) / ball.vx;
-    const rawY = ball.y + ball.vy * timeToReach;
-    const noisy = rawY + gaussianNoise(prng, this.params.noiseSigma);
+    const movingToward = slot === 2 ? ball.vx > 0 : ball.vx < 0;
+    if (!movingToward) return fallbackY;
+    const timeToReach = (paddleX - ball.x) / ball.vx;
+    return this.reflectAndClamp(ball.y + ball.vy * timeToReach, prng);
+  }
+
+  /** Fold a raw trajectory Y into the field with wall-bounce reflection, add
+   *  Gaussian noise, and clamp to the paddle range. */
+  private reflectAndClamp(rawY: number, prng: () => number): number {
+    const period = 2 * FIELD_HEIGHT;
+    let m = rawY % period;
+    if (m < 0) m += period;
+    const reflected = m <= FIELD_HEIGHT ? m : period - m;
+    const noisy = reflected + gaussianNoise(prng, this.params.noiseSigma);
     return Math.max(PADDLE_MIN_Y, Math.min(PADDLE_MAX_Y, noisy));
   }
 }
