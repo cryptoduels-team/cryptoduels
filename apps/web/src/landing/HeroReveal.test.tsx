@@ -32,6 +32,9 @@ vi.mock('@gsap/react', async () => {
 vi.mock('@/landing/gsap-config', () => ({
   quickTo: mockQuickTo,
   getSplitText: vi.fn(() => splitCtorState.ctor),
+  // Resolves immediately; HR.6 relies on the component's bounded retry to
+  // re-poll getSplitText after the simulated slow chunk "arrives".
+  initGsap: vi.fn(async () => {}),
 }));
 
 Object.defineProperty(window, 'matchMedia', {
@@ -54,6 +57,7 @@ afterEach(() => {
   // Defensive DOM isolation: RTL auto-cleanup is not guaranteed without vitest
   // globals; explicit cleanup keeps leaked nodes from confusing getBy queries.
   cleanup();
+  splitCtorState.ctor = null;
   (window.matchMedia as ReturnType<typeof vi.fn>).mockImplementation((query: string) => ({
     matches: false,
     media: query,
@@ -90,6 +94,10 @@ describe('HeroReveal', () => {
     // "rotateY" alias re-introduces the production warning spam (every
     // resetTo misses the compound-transform PropTween). Pin the contract at
     // the component level: canonical property name + initial value seed.
+    // The follower is gated on gsapReady, so the lazy plugin must be present.
+    splitCtorState.ctor = Object.assign(vi.fn(), {
+      create: vi.fn(() => ({ chars: [], revert: vi.fn() })),
+    });
     render(
       <HeroReveal>
         <div className="hero-visual" />
@@ -104,10 +112,48 @@ describe('HeroReveal', () => {
     );
   });
 
+  it('HR.6 — slow chunk: split runs once the lazy plugin resolves (live-deploy race)', async () => {
+    // Live deploy 2026-10-03: hydration beat the gsap-config chunk, so
+    // getSplitText() was null at mount and the split was silently skipped
+    // FOREVER (h1Children=0 on production). The readiness gate must re-run
+    // the split effect once the bounded retry observes the plugin. Here the
+    // ctor "arrives" right after mount (inside attempt-1's await window).
+    render(
+      <HeroReveal>
+        <div className="hero-headline">
+          <h1>Duelos por USDC.</h1>
+        </div>
+      </HeroReveal>,
+    );
+    expect(document.querySelectorAll('.hero-char').length).toBe(0);
+
+    // The chunk "arrives": the retry loop observes it on attempt 1's
+    // post-initGsap check and the gsapReady bump re-runs the split effect.
+    const fakeInstance = {
+      chars: [document.createElement('span')],
+      revert: vi.fn(),
+    };
+    const createSpy = vi.fn(() => fakeInstance);
+    splitCtorState.ctor = Object.assign(vi.fn(), { create: createSpy });
+
+    await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    const [target, vars] = createSpy.mock.calls[0] as unknown as [
+      HTMLElement,
+      { autoSplit?: boolean; charsClass?: string },
+    ];
+    expect(target.tagName).toBe('H1');
+    expect(vars.autoSplit).toBe(true);
+    expect(vars.charsClass).toBe('hero-char');
+  });
+
   it('HR.4 — cleanup runs on unmount (mock forwards the function cleanup)', () => {
     // Review advisory R3-heroreveal-cleanup-contract: the mock forwards
     // function cleanups from the useGSAP callback; assert the cleanup path
-    // is actually exercised — listeners are removed on unmount.
+    // is actually exercised — listeners are removed on unmount. The listener
+    // wiring lives in the gsapReady-gated follower effect.
+    splitCtorState.ctor = Object.assign(vi.fn(), {
+      create: vi.fn(() => ({ chars: [], revert: vi.fn() })),
+    });
     const removeSpy = vi.spyOn(EventTarget.prototype, 'removeEventListener');
     const { unmount } = render(
       <HeroReveal>

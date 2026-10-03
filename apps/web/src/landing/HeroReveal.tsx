@@ -18,8 +18,8 @@ import { useGSAP } from '@gsap/react';
  */
 import gsap from 'gsap';
 import type { MouseEvent, ReactNode } from 'react';
-import { useRef } from 'react';
-import { getSplitText, quickTo } from '@/landing/gsap-config';
+import { useEffect, useRef, useState } from 'react';
+import { getSplitText, initGsap, quickTo } from '@/landing/gsap-config';
 
 export interface HeroRevealProps {
   children: ReactNode;
@@ -54,49 +54,118 @@ interface SplitTextConstructor {
 export function HeroReveal({ children }: HeroRevealProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // Readiness gate for the LAZILY loaded GSAP plugins (SplitText lives behind
+  // initGsap()'s dynamic imports). Production report 2026-10-03 (live deploy):
+  // hydration can beat the chunk resolution, so getSplitText() was null when
+  // this component mounted — the char-entrance split was silently skipped and
+  // NEVER retried (the headline block still slid, which reads as a truncated
+  // animation). quickTo has the same dependency: with the core not yet
+  // registered it returns a permanent no-op setter. LandingSmoothProvider
+  // already solves this class of race with a bounded retry + state bump;
+  // this component now uses the same pattern. The static gsap import (used
+  // by the reveal timeline) has no chunk race, so that effect stays
+  // dependency-free.
+  const [gsapReady, setGsapReady] = useState(() => getSplitText() !== null);
+
+  useEffect(() => {
+    if (gsapReady) return;
+    let active = true;
+    const maxAttempts = 3;
+    (async () => {
+      for (let attempt = 1; active && attempt <= maxAttempts; attempt++) {
+        await initGsap();
+        if (!active) return;
+        if (getSplitText() !== null) {
+          setGsapReady(true);
+          return;
+        }
+        if (attempt < maxAttempts) {
+          await new Promise((resolve) => setTimeout(resolve, 250 * attempt));
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [gsapReady]);
+
+  // ── Timeline: sequential hero reveal (static gsap — no chunk race) ──
   useGSAP(
     () => {
       const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const duration = prefersReduced ? 0 : 1.0;
 
-      // ── SplitText — character entrance for the hero headline ─────
-      // Official autoSplit + onSplit pattern (gsap.com/docs/v3/Plugins/
-      // SplitText): on F5 the JS bundle executes before the webfonts finish,
-      // so a plain split measures char positions with the FALLBACK font and
-      // the font swap corrupts the animation (flicker / broken reveal).
-      // autoSplit: true reverts and re-splits when fonts load, and onSplit
-      // re-creates the tween against the fresh chars — SplitText reverts the
-      // old one and syncs totalTime, so the reveal stays seamless.
-      let split: SplitTextInstance | null = null;
-      if (!prefersReduced) {
-        const splitCtor = getSplitText();
-        if (splitCtor) {
-          // Use containerRef.current scoped to the wrapper; falls back to
-          // document for SSR-safe testing where the ref may not be set yet.
-          const scope = containerRef.current ?? document;
-          const headlineEl = scope.querySelector<HTMLElement>(
-            '.hero-headline h1, .hero-headline span[style]',
-          );
-          if (headlineEl && splitCtor instanceof Function) {
-            split = (splitCtor as unknown as SplitTextConstructor).create(headlineEl, {
-              type: 'chars',
-              charsClass: 'hero-char',
-              autoSplit: true,
-              onSplit: (self) =>
-                // Animate characters in with stagger (transform only).
-                gsap.from(self.chars, {
-                  y: 60,
-                  autoAlpha: 0,
-                  stagger: 0.02,
-                  duration: 0.6,
-                  ease: 'power3.out',
-                }),
-            });
-          }
-        }
-      }
+      const tl = gsap.timeline({ defaults: { ease: 'expo.out', duration } });
+      tl.fromTo('.hero-eyebrow', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 })
+        .fromTo('.hero-headline', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.5')
+        .fromTo('.hero-subheadline', { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.4')
+        .fromTo('.hero-ctas', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.3')
+        .fromTo('.hero-trust', { y: 20, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.2')
+        .fromTo(
+          '.hero-visual',
+          { autoAlpha: 0, scale: 0.97 },
+          { autoAlpha: 1, scale: 1, duration: 1 },
+          '-=0.6',
+        );
+    },
+    { scope: containerRef },
+  );
 
-      // ── Mouse follower (quickTo) ────────────────────────────────
+  // ── SplitText — character entrance for the hero headline ─────
+  // Official autoSplit + onSplit pattern (gsap.com/docs/v3/Plugins/
+  // SplitText): on F5 the JS bundle executes before the webfonts finish,
+  // so a plain split measures char positions with the FALLBACK font and
+  // the font swap corrupts the animation (flicker / broken reveal).
+  // autoSplit: true reverts and re-splits when fonts load, and onSplit
+  // re-creates the tween against the fresh chars — SplitText reverts the
+  // old one and syncs totalTime, so the reveal stays seamless.
+  // Gated on gsapReady: only runs once the lazy chunk has resolved.
+  useGSAP(
+    () => {
+      if (!gsapReady) return;
+      const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (prefersReduced) return;
+
+      const splitCtor = getSplitText();
+      // gsapReady implies the config resolved, but keep the instanceof guard
+      // for mocked/test environments where the ctor may be any function.
+      if (!splitCtor || !(splitCtor instanceof Function)) return;
+
+      // Use containerRef.current scoped to the wrapper; falls back to
+      // document for SSR-safe testing where the ref may not be set yet.
+      const scope = containerRef.current ?? document;
+      const headlineEl = scope.querySelector<HTMLElement>(
+        '.hero-headline h1, .hero-headline span[style]',
+      );
+      if (!headlineEl) return;
+
+      const split = (splitCtor as unknown as SplitTextConstructor).create(headlineEl, {
+        type: 'chars',
+        charsClass: 'hero-char',
+        autoSplit: true,
+        onSplit: (self) =>
+          // Animate characters in with stagger (transform only).
+          gsap.from(self.chars, {
+            y: 60,
+            autoAlpha: 0,
+            stagger: 0.02,
+            duration: 0.6,
+            ease: 'power3.out',
+          }),
+      });
+
+      return () => {
+        split.revert();
+      };
+    },
+    { scope: containerRef, dependencies: [gsapReady], revertOnUpdate: true },
+  );
+
+  // ── Mouse follower (quickTo) — needs the registered core ────
+  useGSAP(
+    () => {
+      if (!gsapReady) return;
+
       const visualRef = containerRef.current?.querySelector<HTMLElement>('.hero-visual');
       // "rotationY" is the canonical GSAP transform property name. Passing the
       // alias "rotateY" made every resetTo() miss its PropTween (CSSPlugin
@@ -113,7 +182,6 @@ export function HeroReveal({ children }: HeroRevealProps) {
         0,
       );
 
-      // ── Mouse listeners ─────────────────────────────────────────
       const onMouseMove = (e: MouseEvent) => {
         const rect = containerRef.current?.getBoundingClientRect();
         if (!rect) return;
@@ -125,21 +193,6 @@ export function HeroReveal({ children }: HeroRevealProps) {
         rotateToX(0);
       };
 
-      // ── Timeline: sequential hero reveal ────────────────────────
-      const tl = gsap.timeline({ defaults: { ease: 'expo.out', duration } });
-      tl.fromTo('.hero-eyebrow', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 })
-        .fromTo('.hero-headline', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.5')
-        .fromTo('.hero-subheadline', { y: 24, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.4')
-        .fromTo('.hero-ctas', { y: 30, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.3')
-        .fromTo('.hero-trust', { y: 20, autoAlpha: 0 }, { y: 0, autoAlpha: 1 }, '-=0.2')
-        .fromTo(
-          '.hero-visual',
-          { autoAlpha: 0, scale: 0.97 },
-          { autoAlpha: 1, scale: 1, duration: 1 },
-          '-=0.6',
-        );
-
-      // ── Wire & cleanup ──────────────────────────────────────
       // Capture the container NOW: on unmount React detaches refs before
       // running passive cleanups, so containerRef.current is already null at
       // cleanup time and the optional-chained form was a silent no-op
@@ -155,10 +208,9 @@ export function HeroReveal({ children }: HeroRevealProps) {
       return () => {
         container?.removeEventListener('mousemove', onMouseMove as unknown as EventListener);
         container?.removeEventListener('mouseleave', onMouseLeave as unknown as EventListener);
-        split?.revert();
       };
     },
-    { scope: containerRef },
+    { scope: containerRef, dependencies: [gsapReady], revertOnUpdate: true },
   );
 
   return <div ref={containerRef}>{children}</div>;
