@@ -41,27 +41,82 @@ let _useGSAP: typeof import('@gsap/react').useGSAP | null = null;
 
 let _splitText: typeof import('gsap/SplitText').SplitText | null = null;
 let _scrollSmoother: typeof import('gsap/ScrollSmoother').ScrollSmoother | null = null;
+let _scrollTrigger: typeof import('gsap/ScrollTrigger').ScrollTrigger | null = null;
 let _initPromise: Promise<void> | null = null;
+
+/** Schedule ONE ScrollTrigger.refresh() once webfonts finish loading.
+ *
+ * F5 race (production report 2026-10-03): on page reload the JS bundle
+ * arrives from cache BEFORE the webfonts finish, so useGSAP effects run and
+ * ScrollTrigger measures start/end positions against the FALLBACK font.
+ * When the real font swaps in (font-display: swap), the layout shifts and
+ * every measured trigger is misaligned — landing animations flicker and
+ * play corrupted. Client-side navigation is immune (fonts already loaded),
+ * and on direct entry the chunks arrive after the fonts, which is why the
+ * bug only reproduced on refresh.
+ *
+ * Official remedy: recalculate all ScrollTrigger positions once fonts are
+ * ready (gsap.com/docs/v3/Plugins/ScrollTrigger — refresh() "recalculates
+ * the positioning of all of the ScrollTriggers"). Scheduling happens right
+ * after plugin registration: if fonts already resolved (direct entry), the
+ * refresh fires before any trigger exists and is a harmless no-op — the
+ * later-created triggers measure with fonts already loaded. If fonts are
+ * still pending (F5), the refresh lands after creation and realigns them.
+ *
+ * Called exactly once per module instance: only _loadGsap() invokes it, and
+ * the _initPromise cache means the success path (the only path that reaches
+ * here) runs at most once — a failed registration never reaches this point,
+ * so the retry path schedules on its own successful run.
+ */
+function scheduleFontsReadyRefresh(): void {
+  if (typeof document === 'undefined' || !_scrollTrigger) return;
+  const ready = document.fonts?.ready;
+  if (!ready) return;
+  // MDN/spec: fonts.ready only resolves. The rejection handler is defensive
+  // (engine-level anomalies) and keeps the module's structured-log contract:
+  // a silent failure here would leave F5 animations misaligned with no
+  // diagnosable trace. Covered by GC.9.
+  void ready
+    .then(() => {
+      _scrollTrigger?.refresh();
+    })
+    .catch((error: unknown) => {
+      console.warn(
+        JSON.stringify({
+          action: 'fonts_ready_refresh_failed',
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    });
+}
 
 async function _loadGsap(): Promise<void> {
   if (_gsap && _useGSAP && _splitText && _scrollSmoother) return;
   try {
-    const [core, react, split, smoother] = await Promise.all([
+    const [core, react, split, smoother, scrollTrigger] = await Promise.all([
       import('gsap'),
       import('@gsap/react'),
       import('gsap/SplitText'),
       import('gsap/ScrollSmoother'),
+      import('gsap/ScrollTrigger'),
     ]);
     const gsapCore = core.default;
     // Register BEFORE exposing anything: if registration throws, the getters
     // stay null. Exposing loaded-but-unregistered plugins would let consumers
     // run them — the exact production crash class this module fixes
     // (review advisory R3-regfail).
-    gsapCore.registerPlugin(react.useGSAP, split.SplitText, smoother.ScrollSmoother);
+    gsapCore.registerPlugin(
+      react.useGSAP,
+      split.SplitText,
+      smoother.ScrollSmoother,
+      scrollTrigger.ScrollTrigger,
+    );
     _gsap = gsapCore;
     _useGSAP = react.useGSAP;
     _splitText = split.SplitText;
     _scrollSmoother = smoother.ScrollSmoother;
+    _scrollTrigger = scrollTrigger.ScrollTrigger;
+    scheduleFontsReadyRefresh();
   } catch (error) {
     // Allow a later retry: drop the cached promise so the next initGsap()
     // re-attempts the load. A transient chunk-fetch or registration failure
