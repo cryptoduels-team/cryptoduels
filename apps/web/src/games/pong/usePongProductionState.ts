@@ -7,13 +7,22 @@
  */
 
 import {
+  clampPaddleY,
   FIELD_HEIGHT,
   FIELD_WIDTH,
+  MAX_PADDLE_SPEED,
   type PongState,
   SERVE_PAUSE_MS,
 } from '@cryptoduels/shared/games/pong/physics';
 import type { ServerMessage } from '@cryptoduels/shared/types/message';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import {
+  type MutableRefObject,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { applySnapshot } from '@/games/pong/applySnapshot';
 import {
   type BallInterpolator,
@@ -34,12 +43,21 @@ import { useWsContext, type WsMessageListener } from '@/ws/WebSocketProvider';
 
 export interface UsePongProductionStateProps {
   canvasRef: RefObject<HTMLCanvasElement | null>;
+  /** Shared with usePongInput — keyboard key state, consumed by the rAF loop. */
+  keysDownRef: MutableRefObject<Set<string>>;
   duelId: string;
   playerAddress: `0x${string}`;
   opponentAddress: `0x${string}`;
   playerSide: 'first' | 'second';
   onGameOver: (result: GameResult) => void;
 }
+
+/**
+ * Throttle for keyboard→server paddle_input dispatch. Matches the 30 Hz
+ * pointer throttle in usePongInput so one input source cannot flood the WS
+ * connection (the server's paddle_input bucket is 40 @ 30/s refill).
+ */
+const KEYBOARD_DISPATCH_THROTTLE_MS = 33;
 
 export interface UsePongProductionStateReturn {
   mouseYRef: RefObject<number>;
@@ -49,6 +67,7 @@ export interface UsePongProductionStateReturn {
 
 export function usePongProductionState({
   canvasRef,
+  keysDownRef,
   duelId,
   playerAddress,
   opponentAddress,
@@ -67,7 +86,20 @@ export function usePongProductionState({
   // Ball entity interpolation (Gaffer on Games): render one 30 Hz snapshot
   // interval behind, lerping between the last two samples — raw positions
   // jump ~23 units per snapshot at max speed, wider than a paddle.
-  const ballInterpolatorRef = useRef<BallInterpolator>(createBallInterpolator());
+  // Lazy init: createBallInterpolator() only on first render (the object is
+  // never replaced afterwards). Plain `useRef(createBallInterpolator())`
+  // re-runs the factory on every render (react-doctor/rerender-lazy-ref-init).
+  const ballInterpolatorRef = useRef<BallInterpolator | null>(null);
+  if (ballInterpolatorRef.current === null) {
+    ballInterpolatorRef.current = createBallInterpolator();
+  }
+  // TS cannot narrow ref.current across closures — this stable accessor
+  // carries the invariant set above (non-null for the hook's lifetime).
+  const getInterpolator = useCallback((): BallInterpolator => {
+    const interp = ballInterpolatorRef.current;
+    if (interp === null) throw new Error('ball interpolator not initialised');
+    return interp;
+  }, []);
   // Serving overlay: the worker sets serving=false once at game creation and
   // then only ever sets serving=true on a score — it never flips back to
   // false (immediate re-serve is accepted design), so the raw flag would
@@ -87,6 +119,8 @@ export function usePongProductionState({
   });
 
   const [hasGameStart, setHasGameStart] = useState(false);
+  // Last frame that dispatched a keyboard-derived paddle_input (30 Hz cap).
+  const lastKeyboardDispatchMsRef = useRef<number>(-Infinity);
 
   // Ref-mirror keeps `onGameOver` stable without re-subscribing the WS effect.
   const onGameOverRef = useRef(onGameOver);
@@ -147,7 +181,7 @@ export function usePongProductionState({
 
         // Ball sample for entity interpolation (arrival clock = performance.now,
         // the same origin rAF timestamps use).
-        pushSample(ballInterpolatorRef.current, {
+        pushSample(getInterpolator(), {
           x: snap.ball.x,
           y: snap.ball.y,
           vx: snap.ball.vx,
@@ -196,9 +230,14 @@ export function usePongProductionState({
     };
 
     return wsCtx.subscribe(listener);
-  }, [duelId, playerAddress, opponentAddress, wsCtx.subscribe]);
+  }, [duelId, playerAddress, opponentAddress, wsCtx.subscribe, getInterpolator]);
 
   function onPaddleTarget(targetY: number) {
+    // R4 fix: after pong:game_over no further input may be queued — the
+    // paddle visibly froze at the final score (production report: the player
+    // could still move after the 5th point). The worker no-ops these anyway
+    // (game removed), but the client must not keep gliding either.
+    if (gameOverFiredRef.current) return;
     // Stale game inputs must never be queued — the next input after reconnect supersedes them.
     if (wsCtx.state !== 'connected') return;
     const predictor = predictorRef.current;
@@ -214,9 +253,10 @@ export function usePongProductionState({
     wsCtx.send({ type: 'pong:resign', payload: { duelId } });
   }
 
-  // Per-frame state advance: predicted paddle glide (same interpolatePaddle
-  // clamp the server runs — the visual paddle can no longer outrun the
-  // physical one), interpolated ball render position, serving overlay expiry.
+  // Per-frame state advance: keyboard input → gliding target, predicted
+  // paddle glide (same interpolatePaddle clamp the server runs — the visual
+  // paddle can no longer outrun the physical one), interpolated ball render
+  // position, serving overlay expiry.
   // R1 fix (CRITICAL): this MUST be the single rAF loop — a second call would
   // run two rAF loops drawing the same canvas (double draw per frame).
   usePongRafLoop({
@@ -224,14 +264,37 @@ export function usePongProductionState({
     stateRef,
     enabled: hasGameStart,
     onFrame: (dtMs, nowMs) => {
+      // R4 fix: after game_over the frame keeps drawing the frozen final
+      // state — no input, no integration, no overlay updates.
+      if (gameOverFiredRef.current) return;
+
       const state = stateRef.current;
       const predictor = predictorRef.current;
+
+      // R4 fix (production report: arrow keys dead in production mode):
+      // usePongInput fills keysDownRef but only the MOCK loop consumed it.
+      // Translate held keys into a target gliding at the server clamp and
+      // dispatch it through the same throttled path as pointer input.
+      const keys = keysDownRef.current;
+      const direction =
+        (keys.has('arrowdown') || keys.has('s') ? 1 : 0) -
+        (keys.has('arrowup') || keys.has('w') ? 1 : 0);
+      if (direction !== 0 && predictor && dtMs > 0) {
+        mouseYRef.current = clampPaddleY(
+          mouseYRef.current + direction * MAX_PADDLE_SPEED * (dtMs / 1000),
+        );
+        if (nowMs - lastKeyboardDispatchMsRef.current >= KEYBOARD_DISPATCH_THROTTLE_MS) {
+          lastKeyboardDispatchMsRef.current = nowMs;
+          onPaddleTarget(mouseYRef.current);
+        }
+      }
+
       if (predictor && dtMs > 0) {
         // mySideRef is authoritative here (game_start may arrive post-render).
         const paddleKey = mySideRef.current === 'left' ? ('p1Y' as const) : ('p2Y' as const);
         state[paddleKey] = integrateLocalPaddle(predictor, dtMs);
       }
-      const ball = interpolateBall(ballInterpolatorRef.current, nowMs);
+      const ball = interpolateBall(getInterpolator(), nowMs);
       if (ball) {
         state.ball.x = ball.x;
         state.ball.y = ball.y;
