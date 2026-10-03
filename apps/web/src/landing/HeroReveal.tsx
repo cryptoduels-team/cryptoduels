@@ -34,6 +34,19 @@ interface SplitTextInstance {
   revert: () => void;
 }
 
+interface SplitTextVars {
+  type?: string;
+  charsClass?: string;
+  /** Official v3.13+ flag: re-split when fonts finish loading (F5 race). */
+  autoSplit?: boolean;
+  /** Runs on every split/re-split; returned animations are time-synced. */
+  onSplit?: (self: SplitTextInstance) => unknown;
+}
+
+interface SplitTextConstructor {
+  create: (target: string | HTMLElement, vars?: SplitTextVars) => SplitTextInstance;
+}
+
 // ─── Main component ──────────────────────────────────────────────────
 
 export function HeroReveal({ children }: HeroRevealProps) {
@@ -45,6 +58,13 @@ export function HeroReveal({ children }: HeroRevealProps) {
       const duration = prefersReduced ? 0 : 1.0;
 
       // ── SplitText — character entrance for the hero headline ─────
+      // Official autoSplit + onSplit pattern (gsap.com/docs/v3/Plugins/
+      // SplitText): on F5 the JS bundle executes before the webfonts finish,
+      // so a plain split measures char positions with the FALLBACK font and
+      // the font swap corrupts the animation (flicker / broken reveal).
+      // autoSplit: true reverts and re-splits when fonts load, and onSplit
+      // re-creates the tween against the fresh chars — SplitText reverts the
+      // old one and syncs totalTime, so the reveal stays seamless.
       let split: SplitTextInstance | null = null;
       if (!prefersReduced) {
         const splitCtor = getSplitText();
@@ -56,22 +76,19 @@ export function HeroReveal({ children }: HeroRevealProps) {
             '.hero-headline h1, .hero-headline span[style]',
           );
           if (headlineEl && splitCtor instanceof Function) {
-            split = new (
-              splitCtor as new (
-                target: string | HTMLElement,
-                vars?: { type?: string; charsClass?: string },
-              ) => { chars: HTMLElement[]; revert: () => void }
-            )(headlineEl, {
+            split = (splitCtor as unknown as SplitTextConstructor).create(headlineEl, {
               type: 'chars',
               charsClass: 'hero-char',
-            });
-            // Animate characters in with stagger (transform only).
-            gsap.from(split.chars, {
-              y: 60,
-              autoAlpha: 0,
-              stagger: 0.02,
-              duration: 0.6,
-              ease: 'power3.out',
+              autoSplit: true,
+              onSplit: (self) =>
+                // Animate characters in with stagger (transform only).
+                gsap.from(self.chars, {
+                  y: 60,
+                  autoAlpha: 0,
+                  stagger: 0.02,
+                  duration: 0.6,
+                  ease: 'power3.out',
+                }),
             });
           }
         }
