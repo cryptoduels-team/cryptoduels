@@ -68,8 +68,9 @@ export function usePongProductionState({
   // interval behind, lerping between the last two samples — raw positions
   // jump ~23 units per snapshot at max speed, wider than a paddle.
   const ballInterpolatorRef = useRef<BallInterpolator>(createBallInterpolator());
-  // Serving overlay: the worker sets serving=true on every score and NEVER
-  // clears it (immediate re-serve is accepted design) — the raw flag would
+  // Serving overlay: the worker sets serving=false once at game creation and
+  // then only ever sets serving=true on a score — it never flips back to
+  // false (immediate re-serve is accepted design), so the raw flag would
   // stick "Sirviendo..." for the rest of the match. The client owns the
   // overlay duration: 800 ms from the first snapshot showing the goal.
   const servingUntilRef = useRef<number>(-1);
@@ -108,8 +109,6 @@ export function usePongProductionState({
     setHasGameStart(true);
     wsCtx.dispatch({ type: 'CLEAR_PENDING_PONG_GAME_START' });
   });
-
-  usePongRafLoop({ canvasRef, stateRef, enabled: hasGameStart });
 
   useEffect(() => {
     const listener: WsMessageListener = (msg: ServerMessage) => {
@@ -218,6 +217,8 @@ export function usePongProductionState({
   // Per-frame state advance: predicted paddle glide (same interpolatePaddle
   // clamp the server runs — the visual paddle can no longer outrun the
   // physical one), interpolated ball render position, serving overlay expiry.
+  // R1 fix (CRITICAL): this MUST be the single rAF loop — a second call would
+  // run two rAF loops drawing the same canvas (double draw per frame).
   usePongRafLoop({
     canvasRef,
     stateRef,

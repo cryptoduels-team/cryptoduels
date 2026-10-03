@@ -127,6 +127,10 @@ async function lastDrawnState(): Promise<
 function driveFrame(now: number): void {
   const cb = [...rafCallbacks.values()].at(-1);
   if (!cb) throw new Error('no rAF callback scheduled');
+  // One-shot semantics: the fired entry leaves the pending set before the
+  // callback body re-schedules itself.
+  const entry = [...rafCallbacks.entries()].find(([, c]) => c === cb);
+  if (entry) rafCallbacks.delete(entry[0]);
   cb(now);
 }
 
@@ -224,7 +228,12 @@ describe('usePongProductionState', () => {
       rafCallbacks.set(id, cb);
       return id;
     });
-    vi.stubGlobal('cancelAnimationFrame', cancelAnimationFrameSpy);
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => {
+      cancelAnimationFrameSpy(id);
+      rafCallbacks.delete(id);
+    });
+    // driveFrame removes fired callbacks: rAF callbacks are one-shot, so a
+    // fired entry is no longer pending (keeps live-loop counts accurate).
   });
 
   afterEach(() => {
@@ -776,5 +785,33 @@ describe('usePongProductionState', () => {
 
     driveFrame(t0 + 900);
     expect((await lastDrawnState())?.serving).toBe(false);
+  });
+
+  it('NP.5 — exactly ONE live rAF loop (R1 regression: double loop double-drew the canvas)', async () => {
+    // R1 CRITICAL fix: the hook used to call usePongRafLoop twice (a legacy
+    // render-only call plus the new onFrame call) — two rAF loops drawing the
+    // same canvas every frame. The merged single call must leave exactly one
+    // live rAF callback scheduled.
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    driveFrame(performance.now());
+    expect(rafCallbacks.size).toBe(1);
   });
 });

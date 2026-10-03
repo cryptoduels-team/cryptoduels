@@ -28,9 +28,14 @@ export function WalletOverviewInner() {
   useEffect(() => {
     if (!IS_MOCK_MODE) return;
     let active = true;
-    void import('@/wallet/data/mock-transactions').then((mod) => {
-      if (active) setMockTransactions(mod.MOCK_TRANSACTIONS);
-    });
+    void import('@/wallet/data/mock-transactions')
+      .then((mod) => {
+        if (active) setMockTransactions(mod.MOCK_TRANSACTIONS);
+      })
+      // R1 review: a failed chunk load must not surface an unhandled
+      // rejection — mock-mode tx history is cosmetic, the empty list is the
+      // safe degradation.
+      .catch(() => {});
     return () => {
       active = false;
     };
