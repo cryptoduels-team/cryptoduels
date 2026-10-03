@@ -34,8 +34,16 @@ export function WalletOverviewInner() {
       })
       // R1 review: a failed chunk load must not surface an unhandled
       // rejection — mock-mode tx history is cosmetic, the empty list is the
-      // safe degradation.
-      .catch(() => {});
+      // safe degradation. R2 review: keep a structured diagnostic so the
+      // failure is debuggable (repo logging convention).
+      .catch((err: unknown) => {
+        console.warn(
+          JSON.stringify({
+            action: 'mock-transactions:load_failed',
+            error: err instanceof Error ? err.message : String(err),
+          }),
+        );
+      });
     return () => {
       active = false;
     };
