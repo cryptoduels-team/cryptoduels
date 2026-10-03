@@ -1,6 +1,6 @@
 /**
  * Per-tick game step — the hot path extracted from `game-manager.ts` so the
- * manager file stays under the 400 LoC convention.
+ * manager file stays under the enforced 400-line cap.
  *
  * `stepPongGame` is a pure function modulo the state mutation it performs
  * in place: it drains the input queues, advances physics, applies paddle

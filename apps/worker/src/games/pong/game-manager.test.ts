@@ -364,7 +364,7 @@ describe('PongGameManager — per-game fault isolation', () => {
     });
   }
 
-  it('PGM.4 — a throw inside one game ends only that game (draw) and the loop keeps stepping others', () => {
+  it('PGM.9 — a throw inside one game ends only that game (draw) and the loop keeps stepping others', () => {
     const manager = makeManager();
     const onGameEnd = vi.fn();
     manager.setGameEndHandler(onGameEnd);
@@ -395,6 +395,9 @@ describe('PongGameManager — per-game fault isolation', () => {
     // Duel 2 ended fail-closed via the verifiable draw path (VRF draw-seed).
     const ended = vi.mocked(logger.error).mock.calls.find((c) => c[0] === 'pong:step_failed');
     expect(ended).toBeDefined();
+    if (!ended) throw new Error('pong:step_failed not logged');
+    const payload = ended[1] as { error?: string };
+    expect(payload.error).toBe('rng must return a finite value in [0, 1)');
     expect(onGameEnd).toHaveBeenCalledWith(
       expect.objectContaining({ winner: null, reason: 'draw' }),
     );

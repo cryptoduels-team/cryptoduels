@@ -13,6 +13,7 @@
 import {
   createInitialState,
   FIELD_HEIGHT,
+  FIELD_WIDTH,
   POINTS_TO_WIN,
   type PongState,
   SERVE_PAUSE_MS,
@@ -450,12 +451,14 @@ describe('usePongGameLoop — re-serve direction (worker parity, p2 side)', () =
     step(16); // ball exits left → p2 scores → re-serve toward p1 (left)
     expect(h.handles.stateRef.current.score.p2).toBe(4);
     expect(h.handles.stateRef.current.serving).toBe(true);
+    // Explicit non-overwrite proof: the ball is the score resetBall result
+    // (centered), not the needsServe initial 'right' serve. Asserted right
+    // after the score — after the serve pause the ball has already moved.
+    expect(h.handles.stateRef.current.ball.x).toBeCloseTo(FIELD_WIDTH / 2);
+    expect(h.handles.stateRef.current.ball.y).toBeCloseTo(FIELD_HEIGHT / 2);
     for (let t = 0; t < SERVE_PAUSE_MS + 64; t += 16) step(16);
     // Worker parity (step.ts): scorer p2 → towards 'left' → vx < 0.
     expect(h.handles.stateRef.current.ball.vx).toBeLessThan(0);
-    // Explicit non-overwrite proof: the ball is the score resetBall result
-    // (centered), not the needsServe initial 'right' serve.
-    expect(h.handles.stateRef.current.ball.y).toBeCloseTo(FIELD_HEIGHT / 2);
     h.unmount();
   });
 });

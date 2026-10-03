@@ -3,8 +3,9 @@
  *
  * Extracted from `game-manager.ts` to keep that file under the 400 LoC
  * convention. These functions mutate the passed-in state and socket refs
- * in place. The forfeit *action* (`setTimeout` / `endGame`) stays in
- * game-manager.ts so there is no circular dependency.
+ * in place. This module owns the forfeit grace timer (`armForfeitTimer`
+ * holds the `setTimeout`); `game-manager.ts` owns the timers map and the
+ * end-game callback, so there is no circular dependency.
  *
  * Lifecycle:
  *   1. `handleDisconnect` — WS socket drops → freeze paddle.
@@ -92,7 +93,7 @@ export function handleReconnect(
  * `GRACE_PERIOD_MS` elapses without a reconnect, the disconnected slot
  * forfeits and the opponent wins.
  *
- * Moved here from `game-manager.ts` (400 LoC convention) — the manager owns
+ * Moved here from `game-manager.ts` (enforced 400-line cap) — the manager owns
  * the timers map and passes it in, so ownership stays explicit and there is
  * no circular dependency.
  *
