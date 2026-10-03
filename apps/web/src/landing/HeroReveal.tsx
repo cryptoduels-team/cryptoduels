@@ -25,30 +25,6 @@ export interface HeroRevealProps {
   children: ReactNode;
 }
 
-// ─── SplitText types (mirrors gsap/SplitText runtime) ─────────────────
-
-interface SplitTextInstance {
-  chars: HTMLElement[];
-  words?: HTMLElement[];
-  lines?: HTMLElement[];
-  revert: () => void;
-}
-
-interface SplitTextVars {
-  type?: string;
-  charsClass?: string;
-  /** Official v3.13+ flag: re-split when fonts finish loading (F5 race). */
-  autoSplit?: boolean;
-  /** Runs on every split/re-split; returned animations are time-synced.
-   * Typed as the real GSAP contract: the returned tween (or undefined) is
-   * what SplitText reverts and re-syncs (totalTime) on each re-split. */
-  onSplit?: (self: SplitTextInstance) => gsap.core.Tween | undefined;
-}
-
-interface SplitTextConstructor {
-  create: (target: string | HTMLElement, vars?: SplitTextVars) => SplitTextInstance;
-}
-
 // ─── Main component ──────────────────────────────────────────────────
 
 export function HeroReveal({ children }: HeroRevealProps) {
@@ -152,9 +128,9 @@ export function HeroReveal({ children }: HeroRevealProps) {
       if (prefersReduced) return;
 
       const splitCtor = getSplitText();
-      // gsapReady implies the config resolved, but keep the instanceof guard
-      // for mocked/test environments where the ctor may be any function.
-      if (!splitCtor || !(splitCtor instanceof Function)) return;
+      // gsapReady implies the config resolved and the ctor is the typed
+      // mirror (the loader guarantees the shape once registration succeeds).
+      if (!splitCtor) return;
 
       // Use containerRef.current scoped to the wrapper; falls back to
       // document for SSR-safe testing where the ref may not be set yet.
@@ -164,7 +140,7 @@ export function HeroReveal({ children }: HeroRevealProps) {
       );
       if (!headlineEl) return;
 
-      const split = (splitCtor as unknown as SplitTextConstructor).create(headlineEl, {
+      const split = splitCtor.create(headlineEl, {
         type: 'chars',
         charsClass: 'hero-char',
         autoSplit: true,

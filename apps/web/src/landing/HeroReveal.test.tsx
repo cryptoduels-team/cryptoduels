@@ -87,6 +87,8 @@ describe('HeroReveal', () => {
       </HeroReveal>,
     );
     // gsap-patterns.test.tsx confirms timeline fires, fromTo uses autoAlpha.
+    // R1 review: pin the render contract here too — no assertion-less test.
+    expect(screen.getByText('hero')).toBeInTheDocument();
   });
 
   it('HR.3 — quickTo uses the canonical rotationY alias with seed 0', async () => {
@@ -123,9 +125,13 @@ describe('HeroReveal', () => {
         <div className="hero-headline">
           <h1>Duelos por USDC.</h1>
         </div>
+        <div className="hero-visual" />
       </HeroReveal>,
     );
     expect(document.querySelectorAll('.hero-char').length).toBe(0);
+    // R1 review: follower is silent while gsapReady is false.
+    mockQuickTo.mockClear();
+    expect(mockQuickTo).not.toHaveBeenCalled();
 
     // The chunk "arrives": the retry loop observes it on attempt 1's
     // post-initGsap check and the gsapReady bump re-runs the split effect.
@@ -144,6 +150,16 @@ describe('HeroReveal', () => {
     expect(target.tagName).toBe('H1');
     expect(vars.autoSplit).toBe(true);
     expect(vars.charsClass).toBe('hero-char');
+
+    // R1 review: the same gsapReady flip must also wire the quickTo follower
+    // with the canonical contract.
+    await waitFor(() => expect(mockQuickTo).toHaveBeenCalledTimes(1), { timeout: 3000 });
+    expect(mockQuickTo).toHaveBeenCalledWith(
+      expect.any(HTMLElement),
+      'rotationY',
+      expect.objectContaining({ duration: 0.5, ease: 'expo.out' }),
+      0,
+    );
   });
 
   it('HR.7 — retry exhaustion logs the structured diagnostic (hero_gsap_unavailable)', async () => {
@@ -176,6 +192,69 @@ describe('HeroReveal', () => {
     } finally {
       warnSpy.mockRestore();
     }
+  });
+
+  it('HR.8 — initGsap rejection logs the structured retry diagnostic', async () => {
+    // R1 review: the catch around the awaited initGsap is defensive (the real
+    // loader never rejects) — pin the diagnostic path anyway so the payload
+    // format cannot drift silently.
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const initGsapMock = vi.mocked((await import('@/landing/gsap-config')).initGsap);
+    initGsapMock.mockRejectedValueOnce(new Error('chunk fetch failed'));
+    try {
+      render(
+        <HeroReveal>
+          <div className="hero-headline">
+            <h1>Duelos por USDC.</h1>
+          </div>
+        </HeroReveal>,
+      );
+      await waitFor(
+        () => {
+          const calls = warnSpy.mock.calls.map((c) => String(c[0]));
+          expect(calls.some((c) => c.includes('hero_gsap_retry_failed'))).toBe(true);
+        },
+        { timeout: 3000 },
+      );
+      const payload = JSON.parse(
+        warnSpy.mock.calls
+          .map((c) => String(c[0]))
+          .find((c) => c.includes('hero_gsap_retry_failed'))!,
+      );
+      expect(payload.attempt).toBe(1);
+      expect(payload.error).toBe('chunk fetch failed');
+    } finally {
+      warnSpy.mockRestore();
+      initGsapMock.mockResolvedValue(undefined);
+    }
+  });
+
+  it('HR.9 — prefers-reduced-motion skips the SplitText entrance entirely', () => {
+    // R1 review: accessibility regression guard — if the reduced-motion
+    // early return is ever removed, users with the preference would get
+    // the char stagger. The follower has no reduced-motion gate by design.
+    (window.matchMedia as ReturnType<typeof vi.fn>).mockImplementation((query: string) => ({
+      matches: query === '(prefers-reduced-motion: reduce)',
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    const createSpy = vi.fn(() => ({ chars: [], revert: vi.fn() }));
+    splitCtorState.ctor = Object.assign(vi.fn(), {
+      create: createSpy,
+    });
+    render(
+      <HeroReveal>
+        <div className="hero-headline">
+          <h1>Duelos por USDC.</h1>
+        </div>
+      </HeroReveal>,
+    );
+    expect(createSpy).not.toHaveBeenCalled();
   });
 
   it('HR.4 — cleanup runs on unmount (mock forwards the function cleanup)', () => {

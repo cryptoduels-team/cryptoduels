@@ -151,11 +151,38 @@ initGsap();
 // Public plugin references — consumed by components (always wrapped in useGSAP)
 // ---------------------------------------------------------------------------
 
+/** Mirror of the SplitText v3.13+ runtime surface used by landing components.
+ * Lives here (next to the lazy loader) so consumers get a typed getter instead
+ * of repeating unknown-cast chains — the loader guarantees the ctor matches
+ * this shape once registration succeeds. */
+export interface SplitTextInstance {
+  chars: HTMLElement[];
+  words?: HTMLElement[];
+  lines?: HTMLElement[];
+  revert: () => void;
+}
+
+export interface SplitTextVars {
+  type?: string;
+  charsClass?: string;
+  /** Official v3.13+ flag: re-split when fonts finish loading (F5 race). */
+  autoSplit?: boolean;
+  /** Runs on every split/re-split; returned animations are time-synced.
+   * Typed as the real GSAP contract: the returned tween (or undefined) is
+   * what SplitText reverts and re-syncs (totalTime) on each re-split. */
+  onSplit?: (self: SplitTextInstance) => gsap.core.Tween | undefined;
+}
+
+export interface SplitTextConstructor {
+  create: (target: string | HTMLElement, vars?: SplitTextVars) => SplitTextInstance;
+}
+
 /** Exposed SplitText constructor for use inside useGSAP callbacks.
- * Returns null in SSR/test where the plugin failed to load.
- */
-export function getSplitText(): unknown {
-  return _splitText;
+ * Returns null in SSR/test where the plugin failed to load. */
+export function getSplitText(): SplitTextConstructor | null {
+  // The real class satisfies this mirror shape once registered; the cast is
+  // the load boundary, not a consumer-facing escape hatch.
+  return _splitText as unknown as SplitTextConstructor | null;
 }
 
 /** Exposed ScrollSmoother constructor for use inside useGSAP callbacks.
