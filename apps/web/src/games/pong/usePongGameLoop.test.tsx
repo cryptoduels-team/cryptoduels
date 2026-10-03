@@ -390,3 +390,47 @@ describe('usePongGameLoop — paddle assignment per playerSide', () => {
     h.unmount();
   });
 });
+
+describe('usePongGameLoop — serving state (rAF liveness)', () => {
+  it('UGL.S1 — keeps scheduling frames while serving (loop must not die at serve)', () => {
+    const h = setupGameLoop(); // createInitialState → serving=true
+    step(0); // establish lastTime
+    step(16); // serving branch — timer decrements, not expired
+    expect(h.handles.stateRef.current.serving).toBe(true);
+    expect(rafCallbacks.length).toBeGreaterThanOrEqual(1);
+    h.unmount();
+  });
+
+  it('UGL.S2 — serve completes and normal play resumes', () => {
+    const h = setupGameLoop();
+    step(0);
+    // Advance past SERVE_PAUSE_MS in frame-sized chunks.
+    for (let t = 0; t < SERVE_PAUSE_MS + 64; t += 16) step(16);
+    expect(h.handles.stateRef.current.serving).toBe(false);
+    // Ball was reset and is moving (vx ±300 with rng 0.5).
+    expect(Math.abs(h.handles.stateRef.current.ball.vx)).toBeGreaterThan(0);
+    h.unmount();
+  });
+});
+
+describe('usePongGameLoop — re-serve direction (worker parity)', () => {
+  it('UGL.S3 — re-serves toward the scored-on player (p1 scores → ball travels right)', () => {
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        ball: { x: 796, y: 250, vx: 300, vy: 0, speed: 300 },
+        score: { p1: 0, p2: 0 },
+        timeRemainingMs: 60_000,
+      },
+    });
+    step(0);
+    step(16); // ball exits right → p1 scores → re-serve
+    expect(h.handles.stateRef.current.score.p1).toBe(1);
+    expect(h.handles.stateRef.current.serving).toBe(true);
+    // Finish the serve pause.
+    for (let t = 0; t < SERVE_PAUSE_MS + 64; t += 16) step(16);
+    // Worker parity (step.ts): serve toward the scored-on player → vx > 0.
+    expect(h.handles.stateRef.current.ball.vx).toBeGreaterThan(0);
+    h.unmount();
+  });
+});
