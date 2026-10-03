@@ -557,3 +557,22 @@ describe('PongPhysics — right-paddle edge hitbox mirror (PP.H5-H7)', () => {
     expect(checkPaddleCollision(below, PADDLE_Y, 'right')).toBeNull();
   });
 });
+
+describe('PongPhysics — sub-step velocity scaling (PP.V — no-scaling guard)', () => {
+  it('PP.V3 — normal play at the speed ceiling never engages the scaling guard', () => {
+    // Ceiling-speed ball (700 u/s), default caps: disp ≈ 11.7 u → 3 sub-steps
+    // of ≤ 4 u, subDisp ≪ maxStepSize → no scaling. Pins that the guard is a
+    // genuine conditional, not an always-on transform (mutation kill).
+    const ball: BallState = { x: 400, y: 250, vx: 700, vy: 0, speed: 700 };
+    const out = updateBall(ball, 1000 / 60, {
+      paddles: [
+        { paddleY: 100, side: 'left' },
+        { paddleY: 100, side: 'right' },
+      ], // out of the way
+    });
+    expect(out.speed).toBe(700);
+    expect(out.vx).toBe(700);
+    expect(out.vy).toBe(0);
+    expect(out.x).toBeCloseTo(400 + (700 * (1000 / 60)) / 1000, 6);
+  });
+});

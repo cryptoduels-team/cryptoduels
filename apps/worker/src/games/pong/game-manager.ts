@@ -311,7 +311,13 @@ export class PongGameManager {
         error: err instanceof Error ? err.message : String(err),
         stack: err instanceof Error ? (err.stack ?? 'no_stack') : undefined,
       });
-      this.endGame(game, null, 'draw');
+      // Double-end guard: if the step already terminated the game via its
+      // onEnd callback before throwing, `endGame`'s idempotency check would
+      // swallow this call — keep the fail-closed intent explicit and only
+      // end games that are still live.
+      if (game.state.status === 'active') {
+        this.endGame(game, null, 'draw');
+      }
     }
   }
 
