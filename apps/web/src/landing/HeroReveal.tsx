@@ -39,8 +39,10 @@ interface SplitTextVars {
   charsClass?: string;
   /** Official v3.13+ flag: re-split when fonts finish loading (F5 race). */
   autoSplit?: boolean;
-  /** Runs on every split/re-split; returned animations are time-synced. */
-  onSplit?: (self: SplitTextInstance) => unknown;
+  /** Runs on every split/re-split; returned animations are time-synced.
+   * Typed as the real GSAP contract: the returned tween (or undefined) is
+   * what SplitText reverts and re-syncs (totalTime) on each re-split. */
+  onSplit?: (self: SplitTextInstance) => gsap.core.Tween | undefined;
 }
 
 interface SplitTextConstructor {

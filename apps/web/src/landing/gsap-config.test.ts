@@ -197,7 +197,7 @@ describe('gsap-config — lazy load + official plugin registration', () => {
     expect(setter).toHaveBeenCalledTimes(2);
   });
 
-  it('GC.7 — non-finite initialValue seed is rejected (first no-op still skipped)', async () => {
+  it('GC.8 — non-finite initialValue seed is rejected (first no-op still skipped)', async () => {
     // Review advisory R3-quickto-seed-unvalidated: a non-finite seed would
     // silently disable the first same-value skip. The seed must fall back to
     // null (first call forwards) — symmetric with the value path.

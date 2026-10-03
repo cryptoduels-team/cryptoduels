@@ -62,16 +62,33 @@ let _initPromise: Promise<void> | null = null;
  * refresh fires before any trigger exists and is a harmless no-op — the
  * later-created triggers measure with fonts already loaded. If fonts are
  * still pending (F5), the refresh lands after creation and realigns them.
+ *
+ * Called exactly once per module instance: only _loadGsap() invokes it, and
+ * the _initPromise cache means the success path (the only path that reaches
+ * here) runs at most once — a failed registration never reaches this point,
+ * so the retry path schedules on its own successful run.
  */
-let _fontsRefreshScheduled = false;
 function scheduleFontsReadyRefresh(): void {
-  if (_fontsRefreshScheduled || typeof document === 'undefined' || !_scrollTrigger) return;
-  const fonts = (document as Document & { fonts?: { ready?: Promise<unknown> } }).fonts;
-  if (!fonts?.ready) return;
-  _fontsRefreshScheduled = true;
-  void fonts.ready.then(() => {
-    _scrollTrigger?.refresh();
-  });
+  if (typeof document === 'undefined' || !_scrollTrigger) return;
+  const ready = document.fonts?.ready;
+  if (!ready) return;
+  // MDN/spec: fonts.ready only resolves. The rejection handler is defensive
+  // (engine-level anomalies) and keeps the module's structured-log contract:
+  // a silent failure here would leave F5 animations misaligned with no
+  // diagnosable trace.
+  void ready.then(
+    () => {
+      _scrollTrigger?.refresh();
+    },
+    (error: unknown) => {
+      console.warn(
+        JSON.stringify({
+          action: 'fonts_ready_refresh_failed',
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      );
+    },
+  );
 }
 
 async function _loadGsap(): Promise<void> {

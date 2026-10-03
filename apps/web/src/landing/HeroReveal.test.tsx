@@ -11,6 +11,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // Minimal mock — gsap-patterns.test.tsx verifies GSAP internals.
 const mockQuickTo = vi.hoisted(() => vi.fn(() => () => {}));
+// SplitText constructor injected per-test: null by default (HR.1-HR.4), a
+// fake class in HR.5 to exercise the autoSplit+onSplit wiring — the branch
+// every other suite mocks away with getSplitText -> null.
+const splitCtorState = vi.hoisted(() => ({ ctor: null as unknown }));
 vi.mock('@gsap/react', async () => {
   const { useEffect } = await import('react');
   return {
@@ -26,7 +30,7 @@ vi.mock('@gsap/react', async () => {
 });
 vi.mock('@/landing/gsap-config', () => ({
   quickTo: mockQuickTo,
-  getSplitText: vi.fn(() => null),
+  getSplitText: vi.fn(() => splitCtorState.ctor),
 }));
 
 Object.defineProperty(window, 'matchMedia', {
@@ -109,5 +113,52 @@ describe('HeroReveal', () => {
     unmount();
     expect(removeSpy).toHaveBeenCalled();
     removeSpy.mockRestore();
+  });
+
+  it('HR.5 — SplitText wiring: autoSplit + onSplit run against the loaded font (F5 race)', async () => {
+    // Review finding R1-pr-test-HIGH: every suite mocked getSplitText -> null,
+    // so the autoSplit+onSplit branch — the actual F5 font-race fix — never
+    // executed in tests. Pin the contract: create() receives autoSplit: true
+    // and an onSplit callback that builds a revertible tween against the
+    // freshly split chars (official SplitText v3.13+ pattern).
+    const fakeInstance = {
+      chars: [document.createElement('span'), document.createElement('span')],
+      revert: vi.fn(),
+    };
+    const createSpy = vi.fn(() => fakeInstance);
+    splitCtorState.ctor = Object.assign(vi.fn(), { create: createSpy });
+    try {
+      render(
+        <HeroReveal>
+          <div className="hero-headline">
+            <h1>Duelos por USDC.</h1>
+          </div>
+        </HeroReveal>,
+      );
+      await waitFor(() => expect(createSpy).toHaveBeenCalledTimes(1));
+      const [target, vars] = createSpy.mock.calls[0] as unknown as [
+        HTMLElement,
+        {
+          autoSplit?: boolean;
+          charsClass?: string;
+          onSplit?: (self: { chars: HTMLElement[] }) => unknown;
+        },
+      ];
+      expect(target).toBeInstanceOf(HTMLElement);
+      expect(vars.autoSplit).toBe(true);
+      expect(vars.charsClass).toBe('hero-char');
+      expect(typeof vars.onSplit).toBe('function');
+
+      // onSplit must build the reveal tween against the split chars.
+      const tween = vars.onSplit?.({ chars: fakeInstance.chars } as Parameters<
+        NonNullable<typeof vars.onSplit>
+      >[0]);
+      expect(tween).toBeTruthy();
+      expect(typeof (tween as { revert?: unknown }).revert).toBe('function');
+    } finally {
+      // Never leak the fake constructor into HR.1-HR.4 (file runs top-down,
+      // but the reset also protects future test reordering).
+      splitCtorState.ctor = null;
+    }
   });
 });
