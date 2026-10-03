@@ -93,6 +93,16 @@ export function advancePongTick(
     if (state.score[scorer] >= POINTS_TO_WIN) {
       return { scored: scorer, ended: { winner: scorer, reason: 'points' } };
     }
+
+    // Sudden death is golden goal: the clock is out and this goal just
+    // broke the tie, so the scorer wins NOW (standard sudden-victory
+    // semantics — the game ends immediately when a goal is scored).
+    // Without this, a sudden-death goal would leave the game alive for one
+    // more tick and end through the 'time' path with a stale resolution UI.
+    if (state.timeRemainingMs <= 0) {
+      return { scored: scorer, ended: { winner: scorer, reason: 'points' } };
+    }
+
     return { scored: scorer, ended: null };
   }
 

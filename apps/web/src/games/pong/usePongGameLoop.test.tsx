@@ -462,3 +462,68 @@ describe('usePongGameLoop — re-serve direction (worker parity, p2 side)', () =
     h.unmount();
   });
 });
+
+describe('usePongGameLoop — sudden death display / resolution (R3-client-sd-coverage)', () => {
+  it('UGL.SD1 — clock-out with tied score enters resolution state, loop stays alive', () => {
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        timeRemainingMs: 16, // expires on the first physics tick
+        score: { p1: 2, p2: 2 },
+        ball: { x: 400, y: 250, vx: 300, vy: 0, speed: 300 },
+      },
+    });
+    step(0);
+    step(16); // clock hits 0 with a tie → sudden death
+    // ~2 seconds of sudden death with the ball bouncing between paddles.
+    for (let t = 0; t < 2000; t += 16) step(16);
+    expect(h.handles.stateRef.current.resolving).toBe(true);
+    expect(h.handles.stateRef.current.timeRemainingMs).toBe(0);
+    expect(endGameSpy).not.toHaveBeenCalled();
+    // The rAF loop is still alive — sudden death plays until a goal or cap.
+    expect(rafCallbacks.length).toBeGreaterThanOrEqual(1);
+    h.unmount();
+  });
+
+  it('UGL.SD2 — golden goal during sudden death ends the game on the same tick', () => {
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        timeRemainingMs: 16,
+        score: { p1: 2, p2: 2 },
+        ball: { x: 400, y: 250, vx: 300, vy: 0, speed: 300 },
+      },
+    });
+    step(0);
+    step(16); // clock out → sudden death
+    // Put the ball one tick from p1's golden goal.
+    h.handles.stateRef.current.ball = { x: 796, y: 250, vx: 300, vy: 0, speed: 300 };
+    step(16); // goal → sudden-victory end, same tick
+    expect(h.handles.stateRef.current.score).toEqual({ p1: 3, p2: 2 });
+    expect(endGameSpy).toHaveBeenCalledTimes(1);
+    expect(endGameSpy).toHaveBeenCalledWith('p1');
+    // The loop stopped — no frame scheduled after the win.
+    expect(rafCallbacks.length).toBe(0);
+    h.unmount();
+  });
+
+  it('UGL.SD3 — sudden-death cap freezes the loop without a local winner', () => {
+    const h = setupGameLoop({
+      initialState: {
+        serving: false,
+        timeRemainingMs: 0,
+        suddenDeathMs: SUDDEN_DEATH_MAX_MS - 8,
+        score: { p1: 1, p2: 1 },
+        ball: { x: 400, y: 250, vx: 300, vy: 0, speed: 300 },
+      },
+    });
+    step(0);
+    step(16); // overtime exceeds the cap → frozen resolution state
+    expect(h.handles.stateRef.current.resolving).toBe(true);
+    // No local RNG invented a winner — the client never calls endGame here.
+    expect(endGameSpy).not.toHaveBeenCalled();
+    // Loop stopped in the resolution state.
+    expect(rafCallbacks.length).toBe(0);
+    h.unmount();
+  });
+});
