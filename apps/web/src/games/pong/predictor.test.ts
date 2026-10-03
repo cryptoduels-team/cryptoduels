@@ -1,9 +1,14 @@
-import { FIELD_HEIGHT, PADDLE_HEIGHT } from '@cryptoduels/shared/games/pong/physics';
+import {
+  FIELD_HEIGHT,
+  interpolatePaddle,
+  PADDLE_HEIGHT,
+} from '@cryptoduels/shared/games/pong/physics';
 import type { PongStateSnapshot } from '@cryptoduels/shared/games/pong/types';
 import { describe, expect, it } from 'vitest';
 import {
   createPredictor,
   getLocalPaddleY,
+  integrateLocalPaddle,
   onLocalInput,
   RING_CAPACITY,
   reconcile,
@@ -43,17 +48,21 @@ describe('createPredictor', () => {
 });
 
 describe('onLocalInput', () => {
-  it('accumulates 4 inputs, tracks nextSeq and localPaddleY', () => {
+  it('records the intent WITHOUT teleporting the paddle (server-glide parity)', () => {
+    // Regression: the predictor used to snap localPaddleY to the raw target
+    // instantly. The server glides the paddle at MAX_PADDLE_SPEED via
+    // interpolatePaddle, so an instant visual paddle outruns the physical one
+    // and the ball appears to pass through it (production report). The
+    // prediction must run the SAME simulation as the server (Gaffer on
+    // Games): record the intent, glide in integrateLocalPaddle.
     const state = createPredictor(250);
-    onLocalInput(state, 100, 0);
-    onLocalInput(state, 200, 1);
-    onLocalInput(state, 300, 2);
-    const seq = onLocalInput(state, 350, 3);
+    const seq = onLocalInput(state, 350, 0);
 
-    expect(seq).toBe(4);
-    expect(state.buffer).toHaveLength(4);
-    expect(state.nextSeq).toBe(4);
-    expect(state.localPaddleY).toBe(350); // clamped 350 is in range
+    expect(seq).toBe(1);
+    expect(state.buffer).toHaveLength(1);
+    expect(state.buffer[0]?.targetY).toBe(350);
+    expect(state.lastTargetY).toBe(350);
+    expect(state.localPaddleY).toBe(250); // unchanged — no teleport
   });
 
   it('clamps targetY to valid paddle range', () => {
@@ -62,7 +71,8 @@ describe('onLocalInput', () => {
 
     const minY = PADDLE_HEIGHT / 2;
     expect(state.buffer[0]?.targetY).toBe(minY);
-    expect(state.localPaddleY).toBe(minY);
+    expect(state.lastTargetY).toBe(minY);
+    expect(state.localPaddleY).toBe(250); // no teleport on input
   });
 
   it('clamps targetY to max paddle position', () => {
@@ -71,7 +81,7 @@ describe('onLocalInput', () => {
 
     const maxY = FIELD_HEIGHT - PADDLE_HEIGHT / 2;
     expect(state.buffer[0]?.targetY).toBe(maxY);
-    expect(state.localPaddleY).toBe(maxY);
+    expect(state.lastTargetY).toBe(maxY);
   });
 
   it('evicts oldest on 65th input and increments evictionCount', () => {
@@ -88,27 +98,70 @@ describe('onLocalInput', () => {
   });
 });
 
+describe('integrateLocalPaddle', () => {
+  it('glides toward the latest target at the server speed clamp (16 ms frame)', () => {
+    const state = createPredictor(250);
+    onLocalInput(state, 350, 0);
+
+    integrateLocalPaddle(state, 16);
+    // Same math the server runs: interpolatePaddle(250, 350, 16)
+    expect(state.localPaddleY).toBe(interpolatePaddle(250, 350, 16));
+  });
+
+  it('reaches the target and stops (no overshoot, idempotent at target)', () => {
+    const state = createPredictor(250);
+    onLocalInput(state, 350, 0);
+
+    for (let i = 0; i < 200; i++) integrateLocalPaddle(state, 16);
+    expect(state.localPaddleY).toBe(350);
+
+    const settled = state.localPaddleY;
+    integrateLocalPaddle(state, 16);
+    expect(state.localPaddleY).toBe(settled);
+  });
+
+  it('glides DOWNWARD too (negative direction, symmetric clamp)', () => {
+    const state = createPredictor(250);
+    onLocalInput(state, 150, 0);
+
+    integrateLocalPaddle(state, 16);
+    expect(state.localPaddleY).toBe(interpolatePaddle(250, 150, 16));
+  });
+
+  it('after reconcile anchors at the server Y, glides toward the unacked target (replay)', () => {
+    const state = createPredictor(250);
+    onLocalInput(state, 400, 0); // seq 1, unacked
+    const snap = makeSnapshot(0, 0, 300, 250); // server paddle at 300
+    reconcile(state, snap, 'left');
+    expect(state.localPaddleY).toBe(300); // authoritative anchor
+
+    integrateLocalPaddle(state, 16);
+    expect(state.localPaddleY).toBe(interpolatePaddle(300, 400, 16));
+  });
+});
+
 describe('reconcile', () => {
-  it('drops acked entries and sets localPaddleY from last unacked', () => {
+  it('drops acked entries and ANCHORS localPaddleY to the server position (not the target)', () => {
+    // Regression: the predictor used to snap to the raw unacked target here
+    // as well — same visual-outruns-physical defect as onLocalInput.
     const state = createPredictor(250);
     onLocalInput(state, 100, 0); // seq 1
     onLocalInput(state, 150, 1); // seq 2
     onLocalInput(state, 300, 2); // seq 3
     onLocalInput(state, 350, 3); // seq 4
 
-    const snap = makeSnapshot(2, 0, 200, 250); // p1 acked seq 2
+    const snap = makeSnapshot(2, 0, 200, 250); // p1 acked seq 2, server paddle at 200
     const newY = reconcile(state, snap, 'left');
 
     expect(state.buffer).toHaveLength(2); // seqs 3 and 4 remain
     expect(state.buffer[0]?.seq).toBe(3);
-    expect(state.buffer[1]?.seq).toBe(4);
-    expect(newY).toBe(350); // last unacked targetY clamped
-    expect(state.localPaddleY).toBe(350);
+    expect(newY).toBe(200); // server-authoritative anchor
+    expect(state.localPaddleY).toBe(200);
     expect(state.lastAckedSeq).toBe(2);
     expect(state.snapshot).toBe(snap);
   });
 
-  it('clears buffer and uses snapshot Y when ackSeq exceeds all sent (ackSeq > nextSeq)', () => {
+  it('clears buffer and adopts the snapshot Y when ackSeq exceeds all sent (ackSeq > nextSeq)', () => {
     const state = createPredictor(250);
     onLocalInput(state, 300, 0); // seq 1
     onLocalInput(state, 310, 1); // seq 2
@@ -134,8 +187,8 @@ describe('reconcile', () => {
     const newY = reconcile(state, snap, 'left');
 
     expect(state.buffer).toHaveLength(3); // all 3 kept
-    expect(newY).toBe(220); // last input's clamped targetY
-    expect(state.localPaddleY).toBe(220);
+    expect(newY).toBe(230); // server anchor, even with unacked inputs
+    expect(state.localPaddleY).toBe(230);
   });
 
   it('uses snapshot.p2Y and lastProcessedSequenceNumber.p2 for mySide=right', () => {
@@ -162,11 +215,14 @@ describe('reconcile', () => {
 });
 
 describe('getLocalPaddleY', () => {
-  it('returns current localPaddleY', () => {
+  it('returns current localPaddleY (input records intent, does not teleport)', () => {
     const state = createPredictor(300);
     expect(getLocalPaddleY(state)).toBe(300);
 
     onLocalInput(state, 400, 0);
-    expect(getLocalPaddleY(state)).toBe(400);
+    expect(getLocalPaddleY(state)).toBe(300); // intent recorded, position unchanged
+
+    integrateLocalPaddle(state, 16);
+    expect(getLocalPaddleY(state)).toBe(interpolatePaddle(300, 400, 16));
   });
 });
