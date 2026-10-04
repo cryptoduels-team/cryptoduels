@@ -72,6 +72,7 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [security/slither-triage.md](security/slither-triage.md) | Triaje del primer run de Slither (5 hallazgos) y su estado tras #1324 | 2026-09-29 |
 | [compliance.md](compliance.md) | Matriz RGPD + CRA (NIS2 excluida) | 2026-08-31 |
 | [dependencies.md](dependencies.md) | Inventario y admisión de dependencias (evaluate-dependency) | 2026-08-31 |
+| [dead-code-backlog.md](dead-code-backlog.md) | Backlog triaged de código muerto apps/ (jscpd 5.4, verificado por especificador) | 2026-10-04 |
 | [NOTICE-alfred-dev.md](NOTICE-alfred-dev.md) | Atribución MIT de archivos derivados de alfred-dev | 2026-08-31 |
 
 ## ADRs — `docs/adr/` (convención `NNNN-slug.md`; históricos, no se reescriben)

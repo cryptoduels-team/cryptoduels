@@ -82,7 +82,7 @@ cryptoduels/
 | `@commitlint/cli` + `config-conventional` | ^21.2.2 | Gate de Conventional Commits (hook commit-msg) |
 | `simple-git-hooks` | ^2.14.0 | Hooks locales (pre-commit, pre-push, commit-msg, post-merge) |
 | `@cucumber/cucumber` | ^13.2.1 | Runner BDD (`pnpm test:bdd`) |
-| `jscpd` | 5.2.0 | Gate DRY (`pnpm test:dry`) |
+| `jscpd` | 5.4.0 | Gate DRY (`pnpm test:dry`) + dead-code (`pnpm check:dead-code`) + clones semánticos (`pnpm check:semantic`, opt-in) |
 | `typescript` | ~6.0.3 | Compartido en todos los workspaces |
 | `pnpm` (packageManager) | 12.1.0 | Gestor de paquetes |
 

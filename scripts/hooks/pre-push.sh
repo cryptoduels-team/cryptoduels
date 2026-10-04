@@ -2,7 +2,7 @@
 # CryptoDuels pre-push security chain (versioned, installed by simple-git-hooks).
 #
 # Chain: PATH bootstrap → F3-G7 file-size gate → type-check gate →
-#         Semgrep security scan → TruffleHog secret scan.
+#         DRY new-clones gate → Semgrep security scan → TruffleHog secret scan.
 #
 # First-party file. simple-git-hooks writes the wrapper; this is the gate body.
 #
@@ -43,6 +43,29 @@ if command -v pnpm &>/dev/null; then
   echo "Type-check passed."
 else
   echo "WARNING: pnpm not found on PATH — skipping type-check gate." >&2
+fi
+
+# === DRY new-clones gate (fail-hard on findings, fail-open on tool failure) ===
+# Blocks the push when the working tree introduces clones absent from
+# origin/main (jscpd --baseline-from-ref + --fail-on-new-clones). Legacy
+# duplication (the ~110 pre-existing clones) is tolerated; only NEW clones
+# block. Stateless: no committed baseline file to maintain.
+#
+# The decision logic lives in scripts/hooks/dry-gate-lib.sh (sourceable and
+# behaviorally tested via scripts/hooks/hooks.test.mjs): jscpd exits 1 BOTH
+# when the gate fires AND on an unreadable --config file, so the decision
+# reads the output — block on [NEW]-marked clone lines, fail-closed on
+# ambiguous clone output without markers, warn + continue on tool crashes
+# (Semgrep-style fail-open, see HOOKS-INVENTORY.md).
+if command -v pnpm &>/dev/null && git rev-parse --verify --quiet origin/main &>/dev/null; then
+  echo "Running DRY new-clones gate (jscpd vs origin/main)..."
+  # shellcheck source=./dry-gate-lib.sh
+  . "$(dirname "$0")/dry-gate-lib.sh"
+  if ! dry_new_clones_gate "pnpm test:dry:gate"; then
+    exit 1
+  fi
+else
+  echo "WARNING: pnpm or origin/main unavailable — skipping DRY new-clones gate." >&2
 fi
 
 # === Semgrep security scan ===
@@ -106,7 +129,7 @@ if command -v trufflehog &>/dev/null; then
 
       # All-zeros remote sha = new branch → full history scan (once only).
       if [ "$REMOTE_SHA" = "0000000000000000000000000000000000000000" ]; then
-        if [ "$_SEEN_RANGES" != "*full*" ]; then
+        if [[ "$_SEEN_RANGES" != *full* ]]; then
           _SEEN_RANGES="$_SEEN_RANGES|full"
           echo "TruffleHog: new branch ($LOCAL_SHA), scanning full history..." >&2
           if ! trufflehog git file://. --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then

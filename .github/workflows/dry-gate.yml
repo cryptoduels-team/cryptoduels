@@ -1,0 +1,129 @@
+# DRY gate: fail CI when a PR or push to main introduces NEW code clones.
+#
+# WHY this workflow exists:
+#   The DRY gate (jscpd) lived only in local hooks and agent workflow rules
+#   (enforce-skills Paso 10.5) — a gate that does not run in CI cannot fail
+#   there (same class as the type-check gap closed by type-check.yml). This
+#   workflow closes it: jscpd scans the candidate tree, builds an ephemeral
+#   baseline from origin/main and fails when a clone whose fingerprint is
+#   absent from that baseline appears (jscpd --baseline-from-ref
+#   origin/main --fail-on-new-clones, official stateless PR-gate recipe).
+#
+#   Pre-existing duplication (~110 clones, 2.5% tokens as of 2026-10-04) is
+#   tolerated: the gate only blocks NEW clones, so the reviewer's attention
+#   scales with the change, not with legacy debt. The full-scan threshold
+#   report stays available via `pnpm test:dry`; the advisory scans are
+#   `pnpm check:dead-code` and `pnpm check:semantic`.
+#
+# Advisory only: branch protection rules are unavailable on the current
+# plan, so this check is advisory — PRs can merge without passing (same as
+# type-check.yml). The local pre-push hook enforces the same gate on push.
+#
+# Trigger: declared on pull_request/push to main for the day the plan allows
+# per-event runs (same pattern as type-check.yml); today only the */4 schedule
+# executes jobs (CI free-tier quota, see _policy-guard.yml). The local
+# pre-push hook enforces this same gate on every push meanwhile.
+# fetch-depth: 0 is REQUIRED: --baseline-from-ref checks origin/main's tree
+# out into a temporary detached worktree (official docs, docs/rust.md#baseline).
+
+name: DRY Gate
+
+on:
+  schedule:
+    # Minute 7 is unused by every other scheduled workflow (see the */4 cadence
+    # family). CI runs only every 4 days: the account is on the GitHub Free
+    # plan and hosted minutes are quota-blocked outside this cadence —
+    # docs/runbooks/ci-runners.md and _policy-guard.yml for the rationale.
+    - cron: '7 3 */4 * *'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'contracts/src/**'
+      - 'contracts/scripts/**'
+      - 'scripts/**'
+      - 'subgraph/src/**'
+      - '.jscpd.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/dry-gate.yml'
+  push:
+    branches: [main]
+    # Deliberately duplicated: workflow files must not rely on YAML anchors
+    paths:
+      - 'apps/**'
+      - 'packages/**'
+      - 'contracts/src/**'
+      - 'contracts/scripts/**'
+      - 'scripts/**'
+      - 'subgraph/src/**'
+      - '.jscpd.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - '.github/workflows/dry-gate.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: dry-gate-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  policy-guard:
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/_policy-guard.yml
+
+  dry-gate:
+    name: Duplication (new clones only)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Scheduled runs only, same quota policy as type-check.yml. PR/push
+    # triggers stay declared so the check appears in branch protection when
+    # the plan upgrades; the pre-push hook enforces the gate locally meanwhile.
+    if: github.event_name == 'schedule'
+
+    steps:
+      # Pin all third-party actions to a full commit SHA (renovate-friendly
+      # comment carries the human-readable version). This is the OpenSSF
+      # Scorecard recommendation: tags are mutable, SHAs are not.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # REQUIRED by --baseline-from-ref: it needs origin/main's tree to
+          # build the ephemeral baseline (docs/rust.md#baseline).
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
+      - name: Verify pnpm
+        run: |
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
+          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
+
+      - name: Setup Node.js
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # ---- The gate itself --------------------------------------------------
+      # jscpd is a self-contained Rust binary installed via platform optional
+      # dependencies (jscpd-linux-x64-gnu on ubuntu-latest), so no build step.
+      # Preflight first: --baseline-from-ref needs origin/main; a missing ref
+      # must fail with a clear message, not a confusing jscpd error.
+      - name: Preflight — origin/main must exist
+        run: git rev-parse --verify origin/main
+
+      - name: Fail on new clones vs origin/main
+        run: pnpm test:dry:gate

@@ -25,6 +25,15 @@
     "**/*.spec.tsx",
     "**/specs/**",
     "**/.git/**",
-    "**/.env*"
+    "**/.env*",
+    "**/.pi/**",
+    "**/subgraph/generated/**",
+    "**/.tgrep/**",
+    "**/crytic-export/**",
+    "**/reports/**",
+    "**/report/**",
+    "**/.deepsec/**",
+    "**/*.log",
+    "**/.github/workflows/**"
   ]
 }

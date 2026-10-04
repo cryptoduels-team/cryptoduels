@@ -158,6 +158,157 @@ test('pre-push.sh — file-size gate wiring', () => {
 });
 
 /* ------------------------------------------------------------------ */
+/*  11b — the DRY new-clones gate: hook wiring + CI parity             */
+/*                                                                    */
+/*  Hook and CI must run the same script or the gates drift apart      */
+/*  silently; a gate that does not run cannot fail.                    */
+/* ------------------------------------------------------------------ */
+
+/** Assert a file contains a needle — one-line wrapper keeps rows scannable. */
+function expectWired(file, needle, why) {
+  const content = readFileSync(`${ROOT}/${file}`, 'utf8');
+  assert.ok(content.includes(needle), `${file}: ${why}`);
+}
+
+test('DRY new-clones gate wiring — pre-push hook, script and CI parity', () => {
+  // Hook: fail-open on shallow/fresh clones, block only on [NEW] evidence.
+  expectWired(
+    'scripts/hooks/pre-push.sh',
+    'test:dry:gate',
+    'must run pnpm test:dry:gate (jscpd --baseline-from-ref --fail-on-new-clones)',
+  );
+  expectWired(
+    'scripts/hooks/pre-push.sh',
+    'rev-parse --verify --quiet origin/main',
+    'must guard on origin/main availability (fail-open for fresh clones)',
+  );
+  // Exit 1 is ambiguous (gate fired vs unreadable config, official docs), so
+  // the decision must live in the lib and read the output, not the code alone.
+  expectWired(
+    'scripts/hooks/pre-push.sh',
+    'dry-gate-lib.sh',
+    'must source the sourceable gate library (behaviorally tested)',
+  );
+  expectWired(
+    'scripts/hooks/dry-gate-lib.sh',
+    "grep -q 'Clone found (.*\\[NEW\\]'",
+    'gate must block only on clone lines carrying the [NEW] marker',
+  );
+  expectWired(
+    'scripts/hooks/dry-gate-lib.sh',
+    'fail-closed',
+    'gate must fail closed on ambiguous clone output without markers',
+  );
+
+  // Script: stateless baseline against origin/main, fail on new clones only.
+  const pkg = JSON.parse(readFileSync(`${ROOT}/package.json`, 'utf8'));
+  const gate = pkg.scripts['test:dry:gate'];
+  assert.equal(typeof gate, 'string', 'package.json must declare scripts.test:dry:gate');
+  assert.ok(
+    gate.includes('--baseline-from-ref origin/main'),
+    'test:dry:gate must compare against the origin/main baseline',
+  );
+  assert.ok(gate.includes('--fail-on-new-clones'), 'test:dry:gate must fail on new clones');
+
+  // CI parity.
+  expectWired(
+    '.github/workflows/dry-gate.yml',
+    'pnpm test:dry:gate',
+    'must run the same gate script as the pre-push hook',
+  );
+  expectWired(
+    '.github/workflows/dry-gate.yml',
+    'fetch-depth: 0',
+    'must fetch full history: --baseline-from-ref needs origin/main (docs/rust.md#baseline)',
+  );
+  expectWired(
+    '.github/workflows/dry-gate.yml',
+    'git rev-parse --verify origin/main',
+    'must fail with a clear message if origin/main is missing',
+  );
+  // The decision logic must live in the sourceable, testable library.
+  assert.ok(
+    existsSync(`${ROOT}/scripts/hooks/dry-gate-lib.sh`),
+    'scripts/hooks/dry-gate-lib.sh must exist (sourceable gate decision logic)',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  11c — dry-gate-lib.sh behavioral decision table                    */
+/*                                                                    */
+/*  Runs the REAL library against fake gate commands: the four-decision */
+/*  matrix (block on [NEW], fail-closed on ambiguous clone output,      */
+/*  pass on clean, warn on tool failure) is behavior, not wiring.       */
+/* ------------------------------------------------------------------ */
+
+test('dry-gate-lib.sh — behavioral decision matrix', () => {
+  const run = (fakeCmd) => {
+    const r = spawnSync(
+      'bash',
+      [
+        '-c',
+        'source scripts/hooks/dry-gate-lib.sh; dry_new_clones_gate "$DRY_FAKE_CMD"; echo "RC=$?"',
+      ],
+      {
+        encoding: 'utf8',
+        cwd: ROOT,
+        env: { ...process.env, DRY_FAKE_CMD: fakeCmd },
+      },
+    );
+    return `${r.stdout ?? ''}${r.stderr ?? ''}`;
+  };
+
+  // 1. Clean pass: exit 0, no clone lines -> PASS (RC included).
+  const pass = run('echo "DRY ok"; exit 0');
+  assert.match(pass, /DRY gate passed/);
+  assert.match(pass, /RC=0/);
+
+  // 1b. Canonical no-clones case: empty output with exit 0 -> PASS.
+  assert.match(run('exit 0'), /DRY gate passed/);
+  assert.match(run('exit 0'), /RC=0/);
+
+  // 1c. Specificity: [NEW] in a filename without a clone line -> PASS
+  // (guards against the pattern degrading to a bare [NEW] match).
+  assert.match(run('echo "File [NEW] feature.ts"; exit 0'), /DRY gate passed/);
+
+  // 1d. Multi-line real-world shape: clones without markers + one [NEW]
+  // line -> BLOCK (grep must find the marker across lines).
+  const multi = run(
+    'printf "Clone found (old)\\nClone found (new) [NEW]\\nClone found (old)\\n"; exit 1',
+  );
+  assert.match(multi, /DRY gate blocked: new code clones/);
+  assert.match(multi, /RC=1/);
+
+  // 1e. Priority: content findings trump exit codes — [NEW] with exit 0
+  // must still block (a refactor reordering the checks would fail here).
+  const priority = run('echo "Clone found (typescript) [NEW]"; exit 0');
+  assert.match(priority, /DRY gate blocked/);
+  assert.match(priority, /RC=1/);
+
+  // 1f. Tolerated debt: clone lines WITHOUT [NEW] but exit 0 -> PASS.
+  // This is the real-repo shape (~110 legacy clones) — a prior version of
+  // the lib blocked it and the pre-push hook caught the bug live.
+  const tolerated = run('echo "Clone found (typescript)"; exit 0');
+  assert.match(tolerated, /DRY gate passed/);
+  assert.match(tolerated, /RC=0/);
+
+  // 2. New clones -> BLOCK with [NEW] evidence and remediation hint.
+  const block = run('echo "Clone found (typescript) [NEW]"; exit 1');
+  assert.match(block, /DRY gate blocked: new code clones/);
+  assert.match(block, /RC=1/);
+
+  // 3. Ambiguous: FAILED run with clone lines but no markers -> fail-closed.
+  const ambiguous = run('echo "Clone found (typescript)"; exit 1');
+  assert.match(ambiguous, /fail-closed/);
+  assert.match(ambiguous, /RC=1/);
+
+  // 4. Tool failure without clone lines -> warn + continue (fail-open).
+  const toolFail = run('echo "config error" >&2; exit 3');
+  assert.match(toolFail, /WARNING: DRY gate tool failed/);
+  assert.match(toolFail, /RC=0/);
+});
+
+/* ------------------------------------------------------------------ */
 /*  11b — the TruffleHog scan uses the versioned exclude list          */
 /*                                                                    */
 /*  Without it the scan walks ~8 GB of build caches (4m33s), which is  */
