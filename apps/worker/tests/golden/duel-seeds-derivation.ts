@@ -14,7 +14,6 @@ import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { AbiEvent } from 'viem';
 import { decodeEventLog } from 'viem';
 import { vaultAbi } from '../../src/operator/abi.js';
 
