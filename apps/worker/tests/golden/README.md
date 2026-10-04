@@ -45,6 +45,19 @@ The capture script also derives `packages/shared/src/types/__golden__/duel-seeds
 5. **Idempotency is pinned, not assumed.** The replay golden proves that a
    duplicate delivery of the real batch produces zero new effects.
 
+## Known limitations
+
+- **Seed coverage**: the Saigon capture only observed `DuelResolved` events for
+  CoinFlip duels (gameType 0) — real-seed anchoring for Dice, HigherLower and
+  RPS relies on property/unit tests until real seeds are captured (e.g. from
+  mainnet). Real seeds cannot be fabricated by definition.
+- **Zero-log fixtures**: events never emitted on the captured chain produce
+  no decode assertions; the corpus test pins `meta.count === logs.length` so
+  provenance stays honest.
+- **pnpm arg forwarding**: `--` before capture flags is REQUIRED
+  (`pnpm capture:golden -- --blocks N`); without it the flags never reach the
+  worker script.
+
 ## What each pinned golden protects
 
 | Golden | Protects against |

@@ -19,6 +19,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { GameType } from '@cryptoduels/shared/types/duel';
 import { decodeEventLog } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { vaultAbi } from '../../src/operator/abi.js';
@@ -60,6 +61,8 @@ describe('vault duel event decoding — real chain logs through the production d
       expect(fixture.meta.schemaVersion).toBe(1);
       expect(fixture.meta.chain).toBe('saigon');
       expect(Array.isArray(fixture.logs)).toBe(true);
+      // Provenance consistency: the declared count matches the actual logs.
+      expect(fixture.logs.length).toBe(fixture.meta.count);
     }
   });
 

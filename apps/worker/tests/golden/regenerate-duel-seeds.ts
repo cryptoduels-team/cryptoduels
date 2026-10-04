@@ -23,11 +23,17 @@ async function main(): Promise<void> {
     }>;
   };
 
-  const seeds = deriveDuelSeeds(fixture.logs);
-  const file = await writeDuelSeedsFixture(seeds, {
-    source: 'saigon DuelResolved events',
-    chainId: fixture.meta.chainId,
-  });
+  const { seeds, dropped } = deriveDuelSeeds(fixture.logs);
+  if (dropped > 0) {
+    console.warn(`duel seeds: ${dropped} log(s) failed to decode and were DROPPED`);
+  }
+  const file = await writeDuelSeedsFixture(
+    { seeds, dropped },
+    {
+      source: 'saigon DuelResolved events',
+      chainId: fixture.meta.chainId,
+    },
+  );
   console.log(`duel seeds regenerated: ${seeds.length} -> ${path.relative(process.cwd(), file)}`);
 }
 

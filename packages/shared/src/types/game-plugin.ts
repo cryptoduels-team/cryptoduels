@@ -1,5 +1,11 @@
 import { GameType } from './duel';
 
+/** Which dueler wins — nominal alias so the win rule never degrades to naked strings. */
+export type WinnerSide = 'p1' | 'p2';
+
+/** Labeled assignment tuple: p1's value first, p2's second — never swap. */
+export type DuelAssignment = [p1Value: bigint, p2Value: bigint];
+
 /** Thrown when a duel game type has no registered plugin. */
 export class UnregisteredGameTypeError extends Error {
   readonly gameType: number;
@@ -18,9 +24,9 @@ export interface GamePlugin {
    * and the seed-derived assignment. `resolve()` is structurally derived from
    * this — never reimplement the rule outside the plugin.
    */
-  winnerFromAssignment(seed: bigint, p1Value: bigint, p2Value: bigint): 'p1' | 'p2';
+  winnerFromAssignment(seed: bigint, p1Value: bigint, p2Value: bigint): WinnerSide;
   resolve(seed: bigint, player1: `0x${string}`, player2: `0x${string}`): `0x${string}`;
-  getAssignment(seed: bigint): [bigint, bigint]; // [p1Value, p2Value]
+  getAssignment(seed: bigint): DuelAssignment;
 }
 
 /** Derive resolve() from the plugin's own win rule — the only glue allowed. */
@@ -55,7 +61,7 @@ export class CoinFlipPlugin implements GamePlugin {
 
   // The holder wins: bit 8 of the seed picks who holds the face from bit 0.
   // Assignment values (the faces) do NOT decide the winner.
-  winnerFromAssignment(seed: bigint): 'p1' | 'p2' {
+  winnerFromAssignment(seed: bigint, _p1Value: bigint, _p2Value: bigint): WinnerSide {
     return (seed >> 8n) % 2n === 0n ? 'p1' : 'p2';
   }
 
@@ -77,7 +83,7 @@ export class DicePlugin implements GamePlugin {
   readonly gameType = GameType.DICE;
 
   // distinctPair guarantees no tie: the higher roll wins.
-  winnerFromAssignment(_seed: bigint, p1Value: bigint, p2Value: bigint): 'p1' | 'p2' {
+  winnerFromAssignment(_seed: bigint, p1Value: bigint, p2Value: bigint): WinnerSide {
     return p1Value > p2Value ? 'p1' : 'p2';
   }
 
@@ -94,7 +100,7 @@ export class HigherLowerPlugin implements GamePlugin {
   readonly gameType = GameType.HIGHER_LOWER;
 
   // distinctPair guarantees no tie: the higher value wins.
-  winnerFromAssignment(_seed: bigint, p1Value: bigint, p2Value: bigint): 'p1' | 'p2' {
+  winnerFromAssignment(_seed: bigint, p1Value: bigint, p2Value: bigint): WinnerSide {
     return p1Value > p2Value ? 'p1' : 'p2';
   }
 
@@ -122,7 +128,7 @@ export class RockPaperScissorsPlugin implements GamePlugin {
 
   // Cyclic mod-3 relation, NOT numeric comparison: p1 wins when
   // (p1Val - p2Val + 3) % 3 === 1, encoding rock > scissors > paper > rock.
-  winnerFromAssignment(_seed: bigint, p1Value: bigint, p2Value: bigint): 'p1' | 'p2' {
+  winnerFromAssignment(_seed: bigint, p1Value: bigint, p2Value: bigint): WinnerSide {
     return (p1Value - p2Value + 3n) % 3n === 1n ? 'p1' : 'p2';
   }
 

@@ -11,12 +11,15 @@
  * Usage: npx tsx tests/golden/make-synthetic-fixtures.ts
  */
 
+import { existsSync, readdirSync } from 'node:fs';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import type { AbiEvent, AbiParameter } from 'viem';
 import { encodeAbiParameters, encodeEventTopics } from 'viem';
 import { vaultAbi } from '../../src/operator/abi.js';
+import { VAULT_DUEL_EVENT_NAMES } from './vault-events.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CAPTURED_DUEL_EVENTS_DIR = path.join(__dirname, 'captured-duel-events', 'saigon');
@@ -204,6 +207,22 @@ function buildCapturedDuelEventLog(
 }
 
 async function main(): Promise<void> {
+  // Hard guard (R1 finding: a destructive rm against real captured data is
+  // one accidental run away). This tool never runs in CI/production.
+  if (process.env.CI === 'true' || process.env.NODE_ENV === 'production') {
+    throw new Error('make-synthetic-fixtures.ts is dev-only — refusing to run in CI/production');
+  }
+  if (existsSync(CAPTURED_DUEL_EVENTS_DIR)) {
+    const hasData = readdirSync(CAPTURED_DUEL_EVENTS_DIR, { recursive: true }).some((f) =>
+      String(f).endsWith('.json'),
+    );
+    if (hasData && process.argv[2] !== '--i-know-these-are-interim') {
+      throw new Error(
+        'captured-duel-events/ already holds data. Pass --i-know-these-are-interim ' +
+          'to overwrite interim synthetic fixtures (never commit them as captured data).',
+      );
+    }
+  }
   await rm(CAPTURED_DUEL_EVENTS_DIR, { recursive: true, force: true });
   await mkdir(CAPTURED_DUEL_EVENTS_DIR, { recursive: true });
 
@@ -221,17 +240,7 @@ async function main(): Promise<void> {
     logsByDuelEvent.set(scenario.duelEventName, logs);
   }
 
-  for (const duelEventName of [
-    'DuelCreated',
-    'DuelResolved',
-    'DuelCancelled',
-    'Deposited',
-    'Withdrawn',
-    'SkillDuelResolved',
-    'SkillDuelDrawDecided',
-    'DuelSeedStored',
-    'DuelSeedRequested',
-  ]) {
+  for (const duelEventName of VAULT_DUEL_EVENT_NAMES) {
     const logs = logsByDuelEvent.get(duelEventName) ?? [];
     const meta = {
       schemaVersion: 1,

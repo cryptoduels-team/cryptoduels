@@ -1,7 +1,7 @@
 {
   "duelStateUnchanged": true,
-  "newCriticalDeliveries": 64,
-  "newDomainEvents": 16,
-  "newMatchmakingClears": 32,
+  "newCriticalDeliveries": 0,
+  "newDomainEvents": 0,
+  "newMatchmakingClears": 0,
   "newPlayerNotifications": 0
 }

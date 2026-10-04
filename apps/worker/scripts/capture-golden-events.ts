@@ -19,9 +19,14 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { createPublicClient, fallback, http, parseAbi, toEventSelector } from 'viem';
+import { createPublicClient, fallback, http, toEventSelector } from 'viem';
 import { ronin, saigon } from 'viem/chains';
 import { deriveDuelSeeds, writeDuelSeedsFixture } from '../tests/golden/duel-seeds-derivation.js';
+import {
+  CAPTURED_DIR_NAME,
+  QUOTA_EVENT_NAMES,
+  VAULT_DUEL_EVENT_NAMES,
+} from '../tests/golden/vault-events.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES_ROOT = path.resolve(__dirname, '../tests/golden');
@@ -30,30 +35,6 @@ const VAULT_PROXY_BY_CHAIN: Record<string, `0x${string}`> = {
   saigon: '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e',
   mainnet: '0x0000000000000000000000000000000000000000', // fill at mainnet deploy
 };
-
-const VAULT_DUEL_EVENT_NAMES = [
-  'DuelCreated',
-  'DuelResolved',
-  'DuelCancelled',
-  'Deposited',
-  'Withdrawn',
-  'SkillDuelResolved',
-  'SkillDuelDrawDecided',
-  'DuelSeedStored',
-  'DuelSeedRequested',
-] as const;
-
-/** Events whose capture quota gates the backward scan (rare draw events excluded). */
-const QUOTA_EVENT_NAMES = [
-  'DuelCreated',
-  'DuelResolved',
-  'DuelCancelled',
-  'Deposited',
-  'Withdrawn',
-] as const;
-
-/** Fixture directory name that screams what it holds: raw captured vault duel events. */
-const CAPTURED_DIR_NAME = 'captured-duel-events';
 
 /** Ronin public RPCs, tried in order (same failover posture as production resilience patterns). */
 const RPC_URLS_BY_CHAIN: Record<string, string[]> = {
@@ -188,6 +169,9 @@ async function main(): Promise<void> {
   const capturedAt = new Date().toISOString();
 
   const latestBlock = await client.getBlockNumber();
+  // Chunk width below Ronin's 200-block getLogs cap — declared before any
+  // closure references it (R1 finding R3-001: TDZ-adjacent layout).
+  const CHUNK = 190n;
 
   /** Exact chunk bounds clamped to the scan range — the only place end is computed. */
   const chunkBounds = (start: bigint): { start: bigint; end: bigint } => ({
@@ -211,7 +195,6 @@ async function main(): Promise<void> {
   // Ronin public RPCs cap getLogs ranges ("requested block range exceeds the
   // limit of 200"); chunk below the cap with bounded parallelism and a
   // backward scan with early stop once per-event quotas are met.
-  const CHUNK = 190n;
   const captured = new Map<string, CapturedLog[]>();
   for (const name of VAULT_DUEL_EVENT_NAMES) captured.set(name, []);
 
@@ -296,6 +279,11 @@ async function main(): Promise<void> {
   }
 
   const fromBlock = lowerBound;
+  // Quota-met early stop: when quotas end the scan before reaching lowerBound,
+  // the remaining range was never attempted — record it explicitly in the
+  // manifest so partial coverage is never mistaken for full coverage
+  // (R1 silent-failure finding).
+  const quotaExit = quotaMet() && chunkEnd >= lowerBound;
   // Single computation, reused by the manifest and the strict-exit block.
   const gapBlocks = gaps.reduce(
     (sum, g) => sum + (BigInt(g.toBlock) - BigInt(g.fromBlock) + 1n),
@@ -323,11 +311,18 @@ async function main(): Promise<void> {
 
   // Derive the shared-seeds fixture: real VRF seeds from DuelResolved events,
   // consumed by packages/shared golden tests to anchor game-plugin math.
-  const seeds = deriveDuelSeeds(captured.get('DuelResolved') ?? []);
-  const seedsFile = await writeDuelSeedsFixture(seeds, {
-    source: `${args.chain} DuelResolved events`,
-    chainId: client.chain.id,
-  });
+  // Dropped logs are surfaced — silent fixture shrinkage would hide ABI drift.
+  const { seeds, dropped } = deriveDuelSeeds(captured.get('DuelResolved') ?? []);
+  if (dropped > 0) {
+    console.warn(`  duel seeds: ${dropped} log(s) failed to decode and were DROPPED`);
+  }
+  const seedsFile = await writeDuelSeedsFixture(
+    { seeds, dropped },
+    {
+      source: `${args.chain} DuelResolved events`,
+      chainId: client.chain.id,
+    },
+  );
   console.log(`  duel seeds: ${seeds.length} -> ${path.relative(process.cwd(), seedsFile)}`);
 
   // Scan provenance manifest: exact coverage, dropped unknown topics, and the
@@ -351,6 +346,16 @@ async function main(): Promise<void> {
         scannedBlocks: scannedBlocks.toString(),
         gapBlocks: gapBlocks.toString(),
         unknownTopic0Count,
+        coverage: {
+          completeScan: !quotaExit,
+          ...(quotaExit
+            ? {
+                remainingFromBlock: lowerBound.toString(),
+                remainingToBlock: chunkEnd.toString(),
+                reason: 'quota-met early stop — remaining range never attempted',
+              }
+            : {}),
+        },
         eventCounts: Object.fromEntries(
           VAULT_DUEL_EVENT_NAMES.map((n) => [n, captured.get(n)?.length ?? 0]),
         ),
@@ -364,7 +369,8 @@ async function main(): Promise<void> {
   );
   console.log(
     `  manifest -> ${path.relative(process.cwd(), manifestFile)}` +
-      ` (scanned ${scannedBlocks}, gaps ${gaps.length}, unknown-topic0 ${unknownTopic0Count})`,
+      ` (scanned ${scannedBlocks}, gaps ${gaps.length}, unknown-topic0 ${unknownTopic0Count}` +
+      `${quotaExit ? ', coverage PARTIAL (quota-met early stop)' : ''})`,
   );
 
   console.log(`Done. ${grandTotal} event log(s) captured.`);
@@ -382,24 +388,17 @@ async function main(): Promise<void> {
   }
 }
 
-// topic0 selector table — computed from the vault ABI at runtime so the
-// capture script stays in sync with the contract without duplicating hashes.
-const EVENT_ABI = parseAbi([
-  'event DuelCreated(uint256 indexed duelId, address indexed player1, address indexed player2, uint8 gameType, uint8 tierId, uint256 entryAmount)',
-  'event DuelResolved(uint256 indexed duelId, address indexed winner, uint256 seed, uint8 gameType, uint256 prize, uint256 fee)',
-  'event DuelCancelled(uint256 indexed duelId)',
-  'event Deposited(address indexed player, uint256 amount)',
-  'event Withdrawn(address indexed player, uint256 amount)',
-  'event SkillDuelResolved(uint256 indexed duelId, address indexed winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee)',
-  'event SkillDuelDrawDecided(uint256 indexed duelId, uint8 winner, bytes32 replayHash, uint8 gameType, uint256 prize, uint256 fee, uint256 seed)',
-  'event DuelSeedStored(uint256 indexed duelId, uint256 seed)',
-  'event DuelSeedRequested(uint256 indexed duelId, bytes32 requestHash)',
-]);
+import type { AbiEvent } from 'viem';
+// topic0 selector table — derived from the worker vaultAbi (SINGLE SOURCE OF
+// TRUTH, R1 finding: an inline parseAbi copy could silently drift from the
+// contract ABI on upgrade). AbiEvent cast at the boundary: vaultAbi is a
+// const tuple whose members carry anonymous:false, wider than viem's AbiEvent.
+import { vaultAbi } from '../src/operator/abi.js';
 
 const TOPIC0_TO_NAME = new Map<string, string>();
-for (const item of EVENT_ABI) {
-  if (item.type === 'event') {
-    TOPIC0_TO_NAME.set(toEventSelector(item), item.name);
+for (const item of vaultAbi) {
+  if (item.type === 'event' && 'name' in item) {
+    TOPIC0_TO_NAME.set(toEventSelector(item as AbiEvent), item.name);
   }
 }
 

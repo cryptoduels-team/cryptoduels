@@ -5,12 +5,18 @@
  * Single source of truth for both the live capture script
  * (scripts/capture-golden-events.ts) and the one-off regenerator
  * (tests/golden/regenerate-duel-seeds.ts), so the two can never drift.
+ *
+ * Decoding uses the worker vaultAbi directly (single ABI source — no inline
+ * parseAbi copies that could drift from the contract on upgrade).
  */
 
+import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decodeEventLog, parseAbi } from 'viem';
+import type { AbiEvent } from 'viem';
+import { decodeEventLog } from 'viem';
+import { vaultAbi } from '../../src/operator/abi.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -20,18 +26,13 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // the repo root: golden→tests→worker→apps→root).
 const REPO_ROOT = path.resolve(__dirname, '../../../..');
 
-async function assertRepoRoot(root: string): Promise<void> {
-  const { access } = await import('node:fs/promises');
-  try {
-    await access(path.join(root, 'pnpm-workspace.yaml'));
-  } catch {
-    throw new Error(`duel-seeds-derivation: unexpected repo root: ${root}`);
+function assertRepoRoot(root: string): void {
+  if (!existsSync(path.join(root, 'pnpm-workspace.yaml'))) {
+    throw new Error(
+      `duel-seeds-derivation: pnpm-workspace.yaml not found at ${root} — repo root detection failed`,
+    );
   }
 }
-
-const DUEL_RESOLVED_ABI = parseAbi([
-  'event DuelResolved(uint256 indexed duelId, address indexed winner, uint256 seed, uint8 gameType, uint256 prize, uint256 fee)',
-]);
 
 export interface CapturedDuelSeed {
   duelId: string;
@@ -47,32 +48,41 @@ interface ResolvedLogShape {
   transactionHash: string;
 }
 
-/** Decode real DuelResolved logs into captured duel seeds (skips undecodable logs). */
-export function deriveDuelSeeds(resolvedLogs: readonly ResolvedLogShape[]): CapturedDuelSeed[] {
-  return resolvedLogs
-    .map((log) => {
-      try {
-        const decoded = decodeEventLog({
-          abi: DUEL_RESOLVED_ABI,
-          data: log.data as `0x${string}`,
-          topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
-        }) as unknown as {
-          eventName: string;
-          args: { duelId: bigint; winner: string; seed: bigint; gameType: number | bigint };
-        };
-        if (decoded.eventName !== 'DuelResolved') return undefined;
-        return {
-          duelId: decoded.args.duelId.toString(),
-          seed: decoded.args.seed.toString(),
-          gameType: Number(decoded.args.gameType),
-          onChainWinner: decoded.args.winner.toLowerCase(),
-          transactionHash: log.transactionHash,
-        };
-      } catch {
-        return undefined;
-      }
-    })
-    .filter((s): s is CapturedDuelSeed => s !== undefined);
+export interface DuelSeedDerivation {
+  seeds: CapturedDuelSeed[];
+  /** Logs that failed to decode — always surfaced, never silently dropped. */
+  dropped: number;
+}
+
+/** Decode real DuelResolved logs into captured duel seeds (drops are counted, not hidden). */
+export function deriveDuelSeeds(resolvedLogs: readonly ResolvedLogShape[]): DuelSeedDerivation {
+  const seeds: CapturedDuelSeed[] = [];
+  let dropped = 0;
+  for (const log of resolvedLogs) {
+    try {
+      const decoded = decodeEventLog({
+        abi: vaultAbi,
+        data: log.data as `0x${string}`,
+        topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
+      }) as unknown as {
+        eventName: string;
+        args: { duelId: bigint; winner: string; seed: bigint; gameType: number | bigint };
+      };
+      if (decoded.eventName !== 'DuelResolved') continue;
+      seeds.push({
+        duelId: decoded.args.duelId.toString(),
+        seed: decoded.args.seed.toString(),
+        gameType: Number(decoded.args.gameType),
+        onChainWinner: decoded.args.winner.toLowerCase(),
+        transactionHash: log.transactionHash,
+      });
+    } catch {
+      // Counted and reported by the caller — an ABI drift that silently
+      // shrank the fixture corpus would hide regression coverage (R1 finding).
+      dropped += 1;
+    }
+  }
+  return { seeds, dropped };
 }
 
 /**
@@ -81,10 +91,10 @@ export function deriveDuelSeeds(resolvedLogs: readonly ResolvedLogShape[]): Capt
  * module — callers never compute repo-relative paths themselves.
  */
 export async function writeDuelSeedsFixture(
-  seeds: readonly CapturedDuelSeed[],
+  derivation: DuelSeedDerivation,
   meta: { source: string; chainId: number },
 ): Promise<string> {
-  await assertRepoRoot(REPO_ROOT);
+  assertRepoRoot(REPO_ROOT);
   const seedsDir = path.resolve(REPO_ROOT, 'packages/shared/src/types/__golden__');
   await mkdir(seedsDir, { recursive: true });
   const file = path.join(seedsDir, 'duel-seeds.golden.json');
@@ -96,7 +106,7 @@ export async function writeDuelSeedsFixture(
         source: meta.source,
         chainId: meta.chainId,
         capturedAt: new Date().toISOString(),
-        seeds,
+        seeds: derivation.seeds,
       },
       null,
       2,

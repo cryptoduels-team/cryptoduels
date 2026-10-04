@@ -77,6 +77,11 @@ function makeRecordingDuelDependencies() {
 
   const playerNotifications: Array<{ players: string[]; message: unknown }> = [];
   const sessions = {
+    // Full surface used by event handlers (R1 finding: missing clearGameType
+    // made 16 skill-duel events throw in pass 1 and retry in pass 2, faking
+    // non-idempotency in the replay golden).
+    clearGameType: vi.fn(),
+    markGameType: vi.fn(),
     notifyPlayer: vi.fn().mockReturnValue(true),
     notifyPlayers: vi.fn((players: string[], message: unknown) => {
       playerNotifications.push({ players: players as string[], message });
