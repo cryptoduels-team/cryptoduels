@@ -16,7 +16,9 @@
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { createPublicClient, fallback, http, parseAbi, toEventSelector } from 'viem';
 import { ronin, saigon } from 'viem/chains';
 import { deriveDuelSeeds, writeDuelSeedsFixture } from '../tests/golden/duel-seeds-derivation.js';
@@ -95,30 +97,62 @@ interface CapturedLog {
   removed: boolean;
 }
 
-function parseArgs(argv: string[]): CaptureArgs {
-  const args: CaptureArgs = {
-    chain: 'saigon',
-    blocks: 2_000_000,
-    minPerEvent: 5,
-    concurrency: 4,
-    failOnGap: false,
-  };
-  for (let i = 2; i < argv.length; i++) {
-    const a = argv[i];
-    if (a === '--chain') args.chain = argv[++i] ?? args.chain;
-    else if (a === '--blocks') args.blocks = Number(argv[++i]);
-    else if (a === '--from-block') args.fromBlock = Number(argv[++i]);
-    else if (a === '--min') args.minPerEvent = Number(argv[++i]);
-    else if (a === '--concurrency') args.concurrency = Number(argv[++i]);
-    else if (a === '--rpc-url') args.rpcUrl = argv[++i];
-    else if (a === '--fail-on-gap') args.failOnGap = true;
-    else throw new Error(`Unknown flag: ${a}`);
+/** Validate a positive-integer CLI value (parseArgs only offers strings). */
+function positiveInt(flag: string, raw: string | undefined, fallback?: number): number {
+  if (raw === undefined) {
+    if (fallback === undefined) throw new Error(`--${flag} is required`);
+    return fallback;
   }
-  const vault = VAULT_PROXY_BY_CHAIN[args.chain];
+  const n = Number(raw);
+  if (!Number.isInteger(n) || n <= 0) {
+    throw new Error(`--${flag} must be a positive integer, got: ${raw}`);
+  }
+  return n;
+}
+
+/**
+ * Strict CLI parsing via node:util parseArgs (official Node API): unknown
+ * flags and missing values throw before any network I/O.
+ */
+function parseArgsStrict(argv: string[]): CaptureArgs {
+  const { values } = parseArgs({
+    args: argv.slice(2),
+    options: {
+      chain: { type: 'string' },
+      blocks: { type: 'string' },
+      'from-block': { type: 'string' },
+      min: { type: 'string' },
+      concurrency: { type: 'string' },
+      'rpc-url': { type: 'string' },
+      'fail-on-gap': { type: 'boolean', default: false },
+    },
+    strict: true,
+  });
+
+  const chain = values.chain ?? 'saigon';
+  const vault = VAULT_PROXY_BY_CHAIN[chain];
   if (!vault || vault === '0x0000000000000000000000000000000000000000') {
-    throw new Error(`No vault proxy configured for chain: ${args.chain}`);
+    throw new Error(`No vault proxy configured for chain: ${chain}`);
   }
-  return args;
+
+  const rpcUrl = values['rpc-url'];
+  if (rpcUrl !== undefined) {
+    const url = new URL(rpcUrl); // throws on malformed URLs
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      throw new Error(`--rpc-url must be http(s), got: ${rpcUrl}`);
+    }
+  }
+
+  const fromBlockRaw = values['from-block'];
+  return {
+    chain,
+    blocks: positiveInt('blocks', values.blocks, 2_000_000),
+    fromBlock: fromBlockRaw === undefined ? undefined : positiveInt('from-block', fromBlockRaw),
+    minPerEvent: positiveInt('min', values.min, 5),
+    concurrency: positiveInt('concurrency', values.concurrency, 4),
+    failOnGap: values['fail-on-gap'] === true,
+    rpcUrl,
+  };
 }
 
 function makeClient(chain: string, rpcUrlOverride?: string) {
@@ -147,7 +181,7 @@ function toCapturedLog(log: Record<string, unknown>): CapturedLog {
 }
 
 async function main(): Promise<void> {
-  const args = parseArgs(process.argv);
+  const args = parseArgsStrict(process.argv);
   const client = makeClient(args.chain, args.rpcUrl);
   const vault = VAULT_PROXY_BY_CHAIN[args.chain];
   // Single provenance timestamp shared by every fixture file and the manifest.
@@ -262,6 +296,11 @@ async function main(): Promise<void> {
   }
 
   const fromBlock = lowerBound;
+  // Single computation, reused by the manifest and the strict-exit block.
+  const gapBlocks = gaps.reduce(
+    (sum, g) => sum + (BigInt(g.toBlock) - BigInt(g.fromBlock) + 1n),
+    0n,
+  );
 
   let grandTotal = 0;
   for (const [eventName, logs] of captured) {
@@ -310,9 +349,7 @@ async function main(): Promise<void> {
         fromBlock: fromBlock.toString(),
         toBlock: latestBlock.toString(),
         scannedBlocks: scannedBlocks.toString(),
-        gapBlocks: gaps
-          .reduce((sum, g) => sum + (BigInt(g.toBlock) - BigInt(g.fromBlock) + 1n), 0n)
-          .toString(),
+        gapBlocks: gapBlocks.toString(),
         unknownTopic0Count,
         eventCounts: Object.fromEntries(
           VAULT_DUEL_EVENT_NAMES.map((n) => [n, captured.get(n)?.length ?? 0]),
@@ -337,10 +374,6 @@ async function main(): Promise<void> {
   // lets stdout flush, unlike process.exit). The manifest above already
   // records the exact gap ranges for follow-up.
   if (args.failOnGap && gaps.length > 0) {
-    const gapBlocks = gaps.reduce(
-      (sum, g) => sum + (BigInt(g.toBlock) - BigInt(g.fromBlock) + 1n),
-      0n,
-    );
     console.error(
       `FAIL: ${gaps.length} gap(s) covering ${gapBlocks} unscanned block(s). ` +
         `Re-run capture (gaps are retried from scratch on the next scan).`,
