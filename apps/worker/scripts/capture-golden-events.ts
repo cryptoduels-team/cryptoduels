@@ -173,7 +173,11 @@ async function main(): Promise<void> {
   let chunkEnd = latestBlock;
   let scanned = 0n;
   const lowerBound =
-    args.fromBlock ?? (latestBlock > BigInt(args.blocks) ? latestBlock - BigInt(args.blocks) : 0n);
+    args.fromBlock !== undefined
+      ? BigInt(args.fromBlock)
+      : latestBlock > BigInt(args.blocks)
+        ? latestBlock - BigInt(args.blocks)
+        : 0n;
 
   while (chunkEnd >= lowerBound && !quotaMet()) {
     const starts: bigint[] = [];

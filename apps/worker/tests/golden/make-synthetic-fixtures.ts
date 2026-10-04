@@ -165,9 +165,12 @@ function buildCapturedDuelEventLog(
   blockNumber: number,
   logIndex: number,
 ): Record<string, unknown> {
+  // Cast at the boundary: vaultAbi is a const tuple whose members carry
+  // `anonymous: false`, which does not structurally match the wider AbiEvent
+  // type from viem (same cast pattern as processor-test-helpers.ts).
   const duelEventAbi = vaultAbi.find(
-    (e): e is AbiEvent => e.type === 'event' && 'name' in e && e.name === duelEventName,
-  );
+    (e) => e.type === 'event' && 'name' in e && e.name === duelEventName,
+  ) as AbiEvent | undefined;
   if (!duelEventAbi) throw new Error(`Unknown duel event: ${duelEventName}`);
 
   const topics = encodeEventTopics({

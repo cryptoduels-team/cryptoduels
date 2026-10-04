@@ -65,7 +65,11 @@ const duelEventBatch: Log[] = capturedEventFiles
         removed: l.removed,
       }) as Log,
   )
-  .sort((a, b) => Number(a.blockNumber - b.blockNumber) || (a.logIndex ?? 0) - (b.logIndex ?? 0));
+  .sort(
+    (a, b) =>
+      Number((a.blockNumber ?? 0n) - (b.blockNumber ?? 0n)) ||
+      (a.logIndex ?? 0) - (b.logIndex ?? 0),
+  );
 
 /** Recording dependencies: capture every duel effect the processor fans out. */
 function makeRecordingDuelDependencies() {
