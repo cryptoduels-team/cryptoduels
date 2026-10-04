@@ -64,7 +64,7 @@ function gitGrepLine(pattern) {
 
 const uniq = (a) => [...new Set(a)];
 
-export function triage(reportPath = 'report/basta-report.json') {
+export function triage(reportPath = 'report/basta-report.json', scope = 'apps/') {
   grepFailures = 0; // per-invocation counter: programmatic callers get their own tally
   if (!existsSync(reportPath)) {
     process.stderr.write(
@@ -76,7 +76,7 @@ export function triage(reportPath = 'report/basta-report.json') {
   const report = JSON.parse(readFileSync(reportPath, 'utf8'));
   const findings = report.findings.filter(
     (f) =>
-      f.path.startsWith('apps/') &&
+      f.path.startsWith(scope) &&
       ['unused-file', 'unused-export', 'unused-symbol'].includes(f.category),
   );
 
@@ -159,7 +159,8 @@ function isMainModule() {
 
 if (isMainModule()) {
   const reportPath = process.argv[2] ?? 'report/basta-report.json';
-  const out = triage(reportPath);
+  const scope = process.argv[3] ?? 'apps/';
+  const out = triage(reportPath, scope);
   console.log(JSON.stringify(out, null, 1));
   if (out.grepFailures > 0) process.exitCode = 2;
 }

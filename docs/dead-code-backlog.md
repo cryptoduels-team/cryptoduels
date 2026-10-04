@@ -181,3 +181,15 @@ completa + build + DRY gate como red de seguridad.
 
 Lección registrada: la verificación por especificador necesita shell=off
 (spawnSync) en Windows; execSync/cmd.exe ocultaba imports con comillas dobles.
+
+## Ejecución packages/shared (2026-10-04, director aprobó replicar protocolo)
+
+| Item | Estado |
+|---|---|
+| Batch shared (19 pares own-test, 38 archivos, ~541 líneas) | ✅ ejecutado (c5099528) |
+| src/testing/find-message.ts | ⛔ CONSERVADO — infra de test usada por suites del worker |
+| Bucket C (7: format.ts, schemas/file.ts, constants/games, tiers, pong constants/physics, ws-error-codes) | ⛔ NO borrar |
+| Verificación | tsc limpio ×3 (shared/web/worker) · build verde · web 2018 + worker 2495 + shared 467 tests · DRY gate GREEN |
+
+Nota: scripts/deadcode-triage.mjs ahora acepta scope como argv[2]
+(`node scripts/deadcode-triage.mjs report.json packages/shared/`).
