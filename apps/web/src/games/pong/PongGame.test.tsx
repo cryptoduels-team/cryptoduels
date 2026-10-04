@@ -4,8 +4,10 @@
  * usePongGameLoop) and verify the result mapping + forfeit flow.
  */
 
+import type { PongState } from '@cryptoduels/shared/games/pong/physics';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CanvasTokens } from '@/games/shared/canvas-tokens';
 
 const { gameLoopCfgRef, isMockModeRef } = vi.hoisted(() => ({
   gameLoopCfgRef: {
@@ -16,8 +18,8 @@ const { gameLoopCfgRef, isMockModeRef } = vi.hoisted(() => ({
         ctx: CanvasRenderingContext2D,
         width: number,
         height: number,
-        state: any,
-        tokens: any,
+        state: PongState,
+        tokens: CanvasTokens,
       ) => void;
     },
   },
@@ -260,13 +262,16 @@ function makeFakeCtx() {
   };
 }
 
-const fakeTokens = {
+const fakeTokens: CanvasTokens = {
   background: '#000',
+  backgroundSubtle: '#111',
   surfaceElevated: '#222',
   foreground: '#fff',
   accent: '#a78bfa',
   danger: '#ef4444',
   textDimmed: '#666',
+  textSecondary: '#999',
+  borderSubtle: '#333',
   backgroundElevated: '#27272a',
   backgroundSurface: '#18181b',
 };

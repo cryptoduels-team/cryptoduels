@@ -6,6 +6,10 @@ import { spring } from '@/shared/lib/motion';
 
 interface PongResultBadgeProps {
   pendingResult: GameResult | null;
+  /** Intentionally widened to `string` (native review advisory): this is a
+   *  display-only, case-insensitive comparison against winnerId — no funds
+   *  or authority decision happens here, and callers may pass RNS-resolved
+   *  display forms. The typed `0x${string}` contract lives in PongGameProps. */
   playerAddress: string;
 }
 
