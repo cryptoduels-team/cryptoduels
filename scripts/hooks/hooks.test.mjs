@@ -183,11 +183,21 @@ test('DRY new-clones gate wiring — pre-push hook, script and CI parity', () =>
     'must guard on origin/main availability (fail-open for fresh clones)',
   );
   // Exit 1 is ambiguous (gate fired vs unreadable config, official docs), so
-  // the hook must decide from the report, not the exit code alone.
+  // the decision must live in the lib and read the output, not the code alone.
   expectWired(
     'scripts/hooks/pre-push.sh',
+    'dry-gate-lib.sh',
+    'must source the sourceable gate library (behaviorally tested)',
+  );
+  expectWired(
+    'scripts/hooks/dry-gate-lib.sh',
     "grep -q 'Clone found.*\\[NEW\\]'",
-    'must block only on clone lines carrying the [NEW] marker',
+    'gate must block only on clone lines carrying the [NEW] marker',
+  );
+  expectWired(
+    'scripts/hooks/dry-gate-lib.sh',
+    'fail-closed',
+    'gate must fail closed on ambiguous clone output without markers',
   );
 
   // Script: stateless baseline against origin/main, fail on new clones only.
@@ -216,6 +226,55 @@ test('DRY new-clones gate wiring — pre-push hook, script and CI parity', () =>
     'git rev-parse --verify origin/main',
     'must fail with a clear message if origin/main is missing',
   );
+  // The decision logic must live in the sourceable, testable library.
+  assert.ok(
+    existsSync(`${ROOT}/scripts/hooks/dry-gate-lib.sh`),
+    'scripts/hooks/dry-gate-lib.sh must exist (sourceable gate decision logic)',
+  );
+});
+
+/* ------------------------------------------------------------------ */
+/*  11c — dry-gate-lib.sh behavioral decision table                    */
+/*                                                                    */
+/*  Runs the REAL library against fake gate commands: the four-decision */
+/*  matrix (block on [NEW], fail-closed on ambiguous clone output,      */
+/*  pass on clean, warn on tool failure) is behavior, not wiring.       */
+/* ------------------------------------------------------------------ */
+
+test('dry-gate-lib.sh — behavioral decision matrix', () => {
+  const run = (fakeCmd) => {
+    const r = spawnSync(
+      'bash',
+      [
+        '-c',
+        'source scripts/hooks/dry-gate-lib.sh; dry_new_clones_gate "$DRY_FAKE_CMD"; echo "RC=$?"',
+      ],
+      {
+        encoding: 'utf8',
+        cwd: ROOT,
+        env: { ...process.env, DRY_FAKE_CMD: fakeCmd },
+      },
+    );
+    return `${r.stdout ?? ''}${r.stderr ?? ''}`;
+  };
+
+  // 1. Clean pass: exit 0, no clone lines -> PASS.
+  assert.match(run('echo "DRY ok"; exit 0'), /DRY gate passed/);
+
+  // 2. New clones -> BLOCK with [NEW] evidence and remediation hint.
+  const block = run('echo "Clone found (typescript) [NEW]"; exit 1');
+  assert.match(block, /DRY gate blocked: new code clones/);
+  assert.match(block, /RC=1/);
+
+  // 3. Ambiguous: clone lines without markers -> fail-closed BLOCK.
+  const ambiguous = run('echo "Clone found (typescript)"; exit 1');
+  assert.match(ambiguous, /fail-closed/);
+  assert.match(ambiguous, /RC=1/);
+
+  // 4. Tool failure without clone lines -> warn + continue (fail-open).
+  const toolFail = run('echo "config error" >&2; exit 3');
+  assert.match(toolFail, /WARNING: DRY gate tool failed/);
+  assert.match(toolFail, /RC=0/);
 });
 
 /* ------------------------------------------------------------------ */
