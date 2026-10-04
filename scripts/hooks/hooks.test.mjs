@@ -191,7 +191,7 @@ test('DRY new-clones gate wiring — pre-push hook, script and CI parity', () =>
   );
   expectWired(
     'scripts/hooks/dry-gate-lib.sh',
-    "grep -q 'Clone found.*\\[NEW\\]'",
+    "grep -q 'Clone found (.*\\[NEW\\]'",
     'gate must block only on clone lines carrying the [NEW] marker',
   );
   expectWired(
@@ -258,8 +258,31 @@ test('dry-gate-lib.sh — behavioral decision matrix', () => {
     return `${r.stdout ?? ''}${r.stderr ?? ''}`;
   };
 
-  // 1. Clean pass: exit 0, no clone lines -> PASS.
-  assert.match(run('echo "DRY ok"; exit 0'), /DRY gate passed/);
+  // 1. Clean pass: exit 0, no clone lines -> PASS (RC included).
+  const pass = run('echo "DRY ok"; exit 0');
+  assert.match(pass, /DRY gate passed/);
+  assert.match(pass, /RC=0/);
+
+  // 1b. Canonical no-clones case: empty output with exit 0 -> PASS.
+  assert.match(run('exit 0'), /DRY gate passed/);
+
+  // 1c. Specificity: [NEW] in a filename without a clone line -> PASS
+  // (guards against the pattern degrading to a bare [NEW] match).
+  assert.match(run('echo "File [NEW] feature.ts"; exit 0'), /DRY gate passed/);
+
+  // 1d. Multi-line real-world shape: clones without markers + one [NEW]
+  // line -> BLOCK (grep must find the marker across lines).
+  const multi = run(
+    'printf "Clone found (old)\\nClone found (new) [NEW]\\nClone found (old)\\n"; exit 1',
+  );
+  assert.match(multi, /DRY gate blocked: new code clones/);
+  assert.match(multi, /RC=1/);
+
+  // 1e. Priority: content findings trump exit codes — [NEW] with exit 0
+  // must still block (a refactor reordering the checks would fail here).
+  const priority = run('echo "Clone found (typescript) [NEW]"; exit 0');
+  assert.match(priority, /DRY gate blocked/);
+  assert.match(priority, /RC=1/);
 
   // 2. New clones -> BLOCK with [NEW] evidence and remediation hint.
   const block = run('echo "Clone found (typescript) [NEW]"; exit 1');

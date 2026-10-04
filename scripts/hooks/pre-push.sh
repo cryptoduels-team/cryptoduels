@@ -129,7 +129,7 @@ if command -v trufflehog &>/dev/null; then
 
       # All-zeros remote sha = new branch → full history scan (once only).
       if [ "$REMOTE_SHA" = "0000000000000000000000000000000000000000" ]; then
-        if [ "$_SEEN_RANGES" != "*full*" ]; then
+        if [[ "$_SEEN_RANGES" != *full* ]]; then
           _SEEN_RANGES="$_SEEN_RANGES|full"
           echo "TruffleHog: new branch ($LOCAL_SHA), scanning full history..." >&2
           if ! trufflehog git file://. --results=verified --fail -x "$TRUFFLE_EXCLUDES"; then

@@ -50,6 +50,7 @@ function gitGrepLine(pattern) {
   const r = spawnSync('git', ['grep', '-n', '-I', '-E', pattern, '--', '.'], {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
+    timeout: 60_000, // a hung git must not wedge the triage (resilience)
   });
   if (r.status === 0) return r.stdout;
   if (r.status === 1) return ''; // no matches
@@ -64,6 +65,7 @@ function gitGrepLine(pattern) {
 const uniq = (a) => [...new Set(a)];
 
 export function triage(reportPath = 'report/basta-report.json') {
+  grepFailures = 0; // per-invocation counter: programmatic callers get their own tally
   if (!existsSync(reportPath)) {
     process.stderr.write(
       `[deadcode-triage] ${reportPath} not found. Generate it first:\n` +

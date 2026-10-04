@@ -22,14 +22,14 @@ dry_new_clones_gate() {
   # the input is repo-controlled (package.json script names), never user data.
   gate_output=$(eval "$gate_cmd" 2>&1) || gate_exit=$?
 
-  if printf '%s\n' "$gate_output" | grep -q 'Clone found.*\[NEW\]'; then
+  if printf '%s\n' "$gate_output" | grep -q 'Clone found (.*\[NEW\]'; then
     printf '%s\n' "$gate_output"
     echo "DRY gate blocked: new code clones vs origin/main." >&2
     echo "Remediation: extract the duplicated block into a shared module, or add a jscpd:ignore-start/end wrapper around an accepted exception." >&2
     return 1
   fi
 
-  if printf '%s\n' "$gate_output" | grep -q 'Clone found'; then
+  if printf '%s\n' "$gate_output" | grep -q 'Clone found ('; then
     # Clones were reported but no line carries the [NEW] marker: either the
     # marker format changed upstream or the output is truncated. Ambiguity
     # resolves fail-closed — inspect the full output before pushing.
