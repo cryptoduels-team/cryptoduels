@@ -33,3 +33,13 @@ Source: informational findings from native review lineage review-c69e483a55f6a20
 - feat(worker): strict capture completeness and RPC override
 - refactor(shared): typed UnregisteredGameTypeError from plugin registry
 - chore(worker): track capture strictness follow-ups in ODD doc
+
+## Round 3 (lineage review-81c3c84042ff745c findings)
+
+- [x] R3-001: CLI parsing migrated to node:util parseArgs (strict) — unknown
+      flags/missing values throw pre-I/O; positive-integer validation;
+      --rpc-url validated as http(s) URL. All failure paths verified live.
+- [x] R3-002: gapBlocks computed once, reused by manifest + strict exit.
+- [x] R3-003: captureError helper replaces try/catch + expect.fail pattern.
+- Verified: type-check 5/5, worker 2517 ✓, shared 473 ✓, jscpd 0, biome clean,
+  clean run exit 0. Pushed to PR #1380.
