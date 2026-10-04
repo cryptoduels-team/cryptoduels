@@ -55,6 +55,12 @@ const capturedEventFiles = existsSync(CAPTURED_DUEL_EVENTS_DIR)
   : [];
 
 describe('vault duel event decoding — real chain logs through the production decoder', () => {
+  it('golden fixture directory exists (fixtures are committed, not generated)', () => {
+    // Loud failure on a fresh clone missing fixtures — never a silent
+    // zero-test pass (R3 finding).
+    expect(existsSync(CAPTURED_DUEL_EVENTS_DIR)).toBe(true);
+  });
+
   it('captured duel event corpus exists and matches the capture schema', () => {
     expect(capturedEventFiles.length).toBeGreaterThanOrEqual(9); // every vault duel event kind
     for (const fixture of capturedEventFiles) {

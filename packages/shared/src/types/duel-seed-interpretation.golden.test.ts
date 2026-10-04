@@ -16,7 +16,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { GameType } from './duel.js';
+import { GameType } from './duel.js';
 import { createDefaultRegistry } from './game-plugin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -45,6 +45,18 @@ const duelSeeds: DuelSeedsFixture | null = existsSync(DUEL_SEEDS_FIXTURE)
 
 const duelGameRegistry = createDefaultRegistry();
 
+/**
+ * Validate a fixture gameType against the real enum — a stale or corrupted
+ * fixture fails with a clear message instead of an opaque resolve() error
+ * (R3 finding).
+ */
+function assertKnownGameType(raw: number): GameType {
+  if (!(Object.values(GameType) as number[]).includes(raw)) {
+    throw new Error('duel-seeds fixture has invalid gameType: '.concat(String(raw)));
+  }
+  return raw as GameType;
+}
+
 // Deterministic sentinel duelers — resolve() output is expressed in terms of
 // these, since the capture records only the on-chain winner address.
 const PLAYER1 = '0x00000000000000000000000000000000000000a1' as `0x${string}`;
@@ -60,7 +72,7 @@ describe('duel seed interpretation — real VRF seeds through shared duel game p
 
   it('every real duel seed resolves without throwing for its duel game type', () => {
     for (const duelSeed of duelSeeds?.seeds ?? []) {
-      const gameType = duelSeed.gameType as GameType;
+      const gameType = assertKnownGameType(duelSeed.gameType);
       expect(duelGameRegistry.has(gameType)).toBe(true);
       const seed = BigInt(duelSeed.seed);
       expect(() => duelGameRegistry.resolve(gameType, seed, PLAYER1, PLAYER2)).not.toThrow();
@@ -76,7 +88,7 @@ describe('duel seed interpretation — real VRF seeds through shared duel game p
     // rule or assignment math drifts, the pinned interpretations for these
     // 138 real Saigon VRF seeds change and the golden diff surfaces it.
     for (const duelSeed of duelSeeds?.seeds ?? []) {
-      const gameType = duelSeed.gameType as GameType;
+      const gameType = assertKnownGameType(duelSeed.gameType);
       const seed = BigInt(duelSeed.seed);
       const plugin = duelGameRegistry.get(gameType);
       const [player1Value, player2Value] = plugin.getAssignment(seed);
@@ -93,7 +105,7 @@ describe('duel seed interpretation — real VRF seeds through shared duel game p
 
   it('duel seed interpretations match the pinned golden file', async () => {
     const interpretations = (duelSeeds?.seeds ?? []).map((duelSeed) => {
-      const gameType = duelSeed.gameType as GameType;
+      const gameType = assertKnownGameType(duelSeed.gameType);
       const seed = BigInt(duelSeed.seed);
       const [player1Value, player2Value] = duelGameRegistry.getAssignment(gameType, seed);
       return {

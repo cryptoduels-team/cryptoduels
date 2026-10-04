@@ -177,7 +177,13 @@ interface DuelStateSnapshot {
 
 /** Observable end state of every tracked duel, wall-clock fields masked. */
 function dumpDuelState(duelState: DuelStateManager): DuelStateSnapshot[] {
-  const duelIds = (duelState as unknown as { duels: Map<string, unknown> }).duels?.keys?.() ?? [];
+  const duelsMap = (duelState as unknown as { duels: Map<string, unknown> }).duels;
+  // Fail loudly if DuelStateManager internals change (R3 finding: a silent
+  // `?? []` would make the golden diff vacuous instead of failing).
+  if (!(duelsMap instanceof Map)) {
+    throw new Error('DuelStateManager internal shape changed — update dumpDuelState');
+  }
+  const duelIds = duelsMap.keys();
   const snapshots: DuelStateSnapshot[] = [];
   for (const id of duelIds) {
     const duel = duelState.getDuel(id);
