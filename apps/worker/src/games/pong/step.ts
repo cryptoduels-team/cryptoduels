@@ -31,6 +31,9 @@ import type { PongEndReason, PongGameState } from './types.js';
 
 export type PongStepEndHandler = (winner: 'p1' | 'p2' | null, reason: PongEndReason) => void;
 
+/** Discrete point callback — fires exactly once per scored goal. */
+export type PongStepScoreHandler = (scorer: 'p1' | 'p2') => void;
+
 /**
  * Advance a single Pong game by `dtMs`. Mutates `state` in place. Calls
  * `onEnd` at most once per call when the game terminates (`points`,
@@ -42,6 +45,7 @@ export function stepPongGame(
   dtMs: number,
   rng: () => number,
   onEnd: PongStepEndHandler,
+  onScore?: PongStepScoreHandler,
 ): void {
   // Guard: do not step an already-ended game.
   if (state.status === 'ended') return;
@@ -55,13 +59,18 @@ export function stepPongGame(
   // Identical to the client's tick — byte-identical contract.
   const result = advancePongTick(state, dtMs, rng);
 
-  // 3. Point log (worker-only evidence stream).
+  // 3. Point log (worker-only evidence stream) + discrete point event.
+  //    The onScore callback emits `pong:score_update` to both participants
+  //    exactly once per point (animation/sound anchor) — without it the
+  //    message was a dead protocol path (schema + web handler existed,
+  //    worker never sent).
   if (result.scored) {
     logger.info('pong:point_scored', {
       duelId: state.duelId,
       scorer: result.scored,
       score: state.score,
     });
+    onScore?.(result.scored);
   }
 
   // 4. End signalling — `points` / `time` / `sudden_death`. The manager

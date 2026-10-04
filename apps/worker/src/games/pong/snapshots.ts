@@ -13,6 +13,7 @@
  * filtered active games or applied the cadence gate.
  */
 
+import crypto from 'node:crypto';
 import {
   PONG_BACKPRESSURE_THRESHOLD,
   SNAPSHOT_EVERY_N_TICKS,
@@ -90,4 +91,31 @@ export function broadcastPongSnapshots(games: Iterable<PongGame>): void {
     sendSnapshotIfOpen(game.p1Ws, payload, game.state.duelId, game.state.p1Address);
     sendSnapshotIfOpen(game.p2Ws, payload, game.state.duelId, game.state.p2Address);
   }
+}
+
+/**
+ * Emit the discrete `pong:score_update` point event to both participants —
+ * exactly once per goal, OUTSIDE the 30 Hz snapshot cadence (the schema
+ * marks it ack'd so the UI animation/sound fires exactly once even if the
+ * scored→serving snapshot is dropped; the keyframe anchors the client
+ * mid-transition). Advisory: this message was a dead protocol path — the
+ * schema and web handler existed but the worker never sent it.
+ * `nextServeTowards` mirrors tick.ts's re-serve convention (toward the
+ * scored-ON player).
+ */
+export function broadcastScoreUpdate(game: PongGame, scorer: 'p1' | 'p2'): void {
+  const towards: 'left' | 'right' = scorer === 'p1' ? 'right' : 'left';
+  const payload = JSON.stringify({
+    type: 'pong:score_update',
+    correlationId: crypto.randomUUID(),
+    payload: {
+      duelId: game.state.duelId.toString(),
+      scorer,
+      newScore: { p1: game.state.score.p1, p2: game.state.score.p2 },
+      nextServeTowards: towards,
+      keyframe: buildSnapshot(game),
+    },
+  });
+  sendSnapshotIfOpen(game.p1Ws, payload, game.state.duelId, game.state.p1Address);
+  sendSnapshotIfOpen(game.p2Ws, payload, game.state.duelId, game.state.p2Address);
 }

@@ -214,6 +214,34 @@ describe('stepPongGame', () => {
     expect(state.serving).toBe(true);
   });
 
+  it('S.2b -- onScore fires exactly once per point with the scorer', () => {
+    // Advisory: pong:score_update was a dead protocol path — the schema and
+    // web handler existed but the worker never emitted the discrete point
+    // event. The step now surfaces it through an onScore callback.
+    const state = makeGameState();
+    const rng = () => 0.5;
+    const onScore = vi.fn();
+    state.ball = { x: FIELD_WIDTH + BALL_SIZE + 1, y: 250, vx: -100, vy: 0, speed: 300 };
+
+    stepPongGame(state, TICK_MS, rng, () => {}, onScore);
+
+    expect(onScore).toHaveBeenCalledTimes(1);
+    expect(onScore).toHaveBeenCalledWith('p1');
+
+    // The following tick (re-serve in flight, no goal) must NOT re-fire.
+    stepPongGame(state, TICK_MS, rng, () => {}, onScore);
+    expect(onScore).toHaveBeenCalledTimes(1);
+  });
+
+  it('S.2c -- onScore is optional (backwards-compatible signature)', () => {
+    const state = makeGameState();
+    const rng = () => 0.5;
+    state.ball = { x: FIELD_WIDTH + BALL_SIZE + 1, y: 250, vx: -100, vy: 0, speed: 300 };
+
+    expect(() => stepPongGame(state, TICK_MS, rng, () => {})).not.toThrow();
+    expect(state.score.p1).toBe(1);
+  });
+
   it('S.3 -- tick counter increments', () => {
     const state = makeGameState({ tick: 0 });
     const rng = () => 0.5;
