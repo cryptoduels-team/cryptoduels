@@ -16,7 +16,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { GameType } from './duel.js';
+import type { GameType } from './duel.js';
 import { createDefaultRegistry } from './game-plugin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -69,9 +69,12 @@ describe('duel seed interpretation — real VRF seeds through shared duel game p
   });
 
   it('assignment ⊢ winner consistency holds for every real duel seed', () => {
-    // Single-source win rule: the cross-check goes through the plugin's own
-    // winnerFromAssignment — resolve() must equal getAssignment() glued with
-    // that rule. No win-rule logic is reimplemented here.
+    // Structural consistency check (review finding R3-rule-tautology): this is
+    // deliberately tautological — resolve() is derived from
+    // winnerFromAssignment(), so this asserts the glue, not the rule itself.
+    // The on-chain anchor is the pinned-value golden below: if a plugin's win
+    // rule or assignment math drifts, the pinned interpretations for these
+    // 138 real Saigon VRF seeds change and the golden diff surfaces it.
     for (const duelSeed of duelSeeds?.seeds ?? []) {
       const gameType = duelSeed.gameType as GameType;
       const seed = BigInt(duelSeed.seed);

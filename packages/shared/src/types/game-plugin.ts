@@ -1,5 +1,16 @@
 import { GameType } from './duel';
 
+/** Thrown when a duel game type has no registered plugin. */
+export class UnregisteredGameTypeError extends Error {
+  readonly gameType: number;
+
+  constructor(gameType: number) {
+    super(`No plugin registered for game type: ${gameType}`);
+    this.name = 'UnregisteredGameTypeError';
+    this.gameType = gameType;
+  }
+}
+
 export interface GamePlugin {
   readonly gameType: GameType;
   /**
@@ -136,13 +147,13 @@ export class GamePluginRegistry {
 
   resolve(gameType: GameType, seed: bigint, p1: `0x${string}`, p2: `0x${string}`): `0x${string}` {
     const plugin = this.plugins.get(gameType);
-    if (!plugin) throw new Error(`No plugin registered for game type: ${gameType}`);
+    if (!plugin) throw new UnregisteredGameTypeError(gameType);
     return plugin.resolve(seed, p1, p2);
   }
 
   getAssignment(gameType: GameType, seed: bigint): [bigint, bigint] {
     const plugin = this.plugins.get(gameType);
-    if (!plugin) throw new Error(`No plugin registered for game type: ${gameType}`);
+    if (!plugin) throw new UnregisteredGameTypeError(gameType);
     return plugin.getAssignment(seed);
   }
 
@@ -153,7 +164,7 @@ export class GamePluginRegistry {
   /** The registered plugin for a duel game type — throws if unregistered. */
   get(gameType: GameType): GamePlugin {
     const plugin = this.plugins.get(gameType);
-    if (!plugin) throw new Error(`No plugin registered for game type: ${gameType}`);
+    if (!plugin) throw new UnregisteredGameTypeError(gameType);
     return plugin;
   }
 }

@@ -7,6 +7,7 @@ import {
   GamePluginRegistry,
   HigherLowerPlugin,
   RockPaperScissorsPlugin,
+  UnregisteredGameTypeError,
 } from './game-plugin.js';
 
 const P1 = '0x1111111111111111111111111111111111111111' as const;
@@ -222,7 +223,14 @@ describe('createDefaultRegistry', () => {
   it('exposes each registered plugin via get()', () => {
     const registry = createDefaultRegistry();
     expect(registry.get(GameType.COIN_FLIP).gameType).toBe(GameType.COIN_FLIP);
-    expect(() => registry.get(GameType.CHESS as never)).toThrow('No plugin registered');
+    expect(() => registry.get(GameType.CHESS as never)).toThrow(UnregisteredGameTypeError);
+    try {
+      registry.get(GameType.CHESS as never);
+      expect.fail('should have thrown');
+    } catch (err) {
+      expect(err).toBeInstanceOf(UnregisteredGameTypeError);
+      expect((err as UnregisteredGameTypeError).gameType).toBe(GameType.CHESS as never);
+    }
   });
 
   it('resolves every instant game without ever assigning the same value twice', () => {
