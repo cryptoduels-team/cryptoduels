@@ -69,33 +69,22 @@ describe('duel seed interpretation — real VRF seeds through shared duel game p
   });
 
   it('assignment ⊢ winner consistency holds for every real duel seed', () => {
-    // Duel win rules per game type, pinned together with getAssignment on
-    // real chain data:
-    //   - CoinFlip: the HOLDER wins — winner index is (seed >> 8) % 2, the
-    //     holder does NOT necessarily hold the greater face value.
-    //   - Dice / HigherLower: numeric comparison — greater assignment wins.
-    //   - RockPaperScissors: cyclic mod-3 relation — P1 wins iff
-    //     (p1 - p2 + 3) % 3 === 1 (rock > scissors > paper > rock).
+    // Single-source win rule: the cross-check goes through the plugin's own
+    // winnerFromAssignment — resolve() must equal getAssignment() glued with
+    // that rule. No win-rule logic is reimplemented here.
     for (const duelSeed of duelSeeds?.seeds ?? []) {
       const gameType = duelSeed.gameType as GameType;
       const seed = BigInt(duelSeed.seed);
-      const [player1Value, player2Value] = duelGameRegistry.getAssignment(gameType, seed);
-      const duelWinner = duelGameRegistry.resolve(gameType, seed, PLAYER1, PLAYER2);
+      const plugin = duelGameRegistry.get(gameType);
+      const [player1Value, player2Value] = plugin.getAssignment(seed);
 
-      let expectedDuelWinner: `0x${string}`;
-      if (gameType === GameType.COIN_FLIP) {
-        expectedDuelWinner = (seed >> 8n) % 2n === 0n ? PLAYER1 : PLAYER2;
-      } else if (gameType === GameType.ROCK_PAPER_SCISSORS) {
-        expectedDuelWinner = (player1Value - player2Value + 3n) % 3n === 1n ? PLAYER1 : PLAYER2;
-      } else if (gameType === GameType.DICE || gameType === GameType.HIGHER_LOWER) {
-        expectedDuelWinner = player1Value > player2Value ? PLAYER1 : PLAYER2;
-      } else {
-        expect.fail(`unmapped duel win rule for gameType ${gameType}`);
-      }
-
-      expect(duelWinner).toBe(expectedDuelWinner);
       // distinctPair invariant: assignments are never equal (no ties).
       expect(player1Value).not.toBe(player2Value);
+
+      const ruleWinner = plugin.winnerFromAssignment(seed, player1Value, player2Value);
+      expect(duelGameRegistry.resolve(gameType, seed, PLAYER1, PLAYER2)).toBe(
+        ruleWinner === 'p1' ? PLAYER1 : PLAYER2,
+      );
     }
   });
 

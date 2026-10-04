@@ -219,6 +219,12 @@ describe('createDefaultRegistry', () => {
     expect(registry.has(GameType.ROCK_PAPER_SCISSORS)).toBe(true);
   });
 
+  it('exposes each registered plugin via get()', () => {
+    const registry = createDefaultRegistry();
+    expect(registry.get(GameType.COIN_FLIP).gameType).toBe(GameType.COIN_FLIP);
+    expect(() => registry.get(GameType.CHESS as never)).toThrow('No plugin registered');
+  });
+
   it('resolves every instant game without ever assigning the same value twice', () => {
     const registry = createDefaultRegistry();
     for (const gameType of [
@@ -232,6 +238,28 @@ describe('createDefaultRegistry', () => {
         expect(first).not.toBe(second);
         const winner = registry.resolve(gameType, seed, P1, P2);
         expect([P1, P2]).toContain(winner);
+      }
+    }
+  });
+
+  // Single-source win rule: resolve() must be exactly getAssignment() +
+  // winnerFromAssignment() — the two views of the win rule are glued
+  // structurally, so the golden seed test cross-checks via the plugin's own
+  // rule instead of a reimplementation.
+  it('resolve() derives from winnerFromAssignment() for every registered plugin', () => {
+    const registry = createDefaultRegistry();
+    for (const gameType of [
+      GameType.COIN_FLIP,
+      GameType.DICE,
+      GameType.HIGHER_LOWER,
+      GameType.ROCK_PAPER_SCISSORS,
+    ]) {
+      const plugin = registry.get(gameType);
+      for (const seed of [0n, 1n, 2n, 3n, 255n, 256n, 9900n, 2n ** 256n - 1n]) {
+        const [p1Value, p2Value] = plugin.getAssignment(seed);
+        const rule = plugin.winnerFromAssignment(seed, p1Value, p2Value);
+        expect(['p1', 'p2']).toContain(rule);
+        expect(registry.resolve(gameType, seed, P1, P2)).toBe(rule === 'p1' ? P1 : P2);
       }
     }
   });

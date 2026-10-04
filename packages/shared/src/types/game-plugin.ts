@@ -2,8 +2,25 @@ import { GameType } from './duel';
 
 export interface GamePlugin {
   readonly gameType: GameType;
+  /**
+   * Single source of the per-game win rule: which dueler wins given the seed
+   * and the seed-derived assignment. `resolve()` is structurally derived from
+   * this — never reimplement the rule outside the plugin.
+   */
+  winnerFromAssignment(seed: bigint, p1Value: bigint, p2Value: bigint): 'p1' | 'p2';
   resolve(seed: bigint, player1: `0x${string}`, player2: `0x${string}`): `0x${string}`;
   getAssignment(seed: bigint): [bigint, bigint]; // [p1Value, p2Value]
+}
+
+/** Derive resolve() from the plugin's own win rule — the only glue allowed. */
+function resolveViaPlugin(
+  plugin: GamePlugin,
+  seed: bigint,
+  p1: `0x${string}`,
+  p2: `0x${string}`,
+): `0x${string}` {
+  const [p1Value, p2Value] = plugin.getAssignment(seed);
+  return plugin.winnerFromAssignment(seed, p1Value, p2Value) === 'p1' ? p1 : p2;
 }
 
 /**
@@ -25,8 +42,14 @@ function distinctPair(seed: bigint, options: bigint): [bigint, bigint] {
 export class CoinFlipPlugin implements GamePlugin {
   readonly gameType = GameType.COIN_FLIP;
 
+  // The holder wins: bit 8 of the seed picks who holds the face from bit 0.
+  // Assignment values (the faces) do NOT decide the winner.
+  winnerFromAssignment(seed: bigint): 'p1' | 'p2' {
+    return (seed >> 8n) % 2n === 0n ? 'p1' : 'p2';
+  }
+
   resolve(seed: bigint, p1: `0x${string}`, p2: `0x${string}`): `0x${string}` {
-    return (seed >> 8n) % 2n === 0n ? p1 : p2;
+    return resolveViaPlugin(this, seed, p1, p2);
   }
 
   getAssignment(seed: bigint): [bigint, bigint] {
@@ -42,9 +65,13 @@ export class CoinFlipPlugin implements GamePlugin {
 export class DicePlugin implements GamePlugin {
   readonly gameType = GameType.DICE;
 
+  // distinctPair guarantees no tie: the higher roll wins.
+  winnerFromAssignment(_seed: bigint, p1Value: bigint, p2Value: bigint): 'p1' | 'p2' {
+    return p1Value > p2Value ? 'p1' : 'p2';
+  }
+
   resolve(seed: bigint, p1: `0x${string}`, p2: `0x${string}`): `0x${string}` {
-    const [p1Val, p2Val] = distinctPair(seed, 6n);
-    return p1Val > p2Val ? p1 : p2;
+    return resolveViaPlugin(this, seed, p1, p2);
   }
 
   getAssignment(seed: bigint): [bigint, bigint] {
@@ -55,9 +82,13 @@ export class DicePlugin implements GamePlugin {
 export class HigherLowerPlugin implements GamePlugin {
   readonly gameType = GameType.HIGHER_LOWER;
 
+  // distinctPair guarantees no tie: the higher value wins.
+  winnerFromAssignment(_seed: bigint, p1Value: bigint, p2Value: bigint): 'p1' | 'p2' {
+    return p1Value > p2Value ? 'p1' : 'p2';
+  }
+
   resolve(seed: bigint, p1: `0x${string}`, p2: `0x${string}`): `0x${string}` {
-    const [p1Val, p2Val] = distinctPair(seed, 100n);
-    return p1Val > p2Val ? p1 : p2;
+    return resolveViaPlugin(this, seed, p1, p2);
   }
 
   getAssignment(seed: bigint): [bigint, bigint] {
@@ -78,10 +109,14 @@ export class HigherLowerPlugin implements GamePlugin {
 export class RockPaperScissorsPlugin implements GamePlugin {
   readonly gameType = GameType.ROCK_PAPER_SCISSORS;
 
+  // Cyclic mod-3 relation, NOT numeric comparison: p1 wins when
+  // (p1Val - p2Val + 3) % 3 === 1, encoding rock > scissors > paper > rock.
+  winnerFromAssignment(_seed: bigint, p1Value: bigint, p2Value: bigint): 'p1' | 'p2' {
+    return (p1Value - p2Value + 3n) % 3n === 1n ? 'p1' : 'p2';
+  }
+
   resolve(seed: bigint, p1: `0x${string}`, p2: `0x${string}`): `0x${string}` {
-    const [p1Val, p2Val] = distinctPair(seed, 3n);
-    // p1 wins when (p1Val - p2Val + 3) % 3 === 1
-    return (p1Val - p2Val + 3n) % 3n === 1n ? p1 : p2;
+    return resolveViaPlugin(this, seed, p1, p2);
   }
 
   getAssignment(seed: bigint): [bigint, bigint] {
@@ -113,6 +148,13 @@ export class GamePluginRegistry {
 
   has(gameType: GameType): boolean {
     return this.plugins.has(gameType);
+  }
+
+  /** The registered plugin for a duel game type — throws if unregistered. */
+  get(gameType: GameType): GamePlugin {
+    const plugin = this.plugins.get(gameType);
+    if (!plugin) throw new Error(`No plugin registered for game type: ${gameType}`);
+    return plugin;
   }
 }
 
