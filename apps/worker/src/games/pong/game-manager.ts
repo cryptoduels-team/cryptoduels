@@ -30,7 +30,7 @@ import { type AntiCheat, createAntiCheat } from './anticheat.js';
 import type { PongBot } from './bot.js';
 import type { ForfeitTimer } from './disconnect.js';
 import { armForfeitTimer, handleDisconnect, handleReconnect } from './disconnect.js';
-import { broadcastPongSnapshots } from './snapshots.js';
+import { broadcastPongSnapshots, broadcastScoreUpdate } from './snapshots.js';
 import { stepPongGame } from './step.js';
 import type { PongEndReason, PongGame, PongGameState } from './types.js';
 
@@ -295,9 +295,17 @@ export class PongGameManager {
     // Hot path delegates to the pure helper; the callback fires only for
     // `points`/`time`/`sudden_death` — `forfeit`/`draw` end outside this loop.
     try {
-      stepPongGame(game.state, dtMs, rng, (winner, reason) => {
-        this.endGame(game, winner, reason);
-      });
+      stepPongGame(
+        game.state,
+        dtMs,
+        rng,
+        (winner, reason) => {
+          this.endGame(game, winner, reason);
+        },
+        (scorer) => {
+          broadcastScoreUpdate(game, scorer);
+        },
+      );
     } catch (err) {
       // Per-game fault isolation: a throw here (e.g. the resetBall rng
       // RangeError) runs inside the 125 Hz setInterval callback — without

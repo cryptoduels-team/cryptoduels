@@ -19,6 +19,7 @@
 
 import { FIELD_WIDTH } from '@cryptoduels/shared/games/pong/physics';
 import { describe, expect, it, vi } from 'vitest';
+import { WebSocket } from 'ws';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import type { AuthenticatedWebSocket } from '../../ws/types.js';
 import type { PongGame } from './types.js';
@@ -413,5 +414,112 @@ describe('PongGameManager — per-game fault isolation', () => {
     manager.stepAllGames(16_666_667n, 16_666_667n);
     const tickAfter = internals.games.get(1n)?.state.tick ?? 0;
     expect(tickAfter).toBeGreaterThan(1);
+  });
+});
+
+// ── Advisory: pong:score_update emission (dead protocol path → alive) ──────
+
+describe('score_update emission', () => {
+  /** Minimal OPEN socket stub — sendSnapshotIfOpen gates on readyState and
+   *  bufferedAmount only. */
+  function makeFakeWs(): { ws: AuthenticatedWebSocket; send: ReturnType<typeof vi.fn> } {
+    const send = vi.fn();
+    const ws = {
+      send,
+      readyState: WebSocket.OPEN,
+      bufferedAmount: 0,
+      authenticated: false,
+      connectedAt: 0,
+      isAlive: true,
+      rateLimitViolations: 0,
+    } as unknown as AuthenticatedWebSocket;
+    return { ws, send };
+  }
+
+  function createGameWithSockets(manager: PongGameManager): {
+    p1: ReturnType<typeof makeFakeWs>;
+    p2: ReturnType<typeof makeFakeWs>;
+    game: PongGame;
+  } {
+    const p1 = makeFakeWs();
+    const p2 = makeFakeWs();
+    manager.createGame({
+      duelId: DUEL_ID,
+      seed: SEED,
+      p1Address: PLAYER_A,
+      p2Address: PLAYER_B,
+      p1Ws: p1.ws,
+      p2Ws: p2.ws,
+      startedAtNs: 0n,
+      isBot: false,
+    });
+    const game = manager.getGameByPlayer(PLAYER_A);
+    if (!game) throw new Error('test setup: game not created');
+    return { p1, p2, game };
+  }
+
+  it('PGM.SC.1 — a goal emits one pong:score_update to each participant', () => {
+    const manager = makeManager();
+    const { p1, p2, game } = createGameWithSockets(manager);
+
+    // Force a goal: ball past the right field edge → p1 scored.
+    game.state.ball = { x: FIELD_WIDTH + 11, y: 250, vx: -100, vy: 0, speed: 300 };
+    manager.stepAllGames(16_666_667n, 0n);
+
+    const parse = (send: ReturnType<typeof vi.fn>) =>
+      send.mock.calls.map((c) => JSON.parse(c[0] as string));
+    const p1Msgs = parse(p1.send).filter((m) => m.type === 'pong:score_update');
+    const p2Msgs = parse(p2.send).filter((m) => m.type === 'pong:score_update');
+
+    expect(p1Msgs).toHaveLength(1);
+    expect(p2Msgs).toHaveLength(1);
+    const msg = p1Msgs[0];
+    expect(msg.correlationId).toEqual(expect.any(String));
+    expect(msg.payload.scorer).toBe('p1');
+    expect(msg.payload.newScore).toEqual({ p1: 1, p2: 0 });
+    // Re-serve goes toward the scored-ON player (mirrors tick.ts convention).
+    expect(msg.payload.nextServeTowards).toBe('right');
+    expect(msg.payload.keyframe).toEqual(
+      expect.objectContaining({
+        duelId: DUEL_ID.toString(),
+        serving: true,
+        score: { p1: 1, p2: 0 },
+      }),
+    );
+    expect(p2Msgs[0].correlationId).toBe(msg.correlationId);
+  });
+
+  it('PGM.SC.2 — exactly-once per point: no re-emit on subsequent goal-free ticks', () => {
+    const manager = makeManager();
+    const { p1, game } = createGameWithSockets(manager);
+
+    game.state.ball = { x: FIELD_WIDTH + 11, y: 250, vx: -100, vy: 0, speed: 300 };
+    manager.stepAllGames(16_666_667n, 0n);
+    const sendsAfterGoal = p1.send.mock.calls.length;
+
+    // More ticks: re-serve in flight, no new goal.
+    for (let i = 0; i < 10; i++) {
+      manager.stepAllGames(16_666_667n, 0n);
+    }
+    const scoreUpdates = p1.send.mock.calls
+      .slice(sendsAfterGoal)
+      .map((c) => JSON.parse(c[0] as string))
+      .filter((m) => m.type === 'pong:score_update');
+    expect(scoreUpdates).toHaveLength(0);
+  });
+
+  it('PGM.SC.3 — p2 goal: scorer and serve direction mirror', () => {
+    const manager = makeManager();
+    const { p2, game } = createGameWithSockets(manager);
+
+    // Ball past the LEFT field edge → p2 scored.
+    game.state.ball = { x: -11, y: 250, vx: 100, vy: 0, speed: 300 };
+    manager.stepAllGames(16_666_667n, 0n);
+
+    const msgs = p2.send.mock.calls.map((c) => JSON.parse(c[0] as string));
+    const scoreMsg = msgs.find((m) => m.type === 'pong:score_update');
+    if (!scoreMsg) throw new Error('expected score_update');
+    expect(scoreMsg.payload.scorer).toBe('p2');
+    expect(scoreMsg.payload.nextServeTowards).toBe('left');
   });
 });
