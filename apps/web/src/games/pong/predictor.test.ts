@@ -7,9 +7,9 @@ import type { PongStateSnapshot } from '@cryptoduels/shared/games/pong/types';
 import { describe, expect, it } from 'vitest';
 import {
   createPredictor,
-  getLocalPaddleY,
   integrateLocalPaddle,
   onLocalInput,
+  RECONCILE_SNAP_THRESHOLD,
   RING_CAPACITY,
   reconcile,
 } from './predictor';
@@ -43,7 +43,6 @@ describe('createPredictor', () => {
     expect(state.lastAckedSeq).toBe(0);
     expect(state.localPaddleY).toBe(250);
     expect(state.evictionCount).toBe(0);
-    expect(state.snapshot).toBeNull();
   });
 });
 
@@ -128,22 +127,35 @@ describe('integrateLocalPaddle', () => {
     expect(state.localPaddleY).toBe(interpolatePaddle(250, 150, 16));
   });
 
-  it('after reconcile anchors at the server Y, glides toward the unacked target (replay)', () => {
+  it('after a desync re-anchor, the glide target re-bases to the server Y (full authoritative reset)', () => {
+    // Supersedes the old "glides toward the unacked target (replay)" contract:
+    // native review WARNING R3-anchor-target-persistence — keeping the stale
+    // unacked intent after a hard anchor re-opens the divergence the anchor
+    // just closed (anchor/glide/anchor oscillation under lost inputs).
+    // Gaffer (Networked Physics): snap the FULL state to authority. The
+    // player's next input re-establishes intent (pointer move or held-key
+    // 30 Hz re-dispatch); the unacked buffer entry remains as diagnostic
+    // record but no longer drives the glide.
     const state = createPredictor(250);
     onLocalInput(state, 400, 0); // seq 1, unacked
-    const snap = makeSnapshot(0, 0, 300, 250); // server paddle at 300
+    const snap = makeSnapshot(0, 0, 50, 250); // server 200 away → beyond threshold
     reconcile(state, snap, 'left');
-    expect(state.localPaddleY).toBe(300); // authoritative anchor
+    expect(state.localPaddleY).toBe(50); // hard re-anchor (desync)
+    expect(state.lastTargetY).toBe(50); // intent re-based
+    expect(state.buffer).toHaveLength(1); // unacked entry kept for diagnostics
 
     integrateLocalPaddle(state, 16);
-    expect(state.localPaddleY).toBe(interpolatePaddle(300, 400, 16));
+    expect(state.localPaddleY).toBe(50); // holds authority — divergence stays closed
   });
 });
 
 describe('reconcile', () => {
-  it('drops acked entries and ANCHORS localPaddleY to the server position (not the target)', () => {
-    // Regression: the predictor used to snap to the raw unacked target here
-    // as well — same visual-outruns-physical defect as onLocalInput.
+  it('drops acked entries and keeps the predicted base within the snap threshold', () => {
+    // Regression (R4, production report "paddle moves in jerks"): reconcile
+    // used to hard-anchor localPaddleY to the (RTT-lagged) server position on
+    // EVERY 30 Hz snapshot — a sawtooth of back-jumps. Within the snap
+    // threshold the divergence is prediction lead that the shared glide
+    // (same speed clamp, same target) closes on its own.
     const state = createPredictor(250);
     onLocalInput(state, 100, 0); // seq 1
     onLocalInput(state, 150, 1); // seq 2
@@ -155,13 +167,12 @@ describe('reconcile', () => {
 
     expect(state.buffer).toHaveLength(2); // seqs 3 and 4 remain
     expect(state.buffer[0]?.seq).toBe(3);
-    expect(newY).toBe(200); // server-authoritative anchor
-    expect(state.localPaddleY).toBe(200);
+    expect(state.localPaddleY).toBe(250); // base untouched — 50 u lead self-heals
+    expect(newY).toBe(250); // render continuous — no snap-back
     expect(state.lastAckedSeq).toBe(2);
-    expect(state.snapshot).toBe(snap);
   });
 
-  it('clears buffer and adopts the snapshot Y when ackSeq exceeds all sent (ackSeq > nextSeq)', () => {
+  it('clears buffer and hard-anchors when divergence exceeds the snap threshold', () => {
     const state = createPredictor(250);
     onLocalInput(state, 300, 0); // seq 1
     onLocalInput(state, 310, 1); // seq 2
@@ -169,12 +180,12 @@ describe('reconcile', () => {
     onLocalInput(state, 330, 3); // seq 4
     onLocalInput(state, 340, 4); // seq 5
 
-    const snap = makeSnapshot(100, 0, 180, 250); // ack=100 >> nextSeq=5
+    const snap = makeSnapshot(100, 0, 50, 250); // ack=100 >> nextSeq=5, 200 u desync
     const newY = reconcile(state, snap, 'left');
 
     expect(state.buffer).toHaveLength(0);
-    expect(newY).toBe(180);
-    expect(state.localPaddleY).toBe(180);
+    expect(state.localPaddleY).toBe(50); // genuine desync → hard anchor
+    expect(newY).toBe(50);
   });
 
   it('keeps buffer intact when ackSeq=0 and all inputs have seq>=1', () => {
@@ -187,42 +198,118 @@ describe('reconcile', () => {
     const newY = reconcile(state, snap, 'left');
 
     expect(state.buffer).toHaveLength(3); // all 3 kept
-    expect(newY).toBe(230); // server anchor, even with unacked inputs
-    expect(state.localPaddleY).toBe(230);
+    expect(state.localPaddleY).toBe(250); // 20 u lead within threshold — no anchor
+    expect(newY).toBe(250); // render continuous
   });
 
-  it('uses snapshot.p2Y and lastProcessedSequenceNumber.p2 for mySide=right', () => {
+  it('uses snapshot.p2Y and lastProcessedSequenceNumber.p2 for mySide=right (desync)', () => {
     const state = createPredictor(250);
     onLocalInput(state, 300, 0); // seq 1
     onLocalInput(state, 320, 1); // seq 2
 
-    const snap = makeSnapshot(0, 2, 250, 190); // p2 acked seq 2
+    const snap = makeSnapshot(0, 2, 250, 30); // p2 acked seq 2, 220 u desync
     const newY = reconcile(state, snap, 'right');
 
     expect(state.buffer).toHaveLength(0); // both acked
-    expect(newY).toBe(190); // snapshot.p2Y
-    expect(state.localPaddleY).toBe(190);
+    expect(newY).toBe(30); // snapshot.p2Y — beyond threshold → anchor
+    expect(state.localPaddleY).toBe(30);
   });
 
-  it('returns snapshot Y for empty buffer (no inputs before reconcile)', () => {
+  it('returns predicted base for empty buffer with within-threshold divergence', () => {
     const state = createPredictor(250);
     const snap = makeSnapshot(0, 0, 170, 200);
     const newY = reconcile(state, snap, 'left');
 
-    expect(newY).toBe(170);
-    expect(state.localPaddleY).toBe(170);
+    // 80 u divergence is within the snap threshold — the prediction keeps
+    // running; the glide toward lastTargetY (250) holds position and the
+    // error self-heals unless a later snapshot exceeds the threshold.
+    expect(newY).toBe(250);
+    expect(state.localPaddleY).toBe(250);
+  });
+
+  it('RC.1 — divergence within threshold: predicted base keeps running (no 30 Hz reset)', () => {
+    const state = createPredictor(250);
+    onLocalInput(state, 400, 0);
+    integrateLocalPaddle(state, 100); // glides 250 → 310 (600 u/s * 0.1 s)
+    expect(state.localPaddleY).toBeCloseTo(310, 5);
+
+    const snap = makeSnapshot(0, 0, 250, 250, 1); // server still at 250 (RTT lag)
+    const newY = reconcile(state, snap, 'left');
+
+    expect(state.localPaddleY).toBeCloseTo(310, 5); // base NOT reset to server
+    expect(newY).toBeCloseTo(310, 5); // render continuous
+  });
+
+  it('RC.2 — divergence beyond threshold: hard re-anchor (genuine desync)', () => {
+    const state = createPredictor(500);
+    const snap = makeSnapshot(0, 0, 100, 250, 1); // 400 u behind the prediction
+    const newY = reconcile(state, snap, 'left');
+
+    expect(state.localPaddleY).toBe(100);
+    expect(newY).toBe(100);
+  });
+
+  it('RC.3 — threshold boundary: divergence exactly at the threshold does NOT anchor', () => {
+    const state = createPredictor(250);
+    const serverY = 250 - RECONCILE_SNAP_THRESHOLD; // exactly threshold away
+    const snap = makeSnapshot(0, 0, serverY, 250, 1);
+    const newY = reconcile(state, snap, 'left');
+
+    expect(state.localPaddleY).toBe(250);
+    expect(newY).toBe(250);
+  });
+
+  it('RC.4 — negative divergence (server ahead) within threshold: base keeps running', () => {
+    const state = createPredictor(100);
+    const snap = makeSnapshot(0, 0, 180, 250, 1); // server 80 ahead
+    const newY = reconcile(state, snap, 'left');
+
+    expect(state.localPaddleY).toBe(100); // 80 u behind — within threshold
+    expect(newY).toBe(100);
+  });
+
+  it('RC.5 — snap threshold is 1.5 paddle heights (RTT lead stays inside it)', () => {
+    // 200 ms RTT at MAX_PADDLE_SPEED (600 u/s) = 120 u of legitimate lead.
+    expect(RECONCILE_SNAP_THRESHOLD).toBe(120);
+  });
+
+  it('RC.6 — hard anchor re-bases the glide target too (divergence closes, no oscillation)', () => {
+    // Native review WARNING (residual-divergence-no-closure): anchoring only
+    // the position while keeping the stale lastTargetY lets the glide walk
+    // straight back out of the authoritative state, re-opening the divergence
+    // it just closed — anchor/glide/anchor oscillation under lost inputs.
+    // Gaffer (Networked Physics): on a genuine desync, snap the FULL state
+    // (position AND intent) to authority. The player's next input
+    // re-establishes intent; held keyboard re-dispatches at 30 Hz.
+    const state = createPredictor(250);
+    onLocalInput(state, 440, 0); // stale intent far from the server truth
+    integrateLocalPaddle(state, 200); // glides toward the stale target
+
+    const snap = makeSnapshot(1, 0, 100, 250); // 200+ u desync → hard anchor
+    const newY = reconcile(state, snap, 'left');
+
+    expect(state.localPaddleY).toBe(100); // position re-based
+    expect(state.lastTargetY).toBe(100); // intent re-based — THE FIX
+    expect(newY).toBe(100);
+
+    // Closure: frames of integration hold the authoritative position exactly
+    // (no drift back toward the stale intent) until new input arrives.
+    integrateLocalPaddle(state, 16);
+    integrateLocalPaddle(state, 16);
+    integrateLocalPaddle(state, 16);
+    expect(state.localPaddleY).toBe(100);
   });
 });
 
-describe('getLocalPaddleY', () => {
-  it('returns current localPaddleY (input records intent, does not teleport)', () => {
+describe('localPaddleY read path (R3: dead accessor getLocalPaddleY removed)', () => {
+  it('records intent without teleporting (input records intent, does not teleport)', () => {
     const state = createPredictor(300);
-    expect(getLocalPaddleY(state)).toBe(300);
+    expect(state.localPaddleY).toBe(300);
 
     onLocalInput(state, 400, 0);
-    expect(getLocalPaddleY(state)).toBe(300); // intent recorded, position unchanged
+    expect(state.localPaddleY).toBe(300); // intent recorded, position unchanged
 
     integrateLocalPaddle(state, 16);
-    expect(getLocalPaddleY(state)).toBe(interpolatePaddle(300, 400, 16));
+    expect(state.localPaddleY).toBe(interpolatePaddle(300, 400, 16));
   });
 });

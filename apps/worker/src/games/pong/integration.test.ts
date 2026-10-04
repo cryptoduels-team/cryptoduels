@@ -15,7 +15,7 @@
  * in game-manager.test.ts and physics.property.test.ts.
  */
 
-import { FIXED_DT_NS, GRACE_PERIOD_MS } from '@cryptoduels/shared/games/pong/constants';
+import { GRACE_PERIOD_MS } from '@cryptoduels/shared/games/pong/constants';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 
@@ -33,7 +33,6 @@ import { PongResolver } from './resolver.js';
 
 const DUEL_ID = 1234n;
 const SEED = 987_654_321;
-const WAKE_MS = 8;
 
 /**
  * Fake monotonic clock — paired with `vi.useFakeTimers()` so setInterval
@@ -234,21 +233,10 @@ describe('Pong integration — manager → loop → resolver → DuelCreator', (
     expect(resolveFn.mock.calls[0]?.[1]).toBe(2); // p2 wins the forfeit
   });
 
-  it('IT.4 — 60s simulated drift: total physics steps ≈ 3600 (≤ 100ms drift)', () => {
-    // Drive 60s of wakes. No game created — measures pure loop drift.
-    h.loop.start();
-    const totalWakes = (60 * 1000) / WAKE_MS;
-    for (let i = 0; i < totalWakes; i++) {
-      h.advance(WAKE_MS);
-    }
-    h.loop.stop();
-
-    const expectedSteps = 60 * 60; // 3600 at 60 Hz
-    const stepDelta = Math.abs(h.loop.totalSteps - expectedSteps);
-    const driftMs = (stepDelta * Number(FIXED_DT_NS)) / 1_000_000;
-    expect(h.loop.accumulatorResidueNs).toBeLessThan(FIXED_DT_NS);
-    expect(driftMs).toBeLessThanOrEqual(100);
-  });
+  // IT.4 (60 s loop-drift ≤ 100 ms) was removed: it duplicated LP.3 in
+  // loop.test.ts, which owns the drift property at the unit level with finer
+  // control. Harness wiring (loop start/stop through the manager) is covered
+  // by the other IT tests.
 
   it('IT.5 — sudden_death tiebreak: resolver delegates to drawSeedService (no crypto.getRandomValues)', async () => {
     h.startGame();

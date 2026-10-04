@@ -41,18 +41,29 @@ player's paddle and the point is lost. F12 also shows unrelated production error
 
 ## Tasks
 
-- [ ] T1 — Predictor glides like the server: integrate local paddle with
-      `interpolatePaddle` per frame; reconcile adopts server Y when unacked
-      buffer empty. Tests first (RED→GREEN).
-- [ ] T2 — Ball snapshot interpolation: keep last two snapshots, render lerped
-      ball one snapshot behind. Pure module + tests (RED→GREEN).
-- [ ] T3 — Serving overlay: client-side 800 ms timer on serving flip; stop
-      trusting the raw flag after the first point. Tests (RED→GREEN).
-- [ ] T4 — history-query: skip fetch when API base unset. Test (RED→GREEN).
-- [ ] T5 — mock-transactions: dynamic import behind IS_MOCK_MODE. Verify no
-      static import remains; wallet tests green.
-- [ ] T6 — Footer: remove/replace dead /docs link. Ordinary verification.
-- [ ] T7 — Gates: web suite + tsc + biome; work-unit commit(s) on feature branch.
+- [x] T1 — Predictor glides like the server (commit `74c384f9`): reconcile
+      anchors to server Y, integrateLocalPaddle glides per frame. Tests
+      predictor 15/15.
+- [x] T2 — Ball snapshot interpolation (commit `74c384f9`): interpolation.ts
+      pure module, one-interval render delay, alpha clamp. Tests 6/6.
+- [x] T3 — Serving overlay client-owned 800 ms (commit `74c384f9`): armed on
+      serving flip or score change; NP.1–NP.4 hook tests.
+- [x] T4 — history-query degradation (commit `2449faca`): no base → no fetch;
+      404 → empty history. Tests 4/4.
+- [x] T5 — mock-transactions lazy import (commit `2449faca`): wallet 356/356.
+- [x] T6 — Footer /docs removed; FAQ CTA → GitHub (commit `2449faca`).
+- [x] T7 — Gates: web 2392/2392, tsc+biome clean; 2 work-unit commits on
+      `fix/pong-netcode-visual-parity`.
+
+## Pending (director decisions)
+
+- Push + PR creation (after review).
+- Human visual verification on the Vercel deploy: flick the paddle fast and
+  confirm the ball can no longer cross a visually-present paddle; overlay
+  clears 800 ms after each goal.
+- Advisory (registered, not in scope): the worker never sends
+  `pong:score_update` (client handles it; worker only broadcasts snapshots) —
+  dead protocol path, candidate for removal or future use.
 
 ## Evidence
 
@@ -62,3 +73,35 @@ player's paddle and the point is lost. F12 also shows unrelated production error
 - `apps/web/src/games/pong/predictor.ts` — instant-apply mismatch.
 - `apps/web/src/games/pong/applySnapshot.ts` / `usePongRafLoop.ts` — raw 30 Hz render.
 - `apps/worker/src/games/pong/snapshots.ts` — 30 Hz cadence, backpressure drops.
+
+## R4 incident round (post-merge playtest, director report)
+
+Three regressions/defects confirmed by code archaeology (base 67f8470b vs HEAD):
+
+1. **Arrow keys dead in production** — `keysDownRef` was filled by
+   `usePongInput` but only the MOCK loop (`usePongGameLoop`) ever consumed it.
+   Latent defect (present at base), exposed by playtesting. Fix: the
+   production rAF `onFrame` translates held keys into a gliding target at
+   MAX_PADDLE_SPEED and dispatches through the same 30 Hz throttled path as
+   pointer input (`keysDownRef` prop added to `usePongProductionState`).
+2. **Paddle movement in jerks** — `reconcile` hard-anchored `localPaddleY` to
+   the RTT-lagged server position on EVERY 30 Hz snapshot: during the ~100 ms
+   input-flight window each snapshot erased the accumulated glide (20–60 u
+   back-jumps). Fix (Gaffer on Games, snap-only-on-discontinuity): within
+   `RECONCILE_SNAP_THRESHOLD` (1.5 × PADDLE_HEIGHT = 120 u ≈ 200 ms RTT lead)
+   the divergence self-heals via the shared glide (same speed clamp, same
+   target); beyond it, genuine desync, hard re-anchor. An alternative
+   decaying-offset design was implemented first and REJECTED: it overshoots
+   the render past the player's target (pinned by IT-R.1).
+3. **Input alive after the 5th point** — `pong:game_over` did not gate input.
+   Fix: `gameOverFiredRef` gates `onPaddleTarget` (pointer + keyboard) and
+   freezes per-frame integration; the canvas keeps rendering the final state.
+
+Tests (TDD RED→GREEN): predictor RC.1–RC.5 (threshold contract), NP.9–NP.13
+(keyboard glide/throttle/cancel/clamp-bounds/game-over freeze), and a new
+integration suite with the REAL predictor (`usePongProductionState.reconcile.
+integration.test.tsx`): IT-R.1 no back-jump > 1 u across a full
+flick→server-glide→snapshot stream; IT-R.2 convergence < 5 u after settle.
+
+Gates: web 2410/2410 · tsc clean · biome clean · react-doctor 100/100
+(ref-mirror moved to useEffect; lazy interpolator init).

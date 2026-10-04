@@ -12,13 +12,6 @@ import { type MutableRefObject, type RefObject, useEffect } from 'react';
 import { type CanvasTokens, getCanvasTokens } from '@/games/shared/canvas-tokens';
 import { cryptoRandomFloat } from '@/shared/lib/random';
 
-/** Spanish resolution message displayed when sudden death hits its cap.
- *  The client has no local RNG for match outcomes — the server/VRF
- *  decides.  This text explains the situation to the player.
- */
-export const RESOLUTION_TEXT =
-  'El tiempo se agotó con empate. El ganador lo está decidiendo el azar verificable (VRF). El resultado aparecerá en cuanto se confirme.';
-
 /** Logical (CSS) dimensions — independent of devicePixelRatio. */
 const CANVAS_WIDTH = 800;
 const CANVAS_HEIGHT = 500;

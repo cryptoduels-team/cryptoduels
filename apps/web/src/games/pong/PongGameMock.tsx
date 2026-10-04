@@ -2,6 +2,7 @@
 
 // @security MOCK ONLY: Bot plays locally. For production duels use PongGameProduction.
 
+import type { PongState } from '@cryptoduels/shared/games/pong/physics';
 import {
   createInitialState,
   FIELD_HEIGHT,
@@ -33,8 +34,11 @@ const FORFEIT_CONFIRM_TIMEOUT_MS = 3000;
 
 interface PongGameMockProps {
   duelId: string;
-  playerAddress: string;
-  opponentAddress: string;
+  /** Mirrors PongGameProps: hex-literal addresses keep the mock a drop-in
+   *  replacement for the production component in tests (native review
+   *  advisory — mock type parity). */
+  playerAddress: `0x${string}`;
+  opponentAddress: `0x${string}`;
   playerSide: 'first' | 'second';
   onGameOver: (result: GameResult) => void;
 }
@@ -58,7 +62,11 @@ export function PongGameMock({
   const isScenario = useSearchParams()?.get('k') != null;
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const stateRef = useRef(createInitialState());
+  // Lazy per-mount init (react-doctor rerender-lazy-ref-init): useState's
+  // initializer runs exactly once per mount; useRef alone would re-call
+  // createInitialState() on every render while keeping only the first value.
+  const [initialState] = useState(createInitialState);
+  const stateRef = useRef<PongState>(initialState);
   const mouseYRef = useRef(FIELD_HEIGHT / 2);
   const keysDownRef = useRef(new Set<string>());
   const serveTimerRef = useRef(SERVE_PAUSE_MS);

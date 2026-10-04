@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // IS_MOCK_MODE is read at module scope by history-query; per-test module
 // re-evaluation (vi.resetModules + vi.doMock) selects the mode.
@@ -7,10 +7,18 @@ vi.mock('@/shared/lib/env', () => ({ IS_MOCK_MODE: false }));
 describe('fetchHistory', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.resetModules();
   });
 
+  afterEach(() => {
+    // Vitest official docs: env values do NOT reset between tests — unstub
+    // here so stubbed API bases never leak into sibling tests/files.
+    vi.unstubAllEnvs();
+  });
+
   it('no API base configured → empty history WITHOUT firing a same-origin request', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     vi.doMock('@/shared/lib/env', () => ({ IS_MOCK_MODE: false }));
@@ -23,9 +31,15 @@ describe('fetchHistory', () => {
       duels: [],
       stats: { totalDuels: 0, wins: 0, losses: 0, winRate: '0%' },
     });
+    // Degradation is observable (native review R3-history-404-silent).
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0]?.[0]).toMatch(/history.*degraded/);
+    warnSpy.mockRestore();
   });
 
   it('HTTP 404 → empty history (endpoint not deployed), no throw', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com'); // env no longer leaks between tests
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('not found', { status: 404 })),
@@ -37,10 +51,33 @@ describe('fetchHistory', () => {
 
     expect(result.duels).toEqual([]);
     expect(result.stats.totalDuels).toBe(0);
+    // Degradation is observable (native review R3-history-404-silent).
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0]?.[0]).toMatch(/history.*degraded.*404/);
+    warnSpy.mockRestore();
+  });
+
+  it('empty-history degradation returns INDEPENDENT payloads (no shared reference)', async () => {
+    // Native review finding R3-shared-empty-history: fetchHistory returned
+    // the module-level EMPTY_HISTORY object by reference. React Query caches
+    // by reference — any mutation of the cached payload (structural sharing
+    // anti-pattern) would corrupt every future empty-history result.
+    vi.stubGlobal('fetch', vi.fn());
+    vi.doMock('@/shared/lib/env', () => ({ IS_MOCK_MODE: false }));
+    const { fetchHistory } = await import('./history-query');
+
+    const first = await fetchHistory();
+    first.duels.push({ id: 'mutated' } as never);
+    first.stats.totalDuels = 99;
+
+    const second = await fetchHistory();
+    expect(second.duels).toEqual([]);
+    expect(second.stats.totalDuels).toBe(0);
+    expect(second).not.toBe(first);
   });
 
   it('HTTP 500 → throws (React Query error state)', async () => {
-    process.env.NEXT_PUBLIC_API_URL = 'https://api.example.com';
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com');
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('boom', { status: 500 })),
@@ -51,8 +88,17 @@ describe('fetchHistory', () => {
     await expect(fetchHistory()).rejects.toThrow('[history] API responded with 500');
   });
 
+  it('does not leak the API base into the environment after previous tests', () => {
+    // Native review finding R3-history-env-leak: the 404/500/success tests
+    // set NEXT_PUBLIC_API_URL directly; Vitest does NOT reset env between
+    // tests (official docs) and the leak breaks order-independent runs —
+    // the first test of this file assumes no base is configured.
+    expect(process.env.NEXT_PUBLIC_API_URL).not.toBe('https://api.example.com');
+    expect(process.env.NEXT_PUBLIC_API_URL).not.toBe('https://api.example.com/');
+  });
+
   it('success → JSON payload passthrough with trailing-slash-trimmed base', async () => {
-    process.env.NEXT_PUBLIC_API_URL = 'https://api.example.com/';
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com/');
     const payload = {
       duels: [{ id: 'd1' }],
       stats: { totalDuels: 1, wins: 1, losses: 0, winRate: '100%' },

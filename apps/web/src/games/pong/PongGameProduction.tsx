@@ -11,6 +11,7 @@ import { PongResultBadge } from '@/games/pong/PongResultBadge';
 import { usePongInput } from '@/games/pong/usePongInput';
 import { usePongProductionState } from '@/games/pong/usePongProductionState';
 import type { GameResult } from '@/games/types';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { spring } from '@/shared/lib/motion';
 
 /** ms the forfeit confirm button stays active before auto-dismissing. */
@@ -49,6 +50,7 @@ export function PongGameProduction({
 
   const { mouseYRef, onPaddleTarget, onResign } = usePongProductionState({
     canvasRef,
+    keysDownRef,
     duelId,
     playerAddress,
     opponentAddress,
@@ -59,6 +61,15 @@ export function PongGameProduction({
   // Wire input — mutations land on mouseYRef + keysDownRef; onPaddleTarget
   // triggers the 30Hz throttled dispatch to the server in production mode.
   usePongInput({ canvasRef, mouseYRef, keysDownRef, onPaddleTarget });
+
+  // R2 review: clear the forfeit confirmation timer on unmount (parity with
+  // PongGameMock's useMountEffect cleanup) so a mid-forfeit navigation cannot
+  // fire setConfirmForfeit on an unmounted component.
+  useMountEffect(() => {
+    return () => {
+      if (forfeitTimerRef.current) clearTimeout(forfeitTimerRef.current);
+    };
+  });
 
   function handleForfeit() {
     if (!confirmForfeit) {

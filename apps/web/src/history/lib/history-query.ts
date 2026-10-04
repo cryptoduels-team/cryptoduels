@@ -25,10 +25,19 @@ export interface HistoryPayload {
   stats: HistoryStats;
 }
 
-export const EMPTY_HISTORY: HistoryPayload = {
-  duels: [],
-  stats: { totalDuels: 0, wins: 0, losses: 0, winRate: '0%' },
-};
+/**
+ * Fresh empty payload per call. Native review finding R3-shared-empty-history:
+ * the previous module-level EMPTY_HISTORY const was returned BY REFERENCE —
+ * React Query caches by reference, so a single mutation of the cached payload
+ * would corrupt every future empty-history result. Always hand out a new
+ * object (this includes a fresh `stats`, never a shared nested reference).
+ */
+export function emptyHistory(): HistoryPayload {
+  return {
+    duels: [],
+    stats: { totalDuels: 0, wins: 0, losses: 0, winRate: '0%' },
+  };
+}
 
 export function historyApiBase(): string {
   // NEXT_PUBLIC_* is inlined by Next at build time on the client and read from
@@ -43,9 +52,20 @@ export async function fetchHistory(): Promise<HistoryPayload> {
     return { duels: mod.MOCK_DUELS, stats: mod.MOCK_HISTORY_STATS };
   }
   const base = historyApiBase();
-  if (!base) return EMPTY_HISTORY;
+  if (!base) {
+    // Degradation is observable (canonical single line — logging skill).
+    console.warn(
+      '[history] degraded: no API base configured (NEXT_PUBLIC_API_URL unset) — returning empty history',
+    );
+    return emptyHistory();
+  }
   const res = await fetch(`${base}/api/duels/history`);
-  if (res.status === 404) return EMPTY_HISTORY;
+  if (res.status === 404) {
+    console.warn(
+      `[history] degraded: endpoint 404 at ${base}/api/duels/history (not deployed) — returning empty history`,
+    );
+    return emptyHistory();
+  }
   if (!res.ok) throw new Error(`[history] API responded with ${res.status}`);
   return res.json();
 }

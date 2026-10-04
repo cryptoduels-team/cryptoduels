@@ -10,6 +10,7 @@
  * - cleanup: cancelAnimationFrame on unmount
  */
 
+import { PADDLE_HEIGHT } from '@cryptoduels/shared/games/pong/physics';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WsMessageListener } from '@/ws/WebSocketProvider';
@@ -60,14 +61,16 @@ const mockOnLocalInput = vi.fn((state, targetY, _now) => {
   return ++state.nextSeq;
 });
 const mockCreatePredictor = vi.fn((initialY: number) => ({
-  snapshot: null,
   localPaddleY: initialY,
+  // Static initial value: this mock exists for PLUMBING tests only. The
+  // glide-from-anchor and lastTargetY-persistence behaviour is exercised by
+  // the integration suite against the REAL predictor (IT-R.1..IT-R.4).
+  lastTargetY: initialY,
   lastAckedSeq: 0,
   nextSeq: 0,
   buffer: [],
   evictionCount: 0,
 }));
-const mockGetLocalPaddleY = vi.fn((state) => state.localPaddleY);
 const mockIntegrateLocalPaddle = vi.fn((state: { localPaddleY: number }, _dtMs: number) => {
   // Mirrors the real contract: the glide itself is verified in predictor.test;
   // here the mock returns the current position so assertions stay explicit.
@@ -78,7 +81,6 @@ vi.mock('@/games/pong/predictor', () => ({
   createPredictor: mockCreatePredictor,
   onLocalInput: mockOnLocalInput,
   reconcile: mockReconcile,
-  getLocalPaddleY: mockGetLocalPaddleY,
   integrateLocalPaddle: mockIntegrateLocalPaddle,
   RING_CAPACITY: 64,
 }));
@@ -176,7 +178,7 @@ function makeGameOverMsg() {
       duelId: 'duel-1',
       winner: 'p1' as const,
       reason: 'points' as const,
-      replayHash: '0xabc' as `0x${string}`,
+      replayHash: `0x${'a'.repeat(64)}` as `0x${string}`, // canonical 64-hex digest length (R3)
       finalScore: { p1: 5, p2: 2 },
       finalReason: 'Duelo resuelto en cadena',
     },
@@ -253,6 +255,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -276,6 +279,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -301,6 +305,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'second',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -333,6 +338,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -363,6 +369,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -391,6 +398,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -420,6 +428,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -457,6 +466,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -481,6 +491,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -508,6 +519,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -538,6 +550,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -570,6 +583,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -601,6 +615,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -633,6 +648,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -657,6 +673,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -692,6 +709,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -721,6 +739,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -773,6 +792,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -815,6 +835,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -862,6 +883,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -897,6 +919,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -927,6 +950,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -983,6 +1007,7 @@ describe('usePongProductionState', () => {
         opponentAddress: '0xopponent' as `0x${string}`,
         playerSide: 'first',
         onGameOver,
+        keysDownRef: { current: new Set<string>() },
       }),
     );
 
@@ -1013,5 +1038,266 @@ describe('usePongProductionState', () => {
 
     driveFrame(t0 + 1500); // past the extended deadline
     expect((await lastDrawnState())?.serving).toBe(false);
+  });
+
+  it('NP.9 — keyboard: held arrow key glides mouseYRef and dispatches paddle_input', async () => {
+    // R4 fix (production report: arrow keys dead in production mode).
+    // keysDownRef was filled by usePongInput but never consumed by the
+    // production loop. Keyboard movement must glide at the server clamp
+    // (MAX_PADDLE_SPEED) and dispatch the target at the pointer throttle.
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const keysDownRef = { current: new Set<string>() };
+    const onGameOver = vi.fn();
+
+    const { result } = renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        keysDownRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    keysDownRef.current.add('arrowdown');
+    const y0 = result.current.mouseYRef.current;
+    driveFrame(performance.now()); // dt=0 priming frame
+    driveFrame(performance.now() + 100);
+
+    // 100 ms wall clock, but the loop clamps per-frame dt to 50 ms → 30 u.
+    expect(result.current.mouseYRef.current).toBeGreaterThan(y0);
+    expect(result.current.mouseYRef.current).toBeCloseTo(y0 + 30, 1);
+    expect(mockSend).toHaveBeenCalledWith({
+      type: 'pong:paddle_input',
+      payload: expect.objectContaining({ duelId: 'duel-1' }),
+    });
+  });
+
+  it('NP.10 — keyboard dispatch is throttled to ~30 Hz across rapid frames', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const keysDownRef = { current: new Set<string>(['s']) };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        keysDownRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    mockSend.mockClear();
+    let now = performance.now();
+    for (let i = 0; i < 10; i++) {
+      now += 16;
+      driveFrame(now);
+    }
+    const inputs = mockSend.mock.calls.filter((c) => c[0]?.type === 'pong:paddle_input');
+    // R3 review: lower bound 3 — a throttle that collapses to 1 dispatch must
+    // fail here too (160 ms / 33 ms ≈ 4.8 expected; not 1, not 10).
+    expect(inputs.length).toBeGreaterThanOrEqual(3);
+    expect(inputs.length).toBeLessThanOrEqual(5);
+  });
+
+  it('NP.11 — opposite keys cancel: no movement, no dispatch', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const keysDownRef = { current: new Set<string>(['arrowup', 'arrowdown']) };
+    const onGameOver = vi.fn();
+
+    const { result } = renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        keysDownRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    mockSend.mockClear();
+    const y0 = result.current.mouseYRef.current;
+    driveFrame(performance.now() + 16);
+    driveFrame(performance.now() + 100);
+
+    expect(result.current.mouseYRef.current).toBe(y0);
+    expect(mockSend).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'pong:paddle_input' }),
+    );
+  });
+
+  it('NP.12 — keyboard glide clamps at field bounds (top and bottom)', async () => {
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const keysDownRef = { current: new Set<string>(['arrowdown']) };
+    const onGameOver = vi.fn();
+
+    const { result } = renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        keysDownRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    // Drive past the bottom bound — clampPaddleY keeps the paddle fully in
+    // the field (semi-height margin), so the bound is FIELD_HEIGHT − 40.
+    let now = performance.now();
+    for (let i = 0; i < 30; i++) {
+      now += 50;
+      driveFrame(now);
+    }
+    expect(result.current.mouseYRef.current).toBe(FIELD_HEIGHT_VALUE - PADDLE_HEIGHT / 2);
+
+    // Reverse: drive past the top bound.
+    keysDownRef.current.clear();
+    keysDownRef.current.add('w');
+    for (let i = 0; i < 40; i++) {
+      now += 50;
+      driveFrame(now);
+    }
+    expect(result.current.mouseYRef.current).toBe(PADDLE_HEIGHT / 2);
+  });
+
+  it('NP.13 — after pong:game_over input and integration freeze', async () => {
+    // R4 fix (production report: the paddle still moves after the 5th point).
+    // game_over must gate pointer + keyboard dispatch and per-frame
+    // integration; the canvas keeps rendering the final frozen state.
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const keysDownRef = { current: new Set<string>(['arrowdown']) };
+    const onGameOver = vi.fn();
+
+    const { result } = renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        keysDownRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    act(() => {
+      capturedListener?.(makeGameOverMsg());
+    });
+    expect(onGameOver).toHaveBeenCalledTimes(1);
+
+    mockSend.mockClear();
+    const y0 = result.current.mouseYRef.current;
+    let now = performance.now();
+    for (let i = 0; i < 5; i++) {
+      now += 33;
+      driveFrame(now);
+    }
+
+    expect(result.current.mouseYRef.current).toBe(y0); // keyboard frozen
+    expect(mockSend).not.toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'pong:paddle_input' }),
+    );
+
+    // Pointer path is gated too.
+    act(() => {
+      result.current.onPaddleTarget(100);
+    });
+    expect(mockSend).not.toHaveBeenCalled();
+
+    // R1 review: the canvas keeps rendering the frozen final state — draw
+    // still fires, but ball and integration stay frozen (onFrame early-returns).
+    const { drawFrame } = await import('@/games/pong/drawFrame');
+    const stateBefore = await lastDrawnState();
+    const ballBefore = stateBefore?.ball;
+    for (let i = 0; i < 3; i++) {
+      now += 33;
+      driveFrame(now);
+    }
+    expect(vi.mocked(drawFrame).mock.calls.length).toBeGreaterThan(1);
+    // R2 review: assert the FULL ball state frozen, not just X — a partial
+    // un-gate in a future refactor could drift Y while X stays stable.
+    const ballAfter = (await lastDrawnState())?.ball;
+    expect(ballAfter?.x).toBe(ballBefore?.x);
+    expect(ballAfter?.y).toBe(ballBefore?.y);
+  });
+
+  it('NP.14 — serving overlay persists across frames without new snapshots', async () => {
+    // R1 review: the overlay is armed once by a snapshot and must hold for
+    // SERVE_PAUSE_MS across subsequent frames that receive NO new WS traffic,
+    // then clear exactly past the deadline.
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        keysDownRef: { current: new Set<string>() },
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    const t0 = performance.now();
+    act(() => {
+      capturedListener?.({
+        type: 'pong:state_snapshot',
+        payload: makeSnapshot(2, 250, 250, { serving: true, score: { p1: 0, p2: 1 } }),
+      });
+    });
+
+    // 50 consecutive frames over 800+ ms with no further snapshots.
+    let now = t0;
+    for (let i = 0; i < 50; i++) {
+      now += 17; // 50 × 17 ms ≈ 850 ms
+      driveFrame(now);
+      const serving = (await lastDrawnState())?.serving;
+      if (now - t0 <= 800) {
+        expect(serving, `frame at +${now - t0}ms`).toBe(true);
+      } else {
+        expect(serving, `frame at +${now - t0}ms`).toBe(false);
+      }
+    }
   });
 });

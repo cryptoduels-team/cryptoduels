@@ -36,9 +36,13 @@ export function usePongRafLoop({
   onFrame,
 }: UsePongRafLoopArgs): void {
   // Ref-mirror: the rAF effect captures this once; per-render closures stay
-  // fresh without restarting the loop.
+  // fresh without restarting the loop. The mirror update runs in an effect
+  // (not during render) per React 19 rules — refs must not be mutated during
+  // render (react-doctor/no-ref-current-in-render).
   const onFrameRef = useRef(onFrame);
-  onFrameRef.current = onFrame;
+  useEffect(() => {
+    onFrameRef.current = onFrame;
+  });
 
   useEffect(() => {
     // Local-per-run flags: a remount/enable-flip never sees stale state from
