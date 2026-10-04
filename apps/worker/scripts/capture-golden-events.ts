@@ -65,6 +65,10 @@ interface CaptureArgs {
   fromBlock?: number;
   minPerEvent: number;
   concurrency: number;
+  /** Non-zero exit when any block range went unscanned after exhausted retries. */
+  failOnGap: boolean;
+  /** RPC URL override — third-party RPC migration and deterministic gap-path verification. */
+  rpcUrl?: string;
 }
 
 interface CaptureMeta {
@@ -97,6 +101,7 @@ function parseArgs(argv: string[]): CaptureArgs {
     blocks: 2_000_000,
     minPerEvent: 5,
     concurrency: 4,
+    failOnGap: false,
   };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
@@ -105,6 +110,8 @@ function parseArgs(argv: string[]): CaptureArgs {
     else if (a === '--from-block') args.fromBlock = Number(argv[++i]);
     else if (a === '--min') args.minPerEvent = Number(argv[++i]);
     else if (a === '--concurrency') args.concurrency = Number(argv[++i]);
+    else if (a === '--rpc-url') args.rpcUrl = argv[++i];
+    else if (a === '--fail-on-gap') args.failOnGap = true;
     else throw new Error(`Unknown flag: ${a}`);
   }
   const vault = VAULT_PROXY_BY_CHAIN[args.chain];
@@ -114,8 +121,8 @@ function parseArgs(argv: string[]): CaptureArgs {
   return args;
 }
 
-function makeClient(chain: string) {
-  const urls = RPC_URLS_BY_CHAIN[chain];
+function makeClient(chain: string, rpcUrlOverride?: string) {
+  const urls = rpcUrlOverride ? [rpcUrlOverride] : RPC_URLS_BY_CHAIN[chain];
   if (!urls) throw new Error(`Unknown chain: ${chain}`);
   const viemChain = chain === 'mainnet' ? ronin : saigon;
   return createPublicClient({
@@ -141,10 +148,18 @@ function toCapturedLog(log: Record<string, unknown>): CapturedLog {
 
 async function main(): Promise<void> {
   const args = parseArgs(process.argv);
-  const client = makeClient(args.chain);
+  const client = makeClient(args.chain, args.rpcUrl);
   const vault = VAULT_PROXY_BY_CHAIN[args.chain];
+  // Single provenance timestamp shared by every fixture file and the manifest.
+  const capturedAt = new Date().toISOString();
 
   const latestBlock = await client.getBlockNumber();
+
+  /** Exact chunk bounds clamped to the scan range — the only place end is computed. */
+  const chunkBounds = (start: bigint): { start: bigint; end: bigint } => ({
+    start,
+    end: start + CHUNK - 1n > latestBlock ? latestBlock : start + CHUNK - 1n,
+  });
   const lowerBound =
     args.fromBlock !== undefined
       ? BigInt(args.fromBlock)
@@ -185,7 +200,7 @@ async function main(): Promise<void> {
 
     const results = await Promise.allSettled(
       starts.map(async (start) => {
-        const end = start + CHUNK - 1n > latestBlock ? latestBlock : start + CHUNK - 1n;
+        const { end } = chunkBounds(start);
         // Retry with backoff — transient RPC failures (viem HttpRequestError,
         // LimitExceededRpcError, TimeoutError and plain 429/-32005 payloads)
         // are expected under concurrency; a chunk that exhausts retries
@@ -209,8 +224,7 @@ async function main(): Promise<void> {
     );
 
     for (let i = 0; i < results.length; i++) {
-      const start = starts[i];
-      const end = start + CHUNK - 1n > latestBlock ? latestBlock : start + CHUNK - 1n;
+      const { start, end } = chunkBounds(starts[i]);
       const result = results[i];
       if (result.status === 'rejected') {
         gaps.push({
@@ -259,7 +273,7 @@ async function main(): Promise<void> {
       eventName,
       fromBlock: fromBlock.toString(),
       toBlock: latestBlock.toString(),
-      capturedAt: new Date().toISOString(),
+      capturedAt,
       count: logs.length,
     };
     const file = path.join(outDir, `${eventName}.json`);
@@ -304,7 +318,7 @@ async function main(): Promise<void> {
           VAULT_DUEL_EVENT_NAMES.map((n) => [n, captured.get(n)?.length ?? 0]),
         ),
         gaps,
-        capturedAt: new Date().toISOString(),
+        capturedAt,
       },
       null,
       2,
@@ -317,6 +331,22 @@ async function main(): Promise<void> {
   );
 
   console.log(`Done. ${grandTotal} event log(s) captured.`);
+
+  // Strict capture completeness: with --fail-on-gap, unscanned block ranges
+  // after exhausted retries fail the run (process.exitCode per Node docs —
+  // lets stdout flush, unlike process.exit). The manifest above already
+  // records the exact gap ranges for follow-up.
+  if (args.failOnGap && gaps.length > 0) {
+    const gapBlocks = gaps.reduce(
+      (sum, g) => sum + (BigInt(g.toBlock) - BigInt(g.fromBlock) + 1n),
+      0n,
+    );
+    console.error(
+      `FAIL: ${gaps.length} gap(s) covering ${gapBlocks} unscanned block(s). ` +
+        `Re-run capture (gaps are retried from scratch on the next scan).`,
+    );
+    process.exitCode = 3;
+  }
 }
 
 // topic0 selector table — computed from the vault ABI at runtime so the
