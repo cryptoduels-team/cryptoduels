@@ -242,6 +242,8 @@ function makeFakeCtx() {
     fillStyle: '',
     strokeStyle: '',
     lineWidth: 0,
+    save: vi.fn(),
+    restore: vi.fn(),
     setLineDash: vi.fn(),
     beginPath: vi.fn(),
     moveTo: vi.fn(),

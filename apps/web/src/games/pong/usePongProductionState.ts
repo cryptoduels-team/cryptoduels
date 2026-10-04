@@ -165,6 +165,10 @@ export function usePongProductionState({
       }
 
       if (msg.type === 'pong:state_snapshot' || msg.type === 'pong:score_update') {
+        // R2 review: a stale queued snapshot after game_over must not mutate
+        // state or re-arm the serving overlay (cosmetic flash on a settled
+        // duel). The match is settled on-chain at this point.
+        if (gameOverFiredRef.current) return;
         const predictor = predictorRef.current;
         if (!predictor) return;
         const snap = msg.type === 'pong:state_snapshot' ? msg.payload : msg.payload.keyframe;
@@ -211,6 +215,8 @@ export function usePongProductionState({
         // The winnerId/loserId derived here are OPTIMISTIC (server-side outcome
         // reflected locally). On-chain resolveSkillDuel is the canonical source
         // of truth for fund movement — this path only controls the result modal.
+        // @see mapPongResult (resolver.ts) — mirror contract for the mock path;
+        // keep field semantics aligned when either side gains a field.
         if (gameOverFiredRef.current) return;
         gameOverFiredRef.current = true;
         const { winner, finalScore } = msg.payload;
@@ -275,6 +281,10 @@ export function usePongProductionState({
       // usePongInput fills keysDownRef but only the MOCK loop consumed it.
       // Translate held keys into a target gliding at the server clamp and
       // dispatch it through the same throttled path as pointer input.
+      // Input ownership: keyboard ACCUMULATES from mouseYRef (the pointer's
+      // last position) and pointer events overwrite mouseYRef — last input
+      // source wins. `dtMs > 0` deliberately suppresses the zero-dt first
+      // rAF frame (no movement, no dispatch) rather than being a dead guard.
       const keys = keysDownRef.current;
       const direction =
         (keys.has('arrowdown') || keys.has('s') ? 1 : 0) -

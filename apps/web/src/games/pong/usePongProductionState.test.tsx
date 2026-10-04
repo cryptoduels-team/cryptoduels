@@ -63,6 +63,9 @@ const mockOnLocalInput = vi.fn((state, targetY, _now) => {
 const mockCreatePredictor = vi.fn((initialY: number) => ({
   snapshot: null,
   localPaddleY: initialY,
+  // Static initial value: this mock exists for PLUMBING tests only. The
+  // glide-from-anchor and lastTargetY-persistence behaviour is exercised by
+  // the integration suite against the REAL predictor (IT-R.1..IT-R.4).
   lastTargetY: initialY,
   lastAckedSeq: 0,
   nextSeq: 0,
@@ -1239,13 +1242,18 @@ describe('usePongProductionState', () => {
     // R1 review: the canvas keeps rendering the frozen final state — draw
     // still fires, but ball and integration stay frozen (onFrame early-returns).
     const { drawFrame } = await import('@/games/pong/drawFrame');
-    const ballBefore = (await lastDrawnState())?.ball.x;
+    const stateBefore = await lastDrawnState();
+    const ballBefore = stateBefore?.ball;
     for (let i = 0; i < 3; i++) {
       now += 33;
       driveFrame(now);
     }
     expect(vi.mocked(drawFrame).mock.calls.length).toBeGreaterThan(1);
-    expect((await lastDrawnState())?.ball.x).toBe(ballBefore);
+    // R2 review: assert the FULL ball state frozen, not just X — a partial
+    // un-gate in a future refactor could drift Y while X stays stable.
+    const ballAfter = (await lastDrawnState())?.ball;
+    expect(ballAfter?.x).toBe(ballBefore?.x);
+    expect(ballAfter?.y).toBe(ballBefore?.y);
   });
 
   it('NP.14 — serving overlay persists across frames without new snapshots', async () => {
