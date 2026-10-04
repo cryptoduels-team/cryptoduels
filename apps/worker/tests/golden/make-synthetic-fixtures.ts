@@ -246,6 +246,7 @@ async function main(): Promise<void> {
       schemaVersion: 1,
       chain: 'saigon',
       chainId: 2021,
+      source: 'synthetic interim',
       vaultAddress: VAULT_PROXY,
       eventName: duelEventName,
       fromBlock: '55000000',

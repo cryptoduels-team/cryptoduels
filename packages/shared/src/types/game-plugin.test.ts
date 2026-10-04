@@ -98,8 +98,8 @@ describe('RockPaperScissorsPlugin', () => {
     expect(plugin.gameType).toBe(GameType.ROCK_PAPER_SCISSORS);
   });
 
-  // 0=rock, 1=scissors, 2=paper. Paper beats rock, rock beats scissors,
-  // scissors beats paper. distinctPair(seed, 3) produces 6 ordered pairs
+  // 0=rock, 1=paper, 2=scissors (JD B1: single mapping, matches the winner
+  // table below). Paper beats rock, rock beats scissors, scissors beats paper. distinctPair(seed, 3) produces 6 ordered pairs
   // (a,b) with a!=b from {0,1,2}. Value assignment: p1Val = a, p2Val = b.
   describe('fairness: values, pairs, and winner table', () => {
     it('always assigns values in [0,3) and never equal, over a large deterministic sample', () => {

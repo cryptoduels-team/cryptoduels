@@ -51,12 +51,15 @@ export interface DuelSeedDerivation {
   seeds: CapturedDuelSeed[];
   /** Logs that failed to decode — always surfaced, never silently dropped. */
   dropped: number;
+  /** Logs that decoded OK under a DIFFERENT event name — also surfaced (JD B4). */
+  nonResolvedDecodes: number;
 }
 
 /** Decode real DuelResolved logs into captured duel seeds (drops are counted, not hidden). */
 export function deriveDuelSeeds(resolvedLogs: readonly ResolvedLogShape[]): DuelSeedDerivation {
   const seeds: CapturedDuelSeed[] = [];
   let dropped = 0;
+  let nonResolvedDecodes = 0;
   for (const log of resolvedLogs) {
     try {
       const decoded = decodeEventLog({
@@ -67,7 +70,10 @@ export function deriveDuelSeeds(resolvedLogs: readonly ResolvedLogShape[]): Duel
         eventName: string;
         args: { duelId: bigint; winner: string; seed: bigint; gameType: number | bigint };
       };
-      if (decoded.eventName !== 'DuelResolved') continue;
+      if (decoded.eventName !== 'DuelResolved') {
+        nonResolvedDecodes += 1;
+        continue;
+      }
       seeds.push({
         duelId: decoded.args.duelId.toString(),
         seed: decoded.args.seed.toString(),
@@ -81,7 +87,7 @@ export function deriveDuelSeeds(resolvedLogs: readonly ResolvedLogShape[]): Duel
       dropped += 1;
     }
   }
-  return { seeds, dropped };
+  return { seeds, dropped, nonResolvedDecodes };
 }
 
 /**

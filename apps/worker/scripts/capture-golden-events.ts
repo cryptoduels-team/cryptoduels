@@ -173,11 +173,6 @@ async function main(): Promise<void> {
   // closure references it (R1 finding R3-001: TDZ-adjacent layout).
   const CHUNK = 190n;
 
-  /** Exact chunk bounds clamped to the scan range — the only place end is computed. */
-  const chunkBounds = (start: bigint): { start: bigint; end: bigint } => ({
-    start,
-    end: start + CHUNK - 1n > latestBlock ? latestBlock : start + CHUNK - 1n,
-  });
   const lowerBound =
     args.fromBlock !== undefined
       ? BigInt(args.fromBlock)
@@ -191,6 +186,13 @@ async function main(): Promise<void> {
 
   const outDir = path.join(FIXTURES_ROOT, CAPTURED_DIR_NAME, args.chain);
   await mkdir(outDir, { recursive: true });
+
+  // Invalid range guard (JD B3): a from-block above head would otherwise
+  // silently write 9 empty fixture files with exit 0, overwriting committed
+  // data on the next commit.
+  if (lowerBound > latestBlock) {
+    throw new Error(`--from-block ${lowerBound} is above head ${latestBlock} — nothing to capture`);
+  }
 
   // Ronin public RPCs cap getLogs ranges ("requested block range exceeds the
   // limit of 200"); chunk below the cap with bounded parallelism and a
@@ -209,15 +211,20 @@ async function main(): Promise<void> {
 
   let chunkEnd = latestBlock;
   while (chunkEnd >= lowerBound && !quotaMet()) {
-    const starts: bigint[] = [];
+    // Wave builder produces exact {start, end} pairs clamped to the remaining
+    // boundary — chunks are disjoint by construction (JD A1: the old
+    // start-only builder re-fetched already-scanned blocks in the final
+    // partial wave and appended duplicate logs to the fixtures).
+    const waveChunks: Array<{ start: bigint; end: bigint }> = [];
     for (let i = 0; i < args.concurrency && chunkEnd >= lowerBound; i++) {
-      starts.push(chunkEnd - CHUNK + 1n < lowerBound ? lowerBound : chunkEnd - CHUNK + 1n);
-      chunkEnd = starts[starts.length - 1] - 1n;
+      const end = chunkEnd;
+      const start = end - CHUNK + 1n < lowerBound ? lowerBound : end - CHUNK + 1n;
+      waveChunks.push({ start, end });
+      chunkEnd = start - 1n;
     }
 
     const results = await Promise.allSettled(
-      starts.map(async (start) => {
-        const { end } = chunkBounds(start);
+      waveChunks.map(async ({ start, end }) => {
         // Retry with backoff — transient RPC failures (viem HttpRequestError,
         // LimitExceededRpcError, TimeoutError and plain 429/-32005 payloads)
         // are expected under concurrency; a chunk that exhausts retries
@@ -241,7 +248,7 @@ async function main(): Promise<void> {
     );
 
     for (let i = 0; i < results.length; i++) {
-      const { start, end } = chunkBounds(starts[i]);
+      const { start, end } = waveChunks[i];
       const result = results[i];
       if (result.status === 'rejected') {
         gaps.push({
@@ -291,7 +298,22 @@ async function main(): Promise<void> {
   );
 
   let grandTotal = 0;
+  let duplicateCount = 0;
   for (const [eventName, logs] of captured) {
+    // Defensive dedupe (JD A1 safety net): disjoint waves make duplicates
+    // impossible by construction, but a future refactor that reintroduces
+    // overlap must fail visibly, not corrupt the committed corpus.
+    const seen = new Set<string>();
+    const unique = logs.filter((l) => {
+      const key = `${l.transactionHash}:${l.logIndex}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    duplicateCount += logs.length - unique.length;
+    logs.length = 0;
+    logs.push(...unique);
+
     const meta: CaptureMeta = {
       schemaVersion: 1,
       chain: args.chain,
@@ -312,18 +334,22 @@ async function main(): Promise<void> {
   // Derive the shared-seeds fixture: real VRF seeds from DuelResolved events,
   // consumed by packages/shared golden tests to anchor game-plugin math.
   // Dropped logs are surfaced — silent fixture shrinkage would hide ABI drift.
-  const { seeds, dropped } = deriveDuelSeeds(captured.get('DuelResolved') ?? []);
-  if (dropped > 0) {
-    console.warn(`  duel seeds: ${dropped} log(s) failed to decode and were DROPPED`);
+  const derivation = deriveDuelSeeds(captured.get('DuelResolved') ?? []);
+  if (derivation.dropped > 0) {
+    console.warn(`  duel seeds: ${derivation.dropped} log(s) failed to decode and were DROPPED`);
   }
-  const seedsFile = await writeDuelSeedsFixture(
-    { seeds, dropped },
-    {
-      source: `${args.chain} DuelResolved events`,
-      chainId: client.chain.id,
-    },
+  if (derivation.nonResolvedDecodes > 0) {
+    console.warn(
+      `  duel seeds: ${derivation.nonResolvedDecodes} log(s) decoded as non-DuelResolved events`,
+    );
+  }
+  const seedsFile = await writeDuelSeedsFixture(derivation, {
+    source: `${args.chain} DuelResolved events`,
+    chainId: client.chain.id,
+  });
+  console.log(
+    `  duel seeds: ${derivation.seeds.length} -> ${path.relative(process.cwd(), seedsFile)}`,
   );
-  console.log(`  duel seeds: ${seeds.length} -> ${path.relative(process.cwd(), seedsFile)}`);
 
   // Scan provenance manifest: exact coverage, dropped unknown topics, and the
   // explicit gap list (blocks whose chunk failed all retries) so a reviewer
@@ -347,7 +373,9 @@ async function main(): Promise<void> {
         gapBlocks: gapBlocks.toString(),
         unknownTopic0Count,
         coverage: {
-          completeScan: !quotaExit,
+          // JD B2: retry-exhausted gaps also make coverage incomplete —
+          // not just the quota-met early stop.
+          completeScan: !quotaExit && gaps.length === 0,
           ...(quotaExit
             ? {
                 remainingFromBlock: lowerBound.toString(),
@@ -373,6 +401,9 @@ async function main(): Promise<void> {
       `${quotaExit ? ', coverage PARTIAL (quota-met early stop)' : ''})`,
   );
 
+  if (duplicateCount > 0) {
+    console.warn(`  DROPPED ${duplicateCount} duplicate log(s) across fixtures (overlap detected)`);
+  }
   console.log(`Done. ${grandTotal} event log(s) captured.`);
 
   // Strict capture completeness: with --fail-on-gap, unscanned block ranges
