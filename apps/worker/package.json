@@ -20,7 +20,9 @@
     "test:agent": "vitest --reporter=agent",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "type-check": "tsc --noEmit",
-    "lint": "biome check ."
+    "lint": "biome check .",
+    "capture:golden": "tsx scripts/capture-golden-events.ts",
+    "test:golden": "vitest run tests/golden"
   },
   "dependencies": {
     "@cryptoduels/shared": "workspace:*",

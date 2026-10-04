@@ -64,7 +64,8 @@
     "test:load:ws": "k6 run tests/load/ws-matchmaking.ts",
     "subgraph:codegen": "pnpm --filter @cryptoduels/subgraph run codegen",
     "subgraph:build": "pnpm --filter @cryptoduels/subgraph run build",
-    "subgraph:deploy": "pnpm --filter @cryptoduels/subgraph run deploy"
+    "subgraph:deploy": "pnpm --filter @cryptoduels/subgraph run deploy",
+    "capture:golden": "pnpm --filter worker run capture:golden"
   },
   "simple-git-hooks": {
     "pre-commit": "bash scripts/hooks/pre-commit.sh",
