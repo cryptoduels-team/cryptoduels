@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // re-evaluation (vi.resetModules + vi.doMock) selects the mode.
 vi.mock('@/shared/lib/env', () => ({ IS_MOCK_MODE: false }));
 
+/** Value the outer environment had for the API base — the leak canary
+ *  compares against THIS, not against test literals (native review
+ *  R3-leak-test-literal-only). */
+const ORIGINAL_API_URL = process.env.NEXT_PUBLIC_API_URL;
+
 describe('fetchHistory', () => {
   beforeEach(() => {
     vi.unstubAllGlobals();
@@ -90,11 +95,11 @@ describe('fetchHistory', () => {
 
   it('does not leak the API base into the environment after previous tests', () => {
     // Native review finding R3-history-env-leak: the 404/500/success tests
-    // set NEXT_PUBLIC_API_URL directly; Vitest does NOT reset env between
-    // tests (official docs) and the leak breaks order-independent runs —
-    // the first test of this file assumes no base is configured.
-    expect(process.env.NEXT_PUBLIC_API_URL).not.toBe('https://api.example.com');
-    expect(process.env.NEXT_PUBLIC_API_URL).not.toBe('https://api.example.com/');
+    // stub NEXT_PUBLIC_API_URL; Vitest does NOT reset env between tests
+    // (official docs) and the leak breaks order-independent runs — the
+    // first test of this file assumes no base is configured. Compared
+    // against the file-load value, not test literals (R3-leak-test-literal-only).
+    expect(process.env.NEXT_PUBLIC_API_URL).toBe(ORIGINAL_API_URL);
   });
 
   it('success → JSON payload passthrough with trailing-slash-trimmed base', async () => {
