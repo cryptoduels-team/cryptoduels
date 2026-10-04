@@ -30,8 +30,6 @@ export interface UnackedInput {
 }
 
 export interface PredictorState {
-  /** Last received server snapshot (ball, opponent paddle, score, time). */
-  snapshot: PongStateSnapshot | null;
   /** Local paddle position derived from predicted inputs replayed atop snapshot. */
   localPaddleY: number;
   /** Latest local intent (clamped). The glide target for integrateLocalPaddle.
@@ -70,7 +68,6 @@ export const RECONCILE_SNAP_THRESHOLD = PADDLE_HEIGHT * 1.5;
 export function createPredictor(initialLocalPaddleY: number): PredictorState {
   const clamped = clampPaddleY(initialLocalPaddleY);
   return {
-    snapshot: null,
     localPaddleY: clamped,
     lastTargetY: clamped,
     lastAckedSeq: 0,
@@ -153,7 +150,6 @@ export function reconcile(
       : snapshot.lastProcessedSequenceNumber.p2;
 
   state.lastAckedSeq = ackSeq;
-  state.snapshot = snapshot;
 
   // Drop acked entries from the head (buffer is strictly monotonic by seq).
   while (state.buffer.length > 0 && state.buffer[0]?.seq <= ackSeq) {
@@ -164,18 +160,11 @@ export function reconcile(
   // divergence is RTT prediction lead — the shared glide toward the same
   // clamped target closes it, and snapping here would drag the visual paddle
   // back to the lagged server position 30 times per second (production
-  // report: "el movimiento va a tirones").
+  // report: "el movimiento va a tirones" — the paddle moves in jerks).
   const serverY = mySide === 'left' ? snapshot.p1Y : snapshot.p2Y;
   if (Math.abs(state.localPaddleY - serverY) > RECONCILE_SNAP_THRESHOLD) {
     state.localPaddleY = serverY;
   }
 
-  return state.localPaddleY;
-}
-
-// -- Read --------------------------------------------------------------------
-
-/** Constant-time read of the predicted local paddle Y for the draw frame. */
-export function getLocalPaddleY(state: PredictorState): number {
   return state.localPaddleY;
 }

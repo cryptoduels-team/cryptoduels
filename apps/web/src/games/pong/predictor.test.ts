@@ -7,7 +7,6 @@ import type { PongStateSnapshot } from '@cryptoduels/shared/games/pong/types';
 import { describe, expect, it } from 'vitest';
 import {
   createPredictor,
-  getLocalPaddleY,
   integrateLocalPaddle,
   onLocalInput,
   RECONCILE_SNAP_THRESHOLD,
@@ -44,7 +43,6 @@ describe('createPredictor', () => {
     expect(state.lastAckedSeq).toBe(0);
     expect(state.localPaddleY).toBe(250);
     expect(state.evictionCount).toBe(0);
-    expect(state.snapshot).toBeNull();
   });
 });
 
@@ -162,7 +160,6 @@ describe('reconcile', () => {
     expect(state.localPaddleY).toBe(250); // base untouched — 50 u lead self-heals
     expect(newY).toBe(250); // render continuous — no snap-back
     expect(state.lastAckedSeq).toBe(2);
-    expect(state.snapshot).toBe(snap);
   });
 
   it('clears buffer and hard-anchors when divergence exceeds the snap threshold', () => {
@@ -267,15 +264,15 @@ describe('reconcile', () => {
   });
 });
 
-describe('getLocalPaddleY', () => {
-  it('returns current localPaddleY (input records intent, does not teleport)', () => {
+describe('localPaddleY read path (R3: dead accessor getLocalPaddleY removed)', () => {
+  it('records intent without teleporting (input records intent, does not teleport)', () => {
     const state = createPredictor(300);
-    expect(getLocalPaddleY(state)).toBe(300);
+    expect(state.localPaddleY).toBe(300);
 
     onLocalInput(state, 400, 0);
-    expect(getLocalPaddleY(state)).toBe(300); // intent recorded, position unchanged
+    expect(state.localPaddleY).toBe(300); // intent recorded, position unchanged
 
     integrateLocalPaddle(state, 16);
-    expect(getLocalPaddleY(state)).toBe(interpolatePaddle(300, 400, 16));
+    expect(state.localPaddleY).toBe(interpolatePaddle(300, 400, 16));
   });
 });

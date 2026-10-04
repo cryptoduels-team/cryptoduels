@@ -61,7 +61,6 @@ const mockOnLocalInput = vi.fn((state, targetY, _now) => {
   return ++state.nextSeq;
 });
 const mockCreatePredictor = vi.fn((initialY: number) => ({
-  snapshot: null,
   localPaddleY: initialY,
   // Static initial value: this mock exists for PLUMBING tests only. The
   // glide-from-anchor and lastTargetY-persistence behaviour is exercised by
@@ -72,7 +71,6 @@ const mockCreatePredictor = vi.fn((initialY: number) => ({
   buffer: [],
   evictionCount: 0,
 }));
-const mockGetLocalPaddleY = vi.fn((state) => state.localPaddleY);
 const mockIntegrateLocalPaddle = vi.fn((state: { localPaddleY: number }, _dtMs: number) => {
   // Mirrors the real contract: the glide itself is verified in predictor.test;
   // here the mock returns the current position so assertions stay explicit.
@@ -83,7 +81,6 @@ vi.mock('@/games/pong/predictor', () => ({
   createPredictor: mockCreatePredictor,
   onLocalInput: mockOnLocalInput,
   reconcile: mockReconcile,
-  getLocalPaddleY: mockGetLocalPaddleY,
   integrateLocalPaddle: mockIntegrateLocalPaddle,
   RING_CAPACITY: 64,
 }));
@@ -181,7 +178,7 @@ function makeGameOverMsg() {
       duelId: 'duel-1',
       winner: 'p1' as const,
       reason: 'points' as const,
-      replayHash: '0xabc' as `0x${string}`,
+      replayHash: `0x${'a'.repeat(64)}` as `0x${string}`, // canonical 64-hex digest length (R3)
       finalScore: { p1: 5, p2: 2 },
       finalReason: 'Duelo resuelto en cadena',
     },
@@ -1112,8 +1109,10 @@ describe('usePongProductionState', () => {
       driveFrame(now);
     }
     const inputs = mockSend.mock.calls.filter((c) => c[0]?.type === 'pong:paddle_input');
-    expect(inputs.length).toBeGreaterThan(0);
-    expect(inputs.length).toBeLessThanOrEqual(5); // 160 ms / 33 ms ≈ 4.8 — not 10
+    // R3 review: lower bound 3 — a throttle that collapses to 1 dispatch must
+    // fail here too (160 ms / 33 ms ≈ 4.8 expected; not 1, not 10).
+    expect(inputs.length).toBeGreaterThanOrEqual(3);
+    expect(inputs.length).toBeLessThanOrEqual(5);
   });
 
   it('NP.11 — opposite keys cancel: no movement, no dispatch', async () => {
