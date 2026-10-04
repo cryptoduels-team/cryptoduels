@@ -15,7 +15,7 @@
  * in game-manager.test.ts and physics.property.test.ts.
  */
 
-import { FIXED_DT_NS, GRACE_PERIOD_MS } from '@cryptoduels/shared/games/pong/constants';
+import { GRACE_PERIOD_MS } from '@cryptoduels/shared/games/pong/constants';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 
@@ -33,7 +33,6 @@ import { PongResolver } from './resolver.js';
 
 const DUEL_ID = 1234n;
 const SEED = 987_654_321;
-const WAKE_MS = 8;
 
 /**
  * Fake monotonic clock — paired with `vi.useFakeTimers()` so setInterval
