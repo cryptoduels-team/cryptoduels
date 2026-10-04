@@ -158,59 +158,63 @@ test('pre-push.sh — file-size gate wiring', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/*  11b — pre-push wires the DRY new-clones gate (jscpd baseline)      */
-/*  11c — CI parity: dry-gate.yml runs the same gate                   */
+/*  11b — the DRY new-clones gate: hook wiring + CI parity             */
+/*                                                                    */
+/*  Hook and CI must run the same script or the gates drift apart      */
+/*  silently; a gate that does not run cannot fail.                    */
 /* ------------------------------------------------------------------ */
 
-test('pre-push.sh — DRY new-clones gate wiring', () => {
-  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
-  assert.ok(
-    content.includes('test:dry:gate'),
-    'pre-push.sh must run pnpm test:dry:gate (jscpd --baseline-from-ref --fail-on-new-clones)',
+/** Assert a file contains a needle — one-line wrapper keeps rows scannable. */
+function expectWired(file, needle, why) {
+  const content = readFileSync(`${ROOT}/${file}`, 'utf8');
+  assert.ok(content.includes(needle), `${file}: ${why}`);
+}
+
+test('DRY new-clones gate wiring — pre-push hook, script and CI parity', () => {
+  // Hook: fail-open on shallow/fresh clones, block only on [NEW] evidence.
+  expectWired(
+    'scripts/hooks/pre-push.sh',
+    'test:dry:gate',
+    'must run pnpm test:dry:gate (jscpd --baseline-from-ref --fail-on-new-clones)',
   );
-  // The gate must degrade gracefully on shallow/fresh clones: origin/main
-  // missing or pnpm absent → warn + continue, never block unrelated pushes.
-  assert.ok(
-    content.includes('rev-parse --verify --quiet origin/main'),
-    'DRY gate must guard on origin/main availability (fail-open for fresh clones)',
+  expectWired(
+    'scripts/hooks/pre-push.sh',
+    'rev-parse --verify --quiet origin/main',
+    'must guard on origin/main availability (fail-open for fresh clones)',
   );
   // Exit 1 is ambiguous (gate fired vs unreadable config, official docs), so
   // the hook must decide from the report, not the exit code alone.
-  assert.ok(
-    content.includes("grep -q 'Clone found.*\\[NEW\\]'"),
-    'DRY gate must block only on clone lines carrying the [NEW] marker',
+  expectWired(
+    'scripts/hooks/pre-push.sh',
+    "grep -q 'Clone found.*\\[NEW\\]'",
+    'must block only on clone lines carrying the [NEW] marker',
   );
+
+  // Script: stateless baseline against origin/main, fail on new clones only.
   const pkg = JSON.parse(readFileSync(`${ROOT}/package.json`, 'utf8'));
-  assert.equal(
-    typeof pkg.scripts['test:dry:gate'],
-    'string',
-    'package.json must declare scripts.test:dry:gate for the pre-push DRY gate',
-  );
+  const gate = pkg.scripts['test:dry:gate'];
+  assert.equal(typeof gate, 'string', 'package.json must declare scripts.test:dry:gate');
   assert.ok(
-    pkg.scripts['test:dry:gate'].includes('--baseline-from-ref origin/main'),
+    gate.includes('--baseline-from-ref origin/main'),
     'test:dry:gate must compare against the origin/main baseline',
   );
-  assert.ok(
-    pkg.scripts['test:dry:gate'].includes('--fail-on-new-clones'),
-    'test:dry:gate must fail on new clones',
-  );
-});
+  assert.ok(gate.includes('--fail-on-new-clones'), 'test:dry:gate must fail on new clones');
 
-test('dry-gate.yml — CI parity with the pre-push DRY gate', () => {
-  // CI and the hook must run the same script, or the gates can drift apart
-  // silently (a gate that does not run cannot fail).
-  const workflow = readFileSync(`${ROOT}/.github/workflows/dry-gate.yml`, 'utf8');
-  assert.ok(
-    workflow.includes('pnpm test:dry:gate'),
-    'dry-gate.yml must run pnpm test:dry:gate (CI parity with the pre-push hook)',
+  // CI parity.
+  expectWired(
+    '.github/workflows/dry-gate.yml',
+    'pnpm test:dry:gate',
+    'must run the same gate script as the pre-push hook',
   );
-  assert.ok(
-    workflow.includes('fetch-depth: 0'),
-    'dry-gate.yml must fetch full history: --baseline-from-ref needs origin/main (docs/rust.md#baseline)',
+  expectWired(
+    '.github/workflows/dry-gate.yml',
+    'fetch-depth: 0',
+    'must fetch full history: --baseline-from-ref needs origin/main (docs/rust.md#baseline)',
   );
-  assert.ok(
-    workflow.includes('git rev-parse --verify origin/main'),
-    'dry-gate.yml must fail with a clear message if origin/main is missing',
+  expectWired(
+    '.github/workflows/dry-gate.yml',
+    'git rev-parse --verify origin/main',
+    'must fail with a clear message if origin/main is missing',
   );
 });
 

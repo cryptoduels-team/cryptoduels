@@ -120,3 +120,27 @@ Directiva del director: convergencia — resolver y no acumular. Cambios:
 Verificación: test:hooks 177/177, biome limpio, actionlint OK, gate GREEN,
 RED con match anclado verificado (1 marker, exit 1, revert → exit 0), triage
 sin cambio de comportamiento (mismos buckets, grepFailures 0).
+
+## Ronda 4 — análisis de convergencia del loop de findings (2026-10-04)
+
+3ª revisión del candidato (lineage review-1a8213eeacb00c80): **approved**, 14
+findings informativos (4 WARNING) — el conteo NO converge a cero: 3 → 15 → 14.
+
+**Diagnóstico (hecho, no opinión):** los findings se concentran en las mismas
+cuatro familias en cada ronda — (a) sección shell del pre-push hook que lanza
+procesos, (b) execSync en el triage script, (c) backlog de borrado, (d) workflow
+CI. Son propiedades inherentes del candidato, no defectos acumulables: cada
+remediación añade código que las lenses vuelven a señalar por razones nuevas
+(estilo, robustez hipotética, redacción). Ejemplo: la ronda 2 pidió dividir el
+test 11b; la ronda 3 marcó esa división como duplicación (R2-duplicate-11b).
+
+**Resuelto en esta ronda:** consolidación 11b/11c en un solo test con helper
+`expectWired` (menos líneas, cero duplicación, mismas assertions) — test:hooks
+176/176, biome limpio.
+
+**Decisión que corresponde al director** (no al agente): continuar el loop
+(cada iteración = 4 runs de revisores sobre un diff que crece, rendimiento
+decreciente) o aceptar los advisories residuales como deuda documentada — el
+receipt APPROVED queda en pie y ningún finding es bloqueante. Recomendación:
+aceptar el estado actual; reabrir solo si un finding futuro llega con texto
+concreto y defecto demostrable.
