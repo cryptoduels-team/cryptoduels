@@ -14,6 +14,21 @@ import { decodeEventLog, parseAbi } from 'viem';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+// Repo root resolved from this module's location, verified against a real
+// workspace marker so a path regression fails loudly instead of silently
+// writing fixtures outside the repository (tests/golden is 4 levels below
+// the repo root: golden→tests→worker→apps→root).
+const REPO_ROOT = path.resolve(__dirname, '../../../..');
+
+async function assertRepoRoot(root: string): Promise<void> {
+  const { access } = await import('node:fs/promises');
+  try {
+    await access(path.join(root, 'pnpm-workspace.yaml'));
+  } catch {
+    throw new Error(`duel-seeds-derivation: unexpected repo root: ${root}`);
+  }
+}
+
 const DUEL_RESOLVED_ABI = parseAbi([
   'event DuelResolved(uint256 indexed duelId, address indexed winner, uint256 seed, uint8 gameType, uint256 prize, uint256 fee)',
 ]);
@@ -69,7 +84,8 @@ export async function writeDuelSeedsFixture(
   seeds: readonly CapturedDuelSeed[],
   meta: { source: string; chainId: number },
 ): Promise<string> {
-  const seedsDir = path.resolve(__dirname, '../../../packages/shared/src/types/__golden__');
+  await assertRepoRoot(REPO_ROOT);
+  const seedsDir = path.resolve(REPO_ROOT, 'packages/shared/src/types/__golden__');
   await mkdir(seedsDir, { recursive: true });
   const file = path.join(seedsDir, 'duel-seeds.golden.json');
   await writeFile(

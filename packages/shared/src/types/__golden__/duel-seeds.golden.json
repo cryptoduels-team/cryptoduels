@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "source": "saigon DuelResolved events",
   "chainId": 202601,
-  "capturedAt": "2026-10-04T19:37:05.380Z",
+  "capturedAt": "2026-10-04T20:26:22.268Z",
   "seeds": [
     {
       "duelId": "211",
