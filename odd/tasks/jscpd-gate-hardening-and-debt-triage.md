@@ -158,3 +158,14 @@ demostrable nuevo. Confirmado empíricamente: el loop no converge a cero.
 Disposición: loop cerrado por evidencia. Los advisories residuales quedan como
 deuda documentada en esta ronda; el receipt APPROVED (revision 804ac639)
 queda en pie para el candidato completo.
+
+## Cierre final (2026-10-04)
+- Batches 1-2 ejecutados con re-triage obligatorio (el protocolo detectó el bug
+  del matcher rev 1 — execSync/cmd.exe — y evitó borrar ~47 archivos vivos;
+  batch 2 v1 revertido y reclasificado en 69 pares own-test + 12 helpers de
+  infraestructura conservados).
+- Chess anti-cheat: cadena muerta eliminada (1d614a8a); multigame.ts vivo
+  conservado; diseño en skill chess-anti-cheat + git history.
+- Verificación: tsc limpio ×2, build turbo verde, web 2018 + worker 2495 tests
+  passed, DRY gate GREEN, pre-push chain completa en vivo.
+- Push: origin/feat/jscpd-54-dead-code-semantic. PR: #1378.
