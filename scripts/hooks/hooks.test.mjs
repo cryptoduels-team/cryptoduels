@@ -285,12 +285,19 @@ test('dry-gate-lib.sh — behavioral decision matrix', () => {
   assert.match(priority, /DRY gate blocked/);
   assert.match(priority, /RC=1/);
 
+  // 1f. Tolerated debt: clone lines WITHOUT [NEW] but exit 0 -> PASS.
+  // This is the real-repo shape (~110 legacy clones) — a prior version of
+  // the lib blocked it and the pre-push hook caught the bug live.
+  const tolerated = run('echo "Clone found (typescript)"; exit 0');
+  assert.match(tolerated, /DRY gate passed/);
+  assert.match(tolerated, /RC=0/);
+
   // 2. New clones -> BLOCK with [NEW] evidence and remediation hint.
   const block = run('echo "Clone found (typescript) [NEW]"; exit 1');
   assert.match(block, /DRY gate blocked: new code clones/);
   assert.match(block, /RC=1/);
 
-  // 3. Ambiguous: clone lines without markers -> fail-closed BLOCK.
+  // 3. Ambiguous: FAILED run with clone lines but no markers -> fail-closed.
   const ambiguous = run('echo "Clone found (typescript)"; exit 1');
   assert.match(ambiguous, /fail-closed/);
   assert.match(ambiguous, /RC=1/);
