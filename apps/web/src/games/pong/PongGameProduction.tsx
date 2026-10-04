@@ -3,7 +3,7 @@
 import { AnimatePresence, m } from 'motion/react';
 // ADR-2: leaf for production mode — always a full component tree, never a conditional hook.
 // @security onGameOver result is informational; authoritative settlement is on-chain.
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PongCanvas } from '@/games/pong/PongCanvas';
 import { PongDisconnectBanner } from '@/games/pong/PongDisconnectBanner';
 import { PongForfeitButton } from '@/games/pong/PongForfeitButton';
@@ -60,6 +60,16 @@ export function PongGameProduction({
   // Wire input — mutations land on mouseYRef + keysDownRef; onPaddleTarget
   // triggers the 30Hz throttled dispatch to the server in production mode.
   usePongInput({ canvasRef, mouseYRef, keysDownRef, onPaddleTarget });
+
+  // R2 review: clear the forfeit confirmation timer on unmount (parity with
+  // PongGameMock's useMountEffect cleanup) so a mid-forfeit navigation cannot
+  // fire setConfirmForfeit on an unmounted component.
+  useEffect(
+    () => () => {
+      if (forfeitTimerRef.current) clearTimeout(forfeitTimerRef.current);
+    },
+    [],
+  );
 
   function handleForfeit() {
     if (!confirmForfeit) {

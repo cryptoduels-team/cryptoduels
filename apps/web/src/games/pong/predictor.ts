@@ -133,6 +133,12 @@ export function integrateLocalPaddle(state: PredictorState, dtMs: number): numbe
  *    production report (Gaffer on Games: snap only on large discontinuity).
  *    On a hard anchor, `lastTargetY` persists: the glide continues toward
  *    the last recorded intent from the new authoritative anchor point.
+ *    Note on asymmetry: the same |divergence| can mean prediction LEAD
+ *    (client ahead — expected under RTT, no anchor needed below threshold)
+ *    or server LEAD (client missed inputs — a genuine desync that anchors
+ *    at the same threshold). The symmetric |abs| check is intentional:
+ *    both directions beyond the threshold mean the shared-glide model is
+ *    broken and an authoritative reset is the only safe recovery.
  *
  * Returns the render position (the predicted base).
  */

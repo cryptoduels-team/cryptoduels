@@ -327,14 +327,98 @@ describe('production reconcile continuity (integration, real predictor)', () => 
 
     nowSpy.mockRestore();
 
-    // 1. Keyboard drove the paddle near its bound (glide worked end-to-end;
-    //    clampPaddleY bounds are FIELD_HEIGHT − PADDLE_HEIGHT/2 = 460).
-    expect(Math.max(...drawn)).toBeGreaterThan(440);
+    // 1. Keyboard drove the paddle to its clamp bound (glide worked
+    //    end-to-end; clampPaddleY bounds are FIELD_HEIGHT − PADDLE_HEIGHT/2
+    //    = 460 — a broken clamp (e.g. using FIELD_HEIGHT) would render past
+    //    the field edge and fail the upper bound).
+    expect(Math.max(...drawn)).toBeGreaterThanOrEqual(455);
+    expect(Math.max(...drawn)).toBeLessThanOrEqual(460);
 
     // 2. THE REGRESSION PIN: while the key is held, no rendered frame jumps
     //    backwards (the old per-snapshot hard anchor produced sawtooth
     //    back-jumps). The client may legitimately lead the lagged server,
     //    but never resets to it.
+    let maxBackJump = 0;
+    for (let i = 1; i < drawn.length; i++) {
+      const backJump = drawn[i - 1]! - drawn[i]!;
+      if (backJump > maxBackJump) maxBackJump = backJump;
+    }
+    expect(maxBackJump).toBeLessThan(1);
+
+    // 3. THROTTLE PARITY (R2 review HIGH): the keyboard dispatches through
+    //    the same 33 ms throttle as the pointer path. The server bucket is
+    //    40 tokens at 30/s refill — an unthrottled per-frame flood (94
+    //    messages) would be dropped server-side and the visual glide would
+    //    be an illusion. Expect ~47 dispatches over 1504 ms; bound 30..50.
+    const inputCount = mockSend.mock.calls.filter(
+      (call) => (call[0] as { type: string }).type === 'pong:paddle_input',
+    ).length;
+    expect(inputCount).toBeGreaterThanOrEqual(30);
+    expect(inputCount).toBeLessThanOrEqual(50);
+  });
+
+  it('IT-R.4 — keyboard release: glide converges to the last target without anchoring', async () => {
+    // R2 review MEDIUM: players release keys to stop at a position. After
+    // release, direction → 0, the target stops accumulating, and the
+    // prediction coasts to the last dispatched target while the server
+    // glides to its own final position. No hard anchor may fire (divergence
+    // stays within RECONCILE_SNAP_THRESHOLD).
+    const { usePongProductionState } = await import('./usePongProductionState');
+    const canvasRef = { current: makeCanvasStub() };
+    const keysDownRef = { current: new Set<string>(['arrowdown']) };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        keysDownRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    const nowSpy = vi.spyOn(performance, 'now');
+    let now = 3000;
+    nowSpy.mockReturnValue(now);
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    const RELEASE_AT_MS = 600;
+    let tick = 1;
+    let nextSnapshotAt = 0;
+    const drawn: number[] = [];
+    for (let elapsed = 0; elapsed <= 1500; elapsed += 16) {
+      now = 3000 + elapsed;
+      nowSpy.mockReturnValue(now);
+      if (elapsed >= RELEASE_AT_MS && keysDownRef.current.size > 0) {
+        keysDownRef.current.clear(); // release: target freezes at ~460 (clamped)
+      }
+      if (elapsed >= nextSnapshotAt) {
+        const snap = makeServerSnapshot(tick++, elapsed);
+        act(() => {
+          capturedListener?.({ type: 'pong:state_snapshot', payload: snap });
+        });
+        nextSnapshotAt += 33;
+      }
+      driveFrame(now);
+      drawn.push((await lastDrawnState())?.p1Y ?? -1);
+    }
+
+    nowSpy.mockRestore();
+
+    // Server's model caps its glide at 450; the client coasts to its last
+    // clamped target (~460). Divergence ~10 « RECONCILE_SNAP_THRESHOLD=120,
+    // so no hard anchor — pinned by the monotonic render below.
+    const finalDrawn = drawn.at(-1)!;
+    expect(finalDrawn).toBeGreaterThanOrEqual(440);
+    expect(finalDrawn).toBeLessThanOrEqual(462);
+
+    // No back-jump anywhere, including across the release transition.
     let maxBackJump = 0;
     for (let i = 1; i < drawn.length; i++) {
       const backJump = drawn[i - 1]! - drawn[i]!;

@@ -21,6 +21,11 @@ export function drawFrame(
   const sx = width / FIELD_WIDTH;
   const sy = height / FIELD_HEIGHT;
 
+  // R2 review: save/restore enforces the purity contract — the caller's
+  // context state (transforms, dash patterns, alpha) is untouched on exit,
+  // even if future drawing commands forget to reset a stateful property.
+  ctx.save();
+
   // Background
   ctx.fillStyle = tokens.background;
   ctx.fillRect(0, 0, width, height);
@@ -82,4 +87,6 @@ export function drawFrame(
     ctx.font = `${14 * sx}px sans-serif`;
     ctx.fillText('Sirviendo...', width / 2, height / 2 + 30 * sy);
   }
+
+  ctx.restore();
 }
