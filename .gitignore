@@ -115,6 +115,7 @@ lerna-debug.log*
 stryker-report/
 # Cucumber BDD reports (generated, not versioned)
 reports/
+report/
 specs/reports/
 # GGA cache
 .gga

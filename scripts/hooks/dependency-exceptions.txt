@@ -18,3 +18,10 @@
 # Matched against the declared specifier (the gate compares dep.version, which is the
 # package.json range), hence the caret form.
 next@^16.3.8
+
+# jscpd@5.4.0 (published 2026-09-30T18:11Z) — upgrade requested to adopt the
+# dead-code and semantic-clone capabilities the maintainer announced (dev-only
+# static-analysis dependency; never ships to production bundles). Rust binary
+# installed via optional platform packages; MIT, 6.3k stars, signed release.
+# Remove this entry after 2026-10-07 (7 days from publication).
+jscpd@5.4.0
