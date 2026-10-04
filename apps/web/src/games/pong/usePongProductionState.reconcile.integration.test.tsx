@@ -125,7 +125,9 @@ function makeGameStartMsg(side: 'left' | 'right' = 'left') {
       pointsToWin: 5 as const,
       gameDurationMs: 60_000 as const,
       snapshotRateHz: 30 as const,
-      serverTimeMs: Date.now(),
+      // Fixed constant: virtual-time determinism (native review finding
+      // R3-integration-date-now — no wall clock inside a deterministic sim).
+      serverTimeMs: 1_000_000,
     },
   };
 }

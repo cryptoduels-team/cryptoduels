@@ -127,15 +127,25 @@ describe('integrateLocalPaddle', () => {
     expect(state.localPaddleY).toBe(interpolatePaddle(250, 150, 16));
   });
 
-  it('after a desync re-anchor at the server Y, glides toward the unacked target (replay)', () => {
+  it('after a desync re-anchor, the glide target re-bases to the server Y (full authoritative reset)', () => {
+    // Supersedes the old "glides toward the unacked target (replay)" contract:
+    // native review WARNING R3-anchor-target-persistence — keeping the stale
+    // unacked intent after a hard anchor re-opens the divergence the anchor
+    // just closed (anchor/glide/anchor oscillation under lost inputs).
+    // Gaffer (Networked Physics): snap the FULL state to authority. The
+    // player's next input re-establishes intent (pointer move or held-key
+    // 30 Hz re-dispatch); the unacked buffer entry remains as diagnostic
+    // record but no longer drives the glide.
     const state = createPredictor(250);
     onLocalInput(state, 400, 0); // seq 1, unacked
     const snap = makeSnapshot(0, 0, 50, 250); // server 200 away → beyond threshold
     reconcile(state, snap, 'left');
     expect(state.localPaddleY).toBe(50); // hard re-anchor (desync)
+    expect(state.lastTargetY).toBe(50); // intent re-based
+    expect(state.buffer).toHaveLength(1); // unacked entry kept for diagnostics
 
     integrateLocalPaddle(state, 16);
-    expect(state.localPaddleY).toBe(interpolatePaddle(50, 400, 16));
+    expect(state.localPaddleY).toBe(50); // holds authority — divergence stays closed
   });
 });
 
@@ -261,6 +271,33 @@ describe('reconcile', () => {
   it('RC.5 — snap threshold is 1.5 paddle heights (RTT lead stays inside it)', () => {
     // 200 ms RTT at MAX_PADDLE_SPEED (600 u/s) = 120 u of legitimate lead.
     expect(RECONCILE_SNAP_THRESHOLD).toBe(120);
+  });
+
+  it('RC.6 — hard anchor re-bases the glide target too (divergence closes, no oscillation)', () => {
+    // Native review WARNING (residual-divergence-no-closure): anchoring only
+    // the position while keeping the stale lastTargetY lets the glide walk
+    // straight back out of the authoritative state, re-opening the divergence
+    // it just closed — anchor/glide/anchor oscillation under lost inputs.
+    // Gaffer (Networked Physics): on a genuine desync, snap the FULL state
+    // (position AND intent) to authority. The player's next input
+    // re-establishes intent; held keyboard re-dispatches at 30 Hz.
+    const state = createPredictor(250);
+    onLocalInput(state, 440, 0); // stale intent far from the server truth
+    integrateLocalPaddle(state, 200); // glides toward the stale target
+
+    const snap = makeSnapshot(1, 0, 100, 250); // 200+ u desync → hard anchor
+    const newY = reconcile(state, snap, 'left');
+
+    expect(state.localPaddleY).toBe(100); // position re-based
+    expect(state.lastTargetY).toBe(100); // intent re-based — THE FIX
+    expect(newY).toBe(100);
+
+    // Closure: frames of integration hold the authoritative position exactly
+    // (no drift back toward the stale intent) until new input arrives.
+    integrateLocalPaddle(state, 16);
+    integrateLocalPaddle(state, 16);
+    integrateLocalPaddle(state, 16);
+    expect(state.localPaddleY).toBe(100);
   });
 });
 

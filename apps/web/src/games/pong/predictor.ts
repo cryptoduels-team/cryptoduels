@@ -128,8 +128,14 @@ export function integrateLocalPaddle(state: PredictorState, dtMs: number): numbe
  *    shared glide, and the predicted trajectory keeps running untouched —
  *    per-snapshot hard anchoring produced the "paddle moves in jerks"
  *    production report (Gaffer on Games: snap only on large discontinuity).
- *    On a hard anchor, `lastTargetY` persists: the glide continues toward
- *    the last recorded intent from the new authoritative anchor point.
+ *    On a hard anchor, the FULL predicted state re-bases on authority:
+ *    position AND glide target adopt the server position (Gaffer, Networked
+ *    Physics: snap the full state on genuine desync). Keeping the stale
+ *    `lastTargetY` would let the glide walk straight back out of the
+ *    authoritative state — anchor/glide/anchor oscillation under lost
+ *    inputs (native review WARNING: residual divergence never closed).
+ *    The player's next input re-establishes intent: held keyboard
+ *    re-dispatches at 30 Hz and any pointer movement sends a fresh target.
  *    Note on asymmetry: the same |divergence| can mean prediction LEAD
  *    (client ahead — expected under RTT, no anchor needed below threshold)
  *    or server LEAD (client missed inputs — a genuine desync that anchors
@@ -163,7 +169,10 @@ export function reconcile(
   // report: "el movimiento va a tirones" — the paddle moves in jerks).
   const serverY = mySide === 'left' ? snapshot.p1Y : snapshot.p2Y;
   if (Math.abs(state.localPaddleY - serverY) > RECONCILE_SNAP_THRESHOLD) {
+    // Full authoritative re-base: position AND intent (see JSDoc above).
+    // Divergence closes at 0 and stays closed until new player input.
     state.localPaddleY = serverY;
+    state.lastTargetY = serverY;
   }
 
   return state.localPaddleY;
