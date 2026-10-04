@@ -1,6 +1,6 @@
 # Feature: Capture strictness + typed errors (review follow-ups round 2)
 
-Status: in-progress
+Status: complete
 Branch: feat/golden-event-regression-tests (PR #1380)
 Created: 2026-10-05
 Source: informational findings from native review lineage review-c69e483a55f6a20a.
@@ -20,13 +20,16 @@ Source: informational findings from native review lineage review-c69e483a55f6a20
 
 ## Tasks
 
-- [ ] 1. Capturer: `--fail-on-gap` + `--rpc-url`, shared `capturedAt`, chunkBounds helper.
-- [ ] 2. Shared: typed UnregisteredGameTypeError + tests.
-- [ ] 3. Golden test: document structural-check anchor explicitly.
-- [ ] 4. End-to-end verification: real RPC run (clean exit) + forced-gap run
-      via bogus --rpc-url (non-zero exit, manifest with gaps).
-- [ ] 5. Full gates + push.
+- [x] 1. Capturer: `--fail-on-gap` (exit 3 via process.exitCode) + `--rpc-url`,
+      single `capturedAt` per run, `chunkBounds` helper.
+- [x] 2. Shared: typed `UnregisteredGameTypeError` carrying gameType (TDD RED→GREEN).
+- [x] 3. Golden test: structural-check anchor documented (pinned values = on-chain anchor).
+- [x] 4. End-to-end: clean real-RPC run exit 0; forced-gap run via local mock RPC
+      (blockNumber OK, getLogs -32005) → 22 gaps / 4180 blocks in manifest, exit 3.
+- [x] 5. Gates: type-check 5/5, biome, worker 2517 ✓, shared 473 ✓, jscpd 0. Pushed.
 
 ## Evidence
 
-(commits recorded here)
+- feat(worker): strict capture completeness and RPC override
+- refactor(shared): typed UnregisteredGameTypeError from plugin registry
+- chore(worker): track capture strictness follow-ups in ODD doc
