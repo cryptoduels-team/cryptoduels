@@ -2,28 +2,13 @@
   "meta": {
     "schemaVersion": 1,
     "chain": "saigon",
-    "chainId": 2021,
+    "chainId": 202601,
     "vaultAddress": "0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e",
     "eventName": "DuelSeedRequested",
-    "fromBlock": "55000000",
-    "toBlock": "55000620",
-    "capturedAt": "2026-10-04T18:25:24.845Z",
-    "count": 1
+    "fromBlock": "46929077",
+    "toBlock": "55929077",
+    "capturedAt": "2026-10-04T19:18:02.553Z",
+    "count": 0
   },
-  "logs": [
-    {
-      "address": "0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e",
-      "blockHash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb3473bed",
-      "blockNumber": "55000045",
-      "data": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
-      "logIndex": 0,
-      "topics": [
-        "0x97baa7e0a29f4baab8e6f853172e3d3f65a7c40e65e14ac3955aeb8da698b5e1",
-        "0x0000000000000000000000000000000000000000000000000000000000000004"
-      ],
-      "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a041b3",
-      "transactionIndex": 0,
-      "removed": false
-    }
-  ]
+  "logs": []
 }

@@ -1,16 +1,394 @@
 [
   {
     "args": {
-      "duelId": "4",
+      "duelId": "226",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0x2a83f881b20dc34bbb0ea5dbf78659b206324f065242b85b7a8d2e88e5d634b9",
+      "winner": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e"
+    },
+    "blockNumber": "55918066",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0x0cfa4d66d09ac6167571af73ac8b652e2b4be05e29d4e7f9c369482e07b19714"
+  },
+  {
+    "args": {
+      "duelId": "225",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0x50fe053e85d07f360b3ac742ee735dd4fe9b6af1f04be4dd92bbb44958ee4489",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "55892918",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0x8afd3617b48fb5932b79b59d9d4adcf4d48fd1ab80abc270685ce2bd40310d4e"
+  },
+  {
+    "args": {
+      "duelId": "224",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0x907de4a16be47320af4f2204f3e6d594256ac786ff324063cc90a077c38d824e",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "55890371",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0x187ee49f5a93fe0ede5ab4aec62b01f3666670b8663edad14610bcfcd94c5312"
+  },
+  {
+    "args": {
+      "duelId": "223",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0x1444335fcc2425cc526c8508478e0dc6df7814cca41f7607dce01ca66168716e",
+      "winner": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e"
+    },
+    "blockNumber": "55848433",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0x94c82c31ca7a67cba440290a19a142a38c22df089b0b6960fa5ca6f703c03b6f"
+  },
+  {
+    "args": {
+      "duelId": "222",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0x518674ab2b227e5f11e9084f615d57663cde47bce1ba168b4c19c7ee22a73d70",
+      "winner": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e"
+    },
+    "blockNumber": "55824018",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0xae97a53c4754b3532bf5e88a667dffd76dbb1b5e6b9f7ecd6fa44fa6f5a54ab3"
+  },
+  {
+    "args": {
+      "duelId": "221",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0x46a2e2d6dce23aef41ad6322022a4e63a49ec92e29867e1e23f9124753d033ea",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "55402132",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0xd56d9dca640c4a64577f58062be1bb883e4cd07dbc60902d14133ae5a0b1d900"
+  },
+  {
+    "args": {
+      "duelId": "220",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0x0645d58174f4d87f3ab52084e4c930b86c534280dbd7d27cff060ecfa710cf06",
+      "winner": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e"
+    },
+    "blockNumber": "55401435",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0x9e5b37a2b11851c05ff4ee1c2b1cdf1d617b841136f1c88b5e871fdfabe36e9d"
+  },
+  {
+    "args": {
+      "duelId": "219",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0x9d3c374fb0ab951e5e8b4e1bd657dc43eb04cb06e9acd41106cc9813b3168ae5",
+      "winner": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e"
+    },
+    "blockNumber": "55399441",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0x49ffd03462b6ffbbccae539838285f1fb823ba4cd935949f1b5228799792d903"
+  },
+  {
+    "args": {
+      "duelId": "218",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0xb94b766387dfa5bcf60c6154e4d6fc6330323c194f2a2bdb005d9bb9cdb48570",
+      "winner": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e"
+    },
+    "blockNumber": "55397296",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0xfb8e4e272b5ca405b54bed0003346c81d4a5e44abfe8235d6c0978edcbd868b4"
+  },
+  {
+    "args": {
+      "duelId": "217",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0xde814e31b002a34836fcffdbeea387f10dae571d2420644395f15918aaf3fd72",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "55397217",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0x982d4af5a6fbfdab7071aa280b6339f0e8971745fe1a056530f1ac70641d9f6d"
+  },
+  {
+    "args": {
+      "duelId": "215",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0x7e86c8b5d2a53c186418a5cf2429952bba55ad6f25d8ed9d13757f60b48e72aa",
+      "winner": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e"
+    },
+    "blockNumber": "55394132",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0x0ca847a14565f036d7b60f800eb8c624a677295099c91a33e80262a3a36532a6"
+  },
+  {
+    "args": {
+      "duelId": "216",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0xfbafcfb41c5e7a79379a68e3aa5b7e570b6ceb44a8c95b72a0398ce71cfc1457",
+      "winner": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e"
+    },
+    "blockNumber": "55394157",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0x812e4062250f241144bbb54349924d2ade19ba4be067063792dbdb325165c478"
+  },
+  {
+    "args": {
+      "duelId": "214",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0xdfbdb3b14b83c9000d1b4d7ddc56bb9e909bc1ddc4778892404e17f6506a505a",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "55366896",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0x7b4265943e834f3d556e617ff013b66ccc7e579c9fd8c4a1dec4a99ef7e6548f"
+  },
+  {
+    "args": {
+      "duelId": "213",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0x7143bf4964995b1bc85b162dc07847a4163f3d23ea1551754bcdfe5f1ae03d5c",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "55361560",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0x60621f6ab0207de2572cbee4f5800f0048d8d4a7b52bc86bac4682c54d387e4d"
+  },
+  {
+    "args": {
+      "duelId": "212",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0x8e0acfb28878ce992c627f17e8a2fa31246c2c6b35e8b7bd63023eb6519410b2",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "55360857",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0x385e845a0bfc59bf345408e90a4292976eb6b872df50f7bf278656cd241fbb11"
+  },
+  {
+    "args": {
+      "duelId": "185",
       "fee": "100000",
       "gameType": 3,
       "prize": "1900000",
-      "replayHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
-      "winner": "0x1111111111111111111111111111111111111111"
+      "replayHash": "0x50c0823b7bfba4f3f1d7f402c32fc200b1e294720f90bf3f7cb3616162bcffb3",
+      "winner": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e"
     },
-    "blockNumber": "55000500",
+    "blockNumber": "50432893",
     "eventName": "SkillDuelResolved",
     "logIndex": 0,
-    "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a078cc"
+    "transactionHash": "0xb3c20de6ed391c40f3a4c47f3922c73dfdef8c8abd8e23343a268553d864b8dc"
+  },
+  {
+    "args": {
+      "duelId": "179",
+      "fee": "100000",
+      "gameType": 4,
+      "prize": "1900000",
+      "replayHash": "0x518674ab2b227e5f11e9084f615d57663cde47bce1ba168b4c19c7ee22a73d70",
+      "winner": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29"
+    },
+    "blockNumber": "50218490",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0x81a8f1688515871a259894de9df4c2003993f4836ffbb4e7ae140fcbffb034ca"
+  },
+  {
+    "args": {
+      "duelId": "76",
+      "fee": "100000",
+      "gameType": 3,
+      "prize": "1900000",
+      "replayHash": "0x518674ab2b227e5f11e9084f615d57663cde47bce1ba168b4c19c7ee22a73d70",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "48061918",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 3,
+    "transactionHash": "0xbc368e2d827a4f4593c98449e3f0cbe8f3a1274302a9238bb36f8336bdf6f70b"
+  },
+  {
+    "args": {
+      "duelId": "68",
+      "fee": "100000",
+      "gameType": 3,
+      "prize": "1900000",
+      "replayHash": "0x6f1fed71c2480801b45b2a8b8c7aa5d641cd2753135bf56ba03cc2fa90ebfe22",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "48052729",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 3,
+    "transactionHash": "0xd4b2e6e184533df5bb7bae1ae5adeab2d26fa40a73704f9956d03513b212c38d"
+  },
+  {
+    "args": {
+      "duelId": "67",
+      "fee": "100000",
+      "gameType": 3,
+      "prize": "1900000",
+      "replayHash": "0xdeddaa4fa8b9dcbf47bc36906850e6ee1f7dfbfa35c271cdf1a1d9d3b8a2a5cb",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "48052138",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 3,
+    "transactionHash": "0x0c115b7bd608e8dd6606083b2ebc60dbdf609001cdb3b34cbb637901e6a728b5"
+  },
+  {
+    "args": {
+      "duelId": "66",
+      "fee": "100000",
+      "gameType": 3,
+      "prize": "1900000",
+      "replayHash": "0x8ae2ec00d30125b3a7133027a3a34f9f42c3b3388e4c2d29ef57b75a31a4f994",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "48051839",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 3,
+    "transactionHash": "0x4b064519370ca3168c8f3869f764027ee0371d62bdb2037ec95481487ecdda5d"
+  },
+  {
+    "args": {
+      "duelId": "65",
+      "fee": "100000",
+      "gameType": 3,
+      "prize": "1900000",
+      "replayHash": "0x46f3a7bf1f82e99da6affda06d3b49f94f8d4dca7047fe0237395d71735eebdc",
+      "winner": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e"
+    },
+    "blockNumber": "48051364",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 3,
+    "transactionHash": "0x567af2d8b1d2b795a6f8e9af9e49f1879b712c3498d0c03fb0e16abcfbf994f7"
+  },
+  {
+    "args": {
+      "duelId": "64",
+      "fee": "100000",
+      "gameType": 3,
+      "prize": "1900000",
+      "replayHash": "0x518674ab2b227e5f11e9084f615d57663cde47bce1ba168b4c19c7ee22a73d70",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "48051041",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 3,
+    "transactionHash": "0x79e544d6d64024de6c4998d89f69424a8db323127bfa995206cb4e65129026af"
+  },
+  {
+    "args": {
+      "duelId": "63",
+      "fee": "100000",
+      "gameType": 3,
+      "prize": "1900000",
+      "replayHash": "0xa98737fd3c7049a8294544eeffc073d9c629fb51c06dfd1a601e01ab8ca69f81",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "48050589",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 3,
+    "transactionHash": "0x0e4742bd15ef24f3c36bad08187957213be867a795218c979fa2e25d8f111cc9"
+  },
+  {
+    "args": {
+      "duelId": "62",
+      "fee": "100000",
+      "gameType": 3,
+      "prize": "1900000",
+      "replayHash": "0x5da1e3e1fb747a89586f102f6c534946835608a7b887336072464699b37bbf99",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "48050222",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 3,
+    "transactionHash": "0x037e948c1e58c81560b2bbb0adf089b0f2598595a113b0565dfe48a2aa571224"
+  },
+  {
+    "args": {
+      "duelId": "61",
+      "fee": "100000",
+      "gameType": 3,
+      "prize": "1900000",
+      "replayHash": "0x8aa5d14fe1f72c1c5ea3b7e27007e8c2e64fc2e7b63be3c4bb2cf5d339462803",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "48049604",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 3,
+    "transactionHash": "0xa71eb8a2d12b0a94244dc168fddc564777dc9962d3d80a768c6e01acc45360d2"
+  },
+  {
+    "args": {
+      "duelId": "60",
+      "fee": "100000",
+      "gameType": 3,
+      "prize": "1900000",
+      "replayHash": "0x9e124750afe72c072fd4853c100beb32c17e82191138a1e67657b5f6504f0d7a",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "48049538",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 3,
+    "transactionHash": "0x79ac275c51f90df2b0870156b932334a293946e248107a0e040d16fdec210879"
+  },
+  {
+    "args": {
+      "duelId": "58",
+      "fee": "100000",
+      "gameType": 3,
+      "prize": "1900000",
+      "replayHash": "0x518674ab2b227e5f11e9084f615d57663cde47bce1ba168b4c19c7ee22a73d70",
+      "winner": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9"
+    },
+    "blockNumber": "48047015",
+    "eventName": "SkillDuelResolved",
+    "logIndex": 3,
+    "transactionHash": "0x8d7f975fe5522ce02c0cf326884141895cba34de98d9ecac5059ff504cd833d4"
   }
 ]

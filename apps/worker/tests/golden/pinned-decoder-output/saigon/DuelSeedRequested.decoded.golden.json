@@ -1,12 +1,1 @@
-[
-  {
-    "args": {
-      "duelId": "4",
-      "requestHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
-    },
-    "blockNumber": "55000045",
-    "eventName": "DuelSeedRequested",
-    "logIndex": 0,
-    "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a041b3"
-  }
-]
+[]

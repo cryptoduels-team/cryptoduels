@@ -274,7 +274,7 @@ async function main(): Promise<void> {
       }
     })
     .filter((s): s is NonNullable<typeof s> => s !== undefined);
-  const seedsDir = path.resolve(__dirname, '../../../../packages/shared/src/types/__golden__');
+  const seedsDir = path.resolve(__dirname, '../../../packages/shared/src/types/__golden__');
   await mkdir(seedsDir, { recursive: true });
   await writeFile(
     path.join(seedsDir, 'duel-seeds.golden.json'),

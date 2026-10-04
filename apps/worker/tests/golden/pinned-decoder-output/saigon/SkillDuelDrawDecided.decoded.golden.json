@@ -1,17 +1,1 @@
-[
-  {
-    "args": {
-      "duelId": "5",
-      "fee": "100000",
-      "gameType": 3,
-      "prize": "1900000",
-      "replayHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
-      "seed": "777",
-      "winner": 1
-    },
-    "blockNumber": "55000600",
-    "eventName": "SkillDuelDrawDecided",
-    "logIndex": 0,
-    "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a084e8"
-  }
-]
+[]

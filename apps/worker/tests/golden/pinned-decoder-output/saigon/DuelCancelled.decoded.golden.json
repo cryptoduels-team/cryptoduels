@@ -1,11 +1,47 @@
 [
   {
     "args": {
-      "duelId": "3"
+      "duelId": "69"
     },
-    "blockNumber": "55000300",
+    "blockNumber": "48058947",
     "eventName": "DuelCancelled",
     "logIndex": 0,
-    "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a06094"
+    "transactionHash": "0x92cdebeb344b186f0d65083447258f05e4da7e063d35f314c2fdf0a6f15e0f5c"
+  },
+  {
+    "args": {
+      "duelId": "34"
+    },
+    "blockNumber": "48027710",
+    "eventName": "DuelCancelled",
+    "logIndex": 0,
+    "transactionHash": "0xed1ab18c4099914e46ebc0340ddd5520f6ee6cc62ed5daf41d139caeeba5f03e"
+  },
+  {
+    "args": {
+      "duelId": "31"
+    },
+    "blockNumber": "48026830",
+    "eventName": "DuelCancelled",
+    "logIndex": 0,
+    "transactionHash": "0xe19982160a729253776c36d3627c2398b8e92e84b8b5805114c78426f068d2ba"
+  },
+  {
+    "args": {
+      "duelId": "30"
+    },
+    "blockNumber": "48026029",
+    "eventName": "DuelCancelled",
+    "logIndex": 0,
+    "transactionHash": "0x212c78e6808abd7f93816b5634e47f53e77c5d4de2163b13beb36cd8bf7c77e2"
+  },
+  {
+    "args": {
+      "duelId": "29"
+    },
+    "blockNumber": "48025890",
+    "eventName": "DuelCancelled",
+    "logIndex": 0,
+    "transactionHash": "0x24960022407ca264633f24950265d5cbf47a6b72a531daeacae6539bbb88212b"
   }
 ]
