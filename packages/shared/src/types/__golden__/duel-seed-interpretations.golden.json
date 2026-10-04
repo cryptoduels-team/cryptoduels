@@ -1,0 +1,20 @@
+[
+  {
+    "duelId": "1",
+    "gameType": 0,
+    "seed": "123456789",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xaaaa1"
+  },
+  {
+    "duelId": "2",
+    "gameType": 1,
+    "seed": "42",
+    "player1Value": "2",
+    "player2Value": "3",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xaaaa2"
+  }
+]

@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "source": "synthetic interim — replace with real capture",
+  "chainId": 2021,
+  "capturedAt": "2026-10-04T18:25:39.961Z",
+  "seeds": [
+    {
+      "duelId": "1",
+      "seed": "123456789",
+      "gameType": 0,
+      "onChainWinner": "0x3333333333333333333333333333333333333333",
+      "transactionHash": "0xaaaa1"
+    },
+    {
+      "duelId": "2",
+      "seed": "42",
+      "gameType": 1,
+      "onChainWinner": "0x1111111111111111111111111111111111111111",
+      "transactionHash": "0xaaaa2"
+    }
+  ]
+}
