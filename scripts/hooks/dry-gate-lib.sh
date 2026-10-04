@@ -22,6 +22,9 @@ dry_new_clones_gate() {
   # the input is repo-controlled (package.json script names), never user data.
   gate_output=$(eval "$gate_cmd" 2>&1) || gate_exit=$?
 
+  # Note: the ( is a literal in ERE here (group left unclosed on purpose —
+  # .* consumes the engine-type closing paren before [NEW]). Adding a ) would
+  # change the match.
   if printf '%s\n' "$gate_output" | grep -q 'Clone found (.*\[NEW\]'; then
     printf '%s\n' "$gate_output"
     echo "DRY gate blocked: new code clones vs origin/main." >&2

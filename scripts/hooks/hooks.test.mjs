@@ -265,6 +265,7 @@ test('dry-gate-lib.sh — behavioral decision matrix', () => {
 
   // 1b. Canonical no-clones case: empty output with exit 0 -> PASS.
   assert.match(run('exit 0'), /DRY gate passed/);
+  assert.match(run('exit 0'), /RC=0/);
 
   // 1c. Specificity: [NEW] in a filename without a clone line -> PASS
   // (guards against the pattern degrading to a bare [NEW] match).
