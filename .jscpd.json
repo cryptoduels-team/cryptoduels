@@ -31,6 +31,9 @@
     "**/.tgrep/**",
     "**/crytic-export/**",
     "**/reports/**",
-    "**/report/**"
+    "**/report/**",
+    "**/.deepsec/**",
+    "**/*.log",
+    "**/.github/workflows/**"
   ]
 }

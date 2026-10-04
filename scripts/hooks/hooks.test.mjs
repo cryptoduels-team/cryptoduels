@@ -187,6 +187,17 @@ test('pre-push.sh — DRY new-clones gate wiring', () => {
     pkg.scripts['test:dry:gate'].includes('--fail-on-new-clones'),
     'test:dry:gate must fail on new clones',
   );
+  // CI parity: dry-gate.yml must run the same script, or the hook and CI gates
+  // can drift apart silently (a gate that does not run cannot fail).
+  const workflow = readFileSync(`${ROOT}/.github/workflows/dry-gate.yml`, 'utf8');
+  assert.ok(
+    workflow.includes('pnpm test:dry:gate'),
+    'dry-gate.yml must run pnpm test:dry:gate (CI parity with the pre-push hook)',
+  );
+  assert.ok(
+    workflow.includes('fetch-depth: 0'),
+    'dry-gate.yml must fetch full history: --baseline-from-ref needs origin/main (docs/rust.md#baseline)',
+  );
 });
 
 /* ------------------------------------------------------------------ */

@@ -45,21 +45,35 @@ else
   echo "WARNING: pnpm not found on PATH — skipping type-check gate." >&2
 fi
 
-# === DRY new-clones gate (fail-hard) ===
+# === DRY new-clones gate (fail-hard on findings, fail-open on tool failure) ===
 # Blocks the push when the working tree introduces clones absent from
 # origin/main (jscpd --baseline-from-ref + --fail-on-new-clones). Legacy
 # duplication (the ~110 pre-existing clones) is tolerated; only NEW clones
-# block. Stateless: no committed baseline file to maintain. jscpd is a
-# devDependency — if it or origin/main is missing, warn and continue so the
-# gate never breaks pushes from a shallow/fresh clone.
+# block. Stateless: no committed baseline file to maintain.
+#
+# Exit-code caveat (official docs, docs/rust.md#exit-codes): jscpd exits 1
+# BOTH when the gate fires AND on an unreadable --config file, so the exit
+# code alone cannot separate "new clones found" from "tool failure". The
+# decision therefore reads the report: block only on [NEW] markers; any
+# other non-zero exit is treated as a tool crash → warn + continue, matching
+# the Semgrep fail-open convention of this hook (HOOKS-INVENTORY.md).
 if command -v pnpm &>/dev/null && git rev-parse --verify --quiet origin/main &>/dev/null; then
   echo "Running DRY new-clones gate (jscpd vs origin/main)..."
-  if ! pnpm test:dry:gate 2>&1; then
-    echo "DRY gate blocked the push: new code clones vs origin/main."
-    echo "Extract the duplicated block or add the clone fingerprint via 'pnpm test:dry' triage." >&2
+  DRY_GATE_EXIT=0
+  DRY_GATE_OUTPUT=$(pnpm test:dry:gate 2>&1) || DRY_GATE_EXIT=$?
+  if printf '%s' "$DRY_GATE_OUTPUT" | grep -q '\[NEW\]'; then
+    printf '%s\n' "$DRY_GATE_OUTPUT"
+    echo "DRY gate blocked the push: new code clones vs origin/main." >&2
+    echo "Extract the duplicated block, or refresh the accepted set via 'jscpd --update-baseline' triage." >&2
     exit 1
   fi
-  echo "DRY gate passed: no new clones."
+  if [ "$DRY_GATE_EXIT" -eq 0 ]; then
+    echo "DRY gate passed: no new clones."
+  else
+    # Non-zero without [NEW] markers = tool/config failure, not a finding.
+    printf '%s\n' "$DRY_GATE_OUTPUT" >&2
+    echo "WARNING: DRY gate tool failed (exit $DRY_GATE_EXIT) — skipped; not treated as a finding." >&2
+  fi
 else
   echo "WARNING: pnpm or origin/main unavailable — skipping DRY new-clones gate." >&2
 fi

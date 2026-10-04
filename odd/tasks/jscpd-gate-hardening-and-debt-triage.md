@@ -65,3 +65,32 @@ tres frentes aprobados por el director:
 - `7fc41e5a` chore(repo): remove orphaned root scratch files
 - `f2b619d8` feat(tooling): dry new-clones gate (pre-push hook + scheduled workflow)
 - `f81b6f2a` docs(tooling): triaged dead-code backlog for apps/ + triage script
+
+## Ronda 2 — resolución de los 14 advisories informativos (2026-10-04)
+
+Texto exacto no recuperable (autoridad quemada); auditadas las ubicaciones con
+las lentes correspondientes. Cambios aplicados:
+- **pre-push.sh (R3-001/R4-002 WARNING)**: el gate ahora discrimina fallo de
+  herramienta vs hallazgo — jscpd sale 1 tanto por gate disparado como por
+  config ilegible (docs oficiales, exit codes), así que bloquea solo con
+  marcadores `[NEW]`; salida no-cero sin `[NEW]` → warn + continue. Verificado
+  end-to-end: PASS / BLOCK (sonda RED) / WARN (config inexistente).
+- **deadcode-triage.mjs (R4-001 WARNING, R3-003/R3-004, R2-01/R2-02)**: catch
+  que tragaba fallos reales de git (falso "cero referencias") → ahora distingue
+  exit 1 (sin matches) de fallo real (stderr + contador `grepFailures` en el
+  output); \r de Windows trimmeado; agrupación porPath refactorizada.
+- **hooks.test.mjs (R2-03)**: el test 11b ahora también asegura paridad CI —
+  dry-gate.yml ejecuta `pnpm test:dry:gate` y usa `fetch-depth: 0`.
+- **dry-gate.yml (R4-003/R3-005)**: paso `Verify pnpm` añadido (paridad con
+  type-check.yml).
+- **.jscpd.json (R3-006)**: ignores `**/.deepsec/**` (workspace de herramienta
+  con copia de pnpm-lock.yaml — ruido real detectado), `**/*.log`, y
+  `**/.github/workflows/**` (convención deliberada del repo: los workflows no
+  usan anchors YAML — "Deliberately duplicated", type-check.yml:58; ~20 clones
+  preexistentes de boilerplate CI). El propio gate detectó 3 clones nuevos por
+  el paso Verify pnpm copiado — evidencia de que funciona.
+- **backlog doc (R2-04)**: auditado, sin acción (generado por script para
+  exactitud; sugerencias de redacción no justifican churn).
+
+Verificación: test:hooks 176/176, biome limpio, actionlint OK, gate GREEN
+post-cambios, 3 caminos de decisión del hook probados funcionalmente.

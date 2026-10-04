@@ -12,39 +12,53 @@ const findings = report.findings.filter(
     ['unused-file', 'unused-export', 'unused-symbol'].includes(f.category),
 );
 
+let grepFailures = 0;
+
+/**
+ * git grep wrapper. Exit 1 means "no matches" (normal); any other failure is
+ * reported on stderr and counted — silently returning '' on a broken git
+ * would turn a real triage into a false "zero references" (resilience).
+ */
 function gitGrepLine(pattern) {
   try {
     return execSync(`git grep -n -I -E ${JSON.stringify(pattern)} -- . `, {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
-  } catch {
+  } catch (err) {
+    if (err.status === 1) return ''; // no matches
+    grepFailures += 1;
+    process.stderr.write(
+      `[deadcode-triage] git grep failed (status ${err.status ?? '?'}): ${pattern}\n` +
+        String(err.stderr ?? ''),
+    );
     return '';
   }
 }
 
-// git grep output lines: "path:line:content"
+/** git grep output line: "path:line:content" (\r-trimmed for Windows) */
 function parseLine(line) {
-  const i = line.indexOf(':');
-  return { path: line.slice(0, i).replace(/\\/g, '/'), rest: line.slice(i + 1) };
+  const clean = line.replace(/\r$/, '');
+  const i = clean.indexOf(':');
+  return { path: clean.slice(0, i).replace(/\\/g, '/') };
 }
 
 const TEST_RE = /\.(test|spec)\.[tj]sx?$|__tests__\//;
 const DOC_RE = /^(\.pi\/|docs\/|.*\.md$|pnpm-lock\.yaml$|.*\.json$)/;
 
-// byPath: one entry per file (findings may repeat a file for export/symbol)
+// Group findings by file: one finding per clone kind may target the same path.
 const byPath = new Map();
 for (const f of findings) {
   const norm = f.path.replace(/\\/g, '/');
-  if (!byPath.has(norm)) {
-    byPath.set(norm, {
-      path: norm,
-      categories: new Set(),
-      lines: f.lines,
-      confidence: f.confidence,
-    });
-  }
-  byPath.get(norm).categories.add(f.category);
+  const entry = byPath.get(norm) ?? {
+    path: norm,
+    categories: new Set(),
+    lines: f.lines,
+    confidence: f.confidence,
+  };
+  entry.categories.add(f.category);
+  byPath.set(norm, entry);
 }
 
 const results = [];
@@ -100,4 +114,4 @@ const summary = Object.fromEntries(
     { count: v.length, lines: v.reduce((s, r) => s + r.lines, 0) },
   ]),
 );
-console.log(JSON.stringify({ summary, results }, null, 1));
+console.log(JSON.stringify({ summary, grepFailures, results }, null, 1));
