@@ -18,6 +18,7 @@ describe('fetchHistory', () => {
   });
 
   it('no API base configured → empty history WITHOUT firing a same-origin request', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     vi.doMock('@/shared/lib/env', () => ({ IS_MOCK_MODE: false }));
@@ -30,9 +31,15 @@ describe('fetchHistory', () => {
       duels: [],
       stats: { totalDuels: 0, wins: 0, losses: 0, winRate: '0%' },
     });
+    // Degradation is observable (native review R3-history-404-silent).
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0]?.[0]).toMatch(/history.*degraded/);
+    warnSpy.mockRestore();
   });
 
   it('HTTP 404 → empty history (endpoint not deployed), no throw', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubEnv('NEXT_PUBLIC_API_URL', 'https://api.example.com'); // env no longer leaks between tests
     vi.stubGlobal(
       'fetch',
       vi.fn(async () => new Response('not found', { status: 404 })),
@@ -44,6 +51,10 @@ describe('fetchHistory', () => {
 
     expect(result.duels).toEqual([]);
     expect(result.stats.totalDuels).toBe(0);
+    // Degradation is observable (native review R3-history-404-silent).
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0]?.[0]).toMatch(/history.*degraded.*404/);
+    warnSpy.mockRestore();
   });
 
   it('empty-history degradation returns INDEPENDENT payloads (no shared reference)', async () => {

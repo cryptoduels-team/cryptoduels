@@ -52,9 +52,20 @@ export async function fetchHistory(): Promise<HistoryPayload> {
     return { duels: mod.MOCK_DUELS, stats: mod.MOCK_HISTORY_STATS };
   }
   const base = historyApiBase();
-  if (!base) return emptyHistory();
+  if (!base) {
+    // Degradation is observable (canonical single line — logging skill).
+    console.warn(
+      '[history] degraded: no API base configured (NEXT_PUBLIC_API_URL unset) — returning empty history',
+    );
+    return emptyHistory();
+  }
   const res = await fetch(`${base}/api/duels/history`);
-  if (res.status === 404) return emptyHistory();
+  if (res.status === 404) {
+    console.warn(
+      `[history] degraded: endpoint 404 at ${base}/api/duels/history (not deployed) — returning empty history`,
+    );
+    return emptyHistory();
+  }
   if (!res.ok) throw new Error(`[history] API responded with ${res.status}`);
   return res.json();
 }

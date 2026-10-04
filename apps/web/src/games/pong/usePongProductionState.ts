@@ -58,6 +58,16 @@ export interface UsePongProductionStateProps {
  * connection (the server's paddle_input bucket is 40 @ 30/s refill).
  */
 const KEYBOARD_DISPATCH_THROTTLE_MS = 33;
+/** Intent re-assertion window (native review WARNING
+ * R3-subthreshold-divergence-no-closure): a silently dropped send (WS
+ * buffered/dying socket) leaves the server gliding to a stale target while
+ * the client glides to its intent — divergence within
+ * RECONCILE_SNAP_THRESHOLD that never closes on its own. If the last
+ * unacked input is older than this window when a snapshot arrives, the
+ * current intent is re-dispatched. Target-Y semantics make the re-send
+ * idempotent (same glide target, server treats it as a fresh input).
+ * 250 ms ≈ 7.5 snapshot intervals — well beyond healthy ack latency. */
+const PADDLE_INPUT_REASSERT_MS = 250;
 
 export interface UsePongProductionStateReturn {
   mouseYRef: RefObject<number>;
@@ -79,6 +89,10 @@ export function usePongProductionState({
   const predictorRef = useRef<PredictorState | null>(null);
   const mySideRef = useRef<'left' | 'right'>(playerSide === 'first' ? 'left' : 'right');
   const mouseYRef = useRef<number>(FIELD_HEIGHT / 2);
+  // Ref mirror so the WS listener (bound once per effect) always reaches the
+  // LATEST dispatch closure — onPaddleTarget captures per-render wsCtx.state,
+  // and a stale closure could read a pre-reconnect connection state.
+  const onPaddleTargetRef = useRef<(targetY: number) => void>(() => {});
   const lastTickRef = useRef<number>(-1);
   const gameOverFiredRef = useRef<boolean>(false);
 
@@ -183,6 +197,20 @@ export function usePongProductionState({
         stateRef.current = applied.state;
         lastTickRef.current = applied.nextTick;
 
+        // Intent re-assertion: recover from silently dropped inputs (see
+        // PADDLE_INPUT_REASSERT_MS). Re-dispatch the CURRENT accumulated
+        // intent (mouseYRef), not the last throttled dispatch — the throttle
+        // may have coalesced up to 33 ms of glide after the last send.
+        // Target-Y semantics make the re-send idempotent (same glide
+        // target, server treats it as a fresh input).
+        const lastUnacked = predictor.buffer.at(-1);
+        if (
+          lastUnacked &&
+          performance.now() - lastUnacked.clientTimeMs > PADDLE_INPUT_REASSERT_MS
+        ) {
+          onPaddleTargetRef.current(mouseYRef.current);
+        }
+
         // Ball sample for entity interpolation (arrival clock = performance.now,
         // the same origin rAF timestamps use).
         pushSample(getInterpolator(), {
@@ -259,6 +287,11 @@ export function usePongProductionState({
     wsCtx.send({ type: 'pong:resign', payload: { duelId } });
   }
 
+  // Keep the listener-reachable dispatch closure current on every render.
+  useEffect(() => {
+    onPaddleTargetRef.current = onPaddleTarget;
+  });
+
   // Per-frame state advance: keyboard input → gliding target, predicted
   // paddle glide (same interpolatePaddle clamp the server runs — the visual
   // paddle can no longer outrun the physical one), interpolated ball render
@@ -285,6 +318,13 @@ export function usePongProductionState({
       // last position) and pointer events overwrite mouseYRef — last input
       // source wins. `dtMs > 0` deliberately suppresses the zero-dt first
       // rAF frame (no movement, no dispatch) rather than being a dead guard.
+      // Throttle note (native review R3-keyboard-throttle-first-dispatch,
+      // resolved as designed): pointer and keyboard throttle independently
+      // (trailing-coalesce timer vs this rAF check). Holding a key while
+      // moving the mouse can briefly send up to ~60 msg/s; the server bucket
+      // (40 @ 30/s refill) drops the excess, which is harmless under target-Y
+      // semantics — each dropped input is superseded by the next dispatch
+      // 33 ms later, so divergence stays bounded by one throttle window.
       const keys = keysDownRef.current;
       const direction =
         (keys.has('arrowdown') || keys.has('s') ? 1 : 0) -

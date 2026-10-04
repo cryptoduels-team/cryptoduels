@@ -96,6 +96,13 @@ function driveFrame(now: number): void {
   entry[1](now);
 }
 
+/** Server-side view: how many paddle_input messages have arrived so far.
+ *  Used as the snapshot's ack — under TCP the server acks everything it
+ *  receives by the next 30 Hz snapshot. */
+function dispatchedInputCount(): number {
+  return mockSend.mock.calls.filter((c) => c[0]?.type === 'pong:paddle_input').length;
+}
+
 function makeCanvasStub(): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   vi.spyOn(canvas, 'getContext').mockReturnValue({
@@ -133,8 +140,16 @@ function makeGameStartMsg(side: 'left' | 'right' = 'left') {
 }
 
 /** Server snapshot: p1 glides at 600 u/s from 250 toward 450, starting at
- *  SERVER_START_MS (input travel delay). Ball parked at center. */
-function makeServerSnapshot(tick: number, elapsedMs: number): PongStateSnapshot {
+ *  SERVER_START_MS (input travel delay). Ball parked at center.
+ *  `ackedSeq` models server-side input processing: by default the server
+ *  acks every paddle_input dispatched so far (healthy TCP path — no
+ *  re-assertions); pass 0 to simulate a server that never receives the
+ *  client's inputs (IT-R.5, lossy path). */
+function makeServerSnapshot(
+  tick: number,
+  elapsedMs: number,
+  ackedSeq: number = dispatchedInputCount(),
+): PongStateSnapshot {
   const SERVER_START_MS = 100;
   const raw =
     elapsedMs <= SERVER_START_MS
@@ -143,7 +158,7 @@ function makeServerSnapshot(tick: number, elapsedMs: number): PongStateSnapshot 
   return {
     duelId: 'duel-1',
     tick,
-    lastProcessedSequenceNumber: { p1: 1, p2: 0 },
+    lastProcessedSequenceNumber: { p1: ackedSeq, p2: 0 },
     ball: { x: 400, y: 250, vx: 0, vy: 0 },
     p1Y: raw,
     p2Y: 250,
@@ -427,5 +442,91 @@ describe('production reconcile continuity (integration, real predictor)', () => 
       if (backJump > maxBackJump) maxBackJump = backJump;
     }
     expect(maxBackJump).toBeLessThan(1);
+  });
+
+  it('IT-R.5 — silent input loss: intent re-assertion closes sub-threshold divergence', async () => {
+    // Native review WARNING R3-subthreshold-divergence-no-closure: a silently
+    // dropped send (WS buffered/dying socket) leaves the server gliding to a
+    // stale target while the client glides to its intent — divergence within
+    // RECONCILE_SNAP_THRESHOLD that never closes (no anchor, no shared
+    // target). Fix: if the last unacked buffer entry is older than
+    // PADDLE_INPUT_REASSERT_MS (250 ms ≈ 7.5 snapshots — well beyond healthy
+    // ack latency), the snapshot handler re-dispatches the current intent.
+    // Target-Y semantics make the re-send idempotent (same glide target).
+    const { usePongProductionState } = await import('./usePongProductionState');
+    const canvasRef = { current: makeCanvasStub() };
+    const keysDownRef = { current: new Set<string>(['arrowdown']) };
+    const onGameOver = vi.fn();
+
+    const { result } = renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        keysDownRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    const nowSpy = vi.spyOn(performance, 'now');
+    let now = 3000;
+    nowSpy.mockReturnValue(now);
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    // Phase 1 (0..200 ms): hold arrowdown; server NEVER acks (lossy path).
+    let tick = 1;
+    let nextSnapshotAt = 0;
+    for (let elapsed = 0; elapsed <= 200; elapsed += 16) {
+      now = 3000 + elapsed;
+      nowSpy.mockReturnValue(now);
+      if (elapsed >= nextSnapshotAt) {
+        act(() => {
+          capturedListener?.({
+            type: 'pong:state_snapshot',
+            payload: makeServerSnapshot(tick++, elapsed, 0),
+          });
+        });
+        nextSnapshotAt += 33;
+      }
+      driveFrame(now);
+    }
+    const intentAtRelease = result.current.mouseYRef.current;
+    const inputsAtRelease = dispatchedInputCount();
+    keysDownRef.current.clear(); // release: throttle path stops, re-assert path owns recovery
+
+    // Phase 2 (200..600 ms): no key held → zero throttle dispatches. Any send
+    // here is an intent re-assertion. Last unacked entry is ~192 ms old at
+    // release; the 250 ms age gate trips on the snapshot near +480 ms.
+    for (let elapsed = 216; elapsed <= 600; elapsed += 16) {
+      now = 3000 + elapsed;
+      nowSpy.mockReturnValue(now);
+      if (elapsed >= nextSnapshotAt) {
+        act(() => {
+          capturedListener?.({
+            type: 'pong:state_snapshot',
+            payload: makeServerSnapshot(tick++, elapsed, 0),
+          });
+        });
+        nextSnapshotAt += 33;
+      }
+      driveFrame(now);
+    }
+
+    // 1. Exactly ONE re-assertion fired in the window (age gate holds): the
+    //    unacked entry's age resets on each re-assert, so the next one is
+    //    ~250 ms later — outside this window.
+    expect(dispatchedInputCount() - inputsAtRelease).toBe(1);
+
+    // 2. The re-assertion carried the player's held intent (not a reset to
+    //    the lagged server position): target-Y idempotence.
+    const lastInput = mockSend.mock.calls
+      .filter((c) => (c[0] as { type?: string }).type === 'pong:paddle_input')
+      .at(-1) as [{ payload: { paddleY: number } }];
+    expect(lastInput[0].payload.paddleY).toBeCloseTo(intentAtRelease, 5);
   });
 });
