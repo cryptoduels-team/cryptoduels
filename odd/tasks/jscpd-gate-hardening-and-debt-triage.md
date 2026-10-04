@@ -144,3 +144,17 @@ decreciente) o aceptar los advisories residuales como deuda documentada — el
 receipt APPROVED queda en pie y ningún finding es bloqueante. Recomendación:
 aceptar el estado actual; reabrir solo si un finding futuro llega con texto
 concreto y defecto demostrable.
+
+## Ronda 5 — meseta de convergencia confirmada (2026-10-04)
+
+4ª revisión del candidato (lineage review-228a3920fc386fa0): **approved**, 14
+findings informativos (2 WARNING, 12 SUGGESTION) — misma meseta que la ronda 3
+(14), mismas ubicaciones. Serie completa: 3 → 15 → 14 → 14. Los dos WARNINGs
+de la ronda 3 (triage catch, hint del hook) desaparecieron tras la remediación;
+los WARNINGs restantes (pre-push.sh gate block, secciones del workflow) son
+propiedades inherentes que las lenses señalan en cada pasada sin defecto
+demostrable nuevo. Confirmado empíricamente: el loop no converge a cero.
+
+Disposición: loop cerrado por evidencia. Los advisories residuales quedan como
+deuda documentada en esta ronda; el receipt APPROVED (revision 804ac639)
+queda en pie para el candidato completo.
