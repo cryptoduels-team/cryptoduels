@@ -3,7 +3,7 @@
 import { AnimatePresence, m } from 'motion/react';
 // ADR-2: leaf for production mode — always a full component tree, never a conditional hook.
 // @security onGameOver result is informational; authoritative settlement is on-chain.
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { PongCanvas } from '@/games/pong/PongCanvas';
 import { PongDisconnectBanner } from '@/games/pong/PongDisconnectBanner';
 import { PongForfeitButton } from '@/games/pong/PongForfeitButton';
@@ -11,6 +11,7 @@ import { PongResultBadge } from '@/games/pong/PongResultBadge';
 import { usePongInput } from '@/games/pong/usePongInput';
 import { usePongProductionState } from '@/games/pong/usePongProductionState';
 import type { GameResult } from '@/games/types';
+import { useMountEffect } from '@/shared/hooks/useMountEffect';
 import { spring } from '@/shared/lib/motion';
 
 /** ms the forfeit confirm button stays active before auto-dismissing. */
@@ -64,12 +65,11 @@ export function PongGameProduction({
   // R2 review: clear the forfeit confirmation timer on unmount (parity with
   // PongGameMock's useMountEffect cleanup) so a mid-forfeit navigation cannot
   // fire setConfirmForfeit on an unmounted component.
-  useEffect(
-    () => () => {
+  useMountEffect(() => {
+    return () => {
       if (forfeitTimerRef.current) clearTimeout(forfeitTimerRef.current);
-    },
-    [],
-  );
+    };
+  });
 
   function handleForfeit() {
     if (!confirmForfeit) {

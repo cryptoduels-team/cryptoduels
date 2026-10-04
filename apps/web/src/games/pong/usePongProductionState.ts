@@ -301,7 +301,7 @@ export function usePongProductionState({
 
       if (predictor && dtMs > 0) {
         // mySideRef is authoritative here (game_start may arrive post-render).
-        const paddleKey = mySideRef.current === 'left' ? ('p1Y' as const) : ('p2Y' as const);
+        const paddleKey = mySideRef.current === 'left' ? 'p1Y' : 'p2Y';
         state[paddleKey] = integrateLocalPaddle(predictor, dtMs);
       }
       const ball = interpolateBall(getInterpolator(), nowMs);
