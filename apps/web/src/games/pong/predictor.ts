@@ -124,12 +124,15 @@ export function integrateLocalPaddle(state: PredictorState, dtMs: number): numbe
  * Reconcile local prediction to a server snapshot.
  *
  * 1. Derives `ackSeq` from `snapshot.lastProcessedSequenceNumber[p1|p2]`.
+ * 2. Drops all buffer entries with seq <= ackSeq (server has processed them).
  * 3. ANCHORS `localPaddleY` to the server position ONLY when the divergence
  *    exceeds `RECONCILE_SNAP_THRESHOLD` (genuine desync). Within the
  *    threshold the divergence is prediction lead that self-heals via the
  *    shared glide, and the predicted trajectory keeps running untouched —
  *    per-snapshot hard anchoring produced the "paddle moves in jerks"
  *    production report (Gaffer on Games: snap only on large discontinuity).
+ *    On a hard anchor, `lastTargetY` persists: the glide continues toward
+ *    the last recorded intent from the new authoritative anchor point.
  *
  * Returns the render position (the predicted base).
  */

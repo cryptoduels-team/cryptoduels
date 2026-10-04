@@ -276,4 +276,70 @@ describe('production reconcile continuity (integration, real predictor)', () => 
     expect(serverFinal).toBe(450);
     expect(Math.abs(finalDrawn - serverFinal)).toBeLessThan(5);
   });
+
+  it('IT-R.3 — keyboard path through the full reconcile pipeline (no snap-back)', async () => {
+    // R1 review (HIGH): the keyboard fix (R4) must be validated through the
+    // SAME integration pipeline as the pointer path: keysDownRef → rAF frame
+    // → 30 Hz throttle → onLocalInput → predictor glide → reconcile → render.
+    const { usePongProductionState } = await import('./usePongProductionState');
+    const canvasRef = { current: makeCanvasStub() };
+    const keysDownRef = { current: new Set<string>(['arrowdown']) };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        keysDownRef,
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    const nowSpy = vi.spyOn(performance, 'now');
+    let now = 3000;
+    nowSpy.mockReturnValue(now);
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    // Player holds arrowdown from t=0; the keyboard glide accumulates the
+    // target while snapshots stream in (server glides toward the dispatches).
+    let tick = 1;
+    let nextSnapshotAt = 0;
+    const drawn: number[] = [];
+    for (let elapsed = 0; elapsed <= 1500; elapsed += 16) {
+      now = 3000 + elapsed;
+      nowSpy.mockReturnValue(now);
+      if (elapsed >= nextSnapshotAt) {
+        const snap = makeServerSnapshot(tick++, elapsed);
+        act(() => {
+          capturedListener?.({ type: 'pong:state_snapshot', payload: snap });
+        });
+        nextSnapshotAt += 33;
+      }
+      driveFrame(now);
+      drawn.push((await lastDrawnState())?.p1Y ?? -1);
+    }
+
+    nowSpy.mockRestore();
+
+    // 1. Keyboard drove the paddle near its bound (glide worked end-to-end;
+    //    clampPaddleY bounds are FIELD_HEIGHT − PADDLE_HEIGHT/2 = 460).
+    expect(Math.max(...drawn)).toBeGreaterThan(440);
+
+    // 2. THE REGRESSION PIN: while the key is held, no rendered frame jumps
+    //    backwards (the old per-snapshot hard anchor produced sawtooth
+    //    back-jumps). The client may legitimately lead the lagged server,
+    //    but never resets to it.
+    let maxBackJump = 0;
+    for (let i = 1; i < drawn.length; i++) {
+      const backJump = drawn[i - 1]! - drawn[i]!;
+      if (backJump > maxBackJump) maxBackJump = backJump;
+    }
+    expect(maxBackJump).toBeLessThan(1);
+  });
 });
