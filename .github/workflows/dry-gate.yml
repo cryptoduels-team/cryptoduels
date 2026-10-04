@@ -120,6 +120,10 @@ jobs:
       # ---- The gate itself --------------------------------------------------
       # jscpd is a self-contained Rust binary installed via platform optional
       # dependencies (jscpd-linux-x64-gnu on ubuntu-latest), so no build step.
-      # Fails (exit 1) when any clone is absent from the origin/main baseline.
+      # Preflight first: --baseline-from-ref needs origin/main; a missing ref
+      # must fail with a clear message, not a confusing jscpd error.
+      - name: Preflight — origin/main must exist
+        run: git rev-parse --verify origin/main
+
       - name: Fail on new clones vs origin/main
         run: pnpm test:dry:gate

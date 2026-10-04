@@ -94,3 +94,29 @@ las lentes correspondientes. Cambios aplicados:
 
 Verificación: test:hooks 176/176, biome limpio, actionlint OK, gate GREEN
 post-cambios, 3 caminos de decisión del hook probados funcionalmente.
+
+## Ronda 3 — resolución de los 15 advisories de la 2ª revisión (2026-10-04)
+
+Directiva del director: convergencia — resolver y no acumular. Cambios:
+- **pre-push.sh (R1-002/R3-002/R4-004, hint incorrecto)**: el mensaje de
+  remediación recomendaba `jscpd --update-baseline`, pero el gate stateless
+  (`--baseline-from-ref`) no tiene archivo de baseline que refrescar → mensaje
+  honesto (extraer bloque o wrapper `jscpd:ignore-start/end`).
+- **pre-push.sh (R3-001/R4-001, match laxo)**: el bloqueo ahora ancla el marker
+  a las líneas de clone (`grep 'Clone found.*\[NEW\]'`), no a cualquier texto
+  que contenga `[NEW]`. Test 11b assertion añadida.
+- **deadcode-triage.mjs (R3-001/R3-003/R4-003)**: basenames son datos, no
+  patrones → `escapeRegExp` antes de construir el patrón de grep (un basename
+  con metacaracteres habría alterado el match); header documenta la semántica
+  de `grepFailures`.
+- **hooks.test.mjs (R2-01)**: test 11b dividido en wiring (11b) + paridad CI
+  (11c) — 177/177.
+- **dry-gate.yml (R2-03/R3-004)**: preflight `git rev-parse --verify
+  origin/main` con mensaje claro antes del gate.
+- **backlog doc (R1-001 WARNING, bucket A)**: sección `Protocolo de borrado` —
+  caducidad del inventario, re-triage obligatorio pre-borrado, verificación por
+  batch (suite + build + gate), batches por área, tests hermanos.
+
+Verificación: test:hooks 177/177, biome limpio, actionlint OK, gate GREEN,
+RED con match anclado verificado (1 marker, exit 1, revert → exit 0), triage
+sin cambio de comportamiento (mismos buckets, grepFailures 0).

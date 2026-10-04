@@ -54,17 +54,19 @@ fi
 # Exit-code caveat (official docs, docs/rust.md#exit-codes): jscpd exits 1
 # BOTH when the gate fires AND on an unreadable --config file, so the exit
 # code alone cannot separate "new clones found" from "tool failure". The
-# decision therefore reads the report: block only on [NEW] markers; any
-# other non-zero exit is treated as a tool crash → warn + continue, matching
-# the Semgrep fail-open convention of this hook (HOOKS-INVENTORY.md).
+# decision therefore reads the report: block only on clone lines carrying a
+# [NEW] marker (anchored to 'Clone found' so arbitrary output text cannot
+# trigger a block); any other non-zero exit is treated as a tool crash →
+# warn + continue, matching the Semgrep fail-open convention of this hook
+# (HOOKS-INVENTORY.md).
 if command -v pnpm &>/dev/null && git rev-parse --verify --quiet origin/main &>/dev/null; then
   echo "Running DRY new-clones gate (jscpd vs origin/main)..."
   DRY_GATE_EXIT=0
   DRY_GATE_OUTPUT=$(pnpm test:dry:gate 2>&1) || DRY_GATE_EXIT=$?
-  if printf '%s' "$DRY_GATE_OUTPUT" | grep -q '\[NEW\]'; then
+  if printf '%s' "$DRY_GATE_OUTPUT" | grep -q 'Clone found.*\[NEW\]'; then
     printf '%s\n' "$DRY_GATE_OUTPUT"
     echo "DRY gate blocked the push: new code clones vs origin/main." >&2
-    echo "Extract the duplicated block, or refresh the accepted set via 'jscpd --update-baseline' triage." >&2
+    echo "Remediation: extract the duplicated block into a shared module, or add a jscpd:ignore-start/end wrapper around an accepted exception." >&2
     exit 1
   fi
   if [ "$DRY_GATE_EXIT" -eq 0 ]; then

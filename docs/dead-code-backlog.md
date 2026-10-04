@@ -24,6 +24,22 @@ El triage busca referencias con forma de especificador (`` /basename' ``) en tod
 | C — referencias reales | 8 | 176 | NO borrar (falso positivo del detector) |
 | D — solo docs/.pi | 3 | 47 | Decisión de producto (infra documentada en skills) |
 
+## Protocolo de borrado (obligatorio antes de ejecutar cualquier batch)
+
+1. **Caducidad**: este inventario es una foto del 2026-10-04. Re-ejecutar el
+   triage completo (`pnpm exec jscpd . --dead-code --reporters json -s` +
+   `node scripts/deadcode-triage.mjs`) inmediatamente antes de borrar; los
+   buckets pueden haber cambiado.
+2. **Verificación por batch**: cada PR de borrado debe pasar la suite completa
+   (`pnpm test:run` + `pnpm build` + `pnpm test:dry:gate`) y no debe aumentar
+   el conteo de `C-has-references` respecto de este inventario.
+3. **Borrado por áreas** (nunca un mega-PR): un batch por área
+   (web/shared-lib, web/ui, worker/infra, worker/testing) para que el reviewer
+   pueda verificar importador por importador.
+4. **Tests hermanos**: al borrar un ítem del bucket B, borrar también su
+   archivo de test y confirmar que ningún otro test importaba helpers del
+   módulo eliminado.
+
 ## Batch 1 — bucket A: sin ninguna referencia (borrar)
 
 | Archivo | Líneas | Categoría detector |

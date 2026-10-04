@@ -159,6 +159,7 @@ test('pre-push.sh — file-size gate wiring', () => {
 
 /* ------------------------------------------------------------------ */
 /*  11b — pre-push wires the DRY new-clones gate (jscpd baseline)      */
+/*  11c — CI parity: dry-gate.yml runs the same gate                   */
 /* ------------------------------------------------------------------ */
 
 test('pre-push.sh — DRY new-clones gate wiring', () => {
@@ -172,6 +173,12 @@ test('pre-push.sh — DRY new-clones gate wiring', () => {
   assert.ok(
     content.includes('rev-parse --verify --quiet origin/main'),
     'DRY gate must guard on origin/main availability (fail-open for fresh clones)',
+  );
+  // Exit 1 is ambiguous (gate fired vs unreadable config, official docs), so
+  // the hook must decide from the report, not the exit code alone.
+  assert.ok(
+    content.includes("grep -q 'Clone found.*\\[NEW\\]'"),
+    'DRY gate must block only on clone lines carrying the [NEW] marker',
   );
   const pkg = JSON.parse(readFileSync(`${ROOT}/package.json`, 'utf8'));
   assert.equal(
@@ -187,8 +194,11 @@ test('pre-push.sh — DRY new-clones gate wiring', () => {
     pkg.scripts['test:dry:gate'].includes('--fail-on-new-clones'),
     'test:dry:gate must fail on new clones',
   );
-  // CI parity: dry-gate.yml must run the same script, or the hook and CI gates
-  // can drift apart silently (a gate that does not run cannot fail).
+});
+
+test('dry-gate.yml — CI parity with the pre-push DRY gate', () => {
+  // CI and the hook must run the same script, or the gates can drift apart
+  // silently (a gate that does not run cannot fail).
   const workflow = readFileSync(`${ROOT}/.github/workflows/dry-gate.yml`, 'utf8');
   assert.ok(
     workflow.includes('pnpm test:dry:gate'),
@@ -197,6 +207,10 @@ test('pre-push.sh — DRY new-clones gate wiring', () => {
   assert.ok(
     workflow.includes('fetch-depth: 0'),
     'dry-gate.yml must fetch full history: --baseline-from-ref needs origin/main (docs/rust.md#baseline)',
+  );
+  assert.ok(
+    workflow.includes('git rev-parse --verify origin/main'),
+    'dry-gate.yml must fail with a clear message if origin/main is missing',
   );
 });
 

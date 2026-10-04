@@ -1,6 +1,8 @@
 // Deterministic dead-code triage for jscpd/basta findings.
-// Usage: node scripts/deadcode-triage.mjs > triage.json
+// Usage: node scripts/deadcode-triage.mjs > triage.json  (stdout: JSON report)
 // Reads report/basta-report.json, verifies references repo-wide, classifies.
+// Exit is 0 even with grep failures, but the report carries grepFailures so
+// consumers can refuse a triage produced with incomplete evidence.
 
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -61,6 +63,11 @@ for (const f of findings) {
   byPath.set(norm, entry);
 }
 
+/** Escape regex metacharacters: basenames are data, never patterns */
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 const results = [];
 for (const entry of byPath.values()) {
   const base = entry.path
@@ -69,7 +76,7 @@ for (const entry of byPath.values()) {
     .replace(/\.[jt]sx?$/, '');
   if (!base) continue;
   // Specifier-shaped reference only: /basename' or /basename" (static or dynamic).
-  const out = gitGrepLine(`/${base}(\\.[cm]?[jt]sx?)?['"]`);
+  const out = gitGrepLine(`/${escapeRegExp(base)}(\\.[cm]?[jt]sx?)?['"]`);
   const codeRefs = [];
   const testRefs = [];
   const docRefs = [];
