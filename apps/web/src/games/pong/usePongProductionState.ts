@@ -203,6 +203,12 @@ export function usePongProductionState({
         // may have coalesced up to 33 ms of glide after the last send.
         // Target-Y semantics make the re-send idempotent (same glide
         // target, server treats it as a fresh input).
+        // Throttle interplay (native review R3-reassert-throttle-interplay,
+        // safe by construction): this branch can only fire when NO input
+        // was dispatched for 250 ms — an active keyboard (33 ms) or pointer
+        // (33 ms coalescing) stream keeps every buffer entry fresh, so the
+        // re-assert stream and the dispatch streams can never overlap. The
+        // key-up → re-assert sequence is the intended recovery path.
         const lastUnacked = predictor.buffer.at(-1);
         if (
           lastUnacked &&

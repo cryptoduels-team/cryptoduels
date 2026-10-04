@@ -25,7 +25,11 @@ import type { PongStateSnapshot } from '@cryptoduels/shared/games/pong/types';
 export interface UnackedInput {
   readonly seq: number;
   readonly targetY: number;
-  /** Diagnostic: not used in reconcile logic. */
+  /** Stamp from the page's monotonic clock (`performance.now()`) — the same
+   *  origin the hook's re-assertion age gate compares against. A wall-clock
+   *  origin (`Date.now()`) or the server's `serverTimeMs` would silently
+   *  break the gate (system clock jumps / cross-origin arithmetic). Tests
+   *  may inject any monotonic synthetic values. */
   readonly clientTimeMs: number;
 }
 
