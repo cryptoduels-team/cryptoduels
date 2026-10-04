@@ -1,0 +1,58 @@
+[
+  {
+    "args": {
+      "duelId": "1",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x1111111111111111111111111111111111111111",
+      "player2": "0x2222222222222222222222222222222222222222",
+      "tierId": 1
+    },
+    "blockNumber": "55000010",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a03d76"
+  },
+  {
+    "args": {
+      "duelId": "2",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x1111111111111111111111111111111111111111",
+      "player2": "0x2222222222222222222222222222222222222222",
+      "tierId": 1
+    },
+    "blockNumber": "55000020",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a03eac"
+  },
+  {
+    "args": {
+      "duelId": "3",
+      "entryAmount": "10000000",
+      "gameType": 2,
+      "player1": "0x1111111111111111111111111111111111111111",
+      "player2": "0x2222222222222222222222222222222222222222",
+      "tierId": 2
+    },
+    "blockNumber": "55000030",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a03fe2"
+  },
+  {
+    "args": {
+      "duelId": "4",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x1111111111111111111111111111111111111111",
+      "player2": "0x2222222222222222222222222222222222222222",
+      "tierId": 1
+    },
+    "blockNumber": "55000040",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a04118"
+  }
+]

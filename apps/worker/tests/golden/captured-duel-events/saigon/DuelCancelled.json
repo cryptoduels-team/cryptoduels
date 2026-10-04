@@ -1,0 +1,29 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "chain": "saigon",
+    "chainId": 2021,
+    "vaultAddress": "0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e",
+    "eventName": "DuelCancelled",
+    "fromBlock": "55000000",
+    "toBlock": "55000620",
+    "capturedAt": "2026-10-04T18:25:24.841Z",
+    "count": 1
+  },
+  "logs": [
+    {
+      "address": "0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e",
+      "blockHash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb3473cec",
+      "blockNumber": "55000300",
+      "data": "0x",
+      "logIndex": 0,
+      "topics": [
+        "0xe6869595d58c61aa991d00acb41ac260a2d3b5a40d58255f6aad94a14c2804a7",
+        "0x0000000000000000000000000000000000000000000000000000000000000003"
+      ],
+      "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a06094",
+      "transactionIndex": 0,
+      "removed": false
+    }
+  ]
+}

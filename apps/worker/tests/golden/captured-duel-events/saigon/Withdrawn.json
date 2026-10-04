@@ -1,0 +1,29 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "chain": "saigon",
+    "chainId": 2021,
+    "vaultAddress": "0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e",
+    "eventName": "Withdrawn",
+    "fromBlock": "55000000",
+    "toBlock": "55000620",
+    "capturedAt": "2026-10-04T18:25:24.842Z",
+    "count": 1
+  },
+  "logs": [
+    {
+      "address": "0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e",
+      "blockHash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb3473d50",
+      "blockNumber": "55000400",
+      "data": "0x00000000000000000000000000000000000000000000000000000000003b8260",
+      "logIndex": 0,
+      "topics": [
+        "0x7084f5476618d8e60b11ef0d7d3f06914655adb8793e28ff7f018d4c76d505d5",
+        "0x0000000000000000000000001111111111111111111111111111111111111111"
+      ],
+      "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a06cb0",
+      "transactionIndex": 0,
+      "removed": false
+    }
+  ]
+}

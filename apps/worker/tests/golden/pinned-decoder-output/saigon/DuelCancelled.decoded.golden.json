@@ -1,0 +1,11 @@
+[
+  {
+    "args": {
+      "duelId": "3"
+    },
+    "blockNumber": "55000300",
+    "eventName": "DuelCancelled",
+    "logIndex": 0,
+    "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a06094"
+  }
+]

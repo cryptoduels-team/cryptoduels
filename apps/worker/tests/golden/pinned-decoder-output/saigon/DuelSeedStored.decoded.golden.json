@@ -1,0 +1,12 @@
+[
+  {
+    "args": {
+      "duelId": "5",
+      "seed": "777"
+    },
+    "blockNumber": "55000610",
+    "eventName": "DuelSeedStored",
+    "logIndex": 0,
+    "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a0861e"
+  }
+]

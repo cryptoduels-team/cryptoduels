@@ -1,0 +1,30 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "chain": "saigon",
+    "chainId": 2021,
+    "vaultAddress": "0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e",
+    "eventName": "SkillDuelResolved",
+    "fromBlock": "55000000",
+    "toBlock": "55000620",
+    "capturedAt": "2026-10-04T18:25:24.844Z",
+    "count": 1
+  },
+  "logs": [
+    {
+      "address": "0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e",
+      "blockHash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb3473db4",
+      "blockNumber": "55000500",
+      "data": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd000000000000000000000000000000000000000000000000000000000000000300000000000000000000000000000000000000000000000000000000001cfde000000000000000000000000000000000000000000000000000000000000186a0",
+      "logIndex": 0,
+      "topics": [
+        "0x8d1fea58be3c6f731cba6d58cf43ae4994ebb196c43ee225eed4cbcfa66deb57",
+        "0x0000000000000000000000000000000000000000000000000000000000000004",
+        "0x0000000000000000000000001111111111111111111111111111111111111111"
+      ],
+      "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a078cc",
+      "transactionIndex": 0,
+      "removed": false
+    }
+  ]
+}

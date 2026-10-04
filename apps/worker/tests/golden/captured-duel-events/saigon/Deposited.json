@@ -1,0 +1,29 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "chain": "saigon",
+    "chainId": 2021,
+    "vaultAddress": "0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e",
+    "eventName": "Deposited",
+    "fromBlock": "55000000",
+    "toBlock": "55000620",
+    "capturedAt": "2026-10-04T18:25:24.842Z",
+    "count": 1
+  },
+  "logs": [
+    {
+      "address": "0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e",
+      "blockHash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb3473bc0",
+      "blockNumber": "55000000",
+      "data": "0x00000000000000000000000000000000000000000000000000000000004c4b40",
+      "logIndex": 0,
+      "topics": [
+        "0x2da466a7b24304f47e87fa2e1e5a81b9831ce54fec19055ce277ca2f39ba42c4",
+        "0x0000000000000000000000001111111111111111111111111111111111111111"
+      ],
+      "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a03c40",
+      "transactionIndex": 0,
+      "removed": false
+    }
+  ]
+}

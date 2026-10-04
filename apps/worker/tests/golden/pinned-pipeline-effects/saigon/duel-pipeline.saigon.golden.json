@@ -1,0 +1,398 @@
+{
+  "criticalDeliveries": [
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "1",
+        "entryAmount": "1000000",
+        "gameType": 0,
+        "opponent": "0x2222222222222222222222222222222222222222"
+      },
+      "type": "match:found"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "1",
+        "entryAmount": "1000000",
+        "gameType": 0,
+        "opponent": "0x1111111111111111111111111111111111111111"
+      },
+      "type": "match:found"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "2",
+        "entryAmount": "1000000",
+        "gameType": 1,
+        "opponent": "0x2222222222222222222222222222222222222222"
+      },
+      "type": "match:found"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "2",
+        "entryAmount": "1000000",
+        "gameType": 1,
+        "opponent": "0x1111111111111111111111111111111111111111"
+      },
+      "type": "match:found"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "3",
+        "entryAmount": "10000000",
+        "gameType": 2,
+        "opponent": "0x2222222222222222222222222222222222222222"
+      },
+      "type": "match:found"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "3",
+        "entryAmount": "10000000",
+        "gameType": 2,
+        "opponent": "0x1111111111111111111111111111111111111111"
+      },
+      "type": "match:found"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "4",
+        "entryAmount": "1000000",
+        "gameType": 3,
+        "opponent": "0x2222222222222222222222222222222222222222"
+      },
+      "type": "match:found"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "4",
+        "entryAmount": "1000000",
+        "gameType": 3,
+        "opponent": "0x1111111111111111111111111111111111111111"
+      },
+      "type": "match:found"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "1",
+        "gameType": 0,
+        "seed": "123456789",
+        "winner": "0x3333333333333333333333333333333333333333"
+      },
+      "type": "duel:resolved"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "1",
+        "gameType": 0,
+        "seed": "123456789",
+        "winner": "0x3333333333333333333333333333333333333333"
+      },
+      "type": "duel:resolved"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "2",
+        "gameType": 1,
+        "seed": "42",
+        "winner": "0x1111111111111111111111111111111111111111"
+      },
+      "type": "duel:resolved"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "2",
+        "gameType": 1,
+        "seed": "42",
+        "winner": "0x1111111111111111111111111111111111111111"
+      },
+      "type": "duel:resolved"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "3",
+        "reason": "Duelo cancelado en cadena"
+      },
+      "type": "duel:cancelled"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "3",
+        "reason": "Duelo cancelado en cadena"
+      },
+      "type": "duel:cancelled"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "4",
+        "gameType": 3,
+        "seed": "0",
+        "winner": "0x1111111111111111111111111111111111111111"
+      },
+      "type": "duel:resolved"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "4",
+        "gameType": 3,
+        "seed": "0",
+        "winner": "0x1111111111111111111111111111111111111111"
+      },
+      "type": "duel:resolved"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "4",
+        "reason": "checkmate",
+        "replayHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "winner": "0x1111111111111111111111111111111111111111"
+      },
+      "type": "chess:game_over"
+    },
+    {
+      "correlationId": "<correlation-id>",
+      "payload": {
+        "duelId": "4",
+        "reason": "checkmate",
+        "replayHash": "0xcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "winner": "0x1111111111111111111111111111111111111111"
+      },
+      "type": "chess:game_over"
+    }
+  ],
+  "domainEvents": [
+    {
+      "event": "BalanceChanged",
+      "payload": {
+        "address": "0x1111111111111111111111111111111111111111",
+        "amount": "5000000",
+        "txHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a03c40",
+        "type": "deposit"
+      }
+    },
+    {
+      "event": "DuelCreated",
+      "payload": {
+        "duelId": "1",
+        "entryAmount": "1000000",
+        "gameType": 0,
+        "player1": "0x1111111111111111111111111111111111111111",
+        "player2": "0x2222222222222222222222222222222222222222",
+        "txHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a03d76"
+      }
+    },
+    {
+      "event": "DuelCreated",
+      "payload": {
+        "duelId": "2",
+        "entryAmount": "1000000",
+        "gameType": 1,
+        "player1": "0x1111111111111111111111111111111111111111",
+        "player2": "0x2222222222222222222222222222222222222222",
+        "txHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a03eac"
+      }
+    },
+    {
+      "event": "DuelCreated",
+      "payload": {
+        "duelId": "3",
+        "entryAmount": "10000000",
+        "gameType": 2,
+        "player1": "0x1111111111111111111111111111111111111111",
+        "player2": "0x2222222222222222222222222222222222222222",
+        "txHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a03fe2"
+      }
+    },
+    {
+      "event": "DuelCreated",
+      "payload": {
+        "duelId": "4",
+        "entryAmount": "1000000",
+        "gameType": 3,
+        "player1": "0x1111111111111111111111111111111111111111",
+        "player2": "0x2222222222222222222222222222222222222222",
+        "txHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a04118"
+      }
+    },
+    {
+      "event": "DuelResolved",
+      "payload": {
+        "duelId": "1",
+        "gameType": 0,
+        "loser": "0x1111111111111111111111111111111111111111",
+        "prize": "1900000",
+        "seed": "123456789",
+        "txHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a0485d",
+        "winner": "0x3333333333333333333333333333333333333333"
+      }
+    },
+    {
+      "event": "DuelResolved",
+      "payload": {
+        "duelId": "2",
+        "gameType": 1,
+        "loser": "0x2222222222222222222222222222222222222222",
+        "prize": "1900000",
+        "seed": "42",
+        "txHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a05478",
+        "winner": "0x1111111111111111111111111111111111111111"
+      }
+    },
+    {
+      "event": "DuelCancelled",
+      "payload": {
+        "duelId": "3",
+        "player": "0x1111111111111111111111111111111111111111",
+        "txHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a06094"
+      }
+    },
+    {
+      "event": "BalanceChanged",
+      "payload": {
+        "address": "0x1111111111111111111111111111111111111111",
+        "amount": "3900000",
+        "txHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a06cb0",
+        "type": "withdrawal"
+      }
+    },
+    {
+      "event": "DuelResolved",
+      "payload": {
+        "duelId": "4",
+        "gameType": 3,
+        "loser": "0x2222222222222222222222222222222222222222",
+        "prize": "1900000",
+        "seed": "0",
+        "txHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a078cc",
+        "winner": "0x1111111111111111111111111111111111111111"
+      }
+    },
+    {
+      "event": "DuelSeedStored",
+      "payload": {
+        "duelId": "5",
+        "seed": "777"
+      }
+    }
+  ],
+  "finalDuelState": [
+    {
+      "createdAt": "<timestamp>",
+      "duelId": "1",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x1111111111111111111111111111111111111111",
+      "player2": "0x2222222222222222222222222222222222222222",
+      "resolvedAt": "<timestamp>",
+      "seed": "123456789",
+      "status": "RESOLVED",
+      "tierId": 1,
+      "winner": "0x3333333333333333333333333333333333333333"
+    },
+    {
+      "createdAt": "<timestamp>",
+      "duelId": "2",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x1111111111111111111111111111111111111111",
+      "player2": "0x2222222222222222222222222222222222222222",
+      "resolvedAt": "<timestamp>",
+      "seed": "42",
+      "status": "RESOLVED",
+      "tierId": 1,
+      "winner": "0x1111111111111111111111111111111111111111"
+    },
+    {
+      "createdAt": "<timestamp>",
+      "duelId": "3",
+      "entryAmount": "10000000",
+      "gameType": 2,
+      "player1": "0x1111111111111111111111111111111111111111",
+      "player2": "0x2222222222222222222222222222222222222222",
+      "resolvedAt": "<timestamp>",
+      "seed": null,
+      "status": "CANCELLED",
+      "tierId": 2,
+      "winner": null
+    },
+    {
+      "createdAt": "<timestamp>",
+      "duelId": "4",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x1111111111111111111111111111111111111111",
+      "player2": "0x2222222222222222222222222222222222222222",
+      "resolvedAt": "<timestamp>",
+      "seed": "0",
+      "status": "RESOLVED",
+      "tierId": 1,
+      "winner": "0x1111111111111111111111111111111111111111"
+    }
+  ],
+  "matchmakingClears": [
+    "0x1111111111111111111111111111111111111111",
+    "0x2222222222222222222222222222222222222222",
+    "0x1111111111111111111111111111111111111111",
+    "0x2222222222222222222222222222222222222222",
+    "0x1111111111111111111111111111111111111111",
+    "0x2222222222222222222222222222222222222222",
+    "0x1111111111111111111111111111111111111111",
+    "0x2222222222222222222222222222222222222222"
+  ],
+  "playerNotifications": [
+    {
+      "message": {
+        "payload": {
+          "duelId": "1"
+        },
+        "type": "duel:resolving"
+      },
+      "players": [
+        "0x1111111111111111111111111111111111111111",
+        "0x2222222222222222222222222222222222222222"
+      ]
+    },
+    {
+      "message": {
+        "payload": {
+          "duelId": "2"
+        },
+        "type": "duel:resolving"
+      },
+      "players": [
+        "0x1111111111111111111111111111111111111111",
+        "0x2222222222222222222222222222222222222222"
+      ]
+    },
+    {
+      "message": {
+        "payload": {
+          "duelId": "3"
+        },
+        "type": "duel:resolving"
+      },
+      "players": [
+        "0x1111111111111111111111111111111111111111",
+        "0x2222222222222222222222222222222222222222"
+      ]
+    }
+  ],
+  "processedDuelEvents": 13
+}

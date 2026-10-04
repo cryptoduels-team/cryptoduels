@@ -1,0 +1,30 @@
+[
+  {
+    "args": {
+      "duelId": "1",
+      "fee": "100000",
+      "gameType": 0,
+      "prize": "1900000",
+      "seed": "123456789",
+      "winner": "0x3333333333333333333333333333333333333333"
+    },
+    "blockNumber": "55000100",
+    "eventName": "DuelResolved",
+    "logIndex": 1,
+    "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a0485d"
+  },
+  {
+    "args": {
+      "duelId": "2",
+      "fee": "100000",
+      "gameType": 1,
+      "prize": "1900000",
+      "seed": "42",
+      "winner": "0x1111111111111111111111111111111111111111"
+    },
+    "blockNumber": "55000200",
+    "eventName": "DuelResolved",
+    "logIndex": 0,
+    "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a05478"
+  }
+]

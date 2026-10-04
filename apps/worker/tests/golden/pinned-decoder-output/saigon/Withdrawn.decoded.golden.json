@@ -1,0 +1,12 @@
+[
+  {
+    "args": {
+      "amount": "3900000",
+      "player": "0x1111111111111111111111111111111111111111"
+    },
+    "blockNumber": "55000400",
+    "eventName": "Withdrawn",
+    "logIndex": 0,
+    "transactionHash": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa65a06cb0"
+  }
+]

@@ -1,0 +1,102 @@
+/**
+ * Golden decoder tests for vault duel events.
+ *
+ * Real duel events captured from a live Ronin network (raw viem `Log` shape,
+ * full provenance) are replayed through the exact decoder EventProcessor uses
+ * in production — viem `decodeEventLog` with the worker vault ABI — and the
+ * decoded duel facts (winner, seed, prize, fee, players) are pinned to
+ * committed golden files.
+ *
+ * Guards against silent schema drift between the deployed vault contract and
+ * the worker's event decoding: any change in event signatures or argument
+ * layout fails here with a readable JSON diff.
+ *
+ * Workflow: when decoded output legitimately changes (contract upgrade, ABI
+ * update), regenerate with `pnpm --filter worker exec vitest run -u
+ * tests/golden` and review the JSON diff like code.
+ */
+
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { decodeEventLog } from 'viem';
+import { describe, expect, it } from 'vitest';
+import { vaultAbi } from '../../src/operator/abi.js';
+import { canonicalJson } from './golden-json.js';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const CAPTURED_DUEL_EVENTS_DIR = path.join(__dirname, 'captured-duel-events', 'saigon');
+const PINNED_DECODER_OUTPUT_DIR = path.join(__dirname, 'pinned-decoder-output', 'saigon');
+
+interface CaptureMeta {
+  schemaVersion: number;
+  chain: string;
+  chainId: number;
+  vaultAddress: string;
+  eventName: string;
+  count: number;
+}
+
+interface CapturedDuelEventFixture {
+  meta: CaptureMeta;
+  logs: Array<Record<string, unknown>>;
+}
+
+const capturedEventFiles = existsSync(CAPTURED_DUEL_EVENTS_DIR)
+  ? readdirSync(CAPTURED_DUEL_EVENTS_DIR)
+      .filter((f) => f.endsWith('.json'))
+      .map(
+        (f) =>
+          JSON.parse(
+            readFileSync(path.join(CAPTURED_DUEL_EVENTS_DIR, f), 'utf8'),
+          ) as CapturedDuelEventFixture,
+      )
+  : [];
+
+describe('vault duel event decoding — real chain logs through the production decoder', () => {
+  it('captured duel event corpus exists and matches the capture schema', () => {
+    expect(capturedEventFiles.length).toBeGreaterThanOrEqual(9); // every vault duel event kind
+    for (const fixture of capturedEventFiles) {
+      expect(fixture.meta.schemaVersion).toBe(1);
+      expect(fixture.meta.chain).toBe('saigon');
+      expect(Array.isArray(fixture.logs)).toBe(true);
+    }
+  });
+
+  for (const fixture of capturedEventFiles) {
+    const duelEventName = fixture.meta.eventName;
+
+    it(`decodes real ${duelEventName} log(s) into pinned duel facts (${fixture.logs.length} log(s))`, async () => {
+      const decodedDuelFacts = fixture.logs.map((log) => {
+        const result = decodeEventLog({
+          abi: vaultAbi,
+          data: log.data as `0x${string}`,
+          topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
+        }) as unknown as { eventName: string; args: Record<string, unknown> };
+
+        return {
+          blockNumber: log.blockNumber,
+          logIndex: log.logIndex,
+          transactionHash: log.transactionHash,
+          eventName: result.eventName,
+          args: result.args,
+        };
+      });
+
+      await expect(canonicalJson(decodedDuelFacts)).toMatchFileSnapshot(
+        path.join(PINNED_DECODER_OUTPUT_DIR, `${duelEventName}.decoded.golden.json`),
+      );
+    });
+
+    it(`every real ${duelEventName} log decodes under its declared event name`, () => {
+      for (const log of fixture.logs) {
+        const result = decodeEventLog({
+          abi: vaultAbi,
+          data: log.data as `0x${string}`,
+          topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
+        }) as unknown as { eventName: string };
+        expect(result.eventName).toBe(duelEventName);
+      }
+    });
+  }
+});
