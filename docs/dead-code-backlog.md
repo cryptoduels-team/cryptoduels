@@ -1,5 +1,5 @@
 ---
-Currency: 2026-10-04 (rev2, matcher corregido spawnSync)
+Currency: 2026-10-04 (rev3, batches ejecutados)
 ---
 
 # Backlog: código muerto en apps/ (jscpd 5.4 --dead-code)
@@ -165,3 +165,19 @@ node scripts/deadcode-triage.mjs > triage.json
 Se ejecutó en esta misma rama: re-triage previo (obligatorio) detectó el bug
 del matcher rev 1 y evitó borrar ~47 archivos vivos. Cada batch va con suite
 completa + build + DRY gate como red de seguridad.
+
+## Estado de ejecución (2026-10-04)
+
+| Item | Estado |
+|---|---|
+| Batch 1 (bucket A rev2: 5 archivos) | ✅ ejecutado (02919de9) |
+| Chess anti-cheat chain (4 módulos + 2 tests) | ✅ ejecutado (1d614a8a) — decisión: la cadena completa estaba muerta; multigame.ts vivo se conserva; diseño preservado en skill + git |
+| Batch 2 v1 (83 B) | ❌ revertido — el bucket B mezclaba helpers de infraestructura de test con pares módulo+test-propio |
+| Batch 2 v2 (69 pares own-test, 139 archivos) | ✅ ejecutado (bcdf120e) — tsc limpio en web y worker |
+| Helpers de infraestructura de test (12) | ⛔ CONSERVADOS — usados por suites vivas; lista en batch2-infra (historial git). Reclasificar cuando las suites se consoliden |
+| Bucket C (24 con referencias reales) | ⛔ NO borrar |
+| Bucket D (1, docs-only) | decisión de producto pendiente |
+| packages/shared (~29 hallazgos en runs previos) | fuera de alcance de este backlog (apps/) — pasar el mismo protocolo en una sesión futura |
+
+Lección registrada: la verificación por especificador necesita shell=off
+(spawnSync) en Windows; execSync/cmd.exe ocultaba imports con comillas dobles.
