@@ -1,0 +1,67 @@
+# Feature: hardening del DRY gate + triage de deuda dead-code
+
+## Objetivo
+Continuar el trabajo de jscpd 5.4 (rama feat/jscpd-54-dead-code-semantic) con los
+tres frentes aprobados por el director:
+1. Resolver los 3 advisories informativos de la revisión nativa (package.json:53-54,
+   .jscpd.json:36).
+2. Gate de CI `--baseline --fail-on-new-clones`: fallar solo por clones NUEVOS
+   (protege al reviewer sin bloquear la deuda existente).
+3. Backlog triaged de dead-code (~100 módulos test-only/sin importadores en apps/web)
+   y remoción de archivos scratch de raíz verificados como huérfanos.
+
+## Contexto verificado antes de escribir (hechos, no supuestos)
+1. Docs oficiales (docs/rust.md @ master): `--baseline-from-ref origin/main
+   --fail-on-new-clones` compara contra un worktree temporal del ref (coste: doble
+   scan; en CI requiere fetch-depth 0). `--update-baseline` crea/actualiza baseline
+   comprometido (un solo scan). Keys de config: `baseline`, `baselineFromRef`,
+   `failOnNewClones`. `--fail-on-new-clones[=N]` es independiente de `--threshold`;
+   exit 1 al exceder. Marcadores `[NEW]` en console, `isNew`/`newClones` en JSON.
+2. Los 3 findings de la revisión nativa (R3-001..003) son SUGGESTION informativos;
+   el texto exacto no es recuperable (artefactos limpiados al quemar la autoridad,
+   verificado en .git/gentle-ai/review-transactions/terminal-consumption/). Se
+   auditarán las 3 ubicaciones con las mismas lentes (reliability) antes de cerrar.
+3. Archivos scratch de raíz TRACKED y sin ninguna referencia en el repo (grep
+   global sobre *.mjs/*.json/*.yml/*.sh/*.md excluyendo los propios):
+   `_cucumber-api.mjs`, `_cucumber-api2..5.mjs`, `_cucumber-api-test.mjs`,
+   `_cucumber-test4.mjs`, `check.js` (contenido: `console.log(1);`),
+   `_scandeps/audit.cjs`, `_scandeps/audit-prod.js` (auditoría one-off de
+   specs/step-definitions). Deletion reversible vía git.
+4. El gate actual: `test:dry` (threshold 5, pasa a 2.51%) y `test:dry:diff`
+   (dry-diff.mjs, diff-scan de PR). pre-push.sh NO invoca jscpd. Verificar si
+   algún workflow de CI lo ejecuta antes de cablear.
+
+## Decisiones
+- Gate sin estado (`--baseline-from-ref origin/main`) para PRs: sin archivo de
+  baseline que mantener, imposible de desincronizar. scripts: `test:dry:gate`.
+- Cableado: pre-push hook (bloquea push con clones nuevos) + job de CI dedicado.
+- Backlog de dead-code: documento con triage por evidencia (0 importadores vs
+  solo-tests vs falso positivo), NO borrado masivo en este PR (protege al reviewer).
+
+## Tareas
+- [x] T1: Auditar y resolver los 3 advisories informativos → auditados con las mismas
+      lentes (reliability): `check:*` correctos (config auto-descubierta, threshold 100
+      mantiene advisory, exit 0 verificado en runs reales); ignores de .jscpd.json
+      necesarios (`report/` = salida JSON del reporter en Windows, `reports/` = dir del
+      repo). Disposición: sin acción — documentado aquí como evidencia.
+- [x] T2: Remoción de archivos scratch huérfanos → commit `7fc41e5a`.
+- [x] T3: `test:dry:gate` verificado bidireccionalmente: GREEN (0 clones nuevos,
+      exit 0) y RED (clon sonda duplicado → exit 1 + marcador [NEW], revertido
+      después). Con config actualizada: 1032 archivos, 110 clones, ~1.9s.
+- [x] T4: Cableado completo: pre-push.sh (después de type-check, fail-open si no
+      hay pnpm u origin/main) + workflow `dry-gate.yml` (cadencia */4 minuto 7,
+      fetch-depth 0, actionlint OK, política de cuota Free respetada) + test de
+      wiring (hooks.test.mjs 11b) + HOOKS-INVENTORY.md actualizado. test:hooks 176/176.
+- [x] T5: Backlog triaged → `docs/dead-code-backlog.md` generado deterministamente
+      desde `scripts/deadcode-triage.mjs` (grep de especificadores por ítem).
+      Subagente explorador desechado por defectos de calidad (filas duplicadas
+      entre buckets, líneas templadas); reemplazado por verificación programática.
+      Resultado: A=56 archivos/3.912 líneas sin referencias; B=48/2.643 solo tests;
+      C=8 NO borrar (format.ts con 9 refs reales, dialog.tsx, table.tsx…);
+      D=3 docs-only. Chess anti-cheat excluido del batch 1 (decisión de producto).
+- [x] T6: Cierre: commits de este doc.
+
+## Evidencia de commits
+- `7fc41e5a` chore(repo): remove orphaned root scratch files
+- `f2b619d8` feat(tooling): dry new-clones gate (pre-push hook + scheduled workflow)
+- `f81b6f2a` docs(tooling): triaged dead-code backlog for apps/ + triage script
