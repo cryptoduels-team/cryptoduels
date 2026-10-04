@@ -16,15 +16,9 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  createPublicClient,
-  decodeEventLog,
-  fallback,
-  http,
-  parseAbi,
-  toEventSelector,
-} from 'viem';
+import { createPublicClient, fallback, http, parseAbi, toEventSelector } from 'viem';
 import { ronin, saigon } from 'viem/chains';
+import { deriveDuelSeeds, writeDuelSeedsFixture } from '../tests/golden/duel-seeds-derivation.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const FIXTURES_ROOT = path.resolve(__dirname, '../tests/golden');
@@ -253,51 +247,12 @@ async function main(): Promise<void> {
 
   // Derive the shared-seeds fixture: real VRF seeds from DuelResolved events,
   // consumed by packages/shared golden tests to anchor game-plugin math.
-  const resolvedLogs = captured.get('DuelResolved') ?? [];
-  const seeds = resolvedLogs
-    .map((log) => {
-      try {
-        const decoded = decodeEventLog({
-          abi: EVENT_ABI,
-          data: log.data as `0x${string}`,
-          topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
-        }) as unknown as {
-          eventName: string;
-          args: { duelId: bigint; winner: string; seed: bigint; gameType: number | bigint };
-        };
-        if (decoded.eventName !== 'DuelResolved') return undefined;
-        return {
-          duelId: decoded.args.duelId.toString(),
-          seed: decoded.args.seed.toString(),
-          gameType: Number(decoded.args.gameType),
-          onChainWinner: decoded.args.winner.toLowerCase(),
-          transactionHash: log.transactionHash,
-        };
-      } catch {
-        return undefined;
-      }
-    })
-    .filter((s): s is NonNullable<typeof s> => s !== undefined);
-  const seedsDir = path.resolve(__dirname, '../../../packages/shared/src/types/__golden__');
-  await mkdir(seedsDir, { recursive: true });
-  await writeFile(
-    path.join(seedsDir, 'duel-seeds.golden.json'),
-    `${JSON.stringify(
-      {
-        schemaVersion: 1,
-        source: `${args.chain} DuelResolved events`,
-        chainId: client.chain.id,
-        capturedAt: new Date().toISOString(),
-        seeds,
-      },
-      null,
-      2,
-    )}\n`,
-    'utf8',
-  );
-  console.log(
-    `  duel seeds: ${seeds.length} -> packages/shared/src/types/__golden__/duel-seeds.golden.json`,
-  );
+  const seeds = deriveDuelSeeds(captured.get('DuelResolved') ?? []);
+  const seedsFile = await writeDuelSeedsFixture(seeds, {
+    source: `${args.chain} DuelResolved events`,
+    chainId: client.chain.id,
+  });
+  console.log(`  duel seeds: ${seeds.length} -> ${path.relative(process.cwd(), seedsFile)}`);
 
   console.log(`Done. ${grandTotal} event log(s) captured.`);
 }
