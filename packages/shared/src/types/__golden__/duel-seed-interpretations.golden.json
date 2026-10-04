@@ -1,20 +1,1244 @@
 [
   {
-    "duelId": "1",
+    "duelId": "211",
     "gameType": 0,
-    "seed": "123456789",
+    "seed": "91021599383117905267401016911305955855863090021703444434129905777054712405827",
     "player1Value": "0",
     "player2Value": "1",
     "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
-    "transactionHash": "0xaaaa1"
+    "transactionHash": "0x52ec88f28a4f7a7df87fe57ea8d4ddfc1a940da1c947fd7156656f243158e6b8"
   },
   {
-    "duelId": "2",
+    "duelId": "210",
+    "gameType": 0,
+    "seed": "29698209647857941633982071089883365224503100304111653832419187231450356809818",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x6a74e9131cfe24cbf92ffe95a5388984f2ab2d9a35e3416043a7b756093aca67"
+  },
+  {
+    "duelId": "208",
+    "gameType": 0,
+    "seed": "24912740697524961505979824042111594188008223202299422328871944463622772413489",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xa5cc1aa536c6b678333bd96232f6fcb64b5d03cc2d7802d4d407a0647e6844c3"
+  },
+  {
+    "duelId": "207",
+    "gameType": 0,
+    "seed": "57367399811455761602589463465908909050918705899920678616723607812264603674845",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x267f40daa65712fd9f4205088006286a5317edfa960a17cb8599dbee7561a7f7"
+  },
+  {
+    "duelId": "206",
+    "gameType": 0,
+    "seed": "75786603325145015723596191800026262976744823412266684994544543664284308961687",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x12ec1ca9e8d7a5ad9e15c33ca21f95c7688840047f3ab5072ef2f7100bd14769"
+  },
+  {
+    "duelId": "205",
+    "gameType": 0,
+    "seed": "106514581283915655291814064154975800015281573035826369009977216198275238823583",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x14f1e40131485d01a25e963b46b81773aeeddfa571b5218cf7b645190000f276"
+  },
+  {
+    "duelId": "203",
+    "gameType": 0,
+    "seed": "59389726709166338341681612403729700972893211393718245721735215648256354303951",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x28f4827f70c063a1cea3543081eb92b4d12d6c6e52270fa3908e437dab2a0684"
+  },
+  {
+    "duelId": "204",
+    "gameType": 0,
+    "seed": "104311024659311483045572347276490948180208043230585077163993560976089643753196",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xdf1a6d5569786ae264004a932180a279aaa1923ae3bb8365a0d2e253b27d96ff"
+  },
+  {
+    "duelId": "193",
+    "gameType": 0,
+    "seed": "66037200975274497770269853805899315425788775268420273016802903183462078916601",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x06b6465eb4c9cc6f6c8372be44eea338ce405dcc86b9d3a10dceb7ea17076f29"
+  },
+  {
+    "duelId": "187",
+    "gameType": 0,
+    "seed": "102812500036907282692127088044921748795190789256626476002080967005825732703562",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x5d55bc3c0eb6b018d138d1754ebe40173d56c64af96dd27ca9e9796ac68030c6"
+  },
+  {
+    "duelId": "188",
     "gameType": 1,
-    "seed": "42",
+    "seed": "74356783143215501240235592967659432407523528202149727461616558566544985215750",
+    "player1Value": "4",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x6c8da83d4b29820d746ef0c57e78f8a58d62298c48d7095190170ab3be0c0ca9"
+  },
+  {
+    "duelId": "182",
+    "gameType": 2,
+    "seed": "72804913863852884565520881618183828374864290478867262470021277734107005987549",
+    "player1Value": "26",
+    "player2Value": "76",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x8270c10b6d0f8651e63a8ccca8ae30e0a9db405dd6981779fddeba37c5ff7d6a"
+  },
+  {
+    "duelId": "183",
+    "gameType": 0,
+    "seed": "7956846950424794570654861018556116163218093833965683461303007688139956374468",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x160771eb62399b57f5271f8dfaaf87a4097e3064ffd3774c15be1085024f20d9"
+  },
+  {
+    "duelId": "184",
+    "gameType": 1,
+    "seed": "108285232088575865192582398901485324368132570962555457964536701714669303244391",
+    "player1Value": "0",
+    "player2Value": "2",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xb93bfe29b7e44f38f094bde77ed07644e7bb1e3565d91655db34ea3d42c33944"
+  },
+  {
+    "duelId": "176",
+    "gameType": 2,
+    "seed": "51512381295605336911636258465841919049491249095812999432051223158429571054741",
+    "player1Value": "76",
+    "player2Value": "17",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x966113b3d3914adcaa0f6f20204c1b23617bf915cbefdfcff66349f63ef36f67"
+  },
+  {
+    "duelId": "175",
+    "gameType": 1,
+    "seed": "89933064640145926850195204982780599755982902811606566154810333267831683500290",
+    "player1Value": "4",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x9c5d132e5795594e64e897bcb4add870dc260854be64c10d1b79403491ef5b0f"
+  },
+  {
+    "duelId": "174",
+    "gameType": 0,
+    "seed": "57513039123861504491384457548540722365476026232965591211497634294199010890403",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xbc02cfa90aa8f93893a22e44bc21cb61587ded704cb309f95fb3f4e38a5298f4"
+  },
+  {
+    "duelId": "170",
+    "gameType": 0,
+    "seed": "88992434377116116846275225779882531168894903445278483936836117833126973983570",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x88ac29bf77d557a138ecffac6cea23b3506c93adaf7c4a391e6d5eadb255d602"
+  },
+  {
+    "duelId": "171",
+    "gameType": 0,
+    "seed": "69394547177952088716675353358408004453591710405054107700069531451134881483370",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xe2d465415f008812aa17b7079213e724fcc5c5d638798477265b18d74e427546"
+  },
+  {
+    "duelId": "172",
+    "gameType": 0,
+    "seed": "57072426539720906243687042762918834213131046835798636290052735013546405914648",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x50b53ab04a1d1d894a49efec3a7ebb015ea4f84f571064299043744bc355ae7c"
+  },
+  {
+    "duelId": "173",
+    "gameType": 0,
+    "seed": "112049222506521350590202599622457761294096357576905702079257687911829705934041",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xb3fc44a732faaff05edd9c853052ddb0a5f124b15c83bba9c587ac4a5f790a3c"
+  },
+  {
+    "duelId": "169",
+    "gameType": 0,
+    "seed": "89432509645452472958008333811219446341007192561517243374775692556760692883212",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xe99f5a6b7553f81dbadf5a48c8fc8e3eabda1d22c41d4a19a7b50f9c6fb73a29"
+  },
+  {
+    "duelId": "167",
+    "gameType": 0,
+    "seed": "40334938769554027312935838041662275448951993695933170942180462817962486974692",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x9abcc699078f4c70352c306e0d86c90c2bf0456dcac21d7ad3154857d2ba8f1d"
+  },
+  {
+    "duelId": "168",
+    "gameType": 1,
+    "seed": "37104475196455252448236072608039817439451537965673184872560778568932931352098",
+    "player1Value": "5",
+    "player2Value": "3",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xc9c2faac96851a3c3416b265ed1767e1236b60dd53fa2ef603caf69053e08dd3"
+  },
+  {
+    "duelId": "166",
+    "gameType": 2,
+    "seed": "85871178348924236141354176910214135742562513079729063630181227071463458390662",
+    "player1Value": "84",
+    "player2Value": "46",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xbaa6f11338b6e146a2e0368b66882f1bb41703f03614340d51744ceae239ba9e"
+  },
+  {
+    "duelId": "165",
+    "gameType": 0,
+    "seed": "18988523899062879803741385692893225144878159785022713459874931987063844223702",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xf861c2fccad2d3b7f5416e3017e45e4fbe6046473db30b997f587352a7dbe2a0"
+  },
+  {
+    "duelId": "162",
+    "gameType": 1,
+    "seed": "54746371554581105708827402469370768328717883470584174789042717732893540692172",
+    "player1Value": "0",
+    "player2Value": "3",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x42108afdbc5eb6fd730d402118bff6827f2c2e592e7c0aa81be8a37040fe14a3"
+  },
+  {
+    "duelId": "163",
+    "gameType": 0,
+    "seed": "61543324399069378024295312388207452499885980155210809968733102906074436201009",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x0d7b6abd3580a7435ab6d6153b519f772489096efdb76bfd7bde9653429a75db"
+  },
+  {
+    "duelId": "164",
+    "gameType": 0,
+    "seed": "18721210379508047817231362862598646682423633834815421624104456426355853673113",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x57f1427b9834c30bd5bca159e60389e7665ae843687c83ad49e6fd12a4e5e5a5"
+  },
+  {
+    "duelId": "161",
+    "gameType": 0,
+    "seed": "63485535615640331228371264334744413190144752843770713277733349178103947078491",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x59f51d1284875f05b2ecdc5ce27ff3218f4b75044029eed10f4dce9bee08b349"
+  },
+  {
+    "duelId": "159",
+    "gameType": 0,
+    "seed": "96061054493751083380121447077561919508661202601221808454992720508192970317728",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x0ceb9ad924f0a84a079b90538c75ccc53b173fddc0d846b925c45955823276e5"
+  },
+  {
+    "duelId": "160",
+    "gameType": 0,
+    "seed": "57493883302547851727709970973271295486420418337875993742310852562608774053143",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x55203972a171745b60baf91bca38f678a06a343b41393b609842c958f8c3cc1b"
+  },
+  {
+    "duelId": "158",
+    "gameType": 1,
+    "seed": "1876636892962442325592137484036543681948848847044527279000007197821934585088",
+    "player1Value": "3",
+    "player2Value": "4",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x12f8b8c98c24f18fc3c56e53b1c553ef421ab9da7f2995e4c4d4f3ff72b6c685"
+  },
+  {
+    "duelId": "156",
+    "gameType": 0,
+    "seed": "74078480246039245762654744524890338021507012061882033935877495822527961097207",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x6df4086da1a3621b27f7f817a56f30d5cbec37c8da575339ee1da6f30cedeb60"
+  },
+  {
+    "duelId": "157",
+    "gameType": 0,
+    "seed": "22745181009180729272415028078880894678677105799046589445089087621190510827526",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xe551875e7d959db23db9eb3c17e14cdb447169e1c1608b9f50c56a9de6b243f2"
+  },
+  {
+    "duelId": "155",
+    "gameType": 0,
+    "seed": "10022209187300329595909273383513322384885137218434598222517498003208068246216",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x7339527db77226d602a394eab57917937f20f5fb9b461303bbb0b2fab80fc529"
+  },
+  {
+    "duelId": "152",
+    "gameType": 0,
+    "seed": "18562612254129855829164953327502072609449733536971944343217727790420780523087",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xe21ff6a369d83bdb550b88dcdc1e4fe435bd9217841d5b0ef784780c13f73fa0"
+  },
+  {
+    "duelId": "153",
+    "gameType": 0,
+    "seed": "104949529296940497469160339253552942558968104466248393210079084426641802029377",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x8b500b7d8e903b2aa5c5b552d60952f4b61747374e4530f6f6d330a0aaf4dfa7"
+  },
+  {
+    "duelId": "154",
+    "gameType": 1,
+    "seed": "3290713358086187687930389910734505531149115603568379747739390072483521344630",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xb3932fab545d6d1f7aebe35d189d4da19b0fcd7140d570ab5098f71f5f903bdb"
+  },
+  {
+    "duelId": "151",
+    "gameType": 0,
+    "seed": "35547276768049156290200586269100063686186343292653909235017635744106608437356",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x977f567763d0d1ba8235d701777bed730fd2fc82d15e830b9daace241086780c"
+  },
+  {
+    "duelId": "148",
+    "gameType": 1,
+    "seed": "28747926152085948141666647198510291460684862372055485626750770707076957689827",
+    "player1Value": "5",
+    "player2Value": "2",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x35f4c8fa128d61d37af9332e85a1b9ec0978575b7111685e951721bea3aa6964"
+  },
+  {
+    "duelId": "149",
+    "gameType": 0,
+    "seed": "7654765550310429563435466009103420840904310331185908680629840354480067771124",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xe607a18aec88254b73033fb6d6a5353c4b673ec25167667764461776f25c5d13"
+  },
+  {
+    "duelId": "150",
+    "gameType": 1,
+    "seed": "47487327208746961837703204470158425682452936050323635519255445908579211339554",
+    "player1Value": "2",
+    "player2Value": "5",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xc86b80a7bd185970919c8a61d1a340fe0b45bca2194d788e6430ff7d2e43da11"
+  },
+  {
+    "duelId": "147",
+    "gameType": 0,
+    "seed": "85240759663074461785887954520321024909436053704220963868363043026998895389050",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xc07e58dd1ddc5b99f7a35fac893216ee39f824c39ddffa9e74a1fa9fc5d02f94"
+  },
+  {
+    "duelId": "146",
+    "gameType": 2,
+    "seed": "74502330221504464742613438695029163894662526189106460305692097087711062671028",
+    "player1Value": "77",
+    "player2Value": "5",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x84cbac69665a6cefe319a32ca54f8fdaa1ff00a4e652201f10f93b6e22e5869e"
+  },
+  {
+    "duelId": "144",
+    "gameType": 0,
+    "seed": "69782685561204785050751570736799233739899887621261864647552167952948943729412",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xd361afaaacfd55013a8875975d9a479617e5c3f630ee03604630f5717f8c7b67"
+  },
+  {
+    "duelId": "145",
+    "gameType": 0,
+    "seed": "5090954988135417311084562135759294263126350493685003369536722050012695953884",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x24536f1e9da17446b3fe83774641c78f6fe0aceff318346fd99909a929f45674"
+  },
+  {
+    "duelId": "143",
+    "gameType": 0,
+    "seed": "68086999773536011210122959547501557755223908222200097449663776294919858281654",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x26fb19a2557f12e81f79aa2ffbcde7b1f69a7c1c382a7eb5284ba4b61a393f4a"
+  },
+  {
+    "duelId": "142",
+    "gameType": 1,
+    "seed": "90385066706608387281949545587779592406213288434377588276173971922026099719071",
+    "player1Value": "4",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xa84205ab01e22aa5135f3967674007e42c9088a54f27ec2294d724c4d9f98e63"
+  },
+  {
+    "duelId": "141",
+    "gameType": 0,
+    "seed": "95393860620436809141281959541393264454890370774134991731727390699449920010038",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x0c879ff47aad6660799ab0a2c7d5359cbde5e7ed3395da112dc5a1e7e90385f8"
+  },
+  {
+    "duelId": "139",
+    "gameType": 0,
+    "seed": "104092635558443561634730572316677899007565818871264853030896922239332840093920",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x9874179abcea431a840afcb22edb137d11fc6bd58ca2e51eda3d769449c25d12"
+  },
+  {
+    "duelId": "140",
+    "gameType": 0,
+    "seed": "16713106792972967166712679810751102863372591786889717605785448526217950562072",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x7f2ed605eb956ff9da09b72a157b2c58d3a9d69b78aefe424316a1356a5fd626"
+  },
+  {
+    "duelId": "138",
+    "gameType": 0,
+    "seed": "91177559217383016151818614225616218704683526039473940016440616856038484510840",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x8f8e89ac78eb10698340da3bff48e4a23e8b478cc22385e03ed2205a4361284e"
+  },
+  {
+    "duelId": "136",
+    "gameType": 0,
+    "seed": "92773260985112385451700981919036154586902042008838414737190037516151665371449",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xe9330b7691ac61caa7f03e94a892f952f2c0487de06013a62fb345ec900733e1"
+  },
+  {
+    "duelId": "137",
+    "gameType": 0,
+    "seed": "111847117600327756260545439646108887447163973794069418822972368735287081215635",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x03684cead773b3c9d74032335107013b86cab9116626af579ab17ac411bc8f40"
+  },
+  {
+    "duelId": "133",
+    "gameType": 0,
+    "seed": "34099407010273816789590453405758820453900555852808435475194960196517662756848",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xc26257a7bd3833960cfcc14509f0db9842c455230e0cdc59a499267f80ee9ea3"
+  },
+  {
+    "duelId": "134",
+    "gameType": 0,
+    "seed": "88938117687467522114874812788444878292968219464498096581406028103294839355988",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x097e0a4552b94fdf4e1d26696e9350b3c624f5ab0ee765394ee361712679a63d"
+  },
+  {
+    "duelId": "135",
+    "gameType": 0,
+    "seed": "37053235797569021232874896744241914604574742884461021895416365063914963023972",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xb3cd133e8729323146c36067c1e20b5af6724476a05ff31b3bdd3637cb701d48"
+  },
+  {
+    "duelId": "132",
+    "gameType": 1,
+    "seed": "92542646702603152015214263943009373190276890356834617295665925558705568938030",
+    "player1Value": "4",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x502c93b61b0d01138dea3dc2a7b0852c8d8a2b513d29a84da6861bffa223267e"
+  },
+  {
+    "duelId": "131",
+    "gameType": 0,
+    "seed": "32274390546646839712054646854189584305409581602710013674853980903744331107249",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x715db69d142153e06a98821771e8e1f4fa3cd1275db7d7f446d50978fd72041a"
+  },
+  {
+    "duelId": "128",
+    "gameType": 2,
+    "seed": "80933695748640024288908126752973209972951060724496210126747425728595473866753",
+    "player1Value": "50",
+    "player2Value": "3",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x32d60c906a485df383c4723fa99a99bda6c897af640f2e11a98a4d526efa9f2a"
+  },
+  {
+    "duelId": "129",
+    "gameType": 0,
+    "seed": "50159989680705053305310656900310648686574745387228861361883989412451327371240",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x9999aac15929e935cb6abd15326d5830ef733523b6bc14430c2355398beee7f9"
+  },
+  {
+    "duelId": "130",
+    "gameType": 0,
+    "seed": "92704512103246835702742680396578919934575387164808774852998651092684105402266",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xd761ba05074e88a394e10f8c776c3fc68e4c92dab18d4501a80fc62cdd1b3deb"
+  },
+  {
+    "duelId": "127",
+    "gameType": 0,
+    "seed": "30758446919958904690489236747551832207649384473123537299069494056163732798104",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x7dfdd1c7d7113cfe86a60af44a9084446f118c187d8844eac0a9774b6c0e555e"
+  },
+  {
+    "duelId": "125",
+    "gameType": 0,
+    "seed": "60964203153799362184218982339363431487026894850241438221065085719233481238761",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x672139c94fe08878ca96051a9bd008a90297f0e3cca20f798b1e2c33cb7cda99"
+  },
+  {
+    "duelId": "126",
+    "gameType": 0,
+    "seed": "50821487599706007001939782332399660965443724720574103510569043142878391554507",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xa7626eb58988b5d2c2591cbebb5acddcb9c2f888508046fc579f9045b4e68799"
+  },
+  {
+    "duelId": "124",
+    "gameType": 0,
+    "seed": "82576985525833491567531848333899606163181069638664978172593882321720965490562",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x4b3f7001c4f8c0fff616be63de4713bd9c42f79440904936fcf099f319afe2b6"
+  },
+  {
+    "duelId": "122",
+    "gameType": 0,
+    "seed": "3515511831824348970950387358839047393282416685953905445322823216145029416963",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x501241402748a91c467a97ea266bd783b497631c9896984ef65612b4819888ae"
+  },
+  {
+    "duelId": "123",
+    "gameType": 0,
+    "seed": "93056088093506162728584682628137643036854524302886012774891311194144930678904",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xfbdadc6562c1cd15177e9f4ec8e72ff1d304331cc4b18359ff48fda688ebd978"
+  },
+  {
+    "duelId": "121",
+    "gameType": 0,
+    "seed": "102791020407895100668381433469814970355691095619882254907262609966470885644926",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x573d47f9131318e1d83249725705155dfbbef23735239965696b20cbecc2ba47"
+  },
+  {
+    "duelId": "120",
+    "gameType": 0,
+    "seed": "60117294475346614556350440115655870599449683088471854563323533382395704840851",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x1d097f21a8a46c91839445e8d35068369c40a28962a79fef9bb3ee7270e3f5c2"
+  },
+  {
+    "duelId": "119",
+    "gameType": 0,
+    "seed": "329474278354086608692514065874070299313022605590642285193176715020255962890",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x01142a0bd833a8cec9b7502d8639e1a9979f44dd2b9d41393a1b5c7978c85dd2"
+  },
+  {
+    "duelId": "118",
+    "gameType": 0,
+    "seed": "18956977109958710604945261129206427211347337698311448641740779340384823884114",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xac64c776631dff03a93cd20f1064e46088429133bb936c8ab9c1c00dc3e8bce6"
+  },
+  {
+    "duelId": "117",
+    "gameType": 0,
+    "seed": "35387825789550083981254096186431434475749035365418715423543267024129794940467",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x38c06f2a474737a374681782ae23dd9de2642aeb6408b57f39b7ed5d88e80d0b"
+  },
+  {
+    "duelId": "116",
+    "gameType": 0,
+    "seed": "46683115472433284827828053339900779569234157738705856829445826440293431902189",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x1e1a20d2aa2600df7e00817d74402861871a853ed24cfb9a0c98a26f5c51af00"
+  },
+  {
+    "duelId": "115",
+    "gameType": 0,
+    "seed": "38651627039450919255859434836611183516140989800745663078739155908017267465310",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x9ef92c3179924b2ea22676ca3cff2cfcfa07af9ad2f7fa6a87e460896b340ae5"
+  },
+  {
+    "duelId": "114",
+    "gameType": 0,
+    "seed": "95038723903514813002737262876471108113046274701392606156351059068340131973538",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x285926ac0939c57566f5b156c25d01c7c76bb08d915f1fd992a1ade747467288"
+  },
+  {
+    "duelId": "113",
+    "gameType": 0,
+    "seed": "25841285613830313119085052559694258159472773936790399727877673073387865705859",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x9a05ed0acd0b3eb6c9c9270b90b325bbbd633bc855982d2050fd22bebb4c7d9c"
+  },
+  {
+    "duelId": "112",
+    "gameType": 0,
+    "seed": "26027266444498600450360826455229894477426413181817844347748039192583962045456",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x4df6b320d525a97a4590b52e222f23c73885fb0469a015ba4da25fbbe6a6265a"
+  },
+  {
+    "duelId": "111",
+    "gameType": 0,
+    "seed": "103152347368428765777686160580540487332079715288590562694514875850131037521428",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x521fa9be1d9950c0ee070b7a3464bc3a23508aa0c45f935bf45f5866ef1419e3"
+  },
+  {
+    "duelId": "110",
+    "gameType": 0,
+    "seed": "21890725455556395946454035371259487825158961233275825615207130306545080680233",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x46880666ec53e78a65e5c9e57c51cb821c2efb0a9e5f6d4edde781b11c6b2e19"
+  },
+  {
+    "duelId": "108",
+    "gameType": 0,
+    "seed": "48553631118482352392046199556692615280519923936425625622640675948225706834604",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xfef6f9fdd93428476bd1605cac107ffca07a3fdeb0a936dcb96147f2d8ba21b8"
+  },
+  {
+    "duelId": "109",
+    "gameType": 0,
+    "seed": "87020945170890539034356593219296358267178286459490721214859573922816641828158",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xd5151ebec2b82dda8a96774a0cfc3c8e32626af424291c6099df3b23e7d29fd3"
+  },
+  {
+    "duelId": "107",
+    "gameType": 0,
+    "seed": "56244848636596057140215244169669304140350533850867499569218927632539295989773",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x3164277d8661b929a1d2b2600f110c36a51590300e06ecfd3be6a9fc715f648a"
+  },
+  {
+    "duelId": "106",
+    "gameType": 0,
+    "seed": "106366858441637543791165014303901637513286839155122723684255456441050459253019",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x6e55ca09ffd9d4b0ff2c58a7a3d318fdf6e4663093be714ce709b0b8486a475b"
+  },
+  {
+    "duelId": "105",
+    "gameType": 0,
+    "seed": "103664039484265532287624217080280536590822073317760679265409841029096868257491",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x9cc3d8b787ddb07238c777bbf2db24814f38f20d467fd9601f5ef7cec1aeb9d6"
+  },
+  {
+    "duelId": "101",
+    "gameType": 0,
+    "seed": "92453292187289207907302925123367144329324690814536353631025235063654879380439",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x760e68cea3296c4ae1daaa58c89be7680c837eab7bcd6bb714a72b88f92830cd"
+  },
+  {
+    "duelId": "102",
+    "gameType": 0,
+    "seed": "90039264702652634841950419937311973970689267675770292526550345159042458027749",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xdc91c38ef0f76f98849367e306fafaedf624af6f1c674efa192ade23235e61ab"
+  },
+  {
+    "duelId": "103",
+    "gameType": 0,
+    "seed": "37516118712752955710755500144735667972555462123415347658933845138527113077902",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x335a1d5fd1cb11156fbcfecb207b3400d72c65a1bc4dc5b6d0ba952147eda71c"
+  },
+  {
+    "duelId": "104",
+    "gameType": 0,
+    "seed": "58179274833743964236017344566540574329458008104739679517095561662114057775992",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xce6e709dbb55ce8f13bc6fd07e08aaa4ea13887eedb53ea31852a705e7516e79"
+  },
+  {
+    "duelId": "100",
+    "gameType": 0,
+    "seed": "107949222164578912843532892949080354245396186830687103731038858799728174757917",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xab50f4415addc5c37be232682e0caba11f0eb9689c241b9026d96dff438a1b61"
+  },
+  {
+    "duelId": "99",
+    "gameType": 0,
+    "seed": "69130966440244932283833300466723980853410647491082451230809859931308146778224",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xd003f0c6cfc42ff897f491e872a67ebdf9ca6d5c70ab6a3de70e34ecb632c6e6"
+  },
+  {
+    "duelId": "96",
+    "gameType": 0,
+    "seed": "52838113734169238872529611666664106453299810379590689568450569547713783711201",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x0f72bf030978214dea126ce8fa3d2c90602b6c2449c67e3ec3b56a66e683711f"
+  },
+  {
+    "duelId": "97",
+    "gameType": 0,
+    "seed": "79715921162699581359712385692435301305619216713794783389906628808125999702012",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x9aabdbddcf23d264ee88fd33732852c7f1b3d29eb4d71a6cc0d29134743925ec"
+  },
+  {
+    "duelId": "98",
+    "gameType": 0,
+    "seed": "3881754307968791869756117497272506327147892542973314700211793182858336850700",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x814dd20015c9ebf06074608706091fc3a4d184dedf796e7e814857f2151d65e9"
+  },
+  {
+    "duelId": "94",
+    "gameType": 0,
+    "seed": "79469206276961867795205690197007292724590297422938561623836684655319822936491",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xfb24ac53f14f7daa92b2169f9a8528c9b7c99730ee9255f0937dc0fe62e63729"
+  },
+  {
+    "duelId": "95",
+    "gameType": 0,
+    "seed": "74516982853073752463454671146765579890398978833583693079474202574140170291547",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xb74e8e14d76ec0f954f78e5d9faf8a81c5685404d6917eb0f2afa6c157d04b87"
+  },
+  {
+    "duelId": "91",
+    "gameType": 0,
+    "seed": "18409387474476412923139532026748765975748390044300618573220976314470427693530",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x4e488f899ff485a797c7b364cd83a20c21d8bac66fc49b9dd903194966c40a06"
+  },
+  {
+    "duelId": "92",
+    "gameType": 0,
+    "seed": "37297121693077719784361628687805867025931144202653188646652469653877981126612",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x834769dc897e0858a36c057d4ce357dfffef50c532ed221b97e794a7a699c519"
+  },
+  {
+    "duelId": "93",
+    "gameType": 0,
+    "seed": "35747328981325668367719442085233711373071988019827546165568792844940502913923",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x17d671541408b483ae7d85f19ed0ea95bef2b599ea1df438b272676a75688884"
+  },
+  {
+    "duelId": "88",
+    "gameType": 0,
+    "seed": "1094236605163646771191695560380243047038032288303388478952256755638799871351",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x02c86471fc9c749163b0c3e4763f64e9d7d3b5ffccfa8a99f54a5a881d8b4b78"
+  },
+  {
+    "duelId": "89",
+    "gameType": 0,
+    "seed": "35822578003792485764337248015766090049786010039096217788663801783011271899442",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x3a9f4f7321352ef3f6de647e08070effaf5f6bcc2e0726326213ecc6901b7b22"
+  },
+  {
+    "duelId": "90",
+    "gameType": 0,
+    "seed": "35383278294734684692945460499885822306112615081603779531826451062795605482654",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x6bd3fffe6b3a3cc06a0cd413a42bea97ffa2f10ad9b386dd145e8788faa90a49"
+  },
+  {
+    "duelId": "87",
+    "gameType": 0,
+    "seed": "86311111324946790612521759524501892781541856721242681733824056280953625426946",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xb544148480f9b60dbd45b1240d95abaa5784e4885f52618bcaa5a2e37aa48459"
+  },
+  {
+    "duelId": "79",
+    "gameType": 2,
+    "seed": "23126551967117681685825946387488544570865978810431529425567514464838504611096",
+    "player1Value": "38",
+    "player2Value": "34",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xe6b1da360da6aa89451c8bad03f022b6a7b13deee3b29ca80c540f602ac3f8b4"
+  },
+  {
+    "duelId": "78",
+    "gameType": 2,
+    "seed": "16819819932813011707702594682790478042070468811908653786515584477122487801922",
+    "player1Value": "65",
+    "player2Value": "88",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x368d107e1c38263f43f7508dd58bd2c027f24a96a4e045e92816b2c14be245f3"
+  },
+  {
+    "duelId": "77",
+    "gameType": 1,
+    "seed": "85042379617193410107233143744510780094511415997754715642777070017596586772715",
+    "player1Value": "3",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xc20f44b147c08a5c9132f1b8aae855973926e1a7addb674d018b18fb60c55707"
+  },
+  {
+    "duelId": "75",
+    "gameType": 0,
+    "seed": "107927762595349788153095562691393786558103890974569947245472680523813171549349",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x85de6afeb0a1687c50b01d539022abe5b7ecc9020201724d8668b76d5eeebeff"
+  },
+  {
+    "duelId": "73",
+    "gameType": 0,
+    "seed": "108381602152118972377478196175330089986578913307803384703818953039391562315667",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x663ca156cab3fa83487dafd1827814640e18bf9623739e4814eb17499a0acebe"
+  },
+  {
+    "duelId": "74",
+    "gameType": 2,
+    "seed": "57156277517322562083119521673654121132863202947017230634649425992614573159684",
+    "player1Value": "57",
+    "player2Value": "41",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x34126e09b8cee9374cde585d28f5370b77ba106f8bd5bb176d57492d6d9b0e86"
+  },
+  {
+    "duelId": "71",
+    "gameType": 2,
+    "seed": "74916998203568334344081763356099004450074763165250100963526057996888819103588",
+    "player1Value": "64",
+    "player2Value": "52",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xb50a3113bfec4730c31823f158033daa059c3111a0e76bcc98ec5e3d83a7e38b"
+  },
+  {
+    "duelId": "72",
+    "gameType": 2,
+    "seed": "101377665742411521128376939654904896110006833014676486188485055454322375939620",
+    "player1Value": "90",
+    "player2Value": "10",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xd0a561976111b82737854140dc4768352a5b2660740d4febe16d423625d9823f"
+  },
+  {
+    "duelId": "70",
+    "gameType": 2,
+    "seed": "23982020127549338967080512417305538304955798996163934140726471148062505988459",
+    "player1Value": "74",
+    "player2Value": "33",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xe152b0feddc53b026d7a7f8e4c09e99a16e05e11ad7ee920a443718f0ccc45c6"
+  },
+  {
+    "duelId": "53",
+    "gameType": 2,
+    "seed": "99310844502725539662552829612789618275038930015580463750158054752010949960760",
+    "player1Value": "99",
+    "player2Value": "59",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xfda48f22fc5900920500b6a4b1706cba03c1b179cee01451f248adf20ad47015"
+  },
+  {
+    "duelId": "54",
+    "gameType": 0,
+    "seed": "66391629246012461938845178296506732630284440602470374487491463193137195530489",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x7dd79f6c325dcbf951c992cce46ecdc861a943fd620361fcc42ec133e8d7dcfe"
+  },
+  {
+    "duelId": "55",
+    "gameType": 1,
+    "seed": "35452977144618979271085705976567186077195705271889628553568836871968250910019",
+    "player1Value": "3",
+    "player2Value": "5",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x1e2bb35cbb331c72dd9dbe847a2b3fb8d9612c3a2421079746f42e479cdcf6fa"
+  },
+  {
+    "duelId": "56",
+    "gameType": 0,
+    "seed": "35531341272432260326277416818825441158174007247786699941897360023167692377225",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x46f8bcd7f9c0debc1eadf96147ad8fab924cab00608d5da42c82d9a83562e413"
+  },
+  {
+    "duelId": "57",
+    "gameType": 0,
+    "seed": "113184471494717231525568106585072990782606260772883002156570516434519580417746",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x2cfefea66f6a3d7c131e84ab4f8d1afe076f3d8193638b77bacbf37e5f1c142f"
+  },
+  {
+    "duelId": "51",
+    "gameType": 1,
+    "seed": "97827635559941194809432604769741632647747452292061429071471129850339170720545",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x304573f476bfdbcaa56fb161621b5aa7c4a8a749cffcbb8de50712f7bd42a66b"
+  },
+  {
+    "duelId": "52",
+    "gameType": 2,
+    "seed": "59857387555039112028538676485706088235155387635916623939361494400402281638516",
+    "player1Value": "3",
+    "player2Value": "20",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x0ce4430f8d3d1fce6c654c19fd2ea0c5e38d1641160c75a42519642245555ef3"
+  },
+  {
+    "duelId": "44",
+    "gameType": 1,
+    "seed": "100596814964225201230744881633174591294639201963563497075424842164892839558769",
+    "player1Value": "3",
+    "player2Value": "5",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xb765bd8bb18d515f7f71f7120bb6b21bc6a9f1097900b16e966b3163a54ad76b"
+  },
+  {
+    "duelId": "45",
+    "gameType": 1,
+    "seed": "105176228341894357051845227519835708311740848756644305321147925837929104845276",
+    "player1Value": "5",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x9cd5943e48c3c1ee67d3a644899ffda981e7a60aedd0a96a25053e87dceb75cc"
+  },
+  {
+    "duelId": "46",
+    "gameType": 0,
+    "seed": "41670755034434975747033493441046528565885166412226427679974678115764842655404",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x7d0b62e339139ec07f60dbe4913e6825f904072fabc5d56b39f478e82a018863"
+  },
+  {
+    "duelId": "47",
+    "gameType": 1,
+    "seed": "53596235325367874661257064344444408597367261248654542572108347517209638959845",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x7a3d45d3d7ba18dec810e40dc722719dd61047ca9773f685e5ea5ad5dabbe82d"
+  },
+  {
+    "duelId": "48",
+    "gameType": 0,
+    "seed": "87941770813805327749584858948804554663655223658336975076069202613714486202490",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x8119345a2661f0330b1c2d634302799e9f7d2d8955e1da235fecc9abd90f5c66"
+  },
+  {
+    "duelId": "49",
+    "gameType": 2,
+    "seed": "98377146186379544275313249430930806533083593415355401229018632972964337694463",
+    "player1Value": "19",
+    "player2Value": "83",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x54b70e28948e87247ba87d43b036051259a822c2fa37db3567e508cf05543f7b"
+  },
+  {
+    "duelId": "50",
+    "gameType": 0,
+    "seed": "110108725286992010396105236111376317668484055843491736285607158177073442136211",
+    "player1Value": "1",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x39d2c525beadc8ec72891700de9af34431df8b34cc8c2aadb5e430a8db0cc18e"
+  },
+  {
+    "duelId": "37",
+    "gameType": 2,
+    "seed": "85204684855414471634370172608187012240884765646948485522596228492026976160267",
+    "player1Value": "29",
+    "player2Value": "97",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xbac11b05c1083ccc88b34995aa2362a94b2e552a98b189f732d415e0dd0c70a1"
+  },
+  {
+    "duelId": "38",
+    "gameType": 2,
+    "seed": "62217457317017831429996351668563688723397106313787773025986494326741541908831",
+    "player1Value": "34",
+    "player2Value": "66",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xfbb5e8e5c37bf5163c9e1d8ecc815fa43ed82cc55c0181c4883ab0d1a24c2f63"
+  },
+  {
+    "duelId": "39",
+    "gameType": 1,
+    "seed": "66733624075055051960160585071820087335110899605893962975090738963479005796515",
+    "player1Value": "5",
+    "player2Value": "0",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xf2793bd7e8fc23f35fda6016312856e1c82f011915c6f53beb80d07dc622808d"
+  },
+  {
+    "duelId": "40",
+    "gameType": 0,
+    "seed": "69265841374476924841032773301004739563435606251274542024483466918620445876657",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x59249f69f56de66fa1ff037ee74431dec8006f16da90e9278cf2f1b7b1f1d1b8"
+  },
+  {
+    "duelId": "41",
+    "gameType": 0,
+    "seed": "66477257616016142548010496181987211555597028298176118334394166366175277671325",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0x78d124bcaf8d4b54c06d9f0be6806027107e7f5d2e41b4a557a5f9d769789c34"
+  },
+  {
+    "duelId": "42",
+    "gameType": 1,
+    "seed": "32568935435146470812406334587522537235871700781344171157639529349461383912494",
+    "player1Value": "4",
+    "player2Value": "5",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xcca2a448bf8e2f861d07fdca6e6ce540e25539e4dc92c84454097d14d67a9301"
+  },
+  {
+    "duelId": "43",
+    "gameType": 0,
+    "seed": "3650682944252378960123795599203749848127444398696965703611628086608231164156",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xe4641ea18cbe2e9ebfe4961217a4af08586b3835e893bc48cb890732e9db4628"
+  },
+  {
+    "duelId": "36",
+    "gameType": 0,
+    "seed": "83512125951224597853455045057492949300044330389031046589198759792754643701679",
+    "player1Value": "0",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
+    "transactionHash": "0xe75c115e19542b353480e70654f77db9dea841f1c4a8f269d50ce81e76a79c76"
+  },
+  {
+    "duelId": "35",
+    "gameType": 2,
+    "seed": "104775390001653044755639376340094061587546180503180410823547766697737540358235",
+    "player1Value": "93",
+    "player2Value": "28",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0xe1b80b9053f6a95d26c35a323fddc52b120094a53fea32694e2eedce12da4d1a"
+  },
+  {
+    "duelId": "32",
+    "gameType": 1,
+    "seed": "60723574972659718698296555307901156857022897839712567052054701144349675296272",
     "player1Value": "2",
     "player2Value": "3",
     "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000b2",
-    "transactionHash": "0xaaaa2"
+    "transactionHash": "0x63b97708ed4db980dea76c82892c87f2def667c633dc059d189c5afcbebfded6"
+  },
+  {
+    "duelId": "33",
+    "gameType": 1,
+    "seed": "84667848576841287053713955587419641640077350726672698884568413350912606158711",
+    "player1Value": "4",
+    "player2Value": "1",
+    "resolvedDuelWinnerSentinel": "0x00000000000000000000000000000000000000a1",
+    "transactionHash": "0x5421bf0fc30f375e645dc4153543fb82c4d5230811041365ef9d762dcb584778"
   }
 ]

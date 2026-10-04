@@ -16,7 +16,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { GameType } from './duel.js';
+import { GameType } from './duel.js';
 import { createDefaultRegistry } from './game-plugin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -69,20 +69,33 @@ describe('duel seed interpretation — real VRF seeds through shared duel game p
   });
 
   it('assignment ⊢ winner consistency holds for every real duel seed', () => {
-    // Duel invariant: the plugin winner must equal the dueler holding the
-    // winning assignment value — resolve() and getAssignment() are two views
-    // of the same math, pinned together on real chain data.
+    // Duel win rules per game type, pinned together with getAssignment on
+    // real chain data:
+    //   - CoinFlip: the HOLDER wins — winner index is (seed >> 8) % 2, the
+    //     holder does NOT necessarily hold the greater face value.
+    //   - Dice / HigherLower: numeric comparison — greater assignment wins.
+    //   - RockPaperScissors: cyclic mod-3 relation — P1 wins iff
+    //     (p1 - p2 + 3) % 3 === 1 (rock > scissors > paper > rock).
     for (const duelSeed of duelSeeds?.seeds ?? []) {
       const gameType = duelSeed.gameType as GameType;
       const seed = BigInt(duelSeed.seed);
       const [player1Value, player2Value] = duelGameRegistry.getAssignment(gameType, seed);
       const duelWinner = duelGameRegistry.resolve(gameType, seed, PLAYER1, PLAYER2);
-      if (player1Value > player2Value) expect(duelWinner).toBe(PLAYER1);
-      else if (player2Value > player1Value) expect(duelWinner).toBe(PLAYER2);
-      else
-        expect.fail(
-          `tie assignment for duel seed ${duelSeed.seed} — distinctPair invariant violated`,
-        );
+
+      let expectedDuelWinner: `0x${string}`;
+      if (gameType === GameType.COIN_FLIP) {
+        expectedDuelWinner = (seed >> 8n) % 2n === 0n ? PLAYER1 : PLAYER2;
+      } else if (gameType === GameType.ROCK_PAPER_SCISSORS) {
+        expectedDuelWinner = (player1Value - player2Value + 3n) % 3n === 1n ? PLAYER1 : PLAYER2;
+      } else if (gameType === GameType.DICE || gameType === GameType.HIGHER_LOWER) {
+        expectedDuelWinner = player1Value > player2Value ? PLAYER1 : PLAYER2;
+      } else {
+        expect.fail(`unmapped duel win rule for gameType ${gameType}`);
+      }
+
+      expect(duelWinner).toBe(expectedDuelWinner);
+      // distinctPair invariant: assignments are never equal (no ties).
+      expect(player1Value).not.toBe(player2Value);
     }
   });
 
