@@ -13,6 +13,16 @@ import {
 const P1 = '0x1111111111111111111111111111111111111111' as const;
 const P2 = '0x2222222222222222222222222222222222222222' as const;
 
+/** Run fn and return the thrown value (undefined when nothing was thrown). */
+function captureError(fn: () => unknown): unknown {
+  try {
+    fn();
+    return undefined;
+  } catch (err) {
+    return err;
+  }
+}
+
 describe('CoinFlipPlugin', () => {
   const plugin = new CoinFlipPlugin();
 
@@ -223,14 +233,11 @@ describe('createDefaultRegistry', () => {
   it('exposes each registered plugin via get()', () => {
     const registry = createDefaultRegistry();
     expect(registry.get(GameType.COIN_FLIP).gameType).toBe(GameType.COIN_FLIP);
-    expect(() => registry.get(GameType.CHESS as never)).toThrow(UnregisteredGameTypeError);
-    try {
-      registry.get(GameType.CHESS as never);
-      expect.fail('should have thrown');
-    } catch (err) {
-      expect(err).toBeInstanceOf(UnregisteredGameTypeError);
-      expect((err as UnregisteredGameTypeError).gameType).toBe(GameType.CHESS as never);
-    }
+
+    const thrown = captureError(() => registry.get(GameType.CHESS as never));
+    expect(thrown).toBeInstanceOf(UnregisteredGameTypeError);
+    // The typed payload carries the offending game type (R3-get-throw).
+    expect((thrown as UnregisteredGameTypeError).gameType).toBe(GameType.CHESS as never);
   });
 
   it('resolves every instant game without ever assigning the same value twice', () => {
