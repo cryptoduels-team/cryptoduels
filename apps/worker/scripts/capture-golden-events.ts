@@ -10,7 +10,8 @@
  *   pnpm --filter worker exec tsx scripts/capture-golden-events.ts \
  *     [--chain saigon|mainnet] [--blocks 200000] [--from-block N] [--min N]
  *
- * Output: tests/golden/fixtures/<chain>/<EventName>.json
+ * Output: tests/golden/captured-duel-events/<chain>/<EventName>.json
+ *         + tests/golden/captured-duel-events/capture-manifest.<chain>.json (scan provenance)
  */
 
 import { mkdir, writeFile } from 'node:fs/promises';
@@ -144,11 +145,15 @@ async function main(): Promise<void> {
   const vault = VAULT_PROXY_BY_CHAIN[args.chain];
 
   const latestBlock = await client.getBlockNumber();
-  const scanLowerDefault =
-    latestBlock > BigInt(args.blocks) ? latestBlock - BigInt(args.blocks) : 0n;
+  const lowerBound =
+    args.fromBlock !== undefined
+      ? BigInt(args.fromBlock)
+      : latestBlock > BigInt(args.blocks)
+        ? latestBlock - BigInt(args.blocks)
+        : 0n;
   console.log(
     `Capturing vault events on ${args.chain} (chainId ${client.chain.id}) — ` +
-      `backward scan to block ${scanLowerDefault} (vault ${vault})`,
+      `backward scan to block ${lowerBound} (vault ${vault})`,
   );
 
   const outDir = path.join(FIXTURES_ROOT, CAPTURED_DIR_NAME, args.chain);
@@ -164,15 +169,13 @@ async function main(): Promise<void> {
   const quotaMet = (): boolean =>
     QUOTA_EVENT_NAMES.every((n) => (captured.get(n)?.length ?? 0) >= args.minPerEvent);
 
-  let chunkEnd = latestBlock;
-  let scanned = 0n;
-  const lowerBound =
-    args.fromBlock !== undefined
-      ? BigInt(args.fromBlock)
-      : latestBlock > BigInt(args.blocks)
-        ? latestBlock - BigInt(args.blocks)
-        : 0n;
+  /** Blocks never scanned because their chunk failed all retries — reviewable evidence. */
+  const gaps: Array<{ fromBlock: string; toBlock: string; error: string }> = [];
+  let unknownTopic0Count = 0;
+  let scannedBlocks = 0n;
+  let waves = 0;
 
+  let chunkEnd = latestBlock;
   while (chunkEnd >= lowerBound && !quotaMet()) {
     const starts: bigint[] = [];
     for (let i = 0; i < args.concurrency && chunkEnd >= lowerBound; i++) {
@@ -183,8 +186,10 @@ async function main(): Promise<void> {
     const results = await Promise.allSettled(
       starts.map(async (start) => {
         const end = start + CHUNK - 1n > latestBlock ? latestBlock : start + CHUNK - 1n;
-        // Retry with backoff — public RPC rate limits (429 / -32005) are
-        // expected under concurrency; a lost chunk is an unscanned gap.
+        // Retry with backoff — transient RPC failures (viem HttpRequestError,
+        // LimitExceededRpcError, TimeoutError and plain 429/-32005 payloads)
+        // are expected under concurrency; a chunk that exhausts retries
+        // becomes an explicit, reviewable gap instead of silent data loss.
         let lastErr: unknown;
         for (let attempt = 0; attempt < 5; attempt++) {
           try {
@@ -193,7 +198,7 @@ async function main(): Promise<void> {
               fromBlock: start,
               toBlock: end,
             });
-            return { start, logs };
+            return { start, end, logs };
           } catch (err) {
             lastErr = err;
             await new Promise((r) => setTimeout(r, 500 * 2 ** attempt));
@@ -203,24 +208,42 @@ async function main(): Promise<void> {
       }),
     );
 
-    const okCount = results.filter((r) => r.status === 'fulfilled').length;
-    scanned += CHUNK * BigInt(okCount);
-    for (const result of results) {
+    for (let i = 0; i < results.length; i++) {
+      const start = starts[i];
+      const end = start + CHUNK - 1n > latestBlock ? latestBlock : start + CHUNK - 1n;
+      const result = results[i];
       if (result.status === 'rejected') {
-        console.warn(`  chunk failed after retries (gap): ${String(result.reason).slice(0, 140)}`);
+        gaps.push({
+          fromBlock: start.toString(),
+          toBlock: end.toString(),
+          error: String(result.reason).slice(0, 200),
+        });
+        console.warn(
+          `  GAP blocks ${start}..${end} after retries: ${String(result.reason).slice(0, 140)}`,
+        );
         continue;
       }
+      scannedBlocks += end - start + 1n;
       for (const log of result.value.logs) {
         const topic0 = log.topics[0];
         if (!topic0) continue;
-        captured.get(nameForTopic(topic0))?.push(toCapturedLog(log as Record<string, unknown>));
+        const eventName = nameForTopic(topic0);
+        const bucket = captured.get(eventName);
+        if (bucket) {
+          bucket.push(toCapturedLog(log as Record<string, unknown>));
+        } else {
+          unknownTopic0Count += 1;
+        }
       }
     }
-    if (okCount > 0) {
+
+    waves += 1;
+    // Throttled progress: one line per 25 waves instead of per wave.
+    if (waves % 25 === 0) {
       const counts = VAULT_DUEL_EVENT_NAMES.map((n) => `${n}:${captured.get(n)?.length ?? 0}`).join(
         ' ',
       );
-      console.log(`  scanned ~${scanned} blocks — ${counts}`);
+      console.log(`  scanned ${scannedBlocks} blocks (${waves} waves) — ${counts}`);
     }
   }
 
@@ -253,6 +276,45 @@ async function main(): Promise<void> {
     chainId: client.chain.id,
   });
   console.log(`  duel seeds: ${seeds.length} -> ${path.relative(process.cwd(), seedsFile)}`);
+
+  // Scan provenance manifest: exact coverage, dropped unknown topics, and the
+  // explicit gap list (blocks whose chunk failed all retries) so a reviewer
+  // can quantify capture completeness without re-running the scan.
+  const manifestFile = path.join(
+    FIXTURES_ROOT,
+    CAPTURED_DIR_NAME,
+    `capture-manifest.${args.chain}.json`,
+  );
+  await writeFile(
+    manifestFile,
+    `${JSON.stringify(
+      {
+        schemaVersion: 1,
+        chain: args.chain,
+        chainId: client.chain.id,
+        vaultAddress: vault,
+        fromBlock: fromBlock.toString(),
+        toBlock: latestBlock.toString(),
+        scannedBlocks: scannedBlocks.toString(),
+        gapBlocks: gaps
+          .reduce((sum, g) => sum + (BigInt(g.toBlock) - BigInt(g.fromBlock) + 1n), 0n)
+          .toString(),
+        unknownTopic0Count,
+        eventCounts: Object.fromEntries(
+          VAULT_DUEL_EVENT_NAMES.map((n) => [n, captured.get(n)?.length ?? 0]),
+        ),
+        gaps,
+        capturedAt: new Date().toISOString(),
+      },
+      null,
+      2,
+    )}\n`,
+    'utf8',
+  );
+  console.log(
+    `  manifest -> ${path.relative(process.cwd(), manifestFile)}` +
+      ` (scanned ${scannedBlocks}, gaps ${gaps.length}, unknown-topic0 ${unknownTopic0Count})`,
+  );
 
   console.log(`Done. ${grandTotal} event log(s) captured.`);
 }
