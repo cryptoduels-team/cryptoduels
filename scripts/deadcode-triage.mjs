@@ -4,7 +4,7 @@
 // Exit is 0 even with grep failures, but the report carries grepFailures so
 // consumers can refuse a triage produced with incomplete evidence.
 
-import { execSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 const report = JSON.parse(readFileSync('report/basta-report.json', 'utf8'));
@@ -17,26 +17,26 @@ const findings = report.findings.filter(
 let grepFailures = 0;
 
 /**
- * git grep wrapper. Exit 1 means "no matches" (normal); any other failure is
+ * git grep wrapper. Uses spawnSync WITHOUT a shell: on Windows, execSync
+ * routes through cmd.exe, which mangles the escaped quote inside the pattern
+ * and silently hides double-quoted imports (real bug found by the batch-1
+ * type-check). Exit 1 means "no matches" (normal); any other failure is
  * reported on stderr and counted — silently returning '' on a broken git
  * would turn a real triage into a false "zero references" (resilience).
  */
 function gitGrepLine(pattern) {
-  try {
-    return execSync(`git grep -n -I -E ${JSON.stringify(pattern)} -- . `, {
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-  } catch (err) {
-    if (err.status === 1) return ''; // no matches
-    grepFailures += 1;
-    process.stderr.write(
-      `[deadcode-triage] git grep failed (status ${err.status ?? '?'}): ${pattern}\n` +
-        String(err.stderr ?? ''),
-    );
-    return '';
-  }
+  const r = spawnSync('git', ['grep', '-n', '-I', '-E', pattern, '--', '.'], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  if (r.status === 0) return r.stdout;
+  if (r.status === 1) return ''; // no matches
+  grepFailures += 1;
+  process.stderr.write(
+    `[deadcode-triage] git grep failed (status ${r.status ?? r.error ?? '?'}): ${pattern}\n` +
+      String(r.stderr ?? ''),
+  );
+  return '';
 }
 
 /** git grep output line: "path:line:content" (\r-trimmed for Windows) */
