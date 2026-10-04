@@ -63,6 +63,7 @@ const mockOnLocalInput = vi.fn((state, targetY, _now) => {
 const mockCreatePredictor = vi.fn((initialY: number) => ({
   snapshot: null,
   localPaddleY: initialY,
+  lastTargetY: initialY,
   lastAckedSeq: 0,
   nextSeq: 0,
   buffer: [],
@@ -1234,5 +1235,62 @@ describe('usePongProductionState', () => {
       result.current.onPaddleTarget(100);
     });
     expect(mockSend).not.toHaveBeenCalled();
+
+    // R1 review: the canvas keeps rendering the frozen final state — draw
+    // still fires, but ball and integration stay frozen (onFrame early-returns).
+    const { drawFrame } = await import('@/games/pong/drawFrame');
+    const ballBefore = (await lastDrawnState())?.ball.x;
+    for (let i = 0; i < 3; i++) {
+      now += 33;
+      driveFrame(now);
+    }
+    expect(vi.mocked(drawFrame).mock.calls.length).toBeGreaterThan(1);
+    expect((await lastDrawnState())?.ball.x).toBe(ballBefore);
+  });
+
+  it('NP.14 — serving overlay persists across frames without new snapshots', async () => {
+    // R1 review: the overlay is armed once by a snapshot and must hold for
+    // SERVE_PAUSE_MS across subsequent frames that receive NO new WS traffic,
+    // then clear exactly past the deadline.
+    const usePongProductionState = await importHook();
+    const canvasRef = { current: makeCanvasStub() };
+    const onGameOver = vi.fn();
+
+    renderHook(() =>
+      usePongProductionState({
+        canvasRef,
+        keysDownRef: { current: new Set<string>() },
+        duelId: 'duel-1',
+        playerAddress: '0xplayer' as `0x${string}`,
+        opponentAddress: '0xopponent' as `0x${string}`,
+        playerSide: 'first',
+        onGameOver,
+      }),
+    );
+
+    act(() => {
+      capturedListener?.(makeGameStartMsg('left'));
+    });
+
+    const t0 = performance.now();
+    act(() => {
+      capturedListener?.({
+        type: 'pong:state_snapshot',
+        payload: makeSnapshot(2, 250, 250, { serving: true, score: { p1: 0, p2: 1 } }),
+      });
+    });
+
+    // 50 consecutive frames over 800+ ms with no further snapshots.
+    let now = t0;
+    for (let i = 0; i < 50; i++) {
+      now += 17; // 50 × 17 ms ≈ 850 ms
+      driveFrame(now);
+      const serving = (await lastDrawnState())?.serving;
+      if (now - t0 <= 800) {
+        expect(serving, `frame at +${now - t0}ms`).toBe(true);
+      } else {
+        expect(serving, `frame at +${now - t0}ms`).toBe(false);
+      }
+    }
   });
 });
