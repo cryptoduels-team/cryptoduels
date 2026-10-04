@@ -158,6 +158,38 @@ test('pre-push.sh — file-size gate wiring', () => {
 });
 
 /* ------------------------------------------------------------------ */
+/*  11b — pre-push wires the DRY new-clones gate (jscpd baseline)      */
+/* ------------------------------------------------------------------ */
+
+test('pre-push.sh — DRY new-clones gate wiring', () => {
+  const content = readFileSync(`${ROOT}/scripts/hooks/pre-push.sh`, 'utf8');
+  assert.ok(
+    content.includes('test:dry:gate'),
+    'pre-push.sh must run pnpm test:dry:gate (jscpd --baseline-from-ref --fail-on-new-clones)',
+  );
+  // The gate must degrade gracefully on shallow/fresh clones: origin/main
+  // missing or pnpm absent → warn + continue, never block unrelated pushes.
+  assert.ok(
+    content.includes('rev-parse --verify --quiet origin/main'),
+    'DRY gate must guard on origin/main availability (fail-open for fresh clones)',
+  );
+  const pkg = JSON.parse(readFileSync(`${ROOT}/package.json`, 'utf8'));
+  assert.equal(
+    typeof pkg.scripts['test:dry:gate'],
+    'string',
+    'package.json must declare scripts.test:dry:gate for the pre-push DRY gate',
+  );
+  assert.ok(
+    pkg.scripts['test:dry:gate'].includes('--baseline-from-ref origin/main'),
+    'test:dry:gate must compare against the origin/main baseline',
+  );
+  assert.ok(
+    pkg.scripts['test:dry:gate'].includes('--fail-on-new-clones'),
+    'test:dry:gate must fail on new clones',
+  );
+});
+
+/* ------------------------------------------------------------------ */
 /*  11b — the TruffleHog scan uses the versioned exclude list          */
 /*                                                                    */
 /*  Without it the scan walks ~8 GB of build caches (4m33s), which is  */

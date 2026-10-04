@@ -2,7 +2,7 @@
 # CryptoDuels pre-push security chain (versioned, installed by simple-git-hooks).
 #
 # Chain: PATH bootstrap → F3-G7 file-size gate → type-check gate →
-#         Semgrep security scan → TruffleHog secret scan.
+#         DRY new-clones gate → Semgrep security scan → TruffleHog secret scan.
 #
 # First-party file. simple-git-hooks writes the wrapper; this is the gate body.
 #
@@ -43,6 +43,25 @@ if command -v pnpm &>/dev/null; then
   echo "Type-check passed."
 else
   echo "WARNING: pnpm not found on PATH — skipping type-check gate." >&2
+fi
+
+# === DRY new-clones gate (fail-hard) ===
+# Blocks the push when the working tree introduces clones absent from
+# origin/main (jscpd --baseline-from-ref + --fail-on-new-clones). Legacy
+# duplication (the ~110 pre-existing clones) is tolerated; only NEW clones
+# block. Stateless: no committed baseline file to maintain. jscpd is a
+# devDependency — if it or origin/main is missing, warn and continue so the
+# gate never breaks pushes from a shallow/fresh clone.
+if command -v pnpm &>/dev/null && git rev-parse --verify --quiet origin/main &>/dev/null; then
+  echo "Running DRY new-clones gate (jscpd vs origin/main)..."
+  if ! pnpm test:dry:gate 2>&1; then
+    echo "DRY gate blocked the push: new code clones vs origin/main."
+    echo "Extract the duplicated block or add the clone fingerprint via 'pnpm test:dry' triage." >&2
+    exit 1
+  fi
+  echo "DRY gate passed: no new clones."
+else
+  echo "WARNING: pnpm or origin/main unavailable — skipping DRY new-clones gate." >&2
 fi
 
 # === Semgrep security scan ===

@@ -128,7 +128,7 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 | Hook | Chain |
 |------|-------|
 | pre-commit | PATH bootstrap → collect_staged → Biome staged → audit-allowlist expiry → supply-chain freshness → .only/.skip/.todo → storage-drift → Solhint/Aderyn → GGA → TruffleHog |
-| pre-push | PATH bootstrap → F3-G7 file-size gate → type-check → Semgrep → TruffleHog (pushed range) |
+| pre-push | PATH bootstrap → F3-G7 file-size gate → type-check → DRY new-clones (jscpd) → Semgrep → TruffleHog (pushed range) |
 | commit-msg | PATH bootstrap → commitlint |
 | post-merge | PATH bootstrap → `pnpm install` si lockfile/package.json cambiaron |
 | post-checkout | PATH bootstrap → `pnpm install` si lockfile/package.json cambiaron en branch checkout (flag=1) |
@@ -153,8 +153,9 @@ El instalador es worktree-aware: en un worktree de git, `.git` es un archivo de 
 1. **PATH bootstrap** — `scripts/hooks/path-bootstrap.sh`.
 2. **F3-G7 file-size gate** — `scripts/check-file-size.mjs`. Differential: solo bloquea cuando el push mueve un archivo a través del threshold de 400 LoC. Pre-existing violators permanecen silenciosos (fail-hard).
 3. **Type-check gate** — `pnpm type-check`. Bloquea regressiones de tipo antes del push. Si `pnpm` no está en PATH → skip + warn.
-4. **Semgrep security scan** — `semgrep scan` con `p/security-audit` + `p/smart-contracts` sobre `*.ts`, `*.tsx`, `*.sol` (excluye `node_modules`, `.next`, `dist`). Crashed Semgrep → warn + continue. Semgrep findings → set `SEMGREP_BLOCK=1` (deferred block, evaluated after TruffleHog).
-5. **TruffleHog pushed range scan** — lee stdin (protocolo pre-push: `<local ref> <local sha> <remote ref> <remote sha>`). New branch (all-zeros remote sha) → full history scan. `rev-list --count` → `--since-commit=<remote_sha>` + `--max-depth=<N>` bounded scan (trufflehog recorre los **descendientes** del base, así que la base es la cabeza remota: empezar en el tip del push escanearía **cero** commits). `rev-list` failure → warn + full history scan. Empty stdin → full history scan. Single exclude file: `.trufflehogignore`.
+4. **DRY new-clones gate** — `pnpm test:dry:gate` (`jscpd --baseline-from-ref origin/main --fail-on-new-clones`). Solo bloquea clones NUEVOS vs origin/main; los ~110 clones legacy quedan tolerados (2026-10-04). Stateless: sin archivo de baseline que mantener. Fail-open: `pnpm` ausente u `origin/main` inaccesible (shallow/fresh clone) → warn + continue. En CI replica `dry-gate.yml` (cadencia */4, cuota Free).
+5. **Semgrep security scan** — `semgrep scan` con `p/security-audit` + `p/smart-contracts` sobre `*.ts`, `*.tsx`, `*.sol` (excluye `node_modules`, `.next`, `dist`). Crashed Semgrep → warn + continue. Semgrep findings → set `SEMGREP_BLOCK=1` (deferred block, evaluated after TruffleHog).
+6. **TruffleHog pushed range scan** — lee stdin (protocolo pre-push: `<local ref> <local sha> <remote ref> <remote sha>`). New branch (all-zeros remote sha) → full history scan. `rev-list --count` → `--since-commit=<remote_sha>` + `--max-depth=<N>` bounded scan (trufflehog recorre los **descendientes** del base, así que la base es la cabeza remota: empezar en el tip del push escanearía **cero** commits). `rev-list` failure → warn + full history scan. Empty stdin → full history scan. Single exclude file: `.trufflehogignore`.
 
 **commit-msg** (`scripts/hooks/commit-msg.sh`):
 

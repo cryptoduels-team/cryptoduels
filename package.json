@@ -48,6 +48,7 @@
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "test:dry": "jscpd --config .jscpd.json",
+    "test:dry:gate": "jscpd --config .jscpd.json --baseline-from-ref origin/main --fail-on-new-clones",
     "test:dry:diff": "node scripts/dry-diff.mjs",
     "check:dead-code": "jscpd . --dead-code --min-confidence 75 --threshold 100",
     "check:semantic": "jscpd apps/worker packages/shared --semantic --kind semantic --threshold 100",
