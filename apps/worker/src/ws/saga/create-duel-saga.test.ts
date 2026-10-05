@@ -466,4 +466,31 @@ describe('createDuelSaga', () => {
       }
     });
   });
+
+  describe('D4.2c — CompensationEscalation emit logging', () => {
+    it('D4.2c — saga logs error when bus.emit throws, still completes', async () => {
+      // Use a saga that definitely enters the catch-all path with a known error.
+      // clearDuelWithRetry already emits CompensationEscalation (from clearDuel),
+      // and the saga catch-all must also log when its own bus.emit throws.
+      const deps = makeDeps({
+        onChainDuelCheck: vi.fn().mockResolvedValue(false),
+        bus: {
+          emit: vi.fn().mockImplementation(() => {
+            throw new Error('bus unreachable');
+          }),
+        } as never,
+      });
+
+      const match = makeMatch();
+      await createDuelSaga(match, COIN_FLIP, TIER_1, deps);
+
+      // Verify saga completed without throwing (bus errors are best-effort)
+      // The logger.error mock was called for the saga failure
+      const errorCalls = (_sagaLoggerMod as any).logger.error.mock.calls;
+      expect(errorCalls.length).toBeGreaterThan(0);
+      // Must include the saga:duel:failed log (from catch-all)
+      const sagaFailed = errorCalls.find((c: unknown[]) => (c[0] as string) === 'saga:duel:failed');
+      expect(sagaFailed).toBeDefined();
+    });
+  });
 });

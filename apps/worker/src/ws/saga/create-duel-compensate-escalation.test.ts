@@ -175,6 +175,43 @@ describe('D4.2 — saga catch-all emits CompensationEscalation', () => {
 
     expect(hasRootError).toBe(true);
   });
+
+  it('D4.2c — saga completes when bus.emit throws (no crash)', async () => {
+    const sagaMod = await import('./create-duel-saga.js');
+    sagaMod.resetDuelCircuitBreaker();
+    sagaMod.resetProcessedEventKeys();
+
+    const queue = new MatchmakingQueue();
+    // bus.emit always throws — saga must NOT crash
+    const busEmit = vi.fn().mockImplementation(() => {
+      throw new Error('bus unreachable');
+    });
+
+    const deps = {
+      duelCreator: {
+        createDuel: vi.fn().mockRejectedValue(new Error('root cause: RPC timeout')),
+        txHash: undefined,
+      },
+      matchmaking: queue,
+      sessions: {
+        notifyPlayers: vi.fn(),
+        notifyPlayer: vi.fn().mockReturnValue(true),
+        get: vi.fn(),
+      },
+      bus: { emit: busEmit },
+      redis: {},
+    };
+
+    // Saga must complete without throwing (bus error is best-effort)
+    await expect(
+      sagaMod.createDuelSaga(
+        { player1: PLAYER_1, player2: PLAYER_2, tierId: TIER_1, gameType: COIN_FLIP },
+        COIN_FLIP,
+        TIER_1,
+        deps as never,
+      ),
+    ).resolves.toBeUndefined();
+  });
 });
 
 // ── D4.3: bus throw does NOT break compensate ────────────────────────
