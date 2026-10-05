@@ -50,7 +50,7 @@ export async function handleIrreversibleBoundary(
   ctx.status = 'failed-needs-manual';
   if (deps.redis) {
     try {
-      await deps.redis?.hset(`${DLQ_KEY}:state:${sagaId}`, {
+      await deps.redis.hset(`${DLQ_KEY}:state:${sagaId}`, {
         status: 'failed-needs-manual',
         error: ctx.error ?? '',
       });
