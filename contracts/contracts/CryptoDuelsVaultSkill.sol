@@ -46,6 +46,8 @@ abstract contract CryptoDuelsVaultSkill is
     error InvalidWinner(uint8 winner);
     error NotSkillGame(uint256 duelId);
     error InvalidReplayHash();
+    error DuelNotSettleable(CryptoDuelsVaultAdmin.DuelStatus currentStatus);
+    error EscrowUnderflow(uint256 pot, uint256 totalEscrow);
 
     // ─── Constructor ──────────────────────────────────────────────────
     /// @custom:oz-upgrades-unsafe-allow constructor
@@ -86,7 +88,8 @@ abstract contract CryptoDuelsVaultSkill is
     }
 
     // ─── VRF Resolution ─────────────────────────────────────────────────
-    /// @dev Shared resolution logic — used by VRF callback and skill draw resolution.
+    /// @dev Resolution logic for VRF-decided (chance) duels. Called from the
+    ///      VRF callback in CryptoDuelsVault after the seed is fulfilled.
     function _resolveDuelWithSeed(uint256 duelId, uint256 seed) internal {
         Duel storage duel = duels[duelId];
         uint8 winner = IGameResolver(gameResolver).resolve(duel.gameType, seed);
@@ -100,12 +103,18 @@ abstract contract CryptoDuelsVaultSkill is
     /**
      * @notice Settle a duel's accounting exactly once, regardless of which
      *         resolution path decided the winner.
-     * @dev Single source of truth for settlement (dedup of the former
-     *      triplicated block in `_resolveDuelWithSeed`, `resolveSkillDuel` and
-     *      `resolveSkillDraw`). Pure state transition: no events and no
-     *      external calls, so callers keep CEI ordering — emit the path's own
-     *      typed event AFTER this call and distribute fees after the emit, so
-     *      resolution logs always precede `FeesAccumulated` logs.
+     * @notice Settle a duel's accounting exactly once. The duel MUST be
+     *         `ACTIVE` (callers revert `DuelNotActive` before calling), and
+     *         callers MUST emit their typed resolution event AFTER this call
+     *         and distribute fees only after the emit, so resolution logs
+     *         always precede `FeesAccumulated` logs.
+     * @dev Single source of truth for settlement accounting. Pure state
+     *      transition — no events and no external calls — but mutates
+     *      vault-level state beyond the `duel` struct (`inDuel`, `balances`,
+     *      `totalEscrow` live in the admin parent), so it only ever runs
+     *      against a storage duel of this vault. Fail-safe guards: reverts
+     *      unless the duel is `ACTIVE` and escrow covers the pot, so a
+     *      future call site cannot double-credit or corrupt escrow.
      * @return prize Winner credit (pot minus fee).
      * @return fee Operator fee charged on the pot (0 when tier feeBps is 0).
      */
@@ -113,6 +122,7 @@ abstract contract CryptoDuelsVaultSkill is
         Duel storage duel,
         address winnerAddr
     ) internal returns (uint256 prize, uint256 fee) {
+        if (duel.status != DuelStatus.ACTIVE) revert DuelNotSettleable(duel.status);
         TierConfig memory tier = tiers[duel.tier];
         uint256 pot = duel.amount * 2;
         fee = (pot * tier.feeBps) / 10_000;
@@ -121,6 +131,7 @@ abstract contract CryptoDuelsVaultSkill is
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
         balances[winnerAddr] += prize;
+        if (totalEscrow < pot) revert EscrowUnderflow(pot, totalEscrow);
         totalEscrow -= pot;
         // Defensive: clears a stale VRF request hash — set at creation for
         // chance duels, or via requestDuelSeed if an admin flipped a skill

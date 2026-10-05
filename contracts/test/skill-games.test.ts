@@ -827,6 +827,48 @@ describe('Skill Games', () => {
       assert.equal(duelAfter[DUEL_FIELD.status], DuelStatus.RESOLVED);
     });
 
+    it('CEI order: SkillDuelDrawDecided emits BEFORE FeesAccumulated', async () => {
+      // Mirrors the resolveSkillDuel CEI test (Engram #1559): emit event
+      // BEFORE _distributeFee so resolution logs always precede fee logs.
+      const { vault, operator, publicClient } = await withFulfilledSkillDuelFixture();
+
+      const hash = await vault.write.resolveSkillDraw([1n, REPLAY_HASH], {
+        account: operator.account,
+      });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+
+      let resolvedIdx = -1;
+      let firstFeeIdx = -1;
+      for (let i = 0; i < receipt.logs.length; i++) {
+        try {
+          const decoded = decodeEventLog({
+            abi: vault.abi,
+            data: receipt.logs[i].data,
+            topics: receipt.logs[i].topics,
+          });
+          if (decoded.eventName === 'SkillDuelDrawDecided' && resolvedIdx < 0) resolvedIdx = i;
+          if (decoded.eventName === 'FeesAccumulated' && firstFeeIdx < 0) firstFeeIdx = i;
+        } catch {
+          // Non-vault log, skip.
+        }
+      }
+      assert.ok(resolvedIdx >= 0, 'SkillDuelDrawDecided event should be present');
+      assert.ok(firstFeeIdx >= 0, 'At least one FeesAccumulated event should be present');
+      assert.ok(
+        resolvedIdx < firstFeeIdx,
+        `CEI violation: SkillDuelDrawDecided (idx ${resolvedIdx}) should emit BEFORE FeesAccumulated (idx ${firstFeeIdx})`,
+      );
+    });
+
+    it('decrements activeDuelCount to zero after draw resolution', async () => {
+      // Explicit fail-fast state assertion: the accounting invariant could
+      // pass with a wrong counter as long as the money adds up.
+      const { vault, operator } = await withFulfilledSkillDuelFixture();
+      assert.equal(await vault.read.activeDuelCount(), 1n);
+      await vault.write.resolveSkillDraw([1n, REPLAY_HASH], { account: operator.account });
+      assert.equal(await vault.read.activeDuelCount(), 0n);
+    });
+
     it('emits SkillDuelDrawDecided event', async () => {
       const { vault, operator, publicClient } = await withFulfilledSkillDuelFixture();
 
