@@ -20,59 +20,186 @@ import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
 
 const RULE_TYPES = new Set([
-  'config',
-  'anti-pattern',
-  'version',
-  'pattern',
-  'convention',
-  'llm-eval',
-  // Documented in verify-skills spec ("Tipo de regla" table).
-  // n/a = "this rule does not apply to this project"
-  // note = informational rule not mapping to a verifiable code check
-  // discovery = research finding, not yet verified mechanically
-  'n/a',
-  'note',
-  'discovery',
+  'config', 'anti-pattern', 'version', 'pattern', 'convention', 'llm-eval',
+  'n/a', 'note', 'discovery',
 ]);
 
-/**
- * Pipeline/procedure skills: they describe *how to work*, not knowledge about the
- * stack, so they live in no group and carry no rules.yaml. The canonical prose
- * list is the header of .pi/skills/update-skills/groups.yaml; this set is the
- * machine-readable half and `pipeline-list-drift` fails when the two diverge.
- */
 export const PIPELINE_SKILLS = new Set([
-  'enforce-skills',
-  'enterprise-review',
-  'ship',
-  'update-skills',
-  'verify-skills',
-  'skill-sync',
-  'skill-creator',
-  'learn',
-  'sprint-journal',
-  'output-skill',
-  'sync-project-docs',
-  'write-adr',
-  'evaluate-dependency',
+  'enforce-skills', 'enterprise-review', 'ship', 'update-skills',
+  'verify-skills', 'skill-sync', 'skill-creator', 'learn', 'sprint-journal',
+  'output-skill', 'sync-project-docs', 'write-adr', 'evaluate-dependency',
 ]);
 
 const SEVERITIES = new Set(['error', 'warn', 'info']);
-
-/** Types whose algorithm consumes `expect` (verify-skills spec, "Interpretacion de expect"). */
 const EXPECT_REQUIRED = new Set(['pattern', 'anti-pattern', 'config', 'version', 'llm-eval']);
-
 const SKILL_NAME_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const MAX_NAME = 64;
 const MAX_DESCRIPTION = 1024;
 
+/* ---- Glob matching ------------------------------------------------------- */
+
+/**
+ * Does `filePath` (e.g. "apps/web/src/lib/foo.ts") match `segs` (glob
+ * segments from `pattern.split("/")`)?
+ *
+ * Supports `**` (zero-or-more directory levels) and `*` (any segment).
+ * O( P * F ) worst case where P = pattern depth, F = file depth.
+ */
+function matchGlob(filePath, segs) {
+  const parts = filePath.split('/');
+  return walk(0, 0);
+  function walk(pi, si) {
+    if (pi >= parts.length) {
+      for (let k = si; k < segs.length; k++)
+        if (segs[k] !== '**' && segs[k] !== '*') return false;
+      return true;
+    }
+    if (si >= segs.length) return pi >= parts.length;
+    const g = segs[si];
+    if (g === '**') {
+      for (let j = pi; j <= parts.length; j++)
+        if (walk(j, si + 1)) return true;
+      return false;
+    }
+    if (g[0] === '*') {
+      const suf = g.slice(1);
+      for (let j = pi; j < parts.length; j++)
+        if ((suf === '' || parts[j].endsWith(suf)) && walk(j + 1, si + 1)) return true;
+      if (suf === '' && walk(pi, si + 1)) return true;
+      return false;
+    }
+    return parts[pi] === g && walk(pi + 1, si + 1);
+  }
+}
+
+/* ---- Directory file cache ------------------------------------------------ */
+
+/**
+ * Walk the tree once.  Returns Map<dirRelPath, [fullRelFile, ...]>
+ * so that glob targets can be resolved by scanning only the relevant
+ * directory bucket.
+ */
+function buildDirFileCache(root) {
+  const cache = new Map();
+  function walk(dir, relDir) {
+    try {
+      const entries = fs.readdirSync(dir, { withFileTypes: true });
+      for (const e of entries) {
+        if (e.isSymbolicLink()) continue;
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) {
+          walk(full, relDir ? relDir + '/' + e.name : e.name);
+        } else {
+          const relPath = relDir ? relDir + '/' + e.name : e.name;
+          // store under every ancestor dir so ** glob finds it
+          let d = relDir || '';
+          do {
+            if (!cache.has(d)) cache.set(d, []);
+            cache.get(d).push(relPath);
+            if (d === '') break;
+            const slash = d.lastIndexOf('/');
+            d = slash === -1 ? '' : d.slice(0, slash);
+          } while (true);
+        }
+      }
+    } catch { /* permission-denied */ }
+  }
+  walk(root, '');
+  return cache;
+}
+
+/* ---- Target existence check ---------------------------------------------- */
+
+function validateTargetExistence(root, { rel, target }) {
+  const cache = validateTargetExistence.__cache;
+
+  // Split on `|` — pipe-separated alternatives (at least one must match).
+  const alternatives = target.split('|');
+
+  for (const alt of alternatives) {
+    const result = checkOne(root, alt, cache);
+    if (result === null) return null; // found a hit
+  }
+
+  return `target "${target}" — no alternative matches any file under the repo root`;
+}
+
+function checkOne(root, target, cache) {
+  if (!target.includes('*')) {
+    const abs = path.join(root, target);
+    if (!fs.existsSync(abs))
+      return `target "${target}" — no such file or directory under the repo root`;
+    const st = fs.statSync(abs);
+    if (st.isDirectory()) {
+      try {
+        const entries = fs.readdirSync(abs, { withFileTypes: true });
+        if (!entries.some((e) => e.isFile()))
+          return `target "${target}" — empty directory (no files)`;
+      } catch { /* unreadable */ }
+    }
+    return null; // OK
+  }
+
+  // Expand brace patterns like `sitemap.{ts,js}` → `["sitemap.ts", "sitemap.js"]`.
+  // We do this per-segment and cartesian-product all expansions.
+  const segs = target.split('/');
+  const expanded = expandBraces(segs);
+
+  for (const expandedSegs of expanded) {
+    const candidates = gatherCandidates(expandedSegs, cache);
+    for (const f of candidates) {
+      if (matchGlob(f, expandedSegs)) return null;
+    }
+  }
+  return `target "${target}" — glob matches zero files under the repo root`;
+}
+
+/** Expand `{a,b}` in each segment to all combinations. */
+function expandBraces(segs) {
+  // Find all segments with braces
+  const braceIdx = [];
+  for (let i = 0; i < segs.length; i++) {
+    const m = segs[i].match(/^\{([^}]+)\}$/);
+    if (m) braceIdx.push([i, m[1].split(',')]);
+  }
+  if (braceIdx.length === 0) return [segs];
+  const results = [[]];
+  for (let i = 0; i < segs.length; i++) {
+    const bi = braceIdx.find((b) => b[0] === i);
+    const variants = bi ? bi[1] : [segs[i]];
+    const newResults = [];
+    for (const r of results)
+      for (const v of variants) newResults.push([...r, v]);
+    results.length = 0;
+    results.push(...newResults);
+  }
+  return results;
+}
+
+function gatherCandidates(segs, cache) {
+  const candidates = [];
+  let firstWildcard = segs.length;
+  for (let i = 0; i < segs.length; i++) {
+    if (segs[i] === '**' || segs[i][0] === '*') { firstWildcard = i; break; }
+  }
+  for (let i = 0; i < firstWildcard; i++) {
+    const dirKey = segs.slice(0, i).join('/');
+    const list = cache.get(dirKey);
+    if (list) candidates.push(...list);
+  }
+  if (firstWildcard === 0) {
+    const rootList = cache.get('');
+    if (rootList) candidates.push(...rootList);
+  }
+  return candidates;
+}
+
+/* ---- Core validators ----------------------------------------------------- */
+
 function listDirs(dir) {
   if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
-    .map((e) => e.name)
-    .sort();
+  return fs.readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isDirectory()).map((e) => e.name).sort();
 }
 
 function readIfExists(file) {
@@ -82,91 +209,69 @@ function readIfExists(file) {
 function parseYamlFile(file, failures) {
   const raw = readIfExists(file);
   if (raw === undefined) return undefined;
-  try {
-    return YAML.parse(raw);
-  } catch (error) {
-    failures.push({
-      check: 'yaml-parses',
-      location: file,
-      message: `invalid YAML: ${String(error.message).split('\n')[0]}`,
-    });
+  try { return YAML.parse(raw); }
+  catch (error) {
+    failures.push({ check: 'yaml-parses', location: file,
+      message: `invalid YAML: ${String(error.message).split('\n')[0]}` });
     return undefined;
   }
 }
 
 function parseFrontmatter(raw) {
-  // A UTF-8 BOM (EF BB BF) breaks the /^---/ anchor. Every parser in this repo
-  // must strip it: eleven SKILL.md shipped with one and were skipped silently by
-  // the parsers that did not.
   const text = raw.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
   if (!text.startsWith('---')) return undefined;
   const end = text.indexOf('\n---', 3);
   if (end === -1) return undefined;
-  try {
-    return YAML.parse(text.slice(3, end));
-  } catch {
-    return undefined;
-  }
+  try { return YAML.parse(text.slice(3, end)); }
+  catch { return undefined; }
 }
+
+/* ---- Main ---------------------------------------------------------------- */
 
 export function validateSkills({ root = process.cwd() } = {}) {
   const failures = [];
   const warnings = [];
   const skillsDir = path.join(root, '.pi', 'skills');
   const groupsFile = path.join(skillsDir, 'update-skills', 'groups.yaml');
-
   const dirs = listDirs(skillsDir);
   const skills = dirs.filter((d) => fs.existsSync(path.join(skillsDir, d, 'SKILL.md')));
 
-  // A directory carrying rules.yaml but no SKILL.md is a broken skill, not a skill.
+  // A directory carrying rules.yaml but no SKILL.md is broken.
   for (const dir of dirs) {
     if (skills.includes(dir)) continue;
-    if (fs.existsSync(path.join(skillsDir, dir, 'references', 'rules.yaml'))) {
-      failures.push({
-        check: 'skill-has-manifest',
+    if (fs.existsSync(path.join(skillsDir, dir, 'references', 'rules.yaml')))
+      failures.push({ check: 'skill-has-manifest',
         location: `.pi/skills/${dir}`,
-        message: 'has references/rules.yaml but no SKILL.md',
-      });
-    }
+        message: 'has references/rules.yaml but no SKILL.md' });
   }
 
-  // --- SKILL.md frontmatter -------------------------------------------------
+  // --- SKILL.md frontmatter ------------------------------------------------
   for (const dir of skills) {
     const rel = `.pi/skills/${dir}/SKILL.md`;
     const raw = fs.readFileSync(path.join(skillsDir, dir, 'SKILL.md'), 'utf8');
     if (raw.startsWith('\uFEFF'))
-      warnings.push(
-        `bom: ${rel} starts with a UTF-8 BOM — every parser must strip it, and the ones that do not skip the skill silently`,
-      );
+      warnings.push(`bom: ${rel} starts with a UTF-8 BOM — every parser must strip it, and the ones that do not skip the skill silently`);
     const fm = parseFrontmatter(raw);
     if (!fm) {
-      failures.push({
-        check: 'frontmatter',
-        location: rel,
-        message: 'missing or unparsable --- block',
-      });
+      failures.push({ check: 'frontmatter', location: rel, message: 'missing or unparsable --- block' });
       continue;
     }
     const name = typeof fm.name === 'string' ? fm.name : '';
     const description = typeof fm.description === 'string' ? fm.description : '';
     if (!name) failures.push({ check: 'frontmatter', location: rel, message: 'missing name' });
-    if (!description)
-      failures.push({ check: 'frontmatter', location: rel, message: 'missing description' });
+    if (!description) failures.push({ check: 'frontmatter', location: rel, message: 'missing description' });
     if (name && (!SKILL_NAME_RE.test(name) || name.length > MAX_NAME))
-      failures.push({
-        check: 'frontmatter',
-        location: rel,
-        message: `name "${name}" must be lowercase alphanumeric with single hyphens, max ${MAX_NAME} chars`,
-      });
+      failures.push({ check: 'frontmatter', location: rel,
+        message: `name "${name}" must be lowercase alphanumeric with single hyphens, max ${MAX_NAME} chars` });
     if (description.length > MAX_DESCRIPTION)
-      failures.push({
-        check: 'frontmatter',
-        location: rel,
-        message: `description is ${description.length} chars (max ${MAX_DESCRIPTION})`,
-      });
+      failures.push({ check: 'frontmatter', location: rel,
+        message: `description is ${description.length} chars (max ${MAX_DESCRIPTION})` });
   }
 
-  // --- references/rules.yaml ------------------------------------------------
+  // --- Pre-build file cache for glob matching ------------------------------
+  validateTargetExistence.__cache = buildDirFileCache(root);
+
+  // --- references/rules.yaml -----------------------------------------------
   let ruleCount = 0;
   let rulesFiles = 0;
 
@@ -178,11 +283,7 @@ export function validateSkills({ root = process.cwd() } = {}) {
     const doc = parseYamlFile(file, failures);
     if (doc === undefined) continue;
     if (!Array.isArray(doc?.rules) || doc.rules.length === 0) {
-      failures.push({
-        check: 'rules-shape',
-        location: rel,
-        message: 'missing a non-empty rules: array',
-      });
+      failures.push({ check: 'rules-shape', location: rel, message: 'missing a non-empty rules: array' });
       continue;
     }
     const seenIds = new Set();
@@ -197,115 +298,79 @@ export function validateSkills({ root = process.cwd() } = {}) {
         failures.push({ check: 'rule-id', location: rel, message: `duplicate id ${id}` });
       seenIds.add(id);
 
-      const type = rule.type;
-      if (!RULE_TYPES.has(type))
-        failures.push({
-          check: 'rule-type',
-          location: rel,
-          message: `${id}: unknown type "${type}"`,
-        });
-
+      if (!RULE_TYPES.has(rule.type))
+        failures.push({ check: 'rule-type', location: rel, message: `${id}: unknown type "${rule.type}"` });
       if (!SEVERITIES.has(rule.severity))
-        failures.push({
-          check: 'rule-severity',
-          location: rel,
-          message: `${id}: severity "${rule.severity}" is not one of ${[...SEVERITIES].join(', ')}`,
-        });
+        failures.push({ check: 'rule-severity', location: rel,
+          message: `${id}: severity "${rule.severity}" is not one of ${[...SEVERITIES].join(', ')}` });
+      if (EXPECT_REQUIRED.has(rule.type) && rule.expect === undefined)
+        failures.push({ check: 'rule-expect', location: rel,
+          message: `${id}: type ${rule.type} requires expect` });
 
-      if (EXPECT_REQUIRED.has(type) && rule.expect === undefined)
-        failures.push({
-          check: 'rule-expect',
-          location: rel,
-          message: `${id}: type ${type} requires expect`,
-        });
+      // Target existence check
+      if (typeof rule.target === 'string' && rule.target)
+        try {
+          const err = validateTargetExistence(root, { rel, target: rule.target });
+          if (err) {
+            failures.push({ check: 'target-exists', location: rel, message: `${id}: ${err}` });
+          }
+        } catch { /* skip on I/O error */ }
     }
   }
 
-  const pipelinesWithRules = [...PIPELINE_SKILLS].filter((d) =>
-    fs.existsSync(path.join(skillsDir, d, 'references', 'rules.yaml')),
-  );
-  for (const dir of pipelinesWithRules)
-    failures.push({
-      check: 'pipeline-rules-yaml',
-      location: `.pi/skills/${dir}/references/rules.yaml`,
-      message:
-        'pipeline/procedure skills must not carry a rules.yaml — they describe *how to work*, not verifiable stack knowledge',
-    });
+  // --- Pipeline skills must not carry rules.yaml ---------------------------
+  for (const dir of [...PIPELINE_SKILLS]) {
+    if (fs.existsSync(path.join(skillsDir, dir, 'references', 'rules.yaml')))
+      failures.push({ check: 'pipeline-rules-yaml',
+        location: `.pi/skills/${dir}/references/rules.yaml`,
+        message: 'pipeline/procedure skills must not carry a rules.yaml' });
+  }
 
+  // --- Skills without rules.yaml -------------------------------------------
   const knowledge = skills.filter((d) => !PIPELINE_SKILLS.has(d));
-  const withoutRules = knowledge.filter(
-    (d) => !fs.existsSync(path.join(skillsDir, d, 'references', 'rules.yaml')),
-  );
+  const withoutRules = knowledge.filter((d) => !fs.existsSync(path.join(skillsDir, d, 'references', 'rules.yaml')));
   if (withoutRules.length)
-    warnings.push(
-      `coverage: ${withoutRules.length}/${knowledge.length} knowledge skills have no rules.yaml, so verify-skills cannot check them: ${withoutRules.join(', ')}`,
-    );
+    warnings.push(`coverage: ${withoutRules.length}/${knowledge.length} knowledge skills have no rules.yaml`);
 
-  // --- update-skills/groups.yaml -------------------------------------------
+  // --- groups.yaml ---------------------------------------------------------
   const groupsDoc = parseYamlFile(groupsFile, failures);
   const groups = groupsDoc?.groups;
   if (groups === undefined) {
-    failures.push({
-      check: 'groups-shape',
-      location: '.pi/skills/update-skills/groups.yaml',
-      message: 'missing a groups: mapping',
-    });
+    failures.push({ check: 'groups-shape', location: '.pi/skills/update-skills/groups.yaml',
+      message: 'missing a groups: mapping' });
   } else {
     const listed = new Set();
     for (const [group, value] of Object.entries(groups)) {
       const entries = Array.isArray(value?.skills) ? value.skills : [];
       if (!value?.description)
-        failures.push({
-          check: 'group-description',
-          location: `.pi/skills/update-skills/groups.yaml#${group}`,
-          message: 'group without a description',
-        });
+        failures.push({ check: 'group-description', location: `.pi/skills/update-skills/groups.yaml#${group}`,
+          message: 'group without a description' });
       if (entries.length === 0) {
-        failures.push({
-          check: 'group-empty',
-          location: `.pi/skills/update-skills/groups.yaml#${group}`,
-          message: 'group with no skills — a selection on it returns nothing',
-        });
+        failures.push({ check: 'group-empty', location: `.pi/skills/update-skills/groups.yaml#${group}`,
+          message: 'group with no skills' });
         continue;
       }
-      // Detect duplicate skills within the same group.
       const groupSeen = new Set();
       for (const entry of entries) {
         if (groupSeen.has(entry))
-          failures.push({
-            check: 'duplicate-skill-in-group',
-            location: `.pi/skills/update-skills/groups.yaml#${group}`,
-            message: `"${entry}" is listed twice in the "${group}" group`,
-          });
+          failures.push({ check: 'duplicate-skill-in-group', location: `.pi/skills/update-skills/groups.yaml#${group}`,
+            message: `"${entry}" is listed twice in the "${group}" group` });
         else groupSeen.add(entry);
-      }
-      for (const entry of entries) {
-        // Cross-group membership is intentional in this index (a skill can be in
-        // its domain group and in a transversal one), so it is not reported.
         listed.add(entry);
         if (PIPELINE_SKILLS.has(entry))
-          failures.push({
-            check: 'group-pipeline-skill',
-            location: `.pi/skills/update-skills/groups.yaml#${group}`,
-            message: `"${entry}" is a pipeline/procedure skill: it must stay out of the knowledge index (see the file header)`,
-          });
+          failures.push({ check: 'group-pipeline-skill', location: `.pi/skills/update-skills/groups.yaml#${group}`,
+            message: `"${entry}" is a pipeline/procedure skill` });
         if (!skills.includes(entry))
-          failures.push({
-            check: 'group-phantom',
-            location: `.pi/skills/update-skills/groups.yaml#${group}`,
-            message: `"${entry}" does not match any .pi/skills/ directory (entries are directory names, not frontmatter names)`,
-          });
+          failures.push({ check: 'group-phantom', location: `.pi/skills/update-skills/groups.yaml#${group}`,
+            message: `"${entry}" does not match any .pi/skills/ directory` });
       }
     }
     const orphans = skills.filter((d) => !listed.has(d) && !PIPELINE_SKILLS.has(d));
     if (orphans.length)
-      failures.push({
-        check: 'group-orphan',
-        location: '.pi/skills/update-skills/groups.yaml',
-        message: `${orphans.length} knowledge skills are in no group: ${orphans.join(', ')}`,
-      });
+      failures.push({ check: 'group-orphan', location: '.pi/skills/update-skills/groups.yaml',
+        message: `${orphans.length} knowledge skills are in no group: ${orphans.join(', ')}` });
 
-    // Detect skills listed in multiple groups (singleton ownership invariant).
+    // Skills in multiple groups
     const groupCount = new Map();
     for (const [group, value] of Object.entries(groups)) {
       const entries = Array.isArray(value?.skills) ? value.skills : [];
@@ -314,46 +379,39 @@ export function validateSkills({ root = process.cwd() } = {}) {
         else groupCount.set(entry, [group]);
       }
     }
-    for (const [skill, groupsList] of groupCount) {
-      if (groupsList.length > 1)
-        failures.push({
-          check: 'skill-in-multiple-groups',
+    for (const [skill, gs] of groupCount) {
+      if (gs.length > 1)
+        failures.push({ check: 'skill-in-multiple-groups',
           location: '.pi/skills/update-skills/groups.yaml',
-          message: `"${skill}" is in ${groupsList.length} groups: ${groupsList.join(', ')}`,
-        });
+          message: `"${skill}" is in ${gs.length} groups: ${gs.join(', ')}` });
     }
 
-    // Anti-drift: the machine-readable set above and the prose list in the file
-    // header must name the same skills, or the two halves of the rule diverge.
+    // Anti-drift: header list vs machine-readable set
     const groupsRaw = readIfExists(groupsFile) ?? '';
     const header = groupsRaw.match(/PIPELINE\/PROCEDIMIENTO\s*\(([^)]*)\)/);
     if (!header) {
-      warnings.push(
-        'drift: groups.yaml header no longer documents the pipeline/procedure exclusion rule',
-      );
+      warnings.push('drift: groups.yaml header no longer documents the pipeline/procedure exclusion rule');
     } else {
-      // The header wraps across comment lines, so the captured block carries "\n# "
-      // between names: flatten the comment markers before splitting.
-      const named = header[1]
-        .replace(/\s*#\s*/g, ' ')
-        .split(/,|\sy\sla\s/)
-        .map((s) => s.trim())
-        .filter((s) => /^[a-z0-9-]+$/.test(s));
+      const named = header[1].replace(/\s*#\s*/g, ' ').split(/,|\sy\sla\s/)
+        .map((s) => s.trim()).filter((s) => /^[a-z0-9-]+$/.test(s));
       const missingInHeader = [...PIPELINE_SKILLS].filter((n) => !named.includes(n));
       const missingInCode = named.filter((n) => !PIPELINE_SKILLS.has(n));
       if (missingInHeader.length || missingInCode.length)
-        failures.push({
-          check: 'pipeline-list-drift',
+        failures.push({ check: 'pipeline-list-drift',
           location: '.pi/skills/update-skills/groups.yaml',
-          message: `header and code disagree — only in code: [${missingInHeader.join(', ')}] | only in header: [${missingInCode.join(', ')}]`,
-        });
+          message: `header and code disagree — only in code: [${missingInHeader.join(', ')}] | only in header: [${missingInCode.join(', ')}]` });
     }
   }
 
   return {
     failures,
     warnings,
-    stats: { skills: skills.length, rulesFiles, rules: ruleCount },
+    stats: {
+      skills: skills.length,
+      rulesFiles,
+      rules: ruleCount,
+      deadTargets: failures.filter((f) => f.check === 'target-exists').length,
+    },
   };
 }
 
@@ -364,7 +422,7 @@ function main() {
   const { failures, warnings, stats } = validateSkills({ root });
 
   console.log(
-    `skills: ${stats.skills} | rules.yaml files: ${stats.rulesFiles} | rules: ${stats.rules}`,
+    `skills: ${stats.skills} | rules.yaml files: ${stats.rulesFiles} | rules: ${stats.rules} | dead targets: ${stats.deadTargets}`,
   );
   for (const warning of warnings) console.log(`WARN  ${warning}`);
   for (const failure of failures)
