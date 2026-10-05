@@ -94,8 +94,9 @@ export class EventProcessor {
           // defensively. The worst case is processing a reverted event, which
           // is bounded by idempotent handlers (same end state on replay).
           logger.warn('events:receipt_check_failed', { txHash });
-          // Stryker disable next-line CallExpression: equivalent — with no set(true) the map simply lacks the key, and processLogs skips only on has && !get, so the event is processed either way
-          receiptStatus.set(txHash, true); // assume success, process defensively
+          // Defensive mode: NO set(true) here — an absent key passes the
+          // has() && !get() gate below, so the event is processed identically
+          // while the map stays free of phantom successes.
         }
       }),
     );
@@ -202,6 +203,12 @@ export class EventProcessor {
       case 'DuelSeedStored':
         this.handleDuelSeedStored(args as unknown as DomainEvents['DuelSeedStored']);
         break;
+      default:
+        // Defensive: viem decoded an event the switch does not route. The
+        // topic0 map filters unknown selectors upstream, so reaching here
+        // means vaultAbi knows the event but the processor does not — surface
+        // it instead of dropping silently.
+        logger.warn('events:unhandled_event', { eventName: decoded.eventName });
     }
   }
 
@@ -350,7 +357,10 @@ export class EventProcessor {
    * Emits a domain event so the chess/pong resolvers can resolve the draw.
    */
   private handleDuelSeedStored(payload: DomainEvents['DuelSeedStored']): void {
-    if (!this.bus) return;
+    if (!this.bus) {
+      logger.warn('events:seed_stored_no_bus', { duelId: payload.duelId.toString() });
+      return;
+    }
     this.bus.emit('DuelSeedStored', payload);
     logger.info('events:seed_stored', {
       duelId: payload.duelId.toString(),

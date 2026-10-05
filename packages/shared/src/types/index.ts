@@ -3,6 +3,7 @@ export * from './brands.js';
 export * from './cross-machine-invariants.js';
 export * from './duel.js';
 export * from './events.js';
+export * from './game-plugin.js';
 export * from './message.js';
 export * from './operator-transaction-machine.js';
 export * from './player.js';

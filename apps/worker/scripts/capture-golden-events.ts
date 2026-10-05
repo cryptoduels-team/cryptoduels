@@ -19,7 +19,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import type { AbiEvent } from 'viem';
+import type { AbiEvent, Log } from 'viem';
 import { createPublicClient, fallback, http, toEventSelector } from 'viem';
 import { ronin, saigon } from 'viem/chains';
 import { vaultAbi } from '../src/operator/abi.js';
@@ -35,7 +35,9 @@ const FIXTURES_ROOT = path.resolve(__dirname, '../tests/golden');
 
 const VAULT_PROXY_BY_CHAIN: Record<string, `0x${string}`> = {
   saigon: '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e',
-  mainnet: '0x0000000000000000000000000000000000000000', // fill at mainnet deploy
+  // TODO(deploy): replace with the real mainnet vault proxy when deployed — the
+  // chain guard in parseArgsStrict rejects this placeholder until then.
+  mainnet: '0x0000000000000000000000000000000000000000',
 };
 
 /** Ronin public RPCs, tried in order (same failover posture as production resilience patterns). */
@@ -149,17 +151,17 @@ function makeClient(chain: string, rpcUrlOverride?: string) {
 }
 
 /** Serialize a viem Log to a stable JSON-friendly shape (bigints as strings). */
-function toCapturedLog(log: Record<string, unknown>): CapturedLog {
+function toCapturedLog(log: Log): CapturedLog {
   return {
-    address: log.address as string,
-    blockHash: log.blockHash as string,
-    blockNumber: (log.blockNumber as bigint).toString(),
-    data: log.data as string,
-    logIndex: log.logIndex as number,
-    topics: log.topics as string[],
-    transactionHash: log.transactionHash as string,
-    transactionIndex: log.transactionIndex as number,
-    removed: log.removed as boolean,
+    address: log.address,
+    blockHash: log.blockHash ?? '',
+    blockNumber: (log.blockNumber ?? 0n).toString(),
+    data: log.data,
+    logIndex: log.logIndex ?? 0,
+    topics: log.topics,
+    transactionHash: log.transactionHash ?? '',
+    transactionIndex: log.transactionIndex ?? 0,
+    removed: log.removed,
   };
 }
 
@@ -287,7 +289,7 @@ async function main(): Promise<void> {
         const eventName = nameForTopic(topic0);
         const bucket = captured.get(eventName);
         if (bucket) {
-          bucket.push(toCapturedLog(log as Record<string, unknown>));
+          bucket.push(toCapturedLog(log));
         } else {
           unknownTopic0Count += 1;
         }

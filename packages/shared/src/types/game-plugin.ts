@@ -45,6 +45,12 @@ function resolveViaPlugin(
  * Mirrors GameResolver._distinctPair so the TypeScript implementation
  * is mathematically identical to the on-chain logic.
  */
+/**
+ * Construct a disjoint pair (a, b) where a != b — mathematically identical to
+ * GameResolver._distinctPair on-chain. Maps seed % (options*(options-1)) onto
+ * the ordered-pair bijection so every (a,b), a!=b, appears exactly once per
+ * period of options*(options-1) seeds.
+ */
 function distinctPair(seed: bigint, options: bigint): [bigint, bigint] {
   const pairs = options * (options - 1n);
   const n = seed % pairs;
@@ -157,7 +163,7 @@ export class GamePluginRegistry {
     return plugin.resolve(seed, p1, p2);
   }
 
-  getAssignment(gameType: GameType, seed: bigint): [bigint, bigint] {
+  getAssignment(gameType: GameType, seed: bigint): DuelAssignment {
     const plugin = this.plugins.get(gameType);
     if (!plugin) throw new UnregisteredGameTypeError(gameType);
     return plugin.getAssignment(seed);

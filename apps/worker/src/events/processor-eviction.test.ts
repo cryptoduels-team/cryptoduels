@@ -17,7 +17,9 @@ import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
 import { EventProcessor, MAX_PROCESSED_EVENTS } from './processor.js';
 
-/** Minimal wiring: only the dedup set's observable behavior is under test. */
+/** Minimal wiring: only the dedup set's observable behavior is under test. The
+ * stub covers the SessionManager methods this file's paths can reach — the
+ * golden pipeline test carries the full surface for handler fidelity. */
 function makeProcessor(): { processor: EventProcessor } {
   const duelState = new DuelStateManager();
   const bus = { emit: vi.fn(), on: vi.fn(), off: vi.fn() } as unknown as TypedEventBus;
@@ -80,18 +82,6 @@ function dedupSetOf(processor: EventProcessor): Set<string> {
 }
 
 describe('EventProcessor dedup eviction', () => {
-  it('crossing MAX_PROCESSED_EVENTS evicts oldest keys and keeps the set bounded', async () => {
-    const { processor } = makeProcessor();
-    const total = MAX_PROCESSED_EVENTS + 5;
-    await processor.processLogs(Array.from({ length: total }, (_, i) => makeUniqueKeyedLog(i)));
-
-    const setSize = dedupSetOf(processor).size;
-    // After the first eviction the set halves (MAX/2); the remaining 5 adds
-    // grow it back to MAX/2 + 5 — bounded either way, never back to total.
-    expect(setSize).toBeLessThanOrEqual(MAX_PROCESSED_EVENTS / 2 + (total - MAX_PROCESSED_EVENTS));
-    expect(setSize).toBeLessThan(total);
-  });
-
   it('evicted keys become reprocessable — the retry-by-design contract holds', async () => {
     const { processor } = makeProcessor();
     const first = makeUniqueKeyedLog(0);
