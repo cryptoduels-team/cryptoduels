@@ -58,6 +58,13 @@ abstract contract CryptoDuelsVaultSkill is
     ///      calls scripts/post-deploy/transfer-ownership.ts to transfer
     ///      DEFAULT_ADMIN_ROLE to a Gnosis Safe multisig.
     function initialize(
+        /// @param _owner Address that receives DEFAULT_ADMIN_ROLE
+        /// @param _operator Address with OPERATOR_ROLE for duel management
+        /// @param _feeRON Address for 20% operator commission fee receiver
+        /// @param _feeTreasury Address for 20% treasury fee receiver
+        /// @param _feeOps Address for 60% operations fee receiver
+        /// @param _gameResolver Address of the IGameResolver contract
+        /// @param _usdc Address of the USDC ERC-20 token
         address _owner, address _operator, address _feeRON,
         address _feeTreasury, address _feeOps, address _gameResolver, address _usdc
     ) external reinitializer(1) {

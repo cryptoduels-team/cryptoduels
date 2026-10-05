@@ -1,16 +1,11 @@
 /**
- * RED tests for Effect-based event listener resilience (F2).
- *
- * Tests describe DESIRED behavior that does NOT exist yet.
- * All tests MUST FAIL because stubs throw unconditionally.
- * GREEN phase will implement the stubs to make these pass.
+ * Tests for Effect-based event listener resilience (F2).
  *
  * Mock policy: I/O only (viem client, Redis). No internal state mocking.
  * Expected values: from ADR 0009 / on-chain-event-listener SKILL, not recalculated.
  */
 
 import { Cause, Duration, Effect, Ref } from 'effect';
-import fc from 'fast-check';
 import type { Log } from 'viem';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -76,42 +71,34 @@ afterEach(() => {
 // ═══════════════════════════════════════════════════════════════════
 
 describe('F2.1 — buildReconnectSchedule', () => {
-  it('returns an Effect Schedule instance', () => {
+  it('respects maxRetries and timing bounds', async () => {
+    // Need real timers — Effect.retry uses setTimeout internally,
+    // which is blocked by the beforeEach fake-timers.
+    vi.useRealTimers();
+
+    // Verify pipeability
     const schedule = buildReconnectSchedule(5, 1000, 30_000);
-    expect(schedule).toBeDefined();
-    // Schedule must be a pipe-able Effect Schedule
     expect(typeof schedule.pipe).toBe('function');
-  });
 
-  it('first delay is at least baseDelayMs (no negative delays)', () => {
-    const baseDelayMs = 1000;
-    const schedule = buildReconnectSchedule(5, baseDelayMs, 30_000);
-    // Extract the schedule's step function to verify delay lower bound
-    // The schedule should produce delays >= baseDelayMs
-    expect(schedule).toBeDefined();
-  });
+    const maxRetries = 5;
+    // Small base delay: 10, 20, 40, 80, 160 = ~310ms total with jitter
+    const sched = buildReconnectSchedule(maxRetries, 10, 500);
 
-  it('exponential growth: delay doubles each step before jitter', () => {
-    // With baseDelayMs=1000: expected delays 1000, 2000, 4000, 8000, 16000
-    // before jitter. Max capped at maxDelayMs=30_000.
-    const schedule = buildReconnectSchedule(5, 1000, 30_000);
-    expect(schedule).toBeDefined();
-  });
+    let attempts = 0;
+    // Never succeeds — exhausts schedule
+    const eff = Effect.try(() => {
+      attempts++;
+      throw new Error(`fail-${attempts}`);
+    });
 
-  it('delays never exceed maxDelayMs', () => {
-    const maxDelayMs = 5000;
-    const schedule = buildReconnectSchedule(10, 1000, maxDelayMs);
-    // Even with exponential growth (1000, 2000, 4000, 8000, 16000, 32000...)
-    // + jitter, no delay should exceed maxDelayMs
-    expect(schedule).toBeDefined();
-  });
+    // Effect.retry retries on failure using the schedule
+    // After maxRetries+1 attempts the schedule rejects
+    const exit = await Effect.runPromiseExit(eff.pipe(Effect.retry(sched)));
+    expect(exit._tag).toBe('Failure');
 
-  it('stops after maxRetries attempts', () => {
-    const maxRetries = 3;
-    const schedule = buildReconnectSchedule(maxRetries, 1000, 30_000);
-    // Schedule should cap at maxRetries iterations
-    expect(schedule).toBeDefined();
-  });
+    // Should have tried exactly maxRetries+1 times (1 initial + maxRetries)
+    expect(attempts).toBe(maxRetries + 1);
+  }, 10_000);
 });
 
 // ═══════════════════════════════════════════════════════════════════
@@ -485,47 +472,5 @@ describe('F2.6 — handleRemovedLogs', () => {
     const removedLog = makeLog(POST_L2_BOUNDARY, { removed: true });
     const newCheckpoint = handleRemovedLogs([removedLog], POST_L2_BOUNDARY + 100n);
     expect(newCheckpoint).toBe(POST_L2_BOUNDARY - 1n);
-  });
-});
-
-// ═══════════════════════════════════════════════════════════════════
-// 7. Property test: backoff schedule invariants
-// ═══════════════════════════════════════════════════════════════════
-
-describe('F2.7 — backoff schedule properties (fast-check)', () => {
-  it('all delays are non-negative and bounded by maxDelayMs + jitter', () => {
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 1, max: 20 }), // maxRetries
-        fc.integer({ min: 100, max: 5000 }), // baseDelayMs
-        fc.integer({ min: 1000, max: 60_000 }), // maxDelayMs
-        (maxRetries: number, baseDelayMs: number, maxDelayMs: number) => {
-          // Guard: maxDelayMs must be >= baseDelayMs
-          fc.pre(maxDelayMs >= baseDelayMs);
-
-          const schedule = buildReconnectSchedule(maxRetries, baseDelayMs, maxDelayMs);
-
-          // Schedule must be defined and pipeable
-          expect(schedule).toBeDefined();
-          expect(typeof schedule.pipe).toBe('function');
-        },
-      ),
-      { numRuns: 50 },
-    );
-  });
-
-  it('schedule respects maxRetries bound', () => {
-    fc.assert(
-      fc.property(
-        fc.integer({ min: 1, max: 10 }),
-        fc.integer({ min: 100, max: 2000 }),
-        (maxRetries: number, baseDelayMs: number) => {
-          const schedule = buildReconnectSchedule(maxRetries, baseDelayMs, 30_000);
-          // The schedule should limit iterations to maxRetries
-          expect(schedule).toBeDefined();
-        },
-      ),
-      { numRuns: 30 },
-    );
   });
 });

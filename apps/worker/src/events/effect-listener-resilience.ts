@@ -33,11 +33,8 @@ export class ListenerCircuitOpenError extends Data.TaggedError('ListenerCircuitO
 
 export type CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
 
-export interface ListenerCBState {
-  readonly state: CircuitState;
-  readonly failureCount: number;
-  readonly nextAttemptAt: number;
-}
+/** @deprecated Re-exported for backwards compatibility; use CBInternalState directly. */
+export type ListenerCBState = CBInternalState;
 
 // ── Options ──────────────────────────────────────────────────────────
 
@@ -70,9 +67,9 @@ export const SWEEP_TIMEOUT_MS = 30_000;
 
 // ── WeakMap for CB state ────────────────────────────────────────────
 
-const cbStateMap = new WeakMap<object, Ref.Ref<ListenerCBState>>();
+const cbStateMap = new WeakMap<object, Ref.Ref<CBInternalState>>();
 const cbOptionsMap = new WeakMap<
-  Ref.Ref<ListenerCBState>,
+  Ref.Ref<CBInternalState>,
   {
     failureThreshold: number;
     resetTimeoutMs: number;
@@ -129,7 +126,7 @@ export function withTimeout<T>(
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
-function getOptions(ref: Ref.Ref<ListenerCBState>): {
+function getOptions(ref: Ref.Ref<CBInternalState>): {
   failureThreshold: number;
   resetTimeoutMs: number;
   halfOpenMax: number;
@@ -155,10 +152,10 @@ export function getListenerCBState(
     resetTimeoutMs: number;
     halfOpenMax: number;
   }>,
-): Ref.Ref<ListenerCBState> {
+): Ref.Ref<CBInternalState> {
   const existing = cbStateMap.get(key);
   if (existing) return existing;
-  const ref = Ref.makeUnsafe<ListenerCBState>({
+  const ref = Ref.makeUnsafe<CBInternalState>({
     ...CB_INITIAL_STATE,
     state: 'CLOSED',
   });
@@ -171,20 +168,20 @@ export function getListenerCBState(
   return ref;
 }
 
-export function recordListenerFailure(ref: Ref.Ref<ListenerCBState>): void {
+export function recordListenerFailure(ref: Ref.Ref<CBInternalState>): void {
   const opts = getOptions(ref);
   refIncrementFailure(ref, opts.failureThreshold, opts.resetTimeoutMs);
 }
 
-export function recordListenerSuccess(ref: Ref.Ref<ListenerCBState>): void {
+export function recordListenerSuccess(ref: Ref.Ref<CBInternalState>): void {
   refResetFailureCount(ref);
 }
 
 export function checkListenerCB(
-  ref: Ref.Ref<ListenerCBState>,
+  ref: Ref.Ref<CBInternalState>,
 ): Effect.Effect<void, ListenerCircuitOpenError> {
   refAutoTransition(ref);
-  const state = Effect.runSync(Ref.get(ref)) as CBInternalState;
+  const state = Effect.runSync(Ref.get(ref));
   const opts = getOptions(ref);
   if (state.state === 'OPEN') {
     return Effect.fail(
@@ -199,7 +196,7 @@ export function checkListenerCB(
   return Effect.void;
 }
 
-export function getListenerCircuitState(ref: Ref.Ref<ListenerCBState>): ListenerCBState {
+export function getListenerCircuitState(ref: Ref.Ref<CBInternalState>): CBInternalState {
   refAutoTransition(ref);
   return Effect.runSync(Ref.get(ref));
 }
@@ -228,15 +225,14 @@ export function eventKey(log: Log): string {
 }
 
 export function deduplicateEvent(seenRef: Ref.Ref<ReadonlySet<string>>, key: string): boolean {
-  const seen = Effect.runSync(Ref.get(seenRef));
-  if (seen.has(key)) return false;
-  Effect.runSync(
-    Ref.update(seenRef, (s) => {
-      (s as Set<string>).add(key);
-      return s;
+  return Effect.runSync(
+    Ref.modify(seenRef, (s: ReadonlySet<string>): readonly [boolean, ReadonlySet<string>] => {
+      if (s.has(key)) return [false, s];
+      const next = new Set(s);
+      next.add(key);
+      return [true, next];
     }),
   );
-  return true;
 }
 
 // ── Reorg handling ──────────────────────────────────────────────────
@@ -262,7 +258,7 @@ export interface ResubscribeDeps {
 
 export async function resilientResubscribe(
   deps: ResubscribeDeps,
-  _cbRef: Ref.Ref<ListenerCBState>, // fail-fast check lives in the polling tick, not here
+  _cbRef: Ref.Ref<CBInternalState>, // fail-fast check lives in the polling tick, not here
   options?: ListenerResilienceOptions,
 ): Promise<(() => void) | null> {
   const maxRetries = options?.retry?.maxRetries ?? DEFAULT_RETRY_MAX;

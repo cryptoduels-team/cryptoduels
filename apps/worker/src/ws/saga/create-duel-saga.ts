@@ -254,6 +254,24 @@ export { clearDuelWithRetry, compensate } from './create-duel-compensate.js';
 export { generateMatchEventKey, resetProcessedEventKeys } from './create-duel-saga-idempotency.js';
 export { PlayerAlreadyInDuelError };
 
+// ── Local helpers ────────────────────────────────────────────────────
+
+function emitDedupRejected(
+  player: `0x${string}`,
+  gameType: GameType,
+  tierId: number,
+  startMs: number,
+): void {
+  new WideEvent('saga:duel:create')
+    .add('playerId', player)
+    .add('gameType', gameType)
+    .add('tierId', tierId)
+    .add('outcome', 'rejected')
+    .add('errorCode', 'DUPLICATE_EVENT_KEY')
+    .add('latencyMs', Date.now() - startMs)
+    .info();
+}
+
 // ── Top-level saga ───────────────────────────────────────────────────
 
 export async function createDuelSaga(
@@ -272,15 +290,7 @@ export async function createDuelSaga(
       if (await isAlreadyProcessed(options.eventKey, deps.redis)) {
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.info('saga:duel:dedup', { eventKey: options.eventKey, player1, player2 });
-        new WideEvent('saga:duel:create')
-          .add('event', 'saga:duel:create')
-          .add('playerId', player1)
-          .add('gameType', gameType)
-          .add('tierId', tierId)
-          .add('outcome', 'rejected')
-          .add('errorCode', 'DUPLICATE_EVENT_KEY')
-          .add('latencyMs', Date.now() - _wideStart)
-          .info();
+        emitDedupRejected(player1, gameType, tierId, _wideStart);
         return;
       }
       await markProcessed(options.eventKey, deps.redis);
@@ -293,15 +303,7 @@ export async function createDuelSaga(
       if (await isAlreadyProcessed(options.eventKey)) {
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.info('saga:duel:dedup_fallback', { eventKey: options.eventKey, player1, player2 });
-        new WideEvent('saga:duel:create')
-          .add('event', 'saga:duel:create')
-          .add('playerId', player1)
-          .add('gameType', gameType)
-          .add('tierId', tierId)
-          .add('outcome', 'rejected')
-          .add('errorCode', 'DUPLICATE_EVENT_KEY')
-          .add('latencyMs', Date.now() - _wideStart)
-          .info();
+        emitDedupRejected(player1, gameType, tierId, _wideStart);
         return;
       }
       await markProcessed(options.eventKey);
@@ -335,7 +337,6 @@ export async function createDuelSaga(
   try {
     await createSagaEngine(steps, ctx);
     new WideEvent('saga:duel:create')
-      .add('event', 'saga:duel:create')
       .add('playerId', player1)
       .add('duelId', ctx.txHash?.toString())
       .add('gameType', gameType)
@@ -384,7 +385,6 @@ export async function createDuelSaga(
   // Trust-chain: check receipt before compensating
   if (txHash && (await checkReceiptBeforeCompensate(txHash, player1, player2, deps))) {
     new WideEvent('saga:duel:create')
-      .add('event', 'saga:duel:create')
       .add('playerId', player1)
       .add('duelId', txHash.toString())
       .add('gameType', gameType)
@@ -437,11 +437,11 @@ export async function createDuelSaga(
         error: errorMsg(dlqErr),
         note: 'Irreversible failure — DLQ enqueue also failed',
       });
+      throw dlqErr instanceof Error ? dlqErr : new Error(String(dlqErr));
     }
 
     // Sentry fatal would be emitted here in production
     new WideEvent('saga:duel:create')
-      .add('event', 'saga:duel:create')
       .add('playerId', player1)
       .add('duelId', txHash?.toString())
       .add('gameType', gameType)
@@ -488,7 +488,6 @@ export async function createDuelSaga(
 
   // ── Wide event (canonical log line) ─────────────────────────────
   new WideEvent('saga:duel:create')
-    .add('event', 'saga:duel:create')
     .add('playerId', player1)
     .add('duelId', ctx.txHash?.toString())
     .add('gameType', gameType)

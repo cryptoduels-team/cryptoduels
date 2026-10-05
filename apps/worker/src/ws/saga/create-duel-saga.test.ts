@@ -398,7 +398,6 @@ describe('createDuelSaga', () => {
 
       const we = (_sagaLoggerMod as any).__sagaWideEvent;
       expect(we?.action).toBe('saga:duel:create');
-      expect(we?.fields.event).toBe('saga:duel:create');
       expect(we?.fields.playerId).toBe(PLAYER_1);
       expect(we?.fields.duelId).toBe('0xdeadbeef');
       expect(we?.fields.gameType).toBe(COIN_FLIP);
@@ -439,7 +438,6 @@ describe('createDuelSaga', () => {
       expect(we?.action).toBe('saga:duel:create');
       expect(we?.fields.outcome).toBe('rejected');
       expect(we?.fields.errorCode).toBe('DUPLICATE_EVENT_KEY');
-      expect(we?.fields.event).toBe('saga:duel:create');
     });
 
     it('SW.4: wide event field set matches documented table (exact keys)', async () => {
@@ -452,7 +450,6 @@ describe('createDuelSaga', () => {
       const fieldKeys = new Set(Object.keys(we?.fields ?? {}));
       // Only documented fields are allowed
       const allowed = new Set([
-        'event',
         'playerId',
         'duelId',
         'gameType',

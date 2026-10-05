@@ -192,9 +192,11 @@ export function createClients(cfg: Config): Clients {
   let wsPublicClient: PublicClient | null = null;
   if (cfg.roninWsUrl?.startsWith('wss://')) {
     const wsUrl = buildWsUrl(cfg.roninWsUrl, cfg.roninWsApiKey ?? '');
-    // viem infers a narrower client type for the webSocket transport; the `as
-    // PublicClient` widens it to fit the `PublicClient | null` field. Safe — we
-    // only consume the shared PublicClient read/subscription surface.
+    /**
+     * viem infers a narrower client type for the webSocket transport. The `as
+     * PublicClient` widening is safe: we only consume the shared PublicClient
+     * read/subscription surface (same as the http-based publicClient).
+     */
     wsPublicClient = createPublicClient({
       chain,
       transport: webSocket(wsUrl),

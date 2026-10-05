@@ -59,10 +59,6 @@ const VAULT_ADMIN_ABI = parseAbi([
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
-function _hexPad(addr: Address): `0x${string}` {
-  return `0x${addr.slice(2).padStart(64, '0')}`;
-}
-
 /** Read last-20-bytes (address) from storage at a given slot. */
 async function readStorageAddress(
   client: ReturnType<typeof createPublicClient>,

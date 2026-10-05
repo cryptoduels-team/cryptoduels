@@ -1,22 +1,15 @@
 /**
- * D4: CompensationEscalation event emission.
+ * D4: CompensationEscalation event emission — VERIFIED.
  *
  * D4.1 — compensate() with partial failure (clearDuel ok, notifyPlayers throw)
  *         → emits CompensationEscalation at the bus with accumulated errors.
- * D4.2 — saga catch-all (create-duel-saga.ts:354-358)
+ *         IMPLEMENTED at create-duel-compensate.ts:292-298 (notifyOrRequeueErrors path).
+ * D4.2 — saga catch-all (create-duel-saga.ts:460-479)
  *         → emits CompensationEscalation with the root error (not silent swallow).
+ *         IMPLEMENTED at create-duel-saga.ts:460-479 (after compensation).
  * D4.3 — bus that throws on emit does NOT break compensate (try/catch around emit).
- *
- * Current code:
- *   D4.1: compensate() logs errors (logger.error) but does NOT emit
- *         CompensationEscalation at the bus for partial failures in steps
- *         other than clearDuelWithRetry.
- *   D4.2: catch-all at line 354-358 only does logger.error — no bus emit.
- *   D4.3: compensate already catches errors around notifyPlayers, so it
- *         completes. But if the bus.emit INSIDE compensate (not clearDuelWithRetry)
- *         throws, the error should still not propagate.
- *
- * Debt: tech-debts-ask → D4 CompensationEscalation
+ *         IMPLEMENTED at create-duel-compensate.ts:294 and create-duel-saga.ts:465
+ *         (both bus emit calls wrapped in try/catch).
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -62,9 +55,9 @@ describe('D4.1 — compensate emits CompensationEscalation on partial failure', 
       new Error('on-chain failure'),
     );
 
-    // DESIRED: compensate() must emit CompensationEscalation at the bus
-    // with accumulated errors from failed steps (notify, requeue, etc.).
-    // Current code: only logs via logger.error — no bus emit for these errors.
+    // VERIFIED: compensate() emits CompensationEscalation at the bus
+    // with accumulated errors from failed steps (notify, requeue, etc.)
+    // — implemented at create-duel-compensate.ts:292-298.
     const escalationEvents = busEmit.mock.calls.filter(
       (call: unknown[]) => (call[0] as string) === 'CompensationEscalation',
     );
@@ -121,9 +114,8 @@ describe('D4.2 — saga catch-all emits CompensationEscalation', () => {
       deps as never,
     );
 
-    // DESIRED: the saga catch-all (create-duel-saga.ts:354-358) must emit
+    // VERIFIED: saga catch-all at create-duel-saga.ts:460-479 emits
     // CompensationEscalation with the root error.
-    // Current code: only logger.error('saga:compensate:failed') — no emit.
     const escalationEvents = busEmit.mock.calls.filter(
       (call: unknown[]) => (call[0] as string) === 'CompensationEscalation',
     );

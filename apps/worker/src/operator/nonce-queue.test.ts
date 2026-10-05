@@ -233,7 +233,6 @@ describe('NonceQueue', () => {
     it('NQ.13 — confirm(nonce) is no-op without Redis', async () => {
       // No Redis passed — confirm should be no-op, no error
       await queue.confirm(10); // no error
-      expect(true).toBe(true);
     });
   });
 
