@@ -1,6 +1,6 @@
 # Pre-Mainnet Checklist
 
-> **Propósito.** Condiciones de salida que deben estar `DONE` para que sea responsable lanzar a mainnet Ronin. Diferente de `docs/PHASES.md` (roadmap de implementación) — este documento es **gate**, no plan.
+> **Propósito.** Condiciones de salida que deben estar `DONE` para que sea responsable lanzar a mainnet Ronin. Diferente de `product/PHASES.md` (roadmap de implementación) — este documento es **gate**, no plan.
 >
 > **Última auditoría empírica:** 2026-05-28 (sesión maratón post #574).
 >
@@ -42,12 +42,12 @@
 
 | # | Item | Status | Evidencia | Blocker |
 |---|---|---|---|---|
-| B1 | Gnosis Safe configurado como `owner` en Saigon | **PENDING** | `docs/PHASES.md` Fase 1 `[ ]` — owner actual es deployer EOA | Y |
+| B1 | Gnosis Safe configurado como `owner` en Saigon | **PENDING** | `product/PHASES.md` Fase 1 `[ ]` — owner actual es deployer EOA | Y |
 | B2 | Gnosis Safe configurado como `owner` en mainnet (post-deploy) | **PENDING** | depende de B1 | Y |
 | B3 | Threshold del multisig definido (M-of-N) | **UNKNOWN** | falta decisión documentada | Y |
 | B4 | Lista de signers del multisig | **UNKNOWN** | falta decisión documentada | Y |
 | B5 | Operator wallet (EOA) generada y custodia documentada | **UNKNOWN** | el worker tiene operator pero gestión de claves no doc | Y |
-| B6 | Operator wallet con balance RON inicial (estimado pre-launch) | **PENDING** | `docs/PHASES.md` Fase 5 `[ ]` | Y |
+| B6 | Operator wallet con balance RON inicial (estimado pre-launch) | **PENDING** | `product/PHASES.md` Fase 5 `[ ]` | Y |
 | B7 | Auto-refill alerts sobre balance del operator | **PENDING** | mencionado en Fase 4 `[ ]` "operator wallet balance bajo (alertas)" | Y |
 | B8 | Contrato fondeado con RON para VRF requests (mainnet) | **PENDING** | mencionado en Fase 5 `[ ]` | Y |
 | B9 | Auto-refill alerts sobre balance RON del contrato | **PENDING** | — | Y |
@@ -56,9 +56,9 @@
 | B12 | Runbook: operator down | **DONE** | `docs/runbooks/operator-wallet-down.md` | Y |
 | B13 | Runbook: VRF stuck > N bloques | **DONE** | `docs/runbooks/vrf-callback-stuck.md` (CANCEL_DELAY 300 bloques, paths de cancel y gas offset) | Y |
 | B14 | Runbook: mass cancel / incidente sistémico | **DONE** | `docs/runbooks/mass-cancel.md` (pause → cohort por block window → unwind idempotente → verificación INV-Accounting) | Y |
-| B15 | Runbook: emergency pause | **PENDING** | `pause()` existe, procedimiento sin doc | Y |
+| B15 | Runbook: emergency pause | **DONE** | `docs/runbooks/emergency-pause.md` (2026-10-05) | Y |
 | B16 | Pause procedure probada en testnet con multisig | **PENDING** | depende de B1 | Y |
-| B17 | Worker desplegado en host de producción (Railway / Fly / equivalente) | **PENDING** | `docs/PHASES.md` Fase 5 `[ ]` | Y |
+| B17 | Worker desplegado en host de producción (Railway / Fly / equivalente) | **PENDING** | `product/PHASES.md` Fase 5 `[ ]` | Y |
 | B18 | Health-check endpoint del worker monitoreado externamente | **UNKNOWN** | — | Y |
 | B19 | Frontend desplegado en Vercel producción | **PENDING** | depende de DNS + dominios definitivos | Y |
 | B20 | CI de tests en GitHub Actions activa | **N/A** | Política firme #2248: NO CI con cuotas. Verificación = hooks + slash commands + scripts locales. | N |
@@ -135,7 +135,7 @@
 
 ## Items fuera de scope de este documento
 
-- Refresh de `docs/PHASES.md` (roadmap de implementación, ortogonal al gate de mainnet).
+- Refresh de `product/PHASES.md` (roadmap de implementación, ortogonal al gate de mainnet).
 - Calendario o fecha objetivo de launch (decisión del director).
 - Decisiones de arquitectura nuevas.
 

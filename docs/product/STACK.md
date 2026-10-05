@@ -1,6 +1,6 @@
 # CryptoDuels — Stack Tecnologico
 
-> Currency: verified against codebase 2026-09-16 (dependency versions read from each `package.json`).
+> Currency: verified against codebase 2026-10-05 (dependency versions read from each `package.json`).
 
 ## Por Capa
 
@@ -11,7 +11,7 @@
 | **Upgradeable** | OpenZeppelin UUPS Proxy | — | Contratos actualizables |
 | **VRF** | Ronin VRF nativo | — | Aleatoriedad verificable |
 | **USDC** | CCIP Bridged (`0x0b70...8adc`) | — | Moneda de juego |
-| **Frontend** | Next.js (App Router) | ^16.3.5 | Aplicacion web |
+| **Frontend** | Next.js (App Router) | ^16.3.8 | Aplicacion web |
 | **UI** | Tailwind CSS + shadcn/ui | 4.2.4 (pinned) | Componentes y estilos |
 | **Animaciones** | motion + tw-animate-css | ^13.2.0 / ^1.2.0 | Animaciones de juegos y transiciones CSS |
 | **Animaciones (landing)** | GSAP + @gsap/react | ^3.15.0 / ^2.1.2 | Scroll animations, landing page |
@@ -90,8 +90,8 @@ cryptoduels/
 
 | Paquete | Version | Proposito |
 |---------|---------|-----------|
-| `@openzeppelin/contracts` | ^5.6.1 | UUPS, ReentrancyGuard, SafeERC20, AccessControl, Pausable |
-| `@openzeppelin/contracts-upgradeable` | ^5.1.0 | Variantes upgradeable |
+| `@openzeppelin/contracts` | ^5.7.0 | UUPS, ReentrancyGuard, SafeERC20, AccessControl, Pausable |
+| `@openzeppelin/contracts-upgradeable` | ^5.7.0 | Variantes upgradeable |
 | `hardhat` | ^3.16.0 | Compilacion, testing (`node:test`), deployment |
 | `@nomicfoundation/hardhat-node-test-runner` | ^3.1.0 | Runner node:test para Hardhat 3 |
 | `@nomicfoundation/hardhat-viem` | ^3.0.9 | Clientes viem tipados |
@@ -178,6 +178,7 @@ cryptoduels/
 | `jose` | ^6.2.12 | Validacion JWT (Waypoint JWKS) |
 | `zod` | ^4.6 | Validacion de mensajes/fronteras |
 | `p-limit` | ^7.3.2 | Concurrencia acotada |
+| `pino` | ^10.3.1 | Logger JSON estructurado (redaccion de dos capas en boundary) |
 | `effect` | 4.0.0-rc.115 | Resiliencia RPC/operator (pin exacto, ADR-0009) |
 | `chess.js` | ^1.4.0 | Motor de ajedrez server-side |
 | `dotenv` | ^18.0.0 | Variables de entorno |

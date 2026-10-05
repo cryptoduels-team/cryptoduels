@@ -31,7 +31,6 @@ export interface MatchResult {
   readonly tierId: number;
   /** Always concrete — instant-mode pairs receive a random game resolved by `tryMatch`. */
   readonly gameType: GameType;
-  /** True when players came from different tiers (cross-tier matching). */
 }
 
 /** Duel metadata stored in the inDuel map — tracks partner for the pair invariant. */

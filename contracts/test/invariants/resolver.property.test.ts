@@ -55,8 +55,13 @@ describe('GameResolver -- properties', () => {
   // --- INV-Domain ---------------------------------------------------------
 
   describe('INV-Domain (property)', () => {
-    it('winner in {1, 2} for every (gameType in {0,1,2}, seed)', async () => {
-      const gameTypeArb = fc.constantFrom(GameType.CoinFlip, GameType.Dice, GameType.HigherLower);
+    it('winner in {1, 2} for every (gameType in {0,1,2,5}, seed)', async () => {
+      const gameTypeArb = fc.constantFrom(
+        GameType.CoinFlip,
+        GameType.Dice,
+        GameType.HigherLower,
+        GameType.RockPaperScissors,
+      );
 
       await fc.assert(
         fc.asyncProperty(gameTypeArb, seedArb, async (gameType, seed) => {
@@ -75,6 +80,7 @@ describe('GameResolver -- properties', () => {
       ['CoinFlip', GameType.CoinFlip],
       ['Dice', GameType.Dice],
       ['HigherLower', GameType.HigherLower],
+      ['RPS', GameType.RockPaperScissors],
     ] as const) {
       it(`${name}: P(P1 win) in [0.5 +/- ${NO_BIAS_TOLERANCE}] over ${NO_BIAS_SAMPLES} random seeds`, async () => {
         let p1Wins = 0;
@@ -104,7 +110,12 @@ describe('GameResolver -- properties', () => {
 
   describe('INV-NoTie (exhaustive)', () => {
     it('p1Value != p2Value for every seed in [0..9999] and every gameType', async () => {
-      const gameTypes = [GameType.CoinFlip, GameType.Dice, GameType.HigherLower];
+      const gameTypes = [
+        GameType.CoinFlip,
+        GameType.Dice,
+        GameType.HigherLower,
+        GameType.RockPaperScissors,
+      ];
       for (const gameType of gameTypes) {
         for (let s = 0n; s < 10000n; s++) {
           const [p1, p2] = toAssignment(await resolver.read.getAssignment([gameType, s]));
@@ -125,7 +136,12 @@ describe('GameResolver -- properties', () => {
 
   describe('INV-WinnerFromPair (property)', () => {
     it('resolve returns the winner derived from getAssignment for all (gameType, seed)', async () => {
-      const gameTypeArb = fc.constantFrom(GameType.CoinFlip, GameType.Dice, GameType.HigherLower);
+      const gameTypeArb = fc.constantFrom(
+        GameType.CoinFlip,
+        GameType.Dice,
+        GameType.HigherLower,
+        GameType.RockPaperScissors,
+      );
 
       await fc.assert(
         fc.asyncProperty(gameTypeArb, seedArb, async (gameType, seed) => {
@@ -136,6 +152,11 @@ describe('GameResolver -- properties', () => {
             // CoinFlip: the player whose assigned side matches the face wins.
             const face = Number(seed % 2n);
             return (Number(p1Val) === face ? 1 : 2) === winner;
+          }
+          if (gameType === GameType.RockPaperScissors) {
+            // RPS: cyclic mod-3 relation — p1 wins when (p1Val - p2Val + 3) % 3 === 1.
+            // This encodes rock > scissors > paper > rock.
+            return ((Number(p1Val) - Number(p2Val) + 3) % 3 === 1 ? 1 : 2) === winner;
           }
           // Dice / HigherLower: higher value wins.
           return (Number(p1Val) > Number(p2Val) ? 1 : 2) === winner;
@@ -174,7 +195,12 @@ describe('GameResolver -- properties', () => {
 
   describe('INV-Determinism (property)', () => {
     it('same (gameType, seed) yields identical winner and assignment every call', async () => {
-      const gameTypeArb = fc.constantFrom(GameType.CoinFlip, GameType.Dice, GameType.HigherLower);
+      const gameTypeArb = fc.constantFrom(
+        GameType.CoinFlip,
+        GameType.Dice,
+        GameType.HigherLower,
+        GameType.RockPaperScissors,
+      );
 
       await fc.assert(
         fc.asyncProperty(gameTypeArb, seedArb, async (gameType, seed) => {
