@@ -29,27 +29,39 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CAPTURED_DUEL_EVENTS_DIR = path.join(__dirname, 'captured-duel-events', 'saigon');
 const PINNED_DECODER_OUTPUT_DIR = path.join(__dirname, 'pinned-decoder-output', 'saigon');
 
+/** Every gameType the worker can route — mirrors the shared GameType enum. */
+const KNOWN_GAME_TYPES = new Set<number>(Object.values(GameType));
+/** VRF seeds are uint256 — anything at/above 2^256 is a decode anomaly. */
+const MAX_UINT256 = 2n ** 256n;
+
 /**
- * Semantic sanity on decoded duel facts (R1 finding: pin that the decoded
- * values are in the domain the worker expects, not just that viem returns
- * SOMETHING). Extracted so both decode assertions reuse one definition.
+ * Semantic sanity on decoded duel facts: pin that the decoded values are in
+ * the domain the worker expects, not just that viem returns SOMETHING.
+ * Runtime type-narrowing replaces blind casts (review-bec5b615 findings),
+ * and bounds are the ones verified against the real 138-seed corpus.
  */
 function expectDuelFactsInDomain(duelEventName: string, args: Record<string, unknown>): void {
   if (duelEventName === 'DuelResolved' || duelEventName === 'DuelCreated') {
     const gameType = Number(args.gameType);
-    expect(Object.values(GameType)).toContain(gameType);
+    if (!KNOWN_GAME_TYPES.has(gameType)) {
+      throw new Error(`decoded gameType ${gameType} is not a known GameType`);
+    }
   }
   if (duelEventName === 'DuelResolved') {
-    const { seed, prize, fee, winner } = args as {
-      seed: bigint;
-      prize: bigint;
-      fee: bigint;
-      winner: string;
-    };
-    expect(seed).toBeGreaterThanOrEqual(0n);
-    expect(prize).toBeGreaterThanOrEqual(0n);
-    expect(fee).toBeGreaterThanOrEqual(0n);
-    expect(winner).toMatch(/^0x[0-9a-fA-F]{40}$/);
+    if (
+      typeof args.seed !== 'bigint' ||
+      typeof args.prize !== 'bigint' ||
+      typeof args.fee !== 'bigint'
+    ) {
+      throw new Error(
+        `DuelResolved args types drifted: seed=${typeof args.seed} prize=${typeof args.prize} fee=${typeof args.fee} (expected bigint)`,
+      );
+    }
+    expect(args.seed).toBeGreaterThanOrEqual(0n);
+    expect(args.seed).toBeLessThan(MAX_UINT256);
+    expect(args.prize).toBeGreaterThan(0n); // resolved duels always pay a prize (verified on 138 real events)
+    expect(args.fee).toBeGreaterThan(0n);
+    expect(args.winner).toMatch(/^0x[0-9a-fA-F]{40}$/);
   }
 }
 

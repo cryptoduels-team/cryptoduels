@@ -428,15 +428,23 @@ async function main(): Promise<void> {
   }
   console.log(`Done. ${grandTotal} event log(s) captured.`);
 
-  // Strict capture completeness: with --fail-on-gap, unscanned block ranges
-  // after exhausted retries fail the run (process.exitCode per Node docs —
-  // lets stdout flush, unlike process.exit). The manifest above already
-  // records the exact gap ranges for follow-up.
-  if (args.failOnGap && gaps.length > 0) {
-    console.error(
-      `FAIL: ${gaps.length} gap(s) covering ${gapBlocks} unscanned block(s). ` +
-        `Re-run capture (gaps are retried from scratch on the next scan).`,
-    );
+  // Strict capture completeness: with --fail-on-gap, ANY incomplete
+  // coverage fails the run (process.exitCode per Node docs — lets stdout
+  // flush, unlike process.exit): retry-exhausted gaps AND quota-met early
+  // stops both mean parts of the range were never captured. The manifest
+  // above already records the exact ranges for follow-up.
+  if (args.failOnGap && coveragePartial) {
+    if (gaps.length > 0) {
+      console.error(
+        `FAIL: ${gaps.length} gap(s) covering ${gapBlocks} unscanned block(s). ` +
+          `Re-run capture (gaps are retried from scratch on the next scan).`,
+      );
+    } else if (quotaExit) {
+      console.error(
+        `FAIL: quota-met early stop left blocks ${lowerBound}..${chunkEnd} unscanned. ` +
+          `Raise --min or widen the scan if full coverage is required.`,
+      );
+    }
     process.exitCode = EXIT_COVERAGE_INCOMPLETE;
   }
 }

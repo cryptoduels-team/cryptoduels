@@ -57,6 +57,9 @@ The capture script also derives `packages/shared/src/types/__golden__/duel-seeds
 - **pnpm arg forwarding**: `--` before capture flags is REQUIRED
   (`pnpm capture:golden -- --blocks N`); without it the flags never reach the
   worker script.
+- **`--fail-on-gap` enforces full coverage**: the run exits non-zero when
+  retry-exhausted gaps exist OR the quota-met early stop left a remainder
+  unscanned. Raise `--min` or widen the scan if full coverage is required.
 
 ## What each pinned golden protects
 
