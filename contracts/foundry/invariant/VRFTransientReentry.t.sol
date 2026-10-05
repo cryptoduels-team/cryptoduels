@@ -2,12 +2,7 @@
 pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
-import {CryptoDuelsVault} from "../../contracts/CryptoDuelsVault.sol";
-import {CryptoDuelsVaultSkill} from "../../contracts/CryptoDuelsVaultSkill.sol";
-import {MockUSDC} from "../mocks/MockUSDC.sol";
-import {MockVRFCoordinator} from "../mocks/MockVRFCoordinator.sol";
-import {MockGameResolver} from "../mocks/MockGameResolver.sol";
-import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
+import {VaultInvariantBase} from "./VaultInvariantBase.t.sol";
 import {VaultHandler} from "./Handler.t.sol";
 
 /**
@@ -138,48 +133,18 @@ contract DummyConsumer {
  *      via the nonReentrant modifier. This test demonstrates that the Vault's
  *      existing protection handles the attack pattern correctly.
  */
-contract VRFTransientReentryTest is Test {
-    CryptoDuelsVault public vault;
-    MockUSDC public usdc;
-    MockVRFCoordinator public mockVRF;
-    VaultHandler public handler;
+contract VRFTransientReentryTest is VaultInvariantBase {
     TransientReentrancyAttacker public attacker;
 
-    address public deployer;
     address public player1;
     address public player2;
     uint256 public constant ENTRY_AMOUNT = 100e6;
     uint256 public constant VRF_FEE = 0.001 ether;
 
     function setUp() public {
-        deployer = address(this);
+        _deployVaultCore();
         player1 = makeAddr("player1");
         player2 = makeAddr("player2");
-
-        usdc = new MockUSDC();
-        mockVRF = new MockVRFCoordinator();
-
-        MockGameResolver mockResolver = new MockGameResolver();
-
-        CryptoDuelsVault impl = new CryptoDuelsVault(address(mockVRF));
-        ERC1967Proxy proxy = new ERC1967Proxy(
-            address(impl),
-            abi.encodeCall(CryptoDuelsVaultSkill.initialize, (
-                deployer, deployer,
-                deployer, deployer, deployer,
-                address(mockResolver),
-                address(usdc)
-            ))
-        );
-        vault = CryptoDuelsVault(payable(address(proxy)));
-
-        handler = new VaultHandler();
-        handler.setUpState(vault, usdc, mockVRF);
-
-        vault.setTier(1, 100e6, 200, true);
-
-        // Grant OPERATOR_ROLE so handler can create duels
-        vault.grantRole(vault.OPERATOR_ROLE(), address(handler));
 
         // Deploy attacker with ETH for VRF fee
         attacker = new TransientReentrancyAttacker();
