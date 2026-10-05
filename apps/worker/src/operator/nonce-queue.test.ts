@@ -151,6 +151,23 @@ describe('NonceQueue', () => {
       // 1 initial + 3 retries = 4 calls
       expect(execute).toHaveBeenCalledTimes(4);
     });
+
+    it('NQ.18 — rejects item (does not re-enqueue) when sync fails during retry', async () => {
+      // Set up mock to always throw — sync will exhaust retries and fail.
+      mockClient.getTransactionCount = vi
+        .fn()
+        .mockRejectedValue(new Error('rpc connection refused'));
+
+      const execute = vi.fn().mockImplementation((_nonce: number) => {
+        throw new Error('nonce too low');
+      });
+
+      await expect(queue.enqueue('sync-fail-tx', execute)).rejects.toThrow(
+        'sync_failed after retries',
+      );
+      // execute should NOT have been called a second time (item rejected, not re-enqueued)
+      expect(execute).toHaveBeenCalledTimes(1);
+    }, 15_000);
   });
 
   describe('drain with items in flight', () => {

@@ -475,8 +475,14 @@ export async function createDuelSaga(
         error: ctx.error ?? 'unknown',
         step: 'createDuel_failed',
       });
-    } catch {
-      /* best-effort — bus errors must not propagate */
+    } catch (emitErr) {
+      // Stryker disable next-line CallExpression: log-only — bus throw must not propagate per INV-Atomicity
+      logger.error('saga:compensation_escalation:emit_failed', {
+        player1,
+        player2,
+        error: errorMsg(emitErr),
+        note: 'best-effort emit — escalation lost',
+      });
     }
   }
 

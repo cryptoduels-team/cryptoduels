@@ -21,10 +21,6 @@ beforeEach(() => {
 });
 
 describe('bulkhead drain (stop)', () => {
-  it('stop() is a function exported from bulkhead module', () => {
-    expect(typeof stopBulkhead).toBe('function');
-  });
-
   it('rejects enqueued tasks when stop() is called — running tasks complete', async () => {
     const resolved: string[] = [];
     const rejected: string[] = [];
