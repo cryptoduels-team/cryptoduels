@@ -27,6 +27,22 @@ Resolve every finding in the 9 open automated issues (daily reviews, docs audits
 8. **Close**: comment + close each issue, final sweep.
 
 ## Evidence log
+### Waves 1-6 executed (2026-10-05, branch fix/automated-issues-backlog-2026-10, tip 6c6c481f)
+- Wave 1a worker: 1bf097d2 (nonce resync rejection TDD, escalation logging, dead test removal, WS test dedup, CB unification).
+- Wave 1b contracts: 9598c7d6 (natspec ownership reconciled — FACT: initialize grants _owner, transfer IS required), a4c76a51 (pause env), ea669ecf (EXPECTED_IMPL fail-closed), 080ccd81/9194c547 (ProxiableUUID), 8bdd2f32 (VRF invariant implemented).
+- Waves 3a/3b docs: 057ce895 ODD doc, 0b38a9f0 (RPS property tests), 3410a3be (constitutions+GAMES+diagram), STACK/README/runbook/ADRs 0014-0016.
+- Wave 4 skills: c0a123d9 (validate-skills target guard + 25 dead targets fixed), fd73a989, ffb7ceb6, ffb7ceb6-fix contracts/contracts revert (ffb7ceb6).
+- Delta advisory fixes: 7dc0552b, 24ecf001, d429afdf (connectOperatorFromEnv), 6c6c481f (symlink tolerance).
+- Native review receipts: full candidate exceeded lens budget → split into 4 chained slices + delta = 5 lineages burned: review-4cc167edf2f5d2ca (contracts), review-8a962a2075f75926 (docs), review-3724c56026f8c0cf (skills, 4 lenses), review-49fc52c60e8cfe70 (code, 4 lenses), review-d279331bf80abe07 (delta, 4 lenses). All approved+acknowledged.
+- Remaining advisory SUGGESTIONs from lineage 16 recorded as polish (plugin reuse in loop, wsurl-encode, module-state in validate-skills) — non-blocking per protocol; tracked here, not re-reviewed.
+- Issues: all 9 closed with resolution comments (0 open issues, 0 open PRs).
+- Memory: 6 mem_compare verdicts registered (issue #1282); tombstones CCS left for director decision.
+
+### Lessons
+- gh pr merge --delete-branch on a stacked base auto-closes dependent PRs (see session memory).
+- Native review budget: ~85-file candidates exceed lens context — slice by area.
+- GGA hook auto-stages: work-unit commits must account for hook staging behavior.
+
 ### Wave 0 — verification (3 scouts, 2026-10-05)
 - YA-FIXED since audits: #1238 A1,A3,A4,A5,A8,A9,A10,A11,A13,A14,A15,A16; #1247 B2,B3,B7,B9; #1265 D2,D3,D4,D6,D9,D10,D12,D13,D15,D16,D17,D18,D19,D20,D21,D23,D26,D27; #1360 E1,E2,E4,E6,E7,E8,E12; #1326 C14,C21,C22; #1263 C4(ADR-0011 exists w/ different topic),C7.
 - VIGENTE code: B1 natspec/ownership (CAMBIADO→CryptoDuelsVaultSkill.sol:55); B4p pause-contracts.ts hardcode; B5 EXPECTED_IMPL fail-open (safe/upgrade-vault-via-safe.ts:116); B6 ws test dup; B10 ProxiableUUID dup const; D1 VRFIdempotency empty invariant; D5 verify-skills games path; D7 emits collapsed (VaultSkill.sol:106-108); D11 CompensationEscalation swallow (saga:465-478); D22 nonce re-queue stale; D24 typeof test; A2 3 CB impls (listener inline); A12 Math.random jitter.
