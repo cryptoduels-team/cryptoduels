@@ -32,6 +32,10 @@ y el PR de cierre. Duplicar aquí cualquier paso del arnés es un defecto, no ri
 Extraer de la tarea: descripción, archivos implicados (inferir si no se dan),
 conceptos (triggers), feature-slug (filename-safe, reutilizable por ODD).
 
+Verificar temprano la rama (`git rev-parse --abbrev-ref HEAD`): si es `main` → WARN
+y pedir rama al director antes de continuar (ODD ramifica en el primer write; la
+cola de PR re-verifica al final).
+
 Si la tarea es solo-lectura (investigar, explicar, comparar, revisar, proponer):
 cargar skills y memorias igualmente y terminar en el manifiesto. Sin PR.
 
@@ -100,6 +104,9 @@ Memorias relevantes:
   - <observación id / título> — <aplicación en la tarea>
 Handoff: pasar estos paths a los subagentes via "## Skills to load before work".
 ```
+
+Antes de reportar el manifiesto, verificar que cada path listado existe en disco;
+inexistente → WARN y omitirlo del handoff (nunca pasar rutas rotas a subagentes).
 
 Desde aquí el flujo es ODD puro: el arnés autoriza, clasifica, trackea y verifica.
 

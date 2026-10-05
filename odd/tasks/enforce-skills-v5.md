@@ -82,12 +82,18 @@ del orquestador produce drift — hay que consumirlo, no copiarlo.
   y severidades: gate de autorización para el PR (prompts + SKILL.md) y des-hardcode
   de la config/naming del MCP de HF (SKILL.md).
 - T6 (follow-up 2, autorizado por el director): consistencia R3-consistency-1/2 de la
-  review del follow-up 1 — fuente del mapeo por zona aclarada (índice raíz + Zonas +
-  AGENTS.md anidados) y reporte del número también cuando el PR ya existe.
+  review del commit 17632d17 — fuente del mapeo por zona aclarada (índice raíz + Zonas +
+  AGENTS.md anidados) y reporte del número también cuando el PR ya existe
+  (commit 688c6497).
 - T7 (follow-up 3, autorizado por el director): referencias duras a skills por nombre
-  (R3-doc-path-1/2 de la review del follow-up 2) — fail-forward explícito: las skills
+  (R3-doc-path-1/2, de la review del commit 688c6497) — fail-forward explícito: las skills
   nombradas se resuelven contra el índice de AGENTS.md; ausente → WARN y continuar.
-  `github-pr` con fallback a `gh pr create` directo si la skill no existe.
+  `github-pr` con fallback a `gh pr create` directo si la skill no existe
+  (commit 1d6d9e06).
+- T9 (follow-up 5, director aplica los 3): R3-branch-timing-1 (verificación temprana de
+  rama en Parse, re-verificada en la cola de PR), R3-doc-ref-1 (paths del manifiesto
+  verificados en disco antes del handoff), R3-oddoc-claim-1 (referencias de commits
+  precisadas en T6/T7 de este artefacto).
 
 ## Evidencia de verificación
 
