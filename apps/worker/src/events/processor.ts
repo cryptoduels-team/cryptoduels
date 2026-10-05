@@ -4,7 +4,7 @@
  * to domain handlers using txHash+logIndex deduplication.
  */
 
-import { GameType } from '@cryptoduels/shared/types/duel';
+import { GameType, KNOWN_GAME_TYPE_VALUES } from '@cryptoduels/shared/types/duel';
 import type { Log, PublicClient } from 'viem';
 import { decodeEventLog } from 'viem';
 import type { ChessGameManager } from '../chess/game-manager.js';
@@ -33,14 +33,11 @@ import type {
   WithdrawnArgs,
 } from './types.js';
 
-/** Valid GameType numeric values, derived from the shared enum. */
-const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
-
 /** Validate and convert a raw bigint/number to a typed GameType. */
 function toGameType(raw: number | bigint): GameType {
   // Stryker disable next-line ConditionalExpression,EqualityOperator: equivalent — uint8 gameType always decodes to a number via viem, so the bigint coercion branch is unreachable from event processing
   const n = typeof raw === 'bigint' ? Number(raw) : raw;
-  if (!VALID_GAME_TYPES.has(n)) {
+  if (!KNOWN_GAME_TYPE_VALUES.has(n)) {
     // Stryker disable next-line CallExpression: equivalent — processLogs' catch stringifies a non-Error throw into the same telemetry path, so the Error value is unobservable
     throw new Error(`Unknown gameType: ${n}`);
   }

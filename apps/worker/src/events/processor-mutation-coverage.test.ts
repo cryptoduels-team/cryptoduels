@@ -174,7 +174,7 @@ describe('EventProcessor mutation coverage', () => {
      * instant-game duel:resolving notify) must NOT run.
      */
     it('invalid gameType causes per-log error handling (does not crash batch)', async () => {
-      // Forge a log whose decoded gameType is NOT in VALID_GAME_TYPES.
+      // Forge a log whose decoded gameType is NOT in KNOWN_GAME_TYPE_VALUES.
       // We send gameType=99 (out of enum). encodeEventTopics will accept
       // any uint8; processor's toGameType throws.
       const ctx = createTestContext();

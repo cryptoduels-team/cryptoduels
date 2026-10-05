@@ -16,6 +16,9 @@ export const GameType = {
 } as const;
 export type GameType = (typeof GameType)[keyof typeof GameType];
 
+/** Runtime set of every valid gameType value — single source for validation across worker/web/tests. */
+export const KNOWN_GAME_TYPE_VALUES: ReadonlySet<number> = new Set<number>(Object.values(GameType));
+
 /** Game categories for matchmaking queue separation */
 export type GameCategory = 'instant' | 'skill';
 

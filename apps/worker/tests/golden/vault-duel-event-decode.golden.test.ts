@@ -19,7 +19,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { GameType } from '@cryptoduels/shared/types/duel';
+import { KNOWN_GAME_TYPE_VALUES } from '@cryptoduels/shared/types/duel';
 import { decodeEventLog } from 'viem';
 import { describe, expect, it } from 'vitest';
 import { vaultAbi } from '../../src/operator/abi.js';
@@ -29,8 +29,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CAPTURED_DUEL_EVENTS_DIR = path.join(__dirname, 'captured-duel-events', 'saigon');
 const PINNED_DECODER_OUTPUT_DIR = path.join(__dirname, 'pinned-decoder-output', 'saigon');
 
-/** Every gameType the worker can route — mirrors the shared GameType enum. */
-const KNOWN_GAME_TYPES = new Set<number>(Object.values(GameType));
 /** VRF seeds are uint256 — anything at/above 2^256 is a decode anomaly. */
 const MAX_UINT256 = 2n ** 256n;
 
@@ -43,7 +41,7 @@ const MAX_UINT256 = 2n ** 256n;
 function expectDuelFactsInDomain(duelEventName: string, args: Record<string, unknown>): void {
   if (duelEventName === 'DuelResolved' || duelEventName === 'DuelCreated') {
     const gameType = Number(args.gameType);
-    if (!KNOWN_GAME_TYPES.has(gameType)) {
+    if (!KNOWN_GAME_TYPE_VALUES.has(gameType)) {
       throw new Error(`decoded gameType ${gameType} is not a known GameType`);
     }
   }
