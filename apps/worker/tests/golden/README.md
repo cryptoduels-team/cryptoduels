@@ -12,7 +12,7 @@ interpretation fails here with a readable JSON diff.
 | `captured-duel-events/<chain>/*.json` | Raw captured vault duel events (viem `Log` shape + capture provenance) |
 | `pinned-decoder-output/<chain>/*.golden.json` | Pinned decoded duel facts per event (decodeEventLog + vaultAbi) |
 | `pinned-pipeline-effects/<chain>/*.golden.json` | Pinned full effect fan-out of `EventProcessor.processLogs` + idempotency replay proof |
-| `make-synthetic-fixtures.ts` | Dev-only synthetic interim fixtures (NEVER commit its output as captured data) |
+| `make-synthetic-fixtures.ts` | Dev-only synthetic interim fixtures (NEVER commit its output as captured data). Refuses to run in CI/production, and requires `--i-know-these-are-interim` when the captured-duel-events directory already holds data |
 | `golden-json.ts` | Deterministic serialization: bigint→string, sorted keys, masked timestamps/correlation ids |
 
 ## Capture workflow

@@ -48,7 +48,8 @@ function toGameType(raw: number | bigint): GameType {
 }
 
 /** Max size of dedup set before cleanup (oldest entries removed) */
-const MAX_PROCESSED_EVENTS = 10_000;
+/** Dedup set bound: past this, oldest keys are evicted (halved) — see processLog. */
+export const MAX_PROCESSED_EVENTS = 10_000;
 
 export class EventProcessor {
   /** Set of processed event keys (txHash:logIndex) for deduplication */

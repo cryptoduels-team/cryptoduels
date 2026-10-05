@@ -19,8 +19,10 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import type { AbiEvent } from 'viem';
 import { createPublicClient, fallback, http, toEventSelector } from 'viem';
 import { ronin, saigon } from 'viem/chains';
+import { vaultAbi } from '../src/operator/abi.js';
 import { deriveDuelSeeds, writeDuelSeedsFixture } from '../tests/golden/duel-seeds-derivation.js';
 import {
   CAPTURED_DIR_NAME,
@@ -161,6 +163,21 @@ function toCapturedLog(log: Record<string, unknown>): CapturedLog {
   };
 }
 
+// topic0 selector table — derived from the worker vaultAbi (SINGLE SOURCE OF
+// TRUTH, R1 finding: an inline parseAbi copy could silently drift from the
+// contract ABI on upgrade). AbiEvent cast at the boundary: vaultAbi is a
+// const tuple whose members carry anonymous:false, wider than viem's AbiEvent.
+const TOPIC0_TO_NAME = new Map<string, string>();
+for (const item of vaultAbi) {
+  if (item.type === 'event' && 'name' in item) {
+    TOPIC0_TO_NAME.set(toEventSelector(item as AbiEvent), item.name);
+  }
+}
+
+function nameForTopic(topic0: string): string {
+  return TOPIC0_TO_NAME.get(topic0) ?? 'Unknown';
+}
+
 async function main(): Promise<void> {
   const args = parseArgsStrict(process.argv);
   const client = makeClient(args.chain, args.rpcUrl);
@@ -170,7 +187,7 @@ async function main(): Promise<void> {
 
   const latestBlock = await client.getBlockNumber();
   // Chunk width below Ronin's 200-block getLogs cap — declared before any
-  // closure references it (R1 finding R3-001: TDZ-adjacent layout).
+  // closure references it (a closure-first layout invites TDZ bugs).
   const CHUNK = 190n;
 
   const lowerBound =
@@ -372,6 +389,7 @@ async function main(): Promise<void> {
         scannedBlocks: scannedBlocks.toString(),
         gapBlocks: gapBlocks.toString(),
         unknownTopic0Count,
+        duplicateLogsDropped: duplicateCount,
         coverage: {
           // JD B2: retry-exhausted gaps also make coverage incomplete —
           // not just the quota-met early stop.
@@ -397,8 +415,8 @@ async function main(): Promise<void> {
   );
   console.log(
     `  manifest -> ${path.relative(process.cwd(), manifestFile)}` +
-      ` (scanned ${scannedBlocks}, gaps ${gaps.length}, unknown-topic0 ${unknownTopic0Count}` +
-      `${quotaExit ? ', coverage PARTIAL (quota-met early stop)' : ''})`,
+      ` (scanned ${scannedBlocks}, gaps ${gaps.length}, unknown-topic0 ${unknownTopic0Count}, dupes ${duplicateCount}` +
+      `${quotaExit || gaps.length > 0 ? ', coverage PARTIAL' : ''})`,
   );
 
   if (duplicateCount > 0) {
@@ -417,24 +435,6 @@ async function main(): Promise<void> {
     );
     process.exitCode = 3;
   }
-}
-
-import type { AbiEvent } from 'viem';
-// topic0 selector table — derived from the worker vaultAbi (SINGLE SOURCE OF
-// TRUTH, R1 finding: an inline parseAbi copy could silently drift from the
-// contract ABI on upgrade). AbiEvent cast at the boundary: vaultAbi is a
-// const tuple whose members carry anonymous:false, wider than viem's AbiEvent.
-import { vaultAbi } from '../src/operator/abi.js';
-
-const TOPIC0_TO_NAME = new Map<string, string>();
-for (const item of vaultAbi) {
-  if (item.type === 'event' && 'name' in item) {
-    TOPIC0_TO_NAME.set(toEventSelector(item as AbiEvent), item.name);
-  }
-}
-
-function nameForTopic(topic0: string): string {
-  return TOPIC0_TO_NAME.get(topic0) ?? 'Unknown';
 }
 
 main().catch((err: unknown) => {

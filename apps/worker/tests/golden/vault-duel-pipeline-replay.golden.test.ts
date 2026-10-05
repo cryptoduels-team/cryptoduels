@@ -252,6 +252,14 @@ describe('vault duel pipeline — real duel event batch through EventProcessor',
         JSON.stringify(canonicalize(afterFirstPass.duelState)),
     };
 
+    // Explicit zero assertions: a violation reads as a clear expectation
+    // failure instead of a golden JSON diff (review finding R3-golden-zero).
+    expect(replayDelta.newDomainEvents).toBe(0);
+    expect(replayDelta.newPlayerNotifications).toBe(0);
+    expect(replayDelta.newCriticalDeliveries).toBe(0);
+    expect(replayDelta.newMatchmakingClears).toBe(0);
+    expect(replayDelta.duelStateUnchanged).toBe(true);
+
     await expect(canonicalJson(replayDelta)).toMatchFileSnapshot(
       path.join(PINNED_PIPELINE_EFFECTS_DIR, 'duel-pipeline.saigon.replay.golden.json'),
     );

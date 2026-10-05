@@ -9,6 +9,11 @@ on:
       - 'apps/worker/tests/**'
       - 'apps/worker/scripts/**'
       - 'packages/shared/src/**'
+      - 'turbo.json'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - 'apps/worker/package.json'
+      - 'packages/shared/package.json'
       - '.github/workflows/unit-tests.yml'
   push:
     branches: [main]
@@ -17,6 +22,11 @@ on:
       - 'apps/worker/tests/**'
       - 'apps/worker/scripts/**'
       - 'packages/shared/src/**'
+      - 'turbo.json'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - 'apps/worker/package.json'
+      - 'packages/shared/package.json'
       - '.github/workflows/unit-tests.yml'
   workflow_dispatch:
 
@@ -75,3 +85,4 @@ jobs:
           name: unit-test-failure-log
           path: .turbo/logs/
           retention-days: 14
+          if-no-files-found: ignore

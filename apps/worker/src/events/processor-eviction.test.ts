@@ -15,9 +15,7 @@ import type { TypedEventBus } from '../infra/event-bus.js';
 import type { IMatchmakingQueue } from '../infra/interfaces.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
-import { EventProcessor } from './processor.js';
-
-const MAX_PROCESSED_EVENTS = 10_000;
+import { EventProcessor, MAX_PROCESSED_EVENTS } from './processor.js';
 
 /** Minimal wiring: only the dedup set's observable behavior is under test. */
 function makeProcessor(): { processor: EventProcessor } {
@@ -71,8 +69,14 @@ function makeUniqueKeyedLog(i: number): Log {
   } as Log;
 }
 
+// White-box introspection matches repo test convention (bdd-helpers, handler-deps).
+// If EventProcessor renames the internal field, these tests fail loudly here.
 function dedupSetOf(processor: EventProcessor): Set<string> {
-  return (processor as unknown as { processedEvents: Set<string> }).processedEvents;
+  const set = (processor as unknown as { processedEvents?: Set<string> }).processedEvents;
+  if (!(set instanceof Set)) {
+    throw new Error('EventProcessor internal shape changed — update dedupSetOf');
+  }
+  return set;
 }
 
 describe('EventProcessor dedup eviction', () => {

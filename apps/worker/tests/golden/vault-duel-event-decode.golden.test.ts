@@ -75,6 +75,14 @@ describe('vault duel event decoding — real chain logs through the production d
   for (const fixture of capturedEventFiles) {
     const duelEventName = fixture.meta.eventName;
 
+    // Zero-log fixtures (events never emitted on this chain, e.g.
+    // SkillDuelDrawDecided on Saigon) produce no decode assertions — they are
+    // covered by the meta-count consistency test instead of vacuous empty
+    // loops (R1 finding: dead test paths inflate coverage). NOTE: `continue`,
+    // never `return` — a return here exits the describe callback and silently
+    // drops every fixture registered after this one.
+    if (fixture.logs.length === 0) continue;
+
     it(`decodes real ${duelEventName} log(s) into pinned duel facts (${fixture.logs.length} log(s))`, async () => {
       const decodedDuelFacts = fixture.logs.map((log) => {
         const result = decodeEventLog({
@@ -82,6 +90,20 @@ describe('vault duel event decoding — real chain logs through the production d
           data: log.data as `0x${string}`,
           topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
         }) as unknown as { eventName: string; args: Record<string, unknown> };
+
+        // Semantic sanity on the decoded duel facts (R1 finding: pin that the
+        // decoded values are in the domain the worker expects, not just that
+        // viem returns SOMETHING).
+        if (duelEventName === 'DuelResolved' || duelEventName === 'DuelCreated') {
+          const gameType = Number(result.args.gameType);
+          expect(Object.values(GameType)).toContain(gameType);
+        }
+        if (duelEventName === 'DuelResolved') {
+          expect((result.args.seed as bigint) >= 0n).toBe(true);
+          expect((result.args.prize as bigint) >= 0n).toBe(true);
+          expect((result.args.fee as bigint) >= 0n).toBe(true);
+          expect(result.args.winner).toMatch(/^0x[0-9a-fA-F]{40}$/);
+        }
 
         return {
           blockNumber: log.blockNumber,

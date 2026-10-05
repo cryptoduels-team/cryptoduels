@@ -28,7 +28,7 @@ const VAULT_PROXY = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e' as const;
 const PLAYER1 = '0x1111111111111111111111111111111111111111';
 const PLAYER2 = '0x2222222222222222222222222222222222222222';
 const DUEL_WINNER = '0x3333333333333333333333333333333333333333';
-const FAKE_VRF_HASH = '0x' + 'cd'.repeat(32);
+const FAKE_VRF_HASH = `0x${'cd'.repeat(32)}`;
 
 const DUEL_EVENT_SCENARIOS: Array<{
   duelEventName: string;
@@ -216,7 +216,7 @@ async function main(): Promise<void> {
     const hasData = readdirSync(CAPTURED_DUEL_EVENTS_DIR, { recursive: true }).some((f) =>
       String(f).endsWith('.json'),
     );
-    if (hasData && process.argv[2] !== '--i-know-these-are-interim') {
+    if (hasData && !process.argv.includes('--i-know-these-are-interim')) {
       throw new Error(
         'captured-duel-events/ already holds data. Pass --i-know-these-are-interim ' +
           'to overwrite interim synthetic fixtures (never commit them as captured data).',
