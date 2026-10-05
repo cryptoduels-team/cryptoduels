@@ -20,7 +20,7 @@ import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { wideLogger } from '../../infra/wide-logger.js';
-import { logger } from '../../logger.js';
+import { logger, WideEvent } from '../../logger.js';
 import type { SagaDeps } from './create-duel-saga.js';
 import { errorMsg } from './create-duel-saga-idempotency.js';
 
@@ -315,4 +315,46 @@ export async function compensate(
     p2Requeued: r2.success,
   });
   return { p1Cleared, p2Cleared, escalated };
+}
+
+/**
+ * Post-failure trust chain: if the saga's own txHash exists and the receipt
+ * confirms the duel was created on-chain, compensation must NOT run (funds
+ * are escrowed on a live duel) — the caller emits the outcome='ok' wide
+ * event and returns. Returns true when compensation must be skipped.
+ * Also logs the timeout-possible-success warning when a txHash exists
+ * despite the saga failing.
+ */
+export async function receiptConfirmsNoCompensation(
+  ctx: { txHash?: `0x${string}`; error?: string },
+  match: Readonly<{ player1: `0x${string}`; player2: `0x${string}` }>,
+  gameType: GameType,
+  tierId: number,
+  deps: SagaDeps,
+  wideStart: number,
+): Promise<boolean> {
+  const txHash = ctx.txHash;
+  // Stryker disable next-line ConditionalExpression,BlockStatement: guards a log-only warn; flipping it changes telemetry only
+  if (txHash) {
+    // Stryker disable next-line CallExpression,LogicalOperator: log line and telemetry fallback; removal alters no behavior
+    logger.warn('saga:duel:timeout_possible_success', {
+      player1: match.player1,
+      player2: match.player2,
+      txHash,
+      error: ctx.error ?? 'unknown',
+    });
+  }
+
+  if (txHash && (await checkReceiptBeforeCompensate(txHash, match.player1, match.player2, deps))) {
+    new WideEvent('saga:duel:create')
+      .add('playerId', match.player1)
+      .add('duelId', txHash.toString())
+      .add('gameType', gameType)
+      .add('tierId', tierId)
+      .add('outcome', 'ok')
+      .add('latencyMs', Date.now() - wideStart)
+      .info();
+    return true;
+  }
+  return false;
 }

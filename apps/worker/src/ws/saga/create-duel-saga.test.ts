@@ -10,9 +10,6 @@
  *   Partial compensation failure (S3.1–S3.2)
  *   Compensation reschedules bot for human (S13.1)
  *   Edge cases (S.7–S.8)
- *
- * Timeout and mutation kill tests are in:
- *   create-duel-saga-advanced.test.ts
  */
 
 import type { Mock } from 'vitest';

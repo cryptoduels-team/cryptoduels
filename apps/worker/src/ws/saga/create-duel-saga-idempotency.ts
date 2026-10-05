@@ -5,9 +5,10 @@
  * Extracted from create-duel-saga.ts to stay under the 400-line convention.
  */
 
+import type { GameType } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { withJitter } from '../../infra/jitter.js';
-import { logger } from '../../logger.js';
+import { logger, WideEvent } from '../../logger.js';
 
 /** Module-level set of processed event keys for idempotency.
  * In production this is backed by Redis (SISMEMBER/SADD/SREM) with a 7-day TTL.
@@ -96,4 +97,80 @@ export function resetProcessedEventKeys(): void {
 export function errorMsg(err: unknown): string {
   if (err instanceof Error) return err.message;
   return String(err);
+}
+
+// ── Saga dedup gate ────────────────────────────────────────────────────
+
+export type DedupGateResult = { rejected: true } | { rejected: false };
+
+/**
+ * Idempotency gate for createDuelSaga: Redis-first with in-memory fallback.
+ * Emits the dedup-rejected wide event and returns { rejected: true } when the
+ * eventKey was already processed; marks + returns { rejected: false } otherwise.
+ * Redis errors degrade to the in-memory Set (fail-open for availability,
+ * fail-closed for duplicate delivery within the process lifetime).
+ */
+export async function runDedupGate(
+  eventKey: string | undefined,
+  redis: Redis | undefined,
+  emit: () => void,
+): Promise<DedupGateResult> {
+  if (!eventKey) return { rejected: false };
+  try {
+    if (await isAlreadyProcessed(eventKey, redis)) {
+      logger.info('saga:duel:dedup', { eventKey });
+      emit();
+      return { rejected: true };
+    }
+    await markProcessed(eventKey, redis);
+  } catch (redisErr) {
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
+    logger.warn('saga:dedup:redis_error', {
+      eventKey,
+      error: errorMsg(redisErr),
+    });
+    if (await isAlreadyProcessed(eventKey)) {
+      // Stryker disable next-line CallExpression: log line; removal alters no behavior
+      logger.info('saga:duel:dedup_fallback', { eventKey });
+      emit();
+      return { rejected: true };
+    }
+    await markProcessed(eventKey);
+  }
+  return { rejected: false };
+}
+
+/**
+ * Remove an eventKey from both Redis and the in-memory set so a retry can
+ * proceed. Redis errors are logged and swallowed — the in-memory delete
+ * always runs (availability over strictness on the retry path).
+ */
+export async function removeProcessedSafe(eventKey: string, redis?: Redis): Promise<void> {
+  try {
+    await removeProcessed(eventKey, redis);
+  } catch (removeErr) {
+    // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
+    logger.warn('saga:dedup:remove_failed', {
+      eventKey,
+      error: errorMsg(removeErr),
+    });
+  }
+}
+
+/** Wide event for a dedup-rejected duel creation (duplicate eventKey). */
+export function emitDedupRejected(
+  player: `0x${string}`,
+  gameType: GameType,
+  tierId: number,
+  startMs: number,
+): void {
+  new WideEvent('saga:duel:create')
+    .add('playerId', player)
+    .add('gameType', gameType)
+    .add('tierId', tierId)
+    .add('outcome', 'rejected')
+    .add('errorCode', 'DUPLICATE_EVENT_KEY')
+    .add('latencyMs', Date.now() - startMs)
+    .info();
 }
