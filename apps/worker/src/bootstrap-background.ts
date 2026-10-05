@@ -49,7 +49,9 @@ export function startBackgroundServices(deps: BackgroundServicesDeps): Backgroun
         expireStale: (gt: number, ti: number) =>
           expireStaleQueueEntries(deps.redis as Redis, gt as GameType, ti),
         tryMatch: (gt: number, ti: number) => deps.matchmaking.tryMatch(ti, gt as GameType),
-        updateStats: async (_gt: number, _ti: number) => {},
+        updateStats: async (_gt: number, _ti: number) => {
+          // no-op: queue stats are pushed by StatsBroadcaster (bootstrap) — the tick loop does not need per-tick stats
+        },
       })),
     );
     matchmakingTick = createMatchmakingTick({

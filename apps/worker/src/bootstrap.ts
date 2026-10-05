@@ -9,9 +9,6 @@
  */
 
 import 'dotenv/config';
-import { TIERS } from '@cryptoduels/shared/constants/tiers';
-import type { GameType } from '@cryptoduels/shared/types/duel';
-import { INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { NonceManager } from './auth/nonce.js';
 import { SiweVerifier } from './auth/siwe.js';
@@ -23,7 +20,6 @@ import { FencingToken } from './concurrency/fencing-token.js';
 import { config } from './config.js';
 import { DuelCreator } from './duels/creator.js';
 import { DrawSeedServiceImpl } from './duels/draw-seed-service.js';
-import { DuelReaper } from './duels/duel-reaper.js';
 import { reconcileDuelState } from './duels/reconcile.js';
 import { DuelStateManager } from './duels/state.js';
 import { EventListener } from './events/listener.js';
@@ -41,12 +37,9 @@ import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
 import { MatchmakingQueue } from './matchmaking/queue.js';
 import { reconcileQueues } from './matchmaking/queue-reconcile.js';
-import { expireStaleQueueEntries } from './matchmaking/queue-timeout.js';
 import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
-import { createMatchmakingTick, type TickQueue, type TickRedis } from './matchmaking/tick.js';
 import { CompensationMonitor } from './monitoring/compensation-monitor.js';
-import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
-import { createClients, verifyChainId } from './operator/clients.js';
+import { createClients, startChainIdWatch, verifyChainId } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { VolumeCap } from './operator/volume-cap.js';
 import { createShutdownHandler } from './shutdown.js';
@@ -79,6 +72,17 @@ export async function main(): Promise<void> {
     });
     process.exit(1);
   }
+
+  // ── Chain drift watch (post-verify gate) ────────────────────────────
+  // Continuously monitors chain-id drift after boot. Fires once per drift
+  // episode and resets when the chain recovers.
+  const chainWatch = startChainIdWatch(clients.publicClient, config.chainId, {
+    intervalMs: 60_000,
+    onDrift: (actual: number) => {
+      logger.error('rpc:chain_drift', { expected: config.chainId, actual });
+      pauseController.pause('RPC_UNAVAILABLE');
+    },
+  });
 
   // ── Nonce queue ───────────────────────────────────────────────────
   // Wired after Redis (for volume cap) but before it is connected.
@@ -346,6 +350,7 @@ export async function main(): Promise<void> {
     timeoutMs: (config.drainingSeconds - 2) * 1000,
     onStart: (signal) => logger.info('worker:shutdown_start', { signal }),
     steps: async () => {
+      chainWatch.stop();
       healthServer.setState('draining');
       cancelAllBotTimers();
       duelReaper.stop();

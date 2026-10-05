@@ -27,6 +27,45 @@ import { logger } from '../logger.js';
 
 export { sendOperatorTransaction } from './effect-operator-resilience.js';
 
+/**
+ * Start periodic chain-id drift detection. Returns a stop handle.
+ *
+ * Only fires `onDrift` once per drift episode; resets when the chain
+ * returns to the expected value.
+ *
+ * @internal Composition-root use only (bootstrap.ts)
+ */
+export function startChainIdWatch(
+  publicClient: Pick<Clients['publicClient'], 'getChainId'>,
+  expectedChainId: number,
+  opts: { intervalMs: number; onDrift: (actual: number) => void },
+): { stop(): void } {
+  let driftReported = false;
+
+  const interval = setInterval(() => {
+    publicClient
+      .getChainId()
+      .then((actual) => {
+        if (actual !== expectedChainId) {
+          if (!driftReported) {
+            driftReported = true;
+            opts.onDrift(actual);
+          }
+        } else {
+          driftReported = false;
+        }
+      })
+      .catch((err) => {
+        logger.warn('rpc:chain_watch_error', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+  }, opts.intervalMs);
+  interval.unref();
+
+  return { stop: () => clearInterval(interval) };
+}
+
 /** Parse a comma-separated list of RPC URLs into an array. Returns empty array when unset. */
 export function parseRpcUrls(raw: string): string[] {
   return raw
@@ -212,6 +251,8 @@ export function createClients(cfg: Config): Clients {
  * (wrong network after a provider swap) otherwise surfaces only at the first
  * transaction as a confusing EIP-155 error — with escrow funds in play.
  * Throws ChainIdMismatchError; bootstrap exits on it.
+ *
+ * @internal Composition-root use only (bootstrap.ts)
  */
 export class ChainIdMismatchError extends Error {
   constructor(

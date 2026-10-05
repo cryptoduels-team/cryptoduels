@@ -18,7 +18,11 @@ vi.mock('../../logger.js', () => ({
 }));
 
 import { logger } from '../../logger.js';
-import { markProcessed, resetProcessedEventKeys } from './create-duel-saga-idempotency.js';
+import {
+  isAlreadyProcessed,
+  markProcessed,
+  resetProcessedEventKeys,
+} from './create-duel-saga-idempotency.js';
 
 describe('markProcessed eviction', () => {
   beforeEach(() => {
@@ -42,13 +46,15 @@ describe('markProcessed eviction', () => {
     );
   });
 
-  it('keeps the set bounded (<= cap) after eviction', async () => {
+  it('evicts old keys when crossing the cap and retains recent ones', async () => {
     for (let i = 0; i <= 10_500; i++) {
       await markProcessed(`evt:${i}`);
     }
-    // Post-eviction growth from the next 500 inserts stays well under 2x cap
-    // (each eviction halves the set; the exact boundedness arithmetic is
-    // pinned in processor-eviction.test.ts for the processor's own set).
-    expect.assertions(0);
+
+    // evt:0 was among the earliest — evicted during the first cap-crossing
+    await expect(isAlreadyProcessed('evt:0')).resolves.toBe(false);
+
+    // evt:10500 was the last inserted — well after eviction, so still retained
+    await expect(isAlreadyProcessed('evt:10500')).resolves.toBe(true);
   });
 });

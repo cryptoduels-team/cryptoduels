@@ -28,16 +28,7 @@ import {
   receiptConfirmsNoCompensation,
   compensate as sagaCompensate,
 } from './create-duel-compensate.js';
-import {
-  emitDedupRejected,
-  errorMsg,
-  generateMatchEventKey,
-  removeProcessedSafe,
-  resetProcessedEventKeys,
-  runDedupGate,
-} from './create-duel-saga-idempotency.js';
-import { handleIrreversibleBoundary } from './create-duel-saga-irreversible.js';
-import type { DLQStore } from './dlq.js';
+import { emitDedupRejected, errorMsg, runDedupGate } from './create-duel-saga-idempotency.js';
 import { createSagaEngine, type SagaContext, type SagaStep } from './saga-step.js';
 
 // ── On-chain inDuel pre-flight check ─────────────────────────────────

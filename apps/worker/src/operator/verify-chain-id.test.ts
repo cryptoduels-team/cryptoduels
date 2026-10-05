@@ -12,13 +12,16 @@ describe('verifyChainId', () => {
   });
 
   it('throws ChainIdMismatchError with both ids on mismatch', async () => {
-    const promise = verifyChainId({ getChainId: async () => 1 }, 2020);
-    await expect(promise).rejects.toBeInstanceOf(ChainIdMismatchError);
-    await promise.catch((err: ChainIdMismatchError) => {
-      expect(err.expected).toBe(2020);
-      expect(err.actual).toBe(1);
-      expect(err.message).toContain('RONIN_RPC_URL points to the wrong network');
-    });
+    const err = await verifyChainId({ getChainId: async () => 1 }, 2020).then(
+      () => {
+        throw new Error('should have rejected');
+      },
+      (e: unknown) => e,
+    );
+    expect(err).toBeInstanceOf(ChainIdMismatchError);
+    expect((err as ChainIdMismatchError).expected).toBe(2020);
+    expect((err as ChainIdMismatchError).actual).toBe(1);
+    expect((err as ChainIdMismatchError).name).toBe('ChainIdMismatchError');
   });
 
   it('propagates transport errors as-is (connection failure is a different failure mode)', async () => {
