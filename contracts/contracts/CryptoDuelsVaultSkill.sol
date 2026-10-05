@@ -52,11 +52,10 @@ abstract contract CryptoDuelsVaultSkill is
     constructor(address _vrfCoordinator) VRFConsumer(_vrfCoordinator) {}
 
     // ─── Initializer ──────────────────────────────────────────────────
-    /// @notice Initialize the vault proxy. Called once after deploy.
-    /// @dev The `_owner` parameter receives DEFAULT_ADMIN_ROLE via
-    ///      `_grantRole(DEFAULT_ADMIN_ROLE, _owner)`. In production the deployer
-    ///      calls scripts/post-deploy/transfer-ownership.ts to transfer
-    ///      DEFAULT_ADMIN_ROLE to a Gnosis Safe multisig.
+    /// @notice Initialize the vault proxy with `safeAddress` as admin. Called once after deploy.
+    /// @dev The `_owner` parameter is the Gnosis Safe multisig (safeAddress).
+    ///      Equivalent to `__Ownable_init(safeAddress)` in OwnableUpgradeable pattern.
+    ///      No post-deploy transferOwnership needed — Safe is admin from init.
     function initialize(
         address _owner, address _operator, address _feeRON,
         address _feeTreasury, address _feeOps, address _gameResolver, address _usdc
@@ -104,12 +103,9 @@ abstract contract CryptoDuelsVaultSkill is
         uint256 feeRON = (fee * 2_000) / 10_000;
         uint256 feeTreasury = feeRON;
         uint256 feeOps = fee - feeRON - feeTreasury;
-        accumulatedFees[feeReceiverRON] += feeRON;
-        emit FeesAccumulated(feeReceiverRON, feeRON);
-        accumulatedFees[feeReceiverTreasury] += feeTreasury;
-        emit FeesAccumulated(feeReceiverTreasury, feeTreasury);
-        accumulatedFees[feeReceiverOps] += feeOps;
-        emit FeesAccumulated(feeReceiverOps, feeOps);
+        accumulatedFees[feeReceiverRON] += feeRON; emit FeesAccumulated(feeReceiverRON, feeRON);
+        accumulatedFees[feeReceiverTreasury] += feeTreasury; emit FeesAccumulated(feeReceiverTreasury, feeTreasury);
+        accumulatedFees[feeReceiverOps] += feeOps; emit FeesAccumulated(feeReceiverOps, feeOps);
     }
 
     // ─── Skill Game Resolution ──────────────────────────────────────────

@@ -12,20 +12,39 @@
  * Credential redaction is covered by the redact-rpc helper (JDB-001).
  *
  * Rule alignment tracked in WP8.
- *
- * NOTE: All WS transport auth tests live in operator/clients.test.ts
- * ("createClients — WS transport auth (query-param)") — this file is kept
- * as a docstring-only reference.
  */
 import { describe, expect, it } from 'vitest';
 
-// WS transport auth tests are co-located with the client factory in
-// operator/clients.test.ts under the "createClients — WS transport auth
-// (query-param)" describe block. No duplication needed.
-// See WS-SAGA-CONSTITUTION §2.4 for query-param rule.
+import type { Config } from '../config.js';
+import { createClients } from '../operator/clients.js';
 
-describe('WS transport auth (reference — see clients.test.ts)', () => {
-  it('passes — all actual tests in operator/clients.test.ts', () => {
-    expect(true).toBe(true);
+function buildWsConfig(overrides: Partial<Config> = {}): Config {
+  return {
+    chainId: 202601,
+    operatorPrivateKey: '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80',
+    roninRpcUrl: 'https://saigon-testnet.roninchain.com/rpc',
+    roninWsUrl: 'wss://saigon-testnet.roninchain.com/ws',
+    roninWsApiKey: 'test-api-key-123',
+    ...overrides,
+  } as unknown as Config;
+}
+
+describe('WS transport auth', () => {
+  it('wsPublicClient is created when roninWsUrl is wss:// with apiKey', () => {
+    const cfg = buildWsConfig();
+    const clients = createClients(cfg);
+    expect(clients.wsPublicClient).not.toBeNull();
+  });
+
+  it('wsPublicClient is null when no WS URL is configured', () => {
+    const cfg = buildWsConfig({ roninWsUrl: '' });
+    const clients = createClients(cfg);
+    expect(clients.wsPublicClient).toBeNull();
+  });
+
+  it('wsPublicClient is null when roninWsUrl does not start with wss://', () => {
+    const cfg = buildWsConfig({ roninWsUrl: 'https://example.com/rpc' });
+    const clients = createClients(cfg);
+    expect(clients.wsPublicClient).toBeNull();
   });
 });

@@ -75,16 +75,22 @@ describe('createClients — nonceManager (ip-12)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// WS transport auth — query param (shipped: viem webSocket transport
-// does not support custom headers; auth via apiKey=... query param).
+// WS API Key — Ronin provider expects X-API-Key header
 // ---------------------------------------------------------------------------
 
-// viem's webSocket transport does not support custom headers. The industry
-// standard for WebSocket RPC authentication is query params. The factory
-// appends `apiKey=...` to the WS URL internally (never exposed in logs;
-// credential redaction is covered by redact-rpc helper).
+// Ronin's WebSocket provider documentation specifies X-API-Key as the auth
+// header (see apps/worker/.env.example: "Ronin WS requires an API key
+// (X-API-Key header)"). viem's webSocket() transport accepts a
+// `wsClientOptions` field that can carry custom headers. The test below
+// verifies the factory constructs the client with the API key as a header
+// when roninWsApiKey is set.
+//
+// RED: The current implementation embeds the API key as a query parameter
+// (`apiKey=...`) because viem's webSocket() historically didn't support
+// headers. This test asserts the provider-correct behavior (header) and
+// will fail until the implementation switches to headers.
 
-describe('createClients — WS transport auth (query-param)', () => {
+describe('createClients — WS API key as header', () => {
   it('wsPublicClient is created when roninWsUrl is a wss:// URL with apiKey', () => {
     const cfg = {
       chainId: 202601,
