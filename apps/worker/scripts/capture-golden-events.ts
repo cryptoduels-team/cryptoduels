@@ -189,6 +189,8 @@ async function main(): Promise<void> {
   // Chunk width below Ronin's 200-block getLogs cap — declared before any
   // closure references it (a closure-first layout invites TDZ bugs).
   const CHUNK = 190n;
+  /** Exit code when --fail-on-gap finds unscanned ranges (non-zero, not 1 = generic failure). */
+  const EXIT_COVERAGE_INCOMPLETE = 3;
 
   const lowerBound =
     args.fromBlock !== undefined
@@ -308,6 +310,7 @@ async function main(): Promise<void> {
   // manifest so partial coverage is never mistaken for full coverage
   // (R1 silent-failure finding).
   const quotaExit = quotaMet() && chunkEnd >= lowerBound;
+  const coveragePartial = quotaExit || gaps.length > 0;
   // Single computation, reused by the manifest and the strict-exit block.
   const gapBlocks = gaps.reduce(
     (sum, g) => sum + (BigInt(g.toBlock) - BigInt(g.fromBlock) + 1n),
@@ -393,6 +396,7 @@ async function main(): Promise<void> {
         coverage: {
           // JD B2: retry-exhausted gaps also make coverage incomplete —
           // not just the quota-met early stop.
+          partial: coveragePartial,
           completeScan: !quotaExit && gaps.length === 0,
           ...(quotaExit
             ? {
@@ -416,7 +420,7 @@ async function main(): Promise<void> {
   console.log(
     `  manifest -> ${path.relative(process.cwd(), manifestFile)}` +
       ` (scanned ${scannedBlocks}, gaps ${gaps.length}, unknown-topic0 ${unknownTopic0Count}, dupes ${duplicateCount}` +
-      `${quotaExit || gaps.length > 0 ? ', coverage PARTIAL' : ''})`,
+      `${coveragePartial ? ', coverage PARTIAL' : ''})`,
   );
 
   if (duplicateCount > 0) {
@@ -433,7 +437,7 @@ async function main(): Promise<void> {
       `FAIL: ${gaps.length} gap(s) covering ${gapBlocks} unscanned block(s). ` +
         `Re-run capture (gaps are retried from scratch on the next scan).`,
     );
-    process.exitCode = 3;
+    process.exitCode = EXIT_COVERAGE_INCOMPLETE;
   }
 }
 

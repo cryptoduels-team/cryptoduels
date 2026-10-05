@@ -29,6 +29,30 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const CAPTURED_DUEL_EVENTS_DIR = path.join(__dirname, 'captured-duel-events', 'saigon');
 const PINNED_DECODER_OUTPUT_DIR = path.join(__dirname, 'pinned-decoder-output', 'saigon');
 
+/**
+ * Semantic sanity on decoded duel facts (R1 finding: pin that the decoded
+ * values are in the domain the worker expects, not just that viem returns
+ * SOMETHING). Extracted so both decode assertions reuse one definition.
+ */
+function expectDuelFactsInDomain(duelEventName: string, args: Record<string, unknown>): void {
+  if (duelEventName === 'DuelResolved' || duelEventName === 'DuelCreated') {
+    const gameType = Number(args.gameType);
+    expect(Object.values(GameType)).toContain(gameType);
+  }
+  if (duelEventName === 'DuelResolved') {
+    const { seed, prize, fee, winner } = args as {
+      seed: bigint;
+      prize: bigint;
+      fee: bigint;
+      winner: string;
+    };
+    expect(seed).toBeGreaterThanOrEqual(0n);
+    expect(prize).toBeGreaterThanOrEqual(0n);
+    expect(fee).toBeGreaterThanOrEqual(0n);
+    expect(winner).toMatch(/^0x[0-9a-fA-F]{40}$/);
+  }
+}
+
 interface CaptureMeta {
   schemaVersion: number;
   chain: string;
@@ -91,19 +115,7 @@ describe('vault duel event decoding — real chain logs through the production d
           topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
         }) as unknown as { eventName: string; args: Record<string, unknown> };
 
-        // Semantic sanity on the decoded duel facts (R1 finding: pin that the
-        // decoded values are in the domain the worker expects, not just that
-        // viem returns SOMETHING).
-        if (duelEventName === 'DuelResolved' || duelEventName === 'DuelCreated') {
-          const gameType = Number(result.args.gameType);
-          expect(Object.values(GameType)).toContain(gameType);
-        }
-        if (duelEventName === 'DuelResolved') {
-          expect((result.args.seed as bigint) >= 0n).toBe(true);
-          expect((result.args.prize as bigint) >= 0n).toBe(true);
-          expect((result.args.fee as bigint) >= 0n).toBe(true);
-          expect(result.args.winner).toMatch(/^0x[0-9a-fA-F]{40}$/);
-        }
+        expectDuelFactsInDomain(duelEventName, result.args);
 
         return {
           blockNumber: log.blockNumber,
@@ -125,8 +137,9 @@ describe('vault duel event decoding — real chain logs through the production d
           abi: vaultAbi,
           data: log.data as `0x${string}`,
           topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
-        }) as unknown as { eventName: string };
+        }) as unknown as { eventName: string; args: Record<string, unknown> };
         expect(result.eventName).toBe(duelEventName);
+        expectDuelFactsInDomain(duelEventName, result.args);
       }
     });
   }
