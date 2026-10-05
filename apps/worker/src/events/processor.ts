@@ -219,6 +219,10 @@ export class EventProcessor {
   // @security Processes on-chain DuelCreated event. Entry amounts escrowed
   // in Vault contract. Registers duel in local state and tracks VRF request.
   private async handleDuelCreated(args: DuelCreatedArgs, log: Log): Promise<void> {
+    // Validate BEFORE any state mutation: an invalid gameType throws here,
+    // the dedup key is released by processLogs, and the event retries —
+    // instead of registering a duel with an unroutable gameType first.
+    toGameType(args.gameType);
     await handleDuelCreated(
       args,
       {
@@ -364,8 +368,11 @@ export class EventProcessor {
     if (!this.bus) {
       // Draw resolution is fund-adjacent (gates skill-duel payout display):
       // losing this event without a signal would stall the draw silently.
+      // Throw (not return) so the dedup key is released and the event retries
+      // on the next poll — consistent with the processor retry-by-design
+      // contract for every other handler failure.
       logger.error('events:seed_stored_no_bus', { duelId: payload.duelId.toString() });
-      return;
+      throw new Error('events:seed_stored_no_bus — event bus unavailable');
     }
     this.bus.emit('DuelSeedStored', payload);
     logger.info('events:seed_stored', {

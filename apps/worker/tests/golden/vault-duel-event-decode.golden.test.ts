@@ -149,7 +149,7 @@ describe('vault duel event decoding — real chain logs through the production d
           topics: log.topics as [`0x${string}`, ...`0x${string}`[]],
         }) as unknown as { eventName: string; args: Record<string, unknown> };
         expect(result.eventName).toBe(duelEventName);
-        expectDuelFactsInDomain(duelEventName, result.args);
+        // Domain validation is exercised once in the golden decode test above.
       }
     });
   }

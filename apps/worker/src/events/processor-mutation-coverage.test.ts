@@ -1,5 +1,5 @@
 /**
- * EventProcessor mutation coverage — type narrowing + VRF tracking + cleanup.
+ * EventProcessor mutation-coverage survivors — behavioral invariants pinned.
  *
  * Covers: toGameType discrimination (bigint vs number, invalid type),
  * processedEvents map dedup, VRF tracking conditional paths.
@@ -203,10 +203,12 @@ describe('EventProcessor mutation coverage', () => {
 
       await ctx.processor.processLogs([validLog, invalidLog]);
 
-      // Both duels registered: the command handler runs before toGameType
-      // validation throws for the invalid one.
+      // Contract change (R3b): toGameType validation now runs BEFORE the
+      // command handler mutates state — the invalid duel is never registered,
+      // its dedup key is released by processLogs, and the event retries on
+      // the next poll. Only the valid duel exists in state.
       expect(ctx.duelState.getDuel('1')).toBeDefined();
-      expect(ctx.duelState.getDuel('2')).toBeDefined();
+      expect(ctx.duelState.getDuel('2')).toBeUndefined();
 
       // The invalid duel must NOT leak into instant-game routing.
       const resolving = vi
