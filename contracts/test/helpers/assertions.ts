@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { type Abi, decodeEventLog, type Hex } from 'viem';
+import { type Abi, decodeEventLog } from 'viem';
 import type { deployFixture } from './fixtures.js';
 
 type Fixture = Awaited<ReturnType<typeof deployFixture>>;
@@ -70,7 +70,7 @@ export function assertCEIOrder(opts: {
       const decoded = decodeEventLog({
         abi: vaultAbi,
         data: receipt.logs[i].data,
-        topics: receipt.logs[i].topics as Hex[],
+        topics: receipt.logs[i].topics as [`0x${string}`, ...Array<`0x${string}`>],
       });
       if (decoded.eventName === resolutionEvent && resolvedIdx < 0) resolvedIdx = i;
       if (decoded.eventName === 'FeesAccumulated' && firstFeeIdx < 0) firstFeeIdx = i;
