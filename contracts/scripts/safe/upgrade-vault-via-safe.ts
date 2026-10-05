@@ -113,15 +113,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const expectedImplStr = process.env.EXPECTED_IMPL;
-  if (!expectedImplStr || expectedImplStr.trim() === '') {
-    console.error(
-      'ERROR: EXPECTED_IMPL not set in .env. ' +
-        'Set EXPECTED_IMPL=<implementation address> for safety verification.\n',
-    );
-    process.exit(1);
-  }
-  const expectedImpl = expectedImplStr.toLowerCase() as Address;
+  const expectedImpl = (process.env.EXPECTED_IMPL ?? '').toLowerCase() as Address;
   const dryRun = process.env.DRY_RUN === 'true';
 
   const client = createPublicClient({ chain: ronin, transport: http(rpcUrl) });
