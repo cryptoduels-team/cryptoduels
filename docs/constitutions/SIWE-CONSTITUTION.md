@@ -1,7 +1,7 @@
 # SiweVerifier — Constitución del dominio
 
 > **Status**: Active · **Versión**: 1.0 · **Última actualización**: 2026-05-05
-> **Currency**: partially verified 2026-09-16. ✅ SUTs exist: siwe.ts (206 LoC, claimed 103), nonce.ts (54 LoC, stored in Redis — GETDEL atómico, TTL 300s, fail-closed sin fallback a Map), origin-validator.ts (152 LoC ✓). All property test invariants present. Filas de razonamiento §11/§13 actualizadas a semántica Redis (antes describían Map.delete in-memory). ❌ Not verified: LoC drift in siwe.ts significant (doubled). Traceability to test files not checked. · **Owner**: cryptoduels-team
+> **Currency**: verified 2026-10-05. TTL 300s + GETDEL atomico sin timer de limpieza (nonce.ts:6). Timer cleanup descartado. · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del verificador de identidad WS — el primer eslabón entre `wallet → handshake → sesión autenticada`.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro de auth debe respetar y por la cual se le valida.
@@ -92,7 +92,7 @@ Las propiedades no se garantizan con una sola línea. Capas redundantes que se p
 | AllChecksRun (#3) | Los flags se asignan secuencialmente con `=` (no `if (...) return`) | El `await message.verify()` está SIEMPRE dentro del try, evaluado tras los checks síncronos | Tests property-based con flag tuples 2^7 = 128 combos verifican cada uno |
 | NoBypass (#4) | Un solo `if (a && b && c && d && e && f && g && address)` chequea TODOS | Test property compara contra ground-truth AND para 100 inputs aleatorios | Mutation testing target — `&&` → `\|\|` muere por strict count |
 | SingleUse (#5) | `consume()` usa GETDEL — lectura y borrado atómicos en una sola operación Redis | TTL 300s acota la ventana del nonce aunque el consumidor caiga tras el GETDEL | `has()` (EXISTS) es solo diagnóstico y no participa en la autenticación — no hay "soft-check" que pueda divergir del consume |
-| TTL (#6) | Cleanup periódico cada 1 min remueve expirados del store | `consume()` borra del store ANTES de evaluar TTL → un nonce expirado se borra y devuelve `false` (idempotente, no resucitable por race) | Cleanup timer `unref()` permite shutdown sin colgar |
+| TTL (#6) | Frescura forzada por TTL 300s — consume() devuelve false si expired | TTL 300s (5 min) en Redis maneja expiración automáticamente. No hay timer de limpieza. nonce.ts:6: TTL handles expiry automatically.
 | UniqueGeneration (#7) | `crypto.randomBytes(16)` — 128 bits entropy | Format `/^[0-9a-f]{32}$/` pinned por property test | Set.size === N para N hasta 1000 confirma ausencia de colisión |
 
 > *Si una capa cae por bug, la siguiente atrapa. La auth es la frontera con la wallet del usuario — cualquier crack invalida toda la sesión y abre el path al fund movement downstream.*
@@ -262,7 +262,7 @@ Las decisiones arquitecturales del verifier no son obvias. Documentadas aquí pa
 | **Uniform failure `{ success: false }` sin reason** | `{ success: false, reason: 'invalid_nonce' }` para debug | Info leak gratis. Logs estructurados (`logger.warn('auth:failed', { reason: 'verification_failed' })`) son suficientes para diagnostics — el reason está en el server, no en la respuesta al cliente |
 | **`safeCompare` con `timingSafeEqual`** | Comparación con `===` o `String.prototype.localeCompare` | Strings de 32+ chars con `===` tienen short-circuit en el primer mismatch — timing leak por byte. `node:crypto.timingSafeEqual` está diseñado para igualdad constante en tiempo |
 | **NonceTTL = 5 min** | 1 min (más estricto) o 30 min (más laxo) | 1 min puede cortar usuarios con conexión lenta o pestaña en background que tarda en autenticar. 30 min deja la ventana de captura demasiado abierta. 5 min = compromiso pragmático tras observar latencia real de SIWE flows |
-| **Cleanup interval 1 min** | Cleanup on-access (lazy) o on-generate | Lazy cleanup deja el store creciendo si las generaciones son densas y los consumes raros. On-generate añade un walk del Map cada N inserts — peor amortizado. 1 min interval con `unref()` no bloquea shutdown y mantiene store acotado |
+| **Cleanup interval 1 min** | **DESCARTADO**. TTL 300s + GETDEL atomico manejan expiración sin timer. nonce.ts:6 declara TTL handles expiry automatically. unref() no aplica porque no hay timer. |
 | **`crypto.randomBytes(16)` (16 bytes = 128 bits)** | 8 bytes (insuficiente) o 32 bytes (overkill) | 128 bits = 2^128 preimages, colisión con probability < 2^-64 incluso tras 10^9 generaciones. 8 bytes se rompería en ~10^4 generations (birthday paradox). 32 bytes hace el SIWE message más largo sin ganar seguridad práctica |
 | **Single Map in-memory** | Redis-backed para multi-instance | MVP es single-worker. Multi-instance requiere Redis con `SETNX` + TTL para mantener single-use across pods. Out-of-scope hasta justificar la complejidad con tracción real |
 | **OriginValidator con `endsWith` + length>suffix.length** | Regex `\b\.?(suffix)$` | Regex es propensa a ReDoS en patterns complejos. `endsWith` + length check es O(n) determinístico, no compilación, sin backtracking. Dot-boundary check evita `evil-target.vercel.app` matchee `*.target.vercel.app` |

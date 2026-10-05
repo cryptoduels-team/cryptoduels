@@ -275,6 +275,10 @@ Las decisiones arquitecturales del processor no son obvias. Documentadas aquí p
 | **Dependencias opcionales en constructor** (`bus`, `publicClient`, `vaultAddress`, `deliveryManager`, `chessGameManager`, `pongGameManager`) | Inyección requerida con fallbacks `null` lanzando, factory builder pattern, contenedor DI | Permite arrancar el worker aún cuando una dependencia transitoria está caída (Redis cae brevemente, IPC del chess engine no inicializa). Cada handler verifica con guard `if (this.deliveryManager)` o optional chain `bus?.emit`. Es la propiedad #8 (degradación elegante) hecha visible en código. Trade-off: cada handler tiene paths duplicados (con/sin DM) → tests duplicados (los `MK-P-30..32`). Aceptado por compatibilidad operacional. |
 | **VRF tracking via `publicClient.readContract` post-evento** | Añadir `vrfRequestHash` al evento `DuelCreated`, llevarlo en el `tx receipt`, calcular determinísticamente client-side | Modificar el contrato es breaking change costoso (requiere upgrade UUPS, redeploy, verify, sync de ABI). El read post-evento es opcional (skipped si no hay `publicClient` — propiedad #8) y non-fatal si falla (`try/catch` con `logger.warn` — gap honesto Q6). El VRF timeout monitor reconcilia escaneando `duelState` aunque el tracking falle. Trade-off: latencia extra de un round-trip RPC por `DuelCreated`. Aceptado. |
 
+## Pong coverage decision (2026-10-05)
+
+Pong game handlers (pong-handlers.ts, processor-pong.test.ts) están cubiertos por PROCESSOR-CONSTITUTION (§10 traceability: Q-MK-P handlers para skill games) + game-plugin tests en packages/shared/. No se creó un PROCESSOR-PONG-CONSTITUTION separado porque Pong comparte la misma estructura processor que Chess.
+
 **Cuándo revisitar**: si alguna alternativa descartada se vuelve viable (ej. account abstraction maduro en Ronin permite que el cliente firme y el evento incluya `vrfRequestHash` en topics; carga real fuerza superar 10k constante en `processedEvents` y el cleanup amortizado deja de ser eficiente), revisar la fila correspondiente y actualizar el "Por qué".
 
 ## 13. Property tests ejecutables (P3.2 — added 2026-05-05)

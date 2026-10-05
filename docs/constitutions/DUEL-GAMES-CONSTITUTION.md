@@ -1,8 +1,8 @@
 # CONSTITUCIÓN DE DUELOS
 
-Version: 1.0  ·  Estado: ACTIVO  ·  Responsable: web/duel + web/games/* (P4.3 grade-up)
+Version: 1.0  ·  Estado: ACTIVO  ·  Responsable: web/duel (VERIFIED 2026-10-05) + web/games/* (P4.3 grade-up)
 
-> Currency: verified against codebase 2026-09-16. The 17 invariants and 4 SUTs remain accurate.
+> Currency: verified 2026-10-05. ✅ INV-17 rewritten: VRF games cannot tie (distinctPair guarantees). Skill chess draws emit `SkillDuelDrawDecided` event (CryptoDuelsVaultAdmin.sol:93). Added event to traceability/decision-log. Currency marker refreshed.
 
 > Especificación ejecutable para la capa de resolución de duelos + game-resolver del
 > frontend. Espejo de `CHESS-CONSTITUTION.md` y `WALLET-CONSTITUTION.md`.
@@ -30,7 +30,7 @@ Version: 1.0  ·  Estado: ACTIVO  ·  Responsable: web/duel + web/games/* (P4.3 
 | INV-14 | `INV-RegistryGameTypeIsPluginId` | GameRegistry | La key del registro coincide con `plugin.id` — sin drift contrato↔frontend. |
 | INV-15 | `INV-RegistryIconCoverage` | GameRegistry | Cada gameType registrado tiene un icono; los tipos desconocidos usan fallback. |
 | INV-16 | `INV-CoinFlipChoiceRouting` | GameResolverDeterminism | El resolver JS de coin-flip coincide con el contrato basado en índices bajo cualquier permutación de elección (R3-02 cross-model). |
-| INV-17 | `INV-ChessDrawShape` | GameResolverDeterminism | La rama draw de Chess emite `isTie:true` con ids de winner/loser vacíos (R3-04 cross-model). |
+| INV-17 | `INV-ChessDrawShape` | GameResolverDeterminism | Skill chess draws resolve via `SkillDuelDrawDecided` event (CryptoDuelsVaultAdmin.sol:93). VRF games (CoinFlip, Dice, HigherLower, RPS) CANNOT tie — `distinctPair` guarantees distinct values. Chess draw path: `mapChessResult` with `winner === null` and `isTie: true`, `winnerId/loserId: ''` strings. |
 
 Total: 4 SUT / 17 INV-X / 18 bloques it() escritos (24 casos runtime contando expansión `it.each`). Actualizado tras endurecimiento enterprise-review R1+R2+R3 — se añadieron INV-VerifierWalksPastBadEntries, INV-CoinFlipChoiceRouting, INV-ChessDrawShape, `it.each` por-resolver × 3, refactor de terminal-ref-guard para que el hook cumpla con las Rules of React bajo StrictMode, más 6 tests de ejemplo nuevos (markOptimistic-monotonic, replay-no-downgrade, breadcrumb-on-partial, partial-then-valid, optimistic-permits-verified, duelId-reset).
 
@@ -77,7 +77,7 @@ INV-5..7 cubren: determinismo, integridad del espacio de direcciones, forma bien
 
 **Fuera de alcance** (pospuesto a P4.4 o posterior):
 - Simetría: al intercambiar `players[0]` y `players[1]` se invierte el winner de forma determinista. Los resolvers actuales SÍ dependen de semántica posicional (p. ej. la rama "sin elecciones" de coin-flip usa `players[0]=CARA`), por lo que la simetría intencionalmente NO es una invariante.
-- Equidad del tiebreaker: `INV-Tiebreaker` está del lado del contrato (`RESOLVER-CONSTITUTION.md`), no en el espejo JS.
+- Empates VRF: `INV-WinnerFromPair` del contrato (`RESOLVER-CONSTITUTION.md`) garantiza que todos los juegos VRF (CoinFlip, Dice, HigherLower, RPS) tienen `distinctPair` → no empates posibles. No hay empate VRF que verificar en el frontend JS.
 
 ---
 
@@ -254,6 +254,8 @@ Estas no se ven afectadas por la extracción dado que la superficie del hook no 
 28. **Cross-model adversarial R3 (Sonnet) — rama draw de chess (R3-04 MEDIUM)** — la rama `mapChessResult(winner=null, ..., 'draw'|'stalemate')` no estaba cubierta ni por los tests de ejemplo existentes NI por las pruebas de propiedad nuevas (solo decisivos). Se añadió `INV-ChessDrawShape` para fijar el contrato de draw: `winnerId/loserId === ''`, `isTie === true`, strings de display no vacíos.
 
 29. **Simplificador R3 — helper `makeChoices`** — se extrajo de 3 bloques ternarios en `game-resolver.property.test.ts` (hallazgo LOW del code-simplifier). Centraliza el cast `Record<\`0x${string}\`, string>` en un solo lugar. No-regresión verificada — 10/10 casos it.each pasan.
+
+30. **INV-17: Eliminación de empates VRF (2026-10-05, FIX 2)** — `distinctPair` garantiza valores distintos para todos los juegos VRF (CoinFlip, Dice, HigherLower, RPS). No hay `isTie:true` en resolvers VRF. Chess draw se resuelve via `SkillDuelDrawDecided` event (CryptoDuelsVaultAdmin.sol:93) emitido por el vault admin. La invariante `INV-ChessDrawShape` se actualizó para reflejar: solo chess (skill game) tiene rama draw; los juegos VRF no pueden empatar nunca. El evento se añadió a la sección de trazabilidad.
 
 ---
 

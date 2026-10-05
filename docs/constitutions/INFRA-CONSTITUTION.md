@@ -1,7 +1,7 @@
 # INFRA Constitution
 
 > Spec ejecutable de los 6 SUTs transversales del worker — `PlayerMutex`, `CircuitBreaker`, `withEffectRetry`, `effect-rpc-layer`, `effect-listener-resilience`, `effect-operator-resilience`.
-> Currency: verified against codebase 2026-09-19 (invariant property tests added for retry, listener and operator).
+> Currency: verified 2026-10-05. cb-state-machine.ts corrected from shared module to apps/worker/src/infra/cb-state-machine.ts. Import structure verified via grep. (invariant property tests added for retry, listener and operator).
 > Patrón P3.X (REWRITE-espejo de WS-SERVER): 11 INV-X distribuidos sobre 6 SUTs (5 con INV-X, 1 sin) en una constitución.
 > Fila P3 del TDD-ROADMAP — resiliencia y observabilidad transversales.
 
@@ -195,7 +195,7 @@ request → checkCB → retryRequest (exponential backoff, retryable only) → r
 **Circuit breaker**: `cb-state-machine.ts` con estados `CBState = 'CLOSED' | 'OPEN' | 'HALF_OPEN'` (UPPER-CASE). Sin `probeCount` — la variante RPC no tiene concepto de probe. Usa `Ref.makeUnsafe<CBState>(CB_INITIAL_STATE)` por cliente.
 
 **Composición de módulos**:
-- CB: `cb-state-machine.ts` (shared module — states, transitions, Ref helpers)
+- CB: cb-state-machine.ts (apps/worker/src/infra/cb-state-machine.ts — states, transitions, Ref helpers)
 - Retry: inline `buildRetrySchedule()` (no se usa `withEffectRetry`)
 - Timeout: `Effect.timeout()` + `AbortController`
 - Logger: `effectLogger.info('rpc:resilience_enabled')` en `wrapWithResilience()`
