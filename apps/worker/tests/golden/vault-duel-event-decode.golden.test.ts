@@ -63,7 +63,7 @@ function expectDuelFactsInDomain(duelEventName: string, args: Record<string, unk
   }
 }
 
-interface CaptureMeta {
+interface CapturedFixtureMeta {
   schemaVersion: number;
   chain: string;
   chainId: number;
@@ -73,7 +73,7 @@ interface CaptureMeta {
 }
 
 interface CapturedDuelEventFixture {
-  meta: CaptureMeta;
+  meta: CapturedFixtureMeta;
   logs: Array<Record<string, unknown>>;
 }
 

@@ -34,7 +34,8 @@ export function maskTimestamp(ms: number | null): string {
 /**
  * Deep-mask per-run volatile fields (e.g. ULID correlation ids minted by the
  * delivery manager on every execution) so goldens pin behavior, not identity
- * of a single run.
+ * of a single run. When pipeline effects gain NEW volatile fields, extend the
+ * key check below — the golden diff will surface the leak as a failing test.
  */
 export function maskVolatileFields(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(maskVolatileFields);

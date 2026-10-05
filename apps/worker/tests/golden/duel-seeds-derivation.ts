@@ -25,14 +25,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // the repo root: golden→tests→worker→apps→root).
 const REPO_ROOT = path.resolve(__dirname, '../../../..');
 
-function assertRepoRoot(root: string): void {
-  if (!existsSync(path.join(root, 'pnpm-workspace.yaml'))) {
-    throw new Error(
-      `duel-seeds-derivation: pnpm-workspace.yaml not found at ${root} — repo root detection failed`,
-    );
-  }
-}
-
 export interface CapturedDuelSeed {
   duelId: string;
   seed: string;
@@ -99,7 +91,13 @@ export async function writeDuelSeedsFixture(
   derivation: DuelSeedDerivation,
   meta: { source: string; chainId: number },
 ): Promise<string> {
-  assertRepoRoot(REPO_ROOT);
+  // Repo-root guard (R2 finding: path regressions must fail loudly — this
+  // module already wrote fixtures outside the repo once due to an off-by-one).
+  if (!existsSync(path.join(REPO_ROOT, 'pnpm-workspace.yaml'))) {
+    throw new Error(
+      `duel-seeds-derivation: pnpm-workspace.yaml not found at ${REPO_ROOT} — repo root detection failed`,
+    );
+  }
   const seedsDir = path.resolve(REPO_ROOT, 'packages/shared/src/types/__golden__');
   await mkdir(seedsDir, { recursive: true });
   const file = path.join(seedsDir, 'duel-seeds.golden.json');

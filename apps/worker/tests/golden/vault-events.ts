@@ -5,7 +5,16 @@
  * Import from here; never redeclare the event list.
  */
 
-/** Every duel event the vault emits — capture covers all of them. */
+/**
+ * Every duel event the vault emits — capture covers all of them.
+ *
+ * Inbound (processed by EventProcessor): DuelCreated, DuelResolved,
+ * DuelCancelled, Deposited, Withdrawn, SkillDuelResolved, SkillDuelDrawDecided,
+ * DuelSeedStored.
+ * Outbound-only (captured for ABI-drift detection; the processor ignores them
+ * because the VRF request flows OUT to the coordinator, never back in):
+ * DuelSeedRequested.
+ */
 export const VAULT_DUEL_EVENT_NAMES = [
   'DuelCreated',
   'DuelResolved',
