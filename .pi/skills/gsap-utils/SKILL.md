@@ -2,9 +2,10 @@
 name: gsap-utils
 description: >-
   GSAP utility functions — clamp, mapRange, normalize, interpolate, random, snap, distribute,
-  shuffle, wrap, wrapYoyo, pipe, toArray, selector. Mathematical helpers for animation values.
+  shuffle, wrap, wrapYoyo, pipe, toArray, selector. Standalone helpers from gsap/helpers.
+  Mathematical helpers for animation values.
   CryptoDuels: mapRange for VRF seed → rotation/position, snap for tier amounts, distribute for stagger.
-  Triggers: gsap.utils, clamp, mapRange, random, snap, distribute, toArray, wrap, pipe, easeReverse.
+  Triggers: gsap.utils, clamp, mapRange, random, snap, distribute, toArray, wrap, pipe, easeToLinear.
 trigger: "cuando uses utilidades matemáticas de GSAP para calcular valores de animación"
 scope: frontend
 auto_invoke:
@@ -12,15 +13,18 @@ auto_invoke:
   - "mapRange animación"
   - "distribute stagger"
   - "snap valores"
+  - "gsap/helpers"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   version: "3.15.0"
-  last_updated: "2026-09-28"
+  last_updated: "2026-10-05"
   filePattern:
     - "**/gsap*"
     - "**/animation*"
   bashPattern:
     - "gsap.utils"
+    - "gsap/helpers"
+    - "easeToLinear"
   priority: 55
 ---
 
@@ -279,7 +283,7 @@ gsap.utils.wrapYoyo(states, 4); // array cycling with yoyo direction
 
 **Docs:** https://gsap.com/docs/v3/GSAP/UtilityMethods/wrapYoyo()
 
-> **3.15+ note:** `yoyoEase` (tween property) was deprecated in GSAP 3.15 — internally replaced by `easeReverse`. The `wrapYoyo()` utility is unaffected. When writing tween code that previously used `yoyoEase: true`, switch to `easeReverse: true`. [Source](https://gsap.com/blog/3-15#what-about-yoyoease)
+> **Note:** `wrapYoyo()` utility is unaffected by any tween-level yoyo changes. Use for values that bounce at range limits.
 
 ## CryptoDuels Patterns
 
@@ -333,45 +337,55 @@ SplitText v3.13 breaking changes (affects if using gsap.utils with SplitText ele
 
 ## Helper Functions Standalone (v3.15+)
 
-GSAP 3.15 añadió ~30 helper functions *standalone* (no en `gsap.utils`). Se importan con `import { name } from "gsap/helpers"` o desde CDN.
+GSAP 3.15 añadió standalone helpers que se importan con `import { name } from "gsap/helpers"` o desde CDN.
 
 | Helper | Docs | Uso en CryptoDuels |
 |--------|------|-------------------|
-| `easeBy` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/easeBy) | Aplica ease a incrementos de valor — hover states en landing page, oscilación sutil de elementos |
-| `seamlessLoop` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/seamlessLoop) | Infinite scrolling banners, horizontal slider de logos sin costura (landing page) |
-| `stopOverscroll` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/stopOverscroll) | Previene bounce de scroll en iOS Safari en landing mobile |
-| `LottieScrollTrigger` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/LottieScrollTrigger) | Anima archivos Lottie atados a scroll-progress en landing page |
-| `trackDirection` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/trackDirection) | Detecta dirección del playhead sin `onReverse` — útil para replay de animaciones |
-| `getScrollLookup` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/getScrollLookup) | Mapea elementos → posición de scroll (ScrollTrigger-aware) — dashboards animados |
-| `callAfterResize` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/callAfterResize) | Handler de resize debounce — calcular layout responsivo de animaciones al redimensionar |
+| `easeToLinear` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/easeToLinear) | Estima el progress lineal donde una ease alcanza un valor — timing preciso de reveals |
+| `FLIP` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/FLIP) | FLIP animations para reordenar DOM sin layout thrashing — lobby grid reorden |
+| `getScrollPosition` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/getScrollPosition) | Scroll a posición exacta de un ScrollTrigger — nav a sección desde CTA |
+| `seamlessLoop` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/seamlessLoop) | Infinite scrolling banners sin costura — partner logos en landing |
+| `stopOverscroll` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/stopOverscroll) | Previene bounce de scroll en iOS Safari — landing mobile |
+| `LottieScrollTrigger` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/LottieScrollTrigger) | Anima Lottie atado a scroll — landing page (si se integra Lottie) |
+| `trackDirection` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/trackDirection) | Detecta dirección del playhead sin `onReverse` — replay de animaciones |
+| `getScrollLookup` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/getScrollLookup) | Mapea elementos → posición scroll (ScrollTrigger-aware) — responsive |
+| `callAfterResize` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/callAfterResize) | Handler resize debounce — calcular layout responsivo de animaciones |
 | `progressiveBuild` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/progressiveBuild) | Timeline builder paso a paso — revelar secciones de landing progresivamente |
-| `imageSequenceScrub` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/imageSequenceScrub) | Canvas image sequence scrub al scroll — frame-by-frame animation en landing |
+| `imageSequenceScrub` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/imageSequenceScrub) | Canvas image sequence scrub al scroll — frame-by-frame animation |
 | `formatNumber` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/formatNumber) | Números con comas/decimales — counters de stats (total duels, prize pool) |
 | `killChildTweensOf` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/killChildTweensOf) | Mata tweens de descendientes — cleanup de componentes React al desmontar |
 | `pluckRandomFrom` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/pluckRandomFrom) | Pluck aleatorios sin repetición — secuenciar elementos únicos |
 | `weightedRandom` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/weightedRandom) | Select con pesaje via ease curve |
 | `getDirectionalSnapFunc` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/getDirectionalSnapFunc) | Snap con eje definido — animaciones con sentido |
+| `getNestedLabelTime` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/getNestedLabelTime) | Tiempo de label anidado en timeline — nesting de animaciones complejas |
+| `bgSize` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/bgSize) | Cambia background-size animado — hero section transitions |
+| `smoothOriginChange` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/smoothOriginChange) | Cambia transformOrigin sin salto — scale animations en elementos |
+| `compensatedSkew` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/compensatedSkew) | Skew sin desplazamiento — efectos de parallax |
+| `addWeightedEases` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/addWeightedEases) | Combina multiple eases con pesos — easing curves custom compuestas |
+| `blendEases` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/blendEases) | Mezcla dos eases en progress — transiciones entre eases |
+| `anchorsToProgress` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/anchorsToProgress) | Mapea anchor elements a progress values — scroll-linked custom |
+| `alignOrigins` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/alignOrigins) | Alinea transform-origins entre elementos — grid animations |
+| `nestedLinesSplit` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/nestedLinesSplit) | SplitText lines en elementos anidados — text reveals en cards |
+| `splitTextAnimator` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/splitTextAnimator) | Crea SplitText con animaciones anidadas — text reveals con timeline |
+| `splitArabicText` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/splitArabicText) | SplitText respetando forma de letras árabes — i18n futuro |
+| `tickGSAPWhileHidden` | [link](https://gsap.com/docs/v3/HelperFunctions/helpers/tickGSAPWhileHidden) | Forz update GSAP en tab oculta — tab switch recovery |
 
 ```javascript
 // Import desde gsap/helpers (3.15+)
-import { easeBy, seamlessLoop, stopOverscroll, trackDirection, formatNumber } from "gsap/helpers";
+import {
+  easeToLinear, FLIP, getScrollPosition, seamlessLoop,
+  stopOverscroll, trackDirection, getScrollLookup,
+  callAfterResize, progressiveBuild, formatNumber,
+  killChildTweensOf, pluckRandomFrom, weightedRandom,
+  getDirectionalSnapFunc
+} from "gsap/helpers";
 
-// hover oscilation con ease (landing page) — easeBy aplica ease a un incremento fijo
-gsap.to(".floating-element", {
-  y: 5,
-  duration: 1,
-  ease: easeBy("sine.inOut"),
-  repeat: -1,
-  yoyo: true
+// FLIP: reordenar lobby grid sin layout thrashing
+FLIP(".player-card", {
+  onComplete: () => {
+    // animation completes, card is in new position
+  }
 });
-
-// infinite scroll banner (landing page)
-seamlessLoop(".banner-item", { amount: "auto", x: "100%" }, (items) => {
-  gsap.to(items, { x: "-50%", duration: 10, ease: "none", repeat: -1 });
-});
-
-// iOS scroll bounce (landing mobile)
-stopOverscroll();
 
 // stat counter con formato (1,000 vs 1000)
 gsap.to({ val: 0 }, {
@@ -384,6 +398,28 @@ gsap.to({ val: 0 }, {
 
 // cleanup al desmontar componente React (React 19)
 return () => { killChildTweensOf(containerRef.current); };
+
+// infinite scroll banner (landing page)
+seamlessLoop(".banner-item", { amount: "auto", x: "100%" }, (items) => {
+  gsap.to(items, { x: "-50%", duration: 10, ease: "none", repeat: -1 });
+});
+
+// iOS scroll bounce (landing mobile)
+stopOverscroll();
+
+// track playhead direction para replay de animaciones
+gsap.ticker.add(() => {
+  if (myAnimation && trackDirection(myAnimation) !== "forward") {
+    // playhead reversed — handle accordingly
+  }
+});
+
+// progressiveBuild: revelar secciones de landing paso a paso
+progressiveBuild([
+  () => gsap.from(".hero", { opacity: 0, y: 30 }),
+  () => gsap.from(".features", { opacity: 0, stagger: 0.1 }),
+  () => gsap.from(".cta", { opacity: 0, scale: 0.9 })
+]);
 ```
 
 Referencia completa de helpers: https://gsap.com/docs/v3/HelperFunctions/

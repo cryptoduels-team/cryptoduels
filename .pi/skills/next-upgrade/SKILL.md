@@ -9,18 +9,18 @@ auto_invoke:
 
 # Actualizar Next.js (CryptoDuels)
 
-> Verificado: 2026-09-28 — Next.js 16.3.5 estable (proyecto), 16.4.0-canary activo
+> Verificado: 2026-10-05 — Next.js 16.3.8 estable (proyecto), 16.4.0-canary activo
 
 Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias oficiales de migracion.
 
 ## Contexto del proyecto
 
-- **Next.js actual**: 16.3.5 (App Router) — version stable mas reciente
-- **React**: 19.2 con React Compiler **1.0 estable** (`babel-plugin-react-compiler`)
+- **Next.js actual**: 16.3.8 (App Router) — version stable mas reciente
+- **React**: 19.3.0 con React Compiler **1.0 estable** (`babel-plugin-react-compiler`)
 - **Tailwind CSS**: v4.2.4 (pinned, NO `^` — validar breaking changes antes de actualizar)
 - **Monorepo**: Turborepo + pnpm 9.15 (`apps/web/`, `apps/worker/`, `packages/shared/`)
 - **Proxy**: Usamos `apps/web/proxy.ts` (NO `middleware.ts`) — ya migrado por CVE-2025-29927
-- **Bundler**: Turbopack (default desde v16, config top-level en `next.config.ts`)
+- **Bundler**: Turbopack (default desde v16, config top-level en `next.config.mjs`)
 - **PWA**: Serwist 9.5 (verificar compatibilidad con nueva version)
 - **Error tracking** (opcional): se documenta cómo integrar un SDK de error tracking si se adopta; verificar compatibilidad con la version de Next.js
 - **Package manager**: pnpm OBLIGATORIO (NUNCA npm ni yarn)
@@ -31,8 +31,8 @@ Actualiza Next.js en el monorepo CryptoDuels (`apps/web/`) siguiendo las guias o
 
 | Componente | Version actual | Ultima estable | Canary |
 |---|---|---|---|
-| Next.js | 16.3.5 | 16.3.5 | 16.4.0-canary |
-| React | 19.2.7 | 19.2.7 | — |
+| Next.js | 16.3.8 | 16.3.8 | 16.4.0-canary |
+| React | 19.3.0 | 19.3.0 | — |
 
 | tailwindcss | 4.2.4 | 4.2.4 | — |
 
@@ -130,7 +130,7 @@ Verificar cambios manuales necesarios segun la guia de upgrade:
 - CryptoDuels YA usa `proxy.ts` con funcion `proxy()` exportada
 - `proxy.ts` corre en **Node.js runtime** (NO Edge). `middleware.ts` deprecado pero sigue funcionando en Edge
 - Si la guia menciona cambios en middleware, aplicarlos en `apps/web/proxy.ts`
-- Verificar que `skipProxyUrlNormalize` (antes `skipMiddlewareUrlNormalize`) este correcto en `next.config.ts`
+- Verificar que `skipProxyUrlNormalize` (antes `skipMiddlewareUrlNormalize`) este correcto en `next.config.mjs`
 
 #### Turbopack
 - Desde v16, Turbopack es el bundler por defecto. **`--turbopack` flag deprecated** en scripts package.json
@@ -138,13 +138,13 @@ Verificar cambios manuales necesarios segun la guia de upgrade:
 - Config DEBE estar en `turbopack` top-level. **`experimental.turbopack` no tiene efecto desde v16.2**
 - **16.2**: Server Fast Refresh por defecto (67-100% mas rapido). 400% mas rapido dev startup
   .next/dev para dev output, .next/build para build output (separados, concurrentes)
-- **16.3 canary**: experimental React compiler support in Turbopack
+- **16.3**: experimental React compiler support in Turbopack (estable)
 - Si necesitas seguir con Webpack: `next build --webpack` (opt-out)
 - `next dev` ya no carga `next.config.ts` dos veces (antes lo hacia dev command + server)
 
 #### React Compiler (estable en v16)
-- React Compiler **1.0 estable** — `reactCompiler: true` es top-level en `next.config.ts`
-- **16.3 canary**: `experimental.useExperimentalReact` para optar al canal experimental de React
+- React Compiler **1.0 estable** — `reactCompiler: true` es top-level en `next.config.mjs`
+- **16.3 stable**: `experimental.useExperimentalReact` removido (stable React es default ahora)
 - El compiler reemplaza `useMemo`/`useCallback` — NO agregar manualmente
 
 #### FormEvent → SubmitEvent (React 19.2.10+)
@@ -184,7 +184,7 @@ const handleSubmit = (e: React.SyntheticEvent) => { ... }
 - Sin `cacheComponents`, `revalidate` sigue funcionando
 
 **Adopcion incremental** (guia oficial migracion a Cache Components):
-1. **Habilitar flag**: `cacheComponents: true` en `next.config.ts`
+1. **Habilitar flag**: `cacheComponents: true` en `next.config.mjs`
 2. **Opt-out por ruta**: `instant = false` en `use cache` para rutas que no estan listas, O usar codemod `cache-components-instant-false` para opt-out automatico
 3. **Corregir sync IO**: `throwIfSyncIOUsed` corre antes de `instant = false` — el sync IO es un ERROR de build unconditional (NO puede ser deferred). Fijar: mover la llamada a request time via `<Suspense>` + `connection()` o Client Component
 4. **Convertir ruta por ruta**: dejar que los errores de desarrollo guien que cambiar — uncached data → `use cache` con `cacheLife`, runtime data → `<Suspense>`
@@ -213,7 +213,7 @@ const handleSubmit = (e: React.SyntheticEvent) => { ... }
 
 #### Immutable static assets (config: `supportsImmutableAssets`)
 - **Nuevos assets en deploy** (next build, generados) son inmutables por defecto — nunca expiran con cache-Control, se sirven con fingerprinting via hash de contenido
-- **Ejecutable**: activar `supportsImmutableAssets: true` en `next.config.ts` si el platform/adapter lo soporta (Vercel por defecto lo tiene)
+- **Ejecutable**: activar `supportsImmutableAssets: true` en `next.config.mjs` si el platform/adapter lo soporta (Vercel por defecto lo tiene)
 - **Impacto**: los assets generados por build (`_next/static/...`) se pueden servir con `Cache-Control: public, max-age=31536000, immutable` sin riesgo de stale content
 - **Adaptadores**: verificar si el adapter/platform de hosting soporta el header `immutable`. Vercel = automatic. Hosting propio = configurar headers en CDN/proxy
 - **Assets de desarrollador**: NO afectados — dev sigue con invalidacion inmediata
@@ -233,20 +233,20 @@ const handleSubmit = (e: React.SyntheticEvent) => { ... }
 - `size` y `First Load JS` metrics de `next build` output
 
 #### Removed en v16.3.5
-- `viewTransition` flag (experimental) — eliminado del build config. Si tenias `viewTransition` en `next.config.ts`, removerlo. [Fuente: vercel/next.js commit 82844866](https://github.com/vercel/next.js/commit/82844866)
+- `viewTransition` flag (experimental) — eliminado del build config. Si tenias `viewTransition` en `next.config.mjs`, removerlo. [Fuente: vercel/next.js commit 82844866](https://github.com/vercel/next.js/commit/82844866)
 
-> **CryptoDuels**: `next.config.ts` NO tiene `viewTransition` — no aplica.
+> **CryptoDuels**: `next.config.mjs` NO tiene `viewTransition` — no aplica.
 
-### 7. Verificar configuracion next.config.ts
+### 7. Verificar configuracion `next.config.mjs`
 
-Revisar `apps/web/next.config.ts` para:
+Revisar `apps/web/next.config.mjs` para:
 - Opciones deprecadas o renombradas
 - Turbopack config en ubicacion correcta (top-level, NO `experimental.turbopack`)
 - `skipProxyUrlNormalize` si se usaba `skipMiddlewareUrlNormalize`
 - Compatibilidad con React Compiler config
 - `images.domains` migrado a `images.remotePatterns`
 
-> **NOTA CRITICA**: Si `next.config.ts` tiene un bloque `webpack:` (como el actual de CryptoDuels para WalletConnect transitive deps), esto es **deprecated** en v16. Funciona via escape hatch `next dev --webpack`, pero la migracion larga plazo es eliminarlo. No romperia el build, pero genera warnings.
+> **NOTA CRITICA**: Si `next.config.mjs` tiene un bloque `webpack:` (como el actual de CryptoDuels para WalletConnect transitive deps), esto es **deprecated** en v16. Funciona via escape hatch `next dev --webpack`, pero la migracion larga plazo es eliminarlo. No romperia el build, pero genera warnings.
 
 ### 8. Verificar Turborepo pipeline
 
@@ -305,13 +305,13 @@ Despues de actualizar Next.js, verificar compatibilidad de:
 - **Script dev: quitar `--turbopack`** — `next dev --turbopack` deprecated, usar `next dev` (Turbopack por defecto desde v16). Mismo para `next build`.
 - **Build outputs separados**: `.next/dev` (dev) y `.next/build` (build) concurrentes desde v16
 - **`revalidateTag` segundo arg** — buscar TODOS los usos en `apps/web/` y `packages/shared/`
-- **Image config** — verificar `next.config.ts` tras upgrade: defaults nuevos (`minimumCacheTTL` 4h, `qualities: [75]`)
+- **Image config** — verificar `next.config.mjs` tras upgrade: defaults nuevos (`minimumCacheTTL` 4h, `qualities: [75]`)
 - **Async params/searchParams** — todas las `page.tsx` y `route.ts` con dynamic segments deben usar `await params`. Generar tipos con `pnpm exec next typegen`
-- **`experimental.turbopack` no tiene efecto en 16.3** — si existe en `next.config.ts`, moverlo a top-level `turbopack`
+- **`experimental.turbopack` no tiene efecto en 16.2+** — si existe en `next.config.mjs`, moverlo a top-level `turbopack`
 - **Server Fast Refresh (16.2)** — si tienes HMR custom en Server Components, probar primero
 - **Version minima de seguridad: 16.2.6** — 12 CVEs parcheados (mayo 2026), incluyendo SSRF critico (CVE-2026-44578) y middleware bypass. NO usar versiones anteriores de 16.x
-- **Version actual obligatoria: 16.3.5** — security and stability patch (setiembre 2026). Incluye todos los CVEs de 16.2.6. GGA rule: `>=16.3.5` en todos los deploys
-- **webpack key en next.config.ts** — el bloque actual de CryptoDuels para WalletConnect es deprecated en v16. Funciona via `next build --webpack` pero la migracion larga plazo es eliminarlo
+- **Version actual obligatoria: 16.3.8** — security and stability patch (setiembre 2026). Incluye todos los CVEs de 16.2.6 + 16.3.x patches. GGA rule: `>=16.3.8` en todos los deploys
+- **webpack key en next.config.mjs** — el bloque actual de CryptoDuels para WalletConnect es deprecated en v16. Funciona via `next build --webpack` pero la migracion larga plazo es eliminarlo
 - **Scroll behavior** — Next.js 16 ya no override scroll-behavior. Si necesitas scroll instant en navigation, agregar `data-scroll-behavior="smooth"` a `<html>`
 - **Parallel routes** — todos los slots requieren `default.js`. Builds fallan si no existe
 - **Image `imageSizes: [16]` removed** — si se necesitan, agregar `[50, 75, 100]` en config
@@ -333,11 +333,11 @@ Mayo 2026: 12 vulnerabilidades parcheadas en 16.2.6. Versiones anteriores de 16.
 
 **Accion si se retrocede a <16.2.6**: `pnpm --filter web add next@16.2.6` y verificar que `react-server-dom-*` sea 19.2.6.
 
-> **CryptoDuels actual**: pinna a `^16.3.5` — incluye todos los CVEs de 16.2.6 + 16.3.x estable + 16.3.5 patch.
+> **CryptoDuels actual**: pinna a `^16.3.8` — incluye todos los CVEs de 16.2.6 + 16.3.x estable + 16.3.8 patch (7 advisories 2026-09-30).
 
-> **GGA rule**: All deployments MUST use >=16.3.5 (security-hardening-app)
+> **GGA rule**: All deployments MUST use >=16.3.8 (security-hardening-app)
 
-## Caracteristicas estabilizadas en 16.3 stable (16.3.5)
+## Caracteristicas estabilizadas en 16.3 stable (16.3.8)
 
 16.3 stable estabiliza las caracteristicas que antes eran experimental/canary:
 
@@ -360,15 +360,18 @@ Mayo 2026: 12 vulnerabilidades parcheadas en 16.2.6. Versiones anteriores de 16.
 
 > **Nota**: `useExperimentalReact` fue removido en 16.3 stable (el stable de React ahora es el default). No es necesario activar ningun flag experimental.
 
-## 16.3.5 — Security and Stability Patch (setiembre 2026)
+## 16.3.8 — Security and Stability Patch (setiembre 2026)
 
-16.3.5 es un patch de seguridad y estabilidad sobre 16.3.x. El proyecto CryptoDuels esta pinna a `^16.3.5`.
+16.3.8 es un patch de seguridad y estabilidad sobre 16.3.x. El proyecto CryptoDuels esta pinna a `^16.3.8`.
 
 - Incluye todas las mejoras de 16.3.0+ estable
+- Incluye los 7 advisories parcheados el 2026-09-30 (fuente: rules.yaml / lockfile)
 - **viewTransition flag eliminado** — limpieza de config experimental removida
-- Todas las dependencias `@next/*` sincronizadas a 16.3.5 (`@next/bundle-analyzer`, `@next/eslint-plugin-next`, `@next/env`, etc.)
+- Todas las dependencias `@next/*` sincronizadas a 16.3.8
 
 **Fuente**: [github.com/vercel/next.js/releases/tag/v16.3.5](https://github.com/vercel/next.js/releases/tag/v16.3.5)
+
+> **Nota**: 16.3.6–16.3.8 son backports de seguridad sin release notes publicas; las 7 advisories (incl. GHSA-cjq9-62q9-8jv4 high SSRF en image optimizer) se confirman via lockfile y rules.yaml.
 
 ## Comando de upgrade rapido (CryptoDuels)
 
