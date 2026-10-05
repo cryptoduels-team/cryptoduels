@@ -115,13 +115,18 @@ function buildDirFileCache(root) {
       const entries = fs.readdirSync(dir, { withFileTypes: true });
       for (const e of entries) {
         if (e.isSymbolicLink()) {
-          // Dereference symlinks: only walk into dir symlinks (track to avoid loops)
-          const resolved = fs.realpathSync(path.join(dir, e.name));
-          if (visitedReal.has(resolved)) continue; // avoid infinite loop
-          const stat = fs.lstatSync(path.join(dir, e.name));
-          if (stat.isDirectory()) {
-            visitedReal.add(resolved);
-            walk(path.join(dir, e.name), relDir ? `${relDir}/${e.name}` : e.name);
+          // Dereference symlinks: only walk into dir symlinks (track to avoid
+          // loops). A dangling symlink must not abort the whole walk — skip it.
+          try {
+            const resolved = fs.realpathSync(path.join(dir, e.name));
+            if (visitedReal.has(resolved)) continue; // avoid infinite loop
+            const stat = fs.statSync(resolved);
+            if (stat.isDirectory()) {
+              visitedReal.add(resolved);
+              walk(path.join(dir, e.name), relDir ? `${relDir}/${e.name}` : e.name);
+            }
+          } catch {
+            continue; // dangling/broken symlink — skip, keep walking
           }
           continue;
         }
