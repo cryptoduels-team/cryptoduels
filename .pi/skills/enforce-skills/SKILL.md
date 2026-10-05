@@ -41,7 +41,8 @@ Leer `AGENTS.md` (índice skill-sync, fuente única). Para cada skill:
 
 - **Match por triggers** — case-insensitive, parcial.
 - **Match por archivos** — mapeo por zona (Contratos / Frontend / Backend / Shared /
-  web3 / design / fullstack), tal como lo publican las tablas de `AGENTS.md`.
+  web3 / design / fullstack): fuente el índice raíz de `AGENTS.md` (sección «Zonas»),
+  con las tablas detalladas en los `AGENTS.md` anidados de cada zona.
 - **Prioridad**: skills con librería version-pinned en `package.json` primero.
 - **UI**: si la tarea toca `.tsx` con UI visible → `design-taste-frontend`,
   `apple-experience` entran al set.
@@ -104,8 +105,9 @@ Cuando el trabajo autorizado esté implementado y verificado (cierre ODD), ofrec
 PR y abrirlo **solo con autorización explícita del director** — push, PR y merge son
 siempre decisión del director, nunca automáticos. Al abrirlo, delegar a la skill
 `github-pr` (título conventional 70ch, work-units commiteados, verificación en el
-body). Si la rama ya tiene PR abierto hacia `main` → no duplicar; anotar y
-continuar. Sin `gh`, sin remote, o si falla → WARN + continuar sin PR.
+body). Si la rama ya tiene PR abierto hacia `main` → no duplicar: anotarlo y
+reportar su número existente (misma regla de reporte que un PR recién creado).
+Sin `gh`, sin remote, o si falla → WARN + continuar sin PR.
 
 **Reportar el número del PR creado (`#N`) al final del output.** No invocar
 `enterprise-review` ni `/ship` automáticamente: son decisión del director.

@@ -68,6 +68,9 @@ del orquestador produce drift — hay que consumirlo, no copiarlo.
   El texto exacto no es recuperable del store; corrección derivada de las ubicaciones
   y severidades: gate de autorización para el PR (prompts + SKILL.md) y des-hardcode
   de la config/naming del MCP de HF (SKILL.md).
+- T6 (follow-up 2, autorizado por el director): consistencia R3-consistency-1/2 de la
+  review del follow-up 1 — fuente del mapeo por zona aclarada (índice raíz + Zonas +
+  AGENTS.md anidados) y reporte del número también cuando el PR ya existe.
 
 ## Evidencia de verificación
 
