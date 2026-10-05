@@ -341,17 +341,19 @@ export async function createDuelSaga(
     return;
   }
 
-  // ── Irreversible boundary check (R3) ──
-  // Stryker disable all: unreachable — no createDuelSaga step declares irreversibleBoundaryIndex, so the flag is never set and every mutant here is equivalent
-  // If execution crossed the irreversible boundary (resolveDuel succeeded),
-  // do NOT compensate — funds are already on-chain. Delegated to
-  // handleIrreversibleBoundary (see create-duel-saga-irreversible.ts).
-  if (ctx._pastIrreversibleBoundary) {
-    await handleIrreversibleBoundary(ctx, { player1, player2 }, deps, ctx.txHash, _wideStart);
-    return; // Do NOT compensate
-  }
+  // ── Irreversible boundary wiring point ──
+  // NOTE: createDuelSaga does NOT consume ctx._pastIrreversibleBoundary today
+  // because no step declares irreversibleBoundaryIndex (the engine supports
+  // it; see saga-step.ts). When a future step (e.g. an in-saga resolveDuel)
+  // declares one, wire here:
+  //   if (ctx._pastIrreversibleBoundary) {
+  //     await handleIrreversibleBoundary(ctx, { player1, player2 }, deps,
+  //       ctx.txHash, _wideStart);
+  //     return; // Do NOT compensate — funds are already on-chain
+  //   }
+  // The handler + contract tests (IRREV.1-3) live in
+  // create-duel-saga-irreversible.ts and already cover the semantics.
 
-  // Stryker restore all
   // Compensate as usual (pre-resolve failures)
   logger.error('saga:duel:failed', { player1, player2, error: ctx.error });
   const result = await sagaCompensate(match, gameType, tierId, deps, ctx.error);

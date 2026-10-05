@@ -205,3 +205,33 @@ export function createClients(cfg: Config): Clients {
 
   return { publicClient, walletClient, operatorAccount, chain, wsPublicClient };
 }
+
+/**
+ * Fail-fast chain verification: the RPC must actually serve the configured
+ * chain before the operator signs anything. A misconfigured RONIN_RPC_URL
+ * (wrong network after a provider swap) otherwise surfaces only at the first
+ * transaction as a confusing EIP-155 error — with escrow funds in play.
+ * Throws ChainIdMismatchError; bootstrap exits on it.
+ */
+export class ChainIdMismatchError extends Error {
+  constructor(
+    public readonly expected: number,
+    public readonly actual: number,
+  ) {
+    super(
+      `RPC serves chainId ${actual}, expected ${expected}. ` +
+        'RONIN_RPC_URL points to the wrong network — refusing to start the operator.',
+    );
+    this.name = 'ChainIdMismatchError';
+  }
+}
+
+export async function verifyChainId(
+  publicClient: Pick<Clients['publicClient'], 'getChainId'>,
+  expectedChainId: number,
+): Promise<void> {
+  const actual = await publicClient.getChainId();
+  if (actual !== expectedChainId) {
+    throw new ChainIdMismatchError(expectedChainId, actual);
+  }
+}
