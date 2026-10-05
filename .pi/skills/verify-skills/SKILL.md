@@ -281,7 +281,7 @@ Si hay ≥1 VIOLATION → el Estado se muestra como `Violation!` sin importar el
 | security | Todo (cross-cutting) |
 | devops | `turbo.json`, `.github/`, `vercel.json`, `railway.toml` |
 | design | `apps/web/src/`, `apps/web/app/globals.css` |
-| games | `apps/web/src/games/`, `contracts/src/` |
+| games | `apps/web/src/games/`, `contracts/contracts/` |
 | patterns | Todo (cross-cutting) |
 
 ---
