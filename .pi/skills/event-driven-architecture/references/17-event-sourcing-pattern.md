@@ -83,10 +83,9 @@ The blockchain gives us immutability, ordering, and durability for free. Don't r
 | `redis-patterns`                      | Redis data structures for pub/sub coordination (multi-worker)   |
 | `apps/worker/src/infra/event-bus.ts`  | TypedEventBus implementation — DomainEvents, bus, error handling|
 | `apps/worker/src/events/`             | Bridge, handlers, and VrfTimeoutMonitor implementation          |
-| `apps/worker/src/commands/`           | CQRS command handlers                                           |
-| `apps/worker/src/queries/`            | CQRS query handlers                                             |
-| `apps/worker/src/lib/pubsub.ts`       | RedisPubSub — typed pub/sub with fail-closed, instance filter   |
-| `apps/worker/src/infra/redis-pubsub.ts` | PubSubCoordinator — cross-worker notification bridge         |
+| `apps/worker/src/events/commands/`       | CQRS command handlers                                              |
+| `apps/worker/src/infra/pubsub.ts`        | RedisPubSub — typed pub/sub with fail-closed, instance filter      |
+| `apps/worker/src/infra/redis-pubsub.ts`  | PubSubCoordinator — cross-worker notification bridge             |
 | `apps/worker/src/matchmaking/congestion.ts` | SLO-based congestion alert system                  |
 | `apps/worker/src/infra/redis.ts`       | Separate subscriber/publisher clients (ioredis limitation)    |
 
@@ -102,7 +101,7 @@ Two distinct abstraction layers:
 
 | Layer | File | Responsibility | Client type |
 |-------|------|----------------|-------------|
-| `RedisPubSub` (low-level) | `src/lib/pubsub.ts` | Generic typed message passing per-channel, instance-aware self-filtering, degraded mode | Dedicated `pubClient` + `subClient` |
+| `RedisPubSub` (low-level) | `src/infra/pubsub.ts` | Generic typed message passing per-channel, instance-aware self-filtering, degraded mode | Dedicated `pubClient` + `subClient` |
 | `PubSubCoordinator` (high-level) | `src/infra/redis-pubsub.ts` | WS notification routing: local delivery vs Redis broadcast, player lifecycle subscribe/unsubscribe | Dedicated `subscriber` + `publisher` + `ISessionManager` |
 
 ### Channels
@@ -113,7 +112,7 @@ Two distinct abstraction layers:
 | `worker:broadcast` | Global | Cross-instance coordination (shutdown signals, cache invalidation, future events) |
 | `cryptoduels:mm:notifications` | Matchmaking | Multi-worker matchmaking sync (SLO alerts, congestion warnings) |
 
-### Instance-Aware Self-Filtering (`RedisPubSub` — `src/lib/pubsub.ts`)
+### Instance-Aware Self-Filtering (`RedisPubSub` — `src/infra/pubsub.ts`)
 
 Messages include an `instanceId` field. When a worker publishes to a channel, all instances (including the publisher) receive the message. The subscriber discards any message where `instanceId === ownInstanceId`.
 
@@ -255,9 +254,9 @@ ioredis v6.0.0 brings RESP3 native support, which changes pub/sub semantics:
 
 **Current state**: The codebase (`src/infra/redis-pubsub.ts`, `src/infra/redis.ts`) uses separate subscriber/publisher Redis clients. This is the proven stable pattern even on RESP3. Migration to single-client is an optimization opportunity but not required for correctness.
 
-### Redis 8.6 Stream Idempotency (relevant for outbox)
+### Redis 8.6+ Stream Idempotency (relevant for outbox)
 
-Redis 8.6 introduced stream idempotency — `XADD` validates entry IDs natively, rejecting duplicates automatically. For the outbox pattern (§15 of `eda-evolution.md`), this means you can derive a deterministic entry ID from the source event key (`txHash:logIndex` or `correlationId`) and let Redis 8.6+ enforce at-most-once dedup without custom logic:
+Redis 8.6 introduced stream idempotency — `XADD` validates entry IDs natively, rejecting duplicates automatically. Current stable: 8.10.2. For the outbox pattern (§15 of `eda-evolution.md`), this means you can derive a deterministic entry ID from the source event key (`txHash:logIndex` or `correlationId`) and let Redis 8.6+ enforce at-most-once dedup without custom logic:
 
 ```typescript
 // Outbox with stream idempotency (Redis 8.6+)
@@ -267,12 +266,13 @@ await redis.xadd('events:duel-resolved', entryId,
   'correlationId', eventCtx.getStore()?.correlationId ?? '',
 );
 // Redis 8.6+ rejects duplicate entryIds automatically → at-most-once guarantee
+// (current stable: 8.10.2)
 ```
 
 - **Impact on outbox (§15):** strengthens the "at-least-once → effectively-exactly-once" guarantee — no custom dedup `Set` needed
 - **Impact on event sourcing (§17):** simplifies checkpoint dedup — re-playing from a checkpoint won't re-process entries that already exist in the stream
 - **Impact on pub/sub:** no change — pub/sub remains lossy by design; idempotency only affects streams (the outbox layer)
-- **Compatibility:** requires Redis 8.6+. If deploying to older Redis, fall back to the custom dedup pattern already in use (dedup key = `txHash:logIndex` stored in a `Set` or Redis key)
+- **Compatibility:** requires Redis 8.6+. If deploying to older Redis, fall back to the custom dedup pattern already in use (dedup key = `txHash:logIndex` stored in a `Set` or Redis key). Redis 8.10.x adds compact hashes and stringNumbers config — no change to stream behavior.
 
 Source: https://redis.io/docs/latest/develop/whats-new/
 
