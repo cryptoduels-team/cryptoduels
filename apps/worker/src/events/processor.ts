@@ -204,10 +204,14 @@ export class EventProcessor {
         this.handleDuelSeedStored(args as unknown as DomainEvents['DuelSeedStored']);
         break;
       default:
-        // Defensive: viem decoded an event the switch does not route. The
-        // topic0 map filters unknown selectors upstream, so reaching here
-        // means vaultAbi knows the event but the processor does not — surface
-        // it instead of dropping silently.
+        // Defensive: viem decoded an event the switch does not route — the
+        // topic0 map filters unknown selectors upstream, so reaching here means
+        // vaultAbi knows the event but the processor does not. Intentional
+        // soft-drop: warn (not error/rethrow) because the event caused no state
+        // mutation, is not deduped-retried, and a contract upgrade adding events
+        // is a planned-change scenario, not an incident. Monitor
+        // events:unhandled_event — a sustained count after an upgrade means a
+        // handler is missing.
         logger.warn('events:unhandled_event', { eventName: decoded.eventName });
     }
   }
@@ -358,7 +362,9 @@ export class EventProcessor {
    */
   private handleDuelSeedStored(payload: DomainEvents['DuelSeedStored']): void {
     if (!this.bus) {
-      logger.warn('events:seed_stored_no_bus', { duelId: payload.duelId.toString() });
+      // Draw resolution is fund-adjacent (gates skill-duel payout display):
+      // losing this event without a signal would stall the draw silently.
+      logger.error('events:seed_stored_no_bus', { duelId: payload.duelId.toString() });
       return;
     }
     this.bus.emit('DuelSeedStored', payload);

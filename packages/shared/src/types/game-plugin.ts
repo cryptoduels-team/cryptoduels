@@ -41,11 +41,6 @@ function resolveViaPlugin(
 }
 
 /**
- * Construct a disjoint pair (a, b) where a != b.
- * Mirrors GameResolver._distinctPair so the TypeScript implementation
- * is mathematically identical to the on-chain logic.
- */
-/**
  * Construct a disjoint pair (a, b) where a != b — mathematically identical to
  * GameResolver._distinctPair on-chain. Maps seed % (options*(options-1)) onto
  * the ordered-pair bijection so every (a,b), a!=b, appears exactly once per
