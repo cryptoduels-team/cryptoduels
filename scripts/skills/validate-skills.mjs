@@ -121,24 +121,24 @@ function buildDirFileCache(root) {
           const stat = fs.lstatSync(path.join(dir, e.name));
           if (stat.isDirectory()) {
             visitedReal.add(resolved);
-            walk(path.join(dir, e.name), relDir ? relDir + '/' + e.name : e.name);
+            walk(path.join(dir, e.name), relDir ? `${relDir}/${e.name}` : e.name);
           }
           continue;
         }
         const full = path.join(dir, e.name);
         if (e.isDirectory()) {
-          walk(full, relDir ? relDir + '/' + e.name : e.name);
+          walk(full, relDir ? `${relDir}/${e.name}` : e.name);
         } else {
-          const relPath = relDir ? relDir + '/' + e.name : e.name;
+          const relPath = relDir ? `${relDir}/${e.name}` : e.name;
           // store under every ancestor dir so ** glob finds it
           let d = relDir || '';
-          do {
+          for (;;) {
             if (!cache.has(d)) cache.set(d, []);
             cache.get(d).push(relPath);
             if (d === '') break;
             const slash = d.lastIndexOf('/');
             d = slash === -1 ? '' : d.slice(0, slash);
-          } while (true);
+          }
         }
       }
     } catch {
@@ -157,8 +157,9 @@ let _targetExistenceCache;
 /** Current repo root — set by validateSkills, read by checkOne for bare paths. */
 let _repoRoot = '';
 
-function validateTargetExistence(repoRoot, { rel, target }) {
-  // repoRoot is the repo root; kept for signature compatibility.
+function validateTargetExistence(_repoRoot, { target }) {
+  // _repoRoot is unused here (the cache is prebuilt from the repo root);
+  // kept positional for call-site compatibility.
   if (!_targetExistenceCache)
     throw new Error('call validateSkills() before validateTargetExistence');
   const cache = _targetExistenceCache;
