@@ -209,9 +209,16 @@ export class NonceQueue {
         item.retries++;
         // Stryker disable next-line CallExpression: log line; removal alters no behavior
         logger.warn('nonce:stale_retry', { id: item.id, staleNonce: nonce, attempt: item.retries });
-        await this.sync().catch((err) => {
-          logger.error('nonce:sync_retry_failed', { id: item.id, error: String(err) });
-        });
+        try {
+          await this.sync();
+        } catch (syncErr) {
+          const error = syncErr instanceof Error ? syncErr : new Error(String(syncErr));
+          // Stryker disable next-line CallExpression: log line; removal alters no behavior
+          logger.error('nonce:sync_retry_failed', { id: item.id, error: error.message });
+          // Resync failed — reject the item instead of re-enqueueing with stale nonce
+          item.reject(error);
+          return;
+        }
         // Re-queue at front for immediate retry with corrected nonce
         this.queue.unshift(item);
       } else {

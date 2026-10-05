@@ -208,7 +208,8 @@ export class WsServer {
           });
           return;
         }
-        // Stryker disable next-line BlockStatement: defensive catch body unreachable — handleMessage resolves on every path
+        // Defensive catch — handleMessage CAN reject (e.g. createDuelSaga throws
+        // in the irreversible DLQ path); logging prevents a WS handler crash.
         handleMessage(ws, data, this.deps).catch((err) => {
           // Stryker disable next-line CallExpression: log line; removal alters no behavior
           logger.error('ws:handler_error', {

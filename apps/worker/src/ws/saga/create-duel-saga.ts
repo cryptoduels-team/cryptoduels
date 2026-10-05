@@ -25,17 +25,17 @@ import type { TypedEventBus } from '../../infra/event-bus.js';
 import type { IMatchmakingQueue, MatchResult } from '../../infra/interfaces.js';
 import { logger, WideEvent } from '../../logger.js';
 import {
-  checkReceiptBeforeCompensate,
+  receiptConfirmsNoCompensation,
   compensate as sagaCompensate,
 } from './create-duel-compensate.js';
 import {
+  emitDedupRejected,
   errorMsg,
-  isAlreadyProcessed,
-  markProcessed,
-  removeProcessed,
+  generateMatchEventKey,
+  removeProcessedSafe,
+  resetProcessedEventKeys,
+  runDedupGate,
 } from './create-duel-saga-idempotency.js';
-import type { DLQStore } from './dlq.js';
-import { DLQ_KEY, enqueueDLQ } from './dlq.js';
 import { createSagaEngine, type SagaContext, type SagaStep } from './saga-step.js';
 
 // ── On-chain inDuel pre-flight check ─────────────────────────────────
@@ -251,7 +251,10 @@ export interface SagaOptions {
 }
 
 export { clearDuelWithRetry, compensate } from './create-duel-compensate.js';
-export { generateMatchEventKey, resetProcessedEventKeys } from './create-duel-saga-idempotency.js';
+export {
+  generateMatchEventKey,
+  resetProcessedEventKeys,
+} from './create-duel-saga-idempotency.js';
 export { PlayerAlreadyInDuelError };
 
 // ── Top-level saga ───────────────────────────────────────────────────
@@ -266,47 +269,11 @@ export async function createDuelSaga(
   const { player1, player2 } = match;
   const _wideStart = Date.now();
 
-  // Idempotency check
-  if (options?.eventKey) {
-    try {
-      if (await isAlreadyProcessed(options.eventKey, deps.redis)) {
-        // Stryker disable next-line CallExpression: log line; removal alters no behavior
-        logger.info('saga:duel:dedup', { eventKey: options.eventKey, player1, player2 });
-        new WideEvent('saga:duel:create')
-          .add('event', 'saga:duel:create')
-          .add('playerId', player1)
-          .add('gameType', gameType)
-          .add('tierId', tierId)
-          .add('outcome', 'rejected')
-          .add('errorCode', 'DUPLICATE_EVENT_KEY')
-          .add('latencyMs', Date.now() - _wideStart)
-          .info();
-        return;
-      }
-      await markProcessed(options.eventKey, deps.redis);
-    } catch (redisErr) {
-      // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.warn('saga:dedup:redis_error', {
-        eventKey: options.eventKey,
-        error: errorMsg(redisErr),
-      });
-      if (await isAlreadyProcessed(options.eventKey)) {
-        // Stryker disable next-line CallExpression: log line; removal alters no behavior
-        logger.info('saga:duel:dedup_fallback', { eventKey: options.eventKey, player1, player2 });
-        new WideEvent('saga:duel:create')
-          .add('event', 'saga:duel:create')
-          .add('playerId', player1)
-          .add('gameType', gameType)
-          .add('tierId', tierId)
-          .add('outcome', 'rejected')
-          .add('errorCode', 'DUPLICATE_EVENT_KEY')
-          .add('latencyMs', Date.now() - _wideStart)
-          .info();
-        return;
-      }
-      await markProcessed(options.eventKey);
-    }
-  }
+  // Idempotency gate (Redis-first, in-memory fallback) — see idempotency module
+  const dedup = await runDedupGate(options?.eventKey, deps.redis, () =>
+    emitDedupRejected(player1, gameType, tierId, _wideStart),
+  );
+  if (dedup.rejected) return;
 
   // Stryker disable next-line CallExpression: log line; removal alters no behavior
   logger.info('saga:duel:start', { player1, player2, gameType, tierId });
@@ -335,7 +302,6 @@ export async function createDuelSaga(
   try {
     await createSagaEngine(steps, ctx);
     new WideEvent('saga:duel:create')
-      .add('event', 'saga:duel:create')
       .add('playerId', player1)
       .add('duelId', ctx.txHash?.toString())
       .add('gameType', gameType)
@@ -355,105 +321,37 @@ export async function createDuelSaga(
 
   // Remove eventKey from processed set so a retry can proceed
   if (options?.eventKey) {
-    try {
-      await removeProcessed(options.eventKey, deps.redis);
-    } catch (removeErr) {
-      // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-      // Stryker disable next-line CallExpression: log line; removal alters no behavior
-      logger.warn('saga:dedup:remove_failed', {
-        eventKey: options.eventKey,
-        error: errorMsg(removeErr),
-      });
-    }
+    await removeProcessedSafe(options.eventKey, deps.redis);
   }
 
-  // Prefer the saga's own txHash (ctx — set by submitCreateDuel from the
-  // createDuel return, or captured from DuelTxHashError in the catch block).
-  const txHash = ctx.txHash;
-  // Stryker disable next-line ConditionalExpression,BlockStatement: guards a log-only warn; flipping it changes telemetry only
-  if (txHash) {
-    // Stryker disable next-line CallExpression,LogicalOperator: log line and telemetry fallback; removal alters no behavior
-    logger.warn('saga:duel:timeout_possible_success', {
-      player1,
-      player2,
-      txHash,
-      error: ctx.error ?? 'unknown',
-    });
-  }
-
-  // Trust-chain: check receipt before compensating
-  if (txHash && (await checkReceiptBeforeCompensate(txHash, player1, player2, deps))) {
-    new WideEvent('saga:duel:create')
-      .add('event', 'saga:duel:create')
-      .add('playerId', player1)
-      .add('duelId', txHash.toString())
-      .add('gameType', gameType)
-      .add('tierId', tierId)
-      .add('outcome', 'ok')
-      .add('latencyMs', Date.now() - _wideStart)
-      .info();
+  // Trust-chain: if a receipt confirms the duel went on-chain, do NOT
+  // compensate — the ok wide event fires inside the helper.
+  if (
+    await receiptConfirmsNoCompensation(
+      ctx,
+      { player1, player2 },
+      gameType,
+      tierId,
+      deps,
+      _wideStart,
+    )
+  ) {
     return;
   }
 
-  // ── Irreversible boundary check (R3) ──
-  // Stryker disable all: unreachable — no createDuelSaga step declares irreversibleBoundaryIndex, so the flag is never set and every mutant here is equivalent
-  // If execution crossed the irreversible boundary (resolveDuel succeeded),
-  // do NOT compensate — funds are already on-chain.
-  if (ctx._pastIrreversibleBoundary) {
-    const sagaId = ctx.sagaId ?? `${player1}:${player2}`;
-    logger.error('saga:irreversible_boundary_failure', {
-      player1,
-      player2,
-      error: ctx.error,
-      note: 'Post-resolve failure — skipping compensation, enqueuing DLQ',
-    });
+  // ── Irreversible boundary wiring point ──
+  // NOTE: createDuelSaga does NOT consume ctx._pastIrreversibleBoundary today
+  // because no step declares irreversibleBoundaryIndex (the engine supports
+  // it; see saga-step.ts). When a future step (e.g. an in-saga resolveDuel)
+  // declares one, wire here:
+  //   if (ctx._pastIrreversibleBoundary) {
+  //     await handleIrreversibleBoundary(ctx, { player1, player2 }, deps,
+  //       ctx.txHash, _wideStart);
+  //     return; // Do NOT compensate — funds are already on-chain
+  //   }
+  // The handler + contract tests (IRREV.1-3) live in
+  // create-duel-saga-irreversible.ts and already cover the semantics.
 
-    // Mark saga state as failed-needs-manual
-    ctx.status = 'failed-needs-manual';
-    if (ctx.redis) {
-      try {
-        await ctx.redis.hset(`${DLQ_KEY}:state:${sagaId}`, {
-          status: 'failed-needs-manual',
-          error: ctx.error ?? '',
-        });
-      } catch {
-        /* best-effort */
-      }
-    }
-
-    // Enqueue to DLQ for manual resolution
-    try {
-      await enqueueDLQ(
-        deps.redis as DLQStore,
-        sagaId,
-        ctx.error ?? 'Post-resolve step failed',
-        `step-${ctx.currentStep}`,
-        { player1, player2, gameType, tierId },
-        true, // irreversible
-      );
-    } catch (dlqErr) {
-      logger.error('saga:dlq:enqueue_failed', {
-        sagaId,
-        error: errorMsg(dlqErr),
-        note: 'Irreversible failure — DLQ enqueue also failed',
-      });
-    }
-
-    // Sentry fatal would be emitted here in production
-    new WideEvent('saga:duel:create')
-      .add('event', 'saga:duel:create')
-      .add('playerId', player1)
-      .add('duelId', txHash?.toString())
-      .add('gameType', gameType)
-      .add('tierId', tierId)
-      .add('outcome', 'error')
-      .add('errorCode', ctx.error ?? 'irreversible_boundary_failure')
-      .add('latencyMs', Date.now() - _wideStart)
-      .error();
-    return; // Do NOT compensate
-  }
-
-  // Stryker restore all
   // Compensate as usual (pre-resolve failures)
   logger.error('saga:duel:failed', { player1, player2, error: ctx.error });
   const result = await sagaCompensate(match, gameType, tierId, deps, ctx.error);
@@ -475,14 +373,19 @@ export async function createDuelSaga(
         error: ctx.error ?? 'unknown',
         step: 'createDuel_failed',
       });
-    } catch {
-      /* best-effort — bus errors must not propagate */
+    } catch (emitErr) {
+      // Stryker disable next-line CallExpression: log-only — bus throw must not propagate per INV-Atomicity
+      logger.error('saga:compensation_escalation:emit_failed', {
+        player1,
+        player2,
+        error: errorMsg(emitErr),
+        note: 'best-effort emit — escalation lost',
+      });
     }
   }
 
   // ── Wide event (canonical log line) ─────────────────────────────
   new WideEvent('saga:duel:create')
-    .add('event', 'saga:duel:create')
     .add('playerId', player1)
     .add('duelId', ctx.txHash?.toString())
     .add('gameType', gameType)

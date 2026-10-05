@@ -59,10 +59,6 @@ const VAULT_ADMIN_ABI = parseAbi([
 
 // ─── Helpers ──────────────────────────────────────────────────────────────
 
-function _hexPad(addr: Address): `0x${string}` {
-  return `0x${addr.slice(2).padStart(64, '0')}`;
-}
-
 /** Read last-20-bytes (address) from storage at a given slot. */
 async function readStorageAddress(
   client: ReturnType<typeof createPublicClient>,
@@ -113,7 +109,15 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const expectedImpl = (process.env.EXPECTED_IMPL ?? '').toLowerCase() as Address;
+  const expectedImplStr = process.env.EXPECTED_IMPL;
+  if (!expectedImplStr || expectedImplStr.trim() === '') {
+    console.error(
+      'ERROR: EXPECTED_IMPL not set in .env. ' +
+        'Set EXPECTED_IMPL=<implementation address> for safety verification.\n',
+    );
+    process.exit(1);
+  }
+  const expectedImpl = expectedImplStr.toLowerCase() as Address;
   const dryRun = process.env.DRY_RUN === 'true';
 
   const client = createPublicClient({ chain: ronin, transport: http(rpcUrl) });

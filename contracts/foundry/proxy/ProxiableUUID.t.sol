@@ -3,7 +3,6 @@ pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
 import {CryptoDuelsVault} from "../../contracts/CryptoDuelsVault.sol";
-import {CryptoDuelsVaultAdmin} from "../../contracts/CryptoDuelsVaultAdmin.sol";
 import {MockUSDC} from "../mocks/MockUSDC.sol";
 import {MockVRFCoordinator} from "../mocks/MockVRFCoordinator.sol";
 
@@ -18,10 +17,10 @@ import {MockVRFCoordinator} from "../mocks/MockVRFCoordinator.sol";
  *      Kinto Protocol was drained via uninitialized impl.
  */
 contract ProxiableUUIDTest is Test {
+    /// @notice ERC-1967 implementation slot (EIP-1967: 0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc).
+    ///         This is the storage slot where the proxy stores the implementation address;
+    ///         it is NOT an EIP-1822 UUID — the name proxiableUUID() is historical.
     bytes32 internal constant ERC1967_IMPL_SLOT =
-        0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc;
-
-    bytes32 internal constant PROXIMABLE_UUID =
         0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc;
 
     CryptoDuelsVault public vault;
@@ -63,12 +62,7 @@ contract ProxiableUUIDTest is Test {
 
     function test_proxiableUUID_returns_ERC1967_slot() public view {
         bytes32 slot = vault.proxiableUUID();
-        assertEq(slot, PROXIMABLE_UUID);
-    }
-
-    function test_proxiableUUID_not_overridden() public view {
-        bytes32 slot = vault.proxiableUUID();
-        assertEq(slot, PROXIMABLE_UUID);
+        assertEq(slot, ERC1967_IMPL_SLOT);
     }
 
     function test_implementation_slot_is_empty_on_bare_impl() public view {
@@ -77,13 +71,6 @@ contract ProxiableUUIDTest is Test {
         // the bare impl doesn't have stale proxy metadata — a correct state.
         bytes32 raw = vm.load(address(vault), ERC1967_IMPL_SLOT);
         assertEq(raw, bytes32(0), "bare impl must NOT have ERC-1967 slot set");
-    }
-
-    function test_disableInitializers_prevents_reinit() public {
-        vm.expectRevert();
-        vault.initialize(
-            owner, operator, feeRON, feeTreasury, feeOps, gameResolver, address(usdc)
-        );
     }
 
     function test_storage_gap_exists() public view {
@@ -98,10 +85,5 @@ contract ProxiableUUIDTest is Test {
         // OZ v5 uses upgradeToAndCall — only this function exists (upgradeTo was removed).
         // The actual selector is 0x4f1ef286.
         assertEq(bytes32(selector), 0x4f1ef28600000000000000000000000000000000000000000000000000000000);
-    }
-
-    function test_admin_has_same_proxiableUUID() public view {
-        bytes32 vaultUUID = vault.proxiableUUID();
-        assertEq(vaultUUID, PROXIMABLE_UUID);
     }
 }

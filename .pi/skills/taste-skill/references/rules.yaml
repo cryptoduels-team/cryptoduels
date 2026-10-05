@@ -49,56 +49,56 @@ rules:
   # --- ANTI-PATTERN rules ---
   - id: design-taste-frontend/no-h-screen
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts,css}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts,css}"
     expect: "h-screen"
     description: h-screen must not be used; min-h-[100dvh] is required for iOS viewport stability
     severity: error
 
   - id: design-taste-frontend/no-inter-font
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "Inter"
     description: Inter font is banned — use Geist, Outfit, Cabinet Grotesk, or Satoshi
     severity: warn
 
   - id: design-taste-frontend/no-lila-purple
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts,css}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts,css}"
     expect: "purple"
     description: AI purple/blue aesthetic is banned — use neutral bases with singular accent
     severity: warn
 
   - id: design-taste-frontend/no-hardcoded-hex
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "#[0-9a-fA-F]{6}"
     description: Hardcoded hex literals banned — use CSS variable tokens
     severity: error
 
   - id: design-taste-frontend/no-transition-all
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts,css}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts,css}"
     expect: "transition.*all"
     description: "transition: all is banned — must specify explicit property + motion token"
     severity: warn
 
   - id: design-taste-frontend/no-emoji
     type: llm-eval
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "No emojis in code/markup/alt text"
     description: Emojis banned in code/markup — use Radix, Phosphor, or SVG primitives instead. aria-hidden on decorative icons is correct a11y, not emoji usage. JS regex supports \u{..} code point escapes."
     severity: warn
 
   - id: design-taste-frontend/no-yoyo-ease
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "yoyoEase"
     description: "yoyoEase deprecated in GSAP 3.15.0 — use easeReverse (landing-only GSAP per project convention) (https://github.com/greensock/GSAP/releases/tag/3.15.0)"
     severity: warn
 
   - id: design-taste-frontend/no-motion-plus-uninstalled
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "motion-plus"
     description: "motion-plus (paid) is NOT installed in apps/web — curtains/useCurtains, Carousel, Ticker, Typewriter must not be imported without explicit adoption + dependency-verification step in SKILL.md §2 (https://motion.dev/changelog)"
     severity: error
@@ -108,14 +108,14 @@ rules:
   # --- PATTERN rules ---
   - id: design-taste-frontend/use-client-isolation
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "use client"
     description: Interactive components with motion must be isolated as leaf Client Components
     severity: warn
 
   - id: design-taste-frontend/motion-tokens
     type: pattern
-    target: "apps/web/src/**/{motion,motion-tokens,*token*}.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/{motion,motion-tokens,*token*}.{ts,tsx}"
     expect: "motionTokens"
     description: Semantic motion tokens should be defined and consumed consistently
     severity: info
@@ -130,14 +130,14 @@ rules:
   # --- CONFIG rules ---
   - id: design-taste-frontend/focus-visible-ring
     type: config
-    target: "apps/web/src/**/*.{tsx,ts,css}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts,css}"
     expect: "focus-visible:ring-2"
     description: Focus ring must be ring-2 minimum for WCAG 1.4.11 non-text contrast
     severity: error
 
   - id: design-taste-frontend/spacing-8pt-grid
     type: config
-    target: "apps/web/src/**/*.{tsx,ts,css}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts,css}"
     expect: "max-w-7xl"
     description: Layouts should be contained with max-w-7xl or similar container
     severity: info

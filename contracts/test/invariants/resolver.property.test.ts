@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
+import { RockPaperScissorsPlugin } from '@cryptoduels/shared/types/game-plugin';
 import * as fc from 'fast-check';
 import { network } from 'hardhat';
 import { toAssignment } from '../helpers/assignment.js';
@@ -55,8 +56,13 @@ describe('GameResolver -- properties', () => {
   // --- INV-Domain ---------------------------------------------------------
 
   describe('INV-Domain (property)', () => {
-    it('winner in {1, 2} for every (gameType in {0,1,2}, seed)', async () => {
-      const gameTypeArb = fc.constantFrom(GameType.CoinFlip, GameType.Dice, GameType.HigherLower);
+    it('winner in {1, 2} for every (gameType in {0,1,2,5}, seed)', async () => {
+      const gameTypeArb = fc.constantFrom(
+        GameType.CoinFlip,
+        GameType.Dice,
+        GameType.HigherLower,
+        GameType.RockPaperScissors,
+      );
 
       await fc.assert(
         fc.asyncProperty(gameTypeArb, seedArb, async (gameType, seed) => {
@@ -97,6 +103,42 @@ describe('GameResolver -- properties', () => {
     }
   });
 
+  // RPS has 3 outcomes; INV-NoBias above only checks P(P1 win) ≈ 0.5,
+  // which is meaningless for RPS. Use the shared RockPaperScissorsPlugin
+  // as the oracle to check that both P1 and P2 each win ~50% of the time
+  // (ties are impossible — distinctPair guarantees p1Val !== p2Val mod 3).
+  describe('INV-NoBias/RPS (statistical)', () => {
+    it('RPS: P(P1 win) ≈ 0.5 over random seeds (shared plugin oracle)', async () => {
+      const rpsPlugin = new RockPaperScissorsPlugin();
+      let p1Wins = 0;
+
+      for (let i = 0; i < NO_BIAS_SAMPLES; i++) {
+        const seed = randomUint256();
+        const [p1Val, p2Val] = toAssignment(
+          await resolver.read.getAssignment([GameType.RockPaperScissors, seed]),
+        );
+        // Delegate to the shared plugin — keeps test in sync with the contract.
+        // toAssignment returns number; plugin expects bigint — coerce.
+        const expectedSide = rpsPlugin.winnerFromAssignment(seed, BigInt(p1Val), BigInt(p2Val));
+        const expectedWinner = expectedSide === 'p1' ? 1 : 2;
+        const actualWinner = await resolver.read.resolve([GameType.RockPaperScissors, seed]);
+        assert.strictEqual(
+          actualWinner,
+          expectedWinner,
+          `RPS: plugin oracle disagrees with contract for seed=${seed}`,
+        );
+        if (actualWinner === 1) p1Wins++;
+      }
+
+      const p1Rate = p1Wins / NO_BIAS_SAMPLES;
+      assert.ok(
+        Math.abs(p1Rate - 0.5) < NO_BIAS_TOLERANCE,
+        `RPS: P(P1 win)=${p1Rate.toFixed(4)} outside band [${0.5 - NO_BIAS_TOLERANCE}, ${0.5 + NO_BIAS_TOLERANCE}]. ` +
+          `Possible causes: cyclic mod-3 bias, incorrect distinctPair.`,
+      );
+    });
+  });
+
   // --- INV-NoTie (exhaustive) ---------------------------------------------
   // Checks that getAssignment always returns distinct values for every
   // game type across a large deterministic seed space. Directly validates
@@ -104,7 +146,12 @@ describe('GameResolver -- properties', () => {
 
   describe('INV-NoTie (exhaustive)', () => {
     it('p1Value != p2Value for every seed in [0..9999] and every gameType', async () => {
-      const gameTypes = [GameType.CoinFlip, GameType.Dice, GameType.HigherLower];
+      const gameTypes = [
+        GameType.CoinFlip,
+        GameType.Dice,
+        GameType.HigherLower,
+        GameType.RockPaperScissors,
+      ];
       for (const gameType of gameTypes) {
         for (let s = 0n; s < 10000n; s++) {
           const [p1, p2] = toAssignment(await resolver.read.getAssignment([gameType, s]));
@@ -125,7 +172,12 @@ describe('GameResolver -- properties', () => {
 
   describe('INV-WinnerFromPair (property)', () => {
     it('resolve returns the winner derived from getAssignment for all (gameType, seed)', async () => {
-      const gameTypeArb = fc.constantFrom(GameType.CoinFlip, GameType.Dice, GameType.HigherLower);
+      const gameTypeArb = fc.constantFrom(
+        GameType.CoinFlip,
+        GameType.Dice,
+        GameType.HigherLower,
+        GameType.RockPaperScissors,
+      );
 
       await fc.assert(
         fc.asyncProperty(gameTypeArb, seedArb, async (gameType, seed) => {
@@ -136,6 +188,14 @@ describe('GameResolver -- properties', () => {
             // CoinFlip: the player whose assigned side matches the face wins.
             const face = Number(seed % 2n);
             return (Number(p1Val) === face ? 1 : 2) === winner;
+          }
+          if (gameType === GameType.RockPaperScissors) {
+            // Delegate to the shared RPS plugin — keeps the test in sync
+            // with the contract's implementation (avoids oracle/impl coupling).
+            // toAssignment returns number; plugin expects bigint — coerce.
+            const rpsPlugin = new RockPaperScissorsPlugin();
+            const side = rpsPlugin.winnerFromAssignment(seed, BigInt(p1Val), BigInt(p2Val));
+            return (side === 'p1' ? 1 : 2) === winner;
           }
           // Dice / HigherLower: higher value wins.
           return (Number(p1Val) > Number(p2Val) ? 1 : 2) === winner;
@@ -174,7 +234,12 @@ describe('GameResolver -- properties', () => {
 
   describe('INV-Determinism (property)', () => {
     it('same (gameType, seed) yields identical winner and assignment every call', async () => {
-      const gameTypeArb = fc.constantFrom(GameType.CoinFlip, GameType.Dice, GameType.HigherLower);
+      const gameTypeArb = fc.constantFrom(
+        GameType.CoinFlip,
+        GameType.Dice,
+        GameType.HigherLower,
+        GameType.RockPaperScissors,
+      );
 
       await fc.assert(
         fc.asyncProperty(gameTypeArb, seedArb, async (gameType, seed) => {

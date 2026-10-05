@@ -38,20 +38,23 @@ th{background:#f3f4f6;font-weight:600}
     <td><code>winner = (seed % 2 == 0) ? player1 : player2</code></td>
   </tr>
   <tr><td><code>1</code></td><td>Dice</td>
-    <td><code>p1Roll = (seed % 6) + 1</code><br><code>p2Roll = ((seed >> 8) % 6) + 1</code><br>Mayor gana; empate: bit 16 del seed como tiebreaker</td>
+    <td><code>(p1, p2) = distinctPair(seed, 6)</code><br>Mayor gana; sin empates (distinctPair garantiza valores distintos)</td>
   </tr>
   <tr><td><code>2</code></td><td>HigherLower</td>
-    <td><code>p1Val = (seed % 100) + 1</code><br><code>p2Val = ((seed >> 8) % 100) + 1</code><br>Mayor gana; empate: bit 16 del seed como tiebreaker</td>
+    <td><code>(p1, p2) = distinctPair(seed, 100)</code><br>Mayor gana; sin empates (distinctPair garantiza valores distintos)</td>
+  </tr>
+  <tr><td><code>5</code></td><td>RPS</td>
+    <td><code>(p1, p2) = distinctPair(seed, 3)</code><br>Winner por cyclic mod-3: (p1Val - p2Val + 3) % 3 === 1 → P1; sin empates</td>
   </tr>
 </table>
 
 <h3>Invariantes del GameResolver</h3>
-<div class="inv"><strong>INV-Domain:</strong> <code>resolve(g, s) ∈ {1, 2}</code> para todo <code>g ∈ {0,1,2}</code>. Nunca devuelve 0 ni 3+.</div>
-<div class="inv"><strong>INV-Symmetry:</strong> Distribución de ganadores ≈ 50/50 (Wald 99% sobre 4000 samples ±0.04).</div>
-<div class="inv"><strong>INV-Tiebreaker:</strong> Empates en Dice y HigherLower se resuelven con bit 16 del seed: <code>(seed >> 16) % 2 == 0 → P1</code>, <code>→ P2</code>.</div>
-<div class="inv"><strong>INV-DomainGuard:</strong> <code>gameType ∉ {0,1,2}</code> → <code>revert InvalidGameType(gameType)</code>.</div>
+<div class="inv"><strong>INV-Domain:</strong> <code>resolve(g, s) ∈ {1, 2}</code> para todo <code>g ∈ {0,1,2,5}</code>. Nunca devuelve 0 ni 3+.</div>
+<div class="inv"><strong>INV-Symmetry:</strong> Distribución de ganadores ≈ 50/50 (Wald 99% sobre 4000 samples ±0.04) por gameType.</div>
+<div class="inv"><strong>INV-WinnerFromPair:</strong> El winner devuelto por <code>resolve()</code> coincide con la regla de victoria de <code>getAssignment()</code> (CoinFlip: holder wins; Dice/HL: higher value wins; RPS: cyclic mod-3).</div>
+<div class="inv"><strong>INV-DomainGuard:</strong> <code>gameType ∉ {0,1,2,5}</code> → <code>revert InvalidGameType(gameType)</code>.</div>
 <div class="inv"><strong>INV-PureStateless:</strong> 0 variables de estado. <code>pure</code> keyword. <code>storage-layout: {storage:[],types:{}}</code>.</div>
-<div class="inv"><strong>INV-ModuloBiasNegligible:</strong> Bias de <code>seed % N</code> para <code>N < 256</code> y <code>seed ∈ [0, 2^256)</code> es < 10^-70 — indistinguible de uniforme.</div>
+<div class="inv"><strong>INV-ModuloBiasNegligible:</strong> Bias de <code>seed % N</code> para <code>N < 256</code> y <code>seed ∈ [0, 2^256)</code> es < 10^-70 — indistinguible de uniforme. RPS (% 3): bias ≈ 1.6e-74.</div>
 
 <h2>Juegos Skill — resolución por worker</h2>
 <div class="diagram">
@@ -59,7 +62,7 @@ th{background:#f3f4f6;font-weight:600}
   <div class="flow-step"><span class="num">1</span><div class="text">Jugadores juegan (Chess con chess.js o Pong con loop 60Hz). El worker es la fuente de verdad.</div></div>
   <div class="flow-step"><span class="num">2</span><div class="text">Al terminar, worker calcula <code>replayHash = hash(log de entradas + pasos)</code>.</div></div>
   <div class="flow-step"><span class="num">3</span><div class="text">Operator firma <code>resolveSkillDuel(duelId, winner, replayHash)</code> en el Vault.</div></div>
-  <div class="flow-step"><span class="num">4</span><div class="text">Vault valida <code>require(duel.status == ACTIVE)</code>, paga prize, emite <code>SkillDuelResolved</code> (o <code>SkillDuelDraw</code> en empate).</div></div>
+  <div class="flow-step"><span class="num">4</span><div class="text">Vault valida <code>require(duel.status == ACTIVE)</code>, paga prize, emite <code>SkillDuelResolved</code> (o <code>SkillDuelDrawDecided</code> en empate).</div></div>
 </div>
 
 <p><strong>Diferencia clave:</strong> En skill games, el worker determina el resultado y publica un <code>replayHash</code> on-chain para auditar y permitir disputas <span class="unverified">UNVERIFIED</span> (post-MVP — no se encuentra documentación explícita sobre el flujo de disputas en los docs consultados).</p>
@@ -68,7 +71,7 @@ th{background:#f3f4f6;font-weight:600}
 <p>El modelo de confianza es híbrido: VRF es <strong>trustless</strong> (resolución 100% on-chain), skill games son <strong>trusted</strong> (worker determina, pero <code>replayHash</code> on-chain permite auditoría). Un flujo de disputa post-MVP permitiría a un jugador impugnar un resultado skill si el <code>replayHash</code> no corresponde a su replay local.</p>
 
 <div class="note">
-  <strong>Nota sobre el sistema de plugins:</strong> Nuevos juegos se registran en <code>registry.ts</code> y se desplegan como nuevos <code>GameResolver.sol</code> (deploy-and-replace via <code>vault.setGameResolver()</code>). No requiere UUPS upgrade del Vault.
+  <strong>Nota sobre el sistema de plugins:</strong> Nuevos juegos se registran en <code>registry.ts</code> y se despliegan como nuevos <code>GameResolver.sol</code> (deploy-and-replace via <code>vault.setGameResolver()</code>). No requiere UUPS upgrade del Vault.
 </div>
 
 <footer>

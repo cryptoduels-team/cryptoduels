@@ -400,7 +400,7 @@ gh v2.97.0 fixes **4 security vulnerabilities**. v2.98.0 fixes a critical codesp
 | GHSA-cg6r-mpgc-h9mm | HIGH | Auth token leak — `gh auth status` (without `--show-token`) prints a portion of the token for `github_pat_*`, `ghs_*`, `ghu_*` formats |
 | GHSA-mm27-mwq9-fr5g | HIGH | Attestation bypass — `gh attestation verify` builds matcher from `--signer-repo`/`--signer-workflow` without escaping regex metacharacters |
 
-**Action**: `gh version` → must report ≥ 2.98.0. If not, update before any PR workflow.
+**Action**: `gh version` → must report ≥ 2.100.0. If not, update before any PR workflow.
 
 ### v2.98.0 — CRITICAL: codespace port forward (CRITICO — actualizar inmediatamente)
 
@@ -414,7 +414,7 @@ Fuente: [GitHub Security Advisory](https://github.com/cli/cli/security/advisorie
 
 ---
 
-## Features — gh CLI ≥ 2.98.0
+## Features — gh CLI ≥ 2.100.0
 
 ### `gh pr checkout --worktree PATH` (v2.98.0)
 

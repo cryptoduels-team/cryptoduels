@@ -48,10 +48,10 @@ rules:
 
   - id: playwright-best-practices/config/auth-directory-gitignore
     type: convention
-    target: "apps/web/e2e/.auth/"
-    expect: ".gitignore"
+    target: "apps/web/.gitignore"
+    expect: ".auth/"
     description: "auth directory must be gitignored — NUNCA commitear estado de auth."
-    note: "Target updated from playwright/.auth/ to apps/web/e2e/.auth/ (real gitignored auth dir)"
+    note: "auth dir is runtime-generated; gitignore rule in apps/web/.gitignore prevents commits"
     severity: warn
 
   - id: playwright-best-practices/anti-pattern/barrel-import-fixtures

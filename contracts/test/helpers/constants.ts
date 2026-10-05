@@ -40,6 +40,7 @@ export const GameType = {
   CoinFlip: 0,
   Dice: 1,
   HigherLower: 2,
+  RockPaperScissors: 5,
 } as const;
 
 // ─── Duel Struct Field Indices ──────────────────────────────────────────

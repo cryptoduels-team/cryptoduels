@@ -2,13 +2,7 @@
 pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
-import {CryptoDuelsVault} from "../../contracts/CryptoDuelsVault.sol";
-import {CryptoDuelsVaultSkill} from "../../contracts/CryptoDuelsVaultSkill.sol";
-import {CryptoDuelsVaultAdmin} from "../../contracts/CryptoDuelsVaultAdmin.sol";
-import {MockUSDC} from "../mocks/MockUSDC.sol";
-import {MockVRFCoordinator} from "../mocks/MockVRFCoordinator.sol";
-import {MockGameResolver} from "../mocks/MockGameResolver.sol";
-import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
+import {VaultInvariantBase} from "./VaultInvariantBase.t.sol";
 import {VaultHandler} from "./Handler.t.sol";
 
 /**
@@ -17,42 +11,13 @@ import {VaultHandler} from "./Handler.t.sol";
  * @dev All calls go through the handler — direct vault targeting would waste
  *      99%+ of runs on reverts. Handler bounds inputs and ensures preconditions.
  */
-contract AccountingInvariantTest is Test {
-    CryptoDuelsVault public vault;
-    MockUSDC public usdc;
-    MockVRFCoordinator public mockVRF;
-    VaultHandler public handler;
-
+contract AccountingInvariantTest is VaultInvariantBase {
     function setUp() public {
-        usdc = new MockUSDC();
-        mockVRF = new MockVRFCoordinator();
+        _deployVaultCore();
+
+        // Pre-seed one VRF request in the mock so handler-driven requests
+        // start from a non-zero request id (same single call as before).
         mockVRF.requestRandomSeed(0, 0);
-
-        // Deploy mock game resolver
-        MockGameResolver mockResolver = new MockGameResolver();
-
-        // Deploy vault behind ERC1967 proxy (UUPS pattern)
-        address deployer = address(this);
-        CryptoDuelsVault impl = new CryptoDuelsVault(address(mockVRF));
-        ERC1967Proxy proxy = new ERC1967Proxy(
-            address(impl),
-            abi.encodeCall(CryptoDuelsVaultSkill.initialize, (
-                deployer, deployer,
-                deployer, deployer, deployer,
-                address(mockResolver),
-                address(usdc)
-            ))
-        );
-        vault = CryptoDuelsVault(payable(address(proxy)));
-
-        handler = new VaultHandler();
-        handler.setUpState(vault, usdc, mockVRF);
-
-        // Configure a test tier: 100 USDC, 2% fee
-        vault.setTier(1, 100e6, 200, true);
-
-        // Grant OPERATOR_ROLE to handler so createDuel can be called through it
-        vault.grantRole(vault.OPERATOR_ROLE(), address(handler));
 
         // Target only the handler — all calls must succeed
         targetContract(address(handler));

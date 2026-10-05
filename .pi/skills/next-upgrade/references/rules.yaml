@@ -27,7 +27,7 @@ rules:
 
   - id: next-upgrade/anti-pattern/middleware-ts
     type: anti-pattern
-    target: "apps/web/middleware.ts"
+    target: "apps/web/proxy.ts"
     expect: "middleware"
     description: "No debe existir middleware.ts — CryptoDuels migrado a proxy.ts"
     severity: error

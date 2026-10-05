@@ -27,6 +27,45 @@ import { logger } from '../logger.js';
 
 export { sendOperatorTransaction } from './effect-operator-resilience.js';
 
+/**
+ * Start periodic chain-id drift detection. Returns a stop handle.
+ *
+ * Only fires `onDrift` once per drift episode; resets when the chain
+ * returns to the expected value.
+ *
+ * @internal Composition-root use only (bootstrap.ts)
+ */
+export function startChainIdWatch(
+  publicClient: Pick<Clients['publicClient'], 'getChainId'>,
+  expectedChainId: number,
+  opts: { intervalMs: number; onDrift: (actual: number) => void },
+): { stop(): void } {
+  let driftReported = false;
+
+  const interval = setInterval(() => {
+    publicClient
+      .getChainId()
+      .then((actual) => {
+        if (actual !== expectedChainId) {
+          if (!driftReported) {
+            driftReported = true;
+            opts.onDrift(actual);
+          }
+        } else {
+          driftReported = false;
+        }
+      })
+      .catch((err) => {
+        logger.warn('rpc:chain_watch_error', {
+          error: err instanceof Error ? err.message : String(err),
+        });
+      });
+  }, opts.intervalMs);
+  interval.unref();
+
+  return { stop: () => clearInterval(interval) };
+}
+
 /** Parse a comma-separated list of RPC URLs into an array. Returns empty array when unset. */
 export function parseRpcUrls(raw: string): string[] {
   return raw
@@ -78,6 +117,17 @@ export const DEFAULT_POLLING_INTERVAL_MS = 250;
  */
 export function resolvePollingIntervalMs(cfg: Pick<Config, 'roninPollingIntervalMs'>): number {
   return cfg.roninPollingIntervalMs ?? DEFAULT_POLLING_INTERVAL_MS;
+}
+
+/**
+ * Append apiKey as a query parameter to a WS URL. viem's webSocket transport
+ * does not support custom headers; the industry standard for WS RPC auth
+ * is query params (Alchemy / QuickNode / Infura).
+ */
+export function buildWsUrl(wsUrl: string, apiKey: string): string {
+  if (!apiKey) return wsUrl;
+  const separator = wsUrl.includes('?') ? '&' : '?';
+  return `${wsUrl}${separator}apiKey=${encodeURIComponent(apiKey)}`;
 }
 
 /** Saigon testnet chain definition */
@@ -180,14 +230,12 @@ export function createClients(cfg: Config): Clients {
   // Industry standard for WebSocket RPC auth: query param (Alchemy/QuickNode/Infura).
   let wsPublicClient: PublicClient | null = null;
   if (cfg.roninWsUrl?.startsWith('wss://')) {
-    let wsUrl = cfg.roninWsUrl;
-    if (cfg.roninWsApiKey) {
-      const separator = wsUrl.includes('?') ? '&' : '?';
-      wsUrl = `${wsUrl}${separator}apiKey=${encodeURIComponent(cfg.roninWsApiKey)}`;
-    }
-    // viem infers a narrower client type for the webSocket transport; the `as
-    // PublicClient` widens it to fit the `PublicClient | null` field. Safe — we
-    // only consume the shared PublicClient read/subscription surface.
+    const wsUrl = buildWsUrl(cfg.roninWsUrl, cfg.roninWsApiKey ?? '');
+    /**
+     * viem infers a narrower client type for the webSocket transport. The `as
+     * PublicClient` widening is safe: we only consume the shared PublicClient
+     * read/subscription surface (same as the http-based publicClient).
+     */
     wsPublicClient = createPublicClient({
       chain,
       transport: webSocket(wsUrl),
@@ -195,4 +243,36 @@ export function createClients(cfg: Config): Clients {
   }
 
   return { publicClient, walletClient, operatorAccount, chain, wsPublicClient };
+}
+
+/**
+ * Fail-fast chain verification: the RPC must actually serve the configured
+ * chain before the operator signs anything. A misconfigured RONIN_RPC_URL
+ * (wrong network after a provider swap) otherwise surfaces only at the first
+ * transaction as a confusing EIP-155 error — with escrow funds in play.
+ * Throws ChainIdMismatchError; bootstrap exits on it.
+ *
+ * @internal Composition-root use only (bootstrap.ts)
+ */
+export class ChainIdMismatchError extends Error {
+  constructor(
+    public readonly expected: number,
+    public readonly actual: number,
+  ) {
+    super(
+      `RPC serves chainId ${actual}, expected ${expected}. ` +
+        'RONIN_RPC_URL points to the wrong network — refusing to start the operator.',
+    );
+    this.name = 'ChainIdMismatchError';
+  }
+}
+
+export async function verifyChainId(
+  publicClient: Pick<Clients['publicClient'], 'getChainId'>,
+  expectedChainId: number,
+): Promise<void> {
+  const actual = await publicClient.getChainId();
+  if (actual !== expectedChainId) {
+    throw new ChainIdMismatchError(expectedChainId, actual);
+  }
 }

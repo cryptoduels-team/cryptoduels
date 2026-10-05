@@ -12,35 +12,35 @@ rules:
 
   - id: tailwind-v4-shadcn/config/no-tailwind-config
     type: config
-    target: "apps/web/tailwind.config.ts"
-    expect: "tailwind.config"
-    description: "tailwind.config.ts debe eliminarse en v4 — configuración CSS-first via @theme"
+    target: "apps/web/app/globals.css"
+    expect: "@theme"
+    description: "Tailwind v4 usa configuracion CSS-first via @theme inline en globals.css — NO tailwind.config.ts"
     severity: error
 
   - id: tailwind-v4-shadcn/anti-pattern/hardcoded-colors
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "bg-\\[#"
     description: "NO hardcoded colors — usar tokens semanticos (bg-background, bg-primary)"
     severity: error
 
   - id: tailwind-v4-shadcn/anti-pattern/tailwindcss-animate
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "tailwindcss-animate"
     description: "tailwindcss-animate deprecado en v4 — usar tw-animate-css"
     severity: error
 
   - id: tailwind-v4-shadcn/pattern/theme-inline
     type: pattern
-    target: "apps/web/src/**/*.css"
+    target: "apps/web/src/**|apps/web/app/**/*.css"
     expect: "@theme inline"
     description: "Variables CSS mapeadas via @theme inline en globals.css"
     severity: warn
 
   - id: tailwind-v4-shadcn/pattern/tw-animate-css
     type: pattern
-    target: "apps/web/src/**/*.css"
+    target: "apps/web/src/**|apps/web/app/**/*.css"
     expect: "tw-animate-css"
     description: "Importar tw-animate-css en lugar de tailwindcss-animate"
     severity: error
@@ -54,28 +54,28 @@ rules:
 
   - id: tailwind-v4-shadcn/anti-pattern/dark-variant-semantic
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "dark:bg-"
     description: "NO usar dark: variants para colores semanticos — auto-manejado via CSS variables"
     severity: warn
 
   - id: tailwind-v4-shadcn/anti-pattern/apply-layer-base
     type: anti-pattern
-    target: "apps/web/src/**/*.css"
+    target: "apps/web/src/**|apps/web/app/**/*.css"
     expect: "@apply"
     description: "NO usar @apply con clases de @layer base/components en v4 — usar @utility"
     severity: warn
 
   - id: tailwind-v4-shadcn/anti-pattern/dark-theme-nested
     type: anti-pattern
-    target: "apps/web/src/**/*.css"
+    target: "apps/web/src/**|apps/web/app/**/*.css"
     expect: ".dark.*@theme"
     description: "v4 no soporta @theme anidado dentro de .dark"
     severity: error
 
   - id: tailwind-v4-shadcn/pattern/semantic-tokens
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "bg-background"
     description: "Usar tokens semanticos (bg-background, text-foreground, border-border) en vez de escalas raw"
     severity: warn

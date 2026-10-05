@@ -14,14 +14,14 @@
 rules:
   - id: shadcn-ui/icon-library
     type: pattern
-    target: "apps/web/src/**/*.tsx"
+    target: "apps/web/src/**|apps/web/app/**/*.tsx"
     expect: "@phosphor-icons/react"
     description: "Los iconos se importan de @phosphor-icons/react (convencion del repo), no de otras librerias de iconos"
     severity: warn
 
   - id: shadcn-ui/no-sonner
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "from [\"']sonner[\"']"
     description: "Prohibido sonner: las notificaciones toast usan Sileo (sileo-toast-notifications)"
     severity: error

@@ -19,7 +19,7 @@ rules:
 
   - id: nextjs16-skills/anti-pattern/middleware-ts
     type: anti-pattern
-    target: "apps/web/middleware.ts"
+    target: "apps/web/proxy.ts"
     expect: "middleware"
     description: "middleware.ts deprecado en Next.js 16 — usar proxy.ts"
     severity: error
@@ -48,7 +48,7 @@ rules:
 
   - id: nextjs16-skills/anti-pattern/dynamic-ssr-false-server
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "ssr: false"
     description: "dynamic({ssr: false}) no funciona en Server Components — requiere wrapper 'use client'"
     note: "Valid in Client Components (dynamic({ssr: false}) renders on client only). Anti-pattern only applies to Server Components where it causes unexpected CSR fallback."
@@ -56,7 +56,7 @@ rules:
 
   - id: nextjs16-skills/pattern/async-request-apis
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "await props.params"
     description: "Todas las APIs de request son async en v16 — params, searchParams, cookies, headers"
     severity: error
@@ -71,7 +71,7 @@ rules:
 
   - id: nextjs16-skills/anti-pattern/headers-in-not-found
     type: anti-pattern
-    target: "apps/web/src/**/not-found.tsx"
+    target: "apps/web/src/**|apps/web/app/**/not-found.tsx"
     expect: "headers"
     description: "No usar headers()/cookies() en not-found.tsx — root 404 debe ser prerenderable"
     severity: error
@@ -85,7 +85,7 @@ rules:
 
   - id: nextjs16-skills/anti-pattern/formevent-deprecated
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "SubmitEvent"
     description: "FormEvent deprecated en React 19.2.10+. Usar SubmitEvent para form handlers."
     severity: warn

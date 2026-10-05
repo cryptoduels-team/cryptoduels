@@ -56,7 +56,7 @@ rules:
 
   - id: seo/no-static-sitemap
     type: anti-pattern
-    target: "apps/web/app/sitemap.xml"
+    target: "apps/web/public/**/*.xml"
     expect: "sitemap"
     description: "Static sitemap.xml file banned — use programmatic sitemap.ts with MetadataRoute.Sitemap"
     severity: warn
@@ -93,14 +93,14 @@ rules:
   # --- CONFIG rules ---
   - id: seo/sitemap-programmatic
     type: config
-    target: "apps/web/app/sitemap.{ts,js}"
+    target: "apps/web/app/sitemap.ts"
     expect: "MetadataRoute.Sitemap"
     description: Sitemap must use MetadataRoute.Sitemap interface (auto-generated)
     severity: error
 
   - id: seo/robots-programmatic
     type: config
-    target: "apps/web/app/robots.{ts,js}"
+    target: "apps/web/app/robots.ts"
     expect: "MetadataRoute.Robots"
     description: robots.ts must use MetadataRoute.Robots interface with app screens disallowed
     severity: error

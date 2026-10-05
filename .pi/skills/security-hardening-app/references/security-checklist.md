@@ -6,7 +6,7 @@
 |---|-------|-------|
 | 1 | `proxy.ts` generates nonce per request, CSP set on response | Frontend |
 | 2 | All security headers in table above present on HTML responses | Frontend |
-| 3 | `next.config.ts` `headers()` covers static routes | Frontend |
+| 3 | `proxy.ts` `headers()` covers static routes (CSP nonce injected per-request) | Frontend |
 | 4 | No `dangerouslySetInnerHTML` with user-controlled data | Frontend |
 | 5 | All URL params validated before use in `href` | Frontend |
 | 6 | WS upgrade handler rejects unlisted origins via `OriginValidator` | Worker |

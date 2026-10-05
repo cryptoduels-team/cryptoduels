@@ -23,7 +23,7 @@ Orchestrator es COORDINATOR — delega TODO via el mecanismo de sub-agentes del 
 
 ## Relación con el arnés: ODD es el default, este pipeline añade disciplina de proyecto
 
-Desde gentle-shell 3.0.0 (antes gentle-pi, que lo introdujo en 2.7.0) el arnés impone **ODD (Organic Driven Development)** como protocolo **always-on obligatorio** por defecto, con su propia Work Routing Ladder de 3 tiers. El review nativo es un switch independiente del usuario (`gentle-ai review mode enable|disable|status`). Este pipeline **no la sustituye: la consume**. Lee primero `assets/orchestrator.md` y `assets/orchestrator-memory.md` del paquete gentle-shell instalado.
+Desde gentle-pi 3.0.0 (antes gentle-pi, que lo introdujo en 2.7.0) el arnés impone **ODD (Organic Driven Development)** como protocolo **always-on obligatorio** por defecto, con su propia Work Routing Ladder de 3 tiers. El review nativo es un switch independiente del usuario (`gentle-ai review mode enable|disable|status`). Este pipeline **no la sustituye: la consume**. Lee primero `../../agent/npm/node_modules/gentle-pi/assets/orchestrator.md` y `../../agent/npm/node_modules/gentle-pi/assets/orchestrator-memory.md` del paquete gentle-pi instalado.
 
 | Tier del arnés | Cuándo | Qué añade este pipeline |
 |---|---|---|
@@ -226,7 +226,7 @@ Saltar TRIVIAL. **Por defecto: ODD.** El artefacto es `odd/tasks/<feature-name>.
 
 Antes de lanzar un writer, el brief necesita `## Allowed edit surfaces`: rutas/globs repo-relativos y estrechos, nunca `.`, la raíz del repo ni rutas absolutas. **El padre deriva las superficies**; al humano no se le piden rutas ni globs.
 
-**Lane SDD solo si el usuario pidió SDD explícitamente**: fases, artifacts y autoridad nativa del CLI NO se documentan aquí — leer `sdd-orchestrator-workflow.md` del paquete gentle-shell instalado (fuente única; el detalle cambia con el CLI y duplicarlo garantiza drift).
+**Lane SDD solo si el usuario pidió SDD explícitamente**: fases, artifacts y autoridad nativa del CLI NO se documentan aquí — leer `../../agent/npm/node_modules/gentle-pi/assets/orchestrator-delegation.md` del paquete gentle-pi instalado (fuente única; el detalle cambia con el CLI y duplicarlo garantiza drift).
 
 En el cierre (P11+), con RDD habilitado el riesgo del candidato se evalúa **primero** via `gentle_review` assess: passive/low silencioso; medium/high relaya el consentimiento del candidato y ejecuta el plan nativo solo con grant; `declined` → política ordinaria; assessment unavailable **nunca** significa low risk. Con RDD deshabilitado nunca arranca ni pregunta. La delivery la gobierna siempre la política ordinaria del repo — nunca inventar PASS.
 

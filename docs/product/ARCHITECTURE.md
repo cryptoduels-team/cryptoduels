@@ -1,8 +1,8 @@
 # CryptoDuels — Arquitectura
 
-> Ronin L2 (OP Stack desde 2026-05-12). Ver [../CONTEXT.md](../../CONTEXT.md) para términos de dominio.
+> Ronin L2 (OP Stack desde 2026-05-12). Ver [CONTEXT.md](../../CONTEXT.md) para términos de dominio.
 
-> Currency: verified against codebase 2026-08-31 (skill resolution path, game registry, contract set).
+> Currency: verified against codebase 2026-10-05 (Effect-TS resiliency, Rock-Paper-Scissors gameType 5, contract set).
 
 ## High-Level
 
@@ -14,7 +14,8 @@
 │  ├─ deposit/withdraw       ├─ resolve(seed)                      │
 │  ├─ createDuel             ├─ CoinFlip                           │
 │  ├─ VRF request            ├─ Dice                               │
-│  ├─ resolveSkillDuel       └─ HigherLower                        │
+│  ├─ resolveSkillDuel       ├─ HigherLower                        │
+│  └─ fee collection           └─ Rock-Paper-Scissors (gameType 5)  │
 │  ├─ fee collection                                                │
 │  └─ cancelDuel                                                    │
 ├──────────────────────────────────────────────────────────────────┤
@@ -23,8 +24,9 @@
 │  Matchmaking ──► EventListener ──► Processor ──► NonceQueue      │
 │     │               │                  │              │           │
 │  Redis queues    getLogs/wss        resolve/emit   gas+retry    │
-│     │                                              │             │
-│     └──────────────── Operator wallet ◄────────────┘             │
+│     │                    │                               │       │
+│     └─ RPC resilience (effect) ─► Operator wallet ◄──────┘       │
+│     Resilience: circuitBreaker, schedule retry, timeout, abort  │
 ├──────────────────────────────────────────────────────────────────┤
 │  WEBSOCKET SERVER                                                │
 │                                                                  │
@@ -39,7 +41,8 @@
 │  ├─ metadata    ├─ USDC withdraw  ├─ Dice           ├─ tiers    │
 │  └─ proxy.ts    ├─ approve        ├─ HigherLower    └─ match    │
 │                 └─ RNS display    ├─ Chess                      │
-│                                   └─ Pong                       │
+│                                   ├─ Pong                       │
+│                                   └─ Rock-Paper-Scissors       │
 └──────────────────────────────────────────────────────────────────┘
 
   Frontend ◄──WS──► Worker ◄──wss/getLogs──► Contracts ──► VRF Oracle

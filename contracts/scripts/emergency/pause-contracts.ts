@@ -18,19 +18,26 @@
  */
 
 import 'dotenv/config';
-import { createPublicClient, createWalletClient, http, parseAbi } from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
+import { type Address, isAddress, parseAbi } from 'viem';
 import { ronin } from '../lib/ronin.js';
+import {
+  connectOperatorFromEnv,
+  parseScriptPrivateKey,
+  ScriptSetupError,
+} from '../lib/script-setup.js';
 
-function parsePrivateKey(raw: string): `0x${string}` {
-  if (!/^0x[0-9a-fA-F]{64}$/.test(raw)) {
-    throw new Error('DEPLOYER_PRIVATE_KEY must be a 0x-prefixed 32-byte hex');
-  }
-  return raw as `0x${string}`;
+// --- Contract addresses (resolved from .env) ---
+const vaultRaw = process.env.VAULT_ADDRESS;
+if (!vaultRaw) {
+  console.error('ERROR: VAULT_ADDRESS not set in .env');
+  console.error('  Set VAULT_ADDRESS=<CryptoDuelsVault proxy address> in .env');
+  process.exit(1);
 }
-
-// --- Contract addresses (mainnet) ---
-const VAULT_ADDRESS = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
+if (!isAddress(vaultRaw)) {
+  console.error(`ERROR: VAULT_ADDRESS is not a valid Ethereum address: ${vaultRaw}`);
+  process.exit(1);
+}
+const VAULT_ADDRESS: Address = vaultRaw as Address;
 
 const vaultAbi = parseAbi([
   'function paused() view returns (bool)',
@@ -40,23 +47,17 @@ const vaultAbi = parseAbi([
 ]);
 
 async function main(): Promise<void> {
-  const rawKey = process.env.DEPLOYER_PRIVATE_KEY;
+  const { account, publicClient, walletClient } = await connectOperatorFromEnv();
 
-  if (!rawKey) {
-    console.error('ERROR: DEPLOYER_PRIVATE_KEY not set in .env');
+  // --- Pre-flight: verify vault has deployed code ---
+  const vaultCode = await publicClient.getCode({ address: VAULT_ADDRESS });
+  if (!vaultCode || vaultCode === '0x') {
+    console.error(
+      `ERROR: VAULT_ADDRESS has no deployed code at ${VAULT_ADDRESS}. ` +
+        'Verify the address and network.\n',
+    );
     process.exit(1);
   }
-  const privateKey = parsePrivateKey(rawKey);
-
-  const rpcUrl = process.env.RONIN_RPC_URL;
-  if (!rpcUrl) {
-    console.error('ERROR: RONIN_RPC_URL not set in .env');
-    process.exit(1);
-  }
-
-  const account = privateKeyToAccount(privateKey);
-  const publicClient = createPublicClient({ chain: ronin, transport: http(rpcUrl) });
-  const walletClient = createWalletClient({ account, chain: ronin, transport: http(rpcUrl) });
 
   const blockNumber = await publicClient.getBlockNumber();
   console.log(`\n[EMERGENCY] Ronin mainnet, block #${blockNumber}\n`);

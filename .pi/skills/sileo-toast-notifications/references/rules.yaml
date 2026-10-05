@@ -13,8 +13,8 @@ rules:
   - id: sileo-toast-notifications/version-motion
     type: version
     target: "apps/web/package.json"
-    expect: "motion@^12"
-    description: "Sileo requiere motion ^12.34.0 como dependencia runtime"
+    expect: "motion@^13"
+    description: "Sileo requiere motion ^13.4.0 como dependencia runtime"
     severity: warn
 
   - id: sileo-toast-notifications/config-toaster-layout
@@ -47,7 +47,7 @@ rules:
 
   - id: sileo-toast-notifications/anti-pattern-toast-only
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "sileo"
     description: "Toast nunca debe ser la unica UI para eventos criticos (duel result, tx status, balance)"
     severity: error
@@ -61,21 +61,21 @@ rules:
 
   - id: sileo-toast-notifications/anti-pattern-irreversible-action
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "sileo"
     description: "NO usar toast para acciones irreversibles — usar modal/dialog para confirm-before-act"
     severity: warn
 
   - id: sileo-toast-notifications/anti-pattern-sticky-no-dismiss
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "duration: null"
     description: "Eventos persistentes (WS disconnected) deben usar duration: null (sticky) con dismiss manual"
     severity: warn
 
   - id: sileo-toast-notifications/pattern-promise-toasts
     type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "sileo.promise"
     description: "Usar sileo.promise para flujos async (deposit, withdraw, approval) — loading → success/error"
     severity: warn
@@ -103,7 +103,7 @@ rules:
 
   - id: sileo-toast-notifications/anti-pattern-top-center
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "top-center"
     description: "NO usar top-center during gameplay — cubre area de score/juego"
     severity: warn

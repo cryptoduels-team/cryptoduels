@@ -5,14 +5,14 @@
 rules:
   - id: monitoring-observability/config-speed-insights
     type: config
-    target: "apps/web/src/app/layout.tsx"
+    target: "apps/web/app/layout.tsx"
     expect: "SpeedInsights"
     description: "Root layout must include SpeedInsights for Core Web Vitals tracking"
     severity: warn
 
   - id: monitoring-observability/config-analytics
     type: config
-    target: "apps/web/src/app/layout.tsx"
+    target: "apps/web/app/layout.tsx"
     expect: "Analytics"
     description: "Root layout must include Analytics for traffic tracking"
     severity: warn

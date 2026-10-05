@@ -12,49 +12,49 @@ rules:
 
   - id: next-cache-components/anti-pattern/headers-in-cache
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "use cache"
     description: "No acceder headers()/cookies() dentro de 'use cache' — pasar como argumentos"
     severity: error
 
   - id: next-cache-components/anti-pattern/connection-anti-pattern
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "await connection"
     description: "connection() opta toda la ruta a renderizado dinámico — usar <Suspense> + 'use cache' en su lugar"
     severity: warn
 
   - id: next-cache-components/pattern/cache-tag-limits
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "cacheTag"
     description: "Máx 256 chars por tag, máx 128 tags por entrada cache"
     severity: warn
 
   - id: next-cache-components/pattern/cache-life-profiles
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "cacheLife"
     description: "Usar cacheLife con perfiles ('seconds'|'minutes'|'hours'|'days'|'weeks'|'max') o inline config"
     severity: info
 
   - id: next-cache-components/anti-pattern/seconds-becomes-dynamic
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "cacheLife.*seconds"
     description: "cacheLife('seconds') se excluye automáticamente del prerender — usar 'minutes' o superior para PPR"
     severity: warn
 
   - id: next-cache-components/pattern/update-tag-server-action-only
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "updateTag"
     description: "updateTag() solo callable desde Server Actions — usar revalidateTag en Route Handlers"
     severity: error
 
   - id: next-cache-components/pattern/revalidate-tag-profile
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "revalidateTag"
     description: "revalidateTag requiere segundo argumento (profile o {expire}) — forma single-arg deprecada"
     severity: error
@@ -68,14 +68,14 @@ rules:
 
   - id: next-cache-components/security/sa-edge-unbounded-payload
     type: config
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "ServerAction"
     description: "Server Actions en Edge runtime sin limit de payload — DoS risk (GHSA-4c39). Server Actions en app/actions/ deben usar runtime nodejs."
     severity: warn
 
   - id: next-cache-components/security/ghsa-cache-confusion-pattern
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "revalidateTag|updateTag"
     description: "revalidateTag sin segundo argumento contribuye a cache confusion (GHSA-68g3, GHSA-4633). Siempre pasar perfil o {expire}."
     note: "FP — the only match is a JSDoc comment (landing/sections.ts:32). Pattern matches comment text, not actual code usage."

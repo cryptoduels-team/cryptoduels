@@ -62,7 +62,6 @@ rules:
   - id: event-driven-architecture/no-circular-chains
     type: note
     target: "apps/worker/src/**/*.ts"
-    expect: "emit"
     description: Event handlers MUST NOT emit events that trigger other handlers in a circular chain — map and forbid cycles
     note: "NOTE — uncheckable by grep: emit('BalanceChanged') fires from deposit/withdraw handlers and cancel handler, but these are linear (no cycles). Circular chains require a reachability analysis, not grep."
     severity: warn

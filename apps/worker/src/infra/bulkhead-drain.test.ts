@@ -9,9 +9,6 @@
  * receives SIGTERM it drains active slots but refuses to accept new
  * work, preventing new tasks from being enqueued while shutdown is
  * in progress.
- *
- * RED: `stop()` does not exist yet — bulkhead only exposes
- * `limitWithBulkhead` and `limitWithCapacity`.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { _resetBulkheadStopping, limitWithBulkhead, stopBulkhead } from './bulkhead.js';
@@ -21,10 +18,6 @@ beforeEach(() => {
 });
 
 describe('bulkhead drain (stop)', () => {
-  it('stop() is a function exported from bulkhead module', () => {
-    expect(typeof stopBulkhead).toBe('function');
-  });
-
   it('rejects enqueued tasks when stop() is called — running tasks complete', async () => {
     const resolved: string[] = [];
     const rejected: string[] = [];
@@ -64,11 +57,6 @@ describe('bulkhead drain (stop)', () => {
     // The held task completed successfully
     // The 3 queued tasks should have been rejected
     expect(rejected).toHaveLength(3);
-
-    // Verify all rejected errors are BulkheadDrainError with the right subsystem
-    for (const _errName of rejected) {
-      // Already asserted above inside .catch
-    }
   });
 
   it('stop() returns a promise that resolves when all queued tasks reject', async () => {

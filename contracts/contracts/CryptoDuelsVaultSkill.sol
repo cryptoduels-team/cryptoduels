@@ -52,11 +52,19 @@ abstract contract CryptoDuelsVaultSkill is
     constructor(address _vrfCoordinator) VRFConsumer(_vrfCoordinator) {}
 
     // ─── Initializer ──────────────────────────────────────────────────
-    /// @notice Initialize the vault proxy with `safeAddress` as admin. Called once after deploy.
-    /// @dev The `_owner` parameter is the Gnosis Safe multisig (safeAddress).
-    ///      Equivalent to `__Ownable_init(safeAddress)` in OwnableUpgradeable pattern.
-    ///      No post-deploy transferOwnership needed — Safe is admin from init.
+    /// @notice Initialize the vault proxy. Called once after deploy.
+    /// @dev The `_owner` parameter receives DEFAULT_ADMIN_ROLE via
+    ///      `_grantRole(DEFAULT_ADMIN_ROLE, _owner)`. In production the deployer
+    ///      calls scripts/post-deploy/transfer-ownership.ts to transfer
+    ///      DEFAULT_ADMIN_ROLE to a Gnosis Safe multisig.
     function initialize(
+        /// @param _owner Address that receives DEFAULT_ADMIN_ROLE
+        /// @param _operator Address with OPERATOR_ROLE for duel management
+        /// @param _feeRON Address for 20% operator commission fee receiver
+        /// @param _feeTreasury Address for 20% treasury fee receiver
+        /// @param _feeOps Address for 60% operations fee receiver
+        /// @param _gameResolver Address of the IGameResolver contract
+        /// @param _usdc Address of the USDC ERC-20 token
         address _owner, address _operator, address _feeRON,
         address _feeTreasury, address _feeOps, address _gameResolver, address _usdc
     ) external reinitializer(1) {
@@ -103,9 +111,12 @@ abstract contract CryptoDuelsVaultSkill is
         uint256 feeRON = (fee * 2_000) / 10_000;
         uint256 feeTreasury = feeRON;
         uint256 feeOps = fee - feeRON - feeTreasury;
-        accumulatedFees[feeReceiverRON] += feeRON; emit FeesAccumulated(feeReceiverRON, feeRON);
-        accumulatedFees[feeReceiverTreasury] += feeTreasury; emit FeesAccumulated(feeReceiverTreasury, feeTreasury);
-        accumulatedFees[feeReceiverOps] += feeOps; emit FeesAccumulated(feeReceiverOps, feeOps);
+        accumulatedFees[feeReceiverRON] += feeRON;
+        emit FeesAccumulated(feeReceiverRON, feeRON);
+        accumulatedFees[feeReceiverTreasury] += feeTreasury;
+        emit FeesAccumulated(feeReceiverTreasury, feeTreasury);
+        accumulatedFees[feeReceiverOps] += feeOps;
+        emit FeesAccumulated(feeReceiverOps, feeOps);
     }
 
     // ─── Skill Game Resolution ──────────────────────────────────────────

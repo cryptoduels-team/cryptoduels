@@ -82,21 +82,21 @@ rules:
 
   - id: react-component-testing/anti-pattern-fire-event
     type: anti-pattern
-    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{test,spec}.{ts,tsx}"
     expect: "fireEvent.change"
     description: "NO usar fireEvent.change — usar await user.type() en su lugar"
     severity: warn
 
   - id: react-component-testing/anti-pattern-single-queryclient
     type: anti-pattern
-    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{test,spec}.{ts,tsx}"
     expect: "new QueryClient"
     description: "Cada test debe crear un nuevo QueryClient — NO compartir entre tests"
     severity: error
 
   - id: react-component-testing/anti-pattern-render-async-rsc
     type: anti-pattern
-    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{test,spec}.{ts,tsx}"
     expect: "render"
     description: "NO renderizar async Server Components en Vitest — usar Playwright E2E"
     severity: error
@@ -110,14 +110,14 @@ rules:
 
   - id: react-component-testing/pattern-user-event
     type: pattern
-    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{test,spec}.{ts,tsx}"
     expect: "userEvent"
     description: "Usar userEvent.setup() con await para interacciones"
     severity: warn
 
   - id: react-component-testing/pattern-aria-assertions
     type: pattern
-    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{test,spec}.{ts,tsx}"
     expect: "getByRole"
     description: "Usar queries por role (getByRole) en vez de getText para accesibilidad"
     severity: warn
@@ -131,14 +131,14 @@ rules:
 
   - id: react-component-testing/pattern-next-mocks
     type: pattern
-    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{test,spec}.{ts,tsx}"
     expect: "vi.mock"
     description: "Mockear next/link y next/navigation en tests jsdom"
     severity: warn
 
   - id: react-component-testing/anti-pattern-assert-tailwind
     type: anti-pattern
-    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{test,spec}.{ts,tsx}"
     expect: "toHaveClass"
     description: "NO testear clases Tailwind — testear comportamiento via roles/text"
     severity: info
@@ -152,7 +152,7 @@ rules:
 
   - id: react-component-testing/pattern-test-tags
     type: pattern
-    target: "apps/web/src/**/*.{test,spec}.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{test,spec}.{ts,tsx}"
     expect: "tags"
     description: "Vitest 5.0+: usar test tags para ejecutar subconjuntos de tests en CI"
     note: "pre-impl — test tags not yet adopted"

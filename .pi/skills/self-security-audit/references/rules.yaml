@@ -13,7 +13,7 @@ rules:
 
   - id: self-security-audit/config/aderyn
     type: config
-    target: "contracts/aderyn.yml"
+    target: "contracts/aderyn.toml"
     expect: "aderyn"
     description: "N/A por decision de proyecto: se usa aderyn.yml en CI, no Makefile. No se crean workflows de GitHub Actions (constraint 2026-08-26)."
     severity: info

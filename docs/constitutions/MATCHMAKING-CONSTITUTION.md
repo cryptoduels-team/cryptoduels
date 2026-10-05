@@ -2,6 +2,8 @@
 
 > **Status**: Active · **Versión**: 2.0 · **Última actualización**: 2026-05-03 · **Owner**: cryptoduels-team
 > **Naturaleza**: invariantes permanentes del módulo de emparejamiento.
+> **Currency**: verified 2026-10-05. ✅ INV-Consent fix: body matched reality (no it.todo markers, only comment heading in matchmaking-invariants-isolation.property.test.ts:28). All SUTs exist. ❌ Traceability to test files not checked.
+> **Naturaleza**: invariantes permanentes del módulo de emparejamiento.
 > **Currency**: partially verified 2026-09-16. ✅ All SUTs exist at stated paths: queue.ts, bot.ts, redis-queue.ts, Lua scripts (atomic-pair.lua), all test files referenced in §9/§11. Redis sorted set + Lua atomicity structure verified. ❌ Corrected: §11.A INV-Consent path (matchmaking-invariants.property.test.ts → matchmaking-invariants-isolation.property.test.ts). Removed claim of 4 it.todo markers (only comment heading exists). All property test traceability not checked.
 > **NO es** spec de un cambio concreto (ver `docs/SPEC.md` y artefactos SDD para eso).
 > **SÍ es** la base que cualquier change futuro debe respetar y por la cual se le valida.
@@ -106,7 +108,7 @@ Lo que un casino hace y CryptoDuels **NO** hace:
 ## 5. Validación senior
 
 **Validan (Apple / Microsoft / Google):**
-- Cada propiedad de las 8 con **test que falle** si se viola, en caso adversarial (no happy path). La #8 (consentimiento del bot) es spec ejecutable a satisfacer cuando se implemente el flujo de oferta — los `it.todo` lockean el contrato
+- Cada propiedad de las 8 con **test que falle** si se viola, en caso adversarial (no happy path). La #8 (consentimiento del bot) es spec ejecutable a satisfacer cuando se implemente el flujo de oferta — INV-Consent (matchmaking-invariants-isolation.property.test.ts:28, comment heading solo) bloquea el contrato hasta que se implemente el flujo de consentimiento WS
 - Flujo observable: log estructurado por paso con `playerA`, `playerB`, `gameType`, `tier`, `phase`, `latencyMs`
 - Crash a mitad del flujo testeado explícitamente (matar el worker entre [3] y [4] y verificar recovery)
 - Autoridad on-chain claramente delimitada: nadie en el código asume que Redis dice la verdad final

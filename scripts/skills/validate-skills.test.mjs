@@ -20,8 +20,8 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const SKILL_MD = (name, description = 'Does a thing when asked.') =>
   `---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n`;
 
-const RULE = (id, { type = 'pattern', severity = 'warn', expect = 'something' } = {}) => {
-  const lines = [`  - id: ${id}`, `    type: ${type}`, '    target: "**/*.ts"'];
+const RULE = (id, { type = 'pattern', severity = 'warn', expect = 'something', target } = {}) => {
+  const lines = [`  - id: ${id}`, `    type: ${type}`, `    target: "${target || '**/*.ts'}"`];
   // `expect: null` means "omit the field" — an explicit `undefined` would be
   // replaced by the default above, which is what made this test vacuous.
   if (expect !== null) lines.push(`    expect: "${expect}"`);
@@ -48,9 +48,15 @@ const PIPELINE_HEADER = () => {
   return `# Indice de skills\n# NO incluir aqui las skills de PIPELINE/PROCEDIMIENTO (${names.join(', ')}).`;
 };
 
-/** Builds a throwaway skill tree and returns its root. */
+/**
+ * Builds a throwaway skill tree and returns its root.
+ * Pre-seeds a .ts file so the default glob rule target resolves.
+ */
 function fixture(files) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-validate-'));
+  // Seed one .ts file so default glob targets resolve
+  fs.mkdirSync(path.join(root, 'src'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'src', 'index.ts'), '// seed');
   for (const [rel, content] of Object.entries(files)) {
     const target = path.join(root, rel);
     fs.mkdirSync(path.dirname(target), { recursive: true });
@@ -282,5 +288,79 @@ describe('validate-skills', () => {
     );
     assert.ok(stats.skills > 100, `expected the real skills tree, got ${stats.skills} skills`);
     assert.ok(stats.rules > 1000, `expected the real rule corpus, got ${stats.rules} rules`);
+  });
+
+  // ---- target-existence ---------------------------------------------------
+
+  test('reports a bare target that does not exist (target-exists)', () => {
+    const root = base({
+      '.pi/skills/alpha/references/rules.yaml': RULES(
+        RULE('alpha/missing', { target: 'nonexistent/path.txt' }),
+      ),
+    });
+    const checks = validateSkills({ root }).failures.map((f) => f.check);
+    // alpha has a dead target; beta's **/*.ts still resolves to the seed
+    assert.ok(checks.includes('target-exists'));
+    assert.ok(checks.filter((c) => c === 'target-exists').length >= 1);
+  });
+
+  test('a valid bare target does not fail', () => {
+    // src/index.ts is seeded by the fixture builder
+    const root = base({
+      '.pi/skills/alpha/references/rules.yaml': RULES(
+        RULE('alpha/pkg', { target: 'src/index.ts' }),
+      ),
+    });
+    // beta's **/*.ts resolves; alpha's pkg resolves
+    assert.deepEqual(validateSkills({ root }).failures, []);
+  });
+
+  test('a valid glob target (e.g. **/*.ts) passes', () => {
+    const root = base();
+    const failures = validateSkills({ root }).failures;
+    // **/*.ts resolves to the seeded src/index.ts
+    assert.ok(
+      !failures.some((f) => f.check === 'target-exists'),
+      `unexpected target-exists failure: ${JSON.stringify(failures)}`,
+    );
+  });
+
+  test('a dead glob target is reported with a clear message', () => {
+    const root = base({
+      '.pi/skills/alpha/references/rules.yaml': RULES(
+        RULE('alpha/dead-glob', { target: 'this-dir-does-not-exist/**/*.ts' }),
+      ),
+    });
+    const { failures } = validateSkills({ root });
+    const hit = failures.find(
+      (f) => f.check === 'target-exists' && f.message.includes('dead-glob'),
+    );
+    assert.ok(
+      hit,
+      `expected a target-exists failure for dead-glob, got: ${JSON.stringify(failures)}`,
+    );
+  });
+
+  test('pipe-separated alternatives — one hit is enough', () => {
+    const root = base({
+      '.pi/skills/alpha/references/rules.yaml': RULES(
+        RULE('alpha/alt', { target: 'nonexistent.txt|src/index.ts' }),
+      ),
+    });
+    // src/index.ts is a hit, so no failure
+    assert.deepEqual(validateSkills({ root }).failures, []);
+  });
+
+  test('pipe-separated alternatives — all dead is a failure', () => {
+    const root = base({
+      '.pi/skills/alpha/references/rules.yaml': RULES(
+        RULE('alpha/both-dead', { target: 'aaa.txt|bbb.txt' }),
+      ),
+    });
+    const failures = validateSkills({ root }).failures;
+    const hasDead = failures.some(
+      (f) => f.check === 'target-exists' && f.message.includes('both-dead'),
+    );
+    assert.ok(hasDead, `expected dead target for both-dead, got: ${JSON.stringify(failures)}`);
   });
 });

@@ -2,13 +2,8 @@
 pragma solidity 0.8.28;
 
 import {Test} from "forge-std/Test.sol";
-import {CryptoDuelsVault} from "../../contracts/CryptoDuelsVault.sol";
-import {CryptoDuelsVaultSkill} from "../../contracts/CryptoDuelsVaultSkill.sol";
 import {CryptoDuelsVaultAdmin} from "../../contracts/CryptoDuelsVaultAdmin.sol";
-import {MockUSDC} from "../mocks/MockUSDC.sol";
-import {MockVRFCoordinator} from "../mocks/MockVRFCoordinator.sol";
-import {MockGameResolver} from "../mocks/MockGameResolver.sol";
-import {ERC1967Proxy} from "@openzeppelin/contracts/proxy/ERC1967/ERC1967Proxy.sol";
+import {VaultInvariantBase} from "./VaultInvariantBase.t.sol";
 import {VaultHandler} from "./Handler.t.sol";
 
 /**
@@ -16,42 +11,13 @@ import {VaultHandler} from "./Handler.t.sol";
  * @notice Tests that inDuel[player] == true iff player has an ACTIVE duel.
  * @dev Tracks active duel IDs per player in the handler ghost state.
  */
-contract InDuelConsistencyTest is Test {
-    CryptoDuelsVault public vault;
-    MockUSDC public usdc;
-    MockVRFCoordinator public mockVRF;
-    VaultHandler public handler;
-
+contract InDuelConsistencyTest is VaultInvariantBase {
     // Per-player active duel tracking (ghost state)
     mapping(address => uint256) public playerActiveDuelCount;
     mapping(address => uint256[]) public playerActiveDuels;
 
     function setUp() public {
-        usdc = new MockUSDC();
-        mockVRF = new MockVRFCoordinator();
-
-        MockGameResolver mockResolver = new MockGameResolver();
-
-        address deployer = address(this);
-        CryptoDuelsVault impl = new CryptoDuelsVault(address(mockVRF));
-        ERC1967Proxy proxy = new ERC1967Proxy(
-            address(impl),
-            abi.encodeCall(CryptoDuelsVaultSkill.initialize, (
-                deployer, deployer,
-                deployer, deployer, deployer,
-                address(mockResolver),
-                address(usdc)
-            ))
-        );
-        vault = CryptoDuelsVault(payable(address(proxy)));
-
-        handler = new VaultHandler();
-        handler.setUpState(vault, usdc, mockVRF);
-
-        vault.setTier(1, 100e6, 200, true);
-
-        // Grant OPERATOR_ROLE to handler so createDuel can be called through it
-        vault.grantRole(vault.OPERATOR_ROLE(), address(handler));
+        _deployVaultCore();
 
         targetContract(address(handler));
     }

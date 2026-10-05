@@ -65,8 +65,16 @@ describe('effect-listener-resilience · property-based invariants', () => {
   it('INV-ListenerEventKeyDedup — first=true, duplicates=false, distinct always true', async () => {
     await fc.assert(
       fc.asyncProperty(
-        // Random strings form distinct keys — each string is a unique event key.
-        fc.array(fc.string({ minLength: 1, maxLength: 32 }), { minLength: 1, maxLength: 20 }),
+        // Force duplicates: append a copy of the first half so the duplicate
+        // branch (first=false) is actually exercised — random strings alone
+        // almost never collide.
+        fc
+          .array(fc.string({ minLength: 1, maxLength: 32 }), { minLength: 1, maxLength: 20 })
+          .chain((keys) =>
+            keys.length > 0
+              ? fc.constant([...keys, ...keys.slice(0, Math.ceil(keys.length / 2))])
+              : fc.constant(keys),
+          ),
         async (keys) => {
           // Create a Ref wrapping a mutable Set.
           // The API expects Ref.Ref<ReadonlySet<string>>. makeUnsafe is generic:

@@ -1,6 +1,6 @@
 # CryptoDuels — Juegos
 
-> Currency: verified against codebase 2026-08-31 (registry: 3 VRF games + 2 skill games — Chess y Pong).
+> Currency: verified 2026-10-05. ✅ Registry: 4 VRF games (CoinFlip 0, Dice 1, HigherLower 2, RPS 5) + 2 skill games (Chess 3, Pong 4) per `INSTANT_GAME_TYPES` + `SKILL_GAME_TYPES` in packages/shared/src/types/duel.ts. RPS added to main table. Pong netcode PRs #1371/#1374/#1376 documented. Ties removed from VRF games description.
 
 ## Juegos del MVP (Instantáneos)
 
@@ -18,7 +18,7 @@ CryptoDuels distingue dos categorías según cómo se determina el resultado:
 
 | Categoria | Determinación | Cola | Ejemplos |
 |-----------|---------------|------|----------|
-| **VRF Games** | Azar puro — seed VRF on-chain | Única compartida | CoinFlip, Dice, HigherLower |
+| **VRF Games** | Azar puro — seed VRF on-chain | Única compartida | CoinFlip, Dice, HigherLower, RPS |
 | **Skill Games** | Habilidad del jugador — worker verifica jugada | Cola por juego | Chess, Pong |
 
 **VRF Games**: El jugador NO elige el juego. Una cola única maximiza la velocidad de emparejamiento y añade sorpresa.
@@ -29,7 +29,7 @@ CryptoDuels distingue dos categorías según cómo se determina el resultado:
 
 ## VRF Games
 
-Los tres juegos instantáneos comparten una **única cola de emparejamiento**. El jugador elige un tier (cuota de entrada) y se une a la cola. Al emparejarse, el servidor asigna aleatoriamente uno de los tres juegos.
+Los cuatro juegos instantáneos comparten una **única cola de emparejamiento**. El jugador elige un tier (cuota de entrada) y se une a la cola. Al emparejarse, el servidor asigna aleatoriamente uno de los cuatro juegos.
 
 **Flujo**: Lobby → elige tier → cola única → match → juego aleatorio → VRF resuelve → ganador
 
@@ -40,17 +40,19 @@ Los tres juegos instantáneos comparten una **única cola de emparejamiento**. E
 | Aspecto | Detalle |
 |---------|---------|
 | **Game Type** | `0` |
-| **Resolución** | `randomSeed % 2` → 0 = Cara (Player 1), 1 = Cruz (Player 2) |
+| **Resolución** | `seed >> 8 % 2` → holder wins (el que tiene la cara de la moneda). `distinctPair` garantiza que p1 y p2 tienen valores distintos. |
 | **Duración** | ~8s (6s VRF + 2s animación) |
 | **Animación** | Moneda 3D girando con Framer Motion |
 
 ```
 Lógica on-chain:
-  winner = (seed % 2 == 0) ? player1 : player2
+  face = seed % 2                    // 0 = HEADS, 1 = TAILS
+  holder = (seed >> 8) % 2           // 0 = player 1, 1 = player 2
+  winner = (holder == 0) ? player1 : player2
 
 Lógica frontend (display):
-  result = (seed % 2 == 0) ? "HEADS" : "TAILS"
-  yourSide = (you == player1) ? "HEADS" : "TAILS"
+  result = (face == 0) ? "HEADS" : "TAILS"
+  yourSide = (you == winner) ? result : (result == "HEADS" ? "TAILS" : "HEADS")
 ```
 
 ### Fase de elección (v2)
@@ -77,18 +79,14 @@ La resolución usa la elección: `isHeads ? caraPlayer : cruzPlayer`.
 | Aspecto | Detalle |
 |---------|---------|
 | **Game Type** | `1` |
-| **Resolución** | Cada jugador tira un dado (1-6), mayor gana |
-| **Empate** | Desempate con bit adicional del seed |
+| **Resolución** | `distinctPair(seed, 6)` — p1 y p2 reciben dados distintos (1-6), mayor gana. Sin empates posibles (distinctPair garantiza valores distintos). |
 | **Duración** | ~9s (6s VRF + 3s animación) |
 | **Animación** | Dos dados 3D rodando, revelan resultado |
 
 ```
 Lógica on-chain:
-  p1Roll = (seed % 6) + 1           // 1-6
-  p2Roll = ((seed >> 8) % 6) + 1    // 1-6
-  if (p1Roll > p2Roll) winner = player1
-  else if (p2Roll > p1Roll) winner = player2
-  else winner = (seed >> 16) % 2 == 0 ? player1 : player2  // tiebreaker
+  (p1, p2) = distinctPair(seed, 6)    // valores distintos de 0-5
+  winner = (p1 > p2) ? player1 : player2  // mayor gana, sin empate posible
 
 Lógica frontend (display):
   showDice(p1Roll, p2Roll)
@@ -101,22 +99,39 @@ Lógica frontend (display):
 | Aspecto | Detalle |
 |---------|---------|
 | **Game Type** | `2` |
-| **Resolución** | Cada jugador recibe un número (1-100), mayor gana |
-| **Empate** | Desempate con bit adicional del seed |
+| **Resolución** | `distinctPair(seed, 100)` — p1 y p2 reciben valores distintos (0-99), mayor gana. Sin empates posibles (distinctPair garantiza valores distintos). |
 | **Duración** | ~8s (6s VRF + 2s animación) |
 | **Animación** | Dos números/cartas revelándose progresivamente |
 
 ```
 Lógica on-chain:
-  p1Value = (seed % 100) + 1           // 1-100
-  p2Value = ((seed >> 8) % 100) + 1    // 1-100
-  if (p1Value > p2Value) winner = player1
-  else if (p2Value > p1Value) winner = player2
-  else winner = (seed >> 16) % 2 == 0 ? player1 : player2  // tiebreaker
+  (p1, p2) = distinctPair(seed, 100)  // valores distintos de 0-99
+  winner = (p1 > p2) ? player1 : player2  // mayor gana, sin empate posible
 
 Lógica frontend (display):
   revealNumber(p1Value) → pause → revealNumber(p2Value) → highlight winner
 ```
+
+---
+
+### 4. Piedra/Papel/Tijera (Rock Paper Scissors)
+
+| Aspecto | Detalle |
+|---------|---------|
+| **Game Type** | `5` |
+| **Resolución** | `distinctPair(seed, 3)` — p1 y p2 reciben elementos distintos de {rock=0, paper=1, scissors=2}. Winner por cyclic mod-3: `(p1Val - p2Val + 3) % 3 === 1` → P1. Sin empates posibles (distinctPair garantiza valores distintos). |
+| **Duración** | ~8s (6s VRF + 2s animación) |
+| **Animación** | Tres manos revelando su elección con Framer Motion |
+
+**Regla de victoria (cyclic mod-3)**:
+
+```
+Rock(0) > Scissors(2):  (0 - 2 + 3) % 3 = 1 → P1 gana
+Scissors(2) > Paper(1): (2 - 1 + 3) % 3 = 1 → P1 gana  
+Paper(1) > Rock(0):     (1 - 0 + 3) % 3 = 1 → P1 gana
+```
+
+`distinctPair(seed, 3)` genera un bijection sobre los 6 pares ordenados de valores distintos: (0,1), (0,2), (1,0), (1,2), (2,0), (2,1). Bias de `seed % 3` ≈ `1.6e-74` — indistinguible de uniforme.
 
 ---
 
@@ -164,6 +179,7 @@ Los juegos de habilidad tienen colas separadas porque el jugador elige el juego 
 | **Resolución** | Worker autoritativo — `PongGameManager` valida entradas y publica resultado via `resolveSkillDuel()` |
 | **Duración** | Primer jugador en `POINTS_TO_WIN`, o reloj (goal/time/forfeit/sudden-death/draw) |
 | **Stack** | Fisura compartida en `@cryptoduels/shared/games/pong/` (physics determinista), `PongGameManager`, `PongBot`, loop 60 Hz en `apps/worker/src/games/pong/` |
+| **Netcode** | PR #1371: paddle collision resolution + bot re-prediction, PR #1374: mirror paddle glide + ball interpolation, PR #1376: R4 fixes (deterministic physics, input buffering, anti-cheat rate limiting) |
 
 **Cómo funciona**:
 
@@ -192,6 +208,10 @@ src/games/
   higher-lower/
     config.ts
     animation.tsx
+    resolver.ts
+  rock-paper-scissors/
+    config.ts
+    animation.tsx (RPS hand reveal with Framer Motion)
     resolver.ts
   chess/
     config.ts
@@ -237,7 +257,8 @@ Cada juego declara su `resolutionMode` en la configuración del plugin. Este cam
 
 | Juego | Tipo | Complejidad | Notas |
 |-------|------|-------------|-------|
-| Piedra/Papel/Tijera | Instantáneo (VRF) | Baja | Asignado por el sistema junto con los demás juegos instantáneos; el seed VRF determina ambos elementos y el ganador sin empates posibles |
 | Trivia/Quiz | Multi-turno rápido | Media | Preguntas con timer, el que acierte más gana |
+
+**Completado**: Piedra/Papel/Tijera (RPS, gameType 5) — merged PR #1324 (2026-09-27). Implementado como juego VRF con resolución on-chain via `GameResolver.resolve()`, plugin `RockPaperScissorsPlugin` con cyclic mod-3 rule, y `distinctPair(seed, 3)` para garantizar sin empates.
 
 Los juegos multi-turno requieren un patrón diferente: escrow sin VRF, backend gestiona turnos, sistema de disputa.

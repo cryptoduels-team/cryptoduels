@@ -25,6 +25,8 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [product/PHASES.md](product/PHASES.md) | Fases de implementación y roadmap | 2026-09-16 |
 | [product/COMPETITORS.md](product/COMPETITORS.md) | Estudio de mercado (snapshot histórico 2026-03) | 2026-09-16 |
 | [product/PRE-MAINNET-CHECKLIST.md](product/PRE-MAINNET-CHECKLIST.md) | Gate de mainnet | 2026-08-31 |
+| [product/SAFE-RUNBOOK.md](product/SAFE-RUNBOOK.md) | Checklist de seguridad pre-deploy (roles, auditorias, hardening) | 2026-10-01 |
+| [product/SUBGRAPH-DEPLOY.md](product/SUBGRAPH-DEPLOY.md) | Despliegue de subgraph en Goldsky/Mirror (mainnet solo) | 2026-10-01 |
 
 ## Constituciones de dominio — `docs/constitutions/` (spec ejecutable + property tests)
 
@@ -84,6 +86,11 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [adr/0009-effect-adoption.md](adr/0009-effect-adoption.md) | Adopción de effect — capa RPC resiliente | 2026-09-02 |
 | [adr/0010-tgrep-code-search.md](adr/0010-tgrep-code-search.md) | tgrep única vía de búsqueda textual de código | 2026-09-10 |
 | [adr/0011-codegraph-replaces-code-review-graph.md](adr/0011-codegraph-replaces-code-review-graph.md) | codegraph reemplaza a code-review-graph (CLI Python + daemon) | 2026-09-22 |
+| [adr/0012-pino-structured-logger.md](adr/0012-pino-structured-logger.md) | Pino structured logger adoption (replaces winston/console) | 2026-09-22 |
+| [adr/0013-pong-substep-velocity-scaling.md](adr/0013-pong-substep-velocity-scaling.md) | Pong substep velocity scaling (WS throughput) | 2026-09-22 |
+| [adr/0014-same-tier-matching.md](adr/0014-same-tier-matching.md) | Emparejamiento solo dentro del mismo tier | 2026-10-05 |
+| [adr/0015-no-ties-and-draw-decided.md](adr/0015-no-ties-and-draw-decided.md) | Eliminacion de empates en juegos VRF + SkillDuelDrawDecided | 2026-10-05 |
+| [adr/0016-operator-seed-path-retirement.md](adr/0016-operator-seed-path-retirement.md) | Retiro del path de semilla operatoria (fulfillExternalSeed) | 2026-10-05 |
 
 ## Runbooks — `docs/runbooks/`
 
@@ -97,6 +104,8 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [runbooks/vercel-preview-build-cache.md](runbooks/vercel-preview-build-cache.md) | Cache build de Vercel envenenada (stub pnpm) | 2026-09-16 |
 | [runbooks/postmortem-template.md](runbooks/postmortem-template.md) | Plantilla de postmortem | 2026-08-31 |
 | [runbooks/ci-exit-code-channel.md](runbooks/ci-exit-code-channel.md) | Canal de exit codes en CI (gate que no puede fallar) | 2026-09-27 |
+| [runbooks/ci-runners.md](runbooks/ci-runners.md) | Configuracion y mantenimiento de runners CI (self-hosted/GitHub) | 2026-09-28 |
+| [runbooks/wsl-setup.md](runbooks/wsl-setup.md) | Guia de setup WS L en Windows | 2026-09-23 |
 
 ## Hooks y tooling
 
@@ -113,6 +122,12 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [templates/threat-model.md](templates/threat-model.md) | Modelos STRIDE | 2026-08-31 |
 | [templates/sbom.md](templates/sbom.md) | SBOM CycloneDX por workspace | 2026-08-31 |
 | [templates/compliance.md](templates/compliance.md) | Matrices RGPD+CRA | 2026-08-31 |
+
+## Verificaciones — raiz de `docs/`
+
+| Documento | Cubre | Última verificación |
+|---|---|---|
+| [verify-resolution-2026-09-30.md](verify-resolution-2026-09-30.md) | Verificacion de resolucion de #1263 (2026-09-30) | 2026-10-01 |
 
 ## Stale / a vigilar
 

@@ -9,6 +9,13 @@
  */
 import { Cause, Data, Duration, Effect, Ref, Schedule } from 'effect';
 import type { Log } from 'viem';
+import {
+  CB_INITIAL_STATE,
+  type CBInternalState,
+  refAutoTransition,
+  refIncrementFailure,
+  refResetFailureCount,
+} from '../infra/cb-state-machine.js';
 
 // ── Typed errors ─────────────────────────────────────────────────────
 
@@ -26,11 +33,8 @@ export class ListenerCircuitOpenError extends Data.TaggedError('ListenerCircuitO
 
 export type CircuitState = 'CLOSED' | 'OPEN' | 'HALF_OPEN';
 
-export interface ListenerCBState {
-  readonly state: CircuitState;
-  readonly failureCount: number;
-  readonly nextAttemptAt: number;
-}
+/** @deprecated Re-exported for backwards compatibility; use CBInternalState directly. */
+export type ListenerCBState = CBInternalState;
 
 // ── Options ──────────────────────────────────────────────────────────
 
@@ -63,9 +67,9 @@ export const SWEEP_TIMEOUT_MS = 30_000;
 
 // ── WeakMap for CB state ────────────────────────────────────────────
 
-const cbStateMap = new WeakMap<object, Ref.Ref<ListenerCBState>>();
+const cbStateMap = new WeakMap<object, Ref.Ref<CBInternalState>>();
 const cbOptionsMap = new WeakMap<
-  Ref.Ref<ListenerCBState>,
+  Ref.Ref<CBInternalState>,
   {
     failureThreshold: number;
     resetTimeoutMs: number;
@@ -110,45 +114,36 @@ export function withTimeout<T>(
   );
 }
 
-// ── Circuit breaker ─────────────────────────────────────────────────
+// ── Circuit breaker (unified with infra/cb-state-machine.ts) ──────────
 
-function autoTransitionHalfOpen(ref: Ref.Ref<ListenerCBState>): void {
-  Effect.runSync(
-    Ref.update(ref, (s) => {
-      if (s.state === 'OPEN' && Date.now() >= s.nextAttemptAt) {
-        return { state: 'HALF_OPEN' as CircuitState, failureCount: 0, nextAttemptAt: 0 };
-      }
-      return s;
-    }),
-  );
+// The infra/cb-state-machine.ts module owns the state transitions:
+//   - recordListenerFailure  →  refIncrementFailure
+//       CLOSED → OPEN (at threshold), HALF_OPEN → OPEN (probe fail)
+//   - recordListenerSuccess  →  refResetFailureCount
+//       HALF_OPEN → CLOSED (probe success), any state → failureCount=0
+// The listener-specific halfOpenMax cap is stored in a WeakMap keyed by
+// the Ref (cb-options), since cb-state-machine has no probe concept.
+
+// ── Helpers ──────────────────────────────────────────────────────────
+
+function getOptions(ref: Ref.Ref<CBInternalState>): {
+  failureThreshold: number;
+  resetTimeoutMs: number;
+  halfOpenMax: number;
+} {
+  const o = cbOptionsMap.get(ref);
+  if (o) return o;
+  // Default options — set on the ref so repeated calls skip the WeakMap
+  const defaults = {
+    failureThreshold: DEFAULT_CB_FAILURE_THRESHOLD,
+    resetTimeoutMs: DEFAULT_CB_RESET_TIMEOUT_MS,
+    halfOpenMax: DEFAULT_CB_HALF_OPEN_MAX,
+  };
+  cbOptionsMap.set(ref, defaults);
+  return defaults;
 }
 
-function incrementFailureAndMaybeOpen(
-  ref: Ref.Ref<ListenerCBState>,
-  threshold: number,
-  resetTimeoutMs: number,
-): void {
-  Effect.runSync(
-    Ref.update(ref, (s) => {
-      if (s.state === 'HALF_OPEN') {
-        return {
-          state: 'OPEN' as CircuitState,
-          failureCount: 0,
-          nextAttemptAt: Date.now() + resetTimeoutMs,
-        };
-      }
-      const newFailures = s.failureCount + 1;
-      if (s.state === 'CLOSED' && newFailures >= threshold) {
-        return {
-          state: 'OPEN' as CircuitState,
-          failureCount: 0,
-          nextAttemptAt: Date.now() + resetTimeoutMs,
-        };
-      }
-      return { ...s, failureCount: newFailures };
-    }),
-  );
-}
+// ── Public API ───────────────────────────────────────────────────────
 
 export function getListenerCBState(
   key: object,
@@ -157,13 +152,12 @@ export function getListenerCBState(
     resetTimeoutMs: number;
     halfOpenMax: number;
   }>,
-): Ref.Ref<ListenerCBState> {
+): Ref.Ref<CBInternalState> {
   const existing = cbStateMap.get(key);
   if (existing) return existing;
-  const ref = Ref.makeUnsafe<ListenerCBState>({
+  const ref = Ref.makeUnsafe<CBInternalState>({
+    ...CB_INITIAL_STATE,
     state: 'CLOSED',
-    failureCount: 0,
-    nextAttemptAt: 0,
   });
   cbStateMap.set(key, ref);
   cbOptionsMap.set(ref, {
@@ -174,40 +168,27 @@ export function getListenerCBState(
   return ref;
 }
 
-export function recordListenerFailure(ref: Ref.Ref<ListenerCBState>): void {
-  const opts = cbOptionsMap.get(ref);
-  incrementFailureAndMaybeOpen(
-    ref,
-    opts?.failureThreshold ?? DEFAULT_CB_FAILURE_THRESHOLD,
-    opts?.resetTimeoutMs ?? DEFAULT_CB_RESET_TIMEOUT_MS,
-  );
+export function recordListenerFailure(ref: Ref.Ref<CBInternalState>): void {
+  const opts = getOptions(ref);
+  refIncrementFailure(ref, opts.failureThreshold, opts.resetTimeoutMs);
 }
 
-export function recordListenerSuccess(ref: Ref.Ref<ListenerCBState>): void {
-  autoTransitionHalfOpen(ref);
-  Effect.runSync(
-    Ref.update(ref, (s) => {
-      if (s.state === 'HALF_OPEN') {
-        return { state: 'CLOSED' as CircuitState, failureCount: 0, nextAttemptAt: 0 };
-      }
-      return { state: 'CLOSED' as CircuitState, failureCount: 0, nextAttemptAt: s.nextAttemptAt };
-    }),
-  );
+export function recordListenerSuccess(ref: Ref.Ref<CBInternalState>): void {
+  refResetFailureCount(ref);
 }
 
 export function checkListenerCB(
-  ref: Ref.Ref<ListenerCBState>,
+  ref: Ref.Ref<CBInternalState>,
 ): Effect.Effect<void, ListenerCircuitOpenError> {
-  autoTransitionHalfOpen(ref);
+  refAutoTransition(ref);
   const state = Effect.runSync(Ref.get(ref));
-  const opts = cbOptionsMap.get(ref);
-  const halfOpenMax = opts?.halfOpenMax ?? DEFAULT_CB_HALF_OPEN_MAX;
+  const opts = getOptions(ref);
   if (state.state === 'OPEN') {
     return Effect.fail(
       new ListenerCircuitOpenError({ operation: 'checkListenerCB', failures: state.failureCount }),
     );
   }
-  if (state.state === 'HALF_OPEN' && state.failureCount >= halfOpenMax) {
+  if (state.state === 'HALF_OPEN' && state.failureCount >= opts.halfOpenMax) {
     return Effect.fail(
       new ListenerCircuitOpenError({ operation: 'checkListenerCB', failures: state.failureCount }),
     );
@@ -215,8 +196,8 @@ export function checkListenerCB(
   return Effect.void;
 }
 
-export function getListenerCircuitState(ref: Ref.Ref<ListenerCBState>): ListenerCBState {
-  autoTransitionHalfOpen(ref);
+export function getListenerCircuitState(ref: Ref.Ref<CBInternalState>): CBInternalState {
+  refAutoTransition(ref);
   return Effect.runSync(Ref.get(ref));
 }
 
@@ -244,15 +225,14 @@ export function eventKey(log: Log): string {
 }
 
 export function deduplicateEvent(seenRef: Ref.Ref<ReadonlySet<string>>, key: string): boolean {
-  const seen = Effect.runSync(Ref.get(seenRef));
-  if (seen.has(key)) return false;
-  Effect.runSync(
-    Ref.update(seenRef, (s) => {
-      (s as Set<string>).add(key);
-      return s;
+  return Effect.runSync(
+    Ref.modify(seenRef, (s: ReadonlySet<string>): readonly [boolean, ReadonlySet<string>] => {
+      if (s.has(key)) return [false, s];
+      const next = new Set(s);
+      next.add(key);
+      return [true, next];
     }),
   );
-  return true;
 }
 
 // ── Reorg handling ──────────────────────────────────────────────────
@@ -278,7 +258,7 @@ export interface ResubscribeDeps {
 
 export async function resilientResubscribe(
   deps: ResubscribeDeps,
-  _cbRef: Ref.Ref<ListenerCBState>, // fail-fast check lives in the polling tick, not here
+  _cbRef: Ref.Ref<CBInternalState>, // fail-fast check lives in the polling tick, not here
   options?: ListenerResilienceOptions,
 ): Promise<(() => void) | null> {
   const maxRetries = options?.retry?.maxRetries ?? DEFAULT_RETRY_MAX;

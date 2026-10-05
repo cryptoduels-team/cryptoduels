@@ -9,12 +9,10 @@
  */
 
 import 'dotenv/config';
-import { TIERS } from '@cryptoduels/shared/constants/tiers';
-import type { GameType } from '@cryptoduels/shared/types/duel';
-import { INSTANT_GAME_TYPES, SKILL_GAME_TYPES } from '@cryptoduels/shared/types/duel';
 import type { Redis } from 'ioredis';
 import { NonceManager } from './auth/nonce.js';
 import { SiweVerifier } from './auth/siwe.js';
+import { startBackgroundServices } from './bootstrap-background.js';
 import { bootstrapChess } from './chess/bootstrap-chess.js';
 import type { DrawSeedService } from './chess/resolver.js';
 import { ChessResolver } from './chess/resolver.js';
@@ -22,7 +20,6 @@ import { FencingToken } from './concurrency/fencing-token.js';
 import { config } from './config.js';
 import { DuelCreator } from './duels/creator.js';
 import { DrawSeedServiceImpl } from './duels/draw-seed-service.js';
-import { DuelReaper } from './duels/duel-reaper.js';
 import { reconcileDuelState } from './duels/reconcile.js';
 import { DuelStateManager } from './duels/state.js';
 import { EventListener } from './events/listener.js';
@@ -40,12 +37,9 @@ import { logger } from './logger.js';
 import { cancelAllBotTimers } from './matchmaking/bot.js';
 import { MatchmakingQueue } from './matchmaking/queue.js';
 import { reconcileQueues } from './matchmaking/queue-reconcile.js';
-import { expireStaleQueueEntries } from './matchmaking/queue-timeout.js';
 import { RedisMatchmakingQueue } from './matchmaking/redis-queue.js';
-import { createMatchmakingTick, type TickQueue, type TickRedis } from './matchmaking/tick.js';
 import { CompensationMonitor } from './monitoring/compensation-monitor.js';
-import { OperatorBalanceMonitor } from './operator/balance-monitor.js';
-import { createClients } from './operator/clients.js';
+import { createClients, startChainIdWatch, verifyChainId } from './operator/clients.js';
 import { NonceQueue } from './operator/nonce-queue.js';
 import { VolumeCap } from './operator/volume-cap.js';
 import { createShutdownHandler } from './shutdown.js';
@@ -64,9 +58,23 @@ export async function main(): Promise<void> {
   logger.info('worker:starting', { chainId: config.chainId, port: config.port });
 
   // ── RPC ───────────────────────────────────────────────────────────
+  const CHAIN_WATCH_INTERVAL_MS = 60_000;
   const clients = createClients(config);
+  let chainWatch: { stop(): void } | undefined;
   let blockNumber: bigint;
   try {
+    // Fail-fast: the RPC must serve the configured chain before the operator
+    // signs anything (misconfig otherwise surfaces at the first transaction).
+    await verifyChainId(clients.publicClient, config.chainId);
+    // Drift watch: on mismatch the operator pauses (manual resume only —
+    // auto-resuming signing after the RPC served the wrong chain is unsafe).
+    chainWatch = startChainIdWatch(clients.publicClient, config.chainId, {
+      intervalMs: CHAIN_WATCH_INTERVAL_MS,
+      onDrift: (actual) => {
+        logger.error('rpc:chain_drift', { expected: config.chainId, actual });
+        pauseController.pause('RPC_CHAIN_MISMATCH');
+      },
+    });
     blockNumber = await clients.publicClient.getBlockNumber();
     logger.info('rpc:connected', { blockNumber: blockNumber.toString() });
   } catch (err) {
@@ -303,47 +311,17 @@ export async function main(): Promise<void> {
   const statsBroadcaster = new StatsBroadcaster(matchmaking, sessions, bus);
   statsBroadcaster.start();
 
-  // Matchmaking tick (heartbeat + position push) — Redis mode only.
-  let matchmakingTick: { start(): void; stop(): void } | null = null;
-  if (redis) {
-    const allGames: number[] = [...INSTANT_GAME_TYPES, ...SKILL_GAME_TYPES];
-    const tickQueues: TickQueue[] = TIERS.flatMap((tier) =>
-      allGames.map((gameType) => ({
-        gameType,
-        tierUsdc: tier.id,
-        expireStale: (gt: number, ti: number) => expireStaleQueueEntries(redis, gt as GameType, ti),
-        tryMatch: (gt: number, ti: number) => matchmaking.tryMatch(ti, gt as GameType),
-        updateStats: async (_gt: number, _ti: number) => {},
-      })),
-    );
-    matchmakingTick = createMatchmakingTick({
-      queues: tickQueues,
-      redis: redis as unknown as TickRedis,
-      sessions,
-    });
-    matchmakingTick.start();
-  }
-
-  // ── Reaper & monitoring ───────────────────────────────────────────
-  const duelReaper = new DuelReaper(
-    duelState,
-    duelCreator,
+  const { duelReaper, matchmakingTick, balanceMonitor } = startBackgroundServices({
+    redis,
     matchmaking,
     sessions,
-    clients.publicClient,
+    duelState,
+    duelCreator,
+    publicClient: clients.publicClient,
+    operatorAddress: clients.operatorAccount.address,
+    pauseController,
     config,
-  );
-  duelReaper.start();
-
-  const balanceMonitor = new OperatorBalanceMonitor(
-    clients.publicClient,
-    clients.operatorAccount.address,
-    (newTier, prevTier) => {
-      if (newTier === 'EMERGENCY') pauseController.pause('OPERATOR_BALANCE_EMERGENCY');
-      else if (prevTier === 'EMERGENCY') pauseController.resume('OPERATOR_BALANCE_EMERGENCY');
-    },
-  );
-  balanceMonitor.start();
+  });
 
   // ── Ready ─────────────────────────────────────────────────────────
   healthServer.setState('ready');
@@ -372,6 +350,7 @@ export async function main(): Promise<void> {
     timeoutMs: (config.drainingSeconds - 2) * 1000,
     onStart: (signal) => logger.info('worker:shutdown_start', { signal }),
     steps: async () => {
+      chainWatch.stop();
       healthServer.setState('draining');
       cancelAllBotTimers();
       duelReaper.stop();

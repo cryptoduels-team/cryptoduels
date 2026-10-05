@@ -17,37 +17,14 @@
  */
 
 import 'dotenv/config';
-import {
-  type Address,
-  createPublicClient,
-  createWalletClient,
-  getAddress,
-  http,
-  isAddress,
-  parseAbi,
-} from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
-import { ronin } from '../lib/ronin.js';
-
-function parsePrivateKey(raw: string): `0x${string}` {
-  if (!/^0x[0-9a-fA-F]{64}$/.test(raw)) {
-    throw new Error('DEPLOYER_PRIVATE_KEY must be a 0x-prefixed 32-byte hex');
-  }
-  return raw as `0x${string}`;
-}
+import { type Address, getAddress, isAddress, parseAbi } from 'viem';
+import { connectOperatorFromEnv } from '../lib/script-setup.js';
 
 async function main(): Promise<void> {
-  const rawKey = process.env.DEPLOYER_PRIVATE_KEY;
   const multisigRaw = process.env.MULTISIG_ADDRESS;
   const dryRun = process.env.DRY_RUN === 'true';
 
   // --- Validate inputs ---
-  if (!rawKey) {
-    console.error('ERROR: DEPLOYER_PRIVATE_KEY not set in .env');
-    process.exit(1);
-  }
-  const privateKey = parsePrivateKey(rawKey);
-
   if (!multisigRaw) {
     console.error('ERROR: MULTISIG_ADDRESS not set in .env');
     console.error('  Set MULTISIG_ADDRESS=<Gnosis Safe address> in .env');
@@ -81,26 +58,9 @@ async function main(): Promise<void> {
       : (gameResolverRaw as Address)
     : (undefined as Address | undefined);
 
-  // --- Network ---
-  const rpcUrl = process.env.RONIN_RPC_URL;
-  if (!rpcUrl) {
-    console.error('ERROR: RONIN_RPC_URL not set in .env');
-    process.exit(1);
-  }
+  // --- Network (RPC validated inside connectOperatorFromEnv) ---
 
-  const account = privateKeyToAccount(privateKey);
-  const publicClient = createPublicClient({ chain: ronin, transport: http(rpcUrl) });
-  const walletClient = createWalletClient({ account, chain: ronin, transport: http(rpcUrl) });
-
-  // --- Pre-flight: verify chainId is Ronin mainnet (2020) ---
-  const cid = await publicClient.getChainId();
-  if (cid !== 2020) {
-    console.error(
-      `ERROR: chainId is ${cid}, expected 2020 (Ronin mainnet). ` +
-        'Verify RONIN_RPC_URL points to Ronin mainnet.\n',
-    );
-    process.exit(1);
-  }
+  const { account, publicClient, walletClient } = await connectOperatorFromEnv();
 
   // --- Verify connectivity ---
   const blockNumber = await publicClient.getBlockNumber();
@@ -135,7 +95,7 @@ async function main(): Promise<void> {
 
   // --- Validation: vault must have deployed code ---
   const vaultCode = await publicClient.getCode({ address: vaultAddress });
-  if (vaultCode === undefined || vaultCode === '0x') {
+  if (!vaultCode || vaultCode === '0x') {
     console.error(
       `ERROR: VAULT_ADDRESS has no deployed code at ${vaultAddress}. ` +
         'Verify the address and network.\n',

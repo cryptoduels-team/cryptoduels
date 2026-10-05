@@ -29,19 +29,19 @@ rules:
     severity: warn
   - id: vercel-react-best-practices/anti-pattern-use-memo
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useCallback\\(.*=>"
     description: "NO usar useCallback manualmente — React Compiler lo maneja. Excepción: callbacks pasados a addEventListener/removeEventListener donde se requiere referential equality para cleanup."
     severity: error
   - id: vercel-react-best-practices/anti-pattern-use-memo--usememo-
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useMemo\\(.*=>"
     description: "NO usar useMemo manualmente — React Compiler lo maneja"
     severity: error
   - id: vercel-react-best-practices/anti-pattern-forward-ref
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "forwardRef"
     description: "React 19 pasa ref como prop — NO usar forwardRef"
     severity: error
@@ -59,55 +59,55 @@ rules:
     severity: info
   - id: vercel-react-best-practices/pattern-server-components
     type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "'use client'"
     description: "Server Components por defecto — 'use client' solo cuando necesario"
     severity: warn
   - id: vercel-react-best-practices/pattern-suspense
     type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "Suspense"
     description: "Contenido dinamico envuelto en Suspense cuando PPR activo"
     severity: warn
   - id: vercel-react-best-practices/pattern-use-transition
     type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useTransition"
     description: "Usar useTransition para estados de carga en vez de useState manual"
     severity: warn
   - id: vercel-react-best-practices/pattern-use-optimistic
     type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useOptimistic"
     description: "useOptimistic estable en React 19.2 — usar para UI optimista"
     severity: warn
   - id: vercel-react-best-practices/anti-pattern-barrel-imports
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "from '@/'"
     description: "Importar directo desde archivo fuente, evitar barrel files"
     severity: warn
   - id: vercel-react-best-practices/anti-pattern-hex-classname
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "className.*#[0-9a-fA-F]{3,6}|#[0-9a-fA-F]{3,6}.*className"
     description: "Cero hex literals en className — usar design system tokens"
     severity: warn
   - id: vercel-react-best-practices/config-h-screen
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "h-screen"
     description: "NO usar h-screen — usar min-h-[100dvh] (iOS Safari viewport bug)"
     severity: warn
   - id: vercel-react-best-practices/pattern-resource-hints
     type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "preconnect"
     description: "Usar React DOM resource hints (preconnect, preload) para recursos criticos"
     severity: info
   - id: vercel-react-best-practices/pattern-content-visibility
     type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "content-visibility"
     description: "Usar content-visibility: auto para listas largas"
     severity: info

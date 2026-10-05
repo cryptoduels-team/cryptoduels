@@ -1,6 +1,6 @@
 # CryptoDuels — Fases de Implementación
 
-> Last updated: 2026-09-16 — Currency: verified against codebase 2026-09-16. Checked items confirmed present in `contracts/`, `apps/worker/src/`, `apps/web/src/`. Unchecked items remain unimplemented. PWA manifest/installability still pending.
+> Last updated: 2026-10-05 — Currency: verified against codebase 2026-10-05. RPS phase completion verified against contracts/ and apps/worker/src/. Checked items confirmed present in `contracts/`, `apps/worker/src/`, `apps/web/src/`. Unchecked items remain unimplemented. PWA manifest/installability still pending.
 
 ## Fase 1: Smart Contracts
 - [x] Setup Hardhat project con Solidity 0.8.28
@@ -89,7 +89,7 @@
 ## Post-MVP (Roadmap)
 
 ### Corto plazo
-- Más juegos instantáneos (Piedra/Papel/Tijera con resolución VRF)
+- ~~Más juegos instantáneos (Piedra/Papel/Tijera con resolución VRF)~~ ✅ **COMPLETADO** merged PR #1324 (2026-09-27) — `RockPaperScissorsPlugin` con cyclic mod-3, `distinctPair(seed, 3)` sin empates, gameType 5 integrado en `INSTANT_GAME_TYPES`.
 - Trivia/Quiz (multi-turno rápido con timer)
 - Leaderboard básico (desde eventos on-chain)
 - PWA para mobile — en curso: service worker Serwist existe (`apps/web/src/sw.ts`), manifest/installabilidad pendientes

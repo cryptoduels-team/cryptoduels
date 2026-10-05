@@ -19,63 +19,63 @@ rules:
 
   - id: react-doctor/anti-pattern-use-memo
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useMemo\\(.*=>|useMemo.*callbacks\\)"
     description: "NO usar useMemo manualmente — React Compiler activo en CryptoDuels"
     severity: error
 
   - id: react-doctor/anti-pattern-use-callback
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useCallback\\(.*=>|useCallback.*callbacks\\)"
     description: "NO usar useCallback manualmente — React Compiler activo en CryptoDuels"
     severity: error
 
   - id: react-doctor/anti-pattern-react-memo
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "React\\.memo\\(|React\\.memo\\["
     description: "NO usar React.memo — React Compiler lo maneja automaticamente"
     severity: error
 
   - id: react-doctor/anti-pattern-forward-ref
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "forwardRef"
     description: "React 19: ref como prop regular, NO usar forwardRef"
     severity: error
 
   - id: react-doctor/pattern-use-hook
     type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "use\\([^)]+\\)"
     description: "React 19: usar use(Context) en vez de useContext"
     severity: warn
 
   - id: react-doctor/pattern-use-id
     type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useId"
     description: "Usar useId() para IDs de accesibilidad, NO hardcoded IDs"
     severity: warn
 
   - id: react-doctor/pattern-use-effect-event
     type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useEffectEvent"
     description: "React 19.2: usar useEffectEvent para callbacks estables en effects"
     severity: warn
 
   - id: react-doctor/pattern-use-optimistic
     type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useOptimistic"
     description: "useOptimistic estable en React 19.2 — usar para UI optimista"
     severity: warn
 
   - id: react-doctor/pattern-use-action-state
     type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useActionState"
     description: "useActionState para form actions con estado pending/error/result"
     severity: warn
@@ -89,21 +89,21 @@ rules:
 
   - id: react-doctor/anti-pattern-strict-mode-double
     type: note
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "useEffect"
     description: "React Strict Mode invoca useEffect dos veces — las animaciones GSAP usan useGSAP que maneja esto"
     severity: info
 
   - id: react-doctor/pattern-suppress-inline
     type: pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "suppressHydrationWarning"
     description: "Usar suppressHydrationWarning solo para mismatchs esperados (dates, random IDs)"
     severity: warn
 
   - id: react-doctor/anti-pattern-three-period-ellipsis
     type: anti-pattern
-    target: "apps/web/src/**/*.{ts,tsx}"
+    target: "apps/web/src/**|apps/web/app/**/*.{ts,tsx}"
     expect: "..."
     description: "No usar tres puntos en JSX — usar react-doctor-disable-next-line si es FP de Playwright"
     severity: warn

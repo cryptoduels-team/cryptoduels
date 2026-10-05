@@ -81,10 +81,10 @@ rules:
     severity: error
 
   - id: turborepo-monorepo/anti-root-directory
-    type: anti-pattern
-    target: "railway.json"
+    type: n/a
+    target: "packages/shared/**/*.ts"
     expect: "rootDirectory"
-    description: "NEVER set rootDirectory in shared monorepo — Railway falls back to npm"
+    description: "N/A: railway.json was replaced by .railway/railway.ts (Railpack builder). rootDirectory anti-pattern documented in railway-general-knowledge skill."
     severity: error
 
   - id: turborepo-monorepo/anti-commit-turbo

@@ -55,7 +55,7 @@ rules:
 
   - id: zod-4/stringbool-env
     type: pattern
-    target: "packages/shared/src/env.ts"
+    target: "packages/shared/src/env/env-schema.ts"
     expect: "stringbool"
     description: "Environment boolean vars must use z.stringbool(), not z.coerce.boolean()"
     note: "Already implemented — z.stringbool() used in packages/shared/src/env/env-schema.ts (SIWE_VERBOSE_AUTH_LOG, BOT_ENABLED, VRF_AUTO_FULFILL_QA, TRUST_PROXY, RUN_LOAD)"
@@ -106,7 +106,7 @@ rules:
 
   - id: zod-4/web-csp-no-compile
     type: anti-pattern
-    target: "apps/web/src/**/*.ts"
+    target: "apps/web/src/**|apps/web/app/**/*.ts"
     expect: "z\\.compile\\("
     description: "apps/web must NOT use z.compile() — uses new Function(), breaks CSP. Use z.withParser() (PR #6575) if CSP-safe compilation is needed, or rely on standard parser."
     severity: error

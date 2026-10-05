@@ -34,13 +34,9 @@ rules:
     note: "pre-impl"
     severity: info
 
-  - id: expect/config/saved-flows
-    type: convention
-    target: ".expect/flows/"
-    expect: "*.yaml"
-    description: "Flows guardados se almacenan en .expect/flows/*.yaml — diff como cualquier artifact de test."
-    note: "pre-impl"
-    severity: info
+  # Removed: expect/config/saved-flows was a dummy/placeholder target (n/a type)
+  # that never matched any repo path. The .expect/flows/ runtime directory
+  # is not versioned — no rule needed.
 
   - id: expect/anti-pattern/npm-install
     type: anti-pattern

@@ -12,77 +12,77 @@ rules:
 
   - id: tanstack-query/anti-pattern/use-effect-fetch
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "useEffect.*fetch"
     description: "useEffect + useState para fetch — usar useQuery siempre"
     severity: error
 
   - id: tanstack-query/pattern/query-options
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "queryOptions"
     description: "Usar queryOptions() para definiciones tipadas compartidas entre useQuery y prefetchQuery"
     severity: warn
 
   - id: tanstack-query/anti-pattern/bare-query-key
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "queryKey.*balance"
     description: "queryKey sin address específica — usar ['wallet', 'balance', address]"
     severity: error
 
   - id: tanstack-query/anti-pattern/invalidate-all
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "invalidateQueries"
     description: "invalidateQueries() sin queryKey específico — scope siempre, nunca invalidar todo"
     severity: error
 
   - id: tanstack-query/anti-pattern/suspense-no-boundary
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "useSuspenseQuery"
     description: "useSuspenseQuery requiere <Suspense> boundary arriba del componente"
     severity: error
 
   - id: tanstack-query/anti-pattern/suspense-enabled
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "useSuspenseQuery"
     description: "useSuspenseQuery NO acepta enabled: false — usar useQuery cuando dato puede no existir"
     severity: error
 
   - id: tanstack-query/anti-pattern/bigint-structural-sharing
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "BigInt"
     description: "BigInt raw en queryFn con Wagmi — retornar string (structuralSharing requiere JSON-serializable)"
     severity: error
 
   - id: tanstack-query/pattern/query-keys-factory
     type: pattern
-    target: "apps/web/src/**/query-keys.ts"
+    target: "apps/web/src/**|apps/web/app/**/query-keys.ts"
     expect: "queryKeys"
     description: "Deben existir query key factory centralizados (lib/query-keys.ts)"
     severity: warn
 
   - id: tanstack-query/anti-pattern/dual-client-wagmi
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "new QueryClient.*WagmiProvider|QueryClient.*createConfig.*WagmiProvider"
     description: "NO crear QueryClient separado dentro de WagmiProvider — un único client compartido"
     severity: error
 
   - id: tanstack-query/pattern/mutation-invalidation
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "onSuccess"
     description: "Mutaciones deben invalidar queries relevantes en onSuccess/onSettled"
     severity: warn
 
   - id: tanstack-query/pattern/environment-manager
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "environmentManager"
     description: "Usar environmentManager.isServer() (v5.101+) en lugar de typeof window === 'undefined'"
     severity: info

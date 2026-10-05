@@ -28,7 +28,7 @@ metadata:
 
 > Actualizado: 2026-09-28 — NPM v0.1.5 estable (sin releases nuevos). Actualizado metadata version a 0.1.5, corregido `version: 0.2.0` → `0.1.5`, documentado Toaster `theme="light"` del layout real, y alineado seccion 10 con wrapper notify.ts real (signatura `notify(title, opts)` con stack cap, no `notify.success()` por metodo). Se mantuvo Sonner como alternativa preferente (shadcn official, activamente mantenida, ~400% growth en 2026).
 
-Physics-based toast notifications for React. Spring animations + gooey SVG morphing. Launched February 2026 — v0.1.5. Peer dep: React >=18. Runtime dep: `motion ^12.34.0`.
+Physics-based toast notifications for React. Spring animations + gooey SVG morphing. Launched February 2026 — v0.1.5. Peer dep: React >=18. Runtime dep: `motion ^13.4.0`.
 
 **Source:** [npm/sileo](https://registry.npmjs.org/sileo), [GitHub](https://github.com/hiaaryan/sileo) (1.6k ★), [Docs](https://sileo.aaryan.design/docs)
 
