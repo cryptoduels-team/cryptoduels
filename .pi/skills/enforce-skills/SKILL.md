@@ -49,6 +49,10 @@ Leer `AGENTS.md` (índice skill-sync, fuente única). Para cada skill:
 - **Core obligatorio**: `clean-code` se lee completa SIEMPRE, en toda tarea, sin
   excepción.
 
+Las skills nombradas arriba se resuelven contra el índice de `AGENTS.md`; si una no
+existe (renombrada o eliminada) → WARN en el manifiesto y continuar sin ella
+(fail-forward; nunca inventar contenido de una skill ausente).
+
 **Deep-read**: leer completo cada `SKILL.md` seleccionada — no resúmenes, no
 "registrar 1-2 reglas". Este comando existe para que el uso de skills no quede a
 criterio del modelo.
@@ -104,10 +108,12 @@ Desde aquí el flujo es ODD puro: el arnés autoriza, clasifica, trackea y verif
 Cuando el trabajo autorizado esté implementado y verificado (cierre ODD), ofrecer el
 PR y abrirlo **solo con autorización explícita del director** — push, PR y merge son
 siempre decisión del director, nunca automáticos. Al abrirlo, delegar a la skill
-`github-pr` (título conventional 70ch, work-units commiteados, verificación en el
-body). Si la rama ya tiene PR abierto hacia `main` → no duplicar: anotarlo y
-reportar su número existente (misma regla de reporte que un PR recién creado).
-Sin `gh`, sin remote, o si falla → WARN + continuar sin PR.
+`github-pr` **si figura en el índice de `AGENTS.md`**; si no existe, abrir el PR con
+`gh pr create` directamente respetando sus convenciones (título conventional 70ch,
+work-units commiteados, verificación en el body). Si la rama ya tiene PR abierto
+hacia `main` → no duplicar: anotarlo y reportar su número existente (misma regla de
+reporte que un PR recién creado). Sin `gh`, sin remote, o si falla → WARN +
+continuar sin PR.
 
 **Reportar el número del PR creado (`#N`) al final del output.** No invocar
 `enterprise-review` ni `/ship` automáticamente: son decisión del director.

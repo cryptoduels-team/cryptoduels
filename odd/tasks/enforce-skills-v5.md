@@ -71,6 +71,10 @@ del orquestador produce drift — hay que consumirlo, no copiarlo.
 - T6 (follow-up 2, autorizado por el director): consistencia R3-consistency-1/2 de la
   review del follow-up 1 — fuente del mapeo por zona aclarada (índice raíz + Zonas +
   AGENTS.md anidados) y reporte del número también cuando el PR ya existe.
+- T7 (follow-up 3, autorizado por el director): referencias duras a skills por nombre
+  (R3-doc-path-1/2 de la review del follow-up 2) — fail-forward explícito: las skills
+  nombradas se resuelven contra el índice de AGENTS.md; ausente → WARN y continuar.
+  `github-pr` con fallback a `gh pr create` directo si la skill no existe.
 
 ## Evidencia de verificación
 
