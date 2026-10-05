@@ -94,11 +94,16 @@ del orquestador produce drift — hay que consumirlo, no copiarlo.
   rama en Parse, re-verificada en la cola de PR), R3-doc-ref-1 (paths del manifiesto
   verificados en disco antes del handoff), R3-oddoc-claim-1 (referencias de commits
   precisadas en T6/T7 de este artefacto).
+- T10 (follow-up 6, director aplica los 3): R3-001 (fail-forward del conflict check y
+  registro del deep-read en el manifiesto), R3-002 (referencia stale a línea 48
+  eliminada de esta evidencia), R3-003 (formato skill:// anotado como
+  provider-dependiente).
 
 ## Evidencia de verificación
 
 - 2026-10-05: inspección directa — SKILL.md v5.0.0 sin pasos P0–P13, sin gates
-  (Stryker/jscpd), sin clasificación; `clean-code` core obligatorio presente (línea 48);
+  (Stryker/jscpd), sin clasificación; `clean-code` core obligatorio presente (fase
+  Match local, sección Core obligatorio);
   `auto_invoke: false` en frontmatter.
 - skill-sync: 125/127 procesadas, 2 skipped por auto_invoke=false (ship + enforce-skills);
   AGENTS.md diff = solo eliminación de la fila auto-invoke de enforce-skills.
