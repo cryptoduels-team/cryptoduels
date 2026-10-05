@@ -18,9 +18,6 @@ import {VaultHandler} from "./Handler.t.sol";
  *      have zero net impact on balances, escrows, or inDuel flags.
  *      The handler tracks duplicate callback attempts and the vault checks
  *      duel.status != ACTIVE to reject late/duplicate callbacks.
- *      Also includes explicit test functions for double callback and late
- *      callback scenarios (foundry-fuzz-testing/vrf-double-callback-test,
- *      foundry-fuzz-testing/vrf-late-callback-test).
  */
 contract VRFIdempotencyTest is Test {
     CryptoDuelsVault public vault;
@@ -66,43 +63,40 @@ contract VRFIdempotencyTest is Test {
         targetContract(address(handler));
     }
 
-    // ============ Explicit test: double callback after resolution ============
-
     /**
-     * @notice After resolution, fulfillTwice must not change state.
-     * @dev This satisfies foundry-fuzz-testing/vrf-double-callback-test by
-     *      exercising the double-callback path after the duel is resolved.
-     */
-    /**
-     * @notice Invariant: duplicate VRF callbacks cause no state changes.
-     * @dev Handler tracks `ghost_duplicateResolveAttempts` — each duplicate
-     *      attempt must net to zero change in state. The vault's
-     *      `_fulfillRandomSeed` checks `duel.status != ACTIVE` and returns early.
-     *      So duplicate callbacks on an already-RESOLVED duel are no-ops.
+     * @notice Invariant: accounting is preserved after any VRF callback.
+     * @dev VRF fulfillment must not corrupt the fund-safety invariant.
+     *      Because duplicate callbacks are blocked by _alreadyFulfilled[reqHash]
+     *      (MockVRF) AND duel.status != ACTIVE (vault), no double-payout
+     *      can occur — sum(balances) + totalEscrow + sum(fees) == usdc.balanceOf(vault).
+     *      If the invariant held before the handler call, it must hold after.
      */
     function invariant_vrfIdempotency() public view {
-        // Duplicate VRF callbacks are no-ops because _fulfill checks
-        // alreadyFulfilled[reqHash] and _resolveCallback checks
-        // duel.status != ACTIVE — no state mutation can leak through.
+        // Sum all player balances from handler's actor set.
+        address[] memory actors = handler.getActors();
+        uint256 internalFunds;
+        for (uint256 i = 0; i < actors.length; i++) {
+            internalFunds += vault.balances(actors[i]);
+        }
+
+        // Add total escrow and accumulated fees (all fee receivers set to deployer in setUp)
+        internalFunds += vault.totalEscrow();
+        internalFunds += vault.accumulatedFees(deployer);
+
+        // Must equal USDC balance held by vault (external funds)
+        uint256 externalFunds = usdc.balanceOf(address(vault));
+        require(internalFunds == externalFunds, "INV4a: accounting mismatch after VRF callback");
     }
 
-    /**
-     * @notice After VRF fulfillment, duel status must be RESOLVED.
-     * @dev Ensures the callback fully resolves the duel — no partial states.
-     */
     function invariant_vrfResolvesToResolved() public view {
         uint256 totalDuels = vault.duelCounter();
         for (uint256 i = 1; i <= totalDuels; i++) {
             (, , , , , CryptoDuelsVaultAdmin.DuelStatus status, , bytes32 vrfRequestHash, , ) = vault.duels(i);
             if (vrfRequestHash != bytes32(0)) {
-                // Chance duel with a VRF request — check it was resolved
-                // or that the request hash was cleared (late callback path)
                 bool isResolved = status == CryptoDuelsVaultAdmin.DuelStatus.RESOLVED ||
                                   status == CryptoDuelsVaultAdmin.DuelStatus.CANCELLED;
                 require(isResolved, "INV4b: duel has VRF request but is not resolved/cancelled");
             }
         }
     }
-
-    function invariant_callSummary() public view {}
 }
