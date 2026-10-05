@@ -110,13 +110,25 @@ function matchGlob(filePath, segs) {
 function buildDirFileCache(root) {
   const cache = new Map();
   const visitedReal = new Set(); // track visited real dirs to avoid symlink loops
+  // Store a file under every ancestor dir so ** globs find it.
+  const cacheFile = (relPath) => {
+    let d = path.posix.dirname(relPath) === '.' ? '' : path.posix.dirname(relPath);
+    for (;;) {
+      if (!cache.has(d)) cache.set(d, []);
+      cache.get(d).push(relPath);
+      if (d === '') break;
+      const slash = d.lastIndexOf('/');
+      d = slash === -1 ? '' : d.slice(0, slash);
+    }
+  };
   function walk(dir, relDir) {
     try {
       const entries = fs.readdirSync(dir, { withFileTypes: true });
       for (const e of entries) {
         if (e.isSymbolicLink()) {
-          // Dereference symlinks: only walk into dir symlinks (track to avoid
-          // loops). A dangling symlink must not abort the whole walk — skip it.
+          // Dereference symlinks: walk dir symlinks (loop-tracked) and cache
+          // file symlinks like regular files. A dangling symlink must not
+          // abort the whole walk — skip it.
           try {
             const resolved = fs.realpathSync(path.join(dir, e.name));
             if (visitedReal.has(resolved)) continue; // avoid infinite loop
@@ -124,6 +136,8 @@ function buildDirFileCache(root) {
             if (stat.isDirectory()) {
               visitedReal.add(resolved);
               walk(path.join(dir, e.name), relDir ? `${relDir}/${e.name}` : e.name);
+            } else if (stat.isFile()) {
+              cacheFile(relDir ? `${relDir}/${e.name}` : e.name);
             }
           } catch {
             continue; // dangling/broken symlink — skip, keep walking
@@ -134,16 +148,7 @@ function buildDirFileCache(root) {
         if (e.isDirectory()) {
           walk(full, relDir ? `${relDir}/${e.name}` : e.name);
         } else {
-          const relPath = relDir ? `${relDir}/${e.name}` : e.name;
-          // store under every ancestor dir so ** glob finds it
-          let d = relDir || '';
-          for (;;) {
-            if (!cache.has(d)) cache.set(d, []);
-            cache.get(d).push(relPath);
-            if (d === '') break;
-            const slash = d.lastIndexOf('/');
-            d = slash === -1 ? '' : d.slice(0, slash);
-          }
+          cacheFile(relDir ? `${relDir}/${e.name}` : e.name);
         }
       }
     } catch {
