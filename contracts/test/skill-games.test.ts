@@ -8,6 +8,7 @@ import {
   parseUnits,
   toBytes,
 } from 'viem';
+import { assertCEIOrder } from './helpers/assertions.js';
 import { DUEL_FIELD, DuelStatus, TIER_1 } from './helpers/constants.js';
 import { deployFixture, withDepositsFixture } from './helpers/fixtures.js';
 
@@ -46,35 +47,6 @@ async function withActiveSkillDuelFixture() {
   );
 
   return { ...base, duelId: 1n };
-}
-
-/**
- * Helper: create skill duel + request + fulfill VRF, return (vault, vrfCoordinator,
- * vrfRequestHash, seed). Both players have 100 USDC deposits.
- */
-async function _withFulfilledSkillDuelFixture() {
-  const base = await withSkillGameFixture();
-
-  // Create skill duel — no VRF at creation (lazy)
-  await base.vault.write.createDuel(
-    [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
-    { account: base.operator.account },
-  );
-
-  // Request the seed lazily
-  await base.vault.write.requestDuelSeed([1n], {
-    account: base.operator.account,
-    value: parseUnits('0.02', 18),
-  });
-
-  const duel = await base.vault.read.duels([1n]);
-  const reqHash = duel[DUEL_FIELD.vrfRequestHash];
-
-  // Fulfill with seed=42
-  const seed = 42n;
-  await base.vrfCoordinator.write.fulfillRandomSeed([base.vault.address, reqHash, seed]);
-
-  return { ...base, duelId: 1n, vrfRequestHash: reqHash, seed };
 }
 
 /** Accounting invariant checker. */
@@ -500,9 +472,9 @@ describe('Skill Games', () => {
     });
 
     it('emits SkillDuelResolved event', async () => {
-      const { vault, operator, publicClient } = await withActiveSkillDuelFixture();
+      const { vault, operator, publicClient, duelId } = await withActiveSkillDuelFixture();
 
-      const hash = await vault.write.resolveSkillDuel([1n, 1, REPLAY_HASH], {
+      const hash = await vault.write.resolveSkillDuel([duelId, 1, REPLAY_HASH], {
         account: operator.account,
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
@@ -533,27 +505,7 @@ describe('Skill Games', () => {
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
 
-      let resolvedIdx = -1;
-      let firstFeeIdx = -1;
-      for (let i = 0; i < receipt.logs.length; i++) {
-        try {
-          const decoded = decodeEventLog({
-            abi: vault.abi,
-            data: receipt.logs[i].data,
-            topics: receipt.logs[i].topics,
-          });
-          if (decoded.eventName === 'SkillDuelResolved' && resolvedIdx < 0) resolvedIdx = i;
-          if (decoded.eventName === 'FeesAccumulated' && firstFeeIdx < 0) firstFeeIdx = i;
-        } catch {
-          // Non-vault log, skip.
-        }
-      }
-      assert.ok(resolvedIdx >= 0, 'SkillDuelResolved event should be present');
-      assert.ok(firstFeeIdx >= 0, 'At least one FeesAccumulated event should be present');
-      assert.ok(
-        resolvedIdx < firstFeeIdx,
-        `CEI violation: SkillDuelResolved (idx ${resolvedIdx}) should emit BEFORE FeesAccumulated (idx ${firstFeeIdx})`,
-      );
+      assertCEIOrder({ receipt, vaultAbi: vault.abi, resolutionEvent: 'SkillDuelResolved' });
     });
 
     // ─── Reverts ────────────────────────────────────────────────────
@@ -825,6 +777,28 @@ describe('Skill Games', () => {
       // Status resolved
       const duelAfter = await vault.read.duels([1n]);
       assert.equal(duelAfter[DUEL_FIELD.status], DuelStatus.RESOLVED);
+    });
+
+    it('CEI order: SkillDuelDrawDecided emits BEFORE FeesAccumulated', async () => {
+      // Mirrors the resolveSkillDuel CEI test (Engram #1559): emit event
+      // BEFORE _distributeFee so resolution logs always precede fee logs.
+      const { vault, operator, publicClient, duelId } = await withFulfilledSkillDuelFixture();
+
+      const hash = await vault.write.resolveSkillDraw([duelId, REPLAY_HASH], {
+        account: operator.account,
+      });
+      const receipt = await publicClient.waitForTransactionReceipt({ hash });
+
+      assertCEIOrder({ receipt, vaultAbi: vault.abi, resolutionEvent: 'SkillDuelDrawDecided' });
+    });
+
+    it('decrements activeDuelCount to zero after draw resolution', async () => {
+      // Explicit fail-fast state assertion: the accounting invariant could
+      // pass with a wrong counter as long as the money adds up.
+      const { vault, operator } = await withFulfilledSkillDuelFixture();
+      assert.equal(await vault.read.activeDuelCount(), 1n);
+      await vault.write.resolveSkillDraw([1n, REPLAY_HASH], { account: operator.account });
+      assert.equal(await vault.read.activeDuelCount(), 0n);
     });
 
     it('emits SkillDuelDrawDecided event', async () => {

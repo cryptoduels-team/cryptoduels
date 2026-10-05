@@ -46,6 +46,8 @@ abstract contract CryptoDuelsVaultSkill is
     error InvalidWinner(uint8 winner);
     error NotSkillGame(uint256 duelId);
     error InvalidReplayHash();
+    error DuelNotSettleable(CryptoDuelsVaultAdmin.DuelStatus currentStatus);
+    error EscrowUnderflow(uint256 pot, uint256 totalEscrow);
 
     // ─── Constructor ──────────────────────────────────────────────────
     /// @custom:oz-upgrades-unsafe-allow constructor
@@ -86,24 +88,54 @@ abstract contract CryptoDuelsVaultSkill is
     }
 
     // ─── VRF Resolution ─────────────────────────────────────────────────
-    /// @dev Shared resolution logic — used by VRF callback and skill draw resolution.
+    /// @dev Resolution logic for VRF-decided (chance) duels. Called from the
+    ///      VRF callback in CryptoDuelsVault after the seed is fulfilled.
     function _resolveDuelWithSeed(uint256 duelId, uint256 seed) internal {
         Duel storage duel = duels[duelId];
         uint8 winner = IGameResolver(gameResolver).resolve(duel.gameType, seed);
+        address winnerAddr = winner == 1 ? duel.player1 : duel.player2;
+        (uint256 prize, uint256 fee) = _settleDuel(duel, winnerAddr);
+        emit DuelResolved(duelId, winnerAddr, seed, duel.gameType, prize, fee);
+        if (fee > 0) _distributeFee(fee);
+        activeDuelCount--;
+    }
+
+    /**
+     * @notice Settle a duel's accounting exactly once. The duel MUST be
+     *         `ACTIVE` — enforced by both the caller and this function
+     *         (reverts `DuelNotSettleable` if the status has changed) — and
+     *         callers MUST emit their typed resolution event AFTER this call
+     *         and distribute fees only after the emit, so resolution logs
+     *         always precede `FeesAccumulated` logs.
+     * @dev Single source of truth for settlement accounting. Pure state
+     *      transition — no events and no external calls — but mutates
+     *      vault-level state beyond the `duel` struct (`inDuel`, `balances`,
+     *      `totalEscrow` live in the admin parent), so it only ever runs
+     *      against a storage duel of this vault. Fail-safe guards: reverts
+     *      unless the duel is `ACTIVE` and escrow covers the pot, so a
+     *      future call site cannot double-credit or corrupt escrow.
+     * @return prize Winner credit (pot minus fee).
+     * @return fee Operator fee charged on the pot (0 when tier feeBps is 0).
+     */
+    function _settleDuel(
+        Duel storage duel,
+        address winnerAddr
+    ) internal returns (uint256 prize, uint256 fee) {
+        if (duel.status != DuelStatus.ACTIVE) revert DuelNotSettleable(duel.status);
         TierConfig memory tier = tiers[duel.tier];
         uint256 pot = duel.amount * 2;
-        uint256 fee = (pot * tier.feeBps) / 10_000;
-        uint256 prize = pot - fee;
-        address winnerAddr = winner == 1 ? duel.player1 : duel.player2;
+        if (totalEscrow < pot) revert EscrowUnderflow(pot, totalEscrow);
+        fee = (pot * tier.feeBps) / 10_000;
+        prize = pot - fee;
         duel.status = DuelStatus.RESOLVED;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
         balances[winnerAddr] += prize;
         totalEscrow -= pot;
+        // Defensive: clears a stale VRF request hash — set at creation for
+        // chance duels, or via requestDuelSeed if an admin flipped a skill
+        // duel to chance mid-flight (the callback then resolves it here).
         duel.vrfRequestHash = bytes32(0);
-        emit DuelResolved(duelId, winnerAddr, seed, duel.gameType, prize, fee);
-        if (fee > 0) _distributeFee(fee);
-        activeDuelCount--;
     }
 
     /// @dev Accumulate fee: 20% RON, 20% Treasury, 60% Ops (remainder avoids rounding loss).
@@ -133,18 +165,8 @@ abstract contract CryptoDuelsVaultSkill is
         if (winner != 1 && winner != 2) revert InvalidWinner(winner);
         if (replayHash == bytes32(0)) revert InvalidReplayHash();
 
-        duel.status = DuelStatus.RESOLVED;
         address winnerAddr = winner == 1 ? duel.player1 : duel.player2;
-        TierConfig memory tier = tiers[duel.tier];
-        uint256 pot = duel.amount * 2;
-        uint256 fee = (pot * tier.feeBps) / 10_000;
-        uint256 prize = pot - fee;
-
-        balances[winnerAddr] += prize;
-        totalEscrow -= pot;
-        inDuel[duel.player1] = false;
-        inDuel[duel.player2] = false;
-        duel.vrfRequestHash = bytes32(0); // defensive: clears if admin flipped setSkillGameType mid-flight on a chance duel
+        (uint256 prize, uint256 fee) = _settleDuel(duel, winnerAddr);
         emit SkillDuelResolved(duelId, winnerAddr, replayHash, duel.gameType, prize, fee);
         if (fee > 0) _distributeFee(fee);
         activeDuelCount--;
@@ -170,19 +192,8 @@ abstract contract CryptoDuelsVaultSkill is
 
         duel.drawSeed = 0;
         duel.drawSeedStored = false;
-        duel.status = DuelStatus.RESOLVED;
-        duel.vrfRequestHash = bytes32(0); // same defensive clear as resolveSkillDuel
-
         address winnerAddr = winner == 1 ? duel.player1 : duel.player2;
-        TierConfig memory tier = tiers[duel.tier];
-        uint256 pot = duel.amount * 2;
-        uint256 fee = (pot * tier.feeBps) / 10_000;
-        uint256 prize = pot - fee;
-
-        balances[winnerAddr] += prize;
-        totalEscrow -= pot;
-        inDuel[duel.player1] = false;
-        inDuel[duel.player2] = false;
+        (uint256 prize, uint256 fee) = _settleDuel(duel, winnerAddr);
         emit SkillDuelDrawDecided(duelId, winner, replayHash, duel.gameType, prize, fee, seed);
         if (fee > 0) _distributeFee(fee);
         activeDuelCount--;
