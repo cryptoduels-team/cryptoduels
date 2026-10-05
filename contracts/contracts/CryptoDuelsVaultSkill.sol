@@ -122,8 +122,9 @@ abstract contract CryptoDuelsVaultSkill is
         inDuel[duel.player2] = false;
         balances[winnerAddr] += prize;
         totalEscrow -= pot;
-        // Defensive: clears a stale VRF request if an admin flipped
-        // setSkillGameType mid-flight on a chance duel.
+        // Defensive: clears a stale VRF request hash — set at creation for
+        // chance duels, or via requestDuelSeed if an admin flipped a skill
+        // duel to chance mid-flight (the callback then resolves it here).
         duel.vrfRequestHash = bytes32(0);
     }
 
