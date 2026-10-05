@@ -8,6 +8,7 @@ import {
   parseUnits,
   toBytes,
 } from 'viem';
+import { assertAccountingInvariant, assertCEIOrder } from './helpers/assertions.js';
 import { DUEL_FIELD, DuelStatus, TIER_1 } from './helpers/constants.js';
 import { deployFixture, withDepositsFixture } from './helpers/fixtures.js';
 
@@ -533,27 +534,7 @@ describe('Skill Games', () => {
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
 
-      let resolvedIdx = -1;
-      let firstFeeIdx = -1;
-      for (let i = 0; i < receipt.logs.length; i++) {
-        try {
-          const decoded = decodeEventLog({
-            abi: vault.abi,
-            data: receipt.logs[i].data,
-            topics: receipt.logs[i].topics,
-          });
-          if (decoded.eventName === 'SkillDuelResolved' && resolvedIdx < 0) resolvedIdx = i;
-          if (decoded.eventName === 'FeesAccumulated' && firstFeeIdx < 0) firstFeeIdx = i;
-        } catch {
-          // Non-vault log, skip.
-        }
-      }
-      assert.ok(resolvedIdx >= 0, 'SkillDuelResolved event should be present');
-      assert.ok(firstFeeIdx >= 0, 'At least one FeesAccumulated event should be present');
-      assert.ok(
-        resolvedIdx < firstFeeIdx,
-        `CEI violation: SkillDuelResolved (idx ${resolvedIdx}) should emit BEFORE FeesAccumulated (idx ${firstFeeIdx})`,
-      );
+      assertCEIOrder({ receipt, vaultAbi: vault.abi, resolutionEvent: 'SkillDuelResolved' });
     });
 
     // ─── Reverts ────────────────────────────────────────────────────
@@ -837,27 +818,7 @@ describe('Skill Games', () => {
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
 
-      let resolvedIdx = -1;
-      let firstFeeIdx = -1;
-      for (let i = 0; i < receipt.logs.length; i++) {
-        try {
-          const decoded = decodeEventLog({
-            abi: vault.abi,
-            data: receipt.logs[i].data,
-            topics: receipt.logs[i].topics,
-          });
-          if (decoded.eventName === 'SkillDuelDrawDecided' && resolvedIdx < 0) resolvedIdx = i;
-          if (decoded.eventName === 'FeesAccumulated' && firstFeeIdx < 0) firstFeeIdx = i;
-        } catch {
-          // Non-vault log, skip.
-        }
-      }
-      assert.ok(resolvedIdx >= 0, 'SkillDuelDrawDecided event should be present');
-      assert.ok(firstFeeIdx >= 0, 'At least one FeesAccumulated event should be present');
-      assert.ok(
-        resolvedIdx < firstFeeIdx,
-        `CEI violation: SkillDuelDrawDecided (idx ${resolvedIdx}) should emit BEFORE FeesAccumulated (idx ${firstFeeIdx})`,
-      );
+      assertCEIOrder({ receipt, vaultAbi: vault.abi, resolutionEvent: 'SkillDuelDrawDecided' });
     });
 
     it('decrements activeDuelCount to zero after draw resolution', async () => {

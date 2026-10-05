@@ -101,10 +101,9 @@ abstract contract CryptoDuelsVaultSkill is
     }
 
     /**
-     * @notice Settle a duel's accounting exactly once, regardless of which
-     *         resolution path decided the winner.
      * @notice Settle a duel's accounting exactly once. The duel MUST be
-     *         `ACTIVE` (callers revert `DuelNotActive` before calling), and
+     *         `ACTIVE` — enforced by both the caller and this function
+     *         (reverts `DuelNotSettleable` if the status has changed) — and
      *         callers MUST emit their typed resolution event AFTER this call
      *         and distribute fees only after the emit, so resolution logs
      *         always precede `FeesAccumulated` logs.
@@ -125,13 +124,13 @@ abstract contract CryptoDuelsVaultSkill is
         if (duel.status != DuelStatus.ACTIVE) revert DuelNotSettleable(duel.status);
         TierConfig memory tier = tiers[duel.tier];
         uint256 pot = duel.amount * 2;
+        if (totalEscrow < pot) revert EscrowUnderflow(pot, totalEscrow);
         fee = (pot * tier.feeBps) / 10_000;
         prize = pot - fee;
         duel.status = DuelStatus.RESOLVED;
         inDuel[duel.player1] = false;
         inDuel[duel.player2] = false;
         balances[winnerAddr] += prize;
-        if (totalEscrow < pot) revert EscrowUnderflow(pot, totalEscrow);
         totalEscrow -= pot;
         // Defensive: clears a stale VRF request hash — set at creation for
         // chance duels, or via requestDuelSeed if an admin flipped a skill

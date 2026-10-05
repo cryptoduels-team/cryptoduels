@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { type Abi, decodeEventLog } from 'viem';
 import type { deployFixture } from './fixtures.js';
 
 type Fixture = Awaited<ReturnType<typeof deployFixture>>;
@@ -43,5 +44,44 @@ export async function assertAccountingInvariant(opts: {
     sumBalances + escrow + sumFees,
     contractUsdc,
     `INV-Accounting violated: balances(${sumBalances}) + escrow(${escrow}) + fees(${sumFees}) = ${sumBalances + escrow + sumFees} != USDC(${contractUsdc})`,
+  );
+}
+
+/**
+ * CEI log-order contract (Engram #1559): the resolution event of any duel
+ * settlement path must land BEFORE the first `FeesAccumulated` event, so any
+ * future external interaction inside fee distribution cannot run before the
+ * state-change event is on chain.
+ *
+ * Single source of truth shared by the three settlement-path tests
+ * (VRF chance, resolveSkillDuel, resolveSkillDraw).
+ */
+export function assertCEIOrder(opts: {
+  receipt: { logs: readonly { data: `0x${string}`; topics: readonly `0x${string}`[] }[] };
+  vaultAbi: Abi;
+  resolutionEvent: string;
+}): void {
+  const { receipt, vaultAbi, resolutionEvent } = opts;
+
+  let resolvedIdx = -1;
+  let firstFeeIdx = -1;
+  for (let i = 0; i < receipt.logs.length; i++) {
+    try {
+      const decoded = decodeEventLog({
+        abi: vaultAbi,
+        data: receipt.logs[i].data,
+        topics: receipt.logs[i].topics as never,
+      });
+      if (decoded.eventName === resolutionEvent && resolvedIdx < 0) resolvedIdx = i;
+      if (decoded.eventName === 'FeesAccumulated' && firstFeeIdx < 0) firstFeeIdx = i;
+    } catch {
+      // Non-vault log, skip.
+    }
+  }
+  assert.ok(resolvedIdx >= 0, `${resolutionEvent} event should be present`);
+  assert.ok(firstFeeIdx >= 0, 'At least one FeesAccumulated event should be present');
+  assert.ok(
+    resolvedIdx < firstFeeIdx,
+    `CEI violation: ${resolutionEvent} (idx ${resolvedIdx}) should emit BEFORE FeesAccumulated (idx ${firstFeeIdx})`,
   );
 }
