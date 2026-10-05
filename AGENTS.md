@@ -18,7 +18,6 @@ Skills ubicadas en `.pi/skills/` (registro del proyecto). Pi las carga via `.pi/
 | security audit | `bountyforge` | audit, bug bounty, check for vulns, find bugs, security review, CVSS, HackerO... |
 | revisar diff multidimension | `code-review` | revisar codigo o PR de forma agnostica al agente |
 | Use when the user requests deployment actions like \"deploy my app\", \"deploy and give me the link\", \"push this live\", or \"create a preview deployment\" | `deploy-to-vercel` |  |
-| iniciar tarea compleja | `enforce-skills` | cuando inicies una tarea multi-archivo, necesites cargar skills antes de impl... |
 | review PR enterprise | `enterprise-review` | cuando hagas review de PR enterprise o necesites validacion production-ready |
 | Trigger: When creating PRs, writing PR descriptions, or using gh CLI for pull requests | `github-pr` |  |
 | investigar tema nuevo | `learn` | cuando investigues un tema nuevo y necesites crear una skill |

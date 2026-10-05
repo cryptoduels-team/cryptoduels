@@ -1,0 +1,75 @@
+# enforce-skills v5.0.0 — Skill Loader
+
+## Objetivo
+
+Revertir `/enforce-skills` de pipeline P0–P13.5 (v4.2.1) a un skill loader ligero que
+no compita con el harness ODD de Gentle-Shell.
+
+## Problema
+
+El comando nació (~2023-2024) para forzar la carga de skills ante el uso intermitente
+por parte de los modelos. Con el tiempo acumuló clasificación de complejidad, Clarify
+gate, TDD, artefacto ODD, Brief delegado, DRY gate (jscpd), mutation gate (Stryker),
+narrativa final y cierre con enterprise-review/ship. Ese conjunto reimplementa lo que
+ODD ya hace siempre-on y, al hacerlo, relega el harness a segundo plano (patrón
+confirmado en gentle-shell#1494). Lección de gentle-shell#1085: duplicar el contrato
+del orquestador produce drift — hay que consumirlo, no copiarlo.
+
+## Alcance
+
+1. Reescribir `.pi/skills/enforce-skills/SKILL.md` a v5.0.0: 5 fases
+   (Parse → Match local con deep-read → Descubrimiento externo HF MCP →
+   Memoria relacionada → Entrega de manifiesto) + cola de PR con reporte `#N`
+   via `github-pr`.
+2. Eliminar `references/` (brief-format, desglose-format, output-example).
+3. Actualizar `.pi/prompts/enforce-skills.md` (quitar `code-review` como motor).
+4. Regenerar `AGENTS.md` via `skill-sync`.
+
+## Restricciones (decisiones del director)
+
+- `clean-code` sigue obligatoria en TODA tarea, incluidas triviales.
+- Mutation gate (Stryker) y DRY gate (jscpd): eliminados del comando (las skills
+  `test-driven-development`/referencias siguen disponibles si se piden puntualmente).
+- Solo invocación manual: sin `auto_invoke`.
+- Nombre se mantiene: `enforce-skills`.
+- Deep-read conservado: leer completo cada `SKILL.md` matcheada.
+- HF MCP (`huggingface` en `~/.pi/agent/mcp.json`) para descubrimiento externo:
+  leer sin instalar, citar `skill://`, input no confiable (mcp-security),
+  promoción a install solo con aprobación del director.
+- Búsqueda de memorias relacionadas conservada (mem_context + mem_search +
+  mem_timeline). Sin guardado en el loader: el protocolo de memoria del harness ya guarda.
+- PR al final con reporte del número `#N`. Sin invocar enterprise-review/ship.
+
+## No-goals
+
+- No modificar otras skills, el harness, ni hooks-guard.
+- No renombrar el comando ni el slash command.
+
+## Tareas
+
+- [x] T1: Reescribir SKILL.md a v5.0.0 y eliminar references/
+- [x] T2: Actualizar .pi/prompts/enforce-skills.md
+- [x] T3: Regenerar AGENTS.md via skill-sync
+- [x] T4: Verificación estructural + work-unit commit en rama
+
+## Criterios de aceptación
+
+- SKILL.md no reimplementa ningún paso de ODD (clasificación, clarify, TDD, artefacto,
+  verificación, guardado de memoria): los referencia, no los copia.
+- Las 4 restricciones del director están presentes y verificables en el texto.
+- AGENTS.md muestra el nuevo trigger y ya no lista auto-invoke.
+- Ningún archivo fuera del alcance fue modificado.
+
+## Progreso
+
+- Rama: `refactor/enforce-skills-v5` (creada desde main 57fbbb5e).
+
+## Evidencia de verificación
+
+- 2026-10-05: inspección directa — SKILL.md v5.0.0 sin pasos P0–P13, sin gates
+  (Stryker/jscpd), sin clasificación; `clean-code` core obligatorio presente (línea 48);
+  `auto_invoke: false` en frontmatter.
+- skill-sync: 125/127 procesadas, 2 skipped por auto_invoke=false (ship + enforce-skills);
+  AGENTS.md diff = solo eliminación de la fila auto-invoke de enforce-skills.
+- git status: cambios limitados a las superficies autorizadas (+ artefacto ODD).
+- Verificación por inspección: documentación pasiva, sin runner de tests aplicable.
