@@ -18,7 +18,14 @@
  */
 
 import 'dotenv/config';
-import { createPublicClient, createWalletClient, http, parseAbi } from 'viem';
+import {
+  type Address,
+  createPublicClient,
+  createWalletClient,
+  http,
+  isAddress,
+  parseAbi,
+} from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { ronin } from '../lib/ronin.js';
 
@@ -29,8 +36,18 @@ function parsePrivateKey(raw: string): `0x${string}` {
   return raw as `0x${string}`;
 }
 
-// --- Contract addresses (mainnet) ---
-const VAULT_ADDRESS = '0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e';
+// --- Contract addresses (resolved from .env) ---
+const vaultRaw = process.env.VAULT_ADDRESS;
+if (!vaultRaw) {
+  console.error('ERROR: VAULT_ADDRESS not set in .env');
+  console.error('  Set VAULT_ADDRESS=<CryptoDuelsVault proxy address> in .env');
+  process.exit(1);
+}
+if (!isAddress(vaultRaw)) {
+  console.error(`ERROR: VAULT_ADDRESS is not a valid Ethereum address: ${vaultRaw}`);
+  process.exit(1);
+}
+const VAULT_ADDRESS: Address = vaultRaw as Address;
 
 const vaultAbi = parseAbi([
   'function paused() view returns (bool)',
@@ -57,6 +74,26 @@ async function main(): Promise<void> {
   const account = privateKeyToAccount(privateKey);
   const publicClient = createPublicClient({ chain: ronin, transport: http(rpcUrl) });
   const walletClient = createWalletClient({ account, chain: ronin, transport: http(rpcUrl) });
+
+  // --- Pre-flight: verify chainId is Ronin mainnet (2020) ---
+  const cid = await publicClient.getChainId();
+  if (cid !== 2020) {
+    console.error(
+      `ERROR: chainId is ${cid}, expected 2020 (Ronin mainnet). ` +
+        'Verify RONIN_RPC_URL points to Ronin mainnet.\n',
+    );
+    process.exit(1);
+  }
+
+  // --- Pre-flight: verify vault has deployed code ---
+  const vaultCode = await publicClient.getCode({ address: VAULT_ADDRESS });
+  if (vaultCode === undefined || vaultCode === '0x') {
+    console.error(
+      `ERROR: VAULT_ADDRESS has no deployed code at ${VAULT_ADDRESS}. ` +
+        'Verify the address and network.\n',
+    );
+    process.exit(1);
+  }
 
   const blockNumber = await publicClient.getBlockNumber();
   console.log(`\n[EMERGENCY] Ronin mainnet, block #${blockNumber}\n`);
