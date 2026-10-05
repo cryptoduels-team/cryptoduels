@@ -11,10 +11,9 @@ import { MatchmakingQueue } from '../matchmaking/queue.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
-import { EventProcessor } from './processor.js';
+import { EventProcessor, MAX_PROCESSED_EVENTS } from './processor.js';
 
 // Mirror of `processor.ts:46`. Drift breaks cleanup invariant assertions.
-const MAX_PROCESSED_EVENTS = 10_000;
 
 const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const PLAYER = '0x1111111111111111111111111111111111111111' as `0x${string}`;

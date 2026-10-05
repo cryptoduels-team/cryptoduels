@@ -1,5 +1,5 @@
 /**
- * EventProcessor mutation coverage — type narrowing + VRF tracking + cleanup.
+ * EventProcessor mutation-coverage survivors — behavioral invariants pinned.
  *
  * Covers: toGameType discrimination (bigint vs number, invalid type),
  * processedEvents map dedup, VRF tracking conditional paths.
@@ -47,7 +47,7 @@ import { MatchmakingQueue } from '../matchmaking/queue.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
-import { EventProcessor } from './processor.js';
+import { EventProcessor, MAX_PROCESSED_EVENTS } from './processor.js';
 
 const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const TX_HASH =
@@ -174,7 +174,7 @@ describe('EventProcessor mutation coverage', () => {
      * instant-game duel:resolving notify) must NOT run.
      */
     it('invalid gameType causes per-log error handling (does not crash batch)', async () => {
-      // Forge a log whose decoded gameType is NOT in VALID_GAME_TYPES.
+      // Forge a log whose decoded gameType is NOT in KNOWN_GAME_TYPE_VALUES.
       // We send gameType=99 (out of enum). encodeEventTopics will accept
       // any uint8; processor's toGameType throws.
       const ctx = createTestContext();
@@ -203,10 +203,12 @@ describe('EventProcessor mutation coverage', () => {
 
       await ctx.processor.processLogs([validLog, invalidLog]);
 
-      // Both duels registered: the command handler runs before toGameType
-      // validation throws for the invalid one.
+      // Contract change (R3b): toGameType validation now runs BEFORE the
+      // command handler mutates state — the invalid duel is never registered,
+      // its dedup key is released by processLogs, and the event retries on
+      // the next poll. Only the valid duel exists in state.
       expect(ctx.duelState.getDuel('1')).toBeDefined();
-      expect(ctx.duelState.getDuel('2')).toBeDefined();
+      expect(ctx.duelState.getDuel('2')).toBeUndefined();
 
       // The invalid duel must NOT leak into instant-game routing.
       const resolving = vi
@@ -608,9 +610,9 @@ describe('EventProcessor mutation coverage', () => {
       expect(dedupSetOf(ctx.processor).size).toBe(6_000);
 
       await ctx.processor.processLogs(batch(6_000, 4_000));
-      expect(dedupSetOf(ctx.processor).size).toBe(10_000);
+      expect(dedupSetOf(ctx.processor).size).toBe(MAX_PROCESSED_EVENTS);
 
-      await ctx.processor.processLogs(batch(10_000, 1));
+      await ctx.processor.processLogs(batch(MAX_PROCESSED_EVENTS, 1));
       expect(dedupSetOf(ctx.processor).size).toBe(5_000);
     }, 60_000);
   });

@@ -1,0 +1,14 @@
+{
+  "meta": {
+    "schemaVersion": 1,
+    "chain": "saigon",
+    "chainId": 202601,
+    "vaultAddress": "0xf46e56fd9db7b3d6cb1ef27baa94c14438f27b7e",
+    "eventName": "SkillDuelDrawDecided",
+    "fromBlock": "46929077",
+    "toBlock": "55929077",
+    "capturedAt": "2026-10-04T19:18:02.551Z",
+    "count": 0
+  },
+  "logs": []
+}

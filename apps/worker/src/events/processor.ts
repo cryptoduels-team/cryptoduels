@@ -4,7 +4,7 @@
  * to domain handlers using txHash+logIndex deduplication.
  */
 
-import { GameType } from '@cryptoduels/shared/types/duel';
+import { GameType, KNOWN_GAME_TYPE_VALUES } from '@cryptoduels/shared/types/duel';
 import type { Log, PublicClient } from 'viem';
 import { decodeEventLog } from 'viem';
 import type { ChessGameManager } from '../chess/game-manager.js';
@@ -33,26 +33,31 @@ import type {
   WithdrawnArgs,
 } from './types.js';
 
-/** Valid GameType numeric values, derived from the shared enum. */
-const VALID_GAME_TYPES = new Set<number>(Object.values(GameType));
-
 /** Validate and convert a raw bigint/number to a typed GameType. */
 function toGameType(raw: number | bigint): GameType {
   // Stryker disable next-line ConditionalExpression,EqualityOperator: equivalent — uint8 gameType always decodes to a number via viem, so the bigint coercion branch is unreachable from event processing
   const n = typeof raw === 'bigint' ? Number(raw) : raw;
-  if (!VALID_GAME_TYPES.has(n)) {
+  if (!KNOWN_GAME_TYPE_VALUES.has(n)) {
     // Stryker disable next-line CallExpression: equivalent — processLogs' catch stringifies a non-Error throw into the same telemetry path, so the Error value is unobservable
     throw new Error(`Unknown gameType: ${n}`);
   }
   return n as GameType;
 }
 
-/** Max size of dedup set before cleanup (oldest entries removed) */
-const MAX_PROCESSED_EVENTS = 10_000;
+/** Dedup set bound: past this, oldest keys are evicted (halved) — see processLog. */
+export const MAX_PROCESSED_EVENTS = 10_000;
 
 export class EventProcessor {
   /** Set of processed event keys (txHash:logIndex) for deduplication */
   private readonly processedEvents = new Set<string>();
+
+  /**
+   * DuelIds whose seed-stored no-bus error was already logged (spam guard).
+   * Bounded: cleared when it crosses the cap so a permanently missing bus
+   * degrades to periodic re-logging instead of unbounded memory growth.
+   */
+  private readonly seedStoredNoBusWarned = new Set<string>();
+  private static readonly SEED_STORED_WARN_CAP = 1_000;
 
   constructor(
     private readonly duelState: DuelStateManager,
@@ -96,8 +101,9 @@ export class EventProcessor {
           // defensively. The worst case is processing a reverted event, which
           // is bounded by idempotent handlers (same end state on replay).
           logger.warn('events:receipt_check_failed', { txHash });
-          // Stryker disable next-line CallExpression: equivalent — with no set(true) the map simply lacks the key, and processLogs skips only on has && !get, so the event is processed either way
-          receiptStatus.set(txHash, true); // assume success, process defensively
+          // Defensive mode: NO set(true) here — an absent key passes the
+          // has() && !get() gate below, so the event is processed identically
+          // while the map stays free of phantom successes.
         }
       }),
     );
@@ -204,12 +210,26 @@ export class EventProcessor {
       case 'DuelSeedStored':
         this.handleDuelSeedStored(args as unknown as DomainEvents['DuelSeedStored']);
         break;
+      default:
+        // Defensive: viem decoded an event the switch does not route — the
+        // topic0 map filters unknown selectors upstream, so reaching here means
+        // vaultAbi knows the event but the processor does not. Intentional
+        // soft-drop: warn (not error/rethrow) because the event caused no state
+        // mutation, is not deduped-retried, and a contract upgrade adding events
+        // is a planned-change scenario, not an incident. Monitor
+        // events:unhandled_event — a sustained count after an upgrade means a
+        // handler is missing.
+        logger.warn('events:unhandled_event', { eventName: decoded.eventName });
     }
   }
 
   // @security Processes on-chain DuelCreated event. Entry amounts escrowed
   // in Vault contract. Registers duel in local state and tracks VRF request.
   private async handleDuelCreated(args: DuelCreatedArgs, log: Log): Promise<void> {
+    // Validate BEFORE any state mutation: an invalid gameType throws here,
+    // the dedup key is released by processLogs, and the event retries —
+    // instead of registering a duel with an unroutable gameType first.
+    toGameType(args.gameType);
     await handleDuelCreated(
       args,
       {
@@ -352,7 +372,24 @@ export class EventProcessor {
    * Emits a domain event so the chess/pong resolvers can resolve the draw.
    */
   private handleDuelSeedStored(payload: DomainEvents['DuelSeedStored']): void {
-    if (!this.bus) return;
+    if (!this.bus) {
+      // Draw resolution is fund-adjacent (gates skill-duel payout display):
+      // losing this event without a signal would stall the draw silently.
+      // Throw (not return) so the dedup key is released and the event retries
+      // on the next poll — consistent with the processor retry-by-design
+      // contract for every other handler failure. The error is logged once
+      // per duel so a permanently missing bus cannot spam the feed.
+      const duelId = payload.duelId.toString();
+      if (this.seedStoredNoBusWarned.size >= EventProcessor.SEED_STORED_WARN_CAP) {
+        this.seedStoredNoBusWarned.clear();
+      }
+      if (!this.seedStoredNoBusWarned.has(duelId)) {
+        this.seedStoredNoBusWarned.add(duelId);
+        logger.error('events:seed_stored_no_bus', { duelId });
+      }
+      throw new Error('events:seed_stored_no_bus — event bus unavailable');
+    }
+    this.seedStoredNoBusWarned.delete(payload.duelId.toString());
     this.bus.emit('DuelSeedStored', payload);
     logger.info('events:seed_stored', {
       duelId: payload.duelId.toString(),

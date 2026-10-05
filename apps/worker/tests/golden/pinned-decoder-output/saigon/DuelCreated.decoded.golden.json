@@ -1,0 +1,2760 @@
+[
+  {
+    "args": {
+      "duelId": "226",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55918057",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xadcc9ab9f875d9dc5fa402397b0f47526854d3aa5e5af75152bcb8a5dc83e42a"
+  },
+  {
+    "args": {
+      "duelId": "225",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55892905",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x5ee735179f28ffc27d2e845606a5c0b38ef844355252f6c6270d5214fe87cc04"
+  },
+  {
+    "args": {
+      "duelId": "224",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55890346",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x3cf2afb016ce1a8ff7400d32a90d3e5d0327b74ca584305c03ee67b87a09fd32"
+  },
+  {
+    "args": {
+      "duelId": "223",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55848402",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x79600875353446d07a61bd6e1ac3bd9f778810cf388b88ff82221ea60bbdd56c"
+  },
+  {
+    "args": {
+      "duelId": "222",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55823577",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xb6bbd5ea61d8fe712374d9f69d06bca162905631f3e40f61bbc3246da612ebd2"
+  },
+  {
+    "args": {
+      "duelId": "221",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55402122",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x285143c7c3e77f6731540fc6e804321eb6bf9da3d6d4588cb6e39b2c114c7e3a"
+  },
+  {
+    "args": {
+      "duelId": "220",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55401416",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xcb580ffc4874fa64e30086641bfe0f840efbcbf1925296768a0b155e2923eb2f"
+  },
+  {
+    "args": {
+      "duelId": "219",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55399432",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x6cdfc1113b4b4035194c7d2b0261fcebd62645209895b3d44104d1451444618e"
+  },
+  {
+    "args": {
+      "duelId": "218",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55397287",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x4599d7b8bb29233d2829377bf5ec3d53646d3bdf9c4c3bfcf7acf4afdb8d820a"
+  },
+  {
+    "args": {
+      "duelId": "217",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55397200",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x041a46ebabb2b895900e953fcf87626836590fbf4458d21317789eeeee94e5e1"
+  },
+  {
+    "args": {
+      "duelId": "215",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55394120",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x800b3e5e37046e8437656ac5b868827437bd94aaddcd1c83de84eff9bdfcb5f2"
+  },
+  {
+    "args": {
+      "duelId": "216",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55394148",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xc1f7ccfd53d9d3dcdbbc468261a11cc2f65bca128882cf5d475642ebd7c35aec"
+  },
+  {
+    "args": {
+      "duelId": "214",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55366880",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x2934c96a0a40ce89f4d1292139b8cb1eeeb9816cefea0cbed30e56fc8a297f45"
+  },
+  {
+    "args": {
+      "duelId": "213",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55361544",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x54403fa2ca98e1cd745059615616bd29f95022f5dc62c75f3d5d6408dcb2dd43"
+  },
+  {
+    "args": {
+      "duelId": "212",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55360844",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x729fc0de7987dc55948394ac0dec2d4b509e4e86f210efc1a50c0ac512279d42"
+  },
+  {
+    "args": {
+      "duelId": "211",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "55142844",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x944c0a6875a5ca9d8b0a0486d0b93c8d442ea28070818cdef879454894b10540"
+  },
+  {
+    "args": {
+      "duelId": "210",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "54832485",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x33e143d613f4ae07d9e03cbec2b1bbe6ed2b06c2fcc7b8b367e4dc0c8ae5e092"
+  },
+  {
+    "args": {
+      "duelId": "209",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "54826541",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x2282cc0f1bfdee05253f1757c982335c21346044b833178abda270f96303e45a"
+  },
+  {
+    "args": {
+      "duelId": "208",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "54813442",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x9f817f3ff56ae32b3daf8f776eba6830a966de424aabbab4393d8dff0cc67af2"
+  },
+  {
+    "args": {
+      "duelId": "207",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "54812386",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xa82242ba6cd28e0897743f7914e90a0e035d6af8df1c61a453018b8ec7a86a26"
+  },
+  {
+    "args": {
+      "duelId": "206",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "54812101",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x171928806b01e969d4ebc06e1a90bf8d985d5a5f51c28d491919b5cc8327f195"
+  },
+  {
+    "args": {
+      "duelId": "205",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "54811688",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x28021041af4d34a7f63be8d217211a793c6e176d1036a6ea008ce0a7eff5d2a8"
+  },
+  {
+    "args": {
+      "duelId": "203",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "54811357",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xc16def8adc3ab9a5340d2af04f1e179b2eb369f0ac1d23bb156cdeade4f072d9"
+  },
+  {
+    "args": {
+      "duelId": "204",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "54811449",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x7c6fecf4315fb5cbb55d726fe950e899b4e5b9e571ff8c302d3647bdbe03b570"
+  },
+  {
+    "args": {
+      "duelId": "202",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "54787578",
+    "eventName": "DuelCreated",
+    "logIndex": 4,
+    "transactionHash": "0x52ba4badd841a8f0168cf9f7274c021183554d2676373063d786e29141af6c93"
+  },
+  {
+    "args": {
+      "duelId": "201",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "54710218",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xbd2986b99749bb8178f2f676900446debf223fb0bcbbe0088e3bbf40c7a75976"
+  },
+  {
+    "args": {
+      "duelId": "200",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "54222188",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xfa9d513e34aa9cd0f5c8195433c0f9c29f5aeebd61d6da3e1929a3a15a33e976"
+  },
+  {
+    "args": {
+      "duelId": "199",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "54179213",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x1a14909fa2f1c295c478dfbb811312ff457141fc60ac26b33040cad5bb22c05b"
+  },
+  {
+    "args": {
+      "duelId": "198",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "54158976",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xaf8465cd47b33c7d8fea1bbc646276141c8b0cf3af286e62d26032c37ee44c66"
+  },
+  {
+    "args": {
+      "duelId": "197",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "54118086",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x6b247eac60d97d74fee8b9df73c51173f956d80e66ccdbcac5e84c028c3a9005"
+  },
+  {
+    "args": {
+      "duelId": "196",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "54116965",
+    "eventName": "DuelCreated",
+    "logIndex": 4,
+    "transactionHash": "0x5fed1112675c293757d22cf93ec1f9c4c845f14ee59f5b581442892d7b91b9b8"
+  },
+  {
+    "args": {
+      "duelId": "195",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "54107600",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x133bcf9cefd49b752ba9c1c70081c014ab3b6386b3a1aa4fe2b1d4fd60904d6f"
+  },
+  {
+    "args": {
+      "duelId": "193",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "54105353",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x1c2281bc052d654b4f0de6d4a76f82e4a9b4edcbf2c35014ceba8e2f0ae32baf"
+  },
+  {
+    "args": {
+      "duelId": "194",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "54105401",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x4b7b084c203c12832dae1e157ae4a63029f2ca41014743c29a3f40457389b177"
+  },
+  {
+    "args": {
+      "duelId": "192",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "54101756",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xb411303ab3761fe57eef51ff24ce3f23df027522985bd459dc0ff86f7165f114"
+  },
+  {
+    "args": {
+      "duelId": "191",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "54099626",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x9bfb4370e564fc2ecdca169cbbd47ed42a7311a8b1a1804c3f6a06aaec44f473"
+  },
+  {
+    "args": {
+      "duelId": "190",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "54094511",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x3a49ad11bbacd8d1e7d2fb9cee1a21764092fe946438b97718a14ca6421a59b7"
+  },
+  {
+    "args": {
+      "duelId": "189",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "54079527",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x1afee43a51b1daf903a38052d604575f07ff902039d44f9a40b5c8681a9c99d9"
+  },
+  {
+    "args": {
+      "duelId": "187",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "51614248",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x714439454db8d0e867ef7cf040221292235e60cea6ddbe90cd6d84db463a4bfe"
+  },
+  {
+    "args": {
+      "duelId": "188",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "51614262",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x000491c13f1a4eae822c58792007f9c37cd7b0941957f528fd548a67dc59406f"
+  },
+  {
+    "args": {
+      "duelId": "186",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50507981",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xe12a261673cb6bbbaf92f66090e25e2e64ed513a4705cc416ebf89a8fb99baeb"
+  },
+  {
+    "args": {
+      "duelId": "182",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "50432811",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x463d1b54adcb527f7dfddff863578cffc97434ab99e38a0f57c2cfdc6bd4d3ab"
+  },
+  {
+    "args": {
+      "duelId": "183",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "50432827",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xcf1e77e25a0e274fbe4925c96f1ff136e5bc080b49f63480f3ec2faad1d05a80"
+  },
+  {
+    "args": {
+      "duelId": "184",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "50432841",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xe2943cd708975a78717755670050a74ea5d5681b6b14542d583c55ede019ca46"
+  },
+  {
+    "args": {
+      "duelId": "185",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "50432858",
+    "eventName": "DuelCreated",
+    "logIndex": 5,
+    "transactionHash": "0xbb1e9ec483e3f9aeb50776a4b0352f10a1ba6dfce2f09029379be11094a95f5f"
+  },
+  {
+    "args": {
+      "duelId": "181",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50222438",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x7a4b08a99bc5bbfb8a164f1449e1949ce43781b1be62477f5ca8e429a7bdbbac"
+  },
+  {
+    "args": {
+      "duelId": "180",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50220486",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x99a2256eb4c6119113c06f65336025f8589eeabf7f5230fe147d1dcc94890f5c"
+  },
+  {
+    "args": {
+      "duelId": "179",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50218485",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xdd04202b34828a8719bd94bda7cb60bdf82ed0ed8b922ee8a7c254632bee21c9"
+  },
+  {
+    "args": {
+      "duelId": "178",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50217869",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xb9869a272bf6b2cd4cd070ca3b623536eb30d418f86f1a8e6fd3b982df7d9545"
+  },
+  {
+    "args": {
+      "duelId": "177",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50211865",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xd8f366fe17fc0e60e52cc808847e23cb43bca680427e92388f0ad910edadcdb4"
+  },
+  {
+    "args": {
+      "duelId": "176",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "50129362",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x7ab2a62c204a92205df7de953ae98e86318bc2cd0db2696b16e987036e7ecb4e"
+  },
+  {
+    "args": {
+      "duelId": "175",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "50128164",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x17e3e3363ad801d5f58c83ae404cdd509e39943d99c2a4aee97bea21c0627931"
+  },
+  {
+    "args": {
+      "duelId": "174",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "50127639",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xe016a3aec1bea68b527f008f6ff9c7d58ee913696878c1e645201a266c6dc3ea"
+  },
+  {
+    "args": {
+      "duelId": "170",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50049338",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x5433f72959368494eb54338717a84e9aa979db89727e7d8a1f39748b0f8eb5a6"
+  },
+  {
+    "args": {
+      "duelId": "171",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50049399",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xedef68a4d4728f75b9d8a78bce1b3949e0308b1bf786f231639253dfb94301b0"
+  },
+  {
+    "args": {
+      "duelId": "172",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50049426",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x3480e588b84bada51ad1d31211bcaba98272aa6aef154285aedb3bca75d178c0"
+  },
+  {
+    "args": {
+      "duelId": "173",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50049470",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xd9999ebe8f1a6ddd2d02e933da118592234c06c3b4dc6a36246109362c43a1fb"
+  },
+  {
+    "args": {
+      "duelId": "169",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50048808",
+    "eventName": "DuelCreated",
+    "logIndex": 4,
+    "transactionHash": "0x57e0fb85e9eed24b2d14e77ebdaceb5f1804c9e031ab4d9c3b8b491106418506"
+  },
+  {
+    "args": {
+      "duelId": "168",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50048350",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x6a154c223e62f7715b32ca286a0873aa2aa444d9fd416a39aa5d85ae1a27fae0"
+  },
+  {
+    "args": {
+      "duelId": "166",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50048127",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x1c06cfa995a1fd288a3f8fa9626b3536e2ad9b31cd41f54ffd79c4bc1dfe6509"
+  },
+  {
+    "args": {
+      "duelId": "167",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50048150",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x945b01a96e809a3eace6141ded09d732c1ebefdd162f3a103c71034e8175fb63"
+  },
+  {
+    "args": {
+      "duelId": "165",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50047834",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x5885daec72267380b8510a0f5f06fff4660a4f1c37ea8c767678ef80e56f753e"
+  },
+  {
+    "args": {
+      "duelId": "162",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50047320",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xc0c62483952aa1b24ea1ee85f27952c24624896816a340d035ef2d3514a682cb"
+  },
+  {
+    "args": {
+      "duelId": "163",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50047345",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x6e79a05531ef138be9d4ff256d0361b809a1fbbe5585aa96c58ee0791766ba40"
+  },
+  {
+    "args": {
+      "duelId": "164",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50047374",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x5b1bef19547f8b672c4faef85a43ab9452c4712967f6c73a7e75771f10bd082e"
+  },
+  {
+    "args": {
+      "duelId": "159",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50042125",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x24ea40eba109e46be0a8087a3be4eb8801eb73e22b3a6c116c5961424c944d88"
+  },
+  {
+    "args": {
+      "duelId": "160",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50042148",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xf4f40b1139d584635a65bc27b978da5111b72a08c3ad304d80287af56d227d89"
+  },
+  {
+    "args": {
+      "duelId": "161",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50042172",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x6de0725c15ddfb0a587a9fd831ff590711f52921d7dfdab46ec4befe449ce653"
+  },
+  {
+    "args": {
+      "duelId": "158",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50041371",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x46483e9fceec8ca9089625a45eda24125cc27169e9a2aad1127e85c9bc5d65d7"
+  },
+  {
+    "args": {
+      "duelId": "156",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50041324",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x69e8d35da0ff1fcb9636dea7b2565abcc41375474a2221acf35473ad2995821c"
+  },
+  {
+    "args": {
+      "duelId": "157",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50041345",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x9cd5568126edb9db23b98e49122a2219f3c95a91360172a27a5035ffa0f57c6d"
+  },
+  {
+    "args": {
+      "duelId": "155",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50041085",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x529febb79b0f4b7848f408be526f4bf5fbcff22ea81e96a36d6f06eb2f5e2dc1"
+  },
+  {
+    "args": {
+      "duelId": "152",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50040423",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x419a07d3b47011b819c5b1bf9b58810bcaad27ffce0cc8a0a852629530a9f3f2"
+  },
+  {
+    "args": {
+      "duelId": "153",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50040449",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x25f2f5e8c26a19d3ba817fea5ee17f74b53f2122f054db8f466b31b05bbb4a51"
+  },
+  {
+    "args": {
+      "duelId": "154",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50040477",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xce3cf1703412817945b13d6d255b36fbf2336a6198d19c32d7f0d3706b08b6f2"
+  },
+  {
+    "args": {
+      "duelId": "151",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50040097",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x211edd9102cb61661170c39a67e00eb8fd90a8e349c3a08c59fefdc76fc8aeef"
+  },
+  {
+    "args": {
+      "duelId": "148",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50039500",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x2fc965241b440218572744e4b3d63bc02c2b2752f27c4f21626fd6277a8f47d4"
+  },
+  {
+    "args": {
+      "duelId": "149",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50039527",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x62273a4dd438c94bdad0ba2ea24bc43e528518b540f5f4e59f89840fc1f90f5c"
+  },
+  {
+    "args": {
+      "duelId": "150",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50039635",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x1384cf8ea33d2595b1414435344fbba3e0717d6efd6695de7a154597f49c631a"
+  },
+  {
+    "args": {
+      "duelId": "147",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50039344",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x980925455de734fccbd2bc568543651b69dad38e72c424a8f21b93cc72d1b12c"
+  },
+  {
+    "args": {
+      "duelId": "144",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50038835",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xeb2b5b68b3605705b70fda50ecbe597bcf41a7d3c4353fd4a40452fffb1fceab"
+  },
+  {
+    "args": {
+      "duelId": "145",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50038860",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x6b4e05f9b630f3caebeddf023db6fa7c73852102e15302ce95eab04766caffc9"
+  },
+  {
+    "args": {
+      "duelId": "146",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50038883",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x34e70774df0355c1945cfe8364276dfb6de2155c2563557ef9478a15c7034b89"
+  },
+  {
+    "args": {
+      "duelId": "143",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50038013",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x290a52034ede86ebd9cbf7c6882a8def87aec74620d720fcb881dc0b0adfccc4"
+  },
+  {
+    "args": {
+      "duelId": "141",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50037527",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x1fcbfe295bc7234b32e252ad1603d61b5f0aa23d7b2881fd2803603e6c20eadd"
+  },
+  {
+    "args": {
+      "duelId": "142",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50037556",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x1050d80fb4fe27d424672072af991d756a8614cbe5f84733d8270a1d01a7a250"
+  },
+  {
+    "args": {
+      "duelId": "139",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50037219",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xc7dff1224b2a519d6389259845312e59024ebe7a886bebc6279d630fe0de950e"
+  },
+  {
+    "args": {
+      "duelId": "140",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50037315",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x36fb3e05bf4182bea5f83365f1e824fb7221cee3ac103aaf17d55ab41dc5190c"
+  },
+  {
+    "args": {
+      "duelId": "138",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50036562",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x39aafaba739a7be937f3ff0d259e645b9694151d6adac1d7155e311d2484e40f"
+  },
+  {
+    "args": {
+      "duelId": "136",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50036076",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x51c1fb8b56358cc3c0b039bdce7a60265ffdee20e392147343c02e73630af0d7"
+  },
+  {
+    "args": {
+      "duelId": "137",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50036103",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x086896320cc57a82e7f60868e4e743b61dab6963d3c6a34164acef9c9f8aa281"
+  },
+  {
+    "args": {
+      "duelId": "133",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50035098",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xfe92f2583c458c8b35a49dbb7465ef1fda0fcb3c90e4bbe72b9cf978937edcef"
+  },
+  {
+    "args": {
+      "duelId": "134",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50035121",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xe9a87d60397af4ba80ea0615924f0d8da5b9c92631a0057385d1c1cca3a9201f"
+  },
+  {
+    "args": {
+      "duelId": "135",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50035202",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xe29d3571799408205b43c25d765f8c32a654ec0162a2c793c8508c2c26c571fd"
+  },
+  {
+    "args": {
+      "duelId": "132",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50035074",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xbea2654ed1c2e7f62dcf2f2eedf98e790b5f53155c50c17c731499f78a166ac5"
+  },
+  {
+    "args": {
+      "duelId": "128",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50033265",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xcb481ca4a71ef74471f74ac067c842cce80c31c24a0309d6d24a5ad8626eaad9"
+  },
+  {
+    "args": {
+      "duelId": "129",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50033298",
+    "eventName": "DuelCreated",
+    "logIndex": 5,
+    "transactionHash": "0x0750c646e3483b0c4f039eb5881fe70b39b069d58744276cee2a3ab931a9c00f"
+  },
+  {
+    "args": {
+      "duelId": "130",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50033325",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x892c1387407c1bf33b440a24b265bd6abbb7a480ec3b2f8d43df612d43bed496"
+  },
+  {
+    "args": {
+      "duelId": "131",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50033361",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xa5d16013034bee8d7209ad3358772384c5958cfc5464f88175cd07875e9c2427"
+  },
+  {
+    "args": {
+      "duelId": "127",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50032809",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xd5678b127bddcae874144aa51571acd68ec09e8aa18452c9927e2b4acebf134b"
+  },
+  {
+    "args": {
+      "duelId": "125",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50032686",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x3b92ec3789cf3ccfbc9e55265955a41d631787c12cb2d1cc487238ae9dae90d8"
+  },
+  {
+    "args": {
+      "duelId": "126",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50032769",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x4b520d777acef9ec971c2a88f9d9ae77ed19b2ed83f6128eb8c89c4d9d720a5c"
+  },
+  {
+    "args": {
+      "duelId": "124",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50032317",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x30e4d0f4742f6c13ec71fd387a07943b1e89c06d90e736a0849161c02d7e0792"
+  },
+  {
+    "args": {
+      "duelId": "122",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50032140",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x6a78156122f0b3776d363c407eb9964694fa864d084e9ade37afdc09ebe0dc3c"
+  },
+  {
+    "args": {
+      "duelId": "123",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50032217",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xeef2639f4c75c3a9ad8a886504e1f804e84609d8e9d1736849ae7e517b5f0891"
+  },
+  {
+    "args": {
+      "duelId": "121",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50031921",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xd65e74c6b482687ad236721f69d63ea0e6b036b63042ad7fd6db43f72b371582"
+  },
+  {
+    "args": {
+      "duelId": "120",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50031810",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xf649f4d61c7b74067d9321d6bee9da239c02868aa893f6241a92ccc310afb9e6"
+  },
+  {
+    "args": {
+      "duelId": "119",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50030739",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xd6cc27369a6ad83abdacdd35426fc998029819ab59a556e0ac85e3a1d5c88bce"
+  },
+  {
+    "args": {
+      "duelId": "118",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50030634",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x1f51569718497f73ee02dc2e1d24b6f76170c3778b96fd0552de4a3dd0b5cfa7"
+  },
+  {
+    "args": {
+      "duelId": "117",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50030405",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xfcd4ccdc54db3552fdc3236a59ff20e34306537a8ee0918973cd7e74a91551a9"
+  },
+  {
+    "args": {
+      "duelId": "116",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50030244",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xc240e449ba92dc0834304de2c7e339c2b937040f1baa068c83b698188c249f79"
+  },
+  {
+    "args": {
+      "duelId": "115",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50028253",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xb0c983907bca9ecb4c83ea97e62788a88e9d1275235b8584aca26a0c509a1713"
+  },
+  {
+    "args": {
+      "duelId": "114",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50028145",
+    "eventName": "DuelCreated",
+    "logIndex": 4,
+    "transactionHash": "0xb6a46dd410b87bfbff89c674958bbce8c95ce602df43bca8ce79de25b74436bd"
+  },
+  {
+    "args": {
+      "duelId": "113",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50016972",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xd7bdfd130b50c1e5043d8a646f8558933d16a61b0a4f3603ca00a5f9e94e5247"
+  },
+  {
+    "args": {
+      "duelId": "112",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50016489",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xf0ca9044608566b08986e2c580e734e0a532d63ad0f52b070bca512ab6614454"
+  },
+  {
+    "args": {
+      "duelId": "111",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50015740",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x4daecf184010698e08727aa6138b48f141a1fc4d815419c18d15d44bf873b2ef"
+  },
+  {
+    "args": {
+      "duelId": "110",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50015616",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x4893e9bc6238dbf5f7d6b51b01b1a7017f535e2e2d4fdc003c664a7a7a0064b8"
+  },
+  {
+    "args": {
+      "duelId": "108",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50015211",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xd75a87a7652065103a89680d24ce7735704fcecd09893e7b8fd079ac9b9e8661"
+  },
+  {
+    "args": {
+      "duelId": "109",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50015309",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xd9ae43c418fc0624c63fe1a6e121e124d5cc4d95e3ae240b1f0c21ece0505563"
+  },
+  {
+    "args": {
+      "duelId": "106",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50014776",
+    "eventName": "DuelCreated",
+    "logIndex": 3,
+    "transactionHash": "0x2e66594ecacd80cbcddfb7c8d8cf7f608116e0e0945b6f02cad9c5e419128b49"
+  },
+  {
+    "args": {
+      "duelId": "107",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "50014874",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x5d22110b1fbae23e003647332b3c21292cdd57375855df248030c0122fdbd5b4"
+  },
+  {
+    "args": {
+      "duelId": "105",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "player2": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "tierId": 1
+    },
+    "blockNumber": "49915219",
+    "eventName": "DuelCreated",
+    "logIndex": 5,
+    "transactionHash": "0xd4d453a5ceed58b223db3a250655c45150cd296114b39ab23bf9a45f432ad345"
+  },
+  {
+    "args": {
+      "duelId": "101",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49873596",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x688f64b146fa02ccb670c26b648124d377e829690659a06d829a0c34207ea534"
+  },
+  {
+    "args": {
+      "duelId": "102",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49873631",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x73d3eb9a89dedaaa8fe5424e2a0612e4aaa9dda3c5b3c0a9158a1e2a2ee9706b"
+  },
+  {
+    "args": {
+      "duelId": "103",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49873693",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xacbde53d57186a6fe6bf1310cd0de2a97e73e43702a89c64e099c74f215440fe"
+  },
+  {
+    "args": {
+      "duelId": "104",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49873747",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x240d34865c4e7b52923bb43867e09c0316a272e672434bb8e0217a31d5eddaa0"
+  },
+  {
+    "args": {
+      "duelId": "100",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49873448",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x5b24ae3cf8044a873a26cb1d327c384c75eea282784ed2e90e4a7e4bd7286f7f"
+  },
+  {
+    "args": {
+      "duelId": "99",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49873029",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x746f26966bf2b0279686c29a7e499c7d978e9553e381ce0156238aa7fcafc1d8"
+  },
+  {
+    "args": {
+      "duelId": "96",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49872873",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xc38f42a39dcfb412a2ec7ba2944d8096eb6db223e303a91ec9b3d060fc550e36"
+  },
+  {
+    "args": {
+      "duelId": "97",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49872907",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x7fbceaad2cf0238bd849552cf3da8dea3a046f20700c73caf6477d4bf90c930c"
+  },
+  {
+    "args": {
+      "duelId": "98",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49872993",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x447ad16a97a417178acc437350062b4eb254a651135032fcc0810e239256d0a4"
+  },
+  {
+    "args": {
+      "duelId": "94",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49872750",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xbba04f4c4c14436e41eab4923ea76478a6b111a9dee0c8db60a09db41f934a03"
+  },
+  {
+    "args": {
+      "duelId": "95",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49872810",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x1ef5f6f9d016202f52ba8e0db67ff9828d76d11ad954b7281c496f5947652505"
+  },
+  {
+    "args": {
+      "duelId": "92",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49871383",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x7a325a51a7cf2f07e728bf83a0b36a3c4ba82410e42d43c51df947f29080ae2c"
+  },
+  {
+    "args": {
+      "duelId": "93",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49871419",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x8bebb17651bddff05604fba1708fa70035a8285d0a00e87c19867e599317a046"
+  },
+  {
+    "args": {
+      "duelId": "91",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49871171",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x0197b5406f496c74f392eaa21e21df81943354a3d031ff54a864b0deb9f684eb"
+  },
+  {
+    "args": {
+      "duelId": "89",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49871011",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x4fe19e43914138a91fea9f76c513f2c24e0885faf12dd816a707cdaa12c71341"
+  },
+  {
+    "args": {
+      "duelId": "90",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49871041",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xa0e38826feb330717ae8e71e1daa954b93d368faa53638a8bd8dc119b02bf7bd"
+  },
+  {
+    "args": {
+      "duelId": "87",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49870873",
+    "eventName": "DuelCreated",
+    "logIndex": 3,
+    "transactionHash": "0x02cb66486e4024b03c836b6aa1317bbd9270bc5b36bf3de109473696c2ad4efd"
+  },
+  {
+    "args": {
+      "duelId": "88",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49870908",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0xf2572a44f7c9af82543664a969e17fd0897b79fe769a64e320a26ab338574cce"
+  },
+  {
+    "args": {
+      "duelId": "86",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49869706",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x2307231e3d14b0d80121ffacf3c2759ef6773ad8abbd1c025df39f26ca7721a9"
+  },
+  {
+    "args": {
+      "duelId": "85",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49868895",
+    "eventName": "DuelCreated",
+    "logIndex": 2,
+    "transactionHash": "0x16822a952d12734d7b40ef939aff62eb52540e54f59e389f58db56c0cf6a0c28"
+  },
+  {
+    "args": {
+      "duelId": "84",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49868510",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xa023be6b6080bb590c81c878b1e44844e7c8e532dfc5f8e39fa0714eb3da4dda"
+  },
+  {
+    "args": {
+      "duelId": "83",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49868126",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xfcdb898fc858acabd4e0f440f675a663b26cd4bd2532ad55b3307845bfb11914"
+  },
+  {
+    "args": {
+      "duelId": "82",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49865658",
+    "eventName": "DuelCreated",
+    "logIndex": 15,
+    "transactionHash": "0xf3967f1704beb55da92b577c2364eaba936b5e83d0e4ef7a241b82671db2a233"
+  },
+  {
+    "args": {
+      "duelId": "81",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49864182",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xb9911e8f6416792569f73057e8b615e4b01f31fb50f2f17e92d749ec18c43478"
+  },
+  {
+    "args": {
+      "duelId": "80",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0xaBBE31792BE2403967FF0DA0ee7E5e910D84cf52",
+      "player2": "0x9b3F24fb5AE8a8A3214F49bB93517393F0466B29",
+      "tierId": 1
+    },
+    "blockNumber": "49840320",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x243949bc8c497e5d6b847e25f9deef1c746e41440ff6e04b74c5ca5ffebedaa2"
+  },
+  {
+    "args": {
+      "duelId": "79",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48070065",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xafcc89fca3e59b25b7ce99ffd4ddb60cb284f98dfb933118e207cddd1047e7a9"
+  },
+  {
+    "args": {
+      "duelId": "78",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48069799",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x89a431d56a3494f9994d9a8a0c57e7adb44a452d48ec529ac60800b6071ea953"
+  },
+  {
+    "args": {
+      "duelId": "77",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48069586",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x832256547b23060dc887ae69558a0361b070e48459a046277fb89a5ae43cd4aa"
+  },
+  {
+    "args": {
+      "duelId": "75",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48061760",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x25ac0d65522526ee0776ea5c9202f2cde1368b18dcbd93cc91149b97410bbc0a"
+  },
+  {
+    "args": {
+      "duelId": "76",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48061836",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x99fa3895d663fdf285b42cba19d62997aa87c7e4de0e918e394ba63685eb7779"
+  },
+  {
+    "args": {
+      "duelId": "73",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48059671",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xc0c50178f7c864c6e378bd1ce5d59006d52a48b6284dd744f8560ab8116398ee"
+  },
+  {
+    "args": {
+      "duelId": "74",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48059694",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xdf9c0f09859a720ac2838c01a23dca95730b1375c7fb132b9cbcbff15d1e257a"
+  },
+  {
+    "args": {
+      "duelId": "71",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48059542",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x1a0a20317e705d0d40314e5ced827174bd93a0c42f6af92a6dc038b87c48b6b4"
+  },
+  {
+    "args": {
+      "duelId": "72",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48059556",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x3b9adc330b6498ff10775824f17b2454866b4bb1ca3d25d8140d88036fce05b0"
+  },
+  {
+    "args": {
+      "duelId": "70",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48058951",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xbbd734a645b3c8c694c086aa152b20efa75a01fa2d179dce3cee1e18fed43ffd"
+  },
+  {
+    "args": {
+      "duelId": "68",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48052685",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x24305c4256283b0ef4c2928dfdc56d0040cf5b2ba1535e768c7974c287915994"
+  },
+  {
+    "args": {
+      "duelId": "69",
+      "entryAmount": "1000000",
+      "gameType": 4,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48052744",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x137362c903338f8178a3e51c592b056c5d8da5f42982f23ef7445caa68073e43"
+  },
+  {
+    "args": {
+      "duelId": "67",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48052095",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x0890cd70cfa736f972fcaf9b46979311b92feb376b29c27a8f78170eb3c9be0a"
+  },
+  {
+    "args": {
+      "duelId": "66",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48051799",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x7436e9e50670f8b52d5e7095e259876f0228a8272ce9ab07877e0a9f1214daf2"
+  },
+  {
+    "args": {
+      "duelId": "65",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48051324",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xc1958043a8232a7144d3a12663c39e0bd2d67e2767a30b3de14779a1dc7bce48"
+  },
+  {
+    "args": {
+      "duelId": "64",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48051006",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x302092c5e84ed44dae1aeef44a587b01269eee5579133c615b1a1ad0e85efc0c"
+  },
+  {
+    "args": {
+      "duelId": "63",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48050545",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xdc6ea85b1b984aa3bf9192fa9010001fbef1e1cd96b5e634b5f5f3c7779aa0c1"
+  },
+  {
+    "args": {
+      "duelId": "62",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48050177",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xdb4f38809fca4b9c003f8142b11ca1c7173b260764914cc36af3798e7b2a520e"
+  },
+  {
+    "args": {
+      "duelId": "60",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48049496",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xd7f0b2859e01716cb518a13b64a85f6f67bbaa0c81bfeb9a09286e8665be4979"
+  },
+  {
+    "args": {
+      "duelId": "61",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48049562",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x7318ededc299b5a2d5c3ac3ccee140a737c3c618a9455fce2a2147b6f59cc188"
+  },
+  {
+    "args": {
+      "duelId": "59",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48048335",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xcbf09df7e4e3220994af696719ab112c38bd3bfaa2f22e554e16d894ec94f48d"
+  },
+  {
+    "args": {
+      "duelId": "53",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48046782",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x53b91e66780357bc199a5afe02afcbdc7bc8cdfd6f9a35f298f22c7e7fce175d"
+  },
+  {
+    "args": {
+      "duelId": "54",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48046797",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x796c816f4b65cf5c2c048ecb4f02f80e86730f9d527f96cad6066e5adceaf3be"
+  },
+  {
+    "args": {
+      "duelId": "55",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48046813",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x61867d4634bed5f4e6235011200312f23c34724cc8f11c1fe3c0147254a50aab"
+  },
+  {
+    "args": {
+      "duelId": "56",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48046828",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x84dc94e3af02c3ae9a16c99634e77392e4189919603337e1700d7b4439e484e8"
+  },
+  {
+    "args": {
+      "duelId": "57",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48046840",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xa9d6fc5d9104162c875dfabcdd816078adf623cbb156d68fe95d3332d6f5104a"
+  },
+  {
+    "args": {
+      "duelId": "58",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48046861",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0xbed26605aef76fbd07198f2cd9afb307f87088773230030d52e3ff32ee1263e2"
+  },
+  {
+    "args": {
+      "duelId": "51",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48046171",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x00e2908edd21685e4937dbc4c356f70e5055ea9126d034f94dc2f4e93ce40903"
+  },
+  {
+    "args": {
+      "duelId": "52",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48046187",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xf74f54bb073f08ca1bf16f57fc6f32574506644c94f3da28e84c317ddee0a9a2"
+  },
+  {
+    "args": {
+      "duelId": "44",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48045980",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xbd043c7cf1dc366961d5af2b549c7600bb8af1f1c1913a35b3c25816c6e77305"
+  },
+  {
+    "args": {
+      "duelId": "45",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48045997",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xbf0cbfcf6bd05104fdad63fa9bf3c148ea3d2f3a85eb0d2eb5e727e102c77b99"
+  },
+  {
+    "args": {
+      "duelId": "46",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48046012",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xd0cd2808fda2cb8da69e81fdbf42682fdf11c8ecfefa2ac2fbb88e572b1bd00a"
+  },
+  {
+    "args": {
+      "duelId": "47",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48046049",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x5e0912fa91b2a2a9ba37b2ba0d1bf21ba35d9787d40bcafbdb8ccc5e0b294f52"
+  },
+  {
+    "args": {
+      "duelId": "48",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48046063",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xb8133c2dbf0aa21cf0c6d957a2f98510bf5542be6d46cd934152475ceff7fa4e"
+  },
+  {
+    "args": {
+      "duelId": "49",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48046077",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x4e859914d428c0c6c925ab8c3c06c2ad4e4952f0cb75c6f7abf2f4300686471f"
+  },
+  {
+    "args": {
+      "duelId": "50",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48046158",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xb16a79b13467ac0c0d91ec29acd53824ee644e3b8c3a0508f854c94706a78352"
+  },
+  {
+    "args": {
+      "duelId": "37",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48045854",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xa169803a503cc6299c3f3b7f4c4cd4821a80a2091c0cfc1091e8fe3f780f2616"
+  },
+  {
+    "args": {
+      "duelId": "38",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48045869",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x6c03b03198416d392b3ea67135a15b13ce6c5b99f8c1256735842531e9e79d2b"
+  },
+  {
+    "args": {
+      "duelId": "39",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48045891",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xa336a250d21e4a87927c5b0596db6abc0ecf02def60a866f914f29d519a61b7c"
+  },
+  {
+    "args": {
+      "duelId": "40",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48045905",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x1e1716fb5b7a840bc674ff2641bd966bc534b6d85e41c7355ed50743b7107afc"
+  },
+  {
+    "args": {
+      "duelId": "41",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48045936",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x9f3351ca2409ab9e8e96a54fb38fd689a8d04cc8bdf3e35576a03419cce537c9"
+  },
+  {
+    "args": {
+      "duelId": "42",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48045951",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xa6753627e4e20e9b19ab8317bdaff0f6f65e778a82593cd4de363752ea0722ec"
+  },
+  {
+    "args": {
+      "duelId": "43",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48045966",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xc084e40af180fe804a90cb6a5e14cee7743dc3992f53ea7d346524851b32b2c7"
+  },
+  {
+    "args": {
+      "duelId": "35",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48045042",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x00a053fcd08021e39d08fc09900b8455f2c9bada540fedca4116f0bd4c9c6054"
+  },
+  {
+    "args": {
+      "duelId": "36",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48045055",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x63c436f695cb886eef447481c65581e9c764edd609de1cf4a7d7d12e6c94ca34"
+  },
+  {
+    "args": {
+      "duelId": "34",
+      "entryAmount": "1000000",
+      "gameType": 3,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48027547",
+    "eventName": "DuelCreated",
+    "logIndex": 0,
+    "transactionHash": "0x734e87b5078f11af26b9487a5a5d7d6bf48f85cfe6d3b29ab7ae18efb90ea77e"
+  },
+  {
+    "args": {
+      "duelId": "32",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48027288",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x79b48456dbdfb62791ffb2618f9e01dff2c5db574e47be7866396198691793c3"
+  },
+  {
+    "args": {
+      "duelId": "33",
+      "entryAmount": "1000000",
+      "gameType": 1,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48027302",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xa98145a4276030e4a1654fdf609e6a5c5f5aa51bd817236aa97da745446df77a"
+  },
+  {
+    "args": {
+      "duelId": "31",
+      "entryAmount": "1000000",
+      "gameType": 2,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48026581",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0x5e69294fffa49c244d606e3765192488eb5cb51982162087a7989e7d24017895"
+  },
+  {
+    "args": {
+      "duelId": "30",
+      "entryAmount": "1000000",
+      "gameType": 0,
+      "player1": "0x257cAd0e46E98c155765060Bed21DF70EbB5D11e",
+      "player2": "0x16D925123bB3eCf5fC07E32A9A33C304895609e9",
+      "tierId": 1
+    },
+    "blockNumber": "48025896",
+    "eventName": "DuelCreated",
+    "logIndex": 1,
+    "transactionHash": "0xb67b65297fcb8cfac1661827d6c629d04fa3f73f89c33700ae5bc26f6c1e9773"
+  }
+]

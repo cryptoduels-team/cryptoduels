@@ -1,0 +1,89 @@
+name: Unit Tests (worker + shared)
+run-name: Unit Tests — ${{ github.ref_name }}
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/worker/src/**'
+      - 'apps/worker/tests/**'
+      - 'apps/worker/scripts/**'
+      - 'packages/shared/src/**'
+      - 'turbo.json'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - 'apps/worker/package.json'
+      - 'packages/shared/package.json'
+      - '.github/workflows/unit-tests.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/worker/src/**'
+      - 'apps/worker/tests/**'
+      - 'apps/worker/scripts/**'
+      - 'packages/shared/src/**'
+      - 'turbo.json'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - 'apps/worker/package.json'
+      - 'packages/shared/package.json'
+      - '.github/workflows/unit-tests.yml'
+  workflow_dispatch:
+
+# Cancel superseded runs on every ref except main (same policy as
+# property-tests.yml: the main-branch run is the record for that commit).
+concurrency:
+  group: unit-tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: Unit + Golden Tests (worker, shared)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Enable corepack (the packageManager field pins pnpm)
+        run: corepack enable
+
+      - name: Verify pnpm
+        run: |
+          expected=$(node -p "require('./package.json').packageManager.split('@')[1]")
+          actual=$(pnpm --version)
+          echo "pnpm $actual (packageManager: $expected)"
+          [ -n "$actual" ] || { echo "pnpm is not on PATH on this runner"; exit 1; }
+          [ "$actual" = "$expected" ] || { echo "pnpm version $actual does not match packageManager pin $expected. Install the exact version on the runner."; exit 1; }
+
+      - name: Setup Node 22
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # `worker#test` includes tests/golden/** (vitest include pattern
+      # tests/**/*.test.ts): the real-data golden regression suite — decoder
+      # pinning, pipeline effect fan-out and idempotency replay — runs on
+      # every PR touching worker or shared, not only locally.
+      - name: Run unit + golden tests
+        run: pnpm turbo run test --filter=worker --filter=@cryptoduels/shared
+
+      - name: Upload failure log
+        if: failure()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: unit-test-failure-log
+          path: .turbo/logs/
+          retention-days: 14
+          if-no-files-found: ignore
+          overwrite: true
