@@ -94,12 +94,10 @@ describe('EventProcessor dedup eviction', () => {
     const firstKey = `${first.transactionHash}:0`;
     // Insertion-order eviction: the oldest key (the first event) is gone.
     expect(set.has(firstKey)).toBe(false);
-    // Pin the boundedness contract instead of the exact halving arithmetic:
-    // eviction keeps the set at or above MAX/2 and strictly bounded below the
-    // insertion count (the exact post-eviction size depends on where the
-    // threshold was crossed within the wave).
-    expect(set.size).toBeGreaterThanOrEqual(MAX_PROCESSED_EVENTS / 2);
-    expect(set.size).toBeLessThan(MAX_PROCESSED_EVENTS + 6);
+    // Pin the eviction arithmetic exactly: 10_006 unique keys cross the
+    // threshold at insert 10_001 (evict 5_001 → 5_000), then 5 inserts grow
+    // the set back to 5_005 = MAX/2 + 5.
+    expect(set.size).toBe(MAX_PROCESSED_EVENTS / 2 + 5);
 
     // Re-processing an evicted event re-adds its key — the event is
     // reprocessable exactly like a poll that redelivers it after a crash.

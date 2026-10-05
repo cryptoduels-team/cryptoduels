@@ -44,13 +44,15 @@ function toGameType(raw: number | bigint): GameType {
   return n as GameType;
 }
 
-/** Max size of dedup set before cleanup (oldest entries removed) */
 /** Dedup set bound: past this, oldest keys are evicted (halved) — see processLog. */
 export const MAX_PROCESSED_EVENTS = 10_000;
 
 export class EventProcessor {
   /** Set of processed event keys (txHash:logIndex) for deduplication */
   private readonly processedEvents = new Set<string>();
+
+  /** DuelIds whose seed-stored no-bus error was already logged (spam guard). */
+  private readonly seedStoredNoBusWarned = new Set<string>();
 
   constructor(
     private readonly duelState: DuelStateManager,
@@ -370,10 +372,16 @@ export class EventProcessor {
       // losing this event without a signal would stall the draw silently.
       // Throw (not return) so the dedup key is released and the event retries
       // on the next poll — consistent with the processor retry-by-design
-      // contract for every other handler failure.
-      logger.error('events:seed_stored_no_bus', { duelId: payload.duelId.toString() });
+      // contract for every other handler failure. The error is logged once
+      // per duel so a permanently missing bus cannot spam the feed.
+      const duelId = payload.duelId.toString();
+      if (!this.seedStoredNoBusWarned.has(duelId)) {
+        this.seedStoredNoBusWarned.add(duelId);
+        logger.error('events:seed_stored_no_bus', { duelId });
+      }
       throw new Error('events:seed_stored_no_bus — event bus unavailable');
     }
+    this.seedStoredNoBusWarned.delete(payload.duelId.toString());
     this.bus.emit('DuelSeedStored', payload);
     logger.info('events:seed_stored', {
       duelId: payload.duelId.toString(),
