@@ -99,7 +99,7 @@ describe('EventProcessor dedup eviction', () => {
     // insertion count (the exact post-eviction size depends on where the
     // threshold was crossed within the wave).
     expect(set.size).toBeGreaterThanOrEqual(MAX_PROCESSED_EVENTS / 2);
-    expect(set.size).toBeLessThan(total);
+    expect(set.size).toBeLessThan(MAX_PROCESSED_EVENTS + 6);
 
     // Re-processing an evicted event re-adds its key — the event is
     // reprocessable exactly like a poll that redelivers it after a crash.
