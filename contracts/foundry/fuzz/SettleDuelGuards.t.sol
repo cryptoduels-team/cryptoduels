@@ -47,6 +47,37 @@ contract SettleDuelGuardsTest is VaultInvariantBase {
     }
 
     /**
+     * @notice A zero-fee tier (feeBps = 0) must credit the full pot to the
+     *         winner and accumulate nothing — the fee math is hoisted into
+     *         _settleDuel, so this pins the (pot * 0) / 10_000 edge case.
+     */
+    function test_zeroFeeTier_paysFullPot() public {
+        // Fresh players: setUp left the originals inDuel on the unfulfilled
+        // draw-path duel 1.
+        address p3 = address(0xC0DE);
+        address p4 = address(0xD0D0);
+        vault.setTier(2, 100e6, 0, true);
+        usdc.mint(p3, 100e6);
+        usdc.mint(p4, 100e6);
+        vm.prank(p3);
+        usdc.approve(address(vault), type(uint256).max);
+        vm.prank(p4);
+        usdc.approve(address(vault), type(uint256).max);
+        vm.prank(p3);
+        vault.deposit(100e6);
+        vm.prank(p4);
+        vault.deposit(100e6);
+        vault.createDuel(p3, p4, CHESS_GAME_TYPE, 2);
+        uint256 escrowBefore = vault.totalEscrow(); // includes duel 1 (still open)
+        vault.resolveSkillDuel(2, 1, REPLAY_HASH);
+
+        // Winner credited the full pot (p3 is winner==1); zero fees.
+        assertEq(vault.balances(p3), 200e6, "winner must receive the full pot");
+        assertEq(vault.accumulatedFees(address(this)), 0, "no fee may accumulate");
+        assertEq(vault.totalEscrow(), escrowBefore - 200e6, "escrow must drop by the pot");
+    }
+
+    /**
      * @notice Corrupted escrow must revert with EscrowUnderflow(pot, escrow)
      *         instead of letting the settlement underflow or overpay.
      */

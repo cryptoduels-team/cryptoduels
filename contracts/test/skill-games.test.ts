@@ -8,7 +8,7 @@ import {
   parseUnits,
   toBytes,
 } from 'viem';
-import { assertAccountingInvariant, assertCEIOrder } from './helpers/assertions.js';
+import { assertCEIOrder } from './helpers/assertions.js';
 import { DUEL_FIELD, DuelStatus, TIER_1 } from './helpers/constants.js';
 import { deployFixture, withDepositsFixture } from './helpers/fixtures.js';
 
@@ -47,35 +47,6 @@ async function withActiveSkillDuelFixture() {
   );
 
   return { ...base, duelId: 1n };
-}
-
-/**
- * Helper: create skill duel + request + fulfill VRF, return (vault, vrfCoordinator,
- * vrfRequestHash, seed). Both players have 100 USDC deposits.
- */
-async function _withFulfilledSkillDuelFixture() {
-  const base = await withSkillGameFixture();
-
-  // Create skill duel — no VRF at creation (lazy)
-  await base.vault.write.createDuel(
-    [base.player1.account.address, base.player2.account.address, CHESS_GAME_TYPE, 1],
-    { account: base.operator.account },
-  );
-
-  // Request the seed lazily
-  await base.vault.write.requestDuelSeed([1n], {
-    account: base.operator.account,
-    value: parseUnits('0.02', 18),
-  });
-
-  const duel = await base.vault.read.duels([1n]);
-  const reqHash = duel[DUEL_FIELD.vrfRequestHash];
-
-  // Fulfill with seed=42
-  const seed = 42n;
-  await base.vrfCoordinator.write.fulfillRandomSeed([base.vault.address, reqHash, seed]);
-
-  return { ...base, duelId: 1n, vrfRequestHash: reqHash, seed };
 }
 
 /** Accounting invariant checker. */
@@ -501,9 +472,9 @@ describe('Skill Games', () => {
     });
 
     it('emits SkillDuelResolved event', async () => {
-      const { vault, operator, publicClient } = await withActiveSkillDuelFixture();
+      const { vault, operator, publicClient, duelId } = await withActiveSkillDuelFixture();
 
-      const hash = await vault.write.resolveSkillDuel([1n, 1, REPLAY_HASH], {
+      const hash = await vault.write.resolveSkillDuel([duelId, 1, REPLAY_HASH], {
         account: operator.account,
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
@@ -811,9 +782,9 @@ describe('Skill Games', () => {
     it('CEI order: SkillDuelDrawDecided emits BEFORE FeesAccumulated', async () => {
       // Mirrors the resolveSkillDuel CEI test (Engram #1559): emit event
       // BEFORE _distributeFee so resolution logs always precede fee logs.
-      const { vault, operator, publicClient } = await withFulfilledSkillDuelFixture();
+      const { vault, operator, publicClient, duelId } = await withFulfilledSkillDuelFixture();
 
-      const hash = await vault.write.resolveSkillDraw([1n, REPLAY_HASH], {
+      const hash = await vault.write.resolveSkillDraw([duelId, REPLAY_HASH], {
         account: operator.account,
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });

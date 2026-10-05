@@ -1,19 +1,19 @@
 import assert from 'node:assert/strict';
-import { type Abi, decodeEventLog } from 'viem';
+import { type Abi, decodeEventLog, type Hex } from 'viem';
 import type { deployFixture } from './fixtures.js';
 
 type Fixture = Awaited<ReturnType<typeof deployFixture>>;
 
 /**
- * Verifica la invariante contable global del vault:
+ * Verifies the vault's global accounting invariant:
  *
  *   sum(balances[]) + totalEscrow + sum(accumulatedFees[]) == USDC.balanceOf(vault)
  *
- * Es la propiedad `INV-Accounting` formalizada en `docs/constitutions/VAULT-CONSTITUTION.md` §1.
- * Si alguna vez se viola, los fondos se crean o se destruyen — ambos son
- * fallos catastróficos del custodio.
+ * This is the `INV-Accounting` property formalized in
+ * `docs/constitutions/VAULT-CONSTITUTION.md` §1. A violation means funds are
+ * created or destroyed — both are catastrophic custodian failures.
  *
- * Uso (todos los call sites pasan listas explícitas — no auto-discovery):
+ * Usage (all call sites pass explicit lists — no auto-discovery):
  *
  *   await assertAccountingInvariant({
  *     vault, usdc,
@@ -29,7 +29,7 @@ export async function assertAccountingInvariant(opts: {
 }): Promise<void> {
   const { vault, usdc, players, feeReceivers } = opts;
 
-  // Lecturas en paralelo — las llamadas son independientes y N puede crecer.
+  // Reads in parallel — the calls are independent and N can grow.
   const [balances, escrow, fees, contractUsdc] = await Promise.all([
     Promise.all(players.map((p) => vault.read.balances([p as `0x${string}`]))),
     vault.read.totalEscrow(),
@@ -70,7 +70,7 @@ export function assertCEIOrder(opts: {
       const decoded = decodeEventLog({
         abi: vaultAbi,
         data: receipt.logs[i].data,
-        topics: receipt.logs[i].topics as never,
+        topics: receipt.logs[i].topics as Hex[],
       });
       if (decoded.eventName === resolutionEvent && resolvedIdx < 0) resolvedIdx = i;
       if (decoded.eventName === 'FeesAccumulated' && firstFeeIdx < 0) firstFeeIdx = i;
