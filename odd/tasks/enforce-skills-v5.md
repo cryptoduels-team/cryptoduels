@@ -63,6 +63,11 @@ del orquestador produce drift — hay que consumirlo, no copiarlo.
 ## Progreso
 
 - Rama: `refactor/enforce-skills-v5` (creada desde main 57fbbb5e).
+- T5 (follow-up, autorizado por el director): atender hallazgos informativos R3-001,
+  R3-002, R3-003 de la review nativa del commit 257a34e5 (lente reliability).
+  El texto exacto no es recuperable del store; corrección derivada de las ubicaciones
+  y severidades: gate de autorización para el PR (prompts + SKILL.md) y des-hardcode
+  de la config/naming del MCP de HF (SKILL.md).
 
 ## Evidencia de verificación
 

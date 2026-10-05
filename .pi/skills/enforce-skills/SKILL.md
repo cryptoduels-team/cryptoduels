@@ -58,7 +58,9 @@ Conflict check: si 2+ skills Core y existe `.pi/conflict-precedents.md`, consult
 
 Solo si ningún match local cubre un concepto **genérico** (no específico de
 CryptoDuels): buscar en el catálogo MCP de skills de Hugging Face (server
-`huggingface` en `~/.pi/agent/mcp.json`).
+`huggingface`, según esté configurado en el runtime — por defecto
+`~/.pi/agent/mcp.json`). Usar las tools de búsqueda/lectura que el runtime exponga
+para ese server; no asumir nombres concretos de tools.
 
 - **Leer sin instalar**: cargar la candidata via MCP y aplicar su contenido en la
   tarea actual citando origen (`skill://…`). Sin escribir en `.pi/skills/` ni tocar
@@ -98,11 +100,12 @@ Desde aquí el flujo es ODD puro: el arnés autoriza, clasifica, trackea y verif
 
 ## Cola: PR de cierre
 
-Cuando el trabajo autorizado esté implementado y verificado (cierre ODD), abrir PR
-desde la rama actual hacia `main` — **delegar a la skill `github-pr`** (título
-conventional 70ch, work-units commiteados, verificación en el body). Si la rama ya
-tiene PR abierto hacia `main` → no duplicar; anotar y continuar. Sin `gh` o si
-falla → WARN + continuar sin PR.
+Cuando el trabajo autorizado esté implementado y verificado (cierre ODD), ofrecer el
+PR y abrirlo **solo con autorización explícita del director** — push, PR y merge son
+siempre decisión del director, nunca automáticos. Al abrirlo, delegar a la skill
+`github-pr` (título conventional 70ch, work-units commiteados, verificación en el
+body). Si la rama ya tiene PR abierto hacia `main` → no duplicar; anotar y
+continuar. Sin `gh`, sin remote, o si falla → WARN + continuar sin PR.
 
 **Reportar el número del PR creado (`#N`) al final del output.** No invocar
 `enterprise-review` ni `/ship` automáticamente: son decisión del director.
