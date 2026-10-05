@@ -63,9 +63,9 @@ Conflict check: si 2+ skills Core y existe `.pi/conflict-precedents.md`, consult
 
 Solo si ningún match local cubre un concepto **genérico** (no específico de
 CryptoDuels): buscar en el catálogo MCP de skills de Hugging Face (server
-`huggingface`, según esté configurado en el runtime — por defecto
-`~/.pi/agent/mcp.json`). Usar las tools de búsqueda/lectura que el runtime exponga
-para ese server; no asumir nombres concretos de tools.
+`huggingface`, según esté configurado en el runtime del director). Usar las tools de
+búsqueda/lectura que el runtime exponga para ese server; no asumir nombres concretos
+de tools ni rutas de configuración.
 
 - **Leer sin instalar**: cargar la candidata via MCP y aplicar su contenido en la
   tarea actual citando origen (`skill://…`). Sin escribir en `.pi/skills/` ni tocar
@@ -105,15 +105,19 @@ Desde aquí el flujo es ODD puro: el arnés autoriza, clasifica, trackea y verif
 
 ## Cola: PR de cierre
 
+Precondición: la rama actual NO es `main` (`git rev-parse --abbrev-ref HEAD`). Si lo
+es → WARN y detener la cola: el arnés ODD ramifica en el primer write; nunca PR
+desde `main`.
+
 Cuando el trabajo autorizado esté implementado y verificado (cierre ODD), ofrecer el
 PR y abrirlo **solo con autorización explícita del director** — push, PR y merge son
 siempre decisión del director, nunca automáticos. Al abrirlo, delegar a la skill
 `github-pr` **si figura en el índice de `AGENTS.md`**; si no existe, abrir el PR con
 `gh pr create` directamente respetando sus convenciones (título conventional 70ch,
 work-units commiteados, verificación en el body). Si la rama ya tiene PR abierto
-hacia `main` → no duplicar: anotarlo y reportar su número existente (misma regla de
-reporte que un PR recién creado). Sin `gh`, sin remote, o si falla → WARN +
-continuar sin PR.
+hacia `main` → no duplicar: anotarlo y reportar su número existente al director —
+no requiere nueva autorización porque el PR ya la tuvo al crearse. Sin `gh`, sin
+remote, o si falla → WARN + continuar sin PR.
 
 **Reportar el número del PR creado (`#N`) al final del output.** No invocar
 `enterprise-review` ni `/ship` automáticamente: son decisión del director.
@@ -125,4 +129,5 @@ continuar sin PR.
 | Engram caído | Continuar sin contexto; el arnés preserva el estado local |
 | HF MCP no disponible | Fail-forward: continuar solo con skills locales |
 | Sin match local ni externo | Reportarlo en el manifiesto y continuar |
+| Ruta o skill referenciada inexistente | WARN + continuar sin ella (fail-forward) |
 | `gh` ausente o falla | WARN; PR queda pendiente de decisión del director |

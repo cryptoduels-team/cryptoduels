@@ -51,6 +51,19 @@ del orquestador produce drift — hay que consumirlo, no copiarlo.
 - [x] T2: Actualizar .pi/prompts/enforce-skills.md
 - [x] T3: Regenerar AGENTS.md via skill-sync
 - [x] T4: Verificación estructural + work-unit commit en rama
+- [x] T5 (follow-up 1): atender R3-001/002/003 de la review de 257a34e5 — gate de
+  autorización para el PR (prompts + SKILL.md) y des-hardcode de config/naming del
+  MCP de HF (commit 17632d17).
+- [x] T6 (follow-up 2): consistencia R3-consistency-1/2 — fuente del mapeo por zona
+  aclarada y reporte del número también cuando el PR ya existe (commit 688c6497).
+- [x] T7 (follow-up 3): fail-forward para skills nombradas por nombre
+  (R3-doc-path-1/2) — resolución contra índice AGENTS.md con WARN y continuar;
+  fallback gh pr create (commit 1d6d9e06).
+- [x] T8 (follow-up 4, director eligió "aplicar los 5"): R3-branch-gate-1 (precondición
+  rama ≠ main en la cola de PR), R3-mcp-cfg-1 (sin rutas de config hardcodeadas),
+  R3-pr-flow-1 (chequeo de PR existente antes de ofrecer; sin re-autorización),
+  R3-ref-del-1 (regla genérica de referencia rota → WARN), R3-oddoc-line-1
+  (follow-ups convertidos a tareas con checkbox en este artefacto).
 
 ## Criterios de aceptación
 
