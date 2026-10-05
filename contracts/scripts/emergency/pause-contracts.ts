@@ -28,13 +28,7 @@ import {
 } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import { ronin } from '../lib/ronin.js';
-
-function parsePrivateKey(raw: string): `0x${string}` {
-  if (!/^0x[0-9a-fA-F]{64}$/.test(raw)) {
-    throw new Error('DEPLOYER_PRIVATE_KEY must be a 0x-prefixed 32-byte hex');
-  }
-  return raw as `0x${string}`;
-}
+import { connectOperatorClients, parseScriptPrivateKey } from '../lib/script-setup.js';
 
 // --- Contract addresses (resolved from .env) ---
 const vaultRaw = process.env.VAULT_ADDRESS;
@@ -63,7 +57,7 @@ async function main(): Promise<void> {
     console.error('ERROR: DEPLOYER_PRIVATE_KEY not set in .env');
     process.exit(1);
   }
-  const privateKey = parsePrivateKey(rawKey);
+  const privateKey = parseScriptPrivateKey(rawKey);
 
   const rpcUrl = process.env.RONIN_RPC_URL;
   if (!rpcUrl) {
@@ -71,19 +65,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const account = privateKeyToAccount(privateKey);
-  const publicClient = createPublicClient({ chain: ronin, transport: http(rpcUrl) });
-  const walletClient = createWalletClient({ account, chain: ronin, transport: http(rpcUrl) });
-
-  // --- Pre-flight: verify chainId is Ronin mainnet (2020) ---
-  const cid = await publicClient.getChainId();
-  if (cid !== 2020) {
-    console.error(
-      `ERROR: chainId is ${cid}, expected 2020 (Ronin mainnet). ` +
-        'Verify RONIN_RPC_URL points to Ronin mainnet.\n',
-    );
-    process.exit(1);
-  }
+  const { account, publicClient, walletClient } = await connectOperatorClients(privateKey, rpcUrl);
 
   // --- Pre-flight: verify vault has deployed code ---
   const vaultCode = await publicClient.getCode({ address: VAULT_ADDRESS });

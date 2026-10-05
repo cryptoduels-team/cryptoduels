@@ -1,0 +1,60 @@
+/**
+ * Shared setup for operational Ronin scripts (pause, ownership transfer,
+ * allowlist, ...). Centralizes deployer private-key parsing and the
+ * wallet/public client construction with the Ronin mainnet chainId
+ * pre-flight, so every fund-adjacent script fails identically and loudly
+ * on misconfiguration.
+ */
+import {
+  createPublicClient,
+  createWalletClient,
+  type HttpTransport,
+  http,
+  type PrivateKeyAccount,
+  type PublicClient,
+  type WalletClient,
+} from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import { ronin } from './ronin.js';
+
+export const RONIN_MAINNET_CHAIN_ID = 2020;
+
+/** Parse and validate a 0x-prefixed 32-byte deployer private key. */
+export function parseScriptPrivateKey(raw: string): `0x${string}` {
+  if (!/^0x[0-9a-fA-F]{64}$/.test(raw)) {
+    throw new Error('DEPLOYER_PRIVATE_KEY must be a 0x-prefixed 32-byte hex');
+  }
+  return raw as `0x${string}`;
+}
+
+export interface OperatorClients {
+  account: PrivateKeyAccount;
+  publicClient: PublicClient<HttpTransport, typeof ronin>;
+  walletClient: WalletClient<HttpTransport, typeof ronin, PrivateKeyAccount>;
+}
+
+/**
+ * Build the wallet/public client pair for an operational script and verify
+ * the RPC actually answers from Ronin mainnet before any transaction is
+ * attempted. Exits the process on chainId mismatch.
+ */
+export async function connectOperatorClients(
+  privateKey: `0x${string}`,
+  rpcUrl: string,
+  expectedChainId: number = RONIN_MAINNET_CHAIN_ID,
+): Promise<OperatorClients> {
+  const account = privateKeyToAccount(privateKey);
+  const publicClient = createPublicClient({ chain: ronin, transport: http(rpcUrl) });
+  const walletClient = createWalletClient({ account, chain: ronin, transport: http(rpcUrl) });
+
+  const cid = await publicClient.getChainId();
+  if (cid !== expectedChainId) {
+    console.error(
+      `ERROR: chainId is ${cid}, expected ${expectedChainId} (Ronin mainnet). ` +
+        'Verify RONIN_RPC_URL points to Ronin mainnet.\n',
+    );
+    process.exit(1);
+  }
+
+  return { account, publicClient, walletClient };
+}
