@@ -18,24 +18,13 @@
 
 import 'dotenv/config';
 import { type Address, getAddress, isAddress, parseAbi } from 'viem';
-import {
-  connectOperatorClients,
-  parseScriptPrivateKey,
-  ScriptSetupError,
-} from '../lib/script-setup.js';
+import { connectOperatorFromEnv } from '../lib/script-setup.js';
 
 async function main(): Promise<void> {
-  const rawKey = process.env.DEPLOYER_PRIVATE_KEY;
   const multisigRaw = process.env.MULTISIG_ADDRESS;
   const dryRun = process.env.DRY_RUN === 'true';
 
   // --- Validate inputs ---
-  if (!rawKey) {
-    console.error('ERROR: DEPLOYER_PRIVATE_KEY not set in .env');
-    process.exit(1);
-  }
-  const privateKey = parseScriptPrivateKey(rawKey);
-
   if (!multisigRaw) {
     console.error('ERROR: MULTISIG_ADDRESS not set in .env');
     console.error('  Set MULTISIG_ADDRESS=<Gnosis Safe address> in .env');
@@ -69,24 +58,9 @@ async function main(): Promise<void> {
       : (gameResolverRaw as Address)
     : (undefined as Address | undefined);
 
-  // --- Network ---
-  const rpcUrl = process.env.RONIN_RPC_URL;
-  if (!rpcUrl) {
-    console.error('ERROR: RONIN_RPC_URL not set in .env');
-    process.exit(1);
-  }
+  // --- Network (RPC validated inside connectOperatorFromEnv) ---
 
-  let clients: Awaited<ReturnType<typeof connectOperatorClients>>;
-  try {
-    clients = await connectOperatorClients(privateKey, rpcUrl);
-  } catch (err) {
-    if (err instanceof ScriptSetupError) {
-      console.error(err.message);
-      process.exit(1);
-    }
-    throw err;
-  }
-  const { account, publicClient, walletClient } = clients;
+  const { account, publicClient, walletClient } = await connectOperatorFromEnv();
 
   // --- Verify connectivity ---
   const blockNumber = await publicClient.getBlockNumber();

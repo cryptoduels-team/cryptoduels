@@ -68,3 +68,29 @@ export async function connectOperatorClients(
 
   return { account, publicClient, walletClient };
 }
+
+/**
+ * Script-level entry point: reads DEPLOYER_PRIVATE_KEY and RONIN_RPC_URL from
+ * the environment, connects, and process.exit(1) with a clear message on any
+ * misconfiguration. Intended as the FIRST line of an operational script main();
+ * the exit-on-error belongs here (script boundary), not inside the pure
+ * connectOperatorClients helper above.
+ */
+export async function connectOperatorFromEnv(): Promise<OperatorClients> {
+  const rawKey = process.env.DEPLOYER_PRIVATE_KEY;
+  if (!rawKey) {
+    console.error('ERROR: DEPLOYER_PRIVATE_KEY not set in .env');
+    process.exit(1);
+  }
+  const rpcUrl = process.env.RONIN_RPC_URL;
+  if (!rpcUrl) {
+    console.error('ERROR: RONIN_RPC_URL not set in .env');
+    process.exit(1);
+  }
+  try {
+    return await connectOperatorClients(parseScriptPrivateKey(rawKey), rpcUrl);
+  } catch (err) {
+    console.error(err instanceof Error ? err.message : String(err));
+    process.exit(1);
+  }
+}

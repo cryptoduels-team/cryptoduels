@@ -21,7 +21,7 @@ import 'dotenv/config';
 import { type Address, isAddress, parseAbi } from 'viem';
 import { ronin } from '../lib/ronin.js';
 import {
-  connectOperatorClients,
+  connectOperatorFromEnv,
   parseScriptPrivateKey,
   ScriptSetupError,
 } from '../lib/script-setup.js';
@@ -47,31 +47,7 @@ const vaultAbi = parseAbi([
 ]);
 
 async function main(): Promise<void> {
-  const rawKey = process.env.DEPLOYER_PRIVATE_KEY;
-
-  if (!rawKey) {
-    console.error('ERROR: DEPLOYER_PRIVATE_KEY not set in .env');
-    process.exit(1);
-  }
-  const privateKey = parseScriptPrivateKey(rawKey);
-
-  const rpcUrl = process.env.RONIN_RPC_URL;
-  if (!rpcUrl) {
-    console.error('ERROR: RONIN_RPC_URL not set in .env');
-    process.exit(1);
-  }
-
-  let clients: Awaited<ReturnType<typeof connectOperatorClients>>;
-  try {
-    clients = await connectOperatorClients(privateKey, rpcUrl);
-  } catch (err) {
-    if (err instanceof ScriptSetupError) {
-      console.error(err.message);
-      process.exit(1);
-    }
-    throw err;
-  }
-  const { account, publicClient, walletClient } = clients;
+  const { account, publicClient, walletClient } = await connectOperatorFromEnv();
 
   // --- Pre-flight: verify vault has deployed code ---
   const vaultCode = await publicClient.getCode({ address: VAULT_ADDRESS });
