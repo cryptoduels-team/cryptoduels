@@ -47,7 +47,7 @@ import { MatchmakingQueue } from '../matchmaking/queue.js';
 import { vaultAbi } from '../operator/abi.js';
 import type { DeliveryManager } from '../ws/delivery-manager.js';
 import type { SessionManager } from '../ws/sessions.js';
-import { EventProcessor } from './processor.js';
+import { EventProcessor, MAX_PROCESSED_EVENTS } from './processor.js';
 
 const VAULT = '0x3333333333333333333333333333333333333333' as `0x${string}`;
 const TX_HASH =
@@ -608,9 +608,9 @@ describe('EventProcessor mutation coverage', () => {
       expect(dedupSetOf(ctx.processor).size).toBe(6_000);
 
       await ctx.processor.processLogs(batch(6_000, 4_000));
-      expect(dedupSetOf(ctx.processor).size).toBe(10_000);
+      expect(dedupSetOf(ctx.processor).size).toBe(MAX_PROCESSED_EVENTS);
 
-      await ctx.processor.processLogs(batch(10_000, 1));
+      await ctx.processor.processLogs(batch(MAX_PROCESSED_EVENTS, 1));
       expect(dedupSetOf(ctx.processor).size).toBe(5_000);
     }, 60_000);
   });
