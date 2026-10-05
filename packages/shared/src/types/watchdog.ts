@@ -25,4 +25,8 @@ export interface BalanceStatus {
 }
 
 /** Reasons why matchmaking can be paused */
-export type PauseReason = 'OPERATOR_BALANCE_EMERGENCY' | 'RPC_UNAVAILABLE' | 'REDIS_UNAVAILABLE';
+export type PauseReason =
+  | 'OPERATOR_BALANCE_EMERGENCY'
+  | 'RPC_UNAVAILABLE'
+  | 'RPC_CHAIN_MISMATCH'
+  | 'REDIS_UNAVAILABLE';

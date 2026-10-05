@@ -58,12 +58,23 @@ export async function main(): Promise<void> {
   logger.info('worker:starting', { chainId: config.chainId, port: config.port });
 
   // ── RPC ───────────────────────────────────────────────────────────
+  const CHAIN_WATCH_INTERVAL_MS = 60_000;
   const clients = createClients(config);
+  let chainWatch: { stop(): void } | undefined;
   let blockNumber: bigint;
   try {
     // Fail-fast: the RPC must serve the configured chain before the operator
     // signs anything (misconfig otherwise surfaces at the first transaction).
     await verifyChainId(clients.publicClient, config.chainId);
+    // Drift watch: on mismatch the operator pauses (manual resume only —
+    // auto-resuming signing after the RPC served the wrong chain is unsafe).
+    chainWatch = startChainIdWatch(clients.publicClient, config.chainId, {
+      intervalMs: CHAIN_WATCH_INTERVAL_MS,
+      onDrift: (actual) => {
+        logger.error('rpc:chain_drift', { expected: config.chainId, actual });
+        pauseController.pause('RPC_CHAIN_MISMATCH');
+      },
+    });
     blockNumber = await clients.publicClient.getBlockNumber();
     logger.info('rpc:connected', { blockNumber: blockNumber.toString() });
   } catch (err) {
@@ -72,17 +83,6 @@ export async function main(): Promise<void> {
     });
     process.exit(1);
   }
-
-  // ── Chain drift watch (post-verify gate) ────────────────────────────
-  // Continuously monitors chain-id drift after boot. Fires once per drift
-  // episode and resets when the chain recovers.
-  const chainWatch = startChainIdWatch(clients.publicClient, config.chainId, {
-    intervalMs: 60_000,
-    onDrift: (actual: number) => {
-      logger.error('rpc:chain_drift', { expected: config.chainId, actual });
-      pauseController.pause('RPC_UNAVAILABLE');
-    },
-  });
 
   // ── Nonce queue ───────────────────────────────────────────────────
   // Wired after Redis (for volume cap) but before it is connected.

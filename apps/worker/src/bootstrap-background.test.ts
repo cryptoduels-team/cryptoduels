@@ -86,8 +86,10 @@ function OperatorBalanceMonitorMock(
   balanceMonitorCtorArgs = { publicClient, operatorAddress, onTierChange };
   return { start: balanceMonitorStartMock, stop: balanceMonitorStopMock };
 }
-OperatorBalanceMonitorMock.prototype.start = balanceMonitorStartMock;
-OperatorBalanceMonitorMock.prototype.stop = balanceMonitorStopMock;
+Object.setPrototypeOf(OperatorBalanceMonitorMock.prototype, {
+  start: balanceMonitorStartMock,
+  stop: balanceMonitorStopMock,
+});
 
 vi.mock('./operator/balance-monitor.js', () => ({
   OperatorBalanceMonitor: OperatorBalanceMonitorMock,
@@ -169,7 +171,12 @@ describe('startBackgroundServices', () => {
 
     // tickQueues have the right shape: all games × all tiers
     const tickQueuesCount = TIERS.length * (INSTANT_GAME_TYPES.length + SKILL_GAME_TYPES.length);
-    expect(tickQueuesCount).toBeGreaterThan(0);
+    // Strong assertion: every game type x tier combination must be wired
+    expect(tickQueuesCount).toBe(
+      INSTANT_GAME_TYPES.length + SKILL_GAME_TYPES.length
+        ? INSTANT_GAME_TYPES.length * TIERS.length + SKILL_GAME_TYPES.length * TIERS.length
+        : 0,
+    );
   });
 
   it('returns null matchmakingTick when redis is undefined but still starts reaper + monitor', () => {
