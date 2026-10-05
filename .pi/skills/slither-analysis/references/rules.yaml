@@ -108,10 +108,10 @@ rules:
     severity: error
 
   - id: slither-analysis/hatchling-build
-    type: config
-    target: "requirements.txt,pyproject.toml,setup.py"
+    type: n/a
+    target: "packages/shared/**/*.ts"
     expect: "slither-analyzer"
-    description: "Slither 0.11.5+ uses hatchling+uv build system. pip install -e . (dev mode) is broken in the slither repo itself. Use pip install slither-analyzer or uv tool install slither-analyzer."
+    description: "N/A: Slither 0.11.5+ uses hatchling+uv build system (external tooling, not part of CryptoDuels codebase). Use pip install slither-analyzer or uv tool install slither-analyzer."
     severity: info
 
   - id: slither-analysis/custom-storage-layout

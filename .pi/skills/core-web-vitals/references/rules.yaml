@@ -5,49 +5,49 @@
 rules:
   - id: core-web-vitals/pattern/preload-lcp
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "preload"
     description: "Imagen hero/LCP debe usar preload (no priority, deprecated en v16)"
     severity: warn
 
   - id: core-web-vitals/anti-pattern/multiple-preload
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "preload"
     description: "SOLO UNA imagen por page con preload — demasiados compiten por bandwidth"
     severity: warn
 
   - id: core-web-vitals/pattern/image-sizes
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "sizes"
     description: "next/image siempre con sizes correcto — no descargar 1920px para columna de 400px"
     severity: warn
 
   - id: core-web-vitals/anti-pattern/client-above-fold
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "'use client'"
     description: "Contenido above-fold debe ser Server Component — no 'use client'"
     severity: error
 
   - id: core-web-vitals/pattern/suspense-skeleton-dimensioned
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "Suspense"
     description: "Suspense fallbacks deben ser dimensionalmente identicos al contenido real (PPR CLS risk)"
     severity: error
 
   - id: core-web-vitals/anti-pattern/h-screen
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "h-screen"
     description: "NO usar h-screen — usar min-h-[100dvh] (iOS Safari viewport bug)"
     severity: error
 
   - id: core-web-vitals/pattern/web-vitals-component
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "useReportWebVitals"
     description: "Implementar WebVitals component con useReportWebVitals en layout"
     severity: info
@@ -61,14 +61,14 @@ rules:
 
   - id: core-web-vitals/anti-pattern/use-effect-sync-heavy
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "useEffect.*\\.(getElement|getElementById|querySelector|scrollTo|scroll|window\\.scroll|document\\.body|document\\.body\\.style|window\\.open|window\\.location\\.href)"
     description: "useEffect con operaciones DOM pesadas bloquea INP — usar useTransition o scheduler.yield()"
     severity: warn
 
   - id: core-web-vitals/pattern/activity-hidden
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "Activity"
     description: "Tabs/paneles ocultos deben usar <Activity mode='hidden'> (React 19.2+)"
     severity: info

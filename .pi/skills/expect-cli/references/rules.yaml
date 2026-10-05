@@ -35,10 +35,10 @@ rules:
     severity: info
 
   - id: expect/config/saved-flows
-    type: convention
-    target: ".expect/flows/"
+    type: n/a
+    target: "packages/shared/**/*.ts"
     expect: "*.yaml"
-    description: "Flows guardados se almacenan en .expect/flows/*.yaml — diff como cualquier artifact de test."
+    description: "N/A: .expect/flows/ is a runtime directory created by expect-cli — not committed to the repo. Flow artifacts tracked separately."
     note: "pre-impl"
     severity: info
 

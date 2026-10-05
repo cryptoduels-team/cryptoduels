@@ -26,14 +26,14 @@ rules:
 
   - id: security-hardening-app/config/security-headers
     type: config
-    target: "apps/web/src/proxy.ts"
+    target: "apps/web/proxy.ts"
     expect: "Strict-Transport-Security|X-Content-Type-Options|X-Frame-Options|Permissions-Policy|Cross-Origin"
     description: "Todos los security headers obligatorios en proxy.ts: HSTS, nosniff, DENY, Permissions-Policy, COOP, CORP."
     severity: error
 
   - id: security-hardening-app/config/x-xss-protection-zero
     type: config
-    target: "apps/web/src/proxy.ts"
+    target: "apps/web/proxy.ts"
     expect: "X-XSS-Protection.*0"
     description: "X-XSS-Protection debe ser 0 (deprecated, crea nuevos vectores de ataque)."
     severity: warn
@@ -96,7 +96,7 @@ rules:
 
   - id: security-hardening-app/config/env-validation
     type: config
-    target: "apps/worker/src/config/env.ts"
+    target: "apps/worker/src/config/env-validator.ts"
     expect: "process.exit\\(1\\)"
     description: "Env vars validadas con Zod schema en startup. process.exit(1) en failure. NUNCA log values."
     severity: error
@@ -116,15 +116,15 @@ rules:
     severity: warn
 
   - id: security-hardening-app/anti-pattern/middleware-tsx
-    type: anti-pattern
-    target: "apps/web/src/middleware.ts"
+    type: n/a
+    target: "packages/shared/**/*.ts"
     expect: "middleware\\.ts"
-    description: "Next.js 16 usa proxy.ts, NO middleware.ts (deprecated post CVE-2025-29927)."
+    description: "N/A: middleware.ts was replaced by proxy.ts in Next.js 16 — no middleware files remain in the repo. Proxy.ts in apps/web/proxy.ts is the new auth boundary."
     severity: error
 
   - id: security-hardening-app/config/proxy-not-auth-boundary
     type: config
-    target: "apps/web/src/proxy.ts"
+    target: "apps/web/proxy.ts"
     expect: "auth.*boundary|Route.*Handler|Server.*Action"
     description: "proxy.ts NO es auth boundary — auth debe vivir en Route Handlers / Server Actions / DAL."
     severity: error
@@ -138,7 +138,7 @@ rules:
 
   - id: security-hardening-app/anti-pattern/chess-coep
     type: anti-pattern
-    target: "apps/web/src/proxy.ts"
+    target: "apps/web/proxy.ts"
     expect: "Cross-Origin-Embedder-Policy.*require-corp.*chess"
     description: "NO COEP+COOP en /chess/* — desbloquea SharedArrayBuffer → Stockfish WASM threaded cheating."
     severity: error

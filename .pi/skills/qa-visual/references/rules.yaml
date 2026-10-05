@@ -41,7 +41,7 @@ rules:
 
   - id: qa-visual/anti-pattern/h-screen
     type: anti-pattern
-    target: "apps/web/src/**/*.tsx"
+    target: "apps/web/src/**|apps/web/app/**/*.tsx"
     expect: "h-screen"
     description: "NO usar h-screen — usar min-h-[100dvh] (iOS Safari viewport bug)."
     severity: error
@@ -69,14 +69,14 @@ rules:
 
   - id: qa-visual/config/zero-hex-literals
     type: anti-pattern
-    target: "apps/web/src/**/*.tsx"
+    target: "apps/web/src/**|apps/web/app/**/*.tsx"
     expect: "bg-\\[#|bg-\\["
     description: "Cero hex literals en className — todo via design system tokens."
     severity: error
 
   - id: qa-visual/config/no-casino-terminology
     type: anti-pattern
-    target: "apps/web/src/**/*.tsx"
+    target: "apps/web/src/**|apps/web/app/**/*.tsx"
     expect: "bet|gamble|wager"
     description: "NEVER usar terminologia de casino: bet/gamble/wager. Usar duel/challenge/entry fee/prize pool."
     severity: error

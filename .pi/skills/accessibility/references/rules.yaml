@@ -23,7 +23,7 @@ rules:
 
   - id: accessibility/aria-version
     type: config
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**|apps/web/app/**/*.{tsx,ts}"
     expect: "useId"
     description: React 19 useId required for ARIA attribute linking — no hardcoded IDs
     severity: error
@@ -31,7 +31,7 @@ rules:
   # --- ANTI-PATTERN rules ---
   - id: accessibility/no-outline-none-without-replacement
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts,css}"
+    target: "apps/web/src/**|apps/web/app/**|apps/web/app/**/*.{tsx,ts,css}"
     expect: "outline-none"
     description: outline-none without alternative ring is a WCAG 2.4.7 failure — must provide focus-visible ring
     severity: error
@@ -53,7 +53,7 @@ rules:
   # --- PATTERN rules ---
   - id: accessibility/aria-live-game-states
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**|apps/web/app/**/*.{tsx,ts}"
     expect: "aria-live"
     description: "Game state changes must be announced via aria-live regions (polite/assertive) — WCAG 2.2 SC 4.1.3 Status Messages (AA); failure de referencia F103 (https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html)"
     severity: error
@@ -74,14 +74,14 @@ rules:
 
   - id: accessibility/semantic-buttons
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**|apps/web/app/**/*.{tsx,ts}"
     expect: "button"
     description: Use native <button> — NEVER <div onClick> for interactive elements
     severity: error
 
   - id: accessibility/phosphor-aria-hidden
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**|apps/web/app/**/*.{tsx,ts}"
     expect: "aria-hidden"
     description: Decorative Phosphor icons must have aria-hidden="true"
     severity: warn
@@ -96,7 +96,7 @@ rules:
 
   - id: accessibility/combobox-aria-attrs
     type: config
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**|apps/web/app/**/*.{tsx,ts}"
     expect: "aria-haspopup"
     description: shadcn Combobox must manually add aria-haspopup, aria-expanded, aria-controls
     severity: error

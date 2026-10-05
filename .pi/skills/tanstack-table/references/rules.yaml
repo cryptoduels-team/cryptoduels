@@ -12,84 +12,84 @@ rules:
 
   - id: tanstack-table/anti-pattern/manual-false
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "manualPagination: false"
     description: "manualPagination: false con datos de API — siempre manual* = true en CryptoDuels"
     severity: error
 
   - id: tanstack-table/anti-pattern/no-rowcount
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "manualPagination: true"
     description: "manualPagination requiere rowCount prop para calcular pageCount"
     severity: error
 
   - id: tanstack-table/anti-pattern/v8-api
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "useReactTable"
     description: "useReactTable es v8 API — usar useTable (v9 stable)"
     severity: error
 
   - id: tanstack-table/anti-table/no-memo-directive
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "useReactTable"
     description: "useReactTable SIN 'use no memo' — React Compiler PR #31820 incompatibilidad"
     severity: error
 
   - id: tanstack-table/pattern/column-helper
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "createColumnHelper"
     description: "Column definitions deben usar createColumnHelper<TData>() para type safety"
     severity: warn
 
   - id: tanstack-table/pattern/columns-separate-file
     type: pattern
-    target: "apps/web/src/**/columns.tsx"
+    target: "apps/web/src/**|apps/web/app/**/columns.tsx"
     expect: "columnDef"
     description: "Column defs separadas en columns.tsx — no en el mismo archivo del componente tabla"
     severity: warn
 
   - id: tanstack-table/pattern/manual-sorting
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "manualSorting"
     description: "Siempre manualSorting: true — server-side ready desde el día 1"
     severity: error
 
   - id: tanstack-table/pattern/manual-filtering
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "manualFiltering"
     description: "Siempre manualFiltering: true — server-side ready desde el día 1"
     severity: error
 
   - id: tanstack-table/pagination-reset-on-filter
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "pageIndex.*0"
     description: "Resetear pagination.pageIndex a 0 al cambiar filtros o sorting"
     severity: warn
 
   - id: tanstack-table/anti-pattern/column-size-get
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "column.getSize"
     description: "column.getSize() en cada celda durante resize causa lag — usar CSS vars pattern"
     severity: warn
 
   - id: tanstack-table/anti-pattern/virtualization-no-strict
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "useVirtualizer"
     description: "Virtualización sin contain: 'strict' en scroll container — previene layout thrash"
     severity: error
 
   - id: tanstack-table/pattern/query-coordination
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "useQuery"
     description: "Table state debe drive query keys para TanStack Query refetch automático"
     severity: warn

@@ -41,7 +41,7 @@ rules:
 
   - id: clean-code/ui-spanish-RAE
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "es-ES|lang=\"es\""
     description: "UI copy must be in Spanish (España RAE), sentence case, no title case — also checks lang=\"es\" in layout"
     severity: warn
@@ -55,14 +55,14 @@ rules:
 
   - id: clean-code/no-emoji-ui
     type: llm-eval
-    target: "apps/web/src/**/*.tsx"
+    target: "apps/web/src/**|apps/web/app/**/*.tsx"
     expect: "No emojis in code/markup/alt text"
     description: "No emojis in UI, code, alt text — use Phosphor icons or SVG"
     severity: warn
 
   - id: clean-code/semantic-html
     type: llm-eval
-    target: "apps/web/src/**/*.tsx"
+    target: "apps/web/src/**|apps/web/app/**/*.tsx"
     expect: "Interactive elements use semantic HTML (button, nav, main, section) instead of div onClick"
     description: "Semantic HTML mandatory: <nav>, <main>, <section>, <button>"
     severity: warn

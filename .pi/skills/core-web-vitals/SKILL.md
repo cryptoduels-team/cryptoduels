@@ -281,7 +281,7 @@ onLCP(m => analytics(m, {reportSoftNavs: true}), {reportSoftNavs: true})
 
 ### Actualidad: 16.3.8 latest stable (2026-09-30, bugfix-only)
 - Linea estable actual: **16.3.8**. 16.3.7 (2026-09-29) y 16.3.6 (2026-09-22, security fix: GHSA-vcvr-r3jv-pc5j) son releases de seguimiento (bugfix-only). 16.3.4 (2026-08-31) re-habilito AVIF (#97949), fix testmode fetch (#97691), fix TS alias (#97997), fix Turbopack crossOrigin (#97930).
-- CryptoDuels: pinned `^16.3.7` → resuelto en pnpm-lock.yaml **16.3.7** (npm latest 16.3.8). Sin cambios de config respecto a 16.3.0.
+- CryptoDuels: pinned `^16.3.8` → resuelto en pnpm-lock.yaml **16.3.8** (npm latest 16.3.8). Sin cambios de config respecto a 16.3.0.
 - [v16.3.4 release](https://github.com/vercel/next.js/releases/tag/v16.3.4)
 
 ### 16.3.5 (2026-09-11, bugfix-only)
@@ -310,7 +310,7 @@ onLCP(m => analytics(m, {reportSoftNavs: true}), {reportSoftNavs: true})
 - **200+ bug fixes** Turbopack — estabilidad
 - **Subresource Integrity** para JS — seguridad, no CWV
 
-### 16.3 (hoy linea estable — 16.3.6) — INSTANT NAVIGATIONS (CRITICO CWV)
+### 16.3 (hoy linea estable — 16.3.8) — INSTANT NAVIGATIONS (CRITICO CWV)
 
 Partial Prefetching: prefetches un shell reusable por ruta en vez de por enlace. Navegaciones se sienten como SPA sin perder beneficios server-driven.
 
@@ -337,7 +337,7 @@ export default nextConfig
 **Testing:** `instant()` helper de Playwright (`@next/playwright`)
 **Debug:** Navigation Inspector en Next.js DevTools
 
-**Nota**: 16.3 ya no es preview — la linea estable actual es **16.3.6** (latest stable, bugfix-only). No usar `next@preview`; el pin del proyecto es `^16.3.2`.
+**Nota**: 16.3 ya no es preview — la linea estable actual es **16.3.8** (latest stable, bugfix-only). No usar `next@preview`; el pin del proyecto es `^16.3.2`.
 
 ### Cache Components (default futuro)
 `cacheComponents: true` → static shell + cacheado (`'use cache'`) + dinamico (`Suspense`). Cuidado `Uncached data was accessed outside of ` error. `partialPrefetching` y `cacheComponents` se volveran default en proximo major.

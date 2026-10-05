@@ -20,7 +20,7 @@ rules:
 
   - id: add-game/evm-version-explicit
     type: anti-pattern
-    target: "hardhat.config.ts"
+    target: "contracts/hardhat.config.ts"
     expect: "evmVersion"
     description: "Ronin L2 uses OP Stack fork — solc compiler default is sufficient; no explicit evmVersion needed (amsterdam preset not supported by solc bundled in Hardhat 3.x)"
     severity: error

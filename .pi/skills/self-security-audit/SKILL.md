@@ -271,7 +271,7 @@ Las 4 invariantes formales del Vault — el corazón de la seguridad.
 **Ejecutar:** Ver `references/invariant-tests.md`
 
 
-> **Nota:** Echidna v2.3.3 (jul 2026) tiene desarrollo activo con features nuevas (MCP server para AI-assisted fuzzing, Foundry reproducers para assertion failures, RPC retries con exponential backoff — crítico para RPC de Ronin). Medusa v1.5.1 sigue siendo complementario para parallel coverage-guided fuzzing. Foundry fuzzing sancov-edge + Medusa parallel coverage-guided + Echidna para property testing son las herramientas de invariant testing en producción. Ver `references/echidna-migration.md` para details.
+> **Nota:** Echidna v2.3.3 (jul 2026) tiene desarrollo activo con features nuevas (MCP server para AI-assisted fuzzing, Foundry reproducers para assertion failures, RPC retries con exponential backoff — crítico para RPC de Ronin). Medusa v1.5.1 sigue siendo complementario para parallel coverage-guided fuzzing. Foundry fuzzing sancov-edge + Medusa parallel coverage-guided + Echidna para property testing son las herramientas de invariant testing en producción..
 
 - [ ] Foundry latest invariant tests con Sancov edges coverage
 - [ ] Medusa v1.5.1: parallelized coverage-guided fuzzing

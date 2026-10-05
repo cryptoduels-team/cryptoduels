@@ -35,7 +35,7 @@ El arbol de documentacion vive en `docs/` con esta estructura (reorg del
 
 - `docs/README.md` — indice unico: cada documento aparece exactamente una
   vez, con fecha de ultima verificacion nunca inventada.
-- `docs/product/` — 11 documentos de producto (SPEC, ARCHITECTURE,
+- `docs/product/` — 13 documentos de producto (SPEC, ARCHITECTURE,
   ECONOMY, SECURITY, etc.).
 - `docs/constitutions/` — constituciones de dominio (spec ejecutable +
   property tests, con markers `> Currency: verified against codebase`).

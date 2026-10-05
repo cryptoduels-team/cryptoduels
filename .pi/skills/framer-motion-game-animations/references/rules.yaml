@@ -12,35 +12,35 @@ rules:
 
   - id: framer-motion-game-animations/anti-pattern/width-height-animate
     type: anti-pattern
-    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/games/**/*.{tsx,ts}"
     expect: "animate.*width"
     description: "NO animar width/height — usar transform (scaleX, scaleY)"
     severity: error
 
   - id: framer-motion-game-animations/anti-pattern/state-animated-values
     type: anti-pattern
-    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/games/**/*.{tsx,ts}"
     expect: "useState.*animate"
     description: "NO usar useState para valores animados — usar useMotionValue + useTransform"
     severity: error
 
   - id: framer-motion-game-animations/anti-pattern/motion-div-lazy
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "motion.div"
     description: "En mobile, usar m.div dentro de LazyMotion — reduce bundle ~80%"
     severity: warn
 
   - id: framer-motion-game-animations/anti-pattern/opacity-3d
     type: anti-pattern
-    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/games/**/*.{tsx,ts}"
     expect: "opacity.*preserve-3d"
     description: "opacity < 1 en ancestor de elemento 3D force transform-style: flat — matar preserve-3d"
     severity: error
 
   - id: framer-motion-game-animations/anti-pattern/game-in-animate-presence
     type: anti-pattern
-    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/games/**/*.{tsx,ts}"
     expect: "AnimatePresence"
     description: "Game animations must be outside AnimatePresence if the element has 3D transforms (opacity:0 on a preserve-3d ancestor flattens the 3D). Safe: AnimatePresence wraps outer containers (feedback, status) while 3D transforms live on sibling children with their own perspective."
     note: "repo safe structure — AnimatePresence wraps outer feedback/status containers (CoinFlipAnimation.tsx:100, DiceField.tsx:29, HigherLowerAnimation.tsx:93, ChessGame.tsx:257). 3D transforms live on inner children with separate perspective containers. No 3D element is a descendant of an AnimatePresence child."
@@ -48,42 +48,42 @@ rules:
 
   - id: framer-motion-game-animations/pattern/motion-config-reduced
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "MotionConfig"
     description: "Siempre envolver app root con MotionConfig reducedMotion='user'"
     severity: warn
 
   - id: framer-motion-game-animations/pattern/game-animation-attribute
     type: pattern
-    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/games/**/*.{tsx,ts}"
     expect: "data-game-animation"
     description: "Game animation containers deben tener data-game-animation para eximir prefers-reduced-motion"
     severity: error
 
   - id: framer-motion-game-animations/anti-pattern/reduce-motion-media-query-game
     type: anti-pattern
-    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/games/**/*.{tsx,ts}"
     expect: "prefers-reduced-motion.*game"
     description: "NO usar matchMedia para game animations — usar dataset.reduceMotion === 'true'"
     severity: error
 
   - id: framer-motion-game-animations/pattern/3d-flip
     type: pattern
-    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/games/**/*.{tsx,ts}"
     expect: "perspective"
     description: "3D coin flip requiere perspective en container + backfaceVisibility: hidden en ambas caras"
     severity: error
 
   - id: framer-motion-game-animations/anti-pattern/gsap-game
     type: anti-pattern
-    target: "apps/web/src/**/games/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/games/**/*.{tsx,ts}"
     expect: "gsap"
     description: "GSAP NUNCA en domain folders (games/, duels/, lobby/) — solo landing page"
     severity: error
 
   - id: framer-motion-game-animations/config/import-path
     type: config
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "motion/react"
     description: "Importar de motion/react (no framer-motion) — motion/react-m para m sub-path"
     severity: warn

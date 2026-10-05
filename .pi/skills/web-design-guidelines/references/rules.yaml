@@ -6,7 +6,7 @@ rules:
   # --- VERSION rules ---
   - id: web-design-guidelines/wcag-baseline
     type: config
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "focus-visible"
     description: WCAG 2.2 AA is mandatory — :focus-visible required on all interactive elements
     severity: error
@@ -14,21 +14,21 @@ rules:
   # --- ANTI-PATTERN rules ---
   - id: web-design-guidelines/no-transition-all
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts,css}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts,css}"
     expect: "transition.*all"
     description: "'transition: all' banned — specify explicit properties (opacity, transform)"
     severity: error
 
   - id: web-design-guidelines/no-h-screen
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "h-screen"
     description: h-screen must not be used — layouts use min-h-[100dvh]
     severity: error
 
   - id: web-design-guidelines/no-hex-literals
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "#[0-9a-fA-F]{6}"
     description: Hex literals banned — only semantic tokens (bg-background-subtle)
     severity: error
@@ -42,7 +42,7 @@ rules:
 
   - id: web-design-guidelines/no-lucide-icons
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "lucide-react"
     description: lucide-react and FontAwesome banned — only @phosphor-icons/react (Light)
     severity: error
@@ -50,28 +50,28 @@ rules:
   # --- PATTERN rules ---
   - id: web-design-guidelines/button-vs-anchor
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "button"
     description: Use <button> for actions, <a> for navigation — never <div onClick>
     severity: error
 
   - id: web-design-guidelines/delayed-feedback
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "spinner"
     description: All interactions must produce visible feedback within 100ms
     severity: warn
 
   - id: web-design-guidelines/prefers-reduced-motion
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts,css}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts,css}"
     expect: "prefers-reduced-motion"
     description: "Animations must be wrapped in @media (prefers-reduced-motion: no-preference)"
     severity: warn
 
   - id: web-design-guidelines/touch-targets
     type: pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "min-h-11"
     description: Touch targets must be 44x44px mobile / 24x24px desktop minimum
     severity: warn
@@ -79,21 +79,21 @@ rules:
   # --- CONFIG rules ---
   - id: web-design-guidelines/font-size-mobile-inputs
     type: config
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "text-lg"
     description: Mobile <input> must have font-size >= 16px to prevent iOS Safari auto-zoom
     severity: error
 
   - id: web-design-guidelines/usdc-bigint
     type: config
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "formatUnits"
     description: USDC amounts must use BigInt + formatUnits/parseUnits — NEVER parseFloat+toFixed
     severity: error
 
   - id: web-design-guidelines/p2p-vocabulary
     type: config
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "duel"
     description: P2P language only — zero "bet", "gamble", "wager", "casino"
     severity: error
@@ -107,10 +107,10 @@ rules:
     severity: error
 
   - id: web-design-guidelines/middleware-deprecated
-    type: anti-pattern
-    target: "apps/web/src/middleware.{ts,js,tsx,jsx}"
+    type: n/a
+    target: "packages/shared/**/*.ts"
     expect: ""
-    description: "middleware.ts is deprecated in Next.js 16 — use proxy.ts instead"
+    description: "N/A: middleware.ts was replaced by proxy.ts in Next.js 16 — no middleware files remain in the repo. Proxy rules in security-hardening-app cover the new auth boundary."
     severity: warn
 
   # --- VERSION rules (added 2026-09-01, next@16.3.4+ AVIF delta) ---
@@ -132,7 +132,7 @@ rules:
   # --- WIG 2026-08 media & gestures rules ---
   - id: web-design-guidelines/video-over-gif
     type: anti-pattern
-    target: "apps/web/src/**/*.{tsx,ts}"
+    target: "apps/web/src/**|apps/web/app/**/*.{tsx,ts}"
     expect: "\\.gif"
     description: "Animated GIF banned where compressed video is suitable (WIG 2026-08) — use <video autoplay muted loop playsinline> with still fallback (fuente: https://github.com/vercel-labs/web-interface-guidelines/commit/51af38ae05cb72533cd591a1fd46325a8903baa0)"
     severity: warn
@@ -145,7 +145,7 @@ rules:
 
   - id: web-design-guidelines/gesture-alternatives
     type: llm-eval
-    target: "apps/web/src/**/*.tsx"
+    target: "apps/web/src/**|apps/web/app/**/*.tsx"
     expect: "Drag/swipe/pinch/path gestures have a tap/click and keyboard alternative unless the gesture is essential (WCAG 2.5.7, WIG 2026-08)"
     severity: warn
 
