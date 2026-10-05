@@ -51,8 +51,13 @@ export class EventProcessor {
   /** Set of processed event keys (txHash:logIndex) for deduplication */
   private readonly processedEvents = new Set<string>();
 
-  /** DuelIds whose seed-stored no-bus error was already logged (spam guard). */
+  /**
+   * DuelIds whose seed-stored no-bus error was already logged (spam guard).
+   * Bounded: cleared when it crosses the cap so a permanently missing bus
+   * degrades to periodic re-logging instead of unbounded memory growth.
+   */
   private readonly seedStoredNoBusWarned = new Set<string>();
+  private static readonly SEED_STORED_WARN_CAP = 1_000;
 
   constructor(
     private readonly duelState: DuelStateManager,
@@ -375,6 +380,9 @@ export class EventProcessor {
       // contract for every other handler failure. The error is logged once
       // per duel so a permanently missing bus cannot spam the feed.
       const duelId = payload.duelId.toString();
+      if (this.seedStoredNoBusWarned.size >= EventProcessor.SEED_STORED_WARN_CAP) {
+        this.seedStoredNoBusWarned.clear();
+      }
       if (!this.seedStoredNoBusWarned.has(duelId)) {
         this.seedStoredNoBusWarned.add(duelId);
         logger.error('events:seed_stored_no_bus', { duelId });
