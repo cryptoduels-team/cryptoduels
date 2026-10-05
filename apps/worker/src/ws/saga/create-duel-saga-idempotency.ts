@@ -69,7 +69,9 @@ export async function markProcessed(eventKey: string, redis?: Redis): Promise<vo
     return;
   }
   if (processedEventKeys.size > MAX_EVENT_KEYS) {
-    // Evict oldest half — simple FIFO approximation
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
+    logger.warn('saga:dedup:evicted', { size: processedEventKeys.size, cap: MAX_EVENT_KEYS });
+    // Evict earliest-processed keys (Set preserves insertion order)
     const entries = Array.from(processedEventKeys);
     entries.slice(0, entries.length / 2).forEach((k) => {
       processedEventKeys.delete(k);
@@ -140,24 +142,6 @@ export async function runDedupGate(
   return { rejected: false };
 }
 
-/**
- * Remove an eventKey from both Redis and the in-memory set so a retry can
- * proceed. Redis errors are logged and swallowed — the in-memory delete
- * always runs (availability over strictness on the retry path).
- */
-export async function removeProcessedSafe(eventKey: string, redis?: Redis): Promise<void> {
-  try {
-    await removeProcessed(eventKey, redis);
-  } catch (removeErr) {
-    // Stryker disable next-line BlockStatement: log-only catch body is equivalent to an empty catch
-    // Stryker disable next-line CallExpression: log line; removal alters no behavior
-    logger.warn('saga:dedup:remove_failed', {
-      eventKey,
-      error: errorMsg(removeErr),
-    });
-  }
-}
-
 /** Wide event for a dedup-rejected duel creation (duplicate eventKey). */
 export function emitDedupRejected(
   player: `0x${string}`,
@@ -173,4 +157,22 @@ export function emitDedupRejected(
     .add('errorCode', 'DUPLICATE_EVENT_KEY')
     .add('latencyMs', Date.now() - startMs)
     .info();
+}
+
+/**
+ * removeProcessed with a hard safety net: partial Redis mocks (or exotic
+ * clients) can throw synchronously (e.g. missing srem) — the in-memory
+ * delete must always run on the retry path.
+ */
+export async function removeProcessedSafe(eventKey: string, redis?: Redis): Promise<void> {
+  try {
+    await removeProcessed(eventKey, redis);
+  } catch (removeErr) {
+    // Stryker disable next-line BlockStatement: log-only catch — retry path must proceed
+    // Stryker disable next-line CallExpression: log line; removal alters no behavior
+    logger.warn('saga:dedup:remove_failed', {
+      eventKey,
+      error: errorMsg(removeErr),
+    });
+  }
 }

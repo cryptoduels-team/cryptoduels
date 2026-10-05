@@ -20,12 +20,8 @@ interface IrreversibleMatch {
   player2: string;
 }
 
-interface IrreversibleDeps {
+export interface IrreversibleDeps {
   redis?: Redis | undefined;
-}
-
-interface RedisLike {
-  hset(key: string, data: Record<string, string>): Promise<unknown>;
 }
 
 /**
@@ -54,7 +50,7 @@ export async function handleIrreversibleBoundary(
   ctx.status = 'failed-needs-manual';
   if (deps.redis) {
     try {
-      await (deps.redis as unknown as RedisLike).hset(`${DLQ_KEY}:state:${sagaId}`, {
+      await deps.redis?.hset(`${DLQ_KEY}:state:${sagaId}`, {
         status: 'failed-needs-manual',
         error: ctx.error ?? '',
       });
