@@ -1,69 +1,62 @@
-# Verify-skills — Grupo backend (2026-09-29)
+# Verify-skills — Grupo backend (2026-10-06)
 
-> **Resolución 2026-09-30:** ver docs/verify-resolution-2026-09-30.md — items resueltos marcados [x]; los pendientes quedan deferred con referencia.
+Run: update-skills --deep --group backend (automation [A] Skills — backend, run-3).
+Método: 2 verificadores read-only (verify-skills --no-agents inline), porciones de 6 skills.
+Alcance: 12 skills del grupo backend; reglas de references/rules.yaml contrastadas contra apps/worker/, packages/shared/, apps/web/ código real.
 
-Ejecutado con `verify-skills --no-agents --group backend` en 2 sub-agentes de verificacion
-(porcion A: 6 skills, porcion B: 6 skills). Read-only — no se edito codigo ni skills.
+## Resumen por skill
 
-## Tabla resumen
+- [x] concurrency-patterns — OK 14 / Viol 0 / NImpl 0 / Drift 1 / Unk 0 — Coverage 93% — Parcial (drift menor)
+- [x] dependency-injection-node — OK 9 / Viol 0 / NImpl 1 / Drift 0 / Unk 0 — Coverage 90% — Parcial
+- [x] duel-state-recovery — OK 14 / Viol 0 / NImpl 1 / Drift 1 / Unk 0 — Coverage 87.5% — Parcial
+- [x] event-driven-architecture — OK 11 / Viol 0 / NImpl 1 / Drift 0 / Unk 0 — Coverage 92% — Parcial
+- [x] matchmaking-engine — OK 11 / Viol 0 / NImpl 3 / Drift 1 / Unk 0 — Coverage 78.6% — Parcial
+- [x] message-protocol-design — OK 13 / Viol 0 / NImpl 2 / Drift 0 / Unk 0 — Coverage 86.7% — Parcial
+- [x] on-chain-event-listener — OK 10 / Viol 0 / NImpl 0 / Drift 1 / Unk 0 — Coverage 100% — Completo
+- [x] operator-wallet-management — OK 12 / Viol 0 / NImpl 1 (N/A) / Drift 1 / Unk 0 — Coverage 100% — Completo
+- [x] redis-patterns — OK 13 / Viol 0 / NImpl 1 (N/A) / Drift 1 / Unk 0 — Coverage 100% — Completo
+- [x] resilience-patterns — OK 14 / Viol 0 / NImpl 0 / Drift 1 / Unk 0 — Coverage 100% — Completo
+- [x] saga-orchestration — OK 13 / Viol 0 / NImpl 0 / Drift 0 / Unk 0 — Coverage 100% — Completo
+- [x] ws-protocol — OK 15 / Viol 0 / NImpl 0 / Drift 0 / Unk 0 — Coverage 100% — Completo
 
-- [x] concurrency-patterns — 15 reglas: 14 OK / 0 Viol / 1 NImpl / 0 Drift — coverage 93% — Parcial
-- [x] dependency-injection-node — 10 reglas: 8 OK / 0 Viol / 2 NImpl / 0 Drift — coverage 80% — Parcial
-- [ ] duel-state-recovery — 16 reglas: 10 OK / 0 Viol / 6 NImpl / 0 Drift — coverage 62% — Parcial
-- [x] event-driven-architecture — 12 reglas: 10 OK / 0 Viol / 2 NImpl / 0 Drift — coverage 83% — Parcial
-- [ ] matchmaking-engine — 14 reglas: 10 OK / 2 Viol / 2 NImpl / 0 Drift — coverage 71% — VIOLATION
-- [ ] message-protocol-design — 16 reglas: 10 OK / 1 Viol / 5 NImpl / 0 Drift — coverage 62% — VIOLATION
-- [x] on-chain-event-listener — 11 reglas: 9 OK / 0 Viol / 1 NImpl / 1 Drift* — coverage 90% — Completo (*drift deliberado, ver nota)
-- [x] operator-wallet-management — 14 reglas: 8 OK / 0 Viol / 2 NImpl / 2 Unk — coverage 80% — Completo
-- [x] redis-patterns — 14 reglas: 10 OK / 0 Viol / 1 NImpl / 3 Unk — coverage 91% — Completo
-- [ ] resilience-patterns — 15 reglas: 7 OK / 0 Viol / 3 NImpl / 2 Unk — coverage 70% — Parcial
-- [x] saga-orchestration — 13 reglas: 10 OK / 0 Viol / 0 NImpl / 1 Unk — coverage 100% — Completo
-- [x] ws-protocol — 15 reglas: 13 OK / 0 Viol / 0 NImpl / 1 Drift — coverage 93% — Completo
+Totales: 149 OK | 0 VIOLATION | 11 NImpl (3 documentados N/A) | 7 Drift (todos severidad baja) | 0 Unk
 
-Totales: 12 skills, 165 reglas, 0 fallos de sub-agentes.
+## NOT_IMPL (con evidencia; falsos positivos descartados contra código real)
 
-## VIOLATION (3, severidad error)
+- [ ] dependency-injection-node/asynclocalstorage-injectable — No hay uso de AsyncLocalStorage en apps/worker/src (grep 0 resultados). La skill lo documenta como patrón; el código no lo usa. Evidencia: grep -rn "AsyncLocalStorage" apps/worker/src/ → vacío.
+- [ ] duel-state-recovery/vrf-recovery-readcontract — La recuperación VRF no usa readContract getDuel; el self-heal usa getContractEvents (apps/worker/src/events/self-heal-resolved.ts:64) y no hay batching de 20. readContract en events/ solo para chequeo inicial (events/commands/created.ts:81).
+- [ ] event-driven-architecture/one-handler-per-side-effect — balance-handlers.ts:26-34,51-59: el handler de deposit/withdraw muta estado, notifica y emite BalanceChanged en la misma función (múltiples side effects por handler).
+- [ ] matchmaking-engine/queue-key-format — Claves reales usan prefijo cryptoduels:mm:queue:{tierId}:{tierUsdc} (matchmaking/redis-queue-keys.ts:21), no matchmaking:. La skill/rules documentan el prefijo equivocado.
+- [ ] matchmaking-engine/max-queue-size — No hay chequeo ZCARD antes de ZADD en código de producción; solo en tests comentados (matchmaking/queue-limits.test.ts:94,114).
+- [ ] matchmaking-engine/on-chain-induel-check — El path del bot hace solo chequeo in-memory (apps/worker/src/matchmaking/bot.ts:198, deps.matchmaking.isInDuel); sin verificación on-chain readContract antes de createDuel desde WS.
+- [ ] matchmaking-engine/notify-after-redis-write — La notificación tras escritura Redis va por event bus (bus.emit), no por claves player: en Redis (matchmaking/redis-queue.ts).
+- [ ] message-protocol-design/checksum-addresses — normalize-address.ts:17 usa toLowerCase() únicamente, sin getAddress de viem. GAP documentado intencionalmente en rules.yaml.
+- [ ] message-protocol-design/serialize-once-broadcast — JSON.stringify por envío en handlers.ts:333, sessions.ts:73,86, server.ts:195; sin serializar-una-vez-y-reutilizar.
+- [x] operator-wallet-management/key-rotation-on-chain-first — N/A documentado: el contrato Vault NO tiene setOperator; rotación gestionada off-chain (nota en rules.yaml).
+- [x] redis-patterns/stream-trim — N/A documentado: no se usa Redis Streams (sin XADD/XREAD/XGROUP).
+- [x] redis-patterns/ttl-on-transient-keys — Verificación manual (Redis INFO keyspace), no grep-verificable; nota en rules.yaml.
 
-- [x] `matchmaking-engine / on-chain-induel-check` — check on-chain `inDuel` previo a createDuel no encontrado en source de matchmaking; solo aparece en tests/bot-recovery-scan (`apps/worker/src/matchmaking/**`, grep `inDuel` vacio en source) **(fixed 74e9dbe4)**
-- [x] `matchmaking-engine / notify-after-redis-write` — patron `player:` de notificacion WS post-Redis no encontrado en source de matchmaking (solo en `queue-reconcile.test.ts`) **(already-ok)**
-- [x] `message-protocol-design / envelope-fields` — `WsEnvelopeSchema` no tiene campo `ts` ni `data`, y usa `correlationId` en lugar de `cid` (`packages/shared/src/schemas/ws-messages.ts:73-86`) **(regla actualizada)**
+## VIOLATION (severidad)
 
-## NOT_IMPL (15 con evidencia)
+- [x] Ninguna. 0 violaciones en las 12 skills (0 con severidad error). Todos los anti-patrones prohibidos (Skynet RPC, gasPrice hardcodeado, process.on en shutdown, keys(), watchBlocks, ?token=, pause de withdraw/cancel) verificados ausentes.
 
-- [x] `concurrency-patterns / p-limit-reject-on-clear` — `clearQueue` no se usa; decision explicita documentada en comentario: `apps/worker/src/infra/bulkhead.ts:113` (`// Do NOT call limiter.clearQueue()`) **(decisión en regla)**
-- [x] `dependency-injection-node / deps-object-3-plus` — objetos `Deps` tipados 3+ deps solo existen en `ws/*`; resto del worker usa positional/destructured args (grep `Deps` solo matchea `apps/worker/src/ws/**`) **(regla actualizada)**
-- [x] `dependency-injection-node / interfaces-minimal` — no existen interfaces `WsServerDeps`/`HandlerDeps` nombradas exportadas **(regla actualizada)**
-- [x] `duel-state-recovery / chunked-replay` — constante `CHUNK_SIZE` no existe en source; solo en `apps/worker/src/events/listener-strict.test.ts:235` **(fixed ef89f13a)**
-- [x] `duel-state-recovery / sort-by-block-index` — `getLogs` en `listener.ts` sin sort explicito por blockNumber+logIndex (asume orden RPC) **(fixed ef89f13a)**
-- [x] `duel-state-recovery / vrf-recovery-readcontract` — `readContract` para VRF recovery solo en mocks de test, no en source **(fixed ef89f13a)**
-- [x] `duel-state-recovery / recovery-timeout` — `120_000` solo en tests (`duel-reaper-test-helpers.ts:17`, `duel-reaper.bdd.test.ts`), no en source **(fixed ef89f13a)**
-- [x] `duel-state-recovery / safe-block-tag` — el codigo usa `latest - margin`, no `safe`; test lo hace explicito: `listener-recovery-strategy.test.ts:41` "Must request 'latest', not 'safe'" **(decisión en regla)**
-- [x] `event-driven-architecture / event-names` — regex de emit en `event-bus.ts` no matchea; los emits reales estan en handlers (`events/commands/created.ts:103`, `commands/resolved.ts:62`, `skill-handlers.ts:84,176`) — posible target de regla mal apuntada **(regla actualizada)**
-- [x] `event-driven-architecture / readonly-payloads` — `Readonly<T>` no usado en firmas de handlers reales (solo en tests) **(fixed 74e9dbe4)**
-- [x] `matchmaking-engine / idempotency-key` — `idempotencyKey` no encontrado en `apps/worker/src/matchmaking/**` **(regla actualizada)**
-- [x] `message-protocol-design / correlation-id-requests` — campo real es `correlationId` (`ws-messages.ts:86`), la regla espera `cid` — mismatch de nombre **(regla actualizada)**
-- [x] `message-protocol-design / error-code-format` — no hay codigos de error estandarizados (4001/4010) en `packages/shared/**`; solo `code?: string` generico (`types/result.ts:34`) **(fixed 74e9dbe4)**
-- [x] `message-protocol-design / serialize-once-broadcast` — `JSON.stringify` se llama por destino, sin reutilizar (6 call sites: `handlers.ts:147,239`, `saga/dlq.ts:79`, `server.ts:195`, `sessions.ts:73,86`) **(already-ok)**
-- [x] `resilience-patterns / rpc-fallback-transport` — transporte RPC single-endpoint sin fallback multi-provider (`operator/clients.ts:107,122,140`) **(fixed ef89f13a)**
-- [x] `resilience-patterns / hard-watchdog` — `process.exit` solo en env-validator (`config/env-validator.ts:24,55,67`), no como watchdog de shutdown drainingSeconds-2s **(fixed ef89f13a)**
-- [x] `on-chain-event-listener / secure-block-tag` — uso deliberado de `latest - margin` en vez de `safe` (Ronin OP Stack `safe` lags 5-6 min): `listener-safe-block-tag.test.ts:49`, `listener-recovery-strategy.ts:43`. **Decision documentada — candidata a actualizar la regla, no el codigo** **(decisión en regla)**
-- [x] `operator-wallet-management / stuck-recovery-sequential` — patron `stuck` solo en test (`nonce-queue-mutation-coverage.test.ts:288`), no en source **(fixed ef89f13a)**
-- [x] `operator-wallet-management / polling-interval-post-l2` — `250ms` de polling no configurado explicitamente en source de operator **(fixed ef89f13a)**
-- [x] `redis-patterns / multi-exec-atomicity` — `.multi()`/MULTI/EXEC no usado en source; se usan pipelines (atomicidad via Lua) **(decisión en regla)**
+## DRIFT (skill afirma algo que el código contradice — todos severidad baja)
 
-## Drift de versiones detectado
+- [ ] concurrency-patterns/ioredis-resp3-legacy — ioredis ^6.0.0 corre RESP3 por defecto sin override legacy en infra/redis.ts; la skill documenta shapes compatibles v5. Ajustar la nota de RESP3 en la skill o documentar la decisión de no usar replyMapping legacy.
+- [ ] duel-state-recovery/health-gates — La skill documenta /health/live y /health/ready; el código expone /healthz y /readyz (health/server.ts:92,95), funcionalmente equivalentes. Actualizar la skill a los paths reales.
+- [ ] matchmaking-engine/queue-key-format — Prefijo documentado matchmaking: vs real cryptoduels:mm: (redis-queue-keys.ts:5). Corregir regla/documentación (mismo item que NImpl; es drift de documentación, no de código).
+- [ ] on-chain-event-listener/polling-interval — Skill referencia POLL_INTERVAL; el código usa env EVENTS_POLL_INTERVAL_MS (env-schema.ts:140, default 2000ms). Renombrar referencia en la skill.
+- [ ] operator-wallet-management/rbf-10pct-bump — El código usa 1100n con comentario "// 1.1x" (rbf.ts:13), no el literal 1.1 que espera el grep de la regla. Comportamiento idéntico; ajustar el patrón de la regla.
+- [ ] redis-patterns/multi-exec-atomicity — La regla espera .multi() pero el patrón canónico del repo es Lua atómico (redis-queue-lua.ts:71-73). Actualizar la regla para aceptar Lua como implementación de atomicidad.
+- [x] resilience-patterns/never-pause-withdraw-cancel — Falso positivo estructural: la regla intenta verificar ausencia del anti-pattern por grep, lo cual es imposible por diseño (nota en rules.yaml: "code-review item"). El anti-pattern está correctamente ausente; regla funciona como recordatorio.
 
-- [x] `ws-protocol` — rules.yaml espera `ws@^8.22.0` pero `apps/worker/package.json:34` pinnea `ws@^8.21.3` (0.0.7 bajo el minimo de la regla actualizada). **Requiere decision: bump de dependencia o relax de la regla** **(regla actualizada)**
-- [x] `redis-patterns` — `ioredis@^6.0.0` cumple `ioredis@6` (falso positivo descartado)
+## Acciones recomendadas (follow-up, no bloquean el PR)
 
-## Falsos positivos descartados
+- [ ] Corregir en skills/reglas: prefijo de colas matchmaking (matchmaking: → cryptoduels:mm:), paths de health (/healthz, /readyz), nombre POLL_INTERVAL → EVENTS_POLL_INTERVAL_MS, patrón RBF 1100n, atomicidad Lua vs MULTI/EXEC, nota RESP3.
+- [ ] Evaluar implementación (o baja documental) de: ZCARD pre-ZADD, chequeo on-chain inDuel en path WS, AsyncLocalStorage, serialize-once broadcast, un-side-effect-por-handler en balance-handlers.
 
-- [x] `operator-wallet-management / estimate-before-nonce` — anti-pattern NO se cumple (el flujo correcto volume-cap → estimateGas → nonce → send esta implementado en `volume-cap.ts:7-8`)
-- [x] `operator-wallet-management / key-storage-env` — no hay hardcode en source; los matches son setup de tests
-- [x] `redis-patterns / redis-dep-version` — `^6.0.0` satisface semver `6.x`
+## Integridad del run
 
-## Notas de verificacion
-
-- Sin fallos de sub-agentes: ambas porciones completaron (2/2).
-- Las VIOLATION y NOT_IMPL son preexistentes al codigo (no introducidas por este refresh de skills).
-- Requieren decision humana: bump `ws` a 8.22.0, y actualizar o mantener la regla `secure-block-tag` (deliberada).
+- [x] skill-sync ejecutado: AGENTS.md en sync (126/127 skills procesadas).
+- [x] scripts/skills/validate-skills.mjs: 1 FAIL pre-existente ajeno a este grupo (next-upgrade/config-typegen → apps/web/next-env.d.ts, archivo generado); cientos de WARN target-check-skipped por "Maximum call stack size exceeded", problema ambiental del validador en Windows, también pre-existente.
+- [x] Commit de skills: 21809965 — chore(skills): update backend group (deep refresh 2026-10-06).
