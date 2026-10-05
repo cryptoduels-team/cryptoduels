@@ -69,18 +69,21 @@ del orquestador produce drift — hay que consumirlo, no copiarlo.
 
 - SKILL.md no reimplementa ningún paso de ODD (clasificación, clarify, TDD, artefacto,
   verificación, guardado de memoria): los referencia, no los copia.
-- Las 4 restricciones del director están presentes y verificables en el texto.
+- Las 4 restricciones del director están presentes y verificables en el texto; los
+  añadidos posteriores (guards de rama, fail-forwards) provienen de decisiones del
+  director registradas en T5–T10, no de re-implementación del harness.
 - AGENTS.md muestra el nuevo trigger y ya no lista auto-invoke.
-- Ningún archivo fuera del alcance fue modificado.
+- Ningún archivo fuera del alcance autorizado (skills enforce-skills, prompt, AGENTS.md
+  regenerado y este artefacto) fue modificado.
 
 ## Progreso
 
 - Rama: `refactor/enforce-skills-v5` (creada desde main 57fbbb5e).
 - T5 (follow-up, autorizado por el director): atender hallazgos informativos R3-001,
   R3-002, R3-003 de la review nativa del commit 257a34e5 (lente reliability).
-  El texto exacto no es recuperable del store; corrección derivada de las ubicaciones
-  y severidades: gate de autorización para el PR (prompts + SKILL.md) y des-hardcode
-  de la config/naming del MCP de HF (SKILL.md).
+  El texto exacto no fue localizado en el store local; corrección derivada de las
+  ubicaciones y severidades: gate de autorización para el PR (prompts + SKILL.md) y
+  des-hardcode de la config/naming del MCP de HF (SKILL.md).
 - T6 (follow-up 2, autorizado por el director): consistencia R3-consistency-1/2 de la
   review del commit 17632d17 — fuente del mapeo por zona aclarada (índice raíz + Zonas +
   AGENTS.md anidados) y reporte del número también cuando el PR ya existe
