@@ -17,7 +17,12 @@ import { parseGwei } from 'viem';
 import { nonceManager } from 'viem/accounts';
 import { describe, expect, it } from 'vitest';
 import type { Config } from '../config.js';
-import { createClients, DEFAULT_POLLING_INTERVAL_MS, resolvePollingIntervalMs } from './clients.js';
+import {
+  buildWsUrl,
+  createClients,
+  DEFAULT_POLLING_INTERVAL_MS,
+  resolvePollingIntervalMs,
+} from './clients.js';
 
 function buildConfig(chainId: number): Config {
   return {
@@ -98,6 +103,21 @@ describe('createClients — WS transport auth (query-param)', () => {
 
     // When API key is present, wsPublicClient should be created
     expect(clients.wsPublicClient).not.toBeNull();
+  });
+
+  it('buildWsUrl appends apiKey as query parameter to the WS URL', () => {
+    const result = buildWsUrl('wss://saigon-testnet.roninchain.com/ws', 'my-api-key');
+    expect(result).toBe('wss://saigon-testnet.roninchain.com/ws?apiKey=my-api-key');
+  });
+
+  it('buildWsUrl appends apiKey with & when URL already has query params', () => {
+    const result = buildWsUrl('wss://rpc.roninchain.com/ws?chain=2020', 'abc123');
+    expect(result).toBe('wss://rpc.roninchain.com/ws?chain=2020&apiKey=abc123');
+  });
+
+  it('buildWsUrl returns the URL unchanged when apiKey is empty', () => {
+    const url = 'wss://saigon-testnet.roninchain.com/ws';
+    expect(buildWsUrl(url, '')).toBe(url);
   });
 
   it('wsPublicClient is null when no WS URL is configured', () => {

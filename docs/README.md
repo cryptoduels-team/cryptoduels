@@ -86,6 +86,8 @@ reescriben — solo se superseden con uno nuevo (`docs/templates/adr.md`).
 | [adr/0009-effect-adoption.md](adr/0009-effect-adoption.md) | Adopción de effect — capa RPC resiliente | 2026-09-02 |
 | [adr/0010-tgrep-code-search.md](adr/0010-tgrep-code-search.md) | tgrep única vía de búsqueda textual de código | 2026-09-10 |
 | [adr/0011-codegraph-replaces-code-review-graph.md](adr/0011-codegraph-replaces-code-review-graph.md) | codegraph reemplaza a code-review-graph (CLI Python + daemon) | 2026-09-22 |
+| [adr/0012-pino-structured-logger.md](adr/0012-pino-structured-logger.md) | Pino structured logger adoption (replaces winston/console) | 2026-09-22 |
+| [adr/0013-pong-substep-velocity-scaling.md](adr/0013-pong-substep-velocity-scaling.md) | Pong substep velocity scaling (WS throughput) | 2026-09-22 |
 | [adr/0014-same-tier-matching.md](adr/0014-same-tier-matching.md) | Emparejamiento solo dentro del mismo tier | 2026-10-05 |
 | [adr/0015-no-ties-and-draw-decided.md](adr/0015-no-ties-and-draw-decided.md) | Eliminacion de empates en juegos VRF + SkillDuelDrawDecided | 2026-10-05 |
 | [adr/0016-operator-seed-path-retirement.md](adr/0016-operator-seed-path-retirement.md) | Retiro del path de semilla operatoria (fulfillExternalSeed) | 2026-10-05 |

@@ -18,17 +18,13 @@
  */
 
 import 'dotenv/config';
-import {
-  type Address,
-  createPublicClient,
-  createWalletClient,
-  http,
-  isAddress,
-  parseAbi,
-} from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
+import { type Address, isAddress, parseAbi } from 'viem';
 import { ronin } from '../lib/ronin.js';
-import { connectOperatorClients, parseScriptPrivateKey } from '../lib/script-setup.js';
+import {
+  connectOperatorClients,
+  parseScriptPrivateKey,
+  ScriptSetupError,
+} from '../lib/script-setup.js';
 
 // --- Contract addresses (resolved from .env) ---
 const vaultRaw = process.env.VAULT_ADDRESS;
@@ -65,11 +61,21 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const { account, publicClient, walletClient } = await connectOperatorClients(privateKey, rpcUrl);
+  let clients: Awaited<ReturnType<typeof connectOperatorClients>>;
+  try {
+    clients = await connectOperatorClients(privateKey, rpcUrl);
+  } catch (err) {
+    if (err instanceof ScriptSetupError) {
+      console.error(err.message);
+      process.exit(1);
+    }
+    throw err;
+  }
+  const { account, publicClient, walletClient } = clients;
 
   // --- Pre-flight: verify vault has deployed code ---
   const vaultCode = await publicClient.getCode({ address: VAULT_ADDRESS });
-  if (vaultCode === undefined || vaultCode === '0x') {
+  if (!vaultCode || vaultCode === '0x') {
     console.error(
       `ERROR: VAULT_ADDRESS has no deployed code at ${VAULT_ADDRESS}. ` +
         'Verify the address and network.\n',

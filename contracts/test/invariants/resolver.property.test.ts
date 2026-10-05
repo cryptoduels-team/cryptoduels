@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { before, describe, it } from 'node:test';
 import { INSTANT_GAME_TYPES } from '@cryptoduels/shared/types/duel';
+import { RockPaperScissorsPlugin } from '@cryptoduels/shared/types/game-plugin';
 import * as fc from 'fast-check';
 import { network } from 'hardhat';
 import { toAssignment } from '../helpers/assignment.js';
@@ -80,7 +81,6 @@ describe('GameResolver -- properties', () => {
       ['CoinFlip', GameType.CoinFlip],
       ['Dice', GameType.Dice],
       ['HigherLower', GameType.HigherLower],
-      ['RPS', GameType.RockPaperScissors],
     ] as const) {
       it(`${name}: P(P1 win) in [0.5 +/- ${NO_BIAS_TOLERANCE}] over ${NO_BIAS_SAMPLES} random seeds`, async () => {
         let p1Wins = 0;
@@ -101,6 +101,42 @@ describe('GameResolver -- properties', () => {
         );
       });
     }
+  });
+
+  // RPS has 3 outcomes; INV-NoBias above only checks P(P1 win) ≈ 0.5,
+  // which is meaningless for RPS. Use the shared RockPaperScissorsPlugin
+  // as the oracle to check that both P1 and P2 each win ~50% of the time
+  // (ties are impossible — distinctPair guarantees p1Val !== p2Val mod 3).
+  describe('INV-NoBias/RPS (statistical)', () => {
+    it('RPS: P(P1 win) ≈ 0.5 over random seeds (shared plugin oracle)', async () => {
+      const rpsPlugin = new RockPaperScissorsPlugin();
+      let p1Wins = 0;
+
+      for (let i = 0; i < NO_BIAS_SAMPLES; i++) {
+        const seed = randomUint256();
+        const [p1Val, p2Val] = toAssignment(
+          await resolver.read.getAssignment([GameType.RockPaperScissors, seed]),
+        );
+        // Delegate to the shared plugin — keeps test in sync with the contract.
+        // toAssignment returns number; plugin expects bigint — coerce.
+        const expectedSide = rpsPlugin.winnerFromAssignment(seed, BigInt(p1Val), BigInt(p2Val));
+        const expectedWinner = expectedSide === 'p1' ? 1 : 2;
+        const actualWinner = await resolver.read.resolve([GameType.RockPaperScissors, seed]);
+        assert.strictEqual(
+          actualWinner,
+          expectedWinner,
+          `RPS: plugin oracle disagrees with contract for seed=${seed}`,
+        );
+        if (actualWinner === 1) p1Wins++;
+      }
+
+      const p1Rate = p1Wins / NO_BIAS_SAMPLES;
+      assert.ok(
+        Math.abs(p1Rate - 0.5) < NO_BIAS_TOLERANCE,
+        `RPS: P(P1 win)=${p1Rate.toFixed(4)} outside band [${0.5 - NO_BIAS_TOLERANCE}, ${0.5 + NO_BIAS_TOLERANCE}]. ` +
+          `Possible causes: cyclic mod-3 bias, incorrect distinctPair.`,
+      );
+    });
   });
 
   // --- INV-NoTie (exhaustive) ---------------------------------------------
@@ -154,9 +190,12 @@ describe('GameResolver -- properties', () => {
             return (Number(p1Val) === face ? 1 : 2) === winner;
           }
           if (gameType === GameType.RockPaperScissors) {
-            // RPS: cyclic mod-3 relation — p1 wins when (p1Val - p2Val + 3) % 3 === 1.
-            // This encodes rock > scissors > paper > rock.
-            return ((Number(p1Val) - Number(p2Val) + 3) % 3 === 1 ? 1 : 2) === winner;
+            // Delegate to the shared RPS plugin — keeps the test in sync
+            // with the contract's implementation (avoids oracle/impl coupling).
+            // toAssignment returns number; plugin expects bigint — coerce.
+            const rpsPlugin = new RockPaperScissorsPlugin();
+            const side = rpsPlugin.winnerFromAssignment(seed, BigInt(p1Val), BigInt(p2Val));
+            return (side === 'p1' ? 1 : 2) === winner;
           }
           // Dice / HigherLower: higher value wins.
           return (Number(p1Val) > Number(p2Val) ? 1 : 2) === winner;

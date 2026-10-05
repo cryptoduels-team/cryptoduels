@@ -19,6 +19,17 @@ import { ronin } from './ronin.js';
 
 export const RONIN_MAINNET_CHAIN_ID = 2020;
 
+/**
+ * Thrown when script setup fails (e.g. chainId mismatch).
+ * Callers must catch, log to stderr, and call process.exit(1).
+ */
+export class ScriptSetupError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ScriptSetupError';
+  }
+}
+
 /** Parse and validate a 0x-prefixed 32-byte deployer private key. */
 export function parseScriptPrivateKey(raw: string): `0x${string}` {
   if (!/^0x[0-9a-fA-F]{64}$/.test(raw)) {
@@ -36,7 +47,7 @@ export interface OperatorClients {
 /**
  * Build the wallet/public client pair for an operational script and verify
  * the RPC actually answers from Ronin mainnet before any transaction is
- * attempted. Exits the process on chainId mismatch.
+ * attempted. Throws ScriptSetupError on chainId mismatch.
  */
 export async function connectOperatorClients(
   privateKey: `0x${string}`,
@@ -49,11 +60,10 @@ export async function connectOperatorClients(
 
   const cid = await publicClient.getChainId();
   if (cid !== expectedChainId) {
-    console.error(
+    throw new ScriptSetupError(
       `ERROR: chainId is ${cid}, expected ${expectedChainId} (Ronin mainnet). ` +
         'Verify RONIN_RPC_URL points to Ronin mainnet.\n',
     );
-    process.exit(1);
   }
 
   return { account, publicClient, walletClient };

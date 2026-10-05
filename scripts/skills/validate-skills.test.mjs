@@ -332,8 +332,13 @@ describe('validate-skills', () => {
       ),
     });
     const { failures } = validateSkills({ root });
-    const hit = failures.find((f) => f.check === 'target-exists' && f.message.includes('dead-glob'));
-    assert.ok(hit, `expected a target-exists failure for dead-glob, got: ${JSON.stringify(failures)}`);
+    const hit = failures.find(
+      (f) => f.check === 'target-exists' && f.message.includes('dead-glob'),
+    );
+    assert.ok(
+      hit,
+      `expected a target-exists failure for dead-glob, got: ${JSON.stringify(failures)}`,
+    );
   });
 
   test('pipe-separated alternatives — one hit is enough', () => {
@@ -353,7 +358,9 @@ describe('validate-skills', () => {
       ),
     });
     const failures = validateSkills({ root }).failures;
-    const hasDead = failures.some((f) => f.check === 'target-exists' && f.message.includes('both-dead'));
+    const hasDead = failures.some(
+      (f) => f.check === 'target-exists' && f.message.includes('both-dead'),
+    );
     assert.ok(hasDead, `expected dead target for both-dead, got: ${JSON.stringify(failures)}`);
   });
 });

@@ -80,6 +80,17 @@ export function resolvePollingIntervalMs(cfg: Pick<Config, 'roninPollingInterval
   return cfg.roninPollingIntervalMs ?? DEFAULT_POLLING_INTERVAL_MS;
 }
 
+/**
+ * Append apiKey as a query parameter to a WS URL. viem's webSocket transport
+ * does not support custom headers; the industry standard for WS RPC auth
+ * is query params (Alchemy / QuickNode / Infura).
+ */
+export function buildWsUrl(wsUrl: string, apiKey: string): string {
+  if (!apiKey) return wsUrl;
+  const separator = wsUrl.includes('?') ? '&' : '?';
+  return `${wsUrl}${separator}apiKey=${encodeURIComponent(apiKey)}`;
+}
+
 /** Saigon testnet chain definition */
 const saigon: Chain = {
   id: 202601,
@@ -180,11 +191,7 @@ export function createClients(cfg: Config): Clients {
   // Industry standard for WebSocket RPC auth: query param (Alchemy/QuickNode/Infura).
   let wsPublicClient: PublicClient | null = null;
   if (cfg.roninWsUrl?.startsWith('wss://')) {
-    let wsUrl = cfg.roninWsUrl;
-    if (cfg.roninWsApiKey) {
-      const separator = wsUrl.includes('?') ? '&' : '?';
-      wsUrl = `${wsUrl}${separator}apiKey=${encodeURIComponent(cfg.roninWsApiKey)}`;
-    }
+    const wsUrl = buildWsUrl(cfg.roninWsUrl, cfg.roninWsApiKey ?? '');
     // viem infers a narrower client type for the webSocket transport; the `as
     // PublicClient` widens it to fit the `PublicClient | null` field. Safe — we
     // only consume the shared PublicClient read/subscription surface.

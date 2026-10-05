@@ -119,10 +119,13 @@ export function withTimeout<T>(
 
 // ── Circuit breaker (unified with infra/cb-state-machine.ts) ──────────
 
-// CB state machine lives in infra/cb-state-machine.ts. This module
-// provides a thin Ref-based API for the listener use case. The inline
-// WeakMap for config is kept only for the listener-specific halfOpenMax
-// field (cb-state-machine has no probe count).
+// The infra/cb-state-machine.ts module owns the state transitions:
+//   - recordListenerFailure  →  refIncrementFailure
+//       CLOSED → OPEN (at threshold), HALF_OPEN → OPEN (probe fail)
+//   - recordListenerSuccess  →  refResetFailureCount
+//       HALF_OPEN → CLOSED (probe success), any state → failureCount=0
+// The listener-specific halfOpenMax cap is stored in a WeakMap keyed by
+// the Ref (cb-options), since cb-state-machine has no probe concept.
 
 // ── Helpers ──────────────────────────────────────────────────────────
 
@@ -131,11 +134,16 @@ function getOptions(ref: Ref.Ref<ListenerCBState>): {
   resetTimeoutMs: number;
   halfOpenMax: number;
 } {
-  return {
-    failureThreshold: cbOptionsMap.get(ref)?.failureThreshold ?? DEFAULT_CB_FAILURE_THRESHOLD,
-    resetTimeoutMs: cbOptionsMap.get(ref)?.resetTimeoutMs ?? DEFAULT_CB_RESET_TIMEOUT_MS,
-    halfOpenMax: cbOptionsMap.get(ref)?.halfOpenMax ?? DEFAULT_CB_HALF_OPEN_MAX,
+  const o = cbOptionsMap.get(ref);
+  if (o) return o;
+  // Default options — set on the ref so repeated calls skip the WeakMap
+  const defaults = {
+    failureThreshold: DEFAULT_CB_FAILURE_THRESHOLD,
+    resetTimeoutMs: DEFAULT_CB_RESET_TIMEOUT_MS,
+    halfOpenMax: DEFAULT_CB_HALF_OPEN_MAX,
   };
+  cbOptionsMap.set(ref, defaults);
+  return defaults;
 }
 
 // ── Public API ───────────────────────────────────────────────────────

@@ -17,18 +17,12 @@
  */
 
 import 'dotenv/config';
+import { type Address, getAddress, isAddress, parseAbi } from 'viem';
 import {
-  type Address,
-  createPublicClient,
-  createWalletClient,
-  getAddress,
-  http,
-  isAddress,
-  parseAbi,
-} from 'viem';
-import { privateKeyToAccount } from 'viem/accounts';
-import { ronin } from '../lib/ronin.js';
-import { connectOperatorClients, parseScriptPrivateKey } from '../lib/script-setup.js';
+  connectOperatorClients,
+  parseScriptPrivateKey,
+  ScriptSetupError,
+} from '../lib/script-setup.js';
 
 async function main(): Promise<void> {
   const rawKey = process.env.DEPLOYER_PRIVATE_KEY;
@@ -82,7 +76,17 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  const { account, publicClient, walletClient } = await connectOperatorClients(privateKey, rpcUrl);
+  let clients: Awaited<ReturnType<typeof connectOperatorClients>>;
+  try {
+    clients = await connectOperatorClients(privateKey, rpcUrl);
+  } catch (err) {
+    if (err instanceof ScriptSetupError) {
+      console.error(err.message);
+      process.exit(1);
+    }
+    throw err;
+  }
+  const { account, publicClient, walletClient } = clients;
 
   // --- Verify connectivity ---
   const blockNumber = await publicClient.getBlockNumber();
@@ -117,7 +121,7 @@ async function main(): Promise<void> {
 
   // --- Validation: vault must have deployed code ---
   const vaultCode = await publicClient.getCode({ address: vaultAddress });
-  if (vaultCode === undefined || vaultCode === '0x') {
+  if (!vaultCode || vaultCode === '0x') {
     console.error(
       `ERROR: VAULT_ADDRESS has no deployed code at ${vaultAddress}. ` +
         'Verify the address and network.\n',

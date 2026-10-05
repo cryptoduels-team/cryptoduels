@@ -34,13 +34,9 @@ rules:
     note: "pre-impl"
     severity: info
 
-  - id: expect/config/saved-flows
-    type: n/a
-    target: "packages/shared/**/*.ts"
-    expect: "*.yaml"
-    description: "N/A: .expect/flows/ is a runtime directory created by expect-cli — not committed to the repo. Flow artifacts tracked separately."
-    note: "pre-impl"
-    severity: info
+  # Removed: expect/config/saved-flows was a dummy/placeholder target (n/a type)
+  # that never matched any repo path. The .expect/flows/ runtime directory
+  # is not versioned — no rule needed.
 
   - id: expect/anti-pattern/npm-install
     type: anti-pattern

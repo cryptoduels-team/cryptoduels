@@ -11,8 +11,9 @@ import {VaultHandler} from "./Handler.t.sol";
  * @notice Tests that duplicate VRF callbacks don't change state.
  * @dev After a duel is resolved, firing the same VRF request again must
  *      have zero net impact on balances, escrows, or inDuel flags.
- *      The handler tracks duplicate callback attempts and the vault checks
- *      duel.status != ACTIVE to reject late/duplicate callbacks.
+ *      The fund-safety guarantee comes from the VAULT's duel.status != ACTIVE
+ *      check in _requestVRF — not from MockVRF's requestConsumers dedupe,
+ *      which is test-harness behavior only.
  */
 contract VRFIdempotencyTest is VaultInvariantBase {
     address public player1;
@@ -43,9 +44,26 @@ contract VRFIdempotencyTest is VaultInvariantBase {
             internalFunds += vault.balances(actors[i]);
         }
 
-        // Add total escrow and accumulated fees (all fee receivers set to deployer in setUp)
+        // Add total escrow and accumulated fees read from the actual receiver set.
         internalFunds += vault.totalEscrow();
-        internalFunds += vault.accumulatedFees(deployer);
+
+        // Sum accumulatedFees across the deduplicated fee receivers read from state.
+        address[] memory receiversRaw = new address[](3);
+        receiversRaw[0] = vault.feeReceiverRON();
+        receiversRaw[1] = vault.feeReceiverTreasury();
+        receiversRaw[2] = vault.feeReceiverOps();
+        address[3] memory uniqueReceivers;
+        uint8 uniqueCount;
+        for (uint256 i = 0; i < receiversRaw.length; i++) {
+            bool seen = false;
+            for (uint8 j = 0; j < uniqueCount; j++) {
+                if (receiversRaw[i] == uniqueReceivers[j]) { seen = true; break; }
+            }
+            if (!seen) uniqueReceivers[uniqueCount++] = receiversRaw[i];
+        }
+        for (uint8 i = 0; i < uniqueCount; i++) {
+            internalFunds += vault.accumulatedFees(uniqueReceivers[i]);
+        }
 
         // Must equal USDC balance held by vault (external funds)
         uint256 externalFunds = usdc.balanceOf(address(vault));
