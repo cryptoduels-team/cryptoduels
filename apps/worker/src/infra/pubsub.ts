@@ -96,7 +96,7 @@ export class RedisPubSub {
     try {
       await this.pubClient.publish(channel, JSON.stringify(message));
     } catch (err) {
-      logger.error({ event: 'pubsub:publish_error', channel, error: String(err) });
+      logger.error('pubsub:publish_error', { channel, error: String(err) });
       this.degraded = true;
     }
   }
@@ -147,7 +147,7 @@ export class RedisPubSub {
     try {
       message = JSON.parse(raw);
     } catch {
-      logger.warn({ event: 'pubsub:invalid_json', channel, raw: raw.slice(0, MAX_RAW_LOG) });
+      logger.warn('pubsub:invalid_json', { channel, raw: raw.slice(0, MAX_RAW_LOG) });
       return;
     }
 
@@ -163,7 +163,7 @@ export class RedisPubSub {
       try {
         handler(message);
       } catch (err) {
-        logger.error({ event: 'pubsub:handler_error', channel, error: String(err) });
+        logger.error('pubsub:handler_error', { channel, error: String(err) });
       }
     }
   }
