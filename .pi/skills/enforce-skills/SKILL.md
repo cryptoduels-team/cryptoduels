@@ -23,15 +23,17 @@ arnés ODD de Gentle-Shell, que es always-on.
 tarea, NO crea `odd/tasks/<feature>.md` (el arnés lo hace al autorizar trabajo
 sustancial), NO ejecuta pasos TDD ni gates propios. Su aporte es el que ODD no
 cubre: selección y deep-read de skills, descubrimiento externo, memoria relacionada,
-y el PR de cierre. Las únicas guardas de flujo propias (advertencia temprana de
-rama al parsear y precondición de rama en la cola de PR) existen por decisión
-explícita del director; no constituyen un pipeline. Duplicar cualquier otro paso
-del arnés es un defecto, no rigor.
+y el PR de cierre, más el contexto de calidad del director (abajo). Las únicas
+guardas de flujo propias (advertencia temprana de rama al parsear y precondición de
+rama en la cola de PR) existen por decisión explícita del director; no constituyen
+un pipeline. Duplicar cualquier otro paso del arnés es un defecto, no rigor.
 
 ## Contexto del director (siempre aplicable, toda tarea)
 
 Este contexto gobierna TODO lo que produce este comando y fluye con el manifiesto a
-cada subagente:
+cada subagente. Estas obligaciones se satisfacen **a través del flujo ODD** —
+test-first, verificación con evidencia y cierre — y se documentan en el artefacto
+`odd/tasks/<feature>.md` y el body del PR; no crean gates ni pasos propios:
 
 - **Qué es CryptoDuels**: una plataforma web3 profesional, un proyecto serio y de
   largo plazo — el proyecto de la vida del director. Todo lo que se produzca tiene
@@ -49,7 +51,8 @@ cada subagente:
 - **Autocrítica antes de responder**: buscar errores, vulnerabilidades y casos
   límite de la propia solución.
 - **Tests automatizados por feature** (unitarios, de integración y E2E/golden tests
-  cuando aplique), **con instrucciones para ejecutarlos**.
+  cuando aplique), **con instrucciones para ejecutarlos** — el test-first de ODD es
+  el mecanismo; este contexto fija la exigencia mínima de cobertura.
 - **Cobertura declarada**: listar los casos de uso y casos límite cubiertos,
   priorizados por riesgo, junto con los que quedan fuera.
 - **Cierre obligatorio**: decisiones clave con sus trade-offs, riesgos de seguridad,
