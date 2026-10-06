@@ -7,7 +7,7 @@ rules:
     type: version
     target: "apps/web/package.json"
     expect: "gsap@^3.15.0"
-    description: "gsap.utils disponible en gsap 3.15.0 — no requiere registerPlugin"
+    description: "gsap.utils disponible en gsap 3.15.0 — no requiere registerPlugin. Helpers standalone import via 'gsap/helpers'"
     severity: error
 
   - id: gsap-utils/pattern-maprange-function-form

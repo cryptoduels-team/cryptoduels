@@ -1,21 +1,21 @@
 ---
 name: vercel-react-best-practices
-description: Guia de optimizacion de rendimiento para React 19.3.0 y Next.js 16.3.5 basada en las directrices de Vercel Engineering. Incluye React Compiler 1.0 (stable), Activity, useEffectEvent, cacheSignal, useOptimistic, PPR APIs, React Performance Tracks. Adaptada al stack de CryptoDuels (React Compiler, Tailwind v4, shadcn/ui, Framer Motion, GSAP).
+description: Guia de optimizacion de rendimiento para React 19.3.0 y Next.js 16.3.8 basada en las directrices de Vercel Engineering. Incluye React Compiler 1.0 (stable), Activity, useEffectEvent, cacheSignal, useOptimistic, PPR APIs, React Performance Tracks. Adaptada al stack de CryptoDuels (React Compiler, Tailwind v4, shadcn/ui, Framer Motion 13, GSAP).
 license: MIT
 metadata:
   author: vercel (adaptada para CryptoDuels)
   version: "2.10.0"
-  updated: "2026-09-21"
+  updated: "2026-10-05"
   stack:
     react: "19.3.0"
-    nextjs: "16.3.5"
+    nextjs: "16.3.8"
     compiler: "babel-plugin-react-compiler 1.0 (estable)"
     tailwind: "4.2.4"
     ui: "shadcn/ui"
-    animations: "Framer Motion 12 (game UI) + GSAP 3.15 (landing/scroll)"
+    animations: "Framer Motion 13 (game UI) + GSAP 3.15 (landing/scroll)"
 scope: frontend
 auto_invoke:
-  - "Use when relevant: Guia de optimizacion de rendimiento para React 19.3.0 y Next.js 16.3.5 basada en las directrices de Vercel Engineering"
+  - "Use when relevant: Guia de optimizacion de rendimiento para React 19.3.0 y Next.js 16.3.8 basada en las directrices de Vercel Engineering"
 ---
 
 # Vercel React Best Practices (CryptoDuels)
@@ -25,9 +25,9 @@ Guia completa de optimizacion de rendimiento para React y Next.js, mantenida por
 ## Stack de CryptoDuels
 
 - **React 19.3.0** con React Compiler 1.0 (`babel-plugin-react-compiler`) — NO usar `useMemo`/`useCallback` manuales
-- **Next.js 16.3.5** App Router — Server Components por defecto, `'use client'` solo cuando necesario
+- **Next.js 16.3.8** App Router — Server Components por defecto, `'use client'` solo cuando necesario
 - **Tailwind CSS v4.2.4** (pinned, sin `^`) + **shadcn/ui** customizado
-- **Framer Motion 12** para game UI (coin flip, dice, reveals)
+- **Framer Motion 13.4.0** para game UI (coin flip, dice, reveals)
 - **GSAP 3.15** para landing page y scroll animations (useGSAP hook)
 - **Turbopack** como bundler por defecto (dev y produccion)
 - **`use cache`** + **`cacheLife`** + **`cacheTag`** para Cache Components (PPR habilitado)
@@ -241,7 +241,7 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 
 ## Notas de version
 
-### Next.js 16.3.5 (Sep 2026) — Ultima version estable
+### Next.js 16.3.8 (Oct 2026) — Ultima version estable
 
 - Actualizacion menor — mismo modelo `cacheComponents` PPR, no breaking changes vs 16.3.x
 - `viewTransition` flag eliminado de `next.config.mjs` (commit 82844866)
@@ -267,7 +267,7 @@ Para optimistic UI en Server Actions sin `useEffect` hacks:
 - "use no memo" como escape hatch para excluir un componente del compiler temporalmente
 - 7.1.x: validacion mejorada en `refs` y `set-state-in-effect` (detecta mas patrones problematicos), `component-hook-factories` re-agregada tras remocion accidental en 7.1.0
 
-### Next.js 16.3.5+
+### Next.js 16.3.x
 
 - **Cached Navigations** (16.2): cachea estatico+dinamico por separado en navegaciones — require `cacheComponents`
 - **`experimental.prefetchInlining`** (16.2): bundlea segment data en una sola response (menos requests, costa duplicar layouts compartidos — evaluar trade-off)
@@ -321,6 +321,13 @@ Usar para servir shell estatico desde CDN mientras contenido dinamico se resume 
 - Atacantes no autenticados envian requests HTTP especialmente crafteados que causan CPU exhaustion durante deserializacion de Server Functions
 - Afecta Next.js App Router con Server Functions expuestos
 - Mitigacion: upgrade a Next.js 16.2.6+ (protegido) + WAF rules (Cloudflare Managed Ruleset activo por defecto)
+
+## Version history
+
+| Fecha | Version | Cambio | Fuentes |
+|-------|---------|--------|---------|
+| 2026-10-05 | 2.10.1 | Next.js 16.3.5 → 16.3.8, Framer Motion 12 → 13.4.0 | [pnpm-lock.yaml](pnpm-lock.yaml), [apps/web/package.json](apps/web/package.json) |
+| 2026-09-21 | 2.10.0 | Metadata sync, View Transitions eliminado | — |
 
 ## Como usar
 
