@@ -1,6 +1,7 @@
 # Verify-skills — Grupo testing (2026-09-29)
 
 > **Resolución 2026-09-30:** ver docs/verify-resolution-2026-09-30.md — items resueltos marcados [x]; los pendientes quedan deferred con referencia.
+> **Nota 2026-10-06:** la skill `expect-cli` fue desinstalada del proyecto (enterprise-review v3.2.0); sus filas en este reporte quedan como registro histórico.
 
 Run: update-skills --deep --group testing (deep refresh semanal).
 Ejecucion: 3 sub-agentes verify-skills `--no-agents` (porciones de 13 skills; la porcion 3 fallo una vez y fue reintentada con exito).
