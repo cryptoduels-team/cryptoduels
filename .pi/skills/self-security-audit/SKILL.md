@@ -8,7 +8,7 @@ description: >
   OWASP SC Top 10 2026, plan de seguridad continua.
   Triggers: audit, security audit, auto-audit, self-audit, penetration test,
   vulnerability assessment, security review, blindar, fortalecer.
-  Verified: 2026-09-08
+  Verified: 2026-10-06
 scope: root
 auto_invoke:
   - "Run comprehensive security audit before mainnet deploy or after significant contract changes"
@@ -49,10 +49,10 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 |---|---|---|
 | Slither | **0.11.6** | Agosto 2026 — Serena MCP Server integration, Hardhat v3 support, new detectors (`msg-value-in-nonpayable`, `reentrancy-balance`), FP fixes, 17-27% faster, `--fail-high` flag, `--warn-unused-ignores`, `--timing` para benchmark CI, soporte Solidity 0.8.35 / ERC7201, `codex` detector eliminado — breaking: API Contract class vars y Calls API ([github.com/crytic/slither/releases/tag/0.11.6](https://github.com/crytic/slither/releases/tag/0.11.6)) |
 | Aderyn | 0.6.8 | Julio 2026 — MCP stdio, structured responses, via_ir semantic ordering, Cyfrin [github.com/Cyfrin/aderyn](https://github.com/Cyfrin/aderyn) |
-| Foundry | **v1.8.1** | Sep 2026 (patch) — bug fixes, sin breaking changes desde v1.8.0. Features v1.8.0: transient storage inspection cheatcode, JSON comments in solidity, artifact remappings, storage hook cheatcodes (estabilizados, ya no nightly-only), test JSON file output, locked build mode (`--lock-build` para prevenir concurrent forge processes), **nightly ya no necesario**. `secp256k1 EC arithmetic` cheatcode (signature verification tests), `expectDelegateCall` cheatcode (UUPS proxy upgrade tests con delegatecall), `show fork block on failures` (debug info), `cast events` (escuchar eventos on-chain con filtros), `expectRevert` match EVM errors (match revert reason por nombre + args), `forge validate` (fuzz runs en ficheros), Chisel: `inspect` inline assembly + expose last result como `_` (debug interactivo), anvil built-in Tempo fee payer (miner config integrado). Nuevos post-v1.8.0: `cast --delegate` (delegatecall simulation para probar rutas de upgrade UUPS off-chain, [PR #16422](https://github.com/foundry-rs/foundry/pull/16422)), `forge reinit` (reinitialize submodules, [PR #16508](https://github.com/foundry-rs/foundry/pull/16508)), `cast erc2612` (permit helper, relevante post-MVP si se añaden approvals permit para USDC, [PR #16672](https://github.com/foundry-rs/foundry/pull/16672)), `forge lint` mejorado (detección de storage return mutations, missing-zero-check más estricto, ecrecover lint trackea struct fields, [PR #16624](https://github.com/foundry-rs/foundry/pull/16624), [PR #16608](https://github.com/foundry-rs/foundry/pull/16608)) — [github.com/foundry-rs/foundry/releases](https://github.com/foundry-rs/foundry/releases) |
+| Foundry | **v1.8.5** | Oct 2026 (patch) — bug fixes, sin breaking changes desde v1.8.0. Features v1.8.0: transient storage inspection cheatcode, JSON comments in solidity, artifact remappings, storage hook cheatcodes (estabilizados, ya no nightly-only), test JSON file output, locked build mode (`--lock-build` para prevenir concurrent forge processes), **nightly ya no necesario**. `secp256k1 EC arithmetic` cheatcode (signature verification tests), `expectDelegateCall` cheatcode (UUPS proxy upgrade tests con delegatecall), `show fork block on failures` (debug info), `cast events` (escuchar eventos on-chain con filtros), `expectRevert` match EVM errors (match revert reason por nombre + args), `forge validate` (fuzz runs en ficheros), Chisel: `inspect` inline assembly + expose last result como `_` (debug interactivo), anvil built-in Tempo fee payer (miner config integrado). Nuevos post-v1.8.0: `cast --delegate` (delegatecall simulation para probar rutas de upgrade UUPS off-chain, [PR #16422](https://github.com/foundry-rs/foundry/pull/16422)), `forge reinit` (reinitialize submodules, [PR #16508](https://github.com/foundry-rs/foundry/pull/16508)), `cast erc2612` (permit helper, relevante post-MVP si se añaden approvals permit para USDC, [PR #16672](https://github.com/foundry-rs/foundry/pull/16672)), `forge lint` mejorado (detección de storage return mutations, missing-zero-check más estricto, ecrecover lint trackea struct fields, [PR #16624](https://github.com/foundry-rs/foundry/pull/16624), [PR #16608](https://github.com/foundry-rs/foundry/pull/16608)) — [github.com/foundry-rs/foundry/releases](https://github.com/foundry-rs/foundry/releases) |
 | Medusa | **v1.5.1** | Marzo 2026 — `assert*` cheatcodes (PR [#806](https://github.com/crytic/medusa/pull/806)), corpus clean, parallel replay (v1.4.0, PR [#696](https://github.com/crytic/medusa/pull/696)), branch coverage-guided fuzzing (v1.2.0), external library support, integer overflow + memory leak fixes — complementario a Echidna (ambos activos). Branch coverage-guided fuzzing mejora significativamente coverage ([github.com/crytic/medusa/pull/585](https://github.com/crytic/medusa/pull/585), [696](https://github.com/crytic/medusa/pull/696), [630](https://github.com/crytic/medusa/pull/630)) |
 | Certora Prover | **8.13.0** | Mayo 2026 — CVL 2, `links` block, `safeCasting`, `@withrevert` |
-| Semgrep | latest (Pro v1.171+) | Autofix public beta, Multimodal, Guardian (27 AI Security + 122 Pro rules), .tofu support, `--x-rule-validation=core-only` (v1.165.0+, reemplaza `--x-no-python-schema-validation`) |
+| Semgrep | **v1.179.0** (2026-10-02) | Autofix public beta, Multimodal, Guardian (27 AI Security + 122 Pro rules), .tofu support, `--x-rule-validation=core-only` (v1.165.0+, reemplaza `--x-no-python-schema-validation`), bun.lock parsing (nueva superficie de detección supply chain — SBOM/AI-BOM) — [github.com/semgrep/semgrep/releases/tag/v1.179.0](https://github.com/semgrep/semgrep/releases/tag/v1.179.0) |
 | OWASP ZAP | 2.17.0+ | 2026 — PTK add-on, WebSocket fuzzing |
 | TruffleHog | latest (v4+) | 800+ detectors, TruffleHog Analyze, `.trufflehog.red` config |
 | OpenZeppelin Contracts | **5.7.0** | Agosto 2026 — estable. `BlockHeader` library (validacion/parsing de block headers on-chain), `SimulateCall` (pre-validate on-chain txs sin mutation), RateLimiter (token bucket + sliding window counter), ERC3009, new Create3 (EIP712 no-blocker no impacta), ERC1967Clones, Paymaster, GovernorPreventLateQuorum. BREAKING: `Memory.asBytes32` y `Memory.asPointer` eliminados (v5.6.0/v5.7.0), EIP712 storage fallback >31 bytes eliminado (SOLO ShortString ≤31 bytes), `at()` → `pos()` deprecación en Checkpoints/DoubleEndedQueue/EnumerableMap/EnumerableSet, AccessManager `setAuthority` treated differently in `canCall`, InteroperableAddress overflow fix, SignatureChecker zero-padding fix, Governor strict state enforcement, ERC721/ERC1155 no se puede setear operator para address(0), SignerWebAuthn P26 fallback removed ([github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0](https://github.com/OpenZeppelin/openzeppelin-contracts/releases/tag/v5.7.0)) |
@@ -70,7 +70,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 | **Echidna 2.3.0** | Cheatcode `difficulty` deprecado → `prevrandao` | Si hay invariant tests usando `difficulty` | Reemplazar `difficulty` por `prevrandao` en todos los specs ([github.com/crytic/echidna/releases/tag/v2.3.0](https://github.com/crytic/echidna/releases/tag/v2.3.0)) |
 | **Foundry** | `--lock-build` obligatorio para prevencir concurrent forge processes | CI con forge paralelo puede corromper build cache | Agregar `--lock-build` a todos los jobs forge ([github.com/foundry-rs/foundry/pull/16048](https://github.com/foundry-rs/foundry/pull/16048)) |
 
-### Features nuevas de Foundry v1.8.1 + v1.8.0 (antes nightly-only, ahora stable)
+### Features nuevas de Foundry v1.8.5 + v1.8.0 (antes nightly-only, ahora stable)
 
 | Feature | Uso en CryptoDuels | Fuente |
 |---|---|---|
@@ -109,7 +109,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 |---|---|---|
 | **Slither** v0.11.6 | Análisis estático | `cd contracts && slither . --hardhat-ignore-compile --fail-high` |
 | **Aderyn** v0.6.8 | Análisis estático | `cd contracts && aderyn .` |
-| **Foundry** v1.8.1 | Fuzz/stateful invariant | `cd contracts && forge test --match-contract Invariant --gas-report --fuzz-corpus-dir corpus/ --lock-build` |
+| **Foundry** v1.8.5 | Fuzz/stateful invariant | `cd contracts && forge test --match-contract Invariant --gas-report --fuzz-corpus-dir corpus/ --lock-build` |
 | **Medusa** v1.5.1 | Parallel fuzzing | `medusa fuzz --target contracts/test/VaultMedusa.sol` |
 | **Certora** v8.13.0 | Verificación formal | `certoraRun --server ronin contracts/src/CryptoDuelsVault.sol --verify CryptoDuelsVault:specs/vault.spec` |
 | **Solhint** | Linter | `solhint 'contracts/src/**/*.sol'` |
@@ -118,7 +118,7 @@ indicada en cada fase para obtener configuracion detallada y checklists.
 
 | Herramienta | Tipo | Comando |
 |---|---|---|
-| **Semgrep Pro** | SAST | `semgrep scan --config=p/owasp-top-ten --config=p/security-audit --config=p/ai-security` (Guardian rules v1.171+) |
+| **Semgrep Pro** | SAST | `semgrep scan --config=p/owasp-top-ten --config=p/security-audit --config=p/ai-security` (Guardian rules v1.179.0) |
 | **pnpm audit** | Deps | `pnpm audit --audit-level=moderate` |
 | **OWASP ZAP** v2.17.0 | DAST | `docker run -t zaproxy/zap-stable zap-baseline.py -t https://target` |
 | **TruffleHog** | Secret scanning | `trufflehog git file://. --only-verified` |
@@ -179,7 +179,7 @@ Checklist binaria antes de CUALQUIER deploy a Ronin mainnet. Si falta UN item, N
 - [ ] Socket Certified Patches: verificar que dependencias críticas tengan patches certificados (Jul 27+, Socket.dev)
 - [ ] GitHub Actions: no usar `pull_request_target` con checkout de code PR (# `pull_request_target` blocks risky, Socket.dev Jun 2026; Large-Scale GA Abuse → cPanel Jul 22)
 - [ ] Slither + Aderyn: 0 findings HIGH/CRITICAL sin justificación documentada
-- [ ] Foundry v1.8.1 `--lock-build`: CI determinista sin concurrent forge processes
+- [ ] Foundry v1.8.5 `--lock-build`: CI determinista sin concurrent forge processes
 - [ ] 4 invariantes formales del Vault: mínimo Foundry + Medusa passing
 - [ ] Medusa: ≥ 50K runs sin contraejemplo en las 4 invariantes (**CI gate: `medusa fuzz --target contracts/test/invariant/` en push a main**)
 - [ ] Coverage de tests Solidity: ≥ 95% lines, ≥ 90% branches en Vault y GameResolver
@@ -420,7 +420,7 @@ Lanzar post-MVP, antes de mainnet idealmente.
 | SAST backend/frontend | Semgrep Pro (OWASP + security-audit + Guardian) | Autofix public beta, Multimodal AI+rule-based detection, Guardian (27 AI Security + 122 Pro rules real-time) |
 | Pre-commit review | GGA hooks (design + convention) | Configurado |
 | Supply chain | Socket.dev | Integrado via GitHub — Suno/Shai-Hulud worm (jul 2026), jscrambler compromised (jul 2026), Fake Corepack infostealer (Jul 24), GitHub Actions → cPanel abuse (Jul 22), npm v12 install scripts OFF by default, SLSA v1.2 Build+Source Track (approved), Mini Shai-Hulud Wave 4 (provenance robada → behavioral analysis mandatory), slopsquatting de LLMs (53 targets), AI Agent phishing social engineering (UK Cyber Test), PolinRider N.K.-linked campaign (npm/PyPI) — Socket Certified Patches (Jul 27), Socket MCP (7 tools) ([socket.dev/blog/npm-12](https://socket.dev/blog/npm-12), [socket.dev/blog/suno-breach-shai-hulud-worm](https://socket.dev/blog/suno-breach-shai-hulud-worm), [socket.dev/blog/slopsquatting-targets-across-frontier-llms](https://socket.dev/blog/slopsquatting-targets-across-frontier-llms), [socket.dev/blog/ai-agent-open-source-malware](https://socket.dev/blog/ai-agent-open-source-malware), [socket.dev/blog/polinrider-north-korea-linked-supply-chain-campaign-expands](https://socket.dev/blog/polinrider-north-korea-linked-supply-chain-campaign-expands)) |
-| Security IaC | Semgrep .tofu | v1.171.0 — soporte OpenTofu para infraestructura como código |
+| Security IaC | Semgrep .tofu | v1.179.0 — soporte OpenTofu para IaC + **bun.lock parsing** (nueva superficie supply chain). CryptoDuels usa `pnpm-lock.yaml` como lockfile; bun.lock support es capacidad de detección general para proyectos que usen bun. [github.com/semgrep/semgrep/releases/tag/v1.179.0](https://github.com/semgrep/semgrep/releases/tag/v1.179.0) |
 | Security docs | docs/product/SECURITY.md con invariantes y edge cases | Escrito |
 | Guard rules | 47 dangerous command patterns | Configurado |
 | Fuzz testing skill | Foundry fuzz skill documentado | Disponible |

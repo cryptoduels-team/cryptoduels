@@ -10,8 +10,9 @@ description: >-
   Unicode code point counting, stricter string formats, z.compile()/z.validate()
   for WS hot paths, .exactPartial(), JSON Schema __proto__ hardening),
   env var validation at startup, XSS/CSRF prevention, supply chain defense,
-  OWASP Top 10:2025 alignment, Next.js 16.3.5 AVIF re-enabled + 2 CRITICAL RCEs,
-  GHSA-vcvr-r3jv-pc5j RCE in next/og, and security checklist.
+  OWASP Top 10:2025 alignment, Next.js 16.3.8 (SSRF in Image Optimization — LOW impact for
+  CryptoDuels: static branding templates only, no user-controlled URLs), GHSA-vcvr-r3jv-pc5j RCE
+  in next/og, and security checklist.
   Triggers on CSP, CORS, security headers, rate limit, origin,
   sanitize, XSS, CSRF, Helmet, input validation, env validation.
 trigger: "cuando se endurecen la seguridad de la aplicación web y el worker"
@@ -31,9 +32,9 @@ metadata:
     - "**/*rate-limit*"
     - "**/next.config*"
   priority: 75
-  updated: "2026-09-29"
+  updated: "2026-10-06"
   versions:
-    nextjs: "16.3.7"
+    nextjs: "16.3.8"
     ws: "8.22.0"
     zod: "4.6.5"
     owasp: "2025"
@@ -121,9 +122,9 @@ scheduled security release program ([source](https://nextjs.org/blog/next-securi
 The first programmatic release was July 21, 2026 as **v16.2.11**, covering
 **4 high + 5 medium vulnerabilities**. A follow-up patch was released July 25,
 2026 as **v16.2.12** (TypeScript 7 support + doc fixes, no security changes).
-All Next.js deployments must stay on `>=16.3.5` (minimum for all 16.3.x security hardening through Sep 29).
+All Next.js deployments must stay on `>=16.3.8` (minimum for all 16.3.x security hardening through Sep 30).
 
-v16.2.11 — 4 HIGH + 5 MEDIUM CVEs (full catalog above) plus all subsequent security patches through 16.3.7 (latest, Sep 29) ([source](https://github.com/vercel/next.js/releases/tag/v16.2.11)).
+v16.2.11 — 4 HIGH + 5 MEDIUM CVEs (full catalog above) plus all subsequent security patches through 16.3.8 (latest, Sep 30) ([source](https://github.com/vercel/next.js/releases/tag/v16.2.11)).
 
 **HIGH:**
 
@@ -180,10 +181,15 @@ Security and stability patch.
 **Next.js 16.3.6 (Sep 22, 2026) — CRITICAL SECURITY FIX** ([source](https://github.com/vercel/next.js/releases/tag/v16.3.6), [GHSA](https://github.com/vercel/next.js/security/advisories/GHSA-vcvr-r3jv-pc5j)):
 - **GHSA-vcvr-r3jv-pc5j** — Remote Code Execution in `next/og` `ImageResponse`. An attacker who controls the image content or the props passed to `ImageResponse` can execute arbitrary code on the server. **CryptoDuels impact: CRITICAL** — the project uses `next/og`'s `ImageResponse` in three files: `app/icon.tsx`, `app/apple-icon.tsx`, and `app/opengraph-image.tsx` (all generate static branding images with trusted content, but the vulnerability is on the server side and must be patched). **Upgrade to `>=16.3.6` mandatory.**
 
-**Next.js 16.3.7 (Sep 29, 2026) — BUG FIX BACKPORT** ([source](https://github.com/vercel/next.js/releases/tag/v16.3.7)):
-- Fixes `turbo-tasks-backend: fix strongly consistent read hanging`. No security changes, no breaking changes. Recommended after 16.3.6 for stability.
+**Next.js 16.3.8 (Sep 30, 2026) — SECURITY RELEASE** ([source](https://github.com/vercel/next.js/releases/tag/v16.3.8), [security advisory index](https://github.com/vercel/next.js/security/advisories)):
+- **GHSA-cjq9-62q9-8jv4** (HIGH) — SSRF via Image Optimization. An attacker can craft a request to the Image Optimization API that triggers an SSRF to internal network resources. [GHSA](https://github.com/vercel/next.js/security/advisories/GHSA-cjq9-62q9-8jv4) **CryptoDuels impact: LOW** — the project uses `next/og`'s `ImageResponse` in three files: `app/icon.tsx`, `app/apple-icon.tsx`, and `app/opengraph-image.tsx` (all generate static branding images with no user-controlled URLs; SSRF vector does not apply to the static optimization pipeline). Upgrade to `>=16.3.8` mandatory.
+- **GHSA-f87g-xv8r-7p7x** (MEDIUM) — Information disclosure via Image Optimization metadata routes through `dynamicParams: 'auto'` / `'error'` bypass. **CryptoDuels impact: LOW** — all image routes are static (`dynamic: 'force-static'`), no `dynamicParams` usage.
+- **GHSA-4jqv-mc3x-m676** (MEDIUM) — Cache poisoning of SSG/ISR pages. An attacker can craft requests that poison the cache for static/internally-rendered pages. **CryptoDuels impact: LOW** — PPR mode, limited ISR usage.
+- **GHSA-mcj8-r9mp-w47p** (MEDIUM) — Draft Mode cache leak via pending `use cache` fill. **CryptoDuels impact: NOT APPLICABLE** — CryptoDuels does not use Next.js Draft Mode.
+- **GHSA-3w37-wq28-93x7** (MEDIUM) — Cache leak in root params of nested `use cache` directives. **CryptoDuels impact: LOW** — limited `use cache` usage pattern.
+- **GHSA-h694-7cp9-m8p3** (LOW) — Information disclosure via MCP endpoint on the development server only. **CryptoDuels impact: NOT APPLICABLE** — dev server only.
 
-All Next.js deployments must stay on `>=16.3.7` (latest, Sep 29) to include AVIF RCE fix, next/og RCE fix, and stability patch.
+All Next.js deployments must stay on `>=16.3.8` (latest, Sep 30) to include AVIF RCE fix, next/og RCE fix, and 6 CVEs from 16.3.8 security release.
 
 **SRI (Subresource Integrity) experimental**: Available as an alternative to nonces for CSP. [source](https://nextjs.org/docs/app/guides/content-security-policy)
 

@@ -2,7 +2,7 @@
 
 ## 5. DoS Mitigation Tests
 
-### 5.1 Fragment Flood (ws 8.21.1+)
+### 5.1 Fragment Flood (ws 8.21.1+, still valid in 8.22.0)
 
 ```typescript
 describe("Fragment flood protection", () => {
@@ -11,7 +11,7 @@ describe("Fragment flood protection", () => {
   });
 
   it("counts empty fragments toward limit", async () => {
-    // Empty fragments now counted (ws 8.21.1+)
+    // Empty fragments now counted (ws 8.21.1+, still valid in 8.22.0)
   });
 
   it("rejects excessive buffered chunks (maxBufferedChunks: 5)", async () => {
@@ -30,7 +30,7 @@ describe("Compression security", () => {
 
   it("rejects compression negotiation", async () => {
     // If perMessageDeflate were enabled, verify client_max_window_bits
-    // is constrained (ws 8.21.3 fix)
+    // is constrained (ws 8.21.3+, still valid in 8.22.0)
   });
 
   it("no compression overhead for small messages", async () => {
