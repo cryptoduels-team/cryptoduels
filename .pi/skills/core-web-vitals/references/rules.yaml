@@ -81,11 +81,11 @@ rules:
     severity: error
 
   - id: core-web-vitals/config/cache-components
-    type: config
+    type: anti-pattern
     target: "apps/web/next.config.mjs"
-    expect: "cacheComponents"
-    description: "Cache Components habilitado — static shell mejora TTFB/LCP y habilita Partial Prefetching"
-    severity: warn
+    expect: "cacheComponents:\\s*true"
+    description: "Cache Components stays OFF — nonce CSP incompatible with PPR; SRI does not cover inline flight scripts. Revisit as a dedicated migration (static shell would help TTFB/LCP)."
+    severity: info
 
   - id: core-web-vitals/config/partial-prefetching
     type: config

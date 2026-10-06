@@ -40,7 +40,7 @@ const TRUST_SIGNALS = [
         <path d="M2 12l10 5 10-5" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
       </svg>
     ),
-    label: 'código abierto',
+    label: 'Código abierto',
     description: 'El contrato del vault y el frontend son de código abierto en GitHub.',
   },
   {
@@ -91,12 +91,23 @@ export function TrustSection() {
           </p>
         </div>
 
-        {/* Trust signals grid */}
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-          {TRUST_SIGNALS.map((signal) => (
+        {/* Trust signals — asymmetric bento: VRF is the primary trust anchor,
+            the other two stack beside it. Avoids the generic 3-equal-columns
+            fingerprint (redesign-skill/no-3-equal-card-rows) while keeping the
+            three cues scannable. */}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-[1.6fr_1fr]">
+          {TRUST_SIGNALS.map((signal, index) => (
             <div
               key={signal.label}
-              className="group rounded-2xl border border-border-subtle bg-background-subtle p-6 transition-colors duration-200 hover:border-border hover:bg-background-subtle/80"
+              className={[
+                'group rounded-2xl border border-border-subtle bg-background-subtle p-6',
+                'transition-colors duration-200 hover:border-border hover:bg-background-subtle/80',
+                index === 0
+                  ? 'md:col-span-2 lg:col-span-1 lg:row-span-2 lg:flex lg:flex-col lg:justify-center lg:p-10'
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' ')}
             >
               <div className="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent group-hover:bg-accent/20">
                 {signal.icon}
