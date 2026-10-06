@@ -23,10 +23,44 @@ arnés ODD de Gentle-Shell, que es always-on.
 tarea, NO crea `odd/tasks/<feature>.md` (el arnés lo hace al autorizar trabajo
 sustancial), NO ejecuta pasos TDD ni gates propios. Su aporte es el que ODD no
 cubre: selección y deep-read de skills, descubrimiento externo, memoria relacionada,
-y el PR de cierre. Las únicas guardas de flujo propias (advertencia temprana de
-rama al parsear y precondición de rama en la cola de PR) existen por decisión
-explícita del director; no constituyen un pipeline. Duplicar cualquier otro paso
-del arnés es un defecto, no rigor.
+y el PR de cierre, más el contexto de calidad del director (abajo) — que define la
+calidad esperada, no pasos del loader. Las únicas guardas de flujo propias
+(advertencia temprana de rama al parsear y precondición de rama en la cola de PR)
+existen por decisión explícita del director; no constituyen un pipeline. Duplicar
+cualquier otro paso del arnés es un defecto, no rigor.
+
+## Contexto del director (siempre aplicable, toda tarea)
+
+Este contexto aplica a TODO lo que produce este comando y fluye con el manifiesto a
+cada subagente. Las obligaciones de calidad se satisfacen **a través del flujo ODD** —
+test-first, verificación con evidencia y cierre — y se documentan en el artefacto
+`odd/tasks/<feature>.md` y el body del PR; no crean gates ni pasos propios:
+
+- **Qué es CryptoDuels**: una plataforma web3 profesional, un proyecto serio y de
+  largo plazo — el proyecto de la vida del director. Todo lo que se produzca tiene
+  **calidad de producción**, nunca de prototipo ni demo.
+- **Escala objetivo**: la previsión inicial es suave (pocos jugadores), pero el
+  proyecto debe estar diseñado para soportar **miles y decenas de miles de jugadores
+  activos diarios, con miles de concurrentes en picos**, gracias a un trabajo
+  excepcional de ingeniería. Toda decisión de arquitectura se justifica bajo esa
+  carga — siempre explicada al director en términos simples.
+- **Versiones y prácticas**: usar las versiones y prácticas vigentes de cada
+  tecnología (best practices y estándares 2026 de cualquier área). Nada deprecado ni
+  legacy. Aplicar tanto estándares del **gaming clásico** como del **gaming web3**.
+- **Fuentes**: hay búsqueda web disponible. Priorizar siempre la **documentación
+  oficial** sobre cualquier otra fuente.
+- **Autocrítica antes de responder**: buscar errores, vulnerabilidades y casos
+  límite de la propia solución.
+- **Tests automatizados por feature** (unitarios, de integración y E2E/golden tests
+  cuando aplique), **con instrucciones para ejecutarlos** — el test-first de ODD es
+  el mecanismo; este contexto fija la exigencia mínima de cobertura.
+- **Cobertura declarada**: listar los casos de uso y casos límite cubiertos,
+  priorizados por riesgo, junto con los que quedan fuera.
+- **Cierre obligatorio**: decisiones clave con sus trade-offs, riesgos de seguridad,
+  y qué falta para llegar a producción.
+- **Ante información crítica faltante** (stack, cadena, presupuesto): preguntar
+  antes de asumir. Si existen varias alternativas válidas, compararlas brevemente y
+  recomendar una.
 
 ## Flujo
 
@@ -107,7 +141,8 @@ Skills externas consultadas:
   - skill://<origen>  (no instalada)
 Memorias relevantes:
   - <observación id / título> — <aplicación en la tarea>
-Handoff: pasar estos paths a los subagentes via "## Skills to load before work".
+Handoff: pasar estos paths y el Contexto del director a los subagentes via
+"## Skills to load before work".
 ```
 
 Antes de reportar el manifiesto, verificar que cada path listado existe en disco;
