@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B, PLAYER_C } from '../__tests__/factories/constants.js';
 import { logger } from '../logger.js';
 import { ChessGameManager } from './game-manager.js';
@@ -12,6 +12,10 @@ vi.mock('../logger.js', () => ({
     fatal: vi.fn(),
   },
 }));
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const TIME_LIMIT = 300_000;
 const MAX_CONCURRENT = 10;

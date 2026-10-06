@@ -48,8 +48,8 @@ rules:
   - id: vitest-worker-testing/viem-mock-factory
     type: pattern
     target: "apps/worker/**/*.test.ts"
-    expect: "createMock"
-    description: viem clients MUST be mocked with factory functions returning vi.fn() — NOT vi.mock('viem') entire module
+    expect: "createMock|importOriginal"
+    description: viem clients MUST be mocked via factory functions returning vi.fn(), OR a partial vi.mock('viem', importOriginal) that preserves the real module — never a bare vi.mock('viem') stub
     severity: error
 
   - id: vitest-worker-testing/ws-real-server

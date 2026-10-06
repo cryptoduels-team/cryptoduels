@@ -8,7 +8,7 @@
  * No local random generator is used for paid outcomes.
  */
 
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import type { DrawSeedService } from '../../chess/resolver.js';
 import type { PongGameResult } from './resolver.js';
@@ -23,6 +23,10 @@ vi.mock('../../logger.js', () => ({
     fatal: vi.fn(),
   },
 }));
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const DUEL_ID = 42n;
 const REPLAY_HASH =

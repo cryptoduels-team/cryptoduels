@@ -7,7 +7,7 @@
  */
 
 import { BaseError, ContractFunctionRevertedError } from 'viem';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PLAYER_A, PLAYER_B } from '../../__tests__/factories/constants.js';
 import { TypedEventBus } from '../../infra/event-bus.js';
 import { logger } from '../../logger.js';
@@ -22,6 +22,10 @@ vi.mock('../../logger.js', () => ({
     fatal: vi.fn(),
   },
 }));
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 import { PongResolver } from './resolver.js';
 
