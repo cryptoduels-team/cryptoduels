@@ -8,9 +8,9 @@ Run: update-skills --deep --group blockchain · PR #1392 · detalle de commits e
 |-------|----|------|-------|-------|-----|----------|--------|
 | gnosis-safe-multisig | 11 | 0 | 1 | 0 | 0 | 91.7% (11/12) | Parcial (NImpl por diseño) |
 | solidity-ronin | 15 | 0 | 2 | 0 | 0 | 88.2% (15/17) | Parcial (NImpl por diseño) |
-| subgraph-indexing | 12 | 0 | 1 | 0 | 0 | 85.7% (12/14) | Parcial (NImpl pre-consumption) |
+| subgraph-indexing | 13 | 0 | 1 | 0 | 0 | 92.9% (13/14) | Parcial (NImpl pre-consumption) |
 | uups-proxy-patterns | 9 | 0 | 3 | 0 | 0 | 75.0% (9/12) | Parcial (NImpl por diseño) |
-| **TOTAL** | **47** | **0** | **7** | **0** | **0** | **85.5% (47/55)** | **Parcial** |
+| **TOTAL** | **48** | **0** | **7** | **0** | **0** | **87.3% (48/55)** | **Parcial** |
 
 Coverage = reglas OK / total de reglas de la skill (denominador uniforme: los NOT_IMPL cuentan en el denominador porque también fueron verificados, con disposición documentada). Porcentajes redondeados a 1 decimal.
 
@@ -28,7 +28,7 @@ Evidencia verificada el 2026-10-06 sobre el árbol del candidato (commits b5e806
 - [x] `initialize-with-safe` — NOT_IMPL (por diseño) — Vault usa `AccessControl`, no `Ownable`; Safe recibe `DEFAULT_ADMIN_ROLE` post-deploy vía `scripts/post-deploy/transfer-ownership.ts`; la propia nota de la regla reconoce el patrón AccessControl
 - [x] `threshold-minimum` — OK — `docs/product/SAFE-RUNBOOK.md` (2-of-3 MVP → 3-of-5 post-revenue)
 - [x] `singleton-address` — OK — `0xd9Db270c1B5E3Bd161E8c8503c55cEABeE709552`
-- [x] `timelock-guard` — OK — `CryptoDuelsVaultAdmin.sol` (`scheduleUpgrade`/`executeUpgrade` con `upgradeDelay`); timelock propio del vault, no OZ `TimelockController`
+- [x] `timelock-guard` — OK — `contracts/contracts/CryptoDuelsVaultAdmin.sol:196-208` (`scheduleUpgrade`/`executeUpgrade` con `upgradeDelay`); timelock propio del vault, no OZ `TimelockController` (grep 2026-10-06: 0 matches en contracts/contracts/)
 - [x] `hardware-wallet` — OK — Ledger/Trezor documentados en `docs/product/SAFE-RUNBOOK.md`
 - [x] `owner-operator-separation` — OK — separación enforced por roles (`AccessControl`)
 - [x] `signing-verification` — OK — `safe-tx-hashes-util`, EIP-712, calldata decode documentados
@@ -74,17 +74,17 @@ Evidencia verificada el 2026-10-06 sobre el árbol del candidato (commits b5e806
 
 ### uups-proxy-patterns — 12 reglas (references/rules.yaml)
 
-- [x] `uups-only` — OK — sin `TransparentUpgradeableProxy`
-- [x] `disable-initializers` — OK
-- [x] `authorize-upgrade-access-control` — OK
-- [x] `initializer-modifier` — OK — `external reinitializer(1)`
-- [x] `storage-gap` — OK — `uint256[30] private __gap;`
+- [x] `uups-only` — OK — `grep -rn 'TransparentUpgradeableProxy' contracts/contracts/ --include='*.sol'` → 0 matches (2026-10-06)
+- [x] `disable-initializers` — OK — `contracts/contracts/CryptoDuelsVault.sol:30`
+- [x] `authorize-upgrade-access-control` — OK — `contracts/contracts/CryptoDuelsVault.sol:200` (`onlyRole(DEFAULT_ADMIN_ROLE)`)
+- [x] `initializer-modifier` — OK — `contracts/contracts/CryptoDuelsVaultSkill.sol:72` (`external reinitializer(1)`)
+- [x] `storage-gap` — OK — `contracts/contracts/CryptoDuelsVaultAdmin.sol:78` (`uint256[30] private __gap;`)
 - [x] `oz-v5-imports` — NOT_IMPL (falso positivo por nota de regla) — `contracts-upgradeable` ES el path canónico upgradeable; la regla apunta al paquete no-upgradeable
-- [x] `no-upgradeTo` — OK — solo `upgradeToAndCall()`
+- [x] `no-upgradeTo` — OK — `grep -rn 'upgradeTo(' contracts/contracts/ --include='*.sol'` → 0 matches (2026-10-06); solo `upgradeToAndCall()` (`CryptoDuelsVaultAdmin.sol:206`)
 - [x] `proxy-deploy` — NOT_IMPL (por decisión documentada) — deploy usa ERC1967 proxy vía scripts, no `proxyContract: 'UUPS'` de hardhat-deploy
-- [x] `oz-unsafe-annotation` — OK — `/// @custom:oz-upgrades-unsafe-allow constructor`
-- [x] `reinitializer-pattern` — OK — `reinitializer(2)/(4)/(5)/(6)` en migraciones V2+
-- [x] `storage-layout-validation` — OK — CI `pnpm run storage:check`
+- [x] `oz-unsafe-annotation` — OK — `contracts/contracts/CryptoDuelsVault.sol:29`, `contracts/contracts/CryptoDuelsVaultSkill.sol:53` (`/// @custom:oz-upgrades-unsafe-allow constructor`)
+- [x] `reinitializer-pattern` — OK — `contracts/contracts/CryptoDuelsVault.sol` (`reinitializer(2)/(4)/(5)/(6)` en migraciones V2+)
+- [x] `storage-layout-validation` — OK — `.github/workflows/contracts-tests.yml:115` (`pnpm run storage:check`); `contracts/package.json:14`
 - [x] `proxiable-uuid` — NOT_IMPL (por decisión documentada) — UUID heredado de `UUPSUpgradeable`, sin override explícito
 
 ## Conclusión
