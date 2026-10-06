@@ -5,14 +5,14 @@
 
 ## Resumen consolidado
 
-Columnas: **OK** = reglas cumplidas · **Viol** = anti-patrones presentes en código · **NImpl** = patrones/config documentados no implementados aún · **Drift** = config que difiere de la regla · **Unk** = no verificable · **Coverage** = OK / (OK + Viol + NImpl + Drift) · **Estado** = veredicto por skill.
+Columnas: **OK** = reglas cumplidas · **Viol** = anti-patrones presentes en código · **NImpl** = patrones/config documentados no implementados aún · **Drift** = config que difiere de la regla · **Unk** = no verificable (QUEDA FUERA de la fórmula de coverage) · **Coverage** = OK / (OK + Viol + NImpl + Drift), redondeado · **Estado** = veredicto por skill.
 
 | Skill | OK | Viol | NImpl | Drift | Unk | Coverage | Estado |
 |-------|----|------|-------|-------|-----|----------|--------|
 | agent-browser | 2 | 0 | 2 | 0 | 1 | 50% | Parcial |
 | bdd-gherkin | 11 | 0 | 1 | 0 | 0 | 92% | Completo |
 | contract-invariant-testing | 15 | 0 | 5 | 0 | 0 | 75% | Parcial |
-| e2e-testing-patterns | 11 | 0 | 0 | 1 | 0 | 85% | Completo |
+| e2e-testing-patterns | 11 | 0 | 0 | 1 | 0 | 92% | Completo |
 | expect-cli | 2 | 0 | 6 | 0 | 1 | 25% | Pre-impl |
 | foundry-fuzz-testing | 18 | 0 | 8 | 0 | 0 | 69% | Parcial |
 | playwright-best-practices | 9 | 0 | 0 | 1 | 0 | 90% | Parcial |
@@ -21,7 +21,7 @@ Columnas: **OK** = reglas cumplidas · **Viol** = anti-patrones presentes en có
 | solidity-testing | 13 | 0 | 4 | 0 | 0 | 76% | Completo |
 | test-driven-development | 8 | 0 | 1 | 0 | 0 | 89% | Parcial |
 | testing-patterns | 10 | 0 | 1 | 0 | 0 | 91% | Completo |
-| vitest-worker-testing | 14 | 2 | 2 | 1 | 0 | 77% | Violation! |
+| vitest-worker-testing | 14 | 2 | 2 | 1 | 0 | 74% | Violation! |
 
 Totales: **182 reglas evaluadas** (suma de las filas por skill: OK 140 · Viol 4 · NImpl 33 · Drift 3 · Unk 2) — 0 violaciones bloqueantes nuevas introducidas por este PR; las violaciones listadas son pre-existentes en el código (no en skills) y se documentan como deuda de verificación.
 
