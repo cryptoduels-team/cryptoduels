@@ -53,7 +53,26 @@ no lleva gates; el gate de calidad es `enterprise-review`. Dos cambios:
 ### T6 — Verificación, commits y PR ✅
 - Inspección final de todos los archivos tocados; commits convencionales por
   unidad de trabajo; PR (github-pr o gh fallback); reportar #N.
-- **Evidencia**: verificación final sin referencias vivas a expect-cli (solo históricos: verify-testing.md con nota, .agents-backup.md, docs/verify-resolution); 3 commits `a4aeeb33`, `f14a883f`, `dc7743df`; PR creado en esta rama.
+- **Evidencia**: verificación final sin referencias vivas a expect-cli (solo históricos: verify-testing.md con nota, .agents-backup.md, docs/verify-resolution); 3 commits `a4aeeb33`, `f14a883f`, `dc7743df`; PR **#1397**.
+
+## Review nativa del candidato
+
+- Lineage `review-606325afc06f14a0`, tier **high** (8 archivos, 531 líneas), 4 lentes (risk, resilience, readability, reliability) — **approved** y autoridad quemada.
+- Los hooks de pre-push ejecutaron `type-check` (verde) y el propio `pnpm test:dry:gate` (sin clones nuevos) — verificación funcional del comando documentado en el Paso 1.1d.
+
+## Follow-ups post-merge (deuda documental, NO reabren el review)
+
+7 hallazgos advisory/informativos, en su mayoría sobre el Paso 1.1d:
+
+1. `R4-jscpd-skip-path` (WARNING, SKILL:312-315) — la ruta de skip del gate DRY.
+2. `R4-high-threshold-vague` (SKILL:308-311) — el umbral "~50 líneas" es vago; fijar número exacto.
+3. `R2-approx-threshold` (SKILL:311-313) — mismo tema del umbral aproximado.
+4. `R2-dangling-script-ref` (SKILL:303-306) — referencia al script `test:dry:gate`.
+5. `R3-001` (SKILL:317) — línea suelta del Paso 1.1d.
+6. `R3-002` (SKILL:305-313) — redacción del bloque del Paso 1.1d.
+7. `R3-003` (verify-testing.md:3) — la nota de deprecación.
+
+Batch a revisar cuando toque; el criterio del director prevalece: cero hallazgos es inalcanzable con este reviewer, así que se registran y se sigue.
 
 ## Decisiones registradas
 
