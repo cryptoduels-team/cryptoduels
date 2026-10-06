@@ -13,13 +13,13 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 metadata:
   author: cryptoduels
-  version: 2.4.0
+  version: 2.5.0
   sources:
     - WWDC26 session 250 "Principles of great design" — 7 design principles (Purpose, Agency, Responsibility, Familiarity, Flexibility, Simplicity, Craft, Delight)
     - WWDC26 session 102 "Platforms State of the Union" — Liquid Glass refinements, iOS 27
     - Apple Human Interface Guidelines — Design Principles page (added WWDC26)
     - Apple Developer — Liquid Glass Technology Overview (WWDC26 refinements)
-    - Motion v13.4.6 docs — AnimateView (React 19.3 + ViewTransition), isValidProp (breaking), motion.create(), Reorder (multidimensional+RTL), AnimatePresence React 19 strict mode compat, scroll performance, CSS variable SVG writes
+    - Motion 13.4.x docs (npm latest 14.0.0; proyecto en 13.4.x) — AnimateView (React 19.3 + ViewTransition), isValidProp (breaking), motion.create(), Reorder (multidimensional+RTL), AnimatePresence React 19 strict mode compat, scroll performance, CSS variable SVG writes
     - Motion v12.43.0 — hardware-accelerated backgroundColor + SVG
     - Tailwind CSS v4.2.4 — achromatic oklch color model, @theme inline, CSS-first config
     - Tailwind CSS v4.3.3 — CSS nesting, @container-size, scrollbar-*/zoom-*/tab-* utilities, oklch achromatic hue-preserving fixes
@@ -35,11 +35,13 @@ metadata:
     - "@phosphor-icons/react v2.1.10 — exports sin sufijo Icon deprecados"
     - Tailwind CSS v4.3.3 — logical props start-/end-* deprecated → inset-s-*/inset-e-*
     - Next.js v16.3.6 (2026-09-22) — security fix GHSA-vcvr-r3jv-pc5j RCE en next/og ImageResponse
-    - Next.js v16.3.7 (2026-09-29) — latest
+    - Next.js v16.3.8 (2026-09-30) — latest; parchea 7 advisories (incl. GHSA-cjq9-62q9-8jv4 SSRF image optimizer — relevante: landing usa next/image AVIF)
+    - Next.js v16.3.7 (2026-09-29)
     - Next.js v16.3.4 (2026-08-31) — AVIF re-habilitado en Image Optimization (#97949)
+    - shadcn/ui v4.21.0 (2026-09-04) — migración del paquete `cn` (antes dev de `@radix-ui/react-slot`, ahora paquete independiente)
 ---
 
-> Verificado: 2026-09-29 (v2.4.0: Motion 13.1.1→13.4.6 AnimateView §1.11; scroll perf §1.9.2; CSS var SVG §1.9.2; Reorder dragConstraints §1.9.3; AnimatePresence 13.1.1 §1.14; Next 16.3.4→16.3.7 §1.11; Phosphor 2.1.8→2.1.10 §0.5; web-vitals 6.2.1→6.2.2. Score frescura pre-merge 50/100 — delta aplicado)
+> Verificado: 2026-10-07 (v2.5.0: shadcn 4.21.0 `cn` migration §0.5; Next 16.3.7→16.3.8 §1.11. Score frescura pre-merge 24/100 — delta aplicado)
 
 ## Context Economy
 
@@ -223,7 +225,7 @@ For landing-page scrolltellings and game-list reveals. In-game UI: stick to `use
 
 **Next.js security**: v16.3.6 (2026-09-22) incluye un fix crítico de RCE en `next/og ImageResponse` (GHSA-vcvr-r3jv-pc5j). Actualizar inmediatamente si se usa `ImageResponse` para generar imágenes OG. Fuente: [Next.js v16.3.6 release](https://github.com/vercel/next.js/releases/tag/v16.3.6).
 
-Latest: Next.js 16.3.7 (2026-09-29). Fuente: [Next.js releases](https://github.com/vercel/next.js/releases).
+Latest: Next.js 16.3.8 (2026-09-30). Fuente: [Next.js releases](https://github.com/vercel/next.js/releases).
 
 ### 1.12 motion.create() — React 19 Component Wrapper (v13.x)
 
