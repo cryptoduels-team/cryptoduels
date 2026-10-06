@@ -16,15 +16,21 @@ pnpm add -D fast-check
 fast-check se integra con Vitest usando `fc.assert` + `fc.property` / `fc.asyncProperty` — no necesita paquete adapter. Este es el patrón que usa el propio worker (ver `apps/worker/src/auth/nonce.property.test.ts`).
 
 ```typescript
-import fc from 'fast-check';
+import { fc } from 'fast-check';
 
-// Property: duel entry fee is always preserved across resolution
+// Property: entry fee is always deducted exactly once from the balance
 it('preserves entry fee across resolution', async () => {
   await fc.assert(
-    fc.asyncProperty(fc.bigInt({ min: 1n, max: 1000000n }), async (entryFee) => {
-      // ... ejecutar y verificar
-      expect(actual).toBe(expected);
-    }),
+    fc.asyncProperty(
+      fc.bigInt({ min: 1n, max: 1000000n }),
+      fc.bigInt({ min: 1n, max: 1000000n }),
+      async (balance, entryFee) => {
+        fc.pre(entryFee <= balance);
+        const expected = balance - entryFee;
+        const actual = await resolveAndReadBalance(balance, entryFee); // helper del test
+        expect(actual).toBe(expected);
+      }
+    ),
     { numRuns: 200, verbose: true }
   );
 });
