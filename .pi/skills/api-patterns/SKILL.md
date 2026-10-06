@@ -9,6 +9,7 @@ auto_invoke:
   - "implementar versionado API"
   - "configurar paginacion"
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
+lastVerified: 2026-10-06
 ---
 
 # API Patterns
@@ -71,7 +72,7 @@ Backend Worker (Node.js — Railway)
 | **CSRF** | Protected by Next.js origin check | Must implement manually |
 | **Testing** | Harder (wrap business logic) | Easier (standard Request/Response) |
 
-**Security note (May 2026):** Next.js 16.2.6 patches 12 vulnerabilities including CSP nonce XSS (CVE-2026-44581). Middleware is NOT a security boundary — auth checks must live in Route Handlers, Server Actions, and the Data Access Layer. Current project version (16.3.5) satisfies this requirement.
+**Security note (May 2026):** Next.js 16.2.6 patches 12 vulnerabilities including CSP nonce XSS (CVE-2026-44581). Middleware is NOT a security boundary — auth checks must live in Route Handlers, Server Actions, and the Data Access Layer. Current project version (^16.3.8) satisfies this requirement.
 
 ### SIWE Nonce Endpoint
 

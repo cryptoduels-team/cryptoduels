@@ -13,7 +13,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 
 # Verification Before Completion
 
-> Verificado: 2026-09-22 (Vitest ^5.0.1 GA, Biome ^2.5.14, TypeScript ~6.0.3, Hardhat ^3.17.0 + rocketh ^0.21.0, viem ^2.56.x, Stryker ^10.0.0 — principios EVERGREEN)
+> Verificado: 2026-10-06 (Vitest ^5.0.1 GA, Biome ^2.5.14, TypeScript ~6.0.3, Hardhat ^3.17.0 + rocketh ^0.21.0, viem ^2.56.x (repo pin: 2.56.7; npm latest: 2.57.3 — gap documented), Zod ^4.6, pino 10, jscpd 5.4 DRY gate, Stryker ^10.0.0 — principios EVERGREEN)
 
 ## Overview
 
@@ -165,6 +165,22 @@ cd apps/worker && npx vitest run --pool=forks --reporter=agent
 
 Nota Vitest 5.0 GA: el reporter `agent` se activa con `--reporter=agent` (alias de `minimal`). Features GA: Soft Nav support, `mockThrow`, `vi.when()`, `toMatchTextContent`, `--repeats`, `detect-async-leaks` (ver vitest-worker-testing para details).
 
+**Worker pre-startup checks:**
+```bash
+# Env validation (Zod ^4.6) — fall-fast pattern
+# apps/worker/src/config/env-validator.ts usa z.object() con Zod 4
+# Zod 4: stricter string formats, __proto__ removal, JSON Schema __proto__ hardening
+# Si el worker arranca sin env validation, los valores por defecto son silenciosos
+# Verificar: grep -r "env-validator" apps/worker/src/ — debe existir y ejecutarse al startup
+```
+
+**pino 10 logging** (apps/worker/package.json):
+```bash
+# Pino 10: structured logging con pino 10 — verificar que no hay console.log en prod
+grep -r "console\." apps/worker/src/ --include="*.ts" | grep -v test | grep -v "\.d\.ts" || true
+# El worker usa pino para wide events; console.log en code path de producción = bug
+```
+
 #### Frontend (`apps/web/`)
 
 ```bash
@@ -194,6 +210,13 @@ pnpm exec biome check . --reporter=concise  # modo agente: output reducido (ahor
 #   noUndeclaredClasses, noUnusedClasses, use-error-cause, no-unnecessary-conditions
 #   73+ reglas promovidas de nursery a stable
 #   noRestrictedDependencies: detecta deps reemplazables (e18e/replacements.fyi)
+#   Biome v2.5.x promoted 73 rules from nursery to stable (noUndeclaredClasses, noUnusedClasses, etc.)
+#   Regla extra pre-commit: verificar reglas "unused" sin efectos
+#     pnpm exec biome check . --diagnostic-level warn 2>&1 | grep -i "unused\|deprecated" || true
+
+# DRY gate (jscpd 5.4) — CLONES NUEVOS bloquean PR (CI workflow dry-gate.yml)
+# Pre-existing ~110 clones tolerated: gate solo bloquea NEW clones
+pnpm test:dry:gate   # --fail-on-new-clones vs origin/main baseline
 
 # Build
 cd apps/web && pnpm run build
@@ -233,7 +256,7 @@ cd apps/worker && pnpm run build
 ```
 La invariante de contabilidad es la única garantía de solvencia. Los tests unitarios pueden pasar y aun así haber un leak. Si la skill se aplica a `contracts/`, exigir esta invariante **después de cada test que mueva fondos** antes de declarar el trabajo "completo".
 
-**On-chain verification — evento vs receipt (viem 2.55.x):**
+**On-chain verification — evento vs receipt (viem 2.55.x → 2.56.x):**
 ```typescript
 // ❌ Confiar solo en receipt.status
 const receipt = await publicClient.waitForTransactionReceipt({ hash })

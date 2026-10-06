@@ -12,7 +12,7 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-09-29. Principios de codigo limpio evergreen. React 19 + Compiler: anti-pattern `useMemo`/`useCallback` manual confirmado. TS 6.0 breaking changes auditados (sin JSDoc deprecation — claim falso eliminado). Biome 2.5.14 = pin del repo, reglas nuevas `noReturnInFinally`/`noSvelteAtDebugTags`/`useValidTestTitle` registradas en rules.yaml. Vigente.
+> Verificado: 2026-10-06. Principios de codigo limpio evergreen. React 19 + Compiler: anti-pattern `useMemo`/`useCallback` manual confirmado. TS 6.0 breaking changes auditados (sin JSDoc deprecation — claim falso eliminado). Biome 2.5.14 = pin del repo, reglas nuevas `noReturnInFinally`/`noSvelteAtDebugTags`/`useValidTestTitle` registradas en rules.yaml. jscpd 5.4 DRY gate + dead-code/semantic scans integrados (package.json `check:dead-code`, `check:semantic`, `check:file-size`; `.github/workflows/dry-gate.yml`). Vigente.
 
 # Clean Code - Pragmatic AI Coding Standards
 

@@ -73,3 +73,31 @@ rules:
     expect: "aderyn"
     description: "Contract changes should be run through Aderyn static analysis before declaring complete"
     severity: warn
+
+  - id: verification-before-completion/jscpd-dry-gate
+    type: pattern
+    target: "**/package.json"
+    expect: "test:dry:gate|jscpd.*--baseline-from-ref"
+    description: "DRY gate must pass (jscpd --fail-on-new-clones) before committing — only blocks NEW clones vs origin/main"
+    severity: warn
+
+  - id: verification-before-completion/biome-unused-rules
+    type: anti-pattern
+    target: "**/package.json"
+    expect: "biome check.*unused|biome ci.*deprecated"
+    description: "Biome promoted rules (v2.5.x → v2.5.14): unused/deprecated rules must be cleaned up"
+    severity: warn
+
+  - id: verification-before-completion/zod-env-validation
+    type: pattern
+    target: "apps/worker/src/config/env-validator.ts"
+    expect: 'z\.(object|preprocess).*process\.env'
+    description: "Env vars must be validated at startup with Zod (apps/worker/src/config/env-validator.ts)"
+    severity: error
+
+  - id: verification-before-completion/max-file-lines
+    type: pattern
+    target: "docs/verify-resolution-2026-09-30.md"
+    expect: ">400"
+    description: "400-line cap is a review convention enforced at review time, not grep-verifiable; tracked debt (files exceeding the cap) documented here"
+    severity: warn

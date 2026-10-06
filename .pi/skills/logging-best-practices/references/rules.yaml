@@ -69,7 +69,21 @@ rules:
 
   - id: logging-best-practices/pino-v10
     type: config
-    target: "**/package.json"
-    expect: "pino"
-    description: "Pino v10 GA requires Node.js 20+ — check runtime compatibility"
+    target: "apps/worker/package.json"
+    expect: '"pino": "^10'
+    description: "Worker uses pino v10.x — Node 20+ required, no @pinojs/redact (uses inline redact.paths + redactDeep boundary layer)"
     severity: info
+
+  - id: logging-best-practices/wide-event-class
+    type: pattern
+    target: "apps/worker/src/logger.ts"
+    expect: "class WideEvent"
+    description: "Fund-moving operations must use WideEvent builder class (not raw logger calls) to guarantee single-line canonical log"
+    severity: error
+
+  - id: logging-best-practices/dual-layer-redact
+    type: pattern
+    target: "apps/worker/src/logger.ts"
+    expect: "redactDeep|redact.*paths"
+    description: "Logger must implement dual-layer redaction: pino redact.paths (exact) + redactDeep() boundary (substring)"
+    severity: error
