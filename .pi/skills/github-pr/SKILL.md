@@ -395,7 +395,7 @@ This complements the existing `/enterprise-review` workflow — use `gh skills` 
 
 **Minimum version bumped to `≥2.102.0`** due to a supply-chain security cluster in v2.102.0. All contributors MUST update before any PR workflow that downloads CI artifacts or verifies attestations.
 
-### v2.102.0 — 4 CVEs (CRITICO — actualizar inmediatamente)
+### v2.102.0 — 4 CVEs (1 CRITICAL, 2 HIGH, 1 MEDIUM — actualizar a ≥2.102.0)
 
 Released 2026-09-30. Fixes four security vulnerabilities that directly affect CI/CD pipelines using `gh` to download artifacts and verify attestations:
 

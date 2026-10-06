@@ -5,7 +5,7 @@ description: Performance y load testing con k6 para API y WebSocket (worker Cryp
 verified: 2026-10-06
 versions:
   k6: "2.3.0"
-  k6-patch: "1.8.1"
+  k6-v1-branch: "1.8.1"
   lhci-cli: "0.15.1"
   lighthouse: "12.6.1"
   web-vitals: "6.2.3"
@@ -448,14 +448,16 @@ Los 4 escenarios críticos contra staging Railway. Scripts completos en `referen
 
 ### CI smoke test con `--once` (nuevo k6 2.3.0)
 
-> **Patrón recomendado para CI pre-merge**: ejecutar cada escenario WS una vez para detectar breaks funcionales sin gastar tiempo. Scripts con `--once` se usan en `pull_request` workflows, no en merge.
+> **Patrón recomendado para CI pre-merge**: ejecutar cada escenario WS una vez para detectar breaks funcionales sin gastar tiempo. AÚN NO en uso: ningún workflow del repo invoca `--once` hoy — es el patrón a adoptar cuando se versionen los scripts que faltan.
+
+> **Scripts existentes en `tests/load/`**: `api-healthcheck.ts`, `ws-matchmaking.ts`. Los escenarios `ws-concurrent`, `ws-message-flood` y `ws-reconnect-storm` aún NO están versionados (ver reporte verify-skills) — el ejemplo siguiente es el objetivo, no el estado actual.
 
 ```yaml
-# Ejemplo GitHub Actions (pseudo)
-k6 run --once --scenario ws-concurrent tests/load/ws-concurrent.ts
-k6 run --once --scenario ws-matchmaking tests/load/ws-matchmaking.ts
-k6 run --once --scenario ws-message-flood tests/load/ws-message-flood.ts
-k6 run --once --scenario ws-reconnect-storm tests/load/ws-reconnect-storm.ts
+# Ejemplo GitHub Actions (objetivo — solo ws-matchmaking existe hoy)
+k6 run --once --scenario ws-concurrent tests/load/ws-concurrent.ts      # pendiente de versionar
+k6 run --once --scenario ws-matchmaking tests/load/ws-matchmaking.ts    # existe
+k6 run --once --scenario ws-message-flood tests/load/ws-message-flood.ts  # pendiente de versionar
+k6 run --once --scenario ws-reconnect-storm tests/load/ws-reconnect-storm.ts  # pendiente de versionar
 # Si todos pasan → smoke test verde → merge
 # Sin --once: cada test tarda 2-5 min. Con --once: ~3s cada uno.
 ```
