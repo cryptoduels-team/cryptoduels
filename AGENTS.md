@@ -209,7 +209,7 @@ Un agente actúa sin consultar mientras el trabajo sea reversible y el alcance e
 
 | Situación | Qué se hace | Regla |
 |---|---|---|
-| Piden investigar, explicar, comparar, revisar o proponer | Solo-lectura: no se escribe hasta que se autorice el cambio | Harness (system prompt, `agent-routing`) |
+| Piden investigar, explicar, comparar, revisar o proponer | Solo-lectura: no se escribe hasta que se autorice el cambio | Harness ODD (fase authorizing) |
 | Tarea SUSTANCIAL (4+ archivos o cross-cutting) | Clarify antes de implementar: una pregunta a la vez al director | Harness ODD (fase deciding) |
 | Aparece un problema mayor que este PR en un archivo que se toca | ASK con coste estimado; si se difiere, se registra la deuda | Harness ODD (fase closing; deuda en Engram) |
 | `enterprise-review` aplica un AUTO-FIX-SAFE o AUTO-FIX-REVIEW | Se aplica en silencio con sanity check y audit trail en Engram: **no** interrumpe | `enterprise-review/references/auto-fix-policy.md` |

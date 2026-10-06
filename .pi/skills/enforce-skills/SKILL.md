@@ -23,10 +23,11 @@ arnés ODD de Gentle-Shell, que es always-on.
 tarea, NO crea `odd/tasks/<feature>.md` (el arnés lo hace al autorizar trabajo
 sustancial), NO ejecuta pasos TDD ni gates propios. Su aporte es el que ODD no
 cubre: selección y deep-read de skills, descubrimiento externo, memoria relacionada,
-y el PR de cierre, más el contexto de calidad del director (abajo). Las únicas
-guardas de flujo propias (advertencia temprana de rama al parsear y precondición de
-rama en la cola de PR) existen por decisión explícita del director; no constituyen
-un pipeline. Duplicar cualquier otro paso del arnés es un defecto, no rigor.
+y el PR de cierre, más el contexto de calidad del director (abajo) — que define la
+calidad esperada, no pasos del loader. Las únicas guardas de flujo propias
+(advertencia temprana de rama al parsear y precondición de rama en la cola de PR)
+existen por decisión explícita del director; no constituyen un pipeline. Duplicar
+cualquier otro paso del arnés es un defecto, no rigor.
 
 ## Contexto del director (siempre aplicable, toda tarea)
 
@@ -140,8 +141,8 @@ Skills externas consultadas:
   - skill://<origen>  (no instalada)
 Memorias relevantes:
   - <observación id / título> — <aplicación en la tarea>
-Handoff: pasar estos paths a los subagentes via "## Skills to load before work",
-junto con el Contexto del director (obligatorio en toda tarea).
+Handoff: pasar estos paths y el Contexto del director a los subagentes via
+"## Skills to load before work".
 ```
 
 Antes de reportar el manifiesto, verificar que cada path listado existe en disco;
