@@ -7,7 +7,7 @@
 
 | Removed / Changed | Replacement |
 |--------------------|-------------|
-| `vitest@^4.x` | `vitest@^5.x` — migration guide below (CryptoDuels pin `^5.0.1`) |
+| `vitest@^4.x` | `vitest@^5.x` — migration guide below |
 | `vi.restoreAllMocks()` no restaura `vi.fn()` | Solo restaura `vi.spyOn()` — usar `clearMocks: true` (default v5) |
 | `vi.fn().mock.invocationCallOrder` starts at 0 | Starts at **1** (aligned with Jest) — breaking fix from v4 |
 | `clearMocks: false` (default) | `clearMocks: true` (default v5) — reduce boilerplate |

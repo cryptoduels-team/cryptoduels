@@ -11,7 +11,13 @@ auto_invoke:
 allowed-tools: Read, Edit, Write, Glob, Grep, Bash
 ---
 
-> Verificado: 2026-10-06 (Vitest 5.0.1 resuelto en lockfile, ^5.0.1 en pkg.json — upstream latest 5.0.3, Biome 2.5.14, fast-check 4.10.1 (resuelto), Stryker 10.0.0, Playwright 1.63.0, jsdom 30.1.0 (resuelto, ^30.1.0 en pkg.json))
+> Verificado: 2026-10-06 (versiones resueltas contra node_modules/pnpm-lock, cada claim con fuente primaria):
+> - Vitest **5.0.1** resuelto (`^5.0.1` en pkg.json); upstream latest **5.0.3** — [releases](https://github.com/vitest-dev/vitest/releases)
+> - Biome **2.5.14** — [releases](https://github.com/biomejs/biome/releases)
+> - fast-check **4.10.1** resuelto (`^4.10.1`) — [releases](https://github.com/dubzzz/fast-check/releases)
+> - Stryker **10.0.0** — [releases](https://github.com/stryker-mutator/stryker-js/releases)
+> - Playwright **1.63.0** resuelto — [releases](https://github.com/microsoft/playwright/releases)
+> - jsdom **30.1.0** resuelto (`^30.1.0` en pkg.json) — [releases](https://github.com/jsdom/jsdom/releases)
 
 # Testing Patterns
 
